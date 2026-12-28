@@ -15,12 +15,14 @@ import 'package:ui_kit/ui_kit.dart'
 import '../auth_error.dart';
 import '../column_limits.dart';
 import '../local_crossings_store.dart';
+import '../offline_sync_store.dart' show AccountMark;
 import '../l10n/gen/app_localizations.dart';
 import '../l10n/locale_support.dart' show activeLocaleTag;
 import '../l10n/number_format.dart' show formatFixed;
 import '../preferences.dart' show WeightFormat, activeWeightUnit;
 import '../weigh_in_flag.dart';
 import '../widgets/form_sheet.dart';
+import '../widgets/char_limit_counter.dart';
 import '../widgets/top_banner.dart';
 import '../widgets/loading_skeletons.dart';
 
@@ -52,8 +54,14 @@ class CheckpointCheckinScreen extends StatefulWidget {
 
 class _CheckpointCheckinScreenState extends State<CheckpointCheckinScreen> {
   late final ApiClient _api = widget.api ?? ApiClient();
-  late final LocalCrossingsStore _store = widget.store ?? LocalCrossingsStore();
+  late final LocalCrossingsStore? _ownStore =
+      widget.store == null ? LocalCrossingsStore() : null;
+  late final LocalCrossingsStore _store = _ownStore ?? widget.store!;
   final TextEditingController _bib = TextEditingController();
+
+  /// Taken as the bib is typed: the screen stays open for many stamps, and one
+  /// left typed over a sign-out is not the next account's.
+  AccountMark? _mark;
 
   List<EventCheckpointRow> _checkpoints = const [];
   EventCheckpointRow? _selected;
@@ -71,6 +79,7 @@ class _CheckpointCheckinScreenState extends State<CheckpointCheckinScreen> {
   @override
   void dispose() {
     _store.removeListener(_onStore);
+    _ownStore?.dispose();
     _bib.dispose();
     super.dispose();
   }
@@ -90,12 +99,14 @@ class _CheckpointCheckinScreenState extends State<CheckpointCheckinScreen> {
       // Best-effort overlay of already-synced crossings so the volunteer sees
       // who's been stamped from another phone; pending local stamps survive it.
       try {
-        final crossings = await _api.fetchCheckpointCrossings(
-            widget.eventId, widget.instanceStart);
-        await _store.replaceFromServer(
-          crossings.map((c) => c.toJson()).toList(),
-          eventId: widget.eventId,
-          instanceStart: widget.instanceStart,
+        await _store.refreshWith(
+          () => _api.fetchCheckpointCrossings(
+              widget.eventId, widget.instanceStart),
+          (crossings) => _store.replaceFromServer(
+            crossings.map((c) => c.toJson()).toList(),
+            eventId: widget.eventId,
+            instanceStart: widget.instanceStart,
+          ),
         );
       } catch (_) {
         // Offline / not yet synced — the local store is the source of truth.
@@ -121,15 +132,22 @@ class _CheckpointCheckinScreenState extends State<CheckpointCheckinScreen> {
     await _load();
   }
 
-  Future<void> _stamp({required bool isOut}) async {
+  /// Nothing but this screen sends a stamp, so one made just before leaving it
+  /// still goes.
+  Future<void> _stamp({required bool isOut}) =>
+      _store.holdOpen(() => _stampHeld(isOut: isOut));
+
+  Future<void> _stampHeld({required bool isOut}) async {
+    final mark = _mark;
     final cp = _selected;
     final bib = _bib.text.trim();
     if (cp == null) return;
     final l10n = AppLocalizations.of(context);
-    if (bib.isEmpty) {
+    if (bib.isEmpty || mark == null) {
       showTopBanner(context, l10n.checkpointBibRequired);
       return;
     }
+    if (refuseTooLong(context, [_bib])) return;
 
     var healthConsent = false;
     double? bodyWeightKg;
@@ -149,6 +167,7 @@ class _CheckpointCheckinScreenState extends State<CheckpointCheckinScreen> {
     final now = DateTime.now().toUtc();
     try {
       await _store.createLocal(
+        mark: mark,
         eventId: widget.eventId,
         checkpointId: cp.id,
         instanceStart: widget.instanceStart,
@@ -174,6 +193,8 @@ class _CheckpointCheckinScreenState extends State<CheckpointCheckinScreen> {
       );
     } catch (e) {
       if (!mounted) return;
+      // Typing it again makes it the account's that is signed in now.
+      if (!mark.stands) _bib.clear();
       showTopBanner(context, l10n.checkpointStampFailed);
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -329,6 +350,7 @@ class _CheckpointCheckinScreenState extends State<CheckpointCheckinScreen> {
             ),
             TextField(
               controller: _bib,
+              buildCounter: charLimitCounter(_bib, 32, onlyOver: true),
               autofocus: true,
               textInputAction: TextInputAction.done,
               keyboardType: TextInputType.text,
@@ -337,6 +359,7 @@ class _CheckpointCheckinScreenState extends State<CheckpointCheckinScreen> {
                 hintText: l10n.checkpointBibHint,
                 prefixIcon: const Icon(Icons.tag),
               ),
+              onChanged: (_) => _mark = _store.accountMark(),
               onSubmitted: (_) => _busy ? null : _stamp(isOut: false),
             ),
           ]),

@@ -1,3 +1,6 @@
+import 'dart:isolate';
+import 'dart:ui' show IsolateNameServer;
+
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -51,6 +54,32 @@ class PushTokenDebt {
       debugPrint('Push token not deleted: $e');
       return false;
     }
+  }
+
+  static const _portName = 'push_token_debt.deleted';
+
+  /// [settle] for the background task, which has no lock on the token: the app
+  /// may have settled the debt and registered a new one for the next account
+  /// meanwhile, and that is then the one deleted here. So the app is told once
+  /// the deletion has ended, however it did (decisions § 3540).
+  static Future<bool> settleInBackground(
+    Future<bool> Function() deleteToken,
+  ) =>
+      settle(() => deleteToken().whenComplete(
+          () => IsolateNameServer.lookupPortByName(_portName)?.send(null)));
+
+  /// Calls [heard] after every deletion the background task makes while the
+  /// app runs. Answers how to stop.
+  static void Function() onBackgroundDeletion(void Function() heard) {
+    final port = ReceivePort()..listen((_) => heard());
+    IsolateNameServer.removePortNameMapping(_portName);
+    IsolateNameServer.registerPortWithName(port.sendPort, _portName);
+    return () {
+      if (IsolateNameServer.lookupPortByName(_portName) == port.sendPort) {
+        IsolateNameServer.removePortNameMapping(_portName);
+      }
+      port.close();
+    };
   }
 
   @visibleForTesting

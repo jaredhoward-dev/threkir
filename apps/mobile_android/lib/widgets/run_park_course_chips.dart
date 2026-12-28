@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:api_client/api_client.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
-import 'package:ui_kit/ui_kit.dart' show AppInsets;
+import 'package:ui_kit/ui_kit.dart' show AppInsets, wrappingActionChip;
 
 import '../backend_timeout.dart';
+import '../course_timing_note.dart';
 import '../l10n/date_format.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../l10n/locale_support.dart';
@@ -35,12 +38,27 @@ class RunParkCourseChips extends StatefulWidget {
   /// this widget can read again.
   final VoidCallback? onClaimed;
 
+  /// Bumped by run detail when the runner linked the run to a route, which
+  /// can put one of its times on the board (decisions § 3498).
+  final int routeLinks;
+
+  /// Called after each read that follows a link, so what run detail shows
+  /// beside the times can read again.
+  final VoidCallback? onLinkCheck;
+
+  /// How often the reads are made again while the server has still to score
+  /// a run that was just linked.
+  final Duration recheckInterval;
+
   const RunParkCourseChips({
     super.key,
     required this.api,
     required this.runId,
     this.refresh = 0,
     this.onClaimed,
+    this.routeLinks = 0,
+    this.onLinkCheck,
+    this.recheckInterval = kCourseTimeRecheckInterval,
   });
 
   @override
@@ -54,26 +72,100 @@ class _RunParkCourseChipsState extends State<RunParkCourseChips> {
   final _opening = SingleFlight();
   String? _claiming;
   final Map<String, String> _claimErrors = {};
+  int _latestLoad = 0;
+  CourseLinkCheck _linkCheck = CourseLinkCheck.settled;
+  int _linkChecks = 0;
+  int _linkPass = 0;
+  bool _linkReading = false;
+  Timer? _linkTimer;
+  late final AppLifecycleListener _lifecycle;
 
   @override
   void initState() {
     super.initState();
+    _lifecycle = AppLifecycleListener(
+      onHide: () {
+        _linkTimer?.cancel();
+        _linkTimer = null;
+      },
+      onShow: () {
+        if (_linkCheck != CourseLinkCheck.checking) return;
+        if (_linkReading || _linkTimer != null) return;
+        unawaited(_checkLink(_linkPass));
+      },
+    );
     _load();
+    // The page is a lazy list: these can be built only after the link.
+    if (widget.routeLinks > 0) _startLinkCheck();
+  }
+
+  @override
+  void dispose() {
+    _linkTimer?.cancel();
+    _lifecycle.dispose();
+    super.dispose();
   }
 
   @override
   void didUpdateWidget(RunParkCourseChips oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.refresh != widget.refresh) _load();
+    if (oldWidget.routeLinks != widget.routeLinks) _startLinkCheck();
+  }
+
+  /// The times read before the link may still offer Add to board on one the
+  /// link has put there, so none is offered until a read is known to follow
+  /// it.
+  void _startLinkCheck() {
+    _linkTimer?.cancel();
+    _linkTimer = null;
+    _linkCheck = CourseLinkCheck.checking;
+    _linkChecks = 0;
+    unawaited(_checkLink(++_linkPass));
+  }
+
+  Future<void> _checkLink(int pass) async {
+    _linkTimer = null;
+    _linkReading = true;
+    var scored = false;
+    try {
+      scored = await widget.api
+          .fetchRunParkCoursesScored(widget.runId)
+          .timeout(kCourseScoredReadTimeout);
+    } catch (e) {
+      debugPrint('run park courses scored read failed after a link: $e');
+    }
+    if (!mounted || pass != _linkPass) return;
+    final timesRead = await _load(quiet: true);
+    if (!mounted || pass != _linkPass) return;
+    _linkReading = false;
+    setState(() {
+      _linkCheck = courseLinkCheckAfter(
+        scored: scored,
+        timesRead: timesRead,
+        checks: ++_linkChecks,
+      );
+    });
+    widget.onLinkCheck?.call();
+    if (_linkCheck != CourseLinkCheck.checking || _inBackground) return;
+    _linkTimer = Timer(widget.recheckInterval, () => _checkLink(pass));
+  }
+
+  bool get _inBackground {
+    final state = WidgetsBinding.instance.lifecycleState;
+    return state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.paused;
   }
 
   /// [quiet] keeps what is on screen until the read answers, so the line a
-  /// claim just moved does not blink out and back.
-  Future<void> _load({bool quiet = false}) async {
+  /// claim just moved does not blink out and back. True when this read is the
+  /// one on screen.
+  Future<bool> _load({bool quiet = false}) async {
     if (widget.api.userId == null) {
       setState(() => _loading = false);
-      return;
+      return false;
     }
+    final seq = ++_latestLoad;
     if (!quiet) {
       setState(() {
         _loading = true;
@@ -84,24 +176,27 @@ class _RunParkCourseChipsState extends State<RunParkCourseChips> {
       final rows = await widget.api
           .fetchRunParkCourseTimes(widget.runId)
           .timeout(kBackendLoadTimeout);
-      if (!mounted) return;
+      if (!mounted || seq != _latestLoad) return false;
       setState(() {
         _times = [for (final r in rows) RunParkCourseTime.fromRow(r)];
         _loading = false;
+        _failed = false;
       });
+      return true;
     } catch (e) {
       debugPrint('run park course chips: read failed: $e');
-      if (!mounted) return;
-      if (quiet) return;
+      if (!mounted || seq != _latestLoad) return false;
+      if (quiet && !_loading) return false;
       setState(() {
         _failed = true;
         _loading = false;
       });
+      return false;
     }
   }
 
   Future<void> _claim(RunParkCourseTime t) async {
-    if (_claiming != null) return;
+    if (_claiming != null || _linkCheck != CourseLinkCheck.settled) return;
     final l10n = AppLocalizations.of(context);
     setState(() {
       _claiming = t.effortId;
@@ -187,6 +282,11 @@ class _RunParkCourseChipsState extends State<RunParkCourseChips> {
   }
 
   Widget _claimLine(AppLocalizations l10n, ThemeData theme, RunParkCourseTime t) {
+    final linkNote = switch (_linkCheck) {
+      CourseLinkCheck.settled => null,
+      CourseLinkCheck.checking => l10n.courseClaimChecking,
+      CourseLinkCheck.slow => l10n.courseClaimCheckSlow,
+    };
     return Padding(
       key: Key('run-park-course-claim-${t.effortId}'),
       padding: const EdgeInsets.fromLTRB(AppInsets.gutter, 8, 12, 0),
@@ -195,8 +295,10 @@ class _RunParkCourseChipsState extends State<RunParkCourseChips> {
         time: formatEffortTime(t.timeSeconds.toDouble()),
         busy: _claiming == t.effortId,
         onAdd: _claiming != null ? null : () => _claim(t),
-        note: l10n.courseClaimPrivateNote,
-        error: _claimErrors[t.effortId],
+        showAdd: linkNote == null,
+        standing: linkNote,
+        note: linkNote == null ? l10n.courseClaimPrivateNote : null,
+        error: linkNote == null ? _claimErrors[t.effortId] : null,
         errorKey: Key('run-park-course-claim-error-${t.effortId}'),
       ),
     );
@@ -219,22 +321,19 @@ class _RunParkCourseChipsState extends State<RunParkCourseChips> {
           runSpacing: 8,
           children: [
             for (final t in times)
-              ActionChip(
+              wrappingActionChip(
                 key: Key('run-park-course-${t.effortId}'),
-                avatar: Icon(Icons.park_outlined,
+                leading: Icon(Icons.park_outlined,
                     size: 18, color: theme.colorScheme.primary),
-                label: Text(
-                  [
-                    t.courseShortName ?? t.courseName,
-                    formatEffortTime(t.timeSeconds.toDouble()),
-                    ?parkCourseRankText(
-                      l10n,
-                      t,
-                      localeToTag(Localizations.localeOf(context)),
-                    ),
-                  ].join(' · '),
-                  overflow: TextOverflow.ellipsis,
-                ),
+                label: [
+                  t.courseShortName ?? t.courseName,
+                  formatEffortTime(t.timeSeconds.toDouble()),
+                  ?parkCourseRankText(
+                    l10n,
+                    t,
+                    localeToTag(Localizations.localeOf(context)),
+                  ),
+                ].join(' · '),
                 onPressed: () => _open(t),
               ),
           ],
@@ -423,12 +522,15 @@ class CourseClaimLine extends StatelessWidget {
 
 /// "#2 in November, #9 in 2026": a park course time's place on its month's
 /// board where the park is, then on its season's, each when it holds one;
-/// null when it holds neither. Mirrors web `RunParkCourseChips.rank`.
+/// null when it holds neither, and for a time in any state but `ok`, one this
+/// build does not know included (decisions § 3498). Mirrors web
+/// `RunParkCourseChips.rank`.
 String? parkCourseRankText(
   AppLocalizations l10n,
   RunParkCourseTime t,
   String localeTag,
 ) {
+  if (t.state != 'ok') return null;
   final month = formatMonthName(DateTime(t.season, t.month), localeTag);
   final monthRank = t.monthRank;
   final seasonRank = t.seasonRank;

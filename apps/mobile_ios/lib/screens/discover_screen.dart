@@ -4,24 +4,26 @@ import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:geolocator/geolocator.dart' show Position;
 import 'package:intl/intl.dart';
 import 'package:ui_kit/ui_kit.dart'
-    show ActiveFilter, AppInsets, AppSearchField, AppSpace, AsyncView, ChoiceChipOption, EmptyState, FilterBar, HubTabBody, ListCard, LoadingState, StatusPill, buildChoiceChip, showFilterSheet;
+    show ActiveFilter, AppInsets, AppSearchField, AppSpace, AsyncView, ChoiceChipOption, EmptyState, FilterBar, HubTabBody, ListCard, LoadingState, StatusPill, buildChoiceChip, showFilterSheet, wrappingChoiceChip;
 
 import '../event_park_course.dart' show parseEventParkCourse;
 import '../event_nav.dart';
 import '../fab_clearance.dart';
-import '../geocoding.dart' show GeocodedPlace, geocodePlace;
-import '../known_place.dart';
+import '../geocoding.dart' show PlaceLookup, lookupPlace;
 import '../l10n/gen/app_localizations.dart';
 import '../group_run.dart' show eventPath;
 import '../l10n/list_format.dart';
 import '../l10n/locale_support.dart' show activeLocaleTag;
 import '../minor_units.dart';
 import '../preferences.dart' show compactDistanceForPref;
+import '../quiet_location.dart' show locateForBrowse;
 import '../recurrence.dart' show wallTimeInZoneOrLocal;
 import '../social_service.dart';
 import '../widgets/error_state.dart';
+import '../widgets/near_filter_group.dart';
 import '../widgets/unverified_tag.dart';
 
 /// Cross-club activity search: the Social hub's Events tab (named Discover
@@ -35,16 +37,19 @@ class DiscoverScreen extends StatefulWidget {
   final ApiClient api;
   final SocialService social;
 
-  /// Test seams for Near me and the place field; production reads the best
-  /// place the app knows and geocodes through the configured provider.
-  final Future<KnownPlace?> Function()? locate;
-  final Future<GeocodedPlace?> Function(String term)? geocoder;
+  /// Test-only DI seam for Near me, the one control here that may ask for
+  /// location.
+  final Future<Position> Function() locate;
+
+  /// Test seam for the place field; production geocodes through the
+  /// configured provider.
+  final Future<PlaceLookup> Function(String term)? geocoder;
 
   const DiscoverScreen({
     super.key,
     required this.api,
     required this.social,
-    this.locate,
+    this.locate = locateForBrowse,
     this.geocoder,
   });
 
@@ -66,15 +71,13 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   String _time = '';
   String _paid = '';
 
-  /// The club-point centroid the RPC ranks by, the geocoded place's radius
-  /// (null for Near me, so the RPC's default applies) and the active chip's
-  /// value. Nothing here is stored or sent anywhere but the search.
-  KnownPlace? _center;
-  double? _radiusM;
-  String _nearLabel = '';
-  String? _nearError;
-  bool _locating = false;
-  final _nearCtl = TextEditingController();
+  /// Nothing in it is stored or sent anywhere but the search.
+  late final NearFilter _near = NearFilter(
+    locate: () => widget.locate(),
+    lookup: (place) => (widget.geocoder ??
+        (q) => lookupPlace(q, apiKey: dotenv.env['MAPTILER_KEY'] ?? ''))(place),
+    onChanged: () => _set(() {}),
+  );
 
   bool _loading = true;
   bool _error = false;
@@ -90,7 +93,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   void dispose() {
     _debounce?.cancel();
     _searchCtl.dispose();
-    _nearCtl.dispose();
+    _near.dispose();
     super.dispose();
   }
 
@@ -101,6 +104,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
 
   Future<void> _run() async {
     final gen = ++_searchGen;
+    final near = _near.place;
     setState(() {
       _loading = true;
       _error = false;
@@ -113,8 +117,8 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
         byday: _byday.isEmpty ? null : _byday,
         time: _time.isEmpty ? null : _time,
         paid: _paid.isEmpty ? null : _paid,
-        center: _center,
-        radiusM: _radiusM,
+        center: near == null ? null : (lat: near.lat, lng: near.lng),
+        radiusM: near?.radiusM,
       );
       if (!mounted || gen != _searchGen) return;
       setState(() {
@@ -255,7 +259,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
       _byday.isNotEmpty ||
       _time.isNotEmpty ||
       _paid.isNotEmpty ||
-      _center != null;
+      _near.place != null;
 
   void _set(VoidCallback change) {
     setState(change);
@@ -265,6 +269,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   void _clearFilters() {
     _debounce?.cancel();
     _searchCtl.clear();
+    _near.reset();
     _set(() {
       _query = '';
       _category = '';
@@ -272,80 +277,6 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
       _byday = '';
       _time = '';
       _paid = '';
-      _clearNearState();
-    });
-  }
-
-  void _clearNearState() {
-    _nearCtl.clear();
-    _center = null;
-    _radiusM = null;
-    _nearLabel = '';
-    _nearError = null;
-  }
-
-  void _clearNear() => _set(_clearNearState);
-
-  Future<void> _nearMe() async {
-    final l10n = AppLocalizations.of(context);
-    setState(() {
-      _locating = true;
-      _nearError = null;
-    });
-    KnownPlace? place;
-    try {
-      place = await (widget.locate ?? bestKnownPlace)();
-    } catch (e) {
-      debugPrint('discover: near me failed: $e');
-    }
-    if (!mounted) return;
-    if (place == null) {
-      setState(() {
-        _locating = false;
-        _nearError = l10n.discoverNearUnavailable;
-      });
-      return;
-    }
-    _set(() {
-      _locating = false;
-      _nearCtl.clear();
-      _center = place;
-      _radiusM = null;
-      _nearLabel = l10n.discoverNearMe;
-    });
-  }
-
-  Future<void> _nearPlace(String raw) async {
-    final l10n = AppLocalizations.of(context);
-    final term = raw.trim();
-    if (term.isEmpty) {
-      if (_center != null) _clearNear();
-      return;
-    }
-    setState(() {
-      _locating = true;
-      _nearError = null;
-    });
-    GeocodedPlace? place;
-    try {
-      place = await (widget.geocoder ??
-          (q) => geocodePlace(q, apiKey: dotenv.env['MAPTILER_KEY'] ?? ''))(term);
-    } catch (e) {
-      debugPrint('discover: geocode failed: $e');
-    }
-    if (!mounted) return;
-    if (place == null) {
-      setState(() {
-        _locating = false;
-        _nearError = l10n.discoverNearNoMatch;
-      });
-      return;
-    }
-    _set(() {
-      _locating = false;
-      _center = (lat: place!.lat, lng: place.lng);
-      _radiusM = place.radiusM;
-      _nearLabel = term;
     });
   }
 
@@ -369,9 +300,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
         active(_timeFilterLabel(l10n, _time), () => _set(() => _time = '')),
       if (_paid.isNotEmpty)
         active(_priceFilterLabel(l10n, _paid), () => _set(() => _paid = '')),
-      if (_center != null)
-        active(l10n.commonLabelValue(l10n.discoverNearLabel, _nearLabel),
-            _clearNear),
+      if (_near.chipLabel(l10n) case final near?) active(near, _near.anywhere),
     ];
     return FilterBar(
       key: const ValueKey('events-filter-bar'),
@@ -429,8 +358,8 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                       spacing: AppSpace.sm,
                       children: [
                         for (final v in values)
-                          ChoiceChip(
-                            label: Text(label(v)),
+                          wrappingChoiceChip(
+                            label: label(v),
                             selected: v == selected,
                             onSelected: (_) {
                               onPick(v);
@@ -443,14 +372,11 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                 ],
               ),
             );
-        Future<void> afterNear(Future<void> action) async {
-          await action;
-          if (sheetContext.mounted) setSheet(() {});
-        }
         return Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            NearFilterGroup(keyPrefix: 'discover', filter: _near),
             group(
               l10n.discoverCadenceLabel,
               const ['', 'one_off', 'weekly', 'biweekly', 'monthly'],
@@ -478,73 +404,6 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
               _paid,
               (v) => _priceFilterLabel(l10n, v),
               (v) => _set(() => _paid = v),
-            ),
-            Padding(
-              padding: const EdgeInsets.only(bottom: AppSpace.md),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(l10n.discoverNearLabel,
-                      style: theme.textTheme.titleSmall),
-                  const SizedBox(height: AppSpace.sm),
-                  // semantics-children: names the group of near chips; each chip stays its own choice
-                  Semantics(
-                    container: true,
-                    label: l10n.discoverNearLabel,
-                    child: Wrap(
-                      spacing: AppSpace.sm,
-                      children: [
-                        ChoiceChip(
-                          key: const Key('discover-near-anywhere'),
-                          label: Text(l10n.discoverNearAnywhere),
-                          selected: _center == null,
-                          onSelected: (_) {
-                            if (_center != null) _clearNear();
-                            setSheet(() {});
-                          },
-                        ),
-                        ChoiceChip(
-                          key: const Key('discover-near-me'),
-                          label: Text(l10n.discoverNearMe),
-                          selected: _center != null &&
-                              _nearLabel == l10n.discoverNearMe,
-                          onSelected: _locating
-                              ? null
-                              : (_) {
-                                  setSheet(() {});
-                                  afterNear(_nearMe());
-                                },
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: AppSpace.sm),
-                  TextField(
-                    key: const Key('discover-near-place'),
-                    controller: _nearCtl,
-                    textInputAction: TextInputAction.search,
-                    decoration: InputDecoration(
-                      labelText: l10n.discoverNearPlaceholder,
-                      prefixIcon: const Icon(Icons.place),
-                      isDense: true,
-                    ),
-                    onSubmitted: (v) {
-                      setSheet(() {});
-                      afterNear(_nearPlace(v));
-                    },
-                  ),
-                  if (_nearError != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: AppSpace.sm),
-                      child: Text(
-                        _nearError!,
-                        key: const Key('discover-near-error'),
-                        style: theme.textTheme.bodySmall
-                            ?.copyWith(color: theme.colorScheme.error),
-                      ),
-                    ),
-                ],
-              ),
             ),
           ],
         );

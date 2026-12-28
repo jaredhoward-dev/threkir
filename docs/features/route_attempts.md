@@ -103,6 +103,26 @@ loses its score and segment times while it keeps its link.
   start or a detour earns no time for a stretch not run. The fastest such pass
   is the effort, in the route's own direction only. `segment-match` is the one
   writer of `segment_efforts`; both run details only read them.
+- **Segment times after a link.** The link queues the pass, so the run's
+  Segments list (`RunSegmentEfforts.svelte`, `run_segment_efforts.dart`) asks
+  `route_attempts` whether the run is `scored` on the route and reads its
+  times after a yes: `record_route_coverage` writes the score and the times
+  together. Until then it says it is checking, never that the run has no
+  segment times. It asks every 30 seconds, six times at most, none while the
+  page is hidden, then says it is taking a while and to open the run again
+  later (decisions § 3515). It stops sooner, on the line below, when the
+  server says no pass is on its way any more.
+- **A linked run opened with no segment times** is asked about the same way
+  (decisions § 3520, § 3541). Not `scored` means one of two things, and
+  `run_timing_pass_pending` tells them apart: while a pass over the run is
+  queued or running the list says it is checking, however old the run is.
+  Otherwise, and always for a run with no track, it says the run hasn't been
+  timed on this route's segments. "No segment efforts" is said only of a run
+  the server scored. A failed read shows an error with Retry. Where the server
+  cannot say (no function yet, or a track still to be uploaded) the list goes
+  by `run_park_courses_scored`, which answers for the pass over the run's
+  track, and by the clock, for at most a day after the run ended or reached
+  the server.
 - **Linking an unlinked run.** `route_link_candidates(track)` returns the
   caller's own routes whose line passes the track, with their lines, and
   `routesTheRunFits` keeps those the run covers as an attempt and is within 20%

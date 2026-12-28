@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' show FunctionException;
 
 import '../l10n/gen/app_localizations.dart';
 import '../park_course_report.dart';
+import 'char_limit_counter.dart';
 import 'form_sheet.dart';
 import 'top_banner.dart';
 
@@ -112,6 +113,7 @@ class _ParkCourseReportSheetState extends State<ParkCourseReportSheet> {
   }
 
   Future<void> _submit() async {
+    if (refuseTooLong(context, [_notesCtl, _emailCtl])) return;
     if (!_canSubmit) return;
     setState(() {
       _busy = true;
@@ -224,7 +226,7 @@ class _ParkCourseReportSheetState extends State<ParkCourseReportSheet> {
               key: const Key('park-course-report-notes'),
               controller: _notesCtl,
               maxLines: 4,
-              maxLength: kCourseReportNotesMax,
+              buildCounter: charLimitCounter(_notesCtl, kCourseReportNotesMax),
               enabled: !_busy,
               onChanged: (_) => setState(() {}),
               decoration: InputDecoration(
@@ -237,7 +239,7 @@ class _ParkCourseReportSheetState extends State<ParkCourseReportSheet> {
               controller: _emailCtl,
               keyboardType: TextInputType.emailAddress,
               autofillHints: const [AutofillHints.email],
-              maxLength: kCourseReportEmailMax,
+              buildCounter: charLimitCounter(_emailCtl, kCourseReportEmailMax),
               enabled: !_busy,
               onChanged: (_) => setState(() {}),
               decoration: InputDecoration(

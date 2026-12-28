@@ -11,7 +11,7 @@ import 'package:ui_kit/ui_kit.dart'
 
 import '../event_nav.dart';
 import '../event_park_course.dart' show parseEventParkCourse;
-import '../geocoding.dart' show GeocodedPlace, geocodePlace;
+import '../geocoding.dart' show PlaceLookup, PlaceLookupStatus, lookupPlace;
 import '../group_run.dart' show eventPath;
 import '../known_place.dart';
 import '../l10n/gen/app_localizations.dart';
@@ -40,6 +40,7 @@ import '../social_surface_requests.dart';
 import '../training_service.dart';
 import 'club_form_sheet.dart';
 import 'error_state.dart';
+import 'locate_problem.dart';
 import 'top_banner.dart';
 import 'unverified_tag.dart';
 
@@ -76,8 +77,8 @@ class NearYouSection extends StatefulWidget {
   /// Test seam for "Use my location", the one path that may prompt.
   final Future<Position> Function() locate;
 
-  /// Test seam; production geocodes through [geocodePlace].
-  final Future<GeocodedPlace?> Function(String query)? geocoder;
+  /// Test seam; production geocodes through [lookupPlace].
+  final Future<PlaceLookup> Function(String query)? geocoder;
 
   /// Test seam; production reads `happening_near`.
   final Future<List<HappeningNearRow>> Function(KnownPlace place)? fetch;
@@ -94,6 +95,7 @@ class _NearYouSectionState extends State<NearYouSection> {
   String? _notice;
   bool _busy = false;
   bool _typing = false;
+  LocateProblem? _locateProblem;
   final _placeCtrl = TextEditingController();
   List<HappeningNearRow> _rows = const [];
   int _gen = 0;
@@ -147,6 +149,7 @@ class _NearYouSectionState extends State<NearYouSection> {
       _placeName = name;
       _source = source;
       _notice = null;
+      _locateProblem = null;
       _phase = _Phase.loading;
     });
     try {
@@ -171,6 +174,7 @@ class _NearYouSectionState extends State<NearYouSection> {
     setState(() {
       _busy = true;
       _notice = null;
+      _locateProblem = null;
     });
     final l10n = AppLocalizations.of(context);
     try {
@@ -187,7 +191,7 @@ class _NearYouSectionState extends State<NearYouSection> {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _notice = l10n.nearYouLocationUnavailable;
+        _locateProblem = LocateProblem.from(l10n, e);
       });
     }
   }
@@ -197,6 +201,7 @@ class _NearYouSectionState extends State<NearYouSection> {
     setState(() {
       _typing = true;
       _notice = null;
+      _locateProblem = null;
     });
   }
 
@@ -207,18 +212,23 @@ class _NearYouSectionState extends State<NearYouSection> {
     setState(() {
       _busy = true;
       _notice = null;
+      _locateProblem = null;
     });
-    GeocodedPlace? found;
+    PlaceLookup answer;
     try {
-      found = await (widget.geocoder ??
-          (q) => geocodePlace(q, apiKey: dotenv.env['MAPTILER_KEY'] ?? ''))(query);
+      answer = await (widget.geocoder ??
+          (q) => lookupPlace(q, apiKey: dotenv.env['MAPTILER_KEY'] ?? ''))(query);
     } catch (e) {
       debugPrint('near you: place lookup failed: $e');
+      answer = const PlaceLookup.unavailable();
     }
     if (!mounted) return;
     setState(() => _busy = false);
+    final found = answer.place;
     if (found == null) {
-      setState(() => _notice = l10n.nearYouPlaceNotFound);
+      setState(() => _notice = answer.status == PlaceLookupStatus.unavailable
+          ? l10n.nearbyAreaSearchUnavailable
+          : l10n.nearYouPlaceNotFound);
       return;
     }
     _placeCtrl.clear();
@@ -437,6 +447,12 @@ class _NearYouSectionState extends State<NearYouSection> {
               Text(_notice!,
                   style: muted?.copyWith(color: theme.colorScheme.error)),
             ],
+            if (_locateProblem case final problem?)
+              LocateProblemNote(
+                key: const ValueKey('near-you-locate-problem'),
+                problem: problem,
+                onRetry: _useLocation,
+              ),
             const SizedBox(height: 12),
             FilledButton.icon(
               key: const ValueKey('near-you-use-location'),

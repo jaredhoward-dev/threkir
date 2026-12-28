@@ -10,9 +10,12 @@ import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ui_kit/ui_kit.dart';
 
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/widgets/notification_bell.dart';
+import 'app_font.dart';
+import 'worst_case_layout.dart';
 
 class _FakeApiClient extends ApiClient {
   int unread = 0;
@@ -178,6 +181,37 @@ void main() {
       final selected = tabBar.tabs[tabBar.controller!.index] as Tab;
       expect(selected.text, 'Notifications');
     });
+
+    for (final unread in [3, 40]) {
+      worstCaseTestWidgets('$unread unread on the bell',
+          (tester, locale) async {
+        await loadAppFont();
+        await tester.pumpWidget(worstCaseApp(
+          locale: locale,
+          home: Scaffold(
+            appBar: AppBar(actions: [
+              NotificationBell(api: _FakeApiClient()..unread = unread),
+              // As on the Social page, which seats the bell last.
+              const SizedBox(width: AppSpace.xs),
+            ]),
+          ),
+        ));
+        await tester.pump();
+        await tester.pump();
+        final icon =
+            tester.getRect(find.byIcon(Icons.notifications_active));
+        final badge = tester.getRect(find
+            .ancestor(
+                of: find.text(unread > 9 ? '9+' : '$unread'),
+                matching: find.byType(Container))
+            .first);
+        expect(badge.bottom, lessThanOrEqualTo(icon.top + 12.5));
+        expect(badge.left, greaterThanOrEqualTo(icon.left + 11.5));
+        expect(badge.right, lessThanOrEqualTo(320));
+        expect(tester.getSize(find.byType(IconButton)).shortestSide,
+            greaterThanOrEqualTo(48));
+      });
+    }
 
     testWidgets('signed-out user (api.userId == null) does not crash',
         (tester) async {

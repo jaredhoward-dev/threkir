@@ -725,6 +725,12 @@ abstract class AppLocalizations {
   /// **'{count, plural, one{Map added to 1 run that was missing it} other{Maps added to {count} runs that were missing them}}'**
   String importResultFilledMaps(int count);
 
+  /// Of the runs a Strava archive import gave a map to, those that people other than the runner can see, public or shared with followers. Shown under importResultFilledMaps
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{Other people can see {count} run that now has a map, so they can see the map too} other{Other people can see {count} runs that now have a map, so they can see the maps too}}. Your privacy zones are applied. You can change who sees a run on its page.'**
+  String importResultShownMaps(int count);
+
   /// Runs already here without a map whose map is in the Strava archive but could not be saved this time; importing the same file again retries them
   ///
   /// In en, this message translates to:
@@ -1270,6 +1276,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Dismiss'**
   String get commonDismiss;
+
+  /// A capped text field holds more characters than its column takes. {count} and {max} count code points, as the server does. Nothing is cut; saving or sending waits until the text is shorter. Web twin common.textTooLong.
+  ///
+  /// In en, this message translates to:
+  /// **'Too long: {count}/{max}. Shorten the text to continue.'**
+  String commonTextTooLong(int count, int max);
 
   /// Joins an already-localised label to its value or note (tooltips, screen-reader labels, the roadbook fuel line, plan card facts, the ongoing run notification). Code never glues the two with a literal ': ': the separator is the locale's (ja full-width colon, fr space before the colon). Web twin common.labelValue.
   ///
@@ -4529,6 +4541,12 @@ abstract class AppLocalizations {
   /// **'Your plan has changed. Check today\'s workout, then start again.'**
   String get runWorkoutPlanChanged;
 
+  /// Banner in place of 'Workout loaded' when the plan a workout belongs to could not be read, so its easy, tempo and similar steps have no pace to run to
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load your plan\'s paces, so some steps have no target pace.'**
+  String get runWorkoutPacesUnread;
+
   /// Banner shown when a structured workout is loaded on the recorder, before its run starts (the centre button's Start, or the countdown a Start on the workout already began)
   ///
   /// In en, this message translates to:
@@ -4702,6 +4720,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Saved offline.'**
   String get runSavedOffline;
+
+  /// Run screen: shown when a finished run belongs to an account that is not signed in, because the phone was signed out during the run
+  ///
+  /// In en, this message translates to:
+  /// **'Run saved. Sign in to the account that started it to see it.'**
+  String get runSavedForItsAccount;
+
+  /// Run screen and home banner: a recording was thrown away because the account that started it was deleted from this phone during it
+  ///
+  /// In en, this message translates to:
+  /// **'Run not kept. The account that started it has been deleted.'**
+  String get runNotKeptAccountDeleted;
 
   /// Banner shown at each split/distance tick during a run, showing total distance and current pace or speed
   ///
@@ -6519,6 +6549,18 @@ abstract class AppLocalizations {
   /// **'Couldn\'t save \"{name}\" as a route.'**
   String runDetailRouteSaveFailed(String name);
 
+  /// Banner after a route is saved while the account that drew it, or whose run it came from, is not signed in
+  ///
+  /// In en, this message translates to:
+  /// **'Route saved. Sign in to the account that made it to see it.'**
+  String get routeSavedForItsAccount;
+
+  /// Banner when a route is not saved because the account that drew it, or whose run it came from, was deleted from this phone
+  ///
+  /// In en, this message translates to:
+  /// **'Route not saved. The account that made it has been deleted.'**
+  String get routeNotKeptAccountDeleted;
+
   /// Banner shown when flipping a run to public fails
   ///
   /// In en, this message translates to:
@@ -6879,6 +6921,12 @@ abstract class AppLocalizations {
   /// **'Import failed: pick the file from local storage, not a cloud-only document picker.'**
   String get routesImportFailedLocalOnly;
 
+  /// Banner line after importing route files: how many routes were read but could not be saved on the phone, for example because it is full. Shown under routesImported when others were saved, or alone when none was.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 route could not be saved} other{{count} routes could not be saved}}'**
+  String routesImportNotSaved(int count);
+
   /// Banner after importing a route file. One route is named, with how many course markers (aid stations, cut-offs and so on) the file carried; several give a count.
   ///
   /// In en, this message translates to:
@@ -7125,11 +7173,77 @@ abstract class AppLocalizations {
   /// **'{deleted} deleted; {failed} failed — check your connection.'**
   String routesDeletePartial(int deleted, int failed);
 
+  /// Banner when the account changed while several routes were being deleted: how many were deleted, and how many wait for the account that asked
+  ///
+  /// In en, this message translates to:
+  /// **'The signed-in account changed, so deleting stopped. {deleted} deleted; {waiting} will be deleted when the first account signs in here again.'**
+  String routesDeleteAccountChanged(int deleted, int waiting);
+
   /// Banner shown after a successful bulk delete of routes
   ///
   /// In en, this message translates to:
   /// **'{count, plural, one{{count} route deleted.} other{{count} routes deleted.}}'**
   String routesDeleteDone(int count);
+
+  /// Banner after a delete that removed routes from this phone but nothing online, because the server did not show them. Can follow routesDeleteDone in one banner
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} route removed from this phone only. We couldn\'t find it online, so nothing was deleted there.} other{{count} routes removed from this phone only. We couldn\'t find them online, so nothing was deleted there.}}'**
+  String routesDeletePhoneOnly(int count);
+
+  /// Note above the routes list: routes on this phone that neither the phone nor the server can match to an account. A Review button sits under it
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{We couldn\'t tell whose {count} route on this phone is.} other{We couldn\'t tell whose {count} routes on this phone are.}}'**
+  String routesUnplacedNotice(int count);
+
+  /// Title of the sheet that asks about routes that could not be matched to an account
+  ///
+  /// In en, this message translates to:
+  /// **'Whose routes are these?'**
+  String get routesUnplacedTitle;
+
+  /// Intro of the sheet that asks about routes that could not be matched to an account
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t match these routes to an account online, so this phone may hold the only copy. Nothing is sent or deleted until you choose. A route you keep is saved to your account as private.'**
+  String get routesUnplacedBody;
+
+  /// Button: the route is the runner's own, so save it to their account
+  ///
+  /// In en, this message translates to:
+  /// **'Keep as mine'**
+  String get routesUnplacedKeep;
+
+  /// Button on a route that may belong to someone else who uses this phone: leave it on the phone for them
+  ///
+  /// In en, this message translates to:
+  /// **'Not mine'**
+  String get routesUnplacedNotMine;
+
+  /// Shown in place of the name of a route that may belong to someone else who uses this phone
+  ///
+  /// In en, this message translates to:
+  /// **'Route from another account'**
+  String get routesUnplacedHidden;
+
+  /// Under routesUnplacedHidden: why the name is hidden, and what the Not mine button (routesUnplacedNotMine) does
+  ///
+  /// In en, this message translates to:
+  /// **'It may belong to someone else who uses this phone, so its name is hidden. Choose “Not mine” to leave it here for them.'**
+  String get routesUnplacedHiddenBody;
+
+  /// Title of the confirm before a route that could not be matched to an account is removed from this phone
+  ///
+  /// In en, this message translates to:
+  /// **'Remove this route?'**
+  String get routesUnplacedRemoveTitle;
+
+  /// Body of the confirm before a route that could not be matched to an account is removed from this phone
+  ///
+  /// In en, this message translates to:
+  /// **'This phone may hold the only copy. You can\'t undo this.'**
+  String get routesUnplacedRemoveBody;
 
   /// Screen-reader announcement when the builder's route is cleared
   ///
@@ -7286,12 +7400,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Saved locally. {detail} Will sync next time.'**
   String routeBuilderSavedLocally(String detail);
-
-  /// Banner shown when the Locate-me FAB can't get a position
-  ///
-  /// In en, this message translates to:
-  /// **'Location unavailable: {error}'**
-  String routeBuilderLocationUnavailable(String error);
 
   /// Friendly save-route error message when Supabase couldn't be reached
   ///
@@ -8443,18 +8551,6 @@ abstract class AppLocalizations {
   /// **'Could not load more — check your connection'**
   String get exploreRoutesLoadMoreFailed;
 
-  /// Error state shown when location permission is denied in near-me mode
-  ///
-  /// In en, this message translates to:
-  /// **'Location permission required to find nearby routes'**
-  String get exploreRoutesLocationPermissionRequired;
-
-  /// Error state shown when a near-me search cannot get a position; {error} is the lower-case reason (location off, no fix in time)
-  ///
-  /// In en, this message translates to:
-  /// **'Location unavailable: {error}'**
-  String exploreRoutesNearbyLocationUnavailable(String error);
-
   /// Error state shown when a near-me search fails
   ///
   /// In en, this message translates to:
@@ -8466,12 +8562,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No routes match your search'**
   String get exploreRoutesEmptyNoMatch;
-
-  /// Explore's Near me when location was refused for good, above an Open settings button
-  ///
-  /// In en, this message translates to:
-  /// **'Location is off for this app. Turn it on in Settings to see routes near you.'**
-  String get exploreRoutesLocationOff;
 
   /// Explore's empty state when filters are on and nothing matches, above a Clear filters button
   ///
@@ -9565,6 +9655,12 @@ abstract class AppLocalizations {
   /// **'Couldn\'t update the suggested change: {error}'**
   String planChangeFailed(String error);
 
+  /// Suggested change to a race or goal time (decisions § 3543): refused because the plan changed after it was sent
+  ///
+  /// In en, this message translates to:
+  /// **'The plan has changed since this was sent, so it can\'t be applied. It has to be sent again.'**
+  String get planChangePlanChangedSince;
+
   /// Suggested change to a coach-assigned plan (decisions § 2382): approvedToast
   ///
   /// In en, this message translates to:
@@ -9762,6 +9858,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'A payment you made for an event is going back to you.'**
   String get profileNotifPaymentReturned;
+
+  /// Inbox line for a safety contact who can no longer be alerted. A tap opens the safety contacts list
+  ///
+  /// In en, this message translates to:
+  /// **'One of your safety contacts is no longer available. Check your list'**
+  String get profileNotifSafetyContactGone;
 
   /// Notification text for a refund the bank reversed, on an event order or a donation
   ///
@@ -9979,13 +10081,7 @@ abstract class AppLocalizations {
   /// **'Near'**
   String get discoverNearLabel;
 
-  /// Events tab Filters sheet — label of the place field whose submitted text is geocoded to a search centre. Web twin discover.nearPlaceholder
-  ///
-  /// In en, this message translates to:
-  /// **'Near a place'**
-  String get discoverNearPlaceholder;
-
-  /// Events tab Filters sheet — chip that centres the search on the best place the app already knows, and the active chip's value then. Web twin discover.nearMe
+  /// Events tab and Races & courses Filters sheets: chip that centres the search on where the runner is (this may raise the system permission prompt), and the active chip then. Web twin discover.nearMe
   ///
   /// In en, this message translates to:
   /// **'Near me'**
@@ -10002,12 +10098,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t find that place.'**
   String get discoverNearNoMatch;
-
-  /// Events tab Filters sheet — Near me found no remembered map view, no granted location fix and no recorded run start to centre on
-  ///
-  /// In en, this message translates to:
-  /// **'Couldn\'t work out where you are. Try a place instead.'**
-  String get discoverNearUnavailable;
 
   /// Events tab result card — how far the club's public point is from the search centre, after the category and cadence. Web twin discover.distanceAway
   ///
@@ -10080,6 +10170,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Search by name or location'**
   String get clubsSearchHint;
+
+  /// Above the Browse results on Clubs when the typed place could not be looked up, so only name and location text was matched. Same text as web socialClubs.areaSearchLost
+  ///
+  /// In en, this message translates to:
+  /// **'Area search isn\'t working right now, so these are only the clubs whose name or location contains what you typed.'**
+  String get clubsAreaSearchLost;
 
   /// Hint in the search field on Clubs → My clubs, which filters the clubs the runner belongs to by name. Same text as web socialClubs.mineSearchPlaceholder
   ///
@@ -10645,6 +10741,18 @@ abstract class AppLocalizations {
   /// **'Event not found.'**
   String get eventNotFound;
 
+  /// Event page already open when the server answers that the event no longer exists for this viewer (deleted, or made private; the two cannot be told apart). The page stays, its buttons that would change the event are off, and a Retry button follows
+  ///
+  /// In en, this message translates to:
+  /// **'This event was deleted, or you can no longer see it. The details here may be out of date, and you can\'t change them.'**
+  String get eventGone;
+
+  /// On Home in the next event card's place when the read failed; Retry sits beside it. Same text as web dash.eventLoadFailed
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load your next event.'**
+  String get upcomingEventLoadFailed;
+
   /// Banner when tapping the next-event card on Home cannot open the event (its club could not be read, or the runner left it); offers Retry
   ///
   /// In en, this message translates to:
@@ -10909,6 +11017,18 @@ abstract class AppLocalizations {
   /// **'No-show'**
   String get eventAttendanceNoShow;
 
+  /// Club event page (decisions § 3456): banner when a write (RSVP, attendance, a result, race control, calling a date off) got no answer within the time limit and the page reads the event again to find out
+  ///
+  /// In en, this message translates to:
+  /// **'No answer in time. This may have gone through, so the page is checking.'**
+  String get eventWriteNoAnswer;
+
+  /// Club event page (decisions § 3456): in place of the returned-payment note when it could not be read; Retry follows
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t check whether a payment of yours was returned.'**
+  String get eventPaymentCheckFailed;
+
   /// Error banner when marking attendance fails
   ///
   /// In en, this message translates to:
@@ -10956,6 +11076,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Can\'t make it'**
   String get eventRsvpDeclined;
+
+  /// Dialog title: a runner who is going for free leaves an event that has since been given a price
+  ///
+  /// In en, this message translates to:
+  /// **'Give up your place?'**
+  String get eventGiveUpPlaceTitle;
+
+  /// Dialog body: the place goes to the waitlist, and coming back would mean paying
+  ///
+  /// In en, this message translates to:
+  /// **'You won\'t be going any more, and your place opens up for someone on the waitlist. The event has a price now, so coming back later means paying for a place.'**
+  String get eventGiveUpPlaceBody;
+
+  /// Confirm button of the give-up-your-place dialog
+  ///
+  /// In en, this message translates to:
+  /// **'Give up my place'**
+  String get eventGiveUpPlaceConfirm;
+
+  /// Banner: a place with a payment behind it was not given up by the answer pressed; it is cancelled on the web
+  ///
+  /// In en, this message translates to:
+  /// **'Your place on this event comes with a payment. Cancel it on the web, where any refund is handled.'**
+  String get eventPaidCancelOnWeb;
+
+  /// Banner action: opens the event page on the web
+  ///
+  /// In en, this message translates to:
+  /// **'Open the event'**
+  String get eventPaidCancelOnWebOpen;
 
   /// Race control banner — armed
   ///
@@ -11050,7 +11200,7 @@ abstract class AppLocalizations {
   /// No description provided for @eventRaceCancelConfirmBody.
   ///
   /// In en, this message translates to:
-  /// **'Cancel the race? This aborts the event for every runner and can\'t be undone.'**
+  /// **'Cancel the race? This aborts the event for every runner.'**
   String get eventRaceCancelConfirmBody;
 
   /// Banner shown after posting an admin update
@@ -11137,6 +11287,24 @@ abstract class AppLocalizations {
   /// **'No results yet. Submit your time after the event and others will see it here.'**
   String get eventNoResults;
 
+  /// Event page: the results of a race could not be read again, so the list may be old; a Retry button follows
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load the results.'**
+  String get eventResultsLoadFailed;
+
+  /// Event page, two hours after a race finished: the page no longer looks for new results; a Retry button follows
+  ///
+  /// In en, this message translates to:
+  /// **'This page has stopped checking for new results. The list may be out of date.'**
+  String get eventResultsCheckEnded;
+
+  /// Event page results: screen-reader announcement of how many runners a search of the results found
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, one{{n} runner found} other{{n} runners found}}'**
+  String eventResultsSearchFound(int n);
+
   /// Fallback name in a result row
   ///
   /// In en, this message translates to:
@@ -11220,6 +11388,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Delayed'**
   String get liveSpectatorBadgeStale;
+
+  /// Live spectator, a share that went quiet or was ended; never says the run finished
+  ///
+  /// In en, this message translates to:
+  /// **'Signal lost'**
+  String get liveSpectatorBadgeSignalLost;
+
+  /// Live spectator, a share that went quiet or was ended; never says the run finished
+  ///
+  /// In en, this message translates to:
+  /// **'No position'**
+  String get liveSpectatorBadgeNoPosition;
+
+  /// Live spectator, a share that went quiet or was ended; never says the run finished
+  ///
+  /// In en, this message translates to:
+  /// **'Sharing ended'**
+  String get liveSpectatorBadgeSharingEnded;
+
+  /// Live spectator, a share that went quiet or was ended; never says the run finished
+  ///
+  /// In en, this message translates to:
+  /// **'Signal lost'**
+  String get liveSpectatorSignalLostTitle;
+
+  /// Quiet live share: when the last position arrived
+  ///
+  /// In en, this message translates to:
+  /// **'Last position: {time}'**
+  String liveSpectatorLastPositionAt(String time);
+
+  /// Live spectator, a share that went quiet or was ended; never says the run finished
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing newer has arrived since then. The phone may be out of coverage, paused or out of power. This screen can\'t tell whether the run is still going, and it updates by itself if a new position arrives.'**
+  String get liveSpectatorSignalLostBody;
+
+  /// Live spectator, a share that went quiet or was ended; never says the run finished
+  ///
+  /// In en, this message translates to:
+  /// **'No position to show'**
+  String get liveSpectatorNoPositionTitle;
+
+  /// Quiet live share with no position left: when sharing began
+  ///
+  /// In en, this message translates to:
+  /// **'Sharing started: {time}'**
+  String liveSpectatorSharingSince(String time);
+
+  /// Live spectator, a share that went quiet or was ended; never says the run finished
+  ///
+  /// In en, this message translates to:
+  /// **'This screen has no position from the runner\'s phone. Positions are removed after 48 hours, so an older one may be gone. This screen can\'t tell whether the run is still going, and it updates by itself if a new position arrives.'**
+  String get liveSpectatorNoPositionBody;
+
+  /// Live spectator, a share that went quiet or was ended; never says the run finished
+  ///
+  /// In en, this message translates to:
+  /// **'Live sharing has ended'**
+  String get liveSpectatorSharingEndedTitle;
+
+  /// Live spectator, a share that went quiet or was ended; never says the run finished
+  ///
+  /// In en, this message translates to:
+  /// **'The runner stopped sharing, or the run is no longer public. That doesn\'t mean the run is finished.'**
+  String get liveSpectatorSharingEndedBody;
+
+  /// Live spectator, a share that went quiet or was ended; never says the run finished
+  ///
+  /// In en, this message translates to:
+  /// **'This screen couldn\'t check for a newer position just now, so there may be one. It keeps trying.'**
+  String get liveSpectatorQuietUnchecked;
 
   /// Status badge — last position is a coarse privacy-zone last-seen fix, not a precise location
   ///
@@ -13705,6 +13945,12 @@ abstract class AppLocalizations {
   /// **'Tap to view'**
   String get coachArchiveTapToView;
 
+  /// In the Coach's chat history drawer, beside a Retry button, when the past conversations could not be read
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load your past conversations.'**
+  String get coachHistoryLoadFailed;
+
   /// Tooltip for the overflow menu on an archived coach conversation row
   ///
   /// In en, this message translates to:
@@ -13818,6 +14064,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, one{{count} message left today} other{{count} messages left today}}'**
   String coachMessagesLeft(int count);
+
+  /// In the Coach's strip, beside a Retry button, when whether the runner has Pro could not be read
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t check whether you have Pro.'**
+  String get coachTierLoadFailed;
+
+  /// In the Coach's strip, beside a Retry button, when today's message count could not be read
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t check how many messages you have left today.'**
+  String get coachUsageLoadFailed;
 
   /// Empty-chat prompt when a plan is active
   ///
@@ -14047,10 +14305,10 @@ abstract class AppLocalizations {
   /// **'Could not reach the Coach. Check your connection and try again.'**
   String get coachTransportError;
 
-  /// Shown when the Coach reply stream fails part-way; the server sends no text of its own
+  /// Shown when the Coach reply stream fails part-way, with a Retry button beside the question in the conversation; the server sends no text of its own
   ///
   /// In en, this message translates to:
-  /// **'The Coach\'s reply was cut off. Try sending your message again.'**
+  /// **'The Coach\'s reply was cut off. Your question is still here.'**
   String get coachStreamFailed;
 
   /// Error starting a new conversation
@@ -15414,11 +15672,29 @@ abstract class AppLocalizations {
   /// **'{count, plural, one{{count} run was not added, because you deleted it. You can restore it from Recently deleted.} other{{count} runs were not added, because you deleted them. You can restore them from Recently deleted.}}'**
   String recentlyDeletedRunsNotAdded(int count);
 
+  /// Shown after restoring a backup: runs in it that were left out because their activity was deleted on Strava. They cannot be brought back.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} run was deleted on Strava, so it was not restored.} other{{count} runs were deleted on Strava, so they were not restored.}}'**
+  String restoreGoneOnStrava(int count);
+
   /// Banner after an item went to Recently deleted
   ///
   /// In en, this message translates to:
   /// **'{name} is deleted. You can restore it for 28 days.'**
   String recentlyDeletedMoved(String name);
+
+  /// Shown when a workout or routine was to be deleted, but the phone was signed out while the delete question was open
+  ///
+  /// In en, this message translates to:
+  /// **'You were signed out, so nothing was deleted.'**
+  String get deleteAfterSignOut;
+
+  /// Error detail, on its own or after 'Save failed:': the form or page was opened by one account and saved after another had signed in, or after a sign-out
+  ///
+  /// In en, this message translates to:
+  /// **'The signed-in account changed, so this was not saved.'**
+  String get accountChangedNotSaved;
 
   /// Banner when a deleted item is put back in its list, because Recently deleted was not available to keep it
   ///
@@ -17388,12 +17664,6 @@ abstract class AppLocalizations {
   /// **'Save failed: {error}'**
   String privacyZonesSaveFailed(Object error);
 
-  /// Banner shown when the Locate FAB can't get a fix
-  ///
-  /// In en, this message translates to:
-  /// **'Location unavailable: {error}'**
-  String privacyZonesLocationUnavailable(Object error);
-
   /// Save button in the AppBar
   ///
   /// In en, this message translates to:
@@ -18431,6 +18701,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{percent} age grade'**
   String dashboardPbAgeGrade(String percent);
+
+  /// Shown in the personal-bests card, with Retry, when the profile an age grade needs could not be read
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load your age grades.'**
+  String get dashboardAgeGradesLoadFailed;
 
   /// Section header above the goals list
   ///
@@ -19544,6 +19820,12 @@ abstract class AppLocalizations {
   /// **'Checking segments…'**
   String get runSegEffortsChecking;
 
+  /// Run detail Segments list after the run was linked to a route, once the wait for the server to time it has gone on for minutes
+  ///
+  /// In en, this message translates to:
+  /// **'This is taking a while. Open this run again later to see its segment times.'**
+  String get runSegEffortsCheckSlow;
+
   /// Hint when a run isn't linked to a route so no segments apply
   ///
   /// In en, this message translates to:
@@ -19555,6 +19837,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No segment efforts on this run.'**
   String get runSegEffortsEmpty;
+
+  /// Shown in place of the empty state for a run on a saved route that the server has not timed and is not about to: it has no GPS track, or its track could not be judged on the route
+  ///
+  /// In en, this message translates to:
+  /// **'This run hasn\'t been timed on this route\'s segments.'**
+  String get runSegEffortsUntimed;
 
   /// Header for the post-run workout review section
   ///
@@ -20311,6 +20599,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Can\'t reach the server right now. Check your connection or sign in, then try again.'**
   String get clubFormErrUnreachable;
+
+  /// New club form: the location could not be looked up because the place service failed
+  ///
+  /// In en, this message translates to:
+  /// **'The location couldn\'t be looked up on the map right now. You can create the club anyway: runners will find it by its name or the location you typed, but not when they search by area.'**
+  String get clubFormPlaceUnavailable;
+
+  /// Edit club form: the changed location could not be looked up because the place service failed
+  ///
+  /// In en, this message translates to:
+  /// **'The location couldn\'t be looked up on the map right now. You can save the club anyway: runners will find it by its name or the location you typed, but not when they search by area.'**
+  String get clubFormPlaceUnavailableEdit;
+
+  /// New club form: create the club without a place on the map after a failed lookup
+  ///
+  /// In en, this message translates to:
+  /// **'Create anyway'**
+  String get clubFormCreateAnyway;
+
+  /// Edit club form: save the club without a place on the map after a failed lookup
+  ///
+  /// In en, this message translates to:
+  /// **'Save anyway'**
+  String get clubFormSaveAnyway;
 
   /// Report reason label: spam
   ///
@@ -21259,6 +21571,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No wear observations yet.'**
   String get gearWearLogEmpty;
+
+  /// Gear form, above the wear log when it could not be read; Retry is beside it (settingsGear.wearLogLoadFailed)
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load this wear log.'**
+  String get gearWearLogLoadFailed;
 
   /// Label for the wear-observation note field
   ///
@@ -24080,6 +24398,12 @@ abstract class AppLocalizations {
   /// **'Not set'**
   String get nutritionTargetsUnset;
 
+  /// Stands in for today's eat-to total and the workouts row when the day's workouts could not be read
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown'**
+  String get nutritionTargetsUnknown;
+
   /// Title of the no-targets-yet state on the targets screen
   ///
   /// In en, this message translates to:
@@ -24932,10 +25256,10 @@ abstract class AppLocalizations {
   /// **'Leave'**
   String get gymSessionLeaveFinished;
 
-  /// Notice on a workout edited on two devices at once: a set changed on both is in it twice.
+  /// Notice on a workout edited on two devices at once: a set or note changed on both is in it twice, and a title or duration changed on both is the one from the device that saved last.
   ///
   /// In en, this message translates to:
-  /// **'This workout was also changed on another device. We kept the sets from both, so check for doubles.'**
+  /// **'This workout was also changed on another device. We kept the sets and notes from both. Check for doubles, and that the title and duration are right.'**
   String get gymKeptBoth;
 
   /// Notice on a workout deleted on one device while an edit to it was waiting on this one.
@@ -27066,6 +27390,24 @@ abstract class AppLocalizations {
   /// **'Any park'**
   String get challengesCollectionAny;
 
+  /// Challenge form, in the collection picker's place when the list could not be read; Retry is beside it (challenges.collectionsUnread)
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load the park collections. A challenge created now counts any park.'**
+  String get challengesCollectionsUnread;
+
+  /// Challenge form, under the collection picker when the server refused the picked collection because it was retired after the form opened (challenges.collectionRefused)
+  ///
+  /// In en, this message translates to:
+  /// **'This park collection is no longer offered. Pick another one, or Any park.'**
+  String get challengesCollectionRefused;
+
+  /// Challenge list, when a listed challenge is limited to a park collection and the collections could not be read; Retry is beside it (challenges.collectionNamesUnread)
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load the park collections, so a challenge limited to one doesn\'t say which.'**
+  String get challengesCollectionNamesUnread;
+
   /// Parks challenge detail line: parks done of the goal (challenges.parksProgress)
   ///
   /// In en, this message translates to:
@@ -27149,6 +27491,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Private club'**
   String get challengesTeamPrivateClub;
+
+  /// On a run or event whose fundraiser could not be read; Retry sits beside it. Same text as web fundraiser.loadFailed
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t load this fundraiser. Check your connection and try again.'**
+  String get fundraiserLoadFailed;
+
+  /// In place of the raised amount when it could not be read; Retry sits beside it. Same text as web fundraiser.totalsFailed
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t load the amount raised.'**
+  String get fundraiserTotalsFailed;
+
+  /// In place of the supporters list when it could not be read; Retry sits beside it. Same text as web fundraiser.feedFailed
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t load the supporters list.'**
+  String get fundraiserFeedFailed;
 
   /// Thermometer raised-of-goal label
   ///
@@ -27498,6 +27858,12 @@ abstract class AppLocalizations {
   /// **'Tailor it with AI'**
   String get racesTailorWithAi;
 
+  /// Race detail: the runner's recent runs could not be read, so the AI plan description names no recent effort; shown with Retry under the Tailor it with AI action, whose label (racesTailorWithAi) it repeats (decisions § 3472). Web key races.tailorRunsFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load your recent runs, so Tailor it with AI leaves out your recent effort.'**
+  String get racesTailorRunsFailed;
+
   /// A sentence of the AI plan box prefill a race opens (Race)
   ///
   /// In en, this message translates to:
@@ -27726,6 +28092,12 @@ abstract class AppLocalizations {
   /// **'Your club has no public routes yet. Create one from the club\'s Routes tab, make it public, then link it here.'**
   String get raceCourseLinkNoRoutes;
 
+  /// Race detail, Link the course dialog: the club's public routes could not be read; shown with Retry (decisions § 3485). Web key raceCourse.routesLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load the routes.'**
+  String get raceCourseRoutesLoadFailed;
+
   /// Race detail race-course tools (claim, link, suggest a course; decisions § 2381).
   ///
   /// In en, this message translates to:
@@ -27845,6 +28217,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Course removed.'**
   String get raceCourseUnlinked;
+
+  /// Race detail race-course tools: the runner's own pending course suggestion could not be read, so Suggest a course is off; shown with Retry (decisions § 3466).
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t check whether you already suggested a course.'**
+  String get raceCourseOwnSuggestionLoadFailed;
+
+  /// Race detail race-course tools: an organiser's queue of suggested courses could not be read; shown with Retry (decisions § 3466). Web key raceCourse.queueLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load the course suggestions.'**
+  String get raceCourseQueueLoadFailed;
 
   /// Race detail race-course tools, review and remove (decisions § 2381, § 2396).
   ///
@@ -31324,6 +31708,12 @@ abstract class AppLocalizations {
   /// **'Open (anyone)'**
   String get challengesClubNone;
 
+  /// Challenge form, in the club picker's place when the clubs could not be read; Retry is beside it (challenges.clubsUnread)
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load your clubs. A challenge created now is open to anyone.'**
+  String get challengesClubsUnread;
+
   /// Window-start row on the create-challenge form
   ///
   /// In en, this message translates to:
@@ -31900,6 +32290,12 @@ abstract class AppLocalizations {
   /// **'Courses'**
   String get eventCoursesTitle;
 
+  /// Club event page (decisions § 3456): in place of the course list when it could not be read, with Retry; also the reason inside eventRsvpFailed when I'm in was not sent because of it
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load this event\'s courses.'**
+  String get eventCoursesLoadFailed;
+
   /// Title of the course picker shown when RSVPing to a race with more than one course, and the button that opens it
   ///
   /// In en, this message translates to:
@@ -32377,8 +32773,146 @@ abstract class AppLocalizations {
   /// Banner after a host cancel where some refunds could not be started
   ///
   /// In en, this message translates to:
-  /// **'Cancelled, but {count, plural, one{1 refund couldn\'t be started. Retry it} other{{count} refunds couldn\'t be started. Retry them}} from the event on the web.'**
+  /// **'Cancelled, but {count, plural, one{1 refund} other{{count} refunds}} couldn\'t be started. Use Refund now on this page to try again.'**
   String eventCancelRefundsIncomplete(int count);
+
+  /// Heading of the organiser-only refunds list on the event page
+  ///
+  /// In en, this message translates to:
+  /// **'Refunds'**
+  String get eventRefundsTitle;
+
+  /// Refunds list: people whose money has not started on its way back
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} registrant hasn\'t} other{{count} registrants haven\'t}} been refunded yet.'**
+  String eventRefundsOwed(int count);
+
+  /// Refunds list: money from people who paid twice for the same place, sent back by the server and not by Refund now
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} extra payment for a place already paid for hasn\'t} other{{count} extra payments for places already paid for haven\'t}} been refunded yet. You don\'t need to do anything.'**
+  String eventRefundsSecond(int count);
+
+  /// Refunds list: refunds sent and not confirmed yet
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} refund is} other{{count} refunds are}} in progress.'**
+  String eventRefundsInFlight(int count);
+
+  /// Refunds list: refunds the bank sent back
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} refund was} other{{count} refunds were}} sent back by the bank and still need to be returned another way.'**
+  String eventRefundsReturned(int count);
+
+  /// Refunds list: people who paid for a date an edit took off the schedule
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} registrant} other{{count} registrants}} paid for this date, which is no longer on the schedule, and got no refund. Put the date back, or refund them now.'**
+  String eventRefundsDropped(int count);
+
+  /// Refunds list: payments an operator dealt with by hand, paid back another way or kept by agreement
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} payment was} other{{count} payments were}} settled by hand, so there is nothing left to refund.'**
+  String eventRefundsSettled(int count);
+
+  /// Refunds list: refunds that arrived
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} refund is} other{{count} refunds are}} done.'**
+  String eventRefundsDone(int count);
+
+  /// Refunds list, under a date that is still on: owed refunds are retried by the server
+  ///
+  /// In en, this message translates to:
+  /// **'We try again every hour.'**
+  String get eventRefundsAuto;
+
+  /// Button on a cancelled date with refunds still owed
+  ///
+  /// In en, this message translates to:
+  /// **'Refund now'**
+  String get eventRefundsRetry;
+
+  /// The same button while the refunds are being sent
+  ///
+  /// In en, this message translates to:
+  /// **'Refunding…'**
+  String get eventRefundsRetrying;
+
+  /// Title of the question before Refund now on a date dropped from the event. The button is Refund now
+  ///
+  /// In en, this message translates to:
+  /// **'Refund {count, plural, one{{count} person} other{{count} people}} who paid for {date}?'**
+  String eventRefundsConfirmTitle(int count, String date);
+
+  /// Body of the question before Refund now on a date dropped from the event
+  ///
+  /// In en, this message translates to:
+  /// **'This can\'t be undone. If you want them to keep their place, put the date back instead.'**
+  String get eventRefundsConfirmBody;
+
+  /// Banner after Refund now sent refunds. The date may be cancelled or off the schedule, so it says nothing about cancelling
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} registrant is} other{{count} registrants are}} being refunded in full.'**
+  String eventRefundsStarted(int count);
+
+  /// Banner after Refund now or a host cancel, for people whose money had already been returned outside Stripe. Shown alone or after the sentence about the refunds that were sent
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} registrant was} other{{count} registrants were}} already paid back another way.'**
+  String eventRefundsReturnedByHand(int count);
+
+  /// Banner after Refund now when some refunds could not be started
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} refund} other{{count} refunds}} couldn\'t be started. Use Refund now to try again.'**
+  String eventRefundsIncomplete(int count);
+
+  /// Banner after Refund now when another organiser has put the date back
+  ///
+  /// In en, this message translates to:
+  /// **'This date is back on, so nothing was refunded.'**
+  String get eventRefundsDateBackOn;
+
+  /// Refund now on an event page: the date was put back while the refunds were going out, so the rest were not sent.
+  ///
+  /// In en, this message translates to:
+  /// **'This date is back on, so {count, plural, one{{count} refund was} other{{count} refunds were}} not sent.'**
+  String eventRefundsStopped(int count);
+
+  /// Refund now on an event page whose event was deleted or hidden.
+  ///
+  /// In en, this message translates to:
+  /// **'This event was deleted, or you can no longer see it. Nothing was refunded.'**
+  String get eventRefundsEventGone;
+
+  /// Error after Refund now when payments are unavailable
+  ///
+  /// In en, this message translates to:
+  /// **'Payments aren\'t available right now, so nothing was refunded.'**
+  String get eventRefundsUnavailable;
+
+  /// Error after Refund now when the viewer may not refund
+  ///
+  /// In en, this message translates to:
+  /// **'Only an organiser of this club can refund a date.'**
+  String get eventRefundsNotOrganiser;
+
+  /// Generic Refund now failure
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t start the refunds, so nothing was refunded. Please try again.'**
+  String get eventRefundsFailed;
+
+  /// In place of the refunds list when it could not be read; Retry follows
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t check the refunds for this event.'**
+  String get eventRefundsLoadFailed;
 
   /// Banner after a host cancelled an occurrence or event with no refunds involved
   ///
@@ -32548,6 +33082,12 @@ abstract class AppLocalizations {
   /// **'No session plans yet. Build one on the web.'**
   String get eventFormSessionPlanEmpty;
 
+  /// In place of the session plan picker, beside a Retry button, when the host's session plans could not be read
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load your session plans.'**
+  String get eventFormSessionPlansLoadFailed;
+
   /// Event form toggle to charge for the event
   ///
   /// In en, this message translates to:
@@ -32565,6 +33105,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Set up payouts on the web to charge for events.'**
   String get eventFormChargeNeedsPayout;
+
+  /// In place of the charge hint when the payout account could not be read; Retry sits beside it. Same text as web payouts.accountLoadFailed
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load your payout account.'**
+  String get eventFormPayoutLoadFailed;
 
   /// Event form price field label
   ///
@@ -32668,6 +33214,12 @@ abstract class AppLocalizations {
   /// **'This club has no routine templates yet. Publish a routine to the club first.'**
   String get eventFormGymRoutineEmpty;
 
+  /// In place of the gym routine picker, beside a Retry button, when the club's routine templates could not be read
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load this club\'s gym routines.'**
+  String get eventFormGymRoutinesLoadFailed;
+
   /// Banner when the event was created but its gym routine was not attached
   ///
   /// In en, this message translates to:
@@ -32691,6 +33243,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No routine attached.'**
   String get clubEventGymRoutineNone;
+
+  /// On a class's page, beside a Retry button, when its attached gym routine could not be read
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load the class routine.'**
+  String get clubEventGymRoutineLoadFailed;
+
+  /// Picker entry for the session plan or gym routine a class already carries, when its title could not be read
+  ///
+  /// In en, this message translates to:
+  /// **'The one attached now'**
+  String get clubEventAttachedUnnamed;
 
   /// Planned set count beside an exercise on the class routine card
   ///
@@ -37182,22 +37746,22 @@ abstract class AppLocalizations {
   /// **'Try again'**
   String get routeDetailLineRetry;
 
-  /// Reason after "Location unavailable:" when a Locate tap finds location permission refused. Lower-case: it follows a colon.
+  /// Shown when a tapped Near me, Use my location or Locate finds location permission refused, above an Open settings button.
   ///
   /// In en, this message translates to:
-  /// **'location permission is off'**
+  /// **'Location is off for this app. Turn it on in Settings.'**
   String get locationErrorPermissionDenied;
 
-  /// Reason after "Location unavailable:" when a Locate tap finds the device location switched off. Lower-case: it follows a colon.
+  /// Shown when a tapped Near me, Use my location or Locate finds the device's location switched off, above a Retry button.
   ///
   /// In en, this message translates to:
-  /// **'location is turned off on this device'**
+  /// **'Location is turned off on this device. Turn it on, then try again.'**
   String get locationErrorServicesOff;
 
-  /// Reason after "Location unavailable:" when a Locate tap gets no position in time. Lower-case: it follows a colon.
+  /// Shown when a tapped Near me, Use my location or Locate gets no position in time, above a Retry button.
   ///
   /// In en, this message translates to:
-  /// **'no position yet, try again in a moment'**
+  /// **'No position yet. Try again in a moment.'**
   String get locationErrorNoFix;
 
   /// Banner when an imported route file parses but holds no line of two or more points (or is not a route file at all).
@@ -41644,12 +42208,6 @@ abstract class AppLocalizations {
   /// **'Couldn\'t work out where you are.'**
   String get collectionsNearUnknown;
 
-  /// Collections list — button that works the Parks near you place out again
-  ///
-  /// In en, this message translates to:
-  /// **'Try again'**
-  String get collectionsNearRetry;
-
   /// Collections list — Parks near you with no park inside the chosen radius; {radius} is a formatted distance (50 km). Web twin collections.nearEmpty
   ///
   /// In en, this message translates to:
@@ -41679,12 +42237,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Use my saved place'**
   String get collectionsSavedPlaceUseUnnamed;
-
-  /// Collections list — button that measures Parks near you from where the phone is instead of the saved place
-  ///
-  /// In en, this message translates to:
-  /// **'Use my location'**
-  String get collectionsSavedPlaceUseDevice;
 
   /// Collections list — line saying Parks near you is measured from the saved place, which is coordinates only (no name). Web twin collections.savedPlaceFromUnnamed
   ///
@@ -41848,7 +42400,7 @@ abstract class AppLocalizations {
   /// **'See runs, clubs, races and courses close to you. Your location is used to look and is not saved.'**
   String get nearYouAskBody;
 
-  /// Near you section — filled button that asks for the device's location (this may raise the system permission prompt)
+  /// Near you section and Parks near you: button that asks for the device's location (this may raise the system permission prompt)
   ///
   /// In en, this message translates to:
   /// **'Use my location'**
@@ -41872,7 +42424,7 @@ abstract class AppLocalizations {
   /// **'Couldn\'t find that place.'**
   String get nearYouPlaceNotFound;
 
-  /// Near you section — shown in the ask card when Use my location was tapped and no position could be read (permission refused, location off, no fix)
+  /// Shown when a tapped Near me, Use my location or Locate fails for any reason but a refused permission, location switched off or no position in time, above a Retry button.
   ///
   /// In en, this message translates to:
   /// **'Couldn\'t get your location.'**
@@ -42112,6 +42664,12 @@ abstract class AppLocalizations {
   /// **'Couldn\'t find that place. Tap the map to drop the pin.'**
   String get groupRunPlaceNotFound;
 
+  /// Group run pin map: the place lookup itself failed, not a place that does not exist. Same text as web groupRun.placeUnavailable
+  ///
+  /// In en, this message translates to:
+  /// **'Place lookup isn\'t working right now. Try again, or tap the map to drop the pin.'**
+  String get groupRunPlaceUnavailable;
+
   /// Group run posted without a club (#1623): web groupRun.pinHint
   ///
   /// In en, this message translates to:
@@ -42345,6 +42903,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t delete the run.'**
   String get groupRunDeleteFailed;
+
+  /// Error when the host deletes a posted group run that has taken payments: web groupRun.deleteHasPayments
+  ///
+  /// In en, this message translates to:
+  /// **'This run has taken payments, so it can\'t be deleted: its payment records are kept.'**
+  String get groupRunDeleteHasPayments;
 
   /// Group run posted without a club (#1623): web groupRun.saved
   ///
@@ -42682,6 +43246,12 @@ abstract class AppLocalizations {
   /// **'Couldn\'t load the course times.'**
   String get eventCourseTimesFailed;
 
+  /// Club event page (decisions § 3456): beside the park course, in place of Run this course, when the runner's own answer for the occurrence that has started could not be read; Retry follows
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t check whether you\'re going to this run.'**
+  String get eventGoingCheckFailed;
+
   /// "Runs a park course" picker (issue #1627): the field label. Web key eventCourse.picker.label.
   ///
   /// In en, this message translates to:
@@ -42868,11 +43438,17 @@ abstract class AppLocalizations {
   /// **'Only you can see this time. It doesn\'t count for your best time, done parks or achievements until you add it to the board.'**
   String get courseClaimPrivateNote;
 
-  /// Finished-run summary: under a park course time while the server decides whether it is on the board, once the run has uploaded
+  /// Finished-run summary: under a park course time while the server decides whether it is on the board, once the run has uploaded. Run detail: the same, after the runner linked the run to a route. Web key courseClaim.checking.
   ///
   /// In en, this message translates to:
   /// **'Your time is being checked for the board. This can take a few minutes.'**
   String get courseClaimChecking;
+
+  /// Run detail: under a park course time the run earned, when the checks after the runner linked the run to a route ended with no answer. Web key courseClaim.checkSlow.
+  ///
+  /// In en, this message translates to:
+  /// **'This is taking a while. Open this run again later to see whether your time is on the board.'**
+  String get courseClaimCheckSlow;
 
   /// Finished-run summary: under a park course time before the run has uploaded, so before the server can decide whether it is on the board
   ///
@@ -44018,6 +44594,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Resuming would put those sets under the wrong exercises. Save them as they are, then start the routine again.'**
   String get gymDraftRoutineChangedBody;
+
+  /// Resume card body when the session's routine was deleted; the actions are gymDraftSave and gymSessionDiscardConfirm (gym.draft.routineGone)
+  ///
+  /// In en, this message translates to:
+  /// **'The routine for this session is no longer available, so you can\'t resume it. Save it as is to keep the sets you logged, or discard it.'**
+  String get gymDraftRoutineGone;
+
+  /// Resume card body when the session's routine is not on the phone and the server could not be asked; it may still exist. Pulling down asks again. The actions are gymDraftSave and gymSessionDiscardConfirm
+  ///
+  /// In en, this message translates to:
+  /// **'The routine for this session isn\'t on this phone, and it couldn\'t be checked, so you can\'t resume it yet. Pull down to try again, or save the session as is to keep the sets you logged.'**
+  String get gymDraftRoutineUnread;
 
   /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.canRunNotes
   ///

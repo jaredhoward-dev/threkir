@@ -20,10 +20,13 @@ cm.Route _route(String name) => cm.Route(
 void main() {
   tearDown(() => incomingRouteImport.value = null);
 
-  Future<AppLocalizations> share(WidgetTester tester, List<String> names) async {
+  Future<AppLocalizations> share(WidgetTester tester, List<String> names,
+      {int notSaved = 0}) async {
     await pumpShell(tester, await makeShellStores());
-    incomingRouteImport.value =
-        SharedRouteImport.success([for (final n in names) _route(n)]);
+    incomingRouteImport.value = names.isEmpty
+        ? SharedRouteImport.failure(notSaved: notSaved)
+        : SharedRouteImport.success([for (final n in names) _route(n)],
+            notSaved: notSaved);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     return AppLocalizations.delegate.load(const Locale('en'));
@@ -35,6 +38,22 @@ void main() {
     expect(find.text(l10n.routesImported(3, 0, 'One')), findsOneWidget);
     expect(find.byType(RouteDetailScreen), findsNothing);
     expect(incomingRouteImport.value, isNull);
+    await tester.pump(const Duration(seconds: 10));
+  });
+
+  testWidgets('routes that could not be saved are counted', (tester) async {
+    final l10n = await share(tester, ['One', 'Two'], notSaved: 1);
+    expect(
+        find.text('${l10n.routesImported(2, 0, 'One')}\n'
+            '${l10n.routesImportNotSaved(1)}'),
+        findsOneWidget);
+    await tester.pump(const Duration(seconds: 10));
+  });
+
+  testWidgets('a file whose routes could not be saved is not called invalid',
+      (tester) async {
+    final l10n = await share(tester, [], notSaved: 2);
+    expect(find.text(l10n.routesImportNotSaved(2)), findsOneWidget);
     await tester.pump(const Duration(seconds: 10));
   });
 

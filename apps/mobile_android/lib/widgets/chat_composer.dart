@@ -1,11 +1,11 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show LengthLimitingTextInputFormatter;
 import 'package:ui_kit/ui_kit.dart' show AppRadius, AppSpace;
 
 import '../dm_drafts.dart';
 import '../l10n/gen/app_localizations.dart';
+import 'char_limit_counter.dart';
 
 /// Where a conversation is typed: the direct and group threads and the Coach
 /// chat, so the field, the Send button and their places are the same in all
@@ -23,7 +23,7 @@ class ChatComposer extends StatelessWidget {
     this.busy = false,
     this.showBusy = false,
     this.enabled = true,
-    this.maxLength,
+    this.maxChars,
     this.semanticLabel,
     this.photo,
     this.onAttachPhoto,
@@ -41,8 +41,9 @@ class ChatComposer extends StatelessWidget {
   /// allowance is spent.
   final bool enabled;
 
-  /// The column's cap on a message, enforced while typing.
-  final int? maxLength;
+  /// The column's cap on a message. Past it a count shows and the caller's send
+  /// refuses with [refuseTooLong].
+  final int? maxChars;
 
   /// Names the field where the hint does not say whom it writes to.
   final String? semanticLabel;
@@ -67,9 +68,9 @@ class ChatComposer extends StatelessWidget {
       minLines: 1,
       maxLines: 5,
       textCapitalization: TextCapitalization.sentences,
-      inputFormatters: [
-        if (maxLength case final max?) LengthLimitingTextInputFormatter(max),
-      ],
+      buildCounter: maxChars == null
+          ? null
+          : charLimitCounter(controller, maxChars!, onlyOver: true),
       decoration: InputDecoration(
         hintText: hint,
         // A pill rather than the form field's corners: it is where you talk,

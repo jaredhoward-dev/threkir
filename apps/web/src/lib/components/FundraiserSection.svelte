@@ -23,11 +23,14 @@
 	let {
 		runId = null,
 		eventId = null,
-		isOwner = false
+		isOwner = false,
+		held = false
 	}: {
 		runId?: string | null;
 		eventId?: string | null;
 		isOwner?: boolean;
+		/** The event can no longer be written to: the control stays, marked off. */
+		held?: boolean;
 	} = $props();
 
 	// A visitor's section is gone when the run turns out to have no fundraiser.
@@ -115,7 +118,8 @@
 				<button
 					type="button"
 					class="btn btn-secondary"
-					onclick={() => (createOpen = true)}
+					onclick={() => (held ? undefined : (createOpen = true))}
+					aria-disabled={held}
 					data-testid="fundraiser-create-cta"
 				>
 					{m('fundraiser.createCta')}

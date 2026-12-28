@@ -7,7 +7,7 @@ import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart'
-    show ActiveFilter, AppInsets, AppSpace, AsyncView, ChoiceChipOption, EmptyState, FilterBar, HubTabBody, IdentityAvatar, ListCard, LoadingState, buildChoiceChip, showFilterSheet;
+    show ActiveFilter, AppInsets, AppSpace, AsyncView, ChoiceChipOption, EmptyState, FilterBar, HubTabBody, IdentityAvatar, ListCard, LoadingState, buildChoiceChip, showFilterSheet, wrappingChoiceChip;
 
 import '../adaptive_width.dart';
 import '../auth_error.dart';
@@ -535,8 +535,8 @@ class _FeedScreenState extends State<FeedScreen> {
       doneLabel: l10n.filterBarDone,
       builder: (sheetContext, setSheet) {
         final theme = Theme.of(sheetContext);
-        Widget choice(String value, String label) => ChoiceChip(
-              label: Text(label),
+        Widget choice(String value, String label) => wrappingChoiceChip(
+              label: label,
               selected: _authorFilter == value,
               onSelected: (_) {
                 _setAuthor(value);

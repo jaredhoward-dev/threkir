@@ -258,7 +258,8 @@
 				type="button"
 				class="btn btn-primary"
 				onclick={confirm}
-				disabled={status !== 'ready' || encoding}
+				disabled={status !== 'ready'}
+			aria-disabled={encoding}
 				aria-busy={encoding}
 				data-testid="avatar-crop-confirm"
 			>

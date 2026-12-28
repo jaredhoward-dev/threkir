@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
+import { readFileSync } from 'node:fs';
 
-import { fitTimestampIso, parseFitActivity, parseFitBuffer, garminExternalId } from './garmin-fit';
+import { activityTypeForNamedSport, fitTimestampIso, parseFitActivity, parseFitBuffer, garminExternalId } from './garmin-fit';
 
 const SEMI = 2 ** 31 / 180;
 
@@ -470,5 +471,47 @@ test('fitTimestampIso — a Date or an ISO string becomes ISO; anything unusable
 	assert.equal(fitTimestampIso('2026-01-02T03:04:05Z'), '2026-01-02T03:04:05Z');
 	for (const bad of [new Date(Number.NaN), 'not a date', 1_000_000_000, null, undefined, {}]) {
 		assert.equal(fitTimestampIso(bad), null, String(bad));
+	}
+});
+
+test("the phone's own FIT names its run, and any other names none", async () => {
+	const bytes = readFileSync(new URL('../../../../../fixtures/threkir_run.fit', import.meta.url));
+	const read = async (b: Buffer) => parseFitActivity(b.buffer.slice(b.byteOffset, b.byteOffset + b.length) as ArrayBuffer);
+	const own = await read(bytes);
+	assert.equal(own.exportedRunId, '0b6f2d3e-6c1a-4f7e-9a51-2f9b0d2c7e11');
+	assert.deepEqual([own.run, own.records.track.length], [null, 2]);
+	const other = Buffer.from(bytes);
+	other.write('another_run_id', other.indexOf('threkir_run_id'), 'ascii');
+	assert.equal((await read(other)).exportedRunId, null);
+});
+
+test('a GPX type or TCX sport takes the FIT mapping, skips a sport not recorded, and is a run when unknown', () => {
+	const expected: Record<string, readonly (string | null)[]> = {
+		run: [
+			'running', 'Running', 'trail_running', 'treadmill_running', 'Trail Run', 'virtual_run', 'snow run',
+			'mixed_surface_run', 'Other', 'generic', '', null, '9', 'training', 'Tuesday session',
+		],
+		walk: ['walking', 'casual_walking', 'speed-walking', 'Walk'],
+		hike: ['hiking', 'Hike', 'trail_hiking'],
+		cycle: [
+			'cycling', 'Biking', 'road_biking', 'mountain_biking', 'gravel_cycling', 'indoor_cycling',
+			'e_bike_fitness', 'e_biking', 'virtual_ride', 'ride', 'cyclocross', 'bmx',
+		],
+		skipped: [
+			'swimming', 'lap_swimming', 'open_water_swimming', 'swim_run', 'rowing', 'indoor_rowing_v2',
+			'paddling', 'kayaking_v2', 'stand_up_paddleboarding_v2', 'whitewater_rafting', 'sailing',
+			'windsurfing', 'single_gas_diving', 'cross_country_skiing_ws', 'resort_skiing_snowboarding_ws',
+			'snowshoeing_ws', 'inline_skating', 'motorcycling_v2', 'driving', 'hang_gliding',
+			'horseback_riding', 'rock_climbing', 'bouldering', 'mountaineering', 'golf', 'tennis_v2',
+			'soccer', 'boxing', 'strength_training', 'indoor_cardio', 'hiit', 'yoga', 'pilates',
+			'elliptical', 'fitness_equipment', 'stair_climbing', 'jump_rope', 'multi_sport',
+			'bike_to_run_transition', 'AlpineSki', 'BackcountrySki', 'NordicSki', 'InlineSkate', 'IceSkate',
+			'Kitesurf', 'WeightTraining',
+		],
+	};
+	for (const [type, names] of Object.entries(expected)) {
+		for (const name of names) {
+			assert.equal(activityTypeForNamedSport(name) ?? 'skipped', type, String(name));
+		}
 	}
 });

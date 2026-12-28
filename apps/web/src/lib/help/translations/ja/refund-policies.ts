@@ -58,7 +58,7 @@ export const translation: GuideTranslation = {
 				},
 				{
 					type: 'p',
-					text: '支払い前に決済画面を離れた場合は、同じボタンで保留中の登録がキャンセルされます。確保されていた枠は解放され、支払いは発生しません。',
+					text: '支払い前に決済画面を離れた場合、請求は発生しておらず、キャンセルの必要もありません。枠は手続きを始めてから15分間確保され、その後解放されます。やはり支払う場合は、イベントを開いてもう一度登録してください。',
 				},
 			],
 		},
@@ -98,7 +98,7 @@ export const translation: GuideTranslation = {
 		's2.b0.i1': '46cf562b1c2b6db6',
 		's2.b0.i2': '769ffd95161fd1d5',
 		's2.b1': '36a76c72aba97bcd',
-		's2.b2': '3cd5377cc8a2bfcf',
+		's2.b2': '4be106ad0c36fad9',
 		's3.heading': '41bf02bef2f3e906',
 		's3.b0': '79864fedf6e2a3a4',
 		's4.heading': '9bc91646456ca461',

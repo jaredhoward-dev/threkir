@@ -1,6 +1,7 @@
 import { expect, test } from '../fixtures/test';
 
-import { deleteEvent, insertEvent } from '../fixtures/simulate';
+import { getAdminClient } from '../fixtures/local-supabase';
+import { deleteEvent, insertEvent, insertRaceSession } from '../fixtures/simulate';
 import { USER_A, USER_B } from '../fixtures/users';
 
 /**
@@ -23,7 +24,7 @@ import { USER_A, USER_B } from '../fixtures/users';
  * land WITHOUT a page reload. A regression in any link of the chain
  * (the page's realtime channel filter, the race_sessions publication,
  * RLS on race_sessions for non-admin readers, or the page's
- * scheduleReload debounce) would surface as a stale member banner.
+ * `ChangeReads`) would surface as a stale member banner.
  *
  * Per-context auth pattern: instead of `test.use({ storageState })`,
  * which would lock the whole describe to a single auth, each test
@@ -108,6 +109,9 @@ test.describe('/clubs/[slug]/events/[id] — race control (admin + member multi-
 			await expect(
 				adminPage.getByRole('button', { name: 'GO', exact: true })
 			).toBeVisible({ timeout: 10_000 });
+			// Focus lands on the panel's heading, not on GO, so a held Enter
+			// cannot start the race (decisions § 3429).
+			await expect(adminPage.locator('#race-control-title')).toBeFocused();
 
 			// Member context picks it up via realtime — armed banner
 			// appears WITHOUT a reload. The banner copy is the
@@ -130,7 +134,7 @@ test.describe('/clubs/[slug]/events/[id] — race control (admin + member multi-
 			// Member's banner flips from "armed" to "running" via the
 			// same realtime channel (an UPDATE event on race_sessions,
 			// not a fresh INSERT — the regression vector here is the
-			// page's scheduleReload mistakenly only handling INSERTs).
+			// page's race handler mistakenly only handling INSERTs).
 			await expect(memberPage.locator('.race-banner')).toContainText(
 				/Race running/i,
 				{ timeout: 15_000 }
@@ -147,10 +151,12 @@ test.describe('/clubs/[slug]/events/[id] — race control (admin + member multi-
 				.getByRole('button', { name: 'End race' })
 				.click();
 
-			// Admin returns to the pre-arm panel — "Arm race" reappears.
-			await expect(
-				adminPage.getByRole('button', { name: 'Arm race' })
-			).toBeVisible({ timeout: 10_000 });
+			// A finished race is never armed again, so there is no Arm.
+			await expect(adminPage.locator('.race-panel')).toContainText(
+				'This race is finished.',
+				{ timeout: 10_000 }
+			);
+			await expect(adminPage.getByRole('button', { name: 'Arm race' })).toHaveCount(0);
 
 			// Member's banner clears — race-banner element disappears
 			// because raceSession.status flips to 'finished', which is
@@ -263,9 +269,119 @@ test.describe('/clubs/[slug]/events/[id] — race control (admin + member multi-
 			await expect(memberPage.locator('.race-banner')).toHaveCount(0, {
 				timeout: 15_000
 			});
+
+			// It never started, so it can be armed again (decisions § 3482).
+			await adminPage.getByRole('button', { name: 'Arm race' }).click();
+			await expect(
+				adminPage.getByRole('button', { name: 'GO', exact: true })
+			).toBeVisible({ timeout: 10_000 });
+			await expect(memberPage.locator('.race-banner')).toContainText(
+				/Race armed/i,
+				{ timeout: 15_000 }
+			);
 		} finally {
 			await adminCtx.close();
 			await memberCtx.close();
+			await deleteEvent(eventId);
+		}
+	});
+});
+
+test.describe('/clubs/[slug]/events/[id] — a finished race without realtime', () => {
+	test.use({ storageState: USER_B.storageStatePath });
+
+	test('a result filed after the finish appears, and a failed read of the results is said', async ({
+		page,
+		mockRoute
+	}) => {
+		const startsAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+		const eventId = await insertEvent({
+			club_id: SYDNEY_RUN_CLUB_ID,
+			author_id: USER_A.id,
+			title: `e2e late result ${Date.now()}`,
+			starts_at: startsAt
+		});
+		let fail = false;
+		try {
+			await insertRaceSession({
+				event_id: eventId,
+				instance_start: startsAt,
+				status: 'finished',
+				started_at: new Date(Date.now() - 60 * 60 * 1000).toISOString(),
+				finished_at: new Date(Date.now() - 60 * 1000).toISOString(),
+				started_by: USER_A.id
+			});
+			await page.clock.install();
+			await page.routeWebSocket(/\/realtime\//, (ws) => ws.close());
+			await mockRoute(page, '**/rest/v1/event_results_redacted*', (route) =>
+				fail ? route.fulfill({ status: 500, contentType: 'application/json', body: '{}' }) : route.fallback()
+			);
+			await page.goto(`/clubs/richmond-run-club/events/${eventId}`);
+			await expect(page.locator('#event-results-title')).toBeVisible({ timeout: 15_000 });
+			await expect(page.locator('.results .result')).toHaveCount(0);
+
+			const { error } = await getAdminClient().from('event_results').insert({
+				id: crypto.randomUUID(),
+				event_id: eventId,
+				instance_start: startsAt,
+				user_id: USER_A.id,
+				duration_s: 1_500,
+				distance_m: 5_000,
+				finisher_status: 'finished'
+			});
+			expect(error).toBeNull();
+			await page.clock.fastForward(155_000);
+			await expect(page.locator('.results .result')).toHaveCount(1, { timeout: 10_000 });
+
+			fail = true;
+			await page.clock.fastForward(155_000);
+			const stale = page.getByTestId('event-results-stale');
+			await expect(stale).toBeVisible({ timeout: 10_000 });
+			await expect(page.locator('.results .result')).toHaveCount(1);
+
+			fail = false;
+			await stale.getByRole('button', { name: 'Retry' }).click();
+			await expect(stale).toHaveCount(0, { timeout: 10_000 });
+
+			fail = true;
+			await page.clock.fastForward(2 * 3_600_000 + 60_000);
+			await expect(stale).toContainText("Couldn't load the results. This page has stopped checking", {
+				timeout: 10_000
+			});
+		} finally {
+			await deleteEvent(eventId);
+		}
+	});
+
+	test('a cancelled race armed again is seen with no realtime', async ({ page }) => {
+		const startsAt = new Date(Date.now() + 30 * 60 * 1000).toISOString();
+		const eventId = await insertEvent({
+			club_id: SYDNEY_RUN_CLUB_ID,
+			author_id: USER_A.id,
+			title: `e2e re-armed race ${Date.now()}`,
+			starts_at: startsAt
+		});
+		try {
+			await insertRaceSession({
+				event_id: eventId,
+				instance_start: startsAt,
+				status: 'cancelled',
+				finished_at: null
+			});
+			await page.clock.install();
+			await page.routeWebSocket(/\/realtime\//, (ws) => ws.close());
+			await page.goto(`/clubs/richmond-run-club/events/${eventId}`);
+			await expect(page.locator('[data-debug-race-status="cancelled"]')).toBeVisible({ timeout: 15_000 });
+
+			const { error } = await getAdminClient()
+				.from('race_sessions')
+				.update({ status: 'armed' })
+				.eq('event_id', eventId)
+				.eq('instance_start', startsAt);
+			expect(error).toBeNull();
+			await page.clock.fastForward(40_000);
+			await expect(page.locator('.race-banner')).toContainText(/Race armed/i, { timeout: 10_000 });
+		} finally {
 			await deleteEvent(eventId);
 		}
 	});

@@ -853,6 +853,9 @@ and install from there.
   fails; the `deletion-status` function is missing, so a phone gets no ticket and
   can ask after a deletion only while its session lasts; `my_returned_payment`
   (`20280629150000`) is missing, so the event page reports a failed read.
+  Migration `20280726200000` ([§ 3533](../architecture/decisions.md)) replaces
+  `save_gym_workout_edit` with one that takes two more, optional, arguments:
+  older clients call it as before, and newer ones fall back without it.
 - **The stray run file sweep is armed after the backend release**, once its
   dry-run counts have been read ([decisions § 3408](../architecture/decisions.md)).
 - **Strava edits and deletions need `backend@*` before `worker@*`**
@@ -872,6 +875,22 @@ and install from there.
   `run_deletions.gone_on_strava` (migration `20280629140100`, decisions § 3425):
   on an older database Keep on a Strava run says to try again, and a pushed
   Strava run the account does not show waits for the next sync.
+- **Matching a deleted run by distance needs `backend@*` before `web@*` and the
+  phones** (migration `20280702100000`, decisions § 3432). On an older database
+  `list_deleted_items` gives no `distance_m`, and an import only recognises a
+  deleted run it can name or that started in the same second.
+  The same goes for the duration (`duration_s`, migration `20280708100000`,
+  decisions § 3469): without it a short lap can still be left out as a copy of
+  a deleted one.
+- **The refund policy kept on an order needs `backend@*` before `web@*`**
+  (migration `20280721100000`, decisions § 3504). On an older database the new
+  web finds no policy on an order and tells every paid buyer to contact the host.
+- **The live race board needs `backend@*` before `web@*`** (migration
+  `20280718100000`, decisions § 3489). The new web sends `p_limit` to
+  `latest_race_pings`; on an older database the board shows a failed read. An
+  older web on the new database keeps working. The read of changes
+  (`race_board_changes`, `20280726700200`, decisions § 3544) needs no order: on
+  a database without it the page reads the whole board each time.
 - **The policy change notice has its own order** (backend, worker, web, then
   the phones): [email.md § Policy change notice](../features/email.md#policy-change-notice).
   `mcp_training_load_read` is off in `apps/backend/ops/prod_config.json`;
@@ -996,6 +1015,18 @@ and install from there.
   Rolling the worker back later is safe for the same reason; rolling the
   `segment-match` function back is not, as its 400 is final, and needs
   `private.enqueue_route_coverage_backfill()` run again by a new ops task.
+- **`insert_strava_run` ships `backend@*`, then `worker@*`** (migration
+  `20280704100000`, [decisions § 3439](../architecture/decisions.md)). A new
+  worker on the old database saves no Strava activity: each event waits and is
+  tried again until the function is there, for up to about 32 hours. An old
+  worker on the new database saves them as before, without the lock. The same
+  order and the same outcome hold for its fourth argument (migration
+  `20280714100000`, [decisions § 3484](../architecture/decisions.md)): an old
+  worker on the new database goes on adding a run that is in Recently deleted.
+- **`save_imported_runs` ships `backend@*` first, but no order loses a run**
+  (migration `20280706100000`, [decisions § 3448](../architecture/decisions.md)).
+  A web or phone importer that does not find it saves as before, without the
+  lock.
 - **The import changes of issue #1638 ship `worker@*`, then `backend@*`**
   (migrations `20280217100000`–`…150000`, [decisions
   § 3018](../architecture/decisions.md)). It is the order route coverage

@@ -450,12 +450,14 @@ import {
 	buildBackupManifest,
 	buildBackupSpecs,
 	connectedAppsSpec,
+	hasEverySet,
 	heldStravaActivitiesSpec,
 	isSafeStoragePath,
 	jobsSummarySpec,
 	orderForTable,
 	orphanStorageEntries,
 	PROFILE_SELECT,
+	privateSectionSpecs,
 	shapeExportRoute,
 	stripProfileId,
 } from './backup_spec.ts';
@@ -471,6 +473,7 @@ async function writeBackupZip(
 	const hrRefs: BlobRef[] = [];
 	const photoPaths: string[] = [];
 	const gearIds: string[] = [];
+	let gymSetsWhole = true;
 
 	// Opened before the zip so a runs read that failed outright answers
 	// 500 with nothing uploaded, rather than shipping an archive whose
@@ -494,7 +497,7 @@ async function writeBackupZip(
 	}
 
 	const zip = new ZipWriter(resumableWritable(upload));
-	const specs = buildBackupSpecs(userId);
+	const specs = [...buildBackupSpecs(userId), ...privateSectionSpecs(userId)];
 	const counts: Record<string, number> = {};
 	const incomplete: string[] = [];
 
@@ -523,7 +526,11 @@ async function writeBackupZip(
 				budget,
 				label: spec.entry.replace(/\.json$/, ''),
 				shape: spec.redact,
-				keep: keepFromSpec(spec, userId, gearIds, photoPaths),
+				keep: spec.entry === 'gym_workouts.json'
+					? (row) => {
+						if (!hasEverySet(row)) gymSetsWhole = false;
+					}
+					: keepFromSpec(spec, userId, gearIds, photoPaths),
 			}),
 		async (spec, section) => {
 			if (section.opened) await zip.add(spec.entry, section.body);
@@ -761,7 +768,7 @@ async function writeBackupZip(
 	await zip.add(
 		'manifest.json',
 		new TextReader(
-			JSON.stringify(buildBackupManifest({ userId, counts, incomplete: shortfall }), null, 2),
+			JSON.stringify(buildBackupManifest({ userId, counts, incomplete: shortfall, gymSetsWhole }), null, 2),
 		),
 	);
 

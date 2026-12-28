@@ -14,6 +14,7 @@ import '../known_place.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../map_zoom_step.dart';
 import '../quiet_location.dart';
+import '../widgets/locate_problem.dart';
 import '../widgets/live_run_map.dart'
     show basemapTileLayer, basemapVoidColour, currentBasemapIsDark, currentTileUrl;
 import '../widgets/map_attribution.dart';
@@ -39,8 +40,8 @@ class GroupRunPinScreen extends StatefulWidget {
   /// The meeting point's name as typed, looked up when no pin is dropped yet.
   final String? placeQuery;
 
-  /// Test seam; production geocodes through [geocodePlace].
-  final Future<GeocodedPlace?> Function(String query)? geocoder;
+  /// Test seam; production geocodes through [lookupPlace].
+  final Future<PlaceLookup> Function(String query)? geocoder;
 
   /// Test seam; production reads [bestKnownPlace], which never prompts.
   final Future<KnownPlace?> Function()? knownPlace;
@@ -58,6 +59,7 @@ class _GroupRunPinScreenState extends State<GroupRunPinScreen> {
   LatLng? _pin;
   LatLng? _me;
   String? _note;
+  LocateProblem? _locateProblem;
 
   /// Set by a gesture, a zoom button or Locate: the start this page looks
   /// up afterwards no longer moves the camera.
@@ -76,23 +78,28 @@ class _GroupRunPinScreenState extends State<GroupRunPinScreen> {
     final query = widget.placeQuery?.trim() ?? '';
     LatLng? at;
     if (query.isNotEmpty) {
+      PlaceLookup answer;
       try {
-        final hit = await (widget.geocoder ??
-            (q) => geocodePlace(q,
+        answer = await (widget.geocoder ??
+            (q) => lookupPlace(q,
                 apiKey: dotenv.env['MAPTILER_KEY'] ?? ''))(query);
-        if (hit != null) {
-          at = LatLng(hit.lat, hit.lng);
-          if (mounted) setState(() => _pin = at);
-        } else if (mounted) {
-          setState(() =>
-              _note = AppLocalizations.of(context).groupRunPlaceNotFound);
-        }
       } catch (e) {
         debugPrint('group run pin: place lookup failed: $e');
-        if (mounted) {
-          setState(() =>
-              _note = AppLocalizations.of(context).groupRunPlaceNotFound);
-        }
+        answer = const PlaceLookup.unavailable();
+      }
+      final hit = answer.place;
+      if (hit != null) at = LatLng(hit.lat, hit.lng);
+      if (mounted) {
+        final l10n = AppLocalizations.of(context);
+        setState(() {
+          if (hit != null) {
+            _pin = at;
+          } else {
+            _note = answer.status == PlaceLookupStatus.unavailable
+                ? l10n.groupRunPlaceUnavailable
+                : l10n.groupRunPlaceNotFound;
+          }
+        });
       }
     }
     if (at == null) {
@@ -115,6 +122,7 @@ class _GroupRunPinScreenState extends State<GroupRunPinScreen> {
       setState(() {
         _me = me;
         _note = null;
+        _locateProblem = null;
       });
       // Never out: a closer view keeps its zoom, as Explore's locate does.
       _map.move(me, math.max(_map.camera.zoom, 15));
@@ -122,7 +130,7 @@ class _GroupRunPinScreenState extends State<GroupRunPinScreen> {
       debugPrint('group run pin: locate failed: $e');
       if (mounted) {
         final l10n = AppLocalizations.of(context);
-        setState(() => _note = browseLocateErrorText(l10n, e));
+        setState(() => _locateProblem = LocateProblem.from(l10n, e));
       }
     }
   }
@@ -218,8 +226,13 @@ class _GroupRunPinScreenState extends State<GroupRunPinScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(_note ?? l10n.groupRunPinTapHint,
+            Text(_locateProblem?.message ?? _note ?? l10n.groupRunPinTapHint,
                 style: theme.textTheme.bodyMedium),
+            if (_locateProblem case final problem?)
+              Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: LocateProblemButton(problem: problem, onRetry: _locate),
+              ),
             const SizedBox(height: 8),
             FilledButton.icon(
               key: const ValueKey('group-run-pin-use'),

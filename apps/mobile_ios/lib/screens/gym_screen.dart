@@ -249,14 +249,29 @@ class _GymScreenState extends State<GymScreen>
   // Routines (gym_programming.md P1) are a parallel planning surface owned by
   // this screen — the same "each surface owns its store" precedent the gym /
   // food stores follow (decisions §122). Lazily init'd; re-hydrates from disk.
+  late final LocalRoutineStore? _ownRoutineStore =
+      widget.routineStore == null ? LocalRoutineStore() : null;
   late final LocalRoutineStore _routineStore =
-      widget.routineStore ?? LocalRoutineStore();
+      _ownRoutineStore ?? widget.routineStore!;
   bool _routineStoreReady = false;
 
   GymShow _show = GymShow.log;
 
+  /// Who was signed in at the last [_refresh].
+  String? _account;
+
   final _resumeFlight = SingleFlight();
   bool _askingForDraft = false;
+
+  /// What the server last said of a routine an unfinished session needs and
+  /// this phone does not hold, and to whom. `routine` is null with `read` true
+  /// when it is gone.
+  ({String id, String? account, bool read, StoredRoutine? routine})?
+      _draftRoutine;
+  String? _askingForRoutine;
+
+  /// The routines on this phone have been read, or could not be.
+  bool _routinesSettled = false;
 
   /// Views are built the first time they are shown and kept from then on.
   final Set<GymShow> _opened = {GymShow.log};
@@ -275,7 +290,7 @@ class _GymScreenState extends State<GymScreen>
   Future<void> _pullRefresh() => _refresh(olderToo: true);
 
   Future<void> _initRoutines() async {
-    if (widget.routineStore == null) {
+    if (_ownRoutineStore != null) {
       try {
         await _routineStore.init();
       } catch (e) {
@@ -287,7 +302,11 @@ class _GymScreenState extends State<GymScreen>
     // Offering the Routines peer over one is offering a surface that cannot
     // save anything.
     if (mounted) {
-      setState(() => _routineStoreReady = _routineStore.dir != null);
+      setState(() {
+        _routineStoreReady = _routineStore.dir != null;
+        _routinesSettled = true;
+      });
+      unawaited(_askForDraftRoutine());
     }
   }
 
@@ -295,12 +314,20 @@ class _GymScreenState extends State<GymScreen>
   void dispose() {
     widget.store.removeListener(_onStoreChange);
     _routineStore.removeListener(_onStoreChange);
+    _ownRoutineStore?.dispose();
     _catalogue.dispose();
     super.dispose();
   }
 
   void _onStoreChange() {
     if (!mounted) return;
+    // This tab is kept alive, so a sign-in in Settings reaches it only here.
+    final account = widget.api?.userId;
+    if (account != _account) {
+      _account = account;
+      if (account != null) unawaited(_refresh());
+    }
+    unawaited(_askForDraftRoutine());
     setState(() {
       // The view went with its last row; it must not come back on its own.
       if (!_views().contains(_show)) _show = GymShow.log;
@@ -309,15 +336,22 @@ class _GymScreenState extends State<GymScreen>
 
   Future<void> _refresh({bool olderToo = false}) async {
     final api = widget.api;
+    _account = api?.userId;
+    widget.store.noteSignIn(api);
     if (api == null || api.userId == null) {
       if (mounted) setState(() => _isOnline = false);
+      unawaited(_askForDraftRoutine(again: true));
       return;
     }
     try {
-      final fresh = await api
-          .fetchGymWorkoutsWithSets(limit: kGymFetchLimit)
-          .timeout(kBackendLoadTimeout);
-      await widget.store.replaceFromServer(fresh, fetchLimit: kGymFetchLimit);
+      await widget.store.carryOutDiscards(api);
+      await widget.store.refreshFromServer(
+        () => api
+            .fetchGymWorkoutsWithSets(limit: kGymFetchLimit)
+            .timeout(kBackendLoadTimeout),
+        fetchLimit: kGymFetchLimit,
+        ask: api.fetchGymWorkoutsWithSetsByIds,
+      );
       if (widget.store.hasPending) {
         await widget.store.syncWithServer(api);
       }
@@ -332,6 +366,88 @@ class _GymScreenState extends State<GymScreen>
     // the list does not wait for its badges.
     unawaited(widget.store.ensureOlderSets(api));
     if (mounted) setState(() {});
+    unawaited(_askForDraftRoutine(again: olderToo || _isOnline));
+  }
+
+  /// A session saved by an older app needs its routine to resume. One this
+  /// phone does not hold may only not have synced yet, so the server is asked
+  /// before the card says anything about it (decisions § 3483). Never throws.
+  Future<void> _askForDraftRoutine({bool again = false}) async {
+    if (!mounted || !_routinesSettled) return;
+    final id = _neededRoutine();
+    final account = widget.api?.userId;
+    if (id == null || _heldRoutine(id) != null) {
+      _draftRoutine = null;
+      return;
+    }
+    if (_deletingRoutine(id)) return;
+    final last = _draftRoutine;
+    if (!again && last?.id == id && last?.account == account) return;
+    if (_askingForRoutine == id) return;
+    _askingForRoutine = id;
+    var read = false;
+    StoredRoutine? routine;
+    try {
+      final api = widget.api;
+      if (api != null && account != null) {
+        final found =
+            await api.fetchGymRoutineDetail(id).timeout(kBackendLoadTimeout);
+        if (found != null) {
+          routine = StoredRoutine(
+            row: found.routine.toJson(),
+            exercises: StoredRoutineExercise.fromDetail(found.exercises),
+            syncState: RoutineSyncState.synced,
+          );
+        }
+        read = true;
+      }
+    } catch (e) {
+      debugPrint('gym_screen: routine read for a draft failed: $e');
+    } finally {
+      _askingForRoutine = null;
+    }
+    if (!mounted) return;
+    if (widget.api?.userId != account) return _askForDraftRoutine();
+    // A failed read takes back nothing an earlier one answered.
+    final known = _draftRoutine;
+    if (!read && known != null && known.read && known.id == id &&
+        known.account == account) {
+      return;
+    }
+    setState(() => _draftRoutine =
+        (id: id, account: account, read: read, routine: routine));
+  }
+
+  String? _neededRoutine() {
+    try {
+      return gymDraftRoutineNeeded(widget.store.workouts);
+    } catch (e) {
+      debugPrint('gym_screen: draft scan failed: $e');
+      return null;
+    }
+  }
+
+  StoredRoutine? _heldRoutine(String id) =>
+      _routineStoreReady ? _routineStore.byId(id) : null;
+
+  ({bool read, StoredRoutine? routine})? _askedRoutine(String id) {
+    final asked = _draftRoutine;
+    if (asked == null ||
+        asked.id != id ||
+        asked.account != widget.api?.userId) {
+      return null;
+    }
+    return (read: asked.read, routine: asked.routine);
+  }
+
+  bool _deletingRoutine(String id) =>
+      _routineStore.rowsById[id]?.isTombstone ?? false;
+
+  GymDraftBlock? _whyRoutineMissing(String id) {
+    if (_deletingRoutine(id)) return GymDraftBlock.routineGone;
+    final asked = _askedRoutine(id);
+    if (asked == null) return null;
+    return asked.read ? GymDraftBlock.routineGone : GymDraftBlock.routineUnread;
   }
 
   Future<void> _maybeSync() async {
@@ -414,7 +530,10 @@ class _GymScreenState extends State<GymScreen>
     try {
       return gymDraftOffer(
         widget.store.workouts,
-        routineById: (id) => _routineStoreReady ? _routineStore.byId(id) : null,
+        routineById: (id) =>
+            _heldRoutine(id) ??
+            (_deletingRoutine(id) ? null : _askedRoutine(id)?.routine),
+        whyMissing: _whyRoutineMissing,
         routineId: routineId,
       );
     } catch (e) {
@@ -448,7 +567,7 @@ class _GymScreenState extends State<GymScreen>
       return;
     }
     // The card now says why it cannot be resumed, and offers to keep the sets.
-    if (d.outdated) return;
+    if (d.block != null) return;
     final saved = await Navigator.of(context).push<String>(
       MaterialPageRoute(
         settings: ScreenName.gymSession.settings,
@@ -466,9 +585,10 @@ class _GymScreenState extends State<GymScreen>
   /// The run screen's "Finish" analogue: keep the logged sets as a plain
   /// workout without re-entering the runner.
   Future<void> _saveDraftAsIs(StoredGymWorkout draft) async {
+    final mark = widget.store.accountMark();
     final l10n = AppLocalizations.of(context);
     try {
-      await saveGymDraftAsIs(widget.store, draft);
+      await saveGymDraftAsIs(widget.store, draft, mark);
       await _maybeSync();
       if (mounted) showTopBanner(context, l10n.gymSessionSaved);
     } catch (e) {
@@ -478,6 +598,11 @@ class _GymScreenState extends State<GymScreen>
   }
 
   Future<void> _discardDraft(StoredGymWorkout draft) async {
+    final from = (
+      copy: draft.copy,
+      era: widget.store.era,
+      mark: widget.store.accountMark(),
+    );
     final l10n = AppLocalizations.of(context);
     final choice = await confirmDeleteItem(
       context,
@@ -491,7 +616,11 @@ class _GymScreenState extends State<GymScreen>
     );
     if (choice == null) return;
     try {
-      await widget.store.deleteLocal(draft.id, promise: choice.promise);
+      if (widget.store.byId(draft.id) != null) {
+        await widget.store.deleteLocal(draft.id, promise: choice.promise);
+      } else {
+        await widget.store.discardSession(draft.id, from: from);
+      }
       await _maybeSync();
     } catch (e) {
       debugPrint('gym_screen: draft discard failed: $e');
@@ -672,6 +801,12 @@ class _GymScreenState extends State<GymScreen>
 
   Widget _draftCard(GymDraftOffer d, ThemeData theme, AppLocalizations l10n) {
     void resume() => _resumeFlight.openOnce(() => _resumeDraft(d));
+    final blocked = switch (d.block) {
+      null => null,
+      GymDraftBlock.routineChanged => l10n.gymDraftRoutineChangedBody,
+      GymDraftBlock.routineGone => l10n.gymDraftRoutineGone,
+      GymDraftBlock.routineUnread => l10n.gymDraftRoutineUnread,
+    };
     final title = d.routine.title.trim();
     final summary =
         '${title.isEmpty ? l10n.gymUntitled : title} · ${l10n.gymDraftSetCount(d.draft.sets.length)}';
@@ -679,21 +814,22 @@ class _GymScreenState extends State<GymScreen>
       margin: const EdgeInsets.fromLTRB(
           AppInsets.gutter, AppInsets.pageTop, AppInsets.gutter, 0),
       dense: true,
-      onTap: d.outdated || _askingForDraft ? null : resume,
-      leading: Icon(d.outdated ? Icons.info_outline : Icons.play_circle_outline,
+      onTap: blocked != null || _askingForDraft ? null : resume,
+      leading: Icon(
+          blocked != null ? Icons.info_outline : Icons.play_circle_outline,
           color: theme.colorScheme.primary),
-      title: d.outdated ? l10n.gymDraftRoutineChangedTitle : l10n.gymDraftTitle,
-      subtitle: d.outdated
-          ? '$summary\n${l10n.gymDraftRoutineChangedBody}'
-          : summary,
-      subtitleMaxLines: d.outdated ? 12 : 2,
+      title: d.block == GymDraftBlock.routineChanged
+          ? l10n.gymDraftRoutineChangedTitle
+          : l10n.gymDraftTitle,
+      subtitle: blocked != null ? '$summary\n$blocked' : summary,
+      subtitleMaxLines: blocked != null ? 12 : 2,
       actions: [
         TextButton(
           onPressed: _askingForDraft ? null : () => _discardDraft(d.draft),
           style: TextButton.styleFrom(foregroundColor: theme.colorScheme.error),
           child: Text(l10n.gymSessionDiscardConfirm),
         ),
-        if (d.outdated)
+        if (blocked != null)
           FilledButton(
             onPressed: () => _saveDraftAsIs(d.draft),
             child: Text(l10n.gymDraftSave),

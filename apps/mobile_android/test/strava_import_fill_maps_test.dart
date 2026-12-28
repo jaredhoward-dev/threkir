@@ -23,6 +23,9 @@ class _Server extends ApiClient {
   final Map<String, Run> given = {};
   bool uploadsFail = false;
   bool tooLarge = false;
+
+  /// Whether other people can see a run that is given a map.
+  bool shown = false;
   bool tracklessUnread = false;
   final Map<String, List<String>> owed = {};
   final Map<String, String> photos = {};
@@ -43,6 +46,7 @@ class _Server extends ApiClient {
             id: idOf(ext),
             startedAt: DateTime.utc(2000),
             distanceMetres: 1,
+            duration: Duration.zero,
             externalId: ext,
           ),
       ];
@@ -68,7 +72,7 @@ class _Server extends ApiClient {
     }
     given[runId] = from;
     hasMap[from.externalId!] = true;
-    return TrackAttach.stored;
+    return shown ? TrackAttach.storedAndShown : TrackAttach.stored;
   }
 
   @override
@@ -233,6 +237,26 @@ void main() {
     final again = await import(rows, files);
     expect(again.progress.filledMaps, 1);
     expect(again.missingMaps.isEmpty, isTrue);
+  });
+
+  test('maps given to runs other people can see are counted, and still are '
+      'when the app is opened again', () async {
+    server
+      ..hasMap['strava:1'] = false
+      ..shown = true;
+    final service = await import([
+      _row(1, file: 'activities/1.fit'),
+    ], {
+      'activities/1.fit': gpsFit(),
+    });
+    expect(service.progress.filledMaps, 1);
+    expect(service.progress.shownMaps, 1);
+
+    StravaImportService.debugUseStateFile(
+        store, File('${dir.path}/strava_import.json'));
+    final reopened = StravaImportService.of(store);
+    await reopened.resume();
+    expect(reopened.progress.shownMaps, 1);
   });
 
   test('a map too large for the account is never one to try again', () async {

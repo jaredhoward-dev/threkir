@@ -40,14 +40,14 @@
 		type LngLat,
 	} from '#lib/routes/route_art.ts';
 	import { motion } from '#lib/motion/motion.svelte.ts';
-	import type { GeneratePreference } from '#lib/routes/generate/graphhopper.ts';
+	import type { RoutePreference } from '#lib/routes/generate/graphhopper.ts';
 	import {
 		parseStrictOutcome,
 		STRICT_LOOPS_ONLY,
 		STRICT_UNAVAILABLE,
 		type StrictOutcome,
 	} from '#lib/routes/generate/strict_outcome.ts';
-	import { supabase } from '#lib/core/supabase.ts';
+	import { sessionAccessToken } from '#lib/core/session.ts';
 	import { payloadSha256Hex } from '#lib/util/payload_hash.ts';
 	import { formatDistance, getUnit } from '#lib/format/units.svelte.ts';
 	import { m as t } from '#lib/i18n/store.svelte.ts';
@@ -56,6 +56,8 @@
 	import { searchPlaces } from '#lib/routes/geocoding.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import { watchMapResize } from '#lib/routes/map_resize.ts';
+	import { EXPLORE_MAP_VIEW_KEY, loadMapView, quietFix } from '#lib/routes/map_view_memory.ts';
+	import { locatePermission, locateReader } from '#lib/explore/map_browse.ts';
 	import { lockNorthUp } from '#lib/geo/map_north_up.ts';
 	import { fetchElevations, sampleCoordinates, calculateElevationGain } from '#lib/routes/elevation.ts';
 	import { hasAcceptedConsent } from '#lib/settings/consent.svelte.ts';
@@ -112,10 +114,13 @@
 		onbusy = (_busy: boolean) => {},
 		ongeneratemismatch = (_achievedM: number, _targetM: number, _largestLoopM?: number) => {},
 		onprorequired = () => {},
-		onpreferenceapplied = (_applied: GeneratePreference | null) => {},
+		onpreferenceapplied = (_applied: RoutePreference | null) => {},
 		onstrictoutcome = (_outcome: StrictOutcome | null) => {},
 		onrequestclear = (): boolean => false,
-		initialView = null
+		initialView = null,
+		crossings = [],
+		selectedCrossing = null,
+		oncrossing = (_index: number) => {},
 	}: {
 		mode?: 'road' | 'trail';
 		/// Draw mode: a drag on the map draws a shape that is matched to
@@ -188,7 +193,7 @@
 		 * engine outage): the in-browser heuristic honours no preference at
 		 * all, so a fallback route is an unpreferenced route.
 		 */
-		onpreferenceapplied?: (applied: GeneratePreference | null) => void;
+		onpreferenceapplied?: (applied: RoutePreference | null) => void;
 		/**
 		 * Fires after a generation that asked for `quiet_strict`, with what the
 		 * server said about it: the crossings of a served strict loop, or why
@@ -207,6 +212,12 @@
 		/** Where the map opens, when a page hands it a view (Explore's
 		 *  "Build a route here"); otherwise the reader's place, else the world. */
 		initialView?: { lat: number; lng: number; zoom: number } | null;
+		/** The busy-road crossings of the loop on the map, each with the letter
+		 *  and the words the page's list gives it. */
+		crossings?: { point: [number, number]; letter: string; line: string }[];
+		selectedCrossing?: number | null;
+		/** A crossing's mark was pressed. */
+		oncrossing?: (index: number) => void;
 	} = $props();
 
 	let mapContainer: HTMLDivElement;
@@ -225,7 +236,7 @@
 	/// top of every generateLoop and only ever raised by a 200 body that names
 	/// the very preference we asked for, so an absent field, an unknown value,
 	/// and a heuristic fallback all grade the same: not applied.
-	let servedPreference: GeneratePreference | null = null;
+	let servedPreference: RoutePreference | null = null;
 	/// What the server said about the last `quiet_strict` ask. Null when the
 	/// last generation did not ask for it.
 	let strictOutcome: StrictOutcome | null = null;
@@ -307,6 +318,8 @@
 	let searchTimeout: ReturnType<typeof setTimeout>;
 	let keyHandler: (e: KeyboardEvent) => void;
 	let geoWatchId: number | null = null;
+	let locationMarker: maplibregl.Marker | null = null;
+	let destroyed = false;
 	let stopResizeWatch: (() => void) | null = null;
 
 	const prefersDark = typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches;
@@ -1763,18 +1776,18 @@
 		start: { lat: number; lng: number },
 		targetDistanceM: number,
 		startVersion: number,
-		preference?: GeneratePreference,
+		preference?: RoutePreference,
 		allowedStreets?: string[],
 	): Promise<boolean> {
 		// Server generation is a Pro perk: the endpoint wants the user JWT in
 		// `x-supabase-authorization` (CloudFront's OAC owns `Authorization`).
 		// A failed session read just sends no header — the server answers 401
 		// and the heuristic fallback takes over, same as any other non-200.
-		let token: string | undefined;
+		let token: string | null;
 		try {
-			token = (await supabase.auth.getSession()).data.session?.access_token;
+			token = await sessionAccessToken();
 		} catch {
-			token = undefined;
+			token = null;
 		}
 		if (routeVersion !== startVersion) return false;
 		let res: Response;
@@ -1950,7 +1963,7 @@
 		targetDistanceM: number,
 		startFrom?: { lat: number; lng: number },
 		endAt?: { lat: number; lng: number },
-		preference?: GeneratePreference,
+		preference?: RoutePreference,
 		allowedStreets?: string[],
 	): Promise<boolean> {
 		// Refuse re-entry. generateLoop overwrites waypoints + markers on
@@ -2407,13 +2420,37 @@
 			doInit([initialView.lng, initialView.lat], initialView.zoom);
 			return;
 		}
-		navigator.geolocation.getCurrentPosition(
-			(pos) => doInit([pos.coords.longitude, pos.coords.latitude], 16),
-			() => doInit(defaultCenter, defaultZoom),
-			// Keep the timeout short so a cold start doesn't delay the map render,
-			// but accept a cached fix (maximumAge) so a recent position centres on
-			// the user instantly instead of falling back to defaultCenter.
-			{ timeout: 3000, maximumAge: 600000 }
+		// Short, so a cold fix doesn't delay the map.
+		void quietFix(undefined, 3000).then((at) => {
+			if (destroyed || map || !mapContainer) return;
+			if (at) {
+				doInit([at.lng, at.lat], 16);
+				return;
+			}
+			const kept = loadMapView(EXPLORE_MAP_VIEW_KEY);
+			if (kept) doInit([kept.lng, kept.lat], kept.zoom);
+			else doInit(defaultCenter, defaultZoom);
+		});
+	}
+
+	/// Keeps the reader's dot on the map. Only after location is allowed:
+	/// `watchPosition` raises the browser's prompt otherwise, and opening the
+	/// builder must not (the locate button asks).
+	function watchReader() {
+		if (destroyed || !map || geoWatchId !== null || !navigator.geolocation) return;
+		geoWatchId = navigator.geolocation.watchPosition(
+			(pos) => {
+				const lngLat: [number, number] = [pos.coords.longitude, pos.coords.latitude];
+				if (!locationMarker) {
+					const el = document.createElement('div');
+					el.className = 'user-location-dot';
+					locationMarker = new maplibregl.Marker({ element: el }).setLngLat(lngLat).addTo(map);
+				} else {
+					locationMarker.setLngLat(lngLat);
+				}
+			},
+			() => {},
+			{ enableHighAccuracy: true }
 		);
 	}
 
@@ -2459,43 +2496,78 @@
 		document.addEventListener('keydown', keyHandler);
 	});
 
-	function goToMyLocation() {
-		// `navigator.geolocation` is gated to secure contexts in
-		// modern browsers (localhost counts as secure). On `http://`
-		// over a LAN it'll be undefined — surface that explicitly.
-		if (!navigator.geolocation) {
-			showToast(t('routeBuilder.geolocationNeedsHttps'), 'error');
+	let crossingMarkers: maplibregl.Marker[] = [];
+
+	function createCrossingMarker(index: number): maplibregl.Marker {
+		const { point, letter, line } = crossings[index];
+		const el = document.createElement('button');
+		el.type = 'button';
+		el.className = 'crossing-marker';
+		el.dataset.testid = 'route-crossing-marker';
+		el.setAttribute('aria-label', `${letter}. ${line}`);
+		el.title = line;
+		const badge = document.createElement('span');
+		badge.className = 'crossing-marker-badge';
+		badge.textContent = letter;
+		el.appendChild(badge);
+		el.addEventListener('click', (e) => {
+			// The map would take the press for a new waypoint.
+			e.stopPropagation();
+			// A pointer press in Draw mode is a stroke, not a press on the mark.
+			if (drawing && e.detail > 0) return;
+			if (onmapclick({ lng: point[0], lat: point[1] })) return;
+			oncrossing(index);
+		});
+		el.addEventListener('focus', () => {
+			if (!map.getBounds().contains(point)) recentreMap(point, map.getZoom());
+		});
+		// A loop can cross at one spot twice; side by side, both stay in reach.
+		const before = crossings
+			.slice(0, index)
+			.filter((c) => c.point[0] === point[0] && c.point[1] === point[1]).length;
+		return new maplibregl.Marker({ element: el, anchor: 'bottom', offset: [before * 32, 0] })
+			.setLngLat(point)
+			.addTo(map);
+	}
+
+	$effect(() => {
+		// Read before the guard: `map` is not reactive, so a run that returned
+		// early without reading the list would never come back.
+		const list = crossings;
+		if (!map) return;
+		const made = list.map((_, i) => createCrossingMarker(i));
+		crossingMarkers = made;
+		return () => made.forEach((marker) => marker.remove());
+	});
+	$effect(() => {
+		void crossings;
+		const selected = selectedCrossing;
+		crossingMarkers.forEach((marker, i) =>
+			marker.getElement().classList.toggle('crossing-marker-selected', i === selected),
+		);
+	});
+
+	/** Bring a crossing into view, no farther out than the map already is. */
+	export function showCrossing(index: number) {
+		const crossing = crossings[index];
+		if (!crossing || !map) return;
+		mapContainer.scrollIntoView({ block: 'nearest' });
+		recentreMap(crossing.point, Math.max(map.getZoom(), 17));
+	}
+
+	let locating = $state(false);
+
+	async function goToMyLocation() {
+		locating = true;
+		const found = await locateReader(navigator);
+		locating = false;
+		if (destroyed) return;
+		if (!found.at) {
+			showToast(t(found.note), 'error');
 			return;
 		}
-		// The previous handler had an empty error callback, so a
-		// denied permission, position-unavailable, or timeout left
-		// the user staring at a non-responsive button. Surface each
-		// failure mode as a toast so the user knows the click landed.
-		navigator.geolocation.getCurrentPosition(
-			(pos) => recentreMap([pos.coords.longitude, pos.coords.latitude], 17),
-			(err) => {
-				// Compare against the numeric `code` literals from the
-				// GeolocationPositionError spec — not `err.PERMISSION_DENIED`
-				// etc., because those constants aren't reliably present on
-				// the error instance in every implementation (they live on
-				// the prototype interface).
-				const msg =
-					err.code === 1
-						? t('routeBuilder.locationPermissionDenied')
-						: err.code === 2
-							? t('routeBuilder.locationUnavailable')
-							: err.code === 3
-								? t('routeBuilder.locationTimedOut')
-								: t('routeBuilder.locationFailed');
-				showToast(msg, 'error');
-			},
-			// Accept a cached fix up to 60s old (maximumAge) so a repeat click
-			// returns instantly instead of forcing a fresh network fix, and give
-			// a cold desktop/Brave fix a realistic 15s. The old `{ timeout: 5000 }`
-			// with the default maximumAge:0 forced a fresh IP/Wi-Fi lookup every
-			// click and routinely timed out before it could resolve.
-			{ enableHighAccuracy: false, timeout: 15000, maximumAge: 60000 },
-		);
+		recentreMap([found.at.lng, found.at.lat], 17);
+		watchReader();
 	}
 
 	function addMapSourcesAndLayers() {
@@ -2561,24 +2633,11 @@
 		lockNorthUp(map);
 
 		// Single load handler for all map setup
-		let locationMarker: maplibregl.Marker | null = null;
-
 		map.on('load', () => {
 			// User location dot (non-interactive, clicks pass through)
-			geoWatchId = navigator.geolocation.watchPosition(
-				(pos) => {
-					const lngLat: [number, number] = [pos.coords.longitude, pos.coords.latitude];
-					if (!locationMarker) {
-						const el = document.createElement('div');
-						el.className = 'user-location-dot';
-						locationMarker = new maplibregl.Marker({ element: el }).setLngLat(lngLat).addTo(map);
-					} else {
-						locationMarker.setLngLat(lngLat);
-					}
-				},
-				() => {},
-				{ enableHighAccuracy: true }
-			);
+			void locatePermission(navigator).then((state) => {
+				if (state === 'granted') watchReader();
+			});
 			addMapSourcesAndLayers();
 		});
 
@@ -2657,6 +2716,7 @@
 	}
 
 	onDestroy(() => {
+		destroyed = true;
 		clearTimeout(searchTimeout);
 		if (geoWatchId !== null) navigator.geolocation.clearWatch(geoWatchId);
 		stopResizeWatch?.();
@@ -2751,7 +2811,7 @@
 	{/if}
 
 	{#if mapConsented}
-		<MapControlStack idPrefix="route-builder" onzoom={(d, press) => map && zoomStep(map, d, press)} onlocate={goToMyLocation} />
+		<MapControlStack idPrefix="route-builder" onzoom={(d, press) => map && zoomStep(map, d, press)} onlocate={goToMyLocation} {locating} />
 	{/if}
 
 	{#if !mapConsented}
@@ -2871,6 +2931,50 @@
 			system-ui,
 			-apple-system,
 			sans-serif;
+	}
+
+	/* A busy-road crossing: square, so it never reads as a waypoint pin. One
+	   dark-on-amber face with a white ring inside a dark one, so it stands out
+	   on the light, dark and satellite maps without a colour for each. It
+	   stands on its point, which leaves a pin there in reach. */
+	:global(.crossing-marker) {
+		padding: 0 0 4px;
+		border: none;
+		background: none;
+		cursor: pointer;
+	}
+	:global(.crossing-marker-badge) {
+		display: grid;
+		place-items: center;
+		box-sizing: border-box;
+		min-width: 28px;
+		height: 28px;
+		border: 2px solid #fff;
+		border-radius: 4px;
+		background: var(--color-warning);
+		color: #111;
+		font-size: 14px;
+		font-weight: 700;
+		line-height: 1;
+		font-family:
+			system-ui,
+			-apple-system,
+			sans-serif;
+		box-shadow: 0 0 0 1.5px #111;
+	}
+	:global(.crossing-marker-selected .crossing-marker-badge) {
+		background: #111;
+		color: #fff;
+	}
+	:global(.crossing-marker:focus-visible) {
+		outline: none;
+	}
+	:global(.crossing-marker:focus-visible .crossing-marker-badge) {
+		outline: 3px solid #fff;
+		outline-offset: 1.5px;
+		box-shadow:
+			0 0 0 1.5px #111,
+			0 0 0 7px #111;
 	}
 
 	/* Search: the bar is MapSearchBar's; the dropdown opens inside it. */

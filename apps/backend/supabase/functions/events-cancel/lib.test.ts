@@ -11,6 +11,7 @@ import {
   normalizeCancelReason,
   parseCancelScope,
   resolveRefundEligibility,
+  selfCancelAction,
   seriesCancelCutoff,
   seriesCancelInstances,
   seriesEndUntil,
@@ -95,6 +96,22 @@ Deno.test('cancelAction — terminal statuses no-op', () => {
   }
 });
 
+Deno.test('selfCancelAction — the policy on the order decides, for every held seat', () => {
+  const at = new Date(START).toISOString();
+  const ask = (status: string, refund_policy: string | null) =>
+    selfCancelAction({ status, refund_policy }, START - 2 * HOUR, at);
+  for (const status of ['paid', 'partially_refunded']) {
+    assertStrictEquals(ask(status, 'full_until_start'), 'refund');
+    assertStrictEquals(ask(status, 'full_until_24h'), 'policy_no_refund');
+    assertStrictEquals(ask(status, 'no_refund'), 'policy_no_refund');
+    // Never a silent no_refund (decisions § 3504).
+    assertStrictEquals(ask(status, null), 'policy_unknown');
+    assertStrictEquals(ask(status, 'half_back'), 'policy_unknown');
+  }
+  assertStrictEquals(ask('pending', null), 'release_reservation');
+  assertStrictEquals(ask('refunded', null), 'noop');
+});
+
 Deno.test('cancelAction — a partially-refunded order decides exactly as a paid one', () => {
   // The buyer kept the seat when part of the money came back, so they must
   // still be able to give it up. Reading this as terminal made the whole
@@ -138,15 +155,16 @@ Deno.test('buildRefundParams — sends no amount, so Stripe refunds what is stil
   assertStrictEquals('amount' in buildRefundParams('pi_123'), false);
 });
 
-Deno.test('parseCancelScope — absent is the buyer path, the three scopes pass, anything else is refused', () => {
+Deno.test('parseCancelScope — absent is the buyer path, the four scopes pass, anything else is refused', () => {
   assertStrictEquals(parseCancelScope(undefined), 'self');
   assertStrictEquals(parseCancelScope(null), 'self');
   assertStrictEquals(parseCancelScope('self'), 'self');
   assertStrictEquals(parseCancelScope('occurrence'), 'occurrence');
   assertStrictEquals(parseCancelScope('series'), 'series');
+  assertStrictEquals(parseCancelScope('refund'), 'refund');
   // A typo must not fall back to `self`: the host would be told their class
   // was handled while nobody was refunded.
-  for (const bad of ['Occurrence', 'Series', 'instance', 'all', '', 1, true, {}, []]) {
+  for (const bad of ['Occurrence', 'Series', 'refunds', 'instance', 'all', '', 1, true, {}, []]) {
     assertStrictEquals(parseCancelScope(bad), null, JSON.stringify(bad));
   }
 });

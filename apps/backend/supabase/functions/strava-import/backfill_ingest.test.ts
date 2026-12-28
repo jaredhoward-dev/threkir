@@ -39,6 +39,8 @@ interface StubOptions {
   stravaIds?: string[];
   existingRuns?: Array<{ id: string; started_at: string | null; distance_m: number | null } & Record<string, unknown>>;
   rpc?: (name: string, args: Record<string, unknown>) => { data: unknown; error: unknown } | undefined;
+  /// Runs near the activity that another writer saved after the history read.
+  arrivedSince?: Array<{ id: string; started_at: string; distance_m: number; duration_s: number; source: string; deleted?: boolean }>;
   failInsertFor?: (row: Record<string, unknown>) => boolean;
   /// Inserts the database takes and keeps no row for: a run in the trash.
   notKept?: (row: Record<string, unknown>) => boolean;
@@ -63,6 +65,19 @@ function dbStub(opts: StubOptions = {}): Stub {
   const heldReads = { count: 0 };
   const runPatches: Array<Record<string, unknown>> = [];
   let insertSeq = 0;
+  // What insert_strava_run does for the cases here: runs that turned up since
+  // the walk's read are returned once, then the row is taken.
+  const insertStravaRun = (args: Record<string, unknown>) => {
+    const row = args.p_run as Record<string, unknown>;
+    const unseen = (opts.arrivedSince ?? []).filter((r) => !(args.p_seen as string[]).includes(r.id));
+    if (unseen.length > 0) return { data: unseen.map((r) => ({ ...r, inserted: false })), error: null };
+    inserted.push(row);
+    if (opts.failInsertFor?.(row) === true) {
+      return { data: null, error: { code: '23505', message: 'duplicate' } };
+    }
+    if (opts.notKept?.(row) === true) return { data: [], error: null };
+    return { data: [{ id: `run_${++insertSeq}`, inserted: true }], error: null };
+  };
   // deno-lint-ignore no-explicit-any
   const chain = (result: unknown): any => ({
     select: () => chain(result),
@@ -83,6 +98,7 @@ function dbStub(opts: StubOptions = {}): Stub {
   const client = {
     rpc: (name: string, args: Record<string, unknown>) => {
       rpcs.push({ name, args });
+      if (name === 'insert_strava_run') return Promise.resolve(insertStravaRun(args));
       return Promise.resolve(opts.rpc?.(name, args) ?? { data: name === 'strava_tracks_owed' ? [] : null, error: null });
     },
     storage: { from: () => ({ upload: () => Promise.resolve({ error: null }) }) },
@@ -120,17 +136,6 @@ function dbStub(opts: StubOptions = {}): Stub {
                 : [],
               error: null,
             });
-          },
-          insert: (row: Record<string, unknown>) => {
-            inserted.push(row);
-            const fails = opts.failInsertFor?.(row) === true;
-            return chain(
-              fails
-                ? { data: null, error: { code: '23505', message: 'duplicate' } }
-                : opts.notKept?.(row) === true
-                ? { data: null, error: null }
-                : { data: { id: `run_${++insertSeq}` }, error: null },
-            );
           },
           update: (patch: Record<string, unknown>) => {
             runPatches.push(patch);
@@ -214,6 +219,7 @@ Deno.test('the three counters are what the walk actually did, one of each', asyn
     (r) => {
       assertEquals(r.imported, 1, 'only the fresh run-family activity is imported');
       assertEquals(r.skipped, 1, 'the already-imported strava id is skipped');
+      assertEquals(r.skipped_deleted, 0, 'and it is here, not in Recently deleted');
       assertEquals(r.failed, 1, 'the refused insert is counted, not swallowed');
       assertEquals(r.complete, true);
       assertEquals(r.resumable, false);
@@ -318,6 +324,50 @@ Deno.test('a run already here from Strava under another id is not added again', 
   });
 });
 
+Deno.test('a run saved by another writer since the history was read is compared before the insert', async () => {
+  // The webhook, or another provider's import, saved it while this sync was
+  // walking: the database names it instead of taking a second copy.
+  const near = { id: 'late', started_at: iso(0), distance_m: 5000, duration_s: 1800 };
+  const upload = activity({ id: 2, start_date: iso(20_000), distance: 5040, moving_time: 1790 });
+  for (const source of ['strava', 'garmin']) {
+    const stub = dbStub({ arrivedSince: [{ ...near, source }] });
+    await walk(stub, [upload], (r) => assertEquals([r.imported, r.skipped, r.skipped_deleted, r.failed], [0, 1, 0, 0], source));
+    assertEquals(stub.inserted.length, 0, source);
+  }
+  const other = dbStub({ arrivedSince: [{ ...near, distance_m: 9000, source: 'garmin' }] });
+  await walk(other, [upload], (r) => assertEquals([r.imported, r.skipped, r.failed], [1, 0, 0]));
+  assertEquals(
+    other.rpcs.filter((r) => r.name === 'insert_strava_run').map((r) => [r.args.p_seen, r.args.p_tolerance_s]),
+    [[[], 180], [['late'], 180]],
+    'the run compared is named on the second ask',
+  );
+});
+
+Deno.test('a run in Recently deleted is not added again from Strava, and costs no other run', async () => {
+  const gone = { id: 'gone', started_at: iso(0), distance_m: 5000, duration_s: 1800, source: 'app', deleted: true };
+  const cases = [
+    { name: 'the same effort', deleted: gone, start: 20_000, distance: 5040, moving: 1790, added: 0 },
+    { name: 'the same second', deleted: { ...gone, distance_m: 4000 }, start: 0, distance: 5040, moving: 1790, added: 0 },
+    { name: 'a deleted false start', deleted: { ...gone, distance_m: 400, duration_s: 90 }, start: 60_000, distance: 5040, moving: 1790, added: 1 },
+    { name: 'the lap after the deleted one', deleted: { ...gone, distance_m: 300, duration_s: 60 }, start: 90_000, distance: 300, moving: 60, added: 1 },
+  ];
+  for (const c of cases) {
+    const stub = dbStub({ arrivedSince: [c.deleted] });
+    const upload = activity({ id: 2, start_date: iso(c.start), distance: c.distance, moving_time: c.moving });
+    await walk(stub, [upload], (r) =>
+      assertEquals(
+        [r.imported, r.skipped, r.skipped_deleted, r.failed],
+        [c.added, 1 - c.added, 1 - c.added, 0],
+        c.name,
+      ));
+    assertEquals(stub.inserted.length, c.added, c.name);
+    assert(
+      stub.rpcs.filter((r) => r.name === 'insert_strava_run').every((r) => r.args.p_with_deleted === true),
+      'the deleted runs are asked for',
+    );
+  }
+});
+
 Deno.test('back-to-back repeats of a track session are all added', async () => {
   // Each repeat is its own activity: 400 m, 90 s, a minute's rest. They start
   // within the 180 s window and measure the same, and none is under way while
@@ -349,17 +399,25 @@ Deno.test('a repeat that starts the second the one before it ended is its own ru
   await walk(stub, [rep(1, 0), rep(2, 90)], (r) => assertEquals(r.imported, 2));
 });
 
-Deno.test('a run from another provider still needs only the same start and distance', async () => {
-  // The overlap condition is for two Strava activities. A Garmin copy has no
-  // repeat-per-activity habit to guard against, so the older rule stands.
-  const stub = dbStub({
-    existingRuns: [{ id: 'garmin', started_at: iso(0), distance_m: 400, duration_s: 90, source: 'garmin' }],
+Deno.test('a lap after one held from another provider is added, and a copy of it is not', async () => {
+  const lap = (startS: number, duration_s: number | null) => ({
+    id: 'garmin', started_at: iso(startS * 1000), distance_m: 400, duration_s, source: 'garmin',
   });
+  const cases: Array<[string, ReturnType<typeof lap>, number]> = [
+    ['it had ended', lap(0, 90), 1],
+    ['it was still going', lap(100, 90), 0],
+    ['it does not say how long it lasted', lap(0, null), 0],
+  ];
   const next = activity({ id: 2, start_date: iso(150_000), distance: 400, moving_time: 90, elapsed_time: 90 });
-  await walk(stub, [next], (r) => {
-    assertEquals(r.imported, 0);
-    assertEquals(r.skipped, 1);
-  });
+  for (const [name, held, imported] of cases) {
+    await walk(dbStub({ existingRuns: [held] }), [next], (r) => {
+      assertEquals([r.imported, r.skipped], [imported, 1 - imported], `known when the sync began: ${name}`);
+    });
+    if (held.duration_s === null) continue;
+    await walk(dbStub({ arrivedSince: [{ ...held, duration_s: held.duration_s }] }), [next], (r) => {
+      assertEquals([r.imported, r.skipped], [imported, 1 - imported], `named by the database: ${name}`);
+    });
+  }
 });
 
 Deno.test('an activity the database kept no run for is not held against the next one', async () => {
@@ -373,6 +431,7 @@ Deno.test('an activity the database kept no run for is not held against the next
   await walk(stub, uploads, (r) => {
     assertEquals(r.imported, 1);
     assertEquals(r.skipped, 1);
+    assertEquals(r.skipped_deleted, 1);
   });
   assertEquals(stub.inserted.length, 2);
 });

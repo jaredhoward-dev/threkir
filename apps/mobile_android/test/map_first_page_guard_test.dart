@@ -207,7 +207,8 @@ int _close2(String s, int open) {
 }
 
 final _labelled = RegExp(r'\b(?:FilledButton|OutlinedButton|TextButton|'
-    r'ElevatedButton|ActionChip|FilterChip|ChoiceChip|InputChip)\b|'
+    r'ElevatedButton|ActionChip|FilterChip|ChoiceChip|InputChip|'
+    r'wrapping(?:Action|Filter|Choice|Input)Chip)\b|'
     r'\bFloatingActionButton\.extended\b');
 
 /// Labelled buttons in the template's floating slots, per page call.

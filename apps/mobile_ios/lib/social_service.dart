@@ -7,6 +7,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'challenge_list.dart';
 import 'challenge_progress.dart';
+import 'backend_timeout.dart';
+import 'club_place.dart' show ClubPlace;
 import 'course_gates.dart' show CourseGate, GateWhich, courseGate;
 import 'course_group_runs.dart';
 import 'event_category.dart';
@@ -232,6 +234,10 @@ class ClubPostView {
     required this.replyCount,
   });
 }
+
+/// What [SocialService.searchClubs] found, and whether it is missing the clubs
+/// an area match would have added.
+typedef ClubSearch = ({List<ClubView> clubs, bool areaSearchLost});
 
 typedef ReturnedPayment = ({String reason, int amountCents, String currency});
 
@@ -587,6 +593,12 @@ class ChallengeView implements MyProgressRow {
 bool isParkChallengeMetric(String metric) =>
     metric == 'park_courses' || metric == 'parks';
 
+/// Whether [error] is the server refusing a challenge because the collection
+/// picked for it was retired after the form read the list
+/// (`challenges_refuse_retired_collection`, 20280725700000).
+bool isRetiredCollectionRefusal(Object error) =>
+    error is PostgrestException && error.message == 'park_collection_retired';
+
 class ChallengeLeaderboardEntry implements StandingEntry {
   @override
   final String? userId;
@@ -673,6 +685,23 @@ class EventResultView {
     this.chipTimeS,
     this.finishMethod,
   });
+}
+
+/// Orders raw result rows by rank, the unranked last in the order they were
+/// filed. `id` makes the order total, which `List.sort` needs to be
+/// repeatable. `created_at` is compared as the server's own string. Mirrors
+/// web `compareResults` in `runs/race_leaderboard.ts`.
+int compareEventResultRows(Map<String, dynamic> a, Map<String, dynamic> b) {
+  final (rankA, rankB) = (a['rank'] as int?, b['rank'] as int?);
+  if (rankA != rankB) {
+    if (rankA == null) return 1;
+    if (rankB == null) return -1;
+    return rankA.compareTo(rankB);
+  }
+  final byFiled =
+      (a['created_at'] as String).compareTo(b['created_at'] as String);
+  if (byFiled != 0) return byFiled;
+  return (a['id'] as String).compareTo(b['id'] as String);
 }
 
 /// The `race_sessions` update that ends a race. Only `finished` stamps
@@ -778,6 +807,88 @@ bool isDateGoneRefusal(Object error) =>
     error is PostgrestException &&
     error.message == 'event_occurrence_not_found';
 
+/// Whether [error] is the server keeping a place a payment stands behind
+/// (`event_attendees_keep_paid_place`, 20280717100000). It is cancelled on the
+/// web, which refunds it.
+bool isPaidPlaceRefusal(Object error) =>
+    error is PostgrestException && error.message == 'event_place_paid';
+
+/// What an open event page is told has changed. The viewer's own place is
+/// apart because the event card, payment and course offer all follow from it.
+class EventPageChange {
+  const EventPageChange._(this.part, [this.place]);
+  const EventPageChange.own(ViewerPlace? place)
+      : this._(EventPagePart.ownPlace, place);
+
+  static const ownPlace = EventPageChange.own(null);
+  static const places = EventPageChange._(EventPagePart.places);
+  static const race = EventPageChange._(EventPagePart.race);
+
+  final EventPagePart part;
+
+  /// The viewer's place as the change left it. Null when the row does not say
+  /// all of it, or has an order behind it, which the page draws from elsewhere.
+  final ViewerPlace? place;
+}
+
+enum EventPagePart { ownPlace, places, race }
+
+/// The viewer's place on one date; a null [status] is no place at all.
+typedef ViewerPlace = ({
+  DateTime at,
+  String? status,
+  String? courseId,
+  String? attendance,
+  DateTime? offerExpiresAt,
+});
+
+/// Whose place an `event_attendees` change is about. A deleted row brings its
+/// key, which has the user and the date in it.
+@visibleForTesting
+EventPageChange attendeeChange(PostgresChangePayload change, String? viewerId) {
+  final deleted = change.eventType == PostgresChangeEvent.delete;
+  final row = deleted ? change.oldRecord : change.newRecord;
+  return viewerId != null && row['user_id'] == viewerId
+      ? EventPageChange.own(_viewerPlace(row, deleted: deleted))
+      : EventPageChange.places;
+}
+
+ViewerPlace? _viewerPlace(Map<String, dynamic> row, {required bool deleted}) {
+  final at = parseIsoStrictValue(row['instance_start']);
+  if (at == null) return null;
+  if (deleted) {
+    return (
+      at: at,
+      status: null,
+      courseId: null,
+      attendance: null,
+      offerExpiresAt: null,
+    );
+  }
+  const read = [
+    'status',
+    'course_id',
+    'attendance',
+    'offer_expires_at',
+    'order_id',
+  ];
+  final status = row['status'];
+  final offer = parseIsoStrictValue(row['offer_expires_at']);
+  if (!read.every(row.containsKey) ||
+      status is! String ||
+      row['order_id'] != null ||
+      (offer == null) != (row['offer_expires_at'] == null)) {
+    return null;
+  }
+  return (
+    at: at,
+    status: status,
+    courseId: row['course_id'] as String?,
+    attendance: row['attendance'] as String?,
+    offerExpiresAt: offer,
+  );
+}
+
 /// All Supabase calls for the social layer. Instances are notifier-backed so
 /// the screens can subscribe to refresh events (joined a club, posted an
 /// update, RSVP'd) without threading callbacks. One instance per app.
@@ -865,6 +976,17 @@ class SocialService extends ChangeNotifier {
         .maybeSingle();
     if (row == null) return null;
     return _fundraiserFromRow(Map<String, dynamic>.from(row));
+  }
+
+  /// Whether any occurrence of the event costs something. Throws on a failed
+  /// read.
+  Future<bool> eventHasPrice(String eventId) async {
+    final rows = await _c
+        .from('event_pricing')
+        .select('event_id')
+        .eq('event_id', eventId)
+        .limit(1);
+    return rows.isNotEmpty;
   }
 
   /// Why the viewer's payment for this occurrence came back, and how much
@@ -967,14 +1089,24 @@ class SocialService extends ChangeNotifier {
   /// stays free of `flutter_dotenv` (mirrors the way `route_builder_screen`
   /// passes the key to `searchPlaces`). [geocoder] is a test seam — pass
   /// a stub to replay canned responses without hitting MapTiler.
-  Future<List<ClubView>> searchClubs(
+  ///
+  /// `areaSearchLost` says the answer holds only the name and label matches
+  /// because the area half failed: the place could not be looked up, or it was
+  /// found and the search that would have used it failed. A place with no
+  /// match loses nothing. Web's `clubAreaSearchLost` is the same rule.
+  Future<ClubSearch> searchClubs(
     String query, {
     required String mapTilerKey,
-    Future<GeocodedPlace?> Function(String)? geocoder,
+    Future<PlaceLookup> Function(String)? geocoder,
   }) async {
     final term = query.trim();
-    if (term.isEmpty) return browseClubs();
-    final place = await (geocoder ?? (q) => geocodePlace(q, apiKey: mapTilerKey))(term);
+    if (term.isEmpty) {
+      return (clubs: await browseClubs(), areaSearchLost: false);
+    }
+    final lookup =
+        await (geocoder ?? (q) => lookupPlace(q, apiKey: mapTilerKey))(term);
+    final place = lookup.place;
+    final placeUnavailable = lookup.status == PlaceLookupStatus.unavailable;
     try {
       final params = <String, dynamic>{
         'p_query': term,
@@ -983,7 +1115,7 @@ class SocialService extends ChangeNotifier {
       if (place != null) {
         params['p_center_lng'] = place.lng;
         params['p_center_lat'] = place.lat;
-        params['p_radius_m'] = place.radiusM;
+        if (place.radiusM case final radiusM?) params['p_radius_m'] = radiusM;
       }
       final raw = await _c.rpc('search_clubs', params: params, get: true);
       final rows = ((raw ?? <dynamic>[]) as List)
@@ -992,14 +1124,20 @@ class SocialService extends ChangeNotifier {
       // `await` is load-bearing, not style: returning the future bare
       // leaves the enrichment queries outside this try, so a failure in
       // them escapes to the caller instead of degrading below.
-      return await _enrichClubs(rows);
+      return (
+        clubs: await _enrichClubs(rows),
+        areaSearchLost: placeUnavailable,
+      );
     } catch (e, s) {
       // Per the web fallback: if the RPC fails (e.g. it's not deployed
       // in a dev env, or the planner threw on a malformed bbox) we
       // degrade to the plain name/label match rather than surfacing a red
       // error toast.
       debugPrint('SocialService.searchClubs RPC failed, falling back: $e\n$s');
-      return browseClubs(query: term);
+      return (
+        clubs: await browseClubs(query: term),
+        areaSearchLost: placeUnavailable || place != null,
+      );
     }
   }
 
@@ -1172,6 +1310,7 @@ class SocialService extends ChangeNotifier {
     required String slug,
     String? description,
     String? locationLabel,
+    String? locationPoint,
     bool isPublic = true,
     String joinPolicy = 'open',
     String? websiteUrl,
@@ -1191,6 +1330,7 @@ class SocialService extends ChangeNotifier {
         slug: candidate,
         description: description,
         locationLabel: locationLabel,
+        locationPoint: locationPoint,
         isPublic: isPublic,
         joinPolicy: joinPolicy,
         inviteToken: inviteToken,
@@ -1229,6 +1369,7 @@ class SocialService extends ChangeNotifier {
     required String slug,
     String? description,
     String? locationLabel,
+    String? locationPoint,
     required bool isPublic,
     required String joinPolicy,
     String? inviteToken,
@@ -1247,6 +1388,7 @@ class SocialService extends ChangeNotifier {
       'slug': slug,
       'description': trimToNull(description),
       'location_label': trimToNull(locationLabel),
+      'location_point': locationPoint,
       'is_public': isPublic,
       'join_policy': joinPolicy,
       'invite_token': inviteToken,
@@ -1268,12 +1410,13 @@ class SocialService extends ChangeNotifier {
   }
 
   /// Update a club's editable fields (admin-gated by RLS). Links are
-  /// normalised the same way as on create.
+  /// normalised the same way as on create. [place] is null to leave the
+  /// location alone; otherwise its name and point are written together.
   Future<void> updateClub(
     String id, {
     String? name,
     String? description,
-    String? locationLabel,
+    ClubPlace? place,
     bool? isPublic,
     String? websiteUrl,
     String? instagramUrl,
@@ -1285,9 +1428,9 @@ class SocialService extends ChangeNotifier {
     if (description != null) {
       patch['description'] = description.trim().isEmpty ? null : description.trim();
     }
-    if (locationLabel != null) {
-      patch['location_label'] =
-          locationLabel.trim().isEmpty ? null : locationLabel.trim();
+    if (place != null) {
+      patch['location_label'] = place.label;
+      patch['location_point'] = place.point;
     }
     if (isPublic != null) patch['is_public'] = isPublic;
     if (websiteUrl != null) patch['website_url'] = normaliseClubLink(websiteUrl);
@@ -1297,6 +1440,25 @@ class SocialService extends ChangeNotifier {
     if (patch.isEmpty) return;
     await _c.from('clubs').update(patch).eq('id', id);
     notifyListeners();
+  }
+
+  /// Whether the club still has this place name and no map point. A failed
+  /// read is a no: the save it is asked for goes ahead without a lookup.
+  Future<bool> clubLacksPoint(String id, String label) async {
+    try {
+      final row = await _c
+          .from('clubs')
+          .select('id')
+          .eq('id', id)
+          .eq('location_label', label)
+          .isFilter('location_point', null)
+          .maybeSingle()
+          .timeout(kBackendLoadTimeout);
+      return row != null;
+    } catch (e) {
+      debugPrint('SocialService.clubLacksPoint failed: ${safeErrorLabel(e)}');
+      return false;
+    }
   }
 
   /// Upload a club logo and point `clubs.avatar_url` at it. Mirrors web
@@ -1966,6 +2128,27 @@ class SocialService extends ChangeNotifier {
     return xs.isEmpty ? null : xs.first;
   }
 
+  /// Whether the viewer can still read the event. False is the server's own
+  /// answer of no row, given alike for a deleted event and for one the viewer
+  /// may no longer see (RLS); a failed read throws.
+  ///
+  /// The client refuses to send while an expired sign-in cannot be refreshed,
+  /// which throws. When the server refuses the refresh it signs the viewer out
+  /// and sends the same read as nobody, and a members' event then has no row
+  /// for a member, so that is no answer either (decisions § 3527).
+  Future<bool> canReadEvent(String eventId) async {
+    final viewer = _uid;
+    final row = await _c
+        .from(EventRow.table)
+        .select(EventRow.colId)
+        .eq(EventRow.colId, eventId)
+        .maybeSingle();
+    if (row == null && viewer != null && _uid != viewer) {
+      throw StateError('The sign-in ended while the event was read');
+    }
+    return row != null;
+  }
+
   /// Event meetup coordinates, gated to active club members by the
   /// `get_event_meet_point` SECURITY DEFINER RPC. The `meet_lat` /
   /// `meet_lng` columns are revoked from every client role (precise
@@ -2298,12 +2481,13 @@ class SocialService extends ChangeNotifier {
   List<Weekday>? _parseByday(dynamic raw) => parseBydayCodes(raw);
 
   /// [courseId] is the racer's course on a multi-course race; omitted, the
-  /// upsert leaves whatever course the row already carries.
-  Future<void> rsvpEvent(String eventId, String status, DateTime instance,
+  /// upsert leaves whatever course the row already carries. Answers the status
+  /// stored, which is waitlisted for a `going` to a full event.
+  Future<String?> rsvpEvent(String eventId, String status, DateTime instance,
       {String? courseId}) async {
     final uid = _uid;
     if (uid == null) throw Exception('Not authenticated');
-    await _c.from('event_attendees').upsert(
+    final row = await _c.from('event_attendees').upsert(
       rsvpRow(
         eventId: eventId,
         userId: uid,
@@ -2312,8 +2496,9 @@ class SocialService extends ChangeNotifier {
         courseId: courseId,
       ),
       onConflict: 'event_id,user_id,instance_start',
-    );
+    ).select('status').maybeSingle();
     notifyListeners();
+    return row?['status'] as String?;
   }
 
   /// The `event_attendees` row an RSVP upserts. [courseId] is sent only when
@@ -2344,6 +2529,23 @@ class SocialService extends ChangeNotifier {
         .eq('user_id', uid)
         .eq('instance_start', instanceStartKey(instance));
     notifyListeners();
+  }
+
+  /// Whether an order of the viewer's holds money for this date, or may yet
+  /// take it: web's `LIVE_ORDER_STATUSES`. Such a place is cancelled on the web,
+  /// never by an answer here (decisions § 3480). Throws on a failed read.
+  Future<bool> holdsEventOrder(String eventId, DateTime instance) async {
+    final uid = _uid;
+    if (uid == null) throw StateError('not signed in');
+    final rows = await _c
+        .from('event_orders')
+        .select('id')
+        .eq('event_id', eventId)
+        .eq('instance_start', instanceStartKey(instance))
+        .eq('buyer_user_id', uid)
+        .inFilter('status', const ['pending', 'paid', 'partially_refunded'])
+        .limit(1);
+    return rows.isNotEmpty;
   }
 
   /// Host-only: mark whether an attendee actually showed up. Routes through
@@ -2502,57 +2704,47 @@ class SocialService extends ChangeNotifier {
   /// payout account settles in. Mirrors web's `fetchPayoutAccount`: the
   /// own-row policy lets a host read their account, and only the capability
   /// columns are projected (the Stripe account id is column-revoked). Null when
-  /// there is no account or the read fails, which the form reads as "cannot
-  /// charge" — the `event_pricing` trigger refuses a price otherwise anyway.
+  /// there is no account; a failed read throws, so the form says so instead of
+  /// sending a host who can charge off to set up payouts (decisions § 3442).
   Future<({bool chargesEnabled, String? defaultCurrency})?>
       fetchPayoutCapability() async {
     final uid = _uid;
     if (uid == null) return null;
-    try {
-      final row = await _c
-          .from('instructor_payout_accounts')
-          .select('charges_enabled, default_currency')
-          .eq('user_id', uid)
-          .maybeSingle();
-      if (row == null) return null;
-      return (
-        chargesEnabled: row['charges_enabled'] == true,
-        defaultCurrency: row['default_currency'] as String?,
-      );
-    } catch (e) {
-      debugPrint('fetchPayoutCapability failed: $e');
-      return null;
-    }
+    final row = await _c
+        .from('instructor_payout_accounts')
+        .select('charges_enabled, default_currency')
+        .eq('user_id', uid)
+        .maybeSingle();
+    if (row == null) return null;
+    return (
+      chargesEnabled: row['charges_enabled'] == true,
+      defaultCurrency: row['default_currency'] as String?,
+    );
   }
 
   /// Session plans the host can attach to a class: their own plus those of a
   /// club they belong to, as web's `fetchSessionPlans` scopes it (a stranger's
-  /// public plan is not "mine"). Empty on a failed read, which leaves the
-  /// picker showing only "no plan".
+  /// public plan is not "mine"). Throws on a failed read, so the picker says so
+  /// rather than offering only "no plan" (decisions § 3427).
   Future<List<({String id, String title})>> fetchSessionPlanOptions() async {
     final uid = _uid;
     if (uid == null) return const [];
-    try {
-      final memberships =
-          await _c.from('club_members').select('club_id').eq('user_id', uid);
-      final clubIds = [
-        for (final m in memberships as List)
-          if ((m as Map)['club_id'] is String) m['club_id'] as String,
-      ];
-      final query = _c.from('session_plans').select('id, title');
-      final rows = await (clubIds.isEmpty
-              ? query.eq('author_id', uid)
-              : query.or('author_id.eq.$uid,club_id.in.(${clubIds.join(',')})'))
-          .order('updated_at', ascending: false);
-      return [
-        for (final r in rows as List)
-          if ((r as Map)['id'] is String && r['title'] is String)
-            (id: r['id'] as String, title: r['title'] as String),
-      ];
-    } catch (e) {
-      debugPrint('fetchSessionPlanOptions failed: $e');
-      return const [];
-    }
+    final memberships =
+        await _c.from('club_members').select('club_id').eq('user_id', uid);
+    final clubIds = [
+      for (final m in memberships as List)
+        if ((m as Map)['club_id'] is String) m['club_id'] as String,
+    ];
+    final query = _c.from('session_plans').select('id, title');
+    final rows = await (clubIds.isEmpty
+            ? query.eq('author_id', uid)
+            : query.or('author_id.eq.$uid,club_id.in.(${clubIds.join(',')})'))
+        .order('updated_at', ascending: false);
+    return [
+      for (final r in rows as List)
+        if ((r as Map)['id'] is String && r['title'] is String)
+          (id: r['id'] as String, title: r['title'] as String),
+    ];
   }
 
   /// The series price of a paid event, in the currency's minor units. Mirrors
@@ -2592,26 +2784,21 @@ class SocialService extends ChangeNotifier {
 
   /// The gym routine templates a class in [clubId] can attach: the club's own
   /// (`gym_routines.club_id`), which its members can read. Mirrors web's
-  /// `fetchClubGymRoutineTemplates` as the editor uses it. Empty on a failed
-  /// read, which leaves the picker showing only "none".
+  /// `fetchClubGymRoutineTemplates` as the editor uses it. Throws on a failed
+  /// read, as [fetchSessionPlanOptions] does.
   Future<List<({String id, String title})>> fetchClubGymRoutineOptions(
     String clubId,
   ) async {
-    try {
-      final rows = await _c
-          .from('gym_routines')
-          .select('id, title')
-          .eq('club_id', clubId)
-          .order('last_modified_at', ascending: false);
-      return [
-        for (final r in rows as List)
-          if ((r as Map)['id'] is String && r['title'] is String)
-            (id: r['id'] as String, title: r['title'] as String),
-      ];
-    } catch (e) {
-      debugPrint('fetchClubGymRoutineOptions failed: $e');
-      return const [];
-    }
+    final rows = await _c
+        .from('gym_routines')
+        .select('id, title')
+        .eq('club_id', clubId)
+        .order('last_modified_at', ascending: false);
+    return [
+      for (final r in rows as List)
+        if ((r as Map)['id'] is String && r['title'] is String)
+          (id: r['id'] as String, title: r['title'] as String),
+    ];
   }
 
   /// Attach (or with null, detach) a gym routine to a class (decisions
@@ -2633,7 +2820,9 @@ class SocialService extends ChangeNotifier {
   /// function, which cancels and refunds every registrant in one request.
   /// Returns that function's refund summary, or null when no money was
   /// involved. Throws [EventCancelRefused] with the function's machine code on
-  /// a refusal.
+  /// a refusal, and a TimeoutException when the insert gets no answer: sending
+  /// it again writes nothing new. The function has no limit, because its answer
+  /// is the only word of a refund that failed (decisions § 3456).
   Future<OccurrenceRefundSummary?> cancelEventOccurrence(
     String eventId,
     DateTime instance, {
@@ -2652,20 +2841,63 @@ class SocialService extends ChangeNotifier {
         },
         onConflict: 'event_id,instance_start',
         ignoreDuplicates: true,
-      );
+      ).timeout(kBackendLoadTimeout);
       return null;
     } on PostgrestException catch (e) {
       if (e.message != paidOccurrenceRefusal) rethrow;
     }
-    final body = await _invokeEventsCancel({
+    return _settleOccurrence({
       'event_id': eventId,
       'instance_start': instanceStartKey(instance),
       'scope': 'occurrence',
       'reason': (trimmed == null || trimmed.isEmpty) ? null : trimmed,
     });
+  }
+
+  /// Refund whoever paid for an occurrence that is called off or no longer on
+  /// the schedule, through `events-cancel`'s `refund` scope. It never calls a
+  /// date off: one that is on is refused with [dateStillOnRefusal]. Each refund
+  /// is keyed by its order, so a second run resumes the ones that failed and
+  /// sends no other twice. A server without the scope refuses it, and that must
+  /// not fall back to the cancel (decisions § 3468).
+  Future<OccurrenceRefundSummary> retryOccurrenceRefunds(
+          String eventId, DateTime instance) =>
+      _settleOccurrence({
+        'event_id': eventId,
+        'instance_start': instanceStartKey(instance),
+        'scope': 'refund',
+      });
+
+  Future<OccurrenceRefundSummary> _settleOccurrence(
+      Map<String, dynamic> request) async {
+    final body = await _invokeEventsCancel(request);
     final refunds = parseOccurrenceRefundSummary(body['refunds']);
     if (refunds == null) throw const EventCancelRefused('cancel_failed');
     return refunds;
+  }
+
+  /// The orders of an event that say something about a refund, for its
+  /// organisers: web's `fetchOccurrenceRefunds` read. RLS on `event_orders` is
+  /// what lets an organiser who is not the host see them. Throws on a failed
+  /// read, which must not pass for "nothing owed".
+  Future<List<RefundableOrder>> fetchRefundOrders(String eventId) async {
+    const byId = KeysetKey('id', ascending: true, nullsFirst: false);
+    final rows = await walkKeyset([byId], (after, limit) async {
+      var q = _c
+          .from('event_orders')
+          .select('id, instance_start, status, refund_owed_at, '
+              'refund_initiated_at, date_dropped_at')
+          .eq('event_id', eventId)
+          .inFilter('status', refundOrderStatuses);
+      if (after != null) q = q.or(after);
+      return await q
+          .order(byId.column,
+              ascending: byId.ascending, nullsFirst: byId.nullsFirst)
+          .limit(limit);
+    });
+    final marks = await _c
+        .rpc<List<dynamic>>('event_refund_marks', params: {'p_event_id': eventId});
+    return markedRefundOrders(rows, marks.cast<Map<String, dynamic>>());
   }
 
   /// End a recurring series now and call off every remaining occurrence anyone
@@ -2693,7 +2925,8 @@ class SocialService extends ChangeNotifier {
       final data = res.data;
       return data is Map<String, dynamic> ? data : const {};
     } on FunctionException catch (e) {
-      throw EventCancelRefused(eventCancelErrorCode(e.details));
+      throw EventCancelRefused(eventCancelErrorCode(e.details),
+          status: e.status);
     }
   }
 
@@ -2887,9 +3120,8 @@ class SocialService extends ChangeNotifier {
 
   // ─────────────────────── Event results ───────────────────────
 
-  /// Leaderboard for a single (event, instance). Results come back
-  /// pre-ordered by the DB — finishers ascending by `rank`, then
-  /// DNF/DNS rows last in insert order.
+  /// Leaderboard for a single (event, instance), the whole field: finishers
+  /// ascending by `rank`, then DNF/DNS rows last in insert order.
   Future<List<EventResultView>> fetchEventResults(
     String eventId,
     DateTime instance,
@@ -2904,20 +3136,30 @@ class SocialService extends ChangeNotifier {
     // base table with `select()`, leaking those fields to non-owner
     // viewers — the same data-leak the audit-pass-3 fix closed on
     // `apps/web/src/lib/core/data.ts:fetchEventResults`.
-    final rows = await _c
-        .from('event_results_redacted')
-        .select(
-          'id, user_id, bib, finisher_name, run_id, duration_s, distance_m, '
-          'rank, finisher_status, age_grade_pct, note, created_at, '
-          'organiser_approved, course_id, gun_time_s, chip_time_s, '
-          'finish_method',
-        )
-        .eq('event_id', eventId)
-        .eq('instance_start', instanceStartKey(instance))
-        .order('rank', ascending: true, nullsFirst: false)
-        .order('created_at', ascending: true);
-    final results = (rows as List).cast<Map<String, dynamic>>();
+    //
+    // Walked by id and ranked here: every finish renumbers the ranks behind
+    // it, so a walk in rank order would skip or repeat whoever moved between
+    // pages (decisions § 3489).
+    const byRowId = KeysetKey('id', ascending: true, nullsFirst: false);
+    final results = await walkKeyset([byRowId], (after, limit) async {
+      var q = _c
+          .from('event_results_redacted')
+          .select(
+            'id, user_id, bib, finisher_name, run_id, duration_s, distance_m, '
+            'rank, finisher_status, age_grade_pct, note, created_at, '
+            'organiser_approved, course_id, gun_time_s, chip_time_s, '
+            'finish_method',
+          )
+          .eq('event_id', eventId)
+          .eq('instance_start', instanceStartKey(instance));
+      if (after != null) q = q.or(after);
+      return await q
+          .order(byRowId.column,
+              ascending: byRowId.ascending, nullsFirst: byRowId.nullsFirst)
+          .limit(limit);
+    });
     if (results.isEmpty) return const [];
+    results.sort(compareEventResultRows);
     // Bib-only imported finishers (persona #43) have no account; only
     // fetch profiles for the rows that carry a user_id.
     final ids = [
@@ -2926,11 +3168,14 @@ class SocialService extends ChangeNotifier {
     ];
     final byId = <String, String?>{};
     if (ids.isNotEmpty) {
-      final profiles = await _c
-          .from('user_profiles')
-          .select('id, display_name')
-          .inFilter('id', ids);
-      for (final p in profiles as List) {
+      final pages = await Future.wait([
+        for (final c in chunkList(ids))
+          _c
+              .from('user_profiles')
+              .select('id, display_name')
+              .inFilter('id', c),
+      ]);
+      for (final p in pages.expand((page) => page as List)) {
         byId[(p as Map)['id'] as String] = p['display_name'] as String?;
       }
     }
@@ -3055,30 +3300,32 @@ class SocialService extends ChangeNotifier {
 
   /// Fetch the current race session for a specific event instance.
   /// Returns null when no session exists (the admin hasn't armed it
-  /// yet). Read-only — mutation methods below write.
+  /// yet) and throws on a failed read, which must not pass for "not armed"
+  /// (decisions § 3442). Read-only — mutation methods below write.
   Future<RaceSessionRow?> fetchRaceSession(
     String eventId,
     DateTime instance,
   ) async {
-    try {
-      final row = await _c
-          .from(RaceSessionRow.table)
-          .select()
-          .eq(RaceSessionRow.colEventId, eventId)
-          .eq(RaceSessionRow.colInstanceStart, instanceStartKey(instance))
-          .maybeSingle();
-      if (row == null) return null;
-      return RaceSessionRow.fromJson(row);
-    } catch (e) {
-      debugPrint('[SocialService.fetchRaceSession] $e');
-      return null;
+    final row = await _c
+        .from(RaceSessionRow.table)
+        .select()
+        .eq(RaceSessionRow.colEventId, eventId)
+        .eq(RaceSessionRow.colInstanceStart, instanceStartKey(instance))
+        .maybeSingle();
+    if (row != null) return RaceSessionRow.fromJson(row);
+    // No row after a failed [ensureRaceSession] is not "not open yet": ask
+    // again, and let that failure be this read's (decisions § 3452).
+    if (_sessionsOwed.contains(_occurrenceKey(eventId, instance)) &&
+        await _askForRaceSession(eventId, instance)) {
+      return fetchRaceSession(eventId, instance);
     }
+    return null;
   }
 
   /// Put the race session into the `armed` state. Upsert on the
-  /// composite key, resetting `started_at` / `finished_at` so a rearm
-  /// after a finished race starts from a clean slate (common pattern
-  /// when testing a recurring event). [isAutoApprove] flows into the
+  /// composite key, resetting `started_at` / `finished_at` so a race
+  /// cancelled before it started is armed again from a clean slate; the
+  /// server refuses it for any other (decisions § 3482). [isAutoApprove] flows into the
   /// `is_auto_approve` column and the participant-submit pipeline reads
   /// it to decide whether to flip new results to `approved` on insert.
   ///
@@ -3166,17 +3413,39 @@ class SocialService extends ChangeNotifier {
   /// Create the session of a scheduled or self-timed occurrence that is due
   /// within a day (`ensure_race_session`, #1306), so the event screen's first
   /// read finds it. False for a Host GO event, a cancelled or not-yet-due
-  /// occurrence, or a failed call: the screen then shows the race as not yet
-  /// open, which the next read fixes.
+  /// occurrence, or a failed call. A failed call is remembered, and the
+  /// [fetchRaceSession] that finds no row then asks again and throws if that
+  /// fails too, so the race is said to be unread and not "not open yet".
   Future<bool> ensureRaceSession(String eventId, DateTime instance) async {
+    try {
+      return await _askForRaceSession(eventId, instance);
+    } catch (e) {
+      debugPrint('[SocialService.ensureRaceSession] ${safeErrorLabel(e)}');
+      return false;
+    }
+  }
+
+  /// Occurrences whose `ensure_race_session` has not been answered.
+  final _sessionsOwed = <String>{};
+
+  static String _occurrenceKey(String eventId, DateTime instance) =>
+      '$eventId|${instanceStartKey(instance)}';
+
+  Future<bool> _askForRaceSession(String eventId, DateTime instance) async {
+    final key = _occurrenceKey(eventId, instance);
+    _sessionsOwed.add(key);
     try {
       final ok = await _c.rpc('ensure_race_session', params: {
         'p_event_id': eventId,
         'p_instance_start': instanceStartKey(instance),
       });
+      _sessionsOwed.remove(key);
       return ok == true;
-    } catch (e) {
-      debugPrint('[SocialService.ensureRaceSession] ${safeErrorLabel(e)}');
+    } on PostgrestException catch (e) {
+      // Not an occurrence, or a reader who may not ask (signed out): the
+      // server's answer, which asking again would not change.
+      if (e.code != '23514' && e.code != '42501') rethrow;
+      _sessionsOwed.remove(key);
       return false;
     }
   }
@@ -3531,10 +3800,10 @@ class SocialService extends ChangeNotifier {
         .subscribe();
   }
 
+  /// The event page draws no club posts, so it is not told of them.
   RealtimeChannel subscribeToEvent(
     String eventId,
-    String clubId,
-    void Function() onChange,
+    void Function(EventPageChange change) onChange,
   ) {
     return _c
         .channel('event-$eventId')
@@ -3547,18 +3816,7 @@ class SocialService extends ChangeNotifier {
             column: 'event_id',
             value: eventId,
           ),
-          callback: (_) => onChange(),
-        )
-        .onPostgresChanges(
-          event: PostgresChangeEvent.all,
-          schema: 'public',
-          table: 'club_posts',
-          filter: PostgresChangeFilter(
-            type: PostgresChangeFilterType.eq,
-            column: 'club_id',
-            value: clubId,
-          ),
-          callback: (_) => onChange(),
+          callback: (change) => onChange(attendeeChange(change, currentUserId)),
         )
         // Race-session transitions (armed → running → finished). The
         // event detail screen refreshes the admin control panel +
@@ -3573,7 +3831,7 @@ class SocialService extends ChangeNotifier {
             column: 'event_id',
             value: eventId,
           ),
-          callback: (_) => onChange(),
+          callback: (_) => onChange(EventPageChange.race),
         )
         .subscribe();
   }

@@ -10,7 +10,6 @@ import 'exercise_calories.dart';
 import 'exercise_day.dart';
 import 'local_food_store.dart';
 import 'nutrition_targets.dart';
-import 'offline_sync_store.dart';
 
 /// Every activity in the half-open range `[from, to)`, newest first, throwing
 /// when it could not be read.
@@ -227,8 +226,6 @@ class NutritionDayRange extends ChangeNotifier {
       if (_known.length != before) _changed();
       return true;
     }
-    // Whether each entry in the window was synced when the read went out.
-    var before = const <String, bool>{};
     return _load<FoodLogRow>(
       label: 'food',
       days: [
@@ -236,22 +233,24 @@ class NutritionDayRange extends ChangeNotifier {
           if (again || !_known.contains(day)) day,
       ],
       inFlight: _foodInFlight,
-      read: (api, from, to) {
-        before = {
-          for (final entry in _entriesIn(DiaryWindow(from, to)))
-            entry.id: entry.syncState == SyncState.synced,
-        };
-        return api.fetchFoodLog(from: from, to: to);
-      },
+      read: (api, from, to) => api.fetchFoodLog(from: from, to: to),
       startedAt: (row) => row.startedAt,
-      apply: (rows, window, stale) async {
-        await _store.replaceFromServer(
-          _withChangesSince(before, rows, window),
-          windowStart: window.start,
-          windowEnd: window.end,
-        );
+      take: (read, stale) async {
+        // The read runs inside the store's own refresh, which keeps an entry
+        // sent and leaves out one deleted meanwhile (decisions § 3449).
+        final taken = await _store.refreshWith(read, (answer) async {
+          if (stale()) return;
+          await _store.replaceFromServer(
+            [for (final row in answer.rows) row.toJson()],
+            windowStart: answer.window.start,
+            windowEnd: answer.window.end,
+          );
+        }, partial: true);
         if (stale()) return;
-        _known.addAll(_daysOf(window));
+        if (taken == null) {
+          throw StateError('the store was emptied before the answer was taken');
+        }
+        _known.addAll(_daysOf(taken.window));
         _changed();
       },
     );
@@ -268,7 +267,9 @@ class NutritionDayRange extends ChangeNotifier {
       inFlight: _exerciseInFlight,
       read: (api, from, to) => _readActivities(api, from: from, to: to),
       startedAt: (row) => row.startedAt,
-      apply: (rows, window, stale) async {
+      take: (read, stale) async {
+        final (:rows, :window) = await read();
+        if (stale()) return;
         for (final day in _daysOf(window)) {
           final bounds = diaryWindow(day)!;
           final done = exerciseInputsForDay(rows, bounds.start, bounds.end);
@@ -291,8 +292,9 @@ class NutritionDayRange extends ChangeNotifier {
         read,
     required DateTime Function(T row) startedAt,
     required Future<void> Function(
-            List<T> rows, DiaryWindow window, bool Function() stale)
-        apply,
+            Future<({List<T> rows, DiaryWindow window})> Function() read,
+            bool Function() stale)
+        take,
   }) async {
     final asked = [
       for (final day in days)
@@ -319,24 +321,28 @@ class NutritionDayRange extends ChangeNotifier {
     var ok = true;
     try {
       while (from.isBefore(to)) {
-        var rows = await read(api, from, to).timeout(kBackendLoadTimeout);
-        if (stale()) break;
         var start = from;
-        // A full page may be cut short, and its oldest day with it. Only the
-        // days after that one are answered; the rest is asked for again.
-        if (rows.length >= kPostgrestMaxRows) {
+        await take(() async {
+          final rows = await read(api, from, to).timeout(kBackendLoadTimeout);
+          // A full page may be cut short, and its oldest day with it. Only the
+          // days after that one are answered; the rest is asked for again.
+          if (stale() || rows.length < kPostgrestMaxRows) {
+            return (rows: rows, window: DiaryWindow(from, to));
+          }
           final oldest =
               rows.map(startedAt).reduce((a, b) => b.isBefore(a) ? b : a);
           start = diaryWindow(isoDateOf(oldest))!.end;
           if (!start.isBefore(to)) {
             throw StateError('one day holds more rows than a read returns');
           }
-          rows = [
-            for (final row in rows)
-              if (!startedAt(row).isBefore(start)) row,
-          ];
-        }
-        await apply(rows, DiaryWindow(start, to), stale);
+          return (
+            rows: [
+              for (final row in rows)
+                if (!startedAt(row).isBefore(start)) row,
+            ],
+            window: DiaryWindow(start, to),
+          );
+        }, stale);
         if (stale()) break;
         to = start;
       }
@@ -352,30 +358,6 @@ class NutritionDayRange extends ChangeNotifier {
       answer.complete(ok);
     }
     return await othersRead() && ok;
-  }
-
-  Iterable<StoredFood> _entriesIn(DiaryWindow window) => _store.rowsById.values
-      .where((e) => isWithinWindow(e.row['started_at'] as String?, window));
-
-  /// [rows] brought up to what the phone did while they were being read. The
-  /// store drops a synced entry the server left out, so one pushed since the
-  /// read went out would vanish, and one deleted since would come back.
-  List<Map<String, dynamic>> _withChangesSince(
-    Map<String, bool> before,
-    List<FoodLogRow> rows,
-    DiaryWindow window,
-  ) {
-    final answered = {for (final row in rows) row.id};
-    return [
-      for (final row in rows)
-        if (!before.containsKey(row.id) || _store.rowsById.containsKey(row.id))
-          row.toJson(),
-      for (final entry in _entriesIn(window))
-        if (entry.syncState == SyncState.synced &&
-            before[entry.id] != true &&
-            !answered.contains(entry.id))
-          entry.row,
-    ];
   }
 }
 

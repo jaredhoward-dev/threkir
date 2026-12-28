@@ -115,6 +115,17 @@ test('a Done right after a step becomes current is ignored, and so is a Pause af
 	assert.deepEqual(s.outcomes[1], { status: 'skipped', actualS: 0 });
 });
 
+test('a double-tapped Skip skips one step, and quick deliberate Skips all count', () => {
+	const steps = ['a', 'b', 'c'].map((itemId) => step({ kind: 'reps', durationS: null, itemId }));
+	let s = tapPacing(startPacing(steps, 0, AUTO), steps, 'skip', 100, AUTO);
+	assert.equal(s.index, 1);
+	s = tapPacing(s, steps, 'skip', 399, AUTO);
+	assert.equal(s.index, 1);
+	assert.equal(s.outcomes[1], null);
+	s = tapPacing(s, steps, 'skip', 400, AUTO);
+	assert.equal(s.index, 2);
+});
+
 test('a Done just after a step ends on its own lands on nothing', () => {
 	const cfg = { ...AUTO, leadInS: 0 };
 	const steps = [step({ durationS: 5 }), step({ itemId: 'b' })];

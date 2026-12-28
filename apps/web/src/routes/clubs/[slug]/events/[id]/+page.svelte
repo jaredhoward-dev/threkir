@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { appendPage, type KeysetCursor } from '#lib/core/keyset_page.ts';
+	import { charLimit, refuseTooLong } from '#lib/util/char_limit.svelte.ts';
+	import { appendPage, POSTGREST_MAX_ROWS, type KeysetCursor } from '#lib/core/keyset_page.ts';
 	import { siteOrigin } from '#lib/core/site_url.ts';
 	import HelpLink from '#lib/components/help/HelpLink.svelte';
 	import SkeletonBlock from '#lib/components/SkeletonBlock.svelte';
@@ -12,6 +13,20 @@
 	import EventMeetPoint from '#lib/components/EventMeetPoint.svelte';
 	import { initial, hashHue } from '#lib/format/avatar.ts';
 	import { runnerHandle } from '#lib/social/runner_handle.ts';
+	import {
+		RACE_REARM_POLL_CAP_MS,
+		RACE_REARM_POLL_MS,
+		RACE_ROW_TELL_AFTER,
+		RACE_RESULTS_POLL_CAP_MS,
+		RACE_RESULTS_POLL_FOR_MS,
+		RACE_RESULTS_POLL_MS,
+		raceRearmMs,
+		raceRowPace,
+		startRacePoll
+	} from '#lib/runs/race_poll.ts';
+	import { ChangeReads, PAGE_READ_GAP_MS, PEOPLE_READ_GAP_MS, RACE_READ_GAP_MS, ReadOrder } from '#lib/runs/change_reads.ts';
+	import { isOwnPlace, postMayBeOnPage } from '#lib/social/event_page_change.ts';
+	import { currentSession } from '#lib/core/session.ts';
 	import { formatDuration as baseDuration, activeFormatLocale } from '#lib/format/time.ts';
 	import { page } from '$app/state';
 	import { afterNavigate, goto } from '$app/navigation';
@@ -29,7 +44,9 @@
 		fetchClubPosts,
 		fetchRouteById,
 		rsvpEvent,
+		canReadEvent,
 		clearRsvp,
+		leaveFreePlace,
 		markAttendance,
 		deleteEvent,
 		createClubPost,
@@ -61,7 +78,7 @@
 		isOccurrenceCalledOff,
 		cancelEventInstance,
 		cancelEventSeries,
-		cancelPaidEventInstance,
+		refundEventDate,
 		PAID_EVENT_DELETE_REFUSAL,
 		fetchOccurrenceRefunds,
 		fetchMyReturnedPayment,
@@ -87,7 +104,7 @@
 		fetchSessionPlans,
 		setEventSessionPlan,
 		fetchGymRoutineDetail,
-		fetchClubGymRoutineTemplates,
+		fetchClubGymRoutineTemplatesWithError,
 		setEventGymRoutine,
 		type GymRoutineDetail,
 		type GymRoutineSummary,
@@ -110,7 +127,9 @@
 	} from '#lib/races/course_gates.ts';
 	import type { DrawnGate } from '#lib/races/course_gate_layers.ts';
 	import EventEditor from '#lib/components/EventEditor.svelte';
+	import LongList from '#lib/components/LongList.svelte';
 	import GymEditor from '#lib/components/GymEditor.svelte';
+	import ClassRoutineSteps from '#lib/components/ClassRoutineSteps.svelte';
 	import CheckpointManager from '#lib/components/CheckpointManager.svelte';
 	import FundraiserSection from '#lib/components/FundraiserSection.svelte';
 	import EventParkCourse from '#lib/components/EventParkCourse.svelte';
@@ -132,15 +151,21 @@
 	import { fromMinorUnits } from '#lib/format/minor_units.ts';
 	import {
 		registrationOpen,
-		resolveRefundEligibility,
+		canRefundNow,
+		refundNowAsks,
+		refundNowCopy,
+		refundNowRefusalKey,
+		cancelOutcome,
+		viewerHoldsPlace,
 		holdsPlace,
+		isFreePlace,
 		type OccurrenceRefunds,
 		type OccurrenceRefundSummary,
 		type RegistrationState
 	} from '#lib/social/paid_registration.ts';
 	import { waitlistOfferState } from '#lib/social/event_waitlist_offer.ts';
 	import { raceDirectorPrimary, registerButtonDrawn } from '#lib/social/event_primary.ts';
-	import { sendRsvp } from '#lib/social/rsvp_send.ts';
+	import { isPaidPlaceRefusal, sendRsvp } from '#lib/social/rsvp_send.ts';
 	import { buildEventIcs, buildEventSeriesIcs, icsFilename } from '#lib/social/event_ics.ts';
 	import { PUBLIC_SITE_URL } from '$app/env/public';
 	import { buildFinisherCertificateSvg, CERT_WIDTH, CERT_HEIGHT } from '#lib/runs/finisher_certificate.ts';
@@ -178,6 +203,7 @@
 		);
 	}
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
+	import { withoutFinalStop } from '#lib/i18n/sentence_join.ts';
 	import { rsvpStatusLabel } from '#lib/i18n/enum_labels.svelte.ts';
 	import { activityTypeLabel } from '#lib/runs/activity_type.svelte.ts';
 	import type {
@@ -191,6 +217,8 @@
 		EventPricing,
 		EventOrder
 	} from '#lib/types.ts';
+
+	const CANCEL_REASON_MAX = 300;
 
 	let slug = $derived(page.params.slug as string);
 	let eventId = $derived(page.params.id as string);
@@ -232,7 +260,19 @@
 	// and does not hold back registration the way `instanceError` does.
 	let detailsError = $state<string | null>(null);
 	let resultsFailed = $state(false);
+	// The poll behind the results failed, or has run its time: the list on
+	// screen may be missing some.
+	let resultsStale = $state(false);
+	let resultsPollEnded = $state(false);
+	let resultsReadAt = 0;
 	let detailsFor: string | null = null;
+	// A read that worked no longer found the event this page is showing
+	// (decisions § 3480). What is on screen stays; what would write is held.
+	let eventGone = $state(false);
+	const reads = new ReadOrder();
+	// A read behind realtime failed: what is on screen may be old. Compared by
+	// identity, so a reload clears only a failure it began after.
+	let changeUnread = $state.raw<{ copy: string } | null>(null);
 	let busy = $state(false);
 	let error = $state<string | null>(null);
 	let draftPost = $state('');
@@ -241,6 +281,7 @@
 	// the RSVP course select — seeded from their stored RSVP and written with
 	// the next RSVP (or straight away when they already have one).
 	let courses = $state<EventCourse[]>([]);
+	let coursesKnown = $state(false);
 	// Each course's start and finish lines for the occurrence on screen
 	// (#1305): the race's frozen copy once it is armed, else the courses as
 	// they stand. Auxiliary: a failed read leaves the page as it was.
@@ -265,8 +306,18 @@
 	// The Arm preflight's findings, shown before the race is armed.
 	let preflightIssues = $state<PreflightIssue[] | null>(null);
 	let courseChoice = $state('');
+	/// The date `courseChoice` was read or picked for. Another date's choice is
+	/// not this one's, and an unread one is not "none picked".
+	let courseChoiceFor = $state<string | null>(null);
+	let courseChoiceFailed = $state(false);
 	let courseError = $state<string | null>(null);
-	let resultBoards = $derived(groupResultsByCourse(results, courses));
+	let resultBoards = $derived(
+		groupResultsByCourse(results, courses).map((b) => ({
+			key: b.course?.id ?? 'none',
+			course: b.course,
+			items: b.results
+		}))
+	);
 	// End-race preview: how many racers End will mark DNF (null = unknown).
 	let dnfPreview = $state<number | null>(null);
 	// Organiser time edit.
@@ -275,6 +326,9 @@
 	let editStatus = $state<FinisherStatus>('finished');
 	let editError = $state<string | null>(null);
 	let editBusy = $state(false);
+	// The result last acted on: its row stays drawn past the cut, so the press
+	// that re-ranked it has a row to put focus on.
+	let handledResult = $state<string | null>(null);
 	let eventPhotos = $state<EventPhoto[]>([]);
 	let eventPhotosError = $state<string | null>(null);
 	let photoUploading = $state(false);
@@ -285,11 +339,14 @@
 	let photoBusyId = $state<string | null>(null);
 	let showResultPicker = $state(false);
 	let runOptions = $state<RecentRunOption[]>([]);
+	let runOptionsError = $state<string | null>(null);
 	let submitting = $state(false);
 	// In-flight key for the per-row organiser/claim actions (approve / unverify /
 	// claim decision / "this is me"), so a double-tap can't fire the write twice.
 	let resultActionBusy = $state<string | null>(null);
 	let raceSession = $state<RaceSessionRow | null>(null);
+	// The date `raceSession` was read for.
+	let raceFor = $state<string | null>(null);
 	// How this occurrence's race starts (#1306): the session's copy once it
 	// exists, the event's setting before.
 	let raceMode = $derived<SessionStartMode>(
@@ -314,6 +371,7 @@
 	// For the event's organisers; empty for anyone else, or unreadable.
 	let occurrenceRefunds = $state<OccurrenceRefunds[]>([]);
 	let retryingRefundsFor = $state<string | null>(null);
+	let refundToConfirm = $state<{ instanceStart: string; n: number } | null>(null);
 
 	// Paid registration (club_events.md slice P1). `pricing` is the
 	// effective price for the active instance (per-instance override wins
@@ -322,6 +380,8 @@
 	// Until the price has been read, a paid event must not offer the free RSVP.
 	let pricingFor = $state<string | null>(null);
 	let registering = $state(false);
+	let readingTerms = $state(false);
+	let registeringLabel = $derived(m(readingTerms ? 'clubEvent.loadingEventStatus' : 'clubEvent.registering'));
 	// Post-checkout reconciliation: the webhook may lag the redirect, so
 	// when ?paid=1 returns we poll for the buyer's paid order rather than
 	// trusting the URL. 'idle' before the poll, 'processing' while polling,
@@ -333,6 +393,7 @@
 	// reflect a refund that's already been initiated (refund_initiated_at set
 	// but the charge.refunded webhook not yet landed).
 	let myOrder = $state<EventOrder | null>(null);
+	let myOrderFor: string | null = null;
 	const RETURNED_COPY: Record<string, 'clubEvent.returnedFull' | 'clubEvent.returnedAlreadyPaid'> = {
 		full: 'clubEvent.returnedFull',
 		already_paid: 'clubEvent.returnedAlreadyPaid'
@@ -340,6 +401,8 @@
 	let returnedPayment = $state<Awaited<ReturnType<typeof fetchMyReturnedPayment>>>(null);
 	let cancellingRegistration = $state(false);
 	let showCancelRegistration = $state(false);
+	let showGiveUpPlace = $state(false);
+	let givingUpPlace = $state(false);
 	// The viewer's own place on a paid occurrence's waitlist, and whether a
 	// seat is being held for them (migration 20270726000002). `placeUnknown`
 	// is a failed read: the page then says it cannot tell, rather than
@@ -353,6 +416,9 @@
 	 * stays equal to `event.starts_at`; for recurring events, the user can
 	 * pick any of the next N instances. */
 	let activeInstance = $state<string | null>(null);
+	// Until this date's race has been read there is no race control: Arm over a
+	// running race takes its clock away.
+	let raceKnown = $derived(raceFor !== null && raceFor === activeInstance);
 	let pricingKnown = $derived(pricingFor !== null && pricingFor === activeInstance);
 
 	let cameFromClub = $state(false);
@@ -578,8 +644,15 @@
 	}
 
 	async function openRoutineAttach() {
-		if (!event) return;
-		clubRoutines = await fetchClubGymRoutineTemplates(event.club_id);
+		if (!event || eventGone) return;
+		const read = await fetchClubGymRoutineTemplatesWithError(event.club_id);
+		if (read.error) {
+			// Over an unread list the picker shows None, and saving that would
+			// detach the class's routine.
+			showToast(m('clubHome.templatesLoadFailed'), 'error');
+			return;
+		}
+		clubRoutines = read.routines;
 		routineChoice = event.gym_routine_id ?? '';
 		showRoutineAttach = true;
 	}
@@ -602,6 +675,7 @@
 	}
 
 	async function openAttach() {
+		if (eventGone) return;
 		try {
 			myPlans = await fetchSessionPlans();
 		} catch (e) {
@@ -656,14 +730,12 @@
 		return summaryKnown ? rsvpSummary.viewerStatus : null;
 	});
 
-	// A paid registration is the order-backed `going` row (not maybe/declined).
-	// A `waitlisted` row is one only when an order backs it — a buyer the
-	// capacity trigger demoted after paying. Since 20270726000002 a priced
-	// occurrence also has an UNPAID waitlist, and those rows hold no seat.
 	let viewerHasPaidSlot = $derived(
-		pricing != null &&
-			(viewerRsvpForActive === 'going' ||
-				(viewerRsvpForActive === 'waitlisted' && myOrder != null && holdsPlace(myOrder)))
+		viewerHoldsPlace(pricing != null, viewerRsvpForActive, myOrder)
+	);
+
+	let viewerHasFreePlace = $derived(
+		viewerHasPaidSlot && isFreePlace(viewerRsvpForActive, myOrder)
 	);
 
 	let offerState = $derived(waitlistOfferState(myPlace, nowTick));
@@ -711,7 +783,7 @@
 	// a class's Log as workout.
 	let racePrimary = $derived(
 		raceDirectorPrimary({
-			isRaceDirector,
+			isRaceDirector: isRaceDirector && raceKnown,
 			athletic: !!event && isAthletic,
 			startMode: raceMode,
 			status: raceSession?.status ?? null,
@@ -745,15 +817,26 @@
 	// being owed once the event has happened.
 	let refundFailed = $derived(pricingKnown && myOrder != null && myOrder.status === 'refund_failed');
 
-	// Whether a self-cancel of the current paid slot would refund the buyer,
-	// per the event's refund_policy and the time remaining. Pure mirror of the
-	// EF's server-side gate — used only to pick the confirm copy; the EF still
-	// decides authoritatively.
-	let cancelWouldRefund = $derived.by(() => {
-		if (!pricing || !activeInstance || myOrder?.status !== 'paid') return false;
-		return resolveRefundEligibility(pricing.refund_policy, new Date(nowTick), activeInstance)
-			.eligible;
-	});
+	// Used only to pick the confirm copy; events-cancel decides.
+	let cancelWould = $derived(
+		activeInstance ? cancelOutcome(myOrder, new Date(nowTick), activeInstance) : null
+	);
+
+	// What this buyer paid, which the event's price today need not be.
+	let paidFormatted = $derived(
+		myOrder
+			? formatPrice(fromMinorUnits(myOrder.amount_cents, myOrder.currency), {
+					currency: myOrder.currency.toUpperCase()
+				})
+			: priceFormatted
+	);
+
+	// The terms the page speaks of: a buyer's own once they have paid.
+	let shownRefundPolicy = $derived(
+		myOrder != null && holdsPlace(myOrder)
+			? (myOrder.refund_policy ?? null)
+			: (pricing?.refund_policy ?? null)
+	);
 
 	// Set while a posted group run's nested address forwards to the run's own
 	// page, so the skeleton holds rather than a club layout flashing up.
@@ -764,6 +847,7 @@
 	async function load({ inPlace = false } = {}) {
 		loading = !inPlace;
 		loadError = null;
+		const turn = reads.begin();
 		try {
 			const [clubRead, ev, exc] = await Promise.all([
 				fetchClubBySlug(slug),
@@ -779,11 +863,22 @@
 				await goto(`/events/${eventId}`, { replace: true });
 				return;
 			}
+			const there = !!ev && !!clubRead.club;
+			// A sign-in that could not be refreshed reads as nobody, who may not
+			// see the event: that throws here and is told as a failed read.
+			if (!there) await currentSession();
+			if (lifetime.aborted) return;
+			if (event && club && (!landEvent(turn, there) || !there)) return;
 			club = clubRead.club;
 			event = ev;
 			// A failed re-read keeps the cancellations already on screen.
-			exceptions = exc ?? exceptions.filter((x) => x.event_id === eventId);
-			cancellationsKnown = exc !== null;
+			if (exc === null) {
+				exceptions = exceptions.filter((x) => x.event_id === eventId);
+				cancellationsKnown = false;
+			} else if (reads.lands('called off', turn)) {
+				exceptions = exc;
+				cancellationsKnown = true;
+			}
 			if (!event) return;
 			// Preserve the user's instance selection across loads — otherwise
 			// rsvp() (which calls load()) silently warps the user back to the
@@ -793,16 +888,15 @@
 			// instant so the organiser can still reach the cancelled-occurrence
 			// list below rather than landing on nothing.
 			activeInstance ??= event.next_instance_start ?? event.starts_at;
-			// Members-only meetup coordinates (null for non-members / no point set).
-			meetPoint = await fetchEventMeetPoint(event.id);
 			// Courses are a layer over the event, not the event: a failed read
 			// leaves the page working as a single-course event rather than
 			// failing the whole load.
 			try {
 				courses = await fetchEventCourses(event.id);
+				coursesKnown = true;
 			} catch (ce) {
 				console.warn('fetchEventCourses failed', ce);
-				courses = [];
+				if (!coursesKnown) courses = [];
 			}
 			await Promise.all([loadSessionPlan(), loadGymRoutine()]);
 			await reloadInstance();
@@ -826,6 +920,66 @@
 		}
 	}
 
+	function markGone() {
+		eventGone = true;
+		racePolling = false;
+		// A date dropped just before the event went leaves none picked.
+		activeInstance ??= detailsFor;
+	}
+
+	function markFound() {
+		if (!eventGone) return;
+		eventGone = false;
+		racePolling = true;
+	}
+
+	/// Whether the event is there by the newest answer: one from a read begun
+	/// before another that has landed changes nothing.
+	function landEvent(turn: number, there: boolean): boolean {
+		if (!reads.lands('event', turn)) return !eventGone;
+		if (there) markFound();
+		else markGone();
+		return there;
+	}
+
+	/// Throws when the check itself fails: that is not an answer. A hidden
+	/// event's races, results and roster read as empty, so an empty answer may
+	/// replace what is on screen only once this says true.
+	async function stillThere(id: string): Promise<boolean> {
+		const turn = reads.begin();
+		const there = await canReadEvent(id);
+		return lifetime.aborted ? there : landEvent(turn, there);
+	}
+
+	async function throwIfGone(id: string) {
+		if (!(await stillThere(id))) throw new Error('event no longer readable');
+	}
+
+	/// Asked on the way back to the tab and after a refused write.
+	async function checkStillThere() {
+		if (!event || loading) return;
+		const wasGone = eventGone;
+		try {
+			if ((await stillThere(event.id)) && wasGone) await load({ inPlace: true });
+		} catch (e) {
+			console.warn('event check failed', e);
+		}
+	}
+
+	async function checkGoneAgain() {
+		await load({ inPlace: true });
+		if (eventGone && detailsError === null) showToast(m('clubEvent.eventGone'), 'error');
+	}
+
+	/// Holds every control that would write while the event is gone. Capture, so
+	/// it runs before the control's own handler.
+	function holdWrites(e: MouseEvent) {
+		if (!eventGone || !(e.target instanceof Element)) return;
+		if (!e.target.closest('[aria-disabled="true"]')) return;
+		e.preventDefault();
+		e.stopPropagation();
+	}
+
 	// Never rethrows: most callers already wrap their own action in a
 	// try/catch whose message names that action ("Couldn't submit claim"),
 	// and a refresh failure reported under one of those would be wrong.
@@ -839,6 +993,12 @@
 				instanceError = errorCopy(e, m, 'clubs/[slug]/events/[id]: instanceError');
 			}
 		}
+	}
+
+	function postsOnPage(feed: ClubPostWithAuthor[], id: string, instance: string): ClubPostWithAuthor[] {
+		return feed.filter(
+			(p) => p.event_id === id && (!p.event_instance_start || sameInstant(p.event_instance_start, instance))
+		);
 	}
 
 	async function readInstance(ev: EventWithMeta, clubId: string, instance: string) {
@@ -855,34 +1015,34 @@
 		// `details` is only told beside the page.
 		const money = readGroup();
 		const details = readGroup();
+		const turn = reads.begin();
+		const lands = (what: string) => reads.lands(`${what} ${instance}`, turn);
+		const unreadBefore = changeUnread;
 		const tellDetails = () => {
 			detailsError =
 				details.failure === null
 					? null
 					: errorCopy(details.failure, m, 'clubs/[slug]/events/[id]: detailsError');
 		};
-		const [roster, routeRead, feed, resultRows, session, photos, summary, steward, price, course] = await Promise.all([
+		const [roster, routeRead, feed, resultRows, session, photos, summary, steward, price, point, course] = await Promise.all([
 			details.read(fetchEventAttendees(ev.id, instance, { limit: ROSTER_PAGE_SIZE })),
 			details.read(ev.route_id ? fetchRouteById(ev.route_id) : Promise.resolve(null)),
 			details.read(fetchClubPosts(clubId, 50)),
 			details.read(fetchEventResults(ev.id, instance)),
-			fetchRaceSession(ev.id, instance),
+			details.read(fetchRaceSession(ev.id, instance)),
 			fetchEventPhotos(ev.id, instance),
 			money.read(fetchEventRsvpSummary(ev.id, instance)),
 			canStewardEventPhotos(ev.id),
 			money.read(fetchEventPricing(ev.id, instance)),
-			fetchMyEventCourse(ev.id, instance).then(
-				(id) => ({ value: id ?? '' }),
-				(ce: unknown) => {
-					console.warn('fetchMyEventCourse failed', ce);
-					return null;
-				}
-			)
+			// Members only: null for anyone else, or with no point set.
+			details.read(fetchEventMeetPoint(ev.id)),
+			details.read(fetchMyEventCourse(ev.id, instance))
 		]);
 		if (moved()) return;
 		// Rows already on screen stay through a failed re-read of the same date,
 		// never under another one.
-		if (detailsFor !== instance) {
+		const ownRowsOnly = () => {
+			if (detailsFor === instance) return;
 			attendees = [];
 			attendeesNext = null;
 			attendeesHasMore = false;
@@ -891,34 +1051,64 @@
 			myClaims = new Map();
 			pendingClaims = [];
 			detailsFor = instance;
+		};
+		if (detailsFor !== null) {
+			let there: boolean;
+			try {
+				there = await stillThere(ev.id);
+			} catch (e) {
+				if (!moved()) ownRowsOnly();
+				throw e;
+			}
+			if (moved()) return;
+			if (!there) {
+				activeInstance = detailsFor;
+				return;
+			}
 		}
-		if (roster) {
+		ownRowsOnly();
+		if (roster && lands('attendees')) {
 			attendees = roster.value.rows;
 			attendeesNext = roster.value.next;
 			attendeesHasMore = roster.value.next !== null;
 		}
 		if (routeRead) route = routeRead.value;
-		if (feed) {
-			eventPosts = (feed.value as ClubPostWithAuthor[]).filter(
-				(p) =>
-					p.event_id === ev.id &&
-					(!p.event_instance_start || sameInstant(p.event_instance_start, instance))
-			);
-		}
+		if (feed && lands('posts')) eventPosts = postsOnPage(feed.value, ev.id, instance);
 		resultsFailed = resultRows === null;
-		if (resultRows) results = resultRows.value;
+		if (resultRows && lands('results')) {
+			results = resultRows.value;
+			resultsReadAt = Date.now();
+			resultsStale = false;
+		}
 		tellDetails();
-		raceSession = session;
+		if (session && lands('race')) {
+			raceSession = session.value;
+			raceFor = instance;
+			raceStale = false;
+		} else if (raceFor !== instance) {
+			raceSession = null;
+		}
+		if (point) meetPoint = point.value;
 		eventPhotos = photos.photos;
 		eventPhotosError = photos.error ? errorCopy(photos.error, m, 'clubEvent.photosLoadFailed') : null;
 		photoSteward = steward;
-		if (course) courseChoice = course.value;
+		if (course) {
+			courseChoice = course.value ?? '';
+			courseChoiceFor = instance;
+		} else if (courseChoiceFor !== instance) {
+			courseChoice = '';
+		}
+		courseChoiceFailed = course === null && courseChoiceFor !== instance;
 		// The buyer's own order for this instance, so the registered-state
-		// surface can offer Cancel + reflect an in-flight refund (P2). Only
-		// meaningful on a priced event with a signed-in viewer.
+		// surface can offer Cancel + reflect an in-flight refund (P2).
 		const buyer = !!price?.value && myUserId !== null;
 		const [order, place, returned] = await Promise.all([
-			buyer ? money.read(fetchMyOrder(ev.id, instance)) : null,
+			// A price taken off leaves the people who paid it with an order.
+			buyer
+				? money.read(fetchMyOrder(ev.id, instance))
+				: myUserId !== null
+					? details.read(fetchMyOrder(ev.id, instance))
+					: null,
 			buyer
 				? fetchMyWaitlistPlace(ev.id, instance).catch((e: unknown) => {
 						console.error('waitlist place read failed:', e);
@@ -929,16 +1119,20 @@
 		]);
 		if (moved()) return;
 		// Set together, so no sale is drawn from one answer without the others.
-		if (summary) {
+		if (summary && lands('summary')) {
 			rsvpSummary = summary.value;
 			summaryFor = instance;
 		}
-		if (price) {
+		if (price && lands('money')) {
 			if (returned) returnedPayment = returned.value;
 			else if (pricingFor !== instance) returnedPayment = null;
+			// An order that did not read leaves the one this buyer had for this date.
+			if (order || myUserId === null || myOrderFor !== myUserId || pricingFor !== instance) {
+				myOrder = order?.value ?? null;
+				myOrderFor = myUserId;
+			}
 			pricing = price.value;
 			pricingFor = instance;
-			myOrder = order?.value ?? null;
 			placeUnknown = place === 'failed';
 			myPlace = place === 'failed' ? null : place;
 		}
@@ -965,10 +1159,13 @@
 				: { value: [] }
 		]);
 		if (moved()) return;
-		if (mine) myClaims = mine.value;
-		if (pending) pendingClaims = pending.value;
-		if (refunds) occurrenceRefunds = refunds.value;
+		if (lands('claims')) {
+			if (mine) myClaims = mine.value;
+			if (pending) pendingClaims = pending.value;
+		}
+		if (refunds && lands('refunds')) occurrenceRefunds = refunds.value;
 		tellDetails();
+		if (changeUnread === unreadBefore) changeUnread = null;
 	}
 
 	let attendeesShown = 0;
@@ -999,13 +1196,16 @@
 	let pendingClaims = $state<EventResultClaimWithUser[]>([]);
 
 	async function claimResult(resultId: string) {
-		if (resultActionBusy) return;
+		if (resultActionBusy || eventGone) return;
 		resultActionBusy = `claim:${resultId}`;
+		handledResult = resultId;
 		try {
 			await requestEventResultClaim(resultId);
+			broadcastClaimsChanged();
 			showToast(m('clubEvent.claimSubmitted'), 'success');
 			await reloadInstance();
 		} catch (err) {
+			void checkStillThere();
 			showToast(errorCopy(err, m, 'clubEvent.claimSubmitFailed', 'clubEvent.claimSubmitFailed'), 'error');
 		} finally {
 			resultActionBusy = null;
@@ -1013,13 +1213,15 @@
 	}
 
 	async function decideClaim(claimId: string, approve: boolean) {
-		if (resultActionBusy) return;
+		if (resultActionBusy || eventGone) return;
 		resultActionBusy = `decide:${claimId}`;
 		try {
 			await decideEventResultClaim(claimId, approve);
+			broadcastClaimsChanged();
 			showToast(approve ? m('clubEvent.claimApproved') : m('clubEvent.claimRejected'), 'success');
 			await reloadInstance();
 		} catch (err) {
+			void checkStillThere();
 			showToast(errorCopy(err, m, 'clubEvent.claimUpdateFailed', 'clubEvent.claimUpdateFailed'), 'error');
 		} finally {
 			resultActionBusy = null;
@@ -1048,7 +1250,7 @@
 	let photoFileInput: HTMLInputElement | null = $state(null);
 
 	async function openPhotoFlow() {
-		if (!canAddPhoto || photoUploading || !activeInstance) return;
+		if (!canAddPhoto || photoUploading || !activeInstance || eventGone) return;
 		if (myEventRunId) {
 			pendingPhotoRunId = myEventRunId;
 			photoFileInput?.click();
@@ -1068,7 +1270,7 @@
 	}
 
 	function openHostPhotoFlow() {
-		if (!stewardCanPost || photoUploading) return;
+		if (!stewardCanPost || photoUploading || eventGone) return;
 		pendingHostPhoto = true;
 		pendingPhotoRunId = null;
 		photoFileInput?.click();
@@ -1084,6 +1286,9 @@
 	async function reloadEventPhotos() {
 		if (!event || !activeInstance) return;
 		const res = await fetchEventPhotos(event.id, activeInstance);
+		if (!res.error && res.photos.length === 0 && eventPhotos.length > 0) {
+			if (!(await stillThere(event.id))) return;
+		}
 		eventPhotos = res.photos;
 		eventPhotosError = res.error ? errorCopy(res.error, m, 'clubEvent.photosLoadFailed') : null;
 	}
@@ -1107,6 +1312,7 @@
 			});
 			await reloadEventPhotos();
 		} catch (err) {
+			void checkStillThere();
 			showToast(
 				errorCopy(err, m, 'clubEvent.photoUploadFailed', 'clubEvent.photoUploadFailed'),
 				'error'
@@ -1125,6 +1331,7 @@
 	let pendingHidePhotoId = $state<string | null>(null);
 
 	function hideEventPhoto(photo: EventPhoto) {
+		if (eventGone) return;
 		const before = eventPhotos;
 		pendingHidePhotoId = photo.id;
 		eventPhotos = eventPhotos.map((p) =>
@@ -1151,6 +1358,7 @@
 	}
 
 	async function restoreEventPhoto(photo: EventPhoto) {
+		if (eventGone) return;
 		if (pendingHidePhotoId === photo.id) {
 			undoStore.undo();
 			return;
@@ -1175,6 +1383,7 @@
 	// The owner's delete is held for the undo window, so Undo cancels a timer
 	// rather than re-uploading anything.
 	function deleteMyEventPhoto(photo: EventPhoto) {
+		if (eventGone) return;
 		const before = eventPhotos;
 		eventPhotos = eventPhotos.filter((p) => p.id !== photo.id);
 		deferDestructive({
@@ -1213,6 +1422,12 @@
 		});
 	}
 
+	/// `event_result_claims` is on no realtime publication, so the page that
+	/// wrote one says so. It carries nothing: each page reads what it may see.
+	function broadcastClaimsChanged() {
+		channel?.send({ type: 'broadcast', event: 'result-claims-changed', payload: {} });
+	}
+
 	async function loadCourseLines() {
 		if (!event || courses.length === 0) {
 			courseLines = [];
@@ -1230,7 +1445,7 @@
 	$effect(() => {
 		void courses;
 		void activeInstance;
-		void linesFrozen;
+		void raceSession?.courses_frozen_at;
 		untrack(() => void loadCourseLines());
 	});
 
@@ -1275,12 +1490,29 @@
 		}
 	}
 
+	/// A race action's answer belongs to the date it was pressed on. The reader
+	/// may be on another by the time it comes.
+	async function setRace(
+		eventId: string,
+		instance: string,
+		act: (eventId: string, instance: string) => Promise<RaceSessionRow>
+	) {
+		const session = await act(eventId, instance);
+		if (activeInstance === instance) raceSession = session;
+	}
+
 	/// Arm, after #1305's preflight: findings open the preflight dialog, whose
 	/// "Arm anyway" comes back here with `checked`.
 	async function handleArm(checked = false) {
-		if (!event || !activeInstance || raceBusy) return;
+		if (!event || !activeInstance || raceBusy || eventGone) return;
 		raceBusy = true;
 		try {
+			// Unread courses are not "none": the preflight below would pass a
+			// race whose finish line is missing.
+			if (!coursesKnown) {
+				courses = await fetchEventCourses(event.id);
+				coursesKnown = true;
+			}
 			if (!checked && courses.length > 0) {
 				const issues = await preflightFor(event.id);
 				if (issues.length > 0) {
@@ -1288,13 +1520,13 @@
 					return;
 				}
 			}
-			preflightIssues = null;
-			raceSession = await armRace(event.id, activeInstance, autoApproveOnArm);
+			await setRace(event.id, activeInstance, (eventId, instance) => armRace(eventId, instance, autoApproveOnArm));
 			broadcastRaceStateChanged();
 		} catch (e: unknown) {
 			error = errorCopy(e, m, 'clubEvent.armFailed', 'clubEvent.armFailed');
 		} finally {
 			raceBusy = false;
+			if (checked) preflightIssues = null;
 		}
 	}
 
@@ -1315,10 +1547,10 @@
 	}
 
 	async function handleStart() {
-		if (!event || !activeInstance || raceBusy) return;
+		if (!event || !activeInstance || raceBusy || eventGone) return;
 		raceBusy = true;
 		try {
-			raceSession = await startRace(event.id, activeInstance);
+			await setRace(event.id, activeInstance, (eventId, instance) => startRace(eventId, instance));
 			broadcastRaceStateChanged();
 		} catch (e: unknown) {
 			error = errorCopy(e, m, 'clubEvent.startFailed', 'clubEvent.startFailed');
@@ -1328,8 +1560,11 @@
 	}
 
 	async function handleEnd(status: 'finished' | 'cancelled') {
-		if (!event || !activeInstance || raceBusy) return;
-		dnfPreview = status === 'finished' ? await fetchRaceDnfPreview(event.id, activeInstance) : null;
+		if (!event || !activeInstance || raceBusy || eventGone) return;
+		const instance = activeInstance;
+		const preview = status === 'finished' ? await fetchRaceDnfPreview(event.id, instance) : null;
+		if (activeInstance !== instance) return;
+		dnfPreview = preview;
 		showEndRaceConfirm = status;
 	}
 
@@ -1339,7 +1574,7 @@
 		showEndRaceConfirm = null;
 		raceBusy = true;
 		try {
-			raceSession = await endRace(event.id, activeInstance, status);
+			await setRace(event.id, activeInstance, (eventId, instance) => endRace(eventId, instance, status));
 			broadcastRaceStateChanged();
 			// Ending files the host DNFs server-side; show them.
 			if (status === 'finished') await reloadInstance();
@@ -1358,13 +1593,15 @@
 		'#event-results-title'
 	];
 
-	async function handleApprove(userId: string, approve: boolean) {
-		if (!event || !activeInstance || resultActionBusy) return;
+	async function handleApprove(resultId: string, userId: string, approve: boolean) {
+		if (!event || !activeInstance || resultActionBusy || eventGone) return;
 		resultActionBusy = `approve:${userId}`;
+		handledResult = resultId;
 		try {
 			await approveEventResult(event.id, activeInstance, userId, approve);
 			await reloadInstance();
 		} catch (e: unknown) {
+			void checkStillThere();
 			error = errorCopy(e, m, 'clubEvent.approvalFailed', 'clubEvent.approvalFailed');
 		} finally {
 			resultActionBusy = null;
@@ -1375,12 +1612,14 @@
 	// user-id-keyed approve RPC, so approve them by row id instead (persona
 	// round-5 event-organizer).
 	async function handleApproveById(resultId: string, approve: boolean) {
-		if (resultActionBusy) return;
+		if (resultActionBusy || eventGone) return;
 		resultActionBusy = `approveById:${resultId}`;
+		handledResult = resultId;
 		try {
 			await approveEventResultById(resultId, approve);
 			await reloadInstance();
 		} catch (e: unknown) {
+			void checkStillThere();
 			error = errorCopy(e, m, 'clubEvent.approvalFailed', 'clubEvent.approvalFailed');
 		} finally {
 			resultActionBusy = null;
@@ -1406,19 +1645,27 @@
 	);
 
 	async function openResultPicker() {
+		if (submitting || eventGone) return;
 		if (runOptions.length === 0) {
-			runOptions = await fetchRecentRunsForPicker(20);
+			try {
+				runOptions = await fetchRecentRunsForPicker(20);
+				runOptionsError = null;
+			} catch (e) {
+				runOptionsError = errorCopy(e, m, 'clubs/[slug]/events/[id]: runOptionsError');
+			}
 		}
 		showResultPicker = true;
 	}
 
 	async function pickRunAsResult(run: RecentRunOption) {
-		if (!event || !activeInstance || submitting) return;
+		if (!event || !activeInstance || submitting || eventGone) return;
+		const instance = activeInstance;
 		submitting = true;
 		try {
+			const session = raceKnown ? raceSession : await fetchRaceSession(event.id, instance);
 			await submitEventResult({
 				eventId: event.id,
-				instanceStart: activeInstance,
+				instanceStart: instance,
 				durationS: run.duration_s,
 				distanceM: run.distance_m,
 				runId: run.id,
@@ -1426,11 +1673,12 @@
 				// On a raced occurrence this is the racer's own submission and
 				// the run's clock is the chip time; the gun time only exists
 				// where a device recorded the finish against the GO.
-				...(raceSession ? { finishMethod: 'manual' as const, chipTimeS: run.duration_s } : {})
+				...(session ? { finishMethod: 'manual' as const, chipTimeS: run.duration_s } : {})
 			});
 			showResultPicker = false;
 			await reloadInstance();
 		} catch (e: unknown) {
+			void checkStillThere();
 			error = errorCopy(e, m, 'clubEvent.submitFailed', 'clubEvent.submitFailed');
 		} finally {
 			submitting = false;
@@ -1438,7 +1686,7 @@
 	}
 
 	async function recordNonFinish(status: Exclude<FinisherStatus, 'finished'>) {
-		if (!event || !activeInstance || submitting) return;
+		if (!event || !activeInstance || submitting || eventGone) return;
 		submitting = true;
 		try {
 			await submitEventResult({
@@ -1453,6 +1701,7 @@
 			showResultPicker = false;
 			await reloadInstance();
 		} catch (e) {
+			void checkStillThere();
 			// Match the surrounding pattern: surface failures via the
 			// page-level `error` banner rather than letting them
 			// propagate uncaught. Pre-fix, a network drop on DNF / DNS
@@ -1465,6 +1714,7 @@
 	}
 
 	function openEditResult(r: EventResultWithUser) {
+		if (editBusy || eventGone) return;
 		editingResult = r;
 		editTime = r.duration_s > 0 ? baseDuration(r.duration_s) : '';
 		editStatus = r.finisher_status;
@@ -1472,7 +1722,8 @@
 	}
 
 	async function saveEditResult() {
-		if (!editingResult || editBusy) return;
+		if (!editingResult || editBusy || eventGone) return;
+		handledResult = editingResult.id;
 		const parsed = parseDurationToSeconds(editTime);
 		if (editStatus === 'finished' && (parsed == null || parsed <= 0)) {
 			editError = m('clubEvent.editResultTimeInvalid');
@@ -1489,11 +1740,24 @@
 			editingResult = null;
 			await reloadInstance();
 		} catch (e: unknown) {
+			void checkStillThere();
 			editError = errorCopy(e, m, 'clubEvent.editResultFailed', 'clubEvent.editResultFailed');
 		} finally {
 			editBusy = false;
 		}
 	}
+
+	function closeEditResult() {
+		handledResult = editingResult?.id ?? handledResult;
+		editingResult = null;
+	}
+
+	const resultName = (r: EventResultWithUser) => r.display_name ?? m('clubEvent.runnerFallback');
+	const keepsRow = (r: EventResultWithUser) =>
+		(r.user_id !== null && r.user_id === myUserId) ||
+		r.id === editingResult?.id ||
+		r.id === handledResult ||
+		myClaims.get(r.id) === 'pending';
 
 	function timeSplit(r: EventResultWithUser): string | null {
 		const gun = r.gun_time_s != null ? baseDuration(r.gun_time_s) : null;
@@ -1512,6 +1776,7 @@
 			showRemoveResultConfirm = false;
 			await reloadInstance();
 		} catch (e) {
+			void checkStillThere();
 			error = errorCopy(e, m, 'clubEvent.resultRemoveFailed', 'clubEvent.resultRemoveFailed');
 		} finally {
 			submitting = false;
@@ -1535,6 +1800,7 @@
 	let importInput: HTMLInputElement | null = $state(null);
 
 	function openImport() {
+		if (eventGone) return;
 		importOpen = true;
 		importErrors = [];
 		importPreview = [];
@@ -1565,7 +1831,7 @@
 	}
 
 	async function confirmImport() {
-		if (!event || !activeInstance || importBusy || importPreview.length === 0) return;
+		if (!event || !activeInstance || importBusy || importPreview.length === 0 || eventGone) return;
 		importBusy = true;
 		try {
 			await bulkImportEventResults({
@@ -1582,6 +1848,7 @@
 			closeImport();
 			await reloadInstance();
 		} catch (err) {
+			void checkStillThere();
 			console.error('bulk result import failed', err);
 			showToast(m('clubEvent.importFailed'), 'error');
 		} finally {
@@ -1664,7 +1931,7 @@
 		if (!event || !seriesIcs) return;
 		downloadBlob(
 			new Blob([seriesIcs], { type: 'text/calendar;charset=utf-8' }),
-			icsFilename(`${event.title}-series`)
+			icsFilename(event.title, { series: true })
 		);
 	}
 
@@ -1715,7 +1982,7 @@
 		await auth.ready();
 		await load();
 		// Destroyed while loading: onDestroy has already run, so a channel or
-		// heartbeat started now would outlive the page.
+		// poll started now would outlive the page.
 		if (lifetime.aborted) return;
 		// Returned from Stripe Checkout: reconcile the order (?paid=1).
 		if (page.url.searchParams.get('paid') === '1') {
@@ -1725,14 +1992,21 @@
 		// `.on('postgres_changes', ...) after subscribe()` bug that
 		// bites when Supabase's RealtimeClient returns a cached
 		// already-subscribed channel from a prior page lifecycle),
-		// the heartbeat must still start — otherwise dropped realtime
+		// the race poll must still start — otherwise dropped realtime
 		// events strand the spectator on stale state.
 		try {
 			subscribeRealtime();
 		} catch (e) {
 			console.warn('subscribeRealtime failed; falling back to poll', e);
 		}
-		startRaceSessionHeartbeat();
+		racePolling = true;
+		document.addEventListener(
+			'visibilitychange',
+			() => {
+				if (document.visibilityState === 'visible') void checkStillThere();
+			},
+			{ signal: lifetime }
+		);
 	});
 
 	onDestroy(() => {
@@ -1740,10 +2014,7 @@
 			clearTimeout(pingRetryTimer);
 			pingRetryTimer = null;
 		}
-		if (raceHeartbeat) {
-			clearInterval(raceHeartbeat);
-			raceHeartbeat = null;
-		}
+		for (const r of [pageReads, peopleReads, postReads, raceReads, resultReads, claimReads]) r.dispose();
 		if (channel) {
 			supabase.removeChannel(channel);
 			channel = null;
@@ -1752,58 +2023,340 @@
 	});
 
 	/**
-	 * Heartbeat that re-fetches just the race session row. Realtime
-	 * is best-effort: a dropped broadcast (CI load, transient WS
-	 * hiccup, channel-cold-start filter-wiring lag) leaves the page
-	 * stale and the spectator has no way to know. This is the
-	 * cheap belt-and-suspenders — single small row, always
-	 * reassigned (Svelte 5's $state proxy occasionally misses
-	 * transitions when the previous and next values shallow-compare
-	 * equal but the page hasn't reconciled). Stops once the race
-	 * is in a terminal state (finished / cancelled) so a long-lived
-	 * page on a finished event doesn't keep polling.
-	 *
-	 * Interval: 2 s. Originally 5 s, but `event-race-control.spec.ts`
-	 * (CI run 26337440523) caught a real failure mode where the
-	 * member's channel cold-start wiring missed the admin's `armed`
-	 * broadcast AND postgres_changes row, and the next 5 s heartbeat
-	 * fired AFTER the test's 15 s `.race-banner` wait had already
-	 * expired (the test's clock budget includes auth + page mount +
-	 * `.realtime-ready` settle, leaving ~10 s for the banner). 2 s
-	 * fits ~5 polls inside the wait, restoring the contract that a
-	 * spectator can't lose a race-state transition silently. Backend
-	 * cost is 1 small SELECT every 2 s while the event page is open
-	 * — well under the rate limit any single open tab can drive.
+	 * Re-reads just the race row behind realtime, which is best-effort: a
+	 * dropped broadcast would leave a spectator on an old state. It stops once
+	 * the race is over and starts again for another date or a re-armed race; a
+	 * cancelled one is still read, slowly, while it could be armed again.
+	 * Two seconds around the start, because five let
+	 * `event-race-control.spec.ts` miss the armed banner on a cold channel;
+	 * thirty at other times, and never for a class or social (decisions § 3482).
 	 */
-	let raceHeartbeat: ReturnType<typeof setInterval> | null = null;
-	function startRaceSessionHeartbeat() {
-		if (raceHeartbeat) return;
-		raceHeartbeat = setInterval(async () => {
-			if (!event || !activeInstance) return;
-			if (raceSession?.status === 'finished' || raceSession?.status === 'cancelled') {
-				if (raceHeartbeat) {
-					clearInterval(raceHeartbeat);
-					raceHeartbeat = null;
-				}
-				return;
+	let racePolling = $state(false);
+	// The poll has failed for a while: the race drawn may be old.
+	let raceStale = $state(false);
+	// A cancelled race can be armed again until two hours after its start.
+	let raceCancelled = $derived(raceKnown && raceSession?.status === 'cancelled');
+	let raceStartsAt = $derived(raceSession?.scheduled_start_at ?? raceSession?.window_opens_at ?? null);
+	let racePollFor = $derived(
+		racePolling &&
+			event &&
+			isAthletic &&
+			!(raceKnown && raceSession?.status === 'finished') &&
+			!(raceCancelled && activeException)
+			? event.id
+			: null
+	);
+	let racePaces = $state(0);
+	$effect(() => {
+		void racePaces;
+		const id = racePollFor;
+		const instance = activeInstance;
+		const rearmMs = raceCancelled && instance ? raceRearmMs(raceStartsAt ?? instance, Date.now()) : undefined;
+		raceStale = false;
+		if (!id || !instance || rearmMs === 0) return;
+		const pace =
+			rearmMs === undefined
+				? raceRowPace(
+						{ status: raceStatusNow, hostGo: raceMode === 'host_go', start: raceStartsAt ?? instance },
+						Date.now()
+					)
+				: { baseMs: RACE_REARM_POLL_MS, capMs: RACE_REARM_POLL_CAP_MS, forMs: rearmMs };
+		return startRacePoll({
+			baseMs: pace.baseMs,
+			capMs: pace.capMs,
+			lastMs: pace.forMs,
+			onEnd: () => racePaces++,
+			ask: async () => {
+				const held = raceSession;
+				const fresh = await fetchRaceSession(id, instance);
+				if (held && !fresh) await throwIfGone(id);
+				return { held, fresh };
+			},
+			apply: ({ held, fresh }) => {
+				raceStale = false;
+				// An action or a reload wrote the race while this was out.
+				if (raceSession !== held) return;
+				raceSession = fresh;
+				raceFor = instance;
+			},
+			onFail: (failures, e) => {
+				// The race last read stays; the next beat asks again.
+				console.warn('race session poll failed', e);
+				if (failures >= RACE_ROW_TELL_AFTER) raceStale = true;
 			}
-			const instance = activeInstance;
-			const fresh = await fetchRaceSession(event.id, instance);
-			if (activeInstance === instance) raceSession = fresh;
-		}, 2000);
-	}
+		});
+	});
 
 	/**
-	 * Event page realtime: watch attendee rows for this event so the "going"
-	 * count + attendee list refresh as others RSVP, and watch club_posts so
-	 * admin updates tagged to this event appear without refresh.
+	 * Re-reads the results behind realtime while the race runs and, for two
+	 * hours, after it finishes, with the race row, which the poll above has
+	 * left by then (decisions § 3459).
 	 */
-	let debounceTimer: ReturnType<typeof setTimeout> | null = null;
-	function scheduleReload() {
-		if (debounceTimer) clearTimeout(debounceTimer);
-		debounceTimer = setTimeout(() => {
-			if (event && activeInstance) reloadInstance();
-		}, 250);
+	let resultsChecks = $state(0);
+	let raceStatusNow = $derived(raceSession?.effective_status ?? raceSession?.status ?? null);
+	let resultsPollFor = $derived(
+		racePolling && event && raceKnown && (raceStatusNow === 'running' || raceStatusNow === 'finished')
+			? event.id
+			: null
+	);
+	let raceFinished = $derived(raceStatusNow === 'finished');
+	$effect(() => {
+		const id = resultsPollFor;
+		const instance = activeInstance;
+		const finished = raceFinished;
+		void resultsChecks;
+		resultsStale = resultsPollEnded = false;
+		if (!id || !instance) return;
+		return startRacePoll({
+			baseMs: RACE_RESULTS_POLL_MS,
+			capMs: RACE_RESULTS_POLL_CAP_MS,
+			lastMs: finished ? RACE_RESULTS_POLL_FOR_MS : undefined,
+			freshAt: () => resultsReadAt,
+			ask: async () => {
+				const heldRows = results;
+				const heldRace = raceSession;
+				const [rows, race] = await Promise.all([
+					fetchEventResults(id, instance),
+					finished
+						? fetchRaceSession(id, instance).catch((e: unknown) => {
+								console.warn('finished race re-read failed', e);
+								return heldRace;
+							})
+						: heldRace
+				]);
+				if ((heldRows.length > 0 && rows.length === 0) || (heldRace && !race)) await throwIfGone(id);
+				return { heldRows, heldRace, rows, race };
+			},
+			apply: ({ heldRows, heldRace, rows, race }) => {
+				resultsStale = false;
+				// An action or a reload wrote them while this was out.
+				if (results === heldRows) {
+					results = rows;
+					resultsReadAt = Date.now();
+					resultsFailed = false;
+				}
+				if (raceSession === heldRace) raceSession = race;
+			},
+			onFail: (_, e) => {
+				console.warn('event results poll failed', e);
+				resultsStale = true;
+			},
+			onEnd: () => (resultsPollEnded = true)
+		});
+	});
+
+	async function checkResultsAgain() {
+		resultsChecks++;
+		await reloadInstance();
+		if (resultsFailed) resultsStale = true;
+	}
+
+	/// The reads behind realtime, each of what changed only (decisions § 3505).
+	const pageReads = new ChangeReads({
+		read: reloadInstance,
+		onFail: tellUnread,
+		gapMs: PAGE_READ_GAP_MS
+	});
+	const peopleReads = new ChangeReads({
+		read: readChangedPeople,
+		onFail: tellUnread,
+		gapMs: PEOPLE_READ_GAP_MS
+	});
+	const postReads = new ChangeReads({ read: readChangedPosts, onFail: tellUnread, gapMs: PEOPLE_READ_GAP_MS });
+	const raceReads = new ChangeReads({
+		read: readChangedRace,
+		onFail: (e) => {
+			// The poll asks again, and says so itself when it keeps failing.
+			if (racePollFor) console.warn('race read failed', e);
+			else tellUnread(e);
+		},
+		gapMs: RACE_READ_GAP_MS
+	});
+	// A field files hundreds of these; spread out so its viewers do not ask in
+	// step.
+	const resultReads = new ChangeReads({
+		read: readChangedResults,
+		onFail: (e) => {
+			console.warn('event results read failed', e);
+			resultsStale = true;
+		},
+		settleMs: 500 + Math.random() * 500
+	});
+
+	const claimReads = new ChangeReads({ read: readChangedClaims, onFail: tellUnread, gapMs: PEOPLE_READ_GAP_MS });
+
+	function tellUnread(e: unknown) {
+		// The page says that much already.
+		if (eventGone) return;
+		changeUnread = { copy: errorCopy(e, m, 'clubs/[slug]/events/[id]: changeUnread') };
+	}
+
+	/// A date not yet read, or one with a read that failed, needs the whole of
+	/// it and not the part that changed.
+	function pageOwed(): boolean {
+		return (
+			detailsFor !== activeInstance ||
+			!summaryKnown ||
+			instanceError !== null ||
+			detailsError !== null ||
+			changeUnread !== null
+		);
+	}
+
+	/// What a changed read starts from, or null when it is not the read to make.
+	async function changedOn(): Promise<{ id: string; instance: string; turn: number } | null> {
+		if (!event || !activeInstance) return null;
+		if (eventGone) {
+			await checkStillThere();
+			return null;
+		}
+		if (pageOwed()) {
+			pageReads.changed();
+			return null;
+		}
+		return { id: event.id, instance: activeInstance, turn: reads.begin() };
+	}
+
+	const left = (instance: string) => lifetime.aborted || activeInstance !== instance;
+
+	/// Who is going, and the called-off dates, which realtime does not carry.
+	/// A date picked meanwhile is read whole, so its answer is not this one's.
+	async function readChangedPeople() {
+		const on = await changedOn();
+		if (!on) return;
+		const { id, instance, turn } = on;
+		// As many as are on screen, so a list paged further does not fold up.
+		const limit = Math.min(Math.max(ROSTER_PAGE_SIZE, attendees.length), POSTGREST_MAX_ROWS);
+		const [roster, summary, calledOff] = await Promise.all([
+			fetchEventAttendees(id, instance, { limit }),
+			fetchEventRsvpSummary(id, instance),
+			fetchEventExceptions(id)
+		]);
+		if (left(instance)) return;
+		const nobody = summary.going + summary.maybe + summary.declined + summary.waitlisted === 0;
+		if (
+			(attendees.length > 0 && roster.rows.length === 0) ||
+			(attendeeTotal > 0 && nobody) ||
+			(exceptions.length > 0 && calledOff?.length === 0)
+		) {
+			await throwIfGone(id);
+			if (left(instance)) return;
+		}
+		// The viewer's own place is drawn only together with its payment.
+		if (summary.viewerStatus !== rsvpSummary.viewerStatus) {
+			pageReads.changed();
+			return;
+		}
+		if (
+			attendeesLoadingMore ||
+			!reads.lands(`attendees ${instance}`, turn) ||
+			!reads.lands(`summary ${instance}`, turn)
+		) {
+			peopleReads.changed();
+			return;
+		}
+		attendees = roster.rows;
+		attendeesNext = roster.next;
+		attendeesHasMore = roster.next !== null;
+		rsvpSummary = summary;
+		if (calledOff && reads.lands('called off', turn)) {
+			exceptions = calledOff;
+			cancellationsKnown = true;
+		}
+		if (!isEventOrganiser) return;
+		const refunds = await fetchOccurrenceRefunds(id, exceptions.map((e) => e.instance_start));
+		if (!left(instance) && reads.lands(`refunds ${instance}`, turn)) occurrenceRefunds = refunds;
+	}
+
+	async function readChangedPosts() {
+		const on = await changedOn();
+		if (!on || !club) return;
+		const { id, instance, turn } = on;
+		const posts = postsOnPage(await fetchClubPosts(club.id, 50), id, instance);
+		if (left(instance)) return;
+		if (eventPosts.length > 0 && posts.length === 0) {
+			await throwIfGone(id);
+			if (left(instance)) return;
+		}
+		if (reads.lands(`posts ${instance}`, turn)) eventPosts = posts;
+		else postReads.changed();
+	}
+
+	/// The race of the date on screen, and its results once it has begun.
+	async function readChangedRace() {
+		const on = await changedOn();
+		if (!on) return;
+		const { id, instance, turn } = on;
+		const held = raceSession;
+		const fresh = await fetchRaceSession(id, instance);
+		if (left(instance)) return;
+		if (held && !fresh) {
+			await throwIfGone(id);
+			if (left(instance)) return;
+		}
+		// An action, the poll or a reload wrote the race while this was out.
+		if (raceSession !== held || !reads.lands(`race ${instance}`, turn)) {
+			raceReads.changed();
+			return;
+		}
+		raceSession = fresh;
+		raceFor = instance;
+		raceStale = false;
+		const status = fresh?.effective_status ?? fresh?.status;
+		if (status === 'running' || status === 'finished') resultReads.changed();
+	}
+
+	/// A finisher's row, which a settled claim changes too.
+	async function readChangedResults() {
+		const on = await changedOn();
+		if (!on) return;
+		const { id, instance, turn } = on;
+		const held = results;
+		const claimant = myClaims.size > 0;
+		const organiser = isEventOrganiser;
+		const [rows, mine, pending] = await Promise.all([
+			fetchEventResults(id, instance),
+			claimant ? fetchMyEventResultClaims(id, instance) : null,
+			organiser ? fetchPendingEventResultClaims(id, instance) : null
+		]);
+		if (left(instance)) return;
+		if (rows.length === 0 && (held.length > 0 || claimant || pendingClaims.length > 0)) {
+			await throwIfGone(id);
+			if (left(instance)) return;
+		}
+		// An action, the poll or a reload wrote them while this was out.
+		if (results !== held || !reads.lands(`results ${instance}`, turn)) {
+			resultReads.changed();
+			return;
+		}
+		results = rows;
+		resultsReadAt = Date.now();
+		resultsFailed = resultsStale = false;
+		if (!reads.lands(`claims ${instance}`, turn)) return;
+		if (mine) myClaims = mine;
+		if (pending) pendingClaims = pending;
+	}
+
+	/// A claim made or decided: the organiser's queue, and the claimant's own.
+	async function readChangedClaims() {
+		const claimant = myClaims.size > 0;
+		const organiser = isEventOrganiser;
+		if (!claimant && !organiser) return;
+		const on = await changedOn();
+		if (!on) return;
+		const { id, instance, turn } = on;
+		const [mine, pending] = await Promise.all([
+			claimant ? fetchMyEventResultClaims(id, instance) : null,
+			organiser ? fetchPendingEventResultClaims(id, instance) : null
+		]);
+		if (left(instance)) return;
+		if (mine?.size === 0 || (pendingClaims.length > 0 && pending?.length === 0)) {
+			await throwIfGone(id);
+			if (left(instance)) return;
+		}
+		if (!reads.lands(`claims ${instance}`, turn)) return;
+		if (mine) myClaims = mine;
+		if (pending) pendingClaims = pending;
 	}
 
 	let pingRetryTimer: ReturnType<typeof setTimeout> | null = null;
@@ -1820,6 +2373,7 @@
 		}, 1500);
 	}
 
+	let subscribedBefore = false;
 	function subscribeRealtime() {
 		if (!event || !club) return;
 		channel = supabase
@@ -1840,10 +2394,10 @@
 			})
 			// Fast path for race-state transitions. Admin's handleArm /
 			// handleStart / confirmEndRace each emit one of these right
-			// after the race_sessions write. Receivers reload the event
-			// detail — same handler as postgres_changes, so duplicate
-			// delivery is harmless (debounced by scheduleReload).
-			.on('broadcast', { event: 'race-state-changed' }, scheduleReload)
+			// after the race_sessions write. Same handler as
+			// postgres_changes, so duplicate delivery is one read.
+			.on('broadcast', { event: 'race-state-changed' }, () => raceReads.changed())
+			.on('broadcast', { event: 'result-claims-changed' }, () => claimReads.changed())
 			.on(
 				'postgres_changes',
 				{
@@ -1852,7 +2406,7 @@
 					table: 'event_attendees',
 					filter: `event_id=eq.${event.id}`
 				},
-				scheduleReload
+				(change) => (isOwnPlace(change, myUserId) ? pageReads : peopleReads).changed()
 			)
 			.on(
 				'postgres_changes',
@@ -1862,7 +2416,9 @@
 					table: 'club_posts',
 					filter: `club_id=eq.${club.id}`
 				},
-				scheduleReload
+				(change) => {
+					if (event && postMayBeOnPage(change, event.id, eventPosts.map((p) => p.id))) postReads.changed();
+				}
 			)
 			.on(
 				'postgres_changes',
@@ -1872,7 +2428,7 @@
 					table: 'race_sessions',
 					filter: `event_id=eq.${event.id}`
 				},
-				scheduleReload
+				() => raceReads.changed()
 			)
 			.on(
 				'postgres_changes',
@@ -1882,7 +2438,7 @@
 					table: 'event_results',
 					filter: `event_id=eq.${event.id}`
 				},
-				scheduleReload
+				() => resultReads.changed()
 			)
 			.subscribe((status) => {
 				console.log(`[realtime] event-${event?.id} status=${status}`);
@@ -1890,6 +2446,10 @@
 					realtimeReady = false;
 					return;
 				}
+				// Nothing missed while the socket was down is sent again. Spread
+				// out: a restarted server brings every viewer back at once.
+				if (subscribedBefore) setTimeout(() => pageReads.changed(), Math.random() * PEOPLE_READ_GAP_MS);
+				subscribedBefore = true;
 				// Don't flip readiness on SUBSCRIBED alone — the server's
 				// postgres_changes filter wiring trails the join ack by
 				// a tick (race-banner regression observed in multi-
@@ -1917,9 +2477,10 @@
 	}
 
 	/// Every answer this page writes goes through here. False when the
-	/// occurrence was called off, or the organiser moved the event off it:
-	/// nothing was saved, and the reader is told. A date that is gone is
-	/// dropped from the page, so the caller's reload lands on the next one.
+	/// occurrence was called off, the organiser moved the event off it, or a
+	/// payment stands behind the place: nothing was saved, and the reader is
+	/// told. A date that is gone is dropped from the page, so the caller's
+	/// reload lands on the next one.
 	async function sendAnswer(
 		eventId: string,
 		instance: string,
@@ -1938,6 +2499,10 @@
 			activeInstance = null;
 			return false;
 		}
+		if (sent === 'paid_place') {
+			showToast(m('clubEvent.paidPlaceKept'), 'error');
+			return false;
+		}
 		showToast(
 			m(event?.recurrence_freq ? 'clubEvent.occurrenceCancelled' : 'clubEvent.eventCancelled'),
 			'error'
@@ -1947,9 +2512,25 @@
 
 	/// The page after a full read: its Retry when that failed, else its title.
 	const LOADED = ['[data-testid="club-event-load-retry"]', '#main-content h1'];
+	// The heading, not the control that follows: a held Enter on Arm would
+	// otherwise press Go.
+	const RACE_PANEL = ['#race-control-title', '[data-testid="race-mode-panel"] h3', ...LOADED];
+	const REGISTRATION = ['[data-testid="register-box"] .register-status', '[data-testid="register-cta"]', '.rsvp-tri', ...LOADED];
+	const MY_RESULT = ['.results .result.me', '#event-results-title'];
+
+	/// Take the viewer's row off the date. A place with a payment behind it stays,
+	/// and the reader is told (decisions § 3488).
+	async function clearAnswer(eventId: string, instance: string): Promise<void> {
+		try {
+			await clearRsvp(eventId, instance);
+		} catch (e: unknown) {
+			if (!isPaidPlaceRefusal(e)) throw e;
+			showToast(m('clubEvent.paidPlaceKept'), 'error');
+		}
+	}
 
 	async function rsvp(status: RsvpStatus) {
-		if (!event || !activeInstance || busy) return;
+		if (!event || !activeInstance || busy || eventGone) return;
 		busy = true;
 		try {
 			// The "going" button stands for both going and waitlisted (a
@@ -1959,7 +2540,7 @@
 				viewerRsvpForActive === status ||
 				(status === 'going' && viewerRsvpForActive === 'waitlisted');
 			if (shouldClear) {
-				await clearRsvp(event.id, activeInstance);
+				await clearAnswer(event.id, activeInstance);
 			} else {
 				if (status === 'going' && needsCoursePick(courses) && !courseChoice) {
 					courseError = m('clubEvent.pickCourseFirst');
@@ -1970,6 +2551,7 @@
 			}
 			await load({ inPlace: true });
 		} catch (e: unknown) {
+			void checkStillThere();
 			error = errorCopy(e, m, 'clubEvent.rsvpFailed', 'clubEvent.rsvpFailed');
 		} finally {
 			busy = false;
@@ -1988,6 +2570,8 @@
 	// without one the pick is held for the next RSVP click.
 	async function chooseCourse(id: string) {
 		courseChoice = id;
+		courseChoiceFor = activeInstance;
+		courseChoiceFailed = false;
 		courseError = null;
 		if (!event || !activeInstance || !viewerRsvpForActive || viewerRsvpForActive === 'declined') return;
 		busy = true;
@@ -1998,6 +2582,7 @@
 				await load({ inPlace: true });
 			}
 		} catch (e: unknown) {
+			void checkStillThere();
 			error = errorCopy(e, m, 'clubEvent.rsvpFailed', 'clubEvent.rsvpFailed');
 		} finally {
 			busy = false;
@@ -2009,7 +2594,7 @@
 	}
 
 	async function setAttendance(userId: string, current: EventAttendance | null, value: EventAttendance) {
-		if (!event || !activeInstance || markingAttendance) return;
+		if (!event || !activeInstance || markingAttendance || eventGone) return;
 		// Toggle off when the host taps the already-set state.
 		const next: EventAttendance | null = current === value ? null : value;
 		markingAttendance = userId;
@@ -2017,8 +2602,10 @@
 			// Scope the mark to the occurrence currently in view — the attendee has
 			// a distinct row per instance_start on a recurring event.
 			await markAttendance(event.id, userId, activeInstance, next);
+			reads.lands(`attendees ${activeInstance}`, reads.begin());
 			attendees = attendees.map((a) => (a.user_id === userId ? { ...a, attendance: next } : a));
 		} catch (e: unknown) {
+			void checkStillThere();
 			showToast(errorCopy(e, m, 'clubEvent.attendanceFailed', 'clubEvent.attendanceFailed'), 'error');
 		} finally {
 			markingAttendance = null;
@@ -2026,16 +2613,18 @@
 	}
 
 	async function register() {
-		if (!event || !activeInstance || registering) return;
+		if (!event || !activeInstance || !pricing || registering || eventGone) return;
 		if (!auth.user) {
 			goto(`/login?next=${encodeURIComponent(page.url.pathname)}`);
 			return;
 		}
 		registering = true;
+		const instance = activeInstance;
 		try {
-			const { url } = await startEventCheckout(event.id, activeInstance);
+			const { url } = await startEventCheckout(event.id, activeInstance, pricing);
 			window.location.href = url;
 		} catch (e: unknown) {
+			void checkStillThere();
 			// The refusals only the server can know, arriving after the click:
 			// the two the page also renders for itself when it can see them
 			// coming, a session the schedule no longer holds (decisions § 1921),
@@ -2052,17 +2641,29 @@
 								? 'clubEvent.registered'
 								: code === 'payment_processing'
 									? 'clubEvent.paymentProcessingSlow'
-									: code === 'host_cannot_take_payment' ||
-										  code === 'event_has_no_host' ||
-										  code === 'event_not_priced' ||
-										  code === 'stripe_not_configured'
-										? 'clubEvent.registerHostUnavailable'
-										: null;
-			showToast(
-				key ? m(key) : errorCopy(e, m, 'clubEvent.registerFailed', 'clubEvent.registerFailed'),
-				'error'
-			);
+									: code === 'checkout_changed' || code === 'event_not_priced'
+										? 'clubEvent.registerTermsChanged'
+										: code === 'host_cannot_take_payment' ||
+											  code === 'event_has_no_host' ||
+											  code === 'stripe_not_configured'
+											? 'clubEvent.registerHostUnavailable'
+											: null;
+			// Told once the new terms are drawn, with the button held until then.
+			if (code === 'checkout_changed' || code === 'event_not_priced') {
+				readingTerms = true;
+				await load({ inPlace: true });
+				if (lifetime.aborted) return;
+			}
+			if (readingTerms && pricingFor === instance && pricing === null) {
+				showToast(m('clubEvent.registerNowFree'), 'info');
+			} else {
+				showToast(
+					key ? m(key) : errorCopy(e, m, 'clubEvent.registerFailed', 'clubEvent.registerFailed'),
+					'error'
+				);
+			}
 			registering = false;
+			readingTerms = false;
 		}
 	}
 
@@ -2070,7 +2671,7 @@
 	/// needs no order (20270726000002): it is a request to be offered a seat,
 	/// and the offer is what Register then claims.
 	async function joinWaitlist() {
-		if (!event || !activeInstance || waitlistBusy) return;
+		if (!event || !activeInstance || waitlistBusy || eventGone) return;
 		waitlistBusy = true;
 		try {
 			if (needsCoursePick(courses) && !courseChoice) {
@@ -2081,8 +2682,9 @@
 			if (await sendAnswer(event.id, activeInstance, 'waitlisted', rsvpCourseId())) {
 				showToast(m('clubEvent.waitlistJoined'), 'success');
 			}
-			await load();
+			await load({ inPlace: true });
 		} catch (e: unknown) {
+			void checkStillThere();
 			showToast(errorCopy(e, m, 'clubEvent.rsvpFailed', 'clubEvent.rsvpFailed'), 'error');
 		} finally {
 			waitlistBusy = false;
@@ -2093,13 +2695,36 @@
 		if (!event || !activeInstance || waitlistBusy) return;
 		waitlistBusy = true;
 		try {
-			await clearRsvp(event.id, activeInstance);
+			await clearAnswer(event.id, activeInstance);
 			showLeaveWaitlist = false;
-			await load();
+			await load({ inPlace: true });
 		} catch (e: unknown) {
+			void checkStillThere();
 			showToast(errorCopy(e, m, 'clubEvent.rsvpFailed', 'clubEvent.rsvpFailed'), 'error');
 		} finally {
 			waitlistBusy = false;
+		}
+	}
+
+	/// Leave a free place on a date that has a price now. A payment found behind
+	/// it after all changes nothing here and goes to the paid cancel.
+	async function confirmGiveUpPlace() {
+		if (!event || !activeInstance || givingUpPlace) return;
+		givingUpPlace = true;
+		try {
+			const outcome = await leaveFreePlace(event.id, activeInstance);
+			showGiveUpPlace = false;
+			if (outcome === 'left') showToast(m('clubEvent.placeGivenUp'), 'success');
+			await load({ inPlace: true });
+			if (outcome === 'paid' && !refundPending) {
+				if (viewerHasPaidSlot && !viewerHasFreePlace) showCancelRegistration = true;
+				else showToast(m('clubEvent.cancelRegistrationFailed'), 'error');
+			}
+		} catch (e: unknown) {
+			showToast(errorCopy(e, m, 'clubEvent.rsvpFailed', 'clubEvent.rsvpFailed'), 'error');
+			void checkStillThere();
+		} finally {
+			givingUpPlace = false;
 		}
 	}
 
@@ -2152,30 +2777,57 @@
 					: m('clubEvent.reservationReleased'),
 				'success'
 			);
-			await load();
+			await load({ inPlace: true });
 		} catch (e: unknown) {
+			void checkStillThere();
 			const code = refusalCode(e);
 			const key =
 				code === 'policy_no_refund'
 					? 'clubEvent.cancelPolicyNoRefund'
-					: code === 'no_cancelable_order'
-						? 'clubEvent.cancelNoOrder'
-						: code === 'stripe_refund_failed'
-							? 'clubEvent.cancelRefundFailed'
-							: null;
+					: code === 'refund_policy_unknown'
+						? 'clubEvent.cancelPolicyUnknown'
+						: code === 'no_cancelable_order'
+							? 'clubEvent.cancelNoOrder'
+							: code === 'stripe_refund_failed'
+								? 'clubEvent.cancelRefundFailed'
+								: null;
 			showToast(
 				key
 					? m(key)
 					: errorCopy(e, m, 'clubEvent.cancelRegistrationFailed', 'clubEvent.cancelRegistrationFailed'),
 				'error'
 			);
+			if (code === 'no_cancelable_order') {
+				showCancelRegistration = false;
+				await load({ inPlace: true });
+			}
 		} finally {
 			cancellingRegistration = false;
 		}
 	}
 
+	function askGiveUpPlace() {
+		if (givingUpPlace || eventGone) return;
+		showGiveUpPlace = true;
+	}
+
+	function askCancelRegistration() {
+		if (cancellingRegistration || eventGone) return;
+		showCancelRegistration = true;
+	}
+
+	function askLeaveWaitlist() {
+		if (waitlistBusy || eventGone) return;
+		showLeaveWaitlist = true;
+	}
+
+	function askRemoveResult() {
+		if (eventGone) return;
+		showRemoveResultConfirm = true;
+	}
+
 	function handleDeleteEvent() {
-		if (!event) return;
+		if (!event || eventGone) return;
 		showDeleteEventConfirm = true;
 	}
 
@@ -2199,34 +2851,76 @@
 	}
 
 	async function confirmCancelInstance() {
+		if (refuseTooLong([cancelReason, CANCEL_REASON_MAX])) return;
 		if (!event || !activeInstance || busy) return;
 		busy = true;
 		try {
 			const { refunds } = await cancelEventInstance(event.id, activeInstance, cancelReason || null);
 			cancelReason = '';
-			showCancelInstance = false;
 			if (refunds) reportOccurrenceRefunds(refunds);
 			await load();
+			showCancelInstance = false;
 		} catch (e: unknown) {
+			void checkStillThere();
 			error = occurrenceCancelError(e);
 		} finally {
 			busy = false;
 		}
 	}
 
-	/// Re-run the refunds of an occurrence that is already cancelled. The same
-	/// request as the cancel: it resumes whatever is still owed.
+	function pressRefundNow(row: OccurrenceRefunds) {
+		if (retryingRefundsFor || eventGone) return;
+		const n = refundNowAsks(row);
+		if (n === null) return retryOccurrenceRefunds(row.instanceStart);
+		refundToConfirm = { instanceStart: row.instanceStart, n };
+	}
+
+	async function confirmRefundNow() {
+		if (!refundToConfirm) return;
+		const { instanceStart } = refundToConfirm;
+		refundToConfirm = null;
+		await retryOccurrenceRefunds(instanceStart);
+	}
+
+	const refundDateLabel = (instanceStart: string) =>
+		new Date(instanceStart).toLocaleDateString(activeFormatLocale(), {
+			weekday: 'short',
+			month: 'short',
+			day: 'numeric'
+		});
+
+	/// Refund what a date that is already off still owes. The server refuses one
+	/// that is on: another organiser may have put it back since the page read.
 	async function retryOccurrenceRefunds(instanceStart: string) {
 		if (!event || retryingRefundsFor) return;
 		retryingRefundsFor = instanceStart;
 		try {
-			reportOccurrenceRefunds(await cancelPaidEventInstance(event.id, instanceStart, null));
-			await load({ inPlace: true });
+			const refunds = await refundEventDate(event.id, instanceStart);
+			const copy = refundNowCopy(refunds);
+			if (copy) {
+				const said = m(copy.key, { n: copy.n });
+				showToast(withReturnedByHand(said, copy.byHand), copy.ok ? 'success' : 'error');
+			}
 		} catch (e: unknown) {
-			showToast(occurrenceCancelError(e), 'error');
+			const code = refusalCode(e);
+			const key = refundNowRefusalKey(code);
+			showToast(errorCopy(e, m, key, key), code === 'date_still_on' ? 'info' : 'error');
+		}
+		try {
+			await load({ inPlace: true });
 		} finally {
 			retryingRefundsFor = null;
 		}
+	}
+
+	/// Someone paid back by hand is not being refunded now, so they get their own
+	/// sentence after the one about those who are (decisions § 3491).
+	function withReturnedByHand(first: string, n: number): string {
+		if (n === 0) return first;
+		return m('common.sentencePair', {
+			first: withoutFinalStop(first),
+			second: m('clubEvent.refundsReturnedByHand', { n })
+		});
 	}
 
 	/// A failed refund is an error toast, never folded into the success one.
@@ -2254,9 +2948,11 @@
 					: scope === 'event'
 						? 'clubEvent.eventRefundsStarted'
 						: 'clubEvent.occurrenceRefundsStarted';
-			showToast(m(key, { n: refunded }), 'success');
+			showToast(withReturnedByHand(m(key, { n: refunded }), refunds.returned_by_hand), 'success');
 		} else if (scope === 'series') {
-			showToast(m('clubEvent.seriesCancelledToast'), 'success');
+			showToast(withReturnedByHand(m('clubEvent.seriesCancelledToast'), refunds.returned_by_hand), 'success');
+		} else if (refunds.returned_by_hand > 0) {
+			showToast(m('clubEvent.refundsReturnedByHand', { n: refunds.returned_by_hand }), 'success');
 		}
 	}
 
@@ -2285,16 +2981,18 @@
 	}
 
 	async function confirmCancelSeries() {
+		if (refuseTooLong([seriesCancelReason, CANCEL_REASON_MAX])) return;
 		if (!event || busy) return;
 		busy = true;
 		try {
 			const { refunds } = await cancelEventSeries(event.id, seriesCancelReason || null);
 			seriesCancelReason = '';
-			showCancelSeries = false;
 			reportOccurrenceRefunds(refunds, 'series');
 			activeInstance = null;
 			await load();
+			showCancelSeries = false;
 		} catch (e: unknown) {
+			void checkStillThere();
 			error = occurrenceCancelError(e, 'series');
 		} finally {
 			busy = false;
@@ -2302,12 +3000,13 @@
 	}
 
 	async function reinstateInstance(instanceIso: string | null = activeInstance) {
-		if (!event || !instanceIso || busy) return;
+		if (!event || !instanceIso || busy || eventGone) return;
 		busy = true;
 		try {
 			await reinstateEventInstance(event.id, instanceIso);
-			await load();
+			await load({ inPlace: true });
 		} catch (e: unknown) {
+			void checkStillThere();
 			error = errorCopy(e, m, 'clubEvent.reinstateOccurrenceFailed', 'clubEvent.reinstateOccurrenceFailed');
 		} finally {
 			busy = false;
@@ -2316,7 +3015,7 @@
 
 	async function submitPost(e: Event) {
 		e.preventDefault();
-		if (!club || !event || !activeInstance || !draftPost.trim() || busy) return;
+		if (!club || !event || !activeInstance || !draftPost.trim() || busy || eventGone) return;
 		busy = true;
 		try {
 			await createClubPost({
@@ -2328,6 +3027,7 @@
 			draftPost = '';
 			await reloadInstance();
 		} catch (e: unknown) {
+			void checkStillThere();
 			error = errorCopy(e, m, 'clubEvent.postUpdateFailed', 'clubEvent.postUpdateFailed');
 		} finally {
 			busy = false;
@@ -2422,6 +3122,8 @@
 	<div
 		class="page"
 		class:realtime-ready={realtimeReady}
+		class:event-gone={eventGone}
+		onclickcapture={holdWrites}
 		data-debug-race-status={raceSession?.status ?? 'null'}
 		data-debug-race-keys={raceSession ? Object.keys(raceSession).sort().join(',') : 'none'}
 		data-debug-is-race-director={String(isRaceDirector)}
@@ -2491,7 +3193,7 @@
 					<div class="metric">
 						<span class="label">{rsvpStatusLabel('going')}</span>
 						<span class="value">
-							{event.attendee_count}{event.capacity ? ` / ${event.capacity}` : ''}
+							{event.attendee_count ?? '—'}{event.capacity ? ` / ${event.capacity}` : ''}
 						</span>
 						{#if rsvpCounts.waitlisted > 0}
 							<span class="waitlist-note">{m('clubEvent.waitlistNote', { n: rsvpCounts.waitlisted })}</span>
@@ -2546,12 +3248,23 @@
 				{/if}
 			</div>
 			<div class="hero-side">
-				{#if instanceError !== null || detailsError !== null}
+				{#if eventGone}
+					<div class="error-banner instance-error" role="alert" data-testid="event-gone">
+						<span class="material-symbols" aria-hidden="true">event_busy</span>
+						<div>{m('clubEvent.eventGone')}</div>
+						<button
+							class="btn btn-outline"
+							onclick={handsFocus(checkGoneAgain, '#main-content h1')}
+							data-testid="event-gone-retry">{m('clubEvent.retry')}</button
+						>
+					</div>
+				{/if}
+				{#if instanceError !== null || detailsError !== null || changeUnread !== null}
 					<div class="error-banner instance-error" role="alert" data-testid="club-event-instance-error">
 						<span class="material-symbols" aria-hidden="true">error</span>
 						<div>
 							<strong>{m('clubEvent.instanceLoadError')}</strong>
-							{#if instanceError || detailsError}<span class="error-detail">{instanceError || detailsError}</span>{/if}
+							{#if instanceError || detailsError || changeUnread}<span class="error-detail">{instanceError || detailsError || changeUnread?.copy}</span>{/if}
 						</div>
 						<button
 							class="btn btn-outline"
@@ -2573,6 +3286,39 @@
 						</div>
 					</div>
 				{/if}
+				{#snippet refundPolicyLine()}
+					{#if shownRefundPolicy !== null}
+						<p class="register-refund-policy" data-testid="register-refund-policy">
+							{shownRefundPolicy === 'full_until_start'
+								? m('clubEvent.refundPolicyFullUntilStart')
+								: shownRefundPolicy === 'full_until_24h'
+									? m('clubEvent.refundPolicyFullUntil24h')
+									: m('clubEvent.refundPolicyNoRefund')}
+						</p>
+					{/if}
+				{/snippet}
+				{#snippet paidPlace()}
+					<div class="register-status registered" role="status">
+						<span class="material-symbols" aria-hidden="true">check_circle</span>
+						{m('clubEvent.registered')}
+					</div>
+					{#if refundPending}
+						<p class="register-status processing" role="status">
+							<span class="material-symbols" aria-hidden="true">hourglass_top</span>
+							{m('clubEvent.refundPending')}
+						</p>
+					{:else}
+						<button
+							type="button"
+							class="btn btn-secondary register-cancel"
+							onclick={askCancelRegistration}
+							aria-disabled={cancellingRegistration || eventGone}
+							data-testid="cancel-registration"
+						>
+							{m('clubEvent.cancelRegistration')}
+						</button>
+					{/if}
+				{/snippet}
 				{#if returnedPayment && pricingKnown && !refundFailed}
 					<div class="cancelled-banner" role="status" data-testid="returned-payment">
 						<span class="material-symbols" aria-hidden="true">payments</span>
@@ -2609,8 +3355,8 @@
 						<button
 							type="button"
 							class="btn-ghost"
-							onclick={() => reinstateInstance()}
-							disabled={busy}
+							onclick={handsFocus(() => reinstateInstance(), LOADED)}
+							aria-disabled={busy || eventGone}
 						>
 							<span class="material-symbols" aria-hidden="true">event_available</span>
 							{event.recurrence_freq
@@ -2624,13 +3370,7 @@
 							<span class="register-price-label">{m('clubEvent.priceLabel')}</span>
 							<span class="register-price-amount">{priceFormatted}</span>
 						</div>
-						<p class="register-refund-policy" data-testid="register-refund-policy">
-							{pricing.refund_policy === 'full_until_start'
-								? m('clubEvent.refundPolicyFullUntilStart')
-								: pricing.refund_policy === 'full_until_24h'
-									? m('clubEvent.refundPolicyFullUntil24h')
-									: m('clubEvent.refundPolicyNoRefund')}
-						</p>
+						{@render refundPolicyLine()}
 						{#if paymentState === 'processing'}
 							<p class="register-status processing" role="status">
 								<span class="material-symbols" aria-hidden="true">hourglass_top</span>
@@ -2659,27 +3399,22 @@
 							>
 								{m('clubEvent.retry')}
 							</button>
-						{:else if regState === 'already_registered'}
-							<div class="register-status registered" role="status">
+						{:else if regState === 'already_registered' && viewerHasFreePlace}
+							<div class="register-status registered" role="status" data-testid="free-place">
 								<span class="material-symbols" aria-hidden="true">check_circle</span>
-								{m('clubEvent.registered')}
+								{rsvpStatusLabel('going')}
 							</div>
-							{#if refundPending}
-								<p class="register-status processing" role="status">
-									<span class="material-symbols" aria-hidden="true">hourglass_top</span>
-									{m('clubEvent.refundPending')}
-								</p>
-							{:else}
-								<button
-									type="button"
-									class="btn btn-secondary register-cancel"
-									onclick={() => (showCancelRegistration = true)}
-									disabled={cancellingRegistration}
-									data-testid="cancel-registration"
-								>
-									{m('clubEvent.cancelRegistration')}
-								</button>
-							{/if}
+							<button
+								type="button"
+								class="btn btn-secondary register-cancel"
+								onclick={askGiveUpPlace}
+								aria-disabled={givingUpPlace || eventGone}
+								data-testid="give-up-place"
+							>
+								{m('clubEvent.cantMakeIt')}
+							</button>
+						{:else if regState === 'already_registered'}
+							{@render paidPlace()}
 						{:else if offerState.kind === 'offered'}
 							<div class="register-status offered" role="status" data-testid="waitlist-offer">
 								<span class="material-symbols" aria-hidden="true">hourglass_top</span>
@@ -2688,12 +3423,12 @@
 							<button
 								type="button"
 								class="btn {racePrimary ? 'btn-outline' : 'btn-primary'} register-cta"
-								onclick={register}
-								disabled={registering}
+								onclick={handsFocus(register, REGISTRATION)}
+								aria-disabled={registering || eventGone}
 								data-testid="claim-cta"
 							>
 								{registering
-									? m('clubEvent.registering')
+									? registeringLabel
 									: m('clubEvent.claimForPrice', { price: priceFormatted })}
 							</button>
 						{:else if regState === 'sold_out'}
@@ -2709,8 +3444,8 @@
 								<button
 									type="button"
 									class="btn btn-secondary register-cancel"
-									onclick={() => (showLeaveWaitlist = true)}
-									disabled={waitlistBusy}
+									onclick={askLeaveWaitlist}
+									aria-disabled={waitlistBusy || eventGone}
 									data-testid="leave-waitlist"
 								>
 									{m('clubEvent.leaveWaitlist')}
@@ -2719,8 +3454,8 @@
 								<button
 									type="button"
 									class="btn btn-outline register-cta"
-									onclick={joinWaitlist}
-									disabled={waitlistBusy}
+									onclick={handsFocus(joinWaitlist, REGISTRATION)}
+									aria-disabled={waitlistBusy || eventGone}
 									data-testid="join-waitlist"
 								>
 									{m('clubEvent.joinWaitlist')}
@@ -2735,15 +3470,20 @@
 							<button
 								type="button"
 								class="btn {racePrimary ? 'btn-outline' : 'btn-primary'} register-cta"
-								onclick={register}
-								disabled={registering}
+								onclick={handsFocus(register, REGISTRATION)}
+								aria-disabled={registering || eventGone}
 								data-testid="register-cta"
 							>
 								{registering
-									? m('clubEvent.registering')
+									? registeringLabel
 									: m('clubEvent.registerForPrice', { price: priceFormatted })}
 							</button>
 						{/if}
+					</div>
+				{:else if !isPast && pricingKnown && viewerHasPaidSlot}
+					<div class="register-box" data-testid="register-box">
+						{@render refundPolicyLine()}
+						{@render paidPlace()}
 					</div>
 				{:else if !isPast && auth.user && pricingKnown}
 					{#if courses.length > 1}
@@ -2752,14 +3492,14 @@
 							<select
 								value={courseChoice}
 								onchange={(e) => {
-									if (busy) e.currentTarget.value = courseChoice;
+									if (busy || eventGone) e.currentTarget.value = courseChoice;
 									else void chooseCourse(e.currentTarget.value);
 								}}
 								aria-busy={busy}
 								data-testid="rsvp-course-select"
 								aria-describedby={courseError ? 'rsvp-course-error' : undefined}
 							>
-								<option value="" disabled>{m('clubEvent.pickCourse')}</option>
+								<option value="" disabled>{courseChoiceFailed ? m('clubEvent.courseChoiceLoadFailed') : m('clubEvent.pickCourse')}</option>
 								{#each courses as c (c.id)}
 									<option value={c.id}>{courseLabel(c)}</option>
 								{/each}
@@ -2785,7 +3525,7 @@
 									? rsvpStatusLabel('waitlisted')
 									: m('clubEvent.imIn')}
 							onclick={handsFocus(() => rsvp('going'), LOADED)}
-							aria-disabled={busy}
+							aria-disabled={busy || eventGone}
 						>
 							<span class="material-symbols" aria-hidden="true">
 								{viewerRsvpForActive === 'going'
@@ -2810,7 +3550,7 @@
 							aria-pressed={viewerRsvpForActive === 'maybe'}
 							aria-label={rsvpStatusLabel('maybe')}
 							onclick={handsFocus(() => rsvp('maybe'), LOADED)}
-							aria-disabled={busy}
+							aria-disabled={busy || eventGone}
 						>
 							<span class="material-symbols" aria-hidden="true">help_outline</span>
 							<span class="rsvp-label">{rsvpStatusLabel('maybe')}</span>
@@ -2823,7 +3563,7 @@
 							aria-pressed={viewerRsvpForActive === 'declined'}
 							aria-label={m('clubEvent.cantMakeIt')}
 							onclick={handsFocus(() => rsvp('declined'), LOADED)}
-							aria-disabled={busy}
+							aria-disabled={busy || eventGone}
 						>
 							<span class="material-symbols" aria-hidden="true">close</span>
 							<span class="rsvp-label">{m('clubEvent.cantMakeIt')}</span>
@@ -2831,7 +3571,7 @@
 						</button>
 					</div>
 				{/if}
-				{#if !isPast && !activeException && cancellationsKnown}
+				{#if !isPast && !activeException && cancellationsKnown && !eventGone}
 					<button
 						type="button"
 						class="btn btn-secondary add-to-calendar"
@@ -2860,7 +3600,8 @@
 						<button
 							type="button"
 							class="btn-ghost"
-							onclick={() => (showEditEvent = true)}
+							onclick={() => (eventGone ? undefined : (showEditEvent = true))}
+							aria-disabled={eventGone}
 							data-testid="edit-event"
 						>
 							<span class="material-symbols" aria-hidden="true">edit</span>
@@ -2873,7 +3614,8 @@
 						<button
 							type="button"
 							class="btn-ghost danger"
-							onclick={() => (showCancelInstance = true)}
+							onclick={() => (eventGone ? undefined : (showCancelInstance = true))}
+							aria-disabled={eventGone}
 							data-testid="cancel-occurrence"
 						>
 							<span class="material-symbols" aria-hidden="true">event_busy</span>
@@ -2886,7 +3628,8 @@
 						<button
 							type="button"
 							class="btn-ghost danger"
-							onclick={() => (showCancelSeries = true)}
+							onclick={() => (eventGone ? undefined : (showCancelSeries = true))}
+							aria-disabled={eventGone}
 							data-testid="cancel-series"
 						>
 							<span class="material-symbols" aria-hidden="true">event_repeat</span>
@@ -2900,6 +3643,7 @@
 							type="button"
 							class="btn-ghost danger"
 							onclick={handleDeleteEvent}
+							aria-disabled={eventGone}
 							aria-label={m('clubEvent.deleteEvent')}
 						>
 							<span class="material-symbols" aria-hidden="true">delete</span>
@@ -2967,18 +3711,18 @@
 					{#each occurrenceRefunds as row (row.instanceStart)}
 						<li
 							class="occurrence-refunds"
-							class:owed={row.state.owed > 0}
-							role={row.state.owed > 0 ? 'alert' : 'status'}
+							data-refunds={row.instanceStart}
+							class:owed={row.state.owed + row.state.dropped > 0}
+							role={row.state.owed + row.state.dropped > 0 ? 'alert' : 'status'}
 						>
 							<span class="cancelled-date">
-								{new Date(row.instanceStart).toLocaleDateString(activeFormatLocale(), {
-									weekday: 'short',
-									month: 'short',
-									day: 'numeric'
-								})}
+								{refundDateLabel(row.instanceStart)}
 							</span>
 							{#if row.state.owed > 0}
 								<p>{m('clubEvent.occurrenceRefundsOwed', { n: row.state.owed })}</p>
+							{/if}
+							{#if row.state.second > 0}
+								<p>{m('clubEvent.occurrenceRefundsSecond', { n: row.state.second })}</p>
 							{/if}
 							{#if row.state.inFlight > 0}
 								<p>{m('clubEvent.occurrenceRefundsInFlight', { n: row.state.inFlight })}</p>
@@ -2986,17 +3730,24 @@
 							{#if row.state.returned > 0}
 								<p>{m('clubEvent.occurrenceRefundsReturned', { n: row.state.returned })}</p>
 							{/if}
+							{#if row.state.dropped > 0}
+								<p>{m('clubEvent.occurrenceRefundsDropped', { n: row.state.dropped })}</p>
+							{/if}
+							{#if row.state.settled > 0}
+								<p>{m('clubEvent.occurrenceRefundsSettled', { n: row.state.settled })}</p>
+							{/if}
 							{#if row.state.done > 0}
 								<p>{m('clubEvent.occurrenceRefundsDone', { n: row.state.done })}</p>
 							{/if}
-							{#if row.state.owed > 0 && !row.cancelled}
+							{#if row.state.second > 0 || (row.state.owed > 0 && !row.cancelled)}
 								<p>{m('clubEvent.occurrenceRefundsAuto')}</p>
-							{:else if row.state.owed > 0}
+							{/if}
+							{#if canRefundNow(row)}
 								<button
 									type="button"
 									class="btn btn-outline btn-sm"
-									onclick={() => retryOccurrenceRefunds(row.instanceStart)}
-									aria-disabled={retryingRefundsFor !== null}
+									onclick={handsFocus(() => pressRefundNow(row), [`[data-refunds="${row.instanceStart}"]`, ...LOADED])}
+									aria-disabled={retryingRefundsFor !== null || eventGone}
 									data-testid="occurrence-refunds-retry"
 								>
 									{retryingRefundsFor === row.instanceStart
@@ -3029,8 +3780,8 @@
 							<button
 								type="button"
 								class="btn-ghost"
-								onclick={() => reinstateInstance(row.iso)}
-								disabled={busy}
+								onclick={handsFocusToNext(() => reinstateInstance(row.iso), '[data-testid="cancelled-occurrences"] button', LOADED)}
+								aria-disabled={busy || eventGone}
 							>
 								<span class="material-symbols" aria-hidden="true">event_available</span>
 								{m('clubEvent.reinstateOccurrence')}
@@ -3050,9 +3801,9 @@
 						bind:value={draftPost}
 						placeholder={m('clubEvent.postUpdatePlaceholder')}
 						rows="3"
-						maxlength={lengthLimit('club_posts.body')}
+						{@attach charLimit(lengthLimit('club_posts.body'), () => draftPost)}
 					></textarea>
-					<button class="btn btn-secondary" type="submit" disabled={!draftPost.trim() || busy} data-testid="event-post-submit">
+					<button class="btn btn-secondary" type="submit" aria-disabled={busy || !draftPost.trim() || eventGone} data-testid="event-post-submit">
 						{m('clubEvent.postUpdateButton')}
 					</button>
 				</form>
@@ -3080,7 +3831,15 @@
 		{/if}
 
 		{#if isAthletic}
-		{#if raceMode !== 'host_go' && activeInstance}
+		{#if raceStale && raceKnown && (raceSession || isRaceDirector || raceMode !== 'host_go')}
+			<div class="error-banner" role="alert" data-testid="race-stale">
+				<span class="material-symbols" aria-hidden="true">error</span>
+				<div>{m('clubEvent.instanceLoadError')}</div>
+			</div>
+		{/if}
+		{#if !raceKnown}
+			<!-- Not read for this date; the banner at the top says so. -->
+		{:else if raceMode !== 'host_go' && activeInstance}
 			<RaceStartModePanel
 				eventId={event.id}
 				instanceStart={activeInstance}
@@ -3092,7 +3851,7 @@
 				calledOff={activeException !== null || !cancellationsKnown}
 				courseCount={courses.length}
 				courseChosen={!!courseChoice}
-				busy={raceBusy || busy}
+				busy={raceBusy || busy || eventGone}
 				onsession={(row) => {
 					raceSession = row;
 					broadcastRaceStateChanged();
@@ -3105,7 +3864,7 @@
 		{:else if isRaceDirector}
 			<section class="card race-panel">
 				<div class="results-head">
-					<h3>{m('clubEvent.raceControlTitle')}</h3>
+					<h3 id="race-control-title">{m('clubEvent.raceControlTitle')}</h3>
 					<a class="btn-link" href={`/live/event/${event.id}/${encodeURIComponent(activeInstance ?? '')}`} target="_blank" rel="noopener">
 						{m('clubEvent.spectatorView')}
 						<span class="material-symbols external-mark" aria-hidden="true">arrow_outward</span>
@@ -3119,23 +3878,25 @@
 							? m('clubEvent.racePreviousCancelled')
 							: m('clubEvent.raceArmHint')}
 					</p>
+					{#if raceSession?.status !== 'finished'}
 					<label class="auto-approve">
 						<input type="checkbox" bind:checked={autoApproveOnArm} />
 						<span>{m('clubEvent.autoApproveResults')}</span>
 					</label>
-					<button type="button" class="btn {racePrimary === 'arm' ? 'btn-primary' : 'btn-secondary'} btn-sm" onclick={() => handleArm()} disabled={raceBusy} data-testid="race-arm">
+					<button type="button" class="btn {racePrimary === 'arm' ? 'btn-primary' : 'btn-secondary'} btn-sm" onclick={handsFocus(() => handleArm(), RACE_PANEL)} aria-disabled={raceBusy || eventGone} data-testid="race-arm">
 						{m('clubEvent.armRace')}
 					</button>
+					{/if}
 				{:else if raceSession.status === 'armed'}
 					<p class="race-state armed">
 						<span class="dot armed-dot"></span>
 						<strong>{m('clubEvent.armedLabel')}</strong> {m('clubEvent.armedHint')}
 					</p>
 					<div class="race-actions">
-						<button type="button" class="btn {racePrimary === 'go' ? 'btn-primary' : 'btn-outline'} btn-sm race-go" onclick={handleStart} disabled={raceBusy} data-testid="race-go">
+						<button type="button" class="btn {racePrimary === 'go' ? 'btn-primary' : 'btn-outline'} btn-sm race-go" onclick={handsFocus(handleStart, RACE_PANEL)} aria-disabled={raceBusy || eventGone} data-testid="race-go">
 							{m('clubEvent.go')}
 						</button>
-						<button type="button" class="btn-link" onclick={() => handleEnd('cancelled')} disabled={raceBusy}>
+						<button type="button" class="btn-link" onclick={() => handleEnd('cancelled')} aria-disabled={raceBusy || eventGone}>
 							{m('clubEvent.cancel')}
 						</button>
 					</div>
@@ -3145,7 +3906,7 @@
 						<strong>{m('clubEvent.runningLabel')}</strong> {m('clubEvent.runningElapsed', { time: formatDuration(raceElapsedS) })}
 					</p>
 					<div class="race-actions">
-						<button type="button" class="btn btn-danger" onclick={() => handleEnd('finished')} disabled={raceBusy}>
+						<button type="button" class="btn btn-danger" onclick={() => handleEnd('finished')} aria-disabled={raceBusy || eventGone}>
 							{m('clubEvent.endRace')}
 						</button>
 					</div>
@@ -3162,7 +3923,7 @@
 		{/if}
 
 		{#if isRaceDirector}
-			<CheckpointManager eventId={event.id} />
+			<CheckpointManager eventId={event.id} held={eventGone} />
 			<section class="card checkpoint-board-link">
 				<div class="results-head">
 					<div>
@@ -3172,6 +3933,7 @@
 					<a
 						class="btn btn-outline btn-sm"
 						href={`/clubs/${slug}/events/${event.id}/board?instance=${encodeURIComponent(activeInstance ?? event.starts_at)}`}
+						aria-disabled={eventGone || undefined}
 						data-testid="open-board"
 					>
 						{m('checkpoint.boardOpen')}
@@ -3185,41 +3947,76 @@
 				<h3 id="event-results-title">{m('clubEvent.resultsTitle', { n: results.length })}</h3>
 				<div class="results-actions">
 					{#if isEventOrganiser}
-						<button type="button" class="btn-link" onclick={openImport} id="event-import-results">{m('clubEvent.importResultsCsv')}</button>
+						<button type="button" class="btn-link" onclick={openImport} aria-disabled={eventGone} id="event-import-results">{m('clubEvent.importResultsCsv')}</button>
 						{#if results.length > 0}
 							<button type="button" class="btn-link" onclick={exportResultsCsv}>{m('clubEvent.downloadResultsCsv')}</button>
 						{/if}
 					{/if}
 					{#if myUserId}
 						{#if hasMyResult}
-							<button type="button" class="btn-link" onclick={() => (showRemoveResultConfirm = true)} disabled={submitting}>{m('clubEvent.removeMine')}</button>
+							<button type="button" class="btn-link" onclick={handsFocus(askRemoveResult, MY_RESULT)} aria-disabled={eventGone}>{m('clubEvent.removeMine')}</button>
 						{:else}
-							<button type="button" class="btn btn-outline btn-sm" onclick={openResultPicker} disabled={submitting} data-testid="event-submit-my-time">
+							<button type="button" class="btn btn-outline btn-sm" onclick={openResultPicker} aria-disabled={submitting || eventGone} data-testid="event-submit-my-time">
 								{submitting ? m('clubEvent.submitting') : m('clubEvent.submitMyTime')}
 							</button>
 						{/if}
 					{/if}
 				</div>
 			</div>
+			{#if resultsStale || resultsPollEnded}
+				<div class="results-stale" role={resultsStale ? 'alert' : 'status'} data-testid="event-results-stale">
+					<span
+						>{!resultsPollEnded
+							? m('clubEvent.resultsLoadFailed')
+							: resultsStale
+								? m('common.sentencePair', {
+										first: withoutFinalStop(m('clubEvent.resultsLoadFailed')),
+										second: m('clubEvent.resultsCheckEnded')
+									})
+								: m('clubEvent.resultsCheckEnded')}</span
+					>
+					<button type="button" class="btn-link" onclick={handsFocus(checkResultsAgain, ['[data-testid="event-results-stale"] button', '#event-results-title'])}>{m('clubEvent.retry')}</button>
+				</div>
+			{/if}
 			{#if results.length === 0}
-				<p class="muted">{resultsFailed ? m('clubEvent.resultsLoadFailed') : m('clubEvent.noResultsYet')}</p>
+				{#if !resultsStale}
+					<p class="muted">{resultsFailed ? m('clubEvent.resultsLoadFailed') : m('clubEvent.noResultsYet')}</p>
+				{/if}
 			{:else}
-				{#each resultBoards as board (board.course?.id ?? 'none')}
+				<LongList
+					groups={resultBoards}
+					label={m('clubEvent.resultsTitle', { n: results.length })}
+					searchLabel={m('socialPeople.searchAriaLabel')}
+					keyOf={rowKey}
+					textOf={resultName}
+					isPinned={keepsRow}
+					testid="event-results"
+				>
+				{#snippet group(board, rows, tools)}
 				{#if resultBoards.length > 1}
 					<h4 class="course-board-title" data-testid="course-board-title">
 						{board.course ? courseLabel(board.course) : m('clubEvent.noCourseBoard')}
 					</h4>
 				{/if}
-				{#if board.results.length === 0}
+				{#if board.items.length === 0}
 					<p class="muted">{m('clubEvent.noCourseResultsYet')}</p>
 				{:else}
 				<ol class="results" data-testid="course-board">
-					{#each board.results as r (rowKey(r))}
-						<li class="result" data-result={r.id} class:me={r.user_id !== null && r.user_id === myUserId} class:pending={!r.organiser_approved}>
+					{#each rows as { item: r, index, held } (rowKey(r))}
+						<li
+							class="result"
+							data-result={r.id}
+							class:me={r.user_id !== null && r.user_id === myUserId}
+							class:pending={!r.organiser_approved}
+							class:held
+							use:tools.track={rowKey(r)}
+							aria-posinset={index + 1}
+							aria-setsize={board.items.length}
+						>
 							<span class="rank">{r.organiser_approved ? (r.rank ?? '—') : '…'}</span>
 							<Avatar url={r.avatar_url} name={r.display_name} size="2rem" font="0.85rem" bg="seed" seedHue={hashHue(rowKey(r))} />
 							<div class="res-info">
-								<strong>{r.display_name ?? m('clubEvent.runnerFallback')}</strong>
+								<strong>{resultName(r)}</strong>
 								{#if r.user_id !== null && r.user_id === myUserId}<span class="you">{m('clubEvent.youTag')}</span>{/if}
 								{#if !r.organiser_approved}<span class="pending-tag">{m('clubEvent.pendingTag')}</span>{/if}
 								{#if r.finisher_status !== 'finished'}
@@ -3243,26 +4040,26 @@
 									type="button"
 									class="btn-link cert"
 									title={m('clubEvent.downloadCertificate')}
-									disabled={certBusy === rowKey(r)}
+									aria-disabled={certBusy !== null}
 									onclick={() => downloadCertificate(r)}
 								>
 									{certBusy === rowKey(r) ? '…' : m('clubEvent.certificate')}
 								</button>
 							{/if}
 							{#if isRaceDirector && r.user_id !== null && !r.organiser_approved}
-								<button type="button" class="btn-link approve" aria-disabled={resultActionBusy !== null} onclick={handsFocus(() => handleApprove(r.user_id!, true), resultRow(r.id))}>{m('clubEvent.approve')}</button>
+								<button type="button" class="btn-link approve" aria-disabled={resultActionBusy !== null || eventGone} onclick={handsFocus(() => handleApprove(r.id, r.user_id!, true), resultRow(r.id))}>{m('clubEvent.approve')}</button>
 							{:else if isRaceDirector && r.user_id !== null && r.organiser_approved && r.user_id !== myUserId}
-								<button type="button" class="btn-link reject" aria-disabled={resultActionBusy !== null} onclick={handsFocus(() => handleApprove(r.user_id!, false), resultRow(r.id))}>{m('clubEvent.unverify')}</button>
+								<button type="button" class="btn-link reject" aria-disabled={resultActionBusy !== null || eventGone} onclick={handsFocus(() => handleApprove(r.id, r.user_id!, false), resultRow(r.id))}>{m('clubEvent.unverify')}</button>
 							{:else if isRaceDirector && r.user_id === null && !r.organiser_approved}
-								<button type="button" class="btn-link approve" aria-disabled={resultActionBusy !== null} onclick={handsFocus(() => handleApproveById(r.id, true), resultRow(r.id))}>{m('clubEvent.approve')}</button>
+								<button type="button" class="btn-link approve" aria-disabled={resultActionBusy !== null || eventGone} onclick={handsFocus(() => handleApproveById(r.id, true), resultRow(r.id))}>{m('clubEvent.approve')}</button>
 							{:else if isRaceDirector && r.user_id === null && r.organiser_approved}
-								<button type="button" class="btn-link reject" aria-disabled={resultActionBusy !== null} onclick={handsFocus(() => handleApproveById(r.id, false), resultRow(r.id))}>{m('clubEvent.unverify')}</button>
+								<button type="button" class="btn-link reject" aria-disabled={resultActionBusy !== null || eventGone} onclick={handsFocus(() => handleApproveById(r.id, false), resultRow(r.id))}>{m('clubEvent.unverify')}</button>
 							{/if}
 							{#if isRaceDirector || (isEventOrganiser && r.user_id === null)}
 								<button
 									type="button"
 									class="btn-link edit-result"
-									disabled={editBusy}
+									aria-disabled={editBusy || eventGone}
 									onclick={() => openEditResult(r)}
 									data-testid="edit-result"
 								>{m('clubEvent.editResult')}</button>
@@ -3271,14 +4068,15 @@
 								{#if myClaims.get(r.id) === 'pending'}
 									<span class="claim-pending">{m('clubEvent.claimPending')}</span>
 								{:else}
-									<button type="button" class="btn-link claim" aria-disabled={resultActionBusy !== null} onclick={handsFocus(() => claimResult(r.id), resultRow(r.id))}>{m('clubEvent.thisIsMe')}</button>
+									<button type="button" class="btn-link claim" aria-disabled={resultActionBusy !== null || eventGone} onclick={handsFocus(() => claimResult(r.id), resultRow(r.id))}>{m('clubEvent.thisIsMe')}</button>
 								{/if}
 							{/if}
 						</li>
 					{/each}
 				</ol>
 				{/if}
-				{/each}
+				{/snippet}
+				</LongList>
 			{/if}
 
 			{#if editingResult}
@@ -3307,10 +4105,10 @@
 					</div>
 					{#if editError}<p class="course-error" role="alert">{editError}</p>{/if}
 					<div class="picker-actions">
-						<button type="button" class="btn btn-secondary btn-sm" onclick={saveEditResult} disabled={editBusy} data-testid="edit-result-save">
+						<button type="button" class="btn btn-secondary btn-sm" onclick={handsFocus(saveEditResult, [`[data-result="${editingResult.id}"] .edit-result`, '#event-results-title'])} aria-disabled={editBusy || eventGone} data-testid="edit-result-save">
 							{editBusy ? m('clubEvent.submitting') : m('clubEvent.editResultSave')}
 						</button>
-						<button type="button" class="btn-link" onclick={handsFocus(() => (editingResult = null), `[data-result="${editingResult.id}"] .edit-result`)} disabled={editBusy}>{m('clubEvent.cancel')}</button>
+						<button type="button" class="btn-link" onclick={handsFocus(closeEditResult, `[data-result="${editingResult.id}"] .edit-result`)} disabled={editBusy}>{m('clubEvent.cancel')}</button>
 					</div>
 				</div>
 			{/if}
@@ -3326,8 +4124,8 @@
 									<strong>{c.claimant_name ?? m('clubEvent.runnerFallback')}</strong> {m('clubEvent.claimsBib', { bib: c.bib ?? '—' })}
 									{#if c.finisher_name}<span class="muted">({c.finisher_name})</span>{/if}
 								</span>
-								<button type="button" class="btn-link approve" aria-disabled={resultActionBusy !== null} onclick={handsFocusToNext(() => decideClaim(c.id, true), '.claims-queue .approve', '#event-results-title')}>{m('clubEvent.approve')}</button>
-								<button type="button" class="btn-link reject" aria-disabled={resultActionBusy !== null} onclick={handsFocusToNext(() => decideClaim(c.id, false), '.claims-queue .reject', '#event-results-title')}>{m('clubEvent.reject')}</button>
+								<button type="button" class="btn-link approve" aria-disabled={resultActionBusy !== null || eventGone} onclick={handsFocusToNext(() => decideClaim(c.id, true), '.claims-queue .approve', '#event-results-title')}>{m('clubEvent.approve')}</button>
+								<button type="button" class="btn-link reject" aria-disabled={resultActionBusy !== null || eventGone} onclick={handsFocusToNext(() => decideClaim(c.id, false), '.claims-queue .reject', '#event-results-title')}>{m('clubEvent.reject')}</button>
 							</li>
 						{/each}
 					</ul>
@@ -3337,7 +4135,12 @@
 			{#if showResultPicker}
 				<div class="picker">
 					<h4>{m('clubEvent.attachRun')}</h4>
-					{#if runOptions.length === 0}
+					{#if runOptionsError !== null}
+						<p class="error" role="alert" data-testid="event-run-options-error">
+							{m('clubEvent.photoRunsLoadFailed', { error: runOptionsError })}
+						</p>
+						<button type="button" class="btn-link" onclick={handsFocus(openResultPicker, ['[data-testid="event-run-options-error"] + button', '.picker .run-option', '[data-testid="event-submit-my-time"]'])}>{m('clubEvent.retry')}</button>
+					{:else if runOptions.length === 0}
 						<p class="muted">{m('clubEvent.noRecentRuns')}</p>
 					{:else}
 						<ul class="run-options">
@@ -3346,8 +4149,8 @@
 									<button
 										type="button"
 										class="run-option"
-										onclick={() => pickRunAsResult(run)}
-										disabled={submitting}
+										onclick={handsFocus(() => pickRunAsResult(run), MY_RESULT)}
+										aria-disabled={submitting || eventGone}
 									>
 										<span class="run-date">{formatRunDate(run.started_at)}</span>
 										<span class="run-dist">{formatDistance(run.distance_m)}</span>
@@ -3359,9 +4162,9 @@
 						</ul>
 					{/if}
 					<div class="picker-actions">
-						<button type="button" class="btn-link" onclick={() => recordNonFinish('dnf')} disabled={submitting}>{m('clubEvent.recordDnf')}</button>
-						<button type="button" class="btn-link" onclick={() => recordNonFinish('dns')} disabled={submitting}>{m('clubEvent.recordDns')}</button>
-						<button type="button" class="btn-link" onclick={() => (showResultPicker = false)}>{m('clubEvent.cancel')}</button>
+						<button type="button" class="btn-link" onclick={handsFocus(() => recordNonFinish('dnf'), MY_RESULT)} aria-disabled={submitting || eventGone}>{m('clubEvent.recordDnf')}</button>
+						<button type="button" class="btn-link" onclick={handsFocus(() => recordNonFinish('dns'), MY_RESULT)} aria-disabled={submitting || eventGone}>{m('clubEvent.recordDns')}</button>
+						<button type="button" class="btn-link" onclick={handsFocus(() => (showResultPicker = false), '[data-testid="event-submit-my-time"]')}>{m('clubEvent.cancel')}</button>
 					</div>
 				</div>
 			{/if}
@@ -3405,9 +4208,9 @@
 						<button
 							type="button"
 							class="btn btn-secondary btn-sm"
-							onclick={confirmImport}
+							onclick={handsFocus(confirmImport, '#event-import-results')}
 							data-testid="import-results-confirm"
-							disabled={importBusy || importPreview.length === 0}
+							aria-disabled={importBusy || importPreview.length === 0 || eventGone}
 						>
 							{importBusy
 								? m('clubEvent.importing')
@@ -3443,25 +4246,14 @@
 				<div class="results-head">
 					<h3>{m('clubEvent.gymRoutineTitle')}</h3>
 					{#if isEventOrganiser}
-						<button type="button" class="btn-link" onclick={openRoutineAttach}>
+						<button type="button" class="btn-link" onclick={openRoutineAttach} aria-disabled={eventGone}>
 							{m('clubEvent.gymRoutineAttach')}
 						</button>
 					{/if}
 				</div>
 				{#if gymRoutine}
 					<p class="session-plan-name">{gymRoutine.routine.title}</p>
-					<ol class="session-steps">
-						{#each gymRoutine.exercises as ex (ex.id)}
-							<li>
-								<span>{ex.exercise_name}</span>
-								<span class="muted session-cue">
-									{m('clubEvent.gymRoutineSets', {
-										n: ex.sets.length
-									})}
-								</span>
-							</li>
-						{/each}
-					</ol>
+					<ClassRoutineSteps exercises={gymRoutine.exercises} />
 				{:else}
 					<p class="muted">{m('clubEvent.gymRoutineNone')}</p>
 				{/if}
@@ -3473,7 +4265,7 @@
 				<div class="results-head">
 					<h3>{m('session.sequence')}</h3>
 					{#if isEventOrganiser}
-						<button type="button" class="btn-link" onclick={openAttach}>
+						<button type="button" class="btn-link" onclick={openAttach} aria-disabled={eventGone}>
 							{m('session.attachToEvent')}
 						</button>
 					{/if}
@@ -3512,7 +4304,7 @@
 							type="button"
 							class="btn-link photo-add"
 							onclick={openHostPhotoFlow}
-							disabled={photoUploading}
+							aria-disabled={photoUploading || eventGone}
 							data-testid="event-photo-add-host"
 						>
 							{photoUploading ? m('clubEvent.uploading') : m('clubEvent.addOccurrencePhoto')}
@@ -3523,7 +4315,7 @@
 							type="button"
 							class="btn-link photo-add"
 							onclick={openPhotoFlow}
-							disabled={photoUploading}
+							aria-disabled={photoUploading || eventGone}
 							data-testid="event-photo-add-run"
 						>
 							{photoUploading
@@ -3562,7 +4354,7 @@
 									<button
 										type="button"
 										class="run-option"
-										onclick={() => pickRunForPhoto(run.id)}
+										onclick={handsFocus(() => pickRunForPhoto(run.id), '[data-testid="event-photo-add-run"]')}
 									>
 										<span class="run-date">{formatRunDate(run.started_at)}</span>
 										<span class="run-dist">{formatDistance(run.distance_m)}</span>
@@ -3574,7 +4366,7 @@
 						</ul>
 					{/if}
 					<div class="picker-actions">
-						<button type="button" class="btn-link" onclick={() => (showPhotoRunPicker = false)}>{m('clubEvent.cancel')}</button>
+						<button type="button" class="btn-link" onclick={handsFocus(() => (showPhotoRunPicker = false), '[data-testid="event-photo-add-run"]')}>{m('clubEvent.cancel')}</button>
 					</div>
 				</div>
 			{/if}
@@ -3590,7 +4382,7 @@
 			{:else}
 				<div class="photo-gallery">
 					{#each eventPhotos as p (p.id)}
-						<figure class="photo-tile" class:hidden-photo={!!p.hidden_at} data-testid="event-photo-tile">
+						<figure class="photo-tile" class:hidden-photo={!!p.hidden_at} data-photo={p.id} data-testid="event-photo-tile">
 							<img src={p.thumbUrl ?? p.url} alt={p.caption ?? m('clubEvent.eventPhotoAlt')} loading="lazy" />
 							<figcaption>
 								{#if p.hidden_at}<span class="hidden-badge">{m('clubEvent.photoHiddenBadge')}</span>{/if}
@@ -3602,14 +4394,15 @@
 											<button
 												type="button"
 												class="btn-link"
-												onclick={() => restoreEventPhoto(p)}
-												disabled={photoBusyId === p.id}
+												onclick={handsFocus(() => restoreEventPhoto(p), `[data-photo="${p.id}"] button`)}
+												aria-disabled={photoBusyId === p.id || eventGone}
 											>{m('clubEvent.photoRestore')}</button>
 										{:else if photoSteward}
 											<button
 												type="button"
 												class="btn-link"
-												onclick={() => hideEventPhoto(p)}
+												onclick={handsFocus(() => hideEventPhoto(p), `[data-photo="${p.id}"] button`)}
+												aria-disabled={eventGone}
 												aria-label={m('clubEvent.photoHideLabel', { name: p.uploader_name ?? m('clubEvent.runnerFallback') })}
 											>{m('clubEvent.photoHide')}</button>
 										{/if}
@@ -3617,7 +4410,8 @@
 											<button
 												type="button"
 												class="btn-link danger"
-												onclick={() => deleteMyEventPhoto(p)}
+												onclick={handsFocusToNext(() => deleteMyEventPhoto(p), '.photo-tile .danger', '#event-photos-title')}
+												aria-disabled={eventGone}
 											>{m('clubEvent.photoDelete')}</button>
 										{/if}
 									</span>
@@ -3638,7 +4432,7 @@
 			/>
 		{/if}
 
-		<FundraiserSection eventId={event.id} isOwner={isEventOrganiser} />
+		<FundraiserSection eventId={event.id} isOwner={isEventOrganiser} held={eventGone} />
 
 		<section class="card">
 			<h3>{m('clubEvent.attendeesTitle', { n: attendeeTotal })}</h3>
@@ -3674,7 +4468,7 @@
 										class="att-btn attended"
 										class:active={a.attendance === 'attended'}
 										aria-pressed={a.attendance === 'attended'}
-										disabled={markingAttendance !== null}
+										aria-disabled={markingAttendance !== null || eventGone}
 										title={m('clubEvent.markAttended')}
 										onclick={() => setAttendance(a.user_id, a.attendance, 'attended')}
 									>
@@ -3686,7 +4480,7 @@
 										class="att-btn no-show"
 										class:active={a.attendance === 'no_show'}
 										aria-pressed={a.attendance === 'no_show'}
-										disabled={markingAttendance !== null}
+										aria-disabled={markingAttendance !== null || eventGone}
 										title={m('clubEvent.markNoShow')}
 										onclick={() => setAttendance(a.user_id, a.attendance, 'no_show')}
 									>
@@ -3717,6 +4511,7 @@
 	open={preflightIssues !== null}
 	title={m('courseLines.preflightTitle')}
 	onclose={() => (preflightIssues = null)}
+	returnFocus={RACE_PANEL}
 	data-testid="race-preflight-dialog"
 >
 	{#if preflightIssues}
@@ -3740,7 +4535,7 @@
 				{m('common.cancel')}
 			</button>
 			{#if !blocked}
-				<button type="button" class="btn btn-primary" onclick={() => handleArm(true)} disabled={raceBusy} data-testid="race-preflight-arm">
+				<button type="button" class="btn btn-primary" onclick={() => handleArm(true)} aria-disabled={raceBusy} data-testid="race-preflight-arm">
 					{m('courseLines.armAnyway')}
 				</button>
 			{/if}
@@ -3759,6 +4554,7 @@
 	confirmLabel={showEndRaceConfirm === 'cancelled' ? m('clubEvent.cancelRaceTitle') : m('clubEvent.endRaceTitle')}
 	onconfirm={confirmEndRace}
 	oncancel={() => showEndRaceConfirm = null}
+	returnFocus={RACE_PANEL}
 	danger
 />
 
@@ -3769,7 +4565,22 @@
 	confirmLabel={m('clubEvent.removeResultConfirm')}
 	onconfirm={removeMyResult}
 	oncancel={() => (showRemoveResultConfirm = false)}
+	returnFocus={['[data-testid="event-submit-my-time"]', '#event-results-title']}
 	danger
+/>
+
+<ConfirmDialog
+	open={refundToConfirm !== null}
+	title={refundToConfirm
+		? m('clubEvent.refundNowConfirmTitle', { n: refundToConfirm.n, date: refundDateLabel(refundToConfirm.instanceStart) })
+		: ''}
+	message={m('clubEvent.refundNowConfirmBody')}
+	confirmLabel={m('clubEvent.occurrenceRefundsRetry')}
+	onconfirm={confirmRefundNow}
+	oncancel={() => (refundToConfirm = null)}
+	returnFocus={['[data-testid="occurrence-refunds"]', ...LOADED]}
+	danger
+	data-testid="refund-now-dialog"
 />
 
 <ConfirmDialog
@@ -3779,8 +4590,22 @@
 	confirmLabel={m('clubEvent.leaveWaitlist')}
 	onconfirm={confirmLeaveWaitlist}
 	oncancel={() => (showLeaveWaitlist = false)}
+	returnFocus={REGISTRATION}
 	danger
 	data-testid="leave-waitlist-dialog"
+/>
+
+<ConfirmDialog
+	open={showGiveUpPlace}
+	title={m('clubEvent.giveUpPlaceTitle')}
+	message={m('clubEvent.giveUpPlaceMessage')}
+	confirmLabel={m('clubEvent.giveUpPlaceConfirm')}
+	cancelLabel={m('clubEvent.keepRegistration')}
+	onconfirm={confirmGiveUpPlace}
+	oncancel={() => (showGiveUpPlace = false)}
+	returnFocus={REGISTRATION}
+	danger
+	data-testid="give-up-place-dialog"
 />
 
 <ConfirmDialog
@@ -3788,13 +4613,18 @@
 	title={m('clubEvent.cancelRegistrationTitle')}
 	message={myOrder?.status === 'pending'
 		? m('clubEvent.cancelRegistrationPending')
-		: cancelWouldRefund
-			? m('clubEvent.cancelRegistrationRefundable', { price: priceFormatted })
-			: m('clubEvent.cancelRegistrationNoRefund', { price: priceFormatted })}
+		: cancelWould === 'unknown'
+			? m('clubEvent.cancelPolicyUnknown')
+			: cancelWould === 'refund'
+				? myOrder?.status === 'paid'
+					? m('clubEvent.cancelRegistrationRefundable', { price: paidFormatted })
+					: m('clubEvent.cancelRegistrationRestRefundable')
+				: m('clubEvent.cancelRegistrationNoRefund', { price: paidFormatted })}
 	confirmLabel={m('clubEvent.cancelRegistrationConfirm')}
 	cancelLabel={m('clubEvent.keepRegistration')}
 	onconfirm={confirmCancelRegistration}
 	oncancel={() => (showCancelRegistration = false)}
+	returnFocus={REGISTRATION}
 	danger
 	data-testid="cancel-registration-dialog"
 />
@@ -3823,7 +4653,7 @@
 			existing={event}
 			onsaved={async () => {
 				showEditEvent = false;
-				await load();
+				await load({ inPlace: true });
 				showToast(m('clubEvent.eventUpdated'), 'success');
 			}}
 			oncancel={() => (showEditEvent = false)}
@@ -3845,6 +4675,7 @@
 	open={showCancelInstance}
 	title={event?.recurrence_freq ? m('clubEvent.cancelOccurrence') : m('clubEvent.cancelEvent')}
 	onclose={() => (showCancelInstance = false)}
+	returnFocus={LOADED}
 >
 	<div class="cancel-instance-form">
 		<p>
@@ -3862,7 +4693,7 @@
 			<textarea
 				bind:value={cancelReason}
 				rows="2"
-				maxlength="300"
+				{@attach charLimit(CANCEL_REASON_MAX, () => cancelReason)}
 				placeholder={m('clubEvent.cancelReasonPlaceholder')}
 			></textarea>
 		</label>
@@ -3879,7 +4710,7 @@
 				type="button"
 				class="btn btn-danger"
 				onclick={confirmCancelInstance}
-				disabled={busy}
+				aria-disabled={busy}
 			>
 				{busy
 					? m('clubEvent.cancelling')
@@ -3895,6 +4726,7 @@
 	open={showCancelSeries}
 	title={m('clubEvent.cancelSeries')}
 	onclose={() => (showCancelSeries = false)}
+	returnFocus={LOADED}
 >
 	<div class="cancel-instance-form">
 		<p>{m('clubEvent.cancelSeriesBody')}</p>
@@ -3906,7 +4738,7 @@
 			<textarea
 				bind:value={seriesCancelReason}
 				rows="2"
-				maxlength="300"
+				{@attach charLimit(CANCEL_REASON_MAX, () => seriesCancelReason)}
 				placeholder={m('clubEvent.cancelReasonPlaceholder')}
 			></textarea>
 		</label>
@@ -3923,7 +4755,7 @@
 				type="button"
 				class="btn btn-danger"
 				onclick={confirmCancelSeries}
-				disabled={busy}
+				aria-disabled={busy}
 			>
 				{busy ? m('clubEvent.cancelling') : m('clubEvent.cancelSeries')}
 			</button>
@@ -4021,6 +4853,10 @@
 	.external-mark {
 		font-size: inherit;
 		vertical-align: -0.125em;
+	}
+	.event-gone :global([aria-disabled='true']) {
+		opacity: 0.55;
+		cursor: not-allowed;
 	}
 	.session-plan-name {
 		display: inline-block;
@@ -4788,7 +5624,7 @@
 		border: 0;
 	}
 
-	.att-btn:disabled {
+	.att-btn[aria-disabled='true'] {
 		opacity: 0.5;
 		cursor: default;
 	}
@@ -5119,6 +5955,15 @@
 		gap: 0.4rem;
 		margin-top: var(--space-md);
 	}
+	.results-stale {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-xs) var(--space-md);
+		margin-bottom: var(--space-sm);
+		color: var(--color-text-secondary);
+	}
 	.results-actions {
 		display: flex;
 		flex-wrap: wrap;
@@ -5222,6 +6067,7 @@
 		font-size: 0.85rem;
 		margin: 0.4rem 0 0.6rem;
 	}
+	.result.held { border: 1px dashed var(--color-border); }
 	.result.pending { opacity: 0.7; }
 	.result.pending .rank { color: var(--color-text-tertiary); }
 	.pending-tag {

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { charLimit, refuseTooLong } from '#lib/util/char_limit.svelte.ts';
 	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { dbError } from '#lib/core/supabase_error.ts';
 	import { TEXT_LIMITS } from '#lib/core/text_limits.ts';
@@ -188,6 +189,7 @@
 	let direction = $state<1 | -1>(1);
 
 	function next() {
+		if (saving) return;
 		if (step < total) {
 			direction = 1;
 			step += 1;
@@ -195,6 +197,7 @@
 	}
 
 	function back() {
+		if (saving) return;
 		if (step > 1) {
 			direction = -1;
 			step -= 1;
@@ -254,6 +257,7 @@
 	// step stores no answer to unset (its one action is the browser
 	// permission prompt), so Continue is its only way on.
 	function skipStep() {
+		if (saving) return;
 		if (current === 'goal') {
 			primaryGoal = null;
 		} else if (current === 'about') {
@@ -364,6 +368,7 @@
 	/// optional demographics (with GDPR Art 9 consent), privacy
 	/// default. Stamps `onboarded_at` so the gate releases.
 	async function finishAndExit(dest: string = gateReturnTarget(page.url.searchParams)): Promise<void> {
+		if (refuseTooLong([displayName, TEXT_LIMITS.displayName])) return;
 		if (saving) return;
 		if (!(await ensureAuthUser())) {
 			// Same no-silent-bail contract as skipOnboarding (issue #227).
@@ -516,7 +521,7 @@
 			     before hydration attaches its handler: disabled until then, or
 			     the click is dropped. Not tied to `ready`, so a failed prefill
 			     still leaves this way out. -->
-			<button type="button" class="skip-all" onclick={skipOnboarding} disabled={saving || !hydrated}>
+			<button type="button" class="skip-all" onclick={skipOnboarding} disabled={!hydrated} aria-disabled={saving}>
 				{m('onboarding.skipOnboarding')}
 			</button>
 		</div>
@@ -538,7 +543,7 @@
 					<input
 						type="text"
 						bind:value={displayName}
-						maxlength={TEXT_LIMITS.displayName}
+						{@attach charLimit(TEXT_LIMITS.displayName, () => displayName)}
 						placeholder={m('onboarding.displayNamePlaceholder')}
 						aria-describedby="onboarding-name-hint"
 					/>
@@ -790,7 +795,7 @@
 								class="choice privacy-row"
 								data-testid="onboarding-import-{option.source}"
 								onclick={() => finishAndExit(option.href)}
-								disabled={saving}
+								aria-disabled={saving}
 							>
 								<span class="goal-glyph" aria-hidden="true"><span class="material-symbols">{src.icon}</span></span>
 								<span class="choice-text">
@@ -816,7 +821,7 @@
 						type="button"
 						class="btn btn-primary create-plan-cta"
 						onclick={() => finishAndExit(`/plans/new?type=training&goal=${primaryGoal}`)}
-						disabled={saving}
+						aria-disabled={saving}
 					>
 						<span class="material-symbols" aria-hidden="true">{GOAL_ICON[primaryGoal]}</span>
 						{saving ? m('onboarding.saving') : m('onboarding.createPlanCta')}
@@ -830,7 +835,7 @@
 		{#if ready}
 		<div class="nav-row">
 			{#if step > 1}
-				<button type="button" class="btn btn-outline nav-back" onclick={back} disabled={saving}>
+				<button type="button" class="btn btn-outline nav-back" onclick={back} aria-disabled={saving}>
 					<span class="material-symbols" aria-hidden="true">arrow_back</span>
 					{m('onboarding.back')}
 				</button>
@@ -842,7 +847,7 @@
 					<!-- Not disabled on an out-of-range weight the way Continue is:
 					     Skip discards the typed value, so it is the way out of that
 					     state rather than another way to carry it forward. -->
-					<button type="button" class="skip-step" onclick={skipStep} disabled={saving}>
+					<button type="button" class="skip-step" onclick={skipStep} aria-disabled={saving}>
 						{m('onboarding.skip')}
 					</button>
 				{/if}
@@ -851,7 +856,8 @@
 						type="button"
 						class="btn btn-primary nav-next"
 						onclick={next}
-						disabled={saving || (current === 'about' && weightOutOfRange)}
+						disabled={current === 'about' && weightOutOfRange}
+						aria-disabled={saving}
 					>
 						{current === 'import' ? m('onboarding.importSkip') : m('onboarding.continue')}
 						<span class="material-symbols" aria-hidden="true">arrow_forward</span>
@@ -861,7 +867,7 @@
 						type="button"
 						class="btn nav-next {primaryGoal ? 'btn-outline' : 'btn-primary'}"
 						onclick={() => finishAndExit()}
-						disabled={saving}
+						aria-disabled={saving}
 					>
 						{saving ? m('onboarding.saving') : m('onboarding.openDashboard')}
 					</button>
@@ -1021,7 +1027,7 @@
 		text-underline-offset: 0.2em;
 	}
 	.skip-all:hover { color: var(--color-text); }
-	.skip-all:disabled { opacity: 0.5; cursor: not-allowed; }
+	.skip-all:is(:disabled, [aria-disabled='true']) { opacity: 0.5; cursor: not-allowed; }
 
 	.step-count {
 		margin: var(--space-sm) 0 var(--space-lg);
@@ -1218,7 +1224,7 @@
 		color: var(--color-text-secondary);
 	}
 
-	.import-list .choice:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+	.import-list .choice[aria-disabled='true'] { opacity: 0.6; cursor: not-allowed; transform: none; }
 	@media (min-width: 32rem) {
 		.unit-tiles { flex-direction: row; }
 	}
@@ -1409,5 +1415,5 @@
 		padding: 0.5rem 0.5rem;
 	}
 	.skip-step:hover { color: var(--color-text); }
-	.skip-step:disabled { opacity: 0.5; cursor: not-allowed; }
+	.skip-step[aria-disabled='true'] { opacity: 0.5; cursor: not-allowed; }
 </style>

@@ -10,6 +10,7 @@
  * The limits mirror `submit_park_course_report`, which is the authority.
  */
 
+import { withinChars } from '../util/char_limit.ts';
 import type { MessageKey } from '../i18n/messages.ts';
 
 export const COURSE_REPORT_REASONS = [
@@ -47,7 +48,7 @@ export function courseReportEmailRequired(reason: CourseReportReason): boolean {
 export function courseReportEmailOk(raw: string, reason?: CourseReportReason): boolean {
 	const e = raw.trim();
 	if (e.length === 0) return !(reason && courseReportEmailRequired(reason));
-	return e.length <= COURSE_REPORT_EMAIL_MAX && EMAIL_SHAPE.test(e);
+	return withinChars(e, COURSE_REPORT_EMAIL_MAX) && EMAIL_SHAPE.test(e);
 }
 
 /**

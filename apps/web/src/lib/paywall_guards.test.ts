@@ -234,6 +234,6 @@ test('the race page offers "Tailor it with AI" only under the AI plan box gate',
 	// description once), so with either flag unset it must not render at all.
 	const page = read('src/routes/races/[id]/+page.svelte');
 	assert.match(page, /const showAiPlan = coachEnabled\(\) && aiPlanEnabled\(\);/);
-	assert.match(page, /if \(!showAiPlan \|\| !planRace \|\| !planHref\) return null;/);
+	assert.match(page, /if \(!showAiPlan \|\| !planRace \|\| !planHref \|\| effortRead === 'reading'\) return null;/);
 	assert.match(page, /\{#if aiHref\}\s*<a class="btn btn-outline" href=\{aiHref\} data-testid="race-detail-tailor-ai">/);
 });

@@ -11,6 +11,7 @@
 // keeps the manual generator working. It refreshes the JWT once on a 401,
 // mirroring CoachChat + route_describe_client.
 
+import { sessionAccessToken } from '../core/session';
 import { supabase } from '../core/supabase';
 import { AI_DISCLOSURE_ERROR } from '../core/ai_disclosure';
 import { payloadSha256Hex } from '../util/payload_hash';
@@ -79,7 +80,7 @@ export async function requestRouteConstraints(
 			body,
 		});
 
-	let token = (await supabase.auth.getSession()).data.session?.access_token;
+	let token = await sessionAccessToken();
 	if (!token) throw new RouteRequestError('not_authenticated');
 
 	let res = await post(token);

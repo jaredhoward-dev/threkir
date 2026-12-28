@@ -189,4 +189,26 @@ void main() {
     expect(weight(tester), '50.0');
     expect(api.reads, 0);
   });
+
+  testWidgets('restored workouts not sent yet do not stand for the account '
+      'signed in since', (tester) async {
+    await tester.runAsync(() async {
+      final dir = Directory.systemTemp.createTempSync('gym_older_lift_');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      store = LocalGymStore();
+      api = _Api();
+      await store.init(overrideDirectory: dir);
+      await store.restoreFromBackup([
+        {
+          'row': {'id': 'mine', 'started_at': '2026-06-01T00:00:00Z'},
+          'sets': <Map<String, dynamic>>[],
+        },
+      ], mark: store.accountMark());
+    });
+    await show(tester);
+    await tester.pump();
+    await tester.pump();
+    expect(api.reads, 1);
+    expect(weight(tester), '102.5');
+  });
 }

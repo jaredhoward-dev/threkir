@@ -334,4 +334,14 @@
 		white-space: pre-wrap;
 		line-height: 1.45;
 	}
+
+	@media (max-width: 15rem) {
+		.card {
+			padding: var(--space-md);
+		}
+		.lic-head a {
+			flex-basis: 100%;
+			white-space: normal;
+		}
+	}
 </style>

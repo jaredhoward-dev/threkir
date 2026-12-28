@@ -1,4 +1,10 @@
+<script lang="ts" module>
+	/// Every photo caption: a club's, a route's and a run's.
+	export const PHOTO_CAPTION_MAX = 280;
+</script>
+
 <script lang="ts">
+	import { charLimit } from '#lib/util/char_limit.svelte.ts';
 	import { untrack } from 'svelte';
 	import { handsFocusOnLeave } from '#lib/util/focus_handoff.ts';
 
@@ -52,7 +58,7 @@
 	<input
 		type="text"
 		bind:value
-		maxlength="280"
+		{@attach charLimit(PHOTO_CAPTION_MAX, () => value)}
 		readonly={saving}
 		{placeholder}
 		aria-label={ariaLabel}

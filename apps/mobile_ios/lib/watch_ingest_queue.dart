@@ -32,12 +32,49 @@ import 'watch_sent_routes.dart';
 /// later, so the account signed in at delivery says nothing about it
 /// (decisions § 3181). main.dart reports each sign-in via
 /// [setLastKnownOwner], and the queue keeps when each one began.
+///
+/// **A route link that has to wait.** A run whose route is not on the server
+/// yet lands without its link. It is not in `LocalRunStore`, so the link waits
+/// here instead: the payload's file is replaced by one that holds only the
+/// link, and [drain] makes it once the route is there (decisions § 3438).
 class WatchIngestQueue {
   /// Fires after a watch run reaches the server, through [drain] or the
   /// direct save `WatchIngest` falls back to.
   final RunUploadSignal landed = RunUploadSignal();
 
+  /// Whether a link to a route the server lacks can still be made later. Set by
+  /// `RouteLinkKeeper`, which knows the routes on this phone; null keeps the
+  /// link.
+  static Future<bool> Function(String routeId)? routeCanLand;
+
+  /// The runs being sent, and the route each one was left without.
+  static final Map<String, String?> _sending = {};
+
+  /// `ApiClient` landed [runId] without its link to [routeId].
+  static void noteRouteLeftOff(String runId, String routeId) {
+    if (_sending.containsKey(runId)) _sending[runId] = routeId;
+  }
+
+  /// Save [run], and return the route it was left without, if any.
+  static Future<String?> send(ApiClient api, cm.Run run,
+      {bool? isPublic}) async {
+    _sending[run.id] = null;
+    try {
+      await api.saveRun(run, isPublic: isPublic);
+      return _sending[run.id];
+    } finally {
+      _sending.remove(run.id);
+    }
+  }
+
   static const _uuid = Uuid();
+  static const _linkKey = 'route_link';
+
+  /// The payload's route when this phone had sent it to the watch, else null.
+  /// Settled as the run arrives: a sign-out empties the list of what was sent,
+  /// and the run may wait past one. Absent from a run with no route, and from
+  /// files written before the key.
+  static const _sentRouteKey = 'sent_route_id';
   static const _historyFilename = 'account_history.txt';
 
   /// What builds before the history kept: the last signed-in user alone.
@@ -223,6 +260,9 @@ class WatchIngestQueue {
   /// write that did not land. The one exception is a deleted account's run,
   /// which is dropped so the watch forgets it too (decisions § 3177).
   Future<bool> enqueue(Map<String, dynamic> payload, {String? owner}) async {
+    final route = payload['route_id'];
+    final wasSent = route is String &&
+        (await WatchSentRoutes.load()).contains(route.toLowerCase());
     final whose = _ownerOf(payload, owner);
     if (whose.erased) {
       debugPrint('WatchIngestQueue.enqueue: dropped a deleted account\'s run');
@@ -232,6 +272,10 @@ class WatchIngestQueue {
     final file = File('${_queueDir.path}/$filename');
     final envelope = <String, dynamic>{
       'intended_owner_user_id': ?whose.owner,
+      // The list is the signed-in account's, so a no while nobody or somebody
+      // else is signed in is not an answer: the upload asks again.
+      if (route != null && (wasSent || owner != null && owner == whose.owner))
+        _sentRouteKey: wasSent ? route.toLowerCase() : null,
       'payload': payload,
     };
     try {
@@ -308,6 +352,7 @@ class WatchIngestQueue {
         .toList();
 
     for (final file in files) {
+      if (api.userId != currentUserId) return;
       // Two failure classes, and they need opposite handling. A read/decode
       // failure is PERMANENT — the bytes will not improve, so retrying it on
       // every sign-in is a forever-loop that also reports a phantom queued run
@@ -321,13 +366,15 @@ class WatchIngestQueue {
         // (which carries `id`/`started_at`/...). Legacy files from
         // before the envelope shipped land in the bare branch and
         // drain unconditionally (untagged → adoption rule).
+        final link = raw[_linkKey] as Map<String, dynamic>?;
         final Map<String, dynamic> payload;
         final String? intendedOwner;
         if (raw['payload'] is Map) {
           intendedOwner = raw['intended_owner_user_id'] as String?;
           payload = Map<String, dynamic>.from(raw['payload'] as Map);
         } else {
-          intendedOwner = null;
+          intendedOwner =
+              link == null ? null : raw['intended_owner_user_id'] as String?;
           payload = raw;
         }
         if (intendedOwner != null && intendedOwner != currentUserId) {
@@ -337,17 +384,29 @@ class WatchIngestQueue {
           );
           continue;
         }
+        if (link != null) {
+          if (api.userId != currentUserId) return;
+          await _makeLink(api, file, link['run_id'] as String,
+              link['route_id'] as String);
+          continue;
+        }
         run = runFromWatchPayload(
           payload,
-          sentRouteIds: await WatchSentRoutes.load(),
+          sentRouteIds: raw['payload'] is Map && raw.containsKey(_sentRouteKey)
+              ? {?raw[_sentRouteKey] as String?}
+              : await WatchSentRoutes.load(),
         );
         isPublic = isPublicFromWatchPayload(payload);
       } catch (e) {
         _reject(file, e);
         continue;
       }
+      // The file was read since the check above, and saveRun writes to whoever
+      // is signed in when it is called.
+      if (api.userId != currentUserId) return;
+      final String? leftOff;
       try {
-        await api.saveRun(run, isPublic: isPublic);
+        leftOff = await send(api, run, isPublic: isPublic);
       } on TrackTooLargeException catch (e) {
         _reject(file, e);
         continue;
@@ -356,10 +415,78 @@ class WatchIngestQueue {
         continue; // transient — left on disk for the next trigger
       }
       landed.fire();
+      // When the link cannot be written the run stays as it is, to be sent
+      // again.
+      if (leftOff == null) {
+        await _done(file);
+      } else {
+        await _writeLink(file, run.id, leftOff, currentUserId);
+      }
+    }
+  }
+
+  Future<void> _done(File file) async {
+    try {
+      await file.delete();
+    } catch (e) {
+      debugPrint('WatchIngestQueue: could not delete drained file: $e');
+    }
+  }
+
+  /// Accounts erased since launch, whose link must not be written after their
+  /// files were removed.
+  final Set<String> _erasedOwners = {};
+
+  /// Keep the link of [owner]'s run [runId] to [routeId] until the route is on
+  /// the server. False when it is not on disk.
+  Future<bool> keepRouteLink(String runId, String routeId, String owner) =>
+      _writeLink(File('${_queueDir.path}/${_uuid.v4()}.json'), runId, routeId,
+          owner);
+
+  Future<bool> _writeLink(
+      File file, String runId, String routeId, String owner) async {
+    if (_erasedOwners.contains(owner)) {
+      // The run's own file may carry no owner, and so have outlived them.
+      if (file.existsSync()) await _done(file);
+      return true;
+    }
+    try {
+      await cm.writeStringAtomic(
+          file,
+          jsonEncode({
+            'intended_owner_user_id': owner,
+            _linkKey: {'run_id': runId, 'route_id': routeId},
+          }));
+    } catch (e) {
+      debugPrint('WatchIngestQueue: route link of $runId not kept: $e');
+      return false;
+    }
+    if (_erasedOwners.contains(owner)) await _done(file);
+    return true;
+  }
+
+  /// Never throws: what could not be made now stays for the next drain.
+  Future<void> _makeLink(
+      ApiClient api, File file, String runId, String routeId) async {
+    // Asked each time: the route can be given a new id while the link waits.
+    final now = WatchSentRoutes.currentRouteId?.call(routeId) ?? routeId;
+    Future<bool> waits() async => await routeCanLand?.call(now) ?? true;
+    try {
+      if (ApiClient.leavesOffRunRoute(now)) {
+        if (!await waits()) await _done(file);
+        return;
+      }
+      await api.linkRunToLandedRoute(runId, now);
+      await _done(file);
+      landed.fire();
+    } catch (e) {
+      debugPrint('WatchIngestQueue: route link of $runId not made: $e');
       try {
-        await file.delete();
+        if (ApiClient.isDeadRunRouteLink(e, now) && !await waits()) {
+          await _done(file);
+        }
       } catch (e) {
-        debugPrint('WatchIngestQueue: could not delete drained file: $e');
+        debugPrint('WatchIngestQueue: could not tell whether $now waits: $e');
       }
     }
   }
@@ -371,6 +498,7 @@ class WatchIngestQueue {
   /// run started after it is not the account's, however late this is called.
   /// False when something could not be removed.
   Future<bool> eraseOwner(String userId, {DateTime? confirmedAt}) async {
+    _erasedOwners.add(userId);
     // First, so a run arriving meanwhile is not stamped with the account.
     if (_history.any((span) => span.user == userId)) {
       final end = (confirmedAt ?? DateTime.now()).toUtc();

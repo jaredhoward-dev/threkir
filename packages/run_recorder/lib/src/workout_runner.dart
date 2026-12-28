@@ -539,6 +539,10 @@ class WorkoutStep {
   // [targetPaceSecPerKm] is then only an estimate, so the step is not graded
   // and a screen shows the word instead of a pace nobody chose.
   final String? unknownPace;
+  // The step takes its pace from the plan, and the plan could not be read
+  // (decisions § 3452). [targetPaceSecPerKm] is then a stand-in: not graded,
+  // shown, spoken or saved.
+  final bool paceUnread;
 
   const WorkoutStep({
     required this.kind,
@@ -552,9 +556,10 @@ class WorkoutStep {
     this.paced = true,
     this.open = false,
     this.unknownPace,
+    this.paceUnread = false,
   });
 
-  bool get gradesPace => paced && unknownPace == null;
+  bool get gradesPace => paced && unknownPace == null && !paceUnread;
 
   bool get isDurationBased =>
       targetDurationSec != null && targetDurationSec! > 0;
@@ -597,7 +602,8 @@ class WorkoutStepResult {
       if (step.targetDurationSec != null)
         'target_duration_s': step.targetDurationSec,
       'actual_distance_m': actualDistanceMetres,
-      'target_pace_sec_per_km': step.targetPaceSecPerKm,
+      if (!step.paceUnread)
+        'target_pace_sec_per_km': step.targetPaceSecPerKm,
       'actual_pace_sec_per_km': actualPaceSecPerKm,
       'tolerance_sec_per_km': step.toleranceSecPerKm,
       'duration_s': durationSeconds,
@@ -680,6 +686,8 @@ class WorkoutAbandonedEvent extends WorkoutExecEvent {
 ///   structure and no distance: one timed step.
 /// - [openWhenEmpty] — with none of those, return one [WorkoutStep.open] step
 ///   instead of nothing, for a session that only says what to do in a note.
+/// - [pacesUnread] — the plan's paces could not be read, so every step that
+///   does not carry a pace of its own is [WorkoutStep.paceUnread].
 List<WorkoutStep> expandWorkoutSteps({
   required Map<String, dynamic>? structure,
   required Map<String, int> paces,
@@ -688,6 +696,7 @@ List<WorkoutStep> expandWorkoutSteps({
   int? fallbackPaceSecPerKm,
   int? fallbackDurationSec,
   bool openWhenEmpty = false,
+  bool pacesUnread = false,
 }) {
   if (structure == null || structure.isEmpty) {
     if (fallbackDistanceMetres == null || fallbackDistanceMetres <= 0) {
@@ -703,6 +712,7 @@ List<WorkoutStep> expandWorkoutSteps({
           label: 'Steady',
           paced: fallbackPaceSecPerKm != null,
           open: !timed,
+          paceUnread: pacesUnread && fallbackPaceSecPerKm == null,
         ),
       ];
     }
@@ -714,6 +724,7 @@ List<WorkoutStep> expandWorkoutSteps({
             fallbackPaceSecPerKm ?? paces['easy'] ?? 360,
         toleranceSecPerKm: toleranceSecPerKm,
         label: 'Steady',
+        paceUnread: pacesUnread && fallbackPaceSecPerKm == null,
       ),
     ];
   }
@@ -730,6 +741,9 @@ List<WorkoutStep> expandWorkoutSteps({
     }
     return paces[fallbackKey ?? 'easy'] ?? 360;
   }
+
+  bool namesPace(Map block) =>
+      (block['pace_sec_per_km'] ?? block['pace']) is num;
 
   num? readNumber(Object? v) => v is num && v.isFinite ? v : null;
 
@@ -784,6 +798,7 @@ List<WorkoutStep> expandWorkoutSteps({
         label: label,
         paced: !isWalkRun,
         unknownPace: unknownPaceOf(block),
+        paceUnread: pacesUnread && !namesPace(block),
       );
     }
     if (dur != null && dur > 0) {
@@ -798,6 +813,7 @@ List<WorkoutStep> expandWorkoutSteps({
         label: label,
         paced: !isWalkRun,
         unknownPace: unknownPaceOf(block),
+        paceUnread: pacesUnread && !namesPace(block),
       );
     }
     return null;

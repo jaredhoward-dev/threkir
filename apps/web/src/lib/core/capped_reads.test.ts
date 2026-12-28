@@ -23,6 +23,7 @@ import { computeRunStreaks } from '../runs/streaks.ts';
 import { exerciseProgress } from '../gym/exercise_history.ts';
 import { workoutPrs } from '../gym/gym_prs.ts';
 import { liftsFromSetHistory } from '../gym/lift_load.ts';
+import { RACE_BOARD_COLS, RACE_TRAIL_COLS } from '../runs/race_leaderboard.ts';
 
 type Row = Record<string, unknown> & { id: string };
 
@@ -30,11 +31,17 @@ const tables: Record<string, Row[]> = {};
 let requests: URL[] = [];
 /// The 0-based request to answer with a 500, or null for none.
 let failAt: number | null = null;
+/// The table or function whose every read is answered with a 500.
+let failTable: string | null = null;
+/// What `race_board_changes` answers; null for a database without it.
+let boardChanges: unknown = null;
 
 afterEach(() => {
 	for (const name of Object.keys(tables)) delete tables[name];
 	requests = [];
 	failAt = null;
+	failTable = null;
+	boardChanges = null;
 });
 
 /// `gym_workouts.started_at` reads through the embedded row, as PostgREST does.
@@ -104,14 +111,27 @@ function passesTerm(row: Row, term: string): boolean {
 
 function answer(url: URL): Response {
 	const at = requests.push(url) - 1;
-	if (at === failAt) {
+	if (at === failAt || (failTable !== null && url.pathname.endsWith(`/${failTable}`))) {
 		return Response.json({ message: 'canceling statement due to statement timeout', code: '57014' }, { status: 500 });
 	}
 	const table = url.pathname.split('/').pop() ?? '';
+	if (table === 'race_board_changes') {
+		return boardChanges === null
+			? Response.json({ message: 'no such function', code: 'PGRST202' }, { status: 404 })
+			: Response.json(boardChanges);
+	}
 	let rows = [...(tables[table] ?? [])];
+	if (table === 'latest_race_pings') {
+		// The function's own page, by user id (20280718100000).
+		const after = url.searchParams.get('p_after') ?? '';
+		rows = rows
+			.filter((r) => String(r.user_id) > after)
+			.sort((a, b) => compare(a.user_id, b.user_id))
+			.slice(0, Math.min(Number(url.searchParams.get('p_limit') ?? 1000), 1000));
+	}
 	const order = url.searchParams.get('order')?.split(',') ?? [];
 	for (const [key, raw] of url.searchParams) {
-		if (['select', 'order', 'limit'].includes(key)) continue;
+		if (['select', 'order', 'limit'].includes(key) || key.startsWith('p_')) continue;
 		if (key === 'or') {
 			rows = rows.filter((r) => passesTerm(r, `or${raw}`));
 			continue;
@@ -491,7 +511,222 @@ test('fetchOccurrenceRefunds: a refund owed past the cap is still shown, and a f
 	tables.event_orders = [...Array.from({ length: 1500 }, (_, i) => order(i, 'refunded')), order(1500, 'paid')];
 	const [shown] = await data.fetchOccurrenceRefunds('event-1', [at]);
 	assert.deepEqual([shown.state.done, shown.state.owed], [1500, 1]);
-	assert.equal(requests.length, 2);
-	failAt = 3;
-	await assert.rejects(data.fetchOccurrenceRefunds('event-1', [at]));
+	assert.equal(requests.length, 3);
+	tables.event_refund_marks = [{ id: 'm', instance_start: at, settled_order_ids: [`order-${pad(1500)}`], erased_dropped: 0, erased_owed: 0, second_owed: 0, other_returned: 0 }];
+	const [settled] = await data.fetchOccurrenceRefunds('event-1', [at]);
+	assert.deepEqual([settled.state.settled, settled.state.owed], [1, 0]);
+	// The second page of orders, then what was settled by hand.
+	for (const page of [1, 2]) {
+		failAt = requests.length + page;
+		await assert.rejects(data.fetchOccurrenceRefunds('event-1', [at]));
+	}
+});
+
+test('a saved meal, recipe, workout or segment throws when any of its reads fails, and is null when it is not there (§ 3451)', async () => {
+	const id = 'c1111111-0000-0000-0000-000000000009';
+	const cases = [
+		[data.fetchMealTemplateDetail, 'meal_templates', 2],
+		[data.fetchRecipeDetail, 'recipes', 2],
+		[data.fetchGymWorkoutWithSets, 'gym_workouts', 2],
+		[data.fetchGlobalSegment, 'global_segments', 1],
+	] as const;
+	for (const [read, table, reads] of cases) {
+		assert.equal(await read(id), null, table);
+		tables[table] = [{ id, is_active: true }];
+		for (failAt = 0; failAt < reads; failAt++) {
+			requests = [];
+			await assert.rejects(read(id), Error, `${table}, request ${failAt}`);
+		}
+		failAt = null;
+		assert.ok(await read(id), table);
+	}
+});
+
+const RACE = { event_id: 'race-1', instance_start: '2026-07-04T10:00:00+00:00' };
+/// Ids in no relation to `i`, as uuids are. 7919 is prime.
+const shuffled = (i: number, count: number) => pad((i * 7919) % count);
+
+function racePings(count: number): Row[] {
+	return Array.from({ length: count }, (_, i) => ({
+		id: `ping-${pad(i)}`,
+		user_id: `runner-${shuffled(i, count)}`,
+		at: '2026-07-04T12:00:00+00:00',
+		lat: 51.5,
+		lng: -0.1,
+		// The leader first, so the runners with the lowest ids are not the leaders.
+		distance_m: 42_000 - i,
+		elapsed_s: 7200,
+		coarse: false,
+		since_start_line_s: null,
+	}));
+}
+
+test('fetchLatestRacePings: a field past the cap is on the board whole, the leader first', async () => {
+	tables.latest_race_pings = racePings(2500);
+	const board = await data.fetchLatestRacePings(RACE.event_id, RACE.instance_start);
+	assert.equal(board.length, 2500);
+	assert.equal(new Set(board.map((p) => p.user_id)).size, 2500);
+	assert.equal(board[0].distance_m, 42_000);
+	assert.equal(board.at(-1)?.distance_m, 42_000 - 2499);
+	assert.deepEqual(
+		requests.map((u) => u.searchParams.get('p_after')),
+		[null, 'runner-00999', 'runner-01999'],
+		'each page starts inside the function, after the last runner received',
+	);
+});
+
+test('fetchLatestRacePings: an ordinary field is one request, and a failed page is not a shorter field', async () => {
+	tables.latest_race_pings = racePings(200);
+	assert.equal((await data.fetchLatestRacePings(RACE.event_id, RACE.instance_start)).length, 200);
+	assert.equal(requests.length, 1);
+
+	tables.latest_race_pings = racePings(2500);
+	requests = [];
+	failAt = 1;
+	await assert.rejects(data.fetchLatestRacePings(RACE.event_id, RACE.instance_start));
+});
+
+test('fetchRaceBoardChanges: an older database, a failure and an answer are three things', async () => {
+	const ask = (since: string | null) => data.fetchRaceBoardChanges(RACE.event_id, RACE.instance_start, since);
+	assert.equal(await ask(null), undefined);
+	assert.equal(requests[0].searchParams.has('p_since'), false);
+
+	boardChanges = { as_of: '2026-07-04T12:00:07+00:00', pings: racePings(1500) };
+	const got = await ask('2026-07-04T12:00:00.000Z');
+	assert.equal(got?.pings?.length, 1500, 'one object, which the row cap does not cut');
+	assert.equal(requests[1].searchParams.get('p_since'), '2026-07-04T12:00:00.000Z');
+
+	failAt = 2;
+	await assert.rejects(ask(null));
+});
+
+test('the live board and its trails ask for what they draw, and never a heart rate', async () => {
+	tables.latest_race_pings = racePings(2500);
+	await data.fetchLatestRacePings(RACE.event_id, RACE.instance_start);
+	const board = requests.map((u) => u.searchParams.get('select'));
+	requests = [];
+	await data.fetchRecentRacePings(RACE.event_id, RACE.instance_start);
+	const trails = requests.map((u) => u.searchParams.get('select'));
+	// supabase-js takes the spaces out of a select list.
+	assert.deepEqual(board, Array(3).fill(RACE_BOARD_COLS.replaceAll(' ', '')));
+	assert.deepEqual(trails, [RACE_TRAIL_COLS.replaceAll(' ', '')]);
+	for (const select of [...board, ...trails]) assert.doesNotMatch(select ?? '*', /\*|bpm/);
+});
+
+test('canReadEvent: no row is "gone" only for a viewer whose sign-in could be read', async () => {
+	const { auth } = globals.__cappedReads as { auth: { getSession: () => Promise<unknown> } };
+	const real = auth.getSession;
+	try {
+		auth.getSession = async () => ({ data: { session: null }, error: null });
+		assert.equal(await data.canReadEvent('event-1'), false);
+		auth.getSession = async () => ({ data: { session: null }, error: new Error('no refresh') });
+		await assert.rejects(data.canReadEvent('event-1'));
+		tables.events = [{ id: 'event-1' }];
+		assert.equal(await data.canReadEvent('event-1'), true, 'a row that was read needs no sign-in');
+	} finally {
+		auth.getSession = real;
+	}
+});
+
+function raceResults(count: number, unranked: number): Row[] {
+	return Array.from({ length: count }, (_, i) => ({
+		...RACE,
+		id: `result-${shuffled(i, count)}`,
+		user_id: null,
+		bib: String(i + 1),
+		finisher_name: `Runner ${i + 1}`,
+		rank: i < count - unranked ? i + 1 : null,
+		finisher_status: i < count - unranked ? 'finished' : 'dnf',
+		created_at: new Date(Date.UTC(2026, 6, 4, 12) + i * 1000).toISOString().replace('.000Z', '+00:00'),
+	}));
+}
+
+test('fetchEventResults: every finisher past the cap arrives once, in rank order, the unranked last', async () => {
+	tables.event_results_redacted = [
+		...raceResults(2100, 50),
+		{ ...raceResults(1, 0)[0], id: 'other-date', instance_start: '2026-07-11T10:00:00+00:00' },
+	];
+	const rows = await data.fetchEventResults(RACE.event_id, RACE.instance_start);
+	assert.deepEqual(
+		rows.map((r) => r.bib),
+		Array.from({ length: 2100 }, (_, i) => String(i + 1)),
+	);
+	assert.equal(requests.length, 3);
+
+	failAt = 4;
+	await assert.rejects(data.fetchEventResults(RACE.event_id, RACE.instance_start));
+});
+
+test('fetchAttendeeCourses: a runner past the cap keeps their course', async () => {
+	tables.event_attendees = Array.from({ length: 2100 }, (_, i) => ({
+		...RACE,
+		id: `rsvp-${pad(i)}`,
+		user_id: `runner-${shuffled(i, 2100)}`,
+		course_id: i % 100 === 0 ? null : `course-${i % 2}`,
+	}));
+	const split = await data.fetchAttendeeCourses(RACE.event_id, RACE.instance_start);
+	assert.equal(split.size, 2079);
+
+	requests = [];
+	failAt = 1;
+	await assert.rejects(data.fetchAttendeeCourses(RACE.event_id, RACE.instance_start));
+});
+
+test('the checkpoint readers: every stamp and every marked DNF past the cap', async () => {
+	const stamps = Array.from({ length: 2100 }, (_, i) => ({
+		...RACE,
+		id: `stamp-${shuffled(i, 2100)}`,
+		checkpoint_id: `cp-${i % 3}`,
+	}));
+	tables.checkpoint_crossings = stamps;
+	tables.fetch_checkpoint_crossings_for_organiser = stamps;
+	tables.event_results_redacted = raceResults(1500, 1500);
+	const { event_id, instance_start } = RACE;
+	assert.equal(unique(await data.fetchPublicCrossings(event_id, instance_start)), 2100);
+	assert.equal(unique(await data.fetchOrganiserCrossings(event_id, instance_start)), 2100);
+	assert.equal((await data.fetchMarkedDnfs(event_id, instance_start)).size, 1500);
+
+	for (const read of [data.fetchPublicCrossings, data.fetchOrganiserCrossings, data.fetchMarkedDnfs]) {
+		requests = [];
+		failAt = 1;
+		await assert.rejects(read(event_id, instance_start));
+	}
+});
+
+// Second reads whose failure used to pass for an answer (decisions § 3534).
+
+test('fetchSessionPlans: clubs that could not be read are not a runner without club plans', async () => {
+	tables.club_members = [{ id: 'm1', user_id: 'user-1', club_id: 'club-1' }];
+	tables.session_plans = [];
+	failTable = 'club_members';
+	await assert.rejects(data.fetchSessionPlans());
+});
+
+test('fetchEffortsForRunWithError: segments that could not be read are not "no segments"', async () => {
+	tables.segment_efforts = [{ id: 'effort-1', run_id: 'run-1', segment_id: 'segment-1' }];
+	failTable = 'segments';
+	const read = await data.fetchEffortsForRunWithError('run-1');
+	assert.ok(read.error);
+	assert.deepEqual(read.efforts, []);
+});
+
+test('fetchEventResults: names that could not be read are not a board of nameless runners', async () => {
+	tables.event_results_redacted = [{ ...raceResults(1, 0)[0], user_id: 'runner-1', finisher_name: null }];
+	tables.user_profiles = [{ id: 'runner-1', display_name: 'Ada', avatar_url: null }];
+	assert.equal((await data.fetchEventResults(RACE.event_id, RACE.instance_start))[0].display_name, 'Ada');
+	failTable = 'user_profiles';
+	await assert.rejects(data.fetchEventResults(RACE.event_id, RACE.instance_start));
+});
+
+test('fetchPastEvents: a count that could not be read is null, not 0', async () => {
+	tables.events = [
+		{ id: 'event-1', club_id: 'club-1', title: 'Long run', starts_at: new Date(Date.now() - DAY_MS).toISOString() },
+	];
+	assert.equal((await data.fetchPastEvents('club-1'))[0].attendee_count, 0);
+	failTable = 'event_next_instance_going_counts';
+	const [event] = await data.fetchPastEvents('club-1');
+	assert.equal(event.attendee_count, null);
+	assert.equal(event.viewer_rsvp_known, true);
+	failTable = 'event_attendees';
+	assert.equal((await data.fetchPastEvents('club-1'))[0].viewer_rsvp_known, false);
 });

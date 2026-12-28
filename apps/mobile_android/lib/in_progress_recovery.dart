@@ -16,9 +16,18 @@
 import 'package:core_models/core_models.dart';
 
 import 'l10n/gen/app_localizations.dart';
+import 'local_run_store.dart' show LocalRunStore;
 import 'preferences.dart';
 
-enum InProgressOutcome { none, recovered, resumable, discarded }
+enum InProgressOutcome {
+  none,
+  recovered,
+  resumable,
+  discarded,
+
+  /// Its account has been deleted, so it is nobody's to keep (decisions § 3501).
+  ownerErased,
+}
 
 class InProgressEvaluation {
   final InProgressOutcome outcome;
@@ -76,15 +85,20 @@ const Duration kResumableMinElapsed = Duration(seconds: 60);
 /// Stale or undated: there is nobody to ask, so the partial is finalized only
 /// when it clears the old size floor (GPS: ≥ 3 line points and ≥ 50 m; indoor:
 /// ≥ 60 s) and discarded otherwise. Either way a banner says so.
-InProgressEvaluation evaluateInProgressPartial(Run? partial, {DateTime? now}) {
+///
+/// [ownerErased] comes first, with or without a [partial]: nothing of the run
+/// is offered, saved or described.
+InProgressEvaluation evaluateInProgressPartial(Run? partial,
+    {DateTime? now, bool ownerErased = false}) {
+  if (ownerErased) {
+    return const InProgressEvaluation(outcome: InProgressOutcome.ownerErased);
+  }
   if (partial == null) {
     return const InProgressEvaluation(outcome: InProgressOutcome.none);
   }
 
   if (_isRecent(partial, now ?? DateTime.now())) {
-    final hasContent = partial.distanceMetres > 0 ||
-        partial.duration >= kResumableMinElapsed;
-    if (hasContent) {
+    if (_hasContent(partial)) {
       return InProgressEvaluation(
         outcome: InProgressOutcome.resumable,
         resumablePartial: partial,
@@ -124,6 +138,40 @@ InProgressEvaluation evaluateInProgressPartial(Run? partial, {DateTime? now}) {
   );
 }
 
+bool _hasContent(Run partial) =>
+    partial.distanceMetres > 0 || partial.duration >= kResumableMinElapsed;
+
+/// [partial] as a finished run.
+Run finishedFromPartial(Run partial) {
+  final metadata = Map<String, dynamic>.from(partial.metadata ?? {});
+  metadata[MetadataKeys.recoveredFromCrash] = true;
+  metadata.remove(MetadataKeys.inProgressSavedAt);
+  return Run(
+    id: partial.id,
+    startedAt: partial.startedAt,
+    duration: partial.duration,
+    distanceMetres: partial.distanceMetres,
+    track: partial.track,
+    routeId: partial.routeId,
+    source: partial.source,
+    externalId: partial.externalId,
+    metadata: metadata,
+    createdAt: partial.createdAt,
+  );
+}
+
+/// Save [partial] as a finished run of [owner], who is not here to be asked
+/// about it, unless it is empty or the run is already saved with all of it.
+/// It is hidden from everyone else and uploads when they sign in again
+/// (decisions § 3476). Nothing is saved when [owner]'s account has been deleted
+/// (§ 3501). The caller clears the checkpoint once this returns.
+Future<void> keepPartialFor(
+    LocalRunStore store, Run partial, String owner) async {
+  if (!_hasContent(partial)) return;
+  await store.saveRecording(finishedFromPartial(partial),
+      owner: owner, unlessHeld: true);
+}
+
 /// The floor a partial nobody was asked about must clear to be saved as a run
 /// on its own: a stale one lands in the history and syncs without the runner
 /// choosing it, so jitter from a phone left on a table stays out.
@@ -159,6 +207,9 @@ String? inProgressBannerText(
   InProgressEvaluation evaluation,
   DistanceUnit unit,
 ) {
+  if (evaluation.outcome == InProgressOutcome.ownerErased) {
+    return l10n.runNotKeptAccountDeleted;
+  }
   final partial = evaluation.bannerPartial;
   if (partial == null) return null;
   final stats = inProgressStats(partial, unit);
@@ -169,6 +220,7 @@ String? inProgressBannerText(
       return l10n.runRecoveryDiscardedBanner(stats.distance, stats.duration);
     case InProgressOutcome.none:
     case InProgressOutcome.resumable:
+    case InProgressOutcome.ownerErased:
       return null;
   }
 }

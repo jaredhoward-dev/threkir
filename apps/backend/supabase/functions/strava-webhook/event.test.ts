@@ -18,6 +18,7 @@ import {
 
 type Row = Record<string, unknown>;
 type Failure = { code: string; message: string };
+type InsertArgs = { p_run: Row; p_seen: string[]; p_tolerance_s: number };
 
 const DOWN: Failure = { code: '57014', message: 'canceling statement' };
 
@@ -48,6 +49,7 @@ class FakeDb {
 			rpc: (name: string, args?: unknown) => {
 				const error = this.failures[`rpc.${name}`] ?? null;
 				if (name === 'report_strava_deletion' && !error) this.reported.push(args);
+				if (name === 'insert_strava_run' && !error) return Promise.resolve(this.#insertStravaRun(args as InsertArgs));
 				const data = name === 'get_integration_tokens'
 					? [this.token]
 					: name === 'disconnect_deauthorized_athlete'
@@ -58,6 +60,18 @@ class FakeDb {
 				return Promise.resolve({ data: error ? null : data, error });
 			},
 		} as unknown as DbClient;
+	}
+
+	/// insert_strava_run: one step, as the runner's lock makes it.
+	#insertStravaRun({ p_run, p_seen, p_tolerance_s }: InsertArgs): { data: Row[] | null; error: Failure | null } {
+		const start = Date.parse(String(p_run.started_at));
+		const unseen = this.tables.runs.filter((r) =>
+			r.user_id === p_run.user_id && !p_seen.includes(String(r.id)) &&
+			Math.abs(Date.parse(String(r.started_at)) - start) <= p_tolerance_s * 1000
+		);
+		if (unseen.length > 0) return { data: unseen.map((r) => ({ ...r, id: String(r.id), inserted: false })), error: null };
+		const { row, error } = this.insert('runs', p_run);
+		return { data: error ? null : row ? [{ ...row, inserted: true }] : [], error };
 	}
 
 	insert(table: string, row: Row): { row: Row | null; error: Failure | null } {
@@ -224,7 +238,7 @@ Deno.test('a failed database step hands the event to the queue', async () => {
 		['integrations.select', CREATE],
 		['rpc.get_integration_tokens', CREATE],
 		['runs.select', CREATE],
-		['runs.insert', CREATE],
+		['rpc.insert_strava_run', CREATE],
 		['rpc.get_integration_tokens', UPDATE],
 		['runs.select', UPDATE],
 		['runs.update', UPDATE],
@@ -425,4 +439,36 @@ Deno.test('an activity the database keeps no run for is finished, not queued for
 	assertEquals(alerts, []);
 	assertEquals(db.tables.runs, []);
 	assertEquals(db.tables.jobs.filter((j) => j.status === 'queued'), []);
+});
+
+Deno.test('two uploads of one run arriving together are saved once, and two repeats are both saved', async () => {
+	const pair = async (first: Row, second: Row): Promise<number> => {
+		const db = new FakeDb();
+		// Neither event goes on until Strava has been asked about both.
+		let asked = 0;
+		const bothAsked = Promise.withResolvers<void>();
+		await withStrava(async (url) => {
+			if (++asked === 2) bothAsked.resolve();
+			await bothAsked.promise;
+			return activity(url.includes('/56') ? { id: 56, ...second } : first);
+		}, async () => {
+			const answers = await Promise.all([deliver(db, CREATE), deliver(db, { ...CREATE, object_id: 56 })]);
+			assertEquals(answers.map((r) => r.status), [200, 200]);
+		});
+		assertEquals(db.tables.jobs.length, 0, 'both events are finished');
+		return db.tables.runs.length;
+	};
+	assertEquals(await pair({}, { start_date: '2026-12-20T07:00:20Z', distance: 5040 }), 1);
+	const rep = { distance: 400, moving_time: 90, elapsed_time: 90 };
+	assertEquals(await pair(rep, { ...rep, start_date: '2026-12-20T07:02:30Z' }), 2);
+});
+
+Deno.test('a run already held from another provider is not saved again by the webhook', async () => {
+	const db = new FakeDb();
+	db.tables.runs.push({
+		id: 'g-1', user_id: 'u-1', source: 'garmin', external_id: 'garmin:1',
+		started_at: '2026-12-20T07:00:10Z', distance_m: 5020, duration_s: 1500,
+	});
+	await withStrava(() => activity(), async () => assertEquals((await deliver(db, CREATE)).status, 200));
+	assertEquals([db.tables.runs.length, db.tables.jobs.length], [1, 0]);
 });

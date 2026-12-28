@@ -636,13 +636,70 @@ export function assertServiceWriteForCaller(runUserId: string, callerId: string)
 }
 
 /// The database took the insert and kept no row: the runner has this run in
-/// Recently deleted, or the activity is held (decisions § 3224). Not a
+/// Recently deleted, or the activity is held (decisions § 3224); or the same
+/// effort is already here as another run, or in Recently deleted as one. Not a
 /// failure, so callers count it as already dealt with.
+///
+/// `deleted` when it is in Recently deleted, not here. An insert that returns no
+/// row is that too: a held activity is known by its run id, which a new row
+/// from Strava never has.
 export class ActivityNotKept extends Error {
-	constructor() {
-		super('the activity was not kept as a run');
+	constructor(message: string, readonly deleted: boolean) {
+		super(message);
 		this.name = 'ActivityNotKept';
 	}
+}
+
+/// Each round of `insertUnlessHeld` takes a run that arrived since the last,
+/// so more than a few means something is wrong. The worker's
+/// `stravaInsertAttempts`.
+const INSERT_ATTEMPTS = 5;
+
+/// Save a Strava run unless the runner already holds the same effort, from
+/// another provider or from Strava under another id. `insert_strava_run` checks
+/// and inserts under the runner's lock, and refuses while a run it was not told
+/// about starts near this one; those are compared here, by the rule for their
+/// source, and it is asked again. So two uploads handled at the same moment, here or in the
+/// worker, cannot both be saved (decisions § 3439). Throws `ActivityNotKept`
+/// when the effort is held or the database keeps no row, and when it is one the
+/// runner has in Recently deleted, which the same call names (decisions § 3484).
+async function insertUnlessHeld(
+	supabase: DbClient,
+	row: { started_at: string; distance_m: number; duration_s: number; [column: string]: Json },
+): Promise<string> {
+	const effort: TimedEffort = {
+		startedAtMs: Date.parse(row.started_at),
+		distanceM: row.distance_m,
+		durationS: row.duration_s || 0,
+	};
+	const seen: string[] = [];
+	for (let attempt = 0; attempt < INSERT_ATTEMPTS; attempt++) {
+		const { data, error } = await supabase.rpc('insert_strava_run', {
+			p_run: row,
+			p_tolerance_s: CROSS_PROVIDER_START_TOLERANCE_S,
+			p_seen: [...seen],
+			p_with_deleted: true,
+		});
+		if (error) throw error;
+		if (!data || data.length === 0) throw new ActivityNotKept('the activity is in Recently deleted', true);
+		if (data[0].inserted) return data[0].id;
+		for (const near of data) {
+			const held: TimedEffort = {
+				startedAtMs: Date.parse(near.started_at),
+				distanceM: Number(near.distance_m ?? 0),
+				durationS: Number(near.duration_s ?? 0),
+			};
+			if (near.deleted && isDeletedRun(effort, held)) {
+				throw new ActivityNotKept('the same effort is in Recently deleted', true);
+			}
+			const same = near.source === 'strava'
+				? isOtherStravaUpload(effort, [held])
+				: isStoredCopy(effort, [held]);
+			if (same) throw new ActivityNotKept('the same effort is already here', false);
+			seen.push(near.id);
+		}
+	}
+	throw new Error('runs near the activity kept arriving');
 }
 
 /// What became of a run's track: stored; Strava has none; Strava throttled the
@@ -657,7 +714,7 @@ export interface IngestResult {
 }
 
 /// Insert a Strava activity as a `runs` row and store its gzipped GPS track.
-/// Caller is responsible for dedupe. A track that cannot be fetched or stored
+/// An effort the runner already holds throws `ActivityNotKept`. A track that cannot be fetched or stored
 /// never fails the import: the run is marked as owed one.
 ///
 /// Note: `runs` has no `title` column — it lives on
@@ -736,42 +793,33 @@ export async function ingestActivity(
 	// The last word on visibility, whatever the caller resolved.
 	const audience = audienceWithinStrava({ isPublic, followersOnly }, act);
 
-	const { data: inserted, error } = await supabase
-		.from('runs')
-		.insert({
-			user_id: userId,
-			started_at: act.start_date,
-			distance_m: Math.round(act.distance),
-			duration_s: storedStravaDurationS(act),
-			source: 'strava',
-			// activity_type is a real column now (F3 / 20261207_001), no
-			// longer a metadata key. is_dnf defaults to false at the DB.
-			activity_type: activityType,
-			is_public: audience.isPublic,
-			followers_only: !audience.isPublic && audience.followersOnly,
-			// `external_id = 'strava:<id>'` is the cross-source dedupe key
-			// — same shape mobile ZIP writes. A future unique constraint
-			// on `(user_id, external_id) WHERE external_id IS NOT NULL`
-			// would catch the OAuth-then-ZIP double-import path that
-			// today only `metadata.strava_id` checks against. /audit/strava M3.
-			external_id: `strava:${stravaId}`,
-			// The promoted column the vert challenge aggregate SUMS — it sums
-			// base columns, not the jsonb bag, so writing only
-			// metadata.elevation_m left every vert board at 0 m. 20270302_001's
-			// contract is "writers populate both"; this is the live OAuth ingest
-			// (strava-import + strava-webhook), i.e. the largest population.
-			...(act.total_elevation_gain != null
-				? { elevation_gain_m: Math.round(act.total_elevation_gain) }
-				: {}),
-			metadata,
-		})
-		.select('id')
-		.maybeSingle();
-
-	if (error) throw error;
-	if (!inserted) throw new ActivityNotKept();
-
-	const runId = inserted.id as string;
+	const runId = await insertUnlessHeld(supabase, {
+		user_id: userId,
+		started_at: act.start_date,
+		distance_m: Math.round(act.distance),
+		duration_s: storedStravaDurationS(act),
+		source: 'strava',
+		// activity_type is a real column now (F3 / 20261207_001), no
+		// longer a metadata key. is_dnf defaults to false at the DB.
+		activity_type: activityType,
+		is_public: audience.isPublic,
+		followers_only: !audience.isPublic && audience.followersOnly,
+		// `external_id = 'strava:<id>'` is the cross-source dedupe key
+		// — same shape mobile ZIP writes. A future unique constraint
+		// on `(user_id, external_id) WHERE external_id IS NOT NULL`
+		// would catch the OAuth-then-ZIP double-import path that
+		// today only `metadata.strava_id` checks against. /audit/strava M3.
+		external_id: `strava:${stravaId}`,
+		// The promoted column the vert challenge aggregate SUMS — it sums
+		// base columns, not the jsonb bag, so writing only
+		// metadata.elevation_m left every vert board at 0 m. 20270302_001's
+		// contract is "writers populate both"; this is the live OAuth ingest
+		// (strava-import + strava-webhook), i.e. the largest population.
+		...(act.total_elevation_gain != null
+			? { elevation_gain_m: Math.round(act.total_elevation_gain) }
+			: {}),
+		metadata,
+	});
 
 	if (!trackExpected) return { runId, track: 'none' };
 	if (skipTrack) return { runId, track: 'owed' };
@@ -1038,11 +1086,9 @@ export class StravaGearLinker {
 // reaches us under two providers — a Garmin watch that auto-uploads to
 // Strava, then the same run imported from a Garmin bulk-export ZIP — lands
 // as two rows with different provider ids, so neither key sees the other.
-// Two recordings of one effort start within seconds and cover ~the same
-// distance; two genuinely distinct runs can't start within a few minutes of
-// each other (you can't record two tracks at once). We gate on BOTH axes so
-// a warm-up + race of similar distance but well-separated starts is never
-// suppressed. Keep this in lockstep with the web twin in
+// Two recordings of one effort start within seconds, cover ~the same distance
+// and are under way at the same moment; a short lap that starts after another
+// ended is a second run. Keep this in lockstep with the web twin in
 // `apps/web/src/lib/integrations/garmin_dedupe.ts`.
 // ---------------------------------------------------------------------------
 
@@ -1063,9 +1109,9 @@ export const CROSS_PROVIDER_START_TOLERANCE_S = 180;
 export const CROSS_PROVIDER_DISTANCE_FRACTION = 0.05;
 
 /// True when `candidate` is a near-duplicate of any row in `existing` —
-/// start within the tolerance AND distance within the fraction. Callers
-/// skip the import when this returns true so a run already present under
-/// ANY source isn't re-inserted.
+/// start within the tolerance AND distance within the fraction. A run with no
+/// distance is never one: the start alone does not say (decisions § 3433). Two
+/// short laps can pass it: `isStoredCopy` is what decides against another source.
 export function isCrossProviderDuplicate(
 	candidate: RunIdentity,
 	existing: readonly RunIdentity[],
@@ -1077,7 +1123,7 @@ export function isCrossProviderDuplicate(
 		if (dtS > CROSS_PROVIDER_START_TOLERANCE_S) continue;
 		const larger = Math.max(Math.abs(candidate.distanceM), Math.abs(row.distanceM));
 		const diff = Math.abs(candidate.distanceM - row.distanceM);
-		if (larger === 0 || diff <= larger * CROSS_PROVIDER_DISTANCE_FRACTION) return true;
+		if (larger > 0 && diff <= larger * CROSS_PROVIDER_DISTANCE_FRACTION) return true;
 	}
 	return false;
 }
@@ -1088,10 +1134,36 @@ export function storedStravaDurationS(act: Pick<StravaActivity, 'moving_time' | 
 	return act.moving_time || act.elapsed_time;
 }
 
-/// A run from Strava: its start, distance and the duration it is stored with
-/// (0 when it has none).
-export interface StravaEffort extends RunIdentity {
+/// A run's start, distance and the duration it is stored with (0 when it has
+/// none).
+export interface TimedEffort extends RunIdentity {
 	durationS: number;
+}
+
+/// Whether `candidate` is one of `held`, runs from another source: the same
+/// start and distance, and under way at the same moment, so a short lap is not
+/// taken for the one before it. A run stored with no duration does not say when
+/// it ended and is judged by the first two alone (decisions § 3448, § 3463). The
+/// same answers as `isStoredCopy` on web and in `core_models` and the worker's
+/// `IsStoredCopy`, pinned by `stored_copy_cases` in
+/// `fixtures/strava_other_upload_cases.json`.
+export function isStoredCopy(candidate: TimedEffort, held: readonly TimedEffort[]): boolean {
+	return held.some((h) => {
+		const [first, second] = candidate.startedAtMs < h.startedAtMs ? [candidate, h] : [h, candidate];
+		return (
+			(!first.durationS || second.startedAtMs < first.startedAtMs + first.durationS * 1000) &&
+			isCrossProviderDuplicate(candidate, [h])
+		);
+	});
+}
+
+/// Whether `candidate` is `deleted`, a run in Recently deleted: both started in
+/// the same second, which two runs cannot do, or it is an `isStoredCopy` of it.
+/// The same answers as `isDeletedRun` on web, `isDeletedEffort` in
+/// `core_models` and the worker's `IsDeletedRun`, pinned by `deleted_run_cases`
+/// in `fixtures/strava_other_upload_cases.json` (decisions § 3469, § 3484).
+export function isDeletedRun(candidate: TimedEffort, deleted: TimedEffort): boolean {
+	return Math.abs(candidate.startedAtMs - deleted.startedAtMs) < 1000 || isStoredCopy(candidate, [deleted]);
 }
 
 /// Whether `candidate` is one of `held` uploaded to Strava a second time (a
@@ -1102,7 +1174,7 @@ export interface StravaEffort extends RunIdentity {
 /// (decisions § 3315). The same answers as the worker's `IsOtherStravaUpload`
 /// and the archive importers, pinned by
 /// `fixtures/strava_other_upload_cases.json`.
-export function isOtherStravaUpload(candidate: StravaEffort, held: readonly StravaEffort[]): boolean {
+export function isOtherStravaUpload(candidate: TimedEffort, held: readonly TimedEffort[]): boolean {
 	if (!Number.isFinite(candidate.startedAtMs) || candidate.distanceM <= 0) return false;
 	return held.some((h) => {
 		const [first, second] = candidate.startedAtMs < h.startedAtMs ? [candidate, h] : [h, candidate];

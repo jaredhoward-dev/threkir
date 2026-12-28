@@ -152,4 +152,11 @@
 		font-size: 0.78rem;
 		color: var(--color-text-secondary);
 	}
+
+	@media (max-width: 15rem) {
+		.split-values,
+		.split-metric {
+			flex-wrap: wrap;
+		}
+	}
 </style>

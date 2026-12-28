@@ -7,6 +7,7 @@
 // own text, never a translated label.
 
 import type { Event, RecurrenceFreq, Weekday } from '../types';
+import { safeFileStem } from '../routes/file_name';
 import { expandInstances } from './recurrence';
 import { buildVtimezone } from './ics_timezone';
 import { escapeText, joinIcsLines, toIcsUtc } from './ics_text';
@@ -352,11 +353,6 @@ function resolveSeriesEnd(
 }
 
 /** A filesystem-safe .ics filename derived from the event title. */
-export function icsFilename(title: string): string {
-	const slug = title
-		.toLowerCase()
-		.replace(/[^a-z0-9]+/g, '-')
-		.replace(/^-+|-+$/g, '')
-		.slice(0, 60);
-	return `${slug || 'event'}.ics`;
+export function icsFilename(title: string, { series = false } = {}): string {
+	return `${safeFileStem(title, 'event')}${series ? '-series' : ''}.ics`;
 }

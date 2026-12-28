@@ -3,7 +3,7 @@
 // go-live gate, or scouted and never built (issue #1648). Reads each park's
 // `manifest.json` and `waits.json`, and `unbuilt_parks.json` for scouted parks
 // with no folder yet; the rules are in lib/course_waits.mjs. Exits 1,
-// printing why, when a record and its manifest disagree or `unbuilt_parks.json`
+// printing why, when a record and its manifest disagree or one of those files
 // cannot be read. Connects to nothing.
 //
 // Run: node scripts/parks/list_waits.mjs [--region us-va] [--park <slug>]
@@ -29,10 +29,41 @@ function subdirs(dir) {
 }
 
 /**
+ * What `read` returns, or null with the reason added to `problems` when it
+ * throws, so one bad file is reported beside the others and not instead of them.
+ *
+ * @template T
+ * @param {string} where names the file or park in the problem
+ * @param {string[]} problems
+ * @param {() => T} read
+ * @returns {T | null}
+ */
+function readOrReport(where, problems, read) {
+	try {
+		return read();
+	} catch (err) {
+		const why = err instanceof Error ? err.message : String(err);
+		problems.push(why.startsWith(where) ? why : `${where} cannot be read: ${why}`);
+		return null;
+	}
+}
+
+/**
+ * @param {string} text
+ * @returns {import('./lib/course_waits.mjs').WaitsManifest}
+ */
+function parseManifest(text) {
+	/** @type {unknown} */
+	const json = JSON.parse(text);
+	if (typeof json !== 'object' || json === null || Array.isArray(json)) throw new Error('it is not a JSON object');
+	return /** @type {import('./lib/course_waits.mjs').WaitsManifest} */ (json);
+}
+
+/**
  * @param {string} root the catalogue folder
  * @param {string} unbuiltParksFile
  * @param {{ region?: string | null, park?: string | null }} [only]
- * @returns {{ waits: import('./lib/course_waits.mjs').ListedWait[], problems: string[], parks: { region: string, park: string }[] }} `parks` is every park with a manifest
+ * @returns {{ waits: import('./lib/course_waits.mjs').ListedWait[], problems: string[], parks: { region: string, park: string }[] }} `parks` is every park with a manifest, one that cannot be read included: a park missing from it is taken as removed
  */
 export function readCatalogueWaits(root, unbuiltParksFile, { region: onlyRegion = null, park: onlyPark = null } = {}) {
 	/** @type {import('./lib/course_waits.mjs').ListedWait[]} */
@@ -46,28 +77,31 @@ export function readCatalogueWaits(root, unbuiltParksFile, { region: onlyRegion 
 		for (const park of subdirs(path.join(root, region))) {
 			if (onlyPark !== null && park !== onlyPark) continue;
 			const where = `${region}/${park}`;
-			const manifestText = readIfExists(path.join(root, region, park, 'manifest.json'));
-			if (manifestText === null) continue;
+			const manifest = readOrReport(`${where}/manifest.json`, problems, () => {
+				const manifestText = readIfExists(path.join(root, region, park, 'manifest.json'));
+				return manifestText === null ? undefined : parseManifest(manifestText);
+			});
+			if (manifest === undefined) continue;
 			parks.push({ region, park });
-			const waitsText = readIfExists(path.join(root, region, park, WAITS_FILE));
-			const manifest = JSON.parse(manifestText);
-			const parkWaits = waitsText === null ? [] : parseWaits(waitsText, `${where}/${WAITS_FILE}`, 'park');
-			const parkProblems = reconcileParkWaits(parkWaits, manifest, where);
-			problems.push(...parkProblems);
-			if (parkProblems.length === 0) waits.push(...listParkWaits(region, park, parkWaits, manifest));
+			const parkWaits = readOrReport(`${where}/${WAITS_FILE}`, problems, () => {
+				const waitsText = readIfExists(path.join(root, region, park, WAITS_FILE));
+				return waitsText === null ? [] : parseWaits(waitsText, `${where}/${WAITS_FILE}`, 'park');
+			});
+			if (manifest === null || parkWaits === null) continue;
+			readOrReport(where, problems, () => {
+				const parkProblems = reconcileParkWaits(parkWaits, manifest, where);
+				problems.push(...parkProblems);
+				if (parkProblems.length === 0) waits.push(...listParkWaits(region, park, parkWaits, manifest));
+			});
 		}
 	}
 	/** @param {{ region: string, park: string }} w */
 	const wanted = (w) => (onlyRegion === null || w.region === onlyRegion) && (onlyPark === null || w.park === onlyPark);
-	/** @type {import('./lib/course_waits.mjs').CourseWait[]} */
-	let unbuilt = [];
-	try {
-		const unbuiltText = readIfExists(unbuiltParksFile);
-		if (unbuiltText !== null) unbuilt = parseWaits(unbuiltText, UNBUILT_PARKS_FILE, 'unbuilt_park');
-	} catch (err) {
-		const why = err instanceof Error ? err.message : String(err);
-		problems.push(why.startsWith(UNBUILT_PARKS_FILE) ? why : `${UNBUILT_PARKS_FILE} cannot be read: ${why}`);
-	}
+	const unbuilt =
+		readOrReport(UNBUILT_PARKS_FILE, problems, () => {
+			const unbuiltText = readIfExists(unbuiltParksFile);
+			return unbuiltText === null ? [] : parseWaits(unbuiltText, UNBUILT_PARKS_FILE, 'unbuilt_park');
+		}) ?? [];
 	for (const wait of unbuilt) {
 		const park = /** @type {import('./lib/course_waits.mjs').UnbuiltPark} */ (wait.park);
 		if (wanted({ region: park.region, park: park.slug }) && fs.existsSync(path.join(root, park.region, park.slug))) {

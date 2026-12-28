@@ -16,9 +16,8 @@ class _FakeHttp extends http.BaseClient {
   String? stamp = 's1';
   final moves = <String>[];
 
-  /// Donors of the run's fundraiser; null when it has none.
-  int? donors;
-  bool fundraiserDown = false;
+  /// Whether the run's fundraiser took money, which the database refuses with.
+  bool donatedTo = false;
   void Function(http.Request request)? onRequest;
 
   @override
@@ -26,8 +25,10 @@ class _FakeHttp extends http.BaseClient {
     requests.add(request as http.Request);
     onRequest?.call(request);
     final path = request.url.path;
-    if (fundraiserDown && path.endsWith('/fundraisers')) {
-      return http.StreamedResponse(Stream.value(utf8.encode('{}')), 500,
+    if (donatedTo && path.endsWith('/rpc/delete_run_for_good')) {
+      final refusal = {'code': '55006', 'message': 'no', 'details': null};
+      return http.StreamedResponse(
+          Stream.value(utf8.encode(jsonEncode(refusal))), 400,
           headers: {'content-type': 'application/json'}, request: request);
     }
     final Object answer;
@@ -45,8 +46,6 @@ class _FakeHttp extends http.BaseClient {
       answer = [
         if (path == '/rest/v1/runs' && stamp != null)
           {'id': 'r', 'user_id': 'u', 'updated_at': stamp},
-        if (donors != null && path.endsWith('/fundraisers')) {'id': 'f'},
-        if (path.endsWith('/rpc/fundraiser_totals')) {'donor_count': donors},
       ];
     }
     return http.StreamedResponse(
@@ -112,26 +111,14 @@ void main() {
     });
   }
 
-  test('a run whose fundraiser has donations is refused', () async {
-    fake.donors = 1;
+  test('a run the database refuses is kept, with its code', () async {
+    fake.donatedTo = true;
     await expectLater(
         api.deleteRunById('r'),
         throwsA(isA<PostgrestException>()
             .having((e) => e.code, 'code', '55006')));
-    expect(versionsSent(), isEmpty);
-  });
-
-  test('a fundraiser nobody has given to does not hold its run', () async {
-    fake.donors = 0;
-    await api.deleteRunById('r');
-    expect(fake.stamp, isNull);
-  });
-
-  test('donations that could not be asked about: nothing is removed', () async {
-    fake.fundraiserDown = true;
-    await expectLater(
-        api.deleteRunById('r'), throwsA(isA<PostgrestException>()));
-    expect(versionsSent(), isEmpty);
+    expect(fake.stamp, 's1');
+    expect(removed(), isEmpty);
   });
 
   test('a run the account never got: only its files go', () async {

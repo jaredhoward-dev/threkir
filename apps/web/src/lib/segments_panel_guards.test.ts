@@ -215,7 +215,7 @@ test('/segments/[id] cannot strand the page on a failed segment fetch', () => {
 	assert.match(loader![0], /loadFailed = true/, 'a failed fetch must set loadFailed');
 	assert.match(
 		loader![0],
-		/finally \{\s*loading = false;/,
+		/finally \{\s*(?:if \(seq === loadSeq\) )?loading = false;/,
 		'loading must clear on the failure path too, not only on success',
 	);
 	assert.match(

@@ -16,6 +16,7 @@ import '../mentions.dart';
 import '../run_reactions.dart';
 import '../screens/profile_screen.dart';
 import '../social_service.dart';
+import '../widgets/char_limit_counter.dart';
 import '../widgets/report_sheet.dart';
 import '../widgets/top_banner.dart';
 import '../widgets/undo_bar.dart';
@@ -337,6 +338,7 @@ class _RunSocialSectionState extends State<RunSocialSection> {
     final ctrl = parentId == null ? _draftCtrl : _replyCtrl;
     final body = ctrl.text.trim();
     if (body.isEmpty || _viewerId == null) return;
+    if (refuseTooLong(context, [ctrl])) return;
     setState(() => _posting = true);
     try {
       final inserted = await widget.api.addRunComment(
@@ -849,6 +851,8 @@ class _Composer extends StatelessWidget {
             children: [
               TextField(
                 controller: controller,
+                buildCounter:
+                    charLimitCounter(controller, 2000, onlyOver: true),
                 maxLines: null,
                 minLines: 1,
                 textInputAction: TextInputAction.newline,

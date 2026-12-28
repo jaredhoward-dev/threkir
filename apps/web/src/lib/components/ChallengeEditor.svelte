@@ -1,12 +1,12 @@
 <script lang="ts">
+	import { charLimit } from '#lib/util/char_limit.svelte.ts';
 	import {
 		createChallenge,
 		updateChallenge,
-		fetchMyClubs,
 		fetchParkCollections,
 		type ParkCollection
 	} from '#lib/core/data.ts';
-	import { isParkChallengeMetric } from '#lib/social/challenge_collection.ts';
+	import { isParkChallengeMetric, isRetiredCollectionRefusal } from '#lib/social/challenge_collection.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import type {
 		Challenge,
@@ -28,8 +28,11 @@
 		checkChallengeGoal
 	} from '#lib/social/challenge_goal.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
-	import { untrack } from 'svelte';
+	import { tick, untrack } from 'svelte';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
+	import { readWithin } from '#lib/util/read_within.ts';
 	import { trackDirty } from '#lib/core/form_dirty.ts';
+	import MyClubsRead from './MyClubsRead.svelte';
 	import UnsavedChangesGuard from './UnsavedChangesGuard.svelte';
 
 	interface Props {
@@ -98,6 +101,7 @@
 		goalValue,
 		activityType,
 		clubId,
+		parkCollectionId,
 		startsAt,
 		endsAt,
 		isPublic,
@@ -158,36 +162,72 @@
 		}
 	});
 
-	let adminClubs = $state<ClubWithMeta[]>([]);
-	$effect(() => {
-		fetchMyClubs()
-			.then((clubs) => {
-				adminClubs = clubs.filter(
-					(c) => c.viewer_role === 'owner' || c.viewer_role === 'admin'
-				);
-			})
-			.catch(() => {
-				adminClubs = [];
-			});
-	});
+	let myClubs = $state<ClubWithMeta[] | null>(null);
+	let clubsFailed = $state(false);
+	const adminClubs = $derived(
+		(myClubs ?? []).filter((c) => c.viewer_role === 'owner' || c.viewer_role === 'admin')
+	);
+	const asksForClub = $derived(scope !== 'club_vs_club' && !existing);
+	// The club is set once, at creation, so nothing is created while the list
+	// is still out: it would be open to anyone without the author having been
+	// offered their club. A failed read says that is what they will get.
+	const clubsPending = $derived(asksForClub && myClubs === null && !clubsFailed);
 
 	// The CHECK refuses a collection on any other metric, so the read is made
 	// once the first time a park metric is picked and the choice is dropped
 	// when the author leaves it.
 	let collections = $state<ParkCollection[] | null>(null);
+	let collectionsFailed = $state(false);
+	// The collection too is set once, at creation, and none means any park, so
+	// Create waits for the list or for the message that it could not be read.
+	const collectionsPending = $derived(
+		parkMetric && !existing && collections === null && !collectionsFailed
+	);
+	// Only active collections are readable, so one missing from a list that was
+	// read has been retired. The challenge still has it, and an edit never
+	// writes it.
+	const collectionRetired = $derived(
+		!!existing?.park_collection_id &&
+			collections !== null &&
+			!collections.some((c) => c.id === existing.park_collection_id)
+	);
+	// Refused at Create because it was retired after the list was read. It stays
+	// in the picker while it is the choice: falling back to "Any park" would
+	// create a challenge the author did not ask for, and it cannot be changed.
+	let refusedCollection = $state<ParkCollection | null>(null);
+	const collectionRefused = $derived(
+		refusedCollection !== null && parkCollectionId === refusedCollection.id
+	);
+	const offeredCollections = $derived.by(() => {
+		const offered = collections ?? [];
+		return refusedCollection && collectionRefused && !offered.some((c) => c.id === refusedCollection?.id)
+			? [...offered, refusedCollection]
+			: offered;
+	});
+	let collectionSelect = $state<HTMLSelectElement>();
+	let collectionsReading = false;
+	async function loadCollections() {
+		if (collectionsReading) return;
+		collectionsReading = true;
+		collectionsFailed = false;
+		try {
+			const rows = await readWithin(fetchParkCollections());
+			collections = rows.filter((c) => c.is_active);
+		} catch (e) {
+			console.error('challenge form: park collections read failed', e);
+			collectionsFailed = true;
+		} finally {
+			collectionsReading = false;
+		}
+	}
 	$effect(() => {
 		if (!parkMetric) {
 			parkCollectionId = '';
 			return;
 		}
-		if (collections !== null) return;
-		fetchParkCollections()
-			.then((rows) => {
-				collections = rows.filter((c) => c.is_active);
-			})
-			.catch(() => {
-				collections = [];
-			});
+		untrack(() => {
+			if (collections === null && !collectionsFailed) void loadCollections();
+		});
 	});
 
 	// club_vs_club aggregates across many clubs, so it never anchors to a single
@@ -206,7 +246,7 @@
 
 	async function submit(e: Event) {
 		e.preventDefault();
-		if (!title.trim() || busy) return;
+		if (!title.trim() || busy || clubsPending || collectionsPending) return;
 
 		// Validate in one pass so every invalid field is flagged at once. Both
 		// rules mirror a CHECK that raises a 23514 naming neither the bound nor
@@ -227,6 +267,7 @@
 		windowError = nextWindowError;
 		if (nextGoalError || nextWindowError) return;
 
+		const sentCollectionId = parkCollectionId;
 		busy = true;
 		try {
 			const goal = storedGoal;
@@ -251,7 +292,7 @@
 					goal_value: goal,
 					activity_type: activityType || null,
 					club_id: scope === 'club_vs_club' ? null : clubId || null,
-					park_collection_id: parkMetric ? parkCollectionId || null : null,
+					park_collection_id: parkMetric ? sentCollectionId || null : null,
 					starts_at: new Date(startsAt).toISOString(),
 					ends_at: new Date(endsAt).toISOString(),
 					is_public: isPublic
@@ -260,6 +301,14 @@
 			oncreated?.({ id: created.id });
 			}
 		} catch (err) {
+			const picked = offeredCollections.find((c) => c.id === sentCollectionId);
+			if (picked && parkCollectionId === sentCollectionId && isRetiredCollectionRefusal(err)) {
+				refusedCollection = picked;
+				void loadCollections();
+				await tick();
+				collectionSelect?.focus();
+				return;
+			}
 			showToast(errorCopy(err, m, 'challenges.createFailed', 'challenges.createFailed'), 'error');
 		} finally {
 			busy = false;
@@ -276,7 +325,7 @@
 			<input
 				type="text"
 				bind:value={title}
-				maxlength="120"
+				{@attach charLimit(120, () => title)}
 				required
 				aria-describedby="challenge-title-hint"
 			/>
@@ -286,7 +335,7 @@
 
 	<label>
 		{m('challenges.descriptionLabel')}
-		<textarea bind:value={description} rows="2" maxlength="2000"></textarea>
+		<textarea bind:value={description} rows="2" {@attach charLimit(2000, () => description)}></textarea>
 	</label>
 
 	<div class="row-2">
@@ -319,24 +368,58 @@
 		</div>
 	</div>
 
-	{#if parkMetric && collections && collections.length > 0}
+	{#if parkMetric && collectionRetired}
+		<p class="field-hint" data-testid="challenge-collection-retired">
+			{m('challenges.collectionRetired')}
+		</p>
+	{:else if parkMetric && offeredCollections.length > 0}
 		<div class="field">
 			<label>
 				{m('challenges.collectionLabel')}
 				<select
+					bind:this={collectionSelect}
 					bind:value={parkCollectionId}
 					disabled={!!existing}
+					aria-invalid={collectionRefused}
 					aria-describedby="challenge-collection-hint"
 					data-testid="challenge-collection"
 				>
 					<option value="">{m('challenges.collectionAny')}</option>
-					{#each collections as c (c.id)}
+					{#each offeredCollections as c (c.id)}
 						<option value={c.id}>{c.title}</option>
 					{/each}
 				</select>
 			</label>
 			<span class="field-hint" id="challenge-collection-hint">{m('challenges.collectionHint')}</span>
+			{#if collectionRefused}
+				<span class="error" role="alert" data-testid="challenge-collection-refused">
+					{m('challenges.collectionRefused')}
+				</span>
+			{/if}
 		</div>
+	{:else if parkMetric && collectionsFailed}
+		<div class="collections-unread" role="alert" data-testid="challenge-collections-error">
+			<span>
+				{!existing
+					? m('challenges.collectionsUnread')
+					: existing.park_collection_id
+						? m('challenges.collectionsUnreadKept')
+						: m('collections.loadFailed')}
+			</span>
+			<button
+				type="button"
+				class="btn btn-outline btn-sm"
+				onclick={handsFocus(loadCollections, [
+					'[data-testid="challenge-collections-error"] button',
+					'[data-testid="challenge-collection"]:not(:disabled)',
+					'[aria-describedby="challenge-goal-hint"]'
+				])}
+			>
+				{m('races.retry')}
+			</button>
+		</div>
+	{:else if parkMetric && collections === null}
+		<p class="field-hint" role="status">{m('collections.loading')}</p>
 	{/if}
 
 	<div class="row-2">
@@ -383,8 +466,9 @@
 		</div>
 	</div>
 
-	{#if scope !== 'club_vs_club' && !existing}
+	{#if asksForClub}
 		<div class="field">
+			{#if myClubs !== null}
 			<label>
 				{m('challenges.clubLabel')}
 				<select bind:value={clubId} aria-describedby="challenge-club-hint">
@@ -395,6 +479,13 @@
 				</select>
 			</label>
 			<span class="field-hint" id="challenge-club-hint">{m('challenges.clubHint')}</span>
+			{/if}
+			<MyClubsRead
+				bind:clubs={myClubs}
+				bind:failed={clubsFailed}
+				message={m('challenges.clubsUnread')}
+				after={'[aria-describedby="challenge-club-hint"]'}
+			/>
 		</div>
 	{/if}
 
@@ -432,13 +523,21 @@
 		<button type="button" class="btn btn-secondary" onclick={() => oncancel?.()}>
 			{m('challenges.cancel')}
 		</button>
-		<button type="submit" class="btn btn-primary" disabled={busy || !title.trim()}>
+		<button type="submit" class="btn btn-primary" aria-disabled={busy || clubsPending || collectionsPending || !title.trim()}>
 			{existing ? m('challenges.save') : m('challenges.create')}
 		</button>
 	</div>
 </form>
 
 <style>
+	.collections-unread {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-sm);
+		color: var(--color-danger-text);
+		font-size: 0.9rem;
+	}
 	.goal-row {
 		display: flex;
 		align-items: center;

@@ -18,6 +18,7 @@ import '../lib/food_search.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/l10n/date_format.dart';
 import '../lib/local_food_store.dart';
+import '../lib/offline_sync_store.dart' show AccountMark;
 import '../lib/widgets/food_estimate_badge.dart';
 import '../lib/widgets/nutrition_log_sheet.dart';
 import 'pump_until.dart';
@@ -44,6 +45,7 @@ Future<({LocalFoodStore store, Directory dir, bool Function() persisted})>
 class _ThrowingFoodStore extends LocalFoodStore {
   @override
   Future<StoredFood> createLocal({
+    required AccountMark mark,
     required DateTime startedAt,
     required String itemName,
     String? mealSlot,
@@ -149,6 +151,36 @@ void main() {
       expect(e['meal_slot'], mealSlotForTime(DateTime.now()),
           reason: 'the composer opens on the slot the clock is in');
       expect(e['calories'], 105.0);
+    } finally {
+      f.dir.deleteSync(recursive: true);
+    }
+  });
+
+  testWidgets('a typed item name past the limit is refused and kept',
+      (tester) async {
+    final f = await _store('too_long_');
+    try {
+      await tester.pumpWidget(_host(f.store));
+      await tester.pump();
+      await tester.tap(find.text('Enter manually'));
+      await tester.pump();
+      final long = 'b' * 201;
+      await tester.enterText(
+          find.widgetWithText(TextField, 'Item name'), long);
+      await tester.enterText(find.widgetWithText(TextField, 'Calories'), '105');
+      await tester.pump();
+      final add = find.widgetWithText(FilledButton, 'Add');
+      await tester.ensureVisible(add);
+      await tester.pump();
+      await tester.tap(add);
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('Too long: 201/200. Shorten the text to continue.'),
+          findsOneWidget);
+      expect(f.store.rows, isEmpty);
+      expect(find.text(long, skipOffstage: false), findsOneWidget);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pump(const Duration(seconds: 1));
     } finally {
       f.dir.deleteSync(recursive: true);
     }
@@ -719,7 +751,7 @@ void main() {
                   savedSlots: const ['breakfast', 'snack'],
                   onLog: (slot, at) async {
                     slots.add(slot);
-                    await s.createLocal(startedAt: at, itemName: 'Rice');
+                    await s.createLocal(mark: s.accountMark(), startedAt: at, itemName: 'Rice');
                     return true;
                   },
                 ),
@@ -753,7 +785,7 @@ void main() {
               savedSlots: const ['breakfast'],
               onLog: (slot, at) async {
                 slots.add(slot);
-                await s.createLocal(startedAt: at, itemName: 'Rice');
+                await s.createLocal(mark: s.accountMark(), startedAt: at, itemName: 'Rice');
                 return true;
               },
             ),
@@ -765,7 +797,7 @@ void main() {
 
     Future<void> writeTwo(LocalFoodStore s, String? slot, DateTime at) async {
       for (final name in ['Rice', 'Beans']) {
-        await s.createLocal(startedAt: at, itemName: name, mealSlot: slot);
+        await s.createLocal(mark: s.accountMark(), startedAt: at, itemName: name, mealSlot: slot);
       }
     }
 
@@ -1099,6 +1131,7 @@ void main() {
       await tester.runAsync(() async {
         for (final name in logged) {
           await f.store.createLocal(
+              mark: f.store.accountMark(),
               startedAt: DateTime.now(), itemName: name, mealSlot: 'lunch');
         }
       });
@@ -1322,6 +1355,7 @@ void main() {
         await s.init(overrideDirectory: seeded);
         for (final (i, name) in ['Soup', 'Toast', 'Apple'].indexed) {
           await s.createLocal(
+              mark: s.accountMark(),
               startedAt: DateTime.now().subtract(Duration(days: i + 1)),
               itemName: name,
               mealSlot: 'dinner');

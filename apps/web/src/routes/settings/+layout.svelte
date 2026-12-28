@@ -382,4 +382,11 @@
 			margin-inline: var(--page-padding-x);
 		}
 	}
+
+	@media (max-width: 15rem) {
+		.nav-item {
+			max-width: 100%;
+			overflow-wrap: anywhere;
+		}
+	}
 </style>

@@ -166,4 +166,11 @@
 			transition: none;
 		}
 	}
+
+	@media (max-width: 15rem) {
+		.label,
+		.pace {
+			flex-wrap: wrap;
+		}
+	}
 </style>

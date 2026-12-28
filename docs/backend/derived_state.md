@@ -433,7 +433,7 @@ retention cron referenced in a comment that was never created.
   <club> and status = 'active'`.
 - **Consumers (read the cache, do NOT recompute):** `search_clubs` (sort key)
   and every `enrichClubs` caller in `apps/web/src/lib/core/data.ts`
-  (`browseClubs`, `searchClubs` name/label fallback, `fetchMyClubs`,
+  (`browseClubs`, `searchClubs` name/label fallback, `fetchMyClubsWithError`,
   `fetchClubBySlug`) — `CLUB_SELECT_COLS` selects `member_count` and
   `enrichClubs` reads `c.member_count` (issue #331; the old post-query aggregate
   is gone), and mobile's `SocialService._enrichClubs` reads the same column off
@@ -693,7 +693,7 @@ TS route coverage measure over a stored track (issue #1636,
 
 ## `run_deletions`
 
-Not a cache of another table: the runs it names are gone, so nothing can rebuild it. The contract is with `runs`: a runner's id is in `run_deletions` or in `runs`, never both. `runs_record_deletions` (AFTER DELETE) and `runs_clear_deletions` (AFTER INSERT), both statement triggers in the deleting or inserting transaction, keep it. A phone deletes its copies on it, so a row left behind for a live run would matter; the phone therefore checks `runs` too. Kept 365 days. A row with `gone_on_strava` also keeps the run out: a client's insert under that id is skipped (`20280629140100`, [decisions § 3425](../architecture/decisions.md)). It is written while the run is in Recently deleted, and a restore clears it with the row. Migration `20280329100000`, [decisions § 3160](../architecture/decisions.md); pgtap `run_deletions_test.sql`, `strava_deletes_and_edits_test.sql`.
+Not a cache of another table: the runs it names are gone, so nothing can rebuild it. The contract is with `runs`: a runner's id is in `run_deletions` or in `runs`, never both. `runs_record_deletions` (AFTER DELETE) and `runs_clear_deletions` (AFTER INSERT), both statement triggers in the deleting or inserting transaction, keep it. A phone deletes its copies on it, so a row left behind for a live run would matter; the phone therefore checks `runs` too. Kept 365 days. A row with `gone_on_strava` also keeps the run out: a client's insert under that id is skipped (`20280629140100`, [decisions § 3425](../architecture/decisions.md)). It is written while the run is in Recently deleted, or later if the run was erased here first (`private.deleted_strava_runs`, `20280726100300`, [decisions § 3532](../architecture/decisions.md)), and a restore clears it with the row. Migration `20280329100000`, [decisions § 3160](../architecture/decisions.md); pgtap `run_deletions_test.sql`, `strava_deletes_and_edits_test.sql`.
 
 ## `deleted_items`
 

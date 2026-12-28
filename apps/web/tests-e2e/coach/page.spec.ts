@@ -5,7 +5,7 @@ import { USER_A } from '../fixtures/users';
 
 const SEED_PLAN_ID = 'a1a1eada-aaaa-0000-0000-000000000001';
 // en `coachChat.errorStreamFailed`: what a failed or cut-off stream shows.
-const STREAM_FAILED = "The Coach's reply was cut off. Try sending your message again.";
+const STREAM_FAILED = "The Coach's reply was cut off. Your question is still here.";
 
 /**
  * /coach — Anthropic-backed chat surface. The LLM round-trip itself
@@ -24,7 +24,7 @@ test.describe('/coach', () => {
 	test.use({ storageState: USER_A.storageStatePath });
 
 	test.beforeEach(async () => {
-		// The plan ChipDropdown lists fetchMyPlans() ordered by
+		// The plan ChipDropdown lists fetchMyPlansWithError() ordered by
 		// created_at DESC, so any test that plants an extra plan for
 		// runner pushes Richmond Half 2026 off the first row of the
 		// dropdown. The keyboard-nav test below (ArrowDown from "No

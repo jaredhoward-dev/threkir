@@ -13,9 +13,9 @@ import '../lib/preferences.dart';
 import '../lib/screens/route_detail_screen.dart';
 import 'pump_until.dart';
 
-cm.Route _route() => cm.Route(
+cm.Route _route({String userId = 'owner'}) => cm.Route(
   id: 'r1',
-  userId: 'owner',
+  userId: userId,
   name: 'Old import',
   waypoints: const [],
   distanceMetres: 5000,
@@ -31,9 +31,27 @@ class _DeleteApi extends ApiClient {
   final bool impactThrows;
   final Object? deleteError;
   int deleteCalls = 0;
+  String? user = 'owner';
+
+  /// Who the server shows the route under. [holderError] is no answer.
+  String? holder;
+  Object? holderError;
 
   @override
-  String? get userId => 'owner';
+  Future<({cm.Route? route, String? ownerId})> fetchRouteById(
+    String routeId,
+  ) async {
+    final e = holderError;
+    if (e != null) throw e;
+    final owner = holder;
+    return (
+      route: owner == null ? null : _route(userId: owner),
+      ownerId: owner,
+    );
+  }
+
+  @override
+  String? get userId => user;
 
   @override
   Future<RouteDeleteImpact> fetchRouteDeleteImpact(String routeId) async {
@@ -58,7 +76,13 @@ class _DeleteApi extends ApiClient {
 
 final _navKey = GlobalKey<NavigatorState>();
 
-Future<LocalRouteStore> _pump(WidgetTester tester, ApiClient api) async {
+Future<LocalRouteStore> _pump(
+  WidgetTester tester,
+  ApiClient api, {
+  bool lostList = false,
+  String createdBy = 'owner',
+}) async {
+  final route = _route(userId: createdBy);
   SharedPreferences.setMockInitialValues({});
   final prefs = Preferences();
   await prefs.init();
@@ -66,7 +90,19 @@ Future<LocalRouteStore> _pump(WidgetTester tester, ApiClient api) async {
     () => Directory.systemTemp.createTemp('route_delete_test'),
   ))!;
   addTearDown(() => dir.deleteSync(recursive: true));
-  final store = LocalRouteStore()..debugSeed([_route()], dir: dir);
+  final store = LocalRouteStore();
+  if (lostList) {
+    await tester.runAsync(() async {
+      final before = LocalRouteStore()..currentUserIdProvider = () => api.userId;
+      await before.init(overrideDirectory: dir);
+      await before.save(route);
+      File('${dir.path}/synced_route_ids.json').writeAsStringSync('{');
+      await store.init(overrideDirectory: dir);
+    });
+  } else {
+    store.debugSeed([route], dir: dir);
+  }
+  store.currentUserIdProvider = () => api.userId;
 
   await tester.pumpWidget(
     MaterialApp(
@@ -79,7 +115,7 @@ Future<LocalRouteStore> _pump(WidgetTester tester, ApiClient api) async {
   _navKey.currentState!.push(
     MaterialPageRoute<void>(
       builder: (_) => RouteDetailScreen(
-        route: _route(),
+        route: route,
         routeStore: store,
         preferences: prefs,
         apiClient: api,
@@ -212,6 +248,28 @@ void main() {
       expect(store.routes.where((r) => r.id == 'r1'), isEmpty);
     });
 
+    testWidgets(
+      'a route that may never have been sent is not deleted under its id',
+      (tester) async {
+        final api = _DeleteApi();
+        final store = await _pump(tester, api, lostList: true);
+        await _openDelete(tester);
+        expect(_inDialog('2 other runners have saved it.'), findsNothing);
+
+        await tester.tap(find.widgetWithText(TextButton, 'Delete'));
+        await tester.pump();
+        await pumpUntil(
+          tester,
+          () => !_navKey.currentState!.canPop(),
+          describe: 'the screen to pop back to the list',
+        );
+        expect(api.deleteCalls, 0);
+        expect(store.routes, isEmpty);
+        expect(store.pendingRemoteDeletesForUser('owner'), {'r1'});
+        expect(store.deletesOwnRowOnly('r1'), isTrue);
+      },
+    );
+
     testWidgets('a failed count still opens the confirm and says so', (
       tester,
     ) async {
@@ -251,5 +309,80 @@ void main() {
         await tester.pump(const Duration(seconds: 10));
       },
     );
+  });
+
+  group("another member's route that is only presumed sent "
+      '(decisions § 3536)', () {
+    Future<void> confirm(WidgetTester tester) async {
+      await tester.tap(find.widgetWithText(TextButton, 'Delete'));
+      await tester.pump();
+      await pumpUntil(
+        tester,
+        () => !_navKey.currentState!.canPop(),
+        describe: 'the screen to pop back to the list',
+      );
+    }
+
+    testWidgets('is deleted on the server that holds it', (tester) async {
+      final api = _DeleteApi()..holder = 'member';
+      final store =
+          await _pump(tester, api, lostList: true, createdBy: 'member');
+      await _openDelete(tester);
+      expect(_inDialog('2 other runners have saved it.'), findsOneWidget);
+      await confirm(tester);
+      expect(api.deleteCalls, 1);
+      expect(store.routes, isEmpty);
+      expect(find.textContaining('this phone only'), findsNothing);
+    });
+
+    testWidgets('is said to be gone from the phone only when the server shows '
+        'none', (tester) async {
+      final api = _DeleteApi();
+      final store =
+          await _pump(tester, api, lostList: true, createdBy: 'member');
+      await _openDelete(tester);
+      await confirm(tester);
+      expect(api.deleteCalls, 0);
+      expect(store.routes, isEmpty);
+      expect(find.textContaining('removed from this phone only'),
+          findsOneWidget);
+      await tester.pump(const Duration(seconds: 10));
+    });
+
+    testWidgets('stays when the server gave no answer', (tester) async {
+      final api = _DeleteApi()..holderError = StateError('down');
+      final store =
+          await _pump(tester, api, lostList: true, createdBy: 'member');
+      await tester.tap(find.byTooltip('More'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(find.text('Delete route'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.textContaining('Delete failed'), findsOneWidget);
+      expect(api.deleteCalls, 0);
+      expect(store.routes, hasLength(1));
+      await tester.pump(const Duration(seconds: 10));
+    });
+  });
+
+  // decisions § 3524
+  testWidgets('a delete confirmed after the account changed deletes nothing '
+      'and says so', (tester) async {
+    final api = _DeleteApi();
+    final store = await _pump(tester, api);
+    await _openDelete(tester);
+    api.user = 'somebody-else';
+    await tester.tap(find.widgetWithText(TextButton, 'Delete'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(find.text('You were signed out, so nothing was deleted.'),
+        findsOneWidget);
+    expect(api.deleteCalls, 0);
+    expect(store.routes, hasLength(1));
+    expect(store.pendingRemoteDeletesForUser('somebody-else'), isEmpty);
+    await tester.pump(const Duration(seconds: 7));
   });
 }

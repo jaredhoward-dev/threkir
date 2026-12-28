@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:ui_kit/ui_kit.dart'
     show DetailHero, DetailMeta, DetailPage, HeroCta, SectionHeader;
 
+import '../backend_timeout.dart';
 import '../course_drive.dart' show DriveMarkerInput, DrivePoint;
 import '../course_drive_flag.dart';
 import '../l10n/date_format.dart' show formatIsoDay, formatIsoInstantDay;
@@ -29,6 +30,7 @@ import '../training.dart' show toIsoDate;
 import '../training_service.dart';
 import '../undo_queue.dart';
 import '../web_base_url.dart';
+import '../widgets/char_limit_counter.dart';
 import '../widgets/error_state.dart';
 import '../widgets/course_alerts_section.dart';
 import '../widgets/provenance_badge.dart';
@@ -115,14 +117,34 @@ class _RaceDetailScreenState extends State<RaceDetailScreen> {
   bool _loadFailed = false;
   List<RaceListingRun>? _runs;
   bool _runsFailed = false;
-  List<RacePlanOwnPlan> _ownPlans = const [];
+  /// The runner's plans, null until a read has answered: what the train
+  /// action offers rests on them.
+  List<RacePlanOwnPlan>? _ownPlans;
+  bool _plansFailed = false;
+  int _plansSeq = 0;
   RacePlanEffort? _recentEffort;
+
+  /// The AI description is sent as soon as the wizard opens with it, so the
+  /// action waits until this read has answered or failed.
+  bool _effortSettled = false;
+  bool _effortFailed = false;
   // Fail-closed: the AI action stays hidden until the deploy says the
   // assistant is live.
   bool _aiPlan = false;
-  List<OrganiserClub> _myClubs = const [];
+  /// Null until a read has answered: the claim and course controls rest on it.
+  List<OrganiserClub>? _myClubs;
+  bool _clubsFailed = false;
+  int _clubsSeq = 0;
   String? _mySuggestionRouteId;
+
+  /// Sending a suggestion replaces the one still waiting, so none is offered
+  /// before this read has said whether there is one.
+  bool _mySuggestionRead = false;
+  bool _mySuggestionFailed = false;
+  int _mySuggestionSeq = 0;
   List<RaceCourseSuggestion> _suggestions = const [];
+  bool _suggestionsFailed = false;
+  int _suggestionsSeq = 0;
   bool _busy = false;
 
   late final TrainingService _training = widget.training ?? TrainingService();
@@ -188,33 +210,70 @@ class _RaceDetailScreenState extends State<RaceDetailScreen> {
     }
   }
 
-  // Auxiliary: a failed read hides the course tools, never breaks the screen.
+  // Auxiliary: none of these breaks the screen, and each failure is said in
+  // the course tools with its own Retry (decisions § 3466).
   Future<void> _loadCourseContext() async {
     if (!widget.service.isSignedIn) return;
-    try {
-      final clubs = await widget.service.fetchMyOrganiserClubs();
-      if (mounted) setState(() => _myClubs = clubs);
-    } catch (e) {
-      debugPrint('RaceDetailScreen: organiser clubs read failed: $e');
-    }
-    try {
-      final routeId =
-          await widget.service.fetchMyRaceCourseSuggestionRouteId(widget.listingId);
-      if (mounted) setState(() => _mySuggestionRouteId = routeId);
-    } catch (e) {
-      debugPrint('RaceDetailScreen: own suggestion read failed: $e');
-    }
-    await _loadSuggestions();
+    await Future.wait([_loadClubs(), _loadMySuggestion(), _loadSuggestions()]);
   }
 
-  // Auxiliary: empty for anyone who is not a reviewer, and on a failed read.
+  Future<void> _loadClubs() async {
+    final seq = ++_clubsSeq;
+    if (_clubsFailed) setState(() => _clubsFailed = false);
+    try {
+      final clubs = await widget.service
+          .fetchMyOrganiserClubs()
+          .timeout(kBackendLoadTimeout);
+      if (!mounted || seq != _clubsSeq) return;
+      setState(() => _myClubs = clubs);
+    } catch (e) {
+      debugPrint('RaceDetailScreen: organiser clubs read failed: $e');
+      if (!mounted || seq != _clubsSeq) return;
+      setState(() => _clubsFailed = true);
+    }
+  }
+
+  // The queue's own error waits for the clubs, which say whether the runner
+  // reviews this race at all, so one Retry asks for both.
+  Future<void> _retryClubs() => Future.wait([
+        _loadClubs(),
+        if (_suggestionsFailed) _loadSuggestions(),
+      ]);
+
+  Future<void> _loadMySuggestion() async {
+    final seq = ++_mySuggestionSeq;
+    if (_mySuggestionFailed) setState(() => _mySuggestionFailed = false);
+    try {
+      final routeId = await widget.service
+          .fetchMyRaceCourseSuggestionRouteId(widget.listingId)
+          .timeout(kBackendLoadTimeout);
+      if (!mounted || seq != _mySuggestionSeq) return;
+      setState(() {
+        _mySuggestionRouteId = routeId;
+        _mySuggestionRead = true;
+      });
+    } catch (e) {
+      debugPrint('RaceDetailScreen: own suggestion read failed: $e');
+      if (!mounted || seq != _mySuggestionSeq) return;
+      setState(() => _mySuggestionFailed = true);
+    }
+  }
+
+  // Empty for anyone who is not a reviewer. A queue already shown stands when
+  // a later read of it fails.
   Future<void> _loadSuggestions() async {
+    final seq = ++_suggestionsSeq;
+    if (_suggestionsFailed) setState(() => _suggestionsFailed = false);
     try {
       final rows = await widget.service
-          .fetchRaceCourseSuggestionsForReview(widget.listingId);
-      if (mounted) setState(() => _suggestions = rows);
+          .fetchRaceCourseSuggestionsForReview(widget.listingId)
+          .timeout(kBackendLoadTimeout);
+      if (!mounted || seq != _suggestionsSeq) return;
+      setState(() => _suggestions = rows);
     } catch (e) {
       debugPrint('RaceDetailScreen: suggestion queue read failed: $e');
+      if (!mounted || seq != _suggestionsSeq) return;
+      setState(() => _suggestionsFailed = true);
     }
   }
 
@@ -248,7 +307,9 @@ class _RaceDetailScreenState extends State<RaceDetailScreen> {
 
   Future<void> _claim(RaceListingView race) async {
     final l = AppLocalizations.of(context);
-    var clubId = _myClubs.first.id;
+    final clubs = _myClubs;
+    if (clubs == null || clubs.isEmpty) return;
+    var clubId = clubs.first.id;
     final picked = await showDialog<String>(
       context: context,
       builder: (ctx) => StatefulBuilder(
@@ -267,7 +328,7 @@ class _RaceDetailScreenState extends State<RaceDetailScreen> {
                 isExpanded: true,
                 decoration: InputDecoration(labelText: l.raceCourseClaimClub),
                 items: [
-                  for (final c in _myClubs)
+                  for (final c in clubs)
                     DropdownMenuItem(
                         value: c.id,
                         child: Text(c.name, overflow: TextOverflow.ellipsis)),
@@ -304,112 +365,25 @@ class _RaceDetailScreenState extends State<RaceDetailScreen> {
     final l = AppLocalizations.of(context);
     final clubId = race.organiserClubId;
     if (clubId == null) return;
-    List<CourseRouteOption> routes;
-    try {
-      routes = await widget.service.fetchClubPublicRoutes(clubId);
-    } catch (e) {
-      debugPrint('RaceDetailScreen: club routes read failed: $e');
-      if (mounted) showTopBanner(context, l.raceCourseLinkFailed);
-      return;
-    }
-    if (!mounted) return;
     final current = race.course?.routeId;
-    final preferred = approving != null && approving.routeClubId == clubId
-        ? approving.routeId
-        : current;
-    String? routeId = routes.any((r) => r.id == preferred)
-        ? preferred
-        : (routes.isEmpty ? null : routes.first.id);
-    var source = race.course?.source ?? 'official';
-    final canRemove = approving == null && current != null;
-    final dialogTitle = approving != null
-        ? l.raceCourseReviewApproveTitle
-        : l.raceCourseLinkTitle;
     final choice = await showDialog<_LinkChoice>(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setLocal) => AlertDialog(
-          scrollable: true,
-          title: Text(dialogTitle),
-          content: routes.isEmpty
-              ? Text(l.raceCourseLinkNoRoutes,
-                  key: const Key('race-course-link-empty'))
-              : Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (approving != null) ...[
-                      Text(l.raceCourseReviewApproveBody(approving.routeName)),
-                      const SizedBox(height: 12),
-                    ],
-                    DropdownButtonFormField<String>(
-                      key: const Key('race-course-link-route'),
-                      initialValue: routeId,
-                      isExpanded: true,
-                      decoration:
-                          InputDecoration(labelText: l.raceCourseLinkRoute),
-                      items: [
-                        for (final r in routes)
-                          DropdownMenuItem(
-                              value: r.id,
-                              child: Text(r.name,
-                                  overflow: TextOverflow.ellipsis)),
-                      ],
-                      onChanged: (v) => setLocal(() => routeId = v),
-                    ),
-                    const SizedBox(height: 12),
-                    Text(l.raceCourseLinkSourceLabel),
-                    RadioGroup<String>(
-                      groupValue: source,
-                      onChanged: (v) => setLocal(() => source = v ?? source),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          RadioListTile<String>(
-                            value: 'official',
-                            contentPadding: EdgeInsets.zero,
-                            title: Text(l.raceCourseSourceOptionOfficial),
-                          ),
-                          RadioListTile<String>(
-                            key: const Key('race-course-source-traced'),
-                            value: 'traced',
-                            contentPadding: EdgeInsets.zero,
-                            title: Text(l.raceCourseSourceOptionTraced),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-          actions: [
-            if (canRemove)
-              TextButton(
-                key: const Key('race-course-unlink'),
-                onPressed: () => Navigator.pop(ctx, _LinkChoice.remove),
-                child: Text(l.raceCourseUnlink),
-              ),
-            TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: Text(l.commonCancel)),
-            if (routes.isNotEmpty)
-              FilledButton(
-                key: const Key('race-course-link-confirm'),
-                onPressed: () => Navigator.pop(ctx, _LinkChoice.link),
-                child: Text(approving != null
-                    ? l.raceCourseReviewApprove
-                    : l.raceCourseLinkConfirm),
-              ),
-          ],
-        ),
+      builder: (_) => _LinkCourseDialog(
+        loadRoutes: () => widget.service.fetchClubPublicRoutes(clubId),
+        preferredRouteId: approving != null && approving.routeClubId == clubId
+            ? approving.routeId
+            : current,
+        source: race.course?.source ?? 'official',
+        approvingRouteName: approving?.routeName,
+        canRemove: approving == null && current != null,
       ),
     );
-    if (!mounted) return;
-    if (choice == _LinkChoice.remove) {
+    if (choice == null || !mounted) return;
+    final (routeId: chosen, :source) = choice;
+    if (chosen == null) {
       _unlink(race);
       return;
     }
-    final chosen = routeId;
-    if (choice != _LinkChoice.link || chosen == null) return;
     if (approving != null) {
       await _runCourseAction(
         () => widget.service.reviewRaceCourseSuggestion(approving.id, true,
@@ -492,20 +466,12 @@ class _RaceDetailScreenState extends State<RaceDetailScreen> {
 
   Future<void> _suggest(RaceListingView race) async {
     final l = AppLocalizations.of(context);
-    List<CourseRouteOption> routes;
-    try {
-      routes = await widget.service.fetchMyPublicRoutes();
-    } catch (e) {
-      debugPrint('RaceDetailScreen: own routes read failed: $e');
-      routes = const [];
-    }
-    if (!mounted) return;
-    final initial = routes.any((r) => r.id == _mySuggestionRouteId)
-        ? _mySuggestionRouteId
-        : (routes.isEmpty ? null : routes.first.id);
     final picked = await showDialog<({String routeId, String note})>(
       context: context,
-      builder: (_) => _SuggestCourseDialog(routes: routes, initialRouteId: initial),
+      builder: (_) => _SuggestCourseDialog(
+        loadRoutes: widget.service.fetchMyPublicRoutes,
+        preferredRouteId: _mySuggestionRouteId,
+      ),
     );
     if (picked == null || !mounted) return;
     final chosen = picked.routeId;
@@ -533,7 +499,7 @@ class _RaceDetailScreenState extends State<RaceDetailScreen> {
     final access = raceCourseAccess(
       signedIn: widget.service.isSignedIn,
       organiserClubId: race.organiserClubId,
-      myOrganiserClubs: _myClubs,
+      myOrganiserClubs: _myClubs ?? const [],
     );
     if (!access.canClaim &&
         !access.canManage &&
@@ -577,11 +543,31 @@ class _RaceDetailScreenState extends State<RaceDetailScreen> {
             if (access.canSuggest)
               OutlinedButton(
                 key: const Key('race-course-suggest'),
-                onPressed: _busy ? null : () => _courseFlight.openOnce(() => _suggest(race)),
+                onPressed: _busy || !_mySuggestionRead
+                    ? null
+                    : () => _courseFlight.openOnce(() => _suggest(race)),
                 child: Text(l.raceCourseSuggest),
               ),
           ],
         ),
+        if (_clubsFailed)
+          AppErrorState.inline(
+            key: const Key('race-course-clubs-error'),
+            message: l.routeDetailClubsLoadFailed,
+            onRetry: _retryClubs,
+          ),
+        if (access.canSuggest && _mySuggestionFailed)
+          AppErrorState.inline(
+            key: const Key('race-course-own-suggestion-error'),
+            message: l.raceCourseOwnSuggestionLoadFailed,
+            onRetry: _loadMySuggestion,
+          ),
+        if ((access.canClaim || access.canManage) && _suggestionsFailed)
+          AppErrorState.inline(
+            key: const Key('race-course-queue-error'),
+            message: l.raceCourseQueueLoadFailed,
+            onRetry: _loadSuggestions,
+          ),
         if (access.canSuggest && _mySuggestionRouteId != null)
           Padding(
             key: const Key('race-course-suggest-pending'),
@@ -592,7 +578,7 @@ class _RaceDetailScreenState extends State<RaceDetailScreen> {
         if (_suggestions.isNotEmpty) ...[
           const SizedBox(height: 16),
           Text(l.raceCourseReviewHeading, style: theme.textTheme.titleSmall),
-          if (!access.canManage)
+          if (_myClubs != null && !access.canManage)
             Padding(
               key: const Key('race-course-review-claim-first'),
               padding: const EdgeInsets.only(top: 4),
@@ -640,12 +626,16 @@ class _RaceDetailScreenState extends State<RaceDetailScreen> {
     );
   }
 
-  // Auxiliary to the race-to-plan actions: a failed read leaves the plain
-  // "Build a plan" action, never an error on the race screen.
-  Future<void> _loadPlanContext() async {
+  // Plans that could not be read are said in the train actions' place: a
+  // plain "Build a plan" would tell a runner who has one that they do not
+  // (decisions § 3452).
+  Future<void> _loadPlans() async {
+    final seq = ++_plansSeq;
+    if (_plansFailed) setState(() => _plansFailed = false);
     try {
-      final plans = await _training.fetchMyPlans();
-      if (!mounted) return;
+      final plans =
+          await _training.fetchMyPlans().timeout(kBackendLoadTimeout);
+      if (!mounted || seq != _plansSeq) return;
       setState(() => _ownPlans = [
             for (final p in plans)
               RacePlanOwnPlan(
@@ -659,7 +649,13 @@ class _RaceDetailScreenState extends State<RaceDetailScreen> {
           ]);
     } catch (e) {
       debugPrint('RaceDetailScreen: plan read failed: $e');
+      if (!mounted || seq != _plansSeq || _ownPlans != null) return;
+      setState(() => _plansFailed = true);
     }
+  }
+
+  Future<void> _loadPlanContext() async {
+    await _loadPlans();
     var ai = false;
     try {
       ai = await (widget.loadAiPlanAvailable ?? fetchAiPlanAvailable)();
@@ -668,19 +664,38 @@ class _RaceDetailScreenState extends State<RaceDetailScreen> {
     }
     if (!mounted || !ai) return;
     setState(() => _aiPlan = true);
+    await _loadRecentEffort();
+  }
+
+  Future<void> _loadRecentEffort() async {
+    setState(() {
+      _effortSettled = false;
+      _effortFailed = false;
+    });
+    RacePlanEffort? effort;
+    var failed = false;
     try {
-      final history = await _training.fetchPlanRunHistory();
+      final history =
+          await _training.fetchPlanRunHistory().timeout(kBackendLoadTimeout);
       final anchor =
           history == null ? null : predictRaceLadder(history.efforts)?.anchor;
-      if (!mounted || anchor == null) return;
-      setState(() => _recentEffort = RacePlanEffort(
-            distanceM: anchor.distanceM,
-            durationS: anchor.durationS,
-            ageDays: anchor.ageDays,
-          ));
+      if (anchor != null) {
+        effort = RacePlanEffort(
+          distanceM: anchor.distanceM,
+          durationS: anchor.durationS,
+          ageDays: anchor.ageDays,
+        );
+      }
     } catch (e) {
       debugPrint('RaceDetailScreen: recent-effort read failed: $e');
+      failed = true;
     }
+    if (!mounted) return;
+    setState(() {
+      _recentEffort = effort;
+      _effortFailed = failed;
+      _effortSettled = true;
+    });
   }
 
   Future<void> _loadRuns() async {
@@ -811,11 +826,13 @@ class _RaceDetailScreenState extends State<RaceDetailScreen> {
     // A result exists only from race day on; before that the screen says when
     // the import opens rather than offer one that can only come back empty.
     final canImport = race.raceDate.compareTo(today) <= 0;
-    final canTrainFor = racePlanPreset(
+    final trainable = racePlanPreset(
       raceDateIso: race.raceDate,
       distanceM: race.distanceM,
       todayIso: today,
     ).ok;
+    final ownPlans = _ownPlans ?? const <RacePlanOwnPlan>[];
+    final canTrainFor = trainable && !_plansFailed;
     final planRace = RacePlanRace(
       name: race.name,
       raceDateIso: race.raceDate,
@@ -823,12 +840,12 @@ class _RaceDetailScreenState extends State<RaceDetailScreen> {
     );
     // A plan ending before this race: the new plan queues behind it rather
     // than replacing or trimming it (decisions § 2008, § 2154).
-    final chain = canTrainFor ? racePlanChain(_ownPlans, planRace, today) : null;
+    final chain = canTrainFor ? racePlanChain(ownPlans, planRace, today) : null;
     final course = race.course;
     final describe = canTrainFor && _aiPlan
         ? racePlanDescribe(
             race: planRace,
-            goalTimeS: racePlanGoalTimeS(_ownPlans, race.raceDate),
+            goalTimeS: racePlanGoalTimeS(ownPlans, race.raceDate),
             recentEffort: _recentEffort,
             course: course == null
                 ? null
@@ -880,7 +897,7 @@ class _RaceDetailScreenState extends State<RaceDetailScreen> {
             ? HeroCta(
                 key: const Key('race-detail-train'),
                 label: l.racesBuildPlan,
-                onPressed: () => _trainFor(race),
+                onPressed: _ownPlans == null ? null : () => _trainFor(race),
               )
             : canImport
                 ? HeroCta(
@@ -898,8 +915,10 @@ class _RaceDetailScreenState extends State<RaceDetailScreen> {
       if (describe != null)
         OutlinedButton(
           key: const Key('race-detail-tailor-ai'),
-          onPressed: () => _trainFor(race,
-              notBeforeIso: chain?.notBeforeIso, describe: describe),
+          onPressed: _ownPlans == null || !_effortSettled
+              ? null
+              : () => _trainFor(race,
+                  notBeforeIso: chain?.notBeforeIso, describe: describe),
           child: Text(l.racesTailorWithAi),
         ),
       if (race.entryUrl != null)
@@ -958,10 +977,22 @@ class _RaceDetailScreenState extends State<RaceDetailScreen> {
           ],
           cta: primary,
         ),
+        if (trainable && _plansFailed)
+          AppErrorState.inline(
+            key: const Key('race-detail-plans-error'),
+            message: l.plansLoadError,
+            onRetry: _loadPlans,
+          ),
         if (secondary.isNotEmpty) ...[
           const SizedBox(height: 8),
           Wrap(spacing: 8, runSpacing: 8, children: secondary),
         ],
+        if (describe != null && _effortFailed)
+          AppErrorState.inline(
+            key: const Key('race-detail-effort-error'),
+            message: l.racesTailorRunsFailed,
+            onRetry: _loadRecentEffort,
+          ),
         if (chain != null)
           Padding(
             key: const Key('race-detail-season-hint'),
@@ -1034,11 +1065,12 @@ class _RaceDetailScreenState extends State<RaceDetailScreen> {
           ),
         ],
         _courseTools(context, l, race),
-        CourseAlertsSection(
+        CourseAlertsSection.race(
           key: ValueKey('course-alerts-${race.id}'),
           service: widget.service,
           listingId: race.id,
           clubId: race.organiserIsOfficial ? race.organiserClubId : null,
+          organiserClubs: _myClubs ?? const [],
         ),
         const SizedBox(height: 24),
         SectionHeader.title(label: l.racesDetailYourRuns),
@@ -1070,23 +1102,221 @@ class _RaceDetailScreenState extends State<RaceDetailScreen> {
   }
 }
 
+/// What the link dialog answered: the route to link, or none to remove the
+/// course.
+typedef _LinkChoice = ({String? routeId, String source});
+
+/// The routes a course dialog offers, read once it is open and given
+/// [kBackendLoadTimeout].
+mixin _CourseRoutes<T extends StatefulWidget> on State<T> {
+  /// Null until a read has answered: an empty list tells the reader there are
+  /// no public routes.
+  List<CourseRouteOption>? _routes;
+  bool _routesFailed = false;
+  String? _routeId;
+
+  Future<List<CourseRouteOption>> readRoutes();
+  String? get preferredRouteId;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadRoutes();
+  }
+
+  Future<void> _loadRoutes() async {
+    if (_routesFailed) setState(() => _routesFailed = false);
+    try {
+      final routes = await readRoutes().timeout(kBackendLoadTimeout);
+      if (!mounted) return;
+      final preferred = preferredRouteId;
+      setState(() {
+        _routes = routes;
+        _routeId = routes.any((r) => r.id == preferred)
+            ? preferred
+            : (routes.isEmpty ? null : routes.first.id);
+      });
+    } catch (e) {
+      debugPrint('RaceDetailScreen: course routes read failed: $e');
+      if (mounted) setState(() => _routesFailed = true);
+    }
+  }
+
+  /// The route picker with [more] under it, or what stands in for them:
+  /// loading, no routes, or a failed read with Retry. [name] starts each key.
+  List<Widget> routeFields(
+    AppLocalizations l, {
+    required String name,
+    required String label,
+    required String failed,
+    required String none,
+    required List<Widget> more,
+  }) {
+    final routes = _routes;
+    if (_routesFailed) {
+      return [
+        AppErrorState.inline(
+          key: Key('$name-load-error'),
+          message: failed,
+          onRetry: _loadRoutes,
+        ),
+      ];
+    }
+    if (routes == null) {
+      return [Text(l.commonLoading, key: Key('$name-loading'))];
+    }
+    if (routes.isEmpty) return [Text(none, key: Key('$name-empty'))];
+    return [
+      DropdownButtonFormField<String>(
+        key: Key('$name-route'),
+        initialValue: _routeId,
+        isExpanded: true,
+        decoration: InputDecoration(labelText: label),
+        items: [
+          for (final r in routes)
+            DropdownMenuItem(
+                value: r.id,
+                child: Text(r.name, overflow: TextOverflow.ellipsis)),
+        ],
+        onChanged: (v) => setState(() => _routeId = v),
+      ),
+      ...more,
+    ];
+  }
+}
+
+/// Links or changes the course, or approves a suggestion (web's link dialog).
+class _LinkCourseDialog extends StatefulWidget {
+  final Future<List<CourseRouteOption>> Function() loadRoutes;
+  final String? preferredRouteId;
+  final String source;
+
+  /// The suggested route's name when approving a suggestion.
+  final String? approvingRouteName;
+  final bool canRemove;
+
+  const _LinkCourseDialog({
+    required this.loadRoutes,
+    required this.preferredRouteId,
+    required this.source,
+    required this.approvingRouteName,
+    required this.canRemove,
+  });
+
+  @override
+  State<_LinkCourseDialog> createState() => _LinkCourseDialogState();
+}
+
+class _LinkCourseDialogState extends State<_LinkCourseDialog>
+    with _CourseRoutes {
+  late String _source = widget.source;
+
+  @override
+  Future<List<CourseRouteOption>> readRoutes() => widget.loadRoutes();
+
+  @override
+  String? get preferredRouteId => widget.preferredRouteId;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final approving = widget.approvingRouteName;
+    final chosen = _routeId;
+    return AlertDialog(
+      scrollable: true,
+      title: Text(approving != null
+          ? l.raceCourseReviewApproveTitle
+          : l.raceCourseLinkTitle),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (approving != null) ...[
+            Text(l.raceCourseReviewApproveBody(approving)),
+            const SizedBox(height: 12),
+          ],
+          ...routeFields(
+            l,
+            name: 'race-course-link',
+            label: l.raceCourseLinkRoute,
+            failed: l.raceCourseRoutesLoadFailed,
+            none: l.raceCourseLinkNoRoutes,
+            more: [
+              const SizedBox(height: 12),
+              Text(l.raceCourseLinkSourceLabel),
+              RadioGroup<String>(
+                groupValue: _source,
+                onChanged: (v) => setState(() => _source = v ?? _source),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    RadioListTile<String>(
+                      value: 'official',
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(l.raceCourseSourceOptionOfficial),
+                    ),
+                    RadioListTile<String>(
+                      key: const Key('race-course-source-traced'),
+                      value: 'traced',
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(l.raceCourseSourceOptionTraced),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+      actions: [
+        if (widget.canRemove)
+          TextButton(
+            key: const Key('race-course-unlink'),
+            onPressed: () => Navigator.pop<_LinkChoice>(
+                context, (routeId: null, source: _source)),
+            child: Text(l.raceCourseUnlink),
+          ),
+        TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(l.commonCancel)),
+        if (chosen != null)
+          FilledButton(
+            key: const Key('race-course-link-confirm'),
+            onPressed: () => Navigator.pop<_LinkChoice>(
+                context, (routeId: chosen, source: _source)),
+            child: Text(approving != null
+                ? l.raceCourseReviewApprove
+                : l.raceCourseLinkConfirm),
+          ),
+      ],
+    );
+  }
+}
+
 /// The "Suggest a course" dialog. Its own State owns the note controller, so
 /// the controller outlives the dialog's exit animation.
-enum _LinkChoice { link, remove }
-
 class _SuggestCourseDialog extends StatefulWidget {
-  final List<CourseRouteOption> routes;
-  final String? initialRouteId;
+  final Future<List<CourseRouteOption>> Function() loadRoutes;
+  final String? preferredRouteId;
 
-  const _SuggestCourseDialog({required this.routes, required this.initialRouteId});
+  const _SuggestCourseDialog({
+    required this.loadRoutes,
+    required this.preferredRouteId,
+  });
 
   @override
   State<_SuggestCourseDialog> createState() => _SuggestCourseDialogState();
 }
 
-class _SuggestCourseDialogState extends State<_SuggestCourseDialog> {
-  late String? _routeId = widget.initialRouteId;
+class _SuggestCourseDialogState extends State<_SuggestCourseDialog>
+    with _CourseRoutes {
   final _note = TextEditingController();
+
+  @override
+  Future<List<CourseRouteOption>> readRoutes() => widget.loadRoutes();
+
+  @override
+  String? get preferredRouteId => widget.preferredRouteId;
 
   @override
   void dispose() {
@@ -1097,7 +1327,7 @@ class _SuggestCourseDialogState extends State<_SuggestCourseDialog> {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    final routes = widget.routes;
+    final chosen = _routeId;
     return AlertDialog(
       scrollable: true,
       title: Text(l.raceCourseSuggestTitle),
@@ -1107,44 +1337,36 @@ class _SuggestCourseDialogState extends State<_SuggestCourseDialog> {
         children: [
           Text(l.raceCourseSuggestBody),
           const SizedBox(height: 12),
-          if (routes.isEmpty)
-            Text(l.raceCourseSuggestNoRoutes,
-                key: const Key('race-course-suggest-empty'))
-          else ...[
-            DropdownButtonFormField<String>(
-              key: const Key('race-course-suggest-route'),
-              initialValue: _routeId,
-              isExpanded: true,
-              decoration: InputDecoration(labelText: l.raceCourseSuggestRoute),
-              items: [
-                for (final r in routes)
-                  DropdownMenuItem(
-                      value: r.id,
-                      child: Text(r.name, overflow: TextOverflow.ellipsis)),
-              ],
-              onChanged: (v) => setState(() => _routeId = v),
-            ),
-            TextField(
-              key: const Key('race-course-suggest-note'),
-              controller: _note,
-              maxLength: 500,
-              maxLines: 3,
-              minLines: 1,
-              decoration: InputDecoration(labelText: l.raceCourseSuggestNote),
-            ),
-          ],
+          ...routeFields(
+            l,
+            name: 'race-course-suggest',
+            label: l.raceCourseSuggestRoute,
+            failed: l.routesLoadErrorRetry,
+            none: l.raceCourseSuggestNoRoutes,
+            more: [
+              TextField(
+                key: const Key('race-course-suggest-note'),
+                controller: _note,
+                buildCounter: charLimitCounter(_note, 500),
+                maxLines: 3,
+                minLines: 1,
+                decoration: InputDecoration(labelText: l.raceCourseSuggestNote),
+              ),
+            ],
+          ),
         ],
       ),
       actions: [
         TextButton(
             onPressed: () => Navigator.pop(context),
             child: Text(l.commonCancel)),
-        if (routes.isNotEmpty)
+        if (chosen != null)
           FilledButton(
             key: const Key('race-course-suggest-confirm'),
-            onPressed: _routeId == null
-                ? null
-                : () => Navigator.pop(context, (routeId: _routeId!, note: _note.text)),
+            onPressed: () {
+              if (refuseTooLong(context, [_note])) return;
+              Navigator.pop(context, (routeId: chosen, note: _note.text));
+            },
             child: Text(l.raceCourseSuggestConfirm),
           ),
       ],

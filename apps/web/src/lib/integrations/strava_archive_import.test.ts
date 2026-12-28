@@ -8,10 +8,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
+import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 
 import JSZip from 'jszip';
 
+import type { FileHeartRate } from '../core/run_heart_rate';
 import { TrackTooLargeError } from '../core/run_track_attach';
 import { asImportRefusal } from './import_refusal';
 import {
@@ -23,6 +25,7 @@ import {
 } from './strava-zip';
 import { toExistingRun } from './strava-zip-dedupe';
 import type { ShoeLike } from './strava_gear';
+import { isOtherUpload, type StravaEffort } from './strava_other_upload';
 import { installDomParser } from './xml_test_dom';
 
 // node has no DOMParser; the GPX members below need one.
@@ -89,8 +92,11 @@ class Account implements StravaArchiveStore {
 	others: ExistingRun[] = [];
 	gear: ShoeLike[] = [];
 	worn: [string, string][] = [];
+	given: [string, FileHeartRate][] = [];
 	online = true;
 	here = true;
+	/// Whether other people can see a run that is given a map.
+	shown = false;
 	failPhoto = (_path: string) => false;
 	unusable = (_path: string) => false;
 	/// How many of the next records of what a run is owed fail.
@@ -111,12 +117,13 @@ class Account implements StravaArchiveStore {
 				duration_s: r.input.duration_s,
 				external_id: r.input.external_id,
 				track_url: r.track ? 'x' : null,
+				run_gear: this.worn.filter(([id]) => id === r.id),
 				metadata: { ...r.input.metadata, import_pending_photos: r.pending },
 			}),
 		),
 	];
 	shoes = async () => this.gear;
-	saveRun = async (input: StravaRunInput) => {
+	saveRun: StravaArchiveStore['saveRun'] = async (input: StravaRunInput) => {
 		this.onSave();
 		if (this.trash.has(input.external_id)) return null;
 		if (this.runs.some((r) => r.input.external_id === input.external_id)) {
@@ -136,7 +143,7 @@ class Account implements StravaArchiveStore {
 	attachTrack: StravaArchiveStore['attachTrack'] = async (runId) => {
 		if (!this.online) throw new Error('Failed to fetch');
 		this.run(runId).track = true;
-		return true;
+		return this.shown ? 'shown' : true;
 	};
 	addPhoto = async (runId: string, path: string): Promise<'added' | 'already_there' | 'unusable'> => {
 		if (!this.online || this.failPhoto(path)) throw new Error('Failed to fetch');
@@ -145,8 +152,8 @@ class Account implements StravaArchiveStore {
 		this.run(runId).photos.push(path);
 		return 'added';
 	};
-	exportedRunHere = async () => null;
-	setPendingPhotos = async (runId: string, paths: readonly string[]) => {
+	knownRun = async () => null;
+	setPendingPhotos: StravaArchiveStore['setPendingPhotos'] = async (runId, paths) => {
 		if (this.clearsFailing > 0) {
 			this.clearsFailing--;
 			throw new Error('Failed to fetch');
@@ -155,6 +162,16 @@ class Account implements StravaArchiveStore {
 	};
 	setShoe = async (runId: string, shoeId: string) => {
 		this.worn.push([runId, shoeId]);
+	};
+	giveShoe = async (runId: string, shoeId: string) => {
+		if (!this.online) throw new Error('Failed to fetch');
+		this.worn.push([runId, shoeId]);
+		return true;
+	};
+	giveHeartRate = async (runId: string, file: FileHeartRate) => {
+		if (!this.online) throw new Error('Failed to fetch');
+		this.given.push([runId, file]);
+		return true;
 	};
 	run = (id: string) => this.runs.find((r) => r.id === id)!;
 }
@@ -190,6 +207,23 @@ test('a run recorded in the app two seconds and a few metres apart is not import
 	);
 	assert.deepEqual([out.imported, out.skipped, out.failed], [1, 1, 0]);
 	assert.deepEqual(account.runs.map((r) => r.input.external_id), ['strava:2']);
+});
+
+test('a second upload of one run is told apart by the case table every copy of the rule replays', () => {
+	type Effort = { start_s: number; distance_m: number; duration_s: number };
+	const { cases } = JSON.parse(
+		readFileSync(new URL('../../../../../fixtures/strava_other_upload_cases.json', import.meta.url), 'utf8'),
+	) as { cases: { name: string; candidate: Effort; held: Effort[]; other_upload: boolean }[] };
+	assert.ok(cases.length >= 18);
+	const t0 = Date.parse('2026-04-15T07:00:00Z');
+	const effort = (e: Effort): StravaEffort => ({
+		startedAtMs: t0 + e.start_s * 1000,
+		distanceM: e.distance_m,
+		durationS: e.duration_s,
+	});
+	for (const c of cases) {
+		assert.equal(isOtherUpload(effort(c.candidate), c.held.map(effort)), c.other_upload, c.name);
+	}
 });
 
 test('repeats of a track session, one after another, are each their own run', async () => {
@@ -299,7 +333,7 @@ test('a map too large for the account is kept apart from the maps to try again, 
 	account.saveRun = async (input) => {
 		account.online = false;
 		const saved = await saveRun(input);
-		return saved && { ...saved, trackError: new TrackTooLargeError() };
+		return saved === null || 'alreadyHere' in saved ? saved : { ...saved, trackError: new TrackTooLargeError() };
 	};
 	account.attachTrack = async () => {
 		throw new TrackTooLargeError();
@@ -319,6 +353,106 @@ test('a map too large for the account is kept apart from the maps to try again, 
 		);
 		assert.equal(out.missingMaps.items.length + out.unreadableMaps.items.length, 0);
 	}
+});
+
+test('an activity the account got while the import ran is given its map, photos and words (decisions § 3448)', async () => {
+	const account = new Account();
+	const arrive = (id: string, track: boolean, metadata: StravaRunInput['metadata']) => {
+		account.runs = [{ id, input: { ...arrived, metadata }, track, photos: [], pending: [] }];
+		account.saveRun = async () => ({ alreadyHere: id });
+	};
+	const arrived: StravaRunInput = {
+		started_at: '2026-05-01T10:00:00Z',
+		distance_m: 5000,
+		duration_s: 1500,
+		elevation_m: null,
+		source: 'strava',
+		activity_type: 'run',
+		metadata: {},
+		title: null,
+		external_id: 'other:1',
+		isPublic: false,
+		followersOnly: false,
+	};
+	const file = await zipOf({
+		'activities.csv': csv([{ id: '1', file: 'activities/1.geojson', media: 'media/a.jpg|media/b.jpg' }]),
+		'activities/1.geojson': TRACK,
+		'media/a.jpg': 'a',
+		'media/b.jpg': 'b',
+	});
+	const spy: Array<[string, readonly string[], unknown]> = [];
+	const setPending = account.setPendingPhotos;
+	account.setPendingPhotos = async (id, paths, own) => {
+		spy.push([id, [...paths], own]);
+		return setPending(id, paths, own);
+	};
+	account.failPhoto = (p) => p === 'media/b.jpg';
+	arrive('by-event', false, {});
+	// The list this import compares with is read before the event lands.
+	account.existingRuns = async () => [];
+	const out = await importStravaZip(file, account);
+	assert.deepEqual([out.imported, out.skipped, out.trashed, out.failed], [0, 1, 0, 0]);
+	assert.equal(out.filledMaps, 1);
+	assert.equal(account.runs[0].track, true);
+	assert.deepEqual(account.runs[0].photos, ['media/a.jpg']);
+	assert.deepEqual(account.runs[0].pending, ['media/b.jpg']);
+	assert.equal(out.missingPhotos.items.length, 1);
+	assert.deepEqual(spy[0].slice(0, 2), ['by-event', ['media/a.jpg', 'media/b.jpg']]);
+	assert.equal((spy[0][2] as { title?: string }).title, 'Run 1');
+});
+
+test('photos go up though recording them as owed fails, and the activity is said to have failed', async () => {
+	const account = new Account();
+	const arrived: StravaRunInput = {
+		started_at: '2026-05-01T10:00:00Z', distance_m: 5000, duration_s: 1500, elevation_m: null, source: 'strava',
+		activity_type: 'run', metadata: {}, title: null, external_id: 'other:1', isPublic: false, followersOnly: false,
+	};
+	account.runs = [{ id: 'by-event', input: arrived, track: false, photos: [], pending: [] }];
+	account.existingRuns = async () => [];
+	account.saveRun = async () => ({ alreadyHere: 'by-event' });
+	account.clearsFailing = 1;
+	const out = await importStravaZip(
+		await zipOf({
+			'activities.csv': csv([{ id: '1', file: 'activities/1.geojson', media: 'media/a.jpg' }]),
+			'activities/1.geojson': TRACK,
+			'media/a.jpg': 'a',
+		}),
+		account,
+	);
+	assert.deepEqual(account.runs[0].photos, ['media/a.jpg']);
+	assert.deepEqual([out.failed, out.skipped, out.filledMaps], [1, 0, 1]);
+});
+
+test("another source's run is given the photos it is still owed, the closest one when two could be it", async () => {
+	const account = new Account();
+	const at = (s: number) => new Date(Date.parse('2019-03-10T01:15:00Z') + s * 1000).toISOString();
+	const run = (id: string, s: number, pending: string[]) => ({
+		id,
+		input: { started_at: at(s), distance_m: 5000, duration_s: 2400, source: 'garmin', metadata: {}, external_id: id } as unknown as StravaRunInput,
+		track: true,
+		photos: [],
+		pending,
+	});
+	account.runs = [run('far', 100, []), run('it', 2, ['media/a.jpg']), run('other', -90, [])];
+	const out = await importStravaZip(
+		await zipOf({ 'activities.csv': csv([{ id: '1', media: 'media/a.jpg' }]), 'media/a.jpg': 'a' }),
+		account,
+	);
+	assert.deepEqual([out.imported, out.skipped, out.filledPhotos], [0, 1, 1]);
+	assert.deepEqual(account.run('it').photos, ['media/a.jpg']);
+	assert.deepEqual(account.run('it').pending, []);
+});
+
+test('a lap another source brought before the import does not take the next lap', async () => {
+	const lap = async (duration_s: number) => {
+		const account = new Account();
+		account.others = [
+			toExistingRun({ id: 'lap-1', source: 'garmin', started_at: '2019-03-10T01:12:30Z', distance_m: 400, duration_s, external_id: null, track_url: 'x', metadata: null }),
+		];
+		return importStravaZip(await zipOf({ 'activities.csv': csv([{ id: '1', metres: 400, seconds: 80 }]) }), account);
+	};
+	assert.equal((await lap(80)).imported, 1);
+	assert.equal((await lap(0)).skipped, 1);
 });
 
 test('photos that did not upload are remembered and only they are tried again', async () => {
@@ -595,6 +729,113 @@ test('heart rate and cadence come from the csv, cadence as steps of both feet', 
 	);
 	const { cadence_spm, max_bpm, avg_bpm } = account.runs[0].input.metadata;
 	assert.deepEqual({ cadence_spm, max_bpm, avg_bpm }, { cadence_spm: 171, max_bpm: 171, avg_bpm: 151 });
+});
+
+test('a run already here is given the heart rate and the shoe it lacks, and nothing it has (decisions § 3495)', async () => {
+	const header = 'Activity ID,Activity Date,Activity Type,Activity Gear,Filename,Moving Time,Distance,Max Heart Rate,Average Heart Rate';
+	const file = await zipOf({
+		'activities.csv': `${header}\n1,"Mar 10, 2019, 1:15:00 AM",Run,Pegasus,activities/1.gpx,1800,5.00,171.0,150.6\n`,
+		'activities/1.gpx': `<?xml version="1.0"?><gpx xmlns="http://www.topografix.com/GPX/1/1" xmlns:gpxtpx="http://www.garmin.com/xmlschemas/TrackPointExtension/v1"><trk><trkseg>${[0, 1, 2]
+			.map((i) => `<trkpt lat="51.50${i}" lon="-0.127"><time>2019-03-10T01:15:0${i}Z</time><extensions><gpxtpx:TrackPointExtension><gpxtpx:hr>${140 + i}</gpxtpx:hr></gpxtpx:TrackPointExtension></extensions></trkpt>`)
+			.join('')}</trkseg></trk></gpx>`,
+	});
+	const run: ExistingRun = {
+		id: 'watch-1', source: 'garmin', started_at: '2019-03-10T01:15:02+00:00', distance_m: 5000, duration_s: 1800, stravaId: null,
+		hasTrack: true, hasAverageHeartRate: false, hasHeartRateSeries: false, hasGear: false, pendingPhotos: [],
+	};
+	const given = async (over: Partial<ExistingRun>, online = true) => {
+		const account = new Account();
+		account.gear = [{ id: 'shoe-1', kind: 'shoe', name: 'Pegasus', brand: null, model: null, retired_at: null }];
+		account.others = [{ ...run, ...over }];
+		account.online = online;
+		return { account, out: await importStravaZip(file, account) };
+	};
+	const { account, out } = await given({});
+	assert.deepEqual([out.imported, out.skipped, out.failed, out.filledHeartRate, out.filledShoes, out.missingHeartRate], [0, 1, 0, 1, 1, 0]);
+	assert.deepEqual(account.worn, [['watch-1', 'shoe-1']]);
+	const [[id, rate]] = account.given;
+	assert.deepEqual([id, rate.avgBpm, rate.maxBpm, rate.series.map((r) => r.bpm)], ['watch-1', 151, 171, [140, 141, 142]]);
+
+	const whole = await given({ hasAverageHeartRate: true, hasHeartRateSeries: true, hasGear: true });
+	assert.deepEqual([whole.account.given, whole.account.worn], [[], []]);
+	const earlier = await given({ source: 'strava', stravaId: '1', hasAverageHeartRate: true, hasGear: true });
+	assert.deepEqual(earlier.account.given, [], 'an earlier import brought its map with the heart rate along it');
+
+	const offline = await given({}, false);
+	assert.deepEqual([offline.out.skipped, offline.out.failed, offline.out.filledHeartRate, offline.out.missingHeartRate], [1, 0, 0, 1]);
+});
+
+test('a second Strava upload gives the run already here what its own row does not (decisions § 3507)', async () => {
+	const header = 'Activity ID,Activity Date,Activity Type,Activity Gear,Filename,Moving Time,Distance,Max Heart Rate,Average Heart Rate';
+	const row = (id: string, at: string, rest: string) => `${id},"Mar 10, 2019, ${at} AM",Run,${rest}\n`;
+	const file = (rows: string) => zipOf({ 'activities.csv': `${header}\n${rows}`, 'activities/2.geojson': TRACK });
+	const upload = row('2', '1:15:20', 'Vaporfly,activities/2.geojson,1800,5.00,171.0,150.6');
+	const own = row('1', '1:15:00', 'Pegasus,,1800,5.00,,');
+	const run = { started_at: '2019-03-10T01:15:00Z', distance_m: 5000, duration_s: 1800, source: 'strava', metadata: {} };
+	const arrive = async (rows: string) => {
+		const account = new Account();
+		account.gear = ['Pegasus', 'Vaporfly'].map((name) => ({ id: name, kind: 'shoe', name, brand: null, model: null, retired_at: null }));
+		account.runs = [
+			{ id: 'other-day', input: { ...run, started_at: '2019-03-11T01:15:00Z', external_id: 'strava:9' } as unknown as StravaRunInput, track: false, photos: [], pending: [] },
+			{ id: 'watch', input: { ...run, external_id: 'strava:1' } as unknown as StravaRunInput, track: false, photos: [], pending: ['media/own.jpg'] },
+		];
+		account.giveShoe = async (runId, shoeId) => {
+			if (account.worn.some(([id]) => id === runId)) return false;
+			account.worn.push([runId, shoeId]);
+			return true;
+		};
+		return { account, out: await importStravaZip(await file(rows), account) };
+	};
+	for (const [rows, skipped, shoe, lostPhotos] of [
+		[upload, 1, 'Vaporfly', 0],
+		[upload + own, 2, 'Pegasus', 1],
+	] as const) {
+		const { account, out } = await arrive(rows);
+		assert.deepEqual([out.imported, out.skipped, out.failed], [0, skipped, 0]);
+		assert.deepEqual([out.filledMaps, out.filledHeartRate, out.filledShoes, out.lostPhotos], [1, 1, 1, lostPhotos]);
+		assert.deepEqual(account.runs.map((r) => r.track), [false, true]);
+		assert.deepEqual(account.given.map(([id, rate]) => [id, rate.avgBpm, rate.maxBpm]), [['watch', 151, 171]]);
+		assert.deepEqual(account.worn, [['watch', shoe]]);
+	}
+});
+
+test('a second upload in the archive gives the run just added what its own row lacks, and nothing it has (decisions § 3523)', async () => {
+	const header = 'Activity ID,Activity Date,Activity Type,Activity Gear,Filename,Moving Time,Distance,Max Heart Rate,Average Heart Rate';
+	const row = (id: string, at: string, rest: string) => `${id},"Mar 10, 2019, ${at} AM",Run,${rest}\n`;
+	const archive = (rows: string) =>
+		zipOf({
+			'activities.csv': `${header}\n${rows}`,
+			'activities/1.fit.gz': 'this is not gzip',
+			'activities/1.geojson': TRACK,
+			'activities/2.geojson': TRACK,
+		});
+	const fresh = () => {
+		const account = new Account();
+		account.gear = ['Pegasus', 'Vaporfly'].map((name) => ({ id: name, kind: 'shoe', name, brand: null, model: null, retired_at: null }));
+		return account;
+	};
+	const other = row('2', '1:15:20', 'Vaporfly,activities/2.geojson,1800,5.00,171.0,150.6');
+
+	const lacking = fresh();
+	lacking.shown = true;
+	const out = await importStravaZip(await archive(row('1', '1:15:00', ',activities/1.fit.gz,1800,5.00,,') + other), lacking);
+	assert.deepEqual([out.imported, out.skipped, out.failed], [1, 1, 0]);
+	assert.deepEqual([out.filledMaps, out.shownMaps, out.filledHeartRate, out.filledShoes], [1, 1, 1, 1]);
+	assert.equal(out.unreadableMaps.items.length, 0, 'it has a map by now');
+	assert.deepEqual(lacking.given.map(([id, rate]) => [id, rate.avgBpm]), [['run-1', 151]]);
+	assert.deepEqual(lacking.worn, [['run-1', 'Vaporfly']]);
+
+	const whole = fresh();
+	const own = row('1', '1:15:00', 'Pegasus,activities/1.geojson,1800,5.00,160.0,140.0');
+	whole.attachTrack = async () => assert.fail('it came with its map');
+	const kept = await importStravaZip(await archive(own + other), whole);
+	assert.deepEqual([kept.imported, kept.skipped, kept.filledMaps, kept.shownMaps, kept.filledShoes], [1, 1, 0, 0, 0]);
+	assert.deepEqual(whole.worn, [['run-1', 'Pegasus']]);
+
+	const unread = fresh();
+	const missing = row('2', '1:15:20', ',activities/1.fit.gz,1800,5.00,,');
+	const none = await importStravaZip(await archive(row('1', '1:15:00', ',activities/1.fit.gz,1800,5.00,,') + missing), unread);
+	assert.equal(none.unreadableMaps.items.length, 1, 'one run without a map is named once');
 });
 
 test('an imported run is never more open than the archive can say it was', async () => {

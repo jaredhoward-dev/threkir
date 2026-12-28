@@ -31,8 +31,10 @@ class _Api extends ApiClient {
   /// Holds the read open until completed.
   Completer<void>? hold;
 
+  String? account = 'u1';
+
   @override
-  String? get userId => 'u1';
+  String? get userId => account;
 
   @override
   Future<List<Map<String, dynamic>>> fetchGymSetsUpTo(DateTime at) async {
@@ -51,7 +53,14 @@ class _Api extends ApiClient {
 
   @override
   Future<List<({Map<String, dynamic> workout, List<Map<String, dynamic>> sets})>>
-      fetchGymWorkoutsWithSets({int limit = 50}) async => _page(limit);
+      fetchGymWorkoutsWithSets({int limit = 50}) async {
+    pageReads++;
+    await holdPage?.future;
+    return _page(limit);
+  }
+
+  int pageReads = 0;
+  Completer<void>? holdPage;
 
   /// How far the older read had got at each read of the routine.
   final routineReads = <int>[];
@@ -194,6 +203,33 @@ void main() {
     expect(store.olderSets, isEmpty);
     expect(store.olderSetsMissing, isFalse);
   });
+
+  for (final (name, screen) in <(String, Widget Function())>[
+    ('the gym log', () => GymScreen(api: api, store: store)),
+    (
+      'a workout',
+      () => GymDetailScreen(api: api, store: store, workoutId: 'elsewhere')
+    ),
+  ]) {
+    testWidgets('sign-out while $name reads the account: its answer is not '
+        'written for the next one', (tester) async {
+      await seed(tester, count: 3);
+      api.holdPage = Completer();
+      await show(tester, screen());
+      await pumpUntil(tester, () => api.pageReads > 0, describe: 'the read');
+      await tester.runAsync(() => store.clear());
+      expect(store.rowsById, isEmpty);
+
+      api.holdPage!.complete();
+      await tester.pump();
+      await pumpUntilStoreWritesSettle(tester);
+      expect(store.rowsById, isEmpty);
+      expect(
+        dir.listSync().where((f) => !f.path.endsWith('index.json')),
+        isEmpty,
+      );
+    });
+  }
 
   testWidgets('a badge is judged against the older record', (tester) async {
     await seed(tester);
@@ -472,8 +508,9 @@ void main() {
       await seedUnmarked(tester);
       await show(tester, GymRecordsScreen(api: api, store: store));
       expect(api.reads, 1);
-      expect(api.upTo,
-          DateTime.utc(2026, 6, 1).subtract(const Duration(days: 2)));
+      // Up to now: with no mark, workouts newer than the ones here may be
+      // missing too.
+      expect(api.upTo!.isAfter(DateTime.utc(2026, 6, 1)), isTrue);
       expect(find.text(_failed), findsNothing);
       expect(find.byType(ListSkeleton), findsNothing);
       expect(find.textContaining('140'), findsWidgets);
@@ -486,6 +523,76 @@ void main() {
         await next.init(overrideDirectory: dir);
       });
       expect(next.olderSetsMissing, isTrue);
+    });
+  });
+
+  group('a backup restored signed out (decisions § 3454)', () {
+    Future<void> restored(WidgetTester tester) => tester.runAsync(() async {
+          dir = Directory.systemTemp.createTempSync('gym_restored_');
+          addTearDown(() => dir.deleteSync(recursive: true));
+          store = LocalGymStore();
+          api = _Api();
+          await store.init(overrideDirectory: dir);
+          await store.restoreFromBackup([
+            for (final w in _page(3)) {'row': w.workout, 'sets': w.sets},
+          ], mark: store.accountMark());
+        });
+
+    testWidgets('its records are shown for as long as nobody signs in',
+        (tester) async {
+      await restored(tester);
+      await show(tester, GymRecordsScreen(api: null, store: store));
+      expect(find.textContaining('110'), findsWidgets);
+      expect(find.text(_failed), findsNothing);
+    });
+
+    testWidgets('the log, left open during the sign-in, drops its badges and '
+        'reads the account', (tester) async {
+      await restored(tester);
+      api.account = null;
+      await show(tester, GymScreen(api: api, store: store));
+      expect(find.text('PR'), findsWidgets);
+      expect(api.pageReads, 0);
+
+      api
+        ..account = 'u1'
+        ..holdPage = Completer();
+      store.onSignIn(api);
+      await tester.pump();
+      expect(find.text('PR'), findsNothing);
+      expect(api.pageReads, 1);
+
+      store.onSignIn(api);
+      await tester.pump();
+      expect(api.pageReads, 1);
+      api.holdPage!.completeError(Exception('offline'));
+      await tester.pump();
+      await tester.pump();
+    });
+
+    testWidgets('signed in with no connection, records say they could not be '
+        'checked, and Retry brings them', (tester) async {
+      await restored(tester);
+      api.fail = true;
+      await show(tester, GymRecordsScreen(api: api, store: store));
+      expect(find.text(_failed), findsOneWidget);
+      expect(find.textContaining('110'), findsNothing);
+      api.fail = false;
+      await tester.tap(find.text('Retry'));
+      await tester.pumpAndSettle();
+      expect(find.text(_failed), findsNothing);
+      expect(find.textContaining('140'), findsWidgets);
+    });
+
+    testWidgets('an exercise still lists its restored sessions meanwhile',
+        (tester) async {
+      await restored(tester);
+      api.fail = true;
+      await show(tester,
+          GymExerciseScreen(api: api, store: store, exerciseName: 'Bench'));
+      expect(find.text(_failed), findsOneWidget);
+      expect(find.textContaining('× 5'), findsWidgets);
+      expect(find.text('Heaviest'), findsNothing);
     });
   });
 

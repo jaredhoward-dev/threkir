@@ -7,9 +7,8 @@
 /// `tr`), and fails one whose handler does not go through `handsFocus`.
 ///
 /// `UNMIGRATED` counts, per file, the buttons that predate the rule and have
-/// not been moved, nearly all in files other open pull requests hold. It is
-/// not an exemption list: a count may only go
-/// down, and a file that reaches zero must leave the map. A button that
+/// not been moved. It is not an exemption list: a count may only go down, and
+/// a file that reaches zero must leave the map. A button that
 /// keeps focus without the wrapper, because it stays on the page after its
 /// press or its own handler moves focus, goes in `KEEPS_FOCUS` with the
 /// reason and how many of the file's buttons the reason covers, so one added
@@ -26,9 +25,13 @@
 /// `aria-disabled` and returns early in its handler, never `disabled`. So does a
 /// follow, kudos, reaction, RSVP, mute or push button for its own request
 /// (`disabled` still says what the viewer may not do), and a save, send, post or
-/// sign-in button, unless its press closes the dialog or leaves the page
-/// (`SAVE_LEAVES`). The last rule fails an `aria-disabled` button whose handler
+/// sign-in button (`SAVE_LEAVES` holds the exceptions). The last rule fails an `aria-disabled` button whose handler
 /// does not refuse the second press, or whose condition it cannot read.
+///
+/// `STILL_DISABLING` holds every other button to the same rule, whatever its
+/// label says (join, create, upload, arm, import; decisions § 3429). It passes
+/// over a button that only opens something and a Cancel, which are not what
+/// started the request, and counts the ones not moved yet, file by file.
 ///
 /// A button that opens a form in its own place (Edit, Rename, Change email) is
 /// removed by its press like a Retry is (decisions § 3401). `formPresses` reads the
@@ -64,7 +67,12 @@ const TOGGLES =
 const SAVES = '\\w*(?:save|saving|send|sending|post|posting|submit|submitting|update|updating|sync|syncing|signIn|signingIn|signUp|signingUp)\\w*';
 const ANSWERS = '\\w*(?:approve|approving|decline|reject|withdraw|apply|attach|attaching)\\w*';
 const BUTTON = /<button\b[\s\S]*?<\/button\s*>/g;
-const ITS_OWN_REQUEST = /busy|\w+ing\b|loading|saving|canSave|canSubmit/i;
+/// A word that ends in "ing" counts wherever it stands in the name, so
+/// `creatingRotation` is a request like `creating` is (decisions § 3453).
+const REQUEST_FLAG = /[bB]usy|ing(?![a-z])|can(?:Save|Submit)/;
+/// What the viewer is typing, reading or picking: no request.
+const NOT_A_FLAG = /\bexisting\b|\beditingDraft\b|\b(?:viewing|resting)[A-Z]\w*|\bpending(?:From|To)\b/g;
+const ITS_OWN_REQUEST = { test: (condition: string) => REQUEST_FLAG.test(condition.replace(NOT_A_FLAG, '')) };
 const WORKS_IN_PLACE = 'retry|tryAgain|load(?:More|Earlier|Older)|refresh|check(?:Now|Again)';
 
 export function unhandedButtons(source: string): string[] {
@@ -119,6 +127,20 @@ export function selfDisablingAnswers(source: string): string[] {
 		.map((button) => button.replace(/\s+/g, ' ').slice(0, 140));
 }
 
+const CANCELS = '\\w*cancel|\\w*keep\\w*|close';
+
+/// Every other button that says `disabled` for its own request, whatever its
+/// label, and a `ListRow` switch that does instead of `busy`.
+export function otherSelfDisabling(source: string): string[] {
+	const judged = [WORKS_IN_PLACE, TOGGLES, SAVES, ANSWERS, CANCELS].map((words) => labelEndingIn(source, words));
+	const own = (control: string) => ITS_OWN_REQUEST.test(/\sdisabled=\{([^}]*)\}/.exec(control)?.[1] ?? '');
+	const buttons = [...source.matchAll(BUTTON)]
+		.map(([button]) => button)
+		.filter((button) => own(button) && !OPENS_SOMETHING.test(button) && !judged.some((label) => label.test(button)));
+	const rows = [...source.matchAll(/<ListRow\b[\s\S]*?\/>/g)].map(([row]) => row).filter(own);
+	return [...buttons, ...rows].map((control) => control.replace(/\s+/g, ' ').slice(0, 140));
+}
+
 /// The conditions of [expression] joined by `||` outside any bracket.
 function terms(expression: string): string[] {
 	const out: string[] = [];
@@ -157,16 +179,32 @@ function refuses(body: string, flag: string): boolean {
 	return [...start.matchAll(/[({]\s*([\w.]+(?: !== null)?) \? undefined :/g)].some(([, condition]) => up(condition));
 }
 
+/// Whether [body] turns the press away for want of [missing], a condition such
+/// as `!draft.trim()`: some `if (...) return` before it waits names each input,
+/// or a value the body made from it.
+function refusesMissing(body: string, missing: string): boolean {
+	const start = body.split(/\bawait\b/)[0];
+	const checks = [...start.matchAll(/\bif \(((?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\) (?:\{[^}]*)?return\b/g)].map((m) => m[1]).join(' ');
+	const names = (missing.match(/!\s*[\w.]+/g) ?? []).map((n) => n.replace(/^!\s*/, '').replace(/\.(trim|length)$/, '').split('.').at(-1)!);
+	return names.every((name) => {
+		if (new RegExp(`^onclick=\\{\\(\\) => ${name} &&`).test(body)) return true;
+		const made = [...start.matchAll(/\bconst (\w+) = ([^;]*);/g)].filter(([, , from]) => new RegExp(`\\b${name}s?\\b`).test(from)).map(([, to]) => to);
+		return [name, ...made].some((n) => new RegExp(`\\b${n}\\b`).test(checks));
+	});
+}
+
 /// Buttons that say `aria-disabled` while a flag is up and whose handler never
 /// refuses the press for it: `disabled` used to stop the second press, and a
 /// form's Enter with it. A condition the guard cannot read is reported too. One
-/// that starts with `!` or a bracket says what is still missing, not a request.
+/// that starts with `!` or a bracket says what is still missing, and the handler
+/// has to refuse for that as well.
 export function unrefusedPresses(source: string): string[] {
 	const out: string[] = [];
 	for (const { 0: button, index } of source.matchAll(BUTTON)) {
 		const condition = /\baria-disabled=\{([^}]*)\}/.exec(button)?.[1];
 		if (condition === undefined) continue;
 		const flags = terms(condition).filter((term) => !/^[!(]/.test(term)).map(flagName);
+		const missing = terms(condition).filter((term) => /^[!(]/.test(term));
 		const submits = /\btype="submit"/.test(button) && !/\bonclick=/.test(button);
 		const handler = submits
 			? (/^onsubmit=\{(?:\(\w*\) => \{[\s\S]*?\}\}|[^\n]*)/.exec(source.slice(source.lastIndexOf('onsubmit={', index), index))?.[0] ?? '')
@@ -175,7 +213,8 @@ export function unrefusedPresses(source: string): string[] {
 			const start = source.search(new RegExp(`\\bfunction ${name}\\(`));
 			return start < 0 ? [] : [source.slice(start, source.indexOf('\n\t}', start))];
 		});
-		if (flags.every((flag) => flag !== null && [handler, ...bodies].some((body) => refuses(body, flag)))) continue;
+		if (flags.every((flag) => flag !== null && [handler, ...bodies].some((body) => refuses(body, flag))) &&
+			missing.every((term) => [handler, ...bodies].some((body) => refusesMissing(body, term)))) continue;
 		out.push(button.replace(/\s+/g, ' ').slice(0, 140));
 	}
 	return out;
@@ -310,7 +349,7 @@ export function selfDisablingFields(source: string): string[] {
 		.map(([field]) => field)
 		.filter((field) => {
 			const disabled = /\sdisabled=\{([^}]*)\}/.exec(field)?.[1];
-			if (disabled !== undefined && ITS_OWN_REQUEST.test(disabled.replace(/\bexisting\b/g, ''))) return true;
+			if (disabled !== undefined && ITS_OWN_REQUEST.test(disabled)) return true;
 			return /\saria-disabled=/.test(field) && !/\bonclick=[\s\S]*preventDefault\(\)/.test(field);
 		})
 		.map((field) => field.replace(/\s+/g, ' ').slice(0, 140));
@@ -354,49 +393,45 @@ const SELF_DISABLING: Record<string, number> = {
 };
 
 const CLOSES_DIALOG = 'it closes its dialog';
-const CALLER_CLOSES = 'the caller closes the editor or opens what was saved';
 const LEAVES_PAGE = 'it leaves the page';
 const ATTACH_OPENS_PICKER = 'it opens the file picker, and Send starts the request it waits for';
 
-/// Save and send buttons where `disabled` costs nothing on success, because
-/// the press ends the surface the button is on.
+/// Save and send buttons that are `disabled` for something other than their own
+/// request. One whose press closes its dialog is not such a button: a save that
+/// fails leaves the dialog open with focus lost (decisions § 3444).
 const SAVE_LEAVES: Record<string, { count: number; why: string }> = {
-	'lib/components/ChallengeEditor.svelte': { count: 1, why: CALLER_CLOSES },
-	'lib/components/CoachShareDialog.svelte': { count: 1, why: CLOSES_DIALOG },
-	'lib/components/FoodEntryEditor.svelte': { count: 1, why: CLOSES_DIALOG },
-	'lib/components/FundraiserEditor.svelte': { count: 1, why: CALLER_CLOSES },
-	'lib/components/GroupCreateDialog.svelte': { count: 1, why: CLOSES_DIALOG },
-	'lib/components/MealPlanEditor.svelte': { count: 1, why: CALLER_CLOSES },
-	'lib/components/PlatePhotoLogger.svelte': { count: 1, why: CALLER_CLOSES },
-	'lib/components/RaceListingEditor.svelte': { count: 1, why: CALLER_CLOSES },
-	'lib/components/ReportDialog.svelte': { count: 1, why: CLOSES_DIALOG },
-	'lib/components/RunEditor.svelte': { count: 1, why: LEAVES_PAGE },
-	'lib/components/RunGearChips.svelte': { count: 1, why: CLOSES_DIALOG },
-	'lib/components/SessionRunner.svelte': { count: 1, why: 'the runner ends' },
-	'lib/components/WorkoutEditor.svelte': { count: 1, why: CLOSES_DIALOG },
-	'lib/components/parks/BoardFlagDialog.svelte': { count: 1, why: CLOSES_DIALOG },
-	'lib/components/parks/ParkCourseActivityDialog.svelte': { count: 1, why: CLOSES_DIALOG },
-	'lib/components/parks/ParkCourseAppealDialog.svelte': { count: 1, why: CLOSES_DIALOG },
-	'lib/components/parks/ParkCourseReportDialog.svelte': { count: 1, why: CLOSES_DIALOG },
-	'routes/dashboard/DashboardView.svelte': { count: 1, why: CLOSES_DIALOG },
-	'routes/fundraisers/[id]/+page.svelte': { count: 1, why: 'it goes to the payment page' },
-	'routes/gym/session/[routineId]/+page.svelte': { count: 1, why: LEAVES_PAGE },
-	'routes/onboarding/+page.svelte': { count: 2, why: LEAVES_PAGE },
-	'routes/routes/new/+page.svelte': { count: 2, why: 'one waits for a route to be drawn, then opens the save dialog; that dialog leaves the page' },
+	'routes/routes/new/+page.svelte': { count: 1, why: 'it waits for a route to be drawn, then opens the save dialog' },
 };
 
-/// Save and send buttons not judged yet, in files other open pull requests
-/// hold. A count may only go down.
-const SAVES_DISABLING: Record<string, number> = {
-	'lib/components/CourseAlerts.svelte': 1,
-	'lib/components/NearYouSection.svelte': 1,
-	'lib/components/RouteMarkerEditor.svelte': 1,
-	'routes/clubs/[slug]/events/[id]/+page.svelte': 3,
-	'routes/routes/[id]/+page.svelte': 1,
-};
+/// Save and send buttons not judged yet. A count may only go down.
+const SAVES_DISABLING: Record<string, number> = {};
 
-const UNMIGRATED: Record<string, number> = {
-	'routes/clubs/[slug]/events/[id]/+page.svelte': 1,
+const UNMIGRATED: Record<string, number> = {};
+
+/// Buttons `otherSelfDisabling` finds that are not moved yet. A count may only
+/// go down, and a file that is not here may not gain one.
+const STILL_DISABLING: Record<string, number> = {};
+
+const OTHER_STARTS_IT = 'another control starts the request, so focus is there';
+const OPENS_CHECK = 'it checks, then opens a dialog, which takes focus';
+
+/// Buttons that are `disabled` during a request they did not start, or whose
+/// press leaves the page.
+const NOT_ITS_REQUEST: Record<string, { count: number; why: string }> = {
+	'lib/components/CaptionEditForm.svelte': { count: 1, why: 'it is the Cancel, labelled by its caller' },
+	'lib/components/GearBackfillModal.svelte': { count: 1, why: OTHER_STARTS_IT },
+	'lib/components/PeriodSummary.svelte': { count: 1, why: 'it waits for the page to read' },
+	'lib/components/PlanBreakCard.svelte': { count: 2, why: 'they open the proposal; its Apply starts the request' },
+	'lib/components/PlatePhotoLogger.svelte': { count: 1, why: OTHER_STARTS_IT },
+	'lib/components/RaceCourseTools.svelte': { count: 1, why: 'its dialog closes on the press, before the undo window' },
+	'lib/components/RunPlanWorkoutPrompt.svelte': { count: 1, why: OTHER_STARTS_IT },
+	'lib/components/RunShareImageDialog.svelte': { count: 7, why: OTHER_STARTS_IT },
+	'routes/clubs/[slug]/events/[id]/board/+page.svelte': { count: 2, why: OTHER_STARTS_IT },
+	'routes/login/+page.svelte': { count: 2, why: LEAVES_PAGE },
+	'routes/oauth/consent/+page.svelte': { count: 2, why: LEAVES_PAGE },
+	'routes/plans/[id]/+page.svelte': { count: 11, why: OPENS_CHECK },
+	'routes/routes/[id]/+page.svelte': { count: 1, why: 'it waits for the marker editor to close' },
+	'routes/routes/new/+page.svelte': { count: 3, why: OTHER_STARTS_IT },
 };
 
 /// Openers not moved yet. A count may only go down.
@@ -408,12 +443,7 @@ const OPENER_MOVES_FOCUS: Record<string, { count: number; why: string }> = {
 
 /// Buttons that close the form they are in and drop focus, not moved yet. A
 /// count may only go down.
-const CLOSERS: Record<string, number> = {
-	'lib/components/RoutePhotos.svelte': 1,
-	'lib/components/StravaClubsSection.svelte': 1,
-	'routes/clubs/[slug]/events/[id]/+page.svelte': 1,
-	'routes/routes/[id]/+page.svelte': 1,
-};
+const CLOSERS: Record<string, number> = {};
 
 const CLOSER_MOVES_FOCUS: Record<string, { count: number; why: string }> = {
 	'lib/components/FoodLogEditor.svelte': { count: 2, why: 'unpick puts focus back on the food that was picked' },
@@ -424,17 +454,14 @@ const CLOSER_MOVES_FOCUS: Record<string, { count: number; why: string }> = {
 /// moved yet. A count may only go down.
 const ANSWERS_DISABLING: Record<string, number> = {};
 const ANSWER_LEAVES: Record<string, { count: number; why: string }> = {
-	'routes/admin/club-verification/+page.svelte': { count: 1, why: CLOSES_DIALOG },
 	'routes/messages/[[id]]/+page.svelte': { count: 1, why: ATTACH_OPENS_PICKER },
 	'routes/messages/group/[id]/+page.svelte': { count: 1, why: ATTACH_OPENS_PICKER },
 	'routes/oauth/consent/+page.svelte': { count: 1, why: LEAVES_PAGE },
 	'routes/plans/[id]/+page.svelte': { count: 1, why: CLOSES_DIALOG },
 };
 
-/// Fields in files other open pull requests hold. A count may only go down.
-const FIELDS_DISABLING: Record<string, number> = {
-	'routes/plans/[id]/+page.svelte': 1,
-};
+/// Fields not moved yet. A count may only go down.
+const FIELDS_DISABLING: Record<string, number> = {};
 
 const BUTTON_STARTS_IT = 'a button starts the request, so focus is on the button';
 
@@ -442,6 +469,7 @@ const BUTTON_STARTS_IT = 'a button starts the request, so focus is on the button
 /// that starts the request.
 const FIELD_NEVER_HOLDS: Record<string, { count: number; why: string }> = {
 	'lib/components/CoachPlanEditCard.svelte': { count: 2, why: BUTTON_STARTS_IT },
+	'lib/components/FoodEntryEditor.svelte': { count: 1, why: 'Enter does not submit from a select, so focus is on a text field or Save' },
 	'lib/components/GearBackfillModal.svelte': { count: 2, why: BUTTON_STARTS_IT },
 	'lib/components/PlanChangeRequestCard.svelte': { count: 2, why: BUTTON_STARTS_IT },
 	'lib/components/RunShareImageDialog.svelte': { count: 1, why: BUTTON_STARTS_IT },
@@ -549,7 +577,10 @@ test('unrefusedPresses: a negated or partial check, a field, a prop and an unrea
 	assert.ok(refused('', 'added', '() => { if (!added) void go(row); }'));
 	assert.ok(!refused('await load();\n\t\tif (busy) return;', 'busy'));
 	assert.ok(!refused('if (busy) return;', 'busy ? true : late'));
-	assert.ok(refused('if (busy) return;', 'busy || !draft.trim()'));
+	assert.ok(!refused('if (busy) return;', 'busy || !draft.trim()'));
+	assert.ok(refused('if (busy || !draft.trim()) return;', 'busy || !draft.trim()'));
+	assert.ok(refused('const text = draft.trim();\n\t\tif (busy || !text) return;', 'busy || !draft.trim()'));
+	assert.ok(!refused('if (busy) return;', 'busy || (club.requires_waiver && !waiverAck)'));
 });
 
 test('selfDisablingSaves: a save, send or sign-in button is held to its own request only', () => {
@@ -760,6 +791,47 @@ test('selfDisablingAnswers: an approve or attach button is held to its own reque
 		assert.deepEqual(selfDisablingAnswers(button(key, 'disabled={kept === 0} aria-disabled={busy}')), [], key);
 	}
 	assert.deepEqual(selfDisablingAnswers(button('a.withdraw', 'disabled={busy}', '() => (asking = true)')), []);
+});
+
+test('otherSelfDisabling: any label is held to its own request, an opener, a Cancel and a judged label are not', () => {
+	const button = (key: string, attrs: string, press = 'go') => `<button onclick={${press}} ${attrs}>{m('${key}')}</button>`;
+	for (const flag of ['creatingRotation', 'adoptingSession === s.id', 'linkingProvider !== null', 'busy !== null || loadingMore']) {
+		assert.equal(otherSelfDisabling(button('segments.create', `disabled={${flag}}`)).length, 1, flag);
+	}
+	for (const missing of ['!stringsReady', '!editingDraft.trim()', 'restingHrOutOfRange', 'pendingFrom === null']) {
+		assert.deepEqual(otherSelfDisabling(button('segments.create', `disabled={${missing}}`)), [], missing);
+	}
+	for (const key of ['eventDetail.armRace', 'clubHome.joinClub', 'segments.create', 'photos.upload']) {
+		assert.equal(otherSelfDisabling(button(key, 'disabled={busy}')).length, 1, key);
+		assert.deepEqual(otherSelfDisabling(button(key, 'aria-disabled={busy}')), [], key);
+		assert.deepEqual(otherSelfDisabling(button(key, 'disabled={!name.trim()} aria-disabled={busy}')), [], key);
+	}
+	assert.deepEqual(otherSelfDisabling(button('x.leave', 'disabled={busy}', '() => (confirmLeave = true)')), []);
+	assert.deepEqual(otherSelfDisabling(button('common.cancel', 'disabled={busy}')), []);
+	assert.deepEqual(otherSelfDisabling(button('common.save', 'disabled={busy}')), []);
+	assert.equal(otherSelfDisabling('<ListRow kind="toggle" title={t} disabled={saving} onchange={(v) => save(v)} />').length, 1);
+	assert.deepEqual(otherSelfDisabling('<ListRow kind="toggle" title={t} busy={saving} disabled={!consent} />'), []);
+});
+
+test('a button that starts a request keeps focus while it runs, whatever its label', () => {
+	const found: Record<string, string[]> = {};
+	for (const file of svelteFiles(SRC)) {
+		const hits = otherSelfDisabling(readFileSync(file, 'utf8'));
+		if (hits.length > 0) found[relative(SRC, file)] = hits;
+	}
+	for (const [file, { count, why }] of Object.entries(NOT_ITS_REQUEST)) {
+		assert.ok(count > 0 && why.length > 0, `${file}: NOT_ITS_REQUEST needs a count and a reason`);
+	}
+	assert.deepEqual(
+		countProblems(
+			found,
+			STILL_DISABLING,
+			NOT_ITS_REQUEST,
+			'button(s) that disable themselves for their own request',
+			'Use aria-disabled={busy} and return early from the handler while busy (on a ListRow, busy={busy}).',
+		),
+		[],
+	);
 });
 
 test('unhandedButtons: Load map hands focus to the map', () => {

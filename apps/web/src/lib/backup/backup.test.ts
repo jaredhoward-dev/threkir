@@ -328,6 +328,30 @@ test('the CSV and JSON files are read whole or not written', () => {
 	}
 });
 
+test('buildBackupZip: the manifest says the gym history is complete only when both gym reads were', async () => {
+	const markFor = async (incompleteSections?: string[]) => {
+		const { blob } = await buildBackupZip({
+			runsOut: [],
+			routesOut: [],
+			profile: null,
+			settingsPrefs: {},
+			userId: 'uid',
+			exportedFrom: 'web',
+			runsWithTracks: [],
+			incompleteSections,
+			fetchTrackBytes: async () => new Uint8Array()
+		});
+		const zip = await JSZip.loadAsync(await blob.arrayBuffer());
+		return JSON.parse(await zip.file('manifest.json')!.async('string')).gym_history_complete;
+	};
+	assert.equal(await markFor([]), true);
+	assert.equal(await markFor(['food_log', 'runs']), true);
+	assert.equal(await markFor(['gym_workouts']), undefined);
+	assert.equal(await markFor(['gym_sets']), undefined);
+	// A caller that does not say what it read is not known to have read it all.
+	assert.equal(await markFor(), undefined);
+});
+
 test("buildBackupZip: a caller-reported short read joins the writer's own in the manifest", async () => {
 	const runs = [{ id: 'r-1', track_url: 'uid/r-1.json.gz' }];
 	const archive = await buildBackupZip({

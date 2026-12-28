@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart' as cm;
@@ -119,6 +120,85 @@ class _SwitchApi extends _SignedInApi {
   void become(String? id) {
     _user = id;
     _changes.add(id);
+  }
+}
+
+/// Each account has a bookmark of its own and more pages behind the first.
+class _AccountListApi extends _SwitchApi {
+  final List<(String?, List<Object?>?)> pages = [];
+  final List<String> deleted = [];
+  final Map<String, Completer<void>> gates = {};
+  int bookmarkReads = 0;
+
+  @override
+  Future<cm.KeysetPage<cm.Route>> getRoutes({
+    int limit = 200,
+    List<Object?>? after,
+    bool starredOnly = false,
+  }) async {
+    pages.add((userId, after));
+    return cm.KeysetPage(const <cm.Route>[], ['cursor-$userId']);
+  }
+
+  @override
+  Future<List<cm.Route>> fetchBookmarkedRoutes({int limit = 200}) async {
+    final reader = userId;
+    bookmarkReads++;
+    await gates[reader]?.future;
+    return [
+      cm.Route(
+        id: 'mark-$reader',
+        userId: 'someone',
+        name: 'Loop of $reader',
+        waypoints: const [
+          cm.Waypoint(lat: 51.5, lng: -0.12),
+          cm.Waypoint(lat: 51.51, lng: -0.13),
+        ],
+        distanceMetres: 5000,
+        elevationGainMetres: 50,
+      ),
+    ];
+  }
+
+  @override
+  Future<void> deleteRoute(String routeId) async => deleted.add(routeId);
+}
+
+/// Each delete waits for [gate], so a sync can run while it is out.
+class _DeletingApi extends _SignedInApi {
+  final List<String> deleted = [];
+  final gate = Completer<void>();
+
+  @override
+  Future<void> deleteRoute(String routeId) async {
+    deleted.add(routeId);
+    await gate.future;
+  }
+}
+
+/// Shows [held] under the owner each names. [unread] get no answer.
+class _HolderApi extends _DeletingApi {
+  final Map<String, cm.Route> held = {};
+  final Set<String> unread = {};
+
+  @override
+  Future<({cm.Route? route, String? ownerId})> fetchRouteById(
+      String routeId) async {
+    if (unread.contains(routeId)) throw Exception('500');
+    final route = held[routeId];
+    return (route: route, ownerId: route?.userId);
+  }
+}
+
+/// Holds its first delete until [gate].
+class _SwitchDeletingApi extends _SwitchApi {
+  final List<String> deleted = [];
+  final gate = Completer<void>();
+
+  @override
+  Future<void> deleteRoute(String routeId) async {
+    deleted.add(routeId);
+    await gate.future;
   }
 }
 
@@ -859,6 +939,339 @@ void main() {
       // Cancel keeps everything in the store and exits the dialog.
       expect(routeStore.routes, hasLength(3));
       expect(find.text('Delete 2 routes?'), findsNothing);
+    });
+  });
+
+  // decisions § 3512
+  group('RoutesScreen over a change of account', () {
+    testWidgets('drops the last account\'s bookmarks and place in the list, '
+        'and reads the next one\'s', (tester) async {
+      final api = _AccountListApi();
+      await _pump(tester, prefs: await _makePrefs(), api: api);
+      await pumpUntil(tester, () => tester.any(find.text('Loop of u')),
+          describe: 'the first account\'s bookmark');
+      await tester.tap(find.text('Load 20 more'));
+      await tester.pump();
+      expect(api.pages.last.$1, 'u');
+      expect(api.pages.last.$2, ['cursor-u']);
+
+      api.become(null);
+      await tester.pump();
+      expect(find.text('Loop of u'), findsNothing);
+
+      api.become('v');
+      await pumpUntil(tester, () => tester.any(find.text('Loop of v')),
+          describe: 'the next account\'s bookmark');
+      expect(find.text('Loop of u'), findsNothing);
+      await tester.tap(find.text('Load 20 more'));
+      await tester.pump();
+      expect(api.pages.last.$1, 'v');
+      expect(api.pages.last.$2, ['cursor-v']);
+    });
+
+    testWidgets('an answer read for the last account is not shown to the next',
+        (tester) async {
+      final late = Completer<void>();
+      final api = _AccountListApi()..gates['u'] = late;
+      await _pump(tester, prefs: await _makePrefs(), api: api);
+      await tester.pump();
+      api.become('v');
+      await pumpUntil(tester, () => tester.any(find.text('Loop of v')),
+          describe: 'the next account\'s bookmark');
+      late.complete();
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('Loop of v'), findsOneWidget);
+      expect(find.text('Loop of u'), findsNothing);
+    });
+
+    testWidgets('a token refresh of the same person changes nothing',
+        (tester) async {
+      final api = _AccountListApi();
+      await _pump(tester, prefs: await _makePrefs(), api: api);
+      await pumpUntil(tester, () => tester.any(find.text('Loop of u')),
+          describe: 'the bookmark');
+      final pages = api.pages.length;
+      api.become('u');
+      await tester.pump();
+      expect(find.text('Loop of u'), findsOneWidget);
+      expect(api.bookmarkReads, 1);
+      expect(api.pages, hasLength(pages));
+    });
+
+    testWidgets('a delete confirmed after it deletes nothing and says so',
+        (tester) async {
+      final api = _AccountListApi();
+      // ignore: invalid_use_of_visible_for_testing_member
+      final store = LocalRouteStore()..debugSeed(_makeRoutes(2));
+      await _pump(tester,
+          prefs: await _makePrefs(), api: api, routeStore: store);
+      await tester.pump();
+      await tester.longPress(find.text('Route 0'));
+      await tester.pump();
+      await tester.tap(find.byIcon(Icons.delete_outline));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      api.become(null);
+      await tester.pump();
+      await tester.tap(find.widgetWithText(TextButton, 'Delete'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('You were signed out, so nothing was deleted.'),
+          findsOneWidget);
+      expect(api.deleted, isEmpty);
+      expect(store.routes, hasLength(2));
+      expect(find.byIcon(Icons.delete_outline), findsNothing,
+          reason: 'the selection went with the account');
+      await tester.pump(const Duration(seconds: 7));
+    });
+  });
+
+  // decisions § 3524
+  group('deleting several routes over a change of account', () {
+    late LocalRouteStore store;
+    late _SwitchDeletingApi api;
+
+    Future<void> confirmThree(WidgetTester tester) async {
+      final prefs = await _makePrefs();
+      final dir = Directory.systemTemp.createTempSync('routes_delete_');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      store = LocalRouteStore();
+      await tester.runAsync(() async {
+        await store.init(overrideDirectory: dir);
+        for (final r in _makeRoutes(3)) {
+          await store.save(r, markSynced: true);
+        }
+      });
+      api = _SwitchDeletingApi();
+      await _pump(tester, prefs: prefs, api: api, routeStore: store);
+      await tester.pump();
+      await tester.longPress(find.text('Route 0'));
+      await tester.pump();
+      for (final name in ['Route 1', 'Route 2']) {
+        await tester.tap(find.text(name));
+        await tester.pump();
+      }
+      await tester.tap(find.byIcon(Icons.delete_outline));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(find.widgetWithText(TextButton, 'Delete'));
+      await pumpUntil(tester, () => api.deleted.isNotEmpty,
+          describe: 'the first delete to be sent');
+    }
+
+    testWidgets('sends no more, queues the rest for who asked, and says so',
+        (tester) async {
+      await confirmThree(tester);
+      api.become(null);
+      api.become('v');
+      api.gate.complete();
+      const said = 'The signed-in account changed, so deleting stopped. '
+          '0 deleted; 3 will be deleted when the first account signs in here '
+          'again.';
+      await pumpUntil(tester, () => tester.any(find.text(said)),
+          describe: 'the runner to be told');
+
+      expect(api.deleted, ['route-000']);
+      expect(store.pendingRemoteDeletesForUser('u'),
+          {'route-000', 'route-001', 'route-002'});
+      expect(store.pendingRemoteDeletesForUser('v'), isEmpty);
+      await tester.pump(const Duration(seconds: 7));
+    });
+
+    testWidgets('queues nothing for an account deleted meanwhile',
+        (tester) async {
+      await confirmThree(tester);
+      await tester.runAsync(() => store.eraseOwner('u'));
+      api.become(null);
+      api.gate.complete();
+      await tester.runAsync(pumpEventQueue);
+      await tester.pump(const Duration(seconds: 7));
+
+      expect(api.deleted, ['route-000']);
+      expect(store.pendingRemoteDeletesForUser('u'), isEmpty);
+    });
+  });
+
+  testWidgets('a route sent while others are being deleted is deleted there too',
+      (tester) async {
+    final prefs = await _makePrefs();
+    final dir = Directory.systemTemp.createTempSync('routes_delete_');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final store = LocalRouteStore();
+    final all = _makeRoutes(2);
+    await tester.runAsync(() async {
+      await store.init(overrideDirectory: dir);
+      await store.save(all[0], markSynced: true);
+      await store.save(all[1]);
+    });
+    final api = _DeletingApi();
+    await _pump(tester, prefs: prefs, api: api, routeStore: store);
+    await tester.pump();
+    await tester.longPress(find.text('Route 0'));
+    await tester.pump();
+    await tester.tap(find.text('Route 1'));
+    await tester.pump();
+    await tester.tap(find.byIcon(Icons.delete_outline));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.widgetWithText(TextButton, 'Delete'));
+    await pumpUntil(tester, () => api.deleted.isNotEmpty,
+        describe: 'the delete to reach the server');
+    expect(api.deleted, [all[0].id]);
+
+    await tester.runAsync(() => store.markRouteSynced(all[1].id));
+    api.gate.complete();
+    await pumpUntil(tester, () => find.text('Route 1').evaluate().isEmpty,
+        describe: 'the routes to go');
+    await tester.pump(const Duration(seconds: 10));
+
+    expect(store.routes, isEmpty);
+    expect(store.pendingRemoteDeletesForUser('u'), {all[1].id});
+  });
+
+  testWidgets('routes that may never have been sent are not deleted under '
+      'their ids', (tester) async {
+    final prefs = await _makePrefs();
+    final dir = Directory.systemTemp.createTempSync('routes_delete_');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final store = LocalRouteStore();
+    final route = _makeRoutes(1).single;
+    await tester.runAsync(() async {
+      final before = LocalRouteStore();
+      await before.init(overrideDirectory: dir);
+      await before.save(route);
+      File('${dir.path}/synced_route_ids.json').writeAsStringSync('{');
+      await store.init(overrideDirectory: dir);
+    });
+    final api = _DeletingApi()..gate.complete();
+    await _pump(tester, prefs: prefs, api: api, routeStore: store);
+    await tester.pump();
+    await tester.longPress(find.text('Route 0'));
+    await tester.pump();
+    await tester.tap(find.byIcon(Icons.delete_outline));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.widgetWithText(TextButton, 'Delete'));
+    await pumpUntil(tester, () => find.text('Route 0').evaluate().isEmpty,
+        describe: 'the route to go');
+    await tester.pump(const Duration(seconds: 10));
+
+    expect(api.deleted, isEmpty);
+    expect(store.deletesOwnRowOnly(route.id), isTrue);
+  });
+
+  group("another member's routes, once the list of sent ones is lost "
+      '(decisions § 3536)', () {
+    Future<LocalRouteStore> lostList(
+        WidgetTester tester, List<cm.Route> routes) async {
+      final dir = Directory.systemTemp.createTempSync('routes_unplaced_');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final store = LocalRouteStore()..currentUserIdProvider = () => 'u';
+      await tester.runAsync(() async {
+        final before = LocalRouteStore()..currentUserIdProvider = () => 'u';
+        await before.init(overrideDirectory: dir);
+        for (final route in routes) {
+          await before.save(route);
+        }
+        File('${dir.path}/synced_route_ids.json').writeAsStringSync('{');
+        await store.init(overrideDirectory: dir);
+      });
+      return store;
+    }
+
+    Future<void> deleteAll(WidgetTester tester, int count) async {
+      await tester.longPress(find.text('Route 0'));
+      await tester.pump();
+      for (var i = 1; i < count; i++) {
+        await tester.tap(find.text('Route $i'));
+        await tester.pump();
+      }
+      await tester.tap(find.byIcon(Icons.delete_outline));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(find.widgetWithText(TextButton, 'Delete'));
+    }
+
+    testWidgets('one the server holds is deleted there', (tester) async {
+      final prefs = await _makePrefs();
+      final all = _makeRoutes(1);
+      final store = await lostList(tester, all);
+      final api = _HolderApi()
+        ..gate.complete()
+        ..held[all[0].id] = all[0];
+      await _pump(tester, prefs: prefs, api: api, routeStore: store);
+      await tester.pump();
+      await deleteAll(tester, 1);
+      await pumpUntil(
+          tester, () => find.text('1 route deleted.').evaluate().isNotEmpty,
+          describe: 'the banner');
+      expect(api.deleted, [all[0].id]);
+      expect(store.routes, isEmpty);
+      await tester.pump(const Duration(seconds: 10));
+    });
+
+    testWidgets('one it does not show is said to be gone from the phone only',
+        (tester) async {
+      final prefs = await _makePrefs();
+      final all = _makeRoutes(1);
+      final store = await lostList(tester, all);
+      final api = _HolderApi()..gate.complete();
+      await _pump(tester, prefs: prefs, api: api, routeStore: store);
+      await tester.pump();
+      await deleteAll(tester, 1);
+      await pumpUntil(
+          tester,
+          () => find
+              .textContaining('1 route removed from this phone only.')
+              .evaluate()
+              .isNotEmpty,
+          describe: 'the banner');
+      expect(find.textContaining('route deleted'), findsNothing);
+      expect(api.deleted, isEmpty);
+      expect(store.routes, isEmpty);
+      await tester.pump(const Duration(seconds: 10));
+    });
+
+    testWidgets('one nobody could ask about stays, and is counted as failed',
+        (tester) async {
+      final prefs = await _makePrefs();
+      final all = _makeRoutes(2);
+      final store = await lostList(tester, all);
+      final api = _HolderApi()
+        ..gate.complete()
+        ..held[all[0].id] = all[0]
+        ..unread.add(all[1].id);
+      await _pump(tester, prefs: prefs, api: api, routeStore: store);
+      await tester.pump();
+      await deleteAll(tester, 2);
+      await pumpUntil(
+          tester,
+          () => find.textContaining('1 deleted; 1 failed').evaluate().isNotEmpty,
+          describe: 'the banner');
+      expect(api.deleted, [all[0].id]);
+      expect(store.routes.map((r) => r.id), [all[1].id]);
+      expect(store.pendingRemoteDeletesForUser('u'), isEmpty);
+      await tester.pump(const Duration(seconds: 10));
+    });
+
+    testWidgets('a note above the list asks about one it cannot place',
+        (tester) async {
+      final prefs = await _makePrefs();
+      final all = _makeRoutes(1);
+      final store = await lostList(tester, all);
+      await _pump(tester, prefs: prefs, api: _HolderApi(), routeStore: store);
+      await tester.pump();
+      final note = find.byKey(const ValueKey('routes-unplaced-note'));
+      expect(note, findsNothing);
+      store.noteUnplaced('u', [all[0].id]);
+      await tester.pump();
+      expect(note, findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('routes-unplaced-review')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('Whose routes are these?'), findsOneWidget);
+      expect(find.text('Keep as mine'), findsOneWidget);
     });
   });
 

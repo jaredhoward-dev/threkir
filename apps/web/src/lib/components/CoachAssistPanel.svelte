@@ -3,6 +3,7 @@
 	// a conversation with an athlete they coach. Only this coach sees it; "Use
 	// draft" puts it in the composer to edit, and the message it becomes is
 	// marked AI-assisted. Every refusal says what would unblock it.
+	import { charLimit, refuseTooLong } from '#lib/util/char_limit.svelte.ts';
 	import { m, currentLocale } from '#lib/i18n/store.svelte.ts';
 	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import ProUpsellLink from '#lib/components/ProUpsellLink.svelte';
@@ -11,6 +12,8 @@
 	import { CoachAssistError, type CoachAssistErrorKind } from '#lib/coach/assist/client_kind.ts';
 	import type { CoachAssistMode } from '#lib/coach/assist/context.ts';
 	import { todayISO } from '#lib/training/training.ts';
+
+	const ASSIST_REQUEST_MAX = 500;
 
 	interface Props {
 		athleteId: string;
@@ -28,6 +31,7 @@
 	let failure = $state<CoachAssistErrorKind | null>(null);
 
 	async function run() {
+		if (refuseTooLong([request, ASSIST_REQUEST_MAX])) return;
 		if (busy) return;
 		busy = true;
 		failure = null;
@@ -72,7 +76,7 @@
 			<textarea
 				bind:value={request}
 				rows="2"
-				maxlength="500"
+				{@attach charLimit(ASSIST_REQUEST_MAX, () => request)}
 				placeholder={m('coachAssist.requestPlaceholder')}
 				aria-label={m('coachAssist.requestPlaceholder')}
 				data-testid="coach-assist-request"

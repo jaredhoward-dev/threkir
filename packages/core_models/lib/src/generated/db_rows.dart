@@ -2163,6 +2163,8 @@ class EventOrderRow {
   static const String colRefundAttempt = 'refund_attempt';
   static const String colUnseatedReason = 'unseated_reason';
   static const String colSeatedAt = 'seated_at';
+  static const String colDateDroppedAt = 'date_dropped_at';
+  static const String colRefundPolicy = 'refund_policy';
 
   final String id;
   final String eventId;
@@ -2184,6 +2186,8 @@ class EventOrderRow {
   final int refundAttempt;
   final String? unseatedReason;
   final DateTime? seatedAt;
+  final DateTime? dateDroppedAt;
+  final String? refundPolicy;
 
   const EventOrderRow({
     required this.id,
@@ -2206,6 +2210,8 @@ class EventOrderRow {
     required this.refundAttempt,
     this.unseatedReason,
     this.seatedAt,
+    this.dateDroppedAt,
+    this.refundPolicy,
   });
 
   factory EventOrderRow.fromJson(Map<String, dynamic> json) => EventOrderRow(
@@ -2229,6 +2235,8 @@ class EventOrderRow {
     refundAttempt: (json['refund_attempt'] as num).toInt(),
     unseatedReason: json['unseated_reason'] as String?,
     seatedAt: parseIsoStrictValue(json['seated_at']),
+    dateDroppedAt: parseIsoStrictValue(json['date_dropped_at']),
+    refundPolicy: json['refund_policy'] as String?,
   );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -2252,6 +2260,8 @@ class EventOrderRow {
     colRefundAttempt: refundAttempt,
     colUnseatedReason: unseatedReason,
     colSeatedAt: seatedAt?.toIso8601String(),
+    colDateDroppedAt: dateDroppedAt?.toIso8601String(),
+    colRefundPolicy: refundPolicy,
   };
 
   EventOrderRow copyWith({
@@ -2275,6 +2285,8 @@ class EventOrderRow {
     int? refundAttempt,
     String? unseatedReason,
     DateTime? seatedAt,
+    DateTime? dateDroppedAt,
+    String? refundPolicy,
   }) => EventOrderRow(
     id: id ?? this.id,
     eventId: eventId ?? this.eventId,
@@ -2296,6 +2308,8 @@ class EventOrderRow {
     refundAttempt: refundAttempt ?? this.refundAttempt,
     unseatedReason: unseatedReason ?? this.unseatedReason,
     seatedAt: seatedAt ?? this.seatedAt,
+    dateDroppedAt: dateDroppedAt ?? this.dateDroppedAt,
+    refundPolicy: refundPolicy ?? this.refundPolicy,
   );
 }
 
@@ -5847,6 +5861,7 @@ class PlanChangeRequestRow {
   static const String colCoachNote = 'coach_note';
   static const String colCreatedAt = 'created_at';
   static const String colDecidedAt = 'decided_at';
+  static const String colRace = 'race';
 
   final String id;
   final String planId;
@@ -5860,6 +5875,7 @@ class PlanChangeRequestRow {
   final String? coachNote;
   final DateTime createdAt;
   final DateTime? decidedAt;
+  final dynamic race;
 
   const PlanChangeRequestRow({
     required this.id,
@@ -5874,6 +5890,7 @@ class PlanChangeRequestRow {
     this.coachNote,
     required this.createdAt,
     this.decidedAt,
+    this.race,
   });
 
   factory PlanChangeRequestRow.fromJson(Map<String, dynamic> json) => PlanChangeRequestRow(
@@ -5889,6 +5906,7 @@ class PlanChangeRequestRow {
     coachNote: json['coach_note'] as String?,
     createdAt: parseIsoStrictRequired(json['created_at'], 'created_at'),
     decidedAt: parseIsoStrictValue(json['decided_at']),
+    race: json['race'],
   );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -5904,6 +5922,7 @@ class PlanChangeRequestRow {
     colCoachNote: coachNote,
     colCreatedAt: createdAt.toIso8601String(),
     colDecidedAt: decidedAt?.toIso8601String(),
+    colRace: race,
   };
 
   PlanChangeRequestRow copyWith({
@@ -5919,6 +5938,7 @@ class PlanChangeRequestRow {
     String? coachNote,
     DateTime? createdAt,
     DateTime? decidedAt,
+    dynamic race,
   }) => PlanChangeRequestRow(
     id: id ?? this.id,
     planId: planId ?? this.planId,
@@ -5932,6 +5952,7 @@ class PlanChangeRequestRow {
     coachNote: coachNote ?? this.coachNote,
     createdAt: createdAt ?? this.createdAt,
     decidedAt: decidedAt ?? this.decidedAt,
+    race: race ?? this.race,
   );
 }
 
@@ -6382,6 +6403,7 @@ class RacePingRow {
   static const String colBpm = 'bpm';
   static const String colCoarse = 'coarse';
   static const String colSinceStartLineS = 'since_start_line_s';
+  static const String colReceivedAt = 'received_at';
 
   final dynamic id;
   final String eventId;
@@ -6395,6 +6417,7 @@ class RacePingRow {
   final int? bpm;
   final bool coarse;
   final int? sinceStartLineS;
+  final DateTime? receivedAt;
 
   const RacePingRow({
     required this.id,
@@ -6409,6 +6432,7 @@ class RacePingRow {
     this.bpm,
     required this.coarse,
     this.sinceStartLineS,
+    this.receivedAt,
   });
 
   factory RacePingRow.fromJson(Map<String, dynamic> json) => RacePingRow(
@@ -6424,6 +6448,7 @@ class RacePingRow {
     bpm: (json['bpm'] as num?)?.toInt(),
     coarse: (json['coarse'] as bool?) ?? false,
     sinceStartLineS: (json['since_start_line_s'] as num?)?.toInt(),
+    receivedAt: parseIsoStrictValue(json['received_at']),
   );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -6439,6 +6464,7 @@ class RacePingRow {
     colBpm: bpm,
     colCoarse: coarse,
     colSinceStartLineS: sinceStartLineS,
+    colReceivedAt: receivedAt?.toIso8601String(),
   };
 
   RacePingRow copyWith({
@@ -6454,6 +6480,7 @@ class RacePingRow {
     int? bpm,
     bool? coarse,
     int? sinceStartLineS,
+    DateTime? receivedAt,
   }) => RacePingRow(
     id: id ?? this.id,
     eventId: eventId ?? this.eventId,
@@ -6467,6 +6494,7 @@ class RacePingRow {
     bpm: bpm ?? this.bpm,
     coarse: coarse ?? this.coarse,
     sinceStartLineS: sinceStartLineS ?? this.sinceStartLineS,
+    receivedAt: receivedAt ?? this.receivedAt,
   );
 }
 

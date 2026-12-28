@@ -1,13 +1,13 @@
 <script lang="ts">
 	// Site-admin review of club verification requests (issue #1190 § 2,
 	// decisions § 2398). Every RPC hard-denies a non-admin at the database;
-	// amIAdmin only picks the page chrome.
-	import { onMount, tick } from 'svelte';
-	import { auth } from '#lib/stores/auth.svelte.ts';
+	// AdminGate only picks the page chrome.
+	import { charLimit } from '#lib/util/char_limit.svelte.ts';
+	import { tick } from 'svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
+	import AdminGate from '#lib/components/AdminGate.svelte';
 	import {
-		amIAdmin,
 		approveClubVerification,
 		fetchClubVerificationAudit,
 		fetchClubVerificationQueue,
@@ -25,8 +25,6 @@
 
 	type Action = { kind: 'approve' | 'reject' | 'revoke'; row: ClubVerificationQueueRow };
 
-	let isAdmin = $state<boolean | null>(null);
-	let loading = $state(true);
 	let view = $state<ClubVerificationQueueView>('pending');
 	let rows = $state<ClubVerificationQueueRow[] | null>(null);
 	let loadError = $state<string | null>(null);
@@ -175,25 +173,18 @@
 					? t('admin.clubVerification.rejectBody')
 					: t('admin.clubVerification.revokeBody'),
 	);
-
-	onMount(async () => {
-		await auth.ready();
-		isAdmin = await amIAdmin();
-		if (isAdmin) await load();
-		loading = false;
-	});
 </script>
 
 <svelte:head><title>{t('admin.clubVerification.title')}</title></svelte:head>
 
 <div class="page">
-	{#if loading}
-		<p class="muted">…</p>
-	{:else if !isAdmin}
-		<div class="card-elevated not-authorized" data-testid="club-verification-not-authorized">
-			<PageHeader flush title={t('admin.clubVerification.notAuthorized')} subtitle={t('admin.clubVerification.notAuthorizedHint')} />
-		</div>
-	{:else}
+	<AdminGate
+		title={t('admin.clubVerification.title')}
+		refusedTitle={t('admin.clubVerification.notAuthorized')}
+		refusedHint={t('admin.clubVerification.notAuthorizedHint')}
+		refusedTestid="club-verification-not-authorized"
+		onadmin={load}
+	>
 		<PageHeader flush title={t('admin.clubVerification.title')} subtitle={t('admin.clubVerification.subtitle')} />
 
 		<div class="tabs" role="group" aria-label={t('admin.clubVerification.title')} bind:this={tabs}>
@@ -309,7 +300,7 @@
 				{/each}
 			</ul>
 		{/if}
-	{/if}
+	</AdminGate>
 </div>
 
 <Modal open={action !== null} onclose={() => (action = null)} title={actionTitle} narrow data-testid="club-verification-action-dialog">
@@ -327,7 +318,7 @@
 		<label for="club-verification-action-text">
 			{action?.kind === 'approve' ? t('admin.clubVerification.noteLabel') : t('admin.clubVerification.reasonLabel')}
 		</label>
-		<textarea id="club-verification-action-text" rows="3" maxlength="500" bind:value={text} data-testid="club-verification-action-text"></textarea>
+		<textarea id="club-verification-action-text" rows="3" {@attach charLimit(500, () => text)} bind:value={text} data-testid="club-verification-action-text"></textarea>
 		{#if actionError}
 			<p class="error" role="alert">{actionError}</p>
 		{/if}
@@ -336,7 +327,7 @@
 			<button
 				class={action?.kind === 'approve' ? 'btn-primary' : 'btn-danger'}
 				type="submit"
-				disabled={acting}
+				aria-disabled={acting}
 				data-testid="club-verification-action-confirm"
 			>
 				{action?.kind === 'approve'
@@ -384,9 +375,6 @@
 	}
 	.muted {
 		color: var(--color-text-secondary);
-	}
-	.not-authorized {
-		padding: var(--space-xl);
 	}
 	.tabs {
 		display: flex;

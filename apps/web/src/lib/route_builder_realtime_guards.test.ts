@@ -449,15 +449,15 @@ test('the keyboard shortcuts are the panel\'s Tips & shortcuts list, never a hin
 	}
 });
 
-test('routes/new/+page.svelte: useMyLocation pans the map + guards geolocation', () => {
+test('routes/new/+page.svelte: useMyLocation pans the map and locates through locateReader', () => {
 	const src = read('src/routes/routes/new/+page.svelte');
 	const fn = src.match(/function useMyLocation\([^)]*\)\s*\{[\s\S]*?\n\t\}/);
 	assert.ok(fn, 'useMyLocation must exist');
 	assert.match(
 		fn![0],
-		/if \(!navigator\.geolocation\)/,
-		'useMyLocation must guard a missing navigator.geolocation (insecure ' +
-			'context) instead of throwing uncaught — matches the map locate button.',
+		/locateReader\(navigator\)/,
+		'useMyLocation must locate through locateReader, which says why a ' +
+			'browser with no geolocation, a refusal or a missing position found nothing.',
 	);
 	assert.match(
 		fn![0],
@@ -465,6 +465,57 @@ test('routes/new/+page.svelte: useMyLocation pans the map + guards geolocation',
 		'useMyLocation must call builder.flyTo on success so the map recentres ' +
 			'on the located point — without it the button looks dead on the ' +
 			'default world view.',
+	);
+});
+
+test('routes/new/+page.svelte: every way of choosing a point drops a position still on its way', () => {
+	// A position used to be dropped only when the point had changed, so a start
+	// typed and then cleared, or a pick on the map under way, was overwritten.
+	const src = read('src/routes/routes/new/+page.svelte');
+	const writer = src.match(/\tfunction setPoint\([\s\S]*?\n\t\}/);
+	assert.ok(writer, 'setPoint must exist');
+	assert.match(writer[0], /dropLocate\(target\)/);
+	assert.doesNotMatch(
+		src.replace(writer[0], ''),
+		/(?<!let )\b(?:startPoint|endPoint) = (?!\$state|null\))/,
+		'write the start and end through setPoint',
+	);
+	assert.match(src.match(/function pickOnMap\([\s\S]*?\n\t\}/)?.[0] ?? '', /dropLocate\(target\)/);
+	for (const target of ['start', 'end']) {
+		assert.ok(src.includes(`aria-busy={locating.${target}}`) && src.includes(`aria-disabled={locating.${target}}`));
+	}
+});
+
+test('routes/new/+page.svelte: every generation waits for a position still on its way', () => {
+	// Generate pressed while the start was being located drew the loop from the
+	// map's centre, and the page then showed the position as its start
+	// (decisions § 3541).
+	const src = read('src/routes/routes/new/+page.svelte');
+	const calls = [...src.matchAll(/builder\?\.generateLoop\(/g)].length;
+	let waiting = 0;
+	for (const name of ['handleGenerateLoop', 'generateLargestLoop']) {
+		const fn = src.match(new RegExp(`async function ${name}\\(\\) \\{[\\s\\S]*?\\n\\t\\}`))?.[0] ?? '';
+		const wait = fn.indexOf(`waitsForLocation(${name})`);
+		assert.ok(wait > 0 && wait < fn.indexOf('builder?.generateLoop('), `${name} must wait first`);
+		waiting++;
+	}
+	assert.equal(calls, waiting, 'a new caller of generateLoop must wait for the position too');
+	assert.match(src.match(/function dropLocate\([\s\S]*?\n\t\}/)?.[0] ?? '', /if \(locating\[target\]\) generateWaiting = null;/);
+});
+
+test('RouteBuilder: opening the map reads a position only when location is already allowed', () => {
+	const src = read('src/lib/components/RouteBuilder.svelte');
+	const start = src.match(/\n\tfunction startMap\(\)\s*\{[\s\S]*?\n\t\}/);
+	assert.ok(start, 'startMap must exist');
+	assert.match(start![0], /quietFix\(/, 'the opening centre comes from quietFix, which never prompts');
+	assert.doesNotMatch(start![0], /navigator\.geolocation/);
+	const setup = src.match(/\n\tfunction setupMap\(\)\s*\{[\s\S]*?\n\t\}/);
+	assert.ok(setup, 'setupMap must exist');
+	assert.doesNotMatch(setup![0], /navigator\.geolocation/);
+	assert.match(
+		setup![0],
+		/locatePermission\(navigator\)[\s\S]*?'granted'\) watchReader\(\)/,
+		'the reader dot is watched on load only with a grant already held',
 	);
 });
 
@@ -480,31 +531,15 @@ test('routes/new/+page.svelte: applyCoords pans the map to the typed point', () 
 	);
 });
 
-// 4. routes/new export filenames must survive a non-ASCII route name.
-//    The basename sanitizer strips every non-[A-Za-z0-9-_ ] char, so a
-//    Japanese / emoji name (or the localized "untitled" fallback in a
-//    non-Latin locale) collapses to "" and the download was named just
-//    ".gpx" / ".kml". exportBasename() guards with an 'route' fallback.
-test('routes/new/+page.svelte: export filename has a non-empty basename fallback', () => {
+// 4. routes/new export filenames must survive a non-ASCII route name: both
+//    exports name the file through safeFileStem, whose fallback covers a name
+//    with nothing a filesystem accepts.
+test('routes/new/+page.svelte: both exports name the file through safeFileStem', () => {
 	const src = read('src/routes/routes/new/+page.svelte');
-	const fn = src.match(/function exportBasename\([^)]*\)[^{]*\{[\s\S]*?\n\t\}/);
-	assert.ok(fn, 'exportBasename() helper must exist');
-	assert.match(
-		fn![0],
-		/\|\|\s*['"]route['"]/,
-		"exportBasename must fall back to a constant ('route') so a non-Latin " +
-			'name never yields a bare ".gpx" / ".kml" filename.',
-	);
-	// Both export handlers must route through it (no inline sanitizer left).
 	for (const h of ['handleExportGpx', 'handleExportKml']) {
 		const hh = src.match(new RegExp(`function ${h}\\([^)]*\\)\\s*\\{[\\s\\S]*?\\n\\t\\}`));
 		assert.ok(hh, `${h} must exist`);
-		assert.match(
-			hh![0],
-			/exportBasename\(/,
-			`${h} must build its filename via exportBasename(), not an inline ` +
-				'sanitizer that can produce an empty basename.',
-		);
+		assert.match(hh![0], /safeFileStem\(name, 'route'\)/, `${h} must name its file through safeFileStem`);
 	}
 });
 

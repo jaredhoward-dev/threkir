@@ -2,7 +2,7 @@ import { expect, test } from '../fixtures/test';
 
 import { getAdminClient } from '../fixtures/local-supabase';
 import { readCount, readRow, readRows } from '../fixtures/db-read';
-import { deleteEvent } from '../fixtures/simulate';
+import { deleteEvent, insertEvent } from '../fixtures/simulate';
 import { USER_A, USER_B } from '../fixtures/users';
 
 /**
@@ -18,6 +18,7 @@ import { USER_A, USER_B } from '../fixtures/users';
  * template into their routine library.
  */
 
+const RICHMOND_CLUB_ID = 'c1111111-0000-0000-0000-000000000001';
 const CLUB_TEMPLATE_ID = '61918001-0000-0000-0000-000000000001';
 const CLUB_TEMPLATE_TITLE = 'Club Strength — Lower Body';
 
@@ -43,6 +44,37 @@ test.describe('class event — attached gym routine', () => {
 				/* best-effort */
 			}
 		}
+	});
+
+	test('a movement in the class routine opens its how-to and gives focus back (decisions § 3429)', async ({
+		page,
+		mockRoute
+	}) => {
+		const admin = getAdminClient();
+		const eventId = await insertEvent({
+			club_id: RICHMOND_CLUB_ID,
+			author_id: USER_A.id,
+			title: `e2e-routine-howto ${Date.now()}`,
+			category: 'class'
+		});
+		createdEvents.push(eventId);
+		const { error: attachError } = await admin
+			.from('events')
+			.update({ gym_routine_id: CLUB_TEMPLATE_ID })
+			.eq('id', eventId);
+		if (attachError) throw attachError;
+
+		await mockRoute(page, '**/rest/v1/rpc/exercise_demos_enabled*', (route) =>
+			route.fulfill({ status: 200, contentType: 'application/json', body: 'true' })
+		);
+		await page.goto(`/clubs/richmond-run-club/events/${eventId}`);
+		const link = page.getByTestId('class-routine').getByTestId('exercise-demo-link');
+		await expect(link).toHaveCount(1, { timeout: 15_000 });
+		await expect(link).toHaveAccessibleName(/Plank/);
+		await link.click();
+		await expect(page.getByTestId('exercise-demo-dialog')).toBeVisible();
+		await page.keyboard.press('Escape');
+		await expect(link).toBeFocused();
 	});
 
 	test('an organiser attaches a club routine; an attendee logs the class pre-filled from it', async ({

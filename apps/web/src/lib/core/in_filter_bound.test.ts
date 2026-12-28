@@ -89,6 +89,8 @@ const ALLOWED: Record<string, number> = {
 	// exactly two ids.
 	"src/lib/core/data.ts :: .in('sender_id', pair)": 1,
 	"src/lib/core/data.ts :: .in('recipient_id', pair)": 1,
+	// The order states that still hold a place: a constant of three.
+	"src/lib/core/data.ts :: .in('status', [...LIVE_ORDER_STATUSES])": 1,
 	// The coach's plan weeks — one plan's, or a season's across every block,
 	// drawn from one shared COACH_PLAN_WEEKS_CAP budget and each block read
 	// with `.limit(COACH_PLAN_WEEKS_CAP)` — and its recent lift sessions,
@@ -201,7 +203,6 @@ test('no caller passes one of those functions a limit past the bound', () => {
 		'fetchFollowingFeed',
 		'fetchFollowingActivityFeed',
 		'fetchEventPhotos',
-		'fetchNotifications',
 		'fetchNotificationsWithError',
 	];
 	for (const root of ROOTS) {

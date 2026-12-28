@@ -3,7 +3,7 @@
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import ExerciseDemoLink from '#lib/components/ExerciseDemoLink.svelte';
 	import { exerciseDemoLibrary } from '#lib/exercise_demos/use_library.svelte.ts';
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { page } from '$app/state';
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import {
@@ -11,7 +11,6 @@
 		deleteSessionPlan,
 		setSessionPlanPublic,
 		publishSessionAsTemplate,
-		fetchMyClubs,
 		createGymWorkout,
 		fetchHealthDataConsented,
 		fetchLastSessionCheckin,
@@ -33,6 +32,7 @@
 	import OfficialBadge from '#lib/components/OfficialBadge.svelte';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 	import DeleteItemDialog from '#lib/components/DeleteItemDialog.svelte';
+	import MyClubsRead from '#lib/components/MyClubsRead.svelte';
 	import SessionPlanEditor from '#lib/components/SessionPlanEditor.svelte';
 	import SessionRunner, {
 		type RunnerProgress,
@@ -86,7 +86,10 @@
 	let startBusy = $state(false);
 	let visibilityBusy = $state(false);
 	let shareBusy = $state(false);
-	let adminClubs = $state<ClubWithMeta[]>([]);
+	let myClubs = $state<ClubWithMeta[] | null>(null);
+	const adminClubs = $derived(
+		(myClubs ?? []).filter((c) => c.viewer_role === 'owner' || c.viewer_role === 'admin')
+	);
 	let publishingTo = $state('');
 	let publishBusy = $state(false);
 	let failedFinish = $state<{
@@ -127,19 +130,6 @@
 			loading = false;
 		}
 		offerResume();
-		// Only an owner of a personal (non-club) plan with at least one admin
-		// club sees the publish-as-template control. Auxiliary to the page, so
-		// a failure here must not blank the plan that already loaded.
-		if (plan && auth.user?.id && plan.author_id === auth.user.id && !plan.club_id) {
-			try {
-				const clubs = await fetchMyClubs();
-				adminClubs = clubs.filter(
-					(c) => c.viewer_role === 'owner' || c.viewer_role === 'admin'
-				);
-			} catch (e) {
-				console.warn('session detail: admin clubs lookup failed', e);
-			}
-		}
 	}
 
 	async function publishToClub() {
@@ -230,7 +220,6 @@
 	async function onSavedAsNew(id: string) {
 		showEdit = false;
 		await goto(`/sessions/${id}`, { replaceState: true });
-		await load();
 	}
 
 	// The in-progress record (issue #1655): one per user, rewritten by the
@@ -284,6 +273,7 @@
 	}
 
 	function startFresh() {
+		if (startBusy) return;
 		resumeOffer = null;
 		resumeFrom = null;
 		void startSession();
@@ -459,9 +449,16 @@
 			showToast(t('session.run.saveFailed'), 'error');
 			return false;
 		} finally {
+			const fromRunner = running;
 			savingFinish = false;
 			running = false;
 			resumeFrom = null;
+			// The player gives focus back to Start as it closes, and Start would
+			// begin another session.
+			if (fromRunner && failedFinish) {
+				await tick();
+				document.querySelector<HTMLElement>('[data-testid="session-retry-save"]')?.focus();
+			}
 		}
 	}
 
@@ -695,7 +692,7 @@
 					type="button"
 					class="btn {resumeOffer ? 'btn-outline' : 'btn-primary'}"
 					onclick={startFresh}
-					disabled={startBusy}
+					aria-disabled={startBusy}
 					data-testid="session-start"
 				>
 					{t('session.run.start')}
@@ -778,13 +775,19 @@
 					type="button"
 					class="btn btn-secondary"
 					onclick={publishToClub}
-					disabled={!publishingTo || publishBusy}
+					aria-disabled={publishBusy || !publishingTo}
 					data-testid="session-publish"
 				>
 					{t('session.publish')}
 				</button>
 			</section>
 		{/if}
+		<MyClubsRead
+			bind:clubs={myClubs}
+			wanted={isOwner && !plan.club_id}
+			message={t('myClubs.loadFailed')}
+			after="#session-publish-club"
+		/>
 	{/if}
 </div>
 

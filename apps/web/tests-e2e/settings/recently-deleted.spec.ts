@@ -301,6 +301,34 @@ test.describe('/settings/account/deleted — Recently deleted', () => {
 		expect(await liveCount(food)).toBe(1);
 	});
 
+	test('a held restore keeps focus and refuses a second press, its own or another row\'s', async ({ mockRoute }) => {
+		const [food, workout] = await trashOneOfEach();
+		let asked = 0;
+		let answer = () => {};
+		const held = new Promise<void>((resolve) => (answer = resolve));
+		await mockRoute(page, '**/rest/v1/rpc/restore_deleted_item', async (route) => {
+			asked++;
+			await held;
+			await route.continue();
+		});
+		await page.goto('/settings/account/deleted');
+		const restore = row(page, food.name).getByTestId('deleted-restore');
+		await restore.focus();
+		await page.keyboard.press('Enter');
+		await expect(restore).toHaveAttribute('aria-disabled', 'true');
+		await expect(restore).toBeFocused();
+		await page.keyboard.press('Enter');
+		await row(page, workout.name).getByTestId('deleted-restore').click({ force: true });
+		await row(page, workout.name).getByTestId('deleted-delete').click({ force: true });
+		await expect(page.getByTestId('deleted-confirm')).toHaveCount(0);
+
+		answer();
+		await expect(row(page, food.name)).toHaveCount(0);
+		await expect(row(page, workout.name)).toHaveCount(1);
+		expect(asked).toBe(1);
+		expect(await inTrash()).toBe(3);
+	});
+
 	test('while the switch is off, nothing leads here and the address says it is not available', async ({ mockRoute }) => {
 		await mockRoute(page, LIST, (route) => route.fulfill(SWITCHED_OFF));
 		const asked = page.waitForResponse((r) => r.url().includes('/rpc/list_deleted_items'));

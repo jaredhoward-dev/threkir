@@ -29,6 +29,16 @@ export function isDuplicateKeyError(err: unknown): boolean {
 	return typeof err === 'object' && err !== null && (err as { code?: unknown }).code === '23505';
 }
 
+/// The code on a failure caused by a stored sign-in that could not be
+/// refreshed: the session read's own (`session_read.ts`) and every request the
+/// client then refuses to send as a visitor (`visitor_fetch.ts`). An Edge
+/// Function's error carries it in its envelope.
+export const SIGN_IN_UNREAD = 'sign_in_unread';
+
+export function isSignInUnread(err: unknown): boolean {
+	return typeof err === 'object' && err !== null && (err as { code?: unknown }).code === SIGN_IN_UNREAD;
+}
+
 /// A failed Supabase result, thrown. postgrest-js hands back `error` as the
 /// parsed JSON body — a plain object, not an `Error` — so throwing it raw gave
 /// Sentry "Object captured as exception" with no stack and made `instanceof

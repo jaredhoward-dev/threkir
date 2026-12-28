@@ -47,6 +47,7 @@
 	let messageRequests = $state(true);
 	let messageRequestsSaving = $state(false);
 	let nearbyAreaLabel = $state<string | null>(null);
+	let nearbyAreaFailed = $state(false);
 	let nearbyAreaInput = $state('');
 	let nearbySavingArea = $state(false);
 
@@ -70,7 +71,13 @@
 		discoverableInSearch = effective(settings, 'discoverable_in_search', true) ?? true;
 		discoverableNearby = effective(settings, 'discoverable_nearby', false) ?? false;
 		if (NEARBY_RUNNERS_ENABLED) {
-			nearbyAreaLabel = await fetchMyDiscoverableArea();
+			try {
+				nearbyAreaLabel = await fetchMyDiscoverableArea();
+				nearbyAreaFailed = false;
+			} catch (e) {
+				console.error('settings/privacy: nearby area read failed', e);
+				nearbyAreaFailed = true;
+			}
 		}
 		privacyZones = effective<PrivacyZone[]>(settings, PRIVACY_ZONES_KEY) ?? [];
 		profilePrivate = await fetchMyProfilePrivate();
@@ -239,7 +246,7 @@
 				subtitle={m('prefs.privateProfileHint')}
 				testid="private-profile-toggle"
 				bind:checked={profilePrivate}
-				disabled={profilePrivateSaving}
+				busy={profilePrivateSaving}
 				onchange={saveProfilePrivate}
 			/>
 			{#if profilePrivate}
@@ -265,9 +272,11 @@
 				<div id={settingRowId('prefs.nearbyAreaLabel')} class="nearby-area">
 					<label class="label-text" for="nearby-area-input">{m('prefs.nearbyAreaLabel')}</label>
 					<p class="hint" id="nearby-area-status" data-testid="nearby-area-status">
-						{nearbyAreaLabel
-							? m('prefs.nearbyAreaCurrent', { label: nearbyAreaLabel })
-							: m('prefs.nearbyAreaNone')}
+						{nearbyAreaFailed
+							? m('runs.loadFailed')
+							: nearbyAreaLabel
+								? m('prefs.nearbyAreaCurrent', { label: nearbyAreaLabel })
+								: m('prefs.nearbyAreaNone')}
 					</p>
 					<div class="nearby-area-row">
 						<input
@@ -280,7 +289,7 @@
 						<button
 							type="button"
 							class="btn btn-outline btn-sm"
-							disabled={nearbySavingArea || nearbyAreaInput.trim().length < MIN_PLACE_QUERY_LENGTH}
+							aria-disabled={nearbySavingArea || (nearbyAreaInput.trim().length < MIN_PLACE_QUERY_LENGTH)}
 							onclick={saveNearbyArea}
 						>
 							{m('prefs.nearbyAreaSet')}
@@ -311,7 +320,7 @@
 				subtitle={m('prefs.readReceiptsHint')}
 				testid="read-receipts-toggle"
 				bind:checked={readReceipts}
-				disabled={readReceiptsSaving}
+				busy={readReceiptsSaving}
 				onchange={saveReadReceipts}
 			/>
 			<ListRow
@@ -321,7 +330,7 @@
 				subtitle={m('prefs.messageRequestsHint')}
 				testid="message-requests-toggle"
 				bind:checked={messageRequests}
-				disabled={messageRequestsSaving}
+				busy={messageRequestsSaving}
 				onchange={saveMessageRequests}
 			/>
 		</div>

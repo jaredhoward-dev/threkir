@@ -12,6 +12,7 @@
 import type { ActivityType, TrackPoint } from '../types';
 import { haversineMetres } from '../runs/run_stats';
 import { smoothDistance, type GpsEvent } from '../runs/gps_distance';
+import { asRunId, FIT_RUN_ID_FIELD } from './exported_run_id';
 
 /// Canonical per-lap shape registered in docs/backend/metadata.md § laps. `index`
 /// is 1-based; `start_offset_s` is the cumulative duration up to the START
@@ -537,6 +538,45 @@ export function normalizeSportToken(raw: unknown): string | null {
 	return s;
 }
 
+/// The activity type a FIT session's normalised `sport` and `sub_sport` are
+/// recorded as, or null for a sport the app does not record.
+function activityTypeForSport(sport: string, subSport: string): ParsedFitRun['activity_type'] {
+	if (sport === 'running' || subSport.includes('run')) return 'run';
+	if (sport === 'walking' || subSport.includes('walk')) return 'walk';
+	if (sport === 'hiking' || subSport.includes('hike')) return 'hike';
+	if (sport === 'cycling' || subSport.includes('cycl') || subSport.includes('bike')) return 'cycle';
+	return null;
+}
+
+/// Names from the FIT profile's sports, and Garmin Connect's for the same ones.
+const UNRECORDED_SPORT = new RegExp(
+	[
+		'swim|div(?:e|ing)(?:_|$)|apnea|snorkel|surfing|sailing|(?:^|_)row(?:ing)?(?:_|$)|paddl|kayak|canoe',
+		'rafting|boating|wakeboard|tubing|water_sport|skiing|ski(?:_|$)|kitesurf|snowshoe|snowboard|snowmobil',
+		'winter_sport|skat(?:e|ing)|motor|(?:^|_)atv(?:_|$)|driving|flying|gliding|parachut|horseback|hunting',
+		'fishing|shooting|archery|climbing|bouldering|mountaineering|golf|tennis|pickleball|padel|squash',
+		'racquet|racket|badminton|soccer|football|rugby|volleyball|basketball|baseball|softball|cricket',
+		'hockey|lacrosse|boxing|martial_art|strength|weight_?training|cardio|flexibility|hiit|yoga|pilates|breathing|breathwork',
+		'meditation|mobility|elliptical|fitness_equipment|stair|jump|danc|grinding|gaming|tactical',
+		'team_sport|para_sport|transition|multi_?sport|triathlon|duathlon',
+	].join('|'),
+);
+
+/// The activity type a GPX `<type>` or a TCX `Sport` is recorded as, by the
+/// FIT mapping, or null for a sport the app does not record. Both are free
+/// text to whoever wrote the file, so a name this does not know, `Other`
+/// among them, says nothing and the file stays a run.
+export function activityTypeForNamedSport(
+	raw: string | null,
+): NonNullable<ParsedFitRun['activity_type']> | null {
+	const name = (normalizeSportToken(raw) ?? '').replace(/[\s-]+/g, '_');
+	if (UNRECORDED_SPORT.test(name)) return null;
+	const sport = name
+		.replace(/biking|ride(?=_|$)|^bmx$/, 'cycling')
+		.replace('hiking', 'hike');
+	return activityTypeForSport(sport, sport) ?? 'run';
+}
+
 /// Parse a single FIT activity buffer. Returns `null` for files that
 /// aren't activity files (workouts, courses, settings, etc.) or that
 /// have no usable session data.
@@ -577,7 +617,7 @@ export type FitRecordSeries = Pick<ParsedFitRun, 'track' | 'distance_stream' | '
 /// returns the route of a session-less file the same way.
 export async function parseFitActivity(
 	buf: ArrayBuffer,
-): Promise<{ run: ParsedFitRun | null; records: FitRecordSeries }> {
+): Promise<{ run: ParsedFitRun | null; records: FitRecordSeries; exportedRunId: string | null }> {
 	const FitParser = await loadFitParser();
 	const parser = new FitParser({
 		// Match the rest of the codebase: metres + m/s + °C + Pa.
@@ -593,6 +633,8 @@ export async function parseFitActivity(
 	});
 
 	const data = await parser.parseAsync(buf);
+	const creator = data.file_creator as unknown as Record<string, unknown> | undefined;
+	const exportedRunId = asRunId(creator?.[FIT_RUN_ID_FIELD]);
 
 	const records = data.records ?? [];
 
@@ -651,7 +693,7 @@ export async function parseFitActivity(
 		hr_series: hrSeries,
 	};
 	const session = data.sessions?.[0];
-	if (!session || !session.start_time) return { run: null, records: series };
+	if (!session || !session.start_time) return { run: null, records: series, exportedRunId };
 
 	const sport = normalizeSportToken(session.sport) ?? '';
 	const rawSubSport = (session as { sub_sport?: unknown }).sub_sport;
@@ -661,12 +703,7 @@ export async function parseFitActivity(
 		subSport.includes('indoor') ||
 		subSport.includes('virtual') ||
 		sport.includes('treadmill');
-	let activityType: ParsedFitRun['activity_type'] = null;
-	if (sport === 'running' || subSport.includes('run')) activityType = 'run';
-	else if (sport === 'walking' || subSport.includes('walk')) activityType = 'walk';
-	else if (sport === 'hiking' || subSport.includes('hike')) activityType = 'hike';
-	else if (sport === 'cycling' || subSport.includes('cycl') || subSport.includes('bike'))
-		activityType = 'cycle';
+	const activityType = activityTypeForSport(sport, subSport);
 
 	const isFoot =
 		activityType === 'run' || activityType === 'walk' || activityType === 'hike';
@@ -739,5 +776,5 @@ export async function parseFitActivity(
 		),
 		...series,
 	};
-	return { run, records: series };
+	return { run, records: series, exportedRunId };
 }

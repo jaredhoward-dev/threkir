@@ -157,8 +157,8 @@
 					<button
 						type="button"
 						class="btn btn-outline btn-sm danger"
-						onclick={() => (confirming = app)}
-						disabled={revoking !== null}
+						onclick={() => (revoking !== null ? undefined : (confirming = app))}
+						aria-disabled={revoking !== null}
 						aria-busy={revoking === app.name}
 						data-testid="connected-app-revoke"
 					>

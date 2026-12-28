@@ -4,6 +4,7 @@ import 'package:flutter/rendering.dart' show ScrollDirection;
 
 import '../motion.dart';
 import 'app_menu.dart';
+import 'counted_icon.dart';
 import 'filter_bar.dart';
 import 'pushed_page.dart';
 import 'report_size.dart';
@@ -178,40 +179,14 @@ class HubTitleAction {
         width: kMinInteractiveDimension,
         height: kMinInteractiveDimension,
       ),
-      icon: count > 0 ? _badged(context, count) : Icon(icon),
+      icon: count > 0
+          ? CountedIcon(
+              icon: icon, count: count, urgent: badgeUrgent, pinned: true)
+          : Icon(icon),
       tooltip: tooltip,
       onPressed: this.onPressed == null ? null : (onPressed ?? this.onPressed),
     );
   }
-
-  /// The icon with its count. Material hangs a badge off the icon's corner
-  /// and lets it grow toward the end, which in the row's last seat is past
-  /// the edge of the screen from two digits up. This one is pinned to the
-  /// end of the button and grows toward the start, stops at "99+", and takes
-  /// at most 1.3x of the text size: the exact count is in the button's name.
-  Widget _badged(BuildContext context, int count) => SizedBox.square(
-        dimension: kMinInteractiveDimension,
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Center(child: Icon(icon)),
-            PositionedDirectional(
-              top: 0,
-              end: 2,
-              child: MediaQuery.withClampedTextScaling(
-                maxScaleFactor: 1.3,
-                child: Badge.count(
-                  count: count,
-                  maxCount: 99,
-                  backgroundColor: badgeUrgent
-                      ? Theme.of(context).colorScheme.error
-                      : null,
-                ),
-              ),
-            ),
-          ],
-        ),
-      );
 }
 
 bool _titleActionsLookAlike(

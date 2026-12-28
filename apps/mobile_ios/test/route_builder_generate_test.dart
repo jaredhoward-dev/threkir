@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:api_client/api_client.dart';
 import 'package:flutter/gestures.dart' show kDoubleTapTimeout;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_map/flutter_map.dart'
     show FlutterMap, MapCamera, PolylineLayer, TileLayer;
@@ -1125,6 +1126,63 @@ void main() {
         await tester.tap(other);
         await tester.pump();
         expect(find.text(l10n.routeBuilderLoopMoveMap), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
+
+  for (final locale in AppLocalizations.supportedLocales) {
+    for (final width in [320.0, 360.0]) {
+      testWidgets(
+          'every loop choice shows its whole name while selected, in $locale '
+          'on a $width dp phone at 2x text', (tester) async {
+        await loadAppFont();
+        tester.view.physicalSize = Size(width * 2, 1560);
+        tester.view.devicePixelRatio = 2;
+        tester.platformDispatcher.textScaleFactorTestValue = 2;
+        addTearDown(tester.view.reset);
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        final l10n = lookupAppLocalizations(locale);
+        await pumpBuilder(
+          tester,
+          ({required start, required targetDistanceM, preference}) =>
+              throw StateError('not asked'),
+          theme: AppTheme.light,
+          locale: locale,
+        );
+        await tester.tap(find.byTooltip(l10n.commonMore));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.tap(find.text(l10n.routeBuilderGenerateLoop));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+
+        for (final wire in [
+          for (final p in LoopPreference.values) p.wire,
+          'none',
+        ]) {
+          final chip = find.byKey(ValueKey('loop-preference-$wire'));
+          await tester.ensureVisible(chip);
+          await tester.tap(chip);
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 300));
+          expect(tester.widget<ChoiceChip>(chip).selected, isTrue);
+          final name = tester.renderObject<RenderParagraph>(find.descendant(
+            of: find.descendant(of: chip, matching: find.byType(Text)),
+            matching: find.byType(RichText),
+          ));
+          final whole = TextPainter(
+            text: name.text,
+            textDirection: name.textDirection,
+            textScaler: name.textScaler,
+            locale: name.locale,
+          )..layout(maxWidth: name.size.width);
+          expect(name.didExceedMaxLines, isFalse, reason: wire);
+          expect(name.size.height, greaterThanOrEqualTo(whole.height - 0.5),
+              reason: '$wire is cut off');
+          whole.dispose();
+          expect(tester.getSize(chip).height, greaterThanOrEqualTo(48));
+        }
         expect(tester.takeException(), isNull);
       });
     }

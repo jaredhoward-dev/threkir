@@ -1,11 +1,15 @@
 import { tick } from 'svelte';
 
+import { refuseHeldEnter } from './held_enter.ts';
+
 /// The ARIA menu-button contract every hand-rolled menu on the web shares:
 /// ArrowDown / ArrowUp on the trigger open it on the first / last item,
 /// arrow keys cycle, Home / End jump, Escape closes back to the trigger, Tab
 /// or Shift+Tab out closes it where focus went (even when nothing focusable
 /// follows it), a click outside closes it, and a click on the trigger while
-/// it is open closes it.
+/// it is open closes it. A held Enter counts once: opening moves focus to the
+/// first item and picking one moves it back to the trigger, so its repeats would
+/// pick an item nobody chose.
 ///
 /// The owner binds `trigger` and `panel`, wires the handlers below, and
 /// calls `listen()` from `onMount` for the document-level Escape and
@@ -46,6 +50,7 @@ export class MenuButton {
 	};
 
 	onTriggerKeydown = (e: KeyboardEvent) => {
+		refuseHeldEnter(e);
 		if (!this.open && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
 			e.preventDefault();
 			void this.toggle(e.key === 'ArrowUp');
@@ -53,6 +58,7 @@ export class MenuButton {
 	};
 
 	onPanelKeydown = (e: KeyboardEvent) => {
+		refuseHeldEnter(e);
 		const all = this.items();
 		if (all.length === 0) return;
 		const cur = all.indexOf(document.activeElement as HTMLElement);

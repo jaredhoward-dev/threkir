@@ -140,8 +140,13 @@
 		}
 	}
 
+	function askDelete(item: DeletedItem) {
+		if (busy !== null || loadingMore) return;
+		confirming = item;
+	}
+
 	async function restore(item: DeletedItem) {
-		if (busy) return;
+		if (busy !== null || loadingMore) return;
 		const answer = await send(item, restoreDeletedItem, 'recentlyDeleted.restoreFailed');
 		if (answer === null) return focusRow(item.key);
 		const result = RESTORE_RESULTS[answer];
@@ -226,8 +231,8 @@
 									class="btn btn-outline tall erase"
 									id="delete-{item.key}"
 									aria-labelledby="delete-{item.key} name-{item.key}"
-									disabled={busy !== null || loadingMore}
-									onclick={() => (confirming = item)}
+									aria-disabled={busy !== null || loadingMore}
+									onclick={() => askDelete(item)}
 									data-testid="deleted-delete"
 								>
 									{m('recentlyDeleted.forGood')}
@@ -238,7 +243,7 @@
 									id="restore-{item.key}"
 									aria-labelledby="restore-{item.key} name-{item.key}"
 									aria-busy={busy === item.key}
-									disabled={busy !== null || loadingMore}
+									aria-disabled={busy !== null || loadingMore}
 									onclick={() => restore(item)}
 									data-testid="deleted-restore"
 								>

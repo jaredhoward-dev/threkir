@@ -2,6 +2,7 @@
 	// Share with coach (issue #1215 Phase 3): the athlete picks which
 	// paragraphs of one Coach answer go to which of their coaches. The server
 	// copies the text by index, so what is offered here is the same split.
+	import { withinChars } from '#lib/util/char_limit.ts';
 	import Modal from './Modal.svelte';
 	import SharedText from './SharedText.svelte';
 	import { m as tr } from '#lib/i18n/store.svelte.ts';
@@ -40,7 +41,7 @@
 	});
 
 	const excerpt = $derived(coachShareExcerpt(paragraphs, picked));
-	const tooLong = $derived(excerpt.length > COACH_SHARE_MAX_CHARS);
+	const tooLong = $derived(!withinChars(excerpt, COACH_SHARE_MAX_CHARS));
 
 	function nameOf(c: CoachAthleteLink): string {
 		return c.display_name ?? tr('messages.runnerFallback');
@@ -110,7 +111,7 @@
 				type="button"
 				class="btn btn-primary btn-sm"
 				data-testid="coach-share-send"
-				disabled={sending || picked.length === 0 || tooLong || !coachId}
+				aria-disabled={sending || picked.length === 0 || tooLong || !coachId}
 				onclick={() => void send()}
 			>
 				{sending ? tr('coachShare.sending') : tr('coachShare.send')}

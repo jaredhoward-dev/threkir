@@ -80,7 +80,7 @@ export const guide: Guide = {
 				},
 				{
 					type: 'p',
-					text: 'GPX and TCX files inside a Strava or Garmin export zip are read as runs, so the bulk imports above are the way to add a history of GPX activities.',
+					text: 'GPX and TCX files inside a Strava or Garmin export zip are read as activities, each as the sport it names, so the bulk imports above are the way to add a history of GPX activities.',
 				},
 			],
 		},

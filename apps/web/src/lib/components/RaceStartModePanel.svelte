@@ -18,6 +18,7 @@
 	import {
 		RACE_WINDOW_MAX_S,
 		effectiveRaceStatus,
+		raceCanBeArmed,
 		raceCountdownS,
 		raceStartInstant,
 		selfTimedAttemptState,
@@ -26,6 +27,7 @@
 	import type { SessionStartMode } from '#lib/races/course_gates.ts';
 	import { isKnownTimeZone, zoneOffsetMs } from '#lib/social/zoned_time.ts';
 	import { formatDuration } from '#lib/format/time.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import HelpLink from '#lib/components/help/HelpLink.svelte';
 
 	interface Props {
@@ -43,10 +45,11 @@
 		courseChosen: boolean;
 		busy?: boolean;
 		onsession: (row: RaceSessionRow) => void;
-		onarm: () => void;
+		/// Resolves once the race is armed, so focus moves after it.
+		onarm: () => unknown;
 		oncancel: () => void;
 		onend: () => void;
-		onjoin: () => void;
+		onjoin: () => unknown;
 	}
 
 	let {
@@ -76,6 +79,8 @@
 	let delayMin = $state<number>(15);
 	let extendHours = $state<number>(1);
 	let timer: ReturnType<typeof setInterval> | null = null;
+	const held = $derived(busy || working);
+	const TITLE = '[data-testid="race-mode-panel"] h3';
 
 	onMount(() => {
 		void fetchServerClockOffsetMs().then((o) => {
@@ -117,6 +122,20 @@
 					windowClosesAt: session.window_closes_at ?? null
 				})
 			: null
+	);
+	const canArmAgain = $derived(
+		session !== null &&
+			raceCanBeArmed(
+				{
+					status: session.status,
+					startMode: session.start_mode ?? mode,
+					scheduledStartAt: session.scheduled_start_at ?? null,
+					windowOpensAt: session.window_opens_at ?? null,
+					windowClosesAt: session.window_closes_at ?? null,
+					startedAt: session.started_at
+				},
+				serverNow
+			)
 	);
 	const countdownS = $derived(status === 'armed' ? raceCountdownS(startIso, nowMs, offsetMs) : null);
 	const closesIso = $derived(session?.window_closes_at ?? null);
@@ -168,16 +187,16 @@
 	}
 
 	function delay() {
-		if (!session || !startIso || !(delayMin > 0)) return;
+		if (held || !session || !startIso || !(delayMin > 0)) return;
 		const next = new Date(Math.max(Date.parse(startIso), serverNow) + delayMin * 60_000).toISOString();
-		void run(() => delayRaceStart(eventId, instanceStart, mode, next));
+		return run(() => delayRaceStart(eventId, instanceStart, mode, next));
 	}
 
 	function extend() {
-		if (!session || !closesIso || !startIso || !(extendHours > 0)) return;
+		if (held || !canExtend || !session || !closesIso || !startIso || !(extendHours > 0)) return;
 		const cap = Date.parse(startIso) + RACE_WINDOW_MAX_S * 1000;
 		const next = Math.min(Date.parse(closesIso) + extendHours * 3_600_000, cap);
-		void run(() => setRaceWindowClose(eventId, instanceStart, new Date(next).toISOString()));
+		return run(() => setRaceWindowClose(eventId, instanceStart, new Date(next).toISOString()));
 	}
 
 	const canExtend = $derived(
@@ -204,7 +223,7 @@
 			{mode === 'scheduled' ? m('raceStart.scheduledNotYet') : m('raceStart.selfTimedNotYet')}
 		</p>
 		{#if isDirector}
-			<button type="button" class="btn btn-secondary btn-sm" onclick={onarm} disabled={busy || working} data-testid="race-arm-early">
+			<button type="button" class="btn btn-secondary btn-sm" onclick={handsFocus(() => (held ? undefined : onarm()), TITLE)} aria-disabled={held} data-testid="race-arm-early">
 				{m('raceStart.armEarly')}
 			</button>
 		{/if}
@@ -236,10 +255,10 @@
 					<input type="number" min="1" max="1440" bind:value={delayMin} aria-label={m('raceStart.delayMinutes')} />
 					<span>{m('raceStart.minutes')}</span>
 				</label>
-				<button type="button" class="btn btn-secondary btn-sm" onclick={delay} disabled={busy || working} data-testid="race-delay">
+				<button type="button" class="btn btn-secondary btn-sm" onclick={handsFocus(delay, TITLE)} aria-disabled={held} data-testid="race-delay">
 					{m('raceStart.delay')}
 				</button>
-				<button type="button" class="btn-link" onclick={oncancel} disabled={busy || working} data-testid="race-cancel">
+				<button type="button" class="btn-link" onclick={() => (held ? undefined : oncancel())} aria-disabled={held} data-testid="race-cancel">
 					{m('clubEvent.cancel')}
 				</button>
 			</div>
@@ -266,14 +285,21 @@
 						<input type="number" min="1" max="168" bind:value={extendHours} aria-label={m('raceStart.extendHours')} />
 						<span>{m('raceStart.hours')}</span>
 					</label>
-					<button type="button" class="btn btn-secondary btn-sm" onclick={extend} disabled={busy || working || !canExtend} data-testid="race-extend">
+					<button type="button" class="btn btn-secondary btn-sm" onclick={extend} aria-disabled={held || !canExtend} data-testid="race-extend">
 						{m('raceStart.extend')}
 					</button>
 				{/if}
-				<button type="button" class="btn btn-danger" onclick={onend} disabled={busy || working} data-testid="race-end-early">
+				<button type="button" class="btn btn-danger" onclick={() => (held ? undefined : onend())} aria-disabled={held} data-testid="race-end-early">
 					{mode === 'self_timed' ? m('raceStart.endEarly') : m('clubEvent.endRace')}
 				</button>
 			</div>
+		{/if}
+	{:else if status === 'cancelled'}
+		<p class="muted">{m('clubEvent.racePreviousCancelled')}</p>
+		{#if isDirector && canArmAgain}
+			<button type="button" class="btn btn-secondary btn-sm" onclick={handsFocus(() => (held ? undefined : onarm()), TITLE)} aria-disabled={held} data-testid="race-arm-again">
+				{m('clubEvent.armRace')}
+			</button>
 		{/if}
 	{:else}
 		<p class="muted">{m('raceStart.closed')}</p>
@@ -283,7 +309,7 @@
 		<div class="attempt" data-testid="self-timed-banner" data-attempt={attempt}>
 			{#if attempt === 'join'}
 				<p>{m('raceStart.joinHint')}</p>
-				<button type="button" class="btn btn-secondary btn-sm" onclick={onjoin} disabled={busy} data-testid="self-timed-join">
+				<button type="button" class="btn btn-secondary btn-sm" onclick={handsFocus(() => (busy ? undefined : onjoin()), TITLE)} aria-disabled={busy} data-testid="self-timed-join">
 					{courseCount > 1 ? m('raceStart.joinChooseCourse') : m('raceStart.joinAndAttempt')}
 				</button>
 			{:else if attempt === 'choose_course'}

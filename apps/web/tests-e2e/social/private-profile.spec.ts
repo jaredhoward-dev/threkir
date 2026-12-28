@@ -63,6 +63,7 @@ test.describe('private profile — request, approve, then see the runs', () => {
 		const toggle = ownerPage.getByTestId('private-profile-toggle');
 		await expect(toggle).not.toBeChecked();
 		await toggle.check();
+		await expect(toggle).toBeFocused();
 		await expect
 			.poll(async () => {
 				const { data } = await admin

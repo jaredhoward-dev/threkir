@@ -1,10 +1,9 @@
 <script lang="ts">
-	import { onMount, tick } from 'svelte';
-	import { auth } from '#lib/stores/auth.svelte.ts';
+	import { tick } from 'svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
+	import AdminGate from '#lib/components/AdminGate.svelte';
 	import {
-		amIAdmin,
 		fetchCoachEngagementWeeks,
 		fetchNearYouSupply,
 		fetchNewAccountActivationWeeks,
@@ -29,8 +28,6 @@
 		weekContains,
 	} from './home_metrics.ts';
 
-	let isAdmin = $state<boolean | null>(null);
-	let loading = $state(true);
 	let loadError = $state<string | null>(null);
 	let olderLoading = $state(false);
 	let coachWeeks = $state<CoachEngagementWeek[]>([]);
@@ -111,13 +108,6 @@
 		await tick();
 		(activationError ? activationRetry : activationHeading)?.focus();
 	}
-
-	onMount(async () => {
-		await auth.ready();
-		isAdmin = await amIAdmin();
-		if (isAdmin) await Promise.all([loadOlder(), loadActivation()]);
-		loading = false;
-	});
 </script>
 
 <svelte:head><title>{t('admin.homeMetrics.title')}</title></svelte:head>
@@ -135,13 +125,13 @@
 {/snippet}
 
 <div class="page">
-	{#if loading}
-		<p class="muted">…</p>
-	{:else if !isAdmin}
-		<div class="card-elevated not-authorized" data-testid="home-metrics-not-authorized">
-			<PageHeader flush title={t('admin.homeMetrics.notAuthorized')} subtitle={t('admin.homeMetrics.notAuthorizedHint')} />
-		</div>
-	{:else}
+	<AdminGate
+		title={t('admin.homeMetrics.title')}
+		refusedTitle={t('admin.homeMetrics.notAuthorized')}
+		refusedHint={t('admin.homeMetrics.notAuthorizedHint')}
+		refusedTestid="home-metrics-not-authorized"
+		onadmin={() => Promise.all([loadOlder(), loadActivation()])}
+	>
 		<PageHeader flush title={t('admin.homeMetrics.title')} subtitle={t('admin.homeMetrics.subtitle')}>
 			<p class="muted note">
 				{t('admin.homeMetrics.redesignNote', { date: weekLabel(HOME_REDESIGN_DATE) })}
@@ -352,7 +342,7 @@
 				</div>
 			{/if}
 		</section>
-	{/if}
+	</AdminGate>
 </div>
 
 <style>
@@ -381,9 +371,6 @@
 	}
 	.note {
 		margin: 0;
-	}
-	.not-authorized {
-		padding: var(--space-xl);
 	}
 	.table-scroll {
 		overflow-x: auto;

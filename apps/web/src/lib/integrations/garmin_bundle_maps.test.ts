@@ -20,6 +20,7 @@ import { installDomParser } from './xml_test_dom';
 installDomParser();
 
 type SavedInput = Parameters<typeof import('../core/data').saveRun>[0];
+type FileHeartRate = Parameters<typeof import('../core/data').fillRunHeartRate>[1];
 type AttachInput = Parameters<typeof import('../core/data').attachRunTrack>[1];
 
 interface StoredRun {
@@ -28,26 +29,40 @@ interface StoredRun {
 	source: string;
 	started_at: string;
 	distance_m: number;
+	duration_s?: number;
 	metadata: Record<string, unknown> | null;
 	track_url: string | null;
+	hr_series_url?: string | null;
+	avg_bpm?: string | null;
+	garmin_id?: string | null;
 }
 
 const UID = 'user-1';
 const account = {
 	runs: [] as StoredRun[],
 	attached: [] as Array<{ id: string; input: AttachInput }>,
+	heartRate: [] as Array<{ id: string; file: FileHeartRate }>,
+	heartRateFails: false,
+	/// Whether other people can see a run that is given a map.
+	shown: false,
 	/// What Storage answers an upload with; null when it takes the file.
 	refusal: null as unknown,
 	trashed: false,
+	/// The run the account got while the import ran.
+	arrived: null as StoredRun | null,
 	/// Recently deleted, as `list_deleted_items` answers; an error when set to one.
-	deleted: [] as Array<{ item_id: string; item_date: string | null }> | { code: string; message: string },
+	deleted: [] as Array<{ item_id: string; item_date: string | null; distance_m?: number | null; duration_s?: number | null }> | { code: string; message: string },
 };
 
 beforeEach(() => {
 	account.runs = [];
 	account.attached = [];
+	account.heartRate = [];
+	account.heartRateFails = false;
 	account.refusal = null;
+	account.shown = false;
 	account.trashed = false;
+	account.arrived = null;
 	account.deleted = [];
 });
 
@@ -87,6 +102,10 @@ function runsQuery() {
 	auth: { user: { id: UID } },
 	saveRun: async (input: SavedInput) => {
 		if (account.trashed) return null;
+		if (account.arrived !== null) {
+			account.runs.push(account.arrived);
+			return { alreadyHere: account.arrived.id };
+		}
 		const id = `run-${account.runs.length + 1}`;
 		const sends = (input.track?.length ?? 0) >= 2;
 		const trackUploaded = sends && account.refusal === null;
@@ -96,6 +115,7 @@ function runsQuery() {
 			source: 'garmin',
 			started_at: input.started_at.replace(/(\.\d+)?Z$/, '+00:00'),
 			distance_m: input.distance_m,
+			duration_s: input.duration_s,
 			metadata: input.metadata ?? null,
 			track_url: trackUploaded ? `${UID}/${id}.json.gz` : null,
 		});
@@ -106,13 +126,18 @@ function runsQuery() {
 			heartRateDropped: false,
 		};
 	},
+	fillRunHeartRate: async (id: string, file: FileHeartRate) => {
+		if (account.heartRateFails) throw new Error('Failed to fetch');
+		account.heartRate.push({ id, file });
+		return true;
+	},
 	attachRunTrack: async (id: string, input: AttachInput) => {
 		account.attached.push({ id, input });
 		if (account.refusal !== null) throw account.refusal;
 		const run = account.runs.find((r) => r.id === id);
 		if (!run || run.track_url !== null) return false;
 		run.track_url = `${UID}/${id}.json.gz`;
-		return true;
+		return account.shown ? 'shown' : true;
 	},
 };
 
@@ -138,6 +163,7 @@ registerHooks({
 				export const auth = seam.auth;
 				export const saveRun = seam.saveRun;
 				export const attachRunTrack = seam.attachRunTrack;
+				export const fillRunHeartRate = seam.fillRunHeartRate;
 				export const browser = false;
 			`,
 		};
@@ -219,12 +245,40 @@ test('nothing is said of a map for a run that was not added or came with its map
 	assert.deepEqual([out.imported, out.missingMaps.items.length, out.filledMaps], [1, 0, 0]);
 });
 
-test("another provider's run without a map is left alone", async () => {
-	const file = await bundle({ 'one.gpx': gpx('2026-06-01') });
+test("another provider's run without a map is given the file's, and one with a map keeps its own (decisions § 3507)", async () => {
+	const file = await bundle({ 'a.gpx': gpx('2026-06-01'), 'b.gpx': gpx('2026-06-01') });
 	await importGarminBundle(file);
-	Object.assign(account.runs[0], { source: 'strava', track_url: null });
+	const { distance_m } = account.runs[0];
+	const run = (id: string, started_at: string, track_url: string | null): StoredRun => ({
+		id, user_id: UID, source: 'strava', started_at, distance_m, duration_s: 180, metadata: null, track_url,
+	});
+	account.runs = [run('further', '2026-06-01T06:32:00+00:00', null), run('closest', '2026-06-01T06:30:05+00:00', null)];
+	account.refusal = new Error('Failed to fetch');
+	const failed = await importGarminBundle(file);
+	assert.deepEqual([failed.skipped, failed.filledMaps, names(failed.missingMaps).length], [2, 0, 1]);
+	assert.deepEqual(account.attached.map((a) => a.id), ['closest'], 'tried once for the two files');
+
+	account.refusal = null;
 	const out = await importGarminBundle(file);
-	assert.deepEqual([out.skipped, out.filledMaps, account.attached.length], [1, 0, 0]);
+	assert.deepEqual([out.skipped, out.filledMaps, out.missingMaps.items.length], [2, 1, 0]);
+	assert.equal(account.attached.at(-1)!.input.track.length, 4);
+
+	account.attached = [];
+	account.runs = [run('further', '2026-06-01T06:32:00+00:00', null), run('closest', '2026-06-01T06:30:05+00:00', 'its-own')];
+	assert.equal((await importGarminBundle(file)).filledMaps, 0);
+	assert.deepEqual(account.attached, []);
+});
+
+test('a second file of a run the bundle just added does not give its map to the lap before', async () => {
+	const day = gpx('2026-06-01');
+	await importGarminBundle(await bundle({ 'a.gpx': day }));
+	const { distance_m } = account.runs[0];
+	account.runs = [
+		{ id: 'lap-1', user_id: UID, source: 'strava', started_at: '2026-06-01T06:28:40+00:00', distance_m, duration_s: 80, metadata: null, track_url: null },
+	];
+	const out = await importGarminBundle(await bundle({ 'a.gpx': day, 'b.gpx': day.replace('06:30:00', '06:29:59') }));
+	assert.deepEqual([out.imported, out.skipped, out.filledMaps], [1, 1, 0]);
+	assert.deepEqual(account.attached, []);
 });
 
 const RUN_ID = '0b6f2d3e-6c1a-4f7e-9a51-2f9b0d2c7e11';
@@ -232,28 +286,54 @@ const named = (body: string) => {
 	const mark = `<extensions><threkir:run xmlns:threkir="${RUN_ID_NAMESPACE}">${RUN_ID}</threkir:run></extensions>`;
 	return body.replace('<trkseg>', `${mark}<trkseg>`).replace('</Activity>', `${mark}</Activity>`);
 };
-const tally = (p: Awaited<ReturnType<typeof importGarminBundle>>) => [p.imported, p.skipped, p.trashed ?? 0, p.nearDeleted, p.failed];
+const tally = (p: Awaited<ReturnType<typeof importGarminBundle>>) => [p.imported, p.skipped, p.trashed ?? 0, p.failed];
 
 test('a file this app wrote is known by its run id, deleted or not, whatever its start says', async () => {
 	const file = await bundle({ 'one.gpx': named(gpx('2026-06-01')), 'two.tcx': named(treadmill) });
 	for (const id of [RUN_ID, await restoredCopyId(UID, RUN_ID)]) {
 		account.deleted = [{ item_id: id, item_date: '2020-01-01T00:00:00+00:00' }];
-		assert.deepEqual(tally(await importGarminBundle(file)), [0, 0, 2, 0, 0]);
+		assert.deepEqual(tally(await importGarminBundle(file)), [0, 0, 2, 0]);
 		account.deleted = [];
 		account.runs = [{ id, user_id: UID, source: 'app', started_at: '2020-01-01T00:00:00+00:00', distance_m: 1, metadata: null, track_url: null }];
-		assert.deepEqual(tally(await importGarminBundle(file)), [0, 2, 0, 0, 0]);
+		account.attached = [];
+		const out = await importGarminBundle(file);
+		assert.deepEqual([...tally(out), out.filledMaps], [0, 2, 0, 0, 1]);
+		assert.deepEqual(account.attached.map((a) => a.id), [id]);
 		account.runs = [];
 	}
-	assert.deepEqual(tally(await importGarminBundle(file)), [2, 0, 0, 0, 0], 'a run neither here nor deleted is added');
+	assert.deepEqual(tally(await importGarminBundle(file)), [2, 0, 0, 0], 'a run neither here nor deleted is added');
 });
 
-test('a file with no id is left out when a deleted run started that second, and added with a note when one started near it', async () => {
+test('a file with no id is left out when a deleted run started that second, or when one near it went as far', async () => {
 	const file = await bundle({ 'one.gpx': gpx('2026-06-01'), 'two.tcx': treadmill });
 	const other = { item_id: 'a', item_date: null };
 	account.deleted = [other, { item_id: 'b', item_date: '2026-06-01T06:30:00.4+00:00' }, { item_id: 'c', item_date: '2026-06-03T06:00:00+00:00' }];
-	assert.deepEqual(tally(await importGarminBundle(file)), [0, 0, 2, 0, 0]);
+	assert.deepEqual(tally(await importGarminBundle(file)), [0, 0, 2, 0]);
 	account.deleted = [other, { item_id: 'b', item_date: '2026-06-01T06:28:00+00:00' }, { item_id: 'c', item_date: '2026-06-03T06:03:01+00:00' }];
-	assert.deepEqual(tally(await importGarminBundle(file)), [2, 0, 0, 1, 0], 'two minutes is near, three minutes and a second is not');
+	assert.deepEqual(tally(await importGarminBundle(file)), [2, 0, 0, 0], 'a database that gives no distance decides nothing nearer than the second');
+	const [route, indoor] = account.deleted.slice(1);
+	const added = account.runs.map((r) => r.distance_m);
+	account.runs = [];
+	for (const [by, expected] of [[1.04, [1, 0, 1, 0]], [1.06, [2, 0, 0, 0]]] as const) {
+		account.deleted = [{ ...route, distance_m: added[0] * by }, { ...indoor, distance_m: added[1] }];
+		assert.deepEqual(tally(await importGarminBundle(file)), expected, `${by}: the second started three minutes and a second off`);
+		account.runs = [];
+	}
+});
+
+test('a file that starts after a deleted run had ended is a run of its own', async () => {
+	const file = await bundle({ 'one.gpx': gpx('2026-06-01'), 'two.tcx': treadmill });
+	assert.equal((await importGarminBundle(file)).imported, 2);
+	const near = account.runs.map((r, i) => ({
+		item_id: `${i}`,
+		item_date: new Date(Date.parse(r.started_at) - 90_000).toISOString(),
+		distance_m: r.distance_m,
+	}));
+	for (const [duration_s, expected] of [[60, [2, 0, 0, 0]], [91, [0, 0, 2, 0]], [0, [0, 0, 2, 0]]] as const) {
+		account.runs = [];
+		account.deleted = near.map((d) => ({ ...d, duration_s }));
+		assert.deepEqual(tally(await importGarminBundle(file)), expected, `${duration_s} s`);
+	}
 });
 
 test('an import that cannot read Recently deleted adds nothing, and one where it is off goes on', async () => {
@@ -263,4 +343,119 @@ test('an import that cannot read Recently deleted adds nothing, and one where it
 	assert.equal(account.runs.length, 0);
 	account.deleted = { code: '0A000', message: 'off' };
 	assert.equal((await importGarminBundle(file)).imported, 1);
+});
+
+test('a run the account got while the import ran is given the map of the file (decisions § 3448)', async () => {
+	const file = await bundle({ 'one.gpx': gpx('2026-06-01') });
+	const arrived = { id: 'by-event', user_id: UID, source: 'strava', started_at: '2026-06-01T06:30:00+00:00', distance_m: 1, metadata: null };
+	account.arrived = { ...arrived, track_url: null };
+	let out = await importGarminBundle(file);
+	assert.deepEqual([...tally(out), out.filledMaps], [0, 1, 0, 0, 1]);
+	assert.deepEqual(account.attached.map((a) => a.id), ['by-event']);
+	account.runs = [];
+	account.arrived = { ...arrived, track_url: null };
+	account.refusal = new TrackTooLargeError();
+	out = await importGarminBundle(file);
+	assert.deepEqual([out.skipped, out.filledMaps, out.tooLargeMaps.items.length], [1, 0, 1]);
+});
+
+const treadmillWithHeartRate = treadmill.replace(
+	'</Lap>',
+	`<Track>${[140, 142]
+		.map((bpm, i) => `<Trackpoint><Time>2026-06-03T06:0${i}:00Z</Time><HeartRateBpm><Value>${bpm}</Value></HeartRateBpm></Trackpoint>`)
+		.join('')}</Track></Lap>`,
+);
+
+test("a treadmill file's heart rate goes to the closest run it matched, whichever source brought it (decisions § 3495)", async () => {
+	const file = await bundle({ 'treadmill.tcx': treadmillWithHeartRate });
+	const run = (id: string, started_at: string, over: Partial<StoredRun> = {}): StoredRun => ({
+		id, user_id: UID, source: 'strava', started_at, distance_m: 5000, duration_s: 1800, metadata: null, track_url: null, ...over,
+	});
+	account.runs = [
+		run('further', '2026-06-03T06:02:00+00:00'),
+		run('closest', '2026-06-03T06:00:05+00:00'),
+		run('other-day', '2026-06-04T06:00:00+00:00'),
+	];
+	const out = await importGarminBundle(file);
+	assert.deepEqual([...tally(out), out.filledHeartRate, out.missingHeartRate], [0, 1, 0, 0, 1, 0]);
+	assert.deepEqual(account.heartRate.map((h) => h.id), ['closest']);
+	assert.deepEqual(account.heartRate[0].file.series.map((r) => r.bpm), [140, 142]);
+
+	account.heartRate = [];
+	account.runs = [run('has-one', '2026-06-03T06:00:05+00:00', { hr_series_url: `${UID}/has-one.hr.json.gz` })];
+	assert.equal((await importGarminBundle(file)).filledHeartRate, 0);
+	assert.deepEqual(account.heartRate, []);
+});
+
+test('the run a file of ours names is given the heart rate it lacks', async () => {
+	account.runs = [{ id: RUN_ID, user_id: UID, source: 'app', started_at: '2020-01-01T00:00:00+00:00', distance_m: 1, metadata: null, track_url: null }];
+	const out = await importGarminBundle(await bundle({ 'treadmill.tcx': named(treadmillWithHeartRate) }));
+	assert.deepEqual([...tally(out), out.filledHeartRate], [0, 1, 0, 0, 1]);
+	assert.deepEqual(account.heartRate.map((h) => [h.id, h.file.series.length]), [[RUN_ID, 2]]);
+});
+
+test('a run the account got while the import ran is given the heart rate too, and one that did not land is counted', async () => {
+	const file = await bundle({ 'treadmill.tcx': treadmillWithHeartRate });
+	account.arrived = { id: 'by-event', user_id: UID, source: 'strava', started_at: '2026-06-03T06:00:00+00:00', distance_m: 5000, metadata: null, track_url: null };
+	const out = await importGarminBundle(file);
+	assert.deepEqual([...tally(out), out.filledHeartRate], [0, 1, 0, 0, 1]);
+	assert.deepEqual(account.heartRate.map((h) => h.id), ['by-event']);
+	account.heartRateFails = true;
+	const again = await importGarminBundle(file);
+	assert.deepEqual([...tally(again), again.filledHeartRate, again.missingHeartRate], [0, 1, 0, 0, 0, 1]);
+});
+
+test('a repeat of a track session is a run of its own, whichever source brought the other', async () => {
+	const file = await bundle({ 'one.gpx': gpx('2026-06-01') });
+	await importGarminBundle(file);
+	const first = { ...account.runs[0], id: 'lap-1', duration_s: 80 };
+	const at = (ms: number) => new Date(Date.parse(first.started_at) + ms).toISOString();
+	for (const [run, expected] of [
+		[{ ...first, started_at: at(-120_000) }, [1, 0, 0, 0]],
+		[{ ...first, started_at: at(-60_000) }, [0, 1, 0, 0]],
+		[{ ...first, started_at: at(-120_000), source: 'strava' }, [1, 0, 0, 0]],
+		[{ ...first, started_at: at(-60_000), source: 'strava' }, [0, 1, 0, 0]],
+		[{ ...first, started_at: at(-120_000), duration_s: 0 }, [0, 1, 0, 0]],
+	] as const) {
+		account.runs = [run];
+		assert.deepEqual(tally(await importGarminBundle(file)), expected);
+	}
+});
+
+test('a second file of a run the bundle just added gives it the map or heart rate its first lacked, and nothing it has (decisions § 3523)', async () => {
+	const indoor = treadmill.replaceAll('2026-06-03T06:00:00Z', '2026-06-01T06:30:00Z');
+	const route = gpx('2026-06-01');
+	await importGarminBundle(await bundle({ 'a.gpx': route }));
+	const { distance_m } = account.runs[0];
+	const bare = indoor
+		.replace('<DistanceMeters>5000<', `<DistanceMeters>${distance_m}<`)
+		.replace('<TotalTimeSeconds>1800<', '<TotalTimeSeconds>180<');
+	account.runs = [];
+	const mapped = await importGarminBundle(await bundle({ 'a.tcx': bare, 'b.gpx': route }));
+	assert.deepEqual([mapped.imported, mapped.skipped, mapped.filledMaps, mapped.shownMaps], [1, 1, 1, 0]);
+	assert.deepEqual(account.attached.map((a) => [a.id, a.input.track.length]), [['run-1', 4]]);
+
+	const readings = [140, 142]
+		.map((bpm, i) => `<Trackpoint><Time>2026-06-01T06:3${i}:00Z</Time><HeartRateBpm><Value>${bpm}</Value></HeartRateBpm></Trackpoint>`)
+		.join('');
+	Object.assign(account, { runs: [], attached: [], heartRate: [] });
+	const rated = await importGarminBundle(
+		await bundle({ 'a.gpx': route, 'b.tcx': bare.replace('</Lap>', `<Track>${readings}</Track></Lap>`) }),
+	);
+	assert.deepEqual([rated.imported, rated.skipped, rated.filledMaps, rated.filledHeartRate], [1, 1, 0, 1]);
+	assert.deepEqual(account.heartRate.map((h) => [h.id, h.file.series.map((r) => r.bpm)]), [['run-1', [140, 142]]]);
+	assert.deepEqual(account.attached, []);
+
+	Object.assign(account, { runs: [], heartRate: [] });
+	await importGarminBundle(await bundle({ 'a.gpx': route, 'b.gpx': route }));
+	assert.deepEqual([account.attached, account.heartRate], [[], []]);
+});
+
+test('maps given to runs other people can see are counted (decisions § 3523)', async () => {
+	const file = await bundle({ 'one.gpx': gpx('2026-06-01') });
+	account.refusal = new Error('Failed to fetch');
+	await importGarminBundle(file);
+	Object.assign(account, { refusal: null, shown: true });
+	const out = await importGarminBundle(file);
+	assert.deepEqual([out.filledMaps, out.shownMaps], [1, 1]);
 });

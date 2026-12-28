@@ -32,21 +32,22 @@ function dbStub(insertFails = false, consented: boolean | null = null, kept = tr
     then: (res: any, rej: any) => Promise.resolve(result).then(res, rej),
   });
   const client = {
-    rpc: (name: string) =>
-      Promise.resolve(
+    rpc: (name: string, args: { p_run: Record<string, unknown> }) => {
+      if (name === 'insert_strava_run') {
+        inserted.push(args.p_run);
+        return Promise.resolve(
+          insertFails
+            ? { data: null, error: { code: '23505', message: 'duplicate key' } }
+            : { data: kept ? [{ id: 'run_1', inserted: true }] : [], error: null },
+        );
+      }
+      return Promise.resolve(
         name === 'health_data_consented'
           ? { data: consented, error: null }
           : { data: null, error: null },
-      ),
+      );
+    },
     from: () => ({
-      insert: (row: Record<string, unknown>) => {
-        inserted.push(row);
-        return chain(
-          insertFails
-            ? { data: null, error: { code: '23505', message: 'duplicate key' } }
-            : { data: kept ? { id: 'run_1' } : null, error: null },
-        );
-      },
       update: () => chain({ data: null, error: null }),
       select: () => chain({ data: [], error: null }),
     }),

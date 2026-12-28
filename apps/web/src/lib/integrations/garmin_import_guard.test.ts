@@ -48,5 +48,13 @@ test('an activity the runner deleted and can restore is not counted as a failure
 	const data = stripComments(readFileSync(resolve('src/lib/core/data.ts'), 'utf-8'));
 	const from = data.indexOf('export async function saveRun(input');
 	const body = data.slice(from, data.indexOf('\n}\n', from));
-	assert.match(body, /\.maybeSingle\(\);[\s\S]*?if \(!data\) return null;/);
+	assert.match(body, /\.maybeSingle\(\);[\s\S]*?if \(runId === null\) return null;/);
+});
+
+test('every Garmin save asks about a run the account got meanwhile, and does not count it as added', () => {
+	assert.equal((source.match(/\bsaveRun\(\{[^}]*?\bnear: NEAR_RUN_RULE,/g) ?? []).length, 3);
+	assert.equal(
+		(source.match(/if \(saved && 'alreadyHere' in saved\)(?: return| \{\s+await (?:attachMap|giveHeartRate)\(saved\.alreadyHere,[^}]*?return) 'skipped';/g) ?? []).length,
+		3,
+	);
 });

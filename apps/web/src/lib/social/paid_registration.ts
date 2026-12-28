@@ -123,9 +123,14 @@ export interface OccurrenceRefundSummary {
 	outcome: 'complete' | 'incomplete';
 	initiated: number;
 	already_refunded: number;
+	/** Money a person returned outside Stripe before the press, so none is on its way. */
+	returned_by_hand: number;
 	released: number;
 	failed: number;
+	/** Shorter than `failed` when a buyer has erased their account: counted, not named. */
 	failed_order_ids: string[];
+	/** The date was put back part-way: the `failed` ones were left alone and are not owed. */
+	date_back_on?: true;
 }
 
 /// Read that summary off the wire, or null when it is not one. A body that
@@ -140,21 +145,27 @@ export function parseOccurrenceRefundSummary(raw: unknown): OccurrenceRefundSumm
 		const v = r[k];
 		if (typeof v !== 'number' || !Number.isInteger(v) || v < 0) return null;
 	}
+	// Absent from a function deployed before the field.
+	const byHand = r.returned_by_hand ?? 0;
+	if (typeof byHand !== 'number' || !Number.isInteger(byHand) || byHand < 0) return null;
 	const ids = r.failed_order_ids;
 	if (!Array.isArray(ids) || !ids.every((id) => typeof id === 'string')) return null;
-	if (ids.length !== r.failed) return null;
+	if (ids.length > (r.failed as number)) return null;
 	if ((r.outcome === 'complete') !== (r.failed === 0)) return null;
 	return {
 		outcome: r.outcome,
 		initiated: r.initiated as number,
 		already_refunded: r.already_refunded as number,
+		returned_by_hand: byHand,
 		released: r.released as number,
 		failed: r.failed as number,
-		failed_order_ids: ids as string[]
+		failed_order_ids: ids as string[],
+		...(r.date_back_on === true ? { date_back_on: true as const } : {})
 	};
 }
 
-export type RefundableOrder = Pick<EventOrder, 'status' | 'refund_owed_at' | 'refund_initiated_at'>;
+export type RefundableOrder = Pick<EventOrder, 'status' | 'refund_owed_at' | 'refund_initiated_at'> &
+	Partial<Pick<EventOrder, 'date_dropped_at'>> & { settled?: boolean; second?: boolean };
 
 /// The buyer's order the page speaks for: one that still holds their place, even
 /// when a later payment for the same date was sent back, else the newest.
@@ -166,6 +177,53 @@ export function holdsPlace(o: RefundableOrder): boolean {
 	return (o.status === 'paid' || o.status === 'partially_refunded') && !o.refund_owed_at;
 }
 
+/// Whether the viewer has a place on this date that the page must not sell them
+/// again. The order decides, not only the answer: an older phone could move a
+/// paid place to Maybe or delete it, and a host could take the price off, and
+/// the money still stands behind it (decisions § 3504). An open checkout is not
+/// a place, so its buyer is still offered Register, which resumes it.
+export function viewerHoldsPlace(
+	priced: boolean,
+	viewerStatus: string | null,
+	order: RefundableOrder | null
+): boolean {
+	return (priced && viewerStatus === 'going') || (order !== null && holdsPlace(order));
+}
+
+/// What pressing Cancel does to this order, as `selfCancelAction` in
+/// events-cancel/lib.ts decides it: by the policy the order was sold under,
+/// whatever the event says now. `unknown` is an order that does not say, which
+/// goes to the host. Null for an order there is nothing to cancel on.
+export function cancelOutcome(
+	order: Pick<EventOrder, 'status' | 'refund_policy'> | null,
+	now: Date,
+	instanceStartIso: string
+): 'release' | 'refund' | 'no_refund' | 'unknown' | null {
+	if (order?.status === 'pending') return 'release';
+	if (order?.status !== 'paid' && order?.status !== 'partially_refunded') return null;
+	if (!order.refund_policy) return 'unknown';
+	return resolveRefundEligibility(order.refund_policy, now, instanceStartIso).eligible
+		? 'refund'
+		: 'no_refund';
+}
+
+/// Orders that hold money or may yet take it, and so belong to the paid cancel.
+/// The set `events-cancel` looks for when a buyer cancels.
+export const LIVE_ORDER_STATUSES = ['pending', 'paid', 'partially_refunded'] as const;
+
+/// A place on a priced date that no payment stands behind: taken while the date
+/// was free. It stays free, and leaving it is an answer, not a refund
+/// (decisions § 3480).
+export function isFreePlace(
+	viewerStatus: string | null,
+	order: Pick<EventOrder, 'status'> | null
+): boolean {
+	return (
+		viewerStatus === 'going' &&
+		!LIVE_ORDER_STATUSES.some((live) => live === order?.status)
+	);
+}
+
 /// Where the refunds of one occurrence stand, for its organisers. Each order
 /// lands in at most one bucket:
 ///   owed      money to go back with no refund created yet: any charged order or
@@ -174,11 +232,21 @@ export function holdsPlace(o: RefundableOrder): boolean {
 ///   inFlight  the refund was created and is waiting on charge.refunded.
 ///   returned  `refund_failed`: the bank sent the refund back and a person has
 ///             to return it another way, so trying again cannot help.
+///   dropped   paid for a date an edit has since taken off the schedule, and not
+///             refunded: the host may have moved the class, so it waits for them
+///             to press Refund now or call the date off (decisions § 3467).
+///   settled   any of the four above that a person has dealt with by hand: paid
+///             back another way, or kept by the buyer for another date.
+///   second    owed because somebody paid twice. The hourly retry sends it back and
+///             Refund now does not reach it, so it is never part of `owed`.
 ///   done      refunded.
 export interface OccurrenceRefundState {
 	owed: number;
+	second: number;
 	inFlight: number;
 	returned: number;
+	dropped: number;
+	settled: number;
 	done: number;
 }
 
@@ -186,17 +254,65 @@ export function occurrenceRefundState(
 	orders: readonly RefundableOrder[],
 	cancelled: boolean
 ): OccurrenceRefundState {
-	const state: OccurrenceRefundState = { owed: 0, inFlight: 0, returned: 0, done: 0 };
+	const state: OccurrenceRefundState = { owed: 0, second: 0, inFlight: 0, returned: 0, dropped: 0, settled: 0, done: 0 };
 	for (const o of orders) {
-		if (o.status === 'refunded') state.done += 1;
-		else if (o.status === 'refund_failed') state.returned += 1;
-		else if (o.status === 'pending') state.owed += cancelled ? 1 : 0;
-		else if (o.status === 'paid' || o.status === 'partially_refunded') {
-			if (o.refund_initiated_at) state.inFlight += 1;
-			else if (cancelled || o.refund_owed_at) state.owed += 1;
-		}
+		const bucket = refundBucket(o, cancelled);
+		if (bucket) state[o.settled && bucket !== 'done' ? 'settled' : bucket] += 1;
 	}
 	return state;
+}
+
+function refundBucket(o: RefundableOrder, cancelled: boolean): keyof OccurrenceRefundState | null {
+	if (o.second) return 'second';
+	if (o.status === 'refunded') return 'done';
+	if (o.status === 'refund_failed') return 'returned';
+	if (o.status === 'pending') return cancelled ? 'owed' : null;
+	if (o.status !== 'paid' && o.status !== 'partially_refunded') return null;
+	if (o.refund_initiated_at) return 'inFlight';
+	if (cancelled || o.refund_owed_at) return 'owed';
+	return o.date_dropped_at ? 'dropped' : null;
+}
+
+/// One date of `event_refund_marks`: what the orders alone cannot say.
+export interface RefundMarks {
+	instance_start: string;
+	settled_order_ids: string[];
+	/** Payments for a dropped date whose buyers have erased their account: a count, never a name. */
+	erased_dropped: number;
+	/** The same, for payments a refund is owed on and Stripe has not taken yet. */
+	erased_owed: number;
+	/** Second payments still owed back, whose orders say nothing of them. */
+	second_owed: number;
+	/** Refunds, whole or in part, the bank sent back beside the `refund_failed` orders. */
+	other_returned: number;
+}
+
+/// The orders with those marks on them. A payment no order speaks of, an erased
+/// buyer's or a second one, joins as one with nothing to tell it apart (decisions
+/// § 3503, § 3537).
+export function markedOrders<T extends RefundableOrder & { id: string; instance_start: string }>(
+	orders: readonly T[],
+	marks: readonly RefundMarks[]
+): Array<RefundableOrder & { instance_start: string }> {
+	const settled = new Set(marks.flatMap((m) => m.settled_order_ids));
+	const more = (n: number, at: string, status: 'paid' | 'refund_failed', owed: string | null, second = false) =>
+		Array.from({ length: n }, () => ({
+			instance_start: at,
+			status,
+			refund_owed_at: owed,
+			refund_initiated_at: null,
+			date_dropped_at: at,
+			second
+		}));
+	return [
+		...orders.map((o) => ({ ...o, settled: settled.has(o.id) })),
+		...marks.flatMap((m) => [
+			...more(m.erased_dropped, m.instance_start, 'paid', null),
+			...more(m.erased_owed, m.instance_start, 'paid', m.instance_start),
+			...more(m.second_owed, m.instance_start, 'paid', m.instance_start, true),
+			...more(m.other_returned, m.instance_start, 'refund_failed', null)
+		])
+	];
 }
 
 export interface OccurrenceRefunds {
@@ -205,7 +321,61 @@ export interface OccurrenceRefunds {
 	state: OccurrenceRefundState;
 }
 
-/// One entry per occurrence with a refund owed, on its way or done, in date
+/// Whether the host can press Refund now for a date: it is called off and owes
+/// money, or an edit took it off the event and someone paid for it. The server
+/// refuses a date that is still on (decisions § 3467).
+export function canRefundNow(row: OccurrenceRefunds): boolean {
+	return row.state.dropped > 0 || (row.cancelled && row.state.owed > 0);
+}
+
+/// What Refund now says when the server answered. Null when there was nothing to
+/// refund. None of these speak of cancelling: the date was off already. `byHand`
+/// is how many to add in a second sentence, once a first one speaks of refunds
+/// that are under way (decisions § 3491).
+export function refundNowCopy(refunds: OccurrenceRefundSummary): {
+	key:
+		| 'clubEvent.refundNowStarted'
+		| 'clubEvent.refundsReturnedByHand'
+		| 'clubEvent.refundNowIncomplete'
+		| 'clubEvent.refundNowStopped';
+	n: number;
+	ok: boolean;
+	byHand: number;
+} | null {
+	if (refunds.outcome === 'incomplete') {
+		const key = refunds.date_back_on ? 'clubEvent.refundNowStopped' : 'clubEvent.refundNowIncomplete';
+		return { key, n: refunds.failed, ok: false, byHand: 0 };
+	}
+	const n = refunds.initiated + refunds.already_refunded;
+	const byHand = refunds.returned_by_hand;
+	if (n > 0) return { key: 'clubEvent.refundNowStarted', n, ok: true, byHand };
+	return byHand > 0 ? { key: 'clubEvent.refundsReturnedByHand', n: byHand, ok: true, byHand: 0 } : null;
+}
+
+/// How many people the question before Refund now names, or null when it asks
+/// nothing. A cancelled date was confirmed when it was cancelled. A dropped one was
+/// not, and its host may have agreed another date with the people who paid.
+export function refundNowAsks(row: OccurrenceRefunds): number | null {
+	return row.cancelled ? null : row.state.dropped + row.state.owed;
+}
+
+/// The sentence for a Refund now that threw, by the function's machine code.
+export function refundNowRefusalKey(
+	code: string
+):
+	| 'clubEvent.refundNowNotConfigured'
+	| 'clubEvent.refundNowNotOrganiser'
+	| 'clubEvent.refundNowDateBackOn'
+	| 'clubEvent.refundNowEventGone'
+	| 'clubEvent.refundNowFailed' {
+	if (code === 'date_still_on') return 'clubEvent.refundNowDateBackOn';
+	if (code === 'event_not_found') return 'clubEvent.refundNowEventGone';
+	if (code === 'stripe_not_configured') return 'clubEvent.refundNowNotConfigured';
+	if (code === 'not_event_organiser') return 'clubEvent.refundNowNotOrganiser';
+	return 'clubEvent.refundNowFailed';
+}
+
+/// One entry per occurrence with anything to say about its refunds, in date
 /// order. Matched on the instant rather than the text, because PostgREST renders
 /// `+00:00` where the exception list may carry `Z`.
 export function occurrenceRefunds(
@@ -226,5 +396,5 @@ export function occurrenceRefunds(
 			cancelled: cancelled.has(at),
 			state: occurrenceRefundState(list, cancelled.has(at))
 		}))
-		.filter(({ state }) => state.owed + state.inFlight + state.returned + state.done > 0);
+		.filter(({ state }) => Object.values(state).some((n) => n > 0));
 }

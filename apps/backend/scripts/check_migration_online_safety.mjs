@@ -37,10 +37,10 @@
 // inserts into `jobs`, against a file that holds `jobs` and wants `runs`.
 // `apply-pending-migrations.sh` retries a lock timeout (55P03), not a deadlock.
 //
-// (e) A foreign key to auth.users swapped beside anything else
+// (e) A foreign key to auth.users dropped or swapped beside anything else
 // (`auth_users_lock`). Dropping one takes ACCESS EXCLUSIVE on auth.users as well,
-// so nobody signs in until the file commits. The swap is allowed only as the one
-// statement of its file, added NOT VALID.
+// so nobody signs in until the file commits. Either is allowed only as the one
+// statement of its file, a new key added NOT VALID.
 //
 // The full pattern + worked examples live in docs/backend/migration_locks.md.
 //
@@ -285,6 +285,24 @@ export const GRANDFATHERED_VIOLATIONS = [
   ].map(([filename, table, constraint]) => ({ filename, kind: /** @type {const} */ ('auth_users_lock'), table, constraint })),
 ];
 
+// The statements of a file as the rules below read them: literals blanked, one
+// line, lower case. `"auth"."users"` is the table auth.users is; a quoted name
+// that needs its quotes stays blank, so it matches no rule by accident and no
+// allowlist entry can name it.
+/**
+ * @param {string} sql
+ * @returns {string[]}
+ */
+function readStatements(sql) {
+  return splitSqlStatements(sql, { blankLiterals: true, keepIdentifiers: true }).map((statement) =>
+    statement
+      .replace(/"((?:[^"]|"")*)"/g, (_, name) => (/^[a-z_][a-z0-9_]*$/.test(name) ? name : '""'))
+      .replace(/\s+/g, ' ')
+      .trim()
+      .toLowerCase(),
+  );
+}
+
 const ALTER_PREFIX =
   /^alter\s+table\s+(?:if\s+exists\s+)?(?:only\s+)?(?:public\.)?([a-z0-9_]+)\s*/;
 
@@ -333,8 +351,8 @@ function alterActions(statement) {
 // `VALIDATE CONSTRAINT` is the one ALTER TABLE subcommand in this tree that
 // leaves writers running; every other form takes at least SHARE ROW EXCLUSIVE,
 // which conflicts with the ROW EXCLUSIVE an INSERT holds. The name is returned
-// so the allowlist can key on it, and a quoted identifier arrives blanked by
-// the lexer, so it is unnamed here for the same fail-closed reason a quoted
+// so the allowlist can key on it, and an identifier that needs its quotes arrives
+// blanked (`readStatements`), so it is unnamed here for the same fail-closed reason a quoted
 // constraint name is: no entry can ever match it.
 /**
  * @param {string} action
@@ -422,8 +440,7 @@ export function busyTablesLocked(sql) {
   const seen = new Set();
   /** @type {{ table: string, statement: string }[]} */
   const locked = [];
-  for (const raw of splitSqlStatements(sql, { blankLiterals: true })) {
-    const statement = raw.replace(/\s+/g, ' ').trim().toLowerCase();
+  for (const statement of readStatements(sql)) {
     const created = CREATE_TABLE.exec(statement)?.[1];
     if (created !== undefined) seen.add(created);
     if (statement.startsWith('alter table') && alterActions(statement).every((a) => validateAction(a) !== null)) {
@@ -450,11 +467,10 @@ function isBlockingAdd(action) {
   return BLOCKING_ADD.test(action) && !action.includes('not valid');
 }
 
-// The constraint's name, or null when it has none this list could key on. A
-// quoted identifier arrives blanked (`""`), because the lexer blanks literal
-// and identifier CONTENT so it cannot vote on the scan — so a quoted name is
-// unnamed as far as the allowlist is concerned, which fails closed: no entry
-// can ever match it.
+// The constraint's name, or null when it has none this list could key on. An
+// identifier that needs its quotes arrives blanked (`""`), so that its CONTENT
+// cannot vote on the scan, and is unnamed as far as the allowlist is concerned,
+// which fails closed: no entry can ever match it.
 /**
  * @param {string} action
  * @returns {string | null}
@@ -491,19 +507,68 @@ const ADDED_CONSTRAINT = /\badd\s+constraint\s+([a-z0-9_]+)\b/;
 const REFERENCES_AUTH_USERS = /\breferences\s+auth\.users\b/;
 const FK_COLUMN = /\bforeign\s+key\s*\(\s*([a-z0-9_]+)|\badd\s+(?!foreign\b)(?:column\s+)?(?:if\s+not\s+exists\s+)?([a-z0-9_]+)/;
 
-// The foreign keys to auth.users a file adds to a table it also drops a
-// constraint from, unless that swap is all it does. Which table a dropped
-// constraint pointed at is not in the file, so any drop counts, whatever its name
-// and order, except one the file adds again as something else (a CHECK that was
-// widened); and a drop with no such add beside it is not seen.
+const CREATE_TABLE_BODY = /^create\s+table\s+(?:if\s+not\s+exists\s+)?(?:public\.)?([a-z0-9_]+)\s*\((.*)\)/;
+const DROP_COLUMN = /\bdrop\s+(?:column\s+)?(?:if\s+exists\s+)?(?!constraint\b|not\b|default\b|column\b)([a-z0-9_]+)/;
+
+/** @typedef {{ table: string, constraint: string, column: string | undefined }} AuthKey */
+
+// What a column or constraint clause calls its key to auth.users. Postgres names
+// an unnamed one after its column.
+/**
+ * @param {string} table
+ * @param {string} clause
+ * @param {string | undefined} column
+ * @returns {AuthKey}
+ */
+function authKey(table, clause, column) {
+  const constraint = /\bconstraint\s+([a-z0-9_]+)\b/.exec(clause)?.[1] ?? `${table}_${column}_fkey`;
+  return { table, constraint, column };
+}
+
+/**
+ * @param {string} table
+ * @param {string} action
+ * @returns {AuthKey}
+ */
+function addedAuthKey(table, action) {
+  const column = FK_COLUMN.exec(action);
+  return authKey(table, action, column?.[1] ?? column?.[2]);
+}
+
+// The keys to auth.users one statement creates.
+/**
+ * @param {string} statement
+ * @returns {AuthKey[]}
+ */
+function authKeysAdded(statement) {
+  const created = CREATE_TABLE_BODY.exec(statement);
+  if (created !== null) {
+    const [, table, body] = created;
+    return alterActions(body).filter((item) => REFERENCES_AUTH_USERS.test(item))
+      .map((item) => authKey(table, item, /\bforeign\s+key\s*\(\s*([a-z0-9_]+)/.exec(item)?.[1] ?? /^[a-z0-9_]+/.exec(item)?.[0]));
+  }
+  const table = alterTargetTable(statement);
+  if (table === null) return [];
+  return alterActions(statement).filter((a) => /^add\b/.test(a) && REFERENCES_AUTH_USERS.test(a))
+    .map((action) => addedAuthKey(table, action));
+}
+
+// Files that drop a foreign key to auth.users beside anything else. Which table a
+// dropped constraint pointed at is not in the file, so there are two ways to tell:
+//
+//   * the file adds a key to auth.users to the same table. Any drop counts then,
+//     whatever its name and order, except one the file adds again as something
+//     else (a CHECK that was widened);
+//   * an earlier migration made it. `known` holds those keys and is brought up to
+//     date with this file. A renamed table, column or constraint is not followed,
+//     and neither is a key a function body made.
 /**
  * @param {string} sql
+ * @param {Map<string, AuthKey>} [known]
  * @returns {ConstraintFinding[]}
  */
-export function authUsersLocks(sql) {
-  const statements = splitSqlStatements(sql, { blankLiterals: true })
-    .map((s) => s.replace(/\s+/g, ' ').trim().toLowerCase())
-    .filter((s) => s !== '' && !/^(?:set|comment on)\b/.test(s));
+export function authUsersLocks(sql, known = new Map()) {
+  const statements = readStatements(sql).filter((s) => s !== '' && !/^(?:set|comment on)\b/.test(s));
   const actions = statements.flatMap((statement) => {
     const table = alterTargetTable(statement);
     return table === null ? [] : alterActions(statement).map((action) => ({ table, action, statement }));
@@ -518,15 +583,33 @@ export function authUsersLocks(sql) {
       return drop !== undefined && !readded.has(`${table} ${drop}`);
     }).map(({ table }) => table),
   );
-  return actions
+  /** @type {ConstraintFinding[]} */
+  const findings = actions
     .filter(({ table, action }) => swapped.has(table) && /^add\b/.test(action) && REFERENCES_AUTH_USERS.test(action))
     .filter(({ action }) => statements.length > 1 || !action.includes('not valid'))
     .map(({ table, action, statement }) => {
-      // Postgres names an unnamed one after its column.
-      const column = FK_COLUMN.exec(action);
-      const constraint = ADDED_CONSTRAINT.exec(action)?.[1] ?? `${table}_${column?.[1] ?? column?.[2]}_fkey`;
+      const { constraint } = addedAuthKey(table, action);
       return { kind: 'auth_users_lock', table, constraint, statement: statement.slice(0, 120) };
     });
+
+  const reported = new Set(findings.map(({ table }) => table));
+  for (const statement of statements) {
+    const table = alterTargetTable(statement);
+    for (const action of table === null ? [] : alterActions(statement)) {
+      const constraint = DROP_CONSTRAINT.exec(action)?.[1];
+      const column = constraint === undefined && /^drop\b/.test(action) ? DROP_COLUMN.exec(action)?.[1] : undefined;
+      for (const [key, made] of known) {
+        if (made.table !== table) continue;
+        if (made.constraint !== constraint && (column === undefined || made.column !== column)) continue;
+        known.delete(key);
+        if (statements.length > 1 && !reported.has(made.table)) {
+          findings.push({ kind: 'auth_users_lock', table: made.table, constraint: made.constraint, statement: statement.slice(0, 120) });
+        }
+      }
+    }
+    for (const made of authKeysAdded(statement)) known.set(`${made.table} ${made.constraint}`, made);
+  }
+  return findings;
 }
 
 // Returns the guarded-table lock violations in one migration's SQL: the
@@ -553,9 +636,7 @@ export function findOnlineSafetyViolations(sql) {
   const exclusive = new Map();
   // Literals are blanked as well as split correctly: a `check (note <> 'not
   // valid')` otherwise reads as a statement that carries the escape hatch.
-  const statements = splitSqlStatements(sql, { blankLiterals: true });
-  for (const raw of statements) {
-    const statement = raw.replace(/\s+/g, ' ').trim().toLowerCase();
+  for (const statement of readStatements(sql)) {
     if (!statement.startsWith('alter table')) {
       const indexed = CREATE_INDEX_ON.exec(statement)?.[1] ?? null;
       if (indexed !== null && GUARDED_TABLES.has(indexed) && exclusive.has(indexed)) {
@@ -645,13 +726,15 @@ export function auditMigrations(migrations, allowlist = GRANDFATHERED_VIOLATIONS
   const allowed = new Set(allowlist.map(violationKey).filter((k) => k !== null));
   /** @type {Set<string>} */
   const used = new Set();
+  /** @type {Map<string, AuthKey>} */
+  const authKeys = new Map();
 
   for (const { filename, sql } of migrations) {
     scanned.push(filename);
     /** @type {ConstraintFinding[]} */
     let findings;
     try {
-      findings = [...findOnlineSafetyViolations(sql), ...authUsersLocks(sql)];
+      findings = [...findOnlineSafetyViolations(sql), ...authUsersLocks(sql, authKeys)];
       const [first, second] = busyTablesLocked(sql);
       if (second !== undefined) {
         findings.push({ kind: 'two_tables_locked', ...second, constraint: first.table, held: first.statement });
@@ -752,11 +835,11 @@ function main() {
     }
     if (kind === 'auth_users_lock') {
       console.error(
-        `::error file=apps/backend/supabase/migrations/${filename}::${filename} drops a constraint of ` +
-          `"${table}" and adds the foreign key "${constraint}" to auth.users with "${statement}". ` +
+        `::error file=apps/backend/supabase/migrations/${filename}::${filename} drops a foreign key of ` +
+          `"${table}" beside other statements ("${constraint}", in "${statement}"). ` +
           `Dropping one that points there takes ACCESS EXCLUSIVE on auth.users until the file commits, so nobody can sign in ` +
-          `meanwhile. Put the swap in a file of its own, as one ALTER TABLE with a lock_timeout and ` +
-          `NOT VALID, and VALIDATE it in the next. See docs/backend/migration_locks.md § Foreign ` +
+          `meanwhile. Put the drop or the swap in a file of its own, as one ALTER TABLE with a ` +
+          `lock_timeout, any new key NOT VALID, and VALIDATE it in the next. See docs/backend/migration_locks.md § Foreign ` +
           `keys to auth.users. ` +
           GRANDFATHER_ADVICE,
       );
@@ -797,7 +880,7 @@ function main() {
     `OK: ${audit.scanned.length} migrations scanned, no guarded-table CHECK/FK added without ` +
       `NOT VALID, no VALIDATE scanning under a lock its own file already held, no index ` +
       `built under an ACCESS EXCLUSIVE its own file already held, no file locking two busy ` +
-      `tables and no foreign key to auth.users swapped beside anything else, beyond the ` +
+      `tables and no foreign key to auth.users dropped or swapped beside anything else, beyond the ` +
       `${GRANDFATHERED_VIOLATIONS.length} grandfathered by name.`,
   );
 }

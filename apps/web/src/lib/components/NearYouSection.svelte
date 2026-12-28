@@ -4,6 +4,7 @@
 	import { handsFocus, handsFocusOnLeave } from '#lib/util/focus_handoff.ts';
 	import { fetchClublessGroupRunsEnabled, fetchHappeningNear, type HappeningNearRow } from '#lib/core/data.ts';
 	import { isNearYouHostRun, nearYouHref, pickNearYouRows, type NearYouKind } from '#lib/explore/near_you.ts';
+	import { locateReader } from '#lib/explore/map_browse.ts';
 	import { NEAR_YOU_KIND_ICON, nearYouMetaLine } from '#lib/explore/near_you_text.ts';
 	import { MIN_PLACE_QUERY_LENGTH } from '#lib/routes/geocoding_math.ts';
 	import { EXPLORE_MAP_VIEW_KEY, loadMapView, opensOn, quietFix, type MapOpening } from '#lib/routes/map_view_memory.ts';
@@ -41,6 +42,7 @@
 	let looking = $state(false);
 	let placeInput = $state<HTMLInputElement | null>(null);
 	let placeForm = $state<HTMLFormElement>();
+	let askBlock = $state<HTMLElement>();
 
 	const shown = $derived(pickNearYouRows(rows));
 	const placeLine = $derived(
@@ -71,7 +73,7 @@
 	}
 
 	function closeTyping() {
-		void handsFocusOnLeave([placeForm], ['[data-testid="near-you-change"]', '[data-testid="near-you-type-place"]']);
+		void handsFocusOnLeave([placeForm, askBlock], ['[data-testid="near-you-change"]', '[data-testid="near-you-type-place"]']);
 		typing = false;
 	}
 
@@ -104,25 +106,15 @@
 		}
 	});
 
-	function useMyLocation() {
+	async function useMyLocation() {
+		if (looking) return;
 		placeError = '';
-		if (typeof navigator === 'undefined' || !navigator.geolocation) {
-			placeError = m('discover.geoNeedsHttps');
-			return;
-		}
 		chosen = true;
 		looking = true;
-		navigator.geolocation.getCurrentPosition(
-			(pos) => {
-				looking = false;
-				lookAt({ lat: pos.coords.latitude, lng: pos.coords.longitude }, 'here');
-			},
-			() => {
-				looking = false;
-				placeError = m('discover.geoFailed');
-			},
-			{ enableHighAccuracy: false, timeout: 15000, maximumAge: 60000 },
-		);
+		const found = await locateReader(navigator);
+		looking = false;
+		if (found.at) lookAt(found.at, 'here');
+		else placeError = m(found.note);
 	}
 
 	function openTyping() {
@@ -172,14 +164,14 @@
 			</button>
 		</p>
 	{:else}
-		<div class="near-you-ask" data-testid="near-you-ask">
+		<div class="near-you-ask" bind:this={askBlock} data-testid="near-you-ask">
 			<p>{m('nearYou.askBody')}</p>
 			<div class="near-you-ask-actions">
 				<button
 					type="button"
 					class="btn btn-primary"
 					onclick={useMyLocation}
-					disabled={looking}
+					aria-disabled={looking}
 					data-testid="near-you-use-location"
 				>
 					{m('nearYou.useLocation')}
@@ -198,10 +190,10 @@
 				bind:input={placeInput}
 				label={m('nearYou.placeLabel')}
 				testid="near-you-place-input"
-				maxlength={120}
+				maxChars={120}
 			/>
 			<div class="near-you-form-actions">
-				<button type="submit" class="btn btn-primary" disabled={looking || typed.trim().length < MIN_PLACE_QUERY_LENGTH} data-testid="near-you-place-submit">
+				<button type="submit" class="btn btn-primary" aria-disabled={looking || (typed.trim().length < MIN_PLACE_QUERY_LENGTH)} data-testid="near-you-place-submit">
 					{m('nearYou.placeSubmit')}
 				</button>
 				{#if center}
@@ -209,7 +201,7 @@
 						type="button"
 						class="btn btn-outline"
 						onclick={useMyLocation}
-						disabled={looking}
+						aria-disabled={looking}
 						data-testid="near-you-use-location"
 					>
 						{m('nearYou.useLocation')}

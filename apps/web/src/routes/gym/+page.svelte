@@ -10,19 +10,15 @@
 		fetchGymHasWeightedSets,
 		fetchSessionPlans,
 		fetchExerciseCatalogue,
-		fetchGymRoutines,
+		fetchGymRoutineDetail,
 		closeGymDraft,
 		discardGymDraft,
 		GymDraftFinishedError,
 		type GymWorkout,
 		type GymWorkoutSummary,
 	} from '#lib/core/data.ts';
-	import {
-		draftLoggedCount,
-		draftRoutineId,
-		hasSessionDraft,
-		draftSteps,
-	} from '#lib/gym/gym_session_draft.ts';
+	import { draftLoggedCount } from '#lib/gym/gym_session_draft.ts';
+	import { findResumable, type ResumableSession } from '#lib/gym/gym_resumable.ts';
 	import type { Exercise } from '#lib/types.ts';
 	import { formatDate } from '#lib/format/time.ts';
 	import { formatWeight } from '#lib/format/units.svelte.ts';
@@ -51,15 +47,19 @@
 	// Session-plan count gates the Sessions link. Session plans are authored
 	// independently of gym workouts (a yoga user may have plans but no logged
 	// workouts), so this self-hides on its own data presence, not workouts.length.
-	let sessionPlanCount = $state(0);
+	// Null when it could not be read: the link stays, and that page says why.
+	let sessionPlanCount = $state<number | null>(0);
 	let loading = $state(true);
 	let loadError = $state<string | null>(null);
 	let showCreate = $state(false);
 	// The in-flight guided-session draft, if any: what the resume card offers. A
 	// draft that carries its own steps resumes even after its routine was
-	// deleted; an older one has nothing to replay against then and degrades to a
-	// plain workout row in the list below.
-	let resumable = $state<{ draft: GymWorkout; routineId: string; title: string } | null>(null);
+	// deleted; an older one can then only be saved or discarded, and its card
+	// says so.
+	let resumable = $state<ResumableSession<GymWorkout> | null>(null);
+	// A draft is there and its routine could not be read, so whether it can be
+	// resumed is not known.
+	let resumeUnread = $state(false);
 	let confirmingDraftDiscard = $state(false);
 	let draftBusy = $state(false);
 
@@ -67,12 +67,21 @@
 		loading = true;
 		loadError = null;
 		try {
-			const [w, s, names, weighted, plans, cat] = await Promise.all([
+			const [w, s, names, weighted, planCount, cat] = await Promise.all([
 				fetchGymWorkoutsWithError({ limit: 100 }),
 				fetchGymWorkoutSummariesWithError(100),
 				fetchGymExerciseNames(),
-				fetchGymHasWeightedSets(),
-				fetchSessionPlans(),
+				fetchGymHasWeightedSets().catch((e) => {
+					console.error('gym: weighted sets read failed', e);
+					return null;
+				}),
+				fetchSessionPlans().then(
+					(plans) => plans.length,
+					(e) => {
+						console.error('gym: session plans read failed', e);
+						return null;
+					},
+				),
 				fetchExerciseCatalogue(),
 			]);
 			// Surface a real load failure as a retry banner rather than the empty
@@ -83,17 +92,18 @@
 			workouts = w.workouts;
 			summaries = s.summaries;
 			suggestions = names;
-			hasWeightedRecords = weighted;
-			sessionPlanCount = plans.length;
+			// Unread, the link stays for anyone with workouts: the records page
+			// says for itself what it has.
+			hasWeightedRecords = weighted ?? w.workouts.length > 0;
+			sessionPlanCount = planCount;
 			// A failed catalogue read keeps whatever was last known rather than
 			// replacing it with `[]` — a stale entry still binds its id correctly,
 			// and deleting the list would be a second untruth on top of the first.
 			if (cat.error === null) catalogue = cat.catalogue;
 			catalogueUnavailable = cat.error !== null;
-			resumable = await findResumable(w.workouts).catch(() => null);
+			await loadResumable();
 		} catch (e) {
-			// fetchSessionPlans rethrows rather than returning an error field,
-			// so a rejection used to escape the Promise.all and leave `loading`
+			// Not every reader returns an error field, so a rejection used to escape the Promise.all and leave `loading`
 			// true forever — the retry banner below was unreachable.
 			loadError = errorCopy(e, t, 'gym: loadError');
 			catalogueUnavailable = true;
@@ -102,19 +112,16 @@
 		}
 	}
 
-	// L4 auxiliary read: routines are fetched only once a draft is actually
-	// present, and any failure degrades to "no card" rather than breaking the
-	// gym list.
-	async function findResumable(
-		rows: GymWorkout[],
-	): Promise<{ draft: GymWorkout; routineId: string; title: string } | null> {
-		const draft = rows.find((r) => hasSessionDraft(r.metadata));
-		const routineId = draft ? draftRoutineId(draft.metadata) : null;
-		if (!draft || !routineId) return null;
-		if (draftSteps(draft.metadata)) return { draft, routineId, title: draft.title ?? '' };
-		const routine = (await fetchGymRoutines()).find((r) => r.id === routineId);
-		if (!routine) return null;
-		return { draft, routineId, title: routine.title };
+	// L4 auxiliary: a failure costs the card, never the gym list.
+	async function loadResumable(): Promise<void> {
+		resumeUnread = false;
+		try {
+			resumable = await findResumable(workouts, fetchGymRoutineDetail);
+		} catch (e) {
+			console.error('gym: draft routine read failed', e);
+			resumable = null;
+			resumeUnread = true;
+		}
 	}
 
 	async function saveDraftAsIs() {
@@ -178,19 +185,24 @@
 				<p class="draft-title">{t('gym.draft.title')}</p>
 				<p class="draft-body">
 					{t('gym.draft.body', {
-						title: resumable.title,
+						title: resumable.title || t('gym.untitled'),
 						sets: draftLoggedCount(resumable.draft.metadata),
 					})}
 				</p>
+				{#if resumable.routineId === null}
+					<p class="draft-body" data-testid="gym-draft-routine-gone">{t('gym.draft.routineGone')}</p>
+				{/if}
 			</div>
 			<div class="draft-actions">
-				<a
-					class="btn btn-primary"
-					href={`/gym/session/${resumable.routineId}`}
-					data-testid="gym-draft-resume"
-				>
-					{t('gym.draft.resume')}
-				</a>
+				{#if resumable.routineId !== null}
+					<a
+						class="btn btn-primary"
+						href={`/gym/session/${resumable.routineId}`}
+						data-testid="gym-draft-resume"
+					>
+						{t('gym.draft.resume')}
+					</a>
+				{/if}
 				<button
 					type="button"
 					class="btn btn-secondary"
@@ -213,7 +225,21 @@
 		</div>
 	{/if}
 
-	{#if !loading && (workouts.length > 0 || sessionPlanCount > 0 || hasWeightedRecords)}
+	{#if resumeUnread}
+		<div class="error-banner" role="alert" data-testid="gym-draft-unread">
+			<span class="material-symbols" aria-hidden="true">error</span>
+			<span>{t('gym.draft.unread')}</span>
+			<button
+				type="button"
+				class="btn btn-outline"
+				onclick={handsFocus(loadResumable, ['[data-testid="gym-draft-unread"] button', '[data-testid="gym-draft-resume"]', '[data-testid="gym-draft-save-as-is"]'])}
+			>
+				{t('gym.routine.retry')}
+			</button>
+		</div>
+	{/if}
+
+	{#if !loading && (workouts.length > 0 || sessionPlanCount !== 0 || hasWeightedRecords)}
 		<nav class="destinations" aria-label={t('gym.destinationsAria')}>
 			{#if workouts.length > 0}
 				<a
@@ -230,7 +256,7 @@
 					</span>
 				</a>
 			{/if}
-			{#if sessionPlanCount > 0}
+			{#if sessionPlanCount !== 0}
 				<a
 					class="destination"
 					href="/sessions"

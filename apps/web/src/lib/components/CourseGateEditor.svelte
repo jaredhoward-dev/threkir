@@ -208,6 +208,7 @@
 	}
 
 	function place(which: GateWhich) {
+		if (busy) return;
 		editing = which;
 		error = null;
 		const p = placementPoint(which);
@@ -300,7 +301,7 @@
 						<button
 							type="button"
 							class="btn btn-secondary btn-sm"
-							disabled={busy}
+							aria-disabled={busy}
 							onclick={() => place(which)}
 							data-testid="course-gate-{which}-place"
 						>

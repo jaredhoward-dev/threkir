@@ -36,6 +36,37 @@ const AUTH_USER_ENDPOINT = /\/auth\/v1\/user(\?|$)/;
 test.describe('/settings/account', () => {
 	test.use({ storageState: USER_A.storageStatePath });
 
+	test('linking Google asks once however often it is pressed, and a refusal leaves focus on the button', async ({
+		page,
+		mockRoute
+	}) => {
+		let asked = 0;
+		let answer = () => {};
+		const held = new Promise<void>((resolve) => (answer = resolve));
+		await mockRoute(page, /\/auth\/v1\/user\/identities\/authorize/, async (route) => {
+			asked++;
+			await held;
+			await route.fulfill({
+				status: 400,
+				contentType: 'application/json',
+				body: '{"code":400,"msg":"Unsupported provider"}'
+			});
+		});
+		await page.goto('/settings/account');
+		const google = page.locator('.btn-google');
+		await google.focus();
+		await page.keyboard.press('Enter');
+		await expect(google).toHaveText('Linking Google…');
+		await expect(google).toBeFocused();
+		await page.keyboard.press('Enter');
+		await page.locator('.btn-apple').dispatchEvent('click');
+
+		answer();
+		await expect(google).toHaveText('Link Google');
+		await expect(google).toBeFocused();
+		expect(asked).toBe(1);
+	});
+
 	test('display name update — save persists across reload, restore', async ({
 		page
 	}) => {

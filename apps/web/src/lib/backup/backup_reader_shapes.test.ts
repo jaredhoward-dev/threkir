@@ -74,18 +74,22 @@ function recordingBackend() {
 		async fetchOwned() {
 			return {
 				runIds: new Set<string>(),
-				trashedRunIds: new Set<string>(),
+				trashedRuns: new Map(),
 				runIdByExternalId: new Map<string, string>(),
 				runIdentities: [],
 				restoredAtByRunId: new Map(),
 				filledByRunId: new Map(),
 				routeIds: new Set<string>(),
 				gymWorkoutIds: new Set<string>(),
+				gymVersionsWithoutSets: new Map<string, string>(),
 				foodIds: new Set<string>(),
 			};
 		},
 		async upsertGymWorkout() {},
 		async upsertGymSets() {},
+		async fillGymSets() {
+			return false;
+		},
 		async upsertFood() {},
 		async upsertRun(row) {
 			runs.push(row);
@@ -98,6 +102,9 @@ function recordingBackend() {
 			routes.push(row);
 		},
 		async fetchValidEventIds() {
+			return new Set<string>();
+		},
+		async fetchGoneOnStrava() {
 			return new Set<string>();
 		},
 	};

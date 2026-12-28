@@ -23,6 +23,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../lib/geocoding.dart';
 import '../lib/social_service.dart';
 
 Map<String, dynamic> _clubJson(String id) => <String, dynamic>{
@@ -155,10 +156,12 @@ void main() {
         },
       }));
 
-  Future<List<ClubView>> search() => social.searchClubs(
+  Future<ClubSearch> search(
+          [PlaceLookup answer = const PlaceLookup.noMatch()]) =>
+      social.searchClubs(
         'richmond',
         mapTilerKey: 'unused',
-        geocoder: (_) async => null,
+        geocoder: (_) async => answer,
       );
 
   group('searchClubs degrades to browseClubs', () {
@@ -171,7 +174,7 @@ void main() {
 
       final result = await search();
 
-      expect(result.single.row.id, 'fallback-club');
+      expect(result.clubs.single.row.id, 'fallback-club');
       expect(
         fake.enrichmentReads,
         2,
@@ -184,7 +187,40 @@ void main() {
         ..rpcRows = null
         ..browseRows = [_clubJson('fallback-club')];
 
-      expect((await search()).single.row.id, 'fallback-club');
+      expect((await search()).clubs.single.row.id, 'fallback-club');
+    });
+  });
+
+  group('searchClubs says when it lost the area half', () {
+    const richmond = PlaceLookup.found(GeocodedPlace(
+      name: 'Richmond',
+      lng: -77.43,
+      lat: 37.54,
+      radiusM: 20000,
+      placeType: 'place',
+    ));
+
+    test('an outage does, and keeps the text matches', () async {
+      fake.rpcRows = [_clubJson('rpc-club')];
+      final result = await search(const PlaceLookup.unavailable());
+      expect(result.areaSearchLost, isTrue);
+      expect(result.clubs.single.row.id, 'rpc-club');
+    });
+
+    test('a place with no match and a place found do not', () async {
+      fake.rpcRows = [_clubJson('rpc-club')];
+      expect((await search()).areaSearchLost, isFalse);
+      expect((await search(richmond)).areaSearchLost, isFalse);
+    });
+
+    test('a failed RPC does only when there was an area to search', () async {
+      fake
+        ..rpcRows = null
+        ..browseRows = [_clubJson('fallback-club')];
+      expect((await search(richmond)).areaSearchLost, isTrue);
+      expect((await search(const PlaceLookup.unavailable())).areaSearchLost,
+          isTrue);
+      expect((await search()).areaSearchLost, isFalse);
     });
   });
 

@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../lib/auth_error.dart';
 import '../lib/auth_validation.dart';
+import '../lib/imported_run_id.dart' show ImportAccountChanged;
 import '../lib/l10n/gen/app_localizations.dart';
 
 /// Duck-typed stand-in for a Supabase `AuthException` (carries `code`
@@ -533,5 +534,8 @@ void main() {
     final rendered = friendlyError(l10n, Exception('Not authenticated'));
     expect(rendered, l10n.authErrorNotSignedIn);
     expect(rendered.contains('Exception'), isFalse);
+
+    expect(friendlyError(l10n, const ImportAccountChanged()),
+        'The signed-in account changed, so this was not saved.');
   });
 }

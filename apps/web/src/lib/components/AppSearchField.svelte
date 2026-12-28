@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { charLimit } from '#lib/util/char_limit.svelte.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
 
 	// The one search field (issue #1374), the web twin of ui_kit's
@@ -16,7 +17,7 @@
 		id,
 		describedby,
 		testid,
-		maxlength,
+		maxChars,
 		input = $bindable(null),
 	}: {
 		value?: string;
@@ -28,7 +29,8 @@
 		id?: string;
 		describedby?: string;
 		testid?: string;
-		maxlength?: number;
+		/// Counted as the server counts, in code points.
+		maxChars?: number;
 		input?: HTMLInputElement | null;
 	} = $props();
 
@@ -52,7 +54,7 @@
 		aria-label={label}
 		aria-describedby={describedby}
 		data-testid={testid}
-		{maxlength}
+		{@attach maxChars === undefined ? undefined : charLimit(maxChars, () => value)}
 		oninput={(e) => {
 			value = e.currentTarget.value;
 			oninput?.(value);

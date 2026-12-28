@@ -24,9 +24,19 @@ import {
 	ROUTE_REQUEST_RATE_BUCKET,
 	ROUTE_REQUEST_RATE_MAX,
 	ROUTE_REQUEST_RATE_WINDOW_S,
+	STRICT_NAMES,
+	SYSTEM_PROMPT,
 } from './handler';
 import type { RouteRequestConfig } from './handler';
 import { validateConstraints } from './constraints';
+import { ROUTE_PREFERENCES } from '../generate/graphhopper';
+import { en } from '../../i18n/locales/en';
+import { messages as de } from '../../i18n/locales/de';
+import { messages as es } from '../../i18n/locales/es';
+import { messages as fr } from '../../i18n/locales/fr';
+import { messages as ja } from '../../i18n/locales/ja';
+import { messages as ptBR } from '../../i18n/locales/pt-BR';
+import { messages as ptPT } from '../../i18n/locales/pt-PT';
 
 function baseConfig(): RouteRequestConfig {
 	return {
@@ -116,6 +126,56 @@ test('every preference the tool advertises is one the validator accepts', () => 
 	for (const p of advertised) {
 		assert.equal(validateConstraints({ preference: p }).preference, p);
 	}
+});
+
+test('the tool offers and explains every preference the route page has', () => {
+	// The other direction: `quiet_strict` was a choice on the page the assistant
+	// had no way to set, so asking it for quiet streets only gave the soft one.
+	const { enum: advertised, description } = (
+		EXTRACT_TOOL.input_schema.properties as Record<string, { enum?: string[]; description?: string }>
+	).preference;
+	assert.deepEqual(advertised, [...ROUTE_PREFERENCES]);
+	for (const p of ROUTE_PREFERENCES) {
+		assert.ok(description?.includes(`${p}: `), `the tool text never says when to use ${p}`);
+	}
+});
+
+/// The phrases quoted in `text`.
+const quoted = (text: string) => [...text.matchAll(/"([^"]+)"/g)].map((q) => q[1]);
+
+test('both prompts read "quiet streets" as the strict choice and "quiet roads" as the soft one', () => {
+	// The page's strict choice is itself called "Quiet streets", and typing that
+	// name used to give the soft one: the system prompt said so, whatever the
+	// tool text did.
+	const system = SYSTEM_PROMPT.match(/to preference: ([^;]*) to quiet; ([^;]*?) to quiet_strict,/);
+	assert.ok(system, 'the system prompt no longer names both quiet choices');
+	const { description = '' } = (
+		EXTRACT_TOOL.input_schema.properties as Record<string, { description?: string }>
+	).preference;
+	const tool = description.match(/ quiet: ([\s\S]*?) scenic: [\s\S]* quiet_strict: ([\s\S]*?) Omit/);
+	assert.ok(tool, 'the tool text no longer names both quiet choices');
+	for (const [where, soft, strict] of [
+		['system prompt', system[1], system[2]],
+		['tool text', tool[1], tool[2]],
+	]) {
+		for (const phrase of ['quiet roads', 'avoid main roads']) {
+			assert.ok(quoted(soft).includes(phrase), `${where}: "${phrase}" is not a soft phrase`);
+			assert.ok(!quoted(strict).includes(phrase), `${where}: "${phrase}" is a strict phrase`);
+		}
+		for (const phrase of ['quiet streets', 'quiet streets only']) {
+			assert.ok(quoted(strict).includes(phrase), `${where}: "${phrase}" is not a strict phrase`);
+			assert.ok(!quoted(soft).includes(phrase), `${where}: "${phrase}" is a soft phrase`);
+		}
+	}
+});
+
+test('the system prompt knows the strict choice by the name the page gives it in every language', () => {
+	assert.equal(en['routeNew.quietStreets'].toLowerCase(), 'quiet streets');
+	assert.deepEqual(
+		[...STRICT_NAMES],
+		[de, es, fr, ja, ptBR, ptPT].map((catalogue) => catalogue['routeNew.quietStreets']),
+	);
+	for (const name of STRICT_NAMES) assert.ok(SYSTEM_PROMPT.includes(`"${name}"`), name);
 });
 
 // ─────────────── AI-disclosure consent gate (issue #734) ───────────────

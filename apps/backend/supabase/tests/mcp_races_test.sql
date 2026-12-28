@@ -153,9 +153,11 @@ select throws_like($$ select mcp_draft_plan_change('[{"op": "set_goal_time", "go
 
 -- ── 5. The coach's plan ──
 insert into t select 'coach', mcp_draft_race_change('{"op": "set_goal_time", "goal_time_s": 2700}', '5b000000-0000-4000-8000-000000000002');
-select ok((select (r -> 'has_coach')::boolean and not (r -> 'coach_can_be_sent_it')::boolean from t where k = 'coach'), 'a race change cannot be sent to the coach');
-select throws_like(format('select mcp_save_plan_change(%L, true)', pg_temp.id('coach')), 'This plan is from the runner''s coach%', 'so it is not saved as if it were the runner''s own');
-insert into t select 'coach_self', mcp_save_plan_change(pg_temp.id('coach'), true, true);
+select ok((select (r -> 'has_coach')::boolean and (r -> 'coach_can_be_sent_it')::boolean from t where k = 'coach'), 'a race change can be sent to the coach (decisions § 3543)');
+insert into t select 'coach_sent', mcp_save_plan_change(pg_temp.id('coach'), true);
+select ok((select r ->> 'outcome' = 'sent_to_coach' and r #>> '{goal,after_s}' = '2700' from t where k = 'coach_sent'), 'saving sends it, and says the goal time asked for');
+insert into t select 'coach_again', mcp_draft_race_change('{"op": "set_goal_time", "goal_time_s": 2700}', '5b000000-0000-4000-8000-000000000002');
+insert into t select 'coach_self', mcp_save_plan_change(pg_temp.id('coach_again'), true, true);
 reset role;
 select ok((select goal_time_seconds from training_plans where id = '5b000000-0000-4000-8000-000000000002') = 2700
   and exists (select 1 from notifications where user_id = '5b000000-0000-4000-8000-0000000000c3' and kind = 'plan_ai_edit'), 'the runner can apply it, and the coach is told');

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { charLimit, refuseTooLong } from '#lib/util/char_limit.svelte.ts';
 	import { untrack } from 'svelte';
 	import { updateFoodEntry, type FoodEntry } from '#lib/core/data.ts';
 	import {
@@ -105,6 +106,7 @@
 	}
 
 	async function save() {
+		if (refuseTooLong([name, NAME_MAX])) return;
 		if (saving || !canSave) return;
 		saving = true;
 		try {
@@ -143,14 +145,15 @@
 		void save();
 	}}
 >
-	<fieldset class="fields" disabled={saving}>
+	<div class="fields">
 		<div class="field">
 			<label>
 				<span class="section-label">{m('nutrition.itemName')}</span>
 				<input
 					type="text"
+					readonly={saving}
 					bind:value={name}
-					maxlength={NAME_MAX}
+					{@attach charLimit(NAME_MAX, () => name)}
 					aria-invalid={!name.trim()}
 					aria-describedby="{uid}-name-error"
 					data-testid="edit-food-name"
@@ -160,7 +163,7 @@
 		</div>
 		<label class="field">
 			<span class="section-label">{m('nutrition.mealSlot')}</span>
-			<select bind:value={slot} data-testid="edit-food-slot">
+			<select bind:value={slot} disabled={saving} data-testid="edit-food-slot">
 				{#each MEAL_SLOTS as s (s)}
 					<option value={s}>{m(`nutrition.slot_${s}`)}</option>
 				{/each}
@@ -171,6 +174,7 @@
 				<span class="section-label">{m('nutrition.editAmount')}</span>
 				<input
 					type="number"
+					readonly={saving}
 					inputmode="decimal"
 					min={AMOUNT_BOUNDS.min}
 					max={AMOUNT_BOUNDS.max}
@@ -198,6 +202,7 @@
 						<span class="section-label">{labels[key]}</span>
 						<input
 							type="number"
+							readonly={saving}
 							inputmode="decimal"
 							min="0"
 							max={nutrientMax(key)}
@@ -213,13 +218,13 @@
 				</div>
 			{/each}
 		</div>
-	</fieldset>
+	</div>
 	<div class="actions">
 		<button class="btn btn-outline" type="button" onclick={requestClose}>{m('nutrition.cancel')}</button>
 		<button
 			class="btn btn-primary"
 			type="submit"
-			disabled={saving || !canSave}
+			aria-disabled={saving || !canSave}
 			data-testid="edit-food-save"
 		>{m('nutrition.editSave')}</button>
 	</div>
@@ -231,12 +236,6 @@
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-lg);
-	}
-	.fields {
-		min-width: 0;
-		margin: 0;
-		padding: 0;
-		border: none;
 	}
 	.figures {
 		display: grid;

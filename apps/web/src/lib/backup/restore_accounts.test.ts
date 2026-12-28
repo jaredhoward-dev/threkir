@@ -27,6 +27,8 @@ class Database {
 	sets = new Map<string, JsonObject>();
 	food = new Map<string, JsonObject>();
 	files = new Map<string, Uint8Array>();
+	/** What another device does between the read and the write. */
+	beforeFill?: () => void;
 
 	private put(table: Map<string, JsonObject>, row: JsonObject, uid: string) {
 		const held = table.get(row.id as string);
@@ -36,6 +38,10 @@ class Database {
 
 	owned(table: Map<string, JsonObject>, uid: string): JsonObject[] {
 		return [...table.values()].filter((r) => r.user_id === uid);
+	}
+
+	setsOf(workout: string): JsonObject[] {
+		return [...this.sets.values()].filter((s) => s.workout_id === workout);
 	}
 
 	private refuseDeadLinks(row: JsonObject | RunFill) {
@@ -58,9 +64,10 @@ class Database {
 			uploadTrack: async (path, bytes) => void this.files.set(path, bytes),
 			uploadHeartRate: async (path, bytes) => void this.files.set(path, bytes),
 			fetchValidEventIds: async () => new Set(),
+			fetchGoneOnStrava: async () => new Set(),
 			fetchOwned: async () => ({
 				runIds: ids(this.runs),
-				trashedRunIds: this.trash,
+				trashedRuns: new Map([...this.trash].map((id) => [id, { itemDate: null, distanceM: null, durationS: null }])),
 				runIdByExternalId: new Map(
 					this.owned(this.runs, uid)
 						.filter((r) => typeof r.external_id === 'string')
@@ -79,10 +86,16 @@ class Database {
 				),
 				runIdentities: this.owned(this.runs, uid).map((r) => ({
 					startedAtMs: Date.parse(String(r.started_at)),
-					distanceM: Number(r.distance_m ?? 0)
+					distanceM: Number(r.distance_m ?? 0),
+					durationS: Number(r.duration_s ?? 0)
 				})),
 				routeIds: ids(this.routes),
 				gymWorkoutIds: ids(this.gym),
+				gymVersionsWithoutSets: new Map(
+					this.owned(this.gym, uid)
+						.filter((w) => this.setsOf(w.id as string).length === 0)
+						.map((w) => [w.id as string, String(w.last_modified_at)])
+				),
 				foodIds: ids(this.food)
 			}),
 			upsertRoute: async (row) => this.put(this.routes, row, uid),
@@ -104,6 +117,15 @@ class Database {
 			upsertGymWorkout: async (row) => this.put(this.gym, row, uid),
 			upsertGymSets: async (rows) => {
 				for (const r of rows) this.sets.set(r.id as string, r);
+			},
+			// As `save_gym_workout_edit` compares them.
+			fillGymSets: async (id, version, sets) => {
+				this.beforeFill?.();
+				const held = this.gym.get(id);
+				if (held?.user_id !== uid || held.last_modified_at !== version || this.setsOf(id).length > 0) return false;
+				held.last_modified_at = '2027-01-01T00:00:00Z';
+				sets.forEach((s, i) => this.sets.set(`${id}/${i}`, { ...s, id: `${id}/${i}`, workout_id: id, set_index: i }));
+				return true;
 			},
 			upsertFood: async (rows) => {
 				for (const r of rows) this.put(this.food, r, uid);
@@ -385,6 +407,16 @@ test('a run the account has from another source is skipped, whatever its id', as
 	assert.equal(db.files.has(`${BEN}/${await restoredCopyId(BEN, run(2))}.hr.json.gz`), false);
 });
 
+test('a lap that began after one the account holds had ended comes back', async () => {
+	for (const [duration_s, already] of [[60, 0], [91, 1]]) {
+		const db = new Database();
+		db.runs.set('lap', { id: 'lap', user_id: BEN, started_at: '2026-06-02T05:58:30Z', distance_m: 1000, duration_s });
+		const result = await restoreInto(db, BEN, await backupOf());
+		assert.equal(result.runsAlreadyHere, already);
+		assert.equal(result.runsImported, 3 - already);
+	}
+});
+
 test('two runs the backup itself holds close together both come back', async () => {
 	const db = new Database();
 	const file = await backupOf();
@@ -468,4 +500,96 @@ test('the page can tell whose backup it is before asking', async () => {
 
 test('a copy id is the same on every device', async () => {
 	assert.equal(await restoredCopyId(BEN, run(1)), 'e313d526-1856-5c35-9acf-d6c21e100255');
+});
+
+const AT = '2026-06-01T07:00:00.123456+00:00';
+const LATER = '2026-06-02T07:00:00+00:00';
+
+/// The export worker's shape: each workout carries its own sets.
+async function nestedGymBackup(over: Record<string, unknown> = {}, setsFile?: JsonObject[]): Promise<Uint8Array> {
+	const { ZipWriter, BlobWriter, TextReader } = await import('@zip.js/zip.js');
+	const zip = new ZipWriter(new BlobWriter());
+	const add = (name: string, body: unknown) => zip.add(name, new TextReader(JSON.stringify(body)));
+	await add('manifest.json', { format: 'run-app-backup', version: 1, exported_by_user_id: ALICE });
+	await add('gym_workouts.json', [
+		{
+			id: WORKOUT,
+			title: 'Legs',
+			started_at: '2026-06-01T06:00:00Z',
+			last_modified_at: AT,
+			set_count: 2,
+			sets: [
+				{ id: 's1', workout_id: WORKOUT, set_index: 0, exercise_name: 'Squat', weight_kg: 100 },
+				{ id: 's2', workout_id: WORKOUT, set_index: 1, exercise_name: 'Squat', weight_kg: 105 }
+			],
+			...over
+		}
+	]);
+	if (setsFile) await add('gym_sets.json', setsFile);
+	return new Uint8Array(await (await zip.close()).arrayBuffer());
+}
+
+function heldWithoutSets(at = AT): Database {
+	const db = new Database();
+	db.gym.set(WORKOUT, { id: WORKOUT, user_id: ALICE, title: 'Legs', last_modified_at: at });
+	return db;
+}
+
+test('a workout an earlier restore left without sets gets them, and once only', async () => {
+	const db = heldWithoutSets();
+	const file = await nestedGymBackup();
+	const first = await restoreInto(db, ALICE, file);
+	assert.deepEqual(first.warnings, []);
+	assert.equal(first.gymWorkoutsImported, 1);
+	assert.deepEqual(db.setsOf(WORKOUT).map((s) => s.weight_kg), [100, 105]);
+
+	const again = await restoreInto(db, ALICE, file);
+	assert.equal(again.gymWorkoutsImported, 0);
+	assert.equal(db.setsOf(WORKOUT).length, 2);
+});
+
+test('sets listed out of order in the file go back in their own order', async () => {
+	// Nested in each workout, and in a file of their own.
+	for (const separate of [false, true]) {
+		const db = heldWithoutSets();
+		const sets = [
+			{ id: 's2', workout_id: WORKOUT, set_index: 1, exercise_name: 'Bench', weight_kg: 60 },
+			{ id: 's1', workout_id: WORKOUT, set_index: 0, exercise_name: 'Squat', weight_kg: 100 }
+		];
+		const file = separate ? await nestedGymBackup({ sets: undefined }, sets) : await nestedGymBackup({ sets });
+		await restoreInto(db, ALICE, file);
+		assert.deepEqual(
+			db.setsOf(WORKOUT).sort((a, b) => Number(a.set_index) - Number(b.set_index)).map((s) => s.exercise_name),
+			['Squat', 'Bench']
+		);
+	}
+});
+
+test('sets the runner took away since the backup stay away', async () => {
+	const db = heldWithoutSets(LATER);
+	const res = await restoreInto(db, ALICE, await nestedGymBackup());
+	assert.equal(res.gymWorkoutsImported, 0);
+	assert.equal(db.sets.size, 0);
+});
+
+test('a workout with any set keeps just what it has', async () => {
+	const db = heldWithoutSets();
+	db.sets.set('mine', { id: 'mine', workout_id: WORKOUT, weight_kg: 60 });
+	const res = await restoreInto(db, ALICE, await nestedGymBackup());
+	assert.equal(res.gymWorkoutsImported, 0);
+	assert.deepEqual([...db.sets.keys()], ['mine']);
+});
+
+test('a backup with fewer sets than it counts fills nothing', async () => {
+	const db = heldWithoutSets();
+	await restoreInto(db, ALICE, await nestedGymBackup({ set_count: 3 }));
+	assert.equal(db.sets.size, 0);
+});
+
+test('a workout changed while the restore ran is left alone', async () => {
+	const db = heldWithoutSets();
+	db.beforeFill = () => void (db.gym.get(WORKOUT)!.last_modified_at = LATER);
+	const res = await restoreInto(db, ALICE, await nestedGymBackup());
+	assert.equal(res.gymWorkoutsImported, 0);
+	assert.equal(db.sets.size, 0);
 });

@@ -119,8 +119,8 @@ void main() {
         'sync_state': 'synced',
         'last_modified_at': '2026-06-05T07:00:00Z',
       };
-      expect(await gym.restoreFromBackup([record]), 0, reason: id);
-      expect(await food.restoreFromBackup([record]), 0, reason: id);
+      expect(await gym.restoreFromBackup([record], mark: gym.accountMark()), 0, reason: id);
+      expect(await food.restoreFromBackup([record], mark: food.accountMark()), 0, reason: id);
     }
     expect(gym.workouts, isEmpty);
     expect(food.rows, isEmpty);

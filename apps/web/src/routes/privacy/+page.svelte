@@ -3,7 +3,7 @@
 	import { normaliseSiteUrl } from '#lib/share/share_meta.ts';
 	import { NOT_PROVIDED, OPERATOR, OPERATOR_FACTS_COMPLETE } from '#lib/legal/operator.ts';
 
-	const lastUpdated = '2026-12-26';
+	const lastUpdated = '2026-12-27';
 
 	let { data } = $props();
 </script>
@@ -210,6 +210,7 @@
 			<tr><td>Serving a share page to a visitor without an account, and keeping it secure (request logs)</td><td>Legitimate interest — Art 6(1)(f) GDPR</td></tr>
 			<tr><td>Loading map tiles and the 3D course preview on a share page for a visitor without an account</td><td>Consent — Art 6(1)(a) GDPR, given by the "Load map" or "Load preview" tap for that view</td></tr>
 			<tr><td>Paid event registration, fundraising donations, Pro subscription billing</td><td>Contract — Art 6(1)(b) GDPR</td></tr>
+			<tr><td>Keeping a short record of a payment after an account is deleted, so that we can return money that is owed (section 7)</td><td>Legitimate interest — Art 6(1)(f) GDPR</td></tr>
 			<tr><td>Counting which of our social accounts and links bring new members (where you first arrived from when you signed up)</td><td>Legitimate interest — Art 6(1)(f) GDPR</td></tr>
 			<tr><td>Marketing email (only if opted in)</td><td>Consent</td></tr>
 			<tr><td>Error monitoring, abuse prevention, moderation of reported content, and keeping evidence of reported abuse for user safety and to establish or defend legal claims</td><td>Legitimate interest — Art 6(1)(f) GDPR</td></tr>
@@ -339,10 +340,13 @@
 		</li>
 		<li>
 			<strong>Stripe Connect</strong> (marketplace — distinct from the subscription billing above)
-			— paid event registration and fundraiser donations. Your email, payment, and any display
-			name or message you add are sent to a Checkout Session tied to the event host's or
-			fundraiser owner's <em>own</em> connected Stripe account, so that recipient — not Threkir —
-			becomes a custodian of that contact data.
+			— paid event registration and fundraiser donations. Threkir takes the payment through its own
+			Stripe account, and Stripe passes the event host's or fundraiser owner's share to theirs. You
+			give Stripe your email address and payment details on its checkout page. We send Stripe the
+			amount, what the payment is for, and IDs for the registration, or for the donation and its
+			fundraiser; for a registration, also the event's ID, its date and your account ID. We do not send it the display name or message
+			you add to a donation. Stripe keeps its records of the payment under its own legal
+			obligations, also after you delete your account.
 		</li>
 		<li>
 			<strong>Email delivery</strong> (Resend or AWS SES — provider selection pending) —
@@ -694,6 +698,9 @@
 		<li><strong>Notifications</strong>: 90 days from creation.</li>
 		<li><strong>Push tokens (FCM / APNs)</strong>: 60 days of inactivity.</li>
 		<li><strong>Payout account link (event hosts / fundraiser owners)</strong>: until account deletion, at which point we also close the connected Stripe account (Stripe retains transaction records under its own legal obligations).</li>
+		<li data-testid="kept-payment-record"><strong>A payment for an event, or a donation, after its record is deleted with an account</strong> (yours, or that of the person who ran the club or the fundraiser): 180 days from the deletion, or from the refund if the payment had already been refunded in full. For a registration that was not refunded, we keep it until the end of the day after the date you paid for (UTC), if that is later. A refund made later starts the 180 days again. If money is owed back, or there is a problem with the payment that a person has to sort out, we keep the record until that is done and for 180 days afterwards. We keep Stripe's ID for the payment; the ID of the deleted registration or donation; the amount and currency; why we hold the record and its status, such as whether money is owed back; the dates it was recorded, last changed and refunded; and, for each refund that failed, its Stripe ID, date and amount. For a registration, we also keep the event's ID and the date you paid for, for as long as we keep the record or until the event is deleted. The host is told how many refunds are still owed for that date, and never whose they are. If a person sorted out a problem with the payment, we also keep what kind of problem it was, the date and a short note of what was done, and delete them with the record. The record does not hold your name, email address or account, but Stripe's own records can link the payment to you. We keep it so that we can refund you if the host calls off a date you paid for, and return your money if a bank sends a refund back.</li>
+		<li data-testid="unmatched-payment-record"><strong>A second payment for a registration that was already paid for, or a payment we could not match to a registration or donation</strong>, whether or not you delete your account: until it is refunded, or a person has sorted it out, and for 180 days afterwards. We keep Stripe's ID for the payment; the ID of the registration or donation it was made for; the amount and currency; why we hold the record and its status; the dates it was recorded, last changed and refunded; for each refund that failed, its Stripe ID, date and amount; and, if a person sorted out a problem, what kind of problem it was, the date and a short note of what was done. For a second payment, we also keep the event's ID and the date of the registration, for as long as we keep the record or until the event is deleted. The host is told how many second payments are still owed for that date, and never whose they are. The record does not hold your name, email address or account, but the registration, while it exists, and Stripe's own records can link the payment to you. We keep it so that we can refund you, and return your money if a bank sends the refund back.</li>
+		<li data-testid="erased-donor-donation"><strong>A donation you made while signed in, after you delete your account</strong>: it stays in the fundraiser's total until the fundraiser is deleted. We remove your name, your message and the link to your account, and it shows as an anonymous donation. We keep the amount, currency, platform fee, status and dates, whether you gave anonymously, Stripe's IDs for the payment, and any refunds. A donation made without signing in is not linked to an account, so email us to have its name or message removed.</li>
 		<li><strong>Background-job records</strong>: 30 days after completion.</li>
 		<li><strong>Rate-limit counters</strong>: 24 hours from the window start.</li>
 		<li><strong>Sentry events</strong>: 90 days (Sentry's default).</li>

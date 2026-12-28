@@ -35,6 +35,7 @@ const order = (over: Partial<PendingOrderRow> = {}): PendingOrderRow => ({
   amount_cents: 5000,
   currency: 'usd',
   platform_fee_cents: 125,
+  refund_policy: 'full_until_24h',
   ...over,
 });
 

@@ -86,6 +86,9 @@ enum PushTargetKind {
 
   /// Recently deleted (web `/settings/account/deleted`).
   recentlyDeleted,
+
+  /// Safety contacts (web `/settings/safety`).
+  safetyContacts,
 }
 
 /// A resolved push target: a [kind] plus the entity id when the kind carries
@@ -201,6 +204,9 @@ PushTarget pushTargetFromUrl(String? url) {
     case 'settings':
       if (id == 'account' && segments.length == 3 && segments[2] == 'deleted') {
         return const PushTarget(PushTargetKind.recentlyDeleted);
+      }
+      if (id == 'safety' && segments.length == 2) {
+        return const PushTarget(PushTargetKind.safetyContacts);
       }
       // Download my data is the other push destination, at
       // `/settings/account/data`, or `/settings/account` in a mail sent

@@ -27,6 +27,9 @@ export interface GymWorkoutCopy {
 	sets: readonly MergeSet[];
 }
 
+/** A save as it was sent, with the id it carried (decisions § 3533). */
+export type GymSaveSent = GymWorkoutCopy & { saveId?: string | null };
+
 export interface GymMerge {
 	copy: GymWorkoutCopy;
 	keptBoth: boolean;
@@ -144,6 +147,7 @@ export function mergeGymSets(
 	const theirs = align(base, server);
 	const out: MergeSet[] = [];
 	let keptBoth = false;
+	const like = (gaps: MergeSet[][], s: MergeSet) => gaps.flat().filter((x) => sameGymSet(x, s)).length;
 
 	const addNew = (gap: number) => {
 		const start = out.length;
@@ -182,7 +186,11 @@ export function mergeGymSets(
 		}
 		if (!here || !there) {
 			const left = here ?? there;
-			if (!left || (sameGymSet(was, left) && spare[here ? 'mine' : 'theirs']-- <= 0)) return;
+			if (!left) {
+				keptBoth ||= like(theirs.added, was) > like(mine.added, was);
+				return;
+			}
+			if (sameGymSet(was, left) && spare[here ? 'mine' : 'theirs']-- <= 0) return;
 			out.push(left);
 			keptBoth = true;
 		} else if (sameGymSet(was, here)) out.push(spelled(was, here, there, there));
@@ -217,6 +225,23 @@ function mergeSet(was: MergeSet, here: MergeSet, there: MergeSet): MergeSet | nu
 	return out;
 }
 
+const GAP = '\n\n';
+
+/** `text` with `now` in place of `was`, where that is one of its paragraphs or several in a row. */
+function noteWith(text: string, was: string, now: string): string | null {
+	const at = `${GAP}${text}${GAP}`.indexOf(`${GAP}${was}${GAP}`);
+	return at < 0 ? null : (text.slice(0, at) + now + text.slice(at + was.length)).trim();
+}
+
+/** Two rewritings of one note, the account's text first when both have to stay. */
+function mergeNotes(was: string, here: string, there: string): { notes: string; keptBoth: boolean } {
+	const one = was ? (noteWith(there, was, here) ?? noteWith(here, was, there)) : null;
+	if (one !== null) return { notes: one, keptBoth: false };
+	if (!here || (there && noteWith(there, here, '') !== null)) return { notes: there, keptBoth: true };
+	if (!there || noteWith(here, there, '') !== null) return { notes: here, keptBoth: true };
+	return { notes: there + GAP + here, keptBoth: true };
+}
+
 export function mergeGymWorkout(
 	base: GymWorkoutCopy | null,
 	local: GymWorkoutCopy,
@@ -227,12 +252,33 @@ export function mergeGymWorkout(
 	const from = base ?? server;
 	const pick = <K extends (typeof COLUMNS)[number]>(f: K): GymWorkoutCopy['row'][K] =>
 		sameValue(from.row[f], local.row[f]) ? server.row[f] : local.row[f];
+	const clash = (f: 'title' | 'duration_s' | 'notes') =>
+		!sameValue(local.row[f], server.row[f]) &&
+		(base
+			? !sameValue(base.row[f], local.row[f]) && !sameValue(base.row[f], server.row[f])
+			: local.row[f] !== null && server.row[f] !== null);
+	let title = pick('title');
+	let notes = pick('notes');
+	let said = false;
+	if (clash('title')) {
+		title = local.row.title ?? server.row.title;
+		said = true;
+	}
+	if (clash('notes')) {
+		const both = mergeNotes(base?.row.notes ?? '', local.row.notes ?? '', server.row.notes ?? '');
+		notes = both.notes || null;
+		said ||= both.keptBoth;
+	}
 	const was = from.row.metadata ?? {};
 	const here = local.row.metadata ?? {};
 	const there = server.row.metadata ?? {};
 	let bag: JsonObject = { ...there };
 	let duration = pick('duration_s');
 	const open = hasSessionDraft;
+	if (clash('duration_s') && !open(was) && !open(here) && !open(there)) {
+		duration = local.row.duration_s ?? server.row.duration_s;
+		said = true;
+	}
 	if (!open(there) && (open(here) || open(was))) duration = server.row.duration_s;
 	else {
 		for (const k of new Set([...Object.keys(was), ...Object.keys(here)])) {
@@ -246,17 +292,19 @@ export function mergeGymWorkout(
 	return {
 		copy: {
 			row: {
-				title: pick('title'),
+				title,
 				duration_s: duration,
-				notes: pick('notes'),
+				notes,
 				is_public: pick('is_public'),
 				metadata: bag,
 			},
 			sets: merged.sets,
 		},
-		keptBoth: base
-			? merged.keptBoth
-			: merged.sets.length > server.sets.length && merged.sets.length > local.sets.length,
+		keptBoth:
+			said ||
+			(base
+				? merged.keptBoth
+				: merged.sets.length > server.sets.length && merged.sets.length > local.sets.length),
 	};
 }
 
@@ -267,9 +315,13 @@ export function takesFromGymSets(base: readonly MergeSet[], next: readonly Merge
 
 export function sentGymBase(
 	from: GymWorkoutCopy,
-	sent: readonly GymWorkoutCopy[],
+	unanswered: readonly GymSaveSent[],
 	held: GymWorkoutCopy,
+	landed: readonly string[] | null = null,
 ): { base: GymWorkoutCopy; unsure: boolean } {
+	const stored = unanswered.find((c) => c.saveId && landed?.includes(c.saveId));
+	if (stored) return { base: stored, unsure: false };
+	const sent = landed ? unanswered.filter((c) => !c.saveId) : unanswered;
 	const last = sent.at(-1);
 	if (!last) return { base: from, unsure: false };
 	if (identicalGymWorkout(last, held)) return { base: last, unsure: false };

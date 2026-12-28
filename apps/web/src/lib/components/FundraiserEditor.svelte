@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { charLimit } from '#lib/util/char_limit.svelte.ts';
 	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
@@ -118,7 +119,7 @@
 				type="text"
 				bind:value={title}
 				required
-				maxlength="120"
+				{@attach charLimit(120, () => title)}
 				data-testid="fundraiser-title"
 				aria-describedby="fundraiser-title-hint"
 			/>
@@ -133,7 +134,7 @@
 				type="text"
 				bind:value={charityName}
 				required
-				maxlength="120"
+				{@attach charLimit(120, () => charityName)}
 				data-testid="fundraiser-charity"
 				aria-describedby="fundraiser-charity-hint"
 			/>
@@ -173,14 +174,14 @@
 
 	<label>
 		<span>{m('fundraiser.story')}</span>
-		<textarea bind:value={story} rows="4" maxlength="2000"></textarea>
+		<textarea bind:value={story} rows="4" {@attach charLimit(2000, () => story)}></textarea>
 	</label>
 
 	<div class="actions">
 		<button type="button" class="btn btn-secondary" onclick={() => oncancel?.()}>
 			{m('fundraiser.cancel')}
 		</button>
-		<button type="submit" class="btn btn-primary" disabled={!canSave || saving} data-testid="fundraiser-save">
+		<button type="submit" class="btn btn-primary" aria-disabled={!canSave || saving} data-testid="fundraiser-save">
 			{m('fundraiser.save')}
 		</button>
 	</div>

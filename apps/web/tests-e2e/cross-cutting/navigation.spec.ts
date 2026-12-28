@@ -1,5 +1,6 @@
 import { expect, test } from '../fixtures/test';
 
+import { setStorageOnLoad } from '../fixtures/helpers';
 import { USER_A } from '../fixtures/users';
 
 /**
@@ -86,5 +87,30 @@ test.describe('/runs run list', () => {
 			page.getByTestId('run-surface-header').getByRole('heading', { level: 1, name: 'Training' })
 		).toBeVisible();
 		await expect(page.getByLabel('Source')).toBeVisible({ timeout: 10_000 });
+	});
+});
+
+test.describe('sidebar links without their visible labels', () => {
+	test.use({ storageState: USER_A.storageStatePath });
+
+	const names = async (page: import('@playwright/test').Page) => {
+		const nav = page.locator('nav.sidebar');
+		for (const name of ['Dashboard', 'History', 'Social', 'Messages']) {
+			await expect(nav.getByRole('link', { name })).toHaveCount(1);
+		}
+		const label = (await nav.locator('.nav-label').first().boundingBox())!;
+		expect(label.width).toBe(0);
+	};
+
+	test('each link has a name on a phone-width screen', async ({ page }) => {
+		await page.setViewportSize({ width: 390, height: 844 });
+		await page.goto('/challenges');
+		await names(page);
+	});
+
+	test('each link has a name when the sidebar is collapsed', async ({ page }) => {
+		await setStorageOnLoad(page, { local: { sidebar_collapsed: '1' } });
+		await page.goto('/challenges');
+		await names(page);
 	});
 });

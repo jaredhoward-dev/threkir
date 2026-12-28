@@ -256,6 +256,38 @@ test.describe('/settings/integrations — connected-state UI (planted rows)', ()
 		await expect(page.locator('.toast-success')).toHaveCount(0);
 	});
 
+	test('a sync says which runs are in Recently deleted, apart from the ones already here', async ({
+		page,
+		mockRoute
+	}) => {
+		await plantIntegration({ provider: 'strava', lastSyncAt: '2026-05-10T08:00:00Z' });
+
+		await mockRoute(page, '**/functions/v1/strava-import**', async (route) => {
+			await route.fulfill({
+				status: 200,
+				contentType: 'application/json',
+				body: JSON.stringify({
+					imported: 1,
+					skipped: 5,
+					skipped_deleted: 2,
+					failed: 0,
+					rate_limited: false,
+					complete: true,
+				}),
+			});
+		});
+
+		await page.goto('/settings/integrations');
+		const stravaCard = page.locator('.integration-card', { hasText: 'Strava' });
+		await expect(stravaCard).toHaveClass(/connected/, { timeout: 10_000 });
+		await stravaCard.getByRole('button', { name: 'Sync now' }).click();
+
+		await expect(page.locator('.toast-success')).toContainText('1 new, 3 already present', { timeout: 5_000 });
+		const note = stravaCard.getByTestId('runs-in-trash');
+		await expect(note).toContainText('2 runs were not added, because you deleted them.');
+		await expect(note.getByRole('link')).toHaveAttribute('href', '/settings/account/deleted');
+	});
+
 	test('a widened lookback is what the sync asks the function for', async ({ page, mockRoute }) => {
 		// Neither client could ask for more than 90 days, so a truncation left
 		// long enough for the missed activities to age out of that window had no

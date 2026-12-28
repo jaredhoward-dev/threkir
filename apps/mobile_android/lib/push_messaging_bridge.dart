@@ -118,6 +118,12 @@ class PushMessagingBridge {
   @visibleForTesting
   String? get currentToken => _currentToken;
 
+  /// A registration was wanted and has not been made: no connection, or no
+  /// token yet. Tried again on the next reconnect.
+  bool _unregistered = false;
+
+  void Function()? _stopHearingDeletions;
+
   void attach() {
     instance = this;
     // Gate the whole bridge on Firebase being usable — a build without the
@@ -133,6 +139,15 @@ class PushMessagingBridge {
     _openedSub?.cancel();
     _foregroundSub?.cancel();
     _reconnectSub?.cancel();
+    _stopHearingDeletions?.call();
+
+    // The token the background task deleted may be the one just registered
+    // here, and the platform does not say so.
+    _stopHearingDeletions = PushTokenDebt.onBackgroundDeletion(() {
+      _inTurn(() async {
+        if (_api.userId != null) await _register();
+      });
+    });
 
     // Re-register on platform token rotation.
     _refreshSub = _messaging.onTokenRefresh.listen((token) {
@@ -222,6 +237,8 @@ class PushMessagingBridge {
     _foregroundSub = null;
     _reconnectSub?.cancel();
     _reconnectSub = null;
+    _stopHearingDeletions?.call();
+    _stopHearingDeletions = null;
   }
 
   /// One at a time: a registration never overtakes the deletion of the token
@@ -249,6 +266,7 @@ class PushMessagingBridge {
   /// account's token is still to be deleted nothing is registered: it would
   /// hand that token to this account and leave the other's messages coming.
   Future<void> _register([String? offered]) async {
+    _unregistered = true;
     final owed = await PushTokenDebt.owed();
     if (owed && !await PushTokenDebt.settle(_messaging.deleteToken)) return;
     final token = owed || offered == null
@@ -274,17 +292,19 @@ class PushMessagingBridge {
           )
           .timeout(_callTimeout);
       _currentToken = token;
+      _unregistered = false;
     } catch (e) {
       debugPrint('PushMessagingBridge: registerDeviceToken failed: $e');
     }
   }
 
   /// Delete the last account's token if that is still owed, and register the
-  /// one who has signed in since.
+  /// one who has signed in since, or whose registration failed.
   Future<void> _retryOwed() => _inTurn(() async {
-        if (!await PushTokenDebt.owed()) return;
+        final owed = await PushTokenDebt.owed();
+        if (!owed && !_unregistered) return;
         if (_api.userId != null) return _register();
-        await PushTokenDebt.settle(_messaging.deleteToken);
+        if (owed) await PushTokenDebt.settle(_messaging.deleteToken);
       });
 
   @visibleForTesting
@@ -296,6 +316,7 @@ class PushMessagingBridge {
       await noted;
       final token = _currentToken;
       _currentToken = null;
+      _unregistered = false;
       await PushTokenDebt.settle(_messaging.deleteToken);
       if (token == null) return;
       // Needs a session, which is usually over by now; the worker drops a row

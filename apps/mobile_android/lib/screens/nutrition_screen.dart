@@ -323,8 +323,8 @@ class _NutritionScreenState extends State<NutritionScreen>
       ..dispose();
     widget.store.removeListener(_onStoreChange);
     widget.settingsSync?.removeListener(_onSettingsChange);
-    _templateStore.removeListener(_onStoreChange);
-    _recipeStore.removeListener(_onStoreChange);
+    _templateStore.dispose();
+    _recipeStore.dispose();
     changeRequestsAnswered.removeListener(_rereadSaved);
     super.dispose();
   }
@@ -675,19 +675,20 @@ class _NutritionScreenState extends State<NutritionScreen>
   }
 
   /// Whether the account signed in now is still the one here at this call.
-  /// The store's wipe count catches a sign-out and back in between.
+  /// The store's mark catches a sign-out and back in between.
   bool Function() _accountCheck() {
     final api = widget.api;
     final store = widget.store;
     final account = api?.userId;
-    final wipes = store.wipes;
-    return () => api?.userId == account && store.wipes == wipes;
+    final mark = store.accountMark();
+    return () => api?.userId == account && mark.stands;
   }
 
   Future<void> _logFood() => _openLogSheet(null);
 
   Future<void> _openLogSheet(String? slot) async {
     final day = _viewDate;
+    final mark = widget.store.accountMark();
     final sameAccount = _accountCheck();
     if (!await _foodConsent() || !mounted || !sameAccount()) return;
     final saved = await showNutritionLogSheet(
@@ -700,6 +701,7 @@ class _NutritionScreenState extends State<NutritionScreen>
         foods: widget.store,
         templates: _templateStore,
         recipes: _recipeStore,
+        mark: mark,
         l10n: AppLocalizations.of(context),
       ),
     );
@@ -713,6 +715,7 @@ class _NutritionScreenState extends State<NutritionScreen>
   /// removes only that entry, and only for the account that logged it.
   Future<void> _addUsual(FoodEntry food, String slot) async {
     final day = _viewDate;
+    final mark = widget.store.accountMark();
     final sameAccount = _accountCheck();
     if (!await _foodConsent() || !mounted || !sameAccount()) return;
     final l10n = AppLocalizations.of(context);
@@ -723,6 +726,7 @@ class _NutritionScreenState extends State<NutritionScreen>
     try {
       final added = await store.logAgain(
         food,
+        mark: mark,
         startedAt: entryTimestampFor(day, DateTime.now()),
         mealSlot: slot,
       );

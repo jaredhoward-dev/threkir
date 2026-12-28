@@ -5,6 +5,7 @@
 	// of it or the lines they keep ticked, or declines with an optional note;
 	// the athlete can withdraw it or apply it themselves. Every write is an RPC
 	// that re-checks the caller and the change.
+	import { charLimit, refuseTooLong } from '#lib/util/char_limit.svelte.ts';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 	import {
 		applyPlanChangeMyself,
@@ -12,7 +13,6 @@
 		withdrawPlanChange,
 		type PlanChangeRequest,
 	} from '#lib/core/data.ts';
-	import { activeFormatLocale } from '#lib/format/time.ts';
 	import { fmtKm } from '#lib/format/units.svelte.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { handsFocus } from '#lib/util/focus_handoff.ts';
@@ -20,11 +20,15 @@
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import {
 		parsePlanChangeStatus,
+		planChangeRaceLines,
 		type PlanChangeLines,
 		type PlanChangeWorkoutState,
 	} from '#lib/training/plan_change.ts';
-	import { parseISO, todayISO } from '#lib/training/training.ts';
+	import { planAppChangeLineTexts, planDayLabel } from '#lib/training/plan_app_change_text.ts';
+	import { todayISO } from '#lib/training/training.ts';
 	import { workoutKindLabel } from '#lib/training/workout_labels.ts';
+
+	const PLAN_CHANGE_NOTE_MAX = 500;
 
 	interface Props {
 		request: PlanChangeRequest;
@@ -46,7 +50,8 @@
 	let statusEl = $state<HTMLElement>();
 
 	const totalLines = $derived(lines.workouts.length + lines.weeks.length);
-	const keptLines = $derived(totalLines - excluded.size);
+	const race = $derived(planChangeRaceLines(request.race));
+	const canApprove = $derived(race ? race.unreadable === 0 : totalLines > excluded.size);
 
 	function statusLabel(): string {
 		switch (status) {
@@ -65,14 +70,6 @@
 		}
 	}
 
-	function dayLabel(iso: string): string {
-		return parseISO(iso).toLocaleDateString(activeFormatLocale(), {
-			weekday: 'short',
-			day: 'numeric',
-			month: 'short',
-		});
-	}
-
 	function describe(s: PlanChangeWorkoutState): string {
 		const size =
 			s.distanceM != null && s.distanceM > 0
@@ -80,7 +77,7 @@
 				: s.durationS != null && s.durationS > 0
 					? ` · ${m('planChange.minutes', { n: Math.round(s.durationS / 60) })}`
 					: '';
-		return `${dayLabel(s.scheduledDate)} · ${workoutKindLabel(s.kind)}${size}`;
+		return `${planDayLabel(s.scheduledDate)} · ${workoutKindLabel(s.kind)}${size}`;
 	}
 
 	function toggle(id: string, keep: boolean): void {
@@ -98,27 +95,33 @@
 			showToast(done);
 			await onchanged();
 		} catch (e) {
-			showToast(m('planChange.failed', { error: errorCopy(e, m, 'plan change request') }), 'error');
+			const stale = race !== null && (e as { code?: unknown } | null)?.code === '55000';
+			showToast(
+				stale ? m('planChange.planChangedSince') : m('planChange.failed', { error: errorCopy(e, m, 'plan change request') }),
+				'error',
+			);
 		} finally {
 			busy = false;
 		}
 	}
 
 	async function approve(): Promise<void> {
+		if (refuseTooLong([note, PLAN_CHANGE_NOTE_MAX])) return;
 		if (busy) return;
 		const partial = excluded.size > 0;
 		const workoutIds = partial ? lines.workouts.map((l) => l.workoutId).filter((id) => !excluded.has(id)) : null;
 		const weekIds = partial ? lines.weeks.map((l) => l.weekId).filter((id) => !excluded.has(id)) : null;
 		await run(
-			() => decidePlanChange(request.id, true, todayISO(), workoutIds, weekIds, note.trim() || null),
+			() => decidePlanChange(request.id, true, todayISO(), workoutIds, weekIds, note.trim() || null, race !== null),
 			m('planChange.approvedToast'),
 		);
 	}
 
 	async function decline(): Promise<void> {
+		if (refuseTooLong([note, PLAN_CHANGE_NOTE_MAX])) return;
 		if (busy) return;
 		await run(
-			() => decidePlanChange(request.id, false, todayISO(), null, null, note.trim() || null),
+			() => decidePlanChange(request.id, false, todayISO(), null, null, note.trim() || null, false),
 			m('planChange.declinedToast'),
 		);
 	}
@@ -148,6 +151,9 @@
 	<p class="status" bind:this={statusEl} data-testid="plan-change-status">{statusLabel()}</p>
 
 	<ul class="diff">
+		{#each race ? planAppChangeLineTexts(race) : [] as text, i (i)}
+			<li data-testid="plan-change-race">{text}</li>
+		{/each}
 		{#each lines.workouts as l (l.workoutId)}
 			<li>
 				{#if isCoach && pending}
@@ -185,7 +191,7 @@
 			</li>
 		{/each}
 	</ul>
-	{#if lines.unreadable > 0}
+	{#if lines.unreadable > 0 || (race && race.unreadable > 0)}
 		<p class="note">{m('planChange.unreadable')}</p>
 	{/if}
 	{#if request.coach_note}
@@ -198,7 +204,7 @@
 			<textarea
 				bind:value={note}
 				rows="2"
-				maxlength="500"
+				{@attach charLimit(PLAN_CHANGE_NOTE_MAX, () => note)}
 				placeholder={m('planChange.notePlaceholder')}
 				readonly={busy}
 				data-testid="plan-change-note-input"
@@ -212,7 +218,7 @@
 				type="button"
 				class="btn btn-primary btn-sm"
 				onclick={handsFocus(approve, () => statusEl)}
-				disabled={keptLines === 0}
+				disabled={!canApprove}
 				aria-disabled={busy}
 				aria-busy={busy}
 				data-testid="plan-change-approve"

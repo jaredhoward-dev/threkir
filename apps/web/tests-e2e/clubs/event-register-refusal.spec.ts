@@ -92,6 +92,7 @@ test.describe('paid registration — what a refusal tells the buyer', () => {
 		page: import('@playwright/test').Page,
 		status: number,
 		code: string,
+		onAsk: (eventId: string, body: { shown?: unknown }) => Promise<void> = async () => {},
 	): Promise<void> {
 		const title = `e2e-refusal ${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 		const id = await insertEvent({
@@ -106,7 +107,8 @@ test.describe('paid registration — what a refusal tells the buyer', () => {
 		created.push(id);
 		cleanups.push(await priceEvent(USER_A.id, id));
 
-		await mockRoute(page, '**/functions/v1/events-checkout', async (route) => {
+		await mockRoute(page, '**/functions/v1/events-checkout', async (route, request) => {
+			await onAsk(id, request.postDataJSON());
 			await route.fulfill({
 				status,
 				contentType: 'application/json',
@@ -159,6 +161,62 @@ test.describe('paid registration — what a refusal tells the buyer', () => {
 		await expect(toast(page).filter({ hasText: /non-2xx|Edge Function|try again/ })).toHaveCount(
 			0,
 		);
+	});
+
+	test('terms the host changed under an open page are drawn before the buyer can press again', async ({
+		page,
+		mockRoute
+	}) => {
+		const shown: unknown[] = [];
+		await pricedEventRefusing(mockRoute, page, 409, 'checkout_changed', async (id, body) => {
+			shown.push(body.shown);
+			if (shown.length > 1) return;
+			const { error } = await getAdminClient()
+				.from('event_pricing')
+				.update({ refund_policy: 'no_refund', price_cents: 2500 })
+				.eq('event_id', id);
+			if (error) throw new Error(`reprice failed: ${error.message}`);
+		});
+		await expect(page.getByText(/Something changed while this page was open/)).toBeVisible({
+			timeout: 10_000,
+		});
+		await expect(page.getByTestId('register-refund-policy')).toHaveText('No refund on cancellation');
+		const cta = page.getByTestId('register-cta');
+		await expect(cta).toContainText('25');
+		await expect(cta).toHaveAttribute('aria-disabled', 'false');
+		await cta.click();
+		await expect.poll(() => shown).toEqual([
+			{ price_cents: 2200, currency: 'usd', refund_policy: 'full_until_24h' },
+			{ price_cents: 2500, currency: 'usd', refund_policy: 'no_refund' },
+		]);
+	});
+
+	test('a price taken off under an open page offers the free place, not a host who cannot take payment', async ({
+		page,
+		mockRoute
+	}) => {
+		let refused = false;
+		let answer = () => {};
+		const held = new Promise<void>((resolve) => (answer = resolve));
+		await mockRoute(page, '**/rest/v1/event_pricing*', async (route) => {
+			if (refused) await held;
+			await route.fallback();
+		});
+		await pricedEventRefusing(mockRoute, page, 404, 'event_not_priced', async (id) => {
+			refused = true;
+			const { error } = await getAdminClient().from('event_pricing').delete().eq('event_id', id);
+			if (error) throw new Error(`taking the price off failed: ${error.message}`);
+		});
+		const cta = page.getByTestId('register-cta');
+		await expect(cta).toHaveText('Loading event…', { timeout: 10_000 });
+		await expect(cta).toHaveAttribute('aria-disabled', 'true');
+		answer();
+		await expect(page.getByText("This date doesn't have a price any more, so there's nothing to pay.")).toBeVisible({
+			timeout: 10_000,
+		});
+		await expect(page.getByTestId('register-box')).toHaveCount(0);
+		await expect(page.locator('.rsvp-tri')).toBeVisible();
+		await expect(page.getByText(/host can't take payments/i)).toHaveCount(0);
 	});
 
 	test('an unrecognised failure falls back to the generic retry copy, never the internal string', async ({

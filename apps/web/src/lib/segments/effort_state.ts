@@ -19,7 +19,8 @@ export type EffortStanding =
 			labelKey: 'segmentEfforts.stateExcluded' | 'segmentEfforts.stateUnderReview';
 			reason: string | null;
 	  }
-	| { kind: 'unclaimed'; labelKey: 'courseClaim.notOnBoard' };
+	| { kind: 'unclaimed'; labelKey: 'courseClaim.notOnBoard' }
+	| { kind: 'unknown'; labelKey: 'segmentEfforts.rankUnknown' };
 
 const HELD_KEY = {
 	excluded: 'segmentEfforts.stateExcluded',
@@ -31,9 +32,9 @@ const HELD_KEY = {
  * (`excluded` / `under_review`), with the trimmed reason or null, else its
  * rank. An `unclaimed` time (a park course the run did not choose, decisions
  * § 3095) is on no board until its runner adds it, so it says that and never
- * a rank the RPC cannot give. A state this build does not know keeps the rank (which the RPC does
- * not answer for a non-`ok` effort, so it reads as unknown) rather than
- * guessing a label, as the park course card leaves one out.
+ * a rank the RPC cannot give. A state this build does not know says the rank
+ * is unavailable, whatever rank arrives with it (decisions § 3498); a row
+ * that carries no state at all is a board's, and keeps its rank.
  */
 export function effortStanding(
 	effort: { state?: string | null; state_reason?: string | null },
@@ -45,6 +46,9 @@ export function effortStanding(
 		return { kind: 'held', labelKey: HELD_KEY[state], reason: reason === '' ? null : reason };
 	}
 	if (state === 'unclaimed') return { kind: 'unclaimed', labelKey: 'courseClaim.notOnBoard' };
+	if (state != null && parseSegmentEffortState(state) !== 'ok') {
+		return { kind: 'unknown', labelKey: 'segmentEfforts.rankUnknown' };
+	}
 	return { kind: 'rank', rank };
 }
 

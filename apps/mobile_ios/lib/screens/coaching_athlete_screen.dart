@@ -28,6 +28,7 @@ import '../training.dart';
 import '../training_labels.dart';
 import '../hr_prescription_gate.dart';
 import '../training_service.dart' show TrainingService, currentOrUpcomingPlan;
+import '../widgets/error_state.dart';
 import '../widgets/run_track_preview.dart';
 import '../widgets/top_banner.dart';
 import '../widgets/workout_edit_sheet.dart';
@@ -87,6 +88,11 @@ class _CoachingAthleteScreenState extends State<CoachingAthleteScreen> {
   DateTime _startDate = DateTime.now();
   bool _assigning = false;
 
+  /// Until one load has landed there is nothing to say about the athlete, so
+  /// a failure stands in place of the cards (decisions § 3442).
+  bool _loaded = false;
+  Object? _loadError;
+
   @override
   void initState() {
     super.initState();
@@ -109,13 +115,18 @@ class _CoachingAthleteScreenState extends State<CoachingAthleteScreen> {
         _myPlans = results[2] as List<TrainingPlanRow>;
         _showMaps = results[3] as bool;
         _loading = false;
+        _loaded = true;
         // Start the picker clear of the plans the athlete already holds, so
         // the default is a date the server will accept.
         _startDate = _firstFreeStart();
       });
     } catch (e) {
       if (!mounted) return;
-      setState(() => _loading = false);
+      setState(() {
+        _loading = false;
+        _loadError = e;
+      });
+      if (!_loaded) return;
       showTopBanner(
           context,
           AppLocalizations.of(context).coachingAthleteLoadError(
@@ -267,9 +278,18 @@ class _CoachingAthleteScreenState extends State<CoachingAthleteScreen> {
                 children: [
                   _header(l10n),
                   const SizedBox(height: 16),
-                  _planCard(l10n),
-                  const SizedBox(height: 16),
-                  _runsCard(l10n),
+                  if (!_loaded)
+                    AppErrorState.inline(
+                      key: const Key('coaching-athlete-error'),
+                      message: l10n.coachingAthleteLoadError(
+                          friendlyError(l10n, _loadError!)),
+                      onRetry: _load,
+                    )
+                  else ...[
+                    _planCard(l10n),
+                    const SizedBox(height: 16),
+                    _runsCard(l10n),
+                  ],
                 ],
               ),
             ),

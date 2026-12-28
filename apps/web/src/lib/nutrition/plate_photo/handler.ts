@@ -22,6 +22,7 @@
 //   - apps/web/src/routes/api/coach/plate-photo/+server.ts (dev)
 //   - apps/web/lambda/coach/src/index.ts routes /plate-photo (prod)
 
+import { clampChars } from '../../util/char_limit.ts';
 import Anthropic from '@anthropic-ai/sdk';
 import { createClient } from '@supabase/supabase-js';
 
@@ -113,7 +114,7 @@ function parseInput(raw: unknown): ParsedInput | { error: string } {
 	if (!prepared.ok) return { error: `invalid image: ${prepared.reason}` };
 	const note =
 		typeof o.note === 'string'
-			? o.note.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, MAX_PLATE_NOTE_CHARS)
+			? clampChars(o.note.replace(/[\u0000-\u001f\u007f]/g, ' ').trim(), MAX_PLATE_NOTE_CHARS)
 			: '';
 	return { image: { mediaType: prepared.mediaType, base64: prepared.base64 }, note };
 }

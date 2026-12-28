@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:geolocator/geolocator.dart';
 
 import '../lib/geocoding.dart';
 import '../lib/l10n/gen/app_localizations.dart';
@@ -70,12 +71,30 @@ const _raleigh = GeocodedPlace(
 );
 
 Widget _app(RaceService service,
-        {Future<PlaceLookup> Function(String)? placeLookup}) =>
+        {Future<PlaceLookup> Function(String)? placeLookup,
+        Future<Position> Function()? locate}) =>
     MaterialApp(
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
-      home: RacesScreen(service: service, placeLookup: placeLookup),
+      home: RacesScreen(
+        service: service,
+        placeLookup: placeLookup,
+        locate: locate ?? () async => throw StateError('no fix'),
+      ),
     );
+
+final _here = Position(
+  latitude: 37.5,
+  longitude: -77.4,
+  timestamp: DateTime(2026, 12, 27),
+  accuracy: 10,
+  altitude: 0,
+  altitudeAccuracy: 0,
+  heading: 0,
+  headingAccuracy: 0,
+  speed: 0,
+  speedAccuracy: 0,
+);
 
 /// A fixed pump past the sheet's entrance rather than pumpAndSettle, which
 /// never settles while the loading skeleton shimmers.
@@ -212,6 +231,124 @@ void main() {
       expect(find.text('Near Raleigh'), findsOneWidget);
       expect(find.text('Near Richmond'), findsNothing);
       expect(service.lastNear, same(_raleigh));
+    });
+  });
+
+  group('Near me', () {
+    const nearMe = Key('races-near-me');
+    ChoiceChip chip(WidgetTester tester, Key key) =>
+        tester.widget<ChoiceChip>(find.byKey(key));
+
+    void narrow(WidgetTester tester) {
+      tester.view
+        ..physicalSize = const Size(320, 640)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+    }
+
+    Future<void> tapNearMe(WidgetTester tester) async {
+      await tester.tap(find.byKey(nearMe));
+      await tester.pump();
+      await tester.pump();
+    }
+
+    testWidgets('narrows the races to the position, with the server\'s radius, '
+        'and its chip turns it off', (tester) async {
+      narrow(tester);
+      final service = _FakeRaceService();
+      await tester.pumpWidget(_app(service, locate: () async => _here));
+      await tester.pump();
+      await _openFilters(tester);
+      expect(chip(tester, const Key('races-near-anywhere')).selected, isTrue);
+      expect(service.lastNear, isNull);
+
+      await tapNearMe(tester);
+      expect(tester.takeException(), isNull);
+      expect(service.lastNear?.lat, 37.5);
+      expect(service.lastNear?.lng, -77.4);
+      expect(service.lastNear?.radiusM, isNull);
+      expect(chip(tester, nearMe).selected, isTrue);
+      expect(chip(tester, const Key('races-near-anywhere')).selected, isFalse);
+
+      await _closeFilters(tester);
+      expect(find.widgetWithText(InputChip, 'Near me'), findsOneWidget);
+      await tester.tap(find.byTooltip('Remove filter: Near me'));
+      await tester.pump();
+      await tester.pump();
+      expect(service.lastNear, isNull);
+      expect(find.widgetWithText(InputChip, 'Near me'), findsNothing);
+    });
+
+    for (final (name, error, reason) in <(String, Object, String)>[
+      (
+        'a refusal',
+        const PermissionDeniedException('denied'),
+        'Location is off for this app',
+      ),
+      ('no fix in time', TimeoutException('fix'), 'No position yet'),
+    ]) {
+      testWidgets('$name says why and narrows nothing',
+          (tester) async {
+        narrow(tester);
+        final service = _FakeRaceService();
+        await tester
+            .pumpWidget(_app(service, locate: () async => throw error));
+        await tester.pump();
+        await _openFilters(tester);
+        await tapNearMe(tester);
+
+        expect(tester.takeException(), isNull);
+        expect(find.textContaining(reason), findsOneWidget);
+        expect(
+            find.byKey(Key(error is PermissionDeniedException
+                ? 'locate-open-settings'
+                : 'locate-try-again')),
+            findsOneWidget);
+        expect(service.lastNear, isNull);
+        expect(chip(tester, nearMe).selected, isFalse);
+        expect(chip(tester, nearMe).onSelected, isNotNull,
+            reason: 'it can be tried again');
+      });
+    }
+
+    testWidgets('a refusal keeps the place already found', (tester) async {
+      final service = _FakeRaceService();
+      await tester.pumpWidget(_app(service,
+          placeLookup: (_) async => const PlaceLookup.found(_richmond),
+          locate: () async => throw const PermissionDeniedException('denied')));
+      await tester.pump();
+      await _openFilters(tester);
+      await _typePlace(tester, 'Richmond');
+      await tapNearMe(tester);
+      expect(service.lastNear, same(_richmond));
+      expect(find.text('Near Richmond'), findsOneWidget);
+    });
+
+    testWidgets('one position at a time, and one that answers after a place '
+        'was typed changes nothing', (tester) async {
+      final service = _FakeRaceService();
+      var asked = 0;
+      final fix = Completer<Position>();
+      await tester.pumpWidget(_app(service,
+          placeLookup: (_) async => const PlaceLookup.found(_richmond),
+          locate: () {
+            asked++;
+            return fix.future;
+          }));
+      await tester.pump();
+      await _openFilters(tester);
+      await tapNearMe(tester);
+      expect(chip(tester, nearMe).onSelected, isNull);
+      await tapNearMe(tester);
+      expect(asked, 1);
+
+      await _typePlace(tester, 'Richmond');
+      fix.complete(_here);
+      await tester.pump();
+      await tester.pump();
+      expect(service.lastNear, same(_richmond));
+      expect(find.text('Near Richmond'), findsOneWidget);
+      expect(chip(tester, nearMe).onSelected, isNotNull);
     });
   });
 

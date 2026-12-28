@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { charLimit } from '#lib/util/char_limit.svelte.ts';
 	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { onMount } from 'svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
@@ -20,7 +21,7 @@
 		fetchEventCheckpoints,
 		fetchMarkedDnfs,
 		fetchOrganiserCrossings,
-		readRaceSession,
+		fetchRaceSession,
 		upsertCheckpointCrossing,
 		markCheckpointDnf,
 		type EventCheckpoint,
@@ -102,7 +103,7 @@
 					return null;
 				}),
 				fetchEventCheckpoints(eventId),
-				instanceStart ? readRaceSession(eventId, instanceStart) : Promise.resolve(null)
+				instanceStart ? fetchRaceSession(eventId, instanceStart) : Promise.resolve(null)
 			]);
 			// The organiser RPC throws 42501 for non-organisers.
 			const [crossed, dnfs] = await Promise.all([
@@ -412,7 +413,7 @@
 			</label>
 			<label>
 				{m('checkpoint.medicalNoteLabel')}
-				<textarea bind:value={wNote} rows="2" maxlength="500"></textarea>
+				<textarea bind:value={wNote} rows="2" {@attach charLimit(500, () => wNote)}></textarea>
 			</label>
 			<label class="toggle-row consent">
 				<input type="checkbox" bind:checked={wConsent} data-testid="weigh-in-consent" />
@@ -420,7 +421,7 @@
 			</label>
 			<div class="form-actions">
 				<button type="button" class="btn btn-secondary" onclick={() => (weighTarget = null)}>{m('checkpoint.cancel')}</button>
-				<button type="submit" class="btn btn-primary" disabled={busy !== null || !wConsent}>{m('checkpoint.recordWeighIn')}</button>
+				<button type="submit" class="btn btn-primary" aria-disabled={busy !== null || !wConsent}>{m('checkpoint.recordWeighIn')}</button>
 			</div>
 		</form>
 	</Modal>

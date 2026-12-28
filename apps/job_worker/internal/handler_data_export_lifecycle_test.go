@@ -227,6 +227,58 @@ func TestDataExport_ARebuildThatFailsAgainIsNotAnnouncedTwice(t *testing.T) {
 	}
 }
 
+// The status endpoint shows the newest request only, so a closed row its owner
+// has replaced ends with nothing written, whatever became of the newer one.
+func TestDataExport_AClosedRowItsOwnerHasReplacedIsNotRebuilt(t *testing.T) {
+	for _, old := range []struct{ status, code string }{{"failed", "build_failed"}, {"ready", ""}} {
+		for _, newer := range []string{"queued", "running", "ready", "failed", "expired"} {
+			t.Run(old.status+" under "+newer, func(t *testing.T) {
+				row := &ExportJobRow{ID: "exp-1", UserID: "user-A", Format: "backup",
+					Status: old.status, ErrorCode: old.code, CreatedAt: "2026-12-27T09:00:00Z"}
+				be := exportRowBackend(row)
+				be.exportJobs["exp-2"] = &ExportJobRow{ID: "exp-2", UserID: "user-A", Format: "backup",
+					Status: newer, CreatedAt: "2026-12-27T09:05:00Z"}
+				b := &recordingExportBuilder{art: ExportArtifact{ObjectPath: "user-A/exports/x.zip", Complete: true}}
+				if err := exportWorker(be, b).handleDataExport(context.Background(), exportJobFor("exp-1", "user-A", "backup", 2)); err != nil {
+					t.Fatal(err)
+				}
+				if b.calls() != 0 || len(be.exportRunningMarks) != 0 || len(be.exportFinishes) != 0 || len(be.exportAnnounced) != 0 {
+					t.Errorf("builds=%d stamps=%v outcomes=%v announced=%v, want none",
+						b.calls(), be.exportRunningMarks, be.exportFinishes, be.exportAnnounced)
+				}
+				if row.Status != old.status || row.ErrorCode != old.code {
+					t.Errorf("row=%s/%q, want it left as it was", row.Status, row.ErrorCode)
+				}
+			})
+		}
+	}
+}
+
+func TestDataExport_AFailedRowIsRebuiltPastOlderAndOtherPeoplesRequests(t *testing.T) {
+	be := exportRowBackend(&ExportJobRow{ID: "exp-1", UserID: "user-A", Format: "backup",
+		Status: "failed", ErrorCode: "build_failed", CreatedAt: "2026-12-27T09:00:00Z"})
+	be.exportJobs["exp-0"] = &ExportJobRow{ID: "exp-0", UserID: "user-A", Status: "ready", CreatedAt: "2026-12-20T09:00:00Z"}
+	be.exportJobs["exp-9"] = &ExportJobRow{ID: "exp-9", UserID: "user-B", Status: "ready", CreatedAt: "2026-12-27T09:30:00Z"}
+	b := &recordingExportBuilder{art: ExportArtifact{ObjectPath: "user-A/exports/x.zip", Complete: true}}
+	if err := exportWorker(be, b).handleDataExport(context.Background(), exportJobFor("exp-1", "user-A", "backup", 2)); err != nil {
+		t.Fatal(err)
+	}
+	if b.calls() != 1 || be.exportJobs["exp-1"].Status != "ready" {
+		t.Errorf("builds=%d row=%s, want it rebuilt", b.calls(), be.exportJobs["exp-1"].Status)
+	}
+}
+
+func TestDataExport_AnUnreadNewestRequestIsRetriedNotRebuilt(t *testing.T) {
+	be := exportRowBackend(&ExportJobRow{ID: "exp-1", UserID: "user-A", Format: "backup",
+		Status: "failed", ErrorCode: "build_failed"})
+	be.latestExportJobErr = &HTTPError{StatusCode: 503}
+	b := &recordingExportBuilder{}
+	err := exportWorker(be, b).handleDataExport(context.Background(), exportJobFor("exp-1", "user-A", "backup", 1))
+	if err == nil || !isTransient(err) || b.calls() != 0 {
+		t.Errorf("err=%v builds=%d, want a retry and no build", err, b.calls())
+	}
+}
+
 func TestDataExport_AnExpiredRowIsDroppedWithoutBuilding(t *testing.T) {
 	// The retention sweep already collected the artifact's window. There
 	// is nothing to deliver and nobody waiting.

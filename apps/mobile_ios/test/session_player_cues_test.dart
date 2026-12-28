@@ -18,6 +18,7 @@ import '../lib/local_gym_store.dart';
 import '../lib/preferences.dart';
 import '../lib/run_haptics_bridge.dart';
 import '../lib/screens/session_detail_screen.dart';
+import 'hold_key.dart';
 
 class _NoOpWakelock extends WakelockPlusPlatformInterface {
   bool _on = false;
@@ -632,4 +633,105 @@ void main() {
     shows('Go');
     await player.seconds(5);
   });
+
+  SessionPlanItemRow step(int i, String kind) => SessionPlanItemRow(
+        id: 'i$i',
+        planId: 'p1',
+        position: i,
+        movementName: kind == 'rest' ? '' : 'Move $i',
+        kind: kind,
+        durationS: kind == 'reps' ? null : 5,
+        reps: kind == 'reps' ? 8 : null,
+        perSide: false,
+        repeats: 1,
+        sideOrder: 'alternate',
+      );
+
+  bool holdsFocus(String key) => find
+      .descendant(
+          of: find.byKey(Key(key)),
+          matching: find.byWidgetPredicate((w) =>
+              w is Focus && (w.focusNode?.hasPrimaryFocus ?? false)))
+      .evaluate()
+      .isNotEmpty;
+
+  testWidgets('Skip into a rest hands keyboard focus to End rest '
+      '(decisions § 3485)', (tester) async {
+    final player = _Player(tester, gym);
+    await player.open(
+        items: [step(0, 'reps'), step(1, 'rest'), step(2, 'reps')]);
+    await player.jump(1);
+    await focusButton(tester, find.text('Skip'));
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    await tester.pump();
+    expect(find.byKey(const Key('session-skip')), findsNothing);
+    expect(holdsFocus('session-done'), isTrue,
+        reason: '${FocusManager.instance.primaryFocus}');
+  });
+
+  testWidgets('the main button keeps keyboard focus when Start turns into '
+      'Done (decisions § 3485)', (tester) async {
+    final player = _Player(tester, gym);
+    await player.open(wait: true, items: [step(0, 'hold'), step(1, 'reps')]);
+    await focusButton(
+        tester,
+        find.descendant(
+            of: find.byKey(const Key('session-start-step')),
+            matching: find.byType(Text)));
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    await tester.pump();
+    expect(find.byKey(const Key('session-start-step')), findsNothing);
+    expect(holdsFocus('session-done'), isTrue,
+        reason: '${FocusManager.instance.primaryFocus}');
+  });
+
+  testWidgets('Pause going away with its step hands keyboard focus to the '
+      'main button (decisions § 3485)', (tester) async {
+    final player = _Player(tester, gym);
+    await player.open(items: [step(0, 'hold'), step(1, 'reps')]);
+    await player.seconds(4);
+    await focusButton(tester, find.text('Pause'));
+    await player.seconds(8);
+    expect(find.text('Pause'), findsNothing);
+    expect(holdsFocus('session-done'), isTrue,
+        reason: '${FocusManager.instance.primaryFocus}');
+  });
+
+  for (final button in ['Skip', 'Finish move']) {
+    testWidgets('a held Enter on $button moves one step (decisions § 3466)',
+        (tester) async {
+      SessionPlanItemRow reps(int i, String name) => SessionPlanItemRow(
+            id: 'i$i',
+            planId: 'p1',
+            position: i,
+            movementName: name,
+            kind: 'reps',
+            reps: 8,
+            perSide: false,
+            repeats: 1,
+            sideOrder: 'alternate',
+          );
+      final player = _Player(tester, gym);
+      await player.open(items: [
+        for (final (i, name) in ['Squat', 'Lunge', 'Bridge', 'Plank'].indexed)
+          reps(i, name),
+      ]);
+      String current() => player.spoken
+          .lastWhere((s) => RegExp('^(Squat|Lunge|Bridge|Plank)').hasMatch(s));
+      expect(current(), startsWith('Squat'));
+
+      await player.jump(1);
+      await focusButton(tester, find.text(button));
+      await holdKey(tester, LogicalKeyboardKey.enter,
+          between: () => player.jump(1));
+      expect(current(), startsWith('Lunge'));
+
+      await player.jump(1);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      expect(current(), startsWith('Bridge'));
+    });
+  }
 }

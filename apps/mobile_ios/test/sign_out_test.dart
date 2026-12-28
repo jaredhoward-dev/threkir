@@ -12,6 +12,7 @@ import '../lib/widgets/undo_bar.dart';
 /// never holds the sign-out hostage.
 void main() {
   tearDown(debugResetUndo);
+  tearDown(liveShareEnders.clear);
 
   test('the cap is five seconds, matching web', () {
     expect(kSignOutSettleTimeout, const Duration(seconds: 5));
@@ -43,6 +44,45 @@ void main() {
     expect(order, ['commit', 'signOut']);
     expect(restored, 0);
     expect(undoQueue.hasPending(), isFalse);
+  });
+
+  test('a live share is ended while the session still works', () async {
+    final order = <String>[];
+    liveShareEnders.add(() async => order.add('share'));
+    await signOutAfterSettling(
+      settlePending: () async {},
+      signOut: () async => order.add('signOut'),
+    );
+    expect(order, ['share', 'signOut']);
+  });
+
+  test('a live share that cannot be ended does not stop the sign-out',
+      () async {
+    var signedOut = false;
+    liveShareEnders.add(() => throw StateError('offline'));
+    await signOutAfterSettling(
+      settlePending: () async {},
+      signOut: () async => signedOut = true,
+    );
+    expect(signedOut, isTrue);
+  });
+
+  testWidgets('a stalled live share holds the sign-out for at most three '
+      'seconds', (tester) async {
+    expect(kSignOutShareTimeout, const Duration(seconds: 3));
+    final stalled = Completer<void>();
+    var signedOut = false;
+    liveShareEnders.addAll([() => stalled.future, () => Completer<void>().future]);
+    unawaited(signOutAfterSettling(
+      settlePending: () async {},
+      signOut: () async => signedOut = true,
+    ));
+    await tester.pump(kSignOutShareTimeout - const Duration(milliseconds: 1));
+    expect(signedOut, isFalse);
+    await tester.pump(const Duration(milliseconds: 1));
+    expect(signedOut, isTrue);
+    stalled.complete();
+    await tester.pump(kSignOutShareTimeout);
   });
 
   test('a settle that throws is logged and the sign-out still runs',

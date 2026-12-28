@@ -18,7 +18,7 @@ Each guide is a markdown / MDsvex file committed in the repo, loaded by a build-
 | `/learn/<slug>` | `routes/learn/[slug]/+page.{svelte,ts}` — a single article (mdsvex body) | `true` + `entries()` over guide slugs |
 | `/learn/category/<id>` | `routes/learn/category/[category]/+page.{svelte,ts}` — guides in one category | `true` + `entries()` over `CATEGORIES` |
 
-`/learn` is **shell-less + anon** in `routes/+layout.svelte` (a marketing surface, never wrapped in the app sidebar — the `path.startsWith('/learn')` prefix in `isShellless`, which `isAnonAllowed` is a superset of).
+`/learn` is **shell-less + anon** in `lib/core/public_paths.ts` (a marketing surface, never wrapped in the app sidebar — the `path.startsWith('/learn')` prefix in `isShellless`, which `isAnonAllowed` is a superset of).
 
 All three learn routes open on a **full-bleed brand band** — the landing hero's ramp, stopped early, so an index page gets a strip rather than a hero — and the header sits transparent over it exactly as it does over the landing hero. Before that, clicking Learn went from a magenta hero under a transparent bar to a WHITE header bar over a cream body, and Learn read as a different site. The band is `LearnPage`'s `banner` prop plus a `.learn-band` wrapper in the page; everything inside it sits on a fixed dark canvas, so its inks are literals rather than theme tokens (they would be dark-on-dark in light mode) and both stops are measured in `gradient_foreground_guard.test.ts`.
 

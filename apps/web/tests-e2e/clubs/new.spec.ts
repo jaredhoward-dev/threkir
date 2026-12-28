@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../fixtures/test';
 
+import { countLookups, geocoderFindsNothing, geocoderIsDown } from '../fixtures/geocoder';
 import { getAdminClient, resetRateLimit } from '../fixtures/local-supabase';
 import { USER_A } from '../fixtures/users';
 import { readRow } from '../fixtures/db-read';
@@ -60,7 +61,8 @@ async function captureCreatedSlugAndId(page: Page): Promise<{
 test.describe('/clubs/new', () => {
 	test.use({ storageState: USER_A.storageStatePath });
 
-	test.beforeEach(async () => {
+	test.beforeEach(async ({ page }) => {
+		await geocoderFindsNothing(page);
 		// 5 clubs/hour cap (migration 20260907_001) accumulates across
 		// the 7 club-creating tests in this file even though afterEach
 		// deletes the rows. Reset USER_A's bucket so each test starts
@@ -340,6 +342,45 @@ test.describe('/clubs/new', () => {
 		await expect(page.getByText('Failed to create club')).toHaveCount(0);
 		// The plant is undone in test.afterEach, not here: a timeout in this
 		// body skips a `finally` and leaves the counter at the cap.
+	});
+
+	test('a club created during a place lookup outage asks first, then saves off the map', async ({
+		page
+	}) => {
+		const admin = getAdminClient();
+		const name = uniqueName('e2e-outage');
+		await geocoderIsDown(page);
+		const tried = countLookups(page);
+
+		await page.goto('/clubs/new');
+		await page.getByRole('textbox', { name: 'Name', exact: true }).fill(name);
+		const location = page.getByRole('textbox', { name: /^Location/ });
+		await location.fill('Sydney, AU');
+		await page.getByRole('button', { name: 'Create club' }).click();
+
+		const notice = page.getByTestId('club-place-outage');
+		await expect(notice).toContainText("couldn't be looked up on the map", { timeout: 10_000 });
+		await expect(page).toHaveURL(/\/clubs\/new$/);
+		expect(tried()).toBe(1);
+
+		await page.getByTestId('club-place-retry').click();
+		await expect.poll(tried).toBe(2);
+		await expect(page.getByTestId('club-place-retry')).toBeFocused();
+
+		await location.fill('Sydney, Australia');
+		await expect(notice).toHaveCount(0);
+		await page.getByRole('button', { name: 'Create club' }).click();
+		await page.getByTestId('club-place-skip').click();
+
+		const { id } = await captureCreatedSlugAndId(page);
+		const row = await readRow(
+			'clubs by id',
+			admin.from('clubs').select('name, location_label, location_point').eq('id', id).single()
+		);
+		expect(row.name).toBe(name);
+		expect(row.location_label).toBe('Sydney, Australia');
+		expect(row.location_point).toBeNull();
+		expect(tried(), 'creating it anyway does not look the place up again').toBe(3);
 	});
 
 	test('Cancel button returns to /social?tab=clubs without planting a row', async ({

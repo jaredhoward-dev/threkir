@@ -16,6 +16,7 @@ class _FakeServer extends http.BaseClient {
   final List<http.Request> runWrites = [];
   final List<String> uploads = [];
   final List<Map<String, dynamic>> identityRows = [];
+  String? identitySelect;
 
   /// What `get_my_profile` answers for health-data consent.
   String? consentAt = '2026-01-01T00:00:00Z';
@@ -32,7 +33,18 @@ class _FakeServer extends http.BaseClient {
   final List<String> removals = [];
 
   /// The run row a heart-rate series is attached to; null when there is none.
-  Map<String, dynamic>? seriesRow = {'hr_series_url': null};
+  Map<String, dynamic>? seriesRow = {'hr_series_url': null, 'track_url': null};
+
+  /// The map a download answers with, or null when Storage refuses it.
+  List<Waypoint>? storedMap;
+
+  /// What a refused download says instead of a plain refusal, with the HTTP
+  /// status it comes with, and the files the folder's list has.
+  ({int status, Map<String, String> body})? mapAnswer;
+  List<String> files = ['web-2.json.gz'];
+
+  /// The map the run names by the time it is asked again.
+  String? namedMap = 'user-1/phone-2.json.gz';
 
   /// The run row whose owed photos are recorded, and the runs owed some.
   Map<String, dynamic>? metadataRow;
@@ -60,11 +72,21 @@ class _FakeServer extends http.BaseClient {
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     final path = request.url.path;
     await during?.call(request);
+    if (path.endsWith('/rpc/save_imported_runs')) {
+      return _json(const {'code': 'PGRST202', 'message': 'no such function'}, 404, request);
+    }
     final select = request.url.queryParameters['select'];
     if (path.endsWith('/rest/v1/runs') &&
         request.method == 'GET' &&
         select == 'metadata,updated_at') {
       return _json([?metadataRow], 200, request);
+    }
+    if (path.endsWith('/rest/v1/runs') &&
+        request.method == 'GET' &&
+        select == 'track_url') {
+      return _json([
+        {'track_url': namedMap},
+      ], 200, request);
     }
     if (path.endsWith('/rest/v1/runs') &&
         request.method == 'GET' &&
@@ -108,9 +130,22 @@ class _FakeServer extends http.BaseClient {
       removals.add((request as http.Request).body);
       return _json(const <Object>[], 200, request);
     }
+    if (path.contains('/storage/') && request.method == 'GET') {
+      if (mapAnswer case final answer?) {
+        return _json(answer.body, answer.status, request);
+      }
+      final map = storedMap;
+      if (map == null) {
+        return _json({'statusCode': '403', 'error': 'x', 'message': 'x'}, 400,
+            request);
+      }
+      return http.StreamedResponse(
+          Stream.value(ApiClient.encodeTrackBlob(map)), 200,
+          headers: {'content-type': 'application/gzip'}, request: request);
+    }
     if (path.contains('/object/list/')) {
       return _json([
-        {'name': 'web-2.json.gz', 'updated_at': trackStoredAt},
+        for (final name in files) {'name': name, 'updated_at': trackStoredAt},
       ], 200, request);
     }
     if (path.contains('/storage/')) {
@@ -139,12 +174,14 @@ class _FakeServer extends http.BaseClient {
     }
     if (path.endsWith('/rest/v1/runs') &&
         request.method == 'GET' &&
-        request.url.queryParameters['select'] == 'hr_series_url') {
+        request.url.queryParameters['select'] == 'hr_series_url,track_url') {
       return _json([?seriesRow], 200, request);
     }
     if (path.endsWith('/rest/v1/runs') &&
         request.method == 'GET' &&
-        request.url.queryParameters['select'] == 'track_url') {
+        request.url.queryParameters['select'] ==
+            'track_url,fastest_5k_s,fastest_10k_s,'
+                'fastest_half_marathon_s,fastest_marathon_s') {
       return _json([?trackRow], 200, request);
     }
     if (path.endsWith('/rest/v1/runs') &&
@@ -160,6 +197,7 @@ class _FakeServer extends http.BaseClient {
     }
     if (path.endsWith('/rest/v1/runs') && request.method == 'GET') {
       if (request.url.queryParameters['select']!.contains('distance_m')) {
+        identitySelect = request.url.queryParameters['select'];
         return _json(
             request.url.queryParameters.containsKey('or')
                 ? const <Object>[]
@@ -330,6 +368,45 @@ void main() {
       expect(write.url.queryParameters['track_url'], 'is.null');
       expect(jsonDecode(write.body),
           {'track_url': 'user-1/web-2.json.gz', 'fastest_5k_s': 1500});
+    });
+
+    test('keeps the bests the run has and gives it only the ones it lacks',
+        () async {
+      fake.linked = [
+        {'id': 'web-2'},
+      ];
+      fake.trackRow = {
+        'track_url': null,
+        'fastest_5k_s': 1400,
+        'fastest_10k_s': null,
+      };
+      final both = Run(
+        id: from.id,
+        startedAt: from.startedAt,
+        duration: from.duration,
+        distanceMetres: from.distanceMetres,
+        track: from.track,
+        source: from.source,
+        externalId: from.externalId,
+        metadata: const {'fastest_5k_s': 1500, 'fastest_10k_s': 3100},
+      );
+      expect(await api.attachImportedTrack(runId: 'web-2', from: both),
+          TrackAttach.stored);
+      expect(jsonDecode(fake.runWrites.single.body),
+          {'track_url': 'user-1/web-2.json.gz', 'fastest_10k_s': 3100});
+    });
+
+    test('says when other people can see the run it gave a map to', () async {
+      for (final (public, followers, expected) in [
+        (false, false, TrackAttach.stored),
+        (true, false, TrackAttach.storedAndShown),
+        (false, true, TrackAttach.storedAndShown),
+      ]) {
+        fake.linked = [
+          {'is_public': public, 'followers_only': followers},
+        ];
+        expect(await attach(), expected);
+      }
     });
 
     test('leaves a run that has a map, or that is not there, alone', () async {
@@ -547,6 +624,78 @@ void main() {
       expect(fake.runWrites, isEmpty);
     });
 
+    test('opens the map of a run that has one before adding a series to it',
+        () async {
+      Waypoint at(double lat, [int? bpm]) => Waypoint(lat: lat, lng: 1, bpm: bpm);
+      fake.seriesRow = {
+        'hr_series_url': null,
+        'track_url': 'user-1/phone-2.json.gz',
+      };
+      fake.storedMap = [at(1), at(1.1, 140)];
+      expect(await attach(), HrSeriesAttach.alreadyThere);
+      expect(fake.uploads, isEmpty);
+      expect(fake.runWrites, isEmpty);
+
+      fake.storedMap = [at(1), at(1.1)];
+      expect(await attach(), HrSeriesAttach.stored);
+      expect(fake.uploads.single, endsWith('/runs/user-1/phone-2.hr.json.gz'));
+    });
+
+    test('a map that cannot be read sends nothing and is not a refusal',
+        () async {
+      fake.seriesRow = {
+        'hr_series_url': null,
+        'track_url': 'user-1/phone-2.json.gz',
+      };
+      Object? thrown;
+      try {
+        await attach();
+      } catch (e) {
+        thrown = e;
+      }
+      expect(thrown, isStateError);
+      expect(ApiClient.hrSeriesRefusal(thrown!), isNull);
+      expect(fake.uploads, isEmpty);
+      expect(fake.runWrites, isEmpty);
+    });
+
+    test('a map whose file is gone holds nothing back, and is not written over '
+        '(decisions § 3523)', () async {
+      const missing = {
+        'statusCode': '404',
+        'error': 'not_found',
+        'message': 'Object not found',
+      };
+      const own = 'user-1/phone-2.json.gz';
+      fake
+        ..seriesRow = {'hr_series_url': null, 'track_url': own}
+        ..mapAnswer = (status: 400, body: missing);
+      expect(await attach(), HrSeriesAttach.stored);
+      expect(fake.uploads.single, endsWith('/runs/user-1/phone-2.hr.json.gz'));
+      expect(jsonDecode(fake.runWrites.single.body),
+          {'hr_series_url': 'user-1/phone-2.hr.json.gz'});
+
+      fake
+        ..uploads.clear()
+        ..runWrites.clear();
+      for (final (status, body, named, url, files) in [
+        (400, {...missing, 'message': 'Bucket not found'}, own, own, ['x']),
+        (500, {'message': 'Object not found'}, own, own, ['x']),
+        (400, missing, own, own, ['phone-2.json.gz']),
+        (400, missing, null, own, ['x']),
+        (400, missing, 'user-2/x.json.gz', 'user-2/x.json.gz', ['x']),
+      ]) {
+        fake
+          ..mapAnswer = (status: status, body: body)
+          ..files = files
+          ..namedMap = named
+          ..seriesRow = {'hr_series_url': null, 'track_url': url};
+        await expectLater(attach(), throwsStateError, reason: '$body $files');
+      }
+      expect(fake.uploads, isEmpty);
+      expect(fake.runWrites, isEmpty);
+    });
+
     test('sends nothing without consent', () async {
       fake.consentAt = null;
       expect(await attach(), HrSeriesAttach.noConsent);
@@ -588,7 +737,9 @@ void main() {
         () async {
       fake.seriesRow = null;
       fake.during = (request) async {
-        if (request.url.queryParameters['select'] != 'hr_series_url') return;
+        if (request.url.queryParameters['select'] != 'hr_series_url,track_url') {
+          return;
+        }
         fake.during = null;
         await client.auth.setInitialSession(_session('user-2'));
       };
@@ -686,12 +837,15 @@ void main() {
       'id': 'a',
       'started_at': '2026-04-09T07:00:00+00:00',
       'distance_m': 5000,
+      'duration_s': 1800,
       'external_id': 'strava:1',
     });
     final got = (await api.fetchOwnedRunIdentities()).single;
     expect(got.externalId, 'strava:1');
     expect(got.startedAt, DateTime.utc(2026, 4, 9, 7));
     expect(got.distanceMetres, 5000);
+    expect(got.duration, const Duration(minutes: 30));
+    expect(fake.identitySelect, contains('duration_s'));
   });
 
   test('an impossible start time is refused, not rolled over to a real day',

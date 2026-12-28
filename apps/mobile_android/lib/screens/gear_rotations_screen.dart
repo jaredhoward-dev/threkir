@@ -17,6 +17,7 @@ import '../auth_error.dart';
 import '../gear_rotation_pick.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../local_gear_store.dart';
+import '../widgets/char_limit_counter.dart';
 import '../widgets/error_state.dart';
 import '../widgets/stale_refresh_banner.dart';
 import '../widgets/top_banner.dart';
@@ -217,8 +218,8 @@ class _GearRotationsScreenState extends State<GearRotationsScreen> {
     try {
       await widget.api
           .setDefaultGear(gear['id'] as String, gear['kind'] as String);
-      final fresh = await widget.api.fetchMyGearWithDistance();
-      await widget.gearStore.replaceFromServer(fresh);
+      await widget.gearStore.refreshWith(widget.api.fetchMyGearWithDistance,
+          widget.gearStore.replaceFromServer);
     } catch (e) {
       debugPrint('gear make current failed: $e');
       if (mounted) {
@@ -242,9 +243,12 @@ class _GearRotationsScreenState extends State<GearRotationsScreen> {
         content: TextField(
           controller: controller,
           autofocus: true,
-          maxLength: 60,
+          buildCounter: charLimitCounter(controller, 60),
           decoration: InputDecoration(labelText: l10n.gearRotationName),
-          onSubmitted: (v) => Navigator.pop(context, v.trim()),
+          onSubmitted: (v) {
+            if (refuseTooLong(context, [controller])) return;
+            Navigator.pop(context, v.trim());
+          },
         ),
         actions: [
           TextButton(
@@ -252,7 +256,10 @@ class _GearRotationsScreenState extends State<GearRotationsScreen> {
             child: Text(l10n.gearCancel),
           ),
           FilledButton(
-            onPressed: () => Navigator.pop(context, controller.text.trim()),
+            onPressed: () {
+              if (refuseTooLong(context, [controller])) return;
+              Navigator.pop(context, controller.text.trim());
+            },
             child: Text(l10n.gearRotationCreate),
           ),
         ],

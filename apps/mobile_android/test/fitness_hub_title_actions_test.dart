@@ -23,6 +23,7 @@ import '../lib/local_run_store.dart';
 import '../lib/preferences.dart';
 import '../lib/screens/fitness_hub_screen.dart';
 import '../lib/training_service.dart';
+import 'app_font.dart';
 
 const _sync = Key('runs-sync-slot');
 const _help = Key('help-how-this-works');
@@ -71,6 +72,7 @@ void main() {
     Size size = const Size(412, 915),
     double textScale = 1,
     ThemeData? theme,
+    Locale? locale,
     List<Run> synced = const [],
     List<Run> unsynced = const [],
     bool lift = false,
@@ -122,6 +124,7 @@ void main() {
     });
     await tester.pumpWidget(MaterialApp(
       theme: theme ?? AppTheme.light,
+      locale: locale,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       builder: (context, child) => MediaQuery(
@@ -300,22 +303,6 @@ void main() {
     expect(back[_sync], runs[_sync]);
   });
 
-  testWidgets('at 320 dp and twice the text size the longer title still has '
-      'room beside both buttons', (tester) async {
-    await pumpHub(tester,
-        size: const Size(320, 640),
-        textScale: 2,
-        unsynced: [run('r1')],
-        storedPrefs: const {});
-    final rects = expectTitleRow(tester, 'Runs', const [_sync, _menu],
-        width: 320, titleText: 'Training');
-    final name = tester.getRect(title('Training'));
-    expect(name.right, lessThanOrEqualTo(rects[_sync]!.left));
-    expect(tester.renderObject<RenderParagraph>(title('Training')).didExceedMaxLines,
-        isFalse);
-    expect(tester.takeException(), isNull);
-  });
-
   testWidgets('a Runs tab with no runs has no row holding a lone date range',
       (tester) async {
     await pumpHub(tester);
@@ -341,5 +328,76 @@ void main() {
         findsOneWidget);
     expect(tester.getRect(row).top,
         greaterThanOrEqualTo(tester.getRect(find.byType(TabBar)).bottom));
+  });
+
+  // Last in the file: the app's font stays loaded once it is, and the cases
+  // above measure in the test font.
+  group('at 320 dp and twice the text size, in the app\'s font,', () {
+    setUpAll(loadAppFont);
+
+    /// The hub's name in its title row: every word whole on one line, clear
+    /// of [first], and no smaller than it is at the ordinary text size.
+    Rect expectWholeWords(WidgetTester tester, String name, Key first) {
+      final finder = title(name);
+      final text = tester.renderObject<RenderParagraph>(finder);
+      expect(text.didExceedMaxLines, isFalse, reason: name);
+      for (final word in RegExp(r'\S+').allMatches(name)) {
+        final lines = {
+          for (final box in text.getBoxesForSelection(TextSelection(
+              baseOffset: word.start, extentOffset: word.end)))
+            box.top.round(),
+        };
+        expect(lines, hasLength(1),
+            reason: '"${word[0]}" in "$name" breaks mid-word');
+      }
+      final size = text.text.style!.fontSize!;
+      expect(text.textScaler.scale(size), greaterThanOrEqualTo(size),
+          reason: name);
+      final rect = tester.getRect(finder);
+      expect(rect.right,
+          lessThanOrEqualTo(tester.getRect(find.byKey(first)).left),
+          reason: '$name runs under a button');
+      return rect;
+    }
+
+    for (final locale in AppLocalizations.supportedLocales) {
+      final l10n = lookupAppLocalizations(locale);
+
+      testWidgets('the name of a hub with neither modality stands whole '
+          'beside both buttons ($locale)', (tester) async {
+        await pumpHub(tester,
+            size: const Size(320, 640),
+            textScale: 2,
+            locale: locale,
+            unsynced: [run('r1')],
+            storedPrefs: const {});
+        expectTitleRow(tester, 'Runs', const [_sync, _menu],
+            width: 320, titleText: l10n.navTraining);
+        final onRuns = expectWholeWords(tester, l10n.navTraining, _sync);
+        await openTab(tester, FitnessTab.routes.label(l10n));
+        expectTitleRow(tester, 'Routes', const [_menu],
+            width: 320, titleText: l10n.navTraining);
+        expect(expectWholeWords(tester, l10n.navTraining, _menu), onRuns,
+            reason: 'the title changed size or place with the tab');
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('the name of a hub with both modalities stands whole '
+          'beside both buttons ($locale)', (tester) async {
+        await pumpHub(tester,
+            size: const Size(320, 640),
+            textScale: 2,
+            locale: locale,
+            lift: true,
+            unsynced: [run('r1')]);
+        final onHistory = expectWholeWords(tester, l10n.navFitness, _sync);
+        await openTab(tester, FitnessTab.races.label(l10n));
+        expectTitleRow(tester, 'Races & courses', const [_help, _menu],
+            width: 320, titleText: l10n.navFitness);
+        expect(expectWholeWords(tester, l10n.navFitness, _help), onHistory,
+            reason: 'the title changed size or place with the tab');
+        expect(tester.takeException(), isNull);
+      });
+    }
   });
 }

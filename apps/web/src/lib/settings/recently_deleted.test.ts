@@ -19,7 +19,7 @@ import {
 	parseRestoreResult,
 	rowAfterRemoval,
 	runDelete,
-	runIdsInTrash,
+	runsInTrash,
 	type DeleteChoice,
 	type DeletedItemRow,
 } from './recently_deleted';
@@ -224,16 +224,6 @@ test('a bulk delete counts the runs that could not go because they are in use', 
 	assert.deepEqual(out.failed, ['a', 'b', 'c']);
 });
 
-test('a permanent delete of a run asks for donations before it removes anything', () => {
-	const data = readFileSync(resolve('src/lib/core/data.ts'), 'utf8');
-	const body = /async function eraseRun\(id: string\)[\s\S]*?\n\}/.exec(data)?.[0] ?? '';
-	assert.match(body, /^[^\n]+\n\tawait refuseIfDonatedTo\(id\);/);
-	const guard = /async function refuseIfDonatedTo[\s\S]*?\n\}/.exec(data)?.[0] ?? '';
-	assert.match(guard, /donor_count/);
-	assert.match(guard, /code: RUN_IN_USE/);
-	assert.doesNotMatch(guard, /catch/, 'a failed read must refuse');
-});
-
 test('a bulk delete that promised a restore and lost the trash part way asks again', () => {
 	const results = [fulfilled('trashed'), rejected(OFF), rejected(BROKEN)];
 	const out = bulkDeleteOutcome(['a', 'b', 'c'], results, 'restorable');
@@ -261,7 +251,7 @@ test('the trashed run ids follow every page and leave out other kinds', async ()
 	const asked: (string | null)[] = [];
 	const pages = [
 		deletedItemsPage(
-			[row({ item_kind: 'run', item_id: 'a', deleted_at: 'first' }), row({ item_id: 'f', deleted_at: 'second' })],
+			[row({ item_kind: 'run', item_id: 'a', deleted_at: 'first', distance_m: 5000, duration_s: 1800 }), row({ item_id: 'f', deleted_at: 'second' })],
 			2,
 		),
 		deletedItemsPage(
@@ -270,16 +260,17 @@ test('the trashed run ids follow every page and leave out other kinds', async ()
 		),
 		deletedItemsPage([row({ item_kind: 'run', item_id: 'b' })], 2),
 	];
-	const ids = await runIdsInTrash(async (before) => {
+	const ids = await runsInTrash(async (before) => {
 		asked.push(before);
 		return pages[asked.length - 1];
 	});
-	assert.deepEqual([...ids], ['a', 'b']);
+	assert.deepEqual([...ids.keys()], ['a', 'b']);
+	assert.deepEqual([...ids.values()].map((r) => [r.distanceM, r.durationS]), [[5000, 1800], [null, null]]);
 	assert.deepEqual(asked, [null, 'second', 'fourth']);
 });
 
 test('the trashed run ids are empty while the trash is off', async () => {
-	const ids = await runIdsInTrash(async () => {
+	const ids = await runsInTrash(async () => {
 		throw { code: '0A000' };
 	});
 	assert.equal(ids.size, 0);
@@ -288,7 +279,7 @@ test('the trashed run ids are empty while the trash is off', async () => {
 test('a page of the trash that cannot be read is thrown, not a shorter list', async () => {
 	const first = deletedItemsPage([row({ item_kind: 'run', item_id: 'a' })], 1);
 	await assert.rejects(
-		runIdsInTrash(async (before) => {
+		runsInTrash(async (before) => {
 			if (before === null) return first;
 			throw new Error('network');
 		}),

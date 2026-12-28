@@ -7,6 +7,11 @@
 // target changes. Both clients show it as before → after lines, with "before"
 // read from the plan rows as they are now, so the card describes what an
 // approval would write rather than what the athlete's screen showed.
+//
+// A request that changes a race or the plan's goal time carries `race` instead
+// (decisions § 3543), with its own before and after.
+
+import { planAppChangeLines, type PlanAppChangeLines } from './plan_app_change.ts';
 
 export const PLAN_CHANGE_STATUSES = ['pending', 'approved', 'declined', 'withdrawn', 'overridden'] as const;
 export type PlanChangeStatus = (typeof PLAN_CHANGE_STATUSES)[number];
@@ -147,4 +152,15 @@ export function planChangeLines(
 	weekLines.sort((a, b) => a.weekIndex - b.weekIndex);
 
 	return { workouts: workoutLines, weeks: weekLines, unreadable };
+}
+
+/// What a request's `race` column changes, or null when it holds none. One this
+/// version cannot read counts as unreadable, and is then not to be approved.
+export function planChangeRaceLines(race: unknown): PlanAppChangeLines | null {
+	if (race == null) return null;
+	const r = typeof race === 'object' && !Array.isArray(race) ? (race as Record<string, unknown>) : {};
+	const read = planAppChangeLines(r.changes, r.goal);
+	const goalUnread = r.goal != null && read.goal === null;
+	const nothing = read.goal === null && read.lines.length === 0;
+	return read.unreadable === 0 && (goalUnread || nothing) ? { ...read, unreadable: 1 } : read;
 }

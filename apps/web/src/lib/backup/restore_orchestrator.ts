@@ -37,7 +37,8 @@ import { isEntityId } from '../core/entity_id';
 import { withoutHealthConsentPrefs } from '../settings/settings_write';
 import { routeLinePoints } from '../routes/route_line_points';
 import { METADATA_KEYS } from '../core/schema';
-import { isCrossProviderDuplicate, type RunIdentity } from '../integrations/garmin_dedupe';
+import { isDeletedRun, isStoredCopy, type ImportedEffort } from '../integrations/garmin_dedupe';
+import type { DeletedRun } from '../settings/recently_deleted';
 
 export interface RestoreProgress {
 	stage: 'reading' | 'profile' | 'tracks' | 'runs' | 'routes' | 'logs' | 'done';
@@ -96,6 +97,8 @@ export interface RestoreResult {
 	runsAlreadyHere: number;
 	/** Runs the runner deleted and can still restore. Not added again. */
 	runsInTrash: number;
+	/** Runs left out because their activity was deleted on Strava. Nothing here brings them back. */
+	runsGoneOnStrava: number;
 	/** The archive came from another account, so its rows got new ids. */
 	copied: boolean;
 	profileRestored: boolean;
@@ -153,17 +156,19 @@ export type RunFill = Partial<Record<RunFillColumn, string>>;
 export interface OwnedRows {
 	runIds: ReadonlySet<string>;
 	/** Runs in Recently deleted, by the id they had. */
-	trashedRunIds: ReadonlySet<string>;
+	trashedRuns: ReadonlyMap<string, DeletedRun>;
 	/** `external_id` → run id, for the per-account unique index on it. */
 	runIdByExternalId: ReadonlyMap<string, string>;
-	/** Start and distance of every run, to tell one that came by another way. */
-	runIdentities: readonly RunIdentity[];
+	/** Start, distance and duration of every run, to tell one that came by another way. */
+	runIdentities: readonly Required<ImportedEffort>[];
 	/** When a backup brought each run back, for the runs one did. */
 	restoredAtByRunId: ReadonlyMap<string, string>;
 	/** Which of {@link RUN_FILL_COLUMNS} each run has a value in. */
 	filledByRunId: ReadonlyMap<string, ReadonlySet<RunFillColumn>>;
 	routeIds: ReadonlySet<string>;
 	gymWorkoutIds: ReadonlySet<string>;
+	/** `last_modified_at` of each gym workout that has no sets. */
+	gymVersionsWithoutSets: ReadonlyMap<string, string>;
 	foodIds: ReadonlySet<string>;
 }
 
@@ -217,6 +222,11 @@ export interface RestoreBackend {
 	fetchOwned(): Promise<OwnedRows>;
 	upsertGymWorkout(row: JsonObject): Promise<void>;
 	upsertGymSets(rows: JsonObject[]): Promise<void>;
+	/**
+	 * Give a workout these sets, only while it has none and is still `version`.
+	 * False when it is not, and then nothing is written.
+	 */
+	fillGymSets(id: string, version: string, sets: JsonObject[]): Promise<boolean>;
 	upsertFood(rows: JsonObject[]): Promise<void>;
 	/**
 	 * False when the database skipped the run because it is in Recently
@@ -233,6 +243,8 @@ export interface RestoreBackend {
 	 * FK-fail.
 	 */
 	fetchValidEventIds(ids: string[]): Promise<Set<string>>;
+	/** Which of `ids` the account lost because Strava deleted the activity. */
+	fetchGoneOnStrava(ids: string[]): Promise<Set<string>>;
 }
 
 /**
@@ -306,13 +318,14 @@ export interface RestoreOrchestrateOptions {
 
 const NOTHING_OWNED: OwnedRows = {
 	runIds: new Set(),
-	trashedRunIds: new Set(),
+	trashedRuns: new Map(),
 	runIdByExternalId: new Map(),
 	runIdentities: [],
 	restoredAtByRunId: new Map(),
 	filledByRunId: new Map(),
 	routeIds: new Set(),
 	gymWorkoutIds: new Set(),
+	gymVersionsWithoutSets: new Map(),
 	foodIds: new Set()
 };
 
@@ -335,6 +348,7 @@ export async function restoreOrchestrate(
 		foodLogImported: 0,
 		runsAlreadyHere: 0,
 		runsInTrash: 0,
+		runsGoneOnStrava: 0,
 		copied: false,
 		profileRestored: false,
 		warnings: [],
@@ -364,7 +378,23 @@ export async function restoreOrchestrate(
 	const runIdFor = async (original: string): Promise<string> => {
 		if (owned.runIds.has(original)) return original;
 		const copy = await restoredCopyId(userId, original);
-		return foreign || owned.runIds.has(copy) || owned.trashedRunIds.has(copy) ? copy : original;
+		return foreign || owned.runIds.has(copy) || owned.trashedRuns.has(copy) ? copy : original;
+	};
+
+	// The database skips such a run whether or not this is known, so a failed
+	// read costs only the reason given.
+	const goneOnStravaOf = async (runs: readonly unknown[]): Promise<Set<string>> => {
+		const ids: string[] = [];
+		for (const r of runs) {
+			if (!isRowObject(r) || r.source !== 'strava' || !isEntityId(r.id as string)) continue;
+			const id = await runIdFor(r.id as string);
+			if (!owned.runIds.has(id)) ids.push(id);
+		}
+		if (ids.length === 0) return new Set();
+		return backend.fetchGoneOnStrava(ids).catch((e: unknown) => {
+			console.warn('[restore] runs deleted on Strava not read', loggableMessage(thrownMessage(e)));
+			return new Set<string>();
+		});
 	};
 
 	// Profile + settings first — later rows may reference preferences.
@@ -456,6 +486,7 @@ export async function restoreOrchestrate(
 		let i = 0;
 		const droppedRunColumns = new Set<string>();
 		const restoredAt = new Date().toISOString();
+		const goneOnStrava = await goneOnStravaOf(runs);
 		for (const r of runs) {
 			onProgress?.({ stage: 'runs', current: i, total: runs.length });
 			if (!isRowObject(r)) {
@@ -476,8 +507,12 @@ export async function restoreOrchestrate(
 			const here = owned.runIds.has(newId);
 			const cameAnotherWay =
 				!here &&
-				isCrossProviderDuplicate(
-					{ startedAtMs: Date.parse(String(r.started_at)), distanceM: Number(r.distance_m ?? 0) },
+				isStoredCopy(
+					{
+						startedAtMs: Date.parse(String(r.started_at)),
+						distanceM: Number(r.distance_m ?? 0),
+						durationS: Number(r.duration_s ?? 0)
+					},
 					owned.runIdentities
 				);
 			if ((holder !== undefined && holder !== newId) || cameAnotherWay) {
@@ -486,8 +521,25 @@ export async function restoreOrchestrate(
 				continue;
 			}
 
+			// First: one still in Recently deleted is erased soon, restored or not.
+			if (!here && goneOnStrava.has(newId)) {
+				result.runsGoneOnStrava++;
+				i++;
+				continue;
+			}
 			// Before its files: Storage refuses those of a run in the trash.
-			if (!here && owned.trashedRunIds.has(newId)) {
+			if (
+				!here &&
+				(owned.trashedRuns.has(newId) ||
+					isDeletedRun(
+						{
+							startedAt: String(r.started_at),
+							distancesM: [Number(r.distance_m ?? 0)],
+							durationS: Number(r.duration_s ?? 0)
+						},
+						owned.trashedRuns.values()
+					))
+			) {
 				result.runsInTrash++;
 				i++;
 				continue;
@@ -638,8 +690,9 @@ export async function restoreOrchestrate(
 
 /**
  * Gym workouts and the food log. Only what the account does not hold: a
- * workout edited since the backup stays as it is now. The food log is health
- * data and is left out without consent, as the database would refuse it.
+ * workout edited since the backup stays as it is now, and one an earlier
+ * restore left without its sets gets them. The food log is health data and is
+ * left out without consent, as the database would refuse it.
  */
 async function restoreLogs(
 	parsed: ParsedBackup,
@@ -673,8 +726,14 @@ async function restoreLogs(
 			continue;
 		}
 		const id = await idFor(origId, owned.gymWorkoutIds);
-		if (owned.gymWorkoutIds.has(id)) continue;
 		try {
+			if (owned.gymWorkoutIds.has(id)) {
+				const version = versionLackingSets(row, sets, owned.gymVersionsWithoutSets.get(id));
+				if (version !== null && (await backend.fillGymSets(id, version, sets))) {
+					result.gymWorkoutsImported++;
+				}
+				continue;
+			}
 			await backend.upsertGymWorkout(
 				known({ ...row, id, user_id: userId }, GYM_WORKOUT_RESTORE_COLUMNS, 'gym')
 			);
@@ -715,6 +774,28 @@ async function restoreLogs(
 	}
 	noteDroppedColumns('gym', [...dropped.gym], result);
 	noteDroppedColumns('food', [...dropped.food], result);
+}
+
+/**
+ * The version at which a workout the account holds is missing the sets the
+ * backup has for it, or null when that is not certain. Every change to a
+ * workout's sets moves its `last_modified_at`, so none there at the version the
+ * backup has with sets means they never arrived; at any other version the
+ * runner may have taken them away (decisions § 3464). A list shorter than the
+ * row's own count is not the whole of it. The phone's `_fillHeldGymSets`
+ * applies the same rule.
+ */
+function versionLackingSets(
+	row: JsonObject,
+	sets: readonly JsonObject[],
+	held: string | undefined
+): string | null {
+	if (held === undefined || sets.length === 0) return null;
+	if (typeof row.set_count === 'number' && row.set_count !== sets.length) return null;
+	const archived = row.last_modified_at;
+	if (typeof archived !== 'string' || Date.parse(archived) !== Date.parse(held)) return null;
+	// The backup's own, so the server compares the two past the millisecond.
+	return archived;
 }
 
 const LOG_CHUNK = 200;

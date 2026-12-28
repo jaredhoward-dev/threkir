@@ -1544,6 +1544,88 @@ test.describe('/routes/new — generate-loop (mocked OSRM)', () => {
 		await expect(outcome).toHaveText('');
 	});
 
+	test('the crossings of a quiet loop are marked on the map with the letters of the list, by mouse and by keyboard', async ({
+		page,
+		mockRoute
+	}) => {
+		const high = { lat: FIELD_START.lat + 0.002, lng: FIELD_START.lng + 0.002 };
+		const mill = { lat: FIELD_START.lat + 0.004, lng: FIELD_START.lng - 0.002 };
+		await page.unroute('**/api/routes/generate');
+		await mockRoute(page, '**/api/routes/generate', async (route: Route) => {
+			const body = route.request().postDataJSON() as {
+				start: { lat: number; lng: number };
+				targetDistanceM: number;
+			};
+			await route.fulfill({
+				status: 200,
+				contentType: 'application/json',
+				body: JSON.stringify({
+					coordinates: loopPolyline(body.start, body.targetDistanceM),
+					distanceM: body.targetDistanceM,
+					preferenceApplied: 'quiet_strict',
+					crossings: [
+						{ point: [high.lng, high.lat], roadName: 'High Street', control: 'signal' },
+						{ point: [mill.lng, mill.lat], roadName: 'Mill Road', control: 'marked' },
+					],
+				}),
+			});
+		});
+		const centre = () =>
+			page.evaluate(() =>
+				(
+					window as unknown as {
+						__routeBuilder: { getMapCenter: () => { lat: number; lng: number } };
+					}
+				).__routeBuilder.getMapCenter(),
+			);
+
+		await page.getByRole('button', { name: /Generate a route by distance/ }).click();
+		await setStartViaHook(page, FIELD_START);
+		await page.getByTestId('route-pref-quiet-strict').check();
+		await page.getByRole('button', { name: /Generate .* loop/i }).click();
+
+		const marks = page.getByTestId('route-crossing-marker');
+		await expect(marks).toHaveCount(2);
+		await expect(marks).toHaveText(['A', 'B']);
+		const markB = page.getByRole('button', { name: 'B. Mill Road: marked crossing' });
+		const list = page.getByTestId('route-crossings');
+		await expect(list).toHaveCSS('list-style-type', 'upper-alpha');
+		const rowA = list.getByRole('button', { name: 'High Street: traffic signal' });
+		const rowB = list.getByRole('button', { name: 'Mill Road: marked crossing' });
+
+		// A line takes the map to its mark.
+		await rowB.click();
+		await expect(rowB).toHaveAttribute('aria-current', 'true');
+		await expect.poll(async () => Math.abs((await centre()).lat - mill.lat)).toBeLessThan(0.0005);
+		await expect(markB).toHaveClass(/crossing-marker-selected/);
+
+		// A mark takes the reader to its line, and is not a new waypoint: that
+		// would withdraw the list.
+		await rowA.click();
+		await expect.poll(async () => Math.abs((await centre()).lat - high.lat)).toBeLessThan(0.0005);
+		await page.getByRole('button', { name: 'A. High Street: traffic signal' }).click();
+		await expect(rowA).toBeFocused();
+		await expect(list).toBeVisible();
+
+		// The same from the keyboard; a mark out of view comes into it.
+		await markB.focus();
+		await expect(markB).toBeInViewport();
+		await page.keyboard.press('Enter');
+		await expect(rowB).toBeFocused();
+		await expect(rowB).toHaveAttribute('aria-current', 'true');
+
+		// The marks go when the list does.
+		await page.evaluate((p) => {
+			(
+				window as unknown as {
+					__routeBuilder: { addWaypoint: (p: { lat: number; lng: number }) => void };
+				}
+			).__routeBuilder.addWaypoint(p);
+		}, { lat: FIELD_START.lat + 0.01, lng: FIELD_START.lng + 0.01 });
+		await expect(list).toHaveCount(0);
+		await expect(marks).toHaveCount(0);
+	});
+
 	test('editing the line withdraws the crossings list and the shorter-loop offer', async ({
 		page,
 		mockRoute
@@ -1685,6 +1767,7 @@ test.describe('/routes/new — generate-loop (mocked OSRM)', () => {
 		await expect(page.getByTestId('route-crossings').getByRole('listitem')).toHaveText([
 			'Mill Road: marked crossing',
 		]);
+		await expect(page.getByTestId('route-crossings')).toBeFocused();
 		await expect(page.getByRole('button', { name: /Save Route/ })).toBeEnabled();
 		expect(requests.length).toBe(1);
 	});
@@ -1798,6 +1881,86 @@ test.describe('/routes/new — generate-loop (mocked OSRM)', () => {
 		);
 		await expect(page.getByTestId('route-allowed-unreported')).toHaveCount(0);
 		await expect(page.getByTestId('route-strict-padded')).toHaveCount(0);
+		await expect(page.getByTestId('route-strict-dead-ends')).toHaveCount(0);
+		await expect(page.getByTestId('route-strict-run-twice')).toHaveCount(0);
+
+		// The number of dead ends takes the place of the general sentence.
+		report = { crossings: [], padding: null, turnArounds: 2, runOnceShare: 0.5, distanceM: 5000 };
+		await generate.click();
+		await expect(page.getByTestId('route-strict-dead-ends')).toHaveText(
+			'This loop runs to the end of 2 dead-end streets and back.',
+		);
+		await expect(page.getByTestId('route-strict-run-twice')).toHaveText(
+			/^You run (1\.25 km|1,367 yd) of street twice\.$/,
+		);
+		await expect(page.getByTestId('route-strict-padded')).toHaveCount(0);
+
+		// 50 m run twice is the odd corner, so it is not mentioned.
+		report = { crossings: [], turnArounds: 1, runOnceShare: 0.98, distanceM: 5000 };
+		await generate.click();
+		await expect(page.getByTestId('route-strict-dead-ends')).toHaveText(
+			'This loop runs to the end of 1 dead-end street and back.',
+		);
+		await expect(page.getByTestId('route-strict-run-twice')).toHaveCount(0);
+	});
+
+	test('asking the assistant for quiet streets only sets that choice, and a start with no such loop says so', async ({
+		page,
+		mockRoute
+	}) => {
+		await mockRoute(page, '**/api/coach/route-request', async (route: Route) => {
+			await route.fulfill({
+				status: 200,
+				contentType: 'application/json',
+				body: JSON.stringify({
+					constraints: {
+						distanceM: 5000,
+						shape: 'loop',
+						surface: 'road',
+						avoidHighways: true,
+						preference: 'quiet_strict',
+						assumptions: [],
+					},
+				}),
+			});
+		});
+		const preferences: Array<string | undefined> = [];
+		await page.unroute('**/api/routes/generate');
+		await mockRoute(page, '**/api/routes/generate', async (route: Route) => {
+			const body = route.request().postDataJSON() as {
+				start: { lat: number; lng: number };
+				targetDistanceM: number;
+				preference?: string;
+			};
+			preferences.push(body.preference);
+			await route.fulfill({
+				status: 200,
+				contentType: 'application/json',
+				body: JSON.stringify({
+					coordinates: loopPolyline(body.start, body.targetDistanceM),
+					distanceM: body.targetDistanceM,
+					strictFallbackReason: 'start_not_quiet',
+				}),
+			});
+		});
+
+		await page.getByRole('button', { name: /Generate a route by distance/ }).click();
+		await page
+			.getByPlaceholder(/a flat 10k loop avoiding main roads/i)
+			.fill('a 5k loop on quiet streets only, never on a busy road');
+		await page.getByRole('button', { name: /^Fill$/i }).click();
+		await expect(page.locator('.ai-request-applied')).toContainText('Quiet streets');
+		// "Quiet streets" and "Quiet roads" read alike, so it says what was chosen.
+		await expect(page.locator('.ai-request-applied')).toContainText('Never runs along a busy road.');
+		await expect(page.getByTestId('route-pref-quiet-strict')).toBeChecked();
+		await expect(page.getByTestId('route-allow-streets')).toBeVisible();
+
+		await setStartViaHook(page, FIELD_START);
+		await page.getByRole('button', { name: /Generate .* loop/i }).click();
+		const notKept = page.getByTestId('route-strict-not-kept');
+		await expect(notKept).toContainText('No quiet-streets loop was made.');
+		await expect(notKept).toContainText('The route shown may run along busy roads.');
+		expect(preferences).toEqual(['quiet_strict']);
 	});
 
 	test('quiet streets with a separate end point says it works for loops only, and asks nothing', async ({
@@ -1824,6 +1987,114 @@ test.describe('/routes/new — generate-loop (mocked OSRM)', () => {
 			'Quiet streets works for loops only, not for a route with a separate end point.',
 		);
 		await expect(page.getByTestId('route-shorter-quiet-loop')).toHaveCount(0);
+	});
+
+	/** Holds every position asked for until `land` answers the oldest one. */
+	async function holdLocation(page: Page) {
+		await page.evaluate(() => {
+			const w = window as unknown as { __asks: [PositionCallback, PositionErrorCallback | null | undefined][] };
+			w.__asks = [];
+			navigator.permissions.query = async () => ({ state: 'prompt' }) as PermissionStatus;
+			navigator.geolocation.getCurrentPosition = (ok, err) => void w.__asks.push([ok, err]);
+		});
+	}
+
+	async function land(page: Page, at: { lat: number; lng: number } | null) {
+		await page.waitForFunction(() => (window as unknown as { __asks: unknown[] }).__asks.length > 0);
+		await page.evaluate((point) => {
+			const [ok, err] = (
+				window as unknown as { __asks: [PositionCallback, PositionErrorCallback | null | undefined][] }
+			).__asks.shift()!;
+			if (point) {
+				ok({
+					coords: { latitude: point.lat, longitude: point.lng, accuracy: 10 },
+					timestamp: Date.now(),
+				} as GeolocationPosition);
+			} else {
+				err?.({ code: 2, message: 'unavailable' } as GeolocationPositionError);
+			}
+		}, at);
+	}
+
+	test('Generate pressed while the start is being located waits, then draws the loop from there', async ({ page }) => {
+		const asked: { lat: number; lng: number }[] = [];
+		page.on('request', (req) => {
+			if (req.method() === 'POST' && req.url().includes('/api/routes/generate')) {
+				asked.push((req.postDataJSON() as { start: { lat: number; lng: number } }).start);
+			}
+		});
+		await holdLocation(page);
+		await page.getByRole('button', { name: /Generate a route by distance/ }).click();
+		await page.getByRole('button', { name: 'Use my location for start' }).click();
+		await page.getByRole('button', { name: /Generate .* loop/i }).click();
+
+		const waiting = page.getByTestId('route-generate-waiting');
+		await expect(waiting).toHaveText('Waiting for your location. The route is generated once it arrives.');
+		await expect(page.getByRole('button', { name: /Cancel generating/ })).toBeVisible();
+		expect(asked).toEqual([]);
+
+		await land(page, FIELD_START);
+		await expect(page.getByRole('button', { name: /Save Route/ })).toBeEnabled({ timeout: 15_000 });
+		await expect(waiting).toHaveText('');
+		await expect(page.locator('.point-set').first()).toHaveText('My location');
+		expect(asked).toHaveLength(1);
+		expect(asked[0].lat).toBeCloseTo(FIELD_START.lat, 6);
+		expect(asked[0].lng).toBeCloseTo(FIELD_START.lng, 6);
+	});
+
+	test('a waiting Generate asks for nothing when it is cancelled, the start is chosen another way or no position comes', async ({
+		page,
+		mockRoute,
+	}) => {
+		mockRoute.neverFires('**/api/routes/generate', 'every wait here ends without a generation');
+		await holdLocation(page);
+		await page.getByRole('button', { name: /Generate a route by distance/ }).click();
+		const locate = page.getByRole('button', { name: 'Use my location for start' });
+		const generate = page.getByRole('button', { name: /Generate .* loop/i });
+		const waiting = page.getByTestId('route-generate-waiting');
+
+		await locate.click();
+		await generate.click();
+		await expect(waiting).not.toHaveText('');
+		await land(page, null);
+		await expect(page.locator('.toast.toast-error')).toBeVisible();
+		await expect(generate).toBeVisible();
+		await expect(waiting).toHaveText('');
+
+		await locate.click();
+		await generate.click();
+		await page.getByRole('button', { name: 'Pick start on map' }).click();
+		await expect(generate).toBeVisible();
+		await land(page, FIELD_START);
+		await expect(page.locator('.point-unset').first()).toBeVisible();
+
+		await locate.click();
+		await generate.click();
+		await page.getByRole('button', { name: /Cancel generating/ }).click();
+		await expect(generate).toBeVisible();
+		// The position is still used for the start; only the generation is off.
+		await land(page, FIELD_START);
+		await expect(page.locator('.point-set').first()).toHaveText('My location');
+		await expect(generate).toBeVisible();
+	});
+
+	test('a waiting Generate is dropped when the runner goes on drawing, so the loop never replaces their line', async ({
+		page,
+		mockRoute,
+	}) => {
+		mockRoute.neverFires('**/api/routes/generate', 'the runner drew on, so nothing is generated');
+		await holdLocation(page);
+		await page.getByRole('button', { name: /Generate a route by distance/ }).click();
+		await page.getByRole('button', { name: 'Use my location for start' }).click();
+		const generate = page.getByRole('button', { name: /Generate .* loop/i });
+		await generate.click();
+		await expect(page.getByTestId('route-generate-waiting')).not.toHaveText('');
+
+		await page.getByRole('button', { name: 'Add point' }).first().click();
+		await expect(page.getByTestId('route-generate-waiting')).toHaveText('');
+		await land(page, FIELD_START);
+		await expect(page.locator('.point-set').first()).toHaveText('My location');
+		await expect(generate).toBeVisible();
 	});
 
 	test('keyboard coordinate entry sets the start point without a map tap (WCAG 2.1.1)', async ({

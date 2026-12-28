@@ -20,7 +20,8 @@ import 'package:ui_kit/ui_kit.dart'
         StatGrid,
         StatTile,
         StatusPill,
-        motionScrollTo;
+        motionScrollTo,
+        wrappingChip;
 
 import '../ai_disclosure.dart';
 import '../apple_watch_route_bridge.dart';
@@ -30,6 +31,9 @@ import '../course_drive.dart' show DriveMarkerInput, DrivePoint;
 import '../course_drive_flag.dart';
 import '../detail_map_height.dart';
 import '../dev_auto_login.dart' show isLocalSupabaseUrl;
+import '../file_name.dart' show safeFileStem;
+import '../foreign_row_cleanup.dart' show confirmHeldByNamedOwner;
+import '../imported_run_id.dart' show ImportAccountChanged;
 import '../l10n/date_format.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../l10n/locale_support.dart';
@@ -65,6 +69,7 @@ import 'help_screen.dart' show openGuide;
 import 'roadbook_screen.dart';
 import '../widgets/ai_disclosure_notice.dart';
 import '../widgets/app_bar_actions.dart';
+import '../widgets/char_limit_counter.dart';
 import '../widgets/confirm_destructive.dart';
 import '../widgets/live_run_map.dart';
 import '../widgets/missing_map_tiles_hint.dart';
@@ -199,18 +204,44 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
   /// export still refuses to go out uncredited, § 2395).
   String? _courseCredit;
 
-  late bool _isPublic = widget.route.isPublic;
-  late bool _isStarred = widget.route.isStarred;
+  /// The route, under the id it has now: a sync can give one that is not on
+  /// the server yet another id while its page is open (decisions § 3435).
+  /// Nothing else here reads the widget's own, so no call can name the old id.
+  /// It stays under the new one when that is removed elsewhere: the server can
+  /// hold another account's route under the old (decisions § 3438).
+  cm.Route get _route {
+    final given = widget.route;
+    if (!widget.isOwner) return given;
+    final id = widget.routeStore.currentRouteId(given.id);
+    final held = _renamed;
+    if (id == given.id) return held ?? given;
+    return held?.id == id
+        ? held!
+        : _renamed = widget.routeStore.currentRoute(given);
+  }
+
+  cm.Route? _renamed;
+  late String _shownId = _route.id;
+
+  void _onRouteStoreChanged() {
+    final id = _route.id;
+    if (!mounted || id == _shownId) return;
+    setState(() => _shownId = id);
+    unawaited(_fetchReviews());
+  }
+
+  late bool _isPublic = _route.isPublic;
+  late bool _isStarred = _route.isStarred;
   late bool _isOfflinePinned =
-      widget.routeStore.isOfflinePinned(widget.route.id);
-  late List<String> _tags = List.from(widget.route.tags);
+      widget.routeStore.isOfflinePinned(_route.id);
+  late List<String> _tags = List.from(_route.tags);
 
   late final OfflineTilePackStore _tilePacks =
       widget.tilePacks ?? OfflineTilePackStore.shared;
-  // Mirrors widget.route.clubId initially so the transfer/detach button
+  // Mirrors _route.clubId initially so the transfer/detach button
   // can show the current ownership state and `_transferToClub` can
   // refresh it without rebuilding the screen.
-  late String? _clubId = widget.route.clubId;
+  late String? _clubId = _route.clubId;
   bool _transferBusy = false;
   bool _deleteBusy = false;
 
@@ -225,6 +256,10 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
   bool? _bookmarked;
   bool _bookmarkBusy = false;
   bool _offlinePinBusy = false;
+
+  /// Who was signed in when the page opened. The next account's press would
+  /// keep or drop this one's copy (decisions § 3490).
+  late final String? _openedBy;
   bool _publicBusy = false;
   bool _starBusy = false;
   bool _watchPushBusy = false;
@@ -237,7 +272,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
   bool _appleWatchPushBusy = false;
 
   // Waypoints handed to the renderer. For the owner this mirrors
-  // widget.route.waypoints from the row; for non-owners this is the
+  // _route.waypoints from the row; for non-owners this is the
   // privacy-zone-clipped output of clip_route_for_viewer (decisions
   // §33). Bookmarked / public / club-readable routes the viewer
   // doesn't own would otherwise leak the unclipped polyline through
@@ -262,13 +297,13 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
 
   /// The route as shown, with the line this viewer may see.
   cm.Route get _shownRoute =>
-      widget.route.copyWith(waypoints: _shownLine, reversed: _reversed);
+      _route.copyWith(waypoints: _shownLine, reversed: _reversed);
 
   bool get _canReverse => canReverseRoute(
         points: _displayWaypoints.length,
-        official: widget.route.official,
-        parkCourse: _parkCourses.known(widget.route.id)
-            ? _parkCourses.isParkCourse(widget.route.id)
+        official: _route.official,
+        parkCourse: _parkCourses.known(_route.id)
+            ? _parkCourses.isParkCourse(_route.id)
             : null,
       );
 
@@ -317,12 +352,15 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
   @override
   void initState() {
     super.initState();
+    _openedBy = widget.routeStore.account;
+    widget.routeStore.addListener(_onRouteStoreChanged);
+    _shownId = _route.id;
     _fetchReviews();
     _loadBookmarkState();
     _resolveDisplayWaypoints();
     _resolveAppleWatchAvailability();
-    if (widget.route.official) {
-      unawaited(_parkCourses.check([widget.route.id]));
+    if (_route.official) {
+      unawaited(_parkCourses.check([_route.id]));
       unawaited(_loadCourseCredit());
     }
   }
@@ -331,7 +369,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
     final api = widget.apiClient;
     if (api == null) return;
     try {
-      final credit = await api.fetchParkCourseCredit(routeId: widget.route.id);
+      final credit = await api.fetchParkCourseCredit(routeId: _route.id);
       if (!mounted || credit == null) return;
       setState(() => _courseCredit = credit);
     } catch (e) {
@@ -347,6 +385,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
 
   @override
   void dispose() {
+    widget.routeStore.removeListener(_onRouteStoreChanged);
     _parkCourses.dispose();
     _scrollController.dispose();
     super.dispose();
@@ -376,7 +415,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
   Future<void> _resolveDisplayWaypoints() async {
     final api = widget.apiClient;
     final viewerId = api?.userId;
-    final ownerId = widget.route.userId;
+    final ownerId = _route.userId;
     // Owner / direct-owner-bypass surface keeps the row's waypoints —
     // RPC at render time would round-trip and an outage would blank
     // the owner's own map.
@@ -390,7 +429,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
     // of the polyline — the user's report.
     if (viewerId != null && (viewerId == ownerId || ownerId.isEmpty)) {
       setState(() {
-        _displayWaypoints = widget.route.waypoints;
+        _displayWaypoints = _route.waypoints;
         _lineLoading = false;
       });
       return;
@@ -399,7 +438,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
     // logic, no cloud row to clip against. Use the row waypoints.
     if (viewerId == null && ownerId.isEmpty) {
       setState(() {
-        _displayWaypoints = widget.route.waypoints;
+        _displayWaypoints = _route.waypoints;
         _lineLoading = false;
       });
       return;
@@ -415,14 +454,14 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
       return;
     }
     try {
-      final clipped = await api.clipRouteForViewer(widget.route.id);
+      final clipped = await api.clipRouteForViewer(_route.id);
       if (!mounted) return;
       setState(() {
         _displayWaypoints = clipped;
         _lineLoading = false;
       });
     } catch (e) {
-      debugPrint('clipRouteForViewer failed for ${widget.route.id}: $e');
+      debugPrint('clipRouteForViewer failed for ${_route.id}: $e');
       if (mounted) {
         setState(() {
           _displayWaypoints = const [];
@@ -441,10 +480,10 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
   RouteDescriptionInput _describeInput() {
     final wps = _displayWaypoints;
     return RouteDescriptionInput(
-      name: widget.route.name,
-      distanceM: widget.route.distanceMetres,
-      elevationM: widget.route.elevationGainMetres,
-      surface: widget.route.surface,
+      name: _route.name,
+      distanceM: _route.distanceMetres,
+      elevationM: _route.elevationGainMetres,
+      surface: _route.surface,
       start: wps.isNotEmpty ? LatLng(wps.first.lat, wps.first.lng) : null,
       end: wps.length > 1 ? LatLng(wps.last.lat, wps.last.lng) : null,
     );
@@ -544,7 +583,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
     try {
       final ai =
           await (widget.describeAi ?? requestAiDescription)(
-              input, unit, locale, widget.route.id);
+              input, unit, locale, _route.id);
       if (!mounted) return;
       setState(() {
         _genDescription = shownDescription(localised,
@@ -741,12 +780,12 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
     final api = widget.apiClient;
     if (api == null || api.userId == null || widget.isOwner) return;
     try {
-      final saved = await api.isRouteBookmarked(widget.route.id);
+      final saved = await api.isRouteBookmarked(_route.id);
       if (!mounted) return;
       setState(() => _bookmarked = saved);
     } catch (e) {
       // Best-effort; the toggle still falls through.
-      debugPrint('isRouteBookmarked failed for ${widget.route.id}: $e');
+      debugPrint('isRouteBookmarked failed for ${_route.id}: $e');
     }
   }
 
@@ -765,9 +804,9 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
     });
     try {
       if (before) {
-        await api.unbookmarkRoute(widget.route.id);
+        await api.unbookmarkRoute(_route.id);
       } else {
-        await api.bookmarkRoute(widget.route.id);
+        await api.bookmarkRoute(_route.id);
       }
     } catch (e) {
       debugPrint('route detail bookmark failed: $e');
@@ -785,7 +824,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
     if (api == null) return;
     setState(() => _loadingReviews = true);
     try {
-      final reviews = await api.getRouteReviews(widget.route.id);
+      final reviews = await api.getRouteReviews(_route.id);
       if (!mounted) return;
       setState(() {
         _reviews = reviews;
@@ -796,7 +835,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
         _loadingReviews = false;
       });
     } catch (e) {
-      debugPrint('getRouteReviews failed for ${widget.route.id}: $e');
+      debugPrint('getRouteReviews failed for ${_route.id}: $e');
       if (mounted) {
         setState(() {
           _loadingReviews = false;
@@ -809,7 +848,12 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
   /// Whether the route is still only on this device, so a change to it is
   /// saved here and goes up with the route itself.
   bool get _neverPushed => widget.routeStore.unsyncedRoutes
-      .any((r) => r.id == widget.route.id);
+      .any((r) => r.id == _route.id);
+
+  /// Whether the server may hold somebody else's route under this id, so a
+  /// delete must name the runner's own row (decisions § 3438).
+  bool get _mayBeUnsent =>
+      _neverPushed || widget.routeStore.syncedOnlyPresumed(_route.id);
 
   /// Put a change on the stored copy. Once the server has it, failing to write
   /// it here must not read as the change having failed.
@@ -820,12 +864,20 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
     required bool pushed,
   }) async {
     try {
-      await widget.routeStore.editRoute(widget.route.id,
+      widget.routeStore.requireAccount(_openedBy);
+      await widget.routeStore.editRoute(_route.id,
           isPublic: isPublic, isStarred: isStarred, tags: tags, pushed: pushed);
     } catch (e) {
       if (!pushed) rethrow;
       debugPrint('route detail: local copy not updated: $e');
     }
+  }
+
+  Future<void> _saveTags(List<String> tags) async {
+    widget.routeStore.requireAccount(_openedBy);
+    final pushed = !_neverPushed;
+    if (pushed) await widget.apiClient!.updateRouteTags(_route.id, tags);
+    await _storeEdit(tags: tags, pushed: pushed);
   }
 
   Future<void> _togglePublic() async {
@@ -839,9 +891,10 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
       _isPublic = newValue;
     });
     try {
+      widget.routeStore.requireAccount(_openedBy);
       final api = widget.apiClient;
       final pushed = api != null && api.userId != null && !_neverPushed;
-      if (pushed) await api.setRoutePublic(widget.route.id, newValue);
+      if (pushed) await api.setRoutePublic(_route.id, newValue);
       await _storeEdit(isPublic: newValue, pushed: pushed);
       if (!pushed && mounted) {
         showTopBanner(
@@ -868,7 +921,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
     // download (kicked on pin) against its own delete (kicked on unpin) for
     // the same route id, which can leave a half-written or orphaned pack.
     if (_offlinePinBusy) return;
-    final id = widget.route.id;
+    final id = _route.id;
     final next = !_isOfflinePinned;
     final tileUrl = currentTileUrl(context);
     setState(() {
@@ -876,12 +929,13 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
       _isOfflinePinned = next;
     });
     try {
+      widget.routeStore.requireAccount(_openedBy);
       if (next) {
         // A route from a list of other people's carries no line of its own;
         // the one on the page is the line this viewer may keep.
         await widget.routeStore.keepOffline(_displayWaypoints.isEmpty
-            ? widget.route
-            : widget.route.copyWith(waypoints: _displayWaypoints));
+            ? _route
+            : _route.copyWith(waypoints: _displayWaypoints));
         _downloadTilePack(tileUrl);
       } else {
         await widget.routeStore.unpinOffline(id);
@@ -915,7 +969,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
   ) {
     final saved = _isOfflinePinned &&
         !_offlinePinBusy &&
-        switch (_tilePacks.progressFor(widget.route.id).status) {
+        switch (_tilePacks.progressFor(_route.id).status) {
           OfflinePackStatus.ready || OfflinePackStatus.absent => true,
           _ => false,
         };
@@ -1011,7 +1065,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
     final wps = _displayWaypoints;
     if (wps.length < 2) return;
     final line = [for (final w in wps) (lat: w.lat, lng: w.lng)];
-    unawaited(_tilePacks.downloadPack(widget.route.id, line, tileUrl));
+    unawaited(_tilePacks.downloadPack(_route.id, line, tileUrl));
   }
 
   Future<void> _toggleStar() async {
@@ -1024,8 +1078,9 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
       _isStarred = newValue;
     });
     try {
+      widget.routeStore.requireAccount(_openedBy);
       final pushed = !_neverPushed;
-      if (pushed) await api.setRouteStar(widget.route.id, newValue);
+      if (pushed) await api.setRouteStar(_route.id, newValue);
       await _storeEdit(isStarred: newValue, pushed: pushed);
     } catch (e) {
       debugPrint('route detail star failed: $e');
@@ -1047,8 +1102,9 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
       return;
     }
 
+    final reviewer = api.userId;
     final existing = _reviews
-        .where((r) => r.userId == api.userId)
+        .where((r) => r.userId == reviewer)
         .firstOrNull;
     final draft = await showRouteReviewDialog(
       context,
@@ -1058,8 +1114,9 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
     if (draft == null) return;
 
     try {
+      if (api.userId != reviewer) throw const ImportAccountChanged();
       await api.upsertRouteReview(
-        routeId: widget.route.id,
+        routeId: _route.id,
         rating: draft.rating,
         comment: draft.comment,
       );
@@ -1095,7 +1152,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
       context,
       DeferredDestruction(
         message: l10n.routeDetailReviewRemoved,
-        commit: () => api.deleteRouteReview(widget.route.id),
+        commit: () => api.deleteRouteReview(_route.id),
         restore: () {
           if (!mounted) return;
           setState(() => _reviews = snapshot);
@@ -1116,7 +1173,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
     final semantic = AppSemanticColors.of(context);
     final l10n = AppLocalizations.of(context);
     final unit = widget.preferences.unit;
-    final route = widget.route;
+    final route = _route;
     // Hidden when the polyline is empty (clipped-to-empty privacy
     // outcome): nothing meaningful to start.
     final canStartRun = _displayWaypoints.length >= 2;
@@ -1323,7 +1380,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
                       plannedRoute: _shownLine,
                       showRouteEnds: true,
                       routeArrows: true,
-                      offlinePackRouteId: widget.route.id,
+                      offlinePackRouteId: _route.id,
                       followRunner: false,
                       courseMarkers: _markerPins,
                       markerPlacing: _markerPlacing,
@@ -1566,10 +1623,8 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
               apiClient: widget.apiClient,
               onChange: (next) {
                 setState(() => _tags = next);
-                unawaited(_storeEdit(tags: next, pushed: !_neverPushed)
-                    .catchError((Object e) =>
-                        debugPrint('route detail tags not stored: $e')));
               },
+              save: _saveTags,
               initialTags: _tags,
             ),
 
@@ -1586,7 +1641,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
                   routeId: route.id,
                   isOwner: _isOwner,
                   viewerId: widget.apiClient?.userId,
-                  routeOwnerId: widget.route.userId,
+                  routeOwnerId: _route.userId,
                   routeLine: _shownLine,
                   reversed: _reversed,
                   pending: widget.routeStore.pendingMarkersFor(route.id),
@@ -1616,17 +1671,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
                   OutlinedButton.icon(
                     onPressed: _displayWaypoints.length < 2
                         ? null
-                        : () => Navigator.of(context).push(
-                              MaterialPageRoute<void>(
-                                settings: ScreenName.roadbook.settings,
-                                builder: (_) => RoadbookScreen(
-                                  route: _shownRoute,
-                                  waypoints: _shownLine,
-                                  api: widget.apiClient,
-                                  preferences: widget.preferences,
-                                ),
-                              ),
-                            ),
+                        : _openRoadbook,
                     icon: const Icon(Icons.table_chart_outlined, size: 18),
                     label:
                         Text(AppLocalizations.of(context).roadbookCrewSheet),
@@ -1786,9 +1831,10 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
               // they ran flush to the screen's edges under sections that
               // were inset.
               RoutePhotos(
+                key: ValueKey('route-photos-${_route.id}'),
                 api: widget.apiClient!,
-                routeId: widget.route.id,
-                routeOwnerId: widget.route.userId,
+                routeId: _route.id,
+                routeOwnerId: _route.userId,
                 padding:
                     const EdgeInsets.symmetric(horizontal: _sectionInset),
               ),
@@ -1796,20 +1842,21 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
                 padding:
                     const EdgeInsets.symmetric(horizontal: _sectionInset),
                 child: RouteConditions(
+                  key: ValueKey('route-conditions-${_route.id}'),
                   api: widget.apiClient!,
-                  routeId: widget.route.id,
-                  routeOwnerId: widget.route.userId,
+                  routeId: _route.id,
+                  routeOwnerId: _route.userId,
                 ),
               ),
-              if (widget.route.clubId != null)
+              if (_route.clubId != null)
                 Padding(
                   padding:
                       const EdgeInsets.symmetric(horizontal: _sectionInset),
-                  child: CourseAlertsSection(
-                    key: ValueKey('course-alerts-${widget.route.id}'),
+                  child: CourseAlertsSection.route(
+                    key: ValueKey('course-alerts-${_route.id}'),
                     service: _raceService,
-                    routeId: widget.route.id,
-                    clubId: widget.route.clubId,
+                    routeId: _route.id,
+                    clubId: _route.clubId,
                   ),
                 ),
             ],
@@ -1829,7 +1876,11 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
   /// non-owner never shares a dead link.
   Future<void> _shareLink(BuildContext context) async {
     final api = widget.apiClient;
-    if (_isOwner && !_isPublic && api != null && api.userId != null) {
+    if (_isOwner &&
+        !_isPublic &&
+        !_neverPushed &&
+        api != null &&
+        api.userId != null) {
       // With audience sharing on, Share asks who should see the route; public
       // is one answer of four, never a side effect of the button (decisions
       // § 1879).
@@ -1837,13 +1888,13 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
         if (!context.mounted) return;
         final choice = await showAudienceSheet(
           context,
-          backend: ApiAudienceBackend(api, ShareableKind.route, widget.route.id),
+          backend: ApiAudienceBackend(api, ShareableKind.route, _route.id),
         );
         if (!context.mounted) return;
         if (choice == AudienceSheetResult.shareLink) {
           await shareTextFrom(context,
-              text: audienceLinkUrl(ShareableKind.route, widget.route.id),
-              subject: widget.route.name);
+              text: audienceLinkUrl(ShareableKind.route, _route.id),
+              subject: _route.name);
           return;
         }
         if (choice != AudienceSheetResult.requestPublic) return;
@@ -1853,7 +1904,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
     if (!await _ensurePublic(context)) return;
     if (!context.mounted) return;
     await shareTextFrom(context,
-        text: routeShareUrl(widget.route.id), subject: widget.route.name);
+        text: routeShareUrl(_route.id), subject: _route.name);
   }
 
   /// Make the route publicly reachable before a link to it goes out. An
@@ -1864,9 +1915,15 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
   /// Both link affordances come through here, as web's both come through
   /// `runShare` (decisions § 734).
   Future<bool> _ensurePublic(BuildContext context) async {
+    final l10n = AppLocalizations.of(context);
+    // The server has no page for it yet, and may only take it under another
+    // id, so no link goes out.
+    if (_isPublic && _neverPushed) {
+      showTopBanner(context, l10n.routeDetailPublicWillSync);
+      return false;
+    }
     if (_isPublic) return true;
     if (!_isOwner) return false;
-    final l10n = AppLocalizations.of(context);
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -1887,9 +1944,18 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
     );
     if (ok != true || !mounted) return false;
     try {
-      await widget.apiClient!.setRoutePublic(widget.route.id, true);
+      widget.routeStore.requireAccount(_openedBy);
+      final pushed = !_neverPushed;
+      if (pushed) await widget.apiClient!.setRoutePublic(_route.id, true);
+      await _storeEdit(isPublic: true, pushed: pushed);
       if (!mounted) return false;
       setState(() => _isPublic = true);
+      if (!pushed) {
+        if (context.mounted) {
+          showTopBanner(context, l10n.routeDetailPublicWillSync);
+        }
+        return false;
+      }
       if (context.mounted) {
         showTopBanner(context, l10n.routeDetailMadePublicForLink);
       }
@@ -1914,19 +1980,23 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
     final api = widget.apiClient;
     if (api == null || api.userId == null) return;
     var grantAccess = false;
-    var shareUrl = routeShareUrl(widget.route.id);
-    if (_isOwner && !_isPublic && await api.audienceSharingEnabled()) {
+    var shareUrl = routeShareUrl(_route.id);
+    if (_isOwner &&
+        !_isPublic &&
+        !_neverPushed &&
+        await api.audienceSharingEnabled()) {
       grantAccess = true;
-      shareUrl = audienceLinkUrl(ShareableKind.route, widget.route.id);
+      shareUrl = audienceLinkUrl(ShareableKind.route, _route.id);
     } else {
       if (!context.mounted) return;
       if (!await _ensurePublic(context)) return;
+      shareUrl = routeShareUrl(_route.id);
     }
     if (!context.mounted) return;
     final openWith = await showSendRouteSheet(
       context,
       api: api,
-      routeId: widget.route.id,
+      routeId: _route.id,
       shareUrl: shareUrl,
       grantAccess: grantAccess,
     );
@@ -1983,11 +2053,11 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
     Navigator.of(context).push(MaterialPageRoute<void>(
       settings: ScreenName.courseDrive.settings,
       builder: (_) => CourseDriveScreen(
-        title: widget.route.name,
+        title: _route.name,
         load: () async {
           final rows = api == null
               ? const <cm.RouteMarkerRow>[]
-              : await api.fetchRouteMarkers(widget.route.id);
+              : await api.fetchRouteMarkers(_route.id);
           return CourseDriveCourse(line: line, markers: [
             for (final m in markersForDirection(shown, rows))
               DriveMarkerInput(
@@ -2082,9 +2152,9 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
     setState(() => _appleWatchPushBusy = true);
     try {
       await AppleWatchRouteBridge.push(
-        id: widget.route.id,
-        name: widget.route.name,
-        distanceMetres: widget.route.distanceMetres,
+        id: _route.id,
+        name: _route.name,
+        distanceMetres: _route.distanceMetres,
         points: points,
       );
       if (!mounted) return;
@@ -2125,7 +2195,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
     List<cm.RouteMarkerRow> markers;
     try {
       markers = markersForDirection(
-          _shownRoute, await api.fetchRouteMarkers(widget.route.id));
+          _shownRoute, await api.fetchRouteMarkers(_route.id));
     } catch (e) {
       debugPrint('sendToWatch: fetchRouteMarkers failed: $e');
       return (schedule: null, markersFailed: true);
@@ -2153,15 +2223,15 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
   /// This route's stored race plan, asking for one when there is none. A
   /// declined prompt returns null and the caller sends no schedule at all.
   Future<RoadbookPlan?> _roadbookPlan() async {
-    final stored = await loadRoadbookPlan(widget.route.id);
+    final stored = await loadRoadbookPlan(_route.id);
     if (stored != null) return stored;
     if (!mounted) return null;
     final asked = await showRoadbookPlanSheet(
       context,
-      distanceMetres: widget.route.distanceMetres,
+      distanceMetres: _route.distanceMetres,
     );
     if (asked == null) return null;
-    await saveRoadbookPlan(widget.route.id, asked);
+    await saveRoadbookPlan(_route.id, asked);
     return asked;
   }
 
@@ -2232,7 +2302,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
     if (withMarkers) {
       try {
         markers =
-            await widget.apiClient?.fetchRouteMarkers(widget.route.id) ??
+            await widget.apiClient?.fetchRouteMarkers(_route.id) ??
                 <cm.RouteMarkerRow>[];
       } catch (e) {
         debugPrint('shareAs gpx_markers: fetchRouteMarkers failed: $e');
@@ -2251,7 +2321,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
     GpxAttribution? attribution;
     try {
       final provenance =
-          await widget.apiClient?.fetchRouteCourseProvenance(widget.route.id);
+          await widget.apiClient?.fetchRouteCourseProvenance(_route.id);
       if (provenance != null) {
         attribution = courseAttribution(
           provenance.geometrySource,
@@ -2261,7 +2331,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
       }
     } catch (e) {
       debugPrint('shareAs $format: fetchRouteCourseProvenance failed: $e');
-      if (widget.route.official) {
+      if (_route.official) {
         if (context.mounted) {
           showTopBanner(context,
               AppLocalizations.of(context).routeDetailExportCreditFailed);
@@ -2272,10 +2342,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
 
     try {
       final tmp = await getTemporaryDirectory();
-      final safe = route.name
-              .replaceAll(RegExp(r'[^a-zA-Z0-9-_ ]'), '')
-              .replaceAll(RegExp(r'\s+'), '_');
-      final base = safe.isEmpty ? 'route' : safe;
+      final base = safeFileStem(route.name, 'route');
       final isKml = format == 'kml';
 
       final fileName = withMarkers
@@ -2365,7 +2432,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
 
     try {
       await _social
-          .setRouteClub(routeId: widget.route.id, clubId: targetClubId)
+          .setRouteClub(routeId: _route.id, clubId: targetClubId)
           .timeout(kBackendLoadTimeout);
       if (!mounted) return;
       setState(() {
@@ -2402,13 +2469,77 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
     }
   }
 
+  /// The sheet stays open over this page while a sync gives the route a new id.
+  void _openRoadbook() {
+    final (:apiClient, :preferences, :routeStore) = (
+      apiClient: widget.apiClient,
+      preferences: widget.preferences,
+      routeStore: widget.routeStore,
+    );
+    var route = _shownRoute;
+    var line = _shownLine;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        settings: ScreenName.roadbook.settings,
+        builder: (_) => ListenableBuilder(
+          listenable: routeStore,
+          builder: (_, _) {
+            if (mounted) {
+              route = _shownRoute;
+              line = _shownLine;
+            }
+            return RoadbookScreen(
+              route: route,
+              waypoints: line,
+              api: apiClient,
+              preferences: preferences,
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  /// Whether the account the page was opened under is no longer the one signed
+  /// in, said to the runner when it is so: nothing is deleted then.
+  bool _deleteRefusedAfterSignOut(BuildContext context) {
+    if (_openedBy == null || widget.routeStore.account == _openedBy) {
+      return false;
+    }
+    if (context.mounted) {
+      showTopBanner(context, AppLocalizations.of(context).deleteAfterSignOut);
+    }
+    return true;
+  }
+
   Future<void> _runDelete(BuildContext context) async {
+    if (_deleteRefusedAfterSignOut(context)) return;
     final api = widget.apiClient;
-    final signedIn = api != null && api.userId != null;
-    RouteDeleteImpact? impact;
-    if (signedIn) {
+    final owner = api?.userId;
+    final signedIn = api != null && owner != null;
+    var phoneOnly = false;
+    final theirs = widget.routeStore.presumedForeign
+        .where((r) => r.id == _route.id)
+        .firstOrNull;
+    if (signedIn && theirs != null) {
       try {
-        impact = await api.fetchRouteDeleteImpact(widget.route.id);
+        phoneOnly = !await confirmHeldByNamedOwner(
+            api, widget.routeStore, theirs,
+            userId: owner);
+      } catch (e) {
+        debugPrint('who holds route ${theirs.id} is unknown: $e');
+        if (!context.mounted) return;
+        final l10n = AppLocalizations.of(context);
+        showTopBanner(
+            context, l10n.routeDetailDeleteFailed(friendlyError(l10n, e)));
+        return;
+      }
+      if (!context.mounted) return;
+    }
+    RouteDeleteImpact? impact;
+    if (signedIn && !_mayBeUnsent) {
+      try {
+        impact = await api.fetchRouteDeleteImpact(_route.id);
       } catch (e) {
         debugPrint('route_delete_impact failed: $e');
       }
@@ -2426,6 +2557,8 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
       confirmLabel: l10n.routeDetailDelete,
     );
     if (!ok) return;
+    // mount-safe: it checks before it shows anything.
+    if (_deleteRefusedAfterSignOut(context)) return;
     // Delete the cloud row first — if the API call succeeds, removing
     // the local file can't leave the cloud row dangling. The previous
     // behaviour deleted only the local file, so the next refresh
@@ -2435,9 +2568,12 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
     // the error and KEEP the local file so the user can retry once
     // they're back online. Falls back to local-only delete when the
     // ApiClient isn't available (signed-out / no-Supabase build).
-    if (signedIn) {
+    // One not sent yet has no row to delete; its push may be in the air, so
+    // [LocalRouteStore.deleteAsked] has the next sync delete what landed.
+    final notSent = _mayBeUnsent;
+    if (signedIn && !notSent) {
       try {
-        await api.deleteRoute(widget.route.id);
+        await api.deleteRoute(_route.id);
       } on RouteDeleteRefusedException {
         if (!context.mounted) return;
         showTopBanner(context, AppLocalizations.of(context).routeDetailDeleteNotAllowed);
@@ -2450,8 +2586,23 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
         return;
       }
     }
-    await widget.routeStore.delete(widget.route.id);
-    unawaited(_tilePacks.deletePack(widget.route.id));
+    final id = _route.id;
+    final store = widget.routeStore;
+    final left = api?.userId != owner;
+    // Gone with its account, or saved since by the next one.
+    if (!store.isErased(owner) &&
+        !(left && !{'', owner}.contains(store.ownerTag(id)))) {
+      final deleted = await store.deleteAsked([id],
+          ownerUserId: owner,
+          // Sent without the owner's session it may have deleted nothing.
+          notAsked: {if (notSent || left) id});
+      for (final id in deleted) {
+        unawaited(_tilePacks.deletePack(id));
+      }
+      if (phoneOnly && deleted.isNotEmpty && context.mounted) {
+        showTopBanner(context, l10n.routesDeletePhoneOnly(1));
+      }
+    }
     if (context.mounted) Navigator.pop(context);
   }
 
@@ -2769,8 +2920,10 @@ class _RouteTagsRow extends StatefulWidget {
   final ApiClient? apiClient;
   final List<String> initialTags;
   final void Function(List<String>) onChange;
+  final Future<void> Function(List<String>) save;
 
   const _RouteTagsRow({
+    required this.save,
     required this.route,
     required this.isOwner,
     required this.apiClient,
@@ -2798,10 +2951,11 @@ class _RouteTagsRowState extends State<_RouteTagsRow> {
     if (api == null) return;
     final t = _controller.text.trim().toLowerCase();
     if (t.isEmpty || _tags.contains(t)) { _controller.clear(); return; }
+    if (refuseTooLong(context, [_controller])) return;
     final next = [..._tags, t];
     setState(() { _saving = true; });
     try {
-      await api.updateRouteTags(widget.route.id, next);
+      await widget.save(next);
       if (!mounted) return;
       setState(() { _tags = next; _saving = false; _controller.clear(); });
       widget.onChange(next);
@@ -2820,12 +2974,12 @@ class _RouteTagsRowState extends State<_RouteTagsRow> {
     final next = _tags.where((t) => t != tag).toList();
     setState(() { _saving = true; });
     try {
-      await api.updateRouteTags(widget.route.id, next);
+      await widget.save(next);
       if (!mounted) return;
       setState(() { _tags = next; _saving = false; });
       widget.onChange(next);
     } catch (e) {
-      debugPrint('updateRouteTags (remove) failed for ${widget.route.id}: $e');
+      debugPrint('updateRouteTags (remove) failed: $e');
       if (!mounted) return;
       setState(() => _saving = false);
       showTopBanner(
@@ -2847,16 +3001,19 @@ class _RouteTagsRowState extends State<_RouteTagsRow> {
           // The delete "x" is the only way to remove a tag, so the chip keeps
           // a padded 48 dp target (#1374 A11Y-15).
           for (final t in _tags)
-            Chip(
-              label: Text(t, style: theme.textTheme.labelMedium),
+            wrappingChip(
+              context,
+              label: t,
+              labelStyle: theme.textTheme.labelMedium,
               onDeleted: widget.isOwner && !_saving ? () => _remove(t) : null,
-              materialTapTargetSize: MaterialTapTargetSize.padded,
             ),
           if (widget.isOwner)
             SizedBox(
               width: 120,
               child: TextField(
                 controller: _controller,
+                buildCounter:
+                    charLimitCounter(_controller, 24, onlyOver: true),
                 enabled: !_saving,
                 style: theme.textTheme.bodySmall,
                 textInputAction: TextInputAction.done,

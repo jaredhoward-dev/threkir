@@ -40,12 +40,30 @@ class RestoredItems {
   LocalRoutineStore? _routines;
   final LocalRunStore? _runs;
 
+  final List<OfflineSyncStore> _own = [];
+
+  T _made<T extends OfflineSyncStore>(T store) {
+    _own.add(store);
+    return store;
+  }
+
+  /// Closes the stores opened here, and none that was passed in.
+  void dispose() {
+    for (final store in _own) {
+      store.dispose();
+    }
+    if (_own.contains(_gym)) _gym = null;
+    if (_own.contains(_food)) _food = null;
+    if (_own.contains(_routines)) _routines = null;
+    _own.clear();
+  }
+
   Future<LocalGymStore> _gymStore() async =>
-      _gym ??= await _opened(LocalGymStore.app ?? LocalGymStore());
+      _gym ??= await _opened(LocalGymStore.app ?? _made(LocalGymStore()));
   Future<LocalFoodStore> _foodStore() async =>
-      _food ??= await _opened(LocalFoodStore.app ?? LocalFoodStore());
+      _food ??= await _opened(LocalFoodStore.app ?? _made(LocalFoodStore()));
   Future<LocalRoutineStore> _routineStore() async =>
-      _routines ??= await _opened(LocalRoutineStore());
+      _routines ??= await _opened(_made(LocalRoutineStore()));
 
   static Future<T> _opened<T extends OfflineSyncStore>(T store) async {
     if (store.dir == null) await store.init();
@@ -105,6 +123,7 @@ class RestoredItems {
         final at = item.itemDate;
         if (at == null) return false;
         final store = await _foodStore();
+        final mark = store.accountMark();
         final rows = await api.fetchFoodLog(
           from: at,
           to: at.add(const Duration(seconds: 1)),
@@ -119,6 +138,7 @@ class RestoredItems {
               syncState: SyncState.synced,
               lastModifiedAt: storedClockOrEpoch(json['last_modified_at']),
             ),
+            mark: mark,
           );
           return true;
         }
@@ -130,6 +150,7 @@ class RestoredItems {
         return shown ?? false;
       case DeletedItemKind.gymRoutine:
         final store = await _routineStore();
+        final mark = store.accountMark();
         final found = await api.fetchGymRoutineDetail(item.id);
         if (found == null || !sameReader()) return false;
         final json = found.routine.toJson();
@@ -140,6 +161,7 @@ class RestoredItems {
             syncState: SyncState.synced,
             lastModifiedAt: storedClockOrEpoch(json['last_modified_at']),
           ),
+          mark: mark,
         );
         return true;
       case DeletedItemKind.sessionPlan:

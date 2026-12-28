@@ -102,6 +102,7 @@ test.describe('/sessions/[id] — save-retry double submit', () => {
 		expect(workoutPosts).toBe(1);
 
 		const retry = page.getByTestId('session-retry-save');
+		await expect(retry).toBeFocused();
 		await retry.dispatchEvent('click');
 		await retry.dispatchEvent('click');
 

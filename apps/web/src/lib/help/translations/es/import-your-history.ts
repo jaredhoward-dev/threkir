@@ -75,7 +75,7 @@ export const translation: GuideTranslation = {
 				},
 				{
 					type: 'p',
-					text: 'Los archivos GPX y TCX que vienen dentro de un zip de exportación de Strava o Garmin se leen como carreras, así que las importaciones masivas de arriba son la forma de añadir un historial de actividades GPX.',
+					text: 'Los archivos GPX y TCX que vienen dentro de un zip de exportación de Strava o Garmin se leen como actividades, cada una con el deporte que indica, así que las importaciones masivas de arriba son la forma de añadir un historial de actividades GPX.',
 				},
 			],
 		},
@@ -119,7 +119,7 @@ export const translation: GuideTranslation = {
 		's2.b2': '7d501c5e8de3d96e',
 		's3.heading': '8b42dffcf7f0d635',
 		's3.b0': '0dba61c98d441dad',
-		's3.b1': '5dbef244bd55926e',
+		's3.b1': 'e555e3a434868b5a',
 		's4.heading': '35509c7701b9dabc',
 		's4.b0': '26a0daac64b29af6',
 		's4.b1': '62def7927f0a45bf',

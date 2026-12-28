@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { withinChars } from '#lib/util/char_limit.ts';
+	import { charLimit, refuseTooLong } from '#lib/util/char_limit.svelte.ts';
 	import { localStore } from '#lib/core/browser_storage.ts';
 	import { activeFormatLocale } from '#lib/format/time.ts';
 	import ProUpsellLink from '#lib/components/ProUpsellLink.svelte';
@@ -7,6 +9,7 @@
 	import { componentLifetime } from '#lib/core/component_lifetime.ts';
 	import { renderCoachMarkdown } from '#lib/coach/markdown.ts';
 	import type { RealtimeChannel } from '@supabase/supabase-js';
+	import { currentSession, sessionAccessToken } from '#lib/core/session.ts';
 	import { supabase } from '#lib/core/supabase.ts';
 	import { AI_DISCLOSURE_ERROR } from '#lib/core/ai_disclosure.ts';
 	import { payloadSha256Hex } from '#lib/util/payload_hash.ts';
@@ -16,6 +19,14 @@
 	import AiTag from '#lib/components/AiTag.svelte';
 	import ChipDropdown from '#lib/components/ChipDropdown.svelte';
 	import { TIER_LIMITS } from '#lib/coach/types.ts';
+	import {
+		liveRowIndex,
+		mayHaveSaved,
+		overdueQuestion,
+		savedQuestionId,
+		stillCut,
+		type CutAnswer,
+	} from '#lib/coach/coach_turn.ts';
 	import { aiPlanEnabled } from '#lib/training/ai_plan_flag.ts';
 	import { aiPlanEditEnabled } from '#lib/training/ai_plan_edit_flag.ts';
 	import { coachEnabled } from '#lib/coach/coach_flag.ts';
@@ -32,6 +43,8 @@
 	import { motion } from '#lib/motion/motion.svelte.ts';
 	import type { TrainingPlan } from '#lib/types.ts';
 	import { handsFocus, handsFocusOnLeave } from '#lib/util/focus_handoff.ts';
+
+	const COACH_MESSAGE_MAX = 600;
 
 	interface Props {
 		/// The plan the thread is kept under. With `planScope` 'season' it is
@@ -72,9 +85,21 @@
 		role: CoachMessageRole;
 		content: string;
 		reaction?: 'up' | 'down' | null;
+		created_at?: string;
 	}
 
+	/// The active conversation, whatever is on screen: a reply and a live row
+	/// go here even while an archive is open (decisions § 3519).
 	let messages = $state<Msg[]>([]);
+	let archiveMessages = $state<Msg[]>([]);
+	/// The question whose answer stopped. The server has it, so it is answered
+	/// again, never sent again.
+	let cut = $state<CutAnswer | null>(null);
+	/// A question that may still turn out to be saved: the request failed with
+	/// no word on it. Looked up before the same text is sent again.
+	let unsure: { text: string; known: ReadonlySet<string> } | null = null;
+	/// Questions that did not go while the composer held something newer.
+	let unsent = $state<string[]>([]);
 	/// Plan-edit proposals render as a card under the reply that links one
 	/// (decisions § 2230), behind the same fail-closed gate as the plan page.
 	const planEditCards = coachEnabled() && aiPlanEditEnabled();
@@ -117,23 +142,41 @@
 		return planId ? builder.eq('plan_id', planId) : builder.is('plan_id', null);
 	}
 
-	async function loadThread(userId: string): Promise<boolean> {
-		const { data, error: err } = await planFilter(
+	function activeRows(userId: string) {
+		return planFilter(
 			supabase
 				.from('coach_messages')
-				.select('id, role, content, reaction')
+				.select('id, role, content, reaction, created_at')
 				.eq('user_id', userId)
 				.is('archived_at', null)
 				.order('created_at', { ascending: true }),
 		);
+	}
+
+	/// Null when the conversation could not be read.
+	async function rereadThread(): Promise<Msg[] | null> {
+		if (!cachedUserId) return null;
+		try {
+			const { data, error: err } = await activeRows(cachedUserId);
+			if (err) throw dbError(err);
+			return (data ?? []) as Msg[];
+		} catch (e) {
+			console.error('[coach] thread re-read failed', thrownMessage(e));
+			return null;
+		}
+	}
+
+	async function loadThread(userId: string): Promise<boolean> {
+		const { data, error: err } = await activeRows(userId);
 		if (err) {
 			console.error('[coach] load thread failed', err);
-			threadLoaded = true;
 			return false;
 		}
 		const rows = (data ?? []) as Msg[];
 		if (rows.length > 0) {
 			messages = rows;
+			const last = rows[rows.length - 1];
+			cut = overdueQuestion(last, Date.parse(last.created_at ?? ''), Date.now()) ?? cut;
 			threadLoaded = true;
 			return true;
 		}
@@ -197,6 +240,7 @@
 			return;
 		}
 		messages = [];
+		cut = null;
 		viewingArchiveAt = null;
 		await loadArchives();
 	}
@@ -240,7 +284,8 @@
 
 	let activeThreadTitle = $derived.by(() => {
 		const firstUser = messages.find((m) => m.role === 'user');
-		return firstUser ? titleFromMessage(firstUser.content) : t('coachChat.newConversation');
+		if (firstUser) return titleFromMessage(firstUser.content);
+		return openFailed ? t('coachChat.coach') : t('coachChat.newConversation');
 	});
 
 	async function viewArchive(archivedAt: string) {
@@ -259,18 +304,21 @@
 			error = t('coachChat.errorLoadArchive');
 			return;
 		}
-		messages = (data ?? []) as Msg[];
+		archiveMessages = (data ?? []) as Msg[];
 		viewingArchiveAt = archivedAt;
 		await scrollToBottom({ force: true });
 	}
 
 	async function backToActive() {
 		viewingArchiveAt = null;
-		messages = [];
-		threadLoaded = false;
 		error = null;
-		if (cachedUserId && !(await loadThread(cachedUserId))) {
-			error = t('coachChat.errorLoad');
+		// The reply being streamed is written into the list a read would replace.
+		if (cachedUserId && !busy) {
+			messages = [];
+			threadLoaded = false;
+			signInUnread = false;
+			openFailed = !(await loadThread(cachedUserId));
+			if (!openFailed && !lifetime.aborted) subscribeToThread();
 		}
 		await scrollToBottom({ force: true });
 	}
@@ -362,12 +410,34 @@
 	}
 
 	const lifetime = componentLifetime();
-	onMount(async () => {
-		const { data: { session } } = await supabase.auth.getSession();
-		if (!session) return;
+	/// The conversation was not read, so a blank one would say there is none, and
+	/// a message sent now would go to the Coach without what came before it
+	/// (decisions § 3486, § 3506). Stays up until a read lands.
+	let openFailed = $state(false);
+	/// It was the sign-in that could not be read, not the conversation.
+	let signInUnread = $state(false);
+	let reopening = $state(false);
+
+	/// False when there is nobody to open a chat for, no telling who, or their
+	/// conversation could not be read.
+	async function readChat(): Promise<boolean> {
+		let session: Awaited<ReturnType<typeof currentSession>>;
+		try {
+			session = await currentSession();
+		} catch (e) {
+			console.error('[coach] session read failed', thrownMessage(e));
+			signInUnread = true;
+			openFailed = true;
+			return false;
+		}
+		signInUnread = false;
+		if (!session) {
+			openFailed = false;
+			return false;
+		}
 		cachedUserId = session.user.id;
 		void loadShareCoaches();
-		await loadThread(session.user.id);
+		openFailed = !(await loadThread(session.user.id));
 		await loadArchives();
 		const [usageRes, proRes] = await Promise.all([
 			supabase.rpc('get_coach_usage', { p_user_id: session.user.id }, { get: true }),
@@ -387,12 +457,30 @@
 		}
 
 		await loadContextSummary(session.user.id);
+		return !openFailed;
+	}
+
+	onMount(async () => {
+		if (!(await readChat())) return;
 		// Closed while loading: onDestroy has already run, so a channel opened
 		// now would outlive the chat.
 		if (lifetime.aborted) return;
 		subscribeToThread();
 		await scrollToBottom({ force: true });
 	});
+
+	async function reopenChat() {
+		// The reply being streamed is written into the list a read would replace.
+		if (busy || reopening) return;
+		reopening = true;
+		try {
+			if (!(await readChat()) || lifetime.aborted) return;
+			subscribeToThread();
+			await scrollToBottom({ force: true });
+		} finally {
+			reopening = false;
+		}
+	}
 
 	$effect(() => {
 		const _ = runsLimit;
@@ -534,9 +622,93 @@
 
 	async function send() {
 		const text = draft.trim();
-		if (!text || busy) return;
-		await runTurn({ mode: 'send', userText: text });
+		if (!text || busy || openFailed || refuseTooLong([text, COACH_MESSAGE_MAX])) return;
 		draft = '';
+		await ask(text);
+	}
+
+	async function ask(text: string) {
+		if (unsure?.text === text && !(await wasNotSaved(unsure))) return;
+		await runTurn({ mode: 'send', userText: text });
+	}
+
+	/// True when the question can be sent again. When the server turns out to
+	/// have it, its answer is asked for instead.
+	async function wasNotSaved(q: { text: string; known: ReadonlySet<string> }): Promise<boolean> {
+		const here = shownIds();
+		busy = true;
+		error = null;
+		const rows = await rereadThread();
+		busy = false;
+		if (!rows) {
+			error = t('coachChat.errorTransport');
+			giveBack(q.text);
+			return false;
+		}
+		unsure = null;
+		const saved = savedQuestionId(rows, q.known, q.text);
+		if (!saved) return true;
+		adoptRows(rows, here);
+		cut = { questionId: saved, partial: '' };
+		if (stillCut(messages, cut)) await runTurn({ mode: 'regenerate' });
+		return false;
+	}
+
+	async function retryUnsent(text: string) {
+		if (busy || openFailed) return;
+		unsent = unsent.filter((u) => u !== text);
+		await ask(text);
+	}
+
+	/// Asks for the answer that stopped. The conversation is read first: the
+	/// server may have finished it after the connection dropped.
+	async function retryAnswer() {
+		const stopped = cut;
+		if (busy || openFailed || !stopped) return;
+		const here = shownIds();
+		busy = true;
+		error = null;
+		const rows = await rereadThread();
+		busy = false;
+		if (!rows) {
+			error = t('coachChat.errorTransport');
+			return;
+		}
+		if (!rows.some((r) => r.id === stopped.questionId)) {
+			error = t('coachChat.errorStaleThread');
+			return;
+		}
+		adoptRows(rows, here);
+		if (!stillCut(messages, stopped)) return;
+		const last = messages[messages.length - 1];
+		if (last.role === 'assistant' && last.id) await regenerate(last.id);
+		else await runTurn({ mode: 'regenerate' });
+	}
+
+	function shownIds(): Set<string> {
+		return new Set(messages.flatMap((m) => (m.id ? [m.id] : [])));
+	}
+
+	/// Takes the server's account of the conversation, keeping what arrived
+	/// live while it was being read. `known` is what was here before.
+	function adoptRows(rows: Msg[], known: ReadonlySet<string>) {
+		const read = new Set(rows.map((r) => r.id));
+		messages = [
+			...rows,
+			...messages.filter((m) => m.id != null && !known.has(m.id) && !read.has(m.id)),
+		];
+	}
+
+	/// Back in the composer, unless something newer is there: then it waits
+	/// above it.
+	function giveBack(text: string) {
+		const typed = draft.trim();
+		if (!typed) {
+			draft = text;
+			void tick().then(autoGrowComposer);
+		} else if (typed !== text && !unsent.includes(text)) {
+			unsent = [...unsent, text];
+		}
 	}
 
 	async function regenerate(assistantId: string) {
@@ -545,8 +717,7 @@
 		if (idx === -1) return;
 		// Lop off the assistant bubble and any trailing messages locally;
 		// the server will mirror this with a delete and re-stream.
-		messages = messages.slice(0, idx);
-		await runTurn({ mode: 'regenerate', anchorId: assistantId });
+		await runTurn({ mode: 'regenerate', anchorId: assistantId, keep: messages.slice(0, idx) });
 	}
 
 	function startEdit(userId: string, currentContent: string) {
@@ -562,16 +733,14 @@
 	async function commitEdit() {
 		const newText = editingDraft.trim();
 		const id = editingId;
-		if (!id || !newText || busy) return;
+		if (!id || !newText || busy || refuseTooLong([newText, COACH_MESSAGE_MAX])) return;
 		const idx = messages.findIndex((m) => m.id === id);
 		if (idx === -1) return;
 		// Replace this user message + drop everything after, mirroring
 		// the server's truncate-and-rerun.
-		const trimmed = messages.slice(0, idx);
-		messages = trimmed;
 		editingId = null;
 		editingDraft = '';
-		await runTurn({ mode: 'edit', userText: newText, anchorId: id });
+		await runTurn({ mode: 'edit', userText: newText, anchorId: id, keep: messages.slice(0, idx) });
 	}
 
 	/// The reply streams for a while, so focus does not wait for it.
@@ -579,16 +748,120 @@
 		void commitEdit();
 	}
 
-	async function runTurn(opts: { mode: CoachMode; userText?: string; anchorId?: string }) {
+	interface Turn {
+		mode: CoachMode;
+		text: string | null;
+		anchorId: string | null;
+		/// The conversation as it was, for a turn the server refused.
+		before: Msg[];
+		known: ReadonlySet<string>;
+		replyIdx: number;
+		started: boolean;
+		done: boolean;
+	}
+
+	/// The server stored nothing, so the conversation is as it was.
+	function withdrawTurn(turn: Turn) {
+		messages = [...turn.before, ...messages.slice(turn.replyIdx + 1)];
+		if (turn.text == null) {
+			const last = turn.before[turn.before.length - 1];
+			if (last?.role === 'user' && last.id) cut = { questionId: last.id, partial: '' };
+			return;
+		}
+		returnText(turn, turn.text);
+	}
+
+	function returnText(turn: Turn, text: string) {
+		if (turn.mode === 'edit' && editingId == null && messages.some((m) => m.id === turn.anchorId)) {
+			editingId = turn.anchorId;
+			editingDraft = text;
+		} else {
+			giveBack(text);
+		}
+	}
+
+	/// The request failed without saying whether the question was stored, so the
+	/// server is asked before it is offered to be sent again.
+	async function recoverTurn(turn: Turn) {
+		const rows = await rereadThread();
+		const bubble = messages[turn.replyIdx - 1];
+		const live = turn.text != null && bubble?.role === 'user' ? bubble.id : null;
+		if (!rows) {
+			if (live) {
+				messages = messages.filter((_, i) => i !== turn.replyIdx);
+				cut = { questionId: live, partial: '' };
+				return;
+			}
+			if (turn.text != null) unsure = { text: turn.text, known: turn.known };
+			withdrawTurn(turn);
+			return;
+		}
+		const saved = live ?? (turn.text != null ? savedQuestionId(rows, turn.known, turn.text) : null);
+		adoptRows(rows, turn.known);
+		if (turn.text != null && !saved) {
+			unsure = { text: turn.text, known: turn.known };
+			returnText(turn, turn.text);
+			return;
+		}
+		if (saved) {
+			error = null;
+			cut = { questionId: saved, partial: '' };
+			return;
+		}
+		const last = messages[messages.length - 1];
+		if (last?.role === 'user' && last.id) cut = { questionId: last.id, partial: '' };
+	}
+
+	/// A stream that closed. One that did not finish leaves the question where
+	/// the server has it, or gives it back when the server does not.
+	async function settleStream(turn: Turn) {
+		const reply = messages[turn.replyIdx]?.content ?? '';
+		if (turn.done && reply) return;
+		if (!turn.started) {
+			error = t('coachChat.errorTransport');
+			await recoverTurn(turn);
+			return;
+		}
+		const question = messages[turn.replyIdx - 1];
+		if (!reply) messages = messages.filter((_, i) => i !== turn.replyIdx);
+		if (question?.role === 'user' && question.id) {
+			cut = { questionId: question.id, partial: reply };
+			return;
+		}
+		error = t('coachChat.errorStreamFailed');
+		if (!reply && turn.text != null) {
+			messages = messages.filter((_, i) => i !== turn.replyIdx - 1);
+			giveBack(turn.text);
+		}
+	}
+
+	async function runTurn(opts: {
+		mode: CoachMode;
+		userText?: string;
+		anchorId?: string;
+		keep?: Msg[];
+	}) {
 		busy = true;
 		error = null;
 
-		if (opts.userText) {
-			messages = [...messages, { id: null, role: 'user', content: opts.userText }];
-		}
-		// Placeholder assistant bubble that streamed tokens flow into.
-		messages = [...messages, { id: null, role: 'assistant', content: '' }];
+		const before = messages;
+		// The empty assistant bubble is what streamed tokens flow into.
+		messages = [
+			...(opts.keep ?? before),
+			...(opts.userText ? [{ id: null, role: 'user' as const, content: opts.userText }] : []),
+			{ id: null, role: 'assistant', content: '' },
+		];
 		const assistantIdx = messages.length - 1;
+		const turn: Turn = {
+			mode: opts.mode,
+			text: opts.userText ?? null,
+			anchorId: opts.anchorId ?? null,
+			before,
+			known: new Set(before.flatMap((m) => (m.id ? [m.id] : []))),
+			replyIdx: assistantIdx,
+			started: false,
+			done: false,
+		};
 		await scrollToBottom({ force: true });
 
 		try {
@@ -625,10 +898,10 @@
 				});
 			}
 
-			let session = (await supabase.auth.getSession()).data.session;
-			let token = session?.access_token;
+			const token = await sessionAccessToken();
 			if (!token) {
 				error = t('coachChat.errorSignInFirst');
+				withdrawTurn(turn);
 				return;
 			}
 
@@ -638,13 +911,14 @@
 				// Stale JWT — refresh once + replay. If refresh itself
 				// fails the second 401 falls through to the error branch
 				// below with the standard "Please sign in" copy.
+				let refreshed: string | null = null;
 				try {
-					const refreshed = await supabase.auth.refreshSession();
-					token = refreshed.data.session?.access_token ?? token;
-					res = await postCoach(token);
+					refreshed = (await supabase.auth.refreshSession()).data.session?.access_token ?? token;
 				} catch (_) {
 					/* fall through to the error branch */
 				}
+				// Outside the catch: a replay that drops is not a refusal.
+				if (refreshed) res = await postCoach(refreshed);
 			}
 
 			const ct = res.headers.get('content-type') ?? '';
@@ -675,27 +949,32 @@
 				} else {
 					error = res.status >= 500 ? t('coachChat.errorUnavailable') : t('coachChat.errorGeneric', { status: res.status });
 				}
-				// Roll back the placeholders.
-				messages = messages.slice(0, opts.userText ? assistantIdx - 1 : assistantIdx);
+				if (mayHaveSaved(res.status)) await recoverTurn(turn);
+				else withdrawTurn(turn);
 				return;
 			}
 
 			usedToday++;
-			await readSse(res, assistantIdx);
+			await readSse(res, turn);
+			await settleStream(turn);
 		} catch (e) {
 			// Transport-layer failure (DNS, TLS, abort). Map to a
 			// user-actionable string; full detail goes to console for
 			// triage. Audit/coach May 2026 Low #16.
 			console.error('[coach] transport error', e);
-			error = t('coachChat.errorTransport');
-			messages = messages.slice(0, opts.userText ? assistantIdx - 1 : assistantIdx);
+			if (turn.started) {
+				await settleStream(turn);
+			} else {
+				error = t('coachChat.errorTransport');
+				await recoverTurn(turn);
+			}
 		} finally {
 			busy = false;
 			await loadArchives();
 		}
 	}
 
-	async function readSse(res: Response, assistantIdx: number) {
+	async function readSse(res: Response, turn: Turn) {
 		if (!res.body) return;
 		const reader = res.body.getReader();
 		const decoder = new TextDecoder();
@@ -708,12 +987,20 @@
 			while ((breakIdx = buffer.indexOf('\n\n')) !== -1) {
 				const eventBlock = buffer.slice(0, breakIdx);
 				buffer = buffer.slice(breakIdx + 2);
-				handleSseEvent(eventBlock, assistantIdx);
+				handleSseEvent(eventBlock, turn);
 			}
 		}
 	}
 
-	function handleSseEvent(block: string, assistantIdx: number) {
+	/// The row for a bubble may have arrived live first, as a message of its own.
+	function claimRow(at: number, id: string) {
+		messages = messages
+			.map((m, i) => (i === at ? { ...m, id } : m))
+			.filter((m, i) => i <= at || m.id !== id);
+	}
+
+	function handleSseEvent(block: string, turn: Turn) {
+		const assistantIdx = turn.replyIdx;
 		const lines = block.split('\n');
 		let event = 'message';
 		let data = '';
@@ -729,6 +1016,7 @@
 			return;
 		}
 		if (event === 'meta') {
+			turn.started = true;
 			const userMessageId = parsed.user_message_id as string | null;
 			if (userMessageId) {
 				// Stitch the new user-message id onto the most recent
@@ -737,7 +1025,7 @@
 				const userIdx = assistantIdx - 1;
 				const m = messages[userIdx];
 				if (m && m.role === 'user' && !m.id) {
-					messages[userIdx] = { ...m, id: userMessageId };
+					claimRow(userIdx, userMessageId);
 				}
 			}
 			if (typeof parsed.tier === 'string') {
@@ -752,12 +1040,12 @@
 			if (cur) {
 				messages[assistantIdx] = { ...cur, content: cur.content + text };
 			}
-			scrollToBottom();
+			if (viewingArchiveAt == null) scrollToBottom();
 		} else if (event === 'done') {
+			turn.done = true;
 			const id = parsed.assistant_message_id as string | null;
 			if (id) {
-				const cur = messages[assistantIdx];
-				if (cur) messages[assistantIdx] = { ...cur, id };
+				if (messages[assistantIdx]) claimRow(assistantIdx, id);
 				freshReplies = [...freshReplies, id];
 			}
 			// Announce the completed reply to assistive tech exactly once
@@ -774,8 +1062,8 @@
 				};
 			}
 		} else if (event === 'error') {
-			// The event's own text is never shown (§ 2509): catalogue copy only.
-			error = t('coachChat.errorStreamFailed');
+			// The event's own text is never shown (§ 2509): settleStream says
+			// what happened, in catalogue copy.
 			// The server refunds the cap slot (refund_coach_usage_slot) when a
 			// stream fails before any token is produced, but that corrected
 			// count only reaches us on this `error` event — never via `done`.
@@ -903,11 +1191,21 @@
 	// assistant row when it completes; until then we show the typing
 	// indicator and let the realtime subscription pick the reply up.
 	let awaitingAssistant = $derived.by(() => {
-		if (busy) return true;
 		if (viewingArchiveAt != null) return false;
+		if (busy) return true;
 		const last = messages[messages.length - 1];
-		return last?.role === 'user' && last.id != null;
+		return last?.role === 'user' && last.id != null && !answerCut;
 	});
+	let answerCut = $derived(!busy && stillCut(messages, cut));
+	let shown = $derived(viewingArchiveAt == null ? messages : archiveMessages);
+	/// A reply on its way would be stored in the conversation after this one.
+	let newChatHeld = $derived(viewingArchiveAt == null && (busy || messages.length === 0));
+
+	function newChat() {
+		if (newChatHeld) return;
+		if (viewingArchiveAt) void backToActive();
+		else showArchiveConfirm = true;
+	}
 
 	// Realtime subscription — fires when a row is inserted into
 	// coach_messages for the active thread (RLS scopes to the caller).
@@ -915,7 +1213,7 @@
 	let realtimeChannel: RealtimeChannel | null = null;
 
 	function subscribeToThread() {
-		if (!cachedUserId) return;
+		if (!cachedUserId || realtimeChannel) return;
 		// supabase.channel() hands back an existing channel on the same topic,
 		// and the previous mount's channel stays listed until the server acks
 		// its leave. A remount inside that window (the plan picker navigates)
@@ -942,15 +1240,30 @@
 					};
 					// Filter to the active thread for the current plan-scope.
 					if (row.archived_at != null) return;
+					// The read that failed brings this row too, with the rest.
+					if (openFailed) return;
 					const expectedPlan = planId ?? null;
 					if ((row.plan_id ?? null) !== expectedPlan) return;
-					// Skip rows we already have (the same tab inserted them).
-					if (messages.some((m) => m.id === row.id)) return;
+					// The question that failed was saved after all.
+					if (!busy && row.role === 'user' && row.content === unsure?.text && !unsure.known.has(row.id)) {
+						const text = unsure.text;
+						unsure = null;
+						error = null;
+						if (draft.trim() === text) draft = '';
+						unsent = unsent.filter((u) => u !== text);
+					}
+					const at = liveRowIndex(messages, row);
+					if (at !== -1) {
+						const m = messages[at];
+						// Tokens still on their way would be added after the full text.
+						if (m.id == null) messages[at] = { ...m, id: row.id, content: busy ? m.content : row.content };
+						return;
+					}
 					messages = [
 						...messages,
 						{ id: row.id, role: row.role, content: row.content, reaction: row.reaction },
 					];
-					scrollToBottom();
+					if (viewingArchiveAt == null) scrollToBottom();
 				},
 			)
 			.subscribe();
@@ -971,8 +1284,8 @@
 			<button
 				type="button"
 				class="header-btn primary-btn"
-				onclick={() => (messages.length > 0 && viewingArchiveAt == null) ? (showArchiveConfirm = true) : (viewingArchiveAt && backToActive())}
-				disabled={messages.length === 0 && viewingArchiveAt == null}
+				onclick={newChat}
+				aria-disabled={newChatHeld}
 				title={t('coachChat.newChatTitle')}
 			>
 				<span class="material-symbols">add</span>
@@ -1176,7 +1489,7 @@
 		     token and echo the user's own message). WCAG 4.1.3. -->
 		<div class="scroll-wrap">
 			<div class="scroll" bind:this={scrollEl} role="log" aria-live="off" onscroll={onScroll}>
-				{#if threadLoaded && messages.length === 0}
+				{#if threadLoaded && shown.length === 0}
 					<div class="primer">
 						<p>
 							{#if hasPlan}
@@ -1192,23 +1505,23 @@
 						</div>
 					</div>
 				{/if}
-				{#each messages as m, i (i)}
+				{#each shown as m, i (i)}
 					<div class="bubble" class:user={m.role === 'user'} data-role={m.role}>
 						{#if m.role === 'assistant'}
 							{@render aiByline()}
 						{/if}
 						{#if m.role === 'user' && editingId === m.id && m.id != null}
 							<div class="edit-form">
-								<textarea bind:value={editingDraft} rows="3" aria-label={t('coachChat.editMessageLabel')}></textarea>
+								<textarea bind:value={editingDraft} rows="3" aria-label={t('coachChat.editMessageLabel')} {@attach charLimit(COACH_MESSAGE_MAX, () => editingDraft)}></textarea>
 								<div class="edit-actions">
-									<button type="button" class="btn-primary" onclick={handsFocus(resendEdit, () => composerEl ?? scrollEl)} disabled={!editingDraft.trim()}>
+									<button type="button" class="btn-primary" onclick={handsFocus(resendEdit, () => composerEl ?? scrollEl)} disabled={!editingDraft.trim() || !withinChars(editingDraft.trim(), COACH_MESSAGE_MAX)}>
 										{t('coachChat.saveAndResend')}
 									</button>
 									<button type="button" class="header-btn" onclick={handsFocus(cancelEdit, `#coach-edit-${m.id}`)}>{t('coachChat.cancel')}</button>
 								</div>
 							</div>
 						{:else if m.role === 'assistant'}
-							{#if !m.content && awaitingAssistant && i === messages.length - 1}
+							{#if !m.content && awaitingAssistant && i === shown.length - 1}
 								<div class="typing-dots" aria-label={t('coachChat.coachThinking')}>
 									<span></span><span></span><span></span>
 								</div>
@@ -1231,7 +1544,7 @@
 						{:else}
 							<span>{m.content}</span>
 						{/if}
-						{#if !viewingArchiveAt && m.id && !(awaitingAssistant && i === messages.length - 1)}
+						{#if !viewingArchiveAt && m.id && !(awaitingAssistant && i === shown.length - 1)}
 							<div class="bubble-actions">
 								<button
 									type="button"
@@ -1319,8 +1632,55 @@
 			{/if}
 		</div>
 
+		{#if openFailed && !viewingArchiveAt}
+			<p class="error" role="alert" data-testid="coach-open-failed">
+				{signInUnread ? t('coachChat.errorSignInUnread') : t('coachChat.errorLoad')}
+				<button
+					type="button"
+					class="btn btn-outline btn-sm"
+					aria-disabled={reopening}
+					onclick={handsFocus(reopenChat, '#main-content textarea')}
+				>
+					{reopening ? t('shell.loading') : t('coachChat.planEditRetry')}
+				</button>
+			</p>
+		{/if}
 		{#if error}
 			<p class="error">{error}</p>
+		{/if}
+		{#if answerCut && !viewingArchiveAt}
+			<p class="error" role="alert" data-testid="coach-answer-cut">
+				{t('coachChat.errorStreamFailed')}
+				{#if !limitReached}
+					<button
+						type="button"
+						class="btn btn-outline btn-sm"
+						onclick={handsFocus(() => void retryAnswer(), () => composerEl ?? scrollEl)}
+					>
+						{t('coachChat.planEditRetry')}
+					</button>
+				{/if}
+			</p>
+		{/if}
+		{#if !viewingArchiveAt}
+			{#each unsent as text (text)}
+				<div class="unsent" data-testid="coach-unsent">
+					<p>{text}</p>
+					{#if !limitReached}
+						<button
+							type="button"
+							class="btn btn-outline btn-sm"
+							aria-disabled={busy || openFailed}
+							onclick={handsFocus(() => void retryUnsent(text), () => composerEl ?? scrollEl)}
+						>
+							{t('coachChat.planEditRetry')}
+						</button>
+					{/if}
+				</div>
+			{/each}
+			{#if limitReached && draft.trim()}
+				<div class="unsent" data-testid="coach-unsent"><p>{draft.trim()}</p></div>
+			{/if}
 		{/if}
 
 		{#if viewingArchiveAt}
@@ -1345,9 +1705,9 @@
 					oninput={autoGrowComposer}
 					onkeydown={onComposerKeydown}
 					rows="1"
-					maxlength="600"
+					{@attach charLimit(COACH_MESSAGE_MAX, () => draft)}
 				></textarea>
-				<button type="submit" class="btn-primary" aria-disabled={busy || !draft.trim()}>
+				<button type="submit" class="btn-primary" aria-disabled={busy || openFailed || !draft.trim()}>
 					{busy ? '…' : t('coachChat.send')}
 				</button>
 			</form>
@@ -1611,7 +1971,8 @@
 		color: var(--color-primary);
 		border-color: var(--color-primary);
 	}
-	.header-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+	.header-btn:disabled,
+	.header-btn[aria-disabled='true'] { opacity: 0.5; cursor: not-allowed; }
 	.header-btn.primary-btn {
 		background: var(--color-primary);
 		color: white;
@@ -1787,6 +2148,13 @@
 	.tier-free { background: var(--color-bg-tertiary); color: var(--color-text-secondary); }
 	.cache-note { font-size: 0.72rem; color: var(--color-text-tertiary); }
 	.save-icon { font-size: 0.85rem; line-height: 1; vertical-align: -2px; margin-inline-end: 0.15rem; }
+	.unsent {
+		display: flex; align-items: center; gap: var(--space-sm);
+		padding: var(--space-sm) var(--space-md); margin: 0 var(--space-sm) var(--space-sm);
+		border: 1px solid var(--color-border); border-radius: var(--radius-md);
+		font-size: 0.88rem;
+	}
+	.unsent p { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 	.limit-bar {
 		display: flex; align-items: center; gap: 0.5rem;
 		padding: var(--space-sm) var(--space-md);

@@ -357,9 +357,9 @@ test('a run sent to Recently deleted keeps its files', () => {
 	const data = read('src/lib/core/data.ts');
 	const body = data.match(/export async function deleteRun\(id: string, choice: DeleteChoice\)[\s\S]*?\n\}/)?.[0];
 	assert.ok(body, 'Could not locate deleteRun in data.ts');
-	assert.match(body, /return deleteItem\('run', id, choice, \(\) => eraseRun\(id\)\);/);
+	assert.match(body, /return deleteItem\('run', id, choice, \(\) => eraseRunRow\(id\)\);/);
 	assert.doesNotMatch(body, /storage/);
-	assert.equal((data.match(/eraseRun\(/g) ?? []).length, 2, 'only deleteRun may erase a run');
+	assert.equal((data.match(/eraseRunRow\(/g) ?? []).length, 1, 'only deleteRun may erase a run');
 	assert.equal((data.match(/from\(TABLES\.runs\)\s*\.delete\(/g) ?? []).length, 0);
 });
 
@@ -368,10 +368,6 @@ test('no client removes the files of a run it is deleting (decisions § 3408)', 
 	// safe behind the version it names; a file removal has no such check, so
 	// the files are listed for the worker by the transaction that deletes the
 	// row.
-	const web = read('src/lib/core/data.ts').match(/async function eraseRun\(id: string\)[\s\S]*?\n\}/)?.[0];
-	assert.ok(web, 'Could not locate eraseRun in data.ts');
-	assert.match(web, /await eraseRunRow\(id\);/);
-	assert.doesNotMatch(web, /storage/);
 	const erase = read('src/lib/settings/recently_deleted_api.ts').match(/export async function eraseRunRow\([\s\S]*?\n\}/)?.[0];
 	assert.ok(erase, 'Could not locate eraseRunRow');
 	assert.match(erase, /rpc\('delete_run_for_good', \{ p_id: id, p_expected_updated_at: updatedAt \}\)/);

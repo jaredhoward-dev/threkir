@@ -57,9 +57,11 @@ Widget _app(LocalRoutineStore store, LocalGymStore gym, String id,
 
 class _FakeSocial extends SocialService {
   final List<ClubView> clubs;
+  bool fails = false;
   _FakeSocial(this.clubs);
   @override
-  Future<List<ClubView>> fetchMyClubs() async => clubs;
+  Future<List<ClubView>> fetchMyClubs() async =>
+      fails ? throw Exception('offline') : clubs;
 }
 
 class _HistoryApi extends ApiClient {
@@ -467,7 +469,7 @@ void main() {
       late String localId;
       await tester.runAsync(() async {
         await f.store.replaceFromServer(_seed(_row('r-1', 'Mine', authorId: 'me')));
-        localId = (await f.store.createLocal(title: 'Built here')).id;
+        localId = (await f.store.createLocal(mark: f.store.accountMark(), title: 'Built here')).id;
       });
       for (final id in ['r-1', localId]) {
         await tester.pumpWidget(
@@ -541,6 +543,32 @@ void main() {
               find.textContaining(RegExp('^Push day · .*delete this routine'))),
           describe: 'the notice that the routine was kept');
       expect(f.store.byId('r-1')?.syncState, RoutineSyncState.synced);
+    });
+
+    testWidgets('asked before a sign-out says nothing was deleted',
+        (tester) async {
+      final f = await _fixture('delete_signed_out');
+      addTearDown(() => f.dir.deleteSync(recursive: true));
+      await tester.runAsync(() => f.store
+          .replaceFromServer(_seed(_row('r-1', 'Push day', authorId: 'me'))));
+      final api = _DeleteApi(refuse: false);
+      await tester.pumpWidget(hosted(f.store, f.gym, api));
+      await tester.tap(find.text('open routine'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('More'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Delete'));
+      await tester.pumpAndSettle();
+      await tester.runAsync(f.store.clear);
+      await tester.tap(find.descendant(
+          of: find.byType(AlertDialog), matching: find.text('Delete')));
+      await pumpUntil(
+          tester,
+          () => tester.any(
+              find.text('You were signed out, so nothing was deleted.')),
+          describe: 'the banner');
+      expect(find.text('Routine deleted'), findsNothing);
+      expect(api.asked, isFalse);
     });
 
     testWidgets('the server accepts removes it', (tester) async {
@@ -624,7 +652,7 @@ void main() {
     Future<void> refusedEdit(LocalRoutineStore store, _EditApi api) async {
       final opened = store.byId('r-1')!;
       await store.updateLocal(opened,
-          openedAtWipe: store.wipes,
+          mark: store.accountMark(),
           title: 'Mine',
           exercises: opened.exercises);
       await store.syncWithServer(api);
@@ -770,6 +798,7 @@ void main() {
           ],
         );
         await f.gym.createLocal(
+          mark: f.gym.accountMark(),
           title: 'Bench day',
           startedAt: DateTime.utc(2026, 3, 1, 10),
           durationS: 300,
@@ -867,6 +896,34 @@ void main() {
       await tester.pump();
       expect(find.text('Routine not found.'), findsOneWidget);
       expect(find.text('Start session'), findsNothing);
+    } finally {
+      f.dir.deleteSync(recursive: true);
+    }
+  });
+
+  testWidgets('clubs that could not be read are said where Publish would be, '
+      'with Retry (decisions § 3452)', (tester) async {
+    final f = await _fixture('publish_failed');
+    try {
+      await tester.runAsync(() => f.store.replaceFromServer(
+          _seed(_row('r-1', 'Push day', authorId: 'me'))));
+      final social = _FakeSocial([_club('c-1', 'Track Club', 'admin')])
+        ..fails = true;
+      await tester.pumpWidget(
+          _app(f.store, f.gym, 'r-1', social: social, viewerId: 'me'));
+      await tester.pump();
+      await tester.pump();
+      final error = find.byKey(const Key('routine-clubs-error'));
+      expect(error, findsOneWidget);
+      expect(find.text('Publish to a club'), findsNothing);
+
+      social.fails = false;
+      await tester
+          .tap(find.descendant(of: error, matching: find.text('Retry')));
+      await tester.pump();
+      await tester.pump();
+      expect(error, findsNothing);
+      expect(find.text('Publish to a club'), findsOneWidget);
     } finally {
       f.dir.deleteSync(recursive: true);
     }

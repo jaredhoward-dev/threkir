@@ -154,6 +154,10 @@ test('writes that go through an RPC or an Edge Function mark the lists they chan
 	}
 });
 
+/// Snapshots that hold no rows, so nothing in them can go stale: the page and
+/// all that it captures (decisions § 3455).
+const NO_ROWS: Record<string, string> = { 'u/[id]': 'capture: () => tab,' };
+
 test('every page that exports a snapshot is a registered list, captures its load token and checks it on restore', () => {
 	const pages: string[] = [];
 	(function walk(dir: string): void {
@@ -167,6 +171,12 @@ test('every page that exports a snapshot is a registered list, captures its load
 	assert.ok(pages.length >= SNAPSHOT_LISTS.length, 'found fewer snapshot pages than registered lists');
 
 	const seen = new Set<string>();
+	for (const [route, capture] of Object.entries(NO_ROWS)) {
+		const at = pages.indexOf(join('src/routes', route, '+page.svelte'));
+		assert.ok(at >= 0, `${route} no longer exports a snapshot: take it out of NO_ROWS`);
+		const [page] = pages.splice(at, 1);
+		assert.ok(readFileSync(page, 'utf-8').includes(capture), `${route} captures more than NO_ROWS says`);
+	}
 	for (const page of pages) {
 		const key = relative('src/routes', page).split(/[\\/]/)[0];
 		assert.ok(

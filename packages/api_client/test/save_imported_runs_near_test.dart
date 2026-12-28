@@ -15,6 +15,11 @@ class _FakeServer extends http.BaseClient {
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    if (request.url.path.endsWith('/rpc/save_imported_runs')) {
+      return http.StreamedResponse(
+          Stream.value(utf8.encode('{"code":"PGRST202","message":"none"}')), 404,
+          headers: {'content-type': 'application/json'}, request: request);
+    }
     final isRuns = request.url.path.endsWith('/rest/v1/runs');
     if (isRuns && request.method == 'GET') {
       if (!request.url.queryParametersAll.containsKey('started_at')) {
@@ -111,12 +116,16 @@ void main() {
     ]);
   });
 
-  test('a restore is told when each run held started and how far it went',
+  test('a restore is told when each run held started, how far and how long',
       () async {
     final owned = await _OwnedServer.ask();
     expect(owned.restoredAtByRunId, {'strava-row': '2026-12-01T00:00:00Z'});
     expect(owned.runEfforts, [
-      (startedAt: DateTime.utc(2026, 4, 9, 7, 1, 30), distanceMetres: 5060.0),
+      (
+        startedAt: DateTime.utc(2026, 4, 9, 7, 1, 30),
+        distanceMetres: 5060.0,
+        duration: const Duration(seconds: 1810),
+      ),
     ]);
   });
 }
@@ -151,6 +160,7 @@ class _OwnedServer extends http.BaseClient {
       'external_id': 'strava:1',
       'started_at': '2026-04-09T07:01:30+00:00',
       'distance_m': 5060,
+      'duration_s': 1810,
       'restored_at:metadata->>restored_at': '2026-12-01T00:00:00Z',
     };
     final asked = request.url.queryParameters['select']!.split(',');

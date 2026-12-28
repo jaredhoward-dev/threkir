@@ -679,6 +679,15 @@
       }
     }
   },
+  "importResultShownMaps": "{count, plural, one{Other people can see {count} run that now has a map, so they can see the map too} other{Other people can see {count} runs that now have a map, so they can see the maps too}}. Your privacy zones are applied. You can change who sees a run on its page.",
+  "@importResultShownMaps": {
+    "description": "Of the runs a Strava archive import gave a map to, those that people other than the runner can see, public or shared with followers. Shown under importResultFilledMaps",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "importResultMissingMaps": "{count, plural, one{1 run is here without its map. Choose the same file again to add it.} other{{count} runs are here without their maps. Choose the same file again to add them.}}",
   "@importResultMissingMaps": {
     "description": "Runs already here without a map whose map is in the Strava archive but could not be saved this time; importing the same file again retries them",
@@ -1215,6 +1224,18 @@
   "commonDismiss": "Dismiss",
   "@commonDismiss": {
     "description": "Generic tooltip for a dismiss / close icon button"
+  },
+  "commonTextTooLong": "Too long: {count}/{max}. Shorten the text to continue.",
+  "@commonTextTooLong": {
+    "description": "A capped text field holds more characters than its column takes. {count} and {max} count code points, as the server does. Nothing is cut; saving or sending waits until the text is shorter. Web twin common.textTooLong.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
   },
   "commonLabelValue": "{label}: {value}",
   "@commonLabelValue": {
@@ -3690,6 +3711,10 @@
   "@runWorkoutPlanChanged": {
     "description": "Banner when Start on today's workout finds it was moved, skipped, finished or removed elsewhere since the phone last read the plan; nothing starts"
   },
+  "runWorkoutPacesUnread": "Couldn't load your plan's paces, so some steps have no target pace.",
+  "@runWorkoutPacesUnread": {
+    "description": "Banner in place of 'Workout loaded' when the plan a workout belongs to could not be read, so its easy, tempo and similar steps have no pace to run to"
+  },
   "runWorkoutLoaded": "Workout loaded · {count, plural, one{{count} step} other{{count} steps}}",
   "@runWorkoutLoaded": {
     "description": "Banner shown when a structured workout is loaded on the recorder, before its run starts (the centre button's Start, or the countdown a Start on the workout already began)",
@@ -3826,6 +3851,14 @@
   "runSavedOffline": "Saved offline.",
   "@runSavedOffline": {
     "description": "Finish-summary status shown when the user is signed out and the run is saved locally only"
+  },
+  "runSavedForItsAccount": "Run saved. Sign in to the account that started it to see it.",
+  "@runSavedForItsAccount": {
+    "description": "Run screen: shown when a finished run belongs to an account that is not signed in, because the phone was signed out during the run"
+  },
+  "runNotKeptAccountDeleted": "Run not kept. The account that started it has been deleted.",
+  "@runNotKeptAccountDeleted": {
+    "description": "Run screen and home banner: a recording was thrown away because the account that started it was deleted from this phone during it"
   },
   "runSplitTick": "{distance} — {pace}",
   "@runSplitTick": {
@@ -5416,6 +5449,14 @@
       }
     }
   },
+  "routeSavedForItsAccount": "Route saved. Sign in to the account that made it to see it.",
+  "@routeSavedForItsAccount": {
+    "description": "Banner after a route is saved while the account that drew it, or whose run it came from, is not signed in"
+  },
+  "routeNotKeptAccountDeleted": "Route not saved. The account that made it has been deleted.",
+  "@routeNotKeptAccountDeleted": {
+    "description": "Banner when a route is not saved because the account that drew it, or whose run it came from, was deleted from this phone"
+  },
   "runDetailMakePublicFailed": "Could not make run public: {error}",
   "@runDetailMakePublicFailed": {
     "description": "Banner shown when flipping a run to public fails",
@@ -5687,6 +5728,15 @@
   "@routesImportFailedLocalOnly": {
     "description": "Banner shown when an imported route file resolves to an unreadable cloud-only content URI"
   },
+  "routesImportNotSaved": "{count, plural, =1{1 route could not be saved} other{{count} routes could not be saved}}",
+  "@routesImportNotSaved": {
+    "description": "Banner line after importing route files: how many routes were read but could not be saved on the phone, for example because it is full. Shown under routesImported when others were saved, or alone when none was.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "routesImported": "{count, plural, =1{{markers, plural, =0{Imported \"{name}\"} one{Imported \"{name}\" with {markers} course marker} other{Imported \"{name}\" with {markers} course markers}}} other{Imported {count} routes}}",
   "@routesImported": {
     "description": "Banner after importing a route file. One route is named, with how many course markers (aid stations, cut-offs and so on) the file carried; several give a count.",
@@ -5903,6 +5953,18 @@
       }
     }
   },
+  "routesDeleteAccountChanged": "The signed-in account changed, so deleting stopped. {deleted} deleted; {waiting} will be deleted when the first account signs in here again.",
+  "@routesDeleteAccountChanged": {
+    "description": "Banner when the account changed while several routes were being deleted: how many were deleted, and how many wait for the account that asked",
+    "placeholders": {
+      "deleted": {
+        "type": "int"
+      },
+      "waiting": {
+        "type": "int"
+      }
+    }
+  },
   "routesDeleteDone": "{count, plural, one{{count} route deleted.} other{{count} routes deleted.}}",
   "@routesDeleteDone": {
     "description": "Banner shown after a successful bulk delete of routes",
@@ -5911,6 +5973,56 @@
         "type": "int"
       }
     }
+  },
+  "routesDeletePhoneOnly": "{count, plural, one{{count} route removed from this phone only. We couldn't find it online, so nothing was deleted there.} other{{count} routes removed from this phone only. We couldn't find them online, so nothing was deleted there.}}",
+  "@routesDeletePhoneOnly": {
+    "description": "Banner after a delete that removed routes from this phone but nothing online, because the server did not show them. Can follow routesDeleteDone in one banner",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "routesUnplacedNotice": "{count, plural, one{We couldn't tell whose {count} route on this phone is.} other{We couldn't tell whose {count} routes on this phone are.}}",
+  "@routesUnplacedNotice": {
+    "description": "Note above the routes list: routes on this phone that neither the phone nor the server can match to an account. A Review button sits under it",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "routesUnplacedTitle": "Whose routes are these?",
+  "@routesUnplacedTitle": {
+    "description": "Title of the sheet that asks about routes that could not be matched to an account"
+  },
+  "routesUnplacedBody": "We couldn't match these routes to an account online, so this phone may hold the only copy. Nothing is sent or deleted until you choose. A route you keep is saved to your account as private.",
+  "@routesUnplacedBody": {
+    "description": "Intro of the sheet that asks about routes that could not be matched to an account"
+  },
+  "routesUnplacedKeep": "Keep as mine",
+  "@routesUnplacedKeep": {
+    "description": "Button: the route is the runner's own, so save it to their account"
+  },
+  "routesUnplacedNotMine": "Not mine",
+  "@routesUnplacedNotMine": {
+    "description": "Button on a route that may belong to someone else who uses this phone: leave it on the phone for them"
+  },
+  "routesUnplacedHidden": "Route from another account",
+  "@routesUnplacedHidden": {
+    "description": "Shown in place of the name of a route that may belong to someone else who uses this phone"
+  },
+  "routesUnplacedHiddenBody": "It may belong to someone else who uses this phone, so its name is hidden. Choose “Not mine” to leave it here for them.",
+  "@routesUnplacedHiddenBody": {
+    "description": "Under routesUnplacedHidden: why the name is hidden, and what the Not mine button (routesUnplacedNotMine) does"
+  },
+  "routesUnplacedRemoveTitle": "Remove this route?",
+  "@routesUnplacedRemoveTitle": {
+    "description": "Title of the confirm before a route that could not be matched to an account is removed from this phone"
+  },
+  "routesUnplacedRemoveBody": "This phone may hold the only copy. You can't undo this.",
+  "@routesUnplacedRemoveBody": {
+    "description": "Body of the confirm before a route that could not be matched to an account is removed from this phone"
   },
   "routeBuilderRouteCleared": "Route cleared",
   "@routeBuilderRouteCleared": {
@@ -6069,15 +6181,6 @@
     "description": "Banner shown when a built route saved locally but the cloud push failed",
     "placeholders": {
       "detail": {
-        "type": "String"
-      }
-    }
-  },
-  "routeBuilderLocationUnavailable": "Location unavailable: {error}",
-  "@routeBuilderLocationUnavailable": {
-    "description": "Banner shown when the Locate-me FAB can't get a position",
-    "placeholders": {
-      "error": {
         "type": "String"
       }
     }
@@ -7152,19 +7255,6 @@
   "@exploreRoutesLoadMoreFailed": {
     "description": "Banner shown when loading the next page of explore results fails"
   },
-  "exploreRoutesLocationPermissionRequired": "Location permission required to find nearby routes",
-  "@exploreRoutesLocationPermissionRequired": {
-    "description": "Error state shown when location permission is denied in near-me mode"
-  },
-  "exploreRoutesNearbyLocationUnavailable": "Location unavailable: {error}",
-  "@exploreRoutesNearbyLocationUnavailable": {
-    "description": "Error state shown when a near-me search cannot get a position; {error} is the lower-case reason (location off, no fix in time)",
-    "placeholders": {
-      "error": {
-        "type": "String"
-      }
-    }
-  },
   "exploreRoutesNearbyFailed": "Could not find nearby routes. Tap retry to try again.",
   "@exploreRoutesNearbyFailed": {
     "description": "Error state shown when a near-me search fails"
@@ -7172,10 +7262,6 @@
   "exploreRoutesEmptyNoMatch": "No routes match your search",
   "@exploreRoutesEmptyNoMatch": {
     "description": "Empty-state title when a search returns no results"
-  },
-  "exploreRoutesLocationOff": "Location is off for this app. Turn it on in Settings to see routes near you.",
-  "@exploreRoutesLocationOff": {
-    "description": "Explore's Near me when location was refused for good, above an Open settings button"
   },
   "exploreRoutesEmptyFiltered": "No routes match these filters.",
   "@exploreRoutesEmptyFiltered": {
@@ -8187,6 +8273,10 @@
       }
     }
   },
+  "planChangePlanChangedSince": "The plan has changed since this was sent, so it can't be applied. It has to be sent again.",
+  "@planChangePlanChangedSince": {
+    "description": "Suggested change to a race or goal time (decisions § 3543): refused because the plan changed after it was sent"
+  },
   "planChangeApprovedToast": "Change approved and applied to the plan",
   "@planChangeApprovedToast": {
     "description": "Suggested change to a coach-assigned plan (decisions § 2382): approvedToast"
@@ -8367,6 +8457,10 @@
   "@profileNotifPaymentReturned": {
     "description": "Inbox line: a payment for an event is being refunded. The event page says why"
   },
+  "profileNotifSafetyContactGone": "One of your safety contacts is no longer available. Check your list",
+  "@profileNotifSafetyContactGone": {
+    "description": "Inbox line for a safety contact who can no longer be alerted. A tap opens the safety contacts list"
+  },
   "profileNotifRefundFailed": "A refund we started couldn't be completed. The money is still with us and we'll arrange another way to return it.",
   "@profileNotifRefundFailed": {
     "description": "Notification text for a refund the bank reversed, on an event order or a donation"
@@ -8516,13 +8610,9 @@
   "@discoverNearLabel": {
     "description": "Events tab Filters sheet — heading of the near-me / near-a-place group, and the label of its active chip (Near: Richmond). Web twin discover.nearLabel"
   },
-  "discoverNearPlaceholder": "Near a place",
-  "@discoverNearPlaceholder": {
-    "description": "Events tab Filters sheet — label of the place field whose submitted text is geocoded to a search centre. Web twin discover.nearPlaceholder"
-  },
   "discoverNearMe": "Near me",
   "@discoverNearMe": {
-    "description": "Events tab Filters sheet — chip that centres the search on the best place the app already knows, and the active chip's value then. Web twin discover.nearMe"
+    "description": "Events tab and Races & courses Filters sheets: chip that centres the search on where the runner is (this may raise the system permission prompt), and the active chip then. Web twin discover.nearMe"
   },
   "discoverNearAnywhere": "Anywhere",
   "@discoverNearAnywhere": {
@@ -8531,10 +8621,6 @@
   "discoverNearNoMatch": "Couldn't find that place.",
   "@discoverNearNoMatch": {
     "description": "Events tab Filters sheet — the typed place could not be geocoded. Web twin discover.nearNoMatch"
-  },
-  "discoverNearUnavailable": "Couldn't work out where you are. Try a place instead.",
-  "@discoverNearUnavailable": {
-    "description": "Events tab Filters sheet — Near me found no remembered map view, no granted location fix and no recorded run start to centre on"
   },
   "discoverDistanceAway": "{distance} away",
   "@discoverDistanceAway": {
@@ -8588,6 +8674,10 @@
   "clubsSearchHint": "Search by name or location",
   "@clubsSearchHint": {
     "description": "Placeholder in the club search field"
+  },
+  "clubsAreaSearchLost": "Area search isn't working right now, so these are only the clubs whose name or location contains what you typed.",
+  "@clubsAreaSearchLost": {
+    "description": "Above the Browse results on Clubs when the typed place could not be looked up, so only name and location text was matched. Same text as web socialClubs.areaSearchLost"
   },
   "clubsSearchMineHint": "Search your clubs",
   "@clubsSearchMineHint": {
@@ -9063,6 +9153,14 @@
   "@eventNotFound": {
     "description": "Shown when the event does not exist"
   },
+  "eventGone": "This event was deleted, or you can no longer see it. The details here may be out of date, and you can't change them.",
+  "@eventGone": {
+    "description": "Event page already open when the server answers that the event no longer exists for this viewer (deleted, or made private; the two cannot be told apart). The page stays, its buttons that would change the event are off, and a Retry button follows"
+  },
+  "upcomingEventLoadFailed": "Couldn't load your next event.",
+  "@upcomingEventLoadFailed": {
+    "description": "On Home in the next event card's place when the read failed; Retry sits beside it. Same text as web dash.eventLoadFailed"
+  },
   "upcomingEventOpenFailed": "Couldn't open this event.",
   "@upcomingEventOpenFailed": {
     "description": "Banner when tapping the next-event card on Home cannot open the event (its club could not be read, or the runner left it); offers Retry"
@@ -9294,6 +9392,14 @@
   "@eventAttendanceNoShow": {
     "description": "Read-only attendance badge — did not attend"
   },
+  "eventWriteNoAnswer": "No answer in time. This may have gone through, so the page is checking.",
+  "@eventWriteNoAnswer": {
+    "description": "Club event page (decisions § 3456): banner when a write (RSVP, attendance, a result, race control, calling a date off) got no answer within the time limit and the page reads the event again to find out"
+  },
+  "eventPaymentCheckFailed": "Couldn't check whether a payment of yours was returned.",
+  "@eventPaymentCheckFailed": {
+    "description": "Club event page (decisions § 3456): in place of the returned-payment note when it could not be read; Retry follows"
+  },
   "eventAttendanceFailed": "Could not update attendance. Please try again.",
   "@eventAttendanceFailed": {
     "description": "Error banner when marking attendance fails"
@@ -9330,6 +9436,26 @@
   "eventRsvpDeclined": "Can't make it",
   "@eventRsvpDeclined": {
     "description": "RSVP chip — declined"
+  },
+  "eventGiveUpPlaceTitle": "Give up your place?",
+  "@eventGiveUpPlaceTitle": {
+    "description": "Dialog title: a runner who is going for free leaves an event that has since been given a price"
+  },
+  "eventGiveUpPlaceBody": "You won't be going any more, and your place opens up for someone on the waitlist. The event has a price now, so coming back later means paying for a place.",
+  "@eventGiveUpPlaceBody": {
+    "description": "Dialog body: the place goes to the waitlist, and coming back would mean paying"
+  },
+  "eventGiveUpPlaceConfirm": "Give up my place",
+  "@eventGiveUpPlaceConfirm": {
+    "description": "Confirm button of the give-up-your-place dialog"
+  },
+  "eventPaidCancelOnWeb": "Your place on this event comes with a payment. Cancel it on the web, where any refund is handled.",
+  "@eventPaidCancelOnWeb": {
+    "description": "Banner: a place with a payment behind it was not given up by the answer pressed; it is cancelled on the web"
+  },
+  "eventPaidCancelOnWebOpen": "Open the event",
+  "@eventPaidCancelOnWebOpen": {
+    "description": "Banner action: opens the event page on the web"
   },
   "eventRaceArmed": "Armed — waiting for GO",
   "@eventRaceArmed": {
@@ -9390,7 +9516,7 @@
   },
   "eventRaceCancelRace": "Cancel race",
   "eventRaceEndConfirmBody": "End the race? This finalizes the event for every runner and can't be undone.",
-  "eventRaceCancelConfirmBody": "Cancel the race? This aborts the event for every runner and can't be undone.",
+  "eventRaceCancelConfirmBody": "Cancel the race? This aborts the event for every runner.",
   "@eventRaceCancelRace": {
     "description": "Button to cancel a running race"
   },
@@ -9460,6 +9586,23 @@
   "@eventNoResults": {
     "description": "Empty results state"
   },
+  "eventResultsLoadFailed": "Couldn't load the results.",
+  "@eventResultsLoadFailed": {
+    "description": "Event page: the results of a race could not be read again, so the list may be old; a Retry button follows"
+  },
+  "eventResultsCheckEnded": "This page has stopped checking for new results. The list may be out of date.",
+  "@eventResultsCheckEnded": {
+    "description": "Event page, two hours after a race finished: the page no longer looks for new results; a Retry button follows"
+  },
+  "eventResultsSearchFound": "{n, plural, one{{n} runner found} other{{n} runners found}}",
+  "@eventResultsSearchFound": {
+    "description": "Event page results: screen-reader announcement of how many runners a search of the results found",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
   "eventResultRunner": "Runner",
   "@eventResultRunner": {
     "description": "Fallback name in a result row"
@@ -9515,6 +9658,64 @@
   "liveSpectatorBadgeStale": "Delayed",
   "@liveSpectatorBadgeStale": {
     "description": "Status badge — last ping is stale, position may not be current"
+  },
+  "liveSpectatorBadgeSignalLost": "Signal lost",
+  "@liveSpectatorBadgeSignalLost": {
+    "description": "Live spectator, a share that went quiet or was ended; never says the run finished"
+  },
+  "liveSpectatorBadgeNoPosition": "No position",
+  "@liveSpectatorBadgeNoPosition": {
+    "description": "Live spectator, a share that went quiet or was ended; never says the run finished"
+  },
+  "liveSpectatorBadgeSharingEnded": "Sharing ended",
+  "@liveSpectatorBadgeSharingEnded": {
+    "description": "Live spectator, a share that went quiet or was ended; never says the run finished"
+  },
+  "liveSpectatorSignalLostTitle": "Signal lost",
+  "@liveSpectatorSignalLostTitle": {
+    "description": "Live spectator, a share that went quiet or was ended; never says the run finished"
+  },
+  "liveSpectatorLastPositionAt": "Last position: {time}",
+  "@liveSpectatorLastPositionAt": {
+    "description": "Quiet live share: when the last position arrived",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "liveSpectatorSignalLostBody": "Nothing newer has arrived since then. The phone may be out of coverage, paused or out of power. This screen can't tell whether the run is still going, and it updates by itself if a new position arrives.",
+  "@liveSpectatorSignalLostBody": {
+    "description": "Live spectator, a share that went quiet or was ended; never says the run finished"
+  },
+  "liveSpectatorNoPositionTitle": "No position to show",
+  "@liveSpectatorNoPositionTitle": {
+    "description": "Live spectator, a share that went quiet or was ended; never says the run finished"
+  },
+  "liveSpectatorSharingSince": "Sharing started: {time}",
+  "@liveSpectatorSharingSince": {
+    "description": "Quiet live share with no position left: when sharing began",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "liveSpectatorNoPositionBody": "This screen has no position from the runner's phone. Positions are removed after 48 hours, so an older one may be gone. This screen can't tell whether the run is still going, and it updates by itself if a new position arrives.",
+  "@liveSpectatorNoPositionBody": {
+    "description": "Live spectator, a share that went quiet or was ended; never says the run finished"
+  },
+  "liveSpectatorSharingEndedTitle": "Live sharing has ended",
+  "@liveSpectatorSharingEndedTitle": {
+    "description": "Live spectator, a share that went quiet or was ended; never says the run finished"
+  },
+  "liveSpectatorSharingEndedBody": "The runner stopped sharing, or the run is no longer public. That doesn't mean the run is finished.",
+  "@liveSpectatorSharingEndedBody": {
+    "description": "Live spectator, a share that went quiet or was ended; never says the run finished"
+  },
+  "liveSpectatorQuietUnchecked": "This screen couldn't check for a newer position just now, so there may be one. It keeps trying.",
+  "@liveSpectatorQuietUnchecked": {
+    "description": "Live spectator, a share that went quiet or was ended; never says the run finished"
   },
   "liveSpectatorBadgeApproximate": "Approximate",
   "@liveSpectatorBadgeApproximate": {
@@ -11783,6 +11984,10 @@
   "@coachArchiveTapToView": {
     "description": "Drawer subtitle on an archived thread row"
   },
+  "coachHistoryLoadFailed": "Couldn't load your past conversations.",
+  "@coachHistoryLoadFailed": {
+    "description": "In the Coach's chat history drawer, beside a Retry button, when the past conversations could not be read"
+  },
   "coachArchiveActions": "Conversation actions",
   "@coachArchiveActions": {
     "description": "Tooltip for the overflow menu on an archived coach conversation row"
@@ -11889,6 +12094,14 @@
         "type": "int"
       }
     }
+  },
+  "coachTierLoadFailed": "Couldn't check whether you have Pro.",
+  "@coachTierLoadFailed": {
+    "description": "In the Coach's strip, beside a Retry button, when whether the runner has Pro could not be read"
+  },
+  "coachUsageLoadFailed": "Couldn't check how many messages you have left today.",
+  "@coachUsageLoadFailed": {
+    "description": "In the Coach's strip, beside a Retry button, when today's message count could not be read"
   },
   "coachEmptyPromptPlan": "Ask about today's workout, your pace, or how recent runs compare to plan.",
   "@coachEmptyPromptPlan": {
@@ -12052,9 +12265,9 @@
   "@coachTransportError": {
     "description": "Error on transport-layer failure"
   },
-  "coachStreamFailed": "The Coach's reply was cut off. Try sending your message again.",
+  "coachStreamFailed": "The Coach's reply was cut off. Your question is still here.",
   "@coachStreamFailed": {
-    "description": "Shown when the Coach reply stream fails part-way; the server sends no text of its own"
+    "description": "Shown when the Coach reply stream fails part-way, with a Retry button beside the question in the conversation; the server sends no text of its own"
   },
   "coachNewConversationFailed": "Could not start a new conversation.",
   "@coachNewConversationFailed": {
@@ -13293,6 +13506,15 @@
       }
     }
   },
+  "restoreGoneOnStrava": "{count, plural, one{{count} run was deleted on Strava, so it was not restored.} other{{count} runs were deleted on Strava, so they were not restored.}}",
+  "@restoreGoneOnStrava": {
+    "description": "Shown after restoring a backup: runs in it that were left out because their activity was deleted on Strava. They cannot be brought back.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "recentlyDeletedMoved": "{name} is deleted. You can restore it for 28 days.",
   "@recentlyDeletedMoved": {
     "description": "Banner after an item went to Recently deleted",
@@ -13301,6 +13523,14 @@
         "type": "String"
       }
     }
+  },
+  "deleteAfterSignOut": "You were signed out, so nothing was deleted.",
+  "@deleteAfterSignOut": {
+    "description": "Shown when a workout or routine was to be deleted, but the phone was signed out while the delete question was open"
+  },
+  "accountChangedNotSaved": "The signed-in account changed, so this was not saved.",
+  "@accountChangedNotSaved": {
+    "description": "Error detail, on its own or after 'Save failed:': the form or page was opened by one account and saved after another had signed in, or after a sign-out"
   },
   "recentlyDeletedNotDeleted": "{name} is back. It couldn't go to Recently deleted, so it wasn't deleted.",
   "@recentlyDeletedNotDeleted": {
@@ -15055,15 +15285,6 @@
       }
     }
   },
-  "privacyZonesLocationUnavailable": "Location unavailable: {error}",
-  "@privacyZonesLocationUnavailable": {
-    "description": "Banner shown when the Locate FAB can't get a fix",
-    "placeholders": {
-      "error": {
-        "type": "Object"
-      }
-    }
-  },
   "privacyZonesSave": "Save",
   "@privacyZonesSave": {
     "description": "Save button in the AppBar"
@@ -15843,6 +16064,10 @@
         "type": "String"
       }
     }
+  },
+  "dashboardAgeGradesLoadFailed": "Couldn't load your age grades.",
+  "@dashboardAgeGradesLoadFailed": {
+    "description": "Shown in the personal-bests card, with Retry, when the profile an age grade needs could not be read"
   },
   "dashboardGoals": "Goals",
   "@dashboardGoals": {
@@ -16775,6 +17000,10 @@
   "@runSegEffortsChecking": {
     "description": "Loading state while segment efforts are computed"
   },
+  "runSegEffortsCheckSlow": "This is taking a while. Open this run again later to see its segment times.",
+  "@runSegEffortsCheckSlow": {
+    "description": "Run detail Segments list after the run was linked to a route, once the wait for the server to time it has gone on for minutes"
+  },
   "runSegEffortsNoRoute": "Segments are matched per route — link this run to a saved route to compete on its leaderboards.",
   "@runSegEffortsNoRoute": {
     "description": "Hint when a run isn't linked to a route so no segments apply"
@@ -16782,6 +17011,10 @@
   "runSegEffortsEmpty": "No segment efforts on this run.",
   "@runSegEffortsEmpty": {
     "description": "Empty state when a run has no segment efforts"
+  },
+  "runSegEffortsUntimed": "This run hasn't been timed on this route's segments.",
+  "@runSegEffortsUntimed": {
+    "description": "Shown in place of the empty state for a run on a saved route that the server has not timed and is not about to: it has no GPS track, or its track could not be judged on the route"
   },
   "workoutReviewTitle": "Workout",
   "@workoutReviewTitle": {
@@ -17344,6 +17577,22 @@
   "clubFormErrUnreachable": "Can't reach the server right now. Check your connection or sign in, then try again.",
   "@clubFormErrUnreachable": {
     "description": "Error when the server can't be reached during create"
+  },
+  "clubFormPlaceUnavailable": "The location couldn't be looked up on the map right now. You can create the club anyway: runners will find it by its name or the location you typed, but not when they search by area.",
+  "@clubFormPlaceUnavailable": {
+    "description": "New club form: the location could not be looked up because the place service failed"
+  },
+  "clubFormPlaceUnavailableEdit": "The location couldn't be looked up on the map right now. You can save the club anyway: runners will find it by its name or the location you typed, but not when they search by area.",
+  "@clubFormPlaceUnavailableEdit": {
+    "description": "Edit club form: the changed location could not be looked up because the place service failed"
+  },
+  "clubFormCreateAnyway": "Create anyway",
+  "@clubFormCreateAnyway": {
+    "description": "New club form: create the club without a place on the map after a failed lookup"
+  },
+  "clubFormSaveAnyway": "Save anyway",
+  "@clubFormSaveAnyway": {
+    "description": "Edit club form: save the club without a place on the map after a failed lookup"
   },
   "reportReasonSpam": "Spam",
   "@reportReasonSpam": {
@@ -18094,6 +18343,10 @@
   "gearWearLogEmpty": "No wear observations yet.",
   "@gearWearLogEmpty": {
     "description": "Empty state for the wear log"
+  },
+  "gearWearLogLoadFailed": "Couldn't load this wear log.",
+  "@gearWearLogLoadFailed": {
+    "description": "Gear form, above the wear log when it could not be read; Retry is beside it (settingsGear.wearLogLoadFailed)"
   },
   "gearWearLogAddNote": "Observation",
   "@gearWearLogAddNote": {
@@ -20074,6 +20327,10 @@
   "@nutritionTargetsUnset": {
     "description": "Placeholder for a body metric the user has not provided"
   },
+  "nutritionTargetsUnknown": "Unknown",
+  "@nutritionTargetsUnknown": {
+    "description": "Stands in for today's eat-to total and the workouts row when the day's workouts could not be read"
+  },
   "nutritionTargetsEmptyTitle": "No targets yet",
   "@nutritionTargetsEmptyTitle": {
     "description": "Title of the no-targets-yet state on the targets screen"
@@ -20714,9 +20971,9 @@
   "@gymSessionLeaveFinished": {
     "description": "Leave dialog button, in place of gymSessionLeaveDraft: there is no draft left to keep."
   },
-  "gymKeptBoth": "This workout was also changed on another device. We kept the sets from both, so check for doubles.",
+  "gymKeptBoth": "This workout was also changed on another device. We kept the sets and notes from both. Check for doubles, and that the title and duration are right.",
   "@gymKeptBoth": {
-    "description": "Notice on a workout edited on two devices at once: a set changed on both is in it twice."
+    "description": "Notice on a workout edited on two devices at once: a set or note changed on both is in it twice, and a title or duration changed on both is the one from the device that saved last."
   },
   "gymBroughtBack": "This workout was deleted on another device. We kept it because you changed it here.",
   "@gymBroughtBack": {
@@ -22537,6 +22794,18 @@
   "@challengesCollectionAny": {
     "description": "Collection picker: no collection, every park counts (challenges.collectionAny)"
   },
+  "challengesCollectionsUnread": "Couldn't load the park collections. A challenge created now counts any park.",
+  "@challengesCollectionsUnread": {
+    "description": "Challenge form, in the collection picker's place when the list could not be read; Retry is beside it (challenges.collectionsUnread)"
+  },
+  "challengesCollectionRefused": "This park collection is no longer offered. Pick another one, or Any park.",
+  "@challengesCollectionRefused": {
+    "description": "Challenge form, under the collection picker when the server refused the picked collection because it was retired after the form opened (challenges.collectionRefused)"
+  },
+  "challengesCollectionNamesUnread": "Couldn't load the park collections, so a challenge limited to one doesn't say which.",
+  "@challengesCollectionNamesUnread": {
+    "description": "Challenge list, when a listed challenge is limited to a park collection and the collections could not be read; Retry is beside it (challenges.collectionNamesUnread)"
+  },
   "challengesParksProgress": "{n} of {m, plural, one {{m} park} other {{m} parks}}",
   "@challengesParksProgress": {
     "description": "Parks challenge detail line: parks done of the goal (challenges.parksProgress)",
@@ -22605,6 +22874,18 @@
   "challengesTeamPrivateClub": "Private club",
   "@challengesTeamPrivateClub": {
     "description": "Club-vs-club leaderboard label for a club the viewer cannot read"
+  },
+  "fundraiserLoadFailed": "Couldn’t load this fundraiser. Check your connection and try again.",
+  "@fundraiserLoadFailed": {
+    "description": "On a run or event whose fundraiser could not be read; Retry sits beside it. Same text as web fundraiser.loadFailed"
+  },
+  "fundraiserTotalsFailed": "Couldn’t load the amount raised.",
+  "@fundraiserTotalsFailed": {
+    "description": "In place of the raised amount when it could not be read; Retry sits beside it. Same text as web fundraiser.totalsFailed"
+  },
+  "fundraiserFeedFailed": "Couldn’t load the supporters list.",
+  "@fundraiserFeedFailed": {
+    "description": "In place of the supporters list when it could not be read; Retry sits beside it. Same text as web fundraiser.feedFailed"
   },
   "fundraiserRaisedOfGoal": "{raised} of {goal} raised",
   "@fundraiserRaisedOfGoal": {
@@ -22907,6 +23188,10 @@
   "@racesTailorWithAi": {
     "description": "Race detail: secondary action opening the AI plan assistant prefilled with this race. Shown only while the AI plan assistant is live."
   },
+  "racesTailorRunsFailed": "Couldn't load your recent runs, so Tailor it with AI leaves out your recent effort.",
+  "@racesTailorRunsFailed": {
+    "description": "Race detail: the runner's recent runs could not be read, so the AI plan description names no recent effort; shown with Retry under the Tailor it with AI action, whose label (racesTailorWithAi) it repeats (decisions § 3472). Web key races.tailorRunsFailed."
+  },
   "racePlanDescribeRace": "Race: {name} on {date}.",
   "@racePlanDescribeRace": {
     "description": "A sentence of the AI plan box prefill a race opens (Race)",
@@ -23159,6 +23444,10 @@
   "@raceCourseLinkNoRoutes": {
     "description": "Race detail race-course tools (claim, link, suggest a course; decisions § 2381)."
   },
+  "raceCourseRoutesLoadFailed": "Couldn't load the routes.",
+  "@raceCourseRoutesLoadFailed": {
+    "description": "Race detail, Link the course dialog: the club's public routes could not be read; shown with Retry (decisions § 3485). Web key raceCourse.routesLoadFailed."
+  },
   "raceCourseLinkSourceLabel": "Where the course comes from",
   "@raceCourseLinkSourceLabel": {
     "description": "Race detail race-course tools (claim, link, suggest a course; decisions § 2381)."
@@ -23238,6 +23527,14 @@
   "raceCourseUnlinked": "Course removed.",
   "@raceCourseUnlinked": {
     "description": "Race detail race-course tools, review and remove (decisions § 2381, § 2396)."
+  },
+  "raceCourseOwnSuggestionLoadFailed": "Couldn't check whether you already suggested a course.",
+  "@raceCourseOwnSuggestionLoadFailed": {
+    "description": "Race detail race-course tools: the runner's own pending course suggestion could not be read, so Suggest a course is off; shown with Retry (decisions § 3466)."
+  },
+  "raceCourseQueueLoadFailed": "Couldn't load the course suggestions.",
+  "@raceCourseQueueLoadFailed": {
+    "description": "Race detail race-course tools: an organiser's queue of suggested courses could not be read; shown with Retry (decisions § 3466). Web key raceCourse.queueLoadFailed."
   },
   "raceCourseReviewHeading": "Course suggestions",
   "@raceCourseReviewHeading": {
@@ -25777,6 +26074,10 @@
   "@challengesClubNone": {
     "description": "The unanchored option in the create-challenge club picker"
   },
+  "challengesClubsUnread": "Couldn't load your clubs. A challenge created now is open to anyone.",
+  "@challengesClubsUnread": {
+    "description": "Challenge form, in the club picker's place when the clubs could not be read; Retry is beside it (challenges.clubsUnread)"
+  },
   "challengesStartLabel": "Starts",
   "@challengesStartLabel": {
     "description": "Window-start row on the create-challenge form"
@@ -26276,6 +26577,10 @@
   "@eventCoursesTitle": {
     "description": "Section label above the list of courses a race event offers"
   },
+  "eventCoursesLoadFailed": "Couldn't load this event's courses.",
+  "@eventCoursesLoadFailed": {
+    "description": "Club event page (decisions § 3456): in place of the course list when it could not be read, with Retry; also the reason inside eventRsvpFailed when I'm in was not sent because of it"
+  },
   "eventCoursePickTitle": "Pick your course",
   "@eventCoursePickTitle": {
     "description": "Title of the course picker shown when RSVPing to a race with more than one course, and the button that opens it"
@@ -26628,7 +26933,7 @@
       }
     }
   },
-  "eventCancelRefundsIncomplete": "Cancelled, but {count, plural, one{1 refund couldn't be started. Retry it} other{{count} refunds couldn't be started. Retry them}} from the event on the web.",
+  "eventCancelRefundsIncomplete": "Cancelled, but {count, plural, one{1 refund} other{{count} refunds}} couldn't be started. Use Refund now on this page to try again.",
   "@eventCancelRefundsIncomplete": {
     "description": "Banner after a host cancel where some refunds could not be started",
     "placeholders": {
@@ -26636,6 +26941,161 @@
         "type": "int"
       }
     }
+  },
+  "eventRefundsTitle": "Refunds",
+  "@eventRefundsTitle": {
+    "description": "Heading of the organiser-only refunds list on the event page"
+  },
+  "eventRefundsOwed": "{count, plural, one{{count} registrant hasn't} other{{count} registrants haven't}} been refunded yet.",
+  "@eventRefundsOwed": {
+    "description": "Refunds list: people whose money has not started on its way back",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "eventRefundsSecond": "{count, plural, one{{count} extra payment for a place already paid for hasn't} other{{count} extra payments for places already paid for haven't}} been refunded yet. You don't need to do anything.",
+  "@eventRefundsSecond": {
+    "description": "Refunds list: money from people who paid twice for the same place, sent back by the server and not by Refund now",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "eventRefundsInFlight": "{count, plural, one{{count} refund is} other{{count} refunds are}} in progress.",
+  "@eventRefundsInFlight": {
+    "description": "Refunds list: refunds sent and not confirmed yet",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "eventRefundsReturned": "{count, plural, one{{count} refund was} other{{count} refunds were}} sent back by the bank and still need to be returned another way.",
+  "@eventRefundsReturned": {
+    "description": "Refunds list: refunds the bank sent back",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "eventRefundsDropped": "{count, plural, one{{count} registrant} other{{count} registrants}} paid for this date, which is no longer on the schedule, and got no refund. Put the date back, or refund them now.",
+  "@eventRefundsDropped": {
+    "description": "Refunds list: people who paid for a date an edit took off the schedule",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "eventRefundsSettled": "{count, plural, one{{count} payment was} other{{count} payments were}} settled by hand, so there is nothing left to refund.",
+  "@eventRefundsSettled": {
+    "description": "Refunds list: payments an operator dealt with by hand, paid back another way or kept by agreement",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "eventRefundsDone": "{count, plural, one{{count} refund is} other{{count} refunds are}} done.",
+  "@eventRefundsDone": {
+    "description": "Refunds list: refunds that arrived",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "eventRefundsAuto": "We try again every hour.",
+  "@eventRefundsAuto": {
+    "description": "Refunds list, under a date that is still on: owed refunds are retried by the server"
+  },
+  "eventRefundsRetry": "Refund now",
+  "@eventRefundsRetry": {
+    "description": "Button on a cancelled date with refunds still owed"
+  },
+  "eventRefundsRetrying": "Refunding…",
+  "@eventRefundsRetrying": {
+    "description": "The same button while the refunds are being sent"
+  },
+  "eventRefundsConfirmTitle": "Refund {count, plural, one{{count} person} other{{count} people}} who paid for {date}?",
+  "@eventRefundsConfirmTitle": {
+    "description": "Title of the question before Refund now on a date dropped from the event. The button is Refund now",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "eventRefundsConfirmBody": "This can't be undone. If you want them to keep their place, put the date back instead.",
+  "@eventRefundsConfirmBody": {
+    "description": "Body of the question before Refund now on a date dropped from the event"
+  },
+  "eventRefundsStarted": "{count, plural, one{{count} registrant is} other{{count} registrants are}} being refunded in full.",
+  "@eventRefundsStarted": {
+    "description": "Banner after Refund now sent refunds. The date may be cancelled or off the schedule, so it says nothing about cancelling",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "eventRefundsReturnedByHand": "{count, plural, one{{count} registrant was} other{{count} registrants were}} already paid back another way.",
+  "@eventRefundsReturnedByHand": {
+    "description": "Banner after Refund now or a host cancel, for people whose money had already been returned outside Stripe. Shown alone or after the sentence about the refunds that were sent",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "eventRefundsIncomplete": "{count, plural, one{{count} refund} other{{count} refunds}} couldn't be started. Use Refund now to try again.",
+  "@eventRefundsIncomplete": {
+    "description": "Banner after Refund now when some refunds could not be started",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "eventRefundsDateBackOn": "This date is back on, so nothing was refunded.",
+  "@eventRefundsDateBackOn": {
+    "description": "Banner after Refund now when another organiser has put the date back"
+  },
+  "eventRefundsStopped": "This date is back on, so {count, plural, one{{count} refund was} other{{count} refunds were}} not sent.",
+  "@eventRefundsStopped": {
+    "description": "Refund now on an event page: the date was put back while the refunds were going out, so the rest were not sent.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "eventRefundsEventGone": "This event was deleted, or you can no longer see it. Nothing was refunded.",
+  "@eventRefundsEventGone": {
+    "description": "Refund now on an event page whose event was deleted or hidden."
+  },
+  "eventRefundsUnavailable": "Payments aren't available right now, so nothing was refunded.",
+  "@eventRefundsUnavailable": {
+    "description": "Error after Refund now when payments are unavailable"
+  },
+  "eventRefundsNotOrganiser": "Only an organiser of this club can refund a date.",
+  "@eventRefundsNotOrganiser": {
+    "description": "Error after Refund now when the viewer may not refund"
+  },
+  "eventRefundsFailed": "Couldn't start the refunds, so nothing was refunded. Please try again.",
+  "@eventRefundsFailed": {
+    "description": "Generic Refund now failure"
+  },
+  "eventRefundsLoadFailed": "Couldn't check the refunds for this event.",
+  "@eventRefundsLoadFailed": {
+    "description": "In place of the refunds list when it could not be read; Retry follows"
   },
   "eventCancelledToast": "Cancelled.",
   "@eventCancelledToast": {
@@ -26769,6 +27229,10 @@
   "@eventFormSessionPlanEmpty": {
     "description": "Helper text when the host has no session plans"
   },
+  "eventFormSessionPlansLoadFailed": "Couldn't load your session plans.",
+  "@eventFormSessionPlansLoadFailed": {
+    "description": "In place of the session plan picker, beside a Retry button, when the host's session plans could not be read"
+  },
   "eventFormCharge": "Charge for this event",
   "@eventFormCharge": {
     "description": "Event form toggle to charge for the event"
@@ -26780,6 +27244,10 @@
   "eventFormChargeNeedsPayout": "Set up payouts on the web to charge for events.",
   "@eventFormChargeNeedsPayout": {
     "description": "Shown when the host cannot take payments yet"
+  },
+  "eventFormPayoutLoadFailed": "Couldn't load your payout account.",
+  "@eventFormPayoutLoadFailed": {
+    "description": "In place of the charge hint when the payout account could not be read; Retry sits beside it. Same text as web payouts.accountLoadFailed"
   },
   "eventFormPrice": "Price",
   "@eventFormPrice": {
@@ -26849,6 +27317,10 @@
   "@eventFormGymRoutineEmpty": {
     "description": "Helper text under the gym routine picker when the club has no routine templates"
   },
+  "eventFormGymRoutinesLoadFailed": "Couldn't load this club's gym routines.",
+  "@eventFormGymRoutinesLoadFailed": {
+    "description": "In place of the gym routine picker, beside a Retry button, when the club's routine templates could not be read"
+  },
   "eventFormGymRoutineFailed": "Event created, but the routine couldn't be attached. Attach it from the event page.",
   "@eventFormGymRoutineFailed": {
     "description": "Banner when the event was created but its gym routine was not attached"
@@ -26864,6 +27336,14 @@
   "clubEventGymRoutineNone": "No routine attached.",
   "@clubEventGymRoutineNone": {
     "description": "Class routine card line when no readable routine is attached (organiser only)"
+  },
+  "clubEventGymRoutineLoadFailed": "Couldn't load the class routine.",
+  "@clubEventGymRoutineLoadFailed": {
+    "description": "On a class's page, beside a Retry button, when its attached gym routine could not be read"
+  },
+  "clubEventAttachedUnnamed": "The one attached now",
+  "@clubEventAttachedUnnamed": {
+    "description": "Picker entry for the session plan or gym routine a class already carries, when its title could not be read"
   },
   "clubEventGymRoutineSets": "{count, plural, =1{1 set} other{{count} sets}}",
   "@clubEventGymRoutineSets": {
@@ -30818,17 +31298,17 @@
   "@routeDetailLineRetry": {
     "description": "Retry button on the route detail map placeholder"
   },
-  "locationErrorPermissionDenied": "location permission is off",
+  "locationErrorPermissionDenied": "Location is off for this app. Turn it on in Settings.",
   "@locationErrorPermissionDenied": {
-    "description": "Reason after \"Location unavailable:\" when a Locate tap finds location permission refused. Lower-case: it follows a colon."
+    "description": "Shown when a tapped Near me, Use my location or Locate finds location permission refused, above an Open settings button."
   },
-  "locationErrorServicesOff": "location is turned off on this device",
+  "locationErrorServicesOff": "Location is turned off on this device. Turn it on, then try again.",
   "@locationErrorServicesOff": {
-    "description": "Reason after \"Location unavailable:\" when a Locate tap finds the device location switched off. Lower-case: it follows a colon."
+    "description": "Shown when a tapped Near me, Use my location or Locate finds the device's location switched off, above a Retry button."
   },
-  "locationErrorNoFix": "no position yet, try again in a moment",
+  "locationErrorNoFix": "No position yet. Try again in a moment.",
   "@locationErrorNoFix": {
-    "description": "Reason after \"Location unavailable:\" when a Locate tap gets no position in time. Lower-case: it follows a colon."
+    "description": "Shown when a tapped Near me, Use my location or Locate gets no position in time, above a Retry button."
   },
   "routesImportNoTrack": "Import failed: that file holds no route with at least two points.",
   "@routesImportNoTrack": {
@@ -34859,10 +35339,6 @@
   "@collectionsNearUnknown": {
     "description": "Collections list — Parks near you when no remembered map view, granted fix or run start gives a place"
   },
-  "collectionsNearRetry": "Try again",
-  "@collectionsNearRetry": {
-    "description": "Collections list — button that works the Parks near you place out again"
-  },
   "collectionsNearEmpty": "No park with a course within {radius}.",
   "@collectionsNearEmpty": {
     "description": "Collections list — Parks near you with no park inside the chosen radius; {radius} is a formatted distance (50 km). Web twin collections.nearEmpty",
@@ -34892,10 +35368,6 @@
   "collectionsSavedPlaceUseUnnamed": "Use my saved place",
   "@collectionsSavedPlaceUseUnnamed": {
     "description": "Collections list — button that measures Parks near you from the saved place. Web twin collections.savedPlaceUseUnnamed"
-  },
-  "collectionsSavedPlaceUseDevice": "Use my location",
-  "@collectionsSavedPlaceUseDevice": {
-    "description": "Collections list — button that measures Parks near you from where the phone is instead of the saved place"
   },
   "collectionsSavedPlaceFromUnnamed": "From your saved place",
   "@collectionsSavedPlaceFromUnnamed": {
@@ -35025,7 +35497,7 @@
   },
   "nearYouUseLocation": "Use my location",
   "@nearYouUseLocation": {
-    "description": "Near you section — filled button that asks for the device's location (this may raise the system permission prompt)"
+    "description": "Near you section and Parks near you: button that asks for the device's location (this may raise the system permission prompt)"
   },
   "nearYouTypePlace": "Type a place",
   "@nearYouTypePlace": {
@@ -35041,7 +35513,7 @@
   },
   "nearYouLocationUnavailable": "Couldn't get your location.",
   "@nearYouLocationUnavailable": {
-    "description": "Near you section — shown in the ask card when Use my location was tapped and no position could be read (permission refused, location off, no fix)"
+    "description": "Shown when a tapped Near me, Use my location or Locate fails for any reason but a refused permission, location switched off or no position in time, above a Retry button."
   },
   "nearYouRunAnyTime": "run any time",
   "@nearYouRunAnyTime": {
@@ -35234,6 +35706,10 @@
   "@groupRunPlaceNotFound": {
     "description": "Group run posted without a club (#1623): web groupRun.placeNotFound"
   },
+  "groupRunPlaceUnavailable": "Place lookup isn't working right now. Try again, or tap the map to drop the pin.",
+  "@groupRunPlaceUnavailable": {
+    "description": "Group run pin map: the place lookup itself failed, not a place that does not exist. Same text as web groupRun.placeUnavailable"
+  },
   "groupRunPinHint": "Tap the map where runners meet to drop the pin, then drag it to adjust.",
   "@groupRunPinHint": {
     "description": "Group run posted without a club (#1623): web groupRun.pinHint"
@@ -35409,6 +35885,10 @@
   "groupRunDeleteFailed": "Couldn't delete the run.",
   "@groupRunDeleteFailed": {
     "description": "Group run posted without a club (#1623): web groupRun.deleteFailed"
+  },
+  "groupRunDeleteHasPayments": "This run has taken payments, so it can't be deleted: its payment records are kept.",
+  "@groupRunDeleteHasPayments": {
+    "description": "Error when the host deletes a posted group run that has taken payments: web groupRun.deleteHasPayments"
   },
   "groupRunSaved": "Run updated.",
   "@groupRunSaved": {
@@ -35780,6 +36260,10 @@
   "@eventCourseTimesFailed": {
     "description": "Club event detail (issue #1627): the course times could not be read. The first sentence of web key eventCourse.page.timesFailed; the phone has no page to reload."
   },
+  "eventGoingCheckFailed": "Couldn't check whether you're going to this run.",
+  "@eventGoingCheckFailed": {
+    "description": "Club event page (decisions § 3456): beside the park course, in place of Run this course, when the runner's own answer for the occurrence that has started could not be read; Retry follows"
+  },
   "eventCoursePickerLabel": "Runs a park course",
   "@eventCoursePickerLabel": {
     "description": "\"Runs a park course\" picker (issue #1627): the field label. Web key eventCourse.picker.label."
@@ -35939,7 +36423,11 @@
   },
   "courseClaimChecking": "Your time is being checked for the board. This can take a few minutes.",
   "@courseClaimChecking": {
-    "description": "Finished-run summary: under a park course time while the server decides whether it is on the board, once the run has uploaded"
+    "description": "Finished-run summary: under a park course time while the server decides whether it is on the board, once the run has uploaded. Run detail: the same, after the runner linked the run to a route. Web key courseClaim.checking."
+  },
+  "courseClaimCheckSlow": "This is taking a while. Open this run again later to see whether your time is on the board.",
+  "@courseClaimCheckSlow": {
+    "description": "Run detail: under a park course time the run earned, when the checks after the runner linked the run to a route ended with no answer. Web key courseClaim.checkSlow."
   },
   "courseClaimCheckedAfterUpload": "Your time will be checked for the board once this run has uploaded.",
   "@courseClaimCheckedAfterUpload": {
@@ -37104,6 +37592,14 @@
   "gymDraftRoutineChangedBody": "Resuming would put those sets under the wrong exercises. Save them as they are, then start the routine again.",
   "@gymDraftRoutineChangedBody": {
     "description": "Resume card body under gymDraftRoutineChangedTitle; the action beside it is gymDraftSave"
+  },
+  "gymDraftRoutineGone": "The routine for this session is no longer available, so you can't resume it. Save it as is to keep the sets you logged, or discard it.",
+  "@gymDraftRoutineGone": {
+    "description": "Resume card body when the session's routine was deleted; the actions are gymDraftSave and gymSessionDiscardConfirm (gym.draft.routineGone)"
+  },
+  "gymDraftRoutineUnread": "The routine for this session isn't on this phone, and it couldn't be checked, so you can't resume it yet. Pull down to try again, or save the session as is to keep the sets you logged.",
+  "@gymDraftRoutineUnread": {
+    "description": "Resume card body when the session's routine is not on the phone and the server could not be asked; it may still exist. Pulling down asks again. The actions are gymDraftSave and gymSessionDiscardConfirm"
   },
   "connectedAppsCanRunNotes": "Only once Threkir switches it on: the titles and notes of your runs. A title or note that mentions heart rate is held back",
   "@connectedAppsCanRunNotes": {

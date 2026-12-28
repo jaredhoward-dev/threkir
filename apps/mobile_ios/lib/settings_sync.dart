@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'apple_watch_prefs_bridge.dart';
+import 'backend_timeout.dart';
 import 'device_timezone.dart';
 import 'goals.dart';
 import 'preferences.dart';
@@ -26,6 +27,7 @@ class SettingsSyncService extends ChangeNotifier {
   SettingsSyncService({
     required this.preferences,
     this.cache,
+    this.profileUnitReader,
     @visibleForTesting Future<SettingsService> Function()? serviceLoader,
     @visibleForTesting Future<String?> Function()? timeZoneReader,
   })  : _serviceLoader = serviceLoader,
@@ -37,6 +39,10 @@ class SettingsSyncService extends ChangeNotifier {
   /// while offline, render immediately on resume before the server fetch,
   /// and accept writes that queue + drain on next sign-in.
   final SettingsCache? cache;
+
+  /// Reads `user_profiles.preferred_unit`, which says the unit when neither
+  /// bag does (decisions § 3435).
+  final Future<String?> Function()? profileUnitReader;
 
   final Future<SettingsService> Function()? _serviceLoader;
   final Future<String?> Function() _timeZoneReader;
@@ -125,7 +131,7 @@ class SettingsSyncService extends ChangeNotifier {
     if (!held.isServerHydrated) return false;
     if (mayApply != null && !mayApply()) return false;
     _clearRemoved(before, held.universal);
-    await _overlay(held);
+    await _overlay(held, mayApply: mayApply);
     notifyListeners();
     return true;
   }
@@ -136,8 +142,9 @@ class SettingsSyncService extends ChangeNotifier {
   /// back would otherwise hide what changed elsewhere from the next one.
   Map<String, dynamic>? _applied;
 
-  Future<void> _overlay(SettingsService loaded) async {
-    _applyUniversal(_withDeviceVoice(loaded));
+  Future<void> _overlay(SettingsService loaded,
+      {bool Function()? mayApply}) async {
+    _applyUniversal(_withDeviceOverrides(loaded));
     _applyDevice(loaded.device);
     _mirrorAppleWatchHrZones(loaded);
     try {
@@ -153,12 +160,53 @@ class SettingsSyncService extends ChangeNotifier {
     }
     await _syncTimeZone(loaded);
     _applied = Map<String, dynamic>.of(loaded.universal);
+    await _applyProfileUnit(loaded, mayApply);
   }
 
-  /// The universal bag with this phone's own voice choices already over it, so
-  /// re-applying both bags on every resume never flips a cue off and on.
-  static Map<String, dynamic> _withDeviceVoice(SettingsService s) {
+  /// The unit in the profile column, for an account whose bags name none, in
+  /// the order web reads them (`effectivePreferredUnit`). Only against bags the
+  /// server returned: a saved copy without the key does not say it is unset. A
+  /// column that cannot be read changes nothing. A unit the runner chose on this
+  /// phone comes first, and is saved to the account: every account's column has
+  /// a value, so it cannot say that somebody picked it. An older build kept no
+  /// note of a choice, and its miles can be a change since undone elsewhere
+  /// (decisions § 3330), so there the account's own answer stands.
+  Future<void> _applyProfileUnit(
+      SettingsService loaded, bool Function()? mayApply) async {
+    final read = profileUnitReader;
+    bool unset() =>
+        loaded.isServerHydrated &&
+        loaded.device[SettingsKeys.preferredUnit] == null &&
+        loaded.universal[SettingsKeys.preferredUnit] == null;
+    if (!unset()) return;
+    if (preferences.unitChosenHere ?? false) {
+      try {
+        await pushPreferredUnit();
+      } catch (e) {
+        debugPrint('[SettingsSyncService] unit chosen here not saved: $e');
+      }
+      return;
+    }
+    if (read == null) return;
+    final String? unit;
+    try {
+      unit = await read().timeout(kBackendLoadTimeout);
+    } catch (e) {
+      debugPrint('[SettingsSyncService] profile unit not read: $e');
+      return;
+    }
+    if (unit == null || !identical(loaded, _settings) || !unset()) return;
+    if (mayApply != null && !mayApply()) return;
+    _applyUniversal({SettingsKeys.preferredUnit: unit});
+  }
+
+  /// The universal bag with this phone's own unit and voice choices already
+  /// over it, so re-applying both bags on every resume never flips a cue off
+  /// and on.
+  static Map<String, dynamic> _withDeviceOverrides(SettingsService s) {
     final out = Map<String, dynamic>.of(s.universal);
+    final unit = s.device[SettingsKeys.preferredUnit];
+    if (unit != null) out[SettingsKeys.preferredUnit] = unit;
     final enabled = s.device[SettingsKeys.voiceFeedbackEnabled];
     if (enabled is bool) out[SettingsKeys.voiceFeedbackEnabled] = enabled;
     final cues = s.device[SettingsKeys.voiceCueTypes];
@@ -338,9 +386,15 @@ class SettingsSyncService extends ChangeNotifier {
   /// then, so callers treat the roam as L4 and disclose rather than block.
   Future<void> pushPreferredUnit() async {
     final s = await _ensureService();
-    await s.updateUniversal(<String, dynamic>{
+    final change = <String, dynamic>{
       SettingsKeys.preferredUnit: preferences.useMiles ? 'mi' : 'km',
-    });
+    };
+    await s.updateUniversal(change);
+    // This phone's own unit outranks the account's, and would undo the choice.
+    if (s.device[SettingsKeys.preferredUnit] != null) {
+      await s.updateDevice(change);
+    }
+    await preferences.settleUnitChoice();
     notifyListeners();
   }
 
@@ -470,7 +524,9 @@ class SettingsSyncService extends ChangeNotifier {
     if (unit is String) {
       final useMiles = unit == 'mi';
       if (useMiles != preferences.useMiles) {
-        preferences.setUseMiles(useMiles);
+        preferences.setUseMiles(useMiles, byRunner: false);
+      } else if (preferences.unitChosenHere != false) {
+        unawaited(preferences.settleUnitChoice());
       }
     }
     final dat = prefs[SettingsKeys.defaultActivityType];

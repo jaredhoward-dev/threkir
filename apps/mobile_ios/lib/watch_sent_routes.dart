@@ -26,11 +26,15 @@ class WatchSentRoutes {
     r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
   );
 
+  /// `LocalRouteStore.currentRouteId`: the watch still has a route under the id
+  /// it was sent with, and on the server that id can be another account's.
+  static String Function(String routeId)? currentRouteId;
+
   static Future<void> _last = Future<void>.value();
 
   /// Runs [body] after every call made before it. [record] reads the list and
   /// then writes it, so a [clear] landing between the two would be undone;
-  /// and a sign-out's [clear] must land before the re-push it is followed by
+  /// and a sign-out's [clear] must land before the re-push that follows it
   /// records what the watch now holds.
   static Future<T> _inOrder<T>(Future<T> Function() body) {
     final run = _last.then((_) => body());
@@ -38,9 +42,20 @@ class WatchSentRoutes {
     return run;
   }
 
-  /// Remembers [ids] as sent. Never throws: a failed write costs a later run
-  /// its link, not the push that called this.
-  static Future<void> record(Iterable<String> ids) => _inOrder(() async {
+  static int _clears = 0;
+
+  /// How many times the list has been cleared. A push takes it before it is
+  /// sent, for [record] and for its own next step: the watch side can answer
+  /// after a sign-out (decisions § 3540).
+  static int get clears => _clears;
+
+  /// Remembers [ids] as sent, unless the list was cleared after [since], the
+  /// [clears] of when the push began: they are then the departed account's.
+  /// Never throws: a failed write costs a later run its link, not the push
+  /// that called this.
+  static Future<void> record(Iterable<String> ids, {int? since}) =>
+      _inOrder(() async {
+        if (since != null && since != _clears) return;
         try {
           final prefs = await SharedPreferences.getInstance();
           final fresh = [
@@ -71,11 +86,15 @@ class WatchSentRoutes {
 
   /// Forgets every id, so a run the watch delivers under the next account is
   /// not linked to a route the departing one sent. Takes its place in line
-  /// the moment it is called. Throws when the write fails: the wipe that
-  /// calls it reports that.
-  static Future<void> clear() => _inOrder(() async {
-        await (await SharedPreferences.getInstance()).remove(prefsKey);
-      });
+  /// the moment it is called, and a push begun before then records nothing
+  /// after it. Throws when the write fails: the wipe that calls it reports
+  /// that.
+  static Future<void> clear() {
+    _clears++;
+    return _inOrder(() async {
+      await (await SharedPreferences.getInstance()).remove(prefsKey);
+    });
+  }
 
   static Future<List<String>> _read(SharedPreferences prefs) async {
     final raw = prefs.getString(prefsKey);
@@ -89,10 +108,11 @@ class WatchSentRoutes {
   }
 
   /// [raw] as a route id a watch run may be linked to, or null: a uuid that
-  /// is in [sent].
+  /// is in [sent], or the one that route has been given since.
   static String? accepted(Object? raw, Set<String> sent) {
     if (raw is! String || !_uuid.hasMatch(raw)) return null;
     final id = raw.toLowerCase();
-    return sent.contains(id) ? id : null;
+    if (!sent.contains(id)) return null;
+    return currentRouteId?.call(id) ?? id;
   }
 }

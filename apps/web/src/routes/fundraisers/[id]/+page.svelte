@@ -1,7 +1,10 @@
 <script lang="ts">
+	import { charLimit } from '#lib/util/char_limit.svelte.ts';
 	import { onMount } from 'svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
-	import { refusalCode } from '#lib/core/supabase_error.ts';
+	import { componentLifetime } from '#lib/core/component_lifetime.ts';
+	import { currentSession } from '#lib/core/session.ts';
+	import { isSignInUnread, refusalCode } from '#lib/core/supabase_error.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
@@ -24,9 +27,11 @@
 	import type { Fundraiser, FundraiserFeedEntry, FundraiserTotals } from '#lib/types.ts';
 
 	let { data }: { data: { id: string; donated: string | null } } = $props();
+	const lifetime = componentLifetime();
 
 	let loading = $state(true);
 	let loadFailed = $state(false);
+	let signInUnread = $state(false);
 	let fundraiser = $state<Fundraiser | null>(null);
 	// Undefined while unread; `totals` is null when the read found no row.
 	let totals = $state<FundraiserTotals | null | undefined>(undefined);
@@ -121,9 +126,13 @@
 		try {
 			fundraiser = await fetchFundraiserById(data.id);
 			if (fundraiser) await refreshTotalsFeed();
+			// Read as a visitor, a private club's is not there for its own member:
+			// this throws when the sign-in could not be checked.
+			else await currentSession();
 		} catch (e) {
 			console.error('fundraiser load failed', e);
 			fundraiser = null;
+			signInUnread = isSignInUnread(e);
 			loadFailed = true;
 		} finally {
 			loading = false;
@@ -137,7 +146,7 @@
 		// few times so the thermometer + feed reflect the new donation without a
 		// manual refresh. Never trust the redirect itself as payment success.
 		if (justDonated && fundraiser) {
-			for (let i = 0; i < 5; i++) {
+			for (let i = 0; i < 5 && !lifetime.aborted; i++) {
 				await new Promise((r) => setTimeout(r, 1500));
 				await refreshTotalsFeed();
 			}
@@ -164,7 +173,7 @@
 				message: donorMessage.trim() || null,
 				isAnonymous: anonymous
 			});
-			window.location.href = url;
+			if (!lifetime.aborted) window.location.href = url;
 		} catch (e) {
 			// The refusals only the server can know, arriving after the press.
 			// A donor told only "couldn't start the donation" cannot tell a
@@ -230,7 +239,7 @@
 		<p class="state">{m('fundraiser.loading')}</p>
 	{:else if loadFailed}
 		<p class="state load-error" role="alert" data-testid="fundraiser-load-error">
-			{m('fundraiser.loadFailed')}
+			{signInUnread ? m('coachChat.errorSignInUnread') : m('fundraiser.loadFailed')}
 			<button type="button" class="btn btn-secondary" onclick={handsFocus(load, ['[data-testid="fundraiser-load-error"] button', '.fundraiser-page h1', '[data-testid="fundraiser-not-found"]'])}>
 				{m('fundraiser.retry')}
 			</button>
@@ -358,12 +367,12 @@
 				{#if !anonymous}
 					<label>
 						<span>{m('fundraiser.donateName')}</span>
-						<input type="text" bind:value={donorName} maxlength="80" />
+						<input type="text" bind:value={donorName} {@attach charLimit(80, () => donorName)} />
 					</label>
 				{/if}
 				<label>
 					<span>{m('fundraiser.donateMessage')}</span>
-					<textarea bind:value={donorMessage} rows="3" maxlength="280"></textarea>
+					<textarea bind:value={donorMessage} rows="3" {@attach charLimit(280, () => donorMessage)}></textarea>
 				</label>
 				<div class="actions">
 					<button type="button" class="btn btn-secondary" onclick={() => (donateOpen = false)}>
@@ -372,7 +381,7 @@
 					<button
 						type="submit"
 						class="btn btn-primary"
-						disabled={donating || amountMajor == null || amountMajor <= 0}
+						aria-disabled={donating || (amountMajor == null || amountMajor <= 0)}
 						data-testid="donate-submit"
 					>
 						{m('fundraiser.donateSubmit')}

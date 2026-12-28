@@ -116,7 +116,10 @@ void main() {
       _row(1, file: 'activities/1.tcx'),
       _row(2, file: 'activities/2.gpx'),
       _row(3, file: 'activities/3.tcx'),
+      _row(4, file: 'activities/4.fit'),
     ], files: {
+      'activities/4.fit':
+          File('../../fixtures/threkir_run.fit').readAsBytesSync(),
       'activities/1.tcx':
           utf8.encode(_tcx().replaceFirst('</Activity>', '$mark</Activity>')),
       'activities/2.gpx': utf8.encode('<gpx><trk>$mark<trkseg>'
@@ -125,7 +128,7 @@ void main() {
       'activities/3.tcx': utf8.encode(_tcx()),
     }));
     expect(r.runs.map((x) => x.metadata!['exported_run_id']),
-        [id, id, 'strava:3'],
+        [id, id, 'strava:3', id],
         reason: 'the upload asks the account and Recently deleted about it');
   });
 
@@ -178,6 +181,7 @@ void main() {
       (
         startedAt: DateTime.utc(2026, 4, 9, 7, 30, 2),
         distanceMetres: 4993,
+        duration: const Duration(minutes: 30),
       ),
     ]);
     expect(r.alreadyHere, 2);

@@ -1623,10 +1623,70 @@ void main() {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(kActiveRaceCacheKey, '{}');
       await prefs.setString(kRaceCourseCacheKey, '{}');
-      await clearPendingRaceResults();
+      await clearPendingRaceResults(departing: _me);
       expect(await onDisk(), isEmpty);
       expect(prefs.getString(kActiveRaceCacheKey), isNull);
       expect(prefs.getString(kRaceCourseCacheKey), isNull);
+    });
+
+    // decisions § 3524
+    test('a sign-out leaves the results of a run finished for somebody else',
+        () async {
+      var signedIn = 'user-a';
+      final social = _FakeSocial(failing: true);
+      final c = RaceController(social)..userIdReader = () => signedIn;
+      c.attachRecorder(eventId: 'event-1', instance: instance);
+      signedIn = 'user-b';
+      await c.submitResult(runId: 'run-a', durationS: 600, distanceM: 2000);
+      c.attachRecorder(eventId: 'event-1', instance: instance);
+      await c.submitResult(runId: 'run-b', durationS: 700, distanceM: 2000);
+      expect(await onDisk(), hasLength(2));
+
+      await clearPendingRaceResults(departing: 'user-b');
+      expect((await onDisk()).single['run_id'], 'run-a');
+
+      social.failing = false;
+      signedIn = 'user-a';
+      await c.drainPendingResults();
+      expect(social.submitted.single.runId, 'run-a');
+    });
+
+    test('one account\'s results never push out another\'s', () async {
+      var signedIn = 'user-a';
+      final c = RaceController(_FakeSocial(failing: true))
+        ..userIdReader = () => signedIn;
+      c.attachRecorder(eventId: 'event-a', instance: instance);
+      await c.submitResult(runId: 'run-a', durationS: 600, distanceM: 2000);
+      signedIn = 'user-b';
+      for (var i = 0; i <= kPendingRaceResultsMax; i++) {
+        c.attachRecorder(eventId: 'event-$i', instance: instance);
+        await c.submitResult(runId: 'run-$i', durationS: 600, distanceM: 2000);
+      }
+      final kept = await onDisk();
+      expect(kept.where((e) => e['user_id'] == 'user-a'), hasLength(1));
+      expect(kept.where((e) => e['user_id'] == 'user-b'),
+          hasLength(kPendingRaceResultsMax));
+      expect(kept.map((e) => e['run_id']), isNot(contains('run-0')));
+    });
+
+    test('a recording joins no race of the account signed in since',
+        () async {
+      var signedIn = 'user-a';
+      final c = RaceController(_FakeSocial())..userIdReader = () => signedIn;
+      final began = DateTime.utc(2026, 5, 22, 17, 58);
+      c.beginRecording(startedAt: began);
+      c.setActiveForTest(ActiveRace(
+        eventId: 'event-1',
+        instanceStart: instance,
+        status: 'running',
+        startedAt: instance,
+        eventTitle: 'Park race',
+      ));
+      signedIn = 'user-b';
+      expect(c.attachIfRaceRunning(recordingStartedAt: began), isFalse);
+      signedIn = 'user-a';
+      expect(c.attachIfRaceRunning(recordingStartedAt: began), isTrue);
+      await pumpEventQueue();
     });
 
     test('sign-out clears the queue', () {
@@ -1958,6 +2018,37 @@ void main() {
       expect(offline.active?.eventId, 'tt-1',
           reason: 'the cached window still stands with no signal');
       expect(offline.active?.startLineLat, 51.5);
+    });
+
+    test('a race cancelled and armed again has its course read again',
+        () async {
+      var reads = 0;
+      final c = _rc(_FakeSocial())
+        ..courseLoader = (_, _) async {
+          reads++;
+          return null;
+        };
+      final armed = ActiveRace(
+        eventId: 'e-again',
+        instanceStart: now,
+        status: 'armed',
+        startedAt: null,
+        eventTitle: 'Again',
+      );
+      Future<void> poll(List<ActiveRace> rows) async {
+        c.activeRaceLoader = () async => rows;
+        await c.refreshForTest();
+        await pumpEventQueue();
+      }
+
+      await poll([armed]);
+      await poll([armed]);
+      expect(reads, 1);
+      await poll([]);
+      expect(c.active, isNull);
+      await poll([armed]);
+      expect(c.active?.status, 'armed');
+      expect(reads, 2);
     });
 
     test('a cached race of another account is never restored', () async {
@@ -2392,6 +2483,27 @@ void main() {
       expect(social.submitted.last.finishMethod, 'manual');
     });
 
+    // decisions § 3524
+    test('an undo after the account changed deletes nothing of the next one\'s',
+        () async {
+      var signedIn = _me;
+      final social = _FakeSocial();
+      final c = armed(social)..userIdReader = () => signedIn;
+      await pumpEventQueue();
+      go(c);
+      await pumpEventQueue();
+      runTo(c, 5020);
+      await c.fileOutcomeNow(durationS: 1010, distanceM: 5050);
+      signedIn = 'user-b';
+      await c.voidAutoFinish();
+      expect(social.deleted, isEmpty);
+
+      signedIn = _me;
+      await c.drainPendingResults();
+      expect(social.deleted, hasLength(1),
+          reason: 'it waits for the account it belongs to');
+    });
+
     test('an undo drops a finish that was only queued', () async {
       final social = _FakeSocial(failing: true);
       final c = armed(social);
@@ -2739,7 +2851,7 @@ void main() {
 
     test('sign-out drops the undone finish', () async {
       await undone(_FakeSocial());
-      await clearPendingRaceResults();
+      await clearPendingRaceResults(departing: _me);
       expect(await undoneOnDisk(), isNull);
     });
   });
@@ -2905,7 +3017,7 @@ void main() {
     test('sign-out forgets the offset', () async {
       sample(_rc(_FakeSocial()), rttMs: 80, aheadMs: 1240);
       await pumpEventQueue();
-      await clearPendingRaceResults();
+      await clearPendingRaceResults(departing: _me);
       final r = restarted();
       await r.restoreClockOffset();
       expect(r.clockOffset.known, isFalse);

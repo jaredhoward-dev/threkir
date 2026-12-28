@@ -239,14 +239,14 @@ const _owed = <_Owed>[
   (
     file: 'lib/widgets/park_course_map.dart',
     rule: 3,
-    needle: 'label: Text(l10n.parksMapLookAround)',
+    needle: "ValueKey('park-course-look-around')",
     what: "the labelled Look around chip on the course page's still map "
         '(the baseline\'s opener; a product choice)',
   ),
   (
     file: 'lib/widgets/pre_run_status.dart',
     rule: 3,
-    needle: 'label: Text(l10n.parksMapLookAround)',
+    needle: "ValueKey('pre-run-look-around')",
     what: "the labelled Look around chip on the Run page's idle glance "
         '(the baseline\'s opener; a product choice)',
   ),

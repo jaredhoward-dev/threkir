@@ -26,6 +26,8 @@ export interface CheckoutTerms {
   amount_cents: number;
   currency: string;
   platform_fee_cents: number;
+  /// Kept on the order: a buyer is owed what they were shown (decisions § 3504).
+  refund_policy: string;
 }
 
 export interface CheckoutRequest {
@@ -82,6 +84,22 @@ export async function gateAlreadyPaid(
     return { status: 500, error: 'checkout_failed' };
   }
   return data ? { status: 409, error: 'already_registered' } : null;
+}
+
+/// Null when the page the buyer pressed Register on showed the terms in force,
+/// or did not say: a client from before § 3517 sends nothing. Anything it does
+/// send has to match whole, so a part it left out counts as a difference.
+export function gateShownTerms(
+  shown: unknown,
+  now: { price_cents: number; currency: string; refund_policy: string },
+): { status: 409; error: 'checkout_changed' } | null {
+  if (shown === undefined) return null;
+  const seen = (shown ?? {}) as Record<string, unknown>;
+  return seen.price_cents === now.price_cents &&
+      seen.currency === now.currency &&
+      seen.refund_policy === now.refund_policy
+    ? null
+    : CHANGED;
 }
 
 /// Make a session unpayable. `paid` when the buyer got there first, `unknown`
@@ -214,6 +232,7 @@ async function resume(
       amount_cents: held.amount_cents,
       currency: held.currency,
       platform_fee_cents: held.platform_fee_cents,
+      refund_policy: held.refund_policy,
     })
     .eq('id', req.orderId)
     .eq('stripe_checkout_session_id', session.id);
@@ -225,11 +244,12 @@ async function resume(
 }
 
 /// Whether an open session still sells what the page shows: this date, at this
-/// price.
+/// price, under this refund policy.
 function sells(old: ExistingSession, held: PendingOrderRow, req: CheckoutRequest): boolean {
   return Date.parse(old.metadata?.instance_start ?? '') === Date.parse(req.instanceStart) &&
     held.amount_cents === req.terms.amount_cents &&
-    held.currency === req.terms.currency;
+    held.currency === req.terms.currency &&
+    held.refund_policy === req.terms.refund_policy;
 }
 
 async function create(req: CheckoutRequest) {

@@ -36,6 +36,18 @@ test('a fetch failure is a transport failure', () => {
 	);
 });
 
+test('a write held because the sign-in could not be refreshed is kept, not dropped', async () => {
+	const held = {
+		error: { message: 'The stored sign-in could not be refreshed', code: 'sign_in_unread' },
+		status: 504,
+	};
+	assert.equal(classifyWriteFailure(held), 'transport');
+	const unsent = await drainQueue(['a', 'b'], async () => {
+		throw new SettingsWriteError(held);
+	});
+	assert.deepEqual(unsent, ['a', 'b']);
+});
+
 test('a proxy that answered with an unparseable body is still the server rejecting', () => {
 	assert.equal(
 		classifyWriteFailure({ error: { message: '<html>502 Bad Gateway</html>' }, status: 502 }),

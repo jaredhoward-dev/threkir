@@ -202,6 +202,23 @@ void main() {
     await tester.pump();
   }
 
+  // A sign-in brings gym and food entries while the runner is already tapping
+  // (decisions § 3547).
+  testWidgets('Gym and Nutrition arriving mid-tap leave the tapped tab showing '
+      'its own page', (tester) async {
+    final prefs = await pump(tester, storedPrefs: const {});
+    await tester.ensureVisible(tab('Races & courses'));
+    await tester.tap(tab('Races & courses'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    await prefs.setShowGym(true);
+    await prefs.setShowNutrition(true);
+    await tester.pumpAndSettle();
+    expect(stripLabels(tester), strip(gym: true, nutrition: true));
+    expect(find.byType(RacesScreen).hitTestable(), findsOneWidget);
+    expect(find.byType(PlansScreen).hitTestable(), findsNothing);
+  });
+
   int routeCount(WidgetTester tester) {
     var n = 0;
     Navigator.of(tester.element(find.byType(FitnessHubScreen)))

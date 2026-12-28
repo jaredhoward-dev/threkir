@@ -1,5 +1,5 @@
 import { expect, test } from '../fixtures/test';
-import { deleteRun, insertRun, scoreRunOnServer } from '../fixtures/simulate';
+import { deleteRoute, deleteRun, insertRoute, insertRun, scoreRunOnServer } from '../fixtures/simulate';
 import { getAdminClient } from '../fixtures/local-supabase';
 import { USER_A, USER_B } from '../fixtures/users';
 import type { TrackPoint } from '../../src/lib/types';
@@ -136,6 +136,8 @@ test.describe('run detail add to board', () => {
 				"Only you can see this time. It doesn't count for your best time, done parks or achievements until you add it to the board.",
 			);
 			await expect(page.getByTestId('run-park-course-chip')).toHaveCount(0);
+			const listed = page.getByTestId('run-catalogue-efforts').locator('li').filter({ hasText: courseName });
+			await expect(listed.getByTestId('effort-not-on-board')).toHaveCount(1);
 
 			const claimed = page.waitForResponse(
 				(res) => res.url().includes('/rest/v1/rpc/claim_park_course_effort') && res.request().method() === 'POST',
@@ -150,11 +152,70 @@ test.describe('run detail add to board', () => {
 			// 12 May 2026 08:00 UTC is May in New York too.
 			await expect(chip).toContainText('#1 in May, #1 in 2026');
 			await expect(page.getByTestId('run-course-claim')).toHaveCount(0);
+			await expect(listed.locator('.rank-pill')).toHaveText('#1');
+			await expect(page.getByTestId('effort-not-on-board')).toHaveCount(0);
 			expect(await effortState()).toBe('ok');
 			// The button went with its line: the result is spoken, and focus is
 			// on the chip that took its place rather than on the page body.
 			await expect(page.getByTestId('toast-live-polite')).toContainText(`Added. Your ${shortName} time is on the board.`);
 			await expect(chip).toBeFocused();
+		});
+
+		test.describe("linked to the course's route", () => {
+			let routeId: string;
+
+			test.beforeEach(async () => {
+				const admin = getAdminClient();
+				routeId = await insertRoute({
+					user_id: USER_A.id,
+					name: `E2E Claim Route ${shortName}`,
+					waypoints: TRACK.map((p) => ({ lat: p.lat, lng: p.lng })),
+					distance_m: 920,
+				});
+				const { error: courseErr } = await admin
+					.from('park_courses')
+					.update({ route_id: routeId })
+					.eq('global_segment_id', segmentId);
+				if (courseErr) throw courseErr;
+				// The link is offered only when the run is about as long as the route.
+				const { error: runErr } = await admin.from('runs').update({ distance_m: 920 }).eq('id', runId);
+				if (runErr) throw runErr;
+			});
+
+			test.afterEach(async () => {
+				await getAdminClient().from('park_courses').update({ route_id: null }).eq('global_segment_id', segmentId);
+				await deleteRoute(routeId);
+			});
+
+			test('the time the link put on the board loses its Add to board without a reload', async ({ page }) => {
+				await page.goto(`/runs/${runId}`);
+				await expect(page.getByTestId('run-course-claim-add')).toHaveCount(1, { timeout: 20_000 });
+				await expect(page.getByTestId('effort-not-on-board')).toHaveCount(1);
+				await page.locator('.route-suggest-banner').getByRole('button', { name: 'Link', exact: true }).click();
+				await expect(page.getByTestId('run-park-course-chip')).toContainText('#1 in May', { timeout: 20_000 });
+				await expect(page.getByTestId('run-course-claim')).toHaveCount(0);
+				await expect(page.getByTestId('effort-not-on-board')).toHaveCount(0);
+				expect(await effortState()).toBe('ok');
+			});
+
+			test('Add to board is not offered while the server has still to score the linked run', async ({ page, mockRoute }) => {
+				await mockRoute(page, '**/rest/v1/rpc/run_park_courses_scored*', (route) =>
+					route.fulfill({ status: 200, contentType: 'application/json', body: 'false' }),
+				);
+				// The times as they stood before the pass: still unclaimed.
+				let stored: string | null = null;
+				await mockRoute(page, '**/rest/v1/rpc/run_park_course_times*', async (route) => {
+					stored ??= await (await route.fetch()).text();
+					await route.fulfill({ status: 200, contentType: 'application/json', body: stored });
+				});
+				await page.goto(`/runs/${runId}`);
+				await expect(page.getByTestId('run-course-claim-add')).toHaveCount(1, { timeout: 20_000 });
+				await page.locator('.route-suggest-banner').getByRole('button', { name: 'Link', exact: true }).click();
+				await expect(page.getByTestId('run-course-claim-link-check')).toHaveText(
+					'Your time is being checked for the board. This can take a few minutes.',
+				);
+				await expect(page.getByTestId('run-course-claim-add')).toHaveCount(0);
+			});
 		});
 
 		test('leaving the line alone changes nothing: the time is still offered on the next visit', async ({ page }) => {
@@ -170,6 +231,24 @@ test.describe('run detail add to board', () => {
 			await page.goto(`/runs/${runId}`);
 			await expect(page.getByTestId('run-course-claim')).toHaveCount(1, { timeout: 20_000 });
 			await expect(page.getByTestId('effort-not-on-board')).toHaveText('Not on the board');
+		});
+
+		test('the admin panel says the time is its runner\'s to add and offers no decision', async ({ page }) => {
+			const { data, error } = await getAdminClient()
+				.from('global_segment_efforts')
+				.select('id')
+				.eq('run_id', runId)
+				.eq('global_segment_id', segmentId)
+				.single();
+			if (error) throw error;
+			await page.goto(`/admin/reports?effort=${data.id}`);
+			const panel = page.getByTestId('admin-effort-panel');
+			await expect(panel.getByTestId('admin-effort-state')).toHaveText('Not added to a board by the runner', {
+				timeout: 20_000,
+			});
+			await expect(panel.getByTestId('admin-effort-unclaimed')).toContainText('only its runner can add it');
+			await expect(panel.getByTestId('admin-effort-reason')).toHaveCount(0);
+			await expect(panel.getByRole('button')).toHaveCount(0);
 		});
 
 		test('a closed course refuses the claim under the time, and the time stays off the board', async ({

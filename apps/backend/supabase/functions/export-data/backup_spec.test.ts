@@ -4,6 +4,7 @@
 // the pure spec list is easy.
 
 import {
+	assert,
 	assertEquals,
 	assertExists,
 	assertMatch,
@@ -15,17 +16,23 @@ import {
 	buildBackupManifest,
 	buildBackupSpecs,
 	connectedAppsSpec,
+	hasEverySet,
 	heldStravaActivitiesSpec,
 	isSafeStoragePath,
 	jobsSummarySpec,
 	orderForTable,
 	DIRECT_MESSAGES_RECEIVED_SELECT,
+	DONATIONS_GIVEN_SELECT,
+	DONATIONS_RECEIVED_SELECT,
 	EVENT_ORDERS_AS_HOST_SELECT,
 	orphanStorageEntries,
+	PRIVATE_EXPORT_SECTIONS,
+	privateSectionSpecs,
 	PROFILE_SELECT,
 	shapeExportRoute,
 	stripProfileId,
 } from './backup_spec.ts';
+import { EXPORT_PAGE_SIZE } from './paging.ts';
 
 const TEST_UID = '00000000-0000-0000-0000-000000000abc';
 
@@ -87,7 +94,10 @@ Deno.test('buildBackupSpecs covers the Go worker table set', () => {
 	// Recently deleted (migration 20280422110000) added deleted_items.
 	// Changes connected apps asked for (migration 20280430100000) added change_requests.
 	// Water from connected apps (migration 20280502100000) added water_app_additions.
-	assertEquals(specs.length, 102, `expected 102 specs, got ${specs.length}`);
+	// Donations the subject gave (decisions § 3487) added donations_given.
+	// Fundraisers with the donations they received, and four things a person
+	// makes for others to use (decisions § 3509), added six.
+	assertEquals(specs.length, 109, `expected 109 specs, got ${specs.length}`);
 	const entries = new Set(specs.map((s) => s.entry));
 	for (const expected of [
 		'coach_messages.json',
@@ -179,6 +189,13 @@ Deno.test('buildBackupSpecs covers the Go worker table set', () => {
 		'event_orders_as_buyer.json',
 		'event_orders_as_host.json',
 		'event_pricing_as_host.json',
+		'donations_given.json',
+		'fundraisers.json',
+		'donations_received.json',
+		'segments_created.json',
+		'challenges_created.json',
+		'race_listings_submitted.json',
+		'event_checkpoints_created.json',
 		'achievements.json',
 		'challenge_participants.json',
 		'challenge_badges.json',
@@ -841,6 +858,65 @@ Deno.test('event orders as host leave out the buyer and the payment internals (A
 	assertEquals(asBuyer.select, '*');
 });
 
+Deno.test('donations given ship to the donor without who runs the fundraiser (decisions § 3487)', () => {
+	// donations columns: 20270213_001 + refunded_cents (20270620_001) +
+	// client_request_id (20270620000002).
+	const all = [
+		'id', 'fundraiser_id', 'donor_user_id', 'owner_user_id', 'display_name', 'message',
+		'stripe_checkout_session_id', 'stripe_payment_intent_id', 'amount_cents', 'currency',
+		'platform_fee_cents', 'status', 'is_anonymous', 'created_at', 'paid_at', 'refunded_at',
+		'refunded_cents', 'client_request_id',
+	];
+	const withheld = ['owner_user_id', 'platform_fee_cents', 'client_request_id'];
+	const given = buildBackupSpecs(TEST_UID).filter((s) => s.entry === 'donations_given.json');
+	assertEquals(given.length, 1);
+	assertEquals(given[0].table, 'donations');
+	assertEquals(given[0].filter, `donor_user_id=eq.${TEST_UID}`);
+	assertEquals(given[0].select, DONATIONS_GIVEN_SELECT);
+	assertEquals(given[0].select.split(',').sort(), all.filter((c) => !withheld.includes(c)).sort());
+	assertEquals(orderForTable('donations'), 'id');
+});
+
+Deno.test('a fundraiser ships to its owner, its donations without the donors (decisions § 3509)', () => {
+	const specs = buildBackupSpecs(TEST_UID);
+	const page = specs.find((s) => s.entry === 'fundraisers.json');
+	assertExists(page);
+	assertEquals(page.table, 'fundraisers');
+	assertEquals(page.filter, `owner_user_id=eq.${TEST_UID}`);
+	assertEquals(page.select, '*');
+	const received = specs.find((s) => s.entry === 'donations_received.json');
+	assertExists(received);
+	assertEquals(received.table, 'donations');
+	assertEquals(received.filter, `owner_user_id=eq.${TEST_UID}`);
+	assertEquals(received.select, DONATIONS_RECEIVED_SELECT);
+	assertEquals(received.select.split(',').sort(), [
+		'amount_cents',
+		'created_at',
+		'currency',
+		'fundraiser_id',
+		'paid_at',
+		'refunded_at',
+		'refunded_cents',
+		'status',
+	]);
+});
+
+Deno.test('what a person made for others to use ships by its own owner column (decisions § 3509)', () => {
+	const specs = buildBackupSpecs(TEST_UID);
+	for (const [entry, table, column] of [
+		['segments_created.json', 'segments', 'author_id'],
+		['challenges_created.json', 'challenges', 'creator_id'],
+		['race_listings_submitted.json', 'race_listings', 'submitted_by'],
+		['event_checkpoints_created.json', 'event_checkpoints', 'created_by'],
+	]) {
+		const spec = specs.find((s) => s.entry === entry);
+		assertExists(spec);
+		assertEquals(spec.table, table);
+		assertEquals(spec.filter, `${column}=eq.${TEST_UID}`);
+		assertEquals(orderForTable(table), 'id');
+	}
+});
+
 Deno.test('buildBackupManifest matches the run-app-backup v1 shape', () => {
 	const manifest = buildBackupManifest({
 		userId: TEST_UID,
@@ -873,6 +949,21 @@ Deno.test('buildBackupManifest refuses to claim completeness for a short section
 	// The count is the database's total, so a consumer counting the rows
 	// in runs.json sees the shortfall instead of a matching lie.
 	assertEquals((manifest.counts as Record<string, number>).runs, 12000);
+});
+
+Deno.test('buildBackupManifest says the gym history is complete only when every workout and set was read', () => {
+	const mark = (gymSetsWhole: boolean, incomplete: string[]) =>
+		buildBackupManifest({ userId: TEST_UID, counts: {}, incomplete, gymSetsWhole }).gym_history_complete;
+	assertEquals(mark(true, []), true);
+	assertEquals(mark(true, ['food_log']), true);
+	assertEquals(mark(true, ['gym_workouts']), undefined);
+	assertEquals(mark(false, []), undefined);
+	assertEquals('gym_history_complete' in buildBackupManifest({ userId: TEST_UID, counts: {} }), false);
+
+	assertEquals(hasEverySet({ sets: [] }), true);
+	assertEquals(hasEverySet({ sets: Array(EXPORT_PAGE_SIZE - 1).fill({}) }), true);
+	assertEquals(hasEverySet({ sets: Array(EXPORT_PAGE_SIZE).fill({}) }), false);
+	assertEquals(hasEverySet({}), false);
 });
 
 Deno.test('every spec is read under a total order so offset paging cannot skip a row', () => {
@@ -1203,4 +1294,21 @@ Deno.test('the jobs summary is counted by the service-only RPC (decisions § 342
 	assertEquals(spec.filter, `p_user_id=${TEST_UID}`);
 	assertEquals(spec.order, 'kind');
 	assertEquals(buildBackupSpecs(TEST_UID).some((s) => s.entry === spec.entry), false);
+});
+
+Deno.test('the private schema is read through service-only RPCs (decisions § 3518)', () => {
+	const specs = privateSectionSpecs(TEST_UID);
+	assertEquals(specs.length, PRIVATE_EXPORT_SECTIONS.length);
+	const tables = buildBackupSpecs(TEST_UID).map((s) => s.entry);
+	for (const spec of specs) {
+		const section = spec.entry.replace(/\.json$/, '');
+		assertEquals(spec.table, `rpc/export_${section}`);
+		assertEquals(spec.filter, `p_user_id=${TEST_UID}`);
+		// An RPC has no `id` for orderForTable to fall back on.
+		assert(spec.order, `${section} is paged with no order`);
+		assertEquals(tables.includes(spec.entry), false, `${section} would be written twice`);
+	}
+	assertEquals(new Set(specs.map((s) => s.entry)).size, specs.length);
+	assertEquals(specs.find((s) => s.entry === 'withheld_run_hr.json')?.order, 'run_id');
+	assertEquals(specs.find((s) => s.entry === 'share_link_visits.json')?.order, 'kind,entity_id,day');
 });

@@ -7,6 +7,7 @@ import {
 	attachTrackWhereNone,
 	RUNS_BUCKET_MAX_BYTES,
 	sendTrack,
+	storedTrackIsGone,
 	TrackTooLargeError,
 	type TrackAttachStore,
 } from './run_track_attach';
@@ -114,4 +115,33 @@ test('the limit is the one the migration sets on the runs bucket', () => {
 	);
 	const limit = /set file_size_limit = (\d+)[^;]*?where id = 'runs'/.exec(sql);
 	assert.equal(Number(limit?.[1]), RUNS_BUCKET_MAX_BYTES);
+});
+
+test('a map counts as gone only when nothing says it may still be there (decisions § 3523)', async () => {
+	const missing = { statusCode: '404', message: 'Object not found' };
+	const gone = (error: unknown, over: { own?: boolean; listed?: boolean; named?: boolean } = {}) =>
+		storedTrackIsGone(error, {
+			own: over.own ?? true,
+			listed: async () => over.listed ?? false,
+			named: async () => over.named ?? true,
+		});
+	assert.equal(await gone(missing), true);
+	for (const error of [
+		null,
+		new Error('Failed to fetch'),
+		{ statusCode: '403', message: 'new row violates row-level security policy' },
+		{ statusCode: '404', message: 'Bucket not found' },
+		{ statusCode: '500', message: 'Object not found' },
+	]) {
+		assert.equal(await gone(error), false, JSON.stringify(error));
+	}
+	assert.equal(await gone(missing, { own: false }), false);
+	assert.equal(await gone(missing, { listed: true }), false);
+	assert.equal(await gone(missing, { named: false }), false);
+	const unlisted = storedTrackIsGone(missing, {
+		own: true,
+		listed: () => Promise.reject(new Error('Failed to fetch')),
+		named: async () => true,
+	});
+	await assert.rejects(unlisted, /Failed to fetch/);
 });

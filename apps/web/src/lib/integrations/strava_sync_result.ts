@@ -42,7 +42,11 @@ import { importResponseCount, importResponseText } from './import_completeness';
 
 export interface StravaSyncResult {
 	imported: number;
+	/// Already here. Never includes [trashed].
 	skipped: number;
+	/// In Recently deleted, so not added. 0 from a function that predates the
+	/// count, which leaves such runs in [skipped].
+	trashed: number;
 	failed: number;
 	/// Strava throttled us mid-walk. Implies `complete === false`.
 	rateLimited: boolean;
@@ -76,6 +80,7 @@ export function parseStravaSyncResult(data: unknown): StravaSyncResult {
 		return {
 			imported: 0,
 			skipped: 0,
+			trashed: 0,
 			failed: 0,
 			rateLimited: false,
 			retryAfterS: null,
@@ -89,9 +94,12 @@ export function parseStravaSyncResult(data: unknown): StravaSyncResult {
 	const raw = data as Record<string, unknown>;
 	const error = importResponseText(raw.error);
 	const complete = error === null && raw.complete === true;
+	const skipped = importResponseCount(raw.skipped);
+	const trashed = Math.min(importResponseCount(raw.skipped_deleted), skipped);
 	return {
 		imported: importResponseCount(raw.imported),
-		skipped: importResponseCount(raw.skipped),
+		skipped: skipped - trashed,
+		trashed,
 		failed: importResponseCount(raw.failed),
 		rateLimited: raw.rate_limited === true,
 		retryAfterS: raw.rate_limited === true ? stravaRetryAfterS(raw.retry_after_s) : null,

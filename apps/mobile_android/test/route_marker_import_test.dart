@@ -180,6 +180,7 @@ void main() {
               '<trk><trkseg><trkpt lat="10" lon="20"/>'
               '<trkpt lat="10.01" lon="20"/></trkseg></trk></gpx>',
         ),
+        readFor: null,
       );
       final again = await open();
       final marker =
@@ -192,7 +193,7 @@ void main() {
     test('they go up once the route has, once', () async {
       final store = await open();
       final api = _MarkerApi();
-      await store.saveImported(_route, const [_pending]);
+      await store.saveImported(_route, const [_pending], readFor: null);
       expect(await pushPendingRouteMarkers(api, store), isTrue);
       expect(api.sent, isEmpty);
 
@@ -208,7 +209,7 @@ void main() {
         () async {
       final store = await open();
       final api = _MarkerApi()..fail = const SocketException('offline');
-      await store.saveImported(_route, const [_pending]);
+      await store.saveImported(_route, const [_pending], readFor: null);
       await store.markRouteSynced(_route.id);
       expect(await pushPendingRouteMarkers(api, store), isFalse);
       expect((await open()).pendingMarkersFor(_route.id), hasLength(1));
@@ -221,7 +222,7 @@ void main() {
 
     test('deleting the route takes its waiting markers with it', () async {
       final store = await open();
-      await store.saveImported(_route, const [_pending]);
+      await store.saveImported(_route, const [_pending], readFor: null);
       await store.delete(_route.id);
       await store.save(_route);
       expect((await open()).pendingMarkersFor(_route.id), isEmpty);
@@ -232,7 +233,7 @@ void main() {
       String? who = 'u1';
       final store = LocalRouteStore()..currentUserIdProvider = () => who;
       await store.init(overrideDirectory: dir);
-      await store.saveImported(_route, const [_pending]);
+      await store.saveImported(_route, const [_pending], readFor: null);
       await store.markRouteSynced(_route.id);
       who = 'u2';
       expect(store.pushableMarkers, isEmpty);

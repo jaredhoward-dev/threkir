@@ -253,8 +253,8 @@ void main() {
     // the real I/O event queue), wedging the whole file with no timeout escape.
     late List<String> ids;
     await tester.runAsync(() async {
-      await f.store.createLocal(kind: 'shoe', name: 'Pegasus');
-      await f.store.createLocal(kind: 'shoe', name: 'Ghost');
+      await f.store.createLocal(mark: f.store.accountMark(), kind: 'shoe', name: 'Pegasus');
+      await f.store.createLocal(mark: f.store.accountMark(), kind: 'shoe', name: 'Ghost');
       ids = f.store.rows.map((r) => r['id'] as String).toList();
     });
     final api = _RotApi(seed: [_rot(id: 'r1', gearIds: [ids.first])]);

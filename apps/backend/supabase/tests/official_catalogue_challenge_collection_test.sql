@@ -3,11 +3,14 @@
 -- park_collection_slug to challenges.park_collection_id, a second identical
 -- load is `unchanged`, a board not yet started takes a changed collection, a
 -- park_courses item may carry a collection in place of a region, and a slug the
--- catalogue did not load or a collection on another metric is refused.
+-- catalogue did not load or a collection on another metric is refused. When a
+-- collection is retired (decisions § 3528), an item that still names it is
+-- refused, and one moved to another collection keeps its running board on the
+-- retired one and opens the next period on the new one.
 
 begin;
 
-select plan(11);
+select plan(16);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values ('00000000-0000-0000-0000-0000000d2909', 'authenticated', 'authenticated', 'pcc-owner@pcc.local', '', now(), now());
@@ -95,6 +98,28 @@ select throws_ok(
 select throws_ok(
   $$ select pg_temp.load(7, 'collection_on_distance', '2027-11-25 12:00+00') $$,
   '22023', null, 'a collection on any other metric is refused');
+
+-- ── A collection the catalogue drops ──
+select pg_temp.load(8, 'base', '2027-11-25 12:00+00');
+create temp table without_national as
+select * from private.load_park_collections($json$[
+    {"slug": "pcc-virginia", "title": "Virginia parks", "rule_region_codes": ["US-VA"]}
+  ]$json$::jsonb);
+select throws_ok(
+  $$ select pg_temp.load(9, 'base', '2027-11-25 12:00+00') $$,
+  '22023', 'load_official_catalogue: challenge pcc-five names a park collection pcc-national the catalogue does not load',
+  'an item that still names a retired collection is refused');
+
+select pg_temp.load(10, 'other_collection', '2028-01-20 12:00+00');
+select is(pg_temp.actions(10), 'pcc-five@2028=unchanged', 'an item moved off it leaves the running board alone');
+select is(pg_temp.collection_of(10), 'pcc-national', 'which keeps the retired collection');
+
+select pg_temp.load(11, 'other_collection', '2028-11-25 12:00+00');
+select is(pg_temp.actions(11), 'pcc-five@2028=unchanged, pcc-five@2029=created', 'the next period opens');
+select is(
+  (select pc.slug from loads l join challenges c on c.id = l.target_id join park_collections pc on pc.id = c.park_collection_id
+    where l.n = 11 and l.slug = 'pcc-five@2029'),
+  'pcc-virginia', 'on the new collection');
 
 select * from finish();
 rollback;

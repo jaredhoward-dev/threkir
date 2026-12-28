@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { charLimit, refuseTooLong } from '#lib/util/char_limit.svelte.ts';
 	import Modal from './Modal.svelte';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import {
@@ -9,6 +10,8 @@
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import type { MessageKey } from '#lib/i18n/messages.ts';
+
+	const REPORT_NOTES_MAX = 600;
 
 	interface Props {
 		open: boolean;
@@ -93,6 +96,7 @@
 	}
 
 	async function handleSubmit() {
+		if (refuseTooLong([notes, REPORT_NOTES_MAX])) return;
 		if (busy) return;
 		busy = true;
 		error = null;
@@ -142,7 +146,7 @@
 		<textarea
 			bind:value={notes}
 			rows="3"
-			maxlength="600"
+			{@attach charLimit(REPORT_NOTES_MAX, () => notes)}
 			placeholder={m('reportDialog.notesPlaceholder')}
 		></textarea>
 	</label>
@@ -155,7 +159,7 @@
 		<button type="button" class="btn btn-secondary" onclick={handleClose} disabled={busy}>
 			{m('reportDialog.cancel')}
 		</button>
-		<button type="button" class="btn btn-primary" onclick={handleSubmit} disabled={busy}>
+		<button type="button" class="btn btn-primary" onclick={handleSubmit} aria-disabled={busy}>
 			{busy ? m('reportDialog.submitting') : m('reportDialog.submit')}
 		</button>
 	</div>

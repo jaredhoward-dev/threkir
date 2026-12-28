@@ -20,10 +20,14 @@
 ///     not a cancelled one (event_exceptions) and not past the series end,
 ///   - the sales window is still open,
 ///   - the host has a charges-enabled payout account (else 409),
-///   - capacity is not already full counting going + non-expired pending
-///     + seats held for someone else by a waitlist offer (20270726000002).
+///   - capacity is not already full counting everybody else who is going, has a
+///     non-expired pending order or holds a waitlist offer (20270726000002),
+///     each once (`event_place_open`, decisions § 3491). A caller already going
+///     on the date holds a place and is not counted out of it (§ 3470).
 ///     A waitlister who has been OFFERED a seat claims it here: their own
-///     offer is the one hold the count leaves out.
+///     offer is the one hold the count leaves out,
+///   - the price and refund policy the buyer's page showed, when it sent them,
+///     are the ones in force (409 checkout_changed, decisions § 3517).
 ///
 /// PCI: Checkout is fully Stripe-hosted — SAQ A. No card form here.
 /// One payable session per buyer and date (decisions § 3406, session.ts): a
@@ -57,7 +61,7 @@ import {
 } from './lib.ts';
 import { validateReturnUrl } from '../events-connect-onboard/lib.ts';
 import { precheckCapacity } from './capacity.ts';
-import { gateAlreadyPaid, openCheckout } from './session.ts';
+import { gateAlreadyPaid, gateShownTerms, openCheckout } from './session.ts';
 import { gateBlock, gateOccurrence } from './occurrence.ts';
 import { publishableKey, secretKey } from '../_shared/api_keys.ts';
 import { parseRedirectAllowlist } from '../_shared/redirect_allowlist.ts';
@@ -82,6 +86,8 @@ interface CheckoutBody {
   instance_start?: string;
   success_url?: string;
   cancel_url?: string;
+  /// The price and refund policy on the buyer's screen.
+  shown?: unknown;
 }
 
 Deno.serve(withCors(refuseConnectorTokens(withSentry('events-checkout', async (req: Request) => {
@@ -171,7 +177,7 @@ Deno.serve(withCors(refuseConnectorTokens(withSentry('events-checkout', async (r
   // event id.
   const { data: event, error: eventErr } = await service
     .from('events')
-    .select('host_user_id, capacity, title, recurrence_until')
+    .select('host_user_id, title, recurrence_until')
     .eq('id', eventId)
     .maybeSingle();
   if (eventErr || !event) {
@@ -197,7 +203,7 @@ Deno.serve(withCors(refuseConnectorTokens(withSentry('events-checkout', async (r
   // allows reading pricing with the event).
   const { data: pricingRows, error: pricingErr } = await userClient
     .from('event_pricing')
-    .select('instance_start, price_cents, currency, modality, sales_close_offset_minutes')
+    .select('instance_start, price_cents, currency, modality, refund_policy, sales_close_offset_minutes')
     .eq('event_id', eventId);
   if (pricingErr) {
     console.error('pricing read failed (code):', pricingErr?.code ?? 'unknown');
@@ -208,6 +214,7 @@ Deno.serve(withCors(refuseConnectorTokens(withSentry('events-checkout', async (r
     price_cents: number;
     currency: string;
     modality: string;
+    refund_policy: string;
     sales_close_offset_minutes: number;
   }>;
   const pricing = selectEffectivePricing(rows, instanceStart);
@@ -268,6 +275,13 @@ Deno.serve(withCors(refuseConnectorTokens(withSentry('events-checkout', async (r
     return Response.json({ error: paid.error }, { status: paid.status });
   }
 
+  // Ahead of the hold, so a resumed checkout is asked too and a refusal leaves
+  // its session as it was, still selling what that buyer was shown.
+  const changed = gateShownTerms(body.shown, pricing);
+  if (changed) {
+    return Response.json({ error: changed.error }, { status: changed.status });
+  }
+
   // The buyer's newest pending order for this instance. A still-live
   // reservation is reused (same order, same session); a lapsed one is
   // superseded below.
@@ -276,7 +290,7 @@ Deno.serve(withCors(refuseConnectorTokens(withSentry('events-checkout', async (r
   const { data: newestPending, error: pendingErr } = await service
     .from('event_orders')
     .select(
-      'id, created_at, reserved_until, stripe_checkout_session_id, amount_cents, currency, platform_fee_cents',
+      'id, created_at, reserved_until, stripe_checkout_session_id, amount_cents, currency, platform_fee_cents, refund_policy',
     )
     .eq('buyer_user_id', user.id)
     .eq('event_id', eventId)
@@ -296,16 +310,13 @@ Deno.serve(withCors(refuseConnectorTokens(withSentry('events-checkout', async (r
   const orderId = hold.orderId ?? crypto.randomUUID();
 
   // Capacity precheck (service role — counts every buyer's pending
-  // reservation, not just the caller's). going + non-expired pending.
-  // Skipped when reusing a live hold: that reservation is the caller's
-  // own and is already inside the count, so re-checking it would 409 a
-  // double-click on any class the caller has themselves filled.
+  // reservation, not just the caller's). Skipped when reusing a live hold:
+  // that reservation is a place the caller already has.
   if (!hold.orderId) {
     const capacityOutcome = await precheckCapacity(
       service,
       eventId,
       instanceStart,
-      (event.capacity as number | null) ?? null,
       user.id,
     );
     if (capacityOutcome === 'unknown') {
@@ -338,6 +349,7 @@ Deno.serve(withCors(refuseConnectorTokens(withSentry('events-checkout', async (r
       amount_cents: pricing.price_cents,
       currency: pricing.currency,
       platform_fee_cents: applicationFee,
+      refund_policy: pricing.refund_policy,
     },
     newOrder: {
       created_at: new Date(nowMs).toISOString(),

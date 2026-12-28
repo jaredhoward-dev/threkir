@@ -246,6 +246,19 @@ void main() {
       expect(find.byType(PaceAdherenceMark), findsNothing);
     });
 
+    test('a step saved with no target pace is not graded', () {
+      final delta = paceDeltaOf(
+          WorkoutStepReview.fromMap({
+            'kind': 'steady',
+            'actual_pace_sec_per_km': 244,
+            'target_distance_m': 400,
+            'actual_distance_m': 400,
+          }),
+          _l10n);
+      expect(delta.tone, PaceDeltaTone.neutral);
+      expect(delta.adherence, isNull);
+    });
+
     test('paceDeltaOf returns "on" when within tolerance', () {
       final s = WorkoutStepReview.fromMap({
         'kind': 'rep',

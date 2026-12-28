@@ -3,6 +3,7 @@
 	// to the club's owner and admins on the club page. The owner requests,
 	// proves the domain and withdraws; an admin sees the status read-only. The
 	// review itself happens at /admin/club-verification.
+	import { charLimit } from '#lib/util/char_limit.svelte.ts';
 	import { onMount } from 'svelte';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
@@ -281,7 +282,7 @@
 							type="text"
 							autocomplete="off"
 							spellcheck="false"
-							maxlength="64"
+							{@attach charLimit(64, () => localPart)}
 							bind:value={localPart}
 							data-testid="club-verification-local"
 						/>
@@ -318,13 +319,13 @@
 				<input
 					id="club-verification-org"
 					type="text"
-					maxlength="120"
+					{@attach charLimit(120, () => organisation)}
 					placeholder={m('clubVerification.organisationPlaceholder')}
 					bind:value={organisation}
 					data-testid="club-verification-org"
 				/>
 				<label for="club-verification-note">{m('clubVerification.noteLabel')}</label>
-				<textarea id="club-verification-note" rows="2" maxlength="1000" bind:value={note}></textarea>
+				<textarea id="club-verification-note" rows="2" {@attach charLimit(1000, () => note)} bind:value={note}></textarea>
 				{#if formError}
 					<p class="error" role="alert">{formError}</p>
 				{/if}

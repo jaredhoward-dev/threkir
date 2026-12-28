@@ -124,9 +124,9 @@
 			class:busy={locating}
 			aria-label={locateName}
 			aria-busy={locating}
-			disabled={locating}
+			aria-disabled={locating}
 			title={locateName}
-			onclick={onlocate}
+			onclick={() => (locating ? undefined : onlocate?.())}
 			data-testid="{idPrefix}-locate"
 		>
 			<span class="material-symbols" aria-hidden="true">near_me</span>

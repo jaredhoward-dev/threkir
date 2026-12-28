@@ -106,7 +106,7 @@ test.describe('Near you on the first-run Home', () => {
 			await expect(rows.first()).toBeVisible({ timeout: 15_000 });
 			await expect(page.getByTestId('near-you-ask')).toHaveCount(0);
 			await expect(page.getByTestId('near-you-fallback')).toHaveCount(0);
-			await expect(section.getByRole('button', { name: 'Change' })).toBeVisible();
+			await expect(section.getByRole('button', { name: 'Change' })).toBeFocused();
 			expect(await locationAsks(page)).toBeGreaterThan(0);
 
 			const kinds = await rows.evaluateAll((els) =>
@@ -166,6 +166,24 @@ test.describe('Near you on the first-run Home', () => {
 			await expect(page.getByTestId('near-you-fallback')).toBeVisible({ timeout: 15_000 });
 			await expect(page.getByTestId('near-you-row')).toHaveCount(0);
 			await expect(page.getByTestId('near-you-error')).toHaveCount(0);
+		} finally {
+			await ctx.close();
+		}
+	});
+
+	test('a position that never comes says so and leaves both ways in', async ({ browser }) => {
+		const { ctx, page } = await firstRunHome(browser, user, RICHMOND);
+		try {
+			await page.evaluate(() => {
+				navigator.geolocation.getCurrentPosition = (_ok, fail) =>
+					fail?.({ code: 3, PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3, message: 'late' } as GeolocationPositionError);
+			});
+			await page.getByTestId('near-you-use-location').click();
+			await expect(page.getByTestId('near-you-place-error')).toHaveText(
+				"Couldn't find your location. Try again outdoors or in a moment."
+			);
+			await expect(page.getByTestId('near-you-use-location')).toBeEnabled();
+			await expect(page.getByTestId('near-you-type-place')).toBeVisible();
 		} finally {
 			await ctx.close();
 		}

@@ -343,6 +343,7 @@ void main() {
       await routines.deleteLocal(stale.id);
     }
     final created = await routines.createLocal(
+        mark: routines.accountMark(),
         title: kDemoRoutineTitle, exercises: demoRoutineExercises());
     if (!await routines.syncRowBriefly(api, created.id,
         wait: const Duration(seconds: 60))) {

@@ -122,6 +122,10 @@ Deno.test('every personal-data section the export used to carry is still wired',
 		assert(SRC.includes(prefix), `the ${prefix} blob sweep is no longer wired`);
 	}
 	assert(SRC.includes('buildBackupSpecs(userId)'), 'the per-table section set is no longer read');
+	assert(
+		SRC.includes('...privateSectionSpecs(userId)'),
+		'what the private schema holds about the subject is no longer exported',
+	);
 	assert(SRC.includes('orphanStorageEntries('), 'the Storage orphan sweep is no longer wired');
 });
 

@@ -13,6 +13,8 @@ class _FakeRoutes extends http.BaseClient {
   final List<http.Request> writes = [];
   Map<String, dynamic>? insertError;
 
+  Future<void> Function()? duringOwnerRead;
+
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     final req = request as http.Request;
@@ -20,6 +22,7 @@ class _FakeRoutes extends http.BaseClient {
       return _json(const <dynamic>[], 200, request);
     }
     if (req.method == 'GET') {
+      await duringOwnerRead?.call();
       return _json([
         for (final e in owners.entries)
           if (req.url.queryParameters['id']!.contains(e.key))
@@ -106,6 +109,15 @@ void main() {
     fake.owners['r-1'] = 'user-2';
     await expectLater(
         api.saveRoute(_route), throwsA(isA<RouteIdTakenException>()));
+  });
+
+  test('a sign-out before the owner is read says nothing about it', () async {
+    fake.owners['r-1'] = 'user-2';
+    fake.duringOwnerRead = () => client.auth.signOut(scope: SignOutScope.local);
+    await expectLater(
+        api.saveRoute(_route),
+        throwsA(
+            isA<PostgrestException>().having((e) => e.code, 'code', '23505')));
   });
 
   test('any other refusal propagates', () async {

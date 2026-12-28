@@ -8,6 +8,7 @@
 // `PlatePhotoError`. Refreshes the JWT once on a 401, like the other coach
 // sub-path clients.
 
+import { sessionAccessToken } from '../core/session';
 import { supabase } from '../core/supabase';
 import { payloadSha256Hex } from '../util/payload_hash';
 import type { PlateEstimate } from './plate_photo/estimate';
@@ -68,7 +69,7 @@ export async function requestPlateEstimate(file: Blob, note: string): Promise<Pl
 			body,
 		});
 
-	let token = (await supabase.auth.getSession()).data.session?.access_token;
+	let token = await sessionAccessToken();
 	if (!token) throw new PlatePhotoError('not_authenticated');
 
 	let res = await post(token);

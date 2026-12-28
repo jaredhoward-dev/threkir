@@ -11,6 +11,7 @@
 	import SkeletonBlock from '#lib/components/SkeletonBlock.svelte';
 	import UnverifiedTag from '#lib/components/UnverifiedTag.svelte';
 	import {
+		canReadEvent,
 		clearRsvp,
 		deleteEvent,
 		fetchClubNames,
@@ -18,14 +19,18 @@
 		fetchEventMeetPoint,
 		isOccurrenceCalledOff,
 		rsvpEvent,
+		PAID_EVENT_DELETE_REFUSAL,
 	} from '#lib/core/data.ts';
+	import { componentLifetime } from '#lib/core/component_lifetime.ts';
+	import { currentSession } from '#lib/core/session.ts';
 	import { activeFormatLocale } from '#lib/format/time.ts';
 	import { fmtPace, formatDistance } from '#lib/format/units.svelte.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import { currentLocale, m } from '#lib/i18n/store.svelte.ts';
 	import { courseTimesOccurrence } from '#lib/social/event_park_course.ts';
 	import { describeRecurrence } from '#lib/social/recurrence.ts';
-	import { sendRsvp } from '#lib/social/rsvp_send.ts';
+	import { ReadOrder } from '#lib/runs/change_reads.ts';
+	import { isPaidPlaceRefusal, sendRsvp } from '#lib/social/rsvp_send.ts';
 	import { isKnownTimeZone } from '#lib/social/zoned_time.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
@@ -43,6 +48,7 @@
 	let event = $state<EventWithMeta | null>(null);
 	let hostName = $state<string | null>(null);
 	let meetPoint = $state<{ lat: number; lng: number } | null>(null);
+	let meetFailed = $state(false);
 	let loading = $state(true);
 	let loadError = $state<string | null>(null);
 	let rsvpBusy = $state(false);
@@ -51,6 +57,12 @@
 	let showDelete = $state(false);
 	let deleting = $state(false);
 	let showReport = $state(false);
+
+	// A read that worked no longer found the run this page is showing (decisions
+	// § 3480): deleted, hidden, or readable only while the viewer was going.
+	let gone = $state(false);
+	const reads = new ReadOrder();
+	const lifetime = componentLifetime();
 
 	const myId = $derived(auth.user?.id ?? null);
 	const isHost = $derived(event != null && myId != null && event.author_id === myId);
@@ -61,24 +73,43 @@
 	);
 
 	async function load() {
-		loading = true;
+		loading = event === null;
 		loadError = null;
 		try {
+			const turn = reads.begin();
 			const ev = await fetchEventById(id);
 			if (!ev) {
-				event = null;
+				// A sign-in that could not be refreshed reads as nobody, who may
+				// not see the run: that throws here and is told as a failed read.
+				await currentSession();
+				if (reads.lands('run', turn)) gone = event !== null;
 				return;
 			}
-			// The page, and with it Edit, appears only once the meeting point is
-			// in: an edit opened before it would carry no pin and could not save.
-			const [names, point] = await Promise.all([fetchClubNames([ev.club_id]), fetchEventMeetPoint(ev.id)]);
+			// The page appears only once the meeting point has been asked for, and
+			// Edit only once it was read: an edit without it would carry no pin
+			// and could not save.
+			const [names] = await Promise.all([fetchClubNames([ev.club_id]), loadMeetPoint(ev.id)]);
 			hostName = names[ev.club_id] ?? null;
-			meetPoint = point;
+			// A later check found it gone.
+			if (!reads.lands('run', turn) && gone) return;
 			event = ev;
+			gone = false;
 		} catch (e) {
-			loadError = errorCopy(e, m, 'events/[id]: group run load', 'clubEvent.loadError');
+			const copy = errorCopy(e, m, 'events/[id]: group run load', 'clubEvent.loadError');
+			if (event === null) loadError = copy;
+			else showToast(copy, 'error');
 		} finally {
 			loading = false;
+		}
+	}
+
+	async function loadMeetPoint(eventId: string) {
+		try {
+			meetPoint = await fetchEventMeetPoint(eventId);
+			meetFailed = false;
+		} catch (e) {
+			console.warn('events/[id]: meeting point read failed', e);
+			meetFailed = true;
 		}
 	}
 
@@ -89,7 +120,35 @@
 			await new Promise((r) => setTimeout(r, 50));
 		}
 		await load();
+		if (lifetime.aborted) return;
+		document.addEventListener(
+			'visibilitychange',
+			() => {
+				if (document.visibilityState === 'visible') void checkStillThere();
+			},
+			{ signal: lifetime },
+		);
 	});
+
+	/// Asked on the way back to the tab and after a refused write. A check that
+	/// fails is no answer and says nothing.
+	async function checkStillThere() {
+		if (!event || loading) return;
+		const turn = reads.begin();
+		try {
+			const there = await canReadEvent(event.id);
+			if (!reads.lands('run', turn)) return;
+			if (there && gone) await load();
+			else if (!there) gone = true;
+		} catch (e) {
+			console.warn('events/[id]: run check failed', e);
+		}
+	}
+
+	async function checkGoneAgain() {
+		await load();
+		if (gone) showToast(m('clubEvent.eventGone'), 'error');
+	}
 
 	/** "Saturday 19 December, 08:00" on the run's own clock. */
 	function when(iso: string): string {
@@ -105,13 +164,14 @@
 	}
 
 	async function toggleGoing() {
-		if (!event?.next_instance_start || rsvpBusy) return;
+		if (!event?.next_instance_start || rsvpBusy || gone) return;
 		const answered = event;
+		const dropped = going;
 		rsvpBusy = true;
 		rsvpError = null;
 		try {
 			const { id: eventId, next_instance_start: instance } = event;
-			if (going) await clearRsvp(eventId, instance);
+			if (dropped) await clearRsvp(eventId, instance);
 			else {
 				const sent = await sendRsvp({
 					status: 'going',
@@ -127,15 +187,29 @@
 			}
 			try {
 				// A blocked runner's RSVP is what kept the run readable (decisions
-				// § 3367), so the page goes when the re-read finds no run.
-				event = await fetchEventById(eventId);
+				// § 3367), so the re-read may find no run. The answer went in
+				// either way.
+				const turn = reads.begin();
+				const fresh = await fetchEventById(eventId);
+				if (!fresh) await currentSession();
+				const newest = reads.lands('run', turn);
+				if (fresh) event = fresh;
+				else {
+					if (dropped) {
+						event = { ...answered, viewer_rsvp: null, attendee_count: answered.attendee_count === null ? null : Math.max(0, answered.attendee_count - 1) };
+					}
+					if (newest) gone = true;
+				}
 			} catch (e) {
 				// The answer was saved; only what it is now could not be read.
 				console.warn('events/[id]: re-read after rsvp failed', e);
 				event = { ...answered, viewer_rsvp_known: false };
 			}
 		} catch (e) {
-			rsvpError = errorCopy(e, m, 'events/[id]: group run rsvp', 'clubEvent.rsvpFailed');
+			rsvpError = isPaidPlaceRefusal(e)
+				? m('clubEvent.paidPlaceKept')
+				: errorCopy(e, m, 'events/[id]: group run rsvp', 'clubEvent.rsvpFailed');
+			void checkStillThere();
 		} finally {
 			rsvpBusy = false;
 		}
@@ -149,7 +223,13 @@
 		} catch (e) {
 			deleting = false;
 			showDelete = false;
-			showToast(errorCopy(e, m, 'events/[id]: group run delete', 'groupRun.deleteFailed'), 'error');
+			void checkStillThere();
+			showToast(
+				e instanceof Error && e.message === PAID_EVENT_DELETE_REFUSAL
+					? m('groupRun.deleteHasPayments')
+					: errorCopy(e, m, 'events/[id]: group run delete', 'groupRun.deleteFailed'),
+				'error',
+			);
 			return;
 		}
 		showDelete = false;
@@ -186,6 +266,13 @@
 			{/snippet}
 		</EmptyState>
 	{:else}
+		{#if gone}
+			<div class="error-banner" role="alert" data-testid="event-gone">
+				<span class="material-symbols" aria-hidden="true">event_busy</span>
+				<div>{m('clubEvent.eventGone')}</div>
+				<button class="btn btn-outline" onclick={handsFocus(checkGoneAgain, '[data-testid="group-run-heading"]')} data-testid="event-gone-retry">{m('clubEvent.retry')}</button>
+			</div>
+		{/if}
 		<header class="head">
 			<p class="eyebrow">{recurrence}</p>
 			<div class="title-row">
@@ -237,6 +324,15 @@
 		<section class="meet" aria-labelledby="group-run-meet-heading">
 			<h2 id="group-run-meet-heading">{m('groupRun.placeLabel')}</h2>
 			{#if event.meet_label}<p class="meet-label" data-testid="group-run-meet-label">{event.meet_label}</p>{/if}
+			{#if meetFailed}
+				<p class="error" role="alert" data-testid="group-run-meet-error">{m('profile.sectionLoadError')}</p>
+				<button
+					type="button"
+					class="btn btn-outline"
+					onclick={handsFocus(() => event && loadMeetPoint(event.id), ['[data-testid="group-run-meet-error"] + button', '[data-testid="group-run-heading"]'])}
+					>{m('clubEvent.retry')}</button
+				>
+			{/if}
 			{#if meetPoint}
 				<p class="hint" data-testid="group-run-meet-public">{m('groupRun.meetPublicNote')}</p>
 				<EventMeetPoint lat={meetPoint.lat} lng={meetPoint.lng} label={event.meet_label} />
@@ -245,7 +341,9 @@
 
 		<section class="going-row" aria-labelledby="group-run-rsvp-heading">
 			<h2 id="group-run-rsvp-heading" class="visually-hidden">{m('groupRun.rsvpHeading')}</h2>
-			<p class="count" data-testid="group-run-going-count">{m('groupRun.goingCount', { n: event.attendee_count })}</p>
+			{#if event.attendee_count !== null}
+				<p class="count" data-testid="group-run-going-count">{m('groupRun.goingCount', { n: event.attendee_count })}</p>
+			{/if}
 			{#if event.next_instance_start}
 				{#if myId && !event.viewer_rsvp_known}
 					<p class="error" role="alert" data-testid="group-run-rsvp-unknown">{m('clubEvent.instanceLoadError')}</p>
@@ -262,8 +360,8 @@
 						class:btn-primary={!going}
 						class:btn-secondary={going}
 						aria-pressed={going}
-						aria-disabled={rsvpBusy}
-						onclick={handsFocus(toggleGoing, '[data-testid="group-run-page"] .empty-state-title')}
+						aria-disabled={rsvpBusy || gone}
+						onclick={handsFocus(toggleGoing, ['[data-testid="group-run-rsvp-unknown"] + button', '[data-testid="group-run-heading"]'])}
 						data-testid="group-run-going"
 					>
 						<span class="material-symbols" aria-hidden="true">{going ? 'check_circle' : 'directions_run'}</span>
@@ -279,12 +377,14 @@
 		</section>
 
 		<div class="actions">
-			{#if isHost}
-				<button type="button" class="btn btn-secondary" onclick={() => (showEdit = true)} data-testid="group-run-edit">
+			{#if isHost && !meetFailed}
+				<button type="button" class="btn btn-secondary" onclick={() => (gone ? undefined : (showEdit = true))} aria-disabled={gone} data-testid="group-run-edit">
 					<span class="material-symbols" aria-hidden="true">edit</span>
 					{m('groupRun.edit')}
 				</button>
-				<button type="button" class="btn btn-outline danger" onclick={() => (showDelete = true)} data-testid="group-run-delete">
+			{/if}
+			{#if isHost}
+				<button type="button" class="btn btn-outline danger" onclick={() => (gone ? undefined : (showDelete = true))} aria-disabled={gone} data-testid="group-run-delete">
 					<span class="material-symbols" aria-hidden="true">delete</span>
 					{m('groupRun.delete')}
 				</button>
@@ -436,6 +536,10 @@
 	.count {
 		margin: 0;
 		color: var(--color-text-secondary);
+	}
+	.actions [aria-disabled='true'] {
+		opacity: 0.55;
+		cursor: not-allowed;
 	}
 	.actions {
 		display: flex;

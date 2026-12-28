@@ -1698,6 +1698,8 @@ class _ProfileScreenState extends State<ProfileScreen>
       openSettings(SettingsDestination.downloadMyData);
     } else if (kind == 'strava_run_removed') {
       openSettings(SettingsDestination.recentlyDeleted);
+    } else if (kind == 'safety_contact_gone') {
+      openSettings(SettingsDestination.safety);
     } else if ((kind == 'refund_failed' || kind == 'payment_returned') &&
         item.row.eventId != null &&
         item.eventClubSlug != null) {
@@ -1934,6 +1936,8 @@ class _ProfileScreenState extends State<ProfileScreen>
         return l10n.profileNotifRefundFailed;
       case 'payment_returned':
         return l10n.profileNotifPaymentReturned;
+      case 'safety_contact_gone':
+        return l10n.profileNotifSafetyContactGone;
       case 'message':
         return item.row.conversationId != null
             ? l10n.profileNotifGroupMessage(name)

@@ -11,7 +11,8 @@ export function adminEffortHref(effortId: string): string {
 /**
  * One `am_i_admin` read per signed-in user, shared by every link on the page,
  * so a board of a hundred rows asks once rather than a hundred times. A new
- * user id (sign-out, switch) asks again; no user is never an admin. The server
+ * user id (sign-out, switch) asks again; no user is never an admin. A failed
+ * read hides the link and is not kept, so the next link drawn asks again. The server
  * still refuses a non-admin on every admin RPC: this only hides the link.
  */
 export function adminCheckCache(fetchIsAdmin: () => Promise<boolean>) {
@@ -19,7 +20,15 @@ export function adminCheckCache(fetchIsAdmin: () => Promise<boolean>) {
 	return (userId: string | null | undefined): Promise<boolean> => {
 		if (!userId) return Promise.resolve(false);
 		if (cached?.userId !== userId) {
-			cached = { userId, result: fetchIsAdmin().catch(() => false) };
+			const asked = {
+				userId,
+				result: fetchIsAdmin().catch((e) => {
+					console.warn('admin check failed', e);
+					if (cached === asked) cached = null;
+					return false;
+				}),
+			};
+			cached = asked;
 		}
 		return cached.result;
 	};

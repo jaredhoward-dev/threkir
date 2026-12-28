@@ -27,7 +27,9 @@ import 'package:ui_kit/ui_kit.dart'
         StatGrid,
         StatTile,
         StatusPill,
-        StatusPillSize;
+        StatusPillSize,
+        wrappingActionChip,
+        wrappingFilterChip;
 import 'package:uuid/uuid.dart';
 
 import '../adaptive_width.dart';
@@ -35,6 +37,7 @@ import '../auth_error.dart';
 import '../age_grade.dart';
 import '../backend_timeout.dart';
 import '../calories.dart';
+import '../column_limits.dart' show columnLength;
 import '../detail_map_height.dart';
 import '../distance_recompute.dart';
 import '../l10n/date_format.dart';
@@ -68,6 +71,7 @@ import '../typed_decimal.dart';
 import 'guided_runs_screen.dart';
 import 'recently_deleted_screen.dart';
 import 'settings_preferences_screen.dart';
+import '../widgets/char_limit_counter.dart';
 import '../widgets/confirm_destructive.dart';
 import '../widgets/delete_runs_dialog.dart';
 import '../widgets/elevation_chart.dart';
@@ -186,8 +190,14 @@ class RunDetailScreen extends StatefulWidget {
 class _RunDetailScreenState extends State<RunDetailScreen>
     with SingleTickerProviderStateMixin {
   late Run run = widget.run;
+
+  /// Who was signed in when the run was opened: a route made from it is
+  /// theirs (decisions § 3490).
+  late final String? _openedBy;
   int _parkCourseRefresh = 0;
   int _parkCourseClaims = 0;
+  int _routeLinks = 0;
+  int _courseLinkChecks = 0;
   late final SocialService _social = SocialService();
   final RaceService _raceService = RaceService();
   late final TrainingService _training = TrainingService();
@@ -335,6 +345,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
   @override
   void initState() {
     super.initState();
+    _openedBy = widget.routeStore.account;
     _loadLinkedRoute();
     _loadRouteAttempts();
     _maybeFetchTrack();
@@ -596,6 +607,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
         );
         _suggestedRoute = null;
         _routeChoices = const [];
+        _routeLinks++;
       });
       _loadLinkedRoute();
       _loadRouteAttempts();
@@ -1250,6 +1262,18 @@ class _RunDetailScreenState extends State<RunDetailScreen>
     }
   }
 
+  /// The later of the run's end and its arrival on the server, so a run
+  /// imported long after it was run is still waited for.
+  DateTime get _segmentsDueFrom {
+    final ended = courseRunEndedAt(
+      startedAt: run.startedAt,
+      duration: run.duration,
+      lastFixAt: run.track.isEmpty ? null : run.track.last.timestamp,
+    );
+    final created = run.createdAt;
+    return created != null && created.isAfter(ended) ? created : ended;
+  }
+
   /// The park course self-fix (decisions § 2635): the same local write and
   /// compare-and-swap push as the edit dialog, for the activity type alone.
   /// The server's re-score trigger on activity_type queues the run's segment
@@ -1547,8 +1571,8 @@ class _RunDetailScreenState extends State<RunDetailScreen>
           children: [
             ?match,
             if (_mapTrackHasTiming) ...[
-              FilterChip(
-                label: Text(l10n.runDetailMapPaceColours),
+              wrappingFilterChip(
+                label: l10n.runDetailMapPaceColours,
                 selected: _colourByPace,
                 onSelected: (v) => setState(() => _colourByPace = v),
               ),
@@ -1913,8 +1937,8 @@ class _RunDetailScreenState extends State<RunDetailScreen>
         ..._buildSplits(theme, l10n, unit),
       ],
 
-      // Segment efforts — auto-generated client-side when this run
-      // is linked to a saved route the viewer owns (decisions §37).
+      // Segment efforts, timed by the server on the run's linked route and on
+      // the catalogue (decisions § 3011).
       if (widget.apiClient != null) ...[
         Padding(
           padding: const EdgeInsets.fromLTRB(AppInsets.gutter, 16, AppInsets.gutter, 8),
@@ -1925,6 +1949,11 @@ class _RunDetailScreenState extends State<RunDetailScreen>
           api: widget.apiClient!,
           runId: run.id,
           routeId: run.routeId,
+          refresh: _courseLinkChecks + _parkCourseClaims + _parkCourseRefresh,
+          routeLinks: _routeLinks,
+          hasTrack: run.track.isNotEmpty ||
+              run.metadata?[MetadataKeys.trackUrl] != null,
+          dueFrom: _segmentsDueFrom,
         ),
       ],
 
@@ -1951,6 +1980,10 @@ class _RunDetailScreenState extends State<RunDetailScreen>
           onClaimed: () {
             if (mounted) setState(() => _parkCourseClaims++);
           },
+          routeLinks: _routeLinks,
+          onLinkCheck: () {
+            if (mounted) setState(() => _courseLinkChecks++);
+          },
         ),
         RunParkCourseAttempts(
           api: widget.apiClient!,
@@ -1967,6 +2000,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
             if (mounted) setState(() => _parkCourseRefresh++);
           },
           timesRefresh: _parkCourseClaims,
+          linkRefresh: _courseLinkChecks,
           onChangeActivityType: _changeActivityType,
           isPrivate: _visibility == AudienceLevel.private,
           boardPromptDismissed: widget.preferences.boardPromptDismissed(run.id),
@@ -2194,12 +2228,9 @@ class _RunDetailScreenState extends State<RunDetailScreen>
               )
             : Align(
                 alignment: AlignmentDirectional.centerStart,
-                child: ActionChip(
-                  avatar: const Icon(Icons.headset_mic_outlined, size: 16),
-                  label: Text(
-                    l10n.runDetailGuidedRun(guided.title),
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                child: wrappingActionChip(
+                  leading: const Icon(Icons.headset_mic_outlined, size: 16),
+                  label: l10n.runDetailGuidedRun(guided.title),
                   onPressed: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(
                       settings: ScreenName.guidedRunDetail.settings,
@@ -3248,8 +3279,18 @@ class _RunDetailScreenState extends State<RunDetailScreen>
       showTopBanner(context, l10n.runDetailNoTrackToSave);
       return;
     }
+    final store = widget.routeStore;
+    if (store.isErased(_openedBy)) {
+      showTopBanner(context, l10n.routeNotKeptAccountDeleted);
+      return;
+    }
 
     final nameCtl = TextEditingController(text: _title);
+    void save(BuildContext ctx) {
+      if (refuseTooLong(ctx, [nameCtl])) return;
+      Navigator.pop(ctx, true);
+    }
+
     final saved = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -3264,11 +3305,14 @@ class _RunDetailScreenState extends State<RunDetailScreen>
             TextField(
               controller: nameCtl,
               autofocus: true,
+              buildCounter: charLimitCounter(
+                  nameCtl, columnLength('routes.name'),
+                  onlyOver: true),
               decoration: InputDecoration(
                 labelText: l10n.runDetailRouteNameLabel,
               ),
               textInputAction: TextInputAction.done,
-              onSubmitted: (_) => Navigator.pop(ctx, true),
+              onSubmitted: (_) => save(ctx),
             ),
           ],
         ),
@@ -3278,7 +3322,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
             child: Text(l10n.runDetailCancel),
           ),
           FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
+            onPressed: () => save(ctx),
             child: Text(l10n.runDetailSave),
           ),
         ],
@@ -3292,17 +3336,19 @@ class _RunDetailScreenState extends State<RunDetailScreen>
         simplifyTrack(runAltitude(run.track, run.source).track, epsilonMetres: 10);
     final gain = computeRunElevationGain(run.track, run.source);
 
+    final owner = _openedBy ?? store.account;
     final route = Route(
       id: const Uuid().v4(),
-      userId: widget.apiClient?.userId ?? '',
+      userId: owner ?? widget.apiClient?.userId ?? '',
       name: name,
       waypoints: simplified,
       distanceMetres: run.distanceMetres,
       elevationGainMetres: gain,
       createdAt: DateTime.now(),
     );
+    final bool kept;
     try {
-      await widget.routeStore.save(route);
+      kept = await store.saveMade(route, owner: owner);
     } catch (e) {
       debugPrint('run_detail: save-as-route persist failed: $e');
       if (!mounted) return;
@@ -3311,6 +3357,14 @@ class _RunDetailScreenState extends State<RunDetailScreen>
     }
 
     if (!mounted) return;
+    if (!kept) {
+      showTopBanner(context, l10n.routeNotKeptAccountDeleted);
+      return;
+    }
+    if (store.account != owner) {
+      showTopBanner(context, l10n.routeSavedForItsAccount);
+      return;
+    }
     showTopBanner(
         context,
         l10n.runDetailRouteSaved(
@@ -3416,16 +3470,11 @@ class _RunDetailScreenState extends State<RunDetailScreen>
           button: true,
           label: semantics,
           excludeSemantics: true,
-          child: ActionChip(
+          child: wrappingActionChip(
             key: const ValueKey('run-visibility-chip'),
-            avatar: Icon(icon, size: 18, color: fg),
-            label: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(label),
-                Icon(Icons.expand_more, size: 18, color: fg),
-              ],
-            ),
+            leading: Icon(icon, size: 18, color: fg),
+            label: label,
+            trailing: Icon(Icons.expand_more, size: 18, color: fg),
             labelStyle: theme.textTheme.labelLarge?.copyWith(color: fg),
             onPressed: _visibilityBusy ? null : _changeVisibility,
           ),
@@ -3891,10 +3940,15 @@ class _RunDetailScreenState extends State<RunDetailScreen>
   Future<void> _confirmDelete(BuildContext context) async {
     final l10n = AppLocalizations.of(context);
     var again = true;
+    final owner = widget.apiClient?.userId;
     while (again) {
       final answer = await confirmDeleteRuns(context,
           api: widget.apiClient, store: widget.runStore, ids: {run.id});
       if (answer == null || _deleting || !mounted || !context.mounted) return;
+      if (owner != null && widget.apiClient?.userId != owner) {
+        showTopBanner(context, l10n.deleteAfterSignOut);
+        return;
+      }
       setState(() => _deleting = true);
       try {
         again = await _deleteConfirmed(context, l10n, answer);

@@ -56,6 +56,7 @@ Future<({LocalGymStore store, Directory dir, String id})> _seed() async {
   final store = LocalGymStore();
   await store.init(overrideDirectory: dir);
   final stored = await store.createLocal(
+    mark: store.accountMark(),
     title: 'Push day',
     startedAt: DateTime.now().toUtc(),
     sets: const [
@@ -188,6 +189,7 @@ void main() {
       await s.init(overrideDirectory: dirTmp);
       // An earlier *different* exercise — must NOT be picked as Bench's prev.
       await s.createLocal(
+        mark: s.accountMark(),
         title: 'Leg day',
         startedAt: DateTime.utc(2026, 6, 1, 8),
         sets: const [
@@ -196,6 +198,7 @@ void main() {
       );
       // The earlier Bench session — the one the hint should compare against.
       await s.createLocal(
+        mark: s.accountMark(),
         title: 'Push day',
         startedAt: DateTime.utc(2026, 6, 3, 8),
         sets: const [
@@ -204,6 +207,7 @@ void main() {
       );
       // The current (most recent) Bench session being viewed: 60 kg, +10 kg.
       final current = await s.createLocal(
+        mark: s.accountMark(),
         title: 'Push day',
         startedAt: DateTime.utc(2026, 6, 10, 8),
         sets: const [
@@ -227,6 +231,29 @@ void main() {
     expect(find.byIcon(Icons.trending_up), findsOneWidget);
   });
 
+  testWidgets('a delete asked before a sign-out says nothing was deleted',
+      (tester) async {
+    final s = (await tester.runAsync(_seed))!;
+    addTearDown(() => s.dir.deleteSync(recursive: true));
+    await tester.pumpWidget(_screen(s.store, s.id));
+    await tester.pump();
+    await tester.tap(find.byTooltip('More'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+    await tester.runAsync(s.store.clear);
+    await tester.tap(find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.widgetWithText(TextButton, 'Delete')));
+    await pumpUntil(
+        tester,
+        () => tester
+            .any(find.text('You were signed out, so nothing was deleted.')),
+        describe: 'the banner');
+    expect(find.text('Deleted on this phone.'), findsNothing);
+    await pumpUntilStoreWritesSettle(tester);
+  });
+
   testWidgets('a failed workout delete surfaces an error banner',
       (tester) async {
     late _ThrowingDeleteGymStore store;
@@ -237,6 +264,7 @@ void main() {
       final s = _ThrowingDeleteGymStore();
       await s.init(overrideDirectory: dirTmp);
       final stored = await s.createLocal(
+        mark: s.accountMark(),
         title: 'Push day',
         startedAt: DateTime.now().toUtc(),
         sets: const [
@@ -285,6 +313,7 @@ void main() {
       final s = _CountingGymStore();
       await s.init(overrideDirectory: dirTmp);
       final stored = await s.createLocal(
+        mark: s.accountMark(),
         title: 'Push day',
         startedAt: DateTime.now().toUtc(),
         sets: const [

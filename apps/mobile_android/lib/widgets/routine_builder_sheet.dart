@@ -7,9 +7,11 @@ import '../gym_prs.dart' show namesAnExercise, normaliseExerciseName;
 import '../l10n/locale_support.dart';
 import '../l10n/number_format.dart';
 import '../l10n/gen/app_localizations.dart';
+import 'char_limit_counter.dart';
 import 'entry_field_grid.dart';
 import '../metrics.dart';
 import '../local_routine_store.dart';
+import '../offline_sync_store.dart' show AccountMark;
 import '../preferences.dart';
 import '../routine_edit.dart';
 import 'full_screen_form.dart';
@@ -138,7 +140,7 @@ class _RoutineBuilderSheetState extends State<RoutineBuilderSheet> {
   RoutineProblem? _problem;
   String? _error;
   bool _saving = false;
-  late final int _openedAtWipe;
+  late final AccountMark _mark;
   late bool _unfinished = widget.onSaveUnfinished != null;
 
   static final _weight = RoutineWeightFormat(
@@ -152,7 +154,7 @@ class _RoutineBuilderSheetState extends State<RoutineBuilderSheet> {
   void initState() {
     super.initState();
     final existing = widget.existing;
-    _openedAtWipe = widget.store.wipes;
+    _mark = widget.store.accountMark();
     _titleCtl =
         TextEditingController(text: existing?.title ?? widget.seedTitle);
     _notesCtl = TextEditingController(text: existing?.notes);
@@ -268,6 +270,10 @@ class _RoutineBuilderSheetState extends State<RoutineBuilderSheet> {
       Navigator.pop(context);
       return;
     }
+    if (refuseTooLong(context,
+        [_titleCtl, _notesCtl, for (final ex in _exercises) ex.name])) {
+      return;
+    }
     setState(() {
       _error = null;
       _saving = true;
@@ -277,13 +283,14 @@ class _RoutineBuilderSheetState extends State<RoutineBuilderSheet> {
       final exercises = buildRoutineExercises(form, _weight);
       final stored = existing == null
           ? await widget.store.createLocal(
+              mark: _mark,
               title: title,
               notes: notes.isEmpty ? null : notes,
               exercises: exercises,
             )
           : await widget.store.updateLocal(
               existing,
-              openedAtWipe: _openedAtWipe,
+              mark: _mark,
               title: title,
               notes: notes.isEmpty ? null : notes,
               exercises: exercises,
@@ -333,6 +340,7 @@ class _RoutineBuilderSheetState extends State<RoutineBuilderSheet> {
         const SizedBox(height: 8),
         TextField(
           controller: _titleCtl,
+          buildCounter: charLimitCounter(_titleCtl, 120, onlyOver: true),
           textInputAction: TextInputAction.next,
           decoration: InputDecoration(
             isDense: true,
@@ -365,6 +373,7 @@ class _RoutineBuilderSheetState extends State<RoutineBuilderSheet> {
           label: l10n.gymRoutineEditorNotesLabel,
           child: TextField(
             controller: _notesCtl,
+            buildCounter: charLimitCounter(_notesCtl, 1000, onlyOver: true),
             maxLines: 2,
             decoration: const InputDecoration(
               isDense: true,
@@ -730,6 +739,7 @@ class _RoutineBuilderSheetState extends State<RoutineBuilderSheet> {
     if (widget.suggestions.isEmpty) {
       return TextField(
           controller: ex.name,
+          buildCounter: charLimitCounter(ex.name, 120, onlyOver: true),
           focusNode: ex.nameFocus,
           textCapitalization: TextCapitalization.words,
           decoration: deco(),
@@ -748,6 +758,7 @@ class _RoutineBuilderSheetState extends State<RoutineBuilderSheet> {
       },
       fieldViewBuilder: (context, controller, focusNode, onSubmit) => TextField(
           controller: controller,
+          buildCounter: charLimitCounter(controller, 120, onlyOver: true),
           focusNode: focusNode,
           textCapitalization: TextCapitalization.words,
           decoration: deco(),

@@ -174,6 +174,25 @@ void main() {
     expect(stravaSyncResultFromResponse(null).tracksOwed, 0);
   });
 
+  test('runs in Recently deleted are counted apart from the ones already here',
+      () {
+    (int, int) counts(Object? body) {
+      final r = stravaSyncResultFromResponse(body);
+      return (r.skipped, r.trashed);
+    }
+
+    expect(counts({'skipped': 5, 'skipped_deleted': 2}), (3, 2));
+    expect(counts({'skipped': 5}), (5, 0),
+        reason: 'a function that predates the count');
+    expect(counts({'skipped': 1, 'skipped_deleted': 4}), (0, 1),
+        reason: 'never more than were skipped');
+    for (final value in <Object?>[-1, 1.5, '2', null]) {
+      expect(counts({'skipped': 5, 'skipped_deleted': value}), (5, 0),
+          reason: '$value');
+    }
+    expect(counts(null), (0, 0));
+  });
+
   test('resumable must be the boolean true to claim a resume point', () {
     // Same fail-closed direction as `complete`: telling a runner "sync again
     // to carry on" when nothing was recorded sends them back to a walk that

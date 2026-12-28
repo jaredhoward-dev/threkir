@@ -37,6 +37,20 @@ export interface TrackAttachStore {
 	remove(): Promise<void>;
 }
 
+/// Whether the file a run names as its map is gone from Storage, by the answer
+/// [error] to its download. Storage says the same of a file the caller may not
+/// see, so only a file in the owner's own folder counts, one the folder's list
+/// does not have either, while the run still names it. Anything else is not
+/// knowing. The phone's `ApiClient._mapIsGone` has the same rule.
+export async function storedTrackIsGone(
+	error: unknown,
+	store: { own: boolean; listed(): Promise<boolean>; named(): Promise<boolean> },
+): Promise<boolean> {
+	const { statusCode, message } = (error ?? {}) as { statusCode?: unknown; message?: unknown };
+	if (String(statusCode) !== '404' || !/object not found/i.test(String(message))) return false;
+	return store.own && !(await store.listed()) && (await store.named());
+}
+
 /// How old a stored track that no row names must be to count as left by an
 /// upload that was cut off, rather than one about to be linked.
 const LEFT_OVER_MS = 15 * 60_000;

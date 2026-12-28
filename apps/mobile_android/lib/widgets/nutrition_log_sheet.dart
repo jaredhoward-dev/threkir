@@ -31,8 +31,9 @@ import '../l10n/locale_support.dart';
 import '../l10n/number_format.dart';
 import '../local_food_store.dart';
 import '../nutrition_totals.dart';
-import '../offline_sync_store.dart' show SyncState;
+import '../offline_sync_store.dart' show AccountMark, SyncState;
 import '../typed_decimal.dart';
+import 'char_limit_counter.dart';
 import 'confirm_destructive.dart';
 import 'food_estimate_badge.dart';
 import 'full_screen_form.dart';
@@ -212,7 +213,7 @@ class _NutritionLogSheetState extends State<NutritionLogSheet> {
   List<FoodEntry>? _known;
   List<FoodEntry> _matches = const [];
 
-  late final int _wipes;
+  late final AccountMark _mark;
   final _deleted = <SavedFoodOption>{};
 
   /// One per saved row, not focusable itself: it leads to the row inside it.
@@ -301,14 +302,14 @@ class _NutritionLogSheetState extends State<NutritionLogSheet> {
     _mealSlot = widget.initialSlot ?? mealSlotForTime(_startedAt());
     _recent = _recentFoods();
     _searchFirst = _recent.isEmpty && widget.saved.isEmpty;
-    _wipes = widget.store.wipes;
+    _mark = widget.store.accountMark();
     widget.store.addListener(_closeIfWiped);
   }
 
   /// Sign-out empties the store. What this form still holds, typed or listed,
   /// is the departed account's, and an add would file it under the next one.
   void _closeIfWiped() {
-    if (!mounted || widget.store.wipes == _wipes) return;
+    if (!mounted || _mark.stands) return;
     final route = ModalRoute.of(context);
     if (route == null || route.isFirst || !route.isActive) return;
     final navigator = Navigator.of(context);
@@ -527,7 +528,8 @@ class _NutritionLogSheetState extends State<NutritionLogSheet> {
   Future<void> _logRecent(FoodEntry e) {
     final slot = _mealSlot;
     return _tapRow(e.id, e.itemName, () async {
-      await widget.store.logAgain(e, startedAt: _startedAt(), mealSlot: slot);
+      await widget.store.logAgain(e,
+          mark: _mark, startedAt: _startedAt(), mealSlot: slot);
       return true;
     });
   }
@@ -609,6 +611,7 @@ class _NutritionLogSheetState extends State<NutritionLogSheet> {
           context, AppLocalizations.of(context).nutritionItemNameRequired);
       return;
     }
+    if (refuseTooLong(context, [_manualName])) return;
     await _log(
       itemName: name,
       calories: parseTypedDecimal(_manualKcal.text),
@@ -641,6 +644,7 @@ class _NutritionLogSheetState extends State<NutritionLogSheet> {
     final slot = _mealSlot;
     return _add(itemName, manual: manual, () async {
       await widget.store.createLocal(
+        mark: _mark,
         startedAt: _startedAt(),
         itemName: itemName,
         mealSlot: slot,
@@ -718,7 +722,7 @@ class _NutritionLogSheetState extends State<NutritionLogSheet> {
   Future<({bool ok, List<String> ids})> _write(
       Future<bool> Function() write) async {
     final store = widget.store;
-    if (store.wipes != _wipes) return (ok: false, ids: const <String>[]);
+    if (!_mark.stands) return (ok: false, ids: const <String>[]);
     final before = store.rowsById.keys.toSet();
     final ids = <String>{};
     void collect() {
@@ -738,7 +742,7 @@ class _NutritionLogSheetState extends State<NutritionLogSheet> {
     } finally {
       store.removeListener(collect);
     }
-    if (store.wipes != _wipes) {
+    if (!_mark.stands) {
       // A meal's later foods can land after the store was emptied.
       await _remove(ids);
       return (ok: false, ids: const <String>[]);
@@ -1064,6 +1068,7 @@ class _NutritionLogSheetState extends State<NutritionLogSheet> {
           FieldColumn(children: [
             TextField(
               controller: _manualName,
+              buildCounter: charLimitCounter(_manualName, 200, onlyOver: true),
               focusNode: _manualNameFocus,
               decoration: InputDecoration(
                 labelText: l10n.nutritionItemName,

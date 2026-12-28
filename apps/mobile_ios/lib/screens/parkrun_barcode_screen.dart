@@ -11,6 +11,7 @@ import '../l10n/gen/app_localizations.dart';
 import '../parkrun_barcode.dart';
 import '../parkrun_barcode_cache.dart';
 import '../screen_brightness_bridge.dart';
+import '../widgets/char_limit_counter.dart';
 import '../widgets/parkrun_barcode_view.dart';
 import '../widgets/top_banner.dart';
 
@@ -332,6 +333,7 @@ class _AthleteNumberDialogState extends State<_AthleteNumberDialog> {
   }
 
   void _submit() {
+    if (refuseTooLong(context, [_ctrl])) return;
     final number = normalizeParkrunAthleteNumber(_ctrl.text);
     if (number == null) {
       setState(() => _showError = true);
@@ -351,7 +353,8 @@ class _AthleteNumberDialogState extends State<_AthleteNumberDialog> {
         controller: _ctrl,
         autofocus: true,
         autocorrect: false,
-        maxLength: columnLength('user_profiles.parkrun_number'),
+        buildCounter: charLimitCounter(
+            _ctrl, columnLength('user_profiles.parkrun_number')),
         onSubmitted: (_) => _submit(),
         decoration: InputDecoration(
           labelText: l10n.integrationsParkrunFieldLabel,

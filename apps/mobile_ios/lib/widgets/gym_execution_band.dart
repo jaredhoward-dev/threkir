@@ -9,6 +9,7 @@ import '../l10n/gen/app_localizations.dart';
 import '../l10n/locale_support.dart';
 import '../l10n/number_format.dart';
 import '../preferences.dart';
+import 'held_key_guard.dart';
 
 /// The bottom band that surfaces the current [GymWorkoutRunner] step while a
 /// guided gym session is running, passed as `EditorPage.bar` so the page keeps
@@ -234,12 +235,14 @@ class _Band extends StatelessWidget {
                           visualDensity: VisualDensity.compact,
                         ),
                       ),
-                      OutlinedButton.icon(
-                        onPressed: onSkip,
-                        icon: const Icon(Icons.skip_next, size: 16),
-                        label: Text(l10n.gymSessionSkipSet),
-                        style: OutlinedButton.styleFrom(
-                          visualDensity: VisualDensity.compact,
+                      HeldKeyGuard(
+                        child: OutlinedButton.icon(
+                          onPressed: onSkip,
+                          icon: const Icon(Icons.skip_next, size: 16),
+                          label: Text(l10n.gymSessionSkipSet),
+                          style: OutlinedButton.styleFrom(
+                            visualDensity: VisualDensity.compact,
+                          ),
                         ),
                       ),
                       OutlinedButton.icon(
@@ -258,10 +261,12 @@ class _Band extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 8),
-          FilledButton.icon(
-            onPressed: onComplete,
-            icon: const Icon(Icons.check, size: 18),
-            label: Text(l10n.gymSessionLogSet),
+          HeldKeyGuard(
+            child: FilledButton.icon(
+              onPressed: onComplete,
+              icon: const Icon(Icons.check, size: 18),
+              label: Text(l10n.gymSessionLogSet),
+            ),
           ),
         ],
       ),

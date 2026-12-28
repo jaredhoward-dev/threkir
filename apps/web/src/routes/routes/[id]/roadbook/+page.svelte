@@ -26,6 +26,7 @@
 	import { pacingModelParam, parsePacingModel } from '#lib/routes/roadbook_params.ts';
 	import { toRouteGpxWithMarkers, type RouteGpxMarker } from '#lib/routes/route_gpx.ts';
 	import { downloadFile } from '#lib/routes/gpx.ts';
+	import { safeFileStem } from '#lib/routes/file_name.ts';
 	import {
 		buildFuelPlan,
 		DEFAULT_CARBS_PER_HOUR_G,
@@ -39,6 +40,7 @@
 		resolveFluidRate
 	} from '#lib/routes/fuel_params.ts';
 	import { supabase } from '#lib/core/supabase.ts';
+	import { dbError } from '#lib/core/supabase_error.ts';
 	import { fetchLatestWeightKg } from '#lib/core/data.ts';
 	import { healthUseWeightKg } from '#lib/core/health_consent.ts';
 	import { weightFluidEnabled } from '#lib/nutrition/weight_fluid_flag.ts';
@@ -63,6 +65,7 @@
 	// A weight the Art 9 gate lets the fluid rate use, or null (decisions
 	// § 1976): the runner's own latest body-metrics weight, only under consent.
 	let consentedWeightKg = $state<number | null>(null);
+	let weightFailed = $state(false);
 	// Off, no body weight is read and the flat rate stands.
 	const weightFluid = weightFluidEnabled();
 	// Open-Meteo elevations fetched on demand when the route lacks stored ele.
@@ -70,6 +73,9 @@
 	let fetchingEle = $state(false);
 	let savingTargets = $state(false);
 	let isOwner = $derived(route !== null && auth.user?.id === route.user_id);
+	/// The runner's own route, read while their sign-in could not be refreshed:
+	/// the line is the visitor's, clipped by their own privacy zones.
+	let ownCopyUnread = $derived(isOwner && route?.viewer_unread === true);
 
 	// Sensible starting goal until the user sets one: route distance at a
 	// moderate trail pace. Editable; the URL is the source of truth.
@@ -102,17 +108,21 @@
 		if (!auth.user) return;
 		try {
 			const settings = await loadSettings(auth.user.id);
+			carbsPrefG = effective<number>(settings, 'carbs_per_hour', DEFAULT_CARBS_PER_HOUR_G) ?? DEFAULT_CARBS_PER_HOUR_G;
+			fluidPrefMl = effective<number>(settings, 'fluid_per_hour', DEFAULT_FLUID_PER_HOUR_ML) ?? DEFAULT_FLUID_PER_HOUR_ML;
 			if (weightFluid) {
 				const [weight, profileRes] = await Promise.all([
 					fetchLatestWeightKg(),
 					supabase.rpc('get_my_profile', undefined, { get: true }).maybeSingle()
 				]);
+				if (profileRes.error) throw dbError(profileRes.error);
 				consentedWeightKg = healthUseWeightKg(profileRes.data, weight);
+				weightFailed = false;
 			}
-			carbsPrefG = effective<number>(settings, 'carbs_per_hour', DEFAULT_CARBS_PER_HOUR_G) ?? DEFAULT_CARBS_PER_HOUR_G;
-			fluidPrefMl = effective<number>(settings, 'fluid_per_hour', DEFAULT_FLUID_PER_HOUR_ML) ?? DEFAULT_FLUID_PER_HOUR_ML;
-		} catch {
+		} catch (e) {
 			// Keep the defaults — fueling figures are an auxiliary overlay.
+			console.error('roadbook: fuel settings load failed', e);
+			weightFailed = weightFluid;
 		}
 	}
 
@@ -230,10 +240,11 @@
 		savingTargets = true;
 		try {
 			const used = new Set<string>();
+			const own = markers;
 			let saved = 0;
 			for (const leg of roadbook.legs) {
 				if (typeof leg.checkpoint !== 'object') continue;
-				const mk = markers.find(
+				const mk = own.find(
 					(m) =>
 						!used.has(m.id) &&
 						m.position_m != null &&
@@ -416,8 +427,7 @@
 			meta: mk.meta
 		}));
 		const gpx = toRouteGpxWithMarkers(shownName, coords, eles, gpxMarkers, attribution);
-		const filename =
-			shownName.replace(/[^a-zA-Z0-9-_ ]/g, '').replace(/\s+/g, '_') + '_with_markers.gpx';
+		const filename = `${safeFileStem(shownName, 'route')}_with_markers.gpx`;
 		downloadFile(gpx, filename, 'application/gpx+xml');
 	}
 </script>
@@ -429,7 +439,7 @@
 <div class="roadbook-page">
 	{#if loading}
 		<p class="muted">{m('roadbook.loading')}</p>
-	{:else if loadFailed}
+	{:else if loadFailed || ownCopyUnread}
 		<p class="muted load-error" role="alert" data-testid="roadbook-load-error">
 			{m('routeDetail.loadFailedBody')}
 			<button type="button" class="btn btn-outline btn-sm" onclick={handsFocus(load, ['[data-testid="roadbook-load-error"] button', '#main-content h1', '[data-testid="roadbook-not-found"]'])}>
@@ -544,7 +554,10 @@
 			</div>
 			{#if fuelOn && weightFluid}
 				<p class="weight-hint" id="roadbook-weight-hint" data-testid="roadbook-weight-hint">
-					{#if consentedWeightKg == null}
+					{#if weightFailed}
+						<span role="alert">{m('nutrition.bodyLoadFailed')}</span>
+						<button class="link-btn no-print" type="button" onclick={handsFocus(loadFuelPrefs, ['[data-testid="roadbook-weight-retry"]', '[data-testid="roadbook-fuel-weight"]:enabled', '.rb-summary'])} data-testid="roadbook-weight-retry">{m('nutrition.retry')}</button>
+					{:else if consentedWeightKg == null}
 						{m('fuelPlan.weightUnavailable')}
 						<a href="/settings/body#body-metrics">{m('settingsLayout.tabBody')}</a>
 					{:else if fluidRate.source === 'fromWeight'}

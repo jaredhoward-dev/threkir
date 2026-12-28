@@ -10,6 +10,7 @@ import '../l10n/number_format.dart';
 import '../preferences.dart';
 import '../training.dart' show fmtPace;
 import '../workout_step_name.dart';
+import 'held_key_guard.dart';
 import 'pace_adherence_mark.dart';
 
 /// Top-of-map overlay that surfaces the current [WorkoutRunner] step
@@ -210,26 +211,30 @@ class _Band extends StatelessWidget {
               Tooltip(
                 message: l10n.runWorkoutRewind,
                 excludeFromSemantics: true,
-                child: IconButton(
-                  key: const Key('workoutBandRewind'),
-                  onPressed: state.currentIndex == 0 ? null : onRewind,
-                  icon: Icon(Icons.skip_previous,
-                      semanticLabel: l10n.runWorkoutRewind),
+                child: HeldKeyGuard(
+                  child: IconButton(
+                    key: const Key('workoutBandRewind'),
+                    onPressed: state.currentIndex == 0 ? null : onRewind,
+                    icon: Icon(Icons.skip_previous,
+                        semanticLabel: l10n.runWorkoutRewind),
+                  ),
                 ),
               ),
               const SizedBox(width: 4),
               Expanded(
-                child: OutlinedButton.icon(
-                  key: const Key('workoutBandSkip'),
-                  onPressed: onSkip,
-                  icon: const Icon(Icons.skip_next, size: 18),
-                  label: Text(
-                    l10n.runWorkoutSkip,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: HeldKeyGuard(
+                  child: OutlinedButton.icon(
+                    key: const Key('workoutBandSkip'),
+                    onPressed: onSkip,
+                    icon: const Icon(Icons.skip_next, size: 18),
+                    label: Text(
+                      l10n.runWorkoutSkip,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                    ),
                   ),
                 ),
               ),

@@ -47,6 +47,39 @@ void main() {
     }
   });
 
+  testWidgets('a title or exercise name past the limit is refused and kept',
+      (tester) async {
+    final f = await _store('too_long');
+    try {
+      await tester.pumpWidget(MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(body: RoutineBuilderSheet(store: f.store)),
+      ));
+      await tester.pump();
+      final long = 'a' * 121;
+      for (final (title, exercise) in [(long, 'Squat'), ('Legs', long)]) {
+        await tester.enterText(find.byType(TextField).at(0), title);
+        await tester.enterText(find.byType(TextField).at(1), exercise);
+        await tester.pump();
+        await tester.ensureVisible(find.text('Save routine'));
+        await tester.pump();
+        await tester.tap(find.text('Save routine'));
+        await tester.pump();
+        await tester.pump();
+        expect(find.text('Too long: 121/120. Shorten the text to continue.'),
+            findsOneWidget);
+        expect(f.persisted(), isFalse);
+        expect(f.store.routines, isEmpty);
+        expect(find.text(long, skipOffstage: false), findsOneWidget);
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pump(const Duration(seconds: 1));
+      }
+    } finally {
+      f.dir.deleteSync(recursive: true);
+    }
+  });
+
   testWidgets(
       'empty save flags title AND exercise name inline at once; editing '
       'clears each; save then proceeds (issue #666 U6)', (tester) async {

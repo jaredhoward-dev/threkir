@@ -1826,7 +1826,7 @@
           },
           {
             "type": "p",
-            "text": "If you left checkout before paying, the same button cancels the pending registration instead: your held spot is released and no payment is taken."
+            "text": "If you left checkout before paying, nothing was charged and there is nothing to cancel. Your spot is held for 15 minutes from when you started, then released. To pay after all, open the event and register again."
           }
         ]
       },
@@ -2443,7 +2443,7 @@
           {
             "type": "note",
             "tone": "caution",
-            "text": "Ending cannot be undone. Once ended, racers' devices stop expecting a result. To race the same occurrence again, arm a new session."
+            "text": "Ending cannot be undone. Once ended, racers' devices stop expecting a result, and the race cannot be armed again."
           }
         ]
       },
@@ -2461,7 +2461,7 @@
           {
             "type": "note",
             "tone": "caution",
-            "text": "Cancelling cannot be undone. Use **End race** instead if people actually raced and you want their results."
+            "text": "If you cancelled by mistake, choose **Arm race** again."
           }
         ]
       },
@@ -3609,7 +3609,7 @@
           },
           {
             "type": "p",
-            "text": "GPX and TCX files inside a Strava or Garmin export zip are read as runs, so the bulk imports above are the way to add a history of GPX activities."
+            "text": "GPX and TCX files inside a Strava or Garmin export zip are read as activities, each as the sport it names, so the bulk imports above are the way to add a history of GPX activities."
           }
         ]
       },

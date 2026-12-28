@@ -80,6 +80,18 @@ class _WaitingForYouScreenState extends State<WaitingForYouScreen>
   }
 
   @override
+  void didUpdateWidget(WaitingForYouScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.items, widget.items)) oldWidget.items.dispose();
+  }
+
+  @override
+  void dispose() {
+    widget.items.dispose();
+    super.dispose();
+  }
+
+  @override
   void onAuthUserChanged(String? userId) {
     _accounts++;
     setState(() {

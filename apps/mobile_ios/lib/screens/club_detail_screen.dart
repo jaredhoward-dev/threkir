@@ -29,6 +29,7 @@ import '../training.dart' show toIsoDate;
 import '../training_service.dart';
 import '../backend_timeout.dart';
 import '../widgets/activity_waiver_dialog.dart';
+import '../widgets/char_limit_counter.dart';
 import '../widgets/club_form_sheet.dart';
 import '../widgets/club_invite_card.dart';
 import '../widgets/club_verification_status_card.dart';
@@ -411,6 +412,7 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
   }
 
   Future<void> _submitPost() async {
+    if (refuseTooLong(context, [_postCtrl])) return;
     final c = _club;
     if (c == null || _busy) return;
     final body = _postCtrl.text.trim();
@@ -452,12 +454,16 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
     });
   }
 
+  TextEditingController _replyCtrl(String postId) =>
+      _replyCtrls.putIfAbsent(postId, () => TextEditingController());
+
   Future<void> _sendReply(String postId) async {
     final c = _club;
     if (c == null || _replyBusy.contains(postId)) return;
     final ctrl = _replyCtrls[postId];
     final body = ctrl?.text.trim();
-    if (body == null || body.isEmpty) return;
+    if (ctrl == null || body == null || body.isEmpty) return;
+    if (refuseTooLong(context, [ctrl])) return;
     setState(() => _replyBusy.add(postId));
     try {
       await widget.social.createPost(
@@ -465,7 +471,7 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
         parentPostId: postId,
         body: body,
       );
-      ctrl?.clear();
+      ctrl.clear();
       final replies = await widget.social.fetchPostReplies(postId);
       if (!mounted) return;
       setState(() => _threads[postId] = replies);
@@ -920,11 +926,11 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
           TextField(
             controller: _postCtrl,
             maxLines: 3,
-            maxLength: columnLength('club_posts.body'),
+            buildCounter: charLimitCounter(
+                _postCtrl, columnLength('club_posts.body'), onlyOver: true),
             decoration: InputDecoration(
               border: InputBorder.none,
               hintText: AppLocalizations.of(context).clubDetailShareUpdateHint,
-              counterText: '',
             ),
           ),
           Align(
@@ -1048,8 +1054,11 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
                         children: [
                           Expanded(
                             child: TextField(
-                              controller: _replyCtrls.putIfAbsent(
-                                p.row.id, () => TextEditingController()),
+                              controller: _replyCtrl(p.row.id),
+                              buildCounter: charLimitCounter(
+                                  _replyCtrl(p.row.id),
+                                  columnLength('club_posts.body'),
+                                  onlyOver: true),
                               decoration: InputDecoration(
                                 hintText: l10n.clubDetailWriteReplyHint,
                                 isDense: true,
@@ -1586,6 +1595,14 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
     final api = widget.apiClient;
     if (api == null || _adoptingRoutineId != null) return;
     setState(() => _adoptingRoutineId = g.id);
+    LocalRoutineStore? store;
+    LocalGymStore? gymStore;
+    void closeStores() {
+      store?.dispose();
+      gymStore?.dispose();
+    }
+
+    MaterialPageRoute<void>? opened;
     try {
       final newId = await api.cloneGymRoutineTemplate(g.id);
       if (!mounted) return;
@@ -1595,39 +1612,45 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
       // store hydrates the user's routines (including the new one) so the
       // detail screen renders it offline-first, mirroring how the gym
       // screen owns its own LocalRoutineStore.
-      final store = LocalRoutineStore();
-      await store.init();
-      await store.syncWithServer(api);
-      final detail = await api.fetchGymRoutineDetail(newId);
-      if (detail != null) {
-        await store.upsertFromServer(
-          detail.routine.toJson(),
-          StoredRoutineExercise.fromDetail(detail.exercises),
-        );
-      }
+      final routines = LocalRoutineStore();
+      store = routines;
+      await routines.init();
+      await routines.syncWithServer(api);
+      await routines.refreshWith(
+        () => api.fetchGymRoutineDetail(newId),
+        (detail) async {
+          if (detail == null) return;
+          await routines.upsertFromServer(
+            detail.routine.toJson(),
+            StoredRoutineExercise.fromDetail(detail.exercises),
+          );
+        },
+      );
       if (!mounted) return;
-      final gymStore = LocalGymStore();
-      await gymStore.init();
+      final workouts = LocalGymStore();
+      gymStore = workouts;
+      await workouts.init();
       if (!mounted) return;
-      // single-flight: _adoptingRoutineId is set before the read and drops a second tap.
-      Navigator.push(
-        context,
-        MaterialPageRoute<void>(
-          settings: ScreenName.routineDetail.settings,
-          builder: (_) => RoutineDetailScreen(
-            api: api,
-            store: store,
-            gymStore: gymStore,
-            routineId: newId,
-          ),
+      final route = opened = MaterialPageRoute<void>(
+        settings: ScreenName.routineDetail.settings,
+        builder: (_) => RoutineDetailScreen(
+          api: api,
+          store: routines,
+          gymStore: workouts,
+          routineId: newId,
         ),
       );
+      // single-flight: _adoptingRoutineId is set before the read and drops a second tap.
+      unawaited(Navigator.push(context, route));
+      // Not when it is popped: the page is still drawn from them then.
+      unawaited(route.completed.whenComplete(closeStores));
     } catch (e) {
       debugPrint('club detail adopt failed: $e');
       if (!mounted) return;
       showTopBanner(
           context, AppLocalizations.of(context).clubDetailAdoptFailed(friendlyError(AppLocalizations.of(context), e)));
     } finally {
+      if (opened == null) closeStores();
       if (mounted) setState(() => _adoptingRoutineId = null);
     }
   }

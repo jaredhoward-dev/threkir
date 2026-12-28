@@ -8,8 +8,7 @@ import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart' show FocusSemanticEvent;
-import 'package:geolocator/geolocator.dart'
-    show Geolocator, PermissionDeniedException, Position;
+import 'package:geolocator/geolocator.dart' show Position;
 import 'package:path_provider/path_provider.dart';
 import 'package:ui_kit/ui_kit.dart'
     show
@@ -53,11 +52,7 @@ import '../park_course_distance.dart';
 import '../park_courses.dart';
 import '../park_map.dart' show ParkMapPoint, parseCoursePreview;
 import '../preferences.dart';
-import '../quiet_location.dart'
-    show
-        LocationPermanentlyDeniedException,
-        browseLocateErrorText,
-        locateForBrowse;
+import '../quiet_location.dart' show locateForBrowse;
 import '../route_guide.dart';
 import '../route_surface_label.dart';
 import '../saved_copy_refresher.dart';
@@ -70,6 +65,7 @@ import '../widgets/course_ends_card.dart';
 import '../widgets/elevation_chart.dart';
 import '../widgets/error_state.dart';
 import '../widgets/live_run_map.dart' show currentBasemapIsDark;
+import '../widgets/locate_problem.dart';
 import '../widgets/map_attribution.dart';
 import '../widgets/sheet_note.dart';
 import 'help_screen.dart' show openGuide;
@@ -681,8 +677,7 @@ class _ParkScreenState extends State<ParkScreen> {
   bool _mapAway = false;
 
   /// Why Where I am found nothing, said at the top of the sheet.
-  String? _locateNote;
-  bool _locateOffersSettings = false;
+  LocateProblem? _locateProblem;
   bool _locating = false;
 
   @override
@@ -901,33 +896,16 @@ class _ParkScreenState extends State<ParkScreen> {
       final pos = await (widget.locate ?? locateForBrowse)();
       if (!mounted) return;
       setState(() {
-        _locateNote = null;
-        _locateOffersSettings = false;
+        _locateProblem = null;
       });
       _map.currentState?.showPlace(
         (lat: pos.latitude, lng: pos.longitude),
         accuracyM: pos.accuracy,
       );
-    } on LocationPermanentlyDeniedException {
-      if (!mounted) return;
-      setState(() {
-        _locateNote = l10n.exploreRoutesLocationOff;
-        _locateOffersSettings = true;
-      });
-    } on PermissionDeniedException {
-      if (!mounted) return;
-      setState(() {
-        _locateNote = l10n.exploreRoutesLocationPermissionRequired;
-        _locateOffersSettings = false;
-      });
     } catch (e) {
       debugPrint('park page: locate failed: $e');
       if (!mounted) return;
-      setState(() {
-        _locateNote = l10n
-            .exploreRoutesNearbyLocationUnavailable(browseLocateErrorText(l10n, e));
-        _locateOffersSettings = false;
-      });
+      setState(() => _locateProblem = LocateProblem.from(l10n, e));
     } finally {
       if (mounted) setState(() => _locating = false);
     }
@@ -1006,20 +984,14 @@ class _ParkScreenState extends State<ParkScreen> {
 
   /// The sheet's one note: why Where I am found nothing.
   Widget? _locateNoteSliver(AppLocalizations l10n) {
-    final note = _locateNote;
-    if (note == null) return null;
+    final problem = _locateProblem;
+    if (problem == null) return null;
     return SliverToBoxAdapter(
       child: SheetNote(
         key: const Key('park-locate-note'),
         icon: Icons.location_off,
-        title: note,
-        action: _locateOffersSettings
-            ? TextButton(
-                key: const Key('park-locate-settings'),
-                onPressed: () => unawaited(Geolocator.openAppSettings()),
-                child: Text(l10n.runOpenSettings),
-              )
-            : null,
+        title: problem.message,
+        action: LocateProblemButton(problem: problem, onRetry: _whereIAm),
       ),
     );
   }

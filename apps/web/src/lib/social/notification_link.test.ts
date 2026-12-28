@@ -205,6 +205,7 @@ test('data_export_ready links to the export page, with or without any FK', () =>
 	assert.equal(notificationLinkFor(make({ kind: 'data_export_failed' })), '/settings/account/data');
 	assert.equal(notificationLinkFor(make({ kind: 'data_export_expired' })), '/settings/account/data');
 	assert.equal(notificationLinkFor(make({ kind: 'strava_run_removed' })), '/settings/account/deleted');
+	assert.equal(notificationLinkFor(make({ kind: 'safety_contact_gone' })), '/settings/safety');
 	assert.equal(
 		notificationLinkFor(
 			make({ kind: 'data_export_ready', run_id: 'r1', plan_id: 'p1', challenge_id: 'c1' }),

@@ -16,7 +16,7 @@ import { TABLES, BUCKETS } from '../core/schema';
 import { markListsStale } from '../core/list_freshness';
 import { auth } from '../stores/auth.svelte';
 import { fetchHealthDataConsented } from '../core/data';
-import { trashedRunIds } from '../settings/recently_deleted_api';
+import { trashedRuns } from '../settings/recently_deleted_api';
 import { trackBytesWithoutBpm } from '../core/heart_rate_consent';
 import { walkKeyset, type KeysetKey, type KeysetWalk } from '../core/keyset_page';
 import {
@@ -325,7 +325,7 @@ function supabaseRestoreBackend(): RestoreBackend {
 			if (!userId) throw new Error('Not authenticated');
 			const [runs, routes, gym, food, trashed] = await Promise.all([
 				wholeWalk(walkById((after, limit) => {
-					const q = supabase.from(TABLES.runs).select('id, external_id, started_at, distance_m, track_url, hr_series_url, route_id, event_id, race_listing_id, restored_at:metadata->>restored_at').eq('user_id', userId);
+					const q = supabase.from(TABLES.runs).select('id, external_id, started_at, distance_m, duration_s, track_url, hr_series_url, route_id, event_id, race_listing_id, restored_at:metadata->>restored_at').eq('user_id', userId);
 					return (after ? q.or(after) : q).order('id', { ascending: true }).limit(limit);
 				})),
 				wholeWalk(walkById((after, limit) => {
@@ -333,24 +333,25 @@ function supabaseRestoreBackend(): RestoreBackend {
 					return (after ? q.or(after) : q).order('id', { ascending: true }).limit(limit);
 				})),
 				wholeWalk(walkById((after, limit) => {
-					const q = supabase.from(TABLES.gym_workouts).select('id').eq('user_id', userId);
+					const q = supabase.from(TABLES.gym_workouts).select('id, set_count, last_modified_at').eq('user_id', userId);
 					return (after ? q.or(after) : q).order('id', { ascending: true }).limit(limit);
 				})),
 				wholeWalk(walkById((after, limit) => {
 					const q = supabase.from(TABLES.food_log).select('id').eq('user_id', userId);
 					return (after ? q.or(after) : q).order('id', { ascending: true }).limit(limit);
 				})),
-				trashedRunIds()
+				trashedRuns()
 			]);
 			const runIdByExternalId = new Map<string, string>();
 			for (const r of runs) if (r.external_id) runIdByExternalId.set(r.external_id, r.id);
 			return {
 				runIds: new Set(runs.map((r) => r.id)),
-				trashedRunIds: trashed,
+				trashedRuns: trashed,
 				runIdByExternalId,
 				runIdentities: runs.map((r) => ({
 					startedAtMs: Date.parse(r.started_at),
-					distanceM: Number(r.distance_m ?? 0)
+					distanceM: Number(r.distance_m ?? 0),
+					durationS: Number(r.duration_s ?? 0)
 				})),
 				restoredAtByRunId: new Map(
 					runs.flatMap((r) => (r.restored_at ? [[r.id, r.restored_at] as const] : []))
@@ -360,6 +361,9 @@ function supabaseRestoreBackend(): RestoreBackend {
 				),
 				routeIds: new Set(routes.map((r) => r.id)),
 				gymWorkoutIds: new Set(gym.map((r) => r.id)),
+				gymVersionsWithoutSets: new Map(
+					gym.flatMap((r) => (r.set_count === 0 ? [[r.id, r.last_modified_at] as const] : []))
+				),
 				foodIds: new Set(food.map((r) => r.id))
 			};
 		},
@@ -386,6 +390,28 @@ function supabaseRestoreBackend(): RestoreBackend {
 				// its own name for it, so only the link goes.
 				if ((e as { code?: unknown }).code !== '23503') throw e;
 				await send(rows.map((set) => ({ ...set, exercise_id: null })));
+			}
+		},
+		async fillGymSets(id, version, sets) {
+			markListsStale('history');
+			const send = async (rows: JsonObject[]) => {
+				const { data, error } = await supabase.rpc('save_gym_workout_edit', {
+					p_id: id,
+					p_expected_last_modified_at: version,
+					p_expected_sets: [],
+					p_patch: {},
+					p_sets: rows as Json
+				});
+				if (error) throw dbError(error);
+				return (data as { status?: unknown } | null)?.status === 'saved';
+			};
+			// The server gives each set its own id.
+			const rows = sets.map(({ id: _id, workout_id: _workout, ...set }) => set);
+			try {
+				return await send(rows);
+			} catch (e) {
+				if ((e as { code?: unknown }).code !== '23503') throw e;
+				return await send(rows.map((set) => ({ ...set, exercise_id: null })));
 			}
 		},
 		async upsertFood(rows) {
@@ -423,6 +449,13 @@ function supabaseRestoreBackend(): RestoreBackend {
 				.from('routes')
 				.upsert(row as Insertable<'routes'>, { onConflict: 'id' });
 			if (error) throw dbError(error);
+		},
+		async fetchGoneOnStrava(ids) {
+			const { data, error } = await queryChunked(ids, (part) =>
+				supabase.from('run_deletions').select('run_id').eq('gone_on_strava', true).in('run_id', part)
+			);
+			if (error) throw dbError(error);
+			return new Set((data ?? []).map((r) => r.run_id));
 		},
 		async fetchValidEventIds(ids) {
 			const { data } = await queryChunked(ids, (part) =>

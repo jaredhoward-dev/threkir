@@ -11,7 +11,7 @@ library;
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:core_models/core_models.dart' show kPostgrestMaxRows;
+import 'package:core_models/core_models.dart' show PlanWorkoutRow, kPostgrestMaxRows;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -24,7 +24,10 @@ void main() {
   final runReads = <Uri>[];
   final pages = <List<Map<String, Object?>>?>[];
 
+  var weeksFail = false;
+
   setUp(() async {
+    weeksFail = false;
     runReads.clear();
     pages.clear();
     server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
@@ -35,6 +38,9 @@ void main() {
         final page = pages.isEmpty ? const [] : pages.removeAt(0);
         if (page == null) res.statusCode = HttpStatus.badRequest;
         res.write(jsonEncode(page ?? {'code': '57014', 'message': 'refused'}));
+      } else if (weeksFail && req.uri.path == '/rest/v1/plan_weeks') {
+        res.statusCode = HttpStatus.badRequest;
+        res.write(jsonEncode({'code': '57014', 'message': 'refused'}));
       } else {
         res.write('[]');
       }
@@ -86,9 +92,25 @@ void main() {
     expect(runReads.last.queryParameters['or'], contains('id.lt."run-00999"'));
   });
 
-  test('a page that fails leaves no history, never a shorter one', () async {
+  test('a page that fails throws, never a shorter history or none', () async {
     pages.addAll([runs(0, kPostgrestMaxRows), null]);
-    expect(await training.fetchPlanRunHistory(), isNull);
+    await expectLater(training.fetchPlanRunHistory(),
+        throwsA(isA<PostgrestException>()));
+  });
+
+  test('the plan behind a workout throws a failed read, and answers null only '
+      'when it is gone (decisions § 3452)', () async {
+    final wo = PlanWorkoutRow(
+      id: 'wo-1',
+      weekId: 'wk-1',
+      scheduledDate: DateTime(2026, 10, 18),
+      kind: 'easy',
+      manuallyCompleted: false,
+    );
+    expect(await training.fetchPlanForWorkout(wo), isNull);
+    weeksFail = true;
+    await expectLater(training.fetchPlanForWorkout(wo),
+        throwsA(isA<PostgrestException>()));
   });
 
   test('the plan recap adds up every run, or throws', () async {

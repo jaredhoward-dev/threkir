@@ -246,6 +246,11 @@ class _TodayScreenState extends State<TodayScreen>
   /// The next club event the runner is going to, inside [kHomeEventWindow].
   EventView? _upcomingEvent;
 
+  /// The event read failed and no read since has answered (decisions § 3452).
+  bool _eventFailed = false;
+  bool _eventRead = false;
+  int _eventSeq = 0;
+
   /// Changes connected apps asked for that wait for the runner's answer. Null
   /// while unknown, which draws nothing, like none.
   int? _waiting;
@@ -381,6 +386,8 @@ class _TodayScreenState extends State<TodayScreen>
       _planOverview = null;
       _nutritionTargets = null;
       _upcomingEvent = null;
+      _eventFailed = false;
+      _eventRead = false;
       _waiting = null;
       _allTimeStreaks = null;
       _history = _AccountHistory.unknown;
@@ -397,18 +404,27 @@ class _TodayScreenState extends State<TodayScreen>
   }
 
   /// The runner's next `going` club event within [kHomeEventWindow], for the
-  /// Today block (decisions § 2285). L4: a failed read leaves the card off and
-  /// the rest of Home as it was.
+  /// Today block (decisions § 2285). A failed read is said in the card's
+  /// place, unless an earlier one answered: that answer stays. L4: the rest
+  /// of Home is as it was either way.
   Future<void> _loadUpcomingEvent() async {
     final social = widget.social;
     if (social == null) return;
+    final seq = ++_eventSeq;
     try {
       final evt = await social
           .fetchNextRsvpedEvent(window: kHomeEventWindow)
           .timeout(kBackendLoadTimeout);
-      if (mounted) setState(() => _upcomingEvent = evt);
+      if (!mounted || seq != _eventSeq) return;
+      setState(() {
+        _upcomingEvent = evt;
+        _eventRead = true;
+        _eventFailed = false;
+      });
     } catch (e) {
       debugPrint('dashboard: upcoming event fetch failed: $e');
+      if (!mounted || seq != _eventSeq || _eventRead) return;
+      setState(() => _eventFailed = true);
     }
   }
 
@@ -490,10 +506,13 @@ class _TodayScreenState extends State<TodayScreen>
     var answered = false;
     var modalityFailed = false;
     try {
-      final fresh = await api.fetchGymWorkoutsWithSets(limit: kGymFetchLimit);
-      await widget.gymStore.replaceFromServer(fresh, fetchLimit: kGymFetchLimit);
-      hasHistory = hasHistory || fresh.isNotEmpty;
-      answered = true;
+      final fresh = await widget.gymStore.refreshFromServer(
+        () => api.fetchGymWorkoutsWithSets(limit: kGymFetchLimit),
+        fetchLimit: kGymFetchLimit,
+        ask: api.fetchGymWorkoutsWithSetsByIds,
+      );
+      hasHistory = hasHistory || (fresh?.isNotEmpty ?? false);
+      answered = fresh != null;
     } catch (e) {
       debugPrint('dashboard gym hydrate failed: $e');
       // Switched off, gym still counts in the readiness line.
@@ -1476,7 +1495,13 @@ class _TodayScreenState extends State<TodayScreen>
       final raceCard = _nextRaceCard(now) ?? _planDiscoveryCard(now);
       final social = widget.social;
       final eventCard = _upcomingEvent == null || social == null
-          ? null
+          ? (_eventFailed
+              ? AppErrorState.inline(
+                  key: const Key('dashboardUpcomingEventError'),
+                  message: l10n.upcomingEventLoadFailed,
+                  onRetry: _loadUpcomingEvent,
+                )
+              : null)
           : UpcomingEventCard(
               key: const Key('dashboardUpcomingEvent'),
               event: _upcomingEvent!,

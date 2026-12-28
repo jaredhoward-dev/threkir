@@ -60,6 +60,20 @@ class _Social extends SocialService {
 
   bool eventReadFails = false;
 
+  /// What the check on the way back answers; null makes it throw.
+  bool? there = true;
+
+  @override
+  Future<bool> canReadEvent(String eventId) async =>
+      there ?? (throw StateError('event unreadable'));
+
+  Object? deleteError;
+
+  @override
+  Future<void> deleteEvent(String id) async {
+    if (deleteError case final e?) throw e;
+  }
+
   /// What the read of the already-started occurrence answers.
   bool goingStarted = false;
   bool goingStartedFails = false;
@@ -80,6 +94,8 @@ class _Social extends SocialService {
 
   @override
   Future<void> clearRsvp(String eventId, DateTime instance) async {
+    final refusal = rsvpRefusal;
+    if (refusal != null) throw refusal;
     if (goneOnceCleared) event = null;
   }
 
@@ -91,11 +107,12 @@ class _Social extends SocialService {
       calledOffAtPress ?? (throw StateError('cancellations unreadable'));
 
   @override
-  Future<void> rsvpEvent(String eventId, String status, DateTime instance,
+  Future<String?> rsvpEvent(String eventId, String status, DateTime instance,
       {String? courseId}) async {
     final refusal = rsvpRefusal;
     if (refusal != null) throw refusal;
     going.add(instance);
+    return status;
   }
 
   @override
@@ -460,6 +477,34 @@ void main() {
       expect(find.text('Report event'), findsNothing);
     });
 
+    for (final (refusal, shown) in [
+      (
+        const PostgrestException(
+            message: 'paid_event_has_orders', code: 'P0001'),
+        "This run has taken payments, so it can't be deleted: "
+            'its payment records are kept.',
+      ),
+      (StateError('offline'), "Couldn't delete the run."),
+    ]) {
+      testWidgets('a delete that fails says "$shown"', (tester) async {
+        final social = page(viewer: 'host-1')..deleteError = refusal;
+        await tester.pumpWidget(_app(
+            GroupRunScreen(social: social, eventId: 'e1', api: ApiClient())));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('More'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Delete run'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.widgetWithText(TextButton, 'Delete run'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        expect(find.text(shown), findsOneWidget);
+        expect(find.byType(GroupRunScreen), findsOneWidget);
+        await tester.pump(const Duration(seconds: 10));
+        await tester.pumpAndSettle();
+      });
+    }
+
     EventParkCourse course(String status) => parseEventParkCourse({
           'id': 'pc1',
           'slug': 'lake-loop-5k',
@@ -642,6 +687,31 @@ void main() {
       await tester.pump(const Duration(seconds: 7));
     });
 
+    testWidgets('a paid place is kept by the server, and the page says where to '
+        'cancel (decisions § 3488)', (tester) async {
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      final social = page(viewer: 'stranger-1')
+        ..event = _run(viewerRsvp: 'going')
+        ..rsvpRefusal = const PostgrestException(
+            message: 'event_place_paid', code: 'P0001');
+      await tester.pumpWidget(
+          _app(GroupRunScreen(social: social, eventId: 'e1', api: ApiClient())));
+      await tester.pumpAndSettle();
+
+      final going = find.byKey(const ValueKey('group-run-going'));
+      await tester.ensureVisible(going);
+      await tester.tap(going);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.text(l10n.eventPaidCancelOnWeb), findsOneWidget);
+      expect(find.textContaining("Couldn't update your RSVP"), findsNothing);
+      expect(
+          find.descendant(
+              of: going, matching: find.byIcon(Icons.check_circle)),
+          findsOneWidget);
+      await tester.pump(const Duration(seconds: 7));
+    });
+
     testWidgets('a date the host moved the run off says so (decisions § 3386)',
         (tester) async {
       final l10n = lookupAppLocalizations(const Locale('en'));
@@ -783,9 +853,60 @@ void main() {
       await tester.tap(going);
       await tester.pumpAndSettle();
 
-      expect(find.byKey(const ValueKey('group-run-missing')), findsOneWidget);
-      expect(going, findsNothing);
+      expect(find.byKey(const ValueKey('group-run-gone')), findsOneWidget);
+      expect(find.byKey(const ValueKey('group-run-missing')), findsNothing);
+      expect(tester.widget<ButtonStyleButton>(going).onPressed, isNull);
+      expect(
+          find.descendant(
+              of: going, matching: find.byIcon(Icons.check_circle)),
+          findsNothing);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a run deleted while its page was open keeps the page, turns '
+        'its writes off, and comes back when it can be read again',
+        (tester) async {
+      final run = _run();
+      final social = _Social(
+        viewer: 'stranger-1',
+        ref: (slug: 'host-0123456789ab', kind: 'host', name: 'Sam'),
+        event: run,
+        point: (lat: 37.55, lng: -77.45),
+      );
+      await tester
+          .pumpWidget(_app(GroupRunScreen(social: social, eventId: 'e1')));
+      await tester.pumpAndSettle();
+      final gone = find.byKey(const ValueKey('group-run-gone'));
+      final going = find.byKey(const ValueKey('group-run-going'));
+      Future<void> comeBack() async {
+        for (final state in const [
+          AppLifecycleState.inactive,
+          AppLifecycleState.resumed,
+        ]) {
+          tester.binding.handleAppLifecycleStateChanged(state);
+        }
+        await tester.pumpAndSettle();
+      }
+
+      social.there = null;
+      await comeBack();
+      expect(gone, findsNothing);
+      expect(tester.widget<ButtonStyleButton>(going).onPressed, isNotNull);
+
+      social
+        ..there = false
+        ..event = null;
+      await comeBack();
+      expect(gone, findsOneWidget);
+      expect(find.byKey(const ValueKey('group-run-meet-label')), findsOneWidget);
+      expect(tester.widget<ButtonStyleButton>(going).onPressed, isNull);
+
+      social
+        ..there = true
+        ..event = run;
+      await comeBack();
+      expect(gone, findsNothing);
+      expect(tester.widget<ButtonStyleButton>(going).onPressed, isNotNull);
     });
 
     testWidgets('a run the reader cannot see says so', (tester) async {

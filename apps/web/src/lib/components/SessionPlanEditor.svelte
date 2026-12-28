@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { charLimit, refuseTooLong } from '#lib/util/char_limit.svelte.ts';
 	import { onMount, tick, untrack } from 'svelte';
 	import {
 		createSessionPlan,
@@ -31,6 +32,8 @@
 	} from '#lib/social/session_plan_items.ts';
 	import UnsavedChangesGuard from './UnsavedChangesGuard.svelte';
 	import { SESSION_CHECKIN_LABEL_MAX } from '#lib/social/session_checkin.ts';
+
+	const SESSION_TITLE_MAX = 120;
 
 	interface Props {
 		existing?: SessionPlanWithItems | null;
@@ -404,6 +407,7 @@
 	}
 
 	async function save() {
+		if (refuseTooLong([title, SESSION_TITLE_MAX], [askCheckin ? checkinLabel : null, SESSION_CHECKIN_LABEL_MAX])) return;
 		if (saving) return;
 		const trimmedTitle = title.trim();
 		if (!trimmedTitle) {
@@ -446,7 +450,7 @@
 			is_public: isPublic,
 			wait_between_steps: waitBetweenSteps,
 			checkin_label: askCheckin
-				? checkinLabel.trim().slice(0, SESSION_CHECKIN_LABEL_MAX) ||
+				? checkinLabel.trim() ||
 					t('session.checkin.defaultLabel')
 				: null,
 			club_id: existing?.club_id ?? clubId,
@@ -506,7 +510,7 @@
 				id="{uid}-title"
 				type="text"
 				bind:value={title}
-				maxlength="120"
+				{@attach charLimit(SESSION_TITLE_MAX, () => title)}
 				aria-describedby="{uid}-title-hint"
 			/>
 		</label>
@@ -573,7 +577,7 @@
 						<input
 							type="text"
 							bind:value={checkinLabel}
-							maxlength={SESSION_CHECKIN_LABEL_MAX}
+							{@attach charLimit(SESSION_CHECKIN_LABEL_MAX, () => checkinLabel)}
 							aria-describedby="{uid}-checkin-hint"
 							data-testid="session-checkin-label"
 						/>

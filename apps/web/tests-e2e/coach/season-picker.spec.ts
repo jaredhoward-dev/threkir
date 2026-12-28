@@ -164,6 +164,37 @@ test.describe('/coach season picker', () => {
 		}
 	});
 
+	test('plans that could not be read open no conversation, and Retry opens the current plan (decisions § 3442)', async ({
+		page,
+		mockRoute,
+	}) => {
+		await rewritePlans(page, mockRoute, false);
+		let down = true;
+		await mockRoute(
+			page,
+			(url) =>
+				url.pathname.endsWith('/rest/v1/training_plans') &&
+				url.searchParams.get('is_template') === 'eq.false' &&
+				url.searchParams.get('select') === '*',
+			(route) =>
+				down
+					? route.fulfill({
+							status: 500,
+							headers: { 'content-type': 'application/json' },
+							body: JSON.stringify({ code: 'XX000', message: 'down' }),
+						})
+					: route.fallback(),
+		);
+		await page.goto('/coach');
+		const error = page.getByTestId('coach-plans-error');
+		await expect(error).toBeVisible({ timeout: 20_000 });
+		await expect(page.locator('form.composer')).toHaveCount(0);
+		down = false;
+		await error.getByRole('button', { name: 'Retry' }).click();
+		await expect(error).toHaveCount(0);
+		await expect(page.getByRole('button', { name: 'Plan context' })).toContainText('Richmond Half 2026');
+	});
+
 	test('with one plan, the picker menu says how to get My season and links to the races', async ({
 		page,
 		mockRoute,

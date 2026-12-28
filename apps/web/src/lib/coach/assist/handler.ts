@@ -20,6 +20,7 @@
 // apps/web/src/routes/api/coach/assist/+server.ts (dev) and the coach Lambda's
 // /assist route (prod). Single non-streaming request; always JSON.
 
+import { clampChars } from '../../util/char_limit.ts';
 import Anthropic from '@anthropic-ai/sdk';
 import { createClient } from '@supabase/supabase-js';
 
@@ -105,7 +106,7 @@ export function parseCoachAssistInput(raw: unknown): ParsedInput | null {
 	if (o.mode !== 'reply' && o.mode !== 'plan_tweak') return null;
 	const request =
 		typeof o.request === 'string' && o.request.trim()
-			? o.request.trim().slice(0, MAX_COACH_ASSIST_REQUEST_CHARS)
+			? clampChars(o.request.trim(), MAX_COACH_ASSIST_REQUEST_CHARS)
 			: null;
 	const today = typeof o.today === 'string' && ISO_DATE.test(o.today) ? o.today : null;
 	const locale = typeof o.locale === 'string' && isSupportedLocale(o.locale) ? o.locale : null;

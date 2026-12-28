@@ -1,17 +1,17 @@
 <script lang="ts">
+	import { charLimit } from '#lib/util/char_limit.svelte.ts';
 	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	// Site-admin review of the NPS alerts the daily closures sweep flagged
 	// against park courses (issue #1313 Phase 6, decisions § 2454). A flag never
 	// changes a course: the admin reads the alert and closes the course here,
 	// or files the flag. Every RPC hard-denies a non-admin at the database;
-	// amIAdmin only picks the page chrome.
-	import { onMount, tick } from 'svelte';
-	import { auth } from '#lib/stores/auth.svelte.ts';
+	// AdminGate only picks the page chrome.
+	import { tick } from 'svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
+	import AdminGate from '#lib/components/AdminGate.svelte';
 	import Modal from '#lib/components/Modal.svelte';
 	import {
-		amIAdmin,
 		fetchParkAlertOpenClosures,
 		fetchParkNpsAlerts,
 		reviewParkNpsAlert,
@@ -24,8 +24,6 @@
 	import { regionSlug } from '#lib/parks/park_courses.ts';
 	import type { MessageKey } from '#lib/i18n/messages.ts';
 
-	let isAdmin = $state<boolean | null>(null);
-	let loading = $state(true);
 	let view = $state<ParkNpsAlertStatus>('pending');
 	let rows = $state<ParkNpsAlert[]>([]);
 	let loadError = $state<string | null>(null);
@@ -152,25 +150,18 @@
 			busy = null;
 		}
 	}
-
-	onMount(async () => {
-		await auth.ready();
-		isAdmin = await amIAdmin();
-		if (isAdmin) await load();
-		loading = false;
-	});
 </script>
 
 <svelte:head><title>{t('admin.parkAlerts.title')}</title></svelte:head>
 
 <div class="page" data-testid="park-alerts-page" data-reads-out={readsOut}>
-	{#if loading}
-		<p class="muted">…</p>
-	{:else if !isAdmin}
-		<div class="card-elevated not-authorized" data-testid="park-alerts-not-authorized">
-			<PageHeader flush title={t('admin.reports.notAuthorized')} subtitle={t('admin.reports.notAuthorizedHint')} />
-		</div>
-	{:else}
+	<AdminGate
+		title={t('admin.parkAlerts.title')}
+		refusedTitle={t('admin.reports.notAuthorized')}
+		refusedHint={t('admin.reports.notAuthorizedHint')}
+		refusedTestid="park-alerts-not-authorized"
+		onadmin={load}
+	>
 		<PageHeader flush title={t('admin.parkAlerts.title')} subtitle={t('admin.parkAlerts.subtitle')}>
 			<a href="/admin/park-alerts/activity" data-testid="park-alerts-activity-link">{t('admin.parkAlerts.activityLink')}</a>
 		</PageHeader>
@@ -280,7 +271,7 @@
 				{/each}
 			</ul>
 		{/if}
-	{/if}
+	</AdminGate>
 </div>
 
 <Modal
@@ -302,7 +293,7 @@
 		<textarea
 			id="park-alert-close-note"
 			rows="3"
-			maxlength="500"
+			{@attach charLimit(500, () => note)}
 			placeholder={t('admin.reports.course.notePlaceholder')}
 			bind:value={note}
 			data-testid="park-alert-close-note"
@@ -321,7 +312,7 @@
 		{/if}
 		<div class="modal-actions">
 			<button class="btn-secondary" type="button" onclick={() => (closing = null)}>{t('common.cancel')}</button>
-			<button class="btn-danger" type="submit" disabled={busy !== null} data-testid="park-alert-close-confirm">
+			<button class="btn-danger" type="submit" aria-disabled={busy !== null} data-testid="park-alert-close-confirm">
 				{t('admin.reports.course.close')}
 			</button>
 		</div>
@@ -338,9 +329,6 @@
 	}
 	.muted {
 		color: var(--color-text-secondary);
-	}
-	.not-authorized {
-		padding: var(--space-xl);
 	}
 	.tabs {
 		display: flex;

@@ -3,7 +3,7 @@ import { strict as assert } from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { RsvpStatus } from '../types';
-import { DATE_GONE_REFUSAL, sendRsvp } from './rsvp_send';
+import { DATE_GONE_REFUSAL, isPaidPlaceRefusal, PAID_PLACE_REFUSAL, sendRsvp } from './rsvp_send';
 
 const ATTENDING: RsvpStatus[] = ['going', 'maybe', 'waitlisted'];
 
@@ -94,6 +94,49 @@ test('a date the event no longer has reads as gone, a decline included', async (
 	}
 });
 
+test('a place the server keeps because it was paid for is said to be so', async () => {
+	for (const status of ['maybe', 'declined'] as RsvpStatus[]) {
+		const p = probe({
+			send: async () => {
+				throw new Error('event_place_paid');
+			},
+		});
+		assert.equal(await sendRsvp({ status, calledOff: false, ...p }), 'paid_place');
+	}
+	assert.equal(isPaidPlaceRefusal(new Error('event_place_paid')), true);
+	assert.equal(isPaidPlaceRefusal(new Error('event_order_backs_no_seat_here')), false);
+	assert.equal(isPaidPlaceRefusal('event_place_paid'), false);
+});
+
+test('the paid-place refusal is the message the migration raises, on web and on the phone', () => {
+	assert.ok(
+		readFileSync(
+			resolve('../backend/supabase/migrations/20280717100000_paid_place_needs_its_cancel.sql'),
+			'utf-8',
+		).includes(`raise exception '${PAID_PLACE_REFUSAL}'`),
+	);
+	assert.ok(
+		readFileSync(resolve('../mobile_android/lib/social_service.dart'), 'utf-8').includes(
+			`error.message == '${PAID_PLACE_REFUSAL}'`,
+		),
+	);
+});
+
+test('taking an answer back throws the paid-place refusal bare, and both run pages show it', () => {
+	const data = readFileSync(resolve('src/lib/core/data.ts'), 'utf-8');
+	const start = data.indexOf('async function clearRsvp(');
+	const body = data.slice(start, data.indexOf('\n}\n', start));
+	const bare = body.indexOf('throw new Error(PAID_PLACE_REFUSAL)');
+	assert.ok(bare > 0 && bare < body.indexOf('throw dbError(error)'));
+
+	const club = readFileSync(resolve('src/routes/clubs/[slug]/events/[id]/+page.svelte'), 'utf-8');
+	assert.match(club, /sent === 'paid_place'\) \{\s*showToast\(m\('clubEvent\.paidPlaceKept'\), 'error'\);/);
+	assert.match(club, /isPaidPlaceRefusal\(e\)\) throw e;\s*showToast\(m\('clubEvent\.paidPlaceKept'\), 'error'\);/);
+	assert.equal([...club.matchAll(/\bclearRsvp\(/g)].length, 1, 'every clear goes through clearAnswer');
+	const run = readFileSync(resolve('src/routes/events/[id]/GroupRunView.svelte'), 'utf-8');
+	assert.match(run, /isPaidPlaceRefusal\(e\)\s*\? m\('clubEvent\.paidPlaceKept'\)/);
+});
+
 test('the date refusal is the message the migration raises, on web and on the phone', () => {
 	assert.ok(
 		readFileSync(
@@ -148,7 +191,7 @@ test('rsvpEvent throws each refusal bare, before dbError adds the code to the me
 	const data = readFileSync(resolve('src/lib/core/data.ts'), 'utf-8');
 	const start = data.indexOf('async function rsvpEvent(');
 	const body = data.slice(start, data.indexOf('\n}\n', start));
-	for (const refusal of ['CALLED_OFF_REFUSAL', 'DATE_GONE_REFUSAL']) {
+	for (const refusal of ['CALLED_OFF_REFUSAL', 'DATE_GONE_REFUSAL', 'PAID_PLACE_REFUSAL']) {
 		const bare = body.indexOf(`throw new Error(${refusal})`);
 		assert.ok(bare > 0 && bare < body.indexOf('throw dbError(error)'), refusal);
 	}
@@ -170,7 +213,7 @@ test('neither run page writes an RSVP except through sendRsvp', () => {
 test('the club event page withholds the calendar on unread cancellations and Join on a called-off occurrence', () => {
 	const page = readFileSync(resolve('src/routes/clubs/[slug]/events/[id]/+page.svelte'), 'utf-8');
 	const gate = page.lastIndexOf('{#if ', page.indexOf('onclick={addToCalendar}'));
-	assert.match(page.slice(gate, gate + 80), /^\{#if !isPast && !activeException && cancellationsKnown\}/);
+	assert.match(page.slice(gate, gate + 80), /^\{#if !isPast && !activeException && cancellationsKnown && !eventGone\}/);
 	assert.match(page, /calledOff=\{activeException !== null \|\| !cancellationsKnown\}/);
 	const panel = readFileSync(resolve('src/lib/components/RaceStartModePanel.svelte'), 'utf-8');
 	assert.match(panel, /\{#if attempt && !calledOff && /);

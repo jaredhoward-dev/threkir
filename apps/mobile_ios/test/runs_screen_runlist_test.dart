@@ -41,6 +41,22 @@ class _FakeApi extends ApiClient {
 }
 
 
+class _SwitchApi extends _FakeApi {
+  String? _user = 'u1';
+  final _changes = StreamController<String?>.broadcast(sync: true);
+
+  @override
+  String? get userId => _user;
+
+  @override
+  Stream<String?> get authUserChanges => _changes.stream;
+
+  void become(String? id) {
+    _user = id;
+    _changes.add(id);
+  }
+}
+
 /// Holds `deleteRun` open so the in-flight window of the bulk delete can be
 /// inspected. Each call parks on [gate]; completing it releases every one.
 class _SlowDeleteApi extends _FakeApi {
@@ -341,6 +357,59 @@ void main() {
     await tester.pump(const Duration(seconds: 4));
   });
 
+  // decisions § 3524
+  testWidgets('a delete confirmed after the account left deletes nothing and '
+      'says so', (tester) async {
+    final dir = Directory.systemTemp.createTempSync('runs_delete_left_');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final api = _SwitchApi();
+    final runStore = LocalRunStore();
+    await tester.runAsync(() async {
+      await runStore.init(overrideDirectory: dir);
+      await runStore.saveManyFromRemote([
+        Run(
+          id: 'r1',
+          startedAt: DateTime.now().toUtc().subtract(const Duration(days: 1)),
+          duration: const Duration(minutes: 25),
+          distanceMetres: 5000,
+          source: RunSource.app,
+        ),
+      ]);
+    });
+    SharedPreferences.setMockInitialValues({
+      'runs_filters_v1': jsonEncode({'range': 'all', 'sort': 'newest'}),
+    });
+    final prefs = Preferences();
+    await prefs.init();
+    await tester.pumpWidget(MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: RunsScreen(
+        apiClient: api,
+        runStore: runStore,
+        routeStore: LocalRouteStore(),
+        preferences: prefs,
+      ),
+    ));
+    await tester.pumpAndSettle();
+    await tester.longPress(find.byType(RunListTile).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithIcon(IconButton, Icons.delete_outline));
+    await tester.pumpAndSettle();
+    api.become(null);
+    await tester.pump();
+    await tester.tap(find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.widgetWithText(TextButton, 'Delete')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(find.text('You were signed out, so nothing was deleted.'),
+        findsOneWidget);
+    expect(runStore.hasRun('r1'), isTrue);
+    await tester.pump(const Duration(seconds: 7));
+  });
+
   for (final stuck in [false, true]) {
     testWidgets(
         'sync all says an imported run in Recently deleted was not added'
@@ -493,5 +562,67 @@ void main() {
     expect(runStore.pushableRuns, isEmpty);
     hideTopBanner();
     await tester.pump();
+  });
+
+  testWidgets('the search and filters go with the account, and a sign-in keeps '
+      'one (decisions § 3435)', (tester) async {
+    final now = DateTime.now().toUtc();
+    final api = _SwitchApi();
+    final runStore = LocalRunStore();
+    await runStore.init(overrideDirectory: tmp('runs_leave_'));
+    await tester.runAsync(() => runStore.saveManyFromRemote([
+          for (final (id, type) in [('a', 'run'), ('b', 'walk')])
+            Run(
+              id: id,
+              startedAt: now,
+              duration: const Duration(minutes: 25),
+              distanceMetres: 5000,
+              source: RunSource.app,
+              metadata: {'activity_type': type, 'title': 'Title $id'},
+            ),
+        ]));
+    SharedPreferences.setMockInitialValues({
+      'runs_filters_v1': jsonEncode(
+          {'range': 'all', 'sort': 'longest', 'activity': 'walk'}),
+    });
+    final prefs = Preferences();
+    await prefs.init();
+    await tester.pumpWidget(MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: RunsScreen(
+        apiClient: api,
+        runStore: runStore,
+        routeStore: LocalRouteStore(),
+        preferences: prefs,
+      ),
+    ));
+    await tester.pumpAndSettle();
+    final l10n = lookupAppLocalizations(const Locale('en'));
+    final sorted = find.byTooltip(l10n.filterBarRemoveFilter(l10n.historySortLongest));
+    String shown() => tester
+        .widget<TextField>(find.byType(TextField).first)
+        .controller!
+        .text;
+    expect(find.byType(RunListTile), findsOneWidget);
+    expect(sorted, findsOneWidget);
+    await tester.enterText(find.byType(TextField).first, 'title b');
+    await tester.pumpAndSettle();
+
+    final stored = await SharedPreferences.getInstance();
+    await stored.remove('runs_filters_v1');
+    api.become(null);
+    await tester.pumpAndSettle();
+    expect(shown(), isEmpty);
+    expect(sorted, findsNothing);
+    expect(find.byType(RunListTile), findsNWidgets(2));
+    expect(stored.getString('runs_filters_v1'), isNull,
+        reason: 'clearing the screen does not write the key back');
+
+    await tester.enterText(find.byType(TextField).first, 'title a');
+    await tester.pumpAndSettle();
+    api.become('u2');
+    await tester.pumpAndSettle();
+    expect(shown(), 'title a');
   });
 }

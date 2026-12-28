@@ -4,9 +4,10 @@ import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:geolocator/geolocator.dart' show Position;
+import 'package:geolocator/geolocator.dart'
+    show PermissionDeniedException, Position;
 
-import '../lib/geocoding.dart' show GeocodedPlace;
+import '../lib/geocoding.dart' show GeocodedPlace, PlaceLookup;
 import '../lib/known_place.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/screens/club_detail_screen.dart';
@@ -72,7 +73,7 @@ Future<void> _pump(
   SocialService? social,
   required Future<List<HappeningNearRow>> Function(KnownPlace) fetch,
   Future<Position> Function()? locate,
-  Future<GeocodedPlace?> Function(String)? geocoder,
+  Future<PlaceLookup> Function(String)? geocoder,
 }) async {
   await tester.pumpWidget(MaterialApp(
     localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -132,22 +133,40 @@ void main() {
     expect(find.text('Near your location'), findsOneWidget);
   });
 
-  testWidgets('a refused location says so and keeps the ask card',
-      (tester) async {
-    await _pump(tester, place: null, fetch: (_) async => const []);
-    await tester.tap(find.byKey(const ValueKey('near-you-use-location')));
+  testWidgets('a refused location says so with Open settings, no fix offers '
+      'another try, and the ask card stays', (tester) async {
+    Object? error = const PermissionDeniedException('denied');
+    await _pump(tester,
+        place: null,
+        fetch: (_) async => const [],
+        locate: () async => error == null ? _fix(51.5, -0.1) : throw error);
+    final use = find.byKey(const ValueKey('near-you-use-location'));
+    await tester.tap(use);
     await tester.pump();
     await tester.pump();
     expect(find.byKey(const ValueKey('near-you-ask')), findsOneWidget);
+    expect(find.text('Location is off for this app. Turn it on in Settings.'),
+        findsOneWidget);
+    expect(find.byKey(const Key('locate-open-settings')), findsOneWidget);
+
+    error = StateError('no fix');
+    await tester.tap(use);
+    await tester.pump();
+    await tester.pump();
     expect(find.text("Couldn't get your location."), findsOneWidget);
+    error = null;
+    await tester.tap(find.byKey(const Key('locate-try-again')));
+    await tester.pump();
+    await tester.pump();
+    expect(find.byKey(const ValueKey('near-you-ask')), findsNothing);
   });
 
   testWidgets('a typed place is looked up and named', (tester) async {
     await _pump(
       tester,
       place: null,
-      geocoder: (q) async => GeocodedPlace(
-          name: 'Richmond', lng: -77.4, lat: 37.5, radiusM: 9000, placeType: null),
+      geocoder: (q) async => const PlaceLookup.found(GeocodedPlace(
+          name: 'Richmond', lng: -77.4, lat: 37.5, radiusM: 9000, placeType: null)),
       fetch: (_) async => [_row('club', 'c1', 800)],
     );
     await tester.tap(find.byKey(const ValueKey('near-you-type-place')));
@@ -165,7 +184,9 @@ void main() {
   testWidgets('a place nobody can find says so and keeps the field',
       (tester) async {
     await _pump(tester,
-        place: null, geocoder: (_) async => null, fetch: (_) async => const []);
+        place: null,
+        geocoder: (_) async => const PlaceLookup.noMatch(),
+        fetch: (_) async => const []);
     await tester.tap(find.byKey(const ValueKey('near-you-type-place')));
     await tester.pump();
     await tester.enterText(
@@ -174,6 +195,24 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(find.text("Couldn't find that place."), findsOneWidget);
+    expect(find.byKey(const ValueKey('near-you-place-field')), findsOneWidget);
+  });
+
+  testWidgets('a place lookup outage reads differently from no match',
+      (tester) async {
+    await _pump(tester,
+        place: null,
+        geocoder: (_) async => const PlaceLookup.unavailable(),
+        fetch: (_) async => const []);
+    await tester.tap(find.byKey(const ValueKey('near-you-type-place')));
+    await tester.pump();
+    await tester.enterText(
+        find.byKey(const ValueKey('near-you-place-field')), 'richmond');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Place search is unavailable right now.'), findsOneWidget);
+    expect(find.text("Couldn't find that place."), findsNothing);
     expect(find.byKey(const ValueKey('near-you-place-field')), findsOneWidget);
   });
 

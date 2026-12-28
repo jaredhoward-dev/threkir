@@ -2,6 +2,8 @@ import 'dart:math';
 
 import 'package:core_models/core_models.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:supabase_flutter/supabase_flutter.dart'
+    show PostgresChangeEvent, PostgresChangePayload;
 
 import '../lib/challenge_list.dart';
 import '../lib/event_gym_template.dart';
@@ -53,6 +55,31 @@ ClubView _view({
 }
 
 void main() {
+  test('results sort by rank, the unranked last by filing time, then id', () {
+    Map<String, dynamic> row(String id, int? rank, String createdAt) =>
+        {'id': id, 'rank': rank, 'created_at': createdAt};
+    final rows = [
+      row('dnf-late', null, '2026-07-04T12:00:00.123457+00:00'),
+      row('third', 3, '2026-07-04T10:00:00+00:00'),
+      row('dnf-early', null, '2026-07-04T12:00:00.123456+00:00'),
+      row('tie-b', 1, '2026-07-04T11:00:00+00:00'),
+      row('tie-a', 1, '2026-07-04T11:00:00+00:00'),
+      row('tie-first-filed', 1, '2026-07-04T10:59:59+00:00'),
+    ];
+    const want = [
+      'tie-first-filed',
+      'tie-a',
+      'tie-b',
+      'third',
+      'dnf-early',
+      'dnf-late',
+    ];
+    for (final input in [rows, rows.reversed]) {
+      final sorted = [...input]..sort(compareEventResultRows);
+      expect([for (final r in sorted) r['id']], want);
+    }
+  });
+
   group('ClubView role helpers', () {
     test('viewerRole == "owner" → isAdmin / isMember / isEventOrganiser / isRaceDirector', () {
       final v = _view(viewerRole: 'owner');
@@ -561,5 +588,97 @@ void main() {
           {'duration_s': 2450, 'gun_time_s': 2450});
       expect(hostTimeEditPatch(2450, null), {'duration_s': 2450});
     });
+  });
+
+  test('an attendee change is the viewer\'s own only when their row says so',
+      () {
+    PostgresChangePayload change(PostgresChangeEvent type,
+            {Map<String, dynamic> now = const {},
+            Map<String, dynamic> was = const {}}) =>
+        PostgresChangePayload(
+          schema: 'public',
+          table: 'event_attendees',
+          commitTimestamp: DateTime.utc(2026, 6, 20),
+          eventType: type,
+          newRecord: now,
+          oldRecord: was,
+          errors: null,
+        );
+    const mine = {'user_id': 'me'};
+    const theirs = {'user_id': 'them'};
+    const insert = PostgresChangeEvent.insert;
+    const update = PostgresChangeEvent.update;
+    const delete = PostgresChangeEvent.delete;
+    for (final own in [
+      change(insert, now: mine),
+      change(update, now: mine),
+      change(delete, was: mine),
+    ]) {
+      expect(attendeeChange(own, 'me').part, EventPagePart.ownPlace);
+      expect(attendeeChange(own, 'me').place, isNull);
+      expect(attendeeChange(own, null), EventPageChange.places);
+    }
+    for (final other in [
+      change(insert, now: theirs),
+      change(delete, was: theirs),
+      change(update),
+    ]) {
+      expect(attendeeChange(other, 'me'), EventPageChange.places);
+    }
+  });
+
+  test('an own change says the place it left, or nothing when it cannot say '
+      'all of it', () {
+    const row = {
+      'user_id': 'me',
+      'event_id': 'e1',
+      'instance_start': '2026-06-20T08:00:00+00:00',
+      'status': 'waitlisted',
+      'course_id': 'c1',
+      'attendance': null,
+      'offer_expires_at': '2026-06-19T08:00:00+00:00',
+      'order_id': null,
+      'joined_at': '2026-06-01T08:00:00+00:00',
+    };
+    ViewerPlace? place(Map<String, dynamic> row, {bool deleted = false}) =>
+        attendeeChange(
+          PostgresChangePayload(
+            schema: 'public',
+            table: 'event_attendees',
+            commitTimestamp: DateTime.utc(2026, 6, 20),
+            eventType: deleted
+                ? PostgresChangeEvent.delete
+                : PostgresChangeEvent.update,
+            newRecord: deleted ? const {} : row,
+            oldRecord: deleted ? row : const {},
+            errors: null,
+          ),
+          'me',
+        ).place;
+    expect(place(row), (
+      at: DateTime.utc(2026, 6, 20, 8),
+      status: 'waitlisted',
+      courseId: 'c1',
+      attendance: null,
+      offerExpiresAt: DateTime.utc(2026, 6, 19, 8),
+    ));
+    expect(
+      place(const {
+        'user_id': 'me',
+        'event_id': 'e1',
+        'instance_start': '2026-06-20T08:00:00+00:00',
+      }, deleted: true),
+      (
+        at: DateTime.utc(2026, 6, 20, 8),
+        status: null,
+        courseId: null,
+        attendance: null,
+        offerExpiresAt: null,
+      ),
+    );
+    expect(place({...row, 'order_id': 'o1'}), isNull);
+    expect(place({...row, 'offer_expires_at': 'soon'}), isNull);
+    expect(place({...row, 'instance_start': null}), isNull);
+    expect(place({...row}..remove('attendance')), isNull);
   });
 }

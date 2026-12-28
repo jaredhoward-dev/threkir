@@ -52,8 +52,11 @@ import 'gym_routine_edit_gate.dart';
 import 'run_attestation.dart';
 import 'screens/home_screen.dart';
 import 'screens/onboarding_screen.dart';
-import 'screens/run_screen.dart' show runResumePending, runSessionBusy;
+import 'screens/roadbook_screen.dart' show currentRoadbookRouteId;
+import 'screens/run_screen.dart'
+    show runRecordingActive, runResumePending, runSessionBusy;
 import 'missing_run_pull.dart' show pullChangedRuns;
+import 'sent_maps_store.dart';
 import 'server_refresh.dart';
 import 'settings_cache.dart';
 import 'session_resume_store.dart';
@@ -81,6 +84,7 @@ import 'watch_park_courses.dart' show WatchParkCourses;
 import 'watch_workout_push.dart' show WatchWorkoutBridge;
 import 'widgets/live_run_map.dart' show tileUrlFor;
 import 'widgets/undo_bar.dart';
+import 'watch_sent_routes.dart';
 
 /// Holds the auth-state subscription registered in [main]. Top-level so
 /// a re-entrant main (rare — full hot-restart resets isolate state, but
@@ -394,11 +398,14 @@ void main() async {
   if (hasSupabase && ApiClient.isInitialized) {
     try {
       rememberHealthConsentAnswers(prefs);
+      ApiClient.sentMaps = const SentMapsStore();
       api = ApiClient();
       final sp = await SharedPreferences.getInstance();
       settingsSync = SettingsSyncService(
         preferences: prefs,
         cache: SharedPrefsSettingsCache(sp),
+        profileUnitReader: () async =>
+            (await api?.fetchMyProfile())?.preferredUnit,
       );
       registerActiveSettingsSync(settingsSync);
     } catch (e) {
@@ -422,7 +429,11 @@ void main() async {
   // shared device's next account neither sees nor sync-pushes the prior
   // account's local route library.
   routeStore.currentUserIdProvider = () => api?.userId;
+  store.currentRouteIdProvider = routeStore.currentRouteId;
+  WatchSentRoutes.currentRouteId = routeStore.currentRouteId;
+  currentRoadbookRouteId = routeStore.currentRouteId;
   GymComposeDraftStore.shared.currentUserIdProvider = () => api?.userId;
+  OfflineSyncStore.currentUserIdProvider = () => api?.userId;
 
   // Before recovery and sync, neither of which may touch what is left of a
   // deleted account. Does nothing unless an erasure was cut short.
@@ -447,27 +458,42 @@ void main() async {
       clientStarted: api != null,
       signedIn: api?.userId,
       settings: settingsErasureSteps(api: api, settingsSync: settingsSync),
+      runStore: store,
     );
   }
 
   // Recovery runs AFTER the owner-tag providers are wired, not before:
   // `store.save` only stamps `created_by_user_id` when the provider is
-  // set, and the in-progress file itself is never tagged. Recovering
+  // set, and a checkpoint started signed out names nobody. Recovering
   // first left the run untagged, which `filterRunsForCurrentUser` reads
   // as adoptable — so on a shared device the next account to sign in
   // would push a previous user's crashed run as its own (§67).
   try {
-    final partial = await store.loadInProgress();
-    final evaluation = evaluateInProgressPartial(partial);
+    var partial = await store.loadInProgress();
+    final owner = partial == null ? null : recordingOwner(partial);
+    final ownerErased =
+        partial == null ? store.erasedRecordingLeft : store.isErased(owner);
+    final signedIn = api?.userId;
+    if (!ownerErased &&
+        owner != null &&
+        signedIn != null &&
+        owner != signedIn) {
+      await keepPartialFor(store, partial!, owner);
+      await store.clearInProgress();
+      partial = null;
+    }
+    final evaluation =
+        evaluateInProgressPartial(partial, ownerErased: ownerErased);
     switch (evaluation.outcome) {
       case InProgressOutcome.recovered:
-        await store.save(evaluation.recovered!);
+        await store.saveRecording(evaluation.recovered!, owner: owner);
         recoveredRun = evaluation.recovered;
         await store.clearInProgress();
       case InProgressOutcome.resumable:
         // Keep the in-progress file — the run screen resumes appending to it.
         resumablePartial = evaluation.resumablePartial;
       case InProgressOutcome.discarded:
+      case InProgressOutcome.ownerErased:
         await store.clearInProgress();
       case InProgressOutcome.none:
         break;
@@ -490,6 +516,7 @@ void main() async {
       routeStore: routeStore,
     ),
     waterDays: api == null ? null : WaterDays.of(api),
+    recording: () => runSessionBusy.value,
   );
   syncService.start();
   // An import the app was closed in carries on; a finished one nobody has
@@ -629,6 +656,7 @@ void main() async {
         // 'signin' also bypasses the backoff window — a fresh auth
         // session invalidates any prior auth-rejection backoff that
         // would otherwise stall the drain for up to 30 min.
+        gymStore.onSignIn(apiNonNull);
         syncService.triggerSync('signin').catchError((Object e) {
           debugPrint('Sync on signedIn failed: $e');
         });
@@ -695,6 +723,9 @@ void main() async {
         // clear — wipe their shared on-disk directories via throwaway
         // instances. The crossings store carries bibs and, behind
         // WEIGH_IN_GATE, medical weigh-in fields.
+        // Race plans and the watch's sent-route ids name no account. Before
+        // the re-push below, whose ids are to stay.
+        wipes.add(wipeRouteLeftovers());
         // Re-push the watch's route list. LocalRouteStore hides another
         // account's tagged routes once the provider reports signed-out, but
         // the bridge only pushes on a store MUTATION — and signing out isn't
@@ -710,19 +741,18 @@ void main() async {
           debugPrint('Screen-owned store wipe on signedOut failed: $e');
         }));
         // The run store's rows are owner-tagged and stay (a re-signing-in
-        // account keeps its own history), but the in-progress snapshot is
-        // not tagged and would be adopted by whoever signs in next.
-        wipes.add(wipeInProgressRecording(store));
+        // account keeps its own history); an unfinished run joins them. Left
+        // unsaved, the next start does it, so the sign-out note stays.
+        wipes.add(keepInProgressRecording(store,
+            departing: departingUserId, recording: runRecordingActive.value));
         wipes.add(wipeMapPositions());
         wipes.add(wipeListFilters());
-        // Race plans and the watch's sent-route ids name no account.
-        wipes.add(wipeRouteLeftovers());
         // A finished backup holds the account's whole history and waits in
         // memory to be shared; its screen only drops it while it is open.
         FullBackupJob.instance.clear();
-        // Queued race finisher times are filed under whoever is signed in
-        // when they replay; the departing account's go with it, as on Wear.
-        wipes.add(clearPendingRaceResults());
+        // The departing account's queued race finisher times go with it, as
+        // on Wear. Another account's wait for it, like the runs they are of.
+        wipes.add(clearPendingRaceResults(departing: departingUserId));
         // The device's copy of the parkrun athlete number is the departing
         // runner's; the next account reads only its own, but sign-out is the
         // boundary where none of it should remain.

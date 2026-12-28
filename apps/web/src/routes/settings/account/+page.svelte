@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { charLimit, refuseTooLong } from '#lib/util/char_limit.svelte.ts';
 	import { dropSessionResumeCheckin } from '#lib/social/session_resume_store.ts';
 	import { sessionStore } from '#lib/core/browser_storage.ts';
 	import { settingRowId } from '#lib/settings/settings_search.ts';
@@ -23,6 +24,7 @@
 	import AvatarCropDialog from '#lib/components/AvatarCropDialog.svelte';
 	import { AVATAR_SOURCE_MAX_BYTES } from '#lib/util/avatar_render.ts';
 	import AiDisclosureNotice from '#lib/components/AiDisclosureNotice.svelte';
+	import { currentSession } from '#lib/core/session.ts';
 	import { supabase } from '#lib/core/supabase.ts';
 	import {
 		LINK_REFUSAL_STASH_KEY,
@@ -72,6 +74,8 @@
 		MAX_CYCLE_LENGTH_DAYS,
 	} from '#lib/training/cycle_plan.ts';
 	import { handsFocus, handsFocusOnLeave } from '#lib/util/focus_handoff.ts';
+
+	const HANDLE_MAX = 30;
 
 	let displayName = $state(auth.user?.display_name ?? '');
 	// Public @handle (issue #465). Claimed / edited through the set_my_handle
@@ -452,6 +456,7 @@
 	}
 
 	async function saveHandle() {
+		if (refuseTooLong([handle, HANDLE_MAX])) return;
 		if (!auth.user || handleSaving || !handleChanged || profileLoad !== 'ready') return;
 		handleSaving = true;
 		handleSaved = false;
@@ -509,6 +514,7 @@
 			showToast(m('settingsAccount.parkrunNumberInvalid'), 'error');
 			return;
 		}
+		if (refuseTooLong([displayName, TEXT_LIMITS.displayName], [parkrunNumber, lengthLimit('user_profiles.parkrun_number')])) return;
 		saving = true;
 		saved = false;
 
@@ -789,6 +795,7 @@
 	}
 
 	async function linkProvider(provider: LinkableProvider) {
+		if (linkingProvider !== null) return;
 		linkingProvider = provider;
 		linkRefusal = null;
 		setLinkMarker(provider);
@@ -818,6 +825,7 @@
 	let pendingUnlink = $state<Identity | null>(null);
 
 	function unlinkProvider(identity: Identity) {
+		if (unlinkingProvider !== null) return;
 		if (identities.length <= 1) {
 			identityError = m('settingsAccount.needOneMethod');
 			return;
@@ -830,7 +838,7 @@
 		const identity = pendingUnlink;
 		showUnlinkConfirm = false;
 		pendingUnlink = null;
-		if (!identity) return;
+		if (!identity || unlinkingProvider !== null) return;
 		const label = PROVIDER_LABEL[identity.provider] ?? identity.provider;
 		unlinkingProvider = identity.provider;
 		identityError = null;
@@ -859,10 +867,11 @@
 
 	async function handleSignOutEverywhere() {
 		showSignOutEverywhere = false;
+		if (signingOutEverywhere) return;
 		signingOutEverywhere = true;
 		try {
 			await auth.logoutEverywhere();
-			goto('/login');
+			await goto('/login');
 		} catch (e) {
 			// Fail closed: the local session is still live because the global
 			// revocation didn't land, so keep the user here with an error to
@@ -884,7 +893,7 @@
 			// exists; settled afterwards (by the logout below) it would run
 			// against an account that is already gone.
 			await settleBeforeSessionEnds(undoStore.flush);
-			const { data: { session } } = await supabase.auth.getSession();
+			const session = await currentSession();
 			if (!session) throw new AppError('settingsAccount.notSignedIn', { message: m('settingsAccount.notSignedIn') });
 			const resp = await fetch(
 				`${PUBLIC_SUPABASE_URL}/functions/v1/delete-account`,
@@ -946,8 +955,8 @@
 					<button
 						type="button"
 						class="btn btn-outline btn-sm"
-						onclick={() => avatarFileInput.click()}
-						disabled={avatarBusy}
+						onclick={() => (avatarBusy ? undefined : avatarFileInput.click())}
+						aria-disabled={avatarBusy}
 						data-testid="avatar-change"
 					>
 						{avatarBusy ? m('settingsAccount.avatarUploading') : m('settingsAccount.avatarChange')}
@@ -969,7 +978,7 @@
 			<div class="form-grid">
 				<label id={settingRowId('settingsAccount.displayName')}>
 					<span class="label-text">{m('settingsAccount.displayName')}</span>
-					<input type="text" bind:value={displayName} maxlength={TEXT_LIMITS.displayName} />
+					<input type="text" bind:value={displayName} {@attach charLimit(TEXT_LIMITS.displayName, () => displayName)} />
 				</label>
 				<label id={settingRowId('settingsAccount.handleLabel')}>
 					<span class="label-text">{m('settingsAccount.handleLabel')}</span>
@@ -983,7 +992,7 @@
 							autocomplete="off"
 							autocapitalize="none"
 							spellcheck="false"
-							maxlength="30"
+							{@attach charLimit(HANDLE_MAX, () => handle)}
 							data-testid="handle-input"
 							oninput={() => {
 								handleSaved = false;
@@ -1067,7 +1076,7 @@
 					<input
 						type="text"
 						bind:value={parkrunNumber}
-						maxlength={lengthLimit('user_profiles.parkrun_number')}
+						{@attach charLimit(lengthLimit('user_profiles.parkrun_number'), () => parkrunNumber)}
 						placeholder="A123456"
 						autocomplete="off"
 						spellcheck="false"
@@ -1199,7 +1208,8 @@
 						<button
 							class="btn btn-outline btn-sm"
 							onclick={() => unlinkProvider(id)}
-							disabled={unlinkingProvider === id.provider || identities.length <= 1}
+							disabled={identities.length <= 1}
+							aria-disabled={unlinkingProvider !== null}
 							title={identities.length <= 1
 								? m('settingsAccount.unlinkBlockedTitle')
 								: ''}
@@ -1218,7 +1228,7 @@
 						<button
 							class="btn btn-provider btn-{provider}"
 							onclick={() => linkProvider(provider)}
-							disabled={linkingProvider !== null}
+							aria-disabled={linkingProvider !== null}
 						>
 							{#if provider === 'google'}
 								<svg class="oauth-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
@@ -1418,8 +1428,8 @@
 		<p class="section-desc">{m('settingsAccount.signoutEverywhereDesc')}</p>
 		<button
 			class="btn btn-outline"
-			onclick={() => (showSignOutEverywhere = true)}
-			disabled={signingOutEverywhere}
+			onclick={() => (signingOutEverywhere ? undefined : (showSignOutEverywhere = true))}
+			aria-disabled={signingOutEverywhere}
 			data-testid="signout-everywhere-btn"
 		>
 			<span class="material-symbols" aria-hidden="true">logout</span>
@@ -1595,12 +1605,11 @@
 		border: 1.5px solid var(--color-border);
 		font-weight: 600;
 	}
-	.btn-provider:disabled { opacity: 0.6; cursor: not-allowed; }
 	.btn-google {
 		background: var(--color-surface);
 		color: var(--color-text);
 	}
-	.btn-google:hover:not(:disabled) {
+	.btn-google:hover:not([aria-disabled='true']) {
 		border-color: var(--color-text-secondary);
 		box-shadow: var(--shadow-sm);
 	}
@@ -1609,7 +1618,7 @@
 		border-color: #000;
 		color: #FFF;
 	}
-	.btn-apple:hover:not(:disabled) { background: #1a1a1a; }
+	.btn-apple:hover:not([aria-disabled='true']) { background: #1a1a1a; }
 	.oauth-icon { flex-shrink: 0; display: block; }
 	.provider-icon {
 		display: inline-flex;
@@ -1624,4 +1633,17 @@
 	}
 	.provider-icon[data-provider="apple"] { background: #000; color: #FFF; border-color: #000; }
 	.provider-icon[data-provider="email"] { background: var(--color-primary-light); color: var(--color-primary); border-color: transparent; }
+
+	@media (max-width: 15rem) {
+		.data-row-text {
+			flex-basis: 100%;
+		}
+		.handle-input,
+		.identity-info {
+			flex-basis: 6rem;
+		}
+		.identity-meta {
+			white-space: normal;
+		}
+	}
 </style>

@@ -2,7 +2,6 @@
 	import { formatDistance } from '#lib/core/mock-data.ts';
 	import { formatDuration } from '#lib/format/time.ts';
 	import {
-		fetchActivities,
 		fetchActivitiesWithError,
 		fetchGymExerciseNames,
 		type ActivityRow,
@@ -285,9 +284,9 @@
 		const gen = ++fetchGen;
 		const token = listToken('history');
 		try {
-			const rows = await fetchActivities(200);
-			if (gen === fetchGen) {
-				activityFeed = rows;
+			const read = await fetchActivitiesWithError(200);
+			if (gen === fetchGen && !read.error) {
+				activityFeed = read.activities;
 				loadedToken = token;
 			}
 		} catch (_) {

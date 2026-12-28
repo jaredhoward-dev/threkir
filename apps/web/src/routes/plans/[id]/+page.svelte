@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { componentLifetime } from '#lib/core/component_lifetime.ts';
 	import {
 		isPlanOverlapError,
 		isPlanRestartBeforeTodayError,
@@ -11,7 +12,6 @@
 	import { page } from '$app/state';
 	import {
 		fetchPlan,
-		fetchMyClubs,
 		fetchRuns,
 		fetchDisplayName,
 		fetchPlanStartedFrom,
@@ -92,6 +92,7 @@
 	import CurrentWeekStrip from '#lib/components/CurrentWeekStrip.svelte';
 	import RaceDayPanel from '#lib/components/RaceDayPanel.svelte';
 	import DisclosureSection from '#lib/components/DisclosureSection.svelte';
+	import MyClubsRead from '#lib/components/MyClubsRead.svelte';
 	import {
 		readDisclosureState,
 		writeDisclosureState,
@@ -136,7 +137,7 @@
 	} from '#lib/training/plan_progress.ts';
 	import { planToMarkdown, planToJson, type ExportPlan } from '#lib/training/plan_serialize.ts';
 	import { nextRace, planRaces, raceCountdownDate } from '#lib/training/plan_races.ts';
-	import { planSlug } from '#lib/training/plan_slug.ts';
+	import { safeFileStem } from '#lib/routes/file_name.ts';
 	import { workoutKindLabel, planPhaseLabel, planWeekNote } from '#lib/training/workout_labels.ts';
 	import { planWorkoutAriaLabel, planWorkoutStatusOf } from '#lib/training/plan_workout_view.ts';
 	import { planWorkoutStatusLook } from '#lib/training/plan_workout_status_style.ts';
@@ -151,6 +152,8 @@
 	import type { WeekStart } from '#lib/format/calendar.ts';
 	import type { TrainingPlan, PlanWeek, PlanWorkout, ClubWithMeta } from '#lib/types.ts';
 
+	const lifetime = componentLifetime();
+
 	type PlanName = Pick<TrainingPlan, 'id' | 'name' | 'start_date' | 'end_date'>;
 
 	let id = $derived(page.params.id as string);
@@ -161,7 +164,10 @@
 	let loadError = $state<string | null>(null);
 	let editing = $state<PlanWorkout | null>(null);
 
-	let adminClubs = $state<ClubWithMeta[]>([]);
+	let myClubs = $state<ClubWithMeta[] | null>(null);
+	const adminClubs = $derived(
+		(myClubs ?? []).filter((c) => c.viewer_role === 'owner' || c.viewer_role === 'admin'),
+	);
 	let publishingTo = $state('');
 	let editingPlanMeta = $state(false);
 	let recentRuns = $state<Run[]>([]);
@@ -288,18 +294,18 @@
 		} catch {
 			// Clipboard blocked (insecure context / permission) — fall back
 			// to a download so the export is never a dead end.
-			downloadFile(planToMarkdown(e), `${planSlug(plan?.name)}.md`, 'text/markdown');
+			downloadFile(planToMarkdown(e), `${safeFileStem(plan?.name ?? '', 'plan')}.md`, 'text/markdown');
 		}
 	}
 
 	function downloadMarkdown(): void {
 		const e = buildExport();
-		if (e) downloadFile(planToMarkdown(e), `${planSlug(plan?.name)}.md`, 'text/markdown');
+		if (e) downloadFile(planToMarkdown(e), `${safeFileStem(plan?.name ?? '', 'plan')}.md`, 'text/markdown');
 	}
 
 	function downloadJson(): void {
 		const e = buildExport();
-		if (e) downloadFile(planToJson(e), `${planSlug(plan?.name)}.json`, 'application/json');
+		if (e) downloadFile(planToJson(e), `${safeFileStem(plan?.name ?? '', 'plan')}.json`, 'application/json');
 	}
 
 	// ─── Bulk editor ops (owner-only) ───
@@ -1184,19 +1190,11 @@
 	/// Whose public plan this copy started from (decisions § 2262).
 	let startedFrom = $state<PlanStartedFrom | null>(null);
 
-	// SvelteKit keeps this component mounted across /plans/A → /plans/B, so
-	// onMount's load never runs for B; the effect below loads it instead.
-	let loadedId = $state<string | null>(null);
-	$effect(() => {
-		if (loadedId !== null && id !== loadedId) void load();
-	});
-
 	/// `inPlace` keeps the page up while it reads, so a card that asked for the
 	/// reload keeps the focus its answer put there (decisions § 3413).
 	async function load({ inPlace = false } = {}) {
 		loading = !inPlace;
 		loadError = null;
-		loadedId = id;
 		try {
 			const res = await fetchPlan(id);
 			loadError = res.error ? errorCopy(res.error, m, 'plans/[id]: loadError') : null;
@@ -1360,14 +1358,6 @@
 				/* default Monday */
 			}
 		}
-		// Only owners-of-this-plan see the publish-as-template control,
-		// and only when they have at least one club they admin.
-		if (auth.user?.id && plan?.user_id === auth.user.id) {
-			const clubs = await fetchMyClubs();
-			adminClubs = clubs.filter(
-				(c) => c.viewer_role === 'owner' || c.viewer_role === 'admin'
-			);
-		}
 	});
 
 	let libraryCopyId = $state<string | null>(null);
@@ -1481,7 +1471,7 @@
 			const newId = await restartTrainingPlan(plan.id, restartStart);
 			restartOpen = false;
 			showToast(m('planDetail.restartDone'));
-			await goto(`/plans/${newId}`);
+			if (!lifetime.aborted) await goto(`/plans/${newId}`);
 		} catch (e) {
 			showToast(
 				isPlanRestartRaceAheadError(e)
@@ -2624,6 +2614,11 @@
 				ontoggle={(o) => setDisclosure('share', o)}
 				sectionClass="publish-section"
 			>
+				<MyClubsRead
+					bind:clubs={myClubs}
+					message={m('myClubs.loadFailed')}
+					after="#plan-publish-club"
+				/>
 				{#if adminClubs.length > 0}
 					<div class="publish-row">
 						<label class="publish-label" for="plan-publish-club">{m('planDetail.publishLabel')}</label>
@@ -2636,7 +2631,7 @@
 						<button
 							class="btn btn-outline"
 							type="button"
-							disabled={!publishingTo || publishingBusy}
+							aria-disabled={!publishingTo || publishingBusy}
 							onclick={publishAsTemplate}
 						>
 							{m('planDetail.publish')}
@@ -2661,8 +2656,8 @@
 						<button
 							class="btn btn-outline"
 							type="button"
-							disabled={libraryBusy}
-							onclick={publishToLibrary}
+							aria-disabled={libraryBusy}
+							onclick={handsFocus(publishToLibrary, '[data-testid="plan-unpublish-library"]')}
 						>
 							{m('planDetail.publishLibrary')}
 						</button>
@@ -2715,7 +2710,7 @@
 						type="number"
 						bind:value={shiftDays}
 						step="1"
-						disabled={bulkBusy}
+						readonly={bulkBusy}
 					/>
 					<span class="shift-unit">{m('planDetail.days')}</span>
 					<button

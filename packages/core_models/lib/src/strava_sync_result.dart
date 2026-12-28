@@ -39,6 +39,8 @@
 /// stops the two parsers reading the same malformed body differently.
 library;
 
+import 'dart:math' show min;
+
 import 'import_completeness.dart';
 
 class StravaSyncResult {
@@ -49,6 +51,7 @@ class StravaSyncResult {
     required this.rateLimited,
     required this.complete,
     required this.resumable,
+    this.trashed = 0,
     this.retryAfterS,
     this.tracksOwed = 0,
     this.athleteId,
@@ -56,7 +59,13 @@ class StravaSyncResult {
   });
 
   final int imported;
+
+  /// Already here. Never includes [trashed].
   final int skipped;
+
+  /// In Recently deleted, so not added. 0 from a function that predates the
+  /// count, which leaves such runs in [skipped].
+  final int trashed;
   final int failed;
 
   /// Strava throttled us mid-walk. Implies [complete] is false.
@@ -105,9 +114,12 @@ StravaSyncResult stravaSyncResultFromResponse(Object? data) {
   }
   final error = importResponseText(data['error']);
   final complete = error == null && data['complete'] == true;
+  final skipped = importResponseCount(data['skipped']);
+  final trashed = min(importResponseCount(data['skipped_deleted']), skipped);
   return StravaSyncResult(
     imported: importResponseCount(data['imported']),
-    skipped: importResponseCount(data['skipped']),
+    skipped: skipped - trashed,
+    trashed: trashed,
     failed: importResponseCount(data['failed']),
     rateLimited: data['rate_limited'] == true,
     retryAfterS: data['rate_limited'] == true

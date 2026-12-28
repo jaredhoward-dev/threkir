@@ -1,9 +1,11 @@
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart' hide Route;
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:ui_kit/ui_kit.dart';
 
+import '../char_limit.dart';
 import '../column_limits.dart';
 import '../comeback.dart';
 import '../health_consent.dart' show HealthUseDobState;
@@ -33,7 +35,9 @@ import '../training.dart';
 import '../training_labels.dart';
 import '../training_service.dart';
 import '../widgets/ai_disclosure_notice.dart';
+import '../widgets/char_limit_counter.dart';
 import '../widgets/confirm_discard.dart';
+import '../widgets/error_state.dart';
 import '../widgets/metric_label.dart';
 import '../widgets/plan_import_sheet.dart';
 import '../widgets/plan_overlap_dialog.dart';
@@ -240,7 +244,8 @@ class _PlanNewScreenState extends State<PlanNewScreen> {
   RacePlanPresetResult? _racePreset;
 
   late final SocialService _social = widget.social ?? SocialService();
-  List<_TemplateOption> _templates = const [];
+  final _templates = ValueNotifier<_ClubTemplates>(
+      (options: const [], failed: false));
   bool _cloning = false;
   bool _creatingStarter = false;
   // True while an overlap lookup is in flight. It is a network read, so every
@@ -429,9 +434,7 @@ class _PlanNewScreenState extends State<PlanNewScreen> {
     }
     final description = widget.initialDescription?.trim();
     if (description != null && description.isNotEmpty) {
-      _aiCtrl.text = description.length > kPlanDescriptionMaxChars
-          ? description.substring(0, kPlanDescriptionMaxChars)
-          : description;
+      _aiCtrl.text = clampChars(description, kPlanDescriptionMaxChars);
     }
     _loadAiPlanAvailability();
     widget.training.fetchPlanCalibration().then((c) {
@@ -444,7 +447,19 @@ class _PlanNewScreenState extends State<PlanNewScreen> {
         _calibrationLoaded = true;
       });
     });
-    widget.training.fetchPlanRunHistory().then((h) {
+    _loadRunHistory();
+    _loadTemplates();
+  }
+
+  /// The runs could not be read, so nothing here compares the plan with them.
+  bool _runHistoryFailed = false;
+
+  Future<void> _loadRunHistory() async {
+    if (_runHistoryFailed) setState(() => _runHistoryFailed = false);
+    try {
+      final h = await widget.training
+          .fetchPlanRunHistory()
+          .timeout(kBackendLoadTimeout);
       if (!mounted || h == null) return;
       final nowMs = DateTime.now().millisecondsSinceEpoch;
       setState(() {
@@ -452,8 +467,10 @@ class _PlanNewScreenState extends State<PlanNewScreen> {
         _returning = returningFromBreak(h.runs, nowMs);
         _efforts = h.efforts;
       });
-    });
-    _loadTemplates();
+    } catch (e) {
+      debugPrint('PlanNewScreen: run history read failed: $e');
+      if (mounted) setState(() => _runHistoryFailed = true);
+    }
   }
 
   Future<void> _loadAiPlanAvailability() async {
@@ -472,6 +489,7 @@ class _PlanNewScreenState extends State<PlanNewScreen> {
   }
 
   Future<void> _fillFromDescription() async {
+    if (refuseTooLong(context, [_aiCtrl])) return;
     final text = _aiCtrl.text.trim();
     if (text.isEmpty || _aiBusy) return;
     setState(() {
@@ -574,10 +592,8 @@ class _PlanNewScreenState extends State<PlanNewScreen> {
     if (planName != null &&
         planName.isNotEmpty &&
         (!_nameTouched || _nameCtrl.text.trim().isEmpty)) {
-      final cap = columnLength('training_plans.name');
-      _nameCtrl.text = planName.length > cap
-          ? planName.substring(0, cap)
-          : planName;
+      _nameCtrl.text =
+          clampChars(planName, columnLength('training_plans.name'));
     }
     final raceDate = inputs.raceDate;
     RacePlanRefusal? refusal;
@@ -676,9 +692,7 @@ class _PlanNewScreenState extends State<PlanNewScreen> {
       date: raceDateIso,
       name: raceName == null || raceName.isEmpty
           ? null
-          : raceName.length > cap
-          ? raceName.substring(0, cap)
-          : raceName,
+          : clampChars(raceName, cap),
     );
   }
 
@@ -704,9 +718,7 @@ class _PlanNewScreenState extends State<PlanNewScreen> {
       // The field is capped; a programmatic write bypasses that, so clamp
       // what the listing hands us to the same budget.
       final cap = columnLength('training_plans.name');
-      _nameCtrl.text = raceName.length > cap
-          ? raceName.substring(0, cap)
-          : raceName;
+      _nameCtrl.text = clampChars(raceName, cap);
       return;
     }
     if (widget.initialGoal != null || widget.initialBeginnerWalkRun) {
@@ -719,13 +731,17 @@ class _PlanNewScreenState extends State<PlanNewScreen> {
     }
   }
 
-  /// Best-effort fetch of every plan template the viewer can adopt across
-  /// their clubs (mirrors web `/plans/new`'s onMount). A failure leaves the
-  /// picker hidden — generating from scratch is always available.
+  /// Fetch of every plan template the viewer can adopt across their clubs
+  /// (mirrors web `/plans/new`'s onMount). A failure is said in the picker,
+  /// under whatever did load; generating from scratch is always available.
   Future<void> _loadTemplates() async {
+    if (_templates.value.failed) {
+      _templates.value = (options: _templates.value.options, failed: false);
+    }
+    final options = <_TemplateOption>[];
+    var failed = false;
     try {
       final clubs = await _social.fetchMyClubs().timeout(kBackendLoadTimeout);
-      final options = <_TemplateOption>[];
       for (final ClubView c in clubs) {
         final list = await widget.training
             .fetchClubTemplates(c.row.id)
@@ -734,11 +750,17 @@ class _PlanNewScreenState extends State<PlanNewScreen> {
           options.add(_TemplateOption(t, c.row.name));
         }
       }
-      if (!mounted) return;
-      setState(() => _templates = options);
-    } catch (_) {
-      /* L4 best-effort — leave the picker hidden on any failure. */
+    } catch (e) {
+      debugPrint('PlanNewScreen: club template read failed: $e');
+      failed = true;
     }
+    if (!mounted) return;
+    _templates.value = (
+      options: failed && options.length < _templates.value.options.length
+          ? _templates.value.options
+          : options,
+      failed: failed,
+    );
   }
 
   /// Asks what to do with any active plan the new `[_startDate, endIso]`
@@ -772,8 +794,11 @@ class _PlanNewScreenState extends State<PlanNewScreen> {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (_) =>
-          _ReadyMadePicker(starters: starterPlans, templates: _templates),
+      builder: (_) => _ReadyMadePicker(
+        starters: starterPlans,
+        templates: _templates,
+        onRetry: _loadTemplates,
+      ),
     );
     if (!mounted) return;
     if (picked is StarterPlan) await _createStarter(picked);
@@ -984,6 +1009,7 @@ class _PlanNewScreenState extends State<PlanNewScreen> {
   }
 
   Future<void> _submit() async {
+    if (refuseTooLong(context, [_nameCtrl])) return;
     final name = _nameCtrl.text.trim();
     if (name.isEmpty || _busy || _checkingOverlap || _numbersInvalid) return;
     final preview = _preview();
@@ -1041,6 +1067,7 @@ class _PlanNewScreenState extends State<PlanNewScreen> {
     _weekOverrideCtrl.dispose();
     _aiCtrl.dispose();
     _ultraDistanceCtrl.dispose();
+    _templates.dispose();
     super.dispose();
   }
 
@@ -1188,7 +1215,8 @@ class _PlanNewScreenState extends State<PlanNewScreen> {
                         ? l10n.planNewNameRequired
                         : null,
                   ),
-                  maxLength: columnLength('training_plans.name'),
+                  buildCounter: charLimitCounter(
+                      _nameCtrl, columnLength('training_plans.name')),
                   // Re-evaluate the Create button's enabled state as the
                   // name is typed.
                   onChanged: (_) => setState(() => _nameTouched = true),
@@ -1212,9 +1240,9 @@ class _PlanNewScreenState extends State<PlanNewScreen> {
                           (p.id, _kUltraLabels[p.id]!),
                         (_kUltraOther, l10n.planNewUltraOther),
                       ])
-                        ChoiceChip(
+                        wrappingChoiceChip(
                           key: Key('plan-new-goal-$value'),
-                          label: Text(label),
+                          label: label,
                           selected:
                               (_ultraChoice ?? goalEventDbValue(_goal)) ==
                               value,
@@ -1283,9 +1311,9 @@ class _PlanNewScreenState extends State<PlanNewScreen> {
                   runSpacing: 4,
                   children: [
                     for (final n in _dayOptions)
-                      ChoiceChip(
+                      wrappingChoiceChip(
                         key: Key('plan-new-days-$n'),
-                        label: Text(l10n.planNewDaysOption(n)),
+                        label: l10n.planNewDaysOption(n),
                         selected: _daysPerWeek == n,
                         onSelected: (_) => setState(() => _daysPerWeek = n),
                       ),
@@ -1575,7 +1603,7 @@ class _PlanNewScreenState extends State<PlanNewScreen> {
             enabled: !_aiBusy,
             minLines: 3,
             maxLines: 6,
-            maxLength: kPlanDescriptionMaxChars,
+            buildCounter: charLimitCounter(_aiCtrl, kPlanDescriptionMaxChars),
             keyboardType: TextInputType.multiline,
             textCapitalization: TextCapitalization.sentences,
             decoration: InputDecoration(
@@ -1948,6 +1976,12 @@ class _PlanNewScreenState extends State<PlanNewScreen> {
                 ),
               ],
             ),
+          if (_runHistoryFailed && !isWalkRun)
+            AppErrorState.inline(
+              key: const Key('plan-new-history-error'),
+              message: l10n.eventSubmitRunsLoadError,
+              onRetry: _loadRunHistory,
+            ),
           const SizedBox(height: 12),
           Semantics(
             header: true,
@@ -2253,13 +2287,26 @@ class _PlanNewScreenState extends State<PlanNewScreen> {
 /// it asks of the runner, then the templates the runner's clubs published.
 /// Pops the chosen [StarterPlan] or [_TemplateOption], or null on cancel.
 /// Pure presentation: the parent creates, so a cancel leaves no half-state.
+typedef _ClubTemplates = ({List<_TemplateOption> options, bool failed});
+
 class _ReadyMadePicker extends StatelessWidget {
   final List<StarterPlan> starters;
-  final List<_TemplateOption> templates;
-  const _ReadyMadePicker({required this.starters, required this.templates});
+  final ValueListenable<_ClubTemplates> templates;
+  final VoidCallback onRetry;
+  const _ReadyMadePicker({
+    required this.starters,
+    required this.templates,
+    required this.onRetry,
+  });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: templates,
+    builder: (context, t, _) => _sheet(context, t),
+  );
+
+  Widget _sheet(BuildContext context, _ClubTemplates clubTemplates) {
+    final templates = clubTemplates.options;
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context);
     final muted = theme.textTheme.bodySmall?.copyWith(
@@ -2285,7 +2332,7 @@ class _ReadyMadePicker extends StatelessWidget {
               trailing: const Icon(Icons.chevron_right),
               onTap: () => Navigator.pop(context, p),
             ),
-          if (templates.isNotEmpty) ...[
+          if (templates.isNotEmpty || clubTemplates.failed) ...[
             const SizedBox(height: 8),
             _SectionLabel(l10n.planNewReadyMadeClubs),
             for (final o in templates)
@@ -2296,6 +2343,12 @@ class _ReadyMadePicker extends StatelessWidget {
                 subtitle: Text(o.clubName, style: muted),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => Navigator.pop(context, o),
+              ),
+            if (clubTemplates.failed)
+              AppErrorState.inline(
+                key: const Key('plan-new-templates-error'),
+                message: l10n.clubDetailTemplatesLoadFailed,
+                onRetry: onRetry,
               ),
           ],
         ],

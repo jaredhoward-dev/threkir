@@ -178,6 +178,7 @@
 				// never be said at all.
 				stravaPartial = result.complete ? null : { resumable: result.resumable };
 				stravaTracksOwed = result.tracksOwed;
+				stravaTrashed = result.trashed;
 				stravaJustConnected = true;
 				const counts = { imported: result.imported, skipped: result.skipped };
 				showToast(
@@ -226,6 +227,7 @@
 	}
 
 	async function toggle(item: IntegrationUI) {
+		if (item.loading) return;
 		if (item.connected) {
 			confirmingDisconnect = item.provider;
 			return;
@@ -310,10 +312,16 @@
 	let garminError = $state('');
 	let garminHeartRateDropped = $state(0);
 	let garminTrashed = $state(0);
-	let garminNearDeleted = $state(0);
+	let garminFilledHeartRate = $state(0);
+	let garminMissingHeartRate = $state(0);
 	let garminMaps = $state<MapReport | null>(null);
 	let garminFailures = $state<ImportFailureLog | null>(null);
 	let garminFileInput: HTMLInputElement | null = $state(null);
+
+	function chooseZip(input: HTMLInputElement | null) {
+		if (stravaImport.running || garminProgress !== null) return;
+		input?.click();
+	}
 
 	function garminDone(p: GarminZipProgress): number {
 		return p.imported + p.skipped + p.failed + (p.trashed ?? 0);
@@ -328,7 +336,8 @@
 		garminMaps = null;
 		garminHeartRateDropped = 0;
 		garminTrashed = 0;
-		garminNearDeleted = 0;
+		garminFilledHeartRate = 0;
+		garminMissingHeartRate = 0;
 		garminProgress = { total: 0, imported: 0, skipped: 0, failed: 0, failures: newImportFailureLog(), ...newMapReport(), currentName: m('settingsIntegrations.readingFile') };
 		window.addEventListener('beforeunload', beforeUnloadGuard);
 		try {
@@ -343,10 +352,11 @@
 			);
 			garminHeartRateDropped = result.heartRateDropped ?? 0;
 			garminTrashed = result.trashed ?? 0;
-			garminNearDeleted = result.nearDeleted ?? 0;
 			if (result.filledMaps + result.missingMaps.items.length + result.tooLargeMaps.items.length > 0) {
 				garminMaps = result;
 			}
+			garminFilledHeartRate = result.filledHeartRate ?? 0;
+			garminMissingHeartRate = result.missingHeartRate ?? 0;
 			if (result.hrZonesImported) {
 				showToast(m('settingsIntegrations.garminHrZonesImported'), 'success');
 			}
@@ -376,6 +386,7 @@
 	// Runs a throttled sync imported without their maps. Read from the runs
 	// themselves, so it is still said after a reload, until a sync fetches them.
 	let stravaTracksOwed = $state(0);
+	let stravaTrashed = $state(0);
 	// When a link the runner did not end stopped, until they connect again or
 	// close the notice (decisions § 3397).
 	let stravaEnd = $state<StravaEnd | null>(null);
@@ -390,6 +401,7 @@
 			await refreshIntegrations();
 			stravaPartial = result.complete ? null : { resumable: result.resumable };
 			stravaTracksOwed = result.tracksOwed;
+			stravaTrashed = result.trashed;
 			const counts = { imported: result.imported, skipped: result.skipped };
 			showToast(
 				!result.complete
@@ -461,8 +473,8 @@
 			<button
 				type="button"
 				class="zip-btn"
-				disabled={stravaImport.running || garminProgress !== null}
-				onclick={() => zipFileInput?.click()}
+				aria-disabled={stravaImport.running || garminProgress !== null}
+				onclick={() => chooseZip(zipFileInput)}
 			>
 				{m('settingsIntegrations.chooseStravaZip')}
 			</button>
@@ -612,6 +624,7 @@
 									{m('settingsIntegrations.stravaTracksOwed', { count: stravaTracksOwed })}
 								</p>
 							{/if}
+							<RunsInTrashNote count={stravaTrashed} />
 						{/if}
 					</div>
 					<div class="btn-group">
@@ -642,7 +655,7 @@
 							class="btn"
 							class:btn-disconnect={integration.connected}
 							class:btn-connect={!integration.connected}
-							disabled={integration.loading}
+							aria-disabled={integration.loading}
 							onclick={() => toggle(integration)}
 						>
 							{#if integration.loading}
@@ -685,8 +698,8 @@
 			<button
 				type="button"
 				class="zip-btn"
-				disabled={stravaImport.running || garminProgress !== null}
-				onclick={() => garminFileInput?.click()}
+				aria-disabled={stravaImport.running || garminProgress !== null}
+				onclick={() => chooseZip(garminFileInput)}
 			>
 				{m('settingsIntegrations.chooseGarminExport')}
 			</button>
@@ -704,17 +717,22 @@
 				/>
 			{/if}
 			<RunsInTrashNote count={garminTrashed} />
-			{#if garminNearDeleted > 0}
-				<p role="status" data-testid="garmin-near-deleted">
-					{m('settingsIntegrations.garminNearDeleted', { count: garminNearDeleted })}
-				</p>
-			{/if}
 			{#if garminMaps}
 				<div class="garmin-maps" role="status" data-testid="garmin-import-maps">
 					{#if garminMaps.filledMaps > 0}
 						<p>{m('settingsIntegrations.stravaResultFilledMaps', { count: garminMaps.filledMaps })}</p>
 					{/if}
 					<ImportMapNotes report={garminMaps} testid="garmin-import" />
+				</div>
+			{/if}
+			{#if garminFilledHeartRate + garminMissingHeartRate > 0}
+				<div class="garmin-maps" role="status" data-testid="garmin-import-heart-rate">
+					{#if garminFilledHeartRate > 0}
+						<p>{m('settingsIntegrations.stravaResultFilledHeartRate', { count: garminFilledHeartRate })}</p>
+					{/if}
+					{#if garminMissingHeartRate > 0}
+						<p>{m('settingsIntegrations.stravaResultMissingHeartRate', { count: garminMissingHeartRate })}</p>
+					{/if}
 				</div>
 			{/if}
 			{#if garminError}

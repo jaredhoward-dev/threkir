@@ -41,6 +41,7 @@ void main() {
     final today = DateTime.now();
     await tester.runAsync(() async {
       await f.store.createLocal(
+        mark: f.store.accountMark(),
         startedAt: DateTime(today.year, today.month, today.day, 8),
         itemName: 'Overnight oats with peanut butter, banana and honey',
         mealSlot: 'breakfast',
@@ -55,6 +56,7 @@ void main() {
         cholesterolMg: 85,
       );
       await f.store.createLocal(
+        mark: f.store.accountMark(),
         startedAt: DateTime(today.year, today.month, today.day - 2, 8),
         itemName: 'Toast',
         mealSlot: 'breakfast',
@@ -76,6 +78,7 @@ void main() {
     final today = DateTime.now();
     await tester.runAsync(() async {
       await f.store.createLocal(
+        mark: f.store.accountMark(),
         startedAt: DateTime(today.year, today.month, today.day, 8),
         itemName: 'Oats',
         mealSlot: 'breakfast',
@@ -83,6 +86,7 @@ void main() {
         proteinG: 12,
       );
       await f.store.createLocal(
+        mark: f.store.accountMark(),
         startedAt: DateTime(today.year, today.month, today.day, 9),
         itemName: 'Berries',
         mealSlot: 'breakfast',
@@ -90,6 +94,7 @@ void main() {
       );
       // A lunch item that must NOT appear in the breakfast detail.
       await f.store.createLocal(
+        mark: f.store.accountMark(),
         startedAt: DateTime(today.year, today.month, today.day, 12),
         itemName: 'Sandwich',
         mealSlot: 'lunch',
@@ -164,6 +169,7 @@ void main() {
     final today = DateTime.now();
     await tester.runAsync(() async {
       await f.store.createLocal(
+        mark: f.store.accountMark(),
         startedAt: DateTime(today.year, today.month, today.day, 8),
         itemName: 'Oats',
         mealSlot: 'breakfast',

@@ -213,6 +213,21 @@ void main() {
       expect(store.progressFor('r9').status, OfflinePackStatus.absent);
     });
 
+    test('moving the pack to a new route id keeps its tiles, and the rest is '
+        'fetched there', () async {
+      final move = store.movePack('r9', 'r9-new');
+      proceed.complete();
+      await Future.wait([download, move]);
+
+      expect(Directory('${packs.path}/r9').existsSync(), isFalse);
+      expect(store.progressFor('r9').status, OfflinePackStatus.absent);
+      expect(store.progressFor('r9-new').status, OfflinePackStatus.partial);
+      expect(tilesForRoute(_line).any((t) => tile('r9-new', t).existsSync()),
+          isTrue);
+      await store.downloadPack('r9-new', _line, _url);
+      expect(store.progressFor('r9-new').status, OfflinePackStatus.ready);
+    });
+
     test('saving again straight after removing downloads it all', () async {
       final delete = store.deletePack('r9');
       final again = store.downloadPack('r9', _line, _url);

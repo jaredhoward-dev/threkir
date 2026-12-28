@@ -183,6 +183,7 @@ class LocalFoodStore extends OfflineSyncStore<StoredFood> {
   /// Mint a new UUID and persist a pending-create entry. Returns the
   /// stored shape so the caller can render it immediately.
   Future<StoredFood> createLocal({
+    required AccountMark mark,
     required DateTime startedAt,
     required String itemName,
     String? mealSlot,
@@ -227,7 +228,7 @@ class LocalFoodStore extends OfflineSyncStore<StoredFood> {
       syncState: SyncState.pendingCreate,
       lastModifiedAt: now,
     );
-    await persist(stored);
+    await addRow(stored, mark);
     return stored;
   }
 
@@ -236,10 +237,12 @@ class LocalFoodStore extends OfflineSyncStore<StoredFood> {
   /// sharing was a choice about the old entry, so neither is copied.
   Future<StoredFood> logAgain(
     FoodEntry source, {
+    required AccountMark mark,
     required DateTime startedAt,
     required String mealSlot,
   }) =>
       createLocal(
+        mark: mark,
         startedAt: startedAt,
         itemName: source.itemName,
         mealSlot: mealSlot,
@@ -261,7 +264,8 @@ class LocalFoodStore extends OfflineSyncStore<StoredFood> {
   /// `pendingCreate` if the entry hasn't been pushed yet — the next sync
   /// replays the full insert with the merged values. Decided when this write's
   /// turn comes, so an edit made as the create leaves knows it was sent.
-  Future<void> updateLocal(
+  /// Answers false, with nothing written, when the entry is not here.
+  Future<bool> updateLocal(
     String id, {
     String? itemName,
     String? mealSlot,
@@ -280,7 +284,7 @@ class LocalFoodStore extends OfflineSyncStore<StoredFood> {
     double? cholesterolMg,
     bool? isPublic,
   }) async {
-    await changeRow(id, (existing) {
+    final changed = await changeRow(id, (existing) {
       if (existing == null) return null;
       final now = DateTime.now().toUtc();
       final values = <String, dynamic>{
@@ -344,6 +348,41 @@ class LocalFoodStore extends OfflineSyncStore<StoredFood> {
         lastModifiedAt: now,
       );
     });
+    return changed != null;
+  }
+
+  static const _editable = [
+    'item_name',
+    'meal_slot',
+    ..._clearable,
+    'fiber_g',
+    'sugar_g',
+    'sodium_mg',
+    'saturated_fat_g',
+    'cholesterol_mg',
+    'is_public',
+  ];
+
+  static const _clearable = ['calories', 'protein_g', 'carbs_g', 'fat_g'];
+
+  /// What [left] says otherwise than [sent] is what its push has to send.
+  @override
+  StoredFood laidOverSent(StoredFood left, StoredFood sent) {
+    final changed = {
+      for (final column in _editable)
+        if (left.row[column] != sent.row[column]) column,
+    };
+    return StoredFood(
+      row: left.row,
+      syncState: left.syncState,
+      cleared: {
+        ...left.cleared,
+        for (final column in changed)
+          if (_clearable.contains(column) && left.row[column] == null) column,
+      },
+      edited: {...?left.edited, ...changed},
+      lastModifiedAt: left.lastModifiedAt,
+    );
   }
 
   static bool _editedSinceMade(StoredFood entry) {
@@ -373,11 +412,56 @@ class LocalFoodStore extends OfflineSyncStore<StoredFood> {
   /// the web or Claude, so a window of days would leave an older one out. The
   /// limit is the timeline's own cap: a meal past it cannot show there.
   Future<void> refreshRecent(ApiClient api) async {
-    final fresh = await api.fetchRecentFoodLog(limit: kActivityTimelineLimit);
-    await replaceFromServer(
-      [for (final r in fresh) r.toJson()],
-      fetchLimit: kActivityTimelineLimit,
+    await refreshWith<
+        ({
+          List<Map<String, dynamic>> page,
+          AskedRows<Map<String, dynamic>>? asked,
+        })>(
+      () async {
+        final page = [
+          for (final r
+              in await api.fetchRecentFoodLog(limit: kActivityTimelineLimit))
+            r.toJson(),
+        ];
+        if (page.length < kActivityTimelineLimit) {
+          return (page: page, asked: null);
+        }
+        final inPage = {for (final row in page) row['id']};
+        final start = _startOf(page);
+        return (
+          page: page,
+          asked: await askAbout(
+            [
+              for (final f in rowsById.values)
+                if (f.syncState == SyncState.synced &&
+                    !inPage.contains(f.id) &&
+                    !outsideFetchWindow(f.startedAt, start, null))
+                  f.id,
+            ],
+            (ids) async => [
+              for (final r in await api.fetchFoodLogByIds(ids)) r.toJson(),
+            ],
+          ),
+        );
+      },
+      (fresh) => replaceFromServer(
+        fresh.page,
+        fetchLimit: kActivityTimelineLimit,
+        asked: fresh.asked,
+      ),
     );
+  }
+
+  /// Where a full [page] of the newest entries stops speaking for the rest. A
+  /// saved meal's items share one time, so the page can end partway through
+  /// them: rows at the bound itself may be past the page too.
+  static DateTime? _startOf(List<Map<String, dynamic>> page) {
+    DateTime? oldest;
+    for (final row in page) {
+      final ts = parseServerTimestamp(row['started_at']);
+      if (ts != null && (oldest == null || ts.isBefore(oldest))) oldest = ts;
+    }
+    return oldest?.add(const Duration(microseconds: 1));
   }
 
   /// Replace the in-memory state from a fresh `food_log` fetch. Pending-*
@@ -394,42 +478,54 @@ class LocalFoodStore extends OfflineSyncStore<StoredFood> {
   /// the window, an absent synced row is treated as deleted and pruned. With no
   /// window (both null) this is a full replace: every absent synced row is
   /// pruned, the right behaviour only when the caller fetched the COMPLETE set.
+  ///
+  /// [asked] is what the server said of the rows a full page left out: only one
+  /// it was asked about and no longer has goes (decisions § 3545).
   Future<void> replaceFromServer(
     List<Map<String, dynamic>> serverRows, {
     DateTime? windowStart,
     DateTime? windowEnd,
     int? fetchLimit,
+    AskedRows<Map<String, dynamic>>? asked,
   }) async {
     requireInitialised('replaceFromServer');
+    await takeAnswer(
+        () => _takeRows(serverRows, windowStart, windowEnd, fetchLimit, asked));
+  }
+
+  Future<void> _takeRows(
+    List<Map<String, dynamic>> serverRows,
+    DateTime? windowStart,
+    DateTime? windowEnd,
+    int? fetchLimit,
+    AskedRows<Map<String, dynamic>>? asked,
+  ) async {
     if (windowStart == null &&
         fetchLimit != null &&
         serverRows.length >= fetchLimit) {
-      DateTime? oldest;
-      for (final row in serverRows) {
-        final ts = parseServerTimestamp(row['started_at']);
-        if (ts != null && (oldest == null || ts.isBefore(oldest))) oldest = ts;
-      }
-      // A saved meal's items share one time, so the page can end partway
-      // through them: rows at the bound itself may be past the page too.
-      windowStart = oldest?.add(const Duration(microseconds: 1));
+      windowStart = _startOf(serverRows);
     }
+    // An entry the answer holds is taken from it, whatever day the copy held
+    // here is dated.
+    final inPage = {for (final row in serverRows) row['id']};
     final preserved = <String, StoredFood>{};
     final syncedLocal = <String, StoredFood>{};
     for (final entry in rowsById.entries) {
       if (entry.value.syncState != SyncState.synced) {
         preserved[entry.key] = entry.value;
-      } else if (outsideFetchWindow(
-          entry.value.startedAt, windowStart, windowEnd)) {
+      } else if (!inPage.contains(entry.key) &&
+          (outsideFetchWindow(entry.value.startedAt, windowStart, windowEnd) ||
+              (asked != null && !asked.ids.contains(entry.key)))) {
         preserved[entry.key] = entry.value;
       } else {
         syncedLocal[entry.key] = entry.value;
       }
     }
-    rowsById.clear();
-    for (final row in serverRows) {
+    final next = <String, StoredFood>{};
+    for (final row in [...serverRows, ...?asked?.rows]) {
       final id = row['id'] as String;
       if (preserved.containsKey(id)) {
-        rowsById[id] = preserved.remove(id)!;
+        next[id] = preserved.remove(id)!;
         continue;
       }
       // Newer-wins: keep the local synced copy when its modification clock
@@ -441,19 +537,20 @@ class LocalFoodStore extends OfflineSyncStore<StoredFood> {
       if (local != null &&
           serverTs != null &&
           local.lastModifiedAt.isAfter(serverTs)) {
-        rowsById[id] = local;
+        next[id] = local;
       } else {
         // Build the synced row's clock from the server's last_modified_at
         // (not wall-clock now) so the next refresh's newer-wins compares
         // like-for-like.
-        rowsById[id] = StoredFood(
+        next[id] = StoredFood(
           row: row,
           syncState: SyncState.synced,
           lastModifiedAt: serverTs,
         );
       }
     }
-    rowsById.addAll(preserved);
+    installAnswer(next, preserved,
+        whole: windowStart == null && windowEnd == null);
     await rewriteAll();
     notifyListeners();
   }

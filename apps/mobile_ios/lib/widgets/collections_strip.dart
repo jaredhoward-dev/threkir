@@ -2,6 +2,7 @@ import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart'
     show ParkCollection, ParkCollectionTickRow, ParkCollectionUnitRow;
 import 'package:flutter/material.dart';
+import 'package:ui_kit/ui_kit.dart' show wrappingActionChip;
 
 import '../l10n/gen/app_localizations.dart';
 import '../park_collections.dart';
@@ -90,19 +91,19 @@ class _CollectionsStripState extends State<CollectionsStrip> {
       child: Row(
         children: [
           for (final c in _collections) ...[
-            ActionChip(
+            wrappingActionChip(
               key: Key('collections-strip-${c.slug}'),
-              avatar: const Icon(Icons.park_outlined, size: 18),
-              label: Text(ticks == null
+              leading: const Icon(Icons.park_outlined, size: 18),
+              label: ticks == null
                   ? c.title
-                  : '${c.title} · ${_progress(l10n, c, ticks)}'),
+                  : '${c.title} · ${_progress(l10n, c, ticks)}',
               onPressed: () => _open(c),
             ),
             const SizedBox(width: 8),
           ],
-          ActionChip(
+          wrappingActionChip(
             key: const Key('collections-strip-all'),
-            label: Text(l10n.collectionsAll),
+            label: l10n.collectionsAll,
             onPressed: _openAll,
           ),
         ],

@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import '../motion.dart';
 import '../theme/spacing.dart';
 import 'app_tab_bar.dart';
+import 'app_tab_bar_view.dart';
 import 'pushed_page.dart';
 
 /// A bottom-nav root page (Today, the Fitness hub, Social, You): every one
@@ -188,11 +189,15 @@ class _RootPageState extends State<RootPage> {
       // menu) still made the row narrow its end padding for an icon button
       // that isn't there; the header then keeps the gutter itself.
       emptyActionsInset: AppInsets.gutter - AppSpace.xs,
+      // A hub's tabs show none, one or two buttons. The title is set in the
+      // room two leave on every tab, so it never changes size or wraps
+      // differently, and moves the strip, as the tab does.
+      minReserved: controller == null ? 0 : 2 * kMinInteractiveDimension,
       minRowExtent: kMinInteractiveDimension,
       collapsedExtent: toolbarHeight,
       textDirection: Directionality.of(context),
       onBarShown: _onBarShown,
-      expanded: PageHeader(title: title, padding: padding),
+      expanded: _WholeWordHeader(title: title, padding: padding),
       surface: Material(
         color: barColor,
         elevation: barTheme.scrolledUnderElevation ?? 3,
@@ -237,7 +242,7 @@ class _RootPageState extends State<RootPage> {
             // page, opening on the first tab whatever the controller said.
             child: KeyedSubtree(
               key: const PageStorageKey<String>('root-page-tabs'),
-              child: TabBarView(
+              child: AppTabBarView(
                 controller: controller,
                 children: widget.children,
               ),
@@ -319,6 +324,76 @@ SystemUiOverlayStyle _overlayStyle(ThemeData theme, Color color) {
   );
 }
 
+/// The title row's [PageHeader], set smaller when its longest word would not
+/// fit the line: at 320 dp and twice the text size "Entrenamiento" is 340 dp
+/// wide beside two buttons that leave 204, and broke mid-word. It is never
+/// set under its size at 1.0x, and the row keeps the height the reader's text
+/// size gives it, so the page collapses the same in every language.
+class _WholeWordHeader extends StatelessWidget {
+  const _WholeWordHeader({required this.title, required this.padding});
+
+  final String title;
+  final EdgeInsets padding;
+
+  @override
+  Widget build(BuildContext context) {
+    final header = PageHeader(title: title, padding: padding);
+    var style = DefaultTextStyle.of(context)
+        .style
+        .merge(Theme.of(context).textTheme.headlineSmall);
+    if (MediaQuery.boldTextOf(context)) {
+      style = style.merge(const TextStyle(fontWeight: FontWeight.bold));
+    }
+    final scaler = MediaQuery.textScalerOf(context);
+    final base = style.fontSize ?? 24;
+    final asked = scaler.scale(base) / base;
+    final direction = Directionality.of(context);
+    final locale = Localizations.maybeLocaleOf(context);
+    final words = title.split(RegExp(r'\s+'));
+
+    Size longestWord(double scale) {
+      var width = 0.0;
+      var height = 0.0;
+      for (final word in words) {
+        final painter = TextPainter(
+          text: TextSpan(text: word, style: style),
+          textDirection: direction,
+          textScaler: TextScaler.linear(scale),
+          locale: locale,
+          maxLines: 1,
+        )..layout();
+        width = math.max(width, painter.width);
+        height = math.max(height, painter.height);
+        painter.dispose();
+      }
+      return Size(width, height);
+    }
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final room = constraints.maxWidth - padding.horizontal;
+        final word = longestWord(asked);
+        final fits = asked <= 1 || word.width <= room;
+        var scale = fits ? asked : math.max(1.0, asked * room / word.width);
+        while (!fits && scale > 1 && longestWord(scale).width > room) {
+          scale = math.max(1.0, scale - 0.02);
+        }
+        return ConstrainedBox(
+          constraints: BoxConstraints(
+            minHeight: fits ? 0 : word.height + padding.vertical,
+          ),
+          child: MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              textScaler: fits ? scaler : TextScaler.linear(scale),
+            ),
+            child: header,
+          ),
+        );
+      },
+    );
+  }
+}
+
 enum _Slot { expanded, surface, bar, actions }
 
 /// The root page's header sliver: the title row at rest, shrinking with the
@@ -329,6 +404,7 @@ class _RootHeader extends SlottedMultiChildRenderObjectWidget<_Slot, RenderBox> 
   const _RootHeader({
     required this.padding,
     required this.emptyActionsInset,
+    required this.minReserved,
     required this.minRowExtent,
     required this.collapsedExtent,
     required this.textDirection,
@@ -344,6 +420,9 @@ class _RootHeader extends SlottedMultiChildRenderObjectWidget<_Slot, RenderBox> 
 
   /// What the end of the row keeps clear when the actions lay out zero wide.
   final double emptyActionsInset;
+
+  /// The least width the title row at rest leaves its actions, shown or not.
+  final double minReserved;
 
   /// The title row's least height, an action's, whether or not one shows.
   final double minRowExtent;
@@ -371,6 +450,7 @@ class _RootHeader extends SlottedMultiChildRenderObjectWidget<_Slot, RenderBox> 
       _RenderRootHeader(
         padding: padding,
         emptyActionsInset: emptyActionsInset,
+        minReserved: minReserved,
         minRowExtent: minRowExtent,
         collapsedExtent: collapsedExtent,
         textDirection: textDirection,
@@ -385,6 +465,7 @@ class _RootHeader extends SlottedMultiChildRenderObjectWidget<_Slot, RenderBox> 
     renderObject
       ..padding = padding
       ..emptyActionsInset = emptyActionsInset
+      ..minReserved = minReserved
       ..minRowExtent = minRowExtent
       ..collapsedExtent = collapsedExtent
       ..textDirection = textDirection
@@ -397,12 +478,14 @@ class _RenderRootHeader extends RenderSliver
   _RenderRootHeader({
     required EdgeInsets padding,
     required double emptyActionsInset,
+    required double minReserved,
     required double minRowExtent,
     required double collapsedExtent,
     required TextDirection textDirection,
     required this.onBarShown,
   })  : _padding = padding,
         _emptyActionsInset = emptyActionsInset,
+        _minReserved = minReserved,
         _minRowExtent = minRowExtent,
         _collapsedExtent = collapsedExtent,
         _textDirection = textDirection;
@@ -420,6 +503,14 @@ class _RenderRootHeader extends RenderSliver
   set emptyActionsInset(double value) {
     if (value == _emptyActionsInset) return;
     _emptyActionsInset = value;
+    markNeedsLayout();
+  }
+
+  double get minReserved => _minReserved;
+  double _minReserved;
+  set minReserved(double value) {
+    if (value == _minReserved) return;
+    _minReserved = value;
     markNeedsLayout();
   }
 
@@ -481,7 +572,11 @@ class _RenderRootHeader extends RenderSliver
     final reserved =
         actionsSize.width > 0 ? actionsSize.width : emptyActionsInset;
     final side = math.max(0.0, width - reserved);
-    _expanded.layout(BoxConstraints.tightFor(width: side), parentUsesSize: true);
+    final titleReserved = math.max(reserved, minReserved);
+    _expanded.layout(
+      BoxConstraints.tightFor(width: math.max(0.0, width - titleReserved)),
+      parentUsesSize: true,
+    );
     final heading = math.max(
       0.0,
       _expanded.size.height - padding.top - padding.bottom,
@@ -509,7 +604,10 @@ class _RenderRootHeader extends RenderSliver
     );
 
     final lead = rtl ? reserved : 0.0;
-    _place(_expanded, Offset(lead, (row - heading) / 2 - shrink));
+    _place(
+      _expanded,
+      Offset(rtl ? titleReserved : 0, (row - heading) / 2 - shrink),
+    );
     _place(_surface, Offset.zero);
     _place(_bar, Offset(lead, 0));
     final actionsCentre = math.max(

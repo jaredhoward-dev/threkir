@@ -171,9 +171,13 @@ class SharedRouteImport {
 
   /// Course markers the files carried, over every route.
   final int markerCount;
-  SharedRouteImport.success(this.routes, {this.markerCount = 0})
+
+  /// Routes that were read but could not be saved.
+  final int notSaved;
+  SharedRouteImport.success(this.routes,
+      {this.markerCount = 0, this.notSaved = 0})
       : assert(routes.isNotEmpty);
-  const SharedRouteImport.failure()
+  const SharedRouteImport.failure({this.notSaved = 0})
       : routes = const [],
         markerCount = 0;
   cm.Route? get route => routes.firstOrNull;
@@ -237,16 +241,19 @@ class SharedFileImportService {
     if (files.isEmpty) return;
     final routes = <cm.Route>[];
     var markerCount = 0;
+    var notSaved = 0;
     for (final f in files) {
       final outcome = await importPath(f.path);
       routes.addAll(outcome.routes);
       markerCount += outcome.markerCount;
+      notSaved += outcome.notSaved;
     }
     // Only "nothing imported" is a failure, so one bad file among several
     // does not hide the ones that landed.
     incomingRouteImport.value = routes.isEmpty
-        ? const SharedRouteImport.failure()
-        : SharedRouteImport.success(routes, markerCount: markerCount);
+        ? SharedRouteImport.failure(notSaved: notSaved)
+        : SharedRouteImport.success(routes,
+            markerCount: markerCount, notSaved: notSaved);
     // Clear the plugin's cached intent so the same file isn't re-delivered
     // on the next getInitialMedia / resume.
     _reset();
@@ -257,6 +264,7 @@ class SharedFileImportService {
   /// file, unknown format, no line of two points — collapses to
   /// [SharedRouteImport.failure]; the caller shows one generic banner.
   Future<SharedRouteImport> importPath(String path) async {
+    final account = routeStore.account;
     Uint8List bytes;
     try {
       // BYTES, not text: a KMZ is a zip and `readAsString` throws on one
@@ -271,10 +279,15 @@ class SharedFileImportService {
     try {
       final imported = await parseRouteFile(extension: ext, bytes: bytes);
       if (imported.isEmpty) return const SharedRouteImport.failure();
-      await saveImportedRoutes(routeStore, imported);
+      final saved = (await saveImportedRoutes(routeStore, imported,
+              readFor: account))
+          .saved;
+      final notSaved = imported.length - saved.length;
+      if (saved.isEmpty) return SharedRouteImport.failure(notSaved: notSaved);
       return SharedRouteImport.success(
-        [for (final i in imported) i.route],
-        markerCount: importedMarkerCount(imported),
+        [for (final i in saved) i.route],
+        markerCount: importedMarkerCount(saved),
+        notSaved: notSaved,
       );
     } catch (e) {
       debugPrint('shared-file parse failed: $e');
@@ -299,26 +312,41 @@ int importedMarkerCount(List<ImportedRoute> imported) =>
     imported.fold(0, (n, i) => n + i.markers.length);
 
 /// Save every route in [imported] with its markers. A marker the file left
-/// unnamed takes its kind's name, in the app's language.
-Future<void> saveImportedRoutes(
+/// unnamed takes its kind's name, in the app's language. [readFor] is whoever
+/// was signed in when the file was opened.
+///
+/// One that cannot be saved does not stop the rest: [saved] are the ones that
+/// were, and [error] is what the first of the others failed with.
+Future<({List<ImportedRoute> saved, Object? error})> saveImportedRoutes(
   LocalRouteStore routeStore,
-  List<ImportedRoute> imported,
-) async {
+  List<ImportedRoute> imported, {
+  required String? readFor,
+}) async {
   final l10n = lookupAppLocalizations(
       localeFromTag(activeLocaleTag) ?? defaultLocale);
+  final saved = <ImportedRoute>[];
+  Object? error;
   for (final i in imported) {
-    await routeStore.saveImported(i.route, [
-      for (final m in i.markers)
-        PendingRouteMarker(
-          id: const Uuid().v4(),
-          kind: m.kind,
-          label: m.label.isEmpty ? routeMarkerKindLabel(l10n, m.kind) : m.label,
-          lat: m.lat,
-          lng: m.lng,
-          meta: m.meta,
-        ),
-    ]);
+    try {
+      await routeStore.saveImported(i.route, [
+        for (final m in i.markers)
+          PendingRouteMarker(
+            id: const Uuid().v4(),
+            kind: m.kind,
+            label:
+                m.label.isEmpty ? routeMarkerKindLabel(l10n, m.kind) : m.label,
+            lat: m.lat,
+            lng: m.lng,
+            meta: m.meta,
+          ),
+      ], readFor: readFor);
+      saved.add(i);
+    } catch (e) {
+      debugPrint('route import: a route was not saved: $e');
+      error ??= e;
+    }
   }
+  return (saved: saved, error: error);
 }
 
 /// The routes in a file's [bytes] that have a line to follow, parsed off the

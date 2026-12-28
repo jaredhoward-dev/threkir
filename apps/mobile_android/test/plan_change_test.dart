@@ -2,6 +2,7 @@
 // Mirrors apps/web/src/lib/training/plan_change.test.ts case-for-case.
 import 'package:flutter_test/flutter_test.dart';
 
+import '../lib/plan_app_change.dart';
 import '../lib/plan_change.dart';
 
 const _rows = [
@@ -150,5 +151,85 @@ void main() {
       ('k1', 1, 30000, 27000),
     ]);
     expect(r.unreadable, 2);
+  });
+
+  const raceDay = {
+    'scheduled_date': '2027-11-20',
+    'kind': 'race',
+    'target_distance_m': 5000,
+    'target_duration_seconds': 1400,
+    'race_name': 'Park 5K',
+    'race_priority': 'B',
+    'skipped_at': null,
+  };
+
+  test('a request with no race has no race lines', () {
+    expect(planChangeRaceLines(null), isNull);
+  });
+
+  test('a goal time request reads as one goal change, its paces following', () {
+    final r = planChangeRaceLines({
+      'operation': {'op': 'set_goal_time', 'goal_time_s': 2700},
+      'changes': [
+        {'id': 'w1', 'before': raceDay, 'after': raceDay},
+      ],
+      'goal': {
+        'distance_m': 10000,
+        'recent_5k': false,
+        'before': {'goal_time_seconds': 3000},
+        'after': {'goal_time_seconds': 2700},
+      },
+      'fingerprint': 'x',
+    })!;
+    expect(r.goal!.beforeS, 3000);
+    expect(r.goal!.afterS, 2700);
+    expect(r.goal!.pacesFollow, isTrue);
+    expect(r.lines, isEmpty);
+    expect(r.unreadable, 0);
+  });
+
+  test('a race request reads as the race before and after, or added', () {
+    final changed = planChangeRaceLines({
+      'changes': [
+        {
+          'id': 'w1',
+          'before': raceDay,
+          'after': {...raceDay, 'race_name': 'Harbour 5K', 'race_priority': 'C'},
+        },
+      ],
+      'goal': null,
+    })!;
+    expect(changed.unreadable, 0);
+    expect(changed.lines.single.kind, PlanAppChangeKind.changed);
+    expect(changed.lines.single.after.raceName, 'Harbour 5K');
+    expect(changed.lines.single.after.racePriority, 'C');
+    final added = planChangeRaceLines({
+      'changes': [
+        {'id': 'new:1', 'before': null, 'after': raceDay},
+      ],
+      'goal': null,
+    })!;
+    expect(added.lines.single.kind, PlanAppChangeKind.added);
+  });
+
+  test('a race request this version cannot read counts as unreadable', () {
+    expect(planChangeRaceLines(<String, dynamic>{})!.unreadable, 1);
+    expect(planChangeRaceLines('later')!.unreadable, 1);
+    expect(
+      planChangeRaceLines({
+        'changes': <Object?>[],
+        'goal': {'to': 2700},
+      })!.unreadable,
+      1,
+    );
+    expect(
+      planChangeRaceLines({
+        'changes': [
+          {'id': 'w1', 'before': null, 'after': <String, dynamic>{}},
+        ],
+        'goal': null,
+      })!.unreadable,
+      1,
+    );
   });
 }

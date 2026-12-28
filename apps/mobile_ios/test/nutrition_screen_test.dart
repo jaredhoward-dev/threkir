@@ -165,6 +165,7 @@ Future<void> _eat(
   double? sugarG,
 }) =>
     tester.runAsync(() => store.createLocal(
+          mark: store.accountMark(),
           startedAt: daysAgo == 0 ? DateTime.now() : _noon(daysAgo),
           itemName: name,
           mealSlot: slot,
@@ -1683,13 +1684,13 @@ void _savedFoodTests() {
     await tester.runAsync(() async {
       final meals = LocalMealTemplateStore();
       await meals.init();
-      await meals.createLocal(name: 'Dinner again', items: [
+      await meals.createLocal(mark: meals.accountMark(), name: 'Dinner again', items: [
         StoredMealTemplateItem(itemName: 'Pasta', calories: 600),
         StoredMealTemplateItem(itemName: 'Salad', calories: 80),
       ]);
       final recipes = LocalRecipeStore();
       await recipes.init();
-      await recipes.createLocal(name: 'Big pot', servings: 1, ingredients: [
+      await recipes.createLocal(mark: recipes.accountMark(), name: 'Big pot', servings: 1, ingredients: [
         StoredRecipeIngredient(itemName: 'Beans', quantity: 1, calories: 300),
       ]);
     });
@@ -1832,7 +1833,7 @@ void _savedFoodTests() {
     await tester.runAsync(() async {
       final saved = LocalMealTemplateStore();
       await saved.init();
-      await saved.createLocal(name: 'Race morning', items: const []);
+      await saved.createLocal(mark: saved.accountMark(), name: 'Race morning', items: const []);
     });
     final api = _DiaryApi()..failFood = true;
     await tester.pumpWidget(_app(api, store));

@@ -1,6 +1,6 @@
 <script lang="ts">
-	/// The runs an import left on the account without their map: which can be
-	/// tried again, and which cannot.
+	/// The runs an import left on the account without their map, which can be
+	/// tried again and which cannot, and those given one others can see.
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import type { MessageKey } from '#lib/i18n/messages.ts';
 	import { activeFormatLocale } from '#lib/format/time.ts';
@@ -53,6 +53,11 @@
 	{/if}
 {/snippet}
 
+{#if report.shownMaps > 0}
+	<p data-testid="{testid}-shown-maps">
+		{m('settingsIntegrations.importShownMaps', { count: report.shownMaps })}
+	</p>
+{/if}
 {#if missing > 0}
 	<p class="owed" data-testid="{testid}-missing-maps">
 		{m('settingsIntegrations.stravaResultMissingMaps', { count: missing })}

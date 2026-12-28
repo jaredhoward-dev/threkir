@@ -17,6 +17,14 @@ class _StubFetcher {
   }
 }
 
+/// The place alone; the `lookupPlace` group covers why there is none.
+Future<GeocodedPlace?> foundPlace(
+  String query, {
+  required String apiKey,
+  GeocodingFetcher? fetcher,
+}) async =>
+    (await lookupPlace(query, apiKey: apiKey, fetcher: fetcher)).place;
+
 void main() {
   group('production fetcher', () {
     // The injected-fetcher tests below all bypass _defaultFetcher, so this
@@ -375,9 +383,9 @@ void main() {
     });
   });
 
-  group('geocodePlace', () {
+  group('lookupPlace, the place it answers', () {
     test('returns null when query is too short', () async {
-      final out = await geocodePlace(
+      final out = await foundPlace(
         'a',
         apiKey: 'k',
         fetcher: (_) async => fail('fetcher must not be called'),
@@ -386,7 +394,7 @@ void main() {
     });
 
     test('returns null when apiKey is empty', () async {
-      final out = await geocodePlace(
+      final out = await foundPlace(
         'Virginia',
         apiKey: '',
         fetcher: (_) async => fail('fetcher must not be called'),
@@ -396,7 +404,7 @@ void main() {
 
     test('returns null on no features', () async {
       final stub = _StubFetcher(jsonEncode({'features': []}));
-      final out = await geocodePlace(
+      final out = await foundPlace(
         'Virginia',
         apiKey: 'k',
         fetcher: stub.call,
@@ -416,7 +424,7 @@ void main() {
           },
         ],
       }));
-      final out = await geocodePlace(
+      final out = await foundPlace(
         'Virginia',
         apiKey: 'k',
         fetcher: stub.call,
@@ -446,7 +454,7 @@ void main() {
           },
         ],
       }));
-      final out = await geocodePlace(
+      final out = await foundPlace(
         'A precise address',
         apiKey: 'k',
         fetcher: stub.call,
@@ -462,7 +470,7 @@ void main() {
           {'place_name': 'No center'},
         ],
       }));
-      final out = await geocodePlace(
+      final out = await foundPlace(
         'No center',
         apiKey: 'k',
         fetcher: stub.call,
@@ -472,7 +480,7 @@ void main() {
 
     test('returns null on fetcher error', () async {
       Future<String> bomb(Uri _) async => throw StateError('boom');
-      final out = await geocodePlace(
+      final out = await foundPlace(
         'London',
         apiKey: 'k',
         fetcher: bomb,
@@ -488,7 +496,7 @@ void main() {
       final stub = _StubFetcher(
         '{"features":[{"place_name":"Overflow","center":[1e400,37.0]}]}',
       );
-      final out = await geocodePlace(
+      final out = await foundPlace(
         'Overflow',
         apiKey: 'k',
         fetcher: stub.call,
@@ -505,7 +513,7 @@ void main() {
           },
         ],
       }));
-      final out = await geocodePlace(
+      final out = await foundPlace(
         'Past the pole',
         apiKey: 'k',
         fetcher: stub.call,
@@ -522,7 +530,7 @@ void main() {
           },
         ],
       }));
-      final out = await geocodePlace(
+      final out = await foundPlace(
         'Stringly typed',
         apiKey: 'k',
         fetcher: stub.call,
@@ -545,7 +553,7 @@ void main() {
           },
         ],
       }));
-      final out = await geocodePlace(
+      final out = await foundPlace(
         'Bad corner',
         apiKey: 'k',
         fetcher: stub.call,
@@ -562,14 +570,14 @@ void main() {
         '{"features":[{"place_name":"Overflow bbox",'
         '"center":[-78.0,37.0],"bbox":[1e400,36.5,-75.2,39.4]}]}',
       );
-      final out = await geocodePlace(
+      final out = await foundPlace(
         'Overflow bbox',
         apiKey: 'k',
         fetcher: stub.call,
       );
       expect(out, isNotNull);
       expect(out!.radiusM, closeTo(5000, 1e-9));
-      expect(out.radiusM.isNaN, isFalse);
+      expect(out.radiusM!.isNaN, isFalse);
     });
 
     test('defaults the radius when a bbox corner is out of range', () async {
@@ -582,7 +590,7 @@ void main() {
           },
         ],
       }));
-      final out = await geocodePlace(
+      final out = await foundPlace(
         'Wide bbox',
         apiKey: 'k',
         fetcher: stub.call,
@@ -601,7 +609,7 @@ void main() {
           },
         ],
       }));
-      final out = await geocodePlace(
+      final out = await foundPlace(
         'Falls back',
         apiKey: 'k',
         fetcher: stub.call,

@@ -27,6 +27,7 @@ Future<({LocalGymStore store, Directory dir})> _seed(
     await s.init(overrideDirectory: dir);
     for (final session in sessions) {
       await s.createLocal(
+        mark: s.accountMark(),
         title: session.title,
         startedAt: session.at,
         sets: session.sets,

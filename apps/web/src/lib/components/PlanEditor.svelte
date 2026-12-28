@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { charLimit, refuseTooLong } from '#lib/util/char_limit.svelte.ts';
 	import SectionHeader from '#lib/components/SectionHeader.svelte';
 	import { AI_CONSENT_HREF } from '#lib/core/ai_disclosure.ts';
 	import { activeFormatLocale } from '#lib/format/time.ts';
@@ -80,6 +81,8 @@
 		type PlanRequestInputs,
 	} from '#lib/training/plan_request_client.ts';
 	import { racePlanPreset, type RacePlanRefusal } from '#lib/training/race_plan_preset.ts';
+
+	const AI_REQUEST_MAX = 600;
 
 	// Persona-hunt Round 3 finding Woman #3. Pull the runner's gender
 	// off user_profiles so generatePlan can apply the gender-aware
@@ -506,7 +509,7 @@
 
 	async function fillFromDescription() {
 		const text = aiRequest.trim();
-		if (!text || aiBusy) return;
+		if (!text || aiBusy || refuseTooLong([text, AI_REQUEST_MAX])) return;
 		aiBusy = true;
 		aiError = null;
 		aiApplied = null;
@@ -1021,7 +1024,7 @@
 						class="ai-text"
 						bind:value={aiRequest}
 						rows="3"
-						maxlength="600"
+						{@attach charLimit(AI_REQUEST_MAX, () => aiRequest)}
 						placeholder={t('planEditor.aiPlaceholder')}
 						aria-describedby="plan-ai-hint"
 						readonly={aiBusy}
@@ -1097,7 +1100,7 @@
 						oninput={() => (nameTouched = true)}
 						placeholder={t('planEditor.planNamePlaceholder')}
 						required
-						maxlength={lengthLimit('training_plans.name')}
+						{@attach charLimit(lengthLimit('training_plans.name'), () => name)}
 						aria-describedby="plan-name-hint"
 					/>
 				</label>
@@ -1311,7 +1314,7 @@
 				{#if oncancel}
 					<button type="button" class="btn btn-secondary" onclick={() => oncancel?.()}>{t('planEditor.cancel')}</button>
 				{/if}
-				<button type="submit" class="btn btn-primary" disabled={!name.trim() || !plan || busy}>
+				<button type="submit" class="btn btn-primary" aria-disabled={!name.trim() || !plan || busy}>
 					{busy ? t('planEditor.creating') : t('planEditor.createPlan')}
 				</button>
 			</div>
@@ -1455,7 +1458,7 @@
 													type="text"
 													bind:value={w.workouts[woIdx].notes}
 													placeholder="—"
-													maxlength="200"
+													{@attach charLimit(200, () => w.workouts[woIdx]?.notes)}
 													aria-describedby="week-outline-hint"
 												/>
 											</label>
@@ -1890,5 +1893,20 @@
 	}
 	.muted {
 		color: var(--color-text-tertiary);
+	}
+
+	@media (max-width: 15rem) {
+		.week-row,
+		.pace-row,
+		.actions {
+			display: flex;
+			flex-wrap: wrap;
+		}
+		.week-phase {
+			white-space: normal;
+		}
+		.wo-row {
+			grid-template-columns: minmax(0, 1fr);
+		}
 	}
 </style>

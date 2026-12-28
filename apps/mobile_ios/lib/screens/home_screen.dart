@@ -714,6 +714,8 @@ class _HomeScreenState extends State<HomeScreen>
         await _pushSettings(SettingsDestination.downloadMyData);
       case PushTargetKind.recentlyDeleted:
         await _pushSettings(SettingsDestination.recentlyDeleted);
+      case PushTargetKind.safetyContacts:
+        await _pushSettings(SettingsDestination.safety);
       case PushTargetKind.courseAlert:
         final service = RaceService(api: api);
         ({String? listingId, String? routeId})? alert;
@@ -1075,14 +1077,21 @@ class _HomeScreenState extends State<HomeScreen>
     incomingRouteImport.value = null;
     final l10n = AppLocalizations.of(context);
     if (!result.ok) {
-      showTopBanner(context, l10n.routesImportSharedFailed);
+      showTopBanner(
+          context,
+          result.notSaved > 0
+              ? l10n.routesImportNotSaved(result.notSaved)
+              : l10n.routesImportSharedFailed);
       return;
     }
     final route = result.route!;
     showTopBanner(
         context,
-        l10n.routesImported(
-            result.routes.length, result.markerCount, route.name));
+        [
+          l10n.routesImported(
+              result.routes.length, result.markerCount, route.name),
+          if (result.notSaved > 0) l10n.routesImportNotSaved(result.notSaved),
+        ].join('\n'));
     // Of several, no one is the route that was shared, so none is opened.
     if (result.routes.length > 1) return;
     Navigator.of(context).push(
@@ -1233,6 +1242,8 @@ class _HomeScreenState extends State<HomeScreen>
   /// from that screen's `dispose`, while the tree is locked.
   void _onOrphanedRecording() {
     if (orphanedRecording.value == null) return;
+    // The callback alone asks for no frame, so an idle page would never run it.
+    WidgetsBinding.instance.ensureVisualUpdate();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || orphanedRecording.value == null) return;
       _goToPage(_pageRun);

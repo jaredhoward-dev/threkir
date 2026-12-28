@@ -63,6 +63,18 @@ Future<void> forgetRoadbookPlans({Iterable<String>? routeIds}) async {
   }
 }
 
+/// Keep the plan of route [from] under [to], the id the route now has. A plan
+/// already under [to] was made since and stays.
+Future<void> moveRoadbookPlan(String from, String to) async {
+  final prefs = await SharedPreferences.getInstance();
+  final plan = prefs.getString(roadbookPlanPrefsKey(from));
+  if (plan == null) return;
+  if (!prefs.containsKey(roadbookPlanPrefsKey(to))) {
+    await prefs.setString(roadbookPlanPrefsKey(to), plan);
+  }
+  await prefs.remove(roadbookPlanPrefsKey(from));
+}
+
 /// The three inputs a race schedule cannot be honest without: the goal time it
 /// allocates, the wall-clock start a clock-only cut-off is resolved against,
 /// and the model that distributes the goal across the course.
@@ -87,7 +99,12 @@ class RoadbookPlan {
 /// Read this route's stored plan, or null when there is none to read. Anything
 /// unparseable reads as absent so the caller asks rather than schedules a race
 /// against a corrupted goal.
+/// `LocalRouteStore.currentRouteId`: a crew sheet stays open while a sync gives
+/// its route another id (decisions § 3435).
+String Function(String routeId)? currentRoadbookRouteId;
+
 Future<RoadbookPlan?> loadRoadbookPlan(String routeId) async {
+  routeId = currentRoadbookRouteId?.call(routeId) ?? routeId;
   String? raw;
   try {
     raw = (await SharedPreferences.getInstance())
@@ -116,6 +133,7 @@ Future<RoadbookPlan?> loadRoadbookPlan(String routeId) async {
 }
 
 Future<void> saveRoadbookPlan(String routeId, RoadbookPlan plan) async {
+  routeId = currentRoadbookRouteId?.call(routeId) ?? routeId;
   try {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(
@@ -311,6 +329,14 @@ class _RoadbookScreenState extends State<RoadbookScreen>
     }
   }
 
+  @override
+  void didUpdateWidget(RoadbookScreen old) {
+    super.didUpdateWidget(old);
+    if (old.route.id != widget.route.id && widget.initialMarkers == null) {
+      _load();
+    }
+  }
+
   /// Adopt this route's stored plan, so the sheet opens on the numbers the
   /// runner last set here — the same record the custom-watch push builds its
   /// schedule from.
@@ -375,17 +401,18 @@ class _RoadbookScreenState extends State<RoadbookScreen>
 
   Future<void> _load() async {
     final api = widget.api;
+    final id = widget.route.id;
     List<cm.RouteMarkerRow> markers;
     try {
       markers = api == null
           ? <cm.RouteMarkerRow>[]
-          : await api.fetchRouteMarkers(widget.route.id);
+          : await api.fetchRouteMarkers(id);
     } catch (e) {
       debugPrint('roadbook: fetchRouteMarkers failed: $e');
-      if (mounted) setState(() => _markersFailed = true);
+      if (mounted && id == widget.route.id) setState(() => _markersFailed = true);
       return;
     }
-    if (!mounted) return;
+    if (!mounted || id != widget.route.id) return;
     setState(() {
       _markers = markersForDirection(
           widget.route.copyWith(waypoints: widget.waypoints), markers);

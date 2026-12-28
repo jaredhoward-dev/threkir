@@ -67,6 +67,13 @@ export function gateUrl(gate: string, target: string): string {
 	return `${gate}?return_to=${encodeURIComponent(to)}`;
 }
 
+/// /login for a viewer turned away from `target`, which it hands back after
+/// the sign-in. The landing page and the default landing carry nothing.
+export function signInUrl(target: string): string {
+	if (target === DEFAULT_LANDING || target === '/') return '/login';
+	return `/login?return_to=${encodeURIComponent(target)}`;
+}
+
 /// Where a gate page sends the account once it is passed: its validated
 /// `return_to`, or the default landing. The layout's next gate, if one is
 /// still owed, carries the same target on through `gateUrl`.

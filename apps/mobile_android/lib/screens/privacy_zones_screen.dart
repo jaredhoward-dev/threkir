@@ -4,7 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_map/flutter_map.dart';
-import 'package:geolocator/geolocator.dart';
+import 'package:geolocator/geolocator.dart' show Position;
 import 'package:latlong2/latlong.dart';
 import 'package:ui_kit/ui_kit.dart'
     show MapBarTitle, MapFirstPage, MapRoundButton, ReaderPlaceDot;
@@ -23,6 +23,7 @@ import '../widgets/live_run_map.dart'
         basemapVoidColour,
         currentBasemapIsDark,
         currentTileUrl;
+import '../widgets/locate_problem.dart';
 import '../widgets/map_attribution.dart';
 import '../widgets/top_banner.dart';
 import '../widgets/place_search_panel.dart';
@@ -82,8 +83,7 @@ class _PrivacyZonesScreenState extends State<PrivacyZonesScreen> {
 
   /// Why Locate could not place the reader, shown under the map (never a
   /// toast over it), with Open settings when the refusal is permanent.
-  String? _locateNote;
-  bool _locateOffersSettings = false;
+  LocateProblem? _locateProblem;
   bool _mapReady = false;
   bool _centeredOnce = false;
 
@@ -246,20 +246,14 @@ class _PrivacyZonesScreenState extends State<PrivacyZonesScreen> {
       _centeredOnce = true;
       setState(() {
         _userLatLng = ll;
-        _locateNote = null;
-        _locateOffersSettings = false;
+        _locateProblem = null;
       });
       // Never out: a closer view keeps its zoom, as Explore's locate does.
       _mapController.move(ll, math.max(_mapController.camera.zoom, 15));
     } catch (e) {
       if (!mounted) return;
       final l10n = AppLocalizations.of(context);
-      setState(() {
-        _locateNote = l10n.privacyZonesLocationUnavailable(
-          browseLocateErrorText(l10n, e),
-        );
-        _locateOffersSettings = e is LocationPermanentlyDeniedException;
-      });
+      setState(() => _locateProblem = LocateProblem.from(l10n, e));
     }
   }
 
@@ -563,8 +557,8 @@ class _PrivacyZonesScreenState extends State<PrivacyZonesScreen> {
                       )
                     : Text(l10n.privacyZonesSave),
               ),
-              if (_locateNote case final note?)
-                // Open settings under the note, not beside it: at a large
+              if (_locateProblem case final problem?)
+                // Its button under the note, not beside it: at a large
                 // text size its label alone is wider than a narrow phone.
                 Padding(
                   key: const Key('privacy-zones-locate-note'),
@@ -572,16 +566,12 @@ class _PrivacyZonesScreenState extends State<PrivacyZonesScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text(note, style: theme.textTheme.bodyMedium),
-                      if (_locateOffersSettings)
-                        Align(
-                          alignment: AlignmentDirectional.centerEnd,
-                          child: TextButton(
-                            onPressed: () =>
-                                unawaited(Geolocator.openAppSettings()),
-                            child: Text(l10n.runOpenSettings),
-                          ),
-                        ),
+                      Text(problem.message, style: theme.textTheme.bodyMedium),
+                      Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: LocateProblemButton(
+                            problem: problem, onRetry: _locate),
+                      ),
                     ],
                   ),
                 ),

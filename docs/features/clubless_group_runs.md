@@ -2,6 +2,8 @@
 
 Issue #1623 (split from #1596), decisions § 2982. A runner posts a public recurring group run without creating a club, the way "Add a race" accepts an unverified listing. It is what fills Near you where no club is on Threkir yet. Linking a run to a park course is #1627.
 
+A run deleted or hidden while its page is open keeps its page, on web and phone: the page says it was deleted or can no longer be seen, holds what would write, and Retry or coming back brings it back if it can be read again. Only a read that worked and found no run counts. That includes a blocked runner who has just dropped out, whose place is what kept the run readable ([decisions § 3480](../architecture/decisions.md)).
+
 ## What the runner sees (owner, 2026-12-14: direction A plus a public-place tick)
 
 - **Posting** is one form, "Post a group run", reached from Near you's empty state (beside "Add a race"), the Clubs tab and Explore. Fields: name, weekday, time, how often (every week, every 2 weeks, once), distance or pace (optional), meeting point (a place name plus a pin), and a box the host must tick: "This is a public place, not a home". Post stays disabled until it is ticked. The form says the run shows as Unverified with the host's name, that anyone can report it, and the posting limit. Under the pin, when posting and when the host edits the run later, one line says who can see it: "Anyone can see this meeting point, signed in or not" (`groupRun.meetPublicHint` on web, where the tick box is described by it; `groupRunMeetPublicHint` on the phone, under the pin row, in all seven locales with web's wording).

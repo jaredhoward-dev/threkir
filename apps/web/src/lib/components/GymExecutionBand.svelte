@@ -12,6 +12,7 @@
 	} from '#lib/gym/gym_stopwatch.ts';
 	import { weightInputValue, parseWeight, weightUnitLabel } from '#lib/format/units.svelte.ts';
 	import { m as t } from '#lib/i18n/store.svelte.ts';
+	import { refuseHeldEnter } from '#lib/util/held_enter.ts';
 	import MetricLabel from '#lib/components/MetricLabel.svelte';
 	import ExerciseDemoLink from '#lib/components/ExerciseDemoLink.svelte';
 	import type { DemoLibrary } from '#lib/exercise_demos/match.ts';
@@ -31,6 +32,18 @@
 	}
 
 	let { step, index, total, entered, onComplete, onSkip, onRewind, onAbandon, demoLibrary = null }: Props = $props();
+
+	// The button stays in place for the next set, so the second half of a
+	// double tap would log or skip that one too. Timed, not `detail`: the
+	// click count keeps climbing through sets ticked off quickly on purpose,
+	// and not every phone reports it.
+	const DOUBLE_TAP_MS = 300;
+	let lastPress = -Infinity;
+	function pressOnce(e: MouseEvent, act: () => void) {
+		if (e.timeStamp - lastPress < DOUBLE_TAP_MS) return;
+		lastPress = e.timeStamp;
+		act();
+	}
 	const uid = $props.id();
 
 	let repsStr = $state('');
@@ -304,13 +317,14 @@
 			type="button"
 			class="btn btn-secondary btn-sm"
 			onclick={onRewind}
+			onkeydown={refuseHeldEnter}
 			disabled={index === 0}
 			data-testid="gym-rewind"
 		>
 			<span class="material-symbols" aria-hidden="true">arrow_back</span>
 			{t('gym.session.rewind')}
 		</button>
-		<button type="button" class="btn btn-secondary btn-sm" onclick={onSkip} data-testid="gym-step-skip">
+		<button type="button" class="btn btn-secondary btn-sm" onclick={(e) => pressOnce(e, onSkip)} onkeydown={refuseHeldEnter} data-testid="gym-step-skip">
 			{t('gym.session.skipSet')}
 		</button>
 		<button type="button" class="btn btn-danger btn-sm" onclick={onAbandon} data-testid="gym-session-discard">
@@ -319,7 +333,8 @@
 		<button
 			type="button"
 			class="btn btn-primary btn-sm complete"
-			onclick={() => onComplete(currentEntered())}
+			onclick={(e) => pressOnce(e, () => onComplete(currentEntered()))}
+			onkeydown={refuseHeldEnter}
 			data-testid="gym-step-complete"
 		>
 			<span class="material-symbols" aria-hidden="true">check</span>

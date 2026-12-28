@@ -4,11 +4,16 @@
 	import { exerciseDemoLibrary } from '#lib/exercise_demos/use_library.svelte.ts';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import OrganiserDisputeAction from '#lib/components/OrganiserDisputeAction.svelte';
+	import { auth } from '#lib/stores/auth.svelte.ts';
+	import type { ClubWithMeta } from '#lib/types.ts';
+	import MyClubsRead from '#lib/components/MyClubsRead.svelte';
+	import { organiserClubsOf } from '#lib/integrations/race_course_access.ts';
 	import ActionMenu from '#lib/components/ActionMenu.svelte';
 	import { organiserDisputeMenuItems } from '#lib/social/organiser_dispute.ts';
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
+	import { componentLifetime } from '#lib/core/component_lifetime.ts';
 	import {
 		fetchGymRoutineDetail,
 		fetchPublicGymRoutineLibrary,
@@ -20,6 +25,8 @@
 	import { m as t } from '#lib/i18n/store.svelte.ts';
 	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
+
+	const lifetime = componentLifetime();
 
 	const routineId = $derived(page.params.id ?? '');
 
@@ -34,6 +41,8 @@
 	let adopting = $state(false);
 	let dispute = $state<ReturnType<typeof OrganiserDisputeAction> | null>(null);
 	let disputeAvailable = $state(false);
+	let myClubs = $state<ClubWithMeta[] | null>(null);
+	const organiserClubs = $derived(organiserClubsOf(myClubs ?? []));
 	const pageActions = $derived(organiserDisputeMenuItems(disputeAvailable, t, () => dispute?.open()));
 
 	async function load() {
@@ -75,7 +84,7 @@
 		try {
 			const newId = await cloneGymRoutineTemplate(detail.routine.id);
 			showToast(t('gymLibrary.adoptSuccess'));
-			goto(`/gym/routines/${newId}`);
+			if (!lifetime.aborted) await goto(`/gym/routines/${newId}`);
 		} catch (e) {
 			console.error('adopt public gym routine failed', e);
 			showToast(t('gymLibrary.adoptFailed'), 'error');
@@ -164,7 +173,7 @@
 			<button
 				class="btn btn-primary"
 				type="button"
-				disabled={adopting}
+				aria-disabled={adopting}
 				onclick={adopt}
 				data-testid="gym-library-adopt"
 			>
@@ -179,8 +188,11 @@
 				targetLabel={detail.routine.title}
 				targetClubId={detail.routine.club_id ?? null}
 				ownerId={detail.routine.author_id ?? null}
+				{organiserClubs}
 			/>
 		</section>
+
+		<MyClubsRead bind:clubs={myClubs} wanted={auth.loggedIn && auth.user?.id !== detail.routine.author_id} />
 
 		<section class="exercises">
 			<h2>{t('gymLibrary.previewExercises')}</h2>

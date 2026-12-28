@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:io' show SocketException;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -10,6 +13,9 @@ class _FakeSocial extends SocialService {
   final FundraiserView fundraiser;
   final FundraiserTotalsView totals;
   final List<DonationFeedEntry> feed;
+  Object? loadError;
+  bool totalsFail = false;
+  bool feedFails = false;
 
   _FakeSocial({
     required this.fundraiser,
@@ -22,18 +28,22 @@ class _FakeSocial extends SocialService {
 
   @override
   Future<FundraiserView?> fetchFundraiserForRun(String runId) async =>
-      fundraiser;
+      loadError != null ? throw loadError! : fundraiser;
+
+  @override
+  Future<FundraiserView?> fetchFundraiserForEvent(String eventId) async =>
+      loadError != null ? throw loadError! : fundraiser;
 
   @override
   Future<FundraiserTotalsView?> fetchFundraiserTotals(String id) async =>
-      totals;
+      totalsFail ? throw Exception('refused') : totals;
 
   @override
   Future<List<DonationFeedEntry>> fetchFundraiserFeed(
     String id, {
     int limit = 50,
   }) async =>
-      feed;
+      feedFails ? throw Exception('refused') : feed;
 }
 
 FundraiserView _fundraiser(
@@ -63,6 +73,7 @@ Future<void> _pump(
   WidgetTester tester, {
   required _FakeSocial social,
   double width = 320,
+  bool event = false,
 }) async {
   await tester.pumpWidget(
     MaterialApp(
@@ -73,7 +84,11 @@ Future<void> _pump(
           child: SizedBox(
             width: width,
             child: SingleChildScrollView(
-              child: FundraiserSection(social: social, runId: 'r1'),
+              child: FundraiserSection(
+                social: social,
+                runId: event ? null : 'r1',
+                eventId: event ? 'e1' : null,
+              ),
             ),
           ),
         ),
@@ -169,6 +184,70 @@ void main() {
       await _pump(tester, social: social);
       expect(find.textContaining('50000 JPY'), findsWidgets);
       expect(find.textContaining('500.00'), findsNothing);
+    });
+  });
+
+  group('a read that failed (decisions § 3452)', () {
+    _FakeSocial social() => _FakeSocial(
+          fundraiser: _fundraiser(),
+          totals: const FundraiserTotalsView(
+            raisedCents: 50000,
+            donorCount: 3,
+            goalCents: 100000,
+            currency: 'usd',
+          ),
+          feed: [_entry(displayName: 'Alice', message: 'Go go go')],
+        );
+    final error = find.byKey(const Key('fundraiser-error'));
+
+    testWidgets('an event says so, and Retry brings the fundraiser',
+        (tester) async {
+      final s = social()..loadError = const SocketException('offline');
+      await _pump(tester, social: s, event: true);
+      expect(error, findsOneWidget);
+
+      s.loadError = null;
+      await tester.tap(find.text('Retry'));
+      for (var i = 0; i < 4; i++) {
+        await tester.pump();
+      }
+      expect(error, findsNothing);
+      expect(find.text('Charity run'), findsOneWidget);
+    });
+
+    testWidgets('a run says so when the server failed, and stays quiet with no '
+        'connection', (tester) async {
+      await _pump(tester, social: social()..loadError = Exception('refused'));
+      expect(error, findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+      await _pump(tester,
+          social: social()..loadError = const SocketException('offline'));
+      expect(error, findsNothing);
+    });
+
+    testWidgets('a run whose server never answers stays quiet, an event does '
+        'not', (tester) async {
+      final late = TimeoutException('no answer', const Duration(seconds: 15));
+      await _pump(tester, social: social()..loadError = late);
+      expect(error, findsNothing);
+      await tester.pumpWidget(const SizedBox());
+      await _pump(tester, social: social()..loadError = late, event: true);
+      expect(error, findsOneWidget);
+    });
+
+    testWidgets('an unread total is never nothing raised, nor an unread list '
+        'nobody', (tester) async {
+      final s = social()
+        ..totalsFail = true
+        ..feedFails = true;
+      await _pump(tester, social: s);
+      await tester.pump();
+      expect(find.text('Charity run'), findsOneWidget);
+      expect(find.textContaining(r'$0'), findsNothing);
+      expect(find.text('0 supporters'), findsNothing);
+      expect(find.byKey(const Key('fundraiser-totals-error')), findsOneWidget);
+      expect(find.byKey(const Key('fundraiser-feed-error')), findsOneWidget);
+      expect(find.text('Donate on web'), findsOneWidget);
     });
   });
 }

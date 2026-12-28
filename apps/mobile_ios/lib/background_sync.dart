@@ -15,6 +15,7 @@ import 'local_route_store.dart';
 import 'local_run_store.dart';
 import 'preferences.dart';
 import 'push_token_debt.dart';
+import 'sent_maps_store.dart';
 import 'server_route_reconcile.dart';
 import 'sync_service.dart'
     show
@@ -38,7 +39,8 @@ void callbackDispatcher() {
       // Before the session is looked at: it is owed by one that has ended.
       if (await PushTokenDebt.owed()) {
         await initFirebaseForPush();
-        await PushTokenDebt.settle(FirebasePushMessaging().deleteToken);
+        await PushTokenDebt.settleInBackground(
+            FirebasePushMessaging().deleteToken);
       }
       await dotenv.load(fileName: '.env.development');
 
@@ -57,6 +59,7 @@ void callbackDispatcher() {
       if (erasures.any) return true;
 
       await ApiClient.initialize(url: supabaseUrl, anonKey: anonKey);
+      ApiClient.sentMaps = const SentMapsStore();
       final api = ApiClient();
       if (api.userId == null) return true;
 
@@ -185,6 +188,7 @@ Future<void> runBackgroundSyncCycle(
       await store.yieldToStored(stored,
           owner: userId,
           holdsMore: outcome.holdsMore,
+          addsHeartRate: outcome.addsHeartRate,
           inTrash: outcome.inTrash,
           readStored: api.getRunsByIds);
       store.noteLeftOut(unsynced, outcome.inTrash, owner: userId);

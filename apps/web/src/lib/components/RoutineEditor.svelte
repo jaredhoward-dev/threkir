@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { charLimit, refuseTooLong } from '#lib/util/char_limit.svelte.ts';
 	import { tick, untrack } from 'svelte';
 	import {
 		createGymRoutine,
@@ -32,6 +33,10 @@
 	import type { GymExerciseModality, GymProgressionScheme, GymSetType } from '#lib/types.ts';
 	import { trackDirty } from '#lib/core/form_dirty.ts';
 	import UnsavedChangesGuard from './UnsavedChangesGuard.svelte';
+
+	const ROUTINE_TITLE_MAX = 120;
+	const ROUTINE_NOTES_MAX = 1000;
+	const EXERCISE_NAME_MAX = 120;
 
 	interface Props {
 		/// The saved routine to edit; absent, the form creates one. Only its author
@@ -192,6 +197,7 @@
 	}
 
 	async function save() {
+		if (refuseTooLong([title, ROUTINE_TITLE_MAX], [notes, ROUTINE_NOTES_MAX], ...exercises.map((x): [string, number] => [x.name, EXERCISE_NAME_MAX]))) return;
 		if (saving) return;
 		if (title.trim() === '') {
 			error = t('gym.routine.editor.needTitle');
@@ -276,7 +282,7 @@
 					class="text-input"
 					type="text"
 					bind:value={title}
-					maxlength="120"
+					{@attach charLimit(ROUTINE_TITLE_MAX, () => title)}
 					placeholder={t('gym.routine.editor.titlePlaceholder')}
 					data-testid="routine-title"
 					aria-describedby="{uid}-title-hint"
@@ -297,7 +303,7 @@
 							class="text-input"
 							type="text"
 							list="routine-exercise-names"
-							maxlength="120"
+							{@attach charLimit(EXERCISE_NAME_MAX, () => exercises[ei]?.name)}
 							bind:value={exercises[ei].name}
 							placeholder={t('gym.editor.exercisePlaceholder')}
 							data-testid="routine-exercise-name"
@@ -647,7 +653,7 @@
 			<textarea
 				class="text-input"
 				rows="2"
-				maxlength="1000"
+				{@attach charLimit(ROUTINE_NOTES_MAX, () => notes)}
 				bind:value={notes}
 				data-testid="routine-notes"
 			></textarea>
@@ -904,5 +910,14 @@
 	.form-error {
 		color: var(--color-danger-text);
 		margin: 0;
+	}
+
+	@media (max-width: 15rem) {
+		.exercise-head {
+			flex-wrap: wrap;
+		}
+		.exercise-head input[type='text'] {
+			flex-basis: 100%;
+		}
 	}
 </style>

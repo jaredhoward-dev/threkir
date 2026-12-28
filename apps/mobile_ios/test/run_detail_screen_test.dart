@@ -13,6 +13,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:share_plus_platform_interface/share_plus_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show StorageException;
+import '../lib/column_limits.dart' show columnLength;
 import '../lib/detail_map_height.dart';
 import '../lib/local_route_store.dart';
 import '../lib/local_run_store.dart';
@@ -142,6 +143,23 @@ class _ThrowingRouteStore extends LocalRouteStore {
   @override
   Future<void> save(Route route, {bool markSynced = false}) async =>
       throw Exception('boom');
+}
+
+/// Keeps the made route and whose it was said to be, with no disk.
+class _MadeRouteStore extends LocalRouteStore {
+  final List<(Route, String?)> made = [];
+
+  final Set<String> erased = {};
+
+  @override
+  bool isErased(String? owner) => erased.contains(owner);
+
+  @override
+  Future<bool> saveMade(Route route, {required String? owner}) async {
+    if (isErased(owner)) return false;
+    made.add((route, owner));
+    return true;
+  }
 }
 
 /// Signed-in fake whose `makeRunPublic` blocks on a completer the test
@@ -398,9 +416,10 @@ class _DeleteFailApi extends ApiClient {
 class _DeleteGatedApi extends ApiClient {
   final gate = Completer<void>();
   int calls = 0;
+  String? user = 'user-1';
 
   @override
-  String? get userId => 'user-1';
+  String? get userId => user;
 
   @override
   Future<RunMatchInfo?> fetchRunMatchedTrack(String runId) async => null;
@@ -1615,6 +1634,108 @@ void main() {
 
     });
 
+    testWidgets('a route name past the limit is refused and kept',
+        (tester) async {
+      final store = _MadeRouteStore();
+      await _pump(tester, _run(title: 'Morning Tempo', withTrack: true),
+          routeStore: store);
+      await tester.tap(find.byTooltip('More'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.text('Save as route').last);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      final max = columnLength('routes.name');
+      final long = 'r' * (max + 1);
+      final name = find.descendant(
+          of: find.byType(AlertDialog), matching: find.byType(TextField));
+      await tester.enterText(name, long);
+      await tester.pump();
+      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(store.made, isEmpty);
+      expect(tester.widget<TextField>(name).controller!.text, long);
+      expect(
+          find.text('Too long: ${max + 1}/$max. '
+              'Shorten the text to continue.'),
+          findsOneWidget);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pump(const Duration(milliseconds: 300));
+    });
+
+    testWidgets('a route made of a run is the account\'s that opened the run, '
+        'whoever saves it (decisions § 3490)', (tester) async {
+      String? user = 'a';
+      final store = _MadeRouteStore()..currentUserIdProvider = () => user;
+      await _pump(tester, _run(title: 'Morning Tempo', withTrack: true),
+          routeStore: store);
+
+      Future<void> saveAsRoute({String? as}) async {
+        await tester.tap(find.byTooltip('More'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.tap(find.text('Save as route').last);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        user = as;
+        await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+      }
+
+      await saveAsRoute(as: 'b');
+      final (route, owner) = store.made.single;
+      expect(owner, 'a');
+      expect(route.userId, 'a');
+      expect(
+          find.text(
+              'Route saved. Sign in to the account that made it to see it.'),
+          findsOneWidget);
+      await tester.pump(const Duration(seconds: 10));
+
+      await saveAsRoute(as: 'a');
+      expect(store.made.last.$2, 'a');
+      expect(find.textContaining('Saved "Morning Tempo"'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 10));
+    });
+
+    testWidgets('a route made of a run is not kept once the account that '
+        'opened the run is deleted (decisions § 3501)', (tester) async {
+      const notKept =
+          'Route not saved. The account that made it has been deleted.';
+      String? user = 'a';
+      final store = _MadeRouteStore()..currentUserIdProvider = () => user;
+      await _pump(tester, _run(title: 'Morning Tempo', withTrack: true),
+          routeStore: store);
+
+      Future<void> pickSaveAsRoute() async {
+        await tester.tap(find.byTooltip('More'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.tap(find.text('Save as route').last);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+      }
+
+      await pickSaveAsRoute();
+      store.erased.add('a');
+      user = 'b';
+      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(store.made, isEmpty);
+      expect(find.text(notKept), findsOneWidget);
+      await tester.pump(const Duration(seconds: 10));
+
+      await pickSaveAsRoute();
+      expect(find.widgetWithText(FilledButton, 'Save'), findsNothing,
+          reason: 'no name is asked for');
+      expect(find.text(notKept), findsOneWidget);
+      expect(store.made, isEmpty);
+      await tester.pump(const Duration(seconds: 10));
+    });
+
     // a11y: the h/m/s duration subfields in the edit dialog had no
     // field-level label — only the shared "Duration" Text above the row.
     // The Semantics wrap gives each edit box an accessible name
@@ -2521,6 +2642,33 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
       return runStore;
     }
+
+    // decisions § 3524
+    testWidgets('Delete confirmed after the account changed deletes nothing '
+        'and says so', (tester) async {
+      final run = _run();
+      final api = _DeleteGatedApi();
+      final store = await pumpForDelete(tester, run, apiClient: api);
+      await tester.runAsync(() async {
+        await tester.tap(find.byTooltip('More'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.tap(find.text('Delete run'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        api.user = 'user-2';
+        await tester.tap(find.widgetWithText(TextButton, 'Delete'));
+        await pumpEventQueue();
+      });
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(find.text('You were signed out, so nothing was deleted.'),
+          findsOneWidget);
+      expect(api.calls, 0);
+      expect(store.hasRun(run.id), isTrue);
+      await tester.pump(const Duration(seconds: 7));
+    });
 
     testWidgets('Delete, leave, Keep: the first request does not take the run',
         (tester) async {

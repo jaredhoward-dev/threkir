@@ -84,3 +84,71 @@ test.describe('/clubs/[slug]/events/[id] — session-plan read failure', () => {
 		await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
 	});
 });
+
+/**
+ * An event deleted or hidden while its page is open (decisions § 3480). The
+ * page keeps what it shows and what was typed, and holds its writes. Only a
+ * read that worked and found no row says so.
+ */
+test.describe('/clubs/[slug]/events/[id] — the event goes while its page is open', () => {
+	test.use({ storageState: USER_A.storageStatePath });
+
+	let eventId: string | null = null;
+	test.afterEach(async () => {
+		if (eventId) await deleteEvent(eventId).catch(() => {});
+		eventId = null;
+	});
+
+	test('the page stays with its writes off, and a check that fails says nothing', async ({
+		page,
+		mockRoute,
+	}) => {
+		const title = `e2e-event-gone ${Date.now()}`;
+		eventId = await insertEvent({ club_id: SYDNEY_RUN_CLUB_ID, author_id: USER_A.id, title });
+		let answer: 'real' | 'fails' | 'none' = 'real';
+		let checks = 0;
+		await mockRoute(
+			page,
+			(url) => url.pathname.endsWith('/rest/v1/events') && url.searchParams.get('id') === `eq.${eventId}`,
+			async (route) => {
+				if (answer === 'real') return route.continue();
+				checks++;
+				if (answer === 'fails') return route.fulfill({ status: 400, contentType: 'application/json', body: '{"message":"boom"}' });
+				await route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
+			},
+		);
+		await page.goto(`/clubs/richmond-run-club/events/${eventId}`);
+		const heading = page.getByRole('heading', { level: 1, name: title });
+		await expect(heading).toBeVisible({ timeout: 15_000 });
+		await expect(page.locator('.page.realtime-ready')).toBeVisible({ timeout: 15_000 });
+		const draft = page.locator('.post-form textarea');
+		await draft.fill('meet at the gate');
+		const comeBack = () => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+
+		answer = 'fails';
+		await comeBack();
+		await expect.poll(() => checks).toBeGreaterThan(0);
+		await expect(page.getByTestId('event-gone')).toHaveCount(0);
+
+		answer = 'none';
+		await comeBack();
+		await expect(page.getByTestId('event-gone')).toBeVisible();
+		await expect(heading).toBeVisible();
+		await expect(draft).toHaveValue('meet at the gate');
+		await expect(page.locator('.rsvp-going')).toHaveAttribute('aria-disabled', 'true');
+		let writes = 0;
+		page.on('request', (r) => {
+			if (r.method() !== 'GET' && r.url().includes('/rest/v1/event_attendees')) writes++;
+		});
+		await page.locator('.rsvp-going').click({ force: true });
+		await page.getByTestId('edit-event').click({ force: true });
+		await expect(page.getByRole('dialog')).toHaveCount(0);
+		expect(writes).toBe(0);
+
+		answer = 'real';
+		await page.getByTestId('event-gone-retry').click();
+		await expect(page.getByTestId('event-gone')).toHaveCount(0);
+		await expect(draft).toHaveValue('meet at the gate');
+		await expect(page.locator('.rsvp-going')).toHaveAttribute('aria-disabled', 'false');
+	});
+});

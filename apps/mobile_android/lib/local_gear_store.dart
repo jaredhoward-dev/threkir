@@ -107,10 +107,17 @@ class LocalGearStore extends OfflineSyncStore<StoredGear> {
       .map((g) => g.row)
       .toList();
 
+  /// The live row [id], or null when it is not here or is being deleted.
+  StoredGear? byId(String id) {
+    final row = rowsById[id];
+    return row == null || row.isTombstone ? null : row;
+  }
+
   /// Mint a new UUID and persist a pending-create row. The local id
   /// becomes the server id once `syncWithServer` succeeds. Returns the
   /// stored shape so the caller can render it immediately.
   Future<StoredGear> createLocal({
+    required AccountMark mark,
     required String kind,
     required String name,
     String? brand,
@@ -142,24 +149,39 @@ class LocalGearStore extends OfflineSyncStore<StoredGear> {
       syncState: SyncState.pendingCreate,
       lastModifiedAt: now,
     );
-    await persist(stored);
+    await addRow(stored, mark);
     return stored;
   }
 
   /// Patch an existing row. Preserves `pendingCreate` if the row hasn't
   /// been pushed yet — the next sync replays the full insert with the
-  /// merged values.
-  Future<void> updateLocal(String id, Map<String, dynamic> changes) async {
-    final existing = rowsById[id];
-    if (existing == null) return;
-    final next = Map<String, dynamic>.from(existing.row)..addAll(changes);
-    final stored = StoredGear(
-      row: next,
-      syncState: existing.syncState == SyncState.pendingCreate
-          ? SyncState.pendingCreate
-          : SyncState.pendingUpdate,
-    );
-    await persist(stored);
+  /// merged values. Answers false, with nothing written, when the row is not
+  /// here.
+  ///
+  /// A form passes the [mark] it was opened under and the row as it was then,
+  /// [opened]: once that account is signed in again, a row the sign-out took
+  /// is put back with the edit in it. Throws while any other account, or none,
+  /// is signed in.
+  Future<bool> updateLocal(
+    String id,
+    Map<String, dynamic> changes, {
+    AccountMark? mark,
+    StoredGear? opened,
+  }) async {
+    final changed = await changeRow(id, (existing) {
+      if (mark != null) requireMark(mark);
+      // Gone with no sign-out since, it was deleted.
+      final putBack = existing == null && mark != null && !mark.stands;
+      final base = putBack ? opened : existing;
+      if (base == null) return null;
+      final unsent = base.syncState == SyncState.pendingCreate;
+      if (putBack && unsent) noteMayBeSent(id);
+      return StoredGear(
+        row: {...base.row, ...changes},
+        syncState: unsent ? SyncState.pendingCreate : SyncState.pendingUpdate,
+      );
+    }, mark: mark);
+    return changed != null;
   }
 
   /// Stamp `retired_at` to today.
@@ -195,6 +217,19 @@ class LocalGearStore extends OfflineSyncStore<StoredGear> {
   /// server's older copy.
   Future<void> replaceFromServer(List<Map<String, dynamic>> serverRows) async {
     requireInitialised('replaceFromServer');
+    await takeAnswer(() => _takeRows(serverRows));
+  }
+
+  /// By `gear.updated_at`, the server's own clock: a row taken from an answer
+  /// is stamped with the time it was taken, which says nothing of its age.
+  @override
+  bool supersedes(StoredGear sent, StoredGear answered) {
+    final base = parseServerTimestamp(sent.row['updated_at']);
+    final at = parseServerTimestamp(answered.row['updated_at']);
+    return base != null && at != null && !at.isAfter(base);
+  }
+
+  Future<void> _takeRows(List<Map<String, dynamic>> serverRows) async {
     final preserved = <String, StoredGear>{};
     final syncedLocal = <String, StoredGear>{};
     for (final entry in rowsById.entries) {
@@ -204,11 +239,11 @@ class LocalGearStore extends OfflineSyncStore<StoredGear> {
         syncedLocal[entry.key] = entry.value;
       }
     }
-    rowsById.clear();
+    final next = <String, StoredGear>{};
     for (final row in serverRows) {
       final id = row['id'] as String;
       if (preserved.containsKey(id)) {
-        rowsById[id] = preserved.remove(id)!;
+        next[id] = preserved.remove(id)!;
         continue;
       }
       // Newer-wins, mirroring the gym / food stores: a late-arriving stale
@@ -235,12 +270,12 @@ class LocalGearStore extends OfflineSyncStore<StoredGear> {
           serverTs != null &&
           localTs != null &&
           serverTs.isBefore(localTs)) {
-        rowsById[id] = local;
+        next[id] = local;
       } else {
-        rowsById[id] = StoredGear(row: row, syncState: SyncState.synced);
+        next[id] = StoredGear(row: row, syncState: SyncState.synced);
       }
     }
-    rowsById.addAll(preserved);
+    installAnswer(next, preserved);
     await rewriteAll();
     notifyListeners();
   }

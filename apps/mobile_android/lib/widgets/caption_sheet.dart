@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart' show SheetScaffold;
 
 import '../l10n/gen/app_localizations.dart';
+import 'char_limit_counter.dart';
 import 'form_sheet.dart';
 
 /// Opens the caption editor the photo galleries share (run, route and club
@@ -73,6 +74,7 @@ class _CaptionSheetState extends State<CaptionSheet> {
   }
 
   Future<void> _save() async {
+    if (refuseTooLong(context, [_ctrl])) return;
     if (_saving) return;
     final next = _ctrl.text.trim();
     setState(() => _saving = true);
@@ -98,7 +100,7 @@ class _CaptionSheetState extends State<CaptionSheet> {
           child: TextField(
             controller: _ctrl,
             autofocus: true,
-            maxLength: 280,
+            buildCounter: charLimitCounter(_ctrl, 280),
             minLines: 1,
             maxLines: 4,
             readOnly: _saving,

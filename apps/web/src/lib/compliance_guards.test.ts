@@ -260,3 +260,63 @@ test('the Privacy Policy discloses the AI assistant connection, its limits and i
 		'/health-data-notice no longer names where the Connected apps card lives',
 	);
 });
+
+/** Every stored column (a new one needs a sentence on both pages first), and the words that tell a reader it is kept. */
+const KEPT_PAYMENT = {
+	unmatched_payments: {
+		id: ['the ID of the deleted registration or donation'],
+		record_id: ['the ID of the deleted registration or donation'],
+		stripe_payment_intent_id: ["Stripe's ID for the payment"],
+		amount_cents: ['the amount and currency'],
+		currency: ['the amount and currency'],
+		reason: ['why we hold'],
+		state: ['its status'],
+		created_at: ['recorded, last changed and refunded'],
+		state_changed_at: ['recorded, last changed and refunded'],
+		event_id: ["the event's ID and the date you paid for"],
+		instance_start: ["the event's ID and the date you paid for"],
+		paid_event_id: ["the event's ID and the date you paid for, for as long as we keep the record"],
+		paid_instance_start: ["the event's ID and the date you paid for, for as long as we keep the record"],
+		refunded_at: ['recorded, last changed and refunded'],
+		part_refunded_at: ['recorded, last changed and refunded'],
+		failed_refund_ids: ['each refund that failed', 'Stripe ID, date and amount'],
+		failed_refund_at: ['each refund that failed', 'Stripe ID, date and amount'],
+		failed_refund_cents: ['each refund that failed', 'Stripe ID, date and amount'],
+	},
+	payment_problem_settlements: {
+		problem_id: ['the ID of the deleted registration or donation'],
+		reason: ['kind of problem'],
+		settled_at: ['the date and a short note of what was done'],
+		note: ['the date and a short note of what was done'],
+	},
+} as const;
+
+test('/privacy and /delete-account say a second payment is recorded while its registration still exists', () => {
+	const read = (path: string) => readFileSync(resolve(repoRoot, path), 'utf-8');
+	const second = read('apps/web/src/routes/privacy/+page.svelte').match(/<li data-testid="unmatched-payment-record">.*<\/li>/)?.[0] ?? '';
+	for (const phrase of ['whether or not you delete your account', 'until it is refunded, or a person has sorted it out, and for 180 days afterwards', "Stripe's ID for the payment", 'the amount and currency', "the event's ID and the date of the registration", 'The host is told how many second payments are still owed for that date, and never whose they are']) {
+		assert.ok(second.includes(phrase), `/privacy section 7 no longer says: ${phrase}`);
+	}
+	const body = read('apps/web/src/lib/i18n/locales/en.ts').match(/"deleteAccount\.s4KeptPaymentBody": "(.*)"/)?.[1] ?? '';
+	assert.ok(body.includes('If you paid twice for a registration, or we could not match a payment to a registration or donation, we keep the same kind of record'));
+});
+
+test('/privacy and /delete-account name everything kept about a payment after its record is deleted', () => {
+	const read = (path: string) => readFileSync(resolve(repoRoot, path), 'utf-8');
+	const types = read('apps/web/src/lib/database.types.ts');
+	const pages = {
+		'/privacy': read('apps/web/src/routes/privacy/+page.svelte').match(/<li data-testid="kept-payment-record">.*<\/li>/)?.[0],
+		'/delete-account': read('apps/web/src/lib/i18n/locales/en.ts').match(/"deleteAccount\.s4KeptPaymentBody": "(.*)"/)?.[1],
+	};
+	for (const [table, told] of Object.entries(KEPT_PAYMENT)) {
+		const row = types.match(new RegExp(`^ {6}${table}: \\{\\n {8}Row: \\{\\n([\\s\\S]*?)\\n {8}\\}`, 'm'))?.[1];
+		assert.ok(row, `${table} is not in database.types.ts`);
+		const untold = [...row.matchAll(/^\s*(\w+):/gm)].map((c) => c[1]).filter((c) => !(c in told));
+		assert.deepEqual(untold, [], `${table} keeps something neither page mentions`);
+		for (const [page, text] of Object.entries(pages)) {
+			for (const phrase of Object.values(told).flat()) {
+				assert.ok(text?.includes(phrase), `${page} no longer says: ${phrase}`);
+			}
+		}
+	}
+});

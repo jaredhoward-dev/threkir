@@ -98,8 +98,23 @@ class _FakeSocial extends SocialService {
 }
 
 class _ThrowingClubs extends _FakeSocial {
+  bool fails = true;
+  _ThrowingClubs({super.clubs});
   @override
-  Future<List<ClubView>> fetchMyClubs() async => throw Exception('offline');
+  Future<List<ClubView>> fetchMyClubs() async =>
+      fails ? throw Exception('offline') : clubs;
+}
+
+class _GatedClubs extends _FakeSocial {
+  Completer<void>? gate = Completer<void>();
+  bool fails = false;
+  _GatedClubs({super.clubs});
+  @override
+  Future<List<ClubView>> fetchMyClubs() async {
+    final fail = fails;
+    await gate?.future;
+    return fail ? throw Exception('offline') : clubs;
+  }
 }
 
 ClubView _club(String id, String name, {String role = 'owner'}) => ClubView(
@@ -124,10 +139,17 @@ ClubView _club(String id, String name, {String role = 'owner'}) => ClubView(
 String? resolved;
 
 List<ParkCollection> _collections = const [];
+bool _collectionsFail = false;
+Completer<void>? _collectionsGate;
 
 class _FakeApi extends ApiClient {
   @override
-  Future<List<ParkCollection>> fetchParkCollections() async => _collections;
+  Future<List<ParkCollection>> fetchParkCollections() async {
+    final fail = _collectionsFail;
+    await _collectionsGate?.future;
+    if (fail) throw Exception('offline');
+    return _collections;
+  }
 }
 
 Widget _host(SocialService social) => MaterialApp(
@@ -544,6 +566,20 @@ void main() {
       expect(find.text('Club'), findsNothing);
     });
 
+    testWidgets('a failed club read is said in the picker\'s place, and Retry '
+        'brings the picker', (tester) async {
+      final social = _ThrowingClubs(clubs: [_club('c1', 'Owned')]);
+      await _open(tester, social);
+      final error = find.text("Couldn't load your clubs. A challenge created "
+          'now is open to anyone.');
+      expect(error, findsOneWidget);
+
+      social.fails = false;
+      await _tap(tester, find.text('Retry'));
+      expect(error, findsNothing);
+      expect(find.text('Club'), findsOneWidget);
+    });
+
     testWidgets('a failed club read leaves the form usable', (tester) async {
       final social = _ThrowingClubs();
       await _open(tester, social);
@@ -553,6 +589,54 @@ void main() {
       await tester.tap(_submit);
       await _settle(tester);
       expect(social.calls, hasLength(1));
+    });
+
+    testWidgets('Create waits for the club list (decisions § 3494)',
+        (tester) async {
+      final social = _GatedClubs(clubs: [_club('c1', 'Owned')]);
+      await _open(tester, social);
+      await tester.enterText(_title, 'Club month');
+      await _settle(tester);
+      expect(find.text('Loading…'), findsOneWidget);
+      expect(tester.widget<FilledButton>(_submit).onPressed, isNull);
+      await _tap(tester, _submit);
+      expect(social.calls, isEmpty);
+
+      social.gate!.complete();
+      await _settle(tester);
+      expect(find.text('Loading…'), findsNothing);
+      expect(find.text('Open (anyone)'), findsOneWidget);
+      await _tap(tester, _submit);
+      expect(social.calls, hasLength(1));
+    });
+
+    testWidgets('a challenge between clubs does not wait for them',
+        (tester) async {
+      final social = _GatedClubs();
+      await _open(tester, social);
+      await _tap(tester, find.widgetWithText(ChoiceChip, 'Club vs club'));
+      expect(find.text('Loading…'), findsNothing);
+      expect(tester.widget<FilledButton>(_submit).onPressed, isNotNull);
+      social.gate!.complete();
+      await _settle(tester);
+    });
+
+    testWidgets('a club list that never answers becomes the error, and Create '
+        'waits again while Retry is out', (tester) async {
+      final social = _GatedClubs(clubs: [_club('c1', 'Owned')]);
+      await _open(tester, social);
+      await tester.pump(const Duration(seconds: 15));
+      await tester.pump();
+      expect(find.byKey(const Key('challenge-clubs-error')), findsOneWidget);
+      expect(tester.widget<FilledButton>(_submit).onPressed, isNotNull);
+
+      final gate = social.gate = Completer<void>();
+      await _tap(tester, find.text('Retry'));
+      expect(tester.widget<FilledButton>(_submit).onPressed, isNull);
+      gate.complete();
+      await _settle(tester);
+      expect(tester.widget<FilledButton>(_submit).onPressed, isNotNull);
+      expect(find.text('Open (anyone)'), findsOneWidget);
     });
 
     testWidgets('club_vs_club drops the anchor, matching the scope CHECK',
@@ -576,6 +660,10 @@ void main() {
   });
 
   group('park collection picker', () {
+    tearDown(() {
+      _collectionsFail = false;
+      _collectionsGate = null;
+    });
     const collections = [
       ParkCollection(id: 'col-1', title: 'National parks', slug: 'national-parks'),
     ];
@@ -602,6 +690,92 @@ void main() {
       expect(picker, findsNothing);
     });
 
+    testWidgets('collections that could not be read are said on a park '
+        'challenge, and Retry brings the picker (decisions § 3466)',
+        (tester) async {
+      _collectionsFail = true;
+      final social = _FakeSocial();
+      await _open(tester, social, collections: collections);
+      final error = find.byKey(const Key('challenge-collections-error'));
+      expect(error, findsNothing, reason: 'a distance challenge has no use '
+          'for them');
+
+      await _tap(tester, find.widgetWithText(ChoiceChip, 'Parks'));
+      expect(error, findsOneWidget);
+      expect(picker, findsNothing);
+      expect(
+          find.text("Couldn't load the park collections. A challenge created "
+              'now counts any park.'),
+          findsOneWidget);
+      expect(tester.widget<FilledButton>(_submit).onPressed, isNotNull);
+
+      _collectionsFail = false;
+      await _tap(tester,
+          find.descendant(of: error, matching: find.text('Retry')));
+      expect(error, findsNothing);
+      expect(picker, findsOneWidget);
+    });
+
+    testWidgets('collections that never answer become the same error',
+        (tester) async {
+      _collectionsGate = Completer<void>();
+      await _open(tester, _FakeSocial(), collections: collections);
+      await _tap(tester, find.widgetWithText(ChoiceChip, 'Parks'));
+      await tester.pump(const Duration(seconds: 15));
+      await tester.pump();
+      expect(find.byKey(const Key('challenge-collections-error')),
+          findsOneWidget);
+    });
+
+    testWidgets('Create waits for the collections on a park challenge alone '
+        '(decisions § 3483)', (tester) async {
+      final gate = _collectionsGate = Completer<void>();
+      final social = _FakeSocial();
+      await _open(tester, social, collections: collections);
+      await tester.enterText(_title, 'Every park');
+      await _settle(tester);
+      expect(tester.widget<FilledButton>(_submit).onPressed, isNotNull,
+          reason: 'a distance challenge has no use for them');
+
+      await _tap(tester, find.widgetWithText(ChoiceChip, 'Parks'));
+      expect(find.text('Loading collections…'), findsOneWidget);
+      expect(tester.widget<FilledButton>(_submit).onPressed, isNull);
+      await _tap(tester, _submit);
+      expect(social.calls, isEmpty);
+
+      gate.complete();
+      await _settle(tester);
+      expect(find.text('Loading collections…'), findsNothing);
+      expect(picker, findsOneWidget);
+      await _tap(tester, _submit);
+      expect(social.calls, hasLength(1));
+    });
+
+    testWidgets('Create waits again while Retry is out', (tester) async {
+      _collectionsFail = true;
+      final social = _FakeSocial();
+      await _open(tester, social, collections: collections);
+      await _tap(tester, find.widgetWithText(ChoiceChip, 'Parks'));
+      _collectionsFail = false;
+      final gate = _collectionsGate = Completer<void>();
+      await _tap(tester, find.text('Retry'));
+      expect(tester.widget<FilledButton>(_submit).onPressed, isNull);
+      gate.complete();
+      await _settle(tester);
+      expect(tester.widget<FilledButton>(_submit).onPressed, isNotNull);
+    });
+
+    testWidgets('a failure after the form closed lands nowhere',
+        (tester) async {
+      _collectionsFail = true;
+      final gate = _collectionsGate = Completer<void>();
+      await _open(tester, _FakeSocial(), collections: collections);
+      await tester.pumpWidget(const SizedBox());
+      gate.complete();
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('the chosen collection reaches the create call',
         (tester) async {
       final social = _FakeSocial();
@@ -613,6 +787,65 @@ void main() {
       expect(social.calls, hasLength(1));
       expect(social.calls.single.metric, 'parks');
       expect(social.calls.single.parkCollectionId, 'col-1');
+    });
+
+    testWidgets('a collection retired while the form was open is refused at '
+        'the picker, and stays the choice until another is made '
+        '(decisions § 3528)', (tester) async {
+      const refusal = 'This park collection is no longer offered. Pick another '
+          'one, or Any park.';
+      const utah = ParkCollection(id: 'col-2', title: 'Utah', slug: 'utah');
+      final social = _FakeSocial(
+        throwOnCreate: const PostgrestException(
+            message: 'park_collection_retired', code: 'P0001'),
+      );
+      await _open(tester, social, collections: [...collections, utah]);
+      await pickCollection(tester);
+      await tester.enterText(_title, 'Every park');
+      _collections = const [utah];
+      await _tap(tester, _submit);
+
+      expect(tester.takeException(), isNull);
+      expect(find.text(refusal), findsOneWidget);
+      expect(find.text('Every park'), findsOneWidget);
+      expect(find.descendant(of: picker, matching: find.text('National parks')),
+          findsOneWidget,
+          reason: 'never moved to any park by itself');
+
+      await _tap(tester, _submit);
+      expect(social.calls.map((c) => c.parkCollectionId), ['col-1', 'col-1']);
+
+      await _tap(tester, picker);
+      await _tap(tester, find.text('Utah').last);
+      expect(tester.takeException(), isNull);
+      expect(find.text(refusal), findsNothing);
+      await _tap(tester, _submit);
+      expect(social.calls.last.parkCollectionId, 'col-2');
+      expect(social.calls.last.title, 'Every park');
+    });
+
+    testWidgets('the refusal stays at the picker when no collection is left, '
+        'or the list cannot be read again', (tester) async {
+      for (final fails in [false, true]) {
+        _collectionsFail = false;
+        await _open(
+          tester,
+          _FakeSocial(
+            throwOnCreate: const PostgrestException(
+                message: 'park_collection_retired', code: 'P0001'),
+          ),
+          collections: collections,
+        );
+        await pickCollection(tester);
+        await tester.enterText(_title, 'Every park');
+        _collections = const [];
+        _collectionsFail = fails;
+        await _tap(tester, _submit);
+        expect(tester.takeException(), isNull);
+        expect(find.textContaining('no longer offered'), findsOneWidget);
+        expect(picker, findsOneWidget);
+        await tester.pumpWidget(const SizedBox());
+      }
     });
 
     testWidgets('leaving the park metrics drops the collection',

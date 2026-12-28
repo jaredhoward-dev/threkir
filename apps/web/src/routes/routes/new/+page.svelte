@@ -1,9 +1,10 @@
 <script lang="ts">
+	import { charLimit } from '#lib/util/char_limit.svelte.ts';
 	import { goto } from '$app/navigation';
 	import ProUpsellLink from '#lib/components/ProUpsellLink.svelte';
 	import { AI_CONSENT_HREF } from '#lib/core/ai_disclosure.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
-	import { tick } from 'svelte';
+	import { onDestroy, tick } from 'svelte';
 	import { smartBack } from '#lib/util/smart_back.ts';
 	import { lostItsFocus, handsFocus, handsFocusToNext } from '#lib/util/focus_handoff.ts';
 	import { nudgeLatLng, waypointKeyAction } from '#lib/routes/waypoint_keyboard.ts';
@@ -16,11 +17,12 @@
 	import UnsavedChangesGuard from '#lib/components/UnsavedChangesGuard.svelte';
 	import SplitPane from '#lib/components/SplitPane.svelte';
 	import { toGpx, toKml, downloadFile } from '#lib/routes/gpx.ts';
+	import { safeFileStem } from '#lib/routes/file_name.ts';
 	import { saveRoute } from '#lib/core/data.ts';
 	import { pickSavePolyline } from '#lib/routes/route_save_polyline.ts';
 	import { RETURN_PARAM, savedRouteDestination } from '#lib/routes/route_return.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
-	import { distanceInPreferred, getUnit } from '#lib/format/units.svelte.ts';
+	import { distanceInPreferred, formatDistance, getUnit } from '#lib/format/units.svelte.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import type { MessageKey } from '#lib/i18n/messages.ts';
 	import { routeSurfaceLabel } from '#lib/i18n/enum_labels.svelte.ts';
@@ -30,20 +32,23 @@
 		requestRouteConstraints,
 		RouteRequestError,
 	} from '#lib/routes/route_request_client.ts';
-	import type { GeneratePreference, RoutePreference } from '#lib/routes/generate/graphhopper.ts';
+	import type { RoutePreference } from '#lib/routes/generate/graphhopper.ts';
 	import {
 		MAX_ALLOWED_STREET_CHARS,
 		MAX_ALLOWED_STREETS,
 		type CrossingControl,
+		type RouteCrossing,
 	} from '#lib/routes/generate/graph_cycle.ts';
 	import {
+		MIN_RUN_TWICE_SHOWN_M,
+		crossingLetter,
 		outcomeOfShorterLoop,
 		type StrictOutcome,
 		type StrictOutcomeReason,
 	} from '#lib/routes/generate/strict_outcome.ts';
 	import { formatList } from '#lib/i18n/list_format.ts';
 	import type { ArtFidelity, FidelityVerdict } from '#lib/routes/route_art.ts';
-	import { parseMapAt } from '#lib/explore/map_browse.ts';
+	import { locateReader, parseMapAt } from '#lib/explore/map_browse.ts';
 
 	// True when the local Protomaps tile-style override is set —
 	// in that mode all three map-style buttons (streets/satellite/
@@ -133,12 +138,10 @@
 			// style switcher to Streets-only — see tileOverrideActive).
 			tileOverrideActive,
 			setStartPoint(p: { lat: number; lng: number } | null) {
-				startPoint = p;
-				startLabel = p ? `${p.lat.toFixed(4)}, ${p.lng.toFixed(4)}` : '';
+				setPoint('start', p, p ? `${p.lat.toFixed(4)}, ${p.lng.toFixed(4)}` : '');
 			},
 			setEndPoint(p: { lat: number; lng: number } | null) {
-				endPoint = p;
-				endLabel = p ? `${p.lat.toFixed(4)}, ${p.lng.toFixed(4)}` : '';
+				setPoint('end', p, p ? `${p.lat.toFixed(4)}, ${p.lng.toFixed(4)}` : '');
 			}
 		};
 	});
@@ -168,6 +171,9 @@
 		routed: boolean;
 		waypointList: TrackPoint[];
 	}) {
+		// The runner went on with the line by hand, so a loop still waiting for
+		// their position would replace what they are drawing.
+		if (data.waypoints !== waypointCount) generateWaiting = null;
 		waypointCount = data.waypoints;
 		distance = data.distance;
 		elevation = data.elevation;
@@ -349,26 +355,16 @@
 		clearAskedFrom = null;
 	}
 
-	// Strip a route name down to a filesystem-safe ASCII basename for the
-	// export filename. A non-Latin name (ja/zh/emoji) — or even the
-	// localized `untitledRoute` fallback in a non-Latin locale — reduces
-	// to an empty string here, which previously produced a bare ".gpx" /
-	// ".kml". Guard with a constant so the download always has a real
-	// basename. The file's <name> tag still carries the full Unicode name.
-	function exportBasename(name: string): string {
-		return name.replace(/[^a-zA-Z0-9-_ ]/g, '').replace(/\s+/g, '_') || 'route';
-	}
-
 	function handleExportGpx() {
 		const name = routeName || m('routeNew.untitledRoute');
 		const gpx = toGpx(name, coordinates, elevations);
-		downloadFile(gpx, `${exportBasename(name)}.gpx`, 'application/gpx+xml');
+		downloadFile(gpx, `${safeFileStem(name, 'route')}.gpx`, 'application/gpx+xml');
 	}
 
 	function handleExportKml() {
 		const name = routeName || m('routeNew.untitledRoute');
 		const kml = toKml(name, coordinates, elevations);
-		downloadFile(kml, `${exportBasename(name)}.kml`, 'application/vnd.google-earth.kml+xml');
+		downloadFile(kml, `${safeFileStem(name, 'route')}.kml`, 'application/vnd.google-earth.kml+xml');
 	}
 
 	let routed = $state(false);
@@ -380,16 +376,16 @@
 	// Route-design preference for distance generation. The values are
 	// mutually exclusive on the wire, so this is single-choice; null sends no
 	// preference field at all.
-	let preference = $state<GeneratePreference | null>(null);
+	let preference = $state<RoutePreference | null>(null);
 	// The preference the in-flight generation asked for, captured at call time
 	// so a control change mid-generation can't be graded as the ask.
-	let preferenceAsked: GeneratePreference | null = null;
+	let preferenceAsked: RoutePreference | null = null;
 	// What the last completed generation asked for against what the server said
 	// it applied. An absent `preferenceApplied` grades as not-applied — a
 	// deployment that predates the field must not read as an honoured ask.
 	let preferenceOutcome = $state<{
-		asked: GeneratePreference;
-		applied: GeneratePreference | null;
+		asked: RoutePreference;
+		applied: RoutePreference | null;
 	} | null>(null);
 	// Busier streets the runner lets a quiet-streets loop run along. Kept when
 	// another preference is picked, and sent only with quiet streets.
@@ -405,6 +401,39 @@
 		marked: 'routeNew.crossingControlMarked',
 		none_mapped: 'routeNew.crossingControlNoneMapped',
 	};
+	function crossingLine(crossing: RouteCrossing): string {
+		return m('routeNew.crossingItem', {
+			road: crossing.roadName ?? m('routeNew.crossingUnnamedRoad'),
+			control: m(CROSSING_CONTROL_KEYS[crossing.control]),
+		});
+	}
+	// The same letters the list draws, on the map.
+	const crossingPins = $derived(
+		(strictOutcome?.served ? (strictOutcome.crossings ?? []) : []).map((c, i) => ({
+			point: c.point,
+			letter: crossingLetter(i),
+			line: crossingLine(c),
+		})),
+	);
+	let selectedCrossing = $state<number | null>(null);
+	let crossingRows = $state<(HTMLButtonElement | null)[]>([]);
+	$effect(() => {
+		void strictOutcome;
+		selectedCrossing = null;
+	});
+
+	function showCrossing(index: number) {
+		selectedCrossing = index;
+		builder?.showCrossing(index);
+	}
+
+	async function readCrossing(index: number) {
+		selectedCrossing = index;
+		showDistanceTarget = true;
+		await tick();
+		crossingRows[index]?.focus();
+	}
+
 	const STRICT_REASON_KEYS: Record<StrictOutcomeReason, MessageKey> = {
 		start_not_quiet: 'routeNew.strictReasonStartNotQuiet',
 		crossing_cap: 'routeNew.strictReasonCrossingCap',
@@ -434,12 +463,49 @@
 		quiet: 'routeNew.quietRoads',
 		scenic: 'routeNew.preferenceScenic',
 		cul_de_sac: 'routeNew.preferenceCulDeSac',
+		quiet_strict: 'routeNew.quietStreets',
+	};
+	const PREFERENCE_HINT_KEYS: Record<RoutePreference, MessageKey> = {
+		quiet: 'routeNew.quietRoadsHint',
+		scenic: 'routeNew.preferenceScenicHint',
+		cul_de_sac: 'routeNew.preferenceCulDeSacHint',
+		quiet_strict: 'routeNew.quietStreetsHint',
 	};
 	let pickingPoint = $state<'start' | 'end' | null>(null);
 	let startPoint = $state<{ lat: number; lng: number } | null>(null);
 	let endPoint = $state<{ lat: number; lng: number } | null>(null);
 	let startLabel = $state('');
 	let endLabel = $state('');
+	let locating = $state({ start: false, end: false });
+	const locateRun = { start: 0, end: 0 };
+	/// The generation asked for while a position was on its way. Run at once it
+	/// would start from the map's centre, and the position would then be shown
+	/// as the start of a loop that is somewhere else.
+	let generateWaiting = $state.raw<(() => Promise<void>) | null>(null);
+
+	/// Any other way of choosing the point is the later choice, so a position
+	/// still on its way for it is dropped when it lands, with the generation
+	/// that was waiting for it.
+	function dropLocate(target: 'start' | 'end') {
+		if (locating[target]) generateWaiting = null;
+		locateRun[target]++;
+		locating[target] = false;
+	}
+	onDestroy(() => {
+		dropLocate('start');
+		dropLocate('end');
+	});
+
+	/// The only writer of the two points.
+	function setPoint(
+		target: 'start' | 'end',
+		point: { lat: number; lng: number } | null,
+		label: string,
+	) {
+		dropLocate(target);
+		if (target === 'start') { startPoint = point; startLabel = label; }
+		else { endPoint = point; endLabel = label; }
+	}
 	// Keyboard-accessible coordinate entry (WCAG 2.1.1): picking a
 	// start/end via the map is pointer-only, so these inputs let a
 	// keyboard user type lat/lng instead. audit-findings 2026-05-30 High.
@@ -470,8 +536,7 @@
 		}
 		const point = { lat, lng };
 		const label = `${lat.toFixed(4)}, ${lng.toFixed(4)}`;
-		if (target === 'start') { startPoint = point; startLabel = label; }
-		else { endPoint = point; endLabel = label; }
+		setPoint(target, point, label);
 		// Bring the typed point into view — same visual-confirmation
 		// reasoning as useMyLocation. Typed coords are just as likely to
 		// land off-screen as a geolocated fix.
@@ -560,7 +625,7 @@
 			showDistanceTarget = true;
 			// An explicit preference outranks the older boolean: `avoidHighways`
 			// is the same ask expressed in the vocabulary that predates the
-			// three-value union, so it maps onto 'quiet' when nothing narrower
+			// preference union, so it maps onto 'quiet' when nothing narrower
 			// came back. Before this the summary reported avoid-highways as
 			// applied while the control stayed off and the request omitted it.
 			preference = c.preference ?? (c.avoidHighways ? 'quiet' : null);
@@ -593,7 +658,6 @@
 		}
 	}
 
-	let canSave = $derived(routed && routeName.trim().length > 0);
 
 	function handleOutAndBack() {
 		if (builderBusy) return;
@@ -606,54 +670,50 @@
 		builder?.setMapStyle(style);
 	}
 
-	function useMyLocation(target: 'start' | 'end') {
-		// Match the map's locate button: `navigator.geolocation` is
-		// undefined on an insecure (http-over-LAN) context, where calling
-		// getCurrentPosition would throw uncaught and the button would
-		// truly do nothing. Surface it instead.
-		if (!navigator.geolocation) {
-			showToast(m('routeBuilder.geolocationNeedsHttps'), 'error');
+	async function useMyLocation(target: 'start' | 'end') {
+		const run = ++locateRun[target];
+		locating[target] = true;
+		const found = await locateReader(navigator);
+		if (run !== locateRun[target]) return;
+		locating[target] = false;
+		if (!found.at) {
+			generateWaiting = null;
+			showToast(m(found.note), 'error');
 			return;
 		}
-		navigator.geolocation.getCurrentPosition(
-			(pos) => {
-				const point = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-				const label = m('routeNew.myLocation');
-				if (target === 'start') { startPoint = point; startLabel = label; }
-				else { endPoint = point; endLabel = label; }
-				// Pan the map to the located point. Without this the click
-				// only updated the sidebar label + painted a marker that
-				// could be off-screen, so on the default world view the
-				// button looked dead — the reported "does nothing".
-				//
-				// Before the tile-provider consent gate is taken there is no
-				// map to pan at all, and the sidebar label is the only thing
-				// that moves — which reads as a dead button a second time.
-				// Say so instead of letting the recentre vanish.
-				if (builder?.flyTo(point) === false) {
-					showToast(m('routeNew.loadMapToSeeLocation'), 'info');
-				}
-			},
-			(err) => {
-				// Don't fail silently — the old empty callback left the button
-				// looking dead on denial/timeout. Surface each error code.
-				const msg =
-					err.code === 1
-						? m('routeBuilder.locationPermissionDenied')
-						: err.code === 2
-							? m('routeBuilder.locationUnavailable')
-							: err.code === 3
-								? m('routeBuilder.locationTimedOut')
-								: m('routeBuilder.locationFailed');
-				showToast(msg, 'error');
-			},
-			// Same as the map's locate button: a cached fix + a realistic timeout
-			// so desktop/Brave IP geolocation doesn't time out at 5s.
-			{ enableHighAccuracy: false, timeout: 15000, maximumAge: 60000 }
-		);
+		const point = found.at;
+		setPoint(target, point, m('routeNew.myLocation'));
+		// Move the map to the point, or say why it can't: before the map is
+		// loaded only the sidebar label changes, which reads as a dead button.
+		if (builder?.flyTo(point) === false) {
+			showToast(m('routeNew.loadMapToSeeLocation'), 'info');
+		}
+		await generateOnceLocated();
+	}
+
+	function waitsForLocation(generate: () => Promise<void>): boolean {
+		if (!locating.start && !locating.end) return false;
+		generateWaiting = generate;
+		return true;
+	}
+
+	async function generateOnceLocated() {
+		const generate = generateWaiting;
+		if (!generate || locating.start || locating.end) return;
+		// The point's own marker is drawn by an effect, and generating clears it.
+		await tick();
+		if (generateWaiting !== generate) return;
+		generateWaiting = null;
+		await generate();
+	}
+
+	function cancelGenerating() {
+		if (generateWaiting) generateWaiting = null;
+		else builder?.cancelGeneration();
 	}
 
 	function pickOnMap(target: 'start' | 'end') {
+		dropLocate(target);
 		pickingPoint = target;
 	}
 
@@ -661,13 +721,13 @@
 		if (!pickingPoint) return false;
 		const point = { lat: lngLat.lat, lng: lngLat.lng };
 		const label = `${point.lat.toFixed(4)}, ${point.lng.toFixed(4)}`;
-		if (pickingPoint === 'start') { startPoint = point; startLabel = label; }
-		else { endPoint = point; endLabel = label; }
+		setPoint(pickingPoint, point, label);
 		pickingPoint = null;
 		return true;
 	}
 
 	async function handleGenerateLoop() {
+		if (waitsForLocation(handleGenerateLoop)) return;
 		// Clear any prior shortfall + Pro-upsell affordances — this run decides
 		// anew (a later attempt that 400s/502s/succeeds must not keep showing
 		// an upsell from an earlier 403).
@@ -700,9 +760,11 @@
 	// rule: drawn from its own coordinates, so it is the loop that was offered,
 	// and the target is aligned to it.
 	async function useShorterQuietLoop() {
+		if (builderBusy) return;
 		const unserved = strictOutcome;
 		const loop = unserved && !unserved.served ? unserved.shorterQuietLoop : undefined;
 		if (!unserved || !loop) return;
+		generateWaiting = null;
 		const ok = await builder?.drawGeneratedLoop(loop.coordinates);
 		if (!ok) return;
 		generateShortfall = null;
@@ -728,7 +790,7 @@
 	// loop instead of the out-and-back fallback. Aligns the target to it too.
 	async function generateLargestLoop() {
 		const largest = generateShortfall?.largestLoopM;
-		if (!largest) return;
+		if (!largest || waitsForLocation(generateLargestLoop)) return;
 		generateShortfall = null;
 		routingError = null;
 		targetKm = Math.round(largest / 100) / 10;
@@ -756,7 +818,7 @@
 		routed = false;
 		preferenceOutcome = null;
 		strictOutcome = null;
-		pickingPoint = 'start';
+		pickOnMap('start');
 	}
 
 	// Mirror the picked start / end into the map as a transient marker
@@ -778,6 +840,7 @@
 	}
 
 	async function handleSaveRoute() {
+		if (saving) return;
 		if (!routeName.trim()) {
 			saveError = m('routeNew.nameRequiredError');
 			return;
@@ -1169,6 +1232,7 @@
 											{m('routeNew.aiRequestPreference', {
 												preference: m(PREFERENCE_LABEL_KEYS[nlApplied.preference]),
 											})}
+											<span class="ai-request-applied-hint">{m(PREFERENCE_HINT_KEYS[nlApplied.preference])}</span>
 										</li>
 									{/if}
 									{#if nlApplied.assumptions.length > 0}
@@ -1186,14 +1250,21 @@
 						{:else}
 							<span class="point-unset">{m('routeNew.startUnset')}</span>
 						{/if}
-						<button class="point-btn" onclick={() => useMyLocation('start')} aria-label={m('routeNew.useMyLocationStart')}>
+						<button
+							class="point-btn"
+							class:busy={locating.start}
+							onclick={() => { if (!locating.start) void useMyLocation('start'); }}
+							aria-label={m('routeNew.useMyLocationStart')}
+							aria-busy={locating.start}
+							aria-disabled={locating.start}
+						>
 							<span class="material-symbols">my_location</span>
 						</button>
 						<button class="point-btn" class:active={pickingPoint === 'start'} onclick={() => pickOnMap('start')} aria-label={m('routeNew.pickStartOnMap')}>
 							<span class="material-symbols">pin_drop</span>
 						</button>
 						{#if startPoint}
-							<button class="point-btn" onclick={() => { startPoint = null; startLabel = ''; }} aria-label={m('routeNew.clearStart')}>
+							<button class="point-btn" onclick={() => setPoint('start', null, '')} aria-label={m('routeNew.clearStart')}>
 								<span class="material-symbols">close</span>
 							</button>
 						{/if}
@@ -1232,14 +1303,21 @@
 						{:else}
 							<span class="point-unset">{m('routeNew.endUnset')}</span>
 						{/if}
-						<button class="point-btn" onclick={() => useMyLocation('end')} aria-label={m('routeNew.useMyLocationEnd')}>
+						<button
+							class="point-btn"
+							class:busy={locating.end}
+							onclick={() => { if (!locating.end) void useMyLocation('end'); }}
+							aria-label={m('routeNew.useMyLocationEnd')}
+							aria-busy={locating.end}
+							aria-disabled={locating.end}
+						>
 							<span class="material-symbols">my_location</span>
 						</button>
 						<button class="point-btn" class:active={pickingPoint === 'end'} onclick={() => pickOnMap('end')} aria-label={m('routeNew.pickEndOnMap')}>
 							<span class="material-symbols">pin_drop</span>
 						</button>
 						{#if endPoint}
-							<button class="point-btn" onclick={() => { endPoint = null; endLabel = ''; }} aria-label={m('routeNew.clearEnd')}>
+							<button class="point-btn" onclick={() => setPoint('end', null, '')} aria-label={m('routeNew.clearEnd')}>
 								<span class="material-symbols">close</span>
 							</button>
 						{/if}
@@ -1376,7 +1454,7 @@
 									id="route-allow-street-input"
 									class="allow-street-input"
 									type="text"
-									maxlength={MAX_ALLOWED_STREET_CHARS}
+									{@attach charLimit(MAX_ALLOWED_STREET_CHARS, () => allowStreetInput)}
 									bind:value={allowStreetInput}
 									placeholder={m('routeNew.allowStreetPlaceholder')}
 									aria-describedby="route-allow-street-hint"
@@ -1412,8 +1490,8 @@
 							{/if}
 						</div>
 					{/if}
-					{#if builderBusy}
-						<button class="btn btn-outline" onclick={() => builder?.cancelGeneration()}>
+					{#if builderBusy || generateWaiting}
+						<button class="btn btn-outline" onclick={cancelGenerating}>
 							{m('routeNew.cancelGenerating')}
 						</button>
 					{:else}
@@ -1423,6 +1501,9 @@
 								: m('routeNew.generateLoop', { distance: `${targetDisplayValue.toFixed(1)} ${unitLabel}` })}
 						</button>
 					{/if}
+					<p class="pref-not-applied" aria-live="polite" data-testid="route-generate-waiting">
+						{generateWaiting ? m('routeNew.generateWaitingLocation') : ''}
+					</p>
 					{#if showGenerateProUpsell}
 						<p class="generate-upsell" role="note">
 							<ProUpsellLink message={m('routeNew.generateProUpsell')} testid="route-generate-pro-upsell" />
@@ -1442,19 +1523,33 @@
 							{:else if so.crossings.length === 0}
 								<p data-testid="route-crossings-none">{m('routeNew.crossingsNone')}</p>
 							{:else}
+								<p>{m('routeNew.crossingsOnMap')}</p>
 								<ol class="crossing-list" data-testid="route-crossings">
-									{#each so.crossings as crossing, i (i)}
+									{#each crossingPins as pin, i (i)}
 										<li>
-											{m('routeNew.crossingItem', {
-												road: crossing.roadName ?? m('routeNew.crossingUnnamedRoad'),
-												control: m(CROSSING_CONTROL_KEYS[crossing.control]),
-											})}
+											<button
+												type="button"
+												class="crossing-item"
+												class:selected={selectedCrossing === i}
+												aria-current={selectedCrossing === i ? 'true' : undefined}
+												bind:this={crossingRows[i]}
+												onclick={() => showCrossing(i)}
+											>{pin.line}</button>
 										</li>
 									{/each}
 								</ol>
 							{/if}
-							{#if so.padded}
+							{#if so.deadEnds}
+								<p data-testid="route-strict-dead-ends">
+									{m('routeNew.quietStreetsDeadEnds', { count: so.deadEnds })}
+								</p>
+							{:else if so.padded}
 								<p data-testid="route-strict-padded">{m('routeNew.quietStreetsPadded')}</p>
+							{/if}
+							{#if so.runTwiceM !== undefined && so.runTwiceM >= MIN_RUN_TWICE_SHOWN_M}
+								<p data-testid="route-strict-run-twice">
+									{m('routeNew.quietStreetsRunTwice', { distance: formatDistance(so.runTwiceM) })}
+								</p>
 							{/if}
 							{#if so.allowedStreetsUsed}
 								<p data-testid="route-allowed-used">
@@ -1496,8 +1591,8 @@
 								{@const ld = distanceInPreferred(so.shorterQuietLoop.distanceM)}
 								<button
 									class="btn btn-secondary btn-sm"
-									onclick={useShorterQuietLoop}
-									disabled={builderBusy}
+									onclick={handsFocus(useShorterQuietLoop, '[data-testid^="route-crossings"]')}
+									aria-disabled={builderBusy}
 									data-testid="route-shorter-quiet-loop"
 								>
 									{m('routeNew.useShorterQuietLoop', { distance: `${ld.value.toFixed(1)} ${ld.unit}` })}
@@ -1580,6 +1675,9 @@
 			onpreferenceapplied={(applied) =>
 				(preferenceOutcome = preferenceAsked ? { asked: preferenceAsked, applied } : null)}
 			onstrictoutcome={(outcome) => (strictOutcome = outcome)}
+			crossings={crossingPins}
+			{selectedCrossing}
+			oncrossing={readCrossing}
 			onrequestclear={handleClear}
 		/>
 	</main>
@@ -1654,7 +1752,8 @@
 			<button
 				type="submit"
 				class="btn btn-primary"
-				disabled={!canSave || saving}
+				disabled={!routed || !routeName.trim()}
+				aria-disabled={saving}
 			>
 				{#if saving}
 					<span class="btn-spinner" aria-hidden="true"></span>
@@ -2064,6 +2163,9 @@
 		color: var(--color-text-secondary);
 		line-height: 1.5;
 	}
+	.ai-request-applied-hint {
+		display: block;
+	}
 
 	.point-row {
 		display: flex;
@@ -2130,6 +2232,9 @@
 		background: var(--color-primary);
 		border-color: var(--color-primary);
 		color: white;
+	}
+	.point-btn.busy .material-symbols {
+		opacity: 0.5;
 	}
 	.point-btn .material-symbols {
 		font-size: 0.85rem;
@@ -2278,6 +2383,23 @@
 		margin: 0;
 		padding-inline-start: 1.25rem;
 		overflow-wrap: anywhere;
+		/* crossingLetter() writes the same letters on the map. */
+		list-style: upper-alpha;
+	}
+	.crossing-item {
+		min-height: 1.5rem;
+		padding: 0;
+		border: none;
+		background: none;
+		color: inherit;
+		font: inherit;
+		text-align: start;
+		text-decoration: underline;
+		overflow-wrap: anywhere;
+		cursor: pointer;
+	}
+	.crossing-item.selected {
+		font-weight: 700;
 	}
 
 	.generate-upsell {

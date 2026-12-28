@@ -50,9 +50,9 @@ Deno.test('isCrossProviderDuplicate — a warm-up and the race that followed it 
 	assertEquals(isCrossProviderDuplicate({ startedAtMs: T0 + 60_000, distanceM: 10000 }, [warmUp]), false);
 });
 
-Deno.test('isCrossProviderDuplicate — two distance-less rows at the same start are the same effort', () => {
+Deno.test('isCrossProviderDuplicate — a row with no distance is nobody\'s copy (decisions § 3433)', () => {
 	const manual: RunIdentity = { startedAtMs: T0, distanceM: 0 };
-	assertEquals(isCrossProviderDuplicate({ startedAtMs: T0 + 30_000, distanceM: 0 }, [manual]), true);
+	assertEquals(isCrossProviderDuplicate({ startedAtMs: T0 + 30_000, distanceM: 0 }, [manual]), false);
 	assertEquals(
 		isCrossProviderDuplicate({ startedAtMs: T0, distanceM: 5000 }, [manual]),
 		false,
@@ -175,7 +175,9 @@ Deno.test('collectRunIdentities — the server and web walks read the same rows 
 	const rows = [...rowsOf(5), { id: 'r-x', started_at: 'x', distance_m: 1 }, { id: 'r-w', started_at: iso(-9), distance_m: null }];
 	const a = pager(rows);
 	const b = pager(rows);
-	assertEquals(await collectRunIdentities(a.fetchPage, 3), await webTwin.collectRunIdentities(b.fetchPage, 3));
+	// The web also keeps how long each run lasted, which the server does not ask yet.
+	const web = (await webTwin.collectRunIdentities(b.fetchPage, 3)).map(({ startedAtMs, distanceM }) => ({ startedAtMs, distanceM }));
+	assertEquals(await collectRunIdentities(a.fetchPage, 3), web);
 	assertEquals(a.calls, b.calls);
 	assertEquals(RUN_DEDUPE_ORDER, webTwin.RUN_DEDUPE_ORDER);
 });

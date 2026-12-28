@@ -76,9 +76,11 @@ class Account implements StravaArchiveStore {
 		return true;
 	};
 	addPhoto = async () => 'added' as const;
-	exportedRunHere: StravaArchiveStore['exportedRunHere'] = async () => null;
+	knownRun: StravaArchiveStore['knownRun'] = async () => null;
 	setPendingPhotos = async () => {};
 	setShoe = async () => {};
+	giveShoe = async () => false;
+	giveHeartRate = async () => false;
 	run = (id: string) => this.saved.find((r) => r.external_id === `strava:${id}`)!;
 }
 
@@ -564,22 +566,28 @@ test('a file this app wrote, back from Strava, is the run it names: here, delete
 	const id = '0b6f2d3e-6c1a-4f7e-9a51-2f9b0d2c7e11';
 	const named = GPX.replace('<trkseg>', `<extensions><threkir:run xmlns:threkir="${RUN_ID_NAMESPACE}">${id}</threkir:run></extensions><trkseg>`);
 	for (const [answer, expected] of [
-		['skipped', [0, 1, 0]],
+		[{ alreadyHere: id }, [0, 1, 0]],
 		['trashed', [0, 0, 1]],
 		[null, [1, 0, 0]],
 	] as const) {
 		const account = new Account();
-		const asked: string[] = [];
-		account.exportedRunHere = async (run) => {
+		account.here = [
+			{ id, source: 'app', started_at: '2020-01-01T00:00:00Z', distance_m: 1, duration_s: 1, stravaId: null, hasTrack: false, pendingPhotos: [] },
+		];
+		const asked: Array<Parameters<StravaArchiveStore['knownRun']>[0]> = [];
+		account.knownRun = async (run) => {
 			asked.push(run);
 			return answer;
 		};
 		const out = await importStravaZip(await zipOf({ 'activities.csv': csv([{ id: '1', file: 'activities/1.gpx' }]), 'activities/1.gpx': named }), account);
 		assert.deepEqual([out.imported, out.skipped, out.trashed], expected);
-		assert.deepEqual([asked, account.saved.length], [[id], expected[0]]);
+		assert.deepEqual([asked.length, asked[0].exportedRunId, account.saved.length], [1, id, expected[0]]);
+		assert.deepEqual([account.attached, out.filledMaps], expected[1] === 1 ? [[id], 1] : [[], 0], 'the run it names is given the map it lacks');
+		assert.ok(Date.parse(asked[0].startedAt) > 0 && asked[0].distancesM[0] > 0);
+		assert.ok(asked[0].durationS > 0, 'how long it lasted, to tell it from a deleted lap before it');
 	}
 	const account = new Account();
-	account.exportedRunHere = async () => {
+	account.knownRun = async () => {
 		throw new Error('timeout');
 	};
 	const out = await importStravaZip(await zipOf({ 'activities.csv': csv([{ id: '1', file: 'activities/1.gpx' }]), 'activities/1.gpx': named }), account);

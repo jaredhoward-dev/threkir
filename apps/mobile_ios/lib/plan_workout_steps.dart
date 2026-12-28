@@ -1,6 +1,6 @@
 import 'package:core_models/core_models.dart'
     show PlanWorkoutRow, TrainingPlanRow;
-import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:flutter/foundation.dart' show debugPrint, listEquals;
 import 'package:run_recorder/run_recorder.dart'
     show WorkoutStep, expandWorkoutSteps;
 
@@ -42,6 +42,24 @@ Map<String, int> planPaceBag(TrainingPlanRow? plan) {
   }
 }
 
+/// Whether any paced step of [workout] takes its target from [planPaceBag],
+/// so it has no pace to run to when the plan could not be read.
+bool workoutUsesPlanPaces(PlanWorkoutRow workout) {
+  List<int> targets(Map<String, int> paces) => [
+        for (final s in expandPlanWorkoutSteps(workout, paces: paces))
+          if (s.paced) s.targetPaceSecPerKm,
+      ];
+  const marked = {
+    'easy': 1,
+    'jog': 1,
+    'marathon': 1,
+    'tempo': 1,
+    'interval': 1,
+    'repetition': 1,
+  };
+  return !listEquals(targets(const {}), targets(marked));
+}
+
 /// Expand a planned workout into the steps a runner executes, with its own
 /// tolerance and its own fallback target for an unstructured session.
 ///
@@ -50,14 +68,18 @@ Map<String, int> planPaceBag(TrainingPlanRow? plan) {
 /// duration, else one open step, so a session that is only a note can still
 /// be started. Empty for a rest day alone. A race's duration is its goal
 /// time, not how long to run, so it is never a timed step.
+///
+/// [paces] null: the plan could not be read, so a step that takes its pace
+/// from it has none and is not graded (decisions § 3452).
 List<WorkoutStep> expandPlanWorkoutSteps(
   PlanWorkoutRow workout, {
-  Map<String, int> paces = const {},
+  Map<String, int>? paces = const {},
 }) {
   if (workout.kind == 'rest') return const [];
   return expandWorkoutSteps(
     structure: readWorkoutStructure(workout.structure)?.toJson(),
-    paces: paces,
+    paces: paces ?? const {},
+    pacesUnread: paces == null,
     toleranceSecPerKm: workout.targetPaceToleranceSec ?? 10,
     fallbackDistanceMetres: workout.targetDistanceM,
     fallbackPaceSecPerKm: workout.targetPaceSecPerKm,

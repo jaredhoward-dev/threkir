@@ -27,6 +27,11 @@ Future<void> _ensureSupabase() async {
   _supabaseReady = true;
 }
 
+class _SignedInApi extends ApiClient {
+  @override
+  String? get userId => 'u1';
+}
+
 class _OfflineApi extends ApiClient {
   @override
   String? get userId => null;
@@ -174,7 +179,7 @@ class _CapturingOnlineApi extends ApiClient {
   Future<OwnedRows> fetchOwnedRows() async => const OwnedRows();
 
   @override
-  Future<Set<String>> trashedRunIds() async => const {};
+  Future<Map<String, cm.DeletedRun>> trashedRuns() async => const {};
 
   @override
   Future<bool> fetchHealthDataConsented() async => true;
@@ -717,6 +722,33 @@ void main() {
       );
     });
 
+    test('a route id the store refuses is a warning, and never a sidecar file',
+        () async {
+      const refused = ['route_owner_tags', '..', 'a\u0007b'];
+      final result = await restoreFromBytes(buildBackupZip(routes: [
+        for (final id in refused) routeRow(id: id),
+        routeRow(id: 'rt-good'),
+      ]));
+
+      expect(result.routesImported, 1);
+      expect(routeStore.routes.map((r) => r.id), ['rt-good']);
+      expect([
+        for (final w in result.warnings) (w.kind, w.itemId),
+      ], containsAll([
+        // A name only the store knows is taken; the others never reach it.
+        (RestoreWarningKind.route, 'route_owner_tags'),
+        (RestoreWarningKind.routeUnusableId, null),
+      ]));
+      expect(
+          result.warnings
+              .where((w) => w.kind == RestoreWarningKind.routeUnusableId),
+          hasLength(2));
+      final sidecar = File('${tempDir.path}/routes/route_owner_tags.json');
+      expect(
+          sidecar.existsSync() ? sidecar.readAsStringSync() : '',
+          isNot(contains('waypoints')));
+    });
+
     test('non-Map waypoint entries inside a route are silently skipped',
         () async {
       final bytes = buildBackupZip(routes: [
@@ -1219,6 +1251,7 @@ void main() {
     test('backup includes gym_workouts.json + food_log.json + manifest counts',
         () async {
       await srcGym.createLocal(
+        mark: srcGym.accountMark(),
         title: 'Leg day',
         startedAt: DateTime.utc(2026, 6, 1, 7),
         sets: const [
@@ -1226,6 +1259,7 @@ void main() {
         ],
       );
       await srcFood.createLocal(
+        mark: srcFood.accountMark(),
         startedAt: DateTime.utc(2026, 6, 1, 12),
         itemName: 'Oatmeal',
         calories: 300,
@@ -1259,6 +1293,7 @@ void main() {
 
     test('restore hydrates the gym + food stores from the archive', () async {
       final workout = await srcGym.createLocal(
+        mark: srcGym.accountMark(),
         title: 'Push day',
         startedAt: DateTime.utc(2026, 6, 2, 7),
         sets: const [
@@ -1266,6 +1301,7 @@ void main() {
         ],
       );
       final entry = await srcFood.createLocal(
+        mark: srcFood.accountMark(),
         startedAt: DateTime.utc(2026, 6, 2, 12),
         itemName: 'Banana',
         calories: 90,
@@ -1311,9 +1347,74 @@ void main() {
       expect(dstFood.hasPending, isTrue);
     });
 
+    group('the gym history after a restore (decisions § 3454)', () {
+      File mark() => File('${tempDir.path}/dst_gym/older_history.mark');
+
+      Future<File> archiveOf(int workouts, {Object? complete}) async {
+        final rows = [
+          for (var i = 0; i < workouts; i++)
+            {'id': 'w$i', 'started_at': '2026-06-0${i + 1}T07:00:00Z'},
+        ];
+        final archive = Archive();
+        void add(String name, Object body) {
+          final bytes = utf8.encode(jsonEncode(body));
+          archive.addFile(ArchiveFile(name, bytes.length, bytes));
+        }
+
+        add('manifest.json', {
+          'format': 'run-app-backup',
+          'version': 1,
+          'gym_history_complete': ?complete,
+        });
+        add('gym_workouts.json', rows);
+        return File('${tempDir.path}/said.zip')
+          ..writeAsBytesSync(ZipEncoder().encode(archive));
+      }
+
+      Future<void> restore(File zip) => BackupService(api: _OfflineApi())
+          .restore(zipFile: zip, gymStore: dstGym);
+
+      test('a restore never marks the phone as holding everything, whatever '
+          'the archive says', () async {
+        for (final said in [true, null, false, 'true', 1]) {
+          await restore(await archiveOf(3, complete: said));
+          expect(dstGym.workouts, hasLength(3), reason: '$said');
+          expect(mark().existsSync(), isFalse, reason: '$said');
+          expect(dstGym.olderSetsMissing, isFalse, reason: 'signed out');
+          dstGym.noteSignIn(_SignedInApi());
+          expect(dstGym.olderSetsMissing, isTrue, reason: '$said');
+          await dstGym.clear();
+        }
+      });
+
+      test('a backup says so only when it is known', () async {
+        for (final known in [true, false]) {
+          final out = File('${tempDir.path}/known_$known.zip');
+          await BackupService.writeBackupZipStreaming(
+            outputFile: out,
+            runsOut: const [],
+            routesOut: const [],
+            profile: null,
+            settingsPrefs: const {},
+            userId: 'uid',
+            exportedFrom: 'test',
+            runsWithTracks: const [],
+            gymHistoryComplete: known,
+            fetchTrackBytes: (_) async => Uint8List(0),
+          );
+          final manifest = jsonDecode(utf8.decode(ZipDecoder()
+              .decodeBytes(out.readAsBytesSync())
+              .findFile('manifest.json')!
+              .content as List<int>)) as Map<String, dynamic>;
+          expect(manifest['gym_history_complete'], known ? true : null);
+        }
+      });
+    });
+
     test('restore of gym/food is idempotent — re-running keeps the local copy',
         () async {
       await srcGym.createLocal(
+        mark: srcGym.accountMark(),
         title: 'Once',
         startedAt: DateTime.utc(2026, 6, 3, 7),
       );
@@ -1400,10 +1501,12 @@ void main() {
       // pushCreate fails on the PK/RLS, the error is swallowed, hasPending
       // never clears, and every refresh re-runs the drain.
       final workout = await srcGym.createLocal(
+        mark: srcGym.accountMark(),
         title: 'Foreign push day',
         startedAt: DateTime.utc(2026, 6, 5, 7),
       );
       final entry = await srcFood.createLocal(
+        mark: srcFood.accountMark(),
         startedAt: DateTime.utc(2026, 6, 5, 12),
         itemName: 'Foreign banana',
         calories: 90,
@@ -1447,6 +1550,7 @@ void main() {
       // so a second restore lands as a second row rather than being dropped
       // by the idempotence check.
       await srcGym.createLocal(
+        mark: srcGym.accountMark(),
         title: 'Twice',
         startedAt: DateTime.utc(2026, 6, 6, 7),
       );

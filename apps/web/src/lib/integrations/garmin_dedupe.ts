@@ -2,6 +2,7 @@
 /// `garmin-zip.ts` so it can be unit-tested without pulling in that
 /// module's Svelte / Supabase dependency graph.
 
+import type { DeletedRun } from '../settings/recently_deleted';
 import { KEYSET_WALK_PAGE_SIZE, walkKeyset, type KeysetKey } from '../core/keyset_page';
 
 /// Canonical dedupe key for the `started_at + distance` fallback path.
@@ -28,10 +29,8 @@ export function compositeKey(startedAt: string, distanceM: number | null | undef
 /// `source='strava'` row, then the user imports the Garmin bulk-export ZIP
 /// and the `source='garmin'`-scoped dedupe never sees the Strava row — so the
 /// run duplicates. Two recordings of one effort start within seconds and
-/// cover ~the same distance; two genuinely distinct runs can't start within a
-/// few minutes of each other (you can't record two tracks at once), so we
-/// gate on BOTH axes to avoid suppressing a warm-up + race of similar
-/// distance but well-separated starts. Keep in lockstep with the Deno twin
+/// cover ~the same distance. Two short laps can pass that too, so
+/// `isStoredCopy` below is what decides. Keep in lockstep with the Deno twin
 /// `isCrossProviderDuplicate` in
 /// `apps/backend/supabase/functions/_shared/strava.ts`.
 
@@ -42,13 +41,27 @@ export interface RunIdentity {
 	distanceM: number;
 }
 
+/// A run an import is compared with. No duration, or 0, is unknown.
+export interface ImportedEffort extends RunIdentity {
+	durationS?: number;
+}
+
+/// A run read from a file, as the check against Recently deleted takes it. Its
+/// duration is the one it would be stored with, 0 when the file has none.
+export interface ImportedFileRun {
+	startedAt: string;
+	distancesM: readonly number[];
+	durationS: number;
+}
+
 /// Max start-time gap (seconds) for two rows to be the same effort.
 export const CROSS_PROVIDER_START_TOLERANCE_S = 180;
 /// Max relative distance difference for two rows to be the same effort.
 export const CROSS_PROVIDER_DISTANCE_FRACTION = 0.05;
 
 /// True when `candidate` is a near-duplicate of any row in `existing` —
-/// start within the tolerance AND distance within the fraction.
+/// start within the tolerance AND distance within the fraction. A run with no
+/// distance is never one: the start alone does not say (decisions § 3433).
 export function isCrossProviderDuplicate(
 	candidate: RunIdentity,
 	existing: readonly RunIdentity[],
@@ -60,34 +73,54 @@ export function isCrossProviderDuplicate(
 		if (dtS > CROSS_PROVIDER_START_TOLERANCE_S) continue;
 		const larger = Math.max(Math.abs(candidate.distanceM), Math.abs(row.distanceM));
 		const diff = Math.abs(candidate.distanceM - row.distanceM);
-		if (larger === 0 || diff <= larger * CROSS_PROVIDER_DISTANCE_FRACTION) return true;
+		if (larger > 0 && diff <= larger * CROSS_PROVIDER_DISTANCE_FRACTION) return true;
 	}
 	return false;
 }
 
-/// What a file that carries no id is to the runs in Recently deleted, whose
-/// starts are [deletedStarts] (null where unknown). `same`: one started in the
-/// same second, which two runs cannot do. `near`: one started within the
-/// cross-provider tolerance. The list of deleted items gives no distance to tell
-/// those apart by, and a false start the runner deleted sits this close to the
-/// run they kept, so a near one is for the runner to judge (decisions § 3417).
-export function deletedRunMatch(
-	startedAt: string,
-	deletedStarts: Iterable<string | null>,
-): 'same' | 'near' | null {
-	const at = Date.parse(startedAt);
-	let near = false;
-	for (const start of deletedStarts) {
-		const gapMs = Math.abs(at - Date.parse(start ?? ''));
-		if (gapMs < 1000) return 'same';
-		if (gapMs <= CROSS_PROVIDER_START_TOLERANCE_S * 1000) near = true;
+/// Whether [candidate] is one of [existing]: about the same start and distance,
+/// and under way at the same moment. Each repeat of a track session is a file of
+/// its own, two 400 m repeats start within the window and measure the same, and
+/// nobody is on two runs at once. A run that does not say how long it lasted is
+/// judged by the first two alone. Twins: `isStoredCopy` in `core_models` and in
+/// `_shared/strava.ts`, and the worker's `IsStoredCopy`; all replay
+/// `stored_copy_cases` in `fixtures/strava_other_upload_cases.json`.
+export function isStoredCopy(candidate: ImportedEffort, existing: readonly ImportedEffort[]): boolean {
+	return existing.some((held) => {
+		const [first, second] = candidate.startedAtMs < held.startedAtMs ? [candidate, held] : [held, candidate];
+		return (
+			(!first.durationS || second.startedAtMs < first.startedAtMs + first.durationS * 1000) &&
+			isCrossProviderDuplicate(candidate, [held])
+		);
+	});
+}
+
+/// Whether a file that names no run holds one of [deleted], the runs in Recently
+/// deleted: it started in the same second, which two runs cannot do, or it
+/// is an `isStoredCopy` of it under any of its distances. A false start the
+/// runner deleted can sit that close to the run they kept, so the distance has
+/// to agree, and a lap that began after the deleted one ended is a run of its
+/// own. A database older than the distance answers by the second alone, one
+/// older than the duration by start and distance (decisions § 3417, § 3432,
+/// § 3469). Dart twin: `isDeletedEffort`; both replay `deleted_run_cases` in
+/// `fixtures/strava_other_upload_cases.json`.
+export function isDeletedRun(file: ImportedFileRun, deleted: Iterable<DeletedRun>): boolean {
+	const startedAtMs = Date.parse(file.startedAt);
+	for (const { itemDate, distanceM, durationS } of deleted) {
+		const run = {
+			startedAtMs: Date.parse(itemDate ?? ''),
+			distanceM: distanceM ?? NaN,
+			durationS: durationS ?? undefined,
+		};
+		if (Math.abs(startedAtMs - run.startedAtMs) < 1000) return true;
+		if (file.distancesM.some((d) => isStoredCopy({ startedAtMs, distanceM: d, durationS: file.durationS }, [run]))) return true;
 	}
-	return near ? 'near' : null;
+	return false;
 }
 
 /// Whether an import is already present under any of [distancesM]: its
 /// normalised `compositeKey` is in [seenComposite], or it is a
-/// `isCrossProviderDuplicate` of [existing]. An importer whose distance rule
+/// `isStoredCopy` of [existing]. An importer whose distance rule
 /// changed passes what it stores now and what it stored before, so a run
 /// imported under the old rule is still the same run: a Garmin TCX was stored
 /// at the hop-sum of its positions until #1387 and at its device distance
@@ -97,7 +130,8 @@ export function isImportDuplicate(
 	startedAt: string,
 	distancesM: readonly number[],
 	seenComposite: ReadonlySet<string>,
-	existing: readonly RunIdentity[],
+	existing: readonly ImportedEffort[],
+	durationS?: number,
 ): boolean {
 	const startedAtMs = Date.parse(startedAt);
 	for (const distanceM of distancesM) {
@@ -105,7 +139,7 @@ export function isImportDuplicate(
 		if (seenComposite.has(compositeKey(startedAt, distanceM))) return true;
 		if (
 			Number.isFinite(startedAtMs) &&
-			isCrossProviderDuplicate({ startedAtMs, distanceM: Math.round(distanceM) }, existing)
+			isStoredCopy({ durationS, startedAtMs, distanceM: Math.round(distanceM) }, existing)
 		) {
 			return true;
 		}
@@ -113,12 +147,13 @@ export function isImportDuplicate(
 	return false;
 }
 
-/// A raw `{ id, started_at, distance_m }` row as PostgREST returns it; `id`
+/// A raw `runs` row as PostgREST returns it; `id`
 /// and `started_at` are the walk's cursor.
 export interface RawRunRow {
 	id: string;
 	started_at: string | null;
 	distance_m: number | null;
+	duration_s?: number | null;
 }
 
 /// The order both ZIP importers walk the existing runs in: newest first, `id`
@@ -148,17 +183,21 @@ export async function collectRunIdentities(
 	fetchPage: DedupePage<RawRunRow>,
 	pageSize: number = KEYSET_WALK_PAGE_SIZE,
 	onShort?: (error: unknown) => void,
-): Promise<RunIdentity[]> {
+): Promise<ImportedEffort[]> {
 	const walk = await walkKeyset(RUN_DEDUPE_ORDER, fetchPage, { pageSize });
 	if (!walk.complete) {
 		console.warn('collectRunIdentities: the walk ended short', walk.error);
 		onShort?.(walk.error);
 	}
-	const out: RunIdentity[] = [];
+	const out: ImportedEffort[] = [];
 	for (const r of walk.rows) {
 		const ms = Date.parse(r.started_at ?? '');
 		if (!Number.isFinite(ms)) continue;
-		out.push({ startedAtMs: ms, distanceM: Number(r.distance_m ?? 0) });
+		out.push({
+			startedAtMs: ms,
+			distanceM: Number(r.distance_m ?? 0),
+			durationS: Number(r.duration_s ?? 0),
+		});
 	}
 	return out;
 }

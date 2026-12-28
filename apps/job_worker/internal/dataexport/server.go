@@ -56,6 +56,7 @@ import (
 	"net/http"
 	"path"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -1002,6 +1003,15 @@ const BackupFormatVersion = 1
 // rejected by every restore path.
 const BackupFormatName = "run-app-backup"
 
+// embeddedRowCap is PostgREST's `db-max-rows`, which clamps the rows nested in
+// a row as well, with nothing in the answer to say so.
+const embeddedRowCap = 1000
+
+// GymHistoryCompleteKey is the manifest's word that every gym workout and set
+// was read. Written only when it is so; a reader takes its absence as not known
+// (decisions § 3454).
+const GymHistoryCompleteKey = "gym_history_complete"
+
 // runRef is what the backup builder retains per run while `runs.json`
 // streams past — an id plus whether the row named a canonically-shaped
 // track / HR object. Around a hundred bytes a run, against the row
@@ -1041,6 +1051,9 @@ type extraSections struct {
 	// downloads. Keys, not rows: a path per photo is bounded by a few
 	// dozen bytes where the metadata row is not.
 	photoPaths []string
+	// gymSetsShort: a workout's sets are missing or fill embeddedRowCap, so
+	// some may not be in the archive.
+	gymSetsShort bool
 }
 
 func (e *extraSections) write(entry string, rows []map[string]interface{}) error {
@@ -1058,6 +1071,11 @@ func (e *extraSections) write(entry string, rows []map[string]interface{}) error
 		if entry == "run_photos.json" {
 			if sp, ok := row["storage_path"].(string); ok && e.ownsStoragePath(sp) {
 				e.photoPaths = append(e.photoPaths, sp)
+			}
+		}
+		if entry == "gym_workouts.json" {
+			if sets, ok := row["sets"].([]interface{}); !ok || len(sets) >= embeddedRowCap {
+				e.gymSetsShort = true
 			}
 		}
 		if err := e.arr.row(row); err != nil {
@@ -1485,6 +1503,10 @@ func WriteBackupZip(ctx context.Context, w io.Writer, in BuildBackupZipInput, f 
 		"complete":            len(incomplete) == 0,
 		"incomplete":          incomplete,
 		"missing":             missing,
+	}
+	if in.ExtraTables != nil && !extras.gymSetsShort &&
+		!slices.Contains(incomplete, "gym_workouts") && !slices.Contains(incomplete, "extra_tables") {
+		manifest[GymHistoryCompleteKey] = true
 	}
 	if err := writeJSONEntry(zw, "manifest.json", manifest); err != nil {
 		return BuildResult{}, err

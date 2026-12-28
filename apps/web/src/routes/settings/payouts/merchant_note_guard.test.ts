@@ -78,7 +78,7 @@ test('the refund the note promises is issued by us, under the policy the host se
 	const cancel = edgeFunctionCode('events-cancel/index.ts');
 	assert.ok(
 		cancel.includes('refund_policy'),
-		"events-cancel no longer resolves event_pricing.refund_policy, so the note's claim that refunds follow the policy the host set on the event is unsourced.",
+		"events-cancel no longer reads the refund_policy the order was sold under, so the note's claim that refunds follow the policy the host set on the event is unsourced.",
 	);
 	assert.match(
 		cancel,

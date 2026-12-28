@@ -1,0 +1,93 @@
+import 'package:flutter_test/flutter_test.dart';
+
+import '../lib/coach_turn.dart';
+
+TurnMessage _user(String? id, String content) =>
+    (id: id, role: 'user', content: content);
+TurnMessage _coach(String? id, String content) =>
+    (id: id, role: 'assistant', content: content);
+
+int _index(List<TurnMessage> shown, String id, String role, String content) =>
+    liveRowIndex(shown, id: id, role: role, content: content);
+
+void main() {
+  test('only a refusal proves a question was not saved', () {
+    for (final status in [400, 401, 403, 404, 409, 429]) {
+      expect(mayHaveSaved(status), isFalse, reason: '$status');
+    }
+    for (final status in [null, 200, 500, 502, 503, 504]) {
+      expect(mayHaveSaved(status), isTrue, reason: '$status');
+    }
+  });
+
+  test('a saved question is a row that was not there before', () {
+    final rows = [
+      _user('a', 'How far?'),
+      _coach('b', 'Easy 5k.'),
+      _user('c', 'How far?'),
+    ];
+    expect(savedQuestionId(rows, {'a', 'b'}, 'How far?'), 'c');
+  });
+
+  test('the same question asked earlier is not proof this one was saved', () {
+    final rows = [_user('a', 'How far?'), _coach('b', 'Easy 5k.')];
+    expect(savedQuestionId(rows, {'a', 'b'}, 'How far?'), isNull);
+    expect(savedQuestionId([_coach('d', 'How far?')], {}, 'How far?'), isNull);
+    expect(savedQuestionId([_user('d', 'How fast?')], {}, 'How far?'), isNull);
+  });
+
+  test('a live row lands on the bubble already drawn for it', () {
+    final shown = [
+      _user('a', 'One'),
+      _user(null, 'Two'),
+      _coach(null, 'Run ea'),
+    ];
+    expect(_index(shown, 'a', 'user', 'One'), 0);
+    expect(_index(shown, 'x', 'user', 'Two'), 1);
+    expect(_index(shown, 'y', 'assistant', 'Run easy today.'), 2);
+  });
+
+  test('a live row that is no bubble on screen is a message of its own', () {
+    final shown = [_user('a', 'One'), _user(null, 'Two'), _coach(null, '')];
+    expect(_index(shown, 'x', 'user', 'Three'), -1);
+    expect(_index(shown, 'x', 'user', 'One'), -1);
+    expect(_index(shown, 'y', 'assistant', 'Run easy.'), -1);
+  });
+
+  test('an answer is cut until something follows it', () {
+    const none = (questionId: 'a', partial: '');
+    const part = (questionId: 'a', partial: 'Run ea');
+    final one = _user('a', 'One');
+    expect(stillCut([one], none), isTrue);
+    expect(stillCut([one, _coach(null, 'Run ea')], part), isTrue);
+    expect(stillCut([one, _coach('b', 'Run easy.')], none), isFalse);
+    expect(stillCut([one, _coach('b', 'Run easy.')], part), isFalse);
+    expect(
+      stillCut([one, _coach('b', 'Run ea'), _user('c', 'Two')], part),
+      isFalse,
+    );
+    expect(stillCut([_user('z', 'One')], none), isFalse);
+    expect(stillCut([one], null), isFalse);
+  });
+
+  test('a question left without a reply is cut only once it is overdue', () {
+    final asked = DateTime.utc(2026, 6, 1, 8);
+    final late = asked.add(coachReplyOverdue + const Duration(seconds: 1));
+    expect(overdueQuestion(_user('a', 'One'), asked, late), (
+      questionId: 'a',
+      partial: '',
+    ));
+    expect(
+      overdueQuestion(
+        _user('a', 'One'),
+        asked,
+        asked.add(const Duration(seconds: 30)),
+      ),
+      isNull,
+    );
+    expect(overdueQuestion(_coach('b', 'Run easy.'), asked, late), isNull);
+    expect(overdueQuestion(_user(null, 'One'), asked, late), isNull);
+    expect(overdueQuestion(_user('a', 'One'), null, late), isNull);
+    expect(overdueQuestion(null, asked, late), isNull);
+  });
+}

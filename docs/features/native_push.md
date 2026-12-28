@@ -160,7 +160,7 @@ works from anywhere.
 3. **A notification delivers — and the kind you pick decides whether it can.**
    `push_notifications` defaults to `important`, and `importantKinds`
    (`mailer.go`) is exactly `event_reminder`, `event_cancel`, `plan_update`,
-   `message`, `data_export_ready`, `data_export_failed`, `refund_failed`, `payment_returned`, `strava_run_removed`, `event_waitlist_slot`,
+   `message`, `data_export_ready`, `data_export_failed`, `refund_failed`, `payment_returned`, `strava_run_removed`, `safety_contact_gone`, `event_waitlist_slot`,
    `mention`, `follow_request`, `workout_reminder`. A kudos is **not** in that
    set, so testing with one on a default account produces no push and looks
    identical to a bad credential. Either flip the pref to `all` on
@@ -424,6 +424,12 @@ The device-led leg — token registration + foreground/background display:
     tapped notification opens nothing, because both would be the last
     account's. A sign-out the app was closed in is noted at the next start
     (`finishSignOut`).
+  - The background task and the app share the note, not a lock, so the task can
+    delete the token the app has just registered for the next account. It tells
+    the app when a deletion has ended (`PushTokenDebt.settleInBackground`, a
+    named port in the same process) and the app registers the platform's token
+    again. A registration that failed is also made on the next reconnect
+    (decisions § 3540).
   - Foreground display + tap-to-deep-link (`onMessage` / `onMessageOpenedApp` →
     route to the notification's target, reusing the existing in-app
     notification-target routing; `/feed` deep links already exist per

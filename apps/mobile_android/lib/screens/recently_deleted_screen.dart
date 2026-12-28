@@ -78,6 +78,18 @@ class _RecentlyDeletedScreenState extends State<RecentlyDeletedScreen>
   }
 
   @override
+  void didUpdateWidget(RecentlyDeletedScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.restored, widget.restored)) oldWidget.restored.dispose();
+  }
+
+  @override
+  void dispose() {
+    widget.restored.dispose();
+    super.dispose();
+  }
+
+  @override
   void onAuthUserChanged(String? userId) {
     setState(() {
       _items = const [];

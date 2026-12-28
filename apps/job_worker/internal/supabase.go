@@ -1125,24 +1125,26 @@ func (c *SupabaseClient) FindStravaRun(ctx context.Context, userID string, strav
 
 // FetchRunsNear returns every run for this user whose start falls within
 // toleranceS seconds of aroundMs (epoch ms), ACROSS ALL SOURCES, split into
-// the runs from Strava (with the duration each is stored with) and the rest.
+// the runs from Strava and the rest, each with the duration it is stored with.
 // It backs the near-duplicate guard on the live Strava webhook ingest path:
 // the metadata.strava_id key only catches a re-import of the same Strava
 // activity, never the same effort already present under Garmin / HealthKit
-// (IsCrossProviderDuplicate) or under another Strava id (IsOtherStravaUpload).
+// (IsStoredCopy) or under another Strava id (IsOtherStravaUpload).
 //
 // The query is time-bounded (started_at between aroundMs ± toleranceS) so it
 // returns a handful of rows even for a user with a huge history — no
 // PostgREST 1000-row cap concern, and one cheap index range read per webhook
 // event rather than pulling the whole run history into memory.
 func (c *SupabaseClient) FetchRunsNear(ctx context.Context, userID string, aroundMs int64, toleranceS int) (HeldRuns, error) {
-	lo := time.UnixMilli(aroundMs - int64(toleranceS)*1000).UTC().Format(time.RFC3339)
-	hi := time.UnixMilli(aroundMs + int64(toleranceS)*1000).UTC().Format(time.RFC3339)
+	// To the fraction: insert_strava_run checks the same window, and a run only
+	// it can see would be asked about for ever.
+	lo := time.UnixMilli(aroundMs - int64(toleranceS)*1000).UTC().Format(time.RFC3339Nano)
+	hi := time.UnixMilli(aroundMs + int64(toleranceS)*1000).UTC().Format(time.RFC3339Nano)
 	q := url.Values{}
 	q.Set("user_id", "eq."+userID)
 	q.Set("started_at", "gte."+lo)
 	q.Add("started_at", "lte."+hi)
-	q.Set("select", "started_at,distance_m,duration_s,source")
+	q.Set("select", "id,started_at,distance_m,duration_s,source")
 	u := c.BaseURL + "/rest/v1/" + schema.TableRuns + "?" + q.Encode()
 	var out HeldRuns
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
@@ -1154,6 +1156,7 @@ func (c *SupabaseClient) FetchRunsNear(ctx context.Context, userID string, aroun
 		return out, err
 	}
 	var rows []struct {
+		ID        string   `json:"id"`
 		StartedAt string   `json:"started_at"`
 		DistanceM *float64 `json:"distance_m"`
 		DurationS *int     `json:"duration_s"`
@@ -1163,6 +1166,7 @@ func (c *SupabaseClient) FetchRunsNear(ctx context.Context, userID string, aroun
 		return out, err
 	}
 	for _, r := range rows {
+		out.IDs = append(out.IDs, r.ID)
 		t, perr := time.Parse(time.RFC3339, r.StartedAt)
 		if perr != nil {
 			continue
@@ -1171,14 +1175,13 @@ func (c *SupabaseClient) FetchRunsNear(ctx context.Context, userID string, aroun
 		if r.DistanceM != nil {
 			dist = *r.DistanceM
 		}
-		identity := RunIdentity{StartedAtMs: t.UnixMilli(), DistanceM: dist}
-		if r.Source == nil || *r.Source != "strava" {
-			out.FromElsewhere = append(out.FromElsewhere, identity)
-			continue
-		}
-		effort := StravaEffort{RunIdentity: identity}
+		effort := TimedEffort{RunIdentity: RunIdentity{StartedAtMs: t.UnixMilli(), DistanceM: dist}}
 		if r.DurationS != nil {
 			effort.DurationS = *r.DurationS
+		}
+		if r.Source == nil || *r.Source != "strava" {
+			out.FromElsewhere = append(out.FromElsewhere, effort)
+			continue
 		}
 		out.FromStrava = append(out.FromStrava, effort)
 	}
@@ -1219,9 +1222,14 @@ func (c *SupabaseClient) privacyDefaultAudience(ctx context.Context, userID stri
 // writers see one consistent shape. is_public / followers_only honour the
 // user's privacy_default (persona #27), fail-closed to owner-only.
 //
+// The insert goes through insert_strava_run, which checks under the runner's
+// lock that no run outside `seen` starts near this one; if one does, nothing
+// is saved and the answer is ErrStravaRunAppeared (decisions § 3439), with the
+// runs in Recently deleted among them (decisions § 3484).
+//
 // Returns the inserted row's id (so the caller can subsequently
 // upload the gzipped track + PATCH track_url).
-func (c *SupabaseClient) InsertStravaRun(ctx context.Context, userID string, act *StravaActivity) (*IngestedRunInfo, error) {
+func (c *SupabaseClient) InsertStravaRun(ctx context.Context, userID string, act *StravaActivity, seen []string) (*IngestedRunInfo, error) {
 	activityType, leftOut := classifyStravaActivity(stravaSport(act))
 	if activityType == "" {
 		return nil, fmt.Errorf("strava run insert: %s is not a run, walk or hike", leftOut)
@@ -1283,29 +1291,47 @@ func (c *SupabaseClient) InsertStravaRun(ctx context.Context, userID string, act
 	if act.TotalElevationGain != nil {
 		row["elevation_gain_m"] = int(math.Round(*act.TotalElevationGain))
 	}
-	payload, err := json.Marshal(row)
-	if err != nil {
-		return nil, err
+	if seen == nil {
+		seen = []string{}
 	}
-	u := c.BaseURL + "/rest/v1/" + schema.TableRuns
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, u, bytes.NewReader(payload))
-	if err != nil {
-		return nil, err
+	var rows []struct {
+		ID        string   `json:"id"`
+		Inserted  bool     `json:"inserted"`
+		Deleted   bool     `json:"deleted"`
+		StartedAt string   `json:"started_at"`
+		DistanceM *float64 `json:"distance_m"`
+		DurationS *int     `json:"duration_s"`
 	}
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Prefer", "return=representation")
-	body, err := c.do(ctx, req)
-	if err != nil {
-		return nil, err
-	}
-	var rows []IngestedRunInfo
-	if err := json.Unmarshal(body, &rows); err != nil {
+	if err := c.rpc(ctx, "insert_strava_run", map[string]any{
+		"p_run": row, "p_tolerance_s": CrossProviderStartToleranceS, "p_seen": seen, "p_with_deleted": true,
+	}, &rows); err != nil {
 		return nil, err
 	}
 	if len(rows) == 0 {
 		return nil, ErrStravaRunNotKept
 	}
-	return &rows[0], nil
+	if !rows[0].Inserted {
+		appeared := &StravaRunAppearedError{}
+		for _, r := range rows {
+			if !r.Deleted {
+				continue
+			}
+			started, err := time.Parse(time.RFC3339, r.StartedAt)
+			if err != nil {
+				return nil, fmt.Errorf("strava run insert: start of a deleted run: %w", err)
+			}
+			effort := TimedEffort{RunIdentity: RunIdentity{StartedAtMs: started.UnixMilli()}}
+			if r.DistanceM != nil {
+				effort.DistanceM = *r.DistanceM
+			}
+			if r.DurationS != nil {
+				effort.DurationS = *r.DurationS
+			}
+			appeared.Deleted = append(appeared.Deleted, DeletedRunNear{ID: r.ID, Effort: effort})
+		}
+		return nil, appeared
+	}
+	return &IngestedRunInfo{ID: rows[0].ID, UserID: userID}, nil
 }
 
 // SettleStravaTrack calls settle_strava_track (migration 20280217140000):
@@ -2390,6 +2416,21 @@ const exportDirectMessagesReceivedSelect = "id,sender_id,recipient_id,body,creat
 // EVENT_ORDERS_AS_HOST_SELECT in export-data/backup_spec.ts.
 const exportEventOrdersAsHostSelect = "id,event_id,instance_start,host_user_id,amount_cents,currency,platform_fee_cents,status,created_at,paid_at,refunded_at,refund_initiated_at"
 
+// exportDonationsGivenSelect is a donation as its donor made it: what they
+// typed, what they paid and what came back, with the Stripe ids of their own
+// payment. It leaves out who runs the fundraiser (owner_user_id), the
+// platform's share of it (platform_fee_cents) and the checkout's retry key
+// (client_request_id), none of which the donor was shown (Art 15(4)). Twin of
+// DONATIONS_GIVEN_SELECT in export-data/backup_spec.ts.
+const exportDonationsGivenSelect = "id,fundraiser_id,donor_user_id,display_name,message,is_anonymous,amount_cents,refunded_cents,currency,status,created_at,paid_at,refunded_at,stripe_checkout_session_id,stripe_payment_intent_id"
+
+// exportDonationsReceivedSelect is a donation as the owner of the fundraiser
+// may keep it: how much, when, and what became of it, with the id of their own
+// fundraiser to say which page it was for. Nothing of the donor, the Stripe
+// ids, or the donation's own id (Art 15(4), decisions § 3509). Twin of
+// DONATIONS_RECEIVED_SELECT in export-data/backup_spec.ts.
+const exportDonationsReceivedSelect = "fundraiser_id,amount_cents,refunded_cents,currency,status,created_at,paid_at,refunded_at"
+
 // exportPersonalDataSpecs is the SINGLE SOURCE OF TRUTH for which
 // personal-data tables the Art 20 export fetches one-row-per-table.
 // `uid` must already be url.QueryEscape'd by the caller (the filter
@@ -2996,6 +3037,42 @@ func exportPersonalDataSpecs(uid string) []exportTableSpec {
 			filter: "events.host_user_id=eq." + uid,
 			sel:    "*,events!inner(host_user_id)",
 		},
+		// donations the subject gave while signed in (decisions § 3487). A gift
+		// made without an account names nobody and is found only on request.
+		{
+			name: "donations_given.json", table: schema.TableDonations,
+			filter: "donor_user_id=eq." + uid, sel: exportDonationsGivenSelect,
+		},
+		// fundraisers the subject runs: the page as they wrote it (decisions
+		// § 3509). The donations to it ship beside it without the donors.
+		{
+			name: "fundraisers.json", table: schema.TableFundraisers,
+			filter: "owner_user_id=eq." + uid, sel: "*",
+		},
+		{
+			name: "donations_received.json", table: schema.TableDonations,
+			filter: "owner_user_id=eq." + uid, sel: exportDonationsReceivedSelect,
+		},
+		// What the subject wrote for others to use, under an owner column the
+		// guard did not know (decisions § 3509): the segments they drew on a
+		// route, the challenges they set up, the races they added to the
+		// calendar, and the checkpoints they entered for an event.
+		{
+			name: "segments_created.json", table: schema.TableSegments,
+			filter: "author_id=eq." + uid, sel: "*",
+		},
+		{
+			name: "challenges_created.json", table: schema.TableChallenges,
+			filter: "creator_id=eq." + uid, sel: "*",
+		},
+		{
+			name: "race_listings_submitted.json", table: schema.TableRaceListings,
+			filter: "submitted_by=eq." + uid, sel: "*",
+		},
+		{
+			name: "event_checkpoints_created.json", table: schema.TableEventCheckpoints,
+			filter: "created_by=eq." + uid, sel: "*",
+		},
 		// achievements — the subject's earned badges (PR / segment / streak /
 		// distance / plan), tier, and earned_at. Owner-scoped (user_id) Art 20
 		// personal data. Surfaced by the widened export-completeness guard
@@ -3217,6 +3294,27 @@ func (c *SupabaseClient) StreamExportPersonalDataTables(
 		comp.note(strings.TrimSuffix(connectedAppsEntry, ".json"), written, total, complete)
 	}
 
+	for _, s := range privateExportSections {
+		u := c.BaseURL + "/rest/v1/rpc/" + privateExportRPCPrefix + s.section +
+			"?p_user_id=" + uid + "&order=" + s.order
+		written := 0
+		total, complete, err := walkExportPages(ctx, c, u, func(page []map[string]interface{}) error {
+			if err := emit(s.section+".json", page); err != nil {
+				return err
+			}
+			written += len(page)
+			return nil
+		})
+		if err != nil {
+			var ee *emitError
+			if errors.As(err, &ee) {
+				return comp, ee.err
+			}
+			complete = false
+		}
+		comp.note(s.section, written, total, complete)
+	}
+
 	return comp, nil
 }
 
@@ -3228,6 +3326,26 @@ const (
 	jobsSummaryRPC            = "export_job_counts"
 	jobsSummaryEntry          = "jobs_summary.json"
 )
+
+const privateExportRPCPrefix = "export_"
+
+// privateExportSections is the rest of what the private schema holds about the
+// subject (decisions § 3518): `<section>.json` from the service-only
+// export_<section>(p_user_id), ordered by a key unique within one person's
+// rows. PRIVATE_EXPORT_SECTIONS in the Edge Function is the same list.
+var privateExportSections = []struct{ section, order string }{
+	{"withheld_run_hr", "run_id"},
+	{"followed_strava_activities", "activity_id"},
+	{"former_strava_links", "athlete_id"},
+	{"deleted_strava_runs", "run_id"},
+	{"connected_app_entries", "kind,item_id"},
+	{"connected_app_food_deletions", "entry_id"},
+	{"signup_source", "created_at"},
+	{"share_link_code", "code"},
+	{"share_link_visits", "kind,entity_id,day"},
+	{"share_link_arrivals", "kind,item_id"},
+	{"live_overlay_settings", "created_at"},
+}
 
 // DownloadRawTrackBytes pulls the **gzipped** bytes from Storage
 // without decoding. Sibling of DownloadTrack which decompresses +

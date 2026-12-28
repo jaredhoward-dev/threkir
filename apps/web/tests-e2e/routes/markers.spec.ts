@@ -211,6 +211,7 @@ test.describe('/routes/[id] — course markers', () => {
 		const rows = page.locator('.markers-list .marker-row');
 		await expect(rows).toHaveCount(1);
 		await expect(rows.first().locator('.marker-label')).toHaveText('Typed aid');
+		await expect(page.locator('.markers-head button')).toBeFocused();
 	});
 
 	test('owner sees draggable pins on the map and a drag-to-move hint', async ({ page }) => {

@@ -4,7 +4,7 @@
 	import { goto } from '$app/navigation';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import {
-		fetchNotifications,
+		fetchNotificationsWithError,
 		markNotificationRead,
 		markAllNotificationsRead,
 		type NotificationView,
@@ -24,6 +24,7 @@
 	let open = $state(false);
 	let loading = $state(false);
 	let items = $state<NotificationView[]>([]);
+	let listError = $state<string | null>(null);
 
 	// Focus-trap state mirrors the account popover in +layout.svelte —
 	// audit/accessibility (2026-05-25) High: pre-fix, Tab escaped the
@@ -81,7 +82,9 @@
 	async function refreshList() {
 		loading = true;
 		try {
-			items = await fetchNotifications(15);
+			const read = await fetchNotificationsWithError(15);
+			items = read.notifications;
+			listError = read.error ? errorCopy(read.error, m, 'NotificationBell: listError') : null;
 		} finally {
 			loading = false;
 		}
@@ -254,6 +257,8 @@
 				return m('notificationBell.refundFailed');
 			case 'payment_returned':
 				return m('notificationsList.verbPaymentReturned');
+			case 'safety_contact_gone':
+				return m('notificationsList.verbSafetyContactGone');
 			default:
 				return m('notificationBell.generic');
 		}
@@ -332,6 +337,11 @@
 
 			{#if loading}
 				<p class="muted">{m('shell.loading')}</p>
+			{:else if listError !== null}
+				<p class="muted" role="alert" data-testid="notif-popover-error">
+					{listError}
+					<button class="link-btn" type="button" onclick={handsFocus(refreshList, ['[data-testid="notif-popover-error"] button', '#notif-popover-heading'])}>{m('profile.retry')}</button>
+				</p>
 			{:else if items.length === 0}
 				<p class="muted">{m('notificationBell.empty')}</p>
 			{:else}

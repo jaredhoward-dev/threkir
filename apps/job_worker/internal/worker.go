@@ -72,7 +72,9 @@ type Backend interface {
 	// present under another provider or under another Strava id: the
 	// near-duplicate guard the per-source strava_id key misses.
 	FetchRunsNear(ctx context.Context, userID string, aroundMs int64, toleranceS int) (HeldRuns, error)
-	InsertStravaRun(ctx context.Context, userID string, act *StravaActivity) (*IngestedRunInfo, error)
+	// InsertStravaRun saves the activity unless a run that is not in `seen`
+	// has started near it since: ErrStravaRunAppeared, with nothing saved.
+	InsertStravaRun(ctx context.Context, userID string, act *StravaActivity, seen []string) (*IngestedRunInfo, error)
 	// SettleStravaTrack points a run at its stored track with the bests inside
 	// it, or, with an empty trackURL, records that Strava has no track.
 	SettleStravaTrack(ctx context.Context, runID, trackURL string, bests map[string]*int) error
@@ -88,6 +90,7 @@ type Backend interface {
 	// functions of the same names document (migration 20280628140200).
 	TakeStravaEdit(ctx context.Context, userID string, activityID int64, edit StravaEdit) (string, error)
 	RemoveRunDeletedOnStrava(ctx context.Context, userID string, activityID, deletedAt int64, confirmed bool) (string, error)
+	ReportStravaDeletion(ctx context.Context, athleteID, activityID, eventTime int64) error
 	// Webhook dedupe — bound to the `webhook_events` table. Returned
 	// `inserted == false` means the row already existed (Strava-side
 	// retry); the caller treats that as "ack 200, skip ingest".
@@ -211,6 +214,7 @@ type Backend interface {
 	// GetDataExportJob returns ErrExportJobGone when the row has
 	// cascaded away with a deleted account.
 	GetDataExportJob(ctx context.Context, exportJobID string) (*ExportJobRow, error)
+	LatestDataExportJob(ctx context.Context, userID string) (*ExportJobRow, error)
 	// Both writes are conditional and report whether a row matched:
 	// false means the row was closed under the attempt (stalled,
 	// expired, or built by another delivery) and must stay closed.

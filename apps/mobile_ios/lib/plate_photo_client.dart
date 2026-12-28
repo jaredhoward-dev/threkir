@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'ai_disclosure.dart';
+import 'char_limit.dart';
 import 'exif_strip.dart';
 import 'nutrition_totals.dart' show mealSlots;
 import 'payload_hash.dart';
@@ -64,6 +65,7 @@ PlatePhotoErrorKind platePhotoErrorKind(int status, Object? body) {
 const double kPlateUploadLongEdgePx = 1568;
 const int kPlateUploadJpegQuality = 85;
 const int kMaxPlateNoteChars = 200;
+const int kMaxPlateItemNameChars = 120;
 
 class PlateItem {
   final String itemName;
@@ -142,9 +144,7 @@ String platePhotoBody(Uint8List bytes, String note) {
   return jsonEncode({
     'image': base64Encode(clean),
     'media_type': mime,
-    'note': trimmed.length > kMaxPlateNoteChars
-        ? trimmed.substring(0, kMaxPlateNoteChars)
-        : trimmed,
+    'note': clampChars(trimmed, kMaxPlateNoteChars),
   });
 }
 

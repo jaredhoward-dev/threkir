@@ -35,7 +35,9 @@ import (
 //   - An activity `delete` for such a run → once Strava answers that the
 //     activity is gone, the run goes to Recently deleted
 //     (handler_strava_edits.go). A link that has ended counts here too
-//     (decisions § 3425).
+//     (decisions § 3425). A read refused with 401 or 403 answers neither
+//     way, so it is asked again with each new access token until the event
+//     is 48 hours old (decisions § 3433).
 //   - Any other aspect → finish_job(done).
 //   - Integration row missing (user disconnected since the webhook
 //     fired) → finish_job(done). Strava would retry forever on
@@ -70,6 +72,19 @@ func (w *Worker) handleStravaEvent(ctx context.Context, job *Job) error {
 	}
 	if p.ImportedRunID != remembered {
 		w.rememberStravaRun(ctx, job, p.ImportedRunID)
+	}
+	var paced *RetryAfterError
+	if errors.As(err, &paced) {
+		if job.Attempts < StravaEventMaxAttempts {
+			return err
+		}
+		// Outages can use up the attempts while the deletion is still worth
+		// asking about; a new job carries on with the same event time.
+		if reportErr := w.Backend.ReportStravaDeletion(ctx, p.OwnerID, p.ObjectID, p.EventTime); reportErr != nil {
+			return fmt.Errorf("strava_event: deletion not handed on: %w", reportErr)
+		}
+		w.Log.Warn("strava_event: attempts used up; deletion left for the hourly sweep", "activity_id", p.ObjectID)
+		return nil
 	}
 	throttled := false
 	var hErr *HTTPError
@@ -238,6 +253,7 @@ func (w *Worker) processStravaEvent(ctx context.Context, p *StravaEventPayload, 
 	}
 
 	accessToken := tokens.AccessToken
+	accessTokenEnds := tokens.TokenExpiry
 	// Proactive refresh: if the token expires within 5 minutes of now,
 	// rotate it before the activity fetch. Webhooks can fire hours
 	// after the user last touched the app, so the "live" access token
@@ -248,6 +264,7 @@ func (w *Worker) processStravaEvent(ctx context.Context, p *StravaEventPayload, 
 		if refreshErr == nil && fresh != nil && fresh.AccessToken != "" {
 			accessToken = fresh.AccessToken
 			expiry := time.Unix(fresh.ExpiresAt, 0).UTC()
+			accessTokenEnds = &expiry
 			// Compare-and-set, as every refresh: it never replaces a newer pair,
 			// and it takes back an end the sweep wrote when it lost this race
 			// (decisions § 3366).
@@ -266,7 +283,7 @@ func (w *Worker) processStravaEvent(ctx context.Context, p *StravaEventPayload, 
 				newer, readErr := w.stravaTokenStoredSince(ctx, userID, tokens.RefreshToken, firstAttempt)
 				refreshFailedForNow = readErr
 				if newer != "" {
-					accessToken = newer
+					accessToken, accessTokenEnds = newer, nil
 				} else if deleted && readErr == nil {
 					return errors.Join(w.removeRunsWithNobodyToAsk(ctx, holders, p), notHereYet)
 				}
@@ -317,8 +334,7 @@ func (w *Worker) processStravaEvent(ctx context.Context, p *StravaEventPayload, 
 		}
 		if deleted {
 			if !result.Gone {
-				w.Log.Warn("strava_event: deletion not confirmed, the grant was refused; run kept", "activity_id", p.ObjectID)
-				return nil
+				return w.askAgainAboutStravaDeletion(p, accessTokenEnds)
 			}
 			return errors.Join(w.removeRunsDeletedOnStrava(ctx, holders, p), notHereYet)
 		}
@@ -369,35 +385,12 @@ func (w *Worker) processStravaEvent(ctx context.Context, p *StravaEventPayload, 
 	// Garmin bulk-export ZIP or Apple HealthKit) lands the effort under a
 	// different source with no shared provider id. Pull the runs starting
 	// within the tolerance window across all sources and skip if this effort
-	// already exists under any of them. A run from Strava under another id (a
-	// watch and a phone each uploaded it) must also be under way at the same
-	// moment, so the next repeat of a track session is not taken for the one
-	// before it (decisions § 3315). A read that failed cannot say the
+	// already exists under any of them. The two must also have been under way at
+	// the same moment, so the next repeat of a track session is not taken for
+	// the one before it (decisions § 3315, § 3463). A read that failed cannot say the
 	// effort is new, and nothing takes a second copy away later, so the event
 	// waits and is read again (decisions § 3212).
-	if startMs, perr := time.Parse(time.RFC3339, act.StartDate); perr == nil {
-		near, nearErr := w.Backend.FetchRunsNear(
-			ctx, userID, startMs.UnixMilli(), CrossProviderStartToleranceS)
-		if nearErr != nil {
-			return stravaNearDuplicateUnread(nearErr)
-		}
-		effort := StravaEffort{
-			RunIdentity: RunIdentity{StartedAtMs: startMs.UnixMilli(), DistanceM: act.Distance},
-			DurationS:   storedStravaDurationS(act),
-		}
-		if IsCrossProviderDuplicate(effort.RunIdentity, near.FromElsewhere) {
-			w.Log.Info("strava_event: skip — same effort already present under another source",
-				"activity_id", p.ObjectID, "user_id", userID)
-			return nil
-		}
-		if IsOtherStravaUpload(effort, near.FromStrava) {
-			w.Log.Info("strava_event: skip — same run already here under another Strava id",
-				"activity_id", p.ObjectID, "user_id", userID)
-			return nil
-		}
-	}
-
-	info, err := w.Backend.InsertStravaRun(ctx, userID, act)
+	info, err := w.saveStravaRunOnce(ctx, userID, act)
 	if err != nil {
 		// A concurrent backfill (strava-import EF) can insert the same
 		// activity between our dedupe check and this insert, colliding on the
@@ -410,12 +403,20 @@ func (w *Worker) processStravaEvent(ctx context.Context, p *StravaEventPayload, 
 				"activity_id", p.ObjectID, "user_id", userID)
 			return nil
 		}
+		if hErr != nil && hErr.StatusCode == http.StatusNotFound {
+			// insert_strava_run is not there: a worker released ahead of the
+			// migration. The activity waits for it rather than being lost.
+			err = &HTTPError{StatusCode: http.StatusServiceUnavailable, Body: hErr.Body}
+		}
 		if errors.Is(err, ErrStravaRunNotKept) {
 			w.Log.Info("strava_event: the database keeps no run for this activity; not imported",
 				"activity_id", p.ObjectID, "user_id", userID)
 			return nil
 		}
 		return fmt.Errorf("strava_event: insert run: %w", err)
+	}
+	if info == nil {
+		return nil
 	}
 	p.ImportedRunID = info.ID
 
@@ -430,6 +431,61 @@ func (w *Worker) processStravaEvent(ctx context.Context, p *StravaEventPayload, 
 		return nil
 	}
 	return w.storeStravaTrack(ctx, accessToken, p.ObjectID, info.ID, info.UserID, activityType, act.StartDate)
+}
+
+// stravaInsertAttempts bounds how often one event compares itself with runs
+// that arrived while it was deciding. Each round takes a new one, so more than
+// a few means something is wrong, and the event waits instead.
+const stravaInsertAttempts = 5
+
+// saveStravaRunOnce saves the activity unless the runner holds the same effort,
+// nil when they do. The database refuses the insert if a run this has not
+// compared turned up since the read, whoever saved it, and the read is made
+// again (decisions § 3439). The same refusal names the runs in Recently deleted
+// near it, and the activity is not saved while one of those is the same effort
+// (decisions § 3484).
+func (w *Worker) saveStravaRunOnce(ctx context.Context, userID string, act *StravaActivity) (*IngestedRunInfo, error) {
+	started, startErr := time.Parse(time.RFC3339, act.StartDate)
+	effort := TimedEffort{
+		RunIdentity: RunIdentity{StartedAtMs: started.UnixMilli(), DistanceM: act.Distance},
+		DurationS:   storedStravaDurationS(act),
+	}
+	var notThisRun []string
+	for attempt := 0; attempt < stravaInsertAttempts; attempt++ {
+		var near HeldRuns
+		if startErr == nil {
+			var err error
+			near, err = w.Backend.FetchRunsNear(ctx, userID, effort.StartedAtMs, CrossProviderStartToleranceS)
+			if err != nil {
+				return nil, stravaNearDuplicateUnread(err)
+			}
+		}
+		if IsStoredCopy(effort, near.FromElsewhere) {
+			w.Log.Info("strava_event: skip — same effort already present under another source",
+				"activity_id", act.ID, "user_id", userID)
+			return nil, nil
+		}
+		if IsOtherStravaUpload(effort, near.FromStrava) {
+			w.Log.Info("strava_event: skip — same run already here from Strava",
+				"activity_id", act.ID, "user_id", userID)
+			return nil, nil
+		}
+		info, err := w.Backend.InsertStravaRun(ctx, userID, act, append(near.IDs, notThisRun...))
+		if !errors.Is(err, ErrStravaRunAppeared) {
+			return info, err
+		}
+		var appeared *StravaRunAppearedError
+		if errors.As(err, &appeared) {
+			for _, deleted := range appeared.Deleted {
+				if IsDeletedRun(effort, deleted.Effort) {
+					w.Log.Info("strava_event: skip — same effort is in Recently deleted", "activity_id", act.ID)
+					return nil, nil
+				}
+				notThisRun = append(notThisRun, deleted.ID)
+			}
+		}
+	}
+	return nil, &HTTPError{StatusCode: http.StatusServiceUnavailable, Body: "runs near the activity kept arriving"}
 }
 
 // stravaNearDuplicateUnread is always retryable: Strava has been answered, so
@@ -490,6 +546,26 @@ func (w *Worker) stravaTokenStoredSince(ctx context.Context, userID, refusedRefr
 // runner has the run in Recently deleted, or the activity is held (decisions
 // § 3224). Trying again would answer the same.
 var ErrStravaRunNotKept = errors.New("strava run insert: no row returned")
+
+// ErrStravaRunAppeared is an insert refused because a run its caller had not
+// compared starts near it. Nothing was saved.
+var ErrStravaRunAppeared = errors.New("strava run insert: another run appeared near this one")
+
+// StravaRunAppearedError is an ErrStravaRunAppeared with the runs it named that
+// are in Recently deleted, which FetchRunsNear does not read.
+type StravaRunAppearedError struct {
+	Deleted []DeletedRunNear
+}
+
+// DeletedRunNear is a run in Recently deleted that starts near a new activity.
+type DeletedRunNear struct {
+	ID     string
+	Effort TimedEffort
+}
+
+func (e *StravaRunAppearedError) Error() string { return ErrStravaRunAppeared.Error() }
+
+func (e *StravaRunAppearedError) Unwrap() error { return ErrStravaRunAppeared }
 
 // narrowRunToStrava applies AudienceAfterStravaUpdate to a run and records
 // the Strava audience it saw. The write lands only on the row as it was read:

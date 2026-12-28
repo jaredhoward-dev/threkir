@@ -217,3 +217,27 @@ for (const pair of REFUSAL_PAIRS) {
 		);
 	});
 }
+
+test('the terms the page sends are the ones events-checkout compares (decisions § 3517)', () => {
+	const dir = resolve(repoRoot, 'apps/backend/supabase/functions/events-checkout');
+	const compared = [
+		...readFileSync(resolve(dir, 'session.ts'), 'utf8').matchAll(/seen\.(\w+) === now\.\1/g),
+	].map((m) => m[1]);
+	const sent = /shown: \{([^}]*)\}/.exec(callerBody(readFileSync(dataTs, 'utf8'), 'startEventCheckout'));
+	assert.ok(sent, 'startEventCheckout no longer sends what the page showed');
+	// One key short and the function refuses every sale.
+	assert.deepEqual([...sent[1].matchAll(/(\w+):/g)].map((m) => m[1]).sort(), compared.sort());
+	assert.ok(compared.includes('refund_policy') && compared.includes('price_cents'));
+
+	const register = handlerBlock(
+		readFileSync(resolve(repoRoot, 'apps/web/src/routes/clubs/[slug]/events/[id]/+page.svelte'), 'utf8'),
+		'async function register()',
+		'async function joinWaitlist(',
+	);
+	assert.match(register, /startEventCheckout\(event\.id, activeInstance, pricing\)/);
+	assert.match(
+		register,
+		/if \(code === 'checkout_changed' \|\| code === 'event_not_priced'\) \{\s*readingTerms = true;\s*await load\(\{ inPlace: true \}\)/,
+		'the page must read the new terms, or every further press is refused',
+	);
+});

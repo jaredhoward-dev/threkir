@@ -8,6 +8,7 @@
 
 import 'package:core_models/core_models.dart' show DistanceUnit, kMetresPerMile;
 
+import 'char_limit.dart';
 import 'preferences.dart' show UnitFormat;
 import 'recurrence.dart'
     show instantForWallInZoneOrLocal, wallTimeInZoneOrLocal;
@@ -202,13 +203,13 @@ List<GroupRunProblem> groupRunProblems(GroupRunDraft d, String unit,
     {bool needAck = true}) {
   final out = <GroupRunProblem>[];
   final title = d.title.trim();
-  if (title.isEmpty || title.length > groupRunTitleMax) {
+  if (title.isEmpty || !withinChars(title, groupRunTitleMax)) {
     out.add(GroupRunProblem.title);
   }
   if (!_isoWeekdays.contains(d.weekday)) out.add(GroupRunProblem.weekday);
   if (!_validTime(d.time)) out.add(GroupRunProblem.time);
   final place = d.place.trim();
-  if (place.isEmpty || place.length > groupRunPlaceMax) {
+  if (place.isEmpty || !withinChars(place, groupRunPlaceMax)) {
     out.add(GroupRunProblem.place);
   }
   final lat = d.lat;

@@ -56,6 +56,7 @@ class Database {
 			uploadTrack: async (path, bytes) => void this.files.set(path, bytes),
 			uploadHeartRate: async (path, bytes) => void this.files.set(path, bytes),
 			fetchValidEventIds: async () => new Set(),
+			fetchGoneOnStrava: async () => new Set(),
 			fetchOwned: async () => ({
 				runIds: ids(this.runs),
 				runIdByExternalId: new Map(
@@ -63,7 +64,7 @@ class Database {
 						.filter((r) => typeof r.external_id === 'string')
 						.map((r) => [r.external_id as string, r.id as string])
 				),
-				trashedRunIds: new Set<string>(),
+				trashedRuns: new Map(),
 				filledByRunId: new Map(
 					this.owned(this.runs, uid).map(
 						(r) => [r.id as string, new Set(RUN_FILL_COLUMNS.filter((key) => r[key]))] as const
@@ -77,10 +78,12 @@ class Database {
 				),
 				runIdentities: this.owned(this.runs, uid).map((r) => ({
 					startedAtMs: Date.parse(String(r.started_at)),
-					distanceM: Number(r.distance_m ?? 0)
+					distanceM: Number(r.distance_m ?? 0),
+					durationS: Number(r.duration_s ?? 0)
 				})),
 				routeIds: ids(this.routes),
 				gymWorkoutIds: ids(this.gym),
+				gymVersionsWithoutSets: new Map(),
 				foodIds: ids(this.food)
 			}),
 			upsertRoute: async (row) => this.put(this.routes, row, uid),
@@ -105,6 +108,7 @@ class Database {
 			},
 			upsertGymWorkout: async (row) => this.put(this.gym, row, uid),
 			upsertGymSets: async () => {},
+			fillGymSets: async () => false,
 			upsertFood: async (rows) => {
 				for (const r of rows) this.put(this.food, r, uid);
 			}

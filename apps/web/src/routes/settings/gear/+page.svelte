@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { charLimit, refuseTooLong } from '#lib/util/char_limit.svelte.ts';
 	import { settingRowId } from '#lib/settings/settings_search.ts';
 	import SectionHeader from '#lib/components/SectionHeader.svelte';
 	import { onMount } from 'svelte';
@@ -32,6 +33,7 @@
 	import type { Run } from '#lib/types.ts';
 	import { getUnit } from '#lib/format/units.svelte.ts';
 	import { gearWear } from '#lib/gear/gear_wear.ts';
+	import { withSavedWearLogs } from '#lib/gear/wear_log_list.ts';
 	import { rotationPick } from '#lib/gear/rotation_pick.ts';
 	import { gearBackfillCandidates, gearPurchaseSince } from '#lib/gear/gear_backfill.ts';
 	import GearBackfillModal from '#lib/components/GearBackfillModal.svelte';
@@ -47,8 +49,39 @@
 	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import SkeletonBlock from '#lib/components/SkeletonBlock.svelte';
 
+	const WEAR_NOTE_MAX = 500;
+
+	type GearPatch = Pick<
+		Gear,
+		'name' | 'brand' | 'model' | 'purchased_at' | 'target_distance_m' | 'notes'
+	>;
+
 	let gear = $state<GearWithDistance[]>([]);
 	let loading = $state(true);
+	// A failed first read is an error with Retry, never "No shoes yet"; a failed
+	// refresh keeps the rows and says so (decisions § 3436).
+	let gearLoaded = false;
+	let gearFailed = $state(false);
+	let gearReads = 0;
+	let gearDrawn = 0;
+
+	async function reloadGear() {
+		const read = ++gearReads;
+		try {
+			const rows = await fetchMyGear();
+			// Two saves can reload at once; an older answer never replaces a newer.
+			if (read < gearDrawn) return;
+			gearDrawn = read;
+			gear = rows;
+			gearLoaded = true;
+			gearFailed = false;
+		} catch (e) {
+			console.error('settings/gear: gear read failed', e);
+			if (read < gearDrawn) return;
+			if (gearLoaded) showToast(t('settingsGear.stale'), 'error');
+			else gearFailed = true;
+		}
+	}
 	let activeTab = $state<GearKind>('shoe');
 	let editingId = $state<string | null>(null);
 	let showCreate = $state(false);
@@ -62,27 +95,32 @@
 	let formPurchased = $state('');
 	let formTargetDisplay = $state('');
 	let formNotes = $state('');
-	let saving = $state(false);
+	/// The dialog's saves still out, by the pair they were sent for ('new' for
+	/// one being added), each with what was sent. A dialog can be closed and
+	/// another pair's opened meanwhile, so an answer belongs to its pair, never
+	/// to whatever is on screen when it lands (decisions § 3465).
+	let savesOut = $state<Record<string, GearPatch>>({});
+	const saving = $derived((editingId ?? 'new') in savesOut);
+	/// Bumped each time the dialog is opened, emptied or closed.
+	let formTurn = 0;
 
 	// Wear log — loaded lazily when the edit modal opens for an existing item.
 	let wearLogs = $state<GearWearLog[]>([]);
-	/// Bumped by every replacement of the list above, so a DEFERRED restore
-	/// can tell whether the list it snapshotted is still the one on screen.
-	/// The wear-log delete commits when the undo window closes, which may be
-	/// after the runner has closed this modal and opened another pair's —
-	/// and a restore that fires then writes one pair's observations under
-	/// another pair's name. Every write goes through `setWearLogs` so a new
-	/// one cannot forget to bump it; `gear_undo_scope.test.ts` pins that.
-	let wearLogsEpoch = $state(0);
-
-	function setWearLogs(next: GearWearLog[]) {
-		wearLogs = next;
-		wearLogsEpoch += 1;
-	}
+	/// Observations deleted on this visit, by id. A delete reaches the server only
+	/// when its undo window closes, and a pair opened again meanwhile still reads
+	/// the row, so the list is drawn without these. Undo and a failed delete take
+	/// the id out again; one that was deleted stays in.
+	let removedWear = $state<string[]>([]);
+	const shownWearLogs = $derived(wearLogs.filter((log) => !removedWear.includes(log.id)));
 	let wearLogLoading = $state(false);
+	let wearLogFailed = $state(false);
 	let wearNote = $state('');
 	let wearArea = $state<GearWearArea | ''>('');
-	let addingWear = $state(false);
+	let wearAddsOut = $state<string[]>([]);
+	const addingWear = $derived(editingId !== null && wearAddsOut.includes(editingId));
+	/// Every observation saved on this visit: a read sent before one landed
+	/// answers without it.
+	const savedWear: GearWearLog[] = [];
 
 	const WEAR_AREAS: GearWearArea[] = ['outsole', 'midsole', 'upper', 'other'];
 	function wearAreaLabel(area: GearWearArea): string {
@@ -96,31 +134,51 @@
 
 	async function loadWearLogs(gearId: string) {
 		wearLogLoading = true;
+		const savedBefore = savedWear.length;
 		try {
-			setWearLogs(await fetchGearWearLogs(gearId));
+			const logs = await fetchGearWearLogs(gearId);
+			if (editingId !== gearId) return;
+			wearLogs = withSavedWearLogs(gearId, logs, savedWear.slice(savedBefore));
+			wearLogFailed = false;
+		} catch (e) {
+			console.error('settings/gear: wear log read failed', e);
+			if (editingId === gearId) wearLogFailed = true;
 		} finally {
-			wearLogLoading = false;
+			if (editingId === gearId) wearLogLoading = false;
 		}
 	}
 
 	async function handleAddWear() {
+		const gearId = editingId;
 		const note = wearNote.trim();
-		if (!editingId || !note) return;
-		addingWear = true;
+		const area = wearArea;
+		if (!gearId || !note || addingWear || refuseTooLong([note, WEAR_NOTE_MAX])) return;
+		const turn = formTurn;
+		const name = pairName(gearId);
+		wearAddsOut = [...wearAddsOut, gearId];
 		try {
-			const created = await addGearWearLog({
-				gearId: editingId,
-				note,
-				area: wearArea || null,
-			});
-			setWearLogs([created, ...wearLogs]);
-			wearNote = '';
-			wearArea = '';
+			const created = await addGearWearLog({ gearId, note, area: area || null });
+			savedWear.push(created);
+			if (editingId === gearId) wearLogs = withSavedWearLogs(gearId, wearLogs, [created]);
+			// Only the note that was sent is done with: the field may hold one for
+			// another pair by now, or the next one for this pair.
+			if (turn === formTurn && wearNote.trim() === note) {
+				wearNote = '';
+				if (wearArea === area) wearArea = '';
+			}
 		} catch (e) {
-			showToast(t('settingsGear.wearLogAddFailed', { error: errorCopy(e, t, 'settingsGear.wearLogAddFailed') }), 'error');
+			const message = t('settingsGear.wearLogAddFailed', { error: errorCopy(e, t, 'settingsGear.wearLogAddFailed') });
+			showToast(turn === formTurn ? message : aboutPair(name, message), 'error');
 		} finally {
-			addingWear = false;
+			wearAddsOut = wearAddsOut.filter((id) => id !== gearId);
 		}
+	}
+
+	const pairName = (id: string) => gear.find((g) => g.id === id)?.name ?? '';
+
+	/// A failure told after its dialog has gone says which pair it was.
+	function aboutPair(name: string, message: string): string {
+		return name ? `${name}: ${message}` : message;
 	}
 
 	// An observation is one line the owner typed themselves, with nothing
@@ -130,21 +188,12 @@
 	// on UndoBar's region). The gear + rotation deletes on this page keep
 	// their confirms: those cascade.
 	function removeWearLog(log: GearWearLog) {
-		const before = wearLogs;
-		setWearLogs(wearLogs.filter((l) => l.id !== log.id));
-		const epoch = wearLogsEpoch;
+		removedWear = [...removedWear, log.id];
 		deferDestructive({
 			message: t('settingsGear.wearLogRemoved'),
 			commit: () => deleteGearWearLog(log.id),
 			restore: () => {
-				// Undo runs immediately, so the epoch still matches and the
-				// list goes back. A failed COMMIT can arrive much later,
-				// against a list that has moved on — a different pair's
-				// modal, a reload, a note added since. The row survived
-				// either way (the fail-safe direction) and `onCommitError`
-				// still says so, so there is nothing to put back here.
-				if (wearLogsEpoch !== epoch) return;
-				setWearLogs(before);
+				removedWear = removedWear.filter((id) => id !== log.id);
 			},
 			onCommitError: (e) =>
 				showToast(
@@ -174,15 +223,26 @@
 	// Member-assignment modal: the rotation being edited + the working set.
 	let managingRotation = $state<GearRotationWithMembers | null>(null);
 	let managingMemberIds = $state<Set<string>>(new Set());
-	let savingMembers = $state(false);
+	/// Member sets still being saved, by rotation.
+	let memberSavesOut = $state<Record<string, string[]>>({});
+	const savingMembers = $derived(managingRotation !== null && managingRotation.id in memberSavesOut);
+	let manageTurn = 0;
+	let renameTurn = 0;
+	let rotationReads = 0;
+	let rotationsDrawn = 0;
 
 	async function reloadRotations() {
+		const read = ++rotationReads;
 		try {
-			rotations = await fetchMyGearRotations();
+			const rows = await fetchMyGearRotations();
+			if (read < rotationsDrawn) return;
+			rotationsDrawn = read;
+			rotations = rows;
 			rotationsLoaded = true;
 			rotationsFailed = false;
 		} catch (e) {
 			console.error('settings/gear: rotations read failed', e);
+			if (read < rotationsDrawn) return;
 			if (rotationsLoaded) {
 				showToast(t('settingsGear.rotationsStale'), 'error');
 			} else {
@@ -208,11 +268,11 @@
 
 	async function handleCreateRotation() {
 		const name = newRotationName.trim();
-		if (!name) return;
+		if (!name || creatingRotation) return;
 		creatingRotation = true;
 		try {
 			await createGearRotation(name);
-			newRotationName = '';
+			if (newRotationName.trim() === name) newRotationName = '';
 			await reloadRotations();
 		} catch (e) {
 			showToast(t('settingsGear.rotationSaveFailed', { error: errorCopy(e, t, 'settingsGear.rotationSaveFailed') }), 'error');
@@ -221,14 +281,23 @@
 		}
 	}
 
+	function openRename(r: GearRotationWithMembers) {
+		renameTurn += 1;
+		renamingRotation = r;
+		renameRotationName = r.name;
+	}
+
 	async function handleRenameRotation() {
 		const r = renamingRotation;
 		const name = renameRotationName.trim();
 		if (!r || !name) return;
+		const turn = renameTurn;
 		try {
 			await renameGearRotation(r.id, name);
-			renamingRotation = null;
-			renameRotationName = '';
+			if (turn === renameTurn && renameRotationName.trim() === name) {
+				renamingRotation = null;
+				renameRotationName = '';
+			}
 			await reloadRotations();
 		} catch (e) {
 			showToast(t('settingsGear.rotationSaveFailed', { error: errorCopy(e, t, 'settingsGear.rotationSaveFailed') }), 'error');
@@ -249,8 +318,10 @@
 	}
 
 	function openManageRotation(r: GearRotationWithMembers) {
+		manageTurn += 1;
 		managingRotation = r;
-		managingMemberIds = new Set(r.gear_ids);
+		// Saving replaces the whole set, so one still out is what this starts from.
+		managingMemberIds = new Set(memberSavesOut[r.id] ?? r.gear_ids);
 	}
 
 	function toggleMember(gearId: string) {
@@ -263,15 +334,19 @@
 	async function handleSaveMembers() {
 		const r = managingRotation;
 		if (!r || savingMembers) return;
-		savingMembers = true;
+		const turn = manageTurn;
+		const sent = managingMemberIds;
+		memberSavesOut = { ...memberSavesOut, [r.id]: [...sent] };
 		try {
-			await setGearRotationMembers(r.id, [...managingMemberIds]);
-			managingRotation = null;
+			await setGearRotationMembers(r.id, [...sent]);
+			// A tick changed meanwhile is a new set: the dialog stays open on it.
+			if (turn === manageTurn && managingMemberIds === sent) managingRotation = null;
 			await reloadRotations();
 		} catch (e) {
 			showToast(t('settingsGear.rotationSaveFailed', { error: errorCopy(e, t, 'settingsGear.rotationSaveFailed') }), 'error');
 		} finally {
-			savingMembers = false;
+			const { [r.id]: _, ...rest } = memberSavesOut;
+			memberSavesOut = rest;
 		}
 	}
 
@@ -303,10 +378,11 @@
 	let movingStar = $state(false);
 
 	async function handleWearNext(g: GearWithDistance) {
+		if (movingStar) return;
 		movingStar = true;
 		try {
 			await setDefaultGear(g.id, g.kind);
-			gear = await fetchMyGear();
+			await reloadGear();
 		} catch (e) {
 			showToast(t('settingsGear.failed', { error: errorCopy(e, t, 'settingsGear.failed') }), 'error');
 		} finally {
@@ -317,7 +393,7 @@
 	onMount(async () => {
 		await auth.ready();
 		if (!auth.user) return;
-		gear = await fetchMyGear();
+		await reloadGear();
 		await reloadRotations();
 		loading = false;
 	});
@@ -360,6 +436,7 @@
 	const gearFormDirty = () => (showCreate || editingId !== null) && dirty.isDirty();
 
 	function resetForm() {
+		formTurn += 1;
 		formName = '';
 		formBrand = '';
 		formModel = '';
@@ -367,13 +444,17 @@
 		formTargetDisplay = '';
 		formNotes = '';
 		editingId = null;
-		setWearLogs([]);
+		wearLogs = [];
 		wearNote = '';
 		wearArea = '';
 		dirty.rebaseline();
 	}
 
-	function openEdit(g: GearWithDistance) {
+	function openEdit(row: GearWithDistance) {
+		// A save of this pair still out is what the form starts from: the list
+		// has the values from before it, and saving those would undo it.
+		const g = { ...row, ...savesOut[row.id] };
+		formTurn += 1;
 		editingId = g.id;
 		formName = g.name;
 		formBrand = g.brand ?? '';
@@ -381,10 +462,11 @@
 		formPurchased = g.purchased_at ?? '';
 		formTargetDisplay = metresToTargetDisplay(g.target_distance_m);
 		formNotes = g.notes ?? '';
-		setWearLogs([]);
+		wearLogs = [];
 		wearNote = '';
 		wearArea = '';
 		dirty.rebaseline();
+		wearLogFailed = false;
 		loadWearLogs(g.id);
 	}
 
@@ -434,9 +516,8 @@
 		}
 	}
 
-	async function handleBackfillAttached(count: number) {
-		const name = backfill?.gear.name ?? '';
-		backfill = null;
+	async function handleBackfillAttached(count: number, { id, name }: { id: string; name: string }) {
+		if (backfill?.gear.id === id) backfill = null;
 		if (count <= 0) return;
 		showToast(
 			t('settingsGear.backfillAttached', {
@@ -446,43 +527,39 @@
 			'success',
 		);
 		// The attached runs now count towards this item's accrued distance.
-		gear = await fetchMyGear();
+		await reloadGear();
 	}
 
 	async function handleSave() {
 		if (!formName.trim() || saving) return;
-		saving = true;
+		const turn = formTurn;
+		const gearId = editingId;
+		const key = gearId ?? 'new';
+		const fields: GearPatch = {
+			name: formName.trim(),
+			brand: formBrand.trim() || null,
+			model: formModel.trim() || null,
+			purchased_at: formPurchased || null,
+			target_distance_m: targetDisplayToMetres(formTargetDisplay),
+			notes: formNotes.trim() || null,
+		};
+		savesOut = { ...savesOut, [key]: fields };
 		try {
-			const target = targetDisplayToMetres(formTargetDisplay);
 			let created: Gear | null = null;
-			if (editingId) {
-				await updateGear(editingId, {
-					name: formName.trim(),
-					brand: formBrand.trim() || null,
-					model: formModel.trim() || null,
-					purchased_at: formPurchased || null,
-					target_distance_m: target,
-					notes: formNotes.trim() || null,
-				});
-			} else {
-				created = await createGear({
-					kind: activeTab,
-					name: formName.trim(),
-					brand: formBrand.trim() || null,
-					model: formModel.trim() || null,
-					purchased_at: formPurchased || null,
-					target_distance_m: target,
-					notes: formNotes.trim() || null,
-				});
+			if (gearId) await updateGear(gearId, fields);
+			else created = await createGear({ kind: activeTab, ...fields });
+			await reloadGear();
+			if (turn === formTurn) {
+				resetForm();
+				showCreate = false;
 			}
-			gear = await fetchMyGear();
-			resetForm();
-			showCreate = false;
 			if (created) await maybeOfferBackfill(created);
 		} catch (e) {
-			showToast(t('settingsGear.saveFailed', { error: errorCopy(e, t, 'settingsGear.saveFailed') }), 'error');
+			const message = t('settingsGear.saveFailed', { error: errorCopy(e, t, 'settingsGear.saveFailed') });
+			showToast(turn === formTurn ? message : aboutPair(fields.name, message), 'error');
 		} finally {
-			saving = false;
+			const { [key]: _, ...rest } = savesOut;
+			savesOut = rest;
 		}
 	}
 
@@ -493,7 +570,7 @@
 			// sibling of the same kind first so the partial-unique index
 			// stays honoured.
 			await setDefaultGear(g.is_default ? null : g.id, g.kind);
-			gear = await fetchMyGear();
+			await reloadGear();
 		} catch (e) {
 			showToast(t('settingsGear.failed', { error: errorCopy(e, t, 'settingsGear.failed') }), 'error');
 		}
@@ -506,7 +583,7 @@
 			} else {
 				await retireGear(g.id);
 			}
-			gear = await fetchMyGear();
+			await reloadGear();
 		} catch (e) {
 			showToast(t('settingsGear.failed', { error: errorCopy(e, t, 'settingsGear.failed') }), 'error');
 		}
@@ -516,7 +593,7 @@
 		if (!confirmingDelete) return;
 		try {
 			await deleteGear(confirmingDelete.id);
-			gear = await fetchMyGear();
+			await reloadGear();
 		} catch (e) {
 			showToast(t('settingsGear.deleteFailed', { error: errorCopy(e, t, 'settingsGear.deleteFailed') }), 'error');
 		} finally {
@@ -596,6 +673,13 @@
 			{/each}
 		</div>
 		<p class="visually-hidden" role="status">{t('settingsGear.loadingGear')}</p>
+	{:else if gearFailed}
+		<div class="rotations-error" role="alert" data-testid="gear-load-error">
+			<p>{t('settingsGear.loadFailed')}</p>
+			<button class="btn-secondary btn-sm" type="button" onclick={handsFocus(reloadGear, ['[data-testid="gear-load-error"] button', '#main-content h1'])}>
+				{t('settingsGear.rotationsRetry')}
+			</button>
+		</div>
 	{:else if visible.length === 0}
 		<EmptyState
 			icon={activeTab === 'shoe' ? 'directions_run' : 'directions_bike'}
@@ -731,10 +815,10 @@
 					id="gear-rotation-name"
 					type="text"
 					bind:value={newRotationName}
-					maxlength="60"
+					{@attach charLimit(60, () => newRotationName)}
 					placeholder={t('settingsGear.rotationNamePlaceholder')}
 				/>
-				<button class="btn-primary btn-sm" type="submit" disabled={creatingRotation || !newRotationName.trim()}>
+				<button class="btn-primary btn-sm" type="submit" aria-disabled={creatingRotation || !newRotationName.trim()}>
 					{t('settingsGear.rotationCreate')}
 				</button>
 			</form>
@@ -759,7 +843,7 @@
 									{t('settingsGear.rotationMemberCount', { n: r.gear_ids.length })}
 								</span>
 								{#if next}
-									<div class="rotation-next" data-testid="rotation-next">
+									<div class="rotation-next" id="rotation-next-{r.id}" data-testid="rotation-next">
 										<span class="rotation-next-name">
 											{t('settingsGear.rotationNextUp', { name: next.picked.name })}
 										</span>
@@ -769,9 +853,9 @@
 											<button
 												class="btn-outline btn-sm"
 												type="button"
-												disabled={movingStar}
+												aria-disabled={movingStar}
 												aria-label={t('settingsGear.rotationMakeCurrentLabel', { name: next.picked.name })}
-												onclick={() => handleWearNext(next.picked)}
+												onclick={handsFocus(() => handleWearNext(next.picked), `#rotation-next-${r.id}`)}
 											>
 												{t('settingsGear.rotationMakeCurrent')}
 											</button>
@@ -792,10 +876,7 @@
 								</button>
 								<button
 									class="btn-outline btn-sm"
-									onclick={() => {
-										renamingRotation = r;
-										renameRotationName = r.name;
-									}}
+									onclick={() => openRename(r)}
 								>
 									{t('settingsGear.rotationRename')}
 								</button>
@@ -816,7 +897,9 @@
 	onclose={() => (managingRotation = null)}
 	title={managingRotation ? t('settingsGear.rotationManageTitle', { name: managingRotation.name }) : ''}
 >
-	{#if gear.length === 0}
+	{#if gearFailed}
+		<p class="rotations-empty">{t('settingsGear.loadFailed')}</p>
+	{:else if gear.length === 0}
 		<p class="rotations-empty">{t('settingsGear.rotationNoGear')}</p>
 	{:else}
 		<ul class="member-list">
@@ -866,7 +949,7 @@
 	>
 		<label>
 			{t('settingsGear.rotationName')}
-			<input type="text" bind:value={renameRotationName} maxlength="60" required />
+			<input type="text" bind:value={renameRotationName} {@attach charLimit(60, () => renameRotationName)} required />
 		</label>
 		<footer>
 			<button class="btn-outline" type="button" onclick={() => (renamingRotation = null)}>
@@ -926,16 +1009,16 @@
 	>
 		<label>
 			{t('settingsGear.fieldName')}
-			<input type="text" bind:value={formName} maxlength="80" required placeholder="Pegasus 39" />
+			<input type="text" bind:value={formName} {@attach charLimit(80, () => formName)} required placeholder="Pegasus 39" />
 		</label>
 		<div class="row">
 			<label>
 				{t('settingsGear.fieldBrand')}
-				<input type="text" bind:value={formBrand} maxlength="60" placeholder="Nike" />
+				<input type="text" bind:value={formBrand} {@attach charLimit(60, () => formBrand)} placeholder="Nike" />
 			</label>
 			<label>
 				{t('settingsGear.fieldModel')}
-				<input type="text" bind:value={formModel} maxlength="60" placeholder="Air Zoom Pegasus 39" />
+				<input type="text" bind:value={formModel} {@attach charLimit(60, () => formModel)} placeholder="Air Zoom Pegasus 39" />
 			</label>
 		</div>
 		<div class="row">
@@ -950,11 +1033,11 @@
 		</div>
 		<label>
 			{t('settingsGear.fieldNotes')}
-			<textarea bind:value={formNotes} maxlength="500" rows="3"></textarea>
+			<textarea bind:value={formNotes} {@attach charLimit(500, () => formNotes)} rows="3"></textarea>
 		</label>
 
 		{#if editingId}
-			<section class="wear-log" data-testid="wear-log">
+			<section class="wear-log" data-testid="wear-log" data-reads-out={wearAddsOut.length}>
 				<h4>{t('settingsGear.wearLogHeading')}</h4>
 				<p class="wear-hint">{t('settingsGear.wearLogHint')}</p>
 
@@ -964,7 +1047,7 @@
 							{t('settingsGear.wearLogAddNote')}
 							<input
 								type="text"
-								maxlength="500"
+								{@attach charLimit(WEAR_NOTE_MAX, () => wearNote)}
 								bind:value={wearNote}
 								placeholder={t('settingsGear.wearLogNotePlaceholder')}
 							/>
@@ -982,20 +1065,28 @@
 					<button
 						type="button"
 						class="btn-outline btn-sm wear-add-btn"
-						disabled={addingWear || !wearNote.trim()}
+						aria-disabled={addingWear || !wearNote.trim()}
 						onclick={handleAddWear}
 					>
 						{addingWear ? t('settingsGear.wearLogAdding') : t('settingsGear.wearLogAdd')}
 					</button>
 				</div>
 
+				{#if wearLogFailed}
+					<div class="rotations-error" role="alert" data-testid="wear-log-load-error">
+						<p>{t('settingsGear.wearLogLoadFailed')}</p>
+						<button class="btn-secondary btn-sm" type="button" onclick={handsFocus(() => editingId && loadWearLogs(editingId), ['[data-testid="wear-log-load-error"] button', '[data-testid="wear-log"] input'])}>
+							{t('settingsGear.rotationsRetry')}
+						</button>
+					</div>
+				{/if}
 				{#if wearLogLoading}
 					<p class="wear-empty">{t('settingsGear.loadingGear')}</p>
-				{:else if wearLogs.length === 0}
+				{:else if shownWearLogs.length === 0 && !wearLogFailed}
 					<p class="wear-empty">{t('settingsGear.wearLogEmpty')}</p>
 				{:else}
 					<ul class="wear-list">
-						{#each wearLogs as log (log.id)}
+						{#each shownWearLogs as log (log.id)}
 							<li class="wear-item">
 								<div class="wear-item-main">
 									<div class="wear-item-meta">

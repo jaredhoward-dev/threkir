@@ -51,13 +51,15 @@ PlanRunHistory _history(double metres, {int weeks = 4, List<int>? daysAgo}) {
 /// fetches return quietly so no network is touched in the widget test.
 class _RampTraining extends TrainingService {
   final PlanRunHistory? history;
-  _RampTraining(this.history);
+  bool fails;
+  _RampTraining(this.history, {this.fails = false});
 
   @override
   Future<PlanCalibration> fetchPlanCalibration() async =>
       PlanCalibration.unknown;
   @override
-  Future<PlanRunHistory?> fetchPlanRunHistory() async => history;
+  Future<PlanRunHistory?> fetchPlanRunHistory() async =>
+      fails ? throw Exception('offline') : history;
   @override
   Future<List<TrainingPlanRow>> fetchClubTemplates(String clubId) async =>
       const [];
@@ -72,10 +74,13 @@ class _FakeSocial extends SocialService {
 
 class _FakeTraining extends TrainingService {
   final Map<String, List<TrainingPlanRow>> templatesByClub;
-  _FakeTraining(this.templatesByClub);
+  String? failingClub;
+  _FakeTraining(this.templatesByClub, {this.failingClub});
   @override
   Future<List<TrainingPlanRow>> fetchClubTemplates(String clubId) async =>
-      templatesByClub[clubId] ?? const [];
+      clubId == failingClub
+          ? throw Exception('offline')
+          : templatesByClub[clubId] ?? const [];
 }
 
 /// Drives the plan-overlap confirm gate: `fetchActivePlans` returns the
@@ -1095,6 +1100,31 @@ void main() {
       );
     }
 
+    testWidgets('runs that could not be read are said, and Retry brings the '
+        'note (decisions § 3452)', (tester) async {
+      tester.view.physicalSize = const Size(1200, 6000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      final training = _RampTraining(_history(2000), fails: true);
+      await tester.pumpWidget(MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: PlanNewScreen(training: training, social: _FakeSocial(const [])),
+      ));
+      await tester.pump();
+      final error = find.byKey(const Key('plan-new-history-error'));
+      expect(error, findsOneWidget);
+      expect(find.text('Plan vs. your recent training'), findsNothing);
+
+      training.fails = false;
+      await tester
+          .tap(find.descendant(of: error, matching: find.text('Retry')));
+      await tester.pump();
+      await tester.pump();
+      expect(error, findsNothing);
+      expect(find.text('Plan vs. your recent training'), findsOneWidget);
+    });
+
     testWidgets('a plan far above the runner\'s recent volume is called out',
         (tester) async {
       await pumpTall(
@@ -1763,5 +1793,39 @@ void main() {
         locale: locale, home: PlanNewScreen(training: TrainingService())));
     await tester.pump();
     await walkScrollable(tester, primaryScrollable(), 'New plan');
+  });
+
+  testWidgets('club templates that could not be read are said in the open '
+      'picker, under the ones that were, and Retry adds the rest '
+      '(decisions § 3452)', (tester) async {
+    tester.view.physicalSize = const Size(1200, 3000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final training = _FakeTraining({
+      'club-1': [_template('tpl-1', 'Spring Half')],
+      'club-2': [_template('tpl-2', 'Hill block')],
+    }, failingClub: 'club-2');
+    await tester.pumpWidget(MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: PlanNewScreen(
+        training: training,
+        social: _FakeSocial(
+            [_club('club-1', 'Trail Club'), _club('club-2', 'Track Club')]),
+      ),
+    ));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('plan-new-ready-made-open')));
+    await tester.pumpAndSettle();
+    final error = find.byKey(const Key('plan-new-templates-error'));
+    expect(error, findsOneWidget);
+    expect(find.text('Spring Half'), findsOneWidget);
+
+    training.failingClub = null;
+    await tester.tap(find.descendant(of: error, matching: find.text('Retry')));
+    await tester.pumpAndSettle();
+    expect(error, findsNothing);
+    expect(find.text('Spring Half'), findsOneWidget);
+    expect(find.text('Hill block'), findsOneWidget);
   });
 }

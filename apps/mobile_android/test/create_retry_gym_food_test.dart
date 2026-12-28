@@ -31,6 +31,26 @@ class _Server extends ApiClient {
 
   void trashed(String id) => trash[id] = workouts.remove(id)!;
 
+  /// Deleted within the hour with nothing left in Recently deleted: a first
+  /// save of one is refused, and only a restore passes (decisions § 3420).
+  final heldBack = <String>{};
+  final _rowOnly = <String>{};
+
+  @override
+  Future<void> upsertGymWorkoutRowRaw(Map<String, dynamic> row) async {
+    calls.add('restore row');
+    final id = row['id'] as String;
+    workouts[id] = {
+      ...row,
+      'user_id': 'u',
+      'set_count': 0,
+      'volume_kg': 0,
+      'metadata': row['metadata'] ?? <String, dynamic>{},
+    };
+    sets[id] = [];
+    _rowOnly.add(id);
+  }
+
   @override
   Future<bool> restoreTrashedGymWorkout(String id) async {
     calls.add('restore');
@@ -75,6 +95,12 @@ class _Server extends ApiClient {
   }) async {
     calls.add('create');
     if (trash.containsKey(id)) throw GymWorkoutInTrashException(id!);
+    if (heldBack.contains(id) && !workouts.containsKey(id)) {
+      throw GymWorkoutNotSavedException();
+    }
+    if (_rowOnly.remove(id)) {
+      this.sets[id!] = [for (final s in sets) s.exerciseName];
+    }
     if (!workouts.containsKey(id)) {
       workouts[id!] = {
         'id': id,
@@ -100,6 +126,8 @@ class _Server extends ApiClient {
     required GymWorkoutCopy? seen,
     Map<String, dynamic> patch = const {},
     List<Map<String, dynamic>>? sets,
+    String? saveId,
+    List<String> unanswered = const [],
   }) async {
     if (readsDown) throw const SocketException('offline');
     final answer = answerGymEdit(
@@ -254,6 +282,7 @@ void main() {
 
     Future<void> lost({Map<String, dynamic>? metadata}) async {
       id = (await store.createLocal(
+        mark: store.accountMark(),
         title: 'Leg day',
         startedAt: DateTime.utc(2026, 6, 1),
         metadata: metadata,
@@ -382,6 +411,7 @@ void main() {
 
     test('sends an edit made while the create was out', () async {
       id = (await store.createLocal(
+              mark: store.accountMark(),
               title: 'Leg day', startedAt: DateTime.utc(2026, 6, 1)))
           .id;
       server.hold = Completer<void>();
@@ -399,6 +429,7 @@ void main() {
     test('an edit queued as the create leaves still knows it was sent',
         () async {
       id = (await store.createLocal(
+              mark: store.accountMark(),
               title: 'Leg day', startedAt: DateTime.utc(2026, 6, 1)))
           .id;
       server.loseAnswer = true;
@@ -471,15 +502,75 @@ void main() {
 
       editElsewhere();
       await store.clear();
-      await store.restoreFromBackup([asSent]);
+      await store.restoreFromBackup([asSent], mark: store.accountMark());
       await store.syncWithServer(server);
       expect(server.workouts[id]!['title'], 'From an app');
       expect(store.byId(id)!.row['title'], 'From an app');
 
       await store.clear();
-      await store.restoreFromBackup([unsent]);
+      await store.restoreFromBackup([unsent], mark: store.accountMark());
       await store.syncWithServer(server);
       expect(server.workouts[id]!['title'], 'Mine');
+    });
+
+    // Decisions § 3545.
+    group('held back by a delete with nothing left to restore:', () {
+      Future<void> made() async => id = (await store.createLocal(
+            mark: store.accountMark(),
+            title: 'Leg day',
+            startedAt: DateTime.utc(2026, 6, 1),
+            sets: [_set('Squat')],
+          ))
+              .id;
+
+      Future<void> restoredSignedOut({required bool edited}) async {
+        await made();
+        final record = store.byId(id)!.toJson();
+        await store.clear();
+        await store.restoreFromBackup([record], mark: store.accountMark());
+        if (edited) await store.updateLocal(id, title: 'Mine');
+      }
+
+      for (final edited in [false, true]) {
+        final what = edited ? 'a restored one edited since' : 'a restored one';
+
+        test('$what goes up as a restore, with its sets', () async {
+          await restoredSignedOut(edited: edited);
+          server.heldBack.add(id);
+          await store.syncWithServer(server);
+          expect(server.calls, ['create', 'restore row', 'create']);
+          expect(server.workouts[id]!['title'], edited ? 'Mine' : 'Leg day');
+          expect(server.sets[id], ['Squat']);
+          expect(store.byId(id)!.syncState, SyncState.synced);
+          expect(store.byId(id)!.sets, hasLength(1));
+        });
+
+        test('$what deleted after it was sent does not come back', () async {
+          await restoredSignedOut(edited: edited);
+          server.loseAnswer = true;
+          await store.syncWithServer(server);
+          expect(server.workouts, contains(id));
+          server
+            ..loseAnswer = false
+            ..workouts.remove(id)
+            ..heldBack.add(id);
+          await (store = await open()).syncWithServer(server);
+          expect(server.workouts, isEmpty);
+          expect(server.calls, isNot(contains('restore row')));
+          expect(store.byId(id)!.syncState, SyncState.pendingCreate);
+        });
+      }
+
+      test('one never restored waits', () async {
+        await made();
+        server.heldBack.add(id);
+        for (var i = 0; i < 2; i++) {
+          await store.syncWithServer(server);
+          expect(server.workouts, isEmpty);
+          expect(server.calls, everyElement('create'));
+          expect(store.byId(id)!.syncState, SyncState.pendingCreate);
+        }
+      });
     });
 
     test('nothing of it is sent for the next account on the phone', () async {
@@ -508,6 +599,7 @@ void main() {
     setUp(() async {
       store = await open();
       id = (await store.createLocal(
+        mark: store.accountMark(),
         startedAt: DateTime.utc(2026, 6, 1),
         itemName: 'Oats',
         calories: 300,
@@ -585,6 +677,7 @@ void main() {
     test('an edit from before the first send is not sent over a newer one',
         () async {
       id = (await store.createLocal(
+        mark: store.accountMark(),
         startedAt: DateTime.utc(2026, 6, 2),
         itemName: 'Rice',
         proteinG: 5,
@@ -610,13 +703,13 @@ void main() {
 
       editElsewhere();
       await store.clear();
-      await store.restoreFromBackup([asSent]);
+      await store.restoreFromBackup([asSent], mark: store.accountMark());
       await store.syncWithServer(server);
       expect(server.foods[id]!['protein_g'], 25);
       expect(row(store)['protein_g'], 25);
 
       await store.clear();
-      await store.restoreFromBackup([unsent]);
+      await store.restoreFromBackup([unsent], mark: store.accountMark());
       await store.syncWithServer(server);
       expect(server.foods[id]!['calories'], 250);
       expect(server.foods[id]!['protein_g'], 25);

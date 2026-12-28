@@ -3497,10 +3497,12 @@ $neutralised$;`,
     {
       why: 'drops `d.user_id = auth.uid()` and `private.require_recently_deleted()`; keeps the 28 days, the page start, the limit and the row shape',
       sql: `create or replace function public.list_deleted_items(p_before timestamptz default null, p_limit integer default 100)
- returns table(item_kind text, item_id uuid, name text, item_date timestamptz, deleted_at timestamptz, expires_at timestamptz, gone_on_strava boolean)
+ returns table(item_kind text, item_id uuid, name text, item_date timestamptz, deleted_at timestamptz, expires_at timestamptz, gone_on_strava boolean, distance_m double precision, duration_s integer)
  language sql stable security definer set search_path to 'public'
 as $neutralised$
-  select d.item_kind, d.item_id, d.name, d.item_date, d.deleted_at, d.deleted_at + private.deleted_item_lifetime(), false
+  select d.item_kind, d.item_id, d.name, d.item_date, d.deleted_at, d.deleted_at + private.deleted_item_lifetime(), false,
+         (d.content -> 'runs' -> 0 ->> 'distance_m')::double precision,
+         (d.content -> 'runs' -> 0 ->> 'duration_s')::integer
     from public.deleted_items d
    where d.deleted_at > now() - private.deleted_item_lifetime()
      and (p_before is null or d.deleted_at < p_before)
@@ -3540,6 +3542,18 @@ $neutralised$;`,
 // hands them at merge time.
 export const UNREGISTERED_DEFINER_RELATIONS = [
   {
+    relation: 'payment_problems',
+    assertion: 'none of it is a problem',
+    reason:
+      "the function carries no access-control filter to drop. It is service-role only (execute revoked from public, anon and authenticated) and names no caller; its WHERE says which payments need a person, so the zero is that rule under test, not a refusal a widened policy could reveal. The same file then moves the rows and reads them through payment_problems.",
+  },
+  {
+    relation: 'unmatched_refunds_due',
+    assertion: 'and nothing refunds it',
+    reason:
+      "the function carries no access-control filter to drop. It is service-role only (execute revoked from public, anon and authenticated) and names no caller; its WHERE says which payments the sweep refunds, so the zero is that rule under test, not a refusal a widened policy could reveal. The same file then moves the rows and reads them through payment_problems.",
+  },
+  {
     relation: 'export_connected_apps',
     assertion: "and nobody else's",
     reason:
@@ -3556,6 +3570,12 @@ export const UNREGISTERED_DEFINER_RELATIONS = [
     assertion: 'the urgent filter takes nothing when only import work is left',
     reason:
       "the function carries no access-control filter to drop. It is a definer so the job worker, calling as the service role (execute is revoked from public, anon and authenticated), can update `jobs`; every predicate in it says WHICH job is next (status, lane, schedule, kind, attempts), so the zero is the lane rule under test, not a refusal a widened policy could reveal.",
+  },
+  {
+    relation: 'strava_links_of_athlete',
+    assertion: 'an athlete nobody linked has no accounts',
+    reason:
+      "the function carries no access-control filter to drop. It is service-role only (execute revoked from public, anon and authenticated), called by the worker for the athlete a Strava event names; `p_athlete_id` is the subject the caller names, so the zero checks that an athlete with no link matches no account, not a refusal a widened policy could reveal. The assertions beside it read the live and former links through the same function.",
   },
   {
     relation: 'strava_tracks_owed',

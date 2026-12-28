@@ -58,6 +58,9 @@ class _CalendarSocial extends SocialService {
   @override
   Future<ClubView?> fetchClubBySlug(String slug) async => _club();
   @override
+  Future<bool> canReadEvent(String eventId) async => true;
+
+  @override
   Future<EventView?> fetchEventById(String eventId) async => EventView(
     row: EventRow(
       raceStartMode: 'host_go',
@@ -104,8 +107,7 @@ class _CalendarSocial extends SocialService {
   @override
   RealtimeChannel subscribeToEvent(
     String eventId,
-    String clubId,
-    void Function() onChange,
+    void Function(EventPageChange) onChange,
   ) => Supabase.instance.client.channel('test-$eventId');
 }
 

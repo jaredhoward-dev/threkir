@@ -33,6 +33,16 @@ test('a run from anywhere else has no Strava id', () => {
 	assert.equal(toExistingRun(row({ metadata: {} })).stravaId, null);
 });
 
+test('a run says whether it still lacks heart rate or a shoe', () => {
+	const read = (over: Partial<StoredRunRow>) => {
+		const r = toExistingRun(row(over));
+		return [r.hasAverageHeartRate, r.hasHeartRateSeries, r.hasGear];
+	};
+	assert.deepEqual(read({ hr_series_url: null, run_gear: [] }), [false, false, false]);
+	assert.deepEqual(read({ metadata: { avg_bpm: 150 } }), [true, false, false]);
+	assert.deepEqual(read({ hr_series_url: 'u/r1.hr.json.gz', run_gear: [{ gear_id: 'g' }] }), [false, true, true]);
+});
+
 test('a run says whether it still lacks its map or photos', () => {
 	assert.equal(toExistingRun(row({})).hasTrack, false);
 	assert.equal(toExistingRun(row({ track_url: 'u/r1.json.gz' })).hasTrack, true);

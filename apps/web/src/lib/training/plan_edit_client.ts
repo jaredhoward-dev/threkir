@@ -8,6 +8,7 @@
 // Adjust options working. Refreshes the JWT once on a 401, like
 // plan_request_client.
 
+import { sessionAccessToken } from '../core/session';
 import { supabase } from '../core/supabase';
 import { AI_DISCLOSURE_ERROR } from '../core/ai_disclosure';
 import { payloadSha256Hex } from '../util/payload_hash';
@@ -63,7 +64,7 @@ export async function requestPlanEdits(
 			body,
 		});
 
-	let token = (await supabase.auth.getSession()).data.session?.access_token;
+	let token = await sessionAccessToken();
 	if (!token) throw new PlanEditError('not_authenticated');
 
 	let res = await post(token);

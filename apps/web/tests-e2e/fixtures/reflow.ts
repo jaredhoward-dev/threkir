@@ -29,6 +29,34 @@ export const VIEWPORTS = [
 	{ width: 360, height: 720 }
 ];
 
+/**
+ * The signed-in routes that render from the seed, swept at ordinary text and at
+ * 200 %. /dashboard is the route the audit named (its cards now split across
+ * Today and Progress, so both are swept); the rest are the other shapes the
+ * same sweep found: a card grid, a filter toolbar, a timeline, a settings
+ * shell, and the two split/grid editors.
+ */
+export const STATIC_ROUTES = [
+	'/dashboard',
+	'/dashboard/progress',
+	'/runs',
+	'/routes',
+	'/segments',
+	'/explore',
+	'/history',
+	'/gym',
+	'/nutrition',
+	'/plans',
+	'/challenges',
+	'/coaching',
+	'/sessions',
+	'/settings',
+	'/settings/licenses',
+	'/plans/new',
+	'/plans/season',
+	'/gym/routines/new'
+];
+
 /** Enough descendants that a spinner or a redirect stub cannot satisfy it. */
 export const MIN_MAIN_NODES = 10;
 

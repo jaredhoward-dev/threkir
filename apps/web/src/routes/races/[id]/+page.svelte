@@ -3,7 +3,9 @@
 	import { routeSurfaceLabel } from '#lib/i18n/enum_labels.svelte.ts';
 	import { formatDate, formatDuration } from '#lib/format/time.ts';
 	import { currentLocale, m } from '#lib/i18n/store.svelte.ts';
+	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import { handsFocus } from '#lib/util/focus_handoff.ts';
+	import { readWithin } from '#lib/util/read_within.ts';
 	import { racePlanPreset } from '#lib/training/race_plan_preset.ts';
 	import {
 		racePlanChain,
@@ -23,7 +25,7 @@
 		fetchRaceListing,
 		fetchMyRunsAtRace,
 		fetchRaceListingPhotos,
-		fetchMyPlans,
+		fetchMyPlansWithError,
 		fetchRuns,
 		fetchPublicRoute,
 		fetchRouteMarkers,
@@ -34,6 +36,8 @@
 	import { raceCourseSourceLabel, raceSourceLabel } from '#lib/integrations/race_source.ts';
 	import RaceCourseTools from '#lib/components/RaceCourseTools.svelte';
 	import OrganiserDisputeAction from '#lib/components/OrganiserDisputeAction.svelte';
+	import MyClubsRead from '#lib/components/MyClubsRead.svelte';
+	import { organiserClubsOf } from '#lib/integrations/race_course_access.ts';
 	import ProvenanceBadge from '#lib/components/ProvenanceBadge.svelte';
 	import CourseAlerts from '#lib/components/CourseAlerts.svelte';
 	import { raceCourseProvenance, raceListingProvenance } from '#lib/social/provenance.ts';
@@ -46,7 +50,7 @@
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import { safeHref } from '#lib/util/html_escape.ts';
 	import { safeImageSrc } from '#lib/util/safe_image_src.ts';
-	import type { Route, RouteMarker } from '#lib/types.ts';
+	import type { ClubWithMeta, Route, RouteMarker } from '#lib/types.ts';
 	import CoursePreviewButton from '#lib/components/CoursePreviewButton.svelte';
 	import DriveCourseButton from '#lib/components/DriveCourseButton.svelte';
 	import CourseEndsBlock from '#lib/components/parks/CourseEndsBlock.svelte';
@@ -62,9 +66,12 @@
 	let runs = $state<RaceListingRun[] | null>(null);
 	let runsFailed = $state(false);
 	let photos = $state<RaceListingPhoto[]>([]);
+	let photosError = $state<string | null>(null);
 	let importing = $state<RaceListingDetail | null>(null);
 	let ownPlans = $state<RacePlanOwnPlan[]>([]);
+	let plansRead = $state<'reading' | 'failed' | 'known'>('reading');
 	let recentEffort = $state<RacePlanEffort | null>(null);
+	let effortRead = $state<'reading' | 'failed' | 'known'>('reading');
 	let courseRoute = $state<Route | null>(null);
 	let courseMarkers = $state<RouteMarker[]>([]);
 
@@ -94,13 +101,22 @@
 		loading = false;
 		if (race) {
 			void loadRuns(id);
-			// Auxiliary: an empty gallery is hidden, never shown as an error.
-			void fetchRaceListingPhotos(id).then((p) => {
-				if (race?.id === id) photos = p;
-			});
-			void loadPlanContext(id);
+			void loadPhotos(id);
+			void loadPlans(id);
+			if (showAiPlan) void loadRecentEffort(id);
 			const routeId = race.course?.routeId;
 			if (routeId) void loadCourse(id, routeId);
+		}
+	}
+
+	async function loadPhotos(id: string) {
+		try {
+			const read = await fetchRaceListingPhotos(id);
+			if (race?.id !== id) return;
+			photos = read;
+			photosError = null;
+		} catch (e) {
+			if (race?.id === id) photosError = errorCopy(e, m, 'races/[id]: photos');
 		}
 	}
 
@@ -167,31 +183,35 @@
 		}
 	}
 
-	// Auxiliary to the race-to-plan actions: a failed read leaves the plain
-	// "Build a plan" link, never an error on the race page.
-	async function loadPlanContext(id: string) {
-		try {
-			const plans = await fetchMyPlans();
-			if (race?.id !== id) return;
-			ownPlans = plans.map((p) => ({
-				id: p.id,
-				name: p.name,
-				status: p.status,
-				endDateIso: p.end_date,
-				goalDistanceM: p.goal_distance_m,
-				goalTimeSeconds: p.goal_time_seconds,
-			}));
-		} catch (e) {
-			console.error('race page plan read failed', e);
+	async function loadPlans(id: string) {
+		const read = await fetchMyPlansWithError().catch((error: unknown) => ({ plans: [], error }));
+		if (race?.id !== id) return;
+		if (read.error) {
+			console.error('race page plan read failed', read.error);
+			plansRead = 'failed';
+			return;
 		}
-		if (!showAiPlan) return;
+		ownPlans = read.plans.map((p) => ({
+			id: p.id,
+			name: p.name,
+			status: p.status,
+			endDateIso: p.end_date,
+			goalDistanceM: p.goal_distance_m,
+			goalTimeSeconds: p.goal_time_seconds,
+		}));
+		plansRead = 'known';
+	}
+
+	// Auxiliary to the AI action, which waits for the answer: a failure draws it
+	// all the same and says the description names no effort.
+	async function loadRecentEffort(id: string) {
 		try {
 			const now = Date.now();
-			const rows = await fetchRuns({
+			const rows = await readWithin(fetchRuns({
 				columns: ['started_at', 'distance_m', 'duration_s', 'activity_type', 'metadata', 'source'] as const,
 				startedAtFrom: new Date(now - EFFORT_WINDOW_DAYS * 86_400_000).toISOString(),
 				throwOnError: true,
-			});
+			}));
 			const prediction = predictRaceLadder(
 				qualifyingRuns(rows).map((r) => ({
 					distanceM: r.distance_m,
@@ -199,9 +219,12 @@
 					ageDays: Math.max(0, (now - Date.parse(r.started_at)) / 86_400_000),
 				})),
 			);
-			if (race?.id === id) recentEffort = prediction?.anchor ?? null;
+			if (race?.id !== id) return;
+			recentEffort = prediction?.anchor ?? null;
+			effortRead = 'known';
 		} catch (e) {
 			console.error('race page recent-effort read failed', e);
+			if (race?.id === id && effortRead !== 'known') effortRead = 'failed';
 		}
 	}
 
@@ -210,8 +233,12 @@
 		race = null;
 		runs = null;
 		photos = [];
+		photosError = null;
+		importing = null;
 		ownPlans = [];
+		plansRead = 'reading';
 		recentEffort = null;
+		effortRead = 'reading';
 		courseRoute = null;
 		courseMarkers = [];
 		void load();
@@ -225,7 +252,7 @@
 		race ? { name: race.name, raceDateIso: race.race_date, distanceM: race.distance_m } : null,
 	);
 
-	let planHref = $derived.by(() => {
+	const buildHref = $derived.by(() => {
 		if (!planRace) return null;
 		const preset = racePlanPreset({
 			raceDateIso: planRace.raceDateIso,
@@ -234,6 +261,10 @@
 		});
 		return preset.ok ? racePlanHref({ race: planRace, listingId: race?.id }) : null;
 	});
+
+	// Which plan action fits depends on the plans the runner already has, so
+	// none is offered until they have been read (decisions § 3451).
+	const planHref = $derived(plansRead === 'known' ? buildHref : null);
 
 	// A plan ending before this race: the new plan queues behind it rather
 	// than replacing or trimming it (decisions § 2008, § 2154).
@@ -245,7 +276,7 @@
 	);
 
 	let aiHref = $derived.by(() => {
-		if (!showAiPlan || !planRace || !planHref) return null;
+		if (!showAiPlan || !planRace || !planHref || effortRead === 'reading') return null;
 		const describe = racePlanDescribe({
 			race: planRace,
 			goalTimeS: racePlanGoalTimeS(ownPlans, planRace.raceDateIso),
@@ -320,6 +351,8 @@
 	// title (issue #1631 rule 5).
 	let dispute = $state<ReturnType<typeof OrganiserDisputeAction> | null>(null);
 	let disputeAvailable = $state(false);
+	let myClubs = $state<ClubWithMeta[] | null>(null);
+	const organiserClubs = $derived(organiserClubsOf(myClubs ?? []));
 
 	const pageActions = $derived<ActionMenuItem[]>([
 		...(entryHref && entryHref !== '#'
@@ -452,6 +485,30 @@
 				</button>
 			{/if}
 		</div>
+		{#if plansRead === 'failed' && buildHref}
+			<div class="state load-error" role="alert" data-testid="race-detail-plans-error">
+				<span>{m('plansPage.loadError')}</span>
+				<button
+					type="button"
+					class="btn btn-outline"
+					onclick={handsFocus(() => race && loadPlans(race.id), ['[data-testid="race-detail-plans-error"] button', '[data-testid="race-detail-add-to-season"]', '[data-testid="race-detail-train"]'])}
+				>
+					{m('races.retry')}
+				</button>
+			</div>
+		{/if}
+		{#if effortRead === 'failed' && aiHref}
+			<div class="state load-error" role="alert" data-testid="race-detail-effort-error">
+				<span>{m('races.tailorRunsFailed')}</span>
+				<button
+					type="button"
+					class="btn btn-outline"
+					onclick={handsFocus(() => race && loadRecentEffort(race.id), ['[data-testid="race-detail-effort-error"] button', '[data-testid="race-detail-tailor-ai"]'])}
+				>
+					{m('races.retry')}
+				</button>
+			</div>
+		{/if}
 		{#if chain}
 			<p class="hint" data-testid="race-detail-season-hint">
 				{m('races.addToSeasonHint', {
@@ -518,14 +575,18 @@
 			</section>
 		{/if}
 
+		<MyClubsRead bind:clubs={myClubs} wanted={auth.user != null} />
+
 		<CourseAlerts
 			target={{ listingId: race.id }}
+			{organiserClubs}
 			clubId={race.organiserIsOfficial ? (race.organiser?.id ?? null) : null}
 			signedIn={auth.user != null}
 		/>
 
 		<RaceCourseTools
 			{race}
+			{organiserClubs}
 			signedIn={auth.user != null}
 			onchanged={() => void refreshRace()}
 			onhidecourse={hideCourse}
@@ -540,6 +601,7 @@
 				targetId={race.id}
 				targetLabel={race.name}
 				targetClubId={race.organiser.id}
+				{organiserClubs}
 			/>
 		{/if}
 
@@ -578,9 +640,21 @@
 			{/if}
 		</section>
 
-		{#if photos.length > 0}
+		{#if photosError !== null || photos.length > 0}
 			<section class="section" aria-labelledby="race-photos-heading" data-testid="race-detail-photos">
 				<h2 id="race-photos-heading">{m('shareRace.photosHeading')}</h2>
+				{#if photosError !== null}
+					<div class="state load-error" role="alert" data-testid="race-detail-photos-error">
+						<span>{m('clubEvent.photosLoadFailed', { error: photosError })}</span>
+						<button
+							type="button"
+							class="btn btn-outline"
+							onclick={handsFocus(() => race && loadPhotos(race.id), ['[data-testid="race-detail-photos-error"] button', '#race-photos-heading', '#main-content h1'])}
+						>
+							{m('races.retry')}
+						</button>
+					</div>
+				{/if}
 				<div class="photo-grid">
 					{#each photos as p (p.id)}
 						<figure class="photo">

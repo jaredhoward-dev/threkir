@@ -3,10 +3,12 @@ import 'dart:async';
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import 'package:ui_kit/ui_kit.dart';
 
+import '../lib/course_timing_note.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/screens/park_course_board_screen.dart';
 import '../lib/widgets/run_park_course_chips.dart';
@@ -149,6 +151,54 @@ class _ClaimApi extends _FakeApi {
   }
 }
 
+/// Serves [current] as the run's times and [scored] as the server's answer,
+/// throwing where one is null.
+class _LinkApi extends _FakeApi {
+  _LinkApi({required this.current, this.scored = false});
+
+  List<Map<String, dynamic>>? current;
+  bool? scored;
+  int scoredReads = 0;
+
+  @override
+  Future<bool> fetchRunParkCoursesScored(String runId) async {
+    scoredReads++;
+    return scored ?? (throw Exception('offline'));
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> fetchRunParkCourseTimes(String runId) async {
+    reads++;
+    return current ?? (throw Exception('offline'));
+  }
+}
+
+const _linkEvery = Duration(seconds: 30);
+
+Future<void> _pumpLinked(
+  WidgetTester tester,
+  ApiClient api,
+  int routeLinks, {
+  VoidCallback? onLinkCheck,
+}) async {
+  await tester.pumpWidget(
+    MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: Scaffold(
+        body: RunParkCourseChips(
+          api: api,
+          runId: 'run-1',
+          routeLinks: routeLinks,
+          onLinkCheck: onLinkCheck,
+          recheckInterval: _linkEvery,
+        ),
+      ),
+    ),
+  );
+  await _settleClaim(tester);
+}
+
 Future<void> _settleClaim(WidgetTester tester) async {
   for (var i = 0; i < 5; i++) {
     await tester.pump();
@@ -173,6 +223,51 @@ void main() {
     expect(find.text('Beaver Lake Trail · 24:12 · #2 in May, #3 in 2027'), findsOneWidget);
     expect(find.bySemanticsLabel('Park courses on this run'), findsOneWidget);
   });
+
+  for (final scale in [1.0, 2.0, 3.0]) {
+    testWidgets('at ${scale}x on a 320 dp phone the whole chip can be read',
+        (tester) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await loadAppFont();
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: TextScaler.linear(scale)),
+            child: child!,
+          ),
+          home: Scaffold(
+            body: RunParkCourseChips(
+              api: _FakeApi(
+                  rows: [_row('Beaver Lake Trail', 3, monthRank: 2)]),
+              runId: 'run-1',
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      const words = 'Beaver Lake Trail · 24:12 · #2 in May, #3 in 2027';
+      final name = tester.renderObject<RenderParagraph>(find.descendant(
+          of: find.text(words), matching: find.byType(RichText)));
+      final whole = TextPainter(
+        text: name.text,
+        textDirection: name.textDirection,
+        textScaler: name.textScaler,
+      )..layout(maxWidth: name.size.width);
+      expect(name.size.height, greaterThanOrEqualTo(whole.height - 0.5));
+      expect(whole.width, lessThanOrEqualTo(name.size.width + 0.5));
+      whole.dispose();
+      final chip = tester.getRect(find.byType(ActionChip));
+      expect(chip.right, lessThanOrEqualTo(320 - 16));
+      expect(chip.height, greaterThanOrEqualTo(48));
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('a month place without a season place shows the month alone', (tester) async {
     await _pump(tester, _FakeApi(rows: [_row('Beaver Lake Trail', null, monthRank: 14)]));
@@ -468,5 +563,95 @@ void main() {
       await _settleClaim(tester);
       expect(api.claims, hasLength(2));
     });
+  });
+
+  group('after the run is linked to a route', () {
+    const checking =
+        'Your time is being checked for the board. This can take a few minutes.';
+    const slow = 'This is taking a while. Open this run again later to see '
+        'whether your time is on the board.';
+    final add = find.widgetWithText(OutlinedButton, 'Add to board');
+
+    testWidgets('a time the link put on the board becomes a chip at once', (tester) async {
+      final api = _LinkApi(current: [_unclaimed('Mill Loop')], scored: true);
+      var checks = 0;
+      await _pumpLinked(tester, api, 0, onLinkCheck: () => checks++);
+      expect(add, findsOneWidget);
+      expect(api.scoredReads, 0);
+
+      api.current = [_row('Mill Loop', 3)];
+      await _pumpLinked(tester, api, 1, onLinkCheck: () => checks++);
+      expect(add, findsNothing);
+      expect(find.byType(ActionChip), findsOneWidget);
+      expect(checks, 1);
+
+      final reads = api.reads;
+      await tester.pump(_linkEvery * 2);
+      expect(api.reads, reads, reason: 'no read once the times are settled');
+    });
+
+    testWidgets('a time on a course the route is not for is offered again', (tester) async {
+      final api = _LinkApi(current: [_unclaimed('Mill Loop')], scored: true);
+      await _pumpLinked(tester, api, 0);
+      await _pumpLinked(tester, api, 1);
+      expect(add, findsOneWidget);
+      expect(find.text(checking), findsNothing);
+    });
+
+    testWidgets('Add to board is held back until the server has scored the run', (tester) async {
+      final api = _LinkApi(current: [_unclaimed('Mill Loop')]);
+      await _pumpLinked(tester, api, 0);
+      await _pumpLinked(tester, api, 1);
+      expect(add, findsNothing);
+      expect(find.text(checking), findsOneWidget);
+      expect(find.text('Not on the board'), findsNothing);
+
+      api.scored = true;
+      api.current = [_row('Mill Loop', 3)];
+      await tester.pump(_linkEvery);
+      await _settleClaim(tester);
+      expect(find.byType(ActionChip), findsOneWidget);
+      expect(find.text(checking), findsNothing);
+    });
+
+    testWidgets('chips first built after the link hold it back too', (tester) async {
+      final api = _LinkApi(current: [_unclaimed('Mill Loop')]);
+      await _pumpLinked(tester, api, 1);
+      expect(add, findsNothing);
+      expect(find.text(checking), findsOneWidget);
+    });
+
+    testWidgets('the checks stop at the cap and say it can take a while', (tester) async {
+      final api = _LinkApi(current: [_unclaimed('Mill Loop')], scored: null);
+      await _pumpLinked(tester, api, 0);
+      await _pumpLinked(tester, api, 1);
+      for (var i = 1; i < kCourseLinkRecheckCap; i++) {
+        expect(find.text(checking), findsOneWidget);
+        await tester.pump(_linkEvery);
+        await _settleClaim(tester);
+      }
+      expect(api.scoredReads, kCourseLinkRecheckCap);
+      expect(find.text(slow), findsOneWidget);
+      expect(add, findsNothing);
+      await tester.pump(_linkEvery * 3);
+      expect(api.scoredReads, kCourseLinkRecheckCap);
+    });
+
+    testWidgets('a times read that fails keeps the line and offers nothing', (tester) async {
+      final api = _LinkApi(current: [_unclaimed('Mill Loop')], scored: true);
+      await _pumpLinked(tester, api, 0);
+      api.current = null;
+      await _pumpLinked(tester, api, 1);
+      expect(find.text('You also ran Mill Loop in 24:12'), findsOneWidget);
+      expect(find.text(checking), findsOneWidget);
+      expect(add, findsNothing);
+    });
+  });
+
+  testWidgets('a time in a state this build cannot name shows no place', (tester) async {
+    await _pump(tester, _FakeApi(rows: [
+      {..._row('Mill Loop', 1), 'state': 'something_new'},
+    ]));
+    expect(find.text('Mill Loop · 24:12'), findsOneWidget);
   });
 }

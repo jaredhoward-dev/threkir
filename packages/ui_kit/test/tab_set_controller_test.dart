@@ -5,10 +5,15 @@ import 'package:ui_kit/ui_kit.dart';
 /// A strip over a [TabSetController] whose set a test changes from outside,
 /// as a settings toggle or a session change does in the app.
 class _Strip extends StatefulWidget {
-  const _Strip({required this.tabs, required this.initial});
+  const _Strip({
+    required this.tabs,
+    required this.initial,
+    this.inRootPage = false,
+  });
 
   final ValueNotifier<List<String>> tabs;
   final String initial;
+  final bool inRootPage;
 
   @override
   State<_Strip> createState() => _StripState();
@@ -40,12 +45,20 @@ class _StripState extends State<_Strip> with TickerProviderStateMixin {
   Widget build(BuildContext context) {
     final tabs = widget.tabs.value;
     set.update(tabs);
+    if (widget.inRootPage) {
+      return RootPage.tabbed(
+        title: 'Hub',
+        controller: set.controller,
+        labels: tabs,
+        children: [for (final t in tabs) Center(child: Text('body $t'))],
+      );
+    }
     return Scaffold(
       body: Column(
         children: [
           AppTabBar(controller: set.controller, labels: tabs),
           Expanded(
-            child: TabBarView(
+            child: AppTabBarView(
               controller: set.controller,
               children: [for (final t in tabs) Center(child: Text('body $t'))],
             ),
@@ -60,11 +73,14 @@ Future<ValueNotifier<List<String>>> _pump(
   WidgetTester tester,
   List<String> tabs, {
   required String initial,
+  bool inRootPage = false,
 }) async {
   final notifier = ValueNotifier(tabs);
   addTearDown(notifier.dispose);
   await tester.pumpWidget(
-    MaterialApp(home: _Strip(tabs: notifier, initial: initial)),
+    MaterialApp(
+      home: _Strip(tabs: notifier, initial: initial, inRootPage: inRootPage),
+    ),
   );
   return notifier;
 }
@@ -124,6 +140,35 @@ void main() {
     expect(_controller(tester).index, 1);
     expect(find.text('body e'), findsOneWidget);
   });
+
+  for (final inRootPage in [false, true]) {
+    testWidgets('tabs added at any point of a tap animation leave the tapped '
+        'page showing${inRootPage ? ', in a RootPage' : ''}', (tester) async {
+      const before = ['runs', 'plans', 'races', 'routes'];
+      const after = [
+        'history', 'runs', 'gym', 'nutrition', 'plans', 'races', 'routes',
+      ];
+      final wrong = <String>[];
+      for (final target in before.skip(1)) {
+        for (var ms = 0; ms <= 400; ms += 40) {
+          await tester.pumpWidget(const SizedBox());
+          final tabs = await _pump(tester, before,
+              initial: 'runs', inRootPage: inRootPage);
+          await tester.tap(find.text(target));
+          await tester.pump();
+          await tester.pump(Duration(milliseconds: ms));
+          tabs.value = after;
+          await tester.pumpAndSettle();
+          final shown = [
+            for (final e in find.textContaining('body ').hitTestable().evaluate())
+              (e.widget as Text).data,
+          ];
+          if (shown.join() != 'body $target') wrong.add('$target@$ms: $shown');
+        }
+      }
+      expect(wrong, isEmpty);
+    });
+  }
 
   testWidgets('an unchanged set keeps the same controller', (tester) async {
     final tabs = await _pump(tester, ['a', 'b'], initial: 'b');

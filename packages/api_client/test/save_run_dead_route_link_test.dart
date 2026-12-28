@@ -20,6 +20,7 @@ class _FakePostgrest extends http.BaseClient {
   final List<List<Map<String, dynamic>>> runWrites = [];
   final List<Map<String, dynamic>> landed = [];
   int trackUploads = 0;
+  final List<http.Request> patches = [];
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
@@ -29,6 +30,7 @@ class _FakePostgrest extends http.BaseClient {
       trackUploads++;
       return _json({'Key': 'runs/x', 'Id': 'x'}, 200, request);
     }
+    if (request.method == 'PATCH') patches.add(request as http.Request);
     if (!isRunWrite) return _json(const <dynamic>[], 200, request);
     final decoded = jsonDecode((request as http.Request).body);
     final rows = [
@@ -137,6 +139,7 @@ void main() {
 
   tearDown(() {
     ApiClient.onRunRouteLinkDropped = null;
+    ApiClient.runRouteLinkWaits = null;
     client.dispose();
   });
 
@@ -161,6 +164,47 @@ void main() {
     expect(fake.runWrites, hasLength(1));
     expect(fake.landed.single['route_id'], _liveRoute);
     expect(dropped, isEmpty);
+  });
+
+  test('a route still to be sent is never named, though the server has a row '
+      'under its id', () async {
+    ApiClient.runRouteLinkWaits = (route) => route == _liveRoute;
+
+    await api.saveRun(_run('one', routeId: _liveRoute));
+    await api.saveRunsBatch([
+      _run('two', routeId: _liveRoute),
+      _run('plain'),
+      _run('three', routeId: _liveRoute),
+    ]);
+
+    expect(fake.landed.map((r) => r['id']), ['one', 'two', 'plain', 'three']);
+    expect(fake.landed.any((r) => r.containsKey('route_id')), isFalse);
+    expect(dropped, [
+      for (final id in ['one', 'two', 'three']) (id, _liveRoute),
+    ]);
+  });
+
+  test('a link made later goes only to the caller\'s run that has none',
+      () async {
+    await api.linkRunToLandedRoute('run-1', _liveRoute);
+
+    final sent = fake.patches.single;
+    expect(jsonDecode(sent.body), {'route_id': _liveRoute});
+    expect(sent.url.queryParameters, {
+      'id': 'eq.run-1',
+      'user_id': 'eq.user-1',
+      'route_id': 'is.null',
+    });
+  });
+
+  test('a check that throws costs the link, never the run', () async {
+    ApiClient.runRouteLinkWaits = (_) => throw StateError('store');
+
+    await api.saveRun(_run('one', routeId: _liveRoute));
+
+    expect(fake.landed.single['id'], 'one');
+    expect(fake.landed.single.containsKey('route_id'), isFalse);
+    expect(dropped, [('one', _liveRoute)]);
   });
 
   test('a batch loses only the dead links, and every run lands once',

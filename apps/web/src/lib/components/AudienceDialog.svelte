@@ -222,7 +222,7 @@
 				class="level"
 				class:selected={level === option}
 				aria-pressed={level === option}
-				disabled={busy}
+				aria-disabled={busy}
 				onclick={() => choose(option)}
 				data-testid={`audience-level-${option}`}
 			>
@@ -356,7 +356,7 @@
 		border-color: var(--color-primary);
 		background: var(--color-bg-secondary);
 	}
-	.level:disabled {
+	.level[aria-disabled='true'] {
 		cursor: default;
 		opacity: 0.7;
 	}

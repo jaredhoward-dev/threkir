@@ -139,6 +139,47 @@ test.describe('/sessions/[id] — follow-along skip + pause', () => {
 		expect(results.filter((r) => r.status === 'completed').length).toBe(2);
 	});
 
+	test('a held Enter on Skip skips one step, and a held Space one when it is let go', async ({ page }) => {
+		const { id: planId, title } = await seedPlan(
+			'Vinyasa',
+			['Warrior II', 'Triangle', 'Tree', 'Eagle', 'Crow'].map((movement_name, position) => ({
+				position,
+				movement_name,
+				kind: 'reps' as const,
+				reps: 8
+			}))
+		);
+		const runner = await start(page, planId, title);
+		const name = runner.getByTestId('session-step-name');
+		const skip = runner.getByTestId('session-skip');
+		await expect(name).toHaveText('Warrior II');
+
+		// Past two of Skip's 300 ms double-tap windows, which a held key outlasts.
+		const hold = async (key: string) => {
+			await page.keyboard.down(key);
+			for (let i = 0; i < 16; i++) {
+				await page.waitForTimeout(50);
+				await page.keyboard.down(key);
+			}
+		};
+
+		await skip.focus();
+		await hold('Enter');
+		await expect(name).toHaveText('Triangle');
+		await page.keyboard.up('Enter');
+		await expect(name).toHaveText('Triangle');
+
+		await hold('Space');
+		await expect(name).toHaveText('Triangle');
+		await page.keyboard.up('Space');
+		await expect(name).toHaveText('Tree');
+
+		// A press inside the window after a skip is a double tap and is ignored.
+		await page.waitForTimeout(400);
+		await page.keyboard.press('Enter');
+		await expect(name).toHaveText('Eagle', { timeout: 2_000 });
+	});
+
 	test('pausing a timed hold freezes the countdown; resume finishes the session', async ({
 		page
 	}) => {

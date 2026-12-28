@@ -1,5 +1,7 @@
 <script lang="ts">
 	import SectionHeader from '#lib/components/SectionHeader.svelte';
+	import LongList, { type RowTools } from '#lib/components/LongList.svelte';
+	import { steppedClock } from '#lib/util/long_list.ts';
 	import { selfTimedBoard } from '#lib/races/race_start_modes.ts';
 	import type * as GeoJSON from 'geojson';
 	import HelpLink from '#lib/components/help/HelpLink.svelte';
@@ -26,11 +28,14 @@
 	import { watchMapResize } from '#lib/routes/map_resize.ts';
 	import { lockNorthUp } from '#lib/geo/map_north_up.ts';
 	import { FramedView, zoomStep } from '#lib/routes/map_whole_view.ts';
+	import { readSession } from '#lib/core/session.ts';
 	import { supabase } from '#lib/core/supabase.ts';
 	import { queryChunked } from '#lib/social/feed_merge.ts';
+	import { readGroup } from '#lib/core/read_group.ts';
 	import {
 		fetchRecentRacePings,
 		fetchLatestRacePings,
+		fetchRaceBoardChanges,
 		fetchRaceSession,
 		fetchEventById,
 		fetchEventResults,
@@ -39,6 +44,7 @@
 		fetchCourseLinesForOccurrence,
 		type CourseLinesRow,
 		type RacePingRow,
+		type RaceTrailPoint,
 		type RaceSessionRow,
 		type EventResultWithUser
 	} from '#lib/core/data.ts';
@@ -49,8 +55,24 @@
 	import { runnerHandle, shouldRevealDisplayName } from '#lib/social/runner_handle.ts';
 	import { freshnessFor, type Freshness } from '#lib/runs/live_freshness.ts';
 	import { CoalescingRefetcher } from '#lib/runs/live_refetch.ts';
+	import { RaceNames, type RaceNamesRead } from '#lib/runs/race_names.ts';
+	import { NO_BOARD_MARK, readBoard, type BoardMark } from '#lib/runs/race_board.ts';
+	import { RACE_TRAIL_ROWS } from '#lib/runs/race_leaderboard.ts';
+	import {
+		BoardPace,
+		LIVE_BOARD_POLL_CAP_MS,
+		LIVE_BOARD_POLL_MS,
+		RACE_REARM_POLL_CAP_MS,
+		RACE_REARM_POLL_MS,
+		RACE_RESULTS_POLL_CAP_MS,
+		RACE_RESULTS_POLL_FOR_MS,
+		RACE_RESULTS_POLL_MS,
+		raceRearmMs,
+		startRacePoll
+	} from '#lib/runs/race_poll.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
+	import { withoutFinalStop } from '#lib/i18n/sentence_join.ts';
 	import { handsFocus, handsFocusToMap } from '#lib/util/focus_handoff.ts';
 	import {
 		finishMethodBadge,
@@ -69,7 +91,7 @@
 	// The status the race is in on the server clock (race_sessions_redacted):
 	// a scheduled race whose GO has passed is live before the job moves it.
 	let raceStatus = $derived(race?.effective_status ?? race?.status ?? null);
-	let recentPings = $state<RacePingRow[]>([]);
+	let recentPings = $state<RaceTrailPoint[]>([]);
 	let leaderPings = $state<RacePingRow[]>([]);
 	let results = $state<EventResultWithUser[]>([]);
 	// Courses of a multi-course race: one finisher board per course.
@@ -91,30 +113,53 @@
 	// the finisher boards are split. Read only for a multi-course race.
 	let courseByUser = $state<Map<string, string>>(new Map());
 	let profiles = $state<Map<string, { display_name: string | null }>>(new Map());
+	// Rows drawn wherever they stand on a long board: the viewer's own and those
+	// of runners they follow.
+	let viewer = $state<string | null>(null);
+	let followed = $state.raw<ReadonlySet<string>>(new Set());
 	let nowTick = $state(Date.now());
+	let offScreenTick = $derived(steppedClock(nowTick));
 	let loading = $state(true);
 	let loadError = $state<string | null>(null);
 	let resultsFailed = $state(false);
+	let eventFailed = $state(false);
+	let raceFailed = $state(false);
+	let pingsFailed = $state(false);
+	// The poll behind the results of a finished race has run its time.
+	let resultsPollEnded = $state(false);
 
 	let channel: RealtimeChannel | null = null;
+	let listening = $state(false);
+	// The channel says it has joined, which it also says of a subscription the
+	// server refused, so results are read behind it all the same.
+	let joined = false;
+	let retries = $state(0);
+	let boardReadAt = 0;
+	let boardMark = NO_BOARD_MARK;
+	let trailsReadAt = 0;
+	let resultsReadAt = 0;
+	let splitReadAt = 0;
+	let splitAskedFor = new Set<string>();
+	let raceReadAt = 0;
+	// The channel joined or dropped: rows written around it never arrive, so
+	// the next beat asks whatever the age of what is on screen.
+	let missedRows = false;
+	let boardPace = new BoardPace(Date.now());
+	let raceTurn = 0;
 
-	// Coalesces the per-ping leaderboard refetch. The INSERT subscription
-	// below fires once per ping from EVERY runner (~N/5s for an N-runner
-	// field), so a raw handler ran the recent-pings query + leaderboard RPC +
-	// full GeoJSON rebuild once per ping — O(N) per ping, O(N^2) as the field
-	// grows. The refetcher collapses a burst to one fetch, never stacks a
-	// concurrent one, and discards any stale out-of-order resolution so the
-	// board can't flicker backward. Built in subscribe(), disposed on destroy.
+	// The poll, Retry and the last read of a finished race can overlap; the
+	// newest one asked wins, so the board cannot step backward. Built in
+	// subscribe(), disposed on destroy.
 	let pingRefetcher: CoalescingRefetcher<{
-		recent: RacePingRow[];
+		recent: RaceTrailPoint[];
 		leaders: RacePingRow[];
+		mark: BoardMark;
 		byUser: Map<string, string>;
 		profiles: Map<string, { display_name: string | null }>;
 	}> | null = null;
 
-	// Coalesces the results refetch, for the same reason and with the same
-	// guards. Postgres replication emits one change event per ROW, so the
-	// organiser's one-statement results import (a mass-participation field is
+	// Coalesces the results refetch. Postgres replication emits one change
+	// event per ROW, so the organiser's one-statement results import (a mass-participation field is
 	// thousands of rows) arrives here as thousands of separate triggers — each
 	// of which re-read the whole unbounded results set and rebuilt every
 	// profile. Built in subscribe(), disposed on destroy.
@@ -140,7 +185,7 @@
 	// long races bounded; 30 samples ≈ 5 minutes at 10 s cadence.
 	const TRAIL_CAP = 30;
 	let trailsByUser = $derived.by(() => {
-		const byUser = new Map<string, RacePingRow[]>();
+		const byUser = new Map<string, RaceTrailPoint[]>();
 		for (let i = recentPings.length - 1; i >= 0; i--) {
 			const p = recentPings[i];
 			const arr = byUser.get(p.user_id) ?? [];
@@ -152,6 +197,11 @@
 		}
 		return byUser;
 	});
+	// The trails window is full and somebody on the board is not in it.
+	let trailsCut = $derived(
+		recentPings.length >= RACE_TRAIL_ROWS &&
+			pings.some((p) => (trailsByUser.get(p.user_id)?.length ?? 0) < 2)
+	);
 
 	// Stable hue per user_id so each runner keeps the same colour across
 	// re-renders. Uses the golden-angle trick to spread hues nicely.
@@ -189,24 +239,29 @@
 	async function load() {
 		loading = true;
 		loadError = null;
+		const reads = readGroup();
 		try {
-			const [e, rs, ps, lp, rr] = await Promise.all([
-				fetchEventById(eventId),
-				fetchRaceSession(eventId, instance),
-				fetchRecentRacePings(eventId, instance),
-				fetchLatestRacePings(eventId, instance),
-				fetchEventResults(eventId, instance).catch((re: unknown) => {
-					console.warn('live/event: results read failed', re);
-					return null;
-				})
+			const [board, trails, rr] = await Promise.all([
+				reads.read(fetchLatestRacePings(eventId, instance)),
+				readTrails(),
+				reads.read(fetchEventResults(eventId, instance)),
+				readEvent(),
+				readRace()
 			]);
-			event = e;
-			race = rs;
-			recentPings = ps;
-			leaderPings = lp;
+			recentPings = trails;
+			pingsFailed = board === null;
+			if (board) leaderPings = board.value;
+			// A read that ended during this one may have gone further than its answer.
+			boardMark = NO_BOARD_MARK;
+			if (board) boardReadAt = Date.now();
 			resultsFailed = rr === null;
-			if (rr) results = rr;
-			profiles = await buildProfiles(lp, results);
+			if (rr) results = rr.value;
+			if (rr) resultsReadAt = Date.now();
+			// Each failure is told beside what did load; only when nothing did is
+			// the page an error (decisions § 3441).
+			const held = leaderPings.length > 0;
+			if (!held && pingsFailed && resultsFailed && eventFailed && raceFailed) throw reads.failure;
+			profiles = await buildProfiles(leaderPings, results);
 			// A failed course read degrades to the single combined board
 			// rather than failing the tracker.
 			try {
@@ -215,15 +270,8 @@
 				console.warn('live/event: courses read failed', ce);
 				courses = [];
 			}
-			courseByUser = await readCourseByUser();
-			try {
-				courseLines =
-					courses.length > 0
-						? await fetchCourseLinesForOccurrence(eventId, instance, !!race?.courses_frozen_at)
-						: [];
-			} catch (le) {
-				console.warn('live/event: course lines read failed', le);
-			}
+			courseByUser = await courseSplitFor(leaderPings);
+			await readCourseLines();
 		} catch (e) {
 			// Public spectator page — a rejected fetch would otherwise hang on
 			// "Loading…" forever with no recourse. Surface it with a retry.
@@ -232,16 +280,99 @@
 		loading = false;
 	}
 
+	async function readEvent() {
+		try {
+			event = await fetchEventById(eventId);
+			eventFailed = false;
+		} catch (e) {
+			console.warn('live/event: event read failed', e);
+			eventFailed = true;
+		}
+	}
+
+	async function readRace() {
+		const turn = ++raceTurn;
+		const missed = raceFailed;
+		try {
+			const row = await fetchRaceSession(eventId, instance);
+			const frozenAt = race?.courses_frozen_at ?? null;
+			if (turn !== raceTurn) return;
+			const wasOver = raceOver;
+			race = row;
+			// The board's poll ends with the race: read the last positions once.
+			if (!wasOver && raceOver) void pingRefetcher?.runNow();
+			raceFailed = false;
+			raceReadAt = Date.now();
+			// Arming freezes the lines, and arming again freezes them anew.
+			if (missed || (row?.courses_frozen_at ?? null) !== frozenAt) await readCourseLines();
+		} catch (e) {
+			if (turn !== raceTurn) return;
+			console.warn('live/event: race session read failed', e);
+			raceFailed = true;
+		}
+	}
+
+	// Trails are drawn behind the runners' positions, which are read apart from
+	// them: a failed read keeps the lines already there and is not announced.
+	async function readTrails(): Promise<RaceTrailPoint[]> {
+		try {
+			const rows = await fetchRecentRacePings(eventId, instance);
+			trailsReadAt = Date.now();
+			return rows;
+		} catch (e) {
+			console.warn('live/event: trails read failed', e);
+			return recentPings;
+		}
+	}
+
+	async function readCourseLines() {
+		// The race says whether its lines are frozen, so without it they wait.
+		if (raceFailed) return;
+		try {
+			courseLines =
+				courses.length > 0
+					? await fetchCourseLinesForOccurrence(eventId, instance, !!race?.courses_frozen_at)
+					: [];
+		} catch (le) {
+			console.warn('live/event: course lines read failed', le);
+		}
+	}
+
+	// In place: the page, and the map on it, stay up. The board goes through
+	// its refetcher, so an older answer cannot land over a newer one.
+	async function retryFailed() {
+		retries++;
+		await Promise.all([
+			eventFailed ? readEvent() : null,
+			raceFailed ? readRace() : null,
+			pingsFailed ? pingRefetcher?.runNow() : null
+		]);
+	}
+
 	// A failed read keeps the split already on screen: collapsing every
 	// runner into "no course" would read as a fact about them.
 	async function readCourseByUser(): Promise<Map<string, string>> {
 		if (courses.length <= 1) return new Map();
 		try {
-			return await fetchAttendeeCourses(eventId, instance);
+			const split = await fetchAttendeeCourses(eventId, instance);
+			splitReadAt = Date.now();
+			return split;
 		} catch (err) {
 			console.warn('live/event: attendee courses read failed', err);
 			return courseByUser;
 		}
+	}
+
+	// Every runner's choice of course, read with a refresh only for a runner new
+	// to the board or once it has stood as long as the trails.
+	async function courseSplitFor(board: RacePingRow[]): Promise<Map<string, string>> {
+		if (courses.length <= 1) return courseByUser;
+		const fresh = age(splitReadAt) < LIVE_BOARD_POLL_MS;
+		if (fresh && board.every((p) => splitAskedFor.has(p.user_id))) return courseByUser;
+		const before = splitReadAt;
+		const split = await readCourseByUser();
+		if (splitReadAt !== before) splitAskedFor = new Set(board.map((p) => p.user_id));
+		return split;
 	}
 
 	// Privacy gate (mirrors the /live/[id] solo-page contract): a public
@@ -264,54 +395,10 @@
 		for (const p of ps) runnerIds.add(p.user_id);
 		for (const r of rr) if (r.user_id) runnerIds.add(r.user_id);
 
-		const viewerId = (await supabase.auth.getSession()).data.session?.user?.id ?? null;
+		const viewerId = (await readSession()).session?.user?.id ?? null;
+		viewer = viewerId;
 
-		// One bulk probe per direction over the viewer's follow edges
-		// against this race's runners, so the reveal decision is a set
-		// membership check rather than two queries per runner.
-		const viewerFollows = new Set<string>();
-		const followsViewer = new Set<string>();
-		if (viewerId && runnerIds.size > 0) {
-			const ids = [...runnerIds];
-			// A race field is hundreds of runners, past what one `in` filter
-			// carries (decisions § 653), so each probe reads in bounded chunks.
-			const [vfr, rfv] = await Promise.all([
-				queryChunked(ids, (part) =>
-					supabase
-						.from('user_follows')
-						.select('followee_id')
-						.eq('follower_id', viewerId)
-						.in('followee_id', part)
-				),
-				queryChunked(ids, (part) =>
-					supabase
-						.from('user_follows')
-						.select('follower_id')
-						.eq('followee_id', viewerId)
-						.in('follower_id', part)
-				)
-			]);
-			for (const row of vfr.data ?? []) viewerFollows.add(row.followee_id);
-			for (const row of rfv.data ?? []) followsViewer.add(row.follower_id);
-		}
-
-		// Pull display_names only for runners the gate will actually reveal,
-		// so a name we won't show never even leaves the server.
-		const revealIds = [...runnerIds].filter((id) =>
-			shouldRevealDisplayName({
-				viewerUserId: viewerId,
-				runnerUserId: id,
-				viewerFollowsRunner: viewerFollows.has(id),
-				runnerFollowsViewer: followsViewer.has(id)
-			})
-		);
-		const realNames = new Map<string, string | null>();
-		if (revealIds.length > 0) {
-			const { data } = await queryChunked(revealIds, (part) =>
-				supabase.from('user_profiles').select('id, display_name').in('id', part)
-			);
-			for (const p of data ?? []) realNames.set(p.id, p.display_name);
-		}
+		const realNames = await runnerNames.revealed(viewerId, runnerIds);
 		for (const id of runnerIds) {
 			map.set(id, {
 				display_name: realNames.has(id)
@@ -334,39 +421,120 @@
 		return map;
 	}
 
+	async function readNames(viewerId: string | null, ids: string[]): Promise<RaceNamesRead> {
+		let complete = true;
+		// One bulk probe per direction over the viewer's follow edges
+		// against this race's runners, so the reveal decision is a set
+		// membership check rather than two queries per runner.
+		const viewerFollows = new Set<string>();
+		const followsViewer = new Set<string>();
+		if (viewerId) {
+			// A race field is hundreds of runners, past what one `in` filter
+			// carries (decisions § 653), so each probe reads in bounded chunks.
+			const [vfr, rfv] = await Promise.all([
+				queryChunked(ids, (part) =>
+					supabase
+						.from('user_follows')
+						.select('followee_id')
+						.eq('follower_id', viewerId)
+						.in('followee_id', part)
+				),
+				queryChunked(ids, (part) =>
+					supabase
+						.from('user_follows')
+						.select('follower_id')
+						.eq('followee_id', viewerId)
+						.in('follower_id', part)
+				)
+			]);
+			if (vfr.error || rfv.error) complete = false;
+			for (const row of vfr.data ?? []) viewerFollows.add(row.followee_id);
+			for (const row of rfv.data ?? []) followsViewer.add(row.follower_id);
+			if (!vfr.error) noteFollowed(ids, viewerFollows);
+		} else noteFollowed(ids, viewerFollows);
+
+		// Pull display_names only for runners the gate will actually reveal,
+		// so a name we won't show never even leaves the server.
+		const revealIds = ids.filter((id) =>
+			shouldRevealDisplayName({
+				viewerUserId: viewerId,
+				runnerUserId: id,
+				viewerFollowsRunner: viewerFollows.has(id),
+				runnerFollowsViewer: followsViewer.has(id)
+			})
+		);
+		const names = new Map<string, string | null>();
+		if (revealIds.length > 0) {
+			const { data, error } = await queryChunked(revealIds, (part) =>
+				supabase.from('user_profiles').select('id, display_name').in('id', part)
+			);
+			if (error) complete = false;
+			for (const p of data ?? []) names.set(p.id, p.display_name);
+		}
+		return { names, complete };
+	}
+
+	function noteFollowed(asked: string[], follows: ReadonlySet<string>) {
+		const next = new Set(followed);
+		for (const id of asked) {
+			if (follows.has(id)) next.add(id);
+			else next.delete(id);
+		}
+		followed = next;
+	}
+
+	const isPinned = (userId: string | null) =>
+		userId !== null && (userId === viewer || followed.has(userId));
+
+	const runnerNames = new RaceNames(readNames);
+
+	const age = (readAt: number) => Date.now() - readAt;
+
 	function subscribe() {
 		pingRefetcher = new CoalescingRefetcher({
 			fetch: async () => {
 				// A runner who RSVPs after the page loaded joins their course
 				// board on their first ping, not on a reload.
-				const [ps, lp, byUser] = await Promise.all([
-					fetchRecentRacePings(eventId, instance),
-					fetchLatestRacePings(eventId, instance),
-					readCourseByUser()
+				const [ps, { board: lp, mark }] = await Promise.all([
+					// Up to a thousand rows behind the runners' own positions.
+					age(trailsReadAt) < LIVE_BOARD_POLL_MS ? recentPings : readTrails(),
+					readBoard({
+						held: () => leaderPings,
+						mark: boardMark,
+						running: boardRuns,
+						whole: () => fetchLatestRacePings(eventId, instance),
+						changes: (since) => fetchRaceBoardChanges(eventId, instance, since)
+					})
 				]);
-				return {
-					recent: ps,
-					leaders: lp,
-					byUser,
-					profiles: await buildProfiles(lp, results)
-				};
+				const [byUser, named] = await Promise.all([courseSplitFor(lp), buildProfiles(lp, results)]);
+				return { recent: ps, leaders: lp, mark, byUser, profiles: named };
 			},
 			apply: (v) => {
 				recentPings = v.recent;
 				leaderPings = v.leaders;
+				boardMark = v.mark;
 				courseByUser = v.byUser;
-				profiles = v.profiles;
+				// Board and results are read apart, and each may land with names the
+				// other did not ask for.
+				profiles = new Map([...profiles, ...v.profiles]);
+				pingsFailed = false;
+				boardReadAt = Date.now();
+				boardPace.saw(v.leaders, boardReadAt);
+				// The first load brought nothing and the board now answers.
+				if (loadError !== null && !loading) void load();
 			},
 			onError: (err) => {
 				// Layered resilience: a failed background refetch must not blank
 				// the leaderboard or tear down the map. Keep the last good
-				// snapshot and log; the next ping (or the freshness tick)
+				// snapshot, say it is old, and log; the next poll or Retry
 				// recovers. Mirrors the /live/[id] next-cut-off card's guard.
-				console.warn('live/event: ping refetch failed', err);
+				console.warn('live/event: board read failed', err);
+				pingsFailed = true;
 			}
 		});
 
 		resultsRefetcher = new CoalescingRefetcher({
+			debounceMs: 1000 + Math.random() * 3000,
 			fetch: async () => {
 				const rows = await fetchEventResults(eventId, instance);
 				return { rows, profiles: await buildProfiles(leaderPings, rows) };
@@ -374,10 +542,12 @@
 			apply: (v) => {
 				results = v.rows;
 				resultsFailed = false;
-				profiles = v.profiles;
+				resultsReadAt = Date.now();
+				profiles = new Map([...profiles, ...v.profiles]);
 			},
 			onError: (err) => {
 				console.warn('live/event: results refetch failed', err);
+				resultsFailed = true;
 			}
 		});
 
@@ -388,29 +558,24 @@
 		// in-zone ping never carries a precise point, only a coarsened
 		// `coarse = true` last-seen cell. Mirrors the trust contract in
 		// /live/[id].
+		//
+		// Realtime does not split a filter on `&`: it reads the rest as part of
+		// the id and refuses the subscription, so these match on the event
+		// alone and the reads narrow to the occurrence.
+		//
+		// `race_pings` is not here: a message per ping per viewer costs more than
+		// reading the board on a poll and says no more (decisions § 3526).
 		channel = supabase
 			.channel(`live-event-${eventId}-${instance}`)
-			.on(
-				'postgres_changes',
-				{
-					event: 'INSERT',
-					schema: 'public',
-					table: 'race_pings',
-					filter: `event_id=eq.${eventId}&instance_start=eq.${instance}`
-				},
-				() => pingRefetcher?.trigger()
-			)
 			.on(
 				'postgres_changes',
 				{
 					event: '*',
 					schema: 'public',
 					table: 'race_sessions',
-					filter: `event_id=eq.${eventId}&instance_start=eq.${instance}`
+					filter: `event_id=eq.${eventId}`
 				},
-				async () => {
-					race = await fetchRaceSession(eventId, instance);
-				}
+				() => void readRace()
 			)
 			.on(
 				'postgres_changes',
@@ -422,10 +587,159 @@
 				},
 				() => resultsRefetcher?.trigger()
 			)
-			.subscribe();
+			.subscribe((status) => {
+				joined = status === 'SUBSCRIBED';
+				missedRows = true;
+			});
+		listening = true;
+	}
+
+	let raceOver = $derived(raceStatus === 'finished' || raceStatus === 'cancelled');
+	// When a race nobody has to start becomes live by the clock, a change that
+	// writes no row to hear of.
+	let clockStart = $derived(
+		raceStatus !== 'armed'
+			? null
+			: race?.start_mode === 'scheduled'
+				? race.scheduled_start_at
+				: race?.start_mode === 'self_timed'
+					? race.window_opens_at
+					: null
+	);
+	// The server takes pings only while the race is live. A race that could not
+	// be read may be.
+	let boardRuns = $derived(
+		raceStatus === 'running' ||
+			(raceFailed && !raceOver) ||
+			(!!clockStart && nowTick >= new Date(clockStart).getTime())
+	);
+
+	$effect(() => {
+		void retries;
+		if (!listening || !boardRuns) return;
+		boardPace = new BoardPace(Date.now());
+		return startRacePoll({
+			baseMs: () => boardPace.baseMs(Date.now()),
+			capMs: LIVE_BOARD_POLL_MS,
+			freshAt: () => boardReadAt,
+			ask: async () => {
+				if (loading) return;
+				await pingRefetcher?.runNow();
+				if (pingsFailed) throw new Error('the board read failed');
+			},
+			apply: () => {},
+			onFail: (_, err) => {
+				console.warn('live/event: running board poll failed', err);
+				if (age(boardReadAt) >= LIVE_BOARD_POLL_MS) pingsFailed = true;
+			}
+		});
+	});
+
+	// Behind the channel: the race, the results less often while the channel
+	// says it is joined, and the board of a race that is not running. Results
+	// after the board: each builds the names from the other's rows.
+	async function askAll() {
+		if (loading) return;
+		const missed = missedRows;
+		missedRows = false;
+		const boardDue = !boardRuns && (missed || pingsFailed || age(boardReadAt) >= LIVE_BOARD_POLL_MS);
+		const resultsDue =
+			missed || resultsFailed || age(resultsReadAt) >= (joined ? RACE_RESULTS_POLL_MS : LIVE_BOARD_POLL_MS);
+		const resultsAfter = async () => {
+			if (boardDue) await pingRefetcher?.runNow();
+			if (resultsDue) await resultsRefetcher?.runNow();
+		};
+		await Promise.all([eventFailed ? readEvent() : null, readRace(), resultsAfter()]);
+		if (eventFailed || raceFailed || resultsFailed || (boardDue && pingsFailed)) {
+			throw new Error('a read failed');
+		}
+	}
+
+	$effect(() => {
+		void retries;
+		if (!listening || raceOver) return;
+		return startRacePoll({
+			baseMs: LIVE_BOARD_POLL_MS,
+			capMs: LIVE_BOARD_POLL_CAP_MS,
+			freshAt: () => (missedRows ? 0 : boardRuns ? raceReadAt : Math.min(boardReadAt, raceReadAt)),
+			ask: askAll,
+			apply: () => {},
+			onFail: (_, err) => {
+				console.warn('live/event: race poll failed', err);
+				missedRows = true;
+				if (age(boardReadAt) >= LIVE_BOARD_POLL_MS) pingsFailed = true;
+			}
+		});
+	});
+
+	// A race cancelled before it started can be armed again (decisions § 3482).
+	let rearmFrom = $derived(
+		raceStatus === 'cancelled' ? (race?.scheduled_start_at ?? race?.window_opens_at ?? instance) : null
+	);
+	$effect(() => {
+		const rearmMs = rearmFrom === null ? 0 : raceRearmMs(rearmFrom, Date.now());
+		if (!listening || rearmMs === 0) return;
+		return startRacePoll({
+			baseMs: RACE_REARM_POLL_MS,
+			capMs: RACE_REARM_POLL_CAP_MS,
+			lastMs: rearmMs,
+			freshAt: () => raceReadAt,
+			ask: async () => {
+				await readRace();
+				if (raceFailed) throw new Error('the race read failed');
+			},
+			apply: () => {},
+			onFail: (_, err) => console.warn('live/event: cancelled race poll failed', err)
+		});
+	});
+
+	async function askFinished() {
+		if (loading) return;
+		missedRows = false;
+		await Promise.all([
+			eventFailed ? readEvent() : null,
+			readRace(),
+			(pingsFailed ? pingRefetcher?.runNow() : Promise.resolve())?.then(() => resultsRefetcher?.runNow())
+		]);
+		if (eventFailed || raceFailed || pingsFailed || resultsFailed) throw new Error('a read failed');
+	}
+
+	// Times are filed after the finish too: a phone that syncs late, a host's
+	// import. A cancelled race has none to wait for.
+	$effect(() => {
+		void retries;
+		resultsPollEnded = false;
+		if (!listening || raceStatus !== 'finished') return;
+		return startRacePoll({
+			baseMs: RACE_RESULTS_POLL_MS,
+			capMs: RACE_RESULTS_POLL_CAP_MS,
+			lastMs: RACE_RESULTS_POLL_FOR_MS,
+			freshAt: () => (missedRows ? 0 : resultsReadAt),
+			ask: askFinished,
+			apply: () => {},
+			onFail: (_, err) => {
+				console.warn('live/event: results poll failed', err);
+				missedRows = true;
+				if (Date.now() - resultsReadAt >= RACE_RESULTS_POLL_MS) resultsFailed = true;
+			},
+			onEnd: () => (resultsPollEnded = true)
+		});
+	});
+
+	async function checkResultsAgain() {
+		retries++;
+		await resultsRefetcher?.runNow();
 	}
 
 	const lifetime = componentLifetime();
+	onMount(() => {
+		// A follow made in another tab shows on the way back to this one.
+		const back = () => {
+			if (!document.hidden) runnerNames.forget();
+		};
+		document.addEventListener('visibilitychange', back);
+		return () => document.removeEventListener('visibilitychange', back);
+	});
 	onMount(async () => {
 		// Honour the global banner choice; the "Load map" button is the
 		// per-page acceptance path when the banner hasn't been answered.
@@ -490,8 +804,8 @@
 		return p.elapsed_s / (p.distance_m / 1000);
 	}
 
-	function freshnessFor_(p: RacePingRow): Freshness {
-		return freshnessFor(new Date(p.at).getTime(), nowTick);
+	function freshnessFor_(p: RacePingRow, onScreen: boolean): Freshness {
+		return freshnessFor(new Date(p.at).getTime(), onScreen ? nowTick : offScreenTick);
 	}
 
 	function freshnessText(f: Freshness): string {
@@ -543,6 +857,29 @@
 			const split = selfTimedBoard(b.results.map((p) => ({ ...p, userId: p.user_id, sinceStartLineS: p.since_start_line_s ?? null })));
 			return { course: b.course, timed: split.timed, untimed: split.untimed };
 		})
+	);
+	interface OnCourseGroup {
+		key: string;
+		under?: string;
+		course: EventCourse | null;
+		items: RacePingRow[];
+		/// Runners ahead of this group on the same course.
+		ahead: number;
+		untimed: boolean;
+	}
+	let onCourseGroups = $derived(
+		onCourseBlocks.flatMap((b): OnCourseGroup[] => {
+			const key = b.course?.id ?? 'none';
+			const timed = { key, course: b.course, items: b.timed, ahead: 0, untimed: false };
+			if (b.untimed.length === 0) return [timed];
+			return [
+				timed,
+				{ key: `${key}-untimed`, under: key, course: b.course, items: b.untimed, ahead: b.timed.length, untimed: true }
+			];
+		})
+	);
+	let finishedGroups = $derived(
+		finishedBoards.map((b) => ({ key: b.course?.id ?? 'none', course: b.course, items: b.results }))
 	);
 	function clockTime(iso: string | null | undefined): string {
 		if (!iso) return '';
@@ -791,10 +1128,18 @@
 	});
 </script>
 
-	{#snippet runnerRow(p: RacePingRow, i: number, sinceStart: boolean)}
-							{@const fresh = freshnessFor_(p)}
-							<li class="runner" class:stale={fresh.stale} class:coarse={p.coarse}>
-								<span class="pos">{i + 1}</span>
+	{#snippet runnerRow(p: RacePingRow, place: number, size: number, held: boolean, sinceStart: boolean, tools: RowTools)}
+							{@const fresh = freshnessFor_(p, tools.onScreen(p.user_id))}
+							<li
+								class="runner"
+								class:stale={fresh.stale}
+								class:coarse={p.coarse}
+								class:held
+								use:tools.track={p.user_id}
+								aria-posinset={place}
+								aria-setsize={size}
+							>
+								<span class="pos">{place}</span>
 								<span class="avatar" style="background: {tintFor(p.user_id)}; color: {colorFor(p.user_id)};">
 									{initialsFor(p.user_id)}
 								</span>
@@ -830,15 +1175,17 @@
 		<p class="kicker">{m('liveEvent.kicker')}</p>
 		<h1 id="live-event-title">{event?.title ?? m('liveEvent.heroFallback')}</h1>
 		<HelpLink route="/live/event/[id]/[instance]" />
-		<div class="status-row">
-			<span class="status-dot status-{race?.status ?? 'idle'}"></span>
-			<strong class="status-label">{statusCopy.label}</strong>
-			<span class="status-sub">{statusCopy.sub}</span>
-		</div>
+		{#if race || !raceFailed}
+			<div class="status-row">
+				<span class="status-dot status-{race?.status ?? 'idle'}"></span>
+				<strong class="status-label">{statusCopy.label}</strong>
+				<span class="status-sub">{statusCopy.sub}</span>
+			</div>
+		{/if}
 	</header>
 
 	<!-- Shell-less routes get no <main> from +layout.svelte, so each one owns
-	     its landmark — every /share/* sibling already does. Without it this
+	     its landmark — every page under /share already does. Without it this
 	     page shipped no main region at all (WCAG 1.3.1). -->
 	<main id="main-content">
 	{#if loading}
@@ -853,37 +1200,50 @@
 			<button class="btn btn-outline" onclick={handsFocus(load, ['[data-testid="live-event-load-error"] button', '#live-event-title'])}>{m('liveEvent.retry')}</button>
 		</div>
 	{:else}
+		{#if eventFailed || raceFailed || pingsFailed}
+			<div class="error-banner" role="alert" data-testid="live-event-stale">
+				<span class="material-symbols" aria-hidden="true">error</span>
+				<div>{pingsFailed && pings.length > 0 ? m('checkpoint.refreshFailed') : m('liveEvent.loadError')}</div>
+				<button class="btn btn-outline" onclick={handsFocus(retryFailed, ['[data-testid="live-event-stale"] button', '#live-event-title'])}>{m('liveEvent.retry')}</button>
+			</div>
+		{/if}
 		<div class="layout">
 			<section class="leaderboard">
 				<SectionHeader label={m('liveEvent.onCourse')} class="live-section-head">
 					{#snippet badge()}
-						<span class="count">{pings.length}</span>
+						{#if !pingsFailed || pings.length > 0}<span class="count">{pings.length}</span>{/if}
 					{/snippet}
 				</SectionHeader>
 				{#if pings.length === 0}
-					<div class="empty-inline">
-						<span class="material-symbols">satellite_alt</span>
-						<p>{m('liveEvent.noLiveData')}</p>
-					</div>
+					{#if !pingsFailed}
+						<div class="empty-inline">
+							<span class="material-symbols">satellite_alt</span>
+							<p>{m('liveEvent.noLiveData')}</p>
+						</div>
+					{/if}
 				{:else}
-					{#each onCourseBlocks as board (board.course?.id ?? 'none')}
-					{#if courses.length > 1}
-						<h3 class="course-title" data-testid="live-oncourse-title">{courseTitle(board.course)}</h3>
-					{/if}
-					<ol class="runners" data-testid="live-oncourse-board">
-						{#each board.timed as p, i (p.user_id)}
-							{@render runnerRow(p, i, selfTimed)}
-						{/each}
-					</ol>
-					{#if board.untimed.length > 0}
-						<h4 class="course-title" data-testid="live-untimed-title">{m('liveEvent.noStartLineTime')}</h4>
-						<ol class="runners" data-testid="live-untimed-board">
-							{#each board.untimed as p, i (p.user_id)}
-								{@render runnerRow(p, board.timed.length + i, false)}
-							{/each}
-						</ol>
-					{/if}
-					{/each}
+					<LongList
+						groups={onCourseGroups}
+						label={m('liveEvent.onCourse')}
+						searchLabel={m('socialPeople.searchAriaLabel')}
+						keyOf={(p) => p.user_id}
+						textOf={(p) => nameFor(p.user_id)}
+						isPinned={(p) => isPinned(p.user_id)}
+						testid="live-oncourse"
+					>
+						{#snippet group(board, rows, tools)}
+							{#if board.untimed}
+								<h4 class="course-title" data-testid="live-untimed-title">{m('liveEvent.noStartLineTime')}</h4>
+							{:else if courses.length > 1}
+								<h3 class="course-title" data-testid="live-oncourse-title">{courseTitle(board.course)}</h3>
+							{/if}
+							<ol class="runners" data-testid={board.untimed ? 'live-untimed-board' : 'live-oncourse-board'}>
+								{#each rows as { item: p, index, held } (p.user_id)}
+									{@render runnerRow(p, board.ahead + index + 1, board.ahead + board.items.length, held, selfTimed && !board.untimed, tools)}
+								{/each}
+							</ol>
+						{/snippet}
+					</LongList>
 				{/if}
 			</section>
 
@@ -926,13 +1286,28 @@
 					</div>
 				{/if}
 			</aside>
+			{#if mapConsented && trailsCut}
+				<p class="muted trails-cut" data-testid="live-trails-cut">{m('liveEvent.trailsCut')}</p>
+			{/if}
 		</div>
 
 		{#if resultsFailed}
 			<div class="error-banner" role="alert" data-testid="live-event-results-error">
 				<span class="material-symbols" aria-hidden="true">error</span>
-				<div>{m('clubEvent.resultsLoadFailed')}</div>
-				<button class="btn btn-outline" onclick={handsFocus(load, ['[data-testid="live-event-results-error"] button', '#live-event-title'])}>{m('liveEvent.retry')}</button>
+				<div>
+					{resultsPollEnded
+						? m('common.sentencePair', {
+								first: withoutFinalStop(m('clubEvent.resultsLoadFailed')),
+								second: m('clubEvent.resultsCheckEnded')
+							})
+						: m('clubEvent.resultsLoadFailed')}
+				</div>
+				<button class="btn btn-outline" onclick={handsFocus(() => (resultsPollEnded ? checkResultsAgain() : resultsRefetcher?.runNow()), ['[data-testid="live-event-results-error"] button', '#live-event-title'])}>{m('liveEvent.retry')}</button>
+			</div>
+		{:else if resultsPollEnded}
+			<div class="results-ended" role="status" data-testid="live-event-results-ended">
+				<span>{m('clubEvent.resultsCheckEnded')}</span>
+				<button class="btn btn-outline btn-sm" onclick={handsFocus(checkResultsAgain, ['[data-testid="live-event-results-error"] button', '#live-event-title'])}>{m('liveEvent.retry')}</button>
 			</div>
 		{/if}
 		{#if finishedResults.length > 0 || dnfResults.length > 0}
@@ -943,13 +1318,29 @@
 							<span class="count">{finishedResults.length}</span>
 						{/snippet}
 					</SectionHeader>
-					{#each finishedBoards as board (board.course?.id ?? 'none')}
+					<LongList
+						groups={finishedGroups}
+						label={m('liveEvent.finished')}
+						searchLabel={m('socialPeople.searchAriaLabel')}
+						{keyOf}
+						textOf={(r) => nameFor(keyOf(r))}
+						isPinned={(r) => isPinned(r.user_id)}
+						testid="live-finished"
+					>
+					{#snippet group(board, rows, tools)}
 						{#if finishedBoards.length > 1 || courses.length > 1}
 							<h3 class="course-title" data-testid="live-course-title">{courseTitle(board.course)}</h3>
 						{/if}
 						<ol class="runners" data-testid="live-course-board">
-							{#each board.results as r (keyOf(r))}
-								<li class="runner" class:pending={!r.organiser_approved}>
+							{#each rows as { item: r, index, held } (keyOf(r))}
+								<li
+									class="runner"
+									class:pending={!r.organiser_approved}
+									class:held
+									use:tools.track={keyOf(r)}
+									aria-posinset={index + 1}
+									aria-setsize={board.items.length}
+								>
 									<span class="pos">{r.organiser_approved ? (r.rank ?? '—') : '…'}</span>
 									<span class="avatar" style="background: {tintFor(keyOf(r))}; color: {colorFor(keyOf(r))};">
 										{initialsFor(keyOf(r))}
@@ -971,7 +1362,8 @@
 								</li>
 							{/each}
 						</ol>
-					{/each}
+					{/snippet}
+					</LongList>
 				{/if}
 
 				{#if dnfResults.length > 0}
@@ -980,9 +1372,25 @@
 							<span class="count">{dnfResults.length}</span>
 						{/snippet}
 					</SectionHeader>
+					<LongList
+						groups={[{ key: 'dnf', items: dnfResults }]}
+						label={m('liveEvent.didNotFinish')}
+						searchLabel={m('socialPeople.searchAriaLabel')}
+						{keyOf}
+						textOf={(r) => nameFor(keyOf(r))}
+						isPinned={(r) => isPinned(r.user_id)}
+						testid="live-dnf"
+					>
+					{#snippet group(board, rows, tools)}
 					<ol class="runners">
-						{#each dnfResults as r (keyOf(r))}
-							<li class="runner dnf-row">
+						{#each rows as { item: r, index, held } (keyOf(r))}
+							<li
+								class="runner dnf-row"
+								class:held
+								use:tools.track={keyOf(r)}
+								aria-posinset={index + 1}
+								aria-setsize={board.items.length}
+							>
 								<span class="pos">—</span>
 								<span class="avatar" style="background: {tintFor(keyOf(r))}; color: {colorFor(keyOf(r))};">
 									{initialsFor(keyOf(r))}
@@ -992,6 +1400,8 @@
 							</li>
 						{/each}
 					</ol>
+					{/snippet}
+					</LongList>
 				{/if}
 			</section>
 		{/if}
@@ -1143,6 +1553,12 @@
 	.map-side {
 		display: flex;
 	}
+	/* The last column is the map's, beside the board or under it. */
+	.trails-cut {
+		grid-column: -2 / -1;
+		margin: calc(-1 * var(--space-sm)) 0 0;
+		font-size: 0.85rem;
+	}
 	.map-card {
 		position: relative;
 		flex: 1;
@@ -1220,6 +1636,10 @@
 	.runner:hover {
 		border-color: var(--color-border);
 		transform: translateX(calc(2px * var(--dir-sign)));
+	}
+	.runner.held {
+		border-style: dashed;
+		border-color: var(--color-border);
 	}
 	.runner.pending {
 		opacity: 0.75;
@@ -1404,6 +1824,13 @@
 		display: flex;
 		flex-direction: column;
 		gap: 0.15rem;
+	}
+	.results-ended {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-md);
+		color: var(--color-text-secondary);
 	}
 	.error-detail {
 		font-size: 0.78rem;

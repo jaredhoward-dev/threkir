@@ -115,7 +115,10 @@ activity, title, climb, average heart rate, did-not-finish, route, its external
 id, its event and race links, and the whole `metadata` cell) with no map; the
 best-effort times, audience settings and finish time in the file are not read,
 and a run the account already holds is skipped by its id, its external id, or
-its start, length and time. A run in Recently deleted is left there and counted.
+its start, length and time. A run in Recently deleted, found by its id or by its
+start and distance (within 180 s and 5 %, and under way at the same moment,
+decisions § 3469), is left there and counted, and one that
+was deleted on Strava is counted on a line of its own (decisions § 3432).
 Like a restore, it drops the link to an event the account cannot see and to a
 race that is gone, never the run. No run is saved under the file's own id: signed
 in it takes the id a backup of the same account would give it, so importing the
@@ -255,10 +258,36 @@ try by itself a week later (decisions § 3415).
 
 ## `gym_workouts.json`, `gym_sets.json`, `food_log.json`
 
-Plain rows of those three tables, `user_id` stripped, from every writer. The
+Plain rows of those three tables, without `user_id` in phone and web backups. The
 phone lays its unsent changes over the server's rows. Phone backups made before
 2026-12-17 wrapped each entry as the phone's own store does (`{row, sets,
 sync_state}`); both readers take either.
+
+The export worker and its Edge Function fallback write no `gym_sets.json`:
+each workout carries its own sets in `sets`. Both readers take that too.
+
+`"gym_history_complete": true` in the manifest says the archive holds every gym
+workout, with its sets, that its writer could see on the day it was made. Every
+backup writer adds it, and only when it is so (decisions § 3454): the phone and
+the web when both gym reads reached the end, the phone also having laid its
+unsent work over them, and the worker and the Edge Function when the workouts
+were read whole and no workout's sets fill the 1,000 rows one answer can carry.
+A missing key, or any value but `true`, means not known.
+
+No restore acts on it. A signed-out restore on the phone shows all-time records
+from what it restored, since there is no account to compare with. From the
+moment the runner is signed in, or a restored workout has been sent, the account
+may hold more than the archive did, so all-time records wait for a refresh or
+for the older workouts to be read. An online restore writes to the account, not
+the store.
+
+A workout already held is left as it is, with one exception: one with no sets at
+all, at the very `last_modified_at` the file has it at with sets, gets them.
+Restores on a phone before decisions § 3454 lost the sets of an "Everything"
+file, and restoring the file again mends that (decisions § 3464). Every change to
+a workout's sets moves the stamp, so at any other stamp the runner may have taken
+them away and nothing is written. The account checks both under the row's lock,
+so a second restore, or another device, adds nothing twice.
 
 A food entry's catalogue product is `product_ref`. Files made before migration
 `20280304100000` hold it in `external_id`, and it moves across on restore, so a
@@ -300,7 +329,10 @@ Before signing in, the phone restores into its own stores under the archive's
 ids, because there is no account to derive new ones from yet. A run the phone
 has from another source is skipped, a route already there keeps who can see it,
 and when the runs go up after signing in each is compared with the account
-(decisions § 3211).
+(decisions § 3211). A gym workout goes up as a restore the first time it is
+sent, so one deleted for good within the last hour is put back; sent again
+after that, it is an ordinary first save, which a later delete stops (decisions
+§ 3545).
 
 **Member names on the phone.** The phone finds every member of a backup by its
 `/`-separated name: a `\` in a member's name is read as `/`, so a backup that

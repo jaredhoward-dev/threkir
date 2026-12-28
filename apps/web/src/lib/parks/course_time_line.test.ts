@@ -2,9 +2,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
+	COURSE_LINK_RECHECK_CAP,
 	COURSE_TIME_PENDING_WINDOW_MS,
 	COURSE_TIME_RECHECK_CAP,
 	COURSE_TIME_RECHECK_INTERVAL_MS,
+	courseLinkCheckAfter,
 	courseReadsLanded,
 	courseRunEndedAtMs,
 	courseTimeLineView,
@@ -98,7 +100,24 @@ test("the recheck cadence and the pending window are the phone's", () => {
 	assert.ok(seconds && cap, 'Could not read the phone recheck constants — renamed?');
 	assert.equal(COURSE_TIME_RECHECK_INTERVAL_MS, Number(seconds[1]) * 1000);
 	assert.equal(COURSE_TIME_RECHECK_CAP, Number(cap[1]));
+	const linkCap = /const int kCourseLinkRecheckCap = (\d+);/.exec(dart);
+	assert.ok(linkCap, 'Could not read the phone link recheck cap — renamed?');
+	assert.equal(COURSE_LINK_RECHECK_CAP, Number(linkCap[1]));
 	const window = /const Duration kCourseTimePendingWindow = Duration\(hours: (\d+)\);/.exec(dart);
 	assert.ok(window, 'Could not read the phone pending window — renamed?');
 	assert.equal(COURSE_TIME_PENDING_WINDOW_MS, Number(window[1]) * 3_600_000);
+});
+
+test('after a link, only times read after the server said it scored the run settle them', () => {
+	assert.equal(courseLinkCheckAfter({ scored: true, timesRead: true, checks: 1 }), 'settled');
+	assert.equal(courseLinkCheckAfter({ scored: false, timesRead: true, checks: 1 }), 'checking');
+	assert.equal(courseLinkCheckAfter({ scored: true, timesRead: false, checks: 1 }), 'checking');
+});
+
+test('the checks after a link end at the cap, and the last one can still settle them', () => {
+	const last = COURSE_LINK_RECHECK_CAP;
+	assert.equal(courseLinkCheckAfter({ scored: false, timesRead: true, checks: last - 1 }), 'checking');
+	assert.equal(courseLinkCheckAfter({ scored: false, timesRead: true, checks: last }), 'slow');
+	assert.equal(courseLinkCheckAfter({ scored: true, timesRead: false, checks: last }), 'slow');
+	assert.equal(courseLinkCheckAfter({ scored: true, timesRead: true, checks: last }), 'settled');
 });

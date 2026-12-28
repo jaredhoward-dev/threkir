@@ -273,4 +273,14 @@
 			padding: var(--space-md);
 		}
 	}
+
+	@media (max-width: 15rem) {
+		.week-lead-session {
+			flex-wrap: wrap;
+		}
+		.week-lead-session-body {
+			flex-basis: 100%;
+			order: 1;
+		}
+	}
 </style>

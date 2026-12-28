@@ -22,7 +22,8 @@ import 'package:ui_kit/ui_kit.dart'
         ListSkeleton,
         ListSummary,
         SelectionHint,
-        showFilterSheet;
+        showFilterSheet,
+        wrappingChoiceChip;
 
 import '../widgets/grisnir_moments.dart';
 import '../map_browse.dart' show MapLayerId;
@@ -34,6 +35,8 @@ import '../l10n/gen/app_localizations.dart';
 import '../distance_bucket_label.dart';
 import '../explore_viewport.dart' show DistanceBucket, distanceBucketBounds;
 import '../fab_clearance.dart';
+import '../foreign_row_cleanup.dart' show confirmHeldByNamedOwner;
+import '../l10n/sentence_join.dart' show withoutFinalStop;
 import '../local_route_store.dart';
 import '../local_run_store.dart';
 import '../map_view_memory.dart' show lastRunStart;
@@ -47,6 +50,8 @@ import '../social_service.dart';
 import '../backend_timeout.dart';
 import '../widgets/error_state.dart';
 import '../widgets/route_track_preview.dart';
+import '../widgets/sheet_note.dart';
+import '../widgets/unplaced_routes_sheet.dart';
 import 'explore_screen.dart';
 import 'global_segments_screen.dart';
 import 'route_builder_screen.dart';
@@ -175,6 +180,10 @@ class RoutesScreenState extends State<RoutesScreen> with AuthChangeAware {
   /// once so every starred route is present, not just the first page's.
   bool _starredLoaded = false;
 
+  /// Goes up when the account changes, so an answer read for the one before
+  /// says nothing about this one's list.
+  int _accountTurn = 0;
+
   late final ValueNotifier<RoutesShow> _show =
       widget.show ?? ValueNotifier(widget.initialShow);
 
@@ -226,13 +235,15 @@ class RoutesScreenState extends State<RoutesScreen> with AuthChangeAware {
     if (_starredLoaded) return;
     final api = widget.apiClient;
     if (api == null || api.userId == null) return;
+    final account = widget.routeStore.account;
+    final turn = _accountTurn;
     try {
       final starred = await api
           .getRoutes(starredOnly: true, limit: 500)
           .timeout(kBackendLoadTimeout);
-      await widget.routeStore.saveBatch(starred.rows);
-      _starredLoaded = true;
-      if (mounted) setState(() {});
+      await widget.routeStore.savePage(starred.rows, readFor: account);
+      if (!mounted || turn != _accountTurn) return;
+      setState(() => _starredLoaded = true);
     } catch (e) {
       debugPrint('fetch starred routes failed: $e');
     }
@@ -241,15 +252,16 @@ class RoutesScreenState extends State<RoutesScreen> with AuthChangeAware {
   Future<void> _fetchBookmarks() async {
     final api = widget.apiClient;
     if (api == null || api.userId == null) return;
+    final turn = _accountTurn;
     try {
       final marks =
           await api.fetchBookmarkedRoutes().timeout(kBackendLoadTimeout);
-      if (!mounted) return;
+      if (!mounted || turn != _accountTurn) return;
       setState(() => _bookmarks = marks);
     } catch (e) {
       // The owned list still renders; the bookmarks already shown stay.
       debugPrint('Fetch bookmarked routes failed: $e');
-      if (mounted) {
+      if (mounted && turn == _accountTurn) {
         showTopBanner(
             context, AppLocalizations.of(context).routesBookmarksLoadFailed);
       }
@@ -263,6 +275,8 @@ class RoutesScreenState extends State<RoutesScreen> with AuthChangeAware {
       _syncing = true;
       _fetchError = false;
     });
+    final account = widget.routeStore.account;
+    final turn = _accountTurn;
     try {
       // Initial sync pulls only the first page — older routes flow in
       // through Load more. Cap mirrors `_kRoutesPageSize` so a returning
@@ -270,8 +284,8 @@ class RoutesScreenState extends State<RoutesScreen> with AuthChangeAware {
       final page = await api
           .getRoutes(limit: _kRoutesPageSize)
           .timeout(kBackendLoadTimeout);
-      await widget.routeStore.saveBatch(page.rows);
-      if (!mounted) return;
+      await widget.routeStore.savePage(page.rows, readFor: account);
+      if (!mounted || turn != _accountTurn) return;
       setState(() {
         _remoteNext = page.next;
         _remoteHasMore = page.next != null;
@@ -280,13 +294,13 @@ class RoutesScreenState extends State<RoutesScreen> with AuthChangeAware {
           (Object e) => debugPrint('Route reconcile failed: $e')));
     } catch (e) {
       debugPrint('Fetch routes failed: $e');
-      if (mounted) {
+      if (mounted && turn == _accountTurn) {
         setState(() => _fetchError = true);
         showTopBanner(
             context, AppLocalizations.of(context).routesSyncFailedOffline);
       }
     } finally {
-      if (mounted) setState(() => _syncing = false);
+      if (mounted && turn == _accountTurn) setState(() => _syncing = false);
     }
   }
 
@@ -323,6 +337,8 @@ class RoutesScreenState extends State<RoutesScreen> with AuthChangeAware {
     }
 
     setState(() => _loadingMore = true);
+    final account = widget.routeStore.account;
+    final turn = _accountTurn;
     try {
       // The cursor is the last row the SERVER returned, not the store's last
       // route: the store keeps insertion order and also holds the starred
@@ -336,8 +352,8 @@ class RoutesScreenState extends State<RoutesScreen> with AuthChangeAware {
             after: _remoteNext,
           )
           .timeout(kBackendLoadTimeout);
-      await widget.routeStore.saveBatch(page.rows);
-      if (!mounted) return;
+      await widget.routeStore.savePage(page.rows, readFor: account);
+      if (!mounted || turn != _accountTurn) return;
       setState(() {
         _remoteNext = page.next;
         _remoteHasMore = page.next != null;
@@ -345,12 +361,14 @@ class RoutesScreenState extends State<RoutesScreen> with AuthChangeAware {
       });
     } catch (e) {
       debugPrint('Load more routes failed: $e');
-      if (mounted) {
+      if (mounted && turn == _accountTurn) {
         showTopBanner(
             context, AppLocalizations.of(context).routesLoadMoreFailed);
       }
     } finally {
-      if (mounted) setState(() => _loadingMore = false);
+      if (mounted && turn == _accountTurn) {
+        setState(() => _loadingMore = false);
+      }
     }
   }
 
@@ -450,10 +468,29 @@ class RoutesScreenState extends State<RoutesScreen> with AuthChangeAware {
   /// The search and filters are the last account's; so is what they leave in
   /// the preferences, which the sign-out removes.
   @override
-  void onAccountLeft() => _resetFilters();
+  void onAccountLeft() {
+    _resetFilters();
+    _clearSelection();
+  }
 
   @override
-  void onAuthUserChanged(String? userId) {}
+  void onAuthUserChanged(String? userId) {
+    setState(() {
+      _accountTurn++;
+      _bookmarks = const [];
+      _remoteNext = null;
+      _remoteHasMore = true;
+      _starredLoaded = false;
+      _syncing = false;
+      _loadingMore = false;
+      _fetchError = false;
+      _deleting = false;
+    });
+    if (userId == null) return;
+    _fetchRemoteRoutes();
+    _fetchBookmarks();
+    if (_starredOnly) _ensureStarredLoaded();
+  }
 
   void _clearFilters() {
     _resetFilters();
@@ -574,6 +611,7 @@ class RoutesScreenState extends State<RoutesScreen> with AuthChangeAware {
     final count = _selected.length;
     if (count == 0) return;
     final l10n = AppLocalizations.of(context);
+    final turn = _accountTurn;
     final ok = await confirmDestructive(
       context,
       title: l10n.routesDeleteConfirmTitle(count),
@@ -582,54 +620,119 @@ class RoutesScreenState extends State<RoutesScreen> with AuthChangeAware {
     );
     if (!ok) return;
     if (!mounted) return;
+    if (turn != _accountTurn) {
+      showTopBanner(context, l10n.deleteAfterSignOut);
+      return;
+    }
     setState(() => _deleting = true);
-    final ids = Set<String>.from(_selected);
+    final store = widget.routeStore;
+    final ids = {for (final id in _selected) store.currentRouteId(id)};
+    final unsent = {
+      for (final id in ids)
+        if (store.holdsUnsent(id) || store.syncedOnlyPresumed(id)) id,
+    };
     final failedIds = <String>{};
     final refusedIds = <String>{};
     final api = widget.apiClient;
-    if (api != null && api.userId != null) {
-      for (final id in ids) {
+    final owner = api?.userId;
+    bool accountLeft() => api?.userId != owner;
+    final phoneOnly = <String>{};
+    if (api != null && owner != null) {
+      // Another member's club route is the server's to delete once it is seen
+      // to hold it. Not asked, it would go here alone and be called deleted.
+      var stalled = false;
+      for (final route in store.presumedForeign) {
+        if (!unsent.contains(route.id)) continue;
+        if (stalled) {
+          refusedIds.add(route.id);
+          continue;
+        }
+        try {
+          if (await confirmHeldByNamedOwner(api, store, route,
+              userId: owner)) {
+            unsent.remove(route.id);
+          } else {
+            phoneOnly.add(route.id);
+          }
+        } catch (e) {
+          debugPrint('who holds route ${route.id} is unknown: $e');
+          refusedIds.add(route.id);
+          stalled = e is TimeoutException;
+        }
+      }
+      for (final id in ids.difference(unsent)) {
+        if (accountLeft()) {
+          failedIds.add(id);
+          continue;
+        }
         try {
           await api.deleteRoute(id);
+          // Sent without the owner's session it deletes nothing, and says so
+          // of a route the sender cannot see as if it were gone.
+          if (accountLeft()) failedIds.add(id);
         } on RouteDeleteRefusedException {
           // Terminal: queueing it would retry a delete the server refuses
           // forever. The local copy stays, and the banner counts it failed.
-          refusedIds.add(id);
+          (accountLeft() ? failedIds : refusedIds).add(id);
         } catch (e) {
           debugPrint('deleteRoute failed for $id: $e');
           failedIds.add(id);
         }
       }
     }
+    // Its erasure has taken them, and a queued delete would name it.
+    if (store.isErased(owner)) return;
     final ok2 = ids.difference(failedIds).difference(refusedIds);
-    if (ok2.isNotEmpty) await widget.routeStore.deleteMany(ok2);
+    if (accountLeft()) {
+      // One the next account has saved since is its own.
+      ok2.removeWhere((id) => !{'', owner}.contains(store.ownerTag(id)));
+    }
+    if (ok2.isNotEmpty) {
+      await store.deleteAsked(ok2, ownerUserId: owner, notAsked: unsent);
+    }
     if (failedIds.isNotEmpty) {
       // Queue the failed ids for retry so a partial-delete failure
       // isn't abandoned — SyncService drains this on its usual triggers
       // (foreground, connectivity-on, startup). Stamped with the
-      // current user so a sign-out → other-user sign-in cycle doesn't
-      // drain User A's pending deletes under User B's session. See
+      // user who confirmed the delete so a sign-out → other-user sign-in
+      // doesn't drain User A's pending deletes under User B's session. See
       // `docs/architecture/decisions.md § 67` for the owner-tag design.
       await widget.routeStore.markManyPendingRemoteDelete(
         failedIds,
-        ownerUserId: api?.userId,
+        ownerUserId: owner,
       );
     }
+    final onlyHere = ok2.intersection(phoneOnly).length;
+    final gone = ok2.length - onlyHere;
+    String said(String deleted) => onlyHere == 0
+        ? deleted
+        : l10n.commonSentencePair(
+            withoutFinalStop(deleted), l10n.routesDeletePhoneOnly(onlyHere));
     if (!mounted) return;
-    setState(() {
-      _selecting = false;
-      _selected.clear();
-      _deleting = false;
-    });
-    if (failedIds.isNotEmpty || refusedIds.isNotEmpty) {
+    // After a change of account the selection is the next one's.
+    if (turn == _accountTurn) {
+      setState(() {
+        _selecting = false;
+        _selected.clear();
+        _deleting = false;
+      });
+    }
+    if (accountLeft() && failedIds.isNotEmpty) {
+      showTopBanner(context,
+          said(l10n.routesDeleteAccountChanged(gone, failedIds.length)),
+          duration: kTopBannerMaxDuration);
+    } else if (failedIds.isNotEmpty || refusedIds.isNotEmpty) {
       showTopBanner(
         context,
-        l10n.routesDeletePartial(ok2.length, failedIds.length + refusedIds.length),
+        said(l10n.routesDeletePartial(
+            gone, failedIds.length + refusedIds.length)),
       );
     } else {
       showTopBanner(
         context,
-        l10n.routesDeleteDone(count),
+        gone == 0 && onlyHere > 0
+            ? l10n.routesDeletePhoneOnly(onlyHere)
+            : said(l10n.routesDeleteDone(count - onlyHere)),
       );
     }
   }
@@ -675,9 +778,10 @@ class RoutesScreenState extends State<RoutesScreen> with AuthChangeAware {
     );
   }
 
-  Future<void> _toggleStar(cm.Route route) async {
-    final next = !route.isStarred;
+  Future<void> _toggleStar(cm.Route shown) async {
     final store = widget.routeStore;
+    final route = store.currentRoute(shown);
+    final next = !route.isStarred;
     final api = widget.apiClient;
     final pushed = api != null &&
         api.userId != null &&
@@ -814,6 +918,7 @@ class RoutesScreenState extends State<RoutesScreen> with AuthChangeAware {
     );
     final emptyAfterFilter =
         mergedRoutes.isNotEmpty && filtered.isEmpty;
+    final unplaced = widget.routeStore.unplacedRoutes.length;
 
     final body = mergedRoutes.isEmpty && _fetchError && !_syncing
         ? AppErrorState(
@@ -1061,6 +1166,23 @@ class RoutesScreenState extends State<RoutesScreen> with AuthChangeAware {
       // The list never refreshed on its own: a stale cache stayed stale with
       // no way to ask again (issue #1374 FS-5).
       onRefresh: _refresh,
+      banner: unplaced == 0
+          ? null
+          : SheetNote(
+              key: const ValueKey('routes-unplaced-note'),
+              icon: Icons.help_outline,
+              title: l10n.routesUnplacedNotice(unplaced),
+              action: TextButton(
+                key: const ValueKey('routes-unplaced-review'),
+                onPressed: () => showUnplacedRoutesSheet(
+                  context,
+                  store: widget.routeStore,
+                  statsOf: (route) =>
+                      routeStatsLine(route, widget.preferences.unit),
+                ),
+                child: Text(l10n.coachingReview),
+              ),
+            ),
       body: body,
     );
   }
@@ -1182,8 +1304,8 @@ class RoutesScreenState extends State<RoutesScreen> with AuthChangeAware {
                       spacing: AppSpace.sm,
                       children: [
                         for (final v in values)
-                          ChoiceChip(
-                            label: Text(label(v)),
+                          wrappingChoiceChip(
+                            label: label(v),
                             selected: v == selected,
                             onSelected: (_) {
                               onPick(v);

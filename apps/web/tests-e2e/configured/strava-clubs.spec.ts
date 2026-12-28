@@ -2,6 +2,7 @@ import type { Page, Request, Route } from '@playwright/test';
 
 import { expect, test } from '../fixtures/test';
 
+import { geocoderFindsNothing } from '../fixtures/geocoder';
 import { getAdminClient, resetRateLimit } from '../fixtures/local-supabase';
 import { USER_A } from '../fixtures/users';
 
@@ -140,6 +141,7 @@ test.describe('Your Strava clubs — configured build', () => {
 			`/clubs/${RICHMOND.slug}`,
 		);
 		await expect(row.getByRole('button', { name: 'Unlink' })).toBeVisible();
+		await expect(row.locator('button').first()).toBeFocused();
 		await expect(page.getByText(`Linked to ${RICHMOND.name}.`)).toBeVisible();
 		expect(calls).toEqual([
 			{ action: 'list' },
@@ -292,13 +294,7 @@ test.describe('Your Strava clubs — configured build', () => {
 	test('setting up a Strava club creates the club and then links it', async ({ page, mockRoute }) => {
 		const calls: Action[] = [];
 		await mockRoute(page, '**/functions/v1/strava-clubs', stravaClubsHandler({ status: 'not_connected' }, calls));
-		await page.route('**/api.maptiler.com/geocoding/**', (route) =>
-			route.fulfill({
-				status: 200,
-				contentType: 'application/json',
-				body: JSON.stringify({ type: 'FeatureCollection', features: [] }),
-			}),
-		);
+		await geocoderFindsNothing(page);
 
 		const name = `Strava Only Striders ${Date.now()}`;
 		const params = new URLSearchParams({

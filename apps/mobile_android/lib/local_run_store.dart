@@ -7,12 +7,20 @@ import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'deleted_items.dart' show DeletePromise;
+import 'heart_rate_series.dart';
 import 'imported_run_id.dart';
 import 'legacy_route_id.dart';
 import 'row_file.dart';
 import 'run_delete_log.dart';
 import 'run_notice_log.dart';
 import 'run_upload_signal.dart';
+
+/// The account a recording's checkpoint says it was started under, null for
+/// one started signed out or written before checkpoints said so.
+String? recordingOwner(Run checkpoint) {
+  final owner = checkpoint.metadata?[MetadataKeys.createdByUserId];
+  return owner is String && owner.isNotEmpty ? owner : null;
+}
 
 /// Persists runs as JSON files on disk for offline-first sync.
 ///
@@ -183,8 +191,16 @@ class LocalRunStore extends ChangeNotifier {
   /// See `docs/architecture/decisions.md § 67` for the owner-tag design.
   String? Function()? currentUserIdProvider;
 
+  /// The id a route the runner followed is kept under now
+  /// (`LocalRouteStore.currentRouteId`). A run saved after its route was given
+  /// a new one may still name the old.
+  String Function(String routeId)? currentRouteIdProvider;
+
   static const _inProgressFilename = 'in_progress.json';
   static const _inProgressRouteFilename = 'in_progress_route.json';
+  // Empty, and names nobody: left where the checkpoint of a deleted account's
+  // recording was, so the next launch can say why there is no run.
+  static const _erasedRecordingFilename = 'in_progress_erased';
   // Sidecar file listing the ids of runs that have synced to the cloud.
   // The per-run JSON used to carry a `synced` boolean and `markSynced`
   // read-decoded-re-encoded-rewrote the whole run file just to flip that
@@ -226,6 +242,8 @@ class LocalRunStore extends ChangeNotifier {
   File get _inProgressFile => File('${_dir.path}/$_inProgressFilename');
   File get _inProgressRouteFile =>
       File('${_dir.path}/$_inProgressRouteFilename');
+  File get _erasedRecordingFile =>
+      File('${_dir.path}/$_erasedRecordingFilename');
   File get _syncedIdsFile => File('${_dir.path}/$_syncedIdsFilename');
   File get _pendingRemoteDeletesFile =>
       File('${_dir.path}/$_pendingRemoteDeletesFilename');
@@ -680,6 +698,45 @@ class LocalRunStore extends ChangeNotifier {
   /// drain.
   Future<Run> save(Run run) => _serialised(() => _save(run));
 
+  /// [save] for a recording, which stays [owner]'s: whoever was signed in when
+  /// it started, not whoever is by the time it ends (decisions § 3476). With no
+  /// [owner], started signed out, it is claimed as [save] claims any run.
+  ///
+  /// Null, with nothing saved, when [owner]'s account has been deleted: the run
+  /// is nobody else's (decisions § 3501).
+  ///
+  /// [unlessHeld] for a checkpoint: a copy already saved with no less in it is
+  /// left as it is. Asked in turn, so a Stop still saving comes first.
+  Future<Run?> saveRecording(Run run,
+      {required String? owner, bool unlessHeld = false}) {
+    if (owner == null || owner.isEmpty) return save(run);
+    return _serialised(() async {
+      if (isErased(owner)) return null;
+      if (unlessHeld &&
+          _summaries.any((s) => s.id == run.id && s.duration >= run.duration)) {
+        return run;
+      }
+      return _save(run, owner: owner);
+    });
+  }
+
+  final Set<String> _erasedOwners = {};
+
+  /// Whether [owner]'s account was deleted while this store was open.
+  bool isErased(String? owner) => _erasedOwners.contains(owner);
+
+  /// Whether a deleted account's recording was still going, or unfinished,
+  /// when its checkpoint was last due. [clearInProgress] forgets it.
+  bool get erasedRecordingLeft => _erasedRecordingFile.existsSync();
+
+  void _noteErasedRecording() {
+    try {
+      _erasedRecordingFile.createSync();
+    } catch (e) {
+      debugPrint('Erased recording not noted: $e');
+    }
+  }
+
   /// [save] for a run an import read for the account [readFor], null for
   /// nobody. Throws [ImportAccountChanged], with nothing saved, once another
   /// account or none is signed in.
@@ -695,7 +752,7 @@ class LocalRunStore extends ChangeNotifier {
     if (current() != readFor) throw const ImportAccountChanged();
   }
 
-  Future<Run> _save(Run run) async {
+  Future<Run> _save(Run run, {String? owner}) async {
     _unbury([run.id]);
     if (run.metadata?[MetadataKeys.exportedRunId] case final String from
         when from == run.externalId && hasRun(run.id)) {
@@ -704,13 +761,13 @@ class LocalRunStore extends ChangeNotifier {
       run = _withMetadata(run, const {}, without: MetadataKeys.exportedRunId);
     }
     Run stamped = _withLastModified(
-        _withClimb(_withCanonicalRoute(run)), DateTime.now());
+        _withClimb(_withCurrentRoute(run)), DateTime.now());
     // Owner-tag the run with the userId that was signed in at save
     // time. Prevents the cross-user contamination bug on a shared
     // device — when User A records a run, signs out, and User B
     // signs in, the run still carries A's tag and the SyncService
     // skips it during B's drain. See `docs/architecture/decisions.md § 67`.
-    final ownerId = currentUserIdProvider?.call();
+    final ownerId = owner ?? currentUserIdProvider?.call();
     if (ownerId != null && ownerId.isNotEmpty) {
       stamped = _withCreatedByUserId(stamped, ownerId);
     }
@@ -1313,7 +1370,26 @@ class LocalRunStore extends ChangeNotifier {
   /// written, because the run is no longer on this phone.
   Future<bool> update(Run updated) => _serialised(() => _update(updated));
 
-  Future<bool> _update(Run updated) async {
+  /// Point [owner]'s runs, and those nobody has signed in for yet, at [to]
+  /// where they name the route [from], which now has that id. One the server
+  /// holds gets the link as a pending edit. Asking twice changes nothing.
+  Future<void> followMovedRoute(String from, String to, String owner) =>
+      _serialised(() async {
+        final ids = [
+          for (final s in _summaries)
+            if (s.routeId == from &&
+                (_untagged(s) || s.createdByUserId == owner))
+              s.id,
+        ];
+        for (final id in ids) {
+          final run = await _runByIdRaw(id);
+          if (run == null || run.routeId != from) continue;
+          await _update(_withRoute(run, to), byRunner: false);
+        }
+      });
+
+  Future<bool> _update(Run updated, {bool byRunner = true}) async {
+    updated = _withCurrentRoute(updated);
     if (!_hasRunFile(updated.id)) {
       await _catchUpMoved();
       final id = currentRunId(updated.id);
@@ -1337,7 +1413,7 @@ class LocalRunStore extends ChangeNotifier {
     final stamped = _withLastModified(updated, DateTime.now());
     final stored = asFieldEdit
         ? _withServerUpdatedAt(stamped, serverUpdatedAtOf(previous))
-        : runIsImport(stamped)
+        : byRunner && runIsImport(stamped)
             ? _withEditedHere(stamped)
             : stamped;
     if (asFieldEdit) {
@@ -1453,19 +1529,29 @@ class LocalRunStore extends ChangeNotifier {
   static Run _withCanonicalRoute(Run run) {
     final routeId = run.routeId;
     if (routeId == null || !isLegacyRouteId(routeId)) return run;
-    return Run(
-      id: run.id,
-      startedAt: run.startedAt,
-      duration: run.duration,
-      distanceMetres: run.distanceMetres,
-      track: run.track,
-      routeId: canonicalRouteId(routeId),
-      source: run.source,
-      externalId: run.externalId,
-      metadata: run.metadata,
-      createdAt: run.createdAt,
-    );
+    return _withRoute(run, canonicalRouteId(routeId));
   }
+
+  Run _withCurrentRoute(Run given) {
+    final run = _withCanonicalRoute(given);
+    final routeId = run.routeId;
+    if (routeId == null) return run;
+    final now = currentRouteIdProvider?.call(routeId) ?? routeId;
+    return now == routeId ? run : _withRoute(run, now);
+  }
+
+  static Run _withRoute(Run run, String routeId) => Run(
+        id: run.id,
+        startedAt: run.startedAt,
+        duration: run.duration,
+        distanceMetres: run.distanceMetres,
+        track: run.track,
+        routeId: routeId,
+        source: run.source,
+        externalId: run.externalId,
+        metadata: run.metadata,
+        createdAt: run.createdAt,
+      );
 
   /// [run] carrying its climb under the key the list, the week and the recap
   /// read, the key a pulled run carries it on (`ApiClient._runFromRow`). A run
@@ -1804,6 +1890,7 @@ class LocalRunStore extends ChangeNotifier {
   Future<bool> eraseOwner(String userId, {Set<String> alsoOwned = const {}}) =>
       _serialised(() async {
         if (userId.isEmpty) return true;
+        _erasedOwners.add(userId);
         final log = _deleteLog;
         final asked = {
           for (final d in log.read().values)
@@ -1843,11 +1930,41 @@ class LocalRunStore extends ChangeNotifier {
           noticesGone = false;
         }
         final heartRateGone = await _eraseHeartRateOf(userId);
+        final checkpointGone = await eraseCheckpointOf(userId);
         return heartRateGone &&
+            checkpointGone &&
             noticesGone &&
             !_deletes.values.any(
                 (d) => d.state == RunDeleteState.done && _hasRunFile(d.id));
       });
+
+  /// Drop the checkpoint of a recording started under [userId], whose account
+  /// has been deleted, and leave word of it ([erasedRecordingLeft]). Another
+  /// account's stays, and so does one that names nobody unless [orNobodys].
+  /// False when it could not be read or removed.
+  Future<bool> eraseCheckpointOf(String userId,
+      {bool orNobodys = false}) async {
+    try {
+      // An append past its guard still writes the owner.
+      await _inFlightSave;
+      final file = _inProgressFile;
+      if (!file.existsSync()) return true;
+      // Not [loadInProgress]: it moves the cursor a live recording appends by.
+      final data = await compute(_readInProgress, file.path);
+      final header = data?['header'];
+      final metadata = header is Map ? header['metadata'] : null;
+      final owner =
+          metadata is Map ? metadata[MetadataKeys.createdByUserId] : null;
+      final nobodys = owner == null || owner == '';
+      if (nobodys ? !orNobodys : owner != userId) return true;
+      await clearInProgress();
+      if (!nobodys) _noteErasedRecording();
+      return !file.existsSync();
+    } catch (e) {
+      debugPrint('Account erasure: checkpoint not removed: $e');
+      return false;
+    }
+  }
 
   /// Drop [userId]'s folder of handed-over series, and any series whose run
   /// is no longer on the phone. False when something could not be removed.
@@ -2034,6 +2151,9 @@ class LocalRunStore extends ChangeNotifier {
   /// uses the LAST valid header. A corrupt trailing line (mid-write
   /// crash) is skipped — earlier lines still reconstruct a valid
   /// partial run. Persona-hunt Round 3 finding Ultra #2.
+  ///
+  /// Writes nothing of a recording whose account has been deleted, only that
+  /// there was one ([erasedRecordingLeft]).
   Future<void> saveInProgress(Run run) async {
     // The driver is a fire-and-forget Timer.periodic, so a tick whose isolate
     // spawn outlasts the interval would otherwise overlap the next one: both
@@ -2045,6 +2165,10 @@ class LocalRunStore extends ChangeNotifier {
     final completer = Completer<void>();
     _inFlightSave = completer.future;
     try {
+      if (isErased(recordingOwner(run))) {
+        _noteErasedRecording();
+        return;
+      }
       final path = _inProgressFile.path;
       // Reset the cursor if the active run id changed OR the file is
       // gone (post-clearInProgress). A fresh write starts with the
@@ -2194,6 +2318,14 @@ class LocalRunStore extends ChangeNotifier {
         await route.delete();
       } catch (e) {
         debugPrint('Failed to delete the in-progress route: $e');
+      }
+    }
+    final erased = _erasedRecordingFile;
+    if (erased.existsSync()) {
+      try {
+        await erased.delete();
+      } catch (e) {
+        debugPrint('Failed to delete the erased recording note: $e');
       }
     }
   }
@@ -2521,7 +2653,9 @@ class LocalRunStore extends ChangeNotifier {
   /// Drop the phone's copies of imported runs the server already holds under
   /// another id: [storedAs] is this phone's id to the server's, for the
   /// account [owner]. A waiting heart-rate series goes to the server's run
-  /// instead of with the copy, which may have none.
+  /// instead of with the copy, which may have none, and so do the readings
+  /// along the trace of one in [addsHeartRate]. The next drain sends them,
+  /// unless that run has a series by then.
   ///
   /// A copy gives way only when nothing on it would be lost. One in
   /// [holdsMore], one edited here or one that cannot be read is parked as
@@ -2539,6 +2673,7 @@ class LocalRunStore extends ChangeNotifier {
     Map<String, String> storedAs, {
     required String owner,
     Set<String> holdsMore = const {},
+    Set<String> addsHeartRate = const {},
     Set<String> inTrash = const {},
     Future<List<Run>> Function(Iterable<String> ids)? readStored,
   }) async {
@@ -2587,11 +2722,20 @@ class LocalRunStore extends ChangeNotifier {
         }
         try {
           final file = _importedHeartRateFile(id);
-          if (!file.existsSync()) continue;
-          final dir = Directory('${_importedHeartRateDir.path}/$owner');
-          await dir.create();
-          await file
-              .rename('${dir.path}/$storedId$_importedHeartRateSuffix');
+          final series = file.existsSync()
+              ? await file.readAsBytes()
+              : addsHeartRate.contains(id)
+                  ? encodeHeartRateSeries([
+                      for (final p in copy.track)
+                        if (p.bpm case final bpm?)
+                          (bpm: bpm, timestamp: p.timestamp),
+                    ])
+                  : null;
+          if (series == null) continue;
+          if (!await _handOverHeartRate(owner, storedId, series)) {
+            parked[id] = RunPushBlockReason.alreadyInAccount;
+            continue;
+          }
           _forgetHeartRateRefusals([storedId]);
         } catch (e) {
           debugPrint('Failed to hand over the heart rate of $id: $e');
@@ -2608,6 +2752,20 @@ class LocalRunStore extends ChangeNotifier {
       }
       return kept;
     });
+  }
+
+  /// Leave [series] waiting for the account's run [storedId]. False when another
+  /// one already is: only one can go up, and neither is written over.
+  Future<bool> _handOverHeartRate(
+      String owner, String storedId, Uint8List series) async {
+    final dir = Directory('${_importedHeartRateDir.path}/$owner');
+    final to = File('${dir.path}/$storedId$_importedHeartRateSuffix');
+    if (to.existsSync()) return listEquals(await to.readAsBytes(), series);
+    await dir.create(recursive: true);
+    final tmp = File('${to.path}.tmp');
+    await tmp.writeAsBytes(series, flush: true);
+    await tmp.rename(to.path);
+    return true;
   }
 
   /// Take [rows], the account's own copies of runs waiting here, in place of
@@ -3937,6 +4095,29 @@ Future<void> _appendInProgressLine(Map<String, dynamic> args) async {
   } finally {
     await sink.close();
   }
+}
+
+/// Who the checkpoint in [file] was started under, or null when it names
+/// nobody. Reads the file alone, for the sweep that runs before any store has
+/// loaded; the last header that is whole counts, as in [_readInProgress].
+String? checkpointOwner(File file) {
+  final lines = const LineSplitter()
+      .convert(utf8.decode(file.readAsBytesSync(), allowMalformed: true));
+  for (final line in lines.reversed) {
+    final Object? record;
+    try {
+      record = jsonDecode(line);
+    } on FormatException {
+      continue;
+    }
+    final header = record is Map ? record['h'] ?? record['run'] : null;
+    if (header is! Map) continue;
+    final metadata = header['metadata'];
+    final owner =
+        metadata is Map ? metadata[MetadataKeys.createdByUserId] : null;
+    return owner is String && owner.isNotEmpty ? owner : null;
+  }
+  return null;
 }
 
 /// Read the NDJSON in-progress file + reconstruct (header, waypoints).

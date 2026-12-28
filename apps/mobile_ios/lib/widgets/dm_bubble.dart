@@ -2,11 +2,11 @@ import 'package:api_client/api_client.dart' show safeErrorLabel;
 import 'package:core_models/core_models.dart' show DirectMessageRow;
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show LengthLimitingTextInputFormatter;
 import 'package:ui_kit/ui_kit.dart';
 
 import '../dm_send_error.dart';
 import '../l10n/gen/app_localizations.dart';
+import 'char_limit_counter.dart';
 import 'dm_message_text.dart';
 
 /// `direct_messages.body` is capped at `length(btrim(body)) <= 4000` by its
@@ -261,6 +261,7 @@ class _DmEditMessageDialogState extends State<DmEditMessageDialog> {
   }
 
   Future<void> _save() async {
+    if (refuseTooLong(context, [_text])) return;
     final body = _text.text.trim();
     if (body.isEmpty || _saving) return;
     final l10n = AppLocalizations.of(context);
@@ -294,9 +295,8 @@ class _DmEditMessageDialogState extends State<DmEditMessageDialog> {
         autofocus: true,
         minLines: 1,
         maxLines: 6,
-        inputFormatters: [
-          LengthLimitingTextInputFormatter(kDirectMessageMaxLength),
-        ],
+        buildCounter: charLimitCounter(
+            _text, kDirectMessageMaxLength, onlyOver: true),
         onChanged: (_) => setState(() {}),
         decoration: InputDecoration(
           labelText: l10n.messagesEditTitle,

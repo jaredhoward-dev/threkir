@@ -11,7 +11,7 @@
 		fetchAthleteRuns,
 		fetchAthletePlanOverview,
 		coachRunMapEnabled,
-		fetchMyPlans,
+		fetchMyPlansWithError,
 		assignPlanToAthlete,
 		type CoachAthleteLink,
 		type AthleteRunSummary,
@@ -46,6 +46,7 @@
 	let runs = $state<AthleteRunSummary[]>([]);
 	let overview = $state<ActivePlanOverview | null>(null);
 	let myPlans = $state<TrainingPlan[]>([]);
+	let plansFailed = $state(false);
 	let assignSelectedId = $state('');
 	let assignStartDate = $state(localTodayISO());
 	let assigning = $state(false);
@@ -56,6 +57,12 @@
 	function localTodayISO(): string {
 		const d = new Date();
 		return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+	}
+
+	async function loadMyPlans() {
+		const read = await fetchMyPlansWithError();
+		plansFailed = read.error !== null;
+		if (!read.error) myPlans = read.plans;
 	}
 
 	async function load() {
@@ -88,10 +95,10 @@
 				return;
 			}
 			let planRead: PlanOverviewRead;
-			[runs, planRead, myPlans, showMaps] = await Promise.all([
+			[runs, planRead, , showMaps] = await Promise.all([
 				fetchAthleteRuns(id, 20),
 				fetchAthletePlanOverview(id),
-				fetchMyPlans(),
+				loadMyPlans(),
 				coachRunMapEnabled()
 			]);
 			if (planRead.error) {
@@ -328,7 +335,13 @@
 					{/each}
 				</ul>
 			{/if}
-			{#if myPlans.length > 0}
+			{#if plansFailed}
+				<div class="error-banner assign-error" role="alert" data-testid="assign-plans-error">
+					<span class="material-symbols" aria-hidden="true">error</span>
+					<div><strong>{m('plansPage.loadError')}</strong></div>
+					<button class="btn btn-outline" onclick={handsFocus(loadMyPlans, ['[data-testid="assign-plans-error"] button', '.assign-title', '.assign-hint'])}>{m('coaching.retry')}</button>
+				</div>
+			{:else if myPlans.length > 0}
 				<div class="assign-box">
 					<h3 class="assign-title">{m('coachingAthlete.assignTitle')}</h3>
 					<p class="assign-hint">
@@ -473,6 +486,9 @@
 		margin-top: var(--space-md);
 		padding-top: var(--space-md);
 		border-top: 1px solid var(--color-border);
+	}
+	.assign-error {
+		margin-top: var(--space-md);
 	}
 	.assign-title {
 		margin: 0 0 var(--space-2xs);

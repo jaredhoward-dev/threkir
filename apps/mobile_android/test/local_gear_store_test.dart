@@ -6,6 +6,7 @@ import 'package:core_models/core_models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../lib/local_gear_store.dart';
+import '../lib/offline_sync_store.dart' show OfflineSyncStore, SyncState;
 
 /// Fake [ApiClient] that records gear CRUD calls and lets a test
 /// inject per-method failure modes. Tracks the order of operations
@@ -91,7 +92,7 @@ void main() {
 
   group('createLocal', () {
     test('mints a v4 UUID and marks the row pendingCreate', () async {
-      final stored = await store.createLocal(kind: 'shoe', name: 'Vaporfly');
+      final stored = await store.createLocal(mark: store.accountMark(), kind: 'shoe', name: 'Vaporfly');
       expect(stored.id, matches(RegExp(
           r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$')));
       expect(stored.syncState, GearSyncState.pendingCreate);
@@ -101,6 +102,7 @@ void main() {
 
     test('survives a store reload', () async {
       await store.createLocal(
+          mark: store.accountMark(),
           kind: 'bike', name: 'Trek Domane', targetDistanceM: 5000000);
       final fresh = LocalGearStore();
       await fresh.init(overrideDirectory: dir);
@@ -191,7 +193,7 @@ void main() {
   group('last_modified_at clock', () {
     test('createLocal stamps lastModifiedAt from the same instant as created_at',
         () async {
-      final stored = await store.createLocal(kind: 'shoe', name: 'Vaporfly');
+      final stored = await store.createLocal(mark: store.accountMark(), kind: 'shoe', name: 'Vaporfly');
       expect(stored.lastModifiedAt, isNotNull);
       final createdAt =
           DateTime.parse(stored.row['created_at'] as String).toUtc();
@@ -235,7 +237,7 @@ void main() {
 
   group('schema version (_v)', () {
     test('a persisted record carries the current schema version', () async {
-      final stored = await store.createLocal(kind: 'shoe', name: 'X');
+      final stored = await store.createLocal(mark: store.accountMark(), kind: 'shoe', name: 'X');
       final raw = jsonDecode(
               File('${dir.path}/${stored.id}.json').readAsStringSync())
           as Map<String, dynamic>;
@@ -265,7 +267,7 @@ void main() {
 
   group('updateLocal', () {
     test('flips pendingCreate→pendingCreate (not pendingUpdate)', () async {
-      final stored = await store.createLocal(kind: 'shoe', name: 'Old');
+      final stored = await store.createLocal(mark: store.accountMark(), kind: 'shoe', name: 'Old');
       await store.updateLocal(stored.id, {'name': 'New'});
       final reloaded = LocalGearStore();
       await reloaded.init(overrideDirectory: dir);
@@ -291,7 +293,7 @@ void main() {
 
   group('retire / unretire', () {
     test('retireLocal stamps retired_at with the LOCAL calendar date', () async {
-      final stored = await store.createLocal(kind: 'shoe', name: 'X');
+      final stored = await store.createLocal(mark: store.accountMark(), kind: 'shoe', name: 'X');
       await store.retireLocal(stored.id);
       // The DATE must be the runner's local day, not the UTC day — a UTC stamp
       // rolls a day early/late near midnight (the gear-retire twin of the
@@ -301,7 +303,7 @@ void main() {
     });
 
     test('unretireLocal clears retired_at', () async {
-      final stored = await store.createLocal(kind: 'shoe', name: 'X');
+      final stored = await store.createLocal(mark: store.accountMark(), kind: 'shoe', name: 'X');
       await store.retireLocal(stored.id);
       await store.unretireLocal(stored.id);
       expect(store.rows.first['retired_at'], isNull);
@@ -310,7 +312,7 @@ void main() {
 
   group('deleteLocal', () {
     test('pendingCreate rows disappear without a tombstone', () async {
-      final stored = await store.createLocal(kind: 'shoe', name: 'X');
+      final stored = await store.createLocal(mark: store.accountMark(), kind: 'shoe', name: 'X');
       await store.deleteLocal(stored.id);
       expect(store.rows, isEmpty);
       final reloaded = LocalGearStore();
@@ -338,7 +340,7 @@ void main() {
 
   group('replaceFromServer', () {
     test('overwrites synced rows but preserves pendingCreate', () async {
-      final mine = await store.createLocal(kind: 'shoe', name: 'My Vaporfly');
+      final mine = await store.createLocal(mark: store.accountMark(), kind: 'shoe', name: 'My Vaporfly');
       await store.replaceFromServer([
         {
           'id': 'server-1',
@@ -476,7 +478,7 @@ void main() {
     test('removes files for ids dropped server-side, keeps pending, no temp '
         'files left', () async {
       await store.replaceFromServer([_gear('g1', 'One'), _gear('g2', 'Two')]);
-      final mine = await store.createLocal(kind: 'shoe', name: 'Offline');
+      final mine = await store.createLocal(mark: store.accountMark(), kind: 'shoe', name: 'Offline');
       expect(jsonFiles(), hasLength(3));
 
       await store.replaceFromServer([_gear('g1', 'One')]);
@@ -501,7 +503,7 @@ void main() {
 
     test('true after createLocal, false after replaceFromServer with synced',
         () async {
-      await store.createLocal(kind: 'shoe', name: 'X');
+      await store.createLocal(mark: store.accountMark(), kind: 'shoe', name: 'X');
       expect(store.hasPending, isTrue);
       await store.replaceFromServer([
         {
@@ -521,7 +523,7 @@ void main() {
   group('syncWithServer drain', () {
     test('drains pendingCreate via createGear with the local id', () async {
       final api = _FakeGearApi();
-      final stored = await store.createLocal(kind: 'shoe', name: 'Vaporfly');
+      final stored = await store.createLocal(mark: store.accountMark(), kind: 'shoe', name: 'Vaporfly');
       expect(store.hasPending, isTrue);
 
       final drained = await store.syncWithServer(api);
@@ -596,7 +598,7 @@ void main() {
           'total_distance_m': 0,
         },
       ]);
-      final created = await store.createLocal(kind: 'shoe', name: 'Fresh');
+      final created = await store.createLocal(mark: store.accountMark(), kind: 'shoe', name: 'Fresh');
       await store.updateLocal('sync-edit', {'name': 'Edited'});
       await store.deleteLocal('sync-kill');
 
@@ -618,7 +620,7 @@ void main() {
 
     test('per-row failure isolation: failing create leaves the row pending',
         () async {
-      final stored = await store.createLocal(kind: 'shoe', name: 'X');
+      final stored = await store.createLocal(mark: store.accountMark(), kind: 'shoe', name: 'X');
       final api = _FakeGearApi()..failedCreates = {stored.id};
 
       final drained = await store.syncWithServer(api);
@@ -634,6 +636,87 @@ void main() {
       final drained = await store.syncWithServer(api);
       expect(drained, 0);
       expect(api.calls, isEmpty);
+    });
+  });
+
+  // decisions § 3524
+  group('an edit of a form open over a sign-out', () {
+    const id = 'abc-123';
+    const row = {
+      'id': id,
+      'kind': 'shoe',
+      'name': 'Before',
+      'brand': 'Saucony',
+      'retired_at': null,
+      'total_distance_m': 100,
+    };
+    String? signedIn;
+
+    setUp(() {
+      signedIn = 'a';
+      OfflineSyncStore.currentUserIdProvider = () => signedIn;
+    });
+    tearDown(() => OfflineSyncStore.currentUserIdProvider = null);
+
+    Future<void> signOut() async {
+      signedIn = null;
+      await store.clear();
+    }
+
+    test('is kept once the same person is back, before any refresh', () async {
+      await store.replaceFromServer([row]);
+      final mark = store.accountMark();
+      final opened = store.byId(id);
+      await signOut();
+      signedIn = 'a';
+
+      expect(
+          await store.updateLocal(id, {'name': 'After'},
+              mark: mark, opened: opened),
+          isTrue);
+      expect(store.rows.single['name'], 'After');
+      expect(store.rows.single['brand'], 'Saucony');
+      expect(store.rowsById[id]!.syncState, SyncState.pendingUpdate);
+    });
+
+    test('keeps an item never sent as one to create', () async {
+      final made = await store.createLocal(
+          mark: store.accountMark(), kind: 'shoe', name: 'Before');
+      final mark = store.accountMark();
+      final opened = store.byId(made.id);
+      await signOut();
+      signedIn = 'a';
+      await store.updateLocal(made.id, {'name': 'After'},
+          mark: mark, opened: opened);
+      expect(store.rowsById[made.id]!.syncState, SyncState.pendingCreate);
+    });
+
+    test('is refused under anybody else, and nothing is written', () async {
+      await store.replaceFromServer([row]);
+      final mark = store.accountMark();
+      final opened = store.byId(id);
+      await signOut();
+      for (final now in [null, 'b']) {
+        signedIn = now;
+        await expectLater(
+            store.updateLocal(id, {'name': 'After'},
+                mark: mark, opened: opened),
+            throwsStateError);
+        expect(store.rowsById, isEmpty);
+      }
+    });
+
+    test('does not put back an item deleted with no sign-out', () async {
+      final made = await store.createLocal(
+          mark: store.accountMark(), kind: 'shoe', name: 'Before');
+      final mark = store.accountMark();
+      final opened = store.byId(made.id);
+      await store.deleteLocal(made.id);
+      expect(
+          await store.updateLocal(made.id, {'name': 'After'},
+              mark: mark, opened: opened),
+          isFalse);
+      expect(store.rows, isEmpty);
     });
   });
 }

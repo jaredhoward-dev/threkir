@@ -1,4 +1,6 @@
-import { readFileSync, readdirSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { chmodSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -44,6 +46,7 @@ import {
   definerSpan,
   findCalls,
   literalOf,
+  namedTarget,
   parseRelationSecurity,
   parseTap,
   refusalAssertions,
@@ -56,6 +59,88 @@ import {
   throwsPinsItsError,
   verdictFor,
 } from './check_pgtap_refusal_assertions.mjs';
+
+const GUARD = join(TESTS_DIR, '..', '..', 'scripts', 'check_pgtap_refusal_assertions.mjs');
+
+/**
+ * Runs the guard with a stand-in as the only `psql` on PATH, so no case here can
+ * reach a database. The stand-in records what it was given and fails.
+ * @param {string[]} args
+ * @param {Record<string, string>} [env]
+ */
+function runGuard(args, env = {}) {
+  const bin = mkdtempSync(join(tmpdir(), 'pgtap-guard-'));
+  const log = join(bin, 'psql.log');
+  writeFileSync(
+    join(bin, 'psql'),
+    `#!/bin/sh\n{ echo "$@"; echo "hostaddr=$PGHOSTADDR"; } >> '${log}'\necho 'stand-in' >&2\nexit 2\n`,
+  );
+  chmodSync(join(bin, 'psql'), 0o755);
+  try {
+    const run = spawnSync(process.execPath, [GUARD, ...args], { encoding: 'utf8', env: { PATH: bin, ...env } });
+    return { ...run, psql: existsSync(log) ? readFileSync(log, 'utf8') : null };
+  } finally {
+    rmSync(bin, { recursive: true, force: true });
+  }
+}
+
+test('both phases that execute SQL refuse until a database is named, and never call psql', () => {
+  const leftover = { SUPABASE_DB_URL: 'postgresql://postgres@127.0.0.1:1/postgres' };
+  for (const args of [[], ['--validate-operators']]) {
+    const run = runGuard(args, leftover);
+    assert.equal(run.status, 1);
+    assert.equal(run.psql, null);
+    assert.match(run.stderr, /no database was named/);
+    assert.match(run.stderr, /--static-only/);
+    assert.match(run.stderr, /--db-url/);
+  }
+});
+
+test('--static-only needs no database named and never calls psql', () => {
+  const run = runGuard(['--static-only']);
+  assert.equal(run.status, 0, run.stderr);
+  assert.equal(run.psql, null);
+});
+
+test('a named database is announced without its password, and is the one psql is given', () => {
+  const url = 'postgresql://postgres:pw-not-shown@127.0.0.1:1/scratch';
+  const run = runGuard(['--db-url', url], { PGHOSTADDR: '192.0.2.1' });
+  assert.equal(run.status, 1);
+  assert.match(run.stdout, /pgTAP suites on 127\.0\.0\.1:1\/scratch/);
+  assert.doesNotMatch(run.stdout + run.stderr, /pw-not-shown/);
+  assert.ok(run.psql?.includes(url));
+  assert.match(run.psql ?? '', /^hostaddr=$/m);
+});
+
+test('namedTarget takes one address on this machine and nothing that can redirect it', () => {
+  const local = 'postgresql://postgres@127.0.0.1:24322/postgres';
+  assert.equal(namedTarget(['--db-url', local]).target?.url, local);
+  assert.equal(namedTarget([`--db-url=${local}`]).target?.url, local);
+  assert.equal(namedTarget(['--db-url', 'postgres://u@[::1]/x']).target?.label, '[::1]:5432/x');
+  for (const [args, why] of /** @type {[string[], RegExp][]} */ ([
+    [[], /no database/],
+    [['--db-url'], /not a postgresql/],
+    [['--db-url', '--validate-operators'], /not a postgresql/],
+    [['--db-url', 'http://127.0.0.1/x'], /not a postgresql/],
+    [['--db-url', 'postgresql:///postgres'], /not this machine/],
+    [['--db-url', 'postgresql://u@db.example.com/postgres'], /not this machine/],
+    [['--db-url', 'postgresql://u@127.0.0.1,db.example.com/postgres'], /not this machine/],
+    [['--db-url', `${local}?host=db.example.com`], /parameters/],
+    [['--db-url', 'postgresql://u@db.example.com,@127.0.0.1/postgres'], /more than one "@"/],
+    [['--db-url', local, `--db-url=${local}`], /more than once/],
+  ])) {
+    const { target, refusal } = namedTarget(args);
+    assert.equal(target, null, args.join(' '));
+    assert.match(refusal ?? '', why, args.join(' '));
+  }
+});
+
+test('ci.yml names the database on every run that executes SQL', () => {
+  const ci = readFileSync(join(TESTS_DIR, '..', '..', '..', '..', '.github', 'workflows', 'ci.yml'), 'utf8');
+  const runs = [...ci.matchAll(/if ! node apps\/backend\/scripts\/check_pgtap_refusal_assertions\.mjs([^;]*);/g)];
+  assert.equal(runs.length, 2);
+  for (const [line, args] of runs) assert.ok(namedTarget(args.trim().split(/\s+/)).target, line);
+});
 
 test('findCalls ignores a call name that only appears inside a dollar-quoted body', () => {
   const sql = `select is_empty($$ select 1 from t where note = 'is_empty(x)' $$, 'd');`;

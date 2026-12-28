@@ -3,6 +3,8 @@
 // up a Supabase stack or fetching a real download. The runtime fetch +
 // zip pipeline lives in index.ts.
 
+import { EXPORT_PAGE_SIZE } from './paging.ts';
+
 export interface BackupTableSpec {
 	entry: string;
 	table: string;
@@ -59,6 +61,36 @@ export function jobsSummarySpec(userId: string): BackupTableSpec {
 		select: '*',
 		order: 'kind',
 	};
+}
+
+/**
+ * The rest of what the private schema holds about the subject (decisions
+ * § 3518), each read like `heldStravaActivitiesSpec` from
+ * `export_<section>(p_user_id)` into `<section>.json`. The Go worker's
+ * `privateExportSections` is the same list in the same order.
+ */
+export const PRIVATE_EXPORT_SECTIONS: readonly { section: string; order: string }[] = [
+	{ section: 'withheld_run_hr', order: 'run_id' },
+	{ section: 'followed_strava_activities', order: 'activity_id' },
+	{ section: 'former_strava_links', order: 'athlete_id' },
+	{ section: 'deleted_strava_runs', order: 'run_id' },
+	{ section: 'connected_app_entries', order: 'kind,item_id' },
+	{ section: 'connected_app_food_deletions', order: 'entry_id' },
+	{ section: 'signup_source', order: 'created_at' },
+	{ section: 'share_link_code', order: 'code' },
+	{ section: 'share_link_visits', order: 'kind,entity_id,day' },
+	{ section: 'share_link_arrivals', order: 'kind,item_id' },
+	{ section: 'live_overlay_settings', order: 'created_at' },
+];
+
+export function privateSectionSpecs(userId: string): BackupTableSpec[] {
+	return PRIVATE_EXPORT_SECTIONS.map(({ section, order }) => ({
+		entry: `${section}.json`,
+		table: `rpc/export_${section}`,
+		filter: `p_user_id=${encodeURIComponent(userId)}`,
+		select: '*',
+		order,
+	}));
 }
 
 /// Offset paging is only stable under a total order, and PostgREST
@@ -122,6 +154,26 @@ export const DIRECT_MESSAGES_RECEIVED_SELECT =
  */
 export const EVENT_ORDERS_AS_HOST_SELECT =
 	'id,event_id,instance_start,host_user_id,amount_cents,currency,platform_fee_cents,status,created_at,paid_at,refunded_at,refund_initiated_at';
+
+/**
+ * A donation as its donor made it: what they typed, what they paid and what
+ * came back, with the Stripe ids of their own payment. Leaves out who runs the
+ * fundraiser (owner_user_id), the platform's share of it (platform_fee_cents)
+ * and the checkout's retry key (client_request_id): the donor was shown none
+ * of them (Art 15(4)). Twin of exportDonationsGivenSelect in the Go worker.
+ */
+export const DONATIONS_GIVEN_SELECT =
+	'id,fundraiser_id,donor_user_id,display_name,message,is_anonymous,amount_cents,refunded_cents,currency,status,created_at,paid_at,refunded_at,stripe_checkout_session_id,stripe_payment_intent_id';
+
+/**
+ * A donation as the owner of the fundraiser may keep it: how much, when, and
+ * what became of it, with the id of their own fundraiser to say which page it
+ * was for. Nothing of the donor, the Stripe ids, or the donation's own id
+ * (Art 15(4), decisions § 3509). Twin of exportDonationsReceivedSelect in the
+ * Go worker.
+ */
+export const DONATIONS_RECEIVED_SELECT =
+	'fundraiser_id,amount_cents,refunded_cents,currency,status,created_at,paid_at,refunded_at';
 
 /// Build the full table-spec list. Pure — only takes the caller's
 /// user id. Mirrors the Go worker's `FetchExportPersonalDataTables`
@@ -747,6 +799,54 @@ export function buildBackupSpecs(userId: string): BackupTableSpec[] {
 			filter: `events.host_user_id=eq.${uid}`,
 			select: '*,events!inner(host_user_id)',
 		},
+		// donations the subject gave while signed in (decisions § 3487). Mirror
+		// of the Go worker's exportPersonalDataSpecs.
+		{
+			entry: 'donations_given.json',
+			table: 'donations',
+			filter: `donor_user_id=eq.${uid}`,
+			select: DONATIONS_GIVEN_SELECT,
+		},
+		// fundraisers the subject runs, and the donations to them without the
+		// donors (decisions § 3509). Mirror of the Go worker's specs.
+		{
+			entry: 'fundraisers.json',
+			table: 'fundraisers',
+			filter: `owner_user_id=eq.${uid}`,
+			select: '*',
+		},
+		{
+			entry: 'donations_received.json',
+			table: 'donations',
+			filter: `owner_user_id=eq.${uid}`,
+			select: DONATIONS_RECEIVED_SELECT,
+		},
+		// What the subject wrote for others to use: segments drawn on a route,
+		// challenges, races added to the calendar, event checkpoints (§ 3509).
+		{
+			entry: 'segments_created.json',
+			table: 'segments',
+			filter: `author_id=eq.${uid}`,
+			select: '*',
+		},
+		{
+			entry: 'challenges_created.json',
+			table: 'challenges',
+			filter: `creator_id=eq.${uid}`,
+			select: '*',
+		},
+		{
+			entry: 'race_listings_submitted.json',
+			table: 'race_listings',
+			filter: `submitted_by=eq.${uid}`,
+			select: '*',
+		},
+		{
+			entry: 'event_checkpoints_created.json',
+			table: 'event_checkpoints',
+			filter: `created_by=eq.${uid}`,
+			select: '*',
+		},
 		// achievements — the subject's earned badges (PR / segment / streak /
 		// distance / plan), tier, earned_at. Owner-scoped (user_id) Art 20 data.
 		// Surfaced by the widened export-completeness guard (2026-06-20).
@@ -893,6 +993,8 @@ export function buildBackupManifest(input: {
 	counts: Record<string, number>;
 	incomplete?: string[];
 	exportedAt?: string;
+	/// Every workout read passed `hasEverySet`.
+	gymSetsWhole?: boolean;
 }): Record<string, unknown> {
 	const incomplete = [...(input.incomplete ?? [])].sort();
 	return {
@@ -904,5 +1006,16 @@ export function buildBackupManifest(input: {
 		counts: input.counts,
 		complete: incomplete.length === 0,
 		incomplete,
+		// Said only when it is so; a reader takes its absence as not known
+		// (decisions § 3454).
+		...(input.gymSetsWhole && !incomplete.includes('gym_workouts')
+			? { gym_history_complete: true }
+			: {}),
 	};
+}
+
+/// Whether a workout row certainly carries all its sets. PostgREST clamps the
+/// rows nested in a row to `db-max-rows` as well, and does not say so.
+export function hasEverySet(workout: Record<string, unknown>): boolean {
+	return Array.isArray(workout.sets) && workout.sets.length < EXPORT_PAGE_SIZE;
 }

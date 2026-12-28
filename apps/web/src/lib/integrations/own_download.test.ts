@@ -181,7 +181,7 @@ test('the Garmin import refuses a Threkir download before it lists a member', ()
 	const s = importer('garmin-zip.ts');
 	const opened = s.indexOf('const zip = await openZip(file);');
 	const refused = s.indexOf("if ((await ownDownloadFormat(zip)) !== null) throw new ImportRefusedError('threkir_download');");
-	const listed = s.indexOf('for (const path of zip.paths)');
+	const listed = s.indexOf('importable(zip.paths)');
 	assert.ok(opened !== -1 && listed !== -1, 'the bundle path moved: re-anchor');
 	assert.ok(refused > opened && refused < listed, 'members are listed before the refusal');
 	assert.ok(refused < s.indexOf('async function importFitFile('), 'the refusal left the entry point');
@@ -204,8 +204,10 @@ function account(): { store: StravaArchiveStore; calls: string[] } {
 			attachTrack: called('attachTrack', true),
 			addPhoto: called('addPhoto', 'added' as const),
 			setPendingPhotos: called('setPendingPhotos', undefined),
-			exportedRunHere: called('exportedRunHere', null),
+			knownRun: called('knownRun', null),
 			setShoe: called('setShoe', undefined),
+			giveShoe: called('giveShoe', false),
+			giveHeartRate: called('giveHeartRate', false),
 		},
 	};
 }

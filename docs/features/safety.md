@@ -126,7 +126,15 @@ run, so the share persists until the run finishes. The `concluded_at` stamp is
 *owed* until it lands (`_liveConcludeOwed`), not until the broadcaster is torn
 down: stopping the share while out of signal detaches the pump anyway, so the
 finish path retries the stamp rather than leaving spectators on a frozen live
-trace with no conclusion. **On finish** the stop
+trace with no conclusion. **Signing out** ends the share the same way first,
+while the session still works (`liveShareEnders` in `sign_out.dart`, decisions
+§ 3490): it waits at most three seconds, never fails the sign-out, and the
+recording goes on for its owner. The chip is lit only while the account that
+started the share is signed in, which is when positions are sent (§ 3522). The
+run stays in progress on the server, so a
+set return time still alerts. A share the server did not take (offline, the
+session already gone) stays open until its owner's finish or upload.
+**On finish** the stop
 path resolves the saved run's visibility (`_resolvePostLiveVisibility`,
 issue #664): with a not-public default it asks — an `AlertDialog` where
 "Keep public" is the explicit act and decline/dismiss fails closed to
@@ -223,6 +231,21 @@ clipping; the email only carries times + the link.
 - **With the `safety_audience` gate open (§1964)** the automatic share is
   never public: nobody but the runner can see the run until an escalation
   fires, and then only each confirmed contact, through their own link.
+- **An alert follows a linked contact to their new address** (decisions § 3538).
+  A contact who confirmed in the app is mailed at their account's confirmed
+  email, read when the alert is queued. While a change is waiting to be
+  confirmed that is still the old address, and with no confirmed address, or a
+  failed lookup, the alert goes to the one the runner typed. The runner's list
+  goes on showing what they typed: the new address is the contact's to give.
+  The contact can withdraw from their account after a change, and whoever takes
+  the old address cannot do it for them.
+- **When a contact's account goes, the runner is told** (`safety_contact_gone`,
+  decisions § 3508): the inbox, email and push say that a safety contact is no
+  longer available and open the list. They do not say who or why, because the
+  only thing the runner saved is the address of a person who asked to be erased.
+  This covers a contact who confirmed by the emailed link and never linked the
+  account: the erased account's **confirmed** address leaves every other
+  runner's list (§ 3516). A pending request to it goes too, without a notice.
 - Pre-prod deploy checklist (not a code gate): CISO/counsel review of the
   overdue email copy + this posture section. The feature is fail-closed
   (both prefs default off/null) so shipping the code does not expose anyone.
@@ -512,6 +535,16 @@ route the saved run did not have, and on a budget Android phone it never left
   newest `at` it has seen every 10 s (`LIVE_POLL_FALLBACK_MS`) until the channel
   is back, then catches up once from the same cursor. The Go-hub path keeps its
   own reconnect loop and gains the ordering and dedupe.
+- **A share that goes quiet (decisions § 3522).** After 90 s the viewer reads
+  Delayed. After 30 minutes with no position it reads **Signal lost**, with the
+  date and time of the last one and that nobody can tell from here whether the
+  run is still going. A share with no position to show (none ever came, or the
+  48 h ping retention removed them) says **No position** instead of Waiting for
+  GPS for ever. The next ping undoes either. A quiet page asks the table itself
+  once a minute, and says so when it could not look, so a viewer's own dead
+  connection is not read as the runner's. Nothing on the server ends a quiet
+  share: silence is also what a runner in trouble looks like, and the overdue
+  scan needs the run in progress.
 - **Watches.** Wear OS and watchOS publish race pings only, never the live
   link, and both already send the last ACCEPTED fix (`latestPoint` is set only
   for a track point on Wear; `lastAcceptedFix` on watchOS), so neither shares

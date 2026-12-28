@@ -71,6 +71,7 @@ Future<_Stores> _seed(
     await gymStore.init(overrideDirectory: gymDir);
     if (liftAt != null) {
       await gymStore.createLocal(
+        mark: gymStore.accountMark(),
         title: 'Push day',
         startedAt: liftAt,
         sets: const [
@@ -90,6 +91,7 @@ Future<_Stores> _seed(
     await foodStore.init(overrideDirectory: foodDir);
     if (foodAt != null) {
       await foodStore.createLocal(
+          mark: foodStore.accountMark(),
           startedAt: foodAt, itemName: 'Oats', calories: 350);
     }
     out = (

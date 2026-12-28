@@ -6,7 +6,7 @@ import 'package:core_models/core_models.dart' as cm;
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_map/flutter_map.dart';
-import 'package:geolocator/geolocator.dart';
+import 'package:geolocator/geolocator.dart' show Position;
 import 'package:intl/intl.dart' show DateFormat;
 import 'package:latlong2/latlong.dart';
 import 'package:ui_kit/ui_kit.dart'
@@ -21,7 +21,8 @@ import 'package:ui_kit/ui_kit.dart'
         MapSheetController,
         reduceMotion,
         ReaderPlaceDot,
-        showFilterSheet;
+        showFilterSheet,
+        wrappingChoiceChip;
 
 import '../auth_change_aware.dart';
 import '../auth_error.dart';
@@ -70,6 +71,7 @@ import '../widgets/live_run_map.dart'
         currentBasemapIsDark,
         currentTileUrl,
         mapBoxInk;
+import '../widgets/locate_problem.dart';
 import '../widgets/map_attribution.dart';
 import '../widgets/map_pin_dot.dart';
 import '../widgets/sheet_note.dart';
@@ -390,8 +392,7 @@ class _ExploreScreenState extends State<ExploreScreen> with AuthChangeAware {
   List<cm.ExploreNearestHit> _nearest = const [];
   String? _nearestFor;
 
-  String? _locateNote;
-  bool _locateOffersSettings = false;
+  LocateProblem? _locateProblem;
   bool _locating = false;
   ({LatLng at, double accuracyM})? _readerPlace;
 
@@ -1098,38 +1099,21 @@ class _ExploreScreenState extends State<ExploreScreen> with AuthChangeAware {
       final pos = await (widget.locateFn ?? locateForBrowse)();
       if (!mounted) return;
       setState(() {
-        _locateNote = null;
-        _locateOffersSettings = false;
+        _locateProblem = null;
       });
       if (_selected == null) _settleSheet();
       _placeReader(pos);
       _goToReader(pos);
-    } on LocationPermanentlyDeniedException {
-      if (!mounted) return;
-      setState(() {
-        _locateNote = l10n.exploreRoutesLocationOff;
-        _locateOffersSettings = true;
-      });
-    } on PermissionDeniedException {
-      if (!mounted) return;
-      setState(() {
-        _locateNote = l10n.exploreRoutesLocationPermissionRequired;
-        _locateOffersSettings = false;
-      });
     } catch (e) {
       debugPrint('ExploreScreen locate failed: $e');
       if (!mounted) return;
-      setState(() {
-        _locateNote = l10n
-            .exploreRoutesNearbyLocationUnavailable(browseLocateErrorText(l10n, e));
-        _locateOffersSettings = false;
-      });
+      setState(() => _locateProblem = LocateProblem.from(l10n, e));
     } finally {
       if (mounted) {
         setState(() => _locating = false);
         // The collapsed sheet has no room for the note, and a button that
         // answers out of sight looks dead.
-        if (_locateNote != null) _raiseSheet();
+        if (_locateProblem != null) _raiseSheet();
       }
     }
   }
@@ -1527,9 +1511,9 @@ class _ExploreScreenState extends State<ExploreScreen> with AuthChangeAware {
               group(l10n.heatmapLensShow, [
                 for (final lens in lenses)
                   if (lens != 'friends' || _signedIn)
-                    ChoiceChip(
+                    wrappingChoiceChip(
                       key: ValueKey('explore-lens-$lens'),
-                      label: Text(_lensLabel(l10n, lens)),
+                      label: _lensLabel(l10n, lens),
                       selected: _facets.lens == lens,
                       onSelected: (_) {
                         _setFacets(_facets.copyWith(lens: lens));
@@ -1540,8 +1524,8 @@ class _ExploreScreenState extends State<ExploreScreen> with AuthChangeAware {
             if (lengthsOn)
               group(l10n.filterBarDistance, [
                 for (final e in _distanceLabels(l10n).entries)
-                  ChoiceChip(
-                    label: Text(e.value),
+                  wrappingChoiceChip(
+                    label: e.value,
                     selected: _facets.distance == e.key,
                     onSelected: (_) {
                       _setFacets(_facets.copyWith(distance: e.key));
@@ -1552,8 +1536,8 @@ class _ExploreScreenState extends State<ExploreScreen> with AuthChangeAware {
             if (lengthsOn)
               group(l10n.filterBarSurface, [
                 for (final e in _surfaceLabels(l10n).entries)
-                  ChoiceChip(
-                    label: Text(e.value),
+                  wrappingChoiceChip(
+                    label: e.value,
                     selected: _facets.surface == e.key,
                     onSelected: (_) {
                       _setFacets(_facets.copyWith(surface: () => e.key));
@@ -1888,19 +1872,13 @@ class _ExploreScreenState extends State<ExploreScreen> with AuthChangeAware {
 
   /// Why Locate found nothing.
   Widget? _locateNoteCard(AppLocalizations l10n) {
-    final note = _locateNote;
-    if (note == null) return null;
+    final problem = _locateProblem;
+    if (problem == null) return null;
     return SheetNote(
       key: const ValueKey('explore-locate-note'),
       icon: Icons.location_off,
-      title: note,
-      action: _locateOffersSettings
-          ? TextButton(
-              key: const ValueKey('explore-locate-settings'),
-              onPressed: () => unawaited(Geolocator.openAppSettings()),
-              child: Text(l10n.runOpenSettings),
-            )
-          : null,
+      title: problem.message,
+      action: LocateProblemButton(problem: problem, onRetry: _locate),
     );
   }
 

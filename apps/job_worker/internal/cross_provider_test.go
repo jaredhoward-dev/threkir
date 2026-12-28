@@ -1,6 +1,8 @@
 package internal
 
 import (
+	"encoding/json"
+	"os"
 	"testing"
 	"time"
 )
@@ -81,5 +83,43 @@ func TestCrossProviderConstants(t *testing.T) {
 	}
 	if CrossProviderDistanceFraction != 0.05 {
 		t.Fatalf("CrossProviderDistanceFraction = %v, want 0.05", CrossProviderDistanceFraction)
+	}
+}
+
+func TestIsCrossProviderDuplicate_SharedFixture(t *testing.T) {
+	raw, err := os.ReadFile("../../../fixtures/strava_other_upload_cases.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	type caseRun struct {
+		StartS    int64   `json:"start_s"`
+		DistanceM float64 `json:"distance_m"`
+	}
+	var fixture struct {
+		Cases []struct {
+			Name      string    `json:"name"`
+			Candidate caseRun   `json:"candidate"`
+			Held      []caseRun `json:"held"`
+			SameRun   bool      `json:"same_run"`
+		} `json:"cross_provider_cases"`
+	}
+	if err := json.Unmarshal(raw, &fixture); err != nil {
+		t.Fatal(err)
+	}
+	if len(fixture.Cases) < 14 {
+		t.Fatalf("only %d cases in the fixture", len(fixture.Cases))
+	}
+	t0 := ms("2026-04-15T07:00:00Z")
+	identity := func(r caseRun) RunIdentity {
+		return RunIdentity{StartedAtMs: t0 + r.StartS*1000, DistanceM: r.DistanceM}
+	}
+	for _, c := range fixture.Cases {
+		held := make([]RunIdentity, 0, len(c.Held))
+		for _, h := range c.Held {
+			held = append(held, identity(h))
+		}
+		if got := IsCrossProviderDuplicate(identity(c.Candidate), held); got != c.SameRun {
+			t.Errorf("%s: got %v, want %v", c.Name, got, c.SameRun)
+		}
 	}
 }

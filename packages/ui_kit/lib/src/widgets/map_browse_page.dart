@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/corner_radii.dart';
 import '../theme/spacing.dart';
+import 'counted_icon.dart';
 import 'map_first_page.dart';
 
 /// The bottom sheet of a [MapBrowsePage]: everything on the page that is not
@@ -424,10 +425,9 @@ class _MapRoundButtonState extends State<MapRoundButton> {
               dimension: 20,
               child: CircularProgressIndicator(strokeWidth: 2),
             )
-          : Badge(
-              isLabelVisible: count > 0,
-              label: Text('$count'),
-              child: Icon(on ? (selectedIcon ?? icon) : icon),
+          : CountedIcon(
+              icon: on ? (selectedIcon ?? icon) : icon,
+              count: count,
             ),
     );
     if (selected == null) return button;

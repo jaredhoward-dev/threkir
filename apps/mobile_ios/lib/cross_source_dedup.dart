@@ -11,25 +11,25 @@
 ///
 /// This helper is a pure fuzzy-match: a candidate import duplicates
 /// an existing run when their start times agree within ±180 seconds
-/// AND their distances agree within ±5%. The window is wide enough
+/// AND their distances agree within ±5% AND the two were under way at
+/// the same moment ([isStoredCopy]). The window is wide enough
 /// to absorb the small clock + GPS-distance variance you get
 /// between platforms (Garmin recorded the start at second 0; Strava
 /// ingested it 2 seconds later; Health Connect summarised it
-/// 1 second after that), tight enough to never falsely match two
-/// genuinely-different runs.
+/// 1 second after that). Two short laps can start that close, which is
+/// what the third condition tells apart.
 
 import 'package:core_models/core_models.dart';
 
 import 'run_stats.dart' show haversineMetres;
 
 /// Returns true when `candidate` looks like a re-import of one of the
-/// `existing` runs from a different source — start within the tolerance AND
-/// distance within the fraction (both axes, so a warm-up + race of similar
-/// distance but well-separated starts is never suppressed).
+/// `existing` runs from a different source, by the rule every importer shares
+/// ([isStoredCopy]): about the same start and distance, and under way at the
+/// same moment, so a short lap is not taken for the one before it. A run that
+/// does not say how long it lasted is judged by start and distance alone.
 ///
-/// The near-duplicate math is the byte-identical twin of the canonical
-/// `isCrossProviderDuplicate` (start-gap ≤ 180 s AND |Δdist| ≤ 5% of the
-/// LARGER distance). Two mobile-specific guards stay on top of it: the
+/// Two mobile-specific guards stay on top of it: the
 /// comparison is cross-source only (`r.source == candidate.source` is skipped
 /// — same-source re-imports are guarded by the per-user `external_id` unique
 /// index at the DB, the mobile equivalent of the web importers running their
@@ -62,16 +62,23 @@ bool isCrossSourceDuplicate(
   for (final r in existing) {
     // Same-source pairs are normally left to the external_id index — except
     // for an aggregator, where "same source" says nothing about which app
-    // actually recorded the run. Two genuinely distinct runs cannot start
-    // within 180 s of each other AND match to 5 % on distance, so widening
-    // the comparison here can't suppress a real one.
+    // actually recorded the run.
     if (r.source == candidate.source &&
         !kAggregatorSources.contains(candidate.source)) {
       continue;
     }
     for (final distance in distances) {
-      if (isSameEffort(candidate.startedAt, distance, r.startedAt,
-          r.distanceMetres)) {
+      if (isStoredCopy(
+          (
+            startedAt: candidate.startedAt,
+            distanceMetres: distance,
+            duration: candidate.duration,
+          ),
+          (
+            startedAt: r.startedAt,
+            distanceMetres: r.distanceMetres,
+            duration: r.duration,
+          ))) {
         return true;
       }
     }
@@ -187,67 +194,63 @@ bool _overlap(DateTime startA, Duration durationA, DateTime startB,
   return secondStart.isBefore(firstStart.add(firstDuration));
 }
 
-/// A run from the same provider as the one being read, with how long it
-/// lasted: see [KnownEfforts.addFromSameSource].
-typedef TimedEffort = ({
-  DateTime startedAt,
-  double distanceMetres,
-  Duration duration,
-});
+/// Whether [candidate] is [held] uploaded to the same provider a second time:
+/// the same effort, under way at the same moment. Web's `isOtherUpload`.
+bool isOtherUpload(TimedEffort candidate, TimedEffort held) =>
+    _overlap(candidate.startedAt, candidate.duration, held.startedAt,
+        held.duration) &&
+    isSameEffort(candidate.startedAt, candidate.distanceMetres, held.startedAt,
+        held.distanceMetres);
 
-/// The starts and distances already here, for an archive of thousands of
-/// rows: [contains] looks only at the runs that start near the candidate.
+/// The starts, distances and durations already here, for an archive of
+/// thousands of rows: [contains] looks only at the runs that start near the candidate.
 ///
 /// Unlike [isCrossSourceDuplicate] it does not ask where a run came from. One
 /// archive can hold the same run twice, uploaded by a watch and by a phone.
 ///
-/// A run from another provider is the same run when its start and distance
-/// agree. A run from the same provider ([sameSource], [addFromSameSource])
-/// must also be under way at the same moment, the rule [isAggregatorCopy]
-/// uses and for its reason: one account writes each repeat of a track
-/// session as its own activity, two 400 m repeats start within the window
-/// and measure the same, and nobody is on two runs at once.
+/// The same run has about the same start and distance and was under way at the
+/// same moment: each repeat of a track session is its own activity, two 400 m
+/// repeats start within the window and measure the same, and nobody is on two
+/// runs at once. The two lists differ only when the run that started first has
+/// no duration. From another provider ([isStoredCopy]) the start and distance
+/// then decide; from the same one ([sameSource], [addFromSameSource]) it is
+/// under way with nothing that starts after it.
 class KnownEfforts {
   KnownEfforts(
-    Iterable<({DateTime startedAt, double distanceMetres})> runs, {
+    Iterable<TimedEffort> runs, {
     Iterable<TimedEffort> sameSource = const [],
   }) {
     runs.forEach(add);
     sameSource.forEach(addFromSameSource);
   }
 
-  final _byWindow =
-      <int, List<({DateTime startedAt, double distanceMetres})>>{};
+  final _byWindow = <int, List<TimedEffort>>{};
   final _sameSourceByWindow = <int, List<TimedEffort>>{};
 
   static int _windowOf(DateTime at) =>
       at.millisecondsSinceEpoch ~/ kCrossSourceTimeWindow.inMilliseconds;
 
-  void add(({DateTime startedAt, double distanceMetres}) run) =>
+  void add(TimedEffort run) =>
       (_byWindow[_windowOf(run.startedAt)] ??= []).add(run);
 
   void addFromSameSource(TimedEffort run) =>
       (_sameSourceByWindow[_windowOf(run.startedAt)] ??= []).add(run);
 
-  /// [duration] is how long the candidate lasted, compared only with runs
-  /// from its own provider. Without it a candidate is under way with nothing
-  /// that starts after it.
+  /// [duration] is how long the candidate lasted, zero when it does not say.
   bool contains(DateTime startedAt, double distanceMetres,
       {Duration duration = Duration.zero}) {
+    final candidate = (
+      startedAt: startedAt,
+      distanceMetres: distanceMetres,
+      duration: duration,
+    );
     final at = _windowOf(startedAt);
     for (var w = at - 1; w <= at + 1; w++) {
-      for (final r in _byWindow[w] ?? const []) {
-        if (isSameEffort(
-            startedAt, distanceMetres, r.startedAt, r.distanceMetres)) {
-          return true;
-        }
+      for (final r in _byWindow[w] ?? const <TimedEffort>[]) {
+        if (isStoredCopy(candidate, r)) return true;
       }
       for (final r in _sameSourceByWindow[w] ?? const <TimedEffort>[]) {
-        if (_overlap(startedAt, duration, r.startedAt, r.duration) &&
-            isSameEffort(
-                startedAt, distanceMetres, r.startedAt, r.distanceMetres)) {
-          return true;
-        }
+        if (isOtherUpload(candidate, r)) return true;
       }
     }
     return false;

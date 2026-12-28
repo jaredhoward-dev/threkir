@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { m } from '#lib/i18n/store.svelte.ts';
 
-	const lastUpdated = '2026-11-13';
+	const lastUpdated = '2026-12-27';
 	const privacyEmail = 'privacy@threkir.com';
 </script>
 
@@ -67,6 +67,15 @@
 		</li>
 		<li>
 			<strong>{m('deleteAccount.s4PaymentsLabel')}</strong>{m('deleteAccount.s4PaymentsBody')}
+		</li>
+		<li>
+			<strong>{m('deleteAccount.s4KeptPaymentLabel')}</strong>{m('deleteAccount.s4KeptPaymentBody')}
+		</li>
+		<li>
+			<strong>{m('deleteAccount.s4FuturePlaceLabel')}</strong>{m('deleteAccount.s4FuturePlaceBody')}
+		</li>
+		<li>
+			<strong>{m('deleteAccount.s4DonationsLabel')}</strong>{m('deleteAccount.s4DonationsBody')}
 		</li>
 		<li>
 			<strong>{m('deleteAccount.s4MessagesLabel')}</strong>{m('deleteAccount.s4MessagesBody')}

@@ -1,15 +1,18 @@
 <script lang="ts">
-	import { createClub, updateClub } from '#lib/core/data.ts';
+	import { charLimit } from '#lib/util/char_limit.svelte.ts';
+	import { clubLacksPoint, createClub, updateClub } from '#lib/core/data.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import { geocodePlace } from '#lib/routes/geocoding.ts';
 	import type { Club, JoinPolicy } from '#lib/types.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { joinPolicyLabel } from '#lib/i18n/enum_labels.svelte.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
-	import { untrack } from 'svelte';
+	import { onDestroy, untrack } from 'svelte';
 	import { trackDirty } from '#lib/core/form_dirty.ts';
 	import { TEXT_LIMITS } from '#lib/core/text_limits.ts';
 	import { clubNameNamesSomething } from '#lib/social/club_slug.ts';
+	import { clubPlaceFields } from '#lib/social/club_place.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import UnsavedChangesGuard from './UnsavedChangesGuard.svelte';
 
 	interface Props {
@@ -36,6 +39,13 @@
 	let stravaUrl = $state(untrack(() => existing?.strava_url ?? ''));
 	let facebookUrl = $state(untrack(() => existing?.facebook_url ?? ''));
 	let busy = $state(false);
+	// The location could not be looked up, so the organiser is asked whether to
+	// try again or save the club off the map.
+	let placeOutage = $state(false);
+
+	// Closing the form during the lookup must not save it afterwards.
+	let closed = false;
+	onDestroy(() => (closed = true));
 
 	const dirty = trackDirty(() => ({
 		name,
@@ -61,8 +71,13 @@
 		}
 	});
 
-	async function submit(e: Event) {
-		e.preventDefault();
+	// A map service that never answers must not hold the save. The phone's is
+	// `kGeocodingTimeout`.
+	const PLACE_LOOKUP_MS = 5_000;
+	const AFTER_PLACE = ['[data-testid="club-place-retry"]', '.editor-form button[type="submit"]'];
+
+	async function submit(e?: Event, withoutPlace = false) {
+		e?.preventDefault();
 		if (!name.trim() || busy) return;
 		// A name has to name something. Without this a club called `!!!` was
 		// creatable here and refused on the phone, and it landed under the
@@ -74,12 +89,28 @@
 			return;
 		}
 		busy = true;
+		placeOutage = false;
 		try {
+			// The location goes to the geocoder so the club is searchable by
+			// region (see `searchClubs` + migration 20260905_001).
+			const place = await clubPlaceFields({
+				typed: location,
+				saved: existing?.location_label,
+				withoutPlace,
+				lacksPoint: async () =>
+					!!existing?.location_label && clubLacksPoint(existing.id, existing.location_label),
+				lookup: (label) => geocodePlace(label, AbortSignal.timeout(PLACE_LOOKUP_MS))
+			});
+			if (closed) return;
+			if (place === 'unavailable') {
+				placeOutage = true;
+				return;
+			}
 			if (existing) {
 				await updateClub(existing.id, {
 					name: name.trim(),
 					description: description.trim() || null,
-					location_label: location.trim() || null,
+					...place,
 					is_public: visibility === 'public',
 					website_url: websiteUrl,
 					instagram_url: instagramUrl,
@@ -90,23 +121,10 @@
 				onsaved?.();
 				return;
 			}
-			// Geocode the location string so the new club is searchable
-			// by region (see `searchClubs` + migration 20260905_001).
-			// No place is fine — the club still appears via the ILIKE branch
-			// and the column can be filled by a later edit.
-			let locationPointWkt: string | undefined;
-			if (location.trim()) {
-				const outcome = await geocodePlace(location.trim());
-				const place = outcome.status === 'ok' ? outcome.place : null;
-				if (place) {
-					locationPointWkt = `SRID=4326;POINT(${place.center.lng} ${place.center.lat})`;
-				}
-			}
 			const club = await createClub({
 				name: name.trim(),
 				description: description.trim() || undefined,
-				location_label: location.trim() || undefined,
-				location_point_wkt: locationPointWkt,
+				...place,
 				is_public: visibility === 'public',
 				join_policy: joinPolicy,
 				requires_activity_waiver: requireWaiver,
@@ -141,7 +159,7 @@
 				bind:value={name}
 				placeholder={m('clubEditor.namePlaceholder')}
 				required
-				maxlength={TEXT_LIMITS.clubName}
+				{@attach charLimit(TEXT_LIMITS.clubName, () => name)}
 				aria-describedby="club-name-hint"
 			/>
 		</label>
@@ -154,7 +172,7 @@
 			bind:value={description}
 			placeholder={m('clubEditor.descriptionPlaceholder')}
 			rows="4"
-			maxlength={TEXT_LIMITS.clubDescription}
+			{@attach charLimit(TEXT_LIMITS.clubDescription, () => description)}
 		></textarea>
 	</label>
 
@@ -164,8 +182,9 @@
 			<input
 				type="text"
 				bind:value={location}
+				oninput={() => (placeOutage = false)}
 				placeholder={m('clubEditor.locationPlaceholder')}
-				maxlength={TEXT_LIMITS.clubLocationLabel}
+				{@attach charLimit(TEXT_LIMITS.clubLocationLabel, () => location)}
 				aria-describedby="club-location-hint"
 			/>
 		</label>
@@ -180,7 +199,7 @@
 				type="url"
 				bind:value={websiteUrl}
 				placeholder="https://example.com"
-				maxlength="500"
+				{@attach charLimit(500, () => websiteUrl)}
 				inputmode="url"
 				aria-describedby="club-links-hint"
 			/>
@@ -191,7 +210,7 @@
 				type="url"
 				bind:value={instagramUrl}
 				placeholder="https://instagram.com/yourclub"
-				maxlength="500"
+				{@attach charLimit(500, () => instagramUrl)}
 				inputmode="url"
 				aria-describedby="club-links-hint"
 			/>
@@ -202,7 +221,7 @@
 				type="url"
 				bind:value={stravaUrl}
 				placeholder="https://strava.com/clubs/yourclub"
-				maxlength="500"
+				{@attach charLimit(500, () => stravaUrl)}
 				inputmode="url"
 				aria-describedby="club-links-hint"
 			/>
@@ -213,7 +232,7 @@
 				type="url"
 				bind:value={facebookUrl}
 				placeholder="https://facebook.com/yourclub"
-				maxlength="500"
+				{@attach charLimit(500, () => facebookUrl)}
 				inputmode="url"
 				aria-describedby="club-links-hint"
 			/>
@@ -293,6 +312,20 @@
 		</label>
 	{/if}
 
+	{#if placeOutage}
+		<div class="place-outage" role="alert" data-testid="club-place-outage">
+			<p>{m(existing ? 'clubEditor.placeUnavailableEdit' : 'clubEditor.placeUnavailable')}</p>
+			<div class="place-outage-actions">
+				<button type="button" class="btn btn-secondary btn-sm" onclick={handsFocus(() => submit(), AFTER_PLACE)} data-testid="club-place-retry">
+					{m('placeSearch.retry')}
+				</button>
+				<button type="button" class="btn btn-secondary btn-sm" onclick={handsFocus(() => submit(undefined, true), AFTER_PLACE)} data-testid="club-place-skip">
+					{m(existing ? 'clubEditor.saveAnyway' : 'clubEditor.createAnyway')}
+				</button>
+			</div>
+		</div>
+	{/if}
+
 	<div class="actions">
 		{#if oncancel}
 			<button type="button" class="btn btn-secondary" onclick={() => oncancel?.()}>{m('clubEditor.cancel')}</button>
@@ -307,3 +340,20 @@
 	</div>
 </form>
 
+<style>
+	.place-outage {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-sm);
+		font-size: 0.85rem;
+	}
+	.place-outage p {
+		margin: 0;
+		color: var(--color-danger-text);
+	}
+	.place-outage-actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-sm);
+	}
+</style>

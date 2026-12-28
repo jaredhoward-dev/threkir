@@ -23,6 +23,7 @@
 //
 // Single non-streaming tool-use request. Always returns JSON.
 
+import { clampChars } from '../../util/char_limit.ts';
 import Anthropic from '@anthropic-ai/sdk';
 import { createClient } from '@supabase/supabase-js';
 
@@ -129,7 +130,7 @@ function parseInput(raw: unknown): ParsedInput | null {
 	if (!raw || typeof raw !== 'object') return null;
 	const o = raw as Record<string, unknown>;
 	if (typeof o.request !== 'string') return null;
-	const requestText = o.request.trim().slice(0, MAX_PLAN_REQUEST_CHARS);
+	const requestText = clampChars(o.request.trim(), MAX_PLAN_REQUEST_CHARS);
 	if (requestText.length === 0) return null;
 	return { requestText, clientToday: o.today };
 }

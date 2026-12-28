@@ -82,7 +82,7 @@ select is(pg_temp.problem(pg_temp.ord(91)), null, 'one of ours is being refunded
 select ok((select array_agg(stripe_payment_intent_id) from unmatched_refunds_due(100)) @> array['pi_mt_91']
           and not (select array_agg(stripe_payment_intent_id) from unmatched_refunds_due(100)) @> array['pi_mt_90'],
   'the sweep is given ours and never the unmarked one');
-update unmatched_payments set created_at = now() - interval '4 days' where id = pg_temp.ord(91);
+update unmatched_payments set state_changed_at = now() - interval '4 days' where id = pg_temp.ord(91);
 select is(pg_temp.problem(pg_temp.ord(91)), 'refund_stuck', 'and listed if that goes on for three days');
 
 -- ── The alert, and settling ─────────────────────────────────────────────────
@@ -150,7 +150,7 @@ select is(
 
 select lives_ok(format('delete from auth.users where id = %L', pg_temp.person(3)), 'a buyer can be erased');
 select is(
-  (select count(*)::int from unmatched_payments where stripe_payment_intent_id = 'pi_mt_1'), 0,
+  (select state || coalesce(refunded_at::text, '') from unmatched_payments where stripe_payment_intent_id = 'pi_mt_1'), 'refunded',
   'and is not refunded by that, as leaving the event is not');
 select lives_ok(format('delete from auth.users where id = %L', pg_temp.person(4)), 'one whose money is owed can be erased too');
 select is(
@@ -167,8 +167,8 @@ select lives_ok(format('delete from auth.users where id = %L', pg_temp.person(7)
 select results_eq(
   $$ select stripe_payment_intent_id, state from unmatched_payments
       where stripe_payment_intent_id in ('pi_mt_20', 'pi_mt_21', 'pi_mt_22') order by 1 $$,
-  $$ values ('pi_mt_21'::text, 'refund_due'::text), ('pi_mt_22', 'refund_failed') $$,
-  'a date to come is refunded, a refund the bank returned stays listed, a class already held is neither');
+  $$ values ('pi_mt_20'::text, 'refunded'::text), ('pi_mt_21', 'refund_due'), ('pi_mt_22', 'refund_failed') $$,
+  'a date to come is refunded, a refund the bank returned stays listed, a class already held is only remembered (§ 3440)');
 select is(pg_temp.notices(5), 1, 'the buyer whose date went with the club is told');
 select is(pg_temp.notices(6), 0, 'one still waiting on a returned refund is not told it is back');
 
@@ -214,7 +214,8 @@ select results_eq(
   $$ select stripe_payment_intent_id, state, id = record_id from unmatched_payments
       where stripe_payment_intent_id like 'pi_mt_3_' order by 1 $$,
   $$ values ('pi_mt_30'::text, 'refunded'::text, true), ('pi_mt_32', 'refund_failed', true),
-            ('pi_mt_33', 'refund_due', true), ('pi_mt_34', 'refund_due', true), ('pi_mt_35', 'refund_failed', true) $$,
+            ('pi_mt_33', 'refund_due', true), ('pi_mt_34', 'refund_due', true), ('pi_mt_35', 'refund_failed', true),
+            ('pi_mt_36', 'refunded', true) $$,
   'a refund made is remembered for 180 days, a payment never seated goes back, a refund known to have failed says so');
 select is(pg_temp.problem(pg_temp.ord(32)), null, 'a returned refund settled before the erasure stays settled');
 select results_eq(
@@ -223,7 +224,7 @@ select results_eq(
   $$ values ('pi_mt_30'::text, '{re_mt_30_old}'::text[], now() - interval '5 days'),
             ('pi_mt_32', '{re_mt_32}', now() - interval '3 days') $$,
   'the record knows which refund failed, and when; a failure nobody has acted on is still to come');
-update unmatched_payments set created_at = now() - interval '4 days' where id = pg_temp.ord(33);
+update unmatched_payments set state_changed_at = now() - interval '4 days' where id = pg_temp.ord(33);
 select is(pg_temp.problem(pg_temp.ord(33)), null, 'so does a stuck one');
 select results_eq(
   $$ select stripe_payment_intent_id from unmatched_refunds_due(100) where stripe_payment_intent_id like 'pi_mt_3_' $$,
@@ -276,8 +277,8 @@ select pg_temp.ord(v.n), pg_temp.ord(60), pg_temp.person(37), 5000, v.status, 'p
 delete from auth.users where id = pg_temp.person(37);
 select results_eq(
   $$ select stripe_payment_intent_id, state from unmatched_payments where stripe_payment_intent_id like 'pi_mt_6_' order by 1 $$,
-  $$ values ('pi_mt_61'::text, 'refunded'::text), ('pi_mt_62', 'refund_failed') $$,
-  'donations leave the same, and one the charity keeps leaves nothing');
+  $$ values ('pi_mt_61'::text, 'refunded'::text), ('pi_mt_62', 'refund_failed'), ('pi_mt_63', 'refunded') $$,
+  'donations leave the same, one the charity keeps included');
 
 -- The date was called off and the buyer told, then the event went.
 insert into events (id, club_id, author_id, title, starts_at, timezone)

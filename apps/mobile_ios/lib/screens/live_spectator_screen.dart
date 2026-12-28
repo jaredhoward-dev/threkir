@@ -16,7 +16,9 @@ import 'package:ui_kit/ui_kit.dart'
         SkeletonBlock,
         StatusPill;
 
+import '../l10n/date_format.dart';
 import '../l10n/gen/app_localizations.dart';
+import '../l10n/locale_support.dart';
 import '../live_cutoff_eta.dart';
 import '../live_freshness.dart';
 import '../live_motion.dart';
@@ -81,6 +83,16 @@ class _LiveSpectatorScreenState extends State<LiveSpectatorScreen> {
   bool _transportsTornDown = false;
   Future<void> _backlogDone = Future<void>.value();
   static const Duration _pollFallbackInterval = Duration(seconds: 10);
+  // When this screen last heard from the server about the feed, rows or none,
+  // and when it last asked. "Nothing since then" is only the runner's silence
+  // if the screen itself could look (decisions § 3522).
+  int? _feedCheckedAtMs;
+  int _feedAskedAtMs = 0;
+  static const int _quietCheckMs = 60000;
+  static const int _feedCheckStaleMs = 3 * _quietCheckMs;
+  // `public_runs` has answered with this run at least once, so its absence
+  // later means it is no longer shared.
+  bool _sawRun = false;
   double _distanceM = 0;
   int _elapsedS = 0;
   // The newest ping's heart rate. The server keeps bpm on a ping only with
@@ -154,8 +166,8 @@ class _LiveSpectatorScreenState extends State<LiveSpectatorScreen> {
     _freshnessTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
       setState(() => _nowMs = DateTime.now().millisecondsSinceEpoch);
-      if ((_status == 'live' || _status == 'waiting-gps') &&
-          ++_concludedCheckTick % 15 == 0) {
+      _checkQuietFeed();
+      if (_watching && ++_concludedCheckTick % 15 == 0) {
         _maybeCheckConcluded();
       }
     });
@@ -166,6 +178,19 @@ class _LiveSpectatorScreenState extends State<LiveSpectatorScreen> {
     _freshnessTimer?.cancel();
     _teardownTransports();
     super.dispose();
+  }
+
+  bool get _watching =>
+      _status == 'live' || _status == 'waiting-gps' || _status == 'share-ended';
+
+  /// A socket can look open and deliver nothing. Before a silence is put down
+  /// to the runner, ask the table.
+  void _checkQuietFeed() {
+    if (_loading || !_watching) return;
+    if (_transportsTornDown || _fallbackPoll != null) return;
+    final last = _lastPingAtMs;
+    if (last != null && !freshnessFor(last, _nowMs).stale) return;
+    if (_nowMs - _feedAskedAtMs >= _quietCheckMs) _pollPings();
   }
 
   void _teardownTransports() {
@@ -202,16 +227,20 @@ class _LiveSpectatorScreenState extends State<LiveSpectatorScreen> {
       // last ping went stale (signal loss), not a terminal outcome.
       final run = await widget.api.fetchPublicRunById(widget.runId);
       if (!mounted) return;
+      if (run != null) _sawRun = true;
       _startedAtMs = run?.startedAt.toUtc().millisecondsSinceEpoch;
       _concludedAtMs = run?.concludedAt?.toUtc().millisecondsSinceEpoch;
       await _loadCutoffLegs(run?.routeId, run?.startedAt);
       if (!mounted) return;
       final terminal = run != null &&
-          (run.isDnf || run.concludedAt != null || runIsFinished(run));
+          (run.isDnf ||
+              _endingOf(run) == LiveEnding.finished ||
+              runIsFinished(run));
       // Subscribe BEFORE reading the backlog: a ping written between the
       // two reached neither when the backlog came first. A terminal run
       // opens no feed at all.
       if (!terminal) _subscribe();
+      _feedAskedAtMs = DateTime.now().millisecondsSinceEpoch;
       final backlog = widget.api.fetchLiveRunPings(widget.runId);
       _backlogDone = backlog.then((_) {}, onError: (_) {});
       final rows = await backlog;
@@ -219,6 +248,7 @@ class _LiveSpectatorScreenState extends State<LiveSpectatorScreen> {
       for (final row in rows) {
         _ingest(row);
       }
+      _feedCheckedAtMs = DateTime.now().millisecondsSinceEpoch;
       if (run != null && run.isDnf) {
         setState(() {
           _loading = false;
@@ -232,8 +262,9 @@ class _LiveSpectatorScreenState extends State<LiveSpectatorScreen> {
       // terminal signal and wins over the pings — the recorder now keeps
       // them, so a concluded run still has a backlog and would otherwise
       // read live. runIsFinished stays as the belt-and-braces inference
-      // for older runs saved before the marker existed.
-      if (run != null && (run.concludedAt != null || runIsFinished(run))) {
+      // for older runs saved before the marker existed. The marker on a row
+      // with no duration is only the share's end ([liveEnding]).
+      if (run != null && terminal) {
         setState(() {
           _loading = false;
           _status = 'finished';
@@ -244,7 +275,9 @@ class _LiveSpectatorScreenState extends State<LiveSpectatorScreen> {
       }
       setState(() {
         _loading = false;
-        if (_status == 'connecting') {
+        if (_shareEnded(run)) {
+          _status = 'share-ended';
+        } else if (_status == 'connecting') {
           _status = _trace.isEmpty ? 'waiting-gps' : 'live';
         }
       });
@@ -264,16 +297,35 @@ class _LiveSpectatorScreenState extends State<LiveSpectatorScreen> {
   static String _statusOnPing(String current) =>
       current == 'connecting' || current == 'waiting-gps' ? 'live' : current;
 
+  LiveEnding _endingOf(RunRow run) => liveEnding(
+        concludedAtMs: run.concludedAt?.toUtc().millisecondsSinceEpoch,
+        durationS: run.durationS,
+        lastPingAtMs: _lastPingAtMs,
+      );
+
+  /// Whether the share is over with nothing known about the run. A row that is
+  /// gone was public and no longer is, as when a finished run goes back to the
+  /// runner's private default; its pings went with it, so what follows is not a
+  /// lost signal. The owner still reads their own private run's pings.
+  bool _shareEnded(RunRow? run) => run == null
+      ? _sawRun || _trace.isEmpty
+      : _endingOf(run) == LiveEnding.shareEnded;
+
   @visibleForTesting
   Future<void> debugPollPings() => _pollPings();
 
+  @visibleForTesting
+  Future<void> debugCheckConcluded() => _maybeCheckConcluded();
+
   Future<void> _pollPings() async {
     if (_transportsTornDown) return;
+    _feedAskedAtMs = DateTime.now().millisecondsSinceEpoch;
     try {
       final rows =
           await widget.api.fetchLiveRunPings(widget.runId, since: _cursor);
       if (!mounted || _transportsTornDown) return;
       setState(() {
+        _feedCheckedAtMs = DateTime.now().millisecondsSinceEpoch;
         for (final row in rows) {
           _ingest(row);
         }
@@ -562,12 +614,25 @@ class _LiveSpectatorScreenState extends State<LiveSpectatorScreen> {
   /// switch to the conclusion view. Best-effort: a transient fetch error
   /// just defers to the next interval and never disturbs the live feed.
   Future<void> _maybeCheckConcluded() async {
-    bool watching() => _status == 'live' || _status == 'waiting-gps';
-    if (!watching()) return;
+    if (!_watching) return;
     try {
       final run = await widget.api.fetchPublicRunById(widget.runId);
-      if (!mounted || !watching() || run == null) return;
-      if (run.concludedAt == null) return;
+      if (!mounted || !_watching) return;
+      if (run != null) {
+        _sawRun = true;
+        _startedAtMs = run.startedAt.toUtc().millisecondsSinceEpoch;
+        _concludedAtMs = run.concludedAt?.toUtc().millisecondsSinceEpoch;
+      }
+      if (run == null || _endingOf(run) != LiveEnding.finished) {
+        setState(() {
+          if (_shareEnded(run)) {
+            _status = 'share-ended';
+          } else if (_status == 'share-ended') {
+            _status = _trace.isEmpty ? 'waiting-gps' : 'live';
+          }
+        });
+        return;
+      }
       _teardownTransports();
       setState(() {
         _status = 'finished';
@@ -604,6 +669,17 @@ class _LiveSpectatorScreenState extends State<LiveSpectatorScreen> {
         ? null
         : freshnessFor(_lastPingAtMs!, _nowMs);
     final stale = fresh?.stale ?? false;
+    final shareEnded = _status == 'share-ended';
+    final signalLost =
+        _status == 'live' && isLongSilence(_lastPingAtMs, _nowMs);
+    final noPosition =
+        _status == 'waiting-gps' && isLongSilence(_startedAtMs, _nowMs);
+    final checkedAt = _feedCheckedAtMs;
+    final unchecked =
+        checkedAt == null || _nowMs - checkedAt > _feedCheckStaleMs;
+    final tag = localeToTag(Localizations.localeOf(context));
+    String at(int ms) =>
+        formatDateTime(DateTime.fromMillisecondsSinceEpoch(ms), tag);
     // Coarse is a *live*-tracking property; a terminal run is frozen on
     // its saved totals, so we never surface the approximate treatment for
     // one.
@@ -619,10 +695,14 @@ class _LiveSpectatorScreenState extends State<LiveSpectatorScreen> {
     // that ended before that marker existed has no end to measure to and the
     // tile is withheld rather than fabricated.
     final raceClock =
-        raceClockS(_startedAtMs, terminal ? _concludedAtMs : _nowMs);
+        shareEnded
+            ? null
+            : raceClockS(_startedAtMs, terminal ? _concludedAtMs : _nowMs);
     // A concluded run has no "next" cut-off — the projection would be a
     // live claim about a runner who has already stopped.
-    final cutoff = terminal ? null : _cutoffEta(stale, fresh?.ageMs, raceClock);
+    final cutoff = terminal || shareEnded
+        ? null
+        : _cutoffEta(stale, fresh?.ageMs, raceClock);
     final motion = terminal ? null : _motion(stale);
     // A stale fix says where the runner was, not that they are off the
     // course now.
@@ -644,7 +724,13 @@ class _LiveSpectatorScreenState extends State<LiveSpectatorScreen> {
         alignment: AlignmentDirectional.topStart,
         child: _Caption(
           children: [
-            _StatusBadge(status: _status, stale: stale, coarse: coarse),
+            _StatusBadge(
+              status: _status,
+              stale: stale,
+              coarse: coarse,
+              signalLost: signalLost,
+              noPosition: noPosition,
+            ),
           ],
         ),
       ),
@@ -692,7 +778,9 @@ class _LiveSpectatorScreenState extends State<LiveSpectatorScreen> {
       map: _newestPoint == null
           ? EmptyState(
               icon: Icons.location_searching,
-              title: l10n.liveSpectatorWaitingGps,
+              title: shareEnded || noPosition
+                  ? l10n.liveSpectatorNoPositionTitle
+                  : l10n.liveSpectatorWaitingGps,
             )
           : LiveRunMap(
               track: _line,
@@ -712,6 +800,29 @@ class _LiveSpectatorScreenState extends State<LiveSpectatorScreen> {
             if (_status == 'finished') ...[
               _ConclusionCard(onViewFullRun: _openFullRun),
               const SizedBox(height: 16),
+            ],
+            if (signalLost || noPosition || shareEnded) ...[
+              _QuietNote(
+                title: signalLost
+                    ? l10n.liveSpectatorSignalLostTitle
+                    : noPosition
+                        ? l10n.liveSpectatorNoPositionTitle
+                        : l10n.liveSpectatorSharingEndedTitle,
+                lines: [
+                  if (_lastPingAtMs != null)
+                    l10n.liveSpectatorLastPositionAt(at(_lastPingAtMs!)),
+                  if (noPosition)
+                    l10n.liveSpectatorSharingSince(at(_startedAtMs!)),
+                  signalLost
+                      ? l10n.liveSpectatorSignalLostBody
+                      : noPosition
+                          ? l10n.liveSpectatorNoPositionBody
+                          : l10n.liveSpectatorSharingEndedBody,
+                  if (unchecked && !shareEnded)
+                    l10n.liveSpectatorQuietUnchecked,
+                ],
+              ),
+              const SizedBox(height: 12),
             ],
             if (coarse) ...[
               Text(
@@ -965,14 +1076,65 @@ class _Caption extends StatelessWidget {
   }
 }
 
+/// What a share that has gone quiet, or was ended, can and cannot say. It never
+/// says the run is over, because nothing here knows (decisions § 3522).
+class _QuietNote extends StatelessWidget {
+  final String title;
+  final List<String> lines;
+  const _QuietNote({required this.title, required this.lines});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Semantics(
+      key: const Key('quiet-note'),
+      liveRegion: true,
+      container: true,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.warning_amber_rounded,
+              color: AppSemanticColors.of(context).warning),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: theme.textTheme.titleMedium
+                      ?.copyWith(fontWeight: FontWeight.w700),
+                ),
+                for (final line in lines) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    line,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _StatusBadge extends StatelessWidget {
   final String status;
   final bool stale;
   final bool coarse;
+  final bool signalLost;
+  final bool noPosition;
   const _StatusBadge({
     required this.status,
     this.stale = false,
     this.coarse = false,
+    this.signalLost = false,
+    this.noPosition = false,
   });
 
   @override
@@ -990,6 +1152,12 @@ class _StatusBadge extends StatelessWidget {
       'dnf' => (l10n.liveSpectatorBadgeDnf, theme.colorScheme.error),
       'finished' =>
         (l10n.liveSpectatorBadgeFinished, theme.colorScheme.onSurfaceVariant),
+      'share-ended' =>
+        (l10n.liveSpectatorBadgeSharingEnded, semantic.warning),
+      'live' when signalLost =>
+        (l10n.liveSpectatorBadgeSignalLost, semantic.warning),
+      'waiting-gps' when noPosition =>
+        (l10n.liveSpectatorBadgeNoPosition, semantic.warning),
       'live' when coarse =>
         (l10n.liveSpectatorBadgeApproximate, semantic.warning),
       'live' when stale =>

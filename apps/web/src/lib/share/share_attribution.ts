@@ -53,7 +53,12 @@ export function ownShareRef(ownerId: string | null | undefined): Promise<string 
 	return cached.ref;
 }
 
-/// Count one view of a `/share/<kind>/<id>` page. Runs in the visitor's
+const counted = new Set<string>();
+
+/// Count one view of a `/share/<kind>/<id>` page, once per item for as long as
+/// the app stays open: going back to one is not a second view, and a failed
+/// call is not sent again, because it may have been counted (decisions
+/// § 3455). The server leaves out an owner's own view. Runs in the visitor's
 /// browser because CloudFront caches the share-entity HTML and strips the
 /// query string, so the Lambda never sees a visit or its ref.
 export async function recordShareView(
@@ -61,6 +66,9 @@ export async function recordShareView(
 	id: string | null | undefined,
 ): Promise<void> {
 	if (!id || !isTrackedShareKind(kind) || typeof window === 'undefined') return;
+	const item = `${kind}/${id}`;
+	if (counted.has(item)) return;
+	counted.add(item);
 	try {
 		const { error } = await supabase.rpc('record_share_visit', {
 			p_kind: kind,

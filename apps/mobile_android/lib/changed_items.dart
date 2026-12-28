@@ -58,8 +58,28 @@ class ChangedItems {
   LocalMealTemplateStore? _meals;
   LocalRecipeStore? _recipes;
 
+  final List<OfflineSyncStore> _own = [];
+
+  T _made<T extends OfflineSyncStore>(T store) {
+    _own.add(store);
+    return store;
+  }
+
+  /// Closes the stores opened here, and none that was passed in.
+  void dispose() {
+    for (final store in _own) {
+      store.dispose();
+    }
+    if (_own.contains(_gym)) _gym = null;
+    if (_own.contains(_routines)) _routines = null;
+    if (_own.contains(_food)) _food = null;
+    if (_own.contains(_meals)) _meals = null;
+    if (_own.contains(_recipes)) _recipes = null;
+    _own.clear();
+  }
+
   Future<LocalGymStore> _gymStore() async {
-    final store = _gym ??= LocalGymStore.app ?? LocalGymStore();
+    final store = _gym ??= LocalGymStore.app ?? _made(LocalGymStore());
     if (store.dir == null) await store.init();
     return store;
   }
@@ -68,13 +88,13 @@ class ChangedItems {
   // over the same files, so the one opened here is one more of those: what it
   // sends and reads reaches the others through OfflineSyncStore's peers.
   Future<LocalRoutineStore> _routineStore() async {
-    final store = _routines ??= LocalRoutineStore();
+    final store = _routines ??= _made(LocalRoutineStore());
     if (store.dir == null) await store.init();
     return store;
   }
 
   Future<LocalFoodStore> _foodStore() async {
-    final store = _food ??= LocalFoodStore.app ?? LocalFoodStore();
+    final store = _food ??= LocalFoodStore.app ?? _made(LocalFoodStore());
     if (store.dir == null) await store.init();
     return store;
   }
@@ -161,6 +181,7 @@ class ChangedItems {
   Future<bool> _showRoutine(
       ApiClient api, ChangeRequest r, bool Function() sameReader) async {
     final store = await _routineStore();
+    final mark = store.accountMark();
     final found = await api.fetchGymRoutineDetail(r.itemId!);
     if (!sameReader()) return false;
     if (found == null) {
@@ -168,12 +189,15 @@ class ChangedItems {
       return true;
     }
     final json = found.routine.toJson();
-    await store.installRestored(StoredRoutine(
-      row: json,
-      exercises: StoredRoutineExercise.fromDetail(found.exercises),
-      syncState: SyncState.synced,
-      lastModifiedAt: storedClockOrEpoch(json['last_modified_at']),
-    ));
+    await store.installRestored(
+      StoredRoutine(
+        row: json,
+        exercises: StoredRoutineExercise.fromDetail(found.exercises),
+        syncState: SyncState.synced,
+        lastModifiedAt: storedClockOrEpoch(json['last_modified_at']),
+      ),
+      mark: mark,
+    );
     return true;
   }
 
@@ -189,6 +213,7 @@ class ChangedItems {
       ?r.itemDate,
     };
     if (times.isEmpty) return false;
+    final mark = store.accountMark();
     for (final at in times) {
       final rows = await api.fetchFoodLog(
           from: at, to: at.add(const Duration(seconds: 1)));
@@ -196,11 +221,14 @@ class ChangedItems {
       for (final row in rows) {
         if (row.id != r.itemId) continue;
         final json = row.toJson();
-        await store.installRestored(StoredFood(
-          row: json,
-          syncState: SyncState.synced,
-          lastModifiedAt: storedClockOrEpoch(json['last_modified_at']),
-        ));
+        await store.installRestored(
+          StoredFood(
+            row: json,
+            syncState: SyncState.synced,
+            lastModifiedAt: storedClockOrEpoch(json['last_modified_at']),
+          ),
+          mark: mark,
+        );
         return true;
       }
     }
@@ -235,14 +263,14 @@ class ChangedItems {
 
   Future<bool> _showMeals(
       ApiClient api, ChangeRequest _, bool Function() sameReader) async {
-    final store = _meals ??= LocalMealTemplateStore();
+    final store = _meals ??= _made(LocalMealTemplateStore());
     if (store.dir == null) await store.init();
     return readSavedMeals(api, store, () => !sameReader());
   }
 
   Future<bool> _showRecipes(
       ApiClient api, ChangeRequest _, bool Function() sameReader) async {
-    final store = _recipes ??= LocalRecipeStore();
+    final store = _recipes ??= _made(LocalRecipeStore());
     if (store.dir == null) await store.init();
     return readSavedRecipes(api, store, () => !sameReader());
   }

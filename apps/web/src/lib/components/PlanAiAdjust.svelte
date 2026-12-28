@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { clampChars } from '#lib/util/char_limit.ts';
+	import { charLimit, refuseTooLong } from '#lib/util/char_limit.svelte.ts';
 	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	// "Adjust with AI" on /plans/[id] (decisions § 1979). The AI is the
 	// interface, never the planner: the server turns the runner's request into
@@ -20,7 +22,6 @@
 	} from '#lib/core/data.ts';
 	import { AI_CONSENT_HREF } from '#lib/core/ai_disclosure.ts';
 	import { thrownMessage } from '#lib/core/supabase_error.ts';
-	import { activeFormatLocale } from '#lib/format/time.ts';
 	import { fmtKm } from '#lib/format/units.svelte.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { formatList } from '#lib/i18n/list_format.ts';
@@ -42,9 +43,9 @@
 	} from '#lib/training/plan_edit/ops.ts';
 	import { aiPlanEditPayload, planEditBlock } from '#lib/training/plan_edit/season.ts';
 	import { PlanEditError, requestPlanEdits } from '#lib/training/plan_edit_client.ts';
+	import { planDayLabel } from '#lib/training/plan_app_change_text.ts';
 	import type { PlanRace } from '#lib/training/plan_races.ts';
 	import { recentRunVolume, type RunForVolume } from '#lib/training/plan_ramp.ts';
-	import { parseISO } from '#lib/training/training.ts';
 	import { workoutKindLabel } from '#lib/training/workout_labels.ts';
 	import type { PlanWeek, PlanWorkout, TrainingPlan } from '#lib/types.ts';
 
@@ -78,6 +79,7 @@
 	let dayChanged = $state(false);
 	/// The coach this change goes to for approval, when the plan has one.
 	let reviewer = $state<{ coachId: string; name: string | null } | null>(null);
+	let coachRead = $state<'reading' | 'known' | 'failed'>('reading');
 	let sent = $state(false);
 
 	function snapshot(): PlanEditSnapshot {
@@ -106,7 +108,23 @@
 		return { text: m('planDetail.aiAdjustErrorFallback'), consent: false };
 	}
 
+	/// Whether the plan has a coach to ask. Until it is known, Apply waits; when
+	/// the read failed, applying is offered as the runner's own choice beside a
+	/// Retry, never as if there were no coach (decisions § 3461).
+	async function loadReviewer(): Promise<void> {
+		coachRead = 'reading';
+		try {
+			reviewer = await fetchPlanReviewCoach(plan.id);
+			coachRead = 'known';
+		} catch (e) {
+			console.error('plan review coach read failed', { message: thrownMessage(e) });
+			reviewer = null;
+			coachRead = 'failed';
+		}
+	}
+
 	async function suggest(): Promise<void> {
+		if (refuseTooLong([request, MAX_PLAN_EDIT_REQUEST_CHARS])) return;
 		const text = request.trim();
 		if (!text || busy || saving) return;
 		busy = true;
@@ -173,7 +191,7 @@
 	}
 
 	function onApplyClick(): void | Promise<void> {
-		if (!result || result.check.verdict === 'reject' || saving) return;
+		if (!result || result.check.verdict === 'reject' || saving || coachRead === 'reading') return;
 		if (dayTurned()) return;
 		if (result.check.verdict === 'confirm') confirmHarder = true;
 		else return persist();
@@ -238,24 +256,14 @@
 		}
 	}
 
-	function dayLabel(iso: string): string {
-		return parseISO(iso).toLocaleDateString(activeFormatLocale(), {
-			weekday: 'short',
-			day: 'numeric',
-			month: 'short',
-		});
-	}
-
 	function describe(s: WorkoutState): string {
 		const size = s.distanceM != null && s.distanceM > 0 ? ` · ${fmtKm(s.distanceM)}` : '';
-		return `${dayLabel(s.scheduledDate)} · ${workoutKindLabel(s.kind)}${size}`;
+		return `${planDayLabel(s.scheduledDate)} · ${workoutKindLabel(s.kind)}${size}`;
 	}
 
 	onMount(() => {
-		void fetchPlanReviewCoach(plan.id)
-			.then((c) => (reviewer = c))
-			.catch(() => (reviewer = null));
-		const handed = initialRequest?.trim().slice(0, MAX_PLAN_EDIT_REQUEST_CHARS) ?? '';
+		void loadReviewer();
+		const handed = clampChars(initialRequest?.trim() ?? '', MAX_PLAN_EDIT_REQUEST_CHARS);
 		if (handed) {
 			request = handed;
 			void suggest();
@@ -271,7 +279,7 @@
 		id="ai-adjust-request"
 		bind:value={request}
 		rows="2"
-		maxlength={MAX_PLAN_EDIT_REQUEST_CHARS}
+		{@attach charLimit(MAX_PLAN_EDIT_REQUEST_CHARS, () => request)}
 		placeholder={m('planDetail.aiAdjustPlaceholder')}
 		aria-describedby="ai-adjust-hint"
 		readonly={busy || saving}
@@ -358,7 +366,7 @@
 						<li>{m('planDetail.aiAdjustWarnBand', { n: w.weekIndex + 1 })}</li>
 					{/each}
 					{#each result.check.stackedDays as d (d.join('|'))}
-						<li>{m('planDetail.aiAdjustWarnStacked', { first: dayLabel(d[0]), second: dayLabel(d[1]) })}</li>
+						<li>{m('planDetail.aiAdjustWarnStacked', { first: planDayLabel(d[0]), second: planDayLabel(d[1]) })}</li>
 					{/each}
 				</ul>
 			{/if}
@@ -367,15 +375,28 @@
 				{#if reviewer}
 					<p class="note" data-testid="ai-adjust-coach-hint">{m('planChange.coachAssignedHint')}</p>
 				{/if}
+				{#if coachRead === 'failed'}
+					<div class="error" role="alert" data-testid="ai-adjust-coach-unread">
+						<p>{m('planChange.coachUnread')}</p>
+						<button
+							type="button"
+							class="btn btn-outline btn-sm"
+							onclick={handsFocus(loadReviewer, ['[data-testid="ai-adjust-coach-unread"] button', '[data-testid="ai-adjust-send"]', '[data-testid="ai-adjust-apply"]'])}
+						>
+							{m('planChange.retry')}
+						</button>
+					</div>
+				{/if}
 				<div class="actions">
 					<button
 						type="button"
-						class="btn {reviewer ? 'btn-outline' : 'btn-primary'} btn-sm"
+						class="btn {reviewer || coachRead === 'failed' ? 'btn-outline' : 'btn-primary'} btn-sm"
 						onclick={handsFocus(onApplyClick)}
-						aria-disabled={saving}
-						aria-busy={saving}
+						aria-disabled={saving || coachRead === 'reading'}
+						aria-busy={saving || coachRead === 'reading'}
+						data-testid="ai-adjust-apply"
 					>
-						{reviewer ? m('planChange.applyAnyway') : m('planDetail.aiAdjustApply')}
+						{reviewer || coachRead === 'failed' ? m('planChange.applyAnyway') : m('planDetail.aiAdjustApply')}
 					</button>
 					{#if reviewer}
 						<button

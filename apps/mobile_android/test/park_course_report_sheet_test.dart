@@ -134,29 +134,15 @@ void main() {
   testWidgets('the notes and email fields carry the server limits',
       (tester) async {
     await _openSheet(tester, _FakeApiClient());
-    final notes = tester.widget<TextField>(
-      _notes,
-    );
-    final email = tester.widget<TextField>(
-      _email,
-    );
-    expect(notes.maxLength, kCourseReportNotesMax);
+    expect(find.text('0/$kCourseReportNotesMax'), findsOneWidget);
     expect(kCourseReportNotesMax, 1000);
-    expect(email.maxLength, kCourseReportEmailMax);
+    expect(find.text('0/$kCourseReportEmailMax'), findsOneWidget);
     expect(kCourseReportEmailMax, 254);
 
     await tester.enterText(_notes, 'x' * (kCourseReportNotesMax + 50));
     await tester.pump();
-    expect(
-      tester
-          .widget<TextField>(
-            _notes,
-          )
-          .controller!
-          .text
-          .length,
-      kCourseReportNotesMax,
-    );
+    expect(tester.widget<TextField>(_notes).controller!.text.length, 1050);
+    expect(find.text('1050/1000'), findsOneWidget);
   });
 
   testWidgets('Send stays disabled until a note is written', (tester) async {

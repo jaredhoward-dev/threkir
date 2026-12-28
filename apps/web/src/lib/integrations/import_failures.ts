@@ -14,6 +14,7 @@
 /// fields of a Supabase/PostgREST error, never `.details` / `.hint` —
 /// those echo row fragments (see core/supabase_error.ts).
 
+import { SIGN_IN_UNREAD } from '../core/supabase_error';
 import { neutraliseSpreadsheetFormula } from '../util/csv_formula';
 
 export type ImportFailureReason =
@@ -97,6 +98,7 @@ export function classifyImportFailure(err: unknown): {
 	const status = errorStatus(err);
 	const detail = tidyDetail(code, message);
 
+	if (code === SIGN_IN_UNREAD) return { reason: 'network', detail };
 	if (status === 429) return { reason: 'rate_limited', detail };
 	if (status === 401 || status === 403) return { reason: 'auth', detail };
 	if (status === 413) return { reason: 'too_large', detail };
@@ -137,18 +139,32 @@ export function recordImportFailure(
 	log: ImportFailureLog,
 	entry: { name: string; startedAt?: string | null },
 	err: unknown,
-): void {
+): RecordedImportFailure {
 	if (log.items.length >= MAX_RECORDED_IMPORT_FAILURES) {
 		log.truncated++;
-		return;
+		return { log, item: null };
 	}
 	const { reason, detail } = classifyImportFailure(err);
-	log.items.push({
+	const item = {
 		name: entry.name.trim() || 'Unnamed activity',
 		startedAt: entry.startedAt ?? null,
 		reason,
 		detail,
-	});
+	};
+	log.items.push(item);
+	return { log, item };
+}
+
+/// Where a failure was recorded; no item when it was only counted.
+export interface RecordedImportFailure {
+	log: ImportFailureLog;
+	item: ImportFailure | null;
+}
+
+/// Take back a failure a later part of the same import put right.
+export function withdrawImportFailure({ log, item }: RecordedImportFailure): void {
+	if (item === null) log.truncated--;
+	else log.items.splice(log.items.indexOf(item), 1);
 }
 
 /// Total order on two reason identifiers, in UTF-16 code units — the one

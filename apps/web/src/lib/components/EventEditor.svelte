@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { clampChars } from '#lib/util/char_limit.ts';
+	import { charLimit } from '#lib/util/char_limit.svelte.ts';
 	import { onMount, untrack } from 'svelte';
 	import { lengthLimit } from '#lib/core/column_limits.ts';
 	import { formatISO } from '#lib/training/training.ts';
@@ -12,7 +14,7 @@
 		setEventPricing,
 		fetchSessionPlans,
 		setEventSessionPlan,
-		fetchClubGymRoutineTemplates,
+		fetchClubGymRoutineTemplatesWithError,
 		setEventGymRoutine,
 		type GymRoutineSummary,
 		fetchEventCourses,
@@ -112,10 +114,12 @@
 	);
 	// Optional follow-along session plan to attach to a class event (M5).
 	let sessionPlans = $state<SessionPlan[]>([]);
+	let sessionPlansFailed = $state(false);
 	let sessionPlanId = $state<string>('');
 	// Or one of this club's gym routine templates for a strength / HIIT class
 	// (decisions § 1869). A class carries one or the other, never both.
-	let gymRoutines = $state<GymRoutineSummary[]>([]);
+	let gymRoutines = $state<GymRoutineSummary[] | null>(null);
+	let gymRoutinesFailed = $state(false);
 	let gymRoutineId = $state<string>('');
 	let title = $state(untrack(() => existing?.title ?? ''));
 	let description = $state(untrack(() => existing?.description ?? ''));
@@ -191,6 +195,7 @@
 	// but not surfaced here.
 	let chargesEnabled = $state(false);
 	let payoutFailed = $state(false);
+	let payoutRead = $state(false);
 	let charge = $state(false);
 	let priceMajor = $state<number | null>(null);
 	let currency = $state('usd');
@@ -344,6 +349,7 @@
 		try {
 			const acct = await fetchPayoutAccount();
 			payoutFailed = false;
+			payoutRead = true;
 			chargesEnabled = acct?.charges_enabled ?? false;
 			if (acct?.default_currency) {
 				const seeded = acct.default_currency;
@@ -357,18 +363,30 @@
 		}
 	}
 
+	async function loadGymRoutines() {
+		const read = await fetchClubGymRoutineTemplatesWithError(clubId);
+		gymRoutinesFailed = read.error !== null;
+		if (!read.error) gymRoutines = read.routines;
+	}
+
+	async function loadSessionPlans() {
+		try {
+			sessionPlans = await fetchSessionPlans();
+			sessionPlansFailed = false;
+		} catch (e) {
+			console.error('fetchSessionPlans failed', e);
+			sessionPlansFailed = true;
+		}
+	}
+
 	onMount(async () => {
 		await loadPickerRoutes();
 		// Pricing + session-plan controls are create-only (edit hides them, each
 		// has its own instance-aware write path on the event page).
 		if (!existing) {
 			await loadPayoutAccount();
-			try {
-				sessionPlans = await fetchSessionPlans();
-			} catch (e) {
-				console.error('fetchSessionPlans failed', e);
-			}
-			gymRoutines = await fetchClubGymRoutineTemplates(clubId);
+			await loadSessionPlans();
+			await loadGymRoutines();
 		} else if (isAthleticCategory(existing.category)) {
 			try {
 				const loaded = await fetchEventCourses(existing.id);
@@ -438,7 +456,7 @@
 				? {
 						...c,
 						routeId: id,
-						name: c.name.trim() ? c.name : (r?.name ?? '').slice(0, COURSE_NAME_MAX),
+						name: c.name.trim() ? c.name : clampChars(r?.name ?? '', COURSE_NAME_MAX),
 						distanceInUnit: r ? +(r.distance_m / metresPerUnit).toFixed(2) : c.distanceInUnit
 					}
 				: c
@@ -463,7 +481,7 @@
 				id: storedCourses[0]?.id,
 				name:
 					mainCourseName.trim() ||
-					(main?.name ?? '').trim().slice(0, COURSE_NAME_MAX) ||
+					clampChars((main?.name ?? '').trim(), COURSE_NAME_MAX) ||
 					m('eventEditor.courseDefaultName'),
 				routeId: routeId || null,
 				distanceM: courseMetres(distanceInUnit, storedCourses[0]?.distance_m ?? null)
@@ -830,7 +848,7 @@
 				<input
 					type="text"
 					bind:value={discipline}
-					maxlength="60"
+					{@attach charLimit(60, () => discipline)}
 					placeholder={m('eventEditor.disciplinePlaceholder')}
 					aria-describedby="event-discipline-hint"
 				/>
@@ -869,7 +887,18 @@
 					</select>
 				</label>
 				<span class="hint" id="event-session-plan-hint">{m('session.event.planPickerHint')}</span>
-				{#if sessionPlans.length === 0}
+				{#if sessionPlansFailed}
+					<p class="hint" role="alert" data-testid="session-plan-error">
+						{m('session.loadFailed')}
+						<button
+							type="button"
+							class="btn btn-outline btn-sm"
+							onclick={handsFocus(loadSessionPlans, ['[data-testid="session-plan-error"] button', '[data-testid="session-plan-picker"]'])}
+						>
+							{m('eventEditor.routesRetry')}
+						</button>
+					</p>
+				{:else if sessionPlans.length === 0}
 					<span class="hint">{m('session.event.planEmptyHint')}</span>
 				{/if}
 			</div>
@@ -883,13 +912,24 @@
 						aria-describedby="event-gym-routine-hint"
 					>
 						<option value="">{m('eventEditor.gymRoutineNone')}</option>
-						{#each gymRoutines as r (r.id)}
+						{#each gymRoutines ?? [] as r (r.id)}
 							<option value={r.id}>{r.title}</option>
 						{/each}
 					</select>
 				</label>
 				<span class="hint" id="event-gym-routine-hint">{m('eventEditor.gymRoutineHint')}</span>
-				{#if gymRoutines.length === 0}
+				{#if gymRoutinesFailed}
+					<p class="hint" role="alert" data-testid="gym-routine-error">
+						{m('clubHome.templatesLoadFailed')}
+						<button
+							type="button"
+							class="btn btn-outline btn-sm"
+							onclick={handsFocus(loadGymRoutines, ['[data-testid="gym-routine-error"] button', '[data-testid="gym-routine-picker"]'])}
+						>
+							{m('eventEditor.routesRetry')}
+						</button>
+					</p>
+				{:else if gymRoutines?.length === 0}
 					<span class="hint">{m('eventEditor.gymRoutineEmptyHint')}</span>
 				{/if}
 			</div>
@@ -903,7 +943,7 @@
 				type="text"
 				bind:value={title}
 				required
-				maxlength="120"
+				{@attach charLimit(120, () => title)}
 				placeholder={m('eventEditor.titlePlaceholder')}
 				aria-describedby="event-title-hint"
 			/>
@@ -916,7 +956,7 @@
 		<textarea
 			bind:value={description}
 			rows="3"
-			maxlength={lengthLimit('events.description')}
+			{@attach charLimit(lengthLimit('events.description'), () => description)}
 			placeholder={m('eventEditor.detailsPlaceholder')}
 		></textarea>
 	</label>
@@ -957,7 +997,7 @@
 				type="text"
 				bind:value={meetLabel}
 				placeholder={m('eventEditor.meetingPointPlaceholder')}
-				maxlength="120"
+				{@attach charLimit(120, () => meetLabel)}
 				aria-describedby="event-meeting-point-hint"
 			/>
 		</label>
@@ -1000,7 +1040,7 @@
 					<input
 						type="text"
 						bind:value={mainCourseName}
-						maxlength={COURSE_NAME_MAX}
+						{@attach charLimit(COURSE_NAME_MAX, () => mainCourseName)}
 						placeholder={routeById(routeId)?.name ?? m('eventEditor.courseDefaultName')}
 						data-testid="event-main-course-name"
 						aria-describedby="event-courses-hint"
@@ -1014,7 +1054,7 @@
 								<input
 									type="text"
 									bind:value={c.name}
-									maxlength={COURSE_NAME_MAX}
+									{@attach charLimit(COURSE_NAME_MAX, () => c.name)}
 									data-testid="event-course-name"
 									aria-describedby="event-courses-hint"
 								/>
@@ -1273,6 +1313,8 @@
 				{m('payouts.accountLoadFailed')}
 				<button type="button" class="btn btn-outline btn-sm" onclick={handsFocus(loadPayoutAccount, ['[data-testid="charge-payout-error"] button', '[data-testid="charge-toggle"]:not(:disabled)', '[data-testid="charge-needs-payout"] a'])}>{m('payouts.earningsRetry')}</button>
 			</p>
+		{:else if !payoutRead}
+			<p class="charge-explainer" data-testid="charge-payout-loading">{m('profile.loadingShort')}</p>
 		{:else if !chargesEnabled}
 			<p class="charge-explainer" data-testid="charge-needs-payout">
 				{m('eventEditor.chargeNeedsPayout')}

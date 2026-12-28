@@ -632,8 +632,7 @@ search.
 map segments, so a street and its separately mapped sidewalk count as two.
 
 **Server route.** `POST /api/routes/generate` accepts `quiet_strict`
-(`GENERATE_PREFERENCES`) and passes the fields through. The page's own list
-(`ROUTE_PREFERENCES`) is unchanged until the page has a control for it. An
+(`ROUTE_PREFERENCES`) and passes the fields through. An
 unreadable crossing (a coordinate out of range included), or more than 50 of
 them, drops the whole list, since a list one short understates the busy roads. A
 road name or class over 255 characters, OSM's own limit, is left out. GraphHopper has no model for strict, so a `round_trip` fallback runs
@@ -1086,9 +1085,9 @@ map extract or a deployed sidecar; the Playwright spec mocks the endpoint.
 
 - **The option.** "Generate a route by distance" on `/routes/new` has a fifth
   radio in the existing single-choice preference group, "Quiet streets", directly
-  under "Quiet roads". It sends `preference: "quiet_strict"`. The page's radios
-  are built from `GENERATE_PREFERENCES`; `ROUTE_PREFERENCES` stays the
-  assistant's vocabulary, which cannot ask for strict yet.
+  under "Quiet roads". It sends `preference: "quiet_strict"`. The endpoint, the
+  page's radios and the route assistant share one list, `ROUTE_PREFERENCES`; the
+  assistant can set this choice since 2026-12-27 (decisions § 3499).
 - **The allow-a-street control** shows only while "Quiet streets" is picked: a
   text field and an "Allow" button that build a list of at most 3 names, each
   removable. The request carries `allowedStreets` only for `quiet_strict` and
@@ -1099,12 +1098,19 @@ map extract or a deployed sidecar; the Playwright spec mocks the endpoint.
   and only then without the preference.
 - **What the page says after a strict loop** (`route-strict-outcome`, a live
   region under the Generate button): "Busy-road crossings" and one line per
-  crossing in running order, "High Street: traffic signal". `signal`, `stop`,
+  crossing in running order, "High Street: traffic signal". The lines are
+  lettered, and each crossing stands on the map as a square badge with its
+  letter (decisions § 3530). Pressing a line moves the map to its badge; a badge
+  is a button, so it takes the keyboard too, and pressing it focuses its line.
+  `signal`, `stop`,
   `marked` and `none_mapped` read "traffic signal", "stop sign", "marked
   crossing" and "no signal, stop sign or marked crossing on the map"; a crossing
   with no `roadName` is "Unnamed road". `crossings: []` reads "This loop does not
   cross a busy road."; an absent or unreadable list reads "could not be listed",
-  never "none". A padded loop says it runs out and back along dead ends.
+  never "none". A loop with `turnArounds` says how many dead-end streets it runs
+  to the end of and back; a padded one without the count says only that it runs
+  out and back along dead ends. One that runs 100 m or more of street twice (from
+  `runOnceShare`) says how much, as on the phone.
   `allowedStreetsUsed` and `allowedStreetsNotFound` are each listed by name; when
   streets were named and the answer carries neither field, the page says they
   could not be taken into account.

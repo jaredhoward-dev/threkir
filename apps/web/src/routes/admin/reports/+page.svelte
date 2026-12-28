@@ -1,12 +1,12 @@
 <script lang="ts">
-	import { onMount, tick } from 'svelte';
+	import { charLimit, refuseTooLong } from '#lib/util/char_limit.svelte.ts';
+	import { tick } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { auth } from '#lib/stores/auth.svelte.ts';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
+	import AdminGate from '#lib/components/AdminGate.svelte';
 	import {
-		amIAdmin,
 		fetchPendingReports,
 		fetchReportsForTarget,
 		resolveTargetReports,
@@ -57,6 +57,9 @@
 	import { STATUS_LABEL, courseStatusLine, labelKey } from '#lib/parks/park_labels.ts';
 	import type { MessageKey } from '#lib/i18n/messages.ts';
 
+	const COURSE_NOTE_MAX = 500;
+	const DISPUTE_NOTE_MAX = 1000;
+
 	type QueueTarget = Pick<
 		PendingReportTarget,
 		'target_kind' | 'target_id' | 'page_id' | 'shadow_hidden' | 'report_count'
@@ -75,8 +78,6 @@
 	type DisputeAction = 'takedown' | 'rename_notice' | 'dismiss';
 	const DISPUTE_KINDS: readonly string[] = ['club', 'route', 'training_plan', 'gym_routine', 'challenge', 'race_listing'];
 
-	let isAdmin = $state<boolean | null>(null);
-	let loading = $state(true);
 	let view = $state<'pending' | 'resolved'>('pending');
 	let queue = $state<PendingReportTarget[]>([]);
 	let queueError = $state<string | null>(null);
@@ -183,6 +184,7 @@
 	}
 
 	async function doCourseStatus(status: 'closed' | 'open') {
+		if (refuseTooLong([courseNote, COURSE_NOTE_MAX])) return;
 		if (!selected || !course || courseBusy) return;
 		courseBusy = true;
 		const target = selected;
@@ -337,6 +339,7 @@
 	}
 
 	async function doDisputeAction(action: DisputeAction) {
+		if (refuseTooLong([disputeNote, DISPUTE_NOTE_MAX])) return;
 		if (!selected || disputeBusy) return;
 		const days = deadlineDaysOrNull(deadlineDays);
 		if (action === 'rename_notice' && days === null) return;
@@ -483,27 +486,22 @@
 		}
 	});
 
-	onMount(async () => {
-		await auth.ready();
-		isAdmin = await amIAdmin();
-		if (isAdmin) {
-			void loadNpsPending();
-			await loadQueue();
-		}
-		loading = false;
-	});
+	async function loadPage() {
+		void loadNpsPending();
+		await loadQueue();
+	}
 </script>
 
 <svelte:head><title>{t('admin.reports.title')}</title></svelte:head>
 
 <div class="page">
-	{#if loading}
-		<p class="muted">…</p>
-	{:else if !isAdmin}
-		<div class="card-elevated not-authorized" data-testid="admin-not-authorized">
-			<PageHeader flush title={t('admin.reports.notAuthorized')} subtitle={t('admin.reports.notAuthorizedHint')} />
-		</div>
-	{:else}
+	<AdminGate
+		title={t('admin.reports.title')}
+		refusedTitle={t('admin.reports.notAuthorized')}
+		refusedHint={t('admin.reports.notAuthorizedHint')}
+		refusedTestid="admin-not-authorized"
+		onadmin={loadPage}
+	>
 		<PageHeader flush title={t('admin.reports.title')} subtitle={t('admin.reports.subtitle')}>
 			{#if npsPending > 0}
 				<p class="nps-pending">
@@ -746,7 +744,7 @@
 				</table>
 			</div>
 		{/if}
-	{/if}
+	</AdminGate>
 </div>
 
 {#if selected}
@@ -866,7 +864,7 @@
 								<button
 									type="button"
 									class="btn btn-outline btn-sm"
-									disabled={holdBusy !== null}
+									aria-disabled={holdBusy !== null}
 									data-testid="admin-legal-hold-toggle"
 									onclick={() => (r.legal_hold ? (confirmLiftHold = r) : setHold(r, true))}
 								>{t(r.legal_hold ? 'admin.reports.liftHold' : 'admin.reports.placeHold')}</button>
@@ -917,7 +915,7 @@
 									<textarea
 										bind:value={courseNote}
 										rows="2"
-										maxlength="500"
+										{@attach charLimit(COURSE_NOTE_MAX, () => courseNote)}
 										placeholder={course.status === 'closed' ? '' : t('admin.reports.course.notePlaceholder')}
 										data-testid="admin-course-note"
 									></textarea>
@@ -980,7 +978,7 @@
 							<textarea
 								bind:value={disputeNote}
 								rows="2"
-								maxlength="1000"
+								{@attach charLimit(DISPUTE_NOTE_MAX, () => disputeNote)}
 								placeholder={t('admin.reports.dispute.notePlaceholder')}
 								data-testid="admin-dispute-note"
 							></textarea>
@@ -1191,9 +1189,6 @@
 	}
 	.muted {
 		color: var(--color-text-secondary);
-	}
-	.not-authorized {
-		padding: var(--space-xl);
 	}
 	table {
 		width: 100%;

@@ -4,8 +4,7 @@ import 'dart:math' as math;
 import 'package:core_models/core_models.dart' show Waypoint;
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
-import 'package:geolocator/geolocator.dart'
-    show Geolocator, PermissionDeniedException, Position;
+import 'package:geolocator/geolocator.dart' show Position;
 import 'package:latlong2/latlong.dart';
 import 'package:ui_kit/ui_kit.dart'
     show MapBarTitle, MapFirstPage, MapRoundButton, ReaderPlaceDot;
@@ -14,11 +13,7 @@ import '../gate_crossing.dart' show Gate;
 import '../l10n/gen/app_localizations.dart';
 import '../park_courses.dart' show CourseCheckpoint, checkpointMarks;
 import '../preferences.dart' show activeDistanceUnit;
-import '../quiet_location.dart'
-    show
-        LocationPermanentlyDeniedException,
-        browseLocateErrorText,
-        locateForBrowse;
+import '../quiet_location.dart' show locateForBrowse;
 import '../walk_in.dart' show DirectionsEnd;
 import '../widgets/course_ends_card.dart'
     show courseDirectionsLabel, openCourseDirections;
@@ -31,6 +26,7 @@ import '../widgets/live_run_map.dart'
         currentBasemapIsDark,
         currentTileUrl,
         mapTrackLine;
+import '../widgets/locate_problem.dart';
 import '../widgets/map_attribution.dart';
 import '../widgets/park_course_map.dart'
     show
@@ -124,8 +120,7 @@ class _ParkCourseMapScreenState extends State<ParkCourseMapScreen>
     }
   }
   bool _locating = false;
-  String? _locateNote;
-  bool _locateOffersSettings = false;
+  LocateProblem? _locateProblem;
   ({LatLng at, double accuracyM})? _readerPlace;
 
   @override
@@ -186,34 +181,17 @@ class _ParkCourseMapScreenState extends State<ParkCourseMapScreen>
       if (!mounted) return;
       final at = LatLng(pos.latitude, pos.longitude);
       setState(() {
-        _locateNote = null;
-        _locateOffersSettings = false;
+        _locateProblem = null;
         _readerPlace = (at: at, accuracyM: pos.accuracy);
       });
       _setMoved(true);
       _move.stop();
       // Never out: a closer view keeps its zoom, as Explore's locate does.
       _map.move(at, math.max(_map.camera.zoom, _nearZoom));
-    } on LocationPermanentlyDeniedException {
-      if (!mounted) return;
-      setState(() {
-        _locateNote = l10n.exploreRoutesLocationOff;
-        _locateOffersSettings = true;
-      });
-    } on PermissionDeniedException {
-      if (!mounted) return;
-      setState(() {
-        _locateNote = l10n.exploreRoutesLocationPermissionRequired;
-        _locateOffersSettings = false;
-      });
     } catch (e) {
       debugPrint('ParkCourseMapScreen locate failed: $e');
       if (!mounted) return;
-      setState(() {
-        _locateNote = l10n.exploreRoutesNearbyLocationUnavailable(
-            browseLocateErrorText(l10n, e));
-        _locateOffersSettings = false;
-      });
+      setState(() => _locateProblem = LocateProblem.from(l10n, e));
     } finally {
       if (mounted) setState(() => _locating = false);
     }
@@ -311,8 +289,8 @@ class _ParkCourseMapScreenState extends State<ParkCourseMapScreen>
   Widget? _panel(BuildContext context, AppLocalizations l10n) {
     final onRun = widget.onRun;
     final to = widget.directionsTo;
-    final note = _locateNote;
-    if (onRun == null && to == null && note == null) return null;
+    final problem = _locateProblem;
+    if (onRun == null && to == null && problem == null) return null;
     final theme = Theme.of(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
@@ -320,16 +298,13 @@ class _ParkCourseMapScreenState extends State<ParkCourseMapScreen>
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (note != null) ...[
+          if (problem != null) ...[
             Row(
               key: const Key('park-course-map-locate-note'),
               children: [
-                Expanded(child: Text(note, style: theme.textTheme.bodyMedium)),
-                if (_locateOffersSettings)
-                  TextButton(
-                    onPressed: () => unawaited(Geolocator.openAppSettings()),
-                    child: Text(l10n.runOpenSettings),
-                  ),
+                Expanded(child: Text(problem.message,
+                        style: theme.textTheme.bodyMedium)),
+                LocateProblemButton(problem: problem, onRetry: _locate),
               ],
             ),
             const SizedBox(height: 8),

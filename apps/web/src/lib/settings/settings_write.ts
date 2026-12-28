@@ -21,7 +21,10 @@
 /// plus any non-JSON error body it could not parse — arrives with no
 /// code at all. An HTTP status is the fallback signal for the second
 /// case: a 4xx/5xx with an unparseable body is still the server
-/// answering, not the network dropping.
+/// answering, not the network dropping. The one code that is not a
+/// refusal is the client's own `SIGN_IN_UNREAD`: it never sent the write.
+
+import { SIGN_IN_UNREAD } from '../core/supabase_error';
 
 export type SettingsWriteFailure = 'transport' | 'rejected';
 
@@ -38,6 +41,7 @@ function codeOf(result: PostgrestFailure): string {
 }
 
 export function classifyWriteFailure(result: PostgrestFailure): SettingsWriteFailure {
+	if (codeOf(result) === SIGN_IN_UNREAD) return 'transport';
 	if (codeOf(result)) return 'rejected';
 	if (typeof result.status === 'number' && result.status >= 400) return 'rejected';
 	return 'transport';

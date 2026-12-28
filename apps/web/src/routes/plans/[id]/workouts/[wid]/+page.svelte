@@ -85,7 +85,15 @@
 	async function load() {
 		loading = true;
 		loadError = false;
-		const [res, owner] = await Promise.all([fetchWorkout(wid), fetchPlanOwnerId(planId)]);
+		const [res, owner] = await Promise.all([
+			fetchWorkout(wid),
+			// Decides only the "updated by your coach" line, so a failed read
+			// keeps the answer already held.
+			fetchPlanOwnerId(planId).catch((e) => {
+				console.warn('fetchPlanOwnerId failed', e);
+				return ownerId;
+			}),
+		]);
 		workout = res.workout;
 		ownerId = owner;
 		loadError = res.error !== null;
@@ -606,7 +614,7 @@
 						class="relink-run"
 						class:current={run.id === workout?.completed_run_id}
 						data-run-id={run.id}
-						disabled={relinkSaving}
+						aria-disabled={relinkSaving}
 						onclick={() => pickRelink(run.id)}
 					>
 						<span class="relink-run-date">{formatDateShort(run.started_at)}</span>
@@ -842,11 +850,11 @@
 		font: inherit;
 		color: var(--color-text);
 	}
-	.relink-run:hover:not(:disabled) {
+	.relink-run:hover:not([aria-disabled='true']) {
 		border-color: var(--color-primary);
 		background: color-mix(in srgb, var(--color-primary) 8%, var(--color-bg-secondary));
 	}
-	.relink-run:disabled { opacity: 0.6; cursor: default; }
+	.relink-run[aria-disabled='true'] { opacity: 0.6; cursor: default; }
 	.relink-run.current { border-color: var(--color-success); }
 	.relink-run-date {
 		font-weight: 700;

@@ -26,6 +26,7 @@
 // Single non-streaming tool-use request — one small constraint object,
 // well under the streaming-timeout threshold. Always returns JSON.
 
+import { clampChars } from '../../util/char_limit.ts';
 import Anthropic from '@anthropic-ai/sdk';
 import { createClient } from '@supabase/supabase-js';
 
@@ -38,6 +39,7 @@ import {
 	gateAiDisclosure,
 } from '../../core/ai_disclosure';
 import { promptLocationLabel } from './location_label';
+import { ROUTE_PREFERENCES } from '../generate/graphhopper';
 import { refundRouteRateLimitSlot, spendRouteRateLimitSlot } from '../rate_limit';
 import { supabaseErrorFields, thrownMessage } from '../../core/supabase_error';
 
@@ -122,16 +124,30 @@ function parseInput(raw: unknown): ParsedInput | null {
 	if (!raw || typeof raw !== 'object') return null;
 	const o = raw as Record<string, unknown>;
 	if (typeof o.request !== 'string') return null;
-	const requestText = o.request.trim().slice(0, MAX_REQUEST_TEXT_CHARS);
+	const requestText = clampChars(o.request.trim(), MAX_REQUEST_TEXT_CHARS);
 	if (requestText.length === 0) return null;
 	const locationLabel =
 		typeof o.location_label === 'string'
-			? promptLocationLabel(o.location_label.slice(0, MAX_REQUEST_TEXT_CHARS))
+			? promptLocationLabel(clampChars(o.location_label, MAX_REQUEST_TEXT_CHARS))
 			: null;
 	return { requestText, locationLabel };
 }
 
-const SYSTEM_PROMPT =
+/// What the page calls `quiet_strict` in each language but English, where the
+/// name has no "only". `handler.test.ts` holds it to the catalogues, which this
+/// Lambda does not load.
+export const STRICT_NAMES = [
+	'Nur ruhige Straßen',
+	'Solo calles tranquilas',
+	'Rues calmes uniquement',
+	'静かな通りのみ',
+	'Somente ruas tranquilas',
+	'Só ruas tranquilas',
+] as const;
+
+/// Exported for `handler.test.ts`, which pins the words the two quiet choices
+/// are told apart by here and in the tool text.
+export const SYSTEM_PROMPT =
 	'You translate a runner\'s plain-English route request into structured ' +
 	'generation constraints for a route-planning app. You do NOT plan or ' +
 	'describe routes — you only extract the request into the tool schema. ' +
@@ -142,10 +158,16 @@ const SYSTEM_PROMPT =
 	'point_to_point. Map "avoid main roads/highways/busy roads/traffic" to ' +
 	'avoid_highways=true. Map "trail/off-road/park paths" to surface trail, ' +
 	'"roads/pavement/sidewalk" to road, and a mix to mixed. Map a request ' +
-	'about the CHARACTER of the streets to preference: "quiet streets", ' +
-	'"residential", "away from traffic" to quiet; "through the park", ' +
+	'about the CHARACTER of the streets to preference: "quiet roads", ' +
+	'"avoid main roads", "residential", "away from traffic" to quiet; ' +
+	'"quiet streets" and "quiet streets only" to quiet_strict, the app\'s own ' +
+	'name for its rule against busy roads, even beside "avoid main roads"; ' +
+	'"through the park", ' +
 	'"somewhere green/pretty", "along the river" to scenic; and an explicit ' +
-	'ask for dead ends / no-through roads to cul_de_sac. Omit any field ' +
+	'ask for dead ends / no-through roads to cul_de_sac. In another language ' +
+	'"quiet" streets or roads are quiet, and "only quiet" ones are ' +
+	`quiet_strict, as the app names it: ${STRICT_NAMES.map((n) => `"${n}"`).join(', ')}. ` +
+	'Omit any field ' +
 	'the request does not specify — do not guess.';
 
 /// Exported so `handler.test.ts` can pin that every preference the model is
@@ -181,14 +203,20 @@ export const EXTRACT_TOOL: Anthropic.Tool = {
 			},
 			preference: {
 				type: 'string',
-				enum: ['quiet', 'scenic', 'cul_de_sac'],
+				enum: [...ROUTE_PREFERENCES],
 				description:
-					'How the route should be designed. quiet: residential back ' +
-					'streets, away from traffic and main roads. scenic: parks, ' +
+					'How the route should be designed. quiet: "quiet ' +
+					'roads", "avoid main roads", residential streets, away from ' +
+					'traffic; it leans that way and may still use a busy road. scenic: parks, ' +
 					'greenery, water — "through the park", "somewhere green", ' +
 					'"along the river". cul_de_sac: the runner explicitly wants ' +
 					'dead ends / no-through roads worked in ("I like poking down ' +
-					'dead ends"). Omit if unspecified — quiet is inferred from ' +
+					'dead ends"). quiet_strict: the runner rules busy roads out ' +
+					'altogether — "quiet streets", which is the app\'s name for this ' +
+					'choice, "quiet streets only", "never on a busy road", ' +
+					'"no main roads at all". It is a hard rule, and no such loop may ' +
+					'exist near them, so any other wish to avoid traffic is quiet. ' +
+					'Omit if unspecified — quiet is inferred from ' +
 					'avoid_highways and scenic from a trail surface.',
 			},
 		},

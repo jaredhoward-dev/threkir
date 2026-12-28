@@ -6,6 +6,7 @@ import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../lib/local_activities.dart' show kActivityTimelineLimit;
 import '../lib/local_food_store.dart';
 import '../lib/offline_sync_store.dart' show kUnknownStoredClock;
 
@@ -26,6 +27,17 @@ class _FakeFoodApi extends ApiClient {
   @override
   Future<List<FoodLogRow>> fetchRecentFoodLog({required int limit}) async =>
       recent.take(limit).toList();
+
+  final asked = <String>[];
+
+  /// What the account has of the entries asked about by id; null fails.
+  List<FoodLogRow>? byId = const [];
+
+  @override
+  Future<List<FoodLogRow>> fetchFoodLogByIds(List<String> ids) async {
+    asked.addAll(ids);
+    return byId ?? (throw const SocketException('offline'));
+  }
 
   final Completer<void> createStarted = Completer<void>();
   Completer<void>? createGate;
@@ -193,6 +205,7 @@ void main() {
     test('repeated reads with no mutation return the identical cached list',
         () async {
       await store.createLocal(
+        mark: store.accountMark(),
         startedAt: DateTime.utc(2026, 6, 1),
         itemName: 'Oats',
       );
@@ -206,12 +219,14 @@ void main() {
     test('a mutation invalidates the cache and the new entry sorts in',
         () async {
       await store.createLocal(
+        mark: store.accountMark(),
         startedAt: DateTime.utc(2026, 6, 1),
         itemName: 'older',
       );
       final before = store.rows;
       expect(before, hasLength(1));
       await store.createLocal(
+        mark: store.accountMark(),
         startedAt: DateTime.utc(2026, 6, 5),
         itemName: 'newer',
       );
@@ -227,6 +242,7 @@ void main() {
   group('createLocal', () {
     test('mints a v4 UUID and marks the entry pendingCreate', () async {
       final stored = await store.createLocal(
+        mark: store.accountMark(),
         startedAt: DateTime.utc(2026, 6, 2, 8),
         itemName: 'Oats',
         mealSlot: 'breakfast',
@@ -245,6 +261,7 @@ void main() {
 
     test('survives a store reload', () async {
       await store.createLocal(
+          mark: store.accountMark(),
           startedAt: DateTime.utc(2026, 6, 2), itemName: 'Chicken bowl', calories: 640);
       final fresh = LocalFoodStore();
       await fresh.init(overrideDirectory: dir);
@@ -255,8 +272,10 @@ void main() {
 
     test('rows are sorted newest-logged first', () async {
       await store.createLocal(
+          mark: store.accountMark(),
           startedAt: DateTime.utc(2026, 6, 2, 8), itemName: 'Breakfast');
       await store.createLocal(
+          mark: store.accountMark(),
           startedAt: DateTime.utc(2026, 6, 2, 13), itemName: 'Lunch');
       expect(store.rows.first['item_name'], 'Lunch');
       expect(store.rows.last['item_name'], 'Breakfast');
@@ -266,10 +285,13 @@ void main() {
   group('entriesForRange', () {
     test('returns only entries within the half-open day window', () async {
       await store.createLocal(
+          mark: store.accountMark(),
           startedAt: DateTime.utc(2026, 6, 1, 23), itemName: 'Yesterday');
       await store.createLocal(
+          mark: store.accountMark(),
           startedAt: DateTime.utc(2026, 6, 2, 8), itemName: 'Today');
       await store.createLocal(
+          mark: store.accountMark(),
           startedAt: DateTime.utc(2026, 6, 3, 0), itemName: 'Tomorrow');
       final today = store.entriesForRange(
           DateTime.utc(2026, 6, 2), DateTime.utc(2026, 6, 3));
@@ -280,6 +302,7 @@ void main() {
   group('schema version (_v)', () {
     test('a persisted record carries the current schema version', () async {
       final stored = await store.createLocal(
+          mark: store.accountMark(),
           startedAt: DateTime.utc(2026, 6, 2), itemName: 'Apple');
       final raw = jsonDecode(
               File('${dir.path}/${stored.id}.json').readAsStringSync())
@@ -318,6 +341,7 @@ void main() {
   group('updateLocal', () {
     test('pendingCreate stays pendingCreate', () async {
       final stored = await store.createLocal(
+          mark: store.accountMark(),
           startedAt: DateTime.utc(2026, 6, 2), itemName: 'Old');
       await store.updateLocal(stored.id, itemName: 'New', calories: 500);
       final reloaded = LocalFoodStore();
@@ -447,6 +471,7 @@ void main() {
     test('clearing an entry not yet pushed creates it without the amount',
         () async {
       final stored = await store.createLocal(
+          mark: store.accountMark(),
           startedAt: DateTime.utc(2026, 6, 2),
           itemName: 'Oats',
           calories: 350,
@@ -467,7 +492,7 @@ void main() {
       final source = store.rowsById['f1']!.entry;
       final at = DateTime(2026, 6, 9, 19);
       final again =
-          await store.logAgain(source, startedAt: at, mealSlot: 'dinner');
+          await store.logAgain(source, startedAt: at, mealSlot: 'dinner', mark: store.accountMark());
 
       expect(again.id, isNot('f1'));
       expect(again.syncState, FoodSyncState.pendingCreate);
@@ -486,7 +511,7 @@ void main() {
         () async {
       await store.replaceFromServer([_fullRow('f1')]);
       final again = await store.logAgain(store.rowsById['f1']!.entry,
-          startedAt: DateTime.utc(2026, 6, 9), mealSlot: 'dinner');
+          startedAt: DateTime.utc(2026, 6, 9), mealSlot: 'dinner', mark: store.accountMark());
       final api = _FakeFoodApi();
       await store.syncWithServer(api);
       await store.refreshRecent(api);
@@ -500,7 +525,7 @@ void main() {
         () async {
       await store.replaceFromServer([_serverRow('f1', itemName: 'Oats')]);
       final again = await store.logAgain(store.rowsById['f1']!.entry,
-          startedAt: DateTime.utc(2026, 6, 9), mealSlot: 'snack');
+          startedAt: DateTime.utc(2026, 6, 9), mealSlot: 'snack', mark: store.accountMark());
       expect(again.entry.calories, isNull);
       expect(again.entry.fiberG, isNull);
       expect(again.entry.productRef, isNull);
@@ -513,7 +538,7 @@ void main() {
         {..._serverRow('f1'), 'external_id': 'usda:9'},
       ]);
       final again = await store.logAgain(store.rowsById['f1']!.entry,
-          startedAt: DateTime.utc(2026, 6, 9), mealSlot: 'snack');
+          startedAt: DateTime.utc(2026, 6, 9), mealSlot: 'snack', mark: store.accountMark());
       expect(again.row['product_ref'], 'usda:9');
       expect(again.row['external_id'], isNull);
     });
@@ -522,6 +547,7 @@ void main() {
   group('deleteLocal', () {
     test('pendingCreate entries disappear without a tombstone', () async {
       final stored = await store.createLocal(
+          mark: store.accountMark(),
           startedAt: DateTime.utc(2026, 6, 2), itemName: 'X');
       await store.deleteLocal(stored.id);
       expect(store.rows, isEmpty);
@@ -534,6 +560,7 @@ void main() {
     test('an entry deleted while its insert is on the way is deleted there too',
         () async {
       final stored = await store.createLocal(
+          mark: store.accountMark(),
           startedAt: DateTime.utc(2026, 6, 2), itemName: 'X');
       final api = _FakeFoodApi()..createGate = Completer<void>();
       final drain = store.syncWithServer(api);
@@ -550,6 +577,7 @@ void main() {
     test('an insert whose answer was lost is deleted there too, after a restart',
         () async {
       final stored = await store.createLocal(
+          mark: store.accountMark(),
           startedAt: DateTime.utc(2026, 6, 2), itemName: 'X');
       final api = _FakeFoodApi()..failedCreates = {stored.id};
       await store.syncWithServer(api);
@@ -586,6 +614,7 @@ void main() {
     test('the same food logs twice, each push carrying its product', () async {
       for (var i = 0; i < 2; i++) {
         await store.createLocal(
+            mark: store.accountMark(),
             startedAt: DateTime.utc(2026, 6, 1, 8 + i),
             itemName: 'Oats',
             productRef: 'off:111');
@@ -603,7 +632,7 @@ void main() {
           'row': {..._serverRow('old-1'), 'external_id': 'usda:9'},
           'last_modified_at': DateTime.utc(2026, 6, 1).toIso8601String(),
         },
-      ]);
+      ], mark: store.accountMark());
       final api = _FakeFoodApi();
       await store.syncWithServer(api);
       expect(api.productRefs, ['usda:9']);
@@ -635,6 +664,39 @@ void main() {
       expect([for (final r in store.rows) r['id']], ['kept']);
     });
 
+    // Decisions § 3545.
+    test('an entry a full page left out is asked about before it goes',
+        () async {
+      final start = DateTime.utc(2026, 6, 1);
+      final january = DateTime.utc(2026, 1, 1);
+      await store.replaceFromServer([
+        for (final id in ['moved', 'deleted'])
+          _serverRow(id, startedAt: start.add(const Duration(days: 30))),
+        _serverRow('older', startedAt: january),
+      ]);
+      final api = _FakeFoodApi()
+        ..recent = [
+          for (var i = 0; i < kActivityTimelineLimit; i++)
+            server('p$i', start.add(Duration(minutes: i))),
+        ]
+        ..byId = null;
+      Set<Object?> beyondPage() => {
+            for (final r in store.rows)
+              if (!(r['id'] as String).startsWith('p')) r['id'],
+          };
+
+      await store.refreshRecent(api);
+      expect(api.asked, unorderedEquals(['moved', 'deleted']));
+      expect(beyondPage(), {'moved', 'deleted', 'older'},
+          reason: 'no answer is not "gone"');
+
+      api.byId = [server('moved', january)];
+      await store.refreshRecent(api);
+      expect(beyondPage(), {'moved', 'older'});
+      expect(store.rowsById['moved']!.startedAt, january);
+      expect(store.rowsById, hasLength(kActivityTimelineLimit + 2));
+    });
+
     test('a full page keeps rows older than it, and at its edge', () async {
       final edge = DateTime.utc(2026, 5, 1);
       await store.replaceFromServer([
@@ -654,6 +716,7 @@ void main() {
   group('replaceFromServer', () {
     test('overwrites synced rows but preserves pendingCreate', () async {
       final mine = await store.createLocal(
+          mark: store.accountMark(),
           startedAt: DateTime.utc(2026, 6, 2), itemName: 'Mine');
       await store.replaceFromServer([_serverRow('server-1', itemName: 'Server')]);
       expect(store.rows.any((r) => r['id'] == mine.id), isTrue,
@@ -764,6 +827,7 @@ void main() {
         _serverRow('f2', itemName: 'Two'),
       ]);
       final mine = await store.createLocal(
+          mark: store.accountMark(),
           startedAt: DateTime.utc(2026, 6, 4), itemName: 'Offline');
       expect(jsonFiles(), hasLength(3));
 
@@ -816,6 +880,7 @@ void main() {
     test('drains pendingCreate via logFood with the local id', () async {
       final api = _FakeFoodApi();
       final stored = await store.createLocal(
+          mark: store.accountMark(),
           startedAt: DateTime.utc(2026, 6, 2), itemName: 'Oats');
 
       final drained = await store.syncWithServer(api);
@@ -859,6 +924,7 @@ void main() {
         _serverRow('sync-kill'),
       ]);
       final created = await store.createLocal(
+          mark: store.accountMark(),
           startedAt: DateTime.utc(2026, 6, 2), itemName: 'Fresh');
       await store.updateLocal('sync-edit', itemName: 'Edited');
       await store.deleteLocal('sync-kill');
@@ -877,6 +943,7 @@ void main() {
     test('per-row failure isolation: failing create leaves the row pending',
         () async {
       final stored = await store.createLocal(
+          mark: store.accountMark(),
           startedAt: DateTime.utc(2026, 6, 2), itemName: 'X');
       final api = _FakeFoodApi()..failedCreates = {stored.id};
 
@@ -905,6 +972,7 @@ void main() {
 
     test('a create writes a summary carrying the windowed fields', () async {
       final stored = await store.createLocal(
+        mark: store.accountMark(),
         startedAt: DateTime.utc(2026, 6, 2, 8),
         itemName: 'Oatmeal',
         calories: 350,
@@ -920,6 +988,7 @@ void main() {
 
     test('an update refreshes the summary in place', () async {
       final stored = await store.createLocal(
+          mark: store.accountMark(),
           startedAt: DateTime.utc(2026, 6, 2), itemName: 'Snack', calories: 100);
       await store.updateLocal(stored.id, itemName: 'Big snack', calories: 250);
       final s = indexSummaries().single;
@@ -929,6 +998,7 @@ void main() {
 
     test('a pendingCreate delete drops the summary', () async {
       final stored = await store.createLocal(
+          mark: store.accountMark(),
           startedAt: DateTime.utc(2026, 6, 2), itemName: 'X');
       await store.deleteLocal(stored.id);
       expect(indexSummaries(), isEmpty);
@@ -945,6 +1015,7 @@ void main() {
         () async {
       await store.replaceFromServer([_serverRow('f1'), _serverRow('f2')]);
       await store.createLocal(
+          mark: store.accountMark(),
           startedAt: DateTime.utc(2026, 6, 4), itemName: 'Offline');
       await store.replaceFromServer([_serverRow('f1')]);
       final ids = indexSummaries().map((s) => s['id']).toSet();
@@ -971,7 +1042,7 @@ void main() {
           },
           syncState: FoodSyncState.synced,
         ).toJson(),
-      ]);
+      ], mark: store.accountMark());
       expect(imported, 2);
       expect(indexSummaries().map((s) => s['id']).toSet(), {'r1', 'r2'});
     });
@@ -993,7 +1064,7 @@ void main() {
       ).toJson();
       record['last_modified_at'] = 1757116800000;
 
-      expect(await store.restoreFromBackup([record]), 1);
+      expect(await store.restoreFromBackup([record], mark: store.accountMark()), 1);
       expect(store.rowsById.containsKey('mistyped-clock'), isTrue);
       final stored = store.rowsById['mistyped-clock']!;
       expect(stored.row['item_name'], 'Porridge');
@@ -1008,6 +1079,7 @@ void main() {
 
     test('cold-load self-heals when index.json is deleted', () async {
       await store.createLocal(
+          mark: store.accountMark(),
           startedAt: DateTime.utc(2026, 6, 2), itemName: 'Kept');
       File('${dir.path}/index.json').deleteSync();
 
@@ -1020,6 +1092,7 @@ void main() {
     test('cold-load self-heals when an orphan row file is not in the index',
         () async {
       await store.createLocal(
+          mark: store.accountMark(),
           startedAt: DateTime.utc(2026, 6, 2), itemName: 'Kept');
       final orphan = StoredFood(
         row: {
@@ -1045,6 +1118,7 @@ void main() {
 
     test('debugReadIndex tolerates a structurally-invalid index', () async {
       await store.createLocal(
+          mark: store.accountMark(),
           startedAt: DateTime.utc(2026, 6, 2), itemName: 'X');
       File('${dir.path}/index.json')
           .writeAsStringSync(jsonEncode({'_v': 1, 'summaries': 'nope'}));
@@ -1063,6 +1137,7 @@ void main() {
     test('a structurally-invalid index forces a clean cold-load rebuild',
         () async {
       await store.createLocal(
+          mark: store.accountMark(),
           startedAt: DateTime.utc(2026, 6, 2), itemName: 'Kept');
       File('${dir.path}/index.json')
           .writeAsStringSync(jsonEncode({'_v': 1, 'summaries': 'nope'}));
@@ -1078,12 +1153,16 @@ void main() {
     test('loadInWindow returns rows in the half-open [from, to) day window',
         () async {
       await store.createLocal(
+          mark: store.accountMark(),
           startedAt: DateTime.utc(2026, 6, 1, 9), itemName: 'Day 1');
       await store.createLocal(
+          mark: store.accountMark(),
           startedAt: DateTime.utc(2026, 6, 2, 6), itemName: 'Day 2 AM');
       await store.createLocal(
+          mark: store.accountMark(),
           startedAt: DateTime.utc(2026, 6, 2, 20), itemName: 'Day 2 PM');
       await store.createLocal(
+          mark: store.accountMark(),
           startedAt: DateTime.utc(2026, 6, 3, 0), itemName: 'Day 3');
 
       final inDay2 = await store.loadInWindow(
@@ -1096,10 +1175,13 @@ void main() {
     test('estimateRowsInWindow counts from the index without hydrating',
         () async {
       await store.createLocal(
+          mark: store.accountMark(),
           startedAt: DateTime.utc(2026, 6, 2, 6), itemName: 'A');
       await store.createLocal(
+          mark: store.accountMark(),
           startedAt: DateTime.utc(2026, 6, 2, 20), itemName: 'B');
       await store.createLocal(
+          mark: store.accountMark(),
           startedAt: DateTime.utc(2026, 6, 4), itemName: 'C');
       final n = await store.estimateRowsInWindow(
           DateTime.utc(2026, 6, 2), DateTime.utc(2026, 6, 3));
@@ -1109,6 +1191,7 @@ void main() {
     test('loadInWindow hydrates the full row from disk after a cold reload',
         () async {
       await store.createLocal(
+          mark: store.accountMark(),
           startedAt: DateTime.utc(2026, 6, 2, 8),
           itemName: 'Oatmeal',
           calories: 350);
@@ -1125,6 +1208,7 @@ void main() {
     test('a drained pendingCreate flips to synced in the index', () async {
       final api = _FakeFoodApi();
       final stored = await store.createLocal(
+          mark: store.accountMark(),
           startedAt: DateTime.utc(2026, 6, 2), itemName: 'X');
       await store.syncWithServer(api);
       expect(store.rows.any((r) => r['id'] == stored.id), isTrue);

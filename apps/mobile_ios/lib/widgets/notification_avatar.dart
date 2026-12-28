@@ -36,6 +36,7 @@ IconData notificationKindIcon(String kind) => switch (kind) {
       'data_export_expired' => Icons.history,
       'strava_run_removed' => Icons.auto_delete_outlined,
       'refund_failed' || 'payment_returned' => Icons.payments_outlined,
+      'safety_contact_gone' => Icons.health_and_safety,
       'policy_notice' => Icons.policy_outlined,
       _ => Icons.notifications_none,
     };

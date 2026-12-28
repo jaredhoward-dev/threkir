@@ -513,4 +513,26 @@
 		color: var(--color-danger-text);
 	}
 	.material-symbols { font-family: 'Material Symbols Outlined'; }
+
+	@media (max-width: 15rem) {
+		.stats {
+			grid-template-columns: minmax(0, 1fr);
+		}
+		.type-toggle {
+			flex-wrap: wrap;
+		}
+		.stat-card,
+		.card {
+			padding: var(--space-md);
+		}
+		.stat-value {
+			white-space: normal;
+		}
+		.run-row {
+			grid-template-columns: minmax(0, 1fr);
+		}
+		.source-badge {
+			justify-self: start;
+		}
+	}
 </style>

@@ -3,6 +3,7 @@ import { expect, test } from '../fixtures/test';
 import { getAdminClient } from '../fixtures/local-supabase';
 import { USER_A, USER_C_PRO } from '../fixtures/users';
 import { readCount, readMaybeRow, readRows } from '../fixtures/db-read';
+import { readsSettled } from '../fixtures/reads';
 
 /**
  * /settings/gear — current-gear (is_default) star toggle.
@@ -200,6 +201,45 @@ test.describe('/settings/gear — CRUD', () => {
 		expect(data?.model).toBe('Endorphin Pro 4');
 		// km tab default = 600 km × 1000 m/km.
 		expect(data?.target_distance_m).toBe(600_000);
+	});
+
+	test('a name is held to 80 characters as the server counts them, and nothing is cut', async ({
+		page
+	}) => {
+		const admin = getAdminClient();
+		const runner = String.fromCodePoint(0x1f3c3);
+		const stamp = `E2E ${Date.now()} `;
+		const longest = stamp + runner.repeat(80 - stamp.length);
+		const over = longest + runner;
+
+		await page.goto('/settings/gear');
+		await expect(page.locator('.gear-list')).toBeVisible({ timeout: 10_000 });
+		await page.getByRole('button', { name: /New shoes/, exact: false }).first().click();
+		const name = page.locator('input[placeholder="Pegasus 39"]');
+		const note = page.getByTestId('char-limit-note');
+
+		await name.focus();
+		await page.keyboard.insertText(over);
+		await expect(name).toHaveValue(over);
+		await expect(note).toContainText('81/80');
+		await expect(name).toHaveAttribute('aria-invalid', 'true');
+		await page.getByRole('button', { name: 'Add', exact: true }).click();
+		await expect(name).toBeVisible();
+		await expect(name).toHaveValue(over);
+
+		await name.press('End');
+		await name.press('Backspace');
+		await expect(name).toHaveValue(longest);
+		await expect(note).toHaveCount(0);
+		await page.getByRole('button', { name: 'Add', exact: true }).click();
+		await expect(page.locator('.gear-row', { hasText: stamp.trim() })).toBeVisible({ timeout: 10_000 });
+
+		const saved = await readRows(
+			'gear by owner_id+name',
+			admin.from('gear').select('id, name').eq('owner_id', USER_A.id).like('name', `${stamp}%`)
+		);
+		expect(saved.map((g) => g.name)).toEqual([longest]);
+		await admin.from('gear').delete().eq('id', saved[0].id);
 	});
 
 	test('edit an existing shoe — retirement target round-trips via the modal', async ({
@@ -533,6 +573,111 @@ test.describe('/settings/gear — wear log', () => {
 		}
 	});
 
+	test('an observation saved for one pair stays out of the next pair opened', async ({ page, mockRoute }) => {
+		const admin = getAdminClient();
+		const stamp = Date.now();
+		const names = [`E2E Wear First ${stamp}`, `E2E Wear Second ${stamp}`];
+		const { data: pairs, error } = await admin
+			.from('gear')
+			.insert(names.map((name) => ({ owner_id: USER_A.id, kind: 'shoe', name })))
+			.select('id');
+		if (error) throw error;
+
+		try {
+			let release!: () => void;
+			const held = new Promise<void>((resolve) => (release = resolve));
+			await mockRoute(
+				page,
+				(url) => url.pathname.endsWith('/rest/v1/gear_wear_logs'),
+				async (route) => {
+					if (route.request().method() === 'POST') await held;
+					await route.continue();
+				}
+			);
+
+			await page.goto('/settings/gear');
+			const openPair = (name: string) =>
+				page.locator('.gear-row', { hasText: name }).locator('.gear-main').click();
+			const dialog = page.locator('.modal');
+			const wearLog = dialog.getByTestId('wear-log');
+			const noteField = wearLog.getByRole('textbox', { name: 'Observation' });
+
+			await openPair(names[0]);
+			await noteField.fill('first pair heel');
+			await wearLog.getByRole('button', { name: 'Add observation' }).click();
+			await dialog.getByRole('button', { name: 'Cancel' }).click();
+			await openPair(names[1]);
+			await expect(wearLog).toContainText('No wear observations yet.');
+			await noteField.fill('typing for the second');
+
+			await expect(wearLog).toHaveAttribute('data-reads-out', '1');
+			release();
+			await readsSettled(wearLog);
+			await expect(wearLog.locator('.wear-item')).toHaveCount(0);
+			await expect(noteField).toHaveValue('typing for the second');
+
+			await dialog.getByRole('button', { name: 'Cancel' }).click();
+			await openPair(names[0]);
+			await expect(wearLog.locator('.wear-item', { hasText: 'first pair heel' })).toHaveCount(1);
+		} finally {
+			await admin.from('gear').delete().in('id', (pairs ?? []).map((g) => g.id));
+		}
+	});
+
+	test('an observation deleted stays out of its pair opened again inside the undo window', async ({ page }) => {
+		const admin = getAdminClient();
+		const name = `E2E Wear Reopen ${Date.now()}`;
+		const { data: gear, error: gearErr } = await admin
+			.from('gear')
+			.insert({ owner_id: USER_A.id, kind: 'shoe', name })
+			.select('id')
+			.single();
+		if (gearErr) throw gearErr;
+		try {
+			const { error: seedErr } = await admin.from('gear_wear_logs').insert([
+				{ gear_id: gear.id, owner_id: USER_A.id, note: 'deleted heel', area: 'outsole' },
+				{ gear_id: gear.id, owner_id: USER_A.id, note: 'kept lugs', area: 'outsole' }
+			]);
+			if (seedErr) throw seedErr;
+
+			await page.goto('/settings/gear');
+			const dialog = page.locator('.modal');
+			const deleted = dialog.locator('.wear-item', { hasText: 'deleted heel' });
+			const kept = dialog.locator('.wear-item', { hasText: 'kept lugs' });
+			const openPair = () => page.locator('.gear-row', { hasText: name }).locator('.gear-main').click();
+			const reopen = async () => {
+				await dialog.getByRole('button', { name: 'Cancel' }).click();
+				await expect(dialog).toHaveCount(0);
+				await openPair();
+				await expect(kept).toHaveCount(1, { timeout: 10_000 });
+			};
+
+			await openPair();
+			await deleted.getByRole('button', { name: 'Delete observation' }).click();
+			await reopen();
+			await expect(deleted).toHaveCount(0);
+
+			await page.getByTestId('undo-action').click();
+			await expect(deleted).toHaveCount(1);
+
+			await deleted.getByRole('button', { name: 'Delete observation' }).click();
+			await reopen();
+			await expect(page.getByTestId('undo-bar')).toHaveCount(0, { timeout: 15_000 });
+			await expect
+				.poll(async () =>
+					readCount(
+						'gear_wear_logs by gear_id',
+						admin.from('gear_wear_logs').select('id', { count: 'exact', head: true }).eq('gear_id', gear.id)
+					)
+				)
+				.toBe(1);
+			await expect(kept).toHaveCount(1);
+			await expect(deleted).toHaveCount(0);
+		} finally {
+			await admin.from('gear').delete().eq('id', gear.id);
+		}
+	});
+
 	// The reason round 11 reverted this very adoption: the affordance lives
 	// inside a Modal, whose Tab trap made the undo bar pointer-only. This
 	// spec drives the whole flow from the KEYBOARD — no click on the undo
@@ -769,6 +914,43 @@ test.describe('/settings/gear — rotations', () => {
 		expect(ghostStillThere).toBe(1);
 	});
 
+	test('Enter twice in the name field creates one rotation, and an empty name none', async ({
+		page,
+		mockRoute
+	}) => {
+		const rotName = `E2E Twice ${Date.now()}`;
+		let posts = 0;
+		let answer = () => {};
+		const held = new Promise<void>((resolve) => (answer = resolve));
+		await mockRoute(page, '**/rest/v1/gear_rotations*', async (route) => {
+			if (route.request().method() === 'POST') {
+				posts++;
+				await held;
+			}
+			await route.continue();
+		});
+		await page.goto('/settings/gear');
+		const field = page.locator('.rotation-create input');
+		const create = page.locator('.rotation-create').getByRole('button', { name: 'Create' });
+		await field.focus();
+		await page.keyboard.press('Enter');
+		expect(posts).toBe(0);
+
+		await field.fill(rotName);
+		await page.keyboard.press('Enter');
+		await expect.poll(() => posts).toBe(1);
+		await page.keyboard.press('Enter');
+		await create.focus();
+		await page.keyboard.press('Enter');
+		await expect(create).toBeFocused();
+
+		answer();
+		await expect(page.locator('.rotation-row', { hasText: rotName })).toHaveCount(1);
+		await expect(field).toHaveValue('');
+		await expect(create).toBeFocused();
+		expect(posts).toBe(1);
+	});
+
 	test('rename a rotation persists', async ({ page }) => {
 		const admin = getAdminClient();
 		const orig = `E2E Rot ${Date.now()}`;
@@ -889,6 +1071,8 @@ test.describe('/settings/gear — rotation next-up', () => {
 				page.locator('.gear-row', { hasText: freshName }).locator('.default-pill')
 			).toBeVisible({ timeout: 5_000 });
 			await expect(nextUp).toContainText('Already the current pair');
+			// The press took its own button away, so what it changed has focus.
+			await expect(nextUp).toBeFocused();
 
 			await expect
 				.poll(

@@ -176,6 +176,7 @@ Future<void> _pump(WidgetTester tester, _Training training,
     await foodStore.init(overrideDirectory: await _tmp('food'));
     if (gymSession) {
       await gymStore.createLocal(
+          mark: gymStore.accountMark(),
           startedAt: DateTime.now().subtract(const Duration(days: 40)));
     }
   });

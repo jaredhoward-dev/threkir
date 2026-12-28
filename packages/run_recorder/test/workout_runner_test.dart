@@ -1216,6 +1216,46 @@ void main() {
     });
   });
 
+  test('with the plan\'s paces unread only a step with its own pace is graded '
+      '(decisions § 3452)', () {
+    final steps = expandWorkoutSteps(
+      structure: const {
+        'warmup': {'distance_m': 1000, 'pace': 'easy'},
+        'repeats': {
+          'count': 2,
+          'rep': {'distance_m': 400, 'pace_sec_per_km': 240},
+          'recovery': {'distance_m': 200},
+        },
+      },
+      paces: const {},
+      pacesUnread: true,
+      toleranceSecPerKm: 10,
+    );
+    expect(steps.map((s) => s.gradesPace), [false, true, false, true]);
+    Map<String, dynamic> saved(WorkoutStep s) => WorkoutStepResult(
+          stepIndex: 0,
+          step: s,
+          actualDistanceMetres: 400,
+          actualPaceSecPerKm: 250,
+          durationSeconds: 100,
+          status: WorkoutStepStatus.completed,
+        ).toJson();
+    expect(saved(steps[0]).containsKey('target_pace_sec_per_km'), isFalse);
+    expect(saved(steps[1])['target_pace_sec_per_km'], 240);
+
+    for (final own in [null, 330]) {
+      final single = expandWorkoutSteps(
+        structure: null,
+        paces: const {},
+        pacesUnread: true,
+        toleranceSecPerKm: 10,
+        fallbackDistanceMetres: 5000,
+        fallbackPaceSecPerKm: own,
+      ).single;
+      expect(single.gradesPace, own != null);
+    }
+  });
+
   test('expandWorkoutSteps never throws on a value of the wrong type', () {
     for (final bad in ['8 km', true, const [1], const {'a': 1}, double.nan]) {
       expect(

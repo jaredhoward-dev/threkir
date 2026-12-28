@@ -2468,6 +2468,9 @@ test('a sentence the data layer throws for the reader is an AppError, not Englis
 		'No checkout URL returned',
 		'clip-public-track returned malformed payload',
 		'route_delete_impact returned no row',
+		'run count missing from the answer',
+		'race photos could not be signed',
+		'track is not a list',
 		'DNF needs a user_id or a bib',
 		'dm_threads failed: ${error.message}',
 		'fetchDmThread failed: ${error.message}',
@@ -2498,6 +2501,19 @@ test('fetchRunParkCoursesScored reads the owner-only RPC and throws on a failed 
 	assert.match(body, /if \(error\) throw dbError\(error\);/);
 	assert.match(body, /return data === true;/);
 	assert.doesNotMatch(body, /\.from\(/, 'the answer is read through the RPC, never the table');
+});
+
+test('fetchRunTimingPassPending tells a missing function from a failed read', () => {
+	// Reason: false ends the wait for a run's segment times (decisions § 3541),
+	// so a database without the function must answer null, never false, and a
+	// failed read must throw.
+	const source = stripComments(read('src/lib/core/data.ts'));
+	const start = source.indexOf('export async function fetchRunTimingPassPending');
+	assert.ok(start >= 0, 'Could not locate fetchRunTimingPassPending — rename?');
+	const next = source.indexOf('\nexport ', start + 1);
+	const body = source.slice(start, next > start ? next : undefined);
+	assert.match(body, /supabase\.rpc\('run_timing_pass_pending', \{ p_run_id: runId \}, \{ get: true \}\)/);
+	assert.match(body, /if \(error\?\.code === 'PGRST202'\) return null;\s*if \(error\) throw dbError\(error\);\s*return data;/);
 });
 
 test('fetchRunEffortStamps reads the matcher stamp and throws on a failed read', () => {
@@ -2555,7 +2571,7 @@ test('an insert that keeps no row is told apart from a failure', () => {
 	const source = readFileSync(resolve('src/lib/core/data.ts'), 'utf-8');
 	const start = source.indexOf('export async function saveRun(input');
 	const body = source.slice(start, source.indexOf('// Track upload', start));
-	assert.match(body, /\.maybeSingle\(\);\s*if \(error\) throw dbError\(error\);\s*(?:\/\/[^\n]*\s*)?if \(!data\) return null;/);
+	assert.match(body, /\.maybeSingle\(\);\s*if \(error\) throw dbError\(error\);\s*runId = data\?\.id \?\? null;\s*\}\s*(?:\/\/[^\n]*\s*)?if \(runId === null\) return null;/);
 });
 
 test('a photo file is taken back only once its row is known not to be there (decisions § 3403)', () => {

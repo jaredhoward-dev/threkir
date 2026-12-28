@@ -603,6 +603,19 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String importResultShownMaps(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'D\'autres personnes peuvent voir $count courses qui ont maintenant une carte, et donc aussi ces cartes',
+      one:
+          'D\'autres personnes peuvent voir $count course qui a maintenant une carte, et donc aussi cette carte',
+    );
+    return '$_temp0. Vos zones de confidentialité sont appliquées. Vous pouvez changer qui voit une course sur sa page.';
+  }
+
+  @override
   String importResultMissingMaps(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -1062,6 +1075,11 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get commonDismiss => 'Fermer';
+
+  @override
+  String commonTextTooLong(int count, int max) {
+    return 'Trop long : $count/$max. Raccourcissez le texte pour continuer.';
+  }
 
   @override
   String commonLabelValue(String label, String value) {
@@ -2978,6 +2996,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'Votre plan a changé. Vérifiez la séance du jour, puis recommencez.';
 
   @override
+  String get runWorkoutPacesUnread =>
+      'Impossible de charger les allures de votre plan : certaines étapes n\'ont pas d\'allure cible.';
+
+  @override
   String runWorkoutLoaded(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -3088,6 +3110,14 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get runSavedOffline => 'Enregistré hors ligne.';
+
+  @override
+  String get runSavedForItsAccount =>
+      'Course enregistrée. Connectez-vous au compte avec lequel elle a été lancée pour la voir.';
+
+  @override
+  String get runNotKeptAccountDeleted =>
+      'Course non conservée. Le compte avec lequel elle a été lancée a été supprimé.';
 
   @override
   String runSplitTick(String distance, String pace) {
@@ -4303,6 +4333,14 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String get routeSavedForItsAccount =>
+      'Itinéraire enregistré. Connectez-vous au compte avec lequel il a été créé pour le voir.';
+
+  @override
+  String get routeNotKeptAccountDeleted =>
+      'Itinéraire non enregistré. Le compte avec lequel il a été créé a été supprimé.';
+
+  @override
   String runDetailMakePublicFailed(String error) {
     return 'Impossible de rendre la course publique : $error';
   }
@@ -4511,6 +4549,17 @@ class AppLocalizationsFr extends AppLocalizations {
       'Échec de l\'import : choisissez le fichier dans le stockage local, pas dans un sélecteur de documents uniquement cloud.';
 
   @override
+  String routesImportNotSaved(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count itinéraires n\'ont pas pu être enregistrés',
+      one: '1 itinéraire n\'a pas pu être enregistré',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String routesImported(int count, int markers, String name) {
     String _temp0 = intl.Intl.pluralLogic(
       markers,
@@ -4681,6 +4730,11 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String routesDeleteAccountChanged(int deleted, int waiting) {
+    return 'Le compte connecté a changé, la suppression s\'est donc arrêtée. Supprimés : $deleted. À supprimer quand le premier compte se reconnectera ici : $waiting.';
+  }
+
+  @override
   String routesDeleteDone(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -4690,6 +4744,59 @@ class AppLocalizationsFr extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String routesDeletePhoneOnly(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count itinéraires retirés de ce téléphone uniquement. Nous ne les avons pas trouvés en ligne, rien n\'y a donc été supprimé.',
+      one:
+          '$count itinéraire retiré de ce téléphone uniquement. Nous ne l\'avons pas trouvé en ligne, rien n\'y a donc été supprimé.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String routesUnplacedNotice(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Nous ne savons pas à qui appartiennent $count itinéraires de ce téléphone.',
+      one:
+          'Nous ne savons pas à qui appartient $count itinéraire de ce téléphone.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get routesUnplacedTitle => 'À qui sont ces itinéraires ?';
+
+  @override
+  String get routesUnplacedBody =>
+      'Nous n\'avons pu associer ces itinéraires à aucun compte en ligne : ce téléphone contient peut-être la seule copie. Rien n\'est envoyé ni supprimé tant que vous n\'avez pas choisi. Un itinéraire que vous gardez est enregistré comme privé dans votre compte.';
+
+  @override
+  String get routesUnplacedKeep => 'Garder comme le mien';
+
+  @override
+  String get routesUnplacedNotMine => 'Pas à moi';
+
+  @override
+  String get routesUnplacedHidden => 'Itinéraire d\'un autre compte';
+
+  @override
+  String get routesUnplacedHiddenBody =>
+      'Il appartient peut-être à une autre personne qui utilise ce téléphone, son nom est donc masqué. Choisissez « Pas à moi » pour le laisser ici pour elle.';
+
+  @override
+  String get routesUnplacedRemoveTitle => 'Retirer cet itinéraire ?';
+
+  @override
+  String get routesUnplacedRemoveBody =>
+      'Ce téléphone contient peut-être la seule copie. Cette action est irréversible.';
 
   @override
   String get routeBuilderRouteCleared => 'Itinéraire effacé';
@@ -4810,11 +4917,6 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String routeBuilderSavedLocally(String detail) {
     return 'Enregistré localement. $detail Sera synchronisé la prochaine fois.';
-  }
-
-  @override
-  String routeBuilderLocationUnavailable(String error) {
-    return 'Position indisponible : $error';
   }
 
   @override
@@ -5724,25 +5826,12 @@ class AppLocalizationsFr extends AppLocalizations {
       'Impossible de charger plus — vérifiez votre connexion';
 
   @override
-  String get exploreRoutesLocationPermissionRequired =>
-      'Autorisation de localisation requise pour trouver des itinéraires à proximité';
-
-  @override
-  String exploreRoutesNearbyLocationUnavailable(String error) {
-    return 'Position indisponible : $error';
-  }
-
-  @override
   String get exploreRoutesNearbyFailed =>
       'Impossible de trouver des itinéraires à proximité. Touchez Réessayer pour recommencer.';
 
   @override
   String get exploreRoutesEmptyNoMatch =>
       'Aucun itinéraire ne correspond à votre recherche';
-
-  @override
-  String get exploreRoutesLocationOff =>
-      'La localisation est désactivée pour cette app. Activez-la dans les Réglages pour voir les itinéraires près de vous.';
 
   @override
   String get exploreRoutesEmptyFiltered =>
@@ -6465,6 +6554,10 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String get planChangePlanChangedSince =>
+      'Le plan a changé depuis l\'envoi, cette modification ne peut donc pas être appliquée. Il faut la renvoyer.';
+
+  @override
   String get planChangeApprovedToast =>
       'Modification acceptée et appliquée au plan';
 
@@ -6601,6 +6694,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'Un paiement que vous avez fait pour un événement vous est rendu.';
 
   @override
+  String get profileNotifSafetyContactGone =>
+      'Un de vos contacts de sécurité n\'est plus disponible. Vérifiez votre liste';
+
+  @override
   String get profileNotifRefundFailed =>
       'Un remboursement que nous avions lancé n\'a pas pu aboutir. L\'argent est toujours chez nous et nous trouverons un autre moyen de vous le rendre.';
 
@@ -6713,9 +6810,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get discoverNearLabel => 'À proximité';
 
   @override
-  String get discoverNearPlaceholder => 'Près d\'un lieu';
-
-  @override
   String get discoverNearMe => 'Près de moi';
 
   @override
@@ -6723,10 +6817,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get discoverNearNoMatch => 'Lieu introuvable.';
-
-  @override
-  String get discoverNearUnavailable =>
-      'Impossible de déterminer où vous êtes. Essayez un lieu à la place.';
 
   @override
   String discoverDistanceAway(String distance) {
@@ -6767,6 +6857,10 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get clubsSearchHint => 'Rechercher par nom ou lieu';
+
+  @override
+  String get clubsAreaSearchLost =>
+      'La recherche par région ne fonctionne pas pour le moment. Voici seulement les clubs dont le nom ou le lieu contient votre saisie.';
 
   @override
   String get clubsSearchMineHint => 'Rechercher dans vos clubs';
@@ -7137,6 +7231,14 @@ class AppLocalizationsFr extends AppLocalizations {
   String get eventNotFound => 'Événement introuvable.';
 
   @override
+  String get eventGone =>
+      'Cet événement a été supprimé ou vous ne pouvez plus le voir. Les informations affichées ici sont peut-être obsolètes et ne peuvent plus être modifiées.';
+
+  @override
+  String get upcomingEventLoadFailed =>
+      'Impossible de charger votre prochain événement.';
+
+  @override
   String get upcomingEventOpenFailed => 'Impossible d\'ouvrir cet événement.';
 
   @override
@@ -7296,6 +7398,14 @@ class AppLocalizationsFr extends AppLocalizations {
   String get eventAttendanceNoShow => 'Absent';
 
   @override
+  String get eventWriteNoAnswer =>
+      'Pas de réponse à temps. L\'opération a peut-être abouti : la page vérifie.';
+
+  @override
+  String get eventPaymentCheckFailed =>
+      'Impossible de vérifier si un de vos paiements a été remboursé.';
+
+  @override
   String get eventAttendanceFailed =>
       'Impossible de mettre à jour la présence. Veuillez réessayer.';
 
@@ -7322,6 +7432,23 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get eventRsvpDeclined => 'Pas dispo';
+
+  @override
+  String get eventGiveUpPlaceTitle => 'Renoncer à votre place ?';
+
+  @override
+  String get eventGiveUpPlaceBody =>
+      'Vous ne participerez plus et votre place sera libérée pour une personne de la liste d\'attente. L\'événement est désormais payant : pour revenir plus tard, il faudra payer une place.';
+
+  @override
+  String get eventGiveUpPlaceConfirm => 'Renoncer à ma place';
+
+  @override
+  String get eventPaidCancelOnWeb =>
+      'Votre place à cet événement est liée à un paiement. Annulez-la sur le web, où un éventuel remboursement est traité.';
+
+  @override
+  String get eventPaidCancelOnWebOpen => 'Ouvrir l\'événement';
 
   @override
   String get eventRaceArmed => 'Armée — en attente du GO';
@@ -7375,7 +7502,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get eventRaceCancelConfirmBody =>
-      'Annuler la course ? Cela interrompt l\'événement pour tous les coureurs et est irréversible.';
+      'Annuler la course ? Cela interrompt l\'événement pour tous les coureurs.';
 
   @override
   String get eventUpdatePosted => 'Mise à jour publiée dans le fil du club.';
@@ -7427,6 +7554,24 @@ class AppLocalizationsFr extends AppLocalizations {
       'Aucun résultat pour le moment. Soumettez votre temps après l\'événement et les autres le verront ici.';
 
   @override
+  String get eventResultsLoadFailed => 'Impossible de charger les résultats.';
+
+  @override
+  String get eventResultsCheckEnded =>
+      'Cette page ne recherche plus de nouveaux résultats. La liste est peut-être obsolète.';
+
+  @override
+  String eventResultsSearchFound(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n coureurs trouvés',
+      one: '$n coureur trouvé',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get eventResultRunner => 'Coureur';
 
   @override
@@ -7469,6 +7614,51 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get liveSpectatorBadgeStale => 'Retardé';
+
+  @override
+  String get liveSpectatorBadgeSignalLost => 'Signal perdu';
+
+  @override
+  String get liveSpectatorBadgeNoPosition => 'Aucune position';
+
+  @override
+  String get liveSpectatorBadgeSharingEnded => 'Partage terminé';
+
+  @override
+  String get liveSpectatorSignalLostTitle => 'Signal perdu';
+
+  @override
+  String liveSpectatorLastPositionAt(String time) {
+    return 'Dernière position : $time';
+  }
+
+  @override
+  String get liveSpectatorSignalLostBody =>
+      'Rien de plus récent n\'est arrivé depuis. Le téléphone est peut-être hors réseau, en pause ou déchargé. Cet écran ne peut pas savoir si la course est toujours en cours ; il se met à jour de lui-même si une nouvelle position arrive.';
+
+  @override
+  String get liveSpectatorNoPositionTitle => 'Aucune position à afficher';
+
+  @override
+  String liveSpectatorSharingSince(String time) {
+    return 'Début du partage : $time';
+  }
+
+  @override
+  String get liveSpectatorNoPositionBody =>
+      'Cet écran n\'a aucune position du téléphone du coureur. Les positions sont supprimées au bout de 48 heures : une plus ancienne a pu disparaître. Cet écran ne peut pas savoir si la course est toujours en cours ; il se met à jour de lui-même si une nouvelle position arrive.';
+
+  @override
+  String get liveSpectatorSharingEndedTitle =>
+      'Le partage en direct est terminé';
+
+  @override
+  String get liveSpectatorSharingEndedBody =>
+      'Le coureur a arrêté le partage, ou la course n\'est plus publique. Cela ne veut pas dire que la course est terminée.';
+
+  @override
+  String get liveSpectatorQuietUnchecked =>
+      'Cet écran n\'a pas pu chercher une position plus récente à l\'instant : il y en a peut-être une. Il continue d\'essayer.';
 
   @override
   String get liveSpectatorBadgeApproximate => 'Approximatif';
@@ -9166,6 +9356,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get coachArchiveTapToView => 'Toucher pour voir';
 
   @override
+  String get coachHistoryLoadFailed =>
+      'Impossible de charger vos conversations passées.';
+
+  @override
   String get coachArchiveActions => 'Actions de la conversation';
 
   @override
@@ -9247,6 +9441,13 @@ class AppLocalizationsFr extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get coachTierLoadFailed => 'Impossible de vérifier si vous avez Pro.';
+
+  @override
+  String get coachUsageLoadFailed =>
+      'Impossible de vérifier combien de messages il vous reste aujourd\'hui.';
 
   @override
   String get coachEmptyPromptPlan =>
@@ -9395,7 +9596,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get coachStreamFailed =>
-      'La réponse du Coach a été interrompue. Renvoyez votre message.';
+      'La réponse du Coach a été interrompue. Votre question est toujours là.';
 
   @override
   String get coachNewConversationFailed =>
@@ -10372,9 +10573,30 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String restoreGoneOnStrava(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count courses ont été supprimées sur Strava, elles n\'ont donc pas été restaurées.',
+      one:
+          '$count course a été supprimée sur Strava, elle n\'a donc pas été restaurée.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String recentlyDeletedMoved(String name) {
     return 'Supprimé : $name. Vous pouvez restaurer cet élément pendant 28 jours.';
   }
+
+  @override
+  String get deleteAfterSignOut =>
+      'Vous avez été déconnecté, rien n\'a donc été supprimé.';
+
+  @override
+  String get accountChangedNotSaved =>
+      'Le compte connecté a changé, ceci n\'a donc pas été enregistré.';
 
   @override
   String recentlyDeletedNotDeleted(String name) {
@@ -11743,11 +11965,6 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String privacyZonesLocationUnavailable(Object error) {
-    return 'Position indisponible : $error';
-  }
-
-  @override
   String get privacyZonesSave => 'Enregistrer';
 
   @override
@@ -12361,6 +12578,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String dashboardPbAgeGrade(String percent) {
     return '$percent indice d\'âge';
   }
+
+  @override
+  String get dashboardAgeGradesLoadFailed =>
+      'Impossible de charger vos indices d\'âge.';
 
   @override
   String get dashboardGoals => 'Objectifs';
@@ -13064,11 +13285,19 @@ class AppLocalizationsFr extends AppLocalizations {
   String get runSegEffortsChecking => 'Vérification des segments…';
 
   @override
+  String get runSegEffortsCheckSlow =>
+      'Cela prend du temps. Rouvrez cette course plus tard pour voir ses temps de segment.';
+
+  @override
   String get runSegEffortsNoRoute =>
       'Les segments sont associés par itinéraire — liez cette course à un itinéraire enregistré pour figurer dans ses classements.';
 
   @override
   String get runSegEffortsEmpty => 'Aucun effort de segment sur cette course.';
+
+  @override
+  String get runSegEffortsUntimed =>
+      'Cette course n\'a pas été chronométrée sur les segments de cet itinéraire.';
 
   @override
   String get workoutReviewTitle => 'Séance';
@@ -13484,6 +13713,20 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get clubFormErrUnreachable =>
       'Impossible de joindre le serveur pour le moment. Vérifiez votre connexion ou connectez-vous, puis réessayez.';
+
+  @override
+  String get clubFormPlaceUnavailable =>
+      'Le lieu n\'a pas pu être recherché sur la carte pour le moment. Vous pouvez quand même créer le club : on le trouvera par son nom ou par le lieu saisi, mais pas en cherchant par région.';
+
+  @override
+  String get clubFormPlaceUnavailableEdit =>
+      'Le lieu n\'a pas pu être recherché sur la carte pour le moment. Vous pouvez quand même enregistrer le club : on le trouvera par son nom ou par le lieu saisi, mais pas en cherchant par région.';
+
+  @override
+  String get clubFormCreateAnyway => 'Créer quand même';
+
+  @override
+  String get clubFormSaveAnyway => 'Enregistrer quand même';
 
   @override
   String get reportReasonSpam => 'Spam';
@@ -14041,6 +14284,10 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get gearWearLogEmpty => 'Aucune observation d\'usure pour l\'instant.';
+
+  @override
+  String get gearWearLogLoadFailed =>
+      'Impossible de charger ce journal d\'usure.';
 
   @override
   String get gearWearLogAddNote => 'Observation';
@@ -15915,6 +16162,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get nutritionTargetsUnset => 'Non renseigné';
 
   @override
+  String get nutritionTargetsUnknown => 'Inconnu';
+
+  @override
   String get nutritionTargetsEmptyTitle => 'Pas encore d\'objectifs';
 
   @override
@@ -16480,7 +16730,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get gymKeptBoth =>
-      'Cette séance a aussi été modifiée sur un autre appareil. Nous avons gardé les séries des deux : vérifiez s\'il y a des doublons.';
+      'Cette séance a aussi été modifiée sur un autre appareil. Nous avons gardé les séries et les notes des deux : vérifiez s\'il y a des doublons, et si le titre et la durée sont corrects.';
 
   @override
   String get gymBroughtBack =>
@@ -17805,6 +18055,18 @@ class AppLocalizationsFr extends AppLocalizations {
   String get challengesCollectionAny => 'Tous les parcs';
 
   @override
+  String get challengesCollectionsUnread =>
+      'Impossible de charger les collections de parcs. Dans un défi créé maintenant, tous les parcs comptent.';
+
+  @override
+  String get challengesCollectionRefused =>
+      'Cette collection de parcs n\'est plus proposée. Choisissez-en une autre ou « Tous les parcs ».';
+
+  @override
+  String get challengesCollectionNamesUnread =>
+      'Impossible de charger les collections de parcs : un défi limité à l\'une d\'elles n\'indique donc pas laquelle.';
+
+  @override
   String challengesParksProgress(int n, int m) {
     String _temp0 = intl.Intl.pluralLogic(
       m,
@@ -17858,6 +18120,18 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get challengesTeamPrivateClub => 'Club privé';
+
+  @override
+  String get fundraiserLoadFailed =>
+      'Impossible de charger cette collecte. Vérifiez votre connexion et réessayez.';
+
+  @override
+  String get fundraiserTotalsFailed =>
+      'Impossible de charger le montant collecté.';
+
+  @override
+  String get fundraiserFeedFailed =>
+      'Impossible de charger la liste des soutiens.';
 
   @override
   String fundraiserRaisedOfGoal(String raised, String goal) {
@@ -18065,6 +18339,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get racesTailorWithAi => 'L\'adapter avec l\'IA';
 
   @override
+  String get racesTailorRunsFailed =>
+      'Impossible de charger vos courses récentes : « L\'adapter avec l\'IA » ne tient pas compte de votre effort récent.';
+
+  @override
   String racePlanDescribeRace(String name, String date) {
     return 'Épreuve : $name le $date.';
   }
@@ -18238,6 +18516,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'Votre club n\'a pas encore d\'itinéraire public. Créez-en un depuis l\'onglet Itinéraires du club, rendez-le public, puis liez-le ici.';
 
   @override
+  String get raceCourseRoutesLoadFailed =>
+      'Impossible de charger les itinéraires.';
+
+  @override
   String get raceCourseLinkSourceLabel => 'Origine du parcours';
 
   @override
@@ -18303,6 +18585,14 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get raceCourseUnlinked => 'Parcours retiré.';
+
+  @override
+  String get raceCourseOwnSuggestionLoadFailed =>
+      'Impossible de vérifier si vous avez déjà suggéré un parcours.';
+
+  @override
+  String get raceCourseQueueLoadFailed =>
+      'Impossible de charger les suggestions de parcours.';
 
   @override
   String get raceCourseReviewHeading => 'Suggestions de parcours';
@@ -20494,6 +20784,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get challengesClubNone => 'Ouvert (tout le monde)';
 
   @override
+  String get challengesClubsUnread =>
+      'Impossible de charger vos clubs. Un défi créé maintenant est ouvert à tout le monde.';
+
+  @override
   String get challengesStartLabel => 'Début';
 
   @override
@@ -20866,6 +21160,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get eventCoursesTitle => 'Parcours';
 
   @override
+  String get eventCoursesLoadFailed =>
+      'Impossible de charger les parcours de cet événement.';
+
+  @override
   String get eventCoursePickTitle => 'Choisissez votre parcours';
 
   @override
@@ -21151,8 +21449,188 @@ class AppLocalizationsFr extends AppLocalizations {
       other: '$count remboursements n\'ont pas pu être lancés',
       one: '$count remboursement n\'a pas pu être lancé',
     );
-    return 'Annulé, mais $_temp0. Réessayez depuis la page de l\'événement sur le web.';
+    return 'Annulé, mais $_temp0. Utilisez « Rembourser maintenant » sur cette page pour réessayer.';
   }
+
+  @override
+  String get eventRefundsTitle => 'Remboursements';
+
+  @override
+  String eventRefundsOwed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count personnes inscrites n\'ont pas encore été remboursées',
+      one: '$count personne inscrite n\'a pas encore été remboursée',
+    );
+    return '$_temp0.';
+  }
+
+  @override
+  String eventRefundsSecond(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count paiements en trop pour des places déjà payées n\'ont pas encore été remboursés',
+      one:
+          '$count paiement en trop pour une place déjà payée n\'a pas encore été remboursé',
+    );
+    return '$_temp0. Vous n\'avez rien à faire.';
+  }
+
+  @override
+  String eventRefundsInFlight(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count remboursements sont en cours',
+      one: '$count remboursement est en cours',
+    );
+    return '$_temp0.';
+  }
+
+  @override
+  String eventRefundsReturned(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count remboursements ont été renvoyés par la banque et doivent',
+      one: '$count remboursement a été renvoyé par la banque et doit',
+    );
+    return '$_temp0 encore être restitués autrement.';
+  }
+
+  @override
+  String eventRefundsDropped(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count personnes inscrites ont',
+      one: '$count personne inscrite a',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'remboursées',
+      one: 'remboursée',
+    );
+    return '$_temp0 payé pour cette date, qui n\'est plus au programme, sans être $_temp1. Remettez la date au programme ou remboursez maintenant.';
+  }
+
+  @override
+  String eventRefundsSettled(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count paiements ont été réglés',
+      one: '$count paiement a été réglé',
+    );
+    return '$_temp0 manuellement. Il n\'y a plus rien à rembourser.';
+  }
+
+  @override
+  String eventRefundsDone(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count remboursements sont terminés',
+      one: '$count remboursement est terminé',
+    );
+    return '$_temp0.';
+  }
+
+  @override
+  String get eventRefundsAuto => 'Nous réessayons toutes les heures.';
+
+  @override
+  String get eventRefundsRetry => 'Rembourser maintenant';
+
+  @override
+  String get eventRefundsRetrying => 'Remboursement…';
+
+  @override
+  String eventRefundsConfirmTitle(int count, String date) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count personnes qui ont payé',
+      one: '$count personne qui a payé',
+    );
+    return 'Rembourser $_temp0 pour le $date ?';
+  }
+
+  @override
+  String get eventRefundsConfirmBody =>
+      'Cette action est irréversible. Si vous voulez que ces personnes gardent leur place, remettez plutôt la date au programme.';
+
+  @override
+  String eventRefundsStarted(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count personnes inscrites sont remboursées',
+      one: '$count personne inscrite est remboursée',
+    );
+    return '$_temp0 intégralement.';
+  }
+
+  @override
+  String eventRefundsReturnedByHand(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count personnes inscrites avaient déjà été remboursées',
+      one: '$count personne inscrite avait déjà été remboursée',
+    );
+    return '$_temp0 par un autre moyen.';
+  }
+
+  @override
+  String eventRefundsIncomplete(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count remboursements n\'ont pas pu être lancés',
+      one: '$count remboursement n\'a pas pu être lancé',
+    );
+    return '$_temp0. Utilisez « Rembourser maintenant » pour réessayer.';
+  }
+
+  @override
+  String get eventRefundsDateBackOn =>
+      'Cette date est de nouveau maintenue : rien n\'a été remboursé.';
+
+  @override
+  String eventRefundsStopped(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count remboursements n\'ont pas été envoyés',
+      one: '$count remboursement n\'a pas été envoyé',
+    );
+    return 'Cette date est de nouveau maintenue : $_temp0.';
+  }
+
+  @override
+  String get eventRefundsEventGone =>
+      'Cet événement a été supprimé ou vous ne pouvez plus le voir. Rien n\'a été remboursé.';
+
+  @override
+  String get eventRefundsUnavailable =>
+      'Les paiements ne sont pas disponibles pour le moment : rien n\'a été remboursé.';
+
+  @override
+  String get eventRefundsNotOrganiser =>
+      'Seuls les organisateurs de ce club peuvent rembourser une date.';
+
+  @override
+  String get eventRefundsFailed =>
+      'Impossible de lancer les remboursements : rien n\'a été remboursé. Veuillez réessayer.';
+
+  @override
+  String get eventRefundsLoadFailed =>
+      'Impossible de vérifier les remboursements de cet événement.';
 
   @override
   String get eventCancelledToast => 'Annulé.';
@@ -21254,6 +21732,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'Aucun plan de séance pour le moment. Créez-en un sur le web.';
 
   @override
+  String get eventFormSessionPlansLoadFailed =>
+      'Impossible de charger vos plans de séance.';
+
+  @override
   String get eventFormCharge => 'Faire payer cet événement';
 
   @override
@@ -21263,6 +21745,10 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get eventFormChargeNeedsPayout =>
       'Configurez les versements sur le web pour faire payer vos événements.';
+
+  @override
+  String get eventFormPayoutLoadFailed =>
+      'Impossible de charger votre compte de versement.';
 
   @override
   String get eventFormPrice => 'Prix';
@@ -21326,6 +21812,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'Ce club n\'a pas encore de modèle de routine. Publiez d\'abord une routine dans le club.';
 
   @override
+  String get eventFormGymRoutinesLoadFailed =>
+      'Impossible de charger les routines de gym de ce club.';
+
+  @override
   String get eventFormGymRoutineFailed =>
       'Événement créé, mais la routine n\'a pas pu être associée. Associez-la depuis la page de l\'événement.';
 
@@ -21337,6 +21827,13 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get clubEventGymRoutineNone => 'Aucune routine associée.';
+
+  @override
+  String get clubEventGymRoutineLoadFailed =>
+      'Impossible de charger la routine du cours.';
+
+  @override
+  String get clubEventAttachedUnnamed => 'Élément actuellement associé';
 
   @override
   String clubEventGymRoutineSets(int count) {
@@ -24338,15 +24835,15 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get locationErrorPermissionDenied =>
-      'l\'autorisation de localisation est désactivée';
+      'La localisation est désactivée pour cette app. Activez-la dans les Réglages.';
 
   @override
   String get locationErrorServicesOff =>
-      'la localisation est désactivée sur cet appareil';
+      'La localisation est désactivée sur cet appareil. Activez-la, puis réessayez.';
 
   @override
   String get locationErrorNoFix =>
-      'pas encore de position, réessayez dans un instant';
+      'Pas encore de position. Réessayez dans un instant.';
 
   @override
   String get routesImportNoTrack =>
@@ -27323,9 +27820,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get collectionsNearUnknown => 'Impossible de déterminer où vous êtes.';
 
   @override
-  String get collectionsNearRetry => 'Réessayer';
-
-  @override
   String collectionsNearEmpty(String radius) {
     return 'Aucun parc avec un parcours dans un rayon de $radius.';
   }
@@ -27343,9 +27837,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get collectionsSavedPlaceUseUnnamed => 'Utiliser mon lieu enregistré';
-
-  @override
-  String get collectionsSavedPlaceUseDevice => 'Utiliser ma position';
 
   @override
   String get collectionsSavedPlaceFromUnnamed => 'Depuis votre lieu enregistré';
@@ -27604,6 +28095,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'Lieu introuvable. Touchez la carte pour placer le repère.';
 
   @override
+  String get groupRunPlaceUnavailable =>
+      'La recherche de lieux ne fonctionne pas pour le moment. Réessayez ou touchez la carte pour placer le repère.';
+
+  @override
   String get groupRunPinHint =>
       'Touchez la carte à l\'endroit du rendez-vous pour placer le repère, puis faites-le glisser pour l\'ajuster.';
 
@@ -27761,6 +28256,10 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get groupRunDeleteFailed => 'Impossible de supprimer la sortie.';
+
+  @override
+  String get groupRunDeleteHasPayments =>
+      'Cette sortie a reçu des paiements, elle ne peut donc pas être supprimée : ses données de paiement sont conservées.';
 
   @override
   String get groupRunSaved => 'Sortie mise à jour.';
@@ -27997,6 +28496,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'Impossible de charger les temps du parcours.';
 
   @override
+  String get eventGoingCheckFailed =>
+      'Impossible de vérifier si vous participez à cette sortie.';
+
+  @override
   String get eventCoursePickerLabel => 'Se court sur un parcours de parc';
 
   @override
@@ -28114,6 +28617,10 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get courseClaimChecking =>
       'Votre temps est en cours de vérification pour le classement. Cela peut prendre quelques minutes.';
+
+  @override
+  String get courseClaimCheckSlow =>
+      'Cela prend du temps. Rouvrez cette course plus tard pour voir si votre temps est au classement.';
 
   @override
   String get courseClaimCheckedAfterUpload =>
@@ -28962,6 +29469,14 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get gymDraftRoutineChangedBody =>
       'Si vous repreniez, ces séries se retrouveraient sous les mauvais exercices. Enregistrez-les telles quelles, puis relancez la routine.';
+
+  @override
+  String get gymDraftRoutineGone =>
+      'La routine de cette séance n\'est plus disponible, vous ne pouvez donc pas la reprendre. Enregistrez la séance telle quelle pour garder vos séries, ou abandonnez-la.';
+
+  @override
+  String get gymDraftRoutineUnread =>
+      'La routine de cette séance n\'est pas sur ce téléphone et n\'a pas pu être vérifiée, vous ne pouvez donc pas encore la reprendre. Tirez vers le bas pour réessayer, ou enregistrez la séance telle quelle pour garder vos séries.';
 
   @override
   String get connectedAppsCanRunNotes =>

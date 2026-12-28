@@ -1,9 +1,10 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { audienceSharingEnabled, createManualRun, fetchRoutes } from '#lib/core/data.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
+	import { audienceSharingEnabled, createManualRun, fetchRoutesWithError } from '#lib/core/data.ts';
 	import { loadSettings, effective } from '#lib/settings/settings.ts';
 	import { audienceOf, privacyDefaultToAudience } from '#lib/social/run_visibility.ts';
-	import { supabase } from '#lib/core/supabase.ts';
+	import { sessionUserId } from '#lib/core/session.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import { getUnit } from '#lib/format/units.svelte.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
@@ -52,12 +53,14 @@
 	let durationH = $state('');
 	let durationMin = $state('30');
 	let durationSec = $state('');
-	let distance = $state(5);
+	const DEFAULT_DISTANCE = 5;
+	let distance = $state(DEFAULT_DISTANCE);
 	let activityType = $state<ActivityType>('run');
 	let notes = $state('');
 	let routeId = $state('');
 	let routes = $state<RouteListItem[]>([]);
 	let routesLoaded = $state(false);
+	let routesFailed = $state(false);
 	let submitting = $state(false);
 	// Seeded from the user's privacy_default on mount so the control reflects
 	// their standing preference; a per-run change overrides it for this run.
@@ -95,10 +98,9 @@
 			unit = getUnit();
 		});
 		try {
-			// getUser() (awaited) is reliable on first paint; the reactive
+			// The session is reliable on first paint; the reactive
 			// auth store may not be hydrated yet when onMount fires.
-			const { data: authData } = await supabase.auth.getUser();
-			const userId = authData.user?.id;
+			const userId = await sessionUserId();
 			if (userId) {
 				const [settings, sharingOn] = await Promise.all([
 					loadSettings(userId),
@@ -118,23 +120,25 @@
 				if (!touched) audience = 'private';
 			});
 		}
-		try {
-			routes = await fetchRoutes();
-		} catch (_) {
-			routes = [];
-		}
+		await loadRoutes();
+	});
+
+	async function loadRoutes() {
+		const read = await fetchRoutesWithError().catch((error: unknown) => ({ routes: [], error }));
+		routesFailed = !!read.error;
+		routes = read.routes;
 		routesLoaded = true;
 		const built = initialRouteId ? routes.find((r) => r.id === initialRouteId) : undefined;
-		if (built) {
-			dirty.seed(() => {
-				routeId = built.id;
-				if (built.distance_m > 0) {
-					const perUnitMetres = unit === 'mi' ? METRES_PER_MILE : 1000;
-					distance = Math.round((built.distance_m / perUnitMetres) * 100) / 100;
-				}
-			});
-		}
-	});
+		if (!built || routeId) return;
+		dirty.seed(() => {
+			routeId = built.id;
+			// A Retry can land after the runner typed their own distance.
+			if (built.distance_m > 0 && distance === DEFAULT_DISTANCE) {
+				const perUnitMetres = unit === 'mi' ? METRES_PER_MILE : 1000;
+				distance = Math.round((built.distance_m / perUnitMetres) * 100) / 100;
+			}
+		});
+	}
 
 	function durationErrorCopy(error: ManualDurationError): string {
 		switch (error) {
@@ -322,7 +326,14 @@
 			</select>
 		</label>
 		<span class="field-hint" id="run-route-hint">
-			{#if routesLoaded && routes.length === 0}
+			{#if routesFailed}
+				<span role="alert" data-testid="run-editor-routes-error">{m('routesPage.loadError')}</span>
+				<button
+					type="button"
+					class="btn btn-outline btn-sm"
+					onclick={handsFocus(loadRoutes, ['#run-route-hint button', '[aria-describedby="run-route-hint"]'])}
+				>{m('routesPage.retry')}</button>
+			{:else if routesLoaded && routes.length === 0}
 				{m('runEditor.noSavedRoutes')}
 				<a href={newRouteHref('/runs/new')} data-testid="run-editor-build-route"
 					>{m('runEditor.buildRoute')}</a
@@ -393,7 +404,7 @@
 				{m('runEditor.cancel')}
 			</button>
 		{/if}
-		<button type="submit" class="btn btn-primary" disabled={submitting}>
+		<button type="submit" class="btn btn-primary" aria-disabled={submitting}>
 			{submitting ? m('runEditor.saving') : m('runEditor.saveRun')}
 		</button>
 	</div>

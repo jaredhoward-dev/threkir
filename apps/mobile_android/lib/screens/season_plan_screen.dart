@@ -6,7 +6,9 @@ import 'package:ui_kit/ui_kit.dart'
 
 import '../auth_error.dart';
 import '../backend_timeout.dart';
+import '../char_limit.dart';
 import '../goal_time.dart';
+import '../imported_run_id.dart' show ImportAccountChanged;
 import '../l10n/date_format.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../l10n/list_format.dart';
@@ -21,6 +23,7 @@ import '../training.dart';
 import '../training_service.dart';
 import '../typed_decimal.dart';
 import '../widgets/ai_disclosure_notice.dart';
+import '../widgets/char_limit_counter.dart';
 import '../widgets/confirm_discard.dart';
 import '../widgets/plan_overlap_dialog.dart';
 import 'plan_detail_screen.dart';
@@ -105,6 +108,10 @@ class _SeasonPlanScreenState extends State<SeasonPlanScreen> {
   SeasonBuildResult? _built;
   String? _builtFor;
 
+  /// Who the plans are for. The screen outlives a sign-out, and each create
+  /// goes to whoever is signed in when it is sent.
+  late final String? _openedBy;
+
   bool _creating = false;
   final List<({int index, String id})> _created = [];
   int? _failedIndex;
@@ -124,6 +131,7 @@ class _SeasonPlanScreenState extends State<SeasonPlanScreen> {
   @override
   void initState() {
     super.initState();
+    _openedBy = widget.apiClient?.userId;
     _loadAiAvailability();
     widget.training
         .fetchPlanCalibration()
@@ -175,9 +183,7 @@ class _SeasonPlanScreenState extends State<SeasonPlanScreen> {
     final goal = race.goalTimeSec;
     return _RaceRow(
       key: _nextKey++,
-      name: race.name.length > kSeasonRaceNameMax
-          ? race.name.substring(0, kSeasonRaceNameMax)
-          : race.name,
+      name: clampChars(race.name, kSeasonRaceNameMax),
       distance: formatDistanceInput(km),
       goal: goal == null ? '' : formatRaceGoalTimeS(goal),
       date: race.date,
@@ -209,6 +215,7 @@ class _SeasonPlanScreenState extends State<SeasonPlanScreen> {
   }
 
   Future<void> _findRaces() async {
+    if (refuseTooLong(context, [_describeCtrl])) return;
     final text = _describeCtrl.text.trim();
     if (text.isEmpty || _aiBusy) return;
     setState(() {
@@ -399,6 +406,9 @@ class _SeasonPlanScreenState extends State<SeasonPlanScreen> {
         if (!mounted) return;
         final d = drafts[i];
         try {
+          if (_openedBy != null && widget.apiClient?.userId != _openedBy) {
+            throw const ImportAccountChanged();
+          }
           final plan = await widget.training
               .createPlan(
                 name: d.name,
@@ -675,7 +685,8 @@ class _SeasonPlanScreenState extends State<SeasonPlanScreen> {
             controller: _describeCtrl,
             minLines: 2,
             maxLines: 5,
-            maxLength: _kSeasonDescriptionMaxChars,
+            buildCounter: charLimitCounter(
+                _describeCtrl, _kSeasonDescriptionMaxChars),
             enabled: !_aiBusy,
             decoration: InputDecoration(
               labelText: l10n.seasonPlanDescribeTitle,
@@ -792,7 +803,7 @@ class _SeasonPlanScreenState extends State<SeasonPlanScreen> {
           TextField(
             key: Key('season-name-$i'),
             controller: row.name,
-            maxLength: kSeasonRaceNameMax,
+            buildCounter: charLimitCounter(row.name, kSeasonRaceNameMax),
             decoration: InputDecoration(labelText: l10n.seasonPlanRaceName),
             onChanged: (_) => _changed(),
           ),

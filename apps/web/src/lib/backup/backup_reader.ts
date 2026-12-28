@@ -270,12 +270,17 @@ function joinGymSets(workouts: JsonObject[], sets: JsonObject[]): ArchivedGymWor
 		else byWorkout.set(set.workout_id, [set]);
 	}
 	return workouts.filter(isPlainObject).map((entry) => {
-		const row = storedRow(entry);
+		const { sets: _nested, ...row } = storedRow(entry);
 		const own = Array.isArray(entry.sets)
 			? (entry.sets as unknown[]).filter(isPlainObject).map((x) => x as JsonObject)
 			: (byWorkout.get(row.id) ?? []);
-		return { row, sets: own };
+		// `gym_sets.json` is in id order, and a refill numbers the sets as given.
+		return { row, sets: [...own].sort((a, b) => setIndex(a) - setIndex(b)) };
 	});
+}
+
+function setIndex(set: JsonObject): number {
+	return typeof set.set_index === 'number' ? set.set_index : 0;
 }
 
 function isPlainObject(v: unknown): v is Record<string, unknown> {

@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart' show AppSpace, FieldColumn, ListCard;
 
+import '../backend_timeout.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../race_service.dart';
 import '../undo_queue.dart';
+import 'char_limit_counter.dart';
+import 'error_state.dart';
 import 'top_banner.dart';
 import 'undo_bar.dart';
 
@@ -22,13 +25,25 @@ class CourseAlertsSection extends StatefulWidget {
   /// club. Null hides the form.
   final String? clubId;
 
-  const CourseAlertsSection({
+  /// The runner's verified clubs as the page read them. The page says when it
+  /// could not (decisions § 3472). Null: this section reads them itself.
+  final List<OrganiserClub>? organiserClubs;
+
+  const CourseAlertsSection.race({
     super.key,
     required this.service,
-    this.listingId,
-    this.routeId,
-    this.clubId,
-  }) : assert((listingId == null) != (routeId == null));
+    required String this.listingId,
+    required this.clubId,
+    required List<OrganiserClub> this.organiserClubs,
+  }) : routeId = null;
+
+  const CourseAlertsSection.route({
+    super.key,
+    required this.service,
+    required String this.routeId,
+    required this.clubId,
+  })  : listingId = null,
+        organiserClubs = null;
 
   @override
   State<CourseAlertsSection> createState() => _CourseAlertsSectionState();
@@ -55,7 +70,8 @@ class _CourseAlertsSectionState extends State<CourseAlertsSection> {
 
   List<CourseAlertView> _alerts = const [];
   bool _loadFailed = false;
-  bool _canPost = false;
+  List<OrganiserClub>? _ownClubs;
+  bool _clubsFailed = false;
   bool _busy = false;
   String _kind = 'notice';
   final _message = TextEditingController();
@@ -64,8 +80,11 @@ class _CourseAlertsSectionState extends State<CourseAlertsSection> {
   void initState() {
     super.initState();
     _load();
-    _loadAccess();
+    _loadClubs();
   }
+
+  bool get _canPost => (widget.organiserClubs ?? _ownClubs ?? const [])
+      .any((c) => c.id == widget.clubId);
 
   @override
   void dispose() {
@@ -90,22 +109,35 @@ class _CourseAlertsSectionState extends State<CourseAlertsSection> {
     }
   }
 
-  // Auxiliary: a failed membership read hides the form, never the screen.
-  Future<void> _loadAccess() async {
-    final club = widget.clubId;
-    if (club == null || !widget.service.isSignedIn) return;
+  // Whether the runner may post is not known after a failure, so the line says
+  // only that their clubs could not be loaded (decisions § 3472).
+  Future<void> _loadClubs() async {
+    if (widget.organiserClubs != null ||
+        widget.clubId == null ||
+        !widget.service.isSignedIn) {
+      return;
+    }
+    if (_clubsFailed) setState(() => _clubsFailed = false);
     try {
-      final mine = await widget.service.fetchMyOrganiserClubs();
-      if (mounted) setState(() => _canPost = mine.any((c) => c.id == club));
+      final mine = await widget.service
+          .fetchMyOrganiserClubs()
+          .timeout(kBackendLoadTimeout);
+      if (mounted) setState(() => _ownClubs = mine);
     } catch (e) {
       debugPrint('CourseAlertsSection: club read failed: $e');
+      if (mounted) setState(() => _clubsFailed = true);
     }
+  }
+
+  void _retryAlerts() {
+    _load();
+    if (_clubsFailed) _loadClubs();
   }
 
   Future<void> _post() async {
     final l = AppLocalizations.of(context);
     final text = _message.text.trim();
-    if (text.isEmpty || text.length > _messageMax || _busy) return;
+    if (text.isEmpty || refuseTooLong(context, [_message]) || _busy) return;
     setState(() => _busy = true);
     try {
       await widget.service.postCourseAlert(
@@ -154,7 +186,7 @@ class _CourseAlertsSectionState extends State<CourseAlertsSection> {
 
   @override
   Widget build(BuildContext context) {
-    if (_alerts.isEmpty && !_canPost && !_loadFailed) {
+    if (_alerts.isEmpty && !_canPost && !_loadFailed && !_clubsFailed) {
       return const SizedBox.shrink();
     }
     final l = AppLocalizations.of(context);
@@ -175,10 +207,11 @@ class _CourseAlertsSectionState extends State<CourseAlertsSection> {
               key: const Key('course-alerts-error'),
               children: [
                 Expanded(child: Text(l.courseAlertsLoadFailed)),
-                TextButton(onPressed: _load, child: Text(l.courseAlertsRetry)),
+                TextButton(
+                    onPressed: _retryAlerts, child: Text(l.courseAlertsRetry)),
               ],
             ),
-          if (_alerts.isEmpty && !_loadFailed)
+          if (_alerts.isEmpty && !_loadFailed && _canPost)
             Text(
               l.courseAlertsEmpty,
               key: const Key('course-alerts-empty'),
@@ -205,6 +238,12 @@ class _CourseAlertsSectionState extends State<CourseAlertsSection> {
                     )
                   : null,
             ),
+          if (_clubsFailed && !_loadFailed)
+            AppErrorState.inline(
+              key: const Key('course-alerts-clubs-error'),
+              message: l.routeDetailClubsLoadFailed,
+              onRetry: _loadClubs,
+            ),
           if (_canPost) ...[
             const SizedBox(height: 8),
             FieldColumn(children: [
@@ -227,7 +266,7 @@ class _CourseAlertsSectionState extends State<CourseAlertsSection> {
               TextField(
                 key: const Key('course-alert-message'),
                 controller: _message,
-                maxLength: _messageMax,
+                buildCounter: charLimitCounter(_message, _messageMax),
                 minLines: 2,
                 maxLines: 5,
                 decoration: InputDecoration(labelText: l.courseAlertsMessageLabel),

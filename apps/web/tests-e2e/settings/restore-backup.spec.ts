@@ -414,8 +414,8 @@ test.describe('/settings/account — restore-from-backup propagation', () => {
 
 	test('a run in Recently deleted is left there, and the result says so',
 		async ({ page }) => {
-			const row = (id: string, title: string) =>
-				runRow({ id, started_at: '2026-04-04T08:00:00.000Z', duration_s: 1500, distance_m: 5000, title });
+			const row = (id: string, title: string, day = '04') =>
+				runRow({ id, started_at: `2026-04-${day}T08:00:00.000Z`, duration_s: 1500, distance_m: 5000, title });
 			const { error: insertError } = await getAdminClient()
 				.from('runs')
 				.insert({ ...row(RESTORE_ID_1, 'E2E deleted run'), user_id: USER_A.id });
@@ -433,7 +433,7 @@ test.describe('/settings/account — restore-from-backup propagation', () => {
 				mimeType: 'application/zip',
 				buffer: await buildBackupZip([
 					row(RESTORE_ID_1, 'E2E deleted run'),
-					row(RESTORE_ID_2, 'E2E other run')
+					row(RESTORE_ID_2, 'E2E other run', '05')
 				])
 			});
 			const dialog = page.locator('.modal', { hasText: /Restore from backup/i });

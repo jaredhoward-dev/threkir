@@ -14,6 +14,7 @@ import '../lib/gym_compose_draft.dart';
 import '../lib/offline_store_wipe.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/local_gym_store.dart';
+import '../lib/offline_sync_store.dart' show AccountMark;
 import '../lib/widgets/gym_compose_sheet.dart';
 import 'exercise_demo_gate_on.dart';
 import 'pump_until.dart';
@@ -105,6 +106,7 @@ ExerciseRow _row(String id, String name, String nameKey) => ExerciseRow(
 class _ThrowingGymStore extends LocalGymStore {
   @override
   Future<StoredGymWorkout> createLocal({
+    required AccountMark mark,
     String? id,
     String? title,
     required DateTime startedAt,
@@ -233,6 +235,34 @@ void main() {
       await _settleUntil(tester, f.persisted,
           describe: "the composer's write to land on disk and notify");
       expect(f.store.workouts, hasLength(1));
+    } finally {
+      f.dir.deleteSync(recursive: true);
+    }
+  });
+
+  testWidgets('a title or exercise name past the limit is refused and kept',
+      (tester) async {
+    final f = await _store('too_long_');
+    try {
+      await tester.pumpWidget(_opener(f.store));
+      await tester.tap(find.text('open'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      final long = 'a' * 121;
+      for (final (title, exercise) in [(long, 'Squat'), ('Legs', long)]) {
+        await tester.enterText(find.byType(TextField).at(0), title);
+        await tester.enterText(find.byType(TextField).at(1), exercise);
+        await tester.pump();
+        await tester.tap(find.text('Save workout'));
+        await tester.pump();
+        await tester.pump();
+        expect(find.text('Too long: 121/120. Shorten the text to continue.'),
+            findsOneWidget);
+        expect(f.store.workouts, isEmpty);
+        expect(find.text(long, skipOffstage: false), findsOneWidget);
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pump(const Duration(seconds: 1));
+      }
     } finally {
       f.dir.deleteSync(recursive: true);
     }
@@ -1541,6 +1571,7 @@ void main() {
         late final StoredGymWorkout stored;
         await tester.runAsync(() async {
           stored = await f.store.createLocal(
+            mark: f.store.accountMark(),
             title: 'Leg day',
             startedAt: DateTime.utc(2026, 9, 17),
             sets: [

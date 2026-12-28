@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { charLimit, refuseTooLong } from '#lib/util/char_limit.svelte.ts';
 	import { handsFocus, handsFocusOnLeave } from '#lib/util/focus_handoff.ts';
 	import { activeFormatLocale } from '#lib/format/time.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
@@ -30,7 +31,7 @@
 		parseDmThreadRouteId
 	} from '#lib/social/dm_thread.ts';
 	import { dmMarkReadThrough, seenReceipt } from '#lib/social/dm_read_receipt.ts';
-	import { canEditDm } from '#lib/social/dm_edit.ts';
+	import { canEditDm, DM_BODY_MAX } from '#lib/social/dm_edit.ts';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 	import ReportDialog from '#lib/components/ReportDialog.svelte';
 	import {
@@ -125,7 +126,9 @@
 	// runs at once. `user_blocks` is owner-read, so this knows only the
 	// viewer's own block — a partner who blocked the viewer still reads as the
 	// composer's send refusal, the one sentence § 1916 keeps for both gates.
-	let blockedByMe = $state(false);
+	// Null until it has been read.
+	let blockedByMe = $state<boolean | null>(null);
+	let blockCheckFailed = $state(false);
 	let blockBusy = $state(false);
 	let showBlockConfirm = $state(false);
 	const partnerName = $derived(activeThread?.partnerName ?? tr('messages.runnerFallback'));
@@ -374,14 +377,15 @@
 
 	$effect(() => {
 		const partner = activePartnerId;
-		blockedByMe = false;
+		blockedByMe = null;
+		blockCheckFailed = false;
 		showBlockConfirm = false;
 		if (!partner || !auth.user) return;
 		void loadBlockState(partner);
 	});
 
-	// The block check must never gate the conversation, so a failure leaves
-	// the composer up: the server still refuses a blocked send (the INSERT
+	// The block check must never gate the conversation, so a failure is told
+	// above the composer and leaves it up: the server still refuses a blocked send (the INSERT
 	// policy's is_blocked_either_way), and the composer shows that refusal.
 	// Bumped by a completed block or unblock, so a state read that started
 	// before it cannot undo what the viewer just did.
@@ -421,9 +425,12 @@
 		const versionAtStart = blockVersion;
 		try {
 			const blocked = await isBlockedByViewer(partner);
-			if (partner === activePartnerId && versionAtStart === blockVersion) blockedByMe = blocked;
+			if (partner !== activePartnerId || versionAtStart !== blockVersion) return;
+			blockedByMe = blocked;
+			blockCheckFailed = false;
 		} catch (e) {
 			console.warn('message thread block check failed', e);
+			if (partner === activePartnerId && versionAtStart === blockVersion) blockCheckFailed = true;
 		}
 	}
 
@@ -479,7 +486,10 @@
 		try {
 			await blockUser(partner);
 			blockVersion++;
-			if (partner === activePartnerId) blockedByMe = true;
+			if (partner === activePartnerId) {
+				blockedByMe = true;
+				blockCheckFailed = false;
+			}
 			showToast(tr('profile.blockedToast', { name }), 'success');
 		} catch (e) {
 			showToast(tr('profile.blockError', { error: errorCopy(e, tr, 'profile.blockError') }), 'error');
@@ -633,6 +643,7 @@
 	}
 
 	async function send() {
+		if (refuseTooLong([draft, DM_BODY_MAX])) return;
 		const id = activeId;
 		const partnerId = activePartnerId;
 		const photo = photoDraft?.thread === id ? photoDraft : null;
@@ -698,6 +709,7 @@
 	}
 
 	async function saveEdit() {
+		if (refuseTooLong([editDraft, DM_BODY_MAX])) return;
 		const targetId = editingId;
 		const id = activeId;
 		if (!targetId || !id || editBusy || !editDraft.trim()) return;
@@ -814,7 +826,7 @@
 				type="button"
 				class="btn btn-secondary btn-sm head-action"
 				data-testid="dm-block-toggle"
-				aria-pressed={blockedByMe}
+				aria-pressed={blockedByMe ?? undefined}
 				aria-disabled={blockBusy}
 				onclick={() => {
 					if (blockBusy) return;
@@ -880,7 +892,7 @@
 								onkeydown={onEditKeydown}
 								aria-label={tr('messages.editLabel')}
 								rows="2"
-								maxlength="4000"
+								{@attach charLimit(DM_BODY_MAX, () => editDraft)}
 								data-testid="dm-edit-input"
 							></textarea>
 							{#if editError}<p class="edit-error" role="alert" data-testid="dm-edit-error">{editError}</p>{/if}
@@ -963,6 +975,23 @@
 			{/each}
 		{/if}
 	</div>
+	{#if blockCheckFailed && activePartnerId && !deleted}
+		<p class="muted closed" role="status" data-testid="dm-block-unknown">
+			{tr('profile.blockCheckFailed')}
+			<button
+				type="button"
+				class="btn btn-secondary btn-sm"
+				onclick={handsFocus(() => activePartnerId && loadBlockState(activePartnerId), [
+					'[data-testid="dm-block-unknown"] button',
+					'.composer textarea',
+					'[data-testid="dm-blocked-notice"] button',
+					'[data-testid="dm-block-toggle"]'
+				])}
+			>
+				{tr('messages.retry')}
+			</button>
+		</p>
+	{/if}
 	{#if actionError}<p class="send-error" role="alert">{actionError}</p>{/if}
 	{#if sendError}<p class="send-error" role="alert">{sendError}</p>{/if}
 	{#if deleted}
@@ -1068,7 +1097,7 @@
 				onkeydown={onKeydown}
 				placeholder={tr('messages.composerPlaceholder')}
 				rows="1"
-				maxlength="4000"
+				{@attach charLimit(DM_BODY_MAX, () => draft)}
 			></textarea>
 			<button
 				class="btn btn-primary"

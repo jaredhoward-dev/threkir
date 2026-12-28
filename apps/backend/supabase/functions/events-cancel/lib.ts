@@ -67,6 +67,9 @@ export type CancelAction =
   /// window): nothing to do — the buyer keeps the seat (we don't free a seat
   /// without refunding their money), the caller reports policy_no_refund.
   | 'policy_no_refund'
+  /// A charged order that does not say which policy it was sold under: nobody
+  /// here can tell what is owed, so the host decides (decisions § 3504).
+  | 'policy_unknown'
   /// Terminal / not-cancelable (already refunded, canceled, failed): no-op.
   | 'noop';
 
@@ -97,6 +100,27 @@ export function cancelAction(
     return refundEligible ? 'refund' : 'policy_no_refund';
   }
   return 'noop';
+}
+
+const REFUND_POLICIES: readonly string[] = [
+  'full_until_start',
+  'full_until_24h',
+  'no_refund',
+] satisfies RefundPolicy[];
+
+/// What a buyer's own cancel does, by the policy kept on their order. The
+/// event's current pricing is not asked: a host who changes or removes it does
+/// not change what somebody who has paid is owed.
+export function selfCancelAction(
+  order: { status: string; refund_policy: string | null },
+  nowMs: number,
+  instanceStartIso: string,
+): CancelAction {
+  const known = order.refund_policy !== null && REFUND_POLICIES.includes(order.refund_policy);
+  const eligible = known &&
+    resolveRefundEligibility(order.refund_policy as RefundPolicy, nowMs, instanceStartIso).eligible;
+  const action = cancelAction(order.status, eligible);
+  return action === 'policy_no_refund' && !known ? 'policy_unknown' : action;
 }
 
 /// Shape the `stripe.refunds.create` params for a DESTINATION-charge refund.
@@ -159,14 +183,15 @@ export function unrecordedPaymentRefundKey(orderId: string, paymentIntent: strin
 /// absent); `occurrence` is an organiser calling off one occurrence (a one-off
 /// event is its own single occurrence), which refunds every registrant of it;
 /// `series` is an organiser ending a recurring event, which calls off every
-/// remaining occurrence anyone signed up for and refunds them all. Anything
-/// else is refused rather than guessed: a typo must not quietly turn a host's
-/// "refund everyone" into a self-cancel of an order they do not have.
-export type CancelScope = 'self' | 'occurrence' | 'series';
+/// remaining occurrence anyone signed up for and refunds them all; `refund` is an
+/// organiser giving back what is owed for a date already off, without touching the
+/// date. Anything else is refused rather than guessed: a typo must not quietly
+/// turn a host's "refund everyone" into a self-cancel of an order they do not have.
+export type CancelScope = 'self' | 'occurrence' | 'series' | 'refund';
 
 export function parseCancelScope(raw: unknown): CancelScope | null {
   if (raw === undefined || raw === null) return 'self';
-  if (raw === 'self' || raw === 'occurrence' || raw === 'series') return raw;
+  if (raw === 'self' || raw === 'occurrence' || raw === 'series' || raw === 'refund') return raw;
   return null;
 }
 
@@ -270,8 +295,15 @@ export interface OrderRefundResult {
   /// Machine reason for a `failed` outcome (`missing_payment_intent`,
   /// `stripe_refund_failed`, `other_environment`, `stamp_failed`,
   /// `owed_mark_failed`, `order_gone`, `order_not_charged`,
-  /// `settlement_read_failed`, `settled_by_hand`). Absent otherwise.
+  /// `settlement_read_failed`, `settled_by_hand`, `date_still_on`,
+  /// `date_read_failed`, `unmatched_read_failed`). Absent otherwise.
   code?: string;
+  /// The payment of a buyer who has erased their account: counted for the host,
+  /// never named (decisions § 3477).
+  retained?: true;
+  /// An `already_refunded` payment whose money a person returned outside Stripe,
+  /// so nothing is on its way (decisions § 3491).
+  byHand?: true;
 }
 
 export interface OccurrenceRefundSummary {
@@ -279,9 +311,16 @@ export interface OccurrenceRefundSummary {
   outcome: 'complete' | 'incomplete';
   initiated: number;
   already_refunded: number;
+  /// Paid back another way before this call. Not part of `already_refunded`: a
+  /// phone that does not know the field says nothing about them, which is true,
+  /// where counting them there said they are being refunded now.
+  returned_by_hand: number;
   released: number;
   failed: number;
   failed_order_ids: string[];
+  /// Present when the date was put back part-way: the `failed` ones were left
+  /// alone and are not owed.
+  date_back_on?: true;
 }
 
 /// Fold the per-order results into what the host is told. One `failed` makes
@@ -294,13 +333,15 @@ export function summarizeOccurrenceRefunds(
     outcome: 'complete',
     initiated: 0,
     already_refunded: 0,
+    returned_by_hand: 0,
     released: 0,
     failed: 0,
     failed_order_ids: [],
   };
   for (const r of results) {
-    summary[r.outcome] += 1;
-    if (r.outcome === 'failed') summary.failed_order_ids.push(r.orderId);
+    summary[r.byHand && r.outcome === 'already_refunded' ? 'returned_by_hand' : r.outcome] += 1;
+    if (r.outcome === 'failed' && !r.retained) summary.failed_order_ids.push(r.orderId);
+    if (r.code === 'date_still_on') summary.date_back_on = true;
   }
   if (summary.failed > 0) summary.outcome = 'incomplete';
   return summary;

@@ -166,6 +166,9 @@ export type Route = Omit<RouteRow, 'waypoints' | 'surface' | 'shadow_hidden'> & 
 	/// line could not be fetched. `waypoints` is then `[]` because the read
 	/// failed closed, not because the route has no line.
 	line_unavailable?: boolean;
+	/// Client-only, never a column: the viewer's sign-in could not be refreshed,
+	/// so this is the visitor's copy whoever they are, their own route included.
+	viewer_unread?: boolean;
 };
 
 export type Integration = Omit<IntegrationRow, 'provider'> & {
@@ -473,7 +476,8 @@ export type OrderStatus =
 	| 'refund_failed'
 	| 'failed'
 	| 'canceled';
-// event_pricing.refund_policy — buyer self-cancel terms (honoured in P2).
+// event_pricing.refund_policy — buyer self-cancel terms (honoured in P2), and
+// event_orders.refund_policy, the one an order was sold under (decisions § 3504).
 export type RefundPolicy = 'full_until_start' | 'full_until_24h' | 'no_refund';
 // event_pricing.modality — in_person only in P1; 'virtual' is a digital good
 // that re-opens the app-store IAP rule (reserved for P4).
@@ -743,6 +747,7 @@ export type NotificationKind =
 	| 'strava_run_removed'
 	| 'refund_failed'
 	| 'payment_returned'
+	| 'safety_contact_gone'
 	| 'event_waitlist_slot'
 	| 'follow_request'
 	| 'reaction'
@@ -843,7 +848,10 @@ export type EventPricing = Omit<EventPricingRow, 'modality' | 'refund_policy'> &
 	modality: EventModality;
 	refund_policy: RefundPolicy;
 };
-export type EventOrder = Omit<EventOrderRow, 'status'> & { status: OrderStatus };
+export type EventOrder = Omit<EventOrderRow, 'status' | 'refund_policy'> & {
+	status: OrderStatus;
+	refund_policy: RefundPolicy | null;
+};
 export type InstructorPayoutAccount = InstructorPayoutAccountRow;
 
 // Charity fundraising (fundraising.md). A fundraiser is polymorphic over
@@ -905,7 +913,8 @@ export type EventWithMeta = Event & {
 	 * names none or the reader cannot see it. Absent on a row no event read
 	 * produced (a just-saved event, until the page reloads it). */
 	park_course?: EventParkCourse | null;
-	attendee_count: number;
+	/** Null when the count could not be read (decisions § 3534). */
+	attendee_count: number | null;
 	viewer_rsvp: RsvpStatus | null;
 	/** False when the viewer's RSVPs could not be read, so a null `viewer_rsvp`
 	 * is not "has not answered" (decisions § 3416). */
@@ -925,7 +934,8 @@ export type EventWithMeta = Event & {
 export type ClubPostWithAuthor = ClubPost & {
 	author_display_name: string | null;
 	author_avatar_url: string | null;
-	reply_count: number;
+	/** Null when the replies could not be counted (decisions § 3534). */
+	reply_count: number | null;
 };
 
 // ─────────────────────── Training plans ───────────────────────

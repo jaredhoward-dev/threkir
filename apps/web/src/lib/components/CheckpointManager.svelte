@@ -1,9 +1,13 @@
 <script lang="ts">
+	import { charLimit } from '#lib/util/char_limit.svelte.ts';
+	import { tick } from 'svelte';
 	import Modal from './Modal.svelte';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import ConfirmDialog from './ConfirmDialog.svelte';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
+	import { focusWasDropped } from '#lib/util/focus_handoff.ts';
+	import { refuseHeldEnter } from '#lib/util/held_enter.ts';
 	import { getUnit } from '#lib/format/units.svelte.ts';
 	import {
 		fetchEventCheckpoints,
@@ -12,12 +16,14 @@
 		deleteEventCheckpoint,
 		type EventCheckpoint
 	} from '#lib/core/data.ts';
-	import { swapCheckpointOrdinals } from '#lib/runs/checkpoint_reorder.ts';
+	import { buttonAfterMove, swapCheckpointOrdinals } from '#lib/runs/checkpoint_reorder.ts';
 
 	interface Props {
 		eventId: string;
+		/** The event can no longer be written to: the controls stay, marked off. */
+		held?: boolean;
 	}
-	let { eventId }: Props = $props();
+	let { eventId, held = false }: Props = $props();
 
 	let checkpoints = $state<EventCheckpoint[]>([]);
 	let loading = $state(true);
@@ -36,15 +42,17 @@
 
 	const unitLabel = $derived(getUnit() === 'mi' ? 'mi' : 'km');
 
-	async function load() {
-		loading = true;
+	async function read() {
 		try {
 			checkpoints = await fetchEventCheckpoints(eventId);
 		} catch (e) {
 			showToast(errorCopy(e, m, 'checkpoint.loadFailed', 'checkpoint.loadFailed'), 'error');
-		} finally {
-			loading = false;
 		}
+	}
+	async function load() {
+		loading = true;
+		await read();
+		loading = false;
 	}
 	$effect(() => {
 		void load();
@@ -150,20 +158,30 @@
 		}
 	}
 
-	async function move(index: number, dir: -1 | 1) {
+	let list = $state<HTMLElement | null>(null);
+
+	/// At either end focus goes to the other button, so its buttons refuse a held
+	/// Enter, which would press straight back.
+	async function move(index: number, dir: -1 | 1, button: HTMLElement) {
 		const other = index + dir;
-		if (busy || other < 0 || other >= checkpoints.length) return;
+		if (held || busy || other < 0 || other >= checkpoints.length) return;
 		busy = true;
+		const { id } = checkpoints[index];
 		try {
 			await swapCheckpointOrdinals(checkpoints, index, dir, {
 				update: updateEventCheckpoint,
-				reload: load
+				reload: read
 			});
 		} catch (e) {
 			showToast(errorCopy(e, m, 'checkpoint.saveFailed', 'checkpoint.saveFailed'), 'error');
 		} finally {
 			busy = false;
 		}
+		await tick();
+		if (document.activeElement !== button && !focusWasDropped(null, document)) return;
+		const next = buttonAfterMove(checkpoints, id, dir);
+		const target = next && list?.children[next.row]?.querySelector<HTMLElement>(`[data-move="${next.dir}"]`);
+		target?.focus();
 	}
 </script>
 
@@ -173,7 +191,7 @@
 			<h3>{m('checkpoint.sectionTitle')}</h3>
 			<p class="sub">{m('checkpoint.sectionSub')}</p>
 		</div>
-		<button type="button" class="btn btn-outline btn-sm" onclick={openAdd} data-testid="checkpoint-add">
+		<button type="button" class="btn btn-outline btn-sm" onclick={() => (held ? undefined : openAdd())} aria-disabled={held} data-testid="checkpoint-add">
 			<span class="material-symbols" aria-hidden="true">add_location_alt</span>
 			{m('checkpoint.add')}
 		</button>
@@ -184,7 +202,7 @@
 	{:else if checkpoints.length === 0}
 		<p class="muted">{m('checkpoint.none')}</p>
 	{:else}
-		<ol class="cp-list">
+		<ol class="cp-list" bind:this={list}>
 			{#each checkpoints as cp, i (cp.id)}
 				<li class="cp-row" data-testid="checkpoint-row">
 					<span class="cp-ordinal" aria-hidden="true">{cp.ordinal}</span>
@@ -205,14 +223,14 @@
 						</span>
 					</div>
 					<div class="cp-actions">
-						<button type="button" class="icon-btn" onclick={() => move(i, -1)} disabled={busy || i === 0} aria-label={m('checkpoint.moveUp')}>
+						<button type="button" class="icon-btn" data-move="-1" onclick={(e) => move(i, -1, e.currentTarget)} onkeydown={refuseHeldEnter} aria-disabled={held || busy || (i === 0)} aria-label={m('checkpoint.moveUp')}>
 							<span class="material-symbols" aria-hidden="true">arrow_upward</span>
 						</button>
-						<button type="button" class="icon-btn" onclick={() => move(i, 1)} disabled={busy || i === checkpoints.length - 1} aria-label={m('checkpoint.moveDown')}>
+						<button type="button" class="icon-btn" data-move="1" onclick={(e) => move(i, 1, e.currentTarget)} onkeydown={refuseHeldEnter} aria-disabled={held || busy || (i === checkpoints.length - 1)} aria-label={m('checkpoint.moveDown')}>
 							<span class="material-symbols" aria-hidden="true">arrow_downward</span>
 						</button>
-						<button type="button" class="btn-link" onclick={() => openEdit(cp)}>{m('checkpoint.edit')}</button>
-						<button type="button" class="btn-link danger" onclick={() => (toDelete = cp)}>{m('checkpoint.delete')}</button>
+						<button type="button" class="btn-link" onclick={() => (held ? undefined : openEdit(cp))} aria-disabled={held}>{m('checkpoint.edit')}</button>
+						<button type="button" class="btn-link danger" onclick={() => (held ? undefined : (toDelete = cp))} aria-disabled={held}>{m('checkpoint.delete')}</button>
 					</div>
 				</li>
 			{/each}
@@ -230,7 +248,7 @@
 	<form class="editor-form" onsubmit={(e) => { e.preventDefault(); save(); }}>
 		<label>
 			{m('checkpoint.nameLabel')}
-			<input type="text" bind:value={fName} placeholder={m('checkpoint.namePlaceholder')} maxlength="120" required data-testid="checkpoint-name" />
+			<input type="text" bind:value={fName} placeholder={m('checkpoint.namePlaceholder')} {@attach charLimit(120, () => fName)} required data-testid="checkpoint-name" />
 		</label>
 		<label>
 			{m('checkpoint.positionLabel', { unit: unitLabel })}
@@ -355,11 +373,11 @@
 		cursor: pointer;
 		color: var(--color-text-tertiary);
 	}
-	.icon-btn:hover:not(:disabled) {
+	.icon-btn:hover:not([aria-disabled='true']) {
 		background: var(--color-bg-secondary);
 		color: var(--color-text);
 	}
-	.icon-btn:disabled {
+	.icon-btn[aria-disabled='true'] {
 		opacity: 0.35;
 		cursor: default;
 	}

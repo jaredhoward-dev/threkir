@@ -13,14 +13,23 @@
 //    other branch of an `{#if}` is the same one control);
 //  - its `id` is the target of a `<label for>` with content, or of a
 //    `MetricLabel`'s `labelFor`;
+//  - its `aria-labelledby` names an element with content and a fixed id,
+//    such as one heading over a column of controls (decisions § 3444). The name
+//    of the control's own row is not enough;
 //  - it is a cell of a set grid: it carries an `aria-label`, sits inside a
 //    GRID_ROW, and the file has a caption row (GRID_HEAD holding GRID_CAP).
 //    The guard checks that the caption row exists, not which cell it is over.
 //  - it is one box of a field made of several: it carries an `aria-label`, and
-//    the innermost `<fieldset>` or `role="group"` around it holds at least two
-//    such boxes and has a visible name (a `<legend>` with content, or for a
-//    `role="group"` a `field-label` with content). A lone field under a legend
-//    is an ordinary field and owes a label of its own.
+//    the innermost `<fieldset>` or `role="group"` around it has a visible name
+//    and holds another such box that can be on screen beside it. A box a rule
+//    above already names, or one in another branch of the same `{#if}`, is not
+//    that other box (decisions § 3496). The name is the fieldset's own
+//    `<legend>`, or for a `role="group"` a `field-label` with content that is
+//    in no nested group and no `<label>`. A lone field under a legend is an
+//    ordinary field and owes a label of its own.
+//
+// A control nobody sees (`type="hidden"`, or a file input with `hidden` whose
+// button opens it) owes nothing (decisions § 3429).
 //
 // FORMS is the boundary of what was swept, not the app's: add a form here and
 // the test names every control on it that owes a label.
@@ -39,6 +48,7 @@ const FORMS = [
 	'lib/components/ChallengeInviteLink.svelte',
 	'lib/components/CheckpointManager.svelte',
 	'lib/components/ClubVerificationCard.svelte',
+	'lib/components/ClubPhotos.svelte',
 	'lib/components/CoachPlanEditCard.svelte',
 	'lib/components/ConfirmDialog.svelte',
 	'lib/components/ConnectorLevelPicker.svelte',
@@ -62,9 +72,11 @@ const FORMS = [
 	'lib/components/ReportDialog.svelte',
 	'lib/components/RouteConditions.svelte',
 	'lib/components/RouteMarkerEditor.svelte',
+	'lib/components/RoutePhotos.svelte',
 	'lib/components/RoutineEditor.svelte',
 	'lib/components/RunEditor.svelte',
 	'lib/components/RunGearChips.svelte',
+	'lib/components/RunPhotos.svelte',
 	'lib/components/RunRaceResult.svelte',
 	'lib/components/SegmentsPanel.svelte',
 	'lib/components/SessionCheckinPrompt.svelte',
@@ -81,6 +93,7 @@ const FORMS = [
 	'routes/admin/reports/+page.svelte',
 	'routes/auth/confirm-age/+page.svelte',
 	'routes/clubs/[slug]/events/[id]/board/+page.svelte',
+	'routes/clubs/[slug]/+page.svelte',
 	'routes/clubs/join/[token]/+page.svelte',
 	'routes/coaching/athletes/[id]/+page.svelte',
 	'routes/fundraisers/[id]/+page.svelte',
@@ -89,6 +102,7 @@ const FORMS = [
 	'routes/plans/[id]/+page.svelte',
 	'routes/plans/library/[id]/+page.svelte',
 	'routes/plans/new/+page.svelte',
+	'routes/routes/[id]/+page.svelte',
 	'routes/routes/[id]/roadbook/+page.svelte',
 	'routes/runs/[id]/+page.svelte',
 	'routes/safety/confirm/+page.svelte',
@@ -98,6 +112,7 @@ const FORMS = [
 	'routes/settings/display/+page.svelte',
 	'routes/settings/gear/+page.svelte',
 	'routes/settings/notifications/+page.svelte',
+	'routes/settings/privacy/+page.svelte',
 	'routes/settings/recording/+page.svelte',
 	'routes/settings/safety/+page.svelte',
 	'routes/settings/training/+page.svelte',
@@ -116,6 +131,14 @@ const TOOLBAR_FILTERS_AWAITING_OWNER: Record<string, { control: string; why: str
 			control: 'bind:value={rotationFilter}',
 			why: 'the rotation filter on the gear list bar; its only label is sr-only'
 		}
+	]
+};
+
+// A one-box composer whose send button says what it is needs no label
+// (conventions § Every field has a visible label).
+const COMPOSERS: typeof TOOLBAR_FILTERS_AWAITING_OWNER = {
+	'routes/clubs/[slug]/+page.svelte': [
+		{ control: 'bind:value={draftPost}', why: 'the club post box, beside its Post button' }
 	]
 };
 
@@ -234,20 +257,30 @@ function hasContent(el: El, src: string, els: El[]): boolean {
 	return body.replace(/\{[#:/@][^}]*\}/g, '').trim().length > 0;
 }
 
-/** True when `b` sits in a later branch of an `{#if}` that `a` is in, so
- * only one of the two is ever rendered. */
-function alternatives(a: El, b: El, src: string): boolean {
-	const block = /\{([#/]|:else)/g;
-	const between = src.slice(a.start, b.start);
+/** True when `b`, which comes after `a`, sits in a later branch of an `{#if}`
+ * that `a` is in, so only one of the two is ever rendered. Not when an
+ * `{#each}` inside `scope` repeats that `{#if}`: each pass can take another
+ * branch, as `DateOfBirthInput.svelte`'s month, day and year do. */
+function alternatives(a: El, b: El, scope: El, src: string): boolean {
+	const openAtA: string[] = [];
+	for (const m of src.slice(scope.bodyStart, a.start).matchAll(/\{(?:#(\w+)|\/\w+)/g)) {
+		if (m[1]) openAtA.push(m[1]);
+		else openAtA.pop();
+	}
 	let depth = 0;
 	let floor = 0;
-	let m: RegExpExecArray | null;
-	while ((m = block.exec(between))) {
+	let inLaterBranch = false;
+	for (const m of src.slice(a.start, b.start).matchAll(/\{([#/]|:else)/g)) {
 		if (m[1] === '#') depth++;
-		else if (m[1] === '/') floor = Math.min(floor, --depth);
-		else if (depth === floor) return true;
+		else if (m[1] === '/') {
+			if (--depth < floor) {
+				floor = depth;
+				inLaterBranch = false;
+			}
+		} else if (depth === floor) inLaterBranch = true;
 	}
-	return false;
+	const around = openAtA.slice(0, Math.max(0, openAtA.length + floor - 1));
+	return inLaterBranch && !around.includes('each');
 }
 
 export function unlabelledControls(source: string): string[] {
@@ -265,57 +298,70 @@ export function unlabelledControls(source: string): string[] {
 	const hasCaptionRow = els.some(
 		(el) => hasClass(el, GRID_CAP) && el.ancestors.some((a) => hasClass(a, GRID_HEAD))
 	);
+	const groupOf = (el: El): El | undefined =>
+		[...el.ancestors].reverse().find((a) => a.name === 'fieldset' || attr(a, 'role') === 'group');
 	const named = (group: El): boolean =>
 		els.some(
 			(el) =>
-				el.ancestors.includes(group) &&
 				hasContent(el, src, els) &&
+				!el.ancestors.some(hidden) &&
 				(group.name === 'fieldset'
-					? el.name === 'legend'
-					: attr(group, 'role') === 'group' && hasClass(el, GROUP_NAME))
+					? el.name === 'legend' && el.ancestors.at(-1) === group
+					: hasClass(el, GROUP_NAME) &&
+						groupOf(el) === group &&
+						![el, ...el.ancestors].some((a) => a.name === 'label'))
 		);
-	const groupOf = (el: El): El | undefined =>
-		[...el.ancestors].reverse().find((a) => a.name === 'fieldset' || attr(a, 'role') === 'group');
-	const failures: string[] = [];
-	for (const el of els) {
-		if (!CONTROLS.has(el.name)) continue;
-		if (attr(el, 'type') === 'hidden') continue;
-		if (
-			el.ancestors.some(
-				(a) =>
-					a.name === 'label' &&
-					hasContent(a, src, els) &&
-					els.every(
-						(c) =>
-							c.start >= el.start ||
-							!CONTROLS.has(c.name) ||
-							!c.ancestors.includes(a) ||
-							alternatives(c, el, src)
-					)
+	const seenIds = new Set(
+		els
+			.filter(
+				(el) =>
+					!el.ancestors.some(hidden) &&
+					(el.name === 'SectionHeader' ? /\slabel=/.test(el.attrs) : hasContent(el, src, els))
 			)
-		) {
-			continue;
-		}
+			.map((el) => attr(el, 'id'))
+			.filter((name) => name !== null && !name.includes('{'))
+	);
+	const owesNothing = (el: El): boolean =>
+		attr(el, 'type') === 'hidden' || /(?:^|\s)hidden(?=[\s/]|$)/.test(el.attrs);
+	const hasOwnLabel = (el: El): boolean => {
+		const wrapped = el.ancestors.some(
+			(a) =>
+				a.name === 'label' &&
+				hasContent(a, src, els) &&
+				els.every(
+					(c) =>
+						c.start >= el.start ||
+						!CONTROLS.has(c.name) ||
+						!c.ancestors.includes(a) ||
+						alternatives(c, el, a, src)
+				)
+		);
+		if (wrapped) return true;
 		const id = attr(el, 'id');
-		if (id && labelFor.has(id)) continue;
-		if (
-			hasCaptionRow &&
-			attr(el, 'aria-label') &&
-			el.ancestors.some((a) => hasClass(a, GRID_ROW))
-		) {
-			continue;
-		}
+		if (id && labelFor.has(id)) return true;
+		if ((attr(el, 'aria-labelledby') ?? '').split(/\s+/).some((name) => name !== '' && seenIds.has(name))) return true;
+		return (
+			hasCaptionRow && !!attr(el, 'aria-label') && el.ancestors.some((a) => hasClass(a, GRID_ROW))
+		);
+	};
+	const unlabelled = els.filter((el) => CONTROLS.has(el.name) && !owesNothing(el) && !hasOwnLabel(el));
+	const oneOfSeveral = (el: El): boolean => {
 		const group = groupOf(el);
-		if (group && attr(el, 'aria-label') && named(group)) {
-			const boxes = els.filter(
-				(c) => CONTROLS.has(c.name) && attr(c, 'aria-label') && groupOf(c) === group
-			);
-			if (boxes.length >= 2) continue;
-		}
-		const line = source.slice(0, el.start).split('\n').length;
-		failures.push(`line ${line}: <${el.name}${el.attrs.replace(/\s+/g, ' ').slice(0, 80)}>`);
-	}
-	return failures;
+		if (!group || !attr(el, 'aria-label') || !named(group)) return false;
+		return unlabelled.some(
+			(c) =>
+				c !== el &&
+				attr(c, 'aria-label') &&
+				groupOf(c) === group &&
+				!(c.start < el.start ? alternatives(c, el, group, src) : alternatives(el, c, group, src))
+		);
+	};
+	return unlabelled
+		.filter((el) => !oneOfSeveral(el))
+		.map((el) => {
+			const line = source.slice(0, el.start).split('\n').length;
+			return `line ${line}: <${el.name}${el.attrs.replace(/\s+/g, ' ').slice(0, 80)}>`;
+		});
 }
 
 test('the scanner fails a field named only by its placeholder or aria-label', () => {
@@ -464,11 +510,73 @@ test('the scanner passes a wrapped field, a for/id pair and a captioned grid cel
 		[],
 		'the two branches of one {#if} are one control'
 	);
+	assert.deepEqual(unlabelledControls(`<input type="file" accept="image/*" hidden onchange={pick} />`), []);
+	assert.equal(unlabelledControls(`<input class="hidden-until" aria-hidden="false" placeholder="a" />`).length, 1);
 	assert.deepEqual(unlabelledControls('<script>const a = "<input />";</script><p>hi</p>'), []);
 });
 
-test('every toolbar filter awaiting the owner is on a registered form', () => {
-	for (const file of Object.keys(TOOLBAR_FILTERS_AWAITING_OWNER)) {
+test('a box counts toward a field of several only when it is unnamed and can be on screen beside another', () => {
+	const pace = (inner: string) => unlabelledControls(`<fieldset><legend>{t('a')}</legend>${inner}</fieldset>`).length;
+	const [b, c, d] = ['b', 'c', 'd'].map((n) => `<input aria-label="${n}" />`);
+	assert.equal(pace(b + c), 0);
+	assert.equal(pace(`{#if x}${b}{:else}${c}{/if}`), 2, 'one branch shows one box');
+	assert.equal(pace(`{#if x}${b}{:else if y}${c}{:else}${d}{/if}`), 3);
+	assert.equal(pace(`{#if x}${b}${c}{:else}${d}{/if}`), 1, 'the lone box of the other branch');
+	assert.equal(pace(`{#if x}${b}{:else}${c}{/if}${d}`), 0, 'a box after the {#if} is beside either branch');
+	assert.equal(pace(`{#if x}${b}{/if}{#if y}${c}{/if}`), 0, 'two blocks can both render');
+	assert.equal(pace(`{#each parts as p}{#if p}${b}{:else}${c}{/if}{/each}`), 0, 'each pass of a loop can take another branch');
+	assert.equal(pace(`{#each parts as p}{p}{/each}{#if x}${b}{:else}${c}{/if}`), 2, 'a loop that is over repeats nothing');
+	assert.equal(pace(`{#each parts as p}${b}{:else}${c}{/each}`), 2, 'an empty loop shows only its {:else}');
+	assert.equal(
+		unlabelledControls(`{#each rows as r}<fieldset><legend>{r}</legend>{#if x}${b}{:else}${c}{/if}</fieldset>{/each}`).length,
+		2,
+		'a loop around the whole group does not put two boxes in one group'
+	);
+	assert.equal(
+		pace(`<label>{t('b')}<input aria-label="b" /></label><input aria-label="c" placeholder="c" />`),
+		1,
+		'a box with a label of its own does not make its sibling one of several'
+	);
+	assert.equal(pace(`<label for="b">{t('b')}</label><input id="b" aria-label="b" />${c}`), 1);
+	assert.equal(pace(`<input type="file" hidden aria-label="b" />${c}`), 1, 'nor does a box nobody sees');
+	assert.equal(
+		unlabelledControls(`<label>{t('a')}{#if x}<input />{:else}<b></b>{/if}<input placeholder="c" /></label>`).length,
+		1,
+		'a control after the {#if} is not in its other branch'
+	);
+});
+
+test('a group is named by its own legend or field-label, not by one inside it that names something else', () => {
+	const boxes = `<input aria-label="b" /><input aria-label="c" />`;
+	const inner = `<fieldset><legend>{t('d')}</legend><input aria-label="e" /><input aria-label="f" /></fieldset>`;
+	assert.equal(unlabelledControls(`<fieldset>${boxes}${inner}</fieldset>`).length, 2);
+	assert.equal(unlabelledControls(`<fieldset><legend>{t('a')}</legend>${boxes}${inner}</fieldset>`).length, 0);
+	assert.equal(
+		unlabelledControls(`<fieldset><div><legend>{t('a')}</legend></div>${boxes}</fieldset>`).length,
+		2,
+		'a legend names only the fieldset it is a direct child of'
+	);
+	const group = (content: string) => unlabelledControls(`<div role="group">${content}${boxes}</div>`).length;
+	assert.equal(group(`<div><span class="field-label">{t('a')}</span></div>`), 0);
+	assert.equal(group(`<div role="group"><span class="field-label">{t('d')}</span></div>`), 2);
+	assert.equal(group(`<label><span class="field-label">{t('d')}</span><input /></label>`), 2);
+	assert.equal(group(`<label class="field-label" for="x">{t('d')}</label><input id="x" />`), 2);
+	assert.equal(group(`<div class="sr-only"><span class="field-label">{t('a')}</span></div>`), 2);
+});
+
+test('a control under a visible heading that names it passes, a hidden or missing heading does not', () => {
+	const page = (heading: string) =>
+		unlabelledControls(`${heading}{#each rows as r}<b id="n-{r.id}">{r.name}</b><select aria-labelledby="roles n-{r.id}"></select>{/each}`).length;
+	assert.equal(page(`<p id="roles">{t('a')}</p>`), 0);
+	assert.equal(page(`<p id="roles" class="sr-only">{t('a')}</p>`), 1);
+	assert.equal(page(`<div class="sr-only"><p id="roles">{t('a')}</p></div>`), 1);
+	assert.equal(page(`<p id="other">{t('a')}</p>`), 1);
+	assert.equal(page(`<SectionHeader label={t('a')} id="roles" />`), 0, 'the shared heading draws its label');
+	assert.equal(page(`<div class="sr-only"><SectionHeader label={t('a')} id="roles" /></div>`), 1);
+});
+
+test('every toolbar filter awaiting the owner, and every composer, is on a registered form', () => {
+	for (const file of Object.keys({ ...TOOLBAR_FILTERS_AWAITING_OWNER, ...COMPOSERS })) {
 		assert.ok(FORMS.includes(file), `${file} is not in FORMS`);
 	}
 });
@@ -478,12 +586,12 @@ for (const file of FORMS) {
 		const source = readFileSync(join(SRC, file), 'utf8');
 		assert.ok(/<(input|select|textarea)\b/.test(markup(source)), 'the form has no fields to check');
 		let failures = unlabelledControls(source);
-		for (const { control, why } of TOOLBAR_FILTERS_AWAITING_OWNER[file] ?? []) {
+		for (const { control, why } of [...(TOOLBAR_FILTERS_AWAITING_OWNER[file] ?? []), ...(COMPOSERS[file] ?? [])]) {
 			const waiting = failures.filter((f) => f.includes(control));
 			assert.equal(
 				waiting.length,
 				1,
-				`TOOLBAR_FILTERS_AWAITING_OWNER names "${control}" (${why}), which now has a visible ` +
+				`An exemption names "${control}" (${why}), which now has a visible ` +
 					'label or is gone: remove the entry.'
 			);
 			failures = failures.filter((f) => !f.includes(control));

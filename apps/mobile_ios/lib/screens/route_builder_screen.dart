@@ -9,7 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_map/flutter_map.dart';
-import 'package:geolocator/geolocator.dart';
+import 'package:geolocator/geolocator.dart' show Position;
 import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import 'package:ui_kit/ui_kit.dart'
@@ -32,10 +32,12 @@ import 'package:ui_kit/ui_kit.dart'
         ReaderPlaceDot,
         ReportSize,
         SheetScaffold,
-        syncMotionLoop;
+        syncMotionLoop,
+        wrappingChoiceChip;
 import 'package:uuid/uuid.dart';
 
 import '../auth_error.dart';
+import '../backend_timeout.dart';
 import '../elevation.dart';
 import '../geocoding.dart';
 import '../l10n/gen/app_localizations.dart';
@@ -56,8 +58,11 @@ import '../social_service.dart';
 import '../run_stats.dart' show haversineMetres;
 import '../typed_decimal.dart';
 import '../widgets/app_bar_actions.dart';
+import '../column_limits.dart' show columnLength;
+import '../widgets/char_limit_counter.dart';
 import '../widgets/confirm_destructive.dart';
 import '../widgets/confirm_discard.dart';
+import '../widgets/error_state.dart';
 import '../widgets/live_run_map.dart'
     show
         basemapTileLayer,
@@ -67,6 +72,7 @@ import '../widgets/live_run_map.dart'
         mapDraftLine,
         mapOverlapLine,
         solidMapLine;
+import '../widgets/locate_problem.dart';
 import '../widgets/map_attribution.dart';
 import '../widgets/park_course_map.dart' show animateCameraFit;
 import '../widgets/snap_to_start.dart';
@@ -193,8 +199,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
 
   /// Why Locate could not place the reader: a note over the mode row,
   /// never a banner over the map, with Open settings for a refusal for good.
-  String? _locateNote;
-  bool _locateOffersSettings = false;
+  LocateProblem? _locateProblem;
   StreamSubscription<Position>? _openingFixes;
 
   // Waypoint + polyline state.
@@ -311,13 +316,26 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
 
   // Club picker state for the SaveRouteDialog. Loaded in initState so
   // by the time the user finishes building + taps Save the list is
-  // already there. Failure is silent — no clubs simply hides the
-  // picker, matching the no-SocialService case.
-  List<RouteClubChoice> _clubChoices = const [];
+  // already there. Null until a read has answered: the save dialog then
+  // reads them itself and says so if it can't.
+  List<RouteClubChoice>? _clubChoices;
+
+  /// Who was signed in when the builder opened: what is drawn here is theirs
+  /// whoever is signed in at the save (decisions § 3490).
+  late final String? _openedBy;
+
+  /// With nobody signed in when it opened, whoever saves it.
+  String? get _drawnBy => _openedBy ?? widget.routeStore.account;
+
+  bool get _anotherSignedIn {
+    final account = widget.routeStore.account;
+    return account != null && account != _drawnBy;
+  }
 
   @override
   void initState() {
     super.initState();
+    _openedBy = widget.routeStore.account;
     _move = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 450),
@@ -338,16 +356,16 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
   }
 
   Future<void> _loadClubs() async {
-    final loader = widget.clubChoicesLoader ?? _defaultClubsLoader;
-    final social = widget.social;
-    if (loader == _defaultClubsLoader && social == null) return;
     try {
-      final choices = await loader();
-      if (!mounted || choices.isEmpty) return;
-      setState(() => _clubChoices = choices);
+      await _readClubs();
     } catch (e) {
       debugPrint('RouteBuilder._loadClubs failed: $e');
     }
+  }
+
+  Future<List<RouteClubChoice>> _readClubs() async {
+    final loader = widget.clubChoicesLoader ?? _defaultClubsLoader;
+    return _clubChoices = await loader().timeout(kBackendLoadTimeout);
   }
 
   Future<List<RouteClubChoice>> _defaultClubsLoader() async {
@@ -1133,45 +1151,66 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
           context, AppLocalizations.of(context).routeBuilderSaveNeedTwo);
       return;
     }
+    if (widget.routeStore.isErased(_openedBy)) return _closeForItsOwner();
+    final forOwner = _anotherSignedIn;
     final result = await showDialog<SaveDialogResult>(
       context: context,
       builder: (_) => SaveRouteDialog(
-        clubChoices: _clubChoices,
+        clubChoices: forOwner ? const [] : _clubChoices ?? const [],
+        loadClubs: forOwner || _clubChoices != null ? null : _readClubs,
         initialClubId: widget.initialClubId,
       ),
     );
     if (result == null || !mounted) return;
     setState(() => _saving = true);
+    final store = widget.routeStore;
+    final owner = _drawnBy;
+    // Who may see the route is its owner's to say, not the next account's.
+    final chosenByOwner = !forOwner && !_anotherSignedIn;
     final route = cm.Route(
       id: const Uuid().v4(),
-      // Stamp the signed-in user's id when available so route-detail
+      // Stamp the owner's id when there is one so route-detail
       // / share / kudos surfaces that branch on owner-vs-viewer can
       // recognise the freshly-built route as "mine" before the cloud
       // round-trip stamps it server-side. Falls back to '' for
       // signed-out builds (the route still saves locally; the detail
       // screen's empty-ownerId branch picks it up).
-      userId: widget.apiClient.userId ?? '',
+      userId: owner ?? widget.apiClient.userId ?? '',
       name: result.name,
       waypoints: _polyline,
       distanceMetres: _distanceM,
       elevationGainMetres: _elevationGainM,
-      isPublic: result.isPublic,
+      isPublic: chosenByOwner && result.isPublic,
       surface: _surfaceFor(_mode),
       description: result.description,
-      clubId: result.clubId,
+      clubId: chosenByOwner ? result.clubId : null,
     );
     // Local-first save. The route lands on disk (unsynced) BEFORE we
     // attempt the cloud push, so a signed-out / offline / Supabase-
     // init-failed state can never lose the route the user just spent
     // a few minutes building. SyncService drains unsynced routes on
     // the next connectivity flap / app foreground / manual Sync chip.
-    await widget.routeStore.save(route);
+    final bool kept;
+    try {
+      kept = await store.saveMade(route, owner: owner);
+    } catch (e) {
+      debugPrint('route builder: route not saved: $e');
+      if (!mounted) return;
+      setState(() => _saving = false);
+      showTopBanner(
+        context,
+        AppLocalizations.of(context).runDetailRouteSaveFailed(route.name),
+      );
+      return;
+    }
+    if (!kept || store.account != owner) return _closeForItsOwner();
 
     final cloudSave = widget.saveRouteFn ?? widget.apiClient.saveRoute;
     try {
       await cloudSave(route);
-      await widget.routeStore.markRouteSynced(route.id);
+      await store.markRoutesPushed([route], owner);
       if (!mounted) return;
+      if (store.account != owner) return _closeForItsOwner();
       Navigator.of(context).pop<cm.Route>(route);
     } catch (e) {
       // Local copy is already on disk — surface a non-blocking note
@@ -1180,6 +1219,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
       // issue at someone who just wants to capture the route they
       // built.
       if (!mounted) return;
+      if (store.account != owner) return _closeForItsOwner();
       showTopBanner(
         context,
         AppLocalizations.of(context)
@@ -1187,6 +1227,20 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
       );
       Navigator.of(context).pop<cm.Route>(route);
     }
+  }
+
+  /// The route is saved for an account that is not signed in, or not at all
+  /// because that account was deleted (decisions § 3501), so nothing is
+  /// handed back: the page underneath would show it, or put it on a run.
+  void _closeForItsOwner() {
+    if (!mounted) return;
+    final l10n = AppLocalizations.of(context);
+    showTopBanner(
+        context,
+        widget.routeStore.isErased(_openedBy)
+            ? l10n.routeNotKeptAccountDeleted
+            : l10n.routeSavedForItsAccount);
+    Navigator.of(context).pop<cm.Route>();
   }
 
   /// The opening camera when the caller names no centre: the start of the
@@ -1261,8 +1315,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
       final at = LatLng(pos.latitude, pos.longitude);
       setState(() {
         _readerPlace = at;
-        _locateNote = null;
-        _locateOffersSettings = false;
+        _locateProblem = null;
       });
       // Never out: a closer view keeps its zoom, as Explore's locate does.
       _map.move(at, math.max(_map.camera.zoom, 15));
@@ -1270,11 +1323,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
       debugPrint('route builder location unavailable: $e');
       if (!mounted) return;
       final l10n = AppLocalizations.of(context);
-      setState(() {
-        _locateNote = l10n.routeBuilderLocationUnavailable(
-            browseLocateErrorText(l10n, e));
-        _locateOffersSettings = e is LocationPermanentlyDeniedException;
-      });
+      setState(() => _locateProblem = LocateProblem.from(l10n, e));
     }
   }
 
@@ -1945,22 +1994,17 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
             onCancelDrag: () => setState(() => _dragIndex = null),
             onDeleteDragged: _deleteSelectedWaypoint,
           ),
-          if (_locateNote case final note?)
+          if (_locateProblem case final problem?)
             Padding(
               key: const Key('route-builder-locate-note'),
               padding: const EdgeInsetsDirectional.fromSTEB(16, 4, 4, 4),
               child: Row(
                 children: [
                   Expanded(
-                    child: Text(note, style: theme.textTheme.bodyMedium),
+                    child: Text(problem.message,
+                        style: theme.textTheme.bodyMedium),
                   ),
-                  if (_locateOffersSettings)
-                    TextButton(
-                      onPressed: () => unawaited(Geolocator.openAppSettings()),
-                      child: Text(l10n.runOpenSettings),
-                    )
-                  else
-                    const SizedBox(width: 12),
+                  LocateProblemButton(problem: problem, onRetry: _locate),
                 ],
               ),
             ),
@@ -2373,6 +2417,7 @@ class _GenerateLoopDialogState extends State<_GenerateLoopDialog> {
   }
 
   void _allowStreet() {
+    if (refuseTooLong(context, [_streetCtl])) return;
     setState(() => _allowed = addAllowedStreet(_allowed, _streetCtl.text));
     _streetCtl.clear();
   }
@@ -2390,6 +2435,7 @@ class _GenerateLoopDialogState extends State<_GenerateLoopDialog> {
       Navigator.pop(context);
       return;
     }
+    if (refuseTooLong(context, [_streetCtl])) return;
     Navigator.pop(context, (
       metres: v * _unitMetres,
       preference: _preference,
@@ -2440,9 +2486,9 @@ class _GenerateLoopDialogState extends State<_GenerateLoopDialog> {
                 null,
                 ...LoopPreference.values,
               ])
-                ChoiceChip(
+                wrappingChoiceChip(
                   key: ValueKey('loop-preference-${option?.wire ?? 'none'}'),
-                  label: Text(switch (option) {
+                  label: switch (option) {
                     null => l10n.routeBuilderLoopPreferenceNone,
                     LoopPreference.quiet => l10n.routeBuilderLoopPreferenceQuiet,
                     LoopPreference.scenic =>
@@ -2451,7 +2497,7 @@ class _GenerateLoopDialogState extends State<_GenerateLoopDialog> {
                       l10n.routeBuilderLoopPreferenceCulDeSac,
                     LoopPreference.quietStrict =>
                       l10n.routeBuilderLoopPreferenceQuietStrict,
-                  }),
+                  },
                   selected: _preference == option,
                   onSelected: (_) => setState(() => _preference = option),
                 ),
@@ -2488,6 +2534,9 @@ class _GenerateLoopDialogState extends State<_GenerateLoopDialog> {
                 controller: _streetCtl,
                 textCapitalization: TextCapitalization.words,
                 textInputAction: TextInputAction.done,
+                buildCounter: charLimitCounter(
+                    _streetCtl, kMaxAllowedStreetChars,
+                    onlyOver: true),
                 decoration: InputDecoration(
                   labelText: l10n.routeBuilderAllowStreetField,
                   suffixIcon: IconButton(
@@ -3287,6 +3336,11 @@ class SaveDialogResult {
 class SaveRouteDialog extends StatefulWidget {
   final List<RouteClubChoice> clubChoices;
 
+  /// Reads the clubs when the caller has no answer yet. A failure is said
+  /// in the picker's place with Retry: hidden, it would save a route meant
+  /// for a club as a personal one (decisions § 3452).
+  final Future<List<RouteClubChoice>> Function()? loadClubs;
+
   /// Pre-selected club id. Defaults to null (Personal). When the
   /// caller (e.g. the club-detail "Build route" CTA) wants the
   /// picker to open already pointing at a specific club, it passes
@@ -3296,6 +3350,7 @@ class SaveRouteDialog extends StatefulWidget {
   const SaveRouteDialog({
     super.key,
     this.clubChoices = const [],
+    this.loadClubs,
     this.initialClubId,
   });
   @override
@@ -3306,18 +3361,52 @@ class _SaveRouteDialogState extends State<SaveRouteDialog> {
   final _name = TextEditingController();
   final _description = TextEditingController();
   bool _isPublic = false;
-  late String? _clubId;
+  String? _clubId;
+  late List<RouteClubChoice> _clubs = widget.clubChoices;
+  bool _clubsFailed = false;
+  late bool _clubsLoading = widget.loadClubs != null;
 
   @override
   void initState() {
     super.initState();
+    _seedClub();
+    if (widget.loadClubs != null) _loadClubs();
+  }
+
+  Future<void> _loadClubs() async {
+    if (_clubsFailed) {
+      setState(() {
+        _clubsFailed = false;
+        _clubsLoading = true;
+      });
+    }
+    try {
+      final clubs = await widget.loadClubs!();
+      if (!mounted) return;
+      setState(() {
+        _clubs = clubs;
+        _clubsLoading = false;
+        _seedClub();
+      });
+    } catch (e) {
+      debugPrint('SaveRouteDialog: club read failed: $e');
+      if (mounted) {
+        setState(() {
+          _clubsLoading = false;
+          _clubsFailed = true;
+        });
+      }
+    }
+  }
+
+  void _seedClub() {
     // Seed the picker default from the caller's `initialClubId`, but
     // only if it matches one of the available choices — otherwise
     // fall back to Personal so a stale / wrong id can't put the
     // picker into a non-selectable state.
     final candidate = widget.initialClubId;
     final valid = candidate != null &&
-        widget.clubChoices.any((c) => c.id == candidate);
+        _clubs.any((c) => c.id == candidate);
     _clubId = valid ? candidate : null;
   }
 
@@ -3331,7 +3420,7 @@ class _SaveRouteDialogState extends State<SaveRouteDialog> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final hasClubs = widget.clubChoices.isNotEmpty;
+    final hasClubs = _clubs.isNotEmpty;
     return AlertDialog(
       scrollable: true,
       title: Text(l10n.routeBuilderSaveDialogTitle),
@@ -3347,6 +3436,9 @@ class _SaveRouteDialogState extends State<SaveRouteDialog> {
               TextField(
                 controller: _name,
                 autofocus: true,
+                buildCounter: charLimitCounter(
+                    _name, columnLength('routes.name'),
+                    onlyOver: true),
                 decoration: InputDecoration(
                   labelText: l10n.routeBuilderNameLabel,
                   hintText: l10n.routeBuilderNameHint,
@@ -3354,6 +3446,9 @@ class _SaveRouteDialogState extends State<SaveRouteDialog> {
               ),
               TextField(
                 controller: _description,
+                buildCounter: charLimitCounter(
+                    _description, columnLength('routes.description'),
+                    onlyOver: true),
                 decoration: InputDecoration(
                   labelText: l10n.routeBuilderDescriptionLabel,
                   hintText: l10n.routeBuilderDescriptionHint,
@@ -3372,7 +3467,7 @@ class _SaveRouteDialogState extends State<SaveRouteDialog> {
                       value: null,
                       child: Text(l10n.routeBuilderSaveToPersonal),
                     ),
-                    for (final c in widget.clubChoices)
+                    for (final c in _clubs)
                       DropdownMenuItem<String?>(
                         value: c.id,
                         child: Text(c.name),
@@ -3380,7 +3475,20 @@ class _SaveRouteDialogState extends State<SaveRouteDialog> {
                   ],
                   onChanged: (v) => setState(() => _clubId = v),
                 ),
-              ],
+              ] else if (_clubsLoading)
+                InputDecorator(
+                  key: const Key('save-route-dialog-clubs-loading'),
+                  decoration: InputDecoration(
+                    labelText: l10n.routeBuilderSaveToLabel,
+                  ),
+                  child: Text(l10n.commonLoading),
+                )
+              else if (_clubsFailed)
+                AppErrorState.inline(
+                  key: const Key('save-route-dialog-clubs-error'),
+                  message: l10n.routeDetailClubsLoadFailed,
+                  onRetry: _loadClubs,
+                ),
             ]),
             const SizedBox(height: 8),
             SwitchListTile(
@@ -3399,17 +3507,21 @@ class _SaveRouteDialogState extends State<SaveRouteDialog> {
           child: Text(l10n.routeBuilderCancel),
         ),
         FilledButton(
-          onPressed: () {
-            final trimmed = _name.text.trim();
-            if (trimmed.isEmpty) return;
-            final desc = _description.text.trim();
-            Navigator.of(context).pop(SaveDialogResult(
-              name: trimmed,
-              isPublic: _isPublic,
-              description: desc.isEmpty ? null : desc,
-              clubId: _clubId,
-            ));
-          },
+          // A route meant for a club would be saved as a personal one.
+          onPressed: _clubsLoading && widget.initialClubId != null
+              ? null
+              : () {
+                  final trimmed = _name.text.trim();
+                  if (trimmed.isEmpty) return;
+                  if (refuseTooLong(context, [_name, _description])) return;
+                  final desc = _description.text.trim();
+                  Navigator.of(context).pop(SaveDialogResult(
+                    name: trimmed,
+                    isPublic: _isPublic,
+                    description: desc.isEmpty ? null : desc,
+                    clubId: _clubId,
+                  ));
+                },
           child: Text(l10n.routeBuilderSave),
         ),
       ],

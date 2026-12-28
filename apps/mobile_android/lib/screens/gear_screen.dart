@@ -108,8 +108,8 @@ class _GearScreenState extends State<GearScreen> {
     }
     setState(() => _refreshing = true);
     try {
-      final fresh = await api.fetchMyGearWithDistance();
-      await widget.store.replaceFromServer(fresh);
+      await widget.store.refreshWith(
+          api.fetchMyGearWithDistance, widget.store.replaceFromServer);
       if (widget.store.hasPending) {
         await widget.store.syncWithServer(api);
       }

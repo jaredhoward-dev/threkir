@@ -50,6 +50,7 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 import '../health_consent_gate.dart';
 import '../mascot.dart';
 import '../widgets/grisnir_moments.dart';
+import '../auth_change_aware.dart';
 import '../auth_error.dart';
 import '../audio_cues.dart';
 import '../backend_timeout.dart';
@@ -62,6 +63,7 @@ import '../course_timing_note.dart';
 import '../dev_auto_login.dart' show isLocalSupabaseUrl;
 import '../glance_courses.dart' show GlanceCourseSource;
 import '../gnss_location_bridge.dart';
+import '../double_tap_gate.dart';
 import '../embedded_bests.dart';
 import '../goal_time.dart';
 import '../guided_runs.dart';
@@ -74,7 +76,8 @@ import '../training_labels.dart' show workoutKindLabel;
 import '../hold_to_stop_hint.dart';
 import '../hr_prescription_gate.dart';
 import '../workout_target_label.dart';
-import '../in_progress_recovery.dart' show inProgressStats;
+import '../in_progress_recovery.dart'
+    show finishedFromPartial, inProgressStats, keepPartialFor;
 import '../l10n/gen/app_localizations.dart';
 import '../l10n/list_format.dart';
 import '../local_route_store.dart';
@@ -112,6 +115,7 @@ import '../safety_live_audience.dart';
 import '../streamer_overlay.dart';
 import '../safety_nudge.dart';
 import '../settings_sync.dart';
+import '../sign_out.dart' show liveShareEnders;
 import '../calories.dart' show estimateRunCalories;
 import '../viewer_gender.dart';
 import '../sim_watch_link.dart' show maybeDevBackendUrl;
@@ -492,7 +496,8 @@ enum _GpsStartBlock { servicesOff, permissionNeeded, permissionDenied }
 
 enum _NoGpsStartChoice { openSettings, timeOnly }
 
-class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
+class _RunScreenState extends State<RunScreen>
+    with WidgetsBindingObserver, AuthChangeAware {
   _ScreenState _state = _ScreenState.idle;
 
   /// Single write path for [_state] so the cross-widget [runRecordingActive]
@@ -919,6 +924,121 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   String? _runId;
   DateTime? _runStartedAtWall;
 
+  /// Who was signed in when this recording started, or when its link was
+  /// shared ahead of it: the run is theirs whoever is signed in by the end
+  /// (decisions § 3476). Null when nobody was, as for a legacy checkpoint.
+  String? _startedBy;
+
+  /// The account that started this recording has been deleted. The recorder
+  /// goes on until Stop, but nothing more of the run is sent or written down,
+  /// and Stop drops it (decisions § 3501).
+  bool get _ownerErased => widget.runStore.isErased(_startedBy);
+
+  String? _signedInAccount() {
+    try {
+      final id = widget.runStore.currentUserIdProvider?.call();
+      return id == null || id.isEmpty ? null : id;
+    } catch (e) {
+      debugPrint('signed-in account not read: $e');
+      return null;
+    }
+  }
+
+  /// The server connection while it may act on this recording: null once its
+  /// owner is no longer the one signed in, so nothing of the run is sent as
+  /// somebody else's. L4 only; the recording itself never asks.
+  ApiClient? get _recordingApi => _apiFor(_startedBy);
+
+  /// [_recordingApi] for a run whose summary may be closed by now, which
+  /// leaves the screen with no recording and so no owner to ask about.
+  ApiClient? _apiFor(String? owner) {
+    if (widget.runStore.isErased(owner)) return null;
+    final api = widget.apiClient;
+    return owner == null || api?.userId == owner ? api : null;
+  }
+
+  @override
+  ApiClient? get authApi => widget.apiClient;
+
+  /// A finished run's summary goes with its owner once another account signs
+  /// in (decisions § 3490). A sign-out alone leaves it: the usual one is an
+  /// expired session. A recording is left to run, and closes when it stops.
+  @override
+  void onAuthUserChanged(String? userId) {
+    _refreshLiveShareChip();
+    if (_state != _ScreenState.finished || !_replaced(_startedBy)) return;
+    final question = _keepPublicQuestion;
+    if (question != null && question.isActive) {
+      question.navigator?.removeRoute(question);
+    }
+    _discard(keepCheckpoint: !_finishedRunSaved);
+  }
+
+  /// The chip says positions are going out, so it follows what [_onSnapshot]
+  /// publishes by: a broadcast running, for the account that is signed in.
+  /// It lights again when that account comes back, as the pings do.
+  void _refreshLiveShareChip() {
+    _liveShareActive.value =
+        (_liveBroadcaster?.isActive ?? false) && _recordingApi != null;
+    if (_liveShareRequested && _state == _ScreenState.idle && mounted) {
+      setState(() {});
+    }
+  }
+
+  void _onOwnerMayBeErased() {
+    if (_ownerErased) _refreshLiveShareChip();
+  }
+
+  /// Whether the idle options show a share as set: the runner's intent, not
+  /// only a running broadcast, and theirs alone.
+  bool get _liveShareArmed =>
+      (_liveShareActive.value || _liveShareRequested) && _recordingApi != null;
+
+  void _nameRecording() {
+    if (_runId != null) return;
+    _runId = _uuid.v4();
+    _startedBy = _signedInAccount();
+  }
+
+  /// A link shared ahead of the start belongs to who shared it. After a change
+  /// of account the run gets an id of its own and is not shared.
+  void _dropShareOfAnotherAccount() {
+    if (_runId == null || _startedBy == _signedInAccount()) return;
+    _liveBroadcaster?.detach();
+    _runId = null;
+    _liveShareRequested = false;
+    _liveBroadcastBegun = false;
+    _liveBroadcastPublic = false;
+    _liveConcludeOwed = false;
+    _liveShareActive.value = false;
+  }
+
+  /// Whether an account other than [owner] is signed in. With nobody signed in
+  /// a recording still counts as the runner's own: the phone may have lost its
+  /// session mid-run.
+  bool _replaced(String? owner) {
+    final current = _signedInAccount();
+    return owner != null && current != null && owner != current;
+  }
+
+  Future<void> _keepForItsOwner(cm.Run partial) async {
+    try {
+      await keepPartialFor(
+          widget.runStore, partial, recordingOwner(partial)!);
+      await widget.runStore.clearInProgress();
+    } catch (e) {
+      debugPrint('Unfinished run not put away: $e');
+    }
+  }
+
+  Future<void> _dropForErasedOwner() async {
+    await widget.runStore.clearInProgress();
+    if (mounted) {
+      _showTopBanner(_l10n.runNotKeptAccountDeleted,
+          duration: const Duration(seconds: 8));
+    }
+  }
+
   // Live spectator broadcast. Off by default — flips on when the user
   // taps "Share live link". Holds the throttled ping pump that runs
   // alongside `_onSnapshot` while a run is in flight. Only constructed
@@ -1117,6 +1237,12 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
 
   // Finished run
   cm.Run? _finishedRun;
+
+  /// False while the checkpoint is the only copy of [_finishedRun].
+  bool _finishedRunSaved = false;
+
+  /// The open "keep the run public?" dialog of a shared run.
+  Route<dynamic>? _keepPublicQuestion;
   bool _synced = false;
   // Health-data consent, read when the run starts so the finish never waits
   // on the network: true / false, or null when it could not be read. Heart
@@ -1164,11 +1290,13 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    liveShareEnders.add(_endShareAtSignOut);
     unawaited(fetchViewerGender(widget.apiClient).then((g) {
       if (mounted && g != null) setState(() => _viewerGender = g);
     }));
     widget.preferences.addListener(_onPrefsChange);
     widget.runStore.addListener(_onPrefsChange);
+    widget.runStore.addListener(_onOwnerMayBeErased);
     widget.training.addListener(_onTrainingChange);
     widget.shown?.addListener(_onShownChange);
     pendingStartWorkout.addListener(_onPendingStartWorkout);
@@ -1228,6 +1356,8 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   /// run this screen is already recording.
   void _onOrphanedRecording() {
     if (orphanedRecording.value == null) return;
+    // The callback alone asks for no frame, so an idle page would never run it.
+    WidgetsBinding.instance.ensureVisualUpdate();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final orphan = orphanedRecording.value;
       if (!mounted ||
@@ -1340,7 +1470,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   /// A planned workout still loading onto this recorder. A Start that
   /// arrives with it (Today's workout, a plan's Start) waits for the load,
   /// so the runner is armed before the 3-2-1 rather than part-way into the
-  /// run; the load ends within [kBackendLoadTimeout] and a failed one leaves
+  /// run; the load ends within [_startCheckWait] and a failed one leaves
   /// a plain run to start. Resolves false when the workout is no longer what
   /// the runner asked for, and then nothing starts.
   Future<bool>? _workoutLoad;
@@ -1388,10 +1518,17 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     if (!mounted ||
         route == null ||
         _state != _ScreenState.idle ||
-        _startRequested ||
-        !widget.routeStore.wasDeleted(route.id)) {
+        _startRequested) {
       return;
     }
+    final id = widget.routeStore.currentRouteId(route.id);
+    if (id != route.id) {
+      final moved =
+          widget.routeStore.routes.where((r) => r.id == id).firstOrNull;
+      if (moved != null) setState(() => _selectedRoute = moved);
+      return;
+    }
+    if (!widget.routeStore.wasDeleted(route.id)) return;
     _setFollowedRoute(null);
     _showTopBanner(_l10n.runRouteDeleted(route.name));
     _announceA11yState(_l10n.runRouteDeleted(route.name));
@@ -1421,6 +1558,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   void _onRaceChange() {
     final rc = widget.raceController;
     if (rc == null || !mounted || _state != _ScreenState.recording) return;
+    if (_ownerErased) return;
     if (!_stopRequested) _attachToRunningRace();
     // A finish the detector found replaying fixes at GO, or when the course
     // arrived, rather than on a live fix.
@@ -2390,19 +2528,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   Future<void> _maybePreloadWorkoutRunner() async {
     final wo = widget.initialWorkout;
     if (wo == null) return;
-    Map<String, int> paces = const {};
-    try {
-      // `.timeout` so a hung backend doesn\'t leave the workout
-      // runner half-initialised (cm-pre-load is best-effort —
-      // missing paces just means the runner uses defaults). See
-      // backend_timeout.dart for the 15 s ceiling.
-      final plan = await widget.training
-          .fetchPlanForWorkout(wo)
-          .timeout(kBackendLoadTimeout);
-      paces = planPaceBag(plan);
-    } catch (e) {
-      debugPrint('Failed to load plan paces for workout ${wo.id}: $e');
-    }
+    final paces = await _planPacesFor(wo);
     if (!mounted) return;
     final steps = expandPlanWorkoutSteps(wo, paces: paces);
     if (steps.isEmpty) return;
@@ -2414,6 +2540,39 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
       _activeWorkoutRow = wo;
     });
     _publishWorkoutBand();
+    if (paces == null && workoutUsesPlanPaces(wo)) {
+      showTopBanner(context, _l10n.runWorkoutPacesUnread,
+          duration: kTopBannerMaxDuration);
+    }
+  }
+
+  /// The paces of [wo]'s plan, or null when they could not be read, which a
+  /// plan the server has no row for counts as. Then the plan this phone already
+  /// holds answers, when it has the workout. Both reads together end within
+  /// [_startCheckWait], because a Start waits on them: the paces are a hint on
+  /// the run, never a reason to hold it back (decisions § 3452).
+  Future<Map<String, int>?> _planPacesFor(PlanWorkoutRow wo) async {
+    try {
+      final plan = await widget.training
+          .fetchPlanForWorkout(wo)
+          .timeout(kBackendLoadTimeout)
+          .timeout(_startCheckWait - _savedPlanWait);
+      if (plan != null) return planPaceBag(plan);
+      debugPrint('no plan found for ${wo.id}');
+    } catch (e) {
+      debugPrint('fetchPlanForWorkout failed for ${wo.id}: $e');
+    }
+    var held = _planOverview;
+    try {
+      held ??= await widget.training
+          .savedActiveOverview()
+          .timeout(_savedPlanWait);
+    } catch (e) {
+      debugPrint('saved plan read failed: $e');
+    }
+    return held != null && held.weeks.any((w) => w.id == wo.weekId)
+        ? planPaceBag(held.plan)
+        : null;
   }
 
   void _onWorkoutEvent(WorkoutExecEvent e) {
@@ -3143,7 +3302,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   /// Keeps the stride this run ended with for the next run of the activity.
   /// An auxiliary write: a failure costs only the next run's seed.
   Future<void> _persistStride(RunRecorder recorder) async {
-    final userId = widget.apiClient?.userId;
+    final userId = _recordingApi?.userId;
     final stride = recorder.strideMetres;
     if (userId == null || stride == null) return;
     try {
@@ -3217,14 +3376,15 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   /// the runner starts pushing pings — that's a documented behaviour
   /// of `apps/web/src/routes/live/[run_id]`.
   Future<void> _shareLiveLink() async {
-    final api = widget.apiClient;
+    if (_state == _ScreenState.idle) _dropShareOfAnotherAccount();
+    final api = _recordingApi;
     if (api == null || api.userId == null) {
       // A /live link only ever goes live for a signed-in broadcaster; sharing
       // one while signed out hands the recipient a permanently dead link.
       if (mounted) _showTopBanner(_l10n.runLiveShareNeedsSignIn);
       return;
     }
-    _runId ??= _uuid.v4();
+    _nameRecording();
     final base = _liveLinkBase();
     final url = '$base/live/${_runId!}';
 
@@ -3299,7 +3459,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   /// be read cannot be written either, and offering the choice would end in
   /// a control that claims a deadline the server never took.
   Future<void> _setExpectedReturn() async {
-    final api = widget.apiClient;
+    final api = _recordingApi;
     final id = _runId;
     if (api == null || api.userId == null || id == null) return;
 
@@ -3348,7 +3508,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
       _liveShareRequested = false;
     }
     final lb = _liveBroadcaster;
-    final api = widget.apiClient;
+    final api = _recordingApi;
     final id = _runId;
     if (api != null && api.userId != null && id != null &&
         lb != null && lb.isActive) {
@@ -3364,6 +3524,31 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     if (mounted) _showTopBanner(_l10n.runLiveShareStopped);
   }
 
+  /// [_stopLiveShare] for a sign-out ([liveShareEnders]): nothing more of the
+  /// run can be sent, so its page says the share ended. The recording goes on.
+  /// Throws when the server did not take it, with the share left as it was: the
+  /// finish concludes it if the owner is back by then.
+  Future<void> _endShareAtSignOut() async {
+    final api = _recordingApi;
+    final id = _runId;
+    if (!_liveConcludeOwed || id == null) return;
+    if (api == null || api.userId == null) return;
+    await api.concludeLiveBroadcast(id);
+    if (!mounted || _runId != id) return;
+    _liveConcludeOwed = false;
+    _liveBroadcaster?.detach();
+    _liveShareActive.value = false;
+    setState(() => _liveShareRequested = false);
+    // A link shared ahead of a start says it ended, so no run may use it.
+    if (_state == _ScreenState.idle && !_startRequested) {
+      _runId = null;
+      _startedBy = null;
+      _liveBroadcastBegun = false;
+      _liveBroadcastPublic = false;
+    }
+    _showTopBanner(_l10n.runLiveShareStopped);
+  }
+
   /// Pre-create the parent runs row + flip the broadcaster on so the
   /// first ping after _begin() lands successfully. The runs row is
   /// marked is_public=true (the opt-in to the LIVE window — either the
@@ -3376,10 +3561,10 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   Future<bool> _startLiveBroadcast({
     LiveShareAudience audience = LiveShareAudience.public,
   }) async {
-    final api = widget.apiClient;
+    final api = _recordingApi;
     if (api == null || api.userId == null) return false;
     final wantPublic = audience == LiveShareAudience.public;
-    _runId ??= _uuid.v4();
+    _nameRecording();
     // LiveHubClient stays nil-effect when `LIVE_HUB_URL` is unset
     // — the broadcaster falls back to the legacy
     // `live_run_pings` Supabase path. Once the Go hub is deployed
@@ -3416,11 +3601,13 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
       if (wantPublic && _liveBroadcastBegun && !_liveBroadcastPublic) {
         await api.makeRunPublic(_runId!).timeout(kBackendLoadTimeout);
       }
+      // The run's row on the server is now this account's.
+      _startedBy ??= _signedInAccount();
       _liveBroadcaster!.attach(_runId!);
       if (wantPublic || !_liveBroadcastBegun) _liveBroadcastPublic = wantPublic;
       _liveBroadcastBegun = true;
       _liveConcludeOwed = true;
-      _liveShareActive.value = true;
+      _refreshLiveShareChip();
       return true;
     } catch (e) {
       debugPrint('beginLiveBroadcast failed: $e');
@@ -3431,7 +3618,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   /// Give a live share already running the run's true start and the route it
   /// follows now, which its viewers measure cut-offs from.
   void _tellLiveShareOfRoute() {
-    final api = widget.apiClient;
+    final api = _recordingApi;
     final started = _runStartedAtWall;
     final runId = _runId;
     if (!(_liveBroadcaster?.isActive ?? false) ||
@@ -3548,7 +3735,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   /// detector's sustain clock is advanced — see the call site in
   /// [_onSnapshot].
   bool get _offRouteEscalationDeliverable =>
-      widget.apiClient != null &&
+      _recordingApi != null &&
       _runId != null &&
       (_liveBroadcaster?.isActive ?? false);
 
@@ -3578,7 +3765,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   /// [escalation] asks again. L4 — best-effort, its own catch path; a failure
   /// must never touch the recording.
   void _escalateOffRoute(OffRouteEscalation escalation) {
-    final api = widget.apiClient;
+    final api = _recordingApi;
     final runId = _runId;
     if (api == null || runId == null) {
       escalation.sendFailed(DateTime.now().millisecondsSinceEpoch);
@@ -3718,7 +3905,8 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     // If the user pre-minted the id (e.g. by tapping "Share live link"
     // before pressing GO) reuse it so the spectator URL they already
     // copied stays valid.
-    _runId ??= _uuid.v4();
+    _dropShareOfAnotherAccount();
+    _nameRecording();
     _runStartedAtWall = DateTime.now();
     // Rebind the cutoff clocks to the real start — the legs were built while
     // staging, off an approximate one. From the markers already held first,
@@ -4010,6 +4198,9 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
 
   Future<void> _askResume(cm.Run partial) async {
     if (!mounted || _state != _ScreenState.idle) return;
+    final owner = recordingOwner(partial);
+    if (widget.runStore.isErased(owner)) return _dropForErasedOwner();
+    if (_replaced(owner)) return _keepForItsOwner(partial);
     final stats = inProgressStats(partial, _unit);
     final choice = await showDialog<_ResumeChoice>(
       context: context,
@@ -4036,6 +4227,9 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
       ),
     );
     if (!mounted) return;
+    // The account can change, or be deleted, while the question is up.
+    if (widget.runStore.isErased(owner)) return _dropForErasedOwner();
+    if (_replaced(owner)) return _keepForItsOwner(partial);
     switch (choice) {
       case _ResumeChoice.resume:
         await _resumeInProgress(partial);
@@ -4043,10 +4237,19 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
         await _finalizeResumedPartial(partial);
       case _ResumeChoice.discard:
         await widget.runStore.clearInProgress();
-        if (mounted) {
-          _showTopBanner(_l10n.runResumeDiscardedBanner,
-              duration: const Duration(seconds: 3));
+        if (!mounted) return;
+        // A sign-out behind the question has saved it for its account, so
+        // there was no checkpoint left to discard.
+        if (widget.runStore.hasRun(partial.id)) {
+          final shown =
+              widget.runStore.runs.any((r) => r.id == partial.id);
+          _showTopBanner(
+              shown ? _l10n.runResumeSavedBanner : _l10n.runSavedForItsAccount,
+              duration: const Duration(seconds: 8));
+          return;
         }
+        _showTopBanner(_l10n.runResumeDiscardedBanner,
+            duration: const Duration(seconds: 3));
       case null:
         break;
     }
@@ -4061,6 +4264,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     _startRequested = true;
 
     _runId = partial.id;
+    _startedBy = recordingOwner(partial) ?? _signedInAccount();
     _runStartedAtWall = partial.startedAt;
     _rebindCutoffLegs();
     // Same rebind as a fresh start: a run resumed hours later must measure its
@@ -4103,13 +4307,19 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     // neither, the run keeps its link to the
     // route and the runner is told the line is gone, never left to find out
     // from a chip that is not there.
-    final restoredRouteId = partial.routeId;
+    final namedRouteId = partial.routeId;
+    final restoredRouteId = namedRouteId == null
+        ? null
+        : widget.routeStore.currentRouteId(namedRouteId);
     var routeLost = false;
     if (restoredRouteId != null && restoredRouteId.isNotEmpty) {
       cm.Route? match;
       try {
         final stored = await widget.runStore.loadInProgressRoute(partial.id);
-        if (stored != null && stored.id == restoredRouteId) match = stored;
+        if (stored != null &&
+            (stored.id == restoredRouteId || stored.id == namedRouteId)) {
+          match = stored;
+        }
       } catch (e) {
         debugPrint('in-progress route read failed: $e');
       }
@@ -4250,24 +4460,12 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   /// guarded: if it throws, the in-progress file is left in place so the next
   /// launch can retry.
   Future<void> _finalizeResumedPartial(cm.Run partial) async {
-    final metadata = Map<String, dynamic>.from(partial.metadata ?? {});
-    metadata[cm.MetadataKeys.recoveredFromCrash] = true;
-    metadata.remove(cm.MetadataKeys.inProgressSavedAt);
-    final run = cm.Run(
-      id: partial.id,
-      startedAt: partial.startedAt,
-      duration: partial.duration,
-      distanceMetres: partial.distanceMetres,
-      track: partial.track,
-      routeId: partial.routeId,
-      source: partial.source,
-      externalId: partial.externalId,
-      metadata: metadata,
-      createdAt: partial.createdAt,
-    );
+    final run = finishedFromPartial(partial);
     bool saved = false;
     try {
-      await widget.runStore.save(run);
+      final kept = await widget.runStore
+          .saveRecording(run, owner: recordingOwner(partial));
+      if (kept == null) return await _dropForErasedOwner();
       saved = true;
     } catch (e) {
       debugPrint('Finalize resumed partial save failed: $e');
@@ -4578,7 +4776,8 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
           freshWithin: _gpsLostThreshold,
           allowWeak: false,
         )?.point;
-        if (pos != null) {
+        // The controller names whoever is signed in on the ping.
+        if (pos != null && !_ownerErased && !_replaced(_startedBy)) {
           widget.raceController?.pushPing(
             lat: pos.lat,
             lng: pos.lng,
@@ -4602,6 +4801,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
         final pos = snapshot.currentPosition;
         if (rc != null &&
             rc.followsRecording &&
+            !_ownerErased &&
             pos != null &&
             fixedAt != null &&
             fixedAt != _raceFixOfferedAt &&
@@ -4671,7 +4871,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
       // (livePublishPoint).
       try {
         final lb = _liveBroadcaster;
-        final publish = lb == null || !lb.isActive
+        final publish = lb == null || !lb.isActive || _recordingApi == null
             ? null
             : livePublishPoint(
                 snapshot,
@@ -5104,6 +5304,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     } catch (e) {
       debugPrint('Incremental save failed: $e');
     }
+    if (_ownerErased) return;
     // After the checkpoint, never ahead of it: the followed line is written
     // once a run and must not hold up the save that makes the run
     // recoverable.
@@ -5136,6 +5337,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     final metadata = <String, dynamic>{
       cm.MetadataKeys.activityType: _activityType.name,
       cm.MetadataKeys.inProgressSavedAt: DateTime.now().toIso8601String(),
+      cm.MetadataKeys.createdByUserId: ?_startedBy,
       if (indoorEstimate || _indoorArmed) cm.MetadataKeys.indoor: true,
       if (indoorEstimate) cm.MetadataKeys.indoorEstimated: true,
       if (indoorEstimate) cm.MetadataKeys.distanceSource: 'pedometer',
@@ -5240,7 +5442,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   void _checkLivePublishHealth() {
     try {
       // Paused, the recorder takes no fixes, so there is nothing to send.
-      if (_manualPaused) return;
+      if (_manualPaused || _recordingApi == null) return;
       final lb = _liveBroadcaster;
       if (lb == null || !lb.takeNoPingWarning()) return;
       _showTopBanner(
@@ -5582,6 +5784,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
         (!_indoorArmed ||
             raw.metadata?[cm.MetadataKeys.indoorSource] == 'treadmill');
     if (noDistance &&
+        !_ownerErased &&
         !_timeOnlyChosen &&
         !beltRun &&
         widget.raceController?.isHosting != true) {
@@ -5623,7 +5826,6 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     final runId = _runId ?? raw.id;
     final resolvedRouteId =
         _selectedRoute?.id ?? _resumedRouteId ?? raw.routeId;
-    final api = widget.apiClient;
     final distanceMetres =
         indoorEstimate ? _displayDistanceMetres : raw.distanceMetres;
 
@@ -5673,19 +5875,32 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
         _healthConsent == false && cm.runHasHeartRate(run);
     if (heartRateNotSaved) run = cm.runWithoutHeartRate(run);
 
+    final owner = _startedBy;
     bool localSaved = false;
+    bool ownerErased = false;
     try {
-      await widget.runStore.save(run);
-      localSaved = true;
+      ownerErased =
+          await widget.runStore.saveRecording(run, owner: owner) == null;
+      localSaved = !ownerErased;
     } catch (e) {
       debugPrint('Run save failed: $e');
+    }
+    if (ownerErased) {
+      await widget.runStore.clearInProgress();
+      if (mounted) {
+        _closeRecording(
+            keepCheckpoint: false, message: _l10n.runNotKeptAccountDeleted);
+      }
+      return;
     }
     if (localSaved) {
       await widget.runStore.clearInProgress();
       // Best-effort write-back to Health Connect (persona #36) when the
       // user opted in. Android-only + fire-and-forget — a HC failure must
       // never touch the save flow or the finish UI.
-      if (Platform.isAndroid && widget.preferences.writeToHealthConnect) {
+      if (Platform.isAndroid &&
+          widget.preferences.writeToHealthConnect &&
+          !_replaced(owner)) {
         unawaited(HealthConnectExporter.writeRun(run).catchError((Object e) {
           debugPrint('Health Connect write-back failed: $e');
           return false;
@@ -5694,9 +5909,14 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     }
 
     if (!mounted) return;
+    if (_replaced(owner)) {
+      await _closeForItsOwner(run, saved: localSaved);
+      return;
+    }
     final guidedWasArmed = _guidedRun != null;
     setState(() {
       _finishedRun = run;
+      _finishedRunSaved = localSaved;
       _heartRateNotSaved = heartRateNotSaved;
       _setScreenState(_ScreenState.finished);
       // A guided run is armed for ONE recording — the metadata above has the
@@ -5733,6 +5953,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     // 15 s timeout, and awaiting it before the flip left the recording UI on
     // screen for seconds after the hold completed. It still runs before the
     // cloud push so the first upload carries the route id.
+    final api = _apiFor(owner);
     if (resolvedRouteId == null &&
         api != null &&
         api.userId != null &&
@@ -5764,7 +5985,8 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
             metadata: run.metadata,
             createdAt: run.createdAt,
           );
-          await widget.runStore.save(linked);
+          await widget.runStore
+              .saveRecording(linked, owner: owner);
           run = linked;
           if (mounted && _finishedRun?.id == linked.id) {
             setState(() {
@@ -5781,7 +6003,10 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
       }
     }
 
-    if (api != null && api.userId != null) {
+    // The summary can be closed while the rest is under way.
+    bool showing() => _finishedRun?.id == run.id;
+    final pushApi = _apiFor(owner);
+    if (pushApi != null && pushApi.userId != null) {
       try {
         // Honour the user's privacy_default setting. `public` →
         // is_public=true at insert time so the user doesn't have to
@@ -5798,16 +6023,22 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
         // summary forever. The run is already saved locally above
         // (line `runStore.save(run)`) and WorkManager will retry the
         // cloud sync on the next periodic schedule.
-        await _pushFinishedRun(api, run);
-        if (mounted) setState(() => _synced = true);
+        await _pushFinishedRun(pushApi, run);
+        if (mounted && showing()) setState(() => _synced = true);
       } catch (e) {
         debugPrint('Auto-sync failed: $e');
-        if (mounted) {
+        if (mounted && showing()) {
           setState(() => _syncError = _l10n.runSyncFailedSaveOffline);
         }
       }
     } else {
-      if (mounted) setState(() => _syncError = _l10n.runSavedOffline);
+      if (mounted && showing()) {
+        setState(() => _syncError = owner == null
+            ? _l10n.runSavedOffline
+            : widget.runStore.isErased(owner)
+                ? _l10n.runNotKeptAccountDeleted
+                : _l10n.runSavedForItsAccount);
+      }
     }
 
     // Live broadcast wind-down. Two things to do, both best-effort:
@@ -5828,7 +6059,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     final lb = _liveBroadcaster;
     final broadcasterActiveAtStop = lb != null && lb.isActive;
     if (_liveConcludeOwed) {
-      final api2 = widget.apiClient;
+      final api2 = _apiFor(owner);
       if (api2 != null && api2.userId != null) {
         try {
           await api2.concludeLiveBroadcast(run.id).timeout(kBackendLoadTimeout);
@@ -5855,8 +6086,46 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
 
     await _resolvePostLiveVisibility(
       run.id,
+      owner: owner,
       broadcasterActiveAtStop: broadcasterActiveAtStop,
     );
+  }
+
+  /// End a run whose owner is not the one signed in: it is saved as theirs,
+  /// and the screen goes back to its start rather than showing their summary.
+  /// The live share's row is theirs too, so its conclusion waits with the run.
+  Future<void> _closeForItsOwner(cm.Run run, {required bool saved}) async {
+    try {
+      await widget.raceController?.submitResult(
+        runId: run.id,
+        durationS: run.duration.inSeconds,
+        distanceM: run.distanceMetres,
+      );
+    } catch (e) {
+      debugPrint('race result not filed: $e');
+    }
+    if (!mounted) return;
+    _closeRecording(
+      keepCheckpoint: !saved,
+      message:
+          saved ? _l10n.runSavedForItsAccount : _l10n.runSaveFailedRelaunch,
+    );
+  }
+
+  /// Back to the start screen from a stopped recording, with [message] in
+  /// place of its summary.
+  void _closeRecording(
+      {required bool keepCheckpoint, required String message}) {
+    _liveBroadcaster?.detach();
+    _unloadWorkout();
+    if (_selectedRoute != null) _setFollowedRoute(null);
+    if (_guidedRun != null) {
+      _guidedRun = null;
+      _pushGuidedRunToWatch('');
+    }
+    _discard(keepCheckpoint: keepCheckpoint);
+    _announceA11yState(_l10n.runA11yFinished);
+    _showTopBanner(message, duration: const Duration(seconds: 8));
   }
 
   /// Post-stop visibility resolution for a run that had a live broadcast
@@ -5879,9 +6148,10 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   /// and a failed flip is disclosed via banner, never rethrown.
   Future<void> _resolvePostLiveVisibility(
     String runId, {
+    required String? owner,
     required bool broadcasterActiveAtStop,
   }) async {
-    final api = widget.apiClient;
+    final api = _apiFor(owner);
     final action = postLiveVisibilityActionOnStop(
       broadcastBegun: _liveBroadcastBegun,
       broadcasterActiveAtStop: broadcasterActiveAtStop,
@@ -5897,35 +6167,44 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     if (action == PostLiveVisibilityAction.prompt && mounted) {
       keepPublic = await showDialog<bool>(
             context: context,
-            builder: (ctx) => AlertDialog(
-              key: const ValueKey('live-share-keep-public-dialog'),
-              scrollable: true,
-              title: Text(_l10n.runLiveShareEndedTitle),
-              content: Text(_l10n.runLiveShareEndedBody),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(ctx, false),
-                  child: Text(_l10n.runLiveShareKeepPrivate),
-                ),
-                FilledButton(
-                  onPressed: () => Navigator.pop(ctx, true),
-                  child: Text(_l10n.runLiveShareKeepPublic),
-                ),
-              ],
-            ),
+            builder: (ctx) {
+              _keepPublicQuestion = ModalRoute.of(ctx);
+              return AlertDialog(
+                key: const ValueKey('live-share-keep-public-dialog'),
+                scrollable: true,
+                title: Text(_l10n.runLiveShareEndedTitle),
+                content: Text(_l10n.runLiveShareEndedBody),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(ctx, false),
+                    child: Text(_l10n.runLiveShareKeepPrivate),
+                  ),
+                  FilledButton(
+                    onPressed: () => Navigator.pop(ctx, true),
+                    child: Text(_l10n.runLiveShareKeepPublic),
+                  ),
+                ],
+              );
+            },
           ) ??
           false;
+      _keepPublicQuestion = null;
     }
 
     try {
+      // Asked again: the account can change while the question is up.
+      final sender = _apiFor(owner);
+      if (sender == null) {
+        throw StateError('the account that shared the run is not signed in');
+      }
       if (keepPublic) {
-        await api!.makeRunPublic(runId).timeout(kBackendLoadTimeout);
+        await sender.makeRunPublic(runId).timeout(kBackendLoadTimeout);
       } else {
-        await api!.makeRunPrivate(runId).timeout(kBackendLoadTimeout);
+        await sender.makeRunPrivate(runId).timeout(kBackendLoadTimeout);
       }
     } catch (e) {
       debugPrint('post-live visibility update failed: $e');
-      if (mounted) {
+      if (mounted && !_replaced(owner)) {
         _showTopBanner(keepPublic
             ? _l10n.runDetailMakePublicFailed(friendlyError(_l10n, e))
             : _l10n.runDetailMakePrivateFailed(friendlyError(_l10n, e)));
@@ -5944,7 +6223,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     if (ok) _discard();
   }
 
-  void _discard() {
+  void _discard({bool keepCheckpoint = false}) {
     // A finished run has spent its workout; keeping the runner would write
     // its plan_workout_id and step results into the next run's metadata. A
     // false start (countdown cancel, mid-run discard) keeps the choice the
@@ -5981,6 +6260,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     _stopRequested = false;
     _routeCueEpoch++;
     _runId = null;
+    _startedBy = null;
     _runStartedAtWall = null;
     _raceUndoTimer?.cancel();
     _raceUndoTimer = null;
@@ -6028,7 +6308,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     _latestFixAt = null;
     _statsNotifier.value = _LiveStats.empty;
     // Fire-and-forget — if we discarded mid-run, drop the in-progress file.
-    widget.runStore.clearInProgress();
+    if (!keepCheckpoint) widget.runStore.clearInProgress();
     _lockScreen.clear();
     _liveActivity.stop();
     _lastNotificationAt = null;
@@ -6049,6 +6329,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
       _stepsCarriedIn = 0;
       _cadence = 0;
       _finishedRun = null;
+      _finishedRunSaved = false;
       _synced = false;
       _syncError = null;
       _manualPaused = false;
@@ -6091,6 +6372,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     // shell in non-swipeable state.
     _releaseShellSignals();
     WidgetsBinding.instance.removeObserver(this);
+    liveShareEnders.remove(_endShareAtSignOut);
     pendingStartWorkout.removeListener(_onPendingStartWorkout);
     pendingArmGuidedRun.removeListener(_onPendingArmGuidedRun);
     runStopRequests.removeListener(_onDockedStopRequest);
@@ -6105,6 +6387,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     _raceUndoTimer?.cancel();
     widget.preferences.removeListener(_onPrefsChange);
     widget.runStore.removeListener(_onPrefsChange);
+    widget.runStore.removeListener(_onOwnerMayBeErased);
     widget.training.removeListener(_onTrainingChange);
     widget.shown?.removeListener(_onShownChange);
     _trainingDebounce?.cancel();
@@ -6314,18 +6597,14 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   /// How long a Start waits to hear whether its workout still stands.
   static const _startCheckWait = Duration(seconds: 4);
 
+  /// The part of it kept for the plan saved on the phone.
+  static const _savedPlanWait = Duration(seconds: 1);
+
   /// Resolves false when the plan changed under the runner and nothing should
   /// start.
   Future<bool> _startStructuredWorkout(PlanWorkoutRow held) async {
     if (_state != _ScreenState.idle) return true;
-    final planRead = widget.training
-        .fetchPlanForWorkout(held)
-        .timeout(kBackendLoadTimeout)
-        .then<Map<String, int>>(planPaceBag)
-        .catchError((Object e) {
-      debugPrint('fetchPlanForWorkout failed for ${held.id}: $e');
-      return const <String, int>{};
-    });
+    final planRead = _planPacesFor(held);
     final wo = await _workoutAsPlanned(held);
     if (!mounted) return false;
     if (wo == null) {
@@ -6353,7 +6632,10 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
       _activeWorkoutRow = wo;
     });
     _publishWorkoutBand();
-    if (mounted) {
+    if (paces == null && workoutUsesPlanPaces(wo)) {
+      showTopBanner(context, _l10n.runWorkoutPacesUnread,
+          duration: kTopBannerMaxDuration);
+    } else {
       showTopBanner(context, _l10n.runWorkoutLoaded(steps.length));
     }
     return true;
@@ -6396,16 +6678,19 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     _publishWorkoutBand();
   }
 
+  // Rewind too: it throws away what the step it goes back to measured.
+  final _workoutPressGate = DoubleTapGate();
+
   void _onSkipWorkoutStep() {
     final r = _workoutRunner;
-    if (r == null) return;
+    if (r == null || !_workoutPressGate.accept()) return;
     r.skipStep();
     _publishWorkoutBand();
   }
 
   void _onRewindWorkoutStep() {
     final r = _workoutRunner;
-    if (r == null) return;
+    if (r == null || !_workoutPressGate.accept()) return;
     if (r.rewindStep()) _publishWorkoutBand();
   }
 
@@ -6581,8 +6866,8 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
           // to stop.
           ValueListenableBuilder<bool>(
             valueListenable: _liveShareActive,
-            builder: (context, active, _) {
-              final set = _idleOptionsSet(l10n, active || _liveShareRequested);
+            builder: (context, _, _) {
+              final set = _idleOptionsSet(l10n, _liveShareArmed);
               final button = IconButton(
                 key: const ValueKey('run-idle-options'),
                 icon: Badge(
@@ -6640,7 +6925,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
 
   Future<void> _openIdleOptions() async {
     final l10n = _l10n;
-    final liveArmed = _liveShareActive.value || _liveShareRequested;
+    final liveArmed = _liveShareArmed;
     final today = _idleTodaysWorkout;
     final guided = _guidedRun;
     final preset = _strategyPreset;
@@ -7510,7 +7795,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   /// Add to board on a summary whose upload failed: one more upload of the
   /// run the summary shows. Throws when it fails again.
   Future<void> _retrySummarySync() async {
-    final api = widget.apiClient;
+    final api = _recordingApi;
     final run = _finishedRun;
     if (api == null ||
         api.userId == null ||
@@ -7578,7 +7863,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
                 ? null
                 : FinishedCourseClaims(
                     key: ValueKey('course-claims-${finished.id}'),
-                    api: widget.apiClient,
+                    api: _recordingApi,
                     runId: finished.id,
                     covered: _coveredCourses,
                     synced: _synced,

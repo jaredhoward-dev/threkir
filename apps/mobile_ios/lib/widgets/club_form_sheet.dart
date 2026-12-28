@@ -2,16 +2,20 @@ import 'package:api_client/api_client.dart' show safeErrorLabel;
 import 'package:core_models/core_models.dart'
     show ClubRow, StravaClubLinkError, StravaClubLinkFailure;
 import 'package:flutter/material.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import 'package:ui_kit/ui_kit.dart'
-    show ChoiceChipOption, ChoiceChipRow, FieldColumn;
+    show ChoiceChipOption, ChoiceChipRow, FieldColumn, wrappingChoiceChip;
 
 import '../auth_error.dart';
+import '../club_place.dart';
 import '../club_slug.dart';
+import '../geocoding.dart' show PlaceLookup, lookupPlace;
 import '../l10n/gen/app_localizations.dart';
 import '../rate_limit_message.dart';
 import '../social_service.dart';
 import '../text_limits.dart';
+import 'char_limit_counter.dart';
 import 'full_screen_form.dart';
 import 'strava_clubs_section.dart' show stravaClubLinkErrorMessage;
 import 'top_banner.dart';
@@ -38,6 +42,7 @@ Future<String?> showClubFormSheet(
   String? initialLocation,
   int? stravaClubId,
   Future<void> Function(String clubId, int stravaClubId)? linkStravaClub,
+  @visibleForTesting Future<PlaceLookup> Function(String)? geocoder,
 }) {
   final formKey = GlobalKey<_ClubFormScreenState>();
   return showFullScreenForm<String>(
@@ -57,6 +62,7 @@ Future<String?> showClubFormSheet(
           initialLocation: initialLocation,
           stravaClubId: linkStravaClub == null ? null : stravaClubId,
           linkStravaClub: linkStravaClub,
+          geocoder: geocoder,
         ),
   );
 }
@@ -76,6 +82,9 @@ class _ClubFormScreen extends StatefulWidget {
   final String? initialLocation;
   final int? stravaClubId;
   final Future<void> Function(String clubId, int stravaClubId)? linkStravaClub;
+
+  /// Test seam; production geocodes through [lookupPlace].
+  final Future<PlaceLookup> Function(String)? geocoder;
   const _ClubFormScreen({
     super.key,
     required this.social,
@@ -84,6 +93,7 @@ class _ClubFormScreen extends StatefulWidget {
     this.initialLocation,
     this.stravaClubId,
     this.linkStravaClub,
+    this.geocoder,
   });
 
   @override
@@ -159,8 +169,56 @@ class _ClubFormScreenState extends State<_ClubFormScreen> {
     super.dispose();
   }
 
-  Future<void> _submit() async {
+  Future<PlaceLookup> _lookUpPlace(String label) async {
+    try {
+      return await (widget.geocoder ??
+          (q) => lookupPlace(q, apiKey: dotenv.env['MAPTILER_KEY'] ?? ''))(label);
+    } catch (e) {
+      debugPrint('club form: place lookup failed: ${safeErrorLabel(e)}');
+      return const PlaceLookup.unavailable();
+    }
+  }
+
+  /// The location could not be looked up: try again, save the club off the
+  /// map, or go back to the form.
+  Future<void> _askAboutPlace() async {
+    final l10n = AppLocalizations.of(context);
+    final withoutPlace = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        scrollable: true,
+        content: Text(_isEdit
+            ? l10n.clubFormPlaceUnavailableEdit
+            : l10n.clubFormPlaceUnavailable),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(l10n.commonCancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(
+                _isEdit ? l10n.clubFormSaveAnyway : l10n.clubFormCreateAnyway),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(l10n.placeSearchRetry),
+          ),
+        ],
+      ),
+    );
+    if (withoutPlace == null || !mounted) return;
+    await _submit(withoutPlace: withoutPlace);
+  }
+
+  Future<void> _submit({bool withoutPlace = false}) async {
     if (_busy) return;
+    if (refuseTooLong(context, [
+      _name, _description, _location,
+      _website, _instagram, _strava, _facebook,
+    ])) {
+      return;
+    }
     final l10n = AppLocalizations.of(context);
     final name = _name.text.trim();
     // Empty name used to return silently — Save looked dead. Flag the
@@ -199,12 +257,31 @@ class _ClubFormScreenState extends State<_ClubFormScreen> {
       _error = null;
     });
     try {
+      final existing = widget.existing;
+      final savedLabel = existing?.locationLabel;
+      final answer = await clubPlaceFields(
+        typed: _location.text,
+        saved: savedLabel,
+        withoutPlace: withoutPlace,
+        lacksPoint: () async =>
+            existing != null &&
+            savedLabel != null &&
+            await widget.social.clubLacksPoint(existing.id, savedLabel),
+        lookup: _lookUpPlace,
+      );
+      if (!mounted) return;
+      if (answer is ClubPlaceUnavailable) {
+        setState(() => _busy = false);
+        await _askAboutPlace();
+        return;
+      }
+      final place = answer is ClubPlaceSet ? answer.place : null;
       if (_isEdit) {
         await widget.social.updateClub(
           widget.existing!.id,
           name: name,
           description: _description.text,
-          locationLabel: _location.text,
+          place: place,
           isPublic: _isPublic,
           websiteUrl: _website.text,
           instagramUrl: _instagram.text,
@@ -221,9 +298,8 @@ class _ClubFormScreenState extends State<_ClubFormScreen> {
         description: _description.text.trim().isEmpty
             ? null
             : _description.text.trim(),
-        locationLabel: _location.text.trim().isEmpty
-            ? null
-            : _location.text.trim(),
+        locationLabel: place?.label,
+        locationPoint: place?.point,
         isPublic: _isPublic,
         joinPolicy: _joinPolicy,
         websiteUrl: _website.text,
@@ -322,7 +398,7 @@ class _ClubFormScreenState extends State<_ClubFormScreen> {
                 TextField(
                   controller: _name,
                   autofocus: true,
-                  maxLength: kClubNameMaxLength,
+                  buildCounter: charLimitCounter(_name, kClubNameMaxLength),
                   decoration: InputDecoration(
                     labelText: l10n.clubFormNameLabel,
                     errorText: _nameError,
@@ -334,14 +410,16 @@ class _ClubFormScreenState extends State<_ClubFormScreen> {
                 TextField(
                   controller: _description,
                   maxLines: 3,
-                  maxLength: kClubDescriptionMaxLength,
+                  buildCounter: charLimitCounter(
+                      _description, kClubDescriptionMaxLength),
                   decoration: InputDecoration(
                     labelText: l10n.clubFormDescriptionLabel,
                   ),
                 ),
                 TextField(
                   controller: _location,
-                  maxLength: kClubLocationLabelMaxLength,
+                  buildCounter: charLimitCounter(
+                      _location, kClubLocationLabelMaxLength),
                   decoration: InputDecoration(
                     labelText: l10n.clubFormLocationLabel,
                     hintText: l10n.clubFormLocationHint,
@@ -385,21 +463,21 @@ class _ClubFormScreenState extends State<_ClubFormScreen> {
                   spacing: 8,
                   children: [
                     if (_isPublic) ...[
-                      ChoiceChip(
-                        label: Text(l10n.clubFormJoinOpen),
+                      wrappingChoiceChip(
+                        label: l10n.clubFormJoinOpen,
                         selected: _joinPolicy == 'open',
                         onSelected: (_) =>
                             setState(() => _joinPolicy = 'open'),
                       ),
-                      ChoiceChip(
-                        label: Text(l10n.clubFormJoinRequest),
+                      wrappingChoiceChip(
+                        label: l10n.clubFormJoinRequest,
                         selected: _joinPolicy == 'request',
                         onSelected: (_) =>
                             setState(() => _joinPolicy = 'request'),
                       ),
                     ] else
-                      ChoiceChip(
-                        label: Text(l10n.clubFormJoinInvite),
+                      wrappingChoiceChip(
+                        label: l10n.clubFormJoinInvite,
                         selected: _joinPolicy == 'invite',
                         onSelected: (_) =>
                             setState(() => _joinPolicy = 'invite'),
@@ -431,12 +509,11 @@ class _LinkField extends StatelessWidget {
   Widget build(BuildContext context) {
     return TextField(
       controller: controller,
-      maxLength: 500,
+      buildCounter: charLimitCounter(controller, 500, onlyOver: true),
       keyboardType: TextInputType.url,
       decoration: InputDecoration(
         labelText: label,
         hintText: hint,
-        counterText: '',
       ),
     );
   }

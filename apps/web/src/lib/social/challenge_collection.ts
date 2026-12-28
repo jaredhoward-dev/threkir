@@ -18,6 +18,13 @@ export function challengeCollection<T extends CollectionRef>(
 	return collections.find((c) => c.id === parkCollectionId) ?? null;
 }
 
+/// Whether the server refused a challenge because the collection picked for it
+/// was retired after the form read the list
+/// (`challenges_refuse_retired_collection`, 20280725700000).
+export function isRetiredCollectionRefusal(e: unknown): boolean {
+	return e instanceof Error && /^park_collection_retired\b/.test(e.message);
+}
+
 /// Whether a list of challenges needs the collections read at all.
 export function anyCollectionScoped(
 	challenges: readonly { park_collection_id: string | null }[]

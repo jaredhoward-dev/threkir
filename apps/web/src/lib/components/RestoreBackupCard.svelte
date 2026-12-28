@@ -63,7 +63,7 @@
 <section class="card" id="restore" data-testid="restore-card">
 	<SectionHeader id="restore-heading" label={m('settingsAccount.restoreHeading')} />
 	<p class="desc">{m('settingsAccount.restoreDesc')}</p>
-	<button class="btn btn-outline" onclick={() => restoreFileInput.click()} disabled={restoring}>
+	<button class="btn btn-outline" onclick={() => (restoring ? undefined : restoreFileInput.click())} aria-disabled={restoring}>
 		<span class="material-symbols">unarchive</span>
 		{restoring
 			? restoreProgress
@@ -86,6 +86,7 @@
 			{m('settingsAccount.restoreResult', { runs: restoreResult.runsImported, tracks: restoreResult.tracksUploaded, routes: restoreResult.routesImported })}
 			{#if restoreResult.gymWorkoutsImported + restoreResult.foodLogImported > 0}<br />{m('settingsAccount.restoreLogsResult', { gym: restoreResult.gymWorkoutsImported, food: restoreResult.foodLogImported })}{/if}
 			{#if restoreResult.runsAlreadyHere > 0}<br />{m('settingsAccount.restoreAlreadyHere', { n: restoreResult.runsAlreadyHere })}{/if}
+			{#if restoreResult.runsGoneOnStrava > 0}<br />{m('settingsAccount.restoreGoneOnStrava', { n: restoreResult.runsGoneOnStrava })}{/if}
 			{#if restoreResult.warnings.length > 0}<br /><small>{m('settingsAccount.restoreWarnings', { n: restoreResult.warnings.length })}</small>{/if}
 		</p>
 		<RunsInTrashNote count={restoreResult.runsInTrash} />

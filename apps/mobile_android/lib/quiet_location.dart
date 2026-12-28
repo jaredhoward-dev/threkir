@@ -3,8 +3,6 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 
-import 'auth_error.dart';
-import 'l10n/gen/app_localizations.dart';
 import 'last_browse_fix.dart';
 
 /// Location for **browsing**: centring a map, a Locate button, "routes near
@@ -132,21 +130,6 @@ Future<Position> locateForBrowse({
     }
     Error.throwWithStackTrace(e, st);
   }
-}
-
-/// Why a [locateForBrowse] call failed, for the "Location unavailable:
-/// {error}" banners: refused permission, location switched off and no fix in
-/// time each say so, anything else reads as [friendlyError]. Never the raw
-/// exception text, which is English and names plugin internals.
-String browseLocateErrorText(AppLocalizations l10n, Object error) {
-  if (error is PermissionDeniedException) {
-    return l10n.locationErrorPermissionDenied;
-  }
-  if (error is LocationServiceDisabledException) {
-    return l10n.locationErrorServicesOff;
-  }
-  if (error is TimeoutException) return l10n.locationErrorNoFix;
-  return friendlyError(l10n, error);
 }
 
 bool _granted(LocationPermission perm) =>

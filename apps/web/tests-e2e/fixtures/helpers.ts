@@ -133,7 +133,9 @@ export async function refreshStorageState(
 	baseURL: string,
 	user: SeededUser
 ) {
-	const ctx = await browser.newContext({ baseURL });
+	// A new context inherits the spec's own `storageState`. Signed in, /login
+	// leaves for the dashboard, sometimes before the form can be filled.
+	const ctx = await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
 	const page = await ctx.newPage();
 	try {
 		await signIn(page, user);

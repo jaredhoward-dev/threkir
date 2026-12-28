@@ -4,13 +4,13 @@
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import CoachChat from '#lib/components/CoachChat.svelte';
-	import { fetchActivePlanOverview, fetchMyPlans } from '#lib/core/data.ts';
+	import { fetchMyPlansWithError } from '#lib/core/data.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import { supabase } from '#lib/core/supabase.ts';
 	import { guidedRunLibrary, type GuidedRun } from '#lib/training/guided_runs.ts';
 	import { coachEnabled } from '#lib/coach/coach_flag.ts';
 	import type { CoachPlanScope } from '#lib/coach/types.ts';
-	import { currentSeason } from '#lib/training/plan_current.ts';
+	import { currentSeason, pickCurrentPlan } from '#lib/training/plan_current.ts';
 	import { todayISO } from '#lib/training/training.ts';
 	import AiDisclosureNotice from '#lib/components/AiDisclosureNotice.svelte';
 	import AiTag from '#lib/components/AiTag.svelte';
@@ -36,6 +36,9 @@
 	const COACH_PATH = '/messages/coach';
 
 	let plans = $state<TrainingPlan[]>([]);
+	// The plans name the conversation, so until they are read none is opened
+	// and nothing can be sent (decisions § 3442).
+	let plansFailed = $state(false);
 	let planId = $state<string | null>(null);
 	let planScope = $state<CoachPlanScope>('plan');
 	let loaded = $state(false);
@@ -108,13 +111,16 @@
 			aiDisclosure = { version: null, acceptedAt: null };
 		}
 		coachConsentChecked = true;
-		try {
-			plans = await fetchMyPlans();
-		} catch (_) {
-			plans = [];
-		}
-		await resolvePlanId();
+		await loadPlans();
 		loaded = true;
+	}
+
+	async function loadPlans() {
+		const read = await fetchMyPlansWithError().catch((error: unknown) => ({ plans: null, error }));
+		plansFailed = !!read.error;
+		if (read.error || !read.plans) return;
+		plans = read.plans;
+		resolvePlanId();
 	}
 
 	async function acceptCoachConsent() {
@@ -159,7 +165,7 @@
 		if (loaded) resolvePlanId();
 	});
 
-	async function resolvePlanId() {
+	function resolvePlanId() {
 		const fromUrl = urlPlanParam;
 		// Explicit "no plan" sentinel — user picked "No plan" in the
 		// strip dropdown. Stay null; do NOT fall back to the active
@@ -189,11 +195,8 @@
 			return;
 		}
 		// No (or stale) query param — default to the user's active plan.
-		const { overview, error } = await fetchActivePlanOverview();
-		// A failed read leaves the chat on recent runs only; the chat's own
-		// context strip reads the plan again and says it could not load.
-		if (error) console.error('[coach] active plan lookup failed', { message: error.message });
-		planId = overview?.plan.id ?? null;
+		const active = pickCurrentPlan(plans.filter((p) => p.status === 'active'), todayISO());
+		planId = (active.current ?? active.upcoming)?.id ?? null;
 	}
 
 	function pickPlan(next: string) {
@@ -282,6 +285,11 @@
 						{coachConsentSaving ? m('coachPage.consentSaving') : m('coachPage.consentAccept')}
 					</button>
 				</div>
+			</div>
+		{:else if plansFailed}
+			<div class="muted" role="alert" data-testid="coach-plans-error">
+				<p>{m('plansPage.loadError')}</p>
+				<button type="button" class="btn btn-outline btn-sm" onclick={handsFocus(loadPlans, ['[data-testid="coach-plans-error"] button', '#main-content textarea'])}>{m('plansPage.retry')}</button>
 			</div>
 		{:else}
 			{#key `${planScope}:${planId}`}

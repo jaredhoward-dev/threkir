@@ -102,10 +102,20 @@ export type OwedMark = 'owed' | 'gone' | 'refunded' | 'not_charged' | 'failed';
 /// What a person said they did about a payment on `payment_problems`. `returned`
 /// is money already back by another way. `handled` is anything else: a later debt
 /// on it is listed again, and a person decides. Mirrors
-/// `private.payment_settled_by_hand`, which keeps both off the sweep.
+/// `private.refund_settled_by_hand`, which keeps both off the sweep.
+///
+/// `date_dropped` and `paid_without_seat` are neither: they say the buyer kept
+/// their payment, for another date or for a seat given by hand. A refund decided
+/// after that is a new decision, and the buyer has been told it is coming
+/// (decisions § 3467, § 3477). `unseated` is why a delivery refuses the seat: that
+/// is no such decision, so `paid_without_seat` still holds against it.
 export type HandSettlement = 'returned' | 'handled' | 'none' | 'failed';
 
-export async function handSettlement(service: DbClient, problemId: string): Promise<HandSettlement> {
+export async function handSettlement(
+  service: DbClient,
+  problemId: string,
+  unseated?: UnseatedReason,
+): Promise<HandSettlement> {
   const { data, error } = await service
     .from('payment_problem_settlements')
     .select('reason')
@@ -115,7 +125,9 @@ export async function handSettlement(service: DbClient, problemId: string): Prom
     console.error('payment settlement read failed (code):', error?.code ?? 'unknown', 'for:', problemId);
     return 'failed';
   }
-  const reasons = (data ?? []).map((s) => s.reason);
+  const refusedSeat = unseated === 'full' || unseated === 'already_paid';
+  const reasons = (data ?? []).map((s) => s.reason)
+    .filter((r) => r !== 'date_dropped' && (r !== 'paid_without_seat' || refusedSeat));
   if (reasons.length === 0) return 'none';
   return reasons.some((r) => r === 'refund_stuck' || r === 'refund_returned') ? 'returned' : 'handled';
 }
@@ -144,8 +156,8 @@ export async function refundOrder(
     return { orderId: order.id, outcome: 'failed', code: MARK_FAILURES[mark] };
   }
 
-  const settled = await handSettlement(service, order.id);
-  if (settled === 'returned') return { orderId: order.id, outcome: 'already_refunded' };
+  const settled = await handSettlement(service, order.id, unseated);
+  if (settled === 'returned') return { orderId: order.id, outcome: 'already_refunded', byHand: true };
   if (settled !== 'none') {
     return {
       orderId: order.id,
@@ -370,6 +382,42 @@ export function stripeRestRefunds(
       if (typeof charge?.refunded !== 'boolean') throw new Error('payment has no readable charge');
       return charge.refunded;
     },
+  };
+}
+
+/// Whether refunds that have not failed cover the whole payment right now. Throws
+/// when Stripe does not say.
+export type RefundCheck = (paymentIntentId: string) => Promise<boolean>;
+
+/// Reads each refund's own status, not only the charge's `refunded` (decisions
+/// § 3440). A list Stripe did not send in full proves nothing.
+export function stripeRefundCheck(
+  secretKey: string,
+  environments: readonly string[],
+  fetchImpl: typeof fetch = fetch,
+): RefundCheck {
+  return async (paymentIntentId) => {
+    const res = await fetchImpl(
+      `${STRIPE_PAYMENT_INTENTS_URL}/${encodeURIComponent(paymentIntentId)}?expand[]=latest_charge.refunds`,
+      { headers: { 'Authorization': `Bearer ${secretKey}`, 'Stripe-Version': STRIPE_READ_VERSION } },
+    );
+    if (!res.ok) throw await stripeError(res, 'paymentIntents.retrieve');
+    const { latest_charge: charge, metadata } = await res.json() as {
+      latest_charge?: {
+        amount?: unknown;
+        refunded?: unknown;
+        refunds?: { data?: Array<{ amount?: unknown; status?: unknown }>; has_more?: unknown } | null;
+      } | null;
+      metadata?: Record<string, string> | null;
+    };
+    if (paymentOrigin(metadata ?? {}, environments) === 'other') throw new PaymentElsewhereError();
+    if (typeof charge?.amount !== 'number' || !Array.isArray(charge.refunds?.data)) {
+      throw new Error('payment has no readable refunds');
+    }
+    const standing = charge.refunds.data
+      .filter((r) => r.status === 'succeeded' || r.status === 'pending')
+      .reduce((sum, r) => sum + (typeof r.amount === 'number' ? r.amount : 0), 0);
+    return charge.refunded === true && charge.refunds.has_more !== true && charge.amount > 0 && standing >= charge.amount;
   };
 }
 

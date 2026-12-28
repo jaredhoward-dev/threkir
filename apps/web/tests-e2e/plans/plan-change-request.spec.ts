@@ -88,6 +88,33 @@ async function seedRequest(): Promise<string> {
 	return id;
 }
 
+/// A pending request naming the seeded tempo day a race, or a stale one when
+/// its fingerprint is not the plan's.
+async function seedRaceRequest(): Promise<string> {
+	const id = crypto.randomUUID();
+	const day = { scheduled_date: browserDate(3), target_duration_seconds: null, race_name: null, race_priority: null, skipped_at: null };
+	const { error } = await admin.from('plan_change_requests').insert({
+		id,
+		plan_id: planId,
+		athlete_id: USER_B.id,
+		coach_id: USER_C_PRO.id,
+		race: {
+			operation: { op: 'add_race', date: browserDate(3), name: 'Harbour 5K', distance_m: 5000, priority: 'C' },
+			changes: [
+				{
+					id: tempoId,
+					before: { ...day, kind: 'tempo', target_distance_m: 8_000 },
+					after: { ...day, kind: 'race', target_distance_m: 5_000, race_name: 'Harbour 5K', race_priority: 'C' },
+				},
+			],
+			goal: null,
+			fingerprint: 'not the plan as it is',
+		},
+	});
+	expect(error).toBeNull();
+	return id;
+}
+
 async function readWorkout(id: string) {
 	return readRow(
 		'plan workout',
@@ -168,6 +195,30 @@ test.describe('athlete — send a change to the coach', () => {
 		await expect(box.getByTestId('ai-adjust-send')).toHaveCount(0);
 	});
 
+	test('with the coach unread, the change is not offered as a plain apply', async ({ page, mockRoute }) => {
+		let fail = true;
+		await mockRoute(page, '**/rest/v1/training_plans*', async (route) => {
+			const url = route.request().url();
+			if (!fail || !url.includes('select=assigned_by_coach_id')) return route.fallback();
+			await route.fulfill({
+				status: 500,
+				contentType: 'application/json',
+				body: JSON.stringify({ message: 'simulated training_plans failure' }),
+			});
+		});
+		const box = await suggest(page, mockRoute);
+		const note = box.getByTestId('ai-adjust-coach-unread');
+		await expect(note).toBeVisible({ timeout: 10_000 });
+		await expect(box.getByRole('button', { name: 'Apply AI-suggested changes' })).toHaveCount(0);
+		await expect(box.getByRole('button', { name: 'Apply anyway' })).toBeVisible();
+
+		fail = false;
+		await note.getByRole('button').click();
+		await expect(box.getByTestId('ai-adjust-send')).toBeVisible({ timeout: 10_000 });
+		await expect(note).toHaveCount(0);
+		expect((await readWorkout(easyId)).scheduled_date).toBe(browserDate(1));
+	});
+
 	test('the athlete withdraws a pending request from the conversation', async ({ page }) => {
 		const id = await seedRequest();
 		await page.goto(`/messages/${USER_C_PRO.id}`);
@@ -214,6 +265,20 @@ test.describe('coach — approve or decline', () => {
 		expect(req.workouts).toEqual([{ id: easyId, scheduled_date: browserDate(2) }]);
 		expect((await readWorkout(easyId)).scheduled_date).toBe(browserDate(2));
 		expect(Number((await readWorkout(tempoId)).target_distance_m)).toBe(8_000);
+	});
+
+	test('a race the plan has moved on from is shown in words, not applied, and can be declined', async ({ page }) => {
+		const id = await seedRaceRequest();
+		await page.goto(`/plans/${planId}`);
+		const card = page.getByTestId('plan-change-request');
+		await expect(card.getByTestId('plan-change-race')).toContainText('Harbour 5K', { timeout: 10_000 });
+		await expect(card.getByTestId('plan-change-line-toggle')).toHaveCount(0);
+		await card.getByTestId('plan-change-approve').click();
+		await expect(page.getByText('The plan has changed since this was sent')).toBeVisible({ timeout: 10_000 });
+		expect((await readRequest(id)).status).toBe('pending');
+		expect(Number((await readWorkout(tempoId)).target_distance_m)).toBe(8_000);
+		await card.getByTestId('plan-change-decline').click();
+		await expect.poll(async () => (await readRequest(id)).status).toBe('declined');
 	});
 
 	test('the coach declines from the conversation with a note', async ({ page }) => {

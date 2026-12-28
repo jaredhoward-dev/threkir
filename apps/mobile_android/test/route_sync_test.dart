@@ -5,17 +5,32 @@ import 'dart:io';
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
+import 'package:plugin_platform_interface/plugin_platform_interface.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import '../lib/background_sync.dart';
 import '../lib/legacy_route_id.dart';
 import '../lib/local_route_store.dart';
 import '../lib/local_run_store.dart';
+import '../lib/offline_tile_pack.dart';
+import '../lib/screens/roadbook_screen.dart';
 import '../lib/server_route_reconcile.dart';
 import '../lib/sync_service.dart';
+import '../lib/watch_ingest_queue.dart';
+import '../lib/watch_sent_routes.dart';
 
 const _me = 'user-a';
 const _legacy = '1760000000123';
+const _watched = 'a1b2c3d4-0000-4000-8000-00000000000a';
+
+class _Docs extends PathProviderPlatform with MockPlatformInterfaceMixin {
+  _Docs(this.path);
+  final String path;
+  @override
+  Future<String?> getApplicationDocumentsPath() async => path;
+}
 
 /// The server as a sync cycle sees it: a `routes` table, a `runs` table whose
 /// `route_id` is a foreign key onto it, and the caller's session.
@@ -28,6 +43,10 @@ class _Server extends ApiClient {
   bool failOwnedRead = false;
   Future<void> Function()? duringOwnedRead;
   Completer<void>? holdRoutePush;
+  String? loseAnswerFor;
+
+  /// The ids of the markers each route was given.
+  final Map<String, List<String>> markers = {};
 
   /// Every write, in the order it arrived.
   final List<String> log = [];
@@ -49,9 +68,79 @@ class _Server extends ApiClient {
       if (routeOwner[route.id] == session) {
         throw RouteAlreadySavedException(route.id);
       }
-      throw const PostgrestException(message: 'duplicate key', code: '23505');
+      throw RouteIdTakenException(route.id);
     }
     addRoute(route, owner: session!);
+    if (loseAnswerFor == route.id) {
+      loseAnswerFor = null;
+      throw const SocketException('connection closed');
+    }
+  }
+
+  @override
+  Future<void> deleteRoute(String routeId) async {
+    log.add('delete route $routeId');
+    if (!routes.containsKey(routeId)) return;
+    if (routeOwner[routeId] != session && !clubRoutes.contains(routeId)) {
+      throw RouteDeleteRefusedException(routeId);
+    }
+    routes.remove(routeId);
+    routeOwner.remove(routeId);
+  }
+
+  /// Another member's routes in a club the caller runs, which "club admins
+  /// delete club routes" lets them delete.
+  final Set<String> clubRoutes = {};
+
+  @override
+  Future<bool> deleteOwnRoute(String routeId) async {
+    log.add('delete own route $routeId');
+    if (routeOwner[routeId] != session) return false;
+    routes.remove(routeId);
+    routeOwner.remove(routeId);
+    return true;
+  }
+
+  Future<void> Function()? duringRunSave;
+  bool failRunLink = false;
+
+  @override
+  Future<void> saveRun(Run run,
+      {bool? isPublic, bool followersOnly = false}) async {
+    await saveRunsBatch([run]);
+    await duringRunSave?.call();
+  }
+
+  @override
+  Future<void> linkRunToLandedRoute(String runId, String routeId) async {
+    log.add('link run $runId $routeId');
+    if (failRunLink) throw const SocketException('offline');
+    final run = runs[runId];
+    if (run == null || run.routeId != null) return;
+    if (!routes.containsKey(routeId)) {
+      throw const PostgrestException(
+        code: '23503',
+        message: 'violates foreign key constraint "runs_route_id_fkey"',
+      );
+    }
+    _land(run, routeId);
+  }
+
+  @override
+  Future<void> addRouteMarkers(
+    String routeId,
+    List<
+            ({
+              String id,
+              String kind,
+              String label,
+              double lat,
+              double lng,
+              Map<String, dynamic> meta
+            })>
+        added,
+  ) async {
+    markers.putIfAbsent(routeId, () => []).addAll(added.map((m) => m.id));
   }
 
   bool failRouteRead = false;
@@ -111,7 +200,10 @@ class _Server extends ApiClient {
   }) async {
     for (final run in runs) {
       log.add('upsert run ${run.id}');
-      final dead = run.routeId != null && !routes.containsKey(run.routeId);
+      final route = run.routeId;
+      final dead = route != null &&
+          (!routes.containsKey(route) ||
+              (ApiClient.runRouteLinkWaits?.call(route) ?? false));
       _land(run, dead ? null : run.routeId);
       if (dead) ApiClient.onRunRouteLinkDropped?.call(run.id, run.routeId!);
     }
@@ -147,6 +239,30 @@ class _Server extends ApiClient {
   }
 }
 
+class _HookPacks extends OfflineTilePackStore {
+  _HookPacks(Future<Directory> Function() root, this.onMove)
+      : super(root: root);
+  final Future<void> Function() onMove;
+
+  @override
+  Future<void> movePack(String oldRouteId, String newRouteId) async {
+    await super.movePack(oldRouteId, newRouteId);
+    await onMove();
+  }
+}
+
+class _StuckPacks extends OfflineTilePackStore {
+  _StuckPacks(Future<Directory> Function() root, {this.onMove})
+      : super(root: root);
+  final void Function()? onMove;
+
+  @override
+  Future<void> movePack(String oldRouteId, String newRouteId) async {
+    onMove?.call();
+    throw const FileSystemException('disk full');
+  }
+}
+
 Route _route(String id,
         {String userId = '',
         bool starred = false,
@@ -172,6 +288,14 @@ Route _route(String id,
 Route _pulled(String id, {String userId = _me}) =>
     _route(id, userId: userId, createdAt: DateTime.utc(2026, 11, 1));
 
+const _watchRun = {
+  'id': 'w',
+  'started_at': '2026-12-01T08:00:00Z',
+  'duration_s': 1500,
+  'distance_m': 5000.0,
+  'source': 'watch',
+};
+
 Run _run(String id, {String? routeId}) => Run(
       id: id,
       startedAt: DateTime.utc(2026, 12, 1, 8),
@@ -192,25 +316,47 @@ void main() {
   late LocalRouteStore routes;
   late LocalRunStore runs;
   late SyncService sync;
+  late WatchIngestQueue watch;
+
+  late Directory packDir;
+  var recording = false;
 
   Future<void> launch() async {
     routes = LocalRouteStore()..currentUserIdProvider = () => server.session;
-    await routes.init(overrideDirectory: routeDir);
-    runs = LocalRunStore()..currentUserIdProvider = () => server.session;
+    await routes.init(
+        overrideDirectory: routeDir,
+        renamePack: (from, to) =>
+            OfflineTilePackStore.renamePack(from, to, root: packDir));
+    runs = LocalRunStore()
+      ..currentUserIdProvider = (() => server.session)
+      ..currentRouteIdProvider = routes.currentRouteId;
     await runs.init(overrideDirectory: runDir);
-    sync = SyncService(apiClient: server, runStore: runs, routeStore: routes);
+    PathProviderPlatform.instance = _Docs(root.path);
+    watch = WatchIngestQueue();
+    await watch.init();
+    sync = SyncService(
+      apiClient: server,
+      runStore: runs,
+      routeStore: routes,
+      watchQueue: watch,
+      recording: () => recording,
+    )..tilePacks = OfflineTilePackStore(root: () async => packDir);
   }
 
   setUp(() async {
     root = Directory.systemTemp.createTempSync('route_sync_');
     routeDir = Directory('${root.path}/routes')..createSync();
     runDir = Directory('${root.path}/runs')..createSync();
+    packDir = Directory('${root.path}/packs')..createSync();
+    recording = false;
+    SharedPreferences.setMockInitialValues({});
     server = _Server();
     await launch();
   });
 
   tearDown(() async {
     ApiClient.onRunRouteLinkDropped = null;
+    ApiClient.runRouteLinkWaits = null;
     await routes.debugWritesSettled();
     await runs.debugWritesSettled();
     root.deleteSync(recursive: true);
@@ -219,6 +365,422 @@ void main() {
   Future<void> cycle() => sync.debugTrySync('manual');
 
   Run stored(String id) => runs.runs.firstWhere((r) => r.id == id);
+
+  group('a watch run on a route the phone has not sent (decisions § 3438)',
+      () {
+    setUp(() => WatchSentRoutes.currentRouteId = (id) => routes.currentRouteId(id));
+    tearDown(() => WatchSentRoutes.currentRouteId = null);
+
+    Future<void> watchCycle() async {
+      RouteLinkKeeper(runs, routes).listen();
+      await cycle();
+      await watch.drain(server);
+    }
+
+    Future<void> deliver() async {
+      await WatchSentRoutes.record([_watched]);
+      expect(
+          await watch.enqueue({
+            'id': 'w',
+            'started_at': '2026-12-01T08:00:00Z',
+            'duration_s': 1500,
+            'distance_m': 5000.0,
+            'source': 'watch',
+            'route_id': _watched,
+          }, owner: _me),
+          isTrue);
+    }
+
+    int pushes() => server.log.where((l) => l == 'upsert run w').length;
+
+    test('is linked once the route lands, after the app was closed', () async {
+      await routes.save(_route(_watched));
+      server.refusedRoutes.add(_watched);
+      await deliver();
+      await watchCycle();
+      expect(server.runs['w']!.routeId, isNull);
+
+      await launch();
+      server.refusedRoutes.clear();
+      await watchCycle();
+      await watchCycle();
+      expect(server.runs['w']!.routeId, _watched);
+      expect(pushes(), 1, reason: 'only the link is sent, not the run again');
+      expect(watch.pendingCount, 0);
+    });
+
+    test('is linked when the route lands while the run is going up', () async {
+      await routes.save(_route(_watched));
+      server.refusedRoutes.add(_watched);
+      RouteLinkKeeper(runs, routes).listen();
+      await cycle();
+      server.addRoute(_route(_watched));
+      await deliver();
+      await watch.drain(server);
+      expect(server.runs['w']!.routeId, isNull,
+          reason: 'the row is there, the phone has not heard');
+      server.refusedRoutes.clear();
+      await watchCycle();
+      await watchCycle();
+      expect(server.runs['w']!.routeId, _watched);
+      expect(watch.pendingCount, 0);
+    });
+
+    test('is linked under the new id when the old one is another account\'s',
+        () async {
+      server.addRoute(_route(_watched, userId: 'b'), owner: 'user-b');
+      await routes.save(_route(_watched));
+      await deliver();
+      RouteLinkKeeper(runs, routes).listen();
+      await watch.drain(server);
+      expect(server.runs['w']!.routeId, isNull);
+      await watchCycle();
+      await watchCycle();
+      expect(server.runs['w']!.routeId, restoredCopyId(_me, _watched));
+      expect(server.log, isNot(contains('link run w $_watched')));
+    });
+
+    test('is not linked, and nothing waits, once the route is deleted unsent',
+        () async {
+      await routes.save(_route(_watched));
+      server.refusedRoutes.add(_watched);
+      await deliver();
+      await watchCycle();
+      await routes.deleteAsked([_watched], ownerUserId: _me);
+      server.addRoute(_route(_watched, userId: 'b'), owner: 'user-b');
+      await watchCycle();
+      await watchCycle();
+      expect(server.runs['w']!.routeId, isNull);
+      expect(watch.pendingCount, 0);
+    });
+
+    test('a route neither here nor on the server is let go', () async {
+      await deliver();
+      await watchCycle();
+      await watchCycle();
+      expect(server.runs['w']!.routeId, isNull);
+      expect(watch.pendingCount, 0);
+    });
+
+    test('keeps the link while offline, and for the account it is', () async {
+      await routes.save(_route(_watched));
+      server.refusedRoutes.add(_watched);
+      await deliver();
+      await watchCycle();
+      server
+        ..refusedRoutes.clear()
+        ..failRunLink = true;
+      await watchCycle();
+      await watchCycle();
+      expect(watch.pendingCount, 1);
+      server
+        ..failRunLink = false
+        ..session = 'user-b';
+      final before = server.log.length;
+      await watch.drain(server);
+      expect(server.log.skip(before), isEmpty);
+      expect(watch.pendingCount, 1);
+      server.session = _me;
+      await watch.drain(server);
+      expect(server.runs['w']!.routeId, _watched);
+    });
+
+    test('a link the runner chose meanwhile stands', () async {
+      await routes.save(_route(_watched));
+      server.refusedRoutes.add(_watched);
+      await deliver();
+      await watchCycle();
+      server.addRoute(_route('chosen'));
+      server._land(server.runs['w']!, 'chosen');
+      server.refusedRoutes.clear();
+      await watchCycle();
+      await watchCycle();
+      expect(server.runs['w']!.routeId, 'chosen');
+      expect(watch.pendingCount, 0);
+    });
+
+    test('keeps its route when it waits here past a sign-out', () async {
+      server.addRoute(_route(_watched));
+      await deliver();
+      await WatchSentRoutes.clear();
+      await watch.drain(server);
+      expect(server.runs['w']!.routeId, _watched);
+    });
+
+    test('is not linked to a route only sent to the watch after it arrived',
+        () async {
+      server.addRoute(_route(_watched));
+      await watch.enqueue({..._watchRun, 'route_id': _watched}, owner: _me);
+      await WatchSentRoutes.record([_watched]);
+      await watch.drain(server);
+      expect(server.runs['w']!.routeId, isNull);
+    });
+
+    test('in a file an older build queued is asked about when it is sent',
+        () async {
+      server.addRoute(_route(_watched));
+      for (final (id, body) in [
+        ('envelope', {
+          'intended_owner_user_id': _me,
+          'payload': {..._watchRun, 'id': 'envelope', 'route_id': _watched},
+        }),
+        ('bare', {..._watchRun, 'id': 'bare', 'route_id': _watched}),
+      ]) {
+        File('${root.path}/watch_ingest_queue/$id.json')
+            .writeAsStringSync(jsonEncode(body));
+      }
+      await WatchSentRoutes.record([_watched]);
+      await watch.drain(server);
+      expect(server.runs['envelope']!.routeId, _watched);
+      expect(server.runs['bare']!.routeId, _watched);
+    });
+
+    test('waits when the account changes while its file is read', () async {
+      server.addRoute(_route(_watched));
+      File('${root.path}/watch_ingest_queue/old.json')
+          .writeAsStringSync(jsonEncode({
+        'intended_owner_user_id': _me,
+        'payload': {..._watchRun, 'route_id': _watched},
+      }));
+      final draining = watch.drain(server);
+      server.session = 'user-b';
+      await draining;
+      expect(server.log, isEmpty);
+      expect(watch.pendingCount, 1);
+    });
+
+    test('a waiting link waits when the account changes while it is read',
+        () async {
+      server.addRoute(_route(_watched));
+      server._land(_run('w'), null);
+      await watch.keepRouteLink('w', _watched, _me);
+      final draining = watch.drain(server);
+      server.session = 'user-b';
+      await draining;
+      expect(server.log, isEmpty);
+      expect(watch.pendingCount, 1);
+    });
+
+    test('nobody\'s run goes with the account that was sending it', () async {
+      await routes.save(_route(_watched));
+      await WatchSentRoutes.record([_watched]);
+      RouteLinkKeeper(runs, routes).listen();
+      await watch.enqueue({..._watchRun, 'route_id': _watched});
+      server.duringRunSave = () => watch.eraseOwner(_me);
+      await watch.drain(server);
+      expect(watch.pendingCount, 0);
+      server
+        ..duringRunSave = null
+        ..session = 'user-b';
+      await watch.drain(server);
+      expect(pushes(), 1);
+    });
+
+    test('an account erased while its run goes up leaves nothing behind',
+        () async {
+      await routes.save(_route(_watched));
+      RouteLinkKeeper(runs, routes).listen();
+      await deliver();
+      server.duringRunSave = () => watch.eraseOwner(_me);
+      await watch.drain(server);
+      expect(watch.pendingCount, 0);
+    });
+  });
+
+  group('a queued delete of a route that was never sent (decisions § 3438)',
+      () {
+    test('leaves a club\'s route that holds the same id', () async {
+      await routes.save(_route('r'));
+      server
+        ..addRoute(_route('r', userId: 'b', clubId: 'club'), owner: 'user-b')
+        ..clubRoutes.add('r');
+      await routes.deleteAsked(['r'], ownerUserId: _me);
+      await launch();
+      await cycle();
+      expect(server.routes.keys, ['r']);
+      expect(routes.pendingRemoteDeleteIds, isEmpty);
+    });
+
+    test('still deletes the runner\'s own row when the push had landed',
+        () async {
+      await routes.save(_route('r'));
+      server.addRoute(_route('r'));
+      await routes.deleteAsked(['r'], ownerUserId: _me);
+      await launch();
+      await runBackgroundSyncCycle(server, runs, routes);
+      expect(server.routes, isEmpty);
+      expect(routes.pendingRemoteDeleteIds, isEmpty);
+    });
+
+    test('a club route pulled since under the id stays on the phone',
+        () async {
+      await routes.save(_route('r'));
+      final theirs = _route('r',
+          userId: 'b', clubId: 'club', createdAt: DateTime.utc(2026, 11, 1));
+      server
+        ..addRoute(theirs, owner: 'user-b')
+        ..clubRoutes.add('r');
+      await routes.deleteAsked(['r'], ownerUserId: _me);
+      await routes.saveBatch([theirs]);
+      await drainPendingRouteDeletes(server, routes);
+      expect(server.routes.keys, ['r']);
+      expect(routes.routes.map((r) => r.id), ['r']);
+    });
+
+    test('an admin\'s delete of a club route still goes through', () async {
+      final theirs = _route('r',
+          userId: 'b', clubId: 'club', createdAt: DateTime.utc(2026, 11, 1));
+      server
+        ..addRoute(theirs, owner: 'user-b')
+        ..clubRoutes.add('r');
+      await routes.save(_route('r'));
+      await routes.deleteAsked(['r'], ownerUserId: _me);
+      await routes.saveBatch([theirs]);
+      await routes.markManyPendingRemoteDelete(['r'], ownerUserId: _me);
+      await launch();
+      await drainPendingRouteDeletes(server, routes);
+      expect(server.routes, isEmpty);
+      expect(routes.routes, isEmpty);
+    });
+  });
+
+  group('a drained delete leaves another account\'s route of the same id '
+      '(decisions § 3438)', () {
+    for (final ownRow in [true, false]) {
+      test(ownRow ? 'sent for the own row' : 'sent as a normal one', () async {
+        await routes.save(_route('r'));
+        if (ownRow) {
+          await routes.deleteAsked(['r'], ownerUserId: _me);
+        } else {
+          await routes.delete('r');
+          await routes.markPendingRemoteDelete('r', ownerUserId: _me);
+        }
+        server.session = 'user-b';
+        await routes.save(_route('r'));
+        server.session = _me;
+        await drainPendingRouteDeletes(server, routes);
+        expect(routes.pendingRemoteDeleteIds, isEmpty);
+        server.session = 'user-b';
+        expect(routes.unsyncedRoutes.map((r) => r.id), ['r']);
+      });
+    }
+
+    test('and still takes the runner\'s own and nobody\'s', () async {
+      server.session = null;
+      await routes.save(_route('nobodys'));
+      server.session = _me;
+      await routes.saveBatch([_pulled('mine')]);
+      await routes.markManyPendingRemoteDelete(['mine', 'nobodys'],
+          ownerUserId: _me);
+      await drainPendingRouteDeletes(server, routes);
+      expect(routes.routes, isEmpty);
+    });
+  });
+
+  group('when the list of synced routes cannot be read (decisions § 3438)',
+      () {
+    File presumed() => File('${routeDir.path}/presumed_synced_route_ids.json');
+    List<Object?> presumedOnDisk() =>
+        (jsonDecode(presumed().readAsStringSync()) as Map)['ids'] as List;
+
+    Future<void> loseList() async {
+      File('${routeDir.path}/synced_route_ids.json').writeAsStringSync('{');
+      await launch();
+    }
+
+    test('a route restored from a backup and never sent goes up', () async {
+      await routes.save(_route('r', createdAt: DateTime.utc(2026, 1, 1)));
+      await loseList();
+      expect(routes.syncedOnlyPresumed('r'), isTrue);
+      await cycle();
+      expect(server.routes.keys, ['r']);
+      expect(routes.routes.map((r) => r.id), ['r']);
+      await launch();
+      expect(routes.isSynced('r'), isTrue);
+      expect(routes.syncedOnlyPresumed('r'), isFalse);
+    });
+
+    test('so does one that had been given an id of its own', () async {
+      server.session = null;
+      await routes.save(_route('r', createdAt: DateTime.utc(2026, 1, 1)));
+      server.session = _me;
+      final copy = await routes.giveNewId('r', _me);
+      await routes.finishMove('r', _me);
+      await loseList();
+      await cycle();
+      expect(server.routes.keys, [copy!.id]);
+      expect(routes.routes.map((r) => r.id), [copy.id]);
+    });
+
+    test('one deleted elsewhere comes back, private', () async {
+      await routes.saveBatch([_pulled('r').copyWith(isPublic: true)]);
+      await loseList();
+      await cycle();
+      expect(server.routes['r']!.isPublic, isFalse);
+      expect(routes.routes.map((r) => r.id), ['r']);
+    });
+
+    test('a run\'s route the server lacks is queued, not let go', () async {
+      await routes.save(_route('r', createdAt: DateTime.utc(2026, 1, 1)));
+      await routes.tagRoutesOwner(['r'], _me);
+      await loseList();
+      expect(await routes.requeueUnlessOnServer('r'), isTrue);
+    });
+
+    test('one the server was seen to hold is no longer presumed', () async {
+      await routes.saveBatch([_pulled('r'), _pulled('gone')]);
+      server
+        ..addRoute(_pulled('r'))
+        ..refusedRoutes.add('gone');
+      await loseList();
+      await cycle();
+      await launch();
+      expect(routes.isSynced('r'), isTrue);
+      expect(routes.syncedOnlyPresumed('r'), isFalse);
+      expect(routes.unsyncedRoutes.map((r) => r.id), ['gone']);
+
+      server.routes.clear();
+      server.routeOwner.clear();
+      await cycle();
+      expect(routes.routes.map((r) => r.id), ['gone'],
+          reason: 'known to have been there, so it was deleted elsewhere');
+    });
+
+    test('a pull, a push and a delete each settle it on disk', () async {
+      await routes.saveBatch(
+          [for (final id in ['pulled', 'pushed', 'x', 'y', 'left']) _pulled(id)]);
+      await loseList();
+      await routes.saveBatch([_pulled('other')]);
+      expect(presumedOnDisk().toSet(), {'pulled', 'pushed', 'x', 'y', 'left'});
+      await routes.saveBatch([_pulled('pulled')]);
+      await routes.markRouteSynced('pushed');
+      await routes.delete('x');
+      await routes.deleteMany(['y']);
+      expect(presumedOnDisk(), ['left']);
+      await launch();
+      expect(routes.syncedOnlyPresumed('pulled'), isFalse);
+      expect(routes.syncedOnlyPresumed('left'), isTrue);
+    });
+
+    test('nothing is written beside the list while it reads fine', () async {
+      await routes.save(_route('r'));
+      await cycle();
+      await routes.delete('r');
+      expect(presumed().existsSync(), isFalse);
+    });
+
+    test('a delete takes only the runner\'s own row', () async {
+      await routes.save(_route('r'));
+      server
+        ..addRoute(_route('r', userId: 'b', clubId: 'club'), owner: 'user-b')
+        ..clubRoutes.add('r');
+      await loseList();
+      await routes.deleteAsked(['r'], ownerUserId: _me);
+      expect(routes.deletesOwnRowOnly('r'), isTrue);
+      await cycle();
+      expect(server.routes.keys, ['r']);
+    });
+  });
 
   group('runs stuck on an older build', () {
     void seedOldBuild({required bool savedOffline}) {
@@ -647,6 +1209,408 @@ void main() {
       expect(sync.debugBackoffState().failures, 0);
     });
 
+  });
+
+  group('a route whose id another account holds (decisions § 3435)', () {
+    final own = restoredCopyId(_me, 'taken');
+    const marker = PendingRouteMarker(
+        id: 'm1', kind: 'water', label: 'Spring', lat: 10, lng: 20);
+    const plan = RoadbookPlan(goalSeconds: 3600, startClockMin: 480);
+    late File journal;
+
+    Map<String, Object?> move({required bool copied}) => {
+          'moves': [
+            {
+              'owner': _me,
+              'from': 'taken',
+              'to': own,
+              'copied': copied,
+              'done': false,
+            }
+          ],
+        };
+
+    /// The route with everything on the phone that names it: a run not sent, a
+    /// run the account has, a race plan, saved tiles, a pin, a marker, a star.
+    Future<void> hold() async {
+      await routes.saveImported(_route('taken'), const [marker],
+          readFor: null);
+      await routes.editRoute('taken', isStarred: true, pushed: false);
+      await routes.pinOffline('taken');
+      await runs.save(_run('unsent', routeId: 'taken'));
+      await runs.save(_run('sent', routeId: 'taken'));
+      await runs.markManySynced([stored('sent')]);
+      server.runs['sent'] = _run('sent');
+      await saveRoadbookPlan('taken', plan);
+      File('${packDir.path}/taken/1/2/3.png').createSync(recursive: true);
+    }
+
+    setUp(() {
+      journal = File('${routeDir.path}/moved_route_ids.json');
+      server.addRoute(_route('taken', userId: 'user-b'), owner: 'user-b');
+    });
+
+    Future<void> expectMoved() async {
+      expect(server.log.where((l) => l == 'insert route $own'), hasLength(1),
+          reason: 'sent once');
+      expect(server.routeOwner[own], _me);
+      expect(server.routeOwner['taken'], 'user-b');
+      expect(server.markers, {
+        own: ['m1']
+      });
+      expect(server.runs['unsent']!.routeId, own);
+      expect(server.runs['sent']!.routeId, own);
+      for (var i = 0; i < 2; i++) {
+        final held = routes.routes.single;
+        expect((held.id, held.name, held.isStarred), (own, 'Loop taken', true));
+        expect(routes.isSynced(own), isTrue);
+        expect(routes.ownerTag(own), _me);
+        expect(routes.isOfflinePinned(own), isTrue);
+        expect(routes.offlinePinnedIds, {own});
+        expect(routes.openMoves, isEmpty);
+        expect(runs.runs.map((r) => r.routeId).toSet(), {own});
+        expect(runs.pendingEditIds, isEmpty);
+        expect((await loadRoadbookPlan(own))!.goalSeconds, 3600);
+        expect(await loadRoadbookPlan('taken'), isNull);
+        expect(File('${packDir.path}/$own/1/2/3.png').existsSync(), isTrue);
+        expect(Directory('${packDir.path}/taken').existsSync(), isFalse);
+        expect(File('${routeDir.path}/taken.json').existsSync(), isFalse);
+        await launch();
+      }
+      server.log.clear();
+      await cycle();
+      expect(server.log, isEmpty, reason: 'nothing is sent again');
+    }
+
+    test('lands under one of the account\'s own, with all that named it',
+        () async {
+      await hold();
+      await cycle();
+      expect(sync.debugBackoffState().failures, 0);
+      await expectMoved();
+    });
+
+    final kills = <String, Future<void> Function()>{
+      'before the copy': () async =>
+          journal.writeAsString(jsonEncode(move(copied: false))),
+      'with the copy written and not noted': () async {
+        await journal.writeAsString(jsonEncode(move(copied: false)));
+        final file = File('${routeDir.path}/taken.json');
+        await File('${routeDir.path}/$own.json').writeAsString(jsonEncode(
+            {...jsonDecode(await file.readAsString()) as Map, 'id': own}));
+      },
+      'before the pin, the markers and the edit': () async {
+        final file = File('${routeDir.path}/taken.json');
+        await File('${routeDir.path}/$own.json').writeAsString(jsonEncode(
+            {...jsonDecode(await file.readAsString()) as Map, 'id': own}));
+        await journal.writeAsString(jsonEncode(move(copied: true)));
+      },
+      'before the runs': () async => routes.giveNewId('taken', _me),
+      'between the runs and the plan': () async {
+        await routes.giveNewId('taken', _me);
+        await runs.followMovedRoute('taken', own, _me);
+      },
+      'before the old copy goes': () async {
+        await routes.giveNewId('taken', _me);
+        await runs.followMovedRoute('taken', own, _me);
+        await moveRoadbookPlan('taken', own);
+        await sync.tilePacks.movePack('taken', own);
+      },
+      'with the old copy gone and that not noted': () async {
+        await routes.giveNewId('taken', _me);
+        await runs.followMovedRoute('taken', own, _me);
+        await moveRoadbookPlan('taken', own);
+        await sync.tilePacks.movePack('taken', own);
+        await File('${routeDir.path}/taken.json').delete();
+      },
+    };
+    for (final MapEntry(key: where, value: upTo) in kills.entries) {
+      test('a stop $where loses nothing and sends it once', () async {
+        await hold();
+        await upTo();
+        await launch();
+        expect(routes.routes, hasLength(1),
+            reason: 'one route is shown, whichever copy it is');
+        await cycle();
+        await expectMoved();
+      });
+    }
+
+    test('a push whose answer was lost is not made again', () async {
+      await hold();
+      server.loseAnswerFor = own;
+      await cycle();
+      expect(routes.isSynced(own), isFalse);
+      await launch();
+      await cycle();
+      expect(server.routes.keys.toSet(), {'taken', own});
+      expect(routes.routes.single.id, own);
+      expect(routes.isSynced(own), isTrue);
+      expect(server.runs['sent']!.routeId, own);
+    });
+
+    test('an ordinary failure never changes the id', () async {
+      server.routes.clear();
+      server.routeOwner.clear();
+      server.refusedRoutes.add('taken');
+      await hold();
+      await cycle();
+      expect(routes.routes.single.id, 'taken');
+      expect(journal.existsSync(), isFalse);
+      server.refusedRoutes.clear();
+      await cycle();
+      expect(server.routeOwner, {'taken': _me});
+      expect(server.runs['unsent']!.routeId, 'taken');
+    });
+
+    test('an answer that comes after a sign-out changes nothing', () async {
+      await hold();
+      server.holdRoutePush = Completer();
+      final going = cycle();
+      while (server.log.isEmpty) {
+        await Future<void>.delayed(Duration.zero);
+      }
+      server.session = 'user-c';
+      server.holdRoutePush!.complete();
+      await going;
+      expect(journal.existsSync(), isFalse);
+      server.session = _me;
+      expect(routes.routes.single.id, 'taken');
+    });
+
+    test('not during a run, nor by the background task', () async {
+      await hold();
+      recording = true;
+      await cycle();
+      expect(routes.routes.single.id, 'taken');
+      expect(server.runs['unsent']!.routeId, isNull);
+      expect(sync.debugBackoffState().failures, 0);
+      await runBackgroundSyncCycle(server, runs, routes);
+      expect(routes.routes.single.id, 'taken');
+      expect(journal.existsSync(), isFalse);
+    });
+
+    /// Nothing went up under the new id, and no run names the other account's.
+    void expectHeld() {
+      expect(server.log, isNot(contains('insert route $own')));
+      expect(server.runs.values.map((r) => r.routeId), everyElement(isNull));
+      expect(routes.openMoves, hasLength(1));
+    }
+
+    test('does not go up while what named it could not follow', () async {
+      await hold();
+      final packs = sync.tilePacks;
+      sync.tilePacks = _StuckPacks(() async => packDir);
+      await cycle();
+      expectHeld();
+      expect(sync.debugBackoffState().failures, greaterThan(0));
+      await cycle();
+      expectHeld();
+      sync.tilePacks = packs;
+      await cycle();
+      await expectMoved();
+    });
+
+    test('does not go up when a run starts before all has followed', () async {
+      await hold();
+      sync.tilePacks =
+          _StuckPacks(() async => packDir, onMove: () => recording = true);
+      await cycle();
+      expectHeld();
+      await cycle();
+      expectHeld();
+      await runBackgroundSyncCycle(server, runs, routes);
+      expectHeld();
+      recording = false;
+      sync.tilePacks = OfflineTilePackStore(root: () async => packDir);
+      await cycle();
+      await expectMoved();
+    });
+
+    test('a run pushed from elsewhere never names the other account\'s route',
+        () async {
+      await hold();
+      RouteLinkKeeper(runs, routes).listen();
+      await server.saveRunsBatch(runs.unsyncedRuns);
+      expect(server.runs['unsent']!.routeId, isNull);
+    });
+
+    test('a run on its way up while the route gets its new id is linked to '
+        'that', () async {
+      await hold();
+      final going = stored('unsent');
+      await cycle();
+      await server.saveRunsBatch([going]);
+      expect(server.runs['unsent']!.routeId, isNull);
+      await cycle();
+      expect(server.runs['unsent']!.routeId, own);
+    });
+
+    Future<void> expectNeverNamed() async {
+      for (var i = 0; i < 2; i++) {
+        await cycle();
+        await runBackgroundSyncCycle(server, runs, routes);
+        await server.saveRunsBatch([stored('unsent'), stored('sent')]);
+        await cycle();
+        expect(server.runs.values.map((r) => r.routeId), everyElement(isNull));
+        expect(runs.pendingEditIds, isEmpty);
+        expect(server.routes.keys, ['taken']);
+        await launch();
+      }
+    }
+
+    test('deleted before it was sent, no run ever names it', () async {
+      await hold();
+      await runs.queueRouteLink('sent');
+      await routes.deleteAsked(['taken'], ownerUserId: _me);
+      RouteLinkKeeper(runs, routes).listen();
+      await pushPendingRunEdit(server, runs, 'sent');
+      expect(server.runs['sent']!.routeId, isNull);
+      await expectNeverNamed();
+    });
+
+    test('deleted before the runs had followed, no run ever names the old id',
+        () async {
+      await hold();
+      await runs.queueRouteLink('sent');
+      await routes.giveNewId('taken', _me);
+      await routes.deleteAsked([own], ownerUserId: _me);
+      await expectNeverNamed();
+    });
+
+    test('deleted after its move, a run still on its way up names neither id',
+        () async {
+      await hold();
+      final going = stored('unsent');
+      await cycle();
+      await routes.deleteAsked(['taken'], ownerUserId: _me);
+      await server.saveRunsBatch([going]);
+      expect(server.runs['unsent']!.routeId, isNull);
+    });
+
+    test('deleted while its runs follow, it is not sent', () async {
+      await hold();
+      sync.tilePacks = _HookPacks(() async => packDir,
+          () => routes.deleteAsked(['taken'], ownerUserId: _me));
+      await cycle();
+      expect(server.log, isNot(contains('insert route $own')));
+      await cycle();
+      expect(server.routes.keys, ['taken']);
+      expect(routes.routes, isEmpty);
+    });
+
+    test('another account can still link its runs to its own route', () async {
+      await hold();
+      await routes.deleteAsked(['taken'], ownerUserId: _me);
+      server.session = 'user-b';
+      await runs.save(_run('theirs', routeId: 'taken'));
+      await cycle();
+      expect(server.runs['theirs']!.routeId, 'taken');
+    });
+
+    test('another account\'s runs on it are left alone', () async {
+      await hold();
+      server.session = 'user-b';
+      await runs.save(_run('theirs', routeId: 'taken'));
+      await runs.markManySynced(
+          [for (final r in runs.unsyncedRuns) if (r.id == 'theirs') r]);
+      server.session = _me;
+      await cycle();
+      server.session = 'user-b';
+      expect(
+          runs.summaries.firstWhere((s) => s.id == 'theirs').routeId, 'taken');
+      expect(routes.routes, isEmpty);
+    });
+
+    test('what still has the old id reaches the route', () async {
+      await hold();
+      await WatchSentRoutes.record([_watched]);
+      final now = restoredCopyId(_me, _watched);
+      server.addRoute(_route(_watched), owner: 'user-b');
+      await routes.save(_route(_watched));
+      await cycle();
+      WatchSentRoutes.currentRouteId = routes.currentRouteId;
+      addTearDown(() => WatchSentRoutes.currentRouteId = null);
+      expect(WatchSentRoutes.accepted(_watched, await WatchSentRoutes.load()),
+          now);
+      await runs.save(_run('late', routeId: 'taken'));
+      expect(stored('late').routeId, own);
+      await routes.editRoute('taken', isStarred: false, pushed: false);
+      expect(routes.pendingEdits.single.route.id, own);
+      await routes.unpinOffline('taken');
+      expect(routes.isOfflinePinned(own), isFalse);
+      server.session = 'user-b';
+      expect(routes.currentRouteId('taken'), 'taken');
+    });
+
+    test('the other account\'s own route can still be saved here', () async {
+      await hold();
+      await cycle();
+      await routes.keepOffline(_pulled('taken', userId: 'user-b'));
+      expect(routes.routes.map((r) => r.id).toSet(), {own, 'taken'});
+      expect(routes.currentRouteId('taken'), 'taken');
+      expect(routes.isSynced('taken'), isTrue);
+    });
+
+    test('restored from a backup again, it lands on the same row', () async {
+      await hold();
+      await cycle();
+      await routes.save(_route('taken').copyWith(name: 'Restored'));
+      await cycle();
+      expect(server.routes.keys.toSet(), {'taken', own});
+      expect(server.routes[own]!.name, 'Restored');
+      expect(routes.routes.single.name, 'Restored');
+    });
+  });
+
+  group('a delete of a route that was never sent', () {
+    test('made while another uploads keeps it from being sent', () async {
+      await routes.save(_route('b'));
+      await routes.save(_route('a'));
+      server.holdRoutePush = Completer();
+      final going = cycle();
+      while (server.log.isEmpty) {
+        await Future<void>.delayed(Duration.zero);
+      }
+      final other = server.log.single.endsWith(' a') ? 'b' : 'a';
+      await routes.deleteAsked([other], ownerUserId: _me);
+      server.holdRoutePush!.complete();
+      await going;
+      expect(server.log, isNot(contains('insert route $other')));
+    });
+
+    for (final signedOut in [false, true]) {
+      test('does not take one restored since'
+          '${signedOut ? ', signed out' : ''}', () async {
+        await routes.save(_route('r'));
+        await routes.deleteAsked(['r'], ownerUserId: _me);
+        if (signedOut) server.session = null;
+        await routes.save(_route('r'));
+        server.session = _me;
+        await launch();
+        await cycle();
+        await cycle();
+        expect(server.routeOwner, {'r': _me});
+        expect(routes.routes.single.id, 'r');
+        expect(routes.isSynced('r'), isTrue);
+        expect(routes.pendingRemoteDeleteIds, isEmpty);
+      });
+    }
+
+    test('is kept for its account when another saves the same id', () async {
+      await routes.save(_route('r'));
+      await routes.deleteAsked(['r'], ownerUserId: _me);
+      server.session = 'user-b';
+      await routes.save(_route('r'));
+      expect(routes.pendingRemoteDeletesForUser(_me), {'r'});
+    });
+
+    test('is not undone by the server\'s copy coming back', () async {
+      await routes.save(_route('r'));
+      await routes.deleteAsked(['r'], ownerUserId: _me);
+      await routes.saveBatch([_pulled('r')]);
+      expect(routes.pendingRemoteDeletesForUser(_me), {'r'});
+    });
   });
 
   group('a route the server already has', () {

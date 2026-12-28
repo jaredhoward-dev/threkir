@@ -20,7 +20,8 @@ import 'gym_prs.dart';
 import 'gym_routine.dart';
 import 'local_gym_store.dart';
 import 'local_routine_store.dart' show RoutineSyncState, StoredRoutine;
-import 'offline_sync_store.dart' show SyncState, storedClockOrEpoch;
+import 'offline_sync_store.dart'
+    show AccountMark, SyncState, storedClockOrEpoch;
 
 /// Does a `gym_workouts` row's metadata bag carry an in-flight guided session?
 ///
@@ -71,10 +72,13 @@ int gymDraftLoggedCount(Object? metadata) {
 /// Keep an unfinished session's logged sets as a plain workout: the draft
 /// marker goes, and no adherence verdict is claimed, since it never ran to
 /// completion.
-Future<void> saveGymDraftAsIs(LocalGymStore store, StoredGymWorkout draft) =>
+///
+/// [mark] is of [store], from when [draft] was read.
+Future<void> saveGymDraftAsIs(
+        LocalGymStore store, StoredGymWorkout draft, AccountMark mark) =>
     store.updateLocal(
       draft.id,
-      from: store.editStart(draft.copy),
+      from: (copy: draft.copy, era: mark.era, mark: mark),
       metadata: {...(draft.row['metadata'] as Map? ?? const {})}
         ..remove(MetadataKeys.gymSessionDraft),
     );
@@ -173,21 +177,50 @@ bool gymRoutineChangedSince(Object? routineModifiedAt, Object? sessionStartedAt)
   return modified.isAfter(started);
 }
 
-/// An unfinished session and what resuming it needs. `outdated` when the
-/// routine no longer lines up with the sets already logged.
+/// Why an unfinished session cannot be resumed.
+enum GymDraftBlock {
+  /// The routine no longer lines up with the sets already logged.
+  routineChanged,
+
+  /// The routine was deleted, or this account can no longer see it.
+  routineGone,
+
+  /// The routine is not on this phone and the server could not be asked. It may
+  /// well still exist.
+  routineUnread,
+}
+
+/// An unfinished session and what resuming it needs. `block` is null when it
+/// can be resumed.
 typedef GymDraftOffer = ({
   StoredGymWorkout draft,
   StoredRoutine routine,
-  bool outdated,
+  GymDraftBlock? block,
 });
+
+/// The routine the newest unfinished session in [workouts] cannot be resumed
+/// without, or null when it carries its own steps or there is none.
+String? gymDraftRoutineNeeded(List<StoredGymWorkout> workouts) {
+  for (final w in workouts) {
+    final meta = w.row['metadata'];
+    if (!hasGymSessionDraft(meta)) continue;
+    final rid = (meta as Map)[MetadataKeys.routineId];
+    if (rid is! String) continue;
+    return gymDraftSteps(meta) == null ? rid : null;
+  }
+  return null;
+}
 
 /// The newest unfinished session in [workouts] (newest first), of [routineId]
 /// alone when given. One that carries its own steps resumes whatever happened
-/// to the routine. One saved by an older app needs the routine to replay onto,
-/// and is passed over when [routineById] no longer has it.
+/// to the routine. One saved by an older app needs the routine to replay onto.
+/// When [routineById] does not have it, [whyMissing] says what is known and the
+/// session is offered without a way to resume it. Null from that is no answer
+/// yet, and nothing is offered until there is one.
 GymDraftOffer? gymDraftOffer(
   List<StoredGymWorkout> workouts, {
   required StoredRoutine? Function(String id) routineById,
+  GymDraftBlock? Function(String id)? whyMissing,
   String? routineId,
 }) {
   for (final w in workouts) {
@@ -204,10 +237,22 @@ GymDraftOffer? gymDraftOffer(
           exercises: routine?.exercises ?? const [],
           syncState: RoutineSyncState.synced,
         ),
-        outdated: false,
+        block: null,
       );
     }
-    if (routine == null) continue;
+    if (routine == null) {
+      final why = whyMissing?.call(rid);
+      if (why == null) return null;
+      return (
+        draft: w,
+        routine: StoredRoutine(
+          row: {'id': rid, 'title': w.workout.title},
+          exercises: const [],
+          syncState: RoutineSyncState.synced,
+        ),
+        block: why,
+      );
+    }
     final fits = gymDraftFitsSteps(
       meta,
       loggedSets: w.sets,
@@ -215,7 +260,11 @@ GymDraftOffer? gymDraftOffer(
       changedSinceStart: gymRoutineChangedSince(
           routine.row['last_modified_at'], w.row['started_at']),
     );
-    return (draft: w, routine: routine, outdated: !fits);
+    return (
+      draft: w,
+      routine: routine,
+      block: fits ? null : GymDraftBlock.routineChanged,
+    );
   }
   return null;
 }
@@ -233,6 +282,7 @@ Future<void> refreshOpenGymDraft(
   required bool Function() mayWrite,
 }) async {
   final checked = <String>{};
+  final mark = store.accountMark();
   final open = await api.fetchGymSessionDraft(routineId);
   if (!mayWrite()) return;
   if (open != null) {
@@ -245,7 +295,7 @@ Future<void> refreshOpenGymDraft(
     checked.add(found.id);
     final held = store.byId(found.id);
     if (held == null || !held.lastModifiedAt.isAfter(found.lastModifiedAt)) {
-      await store.installRestored(found);
+      await store.installRestored(found, mark: mark);
     }
   }
   // One this phone still holds as unfinished, which the server did not name.

@@ -48,7 +48,7 @@ async function run(status: string, c: Charge, script: { cas?: unknown; releaseEr
       for (const name of ['select', 'update', 'delete']) {
         b[name] = (v?: { status?: string }) => {
           verb ||= name;
-          if (name === 'update' && table === 'event_orders') set = v!.status!;
+          if (name === 'update' && table === 'event_orders') set = v!.status ?? set;
           return b;
         };
       }
@@ -163,7 +163,8 @@ Deno.test('a refund whose failure we have already heard is recorded as failed, a
       [[row()], 'refund_failed'],
       [[row({ updated_at: '2026-12-26T11:00:00Z' })], 'refunded'],
       [[row({ status: 'succeeded' })], 'refunded'],
-      [[row({ amount_cents: 500 })], 'refunded'],
+      [[row({ amount_cents: 500 })], 'refund_failed'],
+      [[row({ amount_cents: 500, updated_at: '2026-12-26T11:00:00Z' })], 'refunded'],
       [[], 'refunded'],
     ] as const
   ) {
@@ -176,7 +177,7 @@ Deno.test('a refund whose failure we have already heard is recorded as failed, a
 });
 
 /// One paid-back row in `ledger`, and the record of a refund that failed.
-function paidBack(ledger: 'event_orders' | 'donations', failedAt: string) {
+function paidBack(ledger: 'event_orders' | 'donations', failedAt: string, failures: unknown[] = []) {
   const row: Record<string, unknown> = {
     id: 'r1', status: 'refunded', amount_cents: 2000, refunded_cents: 2000, stripe_payment_intent_id: 'pi_1', refunded_at: '2026-12-26T10:00:00.000Z',
   };
@@ -195,9 +196,11 @@ function paidBack(ledger: 'event_orders' | 'donations', failedAt: string) {
         delete: () => b,
         update: (v: Record<string, unknown>) => (set = v, b),
         eq: () => b,
+        lte: () => b,
         is: () => b,
         maybeSingle: () => Promise.resolve(answer()),
-        then: (ok: (v: unknown) => unknown) => Promise.resolve(answer()).then(ok),
+        then: (ok: (v: unknown) => unknown) =>
+          Promise.resolve(table === 'payment_refunds' ? { data: failures, error: null } : answer()).then(ok),
       };
       return b;
     },
@@ -222,5 +225,74 @@ Deno.test('a second full refund is stamped, so the first one failing is not news
     const once = paidBack(ledger, '2026-12-26T11:00:00.000Z');
     await fail(once.client, failed, muchLater);
     assertEquals(once.row.status, 'refund_failed', ledger);
+  }
+});
+
+Deno.test('a payment listed as sent back is closed once its failures turn out older than its refund', async () => {
+  const failed = readRefund({ id: 're_1', payment_intent: 'pi_1', status: 'failed', amount: 2000 });
+  const at = new Date('2026-12-26T09:00:00Z');
+  const fail = (when: string) => ({ status: 'failed', failed_at: when, updated_at: '2027-01-20T12:00:00Z' });
+  for (
+    const [ledger, reverse] of [
+      ['event_orders', handleOrderRefundReversed],
+      ['donations', handleDonationRefundReversed],
+    ] as const
+  ) {
+    for (
+      const [failures, want] of [
+        [[fail('2026-12-26T09:00:00Z')], 'refunded'],
+        [[fail('2026-12-26T09:00:00Z'), fail('2026-12-26T11:00:00Z')], 'refund_failed'],
+        [[fail('2026-12-26T10:00:00Z')], 'refund_failed'],
+        [[], 'refund_failed'],
+      ] as const
+    ) {
+      const { row, client } = paidBack(ledger, '', [...failures]);
+      row.status = 'refund_failed';
+      await reverse(client, failed, at);
+      assertEquals(row.status, want, `${ledger} ${JSON.stringify(failures)}`);
+    }
+  }
+});
+
+Deno.test('a full refund heard while the payment is listed is still timed, so the failure can be placed', async () => {
+  for (
+    const [ledger, refund] of [['event_orders', handleOrderRefunded], ['donations', handleDonationRefunded]] as const
+  ) {
+    const heardLate = { status: 'failed', amount_cents: 2000, failed_at: '2027-01-20T12:00:00Z', updated_at: '2027-01-20T12:00:00Z' };
+    const { row, client } = paidBack(ledger, '', [heardLate]);
+    row.status = 'refund_failed';
+    const at = new Date('2026-12-26T12:00:00Z');
+    await refund(client, charge(), at);
+    assertEquals([row.status, row.refunded_at], ['refund_failed', at.toISOString()], ledger);
+  }
+});
+
+Deno.test('on either ledger a tie goes to what stands at Stripe', async () => {
+  const at = '2026-12-26T10:00:00.000Z';
+  const failed = readRefund({ id: 're_1', payment_intent: 'pi_1', status: 'failed', amount: 2000 });
+  const record = { status: 'failed', amount_cents: 2000, failed_at: at, updated_at: at };
+  const answers = [[() => Promise.resolve(true), 200, 'refunded'], [() => Promise.resolve(false), 200, 'refund_failed'],
+    [() => Promise.reject(new Error('down')), 500, 'refund_failed'], [null, 200, 'refund_failed']] as const;
+  for (
+    const [ledger, refund, reverse] of [
+      ['event_orders', handleOrderRefunded, handleOrderRefundReversed],
+      ['donations', handleDonationRefunded, handleDonationRefundReversed],
+    ] as const
+  ) {
+    for (const [check, status, want] of answers) {
+      for (const before of ['paid', 'refund_failed']) {
+        const { row, client } = paidBack(ledger, at, [record]);
+        row.status = before;
+        assertEquals((await refund(client, charge(), new Date(at), check))!.status, status, `${ledger} ${before}`);
+        assertEquals(row.status, want, `${ledger} ${before}`);
+      }
+      const { row, client } = paidBack(ledger, at, [record]);
+      assertEquals((await reverse(client, failed, new Date(at), check))!.status, status, ledger);
+      assertEquals(row.status, want, ledger);
+      // A later event about the same failure asks again while it is listed.
+      await reverse(client, failed, new Date(at), () => Promise.resolve(true));
+      assertEquals(row.status, 'refunded', ledger);
+      assertEquals(Date.parse(row.refunded_at as string) > Date.parse(at), true, `${ledger}: kept as later than the failure, for an erasure to read`);
+    }
   }
 });

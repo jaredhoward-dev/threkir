@@ -14,6 +14,7 @@ library;
 
 import 'dart:math' as math;
 
+import 'char_limit.dart';
 import 'race_plan_preset.dart';
 import 'season_types.dart';
 import 'training.dart';
@@ -179,7 +180,7 @@ bool _raceIsValid(SeasonRace r) {
   final name = r.name.trim();
   final goal = r.goalTimeSec;
   return name.isNotEmpty &&
-      name.length <= kSeasonRaceNameMax &&
+      withinChars(name, kSeasonRaceNameMax) &&
       _epochDay(r.date) != null &&
       r.distanceM.isFinite &&
       r.distanceM > 0 &&

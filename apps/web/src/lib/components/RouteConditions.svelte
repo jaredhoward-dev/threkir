@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { charLimit } from '#lib/util/char_limit.svelte.ts';
 	import { onMount } from 'svelte';
 	import {
 		fetchRouteConditionsWithError,
@@ -208,7 +209,7 @@
 				<textarea
 					bind:value={note}
 					rows="2"
-					maxlength="500"
+					{@attach charLimit(500, () => note)}
 					placeholder={m('routeConditions.notePlaceholder')}
 				></textarea>
 			</label>
@@ -216,7 +217,7 @@
 				<button type="button" class="btn btn-outline btn-sm" onclick={closeComposer}>
 					{m('routeConditions.cancel')}
 				</button>
-				<button type="submit" class="btn btn-secondary btn-sm" disabled={submitting}>
+				<button type="submit" class="btn btn-secondary btn-sm" aria-disabled={submitting}>
 					{submitting ? m('routeConditions.reporting') : m('routeConditions.report')}
 				</button>
 			</div>

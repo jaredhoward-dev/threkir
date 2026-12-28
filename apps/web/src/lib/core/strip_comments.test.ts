@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
-import { readFileSync, readdirSync } from 'node:fs';
+import { globSync, readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 import { stripComments, stripSvelteComments } from './strip_comments';
@@ -105,6 +105,22 @@ test('a Svelte file loses its markup and script comments, and keeps its offsets'
 test('an unterminated markup comment is blanked to end of file, and a split opener is not rebuilt', () => {
 	assert.equal(stripSvelteComments('a\n<!-- open\nb'), 'a\n' + sp(9) + '\n' + sp(1));
 	assert.ok(!stripSvelteComments('<!-' + '<!-- x -->' + '- <input> -->').includes('<!--'));
+});
+
+test('no markup comment here opens a block comment for a guard that strips scripts only', () => {
+	// A path ending in a slash and a star inside `<!-- … -->` hid 161 lines of
+	// the root layout and 352 of the live page from every guard that reads a
+	// .svelte file through `stripComments`.
+	const root = resolve(import.meta.dirname, '..', '..');
+	const hidden: string[] = [];
+	for (const file of globSync('**/*.svelte', { cwd: root })) {
+		const src = readFileSync(resolve(root, file), 'utf-8');
+		const seen = stripComments(src).split('\n');
+		const code = stripSvelteComments(src).split('\n');
+		const lost = code.filter((line, i) => line.trim() !== '' && seen[i].trim() === '').length;
+		if (lost > 0) hidden.push(`${file}: ${lost} lines`);
+	}
+	assert.deepEqual(hidden, []);
 });
 
 test('stripping this tree preserves length and is idempotent', () => {

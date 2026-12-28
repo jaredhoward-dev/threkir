@@ -121,7 +121,7 @@ void main() {
     await tester.runAsync(() async {
       final opened = store.byId('r')!;
       await store.updateLocal(opened,
-          openedAtWipe: store.wipes,
+          mark: store.accountMark(),
           title: 'Pull day',
           exercises: opened.exercises);
       await store.syncWithServer(_RefusingApi());

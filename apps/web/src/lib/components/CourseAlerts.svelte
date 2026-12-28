@@ -4,6 +4,8 @@
 	// can see the course reads them; only an owner/admin of the verified club
 	// that organises the race (or owns the route) is offered the form. The
 	// RPCs re-check that, so this only decides what to show.
+	import { withinChars } from '#lib/util/char_limit.ts';
+	import { charLimit } from '#lib/util/char_limit.svelte.ts';
 	import { formatDate } from '#lib/format/time.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
@@ -13,12 +15,11 @@
 	import {
 		deleteCourseAlert,
 		fetchCourseAlerts,
-		fetchMyClubs,
 		postCourseAlert,
 		type CourseAlert,
 		type CourseAlertTarget,
 	} from '#lib/core/data.ts';
-	import { organiserClubsOf } from '#lib/integrations/race_course_access.ts';
+	import type { OrganiserClubCandidate } from '#lib/integrations/race_course_access.ts';
 	import { COURSE_ALERT_KINDS, type CourseAlertKind } from '#lib/types.ts';
 
 	interface Props {
@@ -27,19 +28,24 @@
 		/// owning club. Null hides the form.
 		clubId: string | null;
 		signedIn: boolean;
+		/// The runner's organiser clubs, read by the page, which also says when
+		/// they could not be read.
+		organiserClubs: OrganiserClubCandidate[];
 	}
-	let { target, clubId, signedIn }: Props = $props();
+	let { target, clubId, signedIn, organiserClubs }: Props = $props();
 
 	const MESSAGE_MAX = 500;
 
 	let alerts = $state<CourseAlert[]>([]);
 	let loadFailed = $state(false);
-	let canPost = $state(false);
 	let kind = $state<CourseAlertKind>('notice');
 	let message = $state('');
 	let busy = $state(false);
 
 	const targetId = $derived(target.listingId ?? target.routeId);
+	const canPost = $derived(
+		signedIn && clubId !== null && organiserClubs.some((c) => c.id === clubId),
+	);
 
 	const KIND_ICONS: Record<CourseAlertKind, string> = {
 		reroute: 'alt_route',
@@ -72,29 +78,16 @@
 		}
 	}
 
-	// Auxiliary: a failed membership read hides the form, never the page.
-	async function loadAccess(id: string | undefined, club: string | null) {
-		canPost = false;
-		if (!signedIn || !club) return;
-		try {
-			const mine = organiserClubsOf(await fetchMyClubs());
-			if (id === targetId) canPost = mine.some((c) => c.id === club);
-		} catch (e) {
-			console.error('course alerts: club read failed', e);
-		}
-	}
-
 	$effect(() => {
 		const id = targetId;
 		alerts = [];
 		void load(id);
-		void loadAccess(id, clubId);
 	});
 
 	async function submit(e: SubmitEvent) {
 		e.preventDefault();
 		const text = message.trim();
-		if (!text || text.length > MESSAGE_MAX || busy) return;
+		if (!text || !withinChars(text, MESSAGE_MAX) || busy) return;
 		busy = true;
 		try {
 			await postCourseAlert(target, kind, text);
@@ -182,7 +175,7 @@
 					<span>{m('courseAlerts.messageLabel')}</span>
 					<textarea
 						bind:value={message}
-						maxlength={MESSAGE_MAX}
+						{@attach charLimit(MESSAGE_MAX, () => message)}
 						rows="3"
 						required
 						data-testid="course-alert-message"
@@ -192,7 +185,7 @@
 				<button
 					type="submit"
 					class="btn btn-outline"
-					disabled={busy || message.trim().length === 0}
+					aria-disabled={busy || !message.trim()}
 					data-testid="course-alert-post"
 				>
 					{busy ? m('courseAlerts.posting') : m('courseAlerts.post')}

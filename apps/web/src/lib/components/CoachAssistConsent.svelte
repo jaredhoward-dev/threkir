@@ -40,7 +40,7 @@
 		kind="toggle"
 		title={m('coachAssist.consentToggle', { name: coachName })}
 		checked={on}
-		disabled={busy}
+		{busy}
 		onchange={() => void toggle()}
 		testid="coach-assist-consent-toggle"
 	/>

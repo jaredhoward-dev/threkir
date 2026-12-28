@@ -9,9 +9,11 @@ import '../diary_day.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../local_food_store.dart';
 import '../nutrition_totals.dart' show mealSlots;
+import '../offline_sync_store.dart' show AccountMark;
 import '../plate_photo_client.dart';
 import '../settings_destination.dart';
 import '../typed_decimal.dart';
+import '../widgets/char_limit_counter.dart';
 import '../widgets/full_screen_form.dart';
 import '../widgets/pro_upsell_link.dart';
 import '../screen_names.dart';
@@ -141,6 +143,8 @@ class PlatePhotoFormState extends State<PlatePhotoForm> {
   PlatePhotoErrorKind? _error;
   String? _saveError;
 
+  late final AccountMark _mark;
+
   /// A save in flight; the form cannot be closed until it lands.
   bool get isBusy => _saving;
 
@@ -149,6 +153,7 @@ class PlatePhotoFormState extends State<PlatePhotoForm> {
   @override
   void initState() {
     super.initState();
+    _mark = widget.store.accountMark();
     _recoverLostPhoto();
   }
 
@@ -191,6 +196,7 @@ class PlatePhotoFormState extends State<PlatePhotoForm> {
   }
 
   Future<void> _estimate() async {
+    if (refuseTooLong(context, [_note])) return;
     final bytes = _bytes;
     if (bytes == null || _estimating) return;
     setState(() {
@@ -226,6 +232,7 @@ class PlatePhotoFormState extends State<PlatePhotoForm> {
         if (d.name.text.trim().isNotEmpty) d,
     ];
     if (keep.isEmpty || _saving) return;
+    if (refuseTooLong(context, [for (final d in keep) d.name])) return;
     setState(() {
       _saving = true;
       _saveError = null;
@@ -234,6 +241,7 @@ class PlatePhotoFormState extends State<PlatePhotoForm> {
     try {
       for (final d in keep) {
         await widget.store.createLocal(
+          mark: _mark,
           startedAt: day == null ? DateTime.now() : entryTimestampFor(day, DateTime.now()),
           itemName: d.name.text.trim(),
           mealSlot: _mealSlot,
@@ -354,7 +362,7 @@ class PlatePhotoFormState extends State<PlatePhotoForm> {
           const SizedBox(height: 12),
           TextField(
             controller: _note,
-            maxLength: kMaxPlateNoteChars,
+            buildCounter: charLimitCounter(_note, kMaxPlateNoteChars),
             decoration: InputDecoration(
               labelText: l10n.platePhotoNoteLabel,
               hintText: l10n.platePhotoNoteHint,
@@ -390,6 +398,9 @@ class PlatePhotoFormState extends State<PlatePhotoForm> {
                       Expanded(
                         child: TextField(
                           controller: d.name,
+                          buildCounter: charLimitCounter(
+                              d.name, kMaxPlateItemNameChars,
+                              onlyOver: true),
                           decoration: InputDecoration(labelText: l10n.platePhotoItemName),
                         ),
                       ),

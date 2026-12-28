@@ -50,6 +50,7 @@ import '../training_service.dart';
 import '../week_lead.dart';
 import '../widgets/comeback_card.dart';
 import '../widgets/disclosure_section.dart';
+import '../widgets/error_state.dart';
 import '../widgets/finish_plan_card.dart';
 import '../widgets/fitness_card.dart';
 import '../widgets/goal_editor_sheet.dart';
@@ -155,6 +156,10 @@ class _ProgressScreenState extends State<ProgressScreen> {
   /// DOB + sex for the PB rows' age grade. Null until read; the grade then
   /// simply doesn't render.
   UserProfileRow? _viewerProfile;
+
+  /// The last profile read failed. With none read before it, a missing age
+  /// grade says nothing about whether the runner can have one.
+  bool _profileFailed = false;
 
   /// The `run_streaks_for_user` row (decisions § 471 / § 475). Null until
   /// read, offline or signed out; the card then suppresses its all-time
@@ -271,9 +276,16 @@ class _ProgressScreenState extends State<ProgressScreen> {
     if (api == null) return;
     try {
       final p = await api.fetchMyProfile();
-      if (mounted) setState(() => _viewerProfile = p);
+      if (mounted) {
+        setState(() {
+          _viewerProfile = p;
+          _profileFailed = false;
+        });
+      }
     } catch (e) {
       debugPrint('progress: profile fetch failed: $e');
+      // Signed out there is no profile to read, so nothing failed.
+      if (mounted && api.userId != null) setState(() => _profileFailed = true);
     }
   }
 
@@ -841,6 +853,14 @@ class _ProgressScreenState extends State<ProgressScreen> {
                   },
                 ),
               ],
+              if (_profileFailed &&
+                  _viewerProfile == null &&
+                  displayEfforts.isNotEmpty)
+                AppErrorState.inline(
+                  key: const Key('progressAgeGradeError'),
+                  message: l10n.dashboardAgeGradesLoadFailed,
+                  onRetry: _loadViewerProfile,
+                ),
             ],
           ),
         )

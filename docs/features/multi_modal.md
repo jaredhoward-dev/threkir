@@ -758,7 +758,7 @@ redaction-boundary guarantees are pinned by
 `apps/backend/supabase/tests/activities_view_windowed_test.sql`.
 
 > **Status (web shipped):** `/history` is the unified, cross-modal **timeline**
-> — a pure read view over `fetchActivities`. The full run-list management
+> — a pure read view over `fetchActivitiesWithError`. The full run-list management
 > surface (filters / pagination / bulk-delete / Add run / Heatmap) lives at its
 > own **`/runs`** page (un-redirected from the old F14/D3 `/runs`→`/history`
 > rename, §63 amendment) so runs sit parallel to `/gym` + `/nutrition`; the
@@ -1069,7 +1069,8 @@ composer is a modal sheet, matching `gear_form_sheet` / `goal_editor_sheet`.
   [session_planner.md](session_planner.md)). On mobile, when the day's
   workouts cannot be read, `readDayExercise` (`exercise_day.dart`) answers
   null rather than 0, and Nutrition and its Targets page say under the goal
-  that the calorie and water goals leave them out, with Retry. The phone's
+  that the calorie and water goals leave them out, with Retry; the Targets
+  page's total and workouts row read Unknown, as web's do. The phone's
   own run and gym stores are not used instead: they do not hold a workout
   logged elsewhere and not pulled yet, so their sum could be short too.
   On web the two day reads go through `fetchRunsWithError` and
@@ -1580,7 +1581,7 @@ reading the **stored** `set_count` + `volume_kg` columns on
 
 - Always query it **windowed** (`limit` + `started_at` cursor), never
   unbounded — the History screen paginates like `/history` does. The web
-  consumer (`fetchActivities`) always caps with `.limit(…)`; the
+  consumer (`fetchActivitiesWithError`) always caps with `.limit(…)`; the
   windowed-page-1 + started_at-cursor-page-2 path is pinned in
   `activities_view_windowed_test.sql` so the contract can't silently
   regress to an unbounded `select * from activities`. Mobile's

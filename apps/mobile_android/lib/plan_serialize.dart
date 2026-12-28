@@ -18,6 +18,7 @@ library;
 
 import 'dart:convert';
 
+import 'char_limit.dart';
 import 'plan_races.dart' show raceGoalMaxHours, racePriorities;
 import 'training.dart';
 
@@ -361,11 +362,11 @@ Map<String, int>? _headerColumns(List<String> cells) {
 String? _parseRaceName(String cell) {
   final t = cell.trim();
   if (t.isEmpty) return null;
-  if (t.length > _raceNameMax) {
+  if (!withinChars(t, _raceNameMax)) {
     throw PlanParseError(
       PlanParseCode.raceNameTooLong,
-      {'name': '${t.substring(0, 40)}…', 'max': '$_raceNameMax'},
-      'Race name "${t.substring(0, 40)}…" is longer than '
+      {'name': '${clampChars(t, 40)}…', 'max': '$_raceNameMax'},
+      'Race name "${clampChars(t, 40)}…" is longer than '
       '$_raceNameMax characters.',
     );
   }

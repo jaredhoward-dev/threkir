@@ -96,7 +96,7 @@
 	}
 
 	function handlePeriodChange(t: PeriodType, d: Date) {
-		goto(`/dashboard/period/${t}/${formatISO(d)}`, { replace: true });
+		goto(`/dashboard/period/${t}/${formatISO(d)}`, { replace: true, reset: false });
 	}
 </script>
 

@@ -1826,7 +1826,7 @@
           },
           {
             "type": "p",
-            "text": "Se saiu da página de pagamento antes de pagar, o mesmo botão cancela a inscrição pendente: o seu lugar reservado é libertado e não é cobrado qualquer pagamento."
+            "text": "Se saiu da página de pagamento antes de pagar, nada foi cobrado e não há nada a cancelar. O seu lugar fica reservado durante 15 minutos a partir do momento em que começou e depois é libertado. Se afinal quiser pagar, abra o evento e inscreva-se novamente."
           }
         ]
       },
@@ -2443,7 +2443,7 @@
           {
             "type": "note",
             "tone": "caution",
-            "text": "Encerrar a prova não pode ser desfeito. Depois de encerrada, os dispositivos dos corredores deixam de esperar um resultado. Para voltar a disputar a mesma ocorrência, prepare uma nova sessão."
+            "text": "Encerrar a prova não pode ser desfeito. Depois de encerrada, os dispositivos dos corredores deixam de esperar um resultado e a prova não pode voltar a ser preparada."
           }
         ]
       },
@@ -2461,7 +2461,7 @@
           {
             "type": "note",
             "tone": "caution",
-            "text": "Cancelar não pode ser desfeito. Use antes **Encerrar prova** se as pessoas chegaram a correr e quer os seus resultados."
+            "text": "Se cancelou por engano, escolha **Preparar prova** de novo."
           }
         ]
       },
@@ -3609,7 +3609,7 @@
           },
           {
             "type": "p",
-            "text": "Os ficheiros GPX e TCX dentro de um zip de exportação do Strava ou da Garmin são lidos como corridas, por isso as importações em lote acima são a forma de adicionar um histórico de atividades GPX."
+            "text": "Os ficheiros GPX e TCX dentro de um zip de exportação do Strava ou da Garmin são lidos como atividades, cada uma com a modalidade que indica, por isso as importações em lote acima são a forma de adicionar um histórico de atividades GPX."
           }
         ]
       },

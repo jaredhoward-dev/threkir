@@ -4,11 +4,15 @@ import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart' show FieldColumn;
 
 import '../auth_error.dart';
+import '../backend_timeout.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../local_gear_store.dart';
+import '../offline_sync_store.dart' show AccountMark;
 import '../preferences.dart';
 import '../typed_decimal.dart';
 import '../undo_queue.dart';
+import 'char_limit_counter.dart';
+import 'error_state.dart';
 import 'full_screen_form.dart';
 import 'top_banner.dart';
 import 'undo_bar.dart';
@@ -38,6 +42,26 @@ class GearFormResult {
   final bool isNew;
   final DateTime? purchasedAt;
 }
+
+/// Observations deleted in this run of the app, hidden by id until Undo or a
+/// failed delete. The delete reaches the server only when its undo window
+/// closes, so a form opened meanwhile still reads the row, and so does a read
+/// that was already out when the delete landed.
+final _removedWear = ValueNotifier<Set<String>>(const {});
+
+void _hideWear(String id) => _removedWear.value = {..._removedWear.value, id};
+
+void _showWear(String id) => _removedWear.value = {
+      for (final held in _removedWear.value)
+        if (held != id) held,
+    };
+
+/// Observations saved in this run of the app, oldest first: a read sent before
+/// one landed answers without it, the read of a form opened since included.
+final _savedWear = ValueNotifier<List<GearWearLogRow>>(const []);
+
+@visibleForTesting
+void debugResetRemovedWear() => _removedWear.value = const {};
 
 Future<GearFormResult?> showGearFormSheet({
   required BuildContext context,
@@ -96,6 +120,8 @@ class _GearFormSheetState extends State<_GearFormSheet> {
   final _target = TextEditingController();
   final _notes = TextEditingController();
   final _wearNote = TextEditingController();
+  late final AccountMark _mark;
+  StoredGear? _opened;
   DateTime? _purchasedAt;
   bool _saving = false;
 
@@ -105,6 +131,11 @@ class _GearFormSheetState extends State<_GearFormSheet> {
   String? _gearId;
   List<GearWearLogRow> _wearLogs = const [];
   bool _wearLoading = false;
+  bool _wearFailed = false;
+
+  /// How much of [_savedWear] had landed when the read [_wearLogs] came from
+  /// was sent. The read holds those rows; it may lack any saved since.
+  int _savedBeforeRead = _savedWear.value.length;
   bool _wearAdding = false;
   String? _wearArea;
 
@@ -113,6 +144,9 @@ class _GearFormSheetState extends State<_GearFormSheet> {
   @override
   void initState() {
     super.initState();
+    _removedWear.addListener(_onWearChanged);
+    _savedWear.addListener(_onWearChanged);
+    _mark = widget.store.accountMark();
     final e = widget.existing;
     if (e != null) {
       _name.text = e['name'] as String? ?? '';
@@ -128,6 +162,7 @@ class _GearFormSheetState extends State<_GearFormSheet> {
         _target.text = (t.toDouble() / div).toStringAsFixed(0);
       }
       _gearId = e['id'] as String?;
+      if (_gearId case final id?) _opened = widget.store.byId(id);
       if (_gearId != null && widget.api != null) _loadWearLogs();
     }
     _initialSnapshot = _snapshot();
@@ -156,6 +191,8 @@ class _GearFormSheetState extends State<_GearFormSheet> {
 
   @override
   void dispose() {
+    _removedWear.removeListener(_onWearChanged);
+    _savedWear.removeListener(_onWearChanged);
     _name.dispose();
     _brand.dispose();
     _model.dispose();
@@ -165,45 +202,85 @@ class _GearFormSheetState extends State<_GearFormSheet> {
     super.dispose();
   }
 
+  void _onWearChanged() => setState(() {});
+
+  List<GearWearLogRow> _shownWearLogs() {
+    final read = {for (final log in _wearLogs) log.id};
+    final savedSince = _savedWear.value
+        .skip(_savedBeforeRead)
+        .where((log) => log.gearId == _gearId && !read.contains(log.id));
+    return [
+      for (final log in [...savedSince.toList().reversed, ..._wearLogs])
+        if (!_removedWear.value.contains(log.id)) log,
+    ];
+  }
+
   Future<void> _loadWearLogs() async {
     final api = widget.api;
     final gearId = _gearId;
     if (api == null || gearId == null) return;
-    setState(() => _wearLoading = true);
+    final savedBefore = _savedWear.value.length;
+    setState(() {
+      _wearLoading = true;
+      _wearFailed = false;
+    });
     try {
-      final logs = await api.fetchGearWearLogs(gearId);
-      if (mounted) setState(() => _wearLogs = logs);
-    } catch (_) {
-      // L4: a wear-log fetch failure leaves the section empty, never
-      // blocks the gear form.
+      final logs =
+          await api.fetchGearWearLogs(gearId).timeout(kBackendLoadTimeout);
+      if (!mounted) return;
+      setState(() {
+        _wearLogs = logs;
+        _savedBeforeRead = savedBefore;
+      });
+    } catch (e) {
+      // L4: a failed wear-log read is said in the section, never blocks the
+      // gear form.
+      debugPrint('gear wear log load error: $e');
+      if (mounted) setState(() => _wearFailed = true);
     } finally {
       if (mounted) setState(() => _wearLoading = false);
     }
   }
 
   Future<void> _addWearLog() async {
+    if (refuseTooLong(context, [_wearNote])) return;
     final api = widget.api;
     final gearId = _gearId;
     final note = _wearNote.text.trim();
     if (api == null || gearId == null || note.isEmpty) return;
+    final area = _wearArea;
+    final l10n = AppLocalizations.of(context);
+    final account = api.userId;
+    // The form may be closed before the answer, and a failure still has to be
+    // said.
+    final bannerContext = Navigator.of(context, rootNavigator: true).context;
     setState(() => _wearAdding = true);
     try {
       final created = await api.addGearWearLog(
         gearId: gearId,
         note: note,
-        area: _wearArea,
+        area: area,
       );
+      _savedWear.value = [..._savedWear.value, created];
       if (!mounted) return;
-      setState(() {
-        _wearLogs = [created, ..._wearLogs];
-        _wearNote.clear();
-        _wearArea = null;
-      });
+      // Only the note that was sent is done with: the field may hold the next
+      // one by now.
+      if (_wearNote.text.trim() == note) {
+        setState(() {
+          _wearNote.clear();
+          if (_wearArea == area) _wearArea = null;
+        });
+      }
     } catch (e) {
       debugPrint('gear wear log add error: $e');
-      if (!mounted) return;
-      showTopBanner(
-          context, AppLocalizations.of(context).gearWearLogAddError(friendlyError(AppLocalizations.of(context), e)));
+      final message = l10n.gearWearLogAddError(friendlyError(l10n, e));
+      if (mounted) {
+        showTopBanner(context, message);
+      } else if (bannerContext.mounted && api.userId == account) {
+        final name = (widget.existing?['name'] as String? ?? '').trim();
+        showTopBanner(
+            bannerContext, name.isEmpty ? message : '$name: $message');
+      }
     } finally {
       if (mounted) setState(() => _wearAdding = false);
     }
@@ -221,23 +298,30 @@ class _GearFormSheetState extends State<_GearFormSheet> {
     final api = widget.api;
     if (api == null) return;
     final l10n = AppLocalizations.of(context);
-    final snapshot = _wearLogs;
-    setState(() =>
-        _wearLogs = _wearLogs.where((l) => l.id != log.id).toList());
+    // The form may be closed before the window is, and the failure still has to
+    // be said.
+    final bannerContext = Navigator.of(context, rootNavigator: true).context;
+    _hideWear(log.id);
     deferDestructive(
       context,
       DeferredDestruction(
         message: l10n.gearWearLogRemoved,
-        commit: () => api.deleteGearWearLog(log.id),
-        restore: () {
-          if (!mounted) return;
-          setState(() => _wearLogs = snapshot);
+        // The queue skips `restore` when the account changed while the delete
+        // was out, and the row is still there for its owner.
+        commit: () async {
+          try {
+            await api.deleteGearWearLog(log.id);
+          } catch (_) {
+            _showWear(log.id);
+            rethrow;
+          }
         },
+        restore: () => _showWear(log.id),
         onCommitError: (e) {
           debugPrint('gear wear log delete error: $e');
-          if (!mounted) return;
-          showTopBanner(
-              context, l10n.gearWearLogDeleteError(friendlyError(l10n, e)));
+          if (!bannerContext.mounted) return;
+          showTopBanner(bannerContext,
+              l10n.gearWearLogDeleteError(friendlyError(l10n, e)));
         },
       ),
     );
@@ -278,6 +362,7 @@ class _GearFormSheetState extends State<_GearFormSheet> {
   }
 
   Future<void> _save() async {
+    if (refuseTooLong(context, [_name, _brand, _model, _notes])) return;
     final name = _name.text.trim();
     if (name.isEmpty) return;
     setState(() => _saving = true);
@@ -288,7 +373,7 @@ class _GearFormSheetState extends State<_GearFormSheet> {
       String savedId;
       if (widget.existing != null) {
         savedId = widget.existing!['id'] as String;
-        await widget.store.updateLocal(savedId, {
+        final changed = await widget.store.updateLocal(savedId, {
           'name': name,
           'brand': brand.isEmpty ? null : brand,
           'model': model.isEmpty ? null : model,
@@ -296,9 +381,11 @@ class _GearFormSheetState extends State<_GearFormSheet> {
               _purchasedAt?.toIso8601String().substring(0, 10),
           'target_distance_m': _parseTargetMetres(),
           'notes': notes.isEmpty ? null : notes,
-        });
+        }, mark: _mark, opened: _opened);
+        if (!changed) throw StateError('the gear is no longer in the store');
       } else {
         final created = await widget.store.createLocal(
+          mark: _mark,
           kind: widget.kind,
           name: name,
           brand: brand.isEmpty ? null : brand,
@@ -324,8 +411,12 @@ class _GearFormSheetState extends State<_GearFormSheet> {
       debugPrint('gear form save error: $e');
       if (!mounted) return;
       setState(() => _saving = false);
+      final l10n = AppLocalizations.of(context);
       showTopBanner(
-          context, AppLocalizations.of(context).gearFormSaveError(friendlyError(AppLocalizations.of(context), e)));
+          context,
+          l10n.gearFormSaveError(_mark.mayWrite
+              ? friendlyError(l10n, e)
+              : l10n.accountChangedNotSaved));
     }
   }
 
@@ -333,6 +424,7 @@ class _GearFormSheetState extends State<_GearFormSheet> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final unitLabel = widget.preferences.unit == DistanceUnit.mi ? 'mi' : 'km';
+    final wearLogs = _shownWearLogs();
     return FullScreenFormBody(
       save: EditorSave(
         label: _saving
@@ -351,7 +443,7 @@ class _GearFormSheetState extends State<_GearFormSheet> {
                   labelText: l10n.gearFormNameLabel,
                   hintText: l10n.gearFormNameHint,
                 ),
-                maxLength: 80,
+                buildCounter: charLimitCounter(_name, 80),
               ),
               Row(
                 children: [
@@ -360,7 +452,7 @@ class _GearFormSheetState extends State<_GearFormSheet> {
                       controller: _brand,
                       decoration:
                           InputDecoration(labelText: l10n.gearFormBrandLabel),
-                      maxLength: 60,
+                      buildCounter: charLimitCounter(_brand, 60),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -369,7 +461,7 @@ class _GearFormSheetState extends State<_GearFormSheet> {
                       controller: _model,
                       decoration:
                           InputDecoration(labelText: l10n.gearFormModelLabel),
-                      maxLength: 60,
+                      buildCounter: charLimitCounter(_model, 60),
                     ),
                   ),
                 ],
@@ -404,7 +496,7 @@ class _GearFormSheetState extends State<_GearFormSheet> {
               TextField(
                 controller: _notes,
                 decoration: InputDecoration(labelText: l10n.gearFormNotesLabel),
-                maxLength: 500,
+                buildCounter: charLimitCounter(_notes, 500),
                 maxLines: 3,
               ),
             ]),
@@ -428,7 +520,7 @@ class _GearFormSheetState extends State<_GearFormSheet> {
                     labelText: l10n.gearWearLogAddNote,
                     hintText: l10n.gearWearLogNoteHint,
                   ),
-                  maxLength: 500,
+                  buildCounter: charLimitCounter(_wearNote, 500),
                   maxLines: 2,
                 ),
                 DropdownButtonFormField<String?>(
@@ -462,7 +554,13 @@ class _GearFormSheetState extends State<_GearFormSheet> {
                 ),
               ),
               const SizedBox(height: 12),
-              if (_wearLoading)
+              if (_wearFailed)
+                AppErrorState.inline(
+                  key: const Key('gear-wear-log-error'),
+                  message: l10n.gearWearLogLoadFailed,
+                  onRetry: _loadWearLogs,
+                )
+              else if (_wearLoading)
                 const Padding(
                   padding: EdgeInsets.symmetric(vertical: 8),
                   child: Center(
@@ -471,26 +569,25 @@ class _GearFormSheetState extends State<_GearFormSheet> {
                           width: 18,
                           child: CircularProgressIndicator(strokeWidth: 2))),
                 )
-              else if (_wearLogs.isEmpty)
+              else if (wearLogs.isEmpty)
                 Text(l10n.gearWearLogEmpty,
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant))
-              else
-                for (final log in _wearLogs)
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    dense: true,
-                    title: Text(log.note),
-                    subtitle: Text([
-                      log.loggedOn.toIso8601String().substring(0, 10),
-                      if (log.area != null) _wearAreaLabel(l10n, log.area!),
-                    ].join(' · ')),
-                    trailing: IconButton(
-                      icon: const Icon(Icons.close, size: 18),
-                      tooltip: l10n.gearWearLogDelete,
-                      onPressed: () => _deleteWearLog(log),
-                    ),
+                        color: Theme.of(context).colorScheme.onSurfaceVariant)),
+              for (final log in wearLogs)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  title: Text(log.note),
+                  subtitle: Text([
+                    log.loggedOn.toIso8601String().substring(0, 10),
+                    if (log.area != null) _wearAreaLabel(l10n, log.area!),
+                  ].join(' · ')),
+                  trailing: IconButton(
+                    icon: const Icon(Icons.close, size: 18),
+                    tooltip: l10n.gearWearLogDelete,
+                    onPressed: () => _deleteWearLog(log),
                   ),
+                ),
             ],
           ],
         );

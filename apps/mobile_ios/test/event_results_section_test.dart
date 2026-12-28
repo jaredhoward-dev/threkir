@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show SystemChannels;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_kit/ui_kit.dart' show AppMenuButton;
 
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/screens/event_detail_screen.dart';
 import '../lib/social_service.dart';
+import '../lib/widgets/section_scroll_view.dart';
+import 'worst_case_layout.dart';
 
 EventResultView _result({
   required String? userId,
@@ -39,16 +42,18 @@ Future<void> _pump(
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       home: Scaffold(
-        body: EventResultsSection(
-          results: results,
-          myUserId: myUserId,
-          submitting: submitting,
-          onSubmit: onSubmit,
-          onRemove: onRemove,
-          eventTitle: 'Riverside 10K',
-          clubName: 'Richmond Run Club',
-          certificateDate: DateTime(2026, 6, 12),
-        ),
+        body: SectionScrollView(children: [
+          EventResultsSection(
+            results: results,
+            myUserId: myUserId,
+            submitting: submitting,
+            onSubmit: onSubmit,
+            onRemove: onRemove,
+            eventTitle: 'Riverside 10K',
+            clubName: 'Richmond Run Club',
+            certificateDate: DateTime(2026, 6, 12),
+          ),
+        ]),
       ),
     ),
   );
@@ -257,8 +262,8 @@ void main() {
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
-          body: SingleChildScrollView(
-            child: EventResultsSection(
+          body: SectionScrollView(children: [
+            EventResultsSection(
               results: results,
               myUserId: null,
               submitting: false,
@@ -269,7 +274,7 @@ void main() {
               certificateDate: DateTime(2026, 6, 12),
               courses: courses,
             ),
-          ),
+          ]),
         ),
       ));
     }
@@ -372,8 +377,8 @@ void main() {
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
-          body: SingleChildScrollView(
-            child: EventResultsSection(
+          body: SectionScrollView(children: [
+            EventResultsSection(
               results: results,
               myUserId: me,
               submitting: false,
@@ -391,7 +396,7 @@ void main() {
                     )
                   : null,
             ),
-          ),
+          ]),
         ),
       ));
       return calls;
@@ -471,6 +476,302 @@ void main() {
           resultApprovalAction(row('me', approved: true), myUserId: 'me'), isNull);
       expect(resultApprovalAction(row(null, approved: true), myUserId: null),
           isFalse);
+    });
+  });
+
+  group('EventResultsSection, a field of thousands (decisions § 3521)', () {
+    EventResultView finisher(int place, {String? course}) => EventResultView(
+          id: 'r-$place',
+          userId: 'u-$place',
+          displayName: 'Runner $place',
+          runId: null,
+          durationS: 1500 + place,
+          distanceM: 5000,
+          rank: place,
+          finisherStatus: 'finished',
+          organiserApproved: true,
+          ageGradePct: null,
+          note: null,
+          createdAt: DateTime(2026, 1, 1),
+          courseId: course,
+        );
+
+    Future<List<String>> pumpField(
+      WidgetTester tester,
+      List<EventResultView> results, {
+      String? me,
+      List<EventCourseView> courses = const [],
+    }) async {
+      final calls = <String>[];
+      await tester.pumpWidget(MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: SectionScrollView(children: [
+            EventResultsSection(
+              results: results,
+              myUserId: me,
+              submitting: false,
+              onSubmit: () {},
+              onRemove: () {},
+              eventTitle: 'Club race',
+              clubName: null,
+              certificateDate: DateTime(2026, 6, 12),
+              courses: courses,
+              moderation: ResultModeration(
+                busy: false,
+                onApprove: (r, a) =>
+                    calls.add('${a ? 'approve' : 'unverify'}:${r.id}'),
+                onEdit: (r) => calls.add('edit:${r.id}'),
+              ),
+            ),
+            const Text('After the results'),
+          ]),
+        ),
+      ));
+      return calls;
+    }
+
+    final own = find.byKey(const Key('event-own-result'));
+    List<EventResultView> field(int n) =>
+        [for (var i = 1; i <= n; i++) finisher(i)];
+
+    testWidgets('only the rows near the screen are built', (tester) async {
+      await pumpField(tester, field(5000));
+      expect(find.text('Runner 1'), findsOneWidget);
+      expect(
+          find
+              .textContaining(RegExp(r'^Runner \d+$'), skipOffstage: false)
+              .evaluate()
+              .length,
+          lessThan(60));
+    });
+
+    testWidgets('scrolling reaches the last row, its actions and what follows',
+        (tester) async {
+      final calls = await pumpField(tester, field(300));
+      // The page, not the search field, which scrolls its own text.
+      await tester.scrollUntilVisible(find.text('After the results'), 500,
+          maxScrolls: 200, scrollable: find.byType(Scrollable).first);
+      await tester.pumpAndSettle();
+      expect(find.text('Runner 300'), findsOneWidget);
+      await tester.tap(find.byTooltip('Result actions for Runner 300'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Unverify'));
+      await tester.pumpAndSettle();
+      expect(calls, ['unverify:r-300']);
+    });
+
+    testWidgets("the viewer's row far down is also drawn above the list",
+        (tester) async {
+      await pumpField(tester, field(3000), me: 'u-2412');
+      expect(own, findsOneWidget);
+      for (final said in ['Runner 2412', '2412', '(you)']) {
+        expect(find.descendant(of: own, matching: find.text(said)),
+            findsOneWidget,
+            reason: said);
+      }
+    });
+
+    testWidgets('a viewer within the first hundred is drawn once',
+        (tester) async {
+      await pumpField(tester, field(3000), me: 'u-100');
+      expect(own, findsNothing);
+      await pumpField(tester, field(3000), me: 'u-101');
+      expect(own, findsOneWidget);
+    });
+
+    testWidgets('rows of the courses above count', (tester) async {
+      EventCourseView course(String id, int order) => EventCourseView(
+          id: id,
+          eventId: 'e',
+          routeId: null,
+          name: id,
+          distanceM: 5000,
+          sortOrder: order);
+      await pumpField(
+        tester,
+        [
+          for (var i = 1; i <= 120; i++) finisher(i, course: 'first'),
+          finisher(121, course: 'second'),
+        ],
+        me: 'u-121',
+        courses: [course('first', 0), course('second', 1)],
+      );
+      expect(own, findsOneWidget);
+    });
+
+    group('has a search, as web has (decisions § 3539)', () {
+      final search = find.byKey(const Key('event-results-search'));
+      final none = find.byKey(const Key('event-results-no-match'));
+
+      Future<void> type(WidgetTester tester, String query) async {
+        await tester.enterText(search, query);
+        await tester.pump();
+      }
+
+      Future<List<String>> heard(WidgetTester tester) async {
+        final said = <String>[];
+        final messenger = tester.binding.defaultBinaryMessenger;
+        messenger.setMockDecodedMessageHandler<Object?>(
+            SystemChannels.accessibility, (m) async {
+          if (m is Map && m['type'] == 'announce') {
+            said.add((m['data'] as Map)['message'] as String);
+          }
+          return null;
+        });
+        addTearDown(() => messenger.setMockDecodedMessageHandler<Object?>(
+            SystemChannels.accessibility, null));
+        return said;
+      }
+
+      testWidgets('past a hundred results and not before', (tester) async {
+        await pumpField(tester, field(100));
+        expect(search, findsNothing);
+        await pumpField(tester, field(101));
+        expect(search, findsOneWidget);
+      });
+
+      testWidgets('that finds a runner far down by name, at their true place',
+          (tester) async {
+        await pumpField(tester, [
+          ...field(3000),
+          EventResultView(
+            id: 'r-zoe',
+            userId: 'u-zoe',
+            displayName: 'Zoë Müller',
+            runId: null,
+            durationS: 9000,
+            distanceM: 5000,
+            rank: 3001,
+            finisherStatus: 'finished',
+            organiserApproved: true,
+            ageGradePct: null,
+            note: null,
+            createdAt: DateTime(2026, 1, 1),
+          ),
+        ]);
+        await type(tester, ' zoe mu ');
+        expect(find.text('Zoë Müller'), findsOneWidget);
+        expect(find.text('3001'), findsOneWidget);
+        expect(find.text('Runner 1'), findsNothing);
+        await tester.tap(find.byTooltip('Clear search'));
+        await tester.pump();
+        expect(find.text('Runner 1'), findsOneWidget);
+      });
+
+      testWidgets('that reads only the name the row shows',
+          (tester) async {
+        EventResultView nameless() => EventResultView(
+              id: 'r-nameless',
+              userId: 'secret-handle',
+              displayName: null,
+              runId: null,
+              durationS: 9000,
+              distanceM: 5000,
+              rank: 101,
+              finisherStatus: 'finished',
+              organiserApproved: true,
+              ageGradePct: null,
+              note: null,
+              createdAt: DateTime(2026, 1, 1),
+            );
+        await pumpField(tester, [...field(100), nameless()]);
+        await type(tester, 'secret');
+        expect(none, findsOneWidget);
+        expect(find.text('No runners match "secret"'), findsOneWidget);
+      });
+
+      testWidgets("that hides the viewer's own row when it does not match",
+          (tester) async {
+        await pumpField(tester, field(3000), me: 'u-2412');
+        await type(tester, 'runner 17');
+        expect(own, findsNothing);
+        await type(tester, 'runner 2412');
+        expect(own, findsNothing);
+        expect(find.text('Runner 2412'), findsOneWidget);
+        await type(tester, 'runner 2');
+        expect(own, findsOneWidget,
+            reason: 'still past the first hundred of those that match');
+      });
+
+      testWidgets('that drops the heading of a course with no match',
+          (tester) async {
+        EventCourseView course(String id, int order) => EventCourseView(
+            id: id,
+            eventId: 'e',
+            routeId: null,
+            name: id,
+            distanceM: 5000,
+            sortOrder: order);
+        await pumpField(
+          tester,
+          [
+            for (var i = 1; i <= 120; i++) finisher(i, course: 'first'),
+            finisher(121, course: 'second'),
+          ],
+          courses: [course('first', 0), course('second', 1)],
+        );
+        await type(tester, 'runner 121');
+        expect(find.text('first'), findsNothing);
+        expect(find.text('second'), findsOneWidget);
+      });
+
+      testWidgets('that says how many it found once typing stops, and nothing '
+          'for a refresh', (tester) async {
+        final said = await heard(tester);
+        await pumpField(tester, field(3000));
+        await type(tester, 'runner 24');
+        await type(tester, 'runner 2412');
+        expect(said, isEmpty);
+        await tester.pump(const Duration(milliseconds: 600));
+        expect(said, ['1 runner found']);
+
+        await pumpField(tester, field(2411));
+        await tester.pump(const Duration(milliseconds: 600));
+        expect(none, findsOneWidget, reason: 'the search outlives a refresh');
+        await pumpField(tester, field(20));
+        await tester.pump(const Duration(milliseconds: 600));
+        expect(search, findsOneWidget,
+            reason: 'a search that is on can be cleared on a short list');
+        expect(said, hasLength(1));
+
+        await type(tester, 'nobody');
+        await tester.pump(const Duration(milliseconds: 600));
+        expect(said.last, 'No runners match "nobody"');
+      });
+
+      worstCaseTestWidgets('A searched field of results',
+          (tester, locale) async {
+        await tester.pumpWidget(worstCaseApp(
+          locale: locale,
+          home: Scaffold(
+            body: SectionScrollView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                EventResultsSection(
+                  results: field(300),
+                  myUserId: 'u-250',
+                  submitting: false,
+                  onSubmit: () {},
+                  onRemove: () {},
+                  eventTitle: 'Club race',
+                  clubName: null,
+                  certificateDate: DateTime(2026, 6, 12),
+                ),
+              ],
+            ),
+          ),
+        ));
+        await tester.pump();
+        expectNoOverflow(tester, 'the whole field');
+        final box = tester.getRect(search);
+        expect(box.left, greaterThanOrEqualTo(0));
+        expect(box.right, lessThanOrEqualTo(320));
+        expect(box.height, greaterThanOrEqualTo(48));
+        await type(tester, 'nobody at all by this name');
+        expect(none, findsOneWidget);
+      });
     });
   });
 

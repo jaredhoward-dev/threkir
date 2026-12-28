@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { charLimit } from '#lib/util/char_limit.svelte.ts';
 	import { routeDisplayDistanceM } from '#lib/routes/official_distance.ts';
 	import { appendPage, type KeysetCursor } from '#lib/core/keyset_page.ts';
 	import { siteOrigin } from '#lib/core/site_url.ts';
@@ -10,6 +11,7 @@
 	import { activeFormatLocale } from '#lib/format/time.ts';
 	import { m as tr } from '#lib/i18n/store.svelte.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
+	import { isSignInUnread } from '#lib/core/supabase_error.ts';
 	import { clubRoleLabel, joinPolicyLabel, routeSurfaceLabel, rsvpStatusLabel } from '#lib/i18n/enum_labels.svelte.ts';
 	import { onMount, onDestroy, tick } from 'svelte';
 	import { componentLifetime } from '#lib/core/component_lifetime.ts';
@@ -26,6 +28,7 @@
 	import type { RealtimeChannel } from '@supabase/supabase-js';
 	import {
 		fetchClubBySlug,
+		fetchClubInviteToken,
 		fetchClubSlugById,
 		fetchHostRunEventId,
 		fetchUpcomingEvents,
@@ -36,7 +39,7 @@
 		fetchPostReplies,
 		fetchPendingRequests,
 		fetchClubRoutesWithError,
-		fetchRoutes,
+		fetchRoutesWithError,
 		setRouteClubId,
 		fetchClubTemplatesWithError,
 		setPlanIsTemplate,
@@ -52,7 +55,6 @@
 		regenerateInviteToken,
 		joinClub,
 		leaveClub,
-		fetchMyClubs,
 		createClubPost,
 		deleteClubPost,
 		deleteClub,
@@ -76,10 +78,11 @@
 	import type { ClubLogoBusy } from '#lib/social/club_logo.ts';
 	import { canManageClubEvents, clubActionItems } from '#lib/social/club_actions.ts';
 	import { disputeClubsFor } from '#lib/social/organiser_dispute.ts';
-	import { organiserClubsOf, type OrganiserClubCandidate } from '#lib/integrations/race_course_access.ts';
+	import { organiserClubsOf } from '#lib/integrations/race_course_access.ts';
 	import Modal from '#lib/components/Modal.svelte';
 	import ReportDialog from '#lib/components/ReportDialog.svelte';
 	import OrganiserDisputeAction from '#lib/components/OrganiserDisputeAction.svelte';
+	import MyClubsRead from '#lib/components/MyClubsRead.svelte';
 	import VerifiedBadge from '#lib/components/VerifiedBadge.svelte';
 	import ClubVerificationCard from '#lib/components/ClubVerificationCard.svelte';
 	import OfficialBadge from '#lib/components/OfficialBadge.svelte';
@@ -146,6 +149,10 @@
 	let sectionRetrying = $state(false);
 	let feedError = $state<string | null>(null);
 	let eventsError = $state<string | null>(null);
+	/// The rows are here, but not how many are going or whether the viewer is.
+	const goingUnread = $derived(
+		[...upcoming, ...past].some((e) => e.attendee_count === null || !e.viewer_rsvp_known),
+	);
 	let membersError = $state<string | null>(null);
 	let transferableRoutes = $state<RouteListItem[]>([]);
 	let showTransferModal = $state(false);
@@ -153,9 +160,9 @@
 	let transferRouteId = $state('');
 	let clubTemplates = $state<TrainingPlan[]>([]);
 	let sessionTemplates = $state<SessionPlan[]>([]);
-	let adoptingSession = $state('');
+	let adoptingSession = $state<string | null>(null);
 	let gymRoutineTemplates = $state<(GymRoutineSummary & OfficialFlag)[]>([]);
-	let adoptingRoutine = $state('');
+	let adoptingRoutine = $state<string | null>(null);
 	const templatesCount = $derived(
 		clubTemplates.length + sessionTemplates.length + gymRoutineTemplates.length
 	);
@@ -209,22 +216,9 @@
 	let canShareClub = $derived(!!club && club.is_public && !club.shadow_hidden);
 	let logoBusy = $state<ClubLogoBusy>(null);
 	let disputeAction = $state<ReturnType<typeof OrganiserDisputeAction> | null>(null);
-	let myOrganiserClubs = $state<OrganiserClubCandidate[]>([]);
+	let myClubs = $state<ClubWithMeta[] | null>(null);
+	const myOrganiserClubs = $derived(organiserClubsOf(myClubs ?? []));
 	let offersDispute = $derived(!!club && !isAdmin && auth.loggedIn && !!club.is_public);
-
-	// Auxiliary: a failed read leaves the row out, never breaks the page.
-	$effect(() => {
-		if (!offersDispute) return;
-		let live = true;
-		fetchMyClubs()
-			.then((rows) => {
-				if (live) myOrganiserClubs = organiserClubsOf(rows);
-			})
-			.catch((e) => console.error('club page: organiser club read failed', e));
-		return () => {
-			live = false;
-		};
-	});
 
 	// The page's actions in one menu, in the phone's order (decisions § 2994).
 	const clubActions = $derived(
@@ -329,7 +323,15 @@
 			// projection has no slug to join — so a uuid can arrive in this
 			// slot from an email or push CTA. Resolve it and forward to the
 			// canonical slug URL rather than showing "club not found".
-			const canonical = isEntityId(target) ? await fetchClubSlugById(target) : null;
+			let canonical: string | null = null;
+			try {
+				canonical = isEntityId(target) ? await fetchClubSlugById(target) : null;
+			} catch (e) {
+				if (lifetime.aborted) return;
+				loadError = e as Error;
+				loading = false;
+				return;
+			}
 			if (lifetime.aborted) return;
 			if (canonical && canonical !== target) {
 				await goto(`/clubs/${canonical}`, { replace: true });
@@ -484,14 +486,14 @@
 		try {
 			const newId = await cloneGymRoutineTemplate(templateId);
 			showToast(tr('clubHome.gymRoutineAdopted'));
-			goto(`/gym/routines/${newId}`);
+			await goto(`/gym/routines/${newId}`);
 		} catch (e) {
 			showToast(
 				tr('clubHome.toastFailed', { error: errorCopy(e, tr, 'clubHome.toastFailed') }),
 				'error'
 			);
 		} finally {
-			adoptingRoutine = '';
+			adoptingRoutine = null;
 		}
 	}
 
@@ -507,7 +509,7 @@
 				'error'
 			);
 		} finally {
-			adoptingSession = '';
+			adoptingSession = null;
 		}
 	}
 
@@ -531,9 +533,14 @@
 	}
 
 	async function openTransferModal() {
-		const mine = await fetchRoutes();
+		const read = await fetchRoutesWithError();
+		if (read.error) {
+			console.error('club page: own routes read failed', read.error);
+			showToast(tr('routesPage.loadError'), 'error');
+			return;
+		}
 		// Only routes that don't already belong to a club are transferable.
-		transferableRoutes = mine.filter((r) => r.club_id == null);
+		transferableRoutes = read.routes.filter((r) => r.club_id == null);
 		transferRouteId = '';
 		showTransferModal = true;
 	}
@@ -760,7 +767,7 @@
 	}
 
 	async function join() {
-		if (!club || joinBusy) return;
+		if (!club || joinBusy || (club.requires_activity_waiver && !waiverAck)) return;
 		joinBusy = true;
 		try {
 			const status = await joinClub(club.id, club.join_policy, waiverAck);
@@ -907,15 +914,29 @@
 	}
 
 	function regenerateInvite() {
-		if (!club) return;
+		if (!club || inviteBusy) return;
 		// Only replacing a live link breaks anything; minting the first one does not.
 		if (club.invite_token) showRegenConfirm = true;
-		else void writeInviteToken();
+		else return writeInviteToken();
 	}
 
 	function confirmRegenerate() {
 		showRegenConfirm = false;
 		return writeInviteToken();
+	}
+
+	async function readInviteToken() {
+		if (!club || inviteBusy) return;
+		const { id } = club;
+		inviteBusy = true;
+		try {
+			const token = await fetchClubInviteToken(id);
+			if (club?.id === id) club = { ...club, invite_token: token };
+		} catch (e) {
+			console.warn('clubs/[slug]: invite token read failed', e);
+		} finally {
+			inviteBusy = false;
+		}
 	}
 
 	async function writeInviteToken() {
@@ -1113,7 +1134,7 @@
 {:else if loadError}
 	<div class="not-found" role="alert" data-testid="club-load-error">
 		<h2>{tr('clubHome.loadErrorTitle')}</h2>
-		<p>{tr('clubHome.loadErrorBody')}</p>
+		<p>{isSignInUnread(loadError) ? tr('coachChat.errorSignInUnread') : tr('clubHome.loadErrorBody')}</p>
 		<button class="btn-secondary" onclick={handsFocus(() => load(), ['[data-testid="club-load-error"] button', '#main-content h1'])}>{tr('clubHome.retry')}</button>
 	</div>
 {:else if !club}
@@ -1235,8 +1256,8 @@
 					{/if}
 					<button
 						class="btn-primary"
-						onclick={join}
-						disabled={joinBusy || (club.requires_activity_waiver && !waiverAck)}
+						onclick={handsFocus(join, '#main-content h1')}
+						aria-disabled={joinBusy || (club.requires_activity_waiver && !waiverAck)}
 					>
 						{#if joinBusy}
 							{club.join_policy === 'request' ? tr('clubHome.requesting') : tr('clubHome.joining')}
@@ -1280,6 +1301,7 @@
 		{#if error}
 			<p class="error" role="alert">{error}</p>
 		{/if}
+		<MyClubsRead bind:clubs={myClubs} wanted={offersDispute} />
 
 		{#if isAdmin}
 			<section class="admin-card" data-testid="club-invite-card">
@@ -1306,13 +1328,25 @@
 							<span class="material-symbols" aria-hidden="true">share</span>
 							{tr('clubHome.share')}
 						</button>
-						<button class="btn-ghost" onclick={regenerateInvite} disabled={inviteBusy}>
+						<button class="btn-ghost" onclick={regenerateInvite} aria-disabled={inviteBusy}>
 							<span class="material-symbols" aria-hidden="true">refresh</span>
 							{tr('clubHome.rotate')}
 						</button>
 					</div>
+				{:else if club.invite_token === undefined}
+					<div class="invite-row" role="alert" data-testid="club-invite-error">
+						<span>{tr('clubHome.inviteLoadFailed')}</span>
+						<button
+							class="btn-secondary btn-sm"
+							type="button"
+							onclick={handsFocus(readInviteToken, '[data-testid="club-invite-card"] button')}
+							aria-disabled={inviteBusy}
+						>
+							{tr('clubHome.retry')}
+						</button>
+					</div>
 				{:else}
-					<button class="btn-secondary" onclick={regenerateInvite} disabled={inviteBusy}>
+					<button class="btn-secondary" onclick={handsFocus(regenerateInvite, '.invite-row button')} aria-disabled={inviteBusy}>
 						{tr('clubHome.generateInviteLink')}
 					</button>
 				{/if}
@@ -1474,10 +1508,12 @@
 									{tr('eventCourse.page.runs', { course: upcoming[0].park_course.name })}
 								</span>
 							{/if}
-							<span>
-								<span class="material-symbols" aria-hidden="true">group</span>
-								{tr('clubHome.goingCount', { n: upcoming[0].attendee_count })}
-							</span>
+							{#if upcoming[0].attendee_count !== null}
+								<span>
+									<span class="material-symbols" aria-hidden="true">group</span>
+									{tr('clubHome.goingCount', { n: upcoming[0].attendee_count })}
+								</span>
+							{/if}
 						</div>
 					</a>
 				</div>
@@ -1489,7 +1525,7 @@
 						bind:value={draftPost}
 						placeholder={tr('clubHome.postPlaceholder')}
 						rows="3"
-						maxlength={lengthLimit('club_posts.body')}
+						{@attach charLimit(lengthLimit('club_posts.body'), () => draftPost)}
 					></textarea>
 					<button class="btn-primary" type="submit" aria-disabled={!draftPost.trim() || postingBusy}>
 						{postingBusy ? tr('clubHome.posting') : tr('clubHome.post')}
@@ -1556,15 +1592,18 @@
 							<p class="post-body">{post.body}</p>
 
 							{#if club.viewer_role}
+								{@const replyCount = post.reply_count ?? expandedThreads[post.id]?.length}
 								<div class="post-actions">
 									<button class="link-btn" onclick={() => toggleReplies(post.id)}>
 										<span class="material-symbols" aria-hidden="true">chat_bubble_outline</span>
-										{#if post.reply_count === 0}
+										{#if replyCount === undefined}
+											{tr('clubHome.showReplies')}
+										{:else if replyCount === 0}
 											{tr('clubHome.reply')}
 										{:else if expandedThreads[post.id]}
-											{tr('clubHome.hideReplies', { n: post.reply_count })}
+											{tr('clubHome.hideReplies', { n: replyCount })}
 										{:else}
-											{tr('clubHome.repliesCount', { n: post.reply_count })}
+											{tr('clubHome.repliesCount', { n: replyCount })}
 										{/if}
 									</button>
 								</div>
@@ -1594,16 +1633,18 @@
 												sendReply(post.id);
 											}}
 										>
+											<label for="club-reply-{post.id}">{tr('clubHome.replyAriaLabel')}</label>
 											<input
+												id="club-reply-{post.id}"
 												type="text"
 												placeholder={tr('clubHome.replyPlaceholder')}
-												aria-label={tr('clubHome.replyAriaLabel')}
 												bind:value={replyDrafts[post.id]}
+												{@attach charLimit(lengthLimit('club_posts.body'), () => replyDrafts[post.id])}
 											/>
 											<button
 												class="btn-primary btn-sm"
 												type="submit"
-												disabled={!replyDrafts[post.id]?.trim() || replyBusyId === post.id}
+												aria-disabled={!replyDrafts[post.id]?.trim() || replyBusyId === post.id}
 											>
 												{tr('clubHome.reply')}
 											</button>
@@ -1618,6 +1659,17 @@
 		{:else if tab === 'events'}
 			{#if eventsError !== null}
 				{@render sectionFailed(tr('clubHome.eventsLoadFailed'), eventsError, readEvents)}
+			{:else if goingUnread}
+				<div class="invite-row going-unread" role="alert" data-testid="club-going-unread">
+					<span>{tr('clubHome.goingUnread')}</span>
+					<button
+						class="btn-secondary btn-sm"
+						type="button"
+						onclick={handsFocus(() => readEvents(club!.id), ['[data-testid="club-going-unread"] button', '[role="tab"][aria-selected="true"]'])}
+					>
+						{tr('clubHome.retry')}
+					</button>
+				</div>
 			{/if}
 			{#if upcoming.length > 0}
 				<SectionHeader label={tr('clubHome.upcoming')} class="club-events-head" />
@@ -1657,10 +1709,12 @@
 											{fmtKm(evt.distance_m ?? evt.park_course?.distanceM)}
 										</span>
 									{/if}
-									<span>
-										<span class="material-symbols" aria-hidden="true">group</span>
-										{tr('clubHome.goingCount', { n: evt.attendee_count })}
-									</span>
+									{#if evt.attendee_count !== null}
+										<span>
+											<span class="material-symbols" aria-hidden="true">group</span>
+											{tr('clubHome.goingCount', { n: evt.attendee_count })}
+										</span>
+									{/if}
 								</div>
 							</div>
 							{#if evt.viewer_rsvp === 'going'}
@@ -1713,10 +1767,12 @@
 											{tr('eventCourse.page.runs', { course: evt.park_course.name })}
 										</span>
 									{/if}
-									<span>
-										<span class="material-symbols" aria-hidden="true">group</span>
-										{tr('clubHome.attendedCount', { n: evt.attendee_count })}
-									</span>
+									{#if evt.attendee_count !== null}
+										<span>
+											<span class="material-symbols" aria-hidden="true">group</span>
+											{tr('clubHome.attendedCount', { n: evt.attendee_count })}
+										</span>
+									{/if}
 								</div>
 							</div>
 						</a>
@@ -1929,7 +1985,7 @@
 										<button
 											class="btn btn-primary btn-sm"
 											type="button"
-											disabled={adoptingSession === s.id}
+											aria-disabled={adoptingSession !== null}
 											onclick={() => adoptSessionTemplate(s.id)}
 											data-testid="session-template-adopt"
 										>
@@ -1965,7 +2021,7 @@
 										<button
 											class="btn btn-primary btn-sm"
 											type="button"
-											disabled={adoptingRoutine === g.id}
+											aria-disabled={adoptingRoutine !== null}
 											onclick={() => adoptGymRoutineTemplate(g.id)}
 											data-testid="gym-routine-template-adopt"
 										>
@@ -1996,13 +2052,17 @@
 					text={tr('clubHome.emptyMembersBody')}
 				/>
 			{:else}
-				<div class="member-list">
+				{@const setsRoles = isAdmin && members.some((m) => m.role !== 'owner' && m.user_id !== club?.owner_id)}
+				{#if setsRoles}
+					<SectionHeader label={tr('clubHome.changeRoleAria')} level={3} id="member-role-heading" class="role-heading" />
+				{/if}
+				<div class="member-list" class:one-column={setsRoles}>
 					{#each members as m (m.user_id)}
 						<div class="member">
 							<a href="/u/{m.user_id}" class="member-link">
 								<Avatar url={m.avatar_url} name={shownName(m.display_name, m.user_id)} size="2.1rem" font="0.9rem" bg="seed" seedHue={hashHue(m.user_id)} />
 								<div class="member-name">
-									<strong>{shownName(m.display_name, m.user_id)}</strong>
+									<strong id="member-name-{m.user_id}">{shownName(m.display_name, m.user_id)}</strong>
 									{#if m.role !== 'member' && (!isAdmin || m.role === 'owner' || m.user_id === club?.owner_id)}
 										<span class="role-badge role-{m.role}">{clubRoleLabel(m.role)}</span>
 									{/if}
@@ -2013,7 +2073,7 @@
 									<select
 										class="role-select"
 										value={m.role}
-										aria-label={tr('clubHome.changeRoleAria')}
+										aria-labelledby="member-role-heading member-name-{m.user_id}"
 										onchange={async (e) => {
 											const target = e.currentTarget as HTMLSelectElement;
 											const newRole = target.value as 'admin' | 'event_organiser' | 'race_director' | 'member';
@@ -2400,6 +2460,10 @@
 		flex-wrap: wrap;
 	}
 
+	.going-unread {
+		margin-bottom: var(--space-md);
+	}
+
 	.invite-link {
 		flex: 1;
 		background: var(--color-bg-secondary);
@@ -2515,12 +2579,20 @@
 
 	.reply-form {
 		display: flex;
+		flex-wrap: wrap;
 		gap: 0.4rem;
 		margin-top: 0.3rem;
 	}
 
+	.reply-form label {
+		flex-basis: 100%;
+		font-size: 0.8rem;
+		color: var(--color-text-secondary);
+	}
+
 	.reply-form input {
 		flex: 1;
+		min-width: 0;
 		background: var(--color-bg-secondary);
 		border: 1px solid var(--color-border);
 		padding: 0.4rem 0.6rem;
@@ -2743,6 +2815,18 @@
 		display: grid;
 		grid-template-columns: repeat(auto-fill, minmax(min(14rem, 100%), 1fr));
 		gap: 0.6rem;
+	}
+
+	.member-list.one-column {
+		grid-template-columns: 1fr;
+		max-width: 40rem;
+	}
+
+	:global(.role-heading) {
+		max-width: 40rem;
+		margin: 0 0 0.4rem;
+		padding-inline: 0.8rem;
+		justify-content: flex-end;
 	}
 
 	.load-more {

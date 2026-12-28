@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { compareLeaderboard, type LeaderboardSortable } from './race_leaderboard';
+import { compareLeaderboard, compareResults, type LeaderboardSortable } from './race_leaderboard';
 
 function sorted(rows: LeaderboardSortable[]): string[] {
 	return [...rows].sort(compareLeaderboard).map((r) => r.user_id);
@@ -75,4 +75,19 @@ test('two odometer-less runners still fall back to the user_id discriminator', (
 	assert.equal(compareLeaderboard(rows[3], rows[0]), 1);
 	assert.deepEqual(sorted(rows), ['aaa', 'bbb', 'ccc', 'ddd']);
 	assert.deepEqual(sorted([...rows].reverse()), ['aaa', 'bbb', 'ccc', 'ddd']);
+});
+
+test('results sort by rank, the unranked last by filing time, and id settles a tie', () => {
+	const row = (id: string, rank: number | null, created_at: string) => ({ id, rank, created_at });
+	const rows = [
+		row('dnf-late', null, '2026-07-04T12:00:00.123457+00:00'),
+		row('third', 3, '2026-07-04T10:00:00+00:00'),
+		row('dnf-early', null, '2026-07-04T12:00:00.123456+00:00'),
+		row('tie-b', 1, '2026-07-04T11:00:00+00:00'),
+		row('tie-a', 1, '2026-07-04T11:00:00+00:00'),
+		row('tie-first-filed', 1, '2026-07-04T10:59:59+00:00')
+	];
+	const want = ['tie-first-filed', 'tie-a', 'tie-b', 'third', 'dnf-early', 'dnf-late'];
+	assert.deepEqual([...rows].sort(compareResults).map((r) => r.id), want);
+	assert.deepEqual([...rows].reverse().sort(compareResults).map((r) => r.id), want);
 });

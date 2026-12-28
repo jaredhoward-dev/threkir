@@ -129,3 +129,10 @@ Deno.test('a charge that is not a donation goes on to the order ledger', async (
   assertEquals(await handleDonationRefunded(other.client, refund(5000), NOW), null);
   assertEquals(other.row.status, 'paid');
 });
+
+Deno.test('a donation erased while its full refund is recorded has the refund sent round again', async () => {
+  const db = donationDb({ status: 'paid', stripe_payment_intent_id: 'pi_1' }, (row) => {
+    row.id = 'gone';
+  });
+  assertEquals((await handleDonationRefunded(db.client, refund(5000), NOW))!.status, 500);
+});

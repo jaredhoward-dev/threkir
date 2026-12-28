@@ -185,3 +185,9 @@ test('groupRunWeekdayTime — reads the start on the run clock', () => {
 	assert.deepEqual(groupRunWeekdayTime('2026-12-15T23:30:00Z', 'America/New_York'), { weekday: 'TU', time: '18:30' });
 	assert.deepEqual(groupRunWeekdayTime('2026-12-16T04:00:00Z', 'America/Los_Angeles'), { weekday: 'TU', time: '20:00' });
 });
+
+test('groupRunProblems — title and place are counted in code points', () => {
+	const runner = String.fromCodePoint(0x1f3c3);
+	assert.deepEqual(groupRunProblems(draft({ title: runner.repeat(120), place: runner.repeat(80) }), 'km'), []);
+	assert.deepEqual(groupRunProblems(draft({ title: runner.repeat(121), place: runner.repeat(81) }), 'km'), ['title', 'place']);
+});

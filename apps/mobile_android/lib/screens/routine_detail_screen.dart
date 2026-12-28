@@ -21,10 +21,12 @@ import '../l10n/number_format.dart';
 import '../l10n/locale_support.dart';
 import '../local_gym_store.dart';
 import '../local_routine_store.dart';
+import '../offline_sync_store.dart' show AccountMark;
 import '../preferences.dart';
 import '../routine_edit_conflict.dart';
 import '../routine_history.dart';
 import '../social_service.dart';
+import '../widgets/error_state.dart';
 import '../widgets/pending_sync_banner.dart';
 import '../widgets/routine_builder_sheet.dart';
 import '../widgets/single_flight.dart';
@@ -90,6 +92,7 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
   bool _resolving = false;
   bool _askingForDraft = false;
   List<ClubView> _adminClubs = const [];
+  bool _clubsFailed = false;
   String _publishingTo = '';
   bool _publishBusy = false;
   bool _publicBusy = false;
@@ -206,8 +209,8 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
 
   /// Mirrors web's publish gate: only the author of a personal (non-club)
   /// routine with at least one admin club sees the publish control, so fetch
-  /// the viewer's admin clubs up front. Best-effort — a failure leaves the
-  /// control hidden, never blocks the screen.
+  /// the viewer's admin clubs up front. A failure is said in the control's
+  /// place, never blocks the screen.
   Future<void> _loadAdminClubs() async {
     final social = widget.social;
     final r = widget.store.byId(widget.routineId);
@@ -215,14 +218,16 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
     final uid = widget.viewerIdOverride ??
         Supabase.instance.client.auth.currentUser?.id;
     if (uid == null || r.row['author_id'] != uid) return;
+    if (_clubsFailed) setState(() => _clubsFailed = false);
     try {
-      final clubs = await social.fetchMyClubs();
+      final clubs = await social.fetchMyClubs().timeout(kBackendLoadTimeout);
       if (!mounted) return;
       setState(() {
         _adminClubs = clubs.where((c) => c.isAdmin).toList();
       });
-    } catch (_) {
-      // Leave the control hidden on failure.
+    } catch (e) {
+      debugPrint('routine clubs load failed: $e');
+      if (mounted) setState(() => _clubsFailed = true);
     }
   }
 
@@ -285,6 +290,7 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
   }
 
   Future<void> _edit(StoredRoutine r) async {
+    final mark = widget.gymStore.accountMark();
     final l10n = AppLocalizations.of(context);
     final drafts = [
       for (final w in widget.gymStore.workouts)
@@ -301,7 +307,7 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
       unfinishedSets: [
         for (final w in drafts) gymDraftLoggedCount(w.row['metadata']),
       ].fold(0, (a, b) => a + b),
-      onSaveUnfinished: drafts.isEmpty ? null : () => _keepDrafts(drafts),
+      onSaveUnfinished: drafts.isEmpty ? null : () => _keepDrafts(drafts, mark),
     );
     if (saved == null) return;
     final synced = await _maybeSync(r.id);
@@ -310,12 +316,13 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
         context, synced ? l10n.gymRoutineCreated : l10n.commonSavedOnPhone);
   }
 
-  Future<bool> _keepDrafts(List<StoredGymWorkout> drafts) async {
+  Future<bool> _keepDrafts(
+      List<StoredGymWorkout> drafts, AccountMark mark) async {
     final l10n = AppLocalizations.of(context);
     final api = widget.api;
     try {
       for (final draft in drafts) {
-        await saveGymDraftAsIs(widget.gymStore, draft);
+        await saveGymDraftAsIs(widget.gymStore, draft, mark);
       }
       if (api != null) unawaited(widget.gymStore.syncWithServer(api));
       if (mounted) showTopBanner(context, l10n.gymSessionSaved);
@@ -381,6 +388,7 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
   }
 
   Future<void> _delete(StoredRoutine r) async {
+    final mark = widget.store.accountMark();
     final l10n = AppLocalizations.of(context);
     final choice = await confirmDeleteItem(
       context,
@@ -392,7 +400,12 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
       unsureBody: l10n.gymRoutineDeleteUnsureBody,
       confirmLabel: l10n.gymRoutineDelete,
     );
-    if (choice == null) return;
+    if (choice == null || !mounted) return;
+    if (!mark.stands) {
+      showTopBanner(context, l10n.deleteAfterSignOut);
+      if (widget.store.byId(r.id) == null) Navigator.pop(context);
+      return;
+    }
     final forGood = choice == DeleteChoice.forGood;
     await widget.store.deleteLocal(r.id, promise: choice.promise);
     final synced = await _maybeSync(r.id);
@@ -400,6 +413,8 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
     // Not deleted: the store put it back and has said so itself
     // (LocalRoutineStore.onDeleteRefused, OfflineSyncStore.onDeleteNotKept).
     if (widget.store.byId(r.id) != null) return;
+    // Signed out while it was sent: whether it went is not known.
+    if (!mark.stands) return Navigator.pop(context);
     final title = r.title.trim();
     final name = title.isEmpty ? l10n.recentlyDeletedKindRoutine : title;
     if (!synced) {
@@ -483,6 +498,7 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
   /// a second draft would hide the first (decisions § 3377). Mirrors web's
   /// `/gym/session/[routineId]`.
   Future<void> _startSession(StoredRoutine shown) async {
+    final mark = widget.gymStore.accountMark();
     await _askForUnfinished(shown);
     // The page stays usable during the wait: whoever has opened another one
     // since is not pulled out of it, and an edit saved meanwhile counts.
@@ -490,9 +506,9 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
     final r = widget.store.byId(widget.routineId);
     if (r == null) return;
     final offer = _unfinishedSession(r);
-    if (offer != null && offer.outdated) {
+    if (offer != null && offer.block != null) {
       if (await _confirmKeepOutdated(offer.draft) && mounted) {
-        await _keepDrafts([offer.draft]);
+        await _keepDrafts([offer.draft], mark);
       }
       return;
     }
@@ -590,6 +606,13 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
         ] else if (_adminClubs.isNotEmpty) ...[
           const SizedBox(height: 12),
           _publishRow(r, theme, l10n),
+        ] else if (_clubsFailed) ...[
+          const SizedBox(height: 12),
+          AppErrorState.inline(
+            key: const Key('routine-clubs-error'),
+            message: l10n.routeDetailClubsLoadFailed,
+            onRetry: _loadAdminClubs,
+          ),
         ],
         if (_isOwner && r.clubId == null) ...[
           const SizedBox(height: 12),

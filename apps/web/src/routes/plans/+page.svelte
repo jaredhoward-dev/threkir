@@ -397,7 +397,7 @@
 							<button
 								class="starter-tile"
 								type="button"
-								disabled={creatingStarterId !== null}
+								aria-disabled={creatingStarterId !== null}
 								aria-busy={creatingStarterId === s.id}
 								aria-labelledby="starter-{s.id}-name"
 								aria-describedby="starter-{s.id}-summary"
@@ -914,7 +914,7 @@
 		transition: border-color var(--transition-fast),
 			background var(--transition-fast);
 	}
-	.starter-tile:hover:not(:disabled) {
+	.starter-tile:hover:not([aria-disabled='true']) {
 		border-color: var(--color-primary);
 		background: var(--color-primary-light);
 	}
@@ -922,7 +922,7 @@
 		outline: 2px solid var(--color-primary);
 		outline-offset: 2px;
 	}
-	.starter-tile:disabled {
+	.starter-tile[aria-disabled='true'] {
 		cursor: default;
 		opacity: 0.6;
 	}

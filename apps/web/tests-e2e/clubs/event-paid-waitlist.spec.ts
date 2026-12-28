@@ -25,7 +25,11 @@ import { USER_A, USER_B } from '../fixtures/users';
  *   (d) lapsed: a passed deadline promises nothing — no held line, no claim;
  *   (e) leave asks first: Cancel keeps the place, confirming removes it;
  *   (f) sales closed: a sold-out occurrence nobody can pay for any more offers
- *       no waitlist to join.
+ *       no waitlist to join;
+ *   (g) a free place taken before the event had a price is given up without a
+ *       word of refund, and the seat is offered on (decisions § 3480);
+ *   (h) a place paid for before the price came off is drawn as a free answer,
+ *       and the database keeps it (decisions § 3488).
  */
 
 const RICHMOND_CLUB_ID = 'c1111111-0000-0000-0000-000000000001';
@@ -68,16 +72,16 @@ async function priceEvent(
 	};
 }
 
-/// Fill the occurrence's one seat with USER_B: a paid order and the going row
+/// Fill the occurrence's one seat with the buyer: a paid order and the going row
 /// the webhook would have written for it.
-async function fillTheSeat(eventId: string, instanceStart: string): Promise<void> {
+async function fillTheSeat(eventId: string, instanceStart: string, buyer = USER_B.id): Promise<void> {
 	const admin = getAdminClient();
 	const { data: order, error: orderErr } = await admin
 		.from('event_orders')
 		.insert({
 			event_id: eventId,
 			instance_start: instanceStart,
-			buyer_user_id: USER_B.id,
+			buyer_user_id: buyer,
 			host_user_id: USER_A.id,
 			stripe_payment_intent_id: `pi_e2e_wl_${eventId.slice(0, 8)}`,
 			amount_cents: 2200,
@@ -91,7 +95,7 @@ async function fillTheSeat(eventId: string, instanceStart: string): Promise<void
 	if (orderErr || !order) throw new Error(`fillTheSeat order insert failed: ${orderErr?.message}`);
 	const { error } = await admin.from('event_attendees').upsert({
 		event_id: eventId,
-		user_id: USER_B.id,
+		user_id: buyer,
 		instance_start: instanceStart,
 		status: 'going',
 		order_id: (order as { id: string }).id
@@ -176,6 +180,90 @@ test.describe('paid occurrence waitlist — join, wait, offer, claim, leave', ()
 		await expect(page.getByTestId('register-box')).toBeVisible();
 	}
 
+	test('a free place on an event priced later can be given up, and the seat is offered on', async ({
+		page
+	}) => {
+		const admin = getAdminClient();
+		const title = `e2e-free-place ${Date.now()}`;
+		const instanceStart = hoursOut(7 * 24);
+		const id = await insertEvent({
+			club_id: RICHMOND_CLUB_ID,
+			author_id: USER_A.id,
+			title,
+			category: 'class',
+			discipline: 'Reformer pilates',
+			capacity: 1,
+			starts_at: instanceStart
+		});
+		created.push(id);
+		for (const [user_id, status] of [[USER_A.id, 'going'], [USER_B.id, 'waitlisted']]) {
+			const { error } = await admin
+				.from('event_attendees')
+				.upsert({ event_id: id, user_id, instance_start: instanceStart, status });
+			expect(error).toBeNull();
+		}
+		cleanups.push(await priceEvent(id));
+		let cancels = 0;
+		page.on('request', (r) => {
+			if (r.url().includes('/functions/v1/events-cancel')) cancels++;
+		});
+		await open(page, id, title);
+
+		await expect(page.getByTestId('free-place')).toContainText('Going');
+		await expect(page.getByTestId('cancel-registration')).toHaveCount(0);
+		await expect(page.getByTestId('register-cta')).toHaveCount(0);
+		await page.getByTestId('give-up-place').click();
+		const dialog = page.getByTestId('give-up-place-dialog');
+		await expect(dialog).not.toContainText(/refund/i);
+		await dialog.getByRole('button', { name: 'Give up my place' }).click();
+		await expect(page.getByText("You're no longer going. Your place is released.")).toBeVisible();
+		await expect(page.getByTestId('free-place')).toHaveCount(0);
+
+		expect(await readMaybeRow('viewer row', viewerRows(id).maybeSingle())).toBeNull();
+		const waiter = await readMaybeRow(
+			'waiter row',
+			admin
+				.from('event_attendees')
+				.select('offer_expires_at')
+				.eq('event_id', id)
+				.eq('user_id', USER_B.id)
+				.maybeSingle()
+		);
+		expect(waiter?.offer_expires_at).not.toBeNull();
+		expect(cancels).toBe(0);
+	});
+
+	test('a place paid for before the price was removed keeps its Cancel, not the free answers', async ({
+		page
+	}) => {
+		const title = `e2e-price-gone ${Date.now()}`;
+		const instanceStart = hoursOut(7 * 24);
+		const id = await insertEvent({
+			club_id: RICHMOND_CLUB_ID,
+			author_id: USER_A.id,
+			title,
+			category: 'class',
+			discipline: 'Reformer pilates',
+			starts_at: instanceStart
+		});
+		created.push(id);
+		const removePrice = await priceEvent(id);
+		cleanups.push(removePrice);
+		await fillTheSeat(id, instanceStart, USER_A.id);
+		await removePrice();
+
+		await page.goto(`/clubs/${RICHMOND_SLUG}/events/${id}`);
+		await expect(page.getByRole('heading', { name: title })).toBeVisible({ timeout: 15_000 });
+		await expect(page.getByText("You're registered")).toBeVisible();
+		await expect(page.getByTestId('cancel-registration')).toBeVisible();
+		// The free answers would drop a place that has a payment behind it.
+		await expect(page.locator('.rsvp-going')).toHaveCount(0);
+		await expect(page.locator('.rsvp-declined')).toHaveCount(0);
+		const row = await readMaybeRow('viewer row', viewerRows(id).maybeSingle());
+		expect(row).toMatchObject({ status: 'going' });
+		expect(row?.order_id).not.toBeNull();
+	});
+
 	test('a sold-out occurrence offers the waitlist, and joining lands a row with no order', async ({
 		page
 	}) => {
@@ -192,6 +280,7 @@ test.describe('paid occurrence waitlist — join, wait, offer, claim, leave', ()
 		await expect(page.getByTestId('waitlist-waiting')).toBeVisible({ timeout: 10_000 });
 		await expect(page.getByTestId('join-waitlist')).toHaveCount(0);
 		await expect(page.getByTestId('leave-waitlist')).toBeVisible();
+		await expect(box.locator('.register-status').first()).toBeFocused();
 
 		const row = await readMaybeRow('viewer waitlist row', viewerRows(id).maybeSingle());
 		expect(row?.status).toBe('waitlisted');

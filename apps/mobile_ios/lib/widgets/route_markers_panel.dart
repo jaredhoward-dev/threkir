@@ -16,6 +16,7 @@ import '../route_reverse.dart';
 import '../route_snap.dart';
 import '../typed_decimal.dart';
 import '../undo_queue.dart';
+import 'char_limit_counter.dart';
 import 'form_sheet.dart';
 import 'live_run_map.dart';
 import 'top_banner.dart';
@@ -916,6 +917,7 @@ class _MarkerEditorSheetState extends State<_MarkerEditorSheet> {
   }
 
   void _save() {
+    if (refuseTooLong(context, [_label, _note])) return;
     final l10n = AppLocalizations.of(context);
     if (_label.text.trim().isEmpty) {
       showTopBanner(context, l10n.routeMarkerLabelRequired);
@@ -1072,7 +1074,7 @@ class _MarkerEditorSheetState extends State<_MarkerEditorSheet> {
               ),
               TextField(
                 controller: _label,
-                maxLength: 120,
+                buildCounter: charLimitCounter(_label, 120),
                 decoration: InputDecoration(
                   labelText: l10n.routeMarkerNameLabel,
                   hintText: l10n.routeMarkerNamePlaceholder,
@@ -1123,9 +1125,8 @@ class _MarkerEditorSheetState extends State<_MarkerEditorSheet> {
                 spacing: 8,
                 children: [
                   for (final s in aidServices)
-                    FilterChip(
-                      label: Text(
-                          RouteMarkersPanelState.serviceLabel(l10n, s)),
+                    wrappingFilterChip(
+                      label: RouteMarkersPanelState.serviceLabel(l10n, s),
                       selected: _services.contains(s),
                       onSelected: (sel) => setState(() {
                         if (sel) {
@@ -1195,7 +1196,7 @@ class _MarkerEditorSheetState extends State<_MarkerEditorSheet> {
               if (_kind == 'note' || _kind == 'hazard') ...[
                 TextField(
                   controller: _note,
-                  maxLength: 280,
+                  buildCounter: charLimitCounter(_note, 280),
                   maxLines: 2,
                   decoration: InputDecoration(labelText: l10n.routeMarkerNoteLabel),
                 ),

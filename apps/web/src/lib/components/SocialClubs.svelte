@@ -6,7 +6,6 @@
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import {
-		browseClubsWithError,
 		fetchClublessGroupRunsEnabled,
 		fetchMyClubsWithError,
 		searchClubsWithError
@@ -35,6 +34,7 @@
 	let browseResults = $state<ClubWithMeta[]>([]);
 	let myClubs = $state<ClubWithMeta[]>([]);
 	let browseError = $state<Error | null>(null);
+	let areaSearchLost = $state(false);
 	let mineError = $state<Error | null>(null);
 	let browseGen = $state(0);
 	// "Post a group run" shows only while posting is open (decisions § 2982);
@@ -62,12 +62,11 @@
 		// clubs in Virginia even when their label is "Richmond, VA")
 		// and falls back to plain ILIKE when the geocode doesn't
 		// resolve. Empty / blank query → plain "most recent 60".
-		const result = search.trim()
-			? await searchClubsWithError(search)
-			: await browseClubsWithError();
+		const result = await searchClubsWithError(search);
 		if (gen !== browseGen) return;
 		browseResults = result.clubs;
 		browseError = result.error;
+		areaSearchLost = result.areaSearchLost;
 		loading = false;
 	}
 
@@ -81,6 +80,7 @@
 		loading = false;
 	}
 
+	const AFTER_AREA_RETRY = ['[data-testid="clubs-area-retry"]', '[data-testid="clubs-search"]'];
 	const AFTER_RETRY = [
 		'[data-testid="clubs-membership-unknown"] button',
 		'[data-testid="clubs-load-error"] button',
@@ -231,6 +231,20 @@
 		<p class="post-run" data-testid="clubs-post-group-run">
 			<span>{m('groupRun.clubsNudge')}</span>
 			<a href="/group-runs/new">{m('groupRun.postCta')}</a>
+		</p>
+	{/if}
+
+	{#if subtab === 'browse' && areaSearchLost && !loading && !(loadError && visible.length === 0)}
+		<p class="membership-unknown" role="status" data-testid="clubs-area-search-lost">
+			{m('socialClubs.areaSearchLost')}
+			<button
+				class="btn btn-secondary btn-sm"
+				type="button"
+				onclick={handsFocus(loadBrowse, AFTER_AREA_RETRY)}
+				data-testid="clubs-area-retry"
+			>
+				{m('placeSearch.retry')}
+			</button>
 		</p>
 	{/if}
 

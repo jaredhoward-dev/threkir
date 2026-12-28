@@ -2,7 +2,6 @@ import 'dart:math' as math;
 
 import 'package:core_models/core_models.dart' show FoodEntry;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show LengthLimitingTextInputFormatter;
 import 'package:ui_kit/ui_kit.dart'
     show AppSemanticColors, AppSpace, FieldColumn, FieldPair;
 
@@ -14,6 +13,7 @@ import '../local_food_store.dart';
 import '../nutrition_totals.dart' show mealSlots;
 import '../screen_names.dart';
 import '../typed_decimal.dart';
+import 'char_limit_counter.dart';
 import 'food_estimate_badge.dart';
 import 'full_screen_form.dart';
 
@@ -200,6 +200,7 @@ class _NutritionEditSheetState extends State<NutritionEditSheet> {
   }
 
   Future<void> _save() async {
+    if (refuseTooLong(context, [_name])) return;
     final entry = widget.entry;
     if (!isDirty) {
       Navigator.of(context).pop();
@@ -226,7 +227,7 @@ class _NutritionEditSheetState extends State<NutritionEditSheet> {
         throw StateError('the entry is no longer in the store');
       }
       final name = _name.text.trim();
-      await widget.store.updateLocal(
+      final written = await widget.store.updateLocal(
         entry.id,
         itemName: name == entry.itemName ? null : name,
         mealSlot: _slot == _initialSlot ? null : _slot,
@@ -244,6 +245,7 @@ class _NutritionEditSheetState extends State<NutritionEditSheet> {
         saturatedFatG: scaled(entry.saturatedFatG, _maxSmall),
         cholesterolMg: scaled(entry.cholesterolMg, _maxSmall),
       );
+      if (!written) throw StateError('the entry went while it was saved');
       if (mounted) Navigator.of(context).pop(NutritionEditResult.saved);
     } catch (e) {
       debugPrint('nutrition_edit_sheet: save failed: $e');
@@ -304,7 +306,7 @@ class _NutritionEditSheetState extends State<NutritionEditSheet> {
           TextField(
             controller: _name,
             enabled: !_saving,
-            inputFormatters: [LengthLimitingTextInputFormatter(200)],
+            buildCounter: charLimitCounter(_name, 200, onlyOver: true),
             decoration: InputDecoration(
               labelText: l10n.nutritionItemName,
               errorMaxLines: 4,

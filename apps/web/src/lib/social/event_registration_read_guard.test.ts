@@ -58,8 +58,9 @@ test('the event page keeps a failed instance read apart from a loaded one', () =
 		/if \(instanceError !== null\) return 'unknown';/,
 		'regState must not fall through to registrationOpen with an unknown RSVP state',
 	);
-	const unknownAt = page.indexOf("regState === 'unknown'");
-	const registerCtaAt = page.indexOf('data-testid="register-cta"');
+	const markup = page.slice(page.indexOf('</script>'));
+	const unknownAt = markup.indexOf("regState === 'unknown'");
+	const registerCtaAt = markup.indexOf('data-testid="register-cta"');
 	assert.ok(unknownAt > 0, 'the register box needs an explicit unknown branch');
 	assert.ok(
 		unknownAt < registerCtaAt,
@@ -94,10 +95,55 @@ test('reloadInstance reports its own failure rather than rethrowing into an acti
 	assert.match(body, /instanceError =/);
 });
 
+test('leaving a free place asks for a live order first and can delete only an orderless row', () => {
+	const source = read('src/lib/core/data.ts');
+	const start = source.indexOf('export async function leaveFreePlace(');
+	assert.ok(start >= 0, 'Could not locate leaveFreePlace, renamed?');
+	const body = source.slice(start, source.indexOf('\nexport ', start + 1));
+	const asked = body.indexOf(".in('status', [...LIVE_ORDER_STATUSES])");
+	const refused = body.indexOf("return 'paid'");
+	const deleted = body.indexOf('.delete()');
+	assert.ok(asked > 0 && asked < refused && refused < deleted);
+	assert.match(body, /if \(orders\.error\) throw/);
+	assert.match(body.slice(deleted), /^[^;]*\.is\('order_id', null\);/);
+});
+
+test('an empty answer replaces what is on screen only once the event is known to be there', () => {
+	const page = read(PAGE);
+	const body = page.slice(page.indexOf('async function readInstance('));
+	const checked = body.indexOf('await stillThere(ev.id)');
+	assert.ok(checked > 0 && checked < body.indexOf('attendees = roster.value.rows'));
+	assert.match(page, /if \(held && !fresh\) await throwIfGone\(id\);/);
+	assert.match(page, /heldRows\.length > 0 && rows\.length === 0/);
+	assert.match(
+		page,
+		/if \(!there\) await currentSession\(\);\s*if \(lifetime\.aborted\) return;\s*if \(event && club && \(!landEvent\(turn, there\) \|\| !there\)\) return;\s*club = clubRead\.club;/,
+	);
+	const fnOf = (name: string) => {
+		const start = page.indexOf(`function ${name}(`);
+		assert.ok(start > 0, name);
+		return page.slice(start, page.indexOf('\n\t}\n', start));
+	};
+	for (const [name, drawn] of [
+		['readChangedPeople', 'attendees = roster.rows'],
+		['readChangedPosts', 'eventPosts = posts'],
+		['readChangedRace', 'raceSession = fresh'],
+		['readChangedResults', 'results = rows'],
+	]) {
+		const fn = fnOf(name);
+		const asked = fn.indexOf('await throwIfGone(id);');
+		assert.ok(asked > 0 && asked < fn.indexOf(drawn), name);
+		assert.ok(fn.indexOf('reads.lands(') < fn.indexOf(drawn), `${name}: an older answer must not be drawn`);
+	}
+	// Neither verdict may replace one from a check that began after it.
+	assert.match(fnOf('landEvent'), /if \(!reads\.lands\('event', turn\)\) return !eventGone;/);
+	assert.match(fnOf('stillThere'), /const turn = reads\.begin\(\);\s*const there = await canReadEvent\(id\);/);
+});
+
 for (const loc of SUPPORTED_LOCALES) {
 	test(`${loc} carries the unknown-registration copy`, async () => {
 		const dict = (await CATALOGUE_LOADERS[loc]()) as Record<string, string>;
-		for (const key of ['clubEvent.registrationUnknown', 'clubEvent.instanceLoadError']) {
+		for (const key of ['clubEvent.registrationUnknown', 'clubEvent.instanceLoadError', 'clubEvent.eventGone']) {
 			assert.ok(dict[key] && dict[key].trim().length > 0, `${loc}.${key} is present`);
 		}
 	});

@@ -4,6 +4,7 @@
 	import { finishPlan } from '#lib/core/data.ts';
 	import { formatDate } from '#lib/format/time.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 
 	/// An active plan whose last day has passed (`isPlanFinished`). Nothing
 	/// writes `completed` on its own, so the runner files the plan here; until
@@ -38,7 +39,7 @@
 		<h3 id="finish-plan-title">{m('planFinish.title', { name: plan.name })}</h3>
 		<p>{m('planFinish.body', { date: formatDate(plan.end_date) })}</p>
 	</div>
-	<button type="button" class="btn btn-primary btn-sm" disabled={busy} onclick={finish}>
+	<button type="button" class="btn btn-primary btn-sm" aria-disabled={busy} onclick={handsFocus(finish)}>
 		{busy ? m('planFinish.finishing') : m('planFinish.action')}
 	</button>
 </section>
@@ -69,5 +70,12 @@
 	.finish-plan-body p {
 		margin: var(--space-xs) 0 0;
 		color: var(--color-text-secondary);
+	}
+
+	@media (max-width: 15rem) {
+		.finish-plan-body {
+			flex-basis: 100%;
+			min-width: 0;
+		}
 	}
 </style>

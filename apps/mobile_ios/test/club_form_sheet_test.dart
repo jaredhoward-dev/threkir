@@ -2,15 +2,19 @@ import 'dart:async';
 
 import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import 'package:ui_kit/ui_kit.dart' show ChoiceChipRow, PageHeading;
 
+import '../lib/club_place.dart';
 import '../lib/club_slug.dart';
+import '../lib/geocoding.dart';
 import '../lib/text_limits.dart';
 import '../lib/social_service.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/widgets/club_form_sheet.dart';
+import 'worst_case_layout.dart';
 
 /// Test double that bypasses Supabase entirely. Only `createClub` is
 /// overridden — every other method on `SocialService` is unreachable
@@ -31,6 +35,7 @@ class _FakeSocialService extends SocialService {
     required String slug,
     String? description,
     String? locationLabel,
+    String? locationPoint,
     bool isPublic = true,
     String joinPolicy = 'open',
     String? websiteUrl,
@@ -51,7 +56,28 @@ class _CapturingSocialService extends SocialService {
   String? capturedJoinPolicy;
   bool? capturedIsPublic;
   String? capturedLocation;
+  String? capturedPoint;
   Completer<void>? gate;
+  bool lacksPoint = false;
+  final updates = <({String? name, ClubPlace? place})>[];
+
+  @override
+  Future<bool> clubLacksPoint(String id, String label) async => lacksPoint;
+
+  @override
+  Future<void> updateClub(
+    String id, {
+    String? name,
+    String? description,
+    ClubPlace? place,
+    bool? isPublic,
+    String? websiteUrl,
+    String? instagramUrl,
+    String? stravaUrl,
+    String? facebookUrl,
+  }) async {
+    updates.add((name: name, place: place));
+  }
 
   @override
   bool get isReady => true;
@@ -62,6 +88,7 @@ class _CapturingSocialService extends SocialService {
     required String slug,
     String? description,
     String? locationLabel,
+    String? locationPoint,
     bool isPublic = true,
     String joinPolicy = 'open',
     String? websiteUrl,
@@ -75,6 +102,7 @@ class _CapturingSocialService extends SocialService {
     capturedJoinPolicy = joinPolicy;
     capturedIsPublic = isPublic;
     capturedLocation = locationLabel;
+    capturedPoint = locationPoint;
     if (gate != null) await gate!.future;
     return ClubRow(kind: 'club', shadowHidden: false, 
       id: 'club-new',
@@ -93,14 +121,26 @@ class _CapturingSocialService extends SocialService {
   }
 }
 
+const _leeds = PlaceLookup.found(GeocodedPlace(
+  name: 'Leeds, United Kingdom',
+  lng: -1.55,
+  lat: 53.8,
+  radiusM: 15000,
+  placeType: 'place',
+));
+
 class _Launcher extends StatefulWidget {
   final SocialService social;
+  final ClubRow? existing;
+  final Future<PlaceLookup> Function(String)? geocoder;
   final String? initialName;
   final String? initialLocation;
   final int? stravaClubId;
   final Future<void> Function(String clubId, int stravaClubId)? linkStravaClub;
   const _Launcher({
     required this.social,
+    this.existing,
+    this.geocoder,
     this.initialName,
     this.initialLocation,
     this.stravaClubId,
@@ -126,6 +166,8 @@ class _LauncherState extends State<_Launcher> {
                 final r = await showClubFormSheet(
                   context,
                   social: widget.social,
+                  existing: widget.existing,
+                  geocoder: widget.geocoder ?? (_) async => _leeds,
                   initialName: widget.initialName,
                   initialLocation: widget.initialLocation,
                   stravaClubId: widget.stravaClubId,
@@ -140,6 +182,32 @@ class _LauncherState extends State<_Launcher> {
         ),
       ),
     );
+  }
+}
+
+/// Every [ChoiceChip] built shows all of its label and is 48 dp tall.
+void _expectChipsWhole(WidgetTester tester) {
+  final chips = find.byType(ChoiceChip, skipOffstage: false);
+  expect(chips, findsWidgets);
+  for (final chip in chips.evaluate()) {
+    final box = find.byElementPredicate((e) => identical(e, chip),
+        skipOffstage: false);
+    expect(tester.getSize(box).height, greaterThanOrEqualTo(48));
+    final label = tester.renderObject<RenderParagraph>(find
+        .descendant(
+            of: find.descendant(
+                of: box, matching: find.byType(Text), skipOffstage: false),
+            matching: find.byType(RichText),
+            skipOffstage: false)
+        .last);
+    final whole = TextPainter(
+      text: label.text,
+      textDirection: label.textDirection,
+      textScaler: label.textScaler,
+    )..layout(maxWidth: label.size.width);
+    expect(label.size.height, greaterThanOrEqualTo(whole.height - 0.5),
+        reason: label.text.toPlainText());
+    whole.dispose();
   }
 }
 
@@ -160,6 +228,27 @@ Future<void> _openSheet(WidgetTester tester, {SocialService? social}) async {
 }
 
 void main() {
+  worstCaseTestWidgets('Club form chips', (tester, locale) async {
+    await tester.pumpWidget(worstCaseApp(
+        locale: locale, home: _Launcher(social: _CapturingSocialService())));
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    final l10n = l10nFor(locale);
+    final request = find.text(l10n.clubFormJoinRequest, skipOffstage: false);
+    _expectChipsWhole(tester);
+    await tester.ensureVisible(request);
+    await tester.pumpAndSettle();
+    await tester.tap(request);
+    await tester.pumpAndSettle();
+    expect(
+        tester
+            .widget<ChoiceChip>(find.ancestor(
+                of: request, matching: find.byType(ChoiceChip)))
+            .selected,
+        isTrue);
+    _expectChipsWhole(tester);
+  });
+
   group('showClubFormSheet', () {
     testWidgets('renders the New club heading and Name / Description / Location fields',
         (tester) async {
@@ -619,6 +708,160 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
       expect(find.text('Discard changes?'), findsOneWidget);
+    });
+  });
+
+  group('showClubFormSheet — the club\'s map point (decisions § 3445)', () {
+    final richmond = ClubRow(
+      kind: 'club',
+      shadowHidden: false,
+      id: 'club-1',
+      slug: 'river-runners',
+      name: 'River Runners',
+      locationLabel: 'Richmond, VA',
+      isPublic: true,
+      joinPolicy: 'open',
+      ownerId: 'owner-1',
+      createdAt: DateTime(2026, 1, 1),
+      memberCount: 1,
+      isVerified: false,
+      requiresActivityWaiver: false,
+    );
+    const leedsPoint = 'SRID=4326;POINT(-1.55 53.8)';
+
+    Future<List<String>> open(
+      WidgetTester tester,
+      SocialService social, {
+      ClubRow? existing,
+      Future<PlaceLookup> Function()? answer,
+    }) async {
+      final lookups = <String>[];
+      await tester.binding.setSurfaceSize(const Size(600, 1400));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: _Launcher(
+          social: social,
+          existing: existing,
+          geocoder: (q) async {
+            lookups.add(q);
+            return answer == null ? _leeds : await answer();
+          },
+        ),
+      ));
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      return lookups;
+    }
+
+    Future<void> type(WidgetTester tester, String field, String text) async {
+      await tester.enterText(find.widgetWithText(TextField, field), text);
+      await tester.pump();
+    }
+
+    Future<void> save(WidgetTester tester, String label) async {
+      await tester.tap(find.widgetWithText(FilledButton, label));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('a new club is stored at the place found', (tester) async {
+      final social = _CapturingSocialService();
+      final lookups = await open(tester, social);
+      await type(tester, 'Name', 'Leeds Runners');
+      await type(tester, 'Location (optional)', ' Leeds ');
+      await save(tester, 'Create');
+      expect(lookups, ['Leeds']);
+      expect(social.capturedLocation, 'Leeds');
+      expect(social.capturedPoint, leedsPoint);
+    });
+
+    testWidgets('an outage asks before creating, tries again, then goes on',
+        (tester) async {
+      final social = _CapturingSocialService();
+      final lookups = await open(tester, social,
+          answer: () async => const PlaceLookup.unavailable());
+      await type(tester, 'Name', 'Leeds Runners');
+      await type(tester, 'Location (optional)', 'Leeds');
+      await save(tester, 'Create');
+      expect(social.createCalled, isFalse);
+      expect(find.textContaining("couldn't be looked up on the map"),
+          findsOneWidget);
+
+      await tester.tap(find.text('Try again'));
+      await tester.pumpAndSettle();
+      expect(lookups, hasLength(2));
+      expect(social.createCalled, isFalse);
+
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(social.createCalled, isFalse);
+      await type(tester, 'Location (optional)', 'Leeds, UK');
+      await save(tester, 'Create');
+      await tester.tap(find.text('Create anyway'));
+      await tester.pumpAndSettle();
+      expect(lookups, hasLength(3));
+      expect(social.capturedLocation, 'Leeds, UK');
+      expect(social.capturedPoint, isNull);
+      expect(find.text('result=leeds-runners'), findsOneWidget);
+    });
+
+    testWidgets('an edit that moves the club moves its point', (tester) async {
+      final social = _CapturingSocialService();
+      await open(tester, social, existing: richmond);
+      await type(tester, 'Location (optional)', 'Leeds');
+      await save(tester, 'Save changes');
+      expect(social.updates.single.place, (label: 'Leeds', point: leedsPoint));
+    });
+
+    testWidgets('an outage on an edit saves nothing until Save anyway',
+        (tester) async {
+      final social = _CapturingSocialService();
+      await open(tester, social,
+          existing: richmond,
+          answer: () async => const PlaceLookup.unavailable());
+      await type(tester, 'Location (optional)', 'Leeds');
+      await save(tester, 'Save changes');
+      expect(social.updates, isEmpty);
+      await tester.tap(find.text('Save anyway'));
+      await tester.pumpAndSettle();
+      expect(social.updates.single.place, (label: 'Leeds', point: null));
+    });
+
+    testWidgets('an edit that leaves the place alone looks nothing up',
+        (tester) async {
+      final social = _CapturingSocialService();
+      final lookups = await open(tester, social, existing: richmond);
+      await type(tester, 'Name', 'River Striders');
+      await save(tester, 'Save changes');
+      expect(lookups, isEmpty);
+      expect(social.updates.single, (name: 'River Striders', place: null));
+    });
+
+    testWidgets('a club with no point gets one on its next save',
+        (tester) async {
+      final social = _CapturingSocialService()..lacksPoint = true;
+      final lookups = await open(tester, social, existing: richmond);
+      await save(tester, 'Save changes');
+      expect(lookups, ['Richmond, VA']);
+      expect(social.updates.single.place,
+          (label: 'Richmond, VA', point: leedsPoint));
+    });
+
+    testWidgets('a form taken down during the lookup saves nothing',
+        (tester) async {
+      final social = _CapturingSocialService();
+      final gate = Completer<PlaceLookup>();
+      await open(tester, social, answer: () => gate.future);
+      await type(tester, 'Name', 'Leeds Runners');
+      await type(tester, 'Location (optional)', 'Leeds');
+      await tester.tap(find.widgetWithText(FilledButton, 'Create'));
+      await tester.pump();
+      await tester.pumpWidget(const SizedBox());
+      gate.complete(_leeds);
+      await tester.pump();
+      expect(social.createCalled, isFalse);
+      expect(tester.takeException(), isNull);
     });
   });
 

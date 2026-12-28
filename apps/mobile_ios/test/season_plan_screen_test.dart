@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:api_client/api_client.dart' show ApiClient;
 import 'package:core_models/core_models.dart' hide Route;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -106,6 +107,13 @@ class _LandsThenFailsTraining extends _FakeTraining {
     ));
     return row;
   }
+}
+
+class _UserApi extends ApiClient {
+  String? user = 'u';
+
+  @override
+  String? get userId => user;
 }
 
 /// Holds every create until [gate] completes.
@@ -645,5 +653,39 @@ void main() {
     ));
     await tester.pumpAndSettle();
     await walkScrollable(tester, primaryScrollable(), 'Season plan');
+  });
+
+  // decisions § 3524
+  testWidgets('no plan is created for the account signed in since',
+      (tester) async {
+    final t = _GatedTraining();
+    final api = _UserApi();
+    await _pumpScreen(
+        tester,
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: SeasonPlanScreen(
+            training: t,
+            apiClient: api,
+            loadAiAvailable: () async => true,
+            requestSeasonRacesFn:
+                _returns([_richmond, _twoOceans, _comrades]),
+            todayIso: () => _today,
+          ),
+        ));
+    await _describeAndPreview(tester);
+    await tester.tap(find.byKey(const Key('season-create')));
+    await tester.pump();
+    await tester.pump();
+    expect(t.started, 1);
+    api.user = 'v';
+    t.gate.complete();
+    await tester.pump();
+    await tester.pump();
+
+    expect(t.started, 1);
+    expect(find.textContaining('The signed-in account changed'),
+        findsOneWidget);
   });
 }

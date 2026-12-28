@@ -17,6 +17,7 @@ import 'package:ui_kit/ui_kit.dart'
         StatusPillSize;
 
 import '../auth_error.dart';
+import '../imported_run_id.dart' show ImportAccountChanged;
 import '../l10n/date_format.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../l10n/locale_support.dart';
@@ -24,6 +25,7 @@ import '../activity_type_labels.dart' show activityTypeLabelFor;
 import '../preferences.dart' show UnitFormat, activeDistanceUnit;
 import '../typed_decimal.dart';
 import 'settings_preferences_screen.dart' show mapStyleLabel;
+import '../widgets/char_limit_counter.dart';
 import '../widgets/confirm_destructive.dart';
 import '../widgets/error_state.dart';
 import '../widgets/form_sheet.dart';
@@ -170,7 +172,7 @@ class _DevicesScreenState extends State<DevicesScreen> {
         content: TextField(
           controller: ctrl,
           autofocus: true,
-          maxLength: 80,
+          buildCounter: charLimitCounter(ctrl, 80),
         ),
         actions: [
           TextButton(
@@ -178,7 +180,10 @@ class _DevicesScreenState extends State<DevicesScreen> {
             child: Text(l10n.devicesCancel),
           ),
           FilledButton(
-            onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),
+            onPressed: () {
+              if (refuseTooLong(ctx, [ctrl])) return;
+              Navigator.pop(ctx, ctrl.text.trim());
+            },
             child: Text(l10n.devicesSave),
           ),
         ],
@@ -221,6 +226,8 @@ class _DevicesScreenState extends State<DevicesScreen> {
   Future<void> _editOverrides(UserDeviceSettingRow d) async {
     final prefs = Map<String, dynamic>.from(
         (d.prefs as Map?) ?? const <String, dynamic>{});
+    // Another account on this phone has this device id too.
+    final owner = widget.api.userId;
     final next = await showFormSheet<Map<String, dynamic>>(
       context,
       builder: (_) => _OverridesSheet(initial: prefs),
@@ -232,6 +239,7 @@ class _DevicesScreenState extends State<DevicesScreen> {
       final changed = <String>{...prefs.keys, ...next.keys};
       for (final k in changed) {
         if (next[k] != prefs[k]) {
+          if (widget.api.userId != owner) throw const ImportAccountChanged();
           await widget.api.setDeviceOverride(
             deviceId: d.deviceId,
             key: k,

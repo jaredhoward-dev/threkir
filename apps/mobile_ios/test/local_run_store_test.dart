@@ -1423,6 +1423,93 @@ void main() {
       expect(store.runs.single.metadata?['created_by_user_id'], 'user-a');
     });
 
+    test('a recording stays its starter\'s, and uploads only as theirs',
+        () async {
+      String? user = 'user-b';
+      final store = LocalRunStore()..currentUserIdProvider = () => user;
+      await store.init(overrideDirectory: tempDir);
+      await store.saveRecording(makeRun(id: 'r-1'), owner: 'user-a');
+      expect(store.runs, isEmpty);
+      expect(store.unsyncedRuns, isEmpty);
+      user = null;
+      expect(store.runs, isEmpty);
+      user = 'user-a';
+      expect(store.runs.single.id, 'r-1');
+      expect(store.unsyncedRuns.single.id, 'r-1');
+    });
+
+    test('a recording started signed out is claimed as any run is', () async {
+      final store = LocalRunStore()..currentUserIdProvider = () => 'user-b';
+      await store.init(overrideDirectory: tempDir);
+      await store.saveRecording(makeRun(id: 'r-1'), owner: null);
+      expect(store.runs.single.metadata?['created_by_user_id'], 'user-b');
+    });
+
+    test('a recording that outlives its account is nobody else\'s', () async {
+      String? user = 'user-a';
+      final store = LocalRunStore()..currentUserIdProvider = () => user;
+      await store.init(overrideDirectory: tempDir);
+      final run =
+          makeRun(id: 'r-1', metadata: {'created_by_user_id': 'user-a'});
+      await store.saveInProgress(run);
+      expect(await store.eraseOwner('user-a'), isTrue);
+      expect(await store.loadInProgress(), isNull);
+
+      user = 'user-b';
+      await store.saveInProgress(run);
+      expect(File('${tempDir.path}/in_progress.json').existsSync(), isFalse);
+      expect(await store.saveRecording(run, owner: 'user-a'), isNull);
+      expect(File('${tempDir.path}/r-1.json').existsSync(), isFalse);
+      expect(store.runs, isEmpty);
+      user = null;
+      expect(store.runs, isEmpty);
+      expect(store.hasRun('r-1'), isFalse);
+    });
+
+    test('a deleted account\'s recording leaves only word that there was one, '
+        'until it is cleared', () async {
+      final store = LocalRunStore();
+      await store.init(overrideDirectory: tempDir);
+      await store.eraseOwner('user-a');
+      expect(store.erasedRecordingLeft, isFalse);
+      await store.saveInProgress(
+          makeRun(id: 'r-1', metadata: {'created_by_user_id': 'user-a'}));
+
+      final next = LocalRunStore();
+      await next.init(overrideDirectory: tempDir);
+      expect(await next.loadInProgress(), isNull);
+      expect(next.erasedRecordingLeft, isTrue);
+      expect(File('${tempDir.path}/in_progress_erased').lengthSync(), 0);
+      await next.clearInProgress();
+      expect(next.erasedRecordingLeft, isFalse);
+    });
+
+    test('a deletion leaves the checkpoint of anybody else, and it goes on '
+        'growing', () async {
+      Waypoint at(int i) => Waypoint(lat: 47.37 + i / 1000, lng: 8.54);
+      for (final owner in ['user-b', null]) {
+        final store = LocalRunStore();
+        await store.init(overrideDirectory: tempDir);
+        Run upTo(int points) => Run(
+              id: 'r-$owner',
+              startedAt: DateTime.utc(2026, 4, 10, 8),
+              duration: Duration(minutes: points),
+              distanceMetres: points * 100,
+              source: RunSource.app,
+              track: [for (var i = 0; i < points; i++) at(i)],
+              metadata: {'created_by_user_id': ?owner},
+            );
+        await store.saveInProgress(upTo(2));
+        expect(await store.eraseOwner('user-a'), isTrue);
+        await store.saveInProgress(upTo(3));
+        final kept = await store.loadInProgress();
+        expect(kept?.track, hasLength(3), reason: '$owner');
+        expect(recordingOwner(kept!), owner);
+        expect(store.erasedRecordingLeft, isFalse);
+        await store.clearInProgress();
+      }
+    });
+
     test('tag persists across cold start', () async {
       var store = LocalRunStore();
       await store.init(overrideDirectory: tempDir);

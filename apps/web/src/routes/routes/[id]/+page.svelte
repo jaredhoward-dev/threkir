@@ -1,13 +1,16 @@
 <script lang="ts">
+	import { charLimit } from '#lib/util/char_limit.svelte.ts';
 	import { EXPLORE_ROUTES } from '#lib/explore/legacy_redirects.ts';
 	import SectionHeader from '#lib/components/SectionHeader.svelte';
 	import HelpLink from '#lib/components/help/HelpLink.svelte';
 	import { siteOrigin } from '#lib/core/site_url.ts';
+	import { componentLifetime } from '#lib/core/component_lifetime.ts';
 	import ProUpsellLink from '#lib/components/ProUpsellLink.svelte';
 	import { onMount } from 'svelte';
 	import { formatDistance } from '#lib/core/mock-data.ts';
 	import { formatElevation, getUnit } from '#lib/format/units.svelte.ts';
 	import { toGpx, toKml, downloadFile } from '#lib/routes/gpx.ts';
+	import { safeFileStem } from '#lib/routes/file_name.ts';
 	import { toRouteGpxWithMarkers, type GpxAttribution, type RouteGpxMarker } from '#lib/routes/route_gpx.ts';
 	import { fetchClippedRouteForViewer, fetchRouteById, fetchParkCourseCredit, fetchRouteCourseAttribution, fetchRouteMarkers, getRouteReviews, upsertRouteReview, deleteRouteReview, updateRouteTags, updateRouteDetails, setRoutePublic, setRouteStar, audienceSharingEnabled, fetchShares, deleteRoute, fetchRouteDeleteImpact } from '#lib/core/data.ts';
 	import { routeDeleteImpactLines } from '#lib/routes/route_delete_impact.ts';
@@ -32,6 +35,8 @@
 	import RouteConditions from '#lib/components/RouteConditions.svelte';
 	import ReportDialog from '#lib/components/ReportDialog.svelte';
 	import OrganiserDisputeAction from '#lib/components/OrganiserDisputeAction.svelte';
+	import MyClubsRead from '#lib/components/MyClubsRead.svelte';
+	import { organiserClubsOf } from '#lib/integrations/race_course_access.ts';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 	import ActionMenu from '#lib/components/ActionMenu.svelte';
 	import type { ActionMenuItem } from '#lib/util/action_menu.ts';
@@ -73,9 +78,10 @@
 	import { lengthLimit } from '#lib/core/column_limits.ts';
 	import { routeSurfaceLabel } from '#lib/i18n/enum_labels.svelte.ts';
 	import type { MessageKey } from '#lib/i18n/messages.ts';
-	import type { Route } from '#lib/types.ts';
+	import type { ClubWithMeta, Route } from '#lib/types.ts';
 
 	let { data } = $props();
+	const lifetime = componentLifetime();
 
 	// This in-app surface and the public /share/route/[id] page render
 	// the same route. Point the canonical at the public page so search
@@ -281,6 +287,9 @@
 	let tagsSaving = $state(false);
 
 	let isOwner = $derived(route !== null && auth.user?.id === route.user_id);
+	/// The runner's own route, read while their sign-in could not be refreshed:
+	/// the line is the visitor's, clipped by their own privacy zones.
+	let ownCopyUnread = $derived(isOwner && route?.viewer_unread === true);
 	const shownClimbM = $derived(
 		reversed ? reverseClimbM(route?.elevation_m, savedLine, isOwner) : (route?.elevation_m ?? null),
 	);
@@ -379,7 +388,7 @@
 		}
 		showDeleteConfirm = false;
 		showToast(m('routeDetail.deleted'), 'success');
-		await goto('/routes');
+		if (!lifetime.aborted) await goto('/routes');
 	}
 	let reportReviewId = $state<string | null>(null);
 
@@ -507,7 +516,7 @@
 	let detailsError = $state<string | null>(null);
 
 	function startEditDetails() {
-		if (!route || !isOwner) return;
+		if (!route || !isOwner || editingDetails) return;
 		nameDraft = route.name;
 		descriptionDraft = route.description ?? '';
 		officialDraft = officialDistanceInputValue(route.official_distance_m, unitM);
@@ -626,7 +635,7 @@
 		const coords: [number, number][] = displayWaypoints.map((w) => [w.lng, w.lat]);
 		const eles = displayWaypoints.map((w) => w.ele ?? 0);
 		const gpx = toGpx(shownName, coords, eles, attribution);
-		const filename = shownName.replace(/[^a-zA-Z0-9-_ ]/g, '').replace(/\s+/g, '_') + '.gpx';
+		const filename = `${safeFileStem(shownName, 'route')}.gpx`;
 		downloadFile(gpx, filename, 'application/gpx+xml');
 	}
 
@@ -637,7 +646,7 @@
 		const coords: [number, number][] = displayWaypoints.map((w) => [w.lng, w.lat]);
 		const eles = displayWaypoints.map((w) => w.ele ?? 0);
 		const kml = toKml(shownName, coords, eles, attribution);
-		const filename = shownName.replace(/[^a-zA-Z0-9-_ ]/g, '').replace(/\s+/g, '_') + '.kml';
+		const filename = `${safeFileStem(shownName, 'route')}.kml`;
 		downloadFile(kml, filename, 'application/vnd.google-earth.kml+xml');
 	}
 
@@ -657,8 +666,7 @@
 			meta: mk.meta
 		}));
 		const gpx = toRouteGpxWithMarkers(shownName, coords, eles, gpxMarkers, attribution);
-		const filename =
-			shownName.replace(/[^a-zA-Z0-9-_ ]/g, '').replace(/\s+/g, '_') + '_with_markers.gpx';
+		const filename = `${safeFileStem(shownName, 'route')}_with_markers.gpx`;
 		downloadFile(gpx, filename, 'application/gpx+xml');
 	}
 
@@ -784,6 +792,11 @@
 
 	let disputeAction = $state<{ open: () => void } | null>(null);
 	let canDispute = $state(false);
+	let myClubs = $state<ClubWithMeta[] | null>(null);
+	const organiserClubs = $derived(organiserClubsOf(myClubs ?? []));
+	const clubsMatter = $derived(
+		!!route && auth.loggedIn && (route.club_id != null || (!isOwner && route.is_public === true)),
+	);
 
 	const audienceIcon = $derived(
 		audienceLevel === 'followers' ? 'group' : audienceLevel === 'specific' ? 'person_add' : audienceLevel === 'public' ? 'public' : 'lock',
@@ -980,7 +993,7 @@
 
 {#if loading}
 	<div class="route-detail"><p class="loading">&nbsp;</p></div>
-{:else if loadFailed}
+{:else if loadFailed || ownCopyUnread}
 	<div class="route-detail">
 		<a href="/routes" class="back-link page-back">
 			<span class="material-symbols">arrow_back</span> {m('routeDetail.backRoutes')}
@@ -1044,7 +1057,7 @@
 								aria-label={m('routeDetail.editDetailsAria')}
 								aria-expanded={editingDetails}
 								onclick={startEditDetails}
-								disabled={editingDetails}
+								aria-disabled={editingDetails}
 								data-testid="route-edit-details"
 							>
 								<span class="material-symbols">edit</span>
@@ -1115,7 +1128,7 @@
 								id="route-name-input"
 								type="text"
 								bind:value={nameDraft}
-								maxlength={lengthLimit('routes.name')}
+								{@attach charLimit(lengthLimit('routes.name'), () => nameDraft)}
 								readonly={detailsSaving}
 								required
 							/>
@@ -1124,7 +1137,7 @@
 								id="route-description-input"
 								rows="4"
 								bind:value={descriptionDraft}
-								maxlength={lengthLimit('routes.description')}
+								{@attach charLimit(lengthLimit('routes.description'), () => descriptionDraft)}
 								readonly={detailsSaving}
 							></textarea>
 							<label for="route-official-distance-input">
@@ -1188,8 +1201,8 @@
 						<button
 							type="button"
 							class="describe-btn"
-							onclick={describe}
-							disabled={describing}
+							onclick={handsFocus(() => void describe(), '.route-description')}
+							aria-disabled={describing}
 						>
 							<span class="material-symbols">auto_awesome</span>
 							{describing ? m('routeDetail.describing') : m('routeDetail.describe')}
@@ -1210,12 +1223,12 @@
 							{/each}
 							{#if isOwner}
 								<form class="tag-add" onsubmit={(e) => { e.preventDefault(); addTag(); }}>
+									<label for="route-tag-input">{m('routeDetail.addTagPlaceholder')}</label>
 									<input
+										id="route-tag-input"
 										type="text"
 										bind:value={tagDraft}
-										placeholder={m('routeDetail.addTagPlaceholder')}
-										aria-label={m('routeDetail.addTagPlaceholder')}
-										maxlength="24"
+										{@attach charLimit(24, () => tagDraft)}
 										readonly={tagsSaving}
 									/>
 								</form>
@@ -1259,6 +1272,7 @@
 							targetId={route.id}
 							targetLabel={route.name ?? undefined}
 							targetClubId={route.club_id ?? null}
+							{organiserClubs}
 						/>
 					{/if}
 				</div>
@@ -1266,7 +1280,8 @@
 
 			{#if shareLink}
 				<div class="share-bar">
-					<input type="text" readonly value={shareLink} aria-label={m('routeDetail.shareLinkLabel')} />
+					<label for="route-share-link">{m('routeDetail.shareLinkLabel')}</label>
+					<input id="route-share-link" type="text" readonly value={shareLink} />
 					<button class="btn btn-outline btn-sm" onclick={copyShareLink}>
 						{shareCopied ? m('routeDetail.copied') : m('routeDetail.copy')}
 					</button>
@@ -1413,7 +1428,8 @@
 				{/if}
 			</section>
 
-			<CourseAlerts target={{ routeId: route.id }} clubId={route.club_id ?? null} signedIn={auth.loggedIn} />
+			<MyClubsRead bind:clubs={myClubs} wanted={clubsMatter} />
+			<CourseAlerts target={{ routeId: route.id }} clubId={route.club_id ?? null} signedIn={auth.loggedIn} {organiserClubs} />
 
 			<section class="section">
 				<SegmentsPanel
@@ -1435,7 +1451,7 @@
 					{/snippet}
 					{#snippet trailing()}
 						{#if auth.loggedIn}
-							<button class="btn btn-outline btn-sm" onclick={() => showReviewForm = !showReviewForm}>
+							<button class="btn btn-outline btn-sm" onclick={() => showReviewForm = !showReviewForm} data-testid="route-review-toggle">
 								{showReviewForm ? m('routeDetail.cancel') : m('routeDetail.rate')}
 							</button>
 						{/if}
@@ -1465,7 +1481,7 @@
 							class="review-textarea"
 							rows="2"
 						></textarea>
-						<button class="btn {editingDetails ? 'btn-secondary' : 'btn-primary'} btn-sm" onclick={submitReview} disabled={reviewSubmitting} data-testid="route-review-submit">{m('routeDetail.submit')}</button>
+						<button class="btn {editingDetails ? 'btn-secondary' : 'btn-primary'} btn-sm" onclick={handsFocus(submitReview, '[data-testid="route-review-toggle"]')} aria-disabled={reviewSubmitting} data-testid="route-review-submit">{m('routeDetail.submit')}</button>
 					</div>
 				{/if}
 
@@ -1864,7 +1880,7 @@
 	}
 
 	.star-btn:hover,
-	.edit-details-btn:hover:not(:disabled) {
+	.edit-details-btn:hover:not([aria-disabled='true']) {
 		background: var(--color-bg-tertiary);
 	}
 
@@ -1872,7 +1888,7 @@
 		color: var(--color-crown);
 	}
 
-	.edit-details-btn:disabled {
+	.edit-details-btn[aria-disabled='true'] {
 		opacity: 0.5;
 		cursor: default;
 	}
@@ -1977,11 +1993,11 @@
 		border-radius: var(--radius-sm, 6px);
 		cursor: pointer;
 	}
-	.describe-btn:hover:not(:disabled) {
+	.describe-btn:hover:not([aria-disabled='true']) {
 		color: var(--color-text);
 		border-color: var(--color-text-secondary);
 	}
-	.describe-btn:disabled {
+	.describe-btn[aria-disabled='true'] {
 		opacity: 0.6;
 		cursor: default;
 	}
@@ -2047,6 +2063,7 @@
 
 	.share-bar {
 		display: flex;
+		flex-wrap: wrap;
 		gap: var(--space-sm);
 		margin-bottom: var(--space-xl);
 		padding: var(--space-md);
@@ -2054,8 +2071,15 @@
 		border-radius: var(--radius-md);
 	}
 
+	.share-bar label {
+		flex-basis: 100%;
+		font-size: 0.8rem;
+		color: var(--color-text-secondary);
+	}
+
 	.share-bar input {
 		flex: 1;
+		min-width: 0;
 		padding: var(--space-xs) var(--space-md);
 		border: 1px solid var(--color-border);
 		border-radius: var(--radius-md);
@@ -2220,6 +2244,15 @@
 	 * field — matches the dashed-chip pattern other apps use for
 	 * "add" actions. Foreground colour-tertiary so it doesn't
 	 * compete with the real chips when empty. */
+	.tag-add {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.35rem;
+	}
+	.tag-add label {
+		font-size: 0.78rem;
+		color: var(--color-text-secondary);
+	}
 	.tag-add input {
 		padding: 0.15rem 0.55rem;
 		border: 1px dashed var(--color-border);
@@ -2230,9 +2263,6 @@
 		min-width: 5rem;
 		width: 7rem;
 		transition: border-color var(--transition-fast);
-	}
-	.tag-add input::placeholder {
-		color: var(--color-text-tertiary);
 	}
 	.tag-add input:hover,
 	.tag-add input:focus {

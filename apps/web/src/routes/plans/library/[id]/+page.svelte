@@ -2,12 +2,16 @@
 	import OfficialBadge from '#lib/components/OfficialBadge.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import OrganiserDisputeAction from '#lib/components/OrganiserDisputeAction.svelte';
+	import { auth } from '#lib/stores/auth.svelte.ts';
+	import MyClubsRead from '#lib/components/MyClubsRead.svelte';
+	import { organiserClubsOf } from '#lib/integrations/race_course_access.ts';
 	import ActionMenu from '#lib/components/ActionMenu.svelte';
 	import type { ActionMenuItem } from '#lib/util/action_menu.ts';
 	import { organiserDisputeMenuItems } from '#lib/social/organiser_dispute.ts';
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
+	import { componentLifetime } from '#lib/core/component_lifetime.ts';
 	import { formatISO } from '#lib/training/training.ts';
 	import {
 		fetchPlan,
@@ -28,7 +32,9 @@
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import { goalEventLabel, planLengthLabel } from '#lib/training/goal_event_label.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
-	import type { TrainingPlan, PlanWeek, PlanWorkout } from '#lib/types.ts';
+	import type { ClubWithMeta, TrainingPlan, PlanWeek, PlanWorkout } from '#lib/types.ts';
+
+	const lifetime = componentLifetime();
 
 	const planId = page.params.id ?? '';
 	// The ref a creator's link carried here, through sign-up if need be; a
@@ -45,6 +51,8 @@
 	let cloning = $state(false);
 	let dispute = $state<ReturnType<typeof OrganiserDisputeAction> | null>(null);
 	let disputeAvailable = $state(false);
+	let myClubs = $state<ClubWithMeta[] | null>(null);
+	const organiserClubs = $derived(organiserClubsOf(myClubs ?? []));
 	let shareEnabled = $state(false);
 	// The actions about the page, in the header's menu (issue #1631 rule 5).
 	const pageActions = $derived<ActionMenuItem[]>([
@@ -159,7 +167,7 @@
 			}
 			if (arrivedRef) await attributeShareStart('plan', outcome.value, arrivedRef);
 			showToast(m('planLibrary.cloneSuccess'));
-			goto(`/plans/${outcome.value}`);
+			if (!lifetime.aborted) await goto(`/plans/${outcome.value}`);
 		} catch (e) {
 			showToast(m('planLibrary.cloneFailed', { error: errorCopy(e, m, 'planLibrary.cloneFailed') }), 'error');
 		} finally {
@@ -212,7 +220,7 @@
 				<span>{m('planLibrary.startDateLabel')}</span>
 				<input type="date" bind:value={startDate} />
 			</label>
-			<button class="btn btn-primary" type="button" disabled={cloning} onclick={() => clone()}>
+			<button class="btn btn-primary" type="button" aria-disabled={cloning} onclick={() => clone()}>
 				{cloning ? m('planLibrary.cloning') : m('planLibrary.clone')}
 			</button>
 			<OrganiserDisputeAction
@@ -224,8 +232,11 @@
 				targetLabel={plan.name}
 				targetClubId={plan.club_id ?? null}
 				ownerId={plan.user_id}
+				{organiserClubs}
 			/>
 		</section>
+
+		<MyClubsRead bind:clubs={myClubs} wanted={auth.loggedIn && auth.user?.id !== plan.user_id} />
 
 		<section class="weeks">
 			<h2>{m('planLibrary.previewWeeks')}</h2>

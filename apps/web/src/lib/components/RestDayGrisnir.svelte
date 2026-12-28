@@ -46,4 +46,10 @@
 		font-style: italic;
 		color: var(--color-text-secondary);
 	}
+
+	@media (max-width: 15rem) {
+		.rest-grisnir {
+			flex-wrap: wrap;
+		}
+	}
 </style>

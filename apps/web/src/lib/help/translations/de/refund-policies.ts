@@ -58,7 +58,7 @@ export const translation: GuideTranslation = {
 				},
 				{
 					type: 'p',
-					text: 'Hast du die Kasse vor dem Bezahlen verlassen, storniert derselbe Button stattdessen die ausstehende Anmeldung: Dein reservierter Platz wird freigegeben und es wird keine Zahlung eingezogen.',
+					text: 'Hast du die Kasse vor dem Bezahlen verlassen, wurde nichts abgebucht und du musst nichts stornieren. Dein Platz bleibt ab dem Start des Bezahlvorgangs 15 Minuten lang reserviert und wird dann freigegeben. Möchtest du doch bezahlen, öffne das Event und melde dich erneut an.',
 				},
 			],
 		},
@@ -98,7 +98,7 @@ export const translation: GuideTranslation = {
 		's2.b0.i1': '46cf562b1c2b6db6',
 		's2.b0.i2': '769ffd95161fd1d5',
 		's2.b1': '36a76c72aba97bcd',
-		's2.b2': '3cd5377cc8a2bfcf',
+		's2.b2': '4be106ad0c36fad9',
 		's3.heading': '41bf02bef2f3e906',
 		's3.b0': '79864fedf6e2a3a4',
 		's4.heading': '9bc91646456ca461',

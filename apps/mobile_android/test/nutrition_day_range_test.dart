@@ -5,7 +5,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:api_client/api_client.dart';
-import 'package:core_models/core_models.dart' show FoodLogRow;
+import 'package:core_models/core_models.dart' show FoodLogRow, serialiseStoreWrite;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_android/diary_day.dart';
 import 'package:mobile_android/local_food_store.dart';
@@ -337,7 +337,7 @@ void main() {
     api.hold = Completer();
     final reading = range.show(_week);
     final before =
-        await store.createLocal(startedAt: DateTime(2026, 8, 13, 9), itemName: 'a');
+        await store.createLocal(mark: store.accountMark(), startedAt: DateTime(2026, 8, 13, 9), itemName: 'a');
     await store.syncWithServer(api);
     api.hold!.complete();
     await reading;
@@ -347,7 +347,7 @@ void main() {
   test('food waiting when the read goes out and sent during it is kept',
       () async {
     final waiting =
-        await store.createLocal(startedAt: DateTime(2026, 8, 13, 9), itemName: 'a');
+        await store.createLocal(mark: store.accountMark(), startedAt: DateTime(2026, 8, 13, 9), itemName: 'a');
     api.hold = Completer();
     final reading = range.show(_week);
     await store.syncWithServer(api);
@@ -368,6 +368,66 @@ void main() {
     expect(storedIds(), isEmpty);
   });
 
+  test('a week that answers after newer reads of the store is still filled',
+      () async {
+    api.food = [_food('oats', DateTime(2026, 8, 13, 8))];
+    api.hold = Completer();
+    final reading = range.show(_week);
+    await store.refreshWith(() async => [_food('soup', now).toJson()],
+        (rows) => store.replaceFromServer(rows, fetchLimit: 1));
+    await store.refreshWith(
+        () async => [_food('old', DateTime(2026, 5, 1)).toJson()],
+        (rows) => store.replaceFromServer(rows,
+            windowStart: DateTime(2026, 5, 1), windowEnd: DateTime(2026, 5, 2)),
+        partial: true);
+    api.hold!.complete();
+    await reading;
+    expect(storedIds(), ['oats', 'old', 'soup']);
+  });
+
+  test('a load queued ahead of the answer does not undo it', () async {
+    api.food = [_food('oats', DateTime(2026, 8, 13, 8))];
+    final gate = Completer<void>();
+    final busy = serialiseStoreWrite(dir.path, () => gate.future);
+    final load = store.loadAll();
+    final reading = range.show(_week);
+    await pumpEventQueue();
+    gate.complete();
+    await Future.wait([busy, load, reading]);
+    expect(storedIds(), ['oats']);
+  });
+
+  test('food sent while the answer waits its turn is kept', () async {
+    final made = await store.createLocal(
+        mark: store.accountMark(),
+        startedAt: DateTime(2026, 8, 13, 9), itemName: 'a');
+    final gate = Completer<void>();
+    final sent = serialiseStoreWrite(dir.path, () async {
+      await gate.future;
+      await store.persist(store.asSynced(store.rowsById[made.id]!));
+    });
+    final reading = range.show(_week);
+    await pumpEventQueue();
+    gate.complete();
+    await Future.wait([sent, reading]);
+    expect(storedIds(), [made.id]);
+  });
+
+  test('an answer the store was emptied under leaves its days unknown',
+      () async {
+    api.food = [_food('oats', DateTime(2026, 8, 13, 8))];
+    final gate = Completer<void>();
+    final busy = serialiseStoreWrite(dir.path, () => gate.future);
+    final wipe = store.clear();
+    final reading = range.view(_week);
+    await pumpEventQueue();
+    gate.complete();
+    await Future.wait([busy, wipe]);
+    expect(await reading, isFalse);
+    expect(storedIds(), isEmpty);
+    expect(range.knownDays, isEmpty);
+  });
+
   test('food deleted elsewhere goes on the next read', () async {
     api.food = [_food('oats', DateTime(2026, 8, 13, 8))];
     await range.show(_week);
@@ -378,7 +438,7 @@ void main() {
 
   test('adding a food asks for nothing and answers for no day', () async {
     await range.show(_week);
-    await store.createLocal(startedAt: DateTime(2026, 8, 5, 9), itemName: 'a');
+    await store.createLocal(mark: store.accountMark(), startedAt: DateTime(2026, 8, 5, 9), itemName: 'a');
     expect(range.knownDays, isNot(contains('2026-08-05')));
     expect(api.foodReads, hasLength(1));
   });

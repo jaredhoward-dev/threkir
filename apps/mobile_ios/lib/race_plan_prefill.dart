@@ -22,6 +22,7 @@ library;
 import 'package:core_models/core_models.dart' show DistanceUnit, kMetresPerMile;
 import 'package:intl/intl.dart' show NumberFormat;
 
+import 'char_limit.dart';
 import 'l10n/gen/app_localizations.dart';
 
 import 'race_plan_preset.dart';
@@ -210,9 +211,6 @@ bool _positive(num? n) => n != null && n.isFinite && n > 0;
 
 String _collapse(String text) => text.replaceAll(RegExp(r'\s+'), ' ').trim();
 
-String _cut(String text, int max) =>
-    text.length > max ? text.substring(0, max) : text;
-
 /// The AI plan box's description for a race, at most `maxChars` long.
 ///
 /// Built from sentences in priority order — race and date, distance, goal,
@@ -234,7 +232,7 @@ String racePlanDescribe({
   String climb(num m) => unit == DistanceUnit.mi
       ? '${(m * _feetPerMetre).round()} ft'
       : '${m.round()} m';
-  final name = _cut(_collapse(race.name), kRacePlanDescribeNameMax).trim();
+  final name = clampChars(_collapse(race.name), kRacePlanDescribeNameMax).trim();
   final sentences = <String>[l10n.racePlanDescribeRace(name, race.raceDateIso)];
   if (_positive(race.distanceM)) {
     sentences.add(l10n
@@ -265,16 +263,16 @@ String racePlanDescribe({
     }
     final surface = c.surface == null
         ? ''
-        : _cut(_collapse(c.surface!), kRacePlanSurfaceMax).trim();
+        : clampChars(_collapse(c.surface!), kRacePlanSurfaceMax).trim();
     if (surface.isNotEmpty) parts.add(l10n.racePlanDescribeSurface(surface));
     if (parts.isNotEmpty) {
       sentences.add(l10n
           .racePlanDescribeCourse(parts.join(l10n.racePlanDescribeListSeparator)));
     }
   }
-  var out = _cut(sentences.first, maxChars);
+  var out = clampChars(sentences.first, maxChars);
   for (final s in sentences.skip(1)) {
-    if (out.length + 1 + s.length > maxChars) break;
+    if (!withinChars('$out $s', maxChars)) break;
     out = '$out $s';
   }
   return out;

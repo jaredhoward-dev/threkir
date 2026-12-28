@@ -23,7 +23,7 @@ import { resolve, join } from 'node:path';
  * anon branch and left this one, which is why the gap survived: a route can sit
  * in `isShellless` and pass every existing a11y check.
  *
- * This guard derives the family from `+layout.svelte` rather than hard-coding a
+ * This guard derives the family from `core/public_paths.ts` rather than hard-coding a
  * list, so adding a shell-less prefix enrolls its pages automatically instead of
  * quietly opting them out.
  */
@@ -31,18 +31,19 @@ import { resolve, join } from 'node:path';
 const webRoot = resolve(import.meta.dirname, '..', '..');
 const routesDir = resolve(webRoot, 'src', 'routes');
 const layout = readFileSync(resolve(routesDir, '+layout.svelte'), 'utf-8');
+const publicPaths = readFileSync(resolve(webRoot, 'src', 'lib', 'core', 'public_paths.ts'), 'utf-8');
 
-/** The `shellLessExact` array literal, as declared in the layout. */
+/** The `shellLessExact` array literal, as declared in core/public_paths.ts. */
 function exactPaths(): string[] {
-	const block = /const shellLessExact = \[([\s\S]*?)\];/.exec(layout);
-	assert.ok(block, 'could not find the shellLessExact array in +layout.svelte');
+	const block = /const shellLessExact = \[([\s\S]*?)\];/.exec(publicPaths);
+	assert.ok(block, 'could not find the shellLessExact array in core/public_paths.ts');
 	return [...block[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
 }
 
 /** The `path.startsWith('…')` prefixes inside the isShellless predicate. */
 function prefixes(): string[] {
-	const body = /const isShellless = \(path: string\) =>([\s\S]*?);\n/.exec(layout);
-	assert.ok(body, 'could not find the isShellless predicate in +layout.svelte');
+	const body = /const isShellless = \(path: string\) =>([\s\S]*?);\n/.exec(publicPaths);
+	assert.ok(body, 'could not find the isShellless predicate in core/public_paths.ts');
 	return [...body[1].matchAll(/path\.startsWith\('([^']+)'\)/g)].map((m) => m[1]);
 }
 
@@ -179,7 +180,7 @@ test('the layout gives the shell-less branch no landmark of its own', () => {
 	// branch in a <main>, the per-page landmarks below become NESTED (invalid,
 	// and two main landmarks to a screen reader) and this file should be
 	// rewritten rather than kept passing.
-	const branch = /\{#if isShellless\(page\.url\.pathname\)\}([\s\S]*?)\{:else if/.exec(layout);
+	const branch = /\{(?:#|:else )if isShellless\(page\.url\.pathname\)\}([\s\S]*?)\{:else if/.exec(layout);
 	assert.ok(branch, 'could not find the shell-less branch in +layout.svelte');
 	assert.ok(
 		!stripHtmlComments(branch[1]).includes('<main'),
@@ -209,7 +210,7 @@ test('a landmark in one branch of an if-chain appears in all of them', () => {
 	const offenders: string[] = [];
 	for (const p of PAGES) {
 		for (const branches of topLevelIfChains(markup(p))) {
-			const withMain = branches.filter((b) => b.includes('<main')).length;
+			const withMain = branches.filter((b) => b.includes('<main') || b.includes('<SignInUnread')).length;
 			if (withMain > 0 && withMain < branches.length) {
 				offenders.push(
 					`${p.slice(routesDir.length + 1)} (${withMain}/${branches.length} branches)`,
@@ -223,6 +224,12 @@ test('a landmark in one branch of an if-chain appears in all of them', () => {
 		'these pages render a <main> in some branches of a top-level {#if} chain but ' +
 			'not others, so the landmark is missing in a reachable state',
 	);
+});
+
+test('the page that stands in for one with an unread sign-in owns the landmark', () => {
+	// The branch check above takes `<SignInUnread>` for a <main>.
+	const src = markup(resolve(webRoot, 'src', 'lib', 'components', 'SignInUnread.svelte'));
+	assert.equal((src.match(/<main\b[^>]*id="main-content"/g) ?? []).length, 1);
 });
 
 test('every <main> on a shell-less page is the skip-link target', () => {
@@ -251,7 +258,7 @@ test('the shell-less branch renders a skip link to that target', () => {
 	// and this branch was the one the 2026-05-30 audit missed. The link has to
 	// live in the LAYOUT rather than on each page — 24 copies is 24 chances to
 	// omit one, which is exactly how the landmark defect happened.
-	const branch = /\{#if isShellless\(page\.url\.pathname\)\}([\s\S]*?)\{:else if/.exec(layout);
+	const branch = /\{(?:#|:else )if isShellless\(page\.url\.pathname\)\}([\s\S]*?)\{:else if/.exec(layout);
 	assert.ok(branch, 'could not find the shell-less branch in +layout.svelte');
 	const src = stripHtmlComments(branch[1]);
 	assert.match(

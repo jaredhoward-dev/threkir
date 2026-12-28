@@ -260,6 +260,56 @@ void main() {
       expect(opened, isEmpty);
     });
 
+    test('a token the background task deletes under the next account is '
+        'replaced (decisions § 3540)', () async {
+      await PushTokenDebt.owe();
+      final bridge = started();
+      addTearDown(bridge.detach);
+      await pumpEventQueue();
+      messaging.offline = false;
+      final online = Completer<void>();
+      final background = PushTokenDebt.settleInBackground(() async {
+        await online.future;
+        return messaging.deleteToken();
+      });
+      await pumpEventQueue();
+
+      api.userId = 'next';
+      reconnects.add(null);
+      await pumpEventQueue();
+      expect(bridge.currentToken, 'tok-2');
+
+      online.complete();
+      expect(await background, isTrue);
+      for (var i = 0; i < 50 && bridge.currentToken == 'tok-2'; i++) {
+        await pumpEventQueue();
+      }
+      expect(messaging.token, 'tok-3');
+      expect(bridge.currentToken, 'tok-3');
+      expect(api.registrations.last['token'], 'tok-3');
+    });
+
+    test('a registration that failed is made on reconnecting, once', () async {
+      messaging.offline = false;
+      api
+        ..userId = 'next'
+        ..throwOnRegister = true;
+      final bridge = started();
+      addTearDown(bridge.detach);
+      messaging.emitRefresh('tok-1');
+      await pumpEventQueue();
+      expect(bridge.currentToken, isNull);
+
+      api.throwOnRegister = false;
+      reconnects
+        ..add(null)
+        ..add(null);
+      await pumpEventQueue();
+      expect(api.registrations.single['token'], 'tok-1');
+      expect(bridge.currentToken, 'tok-1');
+      expect(messaging.log, isNot(contains('delete')));
+    });
+
     test('a deletion that throws is still owed', () async {
       await PushTokenDebt.owe();
       expect(await PushTokenDebt.settle(() async => throw Exception('x')),

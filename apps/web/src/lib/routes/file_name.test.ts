@@ -80,4 +80,36 @@ describe('safeFileStem', () => {
 		assert.equal(safeFileStem('Loop\ud83c', 'course'), 'Loop');
 		assert.equal(safeFileStem('A\udfd4B', 'course'), 'A_B');
 	});
+
+	it('removes bidi controls and zero-width marks', () => {
+		assert.equal(safeFileStem('Loop\u202egpx.exe', 'course'), 'Loopgpx.exe');
+		assert.equal(safeFileStem('\u2066River\u2069 \u200bLoop\u200e\ufeff', 'course'), 'River_Loop');
+		assert.equal(safeFileStem('Lo\u00adop\u2060 5K\u061c', 'course'), 'Loop_5K');
+	});
+
+	it('sees through hidden characters to an empty or reserved name', () => {
+		assert.equal(safeFileStem('\u200b\u2060\u202e', 'course'), 'course');
+		assert.equal(safeFileStem('C\u200bON', 'course'), '_CON');
+		assert.equal(safeFileStem('\u200b..Loop', 'course'), 'Loop');
+	});
+
+	it('keeps a non-joiner between Persian letters and drops one between Latin ones', () => {
+		assert.equal(safeFileStem('مسیر می\u200cدویم', 'course'), 'مسیر_می\u200cدویم');
+		assert.equal(safeFileStem('Lo\u200cop\u200d 5K', 'course'), 'Loop_5K');
+		assert.equal(safeFileStem('می\u200c\u200c', 'course'), 'می');
+	});
+
+	it('keeps a joiner after an Indic virama, at the end of a word too', () => {
+		assert.equal(safeFileStem('ශ\u0dca\u200dරී පාර', 'course'), 'ශ\u0dca\u200dරී_පාර');
+		assert.equal(safeFileStem('അവന\u0d4d\u200d', 'course'), 'അവന\u0d4d\u200d');
+	});
+
+	it('keeps a joined emoji whole', () => {
+		assert.equal(safeFileStem('👩\u200d🦰 Loop', 'course'), '👩\u200d🦰_Loop');
+		assert.equal(safeFileStem('❤\ufe0f\u200d🔥 Hill', 'course'), '❤\ufe0f\u200d🔥_Hill');
+	});
+
+	it('leaves no dangling joiner where the cut falls', () => {
+		assert.equal(safeFileStem('a'.repeat(193) + '👩\u200d🦰', 'course'), 'a'.repeat(193) + '👩');
+	});
 });

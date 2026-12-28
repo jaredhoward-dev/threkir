@@ -4,7 +4,7 @@ import type { Page } from '@playwright/test';
 import { USER_A } from '../fixtures/users';
 
 /**
- * A location fix can take up to its 15 s timeout. Until it answers, Use my
+ * A location fix can take up to its 10 s timeout. Until it answers, Use my
  * location on /races is busy: disabled, with aria-busy, so a second tap
  * neither starts another request nor reads as ignored; the parks map's locate
  * button (Explore's, issue #1558) reads busy too. The browser's geolocation
@@ -58,10 +58,11 @@ test('Use my location on /races is busy until the fix answers', async ({ page })
 	await expect(button).toBeDisabled();
 	await expect(button).toHaveAttribute('aria-busy', 'true');
 	await button.click({ force: true });
-	expect(await page.evaluate(() => window.__geoCalls)).toBe(1);
+	await expect.poll(() => page.evaluate(() => window.__geoCalls)).toBe(1);
 
 	await page.evaluate(() => window.__geoAnswer());
 	await expect(button).toBeEnabled();
+	await expect(button).toBeFocused();
 });
 
 test("the parks map's locate button reads busy until the fix answers", async ({ page }) => {

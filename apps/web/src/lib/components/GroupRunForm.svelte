@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { charLimit } from '#lib/util/char_limit.svelte.ts';
 	import { onMount, untrack } from 'svelte';
 	import EventParkCoursePicker from '#lib/components/EventParkCoursePicker.svelte';
 	import MapPointPicker from '#lib/components/MapPointPicker.svelte';
@@ -266,7 +267,7 @@
 		<input
 			type="text"
 			bind:value={title}
-			maxlength={GROUP_RUN_TITLE_MAX}
+			{@attach charLimit(GROUP_RUN_TITLE_MAX, () => title)}
 			placeholder={m('groupRun.namePlaceholder')}
 			aria-invalid={show('title')}
 			data-testid="group-run-title"
@@ -352,7 +353,7 @@
 				id="group-run-place"
 				type="text"
 				bind:value={place}
-				maxlength={GROUP_RUN_PLACE_MAX}
+				{@attach charLimit(GROUP_RUN_PLACE_MAX, () => place)}
 				placeholder={m('groupRun.placePlaceholder')}
 				aria-invalid={show('place')}
 				aria-describedby="group-run-pin-hint"
@@ -362,7 +363,7 @@
 				type="button"
 				class="btn btn-secondary"
 				onclick={findPlace}
-				disabled={finding || place.trim().length < MIN_PLACE_QUERY_LENGTH}
+				aria-disabled={finding || (place.trim().length < MIN_PLACE_QUERY_LENGTH)}
 				data-testid="group-run-place-find"
 			>
 				{m('groupRun.placeFind')}

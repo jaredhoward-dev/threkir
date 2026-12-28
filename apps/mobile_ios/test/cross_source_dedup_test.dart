@@ -2,6 +2,9 @@
 // distance dedup at import time so a Garmin run that syncs into
 // both Strava AND Health Connect doesn't land as two rows.
 
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:core_models/core_models.dart';
 import 'package:flutter_test/flutter_test.dart';
 import '../lib/cross_source_dedup.dart';
@@ -179,6 +182,55 @@ void main() {
         distanceM: 10000,
       );
       expect(isCrossSourceDuplicate(hc, zero), isFalse);
+    });
+
+    group('short laps', () {
+      final seven = DateTime.utc(2026, 4, 15, 7);
+      Run lap(RunSource source, int startS, int seconds) => Run(
+            id: '$source-$startS',
+            startedAt: seven.add(Duration(seconds: startS)),
+            duration: Duration(seconds: seconds),
+            distanceMetres: 300,
+            track: const [],
+            source: source,
+          );
+
+      for (final (held, incoming) in [
+        (RunSource.strava, RunSource.healthconnect),
+        (RunSource.strava, RunSource.healthkit),
+        (RunSource.garmin, RunSource.app),
+        (RunSource.healthconnect, RunSource.healthconnect),
+      ]) {
+        test('$incoming against $held: the next lap is a run of its own, a '
+            'copy is not', () {
+          for (final (startS, seconds, heldSeconds, same) in [
+            (90, 60, 60, false),
+            (-90, 60, 60, false),
+            (60, 60, 60, false),
+            (59, 60, 60, true),
+            (5, 58, 60, true),
+            // Neither start and distance nor an unknown end tells them apart.
+            (90, 60, 0, true),
+            (-90, 0, 60, true),
+          ]) {
+            expect(
+                isCrossSourceDuplicate(lap(incoming, startS, seconds),
+                    [lap(held, 0, heldSeconds)]),
+                same,
+                reason: '$startS s, $seconds s against $heldSeconds s');
+          }
+        });
+      }
+
+      test('the second distance does not bring a finished lap back', () {
+        expect(
+            isCrossSourceDuplicate(
+                lap(RunSource.healthconnect, 90, 60), [
+              lap(RunSource.strava, 0, 60),
+            ],
+                alsoDistanceMetres: 301),
+            isFalse);
+      });
     });
 
     test('empty existing → never a duplicate', () {
@@ -428,16 +480,35 @@ void main() {
           isFalse);
     });
 
-    test('a run from another provider needs only the same start and distance',
-        () {
-      final known = KnownEfforts([
-        (startedAt: seven, distanceMetres: 400.0),
-      ]);
+    test('a run from another provider with no duration is told by its start '
+        'and distance', () {
+      final known = KnownEfforts([rep(0, seconds: 0)]);
       expect(
           known.contains(rep(150).startedAt, 400,
               duration: const Duration(seconds: 90)),
           isTrue);
       expect(known.contains(rep(150).startedAt, 800), isFalse);
+    });
+
+    test('against another provider, answers the case table every copy of the '
+        'rule replays', () {
+      final cases = (jsonDecode(
+              File('../../fixtures/strava_other_upload_cases.json')
+                  .readAsStringSync())
+          as Map<String, dynamic>)['stored_copy_cases'] as List;
+      expect(cases.length, greaterThanOrEqualTo(23));
+      TimedEffort effort(dynamic r) => rep(r['start_s'] as int,
+          seconds: r['duration_s'] as int,
+          metres: (r['distance_m'] as num).toDouble());
+      for (final c in cases) {
+        final candidate = effort(c['candidate']);
+        expect(
+            KnownEfforts((c['held'] as List).map(effort)).contains(
+                candidate.startedAt, candidate.distanceMetres,
+                duration: candidate.duration),
+            c['stored_copy'],
+            reason: c['name'] as String);
+      }
     });
 
     test('a run added from the same provider is found across the window '

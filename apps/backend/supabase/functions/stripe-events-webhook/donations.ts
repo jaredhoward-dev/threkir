@@ -5,6 +5,7 @@
 /// database client.
 
 import type { DbClient } from '../_shared/database.ts';
+import type { RefundCheck } from '../events-cancel/refund.ts';
 import {
   type Charge,
   type CheckoutSession,
@@ -16,7 +17,8 @@ import {
   refundScopeOfCharge,
   STRIPE_EVENT,
 } from './lib.ts';
-import { refundAlreadyBounced, refundReplaced, stampLaterRefund } from './refunded.ts';
+import { askAgain } from './refund_timing.ts';
+import { closeReplacedFailure, laterTime, placeRefund, refundReplaced, stampLaterRefund } from './refunded.ts';
 import { type RefundDeps, returnUnmatchedPayment, takenElsewhere } from './unmatched.ts';
 
 export async function handleDonationCompleted(
@@ -151,6 +153,7 @@ export async function handleDonationRefunded(
   service: DbClient,
   charge: Charge,
   refundedAt: Date | null,
+  check: RefundCheck | null = null,
 ): Promise<Response | null> {
   // A charge.refunded object carries the payment_intent; resolve the donation
   // through stripe_payment_intent_id (set when the donation was marked paid).
@@ -206,12 +209,17 @@ export async function handleDonationRefunded(
   // instalments order-insensitive: `amount_refunded` is a running total, so a
   // delivery carrying a SMALLER total than the ledger already holds is a stale
   // one and must not walk the figure back.
-  const bounced = nextStatus === 'refunded' &&
-    await refundAlreadyBounced(service, 'donation_id', donation, refundedAt);
-  if (bounced === 'failed') {
+  const placed = nextStatus === 'refunded'
+    ? await placeRefund(service, 'donation_id', donation, paymentIntent, refundedAt, check)
+    : { bounced: false, at: refundedAt, retry: false };
+  if (placed === 'failed') {
     return Response.json({ ok: false, error: 'refund_read_failed' }, { status: 500 });
   }
+  const { bounced, at, retry } = placed;
   if (bounced && donation.status === 'refund_failed') {
+    const failed = await stampLaterRefund(service, 'donations', donation, at);
+    if (failed) return failed;
+    if (retry) return askAgain();
     return Response.json({ ok: true, skipped: 'refund_failure_known' });
   }
   const now = new Date().toISOString();
@@ -220,7 +228,7 @@ export async function handleDonationRefunded(
     .update({
       status: bounced ? 'refund_failed' : nextStatus,
       refunded_cents: refundedCents,
-      refunded_at: refundedAt?.toISOString() ?? now,
+      refunded_at: at?.toISOString() ?? now,
       ...(donation.stripe_payment_intent_id === null
         ? { stripe_payment_intent_id: paymentIntent, paid_at: now }
         : {}),
@@ -235,9 +243,10 @@ export async function handleDonationRefunded(
     return Response.json({ ok: false, error: 'donation_update_failed' }, { status: 500 });
   }
   if (!updated) {
-    // A completion of this payment landed in between: the retry records the
-    // refund on the paid row.
-    if (donation.stripe_payment_intent_id === null) {
+    // A completion of this payment landed in between, or the row was moved or
+    // erased under a full refund, whose total nothing on file can exceed: the
+    // retry records the refund where the payment is now.
+    if (donation.stripe_payment_intent_id === null || nextStatus === 'refunded') {
       return Response.json({ ok: false, error: 'donation_changed' }, { status: 500 });
     }
     // Either a concurrent delivery recorded it, or this one arrived out of
@@ -251,6 +260,7 @@ export async function handleDonationRefunded(
       donation_id: donation.id,
     });
   }
+  if (retry) return askAgain();
   return Response.json({ ok: true, donation_refunded: true, donation_id: donation.id });
 }
 
@@ -269,6 +279,7 @@ export async function handleDonationRefundReversed(
   service: DbClient,
   refund: Refund,
   failedAt: Date | null,
+  check: RefundCheck | null = null,
 ): Promise<Response | null> {
   const paymentIntent = refund.paymentIntentId;
   if (!paymentIntent) {
@@ -290,9 +301,12 @@ export async function handleDonationRefundReversed(
 
   const nextStatus = donationStatusTransition(donation.status, STRIPE_EVENT.refundFailed);
   if (nextStatus === null) {
+    const closed = await closeReplacedFailure(service, 'donations', donation, paymentIntent, check);
+    if (closed) return closed;
     // Not a fully-refunded donation. A failed PARTIAL refund lands here: the
     // ledger keeps `partially_refunded`, which understates what the charity
-    // raised rather than erasing the part that was never returned.
+    // raised rather than erasing the part that was never returned, and
+    // payment_problems lists the refund's own row (decisions § 3431).
     console.error(
       'refund reversal on a donation that is not fully refunded; reconcile by hand. donation:',
       donation.id,
@@ -304,15 +318,18 @@ export async function handleDonationRefundReversed(
     return Response.json({ ok: true, skipped: 'no_transition' });
   }
 
-  const replaced = await refundReplaced(service, refund, failedAt, donation.refunded_at);
+  const replaced = await refundReplaced(service, { ...refund, paymentIntentId: paymentIntent }, failedAt, donation.refunded_at, check);
   if (replaced === 'failed') {
     return Response.json({ ok: false, error: 'refund_read_failed' }, { status: 500 });
   }
-  if (replaced) return Response.json({ ok: true, skipped: 'refund_replaced' });
+  if (replaced.replaced) {
+    return await stampLaterRefund(service, 'donations', donation, laterTime(replaced.set)) ??
+      Response.json({ ok: true, skipped: 'refund_replaced' });
+  }
 
   const { data: updated, error: updErr } = await service
     .from('donations')
-    .update({ status: nextStatus })
+    .update({ status: nextStatus, ...replaced.set })
     .eq('id', donation.id)
     .eq('status', donation.status)
     .select('id')
@@ -334,5 +351,6 @@ export async function handleDonationRefundReversed(
     'reason:',
     refund.failureReason ?? 'unknown',
   );
+  if (replaced.retry) return askAgain();
   return Response.json({ ok: true, donation_refund_failed: true, donation_id: donation.id });
 }

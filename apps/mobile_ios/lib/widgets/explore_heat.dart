@@ -5,7 +5,7 @@ import 'package:core_models/core_models.dart' as cm;
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
-import 'package:ui_kit/ui_kit.dart' show AppSpace;
+import 'package:ui_kit/ui_kit.dart' show AppSpace, wrappingChoiceChip;
 
 import '../explore_viewport.dart' show ViewBounds;
 import '../l10n/gen/app_localizations.dart';
@@ -232,15 +232,15 @@ class ExploreHeatFilters extends StatelessWidget {
                 spacing: AppSpace.sm,
                 runSpacing: AppSpace.xs,
                 children: [
-                  ChoiceChip(
+                  wrappingChoiceChip(
                     key: const ValueKey('explore-heat-source-popular'),
-                    label: Text(l10n.exploreHeatPopular),
+                    label: l10n.exploreHeatPopular,
                     selected: source == HeatSource.popular,
                     onSelected: (_) => onSource(HeatSource.popular),
                   ),
-                  ChoiceChip(
+                  wrappingChoiceChip(
                     key: const ValueKey('explore-heat-source-mine'),
-                    label: Text(l10n.runHeatmapTitle),
+                    label: l10n.runHeatmapTitle,
                     selected: source == HeatSource.mine,
                     onSelected: (_) => onSource(HeatSource.mine),
                   ),

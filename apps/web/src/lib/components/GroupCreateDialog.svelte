@@ -82,7 +82,7 @@
 			<button type="button" class="btn btn-secondary btn-sm" onclick={onclose} disabled={busy}>
 				{tr('profile.cancel')}
 			</button>
-			<button type="submit" class="btn btn-primary btn-sm" disabled={!ready || busy} data-testid="group-create-submit">
+			<button type="submit" class="btn btn-primary btn-sm" aria-disabled={!ready || busy} data-testid="group-create-submit">
 				{busy ? tr('groups.creating') : tr('groups.createSubmit')}
 			</button>
 		</div>

@@ -122,21 +122,21 @@ void main() {
         mapTilerKey: '',
         geocoder: (_) async => fail('geocoder must not be called'),
       );
-      expect(out, isNotEmpty,
+      expect(out.clubs, isNotEmpty,
           reason: 'searchClubs("") must route to browseClubs which '
               'surfaces the seeded clubs');
     });
 
     test('searchClubs with a non-matching query returns empty', () async {
-      // The geocoder stub returns null → RPC runs with text-only.
+      // The geocoder stub finds nothing → RPC runs with text-only.
       // The text matches nothing in the seed → the RPC must return
       // an empty list (NOT silently fall back to the full set).
       final out = await social.searchClubs(
         'no-such-club-xyz-zzz',
         mapTilerKey: '',
-        geocoder: (_) async => null,
+        geocoder: (_) async => const PlaceLookup.noMatch(),
       );
-      expect(out, isEmpty,
+      expect(out.clubs, isEmpty,
           reason: 'text-only branch of search_clubs RPC must respect '
               'the ILIKE filter — no fall-through to the full set');
     });
@@ -150,15 +150,15 @@ void main() {
       final out = await social.searchClubs(
         'richmond',
         mapTilerKey: '',
-        geocoder: (_) async => const GeocodedPlace(
+        geocoder: (_) async => const PlaceLookup.found(GeocodedPlace(
           name: 'Richmond, VA, USA',
           lng: -77.4360,
           lat: 37.5407,
           radiusM: 50000,
           placeType: 'municipality',
-        ),
+        )),
       );
-      expect(out.any((c) => c.row.slug == _seededClubSlug), isTrue,
+      expect(out.clubs.any((c) => c.row.slug == _seededClubSlug), isTrue,
           reason: 'searchClubs with a Richmond geocode + text="richmond" '
               'must surface the seeded richmond-run-club via either the '
               'ILIKE or the ST_DWithin branch of search_clubs');

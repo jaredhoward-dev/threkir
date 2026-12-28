@@ -152,6 +152,20 @@ test('tracks_owed is a count, and anything else is none owed', () => {
 	assert.equal(parseStravaSyncResult(null).tracksOwed, 0);
 });
 
+test('runs in Recently deleted are counted apart from the ones already here', () => {
+	const counts = (body: unknown) => {
+		const r = parseStravaSyncResult(body);
+		return [r.skipped, r.trashed];
+	};
+	assert.deepEqual(counts({ skipped: 5, skipped_deleted: 2 }), [3, 2]);
+	assert.deepEqual(counts({ skipped: 5 }), [5, 0], 'a function that predates the count');
+	assert.deepEqual(counts({ skipped: 1, skipped_deleted: 4 }), [0, 1], 'never more than were skipped');
+	for (const value of [-1, 1.5, '2', null]) {
+		assert.deepEqual(counts({ skipped: 5, skipped_deleted: value }), [5, 0], String(value));
+	}
+	assert.deepEqual(counts(null), [0, 0]);
+});
+
 test('resumable must be the boolean true to claim a resume point', () => {
 	// Same fail-closed direction as `complete`: telling a runner "sync again to
 	// carry on" when nothing was recorded sends them back to a walk that will

@@ -37,6 +37,9 @@ class Account implements GymEditServer {
 	delayed = false;
 	/// How many reads still fail.
 	offline = 0;
+	/// A database from before save ids (decisions § 3533).
+	older = false;
+	#stored: string[] = [];
 	#clock = 0;
 
 	stamp = () => new Date(++this.#clock).toISOString();
@@ -44,7 +47,19 @@ class Account implements GymEditServer {
 		const row = { ...c.row, started_at: 's', last_modified_at: at };
 		return (this.held = { row, sets: c.sets });
 	}
-	async save(_id: string, seen: StoredGymWorkout | null, patch: JsonObject, sets: readonly MergeSet[] | null) {
+	async save(
+		_id: string,
+		seen: StoredGymWorkout | null,
+		patch: JsonObject,
+		sets: readonly MergeSet[] | null,
+		asked: { id: string | null; sent: string[] } = { id: null, sent: [] },
+	) {
+		if (this.older && asked.id) throw Object.assign(new Error('no such function'), { code: 'PGRST202' });
+		const note = () => {
+			if (asked.id) this.#stored.push(asked.id);
+		};
+		const landed = () =>
+			this.older ? undefined : [...asked.sent, asked.id].filter((i) => i !== null && this.#stored.includes(i)) as string[];
 		if (seen) {
 			this.late?.();
 			this.late = null;
@@ -57,19 +72,22 @@ class Account implements GymEditServer {
 			(sets && !sameGymSets(seen.sets, held.sets))
 		) {
 			if (this.loseRefusal && seen) throw new Error('answer lost');
-			return { status: 'changed' as const, copy: held };
+			return { status: 'changed' as const, copy: held, landed: landed() };
 		}
 		if (this.drop) {
 			this.late = () => {
-				if (this.held === held) this.put({ row: { ...held.row, ...patch }, sets: sets ?? held.sets });
+				if (this.held !== held) return;
+				this.put({ row: { ...held.row, ...patch }, sets: sets ?? held.sets });
+				note();
 			};
 			if (!this.delayed) this.late = null;
 			throw new Error('never arrived');
 		}
 		this.saves.push(patch);
 		const stored = this.put({ row: { ...held.row, ...patch }, sets: sets ?? held.sets });
+		note();
 		if (this.loseAnswer) throw new Error('answer lost');
-		return { status: 'saved' as const, copy: stored };
+		return { status: 'saved' as const, copy: stored, landed: landed() };
 	}
 	/// What `createGymWorkout` does: an id that is taken is left as it is.
 	create(c: GymWorkoutCopy, at: string) {
@@ -86,6 +104,7 @@ class Account implements GymEditServer {
 	startedAt = '';
 	async bringBack(_id: string, was: GymWorkoutCopy['row'] & { started_at: string }) {
 		this.startedAt = was.started_at;
+		this.#stored = [];
 		this.put({ row: was, sets: [] });
 	}
 }
@@ -199,8 +218,9 @@ test('a discarded session is wanted again for a new set or a finish, not for an 
 const squats = (...reps: number[]) => reps.map((r) => set('Squat', r));
 
 /// One edit here and one there, then the save sent again after `lost` answers.
-async function retried(base: number[], here: number[], there: number[], lost: number) {
+async function retried(base: number[], here: number[], there: number[], lost: number, older: boolean) {
 	const account = new Account();
+	account.older = older;
 	const from = copy(squats(...base));
 	const e = edit(from, copy(squats(...here)), account.put(from));
 	account.put(copy(squats(...there)));
@@ -218,11 +238,13 @@ test('lost answers change neither the sets nor the notice', async () => {
 		[[5, 5], [5, 5, 9], [5, 5, 5], [5, 5, 5, 9], false],
 	] as const) {
 		for (const lost of [0, 1, 2, 5]) {
-			assert.deepEqual(
-				await retried([...base], [...here], [...there], lost),
-				{ reps: want, keptBoth },
-				`${base} / ${here} / ${there}, ${lost} lost`,
-			);
+			for (const older of [false, true]) {
+				assert.deepEqual(
+					await retried([...base], [...here], [...there], lost, older),
+					{ reps: want, keptBoth },
+					`${base} / ${here} / ${there}, ${lost} lost, older ${older}`,
+				);
+			}
 		}
 	}
 });
@@ -238,6 +260,56 @@ test('a set corrected after its save was lost is one set, landed or not', async 
 		await saveGymEdit(account, 'w', { ...e, local: copy(squats(5, 10)) });
 		assert.deepEqual(show(account.held!.sets), ['Squat 5', 'Squat 10'], lost);
 	}
+});
+
+/// An edit whose answer was lost, or that never arrived, then another device's
+/// write, then the edit sent again.
+async function overtaken(from: number[], here: number[], there: number[], lost: 'loseAnswer' | 'drop') {
+	const account = new Account();
+	const e = edit(copy(squats(...from)), copy(squats(...here)), account.put(copy(squats(...from))));
+	account[lost] = true;
+	await assert.rejects(saveGymEdit(account, 'w', e));
+	account[lost] = false;
+	account.put(copy(squats(...there)));
+	const saved = await saveGymEdit(account, 'w', e);
+	return { reps: account.held!.sets.map((s) => s.reps), keptBoth: saved!.keptBoth };
+}
+
+test('what another device did to a set sent unanswered stands', async () => {
+	assert.deepEqual(await overtaken([5], [5, 9], [5, 12], 'loseAnswer'), { reps: [5, 12], keptBoth: false });
+	assert.deepEqual(await overtaken([5], [5, 9], [5], 'loseAnswer'), { reps: [5], keptBoth: false });
+	assert.deepEqual(await overtaken([5, 8], [5, 9], [5, 8, 7], 'loseAnswer'), { reps: [5, 8, 7], keptBoth: false });
+});
+
+test('a save that never arrived is made again whole, equal sets or not', async () => {
+	assert.deepEqual(await overtaken([5, 5], [5], [5, 5, 8], 'drop'), { reps: [5, 8], keptBoth: false });
+	assert.deepEqual(await overtaken([5], [5, 9], [5, 12], 'drop'), { reps: [5, 12, 9], keptBoth: false });
+});
+
+test('an older database gets the save without an id, once', async () => {
+	const account = new Account();
+	account.older = true;
+	const from = copy(squats(5));
+	const e = edit(from, copy(squats(5, 9)), account.put(from));
+	account.loseAnswer = true;
+	await assert.rejects(saveGymEdit(account, 'w', e), /answer lost/);
+	assert.equal(account.saves.length, 1);
+	assert.deepEqual(e.trail.out?.sent.map((c) => c.saveId), [null]);
+	account.loseAnswer = false;
+	const saved = await saveGymEdit(account, 'w', e);
+	assert.deepEqual(show(account.held!.sets), ['Squat 5', 'Squat 9']);
+	assert.equal(saved?.keptBoth, false);
+});
+
+test('a title written on both devices is said', async () => {
+	const account = new Account();
+	const from = copy(squats(5));
+	const seen = account.put(from);
+	account.put(copy(squats(5), { title: 'Theirs', notes: 'Theirs' }));
+	const saved = await saveGymEdit(account, 'w', edit(from, copy(squats(5), { title: 'Mine', notes: 'Mine' }), seen));
+	assert.equal(saved?.stored.row.title, 'Mine');
+	assert.equal(saved?.stored.row.notes, 'Theirs\n\nMine');
+	assert.equal(saved?.keptBoth, true);
 });
 
 test('deleted elsewhere after a lost answer, it comes back whole', async () => {
@@ -311,8 +383,9 @@ test('no set is lost and none multiplies, whatever answers are', async () => {
 		seed = (seed * 48271) % 2147483647;
 		return seed % n;
 	};
-	for (let round = 0; round < 3000; round++) {
+	for (let round = 0; round < 6000; round++) {
 		const account = new Account();
+		account.older = round % 2 === 1;
 		const from = copy(squats(...Array.from({ length: 1 + rand(3) }, () => 5)));
 		let fives = from.sets.length;
 		let most = fives;

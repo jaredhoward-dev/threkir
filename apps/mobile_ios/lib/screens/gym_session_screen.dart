@@ -7,6 +7,7 @@ import 'package:run_recorder/run_recorder.dart';
 import 'package:ui_kit/ui_kit.dart' show AppSpace, EditorPage;
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import '../double_tap_gate.dart';
 import '../entry_field_fit.dart';
 import '../gym_adherence.dart';
 import '../gym_logged_history.dart';
@@ -18,6 +19,7 @@ import '../l10n/gen/app_localizations.dart';
 import '../local_gym_store.dart';
 import '../local_routine_store.dart';
 import '../metrics.dart';
+import '../offline_sync_store.dart' show AccountMark, StoreEra;
 import '../preferences.dart';
 import '../progression_prefill.dart';
 import '../typed_decimal.dart';
@@ -118,6 +120,7 @@ class _GymSessionScreenState extends State<GymSessionScreen> {
   // The draft as this screen last wrote or read it: another device can have
   // added to the stored one since, and only what changed here is laid over it.
   GymEditStart? _lastWritten;
+  late final AccountMark _mark;
   bool _finishedElsewhere = false;
   bool _finished = false;
   bool _abandoned = false;
@@ -139,12 +142,17 @@ class _GymSessionScreenState extends State<GymSessionScreen> {
   /// something the athlete typed.
   (String, String, String) _seeded = ('', '', '');
 
+  /// Complete and Skip only: Previous drops nothing, since the sets it goes
+  /// back over keep what was entered.
+  final _pressGate = DoubleTapGate();
+
   bool _saving = false;
   bool _confirmingLeave = false;
 
   @override
   void initState() {
     super.initState();
+    _mark = widget.gymStore.accountMark();
     _steps = _buildSteps();
     _runner = GymWorkoutRunner(steps: _steps, routineId: widget.routine.id);
     final resumed = _restoreFromDraft();
@@ -176,17 +184,25 @@ class _GymSessionScreenState extends State<GymSessionScreen> {
     setState(() => _finishedElsewhere = true);
   }
 
-  void _noteWritten(StoredGymWorkout? created, List<GymSetInput> sets,
+  GymEditStart _written(GymWorkoutCopy copy, StoreEra era) =>
+      (copy: copy, era: era, mark: _mark);
+
+  /// [stored] is null when a sign-out took the row as it was written: the next
+  /// save then still counts from the write before.
+  void _noteWritten(StoredGymWorkout? stored, List<GymSetInput> sets,
       Map<String, dynamic> metadata, int durationS) {
-    _lastWritten = widget.gymStore.editStart(GymWorkoutCopy(
-      row: {
-        ...?_lastWritten?.copy.row,
-        ...?created?.row,
-        'metadata': metadata,
-        'duration_s': durationS,
-      },
-      sets: LocalGymStore.gymSetMaps(sets),
-    ));
+    if (stored == null) return;
+    _lastWritten = _written(
+      GymWorkoutCopy(
+        row: {
+          ...(_lastWritten?.copy.row ?? stored.row),
+          'metadata': metadata,
+          'duration_s': durationS,
+        },
+        sets: LocalGymStore.gymSetMaps(sets),
+      ),
+      widget.gymStore.era,
+    );
   }
 
   @override
@@ -248,6 +264,7 @@ class _GymSessionScreenState extends State<GymSessionScreen> {
   /// begun with, and a set the athlete has typed into is left alone.
   Future<void> _suggestFromOlderSets() async {
     final store = widget.gymStore;
+    store.noteSignIn(widget.api);
     if (!store.olderSetsMissing) return;
     await store.ensureOlderSets(widget.api);
     if (!mounted || _finished || _abandoned || store.olderSetsMissing) return;
@@ -447,7 +464,7 @@ class _GymSessionScreenState extends State<GymSessionScreen> {
 
   void _onComplete() {
     final step = _runner.currentStep;
-    if (step == null) return;
+    if (step == null || !_pressGate.accept()) return;
     final e = _entered();
     _enteredByStep[_runner.currentStepIndex] = e;
     _runner.completeSet(
@@ -460,6 +477,7 @@ class _GymSessionScreenState extends State<GymSessionScreen> {
   }
 
   void _onSkip() {
+    if (_runner.currentStep == null || !_pressGate.accept()) return;
     _enteredByStep.remove(_runner.currentStepIndex);
     _runner.skipStep();
   }
@@ -647,7 +665,10 @@ class _GymSessionScreenState extends State<GymSessionScreen> {
     final draft = widget.resumeDraft;
     if (draft == null) return false;
     _draftId = draft.id;
-    _lastWritten = widget.gymStore.editStart(draft.copy);
+    _lastWritten = _written(
+      GymWorkoutCopy(row: draft.row, sets: draft.sets),
+      _mark.era,
+    );
     try {
       final meta = draft.row['metadata'];
       final snap = meta is Map ? meta[MetadataKeys.gymSessionDraft] : null;
@@ -680,10 +701,13 @@ class _GymSessionScreenState extends State<GymSessionScreen> {
       }
       // Sets the stored draft has beyond the ones replayed here were logged on
       // another device, and stay.
-      _lastWritten = widget.gymStore.editStart(GymWorkoutCopy(
-        row: draft.row,
-        sets: LocalGymStore.gymSetMaps(_buildSets()),
-      ));
+      _lastWritten = _written(
+        GymWorkoutCopy(
+          row: draft.row,
+          sets: LocalGymStore.gymSetMaps(_buildSets()),
+        ),
+        _mark.era,
+      );
       final savedS = (draft.row['duration_s'] as num?)?.toInt();
       if (savedS != null && savedS > 0) {
         _startedAt =
@@ -758,6 +782,7 @@ class _GymSessionScreenState extends State<GymSessionScreen> {
     final id = _draftId;
     if (id == null) {
       final created = await widget.gymStore.createLocal(
+        mark: _mark,
         title: widget.routine.title,
         startedAt: _startedAt,
         durationS: durationS,
@@ -775,7 +800,7 @@ class _GymSessionScreenState extends State<GymSessionScreen> {
       sets: sets,
       metadata: metadata,
     );
-    _noteWritten(null, sets, metadata, durationS);
+    _noteWritten(widget.gymStore.byId(id), sets, metadata, durationS);
   }
 
   Future<void> _discardDraft() {
@@ -784,10 +809,8 @@ class _GymSessionScreenState extends State<GymSessionScreen> {
       final id = _draftId;
       _draftId = null;
       if (id == null) return;
-      final held = widget.gymStore.byId(id);
-      if (held != null && !isOpenGymSession(held.row['metadata'])) return;
       try {
-        await widget.gymStore.deleteLocal(id);
+        await widget.gymStore.discardSession(id, from: _lastWritten);
       } catch (e) {
         debugPrint('gym session draft discard failed: $e');
       }

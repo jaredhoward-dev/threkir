@@ -37,6 +37,7 @@
 		onclick,
 		external = false,
 		disabled = false,
+		busy = false,
 		checked = $bindable(false),
 		onchange,
 		describedby,
@@ -62,6 +63,9 @@
 		/// A nav row that leaves the app: opens in a new tab.
 		external?: boolean;
 		disabled?: boolean;
+		/// A toggle row whose change is being saved: it keeps focus and refuses a
+		/// second flip (decisions § 3429).
+		busy?: boolean;
 		/// A toggle row's state; bindable.
 		checked?: boolean;
 		/// A toggle row's change, after `checked` has been updated.
@@ -99,7 +103,7 @@
 {/snippet}
 
 {#if kind === 'toggle'}
-	<div {id} class="list-row lr-toggle {extra}" class:lr-disabled={disabled} data-testid={rowTestid}>
+	<div {id} class="list-row lr-toggle {extra}" class:lr-disabled={disabled || busy} data-testid={rowTestid}>
 		<label class="lr-hit" for={inputId}>
 			{@render texts()}
 		</label>
@@ -112,7 +116,9 @@
 			aria-labelledby={titleId}
 			aria-describedby={described}
 			{disabled}
+			aria-disabled={busy}
 			{checked}
+			onclick={(e) => { if (busy) e.preventDefault(); }}
 			onchange={(e) => {
 				checked = e.currentTarget.checked;
 				onchange?.(checked);
@@ -285,7 +291,8 @@
 		outline: 2px solid var(--color-primary);
 		outline-offset: 2px;
 	}
-	.list-row .lr-switch:disabled {
+	.list-row .lr-switch:disabled,
+	.list-row .lr-switch[aria-disabled='true'] {
 		cursor: not-allowed;
 		opacity: 0.55;
 	}

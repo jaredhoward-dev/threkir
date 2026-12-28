@@ -1,12 +1,13 @@
 import 'package:core_models/core_models.dart' show EventRow;
 import 'package:flutter/material.dart';
-import 'package:ui_kit/ui_kit.dart' show FieldColumn;
+import 'package:ui_kit/ui_kit.dart' show FieldColumn, wrappingChoiceChip;
 
 import '../event_park_course_picker.dart'
     show isParkCourseNotLiveError, parkCourseIdForSave;
 import '../device_timezone.dart';
 import '../column_limits.dart';
 import '../auth_error.dart';
+import '../backend_timeout.dart';
 import '../event_category.dart';
 import '../event_gym_template.dart';
 import '../event_pricing.dart';
@@ -18,7 +19,9 @@ import '../recurrence.dart'
     show instantForWallInZoneOrLocal, wallTimeInZoneOrLocal;
 import '../social_service.dart';
 import '../typed_decimal.dart';
+import 'char_limit_counter.dart';
 import 'event_park_course_picker.dart';
+import 'error_state.dart';
 import 'full_screen_form.dart';
 import 'gym_routine_picker.dart';
 import 'session_plan_picker.dart';
@@ -108,11 +111,15 @@ class _EventFormState extends State<_EventForm> {
   DateTime? _until;
   String? _sessionPlanId;
   List<({String id, String title})> _sessionPlans = const [];
+  bool _sessionPlansFailed = false;
   // Or one of the club's gym routine templates (decisions § 1869). A class
   // carries one or the other, never both.
   String? _gymRoutineId;
   List<({String id, String title})> _gymRoutines = const [];
+  bool _gymRoutinesFailed = false;
   bool _chargesEnabled = false;
+  bool _payoutRead = false;
+  bool _payoutFailed = false;
   bool _charge = false;
   String _refundPolicy = kDefaultEventRefundPolicy;
   String? _capacityError;
@@ -144,7 +151,11 @@ class _EventFormState extends State<_EventForm> {
     final e = widget.existing;
     if (e != null) _prefill(e);
     _initialSnapshot = _snapshot();
-    if (e == null) _loadOptions();
+    if (e == null) {
+      _loadPayoutCapability();
+      _loadSessionPlans();
+      _loadGymRoutines();
+    }
   }
 
   void _prefill(EventRow e) {
@@ -178,32 +189,55 @@ class _EventFormState extends State<_EventForm> {
         e.timezone);
   }
 
-  /// The host's payout capability, their session plans and the club's gym
-  /// routine templates. Best-effort: a failure leaves the form usable without
-  /// a price, a plan or a routine (L4).
-  Future<void> _loadOptions() async {
+  /// The three option reads run apart, so one that fails leaves the others and
+  /// the form usable (L4).
+  Future<void> _loadPayoutCapability() async {
+    if (_payoutFailed) setState(() => _payoutFailed = false);
     try {
-      final results = await Future.wait([
-        widget.social.fetchPayoutCapability(),
-        widget.social.fetchSessionPlanOptions(),
-        widget.social.fetchClubGymRoutineOptions(widget.clubId),
-      ]);
+      final payout = await widget.social
+          .fetchPayoutCapability()
+          .timeout(kBackendLoadTimeout);
       if (!mounted) return;
-      final payout =
-          results[0] as ({bool chargesEnabled, String? defaultCurrency})?;
-      final plans = results[1] as List<({String id, String title})>;
-      final routines = results[2] as List<({String id, String title})>;
       final wasDirty = isDirty;
       setState(() {
+        _payoutRead = true;
         _chargesEnabled = payout?.chargesEnabled ?? false;
         final seeded = payout?.defaultCurrency;
         if (seeded != null && seeded.isNotEmpty) _currency.text = seeded;
-        _sessionPlans = plans;
-        _gymRoutines = routines;
       });
       if (!wasDirty) _initialSnapshot = _snapshot();
     } catch (e) {
-      debugPrint('event form options load failed: $e');
+      debugPrint('event form payout capability load failed: $e');
+      if (mounted) setState(() => _payoutFailed = true);
+    }
+  }
+
+  Future<void> _loadSessionPlans() async {
+    try {
+      final plans = await widget.social.fetchSessionPlanOptions();
+      if (!mounted) return;
+      setState(() {
+        _sessionPlans = plans;
+        _sessionPlansFailed = false;
+      });
+    } catch (e) {
+      debugPrint('event form session plans load failed: $e');
+      if (mounted) setState(() => _sessionPlansFailed = true);
+    }
+  }
+
+  Future<void> _loadGymRoutines() async {
+    try {
+      final routines =
+          await widget.social.fetchClubGymRoutineOptions(widget.clubId);
+      if (!mounted) return;
+      setState(() {
+        _gymRoutines = routines;
+        _gymRoutinesFailed = false;
+      });
+    } catch (e) {
+      debugPrint('event form gym routines load failed: $e');
+      if (mounted) setState(() => _gymRoutinesFailed = true);
     }
   }
 
@@ -311,6 +345,10 @@ class _EventFormState extends State<_EventForm> {
   }
 
   Future<void> _submit() async {
+    if (refuseTooLong(
+        context, [_discipline, _title, _description, _meetLabel])) {
+      return;
+    }
     if (_busy) return;
     final l10n = AppLocalizations.of(context);
     final title = _title.text.trim();
@@ -569,8 +607,8 @@ class _EventFormState extends State<_EventForm> {
                   ('class', l10n.eventEditorCatClass),
                   ('social', l10n.eventEditorCatSocial),
                 ])
-                  ChoiceChip(
-                    label: Text(option.$2),
+                  wrappingChoiceChip(
+                    label: option.$2,
                     selected: _category == option.$1,
                     onSelected: (_) => _pickCategory(option.$1),
                   ),
@@ -588,13 +626,20 @@ class _EventFormState extends State<_EventForm> {
               if (_category == 'class') ...[
                 TextField(
                   controller: _discipline,
-                  maxLength: 60,
+                  buildCounter: charLimitCounter(_discipline, 60),
                   decoration: InputDecoration(
                     labelText: l10n.eventEditorDiscipline,
                     hintText: l10n.eventEditorDisciplinePlaceholder,
                   ),
                 ),
                 if (!editing) ...[
+                if (_sessionPlansFailed)
+                  AppErrorState.inline(
+                    key: const Key('event-form-session-plan-error'),
+                    message: l10n.eventFormSessionPlansLoadFailed,
+                    onRetry: _loadSessionPlans,
+                  )
+                else
                 SessionPlanPicker(
                   fieldKey: const Key('event-form-session-plan'),
                   value: _sessionPlanId,
@@ -604,6 +649,13 @@ class _EventFormState extends State<_EventForm> {
                     if (v != null) _gymRoutineId = null;
                   }),
                 ),
+                if (_gymRoutinesFailed)
+                  AppErrorState.inline(
+                    key: const Key('event-form-gym-routine-error'),
+                    message: l10n.eventFormGymRoutinesLoadFailed,
+                    onRetry: _loadGymRoutines,
+                  )
+                else
                 GymRoutinePicker(
                   fieldKey: const Key('event-form-gym-routine'),
                   value: _gymRoutineId,
@@ -618,7 +670,7 @@ class _EventFormState extends State<_EventForm> {
               TextField(
                 controller: _title,
                 autofocus: true,
-                maxLength: 120,
+                buildCounter: charLimitCounter(_title, 120),
                 decoration: InputDecoration(
                   labelText: l10n.eventFormTitleLabel,
                   errorText: _titleError,
@@ -641,14 +693,15 @@ class _EventFormState extends State<_EventForm> {
               TextField(
                 controller: _description,
                 maxLines: 3,
-                maxLength: columnLength('events.description'),
+                buildCounter: charLimitCounter(
+                    _description, columnLength('events.description')),
                 decoration: InputDecoration(
                   labelText: l10n.eventFormDescriptionLabel,
                 ),
               ),
               TextField(
                 controller: _meetLabel,
-                maxLength: 120,
+                buildCounter: charLimitCounter(_meetLabel, 120),
                 decoration: InputDecoration(
                   labelText: l10n.eventFormMeetLabel,
                   hintText: l10n.eventFormMeetHint,
@@ -720,8 +773,8 @@ class _EventFormState extends State<_EventForm> {
                   ('biweekly', l10n.eventFormRecurBiweekly),
                   ('monthly', l10n.eventFormRecurMonthly),
                 ])
-                  ChoiceChip(
-                    label: Text(option.$2),
+                  wrappingChoiceChip(
+                    label: option.$2,
                     selected: _recurrence == option.$1,
                     onSelected: (_) =>
                         setState(() => _recurrence = option.$1),
@@ -788,10 +841,20 @@ class _EventFormState extends State<_EventForm> {
                   ? (v) => setState(() => _charge = v)
                   : null,
               title: Text(l10n.eventFormCharge),
-              subtitle: Text(_chargesEnabled
-                  ? l10n.eventFormChargeHint
-                  : l10n.eventFormChargeNeedsPayout),
+              subtitle: _payoutFailed
+                  ? null
+                  : Text(!_payoutRead
+                      ? l10n.commonLoading
+                      : _chargesEnabled
+                          ? l10n.eventFormChargeHint
+                          : l10n.eventFormChargeNeedsPayout),
             ),
+            if (_payoutFailed)
+              AppErrorState.inline(
+                key: const Key('event-form-payout-error'),
+                message: l10n.eventFormPayoutLoadFailed,
+                onRetry: _loadPayoutCapability,
+              ),
             if (_charge && _chargesEnabled) ...[
               FieldColumn(children: [
                 Row(

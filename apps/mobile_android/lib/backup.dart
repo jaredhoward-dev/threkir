@@ -19,7 +19,13 @@ import 'loggable_message.dart';
 import 'local_gym_store.dart';
 import 'local_route_store.dart';
 import 'local_run_store.dart';
-import 'offline_sync_store.dart' show SyncState, SyncStateWire;
+import 'offline_sync_store.dart'
+    show
+        AccountMark,
+        SyncState,
+        SyncStateWire,
+        parseServerTimestamp,
+        storedClockOrEpoch;
 import 'restore_columns.dart';
 import 'restore_warning.dart';
 import 'row_file.dart';
@@ -278,6 +284,10 @@ class BackupService {
 
   static const _format = 'run-app-backup';
 
+  /// Set in the manifest of a backup that holds every gym workout there was
+  /// on the day it was made. No restore acts on it (decisions § 3454).
+  static const _gymCompleteKey = 'gym_history_complete';
+
   /// The manifest `format` of the GPX-only download the export worker builds:
   /// a GPX file per run and no copy to restore.
   static const _gpxDownloadFormat = 'threkir-gpx';
@@ -450,6 +460,9 @@ class BackupService {
       gymSetsOut: gymSets,
       foodLogOut: food,
       incompleteSections: incomplete,
+      gymHistoryComplete: gymStore != null &&
+          !incomplete.contains('gym_workouts') &&
+          !incomplete.contains('gym_sets'),
       fetchTrackBytes: (path) => api.downloadTrackBytes(path),
       concurrency: _kTrackDownloadConcurrency,
       onProgress: onProgress,
@@ -579,6 +592,7 @@ class BackupService {
     List<Map<String, dynamic>> foodLogOut = const [],
     /// Sections the caller already knows it could not read whole.
     List<String> incompleteSections = const [],
+    bool gymHistoryComplete = false,
     int concurrency = _kTrackDownloadConcurrency,
     void Function(BackupProgress)? onProgress,
   }) async {
@@ -748,6 +762,8 @@ class BackupService {
         },
         'complete': incomplete.isEmpty,
         'incomplete': incomplete,
+        // Said only when it is known; a reader takes its absence as unknown.
+        if (gymHistoryComplete) _gymCompleteKey: true,
       });
 
       onProgress?.call(const BackupProgress.stage('writing'));
@@ -939,8 +955,8 @@ class BackupService {
     // here has another id than the run in the file, so without this list the
     // run would come back as a second one. Web stops here too.
     final trashed = (runs ?? const []).isEmpty
-        ? const <String>{}
-        : await apiNonNull.trashedRunIds();
+        ? const <String, cm.DeletedRun>{}
+        : await apiNonNull.trashedRuns();
     String idFor(String original, Set<String> held) =>
         foreign && !held.contains(original)
             ? restoredCopyId(uid, original)
@@ -1007,12 +1023,20 @@ class BackupService {
       String runIdFor(String original) {
         if (owned.runIds.contains(original)) return original;
         final copy = restoredCopyId(uid, original);
-        return foreign || owned.runIds.contains(copy) || trashed.contains(copy)
+        return foreign || owned.runIds.contains(copy) || trashed.containsKey(copy)
             ? copy
             : original;
       }
 
       final restoredAt = DateTime.now().toUtc().toIso8601String();
+      final goneOnStrava = await _goneOnStrava(apiNonNull, [
+        for (final r in runs.whereType<Map>())
+          if (r['id'] case final String id
+              when r['source'] == cm.RunSource.strava.name &&
+                  isRowId(id) &&
+                  !owned.runIds.contains(runIdFor(id)))
+            runIdFor(id),
+      ]);
       for (final entry in runs) {
         onProgress?.call(RestoreProgress.runs(i, runs.length));
         if (entry is! Map) { i++; continue; }
@@ -1030,16 +1054,27 @@ class BackupService {
           continue;
         }
         final newId = runIdFor(origId);
-        if (trashed.contains(newId)) {
+        final holder = owned.runIdByExternalId[r['external_id']];
+        final here = owned.runIds.contains(newId);
+        // First: one still in Recently deleted is erased soon, restored or not.
+        if (!here && goneOnStrava.contains(newId)) {
+          result.runsGoneOnStrava++;
+          i++;
+          continue;
+        }
+        if (trashed.containsKey(newId)) {
           result.runsInTrash++;
           i++;
           continue;
         }
-        final holder = owned.runIdByExternalId[r['external_id']];
-        final here = owned.runIds.contains(newId);
         if ((holder != null && holder != newId) ||
             (!here && _heldFromAnotherSource(r, held))) {
           result.runsAlreadyHere++;
+          i++;
+          continue;
+        }
+        if (!here && _isDeleted(r, trashed.values)) {
+          result.runsInTrash++;
           i++;
           continue;
         }
@@ -1220,7 +1255,11 @@ class BackupService {
     }
 
     await _restoreLogsOnline(apiNonNull, uid, gym, food,
-        consented: consented, owned: owned, idFor: idFor, result: result);
+        consented: consented,
+        owned: owned,
+        idFor: idFor,
+        gymStore: gymStore,
+        result: result);
 
     onProgress?.call(const RestoreProgress.done());
     noteIncompleteArchive(manifest, result);
@@ -1230,13 +1269,43 @@ class BackupService {
     }
   }
 
+  /// Which of [ids] the account lost because Strava deleted the activity. The
+  /// database skips such a run whether or not this is known, so a failed read
+  /// costs only the reason given.
+  static Future<Set<String>> _goneOnStrava(
+      ApiClient api, List<String> ids) async {
+    if (ids.isEmpty) return const {};
+    try {
+      return await api.goneOnStravaRunIds(ids);
+    } catch (e) {
+      debugPrint('[restore] runs deleted on Strava not read: '
+          '${loggableMessage('$e')}');
+      return const {};
+    }
+  }
+
+  static bool _isDeleted(
+      Map<String, dynamic> archived, Iterable<cm.DeletedRun> deleted) {
+    final startedAt = cm.parseIsoStrictValue(archived['started_at']);
+    final metres = archived['distance_m'];
+    final lasted = archived['duration_s'];
+    return startedAt != null &&
+        deleted.any((d) => cm.isDeletedEffort((
+              startedAt: startedAt,
+              distanceMetres: metres is num ? metres.toDouble() : 0,
+              duration: Duration(seconds: lasted is num ? lasted.toInt() : 0),
+            ), d));
+  }
+
   static bool _heldFromAnotherSource(
       Map<String, dynamic> archived, KnownEfforts held) {
     final startedAt = cm.parseIsoStrictValue(archived['started_at']);
     final metres = archived['distance_m'];
+    final lasted = archived['duration_s'];
     return startedAt != null &&
         metres is num &&
-        held.contains(startedAt, metres.toDouble());
+        held.contains(startedAt, metres.toDouble(),
+            duration: Duration(seconds: lasted is num ? lasted.toInt() : 0));
   }
 
   /// One warning per section naming every column the archive carried that
@@ -1314,17 +1383,14 @@ class BackupService {
   }
 
   /// The archive's gym workouts in the shape [LocalGymStore] keeps,
-  /// `{row, sets, …}`. The server's layout, which every writer uses now, has
-  /// the workouts and their sets in two files of plain rows; phone backups
-  /// made before that held the store's own records.
+  /// `{row, sets, …}`. Phone and web backups have the workouts and their sets
+  /// in two files of plain rows, the export worker's has each workout's sets
+  /// inside it, and older phone backups held the store's own records.
   @visibleForTesting
   static List<Map<String, dynamic>> archivedGymWorkouts(Archive archive) {
     final setsOf = <Object?, List<Map<String, dynamic>>>{};
     for (final set in _rowsOf(archive, 'gym_sets.json')) {
       (setsOf[set['workout_id']] ??= []).add(set);
-    }
-    for (final sets in setsOf.values) {
-      sets.sort((a, b) => _index(a).compareTo(_index(b)));
     }
     return [
       for (final entry in _rowsOf(archive, 'gym_workouts.json'))
@@ -1332,8 +1398,14 @@ class BackupService {
           entry
         else
           {
-            'row': entry,
-            'sets': setsOf[entry['id']] ?? const <Map<String, dynamic>>[],
+            'row': {...entry}..remove('sets'),
+            'sets': [
+              if (entry['sets'] case final List nested)
+                for (final s in nested.whereType<Map>())
+                  Map<String, dynamic>.from(s)
+              else
+                ...?setsOf[entry['id']],
+            ]..sort((a, b) => _index(a).compareTo(_index(b))),
             'last_modified_at': entry['last_modified_at'],
           },
     ];
@@ -1360,8 +1432,55 @@ class BackupService {
     ];
   }
 
+  /// Give a workout the account holds with no sets those of the backup, when
+  /// nothing has changed it since the backup was made (decisions § 3464). One
+  /// with a change on this phone the account has not taken is left alone.
+  static Future<bool> _fillHeldGymSets(
+    ApiClient api,
+    String uid,
+    String id,
+    Map<String, dynamic> record, {
+    required OwnedRows owned,
+    required LocalGymStore? gymStore,
+  }) async {
+    final mark = gymStore?.accountMark();
+    final version = owned.gymVersionsWithoutSets[id];
+    final held = parseServerTimestamp(version);
+    final archived = parseServerTimestamp(record['last_modified_at']);
+    final sets = wholeArchivedGymSets(record);
+    if (version == null ||
+        sets == null ||
+        held == null ||
+        archived == null ||
+        !held.isAtSameMomentAs(archived) ||
+        (gymStore?.hasUnsentChange(id) ?? false)) {
+      return false;
+    }
+    final answer = await fillGymSets(api, id, version: version, sets: sets);
+    if (answer.status != GymWorkoutSaveStatus.saved) return false;
+    if (mark != null && gymStore?.byId(id) != null && api.userId == uid) {
+      final now = answer.copy!;
+      try {
+        await gymStore!.installRestored(
+          StoredGymWorkout(
+            row: now.row,
+            sets: now.sets,
+            syncState: SyncState.synced,
+            lastModifiedAt: storedClockOrEpoch(now.version),
+          ),
+          mark: mark,
+        );
+      } catch (e) {
+        debugPrint('[restore] gym sets not stored here: '
+            '${loggableMessage('$e')}');
+      }
+    }
+    return true;
+  }
+
   /// Gym workouts and the food log, straight to the account. Only what it does
-  /// not hold: a workout edited since the backup stays as it is now. The food
+  /// not hold: a workout edited since the backup stays as it is now, and one
+  /// an earlier restore left without its sets gets them. The food
   /// log is health data and is left out without consent, as the database would
   /// refuse it.
   Future<void> _restoreLogsOnline(
@@ -1372,6 +1491,7 @@ class BackupService {
     required bool consented,
     required OwnedRows owned,
     required String Function(String original, Set<String> held) idFor,
+    required LocalGymStore? gymStore,
     required RestoreResult result,
   }) async {
     final dropped = {'gym': <String>{}, 'food': <String>{}};
@@ -1392,8 +1512,14 @@ class BackupService {
         continue;
       }
       final id = idFor(origId, owned.gymWorkoutIds);
-      if (owned.gymWorkoutIds.contains(id)) continue;
       try {
+        if (owned.gymWorkoutIds.contains(id)) {
+          if (await _fillHeldGymSets(api, uid, id, record,
+              owned: owned, gymStore: gymStore)) {
+            result.gymWorkoutsImported++;
+          }
+          continue;
+        }
         await api.upsertGymWorkoutRowRaw(known(
             {...row, 'id': id, 'user_id': uid},
             kGymWorkoutRestoreColumns,
@@ -1416,6 +1542,13 @@ class BackupService {
         result.warn(RestoreWarning(RestoreWarningKind.gym,
             itemId: origId, error: e));
       }
+    }
+
+    // Those a restore made before signing in left here, not sent yet.
+    try {
+      await gymStore?.fillRestoredSets(gym);
+    } catch (e) {
+      result.warn(RestoreWarning(RestoreWarningKind.gym, error: e));
     }
 
     final foodRows = <Map<String, dynamic>>[];
@@ -1475,31 +1608,38 @@ class BackupService {
   Future<void> _restoreGymFood(
     Archive archive,
     LocalGymStore? gymStore,
+    AccountMark? gymMark,
     LocalFoodStore? foodStore,
+    AccountMark? foodMark,
     RestoreResult result,
     bool generateNewIds,
   ) async {
-    if (gymStore != null) {
+    if (gymStore != null && gymMark != null) {
       final gym = _withUsableIds(archivedGymWorkouts(archive),
           RestoreWarningKind.gymUnusableId, result);
       if (gym.isNotEmpty) {
         try {
           result.gymWorkoutsImported += await gymStore.restoreFromBackup(
             gym,
+            mark: gymMark,
             generateNewIds: generateNewIds,
           );
+          if (!generateNewIds) {
+            result.gymWorkoutsImported += await gymStore.fillRestoredSets(gym);
+          }
         } catch (e) {
           result.warn(RestoreWarning(RestoreWarningKind.gym, error: e));
         }
       }
     }
-    if (foodStore != null) {
+    if (foodStore != null && foodMark != null) {
       final food = _withUsableIds(archivedFoodLog(archive),
           RestoreWarningKind.foodUnusableId, result);
       if (food.isNotEmpty) {
         try {
           result.foodLogImported += await foodStore.restoreFromBackup(
             food,
+            mark: foodMark,
             generateNewIds: generateNewIds,
           );
         } catch (e) {
@@ -1528,6 +1668,8 @@ class BackupService {
     required bool generateNewIds,
     required void Function(RestoreProgress)? onProgress,
   }) async {
+    final gymMark = gymStore?.accountMark();
+    final foodMark = foodStore?.accountMark();
     final result = RestoreResult();
     result.warn(const RestoreWarning(RestoreWarningKind.offline));
 
@@ -1538,7 +1680,11 @@ class BackupService {
         var i = 0;
         final held = KnownEfforts([
           for (final s in runStore.summaryRuns)
-            (startedAt: s.startedAt, distanceMetres: s.distanceMetres),
+            (
+              startedAt: s.startedAt,
+              distanceMetres: s.distanceMetres,
+              duration: s.duration,
+            ),
         ]);
         final restoredAt = DateTime.now().toUtc().toIso8601String();
         for (final entry in runs) {
@@ -1699,7 +1845,8 @@ class BackupService {
       }
     }
 
-    await _restoreGymFood(archive, gymStore, foodStore, result, generateNewIds);
+    await _restoreGymFood(archive, gymStore, gymMark, foodStore, foodMark,
+        result, generateNewIds);
 
     onProgress?.call(const RestoreProgress.done());
     return result;
@@ -1850,6 +1997,10 @@ class RestoreResult {
   /// Runs left out because the runner deleted them and can still restore them
   /// from Recently deleted.
   int runsInTrash = 0;
+
+  /// Runs left out because their activity was deleted on Strava. Nothing here
+  /// brings them back.
+  int runsGoneOnStrava = 0;
 
   /// The archive came from another account, so its rows got new ids.
   bool copied = false;

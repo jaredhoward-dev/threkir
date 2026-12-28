@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import '../l10n/gen/app_localizations.dart';
+import 'char_limit_counter.dart';
 
 /// "Flag this time" on a park course board entry (issue #1455, decisions
 /// § 2634). `flag_segment_effort` holds every rule; these decide whether a
@@ -139,7 +140,7 @@ class _BoardFlagDialogState extends State<BoardFlagDialog> {
             TextField(
               key: const Key('board-flag-note'),
               controller: _noteCtl,
-              maxLength: kFlagNoteMax,
+              buildCounter: charLimitCounter(_noteCtl, kFlagNoteMax),
               minLines: 2,
               maxLines: 4,
               decoration: InputDecoration(

@@ -7,6 +7,7 @@ import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/widgets/plan_change_requests.dart';
@@ -38,12 +39,39 @@ PlanChangeRequestRow _request({
       decidedAt: status == 'pending' ? null : DateTime.utc(2027, 11, 15, 9),
     );
 
+const _goalRace = {
+  'operation': {'op': 'set_goal_time', 'goal_time_s': 2700},
+  'changes': <Object?>[],
+  'goal': {
+    'distance_m': 10000,
+    'recent_5k': false,
+    'before': {'goal_time_seconds': 3000},
+    'after': {'goal_time_seconds': 2700},
+  },
+  'fingerprint': 'x',
+};
+
+PlanChangeRequestRow _raceRequest(Object race) => PlanChangeRequestRow(
+      id: 'req-1',
+      planId: 'plan-1',
+      athleteId: _athlete,
+      coachId: _coach,
+      status: 'pending',
+      includeFollowing: false,
+      workouts: const <Object?>[],
+      weeks: const <Object?>[],
+      editedByCoach: false,
+      createdAt: DateTime.utc(2027, 11, 15),
+      race: race,
+    );
+
 class _FakeApi extends ApiClient {
   _FakeApi(this.viewer, this.requests);
 
   final String viewer;
   List<PlanChangeRequestRow> requests;
   Object? loadError;
+  Object? decideError;
   int loads = 0;
   final List<Map<String, Object?>> decisions = [];
   final List<String> withdrawn = [];
@@ -95,7 +123,10 @@ class _FakeApi extends ApiClient {
     List<String>? workoutIds,
     List<String>? weekIds,
     String? note,
+    bool race = false,
   }) async {
+    final e = decideError;
+    if (e != null) throw e;
     decisions.add({
       'id': requestId,
       'approve': approve,
@@ -103,6 +134,7 @@ class _FakeApi extends ApiClient {
       'workouts': workoutIds,
       'weeks': weekIds,
       'note': note,
+      if (race) 'race': true,
     });
     requests = [_request(status: approve ? 'approved' : 'declined', note: note)];
   }
@@ -226,6 +258,40 @@ void main() {
     await tester.tap(find.byKey(const Key('plan-change-apply-myself')));
     await pumpUntil(tester, () => find.text('Applied by the athlete without the coach').evaluate().isNotEmpty, describe: 'the card to settle');
     expect(api.appliedMyself, ['req-1@2027-11-15']);
+    await _settleBanner(tester);
+  });
+
+  testWidgets('a goal time change is said in words, and approved as one', (tester) async {
+    final api = _FakeApi(_coach, [_raceRequest(_goalRace)]);
+    await _pump(tester, api);
+
+    expect(find.textContaining('45:00'), findsOneWidget);
+    expect(find.byType(Checkbox), findsNothing);
+    await tester.tap(find.byKey(const Key('plan-change-approve')));
+    await pumpUntil(tester, () => api.decisions.isNotEmpty, describe: 'the approval');
+    expect(api.decisions.single['approve'], true);
+    expect(api.decisions.single['race'], true);
+    expect(api.decisions.single['workouts'], isNull);
+    await _settleBanner(tester);
+  });
+
+  testWidgets('a race change this version cannot read is said, and not to be approved', (tester) async {
+    final api = _FakeApi(_coach, [_raceRequest(const {'operation': <String, dynamic>{}})]);
+    await _pump(tester, api);
+
+    expect(find.text('Some of these changes can no longer be shown.'), findsOneWidget);
+    expect(tester.widget<FilledButton>(find.byKey(const Key('plan-change-approve'))).onPressed, isNull);
+    expect(tester.widget<OutlinedButton>(find.byKey(const Key('plan-change-decline'))).onPressed, isNotNull);
+  });
+
+  testWidgets('a plan that changed since says why the approval was refused', (tester) async {
+    final api = _FakeApi(_coach, [_raceRequest(_goalRace)])
+      ..decideError = const PostgrestException(message: 'changed', code: '55000');
+    await _pump(tester, api);
+
+    await tester.tap(find.byKey(const Key('plan-change-approve')));
+    await pumpUntil(tester, () => find.textContaining('The plan has changed since this was sent').evaluate().isNotEmpty, describe: 'the reason');
+    expect(api.decisions, isEmpty);
     await _settleBanner(tester);
   });
 

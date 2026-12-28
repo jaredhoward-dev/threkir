@@ -28,6 +28,7 @@ import '../session_step_label.dart';
 import '../session_steps.dart';
 import '../widgets/confirm_destructive.dart';
 import '../widgets/error_state.dart';
+import '../widgets/held_key_guard.dart';
 import '../widgets/official_badge.dart';
 import '../widgets/pinned_action_bar.dart';
 import '../widgets/session_checkin_picker.dart';
@@ -104,16 +105,26 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
   String? _checkinLabel;
   SessionCheckin? _checkin;
   String? _workoutId;
+  late final AccountMark? _mark;
   bool _isOwner = false;
   bool _visibilityBusy = false;
   String _planVersion = '';
   SessionResumeRecord? _offerRecord;
+
+  /// Whose [_offerRecord] is.
+  String? _offerFor;
+
+  /// Who began the session running now. Its record, check-in score included,
+  /// is filed for nobody else, and for nobody while they are signed out: a
+  /// sign-out takes the record away (decisions § 3476).
+  String? _account;
   ResumePlan? _offerPlan;
   bool _savingPartial = false;
 
   @override
   void initState() {
     super.initState();
+    _mark = widget.gymStore?.accountMark();
     _title = widget.titleHint;
     _load();
   }
@@ -221,16 +232,28 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
     }
     setState(() {
       _offerRecord = record;
+      _offerFor = uid;
       _offerPlan = plan;
     });
+  }
+
+  /// Whether the offer on screen is the signed-in account's. One left from
+  /// before a sign-out is taken down.
+  bool _offerStands() {
+    if (widget.api.userId == _offerFor) return true;
+    setState(() {
+      _offerRecord = null;
+      _offerPlan = null;
+    });
+    return false;
   }
 
   static bool _canSavePartial(SessionResumeRecord record) =>
       hasCompletedMovement([for (final r in record.results) r.toStepResult()]);
 
   void _saveProgress(RunnerProgress progress) {
-    final uid = widget.api.userId;
-    if (uid == null) return;
+    final uid = _account;
+    if (uid == null || widget.api.userId != uid) return;
     unawaited(widget.resumeStore.save(
       uid,
       SessionResumeRecord(
@@ -254,7 +277,7 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
   }
 
   Future<void> _forgetRun() async {
-    final uid = widget.api.userId;
+    final uid = _account;
     if (uid != null) await widget.resumeStore.clear(uid);
   }
 
@@ -262,7 +285,7 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
   // this plan's: a cancel before the first save must not wipe another plan's
   // unfinished session.
   Future<void> _forgetThisPlanRun() async {
-    final uid = widget.api.userId;
+    final uid = _account;
     if (uid == null) return;
     final record = await widget.resumeStore.load(uid);
     if (record != null && record.planId == widget.planId) {
@@ -289,6 +312,7 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
 
   Future<void> _play({RunnerResume? resumeFrom}) async {
     if (widget.gymStore == null) return;
+    _account = resumeFrom == null ? widget.api.userId : _offerFor;
     final l10n = AppLocalizations.of(context);
     setState(() {
       _offerRecord = null;
@@ -361,7 +385,7 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
   void _resumeRun() {
     final record = _offerRecord;
     final plan = _offerPlan;
-    if (record == null || plan is! ResumeAt) return;
+    if (record == null || plan is! ResumeAt || !_offerStands()) return;
     unawaited(_start.openOnce(() {
       _checkin = _recordedCheckin(record);
       _workoutId = record.workoutId ?? OfflineSyncStore.newUuid();
@@ -383,6 +407,8 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
   Future<void> _logPartial() async {
     final record = _offerRecord;
     if (record == null || _savingPartial || widget.gymStore == null) return;
+    if (!_offerStands()) return;
+    _account = _offerFor;
     final l10n = AppLocalizations.of(context);
     final finishing = _offerPlan is ResumeFinish;
     _checkin = _recordedCheckin(record);
@@ -418,8 +444,8 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
   void _discardRun() {
     final record = _offerRecord;
     final plan = _offerPlan;
-    final uid = widget.api.userId;
-    if (record == null || uid == null) return;
+    final uid = _offerFor;
+    if (record == null || uid == null || !_offerStands()) return;
     final l10n = AppLocalizations.of(context);
     setState(() {
       _offerRecord = null;
@@ -478,6 +504,7 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
         : draft.sets;
     try {
       await widget.gymStore!.createLocal(
+        mark: _mark!,
         id: _workoutId,
         title: draft.title,
         startedAt:
@@ -981,6 +1008,7 @@ class _SessionRunnerPage extends StatefulWidget {
 
 class _SessionRunnerPageState extends State<_SessionRunnerPage>
     with WidgetsBindingObserver {
+  final FocusNode _mainFocus = FocusNode(debugLabel: 'session main button');
   final ValueNotifier<SessionBandState> _band =
       ValueNotifier(const SessionBandState(
     step: null,
@@ -1120,6 +1148,7 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage>
     _timer?.cancel();
     _saveTimer?.cancel();
     _band.dispose();
+    _mainFocus.dispose();
     try {
       WakelockPlus.disable();
     } catch (e) {
@@ -1579,6 +1608,7 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage>
       state: state,
       demonstration: widget.demonstration,
       onPause: () => _tap(PacingTap.pause),
+      mainFocus: _mainFocus,
       header: compact
           ? [
               PageHeading(title, style: Theme.of(context).textTheme.titleMedium),
@@ -1629,6 +1659,7 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage>
       bottomBar: _PlayerControls(
         state: state,
         stacked: compact,
+        mainFocus: _mainFocus,
         onStart: () => _tap(PacingTap.start),
         onDone: () => _tap(PacingTap.done),
         onSkip: () => _tap(PacingTap.skip),
@@ -1715,6 +1746,7 @@ class _SessionExecutionBand extends StatelessWidget {
     required this.state,
     required this.demonstration,
     required this.onPause,
+    required this.mainFocus,
     this.header = const [],
     this.footer = const [],
   });
@@ -1723,6 +1755,7 @@ class _SessionExecutionBand extends StatelessWidget {
   final SessionBandState state;
   final SessionDemonstration? demonstration;
   final VoidCallback onPause;
+  final FocusNode mainFocus;
 
   /// What scrolls with the step on a small screen or at a large text size.
   final List<Widget> header;
@@ -1936,11 +1969,16 @@ class _SessionExecutionBand extends StatelessWidget {
               if (state.canPause) ...[
                 const SizedBox(height: AppSpace.md),
                 Center(
-                  child: OutlinedButton(
-                    onPressed: onPause,
-                    child: Text(state.phase == PacingPhase.paused
-                        ? l10n.sessionRunResume
-                        : l10n.sessionRunPause),
+                  child: _HandsFocus(
+                    to: mainFocus,
+                    child: HeldKeyGuard(
+                      child: OutlinedButton(
+                        onPressed: onPause,
+                        child: Text(state.phase == PacingPhase.paused
+                            ? l10n.sessionRunResume
+                            : l10n.sessionRunPause),
+                      ),
+                    ),
                   ),
                 ),
               ],
@@ -2055,11 +2093,53 @@ class _NextCard extends StatelessWidget {
   }
 }
 
+/// Gives keyboard focus to [to] when [child] goes away while it holds it, so a
+/// step that takes Skip or Pause off the screen never leaves a keyboard or
+/// switch user with nothing focused.
+class _HandsFocus extends StatefulWidget {
+  const _HandsFocus({required this.to, required this.child});
+
+  final FocusNode to;
+  final Widget child;
+
+  @override
+  State<_HandsFocus> createState() => _HandsFocusState();
+}
+
+class _HandsFocusState extends State<_HandsFocus> {
+  final FocusNode _node = FocusNode(
+      debugLabel: 'hands focus on',
+      canRequestFocus: false,
+      skipTraversal: true);
+
+  @override
+  void deactivate() {
+    if (_node.hasFocus) {
+      final to = widget.to;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (to.context?.mounted ?? false) to.requestFocus();
+      });
+    }
+    super.deactivate();
+  }
+
+  @override
+  void dispose() {
+    _node.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      Focus(focusNode: _node, includeSemantics: false, child: widget.child);
+}
+
 /// The one filled button and Skip, where a thumb reaches them.
 class _PlayerControls extends StatelessWidget {
   const _PlayerControls({
     required this.state,
     required this.stacked,
+    required this.mainFocus,
     required this.onStart,
     required this.onDone,
     required this.onSkip,
@@ -2069,6 +2149,7 @@ class _PlayerControls extends StatelessWidget {
 
   /// One under the other, without the Next card, where a row does not fit.
   final bool stacked;
+  final FocusNode mainFocus;
   final VoidCallback onStart;
   final VoidCallback onDone;
   final VoidCallback onSkip;
@@ -2080,8 +2161,10 @@ class _PlayerControls extends StatelessWidget {
     final rest = state.step?.kind == SessionItemKind.rest;
     // Start is the one filled button while the step waits; a Done before it
     // has run would only record a skip.
-    final primary = FilledButton(
+    final primary = HeldKeyGuard(
+        child: FilledButton(
       key: Key(waiting ? 'session-start-step' : 'session-done'),
+      focusNode: mainFocus,
       onPressed: waiting ? onStart : onDone,
       style: FilledButton.styleFrom(minimumSize: const Size(0, 58)),
       child: Text(
@@ -2094,16 +2177,21 @@ class _PlayerControls extends StatelessWidget {
                     : l10n.sessionRunDone,
         textAlign: TextAlign.center,
       ),
-    );
+    ));
     // Ending a rest and skipping it are the same thing.
     final skip = rest
         ? null
-        : OutlinedButton(
-            key: const Key('session-skip'),
-            onPressed: onSkip,
-            style: OutlinedButton.styleFrom(
-                minimumSize: Size(0, stacked ? 48 : 58)),
-            child: Text(l10n.sessionRunSkip),
+        : _HandsFocus(
+            to: mainFocus,
+            child: HeldKeyGuard(
+              child: OutlinedButton(
+                key: const Key('session-skip'),
+                onPressed: onSkip,
+                style: OutlinedButton.styleFrom(
+                    minimumSize: Size(0, stacked ? 48 : 58)),
+                child: Text(l10n.sessionRunSkip),
+              ),
+            ),
           );
     return SafeArea(
       top: false,

@@ -188,10 +188,9 @@ class _SocialScreenState extends State<SocialScreen>
               tooltip: l10n.messagesTitle,
               onPressed: () => _openMessages(api),
               icon: ExcludeSemantics(
-                child: Badge.count(
+                child: CountedIcon(
+                  icon: Icons.chat_bubble_outline,
                   count: unread,
-                  isLabelVisible: unread > 0,
-                  child: const Icon(Icons.chat_bubble_outline),
                 ),
               ),
             ),

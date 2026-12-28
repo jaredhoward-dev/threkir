@@ -1,7 +1,7 @@
 /// Cancel a paid in-person event registration, from either side
 /// (club_events.md slices P2 + M8).
 ///
-/// Two scopes, chosen by the body's `scope` field:
+/// Four scopes, chosen by the body's `scope` field:
 ///
 /// `self` (default) — the BUYER cancels their own order for an instance on the
 /// event-detail page.
@@ -19,6 +19,11 @@
 /// RSVP is called off by name (so each is told, through `notify_event_cancel`),
 /// and every one of their orders is refunded exactly as an occurrence cancel
 /// refunds (decisions § 1868).
+/// `refund` — an ORGANISER's Refund now: refunds what is owed for a date that is
+/// called off or that an edit took off the event, and never changes the date. One
+/// that is still on answers 409 `date_still_on` (refund_scope.ts, § 3467).
+/// The three organiser scopes also refund what buyers who erased their account
+/// had paid (retained.ts, § 3477).
 ///
 /// Either way this EF only INITIATES. The stripe-events-webhook — still the
 /// SOLE, idempotent, service-role-only writer of event_orders.status —
@@ -38,7 +43,9 @@
 ///     can show "refund in progress" during the async gap.
 ///   charged order, buyer cancel, NOT refund-eligible (inside the no-refund
 ///     window) -> 409 policy_no_refund; the buyer keeps the seat (we never
-///     free a seat without refunding the money).
+///     free a seat without refunding the money). The policy is the one kept on
+///     the order when it was sold (decisions § 3504). An order with none is
+///     409 refund_policy_unknown, and the host decides.
 ///
 /// Every refund, from both scopes, goes through `refundOrder` over the one REST
 /// transport (refund.ts, which the webhook and the reconciliation sweep share,
@@ -52,7 +59,7 @@
 ///     it holds any order, so a paid class is never called off with nobody
 ///     able to refund it,
 ///   - self: the caller owns a cancelable order for (event, instance);
-///     occurrence: the caller organises the event's club.
+///     occurrence, series, refund: the caller organises the event's club.
 ///
 /// Mirrors events-checkout's auth + rate-limit shape. SAQ A — no card data.
 /// TEST MODE ONLY in P1/P2: STRIPE_SECRET_KEY must be an sk_test_ key.
@@ -64,21 +71,18 @@ import Stripe, {
 import { createClient } from 'npm:@supabase/supabase-js@2.120.1';
 import type { Database, DbClient } from '../_shared/database.ts';
 import { readJsonWithLimit } from '../_shared/body_limit.ts';
-import { selectEffectivePricing } from '../_shared/event_instance.ts';
 import { isValidTimestamptz, isValidUuid } from '../_shared/input_validation.ts';
 import { checkRateLimit } from '../_shared/rate_limit.ts';
 import { withSentry } from '../_shared/sentry.ts';
 import { withCors } from '../_shared/cors.ts';
 import {
   buildRefundParams,
-  cancelAction,
   hostCancelAction,
   normalizeCancelReason,
   OCCURRENCE_CANCEL_STATUSES,
   type OrderRefundResult,
   parseCancelScope,
-  resolveRefundEligibility,
-  type RefundPolicy,
+  selfCancelAction,
   SERIES_CANCEL_RSVP_STATUSES,
   seriesCancelCutoff,
   seriesCancelInstances,
@@ -86,6 +90,8 @@ import {
   summarizeOccurrenceRefunds,
 } from './lib.ts';
 import { refundOrder, stripeRestRefunds } from './refund.ts';
+import { refundDate } from './refund_scope.ts';
+import { readRetainedPayments, refundRetainedPayment, type RetainedPayment } from './retained.ts';
 import { publishableKey, secretKey } from '../_shared/api_keys.ts';
 import { ownEnvironments } from '../_shared/stripe_environment.ts';
 import { refuseConnectorTokens } from '../_shared/connector_token.ts';
@@ -193,6 +199,21 @@ Deno.serve(withCors(refuseConnectorTokens(withSentry('events-cancel', async (req
     });
   }
 
+  if (scope === 'refund') {
+    return await refundDate({
+      userClient,
+      service,
+      eventId,
+      instanceStart,
+      stripe: stripeSecretKey
+        ? {
+          refunds: stripeRestRefunds(stripeSecretKey, ENVIRONMENTS),
+          release: (sessionId) => expireReservation(newStripe(stripeSecretKey), sessionId),
+        }
+        : null,
+    });
+  }
+
   if (scope === 'occurrence') {
     return await cancelOccurrence({
       userClient,
@@ -210,7 +231,7 @@ Deno.serve(withCors(refuseConnectorTokens(withSentry('events-cancel', async (req
   // pin buyer_user_id explicitly so the lookup is unambiguous.
   const { data: order, error: orderErr } = await service
     .from('event_orders')
-    .select('id, status, stripe_checkout_session_id, stripe_payment_intent_id, refund_initiated_at')
+    .select('id, status, refund_policy, stripe_checkout_session_id, stripe_payment_intent_id, refund_initiated_at')
     .eq('event_id', eventId)
     .eq('instance_start', instanceStart)
     .eq('buyer_user_id', user.id)
@@ -229,23 +250,7 @@ Deno.serve(withCors(refuseConnectorTokens(withSentry('events-cancel', async (req
     return Response.json({ error: 'no_cancelable_order' }, { status: 404 });
   }
 
-  // Pricing for the refund policy. Per-instance override wins, else the
-  // series default (instance_start is null). Read as the user (RLS lets the
-  // buyer read pricing with the event).
-  const { data: pricingRows, error: pricingErr } = await userClient
-    .from('event_pricing')
-    .select('instance_start, refund_policy')
-    .eq('event_id', eventId);
-  if (pricingErr) {
-    console.error('pricing read failed (code):', pricingErr?.code ?? 'unknown');
-    return Response.json({ error: 'cancel_failed' }, { status: 500 });
-  }
-  const rows = (pricingRows ?? []) as Array<{ instance_start: string | null; refund_policy: string }>;
-  const pricing = selectEffectivePricing(rows, instanceStart);
-  const refundPolicy = (pricing?.refund_policy ?? 'no_refund') as RefundPolicy;
-
-  const eligibility = resolveRefundEligibility(refundPolicy, Date.now(), instanceStart);
-  const action = cancelAction(order.status as string, eligibility.eligible);
+  const action = selfCancelAction(order, Date.now(), instanceStart);
 
   const stripe = newStripe(stripeSecretKey!);
 
@@ -256,6 +261,10 @@ Deno.serve(withCors(refuseConnectorTokens(withSentry('events-cancel', async (req
 
   if (action === 'policy_no_refund') {
     return Response.json({ error: 'policy_no_refund' }, { status: 409 });
+  }
+
+  if (action === 'policy_unknown') {
+    return Response.json({ error: 'refund_policy_unknown' }, { status: 409 });
   }
 
   if (action === 'noop') {
@@ -302,13 +311,14 @@ async function cancelOccurrence(args: {
   }
 
   let planned = await planOccurrenceOrders(service, eventId, instanceStart);
-  if (planned === null) {
+  let retained = await readRetainedPayments(service, eventId, { on: instanceStart });
+  if (planned === null || retained === null) {
     return Response.json({ error: 'cancel_failed' }, { status: 500 });
   }
 
   // Fail closed before anything changes: an occurrence holding money is not
   // called off unless the refunds can be issued in the same breath.
-  if (planned.length > 0 && !stripeSecretKey) {
+  if (planned.length + retained.length > 0 && !stripeSecretKey) {
     return Response.json({ error: 'stripe_not_configured' }, { status: 503 });
   }
 
@@ -341,9 +351,10 @@ async function cancelOccurrence(args: {
   // leaves the first plan, and the refund sweep has the rest.
   if (stripeSecretKey) {
     planned = await planOccurrenceOrders(service, eventId, instanceStart) ?? planned;
+    retained = await readRetainedPayments(service, eventId, { on: instanceStart }) ?? retained;
   }
 
-  const results = await settleOrders(planned, service, stripeSecretKey);
+  const results = await settleOrders(planned, retained, service, stripeSecretKey);
 
   // 200 even when a refund failed: the occurrence IS cancelled, and the body
   // says exactly which orders still hold money. `outcome: 'incomplete'` is the
@@ -394,11 +405,12 @@ type CancelableOrder = {
 /// has already refused to start without a key when anything is planned.
 async function settleOrders(
   planned: ReadonlyArray<PlannedOrder>,
+  retained: ReadonlyArray<RetainedPayment>,
   service: DbClient,
   stripeSecretKey: string | null,
 ): Promise<OrderRefundResult[]> {
   const results: OrderRefundResult[] = [];
-  if (planned.length === 0) return results;
+  if (planned.length + retained.length === 0) return results;
   const stripe = newStripe(stripeSecretKey!);
   const refunds = stripeRestRefunds(stripeSecretKey!, ENVIRONMENTS);
   for (const { order, action } of planned) {
@@ -408,6 +420,9 @@ async function settleOrders(
       continue;
     }
     results.push(await refundOrder(refunds, service, order));
+  }
+  for (const payment of retained) {
+    results.push(await refundRetainedPayment(refunds, service, payment));
   }
   return results;
 }
@@ -464,12 +479,17 @@ async function cancelSeries(args: {
       .in('status', [...OCCURRENCE_CANCEL_STATUSES])
       .order('created_at', { ascending: true });
 
-  const first = await readOrders();
-  if (first.error) {
+  const readRetained = () => readRetainedPayments(service, eventId, { from: cutoff });
+
+  const [first, firstRetained] = await Promise.all([readOrders(), readRetained()]);
+  if (first.error || firstRetained === null) {
     console.error('series orders read failed (code):', first.error?.code ?? 'unknown');
     return Response.json({ error: 'cancel_failed' }, { status: 500 });
   }
-  if (!stripeSecretKey && (first.data ?? []).some((o) => hostCancelAction(o.status) !== 'noop')) {
+  if (
+    !stripeSecretKey &&
+    (firstRetained.length > 0 || (first.data ?? []).some((o) => hostCancelAction(o.status) !== 'noop'))
+  ) {
     return Response.json({ error: 'stripe_not_configured' }, { status: 503 });
   }
 
@@ -493,8 +513,9 @@ async function cancelSeries(args: {
   // catches it with its occurrence then cancelled behind it.
   let cancelledOccurrences = 0;
   for (let pass = 0; pass < 2; pass++) {
-    const [orders, attendees, exceptions] = await Promise.all([
+    const [orders, retained, attendees, exceptions] = await Promise.all([
       readOrders(),
+      readRetained(),
       service
         .from('event_attendees')
         .select('instance_start')
@@ -507,13 +528,17 @@ async function cancelSeries(args: {
         .eq('event_id', eventId)
         .gte('instance_start', cutoff),
     ]);
-    if (orders.error || attendees.error || exceptions.error) {
+    if (orders.error || retained === null || attendees.error || exceptions.error) {
       const code = (orders.error ?? attendees.error ?? exceptions.error)?.code ?? 'unknown';
       console.error('series occurrence read failed (code):', code);
       return Response.json({ error: 'cancel_failed' }, { status: 500 });
     }
     const instances = seriesCancelInstances(
-      [...(orders.data ?? []), ...(attendees.data ?? [])],
+      [
+        ...(orders.data ?? []),
+        ...retained.map((p) => ({ instance_start: p.instance_start! })),
+        ...(attendees.data ?? []),
+      ],
       (exceptions.data ?? []).map((e) => e.instance_start),
       cutoffMs,
     );
@@ -536,18 +561,18 @@ async function cancelSeries(args: {
     cancelledOccurrences += instances.length;
   }
 
-  const final = await readOrders();
-  if (final.error) {
+  const [final, finalRetained] = await Promise.all([readOrders(), readRetained()]);
+  if (final.error || finalRetained === null) {
     console.error('series orders re-read failed (code):', final.error?.code ?? 'unknown');
     return Response.json({ error: 'cancel_failed' }, { status: 500 });
   }
   const planned = (final.data ?? [])
     .map((order) => ({ order, action: hostCancelAction(order.status) }))
     .filter((p) => p.action !== 'noop');
-  if (planned.length > 0 && !stripeSecretKey) {
+  if (planned.length + finalRetained.length > 0 && !stripeSecretKey) {
     return Response.json({ error: 'stripe_not_configured' }, { status: 503 });
   }
-  const results = await settleOrders(planned, service, stripeSecretKey);
+  const results = await settleOrders(planned, finalRetained, service, stripeSecretKey);
 
   return Response.json({
     ok: true,

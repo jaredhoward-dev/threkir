@@ -2,6 +2,7 @@
 	// "Flag this time" on a park course board entry (issue #1455, decisions
 	// § 2634). flag_segment_effort holds every rule; enough distinct flags put
 	// the time under review. The runner is never told who flagged it.
+	import { charLimit } from '#lib/util/char_limit.svelte.ts';
 	import Modal from '../Modal.svelte';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import { flagSegmentEffort } from '#lib/core/data.ts';
@@ -61,7 +62,7 @@
 
 	<label class="field">
 		<span class="section-label">{m('boardFlag.noteLabel')}</span>
-		<textarea bind:value={note} rows="3" maxlength={FLAG_NOTE_MAX} data-testid="board-flag-note"></textarea>
+		<textarea bind:value={note} rows="3" {@attach charLimit(FLAG_NOTE_MAX, () => note)} data-testid="board-flag-note"></textarea>
 	</label>
 
 	{#if error}
@@ -72,7 +73,7 @@
 		<button type="button" class="btn btn-secondary" onclick={handleClose} disabled={busy}>
 			{m('common.cancel')}
 		</button>
-		<button type="button" class="btn btn-primary" onclick={handleSubmit} disabled={!canSubmit} data-testid="board-flag-submit">
+		<button type="button" class="btn btn-primary" onclick={handleSubmit} aria-disabled={!canSubmit} data-testid="board-flag-submit">
 			{m('boardFlag.submit')}
 		</button>
 	</div>

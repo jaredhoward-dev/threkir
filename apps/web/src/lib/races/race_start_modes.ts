@@ -68,6 +68,26 @@ export function effectiveRaceStatus(session: StartModeSession, serverNowMs: numb
 	return status;
 }
 
+/**
+ * Whether Arm has a race to arm: none yet, or one cancelled before it ever
+ * started (decisions § 3482). A scheduled race is not armed again after its GO,
+ * nor a self-timed one after its window closed. `startedAt` is the session's
+ * `started_at`. Mirrors `race_sessions_enforce_transition`.
+ */
+export function raceCanBeArmed(
+	session: (StartModeSession & { startedAt: string | null }) | null,
+	serverNowMs: number
+): boolean {
+	if (session === null) return true;
+	if (session.status !== 'cancelled' || session.startedAt != null) return false;
+	if (session.startMode === 'host_go') return true;
+	const close = ms(session.windowClosesAt);
+	if (close == null || close <= serverNowMs) return false;
+	if (session.startMode === 'self_timed') return true;
+	const start = ms(session.scheduledStartAt);
+	return start != null && start > serverNowMs;
+}
+
 /** The instant a session's clock starts: the scheduled GO or the window's opening. */
 export function raceStartInstant(session: StartModeSession): string | null {
 	return session.startMode === 'scheduled'

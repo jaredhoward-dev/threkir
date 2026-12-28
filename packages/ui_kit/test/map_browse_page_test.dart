@@ -358,6 +358,35 @@ void main() {
     expect((dot.decoration as BoxDecoration).shape, BoxShape.circle);
   });
 
+  testWidgets('a MapRoundButton\'s count covers no more of its icon at large '
+      'text, and the button stays 48 dp', (tester) async {
+    Future<double> covered(double scale) async {
+      await _pump(
+        tester,
+        Center(
+          child: MapRoundButton(
+            icon: Icons.tune,
+            label: 'Filters',
+            count: 12,
+            onPressed: () {},
+          ),
+        ),
+        textScale: scale,
+      );
+      expect(tester.getSize(find.byType(MapRoundButton)), const Size(48, 48));
+      final pill = tester.getRect(find
+          .ancestor(of: find.text('12'), matching: find.byType(Container))
+          .first);
+      return pill.bottom - tester.getRect(find.byIcon(Icons.tune)).top;
+    }
+
+    final ordinary = await covered(1);
+    for (final scale in [1.3, 2.0, 3.0]) {
+      expect(await covered(scale), lessThanOrEqualTo(ordinary + 1),
+          reason: '${scale}x');
+    }
+  });
+
   testWidgets('a MapRoundButton given selected is a toggle: toggled state for '
       'a screen reader, the selected icon when on, still 48 dp', (tester) async {
     Future<void> pump({required bool? selected}) => tester.pumpWidget(

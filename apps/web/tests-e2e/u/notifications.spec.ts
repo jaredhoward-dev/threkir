@@ -21,7 +21,7 @@ import { readCount } from '../fixtures/db-read';
  * sidebar; this one pins the inbox page itself (NotificationsList
  * component) which renders under the Notifications tab on the
  * own-profile route. Distinct surface, distinct fetch path
- * (`fetchNotifications(100)` here vs `fetchNotifications(15)` in the
+ * (`fetchNotificationsWithError(100)` here vs `fetchNotificationsWithError(15)` in the
  * bell), distinct mark-all-read codepath.
  *
  * The bell test clears runner's notifications in its beforeEach so
@@ -107,7 +107,7 @@ test.describe('/u/[me]?tab=notifications — inbox', () => {
  * not the run owner — so the inbox must resolve the actor's run distance
  * through `public_runs` (the bare `runs` table is owner-only SELECT since
  * migration 20260701_001). This test would fail with "Alice completed a
- * run" (no distance) if fetchNotifications read `runs` alone, which is the
+ * run" (no distance) if fetchNotificationsWithError read `runs` alone, which is the
  * exact RLS gap that bit the first cut of this feature.
  */
 test.describe('/u/[me]?tab=notifications — run_completed render (persona #38)', () => {
@@ -180,7 +180,7 @@ test.describe('/u/[me]?tab=notifications — run_completed render (persona #38)'
 
 /**
  * club_post render (persona #38). Guards the clubs join in
- * fetchNotifications (verb needs the club name, link needs the slug) and
+ * fetchNotificationsWithError (verb needs the club name, link needs the slug) and
  * the tap navigation into /clubs/[slug].
  */
 test.describe('/u/[me]?tab=notifications — club_post render (persona #38)', () => {
@@ -233,7 +233,7 @@ test.describe('/u/[me]?tab=notifications — club_post render (persona #38)', ()
 		const verb = page.locator('.item-wrap .verb', { hasText: /posted in/ });
 		await expect(verb.first()).toBeVisible({ timeout: 10_000 });
 		// Verb resolves the club NAME (not a bare "a club you're in"
-		// fallback) — proves the clubs join in fetchNotifications worked.
+		// fallback) — proves the clubs join in fetchNotificationsWithError worked.
 		await expect(verb.first()).toHaveText(new RegExp(`posted in ${clubName}`));
 
 		// Tapping the row navigates to the club home via the resolved slug.

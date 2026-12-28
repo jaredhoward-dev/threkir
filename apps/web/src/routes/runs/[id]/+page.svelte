@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { charLimit } from '#lib/util/char_limit.svelte.ts';
 	import { BRAND_URLS } from '#lib/assets/brand.ts';
 	import grisnirBadgeUrl from '#lib/assets/grisnir/grisnir-badge-256.png?no-inline';
 	import SectionHeader from '#lib/components/SectionHeader.svelte';
@@ -99,6 +100,7 @@
 	import { ageFromDob } from '#lib/nutrition/nutrition_targets.ts';
 	import type { PlanWorkout } from '#lib/types.ts';
 	import { toRunGpx, downloadFile } from '#lib/routes/gpx.ts';
+	import { safeFileStem } from '#lib/routes/file_name.ts';
 	import { movingTimeSeconds, computeRealSplits, splitAxisTotalMetres } from '#lib/runs/run_stats.ts';
 	import { computeRunStreaks } from '#lib/runs/streaks.ts';
 	import { pickShareCourse, shareCoursePlaces } from '#lib/parks/park_courses.ts';
@@ -509,6 +511,7 @@
 		try {
 			await linkRunToRoute(run.id, candidate.id);
 			run = { ...run, route_id: candidate.id };
+			courseLinked = { runId: run.id };
 			suggestedRoute = null;
 			routeChoices = [];
 			showToast(m('runDetail.linkedToRoute', { name: candidate.name }), 'success');
@@ -614,7 +617,7 @@
 		// When set + positive, the table renders time on the plan +
 		// actual columns instead of km.
 		target_duration_s?: number;
-		target_pace_sec_per_km: number;
+		target_pace_sec_per_km?: number;
 		actual_pace_sec_per_km: number | null;
 		// Per-step pace tolerance the workout was authored with. The editor
 		// offers 0-60 s/km and the recorder stamps whatever was armed, so a
@@ -690,7 +693,7 @@
 
 
 	function paceDeltaLabel(s: WorkoutStepResult): string {
-		if (s.actual_pace_sec_per_km == null) return '—';
+		if (s.actual_pace_sec_per_km == null || s.target_pace_sec_per_km == null) return '—';
 		const dPerKm = s.actual_pace_sec_per_km - s.target_pace_sec_per_km;
 		if (Math.abs(dPerKm) < 1) return m('runDetail.onPace');
 		// The on/amber/off band in paceDeltaClass stays canonical sec/km: it
@@ -699,7 +702,7 @@
 	}
 
 	function paceDeltaClass(s: WorkoutStepResult): string {
-		if (s.actual_pace_sec_per_km == null) return 'neutral';
+		if (s.actual_pace_sec_per_km == null || s.target_pace_sec_per_km == null) return 'neutral';
 		const d = Math.abs(s.actual_pace_sec_per_km - s.target_pace_sec_per_km);
 		// The workout's OWN tolerance, which the recorder stamps on every step
 		// result. A coach who set 25 s/km on the plan workout had the phone
@@ -719,7 +722,7 @@
 		const tone = paceDeltaClass(s);
 		if (tone === 'neutral') return null;
 		if (tone === 'on') return 'on';
-		const faster = (s.actual_pace_sec_per_km ?? 0) < s.target_pace_sec_per_km;
+		const faster = (s.actual_pace_sec_per_km ?? 0) < (s.target_pace_sec_per_km ?? 0);
 		if (tone === 'amber') return faster ? 'ahead' : 'behind';
 		return faster ? 'wayAhead' : 'wayBehind';
 	}
@@ -1043,18 +1046,25 @@
 		void loadMilestone();
 	}
 
-	/// L4: the milestone is decoration; a failed read shows none.
+	/// L4: the milestone is decoration. Runs that could not be counted leave
+	/// out the two that need a count; any other failed read shows none.
 	async function loadMilestone() {
 		if (!run) return;
 		const runId = run.id;
 		const distanceM = run.distance_m ?? 0;
 		try {
-			const [stats, badgeEarned] = await Promise.all([fetchRunAllTimeStats(), fetchRunEarnedBadge(runId)]);
+			const [stats, badgeEarned] = await Promise.all([
+				fetchRunAllTimeStats().catch((e) => {
+					console.warn('run count read failed', e);
+					return null;
+				}),
+				fetchRunEarnedBadge(runId),
+			]);
 			if (run?.id !== runId) return;
 			milestone = pickMilestone({
-				totalRuns: stats.totalRuns,
+				totalRuns: stats?.totalRuns ?? 0,
 				runDistanceM: distanceM,
-				longestRunM: stats.longestRunM,
+				longestRunM: stats?.longestRunM ?? 0,
 				records: runRecords,
 				badgeEarned,
 			});
@@ -1068,6 +1078,15 @@
 	let shareStreakDays = $state(0);
 	let shareBadge = $state<{ badgeKey: string; tier: AchievementTier } | null>(null);
 	let parkCourseRefresh = $state(0);
+	/// Set by a link: the chips then read the times again until the server is
+	/// known to have settled them against the new route (decisions § 3498).
+	let courseLinked = $state.raw<{ runId: string } | null>(null);
+	let effortsRefresh = $state(0);
+	function onCourseLinkCheck(forRunId: string) {
+		if (parkCourseAttemptsRunId !== forRunId) return;
+		void loadParkCourseAttempts(forRunId);
+		effortsRefresh++;
+	}
 
 	/// L4: the cards saying why a park course got no time are additive to run
 	/// detail, so a failed read leaves them out and logs, and nothing else.
@@ -1412,9 +1431,7 @@
 					`Run ${new Date(run.started_at).toISOString().slice(0, 10)}`
 			: '',
 	);
-	let shareImageFileBase = $derived(
-		shareImageTitle.replace(/[^a-z0-9\-_. ]/gi, '_').replace(/\s+/g, '_'),
-	);
+	let shareImageFileBase = $derived(safeFileStem(shareImageTitle, 'run'));
 
 	/// Owner-only: force a fresh map-match against the current track.
 	/// Resets run_matched_tracks to pending and queues a `map_match`
@@ -1484,8 +1501,7 @@
 			})),
 			run.id,
 		);
-		const safeName = title.replace(/[^a-z0-9\-_. ]/gi, '_').replace(/\s+/g, '_');
-		downloadFile(gpx, `${safeName}.gpx`, 'application/gpx+xml');
+		downloadFile(gpx, `${safeFileStem(title, 'run')}.gpx`, 'application/gpx+xml');
 		showToast(m('runDetail.downloadGpxNote'), 'info', 8000);
 	}
 
@@ -2287,7 +2303,7 @@
 							aria-label={visibilityChipAria}
 							aria-haspopup="dialog"
 							onclick={handleVisibilityChip}
-							disabled={shareBusy}
+							aria-disabled={shareBusy}
 							data-testid="run-visibility-chip"
 						>
 							<span class="material-symbols" aria-hidden="true">{visibilityIcon}</span>
@@ -2299,7 +2315,7 @@
 								type="button"
 								class="meta-item pr-chip"
 								onclick={() => handleShareImage('pr')}
-								disabled={generatingImage}
+								aria-disabled={generatingImage}
 								data-testid="run-share-pr"
 							>
 								<span class="material-symbols" aria-hidden="true">military_tech</span>
@@ -2368,7 +2384,7 @@
 										? m('runDetail.shareLink')
 										: m('runDetail.makePublicCopyLink')}
 							onclick={handleShare}
-							disabled={shareBusy}
+							aria-disabled={shareBusy}
 							data-testid="run-share-btn"
 						>
 							<span class="material-symbols">share</span>
@@ -2418,7 +2434,7 @@
 							aria-label={m('runDetail.shareImageAria')}
 							title={m('runDetail.shareImage')}
 							onclick={() => handleShareImage()}
-							disabled={generatingImage}
+							aria-disabled={generatingImage}
 						>
 							<span class="material-symbols">image</span>
 						</button>
@@ -2614,8 +2630,8 @@
 					<button
 						type="button"
 						class="btn-outline match-status-action"
-						onclick={handleRematch}
-						disabled={rematchBusy}
+						onclick={handsFocus(handleRematch)}
+						aria-disabled={rematchBusy}
 						title={m('runDetail.rematchTitle')}
 						data-testid="run-rematch"
 					>
@@ -2756,6 +2772,11 @@
 			runOwnerId={run.user_id}
 			refresh={parkCourseRefresh}
 			ontimes={(times, forRunId) => (parkCourseTimesRead = { runId: forRunId, times })}
+			linked={courseLinked}
+			onlinkcheck={onCourseLinkCheck}
+			onclaimed={(forRunId) => {
+				if (run?.id === forRunId) effortsRefresh++;
+			}}
 		/>
 		<RunCourseTimeLine status={courseTime} />
 		<RunParkCourseAttempts
@@ -2819,7 +2840,17 @@
 		     stays gated on route_id. -->
 		<section class="section">
 			<h2>{m('runDetail.segments')}</h2>
-			<RunSegmentEfforts runId={run.id} routeId={run.route_id} />
+			<RunSegmentEfforts
+				runId={run.id}
+				routeId={run.route_id}
+				refresh={effortsRefresh + parkCourseRefresh}
+				linked={courseLinked}
+				hasTrack={run.track_url != null}
+				dueFromMs={Math.max(
+					courseRunEndedAtMs(run.started_at, run.duration_s, run.track?.at(-1)?.ts) ?? 0,
+					Date.parse(run.created_at ?? '') || 0,
+				)}
+			/>
 		</section>
 		{#if run.route_id}
 			<section class="section">
@@ -3276,7 +3307,7 @@
 			<input
 				type="text"
 				bind:value={routeNameInput}
-				maxlength="120"
+				{@attach charLimit(120, () => routeNameInput)}
 				required
 				data-testid="name-route-input"
 			/>
@@ -3794,7 +3825,7 @@
 		align-items: center;
 		gap: var(--space-xs);
 	}
-	.match-status-action:disabled {
+	.match-status-action[aria-disabled='true'] {
 		opacity: 0.55;
 		cursor: progress;
 	}
@@ -3977,11 +4008,11 @@
 		cursor: pointer;
 	}
 
-	.visibility-chip:hover:not(:disabled) {
+	.visibility-chip:hover:not([aria-disabled='true']) {
 		border-color: var(--color-primary);
 	}
 
-	.visibility-chip:disabled {
+	.visibility-chip[aria-disabled='true'] {
 		cursor: progress;
 		opacity: 0.6;
 	}
@@ -4061,7 +4092,7 @@
 		cursor: pointer;
 	}
 
-	.pr-chip:disabled {
+	.pr-chip[aria-disabled='true'] {
 		cursor: progress;
 		opacity: 0.6;
 	}
@@ -4612,7 +4643,7 @@
 		transition: background var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
 	}
 
-	.icon-btn:hover:not(:disabled) {
+	.icon-btn:hover:not(:disabled):not([aria-disabled='true']) {
 		background: var(--color-bg-tertiary);
 		color: var(--color-primary);
 		border-color: var(--color-border);
@@ -4623,7 +4654,8 @@
 		outline-offset: 1px;
 	}
 
-	.icon-btn:disabled {
+	.icon-btn:disabled,
+	.icon-btn[aria-disabled='true'] {
 		opacity: 0.4;
 		cursor: not-allowed;
 	}

@@ -5,6 +5,7 @@
 	// effort leaving the boards alone earned and tells the runner. While the
 	// runner's appeal waits, the actions are its answer instead: restore, or
 	// keep off with the reason the runner reads (decisions § 2669).
+	import { charLimit } from '#lib/util/char_limit.svelte.ts';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 	import { untrack } from 'svelte';
 	import {
@@ -27,6 +28,7 @@
 		EFFORT_REASON_MAX,
 		EFFORT_STATE_LABELS,
 		effortActions,
+		effortDecider,
 		effortNoDecisionNote,
 		effortReasonValid,
 		trimEffortReason,
@@ -169,7 +171,7 @@
 				<textarea
 					bind:value={reason}
 					rows="2"
-					maxlength={EFFORT_REASON_MAX}
+					{@attach charLimit(EFFORT_REASON_MAX, () => reason)}
 					placeholder={t('admin.reports.effort.reasonPlaceholder')}
 					data-testid="admin-effort-reason"
 				></textarea>
@@ -215,7 +217,7 @@
 					<li>
 						<strong>{t(EFFORT_STATE_LABELS[h.new_state])}</strong>
 						<span class="muted">
-							· {h.decided_by_name ?? (h.decided_by ? h.decided_by : t('admin.reports.effort.bySystem'))}
+							· {effortDecider(h, t)}
 							· {formatRelativeTime(h.decided_at)}
 						</span>
 						{#if h.reason}<p class="notes">{h.reason}</p>{/if}

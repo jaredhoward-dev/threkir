@@ -22,11 +22,13 @@ import 'package:ui_kit/ui_kit.dart'
         SelectionHint,
         SheetScaffold,
         buildChoiceChip,
-        showFilterSheet;
+        showFilterSheet,
+        wrappingChoiceChip;
 
 import '../import_queue_drain.dart';
 import '../widgets/grisnir_moments.dart';
 import '../adaptive_width.dart';
+import '../auth_change_aware.dart';
 import '../auth_error.dart';
 import '../backend_timeout.dart';
 import '../catalogue_browse.dart' show fold;
@@ -196,7 +198,7 @@ bool shouldShowRunsLoadMore({
 }
 
 class _RunsScreenState extends State<RunsScreen>
-    with AutomaticKeepAliveClientMixin {
+    with AutomaticKeepAliveClientMixin, AuthChangeAware {
   /// The Fitness hub mounts this screen inside a `TabBarView`, which is a
   /// `PageView` with no cache extent: without this the tab is torn down the
   /// moment the user taps a sibling, re-running the whole network fan-out and
@@ -336,7 +338,7 @@ class _RunsScreenState extends State<RunsScreen>
   /// dashboard + gym / nutrition screens hydrate these too, but History is a
   /// first-class consumer now and can't assume it was reached through one of
   /// them (that assumption was the bug behind "no Lifts tab"). Each hop is
-  /// wrapped independently (layered resilience); on success `replaceFromServer`
+  /// wrapped independently (layered resilience); on success the store
   /// notifies, which repaints the timeline + reveals the chips. Skipped on the
   /// run-only / pushed run-list mount (no gym store) and when signed out.
   Future<void> _hydrateModalities() async {
@@ -345,10 +347,13 @@ class _RunsScreenState extends State<RunsScreen>
     if (api == null || api.userId == null || gymStore == null) return;
     var failed = false;
     try {
-      final fresh = await api
-          .fetchGymWorkoutsWithSets(limit: kGymFetchLimit)
-          .timeout(kBackendLoadTimeout);
-      await gymStore.replaceFromServer(fresh, fetchLimit: kGymFetchLimit);
+      await gymStore.refreshFromServer(
+        () => api
+            .fetchGymWorkoutsWithSets(limit: kGymFetchLimit)
+            .timeout(kBackendLoadTimeout),
+        fetchLimit: kGymFetchLimit,
+        ask: api.fetchGymWorkoutsWithSetsByIds,
+      );
     } catch (e) {
       failed = true;
       debugPrint('History gym hydrate failed: $e');
@@ -422,6 +427,37 @@ class _RunsScreenState extends State<RunsScreen>
     super.dispose();
   }
 
+  @override
+  ApiClient? get authApi => widget.apiClient;
+
+  int _filtersReset = 0;
+
+  /// The search, filters and selection are the last account's; so is what they
+  /// leave in the preferences, which the sign-out removes. The filters are not
+  /// written back here (decisions § 3435).
+  @override
+  void onAccountLeft() {
+    _filtersReset++;
+    _searchCtl.clear();
+    setState(() {
+      _query = '';
+      _sort = _RunsSort.newest;
+      _range = _RunsRange.week;
+      _activityFilter = null;
+      _sourceFilter = null;
+      _customFrom = null;
+      _customTo = null;
+      _kind = _HistoryKind.all;
+      _selecting = false;
+      _selected.clear();
+      _resetPaging();
+      _recompute();
+    });
+  }
+
+  @override
+  void onAuthUserChanged(String? userId) {}
+
   void _onStoreChanged() {
     if (!mounted) return;
     // Detect added runs against the FULL index, not the resident window — a
@@ -450,8 +486,9 @@ class _RunsScreenState extends State<RunsScreen>
         _resetPaging();
         _recompute();
         // Defer the persist so we don't fight an in-flight setState.
+        final reset = _filtersReset;
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) _persistFilters();
+          if (mounted && reset == _filtersReset) _persistFilters();
         });
       }
     });
@@ -497,10 +534,11 @@ class _RunsScreenState extends State<RunsScreen>
   /// in-memory defaults stand. Mirrors the web app's `runs_filters_v1`
   /// localStorage shape.
   Future<void> _hydrateFilters() async {
+    final reset = _filtersReset;
     try {
       final p = await SharedPreferences.getInstance();
       final raw = p.getString(_kRunsFiltersKey);
-      if (raw == null || !mounted) return;
+      if (raw == null || !mounted || reset != _filtersReset) return;
       final j = jsonDecode(raw) as Map<String, dynamic>;
       final rangeName = j['range'] as String?;
       final sortName = j['sort'] as String?;
@@ -900,6 +938,7 @@ class _RunsScreenState extends State<RunsScreen>
       await widget.runStore.yieldToStored(stored,
           owner: userId,
           holdsMore: outcome.holdsMore,
+          addsHeartRate: outcome.addsHeartRate,
           inTrash: outcome.inTrash,
           readStored: api.getRunsByIds);
       final settled = stored.keys.where(widget.runStore.isSynced).length;
@@ -1002,11 +1041,16 @@ class _RunsScreenState extends State<RunsScreen>
   Future<void> _deleteSelected() async {
     final l10n = AppLocalizations.of(context);
     if (_selected.isEmpty) return;
+    final owner = widget.apiClient?.userId;
     final answer = await confirmDeleteRuns(context,
         api: widget.apiClient,
         store: widget.runStore,
         ids: Set<String>.from(_selected));
     if (answer == null || !mounted || _deleting) return;
+    if (owner != null && widget.apiClient?.userId != owner) {
+      showTopBanner(context, l10n.deleteAfterSignOut);
+      return;
+    }
     setState(() => _deleting = true);
     final ids = Set<String>.from(_selected);
     final RunDeletionOutcome outcome;
@@ -1190,11 +1234,11 @@ class _RunsScreenState extends State<RunsScreen>
                   spacing: AppSpace.sm,
                   children: [
                     for (final src in <RunSource?>[null, ..._runSourceOrder])
-                      ChoiceChip(
+                      wrappingChoiceChip(
                         key: ValueKey('runs-source-${src?.name ?? 'all'}'),
-                        label: Text(src == null
+                        label: src == null
                             ? l10n.historySourceAll
-                            : _runSourceLabel(l10n, src)),
+                            : _runSourceLabel(l10n, src),
                         selected: _sourceFilter == src,
                         onSelected: (_) {
                           _setSource(src);
@@ -1215,9 +1259,9 @@ class _RunsScreenState extends State<RunsScreen>
                   spacing: AppSpace.sm,
                   children: [
                     for (final sort in _RunsSort.values)
-                      ChoiceChip(
+                      wrappingChoiceChip(
                         key: ValueKey('runs-sort-${sort.name}'),
-                        label: Text(_sortLabel(l10n, sort)),
+                        label: _sortLabel(l10n, sort),
                         selected: _sort == sort,
                         onSelected: (_) {
                           _setSort(sort);
@@ -1989,8 +2033,8 @@ class _KindChipRow extends StatelessWidget {
         child: Row(
           children: [
             for (final (k, label) in chips) ...[
-              ChoiceChip(
-                label: Text(label),
+              wrappingChoiceChip(
+                label: label,
                 selected: kind == k,
                 onSelected: (_) => onChanged(k),
               ),

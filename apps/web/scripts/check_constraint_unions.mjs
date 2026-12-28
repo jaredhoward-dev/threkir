@@ -358,7 +358,20 @@ export const PAIRS = [
 	},
 	{
 		tableColumn: 'event_orders.status',
-		clients: [{ file: TS_TYPES, decl: 'OrderStatus', shape: 'union' }],
+		clients: [
+			{ file: TS_TYPES, decl: 'OrderStatus', shape: 'union' },
+			{
+				file: 'apps/mobile_android/lib/event_host_cancel.dart',
+				decl: 'refundOrderStatuses',
+				shape: 'strings',
+				// Neither ever held money, so neither has a refund to list (decisions § 3462).
+				allowMissing: ['failed', 'canceled'],
+			},
+		],
+	},
+	{
+		tableColumn: 'event_orders.refund_policy',
+		clients: [{ file: TS_TYPES, decl: 'RefundPolicy', shape: 'union' }],
 	},
 	{
 		tableColumn: 'event_pricing.modality',
@@ -755,7 +768,7 @@ export const PAIRS = [
 				file: 'apps/mobile_android/lib/notification_groups.dart',
 				decl: '_targetKeyFor',
 				shape: 'switch',
-				allowMissing: ['content_hidden', 'data_export_ready', 'data_export_failed', 'data_export_expired', 'strava_run_removed', 'refund_failed', 'payment_returned'],
+				allowMissing: ['content_hidden', 'data_export_ready', 'data_export_failed', 'data_export_expired', 'strava_run_removed', 'refund_failed', 'payment_returned', 'safety_contact_gone'],
 			},
 			{
 				file: 'apps/mobile_android/lib/screens/profile_screen.dart',
@@ -1077,11 +1090,9 @@ export const PAIRS = [
 		clients: [
 			{ file: TS_TYPES, decl: 'SegmentEffortState', shape: 'union' },
 			{
-				// `catalogueEffortHeld`'s pill label. `ok` is not held: it shows its rank.
 				file: 'apps/mobile_android/lib/widgets/run_segment_efforts.dart',
 				decl: 'label',
 				shape: 'switch',
-				allowMissing: ['ok'],
 			},
 			{
 				// `parkCourseStandingNotes`' sentence. `ok` is handled above the

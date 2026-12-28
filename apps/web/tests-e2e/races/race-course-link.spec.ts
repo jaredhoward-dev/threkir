@@ -458,4 +458,75 @@ test.describe('/races/[id] — race course claim, link and suggest', () => {
 			await runner.close();
 		}
 	});
+
+	test('Suggest a course stays off until the runner\'s waiting suggestion has been read', async ({ browser }) => {
+		const tag = `${Date.now()}`;
+		const race = await claimedRaceWithCourse(tag);
+		await runnerSuggestion(race.id, tag);
+
+		const runner = await browser.newContext({ storageState: USER_B.storageStatePath });
+		try {
+			const page = await runner.newPage();
+			let fail = true;
+			await page.route(
+				(url) => url.pathname.endsWith('/rest/v1/race_course_suggestions'),
+				async (route) => {
+					if (!fail) return route.fallback();
+					await route.fulfill({
+						status: 500,
+						contentType: 'application/json',
+						body: JSON.stringify({ message: 'simulated own suggestion read failure' })
+					});
+				}
+			);
+			await page.goto(`/races/${race.id}`);
+			const error = page.getByTestId('race-course-own-suggestion-error');
+			await expect(error).toContainText("Couldn't check whether you already suggested a course.", {
+				timeout: 15_000
+			});
+			const suggest = page.getByTestId('race-course-suggest');
+			await expect(suggest).toHaveAttribute('aria-disabled', 'true');
+			await suggest.click({ force: true });
+			await expect(page.getByTestId('race-course-suggest-confirm')).toHaveCount(0);
+			await expect(page.getByTestId('race-course-suggest-pending')).toHaveCount(0);
+
+			fail = false;
+			await error.getByRole('button', { name: 'Retry' }).click();
+			await expect(page.getByTestId('race-course-suggest-pending')).toBeVisible({ timeout: 15_000 });
+			await expect(error).toHaveCount(0);
+			await expect(suggest).toHaveAttribute('aria-disabled', 'false');
+			await expect(suggest).toBeFocused();
+		} finally {
+			await runner.close();
+		}
+	});
+
+	test('a review queue that could not be read says so, and Retry brings it', async ({ page }) => {
+		const tag = `${Date.now()}`;
+		const race = await claimedRaceWithCourse(tag);
+		const suggestion = await runnerSuggestion(race.id, tag);
+		let fail = true;
+		await page.route(
+			(url) => url.pathname.endsWith('/rpc/race_course_suggestions_for_review'),
+			async (route) => {
+				if (!fail) return route.fallback();
+				await route.fulfill({
+					status: 500,
+					contentType: 'application/json',
+					body: JSON.stringify({ message: 'simulated review queue read failure' })
+				});
+			}
+		);
+		await page.goto(`/races/${race.id}`);
+		const error = page.getByTestId('race-course-queue-error');
+		await expect(error).toContainText("Couldn't load the course suggestions.", { timeout: 15_000 });
+		await expect(page.getByTestId('race-course-suggestions')).toHaveCount(0);
+
+		fail = false;
+		await error.getByRole('button', { name: 'Retry' }).click();
+		await expect(page.getByTestId('race-course-suggestions')).toContainText(suggestion.routeName, {
+			timeout: 15_000
+		});
+		await expect(error).toHaveCount(0);
+	});
 });

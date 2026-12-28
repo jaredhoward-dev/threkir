@@ -251,11 +251,10 @@ void main() {
       signedIn = null;
       calls.clear();
       final plans = Completer<void>();
-      bridge.attach(store);
       final wipe = wipeRouteLeftovers(roadbookPlans: () => plans.future);
+      bridge.attach(store);
       await _until(() async =>
-          calls.isNotEmpty &&
-          !(await WatchSentRoutes.load()).contains(_routeA));
+          setEquals(await WatchSentRoutes.load(), {_routeB}));
       plans.complete();
       await wipe;
 
@@ -274,6 +273,58 @@ void main() {
       final clear = WatchSentRoutes.clear();
       await Future.wait([record, clear]);
       expect(await WatchSentRoutes.load(), isEmpty);
+    });
+
+    /// Has the watch side answer [method] only once the account has signed out.
+    void signOutDuring(String method) =>
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(
+          const MethodChannel('run_app/watch_route'),
+          (call) async {
+            calls.add(call);
+            if (call.method == method) await WatchSentRoutes.clear();
+            return null;
+          },
+        );
+
+    test('a list answered after the sign-out is not recorded', () async {
+      signOutDuring('push_saved');
+      expect(
+        await AppleWatchRouteBridge.pushSavedRoutes([
+          {'route_id': _routeA},
+        ]),
+        isTrue,
+      );
+      expect(await WatchSentRoutes.load(), isEmpty);
+    });
+
+    test('a route answered after the sign-out is not recorded', () async {
+      signOutDuring('push');
+      await AppleWatchRouteBridge.push(
+        id: _routeA,
+        name: 'River loop',
+        distanceMetres: 5000,
+        points: points,
+      );
+      expect(await WatchSentRoutes.load(), isEmpty);
+    });
+
+    test('a sign-out before the route is sent keeps it off the watch',
+        () async {
+      signOutDuring('push_park_course');
+      await expectLater(
+        AppleWatchRouteBridge.push(
+          id: _routeA,
+          name: 'Park 5K',
+          distanceMetres: 5000,
+          points: points,
+          parkCourse: const {'course_id': 'course'},
+        ),
+        throwsA(isA<PlatformException>()
+            .having((e) => e.code, 'code', 'signed_out')),
+      );
+      expect(calls.map((c) => c.method), ['push_park_course']);
+      expect(await AppleWatchRouteBridge.armedParkCourse(), isNull);
     });
 
     test('a push the native side refuses records nothing', () async {

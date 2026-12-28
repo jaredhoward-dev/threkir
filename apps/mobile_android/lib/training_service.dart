@@ -537,29 +537,24 @@ class TrainingService extends ChangeNotifier {
   /// break a returning runner is coming back from as well as the four weeks
   /// the ramp check grades against, and the last [kGoalCheckWindowDays] of
   /// qualifying efforts the goal-time check projects from. Mirrors the two
-  /// reads on web `PlanEditor.svelte`. Same L4 best-effort contract as
-  /// [fetchPlanCalibration]: null on any failure, and every note built from it
-  /// then self-hides rather than grading against a base it doesn't have.
+  /// reads on web `PlanEditor.svelte`. Null when signed out; a failed read
+  /// throws, so it is never graded as a runner with nothing to say about
+  /// (decisions § 3452).
   Future<PlanRunHistory?> fetchPlanRunHistory() async {
-    try {
-      final uid = _uid;
-      if (uid == null) return null;
-      final nowMs = DateTime.now().millisecondsSinceEpoch;
-      final from = DateTime.fromMillisecondsSinceEpoch(
-        nowMs - (kLayoffMaxDays + kChronicWindowWeeks * 7 + 1) * 86400000,
-        isUtc: true,
-      );
-      final rows = await _walkRuns(() => _c
-          .from('runs')
-          .select(
-              'id, started_at, distance_m, duration_s, activity_type, source, metadata')
-          .eq('user_id', uid)
-          .gte('started_at', from.toIso8601String()));
-      return planRunHistoryFromRows(rows, nowMs);
-    } catch (e) {
-      debugPrint('fetchPlanRunHistory failed: $e');
-    }
-    return null;
+    final uid = _uid;
+    if (uid == null) return null;
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
+    final from = DateTime.fromMillisecondsSinceEpoch(
+      nowMs - (kLayoffMaxDays + kChronicWindowWeeks * 7 + 1) * 86400000,
+      isUtc: true,
+    );
+    final rows = await _walkRuns(() => _c
+        .from('runs')
+        .select(
+            'id, started_at, distance_m, duration_s, activity_type, source, metadata')
+        .eq('user_id', uid)
+        .gte('started_at', from.toIso8601String()));
+    return planRunHistoryFromRows(rows, nowMs);
   }
 
   /// Plan templates owned by `clubId`. Visible to club members per RLS.
@@ -1452,27 +1447,22 @@ class TrainingService extends ChangeNotifier {
 
   /// Look up the plan that owns a given workout. Walks via `plan_weeks`
   /// because `plan_workouts` doesn't carry a direct `plan_id` column.
-  /// Returns null when the row is missing or the user lacks RLS access.
+  /// Returns null when the row is missing or the user lacks RLS access, and
+  /// throws on a failed read, which the recorder says (decisions § 3452).
   Future<TrainingPlanRow?> fetchPlanForWorkout(PlanWorkoutRow wo) async {
-    try {
-      final week = await _c
-          .from(PlanWeekRow.table)
-          .select()
-          .eq('id', wo.weekId)
-          .maybeSingle();
-      if (week == null) return null;
-      final w = PlanWeekRow.fromJson(week);
-      final plan = await _c
-          .from(TrainingPlanRow.table)
-          .select()
-          .eq('id', w.planId)
-          .maybeSingle();
-      if (plan == null) return null;
-      return TrainingPlanRow.fromJson(plan);
-    } catch (e) {
-      debugPrint('[TrainingService.fetchPlanForWorkout] $e');
-      return null;
-    }
+    final week = await _c
+        .from(PlanWeekRow.table)
+        .select()
+        .eq('id', wo.weekId)
+        .maybeSingle();
+    if (week == null) return null;
+    final w = PlanWeekRow.fromJson(week);
+    final plan = await _c
+        .from(TrainingPlanRow.table)
+        .select()
+        .eq('id', w.planId)
+        .maybeSingle();
+    return plan == null ? null : TrainingPlanRow.fromJson(plan);
   }
 
   /// True when the viewer actively coaches [athleteId]: the test the coach

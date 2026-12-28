@@ -12,9 +12,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../lib/account_erasure.dart';
 import '../lib/account_erasure_markers.dart';
 import '../lib/background_sync.dart';
+import '../lib/last_browse_fix.dart' show kLastBrowseFixKey;
 import '../lib/local_route_store.dart';
 import '../lib/local_run_store.dart';
+import '../lib/map_view_memory.dart' show kExploreViewKey;
+import '../lib/offline_store_wipe.dart' show wipeInProgressRecording;
 import '../lib/screens/roadbook_screen.dart' show roadbookPlanPrefsKey;
+import '../lib/sent_maps_store.dart';
 import '../lib/strava_import_service.dart';
 import '../lib/watch_ingest_queue.dart';
 import '../lib/watch_sent_routes.dart';
@@ -718,6 +722,30 @@ void main() {
     expect(prefs.getString('sb-session'), session);
   });
 
+  test('the maps noted as sent are kept by account, and go with it', () async {
+    SharedPreferences.setMockInitialValues({});
+    const maps = SentMapsStore();
+    await maps.sent(_gone, 'a');
+    await maps.sent(_gone, 'b');
+    await maps.sent(_other, 'c');
+    expect(await maps.sentBy(_gone), {'a', 'b'});
+    await maps.settled(_gone, ['a', 'c']);
+    expect(await maps.sentBy(_gone), {'b'});
+
+    expect(await eraseAccountPrefs(_gone), isTrue);
+    expect(await maps.sentBy(_gone), isEmpty);
+    expect(await maps.sentBy(_other), {'c'});
+  });
+
+  test('both isolates keep which maps were sent', () {
+    for (final path in ['lib/main.dart', 'lib/background_sync.dart']) {
+      final src = File(path).readAsStringSync();
+      final kept = src.indexOf('ApiClient.sentMaps = const SentMapsStore();');
+      expect(kept, isNonNegative, reason: path);
+      expect(kept, lessThan(src.indexOf('api = ApiClient();')), reason: path);
+    }
+  });
+
   test('waiting heart rate goes with its run', () async {
     await runs.saveImportedRuns([_run('belt')], heartRate: {
       'belt': Uint8List.fromList([1, 2, 3]),
@@ -863,6 +891,18 @@ void main() {
     expect(markers.any, isFalse);
   });
 
+  test('the map positions go whoever is signed in', () async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(kLastBrowseFixKey, '{"lat":37.5}');
+    await prefs.setString(kExploreViewKey, '37.5,-77.5,14');
+    markers.write(_gone);
+    api.user = _other;
+    await erasure().resume();
+    expect(prefs.getKeys(),
+        isNot(anyOf(contains(kLastBrowseFixKey), contains(kExploreViewKey))));
+    expect(markers.any, isFalse);
+  });
+
   test('the share plugin\'s copies go, one shared since stays', () async {
     final dir = Directory('${root.path}/temp/share_plus')
       ..createSync(recursive: true);
@@ -908,6 +948,79 @@ void main() {
     expect(await erasure().eraseConfirmed(_gone), isTrue);
     await runs.save(_run('pulled'));
     expect([for (final s in runs.summaries) s.id], ['pulled']);
+  });
+
+  test('an erasure the app was closed in finds the checkpoint of a run still '
+      'being recorded', () async {
+    await runs.saveInProgress(_run('live', owner: _gone));
+    markers.write(_gone, endedBy: DateTime(2026, 1, 1));
+    api.user = _other;
+    await AccountErasureMarkers.sweepAtLaunch();
+    await open();
+    expect(await runs.loadInProgress(), isNotNull,
+        reason: 'written since the deletion, so the sweep by time leaves it');
+
+    await erasure().resume();
+    expect(await runs.loadInProgress(), isNull);
+    expect(runs.isErased(_gone), isTrue);
+    expect(runs.erasedRecordingLeft, isTrue);
+    expect(markers.pending, isEmpty);
+  });
+
+  // decisions § 3524
+  test('a checkpoint older than the deletion goes too, and is told of',
+      () async {
+    await runs.saveInProgress(_run('live', owner: _gone));
+    markers.write(_gone);
+    api.user = _other;
+    await AccountErasureMarkers.sweepAtLaunch();
+    await open();
+    await erasure().resume();
+    expect(await runs.loadInProgress(), isNull);
+    expect(runs.erasedRecordingLeft, isTrue);
+    expect(markers.pending, isEmpty);
+  });
+
+  test('another account\'s older checkpoint outlives a deletion', () async {
+    await runs.saveInProgress(_run('live', owner: _other));
+    markers.write(_gone);
+    api.user = _other;
+    await AccountErasureMarkers.sweepAtLaunch();
+    await open();
+    await erasure().resume();
+    expect((await runs.loadInProgress())?.id, 'live');
+    expect(runs.erasedRecordingLeft, isFalse);
+  });
+
+  test('nor does the erase in the app take it, only one that names nobody',
+      () async {
+    for (final (owner, left) in [(_other, true), (null, false)]) {
+      await runs.clearInProgress();
+      await runs.saveInProgress(_run('live', owner: owner));
+      markers.write(_gone);
+      api.user = _gone;
+      await erasure(deviceWide: {
+        'run in progress': (userId) =>
+            wipeInProgressRecording(runs, userId: userId),
+      }).eraseConfirmed(_gone);
+      expect(File('${runsDir().path}/in_progress.json').existsSync(), left,
+          reason: '$owner');
+    }
+  });
+
+  test('a checkpoint names its account by its last whole line', () {
+    final file = File('${root.path}/checkpoint.json');
+    String line(String owner) => jsonEncode({
+          'h': {
+            'id': 'live',
+            'metadata': {'created_by_user_id': owner},
+          },
+          'w': <Object>[],
+        });
+    file.writeAsStringSync('${line(_other)}\n${line(_gone)}\n{"h":{"me');
+    expect(checkpointOwner(file), _gone);
+    file.writeAsStringSync('');
+    expect(checkpointOwner(file), isNull);
   });
 
   test('the app builds the erasure at launch and both isolates heed it', () {

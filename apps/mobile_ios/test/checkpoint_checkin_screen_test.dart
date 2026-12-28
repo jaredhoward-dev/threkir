@@ -127,6 +127,7 @@ void main() {
     api.checkpointName =
         'Rucky Chucky river crossing, far side (Green Gate aid station)';
     await tester.runAsync(() => store.createLocal(
+          mark: store.accountMark(),
           eventId: 'evt-1',
           checkpointId: 'cp-1',
           instanceStart: DateTime.utc(2026, 6, 14, 7),
@@ -169,6 +170,24 @@ void main() {
     // The best-effort immediate sync drained it through the RPC.
     expect(api.upserts.single['bib'], '101');
     await pumpUntilStoreWritesSettle(tester);
+  });
+
+  testWidgets('a bib past the limit is refused and kept', (tester) async {
+    await _pumpLoaded(tester);
+    final l10n = AppLocalizations.of(
+        tester.element(find.byType(CheckpointCheckinScreen)));
+    final long = '1' * 33;
+    await tester.enterText(find.byType(TextField), long);
+    await tester.pump();
+    await tester.tap(find.text(l10n.checkpointStampIn));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text(l10n.commonTextTooLong(33, 32)), findsOneWidget);
+    expect(store.rows, isEmpty);
+    expect(tester.widget<TextField>(find.byType(TextField)).controller!.text,
+        long);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pump(const Duration(seconds: 1));
   });
 
   // The gate parses through the canonical isTruthyFlagValue, so it honours
@@ -291,6 +310,29 @@ void main() {
                 "the runner's own unit and would contradict it");
       }
     }
+  });
+
+  testWidgets('a bib typed before a sign-out is not stamped for the next '
+      'account; one typed since is', (tester) async {
+    await _pumpLoaded(tester);
+    final l10n = AppLocalizations.of(
+        tester.element(find.byType(CheckpointCheckinScreen)));
+
+    await tester.enterText(find.byType(TextField), '101');
+    await tester.runAsync(store.clear);
+    await tester.pump();
+    await tester.tap(find.text(l10n.checkpointStampIn));
+    await _settleUntil(tester, () => tester.any(find.text(l10n.checkpointStampFailed)),
+        describe: 'the refusal');
+    expect(store.rows, isEmpty);
+    expect(api.upserts, isEmpty);
+
+    await tester.enterText(find.byType(TextField), '102');
+    await tester.tap(find.text(l10n.checkpointStampIn));
+    await _settleUntil(tester, () => api.upserts.isNotEmpty,
+        describe: 'the new stamp to be sent');
+    expect(api.upserts.single['bib'], '102');
+    await pumpUntilStoreWritesSettle(tester);
   });
 
   testWidgets('an empty bib is rejected without writing', (tester) async {

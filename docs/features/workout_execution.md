@@ -182,6 +182,8 @@ Transition cues stall the halfway / last-50 m tracking on the previous step — 
 
 All three are idempotent and safe during any `isComplete` state.
 
+On the run screen Skip and Rewind share one clock, and a press within 300 ms of the last one that counted is refused ([decisions § 3447](../architecture/decisions.md)): the second half of a double tap would skip a step the runner never saw, or go back one step too many and lose what that step measured.
+
 ## Persistence
 
 Three new `runs.metadata` keys — register in [metadata.md](../backend/metadata.md) in the same turn as shipping the code:
@@ -223,7 +225,7 @@ The phone surfaces a runner reads without opening the app ([decisions § 2140](.
 - **Over 64 steps**: the phone runs them all. The watches hold 64, so `stepsForWatch` sends the first that fit, ending on a rep, with the full count in `total_steps`; the watch's pre-run line and the phone's workout page both say it is shortened.
 - **Broken stored steps**: ignored, and the workout's plain targets run instead (decisions § 3111).
 - **Empty workout structure**: expansion produces zero steps. The runner treats this as an instant `isComplete` and the band doesn't mount. No null-deref.
-- **Plan paces missing**: symbolic paces resolve to defaults (`easy = 360 s/km`, `jog = 420`) with a `debugPrint`. Better than crashing.
+- **Plan paces missing**: symbolic paces resolve to defaults (`easy = 360 s/km`, `jog = 420`) with a `debugPrint`. Better than crashing. When it is the plan's read that failed, or it found no plan, the plan the phone already holds answers if it has the workout; otherwise the run starts with a banner, and each step that takes its pace from the plan has no target: it is not graded, shown, spoken or saved as one (`WorkoutStep.paceUnread`), while a step with its own number is graded as usual. A Start waits four seconds at most for both reads together (decisions § 3452).
 
 ## Testing
 

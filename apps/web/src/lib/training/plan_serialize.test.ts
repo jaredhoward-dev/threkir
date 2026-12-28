@@ -460,3 +460,11 @@ test('JSON refusals carry their codes, and non-export workouts are refused as su
 		'badJsonShape',
 	);
 });
+
+test('parsePlanMarkdown counts a race name in code points', () => {
+	const runner = String.fromCodePoint(0x1f3c3);
+	const table = (race: string) =>
+		['| Week | Date | Type | Distance | Race |', '| --- | --- | --- | --- | --- |', `| 1 | 2027-02-06 | race | 5 km | ${race} |`].join('\n');
+	assert.equal(flattenRaces(parsePlanMarkdown(table(runner.repeat(120))))[0].race_name, runner.repeat(120));
+	assert.throws(() => parsePlanMarkdown(table(runner.repeat(121))), /longer than 120 characters/);
+});

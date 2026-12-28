@@ -86,6 +86,10 @@ class RunPushOutcome {
   /// account's row does not. Such a copy is never dropped unasked.
   final Set<String> holdsMore;
 
+  /// The members of [alreadyStored] whose trace here has heart rate, against a
+  /// row that names no series. For `LocalRunStore.yieldToStored` to hand over.
+  final Set<String> addsHeartRate;
+
   /// The members of [alreadyStored] the runner has deleted and can still
   /// restore: the account refuses them while they are in Recently deleted
   /// (decisions § 3237).
@@ -102,6 +106,7 @@ class RunPushOutcome {
     this.uncompared = const <String>{},
     this.alreadyStored = const <String, String>{},
     this.holdsMore = const <String>{},
+    this.addsHeartRate = const <String>{},
     this.inTrash = const <String>{},
   });
 
@@ -117,6 +122,7 @@ class RunPushOutcome {
     Set<String>? uncompared,
     Map<String, String>? alreadyStored,
     Set<String>? holdsMore,
+    Set<String>? addsHeartRate,
     Set<String>? inTrash,
   }) =>
       RunPushOutcome(
@@ -130,6 +136,7 @@ class RunPushOutcome {
         uncompared: uncompared ?? this.uncompared,
         alreadyStored: alreadyStored ?? this.alreadyStored,
         holdsMore: holdsMore ?? this.holdsMore,
+        addsHeartRate: addsHeartRate ?? this.addsHeartRate,
         inTrash: inTrash ?? this.inTrash,
       );
 

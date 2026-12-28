@@ -646,7 +646,22 @@ export const LOCALES_DIR = join(WEB_DIR, 'src', 'lib', 'i18n', 'locales');
 // still reads 299 KB. Local builds on a Mac: 3007 KB before the merge, 3011
 // after. 3011 + the 7 KB between a Mac and CI + the usual 6 KB of cover, which
 // is still 19 KB under main's 3043.
-export const MAX_CODE_KB = 3024;
+// Raised for PR #1728: a message and a Retry where a failed read used to show
+// nothing, focus kept on about 60 more buttons, and the layouts that load a page
+// again when only its address changes. No dependency change; the largest chunk
+// reads 301 KB. A Linux build of the branch reads 3026 KB across 752 files. Five
+// of those KB are the five new layouts, about 240 bytes each, since every file is
+// rounded up to 1 KB. The second half of the PR brought it
+// to 3030, and a third 3034. Then failed-read notices on seven admin pages, the
+// club lists, the gear page and race control, live results polling, and the
+// lap check on restore: about 720 net lines in 47 files, five of them new. No
+// dependency change and the largest chunk still reads 301 KB. A Linux build reads
+// 3039 KB across 761 files. Thirty more lanes after that (the sign-in that
+// cannot be refreshed, refund terms sent with Register, the live board's
+// changes-only read, import and Strava repairs, gym save marks) bring it to 3079,
+// again with no dependency change and the same 301 KB largest chunk. CI has not
+// built it yet: 3079 + the usual 6 KB of cover.
+export const MAX_CODE_KB = 3085;
 // MAX_CORE_CATALOGUE_KB is 19 since five PRs were folded into #1720: CI read
 // the ja core at 18 KB (17,451 bytes gzipped; main reads 17,219, which rounds
 // to the old ceiling of 17 with no cover left). Fourteen keys joined core, each

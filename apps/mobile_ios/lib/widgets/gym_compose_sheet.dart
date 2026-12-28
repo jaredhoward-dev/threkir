@@ -16,11 +16,13 @@ import '../l10n/gen/app_localizations.dart';
 import 'entry_field_grid.dart';
 import '../local_gym_store.dart';
 import '../metrics.dart';
+import '../offline_sync_store.dart' show AccountMark;
 import '../preferences.dart';
 import '../typed_decimal.dart';
 import 'exercise_catalogue_picker.dart';
 import 'full_screen_form.dart';
 import '../screen_names.dart';
+import 'char_limit_counter.dart';
 import 'confirm_destructive.dart';
 
 /// One exercise-catalogue entry surfaced to the composer (migration
@@ -242,6 +244,7 @@ class _GymComposeSheetState extends State<GymComposeSheet>
   /// losing it loses a revision, not the session.
   /// The workout as it was when the form was filled from it.
   GymEditStart? _openedOn;
+  late final AccountMark _mark;
 
   bool get _draftable => widget.existing == null;
 
@@ -322,6 +325,7 @@ class _GymComposeSheetState extends State<GymComposeSheet>
   @override
   void initState() {
     super.initState();
+    _mark = widget.store.accountMark();
     widget.catalogueSource?.addListener(_onHostCatalogue);
     final existing = widget.existing;
     _titleCtl = TextEditingController(
@@ -347,10 +351,14 @@ class _GymComposeSheetState extends State<GymComposeSheet>
     if (existing != null) {
       // Its sets as this form saves them untouched: a weight shown in pounds
       // comes back a little off the stored kilos, which is not an edit.
-      _openedOn = widget.store.editStart(GymWorkoutCopy(
-        row: existing.row,
-        sets: LocalGymStore.gymSetMaps(_buildSets()),
-      ));
+      _openedOn = (
+        copy: GymWorkoutCopy(
+          row: existing.row,
+          sets: LocalGymStore.gymSetMaps(_buildSets()),
+        ),
+        era: _mark.era,
+        mark: _mark,
+      );
     }
     _initialSnapshot = _snapshot();
     if (_draftable) {
@@ -654,6 +662,10 @@ class _GymComposeSheetState extends State<GymComposeSheet>
       setState(() => _needExercise = true);
       return;
     }
+    if (refuseTooLong(
+        context, [_titleCtl, for (final ex in _exercises) ex.name])) {
+      return;
+    }
     setState(() {
       _needExercise = false;
       _error = null;
@@ -672,6 +684,7 @@ class _GymComposeSheetState extends State<GymComposeSheet>
         );
       } else {
         await widget.store.createLocal(
+          mark: _mark,
           title: title.isEmpty ? null : title,
           startedAt: DateTime.now(),
           isPublic: _isPublic,
@@ -712,6 +725,7 @@ class _GymComposeSheetState extends State<GymComposeSheet>
         const SizedBox(height: 8),
             TextField(
               controller: _titleCtl,
+              buildCounter: charLimitCounter(_titleCtl, 120, onlyOver: true),
               textInputAction: TextInputAction.next,
               decoration: InputDecoration(
                 isDense: true,
@@ -922,6 +936,7 @@ class _GymComposeSheetState extends State<GymComposeSheet>
     if (_datalistNames.isEmpty) {
       return TextField(
           controller: ex.name,
+          buildCounter: charLimitCounter(ex.name, 120, onlyOver: true),
           focusNode: ex.nameFocus,
           textCapitalization: TextCapitalization.words,
           decoration: deco(),
@@ -940,6 +955,7 @@ class _GymComposeSheetState extends State<GymComposeSheet>
       },
       fieldViewBuilder: (context, controller, focusNode, onSubmit) => TextField(
           controller: controller,
+          buildCounter: charLimitCounter(controller, 120, onlyOver: true),
           focusNode: focusNode,
           textCapitalization: TextCapitalization.words,
           decoration: deco(),

@@ -1,3 +1,7 @@
+import 'dart:async';
+
+import 'package:api_client/api_client.dart' show ApiClient;
+import 'package:core_models/core_models.dart' show ParkCollection;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -24,6 +28,23 @@ class _ThrowingSocial extends SocialService {
       throw Exception('backend down');
 }
 
+class _CollectionsApi extends ApiClient {
+  int reads = 0;
+  bool fails = false;
+  Completer<void>? gate;
+
+  @override
+  Future<List<ParkCollection>> fetchParkCollections() async {
+    reads++;
+    final fail = fails;
+    await gate?.future;
+    if (fail) throw Exception('offline');
+    return const [
+      ParkCollection(id: 'col-1', title: 'National parks', slug: 'national-parks'),
+    ];
+  }
+}
+
 ChallengeView _ch({
   required String id,
   required String title,
@@ -34,6 +55,8 @@ ChallengeView _ch({
   int? myRank,
   DateTime? completedAt,
   bool future = false,
+  String metric = 'distance',
+  String? parkCollectionId,
 }) {
   final now = DateTime.now();
   return ChallengeView(
@@ -42,7 +65,7 @@ ChallengeView _ch({
     clubId: null,
     title: title,
     description: null,
-    metric: 'distance',
+    metric: metric,
     scope: 'individual',
     goalValue: 100000,
     activityType: null,
@@ -56,13 +79,14 @@ ChallengeView _ch({
     myRank: myRank,
     participantCount: participantCount,
     completedAt: completedAt,
+    parkCollectionId: parkCollectionId,
   );
 }
 
-Widget _app(SocialService social) => MaterialApp(
+Widget _app(SocialService social, {ApiClient? api}) => MaterialApp(
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
-      home: Scaffold(body: ChallengesScreen(social: social)),
+      home: Scaffold(body: ChallengesScreen(social: social, api: api)),
     );
 
 /// Standalone mount: no hub is listening, so the tab body draws its own small
@@ -169,6 +193,90 @@ void main() {
     expect(find.byType(EmptyState), findsOneWidget);
     expect(find.text('No challenges yet.'), findsOneWidget);
     expect(find.text('MY CHALLENGES'), findsNothing);
+  });
+
+  // decisions § 3494
+  group('a challenge limited to a park collection', () {
+    const unread = "Couldn't load the park collections, so a challenge limited "
+        "to one doesn't say which.";
+    final listed = [
+      _ch(
+          id: 'a',
+          title: 'Every park',
+          joined: true,
+          metric: 'parks',
+          parkCollectionId: 'col-1'),
+      _ch(id: 'b', title: 'Any park', metric: 'parks'),
+    ];
+
+    testWidgets('names the collection in place of the metric', (tester) async {
+      final api = _CollectionsApi();
+      await tester.pumpWidget(_app(_FakeSocial(listed), api: api));
+      await tester.pump();
+      await tester.pump();
+      expect(find.textContaining('National parks · '), findsOneWidget);
+      expect(find.textContaining(RegExp('^Parks · ')), findsOneWidget);
+      expect(find.text(unread), findsNothing);
+      expect(api.reads, 1);
+    });
+
+    testWidgets('nothing is read when no challenge has one', (tester) async {
+      final api = _CollectionsApi()..fails = true;
+      await tester.pumpWidget(
+          _app(_FakeSocial([_ch(id: 'b', title: 'Any park')]), api: api));
+      await tester.pump();
+      await tester.pump();
+      expect(api.reads, 0);
+      expect(find.text(unread), findsNothing);
+    });
+
+    testWidgets('a retired one keeps the metric, and nothing is said to have '
+        'failed', (tester) async {
+      await tester.pumpWidget(_app(
+          _FakeSocial([
+            _ch(
+                id: 'a',
+                title: 'Old parks',
+                metric: 'parks',
+                parkCollectionId: 'col-gone'),
+          ]),
+          api: _CollectionsApi()));
+      await tester.pump();
+      await tester.pump();
+      expect(find.textContaining(RegExp('^Parks · ')), findsOneWidget);
+      expect(find.text(unread), findsNothing);
+    });
+
+    testWidgets('a failed read is said above the list, and Retry names it',
+        (tester) async {
+      final api = _CollectionsApi()..fails = true;
+      await tester.pumpWidget(_app(_FakeSocial(listed), api: api));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text(unread), findsOneWidget);
+      expect(find.text('Every park'), findsOneWidget);
+      expect(find.textContaining(RegExp('^Parks · ')), findsNWidgets(2));
+
+      api.fails = false;
+      await tester.tap(find.text('Retry'));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text(unread), findsNothing);
+      expect(find.textContaining('National parks · '), findsOneWidget);
+    });
+
+    testWidgets('the list does not wait for a read that never answers, and it '
+        'becomes the same message', (tester) async {
+      final api = _CollectionsApi()..gate = Completer<void>();
+      await tester.pumpWidget(_app(_FakeSocial(listed), api: api));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('Every park'), findsOneWidget);
+      expect(find.text(unread), findsNothing);
+      await tester.pump(const Duration(seconds: 15));
+      await tester.pump();
+      expect(find.text(unread), findsOneWidget);
+    });
   });
 
   group('joined-row progress signal', () {

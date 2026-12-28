@@ -13,9 +13,15 @@ class _FakeServer extends http.BaseClient {
   final List<Map<String, dynamic>> held = [];
   final List<Map<String, dynamic>> sent = [];
   final Set<String> trash = {};
+
+  /// What the list says of a deleted run besides its id.
+  Map<String, Object?> deleted = const {};
   final Set<String> events = {};
   bool trashFails = false;
   bool readsFail = false;
+
+  /// Only the question which runs the account holds, before files are removed.
+  bool ownersFail = false;
   bool writesFail = false;
   int reads = 0;
   final Set<String> files = {};
@@ -39,8 +45,13 @@ class _FakeServer extends http.BaseClient {
             'item_kind': 'run',
             'item_id': id,
             'deleted_at': '2026-12-20T00:00:00Z',
+            ...deleted,
           },
       ], 200, request);
+    }
+    // An older database, so these also hold for the write it falls back to.
+    if (request.url.path.endsWith('/rpc/save_imported_runs')) {
+      return _json(const {'code': 'PGRST202', 'message': 'no such function'}, 404, request);
     }
     if (request.url.path.endsWith('/rest/v1/events')) {
       return _json([for (final id in events) {'id': id}], 200, request);
@@ -59,6 +70,9 @@ class _FakeServer extends http.BaseClient {
     reads++;
     if (readsFail) return _json({'message': 'down'}, 403, request);
     final asked = request.url.queryParametersAll;
+    if (ownersFail && asked['select']!.single.contains('user_id')) {
+      return _json({'message': 'down'}, 403, request);
+    }
     bool named(String column, Object? value) =>
         !(asked[column]?.any((f) => f.startsWith('in.')) ?? false) ||
         asked[column]!.any((f) => value != null && f.contains('$value'));
@@ -72,6 +86,31 @@ class _FakeServer extends http.BaseClient {
           Object body, int status, http.BaseRequest request) =>
       http.StreamedResponse(Stream.value(utf8.encode(jsonEncode(body))), status,
           headers: {'content-type': 'application/json'}, request: request);
+}
+
+/// What the phone keeps past a restart.
+class _KeptMaps implements SentMaps {
+  final kept = <String>{};
+  bool broken = false;
+
+  @override
+  Future<void> sent(String userId, String runId) async {
+    if (broken) throw StateError('disk full');
+    kept.add('$userId/$runId');
+  }
+
+  @override
+  Future<Set<String>> sentBy(String userId) async {
+    if (broken) throw StateError('unreadable');
+    return {
+      for (final k in kept)
+        if (k.startsWith('$userId/')) k.substring(userId.length + 1),
+    };
+  }
+
+  @override
+  Future<void> settled(String userId, Iterable<String> runIds) async =>
+      kept.removeAll([for (final id in runIds) '$userId/$id']);
 }
 
 final _seven = DateTime.utc(2026, 4, 9, 7);
@@ -238,6 +277,71 @@ void main() {
     expect(fake.files, {'user-1/there.json.gz'});
   });
 
+  // Decisions § 3545.
+  group('after a restart,', () {
+    late _KeptMaps maps;
+    final run = _run('here',
+        externalId: 'healthconnect:1',
+        track: const [Waypoint(lat: 1, lng: 2), Waypoint(lat: 1.1, lng: 2)]);
+
+    setUp(() => ApiClient.sentMaps = maps = _KeptMaps());
+    tearDown(() => ApiClient.sentMaps = null);
+
+    Future<void> sentWithoutItsRow() async {
+      fake.writesFail = true;
+      await expectLater(api.saveRunsBatch([run]), throwsA(anything));
+      fake
+        ..writesFail = false
+        ..held.add(_row('there', externalId: 'healthconnect:1'))
+        ..files.add('user-1/there.json.gz');
+      api = ApiClient.withClient(client);
+    }
+
+    test('the map of an import given up is still taken back', () async {
+      await sentWithoutItsRow();
+      expect(maps.kept, {'user-1/here'});
+      final out = await api.saveRunsBatch([run]);
+      expect(out.alreadyStored, {'here': 'there'});
+      expect(fake.files, {'user-1/there.json.gz'});
+      expect(maps.kept, isEmpty);
+    });
+
+    test('it stays when the account cannot say who holds the run', () async {
+      await sentWithoutItsRow();
+      fake.ownersFail = true;
+      await api.saveRunsBatch([run]);
+      expect(fake.files, {'user-1/here.json.gz', 'user-1/there.json.gz'});
+      expect(maps.kept, {'user-1/here'});
+    });
+
+    test('a file this phone did not send is not touched', () async {
+      fake
+        ..held.add(_row('there', externalId: 'healthconnect:1'))
+        ..files.add('user-1/here.json.gz');
+      final out = await api.saveRunsBatch([run]);
+      expect(out.alreadyStored, {'here': 'there'});
+      expect(fake.files, {'user-1/here.json.gz'});
+    });
+
+    test('a saved import leaves no note, and a recorded run never has one',
+        () async {
+      final recorded = _run('own', source: RunSource.app, track: run.track);
+      await api.saveRunsBatch([run]);
+      expect(maps.kept, isEmpty);
+      fake.writesFail = true;
+      await expectLater(api.saveRunsBatch([recorded]), throwsA(anything));
+      expect(fake.files, contains('user-1/own.json.gz'));
+      expect(maps.kept, isEmpty);
+    });
+
+    test('a note that cannot be kept does not hold back the push', () async {
+      maps.broken = true;
+      final out = await api.saveRunsBatch([run]);
+      expect(out.failedIds, isEmpty);
+      expect(sentIds(), ['here']);
+    });
+  });
+
   test('a run recorded here is never compared', () async {
     fake.held.add(_row('there'));
     final outcome = await api.saveRunsBatch([
@@ -381,6 +485,93 @@ void main() {
         expect(fake.sent, isEmpty);
       });
     }
+
+    for (final MapEntry(key: how, value: push) in pushes.entries) {
+      Run strava([Map<String, dynamic> more = const {}]) => _run('strava-run',
+          source: RunSource.strava,
+          externalId: 'strava:1',
+          metadata: {'exported_run_id': 'strava:1', ...more});
+
+      test('$how: a file that names no run is a deleted one by its start and '
+          'distance', () async {
+        fake.trash.add(original);
+        for (final (at, metres, same) in [
+          ('2026-04-09T07:02:59+00:00', 5200.0, true),
+          ('2026-04-09T07:02:59+00:00', 5300.0, false),
+          ('2026-04-09T07:03:01+00:00', 5000.0, false),
+          ('2026-04-09T07:00:00.4+00:00', 9000.0, true),
+          // A database that gives no distance.
+          ('2026-04-09T07:00:00.4+00:00', null, true),
+          ('2026-04-09T07:01:00+00:00', null, false),
+        ]) {
+          fake.sent.clear();
+          fake.deleted = {'item_date': at, 'distance_m': ?metres};
+          final outcome = await push([strava()]);
+          expect(fake.sent, hasLength(same ? 0 : 1), reason: '$at $metres');
+          if (same) expect(outcome.inTrash, {'strava-run'});
+        }
+      });
+
+      test('$how: a run that began after the deleted one had ended goes up',
+          () async {
+        fake.trash.add(original);
+        for (final (seconds, same) in [
+          (60, false),
+          (91, true),
+          (0, true),
+          // A database that gives no duration.
+          (null, true),
+        ]) {
+          fake.sent.clear();
+          fake.deleted = {
+            'item_date': '2026-04-09T06:58:30+00:00',
+            'distance_m': 5000,
+            'duration_s': ?seconds,
+          };
+          final outcome = await push([strava()]);
+          expect(fake.sent, hasLength(same ? 0 : 1), reason: '$seconds s');
+          if (same) expect(outcome.inTrash, {'strava-run'});
+        }
+      });
+
+      test('$how: a near copy of a deleted run goes up when the account has the '
+          'run, or the runner asked', () async {
+        fake.trash.add(original);
+        fake.deleted = const {
+          'item_date': '2026-04-09T07:01:00+00:00',
+          'distance_m': 5000,
+        };
+        await push([strava(const {'upload_asked': true})]);
+        expect(fake.sent, hasLength(1));
+
+        fake.sent.clear();
+        fake.held.add(_row('kept'));
+        final held = await push([strava()]);
+        expect(held.alreadyStored, {'strava-run': 'kept'});
+        expect(held.inTrash, isEmpty);
+        expect(fake.sent, isEmpty);
+      });
+    }
+
+    test('an edited import deleted under its own id is still parked to keep or '
+        'delete', () async {
+      fake.trash.add('gone');
+      fake.deleted = const {
+        'item_date': '2026-04-09T07:00:00+00:00',
+        'distance_m': 5000,
+      };
+      final outcome = await api.saveRunsBatch([
+        _run('gone',
+            source: RunSource.strava,
+            externalId: 'strava:1',
+            metadata: const {
+              'exported_run_id': 'strava:1',
+              'edited_here': true,
+            }),
+      ]);
+      expect(outcome.blocked, {'gone': RunPushBlockReason.deletedElsewhere});
+      expect(outcome.inTrash, isEmpty);
+    });
 
     test('a copy already on the account is never written over', () async {
       fake.held.add(row(copy));

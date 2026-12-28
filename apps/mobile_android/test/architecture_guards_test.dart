@@ -669,7 +669,7 @@ void main() {
         source,
         r'Future<void> _stop\(\)\s*async\s*\{',
       );
-      final saveIdx = body.indexOf('widget.runStore.save(');
+      final saveIdx = body.indexOf('widget.runStore.saveRecording(');
       final clearIdx = body.indexOf('widget.runStore.clearInProgress(');
       expect(saveIdx, greaterThan(-1),
           reason: '_stop must call runStore.save(run)');
@@ -701,7 +701,7 @@ void main() {
         source,
         r'Future<void> _stop\(\)\s*async\s*\{',
       );
-      final saveIdx = body.indexOf('widget.runStore.save(');
+      final saveIdx = body.indexOf('widget.runStore.saveRecording(');
       // Find every `if (!mounted) return` (or `if (!mounted)`) that
       // appears BEFORE the save call. There must be zero — the save
       // must be unconditional on widget mount state.
@@ -768,7 +768,7 @@ void main() {
             'flushed cold-start intent) double-save + double-push the run.',
       );
       // The guard must also be reset on discard so the NEXT run can stop.
-      final discardBody = _extractMethodBody(source, r'void _discard\(\)\s*\{');
+      final discardBody = _extractMethodBody(source, r'void _discard\([^)]*\)\s*\{');
       expect(
         discardBody,
         contains('_stopRequested = false'),
@@ -921,6 +921,7 @@ void main() {
       r'Future<void> settleEdit\(Route sent, Set<String> fields\)',
       r'Future<void> dropPendingEdit\(String routeId\)',
       r'Future<void> keepOffline\(Route route\)',
+      r'Future<void> savePage\(Iterable<Route> rows, \{required String\? readFor\}\)',
     ];
     for (final signature in routeEntryPoints) {
       test('LocalRouteStore.$signature is serialised', () {
@@ -1024,7 +1025,7 @@ void main() {
       // encodes on the UI thread and reintroduces the freeze.
       final body = _extractMethodBody(
         source,
-        r'Future<Run> _save\(Run run\)\s*async\s*\{',
+        r'Future<Run> _save\(Run run, \{String\? owner\}\)\s*async\s*\{',
       );
       expect(
         body,
@@ -1109,8 +1110,8 @@ void main() {
       // isolate's stale snapshot of an edited run wins the index merge. It no
       // longer decides anything against the server (decisions § 2147).
       for (final signature in [
-        r'Future<Run> _save\(Run run\)\s*async\s*\{',
-        r'Future<bool> _update\(Run updated\)\s*async\s*\{',
+        r'Future<Run> _save\(Run run, \{String\? owner\}\)\s*async\s*\{',
+        r'Future<bool> _update\(Run updated,[^)]*\)\s*async\s*\{',
       ]) {
         expect(
           _extractMethodBody(source, signature),
@@ -1154,7 +1155,7 @@ void main() {
       // is pushed as a compare-and-swap of the fields it changed.
       final body = _extractMethodBody(
         source,
-        r'Future<bool> _update\(Run updated\)\s*async\s*\{',
+        r'Future<bool> _update\(Run updated,[^)]*\)\s*async\s*\{',
       );
       expect(body, contains('changedRunFields('));
       expect(body, contains('PendingRunEdit('));
@@ -1308,7 +1309,7 @@ void main() {
           reason: 'the keep-public dialog is the consent surface; pin '
               'its localized title key.');
       final dialogIdx = source.indexOf('runLiveShareEndedTitle');
-      final makePublicIdx = source.indexOf('api!.makeRunPublic');
+      final makePublicIdx = source.indexOf('sender.makeRunPublic');
       expect(makePublicIdx, greaterThanOrEqualTo(0),
           reason: 'the explicit keep-public choice still calls '
               'makeRunPublic (inside _resolvePostLiveVisibility).');
@@ -1532,6 +1533,16 @@ void main() {
             'recorded offline sit unsynced until the next foreground '
             'transition or manual tap.',
       );
+    });
+
+    test('main.dart tells the gym store of a sign-in', () {
+      final source = File('lib/main.dart').readAsStringSync();
+      final signedIn = source.substring(
+          source.indexOf('event.event == AuthChangeEvent.signedIn'),
+          source.indexOf('event.event == AuthChangeEvent.signedOut'));
+      expect(signedIn, contains('gymStore.onSignIn(apiNonNull)'),
+          reason: 'a gym screen kept alive over a sign-in goes on drawing '
+              'all-time records from the phone alone (decisions § 3449).');
     });
 
     test('_drainPendingDeletes uses the per-user filter', () {
@@ -5216,14 +5227,15 @@ void main() {
   group('crash recovery is owner-tagged', () {
     test('the owner-tag providers are wired before the recovery save', () {
       // LocalRunStore.save only stamps created_by_user_id when
-      // currentUserIdProvider is set, and the in-progress file is never
-      // tagged while recording. Recovering before the provider was wired left
+      // currentUserIdProvider is set, and a checkpoint started signed out
+      // names nobody. Recovering before the provider was wired left
       // the run untagged, and filterRunsForCurrentUser reads an untagged run
       // as adoptable — so on a shared device the next account to sign in
       // pushed a previous user's crashed run as its own (§67).
       final src = File('lib/main.dart').readAsStringSync();
       final provider = src.indexOf('store.currentUserIdProvider = () => api?.userId;');
-      final recover = src.indexOf('await store.save(evaluation.recovered!);');
+      final recover = 
+          src.indexOf('await store.saveRecording(evaluation.recovered!, owner: owner);');
       expect(provider, isNonNegative);
       expect(recover, isNonNegative);
       expect(
@@ -5232,6 +5244,18 @@ void main() {
         reason: 'in-progress recovery must run after the owner tag is wired, '
             'or the recovered run is adoptable by the next account.',
       );
+      // Another account's is put away before anything can offer it.
+      final keep = src.indexOf('await keepPartialFor(store, partial!, owner);');
+      expect(keep, isNonNegative);
+      final evaluate = src.indexOf(
+          'evaluateInProgressPartial(partial, ownerErased: ownerErased)');
+      expect(keep, lessThan(evaluate));
+      // A deleted account's is neither put away nor offered (§ 3501).
+      final erased = src.indexOf('store.isErased(owner)');
+      expect(erased, isNonNegative);
+      expect(erased, lessThan(keep));
+      expect(src.indexOf('store.erasedRecordingLeft'),
+          inExclusiveRange(0, evaluate));
     });
   });
 
@@ -5375,6 +5399,7 @@ void main() {
           final before = src.substring(0, at).trimRight();
           if (before.endsWith('.') ||
               before.endsWith('`') ||
+              before.endsWith('=>') ||
               before.endsWith('await')) {
             continue;
           }
@@ -5857,6 +5882,11 @@ void main() {
       // nothing else, cancelling leaves the runner exactly where they were,
       // and the account screen's withdrawal control reverses either way.
       'widgets/ai_disclosure_notice.dart::l10n.coachConsentHeadline': 1,
+      // The club's location could not be looked up: try again, save without a
+      // map point, or go back to the form with everything typed still there. A
+      // club with no point is looked up again on its next save (decisions
+      // § 3445).
+      'widgets/club_form_sheet.dart::(no title)': 1,
       // An agreement, not a confirm: accepting joins the club and declining
       // leaves the caller where it was, so neither button can lose data.
       'widgets/activity_waiver_dialog.dart::l10n.clubWaiverTitle': 1,
@@ -5929,12 +5959,12 @@ void main() {
       // The race-course tools (decisions § 2381). Claiming takes an
       // unclaimed race and destroys nothing; linking replaces the course with
       // another public club route, undone by linking the old one again;
-      // suggesting queues a suggestion and links nothing. `dialogTitle` is the
+      // suggesting queues a suggestion and links nothing. `approving` is the
       // link dialog, which also approves a suggestion (linking through the
       // same checks); its Remove course is held for the undo window, never
       // committed from the dialog (decisions § 2396).
       'screens/race_detail_screen.dart::l.raceCourseClaimTitle': 1,
-      'screens/race_detail_screen.dart::dialogTitle': 1,
+      'screens/race_detail_screen.dart::approving != null': 1,
       'screens/race_detail_screen.dart::l.raceCourseSuggestTitle': 1,
       // The one-time driver safety notice for Drive this course. Cancel leaves
       // the screen before anything has started; "I understand" only records
@@ -6181,7 +6211,9 @@ void main() {
           final onError = block.indexOf('onCommitError:');
           final body =
               block.substring(start, onError > start ? onError : block.length);
-          if (!body.contains('mounted')) {
+          // The gear form's hidden rows are a notifier outside the form, so
+          // the row has to come back even when the form is gone (§ 3483).
+          if (!body.contains('mounted') && !body.contains('_showWear(')) {
             offenders.add('${f.path} (unguarded restore)');
           }
         }

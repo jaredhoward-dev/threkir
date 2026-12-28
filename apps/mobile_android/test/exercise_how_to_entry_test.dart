@@ -240,6 +240,7 @@ void main() {
               of: find.widgetWithText(ListTile, 'Bird-dog'),
               matching: find.byKey(_entry)),
           findsOneWidget);
+      expectChipLabelsWhole(tester);
     });
   });
 

@@ -59,6 +59,28 @@ void main() {
     expect(read.contains('.range('), isFalse);
   });
 
+  test('a result list reads the whole field by id, then ranks it', () {
+    final read = body('Future<List<EventResultView>> fetchEventResults(',
+        'final byId = <String, String?>{};');
+    expect(read.contains('walkKeyset([byRowId],'), isTrue,
+        reason: 'an unranged select silently truncates at 1000 finishers');
+    expect(read.contains('q.or(after)'), isTrue);
+    expect(read.contains("const byRowId = KeysetKey('id',"), isTrue,
+        reason: 'a finish renumbers the ranks behind it, so a walk in rank '
+            'order skips or repeats whoever moves between two pages');
+    expect(read.contains('results.sort(compareEventResultRows);'), isTrue);
+    expect(read.contains(".order('rank'"), isFalse);
+  });
+
+  test('a result list chunks the names it reads', () {
+    final read = body('Future<List<EventResultView>> fetchEventResults(',
+        'EventResultView(\n');
+    expect(read.contains('for (final c in chunkList(ids))'), isTrue,
+        reason: 'past about 100 ids the request answers empty and every '
+            'finisher loses their name (decisions § 653)');
+    expect(read.contains(".inFilter('id', c)"), isTrue);
+  });
+
   test('both orders end on the column the primary key leaves unique', () {
     // club_members is keyed on (club_id, user_id): my clubs fix user_id, so
     // club_id is unique among them; one club's queue fixes club_id, so

@@ -3,16 +3,21 @@ import 'dart:io';
 
 import 'package:api_client/api_client.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wakelock_plus_platform_interface/wakelock_plus_platform_interface.dart';
 
+import '../lib/double_tap_gate.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/local_gym_store.dart';
 import '../lib/local_routine_store.dart';
-import '../lib/offline_sync_store.dart' show SyncState;
+import '../lib/offline_sync_store.dart'
+    show AccountMark, OfflineSyncStore, SyncState;
 import '../lib/screens/gym_session_screen.dart';
+import '../lib/widgets/gym_execution_band.dart';
 import '../lib/widgets/gym_notice_card.dart';
 import 'editor_layout.dart';
+import 'hold_key.dart';
 import 'pump_until.dart';
 
 /// No-op so the session screen's `WakelockPlus.enable()` / `.disable()` don't
@@ -116,6 +121,7 @@ StoredRoutine _tripleRoutine() => StoredRoutine(
 class _ThrowingGymStore extends LocalGymStore {
   @override
   Future<StoredGymWorkout> createLocal({
+    required AccountMark mark,
     String? id,
     String? title,
     required DateTime startedAt,
@@ -150,6 +156,7 @@ class _GatedGymStore extends LocalGymStore {
 
   @override
   Future<StoredGymWorkout> createLocal({
+    required AccountMark mark,
     String? id,
     String? title,
     required DateTime startedAt,
@@ -161,6 +168,7 @@ class _GatedGymStore extends LocalGymStore {
   }) async {
     await gate.future;
     final stored = await super.createLocal(
+      mark: mark,
       id: id,
       title: title,
       startedAt: startedAt,
@@ -256,7 +264,16 @@ Future<void> _pumpUntil(
 }) =>
     pumpUntil(tester, done, describe: describe, timeout: timeout);
 
+/// Longer than a double tap, so the next press counts (decisions § 3447).
+const _betweenSets = Duration(milliseconds: 320);
+
 void main() {
+  final realClock = doubleTapClock;
+  setUp(() => doubleTapClock = () => TestWidgetsFlutterBinding.instance.clock
+      .now()
+      .millisecondsSinceEpoch);
+  tearDown(() => doubleTapClock = realClock);
+
   setUpAll(() {
     TestWidgetsFlutterBinding.ensureInitialized();
     WakelockPlusPlatformInterface.instance = _NoOpWakelock();
@@ -426,6 +443,107 @@ void main() {
     expect(find.widgetWithText(TextField, 'Distance (m)'), findsNothing);
   });
 
+  group('a double tap', () {
+    final complete = find.widgetWithText(FilledButton, 'Complete set');
+    final skip = find.widgetWithText(OutlinedButton, 'Skip set');
+
+    Finder onStep(String name) => find.descendant(
+        of: find.byType(GymExecutionBand), matching: find.text(name));
+
+    Future<void> open(WidgetTester tester) async {
+      final g = await _gymStore(tester);
+      addTearDown(() => g.dir.deleteSync(recursive: true));
+      await tester.pumpWidget(_screen(g.store, _tripleRoutine()));
+      await tester.pump();
+      expect(onStep('Bench'), findsOneWidget);
+    }
+
+    testWidgets('on Complete logs one set', (tester) async {
+      await open(tester);
+      await tester.tap(complete);
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.tap(complete);
+      await tester.pump();
+      expect(onStep('Squat'), findsOneWidget);
+    });
+
+    testWidgets('on Skip skips one set, and the two buttons share the wait',
+        (tester) async {
+      await open(tester);
+      await tester.tap(skip);
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.tap(skip);
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.tap(complete);
+      await tester.pump();
+      expect(onStep('Squat'), findsOneWidget);
+    });
+
+    testWidgets('is not what quick sets are: each press past the wait counts',
+        (tester) async {
+      await open(tester);
+      await tester.tap(complete);
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.tap(complete);
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.tap(complete);
+      await tester.pump();
+      expect(onStep('Row'), findsOneWidget,
+          reason: 'the refused press must not start the wait again');
+      await tester.pump(_betweenSets);
+      await tester.tap(complete);
+      await tester.pump();
+      expect(find.text('Finish'), findsOneWidget);
+    });
+
+    testWidgets('a screen reader presses Complete like anyone else',
+        (tester) async {
+      final semantics = tester.ensureSemantics();
+      await open(tester);
+      tester.semantics.tap(find.semantics.byLabel('Complete set'));
+      await tester.pump(_betweenSets);
+      expect(onStep('Squat'), findsOneWidget);
+      tester.semantics.tap(find.semantics.byLabel('Complete set'));
+      await tester.pump();
+      expect(onStep('Row'), findsOneWidget);
+      semantics.dispose();
+    });
+  });
+
+  group('a held key (decisions § 3466)', () {
+    Finder onStep(String name) => find.descendant(
+        of: find.byType(GymExecutionBand), matching: find.text(name));
+
+    Future<void> open(WidgetTester tester) async {
+      final g = await _gymStore(tester);
+      addTearDown(() => g.dir.deleteSync(recursive: true));
+      await tester.pumpWidget(_screen(g.store, _tripleRoutine()));
+      await tester.pump();
+      expect(onStep('Bench'), findsOneWidget);
+    }
+
+    for (final label in ['Complete set', 'Skip set']) {
+      for (final key in [
+        LogicalKeyboardKey.enter,
+        LogicalKeyboardKey.space,
+        LogicalKeyboardKey.select,
+      ]) {
+        testWidgets('${key.keyLabel} on $label counts once', (tester) async {
+          await open(tester);
+          await focusButton(tester, find.text(label));
+          await holdKey(tester, key, between: () => tester.pump(_betweenSets));
+          expect(onStep('Squat'), findsOneWidget);
+
+          await tester.pump(_betweenSets);
+          await tester.sendKeyEvent(key);
+          await tester.pump();
+          expect(onStep('Row'), findsOneWidget,
+              reason: 'the next press is a press of its own');
+        });
+      }
+    }
+  });
+
   testWidgets('Complete on the last step finishes the session', (tester) async {
     final g = await _gymStore(tester);
     addTearDown(() => g.dir.deleteSync(recursive: true));
@@ -435,12 +553,12 @@ void main() {
 
     // Complete set 1 → advances to set 2 (still on the entry view).
     await tester.tap(find.widgetWithText(FilledButton, 'Complete set'));
-    await tester.pump();
+    await tester.pump(_betweenSets);
     expect(find.widgetWithText(FilledButton, 'Complete set'), findsOneWidget);
 
     // Complete set 2 → workout complete; the finish view + its CTA appear.
     await tester.tap(find.widgetWithText(FilledButton, 'Complete set'));
-    await tester.pump();
+    await tester.pump(_betweenSets);
     expect(find.text('Finish'), findsOneWidget);
     expect(find.byIcon(Icons.flag_outlined), findsOneWidget);
   });
@@ -494,7 +612,7 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.tap(find.widgetWithText(FilledButton, 'Complete set'));
-    await tester.pump();
+    await tester.pump(_betweenSets);
 
     await _close(tester);
     await tester.pumpAndSettle();
@@ -515,7 +633,7 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.tap(find.widgetWithText(FilledButton, 'Complete set'));
-    await tester.pump();
+    await tester.pump(_betweenSets);
 
     await _close(tester);
     await tester.pumpAndSettle();
@@ -547,7 +665,7 @@ void main() {
     await tester.tap(find.text('open session'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Complete set'));
-    await tester.pump();
+    await tester.pump(_betweenSets);
     await _close(tester);
     await tester.pumpAndSettle();
     await tester.tap(_inDialog('Leave — keep draft'));
@@ -561,7 +679,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Set 2 of 2 · 2 of 2 in session'), findsOneWidget);
     await tester.tap(find.widgetWithText(FilledButton, 'Complete set'));
-    await tester.pump();
+    await tester.pump(_betweenSets);
     await _close(tester);
     await tester.pumpAndSettle();
     await tester.tap(_inDialog('Leave — keep draft'));
@@ -584,7 +702,7 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.tap(find.widgetWithText(FilledButton, 'Complete set'));
-    await tester.pump();
+    await tester.pump(_betweenSets);
 
     await _close(tester);
     await tester.pumpAndSettle();
@@ -600,6 +718,118 @@ void main() {
     expect(find.widgetWithText(FilledButton, 'Complete set'), findsOneWidget);
     expect(g.store.workouts, isEmpty);
 
+  });
+
+  for (final saved in [false, true]) {
+    testWidgets(
+        'a session open over a sign-out ${saved ? 'and already saved ' : ''}'
+        'is not saved for the next account, and says so', (tester) async {
+      final g = await _gymStore(tester);
+      addTearDown(() => g.dir.deleteSync(recursive: true));
+      await tester.pumpWidget(_launcher(g.store, _routine()));
+      await tester.tap(find.text('open session'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Complete set'));
+      await tester.pump(_betweenSets);
+      if (saved) {
+        await tester.pump(const Duration(seconds: 10));
+        await _pumpUntil(tester, () => g.store.workouts.isNotEmpty,
+            describe: 'the periodic save');
+      }
+      var cleared = false;
+      unawaited(g.store.clear().then((_) => cleared = true));
+      await _pumpUntil(tester, () => cleared, describe: 'the sign-out');
+
+      await _close(tester);
+      await tester.pumpAndSettle();
+      await tester.tap(_inDialog('Leave — keep draft'));
+      await _pumpUntil(tester,
+          () => tester.any(find.textContaining("Couldn't save your draft")),
+          describe: 'the draft-save failure banner');
+
+      expect(find.text('open session'), findsNothing);
+      expect(g.store.rowsById, isEmpty);
+      expect(g.dir.listSync(), isEmpty);
+    });
+  }
+
+  for (final saved in [false, true]) {
+    testWidgets(
+        'a session open over a sign-out ${saved ? 'and already saved ' : ''}'
+        'is saved once the same account is back (decisions § 3512)',
+        (tester) async {
+      String? signedIn = 'a';
+      OfflineSyncStore.currentUserIdProvider = () => signedIn;
+      addTearDown(() => OfflineSyncStore.currentUserIdProvider = null);
+      final g = await _gymStore(tester);
+      addTearDown(() => g.dir.deleteSync(recursive: true));
+      await tester.pumpWidget(_launcher(g.store, _routine()));
+      await tester.tap(find.text('open session'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Complete set'));
+      await tester.pump(_betweenSets);
+      if (saved) {
+        await tester.pump(const Duration(seconds: 10));
+        await _pumpUntil(tester, () => g.store.workouts.isNotEmpty,
+            describe: 'the periodic save');
+      }
+      final before = g.store.workouts.map((w) => w.id).toList();
+      signedIn = null;
+      var cleared = false;
+      unawaited(g.store.clear().then((_) => cleared = true));
+      await _pumpUntil(tester, () => cleared, describe: 'the sign-out');
+      expect(g.store.workouts, isEmpty);
+      signedIn = 'a';
+
+      await _close(tester);
+      await tester.pumpAndSettle();
+      await tester.tap(_inDialog('Leave — keep draft'));
+      await _pumpUntil(tester, () => tester.any(find.text('open session')),
+          describe: 'the save on leaving');
+
+      final kept = g.store.workouts.single;
+      expect(kept.sets, hasLength(1));
+      expect(kept.row['title'], 'Bench routine');
+      expect((kept.row['metadata'] as Map)['gym_session_draft'], isA<Map>());
+      if (saved) expect([kept.id], before);
+    });
+  }
+
+  testWidgets(
+      'a session discarded once the same account is back is deleted there too '
+      '(decisions § 3512)', (tester) async {
+    String? signedIn = 'a';
+    OfflineSyncStore.currentUserIdProvider = () => signedIn;
+    addTearDown(() => OfflineSyncStore.currentUserIdProvider = null);
+    final g = await _gymStore(tester);
+    addTearDown(() => g.dir.deleteSync(recursive: true));
+    await tester.pumpWidget(_launcher(g.store, _routine()));
+    await tester.tap(find.text('open session'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Complete set'));
+    await tester.pump(_betweenSets);
+    await tester.pump(const Duration(seconds: 10));
+    await _pumpUntil(tester, () => g.store.workouts.isNotEmpty,
+        describe: 'the periodic save');
+    final draft = g.store.workouts.single;
+    unawaited(g.store.persist(StoredGymWorkout(
+          row: draft.row,
+          sets: draft.sets,
+          syncState: SyncState.synced,
+          lastModifiedAt: draft.lastModifiedAt,
+        )));
+    signedIn = null;
+    var cleared = false;
+    unawaited(g.store.clear().then((_) => cleared = true));
+    await _pumpUntil(tester, () => cleared, describe: 'the sign-out');
+    signedIn = 'a';
+
+    await _close(tester);
+    await tester.pumpAndSettle();
+    await tester.tap(_inDialog('Discard'));
+    await _pumpUntil(tester, () => tester.any(find.text('open session')),
+        describe: 'the discard to return to the launcher');
+    expect(g.store.rowsById[draft.id]?.syncState, SyncState.pendingDelete);
   });
 
   testWidgets('a session finished on another device says so and keeps its sets',
@@ -634,7 +864,7 @@ void main() {
     // Its fields hold the first set's numbers; the second is another effort.
     await tester.enterText(find.byType(TextField).first, '3');
     await tester.tap(find.widgetWithText(FilledButton, 'Complete set'));
-    await tester.pump();
+    await tester.pump(_betweenSets);
     await _close(tester);
     await tester.pumpAndSettle();
     expect(_inDialog('Discard'), findsNothing);
@@ -659,7 +889,7 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.tap(find.widgetWithText(FilledButton, 'Complete set'));
-    await tester.pump();
+    await tester.pump(_betweenSets);
 
     await _close(tester);
     await tester.pumpAndSettle();
@@ -682,7 +912,7 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.tap(find.widgetWithText(FilledButton, 'Complete set'));
-    await tester.pump();
+    await tester.pump(_betweenSets);
     // The periodic save starts creating the draft row and is held there.
     await tester.pump(const Duration(seconds: 10));
 
@@ -711,9 +941,9 @@ void main() {
 
     // Each Complete logs the prefilled target (5 reps × 80 kg) onto the step.
     await tester.tap(find.widgetWithText(FilledButton, 'Complete set'));
-    await tester.pump();
+    await tester.pump(_betweenSets);
     await tester.tap(find.widgetWithText(FilledButton, 'Complete set'));
-    await tester.pump();
+    await tester.pump(_betweenSets);
 
     // Finish → createLocal writes a file; run it on the real event loop and
     // wait for the (api == null) save path to land in the store.
@@ -744,20 +974,20 @@ void main() {
 
     // Bench: log the prefilled 10 × 100 target.
     await tester.tap(find.widgetWithText(FilledButton, 'Complete set'));
-    await tester.pump();
+    await tester.pump(_betweenSets);
 
     // Squat: skipped by mistake.
     await tester.tap(find.widgetWithText(OutlinedButton, 'Skip set'));
-    await tester.pump();
+    await tester.pump(_betweenSets);
 
     // On Row now; go back to redo the squat.
     await tester.tap(find.widgetWithText(OutlinedButton, 'Previous'));
     await tester.pump();
 
     await tester.tap(find.widgetWithText(FilledButton, 'Complete set'));
-    await tester.pump();
+    await tester.pump(_betweenSets);
     await tester.tap(find.widgetWithText(FilledButton, 'Complete set'));
-    await tester.pump();
+    await tester.pump(_betweenSets);
 
     await tester.runAsync(() => tester.tap(find.text('Finish')));
     await _pumpUntil(tester, () => tester.any(find.text('Workout saved')),
@@ -801,7 +1031,7 @@ void main() {
     await tester.pump();
 
     await tester.tap(find.widgetWithText(FilledButton, 'Complete set'));
-    await tester.pump();
+    await tester.pump(_betweenSets);
     await tester.tap(find.widgetWithText(OutlinedButton, 'Previous'));
     await tester.pump();
 
@@ -811,11 +1041,11 @@ void main() {
 
     // Re-Complete without editing, then skip out to the finish view.
     await tester.tap(find.widgetWithText(FilledButton, 'Complete set'));
-    await tester.pump();
+    await tester.pump(_betweenSets);
     await tester.tap(find.widgetWithText(OutlinedButton, 'Skip set'));
-    await tester.pump();
+    await tester.pump(_betweenSets);
     await tester.tap(find.widgetWithText(OutlinedButton, 'Skip set'));
-    await tester.pump();
+    await tester.pump(_betweenSets);
 
     await tester.runAsync(() => tester.tap(find.text('Finish')));
     await _pumpUntil(tester, () => tester.any(find.text('Workout saved')),
@@ -960,7 +1190,7 @@ void main() {
       expect(skip.hitTestable(), findsOneWidget);
       for (var i = 0; i < 2; i++) {
         await tester.tap(find.widgetWithText(FilledButton, 'Complete set'));
-        await tester.pump();
+        await tester.pump(_betweenSets);
       }
       final finish = find.widgetWithText(FilledButton, 'Finish');
       await tester.ensureVisible(finish);

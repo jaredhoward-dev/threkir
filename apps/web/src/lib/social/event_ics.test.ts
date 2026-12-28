@@ -740,10 +740,19 @@ test('buildEventSeriesIcs returns null for a series with no occurrences at all',
 	);
 });
 
-test('icsFilename slugs the title and always ends in .ics', () => {
-	assert.equal(icsFilename('Saturday Long Run'), 'saturday-long-run.ics');
-	assert.equal(icsFilename('  !!!  '), 'event.ics');
-	assert.equal(icsFilename('Café 10K — Île'), 'caf-10k-le.ics');
+test('icsFilename keeps the title in its own script and always ends in .ics', () => {
+	assert.equal(icsFilename('Saturday Long Run'), 'Saturday_Long_Run.ics');
+	assert.equal(icsFilename('Café 10K — Île'), 'Café_10K_—_Île.ics');
+	assert.equal(icsFilename('皇居ランニング'), '皇居ランニング.ics');
+	assert.equal(icsFilename(' /// '), 'event.ics');
+});
+
+test('a series file says so however long or empty the title is', () => {
+	assert.equal(icsFilename('Track night', { series: true }), 'Track_night-series.ics');
+	assert.equal(icsFilename('///', { series: true }), 'event-series.ics');
+	const long = icsFilename('皇'.repeat(200), { series: true });
+	assert.match(long, /^皇+-series\.ics$/);
+	assert.ok(Buffer.byteLength(long) <= 255);
 });
 
 // RFC 5545 §3.3.11: TSAFE-CHAR excludes every CONTROL character except HTAB,

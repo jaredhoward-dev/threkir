@@ -2,13 +2,14 @@
 	// "Report as your organisation" (issue #1363, decisions § 2441). Rendered
 	// only for an owner or admin of a verified club other than the one the
 	// content belongs to; submit_organiser_dispute is the real gate.
+	import { charLimit, refuseTooLong } from '#lib/util/char_limit.svelte.ts';
 	import Modal from './Modal.svelte';
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
-	import { fetchMyClubs, submitOrganiserDispute } from '#lib/core/data.ts';
-	import { organiserClubsOf, type OrganiserClubCandidate } from '#lib/integrations/race_course_access.ts';
+	import { submitOrganiserDispute } from '#lib/core/data.ts';
+	import type { OrganiserClubCandidate } from '#lib/integrations/race_course_access.ts';
 	import { DISPUTE_NOTES_MAX, disputeClubsFor } from '#lib/social/organiser_dispute.ts';
 	import type { OrganiserDisputeTargetKind } from '#lib/types.ts';
 
@@ -22,8 +23,9 @@
 		/// Who answers for the content, when the page knows; their own content
 		/// is never offered.
 		ownerId?: string | null;
-		/// The runner's organiser clubs, when the page already read them.
-		organiserClubs?: OrganiserClubCandidate[];
+		/// The runner's organiser clubs, read by the page, which also says when
+		/// they could not be read.
+		organiserClubs: OrganiserClubCandidate[];
 		/// The page offers the action as a row of its `ActionMenu` (issue #1631
 		/// rule 5): no button here, the row calls `open()` while `available`.
 		menuRow?: boolean;
@@ -41,7 +43,6 @@
 		available = $bindable(false),
 	}: Props = $props();
 
-	let loaded = $state<OrganiserClubCandidate[]>([]);
 	let shown = $state(false);
 	let clubId = $state<string | null>(null);
 	let notes = $state('');
@@ -49,22 +50,8 @@
 	let error = $state<string | null>(null);
 
 	const clubs = $derived(
-		ownerId != null && auth.user?.id === ownerId ? [] : disputeClubsFor(organiserClubs ?? loaded, targetClubId),
+		ownerId != null && auth.user?.id === ownerId ? [] : disputeClubsFor(organiserClubs, targetClubId),
 	);
-
-	// Auxiliary: a failed read hides the action, never breaks the page.
-	$effect(() => {
-		if (organiserClubs || !auth.loggedIn) return;
-		let live = true;
-		fetchMyClubs()
-			.then((rows) => {
-				if (live) loaded = organiserClubsOf(rows);
-			})
-			.catch((e) => console.error('organiser dispute: club read failed', e));
-		return () => {
-			live = false;
-		};
-	});
 
 	// The page keeps `available` after this component is gone, so the answer
 	// is withdrawn on teardown and whenever the target changes. The effect
@@ -92,6 +79,7 @@
 	}
 
 	async function submit() {
+		if (refuseTooLong([notes, DISPUTE_NOTES_MAX])) return;
 		if (busy || !clubId) return;
 		busy = true;
 		error = null;
@@ -145,7 +133,7 @@
 			<textarea
 				bind:value={notes}
 				rows="3"
-				maxlength={DISPUTE_NOTES_MAX}
+				{@attach charLimit(DISPUTE_NOTES_MAX, () => notes)}
 				placeholder={m('organiserDispute.notesPlaceholder')}
 				data-testid="organiser-dispute-notes"
 			></textarea>

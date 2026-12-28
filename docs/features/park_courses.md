@@ -539,8 +539,9 @@ the same section (web `RunParkCourseAttempts.svelte`, Dart
   catalogue effort, park course or not, with its state ("Excluded" /
   "Under review") in place of the rank pill and the trimmed `state_reason`
   under the row; the effort read already carries both columns
-  (`select('*')`). An `ok` effort, a board row with no state, and a state the
-  build does not know keep the rank pill. The rule is pure on each side:
+  (`select('*')`). An `ok` effort and a board row with no state
+  keep the rank pill; a state the build does not know reads "Rank
+  unavailable" (decisions § 3498). The rule is pure on each side:
   `segments/effort_state.ts` (`effortStanding`) and `catalogueEffortHeld`.
 
 ### Fixing a time off the board
@@ -901,6 +902,19 @@ The link queues no scoring pass. Taking it off leaves the time on the board,
 as before. If the move fails, the link is still saved and the time stays the
 runner's own.
 
+**Run detail after a link (decisions § 3498).** Linking a run from run detail,
+on web and the phone, reads the times again without a reload. The page asks
+`run_park_courses_scored` first and reads the times after it: only times read
+after a yes are final, and an `unclaimed` one still among them is on a course
+the route is not for, so it keeps its Add to board. Until then no Add to board
+is offered on that run, and the line says the time is being checked. A no, or
+a read that failed, is asked again every 30 seconds, six checks in all
+(`COURSE_LINK_RECHECK_CAP`, the phone's `kCourseLinkRecheckCap`), and none
+while the page is hidden; after the last the line says it is taking a while
+and to open the run again later. The Segments list and the attempt cards are
+read again after each check, and the Segments list also after Add to board
+(decisions § 3515).
+
 **Add to board on web run detail.** `RunParkCourseChips.svelte` splits what
 `run_park_course_times` returns (`groupCourseTimes` in
 `apps/web/src/lib/parks/course_claim.ts`): an `unclaimed` time is not a chip.
@@ -933,7 +947,9 @@ row itself is hidden from them by the select policy.
 (`RunSegmentEfforts.svelte`) reads the owner's own effort rows, so it holds
 the unclaimed one. `effortStanding` (`segments/effort_state.ts`) answers
 `unclaimed` for it and the pill reads "Not on the board" instead of a place
-the ranks read cannot give.
+the ranks read cannot give. A state this build cannot name reads "Rank
+unavailable" there on web and the phone, and a course chip shows places only
+for an `ok` time, whatever rank arrives with it (decisions § 3498).
 
 **The admin effort panel.** `SegmentEffortState` in `types.ts` holds all four
 column values, and `check_constraint_unions.mjs` holds it to the CHECK with
@@ -1258,7 +1274,9 @@ change that.
   Who decided and when is kept off that table, in
   `private.segment_effort_state_log`, written by a trigger on every state
   change and readable by no client role, so the runner never sees the
-  decider. Every board reader calls
+  decider. Once the decider deletes their account the log holds the nil uuid in
+  place of their id, which the admin history shows as a deleted account; null is
+  the system (decisions § 3538). Every board reader calls
   `private.effort_counts_on_boards(run_id, state)`, which is the run-level
   rule above and `state = 'ok'`; the shared-constants guard requires that call,
   `head_to_head`'s catalogue branch asks the same call for an on-foot type (decisions § 2637; its explicit `cycle` mode compares `ok` efforts), the recap's park lines (web
@@ -1852,7 +1870,7 @@ because a course is something you go and do, not a stretch you happen to run.
   centre), and any place with a course within 1,000 km is offered below the
   matches as a "Courses near …" row (`course_place_search.ts`). A place is
   never applied by typing: tapping its row clears the search, sets the
-  "Near: …" chip (focus moves to it; removing it undoes it) and orders the
+  "Near …" chip (focus moves to it; removing it undoes it) and orders the
   parks from it. With no name match the view says "No parks or courses are
   called “…”" above the place rows, or "No parks, courses or places called
   “…”" when there are none; a failed lookup says so and leaves the name
@@ -2350,7 +2368,10 @@ platforms:
   separators, the characters Windows reserves and control characters become
   a word break, runs of whitespace one underscore, dots and spaces at either
   end go, the name is cut between characters at 200 bytes of UTF-8, and a
-  name with nothing left is `course.gpx`.
+  name with nothing left is `course.gpx`. Invisible format characters
+  (bidi controls, zero-width marks) go too; a zero-width joiner or non-joiner
+  stays only where the script or an emoji needs it. The route exports name
+  their files the same way (decisions § 3434).
 - **Start and finish boxes** (decisions § 2582): when the segment has both
   stored lines (`start_gate_*`, `end_gate_*`, the lines the matcher times),
   the map draws a green start box behind the start line and a red finish box
@@ -3382,8 +3403,9 @@ is now live, when an entry's checks are not the manifest's or not ones the
 gate emits, and when an unbuilt park's entry outlives its folder being added.
 `node scripts/parks/list_waits.mjs [--region <region>] [--park <slug>]` prints
 every open wait across the catalogue as JSON, which the weekly re-check below
-reads. An `unbuilt_parks.json` that cannot be read or parsed is one of the
-problems it prints before exiting 1, whatever the narrowing, and a problem
+reads. A park's `manifest.json` or `waits.json` that cannot be read or parsed
+is one of the problems it prints before exiting 1, and so is an
+`unbuilt_parks.json`, that one whatever the narrowing; a problem
 with one of that file's entries is printed only when `--region` and `--park`
 take its park. The record
 holds 37 held courses in 12 parks and 5 unbuilt ones (the Twin Lakes and
@@ -4033,7 +4055,8 @@ largest radius (`NEAR_YOU_PLACE_REACH_M`, derived from `NEAR_YOU_RADII_KM`;
 the Courses view's rule, § 2591, with this list's own reach); a failed lookup
 says so with Retry. The picked place lives in the page's state only, and the
 latest of Use my location, a pick and Clear wins: a late fix sets nothing, and
-a failed locate clears the place it was replacing. Still owed by S4: the "Part of"
+a failed locate says why above the list and keeps the place in use, as the
+phone does (decisions § 3514). Still owed by S4: the "Part of"
 line on the share-course page (SSR by the share-entity Lambda, which reads no
 ticks) and a Playwright spec for the Explore pin tick.
 `park-collections-pages.spec.ts` drives the list, the checklist, the line and
@@ -4079,8 +4102,9 @@ cards' worst case) and `races_courses_screen_test.dart` cover the ticks.
   set. A park loaded later joins by itself. `min_course_distance_m` /
   `max_course_distance_m` narrow which courses count.
   `private.park_in_collection` is the one copy of the park rule and
-  `private.park_collection_courses` the one copy of the course rule; the
-  catalogue check's `parkInCollection` mirrors the first for the committed
+  `private.park_collection_courses_in` the one copy of the course rule;
+  `private.park_collection_courses` is that rule over the active collections.
+  The catalogue check's `parkInCollection` mirrors the first for the committed
   parks.
 - **What is ticked is a park unit, not a `parks` row.** Yellowstone is five
   rows, one per area. Rows that share an `nps_park_code` are one unit
@@ -4131,6 +4155,11 @@ cards' worst case) and `races_courses_screen_test.dart` cover the ticks.
   the list through `private.load_park_collections` before the rest of the
   official catalogue ([official_content.md § The catalogue](official_content.md#the-catalogue)).
   A collection the list drops is retired (`is_active` false), never deleted.
+  It leaves the lists, the ticks and the challenge picker, but a challenge
+  that already has it goes on counting its courses, new runs included
+  (migration `20280723100000`, decisions § 3510). A new challenge cannot take
+  it: the server refuses with `park_collection_retired` (migration
+  `20280725700000`, decisions § 3528).
 - **`near-you` is a reserved slug.** The "parks near you" list is computed on
   the device from a place the runner picks; nothing about it is stored, so no
   stored collection may take its slug (the table, the loader and the catalogue

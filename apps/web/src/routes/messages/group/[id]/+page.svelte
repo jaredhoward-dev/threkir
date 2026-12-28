@@ -6,6 +6,7 @@
 	// own block leaves a placeholder where the blocked person's message was.
 	// A group the viewer is not in, one that does not exist and one they left
 	// without writing anything all read the same: not available.
+	import { charLimit, refuseTooLong } from '#lib/util/char_limit.svelte.ts';
 	import { handsFocus, handsFocusOnLeave } from '#lib/util/focus_handoff.ts';
 	import { tick, untrack } from 'svelte';
 	import { page } from '$app/state';
@@ -47,7 +48,7 @@
 	} from '#lib/core/data.ts';
 	import { DM_THREAD_POLL_MS, mergeDmMessages, mergeDmPollPage, type DmOrderKey } from '#lib/social/dm_thread.ts';
 	import { mergeGroupThread, placeholdersSince } from '#lib/social/group_messages.ts';
-	import { canEditDm } from '#lib/social/dm_edit.ts';
+	import { canEditDm, DM_BODY_MAX } from '#lib/social/dm_edit.ts';
 	import { parseDmReaction, withMyDmReaction, type DmReaction, type DmReactionRow } from '#lib/social/dm_reactions.ts';
 	import { DmImageEncodeError, encodeDmImage } from '#lib/social/dm_image_encode.ts';
 
@@ -373,6 +374,7 @@
 	}
 
 	async function send() {
+		if (refuseTooLong([draft, DM_BODY_MAX])) return;
 		const id = groupId;
 		const photo = groupPhoto;
 		const body = drafts[id] ?? '';
@@ -444,6 +446,7 @@
 	}
 
 	async function saveEdit() {
+		if (refuseTooLong([editDraft, DM_BODY_MAX])) return;
 		const targetId = editingId;
 		const id = groupId;
 		if (!targetId || editBusy || !editDraft.trim()) return;
@@ -648,7 +651,7 @@
 											onkeydown={onEditKeydown}
 											aria-label={tr('messages.editLabel')}
 											rows="2"
-											maxlength="4000"
+											{@attach charLimit(DM_BODY_MAX, () => editDraft)}
 											data-testid="dm-edit-input"
 										></textarea>
 										{#if editError}<p class="edit-error" role="alert">{editError}</p>{/if}
@@ -733,7 +736,7 @@
 				placeholder={tr('messages.composerPlaceholder')}
 				aria-label={tr('groups.composerLabel', { title })}
 				rows="1"
-				maxlength="4000"
+				{@attach charLimit(DM_BODY_MAX, () => draft)}
 			></textarea>
 			<button class="btn btn-primary" onclick={send} aria-disabled={sending || preparingPhoto || (!draft.trim() && !groupPhoto)}>
 				{sending ? '…' : tr('messages.send')}

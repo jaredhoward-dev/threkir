@@ -6,6 +6,7 @@ import 'package:path_provider/path_provider.dart';
 import 'local_food_store.dart';
 import 'local_gear_store.dart';
 import 'local_gym_store.dart';
+import 'local_run_store.dart' show checkpointOwner;
 import 'offline_store_wipe.dart';
 import 'offline_sync_store.dart';
 
@@ -21,7 +22,7 @@ import 'offline_sync_store.dart';
 /// after it started.
 ///
 /// The marker's own write time is when the deletion was confirmed. Some
-/// folders carry no owner (gym, food, the run in progress), and sign-out has
+/// folders carry no owner (gym, food), and sign-out has
 /// always emptied them outright; a file last written before that time is what
 /// it should have removed, and a newer one is somebody's work since.
 class AccountErasureMarkers {
@@ -228,8 +229,8 @@ class AccountErasureMarkers {
 
   /// Delete what was last written no later than [confirmedAt] in the places
   /// that carry no owner. False when a file could not be removed.
-  /// [importsToo] false leaves the archive of an import: signing out does not
-  /// end one, deleting the account does.
+  /// [importsToo] false leaves the archive of an import and a run in progress:
+  /// signing out does not end those, deleting the account does.
   bool sweepDeviceWide(DateTime confirmedAt, {bool importsToo = true}) {
     final folders = [
       for (final store in <OfflineSyncStore>[
@@ -257,10 +258,23 @@ class AccountErasureMarkers {
         complete = false;
       }
     }
-    files.addAll([
-      File('${documents.path}/runs/in_progress.json'),
-      File('${documents.path}/runs/in_progress_route.json'),
-    ]);
+    // Signing out keeps a run in progress for its account.
+    if (importsToo) {
+      final checkpoint = File('${documents.path}/runs/in_progress.json');
+      try {
+        // One that names its account goes with that account's runs, which
+        // also leaves word that there was one, or stays if it is another's.
+        if (!checkpoint.existsSync() || checkpointOwner(checkpoint) == null) {
+          files.addAll([
+            checkpoint,
+            File('${documents.path}/runs/in_progress_route.json'),
+          ]);
+        }
+      } catch (e) {
+        debugPrint('Account erasure: checkpoint not read: $e');
+        complete = false;
+      }
+    }
     if (!importsToo) complete = sweepShared(confirmedAt) && complete;
     return _sweep(files, confirmedAt) && complete;
   }

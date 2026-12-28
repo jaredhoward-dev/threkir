@@ -16,6 +16,7 @@ import type { Translate } from './rate_limit_message';
 import { rateLimitErrorMessage } from './rate_limit_message';
 import { databaseCodeDecides } from '../core/auth_errors';
 import { AppError } from '../core/app_error';
+import { SIGN_IN_UNREAD } from '../core/supabase_error';
 import { loggableMessage } from '../util/loggable_message';
 
 function field(e: unknown, name: 'code' | 'message' | 'name'): string {
@@ -47,6 +48,15 @@ export function errorCopyKey(e: unknown): MessageKey {
 	const says = (text: string) => !databaseCodeDecides(code) && msg.includes(text);
 
 	if (code === '23P01') return 'planDetail.planOverlap';
+	// Before the 401 and network rules: the sign-in is still saved, and a retry
+	// in place can take a minute (decisions § 3527). Offline, the connection is
+	// what to fix. An Edge Function's code arrives as the message.
+	if (
+		(code === SIGN_IN_UNREAD || says(SIGN_IN_UNREAD)) &&
+		(typeof navigator === 'undefined' || navigator.onLine !== false)
+	) {
+		return 'coachChat.errorSignInUnread';
+	}
 	if (name === 'AbortError' || name === 'TimeoutError' || code === '57014' || says('timed out')) {
 		return 'errorCopy.timeout';
 	}
@@ -56,6 +66,9 @@ export function errorCopyKey(e: unknown): MessageKey {
 		// supabase-js's wrapper for a fetch that rejected before an Edge
 		// Function answered: the same failure as the bare TypeError above.
 		name === 'FunctionsFetchError' ||
+		// supabase-auth's own, from signing in. Status 0 is no answer at all; a
+		// 5xx carries its own.
+		(name === 'AuthRetryableFetchError' && httpStatus === 0) ||
 		(typeof navigator !== 'undefined' && navigator.onLine === false)
 	) {
 		return 'errorCopy.offline';
