@@ -199,11 +199,12 @@ void main() {
       await tester.tap(find.byTooltip('Delete observation').first);
       await tester.pump();
       await tester.tap(find.byTooltip('Close'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
+      await pumpUntil(tester, () => !tester.any(find.text('Wear log')),
+          describe: 'the form to close');
       await tester.tap(find.text('open'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('Wear log'), findsOneWidget);
     }
 
     testWidgets('stays hidden, before and after the delete lands',
