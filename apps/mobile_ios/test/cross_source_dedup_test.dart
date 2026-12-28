@@ -184,6 +184,55 @@ void main() {
       expect(isCrossSourceDuplicate(hc, zero), isFalse);
     });
 
+    group('short laps', () {
+      final seven = DateTime.utc(2026, 4, 15, 7);
+      Run lap(RunSource source, int startS, int seconds) => Run(
+            id: '$source-$startS',
+            startedAt: seven.add(Duration(seconds: startS)),
+            duration: Duration(seconds: seconds),
+            distanceMetres: 300,
+            track: const [],
+            source: source,
+          );
+
+      for (final (held, incoming) in [
+        (RunSource.strava, RunSource.healthconnect),
+        (RunSource.strava, RunSource.healthkit),
+        (RunSource.garmin, RunSource.app),
+        (RunSource.healthconnect, RunSource.healthconnect),
+      ]) {
+        test('$incoming against $held: the next lap is a run of its own, a '
+            'copy is not', () {
+          for (final (startS, seconds, heldSeconds, same) in [
+            (90, 60, 60, false),
+            (-90, 60, 60, false),
+            (60, 60, 60, false),
+            (59, 60, 60, true),
+            (5, 58, 60, true),
+            // Neither start and distance nor an unknown end tells them apart.
+            (90, 60, 0, true),
+            (-90, 0, 60, true),
+          ]) {
+            expect(
+                isCrossSourceDuplicate(lap(incoming, startS, seconds),
+                    [lap(held, 0, heldSeconds)]),
+                same,
+                reason: '$startS s, $seconds s against $heldSeconds s');
+          }
+        });
+      }
+
+      test('the second distance does not bring a finished lap back', () {
+        expect(
+            isCrossSourceDuplicate(
+                lap(RunSource.healthconnect, 90, 60), [
+              lap(RunSource.strava, 0, 60),
+            ],
+                alsoDistanceMetres: 301),
+            isFalse);
+      });
+    });
+
     test('empty existing → never a duplicate', () {
       final hc = _run(
         source: RunSource.healthconnect,

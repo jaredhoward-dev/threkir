@@ -67,7 +67,7 @@ class Database {
 			fetchGoneOnStrava: async () => new Set(),
 			fetchOwned: async () => ({
 				runIds: ids(this.runs),
-				trashedRuns: new Map([...this.trash].map((id) => [id, { itemDate: null, distanceM: null }])),
+				trashedRuns: new Map([...this.trash].map((id) => [id, { itemDate: null, distanceM: null, durationS: null }])),
 				runIdByExternalId: new Map(
 					this.owned(this.runs, uid)
 						.filter((r) => typeof r.external_id === 'string')

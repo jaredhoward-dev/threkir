@@ -43,7 +43,7 @@ const account = {
 	/// The run the account got while the import ran.
 	arrived: null as StoredRun | null,
 	/// Recently deleted, as `list_deleted_items` answers; an error when set to one.
-	deleted: [] as Array<{ item_id: string; item_date: string | null; distance_m?: number | null }> | { code: string; message: string },
+	deleted: [] as Array<{ item_id: string; item_date: string | null; distance_m?: number | null; duration_s?: number | null }> | { code: string; message: string },
 };
 
 beforeEach(() => {
@@ -270,6 +270,21 @@ test('a file with no id is left out when a deleted run started that second, or w
 		account.deleted = [{ ...route, distance_m: added[0] * by }, { ...indoor, distance_m: added[1] }];
 		assert.deepEqual(tally(await importGarminBundle(file)), expected, `${by}: the second started three minutes and a second off`);
 		account.runs = [];
+	}
+});
+
+test('a file that starts after a deleted run had ended is a run of its own', async () => {
+	const file = await bundle({ 'one.gpx': gpx('2026-06-01'), 'two.tcx': treadmill });
+	assert.equal((await importGarminBundle(file)).imported, 2);
+	const near = account.runs.map((r, i) => ({
+		item_id: `${i}`,
+		item_date: new Date(Date.parse(r.started_at) - 90_000).toISOString(),
+		distance_m: r.distance_m,
+	}));
+	for (const [duration_s, expected] of [[60, [2, 0, 0, 0]], [91, [0, 0, 2, 0]], [0, [0, 0, 2, 0]]] as const) {
+		account.runs = [];
+		account.deleted = near.map((d) => ({ ...d, duration_s }));
+		assert.deepEqual(tally(await importGarminBundle(file)), expected, `${duration_s} s`);
 	}
 });
 

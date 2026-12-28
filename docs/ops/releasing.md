@@ -876,6 +876,9 @@ and install from there.
   phones** (migration `20280702100000`, decisions § 3432). On an older database
   `list_deleted_items` gives no `distance_m`, and an import only recognises a
   deleted run it can name or that started in the same second.
+  The same goes for the duration (`duration_s`, migration `20280708100000`,
+  decisions § 3469): without it a short lap can still be left out as a copy of
+  a deleted one.
 - **The policy change notice has its own order** (backend, worker, web, then
   the phones): [email.md § Policy change notice](../features/email.md#policy-change-notice).
   `mcp_training_load_read` is off in `apps/backend/ops/prod_config.json`;

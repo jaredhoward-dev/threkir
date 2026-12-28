@@ -46,6 +46,14 @@ export interface ImportedEffort extends RunIdentity {
 	durationS?: number;
 }
 
+/// A run read from a file, as the check against Recently deleted takes it. Its
+/// duration is the one it would be stored with, 0 when the file has none.
+export interface ImportedFileRun {
+	startedAt: string;
+	distancesM: readonly number[];
+	durationS: number;
+}
+
 /// Max start-time gap (seconds) for two rows to be the same effort.
 export const CROSS_PROVIDER_START_TOLERANCE_S = 180;
 /// Max relative distance difference for two rows to be the same effort.
@@ -89,20 +97,23 @@ export function isStoredCopy(candidate: ImportedEffort, existing: readonly Impor
 
 /// Whether a file that names no run holds one of [deleted], the runs in Recently
 /// deleted: it started in the same second, which two runs cannot do, or it
-/// passes the cross-provider rule under any of [distancesM]. A false start the
+/// is an `isStoredCopy` of it under any of its distances. A false start the
 /// runner deleted can sit that close to the run they kept, so the distance has
-/// to agree. A database older than the distance answers by the second alone
-/// (decisions § 3417, § 3432). Dart twin: `isDeletedEffort`.
-export function isDeletedRun(
-	startedAt: string,
-	distancesM: readonly number[],
-	deleted: Iterable<DeletedRun>,
-): boolean {
-	const startedAtMs = Date.parse(startedAt);
-	for (const { itemDate, distanceM } of deleted) {
-		const run = { startedAtMs: Date.parse(itemDate ?? ''), distanceM: distanceM ?? NaN };
+/// to agree, and a lap that began after the deleted one ended is a run of its
+/// own. A database older than the distance answers by the second alone, one
+/// older than the duration by start and distance (decisions § 3417, § 3432,
+/// § 3469). Dart twin: `isDeletedEffort`; both replay `deleted_run_cases` in
+/// `fixtures/strava_other_upload_cases.json`.
+export function isDeletedRun(file: ImportedFileRun, deleted: Iterable<DeletedRun>): boolean {
+	const startedAtMs = Date.parse(file.startedAt);
+	for (const { itemDate, distanceM, durationS } of deleted) {
+		const run = {
+			startedAtMs: Date.parse(itemDate ?? ''),
+			distanceM: distanceM ?? NaN,
+			durationS: durationS ?? undefined,
+		};
 		if (Math.abs(startedAtMs - run.startedAtMs) < 1000) return true;
-		if (distancesM.some((d) => isCrossProviderDuplicate({ startedAtMs, distanceM: d }, [run]))) return true;
+		if (file.distancesM.some((d) => isStoredCopy({ startedAtMs, distanceM: d, durationS: file.durationS }, [run]))) return true;
 	}
 	return false;
 }

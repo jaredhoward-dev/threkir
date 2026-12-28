@@ -1283,9 +1283,13 @@ class BackupService {
       Map<String, dynamic> archived, Iterable<cm.DeletedRun> deleted) {
     final startedAt = cm.parseIsoStrictValue(archived['started_at']);
     final metres = archived['distance_m'];
+    final lasted = archived['duration_s'];
     return startedAt != null &&
-        deleted.any((d) => cm.isDeletedEffort(
-            startedAt, metres is num ? metres.toDouble() : 0, d));
+        deleted.any((d) => cm.isDeletedEffort((
+              startedAt: startedAt,
+              distanceMetres: metres is num ? metres.toDouble() : 0,
+              duration: Duration(seconds: lasted is num ? lasted.toInt() : 0),
+            ), d));
   }
 
   static bool _heldFromAnotherSource(

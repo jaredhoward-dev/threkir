@@ -514,6 +514,38 @@ void main() {
       expect(store.summaryRuns, hasLength(2));
     });
 
+    testWidgets('a lap that began after one from another source had ended is '
+        'added', (tester) async {
+      final store = await _makeStore();
+      await tester.runAsync(() => store.save(Run(
+            id: 'watch-lap',
+            startedAt: DateTime.utc(2026, 4, 9, 7, 30),
+            duration: const Duration(seconds: 60),
+            distanceMetres: 300,
+            track: const [],
+            source: RunSource.garmin,
+          )));
+      await _pump(
+        tester,
+        store,
+        _write(
+            'laps.csv',
+            utf8.encode('date,distance_m,duration_s,pace_s_per_km,source\n'
+                '2026-04-09T07:30:05Z,302,58,192,app\n'
+                '2026-04-09T07:31:30Z,300,60,200,app\n')),
+      );
+
+      await _tapUntil(tester, _csvButton,
+          until: () => tester.any(find.textContaining(
+              l10n.importStatusImported(1, 'CSV'))),
+          describe: 'the CSV import to add the second lap');
+
+      expect(store.summaryRuns.map((r) => r.startedAt), unorderedEquals([
+        DateTime.utc(2026, 4, 9, 7, 30),
+        DateTime.utc(2026, 4, 9, 7, 31, 30),
+      ]));
+    });
+
     testWidgets('another account\'s runs come in under ids of their own',
         (tester) async {
       final store = await _makeStore();

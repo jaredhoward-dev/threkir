@@ -144,6 +144,7 @@ export interface StravaArchiveStore {
 		exportedRunId: string | null;
 		startedAt: string;
 		distancesM: readonly number[];
+		durationS: number;
 	}): Promise<'skipped' | 'trashed' | null>;
 	/// Null when the runner deleted the activity and can still restore it;
 	/// `alreadyHere` is the run the account got after `existingRuns` was read.
@@ -408,12 +409,12 @@ async function importOne(
 		track?.length ?? 0,
 		fileDistanceM,
 	);
-	const known = await store.knownRun({ exportedRunId, startedAt, distancesM: [runDistanceM] });
+	const durationS = storedDurationS(row.durationS, track);
+	const known = await store.knownRun({ exportedRunId, startedAt, distancesM: [runDistanceM], durationS });
 	if (known !== null) {
 		progress[known]++;
 		return null;
 	}
-	const durationS = storedDurationS(row.durationS, track);
 	const photos = photoPaths(archive, row);
 	const entry = { name: row.name || row.id, startedAt };
 

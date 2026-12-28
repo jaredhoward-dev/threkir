@@ -70,8 +70,13 @@ void main() {
 
   test('a deleted run is known by its second, or by its start and distance',
       () {
-    bool deleted(Duration later, double? metres) => isDeletedEffort(
-        seven, 5000, (startedAt: seven.add(later), distanceMetres: metres));
+    const lasted = Duration(minutes: 30);
+    final run = (startedAt: seven, distanceMetres: 5000.0, duration: lasted);
+    bool deleted(Duration later, double? metres) => isDeletedEffort(run, (
+          startedAt: seven.add(later),
+          distanceMetres: metres,
+          duration: lasted,
+        ));
     expect(deleted(const Duration(milliseconds: 900), 9000), isTrue);
     expect(deleted(const Duration(milliseconds: 900), null), isTrue);
     expect(deleted(const Duration(seconds: 1), null), isFalse);
@@ -79,7 +84,34 @@ void main() {
     expect(deleted(const Duration(seconds: 180), 5300), isFalse);
     expect(deleted(const Duration(seconds: 181), 5000), isFalse);
     expect(
-        isDeletedEffort(seven, 5000, (startedAt: null, distanceMetres: 5000)),
+        isDeletedEffort(
+            run, (startedAt: null, distanceMetres: 5000, duration: lasted)),
         isFalse);
+  });
+
+  test('isDeletedEffort answers the case table web replays', () {
+    final cases = (jsonDecode(
+            File('../../fixtures/strava_other_upload_cases.json')
+                .readAsStringSync())
+        as Map<String, dynamic>)['deleted_run_cases'] as List;
+    expect(cases.length, greaterThanOrEqualTo(15));
+    DateTime at(dynamic r) => seven.add(Duration(seconds: r['start_s'] as int));
+    for (final c in cases) {
+      final run = c['candidate'];
+      final deleted = c['deleted'];
+      final lasted = deleted['duration_s'] as int?;
+      expect(
+          isDeletedEffort((
+            startedAt: at(run),
+            distanceMetres: (run['distance_m'] as num).toDouble(),
+            duration: Duration(seconds: run['duration_s'] as int),
+          ), (
+            startedAt: at(deleted),
+            distanceMetres: (deleted['distance_m'] as num?)?.toDouble(),
+            duration: lasted == null ? null : Duration(seconds: lasted),
+          )),
+          c['deleted_run'],
+          reason: c['name'] as String);
+    }
   });
 }

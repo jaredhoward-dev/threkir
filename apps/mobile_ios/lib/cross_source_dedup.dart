@@ -11,25 +11,25 @@
 ///
 /// This helper is a pure fuzzy-match: a candidate import duplicates
 /// an existing run when their start times agree within ±180 seconds
-/// AND their distances agree within ±5%. The window is wide enough
+/// AND their distances agree within ±5% AND the two were under way at
+/// the same moment ([isStoredCopy]). The window is wide enough
 /// to absorb the small clock + GPS-distance variance you get
 /// between platforms (Garmin recorded the start at second 0; Strava
 /// ingested it 2 seconds later; Health Connect summarised it
-/// 1 second after that), tight enough to never falsely match two
-/// genuinely-different runs.
+/// 1 second after that). Two short laps can start that close, which is
+/// what the third condition tells apart.
 
 import 'package:core_models/core_models.dart';
 
 import 'run_stats.dart' show haversineMetres;
 
 /// Returns true when `candidate` looks like a re-import of one of the
-/// `existing` runs from a different source — start within the tolerance AND
-/// distance within the fraction (both axes, so a warm-up + race of similar
-/// distance but well-separated starts is never suppressed).
+/// `existing` runs from a different source, by the rule every importer shares
+/// ([isStoredCopy]): about the same start and distance, and under way at the
+/// same moment, so a short lap is not taken for the one before it. A run that
+/// does not say how long it lasted is judged by start and distance alone.
 ///
-/// The near-duplicate math is the byte-identical twin of the canonical
-/// `isCrossProviderDuplicate` (start-gap ≤ 180 s AND |Δdist| ≤ 5% of the
-/// LARGER distance). Two mobile-specific guards stay on top of it: the
+/// Two mobile-specific guards stay on top of it: the
 /// comparison is cross-source only (`r.source == candidate.source` is skipped
 /// — same-source re-imports are guarded by the per-user `external_id` unique
 /// index at the DB, the mobile equivalent of the web importers running their
@@ -62,16 +62,23 @@ bool isCrossSourceDuplicate(
   for (final r in existing) {
     // Same-source pairs are normally left to the external_id index — except
     // for an aggregator, where "same source" says nothing about which app
-    // actually recorded the run. Two genuinely distinct runs cannot start
-    // within 180 s of each other AND match to 5 % on distance, so widening
-    // the comparison here can't suppress a real one.
+    // actually recorded the run.
     if (r.source == candidate.source &&
         !kAggregatorSources.contains(candidate.source)) {
       continue;
     }
     for (final distance in distances) {
-      if (isSameEffort(candidate.startedAt, distance, r.startedAt,
-          r.distanceMetres)) {
+      if (isStoredCopy(
+          (
+            startedAt: candidate.startedAt,
+            distanceMetres: distance,
+            duration: candidate.duration,
+          ),
+          (
+            startedAt: r.startedAt,
+            distanceMetres: r.distanceMetres,
+            duration: r.duration,
+          ))) {
         return true;
       }
     }
