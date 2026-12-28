@@ -243,8 +243,11 @@ test.describe('host cancels a paid occurrence (M8)', () => {
 		await page.locator(`[data-refunds="${startsAt}"]`).getByTestId('occurrence-refunds-retry').click();
 		await expect(retry).toHaveCount(1, { timeout: 10_000 });
 		expect(sent).toBe(0);
-		const off = await getAdminClient().from('event_exceptions').select('instance_start').eq('event_id', id);
-		expect(off.data?.map((row) => Date.parse(row.instance_start))).toEqual([Date.parse(other)]);
+		const off = await readRows(
+			'the dates still called off',
+			getAdminClient().from('event_exceptions').select('instance_start').eq('event_id', id)
+		);
+		expect(off.map((row) => Date.parse(row.instance_start))).toEqual([Date.parse(other)]);
 		// The date that is still off can be refunded next.
 		await expect(retry).toHaveAttribute('aria-disabled', 'false');
 		await retry.click();
