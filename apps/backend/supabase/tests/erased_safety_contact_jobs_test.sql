@@ -16,8 +16,8 @@ select plan(18);
 create function pg_temp.u(p text) returns uuid language sql immutable as
 $$ select ('34870000-0000-4000-8000-' || lpad(p, 12, '0'))::uuid $$;
 
-insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
-select pg_temp.u(k), 'authenticated', 'authenticated', k || '@contactgone.local', '', now(), now()
+insert into auth.users (id, aud, role, email, email_confirmed_at, encrypted_password, created_at, updated_at)
+select pg_temp.u(k), 'authenticated', 'authenticated', k || '@contactgone.local', now(), '', now(), now()
   from unnest(array['c1', 'c2']) k;
 delete from jobs;
 
