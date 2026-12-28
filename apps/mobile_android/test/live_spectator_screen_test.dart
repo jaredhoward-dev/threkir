@@ -29,8 +29,8 @@ import 'worst_case_layout.dart';
 /// terminal-state branch in `_hydrate` can be driven without a backend.
 /// Subclassing the real type keeps it a drop-in for the screen's `api`.
 class _FakeApi extends ApiClient {
-  final RunRow? run;
-  final List<Map<String, dynamic>> pings;
+  RunRow? run;
+  List<Map<String, dynamic>> pings;
 
   /// How many run reads fail before one succeeds, to drive the error state
   /// and its Retry without a backend.
@@ -621,6 +621,101 @@ void main() {
         expect(find.text('Waiting for GPS'), findsOneWidget);
         expect(find.text('Connecting'), findsNothing);
         await tester.pumpWidget(const SizedBox());
+      });
+    });
+  });
+
+  // decisions § 3522
+  group('LiveSpectatorScreen — a share that went quiet', () {
+    final note = find.byKey(const Key('quiet-note'));
+    RunRow stub(Duration ago, {DateTime? concludedAt}) => _run(
+          durationS: 0,
+          startedAt: DateTime.now().toUtc().subtract(ago),
+          concludedAt: concludedAt,
+        );
+    Map<String, dynamic> pingAgo(Duration ago) =>
+        _ping(DateTime.now().subtract(ago));
+
+    Future<void> watch(WidgetTester tester, _FakeApi api,
+        Future<void> Function(dynamic state) body) async {
+      await tester.runAsync(() async {
+        await _pumpApi(tester, api);
+        await tester.pump();
+        await tester.pump();
+        await body(tester.state(find.byType(LiveSpectatorScreen)));
+        await tester.pumpWidget(const SizedBox());
+      });
+    }
+
+    realtimeWidgetTest('says the signal was lost and when, never finished, '
+        'and comes back on a new position', (tester) async {
+      final api = _FakeApi(
+        run: stub(const Duration(hours: 30)),
+        pings: [pingAgo(const Duration(hours: 20))],
+      );
+      await watch(tester, api, (state) async {
+        expect(find.text('Signal lost'), findsNWidgets(2));
+        expect(find.textContaining('Last position: '), findsOneWidget);
+        expect(find.byKey(const Key('conclusion-card')), findsNothing);
+        await (state.debugCheckConcluded() as Future<void>);
+        await tester.pump();
+        expect(find.text('Finished'), findsNothing);
+
+        api.pings = [pingAgo(Duration.zero)];
+        await (state.debugPollPings() as Future<void>);
+        await tester.pump();
+        expect(find.text('Live'), findsOneWidget);
+        expect(note, findsNothing);
+      });
+    });
+
+    realtimeWidgetTest('with no position left, says so instead of waiting',
+        (tester) async {
+      final api = _FakeApi(run: stub(const Duration(hours: 60)));
+      await watch(tester, api, (_) async {
+        expect(find.text('No position'), findsOneWidget);
+        expect(note, findsOneWidget);
+        expect(find.text('Waiting for GPS'), findsNothing);
+      });
+    });
+
+    realtimeWidgetTest('a share the runner stopped is not a finished run, '
+        'until its result arrives', (tester) async {
+      final concludedAt =
+          DateTime.now().toUtc().subtract(const Duration(minutes: 40));
+      final api = _FakeApi(
+        run: stub(const Duration(minutes: 90), concludedAt: concludedAt),
+        pings: [pingAgo(const Duration(minutes: 41))],
+      );
+      await watch(tester, api, (state) async {
+        expect(find.text('Sharing ended'), findsOneWidget);
+        expect(find.byKey(const Key('conclusion-card')), findsNothing);
+        expect(_metricValue(tester, 'runner-timer'), '10:00');
+        expect(find.byKey(const Key('race-clock')), findsNothing);
+
+        api.run = _run(
+          durationS: 5400,
+          startedAt: api.run!.startedAt,
+          concludedAt: concludedAt,
+        );
+        await (state.debugCheckConcluded() as Future<void>);
+        await tester.pump();
+        expect(find.byKey(const Key('conclusion-card')), findsOneWidget);
+      });
+    });
+
+    realtimeWidgetTest('a run no longer public does not turn into a lost '
+        'signal', (tester) async {
+      final api = _FakeApi(
+        run: stub(const Duration(minutes: 90)),
+        pings: [pingAgo(const Duration(seconds: 5))],
+      );
+      await watch(tester, api, (state) async {
+        expect(find.text('Live'), findsOneWidget);
+        api.run = null;
+        await (state.debugCheckConcluded() as Future<void>);
+        await tester.pump();
+        expect(find.text('Sharing ended'), findsOneWidget);
       });
     });
   });

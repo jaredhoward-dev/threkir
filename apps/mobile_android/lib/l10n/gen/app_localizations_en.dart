@@ -7432,6 +7432,50 @@ class AppLocalizationsEn extends AppLocalizations {
   String get liveSpectatorBadgeStale => 'Delayed';
 
   @override
+  String get liveSpectatorBadgeSignalLost => 'Signal lost';
+
+  @override
+  String get liveSpectatorBadgeNoPosition => 'No position';
+
+  @override
+  String get liveSpectatorBadgeSharingEnded => 'Sharing ended';
+
+  @override
+  String get liveSpectatorSignalLostTitle => 'Signal lost';
+
+  @override
+  String liveSpectatorLastPositionAt(String time) {
+    return 'Last position: $time';
+  }
+
+  @override
+  String get liveSpectatorSignalLostBody =>
+      'Nothing newer has arrived since then. The phone may be out of coverage, paused or out of power. This screen can\'t tell whether the run is still going, and it updates by itself if a new position arrives.';
+
+  @override
+  String get liveSpectatorNoPositionTitle => 'No position to show';
+
+  @override
+  String liveSpectatorSharingSince(String time) {
+    return 'Sharing started: $time';
+  }
+
+  @override
+  String get liveSpectatorNoPositionBody =>
+      'This screen has no position from the runner\'s phone. Positions are removed after 48 hours, so an older one may be gone. This screen can\'t tell whether the run is still going, and it updates by itself if a new position arrives.';
+
+  @override
+  String get liveSpectatorSharingEndedTitle => 'Live sharing has ended';
+
+  @override
+  String get liveSpectatorSharingEndedBody =>
+      'The runner stopped sharing, or the run is no longer public. That doesn\'t mean the run is finished.';
+
+  @override
+  String get liveSpectatorQuietUnchecked =>
+      'This screen couldn\'t check for a newer position just now, so there may be one. It keeps trying.';
+
+  @override
   String get liveSpectatorBadgeApproximate => 'Approximate';
 
   @override

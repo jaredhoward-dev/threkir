@@ -6907,6 +6907,50 @@ class AppLocalizationsJa extends AppLocalizations {
   String get liveSpectatorBadgeStale => '遅延';
 
   @override
+  String get liveSpectatorBadgeSignalLost => '信号途絶';
+
+  @override
+  String get liveSpectatorBadgeNoPosition => '位置情報なし';
+
+  @override
+  String get liveSpectatorBadgeSharingEnded => '共有終了';
+
+  @override
+  String get liveSpectatorSignalLostTitle => '信号が途絶えました';
+
+  @override
+  String liveSpectatorLastPositionAt(String time) {
+    return '最後の位置: $time';
+  }
+
+  @override
+  String get liveSpectatorSignalLostBody =>
+      'それ以降、新しい位置は届いていません。スマートフォンが圏外、一時停止中、または電池切れの可能性があります。ランがまだ続いているかどうかは、この画面ではわかりません。新しい位置が届くと自動で更新されます。';
+
+  @override
+  String get liveSpectatorNoPositionTitle => '表示できる位置がありません';
+
+  @override
+  String liveSpectatorSharingSince(String time) {
+    return '共有開始: $time';
+  }
+
+  @override
+  String get liveSpectatorNoPositionBody =>
+      'ランナーのスマートフォンからの位置がありません。位置は48時間後に削除されるため、それより前のものは消えている可能性があります。ランがまだ続いているかどうかは、この画面ではわかりません。新しい位置が届くと自動で更新されます。';
+
+  @override
+  String get liveSpectatorSharingEndedTitle => 'ライブ共有は終了しました';
+
+  @override
+  String get liveSpectatorSharingEndedBody =>
+      'ランナーが共有を停止したか、ランが公開されなくなりました。ランが終了したという意味ではありません。';
+
+  @override
+  String get liveSpectatorQuietUnchecked =>
+      '今は新しい位置を確認できなかったため、新しい位置がある可能性があります。確認を続けています。';
+
+  @override
   String get liveSpectatorBadgeApproximate => 'おおよその位置';
 
   @override

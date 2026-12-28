@@ -16,7 +16,7 @@
 	import { watchMapResize } from '#lib/routes/map_resize.ts';
 	import { lockNorthUp } from '#lib/geo/map_north_up.ts';
 	import { formatPace, formatDistance } from '#lib/core/mock-data.ts';
-	import { formatDuration } from '#lib/format/time.ts';
+	import { formatDuration, formatMomentWithZone } from '#lib/format/time.ts';
 	import {
 		fetchRouteById,
 		fetchRouteMarkers,
@@ -44,14 +44,18 @@
 	import { runnerHandle, shouldRevealDisplayName } from '#lib/social/runner_handle.ts';
 	import {
 		freshnessFor,
+		isLongSilence,
 		liveElapsedS,
+		liveEnding,
 		raceClockS,
 		type Freshness,
 	} from '#lib/runs/live_freshness.ts';
 	import { motionFor } from '#lib/safety/live_motion.ts';
 	import {
 		isFinishedStale,
+		FEED_CHECK_STALE_MS,
 		LIVE_POLL_FALLBACK_MS,
+		QUIET_CHECK_MS,
 		statusAfterHydrate,
 		statusOnPing,
 		type SpectatorStatus,
@@ -133,6 +137,16 @@
 	let mapReady = $state(false);
 	const freshness = $derived(lastPingAtMs != null ? freshnessFor(lastPingAtMs, nowMs) : null);
 	const isStale = $derived(freshness?.stale ?? false);
+	// When this page last heard from the server about the feed, rows or none.
+	// "Nothing since then" is only the runner's silence if the page itself
+	// could look (decisions § 3522).
+	let feedCheckedAtMs = $state<number | null>(null);
+	let feedAskedAtMs = 0;
+	let hubOpen = false;
+	const signalLost = $derived(status === 'live' && isLongSilence(lastPingAtMs, nowMs));
+	const feedUnchecked = $derived(
+		feedCheckedAtMs == null || nowMs - feedCheckedAtMs > FEED_CHECK_STALE_MS,
+	);
 	// True once the latest rendered ping carries the privacy-zone
 	// `coarse` flag (migration 20270121_001): a ~1 km-coarsened in-zone
 	// last-seen fix the DB keeps for SAR. When set, the dot is rendered
@@ -149,6 +163,9 @@
 	// rendered under the same label.
 	let startedAtMs = $state<number | null>(null);
 	let concludedAtMs = $state<number | null>(null);
+	const noPosition = $derived(
+		status === 'waiting-gps' && feedCheckedAtMs != null && isLongSilence(startedAtMs, nowMs),
+	);
 
 	// Next cut-off card state. Only wired when the run links a PUBLIC route
 	// (public_runs nulls route_id otherwise) that carries >=1 cutoff marker.
@@ -463,6 +480,7 @@
 	// spectator near the run start. With one: everything after it, oldest
 	// first. Order no longer matters to the trace — `insertPing` sorts.
 	async function fetchTablePings(since: string | null): Promise<PingRow[]> {
+		feedAskedAtMs = Date.now();
 		const base = supabase
 			.from('live_run_pings')
 			.select('lat, lng, distance_m, elapsed_s, at, coarse, weak_gps, bpm')
@@ -474,12 +492,19 @@
 		return (rows ?? []) as PingRow[];
 	}
 
+	function feedAnswered() {
+		feedCheckedAtMs = Date.now();
+		if (tracePings.length > 0) status = statusOnPing(status);
+		else if (status === 'connecting') status = 'waiting-gps';
+	}
+
 	async function pollTablePings() {
 		if (transportsTornDown) return;
 		try {
 			const rows = await fetchTablePings(pingCursorIso);
+			if (transportsTornDown) return;
 			for (const row of rows) pushPing(row);
-			if (tracePings.length > 0) status = statusOnPing(status);
+			feedAnswered();
 		} catch (err) {
 			console.warn('live ping poll failed', err);
 		}
@@ -500,10 +525,27 @@
 		fallbackPoll = null;
 	}
 
-	async function hydrateBacklog() {
+	// A socket can look open and deliver nothing, and a failed first read has
+	// nobody to repeat it. Before a silence is put down to the runner, ask.
+	function checkQuietFeed() {
+		if (isLiveHubConfigured() && !safetyToken) {
+			if (hubOpen) feedCheckedAtMs = Date.now();
+			return;
+		}
+		if (safetyToken || fallbackPoll || transportsTornDown || !visibleRun) return;
+		if (status === 'finished') return;
+		if (!isStale && tracePings.length > 0) return;
+		const every = feedCheckedAtMs == null ? LIVE_POLL_FALLBACK_MS : QUIET_CHECK_MS;
+		if (Date.now() - feedAskedAtMs >= every) void pollTablePings();
+	}
+
+	// Null when the backlog could not be read, which is not "no pings".
+	async function hydrateBacklog(): Promise<boolean | null> {
 		if (safetyToken) {
-			const rows = await fetchSafetyLivePings(data.id, safetyToken).catch(() => []);
+			const rows = await fetchSafetyLivePings(data.id, safetyToken).catch(() => null);
+			if (!rows) return null;
 			for (const row of rows) pushPing(row);
+			feedCheckedAtMs = Date.now();
 			return rows.length > 0;
 		}
 		if (isLiveHubConfigured()) {
@@ -525,8 +567,10 @@
 		}
 		// Replayed oldest-first so the stat strip steps forward once per row
 		// rather than landing on the newest and then sorting the rest behind it.
-		const rows = await fetchTablePings(null).catch(() => []);
+		const rows = await fetchTablePings(null).catch(() => null);
+		if (!rows) return null;
 		for (let i = rows.length - 1; i >= 0; i--) pushPing(rows[i]);
+		feedCheckedAtMs = Date.now();
 		return rows.length > 0;
 	}
 
@@ -534,8 +578,9 @@
 		if (!safetyToken) return;
 		try {
 			const rows = await fetchSafetyLivePings(data.id, safetyToken, pingCursorIso);
+			if (transportsTornDown) return;
 			for (const row of rows) pushPing(row);
-			if (tracePings.length > 0) status = statusOnPing(status);
+			feedAnswered();
 		} catch (err) {
 			console.warn('safety link poll failed', err);
 		}
@@ -582,9 +627,7 @@
 					status = statusOnPing(status);
 				},
 				onStatus: (s) => {
-					if (s === 'closed' && status === 'live') {
-						status = 'connecting';
-					}
+					hubOpen = s === 'open';
 				},
 			});
 			return;
@@ -854,6 +897,25 @@
 		}
 	}
 
+	// Stopping the share stamps `concluded_at` too, on a row that still has no
+	// result: the recording may well be going on, so that is never "finished".
+	function applyEnding(run: VisibleRun) {
+		const ending = liveEnding({
+			concludedAtMs,
+			durationS: run.duration_s,
+			lastPingAtMs,
+		});
+		if (ending === 'finished') {
+			freezeOnSavedTotals(run);
+			teardownTransports();
+			status = 'finished';
+		} else if (ending === 'share-ended') {
+			status = 'share-ended';
+		} else if (status === 'share-ended') {
+			status = tracePings.length > 0 ? 'live' : 'waiting-gps';
+		}
+	}
+
 	// Finished/waiting boundaries live in the pure, unit-tested
 	// #lib/runs/live_spectator_status helpers (issue #603).
 	function freezeOnSavedTotals(run: VisibleRun) {
@@ -884,7 +946,11 @@
 	// concluded_at is the honest one: when it appears we freeze on the
 	// saved totals and switch to the conclusion view for every transport.
 	async function checkConcluded() {
-		const watching = () => status === 'live' || status === 'waiting-gps';
+		const watching = () =>
+			status === 'live' ||
+			status === 'waiting-gps' ||
+			status === 'connecting' ||
+			status === 'share-ended';
 		if (!watching() || !visibleRun) return;
 		if (safetyToken) {
 			const still = await fetchSafetyLiveRun(data.id, safetyToken).catch(() => undefined);
@@ -894,22 +960,29 @@
 			}
 			return;
 		}
-		const { data: row } = await supabase
+		const { data: row, error } = await supabase
 			.from('public_runs')
-			.select('concluded_at, distance_m, duration_s')
+			.select('started_at, concluded_at, distance_m, duration_s')
 			.eq('id', data.id)
 			.maybeSingle();
-		if (!row?.concluded_at || !watching() || !visibleRun) return;
+		if (error || !watching() || !visibleRun) return;
+		if (!row) {
+			// The run was public and no longer is, as when a finished run goes
+			// back to the runner's private default. Its pings went with it, so
+			// what follows is not a lost signal.
+			status = 'share-ended';
+			return;
+		}
 		visibleRun = {
 			...visibleRun,
+			started_at: (row.started_at as string | null) ?? visibleRun.started_at,
 			distance_m: Number(row.distance_m ?? visibleRun.distance_m),
 			duration_s: Number(row.duration_s ?? visibleRun.duration_s),
-			concluded_at: row.concluded_at as string,
+			concluded_at: (row.concluded_at as string | null) ?? null,
 		};
-		concludedAtMs = Date.parse(visibleRun.concluded_at as string);
-		freezeOnSavedTotals(visibleRun);
-		teardownTransports();
-		status = 'finished';
+		startedAtMs = Date.parse(visibleRun.started_at);
+		concludedAtMs = visibleRun.concluded_at ? Date.parse(visibleRun.concluded_at) : null;
+		applyEnding(visibleRun);
 	}
 
 	onMount(() => {
@@ -925,9 +998,8 @@
 		// instead of just going stale.
 		freshnessTicker = setInterval(() => {
 			nowMs = Date.now();
-			if ((status === 'live' || status === 'waiting-gps') && ++concludedCheckTick % 15 === 0) {
-				void checkConcluded();
-			}
+			checkQuietFeed();
+			if (++concludedCheckTick % 15 === 0) void checkConcluded();
 		}, 1000);
 		// Seed + keep the synchronous token mirror current. The auth
 		// listener fires on TOKEN_REFRESHED, so the next reconnect picks
@@ -947,7 +1019,8 @@
 			// statusAfterHydrate would otherwise read a concluded run as
 			// still live. isFinishedStale stays as the belt-and-braces
 			// inference for older runs saved before the marker existed.
-			if (run.concluded_at || isFinishedStale(run.started_at, run.duration_s, Date.now())) {
+			const ending = liveEnding({ concludedAtMs, durationS: run.duration_s, lastPingAtMs });
+			if (ending === 'finished' || isFinishedStale(run.started_at, run.duration_s, Date.now())) {
 				freezeOnSavedTotals(run);
 				// Best-effort backlog hydrate so the map still gets the
 				// trace shape, but don't open realtime — the run is over.
@@ -959,7 +1032,15 @@
 			// two reached neither when the backlog came first.
 			subscribeLive();
 			backlogDone = hydrateBacklog();
-			const hadBacklog = (await backlogDone) === true || tracePings.length > 0;
+			const read = await backlogDone;
+			if (transportsTornDown) return;
+			if (run.concluded_at) {
+				applyEnding(run);
+				if (status === 'share-ended') return;
+			}
+			// Not read yet: stay on "connecting" and let `checkQuietFeed` ask again.
+			if (read === null && tracePings.length === 0) return;
+			const hadBacklog = tracePings.length > 0 || read === true;
 			const next = statusAfterHydrate({
 				startedAtIso: run.started_at,
 				durationS: run.duration_s,
@@ -1157,18 +1238,24 @@
 		<div
 			class="live-badge"
 			class:active={status === 'live' && !isStale}
-			class:stale={status === 'live' && isStale}
+			class:stale={(status === 'live' && isStale) || noPosition || status === 'share-ended'}
 			class:finished={status === 'finished'}
 			class:not-found={status === 'not-found' || status === 'link-closed'}
 		>
 			{#if status === 'connecting'}
 				<span class="badge-spinner" aria-hidden="true"></span>
 				{m('live.badgeConnecting')}
+			{:else if status === 'share-ended'}
+				{m('live.badgeSharingEnded')}
+			{:else if noPosition}
+				{m('live.badgeNoPosition')}
 			{:else if status === 'waiting-gps'}
 				<span class="badge-spinner" aria-hidden="true"></span>
 				{m('live.badgeWaitingGps')}
 			{:else if status === 'live'}
-				{#if isStale}
+				{#if signalLost}
+					{m('live.badgeSignalLost')}
+				{:else if isStale}
 					{m('live.badgeStale')}
 				{:else}
 					<span class="pulse-dot"></span> {m('live.badgeLive')}
@@ -1232,11 +1319,15 @@
 				{#if status === 'connecting' || status === 'waiting-gps'}
 					<div class="map-veil" aria-hidden="true">
 						<div class="map-veil-card">
-							<span class="badge-spinner" aria-hidden="true"></span>
+							{#if !noPosition}<span class="badge-spinner" aria-hidden="true"></span>{/if}
 							<p>
-								{status === 'waiting-gps'
-									? m('live.subWaitingGps')
-									: m('live.waitingToStartBroadcasting')}
+								{#if noPosition}
+									{m('live.noPositionTitle')}
+								{:else if status === 'waiting-gps'}
+									{m('live.subWaitingGps')}
+								{:else}
+									{m('live.waitingToStartBroadcasting')}
+								{/if}
 							</p>
 						</div>
 					</div>
@@ -1287,6 +1378,31 @@
 		{#if locateNote}
 			<p class="locate-note" role="status" data-testid="live-locate-note">{locateNote}</p>
 		{/if}
+		{#if signalLost || noPosition || status === 'share-ended'}
+			<section class="quiet-card" data-testid="quiet-card" role="status">
+				<span class="material-symbols" aria-hidden="true">warning</span>
+				<div>
+					{#if signalLost && lastPingAtMs != null}
+						<h2>{m('live.signalLostTitle')}</h2>
+						<p>{m('live.lastPositionAt', { time: formatMomentWithZone(lastPingAtMs) })}</p>
+						<p>{m('live.signalLostBody')}</p>
+					{:else if noPosition && startedAtMs != null}
+						<h2>{m('live.noPositionTitle')}</h2>
+						<p>{m('live.sharingSince', { time: formatMomentWithZone(startedAtMs) })}</p>
+						<p>{m('live.noPositionBody')}</p>
+					{:else}
+						<h2>{m('live.sharingEndedTitle')}</h2>
+						{#if lastPingAtMs != null}
+							<p>{m('live.lastPositionAt', { time: formatMomentWithZone(lastPingAtMs) })}</p>
+						{/if}
+						<p>{m('live.sharingEndedBody')}</p>
+					{/if}
+					{#if feedUnchecked && status !== 'share-ended'}
+						<p data-testid="quiet-unchecked">{m('live.quietUnchecked')}</p>
+					{/if}
+				</div>
+			</section>
+		{/if}
 		<div class="live-strip">
 			<div class="live-runner">
 				<span class="avatar" aria-hidden="true">{initials(runnerName ?? 'R')}</span>
@@ -1295,6 +1411,10 @@
 					<span class="live-runner-sub">
 						{#if status === 'connecting'}
 							{m('live.subWaitingFirstPing')}
+						{:else if status === 'share-ended'}
+							{m('live.sharingEndedTitle')}
+						{:else if noPosition}
+							{m('live.noPositionTitle')}
 						{:else if status === 'waiting-gps'}
 							<span data-testid="waiting-gps">{m('live.subWaitingGps')}</span>
 						{:else if status === 'live'}
@@ -1322,11 +1442,13 @@
 					<span class="live-stat-value">{formatDistance(distance)}</span>
 					<span class="live-stat-label">{m('live.statDistance')}</span>
 				</div>
-				{#if raceClock != null}
-					<div class="live-stat" data-testid="race-clock">
-						<span class="live-stat-value">{formatDuration(raceClock)}</span>
-						<span class="live-stat-label">{m('live.statRaceTime')}</span>
-					</div>
+				{#if status !== 'share-ended'}
+					{#if raceClock != null}
+						<div class="live-stat" data-testid="race-clock">
+							<span class="live-stat-value">{formatDuration(raceClock)}</span>
+							<span class="live-stat-label">{m('live.statRaceTime')}</span>
+						</div>
+					{/if}
 				{/if}
 				<div class="live-stat" class:frozen={timerIsStale} data-testid="runner-timer">
 					<span class="live-stat-value">{formatDuration(elapsed)}</span>
@@ -1850,6 +1972,30 @@
 		color: var(--color-text-tertiary);
 		font-variant-numeric: tabular-nums;
 		white-space: nowrap;
+	}
+
+	.quiet-card {
+		display: flex;
+		align-items: flex-start;
+		gap: var(--space-sm);
+		padding: var(--space-md);
+		border-bottom: 1px solid var(--color-border);
+		border-inline-start: 4px solid var(--color-warning);
+	}
+	.quiet-card .material-symbols {
+		color: var(--color-warning-text);
+		flex-shrink: 0;
+	}
+	.quiet-card h2 {
+		margin: 0;
+		font-size: 1.05rem;
+		font-weight: 800;
+	}
+	.quiet-card p {
+		margin: var(--space-2xs) 0 0;
+		font-size: 0.85rem;
+		line-height: 1.5;
+		color: var(--color-text-secondary);
 	}
 
 	.conclusion-card {

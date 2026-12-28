@@ -7502,6 +7502,51 @@ class AppLocalizationsEs extends AppLocalizations {
   String get liveSpectatorBadgeStale => 'Retrasado';
 
   @override
+  String get liveSpectatorBadgeSignalLost => 'Señal perdida';
+
+  @override
+  String get liveSpectatorBadgeNoPosition => 'Sin posición';
+
+  @override
+  String get liveSpectatorBadgeSharingEnded => 'Ya no se comparte';
+
+  @override
+  String get liveSpectatorSignalLostTitle => 'Señal perdida';
+
+  @override
+  String liveSpectatorLastPositionAt(String time) {
+    return 'Última posición: $time';
+  }
+
+  @override
+  String get liveSpectatorSignalLostBody =>
+      'Desde entonces no ha llegado nada más reciente. Puede que el teléfono esté sin cobertura, en pausa o sin batería. Esta pantalla no puede saber si la carrera sigue en marcha, y se actualiza sola si llega una nueva posición.';
+
+  @override
+  String get liveSpectatorNoPositionTitle =>
+      'No hay ninguna posición que mostrar';
+
+  @override
+  String liveSpectatorSharingSince(String time) {
+    return 'Inicio de la transmisión: $time';
+  }
+
+  @override
+  String get liveSpectatorNoPositionBody =>
+      'Esta pantalla no tiene ninguna posición del teléfono del corredor. Las posiciones se borran a las 48 horas, así que puede que una anterior ya no esté. Esta pantalla no puede saber si la carrera sigue en marcha, y se actualiza sola si llega una nueva posición.';
+
+  @override
+  String get liveSpectatorSharingEndedTitle => 'Ya no se comparte en vivo';
+
+  @override
+  String get liveSpectatorSharingEndedBody =>
+      'El corredor dejó de compartir o la carrera ya no es pública. Eso no significa que la carrera haya terminado.';
+
+  @override
+  String get liveSpectatorQuietUnchecked =>
+      'Esta pantalla no ha podido buscar una posición más reciente ahora mismo, así que puede que la haya. Sigue intentándolo.';
+
+  @override
   String get liveSpectatorBadgeApproximate => 'Aproximado';
 
   @override

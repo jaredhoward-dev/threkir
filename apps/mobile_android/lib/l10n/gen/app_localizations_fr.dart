@@ -7530,6 +7530,51 @@ class AppLocalizationsFr extends AppLocalizations {
   String get liveSpectatorBadgeStale => 'Retardé';
 
   @override
+  String get liveSpectatorBadgeSignalLost => 'Signal perdu';
+
+  @override
+  String get liveSpectatorBadgeNoPosition => 'Aucune position';
+
+  @override
+  String get liveSpectatorBadgeSharingEnded => 'Partage terminé';
+
+  @override
+  String get liveSpectatorSignalLostTitle => 'Signal perdu';
+
+  @override
+  String liveSpectatorLastPositionAt(String time) {
+    return 'Dernière position : $time';
+  }
+
+  @override
+  String get liveSpectatorSignalLostBody =>
+      'Rien de plus récent n\'est arrivé depuis. Le téléphone est peut-être hors réseau, en pause ou déchargé. Cet écran ne peut pas savoir si la course est toujours en cours ; il se met à jour de lui-même si une nouvelle position arrive.';
+
+  @override
+  String get liveSpectatorNoPositionTitle => 'Aucune position à afficher';
+
+  @override
+  String liveSpectatorSharingSince(String time) {
+    return 'Début du partage : $time';
+  }
+
+  @override
+  String get liveSpectatorNoPositionBody =>
+      'Cet écran n\'a aucune position du téléphone du coureur. Les positions sont supprimées au bout de 48 heures : une plus ancienne a pu disparaître. Cet écran ne peut pas savoir si la course est toujours en cours ; il se met à jour de lui-même si une nouvelle position arrive.';
+
+  @override
+  String get liveSpectatorSharingEndedTitle =>
+      'Le partage en direct est terminé';
+
+  @override
+  String get liveSpectatorSharingEndedBody =>
+      'Le coureur a arrêté le partage, ou la course n\'est plus publique. Cela ne veut pas dire que la course est terminée.';
+
+  @override
+  String get liveSpectatorQuietUnchecked =>
+      'Cet écran n\'a pas pu chercher une position plus récente à l\'instant : il y en a peut-être une. Il continue d\'essayer.';
+
+  @override
   String get liveSpectatorBadgeApproximate => 'Approximatif';
 
   @override

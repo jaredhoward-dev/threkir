@@ -119,6 +119,45 @@ void main() {
     // spectator reading it — the same clamp freshnessFor makes on an age.
     expect(raceClockS(now + 30000, now), 0);
   });
+
+  test('a long silence is said from half an hour on, and never of an unknown '
+      'instant', () {
+    expect(isLongSilence(now - liveSignalLostAfterMs + 1, now), false);
+    expect(isLongSilence(now - liveSignalLostAfterMs, now), true);
+    expect(isLongSilence(now + 60000, now), false);
+    expect(isLongSilence(null, now), false);
+  });
+
+  test('a conclusion on a run with no result is the end of the share, not of '
+      'the run', () {
+    const concludedAtMs = now - 60 * 60000;
+    LiveEnding of(int durationS, int? lastPingAtMs) => liveEnding(
+        concludedAtMs: concludedAtMs,
+        durationS: durationS,
+        lastPingAtMs: lastPingAtMs);
+    expect(of(0, null), LiveEnding.shareEnded);
+    expect(of(0, concludedAtMs - 5000), LiveEnding.shareEnded);
+    expect(of(3600, concludedAtMs), LiveEnding.finished);
+  });
+
+  test('silence never ends a run, however long', () {
+    for (final last in [now - 47 * 3600000, null]) {
+      expect(
+        liveEnding(concludedAtMs: null, durationS: 0, lastPingAtMs: last),
+        LiveEnding.running,
+      );
+    }
+  });
+
+  test('a ping clearly after the conclusion means the runner shared again', () {
+    const concludedAtMs = now - 60 * 60000;
+    LiveEnding at(int ms) => liveEnding(
+        concludedAtMs: concludedAtMs,
+        durationS: 0,
+        lastPingAtMs: concludedAtMs + ms);
+    expect(at(conclusionSlackMs), LiveEnding.shareEnded);
+    expect(at(conclusionSlackMs + 1), LiveEnding.running);
+  });
 }
 
 (FreshnessBucket, int) _pick(Freshness f) => (f.bucket, f.value);
