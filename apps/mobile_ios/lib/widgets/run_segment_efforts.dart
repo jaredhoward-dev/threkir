@@ -171,13 +171,12 @@ class _RunSegmentEffortsState extends State<RunSegmentEfforts> {
         if (!mounted || pass != _linkPass) return;
         never = !scored &&
             (attempt == null ||
-                (passRan
-                    ? _linkChecks == 0 || _passSeen
-                    : courseTimeTreatedAsScored(
-                        serverScored: false,
-                        endedAt: widget.dueFrom,
-                        now: DateTime.now(),
-                      )));
+                (passRan && _passSeen) ||
+                courseTimeTreatedAsScored(
+                  serverScored: false,
+                  endedAt: widget.dueFrom,
+                  now: DateTime.now(),
+                ));
         _passSeen = passRan;
       }
       if (scored) timesRead = await _read().timeout(kBackendLoadTimeout);

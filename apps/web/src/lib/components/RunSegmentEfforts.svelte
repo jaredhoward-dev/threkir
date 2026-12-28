@@ -180,7 +180,8 @@
 					if (passRan && checks === 0) scored = (await onRoute())?.scored ?? false;
 					never =
 						row === undefined ||
-						(passRan ? checks === 0 || passSeen : courseTimeScored(passRan, dueFromMs, Date.now()));
+						(passRan && passSeen) ||
+						courseTimeScored(false, dueFromMs, Date.now());
 					passSeen = passRan;
 				}
 			} catch (e) {

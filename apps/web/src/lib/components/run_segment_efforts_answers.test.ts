@@ -307,6 +307,18 @@ test('one opened before its pass waits, then shows its times', async () => {
 	assert.equal(shown(LINK_NOTE), null);
 });
 
+test('one opened while its pass is still writing waits for the times', async () => {
+	const s = server();
+	s.passRan = true;
+	await open('list', opened(), s.answers);
+	assert.equal(words(LINK_NOTE), 'segmentEfforts.checking');
+	assert.equal(shown(UNTIMED), null);
+	s.scored = true;
+	s.efforts = [routeEffort];
+	await comeBack();
+	assert.match(words('run-segment-efforts') ?? '', /Canal Straight/);
+});
+
 test('one the pass could not judge stops waiting a check later', async () => {
 	const s = server();
 	await open('list', opened(), s.answers);
@@ -321,7 +333,7 @@ test('one the pass could not judge stops waiting a check later', async () => {
 });
 
 for (const [what, props, change] of [
-	['its pass was done before it was opened', {}, (s) => (s.passRan = true)],
+	['its pass was done a day ago', { dueFromMs: Date.now() - 25 * 3600_000 }, (s) => (s.passRan = true)],
 	['it has no track', { hasTrack: false }, () => {}],
 	['the server has not scored it in a day', { dueFromMs: Date.now() - 25 * 3600_000 }, () => {}],
 	['the server does not hold it on the route', {}, (s) => (s.onRoute = false)],

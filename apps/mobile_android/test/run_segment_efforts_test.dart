@@ -473,9 +473,25 @@ void main() {
       expect(api.asked, asked);
     });
 
-    testWidgets('one the pass was done with before it was opened never waits',
+    testWidgets('one opened while its pass is still writing waits for the times',
         (tester) async {
-      await _pumpLinked(tester, _LinkedApi()..passRan = true, dueFrom: justNow);
+      final api = _LinkedApi()..passRan = true;
+      await _pumpLinked(tester, api, dueFrom: justNow);
+      expect(find.text(checking), findsOneWidget);
+      expect(find.text(untimed), findsNothing);
+
+      api
+        ..scored = true
+        ..times = [_routeEffort()];
+      await tester.pump(_linkEvery);
+      await _settle(tester);
+      expect(find.text('Canal Straight'), findsOneWidget);
+    });
+
+    testWidgets('one the pass was done with a day ago never waits',
+        (tester) async {
+      await _pumpLinked(tester, _LinkedApi()..passRan = true,
+          dueFrom: DateTime.now().subtract(const Duration(hours: 25)));
       expect(find.text(untimed), findsOneWidget);
       expect(find.text(checking), findsNothing);
     });
