@@ -103,6 +103,7 @@ insert into anon_callable (fn, why) values
   ('is_public_event_by_id',           'named by the public_runs view'),
   ('is_public_route_by_id',           'named by the public_runs view'),
   ('latest_race_pings',               'logged-out spectator tracker'),
+  ('race_board_changes',              'logged-out spectator tracker: the runners with a ping since the last read, under the race_pings policy'),
   ('live_overlay_enabled',            'the streamer overlay, an OBS browser source with no session, asks whether the gate is open'),
   ('live_overlay_feed',               'the streamer overlay reads its delayed pings with no session; the token argument is the capability'),
   ('nearby_routes',                   'logged-out route discovery'),

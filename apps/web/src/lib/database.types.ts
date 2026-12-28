@@ -5355,6 +5355,7 @@ export type Database = {
           instance_start: string
           lat: number
           lng: number
+          received_at: string | null
           since_start_line_s: number | null
           user_id: string
         }
@@ -5369,6 +5370,7 @@ export type Database = {
           instance_start: string
           lat: number
           lng: number
+          received_at?: string | null
           since_start_line_s?: number | null
           user_id: string
         }
@@ -5383,6 +5385,7 @@ export type Database = {
           instance_start?: string
           lat?: number
           lng?: number
+          received_at?: string | null
           since_start_line_s?: number | null
           user_id?: string
         }
@@ -10515,6 +10518,7 @@ export type Database = {
           instance_start: string
           lat: number
           lng: number
+          received_at: string | null
           since_start_line_s: number | null
           user_id: string
         }[]
@@ -11510,6 +11514,14 @@ export type Database = {
       purge_stale_mcp_tool_calls: { Args: never; Returns: number }
       purge_stale_plan_change_drafts: { Args: never; Returns: number }
       purge_stale_training_plan_drafts: { Args: never; Returns: number }
+      race_board_changes: {
+        Args: {
+          p_event_id: string
+          p_instance_start: string
+          p_since?: string
+        }
+        Returns: Json
+      }
       race_course_review_queue: {
         Args: never
         Returns: {
