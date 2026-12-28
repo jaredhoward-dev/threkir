@@ -1356,6 +1356,8 @@ class _RunScreenState extends State<RunScreen>
   /// run this screen is already recording.
   void _onOrphanedRecording() {
     if (orphanedRecording.value == null) return;
+    // The callback alone asks for no frame, so an idle page would never run it.
+    WidgetsBinding.instance.ensureVisualUpdate();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final orphan = orphanedRecording.value;
       if (!mounted ||
