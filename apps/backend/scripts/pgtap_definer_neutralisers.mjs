@@ -3572,6 +3572,12 @@ export const UNREGISTERED_DEFINER_RELATIONS = [
       "the function carries no access-control filter to drop. It is a definer so the job worker, calling as the service role (execute is revoked from public, anon and authenticated), can update `jobs`; every predicate in it says WHICH job is next (status, lane, schedule, kind, attempts), so the zero is the lane rule under test, not a refusal a widened policy could reveal.",
   },
   {
+    relation: 'strava_links_of_athlete',
+    assertion: 'an athlete nobody linked has no accounts',
+    reason:
+      "the function carries no access-control filter to drop. It is service-role only (execute revoked from public, anon and authenticated), called by the worker for the athlete a Strava event names; `p_athlete_id` is the subject the caller names, so the zero checks that an athlete with no link matches no account, not a refusal a widened policy could reveal. The assertions beside it read the live and former links through the same function.",
+  },
+  {
     relation: 'strava_tracks_owed',
     assertion: 'and nothing is owed any more',
     reason:
