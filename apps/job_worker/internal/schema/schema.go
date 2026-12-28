@@ -113,6 +113,7 @@ const (
 	TableRoutePhotos              = "route_photos"
 	TableEventOrders              = "event_orders"
 	TableEventPricing             = "event_pricing"
+	TableDonations                = "donations"
 	TableAchievements             = "achievements"
 	TableChallengeParticipants    = "challenge_participants"
 	TableChallengeBadges          = "challenge_badges"
