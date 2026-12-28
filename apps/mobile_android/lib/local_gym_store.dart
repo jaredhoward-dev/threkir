@@ -34,8 +34,14 @@ enum GymWorkoutNotice {
 
 /// What a form or a session screen built its values on: the workout as it was
 /// then, and whose, so that one left open over a sign-out never writes into the
-/// next account.
-typedef GymEditStart = ({GymWorkoutCopy copy, AccountMark mark});
+/// next account. `stored` is the row the phone held then: a sign-out takes it
+/// away, and only it says which of its changes the account has (decisions
+/// § 3512).
+typedef GymEditStart = ({
+  GymWorkoutCopy copy,
+  StoredGymWorkout stored,
+  AccountMark mark,
+});
 
 /// Sync state for a single gym workout. Alias of the shared [SyncState] so the
 /// store tests + screens keep the `GymSyncState` name.
@@ -151,10 +157,6 @@ class StoredGymWorkout implements SyncEntry {
 
   DateTime? get startedAt => parseServerTimestamp(row['started_at']);
 
-  /// The version the account has this very copy at, null with unsent work.
-  String? get accountVersion =>
-      syncState == SyncState.synced ? row['last_modified_at'] as String? : null;
-
   /// This workout as it stands here, to compare with another version of it.
   GymWorkoutCopy get copy => GymWorkoutCopy(
         row: row,
@@ -181,6 +183,62 @@ class StoredGymWorkout implements SyncEntry {
         notice: notice,
         lastModifiedAt: lastModifiedAt,
       );
+
+  /// This row with [form]'s edit in it, for a phone that no longer holds it. It
+  /// may have been sent since it was read, so it joins what was sent without an
+  /// answer, over the same version of the account's.
+  ///
+  /// It is public only when the account's copy is too, or the runner has just
+  /// [switchedPublic] it: the account may have been made private since. The
+  /// base is told so that every later merge answers the same.
+  StoredGymWorkout _putBack(
+    GymMerge form, {
+    required bool switchedPublic,
+    required DateTime at,
+  }) {
+    final edited = form.copy;
+    final from = base ??
+        (syncState == SyncState.pendingCreate
+            ? GymWorkoutCopy(
+                row: {
+                  'metadata': {
+                    if (isOpenGymSession(row['metadata']))
+                      MetadataKeys.gymSessionDraft:
+                          copy.metadata[MetadataKeys.gymSessionDraft],
+                  },
+                },
+                sets: const [],
+              )
+            : null);
+    final asked = edited.row['is_public'] == true;
+    final neverRead =
+        syncState == SyncState.pendingCreate && from?.version == null;
+    final public = asked &&
+        (switchedPublic || neverRead || from?.row['is_public'] == true);
+    final wasPublic = asked ? public && !switchedPublic : true;
+    GymWorkoutCopy told(GymWorkoutCopy c) => GymWorkoutCopy(
+          row: {...c.row, 'is_public': wasPublic},
+          sets: c.sets,
+          version: c.version,
+        );
+    return StoredGymWorkout(
+      row: {
+        ...row,
+        for (final f in kGymWorkoutFields) f: edited.row[f],
+        if (edited.metadata.isNotEmpty || row['metadata'] != null)
+          'metadata': edited.metadata,
+        'is_public': public,
+        'last_modified_at': at.toIso8601String(),
+      },
+      sets: edited.sets,
+      syncState: syncState,
+      editedSinceSent: syncState == SyncState.pendingCreate,
+      base: from == null ? null : told(from),
+      sent: [for (final c in [...creates, ...sent, copy]) told(c)],
+      notice: form.keptBoth ? GymWorkoutNotice.keptBoth : notice,
+      lastModifiedAt: at,
+    );
+  }
 
   @override
   Map<String, dynamic> toJson() => {
@@ -755,19 +813,21 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
   }) async {
     await changeRow(id, (held) {
       if (held == null && from == null) return null;
-      // A sign-out took the unsent work [from] may hold with it, so nothing
-      // says how much of it the account has.
-      final unsure = from != null &&
+      final stored = from?.stored;
+      // The row the screen last knew went with a sign-out, and what is here now
+      // came from elsewhere.
+      final wentMeanwhile = from != null &&
           !from.mark.stands &&
           from.mark.mayWrite &&
-          from.copy.version == null;
-      final putBack = held == null && unsure;
+          (held == null || !identicalGymWorkout(held.copy, from.stored.copy));
       final existing = held ??
-          StoredGymWorkout(
-            row: from!.copy.row,
-            sets: from.copy.sets,
-            syncState: SyncState.synced,
-          );
+          (wentMeanwhile
+              ? stored!
+              : StoredGymWorkout(
+                  row: from!.copy.row,
+                  sets: from.copy.sets,
+                  syncState: SyncState.synced,
+                ));
       final now = DateTime.now().toUtc();
       final start = from?.copy ?? existing.copy;
       var edited = GymWorkoutCopy(
@@ -782,34 +842,41 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
         sets: sets != null ? gymSetMaps(sets) : start.sets,
       );
       var notice = existing.notice;
-      if (from != null && !putBack) {
-        final merged = mergeGymWorkout(
-          base: unsure ? _shownOf(start, existing.copy) : start,
-          local: edited,
-          server: existing.copy,
+      if (wentMeanwhile && stored!.syncState != SyncState.synced) {
+        final mine = stored._putBack(
+          mergeGymWorkout(base: start, local: edited, server: stored.copy),
+          switchedPublic:
+              edited.row['is_public'] == true && start.row['is_public'] != true,
+          at: now,
         );
+        // A copy read from the account since is merged when this is sent, with
+        // what this phone had sent of it known.
+        if (held == null || held.syncState == SyncState.synced) {
+          if (mine.syncState == SyncState.pendingCreate) noteMayBeSent(id);
+          return mine;
+        }
+        final base = mine.base;
+        final before = base == null
+            ? null
+            : sentGymBase(from: base, sent: mine.sent, held: held.copy);
+        final merged = mergeGymWorkout(
+          base: before?.base,
+          local: mine.copy,
+          server: held.copy,
+        );
+        edited = merged.copy;
+        notice = merged.keptBoth || (before?.unsure ?? false)
+            ? GymWorkoutNotice.keptBoth
+            : notice ?? mine.notice;
+      } else if (from != null) {
+        final merged =
+            mergeGymWorkout(base: start, local: edited, server: existing.copy);
         edited = merged.copy;
         if (merged.keptBoth) notice = GymWorkoutNotice.keptBoth;
         if (existing.syncState == SyncState.synced &&
             identicalGymWorkout(existing.copy, edited)) {
           return null;
         }
-      }
-      if (putBack) {
-        noteMayBeSent(id);
-        return StoredGymWorkout(
-          row: {
-            ...start.row,
-            ...edited.row,
-            'last_modified_at': now.toIso8601String(),
-          },
-          sets: edited.sets,
-          syncState: SyncState.pendingCreate,
-          editedSinceSent: true,
-          base: _nothingOf(start),
-          sent: [start],
-          lastModifiedAt: now,
-        );
       }
       final known = existing.syncState == SyncState.synced ||
           (existing.syncState == SyncState.pendingCreate &&
@@ -838,24 +905,6 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
       );
     }, mark: from?.mark);
   }
-
-  /// A version before anything of [copy] was on the account, still open when
-  /// [copy] is an unfinished session.
-  static GymWorkoutCopy _nothingOf(GymWorkoutCopy copy) => GymWorkoutCopy(
-        row: {
-          'metadata': {
-            if (isOpenGymSession(copy.metadata))
-              MetadataKeys.gymSessionDraft:
-                  copy.metadata[MetadataKeys.gymSessionDraft],
-          },
-        },
-        sets: const [],
-      );
-
-  /// What of [copy] the account's version [held] shows, so that a set it lacks
-  /// is not taken for one deleted there.
-  static GymWorkoutCopy _shownOf(GymWorkoutCopy copy, GymWorkoutCopy held) =>
-      sentGymBase(from: _nothingOf(copy), sent: [copy], held: held).base;
 
   /// The runner has read what [StoredGymWorkout.notice] says.
   Future<void> dismissNotice(String id) => changeRow(
