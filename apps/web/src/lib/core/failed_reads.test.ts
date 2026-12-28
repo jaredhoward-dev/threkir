@@ -658,3 +658,12 @@ test('the race course dialogs give up on a routes read that hangs, and drop one 
 	assert.ok(suggest.includes('if (seq !== suggestSeq) return;'));
 	assert.ok(suggest.indexOf('if (seq !== suggestSeq) return;') < suggest.indexOf('suggestRoutes = routes'));
 });
+
+test('after a link, run detail reads whether the run was scored before the times it offers Add to board on', () => {
+	const chips = read('lib/components/RunParkCourseChips.svelte');
+	before(chips, 'await readWithin(fetchRunParkCoursesScored(forRunId))', 'const timesRead = await load();');
+	assert.match(chips, /\{#if linkCheck === 'settled' && \(!refused \|\| courseClaimCanRetry\(refused\)\)\}/);
+	assert.match(chips, /if \(claiming !== null \|\| linkCheck !== 'settled'\) return;/);
+	const page = read('routes/runs/[id]/+page.svelte');
+	assert.match(fnOf(page, 'linkRoute'), /await linkRunToRoute\([\s\S]*courseLinked = \{ runId: run\.id \};/);
+});

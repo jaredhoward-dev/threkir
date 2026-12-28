@@ -7449,6 +7449,7 @@
   "courseClaimNotOnBoard": "Nicht in der Bestenliste",
   "courseClaimPrivateNote": "Nur du siehst diese Zeit. Für deine Bestzeit, absolvierte Parks und Erfolge zählt sie erst, wenn du sie zur Bestenliste hinzufügst.",
   "courseClaimChecking": "Deine Zeit wird für die Bestenliste geprüft. Das kann ein paar Minuten dauern.",
+  "courseClaimCheckSlow": "Das dauert gerade länger. Öffne diesen Lauf später noch einmal, um zu sehen, ob deine Zeit in der Bestenliste steht.",
   "courseClaimCheckedAfterUpload": "Deine Zeit wird für die Bestenliste geprüft, sobald dieser Lauf hochgeladen ist.",
   "courseClaimFailed": "Deine Zeit konnte nicht zur Bestenliste hinzugefügt werden. Versuch es noch einmal.",
   "courseClaimRefused": "Diese Zeit kann nicht mehr zur Bestenliste hinzugefügt werden.",

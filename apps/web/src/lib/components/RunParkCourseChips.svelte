@@ -3,7 +3,7 @@
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import { currentLocale, m } from '#lib/i18n/store.svelte.ts';
 	import { formatDuration } from '#lib/format/time.ts';
-	import { claimParkCourseEffort, fetchRunParkCourseTimes } from '#lib/core/data.ts';
+	import { claimParkCourseEffort, fetchRunParkCoursesScored, fetchRunParkCourseTimes } from '#lib/core/data.ts';
 	import {
 		courseClaimAnnouncementKey,
 		courseClaimCanRetry,
@@ -12,6 +12,13 @@
 		groupCourseTimes,
 		withClaimOutcome,
 	} from '#lib/parks/course_claim.ts';
+	import {
+		COURSE_TIME_RECHECK_INTERVAL_MS,
+		courseLinkCheckAfter,
+		type CourseLinkCheck,
+	} from '#lib/parks/course_time_line.ts';
+	import { startVisiblePoll } from '#lib/core/visible_poll.ts';
+	import { readWithin } from '#lib/util/read_within.ts';
 	import type { MessageKey } from '#lib/i18n/messages.ts';
 	import { boardPeriodParam, COURSE_BOARD_HASH, regionSlug, type RunParkCourseTime } from '#lib/parks/park_courses.ts';
 	import { monthName } from '#lib/format/calendar.ts';
@@ -30,8 +37,14 @@
 		/// the read was made for so the page never pins one run's times on
 		/// another.
 		ontimes?: (times: RunParkCourseTime[], forRunId: string) => void;
+		/// A new object each time the runner links this run to a route, which
+		/// can put one of its times on the board (decisions § 3498).
+		linked?: { runId: string } | null;
+		/// Called after each read that follows a link, so what the page shows
+		/// beside the times can read again.
+		onlinkcheck?: (forRunId: string) => void;
 	}
-	let { runId, runOwnerId, refresh = 0, ontimes }: Props = $props();
+	let { runId, runOwnerId, refresh = 0, ontimes, linked = null, onlinkcheck }: Props = $props();
 
 	const isOwner = $derived(auth.user?.id === runOwnerId);
 
@@ -44,20 +57,23 @@
 	/// succeeds, so a Retry press never lands on a button that is unmounting.
 	let latest = 0;
 
-	async function load() {
+	/// True when this read is the one on screen.
+	async function load(): Promise<boolean> {
 		const seq = ++latest;
 		const forRunId = runId;
 		loading = true;
 		try {
-			const next = await fetchRunParkCourseTimes(forRunId);
-			if (seq !== latest) return;
+			const next = await readWithin(fetchRunParkCourseTimes(forRunId));
+			if (seq !== latest) return false;
 			times = next;
 			failed = false;
 			ontimes?.(next, forRunId);
+			return true;
 		} catch (e) {
-			if (seq !== latest) return;
+			if (seq !== latest) return false;
 			console.warn('run park course times read failed', e);
 			failed = true;
+			return false;
 		} finally {
 			if (seq === latest) loading = false;
 		}
@@ -73,6 +89,50 @@
 		if (isOwner) untrack(() => void load());
 	});
 
+	let linkCheck = $state<CourseLinkCheck>('settled');
+
+	$effect(() => {
+		if (!isOwner || linked?.runId !== shownRunId) {
+			linkCheck = 'settled';
+			return;
+		}
+		const forRunId = shownRunId;
+		return untrack(() => checkAfterLink(forRunId));
+	});
+
+	/// The times read before the link may still offer Add to board on one the
+	/// link has put there, so none is offered until a read is known to follow it.
+	function checkAfterLink(forRunId: string): () => void {
+		linkCheck = 'checking';
+		let checks = 0;
+		let reading = false;
+		let stopped = false;
+		const check = async () => {
+			if (reading || stopped) return;
+			reading = true;
+			let scored = false;
+			try {
+				scored = await readWithin(fetchRunParkCoursesScored(forRunId));
+			} catch (e) {
+				console.warn('run park courses scored read failed after a link', e);
+			}
+			if (stopped) return;
+			const timesRead = await load();
+			reading = false;
+			if (stopped) return;
+			onlinkcheck?.(forRunId);
+			linkCheck = courseLinkCheckAfter({ scored, timesRead, checks: ++checks });
+			if (linkCheck !== 'checking') stop();
+		};
+		const stopPoll = startVisiblePoll(() => void check(), COURSE_TIME_RECHECK_INTERVAL_MS);
+		const stop = () => {
+			stopped = true;
+			stopPoll();
+		};
+		void check();
+		return stop;
+	}
+
 	const groups = $derived(groupCourseTimes(times));
 
 	// Retry and Add to board each go away when they work: focus lands on the
@@ -85,7 +145,7 @@
 	let claimRefused = $state<Record<string, MessageKey>>({});
 
 	async function addToBoard(t: RunParkCourseTime) {
-		if (claiming !== null) return;
+		if (claiming !== null || linkCheck !== 'settled') return;
 		claiming = t.effort_id;
 		const forRunId = runId;
 		claimRefused = Object.fromEntries(Object.entries(claimRefused).filter(([id]) => id !== t.effort_id));
@@ -115,8 +175,9 @@
 	}
 
 	/// "#2 in November, #9 in 2026": the place on the effort's month board
-	/// where the park is, then on its season's, each when it holds one.
+	/// where the park is, then on its season's, each when it holds one. Only an `ok` time has a place.
 	function rank(t: RunParkCourseTime): string | null {
+		if (t.state !== 'ok') return null;
 		const locale = currentLocale();
 		const nf = new Intl.NumberFormat(locale, { useGrouping: false });
 		const month = monthName(t.month - 1, locale);
@@ -169,7 +230,7 @@
 							<span class="claim-text">
 								{m('courseClaim.line', { course: courseTimeLabel(t), time: formatDuration(t.time_seconds) })}
 							</span>
-							{#if !refused || courseClaimCanRetry(refused)}
+							{#if linkCheck === 'settled' && (!refused || courseClaimCanRetry(refused))}
 								<button
 									type="button"
 									class="btn btn-secondary claim-add"
@@ -182,7 +243,11 @@
 							{/if}
 							<AdminEffortLink effortId={t.effort_id} />
 						</div>
-						{#if refused}
+						{#if linkCheck !== 'settled'}
+							<p class="claim-note" role="status" data-testid="run-course-claim-link-check">
+								{linkCheck === 'slow' ? m('courseClaim.checkSlow') : m('courseClaim.checking')}
+							</p>
+						{:else if refused}
 							<p class="claim-refused" role="alert" data-testid="run-course-claim-refused">{m(refused)}</p>
 						{:else}
 							<p class="claim-note">{m('courseClaim.privateNote')}</p>

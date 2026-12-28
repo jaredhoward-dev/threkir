@@ -141,6 +141,19 @@ class _ThrowingCatalogueApi extends _EffortsApi {
       throw StateError('catalogue efforts unavailable');
 }
 
+/// Serves [current] as the catalogue efforts, and fails while it is null.
+class _ChangingApi extends _EffortsApi {
+  _ChangingApi(this.current);
+
+  List<GlobalSegmentEffortWithSegment>? current;
+
+  @override
+  Future<List<GlobalSegmentEffortWithSegment>> fetchGlobalEffortsForRun(
+    String runId,
+  ) async =>
+      current ?? (throw StateError('offline'));
+}
+
 class _CatalogueBrowseApi extends _EffortsApi {
   _CatalogueBrowseApi({super.globalEfforts});
 
@@ -314,7 +327,7 @@ void main() {
       expect(find.text(kUnknownRankText), findsNothing);
     });
 
-    testWidgets('catalogueEffortHeld: ok and unknown states keep the rank pill',
+    testWidgets('catalogueEffortHeld: ok keeps the rank pill, an unknown state never does',
         (tester) async {
       await _pumpWith(tester, _EffortsApi(globalEfforts: [_catalogueEffort()]));
       final l10n = AppLocalizations.of(tester.element(find.text('Harlem Hill')));
@@ -323,7 +336,7 @@ void main() {
         catalogueEffortHeld(
             _catalogueEffort(state: 'something_new', stateReason: 'x').effort,
             l10n),
-        isNull,
+        (label: 'Rank unavailable', reason: null),
       );
       expect(
         catalogueEffortHeld(
@@ -342,6 +355,48 @@ void main() {
       expect(find.text('Not on the board'), findsOneWidget);
       expect(find.text(kUnknownRankText), findsNothing);
       expect(find.textContaining('#'), findsNothing);
+    });
+
+    testWidgets('a state this build cannot name shows no place, even with a rank',
+        (tester) async {
+      await _pumpWith(
+        tester,
+        _EffortsApi(globalEfforts: [_catalogueEffort(rank: 1, state: 'something_new')]),
+      );
+      expect(find.text('Rank unavailable'), findsOneWidget);
+      expect(find.textContaining('#'), findsNothing);
+    });
+
+    testWidgets('a refresh reads the efforts again and keeps them when it fails',
+        (tester) async {
+      final api = _ChangingApi([_catalogueEffort(rank: null, state: 'unclaimed')]);
+      Future<void> show(int refresh) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: RunSegmentEfforts(
+                api: api,
+                runId: 'run-1',
+                routeId: null,
+                refresh: refresh,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      await show(0);
+      expect(find.text('Not on the board'), findsOneWidget);
+      api.current = [_catalogueEffort(rank: 4)];
+      await show(1);
+      expect(find.text('Not on the board'), findsNothing);
+      expect(find.text('#4'), findsOneWidget);
+      api.current = null;
+      await show(2);
+      expect(find.text('#4'), findsOneWidget);
     });
 
     testWidgets('a failed catalogue read keeps the route-segment chips',
