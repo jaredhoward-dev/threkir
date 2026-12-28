@@ -60,6 +60,7 @@
 	/// Sending a suggestion replaces the one still waiting, so none is offered
 	/// until the runner's own has been read (decisions § 3466).
 	let ownRead = $state<'reading' | 'failed' | 'known'>('reading');
+	const ownUnread = $derived(ownRead !== 'known');
 	let suggestions = $state<RaceCourseSuggestion[]>([]);
 	let queueFailed = $state(false);
 	let toolsEl = $state<HTMLElement | null>(null);
@@ -288,7 +289,7 @@
 	let suggestNote = $state('');
 
 	async function openSuggest() {
-		if (ownRead !== 'known') return;
+		if (ownUnread) return;
 		suggestNote = '';
 		suggestOpen = true;
 		await loadSuggestRoutes();
@@ -316,7 +317,7 @@
 	}
 
 	async function submitSuggest() {
-		if (!suggestRouteId || busy || ownRead !== 'known') return;
+		if (!suggestRouteId || busy || ownUnread) return;
 		const listingId = race.id;
 		const routeId = suggestRouteId;
 		busy = true;
@@ -364,7 +365,7 @@
 					type="button"
 					class="btn btn-outline"
 					onclick={openSuggest}
-					aria-disabled={ownRead !== 'known'}
+					aria-disabled={ownUnread}
 					data-testid="race-course-suggest"
 				>
 					{m('raceCourse.suggest')}

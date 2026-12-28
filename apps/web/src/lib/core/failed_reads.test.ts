@@ -252,9 +252,10 @@ test('a course suggestion is not offered before the one already waiting was read
 	const own = fnOf(tools, 'loadOwnSuggestion');
 	assert.match(own, /await readWithin\(fetchMyRaceCourseSuggestion\(listingId\)\)/);
 	assert.match(own, /catch \(e\) \{[^}]*if \(seq === ownSeq\) ownRead = 'failed';/);
-	assert.match(fnOf(tools, 'openSuggest'), /^[^\n]*\n\s*if \(ownRead !== 'known'\) return;/);
-	assert.match(fnOf(tools, 'submitSuggest'), /\|\| ownRead !== 'known'\) return;/);
-	assert.match(tools, /onclick=\{openSuggest\}\s*aria-disabled=\{ownRead !== 'known'\}/);
+	assert.match(fnOf(tools, 'openSuggest'), /^[^\n]*\n\s*if \(ownUnread\) return;/);
+	assert.match(fnOf(tools, 'submitSuggest'), /\|\| ownUnread\) return;/);
+	assert.match(tools, /const ownUnread = \$derived\(ownRead !== 'known'\);/);
+	assert.match(tools, /onclick=\{openSuggest\}\s*aria-disabled=\{ownUnread\}/);
 	assert.match(
 		tools,
 		/\{#if access\.canSuggest && ownRead === 'failed'\}[\s\S]{0,120}role="alert"[\s\S]{0,120}m\('raceCourse\.ownSuggestionLoadFailed'\)/,

@@ -130,8 +130,8 @@ test('the player takes every phase from session_pacing and shows Start only whil
 	}
 	assert.match(runner, /waitBetweenSteps: plan\.wait_between_steps/);
 	assert.match(band, /const waiting = \$derived\(phase === 'waiting'\);/);
-	assert.match(band, /\{#if waiting\}\s*<button[^>]*onclick=\{onStart\}/);
-	assert.equal(band.match(/onclick=\{onStart\}/g)?.length, 1);
+	assert.match(band, /\(waiting \? onStart : onDone\)\(\);/);
+	assert.match(band, /\{waiting \? m\('session\.run\.startStep'\) : doneLabel\}/);
 });
 
 test('the strip and the summary count a repeated movement once', () => {
