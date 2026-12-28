@@ -499,11 +499,26 @@ export function command(level, message) {
 
 /**
  * PR-controlled text inside the job summary's markdown: kept on its line and
- * inside its table cell, and never read as HTML.
+ * inside its table cell, and never read as HTML or as a code span. Not for text
+ * inside backticks, where a backslash escapes nothing: that is `codeSpan`.
  * @param {string} text
  */
 export function inline(text) {
-	return text.replace(/[\r\n]+/g, ' ').replace(/\\/g, '\\\\').replace(/\|/g, '\\|').replace(/</g, '&lt;');
+	return text.replace(/[\r\n]+/g, ' ').replace(/[\\|`]/g, '\\$&').replace(/</g, '&lt;');
+}
+
+/**
+ * PR-controlled text as a markdown code span it cannot close: the fence is
+ * longer than any run of backticks in it. Not for a table cell, where a pipe
+ * still ends the cell.
+ * @param {string} text
+ */
+export function codeSpan(text) {
+	const line = text.replace(/[\r\n]+/g, ' ');
+	const runs = line.match(/`+/g) ?? [];
+	const fence = '`'.repeat(Math.max(0, ...runs.map((r) => r.length)) + 1);
+	const pad = runs.length > 0 ? ' ' : '';
+	return `${fence}${pad}${line}${pad}${fence}`;
 }
 
 /** @param {readonly Finding[]} fs */
@@ -572,13 +587,13 @@ export function run(opts) {
 		if (!opts.baseRef) throw new Error('--mode pr needs --base-ref');
 		const changed = new Set(git(opts.root, ['diff', '--name-only', opts.baseRef, 'HEAD']).split('\n').filter(Boolean));
 		const inputs = [...changed].filter(isDependencyInput).sort();
-		md.push(`Fails on an advisory this PR introduces at CVSS >= ${THRESHOLD.toFixed(1)}: present at HEAD, absent at \`${opts.baseRef}\`.`, '');
+		md.push(`Fails on an advisory this PR introduces at CVSS >= ${THRESHOLD.toFixed(1)}: present at HEAD, absent at ${codeSpan(opts.baseRef)}.`, '');
 		if (inputs.length === 0) {
 			md.push('No dependency input changed, so this PR cannot introduce an advisory. Nothing was scanned.', '');
 			flush();
 			return 0;
 		}
-		md.push(`Dependency inputs changed: ${inputs.map((p) => `\`${inline(p)}\``).join(', ')}.`, '');
+		md.push(`Dependency inputs changed: ${inputs.map(codeSpan).join(', ')}.`, '');
 
 		const head = scan(opts.scanner, opts.root, join(work, 'head.json'), log, opts.delayMs);
 		if (!head.ok) return outage('HEAD', head);
