@@ -20,7 +20,7 @@ const _allowedLengths = <String, int>{
   // `chars` is already a list of code points.
   'lib/client_name.dart': 1,
   // A log line, not a field.
-  'lib/loggable_message.dart': 1,
+  'lib/loggable_message.dart': 2,
 };
 
 final _field = RegExp(r'\bmaxLength\s*:|\bLengthLimitingTextInputFormatter\(');
@@ -33,7 +33,9 @@ final _length = RegExp(r'(?<!\.runes)\.length\s*(?:>=?|<=?)\s*'
     '$_cap');
 
 int _fields(String source) => _field.allMatches(blankNonCode(source)).length;
-int _lengths(String source) => _length.allMatches(blankNonCode(source)).length;
+int _lengths(String source) => _length
+    .allMatches(blankNonCode(source, keepInterpolations: true))
+    .length;
 
 Map<String, int> _scan(int Function(String) count) {
   final found = <String, int>{};
@@ -54,6 +56,8 @@ void main() {
     expect(_lengths('if (title.length > groupRunTitleMax) return;'), 1);
     expect(_lengths("x.length > columnLength('routes.name')"), 1);
     expect(_lengths('s.substring(0, kPlanDescriptionMaxChars)'), 1);
+    expect(_lengths(r"x = '${s.substring(0, noteMaxChars - 1)}…';"), 1);
+    expect(_lengths(r"x = 'a ${b} s.substring(0, noteMaxChars)';"), 0);
     expect(_lengths('note.runes.length <= kFlagNoteMax'), 0);
     expect(_lengths('rows.length > kMaxSeasonRaces'), 0);
   });

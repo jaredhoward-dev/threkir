@@ -13,8 +13,9 @@ import 'dart:io';
 /// Comments and string literals blanked to spaces, offsets preserved so
 /// reported line numbers survive. A prose mention of a token in a doc comment
 /// is not a use of it, and a guard that cannot tell the difference reports the
-/// header that explains the rule.
-String blankNonCode(String src) {
+/// header that explains the rule. [keepInterpolations] leaves the code inside
+/// a string's `${…}` standing, for a guard that has to see what it does.
+String blankNonCode(String src, {bool keepInterpolations = false}) {
   final out = List<String>.from(src.split(''));
   void blank(int from, int to) {
     for (var i = from; i < to && i < out.length; i++) {
@@ -38,7 +39,19 @@ String blankNonCode(String src) {
       final delim = triple ? q * 3 : q;
       final raw = i > 0 && src[i - 1] == 'r';
       var j = i + delim.length;
+      var from = j;
       while (j < src.length) {
+        if (keepInterpolations && !raw && src.startsWith(r'${', j)) {
+          blank(from, j);
+          var depth = 0;
+          do {
+            if (src[j] == '{') depth++;
+            if (src[j] == '}') depth--;
+            j++;
+          } while (j < src.length && (depth > 0 || src[j - 1] == r'$'));
+          from = j;
+          continue;
+        }
         if (!raw && src[j] == r'\') {
           j += 2;
           continue;
@@ -47,7 +60,7 @@ String blankNonCode(String src) {
         if (!triple && src[j] == '\n') break;
         j++;
       }
-      blank(i + delim.length, j);
+      blank(from, j);
       i = j + delim.length;
     } else {
       i++;
