@@ -166,6 +166,9 @@ class _SegmentTimesApi extends _CourseTimeApi {
       {'run-1': RouteAttempt(runId: 'run-1', scored: timed, isAttempt: timed)};
 
   @override
+  Future<bool?> fetchRunTimingPassPending(String runId) async => !timed;
+
+  @override
   Future<List<SegmentEffortWithSegment>> fetchEffortsForRunWithSegments(
           String runId) async =>
       timed ? [_segmentTime()] : const [];

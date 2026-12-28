@@ -8942,6 +8942,22 @@ class ApiClient {
     return data == true;
   }
 
+  /// Whether a timing pass over one of the caller's own runs is queued or
+  /// running (`run_timing_pass_pending`, decisions § 3541). False means the
+  /// server holds the track and nothing is coming. Null is no answer: a run
+  /// whose track is not stored yet, or a database without the function.
+  /// Throws on a failed read. Mirrors web `fetchRunTimingPassPending`.
+  Future<bool?> fetchRunTimingPassPending(String runId) async {
+    try {
+      final data = await _client.rpc('run_timing_pass_pending',
+          params: {'p_run_id': runId}, get: true);
+      return data as bool?;
+    } on PostgrestException catch (e) {
+      if (e.code == 'PGRST202') return null;
+      rethrow;
+    }
+  }
+
   /// When the server's matcher last wrote each effort of one of the caller's
   /// own runs, by effort id: what run detail compares to learn that a queued
   /// re-score has run (decisions § 3369). Throws on a failed read. Mirrors

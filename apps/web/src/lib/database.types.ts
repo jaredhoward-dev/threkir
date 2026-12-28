@@ -12136,6 +12136,7 @@ export type Database = {
           current_streak: number
         }[]
       }
+      run_timing_pass_pending: { Args: { p_run_id: string }; Returns: boolean }
       runs_track_object_version: {
         Args: { p_track_url: string }
         Returns: string

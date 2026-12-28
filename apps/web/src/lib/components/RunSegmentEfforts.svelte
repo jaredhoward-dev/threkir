@@ -8,6 +8,7 @@
 		fetchEffortsForRunWithError,
 		fetchGlobalEffortsForRun,
 		fetchRunParkCoursesScored,
+		fetchRunTimingPassPending,
 		fetchRunsOnRoute,
 		type SegmentEffortWithSegment,
 		type GlobalSegmentEffortWithSegment,
@@ -149,9 +150,10 @@
 
 	/// Until the server says it scored the run on its route, the list is not
 	/// finished and an empty one says nothing about the run (decisions § 3515).
-	/// A link queues that pass. A run opened with no times waits only while the
-	/// pass over its track is still to come: a run with no track, or one the
-	/// pass could not judge on the route, is never scored (decisions § 3520).
+	/// The server says whether a pass is on its way, and the wait ends when
+	/// none is: a run it could not judge on the route is never scored
+	/// (decisions § 3541). Where it cannot say, a run opened with no times waits
+	/// only while the pass over its track is still to come (decisions § 3520).
 	function checkTimed(forRunId: string, forRouteId: string, afterLink: boolean): () => void {
 		if (!hasTrack) {
 			untimed = true;
@@ -173,7 +175,13 @@
 			try {
 				const row = await onRoute();
 				scored = row?.scored ?? false;
-				if (!scored && !afterLink) {
+				const pending =
+					scored || row === undefined ? null : await readWithin(fetchRunTimingPassPending(forRunId));
+				if (pending === false) {
+					// The pass can land between the two reads.
+					scored = (await onRoute())?.scored ?? false;
+					never = true;
+				} else if (pending === null && !scored && !afterLink) {
 					const passRan = row !== undefined && (await readWithin(fetchRunParkCoursesScored(forRunId)));
 					// The pass can land between the two reads, and it writes the
 					// route's times a moment after the answer read here.

@@ -1513,6 +1513,7 @@ export const messages = {
 	"routeNew.cancelGenerating": "Annuler la génération…",
 	"routeNew.generateRoute": "Générer un itinéraire de {distance}",
 	"routeNew.generateLoop": "Générer une boucle de {distance}",
+	"routeNew.generateWaitingLocation": "En attente de votre position. L'itinéraire sera généré dès qu'elle arrivera.",
 	"routeNew.generateProUpsell": "Les boucles tracées sur le vrai réseau routier sont un avantage Pro — celle-ci vient du générateur intégré.",
 	"routeNew.aiRequestLabel": "Décrivez l'itinéraire souhaité",
 	"routeNew.aiRequestHint": "Pro : le langage courant remplit les champs ci-dessous. Vérifiez et ajustez avant de générer.",

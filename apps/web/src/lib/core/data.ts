@@ -994,6 +994,18 @@ export async function fetchRunParkCoursesScored(runId: string): Promise<boolean>
 	return data === true;
 }
 
+/// Whether a timing pass over one of the caller's own runs is queued or
+/// running (`run_timing_pass_pending`, decisions § 3541). False means the
+/// server holds the track and nothing is coming. Null is no answer: a run
+/// whose track is not stored yet, or a database without the function. Throws
+/// on a failed read. Mirrors the phone's `fetchRunTimingPassPending`.
+export async function fetchRunTimingPassPending(runId: string): Promise<boolean | null> {
+	const { data, error } = await supabase.rpc('run_timing_pass_pending', { p_run_id: runId }, { get: true });
+	if (error?.code === 'PGRST202') return null;
+	if (error) throw dbError(error);
+	return data;
+}
+
 /// When the server's matcher last wrote each effort of one of the caller's own
 /// runs, by effort id: what run detail compares to learn that a queued
 /// re-score has run (decisions § 3369). Throws on a failed read. Mirrors the

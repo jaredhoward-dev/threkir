@@ -2503,6 +2503,19 @@ test('fetchRunParkCoursesScored reads the owner-only RPC and throws on a failed 
 	assert.doesNotMatch(body, /\.from\(/, 'the answer is read through the RPC, never the table');
 });
 
+test('fetchRunTimingPassPending tells a missing function from a failed read', () => {
+	// Reason: false ends the wait for a run's segment times (decisions § 3541),
+	// so a database without the function must answer null, never false, and a
+	// failed read must throw.
+	const source = stripComments(read('src/lib/core/data.ts'));
+	const start = source.indexOf('export async function fetchRunTimingPassPending');
+	assert.ok(start >= 0, 'Could not locate fetchRunTimingPassPending — rename?');
+	const next = source.indexOf('\nexport ', start + 1);
+	const body = source.slice(start, next > start ? next : undefined);
+	assert.match(body, /supabase\.rpc\('run_timing_pass_pending', \{ p_run_id: runId \}, \{ get: true \}\)/);
+	assert.match(body, /if \(error\?\.code === 'PGRST202'\) return null;\s*if \(error\) throw dbError\(error\);\s*return data;/);
+});
+
 test('fetchRunEffortStamps reads the matcher stamp and throws on a failed read', () => {
 	// Reason: run detail ends "being checked again" when these stamps move
 	// (decisions § 3369). A swallowed error would answer {}, which reads as

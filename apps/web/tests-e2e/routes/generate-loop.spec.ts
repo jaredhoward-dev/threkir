@@ -1989,6 +1989,95 @@ test.describe('/routes/new — generate-loop (mocked OSRM)', () => {
 		await expect(page.getByTestId('route-shorter-quiet-loop')).toHaveCount(0);
 	});
 
+	/** Holds every position asked for until `land` answers the oldest one. */
+	async function holdLocation(page: Page) {
+		await page.evaluate(() => {
+			const w = window as unknown as { __asks: [PositionCallback, PositionErrorCallback | null | undefined][] };
+			w.__asks = [];
+			navigator.permissions.query = async () => ({ state: 'prompt' }) as PermissionStatus;
+			navigator.geolocation.getCurrentPosition = (ok, err) => void w.__asks.push([ok, err]);
+		});
+	}
+
+	async function land(page: Page, at: { lat: number; lng: number } | null) {
+		await page.waitForFunction(() => (window as unknown as { __asks: unknown[] }).__asks.length > 0);
+		await page.evaluate((point) => {
+			const [ok, err] = (
+				window as unknown as { __asks: [PositionCallback, PositionErrorCallback | null | undefined][] }
+			).__asks.shift()!;
+			if (point) {
+				ok({
+					coords: { latitude: point.lat, longitude: point.lng, accuracy: 10 },
+					timestamp: Date.now(),
+				} as GeolocationPosition);
+			} else {
+				err?.({ code: 2, message: 'unavailable' } as GeolocationPositionError);
+			}
+		}, at);
+	}
+
+	test('Generate pressed while the start is being located waits, then draws the loop from there', async ({ page }) => {
+		const asked: { lat: number; lng: number }[] = [];
+		page.on('request', (req) => {
+			if (req.method() === 'POST' && req.url().includes('/api/routes/generate')) {
+				asked.push((req.postDataJSON() as { start: { lat: number; lng: number } }).start);
+			}
+		});
+		await holdLocation(page);
+		await page.getByRole('button', { name: /Generate a route by distance/ }).click();
+		await page.getByRole('button', { name: 'Use my location for start' }).click();
+		await page.getByRole('button', { name: /Generate .* loop/i }).click();
+
+		const waiting = page.getByTestId('route-generate-waiting');
+		await expect(waiting).toHaveText('Waiting for your location. The route is generated once it arrives.');
+		await expect(page.getByRole('button', { name: /Cancel generating/ })).toBeVisible();
+		expect(asked).toEqual([]);
+
+		await land(page, FIELD_START);
+		await expect(page.getByRole('button', { name: /Save Route/ })).toBeEnabled({ timeout: 15_000 });
+		await expect(waiting).toHaveText('');
+		await expect(page.locator('.point-set').first()).toHaveText('My location');
+		expect(asked).toHaveLength(1);
+		expect(asked[0].lat).toBeCloseTo(FIELD_START.lat, 6);
+		expect(asked[0].lng).toBeCloseTo(FIELD_START.lng, 6);
+	});
+
+	test('a waiting Generate asks for nothing when it is cancelled, the start is chosen another way or no position comes', async ({
+		page,
+		mockRoute,
+	}) => {
+		mockRoute.neverFires('**/api/routes/generate', 'every wait here ends without a generation');
+		await holdLocation(page);
+		await page.getByRole('button', { name: /Generate a route by distance/ }).click();
+		const locate = page.getByRole('button', { name: 'Use my location for start' });
+		const generate = page.getByRole('button', { name: /Generate .* loop/i });
+		const waiting = page.getByTestId('route-generate-waiting');
+
+		await locate.click();
+		await generate.click();
+		await expect(waiting).not.toHaveText('');
+		await land(page, null);
+		await expect(page.locator('.toast.toast-error')).toBeVisible();
+		await expect(generate).toBeVisible();
+		await expect(waiting).toHaveText('');
+
+		await locate.click();
+		await generate.click();
+		await page.getByRole('button', { name: 'Pick start on map' }).click();
+		await expect(generate).toBeVisible();
+		await land(page, FIELD_START);
+		await expect(page.locator('.point-unset').first()).toBeVisible();
+
+		await locate.click();
+		await generate.click();
+		await page.getByRole('button', { name: /Cancel generating/ }).click();
+		await expect(generate).toBeVisible();
+		// The position is still used for the start; only the generation is off.
+		await land(page, FIELD_START);
+		await expect(page.locator('.point-set').first()).toHaveText('My location');
+		await expect(generate).toBeVisible();
+	});
+
 	test('keyboard coordinate entry sets the start point without a map tap (WCAG 2.1.1)', async ({
 		page,
 		mockRoute

@@ -53,6 +53,7 @@ ${[
 	'fetchGlobalEffortsForRun',
 	'fetchRunParkCourseTimes',
 	'fetchRunParkCoursesScored',
+	'fetchRunTimingPassPending',
 	'fetchRunsOnRoute',
 	'fetchSegmentEffortHistory',
 ]
@@ -172,7 +173,8 @@ const courseEffort = (state: string, rank: number | null) => ({
 });
 
 /// A server whose answers a test changes as it goes. `scored` null is a read
-/// that fails, and so is `efforts` null.
+/// that fails, and so is `efforts` null. `pending` null is a server that
+/// cannot say whether a pass is on its way.
 function server() {
 	const state = {
 		scored: false as boolean | null,
@@ -180,6 +182,7 @@ function server() {
 		globals: [] as unknown[],
 		asked: 0,
 		passRan: false as boolean | null,
+		pending: null as boolean | null | 'fails',
 		onRoute: true,
 		answers: {} as Record<string, Answer>,
 	};
@@ -190,6 +193,10 @@ function server() {
 		fetchRunParkCoursesScored: async () => {
 			if (state.passRan === null) throw new Error('offline');
 			return state.passRan;
+		},
+		fetchRunTimingPassPending: async () => {
+			if (state.pending === 'fails') throw new Error('offline');
+			return state.pending;
 		},
 		fetchRunsOnRoute: async (routeId) => {
 			state.asked++;
@@ -348,10 +355,77 @@ for (const [what, props, change] of [
 	});
 }
 
-for (const failing of ['scored', 'passRan'] as const) {
+test('a run linked elsewhere waits for the queued pass, however old it is and whatever its track pass said', async () => {
+	const s = server();
+	s.pending = true;
+	s.passRan = true;
+	await open('list', opened({ dueFromMs: Date.now() - 25 * 3600_000 }), s.answers);
+	for (let check = 1; check < 4; check++) {
+		assert.equal(words(LINK_NOTE), 'segmentEfforts.checking');
+		assert.equal(shown(UNTIMED), null);
+		await comeBack();
+	}
+	s.scored = true;
+	s.pending = false;
+	s.efforts = [routeEffort];
+	await comeBack();
+	assert.match(words('run-segment-efforts') ?? '', /Canal Straight/);
+	assert.equal(shown(LINK_NOTE), null);
+});
+
+test('a queued pass that never comes ends the wait at the cap', async () => {
+	const s = server();
+	s.pending = true;
+	await open('list', opened(), s.answers);
+	for (let check = 1; check < COURSE_LINK_RECHECK_CAP; check++) await comeBack();
+	assert.equal(words(LINK_NOTE), 'segmentEfforts.checkSlow');
+	await comeBack();
+	assert.equal(s.asked, COURSE_LINK_RECHECK_CAP);
+});
+
+test('a recent run with no pass coming is not said to be checked', async () => {
+	const s = server();
+	s.pending = false;
+	await open('list', opened(), s.answers);
+	assert.equal(words(UNTIMED), 'segmentEfforts.untimed');
+	assert.equal(shown(LINK_NOTE), null);
+});
+
+test('after a link the wait ends when the pass is lost or could not judge the run', async () => {
+	const s = server();
+	s.pending = true;
+	await open('list', {}, s.answers);
+	world.link();
+	await settle();
+	assert.equal(words(LINK_NOTE), 'segmentEfforts.checking');
+	s.pending = false;
+	await comeBack();
+	assert.equal(words(UNTIMED), 'segmentEfforts.untimed');
+	const asked = s.asked;
+	await comeBack();
+	assert.equal(s.asked, asked);
+});
+
+test('a pass that lands between the two reads is not missed', async () => {
+	const s = server();
+	s.answers.fetchRunTimingPassPending = async () => {
+		s.scored = true;
+		s.efforts = [routeEffort];
+		return false;
+	};
+	await open('list', opened(), s.answers);
+	assert.match(words('run-segment-efforts') ?? '', /Canal Straight/);
+	assert.equal(shown(UNTIMED), null);
+});
+
+for (const [failing, fail] of [
+	['scored', (s) => (s.scored = null)],
+	['passRan', (s) => (s.passRan = null)],
+	['pending', (s) => (s.pending = 'fails')],
+] as [string, (s: ReturnType<typeof server>) => void][]) {
 	test(`a failed ${failing} read is an error with Retry, not an answer`, async () => {
 		const s = server();
-		s[failing] = null;
+		fail(s);
 		await open('list', opened(), s.answers);
 		assert.ok(shown(FAILED));
 		assert.equal(shown(NONE), null);

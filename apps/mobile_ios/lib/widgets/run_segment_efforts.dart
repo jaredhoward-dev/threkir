@@ -125,9 +125,10 @@ class _RunSegmentEffortsState extends State<RunSegmentEfforts> {
 
   /// Until the server says it scored the run on its route, the list is not
   /// finished and an empty one says nothing about the run (decisions § 3515).
-  /// A link queues that pass. A run opened with no times waits only while the
-  /// pass over its track is still to come: a run with no track, or one the
-  /// pass could not judge on the route, is never scored (decisions § 3520).
+  /// The server says whether a pass is on its way, and the wait ends when
+  /// none is: a run it could not judge on the route is never scored
+  /// (decisions § 3541). Where it cannot say, a run opened with no times waits
+  /// only while the pass over its track is still to come (decisions § 3520).
   void _startLinkCheck({bool afterLink = true}) {
     _linkTimer?.cancel();
     _linkTimer = null;
@@ -158,7 +159,18 @@ class _RunSegmentEffortsState extends State<RunSegmentEfforts> {
       final attempt = await _attemptOn(routeId);
       if (!mounted || pass != _linkPass) return;
       scored = attempt?.scored ?? false;
-      if (!scored && !_afterLink) {
+      final pending = scored || attempt == null
+          ? null
+          : await widget.api
+              .fetchRunTimingPassPending(widget.runId)
+              .timeout(kCourseScoredReadTimeout);
+      if (!mounted || pass != _linkPass) return;
+      if (pending == false) {
+        // The pass can land between the two reads.
+        scored = (await _attemptOn(routeId))?.scored ?? false;
+        if (!mounted || pass != _linkPass) return;
+        never = !scored;
+      } else if (pending == null && !scored && !_afterLink) {
         final passRan = attempt != null &&
             await widget.api
                 .fetchRunParkCoursesScored(widget.runId)
