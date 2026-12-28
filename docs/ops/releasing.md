@@ -1007,7 +1007,10 @@ and install from there.
   `20280704100000`, [decisions § 3439](../architecture/decisions.md)). A new
   worker on the old database saves no Strava activity: each event waits and is
   tried again until the function is there, for up to about 32 hours. An old
-  worker on the new database saves them as before, without the lock.
+  worker on the new database saves them as before, without the lock. The same
+  order and the same outcome hold for its fourth argument (migration
+  `20280714100000`, [decisions § 3484](../architecture/decisions.md)): an old
+  worker on the new database goes on adding a run that is in Recently deleted.
 - **`save_imported_runs` ships `backend@*` first, but no order loses a run**
   (migration `20280706100000`, [decisions § 3448](../architecture/decisions.md)).
   A web or phone importer that does not find it saves as before, without the

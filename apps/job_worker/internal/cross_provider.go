@@ -77,6 +77,17 @@ func IsStoredCopy(candidate TimedEffort, held []TimedEffort) bool {
 	return false
 }
 
+// IsDeletedRun reports whether candidate is deleted, a run in Recently
+// deleted: both started in the same second, which two runs cannot do, or it is
+// a stored copy of it. The same answers as `isDeletedRun` on web and in
+// `_shared/strava.ts` and `isDeletedEffort` in `core_models`, pinned by
+// `deleted_run_cases` in `fixtures/strava_other_upload_cases.json` (decisions
+// § 3469, § 3484).
+func IsDeletedRun(candidate, deleted TimedEffort) bool {
+	apart := candidate.StartedAtMs - deleted.StartedAtMs
+	return (apart > -1000 && apart < 1000) || IsStoredCopy(candidate, []TimedEffort{deleted})
+}
+
 // TimedEffort is a run's start, distance and the duration it is stored with
 // (0 when it has none).
 type TimedEffort struct {

@@ -441,13 +441,16 @@ const stravaInsertAttempts = 5
 // saveStravaRunOnce saves the activity unless the runner holds the same effort,
 // nil when they do. The database refuses the insert if a run this has not
 // compared turned up since the read, whoever saved it, and the read is made
-// again (decisions § 3439).
+// again (decisions § 3439). The same refusal names the runs in Recently deleted
+// near it, and the activity is not saved while one of those is the same effort
+// (decisions § 3484).
 func (w *Worker) saveStravaRunOnce(ctx context.Context, userID string, act *StravaActivity) (*IngestedRunInfo, error) {
 	started, startErr := time.Parse(time.RFC3339, act.StartDate)
 	effort := TimedEffort{
 		RunIdentity: RunIdentity{StartedAtMs: started.UnixMilli(), DistanceM: act.Distance},
 		DurationS:   storedStravaDurationS(act),
 	}
+	var notThisRun []string
 	for attempt := 0; attempt < stravaInsertAttempts; attempt++ {
 		var near HeldRuns
 		if startErr == nil {
@@ -467,9 +470,19 @@ func (w *Worker) saveStravaRunOnce(ctx context.Context, userID string, act *Stra
 				"activity_id", act.ID, "user_id", userID)
 			return nil, nil
 		}
-		info, err := w.Backend.InsertStravaRun(ctx, userID, act, near.IDs)
+		info, err := w.Backend.InsertStravaRun(ctx, userID, act, append(near.IDs, notThisRun...))
 		if !errors.Is(err, ErrStravaRunAppeared) {
 			return info, err
+		}
+		var appeared *StravaRunAppearedError
+		if errors.As(err, &appeared) {
+			for _, deleted := range appeared.Deleted {
+				if IsDeletedRun(effort, deleted.Effort) {
+					w.Log.Info("strava_event: skip — same effort is in Recently deleted", "activity_id", act.ID)
+					return nil, nil
+				}
+				notThisRun = append(notThisRun, deleted.ID)
+			}
 		}
 	}
 	return nil, &HTTPError{StatusCode: http.StatusServiceUnavailable, Body: "runs near the activity kept arriving"}
@@ -537,6 +550,22 @@ var ErrStravaRunNotKept = errors.New("strava run insert: no row returned")
 // ErrStravaRunAppeared is an insert refused because a run its caller had not
 // compared starts near it. Nothing was saved.
 var ErrStravaRunAppeared = errors.New("strava run insert: another run appeared near this one")
+
+// StravaRunAppearedError is an ErrStravaRunAppeared with the runs it named that
+// are in Recently deleted, which FetchRunsNear does not read.
+type StravaRunAppearedError struct {
+	Deleted []DeletedRunNear
+}
+
+// DeletedRunNear is a run in Recently deleted that starts near a new activity.
+type DeletedRunNear struct {
+	ID     string
+	Effort TimedEffort
+}
+
+func (e *StravaRunAppearedError) Error() string { return ErrStravaRunAppeared.Error() }
+
+func (e *StravaRunAppearedError) Unwrap() error { return ErrStravaRunAppeared }
 
 // narrowRunToStrava applies AudienceAfterStravaUpdate to a run and records
 // the Strava audience it saw. The write lands only on the row as it was read:
