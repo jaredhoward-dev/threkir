@@ -105,6 +105,166 @@ as $$
    limit greatest(least(coalesce(p_limit, 0), 100), 0)
 $$;
 
+-- Body from 20280701100000 with one more way for refund_stuck to be settled: a
+-- dropped date paid back by hand and called off later was listed as still owed.
+create or replace function public.payment_problems()
+returns table (
+  problem_id uuid,
+  reason text,
+  stripe_payment_intent_id text,
+  stripe_checkout_session_id text,
+  amount_cents integer,
+  currency text,
+  since timestamptz
+)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  with found as (
+    select u.id,
+           case
+             when u.state = 'needs_person' and u.reason = 'record_deleted' then 'date_dropped'
+             when u.state = 'needs_person' then 'origin_unknown'
+             when u.state = 'refund_failed' then 'refund_returned'
+             else 'refund_stuck'
+           end as reason,
+           u.stripe_payment_intent_id, null::text as session_id,
+           u.amount_cents, u.currency, u.state_changed_at as since
+      from public.unmatched_payments u
+     where u.state in ('needs_person', 'refund_failed')
+        or (u.state = 'refund_due' and u.created_at < now() - interval '3 days')
+    union all
+    select u.id, 'part_refund_returned', u.stripe_payment_intent_id, null,
+           least(p.cents, u.amount_cents), u.currency, p.since
+      from public.unmatched_payments u
+     cross join lateral private.unmatched_returned_parts(u.id) p
+    union all
+    select o.id,
+           case
+             when o.status = 'refund_failed' and private.only_parts_returned(o.id, o.amount_cents, o.refunded_at) then 'part_refund_returned'
+             when o.status = 'refund_failed' then 'refund_returned'
+             when o.status = 'pending' then 'no_outcome'
+             when o.refund_owed_at is not null or x.event_id is not null then 'refund_stuck'
+             else 'paid_without_seat'
+           end,
+           o.stripe_payment_intent_id, o.stripe_checkout_session_id,
+           case o.status when 'refund_failed' then private.failed_refund_cents(o.id, o.amount_cents, o.refunded_at) else o.amount_cents end,
+           o.currency,
+           case o.status
+             when 'pending' then o.created_at
+             when 'refund_failed' then coalesce(private.last_refund_failure(o.id), o.refunded_at, o.created_at)
+             else coalesce(o.refund_owed_at, x.cancelled_at, o.paid_at, o.created_at)
+           end
+      from public.event_orders o
+      left join public.event_exceptions x
+        on x.event_id = o.event_id and x.instance_start = o.instance_start
+     where o.status = 'refund_failed'
+        or (o.status = 'pending'
+            and o.stripe_checkout_session_id is not null
+            and o.created_at < now() - interval '14 days')
+        or (o.status in ('paid', 'partially_refunded')
+            and coalesce(o.refund_owed_at, x.cancelled_at) < now() - interval '3 days')
+        or (o.status in ('paid', 'partially_refunded')
+            and o.refund_owed_at is null
+            and x.event_id is null
+            and o.refund_initiated_at is null
+            and o.seated_at is null
+            and coalesce(o.paid_at, o.created_at) < now() - interval '3 days'
+            and not exists (
+              select 1 from public.event_attendees a
+               where a.order_id = o.id and a.status <> 'waitlisted'))
+    union all
+    select d.id,
+           case
+             when d.status = 'pending' then 'no_outcome'
+             when private.only_parts_returned(d.id, d.amount_cents, d.refunded_at) then 'part_refund_returned'
+             else 'refund_returned'
+           end,
+           d.stripe_payment_intent_id, d.stripe_checkout_session_id,
+           case d.status when 'refund_failed' then private.failed_refund_cents(d.id, d.amount_cents, d.refunded_at) else d.amount_cents end,
+           d.currency,
+           case d.status when 'pending' then d.created_at else coalesce(private.last_refund_failure(d.id), d.refunded_at, d.created_at) end
+      from public.donations d
+     where d.status = 'refund_failed'
+        or (d.status = 'pending'
+            and d.stripe_checkout_session_id is not null
+            and d.created_at < now() - interval '14 days')
+    union all
+    -- The rest are payments that stand, with something wrong beside it.
+    select o.id, 'date_dropped', o.stripe_payment_intent_id, o.stripe_checkout_session_id,
+           o.amount_cents, o.currency, o.date_dropped_at
+      from public.event_orders o
+     where o.date_dropped_at is not null
+       and o.status in ('paid', 'partially_refunded')
+       and o.refund_owed_at is null
+       and coalesce(o.refund_initiated_at, '-infinity') < now() - interval '3 days'
+       and not exists (
+         select 1 from public.event_exceptions x
+          where x.event_id = o.event_id and x.instance_start = o.instance_start)
+    union all
+    select o.id,
+           case when exists (
+             select 1 from public.payment_refunds r
+              where r.event_order_id = o.id and r.status in ('failed', 'canceled')
+                and r.amount_cents >= o.amount_cents)
+             then 'refund_returned' else 'part_refund_returned' end,
+           o.stripe_payment_intent_id, o.stripe_checkout_session_id,
+           least(private.returned_refund_cents(o.id), o.amount_cents), o.currency,
+           private.last_refund_failure(o.id)
+      from public.event_orders o
+     where o.status in ('paid', 'partially_refunded')
+       and exists (
+         select 1 from public.payment_refunds r
+          where r.event_order_id = o.id and r.status in ('failed', 'canceled'))
+       -- While all of it is owed, the part is in that. Once a person has returned
+       -- it, a part that comes back later is a new debt.
+       and (exists (
+              select 1 from public.payment_problem_settlements s
+               where s.problem_id = o.id and s.reason in ('refund_stuck', 'refund_returned'))
+            or (o.refund_owed_at is null
+                and not exists (
+                  select 1 from public.event_exceptions x
+                   where x.event_id = o.event_id and x.instance_start = o.instance_start)))
+    union all
+    select d.id,
+           case when exists (
+             select 1 from public.payment_refunds r
+              where r.donation_id = d.id and r.status in ('failed', 'canceled')
+                and r.amount_cents >= d.amount_cents)
+             then 'refund_returned' else 'part_refund_returned' end,
+           d.stripe_payment_intent_id, d.stripe_checkout_session_id,
+           least(private.returned_refund_cents(d.id), d.amount_cents), d.currency,
+           private.last_refund_failure(d.id)
+      from public.donations d
+     where d.status in ('paid', 'partially_refunded')
+       and exists (
+         select 1 from public.payment_refunds r
+          where r.donation_id = d.id and r.status in ('failed', 'canceled'))
+  )
+  select f.id, f.reason, f.stripe_payment_intent_id, f.session_id, f.amount_cents, f.currency, f.since
+    from found f
+   where not exists (
+     select 1 from public.payment_problem_settlements s
+      where s.problem_id = f.id
+        -- Whoever returns the money has looked at Stripe, so every failure before
+        -- then is settled, whenever we heard of it. A bank can send back a later
+        -- refund too, and that one is not. A part, a dropped date and a missing seat
+        -- are each settled by themselves.
+        and case
+              when f.reason = 'refund_returned'
+                then s.reason in ('refund_returned', 'refund_stuck', 'origin_unknown') and s.settled_at >= f.since
+              when f.reason = 'part_refund_returned'
+                then s.reason in ('part_refund_returned', 'refund_returned', 'refund_stuck') and s.settled_at >= f.since
+              -- A date can come back and be dropped again.
+              when f.reason = 'date_dropped' then s.reason = f.reason and s.settled_at >= f.since
+              -- Nothing refunds it again once the money went back another way.
+              when f.reason = 'refund_stuck' then s.reason in ('refund_stuck', 'refund_returned')
+              else s.reason = f.reason end)
+   order by f.since
+$$;
+
 create or replace function public.settle_payment_problem(p_problem_id uuid, p_reason text, p_note text)
 returns void
 language plpgsql

@@ -47,17 +47,18 @@ async function press(world: World) {
   const keys: string[] = [];
   const released: Array<string | null> = [];
   let reads = 0;
+  const asCaller = (table: string) => {
+    assertEquals(table, 'events');
+    const b: Row = {
+      select: () => b,
+      eq: () => b,
+      maybeSingle: () => Promise.resolve(world.event === 'error' ? { data: null, error: { code: '57014' } } : { data: world.event ? null : { id: EVENT }, error: null }),
+    };
+    return b;
+  };
   const from = (table: string) => {
     if (table === 'payment_problem_settlements') {
       const b: Row = { select: () => b, eq: () => b, neq: () => Promise.resolve({ data: [], error: null }) };
-      return b;
-    }
-    if (table === 'events') {
-      const b: Row = {
-        select: () => b,
-        eq: () => b,
-        maybeSingle: () => Promise.resolve(world.event === 'error' ? { data: null, error: { code: '57014' } } : { data: world.event ? null : { id: EVENT }, error: null }),
-      };
       return b;
     }
     let set: Row | null = null;
@@ -114,7 +115,7 @@ async function press(world: World) {
     console.error = () => {};
     try {
       const res = await refundDate({
-        userClient: { rpc } as unknown as DbClient,
+        userClient: { rpc, from: asCaller } as unknown as DbClient,
         service: { rpc, from } as unknown as DbClient,
         eventId: EVENT,
         instanceStart: DATE,

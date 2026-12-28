@@ -7,7 +7,7 @@
 
 begin;
 
-select plan(22);
+select plan(24);
 
 create function pg_temp.person(n int) returns uuid language sql immutable as $$
   select ('ab67a000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid;
@@ -92,6 +92,9 @@ select lives_ok(
   format('select settle_payment_problem(%L, ''refund_returned'', ''cash at the door'')', pg_temp.ord(1)),
   'one settled for another date can still be recorded as paid back');
 select is(pg_temp.due(1), false, 'and is then not paid twice either');
+update event_exceptions set cancelled_at = now() - interval '4 days' where event_id = pg_temp.ev(1);
+select is(pg_temp.listed(3), 'refund_stuck', 'days later an operator is asked to look at the one still owed');
+select is(pg_temp.listed(2), null, 'and not at the one paid back by hand');
 select is(
   (select refunded from notifications where user_id = pg_temp.person(2) and kind = 'event_cancel' and event_id = pg_temp.ev(1)
     and event_instance_start = '2031-03-15 10:00+00' order by created_at desc limit 1),

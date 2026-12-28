@@ -45,8 +45,8 @@ export async function refundDate(deps: RefundScopeDeps): Promise<Response> {
   }
   if (allowed !== true) {
     // The check also says no for an event that is gone, to someone who organises
-    // the club, so the two are told apart before either is said.
-    const { data: event, error: eventErr } = await service
+    // the club. Asked as the caller, so a hidden event is not given away.
+    const { data: event, error: eventErr } = await userClient
       .from('events').select('id').eq('id', eventId).maybeSingle();
     if (eventErr) return refuse('refund_failed', 500);
     return event ? refuse('not_event_organiser', 403) : refuse('event_not_found', 404);
