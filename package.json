@@ -137,7 +137,7 @@
     "@supabase/supabase-js": "2.120.0",
     "@types/node": "^26.6.12",
     "stripe": "23.3.0",
-    "svelte": "5.61.0"
+    "svelte": "5.63.0"
   },
   "overrides": {
     "devalue": "^5.9.4",
