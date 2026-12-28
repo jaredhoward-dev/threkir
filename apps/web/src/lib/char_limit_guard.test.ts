@@ -147,7 +147,7 @@ test('a save refuses by the same named limit its field shows', () => {
 });
 
 test("a message is held to its column's limit", () => {
-	const dir = resolve(SRC, '../../../backend/supabase/migrations');
+	const dir = resolve(SRC, '../../backend/supabase/migrations');
 	const checks = readdirSync(dir)
 		.sort()
 		.map((name) => /add constraint direct_messages_body_check[\s\S]*?length\(btrim\(body\)\) between 1 and (\d+)/.exec(readFileSync(join(dir, name), 'utf8')))
