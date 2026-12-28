@@ -1482,6 +1482,8 @@ export const messages = {
 	"routeNew.crossingControlMarked": "横断歩道",
 	"routeNew.crossingControlNoneMapped": "地図上に信号機、一時停止の標識、横断歩道のいずれもなし",
 	"routeNew.quietStreetsPadded": "このループは距離を補うため、行き止まりの通りを往復します。",
+	"routeNew.quietStreetsDeadEnds": "{count, plural, other {このループは行き止まりの通り#本を奥まで走って戻ります。}}",
+	"routeNew.quietStreetsRunTwice": "同じ通りを2回走る区間が{distance}あります。",
 	"routeNew.allowedStreetsUsed": "許可した通りを通ります：{streets}",
 	"routeNew.allowedStreetsNotFound": "このスタート地点の近くに見つかりませんでした：{streets}",
 	"routeNew.allowedStreetsUnreported": "許可した通りを考慮できませんでした。",

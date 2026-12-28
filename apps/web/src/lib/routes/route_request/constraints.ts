@@ -71,7 +71,9 @@ const PREFERENCES: ReadonlySet<string> = new Set(ROUTE_PREFERENCES);
 /// negative constraint wins over the weaker surface inference when both hold.
 /// `'cul_de_sac'` is never derived — it inverts part of the loop score and is an
 /// explicit opt-in by design (graph_cycle_loop_generation.md § Extension), so
-/// inferring it would hand a runner dead-end spurs they never asked for.
+/// inferring it would hand a runner dead-end spurs they never asked for. Nor is
+/// `'quiet_strict'`: it can come back with no loop at all, a price only a runner
+/// who ruled busy roads out has agreed to.
 function derivePreference(
 	avoidHighways: boolean | null,
 	surface: RouteRequestSurface | null,

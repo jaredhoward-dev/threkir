@@ -251,6 +251,8 @@ test('parseStrictOutcome reads a served strict loop: crossings, padding and the 
 	assert.deepEqual(out, {
 		served: true,
 		padded: true,
+		deadEnds: 1,
+		runTwiceM: (TARGET * (1 - 0.8)) / 2,
 		allowedStreetsUnreported: false,
 		allowedStreetsNotNeeded: false,
 		crossings: [
@@ -290,6 +292,51 @@ test('a loop the handler says is padded by an unreadable amount still reads as p
 	const taken = outcomeOfShorterLoop(offered);
 	assert.ok(taken?.served);
 	assert.equal(taken.padded, true);
+});
+
+test('parseStrictOutcome says how many dead ends a loop runs and how much street it repeats', () => {
+	const served = { coordinates: LOOP, distanceM: 4000, preferenceApplied: 'quiet_strict', crossings: [] };
+	const ask = { targetDistanceM: TARGET };
+	const told = parseStrictOutcome({ ...served, turnArounds: 2, runOnceShare: 0.5 }, ask);
+	assert.ok(told.served);
+	assert.equal(told.deadEnds, 2);
+	// Half of 4 km is on streets run twice, so 1 km of street is.
+	assert.equal(told.runTwiceM, 1000);
+
+	const none = parseStrictOutcome({ ...served, turnArounds: 0, runOnceShare: 1 }, ask);
+	assert.ok(none.served);
+	assert.equal(none.deadEnds, 0);
+	assert.equal(none.runTwiceM, 0);
+
+	// Not reported, or not readable, is not the same as none.
+	for (const report of [{}, { turnArounds: -1, runOnceShare: 1.2 }]) {
+		const unknown = parseStrictOutcome({ ...served, ...report }, ask);
+		assert.ok(unknown.served);
+		assert.ok(!('deadEnds' in unknown) && !('runTwiceM' in unknown));
+	}
+});
+
+test('taking the shorter loop reports its own dead ends and repeated street', () => {
+	const offered = parseStrictOutcome(
+		{
+			strictFallbackReason: 'distance',
+			turnArounds: 5,
+			runOnceShare: 0.1,
+			largestQuietLoop: {
+				coordinates: LOOP,
+				distanceM: 3200,
+				shortfallM: 1800,
+				crossings: [],
+				turnArounds: 1,
+				runOnceShare: 0.75,
+			},
+		},
+		{ targetDistanceM: TARGET },
+	);
+	const taken = outcomeOfShorterLoop(offered);
+	assert.ok(taken?.served);
+	assert.equal(taken.deadEnds, 1);
+	assert.equal(taken.runTwiceM, 400);
 });
 
 test('parseStrictOutcome flags allowed streets the answer says nothing about', () => {

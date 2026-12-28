@@ -1503,6 +1503,8 @@ export const en = {
 	"routeNew.crossingControlMarked": "marked crossing",
 	"routeNew.crossingControlNoneMapped": "no signal, stop sign or marked crossing on the map",
 	"routeNew.quietStreetsPadded": "This loop runs out and back along dead-end streets to make up the distance.",
+	"routeNew.quietStreetsDeadEnds": "{count, plural, =1 {This loop runs to the end of 1 dead-end street and back.} other {This loop runs to the end of # dead-end streets and back.}}",
+	"routeNew.quietStreetsRunTwice": "You run {distance} of street twice.",
 	"routeNew.allowedStreetsUsed": "Runs along streets you allowed: {streets}",
 	"routeNew.allowedStreetsNotFound": "Not found near this start: {streets}",
 	"routeNew.allowedStreetsUnreported": "The streets you allowed could not be taken into account.",

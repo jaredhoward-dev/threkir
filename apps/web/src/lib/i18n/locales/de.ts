@@ -1487,6 +1487,8 @@ export const messages = {
 	"routeNew.crossingControlMarked": "markierter Übergang",
 	"routeNew.crossingControlNoneMapped": "keine Ampel, kein Stoppschild und kein markierter Übergang auf der Karte",
 	"routeNew.quietStreetsPadded": "Diese Runde führt in Sackgassen hinein und wieder zurück, um die Distanz zu erreichen.",
+	"routeNew.quietStreetsDeadEnds": "{count, plural, =1 {Diese Runde führt bis zum Ende einer Sackgasse und zurück.} other {Diese Runde führt bis zum Ende von # Sackgassen und zurück.}}",
+	"routeNew.quietStreetsRunTwice": "Auf {distance} läufst du dieselbe Straße zweimal.",
 	"routeNew.allowedStreetsUsed": "Verläuft auf von dir erlaubten Straßen: {streets}",
 	"routeNew.allowedStreetsNotFound": "In der Nähe dieses Starts nicht gefunden: {streets}",
 	"routeNew.allowedStreetsUnreported": "Die von dir erlaubten Straßen konnten nicht berücksichtigt werden.",

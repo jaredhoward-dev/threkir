@@ -1487,6 +1487,8 @@ export const messages = {
 	"routeNew.crossingControlMarked": "passage piéton marqué",
 	"routeNew.crossingControlNoneMapped": "ni feu, ni panneau stop, ni passage marqué sur la carte",
 	"routeNew.quietStreetsPadded": "Cette boucle fait des allers-retours dans des impasses pour atteindre la distance.",
+	"routeNew.quietStreetsDeadEnds": "{count, plural, =1 {Cette boucle va jusqu'au bout d'une impasse et revient.} other {Cette boucle va jusqu'au bout de # impasses et revient.}}",
+	"routeNew.quietStreetsRunTwice": "Vous parcourez {distance} de rues deux fois.",
 	"routeNew.allowedStreetsUsed": "Emprunte des rues que vous avez autorisées : {streets}",
 	"routeNew.allowedStreetsNotFound": "Sans résultat près de ce départ : {streets}",
 	"routeNew.allowedStreetsUnreported": "Les rues que vous avez autorisées n'ont pas pu être prises en compte.",

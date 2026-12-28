@@ -1486,6 +1486,8 @@ export const messages = {
 	"routeNew.crossingControlMarked": "passadeira marcada",
 	"routeNew.crossingControlNoneMapped": "sem semáforo, sinal de stop ou passadeira marcada no mapa",
 	"routeNew.quietStreetsPadded": "Este circuito entra e sai de becos sem saída para completar a distância.",
+	"routeNew.quietStreetsDeadEnds": "{count, plural, =1 {Este circuito vai até ao fim de 1 beco sem saída e volta.} other {Este circuito vai até ao fim de # becos sem saída e volta.}}",
+	"routeNew.quietStreetsRunTwice": "Passa duas vezes por {distance} de rua.",
 	"routeNew.allowedStreetsUsed": "Segue por ruas que permitiu: {streets}",
 	"routeNew.allowedStreetsNotFound": "Sem resultados perto deste início: {streets}",
 	"routeNew.allowedStreetsUnreported": "Não foi possível ter em conta as ruas que permitiu.",

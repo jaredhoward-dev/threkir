@@ -21,7 +21,7 @@
 	import { pickSavePolyline } from '#lib/routes/route_save_polyline.ts';
 	import { RETURN_PARAM, savedRouteDestination } from '#lib/routes/route_return.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
-	import { distanceInPreferred, getUnit } from '#lib/format/units.svelte.ts';
+	import { distanceInPreferred, formatDistance, getUnit } from '#lib/format/units.svelte.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import type { MessageKey } from '#lib/i18n/messages.ts';
 	import { routeSurfaceLabel } from '#lib/i18n/enum_labels.svelte.ts';
@@ -31,13 +31,14 @@
 		requestRouteConstraints,
 		RouteRequestError,
 	} from '#lib/routes/route_request_client.ts';
-	import type { GeneratePreference, RoutePreference } from '#lib/routes/generate/graphhopper.ts';
+	import type { RoutePreference } from '#lib/routes/generate/graphhopper.ts';
 	import {
 		MAX_ALLOWED_STREET_CHARS,
 		MAX_ALLOWED_STREETS,
 		type CrossingControl,
 	} from '#lib/routes/generate/graph_cycle.ts';
 	import {
+		MIN_RUN_TWICE_SHOWN_M,
 		outcomeOfShorterLoop,
 		type StrictOutcome,
 		type StrictOutcomeReason,
@@ -371,16 +372,16 @@
 	// Route-design preference for distance generation. The values are
 	// mutually exclusive on the wire, so this is single-choice; null sends no
 	// preference field at all.
-	let preference = $state<GeneratePreference | null>(null);
+	let preference = $state<RoutePreference | null>(null);
 	// The preference the in-flight generation asked for, captured at call time
 	// so a control change mid-generation can't be graded as the ask.
-	let preferenceAsked: GeneratePreference | null = null;
+	let preferenceAsked: RoutePreference | null = null;
 	// What the last completed generation asked for against what the server said
 	// it applied. An absent `preferenceApplied` grades as not-applied — a
 	// deployment that predates the field must not read as an honoured ask.
 	let preferenceOutcome = $state<{
-		asked: GeneratePreference;
-		applied: GeneratePreference | null;
+		asked: RoutePreference;
+		applied: RoutePreference | null;
 	} | null>(null);
 	// Busier streets the runner lets a quiet-streets loop run along. Kept when
 	// another preference is picked, and sent only with quiet streets.
@@ -425,6 +426,7 @@
 		quiet: 'routeNew.quietRoads',
 		scenic: 'routeNew.preferenceScenic',
 		cul_de_sac: 'routeNew.preferenceCulDeSac',
+		quiet_strict: 'routeNew.quietStreets',
 	};
 	let pickingPoint = $state<'start' | 'end' | null>(null);
 	let startPoint = $state<{ lat: number; lng: number } | null>(null);
@@ -551,7 +553,7 @@
 			showDistanceTarget = true;
 			// An explicit preference outranks the older boolean: `avoidHighways`
 			// is the same ask expressed in the vocabulary that predates the
-			// three-value union, so it maps onto 'quiet' when nothing narrower
+			// preference union, so it maps onto 'quiet' when nothing narrower
 			// came back. Before this the summary reported avoid-highways as
 			// applied while the control stayed off and the request omitted it.
 			preference = c.preference ?? (c.avoidHighways ? 'quiet' : null);
@@ -1445,8 +1447,17 @@
 									{/each}
 								</ol>
 							{/if}
-							{#if so.padded}
+							{#if so.deadEnds}
+								<p data-testid="route-strict-dead-ends">
+									{m('routeNew.quietStreetsDeadEnds', { count: so.deadEnds })}
+								</p>
+							{:else if so.padded}
 								<p data-testid="route-strict-padded">{m('routeNew.quietStreetsPadded')}</p>
+							{/if}
+							{#if so.runTwiceM !== undefined && so.runTwiceM >= MIN_RUN_TWICE_SHOWN_M}
+								<p data-testid="route-strict-run-twice">
+									{m('routeNew.quietStreetsRunTwice', { distance: formatDistance(so.runTwiceM) })}
+								</p>
 							{/if}
 							{#if so.allowedStreetsUsed}
 								<p data-testid="route-allowed-used">

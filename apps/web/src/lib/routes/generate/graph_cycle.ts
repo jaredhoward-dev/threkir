@@ -17,7 +17,7 @@
  * `X-Engine-Key` header is forwarded when configured (decisions §45 / §575).
  */
 
-import { GENERATE_PREFERENCES, type Fetcher, type GeneratePreference, type LoopCandidate } from './graphhopper';
+import { ROUTE_PREFERENCES, type Fetcher, type RoutePreference, type LoopCandidate } from './graphhopper';
 import { haversineMetres } from '../../geo/haversine';
 import { thrownMessage } from '../../core/supabase_error';
 
@@ -52,7 +52,7 @@ export interface GraphCycleRequest {
 	/// sidecar weights its own search edges with it and reports back what it
 	/// actually managed to apply; an unrecognised value there means no preference,
 	/// never a refusal.
-	preference?: GeneratePreference;
+	preference?: RoutePreference;
 	/// Busier streets the runner allows a strict loop to run along. Sent only
 	/// with `quiet_strict` and only when non-empty: the sidecar's decoder rejects
 	/// a field it does not know, so one deployed before this field must not see it.
@@ -80,7 +80,7 @@ export interface GraphCycleRequest {
 export interface GraphCycleResult {
 	loop: LoopCandidate | null;
 	largestCleanM: number | null;
-	preferenceApplied: GeneratePreference | null;
+	preferenceApplied: RoutePreference | null;
 	strictLoop: StrictLoopDetail;
 	strictFallbackReason: SidecarStrictReason | null;
 	quietNetwork: QuietNetworkDetail;
@@ -228,10 +228,10 @@ export function parseGraphCycle(json: unknown): LoopCandidate | null {
 /// Fail-closed: absent, null, or outside the shared vocabulary all read as "not
 /// applied" — a surface must never tell the runner an ask was honoured on the
 /// strength of a field it couldn't understand.
-export function parsePreferenceApplied(json: unknown): GeneratePreference | null {
+export function parsePreferenceApplied(json: unknown): RoutePreference | null {
 	const v = (json as { preferenceApplied?: unknown } | null)?.preferenceApplied;
-	return typeof v === 'string' && (GENERATE_PREFERENCES as readonly string[]).includes(v)
-		? (v as GeneratePreference)
+	return typeof v === 'string' && (ROUTE_PREFERENCES as readonly string[]).includes(v)
+		? (v as RoutePreference)
 		: null;
 }
 

@@ -45,9 +45,9 @@ import {
 	buildCustomModel,
 	fetchRoundTrip,
 	GraphHopperError,
-	GENERATE_PREFERENCES,
+	ROUTE_PREFERENCES,
 	type Fetcher,
-	type GeneratePreference,
+	type RoutePreference,
 	type LoopCandidate,
 } from './graphhopper';
 import {
@@ -80,7 +80,7 @@ export interface GenerateRequest {
 	seeds?: number;
 	/// Optional road-design preference, carried to both engines. Unset → today's
 	/// behaviour. Any unrecognised value is dropped at parse time.
-	preference?: GeneratePreference;
+	preference?: RoutePreference;
 	/// Busier streets the runner allows a `quiet_strict` loop to run along,
 	/// trimmed. Carried to the sidecar only with that preference.
 	allowedStreets?: string[];
@@ -209,7 +209,7 @@ export type GenerateResult =
 				/// Omitted when none was asked for AND when one was asked for but
 				/// couldn't be honoured, so the client can say so rather than
 				/// implying every ask lands.
-				preferenceApplied?: GeneratePreference;
+				preferenceApplied?: RoutePreference;
 			} & StrictLoopDetail &
 				UnservedStrictDetail &
 				AllowedStreetsDetail;
@@ -257,7 +257,7 @@ async function raceRoundTrip(
 	seeds: number,
 	config: GenerateConfig,
 	fetcher: Fetcher,
-	preference?: GeneratePreference,
+	preference?: RoutePreference,
 ): Promise<RoundTripRace> {
 	let lastError: unknown;
 	const results = await Promise.all(
@@ -318,9 +318,9 @@ export function parseGenerateRequest(raw: unknown): GenerateRequest | null {
 	// rather than 400'd: a stale/garbled knob must never block route generation.
 	if (
 		typeof r.preference === 'string' &&
-		(GENERATE_PREFERENCES as readonly string[]).includes(r.preference)
+		(ROUTE_PREFERENCES as readonly string[]).includes(r.preference)
 	) {
-		out.preference = r.preference as GeneratePreference;
+		out.preference = r.preference as RoutePreference;
 	}
 	// Unlike an unknown preference, a malformed list is refused: dropping it
 	// would serve a loop that ignores streets the runner believes they allowed.
@@ -415,7 +415,7 @@ export async function handleGenerate(
 	// quality upgrade, not a hard dependency — so we swallow the throw and let
 	// round_trip serve.
 	if (config.graphCycleUrl) {
-		const searchGraphCycle = (preference?: GeneratePreference, allowed?: string[]) =>
+		const searchGraphCycle = (preference?: RoutePreference, allowed?: string[]) =>
 			fetchGraphCycle(
 				{
 					baseUrl: config.graphCycleUrl,
