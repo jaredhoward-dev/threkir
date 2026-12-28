@@ -2,7 +2,8 @@ import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart' show UserDeviceSettingRow;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ui_kit/ui_kit.dart' show EmptyState, ListSkeleton, PageHeader;
+import 'package:ui_kit/ui_kit.dart'
+    show AppMenuButton, EmptyState, ListSkeleton, PageHeader;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/screens/devices_screen.dart';
@@ -55,6 +56,22 @@ class _DevicesApi extends ApiClient {
       ];
 }
 
+class _SwitchDevicesApi extends _DevicesApi {
+  String? user = 'u';
+  final List<String> written = [];
+
+  @override
+  String? get userId => user;
+
+  @override
+  Future<void> setDeviceOverride({
+    required String deviceId,
+    required String key,
+    required Object? value,
+  }) async =>
+      written.add(key);
+}
+
 class _NoDevicesApi extends ApiClient {
   @override
   Future<List<UserDeviceSettingRow>> fetchMyDevices() async => const [];
@@ -62,6 +79,34 @@ class _NoDevicesApi extends ApiClient {
 
 void main() {
   setUpAll(_ensureSupabase);
+
+  // decisions § 3524
+  testWidgets('overrides saved after the account changed are not written to '
+      'the next one\'s device', (tester) async {
+    final api = _SwitchDevicesApi();
+    await tester.pumpWidget(MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: DevicesScreen(api: api, currentDeviceId: 'this-device-id'),
+    ));
+    await tester.pumpAndSettle();
+    final l10n = lookupAppLocalizations(const Locale('en'));
+    await tester.tap(find.byType(AppMenuButton).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l10n.devicesEditOverrides));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip(l10n.settingsDevicesRemoveOverride));
+    await tester.pump();
+    api.user = 'v';
+    await tester.tap(find.text(l10n.devicesSave));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(api.written, isEmpty);
+    expect(find.text(l10n.devicesSaveFailed(l10n.accountChangedNotSaved)),
+        findsOneWidget);
+    await tester.pump(const Duration(seconds: 7));
+  });
 
   // Issue #1374: a device row is a ListCard.row; a long name, the "this
   // device" pill and the last-seen line fit at the worst case.

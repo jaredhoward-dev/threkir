@@ -630,44 +630,65 @@ class RoutesScreenState extends State<RoutesScreen> with AuthChangeAware {
     final failedIds = <String>{};
     final refusedIds = <String>{};
     final api = widget.apiClient;
-    if (api != null && api.userId != null) {
+    final owner = api?.userId;
+    bool accountLeft() => api?.userId != owner;
+    if (api != null && owner != null) {
       for (final id in ids.difference(unsent)) {
+        if (accountLeft()) {
+          failedIds.add(id);
+          continue;
+        }
         try {
           await api.deleteRoute(id);
+          // Sent without the owner's session it deletes nothing, and says so
+          // of a route the sender cannot see as if it were gone.
+          if (accountLeft()) failedIds.add(id);
         } on RouteDeleteRefusedException {
           // Terminal: queueing it would retry a delete the server refuses
           // forever. The local copy stays, and the banner counts it failed.
-          refusedIds.add(id);
+          (accountLeft() ? failedIds : refusedIds).add(id);
         } catch (e) {
           debugPrint('deleteRoute failed for $id: $e');
           failedIds.add(id);
         }
       }
     }
+    // Its erasure has taken them, and a queued delete would name it.
+    if (store.isErased(owner)) return;
     final ok2 = ids.difference(failedIds).difference(refusedIds);
+    if (accountLeft()) {
+      // One the next account has saved since is its own.
+      ok2.removeWhere((id) => !{'', owner}.contains(store.ownerTag(id)));
+    }
     if (ok2.isNotEmpty) {
-      await store.deleteAsked(ok2,
-          ownerUserId: api?.userId, notAsked: unsent);
+      await store.deleteAsked(ok2, ownerUserId: owner, notAsked: unsent);
     }
     if (failedIds.isNotEmpty) {
       // Queue the failed ids for retry so a partial-delete failure
       // isn't abandoned — SyncService drains this on its usual triggers
       // (foreground, connectivity-on, startup). Stamped with the
-      // current user so a sign-out → other-user sign-in cycle doesn't
-      // drain User A's pending deletes under User B's session. See
+      // user who confirmed the delete so a sign-out → other-user sign-in
+      // doesn't drain User A's pending deletes under User B's session. See
       // `docs/architecture/decisions.md § 67` for the owner-tag design.
       await widget.routeStore.markManyPendingRemoteDelete(
         failedIds,
-        ownerUserId: api?.userId,
+        ownerUserId: owner,
       );
     }
-    if (!mounted || turn != _accountTurn) return;
-    setState(() {
-      _selecting = false;
-      _selected.clear();
-      _deleting = false;
-    });
-    if (failedIds.isNotEmpty || refusedIds.isNotEmpty) {
+    if (!mounted) return;
+    // After a change of account the selection is the next one's.
+    if (turn == _accountTurn) {
+      setState(() {
+        _selecting = false;
+        _selected.clear();
+        _deleting = false;
+      });
+    }
+    if (accountLeft() && failedIds.isNotEmpty) {
+      showTopBanner(context,
+          l10n.routesDeleteAccountChanged(ok2.length, failedIds.length),
+          duration: kTopBannerMaxDuration);
+    } else if (failedIds.isNotEmpty || refusedIds.isNotEmpty) {
       showTopBanner(
         context,
         l10n.routesDeletePartial(ok2.length, failedIds.length + refusedIds.length),

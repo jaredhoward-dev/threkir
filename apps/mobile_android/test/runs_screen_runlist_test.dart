@@ -357,6 +357,59 @@ void main() {
     await tester.pump(const Duration(seconds: 4));
   });
 
+  // decisions § 3524
+  testWidgets('a delete confirmed after the account left deletes nothing and '
+      'says so', (tester) async {
+    final dir = Directory.systemTemp.createTempSync('runs_delete_left_');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final api = _SwitchApi();
+    final runStore = LocalRunStore();
+    await tester.runAsync(() async {
+      await runStore.init(overrideDirectory: dir);
+      await runStore.saveManyFromRemote([
+        Run(
+          id: 'r1',
+          startedAt: DateTime.now().toUtc().subtract(const Duration(days: 1)),
+          duration: const Duration(minutes: 25),
+          distanceMetres: 5000,
+          source: RunSource.app,
+        ),
+      ]);
+    });
+    SharedPreferences.setMockInitialValues({
+      'runs_filters_v1': jsonEncode({'range': 'all', 'sort': 'newest'}),
+    });
+    final prefs = Preferences();
+    await prefs.init();
+    await tester.pumpWidget(MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: RunsScreen(
+        apiClient: api,
+        runStore: runStore,
+        routeStore: LocalRouteStore(),
+        preferences: prefs,
+      ),
+    ));
+    await tester.pumpAndSettle();
+    await tester.longPress(find.byType(RunListTile).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithIcon(IconButton, Icons.delete_outline));
+    await tester.pumpAndSettle();
+    api.become(null);
+    await tester.pump();
+    await tester.tap(find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.widgetWithText(TextButton, 'Delete')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(find.text('You were signed out, so nothing was deleted.'),
+        findsOneWidget);
+    expect(runStore.hasRun('r1'), isTrue);
+    await tester.pump(const Duration(seconds: 7));
+  });
+
   for (final stuck in [false, true]) {
     testWidgets(
         'sync all says an imported run in Recently deleted was not added'

@@ -861,6 +861,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
     required bool pushed,
   }) async {
     try {
+      widget.routeStore.requireAccount(_openedBy);
       await widget.routeStore.editRoute(_route.id,
           isPublic: isPublic, isStarred: isStarred, tags: tags, pushed: pushed);
     } catch (e) {
@@ -870,6 +871,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
   }
 
   Future<void> _saveTags(List<String> tags) async {
+    widget.routeStore.requireAccount(_openedBy);
     final pushed = !_neverPushed;
     if (pushed) await widget.apiClient!.updateRouteTags(_route.id, tags);
     await _storeEdit(tags: tags, pushed: pushed);
@@ -886,6 +888,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
       _isPublic = newValue;
     });
     try {
+      widget.routeStore.requireAccount(_openedBy);
       final api = widget.apiClient;
       final pushed = api != null && api.userId != null && !_neverPushed;
       if (pushed) await api.setRoutePublic(_route.id, newValue);
@@ -1072,6 +1075,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
       _isStarred = newValue;
     });
     try {
+      widget.routeStore.requireAccount(_openedBy);
       final pushed = !_neverPushed;
       if (pushed) await api.setRouteStar(_route.id, newValue);
       await _storeEdit(isStarred: newValue, pushed: pushed);
@@ -2490,9 +2494,23 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
     );
   }
 
+  /// Whether the account the page was opened under is no longer the one signed
+  /// in, said to the runner when it is so: nothing is deleted then.
+  bool _deleteRefusedAfterSignOut(BuildContext context) {
+    if (_openedBy == null || widget.routeStore.account == _openedBy) {
+      return false;
+    }
+    if (context.mounted) {
+      showTopBanner(context, AppLocalizations.of(context).deleteAfterSignOut);
+    }
+    return true;
+  }
+
   Future<void> _runDelete(BuildContext context) async {
+    if (_deleteRefusedAfterSignOut(context)) return;
     final api = widget.apiClient;
-    final signedIn = api != null && api.userId != null;
+    final owner = api?.userId;
+    final signedIn = api != null && owner != null;
     RouteDeleteImpact? impact;
     if (signedIn && !_mayBeUnsent) {
       try {
@@ -2514,6 +2532,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
       confirmLabel: l10n.routeDetailDelete,
     );
     if (!ok) return;
+    if (_deleteRefusedAfterSignOut(context)) return;
     // Delete the cloud row first — if the API call succeeds, removing
     // the local file can't leave the cloud row dangling. The previous
     // behaviour deleted only the local file, so the next refresh
@@ -2542,11 +2561,18 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
       }
     }
     final id = _route.id;
-    final deleted = await widget.routeStore.deleteAsked([id],
-        ownerUserId: signedIn ? api.userId : null,
-        notAsked: {if (notSent) id});
-    for (final id in deleted) {
-      unawaited(_tilePacks.deletePack(id));
+    final store = widget.routeStore;
+    final left = api?.userId != owner;
+    // Gone with its account, or saved since by the next one.
+    if (!store.isErased(owner) &&
+        !(left && !{'', owner}.contains(store.ownerTag(id)))) {
+      final deleted = await store.deleteAsked([id],
+          ownerUserId: owner,
+          // Sent without the owner's session it may have deleted nothing.
+          notAsked: {if (notSent || left) id});
+      for (final id in deleted) {
+        unawaited(_tilePacks.deletePack(id));
+      }
     }
     if (context.mounted) Navigator.pop(context);
   }

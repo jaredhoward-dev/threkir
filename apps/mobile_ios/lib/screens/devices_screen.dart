@@ -17,6 +17,7 @@ import 'package:ui_kit/ui_kit.dart'
         StatusPillSize;
 
 import '../auth_error.dart';
+import '../imported_run_id.dart' show ImportAccountChanged;
 import '../l10n/date_format.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../l10n/locale_support.dart';
@@ -225,6 +226,8 @@ class _DevicesScreenState extends State<DevicesScreen> {
   Future<void> _editOverrides(UserDeviceSettingRow d) async {
     final prefs = Map<String, dynamic>.from(
         (d.prefs as Map?) ?? const <String, dynamic>{});
+    // Another account on this phone has this device id too.
+    final owner = widget.api.userId;
     final next = await showFormSheet<Map<String, dynamic>>(
       context,
       builder: (_) => _OverridesSheet(initial: prefs),
@@ -236,6 +239,7 @@ class _DevicesScreenState extends State<DevicesScreen> {
       final changed = <String>{...prefs.keys, ...next.keys};
       for (final k in changed) {
         if (next[k] != prefs[k]) {
+          if (widget.api.userId != owner) throw const ImportAccountChanged();
           await widget.api.setDeviceOverride(
             deviceId: d.deviceId,
             key: k,

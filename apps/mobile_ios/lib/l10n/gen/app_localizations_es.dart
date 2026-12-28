@@ -4710,6 +4710,11 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String routesDeleteAccountChanged(int deleted, int waiting) {
+    return 'La cuenta con la sesión iniciada cambió, así que la eliminación se detuvo. Eliminadas: $deleted. Se eliminarán cuando la primera cuenta vuelva a iniciar sesión aquí: $waiting.';
+  }
+
+  @override
   String routesDeleteDone(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -10415,6 +10420,10 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get deleteAfterSignOut =>
       'Se cerró la sesión, así que no se eliminó nada.';
+
+  @override
+  String get accountChangedNotSaved =>
+      'La cuenta con la sesión iniciada cambió, así que esto no se guardó.';
 
   @override
   String recentlyDeletedNotDeleted(String name) {

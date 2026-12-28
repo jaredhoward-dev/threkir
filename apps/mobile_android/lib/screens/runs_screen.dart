@@ -1040,11 +1040,16 @@ class _RunsScreenState extends State<RunsScreen>
   Future<void> _deleteSelected() async {
     final l10n = AppLocalizations.of(context);
     if (_selected.isEmpty) return;
+    final owner = widget.apiClient?.userId;
     final answer = await confirmDeleteRuns(context,
         api: widget.apiClient,
         store: widget.runStore,
         ids: Set<String>.from(_selected));
     if (answer == null || !mounted || _deleting) return;
+    if (owner != null && widget.apiClient?.userId != owner) {
+      showTopBanner(context, l10n.deleteAfterSignOut);
+      return;
+    }
     setState(() => _deleting = true);
     final ids = Set<String>.from(_selected);
     final RunDeletionOutcome outcome;

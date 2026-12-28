@@ -4717,6 +4717,11 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String routesDeleteAccountChanged(int deleted, int waiting) {
+    return 'Le compte connecté a changé, la suppression s\'est donc arrêtée. Supprimés : $deleted. À supprimer quand le premier compte se reconnectera ici : $waiting.';
+  }
+
+  @override
   String routesDeleteDone(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -10462,6 +10467,10 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get deleteAfterSignOut =>
       'Vous avez été déconnecté, rien n\'a donc été supprimé.';
+
+  @override
+  String get accountChangedNotSaved =>
+      'Le compte connecté a changé, ceci n\'a donc pas été enregistré.';
 
   @override
   String recentlyDeletedNotDeleted(String name) {

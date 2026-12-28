@@ -470,6 +470,40 @@ void main() {
       await _tapAndDrain(tester, _allowRoutesButton);
     }
 
+    // decisions § 3524
+    testWidgets('an account change while the maps are read saves none of them, '
+        'and says so', (tester) async {
+      final store = await _makeStore();
+      final api = _FakeApi();
+      await tester.binding.setSurfaceSize(const Size(800, 2400));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: ImportScreen(
+          apiClient: api,
+          runStore: store,
+          requestHealthPermissionFn: () async => true,
+          fetchHealthWorkoutsFn: () async =>
+              _import([_hcRun('s1', 0)], withheld: {'s1'}),
+          requestHealthRoutePermissionFn: () async => true,
+          fetchHealthRoutesFn: () async {
+            api.fakeUserId = 'user-2';
+            return routes;
+          },
+        ),
+      ));
+      await _tapAndDrain(tester, _importButton);
+      final sent = api.batches.length;
+      store.currentUserIdProvider = () => api.fakeUserId;
+      await _tapAndDrain(tester, _allowRoutesButton);
+
+      expect(find.textContaining(l10n.importAccountChanged), findsOneWidget);
+      expect(api.batches, hasLength(sent));
+      store.currentUserIdProvider = null;
+      expect((await store.runById('run-s1'))!.track, isEmpty);
+    });
+
     testWidgets('fills the withheld map and reports it', (tester) async {
       final store = await _makeStore();
       final api = _FakeApi();

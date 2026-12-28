@@ -31,9 +31,10 @@ class _DeleteApi extends ApiClient {
   final bool impactThrows;
   final Object? deleteError;
   int deleteCalls = 0;
+  String? user = 'owner';
 
   @override
-  String? get userId => 'owner';
+  String? get userId => user;
 
   @override
   Future<RouteDeleteImpact> fetchRouteDeleteImpact(String routeId) async {
@@ -82,6 +83,7 @@ Future<LocalRouteStore> _pump(
   } else {
     store.debugSeed([_route()], dir: dir);
   }
+  store.currentUserIdProvider = () => api.userId;
 
   await tester.pumpWidget(
     MaterialApp(
@@ -288,5 +290,24 @@ void main() {
         await tester.pump(const Duration(seconds: 10));
       },
     );
+  });
+
+  // decisions § 3524
+  testWidgets('a delete confirmed after the account changed deletes nothing '
+      'and says so', (tester) async {
+    final api = _DeleteApi();
+    final store = await _pump(tester, api);
+    await _openDelete(tester);
+    api.user = 'somebody-else';
+    await tester.tap(find.widgetWithText(TextButton, 'Delete'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(find.text('You were signed out, so nothing was deleted.'),
+        findsOneWidget);
+    expect(api.deleteCalls, 0);
+    expect(store.routes, hasLength(1));
+    expect(store.pendingRemoteDeletesForUser('somebody-else'), isEmpty);
+    await tester.pump(const Duration(seconds: 7));
   });
 }

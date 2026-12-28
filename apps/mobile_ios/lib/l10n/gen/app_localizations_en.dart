@@ -4648,6 +4648,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String routesDeleteAccountChanged(int deleted, int waiting) {
+    return 'The signed-in account changed, so deleting stopped. $deleted deleted; $waiting will be deleted when the first account signs in here again.';
+  }
+
+  @override
   String routesDeleteDone(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -10309,6 +10314,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get deleteAfterSignOut =>
       'You were signed out, so nothing was deleted.';
+
+  @override
+  String get accountChangedNotSaved =>
+      'The signed-in account changed, so this was not saved.';
 
   @override
   String recentlyDeletedNotDeleted(String name) {

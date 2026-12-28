@@ -3931,10 +3931,15 @@ class _RunDetailScreenState extends State<RunDetailScreen>
   Future<void> _confirmDelete(BuildContext context) async {
     final l10n = AppLocalizations.of(context);
     var again = true;
+    final owner = widget.apiClient?.userId;
     while (again) {
       final answer = await confirmDeleteRuns(context,
           api: widget.apiClient, store: widget.runStore, ids: {run.id});
       if (answer == null || _deleting || !mounted || !context.mounted) return;
+      if (owner != null && widget.apiClient?.userId != owner) {
+        showTopBanner(context, l10n.deleteAfterSignOut);
+        return;
+      }
       setState(() => _deleting = true);
       try {
         again = await _deleteConfirmed(context, l10n, answer);
