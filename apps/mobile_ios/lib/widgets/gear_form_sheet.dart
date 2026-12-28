@@ -40,6 +40,22 @@ class GearFormResult {
   final DateTime? purchasedAt;
 }
 
+/// Observations deleted in this run of the app, hidden by id until Undo or a
+/// failed delete. The delete reaches the server only when its undo window
+/// closes, so a form opened meanwhile still reads the row, and so does a read
+/// that was already out when the delete landed.
+final _removedWear = ValueNotifier<Set<String>>(const {});
+
+void _hideWear(String id) => _removedWear.value = {..._removedWear.value, id};
+
+void _showWear(String id) => _removedWear.value = {
+      for (final held in _removedWear.value)
+        if (held != id) held,
+    };
+
+@visibleForTesting
+void debugResetRemovedWear() => _removedWear.value = const {};
+
 Future<GearFormResult?> showGearFormSheet({
   required BuildContext context,
   required LocalGearStore store,
@@ -115,6 +131,7 @@ class _GearFormSheetState extends State<_GearFormSheet> {
   @override
   void initState() {
     super.initState();
+    _removedWear.addListener(_onRemovedWear);
     _mark = widget.store.accountMark();
     final e = widget.existing;
     if (e != null) {
@@ -159,6 +176,7 @@ class _GearFormSheetState extends State<_GearFormSheet> {
 
   @override
   void dispose() {
+    _removedWear.removeListener(_onRemovedWear);
     _name.dispose();
     _brand.dispose();
     _model.dispose();
@@ -167,6 +185,8 @@ class _GearFormSheetState extends State<_GearFormSheet> {
     _wearNote.dispose();
     super.dispose();
   }
+
+  void _onRemovedWear() => setState(() {});
 
   Future<void> _loadWearLogs() async {
     final api = widget.api;
@@ -224,23 +244,30 @@ class _GearFormSheetState extends State<_GearFormSheet> {
     final api = widget.api;
     if (api == null) return;
     final l10n = AppLocalizations.of(context);
-    final snapshot = _wearLogs;
-    setState(() =>
-        _wearLogs = _wearLogs.where((l) => l.id != log.id).toList());
+    // The form may be closed before the window is, and the failure still has to
+    // be said.
+    final bannerContext = Navigator.of(context, rootNavigator: true).context;
+    _hideWear(log.id);
     deferDestructive(
       context,
       DeferredDestruction(
         message: l10n.gearWearLogRemoved,
-        commit: () => api.deleteGearWearLog(log.id),
-        restore: () {
-          if (!mounted) return;
-          setState(() => _wearLogs = snapshot);
+        // The queue skips `restore` when the account changed while the delete
+        // was out, and the row is still there for its owner.
+        commit: () async {
+          try {
+            await api.deleteGearWearLog(log.id);
+          } catch (_) {
+            _showWear(log.id);
+            rethrow;
+          }
         },
+        restore: () => _showWear(log.id),
         onCommitError: (e) {
           debugPrint('gear wear log delete error: $e');
-          if (!mounted) return;
-          showTopBanner(
-              context, l10n.gearWearLogDeleteError(friendlyError(l10n, e)));
+          if (!bannerContext.mounted) return;
+          showTopBanner(bannerContext,
+              l10n.gearWearLogDeleteError(friendlyError(l10n, e)));
         },
       ),
     );
@@ -338,6 +365,10 @@ class _GearFormSheetState extends State<_GearFormSheet> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final unitLabel = widget.preferences.unit == DistanceUnit.mi ? 'mi' : 'km';
+    final wearLogs = [
+      for (final log in _wearLogs)
+        if (!_removedWear.value.contains(log.id)) log,
+    ];
     return FullScreenFormBody(
       save: EditorSave(
         label: _saving
@@ -476,12 +507,12 @@ class _GearFormSheetState extends State<_GearFormSheet> {
                           width: 18,
                           child: CircularProgressIndicator(strokeWidth: 2))),
                 )
-              else if (_wearLogs.isEmpty)
+              else if (wearLogs.isEmpty)
                 Text(l10n.gearWearLogEmpty,
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: Theme.of(context).colorScheme.onSurfaceVariant))
               else
-                for (final log in _wearLogs)
+                for (final log in wearLogs)
                   ListTile(
                     contentPadding: EdgeInsets.zero,
                     dense: true,

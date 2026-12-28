@@ -16491,6 +16491,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get challengesCollectionAny => 'すべての公園';
 
   @override
+  String get challengesCollectionsUnread =>
+      '公園コレクションを読み込めませんでした。今作成するチャレンジはすべての公園が対象になります。';
+
+  @override
   String challengesParksProgress(int n, int m) {
     String _temp0 = intl.Intl.pluralLogic(
       m,
@@ -27052,6 +27056,14 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get gymDraftRoutineChangedBody =>
       '再開すると、これらのセットが別の種目に入ってしまいます。このまま保存してから、ルーティンをもう一度開始してください。';
+
+  @override
+  String get gymDraftRoutineGone =>
+      'このセッションのルーティンは利用できなくなったため、再開できません。このまま保存して記録したセットを残すか、破棄してください。';
+
+  @override
+  String get gymDraftRoutineUnread =>
+      'このセッションのルーティンはこのスマートフォンになく、確認もできなかったため、まだ再開できません。下に引っ張ってもう一度試すか、このまま保存して記録したセットを残してください。';
 
   @override
   String get connectedAppsCanRunNotes =>

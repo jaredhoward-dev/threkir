@@ -17866,6 +17866,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get challengesCollectionAny => 'Tous les parcs';
 
   @override
+  String get challengesCollectionsUnread =>
+      'Impossible de charger les collections de parcs. Dans un défi créé maintenant, tous les parcs comptent.';
+
+  @override
   String challengesParksProgress(int n, int m) {
     String _temp0 = intl.Intl.pluralLogic(
       m,
@@ -29236,6 +29240,14 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get gymDraftRoutineChangedBody =>
       'Si vous repreniez, ces séries se retrouveraient sous les mauvais exercices. Enregistrez-les telles quelles, puis relancez la routine.';
+
+  @override
+  String get gymDraftRoutineGone =>
+      'La routine de cette séance n\'est plus disponible, vous ne pouvez donc pas la reprendre. Enregistrez la séance telle quelle pour garder vos séries, ou abandonnez-la.';
+
+  @override
+  String get gymDraftRoutineUnread =>
+      'La routine de cette séance n\'est pas sur ce téléphone et n\'a pas pu être vérifiée, vous ne pouvez donc pas encore la reprendre. Tirez vers le bas pour réessayer, ou enregistrez la séance telle quelle pour garder vos séries.';
 
   @override
   String get connectedAppsCanRunNotes =>

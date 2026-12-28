@@ -45,6 +45,8 @@ class _WearApi extends ApiClient {
   Future<List<GearWearLogRow>> fetchGearWearLogs(String gearId) async =>
       List.of(_rows);
 
+  bool deleteFails = false;
+
   @override
   Future<GearWearLogRow> addGearWearLog({
     required String gearId,
@@ -55,12 +57,16 @@ class _WearApi extends ApiClient {
     addCalls++;
     lastAddNote = note;
     lastAddArea = area;
-    return _log(id: 'new', note: note, area: area);
+    final row = _log(id: 'new', note: note, area: area);
+    _rows.insert(0, row);
+    return row;
   }
 
   @override
   Future<void> deleteGearWearLog(String id) async {
     deleteCalls++;
+    if (deleteFails) throw Exception('offline');
+    _rows.removeWhere((r) => r.id == id);
   }
 }
 
@@ -129,7 +135,10 @@ Future<void> _drain(WidgetTester tester) =>
     tester.pump(const Duration(seconds: 9));
 
 void main() {
-  tearDown(debugResetUndo);
+  tearDown(() {
+    debugResetUndo();
+    debugResetRemovedWear();
+  });
 
   // Issue #666 U8, mobile half. This delete is the in-modal case § 521 had to
   // widen web's Tab trap for: the affordance lives inside a full-screen form
@@ -179,6 +188,110 @@ void main() {
         f.dir.deleteSync(recursive: true);
       }
     });
+  });
+
+  // decisions § 3483: the server keeps the row until the window closes, so a
+  // form opened again meanwhile reads it back.
+  group('a deleted observation when its pair is opened again', () {
+    Future<void> deleteThenReopen(WidgetTester tester, Widget app) async {
+      await _open(tester, app);
+      await tester.ensureVisible(find.byTooltip('Delete observation').first);
+      await tester.tap(find.byTooltip('Delete observation').first);
+      await tester.pump();
+      await tester.tap(find.byTooltip('Close'));
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(find.text('Wear log'), findsNothing);
+      await tester.tap(find.text('open'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('Wear log'), findsOneWidget);
+    }
+
+    testWidgets('stays hidden, before and after the delete lands',
+        (tester) async {
+      final f = await _setup('reopen');
+      addTearDown(() => f.dir.deleteSync(recursive: true));
+      final api = _WearApi(
+          seed: [_log(note: 'lugs gone'), _log(id: 'l2', note: 'heel worn')]);
+      await deleteThenReopen(
+          tester, _opener(f.store, f.prefs, api, _existing()));
+      expect(find.text('heel worn'), findsOneWidget);
+      expect(find.text('lugs gone'), findsNothing);
+      expect(api.deleteCalls, 0);
+
+      await _drain(tester);
+      expect(api.deleteCalls, 1);
+      expect(find.text('lugs gone'), findsNothing);
+    });
+
+    testWidgets('Undo brings it back in the form open now', (tester) async {
+      final f = await _setup('reopen_undo');
+      addTearDown(() => f.dir.deleteSync(recursive: true));
+      final api = _WearApi(seed: [_log(note: 'lugs gone')]);
+      await deleteThenReopen(
+          tester, _opener(f.store, f.prefs, api, _existing()));
+      expect(find.text('lugs gone'), findsNothing);
+      await tester.tap(find.text('Undo'));
+      await tester.pump();
+      expect(find.text('lugs gone'), findsOneWidget);
+      await _drain(tester);
+      expect(api.deleteCalls, 0);
+    });
+
+    testWidgets('a failed delete brings it back and says so', (tester) async {
+      final f = await _setup('reopen_fail');
+      addTearDown(() => f.dir.deleteSync(recursive: true));
+      final api = _WearApi(seed: [_log(note: 'lugs gone')])
+        ..deleteFails = true;
+      await deleteThenReopen(
+          tester, _opener(f.store, f.prefs, api, _existing()));
+      expect(find.text('lugs gone'), findsNothing);
+      await tester.pump(const Duration(seconds: 8));
+      await tester.pump();
+      expect(api.deleteCalls, 1);
+      expect(find.text('lugs gone'), findsOneWidget);
+      expect(find.textContaining("Couldn't delete"), findsOneWidget);
+      await _drain(tester);
+    });
+
+    testWidgets('a delete that fails after the account changed hides nothing',
+        (tester) async {
+      final f = await _setup('reopen_account');
+      addTearDown(() => f.dir.deleteSync(recursive: true));
+      final api = _WearApi(seed: [_log(note: 'lugs gone')])
+        ..deleteFails = true;
+      setUndoOwner('viewer-1');
+      await deleteThenReopen(
+          tester, _opener(f.store, f.prefs, api, _existing()));
+      setUndoOwner('viewer-2');
+      await _drain(tester);
+      expect(find.text('lugs gone'), findsOneWidget);
+    });
+  });
+
+  testWidgets('Undo keeps an observation added since the delete',
+      (tester) async {
+    final f = await _setup('undo_added');
+    addTearDown(() => f.dir.deleteSync(recursive: true));
+    final api = _WearApi(seed: [_log(note: 'lugs gone')]);
+    await _open(tester, _opener(f.store, f.prefs, api, _existing()));
+    await tester.ensureVisible(find.byTooltip('Delete observation'));
+    await tester.tap(find.byTooltip('Delete observation'));
+    await tester.pump();
+    await tester.enterText(
+        find.widgetWithText(TextField, 'Observation'), 'midsole dead');
+    await tester.ensureVisible(find.text('Add observation'));
+    await tester.tap(find.text('Add observation'));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('midsole dead'), findsOneWidget);
+    await tester.tap(find.text('Undo'));
+    await tester.pump();
+    expect(find.text('lugs gone'), findsOneWidget);
+    expect(find.text('midsole dead'), findsOneWidget);
+    await _drain(tester);
   });
 
   testWidgets('wear log renders seeded observations on the edit form',

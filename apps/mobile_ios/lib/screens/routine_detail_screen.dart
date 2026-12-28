@@ -506,7 +506,7 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
     final r = widget.store.byId(widget.routineId);
     if (r == null) return;
     final offer = _unfinishedSession(r);
-    if (offer != null && offer.outdated) {
+    if (offer != null && offer.block != null) {
       if (await _confirmKeepOutdated(offer.draft) && mounted) {
         await _keepDrafts([offer.draft], mark);
       }

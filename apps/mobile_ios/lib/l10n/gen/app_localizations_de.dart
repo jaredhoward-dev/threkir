@@ -17818,6 +17818,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get challengesCollectionAny => 'Jeder Park';
 
   @override
+  String get challengesCollectionsUnread =>
+      'Die Parksammlungen konnten nicht geladen werden. Bei einer jetzt erstellten Challenge zählt jeder Park.';
+
+  @override
   String challengesParksProgress(int n, int m) {
     String _temp0 = intl.Intl.pluralLogic(
       m,
@@ -29156,6 +29160,14 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get gymDraftRoutineChangedBody =>
       'Beim Fortsetzen würden diese Sätze unter den falschen Übungen landen. Speichere sie so, wie sie sind, und starte die Routine dann neu.';
+
+  @override
+  String get gymDraftRoutineGone =>
+      'Die Routine zu dieser Einheit ist nicht mehr verfügbar, deshalb kannst du sie nicht fortsetzen. Speichere die Einheit so, wie sie ist, um deine erfassten Sätze zu behalten, oder verwirf sie.';
+
+  @override
+  String get gymDraftRoutineUnread =>
+      'Die Routine zu dieser Einheit ist nicht auf diesem Handy und konnte nicht geprüft werden, deshalb kannst du sie noch nicht fortsetzen. Ziehe nach unten, um es erneut zu versuchen, oder speichere die Einheit so, wie sie ist, um deine erfassten Sätze zu behalten.';
 
   @override
   String get connectedAppsCanRunNotes =>

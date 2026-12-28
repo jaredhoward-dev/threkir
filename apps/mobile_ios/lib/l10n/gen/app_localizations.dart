@@ -27144,6 +27144,12 @@ abstract class AppLocalizations {
   /// **'Any park'**
   String get challengesCollectionAny;
 
+  /// Challenge form, in the collection picker's place when the list could not be read; Retry is beside it (challenges.collectionsUnread)
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load the park collections. A challenge created now counts any park.'**
+  String get challengesCollectionsUnread;
+
   /// Parks challenge detail line: parks done of the goal (challenges.parksProgress)
   ///
   /// In en, this message translates to:
@@ -44306,6 +44312,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Resuming would put those sets under the wrong exercises. Save them as they are, then start the routine again.'**
   String get gymDraftRoutineChangedBody;
+
+  /// Resume card body when the session's routine was deleted; the actions are gymDraftSave and gymSessionDiscardConfirm (gym.draft.routineGone)
+  ///
+  /// In en, this message translates to:
+  /// **'The routine for this session is no longer available, so you can\'t resume it. Save it as is to keep the sets you logged, or discard it.'**
+  String get gymDraftRoutineGone;
+
+  /// Resume card body when the session's routine is not on the phone and the server could not be asked; it may still exist. Pulling down asks again. The actions are gymDraftSave and gymSessionDiscardConfirm
+  ///
+  /// In en, this message translates to:
+  /// **'The routine for this session isn\'t on this phone, and it couldn\'t be checked, so you can\'t resume it yet. Pull down to try again, or save the session as is to keep the sets you logged.'**
+  String get gymDraftRoutineUnread;
 
   /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.canRunNotes
   ///
