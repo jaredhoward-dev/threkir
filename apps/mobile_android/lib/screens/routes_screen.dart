@@ -175,6 +175,10 @@ class RoutesScreenState extends State<RoutesScreen> with AuthChangeAware {
   /// once so every starred route is present, not just the first page's.
   bool _starredLoaded = false;
 
+  /// Goes up when the account changes, so an answer read for the one before
+  /// says nothing about this one's list.
+  int _accountTurn = 0;
+
   late final ValueNotifier<RoutesShow> _show =
       widget.show ?? ValueNotifier(widget.initialShow);
 
@@ -227,13 +231,14 @@ class RoutesScreenState extends State<RoutesScreen> with AuthChangeAware {
     final api = widget.apiClient;
     if (api == null || api.userId == null) return;
     final account = widget.routeStore.account;
+    final turn = _accountTurn;
     try {
       final starred = await api
           .getRoutes(starredOnly: true, limit: 500)
           .timeout(kBackendLoadTimeout);
       await widget.routeStore.savePage(starred.rows, readFor: account);
-      _starredLoaded = true;
-      if (mounted) setState(() {});
+      if (!mounted || turn != _accountTurn) return;
+      setState(() => _starredLoaded = true);
     } catch (e) {
       debugPrint('fetch starred routes failed: $e');
     }
@@ -242,15 +247,16 @@ class RoutesScreenState extends State<RoutesScreen> with AuthChangeAware {
   Future<void> _fetchBookmarks() async {
     final api = widget.apiClient;
     if (api == null || api.userId == null) return;
+    final turn = _accountTurn;
     try {
       final marks =
           await api.fetchBookmarkedRoutes().timeout(kBackendLoadTimeout);
-      if (!mounted) return;
+      if (!mounted || turn != _accountTurn) return;
       setState(() => _bookmarks = marks);
     } catch (e) {
       // The owned list still renders; the bookmarks already shown stay.
       debugPrint('Fetch bookmarked routes failed: $e');
-      if (mounted) {
+      if (mounted && turn == _accountTurn) {
         showTopBanner(
             context, AppLocalizations.of(context).routesBookmarksLoadFailed);
       }
@@ -265,6 +271,7 @@ class RoutesScreenState extends State<RoutesScreen> with AuthChangeAware {
       _fetchError = false;
     });
     final account = widget.routeStore.account;
+    final turn = _accountTurn;
     try {
       // Initial sync pulls only the first page — older routes flow in
       // through Load more. Cap mirrors `_kRoutesPageSize` so a returning
@@ -273,7 +280,7 @@ class RoutesScreenState extends State<RoutesScreen> with AuthChangeAware {
           .getRoutes(limit: _kRoutesPageSize)
           .timeout(kBackendLoadTimeout);
       await widget.routeStore.savePage(page.rows, readFor: account);
-      if (!mounted) return;
+      if (!mounted || turn != _accountTurn) return;
       setState(() {
         _remoteNext = page.next;
         _remoteHasMore = page.next != null;
@@ -282,13 +289,13 @@ class RoutesScreenState extends State<RoutesScreen> with AuthChangeAware {
           (Object e) => debugPrint('Route reconcile failed: $e')));
     } catch (e) {
       debugPrint('Fetch routes failed: $e');
-      if (mounted) {
+      if (mounted && turn == _accountTurn) {
         setState(() => _fetchError = true);
         showTopBanner(
             context, AppLocalizations.of(context).routesSyncFailedOffline);
       }
     } finally {
-      if (mounted) setState(() => _syncing = false);
+      if (mounted && turn == _accountTurn) setState(() => _syncing = false);
     }
   }
 
@@ -326,6 +333,7 @@ class RoutesScreenState extends State<RoutesScreen> with AuthChangeAware {
 
     setState(() => _loadingMore = true);
     final account = widget.routeStore.account;
+    final turn = _accountTurn;
     try {
       // The cursor is the last row the SERVER returned, not the store's last
       // route: the store keeps insertion order and also holds the starred
@@ -340,7 +348,7 @@ class RoutesScreenState extends State<RoutesScreen> with AuthChangeAware {
           )
           .timeout(kBackendLoadTimeout);
       await widget.routeStore.savePage(page.rows, readFor: account);
-      if (!mounted) return;
+      if (!mounted || turn != _accountTurn) return;
       setState(() {
         _remoteNext = page.next;
         _remoteHasMore = page.next != null;
@@ -348,12 +356,14 @@ class RoutesScreenState extends State<RoutesScreen> with AuthChangeAware {
       });
     } catch (e) {
       debugPrint('Load more routes failed: $e');
-      if (mounted) {
+      if (mounted && turn == _accountTurn) {
         showTopBanner(
             context, AppLocalizations.of(context).routesLoadMoreFailed);
       }
     } finally {
-      if (mounted) setState(() => _loadingMore = false);
+      if (mounted && turn == _accountTurn) {
+        setState(() => _loadingMore = false);
+      }
     }
   }
 
@@ -453,10 +463,29 @@ class RoutesScreenState extends State<RoutesScreen> with AuthChangeAware {
   /// The search and filters are the last account's; so is what they leave in
   /// the preferences, which the sign-out removes.
   @override
-  void onAccountLeft() => _resetFilters();
+  void onAccountLeft() {
+    _resetFilters();
+    _clearSelection();
+  }
 
   @override
-  void onAuthUserChanged(String? userId) {}
+  void onAuthUserChanged(String? userId) {
+    setState(() {
+      _accountTurn++;
+      _bookmarks = const [];
+      _remoteNext = null;
+      _remoteHasMore = true;
+      _starredLoaded = false;
+      _syncing = false;
+      _loadingMore = false;
+      _fetchError = false;
+      _deleting = false;
+    });
+    if (userId == null) return;
+    _fetchRemoteRoutes();
+    _fetchBookmarks();
+    if (_starredOnly) _ensureStarredLoaded();
+  }
 
   void _clearFilters() {
     _resetFilters();
@@ -577,6 +606,7 @@ class RoutesScreenState extends State<RoutesScreen> with AuthChangeAware {
     final count = _selected.length;
     if (count == 0) return;
     final l10n = AppLocalizations.of(context);
+    final turn = _accountTurn;
     final ok = await confirmDestructive(
       context,
       title: l10n.routesDeleteConfirmTitle(count),
@@ -585,6 +615,10 @@ class RoutesScreenState extends State<RoutesScreen> with AuthChangeAware {
     );
     if (!ok) return;
     if (!mounted) return;
+    if (turn != _accountTurn) {
+      showTopBanner(context, l10n.deleteAfterSignOut);
+      return;
+    }
     setState(() => _deleting = true);
     final store = widget.routeStore;
     final ids = {for (final id in _selected) store.currentRouteId(id)};
@@ -626,7 +660,7 @@ class RoutesScreenState extends State<RoutesScreen> with AuthChangeAware {
         ownerUserId: api?.userId,
       );
     }
-    if (!mounted) return;
+    if (!mounted || turn != _accountTurn) return;
     setState(() {
       _selecting = false;
       _selected.clear();
