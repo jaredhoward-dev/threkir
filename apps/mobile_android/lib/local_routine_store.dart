@@ -451,8 +451,8 @@ class LocalRoutineStore extends OfflineSyncStore<StoredRoutine> {
   /// The version it is sent over is the one the form showed, not whatever a
   /// refresh brought since, or that newer version would be overwritten unseen.
   ///
-  /// [mark] is from then too: a form left open across a sign-out belongs to an
-  /// account that has gone, and its save throws.
+  /// [mark] is from then too: a form left open across a sign-out saves only
+  /// once the same account is signed in again, and throws until then.
   Future<StoredRoutine?> updateLocal(
     StoredRoutine opened, {
     required AccountMark mark,
@@ -468,7 +468,11 @@ class LocalRoutineStore extends OfflineSyncStore<StoredRoutine> {
       if (existing != null && existing.isTombstone) return null;
       final now = DateTime.now().toUtc();
       final current = existing ?? opened;
-      final unsent = existing?.syncState == SyncState.pendingCreate;
+      // A sign-out emptied the phone, which says nothing of the account's copy.
+      final putBack = existing == null && !mark.stands;
+      final unsent = (putBack ? opened : existing)?.syncState ==
+          SyncState.pendingCreate;
+      if (putBack && unsent) noteMayBeSent(opened.id);
       final row = {
         ...current.row,
         'title': title.trim(),
@@ -488,9 +492,11 @@ class LocalRoutineStore extends OfflineSyncStore<StoredRoutine> {
             : (sameRoutineContent(current, opened) ? current : opened)
                 .serverVersion,
         // A refresh dropped it while the form was open: deleted elsewhere.
-        conflict: existing == null
-            ? const RoutineEditConflict.gone()
-            : existing.conflict,
+        conflict: putBack
+            ? opened.conflict
+            : existing == null
+                ? const RoutineEditConflict.gone()
+                : existing.conflict,
       );
     }, mark: mark);
   }

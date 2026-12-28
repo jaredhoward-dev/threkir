@@ -11,7 +11,8 @@ import '../lib/double_tap_gate.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/local_gym_store.dart';
 import '../lib/local_routine_store.dart';
-import '../lib/offline_sync_store.dart' show AccountMark, SyncState;
+import '../lib/offline_sync_store.dart'
+    show AccountMark, OfflineSyncStore, SyncState;
 import '../lib/screens/gym_session_screen.dart';
 import '../lib/widgets/gym_execution_band.dart';
 import '../lib/widgets/gym_notice_card.dart';
@@ -749,6 +750,48 @@ void main() {
       expect(find.text('open session'), findsNothing);
       expect(g.store.rowsById, isEmpty);
       expect(g.dir.listSync(), isEmpty);
+    });
+  }
+
+  for (final saved in [false, true]) {
+    testWidgets(
+        'a session open over a sign-out ${saved ? 'and already saved ' : ''}'
+        'is saved once the same account is back (decisions § 3512)',
+        (tester) async {
+      String? signedIn = 'a';
+      OfflineSyncStore.currentUserIdProvider = () => signedIn;
+      addTearDown(() => OfflineSyncStore.currentUserIdProvider = null);
+      final g = await _gymStore(tester);
+      addTearDown(() => g.dir.deleteSync(recursive: true));
+      await tester.pumpWidget(_launcher(g.store, _routine()));
+      await tester.tap(find.text('open session'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Complete set'));
+      await tester.pump(_betweenSets);
+      if (saved) {
+        await tester.pump(const Duration(seconds: 10));
+        await _pumpUntil(tester, () => g.store.workouts.isNotEmpty,
+            describe: 'the periodic save');
+      }
+      final before = g.store.workouts.map((w) => w.id).toList();
+      signedIn = null;
+      var cleared = false;
+      unawaited(g.store.clear().then((_) => cleared = true));
+      await _pumpUntil(tester, () => cleared, describe: 'the sign-out');
+      expect(g.store.workouts, isEmpty);
+      signedIn = 'a';
+
+      await _close(tester);
+      await tester.pumpAndSettle();
+      await tester.tap(_inDialog('Leave — keep draft'));
+      await _pumpUntil(tester, () => tester.any(find.text('open session')),
+          describe: 'the save on leaving');
+
+      final kept = g.store.workouts.single;
+      expect(kept.sets, hasLength(1));
+      expect(kept.row['title'], 'Bench routine');
+      expect((kept.row['metadata'] as Map)['gym_session_draft'], isA<Map>());
+      if (saved) expect([kept.id], before);
     });
   }
 

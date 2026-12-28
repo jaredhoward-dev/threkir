@@ -326,23 +326,33 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
   @protected
   int get wipes => _wipes;
 
+  /// Who is signed in, wired by `main` like the run store's. Static because
+  /// screens open stores of their own.
+  static String? Function()? currentUserIdProvider;
+
   /// Taken when an action begins: a form as it opens, anything else before its
   /// first await. Every write that makes a row asks for one and is refused when
-  /// the account has signed out since (decisions § 3475).
-  /// `account_mark_guard_test.dart` checks where it is taken.
-  AccountMark accountMark() => AccountMark._(this, _wipes);
+  /// the account has signed out since, unless the same one is back (decisions
+  /// § 3475, § 3512). `account_mark_guard_test.dart` checks where it is taken.
+  AccountMark accountMark() =>
+      AccountMark._(this, _wipes, currentUserIdProvider?.call());
 
-  /// Throws unless [mark] still stands. Asked in the turn of the write chain
+  /// Throws unless [mark] may still write. Asked in the turn of the write chain
   /// that writes, or a [clear] queued ahead of it goes unseen.
   @protected
   void requireMark(AccountMark mark) {
     if (!identical(mark._store, this)) {
       throw ArgumentError('$debugLabel: this mark is of another store');
     }
-    if (!mark.stands) {
+    if (!mark.mayWrite) {
       throw StateError('$debugLabel: signed out since this was begun');
     }
   }
+
+  /// Says that the server may hold row [id] although this phone is about to
+  /// keep it as one never sent, so a delete of it is sent too.
+  @protected
+  void noteMayBeSent(String id) => _createSent.add(id);
 
   /// Keeps [stored], a row made here, unless a sign-out came after [mark].
   @protected
@@ -2015,15 +2025,27 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
 }
 
 /// The account a store held rows for when something began: a form opened, a
-/// button was pressed. A later sign-out makes it stale for good, the same
-/// account signing back in included.
+/// button was pressed.
 final class AccountMark {
-  const AccountMark._(this._store, this._wipes);
+  const AccountMark._(this._store, this._wipes, this._owner);
 
   final OfflineSyncStore _store;
   final int _wipes;
 
+  /// Null when nobody was signed in, or nothing says who is.
+  final String? _owner;
+
+  /// Whether the store has not been emptied by a sign-out since. Stays false
+  /// once the same account is back: the rows held then are gone.
   bool get stands => _wipes == _store._wipes;
+
+  /// Whether what was begun then may be stored now: [stands], or the account
+  /// it was begun under is signed in again. Never once another one is.
+  bool get mayWrite {
+    final now = OfflineSyncStore.currentUserIdProvider?.call();
+    if (_owner != null && now != null) return _owner == now;
+    return stands;
+  }
 }
 
 /// What the phone did while one read was out.

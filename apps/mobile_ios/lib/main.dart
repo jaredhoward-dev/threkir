@@ -431,6 +431,7 @@ void main() async {
   WatchSentRoutes.currentRouteId = routeStore.currentRouteId;
   currentRoadbookRouteId = routeStore.currentRouteId;
   GymComposeDraftStore.shared.currentUserIdProvider = () => api?.userId;
+  OfflineSyncStore.currentUserIdProvider = () => api?.userId;
 
   // Before recovery and sync, neither of which may touch what is left of a
   // deleted account. Does nothing unless an erasure was cut short.
