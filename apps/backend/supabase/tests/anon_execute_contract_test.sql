@@ -214,6 +214,7 @@ insert into server_only (fn, keeps_service_role) values
   ('event_date_refund_state', true),
   ('event_occurrence_exists', true),
   ('event_orders_owed_refund', true),
+  ('event_place_open', true),
   ('payment_problems', true),
   ('payment_problems_summary', true),
   ('settle_payment_problem', true),

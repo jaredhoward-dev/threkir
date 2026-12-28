@@ -391,7 +391,7 @@ Host cancel → refund every registrant (M8, decisions § 1818):
 Waitlist notify-to-pay (decisions § 1840):
 
 - `apps/backend/supabase/migrations/20270726000002_event_waitlist_claim_window.sql` — `event_attendees.offer_expires_at` + its partial index, the unpaid waitlist in `enforce_paid_order_for_priced_event`, offers counted in `enforce_event_capacity`, `private.fill_event_seats` behind `promote_event_waitlist`, `private.event_waitlist_claim_window()` (12 h), `private.event_offer_held`, `trg_event_offer_follows_status`, the `expire-event-waitlist-offers` mover, `notifications.kind += event_waitlist_slot` (NOT VALID; `20270726000022` validates). pgtap: `event_waitlist_claim_window_test.sql`.
-- `apps/backend/supabase/functions/events-checkout/` — `heldOfferCount` in `lib.ts`, counted by `precheckCapacity`; `lib.test.ts` + `wiring.test.ts`.
+- `apps/backend/supabase/functions/events-checkout/` — `precheckCapacity` (`capacity.ts`) asks `event_place_open`, which counts each other person once whether going, mid-checkout or holding an offer ([decisions § 3491](../architecture/decisions.md)); pgtap `event_place_open_test.sql`.
 - `apps/web/src/lib/social/event_waitlist_offer.ts` (+ test) — the notification sentence and the viewer's offer state; `data.ts` `fetchMyWaitlistPlace`; the event page's Join / Leave / Claim states; bell + inbox render the kind.
 - `apps/job_worker/internal/email_i18n.go` + `mailer.go` — copy in seven locales, important by default, event deep link (`notification_waitlist_slot_copy_test.go`).
 - `apps/mobile_android/lib/screens/profile_screen.dart` + `notification_groups.dart` — inbox render, grouping and tap (`profile_notification_waitlist_slot_test.dart`), mirrored to `apps/mobile_ios`.

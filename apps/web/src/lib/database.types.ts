@@ -9642,6 +9642,14 @@ export type Database = {
           stripe_payment_intent_id: string
         }[]
       }
+      event_place_open: {
+        Args: {
+          p_buyer_id: string
+          p_event_id: string
+          p_instance_start: string
+        }
+        Returns: boolean
+      }
       exercise_demos_enabled: { Args: never; Returns: boolean }
       exercise_fold_case: { Args: { p_name: string }; Returns: string }
       expire_stale_export_jobs: { Args: never; Returns: number }
