@@ -600,8 +600,10 @@ class AppLocalizationsEn extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'Other people can see $count runs that now have a map, so they can see the maps too',
-      one: 'Other people can see $count run that now has a map, so they can see the map too',
+      other:
+          'Other people can see $count runs that now have a map, so they can see the maps too',
+      one:
+          'Other people can see $count run that now has a map, so they can see the map too',
     );
     return '$_temp0. Your privacy zones are applied. You can change who sees a run on its page.';
   }
@@ -4679,8 +4681,10 @@ class AppLocalizationsEn extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count routes removed from this phone only. We couldn\'t find them online, so nothing was deleted there.',
-      one: '$count route removed from this phone only. We couldn\'t find it online, so nothing was deleted there.',
+      other:
+          '$count routes removed from this phone only. We couldn\'t find them online, so nothing was deleted there.',
+      one:
+          '$count route removed from this phone only. We couldn\'t find it online, so nothing was deleted there.',
     );
     return '$_temp0';
   }

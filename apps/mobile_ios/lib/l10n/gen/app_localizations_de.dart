@@ -604,8 +604,10 @@ class AppLocalizationsDe extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'Andere können $count Läufe sehen, die jetzt eine Karte haben, und damit auch die Karten',
-      one: 'Andere können $count Lauf sehen, der jetzt eine Karte hat, und damit auch die Karte',
+      other:
+          'Andere können $count Läufe sehen, die jetzt eine Karte haben, und damit auch die Karten',
+      one:
+          'Andere können $count Lauf sehen, der jetzt eine Karte hat, und damit auch die Karte',
     );
     return '$_temp0. Deine Datenschutzzonen werden angewendet. Wer einen Lauf sieht, kannst du auf seiner Seite ändern.';
   }
@@ -4742,8 +4744,10 @@ class AppLocalizationsDe extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count Routen nur von diesem Telefon entfernt. Online haben wir sie nicht gefunden, dort wurde also nichts gelöscht.',
-      one: '$count Route nur von diesem Telefon entfernt. Online haben wir sie nicht gefunden, dort wurde also nichts gelöscht.',
+      other:
+          '$count Routen nur von diesem Telefon entfernt. Online haben wir sie nicht gefunden, dort wurde also nichts gelöscht.',
+      one:
+          '$count Route nur von diesem Telefon entfernt. Online haben wir sie nicht gefunden, dort wurde also nichts gelöscht.',
     );
     return '$_temp0';
   }
@@ -4753,7 +4757,8 @@ class AppLocalizationsDe extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'Bei $count Routen auf diesem Telefon ist unklar, wem sie gehören.',
+      other:
+          'Bei $count Routen auf diesem Telefon ist unklar, wem sie gehören.',
       one: 'Bei $count Route auf diesem Telefon ist unklar, wem sie gehört.',
     );
     return '$_temp0';

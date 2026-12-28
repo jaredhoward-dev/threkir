@@ -605,8 +605,10 @@ class AppLocalizationsEs extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'Otras personas pueden ver $count carreras que ahora tienen mapa, así que también ven los mapas',
-      one: 'Otras personas pueden ver $count carrera que ahora tiene mapa, así que también ven el mapa',
+      other:
+          'Otras personas pueden ver $count carreras que ahora tienen mapa, así que también ven los mapas',
+      one:
+          'Otras personas pueden ver $count carrera que ahora tiene mapa, así que también ven el mapa',
     );
     return '$_temp0. Se aplican tus zonas de privacidad. Puedes cambiar quién ve una carrera en su página.';
   }
@@ -4741,8 +4743,10 @@ class AppLocalizationsEs extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count rutas quitadas solo de este teléfono. No las encontramos en línea, así que allí no se eliminó nada.',
-      one: '$count ruta quitada solo de este teléfono. No la encontramos en línea, así que allí no se eliminó nada.',
+      other:
+          '$count rutas quitadas solo de este teléfono. No las encontramos en línea, así que allí no se eliminó nada.',
+      one:
+          '$count ruta quitada solo de este teléfono. No la encontramos en línea, así que allí no se eliminó nada.',
     );
     return '$_temp0';
   }
@@ -21396,8 +21400,10 @@ class AppLocalizationsEs extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count pagos de más por plazas ya pagadas aún no se han reembolsado',
-      one: '$count pago de más por una plaza ya pagada aún no se ha reembolsado',
+      other:
+          '$count pagos de más por plazas ya pagadas aún no se han reembolsado',
+      one:
+          '$count pago de más por una plaza ya pagada aún no se ha reembolsado',
     );
     return '$_temp0. No tienes que hacer nada.';
   }

@@ -19856,7 +19856,7 @@ class AppLocalizationsJa extends AppLocalizations {
       locale: localeName,
       other: '$count件',
     );
-    return '${_temp0}の支払いは個別に対応済みのため、返金の必要はありません。';
+    return '$_temp0の支払いは個別に対応済みのため、返金の必要はありません。';
   }
 
   @override

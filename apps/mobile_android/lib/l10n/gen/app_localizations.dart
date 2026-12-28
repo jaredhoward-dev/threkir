@@ -11422,7 +11422,7 @@ abstract class AppLocalizations {
   /// Live spectator, a share that went quiet or was ended; never says the run finished
   ///
   /// In en, this message translates to:
-  /// **'Nothing newer has arrived since then. The phone may be out of coverage, paused or out of power. This screen can't tell whether the run is still going, and it updates by itself if a new position arrives.'**
+  /// **'Nothing newer has arrived since then. The phone may be out of coverage, paused or out of power. This screen can\'t tell whether the run is still going, and it updates by itself if a new position arrives.'**
   String get liveSpectatorSignalLostBody;
 
   /// Live spectator, a share that went quiet or was ended; never says the run finished
@@ -11440,7 +11440,7 @@ abstract class AppLocalizations {
   /// Live spectator, a share that went quiet or was ended; never says the run finished
   ///
   /// In en, this message translates to:
-  /// **'This screen has no position from the runner's phone. Positions are removed after 48 hours, so an older one may be gone. This screen can't tell whether the run is still going, and it updates by itself if a new position arrives.'**
+  /// **'This screen has no position from the runner\'s phone. Positions are removed after 48 hours, so an older one may be gone. This screen can\'t tell whether the run is still going, and it updates by itself if a new position arrives.'**
   String get liveSpectatorNoPositionBody;
 
   /// Live spectator, a share that went quiet or was ended; never says the run finished
@@ -11452,13 +11452,13 @@ abstract class AppLocalizations {
   /// Live spectator, a share that went quiet or was ended; never says the run finished
   ///
   /// In en, this message translates to:
-  /// **'The runner stopped sharing, or the run is no longer public. That doesn't mean the run is finished.'**
+  /// **'The runner stopped sharing, or the run is no longer public. That doesn\'t mean the run is finished.'**
   String get liveSpectatorSharingEndedBody;
 
   /// Live spectator, a share that went quiet or was ended; never says the run finished
   ///
   /// In en, this message translates to:
-  /// **'This screen couldn't check for a newer position just now, so there may be one. It keeps trying.'**
+  /// **'This screen couldn\'t check for a newer position just now, so there may be one. It keeps trying.'**
   String get liveSpectatorQuietUnchecked;
 
   /// Status badge — last position is a coarse privacy-zone last-seen fix, not a precise location
@@ -14305,7 +14305,7 @@ abstract class AppLocalizations {
   /// **'Could not reach the Coach. Check your connection and try again.'**
   String get coachTransportError;
 
-  /// Shown when the Coach reply stream fails part-way; the server sends no text of its own
+  /// Shown when the Coach reply stream fails part-way, with a Retry button beside the question in the conversation; the server sends no text of its own
   ///
   /// In en, this message translates to:
   /// **'The Coach\'s reply was cut off. Your question is still here.'**

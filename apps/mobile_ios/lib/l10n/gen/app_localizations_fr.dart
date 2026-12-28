@@ -607,8 +607,10 @@ class AppLocalizationsFr extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'D\'autres personnes peuvent voir $count courses qui ont maintenant une carte, et donc aussi ces cartes',
-      one: 'D\'autres personnes peuvent voir $count course qui a maintenant une carte, et donc aussi cette carte',
+      other:
+          'D\'autres personnes peuvent voir $count courses qui ont maintenant une carte, et donc aussi ces cartes',
+      one:
+          'D\'autres personnes peuvent voir $count course qui a maintenant une carte, et donc aussi cette carte',
     );
     return '$_temp0. Vos zones de confidentialité sont appliquées. Vous pouvez changer qui voit une course sur sa page.';
   }
@@ -4748,8 +4750,10 @@ class AppLocalizationsFr extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count itinéraires retirés de ce téléphone uniquement. Nous ne les avons pas trouvés en ligne, rien n\'y a donc été supprimé.',
-      one: '$count itinéraire retiré de ce téléphone uniquement. Nous ne l\'avons pas trouvé en ligne, rien n\'y a donc été supprimé.',
+      other:
+          '$count itinéraires retirés de ce téléphone uniquement. Nous ne les avons pas trouvés en ligne, rien n\'y a donc été supprimé.',
+      one:
+          '$count itinéraire retiré de ce téléphone uniquement. Nous ne l\'avons pas trouvé en ligne, rien n\'y a donc été supprimé.',
     );
     return '$_temp0';
   }
@@ -4759,8 +4763,10 @@ class AppLocalizationsFr extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'Nous ne savons pas à qui appartiennent $count itinéraires de ce téléphone.',
-      one: 'Nous ne savons pas à qui appartient $count itinéraire de ce téléphone.',
+      other:
+          'Nous ne savons pas à qui appartiennent $count itinéraires de ce téléphone.',
+      one:
+          'Nous ne savons pas à qui appartient $count itinéraire de ce téléphone.',
     );
     return '$_temp0';
   }
@@ -21465,8 +21471,10 @@ class AppLocalizationsFr extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count paiements en trop pour des places déjà payées n\'ont pas encore été remboursés',
-      one: '$count paiement en trop pour une place déjà payée n\'a pas encore été remboursé',
+      other:
+          '$count paiements en trop pour des places déjà payées n\'ont pas encore été remboursés',
+      one:
+          '$count paiement en trop pour une place déjà payée n\'a pas encore été remboursé',
     );
     return '$_temp0. Vous n\'avez rien à faire.';
   }
