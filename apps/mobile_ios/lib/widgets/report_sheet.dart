@@ -8,6 +8,7 @@ import '../l10n/gen/app_localizations.dart';
 import '../organiser_dispute.dart';
 import '../race_service.dart';
 import '../rate_limit_message.dart';
+import 'char_limit_counter.dart';
 import 'form_sheet.dart';
 import 'top_banner.dart';
 
@@ -160,6 +161,7 @@ class _ReportSheetState extends State<_ReportSheet> {
   }
 
   Future<void> _submit() async {
+    if (refuseTooLong(context, [_notesCtl])) return;
     setState(() {
       _busy = true;
       _error = null;
@@ -314,9 +316,9 @@ class _ReportSheetState extends State<_ReportSheet> {
             TextField(
               controller: _notesCtl,
               maxLines: 3,
-              maxLength: _reason == kOrganiserDisputeReason
-                  ? kOrganiserDisputeNotesMax
-                  : null,
+              buildCounter: charLimitCounter(
+                  _notesCtl, kOrganiserDisputeNotesMax,
+                  onlyOver: _reason != kOrganiserDisputeReason),
               enabled: !_busy,
               decoration: InputDecoration(
                 labelText: l10n.reportNotesLabel,

@@ -15,6 +15,7 @@ import '../auth_error.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../preferences.dart';
 import '../typed_decimal.dart';
+import 'char_limit_counter.dart';
 import 'confirm_destructive.dart';
 import 'error_state.dart';
 import 'head_to_head_card.dart' show showHeadToHeadSheet;
@@ -173,6 +174,7 @@ class _SegmentsPanelState extends State<SegmentsPanel> {
   }
 
   Future<void> _submitCreate() async {
+    if (refuseTooLong(context, [_nameCtrl])) return;
     final name = _nameCtrl.text.trim();
     if (name.isEmpty) {
       _toast(AppLocalizations.of(context).segmentsPanelErrNameRequired);
@@ -380,7 +382,7 @@ class _CreateForm extends StatelessWidget {
             FieldColumn(children: [
               TextField(
                 controller: nameCtrl,
-                maxLength: 120,
+                buildCounter: charLimitCounter(nameCtrl, 120),
                 decoration: InputDecoration(
                   labelText: l10n.segmentsPanelNameLabel,
                   hintText: l10n.segmentsPanelNameHint,

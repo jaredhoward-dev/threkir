@@ -5,6 +5,7 @@
 	// of it or the lines they keep ticked, or declines with an optional note;
 	// the athlete can withdraw it or apply it themselves. Every write is an RPC
 	// that re-checks the caller and the change.
+	import { charLimit, refuseTooLong } from '#lib/util/char_limit.svelte.ts';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 	import {
 		applyPlanChangeMyself,
@@ -105,6 +106,7 @@
 	}
 
 	async function approve(): Promise<void> {
+		if (refuseTooLong([note, 500])) return;
 		if (busy) return;
 		const partial = excluded.size > 0;
 		const workoutIds = partial ? lines.workouts.map((l) => l.workoutId).filter((id) => !excluded.has(id)) : null;
@@ -116,6 +118,7 @@
 	}
 
 	async function decline(): Promise<void> {
+		if (refuseTooLong([note, 500])) return;
 		if (busy) return;
 		await run(
 			() => decidePlanChange(request.id, false, todayISO(), null, null, note.trim() || null),
@@ -198,7 +201,7 @@
 			<textarea
 				bind:value={note}
 				rows="2"
-				maxlength="500"
+				{@attach charLimit(500, () => note)}
 				placeholder={m('planChange.notePlaceholder')}
 				readonly={busy}
 				data-testid="plan-change-note-input"

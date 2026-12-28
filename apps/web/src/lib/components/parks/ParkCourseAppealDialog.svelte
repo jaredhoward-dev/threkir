@@ -3,6 +3,7 @@
 	// #1455, decisions § 2635). appeal_segment_effort holds every rule; the
 	// appeal changes nothing by itself, a person decides in the report queue.
 	// The note is optional (decisions § 2669).
+	import { charLimit } from '#lib/util/char_limit.svelte.ts';
 	import Modal from '../Modal.svelte';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import { appealSegmentEffort } from '#lib/core/data.ts';
@@ -67,7 +68,7 @@
 
 	<label class="field">
 		<span class="section-label">{m('runDetail.parkCourseAppealNoteLabel')} <span class="optional">{m('runDetail.parkCourseAppealNoteOptional')}</span></span>
-		<textarea bind:value={note} rows="3" maxlength={FLAG_NOTE_MAX} data-testid="park-course-appeal-note"></textarea>
+		<textarea bind:value={note} rows="3" {@attach charLimit(FLAG_NOTE_MAX, () => note)} data-testid="park-course-appeal-note"></textarea>
 	</label>
 
 	{#if error}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { charLimit, refuseTooLong } from '#lib/util/char_limit.svelte.ts';
 	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { dbError } from '#lib/core/supabase_error.ts';
 	import { TEXT_LIMITS } from '#lib/core/text_limits.ts';
@@ -367,6 +368,7 @@
 	/// optional demographics (with GDPR Art 9 consent), privacy
 	/// default. Stamps `onboarded_at` so the gate releases.
 	async function finishAndExit(dest: string = gateReturnTarget(page.url.searchParams)): Promise<void> {
+		if (refuseTooLong([displayName, TEXT_LIMITS.displayName])) return;
 		if (saving) return;
 		if (!(await ensureAuthUser())) {
 			// Same no-silent-bail contract as skipOnboarding (issue #227).
@@ -541,7 +543,7 @@
 					<input
 						type="text"
 						bind:value={displayName}
-						maxlength={TEXT_LIMITS.displayName}
+						{@attach charLimit(TEXT_LIMITS.displayName, () => displayName)}
 						placeholder={m('onboarding.displayNamePlaceholder')}
 						aria-describedby="onboarding-name-hint"
 					/>

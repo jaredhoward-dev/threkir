@@ -19,6 +19,7 @@ import '../training_service.dart';
 import '../typed_decimal.dart';
 import '../workout_prescription.dart';
 import '../workout_structure.dart';
+import 'char_limit_counter.dart';
 import 'full_screen_form.dart';
 import 'workout_move_sheet.dart';
 import '../screen_names.dart';
@@ -410,7 +411,7 @@ class _WorkoutEditSheetState extends State<_WorkoutEditSheet> {
         TextField(
           key: const Key('workoutEditRaceName'),
           controller: _raceNameCtl,
-          maxLength: 120,
+          buildCounter: charLimitCounter(_raceNameCtl, 120),
           textCapitalization: TextCapitalization.words,
           decoration:
               InputDecoration(labelText: l10n.workoutEditRaceNameLabel),
@@ -471,6 +472,7 @@ class _WorkoutEditSheetState extends State<_WorkoutEditSheet> {
   }
 
   Future<void> _save() async {
+    if (refuseTooLong(context, [_raceNameCtl])) return;
     final l10n = AppLocalizations.of(context);
     // Validate both targets in one pass so each invalid field is flagged
     // inline at once (sign_up_screen idiom).

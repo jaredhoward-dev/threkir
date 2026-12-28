@@ -1271,6 +1271,12 @@ abstract class AppLocalizations {
   /// **'Dismiss'**
   String get commonDismiss;
 
+  /// A capped text field holds more characters than its column takes. {count} and {max} count code points, as the server does. Nothing is cut; saving or sending waits until the text is shorter. Web twin common.textTooLong.
+  ///
+  /// In en, this message translates to:
+  /// **'Too long: {count}/{max}. Shorten the text to continue.'**
+  String commonTextTooLong(int count, int max);
+
   /// Joins an already-localised label to its value or note (tooltips, screen-reader labels, the roadbook fuel line, plan card facts, the ongoing run notification). Code never glues the two with a literal ': ': the separator is the locale's (ja full-width colon, fr space before the colon). Web twin common.labelValue.
   ///
   /// In en, this message translates to:

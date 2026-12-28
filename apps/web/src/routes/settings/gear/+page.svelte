@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { charLimit, refuseTooLong } from '#lib/util/char_limit.svelte.ts';
 	import { settingRowId } from '#lib/settings/settings_search.ts';
 	import SectionHeader from '#lib/components/SectionHeader.svelte';
 	import { onMount } from 'svelte';
@@ -149,7 +150,7 @@
 		const gearId = editingId;
 		const note = wearNote.trim();
 		const area = wearArea;
-		if (!gearId || !note || addingWear) return;
+		if (!gearId || !note || addingWear || refuseTooLong([note, 500])) return;
 		const turn = formTurn;
 		const name = pairName(gearId);
 		wearAddsOut = [...wearAddsOut, gearId];
@@ -812,7 +813,7 @@
 					id="gear-rotation-name"
 					type="text"
 					bind:value={newRotationName}
-					maxlength="60"
+					{@attach charLimit(60, () => newRotationName)}
 					placeholder={t('settingsGear.rotationNamePlaceholder')}
 				/>
 				<button class="btn-primary btn-sm" type="submit" aria-disabled={creatingRotation || !newRotationName.trim()}>
@@ -946,7 +947,7 @@
 	>
 		<label>
 			{t('settingsGear.rotationName')}
-			<input type="text" bind:value={renameRotationName} maxlength="60" required />
+			<input type="text" bind:value={renameRotationName} {@attach charLimit(60, () => renameRotationName)} required />
 		</label>
 		<footer>
 			<button class="btn-outline" type="button" onclick={() => (renamingRotation = null)}>
@@ -1006,16 +1007,16 @@
 	>
 		<label>
 			{t('settingsGear.fieldName')}
-			<input type="text" bind:value={formName} maxlength="80" required placeholder="Pegasus 39" />
+			<input type="text" bind:value={formName} {@attach charLimit(80, () => formName)} required placeholder="Pegasus 39" />
 		</label>
 		<div class="row">
 			<label>
 				{t('settingsGear.fieldBrand')}
-				<input type="text" bind:value={formBrand} maxlength="60" placeholder="Nike" />
+				<input type="text" bind:value={formBrand} {@attach charLimit(60, () => formBrand)} placeholder="Nike" />
 			</label>
 			<label>
 				{t('settingsGear.fieldModel')}
-				<input type="text" bind:value={formModel} maxlength="60" placeholder="Air Zoom Pegasus 39" />
+				<input type="text" bind:value={formModel} {@attach charLimit(60, () => formModel)} placeholder="Air Zoom Pegasus 39" />
 			</label>
 		</div>
 		<div class="row">
@@ -1030,7 +1031,7 @@
 		</div>
 		<label>
 			{t('settingsGear.fieldNotes')}
-			<textarea bind:value={formNotes} maxlength="500" rows="3"></textarea>
+			<textarea bind:value={formNotes} {@attach charLimit(500, () => formNotes)} rows="3"></textarea>
 		</label>
 
 		{#if editingId}
@@ -1044,7 +1045,7 @@
 							{t('settingsGear.wearLogAddNote')}
 							<input
 								type="text"
-								maxlength="500"
+								{@attach charLimit(500, () => wearNote)}
 								bind:value={wearNote}
 								placeholder={t('settingsGear.wearLogNotePlaceholder')}
 							/>

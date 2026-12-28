@@ -2,6 +2,7 @@
 // Pure, so the rules are unit-tested without a Supabase stack;
 // `updateRouteDetails` in `core/data.ts` does the write.
 
+import { withinChars } from '../util/char_limit.ts';
 import { lengthLimit } from '../core/column_limits';
 import { officialDistanceVerdict } from './official_distance';
 
@@ -29,8 +30,8 @@ export function routeDetailsPatch(loaded: RouteDetails, draft: RouteDetails): Ro
 	const name = draft.name.trim();
 	const description = (draft.description ?? '').trim() || null;
 	if (!name) return { kind: 'nameRequired' };
-	if (name.length > lengthLimit('routes.name')) return { kind: 'tooLong', field: 'name' };
-	if (description && description.length > lengthLimit('routes.description')) {
+	if (!withinChars(name, lengthLimit('routes.name'))) return { kind: 'tooLong', field: 'name' };
+	if (description && !withinChars(description, lengthLimit('routes.description'))) {
 		return { kind: 'tooLong', field: 'description' };
 	}
 	const patch: RouteDetailsPatch = {};

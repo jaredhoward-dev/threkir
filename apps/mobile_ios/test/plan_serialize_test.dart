@@ -569,6 +569,20 @@ void main() {
             (e) => e.message, 'message', contains('longer than 120 characters'))));
   });
 
+  test('parsePlanMarkdown counts a race name in code points', () {
+    final runner = String.fromCharCode(0x1f3c3);
+    String table(String race) => _table([
+          '| Week | Date | Type | Distance | Race |',
+          '| --- | --- | --- | --- | --- |',
+          '| 1 | 2027-02-06 | race | 5 km | $race |',
+        ]);
+    expect(
+        _flattenRaces(parsePlanMarkdown(table(runner * 120)))[0]['race_name'],
+        runner * 120);
+    expect(() => parsePlanMarkdown(table(runner * 121)),
+        throwsA(isA<PlanParseError>()));
+  });
+
   test("parsePlanMarkdown refuses a workout dated before the plan's own start "
       'date', () {
     String md(String start) => _table([

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { charLimit } from '#lib/util/char_limit.svelte.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { handsFocus, handsFocusOnLeave } from '#lib/util/focus_handoff.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
@@ -729,7 +730,7 @@
 			</label>
 			<label>
 				{m('routeMarker.nameLabel')}
-				<input type="text" bind:value={draftLabel} maxlength="120" placeholder={m('routeMarker.namePlaceholder')} />
+				<input type="text" bind:value={draftLabel} {@attach charLimit(120, () => draftLabel)} placeholder={m('routeMarker.namePlaceholder')} />
 			</label>
 
 			{#if kindSpec(draftKind).hasServices}
@@ -833,7 +834,7 @@
 			{#if draftKind === 'note' || draftKind === 'hazard'}
 				<label>
 					{m('routeMarker.noteLabel')}
-					<textarea bind:value={draftNote} rows="2" maxlength="280"></textarea>
+					<textarea bind:value={draftNote} rows="2" {@attach charLimit(280, () => draftNote)}></textarea>
 				</label>
 			{/if}
 

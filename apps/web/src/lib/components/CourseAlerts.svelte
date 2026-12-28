@@ -4,6 +4,8 @@
 	// can see the course reads them; only an owner/admin of the verified club
 	// that organises the race (or owns the route) is offered the form. The
 	// RPCs re-check that, so this only decides what to show.
+	import { withinChars } from '#lib/util/char_limit.ts';
+	import { charLimit } from '#lib/util/char_limit.svelte.ts';
 	import { formatDate } from '#lib/format/time.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
@@ -85,7 +87,7 @@
 	async function submit(e: SubmitEvent) {
 		e.preventDefault();
 		const text = message.trim();
-		if (!text || text.length > MESSAGE_MAX || busy) return;
+		if (!text || !withinChars(text, MESSAGE_MAX) || busy) return;
 		busy = true;
 		try {
 			await postCourseAlert(target, kind, text);
@@ -173,7 +175,7 @@
 					<span>{m('courseAlerts.messageLabel')}</span>
 					<textarea
 						bind:value={message}
-						maxlength={MESSAGE_MAX}
+						{@attach charLimit(MESSAGE_MAX, () => message)}
 						rows="3"
 						required
 						data-testid="course-alert-message"

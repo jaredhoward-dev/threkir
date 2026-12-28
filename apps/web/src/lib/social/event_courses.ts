@@ -4,6 +4,7 @@
 // spectator page's on-course list) into one board per course, and the
 // finish-method badge a result carries.
 
+import { withinChars } from '../util/char_limit.ts';
 import type { FinishMethod } from '../types';
 
 export interface EventCourse {
@@ -51,7 +52,7 @@ export function validateCourseDrafts(
 	for (let i = 0; i < drafts.length; i++) {
 		const name = drafts[i].name.trim();
 		if (name.length === 0) return { index: i, error: 'name_required' };
-		if (name.length > COURSE_NAME_MAX) return { index: i, error: 'name_too_long' };
+		if (!withinChars(name, COURSE_NAME_MAX)) return { index: i, error: 'name_too_long' };
 		const key = name.toLocaleLowerCase();
 		if (seen.has(key)) return { index: i, error: 'name_duplicate' };
 		seen.add(key);

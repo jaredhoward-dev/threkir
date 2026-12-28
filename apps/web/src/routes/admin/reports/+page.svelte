@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { charLimit, refuseTooLong } from '#lib/util/char_limit.svelte.ts';
 	import { tick } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
@@ -180,6 +181,7 @@
 	}
 
 	async function doCourseStatus(status: 'closed' | 'open') {
+		if (refuseTooLong([courseNote, 500])) return;
 		if (!selected || !course || courseBusy) return;
 		courseBusy = true;
 		const target = selected;
@@ -334,6 +336,7 @@
 	}
 
 	async function doDisputeAction(action: DisputeAction) {
+		if (refuseTooLong([disputeNote, 1000])) return;
 		if (!selected || disputeBusy) return;
 		const days = deadlineDaysOrNull(deadlineDays);
 		if (action === 'rename_notice' && days === null) return;
@@ -909,7 +912,7 @@
 									<textarea
 										bind:value={courseNote}
 										rows="2"
-										maxlength="500"
+										{@attach charLimit(500, () => courseNote)}
 										placeholder={course.status === 'closed' ? '' : t('admin.reports.course.notePlaceholder')}
 										data-testid="admin-course-note"
 									></textarea>
@@ -972,7 +975,7 @@
 							<textarea
 								bind:value={disputeNote}
 								rows="2"
-								maxlength="1000"
+								{@attach charLimit(1000, () => disputeNote)}
 								placeholder={t('admin.reports.dispute.notePlaceholder')}
 								data-testid="admin-dispute-note"
 							></textarea>

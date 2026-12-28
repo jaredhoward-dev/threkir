@@ -213,6 +213,7 @@
   "placeSearchUnavailable": "現在、場所の検索を利用できません",
   "placeSearchRetry": "再試行",
   "commonDismiss": "閉じる",
+  "commonTextTooLong": "長すぎます：{count}/{max}。続けるには文章を短くしてください。",
   "commonLabelValue": "{label}：{value}",
   "commonSentencePair": "{first}。{second}",
   "commonDateRange": "{start}～{end}",

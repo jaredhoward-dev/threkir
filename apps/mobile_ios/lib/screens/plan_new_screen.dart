@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:ui_kit/ui_kit.dart';
 
+import '../char_limit.dart';
 import '../column_limits.dart';
 import '../comeback.dart';
 import '../health_consent.dart' show HealthUseDobState;
@@ -34,6 +35,7 @@ import '../training.dart';
 import '../training_labels.dart';
 import '../training_service.dart';
 import '../widgets/ai_disclosure_notice.dart';
+import '../widgets/char_limit_counter.dart';
 import '../widgets/confirm_discard.dart';
 import '../widgets/error_state.dart';
 import '../widgets/metric_label.dart';
@@ -432,9 +434,7 @@ class _PlanNewScreenState extends State<PlanNewScreen> {
     }
     final description = widget.initialDescription?.trim();
     if (description != null && description.isNotEmpty) {
-      _aiCtrl.text = description.length > kPlanDescriptionMaxChars
-          ? description.substring(0, kPlanDescriptionMaxChars)
-          : description;
+      _aiCtrl.text = clampChars(description, kPlanDescriptionMaxChars);
     }
     _loadAiPlanAvailability();
     widget.training.fetchPlanCalibration().then((c) {
@@ -489,6 +489,7 @@ class _PlanNewScreenState extends State<PlanNewScreen> {
   }
 
   Future<void> _fillFromDescription() async {
+    if (refuseTooLong(context, [_aiCtrl])) return;
     final text = _aiCtrl.text.trim();
     if (text.isEmpty || _aiBusy) return;
     setState(() {
@@ -591,10 +592,8 @@ class _PlanNewScreenState extends State<PlanNewScreen> {
     if (planName != null &&
         planName.isNotEmpty &&
         (!_nameTouched || _nameCtrl.text.trim().isEmpty)) {
-      final cap = columnLength('training_plans.name');
-      _nameCtrl.text = planName.length > cap
-          ? planName.substring(0, cap)
-          : planName;
+      _nameCtrl.text =
+          clampChars(planName, columnLength('training_plans.name'));
     }
     final raceDate = inputs.raceDate;
     RacePlanRefusal? refusal;
@@ -693,9 +692,7 @@ class _PlanNewScreenState extends State<PlanNewScreen> {
       date: raceDateIso,
       name: raceName == null || raceName.isEmpty
           ? null
-          : raceName.length > cap
-          ? raceName.substring(0, cap)
-          : raceName,
+          : clampChars(raceName, cap),
     );
   }
 
@@ -721,9 +718,7 @@ class _PlanNewScreenState extends State<PlanNewScreen> {
       // The field is capped; a programmatic write bypasses that, so clamp
       // what the listing hands us to the same budget.
       final cap = columnLength('training_plans.name');
-      _nameCtrl.text = raceName.length > cap
-          ? raceName.substring(0, cap)
-          : raceName;
+      _nameCtrl.text = clampChars(raceName, cap);
       return;
     }
     if (widget.initialGoal != null || widget.initialBeginnerWalkRun) {
@@ -1014,6 +1009,7 @@ class _PlanNewScreenState extends State<PlanNewScreen> {
   }
 
   Future<void> _submit() async {
+    if (refuseTooLong(context, [_nameCtrl])) return;
     final name = _nameCtrl.text.trim();
     if (name.isEmpty || _busy || _checkingOverlap || _numbersInvalid) return;
     final preview = _preview();
@@ -1219,7 +1215,8 @@ class _PlanNewScreenState extends State<PlanNewScreen> {
                         ? l10n.planNewNameRequired
                         : null,
                   ),
-                  maxLength: columnLength('training_plans.name'),
+                  buildCounter: charLimitCounter(
+                      _nameCtrl, columnLength('training_plans.name')),
                   // Re-evaluate the Create button's enabled state as the
                   // name is typed.
                   onChanged: (_) => setState(() => _nameTouched = true),
@@ -1606,7 +1603,7 @@ class _PlanNewScreenState extends State<PlanNewScreen> {
             enabled: !_aiBusy,
             minLines: 3,
             maxLines: 6,
-            maxLength: kPlanDescriptionMaxChars,
+            buildCounter: charLimitCounter(_aiCtrl, kPlanDescriptionMaxChars),
             keyboardType: TextInputType.multiline,
             textCapitalization: TextCapitalization.sentences,
             decoration: InputDecoration(

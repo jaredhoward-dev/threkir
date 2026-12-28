@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { charLimit, refuseTooLong } from '#lib/util/char_limit.svelte.ts';
 	import { appendPage, type KeysetCursor } from '#lib/core/keyset_page.ts';
 	import { siteOrigin } from '#lib/core/site_url.ts';
 	import HelpLink from '#lib/components/help/HelpLink.svelte';
@@ -2572,6 +2573,7 @@
 	}
 
 	async function confirmCancelInstance() {
+		if (refuseTooLong([cancelReason, 300])) return;
 		if (!event || !activeInstance || busy) return;
 		busy = true;
 		try {
@@ -2701,6 +2703,7 @@
 	}
 
 	async function confirmCancelSeries() {
+		if (refuseTooLong([seriesCancelReason, 300])) return;
 		if (!event || busy) return;
 		busy = true;
 		try {
@@ -3501,7 +3504,7 @@
 						bind:value={draftPost}
 						placeholder={m('clubEvent.postUpdatePlaceholder')}
 						rows="3"
-						maxlength={lengthLimit('club_posts.body')}
+						{@attach charLimit(lengthLimit('club_posts.body'), () => draftPost)}
 					></textarea>
 					<button class="btn btn-secondary" type="submit" aria-disabled={busy || !draftPost.trim() || eventGone} data-testid="event-post-submit">
 						{m('clubEvent.postUpdateButton')}
@@ -4370,7 +4373,7 @@
 			<textarea
 				bind:value={cancelReason}
 				rows="2"
-				maxlength="300"
+				{@attach charLimit(300, () => cancelReason)}
 				placeholder={m('clubEvent.cancelReasonPlaceholder')}
 			></textarea>
 		</label>
@@ -4415,7 +4418,7 @@
 			<textarea
 				bind:value={seriesCancelReason}
 				rows="2"
-				maxlength="300"
+				{@attach charLimit(300, () => seriesCancelReason)}
 				placeholder={m('clubEvent.cancelReasonPlaceholder')}
 			></textarea>
 		</label>

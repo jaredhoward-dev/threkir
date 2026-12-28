@@ -15,6 +15,7 @@ import '../l10n/gen/app_localizations.dart';
 import '../rate_limit_message.dart';
 import '../social_service.dart';
 import '../text_limits.dart';
+import 'char_limit_counter.dart';
 import 'full_screen_form.dart';
 import 'strava_clubs_section.dart' show stravaClubLinkErrorMessage;
 import 'top_banner.dart';
@@ -212,6 +213,12 @@ class _ClubFormScreenState extends State<_ClubFormScreen> {
 
   Future<void> _submit({bool withoutPlace = false}) async {
     if (_busy) return;
+    if (refuseTooLong(context, [
+      _name, _description, _location,
+      _website, _instagram, _strava, _facebook,
+    ])) {
+      return;
+    }
     final l10n = AppLocalizations.of(context);
     final name = _name.text.trim();
     // Empty name used to return silently — Save looked dead. Flag the
@@ -391,7 +398,7 @@ class _ClubFormScreenState extends State<_ClubFormScreen> {
                 TextField(
                   controller: _name,
                   autofocus: true,
-                  maxLength: kClubNameMaxLength,
+                  buildCounter: charLimitCounter(_name, kClubNameMaxLength),
                   decoration: InputDecoration(
                     labelText: l10n.clubFormNameLabel,
                     errorText: _nameError,
@@ -403,14 +410,16 @@ class _ClubFormScreenState extends State<_ClubFormScreen> {
                 TextField(
                   controller: _description,
                   maxLines: 3,
-                  maxLength: kClubDescriptionMaxLength,
+                  buildCounter: charLimitCounter(
+                      _description, kClubDescriptionMaxLength),
                   decoration: InputDecoration(
                     labelText: l10n.clubFormDescriptionLabel,
                   ),
                 ),
                 TextField(
                   controller: _location,
-                  maxLength: kClubLocationLabelMaxLength,
+                  buildCounter: charLimitCounter(
+                      _location, kClubLocationLabelMaxLength),
                   decoration: InputDecoration(
                     labelText: l10n.clubFormLocationLabel,
                     hintText: l10n.clubFormLocationHint,
@@ -500,12 +509,11 @@ class _LinkField extends StatelessWidget {
   Widget build(BuildContext context) {
     return TextField(
       controller: controller,
-      maxLength: 500,
+      buildCounter: charLimitCounter(controller, 500, onlyOver: true),
       keyboardType: TextInputType.url,
       decoration: InputDecoration(
         labelText: label,
         hintText: hint,
-        counterText: '',
       ),
     );
   }

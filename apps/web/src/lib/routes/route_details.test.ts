@@ -107,3 +107,17 @@ test('the edit field opens on the stored official distance in the viewer unit', 
 	assert.equal(officialDistanceInputValue(42195, MILE), '26.219');
 	assert.equal(officialDistanceInputValue(null, 1000), '');
 });
+
+test('the caps are counted in code points, as the columns count them', () => {
+	const runner = String.fromCodePoint(0x1f3c3);
+	const nameMax = lengthLimit('routes.name');
+	const descMax = lengthLimit('routes.description');
+	assert.equal(
+		routeDetailsPatch(loaded, { name: runner.repeat(nameMax), description: runner.repeat(descMax) }).kind,
+		'patch',
+	);
+	assert.deepEqual(routeDetailsPatch(loaded, { ...loaded, name: runner.repeat(nameMax + 1) }), {
+		kind: 'tooLong',
+		field: 'name',
+	});
+});

@@ -46,6 +46,7 @@ import '../race_results_poll.dart';
 import '../race_start_modes.dart';
 import '../social_service.dart';
 import '../backend_timeout.dart';
+import '../widgets/char_limit_counter.dart';
 import '../widgets/course_lines_map.dart';
 import '../widgets/error_state.dart';
 import '../widgets/event_meet_point.dart';
@@ -3510,7 +3511,7 @@ class _EventDetailScreenState extends State<EventDetailScreen>
                 const SizedBox(height: 12),
                 TextField(
                   controller: reason,
-                  maxLength: 300,
+                  buildCounter: charLimitCounter(reason, 300),
                   maxLines: 2,
                   decoration:
                       InputDecoration(labelText: l10n.eventCancelReasonLabel),
@@ -3527,7 +3528,10 @@ class _EventDetailScreenState extends State<EventDetailScreen>
               key: const Key('cancel-confirm'),
               style: TextButton.styleFrom(
                   foregroundColor: Theme.of(ctx).colorScheme.error),
-              onPressed: () => Navigator.of(ctx).pop(true),
+              onPressed: () {
+                if (refuseTooLong(ctx, [reason])) return;
+                Navigator.of(ctx).pop(true);
+              },
               child: Text(confirmLabel),
             ),
           ],
@@ -4502,6 +4506,7 @@ class _AdminUpdateComposerState extends State<_AdminUpdateComposer> {
   }
 
   Future<void> _submit() async {
+    if (refuseTooLong(context, [_ctrl])) return;
     final body = _ctrl.text.trim();
     if (body.isEmpty) return;
     setState(() => _busy = true);
@@ -4545,11 +4550,11 @@ class _AdminUpdateComposerState extends State<_AdminUpdateComposer> {
           TextField(
             controller: _ctrl,
             maxLines: 3,
-            maxLength: columnLength('club_posts.body'),
+            buildCounter: charLimitCounter(
+                _ctrl, columnLength('club_posts.body'), onlyOver: true),
             decoration: InputDecoration(
               hintText: AppLocalizations.of(context).eventUpdateHint,
               border: InputBorder.none,
-              counterText: '',
             ),
           ),
           Align(

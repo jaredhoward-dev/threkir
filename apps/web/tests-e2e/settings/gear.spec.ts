@@ -203,6 +203,45 @@ test.describe('/settings/gear — CRUD', () => {
 		expect(data?.target_distance_m).toBe(600_000);
 	});
 
+	test('a name is held to 80 characters as the server counts them, and nothing is cut', async ({
+		page
+	}) => {
+		const admin = getAdminClient();
+		const runner = String.fromCodePoint(0x1f3c3);
+		const stamp = `E2E ${Date.now()} `;
+		const longest = stamp + runner.repeat(80 - stamp.length);
+		const over = longest + runner;
+
+		await page.goto('/settings/gear');
+		await expect(page.locator('.gear-list')).toBeVisible({ timeout: 10_000 });
+		await page.getByRole('button', { name: /New shoes/, exact: false }).first().click();
+		const name = page.locator('input[placeholder="Pegasus 39"]');
+		const note = page.getByTestId('char-limit-note');
+
+		await name.focus();
+		await page.keyboard.insertText(over);
+		await expect(name).toHaveValue(over);
+		await expect(note).toContainText('81/80');
+		await expect(name).toHaveAttribute('aria-invalid', 'true');
+		await page.getByRole('button', { name: 'Add', exact: true }).click();
+		await expect(name).toBeVisible();
+		await expect(name).toHaveValue(over);
+
+		await name.press('End');
+		await name.press('Backspace');
+		await expect(name).toHaveValue(longest);
+		await expect(note).toHaveCount(0);
+		await page.getByRole('button', { name: 'Add', exact: true }).click();
+		await expect(page.locator('.gear-row', { hasText: stamp.trim() })).toBeVisible({ timeout: 10_000 });
+
+		const saved = await readRows(
+			'gear by owner_id+name',
+			admin.from('gear').select('id, name').eq('owner_id', USER_A.id).like('name', `${stamp}%`)
+		);
+		expect(saved.map((g) => g.name)).toEqual([longest]);
+		await admin.from('gear').delete().eq('id', saved[0].id);
+	});
+
 	test('edit an existing shoe — retirement target round-trips via the modal', async ({
 		page
 	}) => {

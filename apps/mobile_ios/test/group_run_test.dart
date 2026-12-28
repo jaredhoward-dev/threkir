@@ -165,6 +165,18 @@ void main() {
         [GroupRunProblem.distance]);
   });
 
+  test('groupRunProblems — title and place are counted in code points', () {
+    final runner = String.fromCharCode(0x1f3c3);
+    expect(
+        groupRunProblems(
+            _draft(title: runner * 120, place: runner * 80), 'km'),
+        isEmpty);
+    expect(
+        groupRunProblems(
+            _draft(title: runner * 121, place: runner * 81), 'km'),
+        [GroupRunProblem.title, GroupRunProblem.place]);
+  });
+
   test('groupRunProblems — the edit form needs no tick', () {
     expect(groupRunProblems(_draft(ack: false), 'km', needAck: false), isEmpty);
   });

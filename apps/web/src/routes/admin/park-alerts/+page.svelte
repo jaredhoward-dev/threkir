@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { charLimit } from '#lib/util/char_limit.svelte.ts';
 	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	// Site-admin review of the NPS alerts the daily closures sweep flagged
 	// against park courses (issue #1313 Phase 6, decisions § 2454). A flag never
@@ -292,7 +293,7 @@
 		<textarea
 			id="park-alert-close-note"
 			rows="3"
-			maxlength="500"
+			{@attach charLimit(500, () => note)}
 			placeholder={t('admin.reports.course.notePlaceholder')}
 			bind:value={note}
 			data-testid="park-alert-close-note"

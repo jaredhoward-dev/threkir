@@ -99,6 +99,22 @@ void main() {
     expect(_build([_race('  ', '2026-10-10', 5000, _a)]).ok, isFalse);
   });
 
+  test('buildSeason counts a race name in code points', () {
+    final runner = String.fromCharCode(0x1f3c3);
+    expect(
+        _build([
+          _richmond,
+          _race(runner * kSeasonRaceNameMax, '2026-10-10', 5000, _c),
+        ]).ok,
+        isTrue);
+    expect(
+        _build([
+          _richmond,
+          _race(runner * (kSeasonRaceNameMax + 1), '2026-10-10', 5000, _c),
+        ]).reason,
+        SeasonRefusal.invalidRace);
+  });
+
   test('buildSeason refuses a race that is today or past', () {
     final r = _build([_richmond, _race('Last week', _today, 5000, _c)]);
     expect(r.reason, SeasonRefusal.raceNotAhead);

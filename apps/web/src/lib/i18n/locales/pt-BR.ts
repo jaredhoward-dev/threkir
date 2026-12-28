@@ -9,6 +9,7 @@ export const messages = {
 	'common.discard': 'Descartar',
 	"common.unsavedBusy": "Ainda salvando. Você pode sair quando terminar.",
 	"common.back": "Voltar",
+	"common.textTooLong": "Longo demais: {count}/{max}. Encurte o texto para continuar.",
 	"common.labelValue": "{label}: {value}",
 	"common.sentencePair": "{first}. {second}",
 	"metricLabel.about": "Sobre {name}",

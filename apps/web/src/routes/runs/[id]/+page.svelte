@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { charLimit } from '#lib/util/char_limit.svelte.ts';
 	import { BRAND_URLS } from '#lib/assets/brand.ts';
 	import grisnirBadgeUrl from '#lib/assets/grisnir/grisnir-badge-256.png?no-inline';
 	import SectionHeader from '#lib/components/SectionHeader.svelte';
@@ -3293,7 +3294,7 @@
 			<input
 				type="text"
 				bind:value={routeNameInput}
-				maxlength="120"
+				{@attach charLimit(120, () => routeNameInput)}
 				required
 				data-testid="name-route-input"
 			/>

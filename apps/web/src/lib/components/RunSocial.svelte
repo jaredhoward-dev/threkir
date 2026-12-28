@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { charLimit } from '#lib/util/char_limit.svelte.ts';
 	import { onMount } from 'svelte';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import { formatRelativeTime } from '#lib/format/time.ts';
@@ -499,7 +500,7 @@
 										placeholder={t('runSocial.writeReplyPlaceholder')}
 										aria-label={t('runSocial.writeReplyAriaLabel')}
 										bind:value={replyBody}
-										maxlength="2000"
+										{@attach charLimit(2000, () => replyBody)}
 										oninput={(e) => onMentionInput('reply', e.currentTarget)}
 										onkeydown={onMentionKeydown}
 									/>
@@ -523,7 +524,7 @@
 						bind:value={draftBody}
 						placeholder={t('runSocial.addCommentPlaceholder')}
 						rows="2"
-						maxlength="2000"
+						{@attach charLimit(2000, () => draftBody)}
 						oninput={(e) => onMentionInput('comment', e.currentTarget)}
 						onkeydown={onMentionKeydown}
 					></textarea>

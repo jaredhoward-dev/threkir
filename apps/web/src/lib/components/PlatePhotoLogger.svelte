@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { charLimit, refuseTooLong } from '#lib/util/char_limit.svelte.ts';
 	import { handsFocus, handsFocusToNext } from '#lib/util/focus_handoff.ts';
 	import { untrack } from 'svelte';
 	import { AI_CONSENT_HREF } from '#lib/core/ai_disclosure.ts';
@@ -99,6 +100,7 @@
 	}
 
 	async function estimate() {
+		if (refuseTooLong([note, MAX_PLATE_NOTE_CHARS])) return;
 		if (!file || estimating) return;
 		estimating = true;
 		error = null;
@@ -131,6 +133,7 @@
 
 	async function save() {
 		if (saving || saveable.length === 0) return;
+		if (refuseTooLong(...saveable.map((d): [string, number] => [d.item_name, MAX_ITEM_NAME_CHARS]))) return;
 		saving = true;
 		saveError = null;
 		const startedAt = diaryDate ? entryTimestampFor(diaryDate, new Date()) : undefined;
@@ -141,7 +144,7 @@
 			// leaves the unsaved rows on screen, so nothing is logged twice.
 			for (const d of pending) {
 				await createFoodEntry({
-					item_name: d.item_name.trim().slice(0, MAX_ITEM_NAME_CHARS),
+					item_name: d.item_name.trim(),
 					meal_slot: mealSlot,
 					calories: boundField(d.calories, PLATE_ITEM_LIMITS.calories.max),
 					protein_g: boundField(d.protein_g, PLATE_ITEM_LIMITS.protein_g.max),
@@ -193,7 +196,7 @@
 				<input
 					type="text"
 					bind:value={note}
-					maxlength={MAX_PLATE_NOTE_CHARS}
+					{@attach charLimit(MAX_PLATE_NOTE_CHARS, () => note)}
 					placeholder={m('nutrition.platePhotoNotePlaceholder')}
 				/>
 			</label>
@@ -229,7 +232,7 @@
 						<div class="item-head">
 							<label class="name">
 								<span class="sr-only">{m('nutrition.platePhotoItemName')}</span>
-								<input type="text" bind:value={d.item_name} maxlength={MAX_ITEM_NAME_CHARS} />
+								<input type="text" bind:value={d.item_name} {@attach charLimit(MAX_ITEM_NAME_CHARS, () => d.item_name)} />
 							</label>
 							<button
 								class="icon-btn"

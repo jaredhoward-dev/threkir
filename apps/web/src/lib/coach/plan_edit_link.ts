@@ -10,6 +10,7 @@
 // runner does not own is a 404 there. Mobile keeps the same link and opens it
 // on web (`coachPlanAdjustWebUri`).
 
+import { clampChars } from '../util/char_limit.ts';
 import { MAX_PLAN_EDIT_REQUEST_CHARS } from '../training/plan_edit/ops';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -34,7 +35,7 @@ export function planEditHandoff(content: string): PlanEditHandoff | null {
 		if (url.origin !== 'https://app.invalid') continue;
 		const parts = url.pathname.split('/');
 		if (parts.length !== 3 || parts[1] !== 'plans' || !UUID.test(parts[2])) continue;
-		const request = (url.searchParams.get('adjust') ?? '').trim().slice(0, MAX_PLAN_EDIT_REQUEST_CHARS);
+		const request = clampChars((url.searchParams.get('adjust') ?? '').trim(), MAX_PLAN_EDIT_REQUEST_CHARS);
 		if (!request) continue;
 		return { planId: parts[2].toLowerCase(), request };
 	}

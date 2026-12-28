@@ -14,6 +14,7 @@ import '../l10n/locale_support.dart';
 import '../preferences.dart';
 import '../social_service.dart';
 import '../undo_queue.dart';
+import 'char_limit_counter.dart';
 import 'error_state.dart';
 import 'top_banner.dart';
 import 'undo_bar.dart';
@@ -162,6 +163,7 @@ class _RouteConditionsState extends State<RouteConditions> {
       widget.api.userId == c.userId || widget.api.userId == widget.routeOwnerId;
 
   Future<void> _submit() async {
+    if (refuseTooLong(context, [_noteCtrl])) return;
     if (_submitting) return;
     setState(() => _submitting = true);
     final l10n = AppLocalizations.of(context);
@@ -297,14 +299,13 @@ class _RouteConditionsState extends State<RouteConditions> {
           const SizedBox(height: 8),
           TextField(
             controller: _noteCtrl,
-            maxLength: 500,
+            buildCounter: charLimitCounter(_noteCtrl, 500, onlyOver: true),
             maxLines: 2,
             enabled: !_submitting,
             decoration: InputDecoration(
               labelText: l10n.routeConditionsNoteLabel,
               hintText: l10n.routeConditionsNotePlaceholder,
               isDense: true,
-              counterText: '',
             ),
           ),
           const SizedBox(height: 8),

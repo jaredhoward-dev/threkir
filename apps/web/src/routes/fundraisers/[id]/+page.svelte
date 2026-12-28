@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { charLimit } from '#lib/util/char_limit.svelte.ts';
 	import { onMount } from 'svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import { componentLifetime } from '#lib/core/component_lifetime.ts';
@@ -360,12 +361,12 @@
 				{#if !anonymous}
 					<label>
 						<span>{m('fundraiser.donateName')}</span>
-						<input type="text" bind:value={donorName} maxlength="80" />
+						<input type="text" bind:value={donorName} {@attach charLimit(80, () => donorName)} />
 					</label>
 				{/if}
 				<label>
 					<span>{m('fundraiser.donateMessage')}</span>
-					<textarea bind:value={donorMessage} rows="3" maxlength="280"></textarea>
+					<textarea bind:value={donorMessage} rows="3" {@attach charLimit(280, () => donorMessage)}></textarea>
 				</label>
 				<div class="actions">
 					<button type="button" class="btn btn-secondary" onclick={() => (donateOpen = false)}>

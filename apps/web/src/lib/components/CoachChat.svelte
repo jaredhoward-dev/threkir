@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { charLimit, refuseTooLong } from '#lib/util/char_limit.svelte.ts';
 	import { localStore } from '#lib/core/browser_storage.ts';
 	import { activeFormatLocale } from '#lib/format/time.ts';
 	import ProUpsellLink from '#lib/components/ProUpsellLink.svelte';
@@ -560,7 +561,7 @@
 
 	async function send() {
 		const text = draft.trim();
-		if (!text || busy) return;
+		if (!text || busy || refuseTooLong([text, 600])) return;
 		await runTurn({ mode: 'send', userText: text });
 		draft = '';
 	}
@@ -1378,7 +1379,7 @@
 					oninput={autoGrowComposer}
 					onkeydown={onComposerKeydown}
 					rows="1"
-					maxlength="600"
+					{@attach charLimit(600, () => draft)}
 				></textarea>
 				<button type="submit" class="btn-primary" aria-disabled={busy || !draft.trim()}>
 					{busy ? '…' : t('coachChat.send')}

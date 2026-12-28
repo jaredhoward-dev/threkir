@@ -13,6 +13,7 @@ import '../exif_strip.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../profile_handle.dart';
 import '../text_limits.dart';
+import '../widgets/char_limit_counter.dart';
 import '../widgets/confirm_destructive.dart';
 import '../widgets/confirm_discard.dart';
 import '../widgets/top_banner.dart';
@@ -127,6 +128,7 @@ class _EditProfileScreenState extends State<EditProfileScreen>
   }
 
   Future<void> _save() async {
+    if (refuseTooLong(context, [_nameCtl, _handleCtl])) return;
     final l10n = AppLocalizations.of(context);
     final name = _nameCtl.text.trim();
     final handle = normalizeHandle(_handleCtl.text);
@@ -328,7 +330,7 @@ class _EditProfileScreenState extends State<EditProfileScreen>
           TextField(
             key: const ValueKey('edit-profile-name'),
             controller: _nameCtl,
-            maxLength: kDisplayNameMaxLength,
+            buildCounter: charLimitCounter(_nameCtl, kDisplayNameMaxLength),
             textCapitalization: TextCapitalization.words,
             onChanged: (_) => setState(() {}),
             decoration: InputDecoration(
@@ -343,7 +345,7 @@ class _EditProfileScreenState extends State<EditProfileScreen>
             controller: _handleCtl,
             autocorrect: false,
             enableSuggestions: false,
-            maxLength: 30,
+            buildCounter: charLimitCounter(_handleCtl, 30),
             onChanged: (_) => setState(() => _handleError = null),
             decoration: InputDecoration(
               labelText: l10n.editProfileUsername,

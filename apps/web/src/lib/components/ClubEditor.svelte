@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { charLimit } from '#lib/util/char_limit.svelte.ts';
 	import { clubLacksPoint, createClub, updateClub } from '#lib/core/data.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import { geocodePlace } from '#lib/routes/geocoding.ts';
@@ -158,7 +159,7 @@
 				bind:value={name}
 				placeholder={m('clubEditor.namePlaceholder')}
 				required
-				maxlength={TEXT_LIMITS.clubName}
+				{@attach charLimit(TEXT_LIMITS.clubName, () => name)}
 				aria-describedby="club-name-hint"
 			/>
 		</label>
@@ -171,7 +172,7 @@
 			bind:value={description}
 			placeholder={m('clubEditor.descriptionPlaceholder')}
 			rows="4"
-			maxlength={TEXT_LIMITS.clubDescription}
+			{@attach charLimit(TEXT_LIMITS.clubDescription, () => description)}
 		></textarea>
 	</label>
 
@@ -183,7 +184,7 @@
 				bind:value={location}
 				oninput={() => (placeOutage = false)}
 				placeholder={m('clubEditor.locationPlaceholder')}
-				maxlength={TEXT_LIMITS.clubLocationLabel}
+				{@attach charLimit(TEXT_LIMITS.clubLocationLabel, () => location)}
 				aria-describedby="club-location-hint"
 			/>
 		</label>
@@ -198,7 +199,7 @@
 				type="url"
 				bind:value={websiteUrl}
 				placeholder="https://example.com"
-				maxlength="500"
+				{@attach charLimit(500, () => websiteUrl)}
 				inputmode="url"
 				aria-describedby="club-links-hint"
 			/>
@@ -209,7 +210,7 @@
 				type="url"
 				bind:value={instagramUrl}
 				placeholder="https://instagram.com/yourclub"
-				maxlength="500"
+				{@attach charLimit(500, () => instagramUrl)}
 				inputmode="url"
 				aria-describedby="club-links-hint"
 			/>
@@ -220,7 +221,7 @@
 				type="url"
 				bind:value={stravaUrl}
 				placeholder="https://strava.com/clubs/yourclub"
-				maxlength="500"
+				{@attach charLimit(500, () => stravaUrl)}
 				inputmode="url"
 				aria-describedby="club-links-hint"
 			/>
@@ -231,7 +232,7 @@
 				type="url"
 				bind:value={facebookUrl}
 				placeholder="https://facebook.com/yourclub"
-				maxlength="500"
+				{@attach charLimit(500, () => facebookUrl)}
 				inputmode="url"
 				aria-describedby="club-links-hint"
 			/>

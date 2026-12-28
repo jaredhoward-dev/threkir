@@ -80,6 +80,14 @@ test('describe: the 600-char cap holds for an absurd listing', () => {
 	assert.ok(out.endsWith(`surface: ${'y'.repeat(40)}.`), out);
 });
 
+test('describe: a long listing name is cut in code points', () => {
+	const runner = String.fromCodePoint(0x1f3c3);
+	const out = describe({
+		race: { name: runner.repeat(121), raceDateIso: '2026-11-14', distanceM: 42_195 },
+	});
+	assert.equal(out, `Race: ${runner.repeat(120)} on 2026-11-14. Distance: 42.2 km.`);
+});
+
 test('describe: a tighter cap drops lower-priority sentences whole', () => {
 	assert.equal(describe(FULL, 60), 'Race: Richmond Marathon on 2026-11-14. Distance: 42.2 km.');
 	assert.equal(describe(FULL, 40), 'Race: Richmond Marathon on 2026-11-14.');

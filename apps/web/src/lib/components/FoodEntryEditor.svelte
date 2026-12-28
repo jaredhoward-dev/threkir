@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { charLimit, refuseTooLong } from '#lib/util/char_limit.svelte.ts';
 	import { untrack } from 'svelte';
 	import { updateFoodEntry, type FoodEntry } from '#lib/core/data.ts';
 	import {
@@ -105,6 +106,7 @@
 	}
 
 	async function save() {
+		if (refuseTooLong([name, NAME_MAX])) return;
 		if (saving || !canSave) return;
 		saving = true;
 		try {
@@ -151,7 +153,7 @@
 					type="text"
 					readonly={saving}
 					bind:value={name}
-					maxlength={NAME_MAX}
+					{@attach charLimit(NAME_MAX, () => name)}
 					aria-invalid={!name.trim()}
 					aria-describedby="{uid}-name-error"
 					data-testid="edit-food-name"

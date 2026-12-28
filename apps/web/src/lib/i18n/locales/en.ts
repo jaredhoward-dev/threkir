@@ -23,6 +23,7 @@ export const en = {
 	// Joins for two already-localised pieces. Code never glues them with a
 	// literal ": " or ". ": the separator is the locale's (ja "：" / "。",
 	// fr " : "), decisions § 2714.
+	"common.textTooLong": "Too long: {count}/{max}. Shorten the text to continue.",
 	"common.labelValue": "{label}: {value}",
 	"common.sentencePair": "{first}. {second}",
 	"metricLabel.about": "About {name}",

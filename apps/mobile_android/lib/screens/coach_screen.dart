@@ -27,6 +27,7 @@ import 'package:ui_kit/ui_kit.dart'
         syncMotionLoop,
         ThreadTitle;
 
+import '../char_limit.dart';
 import '../fitness_surface_requests.dart';
 import '../ai_disclosure.dart';
 import '../ai_disclosure_memo.dart';
@@ -149,9 +150,7 @@ String? coachPlanLinkDescription(String href) {
     describe = '';
   }
   describe = describe.trim();
-  return describe.length > kPlanDescriptionMaxChars
-      ? describe.substring(0, kPlanDescriptionMaxChars)
-      : describe;
+  return clampChars(describe, kPlanDescriptionMaxChars);
 }
 
 /// The query parameters a Coach fuelling link may carry to the web page.

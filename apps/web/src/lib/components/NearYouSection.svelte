@@ -190,7 +190,7 @@
 				bind:input={placeInput}
 				label={m('nearYou.placeLabel')}
 				testid="near-you-place-input"
-				maxlength={120}
+				maxChars={120}
 			/>
 			<div class="near-you-form-actions">
 				<button type="submit" class="btn btn-primary" aria-disabled={looking || (typed.trim().length < MIN_PLACE_QUERY_LENGTH)} data-testid="near-you-place-submit">

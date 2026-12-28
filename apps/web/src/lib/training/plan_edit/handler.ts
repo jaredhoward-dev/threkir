@@ -25,6 +25,7 @@
 //   - apps/web/src/routes/api/coach/plan-edit/+server.ts (dev)
 //   - apps/web/lambda/coach/src/index.ts routes /plan-edit (prod)
 
+import { clampChars } from '../../util/char_limit.ts';
 import Anthropic from '@anthropic-ai/sdk';
 import { createClient } from '@supabase/supabase-js';
 
@@ -118,7 +119,7 @@ function parseInput(raw: unknown): ParsedInput | null {
 	const o = raw as Record<string, unknown>;
 	if (typeof o.plan_id !== 'string' || !UUID.test(o.plan_id)) return null;
 	if (typeof o.request !== 'string') return null;
-	const requestText = o.request.trim().slice(0, MAX_PLAN_EDIT_REQUEST_CHARS);
+	const requestText = clampChars(o.request.trim(), MAX_PLAN_EDIT_REQUEST_CHARS);
 	if (requestText.length === 0) return null;
 	return { planId: o.plan_id, requestText, clientToday: o.today };
 }

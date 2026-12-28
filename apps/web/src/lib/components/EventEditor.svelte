@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { clampChars } from '#lib/util/char_limit.ts';
+	import { charLimit } from '#lib/util/char_limit.svelte.ts';
 	import { onMount, untrack } from 'svelte';
 	import { lengthLimit } from '#lib/core/column_limits.ts';
 	import { formatISO } from '#lib/training/training.ts';
@@ -447,7 +449,7 @@
 				? {
 						...c,
 						routeId: id,
-						name: c.name.trim() ? c.name : (r?.name ?? '').slice(0, COURSE_NAME_MAX),
+						name: c.name.trim() ? c.name : clampChars(r?.name ?? '', COURSE_NAME_MAX),
 						distanceInUnit: r ? +(r.distance_m / metresPerUnit).toFixed(2) : c.distanceInUnit
 					}
 				: c
@@ -472,7 +474,7 @@
 				id: storedCourses[0]?.id,
 				name:
 					mainCourseName.trim() ||
-					(main?.name ?? '').trim().slice(0, COURSE_NAME_MAX) ||
+					clampChars((main?.name ?? '').trim(), COURSE_NAME_MAX) ||
 					m('eventEditor.courseDefaultName'),
 				routeId: routeId || null,
 				distanceM: courseMetres(distanceInUnit, storedCourses[0]?.distance_m ?? null)
@@ -839,7 +841,7 @@
 				<input
 					type="text"
 					bind:value={discipline}
-					maxlength="60"
+					{@attach charLimit(60, () => discipline)}
 					placeholder={m('eventEditor.disciplinePlaceholder')}
 					aria-describedby="event-discipline-hint"
 				/>
@@ -923,7 +925,7 @@
 				type="text"
 				bind:value={title}
 				required
-				maxlength="120"
+				{@attach charLimit(120, () => title)}
 				placeholder={m('eventEditor.titlePlaceholder')}
 				aria-describedby="event-title-hint"
 			/>
@@ -936,7 +938,7 @@
 		<textarea
 			bind:value={description}
 			rows="3"
-			maxlength={lengthLimit('events.description')}
+			{@attach charLimit(lengthLimit('events.description'), () => description)}
 			placeholder={m('eventEditor.detailsPlaceholder')}
 		></textarea>
 	</label>
@@ -977,7 +979,7 @@
 				type="text"
 				bind:value={meetLabel}
 				placeholder={m('eventEditor.meetingPointPlaceholder')}
-				maxlength="120"
+				{@attach charLimit(120, () => meetLabel)}
 				aria-describedby="event-meeting-point-hint"
 			/>
 		</label>
@@ -1020,7 +1022,7 @@
 					<input
 						type="text"
 						bind:value={mainCourseName}
-						maxlength={COURSE_NAME_MAX}
+						{@attach charLimit(COURSE_NAME_MAX, () => mainCourseName)}
 						placeholder={routeById(routeId)?.name ?? m('eventEditor.courseDefaultName')}
 						data-testid="event-main-course-name"
 						aria-describedby="event-courses-hint"
@@ -1034,7 +1036,7 @@
 								<input
 									type="text"
 									bind:value={c.name}
-									maxlength={COURSE_NAME_MAX}
+									{@attach charLimit(COURSE_NAME_MAX, () => c.name)}
 									data-testid="event-course-name"
 									aria-describedby="event-courses-hint"
 								/>

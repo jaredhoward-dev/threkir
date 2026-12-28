@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { clampChars } from '#lib/util/char_limit.ts';
+	import { charLimit, refuseTooLong } from '#lib/util/char_limit.svelte.ts';
 	import { handsFocusToNext } from '#lib/util/focus_handoff.ts';
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
@@ -129,7 +131,7 @@
 		const goal = race.goalTimeSec;
 		return {
 			key: nextKey++,
-			name: race.name.slice(0, SEASON_RACE_NAME_MAX),
+			name: clampChars(race.name, SEASON_RACE_NAME_MAX),
 			date: race.date,
 			distance: Math.round((race.distanceM / perUnit) * 100) / 100,
 			priority: race.priority,
@@ -151,6 +153,7 @@
 	}
 
 	async function findRaces() {
+		if (refuseTooLong([request, 1200])) return;
 		const text = request.trim();
 		if (!text || requestBusy) return;
 		requestBusy = true;
@@ -223,6 +226,7 @@
 	}
 
 	async function runCreate(firstOverlap: PlanOverlapChoice) {
+		if (refuseTooLong(...rows.map((r): [string, number] => [r.name, SEASON_RACE_NAME_MAX]))) return;
 		if (!preview?.ok || creating) return;
 		const drafts = preview.plans;
 		const from = failedIndex ?? 0;
@@ -297,7 +301,7 @@
 				id="season-describe"
 				bind:value={request}
 				rows="3"
-				maxlength="1200"
+				{@attach charLimit(1200, () => request)}
 				placeholder={m('seasonPlanner.describePlaceholder')}
 				aria-describedby="season-describe-hint"
 				readonly={requestBusy}
@@ -359,7 +363,7 @@
 									id="season-race-{row.key}-name"
 									type="text"
 									bind:value={row.name}
-									maxlength={SEASON_RACE_NAME_MAX}
+									{@attach charLimit(SEASON_RACE_NAME_MAX, () => row.name)}
 									aria-describedby="season-name-hint"
 									required
 								/>

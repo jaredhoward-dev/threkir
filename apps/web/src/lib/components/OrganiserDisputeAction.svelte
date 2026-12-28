@@ -2,6 +2,7 @@
 	// "Report as your organisation" (issue #1363, decisions § 2441). Rendered
 	// only for an owner or admin of a verified club other than the one the
 	// content belongs to; submit_organiser_dispute is the real gate.
+	import { charLimit, refuseTooLong } from '#lib/util/char_limit.svelte.ts';
 	import Modal from './Modal.svelte';
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
@@ -78,6 +79,7 @@
 	}
 
 	async function submit() {
+		if (refuseTooLong([notes, DISPUTE_NOTES_MAX])) return;
 		if (busy || !clubId) return;
 		busy = true;
 		error = null;
@@ -131,7 +133,7 @@
 			<textarea
 				bind:value={notes}
 				rows="3"
-				maxlength={DISPUTE_NOTES_MAX}
+				{@attach charLimit(DISPUTE_NOTES_MAX, () => notes)}
 				placeholder={m('organiserDispute.notesPlaceholder')}
 				data-testid="organiser-dispute-notes"
 			></textarea>

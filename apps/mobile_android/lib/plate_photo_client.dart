@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'ai_disclosure.dart';
+import 'char_limit.dart';
 import 'exif_strip.dart';
 import 'nutrition_totals.dart' show mealSlots;
 import 'payload_hash.dart';
@@ -142,9 +143,7 @@ String platePhotoBody(Uint8List bytes, String note) {
   return jsonEncode({
     'image': base64Encode(clean),
     'media_type': mime,
-    'note': trimmed.length > kMaxPlateNoteChars
-        ? trimmed.substring(0, kMaxPlateNoteChars)
-        : trimmed,
+    'note': clampChars(trimmed, kMaxPlateNoteChars),
   });
 }
 

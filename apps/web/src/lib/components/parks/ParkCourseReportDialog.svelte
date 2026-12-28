@@ -3,6 +3,8 @@
 	// Works signed out: park staff need no account. The Edge Function is the
 	// trust boundary; this form only spares a round trip on an obvious mistake.
 	// Everything typed here is sent as text and shown back only as text.
+	import { withinChars } from '#lib/util/char_limit.ts';
+	import { charLimit } from '#lib/util/char_limit.svelte.ts';
 	import Modal from '../Modal.svelte';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import { submitParkCourseReport } from '#lib/core/data.ts';
@@ -41,7 +43,7 @@
 	// An empty required field is not yet a mistake: say what it is for until
 	// something is typed, and keep Send disabled meanwhile.
 	const emailShapeOk = $derived(courseReportEmailOk(email));
-	const canSubmit = $derived(!busy && notes.trim().length > 0 && emailOk);
+	const canSubmit = $derived(!busy && notes.trim().length > 0 && withinChars(notes, COURSE_REPORT_NOTES_MAX) && emailOk);
 
 	function reset() {
 		reason = 'course_hazard';
@@ -107,7 +109,7 @@
 		<textarea
 			bind:value={notes}
 			rows="4"
-			maxlength={COURSE_REPORT_NOTES_MAX}
+			{@attach charLimit(COURSE_REPORT_NOTES_MAX, () => notes)}
 			placeholder={m('parks.report.notesPlaceholder')}
 			data-testid="park-course-report-notes"
 		></textarea>
@@ -121,7 +123,7 @@
 			type="email"
 			autocomplete="email"
 			bind:value={email}
-			maxlength={COURSE_REPORT_EMAIL_MAX}
+			{@attach charLimit(COURSE_REPORT_EMAIL_MAX, () => email)}
 			required={emailRequired}
 			aria-required={emailRequired}
 			aria-invalid={!emailShapeOk}

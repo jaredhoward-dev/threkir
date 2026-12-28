@@ -5,6 +5,7 @@ import '../backend_timeout.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../race_service.dart';
 import '../undo_queue.dart';
+import 'char_limit_counter.dart';
 import 'error_state.dart';
 import 'top_banner.dart';
 import 'undo_bar.dart';
@@ -136,7 +137,7 @@ class _CourseAlertsSectionState extends State<CourseAlertsSection> {
   Future<void> _post() async {
     final l = AppLocalizations.of(context);
     final text = _message.text.trim();
-    if (text.isEmpty || text.length > _messageMax || _busy) return;
+    if (text.isEmpty || refuseTooLong(context, [_message]) || _busy) return;
     setState(() => _busy = true);
     try {
       await widget.service.postCourseAlert(
@@ -265,7 +266,7 @@ class _CourseAlertsSectionState extends State<CourseAlertsSection> {
               TextField(
                 key: const Key('course-alert-message'),
                 controller: _message,
-                maxLength: _messageMax,
+                buildCounter: charLimitCounter(_message, _messageMax),
                 minLines: 2,
                 maxLines: 5,
                 decoration: InputDecoration(labelText: l.courseAlertsMessageLabel),

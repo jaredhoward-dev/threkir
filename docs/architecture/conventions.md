@@ -705,6 +705,18 @@ binding ceiling. Four fields were in that state when the class was swept
   saves from a button's `onclick` never runs the browser's constraint
   validation, so the attributes are decoration and the gate has to be in the
   code (issue #677, and § 792 again). Mobile has no native validation at all.
+- **A character cap is counted in code points, as Postgres `char_length`
+  counts it** ([decisions § 3492](decisions.md)). A web field takes
+  `{@attach charLimit(max, () => value)}` (`util/char_limit.svelte.ts`) and
+  never `maxlength`, which counts UTF-16 units; a phone field takes
+  `buildCounter: charLimitCounter(controller, max)`
+  (`widgets/char_limit_counter.dart`) and never `maxLength`, which counts
+  grapheme clusters. Both keep an over-long paste, show the count and refuse the
+  save: a web form does it through the field's validity, and any other save, on
+  either client, calls `refuseTooLong` first. Script compares with `withinChars`
+  and trims text the app fills in itself with `clampChars`, never `.length`.
+  `char_limit_guard.test.ts` and `char_limit_guard_test.dart` fail on the old
+  forms.
 - **A bound is stated in the unit the field is TYPED in.** A weight column is
   kilograms and the field may be pounds, so convert — rounding the floor UP and
   the ceiling DOWN, or the range advertises a value its own gate refuses.

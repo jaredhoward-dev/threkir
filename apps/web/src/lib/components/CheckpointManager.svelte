@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { charLimit } from '#lib/util/char_limit.svelte.ts';
 	import { tick } from 'svelte';
 	import Modal from './Modal.svelte';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
@@ -247,7 +248,7 @@
 	<form class="editor-form" onsubmit={(e) => { e.preventDefault(); save(); }}>
 		<label>
 			{m('checkpoint.nameLabel')}
-			<input type="text" bind:value={fName} placeholder={m('checkpoint.namePlaceholder')} maxlength="120" required data-testid="checkpoint-name" />
+			<input type="text" bind:value={fName} placeholder={m('checkpoint.namePlaceholder')} {@attach charLimit(120, () => fName)} required data-testid="checkpoint-name" />
 		</label>
 		<label>
 			{m('checkpoint.positionLabel', { unit: unitLabel })}

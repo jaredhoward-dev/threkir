@@ -15,6 +15,7 @@ import '../l10n/gen/app_localizations.dart';
 import '../widgets/photo_lightbox.dart';
 import '../widgets/caption_sheet.dart';
 import '../widgets/top_banner.dart';
+import 'char_limit_counter.dart';
 import 'confirm_destructive.dart';
 import 'display_sized_image.dart';
 import 'photo_tile_grid.dart';
@@ -251,6 +252,7 @@ class _RunPhotosState extends State<RunPhotos> with WidgetsBindingObserver {
   }
 
   Future<void> _uploadPending() async {
+    if (refuseTooLong(context, [_pendingCaptionCtrl])) return;
     final f = _pending;
     if (f == null) return;
     setState(() => _uploading = true);
@@ -420,7 +422,8 @@ class _RunPhotosState extends State<RunPhotos> with WidgetsBindingObserver {
                     children: [
                       TextField(
                         controller: _pendingCaptionCtrl,
-                        maxLength: 280,
+                        buildCounter: charLimitCounter(
+                            _pendingCaptionCtrl, 280),
                         enabled: !_uploading,
                         decoration: InputDecoration(
                           labelText: l10n.photoCaptionLabel,

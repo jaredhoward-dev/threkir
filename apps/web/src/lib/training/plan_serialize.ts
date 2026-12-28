@@ -24,6 +24,7 @@
  * (decisions § 2053) — keep `parsePlanMarkdown` / `parsePlanJson` in lockstep.
  */
 
+import { clampChars, withinChars } from '../util/char_limit.ts';
 import { GOAL_DISTANCES_M, planPhaseFor } from './training';
 import type { GeneratedPlan, GoalEvent, WorkoutKind } from './training';
 import { RACE_GOAL_MAX_HOURS, RACE_PRIORITIES, type RacePriority } from './plan_races';
@@ -306,11 +307,11 @@ function headerColumns(cells: string[]): Map<Column, number> | null {
 function parseRaceName(cell: string): string | null {
 	const t = cell.trim();
 	if (!t) return null;
-	if (t.length > RACE_NAME_MAX) {
+	if (!withinChars(t, RACE_NAME_MAX)) {
 		throw new PlanParseError(
 			'raceNameTooLong',
-			{ name: `${t.slice(0, 40)}…`, max: String(RACE_NAME_MAX) },
-			`Race name "${t.slice(0, 40)}…" is longer than ${RACE_NAME_MAX} characters.`,
+			{ name: `${clampChars(t, 40)}…`, max: String(RACE_NAME_MAX) },
+			`Race name "${clampChars(t, 40)}…" is longer than ${RACE_NAME_MAX} characters.`,
 		);
 	}
 	return t;

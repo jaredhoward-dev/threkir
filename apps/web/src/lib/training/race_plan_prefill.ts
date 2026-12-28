@@ -21,11 +21,12 @@
  * units amended by § 2292).
  */
 
+import { clampChars, withinChars } from '../util/char_limit.ts';
 import type { MessageKey } from '../i18n/messages';
 import { racePlanPreset } from './race_plan_preset';
 import { seasonRecoveryDays } from './season_plan';
 
-/// The AI plan box's own maxlength, which `/plans/new` also clamps `describe` to.
+/// The AI plan box's own limit, which `/plans/new` also clamps `describe` to.
 export const RACE_PLAN_DESCRIBE_MAX = 600;
 /// A listing name longer than this is cut, so the race always fits the cap.
 export const RACE_PLAN_DESCRIBE_NAME_MAX = 120;
@@ -213,7 +214,7 @@ export function racePlanDescribe(
 	const unit: RacePlanUnit = input.unit === 'mi' ? 'mi' : 'km';
 	const decimal = decimalMark(input.locale);
 	const climb = (m: number) => (unit === 'mi' ? `${Math.round(m * FEET_PER_METRE)} ft` : `${Math.round(m)} m`);
-	const name = collapse(input.race.name).slice(0, RACE_PLAN_DESCRIBE_NAME_MAX).trim();
+	const name = clampChars(collapse(input.race.name), RACE_PLAN_DESCRIBE_NAME_MAX).trim();
 	const sentences: string[] = [t('racePlan.describeRace', { name, date: input.race.raceDateIso })];
 	if (positive(input.race.distanceM)) {
 		sentences.push(t('racePlan.describeDistance', { distance: distanceText(input.race.distanceM, unit, decimal) }));
@@ -234,15 +235,15 @@ export function racePlanDescribe(
 		const parts: string[] = [];
 		if (positive(c.ascentM)) parts.push(t('racePlan.describeAscent', { climb: climb(c.ascentM) }));
 		if (positive(c.descentM)) parts.push(t('racePlan.describeDescent', { climb: climb(c.descentM) }));
-		const surface = c.surface ? collapse(c.surface).slice(0, RACE_PLAN_SURFACE_MAX).trim() : '';
+		const surface = c.surface ? clampChars(collapse(c.surface), RACE_PLAN_SURFACE_MAX).trim() : '';
 		if (surface) parts.push(t('racePlan.describeSurface', { surface }));
 		if (parts.length > 0) {
 			sentences.push(t('racePlan.describeCourse', { parts: parts.join(t('racePlan.describeListSeparator')) }));
 		}
 	}
-	let out = sentences[0].slice(0, maxChars);
+	let out = clampChars(sentences[0], maxChars);
 	for (const s of sentences.slice(1)) {
-		if (out.length + 1 + s.length > maxChars) break;
+		if (!withinChars(`${out} ${s}`, maxChars)) break;
 		out = `${out} ${s}`;
 	}
 	return out;

@@ -66,6 +66,8 @@ test('an item with no usable name is dropped', () => {
 test('names lose control and bidi characters, collapse whitespace and are capped', () => {
 	assert.equal(cleanItemName('Rice\n\twith ‮evil‬ beans'), 'Rice with evil beans');
 	assert.equal(cleanItemName('x'.repeat(500))?.length, MAX_ITEM_NAME_CHARS);
+	const bowl = String.fromCodePoint(0x1f35c);
+	assert.equal(cleanItemName(bowl.repeat(500)), bowl.repeat(MAX_ITEM_NAME_CHARS));
 });
 
 test('at most eight items are kept', () => {

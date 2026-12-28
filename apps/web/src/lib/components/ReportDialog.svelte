@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { charLimit, refuseTooLong } from '#lib/util/char_limit.svelte.ts';
 	import Modal from './Modal.svelte';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import {
@@ -93,6 +94,7 @@
 	}
 
 	async function handleSubmit() {
+		if (refuseTooLong([notes, 600])) return;
 		if (busy) return;
 		busy = true;
 		error = null;
@@ -142,7 +144,7 @@
 		<textarea
 			bind:value={notes}
 			rows="3"
-			maxlength="600"
+			{@attach charLimit(600, () => notes)}
 			placeholder={m('reportDialog.notesPlaceholder')}
 		></textarea>
 	</label>

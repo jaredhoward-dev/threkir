@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { charLimit } from '#lib/util/char_limit.svelte.ts';
 	import {
 		createChallenge,
 		updateChallenge,
@@ -301,7 +302,7 @@
 			<input
 				type="text"
 				bind:value={title}
-				maxlength="120"
+				{@attach charLimit(120, () => title)}
 				required
 				aria-describedby="challenge-title-hint"
 			/>
@@ -311,7 +312,7 @@
 
 	<label>
 		{m('challenges.descriptionLabel')}
-		<textarea bind:value={description} rows="2" maxlength="2000"></textarea>
+		<textarea bind:value={description} rows="2" {@attach charLimit(2000, () => description)}></textarea>
 	</label>
 
 	<div class="row-2">

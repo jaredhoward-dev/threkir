@@ -11,6 +11,7 @@ import '../offline_sync_store.dart' show AccountMark;
 import '../preferences.dart';
 import '../typed_decimal.dart';
 import '../undo_queue.dart';
+import 'char_limit_counter.dart';
 import 'error_state.dart';
 import 'full_screen_form.dart';
 import 'top_banner.dart';
@@ -240,6 +241,7 @@ class _GearFormSheetState extends State<_GearFormSheet> {
   }
 
   Future<void> _addWearLog() async {
+    if (refuseTooLong(context, [_wearNote])) return;
     final api = widget.api;
     final gearId = _gearId;
     final note = _wearNote.text.trim();
@@ -343,6 +345,7 @@ class _GearFormSheetState extends State<_GearFormSheet> {
   }
 
   Future<void> _save() async {
+    if (refuseTooLong(context, [_name, _brand, _model, _notes])) return;
     final name = _name.text.trim();
     if (name.isEmpty) return;
     setState(() => _saving = true);
@@ -419,7 +422,7 @@ class _GearFormSheetState extends State<_GearFormSheet> {
                   labelText: l10n.gearFormNameLabel,
                   hintText: l10n.gearFormNameHint,
                 ),
-                maxLength: 80,
+                buildCounter: charLimitCounter(_name, 80),
               ),
               Row(
                 children: [
@@ -428,7 +431,7 @@ class _GearFormSheetState extends State<_GearFormSheet> {
                       controller: _brand,
                       decoration:
                           InputDecoration(labelText: l10n.gearFormBrandLabel),
-                      maxLength: 60,
+                      buildCounter: charLimitCounter(_brand, 60),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -437,7 +440,7 @@ class _GearFormSheetState extends State<_GearFormSheet> {
                       controller: _model,
                       decoration:
                           InputDecoration(labelText: l10n.gearFormModelLabel),
-                      maxLength: 60,
+                      buildCounter: charLimitCounter(_model, 60),
                     ),
                   ),
                 ],
@@ -472,7 +475,7 @@ class _GearFormSheetState extends State<_GearFormSheet> {
               TextField(
                 controller: _notes,
                 decoration: InputDecoration(labelText: l10n.gearFormNotesLabel),
-                maxLength: 500,
+                buildCounter: charLimitCounter(_notes, 500),
                 maxLines: 3,
               ),
             ]),
@@ -496,7 +499,7 @@ class _GearFormSheetState extends State<_GearFormSheet> {
                     labelText: l10n.gearWearLogAddNote,
                     hintText: l10n.gearWearLogNoteHint,
                   ),
-                  maxLength: 500,
+                  buildCounter: charLimitCounter(_wearNote, 500),
                   maxLines: 2,
                 ),
                 DropdownButtonFormField<String?>(

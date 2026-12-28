@@ -3,7 +3,6 @@ import 'package:core_models/core_models.dart';
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart' show ListCard;
-import 'package:flutter/services.dart' show LengthLimitingTextInputFormatter;
 
 import '../auth_error.dart' show friendlyError;
 import '../l10n/date_format.dart';
@@ -12,6 +11,7 @@ import '../l10n/locale_support.dart';
 import '../plan_change.dart';
 import '../training.dart' show fmtKm, toIsoDate, workoutKindFromDb;
 import '../training_labels.dart';
+import 'char_limit_counter.dart';
 import 'confirm_destructive.dart';
 import 'top_banner.dart';
 
@@ -265,6 +265,7 @@ class _PlanChangeRequestCardState extends State<PlanChangeRequestCard> {
   String _today() => toIsoDate(widget.now());
 
   void _approve(AppLocalizations l10n) {
+    if (refuseTooLong(context, [_note])) return;
     final partial = _excluded.isNotEmpty;
     _run(
       () => widget.api.decidePlanChange(
@@ -290,6 +291,7 @@ class _PlanChangeRequestCardState extends State<PlanChangeRequestCard> {
   }
 
   void _decline(AppLocalizations l10n) {
+    if (refuseTooLong(context, [_note])) return;
     _run(
       () => widget.api.decidePlanChange(
         requestId: widget.request.id,
@@ -438,7 +440,7 @@ class _PlanChangeRequestCardState extends State<PlanChangeRequestCard> {
               enabled: !_busy,
               minLines: 1,
               maxLines: 3,
-              inputFormatters: [LengthLimitingTextInputFormatter(500)],
+              buildCounter: charLimitCounter(_note, 500, onlyOver: true),
               decoration: InputDecoration(
                 labelText: l10n.planChangeNoteLabel,
                 hintText: l10n.planChangeNotePlaceholder,

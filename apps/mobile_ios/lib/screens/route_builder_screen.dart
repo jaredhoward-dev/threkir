@@ -57,6 +57,7 @@ import '../social_service.dart';
 import '../run_stats.dart' show haversineMetres;
 import '../typed_decimal.dart';
 import '../widgets/app_bar_actions.dart';
+import '../widgets/char_limit_counter.dart';
 import '../widgets/confirm_destructive.dart';
 import '../widgets/confirm_discard.dart';
 import '../widgets/error_state.dart';
@@ -2408,6 +2409,7 @@ class _GenerateLoopDialogState extends State<_GenerateLoopDialog> {
   }
 
   void _allowStreet() {
+    if (refuseTooLong(context, [_streetCtl])) return;
     setState(() => _allowed = addAllowedStreet(_allowed, _streetCtl.text));
     _streetCtl.clear();
   }
@@ -2425,6 +2427,7 @@ class _GenerateLoopDialogState extends State<_GenerateLoopDialog> {
       Navigator.pop(context);
       return;
     }
+    if (refuseTooLong(context, [_streetCtl])) return;
     Navigator.pop(context, (
       metres: v * _unitMetres,
       preference: _preference,
@@ -2523,6 +2526,9 @@ class _GenerateLoopDialogState extends State<_GenerateLoopDialog> {
                 controller: _streetCtl,
                 textCapitalization: TextCapitalization.words,
                 textInputAction: TextInputAction.done,
+                buildCounter: charLimitCounter(
+                    _streetCtl, kMaxAllowedStreetChars,
+                    onlyOver: true),
                 decoration: InputDecoration(
                   labelText: l10n.routeBuilderAllowStreetField,
                   suffixIcon: IconButton(

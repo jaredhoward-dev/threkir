@@ -19,6 +19,7 @@ import '../recurrence.dart'
     show instantForWallInZoneOrLocal, wallTimeInZoneOrLocal;
 import '../social_service.dart';
 import '../typed_decimal.dart';
+import 'char_limit_counter.dart';
 import 'event_park_course_picker.dart';
 import 'error_state.dart';
 import 'full_screen_form.dart';
@@ -344,6 +345,10 @@ class _EventFormState extends State<_EventForm> {
   }
 
   Future<void> _submit() async {
+    if (refuseTooLong(
+        context, [_discipline, _title, _description, _meetLabel])) {
+      return;
+    }
     if (_busy) return;
     final l10n = AppLocalizations.of(context);
     final title = _title.text.trim();
@@ -621,7 +626,7 @@ class _EventFormState extends State<_EventForm> {
               if (_category == 'class') ...[
                 TextField(
                   controller: _discipline,
-                  maxLength: 60,
+                  buildCounter: charLimitCounter(_discipline, 60),
                   decoration: InputDecoration(
                     labelText: l10n.eventEditorDiscipline,
                     hintText: l10n.eventEditorDisciplinePlaceholder,
@@ -665,7 +670,7 @@ class _EventFormState extends State<_EventForm> {
               TextField(
                 controller: _title,
                 autofocus: true,
-                maxLength: 120,
+                buildCounter: charLimitCounter(_title, 120),
                 decoration: InputDecoration(
                   labelText: l10n.eventFormTitleLabel,
                   errorText: _titleError,
@@ -688,14 +693,15 @@ class _EventFormState extends State<_EventForm> {
               TextField(
                 controller: _description,
                 maxLines: 3,
-                maxLength: columnLength('events.description'),
+                buildCounter: charLimitCounter(
+                    _description, columnLength('events.description')),
                 decoration: InputDecoration(
                   labelText: l10n.eventFormDescriptionLabel,
                 ),
               ),
               TextField(
                 controller: _meetLabel,
-                maxLength: 120,
+                buildCounter: charLimitCounter(_meetLabel, 120),
                 decoration: InputDecoration(
                   labelText: l10n.eventFormMeetLabel,
                   hintText: l10n.eventFormMeetHint,

@@ -2,6 +2,7 @@
 	// Site-admin review of club verification requests (issue #1190 § 2,
 	// decisions § 2398). Every RPC hard-denies a non-admin at the database;
 	// AdminGate only picks the page chrome.
+	import { charLimit } from '#lib/util/char_limit.svelte.ts';
 	import { tick } from 'svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
@@ -317,7 +318,7 @@
 		<label for="club-verification-action-text">
 			{action?.kind === 'approve' ? t('admin.clubVerification.noteLabel') : t('admin.clubVerification.reasonLabel')}
 		</label>
-		<textarea id="club-verification-action-text" rows="3" maxlength="500" bind:value={text} data-testid="club-verification-action-text"></textarea>
+		<textarea id="club-verification-action-text" rows="3" {@attach charLimit(500, () => text)} bind:value={text} data-testid="club-verification-action-text"></textarea>
 		{#if actionError}
 			<p class="error" role="alert">{actionError}</p>
 		{/if}
