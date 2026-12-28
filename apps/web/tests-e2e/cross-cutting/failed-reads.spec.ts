@@ -204,6 +204,39 @@ test.describe('failed reads are told, not drawn as empty', () => {
 		});
 	}
 
+	test('a club event shows no count and says so when the going counts could not be read', async ({ page, mockRoute }) => {
+		const { title } = await addEvent('run');
+		let fail = true;
+		// The count is a POST, which failUntilReleased lets through.
+		await mockRoute(page, '**/rest/v1/rpc/event_next_instance_going_counts*', (route) =>
+			fail ? route.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"simulated"}' }) : route.fallback()
+		);
+		await page.goto('/clubs/richmond-run-club');
+		await page.getByRole('tab', { name: /^Events/ }).click();
+		const row = page.locator('.event-row', { hasText: title });
+		await expect(row).toBeVisible({ timeout: 10_000 });
+		const unread = page.getByTestId('club-going-unread');
+		await expect(unread).toBeVisible();
+		await expect(row.getByText(/\d going/)).toHaveCount(0);
+
+		fail = false;
+		await unread.getByRole('button', { name: 'Retry' }).click();
+		await expect(row.getByText('0 going')).toBeVisible({ timeout: 10_000 });
+		await expect(unread).toHaveCount(0);
+	});
+
+	test('an unread invite link offers no new one', async ({ page, mockRoute }) => {
+		const release = await failUntilReleased(mockRoute, page, 'rpc/get_club_invite_token');
+		await page.goto('/clubs/richmond-run-club');
+		const card = page.getByTestId('club-invite-card');
+		await expect(card.getByTestId('club-invite-error')).toBeVisible({ timeout: 15_000 });
+		await expect(card.getByRole('button', { name: 'Generate invite link' })).toHaveCount(0);
+
+		release();
+		await card.getByRole('button', { name: 'Retry' }).click();
+		await expect(card.getByTestId('club-invite-error')).toHaveCount(0, { timeout: 10_000 });
+	});
+
 	test('payouts does not offer setup when the account could not be read', async ({ page, mockRoute }) => {
 		const release = await failUntilReleased(mockRoute, page, 'instructor_payout_accounts');
 		await page.goto('/settings/payouts');

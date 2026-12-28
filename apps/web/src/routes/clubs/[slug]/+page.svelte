@@ -27,6 +27,7 @@
 	import type { RealtimeChannel } from '@supabase/supabase-js';
 	import {
 		fetchClubBySlug,
+		fetchClubInviteToken,
 		fetchClubSlugById,
 		fetchHostRunEventId,
 		fetchUpcomingEvents,
@@ -147,6 +148,10 @@
 	let sectionRetrying = $state(false);
 	let feedError = $state<string | null>(null);
 	let eventsError = $state<string | null>(null);
+	/// The rows are here, but not how many are going or whether the viewer is.
+	const goingUnread = $derived(
+		[...upcoming, ...past].some((e) => e.attendee_count === null || !e.viewer_rsvp_known),
+	);
 	let membersError = $state<string | null>(null);
 	let transferableRoutes = $state<RouteListItem[]>([]);
 	let showTransferModal = $state(false);
@@ -919,6 +924,20 @@
 		return writeInviteToken();
 	}
 
+	async function readInviteToken() {
+		if (!club || inviteBusy) return;
+		const { id } = club;
+		inviteBusy = true;
+		try {
+			const token = await fetchClubInviteToken(id);
+			if (club?.id === id) club = { ...club, invite_token: token };
+		} catch (e) {
+			console.warn('clubs/[slug]: invite token read failed', e);
+		} finally {
+			inviteBusy = false;
+		}
+	}
+
 	async function writeInviteToken() {
 		if (!club || inviteBusy) return;
 		inviteBusy = true;
@@ -1313,6 +1332,18 @@
 							{tr('clubHome.rotate')}
 						</button>
 					</div>
+				{:else if club.invite_token === undefined}
+					<div class="invite-row" role="alert" data-testid="club-invite-error">
+						<span>{tr('clubHome.inviteLoadFailed')}</span>
+						<button
+							class="btn-secondary btn-sm"
+							type="button"
+							onclick={handsFocus(readInviteToken, '[data-testid="club-invite-card"] button')}
+							aria-disabled={inviteBusy}
+						>
+							{tr('clubHome.retry')}
+						</button>
+					</div>
 				{:else}
 					<button class="btn-secondary" onclick={handsFocus(regenerateInvite, '.invite-row button')} aria-disabled={inviteBusy}>
 						{tr('clubHome.generateInviteLink')}
@@ -1476,10 +1507,12 @@
 									{tr('eventCourse.page.runs', { course: upcoming[0].park_course.name })}
 								</span>
 							{/if}
-							<span>
-								<span class="material-symbols" aria-hidden="true">group</span>
-								{tr('clubHome.goingCount', { n: upcoming[0].attendee_count })}
-							</span>
+							{#if upcoming[0].attendee_count !== null}
+								<span>
+									<span class="material-symbols" aria-hidden="true">group</span>
+									{tr('clubHome.goingCount', { n: upcoming[0].attendee_count })}
+								</span>
+							{/if}
 						</div>
 					</a>
 				</div>
@@ -1558,15 +1591,18 @@
 							<p class="post-body">{post.body}</p>
 
 							{#if club.viewer_role}
+								{@const replyCount = post.reply_count ?? expandedThreads[post.id]?.length}
 								<div class="post-actions">
 									<button class="link-btn" onclick={() => toggleReplies(post.id)}>
 										<span class="material-symbols" aria-hidden="true">chat_bubble_outline</span>
-										{#if post.reply_count === 0}
+										{#if replyCount === undefined}
+											{tr('clubHome.showReplies')}
+										{:else if replyCount === 0}
 											{tr('clubHome.reply')}
 										{:else if expandedThreads[post.id]}
-											{tr('clubHome.hideReplies', { n: post.reply_count })}
+											{tr('clubHome.hideReplies', { n: replyCount })}
 										{:else}
-											{tr('clubHome.repliesCount', { n: post.reply_count })}
+											{tr('clubHome.repliesCount', { n: replyCount })}
 										{/if}
 									</button>
 								</div>
@@ -1622,6 +1658,17 @@
 		{:else if tab === 'events'}
 			{#if eventsError !== null}
 				{@render sectionFailed(tr('clubHome.eventsLoadFailed'), eventsError, readEvents)}
+			{:else if goingUnread}
+				<div class="invite-row going-unread" role="alert" data-testid="club-going-unread">
+					<span>{tr('clubHome.goingUnread')}</span>
+					<button
+						class="btn-secondary btn-sm"
+						type="button"
+						onclick={handsFocus(() => readEvents(club!.id), ['[data-testid="club-going-unread"] button', '[role="tab"][aria-selected="true"]'])}
+					>
+						{tr('clubHome.retry')}
+					</button>
+				</div>
 			{/if}
 			{#if upcoming.length > 0}
 				<SectionHeader label={tr('clubHome.upcoming')} class="club-events-head" />
@@ -1661,10 +1708,12 @@
 											{fmtKm(evt.distance_m ?? evt.park_course?.distanceM)}
 										</span>
 									{/if}
-									<span>
-										<span class="material-symbols" aria-hidden="true">group</span>
-										{tr('clubHome.goingCount', { n: evt.attendee_count })}
-									</span>
+									{#if evt.attendee_count !== null}
+										<span>
+											<span class="material-symbols" aria-hidden="true">group</span>
+											{tr('clubHome.goingCount', { n: evt.attendee_count })}
+										</span>
+									{/if}
 								</div>
 							</div>
 							{#if evt.viewer_rsvp === 'going'}
@@ -1717,10 +1766,12 @@
 											{tr('eventCourse.page.runs', { course: evt.park_course.name })}
 										</span>
 									{/if}
-									<span>
-										<span class="material-symbols" aria-hidden="true">group</span>
-										{tr('clubHome.attendedCount', { n: evt.attendee_count })}
-									</span>
+									{#if evt.attendee_count !== null}
+										<span>
+											<span class="material-symbols" aria-hidden="true">group</span>
+											{tr('clubHome.attendedCount', { n: evt.attendee_count })}
+										</span>
+									{/if}
 								</div>
 							</div>
 						</a>
@@ -2406,6 +2457,10 @@
 		align-items: center;
 		gap: 0.4rem;
 		flex-wrap: wrap;
+	}
+
+	.going-unread {
+		margin-bottom: var(--space-md);
 	}
 
 	.invite-link {

@@ -114,6 +114,7 @@
 	);
 	// Optional follow-along session plan to attach to a class event (M5).
 	let sessionPlans = $state<SessionPlan[]>([]);
+	let sessionPlansFailed = $state(false);
 	let sessionPlanId = $state<string>('');
 	// Or one of this club's gym routine templates for a strength / HIIT class
 	// (decisions § 1869). A class carries one or the other, never both.
@@ -368,17 +369,23 @@
 		if (!read.error) gymRoutines = read.routines;
 	}
 
+	async function loadSessionPlans() {
+		try {
+			sessionPlans = await fetchSessionPlans();
+			sessionPlansFailed = false;
+		} catch (e) {
+			console.error('fetchSessionPlans failed', e);
+			sessionPlansFailed = true;
+		}
+	}
+
 	onMount(async () => {
 		await loadPickerRoutes();
 		// Pricing + session-plan controls are create-only (edit hides them, each
 		// has its own instance-aware write path on the event page).
 		if (!existing) {
 			await loadPayoutAccount();
-			try {
-				sessionPlans = await fetchSessionPlans();
-			} catch (e) {
-				console.error('fetchSessionPlans failed', e);
-			}
+			await loadSessionPlans();
 			await loadGymRoutines();
 		} else if (isAthleticCategory(existing.category)) {
 			try {
@@ -880,7 +887,18 @@
 					</select>
 				</label>
 				<span class="hint" id="event-session-plan-hint">{m('session.event.planPickerHint')}</span>
-				{#if sessionPlans.length === 0}
+				{#if sessionPlansFailed}
+					<p class="hint" role="alert" data-testid="session-plan-error">
+						{m('session.loadFailed')}
+						<button
+							type="button"
+							class="btn btn-outline btn-sm"
+							onclick={handsFocus(loadSessionPlans, ['[data-testid="session-plan-error"] button', '[data-testid="session-plan-picker"]'])}
+						>
+							{m('eventEditor.routesRetry')}
+						</button>
+					</p>
+				{:else if sessionPlans.length === 0}
 					<span class="hint">{m('session.event.planEmptyHint')}</span>
 				{/if}
 			</div>

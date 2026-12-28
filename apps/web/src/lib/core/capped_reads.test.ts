@@ -31,11 +31,14 @@ const tables: Record<string, Row[]> = {};
 let requests: URL[] = [];
 /// The 0-based request to answer with a 500, or null for none.
 let failAt: number | null = null;
+/// The table or function whose every read is answered with a 500.
+let failTable: string | null = null;
 
 afterEach(() => {
 	for (const name of Object.keys(tables)) delete tables[name];
 	requests = [];
 	failAt = null;
+	failTable = null;
 });
 
 /// `gym_workouts.started_at` reads through the embedded row, as PostgREST does.
@@ -105,7 +108,7 @@ function passesTerm(row: Row, term: string): boolean {
 
 function answer(url: URL): Response {
 	const at = requests.push(url) - 1;
-	if (at === failAt) {
+	if (at === failAt || (failTable !== null && url.pathname.endsWith(`/${failTable}`))) {
 		return Response.json({ message: 'canceling statement due to statement timeout', code: '57014' }, { status: 500 });
 	}
 	const table = url.pathname.split('/').pop() ?? '';
@@ -664,4 +667,42 @@ test('the checkpoint readers: every stamp and every marked DNF past the cap', as
 		failAt = 1;
 		await assert.rejects(read(event_id, instance_start));
 	}
+});
+
+// Second reads whose failure used to pass for an answer (decisions § 3534).
+
+test('fetchSessionPlans: clubs that could not be read are not a runner without club plans', async () => {
+	tables.club_members = [{ id: 'm1', user_id: 'user-1', club_id: 'club-1' }];
+	tables.session_plans = [];
+	failTable = 'club_members';
+	await assert.rejects(data.fetchSessionPlans());
+});
+
+test('fetchEffortsForRunWithError: segments that could not be read are not "no segments"', async () => {
+	tables.segment_efforts = [{ id: 'effort-1', run_id: 'run-1', segment_id: 'segment-1' }];
+	failTable = 'segments';
+	const read = await data.fetchEffortsForRunWithError('run-1');
+	assert.ok(read.error);
+	assert.deepEqual(read.efforts, []);
+});
+
+test('fetchEventResults: names that could not be read are not a board of nameless runners', async () => {
+	tables.event_results_redacted = [{ ...raceResults(1, 0)[0], user_id: 'runner-1', finisher_name: null }];
+	tables.user_profiles = [{ id: 'runner-1', display_name: 'Ada', avatar_url: null }];
+	assert.equal((await data.fetchEventResults(RACE.event_id, RACE.instance_start))[0].display_name, 'Ada');
+	failTable = 'user_profiles';
+	await assert.rejects(data.fetchEventResults(RACE.event_id, RACE.instance_start));
+});
+
+test('fetchPastEvents: a count that could not be read is null, not 0', async () => {
+	tables.events = [
+		{ id: 'event-1', club_id: 'club-1', title: 'Long run', starts_at: new Date(Date.now() - DAY_MS).toISOString() },
+	];
+	assert.equal((await data.fetchPastEvents('club-1'))[0].attendee_count, 0);
+	failTable = 'event_next_instance_going_counts';
+	const [event] = await data.fetchPastEvents('club-1');
+	assert.equal(event.attendee_count, null);
+	assert.equal(event.viewer_rsvp_known, true);
+	failTable = 'event_attendees';
+	assert.equal((await data.fetchPastEvents('club-1'))[0].viewer_rsvp_known, false);
 });

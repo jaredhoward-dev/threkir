@@ -2675,9 +2675,10 @@ export async function searchPublicRoutes(options?: {
 /// known limitation noted in the original comment); past that the
 /// chip row would silently mis-represent the popular-tag tail.
 export async function fetchPopularRouteTags(limit = 20): Promise<string[]> {
-	const { data } = await supabase.rpc('popular_route_tags', {
+	const { data, error } = await supabase.rpc('popular_route_tags', {
 		tag_limit: limit,
 	}, { get: true });
+	if (error) throw dbError(error);
 	if (!Array.isArray(data)) return [];
 	return (data as Array<{ tag: string }>).map((r) => r.tag);
 }
@@ -4431,12 +4432,22 @@ export async function fetchClubBySlug(
 	const [enriched] = enrichedClubs;
 	if (!enriched) return { club: null, error: null };
 	if (enriched.viewer_role === 'owner' || enriched.viewer_role === 'admin') {
-		const { data: token } = await supabase.rpc('get_club_invite_token', {
-			target_club: enriched.id
-		}, { get: true });
-		return { club: { ...enriched, invite_token: (token as string | null) ?? null }, error: null };
+		try {
+			return { club: { ...enriched, invite_token: await fetchClubInviteToken(enriched.id) }, error: null };
+		} catch (e) {
+			// Left off rather than null: null offers to make a first link, and
+			// making one replaces the link already handed out.
+			console.warn('fetchClubBySlug: invite token read failed', e);
+		}
 	}
 	return { club: enriched, error: null };
+}
+
+/// An admin's invite token, null when the club has none.
+export async function fetchClubInviteToken(clubId: string): Promise<string | null> {
+	const { data, error } = await supabase.rpc('get_club_invite_token', { target_club: clubId }, { get: true });
+	if (error) throw dbError(error);
+	return (data as string | null) ?? null;
 }
 
 /// Resolves club ids to display names in one read. RLS already scopes this to
@@ -5275,7 +5286,7 @@ async function enrichEvents(events: (Event & { park_course?: unknown })[]): Prom
 	return events.map((e) => ({
 		...normaliseEvent(e),
 		park_course: parseEventParkCourse(e.park_course),
-		attendee_count: counts.get(e.id) ?? 0,
+		attendee_count: countRes.error ? null : (counts.get(e.id) ?? 0),
 		viewer_rsvp: rsvps.get(e.id) ?? null,
 		viewer_rsvp_known: rsvpRes.error == null,
 		next_instance_start: liveMap.get(e.id) ?? null,
@@ -6335,9 +6346,11 @@ export async function fetchEventResults(
 	const userIds = rows.map((r) => r.user_id).filter((id): id is string => id !== null);
 	const byId = new Map<string, { display_name: string | null; avatar_url: string | null }>();
 	if (userIds.length > 0) {
-		const { data: profiles } = await queryChunked(userIds, (part) =>
+		const { data: profiles, error } = await queryChunked(userIds, (part) =>
 			supabase.from('user_profiles').select('id, display_name, avatar_url').in('id', part)
 		);
+		// The names go out in the exported file and on finisher certificates.
+		if (error) throw dbError(error);
 		for (const p of profiles ?? [])
 			byId.set(p.id, { display_name: p.display_name, avatar_url: p.avatar_url });
 	}
@@ -6687,9 +6700,11 @@ export async function fetchPendingEventResultClaims(
 	const rows = data ?? [];
 	if (rows.length === 0) return [];
 	const claimantIds = [...new Set(rows.map((r) => r.claimant_id))];
-	const { data: profiles } = await queryChunked(claimantIds, (part) =>
+	const { data: profiles, error: profilesError } = await queryChunked(claimantIds, (part) =>
 		supabase.from('user_profiles').select('id, display_name').in('id', part)
 	);
+	// The organiser approves a claim on who is making it.
+	if (profilesError) throw dbError(profilesError);
 	const byId = new Map<string, string | null>();
 	for (const p of profiles ?? []) byId.set(p.id, p.display_name);
 	return rows.map((r) => ({
@@ -7358,7 +7373,7 @@ async function enrichPosts(posts: ClubPost[]): Promise<ClubPostWithAuthor[]> {
 						.in('parent_post_id', part)
 						.limit(5000)
 				)
-			: Promise.resolve({ data: [] as { parent_post_id: string }[] })
+			: Promise.resolve({ data: [] as { parent_post_id: string }[], error: null })
 	]);
 
 	const byId = new Map<string, { display_name: string | null; avatar_url: string | null }>();
@@ -7373,7 +7388,7 @@ async function enrichPosts(posts: ClubPost[]): Promise<ClubPostWithAuthor[]> {
 		...post,
 		author_display_name: byId.get(post.author_id)?.display_name ?? null,
 		author_avatar_url: byId.get(post.author_id)?.avatar_url ?? null,
-		reply_count: replyCounts.get(post.id) ?? 0
+		reply_count: repliesRes.error ? null : (replyCounts.get(post.id) ?? 0)
 	}));
 }
 
@@ -9377,8 +9392,10 @@ async function hydratePeopleSuggestions(
 						.eq('follower_id', viewerId)
 						.in('followee_id', part)
 				)
-			: Promise.resolve({ data: [] as { followee_id: string }[] } as { data: { followee_id: string }[] }),
+			: Promise.resolve({ data: [] as { followee_id: string }[], error: null }),
 	]);
+	const failed = profilesRes.error ?? countsRes.error ?? followsRes.error;
+	if (failed) throw dbError(failed);
 	const counts = new Map<string, number>();
 	for (const row of (countsRes.data ?? []) as {
 		user_id: string;
@@ -12326,9 +12343,12 @@ export async function fetchEffortsForRunWithError(
 	if (!efforts || efforts.length === 0) return { efforts: [], error: null };
 
 	const segmentIds = Array.from(new Set(efforts.map((e) => e.segment_id)));
-	const { data: segments } = await queryChunked(segmentIds, (part) =>
+	const { data: segments, error: segmentsError } = await queryChunked(segmentIds, (part) =>
 		supabase.from(TABLES.segments).select('*').in('id', part)
 	);
+	// An effort without its segment is left out below, so a failed read would
+	// say the run has no segments.
+	if (segmentsError) return { efforts: [], error: dbError(segmentsError) };
 	const bySeg = new Map<string, Segment>();
 	for (const s of segments ?? []) bySeg.set(s.id, s as Segment);
 
@@ -17027,10 +17047,11 @@ export async function fetchSessionPlans(): Promise<SessionPlan[]> {
 	// (author_id, updated_at) and (club_id, updated_at) indexes serve it
 	// (BitmapOr), and also matches the documented intent — a stranger's
 	// public plan should not appear in "my session plans".
-	const { data: memberships } = await supabase
+	const { data: memberships, error: membershipsError } = await supabase
 		.from(TABLES.club_members)
 		.select('club_id')
 		.eq('user_id', userId);
+	if (membershipsError) throw dbError(membershipsError);
 	const clubIds = (memberships ?? []).map((m: { club_id: string }) => m.club_id);
 
 	let query = supabase.from('session_plans').select('*, is_official');

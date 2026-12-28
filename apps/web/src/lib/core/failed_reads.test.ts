@@ -68,6 +68,9 @@ const THROWING = [
 	'fetchClubSlugById',
 	'fetchMyEventCourse',
 	'fetchRunAllTimeStats',
+	'fetchPopularRouteTags',
+	'fetchClubInviteToken',
+	'fetchSessionPlans',
 ];
 
 for (const name of THROWING) {
@@ -667,4 +670,106 @@ test('after a link, run detail reads whether the run was scored before the times
 	assert.match(chips, /if \(claiming !== null \|\| linkCheck !== 'settled'\) return;/);
 	const page = read('routes/runs/[id]/+page.svelte');
 	assert.match(fnOf(page, 'linkRoute'), /await linkRunToRoute\([\s\S]*courseLinked = \{ runId: run\.id \};/);
+});
+
+// Reads whose failure costs a name, a picture or a sort order, never an answer
+// (decisions § 3534). Keyed by function and the variable holding the read.
+const ERROR_NOT_READ: Record<string, string> = {
+	'fetchPublicRunAttribution: profile': 'an unnamed owner; the right to see the run came from the read above',
+	'clubLacksPoint: data': 'a no, so the save goes ahead without a map lookup',
+	'fetchNextRsvpedEvent: exceptionRows': 'the card only opens the event page, which reads again',
+	'fetchPublicPlanLibrary: profiles': 'plans without an author name',
+	'fetchPublicGymRoutineLibrary: profiles': 'routines without an author name',
+	'fetchFollowingFeed: profiles': 'runs by "Runner"',
+	'fetchFollowingLifts: profiles': 'lifts by "Runner"',
+	'fetchRunCommentsWithError: profiles': 'comments by "Runner"',
+	'enrichPosts: profilesRes': 'posts by "Runner"',
+	'fetchProfilesByIds: p': 'members listed without a name',
+	'fetchEventPhotos: profiles': 'photos by "Runner"',
+	'addRunPhoto: posData': 'the photo sorts first, where the phone puts every photo; it is not lost',
+	'addRunPhoto: signed': 'the photo is saved; its picture is signed again on the next read',
+	'addRoutePhoto: posData': 'as addRunPhoto',
+	'addRoutePhoto: signed': 'as addRunPhoto',
+	'addClubPhoto: posData': 'as addRunPhoto',
+	'addClubPhoto: signed': 'as addRunPhoto',
+	'fetchDmThreads: profiles': 'conversations with "Runner"',
+	'searchDms: profiles': 'hits from "Runner"',
+	'searchDms: groups': 'hits in "Group"',
+	'fetchGroupInvites: profiles': 'an invite from "Runner"',
+	'fetchGroupProfiles: data': 'members and senders without a name',
+	'fetchBadgeForShare: profile': 'a badge without its owner name',
+	'fetchNotificationsWithError: profiles': 'a notice from "Someone"',
+	'fetchNotificationsWithError: runs': 'a notice without the distance',
+	'fetchNotificationsWithError: publicRuns': 'a notice without the distance',
+	'fetchNotificationsWithError: comments': 'a notice without the excerpt',
+	'fetchNotificationsWithError: events': 'a notice without the event name',
+	'fetchNotificationsWithError: clubs': 'a notice without the club name',
+	'fetchNotificationsWithError: parkCourses': 'a notice without the course name',
+	'fetchLatestRacePings: page': 'handed to walkKeyset, which reads the error',
+};
+
+/// Every read in [code] whose `data` or `count` is taken and whose `error` is not.
+function errorsNotRead(code: string): string[] {
+	const found: string[] = [];
+	for (const fn of code.split(/\n(?=(?:export )?(?:async )?function )/)) {
+		const name = /^(?:export )?(?:async )?function (\w+)/.exec(fn)?.[1];
+		if (!name) continue;
+		for (const [, fields] of fn.matchAll(/(?:(?:const|let) |\()\{([^{}]*)\}(?= = await|\) =>)/g)) {
+			const taken = /\b(?:data|count)\b(?:\s*:\s*(\w+))?/.exec(fields);
+			if (taken && !/\berror\b/.test(fields)) found.push(`${name}: ${taken[1] ?? taken[0]}`);
+		}
+		for (const read of new Set([...fn.matchAll(/\b(\w+)\??\.(?:data|count)\b/g)].map((x) => x[1]))) {
+			if (!new RegExp(`\\b${read}\\??\\.error\\b`).test(fn)) found.push(`${name}: ${read}`);
+		}
+	}
+	return found;
+}
+
+test('the scan sees each way of dropping an error, and none that reads it', () => {
+	const drops = (line: string) => errorsNotRead(`\nexport async function f() {\n${line}\n}`);
+	assert.deepEqual(drops("const { data } = await supabase.from('a').select();"), ['f: data']);
+	assert.deepEqual(drops("const { data: rows } = await supabase\n.from('a');"), ['f: rows']);
+	assert.deepEqual(drops("const { count } = await supabase.from('a').select();"), ['f: count']);
+	assert.deepEqual(drops('const [res] = await Promise.all([q]); use(res.data ?? []);'), ['f: res']);
+	assert.deepEqual(drops('q.then(({ data }) => use(data));'), ['f: data']);
+	assert.deepEqual(drops('const { data, error } = await q; const { data: b, error: bErr } = await r;'), []);
+	assert.deepEqual(drops('const res = await q; if (res.error) throw res.error; use(res.data);'), []);
+});
+
+test('a read in data.ts that drops its error is listed with what that costs', () => {
+	assert.deepEqual(
+		errorsNotRead(source).sort(),
+		Object.keys(ERROR_NOT_READ).sort(),
+		'read the error (throw it, or hand it back), or list the read here with why a failure misleads nobody',
+	);
+});
+
+test('a second read that failed is not an answer of none', () => {
+	assert.match(source, /attendee_count: countRes\.error \? null : /);
+	assert.match(source, /reply_count: repliesRes\.error \? null : /);
+	assert.match(source, /const failed = profilesRes\.error \?\? countsRes\.error \?\? followsRes\.error;\s*if \(failed\) throw/);
+	assert.match(body('fetchEffortsForRunWithError'), /if \(segmentsError\) return \{ efforts: \[\], error: dbError\(segmentsError\) \};/);
+	assert.match(body('fetchPendingEventResultClaims'), /if \(profilesError\) throw dbError\(profilesError\);/);
+	assert.match(body('fetchSessionPlans'), /if \(membershipsError\) throw dbError\(membershipsError\);/);
+});
+
+test('a club page says what it could not read about its events, replies and invite link', () => {
+	const page = read('routes/clubs/[slug]/+page.svelte');
+	assert.equal(page.split('.attendee_count !== null}').length - 1, 3, 'each count is drawn only when known');
+	assert.match(page, /\{:else if goingUnread\}[\s\S]{0,300}readEvents\(club!\.id\)/);
+	before(page, '{#if replyCount === undefined}', "{tr('clubHome.reply')}\n\t\t\t\t\t\t\t\t\t\t{:else if");
+	// "Generate" over an unread link would replace the one already handed out.
+	before(page, '{:else if club.invite_token === undefined}', "tr('clubHome.generateInviteLink')");
+});
+
+test('Progress says the age grades are missing because the profile was not read', () => {
+	const page = read('routes/dashboard/DashboardView.svelte');
+	assert.match(page, /cardFailed\.profile && viewerProfile === null && visiblePrs\.some\(/);
+	assert.match(page, /\{#if ageGradesUnread\}\s*\{@render readFailed\(m\('dash\.ageGradesLoadFailed'\), retryBody,/);
+});
+
+test('the new-event form does not say "no session plans" when they could not be read', () => {
+	const form = read('lib/components/EventEditor.svelte');
+	before(form, '{#if sessionPlansFailed}', "m('session.event.planEmptyHint')");
+	assert.match(form, /handsFocus\(loadSessionPlans,/);
 });
