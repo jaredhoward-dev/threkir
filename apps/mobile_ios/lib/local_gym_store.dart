@@ -912,10 +912,16 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
     if (!from.mark.mayWrite) {
       final owner = from.mark.owner;
       if (owner == null) return;
-      final now = DateTime.now().toUtc();
-      // The account's clock may be ahead of this phone's.
-      final seen = left.lastModifiedAt;
-      await GymDiscardsOwed.add(owner, id, seen.isAfter(now) ? seen : now);
+      // The version thrown away, by the account's own clock. Not the time of the
+      // press: sets logged on another device before it were never seen here.
+      final seen = parseServerTimestamp(left.base != null
+          ? left.base!.version
+          : left.syncState == SyncState.synced
+              ? left.row['last_modified_at']
+              : null);
+      // A first save with no answer yet: nothing says what the account has.
+      if (seen == null) return;
+      await GymDiscardsOwed.add(owner, id, seen);
       return;
     }
     await changeRow(
@@ -993,6 +999,21 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
       }
     }
     return waiting;
+  }
+
+  /// Whether the account's copy [held] is later than the version [asOf] a
+  /// remembered discard was of. Not for a delete the runner has since made of a
+  /// later version themselves, which is what [deleting] then is.
+  static bool _carriedOn(
+    DateTime? asOf,
+    Map<String, dynamic> deleting,
+    GymWorkoutCopy held,
+  ) {
+    if (asOf == null) return false;
+    final of = parseServerTimestamp(deleting['last_modified_at']);
+    if (of != null && of.isAfter(asOf)) return false;
+    final at = parseServerTimestamp(held.version);
+    return at == null || at.isAfter(asOf);
   }
 
   /// The runner has read what [StoredGymWorkout.notice] says.
@@ -1752,14 +1773,21 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
   }
 
   /// Discarding a session that was finished on another device leaves the
-  /// finished workout: what the runner threw away was the unfinished copy.
+  /// finished workout: what the runner threw away was the unfinished copy. So
+  /// does one remembered over a sign-out ([carryOutDiscards]) and carried on
+  /// elsewhere before this reached the account.
   @override
   Future<void> pushDelete(ApiClient api, StoredGymWorkout stored) async {
     final owner = OfflineSyncStore.currentUserIdProvider?.call();
     if (isOpenGymSession(stored.row['metadata'])) {
       final held =
           (await api.saveGymWorkoutEdit(stored.id, seen: null)).copy;
-      if (held != null && !isOpenGymSession(held.row['metadata'])) {
+      final asOf = owner == null
+          ? null
+          : (await GymDiscardsOwed.load(owner))[stored.id];
+      if (held != null &&
+          (!isOpenGymSession(held.row['metadata']) ||
+              _carriedOn(asOf, stored.row, held))) {
         await changeRow(
           stored.id,
           (existing) => identical(existing, stored)

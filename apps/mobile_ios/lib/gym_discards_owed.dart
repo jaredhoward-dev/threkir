@@ -14,8 +14,8 @@ class GymDiscardsOwed {
 
   static String keyFor(String userId) => '$keyPrefix$userId';
 
-  /// The sessions [userId] discarded, each with the latest the account's copy
-  /// may have been written for the discard to have been of that one.
+  /// The sessions [userId] discarded, each with the version of the account's
+  /// copy that was thrown away: a later one is not what the runner saw.
   static Future<Map<String, DateTime>> load(String userId) async {
     try {
       return _read(await SharedPreferences.getInstance(), userId);

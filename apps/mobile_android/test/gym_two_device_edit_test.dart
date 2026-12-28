@@ -704,6 +704,52 @@ void main() {
       });
     }
 
+    test('one carried on elsewhere before the discard was pressed stays',
+        () async {
+      account.put('w', [_s('Squat', 5, 100)], row: {'metadata': _open});
+      await refresh();
+      openIt();
+      signedIn = null;
+      await phone.clear();
+      account.put('w', [_s('Squat', 5, 100), _s('Row', 8, 50)]);
+      await phone.discardSession('w', from: from);
+      signedIn = 'a';
+      expect(await phone.carryOutDiscards(account), isFalse);
+      expect(await remembered(), isFalse);
+      await refresh();
+      await phone.syncWithServer(account);
+      expect(account.deleted, isEmpty);
+      settledOn(['Squat 5x100.0', 'Row 8x50.0']);
+    });
+
+    test('one carried on elsewhere while the delete waits to be sent stays',
+        () async {
+      await discardedUnder(null);
+      signedIn = 'a';
+      expect(await phone.carryOutDiscards(account), isTrue);
+      account.offline = true;
+      await phone.syncWithServer(account);
+      account.offline = false;
+      account.put('w', [_s('Squat', 5, 100), _s('Row', 8, 50)]);
+      expect(await phone.carryOutDiscards(account), isTrue);
+      await phone.syncWithServer(account);
+      expect(account.deleted, isEmpty);
+      expect(await remembered(), isFalse);
+      settledOn(['Squat 5x100.0', 'Row 8x50.0']);
+    });
+
+    test('a later version the runner deletes themselves goes, whatever is '
+        'remembered', () async {
+      await discardedUnder(null);
+      account.put('w', [_s('Squat', 5, 100), _s('Row', 8, 50)]);
+      signedIn = 'a';
+      await refresh();
+      await phone.deleteLocal('w');
+      await phone.syncWithServer(account);
+      expect(account.deleted, ['w']);
+      expect(await remembered(), isFalse);
+    });
+
     test('one carried on here before the discard was sent stays', () async {
       await discardedUnder(null);
       signedIn = 'a';
