@@ -518,6 +518,86 @@ test.describe('/live/event/[id]/[instance] — no realtime', () => {
 		}
 	});
 
+	for (const older of [false, true]) {
+		const on = older ? 'a database without the read of changes' : 'this database';
+		test(`a runner moves with a new ping and not with a late one, on ${on}`, async ({ page, mockRoute }) => {
+			test.setTimeout(60_000);
+			const startsAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+			const eventId = await insertEvent({
+				club_id: SYDNEY_RUN_CLUB_ID,
+				author_id: USER_A.id,
+				title: `e2e live-event changes ${Date.now()}`,
+				starts_at: startsAt
+			});
+			const send = (user_id: string, distance_m: number, agoS: number) =>
+				insertRacePings({
+					event_id: eventId,
+					instance_start: startsAt,
+					runners: [
+						{
+							user_id,
+							points: [
+								{
+									lat: OUT_OF_ZONE_LAT,
+									lng: OUT_OF_ZONE_LNG,
+									distance_m,
+									elapsed_s: 600,
+									at: new Date(Date.now() - agoS * 1000).toISOString()
+								}
+							]
+						}
+					]
+				});
+			let whole = 0;
+			let changes = 0;
+			page.on('response', (r) => {
+				if (r.url().includes('/rpc/latest_race_pings')) whole++;
+				if (r.url().includes('/rpc/race_board_changes') && r.url().includes('p_since')) changes++;
+			});
+			try {
+				await insertRaceSession({
+					event_id: eventId,
+					instance_start: startsAt,
+					status: 'running',
+					started_at: new Date(Date.now() - 10 * 60 * 1000).toISOString(),
+					started_by: USER_A.id
+				});
+				await send(USER_B.id, 3_500, 20);
+				await send(USER_C_PRO.id, 3_000, 20);
+				if (older) {
+					await mockRoute(page, '**/rest/v1/rpc/race_board_changes*', (route) =>
+						route.fulfill({
+							status: 404,
+							contentType: 'application/json',
+							body: JSON.stringify({ code: 'PGRST202', message: 'not in the schema cache' })
+						})
+					);
+				}
+				await page.goto(`/live/event/${eventId}/${encodeURIComponent(startsAt)}`);
+				const runners = page.locator('.leaderboard .runner');
+				await expect(runners).toHaveCount(2, { timeout: 10_000 });
+				await expect(runners.nth(0).locator('.dist')).toContainText('3.50');
+				await expect.poll(() => whole, { timeout: 15_000 }).toBeGreaterThanOrEqual(2);
+
+				const wholeBefore = whole;
+				await send(USER_C_PRO.id, 4_200, 0);
+				await send(USER_B.id, 2_000, 120);
+				await expect(runners.nth(0).locator('.dist')).toContainText('4.20', { timeout: 20_000 });
+				await expect(runners.nth(1).locator('.dist')).toContainText('3.50');
+				await expect(runners).toHaveCount(2);
+				if (older) {
+					expect(changes).toBe(0);
+					expect(whole).toBeGreaterThan(wholeBefore);
+				} else {
+					expect(changes).toBeGreaterThan(0);
+					expect(whole).toBe(wholeBefore);
+				}
+			} finally {
+				await deleteRaceState(eventId, startsAt);
+			}
+		});
+	}
+
 	test('a field past the server row cap is on the board whole, and the page says when trails are cut', async ({
 		page,
 		context,
@@ -670,11 +750,13 @@ test.describe('/live/event/[id]/[instance] — no realtime, signed in', () => {
 			});
 			await page.clock.install();
 			await page.routeWebSocket(/\/realtime\//, (ws) => ws.close());
-			await mockRoute(page, '**/rest/v1/rpc/latest_race_pings*', async (route) => {
-				asked++;
-				if (fail) await route.fulfill({ status: 500, contentType: 'application/json', body: '{}' });
-				else await route.fallback();
-			});
+			for (const read of ['latest_race_pings', 'race_board_changes']) {
+				await mockRoute(page, `**/rest/v1/rpc/${read}*`, async (route) => {
+					asked++;
+					if (fail) await route.fulfill({ status: 500, contentType: 'application/json', body: '{}' });
+					else await route.fallback();
+				});
+			}
 
 			await page.goto(`/live/event/${eventId}/${encodeURIComponent(startsAt)}`);
 			await expect(page.getByText(/No live position data yet/)).toBeVisible({ timeout: 10_000 });

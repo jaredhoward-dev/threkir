@@ -261,6 +261,7 @@ import {
 	sidecarNamedFor,
 	smoothedSidecarPath,
 } from '../runs/smoothed_sidecar';
+import type { BoardChanges } from '../runs/race_board';
 import {
 	compareLeaderboard,
 	compareResults,
@@ -7299,6 +7300,23 @@ export async function fetchLatestRacePings(
 	});
 	if (!walk.complete) throw dbError(walk.error ?? new Error('race board walk ended short'));
 	return walk.rows.sort(compareLeaderboard);
+}
+
+/// The runners with a ping the server took since `since`, and the time to go on
+/// from. Undefined on a database older than the function (decisions § 3544).
+export async function fetchRaceBoardChanges(
+	eventId: string,
+	instanceStart: string,
+	since: string | null
+): Promise<BoardChanges<RacePingRow> | undefined> {
+	const { data, error } = await supabase.rpc(
+		'race_board_changes',
+		{ p_event_id: eventId, p_instance_start: instanceStart, p_since: since ?? undefined },
+		{ get: true }
+	);
+	if (error?.code === 'PGRST202') return undefined;
+	if (error) throw dbError(error);
+	return data as unknown as BoardChanges<RacePingRow>;
 }
 
 export async function postRacePing(params: {

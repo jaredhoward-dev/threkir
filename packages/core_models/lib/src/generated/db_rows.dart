@@ -6396,6 +6396,7 @@ class RacePingRow {
   static const String colBpm = 'bpm';
   static const String colCoarse = 'coarse';
   static const String colSinceStartLineS = 'since_start_line_s';
+  static const String colReceivedAt = 'received_at';
 
   final dynamic id;
   final String eventId;
@@ -6409,6 +6410,7 @@ class RacePingRow {
   final int? bpm;
   final bool coarse;
   final int? sinceStartLineS;
+  final DateTime? receivedAt;
 
   const RacePingRow({
     required this.id,
@@ -6423,6 +6425,7 @@ class RacePingRow {
     this.bpm,
     required this.coarse,
     this.sinceStartLineS,
+    this.receivedAt,
   });
 
   factory RacePingRow.fromJson(Map<String, dynamic> json) => RacePingRow(
@@ -6438,6 +6441,7 @@ class RacePingRow {
     bpm: (json['bpm'] as num?)?.toInt(),
     coarse: (json['coarse'] as bool?) ?? false,
     sinceStartLineS: (json['since_start_line_s'] as num?)?.toInt(),
+    receivedAt: parseIsoStrictValue(json['received_at']),
   );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -6453,6 +6457,7 @@ class RacePingRow {
     colBpm: bpm,
     colCoarse: coarse,
     colSinceStartLineS: sinceStartLineS,
+    colReceivedAt: receivedAt?.toIso8601String(),
   };
 
   RacePingRow copyWith({
@@ -6468,6 +6473,7 @@ class RacePingRow {
     int? bpm,
     bool? coarse,
     int? sinceStartLineS,
+    DateTime? receivedAt,
   }) => RacePingRow(
     id: id ?? this.id,
     eventId: eventId ?? this.eventId,
@@ -6481,6 +6487,7 @@ class RacePingRow {
     bpm: bpm ?? this.bpm,
     coarse: coarse ?? this.coarse,
     sinceStartLineS: sinceStartLineS ?? this.sinceStartLineS,
+    receivedAt: receivedAt ?? this.receivedAt,
   );
 }
 

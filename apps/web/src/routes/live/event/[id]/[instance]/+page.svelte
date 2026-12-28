@@ -35,6 +35,7 @@
 	import {
 		fetchRecentRacePings,
 		fetchLatestRacePings,
+		fetchRaceBoardChanges,
 		fetchRaceSession,
 		fetchEventById,
 		fetchEventResults,
@@ -55,6 +56,7 @@
 	import { freshnessFor, type Freshness } from '#lib/runs/live_freshness.ts';
 	import { CoalescingRefetcher } from '#lib/runs/live_refetch.ts';
 	import { RaceNames, type RaceNamesRead } from '#lib/runs/race_names.ts';
+	import { NO_BOARD_MARK, readBoard, type BoardMark } from '#lib/runs/race_board.ts';
 	import { RACE_TRAIL_ROWS } from '#lib/runs/race_leaderboard.ts';
 	import {
 		BoardPace,
@@ -133,6 +135,7 @@
 	let joined = false;
 	let retries = $state(0);
 	let boardReadAt = 0;
+	let boardMark = NO_BOARD_MARK;
 	let trailsReadAt = 0;
 	let resultsReadAt = 0;
 	let splitReadAt = 0;
@@ -150,6 +153,7 @@
 	let pingRefetcher: CoalescingRefetcher<{
 		recent: RaceTrailPoint[];
 		leaders: RacePingRow[];
+		mark: BoardMark;
 		byUser: Map<string, string>;
 		profiles: Map<string, { display_name: string | null }>;
 	}> | null = null;
@@ -247,6 +251,8 @@
 			recentPings = trails;
 			pingsFailed = board === null;
 			if (board) leaderPings = board.value;
+			// A read that ended during this one may have gone further than its answer.
+			boardMark = NO_BOARD_MARK;
 			if (board) boardReadAt = Date.now();
 			resultsFailed = rr === null;
 			if (rr) results = rr.value;
@@ -489,17 +495,24 @@
 			fetch: async () => {
 				// A runner who RSVPs after the page loaded joins their course
 				// board on their first ping, not on a reload.
-				const [ps, lp] = await Promise.all([
+				const [ps, { board: lp, mark }] = await Promise.all([
 					// Up to a thousand rows behind the runners' own positions.
 					age(trailsReadAt) < LIVE_BOARD_POLL_MS ? recentPings : readTrails(),
-					fetchLatestRacePings(eventId, instance)
+					readBoard({
+						held: () => leaderPings,
+						mark: boardMark,
+						running: boardRuns,
+						whole: () => fetchLatestRacePings(eventId, instance),
+						changes: (since) => fetchRaceBoardChanges(eventId, instance, since)
+					})
 				]);
 				const [byUser, named] = await Promise.all([courseSplitFor(lp), buildProfiles(lp, results)]);
-				return { recent: ps, leaders: lp, byUser, profiles: named };
+				return { recent: ps, leaders: lp, mark, byUser, profiles: named };
 			},
 			apply: (v) => {
 				recentPings = v.recent;
 				leaderPings = v.leaders;
+				boardMark = v.mark;
 				courseByUser = v.byUser;
 				// Board and results are read apart, and each may land with names the
 				// other did not ask for.

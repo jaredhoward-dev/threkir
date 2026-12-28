@@ -11,6 +11,7 @@ import {
 	RACE_RESULTS_POLL_MS,
 	racePollDelay
 } from './race_poll';
+import { RACE_BOARD_WHOLE_MS, RACE_CHANGES_OVERLAP_MS } from './race_board';
 import { RACE_BOARD_COLS, RACE_TRAIL_COLS } from './race_leaderboard';
 
 // What one answer weighs, so docs/features/clubs.md states measured sizes.
@@ -69,15 +70,33 @@ const pick = (row: Record<string, unknown>, cols: string) =>
 const MAX_ROWS = 1000;
 const rows = (n: number, make: (i: number) => Record<string, unknown>) =>
 	Array.from({ length: Math.min(n, MAX_ROWS) }, (_, i) => make(i));
-const kb = (v: unknown) => {
+const f = (n: number) => (n / 1000).toFixed(n < 10_000 ? 1 : 0);
+const weigh = (v: unknown): [json: number, gzip: number] => {
 	const json = JSON.stringify(v);
-	const f = (n: number) => (n / 1000).toFixed(n < 10_000 ? 1 : 0);
-	return `${f(json.length)} (${f(gzipSync(json).length)})`;
+	return [json.length, gzipSync(json).length];
 };
+const kb = (v: unknown) => {
+	const [json, gzip] = weigh(v);
+	return `${f(json)} (${f(gzip)})`;
+};
+
+const wait = (baseMs: number) => racePollDelay(baseMs, LIVE_BOARD_POLL_MS, 0, 0.5);
+const RUN_WAIT = wait(LIVE_BOARD_RUN_POLL_MS);
+/// The phones and Wear OS send at most this often.
+const PING_EVERY_MS = 10_000;
+/// Those of `n` runners who have a ping in one read of changes, when `sending`
+/// of them still send. One object, which `db.max_rows` does not cut.
+const moved = (n: number, sending = 1) =>
+	Math.round(n * sending * Math.min(1, (RUN_WAIT + RACE_CHANGES_OVERLAP_MS) / PING_EVERY_MS));
+const changes = (n: number, sending = 1) => ({
+	as_of: at(),
+	pings: Array.from({ length: moved(n, sending) }, (_, i) => pick(ping(i), RACE_BOARD_COLS))
+});
 
 const ANSWERS: [string, (n: number) => unknown][] = [
 	['Board, every column (before)', (n) => rows(n, ping)],
 	['Board', (n) => rows(n, (i) => pick(ping(i), RACE_BOARD_COLS))],
+	['Changes since the last read, everyone sending', (n) => changes(n)],
 	['Trails, every column (before)', (n) => rows(n * 400, ping)],
 	['Trails', (n) => rows(n * 400, (i) => pick(ping(i), RACE_TRAIL_COLS))],
 	['Course split', (n) => rows(n, () => ({ user_id: uuid(), course_id: EVENT }))],
@@ -93,6 +112,9 @@ test('clubs.md states what one answer weighs', () => {
 	assert.deepEqual(missing, [], 'put these rows in § What a race viewer costs');
 });
 
+/// The first read at or past `RACE_BOARD_WHOLE_MS` after a whole one is whole.
+const wholeAMinute = (waitMs: number) => 60_000 / (Math.ceil(RACE_BOARD_WHOLE_MS / waitMs) * waitMs);
+
 // How often the live page asks, from the constants: mean jitter, no failures,
 // answers that take no time.
 test('clubs.md states how often a live viewer asks', () => {
@@ -100,20 +122,54 @@ test('clubs.md states how often a live viewer asks', () => {
 	const fields = [20, 200, 2000];
 	// A full page is followed by one more ask.
 	const pages = (n: number) => Math.floor(n / MAX_ROWS) + 1;
-	const wait = (baseMs: number) => racePollDelay(baseMs, LIVE_BOARD_POLL_MS, 0, 0.5);
-	const board = (baseMs: number, digits: number) =>
-		fields.map((n) => ((60_000 / wait(baseMs)) * pages(n)).toFixed(digits)).join(' / ');
+	const board = (baseMs: number) =>
+		fields.map((n) => (wholeAMinute(wait(baseMs)) * pages(n)).toFixed(1)).join(' / ');
+	// Every read asks for the changes, a whole one only for the time to go on from.
+	const asked = (baseMs: number) => (60_000 / wait(baseMs)).toFixed(1);
 	// Results are asked for on the race poll's beat, once they are old enough.
 	const beat = wait(LIVE_BOARD_POLL_MS);
 	const resultsMs = Math.ceil(RACE_RESULTS_POLL_MS / beat) * beat;
 	const asks = (everyMs: number) =>
 		fields.map((n) => ((60_000 / everyMs) * (pages(n) + Math.ceil(n / 100))).toFixed(1)).join(' / ');
 	const missing = [
-		`| Live page: board (\`latest_race_pings\`) | ${board(LIVE_BOARD_RUN_POLL_MS, 0)} |`,
-		`| Live page: the same board with no ping for 90 s | ${board(LIVE_BOARD_QUIET_POLL_MS, 1)} |`,
+		`| Live page: whole board (\`latest_race_pings\`) | ${board(LIVE_BOARD_RUN_POLL_MS)} |`,
+		`| Live page: the board's changes (\`race_board_changes\`) | ${asked(LIVE_BOARD_RUN_POLL_MS)} |`,
+		`| Live page: whole board with no ping for 90 s | ${board(LIVE_BOARD_QUIET_POLL_MS)} |`,
+		`| Live page: the board's changes with no ping for 90 s | ${asked(LIVE_BOARD_QUIET_POLL_MS)} |`,
 		`| Live page: results behind realtime | ${asks(resultsMs)} |`,
 		`| Live page: results while the channel is down | ${asks(beat)} |`
 	].filter((line) => !doc.includes(line));
+	assert.deepEqual(missing, [], 'put these rows in § What a race viewer costs');
+});
+
+test('clubs.md states what the board weighs a minute', () => {
+	const doc = readFileSync(resolve('../../docs/features/clubs.md'), 'utf-8');
+	const whole = (n: number) => {
+		const [json, gzip] = weigh(rows(n, (i) => pick(ping(i), RACE_BOARD_COLS)));
+		const pages = Math.ceil(n / MAX_ROWS);
+		return [json * pages, gzip * pages];
+	};
+	const beats = 60_000 / RUN_WAIT;
+	const cells = (one: (n: number) => number[]) =>
+		[20, 200, 2000].map((n) => {
+			seed = 7;
+			const [json, gzip] = one(n);
+			return `${f(json)} (${f(gzip)})`;
+		});
+	const mixed = (sending: number) => (n: number) => {
+		const board = whole(n);
+		const some = weigh(changes(n, sending));
+		const wholes = wholeAMinute(RUN_WAIT);
+		return board.map((b, i) => b * wholes + some[i] * (beats - wholes));
+	};
+	const missing = [
+		['Whole every time (before § 3544)', cells((n) => whole(n).map((b) => b * beats))],
+		['Everyone sending', cells(mixed(1))],
+		['Half of them sending', cells(mixed(0.5))],
+		['A tenth of them sending', cells(mixed(0.1))]
+	]
+		.map(([name, row]) => `| ${name} | ${(row as string[]).join(' | ')} |`)
+		.filter((line) => !doc.includes(line));
 	assert.deepEqual(missing, [], 'put these rows in § What a race viewer costs');
 });
 

@@ -61,6 +61,7 @@ const THROWING = [
 	'fetchRaceSession',
 	'fetchRecentRacePings',
 	'fetchLatestRacePings',
+	'fetchRaceBoardChanges',
 	'fetchPlanOwnerId',
 	'fetchEventMeetPoint',
 	'isBlockedByViewer',

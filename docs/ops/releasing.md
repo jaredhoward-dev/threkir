@@ -885,7 +885,9 @@ and install from there.
 - **The live race board needs `backend@*` before `web@*`** (migration
   `20280718100000`, decisions § 3489). The new web sends `p_limit` to
   `latest_race_pings`; on an older database the board shows a failed read. An
-  older web on the new database keeps working.
+  older web on the new database keeps working. The read of changes
+  (`race_board_changes`, `20280726700200`, decisions § 3544) needs no order: on
+  a database without it the page reads the whole board each time.
 - **The policy change notice has its own order** (backend, worker, web, then
   the phones): [email.md § Policy change notice](../features/email.md#policy-change-notice).
   `mcp_training_load_read` is off in `apps/backend/ops/prod_config.json`;
