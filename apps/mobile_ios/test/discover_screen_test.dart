@@ -520,7 +520,7 @@ void main() {
       await tester.ensureVisible(field);
       await tester.pump();
       await tester.enterText(field, term);
-      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pump(const Duration(milliseconds: 350));
       await _settle(tester);
     }
 
@@ -547,7 +547,8 @@ void main() {
       expect(api.lastArgs['radiusM'], isNull);
 
       await closeFilters(tester);
-      expect(find.text('Near: Near me'), findsOneWidget);
+      expect(find.widgetWithText(InputChip, 'Near me'), findsOneWidget);
+      expect(find.text('Near: Near me'), findsNothing);
       expect(find.textContaining('3.2 km away'), findsOneWidget);
     });
 
@@ -578,14 +579,40 @@ void main() {
       expect(api.lastArgs['radiusM'], 12000);
 
       await closeFilters(tester);
-      final chip = find.widgetWithText(InputChip, 'Near: Richmond');
+      final chip = find.widgetWithText(InputChip, 'Near Richmond');
       expect(chip, findsOneWidget);
       await tester.ensureVisible(chip);
       await tester.pump();
-      await tester.tap(find.byTooltip('Remove filter: Near: Richmond'));
+      await tester.tap(find.byTooltip('Remove filter: Near Richmond'));
       await _settle(tester);
       expect(api.lastArgs['center'], isNull);
-      expect(find.text('Near: Richmond'), findsNothing);
+      expect(find.text('Near Richmond'), findsNothing);
+    });
+
+    testWidgets('a slow answer for an earlier place does not replace the '
+        'place typed after it', (tester) async {
+      final api = _FakeApi(const []);
+      final answers = <String, Completer<PlaceLookup>>{};
+      PlaceLookup at(double lat) => PlaceLookup.found(GeocodedPlace(
+          name: 'x', lng: -77, lat: lat, radiusM: 1000, placeType: 'place'));
+      await tester.pumpWidget(_wrap(DiscoverScreen(
+        api: api,
+        social: SocialService(),
+        geocoder: (term) => (answers[term] = Completer<PlaceLookup>()).future,
+      )));
+      await _settle(tester);
+      await _openFilters(tester);
+      await nearPlace(tester, 'Richmond');
+      await nearPlace(tester, 'Raleigh');
+      expect(answers.keys, ['Richmond', 'Raleigh']);
+
+      answers['Raleigh']!.complete(at(35));
+      await _settle(tester);
+      answers['Richmond']!.complete(at(37));
+      await _settle(tester);
+      expect(api.lastArgs['center'], (lat: 35.0, lng: -77.0));
+      await closeFilters(tester);
+      expect(find.text('Near Raleigh'), findsOneWidget);
     });
 
     testWidgets('a place nothing matches says so and sends no centre',

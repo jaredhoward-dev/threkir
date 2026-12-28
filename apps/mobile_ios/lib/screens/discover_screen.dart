@@ -12,8 +12,7 @@ import 'package:ui_kit/ui_kit.dart'
 import '../event_park_course.dart' show parseEventParkCourse;
 import '../event_nav.dart';
 import '../fab_clearance.dart';
-import '../geocoding.dart' show PlaceLookup, PlaceLookupStatus, lookupPlace;
-import '../known_place.dart' show KnownPlace;
+import '../geocoding.dart' show PlaceLookup, lookupPlace;
 import '../l10n/gen/app_localizations.dart';
 import '../group_run.dart' show eventPath;
 import '../l10n/list_format.dart';
@@ -24,7 +23,6 @@ import '../quiet_location.dart' show locateForBrowse;
 import '../recurrence.dart' show wallTimeInZoneOrLocal;
 import '../social_service.dart';
 import '../widgets/error_state.dart';
-import '../widgets/locate_problem.dart';
 import '../widgets/near_filter_group.dart';
 import '../widgets/unverified_tag.dart';
 
@@ -73,20 +71,13 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   String _time = '';
   String _paid = '';
 
-  /// The club-point centroid the RPC ranks by, the geocoded place's radius
-  /// (null for Near me, so the RPC's default applies) and the active chip's
-  /// value. Nothing here is stored or sent anywhere but the search.
-  KnownPlace? _center;
-  double? _radiusM;
-  String _nearLabel = '';
-  String? _placeError;
-  LocateProblem? _locateProblem;
-  bool _locating = false;
-
-  /// The near choice made last: a position or a lookup that answers after it
-  /// sets nothing.
-  int _nearSeq = 0;
-  final _nearCtl = TextEditingController();
+  /// Nothing in it is stored or sent anywhere but the search.
+  late final NearFilter _near = NearFilter(
+    locate: () => widget.locate(),
+    lookup: (place) => (widget.geocoder ??
+        (q) => lookupPlace(q, apiKey: dotenv.env['MAPTILER_KEY'] ?? ''))(place),
+    onChanged: () => _set(() {}),
+  );
 
   bool _loading = true;
   bool _error = false;
@@ -102,7 +93,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   void dispose() {
     _debounce?.cancel();
     _searchCtl.dispose();
-    _nearCtl.dispose();
+    _near.dispose();
     super.dispose();
   }
 
@@ -113,6 +104,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
 
   Future<void> _run() async {
     final gen = ++_searchGen;
+    final near = _near.place;
     setState(() {
       _loading = true;
       _error = false;
@@ -125,8 +117,8 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
         byday: _byday.isEmpty ? null : _byday,
         time: _time.isEmpty ? null : _time,
         paid: _paid.isEmpty ? null : _paid,
-        center: _center,
-        radiusM: _radiusM,
+        center: near == null ? null : (lat: near.lat, lng: near.lng),
+        radiusM: near?.radiusM,
       );
       if (!mounted || gen != _searchGen) return;
       setState(() {
@@ -267,7 +259,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
       _byday.isNotEmpty ||
       _time.isNotEmpty ||
       _paid.isNotEmpty ||
-      _center != null;
+      _near.place != null;
 
   void _set(VoidCallback change) {
     setState(change);
@@ -277,6 +269,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   void _clearFilters() {
     _debounce?.cancel();
     _searchCtl.clear();
+    _near.reset();
     _set(() {
       _query = '';
       _category = '';
@@ -284,96 +277,6 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
       _byday = '';
       _time = '';
       _paid = '';
-      _clearNearState();
-    });
-  }
-
-  void _clearNearState() {
-    _nearSeq++;
-    _locating = false;
-    _nearCtl.clear();
-    _center = null;
-    _radiusM = null;
-    _nearLabel = '';
-    _placeError = null;
-    _locateProblem = null;
-  }
-
-  void _clearNear() => _set(_clearNearState);
-
-  /// Also drops a position still on its way, which searches nothing again.
-  void _anywhere() =>
-      _center != null ? _clearNear() : setState(_clearNearState);
-
-  /// Centres the search on where the runner is, asking for location when it
-  /// has never been answered. The position goes to the search and nowhere
-  /// else; a refusal or no position says why and leaves the filter as it was.
-  Future<void> _nearMe() async {
-    if (_locating) return;
-    final l10n = AppLocalizations.of(context);
-    final seq = ++_nearSeq;
-    setState(() {
-      _locating = true;
-      _placeError = null;
-      _locateProblem = null;
-    });
-    try {
-      final fix = await widget.locate();
-      if (!mounted || seq != _nearSeq) return;
-      _set(() {
-        _locating = false;
-        _nearCtl.clear();
-        _center = (lat: fix.latitude, lng: fix.longitude);
-        _radiusM = null;
-        _nearLabel = l10n.discoverNearMe;
-      });
-    } catch (e) {
-      debugPrint('discover: near me failed: $e');
-      if (!mounted || seq != _nearSeq) return;
-      setState(() {
-        _locating = false;
-        _locateProblem = LocateProblem.from(l10n, e);
-      });
-    }
-  }
-
-  Future<void> _nearPlace(String raw) async {
-    final l10n = AppLocalizations.of(context);
-    final term = raw.trim();
-    if (term.isEmpty) {
-      _anywhere();
-      return;
-    }
-    final seq = ++_nearSeq;
-    setState(() {
-      _locating = true;
-      _placeError = null;
-      _locateProblem = null;
-    });
-    PlaceLookup answer;
-    try {
-      answer = await (widget.geocoder ??
-          (q) => lookupPlace(q, apiKey: dotenv.env['MAPTILER_KEY'] ?? ''))(term);
-    } catch (e) {
-      debugPrint('discover: geocode failed: $e');
-      answer = const PlaceLookup.unavailable();
-    }
-    if (!mounted || seq != _nearSeq) return;
-    final place = answer.place;
-    if (place == null) {
-      setState(() {
-        _locating = false;
-        _placeError = answer.status == PlaceLookupStatus.unavailable
-            ? l10n.nearbyAreaSearchUnavailable
-            : l10n.discoverNearNoMatch;
-      });
-      return;
-    }
-    _set(() {
-      _locating = false;
-      _center = (lat: place.lat, lng: place.lng);
-      _radiusM = place.radiusM;
-      _nearLabel = term;
     });
   }
 
@@ -397,9 +300,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
         active(_timeFilterLabel(l10n, _time), () => _set(() => _time = '')),
       if (_paid.isNotEmpty)
         active(_priceFilterLabel(l10n, _paid), () => _set(() => _paid = '')),
-      if (_center != null)
-        active(l10n.commonLabelValue(l10n.discoverNearLabel, _nearLabel),
-            _clearNear),
+      if (_near.chipLabel(l10n) case final near?) active(near, _near.anywhere),
     ];
     return FilterBar(
       key: const ValueKey('events-filter-bar'),
@@ -471,36 +372,11 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                 ],
               ),
             );
-        Future<void> afterNear(Future<void> action) async {
-          await action;
-          if (sheetContext.mounted) setSheet(() {});
-        }
         return Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            NearFilterGroup(
-              keyPrefix: 'discover',
-              anywhere: _center == null,
-              nearMe: _center != null && _nearLabel == l10n.discoverNearMe,
-              locating: _locating,
-              locateProblem: _locateProblem,
-              placeController: _nearCtl,
-              placeLabel: l10n.discoverNearPlaceholder,
-              placeError: _placeError,
-              onAnywhere: () {
-                _anywhere();
-                setSheet(() {});
-              },
-              onNearMe: () {
-                setSheet(() {});
-                afterNear(_nearMe());
-              },
-              onPlaceSubmitted: (v) {
-                setSheet(() {});
-                afterNear(_nearPlace(v));
-              },
-            ),
+            NearFilterGroup(keyPrefix: 'discover', filter: _near),
             group(
               l10n.discoverCadenceLabel,
               const ['', 'one_off', 'weekly', 'biweekly', 'monthly'],

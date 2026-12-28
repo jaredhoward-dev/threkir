@@ -9967,13 +9967,7 @@ abstract class AppLocalizations {
   /// **'Near'**
   String get discoverNearLabel;
 
-  /// Events tab Filters sheet — label of the place field whose submitted text is geocoded to a search centre. Web twin discover.nearPlaceholder
-  ///
-  /// In en, this message translates to:
-  /// **'Near a place'**
-  String get discoverNearPlaceholder;
-
-  /// Events tab and Races & courses Filters sheets: chip that centres the search on where the runner is (this may raise the system permission prompt), and the active chip's value then. Web twin discover.nearMe
+  /// Events tab and Races & courses Filters sheets: chip that centres the search on where the runner is (this may raise the system permission prompt), and the active chip then. Web twin discover.nearMe
   ///
   /// In en, this message translates to:
   /// **'Near me'**
