@@ -17922,6 +17922,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get racesTailorWithAi => 'Tailor it with AI';
 
   @override
+  String get racesTailorRunsFailed =>
+      'Couldn\'t load your recent runs, so Tailor it with AI leaves out your recent effort.';
+
+  @override
   String racePlanDescribeRace(String name, String date) {
     return 'Race: $name on $date.';
   }

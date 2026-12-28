@@ -122,6 +122,11 @@ class _RaceDetailScreenState extends State<RaceDetailScreen> {
   bool _plansFailed = false;
   int _plansSeq = 0;
   RacePlanEffort? _recentEffort;
+
+  /// The AI description is sent as soon as the wizard opens with it, so the
+  /// action waits until this read has answered or failed.
+  bool _effortSettled = false;
+  bool _effortFailed = false;
   // Fail-closed: the AI action stays hidden until the deploy says the
   // assistant is live.
   bool _aiPlan = false;
@@ -547,20 +552,12 @@ class _RaceDetailScreenState extends State<RaceDetailScreen> {
 
   Future<void> _suggest(RaceListingView race) async {
     final l = AppLocalizations.of(context);
-    List<CourseRouteOption> routes;
-    try {
-      routes = await widget.service.fetchMyPublicRoutes();
-    } catch (e) {
-      debugPrint('RaceDetailScreen: own routes read failed: $e');
-      routes = const [];
-    }
-    if (!mounted) return;
-    final initial = routes.any((r) => r.id == _mySuggestionRouteId)
-        ? _mySuggestionRouteId
-        : (routes.isEmpty ? null : routes.first.id);
     final picked = await showDialog<({String routeId, String note})>(
       context: context,
-      builder: (_) => _SuggestCourseDialog(routes: routes, initialRouteId: initial),
+      builder: (_) => _SuggestCourseDialog(
+        loadRoutes: widget.service.fetchMyPublicRoutes,
+        preferredRouteId: _mySuggestionRouteId,
+      ),
     );
     if (picked == null || !mounted) return;
     final chosen = picked.routeId;
@@ -753,19 +750,38 @@ class _RaceDetailScreenState extends State<RaceDetailScreen> {
     }
     if (!mounted || !ai) return;
     setState(() => _aiPlan = true);
+    await _loadRecentEffort();
+  }
+
+  Future<void> _loadRecentEffort() async {
+    setState(() {
+      _effortSettled = false;
+      _effortFailed = false;
+    });
+    RacePlanEffort? effort;
+    var failed = false;
     try {
-      final history = await _training.fetchPlanRunHistory();
+      final history =
+          await _training.fetchPlanRunHistory().timeout(kBackendLoadTimeout);
       final anchor =
           history == null ? null : predictRaceLadder(history.efforts)?.anchor;
-      if (!mounted || anchor == null) return;
-      setState(() => _recentEffort = RacePlanEffort(
-            distanceM: anchor.distanceM,
-            durationS: anchor.durationS,
-            ageDays: anchor.ageDays,
-          ));
+      if (anchor != null) {
+        effort = RacePlanEffort(
+          distanceM: anchor.distanceM,
+          durationS: anchor.durationS,
+          ageDays: anchor.ageDays,
+        );
+      }
     } catch (e) {
       debugPrint('RaceDetailScreen: recent-effort read failed: $e');
+      failed = true;
     }
+    if (!mounted) return;
+    setState(() {
+      _recentEffort = effort;
+      _effortFailed = failed;
+      _effortSettled = true;
+    });
   }
 
   Future<void> _loadRuns() async {
@@ -985,8 +1001,10 @@ class _RaceDetailScreenState extends State<RaceDetailScreen> {
       if (describe != null)
         OutlinedButton(
           key: const Key('race-detail-tailor-ai'),
-          onPressed: () => _trainFor(race,
-              notBeforeIso: chain?.notBeforeIso, describe: describe),
+          onPressed: _ownPlans == null || !_effortSettled
+              ? null
+              : () => _trainFor(race,
+                  notBeforeIso: chain?.notBeforeIso, describe: describe),
           child: Text(l.racesTailorWithAi),
         ),
       if (race.entryUrl != null)
@@ -1055,6 +1073,12 @@ class _RaceDetailScreenState extends State<RaceDetailScreen> {
           const SizedBox(height: 8),
           Wrap(spacing: 8, runSpacing: 8, children: secondary),
         ],
+        if (describe != null && _effortFailed)
+          AppErrorState.inline(
+            key: const Key('race-detail-effort-error'),
+            message: l.racesTailorRunsFailed,
+            onRetry: _loadRecentEffort,
+          ),
         if (chain != null)
           Padding(
             key: const Key('race-detail-season-hint'),
@@ -1127,11 +1151,12 @@ class _RaceDetailScreenState extends State<RaceDetailScreen> {
           ),
         ],
         _courseTools(context, l, race),
-        CourseAlertsSection(
+        CourseAlertsSection.race(
           key: ValueKey('course-alerts-${race.id}'),
           service: widget.service,
           listingId: race.id,
           clubId: race.organiserIsOfficial ? race.organiserClubId : null,
+          organiserClubs: _myClubs ?? const [],
         ),
         const SizedBox(height: 24),
         SectionHeader.title(label: l.racesDetailYourRuns),
@@ -1168,18 +1193,49 @@ class _RaceDetailScreenState extends State<RaceDetailScreen> {
 enum _LinkChoice { link, remove }
 
 class _SuggestCourseDialog extends StatefulWidget {
-  final List<CourseRouteOption> routes;
-  final String? initialRouteId;
+  final Future<List<CourseRouteOption>> Function() loadRoutes;
+  final String? preferredRouteId;
 
-  const _SuggestCourseDialog({required this.routes, required this.initialRouteId});
+  const _SuggestCourseDialog({
+    required this.loadRoutes,
+    required this.preferredRouteId,
+  });
 
   @override
   State<_SuggestCourseDialog> createState() => _SuggestCourseDialogState();
 }
 
 class _SuggestCourseDialogState extends State<_SuggestCourseDialog> {
-  late String? _routeId = widget.initialRouteId;
+  /// Null until a read has answered: an empty list tells the runner they have
+  /// no public routes.
+  List<CourseRouteOption>? _routes;
+  bool _routesFailed = false;
+  String? _routeId;
   final _note = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _loadRoutes();
+  }
+
+  Future<void> _loadRoutes() async {
+    if (_routesFailed) setState(() => _routesFailed = false);
+    try {
+      final routes = await widget.loadRoutes().timeout(kBackendLoadTimeout);
+      if (!mounted) return;
+      final preferred = widget.preferredRouteId;
+      setState(() {
+        _routes = routes;
+        _routeId = routes.any((r) => r.id == preferred)
+            ? preferred
+            : (routes.isEmpty ? null : routes.first.id);
+      });
+    } catch (e) {
+      debugPrint('RaceDetailScreen: own routes read failed: $e');
+      if (mounted) setState(() => _routesFailed = true);
+    }
+  }
 
   @override
   void dispose() {
@@ -1190,7 +1246,7 @@ class _SuggestCourseDialogState extends State<_SuggestCourseDialog> {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    final routes = widget.routes;
+    final routes = _routes;
     return AlertDialog(
       scrollable: true,
       title: Text(l.raceCourseSuggestTitle),
@@ -1200,7 +1256,16 @@ class _SuggestCourseDialogState extends State<_SuggestCourseDialog> {
         children: [
           Text(l.raceCourseSuggestBody),
           const SizedBox(height: 12),
-          if (routes.isEmpty)
+          if (_routesFailed)
+            AppErrorState.inline(
+              key: const Key('race-course-suggest-load-error'),
+              message: l.routesLoadErrorRetry,
+              onRetry: _loadRoutes,
+            )
+          else if (routes == null)
+            Text(l.commonLoading,
+                key: const Key('race-course-suggest-loading'))
+          else if (routes.isEmpty)
             Text(l.raceCourseSuggestNoRoutes,
                 key: const Key('race-course-suggest-empty'))
           else ...[
@@ -1232,7 +1297,7 @@ class _SuggestCourseDialogState extends State<_SuggestCourseDialog> {
         TextButton(
             onPressed: () => Navigator.pop(context),
             child: Text(l.commonCancel)),
-        if (routes.isNotEmpty)
+        if (routes != null && routes.isNotEmpty)
           FilledButton(
             key: const Key('race-course-suggest-confirm'),
             onPressed: _routeId == null

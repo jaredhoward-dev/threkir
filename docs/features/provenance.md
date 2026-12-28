@@ -73,7 +73,11 @@ per alert, at most five alerts per target per day. Email and push link to
 **UI.** Web `CourseAlerts.svelte` on `/races/[id]` and `/routes/[id]`;
 mobile `CourseAlertsSection` on `RaceDetailScreen` and club routes'
 `RouteDetailScreen`. The organiser club's admins get the form and a
-Remove button held for the undo window.
+Remove button held for the undo window. When the viewer's clubs could not
+be read, whether they may post is not known, so neither platform shows the
+form: web says it once on the page (decisions § 3461); the phone says
+"Couldn't load your clubs." with Retry, in the race page's course tools
+and, on a route, in this section (decisions § 3472).
 
 ## Tests
 

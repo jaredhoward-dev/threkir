@@ -27618,6 +27618,12 @@ abstract class AppLocalizations {
   /// **'Tailor it with AI'**
   String get racesTailorWithAi;
 
+  /// Race detail: the runner's recent runs could not be read, so the AI plan description names no recent effort; shown with Retry under the Tailor it with AI action, whose label (racesTailorWithAi) it repeats (decisions § 3472). Web key races.tailorRunsFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load your recent runs, so Tailor it with AI leaves out your recent effort.'**
+  String get racesTailorRunsFailed;
+
   /// A sentence of the AI plan box prefill a race opens (Race)
   ///
   /// In en, this message translates to:

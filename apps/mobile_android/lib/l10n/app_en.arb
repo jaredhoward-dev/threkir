@@ -22997,6 +22997,10 @@
   "@racesTailorWithAi": {
     "description": "Race detail: secondary action opening the AI plan assistant prefilled with this race. Shown only while the AI plan assistant is live."
   },
+  "racesTailorRunsFailed": "Couldn't load your recent runs, so Tailor it with AI leaves out your recent effort.",
+  "@racesTailorRunsFailed": {
+    "description": "Race detail: the runner's recent runs could not be read, so the AI plan description names no recent effort; shown with Retry under the Tailor it with AI action, whose label (racesTailorWithAi) it repeats (decisions § 3472). Web key races.tailorRunsFailed."
+  },
   "racePlanDescribeRace": "Race: {name} on {date}.",
   "@racePlanDescribeRace": {
     "description": "A sentence of the AI plan box prefill a race opens (Race)",

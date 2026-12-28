@@ -18130,6 +18130,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get racesTailorWithAi => 'Ajustar com IA';
 
   @override
+  String get racesTailorRunsFailed =>
+      'Não foi possível carregar as suas corridas recentes, por isso «Ajustar com IA» não inclui o seu esforço recente.';
+
+  @override
   String racePlanDescribeRace(String name, String date) {
     return 'Prova: $name em $date.';
   }
@@ -47526,6 +47530,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get racesTailorWithAi => 'Ajustar com IA';
+
+  @override
+  String get racesTailorRunsFailed =>
+      'Não foi possível carregar suas corridas recentes, então “Ajustar com IA” não inclui seu esforço recente.';
 
   @override
   String racePlanDescribeRace(String name, String date) {

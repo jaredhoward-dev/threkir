@@ -4795,6 +4795,7 @@
   "racesTrainForThis": "このレースに向けてトレーニング",
   "racesBuildPlan": "このレースのプランを作成",
   "racesTailorWithAi": "AIで調整する",
+  "racesTailorRunsFailed": "最近のランを読み込めなかったため、「AIで調整する」には最近の記録が含まれません。",
   "racePlanDescribeRace": "レース：{name}（{date}）。",
   "racePlanDescribeDistance": "距離：{distance}。",
   "racePlanDescribeGoal": "目標タイム：{time}。",
