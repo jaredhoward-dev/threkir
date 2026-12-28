@@ -399,17 +399,18 @@ class _RunSegmentEffortsState extends State<RunSegmentEfforts> {
               ),
             ),
           if (failed)
-            Row(
+            // Long words at large text put Retry on its own line.
+            Wrap(
               key: const Key('run-segment-efforts-error'),
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: AppSpace.sm,
               children: [
-                Expanded(
-                  child: Semantics(
-                    liveRegion: true,
-                    child: Text(
-                      l10n.segmentsPanelLoadError,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    l10n.segmentsPanelLoadError,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
                 ),
