@@ -203,7 +203,7 @@ void main() {
           'row': {'id': 'mine', 'started_at': '2026-06-01T00:00:00Z'},
           'sets': <Map<String, dynamic>>[],
         },
-      ]);
+      ], mark: store.accountMark());
     });
     await show(tester);
     await tester.pump();

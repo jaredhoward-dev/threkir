@@ -322,9 +322,34 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
 
   int _wipes = 0;
 
-  /// How many times [clear] has emptied this store. A form holding rows or
-  /// typed text from before a change belongs to an account that has left.
+  /// How many times [clear] has emptied this store.
+  @protected
   int get wipes => _wipes;
+
+  /// Taken when an action begins: a form as it opens, anything else before its
+  /// first await. Every write that makes a row asks for one and is refused when
+  /// the account has signed out since (decisions § 3475).
+  /// `account_mark_guard_test.dart` checks where it is taken.
+  AccountMark accountMark() => AccountMark._(this, _wipes);
+
+  /// Throws unless [mark] still stands. Asked in the turn of the write chain
+  /// that writes, or a [clear] queued ahead of it goes unseen.
+  @protected
+  void requireMark(AccountMark mark) {
+    if (!identical(mark._store, this)) {
+      throw ArgumentError('$debugLabel: this mark is of another store');
+    }
+    if (!mark.stands) {
+      throw StateError('$debugLabel: signed out since this was begun');
+    }
+  }
+
+  /// Keeps [stored], a row made here, unless a sign-out came after [mark].
+  @protected
+  Future<void> addRow(S stored, AccountMark mark) => _serialised(() async {
+        requireMark(mark);
+        await persist(stored);
+      });
 
   /// Reads from the server and hands the answer to [take] in one turn of the
   /// write chain, unless [clear] emptied the store since [read] began: the
@@ -598,14 +623,17 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
   Future<void> pushUpdate(ApiClient api, S entry);
   Future<void> pushDelete(ApiClient api, S entry);
 
-  /// True when at least one row hasn't been pushed to the server.
+  /// True when at least one row hasn't been pushed to the server, one a closed
+  /// store left in the files included: the next drain here sends it.
   bool get hasPending =>
-      rowsById.values.any((e) => e.syncState != SyncState.synced);
+      rowsById.values.any((e) => e.syncState != SyncState.synced) ||
+      _leftIds.isNotEmpty;
 
   /// Count of rows not yet pushed to the server (creates, updates, and
   /// delete tombstones alike).
   int get pendingCount =>
-      rowsById.values.where((e) => e.syncState != SyncState.synced).length;
+      rowsById.values.where((e) => e.syncState != SyncState.synced).length +
+      _leftIds.length;
 
   Future<void> init({Directory? overrideDirectory}) async {
     if (overrideDirectory != null) {
@@ -678,26 +706,43 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
   }
 
   /// The rows whose file was last written with unsent work, by directory, so a
-  /// refresh finds what a closed store left without reading every file. May
-  /// name one since sent or deleted; the file decides.
+  /// refresh or a drain finds what a closed store left without reading every
+  /// file. The file decides: another isolate may have changed it since.
   static final Map<String, Set<String>> _unsentFiles = {};
 
   void _noteUnsentFile(String id) => (_unsentFiles[_chainKey] ??= {}).add(id);
+
+  void _noteFileSettled(String id) => _unsentFiles[_chainKey]?.remove(id);
+
+  static bool _holdsUnsent(OfflineSyncStore store, String id) =>
+      (store.rowsById[id]?.syncState ?? SyncState.synced) != SyncState.synced;
+
+  /// Rows whose file holds unsent work no open store does.
+  List<String> get _leftIds {
+    final ids = _unsentFiles[_chainKey];
+    if (ids == null || ids.every((id) => _holdsUnsent(this, id))) {
+      return const [];
+    }
+    final peers = _peers.toList();
+    return [
+      for (final id in ids)
+        if (!_holdsUnsent(this, id) &&
+            !peers.any((store) => _holdsUnsent(store, id)))
+          id,
+    ];
+  }
 
   /// Takes unsent work no open store holds into this one, which then shows and
   /// sends it: the store that wrote it has closed (decisions § 3449). A row
   /// this store has unsent work on keeps that work. Runs in a turn of the write
   /// chain, after the wipe check, so the files are the signed-in account's.
   Future<void> _takeLeftUnsent() async {
-    bool holds(OfflineSyncStore<S> store, String id) =>
-        (store.rowsById[id]?.syncState ?? SyncState.synced) != SyncState.synced;
     var took = false;
-    for (final id in [...?_unsentFiles[_chainKey]]) {
-      if (holds(this, id) || _peers.any((store) => holds(store, id))) continue;
+    for (final id in _leftIds) {
       try {
         final file = _files.existing(id);
         if (file == null || _unsentIn(file) == null) {
-          _unsentFiles[_chainKey]?.remove(id);
+          _noteFileSettled(id);
           continue;
         }
         await _hold(file, id);
@@ -1027,6 +1072,9 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
   Future<int>? _draining;
 
   Future<int> _drain(ApiClient api) async {
+    // In a turn of the write chain, where a row another store has just taken
+    // is seen as held, and a sign-out's clear has emptied the files.
+    if (_leftIds.isNotEmpty) await _serialised(_takeLeftUnsent);
     {
       var drained = 0;
       for (final id in List<String>.from(rowsById.keys)) {
@@ -1145,6 +1193,7 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
       final left = _files.existing(id);
       if (left != null && _unsentIn(left)?.state == SyncState.pendingDelete) {
         left.deleteSync();
+        _noteFileSettled(id);
       }
       // The row is on its way back, so an answer that holds it may show it.
       _noteMeanwhile((read) => read.gone.remove(id));
@@ -1157,11 +1206,16 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
   /// Show [restored], a row the server has just put back, in every open store
   /// over these files. Unsent work on the same row, a delete made since
   /// included, is newer than the restore and stays.
-  Future<void> installRestored(S restored) async {
+  ///
+  /// [mark] is from before the server was read: nothing is written when the
+  /// account it was read for has signed out since.
+  Future<void> installRestored(
+    S restored, {
+    required AccountMark mark,
+  }) async {
     requireInitialised('installRestored');
-    final before = _wipes;
     await _serialised(() async {
-      if (before != _wipes) return;
+      if (!mark.stands) return;
       await _catchUp(restored.id);
       final kept = _heldUnsent(restored.id);
       for (final store in [..._peers, this]) {
@@ -1239,14 +1293,28 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
   /// these files: another one's refresh would otherwise write its older copy
   /// over the file. A peer holding other unsent work on the row keeps it.
   /// Answers null, with nothing written, when [change] does.
+  ///
+  /// A [change] that makes a row where there is none needs the [mark] of what
+  /// it was made from, and throws when the account has signed out since. One
+  /// that only alters a row needs none: a sign-out takes the row away.
   @protected
-  Future<S?> changeRow(String id, S? Function(S? existing) change) {
+  Future<S?> changeRow(
+    String id,
+    S? Function(S? existing) change, {
+    AccountMark? mark,
+  }) {
     requireInitialised('changeRow');
     return _serialised(() async {
       await _catchUp(id);
       final existing = rowsById[id];
       final next = change(existing);
       if (next == null) return null;
+      if (existing == null) {
+        if (mark == null) {
+          throw StateError('$debugLabel: a row was made without a mark');
+        }
+        requireMark(mark);
+      }
       for (final store in [..._peers, this]) {
         if (!identical(store, this)) {
           final held = store.rowsById[id];
@@ -1463,7 +1531,10 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
     _promises.remove(id);
     _beforeDelete.remove(id);
     _writtenJson.remove(id);
-    if (withFile) _files.existing(id)?.deleteSync();
+    if (withFile) {
+      _files.existing(id)?.deleteSync();
+      _noteFileSettled(id);
+    }
     _noteMeanwhile((read) => read
       ..sent.remove(id)
       ..gone.add(id));
@@ -1498,7 +1569,11 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
   Future<void> _persistRow(S stored, {bool toFile = true}) async {
     requireInitialised('persist');
     final previous = rowsById[stored.id];
+    final unsentFile = _unsentFiles[_chainKey]?.contains(stored.id) ?? false;
     rowsById[stored.id] = stored;
+    // With the row and not after its write, or the row this store has just
+    // settled reads as one a closed store left until the write lands.
+    if (toFile) _noteFile(stored);
     _trashed.remove(stored.id);
     try {
       if (toFile) {
@@ -1507,6 +1582,9 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
         _writtenJson[stored.id] = jsonEncode(_recordOf(stored));
       }
     } catch (_) {
+      if (toFile) {
+        unsentFile ? _noteUnsentFile(stored.id) : _noteFileSettled(stored.id);
+      }
       if (identical(rowsById[stored.id], stored)) {
         if (previous == null) {
           rowsById.remove(stored.id);
@@ -1539,11 +1617,15 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
     }
   }
 
+  void _noteFile(S written) => written.syncState == SyncState.synced
+      ? _noteFileSettled(written.id)
+      : _noteUnsentFile(written.id);
+
   Future<void> _writeRow(S stored) async {
     final json = _recordOf(stored);
     await writeJsonAtomic(_files.of(stored.id), json);
     _writtenJson[stored.id] = jsonEncode(json);
-    if (stored.syncState != SyncState.synced) _noteUnsentFile(stored.id);
+    _noteFile(stored);
   }
 
   /// Re-point the on-disk state at the current `rowsById`. Writes every row
@@ -1612,7 +1694,7 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
         await writeJsonAtomic(file, json);
         _writtenJson[stored.id] = encoded;
         rewriteAtomicWrites++;
-        if (stored.syncState != SyncState.synced) _noteUnsentFile(stored.id);
+        _noteFile(stored);
       } catch (e) {
         debugPrint('$debugLabel: rewrite write failed ${file.path}: $e');
         landed = false;
@@ -1631,7 +1713,9 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
         // and handed back UNCHANGED by a later fetch matched its own stale
         // entry and was never rewritten: resident, rendered, and absent from
         // disk until the next cold load dropped it.
-        _writtenJson.remove(_idOfRowFile(entity.path));
+        final id = _idOfRowFile(entity.path);
+        _writtenJson.remove(id);
+        _noteFileSettled(id);
       } catch (e) {
         debugPrint('$debugLabel: orphan delete failed ${entity.path}: $e');
       }
@@ -1700,12 +1784,17 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
   /// Hydrate rows from a backup archive (the entry `toJson()` shape). Each is
   /// written as `pendingCreate` so [syncWithServer] pushes it once the user
   /// signs in. Additive + idempotent: an id already present is left untouched
-  /// so re-running a restore can't clobber a locally-newer copy.
+  /// so re-running a restore can't clobber a locally-newer copy. Throws, with
+  /// nothing written, when a sign-out came after [mark].
   Future<int> restoreFromBackup(
     List<Map<String, dynamic>> records, {
+    required AccountMark mark,
     bool generateNewIds = false,
   }) =>
-      _serialised(() => _restoreFromBackup(records, generateNewIds));
+      _serialised(() {
+        requireMark(mark);
+        return _restoreFromBackup(records, generateNewIds);
+      });
 
   Future<int> _restoreFromBackup(
     List<Map<String, dynamic>> records,
@@ -1923,6 +2012,18 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
       return null;
     }
   }
+}
+
+/// The account a store held rows for when something began: a form opened, a
+/// button was pressed. A later sign-out makes it stale for good, the same
+/// account signing back in included.
+final class AccountMark {
+  const AccountMark._(this._store, this._wipes);
+
+  final OfflineSyncStore _store;
+  final int _wipes;
+
+  bool get stands => _wipes == _store._wipes;
 }
 
 /// What the phone did while one read was out.

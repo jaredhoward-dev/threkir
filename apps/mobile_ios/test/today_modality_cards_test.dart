@@ -94,6 +94,7 @@ void main() {
       final s = await _stores();
       await tester.runAsync(() async {
         await s.gymStore.createLocal(
+          mark: s.gymStore.accountMark(),
           title: 'Push day',
           startedAt: DateTime.now(),
           sets: const [

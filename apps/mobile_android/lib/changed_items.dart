@@ -181,6 +181,7 @@ class ChangedItems {
   Future<bool> _showRoutine(
       ApiClient api, ChangeRequest r, bool Function() sameReader) async {
     final store = await _routineStore();
+    final mark = store.accountMark();
     final found = await api.fetchGymRoutineDetail(r.itemId!);
     if (!sameReader()) return false;
     if (found == null) {
@@ -188,12 +189,15 @@ class ChangedItems {
       return true;
     }
     final json = found.routine.toJson();
-    await store.installRestored(StoredRoutine(
-      row: json,
-      exercises: StoredRoutineExercise.fromDetail(found.exercises),
-      syncState: SyncState.synced,
-      lastModifiedAt: storedClockOrEpoch(json['last_modified_at']),
-    ));
+    await store.installRestored(
+      StoredRoutine(
+        row: json,
+        exercises: StoredRoutineExercise.fromDetail(found.exercises),
+        syncState: SyncState.synced,
+        lastModifiedAt: storedClockOrEpoch(json['last_modified_at']),
+      ),
+      mark: mark,
+    );
     return true;
   }
 
@@ -209,6 +213,7 @@ class ChangedItems {
       ?r.itemDate,
     };
     if (times.isEmpty) return false;
+    final mark = store.accountMark();
     for (final at in times) {
       final rows = await api.fetchFoodLog(
           from: at, to: at.add(const Duration(seconds: 1)));
@@ -216,11 +221,14 @@ class ChangedItems {
       for (final row in rows) {
         if (row.id != r.itemId) continue;
         final json = row.toJson();
-        await store.installRestored(StoredFood(
-          row: json,
-          syncState: SyncState.synced,
-          lastModifiedAt: storedClockOrEpoch(json['last_modified_at']),
-        ));
+        await store.installRestored(
+          StoredFood(
+            row: json,
+            syncState: SyncState.synced,
+            lastModifiedAt: storedClockOrEpoch(json['last_modified_at']),
+          ),
+          mark: mark,
+        );
         return true;
       }
     }

@@ -42,6 +42,7 @@ void main() {
     final f = await _store('create');
     try {
       final r = await f.store.createLocal(
+        mark: f.store.accountMark(),
         title: 'Push day',
         exercises: [_ex('Bench'), _ex('  '), _ex('Press')],
       );
@@ -60,9 +61,9 @@ void main() {
       () async {
     final f = await _store('reload');
     try {
-      final a = await f.store.createLocal(title: 'A', exercises: [_ex('Squat')]);
+      final a = await f.store.createLocal(mark: f.store.accountMark(), title: 'A', exercises: [_ex('Squat')]);
       await Future<void>.delayed(const Duration(milliseconds: 5));
-      final b = await f.store.createLocal(title: 'B', exercises: [_ex('Dead')]);
+      final b = await f.store.createLocal(mark: f.store.accountMark(), title: 'B', exercises: [_ex('Dead')]);
       final reopened = LocalRoutineStore();
       await reopened.init(overrideDirectory: f.dir);
       expect(reopened.routines.map((r) => r.id), [b.id, a.id]);
@@ -79,7 +80,7 @@ void main() {
       () async {
     final f = await _store('p2p4');
     try {
-      final r = await f.store.createLocal(title: 'Push', exercises: [
+      final r = await f.store.createLocal(mark: f.store.accountMark(), title: 'Push', exercises: [
         StoredRoutineExercise(
           exerciseName: 'Bench',
           exerciseKey: 'bench',
@@ -119,7 +120,7 @@ void main() {
   test('deleteLocal on a pendingCreate routine drops it outright', () async {
     final f = await _store('delete_local');
     try {
-      final r = await f.store.createLocal(title: 'X', exercises: [_ex('Row')]);
+      final r = await f.store.createLocal(mark: f.store.accountMark(), title: 'X', exercises: [_ex('Row')]);
       await f.store.deleteLocal(r.id);
       expect(f.store.byId(r.id), isNull);
       expect(f.store.routines, isEmpty);
@@ -160,7 +161,7 @@ void main() {
     try {
       // A local pendingCreate must survive a server fetch.
       final pending =
-          await f.store.createLocal(title: 'Local', exercises: [_ex('Curl')]);
+          await f.store.createLocal(mark: f.store.accountMark(), title: 'Local', exercises: [_ex('Curl')]);
       await f.store.replaceFromServer([
         (
           routine: <String, dynamic>{
@@ -215,7 +216,7 @@ void main() {
     final f = await _store('upsert_pending');
     try {
       final pending =
-          await f.store.createLocal(title: 'Local', exercises: [_ex('Curl')]);
+          await f.store.createLocal(mark: f.store.accountMark(), title: 'Local', exercises: [_ex('Curl')]);
       final adopted = _server('r-adopted', title: 'Adopted');
       await f.store.upsertFromServer(adopted.routine, adopted.exercises);
       expect(f.store.byId(pending.id), isNotNull);

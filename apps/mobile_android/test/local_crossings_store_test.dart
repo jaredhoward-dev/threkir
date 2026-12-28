@@ -81,6 +81,7 @@ void main() {
   group('createLocal', () {
     test('mints a v4 UUID and marks the row pendingCreate', () async {
       final stored = await store.createLocal(
+        mark: store.accountMark(),
         eventId: eventId,
         checkpointId: checkpointId,
         instanceStart: instanceStart,
@@ -99,6 +100,7 @@ void main() {
 
     test('survives a store reload', () async {
       await store.createLocal(
+        mark: store.accountMark(),
         eventId: eventId,
         checkpointId: checkpointId,
         instanceStart: instanceStart,
@@ -114,6 +116,7 @@ void main() {
     test('lastModifiedAt derives from the same instant as recorded_at',
         () async {
       final stored = await store.createLocal(
+        mark: store.accountMark(),
         eventId: eventId,
         checkpointId: checkpointId,
         instanceStart: instanceStart,
@@ -128,12 +131,14 @@ void main() {
   group('rowsForCheckpoint', () {
     test('filters by event + checkpoint + instance', () async {
       await store.createLocal(
+        mark: store.accountMark(),
         eventId: eventId,
         checkpointId: checkpointId,
         instanceStart: instanceStart,
         bib: '1',
       );
       await store.createLocal(
+        mark: store.accountMark(),
         eventId: eventId,
         checkpointId: 'cccccccc-cccc-cccc-cccc-cccccccccc01',
         instanceStart: instanceStart,
@@ -181,12 +186,14 @@ void main() {
       // same-event-and-checkpoint match: a weekly series files each week
       // under its own key and the screen shows one of them.
       await store.createLocal(
+        mark: store.accountMark(),
         eventId: eventId,
         checkpointId: checkpointId,
         instanceStart: instanceStart,
         bib: 'this-week',
       );
       await store.createLocal(
+        mark: store.accountMark(),
         eventId: eventId,
         checkpointId: checkpointId,
         instanceStart: instanceStart.add(const Duration(days: 7)),
@@ -226,6 +233,7 @@ void main() {
       // re-anchor in its own TimeZone.
       final local = DateTime.utc(2026, 6, 14, 7).toLocal();
       final stored = await store.createLocal(
+        mark: store.accountMark(),
         eventId: eventId,
         checkpointId: checkpointId,
         instanceStart: local,
@@ -306,6 +314,7 @@ void main() {
   group('schema version (_v)', () {
     test('a persisted record carries the current schema version', () async {
       final stored = await store.createLocal(
+        mark: store.accountMark(),
         eventId: eventId,
         checkpointId: checkpointId,
         instanceStart: instanceStart,
@@ -322,6 +331,7 @@ void main() {
     test('drains pendingCreate via upsertCheckpointCrossing', () async {
       final api = _FakeCrossingsApi();
       await store.createLocal(
+        mark: store.accountMark(),
         eventId: eventId,
         checkpointId: checkpointId,
         instanceStart: instanceStart,
@@ -342,6 +352,7 @@ void main() {
         () async {
       final api = _FakeCrossingsApi();
       await store.createLocal(
+        mark: store.accountMark(),
         eventId: eventId,
         checkpointId: checkpointId,
         instanceStart: instanceStart,
@@ -357,6 +368,7 @@ void main() {
     test('per-row failure isolation: failing upsert leaves the row pending',
         () async {
       await store.createLocal(
+        mark: store.accountMark(),
         eventId: eventId,
         checkpointId: checkpointId,
         instanceStart: instanceStart,
@@ -380,6 +392,7 @@ void main() {
     test('offline-create survives a restart then syncs', () async {
       // Stamp offline.
       await store.createLocal(
+        mark: store.accountMark(),
         eventId: eventId,
         checkpointId: checkpointId,
         instanceStart: instanceStart,
@@ -406,6 +419,7 @@ void main() {
   group('replaceFromServer', () {
     test('overwrites synced rows but preserves pendingCreate', () async {
       final mine = await store.createLocal(
+        mark: store.accountMark(),
         eventId: eventId,
         checkpointId: checkpointId,
         instanceStart: instanceStart,

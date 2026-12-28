@@ -111,6 +111,7 @@ class LocalGearStore extends OfflineSyncStore<StoredGear> {
   /// becomes the server id once `syncWithServer` succeeds. Returns the
   /// stored shape so the caller can render it immediately.
   Future<StoredGear> createLocal({
+    required AccountMark mark,
     required String kind,
     required String name,
     String? brand,
@@ -142,19 +143,16 @@ class LocalGearStore extends OfflineSyncStore<StoredGear> {
       syncState: SyncState.pendingCreate,
       lastModifiedAt: now,
     );
-    await persist(stored);
+    await addRow(stored, mark);
     return stored;
   }
 
   /// Patch an existing row. Preserves `pendingCreate` if the row hasn't
   /// been pushed yet — the next sync replays the full insert with the
-  /// merged values.
-  Future<void> updateLocal(String id, Map<String, dynamic> changes) async {
-    final before = wipes;
-    await changeRow(id, (existing) {
-      if (before != wipes) {
-        throw StateError('$debugLabel: the store was cleared before this edit');
-      }
+  /// merged values. Answers false, with nothing written, when the row is not
+  /// here.
+  Future<bool> updateLocal(String id, Map<String, dynamic> changes) async {
+    final changed = await changeRow(id, (existing) {
       if (existing == null) return null;
       return StoredGear(
         row: {...existing.row, ...changes},
@@ -163,6 +161,7 @@ class LocalGearStore extends OfflineSyncStore<StoredGear> {
             : SyncState.pendingUpdate,
       );
     });
+    return changed != null;
   }
 
   /// Stamp `retired_at` to today.

@@ -36,7 +36,7 @@ void main() {
     await food.init(overrideDirectory: tmp('settings_vis_food_'));
     if (loggedLift) {
       await tester.runAsync(() async {
-        await gym.createLocal(title: 'Push day', startedAt: DateTime.now());
+        await gym.createLocal(mark: gym.accountMark(), title: 'Push day', startedAt: DateTime.now());
       });
     }
     return (prefs: prefs, gym: gym, food: food);

@@ -304,6 +304,7 @@ Future<({LocalGymStore store, LocalRoutineStore routines, Directory dir})>
     routines = LocalRoutineStore();
     await routines.init(overrideDirectory: Directory('${dir.path}/routines'));
     await store.createLocal(
+      mark: store.accountMark(),
       title: 'Bench routine',
       startedAt: DateTime.utc(2026, 3, 1, 10),
       durationS: 300,
@@ -663,6 +664,7 @@ void main() {
       // createLocal awaits a real file write, which never completes inside the
       // testWidgets fake-async zone — run it on the real event loop.
       await tester.runAsync(() => store.createLocal(
+            mark: store.accountMark(),
             title: 'Push day',
             startedAt: DateTime.utc(2026, 2, 1),
             sets: const [
@@ -704,6 +706,7 @@ void main() {
         await routines.init(overrideDirectory: Directory('${dir.path}/routines'));
         if (withRecord) {
           await store.createLocal(
+            mark: store.accountMark(),
             title: 'Push day',
             startedAt: DateTime.utc(2026, 2, 1),
             sets: const [
@@ -858,6 +861,7 @@ void main() {
           reason: 'the Log view, with its ⋮');
 
       await tester.runAsync(() => s.store.createLocal(
+            mark: s.store.accountMark(),
             title: 'Pull day',
             startedAt: DateTime.utc(2026, 2, 2),
             sets: const [
@@ -942,6 +946,7 @@ void main() {
       await tester.runAsync(() async {
         await store.init(overrideDirectory: dir);
         await store.createLocal(
+            mark: store.accountMark(),
             title: 'Push day', startedAt: DateTime.utc(2026, 2, 1));
       });
       try {
@@ -969,6 +974,7 @@ void main() {
       await tester.runAsync(() async {
         await store.init(overrideDirectory: dir);
         await store.createLocal(
+            mark: store.accountMark(),
             title: 'Push day', startedAt: DateTime.utc(2026, 2, 1));
       });
       try {
@@ -1015,6 +1021,7 @@ void main() {
         await routines.init(
             overrideDirectory: Directory('${dir.path}/routines'));
         await store.createLocal(
+            mark: store.accountMark(),
             title: 'Push day', startedAt: DateTime.utc(2026, 2, 1));
       });
 

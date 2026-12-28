@@ -105,6 +105,7 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
   String? _checkinLabel;
   SessionCheckin? _checkin;
   String? _workoutId;
+  late final AccountMark? _mark;
   bool _isOwner = false;
   bool _visibilityBusy = false;
   String _planVersion = '';
@@ -115,6 +116,7 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
   @override
   void initState() {
     super.initState();
+    _mark = widget.gymStore?.accountMark();
     _title = widget.titleHint;
     _load();
   }
@@ -479,6 +481,7 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
         : draft.sets;
     try {
       await widget.gymStore!.createLocal(
+        mark: _mark!,
         id: _workoutId,
         title: draft.title,
         startedAt:

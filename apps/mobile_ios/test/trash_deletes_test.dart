@@ -330,7 +330,7 @@ void main() {
     addTearDown(() => dir.delete(recursive: true));
     final store = LocalGymStore();
     await store.init(overrideDirectory: dir);
-    final w = await store.createLocal(startedAt: DateTime.utc(2027));
+    final w = await store.createLocal(mark: store.accountMark(), startedAt: DateTime.utc(2027));
     expect(store.isOnlyHere(w.id), isTrue);
     expect(store.isOnServer(w.id), isFalse);
 
@@ -363,7 +363,7 @@ void main() {
     await store.init(overrideDirectory: dir);
     await _kinds[DeletedItemKind.gymRoutine]!.fromServer(store, ['a']);
     await store.updateLocal(store.byId('a')!,
-        openedAtWipe: store.wipes,
+        mark: store.accountMark(),
         title: 'Pull day',
         exercises: [
           StoredRoutineExercise(

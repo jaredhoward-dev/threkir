@@ -12,6 +12,7 @@ import 'local_meal_template_store.dart';
 import 'local_recipe_store.dart';
 import 'meal_template.dart';
 import 'nutrition_totals.dart' show mealSlots;
+import 'offline_sync_store.dart' show AccountMark;
 import 'recipe.dart';
 import 'typed_decimal.dart';
 import 'widgets/nutrition_log_sheet.dart' show SavedFoodOption;
@@ -23,10 +24,12 @@ import 'widgets/top_banner.dart';
 /// entry; both go to the meal the runner chose, else to the one they were saved
 /// from (decisions § 3353). Nothing here syncs: after the form closes the caller drains [foods],
 /// and also [templates] and [recipes], since a delete reports nothing back.
+/// [mark] is of [foods], from when the form was asked for.
 List<SavedFoodOption> savedFoodOptions({
   required LocalFoodStore foods,
   required LocalMealTemplateStore templates,
   required LocalRecipeStore recipes,
+  required AccountMark mark,
   required AppLocalizations l10n,
 }) =>
     [
@@ -37,7 +40,8 @@ List<SavedFoodOption> savedFoodOptions({
           kcal: _templateCalories(t),
           isRecipe: false,
           savedSlots: _slots(t.items.map((it) => it.mealSlot ?? t.mealSlot)),
-          onLog: (slot, startedAt) => _logTemplate(foods, t, slot, startedAt),
+          onLog: (slot, startedAt) =>
+              _logTemplate(foods, mark, t, slot, startedAt),
           onDelete: () => templates.deleteLocal(t.id),
         ),
       for (final r in recipes.recipes)
@@ -50,7 +54,8 @@ List<SavedFoodOption> savedFoodOptions({
           ).calories,
           isRecipe: true,
           savedSlots: _slots([r.mealSlot]),
-          onLog: (slot, startedAt) => _logRecipe(foods, r, slot, startedAt),
+          onLog: (slot, startedAt) =>
+              _logRecipe(foods, mark, r, slot, startedAt),
           onDelete: () => recipes.deleteLocal(r.id),
         ),
     ];
@@ -85,6 +90,7 @@ List<PlannedRecipeIngredient> _planned(StoredRecipe r) => [
 
 Future<bool> _logTemplate(
   LocalFoodStore foods,
+  AccountMark mark,
   StoredMealTemplate t,
   String? slot,
   DateTime startedAt,
@@ -112,6 +118,7 @@ Future<bool> _logTemplate(
   final estimates = _estimatedFoods(foods);
   for (final it in inputs) {
     await foods.createLocal(
+      mark: mark,
       startedAt: startedAt,
       itemName: it.itemName,
       mealSlot: it.mealSlot,
@@ -129,6 +136,7 @@ Future<bool> _logTemplate(
 
 Future<bool> _logRecipe(
   LocalFoodStore foods,
+  AccountMark mark,
   StoredRecipe r,
   String? slot,
   DateTime startedAt,
@@ -145,6 +153,7 @@ Future<bool> _logRecipe(
   if (input == null) return false;
   final estimates = _estimatedFoods(foods);
   await foods.createLocal(
+    mark: mark,
     startedAt: startedAt,
     itemName: input.itemName,
     mealSlot: input.mealSlot,
@@ -195,6 +204,7 @@ Future<bool> saveEntriesAsMeal(
 }) async {
   if (entries.isEmpty || _saving[templates] == true) return false;
   _saving[templates] = true;
+  final mark = templates.accountMark();
   final l10n = AppLocalizations.of(context);
   try {
     final name = await _askMealName(context, l10n);
@@ -213,6 +223,7 @@ Future<bool> saveEntriesAsMeal(
         ),
     ]);
     await templates.createLocal(
+      mark: mark,
       name: draft.name,
       mealSlot: draft.mealSlot,
       items: [
@@ -250,6 +261,7 @@ Future<bool> saveEntriesAsRecipe(
 }) async {
   if (entries.isEmpty || _saving[recipes] == true) return false;
   _saving[recipes] = true;
+  final mark = recipes.accountMark();
   final l10n = AppLocalizations.of(context);
   try {
     final asked = await _askRecipe(context, l10n);
@@ -268,6 +280,7 @@ Future<bool> saveEntriesAsRecipe(
         ),
     ]);
     await recipes.createLocal(
+      mark: mark,
       name: draft.name,
       servings: asked.servings,
       mealSlot: draft.mealSlot,

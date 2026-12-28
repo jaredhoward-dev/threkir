@@ -482,9 +482,10 @@ class _GymScreenState extends State<GymScreen>
   /// The run screen's "Finish" analogue: keep the logged sets as a plain
   /// workout without re-entering the runner.
   Future<void> _saveDraftAsIs(StoredGymWorkout draft) async {
+    final mark = widget.store.accountMark();
     final l10n = AppLocalizations.of(context);
     try {
-      await saveGymDraftAsIs(widget.store, draft);
+      await saveGymDraftAsIs(widget.store, draft, mark);
       await _maybeSync();
       if (mounted) showTopBanner(context, l10n.gymSessionSaved);
     } catch (e) {

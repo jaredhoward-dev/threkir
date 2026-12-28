@@ -535,7 +535,7 @@ void main() {
           await store.init(overrideDirectory: dir);
           await store.restoreFromBackup([
             for (final w in _page(3)) {'row': w.workout, 'sets': w.sets},
-          ]);
+          ], mark: store.accountMark());
         });
 
     testWidgets('its records are shown for as long as nobody signs in',

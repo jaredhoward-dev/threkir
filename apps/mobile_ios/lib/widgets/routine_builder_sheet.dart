@@ -10,6 +10,7 @@ import '../l10n/gen/app_localizations.dart';
 import 'entry_field_grid.dart';
 import '../metrics.dart';
 import '../local_routine_store.dart';
+import '../offline_sync_store.dart' show AccountMark;
 import '../preferences.dart';
 import '../routine_edit.dart';
 import 'full_screen_form.dart';
@@ -138,7 +139,7 @@ class _RoutineBuilderSheetState extends State<RoutineBuilderSheet> {
   RoutineProblem? _problem;
   String? _error;
   bool _saving = false;
-  late final int _openedAtWipe;
+  late final AccountMark _mark;
   late bool _unfinished = widget.onSaveUnfinished != null;
 
   static final _weight = RoutineWeightFormat(
@@ -152,7 +153,7 @@ class _RoutineBuilderSheetState extends State<RoutineBuilderSheet> {
   void initState() {
     super.initState();
     final existing = widget.existing;
-    _openedAtWipe = widget.store.wipes;
+    _mark = widget.store.accountMark();
     _titleCtl =
         TextEditingController(text: existing?.title ?? widget.seedTitle);
     _notesCtl = TextEditingController(text: existing?.notes);
@@ -277,13 +278,14 @@ class _RoutineBuilderSheetState extends State<RoutineBuilderSheet> {
       final exercises = buildRoutineExercises(form, _weight);
       final stored = existing == null
           ? await widget.store.createLocal(
+              mark: _mark,
               title: title,
               notes: notes.isEmpty ? null : notes,
               exercises: exercises,
             )
           : await widget.store.updateLocal(
               existing,
-              openedAtWipe: _openedAtWipe,
+              mark: _mark,
               title: title,
               notes: notes.isEmpty ? null : notes,
               exercises: exercises,

@@ -1251,6 +1251,7 @@ void main() {
     test('backup includes gym_workouts.json + food_log.json + manifest counts',
         () async {
       await srcGym.createLocal(
+        mark: srcGym.accountMark(),
         title: 'Leg day',
         startedAt: DateTime.utc(2026, 6, 1, 7),
         sets: const [
@@ -1258,6 +1259,7 @@ void main() {
         ],
       );
       await srcFood.createLocal(
+        mark: srcFood.accountMark(),
         startedAt: DateTime.utc(2026, 6, 1, 12),
         itemName: 'Oatmeal',
         calories: 300,
@@ -1291,6 +1293,7 @@ void main() {
 
     test('restore hydrates the gym + food stores from the archive', () async {
       final workout = await srcGym.createLocal(
+        mark: srcGym.accountMark(),
         title: 'Push day',
         startedAt: DateTime.utc(2026, 6, 2, 7),
         sets: const [
@@ -1298,6 +1301,7 @@ void main() {
         ],
       );
       final entry = await srcFood.createLocal(
+        mark: srcFood.accountMark(),
         startedAt: DateTime.utc(2026, 6, 2, 12),
         itemName: 'Banana',
         calories: 90,
@@ -1410,6 +1414,7 @@ void main() {
     test('restore of gym/food is idempotent — re-running keeps the local copy',
         () async {
       await srcGym.createLocal(
+        mark: srcGym.accountMark(),
         title: 'Once',
         startedAt: DateTime.utc(2026, 6, 3, 7),
       );
@@ -1496,10 +1501,12 @@ void main() {
       // pushCreate fails on the PK/RLS, the error is swallowed, hasPending
       // never clears, and every refresh re-runs the drain.
       final workout = await srcGym.createLocal(
+        mark: srcGym.accountMark(),
         title: 'Foreign push day',
         startedAt: DateTime.utc(2026, 6, 5, 7),
       );
       final entry = await srcFood.createLocal(
+        mark: srcFood.accountMark(),
         startedAt: DateTime.utc(2026, 6, 5, 12),
         itemName: 'Foreign banana',
         calories: 90,
@@ -1543,6 +1550,7 @@ void main() {
       // so a second restore lands as a second row rather than being dropped
       // by the idempotence check.
       await srcGym.createLocal(
+        mark: srcGym.accountMark(),
         title: 'Twice',
         startedAt: DateTime.utc(2026, 6, 6, 7),
       );

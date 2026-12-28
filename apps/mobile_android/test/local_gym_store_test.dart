@@ -319,11 +319,13 @@ void main() {
   test('a create under an id already stored returns it instead of logging twice',
       () async {
     final first = await store.createLocal(
+      mark: store.accountMark(),
       id: 'w-1',
       title: 'Flow',
       startedAt: DateTime.utc(2026, 6, 1),
     );
     final again = await store.createLocal(
+      mark: store.accountMark(),
       id: 'w-1',
       title: 'Flow again',
       startedAt: DateTime.utc(2026, 6, 2),
@@ -337,6 +339,7 @@ void main() {
   test('stripping check-ins removes the score and keeps sync state and clock',
       () async {
     final w = await store.createLocal(
+      mark: store.accountMark(),
       title: 'Flow',
       startedAt: DateTime.utc(2026, 6, 1),
       metadata: {
@@ -344,7 +347,7 @@ void main() {
         'session_checkin': {'label': 'Back?', 'score': 6},
       },
     );
-    await store.createLocal(title: 'Plain', startedAt: DateTime.utc(2026, 6, 2));
+    await store.createLocal(mark: store.accountMark(), title: 'Plain', startedAt: DateTime.utc(2026, 6, 2));
     await store.stripSessionCheckins();
     final after = store.byId(w.id)!;
     expect(after.row['metadata'], {'session_plan_id': 'p1'});
@@ -416,6 +419,7 @@ void main() {
     test('repeated reads with no mutation return the identical cached list',
         () async {
       await store.createLocal(
+        mark: store.accountMark(),
         title: 'A',
         startedAt: DateTime.utc(2026, 6, 1),
         sets: [_set('Bench', reps: 5, kg: 60)],
@@ -430,6 +434,7 @@ void main() {
     test('a mutation invalidates the cache and the new workout sorts in',
         () async {
       await store.createLocal(
+        mark: store.accountMark(),
         title: 'older',
         startedAt: DateTime.utc(2026, 6, 1),
         sets: [_set('Bench', reps: 5, kg: 60)],
@@ -437,6 +442,7 @@ void main() {
       final before = store.workouts;
       expect(before, hasLength(1));
       await store.createLocal(
+        mark: store.accountMark(),
         title: 'newer',
         startedAt: DateTime.utc(2026, 6, 5),
         sets: [_set('Squat', reps: 5, kg: 100)],
@@ -453,6 +459,7 @@ void main() {
   group('createLocal', () {
     test('mints a v4 UUID and marks the workout pendingCreate', () async {
       final stored = await store.createLocal(
+        mark: store.accountMark(),
         title: 'Push day',
         startedAt: DateTime.utc(2026, 6, 2, 8),
         sets: [_set('Bench', reps: 8, kg: 60, rpe: 8)],
@@ -470,6 +477,7 @@ void main() {
 
     test('survives a store reload with its sets', () async {
       await store.createLocal(
+        mark: store.accountMark(),
         title: 'Leg day',
         startedAt: DateTime.utc(2026, 6, 2),
         sets: [_set('Squat', reps: 5, kg: 100), _set('Squat', reps: 5, kg: 100)],
@@ -484,8 +492,10 @@ void main() {
 
     test('workouts are sorted newest-started first', () async {
       await store.createLocal(
+          mark: store.accountMark(),
           title: 'Older', startedAt: DateTime.utc(2026, 6, 1));
       await store.createLocal(
+          mark: store.accountMark(),
           title: 'Newer', startedAt: DateTime.utc(2026, 6, 3));
       expect(store.workouts.first.row['title'], 'Newer');
       expect(store.workouts.last.row['title'], 'Older');
@@ -495,7 +505,7 @@ void main() {
   group('schema version (_v)', () {
     test('a persisted record carries the current schema version', () async {
       final stored =
-          await store.createLocal(startedAt: DateTime.utc(2026, 6, 2));
+          await store.createLocal(mark: store.accountMark(), startedAt: DateTime.utc(2026, 6, 2));
       final raw = jsonDecode(
               File('${dir.path}/${stored.id}.json').readAsStringSync())
           as Map<String, dynamic>;
@@ -531,6 +541,7 @@ void main() {
   group('updateLocal', () {
     test('pendingCreate stays pendingCreate and replaces sets', () async {
       final stored = await store.createLocal(
+        mark: store.accountMark(),
         title: 'Draft',
         startedAt: DateTime.utc(2026, 6, 2),
         sets: [_set('Bench', reps: 8, kg: 60)],
@@ -554,6 +565,7 @@ void main() {
 
     test('omitted set list is preserved on a field-only edit', () async {
       final stored = await store.createLocal(
+        mark: store.accountMark(),
         startedAt: DateTime.utc(2026, 6, 2),
         sets: [_set('Bench', reps: 8, kg: 60)],
       );
@@ -565,7 +577,7 @@ void main() {
   group('deleteLocal', () {
     test('pendingCreate workouts disappear without a tombstone', () async {
       final stored =
-          await store.createLocal(startedAt: DateTime.utc(2026, 6, 2));
+          await store.createLocal(mark: store.accountMark(), startedAt: DateTime.utc(2026, 6, 2));
       await store.deleteLocal(stored.id);
       expect(store.workouts, isEmpty);
       final reloaded = LocalGymStore();
@@ -587,7 +599,7 @@ void main() {
   group('replaceFromServer', () {
     test('overwrites synced rows but preserves pendingCreate', () async {
       final mine =
-          await store.createLocal(title: 'Mine', startedAt: DateTime.utc(2026, 6, 2));
+          await store.createLocal(mark: store.accountMark(), title: 'Mine', startedAt: DateTime.utc(2026, 6, 2));
       await store.replaceFromServer([_serverWorkout('server-1', title: 'Server')]);
       expect(store.workouts.any((w) => w.id == mine.id), isTrue,
           reason: 'pendingCreate workout must survive a server refresh');
@@ -708,6 +720,7 @@ void main() {
         _serverWorkout('w2', title: 'Two'),
       ]);
       final mine = await store.createLocal(
+          mark: store.accountMark(),
           title: 'Offline', startedAt: DateTime.utc(2026, 6, 4));
       expect(jsonFiles(), hasLength(3));
 
@@ -821,6 +834,7 @@ void main() {
         () async {
       final api = _FakeGymApi();
       final stored = await store.createLocal(
+        mark: store.accountMark(),
         title: 'Push day',
         startedAt: DateTime.utc(2026, 6, 2),
         sets: [_set('Bench', reps: 8, kg: 60)],
@@ -882,6 +896,7 @@ void main() {
 
     test('a draft whose create was never acknowledged is replaced by it too', () async {
       final stored = await store.createLocal(
+        mark: store.accountMark(),
         startedAt: DateTime.utc(2026, 6, 1),
         sets: [_set('Squat', reps: 5, kg: 80)],
         metadata: {
@@ -933,7 +948,7 @@ void main() {
         _serverWorkout('sync-kill'),
       ]);
       final created =
-          await store.createLocal(title: 'Fresh', startedAt: DateTime.utc(2026, 6, 2));
+          await store.createLocal(mark: store.accountMark(), title: 'Fresh', startedAt: DateTime.utc(2026, 6, 2));
       await store.updateLocal('sync-edit', title: 'Edited');
       await store.deleteLocal('sync-kill');
 
@@ -951,7 +966,7 @@ void main() {
     test('per-row failure isolation: failing create leaves the row pending',
         () async {
       final stored =
-          await store.createLocal(startedAt: DateTime.utc(2026, 6, 2));
+          await store.createLocal(mark: store.accountMark(), startedAt: DateTime.utc(2026, 6, 2));
       final api = _FakeGymApi()..failedCreates = {stored.id};
 
       final drained = await store.syncWithServer(api);
@@ -1011,7 +1026,7 @@ void main() {
       // concurrent drains over one store are reachable — they would push the
       // same row twice and race each other's state writes.
       final stored =
-          await store.createLocal(startedAt: DateTime.utc(2026, 6, 2));
+          await store.createLocal(mark: store.accountMark(), startedAt: DateTime.utc(2026, 6, 2));
       final api = _GatedGymApi();
 
       final first = store.syncWithServer(api);
@@ -1044,6 +1059,7 @@ void main() {
 
     test('a create writes a summary carrying the windowed fields', () async {
       final stored = await store.createLocal(
+        mark: store.accountMark(),
         title: 'Push day',
         startedAt: DateTime.utc(2026, 6, 2, 8),
         sets: [_set('Bench', reps: 8, kg: 60), _set('Bench', reps: 8, kg: 60)],
@@ -1061,6 +1077,7 @@ void main() {
 
     test('an update refreshes the summary in place', () async {
       final stored = await store.createLocal(
+        mark: store.accountMark(),
         title: 'Draft',
         startedAt: DateTime.utc(2026, 6, 2),
         sets: [_set('Bench', reps: 8, kg: 60)],
@@ -1074,7 +1091,7 @@ void main() {
 
     test('a pendingCreate delete drops the summary', () async {
       final stored =
-          await store.createLocal(startedAt: DateTime.utc(2026, 6, 2));
+          await store.createLocal(mark: store.accountMark(), startedAt: DateTime.utc(2026, 6, 2));
       await store.deleteLocal(stored.id);
       expect(indexSummaries(), isEmpty);
     });
@@ -1094,6 +1111,7 @@ void main() {
         _serverWorkout('w2', title: 'Two'),
       ]);
       await store.createLocal(
+          mark: store.accountMark(),
           title: 'Offline', startedAt: DateTime.utc(2026, 6, 4));
       await store.replaceFromServer([_serverWorkout('w1', title: 'One')]);
       final ids = indexSummaries().map((s) => s['id']).toSet();
@@ -1123,13 +1141,14 @@ void main() {
           sets: const [],
           syncState: GymSyncState.synced,
         ).toJson(),
-      ]);
+      ], mark: store.accountMark());
       expect(imported, 2);
       expect(indexSummaries().map((s) => s['id']).toSet(), {'r1', 'r2'});
     });
 
     test('cold-load self-heals when index.json is deleted', () async {
       await store.createLocal(
+          mark: store.accountMark(),
           title: 'Kept', startedAt: DateTime.utc(2026, 6, 2));
       File('${dir.path}/index.json').deleteSync();
 
@@ -1143,6 +1162,7 @@ void main() {
     test('cold-load self-heals when an orphan row file is not in the index',
         () async {
       await store.createLocal(
+          mark: store.accountMark(),
           title: 'Kept', startedAt: DateTime.utc(2026, 6, 2));
       // A row file the on-disk index doesn't know about (a crash between the
       // row write and the index flush) — drift must trigger a full-walk
@@ -1170,7 +1190,7 @@ void main() {
     });
 
     test('debugReadIndex tolerates a structurally-invalid index', () async {
-      await store.createLocal(startedAt: DateTime.utc(2026, 6, 2));
+      await store.createLocal(mark: store.accountMark(), startedAt: DateTime.utc(2026, 6, 2));
       // summaries is not a List → structurally invalid → null, never a throw.
       File('${dir.path}/index.json')
           .writeAsStringSync(jsonEncode({'_v': 1, 'summaries': 'nope'}));
@@ -1191,6 +1211,7 @@ void main() {
     test('a structurally-invalid index forces a clean cold-load rebuild',
         () async {
       await store.createLocal(
+          mark: store.accountMark(),
           title: 'Kept', startedAt: DateTime.utc(2026, 6, 2));
       File('${dir.path}/index.json')
           .writeAsStringSync(jsonEncode({'_v': 1, 'summaries': 'nope'}));
@@ -1207,12 +1228,16 @@ void main() {
     test('loadInWindow returns rows in the half-open [from, to) day window',
         () async {
       await store.createLocal(
+          mark: store.accountMark(),
           title: 'Day 1', startedAt: DateTime.utc(2026, 6, 1, 9));
       await store.createLocal(
+          mark: store.accountMark(),
           title: 'Day 2 AM', startedAt: DateTime.utc(2026, 6, 2, 6));
       await store.createLocal(
+          mark: store.accountMark(),
           title: 'Day 2 PM', startedAt: DateTime.utc(2026, 6, 2, 20));
       await store.createLocal(
+          mark: store.accountMark(),
           title: 'Day 3', startedAt: DateTime.utc(2026, 6, 3, 0));
 
       final inDay2 = await store.loadInWindow(
@@ -1223,9 +1248,9 @@ void main() {
 
     test('estimateRowsInWindow counts from the index without hydrating',
         () async {
-      await store.createLocal(startedAt: DateTime.utc(2026, 6, 2, 6));
-      await store.createLocal(startedAt: DateTime.utc(2026, 6, 2, 20));
-      await store.createLocal(startedAt: DateTime.utc(2026, 6, 4));
+      await store.createLocal(mark: store.accountMark(), startedAt: DateTime.utc(2026, 6, 2, 6));
+      await store.createLocal(mark: store.accountMark(), startedAt: DateTime.utc(2026, 6, 2, 20));
+      await store.createLocal(mark: store.accountMark(), startedAt: DateTime.utc(2026, 6, 4));
       final n = await store.estimateRowsInWindow(
           DateTime.utc(2026, 6, 2), DateTime.utc(2026, 6, 3));
       expect(n, 2);
@@ -1233,6 +1258,7 @@ void main() {
 
     test('loadInWindow hydrates the full row (with its sets)', () async {
       await store.createLocal(
+        mark: store.accountMark(),
         title: 'Leg day',
         startedAt: DateTime.utc(2026, 6, 2, 8),
         sets: [_set('Squat', reps: 5, kg: 100)],
@@ -1249,6 +1275,7 @@ void main() {
     test('a drained pendingCreate flips to synced in the index', () async {
       final api = _FakeGymApi();
       final stored = await store.createLocal(
+          mark: store.accountMark(),
           title: 'Push', startedAt: DateTime.utc(2026, 6, 2));
       await store.syncWithServer(api);
       expect(store.byId(stored.id)!.syncState, GymSyncState.synced);
@@ -1273,6 +1300,7 @@ void main() {
         () async {
       expect(store.olderSetsMissing, isFalse);
       await store.createLocal(
+          mark: store.accountMark(),
           title: 'Offline', startedAt: DateTime.utc(2026, 6, 1));
       expect(mark().existsSync(), isFalse);
       expect((await restarted()).olderSetsMissing, isFalse);
@@ -1286,7 +1314,7 @@ void main() {
 
       test('signed out, the restored workouts are all there is, restarts '
           'included', () async {
-        await store.restoreFromBackup([archived('a'), archived('b')]);
+        await store.restoreFromBackup([archived('a'), archived('b')], mark: store.accountMark());
         await store.ensureOlderSets(null);
         expect(store.olderSetsMissing, isFalse);
         expect(store.olderSetsFailed, isFalse);
@@ -1297,7 +1325,7 @@ void main() {
 
       test('signed in, the account may hold more before anything is sent',
           () async {
-        await store.restoreFromBackup([archived('a')]);
+        await store.restoreFromBackup([archived('a')], mark: store.accountMark());
         final api = _OlderSetsApi(['newer'])..hold = Completer<void>();
         final read = store.ensureOlderSets(api);
         expect(store.olderSetsMissing, isTrue);
@@ -1309,7 +1337,7 @@ void main() {
 
       test('once sent, it is not known to be everything until a refresh lands',
           () async {
-        await store.restoreFromBackup([archived('a'), archived('b')]);
+        await store.restoreFromBackup([archived('a'), archived('b')], mark: store.accountMark());
         await store.syncWithServer(_FakeGymApi());
         expect(store.olderSetsMissing, isTrue);
         expect((await restarted()).olderSetsMissing, isTrue);
@@ -1328,7 +1356,7 @@ void main() {
 
       test('the read behind it reaches workouts newer than the backup',
           () async {
-        await store.restoreFromBackup([archived('a')]);
+        await store.restoreFromBackup([archived('a')], mark: store.accountMark());
         await store.syncWithServer(_FakeGymApi());
         final api = _OlderSetsApi();
         final before = DateTime.now();
@@ -1337,12 +1365,12 @@ void main() {
       });
 
       test('a sign-out forgets that anyone signed in', () async {
-        await store.restoreFromBackup([archived('a')]);
+        await store.restoreFromBackup([archived('a')], mark: store.accountMark());
         store.noteSignIn(_OlderSetsApi());
         expect(store.olderSetsMissing, isTrue);
         await store.clear();
         expect(store.olderSetsMissing, isFalse);
-        await store.restoreFromBackup([archived('b')]);
+        await store.restoreFromBackup([archived('b')], mark: store.accountMark());
         expect(store.olderSetsMissing, isFalse);
 
         // A screen still open can ask while the session is on its way out.
@@ -1462,6 +1490,7 @@ void main() {
     test('a store that has only pushed its own workouts may hide older ones, '
         'before a restart as after it', () async {
       await store.createLocal(
+          mark: store.accountMark(),
           title: 'Offline', startedAt: DateTime.utc(2026, 6, 1));
       final loaded = await restarted();
       await loaded.syncWithServer(_FakeGymApi());
@@ -1479,6 +1508,7 @@ void main() {
       await store.replaceFromServer(_page(2), fetchLimit: kGymFetchLimit);
       await store.clear();
       await store.createLocal(
+          mark: store.accountMark(),
           title: 'Next account', startedAt: DateTime.utc(2026, 6, 1));
       await store.syncWithServer(_FakeGymApi());
 
@@ -1707,6 +1737,7 @@ void main() {
       await shortPage(store);
       final other = await restarted();
       final mine = await other.createLocal(
+          mark: other.accountMark(),
           title: 'Unsent', startedAt: DateTime.utc(2026, 6, 3));
       expect(other.olderSetsMissing, isFalse);
 
@@ -1784,7 +1815,7 @@ void main() {
         row: _serverWorkout('w0').workout,
         sets: const [],
         syncState: GymSyncState.synced,
-      ));
+      ), mark: store.accountMark());
       await Future.wait([wipe, install]);
       expect(store.rowsById, isEmpty);
       expect(dir.listSync(), isEmpty);
@@ -1794,9 +1825,11 @@ void main() {
   group('clear (sign-out wipe)', () {
     test('wipes in-memory rows + every on-disk file + the index', () async {
       await store.createLocal(
+          mark: store.accountMark(),
           title: 'Synced', startedAt: DateTime.utc(2026, 6, 1));
       await store.syncWithServer(_FakeGymApi());
       await store.createLocal(
+          mark: store.accountMark(),
           title: 'Pending', startedAt: DateTime.utc(2026, 6, 2));
       expect(store.workouts, hasLength(2));
       expect(dir.listSync().whereType<File>(), isNotEmpty);
@@ -1813,6 +1846,7 @@ void main() {
         'a wiped pendingCreate is not pushed under the next user on the next '
         'drain', () async {
       final priorUser = await store.createLocal(
+          mark: store.accountMark(),
           title: 'Prior user workout', startedAt: DateTime.utc(2026, 6, 1));
       expect(store.byId(priorUser.id)!.syncState, GymSyncState.pendingCreate);
 
@@ -1827,6 +1861,7 @@ void main() {
 
     test('a fresh store over the cleared dir loads empty', () async {
       await store.createLocal(
+          mark: store.accountMark(),
           title: 'Gone', startedAt: DateTime.utc(2026, 6, 1));
       await store.clear();
 

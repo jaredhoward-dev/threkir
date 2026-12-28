@@ -90,6 +90,7 @@ void main() {
     final f = await _store('create');
     try {
       final t = await f.store.createLocal(
+        mark: f.store.accountMark(),
         name: 'Pre-run breakfast',
         mealSlot: 'breakfast',
         items: [_item('Oats', calories: 300), _item('  '), _item('Banana')],
@@ -109,9 +110,9 @@ void main() {
       () async {
     final f = await _store('reload');
     try {
-      final a = await f.store.createLocal(name: 'A', items: [_item('Oats')]);
+      final a = await f.store.createLocal(mark: f.store.accountMark(), name: 'A', items: [_item('Oats')]);
       await Future<void>.delayed(const Duration(milliseconds: 5));
-      final b = await f.store.createLocal(name: 'B', items: [_item('Rice')]);
+      final b = await f.store.createLocal(mark: f.store.accountMark(), name: 'B', items: [_item('Rice')]);
       final reopened = LocalMealTemplateStore();
       await reopened.init(overrideDirectory: f.dir);
       expect(reopened.templates.map((t) => t.id), [b.id, a.id]);
@@ -124,7 +125,7 @@ void main() {
   test('item macros + slot round-trip on disk', () async {
     final f = await _store('roundtrip');
     try {
-      final t = await f.store.createLocal(name: 'Lunch', items: [
+      final t = await f.store.createLocal(mark: f.store.accountMark(), name: 'Lunch', items: [
         StoredMealTemplateItem(
           itemName: 'Chicken bowl',
           mealSlot: 'lunch',
@@ -150,7 +151,7 @@ void main() {
   test('deleteLocal on a pendingCreate template drops it outright', () async {
     final f = await _store('delete_local');
     try {
-      final t = await f.store.createLocal(name: 'X', items: [_item('Egg')]);
+      final t = await f.store.createLocal(mark: f.store.accountMark(), name: 'X', items: [_item('Egg')]);
       await f.store.deleteLocal(t.id);
       expect(f.store.byId(t.id), isNull);
       expect(f.store.templates, isEmpty);
@@ -189,7 +190,7 @@ void main() {
     final f = await _store('newer_wins');
     try {
       final pending =
-          await f.store.createLocal(name: 'Local', items: [_item('Toast')]);
+          await f.store.createLocal(mark: f.store.accountMark(), name: 'Local', items: [_item('Toast')]);
       await f.store.replaceFromServer([
         (
           template: <String, dynamic>{
@@ -214,7 +215,7 @@ void main() {
       () async {
     final store = LocalMealTemplateStore();
     await expectLater(
-      store.createLocal(name: 'Never saved', items: [_item('Oats')]),
+      store.createLocal(mark: store.accountMark(), name: 'Never saved', items: [_item('Oats')]),
       throwsA(isA<StateError>().having((e) => e.message, 'message',
           allOf(contains('local_meal_template_store'), contains('init()')))),
     );
@@ -238,7 +239,7 @@ void main() {
     final f = await _store('replace_gate');
     try {
       final local =
-          await f.store.createLocal(name: 'Local', items: [_item('Toast')]);
+          await f.store.createLocal(mark: f.store.accountMark(), name: 'Local', items: [_item('Toast')]);
       f.store.dir = null;
       await expectLater(
         f.store.replaceFromServer([
@@ -310,7 +311,7 @@ void main() {
       store = f.store;
       addTearDown(() => dir.deleteSync(recursive: true));
       server = _Server()..loseAnswer = true;
-      id = (await store.createLocal(name: 'Chilli', items: [_item('Beans')]))
+      id = (await store.createLocal(mark: store.accountMark(), name: 'Chilli', items: [_item('Beans')]))
           .id;
       await store.syncWithServer(server);
       server.loseAnswer = false;

@@ -21,6 +21,7 @@ import '../l10n/number_format.dart';
 import '../l10n/locale_support.dart';
 import '../local_gym_store.dart';
 import '../local_routine_store.dart';
+import '../offline_sync_store.dart' show AccountMark;
 import '../preferences.dart';
 import '../routine_edit_conflict.dart';
 import '../routine_history.dart';
@@ -289,6 +290,7 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
   }
 
   Future<void> _edit(StoredRoutine r) async {
+    final mark = widget.gymStore.accountMark();
     final l10n = AppLocalizations.of(context);
     final drafts = [
       for (final w in widget.gymStore.workouts)
@@ -305,7 +307,7 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
       unfinishedSets: [
         for (final w in drafts) gymDraftLoggedCount(w.row['metadata']),
       ].fold(0, (a, b) => a + b),
-      onSaveUnfinished: drafts.isEmpty ? null : () => _keepDrafts(drafts),
+      onSaveUnfinished: drafts.isEmpty ? null : () => _keepDrafts(drafts, mark),
     );
     if (saved == null) return;
     final synced = await _maybeSync(r.id);
@@ -314,12 +316,13 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
         context, synced ? l10n.gymRoutineCreated : l10n.commonSavedOnPhone);
   }
 
-  Future<bool> _keepDrafts(List<StoredGymWorkout> drafts) async {
+  Future<bool> _keepDrafts(
+      List<StoredGymWorkout> drafts, AccountMark mark) async {
     final l10n = AppLocalizations.of(context);
     final api = widget.api;
     try {
       for (final draft in drafts) {
-        await saveGymDraftAsIs(widget.gymStore, draft);
+        await saveGymDraftAsIs(widget.gymStore, draft, mark);
       }
       if (api != null) unawaited(widget.gymStore.syncWithServer(api));
       if (mounted) showTopBanner(context, l10n.gymSessionSaved);
@@ -487,6 +490,7 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
   /// a second draft would hide the first (decisions § 3377). Mirrors web's
   /// `/gym/session/[routineId]`.
   Future<void> _startSession(StoredRoutine shown) async {
+    final mark = widget.gymStore.accountMark();
     await _askForUnfinished(shown);
     // The page stays usable during the wait: whoever has opened another one
     // since is not pulled out of it, and an edit saved meanwhile counts.
@@ -496,7 +500,7 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
     final offer = _unfinishedSession(r);
     if (offer != null && offer.outdated) {
       if (await _confirmKeepOutdated(offer.draft) && mounted) {
-        await _keepDrafts([offer.draft]);
+        await _keepDrafts([offer.draft], mark);
       }
       return;
     }

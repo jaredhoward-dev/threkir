@@ -20,7 +20,8 @@ import 'gym_prs.dart';
 import 'gym_routine.dart';
 import 'local_gym_store.dart';
 import 'local_routine_store.dart' show RoutineSyncState, StoredRoutine;
-import 'offline_sync_store.dart' show SyncState, storedClockOrEpoch;
+import 'offline_sync_store.dart'
+    show AccountMark, SyncState, storedClockOrEpoch;
 
 /// Does a `gym_workouts` row's metadata bag carry an in-flight guided session?
 ///
@@ -71,10 +72,13 @@ int gymDraftLoggedCount(Object? metadata) {
 /// Keep an unfinished session's logged sets as a plain workout: the draft
 /// marker goes, and no adherence verdict is claimed, since it never ran to
 /// completion.
-Future<void> saveGymDraftAsIs(LocalGymStore store, StoredGymWorkout draft) =>
+///
+/// [mark] is of [store], from when [draft] was read.
+Future<void> saveGymDraftAsIs(
+        LocalGymStore store, StoredGymWorkout draft, AccountMark mark) =>
     store.updateLocal(
       draft.id,
-      from: store.editStart(draft.copy),
+      from: (copy: draft.copy, mark: mark),
       metadata: {...(draft.row['metadata'] as Map? ?? const {})}
         ..remove(MetadataKeys.gymSessionDraft),
     );
@@ -233,6 +237,7 @@ Future<void> refreshOpenGymDraft(
   required bool Function() mayWrite,
 }) async {
   final checked = <String>{};
+  final mark = store.accountMark();
   final open = await api.fetchGymSessionDraft(routineId);
   if (!mayWrite()) return;
   if (open != null) {
@@ -245,7 +250,7 @@ Future<void> refreshOpenGymDraft(
     checked.add(found.id);
     final held = store.byId(found.id);
     if (held == null || !held.lastModifiedAt.isAfter(found.lastModifiedAt)) {
-      await store.installRestored(found);
+      await store.installRestored(found, mark: mark);
     }
   }
   // One this phone still holds as unfinished, which the server did not name.

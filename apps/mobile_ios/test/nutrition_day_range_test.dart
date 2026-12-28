@@ -337,7 +337,7 @@ void main() {
     api.hold = Completer();
     final reading = range.show(_week);
     final before =
-        await store.createLocal(startedAt: DateTime(2026, 8, 13, 9), itemName: 'a');
+        await store.createLocal(mark: store.accountMark(), startedAt: DateTime(2026, 8, 13, 9), itemName: 'a');
     await store.syncWithServer(api);
     api.hold!.complete();
     await reading;
@@ -347,7 +347,7 @@ void main() {
   test('food waiting when the read goes out and sent during it is kept',
       () async {
     final waiting =
-        await store.createLocal(startedAt: DateTime(2026, 8, 13, 9), itemName: 'a');
+        await store.createLocal(mark: store.accountMark(), startedAt: DateTime(2026, 8, 13, 9), itemName: 'a');
     api.hold = Completer();
     final reading = range.show(_week);
     await store.syncWithServer(api);
@@ -399,6 +399,7 @@ void main() {
 
   test('food sent while the answer waits its turn is kept', () async {
     final made = await store.createLocal(
+        mark: store.accountMark(),
         startedAt: DateTime(2026, 8, 13, 9), itemName: 'a');
     final gate = Completer<void>();
     final sent = serialiseStoreWrite(dir.path, () async {
@@ -437,7 +438,7 @@ void main() {
 
   test('adding a food asks for nothing and answers for no day', () async {
     await range.show(_week);
-    await store.createLocal(startedAt: DateTime(2026, 8, 5, 9), itemName: 'a');
+    await store.createLocal(mark: store.accountMark(), startedAt: DateTime(2026, 8, 5, 9), itemName: 'a');
     expect(range.knownDays, isNot(contains('2026-08-05')));
     expect(api.foodReads, hasLength(1));
   });

@@ -183,6 +183,7 @@ class LocalFoodStore extends OfflineSyncStore<StoredFood> {
   /// Mint a new UUID and persist a pending-create entry. Returns the
   /// stored shape so the caller can render it immediately.
   Future<StoredFood> createLocal({
+    required AccountMark mark,
     required DateTime startedAt,
     required String itemName,
     String? mealSlot,
@@ -227,7 +228,7 @@ class LocalFoodStore extends OfflineSyncStore<StoredFood> {
       syncState: SyncState.pendingCreate,
       lastModifiedAt: now,
     );
-    await persist(stored);
+    await addRow(stored, mark);
     return stored;
   }
 
@@ -236,10 +237,12 @@ class LocalFoodStore extends OfflineSyncStore<StoredFood> {
   /// sharing was a choice about the old entry, so neither is copied.
   Future<StoredFood> logAgain(
     FoodEntry source, {
+    required AccountMark mark,
     required DateTime startedAt,
     required String mealSlot,
   }) =>
       createLocal(
+        mark: mark,
         startedAt: startedAt,
         itemName: source.itemName,
         mealSlot: mealSlot,
@@ -261,7 +264,8 @@ class LocalFoodStore extends OfflineSyncStore<StoredFood> {
   /// `pendingCreate` if the entry hasn't been pushed yet — the next sync
   /// replays the full insert with the merged values. Decided when this write's
   /// turn comes, so an edit made as the create leaves knows it was sent.
-  Future<void> updateLocal(
+  /// Answers false, with nothing written, when the entry is not here.
+  Future<bool> updateLocal(
     String id, {
     String? itemName,
     String? mealSlot,
@@ -280,7 +284,7 @@ class LocalFoodStore extends OfflineSyncStore<StoredFood> {
     double? cholesterolMg,
     bool? isPublic,
   }) async {
-    await changeRow(id, (existing) {
+    final changed = await changeRow(id, (existing) {
       if (existing == null) return null;
       final now = DateTime.now().toUtc();
       final values = <String, dynamic>{
@@ -344,6 +348,7 @@ class LocalFoodStore extends OfflineSyncStore<StoredFood> {
         lastModifiedAt: now,
       );
     });
+    return changed != null;
   }
 
   static const _editable = [

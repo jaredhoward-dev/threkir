@@ -132,6 +132,7 @@ class _CheckpointCheckinScreenState extends State<CheckpointCheckinScreen> {
       _store.holdOpen(() => _stampHeld(isOut: isOut));
 
   Future<void> _stampHeld({required bool isOut}) async {
+    final mark = _store.accountMark();
     final cp = _selected;
     final bib = _bib.text.trim();
     if (cp == null) return;
@@ -159,6 +160,7 @@ class _CheckpointCheckinScreenState extends State<CheckpointCheckinScreen> {
     final now = DateTime.now().toUtc();
     try {
       await _store.createLocal(
+        mark: mark,
         eventId: widget.eventId,
         checkpointId: cp.id,
         instanceStart: widget.instanceStart,

@@ -183,6 +183,7 @@ class LocalRecipeStore extends OfflineSyncStore<StoredRecipe> {
   /// ingredients are dropped (mirroring web `createRecipe`). Returns the stored
   /// shape so the caller can render it immediately.
   Future<StoredRecipe> createLocal({
+    required AccountMark mark,
     required String name,
     double servings = 1,
     String? mealSlot,
@@ -209,7 +210,7 @@ class LocalRecipeStore extends OfflineSyncStore<StoredRecipe> {
       syncState: SyncState.pendingCreate,
       lastModifiedAt: now,
     );
-    await persist(stored);
+    await addRow(stored, mark);
     return stored;
   }
 

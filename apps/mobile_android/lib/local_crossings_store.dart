@@ -145,6 +145,7 @@ class LocalCrossingsStore extends OfflineSyncStore<StoredCrossing> {
   /// requires a weigh-in AND consent is true (fail-closed, §150). Returns the
   /// stored shape so the caller can render it immediately.
   Future<StoredCrossing> createLocal({
+    required AccountMark mark,
     required String eventId,
     required String checkpointId,
     required DateTime instanceStart,
@@ -183,7 +184,7 @@ class LocalCrossingsStore extends OfflineSyncStore<StoredCrossing> {
       syncState: SyncState.pendingCreate,
       lastModifiedAt: now,
     );
-    await persist(stored);
+    await addRow(stored, mark);
     return stored;
   }
 

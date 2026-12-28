@@ -9,7 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/local_food_store.dart';
-import '../lib/offline_sync_store.dart' show SyncState;
+import '../lib/offline_sync_store.dart' show AccountMark, SyncState;
 import '../lib/plate_photo_client.dart';
 import '../lib/screens/plate_photo_screen.dart';
 import '../lib/settings_destination.dart';
@@ -20,6 +20,7 @@ class _FakeStore extends LocalFoodStore {
 
   @override
   Future<StoredFood> createLocal({
+    required AccountMark mark,
     required DateTime startedAt,
     required String itemName,
     String? mealSlot,
@@ -46,6 +47,7 @@ class _RecordingStore extends LocalFoodStore {
 
   @override
   Future<StoredFood> createLocal({
+    required AccountMark mark,
     required DateTime startedAt,
     required String itemName,
     String? mealSlot,

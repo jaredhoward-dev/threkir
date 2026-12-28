@@ -138,7 +138,7 @@ void main() {
   testWidgets('a workout, its routines', (tester) async {
     final gym = await given(tester, LocalGymStore());
     final made = await tester.runAsync(
-        () => gym.createLocal(title: 'Push', startedAt: DateTime.utc(2026)));
+        () => gym.createLocal(mark: gym.accountMark(), title: 'Push', startedAt: DateTime.utc(2026)));
     await closes(
       tester,
       GymDetailScreen(api: null, store: gym, workoutId: made!.id),

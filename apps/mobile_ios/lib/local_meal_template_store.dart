@@ -184,6 +184,7 @@ class LocalMealTemplateStore extends OfflineSyncStore<StoredMealTemplate> {
   /// are dropped (mirroring web `createMealTemplate`). Returns the stored shape
   /// so the caller can render it immediately.
   Future<StoredMealTemplate> createLocal({
+    required AccountMark mark,
     required String name,
     String? mealSlot,
     List<StoredMealTemplateItem> items = const [],
@@ -207,7 +208,7 @@ class LocalMealTemplateStore extends OfflineSyncStore<StoredMealTemplate> {
       syncState: SyncState.pendingCreate,
       lastModifiedAt: now,
     );
-    await persist(stored);
+    await addRow(stored, mark);
     return stored;
   }
 

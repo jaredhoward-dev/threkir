@@ -154,7 +154,7 @@ ActivePlanOverview _planWithWorkoutToday() {
 /// § 63 self-hiding).
 Future<void> _seedLoggedLift(WidgetTester tester, dynamic s) async {
   await tester.runAsync(() async {
-    await s.gymStore.createLocal(title: 'Push day', startedAt: DateTime.now());
+    await s.gymStore.createLocal(mark: s.gymStore.accountMark(), title: 'Push day', startedAt: DateTime.now());
   });
 }
 
@@ -348,6 +348,7 @@ void main() {
       await _seedLoggedLift(tester, s);
       await tester.runAsync(() async {
         await s.foodStore.createLocal(
+            mark: s.foodStore.accountMark(),
             startedAt: DateTime.now(), itemName: 'Oats', calories: 300);
       });
       await pumpShell(tester, s);

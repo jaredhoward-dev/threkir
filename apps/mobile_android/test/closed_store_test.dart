@@ -182,11 +182,11 @@ void main() {
     test('while a save waits for its drain leaves nothing past a sign-out',
         () async {
       final screen = await gear();
-      await screen.createLocal(kind: 'shoe', name: 'One');
+      await screen.createLocal(mark: screen.accountMark(), kind: 'shoe', name: 'One');
       api.gate = Completer<void>();
       final drain = screen.syncWithServer(api);
       await api.started.future;
-      final later = await screen.createLocal(kind: 'shoe', name: 'Two');
+      final later = await screen.createLocal(mark: screen.accountMark(), kind: 'shoe', name: 'Two');
       final brief = screen.syncRowBriefly(api, later.id);
       screen.dispose();
 
@@ -221,7 +221,7 @@ void main() {
 
     test('sends nothing more, and the next store sends its work', () async {
       final screen = await open(LocalRoutineStore());
-      final made = await screen.createLocal(title: 'Push day');
+      final made = await screen.createLocal(mark: screen.accountMark(), title: 'Push day');
       final tab = LocalRoutineStore();
       screen.dispose();
       expect(await screen.syncWithServer(api), 0);
@@ -237,7 +237,7 @@ void main() {
       final saved = Completer<void>();
       final work = screen.holdOpen(() async {
         await saved.future;
-        await screen.createLocal(kind: 'shoe', name: 'Mine');
+        await screen.createLocal(mark: screen.accountMark(), kind: 'shoe', name: 'Mine');
         return screen.syncWithServer(api);
       });
       screen.dispose();
@@ -247,6 +247,85 @@ void main() {
       expect(await screen.holdOpen(() => screen.syncWithServer(api)), 0);
       expect(OfflineSyncStore.debugNotClosed(dir.path.split('/').last),
           isEmpty);
+    });
+
+    group('leaves unsent work that another store', () {
+      late LocalGearStore app;
+      late LocalGearStore other;
+      late LocalGearStore screen;
+
+      setUp(() async {
+        app = await gear();
+        other = await gear();
+        screen = await gear();
+        await screen.createLocal(
+            mark: screen.accountMark(), kind: 'shoe', name: 'Left');
+      });
+
+      test('sends in its next drain, once, with no refresh before it',
+          () async {
+        expect(app.hasPending, isFalse);
+        screen.dispose();
+        expect((app.hasPending, app.pendingCount), (true, 1));
+
+        expect(await app.syncWithServer(api), 1);
+
+        expect(api.calls, ['create Left']);
+        expect(named(app.rowsById.values.single), 'Left');
+        expect((app.hasPending, other.hasPending), (false, false));
+        expect(await app.syncWithServer(api), 0);
+        expect(await other.syncWithServer(api), 0);
+        expect(api.calls, hasLength(1));
+      });
+
+      test('is not what a row reads as while its sent state is being written',
+          () async {
+        final settled = <(bool, int)>[];
+        var done = false;
+        final sending =
+            screen.syncWithServer(api).whenComplete(() => done = true);
+        while (!done) {
+          if (screen.rowsById.values.single.syncState == SyncState.synced) {
+            settled.add((screen.hasPending, app.pendingCount));
+          }
+          await Future<void>.delayed(Duration.zero);
+        }
+        expect(await sending, 1);
+        expect(settled, isNotEmpty);
+        expect(settled.toSet(), {(false, 0)});
+      });
+
+      test('is sent once when two stores drain together', () async {
+        screen.dispose();
+        final sent = await Future.wait(
+            [app.syncWithServer(api), other.syncWithServer(api)]);
+        expect(sent.fold(0, (a, b) => a + b), 1);
+        expect(api.calls, ['create Left']);
+      });
+
+      test('leaves alone while its own send is still out', () async {
+        api.gate = Completer<void>();
+        final sending = screen.syncWithServer(api);
+        await api.started.future;
+        screen.dispose();
+
+        expect(app.hasPending, isFalse);
+        expect(await app.syncWithServer(api), 0);
+        api.gate!.complete();
+        expect(await sending, 1);
+        expect(api.calls, ['create Left']);
+        expect(app.hasPending, isFalse);
+      });
+
+      test('never sends for the account that signs in next', () async {
+        screen.dispose();
+        final clearing = app.clear();
+        expect(await app.syncWithServer(api), 0);
+        await clearing;
+        expect(await app.syncWithServer(api), 0);
+        expect(api.calls, isEmpty);
+        expect(app.hasPending, isFalse);
+      });
     });
 
     test('takes a late write, made on the row as the files have it', () async {
@@ -308,7 +387,7 @@ void main() {
       final other = await gear();
       other.rowsById['g1'] = app.rowsById['g1']!;
       await app.installRestored(
-          StoredGear(row: _row('g1'), syncState: SyncState.synced));
+          StoredGear(row: _row('g1'), syncState: SyncState.synced), mark: app.accountMark());
       await expectLeft();
     });
 
@@ -342,7 +421,7 @@ void main() {
       expect(
         await app.restoreFromBackup([
           {'row': _row('g1', name: 'Archived')},
-        ]),
+        ], mark: app.accountMark()),
         0,
       );
       await expectLeft();

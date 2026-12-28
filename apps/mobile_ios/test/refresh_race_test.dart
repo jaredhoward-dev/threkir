@@ -347,6 +347,7 @@ void main() {
     }) async {
       final store = await open(LocalCrossingsStore.new);
       final made = await store.createLocal(
+          mark: store.accountMark(),
           eventId: 'e',
           checkpointId: 'c',
           instanceStart: start,
@@ -673,7 +674,7 @@ void main() {
   test('an edit to a shoe no refresh has brought back yet stands', () async {
     final store = LocalGearStore();
     await store.init(overrideDirectory: dir);
-    final made = await store.createLocal(kind: 'shoe', name: 'Old');
+    final made = await store.createLocal(mark: store.accountMark(), kind: 'shoe', name: 'Old');
     await _send(store, made.id);
     await store.refreshWith(() async {
       await store.updateLocal(made.id, {'name': 'New'});
@@ -715,7 +716,7 @@ void main() {
     test('is shown and sent by the store that refreshes', () async {
       final first = await gear();
       final second = await gear();
-      final made = await second.createLocal(kind: 'shoe', name: 'Mine');
+      final made = await second.createLocal(mark: second.accountMark(), kind: 'shoe', name: 'Mine');
       second.dispose();
 
       await first.refreshWith(() async => [_row('g1')], first.replaceFromServer);
@@ -762,7 +763,7 @@ void main() {
     test('is left alone while another open store holds it', () async {
       final first = await gear();
       final second = await gear();
-      final made = await second.createLocal(kind: 'shoe', name: 'Mine');
+      final made = await second.createLocal(mark: second.accountMark(), kind: 'shoe', name: 'Mine');
 
       await first.refreshWith(() async => [_row('g1')], first.replaceFromServer);
 
@@ -773,7 +774,7 @@ void main() {
     test('is left alone while that store is still sending it', () async {
       final first = await gear();
       final second = await gear();
-      final made = await second.createLocal(kind: 'shoe', name: 'Mine');
+      final made = await second.createLocal(mark: second.accountMark(), kind: 'shoe', name: 'Mine');
       final api = _Api()..gate = Completer<void>();
       final drain = second.syncWithServer(api);
       await api.started.future;
@@ -792,8 +793,8 @@ void main() {
     test('is not written back by a send that outlives a sign-out', () async {
       final first = await gear();
       final second = await gear();
-      await second.createLocal(kind: 'shoe', name: 'One');
-      await second.createLocal(kind: 'shoe', name: 'Two');
+      await second.createLocal(mark: second.accountMark(), kind: 'shoe', name: 'One');
+      await second.createLocal(mark: second.accountMark(), kind: 'shoe', name: 'Two');
       final api = _Api()..gate = Completer<void>();
       final drain = second.syncWithServer(api);
       await api.started.future;
@@ -828,7 +829,7 @@ void main() {
     test('is not taken after a sign-out', () async {
       final first = await gear();
       final second = await gear();
-      await second.createLocal(kind: 'shoe', name: 'Mine');
+      await second.createLocal(mark: second.accountMark(), kind: 'shoe', name: 'Mine');
       second.dispose();
       await first.refreshWith(() async {
         await first.clear();

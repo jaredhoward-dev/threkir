@@ -14,6 +14,7 @@ import '../lib/gym_compose_draft.dart';
 import '../lib/offline_store_wipe.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/local_gym_store.dart';
+import '../lib/offline_sync_store.dart' show AccountMark;
 import '../lib/widgets/gym_compose_sheet.dart';
 import 'exercise_demo_gate_on.dart';
 import 'pump_until.dart';
@@ -105,6 +106,7 @@ ExerciseRow _row(String id, String name, String nameKey) => ExerciseRow(
 class _ThrowingGymStore extends LocalGymStore {
   @override
   Future<StoredGymWorkout> createLocal({
+    required AccountMark mark,
     String? id,
     String? title,
     required DateTime startedAt,
@@ -1541,6 +1543,7 @@ void main() {
         late final StoredGymWorkout stored;
         await tester.runAsync(() async {
           stored = await f.store.createLocal(
+            mark: f.store.accountMark(),
             title: 'Leg day',
             startedAt: DateTime.utc(2026, 9, 17),
             sets: [
