@@ -160,6 +160,14 @@ final DateTime kUnknownStoredClock = DateTime.utc(1970);
 DateTime storedClockOrEpoch(dynamic v) =>
     parseServerTimestamp(v) ?? kUnknownStoredClock;
 
+/// What the server said of rows a full page did not hold: the [ids] it was
+/// asked about, and those of them it still has.
+typedef AskedRows<R> = ({Set<String> ids, List<R> rows});
+
+/// How many such rows one refresh asks about. The rest stay as they are until
+/// the next one, which has fewer to ask.
+const int kMaxAskedRows = 200;
+
 /// Disk-backed per-row sync-state machine shared by the gear / gym / food
 /// stores (decisions §73 + §122). One JSON file per row under
 /// `<appDocs>/<storeSubdir>/`, an in-memory `ChangeNotifier` so screens
@@ -413,6 +421,28 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
     } finally {
       _readsOut.remove(meanwhile);
     }
+  }
+
+  /// Asks the server about rows [missing] from a full page, which a row that
+  /// was moved past the page is as much as a deleted one. Answers which ids it
+  /// asked and those still there; a row not among the ids stays as it is. For
+  /// inside the read of a [refreshWith]. Never throws: no answer names no ids.
+  @protected
+  Future<AskedRows<R>> askAbout<R>(
+    Iterable<String> missing,
+    Future<List<R>> Function(List<String> ids) ask,
+  ) async {
+    final ids = missing.take(kMaxAskedRows).toList();
+    if (ids.isNotEmpty) {
+      try {
+        final rows = await ask(ids).timeout(kBackendLoadTimeout);
+        return (ids: ids.toSet(), rows: rows);
+      } catch (e) {
+        debugPrint('$debugLabel: ${ids.length} rows past the page not asked '
+            'about: $e');
+      }
+    }
+    return (ids: <String>{}, rows: <R>[]);
   }
 
   static int _readsBegun = 0;

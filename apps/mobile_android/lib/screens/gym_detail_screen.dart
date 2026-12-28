@@ -141,6 +141,7 @@ class _GymDetailScreenState extends State<GymDetailScreen> {
       await widget.store.refreshFromServer(
         () => api.fetchGymWorkoutsWithSets(limit: kGymFetchLimit),
         fetchLimit: kGymFetchLimit,
+        ask: api.fetchGymWorkoutsWithSetsByIds,
       );
     } catch (e) {
       _isOnline = false;

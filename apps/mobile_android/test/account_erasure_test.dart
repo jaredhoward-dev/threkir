@@ -18,6 +18,7 @@ import '../lib/local_run_store.dart';
 import '../lib/map_view_memory.dart' show kExploreViewKey;
 import '../lib/offline_store_wipe.dart' show wipeInProgressRecording;
 import '../lib/screens/roadbook_screen.dart' show roadbookPlanPrefsKey;
+import '../lib/sent_maps_store.dart';
 import '../lib/strava_import_service.dart';
 import '../lib/watch_ingest_queue.dart';
 import '../lib/watch_sent_routes.dart';
@@ -719,6 +720,30 @@ void main() {
       {'user_id': _other, 'n': 2},
     ]);
     expect(prefs.getString('sb-session'), session);
+  });
+
+  test('the maps noted as sent are kept by account, and go with it', () async {
+    SharedPreferences.setMockInitialValues({});
+    const maps = SentMapsStore();
+    await maps.sent(_gone, 'a');
+    await maps.sent(_gone, 'b');
+    await maps.sent(_other, 'c');
+    expect(await maps.sentBy(_gone), {'a', 'b'});
+    await maps.settled(_gone, ['a', 'c']);
+    expect(await maps.sentBy(_gone), {'b'});
+
+    expect(await eraseAccountPrefs(_gone), isTrue);
+    expect(await maps.sentBy(_gone), isEmpty);
+    expect(await maps.sentBy(_other), {'c'});
+  });
+
+  test('both isolates keep which maps were sent', () {
+    for (final path in ['lib/main.dart', 'lib/background_sync.dart']) {
+      final src = File(path).readAsStringSync();
+      final kept = src.indexOf('ApiClient.sentMaps = const SentMapsStore();');
+      expect(kept, isNonNegative, reason: path);
+      expect(kept, lessThan(src.indexOf('api = ApiClient();')), reason: path);
+    }
   });
 
   test('waiting heart rate goes with its run', () async {

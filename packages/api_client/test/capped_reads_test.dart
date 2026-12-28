@@ -105,6 +105,52 @@ void main() {
     });
   });
 
+  // An id left out of the answer is taken for a deleted workout.
+  group('fetchGymWorkoutsWithSetsByIds', () {
+    test('asks for the owner\'s own, a hundred ids at a time', () async {
+      fake.replies.addAll([
+        [
+          {'id': _id('w', 0), 'started_at': _at},
+        ],
+        [
+          {'id': _id('w', 120), 'started_at': _at},
+        ],
+        [
+          {'id': 's', 'workout_id': _id('w', 120), 'set_index': 0},
+        ],
+      ]);
+      final read = await api.fetchGymWorkoutsWithSetsByIds(
+          [for (var i = 0; i < 150; i++) _id('w', i)]);
+      expect([for (final r in read) r.workout['id']],
+          [_id('w', 0), _id('w', 120)]);
+      expect([for (final r in read) r.sets.length], [0, 1]);
+      expect(fake.requests, hasLength(3));
+      for (final r in fake.requests.take(2)) {
+        final q = r.url.queryParameters;
+        expect(q['user_id'], 'eq.user-1');
+        expect(q['id'], startsWith('in.('));
+        expect(q.containsKey('started_at'), isFalse);
+      }
+    });
+
+    test('a refused read throws', () {
+      fake.replies.add(null);
+      expect(api.fetchGymWorkoutsWithSetsByIds(['w']),
+          throwsA(isA<PostgrestException>()));
+    });
+
+    test('with nobody signed in it throws rather than answer "none"', () async {
+      final nobody = SupabaseClient('http://127.0.0.1:24321', 'test-anon-key',
+          httpClient: fake);
+      addTearDown(nobody.dispose);
+      final signedOut = ApiClient.withClient(nobody);
+      await expectLater(
+          signedOut.fetchGymWorkoutsWithSetsByIds(['w']), throwsException);
+      await expectLater(signedOut.fetchFoodLogByIds(['f']), throwsException);
+      expect(fake.requests, isEmpty);
+    });
+  });
+
   group('fetchGymSetsUpTo', () {
     final sets = [
       for (var i = 0; i < 1250; i++)

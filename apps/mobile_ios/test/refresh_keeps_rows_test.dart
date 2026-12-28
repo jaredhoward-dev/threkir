@@ -295,6 +295,109 @@ void main() {
     expect(store.rowsById.keys, ['kept']);
   });
 
+  // Decisions § 3545.
+  group('a workout a full page left out is asked about:', () {
+    final january = DateTime.utc(2026, 1, 1);
+    final july = DateTime.utc(2026, 7, 1);
+    late LocalGymStore store;
+    final asked = <String>[];
+
+    setUp(() async {
+      asked.clear();
+      store = await open();
+      await store.replaceFromServer([
+        _workout('moved', startedAt: july),
+        _workout('deleted', startedAt: july),
+        _workout('w1'),
+      ]);
+    });
+
+    Future<void> refresh(
+      Future<List<GymServerWorkout>> Function(List<String> ids) ask, {
+      List<_Workout>? page,
+    }) =>
+        store.refreshFromServer(
+          () async =>
+              page ??
+              [
+                _workout('w1'),
+                _workout('w0', startedAt: DateTime.utc(2026, 5, 1)),
+              ],
+          fetchLimit: 2,
+          ask: (ids) {
+            asked.addAll(ids);
+            return ask(ids);
+          },
+        );
+
+    test('one moved to an earlier date stays at it, a deleted one goes',
+        () async {
+      await refresh((ids) async => [
+            _workout('moved',
+                title: 'Earlier', startedAt: january, changedAt: july),
+          ]);
+      expect(asked, unorderedEquals(['moved', 'deleted']));
+      for (final s in [store, await open()]) {
+        expect(s.rowsById.keys, unorderedEquals(['w1', 'w0', 'moved']));
+        expect(s.byId('moved')!.startedAt, january);
+        expect(s.byId('moved')!.row['title'], 'Earlier');
+      }
+      expect(store.olderSetsMissing, isTrue);
+
+      asked.clear();
+      await refresh((ids) async => const []);
+      expect(asked, isEmpty, reason: 'it is behind the page now');
+      expect(store.byId('moved'), isNotNull);
+    });
+
+    test('with no answer both stay, until one comes', () async {
+      await refresh((ids) async => throw const SocketException('offline'));
+      for (final s in [store, await open()]) {
+        expect(s.rowsById.keys,
+            unorderedEquals(['w1', 'w0', 'moved', 'deleted']));
+      }
+      await refresh((ids) async => const []);
+      expect(store.rowsById.keys, unorderedEquals(['w1', 'w0']));
+    });
+
+    test('an edit made here while it was asked stays', () async {
+      await refresh((ids) async {
+        await store.updateLocal('moved', title: 'Mine');
+        return const [];
+      });
+      expect(store.byId('moved')!.row['title'], 'Mine');
+      expect(store.byId('moved')!.syncState, SyncState.pendingUpdate);
+      expect(store.byId('deleted'), isNull);
+    });
+
+    test('one deleted here while it was asked does not come back', () async {
+      await refresh((ids) async {
+        await store.dropGone('moved');
+        return [_workout('moved', startedAt: january)];
+      });
+      expect(store.byId('moved'), isNull);
+    });
+
+    test('a page that is not full is everything, so nothing is asked',
+        () async {
+      await refresh((ids) async => const [], page: [_workout('w1')]);
+      expect(asked, isEmpty);
+      expect(store.rowsById.keys, ['w1']);
+    });
+
+    test('no more than the limit are asked about, and the rest stay', () async {
+      await store.replaceFromServer([
+        for (var i = 0; i < kMaxAskedRows + 5; i++)
+          _workout('x$i', startedAt: july),
+      ]);
+      await refresh((ids) async => const []);
+      expect(asked, hasLength(kMaxAskedRows));
+      expect(store.rowsById, hasLength(2 + 5));
+      await refresh((ids) async => const []);
+      expect(store.rowsById.keys, unorderedEquals(['w1', 'w0']));
+    });
+  });
+
   group('the page is checked before the bound:', () {
     final january = DateTime.utc(2026, 1, 1);
     final july = DateTime.utc(2026, 7, 1);

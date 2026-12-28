@@ -56,6 +56,7 @@ import 'screens/roadbook_screen.dart' show currentRoadbookRouteId;
 import 'screens/run_screen.dart'
     show runRecordingActive, runResumePending, runSessionBusy;
 import 'missing_run_pull.dart' show pullChangedRuns;
+import 'sent_maps_store.dart';
 import 'server_refresh.dart';
 import 'settings_cache.dart';
 import 'session_resume_store.dart';
@@ -397,6 +398,7 @@ void main() async {
   if (hasSupabase && ApiClient.isInitialized) {
     try {
       rememberHealthConsentAnswers(prefs);
+      ApiClient.sentMaps = const SentMapsStore();
       api = ApiClient();
       final sp = await SharedPreferences.getInstance();
       settingsSync = SettingsSyncService(

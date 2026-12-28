@@ -255,6 +255,10 @@ List<({Map<String, dynamic> workout, List<Map<String, dynamic>> sets})> _page(
         ),
     ];
 
+/// For a refresh with no workout to ask about.
+Future<List<GymServerWorkout>> _noAsk(List<String> ids) =>
+    throw StateError('asked about $ids');
+
 GymSetInput _set(String name,
         {int? reps, double? kg, double? rpe, int? durationS}) =>
     (
@@ -1344,12 +1348,12 @@ void main() {
 
         await expectLater(
             store.refreshFromServer(() async => throw Exception('offline'),
-                fetchLimit: kGymFetchLimit),
+                fetchLimit: kGymFetchLimit, ask: _noAsk),
             throwsException);
         expect(store.olderSetsMissing, isTrue);
 
         await store.refreshFromServer(() async => _page(3),
-            fetchLimit: kGymFetchLimit);
+            fetchLimit: kGymFetchLimit, ask: _noAsk);
         expect(store.olderSetsMissing, isFalse);
         expect((await restarted()).olderSetsMissing, isFalse);
       });
@@ -1789,6 +1793,7 @@ void main() {
             return _page(count);
           },
           fetchLimit: 3,
+          ask: _noAsk,
         );
         // Through another instance: it empties every open store.
         final wiper = LocalGymStore();
@@ -1804,7 +1809,8 @@ void main() {
 
     test('and one with no sign-out is taken and answered', () async {
       final page =
-          await store.refreshFromServer(() async => _page(2), fetchLimit: 3);
+          await store.refreshFromServer(() async => _page(2),
+              fetchLimit: 3, ask: _noAsk);
       expect(page, hasLength(2));
       expect(store.rowsById, hasLength(2));
     });

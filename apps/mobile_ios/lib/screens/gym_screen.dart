@@ -350,6 +350,7 @@ class _GymScreenState extends State<GymScreen>
             .fetchGymWorkoutsWithSets(limit: kGymFetchLimit)
             .timeout(kBackendLoadTimeout),
         fetchLimit: kGymFetchLimit,
+        ask: api.fetchGymWorkoutsWithSetsByIds,
       );
       if (widget.store.hasPending) {
         await widget.store.syncWithServer(api);

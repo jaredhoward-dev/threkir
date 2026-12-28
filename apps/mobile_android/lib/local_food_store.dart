@@ -412,13 +412,56 @@ class LocalFoodStore extends OfflineSyncStore<StoredFood> {
   /// the web or Claude, so a window of days would leave an older one out. The
   /// limit is the timeline's own cap: a meal past it cannot show there.
   Future<void> refreshRecent(ApiClient api) async {
-    await refreshWith(
-      () => api.fetchRecentFoodLog(limit: kActivityTimelineLimit),
+    await refreshWith<
+        ({
+          List<Map<String, dynamic>> page,
+          AskedRows<Map<String, dynamic>>? asked,
+        })>(
+      () async {
+        final page = [
+          for (final r
+              in await api.fetchRecentFoodLog(limit: kActivityTimelineLimit))
+            r.toJson(),
+        ];
+        if (page.length < kActivityTimelineLimit) {
+          return (page: page, asked: null);
+        }
+        final inPage = {for (final row in page) row['id']};
+        final start = _startOf(page);
+        return (
+          page: page,
+          asked: await askAbout(
+            [
+              for (final f in rowsById.values)
+                if (f.syncState == SyncState.synced &&
+                    !inPage.contains(f.id) &&
+                    !outsideFetchWindow(f.startedAt, start, null))
+                  f.id,
+            ],
+            (ids) async => [
+              for (final r in await api.fetchFoodLogByIds(ids)) r.toJson(),
+            ],
+          ),
+        );
+      },
       (fresh) => replaceFromServer(
-        [for (final r in fresh) r.toJson()],
+        fresh.page,
         fetchLimit: kActivityTimelineLimit,
+        asked: fresh.asked,
       ),
     );
+  }
+
+  /// Where a full [page] of the newest entries stops speaking for the rest. A
+  /// saved meal's items share one time, so the page can end partway through
+  /// them: rows at the bound itself may be past the page too.
+  static DateTime? _startOf(List<Map<String, dynamic>> page) {
+    DateTime? oldest;
+    for (final row in page) {
+      final ts = parseServerTimestamp(row['started_at']);
+      if (ts != null && (oldest == null || ts.isBefore(oldest))) oldest = ts;
+    }
+    return oldest?.add(const Duration(microseconds: 1));
   }
 
   /// Replace the in-memory state from a fresh `food_log` fetch. Pending-*
@@ -435,15 +478,19 @@ class LocalFoodStore extends OfflineSyncStore<StoredFood> {
   /// the window, an absent synced row is treated as deleted and pruned. With no
   /// window (both null) this is a full replace: every absent synced row is
   /// pruned, the right behaviour only when the caller fetched the COMPLETE set.
+  ///
+  /// [asked] is what the server said of the rows a full page left out: only one
+  /// it was asked about and no longer has goes (decisions § 3545).
   Future<void> replaceFromServer(
     List<Map<String, dynamic>> serverRows, {
     DateTime? windowStart,
     DateTime? windowEnd,
     int? fetchLimit,
+    AskedRows<Map<String, dynamic>>? asked,
   }) async {
     requireInitialised('replaceFromServer');
     await takeAnswer(
-        () => _takeRows(serverRows, windowStart, windowEnd, fetchLimit));
+        () => _takeRows(serverRows, windowStart, windowEnd, fetchLimit, asked));
   }
 
   Future<void> _takeRows(
@@ -451,18 +498,12 @@ class LocalFoodStore extends OfflineSyncStore<StoredFood> {
     DateTime? windowStart,
     DateTime? windowEnd,
     int? fetchLimit,
+    AskedRows<Map<String, dynamic>>? asked,
   ) async {
     if (windowStart == null &&
         fetchLimit != null &&
         serverRows.length >= fetchLimit) {
-      DateTime? oldest;
-      for (final row in serverRows) {
-        final ts = parseServerTimestamp(row['started_at']);
-        if (ts != null && (oldest == null || ts.isBefore(oldest))) oldest = ts;
-      }
-      // A saved meal's items share one time, so the page can end partway
-      // through them: rows at the bound itself may be past the page too.
-      windowStart = oldest?.add(const Duration(microseconds: 1));
+      windowStart = _startOf(serverRows);
     }
     // An entry the answer holds is taken from it, whatever day the copy held
     // here is dated.
@@ -473,14 +514,15 @@ class LocalFoodStore extends OfflineSyncStore<StoredFood> {
       if (entry.value.syncState != SyncState.synced) {
         preserved[entry.key] = entry.value;
       } else if (!inPage.contains(entry.key) &&
-          outsideFetchWindow(entry.value.startedAt, windowStart, windowEnd)) {
+          (outsideFetchWindow(entry.value.startedAt, windowStart, windowEnd) ||
+              (asked != null && !asked.ids.contains(entry.key)))) {
         preserved[entry.key] = entry.value;
       } else {
         syncedLocal[entry.key] = entry.value;
       }
     }
     final next = <String, StoredFood>{};
-    for (final row in serverRows) {
+    for (final row in [...serverRows, ...?asked?.rows]) {
       final id = row['id'] as String;
       if (preserved.containsKey(id)) {
         next[id] = preserved.remove(id)!;
