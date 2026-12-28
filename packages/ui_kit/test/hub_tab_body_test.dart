@@ -912,6 +912,47 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    // "99+" at twice the text size was 21 dp tall over an icon that starts
+    // 12 dp down the button, and hid its top third.
+    testWidgets('a badge covers no more of the icon at twice the text size '
+        'than at the ordinary one', (tester) async {
+      final store = HubPrimaryActions()
+        ..publishTitleActions(0, [
+          sync(() {},
+              icon: Icons.cloud_upload, tooltip: 'Sync', badgeCount: 250),
+        ]);
+      addTearDown(store.dispose);
+      Future<double> covered(double scale) async {
+        await tester.pumpWidget(MaterialApp(
+          theme: AppTheme.light,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: TextScaler.linear(scale)),
+            child: child!,
+          ),
+          home: Scaffold(
+            appBar: AppBar(
+              actions: [HubTitleActions(actions: store, tab: 0)],
+            ),
+          ),
+        ));
+        final seat = tester.getRect(find.byKey(slot));
+        final icon = tester.getRect(find.byIcon(Icons.cloud_upload));
+        expect(seat.size, const Size.square(kMinInteractiveDimension));
+        expect(icon.center.dx, seat.center.dx);
+        expect(icon.bottom, lessThanOrEqualTo(seat.bottom));
+        if (scale == 1) expect(icon.center.dy, seat.center.dy);
+        return tester.getRect(find.byType(Badge)).bottom - icon.top;
+      }
+
+      final ordinary = await covered(1);
+      expect(ordinary, moreOrLessEquals(4, epsilon: 0.5));
+      for (final scale in [1.15, 1.3, 2.0]) {
+        expect(await covered(scale), lessThanOrEqualTo(ordinary + 1),
+            reason: 'at ${scale}x');
+      }
+    });
+
     testWidgets('a button calls the body\'s newest callback', (tester) async {
       final calls = <String>[];
       final tag = ValueNotifier('first');
