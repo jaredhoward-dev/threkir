@@ -216,7 +216,7 @@ void main() {
   }) =>
       store.updateLocal(
         opened,
-        openedAtWipe: store.wipes,
+        mark: store.accountMark(),
         title: title,
         exercises: exercises ?? opened.exercises,
       );
@@ -270,7 +270,7 @@ void main() {
   });
 
   test('an edit of a routine never sent stays one create', () async {
-    final made = await store.createLocal(title: 'New', exercises: [_ex('Row')]);
+    final made = await store.createLocal(mark: store.accountMark(), title: 'New', exercises: [_ex('Row')]);
     await edit(made, exercises: [_ex('Row'), _ex('Curl')]);
     expect(store.byId(made.id)!.syncState, SyncState.pendingCreate);
     await store.syncWithServer(server);
@@ -282,7 +282,7 @@ void main() {
 
   test('an edit after a create whose answer was lost does not write over what '
       'was done to it since', () async {
-    final made = await store.createLocal(title: 'New', exercises: [_ex('Row')]);
+    final made = await store.createLocal(mark: store.accountMark(), title: 'New', exercises: [_ex('Row')]);
     server.loseAnswer = true;
     await store.syncWithServer(server);
     server.loseAnswer = false;
@@ -456,13 +456,13 @@ void main() {
 
   test('a form left open across a sign out saves nothing', () async {
     final opened = await shared();
-    final wipe = store.wipes;
+    final mark = store.accountMark();
     // Sign-out clears through an instance of its own.
     await (await open()).clear();
     expect(store.routines, isEmpty);
     await expectLater(
       store.updateLocal(opened,
-          openedAtWipe: wipe, title: 'Edited', exercises: opened.exercises),
+          mark: mark, title: 'Edited', exercises: opened.exercises),
       throwsStateError,
     );
     expect(store.routines, isEmpty);
@@ -472,7 +472,7 @@ void main() {
     late StoredRoutine made;
 
     setUp(() async {
-      made = await store.createLocal(title: 'New', exercises: [_ex('Row')]);
+      made = await store.createLocal(mark: store.accountMark(), title: 'New', exercises: [_ex('Row')]);
       server.loseAnswer = true;
       await store.syncWithServer(server);
       server.loseAnswer = false;
@@ -543,7 +543,7 @@ void main() {
     await edit(await shared());
     final backup = store.byId('r1')!.toJson();
     await store.clear();
-    await store.restoreFromBackup([backup]);
+    await store.restoreFromBackup([backup], mark: store.accountMark());
     await store.syncWithServer(server);
     expect(server.routines['r1']!.routine.title, 'Edited');
     expect(store.byId('r1')!.syncState, SyncState.synced);
@@ -557,7 +557,7 @@ void main() {
         version: '2026-07-01T00:00:00.000Z',
         exercises: [_ex('Row', id: 'e1')]);
     await store.clear();
-    await store.restoreFromBackup([backup]);
+    await store.restoreFromBackup([backup], mark: store.accountMark());
     await store.syncWithServer(server);
     expect(server.routines['r1']!.routine.title, 'Newer');
     expect(store.byId('r1')!.title, 'Newer');

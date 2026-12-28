@@ -145,6 +145,7 @@ void main() {
     await tester.runAsync(() async {
       for (final (name, slot, daysAgo) in logged) {
         await store.createLocal(
+          mark: store.accountMark(),
           startedAt: now.subtract(Duration(days: daysAgo)),
           itemName: name,
           mealSlot: slot,

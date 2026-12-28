@@ -20,7 +20,12 @@ import 'local_gym_store.dart';
 import 'local_route_store.dart';
 import 'local_run_store.dart';
 import 'offline_sync_store.dart'
-    show SyncState, SyncStateWire, parseServerTimestamp, storedClockOrEpoch;
+    show
+        AccountMark,
+        SyncState,
+        SyncStateWire,
+        parseServerTimestamp,
+        storedClockOrEpoch;
 import 'restore_columns.dart';
 import 'restore_warning.dart';
 import 'row_file.dart';
@@ -1434,6 +1439,7 @@ class BackupService {
     required OwnedRows owned,
     required LocalGymStore? gymStore,
   }) async {
+    final mark = gymStore?.accountMark();
     final version = owned.gymVersionsWithoutSets[id];
     final held = parseServerTimestamp(version);
     final archived = parseServerTimestamp(record['last_modified_at']);
@@ -1448,15 +1454,18 @@ class BackupService {
     }
     final answer = await fillGymSets(api, id, version: version, sets: sets);
     if (answer.status != GymWorkoutSaveStatus.saved) return false;
-    if (gymStore?.byId(id) != null && api.userId == uid) {
+    if (mark != null && gymStore?.byId(id) != null && api.userId == uid) {
       final now = answer.copy!;
       try {
-        await gymStore!.installRestored(StoredGymWorkout(
-          row: now.row,
-          sets: now.sets,
-          syncState: SyncState.synced,
-          lastModifiedAt: storedClockOrEpoch(now.version),
-        ));
+        await gymStore!.installRestored(
+          StoredGymWorkout(
+            row: now.row,
+            sets: now.sets,
+            syncState: SyncState.synced,
+            lastModifiedAt: storedClockOrEpoch(now.version),
+          ),
+          mark: mark,
+        );
       } catch (e) {
         debugPrint('[restore] gym sets not stored here: '
             '${loggableMessage('$e')}');
@@ -1595,17 +1604,20 @@ class BackupService {
   Future<void> _restoreGymFood(
     Archive archive,
     LocalGymStore? gymStore,
+    AccountMark? gymMark,
     LocalFoodStore? foodStore,
+    AccountMark? foodMark,
     RestoreResult result,
     bool generateNewIds,
   ) async {
-    if (gymStore != null) {
+    if (gymStore != null && gymMark != null) {
       final gym = _withUsableIds(archivedGymWorkouts(archive),
           RestoreWarningKind.gymUnusableId, result);
       if (gym.isNotEmpty) {
         try {
           result.gymWorkoutsImported += await gymStore.restoreFromBackup(
             gym,
+            mark: gymMark,
             generateNewIds: generateNewIds,
           );
           if (!generateNewIds) {
@@ -1616,13 +1628,14 @@ class BackupService {
         }
       }
     }
-    if (foodStore != null) {
+    if (foodStore != null && foodMark != null) {
       final food = _withUsableIds(archivedFoodLog(archive),
           RestoreWarningKind.foodUnusableId, result);
       if (food.isNotEmpty) {
         try {
           result.foodLogImported += await foodStore.restoreFromBackup(
             food,
+            mark: foodMark,
             generateNewIds: generateNewIds,
           );
         } catch (e) {
@@ -1651,6 +1664,8 @@ class BackupService {
     required bool generateNewIds,
     required void Function(RestoreProgress)? onProgress,
   }) async {
+    final gymMark = gymStore?.accountMark();
+    final foodMark = foodStore?.accountMark();
     final result = RestoreResult();
     result.warn(const RestoreWarning(RestoreWarningKind.offline));
 
@@ -1826,7 +1841,8 @@ class BackupService {
       }
     }
 
-    await _restoreGymFood(archive, gymStore, foodStore, result, generateNewIds);
+    await _restoreGymFood(archive, gymStore, gymMark, foodStore, foodMark,
+        result, generateNewIds);
 
     onProgress?.call(const RestoreProgress.done());
     return result;

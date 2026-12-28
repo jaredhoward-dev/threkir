@@ -49,6 +49,7 @@ void main() {
         // A lift two days ago is inside the ~14-day fatigue window, so the note
         // (default: "factored in") must render.
         await gymStore.createLocal(
+          mark: gymStore.accountMark(),
           startedAt: DateTime.now().toUtc().subtract(const Duration(days: 2)),
           sets: const [(exerciseName: 'Squat', reps: 5, weightKg: 140.0, rpe: null, setType: null, durationS: null, exerciseId: null)],
         );

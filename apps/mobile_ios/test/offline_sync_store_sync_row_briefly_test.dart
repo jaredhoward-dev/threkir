@@ -57,14 +57,14 @@ void main() {
   });
 
   test('answers true once the row has reached the server', () async {
-    final row = await store.createLocal(kind: 'shoes', name: 'Pegasus');
+    final row = await store.createLocal(mark: store.accountMark(), kind: 'shoes', name: 'Pegasus');
     final api = _GearApi()..release.complete();
     expect(await store.syncRowBriefly(api, row.id), isTrue);
   });
 
   test('stops waiting at the bound and answers false, leaving the drain going',
       () async {
-    final row = await store.createLocal(kind: 'shoes', name: 'Pegasus');
+    final row = await store.createLocal(mark: store.accountMark(), kind: 'shoes', name: 'Pegasus');
     final id = row.id;
     final api = _GearApi();
     final watch = Stopwatch()..start();

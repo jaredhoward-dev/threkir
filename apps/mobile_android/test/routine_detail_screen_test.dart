@@ -469,7 +469,7 @@ void main() {
       late String localId;
       await tester.runAsync(() async {
         await f.store.replaceFromServer(_seed(_row('r-1', 'Mine', authorId: 'me')));
-        localId = (await f.store.createLocal(title: 'Built here')).id;
+        localId = (await f.store.createLocal(mark: f.store.accountMark(), title: 'Built here')).id;
       });
       for (final id in ['r-1', localId]) {
         await tester.pumpWidget(
@@ -626,7 +626,7 @@ void main() {
     Future<void> refusedEdit(LocalRoutineStore store, _EditApi api) async {
       final opened = store.byId('r-1')!;
       await store.updateLocal(opened,
-          openedAtWipe: store.wipes,
+          mark: store.accountMark(),
           title: 'Mine',
           exercises: opened.exercises);
       await store.syncWithServer(api);
@@ -772,6 +772,7 @@ void main() {
           ],
         );
         await f.gym.createLocal(
+          mark: f.gym.accountMark(),
           title: 'Bench day',
           startedAt: DateTime.utc(2026, 3, 1, 10),
           durationS: 300,

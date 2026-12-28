@@ -242,7 +242,7 @@ void main() {
     await stores(tester, synced: false);
     late String id;
     await tester.runAsync(() async {
-      id = (await gym.createLocal(startedAt: DateTime.utc(2027))).id;
+      id = (await gym.createLocal(mark: gym.accountMark(), startedAt: DateTime.utc(2027))).id;
     });
     await openWorkout(tester, _Api(on: true), id);
     expect(find.text('This permanently removes the workout and its sets.'),

@@ -460,6 +460,7 @@ void main() {
       await tester.runAsync(() async {
         await gym.init(overrideDirectory: dir);
         await gym.createLocal(
+          mark: gym.accountMark(),
           startedAt: DateTime.utc(2025, 1, 1),
           metadata: {
             'session_plan_id': 'p1',
@@ -638,6 +639,7 @@ void main() {
       await tester.runAsync(() async {
         await gym.init(overrideDirectory: dir);
         await gym.createLocal(
+          mark: gym.accountMark(),
           startedAt: DateTime.utc(2025, 1, 1),
           metadata: {
             'session_plan_id': 'p1',

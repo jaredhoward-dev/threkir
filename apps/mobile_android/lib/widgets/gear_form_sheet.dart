@@ -6,6 +6,7 @@ import 'package:ui_kit/ui_kit.dart' show FieldColumn;
 import '../auth_error.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../local_gear_store.dart';
+import '../offline_sync_store.dart' show AccountMark;
 import '../preferences.dart';
 import '../typed_decimal.dart';
 import '../undo_queue.dart';
@@ -96,6 +97,7 @@ class _GearFormSheetState extends State<_GearFormSheet> {
   final _target = TextEditingController();
   final _notes = TextEditingController();
   final _wearNote = TextEditingController();
+  late final AccountMark _mark;
   DateTime? _purchasedAt;
   bool _saving = false;
 
@@ -113,6 +115,7 @@ class _GearFormSheetState extends State<_GearFormSheet> {
   @override
   void initState() {
     super.initState();
+    _mark = widget.store.accountMark();
     final e = widget.existing;
     if (e != null) {
       _name.text = e['name'] as String? ?? '';
@@ -288,7 +291,7 @@ class _GearFormSheetState extends State<_GearFormSheet> {
       String savedId;
       if (widget.existing != null) {
         savedId = widget.existing!['id'] as String;
-        await widget.store.updateLocal(savedId, {
+        final changed = await widget.store.updateLocal(savedId, {
           'name': name,
           'brand': brand.isEmpty ? null : brand,
           'model': model.isEmpty ? null : model,
@@ -297,8 +300,10 @@ class _GearFormSheetState extends State<_GearFormSheet> {
           'target_distance_m': _parseTargetMetres(),
           'notes': notes.isEmpty ? null : notes,
         });
+        if (!changed) throw StateError('the gear is no longer in the store');
       } else {
         final created = await widget.store.createLocal(
+          mark: _mark,
           kind: widget.kind,
           name: name,
           brand: brand.isEmpty ? null : brand,

@@ -228,7 +228,7 @@ void main() {
 
     test('a row deleted during its own create push leaves a tombstone',
         () async {
-      final created = await store.createLocal(kind: 'shoes', name: 'Pegasus');
+      final created = await store.createLocal(mark: store.accountMark(), kind: 'shoes', name: 'Pegasus');
       final api = _GatedGearApi();
       final drain = store.syncWithServer(api);
       await api.started.future;
@@ -370,7 +370,7 @@ void main() {
       expect(index.existsSync(), isFalse,
           reason: 'there is nothing to cache and no index to correct');
 
-      await store.createLocal(itemName: 'Porridge', startedAt: DateTime.now());
+      await store.createLocal(mark: store.accountMark(), itemName: 'Porridge', startedAt: DateTime.now());
       expect(index.existsSync(), isTrue,
           reason: 'the skip is for an empty store, not a standing refusal');
     });

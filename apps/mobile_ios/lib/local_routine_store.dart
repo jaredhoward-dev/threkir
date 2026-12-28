@@ -414,6 +414,7 @@ class LocalRoutineStore extends OfflineSyncStore<StoredRoutine> {
   /// exercises are dropped (mirroring web `createGymRoutine`). Returns the
   /// stored shape so the caller can navigate to it immediately.
   Future<StoredRoutine> createLocal({
+    required AccountMark mark,
     required String title,
     String? notes,
     List<StoredRoutineExercise> exercises = const [],
@@ -439,7 +440,7 @@ class LocalRoutineStore extends OfflineSyncStore<StoredRoutine> {
       syncState: SyncState.pendingCreate,
       lastModifiedAt: now,
     );
-    await persist(stored);
+    await addRow(stored, mark);
     return stored;
   }
 
@@ -450,11 +451,11 @@ class LocalRoutineStore extends OfflineSyncStore<StoredRoutine> {
   /// The version it is sent over is the one the form showed, not whatever a
   /// refresh brought since, or that newer version would be overwritten unseen.
   ///
-  /// [openedAtWipe] is [wipes] as it was then: a form left open across a sign
-  /// out belongs to an account that has gone, and its save throws.
+  /// [mark] is from then too: a form left open across a sign-out belongs to an
+  /// account that has gone, and its save throws.
   Future<StoredRoutine?> updateLocal(
     StoredRoutine opened, {
-    required int openedAtWipe,
+    required AccountMark mark,
     required String title,
     String? notes,
     required List<StoredRoutineExercise> exercises,
@@ -463,9 +464,7 @@ class LocalRoutineStore extends OfflineSyncStore<StoredRoutine> {
         .where((e) => namesAnExercise(e.exerciseName))
         .toList(growable: false);
     return changeRow(opened.id, (existing) {
-      if (openedAtWipe != wipes) {
-        throw StateError('$debugLabel: the store was cleared before this edit');
-      }
+      requireMark(mark);
       if (existing != null && existing.isTombstone) return null;
       final now = DateTime.now().toUtc();
       final current = existing ?? opened;
@@ -493,7 +492,7 @@ class LocalRoutineStore extends OfflineSyncStore<StoredRoutine> {
             ? const RoutineEditConflict.gone()
             : existing.conflict,
       );
-    });
+    }, mark: mark);
   }
 
   /// Send this phone's edit over the newer version it was refused for.
@@ -529,9 +528,11 @@ class LocalRoutineStore extends OfflineSyncStore<StoredRoutine> {
   /// Keep an edit of a routine deleted elsewhere as a routine of its own.
   /// Written before the old one goes, so nothing between the two loses it.
   Future<StoredRoutine?> saveAsNew(String id) async {
+    final mark = accountMark();
     final edited = byId(id);
     if (edited == null) return null;
     final created = await createLocal(
+      mark: mark,
       title: edited.title,
       notes: edited.notes,
       exercises: [
@@ -594,6 +595,7 @@ class LocalRoutineStore extends OfflineSyncStore<StoredRoutine> {
     final id = routine['id'];
     if (id is! String) return;
     final serverTs = parseServerTimestamp(routine['last_modified_at']);
+    final mark = accountMark();
     await changeRow(id, (existing) {
       if (existing != null &&
           (existing.syncState != SyncState.synced ||
@@ -607,7 +609,7 @@ class LocalRoutineStore extends OfflineSyncStore<StoredRoutine> {
         syncState: SyncState.synced,
         lastModifiedAt: serverTs,
       );
-    });
+    }, mark: mark);
   }
 
   /// Replace the in-memory state from a fresh server fetch (each routine with

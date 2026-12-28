@@ -70,6 +70,7 @@ void main() {
         foods: into ?? foods,
         templates: templates,
         recipes: recipes,
+        mark: (into ?? foods).accountMark(),
         l10n: l10n,
       );
 
@@ -80,13 +81,14 @@ void main() {
   group('savedFoodOptions', () {
     test('lists meals then recipes with their size and known calories',
         () async {
-      await templates.createLocal(name: 'Usual', items: [
+      await templates.createLocal(mark: templates.accountMark(), name: 'Usual', items: [
         StoredMealTemplateItem(itemName: 'Oats', calories: 300),
         StoredMealTemplateItem(itemName: 'Coffee'),
       ]);
       await templates.createLocal(
+          mark: templates.accountMark(),
           name: 'No amounts', items: [StoredMealTemplateItem(itemName: 'Tea')]);
-      await recipes.createLocal(name: 'Chili', servings: 2, ingredients: [
+      await recipes.createLocal(mark: recipes.accountMark(), name: 'Chili', servings: 2, ingredients: [
         StoredRecipeIngredient(itemName: 'Beans', quantity: 3, calories: 100),
       ]);
 
@@ -100,8 +102,21 @@ void main() {
       expect(byName['Chili']!.kcal, 150);
     });
 
+    test('logs nothing for the next account after a sign-out', () async {
+      await templates.createLocal(
+          mark: templates.accountMark(),
+          name: 'Usual',
+          items: [StoredMealTemplateItem(itemName: 'Oats')]);
+      final option = options().single;
+      await foods.clear();
+
+      await expectLater(option.onLog('lunch', lunch), throwsStateError);
+      expect(foods.rows, isEmpty);
+    });
+
     test('a meal logs each food at the slot and time given', () async {
       await templates.createLocal(
+        mark: templates.accountMark(),
         name: 'Usual',
         mealSlot: 'breakfast',
         items: [
@@ -137,13 +152,15 @@ void main() {
 
     test('with no meal chosen each food goes back to the meal it was saved in',
         () async {
-      await templates.createLocal(name: 'Usual', mealSlot: 'breakfast', items: [
+      await templates.createLocal(mark: templates.accountMark(), name: 'Usual', mealSlot: 'breakfast', items: [
         StoredMealTemplateItem(itemName: 'Oats'),
         StoredMealTemplateItem(itemName: 'Banana', mealSlot: 'snack'),
       ]);
       await templates.createLocal(
+          mark: templates.accountMark(),
           name: 'Loose', items: [StoredMealTemplateItem(itemName: 'Tea')]);
       await recipes.createLocal(
+          mark: recipes.accountMark(),
           name: 'Chili',
           servings: 2,
           mealSlot: 'dinner',
@@ -171,6 +188,7 @@ void main() {
 
     test('a recipe logs one serving as one entry at the slot given', () async {
       await recipes.createLocal(
+        mark: recipes.accountMark(),
         name: 'Chili',
         servings: 2,
         mealSlot: 'dinner',
@@ -198,29 +216,31 @@ void main() {
     test('a guess is still marked a guess when logged from a saved food',
         () async {
       await foods.createLocal(
+        mark: foods.accountMark(),
         startedAt: DateTime(2026, 12, 1),
         itemName: 'Curry',
         calories: 612.34,
         isEstimate: true,
       );
       await foods.createLocal(
+        mark: foods.accountMark(),
         startedAt: DateTime(2026, 12, 1),
         itemName: 'Rice',
         calories: 200,
       );
       StoredMealTemplateItem item(String name, double kcal) =>
           StoredMealTemplateItem(itemName: name, calories: kcal);
-      await templates.createLocal(name: 'Takeaway', items: [
+      await templates.createLocal(mark: templates.accountMark(), name: 'Takeaway', items: [
         item('Curry', 612.3),
         item('Rice', 200),
       ]);
       await templates
-          .createLocal(name: 'Weighed', items: [item('Curry', 500)]);
-      await recipes.createLocal(name: 'Bowl', ingredients: [
+          .createLocal(mark: templates.accountMark(), name: 'Weighed', items: [item('Curry', 500)]);
+      await recipes.createLocal(mark: recipes.accountMark(), name: 'Bowl', ingredients: [
         StoredRecipeIngredient(itemName: 'Rice', calories: 200),
         StoredRecipeIngredient(itemName: 'Curry', calories: 612.3),
       ]);
-      await recipes.createLocal(name: 'Plain', ingredients: [
+      await recipes.createLocal(mark: recipes.accountMark(), name: 'Plain', ingredients: [
         StoredRecipeIngredient(itemName: 'Rice', calories: 200),
       ]);
 
@@ -243,8 +263,8 @@ void main() {
     });
 
     test('an empty saved food reports that nothing was logged', () async {
-      await templates.createLocal(name: 'Empty meal');
-      await recipes.createLocal(name: 'Empty recipe');
+      await templates.createLocal(mark: templates.accountMark(), name: 'Empty meal');
+      await recipes.createLocal(mark: recipes.accountMark(), name: 'Empty recipe');
       for (final o in options()) {
         expect(await o.onLog('lunch', lunch), isFalse);
       }
@@ -253,8 +273,10 @@ void main() {
 
     test('a write that fails throws, for the form to report', () async {
       await templates.createLocal(
+          mark: templates.accountMark(),
           name: 'Usual', items: [StoredMealTemplateItem(itemName: 'Oats')]);
       await recipes.createLocal(
+          mark: recipes.accountMark(),
           name: 'Chili',
           ingredients: [StoredRecipeIngredient(itemName: 'Beans')]);
       for (final o in options(into: _FullDiskFoods())) {
@@ -266,8 +288,10 @@ void main() {
     test('delete removes the saved food and leaves the food log alone',
         () async {
       await templates.createLocal(
+          mark: templates.accountMark(),
           name: 'Usual', items: [StoredMealTemplateItem(itemName: 'Oats')]);
       await recipes.createLocal(
+          mark: recipes.accountMark(),
           name: 'Chili',
           ingredients: [StoredRecipeIngredient(itemName: 'Beans')]);
       final all = options();
@@ -295,6 +319,7 @@ void main() {
           foods: foods,
           templates: fullTemplates,
           recipes: fullRecipes,
+          mark: foods.accountMark(),
           l10n: l10n);
       expect(all, hasLength(2));
       for (final o in all) {
@@ -344,6 +369,25 @@ void main() {
       expect(t.items.first.carbsG, isNull);
       expect(t.items.first.externalId, 'off:123');
       expect(t.items.last.proteinG, isNull);
+    });
+
+    testWidgets('a sign-out while the name is asked for saves nothing and '
+        'says so', (tester) async {
+      await host(tester);
+      final saving = saveEntriesAsMeal(screen,
+          templates: templates, entries: const [_oats]);
+      await tester.pumpAndSettle();
+      await tester.runAsync(templates.clear);
+      await tester.tap(find.text('Save meal'));
+      bool? result;
+      unawaited(saving.then((v) => result = v));
+      await pumpUntil(tester, () => result != null, describe: 'the save');
+      await tester.pump();
+      expect(result, isFalse);
+      expect(find.textContaining('save the meal'), findsOneWidget);
+      expect(templates.rowsById, isEmpty);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
     });
 
     testWidgets('as a recipe keeps the servings typed', (tester) async {

@@ -123,6 +123,7 @@ class RestoredItems {
         final at = item.itemDate;
         if (at == null) return false;
         final store = await _foodStore();
+        final mark = store.accountMark();
         final rows = await api.fetchFoodLog(
           from: at,
           to: at.add(const Duration(seconds: 1)),
@@ -137,6 +138,7 @@ class RestoredItems {
               syncState: SyncState.synced,
               lastModifiedAt: storedClockOrEpoch(json['last_modified_at']),
             ),
+            mark: mark,
           );
           return true;
         }
@@ -148,6 +150,7 @@ class RestoredItems {
         return shown ?? false;
       case DeletedItemKind.gymRoutine:
         final store = await _routineStore();
+        final mark = store.accountMark();
         final found = await api.fetchGymRoutineDetail(item.id);
         if (found == null || !sameReader()) return false;
         final json = found.routine.toJson();
@@ -158,6 +161,7 @@ class RestoredItems {
             syncState: SyncState.synced,
             lastModifiedAt: storedClockOrEpoch(json['last_modified_at']),
           ),
+          mark: mark,
         );
         return true;
       case DeletedItemKind.sessionPlan:

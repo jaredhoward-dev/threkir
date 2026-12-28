@@ -19,6 +19,7 @@ import '../l10n/gen/app_localizations.dart';
 import '../local_gym_store.dart';
 import '../local_routine_store.dart';
 import '../metrics.dart';
+import '../offline_sync_store.dart' show AccountMark;
 import '../preferences.dart';
 import '../progression_prefill.dart';
 import '../typed_decimal.dart';
@@ -119,6 +120,7 @@ class _GymSessionScreenState extends State<GymSessionScreen> {
   // The draft as this screen last wrote or read it: another device can have
   // added to the stored one since, and only what changed here is laid over it.
   GymEditStart? _lastWritten;
+  late final AccountMark _mark;
   bool _finishedElsewhere = false;
   bool _finished = false;
   bool _abandoned = false;
@@ -150,6 +152,7 @@ class _GymSessionScreenState extends State<GymSessionScreen> {
   @override
   void initState() {
     super.initState();
+    _mark = widget.gymStore.accountMark();
     _steps = _buildSteps();
     _runner = GymWorkoutRunner(steps: _steps, routineId: widget.routine.id);
     final resumed = _restoreFromDraft();
@@ -181,9 +184,11 @@ class _GymSessionScreenState extends State<GymSessionScreen> {
     setState(() => _finishedElsewhere = true);
   }
 
+  GymEditStart _written(GymWorkoutCopy copy) => (copy: copy, mark: _mark);
+
   void _noteWritten(StoredGymWorkout? created, List<GymSetInput> sets,
       Map<String, dynamic> metadata, int durationS) {
-    _lastWritten = widget.gymStore.editStart(GymWorkoutCopy(
+    _lastWritten = _written(GymWorkoutCopy(
       row: {
         ...?_lastWritten?.copy.row,
         ...?created?.row,
@@ -654,7 +659,7 @@ class _GymSessionScreenState extends State<GymSessionScreen> {
     final draft = widget.resumeDraft;
     if (draft == null) return false;
     _draftId = draft.id;
-    _lastWritten = widget.gymStore.editStart(draft.copy);
+    _lastWritten = _written(draft.copy);
     try {
       final meta = draft.row['metadata'];
       final snap = meta is Map ? meta[MetadataKeys.gymSessionDraft] : null;
@@ -687,7 +692,7 @@ class _GymSessionScreenState extends State<GymSessionScreen> {
       }
       // Sets the stored draft has beyond the ones replayed here were logged on
       // another device, and stay.
-      _lastWritten = widget.gymStore.editStart(GymWorkoutCopy(
+      _lastWritten = _written(GymWorkoutCopy(
         row: draft.row,
         sets: LocalGymStore.gymSetMaps(_buildSets()),
       ));
@@ -765,6 +770,7 @@ class _GymSessionScreenState extends State<GymSessionScreen> {
     final id = _draftId;
     if (id == null) {
       final created = await widget.gymStore.createLocal(
+        mark: _mark,
         title: widget.routine.title,
         startedAt: _startedAt,
         durationS: durationS,

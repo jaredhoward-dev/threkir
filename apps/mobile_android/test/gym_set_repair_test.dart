@@ -200,7 +200,7 @@ void main() {
             'sets': const <Object>[],
             'last_modified_at': _at,
           },
-      ]);
+      ], mark: store.accountMark());
 
   List<Object?> here(String id) =>
       [for (final s in store.byId(id)!.sets) s['weight_kg']];
@@ -265,7 +265,7 @@ void main() {
           sets: const [],
           syncState: SyncState.synced,
           lastModifiedAt: DateTime.parse(_at),
-        ));
+        ), mark: store.accountMark());
       }
       await store.updateLocal(_w2, title: 'Mine');
       await restore();

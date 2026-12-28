@@ -93,6 +93,7 @@ void main() {
     final f = await _store('create');
     try {
       final r = await f.store.createLocal(
+        mark: f.store.accountMark(),
         name: 'Chilli',
         servings: 4,
         mealSlot: 'dinner',
@@ -113,7 +114,7 @@ void main() {
   test('createLocal clamps servings below 1 to 1', () async {
     final f = await _store('servings_clamp');
     try {
-      final r = await f.store.createLocal(name: 'X', servings: 0, ingredients: [_ing('Egg')]);
+      final r = await f.store.createLocal(mark: f.store.accountMark(), name: 'X', servings: 0, ingredients: [_ing('Egg')]);
       expect(r.servings, 1);
     } finally {
       f.dir.deleteSync(recursive: true);
@@ -123,9 +124,9 @@ void main() {
   test('recipes reload from disk + sort most-recently-modified first', () async {
     final f = await _store('reload');
     try {
-      final a = await f.store.createLocal(name: 'A', ingredients: [_ing('Beans')]);
+      final a = await f.store.createLocal(mark: f.store.accountMark(), name: 'A', ingredients: [_ing('Beans')]);
       await Future<void>.delayed(const Duration(milliseconds: 5));
-      final b = await f.store.createLocal(name: 'B', ingredients: [_ing('Rice')]);
+      final b = await f.store.createLocal(mark: f.store.accountMark(), name: 'B', ingredients: [_ing('Rice')]);
       final reopened = LocalRecipeStore();
       await reopened.init(overrideDirectory: f.dir);
       expect(reopened.recipes.map((r) => r.id), [b.id, a.id]);
@@ -138,7 +139,7 @@ void main() {
   test('ingredient macros + quantity round-trip on disk', () async {
     final f = await _store('roundtrip');
     try {
-      final r = await f.store.createLocal(name: 'Stew', servings: 2, ingredients: [
+      final r = await f.store.createLocal(mark: f.store.accountMark(), name: 'Stew', servings: 2, ingredients: [
         StoredRecipeIngredient(
           itemName: 'Mince',
           quantity: 3,
@@ -164,7 +165,7 @@ void main() {
   test('deleteLocal on a pendingCreate recipe drops it outright', () async {
     final f = await _store('delete_local');
     try {
-      final r = await f.store.createLocal(name: 'X', ingredients: [_ing('Egg')]);
+      final r = await f.store.createLocal(mark: f.store.accountMark(), name: 'X', ingredients: [_ing('Egg')]);
       await f.store.deleteLocal(r.id);
       expect(f.store.byId(r.id), isNull);
       expect(f.store.recipes, isEmpty);
@@ -204,7 +205,7 @@ void main() {
     final f = await _store('newer_wins');
     try {
       final pending =
-          await f.store.createLocal(name: 'Local', ingredients: [_ing('Toast')]);
+          await f.store.createLocal(mark: f.store.accountMark(), name: 'Local', ingredients: [_ing('Toast')]);
       await f.store.replaceFromServer([
         (
           recipe: <String, dynamic>{
@@ -272,7 +273,7 @@ void main() {
       store = f.store;
       addTearDown(() => dir.deleteSync(recursive: true));
       server = _Server()..loseAnswer = true;
-      id = (await store.createLocal(name: 'Chilli', ingredients: [_ing('Beans')]))
+      id = (await store.createLocal(mark: store.accountMark(), name: 'Chilli', ingredients: [_ing('Beans')]))
           .id;
       await store.syncWithServer(server);
       server.loseAnswer = false;

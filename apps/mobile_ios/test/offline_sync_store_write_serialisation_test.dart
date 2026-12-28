@@ -28,7 +28,7 @@ void main() {
 
   test('clear() cannot delete the temp sibling of an in-flight write',
       () async {
-    final gear = await store.createLocal(name: 'Pegasus', kind: 'shoes');
+    final gear = await store.createLocal(mark: store.accountMark(), name: 'Pegasus', kind: 'shoes');
 
     // clear() deletes EVERY file in the directory, including the `.tmp` the
     // in-flight write is about to rename into place. Unserialised, that write's
@@ -45,7 +45,7 @@ void main() {
 
   test('a delete cannot be overtaken by an in-flight write to the same row',
       () async {
-    final gear = await store.createLocal(name: 'Pegasus', kind: 'shoes');
+    final gear = await store.createLocal(mark: store.accountMark(), name: 'Pegasus', kind: 'shoes');
     expect(filenames(), contains('${gear.id}.json'));
 
     // Unserialised: the delete removed `<id>.json`, then the write's rename put
@@ -68,7 +68,7 @@ void main() {
 
   test('the sign-out wipe orders against a live instance over the same dir',
       () async {
-    final gear = await store.createLocal(name: 'Pegasus', kind: 'shoes');
+    final gear = await store.createLocal(mark: store.accountMark(), name: 'Pegasus', kind: 'shoes');
 
     // The real sign-out path: `wipeScreenOwnedOfflineStores` builds a THROWAWAY
     // store per type because all instances of a type share one directory. A
@@ -86,7 +86,7 @@ void main() {
 
   test('concurrent writes to one row leave disk agreeing with memory',
       () async {
-    final gear = await store.createLocal(name: 'Pegasus', kind: 'shoes');
+    final gear = await store.createLocal(mark: store.accountMark(), name: 'Pegasus', kind: 'shoes');
 
     await Future.wait([
       store.updateLocal(gear.id, {'name': 'first'}),
@@ -101,7 +101,7 @@ void main() {
 
   test('debugWritesSettled waits for a write started but not awaited',
       () async {
-    final gear = await store.createLocal(name: 'Pegasus', kind: 'shoes');
+    final gear = await store.createLocal(mark: store.accountMark(), name: 'Pegasus', kind: 'shoes');
     // Deliberately not awaited — the caller only holds the in-memory signal.
     store.updateLocal(gear.id, {'name': 'Pegasus 41'});
     await store.debugWritesSettled();

@@ -59,6 +59,7 @@ Future<void> logFoodFrom(
   required Preferences preferences,
   required SettingsSyncService? settingsSync,
 }) async {
+  final mark = store.accountMark();
   final flight = _foodForms[Navigator.of(context)] ??= SingleFlight();
   Future<void>? sync;
   await flight.openOnce(() async {
@@ -76,7 +77,7 @@ Future<void> logFoodFrom(
         for (final load in [templatesLoad, recipesLoad])
           load.timeout(_savedFoodsWait, onTimeout: () => false),
       ]);
-      if (!context.mounted) return;
+      if (!context.mounted || !mark.stands) return;
       final added = await showNutritionLogSheet(
         context: context,
         store: store,
@@ -87,6 +88,7 @@ Future<void> logFoodFrom(
             foods: store,
             templates: templates,
             recipes: recipes,
+            mark: mark,
             l10n: AppLocalizations.of(context),
           ))
             if (option.isRecipe ? hasRecipes : hasTemplates) option,

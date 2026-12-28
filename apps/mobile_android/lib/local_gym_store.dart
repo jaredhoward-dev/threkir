@@ -33,9 +33,9 @@ enum GymWorkoutNotice {
 }
 
 /// What a form or a session screen built its values on: the workout as it was
-/// then, and [LocalGymStore.wipes], so that one left open over a sign-out never
-/// writes into the next account.
-typedef GymEditStart = ({GymWorkoutCopy copy, int wipes});
+/// then, and whose, so that one left open over a sign-out never writes into the
+/// next account.
+typedef GymEditStart = ({GymWorkoutCopy copy, AccountMark mark});
 
 /// Sync state for a single gym workout. Alias of the shared [SyncState] so the
 /// store tests + screens keep the `GymSyncState` name.
@@ -687,6 +687,7 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
   /// workout with that id is already stored, it is returned unchanged rather
   /// than logged twice.
   Future<StoredGymWorkout> createLocal({
+    required AccountMark mark,
     String? id,
     String? title,
     required DateTime startedAt,
@@ -721,7 +722,7 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
       syncState: SyncState.pendingCreate,
       lastModifiedAt: now,
     );
-    await persist(stored);
+    await addRow(stored, mark);
     return stored;
   }
 
@@ -735,7 +736,8 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
   /// open: then only what differs from [from] is laid over it, and nothing that
   /// arrived meanwhile is dropped (decisions § 3420). Without it the values are
   /// taken as an edit of the workout as it stands. A workout that has gone from
-  /// here meanwhile, deleted on another device, is put back with the edit.
+  /// here meanwhile, deleted on another device, is put back with the edit, and
+  /// one a sign-out took away is not: that throws.
   Future<void> updateLocal(
     String id, {
     String? title,
@@ -747,7 +749,7 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
     GymEditStart? from,
   }) async {
     await changeRow(id, (held) {
-      if (held == null && (from == null || from.wipes != wipes)) return null;
+      if (held == null && from == null) return null;
       final existing = held ??
           StoredGymWorkout(
             row: from!.copy.row,
@@ -803,10 +805,8 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
         notice: notice,
         lastModifiedAt: now,
       );
-    });
+    }, mark: from?.mark);
   }
-
-  GymEditStart editStart(GymWorkoutCopy copy) => (copy: copy, wipes: wipes);
 
   /// The runner has read what [StoredGymWorkout.notice] says.
   Future<void> dismissNotice(String id) => changeRow(
@@ -1040,6 +1040,7 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
     String id, {
     required bool Function() mayWrite,
   }) async {
+    final mark = accountMark();
     final found = await api.fetchGymWorkoutWithSets(id);
     if (!mayWrite()) return null;
     if (found == null) {
@@ -1047,12 +1048,15 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
       return false;
     }
     final row = found.workout.toJson();
-    await installRestored(StoredGymWorkout(
-      row: row,
-      sets: [for (final s in found.sets) s.toJson()],
-      syncState: SyncState.synced,
-      lastModifiedAt: storedClockOrEpoch(row['last_modified_at']),
-    ));
+    await installRestored(
+      StoredGymWorkout(
+        row: row,
+        sets: [for (final s in found.sets) s.toJson()],
+        syncState: SyncState.synced,
+        lastModifiedAt: storedClockOrEpoch(row['last_modified_at']),
+      ),
+      mark: mark,
+    );
     return true;
   }
 

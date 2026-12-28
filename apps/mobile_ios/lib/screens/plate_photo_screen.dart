@@ -9,6 +9,7 @@ import '../diary_day.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../local_food_store.dart';
 import '../nutrition_totals.dart' show mealSlots;
+import '../offline_sync_store.dart' show AccountMark;
 import '../plate_photo_client.dart';
 import '../settings_destination.dart';
 import '../typed_decimal.dart';
@@ -141,6 +142,8 @@ class PlatePhotoFormState extends State<PlatePhotoForm> {
   PlatePhotoErrorKind? _error;
   String? _saveError;
 
+  late final AccountMark _mark;
+
   /// A save in flight; the form cannot be closed until it lands.
   bool get isBusy => _saving;
 
@@ -149,6 +152,7 @@ class PlatePhotoFormState extends State<PlatePhotoForm> {
   @override
   void initState() {
     super.initState();
+    _mark = widget.store.accountMark();
     _recoverLostPhoto();
   }
 
@@ -234,6 +238,7 @@ class PlatePhotoFormState extends State<PlatePhotoForm> {
     try {
       for (final d in keep) {
         await widget.store.createLocal(
+          mark: _mark,
           startedAt: day == null ? DateTime.now() : entryTimestampFor(day, DateTime.now()),
           itemName: d.name.text.trim(),
           mealSlot: _mealSlot,

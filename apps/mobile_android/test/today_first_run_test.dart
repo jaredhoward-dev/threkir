@@ -348,7 +348,7 @@ void main() {
     const message = "Couldn't load your lifts and meals";
     final s = await _stores();
     await tester.runAsync(() => s.gymStore
-        .createLocal(title: 'Push day', startedAt: DateTime.now()));
+        .createLocal(mark: s.gymStore.accountMark(), title: 'Push day', startedAt: DateTime.now()));
     final api = _FoodFailsApi();
     await _pump(tester, s, api: api);
     await pumpUntil(tester, () => find.text(message).evaluate().isNotEmpty,
@@ -387,7 +387,7 @@ void main() {
           )));
       if (lift) {
         await tester.runAsync(() => s.gymStore
-            .createLocal(title: 'Push day', startedAt: DateTime.now()));
+            .createLocal(mark: s.gymStore.accountMark(), title: 'Push day', startedAt: DateTime.now()));
       }
       final api = _GymFailsApi(offline: offline);
       await _pump(tester, s,
@@ -541,6 +541,7 @@ void main() {
     testWidgets('is not shown to a lifter with no runs', (tester) async {
       final s = await _stores();
       await tester.runAsync(() => s.gymStore.createLocal(
+            mark: s.gymStore.accountMark(),
             title: 'Push day',
             startedAt: DateTime.now(),
             sets: const [
@@ -747,6 +748,7 @@ void main() {
         (tester) async {
       final s = await _stores();
       await tester.runAsync(() => s.gymStore.createLocal(
+            mark: s.gymStore.accountMark(),
             title: 'Push day',
             startedAt: DateTime.now(),
             sets: const [

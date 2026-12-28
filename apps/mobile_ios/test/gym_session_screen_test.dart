@@ -11,7 +11,7 @@ import '../lib/double_tap_gate.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/local_gym_store.dart';
 import '../lib/local_routine_store.dart';
-import '../lib/offline_sync_store.dart' show SyncState;
+import '../lib/offline_sync_store.dart' show AccountMark, SyncState;
 import '../lib/screens/gym_session_screen.dart';
 import '../lib/widgets/gym_execution_band.dart';
 import '../lib/widgets/gym_notice_card.dart';
@@ -120,6 +120,7 @@ StoredRoutine _tripleRoutine() => StoredRoutine(
 class _ThrowingGymStore extends LocalGymStore {
   @override
   Future<StoredGymWorkout> createLocal({
+    required AccountMark mark,
     String? id,
     String? title,
     required DateTime startedAt,
@@ -154,6 +155,7 @@ class _GatedGymStore extends LocalGymStore {
 
   @override
   Future<StoredGymWorkout> createLocal({
+    required AccountMark mark,
     String? id,
     String? title,
     required DateTime startedAt,
@@ -165,6 +167,7 @@ class _GatedGymStore extends LocalGymStore {
   }) async {
     await gate.future;
     final stored = await super.createLocal(
+      mark: mark,
       id: id,
       title: title,
       startedAt: startedAt,
@@ -715,6 +718,37 @@ void main() {
     expect(g.store.workouts, isEmpty);
 
   });
+
+  for (final saved in [false, true]) {
+    testWidgets(
+        'a session open over a sign-out ${saved ? 'and already saved ' : ''}'
+        'is not saved for the next account, and says so', (tester) async {
+      final g = await _gymStore(tester);
+      addTearDown(() => g.dir.deleteSync(recursive: true));
+      await tester.pumpWidget(_launcher(g.store, _routine()));
+      await tester.tap(find.text('open session'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Complete set'));
+      await tester.pump(_betweenSets);
+      if (saved) {
+        await tester.pump(const Duration(seconds: 10));
+        await _pumpUntil(tester, () => g.store.workouts.isNotEmpty,
+            describe: 'the periodic save');
+      }
+      await tester.runAsync(g.store.clear);
+
+      await _close(tester);
+      await tester.pumpAndSettle();
+      await tester.tap(_inDialog('Leave — keep draft'));
+      await _pumpUntil(tester,
+          () => tester.any(find.textContaining("Couldn't save your draft")),
+          describe: 'the draft-save failure banner');
+
+      expect(find.text('open session'), findsNothing);
+      expect(g.store.rowsById, isEmpty);
+      expect(g.dir.listSync(), isEmpty);
+    });
+  }
 
   testWidgets('a session finished on another device says so and keeps its sets',
       (tester) async {

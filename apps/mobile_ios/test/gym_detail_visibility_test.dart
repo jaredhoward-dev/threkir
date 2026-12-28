@@ -56,6 +56,7 @@ Future<({LocalGymStore store, Directory dir, String id})> _seed() async {
   final store = LocalGymStore();
   await store.init(overrideDirectory: dir);
   final stored = await store.createLocal(
+    mark: store.accountMark(),
     title: 'Push day',
     startedAt: DateTime.now().toUtc(),
     sets: const [
@@ -188,6 +189,7 @@ void main() {
       await s.init(overrideDirectory: dirTmp);
       // An earlier *different* exercise — must NOT be picked as Bench's prev.
       await s.createLocal(
+        mark: s.accountMark(),
         title: 'Leg day',
         startedAt: DateTime.utc(2026, 6, 1, 8),
         sets: const [
@@ -196,6 +198,7 @@ void main() {
       );
       // The earlier Bench session — the one the hint should compare against.
       await s.createLocal(
+        mark: s.accountMark(),
         title: 'Push day',
         startedAt: DateTime.utc(2026, 6, 3, 8),
         sets: const [
@@ -204,6 +207,7 @@ void main() {
       );
       // The current (most recent) Bench session being viewed: 60 kg, +10 kg.
       final current = await s.createLocal(
+        mark: s.accountMark(),
         title: 'Push day',
         startedAt: DateTime.utc(2026, 6, 10, 8),
         sets: const [
@@ -237,6 +241,7 @@ void main() {
       final s = _ThrowingDeleteGymStore();
       await s.init(overrideDirectory: dirTmp);
       final stored = await s.createLocal(
+        mark: s.accountMark(),
         title: 'Push day',
         startedAt: DateTime.now().toUtc(),
         sets: const [
@@ -285,6 +290,7 @@ void main() {
       final s = _CountingGymStore();
       await s.init(overrideDirectory: dirTmp);
       final stored = await s.createLocal(
+        mark: s.accountMark(),
         title: 'Push day',
         startedAt: DateTime.now().toUtc(),
         sets: const [

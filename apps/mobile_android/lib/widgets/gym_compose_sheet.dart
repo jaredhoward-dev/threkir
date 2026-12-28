@@ -16,6 +16,7 @@ import '../l10n/gen/app_localizations.dart';
 import 'entry_field_grid.dart';
 import '../local_gym_store.dart';
 import '../metrics.dart';
+import '../offline_sync_store.dart' show AccountMark;
 import '../preferences.dart';
 import '../typed_decimal.dart';
 import 'exercise_catalogue_picker.dart';
@@ -242,6 +243,7 @@ class _GymComposeSheetState extends State<GymComposeSheet>
   /// losing it loses a revision, not the session.
   /// The workout as it was when the form was filled from it.
   GymEditStart? _openedOn;
+  late final AccountMark _mark;
 
   bool get _draftable => widget.existing == null;
 
@@ -322,6 +324,7 @@ class _GymComposeSheetState extends State<GymComposeSheet>
   @override
   void initState() {
     super.initState();
+    _mark = widget.store.accountMark();
     widget.catalogueSource?.addListener(_onHostCatalogue);
     final existing = widget.existing;
     _titleCtl = TextEditingController(
@@ -347,10 +350,13 @@ class _GymComposeSheetState extends State<GymComposeSheet>
     if (existing != null) {
       // Its sets as this form saves them untouched: a weight shown in pounds
       // comes back a little off the stored kilos, which is not an edit.
-      _openedOn = widget.store.editStart(GymWorkoutCopy(
-        row: existing.row,
-        sets: LocalGymStore.gymSetMaps(_buildSets()),
-      ));
+      _openedOn = (
+        copy: GymWorkoutCopy(
+          row: existing.row,
+          sets: LocalGymStore.gymSetMaps(_buildSets()),
+        ),
+        mark: _mark,
+      );
     }
     _initialSnapshot = _snapshot();
     if (_draftable) {
@@ -672,6 +678,7 @@ class _GymComposeSheetState extends State<GymComposeSheet>
         );
       } else {
         await widget.store.createLocal(
+          mark: _mark,
           title: title.isEmpty ? null : title,
           startedAt: DateTime.now(),
           isPublic: _isPublic,

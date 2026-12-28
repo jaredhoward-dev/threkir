@@ -810,7 +810,11 @@ A store that names a file after an id builds that name through one helper, and t
 
 ## Local stores — the screen that opens one closes it
 
-A screen or helper that makes its own `OfflineSyncStore` disposes it when it goes, and never disposes one passed in or shared (decisions § 3457). Anything it still has to send after an await, for a row nobody else sends, runs in `store.holdOpen`. A change to a stored row goes through `changeRow` or `deleteRow`, which first take what a closed store left in the file; `persist` alone is for a row that is new. A new place under `screens/` or `widgets/` that opens a store is added to the list in `screen_store_close_test.dart`.
+A screen or helper that makes its own `OfflineSyncStore` disposes it when it goes, and never disposes one passed in or shared (decisions § 3457). Anything it still has to send after an await, for a row nobody else sends, runs in `store.holdOpen`. A change to a stored row goes through `changeRow` or `deleteRow`, which first take what a closed store left in the file; `addRow` is for a row that is new. A new place under `screens/` or `widgets/` that opens a store is added to the list in `screen_store_close_test.dart`.
+
+## Local stores — a new row names whose it is from when it was begun
+
+Sign-out empties an `OfflineSyncStore`, so a row made by something begun before it would land in the next account's storage. Every method that makes a row (`createLocal`, `logAgain`, `installRestored`, `restoreFromBackup`, an edit that can put a row back) therefore requires an `AccountMark`, and the store throws, or leaves a server's answer unwritten, when a sign-out has come since (decisions § 3475). Take it with `store.accountMark()` in `initState` for a form, whose typed text belongs to whoever opened it, and otherwise as the first thing the action does, before any `await`. Never take it in the call that writes, and never in a `late` initialiser, which runs at the first save. The caller's `catch` says the save failed. A change or delete by id needs no mark, because the row has gone with the account. `account_mark_guard_test.dart` lists each place outside `initState` that takes one, with its reason. `LocalRunStore` and `LocalRouteStore` instead tag each row with whoever is signed in when it is saved (§ 67).
 
 ## Local stores — a directory transition is serialised, not just atomic
 

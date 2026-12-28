@@ -492,7 +492,7 @@ void main() {
     Future<void> edit(String title) async {
       final opened = routines.byId('p')!;
       await routines.updateLocal(opened,
-          openedAtWipe: routines.wipes,
+          mark: routines.accountMark(),
           title: title,
           exercises: [
             StoredRoutineExercise(

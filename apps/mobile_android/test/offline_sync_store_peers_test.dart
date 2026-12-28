@@ -243,6 +243,7 @@ void main() {
   test('a row whose create another open store has sent is deleted on the '
       'server too', () async {
     final made = await first.createLocal(
+        mark: first.accountMark(),
         startedAt: DateTime.utc(2026, 6, 2), itemName: 'Fresh');
     final second = await open();
     expect(second.isOnlyHere(made.id), isTrue);

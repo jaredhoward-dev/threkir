@@ -37,6 +37,7 @@ void main() {
     final today = DateTime.now();
     await tester.runAsync(() async {
       await f.store.createLocal(
+        mark: f.store.accountMark(),
         startedAt: DateTime(today.year, today.month, today.day, 18),
         itemName: 'Chicken',
         mealSlot: 'dinner',
@@ -46,6 +47,7 @@ void main() {
         fatG: 10,
       );
       await f.store.createLocal(
+        mark: f.store.accountMark(),
         startedAt: DateTime(today.year, today.month, today.day, 18, 30),
         itemName: 'Rice',
         mealSlot: 'dinner',
@@ -76,6 +78,7 @@ void main() {
     final f = await _store('snack_');
     final today = DateTime.now();
     await tester.runAsync(() => f.store.createLocal(
+          mark: f.store.accountMark(),
           startedAt: DateTime(today.year, today.month, today.day, 15),
           itemName: 'Almonds',
           // No mealSlot → defaults to snack on both the slot filter and trend.
@@ -102,6 +105,7 @@ void main() {
     await tester.runAsync(() async {
       // Today's lunch — the slot under view.
       await f.store.createLocal(
+        mark: f.store.accountMark(),
         startedAt: DateTime(today.year, today.month, today.day, 12),
         itemName: 'Salad',
         mealSlot: 'lunch',
@@ -110,6 +114,7 @@ void main() {
       // Same day, DIFFERENT slot — must not bleed into the lunch trend's
       // today bar (which would otherwise read 300 + 900 = 1200).
       await f.store.createLocal(
+        mark: f.store.accountMark(),
         startedAt: DateTime(today.year, today.month, today.day, 19),
         itemName: 'Pizza',
         mealSlot: 'dinner',
@@ -141,12 +146,14 @@ void main() {
     final twoDaysAgo = today.subtract(const Duration(days: 2));
     await tester.runAsync(() async {
       await f.store.createLocal(
+        mark: f.store.accountMark(),
         startedAt: DateTime(today.year, today.month, today.day, 12),
         itemName: 'Today lunch',
         mealSlot: 'lunch',
         calories: 420,
       );
       await f.store.createLocal(
+        mark: f.store.accountMark(),
         startedAt:
             DateTime(twoDaysAgo.year, twoDaysAgo.month, twoDaysAgo.day, 12),
         itemName: 'Old lunch',

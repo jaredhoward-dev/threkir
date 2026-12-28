@@ -324,7 +324,7 @@ void main() {
         await f.store.replaceFromServer(
             [_stored('r-1'), _stored('r-2'), _stored('r-3')]);
         pending =
-            await f.store.createLocal(title: 'Offline', exercises: const []);
+            await f.store.createLocal(mark: f.store.accountMark(), title: 'Offline', exercises: const []);
       });
       await tester.pumpWidget(MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,

@@ -90,7 +90,7 @@ void main() {
     test('keeps a workout only another open store holds unsent', () async {
       final first = await open();
       final second = await open();
-      final made = await second.createLocal(title: 'Mine', startedAt: _june);
+      final made = await second.createLocal(mark: second.accountMark(), title: 'Mine', startedAt: _june);
 
       await first.replaceFromServer([_workout('w1')]);
 
@@ -103,7 +103,7 @@ void main() {
     test('keeps one made in a store that has since closed', () async {
       final first = await open();
       final second = await open();
-      final made = await second.createLocal(title: 'Mine', startedAt: _june);
+      final made = await second.createLocal(mark: second.accountMark(), title: 'Mine', startedAt: _june);
       second.dispose();
 
       await first.replaceFromServer([_workout('w1')]);
@@ -155,7 +155,7 @@ void main() {
 
       final second = await openFood();
       final made =
-          await second.createLocal(startedAt: _june, itemName: 'Mine');
+          await second.createLocal(mark: second.accountMark(), startedAt: _june, itemName: 'Mine');
       final first = await openFood();
       // Marks the create as sent in both stores, so the first one's record is
       // no longer what it last wrote.
@@ -176,7 +176,7 @@ void main() {
         'server', () async {
       final first = await open();
       final second = await open();
-      final made = await second.createLocal(title: 'Mine', startedAt: _june);
+      final made = await second.createLocal(mark: second.accountMark(), title: 'Mine', startedAt: _june);
       await second.persist(second.asSynced(made));
 
       await first.replaceFromServer([_workout('w1')]);
@@ -191,7 +191,7 @@ void main() {
         _workout('w1'),
       ]);
       final second = await open();
-      final made = await second.createLocal(title: 'Mine', startedAt: _june);
+      final made = await second.createLocal(mark: second.accountMark(), title: 'Mine', startedAt: _june);
       await second.deleteLocal(made.id);
       await second.deleteLocal('old');
       await first.replaceFromServer([_workout('w1')], fetchLimit: 1);

@@ -127,6 +127,7 @@ void main() {
     api.checkpointName =
         'Rucky Chucky river crossing, far side (Green Gate aid station)';
     await tester.runAsync(() => store.createLocal(
+          mark: store.accountMark(),
           eventId: 'evt-1',
           checkpointId: 'cp-1',
           instanceStart: DateTime.utc(2026, 6, 14, 7),

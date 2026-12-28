@@ -254,6 +254,7 @@ void main() {
 
     Future<void> lost({Map<String, dynamic>? metadata}) async {
       id = (await store.createLocal(
+        mark: store.accountMark(),
         title: 'Leg day',
         startedAt: DateTime.utc(2026, 6, 1),
         metadata: metadata,
@@ -382,6 +383,7 @@ void main() {
 
     test('sends an edit made while the create was out', () async {
       id = (await store.createLocal(
+              mark: store.accountMark(),
               title: 'Leg day', startedAt: DateTime.utc(2026, 6, 1)))
           .id;
       server.hold = Completer<void>();
@@ -399,6 +401,7 @@ void main() {
     test('an edit queued as the create leaves still knows it was sent',
         () async {
       id = (await store.createLocal(
+              mark: store.accountMark(),
               title: 'Leg day', startedAt: DateTime.utc(2026, 6, 1)))
           .id;
       server.loseAnswer = true;
@@ -471,13 +474,13 @@ void main() {
 
       editElsewhere();
       await store.clear();
-      await store.restoreFromBackup([asSent]);
+      await store.restoreFromBackup([asSent], mark: store.accountMark());
       await store.syncWithServer(server);
       expect(server.workouts[id]!['title'], 'From an app');
       expect(store.byId(id)!.row['title'], 'From an app');
 
       await store.clear();
-      await store.restoreFromBackup([unsent]);
+      await store.restoreFromBackup([unsent], mark: store.accountMark());
       await store.syncWithServer(server);
       expect(server.workouts[id]!['title'], 'Mine');
     });
@@ -508,6 +511,7 @@ void main() {
     setUp(() async {
       store = await open();
       id = (await store.createLocal(
+        mark: store.accountMark(),
         startedAt: DateTime.utc(2026, 6, 1),
         itemName: 'Oats',
         calories: 300,
@@ -585,6 +589,7 @@ void main() {
     test('an edit from before the first send is not sent over a newer one',
         () async {
       id = (await store.createLocal(
+        mark: store.accountMark(),
         startedAt: DateTime.utc(2026, 6, 2),
         itemName: 'Rice',
         proteinG: 5,
@@ -610,13 +615,13 @@ void main() {
 
       editElsewhere();
       await store.clear();
-      await store.restoreFromBackup([asSent]);
+      await store.restoreFromBackup([asSent], mark: store.accountMark());
       await store.syncWithServer(server);
       expect(server.foods[id]!['protein_g'], 25);
       expect(row(store)['protein_g'], 25);
 
       await store.clear();
-      await store.restoreFromBackup([unsent]);
+      await store.restoreFromBackup([unsent], mark: store.accountMark());
       await store.syncWithServer(server);
       expect(server.foods[id]!['calories'], 250);
       expect(server.foods[id]!['protein_g'], 25);

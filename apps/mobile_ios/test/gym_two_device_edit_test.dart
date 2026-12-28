@@ -399,7 +399,7 @@ void main() {
     await account.sent.future;
     final shown = phone.byId('w')!;
     await phone.updateLocal('w',
-        from: phone.editStart(shown.copy),
+        from: (copy: shown.copy, mark: phone.accountMark()),
         sets: [_in('Squat', 5, 100), _in('Row', 10, 50), _in('Curl', 1, 1)]);
     account.hold!.complete();
     await drain;
@@ -415,6 +415,7 @@ void main() {
       await phone.dropGone('w');
       final reps = [[5], [5, 6], [5, 7]];
       final made = await phone.createLocal(
+          mark: phone.accountMark(),
           startedAt: DateTime.utc(2026, 6, 1), sets: [_in('Squat', 5, 100)]);
       for (var i = 0; i <= landed; i++) {
         if (i > 0) {
@@ -466,6 +467,7 @@ void main() {
         await refresh();
       } else {
         await phone.createLocal(
+            mark: phone.accountMark(),
             id: 'w',
             startedAt: DateTime.utc(2026, 6, 1),
             sets: [for (final r in start) _in('Squat', r, 100)]);
@@ -549,7 +551,7 @@ void main() {
 
   test('a name whose capitals alone were corrected is saved', () async {
     await phone.updateLocal('w',
-        from: phone.editStart(phone.byId('w')!.copy),
+        from: (copy: phone.byId('w')!.copy, mark: phone.accountMark()),
         sets: [_in('SQUAT', 5, 100), _in('Row', 8, 50)]);
     await phone.syncWithServer(account);
     settledOn(['SQUAT 5x100.0', 'Row 8x50.0']);
@@ -583,7 +585,7 @@ void main() {
     await phone.updateLocal('w', sets: [_in('Squat', 5, 105), _in('Row', 8, 50)]);
     account.put('w', [_s('Squat', 5, 100), _s('Row', 8, 50), _s('Curl', 1, 1)]);
     account.hold = Completer();
-    final opened = phone.editStart(phone.byId('w')!.copy);
+    final opened = (copy: phone.byId('w')!.copy, mark: phone.accountMark());
     final drain = phone.syncWithServer(account);
     await account.sent.future;
     await phone.updateLocal('w',
@@ -619,7 +621,7 @@ void main() {
   });
 
   test('a form open over another device\'s change keeps it', () async {
-    final opened = phone.editStart(phone.byId('w')!.copy);
+    final opened = (copy: phone.byId('w')!.copy, mark: phone.accountMark());
     account.put('w', [_s('Squat', 5, 100), _s('Row', 8, 50), _s('Curl', 1, 1)],
         row: {'title': 'From web'});
     await refresh();
@@ -635,7 +637,7 @@ void main() {
 
   test('a form open while the workout is deleted elsewhere is not lost',
       () async {
-    final opened = phone.editStart(phone.byId('w')!.copy);
+    final opened = (copy: phone.byId('w')!.copy, mark: phone.accountMark());
     account.bin('w');
     await phone.dropGone('w');
     await phone.updateLocal('w',
@@ -647,7 +649,7 @@ void main() {
 
   test('a form left open over a sign-out writes nothing for the next account',
       () async {
-    final opened = phone.editStart(phone.byId('w')!.copy);
+    final opened = (copy: phone.byId('w')!.copy, mark: phone.accountMark());
     await phone.clear();
     await phone.updateLocal('w', from: opened, sets: [_in('Squat', 5, 105)]);
     expect(phone.byId('w'), isNull);
@@ -693,7 +695,7 @@ void main() {
 
     test('carried on after that, each later save adds and removes nothing',
         () async {
-      var last = phone.editStart(phone.byId('w')!.copy);
+      var last = (copy: phone.byId('w')!.copy, mark: phone.accountMark());
       account.put('w', [_s('Squat', 5, 100), _s('Row', 8, 50)],
           row: {'metadata': _done});
       await refresh();
@@ -707,10 +709,10 @@ void main() {
           if (meta != _open) _in('Dip', 7, 0),
         ];
         await phone.updateLocal('w', from: last, metadata: meta, sets: sets);
-        last = phone.editStart(GymWorkoutCopy(
+        last = (copy: GymWorkoutCopy(
           row: {...last.copy.row, 'metadata': meta},
           sets: LocalGymStore.gymSetMaps(sets),
-        ));
+        ), mark: phone.accountMark());
         await phone.syncWithServer(account);
       }
       settledOn(['Squat 5x100.0', 'Row 8x50.0', 'Dip 6x0.0', 'Dip 7x0.0']);
@@ -728,7 +730,7 @@ void main() {
 
     test('discarded elsewhere, it comes back only for a set logged since',
         () async {
-      final last = phone.editStart(phone.byId('w')!.copy);
+      final last = (copy: phone.byId('w')!.copy, mark: phone.accountMark());
       Future<void> save(List<GymSetInput> sets) async {
         await phone.updateLocal('w',
             from: last,
@@ -761,7 +763,7 @@ void main() {
       account.put('w', [_s('Squat', 5, 100), _s('Row', 8, 50)],
           row: {'metadata': _done});
       await refresh();
-      await saveGymDraftAsIs(phone, card);
+      await saveGymDraftAsIs(phone, card, phone.accountMark());
       settledOn(['Squat 5x100.0', 'Row 8x50.0']);
       expect(phone.byId('w')!.row['metadata'], _done);
     });

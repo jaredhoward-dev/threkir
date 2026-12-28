@@ -18,6 +18,7 @@ import '../lib/food_search.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/l10n/date_format.dart';
 import '../lib/local_food_store.dart';
+import '../lib/offline_sync_store.dart' show AccountMark;
 import '../lib/widgets/food_estimate_badge.dart';
 import '../lib/widgets/nutrition_log_sheet.dart';
 import 'pump_until.dart';
@@ -44,6 +45,7 @@ Future<({LocalFoodStore store, Directory dir, bool Function() persisted})>
 class _ThrowingFoodStore extends LocalFoodStore {
   @override
   Future<StoredFood> createLocal({
+    required AccountMark mark,
     required DateTime startedAt,
     required String itemName,
     String? mealSlot,
@@ -719,7 +721,7 @@ void main() {
                   savedSlots: const ['breakfast', 'snack'],
                   onLog: (slot, at) async {
                     slots.add(slot);
-                    await s.createLocal(startedAt: at, itemName: 'Rice');
+                    await s.createLocal(mark: s.accountMark(), startedAt: at, itemName: 'Rice');
                     return true;
                   },
                 ),
@@ -753,7 +755,7 @@ void main() {
               savedSlots: const ['breakfast'],
               onLog: (slot, at) async {
                 slots.add(slot);
-                await s.createLocal(startedAt: at, itemName: 'Rice');
+                await s.createLocal(mark: s.accountMark(), startedAt: at, itemName: 'Rice');
                 return true;
               },
             ),
@@ -765,7 +767,7 @@ void main() {
 
     Future<void> writeTwo(LocalFoodStore s, String? slot, DateTime at) async {
       for (final name in ['Rice', 'Beans']) {
-        await s.createLocal(startedAt: at, itemName: name, mealSlot: slot);
+        await s.createLocal(mark: s.accountMark(), startedAt: at, itemName: name, mealSlot: slot);
       }
     }
 
@@ -1099,6 +1101,7 @@ void main() {
       await tester.runAsync(() async {
         for (final name in logged) {
           await f.store.createLocal(
+              mark: f.store.accountMark(),
               startedAt: DateTime.now(), itemName: name, mealSlot: 'lunch');
         }
       });
@@ -1322,6 +1325,7 @@ void main() {
         await s.init(overrideDirectory: seeded);
         for (final (i, name) in ['Soup', 'Toast', 'Apple'].indexed) {
           await s.createLocal(
+              mark: s.accountMark(),
               startedAt: DateTime.now().subtract(Duration(days: i + 1)),
               itemName: name,
               mealSlot: 'dinner');
