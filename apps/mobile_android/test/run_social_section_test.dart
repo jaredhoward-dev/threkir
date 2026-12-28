@@ -211,10 +211,12 @@ Future<void> _pumpApi(
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       home: Scaffold(
-        body: RunSocialSection(
-          api: api,
-          runId: 'fake-run-id',
-          runOwnerId: runOwnerId,
+        body: SingleChildScrollView(
+          child: RunSocialSection(
+            api: api,
+            runId: 'fake-run-id',
+            runOwnerId: runOwnerId,
+          ),
         ),
       ),
     ),

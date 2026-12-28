@@ -1,4 +1,5 @@
 // ignore_for_file: avoid_relative_lib_imports
+import 'dart:async';
 import 'dart:io';
 
 import 'package:core_models/core_models.dart' as cm;
@@ -29,6 +30,7 @@ Future<LocalRouteStore> _store(WidgetTester tester,
   final dir = Directory.systemTemp.createTempSync('unplaced_routes_');
   addTearDown(() => dir.deleteSync(recursive: true));
   final store = LocalRouteStore()..currentUserIdProvider = () => _user;
+  settleWritesAfterTest(store.debugWritesSettled);
   await tester.runAsync(() async {
     final before = LocalRouteStore()..currentUserIdProvider = () => null;
     await before.init(overrideDirectory: dir);
@@ -86,7 +88,7 @@ void main() {
     expect(find.byType(UnplacedRoutesSheet), findsOneWidget);
   });
 
-  testWidgets("another person's route is not named, kept or removed",
+  storeWidgetTest("another person's route is not named, kept or removed",
       (tester) async {
     final store = await _store(tester);
     await _open(tester, store);
@@ -103,18 +105,23 @@ void main() {
     expect(find.byType(UnplacedRoutesSheet), findsOneWidget);
   });
 
-  testWidgets('keeping the last one queues it and closes the sheet',
+  storeWidgetTest('keeping the last one queues it and closes the sheet',
       (tester) async {
     final store = await _store(tester, ids: ['built']);
     await _open(tester, store);
     await _tap(tester, _in('built', 'Keep as mine'));
-    await pumpUntil(
-        tester, () => find.byType(UnplacedRoutesSheet).evaluate().isEmpty,
-        describe: 'the sheet to close');
+    await pumpUntil(tester, () => store.unplacedRoutes.isEmpty,
+        describe: 'the route to be kept');
+    var saved = false;
+    unawaited(store.debugWritesSettled().whenComplete(() => saved = true));
+    await pumpUntil(tester, () => saved, describe: 'the answer to be saved');
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byType(UnplacedRoutesSheet), findsNothing);
     expect(store.unsyncedRoutes.map((r) => r.id), ['built']);
   });
 
-  testWidgets('removing one asks first', (tester) async {
+  storeWidgetTest('removing one asks first', (tester) async {
     final store = await _store(tester, ids: ['built']);
     await _open(tester, store);
     await _tap(tester, _in('built', 'Remove'));
@@ -133,7 +140,7 @@ void main() {
         describe: 'the route to go');
   });
 
-  testWidgets('an answer after the account changed does nothing and says so',
+  storeWidgetTest('an answer after the account changed does nothing and says so',
       (tester) async {
     final store = await _store(tester, ids: ['built']);
     await _open(tester, store);

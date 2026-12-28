@@ -673,8 +673,7 @@ void main() {
   testWidgets('the main button keeps keyboard focus when Start turns into '
       'Done (decisions § 3485)', (tester) async {
     final player = _Player(tester, gym);
-    await player.open(wait: true, items: [step(0, 'reps'), step(1, 'reps')]);
-    await player.jump(1);
+    await player.open(wait: true, items: [step(0, 'hold'), step(1, 'reps')]);
     await focusButton(
         tester,
         find.descendant(
