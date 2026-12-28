@@ -1482,6 +1482,7 @@ export const messages = {
 	"routeNew.allowStreetAdd": "Autoriser",
 	"routeNew.allowStreetRemove": "Ne plus autoriser {street}",
 	"routeNew.crossingsHeading": "Traversées d'axes fréquentés",
+	"routeNew.crossingsOnMap": "Chaque lettre est indiquée sur la carte. Choisissez une traversée pour l'y voir.",
 	"routeNew.crossingsNone": "Cette boucle ne traverse aucun axe fréquenté.",
 	"routeNew.crossingsUnknown": "Les traversées de cette boucle n'ont pas pu être indiquées.",
 	"routeNew.crossingItem": "{road} : {control}",

@@ -1482,6 +1482,7 @@ export const messages = {
 	"routeNew.allowStreetAdd": "Permitir",
 	"routeNew.allowStreetRemove": "Dejar de permitir {street}",
 	"routeNew.crossingsHeading": "Cruces de vías con mucho tráfico",
+	"routeNew.crossingsOnMap": "Cada letra está marcada en el mapa. Elige un cruce para verlo ahí.",
 	"routeNew.crossingsNone": "Este circuito no cruza ninguna vía con mucho tráfico.",
 	"routeNew.crossingsUnknown": "No se han podido indicar los cruces de este circuito.",
 	"routeNew.crossingItem": "{road}: {control}",

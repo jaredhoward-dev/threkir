@@ -4,7 +4,7 @@
 	import ProUpsellLink from '#lib/components/ProUpsellLink.svelte';
 	import { AI_CONSENT_HREF } from '#lib/core/ai_disclosure.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
-	import { tick } from 'svelte';
+	import { onDestroy, tick } from 'svelte';
 	import { smartBack } from '#lib/util/smart_back.ts';
 	import { lostItsFocus, handsFocus, handsFocusToNext } from '#lib/util/focus_handoff.ts';
 	import { nudgeLatLng, waypointKeyAction } from '#lib/routes/waypoint_keyboard.ts';
@@ -37,9 +37,11 @@
 		MAX_ALLOWED_STREET_CHARS,
 		MAX_ALLOWED_STREETS,
 		type CrossingControl,
+		type RouteCrossing,
 	} from '#lib/routes/generate/graph_cycle.ts';
 	import {
 		MIN_RUN_TWICE_SHOWN_M,
+		crossingLetter,
 		outcomeOfShorterLoop,
 		type StrictOutcome,
 		type StrictOutcomeReason,
@@ -136,12 +138,10 @@
 			// style switcher to Streets-only — see tileOverrideActive).
 			tileOverrideActive,
 			setStartPoint(p: { lat: number; lng: number } | null) {
-				startPoint = p;
-				startLabel = p ? `${p.lat.toFixed(4)}, ${p.lng.toFixed(4)}` : '';
+				setPoint('start', p, p ? `${p.lat.toFixed(4)}, ${p.lng.toFixed(4)}` : '');
 			},
 			setEndPoint(p: { lat: number; lng: number } | null) {
-				endPoint = p;
-				endLabel = p ? `${p.lat.toFixed(4)}, ${p.lng.toFixed(4)}` : '';
+				setPoint('end', p, p ? `${p.lat.toFixed(4)}, ${p.lng.toFixed(4)}` : '');
 			}
 		};
 	});
@@ -398,6 +398,39 @@
 		marked: 'routeNew.crossingControlMarked',
 		none_mapped: 'routeNew.crossingControlNoneMapped',
 	};
+	function crossingLine(crossing: RouteCrossing): string {
+		return m('routeNew.crossingItem', {
+			road: crossing.roadName ?? m('routeNew.crossingUnnamedRoad'),
+			control: m(CROSSING_CONTROL_KEYS[crossing.control]),
+		});
+	}
+	// The same letters the list draws, on the map.
+	const crossingPins = $derived(
+		(strictOutcome?.served ? (strictOutcome.crossings ?? []) : []).map((c, i) => ({
+			point: c.point,
+			letter: crossingLetter(i),
+			line: crossingLine(c),
+		})),
+	);
+	let selectedCrossing = $state<number | null>(null);
+	let crossingRows = $state<(HTMLButtonElement | null)[]>([]);
+	$effect(() => {
+		void strictOutcome;
+		selectedCrossing = null;
+	});
+
+	function showCrossing(index: number) {
+		selectedCrossing = index;
+		builder?.showCrossing(index);
+	}
+
+	async function readCrossing(index: number) {
+		selectedCrossing = index;
+		showDistanceTarget = true;
+		await tick();
+		crossingRows[index]?.focus();
+	}
+
 	const STRICT_REASON_KEYS: Record<StrictOutcomeReason, MessageKey> = {
 		start_not_quiet: 'routeNew.strictReasonStartNotQuiet',
 		crossing_cap: 'routeNew.strictReasonCrossingCap',
@@ -429,11 +462,41 @@
 		cul_de_sac: 'routeNew.preferenceCulDeSac',
 		quiet_strict: 'routeNew.quietStreets',
 	};
+	const PREFERENCE_HINT_KEYS: Record<RoutePreference, MessageKey> = {
+		quiet: 'routeNew.quietRoadsHint',
+		scenic: 'routeNew.preferenceScenicHint',
+		cul_de_sac: 'routeNew.preferenceCulDeSacHint',
+		quiet_strict: 'routeNew.quietStreetsHint',
+	};
 	let pickingPoint = $state<'start' | 'end' | null>(null);
 	let startPoint = $state<{ lat: number; lng: number } | null>(null);
 	let endPoint = $state<{ lat: number; lng: number } | null>(null);
 	let startLabel = $state('');
 	let endLabel = $state('');
+	let locating = $state({ start: false, end: false });
+	const locateRun = { start: 0, end: 0 };
+
+	/// Any other way of choosing the point is the later choice, so a position
+	/// still on its way for it is dropped when it lands.
+	function dropLocate(target: 'start' | 'end') {
+		locateRun[target]++;
+		locating[target] = false;
+	}
+	onDestroy(() => {
+		dropLocate('start');
+		dropLocate('end');
+	});
+
+	/// The only writer of the two points.
+	function setPoint(
+		target: 'start' | 'end',
+		point: { lat: number; lng: number } | null,
+		label: string,
+	) {
+		dropLocate(target);
+		if (target === 'start') { startPoint = point; startLabel = label; }
+		else { endPoint = point; endLabel = label; }
+	}
 	// Keyboard-accessible coordinate entry (WCAG 2.1.1): picking a
 	// start/end via the map is pointer-only, so these inputs let a
 	// keyboard user type lat/lng instead. audit-findings 2026-05-30 High.
@@ -464,8 +527,7 @@
 		}
 		const point = { lat, lng };
 		const label = `${lat.toFixed(4)}, ${lng.toFixed(4)}`;
-		if (target === 'start') { startPoint = point; startLabel = label; }
-		else { endPoint = point; endLabel = label; }
+		setPoint(target, point, label);
 		// Bring the typed point into view — same visual-confirmation
 		// reasoning as useMyLocation. Typed coords are just as likely to
 		// land off-screen as a geolocated fix.
@@ -600,19 +662,18 @@
 	}
 
 	async function useMyLocation(target: 'start' | 'end') {
-		const chosen = () => (target === 'start' ? startPoint : endPoint);
-		const before = chosen();
+		if (locating[target]) return;
+		const run = ++locateRun[target];
+		locating[target] = true;
 		const found = await locateReader(navigator);
-		// A point set while the position was on its way is the later choice.
-		if (chosen() !== before) return;
+		if (run !== locateRun[target]) return;
+		locating[target] = false;
 		if (!found.at) {
 			showToast(m(found.note), 'error');
 			return;
 		}
 		const point = found.at;
-		const label = m('routeNew.myLocation');
-		if (target === 'start') { startPoint = point; startLabel = label; }
-		else { endPoint = point; endLabel = label; }
+		setPoint(target, point, m('routeNew.myLocation'));
 		// Move the map to the point, or say why it can't: before the map is
 		// loaded only the sidebar label changes, which reads as a dead button.
 		if (builder?.flyTo(point) === false) {
@@ -621,6 +682,7 @@
 	}
 
 	function pickOnMap(target: 'start' | 'end') {
+		dropLocate(target);
 		pickingPoint = target;
 	}
 
@@ -628,8 +690,7 @@
 		if (!pickingPoint) return false;
 		const point = { lat: lngLat.lat, lng: lngLat.lng };
 		const label = `${point.lat.toFixed(4)}, ${point.lng.toFixed(4)}`;
-		if (pickingPoint === 'start') { startPoint = point; startLabel = label; }
-		else { endPoint = point; endLabel = label; }
+		setPoint(pickingPoint, point, label);
 		pickingPoint = null;
 		return true;
 	}
@@ -724,7 +785,7 @@
 		routed = false;
 		preferenceOutcome = null;
 		strictOutcome = null;
-		pickingPoint = 'start';
+		pickOnMap('start');
 	}
 
 	// Mirror the picked start / end into the map as a transient marker
@@ -1138,6 +1199,7 @@
 											{m('routeNew.aiRequestPreference', {
 												preference: m(PREFERENCE_LABEL_KEYS[nlApplied.preference]),
 											})}
+											<span class="ai-request-applied-hint">{m(PREFERENCE_HINT_KEYS[nlApplied.preference])}</span>
 										</li>
 									{/if}
 									{#if nlApplied.assumptions.length > 0}
@@ -1155,14 +1217,21 @@
 						{:else}
 							<span class="point-unset">{m('routeNew.startUnset')}</span>
 						{/if}
-						<button class="point-btn" onclick={() => useMyLocation('start')} aria-label={m('routeNew.useMyLocationStart')}>
+						<button
+							class="point-btn"
+							class:busy={locating.start}
+							onclick={() => useMyLocation('start')}
+							aria-label={m('routeNew.useMyLocationStart')}
+							aria-busy={locating.start}
+							aria-disabled={locating.start}
+						>
 							<span class="material-symbols">my_location</span>
 						</button>
 						<button class="point-btn" class:active={pickingPoint === 'start'} onclick={() => pickOnMap('start')} aria-label={m('routeNew.pickStartOnMap')}>
 							<span class="material-symbols">pin_drop</span>
 						</button>
 						{#if startPoint}
-							<button class="point-btn" onclick={() => { startPoint = null; startLabel = ''; }} aria-label={m('routeNew.clearStart')}>
+							<button class="point-btn" onclick={() => setPoint('start', null, '')} aria-label={m('routeNew.clearStart')}>
 								<span class="material-symbols">close</span>
 							</button>
 						{/if}
@@ -1201,14 +1270,21 @@
 						{:else}
 							<span class="point-unset">{m('routeNew.endUnset')}</span>
 						{/if}
-						<button class="point-btn" onclick={() => useMyLocation('end')} aria-label={m('routeNew.useMyLocationEnd')}>
+						<button
+							class="point-btn"
+							class:busy={locating.end}
+							onclick={() => useMyLocation('end')}
+							aria-label={m('routeNew.useMyLocationEnd')}
+							aria-busy={locating.end}
+							aria-disabled={locating.end}
+						>
 							<span class="material-symbols">my_location</span>
 						</button>
 						<button class="point-btn" class:active={pickingPoint === 'end'} onclick={() => pickOnMap('end')} aria-label={m('routeNew.pickEndOnMap')}>
 							<span class="material-symbols">pin_drop</span>
 						</button>
 						{#if endPoint}
-							<button class="point-btn" onclick={() => { endPoint = null; endLabel = ''; }} aria-label={m('routeNew.clearEnd')}>
+							<button class="point-btn" onclick={() => setPoint('end', null, '')} aria-label={m('routeNew.clearEnd')}>
 								<span class="material-symbols">close</span>
 							</button>
 						{/if}
@@ -1411,13 +1487,18 @@
 							{:else if so.crossings.length === 0}
 								<p data-testid="route-crossings-none">{m('routeNew.crossingsNone')}</p>
 							{:else}
+								<p>{m('routeNew.crossingsOnMap')}</p>
 								<ol class="crossing-list" data-testid="route-crossings">
-									{#each so.crossings as crossing, i (i)}
+									{#each crossingPins as pin, i (i)}
 										<li>
-											{m('routeNew.crossingItem', {
-												road: crossing.roadName ?? m('routeNew.crossingUnnamedRoad'),
-												control: m(CROSSING_CONTROL_KEYS[crossing.control]),
-											})}
+											<button
+												type="button"
+												class="crossing-row"
+												class:selected={selectedCrossing === i}
+												aria-current={selectedCrossing === i ? 'true' : undefined}
+												bind:this={crossingRows[i]}
+												onclick={() => showCrossing(i)}
+											>{pin.line}</button>
 										</li>
 									{/each}
 								</ol>
@@ -1558,6 +1639,9 @@
 			onpreferenceapplied={(applied) =>
 				(preferenceOutcome = preferenceAsked ? { asked: preferenceAsked, applied } : null)}
 			onstrictoutcome={(outcome) => (strictOutcome = outcome)}
+			crossings={crossingPins}
+			{selectedCrossing}
+			oncrossing={readCrossing}
 			onrequestclear={handleClear}
 		/>
 	</main>
@@ -2043,6 +2127,9 @@
 		color: var(--color-text-secondary);
 		line-height: 1.5;
 	}
+	.ai-request-applied-hint {
+		display: block;
+	}
 
 	.point-row {
 		display: flex;
@@ -2109,6 +2196,9 @@
 		background: var(--color-primary);
 		border-color: var(--color-primary);
 		color: white;
+	}
+	.point-btn.busy .material-symbols {
+		opacity: 0.5;
 	}
 	.point-btn .material-symbols {
 		font-size: 0.85rem;
@@ -2257,6 +2347,23 @@
 		margin: 0;
 		padding-inline-start: 1.25rem;
 		overflow-wrap: anywhere;
+		/* crossingLetter() writes the same letters on the map. */
+		list-style: upper-alpha;
+	}
+	.crossing-row {
+		min-height: 1.5rem;
+		padding: 0;
+		border: none;
+		background: none;
+		color: inherit;
+		font: inherit;
+		text-align: start;
+		text-decoration: underline;
+		overflow-wrap: anywhere;
+		cursor: pointer;
+	}
+	.crossing-row.selected {
+		font-weight: 700;
 	}
 
 	.generate-upsell {

@@ -1098,7 +1098,11 @@ map extract or a deployed sidecar; the Playwright spec mocks the endpoint.
   and only then without the preference.
 - **What the page says after a strict loop** (`route-strict-outcome`, a live
   region under the Generate button): "Busy-road crossings" and one line per
-  crossing in running order, "High Street: traffic signal". `signal`, `stop`,
+  crossing in running order, "High Street: traffic signal". The lines are
+  lettered, and each crossing stands on the map as a square badge with its
+  letter (decisions § 3530). Pressing a line moves the map to its badge; a badge
+  is a button, so it takes the keyboard too, and pressing it focuses its line.
+  `signal`, `stop`,
   `marked` and `none_mapped` read "traffic signal", "stop sign", "marked
   crossing" and "no signal, stop sign or marked crossing on the map"; a crossing
   with no `roadName` is "Unnamed road". `crossings: []` reads "This loop does not

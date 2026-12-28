@@ -1482,6 +1482,7 @@ export const messages = {
 	"routeNew.allowStreetAdd": "Erlauben",
 	"routeNew.allowStreetRemove": "{street} nicht mehr erlauben",
 	"routeNew.crossingsHeading": "Querungen stark befahrener Straßen",
+	"routeNew.crossingsOnMap": "Jeder Buchstabe steht auf der Karte. Wähle eine Querung, um sie dort zu sehen.",
 	"routeNew.crossingsNone": "Diese Runde quert keine stark befahrene Straße.",
 	"routeNew.crossingsUnknown": "Die Querungen dieser Runde konnten nicht aufgelistet werden.",
 	"routeNew.crossingItem": "{road}: {control}",

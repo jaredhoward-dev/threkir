@@ -468,6 +468,24 @@ test('routes/new/+page.svelte: useMyLocation pans the map and locates through lo
 	);
 });
 
+test('routes/new/+page.svelte: every way of choosing a point drops a position still on its way', () => {
+	// A position used to be dropped only when the point had changed, so a start
+	// typed and then cleared, or a pick on the map under way, was overwritten.
+	const src = read('src/routes/routes/new/+page.svelte');
+	const writer = src.match(/\tfunction setPoint\([\s\S]*?\n\t\}/);
+	assert.ok(writer, 'setPoint must exist');
+	assert.match(writer[0], /dropLocate\(target\)/);
+	assert.doesNotMatch(
+		src.replace(writer[0], ''),
+		/(?<!let )\b(?:startPoint|endPoint) = (?!\$state|null\))/,
+		'write the start and end through setPoint',
+	);
+	assert.match(src.match(/function pickOnMap\([\s\S]*?\n\t\}/)?.[0] ?? '', /dropLocate\(target\)/);
+	for (const target of ['start', 'end']) {
+		assert.ok(src.includes(`aria-busy={locating.${target}}`) && src.includes(`aria-disabled={locating.${target}}`));
+	}
+});
+
 test('RouteBuilder: opening the map reads a position only when location is already allowed', () => {
 	const src = read('src/lib/components/RouteBuilder.svelte');
 	const start = src.match(/\n\tfunction startMap\(\)\s*\{[\s\S]*?\n\t\}/);
