@@ -146,6 +146,10 @@ class RefundableOrder {
   /// A person has dealt with this payment by hand (decisions § 3503).
   final bool settled;
 
+  /// A second payment for a place already paid for, which Refund now does not
+  /// reach (decisions § 3537).
+  final bool second;
+
   const RefundableOrder({
     required this.instanceStart,
     required this.status,
@@ -153,11 +157,12 @@ class RefundableOrder {
     this.refundInitiated = false,
     this.dateDropped = false,
     this.settled = false,
+    this.second = false,
   });
 
   /// Null for a row whose date cannot be read, as web skips it.
   static RefundableOrder? fromRow(Map<String, dynamic> row,
-      {Set<Object?> settledIds = const {}}) {
+      {Set<Object?> settledIds = const {}, bool second = false}) {
     final at = parseIsoStrictValue(row['instance_start']);
     final status = row['status'];
     if (at == null || status is! String) return null;
@@ -168,14 +173,15 @@ class RefundableOrder {
       refundInitiated: row['refund_initiated_at'] != null,
       dateDropped: row['date_dropped_at'] != null,
       settled: settledIds.contains(row['id']),
+      second: second,
     );
   }
 }
 
 /// [orders] rows with `event_refund_marks` on them: which a person has settled,
-/// and one order with nothing to tell it apart for each payment of a buyer who
-/// erased their account: on a dropped date, owed back, or sent back by the bank.
-/// Twin of web's `markedOrders`.
+/// and one order with nothing to tell it apart for each payment no order speaks
+/// of: an erased buyer's, on a dropped date or owed back, a second one, and a
+/// refund the bank sent back in whole or in part. Twin of web's `markedOrders`.
 List<RefundableOrder> markedRefundOrders(
   Iterable<Map<String, dynamic>> orders,
   Iterable<Map<String, dynamic>> marks,
@@ -183,15 +189,15 @@ List<RefundableOrder> markedRefundOrders(
   final settled = {
     for (final m in marks) ...(m['settled_order_ids'] as List).cast<Object?>()
   };
-  Iterable<RefundableOrder> erased(Map<String, dynamic> m, String count,
-      {String status = 'paid', bool owed = false}) sync* {
+  Iterable<RefundableOrder> more(Map<String, dynamic> m, String count,
+      {String status = 'paid', bool owed = false, bool second = false}) sync* {
     for (var i = 0; i < (m[count] as int); i++) {
       final order = RefundableOrder.fromRow({
         'instance_start': m['instance_start'],
         'status': status,
         'refund_owed_at': owed ? m['instance_start'] : null,
         'date_dropped_at': m['instance_start'],
-      });
+      }, second: second);
       if (order != null) yield order;
     }
   }
@@ -200,9 +206,10 @@ List<RefundableOrder> markedRefundOrders(
     for (final row in orders)
       ?RefundableOrder.fromRow(row, settledIds: settled),
     for (final m in marks) ...[
-      ...erased(m, 'erased_dropped'),
-      ...erased(m, 'erased_owed', owed: true),
-      ...erased(m, 'erased_returned', status: 'refund_failed'),
+      ...more(m, 'erased_dropped'),
+      ...more(m, 'erased_owed', owed: true),
+      ...more(m, 'second_owed', owed: true, second: true),
+      ...more(m, 'other_returned', status: 'refund_failed'),
     ],
   ];
 }
@@ -212,6 +219,7 @@ List<RefundableOrder> markedRefundOrders(
 /// what each count means.
 typedef OccurrenceRefundState = ({
   int owed,
+  int second,
   int inFlight,
   int returned,
   int dropped,
@@ -223,8 +231,13 @@ OccurrenceRefundState occurrenceRefundState(
   Iterable<RefundableOrder> orders, {
   required bool cancelled,
 }) {
-  var owed = 0, inFlight = 0, returned = 0, dropped = 0, settled = 0, done = 0;
+  var owed = 0, second = 0, inFlight = 0, returned = 0;
+  var dropped = 0, settled = 0, done = 0;
   for (final o in orders) {
+    if (o.second) {
+      second++;
+      continue;
+    }
     switch (o.status) {
       case 'refunded':
         done++;
@@ -252,6 +265,7 @@ OccurrenceRefundState occurrenceRefundState(
   }
   return (
     owed: owed,
+    second: second,
     inFlight: inFlight,
     returned: returned,
     dropped: dropped,
@@ -282,6 +296,7 @@ List<OccurrenceRefunds> occurrenceRefunds(
               cancelled: cancelled.contains(at))
           case final state
           when state.owed +
+                  state.second +
                   state.inFlight +
                   state.returned +
                   state.dropped +

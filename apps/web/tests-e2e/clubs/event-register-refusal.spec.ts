@@ -191,6 +191,34 @@ test.describe('paid registration — what a refusal tells the buyer', () => {
 		]);
 	});
 
+	test('a price taken off under an open page offers the free place, not a host who cannot take payment', async ({
+		page,
+		mockRoute
+	}) => {
+		let refused = false;
+		let answer = () => {};
+		const held = new Promise<void>((resolve) => (answer = resolve));
+		await mockRoute(page, '**/rest/v1/event_pricing*', async (route) => {
+			if (refused) await held;
+			await route.fallback();
+		});
+		await pricedEventRefusing(mockRoute, page, 404, 'event_not_priced', async (id) => {
+			refused = true;
+			const { error } = await getAdminClient().from('event_pricing').delete().eq('event_id', id);
+			if (error) throw new Error(`taking the price off failed: ${error.message}`);
+		});
+		const cta = page.getByTestId('register-cta');
+		await expect(cta).toHaveText('Loading event…', { timeout: 10_000 });
+		await expect(cta).toHaveAttribute('aria-disabled', 'true');
+		answer();
+		await expect(page.getByText("This date doesn't have a price any more, so there's nothing to pay.")).toBeVisible({
+			timeout: 10_000,
+		});
+		await expect(page.getByTestId('register-box')).toHaveCount(0);
+		await expect(page.locator('.rsvp-tri')).toBeVisible();
+		await expect(page.getByText(/host can't take payments/i)).toHaveCount(0);
+	});
+
 	test('an unrecognised failure falls back to the generic retry copy, never the internal string', async ({
 		page,
 		mockRoute

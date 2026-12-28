@@ -5691,6 +5691,7 @@
   "eventCancelRefundsIncomplete": "Annulé, mais {count, plural, one{{count} remboursement n'a pas pu être lancé} other{{count} remboursements n'ont pas pu être lancés}}. Utilisez « Rembourser maintenant » sur cette page pour réessayer.",
   "eventRefundsTitle": "Remboursements",
   "eventRefundsOwed": "{count, plural, one{{count} personne inscrite n'a pas encore été remboursée} other{{count} personnes inscrites n'ont pas encore été remboursées}}.",
+  "eventRefundsSecond": "{count, plural, one{{count} paiement en trop pour une place déjà payée n'a pas encore été remboursé} other{{count} paiements en trop pour des places déjà payées n'ont pas encore été remboursés}}. Vous n'avez rien à faire.",
   "eventRefundsInFlight": "{count, plural, one{{count} remboursement est en cours} other{{count} remboursements sont en cours}}.",
   "eventRefundsReturned": "{count, plural, one{{count} remboursement a été renvoyé par la banque et doit} other{{count} remboursements ont été renvoyés par la banque et doivent}} encore être restitués autrement.",
   "eventRefundsDropped": "{count, plural, one{{count} personne inscrite a} other{{count} personnes inscrites ont}} payé pour cette date, qui n'est plus au programme, sans être {count, plural, one{remboursée} other{remboursées}}. Remettez la date au programme ou remboursez maintenant.",

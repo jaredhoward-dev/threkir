@@ -5691,6 +5691,7 @@
   "eventCancelRefundsIncomplete": "Abgesagt, aber {count, plural, one{{count} Erstattung konnte} other{{count} Erstattungen konnten}} nicht gestartet werden. Nutze „Jetzt erstatten“ auf dieser Seite, um es erneut zu versuchen.",
   "eventRefundsTitle": "Erstattungen",
   "eventRefundsOwed": "{count, plural, one{{count} angemeldete Person hat} other{{count} angemeldete Personen haben}} noch keine Erstattung erhalten.",
+  "eventRefundsSecond": "{count, plural, one{{count} zusätzliche Zahlung für einen bereits bezahlten Platz wurde} other{{count} zusätzliche Zahlungen für bereits bezahlte Plätze wurden}} noch nicht erstattet. Du musst nichts tun.",
   "eventRefundsInFlight": "{count, plural, one{{count} Erstattung läuft} other{{count} Erstattungen laufen}}.",
   "eventRefundsReturned": "{count, plural, one{{count} Erstattung wurde von der Bank zurückgeschickt und muss} other{{count} Erstattungen wurden von der Bank zurückgeschickt und müssen}} noch auf anderem Weg ausgezahlt werden.",
   "eventRefundsDropped": "{count, plural, one{{count} angemeldete Person hat} other{{count} angemeldete Personen haben}} für diesen Termin bezahlt, der nicht mehr im Plan steht, und keine Erstattung erhalten. Setze den Termin wieder an oder erstatte jetzt den Betrag.",

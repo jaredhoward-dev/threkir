@@ -9671,8 +9671,9 @@ export type Database = {
         Returns: {
           erased_dropped: number
           erased_owed: number
-          erased_returned: number
           instance_start: string
+          other_returned: number
+          second_owed: number
           settled_order_ids: string[]
         }[]
       }

@@ -170,7 +170,7 @@ const order = (status: OrderStatus, owed = false, sent = false) => ({
 	refund_owed_at: owed ? AT : null,
 	refund_initiated_at: sent ? AT : null
 });
-const dropped = (o: ReturnType<typeof order>) => ({ ...o, date_dropped_at: AT });
+const dropped = <T extends ReturnType<typeof order>>(o: T) => ({ ...o, date_dropped_at: AT });
 
 test('occurrenceRefundState: every status lands in one bucket or none', () => {
 	type Bucket = keyof OccurrenceRefundState | null;
@@ -195,13 +195,14 @@ test('occurrenceRefundState: every status lands in one bucket or none', () => {
 	];
 	for (const [o, cancelled, on] of cases) {
 		for (const [isCancelled, bucket] of [[true, cancelled], [false, on]] as const) {
-			const expected: OccurrenceRefundState = { owed: 0, inFlight: 0, returned: 0, dropped: 0, settled: 0, done: 0 };
+			const expected: OccurrenceRefundState = { owed: 0, second: 0, inFlight: 0, returned: 0, dropped: 0, settled: 0, done: 0 };
 			if (bucket) expected[bucket] = 1;
 			assert.deepEqual(occurrenceRefundState([o], isCancelled), expected, JSON.stringify([o, isCancelled]));
 		}
 	}
 	assert.deepEqual(occurrenceRefundState([order('paid'), order('paid', true), order('refunded')], true), {
 		owed: 2,
+		second: 0,
 		inFlight: 0,
 		returned: 0,
 		dropped: 0,
@@ -227,12 +228,12 @@ test('occurrenceRefunds: one entry per date with a refund, in date order, matche
 			{
 				instanceStart: '2026-07-08T18:00:00.000Z',
 				cancelled: true,
-				state: { owed: 1, inFlight: 0, returned: 0, dropped: 0, settled: 0, done: 0 }
+				state: { owed: 1, second: 0, inFlight: 0, returned: 0, dropped: 0, settled: 0, done: 0 }
 			},
 			{
 				instanceStart: '2026-07-15T18:00:00.000Z',
 				cancelled: false,
-				state: { owed: 1, inFlight: 0, returned: 0, dropped: 0, settled: 0, done: 0 }
+				state: { owed: 1, second: 0, inFlight: 0, returned: 0, dropped: 0, settled: 0, done: 0 }
 			}
 		]
 	);
@@ -243,7 +244,7 @@ test('occurrenceRefunds: one entry per date with a refund, in date order, matche
 
 test('a payment a person settled is said to be settled, never counted as owed or offered a refund (§ 3503)', () => {
 	const settled = (o: RefundableOrder) => ({ ...o, settled: true });
-	const none: OccurrenceRefundState = { owed: 0, inFlight: 0, returned: 0, dropped: 0, settled: 0, done: 0 };
+	const none: OccurrenceRefundState = { owed: 0, second: 0, inFlight: 0, returned: 0, dropped: 0, settled: 0, done: 0 };
 	for (const [o, cancelled] of [
 		[order('paid'), true],
 		[order('paid', true), false],
@@ -262,7 +263,7 @@ test('a payment a person settled is said to be settled, never counted as owed or
 test('markedOrders: the settled ones are marked, and an erased buyer counts without an order (§ 3503)', () => {
 	const at = '2026-07-22T18:00:00+00:00';
 	const orders = ['a', 'b'].map((id) => ({ id, instance_start: at, ...dropped(order('paid')) }));
-	const noneOwed = { erased_owed: 0, erased_returned: 0 };
+	const noneOwed = { erased_owed: 0, second_owed: 0, other_returned: 0 };
 	const marked = (settled_order_ids: string[], erased_dropped: number) =>
 		occurrenceRefunds(markedOrders(orders, [{ instance_start: at, settled_order_ids, erased_dropped, ...noneOwed }]), []);
 	const [mixed] = marked(['a'], 2);
@@ -275,18 +276,33 @@ test('markedOrders: the settled ones are marked, and an erased buyer counts with
 
 test('markedOrders: a refund owed to an erased buyer is counted until the money is back, and one the bank sent back is never offered again (§ 3529)', () => {
 	const at = '2026-07-22T18:00:00+00:00';
-	const row = (erased_owed: number, erased_returned: number, cancelled: boolean) =>
+	const row = (erased_owed: number, other_returned: number, cancelled: boolean) =>
 		occurrenceRefunds(
-			markedOrders([], [{ instance_start: at, settled_order_ids: [], erased_dropped: 0, erased_owed, erased_returned }]),
+			markedOrders([], [{ instance_start: at, settled_order_ids: [], erased_dropped: 0, erased_owed, second_owed: 0, other_returned }]),
 			cancelled ? [at] : []
 		)[0]!;
-	const none: OccurrenceRefundState = { owed: 0, inFlight: 0, returned: 0, dropped: 0, settled: 0, done: 0 };
+	const none: OccurrenceRefundState = { owed: 0, second: 0, inFlight: 0, returned: 0, dropped: 0, settled: 0, done: 0 };
 	for (const cancelled of [true, false]) {
 		assert.deepEqual(row(2, 1, cancelled).state, { ...none, owed: 2, returned: 1 });
 		assert.equal(canRefundNow(row(0, 1, cancelled)), false);
 	}
 	assert.equal(canRefundNow(row(1, 0, true)), true, 'a called-off date tries again, after asking Stripe');
 	assert.equal(canRefundNow(row(1, 0, false)), false, 'on a dropped one the hourly retry has it');
+});
+
+test('markedOrders: a second payment is counted apart, and Refund now is neither offered for it nor counts it (§ 3537)', () => {
+	const at = '2026-07-22T18:00:00+00:00';
+	const marks = [{ instance_start: at, settled_order_ids: [], erased_dropped: 0, erased_owed: 0, second_owed: 2, other_returned: 1 }];
+	const none: OccurrenceRefundState = { owed: 0, second: 0, inFlight: 0, returned: 0, dropped: 0, settled: 0, done: 0 };
+	for (const cancelled of [[at], []]) {
+		const [alone] = occurrenceRefunds(markedOrders([], marks), cancelled);
+		assert.deepEqual(alone!.state, { ...none, second: 2, returned: 1 });
+		assert.equal(canRefundNow(alone!), false, 'the press would find nothing to refund');
+	}
+	const paid = { id: 'a', instance_start: at, ...order('partially_refunded') };
+	assert.deepEqual(occurrenceRefunds(markedOrders([paid], marks), [])[0]!.state, { ...none, second: 2, returned: 1 }, 'the place itself owes nothing');
+	const [gone] = occurrenceRefunds(markedOrders([dropped(paid)], marks), []);
+	assert.deepEqual([canRefundNow(gone!), refundNowAsks(gone!)], [true, 1], 'the question names only who the press refunds');
 });
 
 test('canRefundNow: a called-off date that owes, or a dropped one somebody paid for, never a date that is on', () => {

@@ -5691,6 +5691,7 @@
   "eventCancelRefundsIncomplete": "Cancelado, mas não foi possível iniciar {count, plural, one{{count} reembolso} other{{count} reembolsos}}. Use «Reembolsar agora» nesta página para tentar novamente.",
   "eventRefundsTitle": "Reembolsos",
   "eventRefundsOwed": "{count, plural, one{{count} pessoa inscrita ainda não foi reembolsada} other{{count} pessoas inscritas ainda não foram reembolsadas}}.",
+  "eventRefundsSecond": "{count, plural, one{{count} pagamento a mais por um lugar já pago ainda não foi reembolsado} other{{count} pagamentos a mais por lugares já pagos ainda não foram reembolsados}}. Não precisa de fazer nada.",
   "eventRefundsInFlight": "{count, plural, one{{count} reembolso em curso} other{{count} reembolsos em curso}}.",
   "eventRefundsReturned": "{count, plural, one{{count} reembolso foi devolvido pelo banco e ainda tem} other{{count} reembolsos foram devolvidos pelo banco e ainda têm}} de ser pagos de outra forma.",
   "eventRefundsDropped": "{count, plural, one{{count} pessoa inscrita pagou} other{{count} pessoas inscritas pagaram}} por esta data, que já não está no calendário, e não {count, plural, one{foi reembolsada} other{foram reembolsadas}}. Reponha a data no calendário ou reembolse agora.",

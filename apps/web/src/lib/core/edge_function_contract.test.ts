@@ -237,7 +237,7 @@ test('the terms the page sends are the ones events-checkout compares (decisions 
 	assert.match(register, /startEventCheckout\(event\.id, activeInstance, pricing\)/);
 	assert.match(
 		register,
-		/if \(code === 'checkout_changed'\) \{\s*await load\(\{ inPlace: true \}\)/,
+		/if \(code === 'checkout_changed' \|\| code === 'event_not_priced'\) \{\s*readingTerms = true;\s*await load\(\{ inPlace: true \}\)/,
 		'the page must read the new terms, or every further press is refused',
 	);
 });

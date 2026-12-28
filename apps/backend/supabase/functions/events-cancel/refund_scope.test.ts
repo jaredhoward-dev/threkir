@@ -264,6 +264,15 @@ Deno.test('a dropped date refunds what the database marked for an erased buyer, 
   assertEquals([r.body.refunds, r.refunded], [summary({ initiated: 1 }), ['pi_k']]);
 });
 
+Deno.test('a second payment names its date for the list only, so no refund of the date reaches it', async () => {
+  for (const state of ['called_off', 'dropped'] as const) {
+    const second = kept('s', { event_id: null, instance_start: null, paid_event_id: EVENT, paid_instance_start: DATE, reason: 'second_payment' });
+    const r = await press({ states: [state], orders: [dropped('a')], retained: [second] });
+    assertEquals(r.refunded, ['pi_a'], state);
+    assertEquals(second.state, 'refund_due', 'the sweep has it');
+  }
+});
+
 Deno.test('a payment its buyer kept is left alone on a dropped date, and refunded once the date is called off', async () => {
   const world = (state: State): World => ({
     states: [state],

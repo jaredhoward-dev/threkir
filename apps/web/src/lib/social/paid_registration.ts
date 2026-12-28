@@ -165,7 +165,7 @@ export function parseOccurrenceRefundSummary(raw: unknown): OccurrenceRefundSumm
 }
 
 export type RefundableOrder = Pick<EventOrder, 'status' | 'refund_owed_at' | 'refund_initiated_at'> &
-	Partial<Pick<EventOrder, 'date_dropped_at'>> & { settled?: boolean };
+	Partial<Pick<EventOrder, 'date_dropped_at'>> & { settled?: boolean; second?: boolean };
 
 /// The buyer's order the page speaks for: one that still holds their place, even
 /// when a later payment for the same date was sent back, else the newest.
@@ -237,9 +237,12 @@ export function isFreePlace(
 ///             to press Refund now or call the date off (decisions § 3467).
 ///   settled   any of the four above that a person has dealt with by hand: paid
 ///             back another way, or kept by the buyer for another date.
+///   second    owed because somebody paid twice. The hourly retry sends it back and
+///             Refund now does not reach it, so it is never part of `owed`.
 ///   done      refunded.
 export interface OccurrenceRefundState {
 	owed: number;
+	second: number;
 	inFlight: number;
 	returned: number;
 	dropped: number;
@@ -251,7 +254,7 @@ export function occurrenceRefundState(
 	orders: readonly RefundableOrder[],
 	cancelled: boolean
 ): OccurrenceRefundState {
-	const state: OccurrenceRefundState = { owed: 0, inFlight: 0, returned: 0, dropped: 0, settled: 0, done: 0 };
+	const state: OccurrenceRefundState = { owed: 0, second: 0, inFlight: 0, returned: 0, dropped: 0, settled: 0, done: 0 };
 	for (const o of orders) {
 		const bucket = refundBucket(o, cancelled);
 		if (bucket) state[o.settled && bucket !== 'done' ? 'settled' : bucket] += 1;
@@ -260,6 +263,7 @@ export function occurrenceRefundState(
 }
 
 function refundBucket(o: RefundableOrder, cancelled: boolean): keyof OccurrenceRefundState | null {
+	if (o.second) return 'second';
 	if (o.status === 'refunded') return 'done';
 	if (o.status === 'refund_failed') return 'returned';
 	if (o.status === 'pending') return cancelled ? 'owed' : null;
@@ -277,31 +281,36 @@ export interface RefundMarks {
 	erased_dropped: number;
 	/** The same, for payments a refund is owed on and Stripe has not taken yet. */
 	erased_owed: number;
-	/** The same, for refunds the bank sent back. */
-	erased_returned: number;
+	/** Second payments still owed back, whose orders say nothing of them. */
+	second_owed: number;
+	/** Refunds, whole or in part, the bank sent back beside the `refund_failed` orders. */
+	other_returned: number;
 }
 
-/// The orders with those marks on them. An erased buyer's payment has no order
-/// left, so it joins as one with nothing to tell it apart (decisions § 3503).
+/// The orders with those marks on them. A payment no order speaks of, an erased
+/// buyer's or a second one, joins as one with nothing to tell it apart (decisions
+/// § 3503, § 3537).
 export function markedOrders<T extends RefundableOrder & { id: string; instance_start: string }>(
 	orders: readonly T[],
 	marks: readonly RefundMarks[]
 ): Array<RefundableOrder & { instance_start: string }> {
 	const settled = new Set(marks.flatMap((m) => m.settled_order_ids));
-	const erased = (n: number, at: string, status: 'paid' | 'refund_failed', owed: string | null) =>
+	const more = (n: number, at: string, status: 'paid' | 'refund_failed', owed: string | null, second = false) =>
 		Array.from({ length: n }, () => ({
 			instance_start: at,
 			status,
 			refund_owed_at: owed,
 			refund_initiated_at: null,
-			date_dropped_at: at
+			date_dropped_at: at,
+			second
 		}));
 	return [
 		...orders.map((o) => ({ ...o, settled: settled.has(o.id) })),
 		...marks.flatMap((m) => [
-			...erased(m.erased_dropped, m.instance_start, 'paid', null),
-			...erased(m.erased_owed, m.instance_start, 'paid', m.instance_start),
-			...erased(m.erased_returned, m.instance_start, 'refund_failed', null)
+			...more(m.erased_dropped, m.instance_start, 'paid', null),
+			...more(m.erased_owed, m.instance_start, 'paid', m.instance_start),
+			...more(m.second_owed, m.instance_start, 'paid', m.instance_start, true),
+			...more(m.other_returned, m.instance_start, 'refund_failed', null)
 		])
 	];
 }

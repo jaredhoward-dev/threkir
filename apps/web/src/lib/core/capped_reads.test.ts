@@ -502,7 +502,7 @@ test('fetchOccurrenceRefunds: a refund owed past the cap is still shown, and a f
 	const [shown] = await data.fetchOccurrenceRefunds('event-1', [at]);
 	assert.deepEqual([shown.state.done, shown.state.owed], [1500, 1]);
 	assert.equal(requests.length, 3);
-	tables.event_refund_marks = [{ id: 'm', instance_start: at, settled_order_ids: [`order-${pad(1500)}`], erased_dropped: 0, erased_owed: 0, erased_returned: 0 }];
+	tables.event_refund_marks = [{ id: 'm', instance_start: at, settled_order_ids: [`order-${pad(1500)}`], erased_dropped: 0, erased_owed: 0, second_owed: 0, other_returned: 0 }];
 	const [settled] = await data.fetchOccurrenceRefunds('event-1', [at]);
 	assert.deepEqual([settled.state.settled, settled.state.owed], [1, 0]);
 	// The second page of orders, then what was settled by hand.

@@ -636,14 +636,16 @@ void main() {
             {bool owed = false,
             bool sent = false,
             bool dropped = false,
-            bool settled = false}) =>
+            bool settled = false,
+            bool second = false}) =>
         RefundableOrder(
             instanceStart: at,
             status: status,
             refundOwed: owed,
             refundInitiated: sent,
             dateDropped: dropped,
-            settled: settled);
+            settled: settled,
+            second: second);
     final question = find.byType(AlertDialog);
     Finder refundNow(DateTime at) =>
         find.byKey(Key('event-refund-now-${at.toIso8601String()}'));
@@ -696,6 +698,24 @@ void main() {
       expect(find.text(l10n.eventRefundsDropped(1)), findsOneWidget);
       expect(refundNow(on), findsNothing);
       expect(refundNow(gone), findsOneWidget);
+    });
+
+    realtimeWidgetTest(
+        'a second payment is counted by itself, with nothing to press '
+        '(decisions § 3537)', (tester) async {
+      final off = aheadBy(7);
+      await pump(
+        tester,
+        _CancelSocial(startsAt: off, cancelled: {off})
+          ..orders = [
+            order(off, 'refunded'),
+            order(off, 'paid', owed: true, second: true),
+          ],
+      );
+      expect(find.text(l10n.eventRefundsSecond(1)), findsOneWidget);
+      expect(find.text(l10n.eventRefundsAuto), findsOneWidget);
+      expect(find.text(l10n.eventRefundsOwed(1)), findsNothing);
+      expect(refundNow(off), findsNothing);
     });
 
     realtimeWidgetTest(
