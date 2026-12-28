@@ -11,6 +11,7 @@
 	import { activeFormatLocale } from '#lib/format/time.ts';
 	import { m as tr } from '#lib/i18n/store.svelte.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
+	import { isSignInUnread } from '#lib/core/supabase_error.ts';
 	import { clubRoleLabel, joinPolicyLabel, routeSurfaceLabel, rsvpStatusLabel } from '#lib/i18n/enum_labels.svelte.ts';
 	import { onMount, onDestroy, tick } from 'svelte';
 	import { componentLifetime } from '#lib/core/component_lifetime.ts';
@@ -1114,7 +1115,7 @@
 {:else if loadError}
 	<div class="not-found" role="alert" data-testid="club-load-error">
 		<h2>{tr('clubHome.loadErrorTitle')}</h2>
-		<p>{tr('clubHome.loadErrorBody')}</p>
+		<p>{isSignInUnread(loadError) ? tr('coachChat.errorSignInUnread') : tr('clubHome.loadErrorBody')}</p>
 		<button class="btn-secondary" onclick={handsFocus(() => load(), ['[data-testid="club-load-error"] button', '#main-content h1'])}>{tr('clubHome.retry')}</button>
 	</div>
 {:else if !club}

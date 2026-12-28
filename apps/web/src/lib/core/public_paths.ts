@@ -1,6 +1,6 @@
 // Which pages open without a sign-in. The root layout gates on this, and the
 // Supabase client reads it to know whether a request may go out as a visitor's
-// (`visitor_fetch.ts`, decisions § 3527).
+// (`visitor_fetch.ts`, decisions § 3527, § 3535).
 
 // "Shell-less" surfaces: rendered without the app sidebar regardless of
 // auth state. Landing, auth flows, and the share / spectator pages that
@@ -99,3 +99,17 @@ export const isAnonAllowed = (path: string) =>
 	// (decisions § 1866). Still noindex + robots-disallowed.
 	path === '/help' ||
 	path.startsWith('/help/');
+
+/// Pages a visitor may open that say something wrong when a signed-in runner
+/// is read as one: an invite or a gate for one account, and a club or an event
+/// that offers Join to its own member, or "not found" when it is private
+/// (decisions § 3535). Share and live links are never here.
+export const asksWhoIsHere = (path: string) =>
+	path === '/onboarding' ||
+	path === '/auth/confirm-age' ||
+	path.startsWith('/clubs/') ||
+	path.startsWith('/events/') ||
+	path.startsWith('/challenges/join/') ||
+	path.startsWith('/coaching/accept/');
+
+export const readsAsVisitor = (path: string) => isAnonAllowed(path) && !asksWhoIsHere(path);

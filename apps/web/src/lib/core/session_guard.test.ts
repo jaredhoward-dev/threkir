@@ -116,6 +116,36 @@ test('a page opened while the sign-in is unread waits on a Retry screen, not /lo
 	assert.ok(anon > 0 && anon < layout.indexOf('{:else if auth.signInUnread}'), 'public pages open first');
 });
 
+test('a page that depends on who is here says the sign-in could not be checked', () => {
+	const layout = read('routes/+layout.svelte');
+	const held = layout.search(
+		/\{#if auth\.signInUnread && !hydrating && asksWhoIsHere\(page\.url\.pathname\)\}\s*<SignInUnread signInHref=/,
+	);
+	assert.ok(held > 0 && held < layout.indexOf('{:else if isShellless('), 'before the visitor branches');
+
+	// Under an open app the layout knows who is here, so the page's own failed
+	// read says it.
+	for (const page of ['routes/clubs/join/[token]/+page.svelte', 'routes/coaching/accept/[token]/+page.svelte']) {
+		const src = read(page);
+		assert.match(src, /if \(isSignInUnread\(e\)\) \{\s*status = 'unread';\s*return;\s*\}\s*status = 'error';/, page);
+		assert.match(src, /\{#if status === 'unread'\}\s*<SignInUnread signInHref=/, page);
+	}
+	assert.match(
+		read('routes/challenges/join/[token]/+page.svelte'),
+		/signInUnread \? m\('coachChat\.errorSignInUnread'\) : m\('challengeJoin\.loadFailedBody'\)/,
+	);
+	assert.match(
+		read('routes/clubs/[slug]/+page.svelte'),
+		/isSignInUnread\(loadError\) \? tr\('coachChat\.errorSignInUnread'\) : tr\('clubHome\.loadErrorBody'\)/,
+	);
+});
+
+test('a fundraiser with no row is "not found" only once the sign-in was read', () => {
+	const src = read('routes/fundraisers/[id]/+page.svelte');
+	assert.match(src, /if \(fundraiser\) await refreshTotalsFeed\(\);(?:\s*\/\/[^\n]*)*\s*else await currentSession\(\);\s*\} catch/);
+	assert.match(src, /signInUnread \? m\('coachChat\.errorSignInUnread'\) : m\('fundraiser\.loadFailed'\)/);
+});
+
 test('Retry asks at once by loading the page again, and stays put offline', () => {
 	const screen = read('lib/components/SignInUnread.svelte');
 	assert.match(screen, /if \(navigator\.onLine\) \{\s*location\.reload\(\);\s*return;/);

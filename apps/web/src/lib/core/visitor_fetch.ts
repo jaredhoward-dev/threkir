@@ -14,19 +14,18 @@ const SERVICES = /^\/(rest|storage|functions)\/v1\//;
 const TABLE = /^\/rest\/v1\/(?!rpc\/)/;
 
 /// Held on every page: row-level security drops an update or a delete without
-/// saying so, and no table takes a write from a visitor. An RPC and a Storage
-/// POST can be a read (signing a photo's address), so those are not.
+/// saying so, and no table takes a write from a visitor. With nobody signed in
+/// it is refused outright: the server can end the sign-in during the request
+/// itself (decisions § 3535). An RPC and a Storage POST can be a read (signing
+/// a photo's address), so those are not.
 function changesRows(method: string, pathname: string): boolean {
 	if (method === 'DELETE') return true;
 	return method !== 'GET' && method !== 'HEAD' && TABLE.test(pathname);
 }
 
-/// 504 because no answer about the request was reached: readers take a 4xx for
-/// a verdict, and postgrest-js asks again by itself on a 503.
-function refusal(): Response {
-	const message = 'The stored sign-in could not be refreshed';
-	return new Response(JSON.stringify({ code: SIGN_IN_UNREAD, error: SIGN_IN_UNREAD, message }), {
-		status: 504,
+function refusal(status: number, code: string, message: string): Response {
+	return new Response(JSON.stringify({ code, error: code, message }), {
+		status,
 		headers: { 'content-type': 'application/json' },
 	});
 }
@@ -34,7 +33,8 @@ function refusal(): Response {
 export function visitorFetch(opts: {
 	anonKey: string;
 	readSignIn: () => Promise<SessionRead>;
-	/// Whether the page on screen is one a signed-out visitor may open.
+	/// Whether the page on screen may be read as a signed-out visitor
+	/// (`readsAsVisitor`).
 	openToVisitors: () => boolean;
 	send: typeof fetch;
 }): typeof fetch {
@@ -50,8 +50,13 @@ export function visitorFetch(opts: {
 		if (opts.openToVisitors() && !changesRows(method, pathname)) return opts.send(input, init);
 
 		const { session, error } = await opts.readSignIn();
-		if (error) return refusal();
-		if (!session) return opts.send(input, init);
+		// 504 because no answer about the request was reached: readers take a 4xx
+		// for a verdict, and postgrest-js asks again by itself on a 503.
+		if (error) return refusal(504, SIGN_IN_UNREAD, 'The stored sign-in could not be refreshed');
+		if (!session) {
+			// `errorCopy` and the import report both know this sentence.
+			return changesRows(method, pathname) ? refusal(401, 'signed_out', 'Not signed in') : opts.send(input, init);
+		}
 		// Another tab refreshed it since the client looked.
 		headers.set('Authorization', `Bearer ${session.access_token}`);
 		return opts.send(input, { ...init, headers });
