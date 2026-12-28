@@ -1086,11 +1086,9 @@ export const PAIRS = [
 		clients: [
 			{ file: TS_TYPES, decl: 'SegmentEffortState', shape: 'union' },
 			{
-				// `catalogueEffortHeld`'s pill label. `ok` is not held: it shows its rank.
 				file: 'apps/mobile_android/lib/widgets/run_segment_efforts.dart',
 				decl: 'label',
 				shape: 'switch',
-				allowMissing: ['ok'],
 			},
 			{
 				// `parkCourseStandingNotes`' sentence. `ok` is handled above the
