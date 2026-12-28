@@ -381,6 +381,7 @@
 	// reflect a refund that's already been initiated (refund_initiated_at set
 	// but the charge.refunded webhook not yet landed).
 	let myOrder = $state<EventOrder | null>(null);
+	let myOrderFor: string | null = null;
 	const RETURNED_COPY: Record<string, 'clubEvent.returnedFull' | 'clubEvent.returnedAlreadyPaid'> = {
 		full: 'clubEvent.returnedFull',
 		already_paid: 'clubEvent.returnedAlreadyPaid'
@@ -1113,8 +1114,11 @@
 		if (price && lands('money')) {
 			if (returned) returnedPayment = returned.value;
 			else if (pricingFor !== instance) returnedPayment = null;
-			// An order that did not read leaves the one this date had.
-			if (order || myUserId === null || pricingFor !== instance) myOrder = order?.value ?? null;
+			// An order that did not read leaves the one this buyer had for this date.
+			if (order || myUserId === null || myOrderFor !== myUserId || pricingFor !== instance) {
+				myOrder = order?.value ?? null;
+				myOrderFor = myUserId;
+			}
 			pricing = price.value;
 			pricingFor = instance;
 			placeUnknown = place === 'failed';

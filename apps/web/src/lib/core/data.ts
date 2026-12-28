@@ -5979,7 +5979,7 @@ export async function fetchOccurrenceRefunds(
 		return q.order(ORDER_ID.column, ORDER_ID).limit(limit);
 	});
 	if (!walk.complete) throw dbError(walk.error ?? new Error('occurrence refunds walk ended short'));
-	const { data: marks, error } = await supabase.rpc('event_refund_marks', { p_event_id: eventId });
+	const { data: marks, error } = await supabase.rpc('event_refund_marks', { p_event_id: eventId }, { get: true });
 	if (error) throw dbError(error);
 	return occurrenceRefunds(markedOrders(walk.rows as EventOrder[], marks ?? []), cancelledInstanceStarts);
 }
