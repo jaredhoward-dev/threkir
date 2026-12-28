@@ -380,6 +380,8 @@
 	// Until the price has been read, a paid event must not offer the free RSVP.
 	let pricingFor = $state<string | null>(null);
 	let registering = $state(false);
+	let readingTerms = $state(false);
+	let registeringLabel = $derived(m(readingTerms ? 'clubEvent.loadingEventStatus' : 'clubEvent.registering'));
 	// Post-checkout reconciliation: the webhook may lag the redirect, so
 	// when ?paid=1 returns we poll for the buyer's paid order rather than
 	// trusting the URL. 'idle' before the poll, 'processing' while polling,
@@ -2513,7 +2515,7 @@
 	// The heading, not the control that follows: a held Enter on Arm would
 	// otherwise press Go.
 	const RACE_PANEL = ['#race-control-title', '[data-testid="race-mode-panel"] h3', ...LOADED];
-	const REGISTRATION = ['[data-testid="register-box"] .register-status', '[data-testid="register-cta"]', ...LOADED];
+	const REGISTRATION = ['[data-testid="register-box"] .register-status', '[data-testid="register-cta"]', '.rsvp-tri', ...LOADED];
 	const MY_RESULT = ['.results .result.me', '#event-results-title'];
 
 	/// Take the viewer's row off the date. A place with a payment behind it stays,
@@ -2617,6 +2619,7 @@
 			return;
 		}
 		registering = true;
+		const instance = activeInstance;
 		try {
 			const { url } = await startEventCheckout(event.id, activeInstance, pricing);
 			window.location.href = url;
@@ -2638,24 +2641,29 @@
 								? 'clubEvent.registered'
 								: code === 'payment_processing'
 									? 'clubEvent.paymentProcessingSlow'
-									: code === 'checkout_changed'
+									: code === 'checkout_changed' || code === 'event_not_priced'
 										? 'clubEvent.registerTermsChanged'
 										: code === 'host_cannot_take_payment' ||
 											  code === 'event_has_no_host' ||
-											  code === 'event_not_priced' ||
 											  code === 'stripe_not_configured'
 											? 'clubEvent.registerHostUnavailable'
 											: null;
 			// Told once the new terms are drawn, with the button held until then.
-			if (code === 'checkout_changed') {
+			if (code === 'checkout_changed' || code === 'event_not_priced') {
+				readingTerms = true;
 				await load({ inPlace: true });
 				if (lifetime.aborted) return;
 			}
-			showToast(
-				key ? m(key) : errorCopy(e, m, 'clubEvent.registerFailed', 'clubEvent.registerFailed'),
-				'error'
-			);
+			if (readingTerms && pricingFor === instance && pricing === null) {
+				showToast(m('clubEvent.registerNowFree'), 'info');
+			} else {
+				showToast(
+					key ? m(key) : errorCopy(e, m, 'clubEvent.registerFailed', 'clubEvent.registerFailed'),
+					'error'
+				);
+			}
 			registering = false;
+			readingTerms = false;
 		}
 	}
 
@@ -3420,7 +3428,7 @@
 								data-testid="claim-cta"
 							>
 								{registering
-									? m('clubEvent.registering')
+									? registeringLabel
 									: m('clubEvent.claimForPrice', { price: priceFormatted })}
 							</button>
 						{:else if regState === 'sold_out'}
@@ -3467,7 +3475,7 @@
 								data-testid="register-cta"
 							>
 								{registering
-									? m('clubEvent.registering')
+									? registeringLabel
 									: m('clubEvent.registerForPrice', { price: priceFormatted })}
 							</button>
 						{/if}
