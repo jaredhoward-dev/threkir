@@ -705,7 +705,10 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
       expect(find.text(l10n.eventPaidCancelOnWeb), findsOneWidget);
       expect(find.textContaining("Couldn't update your RSVP"), findsNothing);
-      expect(tester.widget<HeroCta>(going).icon, Icons.check_circle);
+      expect(
+          find.descendant(
+              of: going, matching: find.byIcon(Icons.check_circle)),
+          findsOneWidget);
       await tester.pump(const Duration(seconds: 7));
     });
 
