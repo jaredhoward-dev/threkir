@@ -7349,6 +7349,23 @@ class AppLocalizationsDe extends AppLocalizations {
   String get eventRsvpDeclined => 'Kann nicht';
 
   @override
+  String get eventGiveUpPlaceTitle => 'Platz aufgeben?';
+
+  @override
+  String get eventGiveUpPlaceBody =>
+      'Du nimmst dann nicht mehr teil, und dein Platz wird für jemanden auf der Warteliste frei. Das Event kostet inzwischen etwas: Wenn du später zurückkommen willst, musst du für einen Platz bezahlen.';
+
+  @override
+  String get eventGiveUpPlaceConfirm => 'Platz aufgeben';
+
+  @override
+  String get eventPaidCancelOnWeb =>
+      'Dein Platz bei diesem Event ist mit einer Zahlung verbunden. Storniere ihn im Web, dort wird auch eine mögliche Erstattung abgewickelt.';
+
+  @override
+  String get eventPaidCancelOnWebOpen => 'Event öffnen';
+
+  @override
   String get eventRaceArmed => 'Bereit – wartet auf GO';
 
   @override

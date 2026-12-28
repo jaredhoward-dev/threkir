@@ -2416,6 +2416,23 @@ class SocialService extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Whether an order of the viewer's holds money for this date, or may yet
+  /// take it: web's `LIVE_ORDER_STATUSES`. Such a place is cancelled on the web,
+  /// never by an answer here (decisions § 3480). Throws on a failed read.
+  Future<bool> holdsEventOrder(String eventId, DateTime instance) async {
+    final uid = _uid;
+    if (uid == null) throw StateError('not signed in');
+    final rows = await _c
+        .from('event_orders')
+        .select('id')
+        .eq('event_id', eventId)
+        .eq('instance_start', instanceStartKey(instance))
+        .eq('buyer_user_id', uid)
+        .inFilter('status', const ['pending', 'paid', 'partially_refunded'])
+        .limit(1);
+    return rows.isNotEmpty;
+  }
+
   /// Host-only: mark whether an attendee actually showed up. Routes through
   /// the organiser-only mark_attendance RPC; pass null to clear a prior mark.
   Future<void> markAttendance(String eventId, String userId, DateTime instance,

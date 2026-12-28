@@ -170,6 +170,23 @@ export function holdsPlace(o: RefundableOrder): boolean {
 	return (o.status === 'paid' || o.status === 'partially_refunded') && !o.refund_owed_at;
 }
 
+/// Orders that hold money or may yet take it, and so belong to the paid cancel.
+/// The set `events-cancel` looks for when a buyer cancels.
+export const LIVE_ORDER_STATUSES = ['pending', 'paid', 'partially_refunded'] as const;
+
+/// A place on a priced date that no payment stands behind: taken while the date
+/// was free. It stays free, and leaving it is an answer, not a refund
+/// (decisions § 3480).
+export function isFreePlace(
+	viewerStatus: string | null,
+	order: Pick<EventOrder, 'status'> | null
+): boolean {
+	return (
+		viewerStatus === 'going' &&
+		!LIVE_ORDER_STATUSES.some((live) => live === order?.status)
+	);
+}
+
 /// Where the refunds of one occurrence stand, for its organisers. Each order
 /// lands in at most one bucket:
 ///   owed      money to go back with no refund created yet: any charged order or

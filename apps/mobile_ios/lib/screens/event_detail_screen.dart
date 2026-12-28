@@ -2294,6 +2294,39 @@ class _EventDetailScreenState extends State<EventDetailScreen>
     }
   }
 
+  /// Whether an answer that leaves [inst] may be sent. On an event with a
+  /// price, one with an order behind it is refused here and sent to the web,
+  /// where cancelling handles the money. A free place taken before the event
+  /// had a price is asked about, since coming back would cost (decisions
+  /// § 3480). Throws when the orders cannot be read.
+  Future<bool> _mayLeave(EventView e, DateTime inst,
+      {required bool asked}) async {
+    if (!_priceRead) await _readPrice(e.row.id);
+    if (_priceRead && !_hasPrice) return true;
+    final held = await widget.social
+        .holdsEventOrder(e.row.id, inst)
+        .timeout(kBackendLoadTimeout);
+    if (!mounted) return false;
+    final l10n = AppLocalizations.of(context);
+    if (held) {
+      _sayOutcome(
+        l10n.eventPaidCancelOnWeb,
+        duration: const Duration(seconds: 8),
+        actionLabel: l10n.eventPaidCancelOnWebOpen,
+        onAction: () => _claimOnWeb(e),
+      );
+      return false;
+    }
+    final going = _viewerGoing || _currentRsvp(e) == 'going';
+    if (asked || !_hasPrice || !going) return true;
+    return confirmDestructive(
+      context,
+      title: l10n.eventGiveUpPlaceTitle,
+      body: l10n.eventGiveUpPlaceBody,
+      confirmLabel: l10n.eventGiveUpPlaceConfirm,
+    );
+  }
+
   /// [again] is what a failed press meant, for its Retry: the page may show
   /// another date or answer by then.
   Future<void> _rsvp(String status, {({DateTime at, bool clear})? again}) async {
@@ -2341,6 +2374,12 @@ class _EventDetailScreenState extends State<EventDetailScreen>
     }
     setState(() => _busy = true);
     try {
+      if ((isSameNext || status != 'going') &&
+          !await _mayLeave(e, inst, asked: again != null)) {
+        if (mounted) setState(() => _busy = false);
+        return;
+      }
+      if (!mounted) return;
       if (isSameNext) {
         await _answered(widget.social.clearRsvp(e.row.id, inst));
         _answerLanded(inst, null);

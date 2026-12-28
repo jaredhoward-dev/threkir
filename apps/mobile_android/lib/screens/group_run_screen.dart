@@ -59,11 +59,27 @@ class GroupRunScreen extends StatefulWidget {
   State<GroupRunScreen> createState() => _GroupRunScreenState();
 }
 
-class _GroupRunScreenState extends State<GroupRunScreen> {
+EventView _withoutMyAnswer(EventView e) => EventView(
+      row: e.row,
+      byday: e.byday,
+      attendeeCount: e.attendeeCount > 0 ? e.attendeeCount - 1 : 0,
+      viewerRsvp: null,
+      nextInstanceStart: e.nextInstanceStart,
+      hasLiveOccurrence: e.hasLiveOccurrence,
+      cancellationsKnown: e.cancellationsKnown,
+      parkCourse: e.parkCourse,
+    );
+
+class _GroupRunScreenState extends State<GroupRunScreen>
+    with WidgetsBindingObserver {
   _Phase _phase = _Phase.loading;
   EventView? _event;
   String? _hostName;
   ({double lat, double lng})? _meetPoint;
+
+  /// A read that worked no longer found the run this page is showing
+  /// (decisions § 3480). What is on screen stays, and its writes are off.
+  bool _gone = false;
   bool _rsvpBusy = false;
   bool _deleting = false;
   ApiClient? _api;
@@ -79,16 +95,67 @@ class _GroupRunScreenState extends State<GroupRunScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _load();
   }
 
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) unawaited(_checkStillThere());
+  }
+
+  /// Asked on the way back to the app and after a refused write. A check that
+  /// fails is no answer and says nothing.
+  Future<void> _checkStillThere() async {
+    final e = _event;
+    if (e == null) return;
+    final landed = _landedSeq;
+    try {
+      final there = await widget.social
+          .canReadEvent(e.row.id)
+          .timeout(kBackendLoadTimeout);
+      if (!mounted || landed != _landedSeq) return;
+      if (!there) {
+        setState(() => _gone = true);
+      } else if (_gone) {
+        await _load();
+      }
+    } catch (err) {
+      debugPrint('GroupRunScreen run check failed: $err');
+    }
+  }
+
+  Future<void> _checkGoneAgain() async {
+    final landed = _landedSeq;
+    await _load();
+    if (mounted && _gone && landed != _landedSeq) {
+      showTopBanner(context, AppLocalizations.of(context).eventGone);
+    }
+  }
+
+  int _landedSeq = 0;
+
+  void _runMissing() {
+    _landedSeq++;
+    setState(() {
+      _gone = _event != null;
+      _phase = _gone ? _Phase.run : _Phase.missing;
+    });
+  }
+
   Future<void> _load() async {
-    setState(() => _phase = _Phase.loading);
+    if (_event == null) setState(() => _phase = _Phase.loading);
     try {
       final ref = await widget.social.fetchEventClubRef(widget.eventId);
       if (!mounted) return;
       if (ref == null) {
-        setState(() => _phase = _Phase.missing);
+        _runMissing();
         return;
       }
       if (ref.kind == 'club') {
@@ -111,19 +178,37 @@ class _GroupRunScreenState extends State<GroupRunScreen> {
         widget.social.fetchEventMeetPoint(widget.eventId),
       ).wait;
       if (!mounted) return;
+      if (event == null) {
+        _runMissing();
+        return;
+      }
+      _landedSeq++;
       setState(() {
         _event = event;
+        _gone = false;
         _hostName = ref.name.isEmpty ? null : ref.name;
         _meetPoint = point;
-        _phase = event == null ? _Phase.missing : _Phase.run;
+        _phase = _Phase.run;
       });
-      if (event?.parkCourse != null) {
-        unawaited(_loadCourseTimes(event!));
+      if (event.parkCourse != null) {
+        unawaited(_loadCourseTimes(event));
         unawaited(_loadGoingStarted(event));
       }
     } catch (e) {
       debugPrint('GroupRunScreen load failed: $e');
-      if (mounted) setState(() => _phase = _Phase.failed);
+      if (!mounted) return;
+      if (_event == null) {
+        setState(() => _phase = _Phase.failed);
+        return;
+      }
+      final l10n = AppLocalizations.of(context);
+      showTopBanner(
+        context,
+        l10n.eventLoadError,
+        duration: const Duration(seconds: 6),
+        actionLabel: l10n.errorStateRetry,
+        onAction: _load,
+      );
     }
   }
 
@@ -208,12 +293,13 @@ class _GroupRunScreenState extends State<GroupRunScreen> {
   }
 
   Future<void> _toggleGoing(EventView e) async {
-    if (_rsvpBusy || !e.hasLiveOccurrence) return;
+    if (_rsvpBusy || _gone || !e.hasLiveOccurrence) return;
     setState(() => _rsvpBusy = true);
     var calledOff = false;
     var dateGone = false;
+    final dropped = e.viewerRsvp == 'going';
     try {
-      if (e.viewerRsvp == 'going') {
+      if (dropped) {
         await widget.social.clearRsvp(e.row.id, e.nextInstanceStart);
       } else {
         calledOff = !e.cancellationsKnown &&
@@ -241,11 +327,13 @@ class _GroupRunScreenState extends State<GroupRunScreen> {
       }
       final fresh = await widget.social.fetchEventById(e.row.id);
       if (mounted) {
+        _landedSeq++;
         setState(() {
           // A blocked runner's RSVP is what kept the run readable (decisions
-          // § 3367), so dropping out can end the page.
-          _event = fresh;
-          if (fresh == null) _phase = _Phase.missing;
+          // § 3367), so dropping out can leave no run to read. The answer went
+          // in either way.
+          _gone = fresh == null;
+          _event = fresh ?? (dropped ? _withoutMyAnswer(e) : e);
         });
       }
     } catch (err) {
@@ -254,6 +342,7 @@ class _GroupRunScreenState extends State<GroupRunScreen> {
       if (mounted && !calledOff && !dateGone) {
         final l10n = AppLocalizations.of(context);
         showTopBanner(context, l10n.eventRsvpFailed(friendlyError(l10n, err)));
+        unawaited(_checkStillThere());
       }
     } finally {
       if (mounted) setState(() => _rsvpBusy = false);
@@ -308,6 +397,7 @@ class _GroupRunScreenState extends State<GroupRunScreen> {
           context,
           paid ? l10n.groupRunDeleteHasPayments : l10n.groupRunDeleteFailed,
         );
+        unawaited(_checkStillThere());
       }
       return;
     }
@@ -382,7 +472,8 @@ class _GroupRunScreenState extends State<GroupRunScreen> {
             icon: const Icon(Icons.edit_outlined),
             label: l10n.groupRunEdit,
             menuOnly: true,
-            onPressed: meetPoint == null || _deleting ? null : () => _edit(e),
+            onPressed:
+                meetPoint == null || _deleting || _gone ? null : () => _edit(e),
           ),
           AppBarAction(
             key: const ValueKey('group-run-delete'),
@@ -390,7 +481,7 @@ class _GroupRunScreenState extends State<GroupRunScreen> {
             label: l10n.groupRunDelete,
             destructive: true,
             menuOnly: true,
-            onPressed: _deleting ? null : () => _delete(e),
+            onPressed: _deleting || _gone ? null : () => _delete(e),
           ),
         ] else if (viewerId != null)
           AppBarAction(
@@ -412,6 +503,15 @@ class _GroupRunScreenState extends State<GroupRunScreen> {
         SectionScrollView(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
           children: [
+            if (_gone) ...[
+              const SizedBox(height: 12),
+              AppErrorState.inline(
+                key: const ValueKey('group-run-gone'),
+                icon: Icons.event_busy,
+                message: l10n.eventGone,
+                onRetry: _checkGoneAgain,
+              ),
+            ],
             DetailHero(
               key: const ValueKey('group-run-hero'),
               title: e.row.title,
@@ -454,7 +554,7 @@ class _GroupRunScreenState extends State<GroupRunScreen> {
                       icon: going ? Icons.check_circle : Icons.directions_run,
                       outlined: going || courseRunOffered,
                       busy: _rsvpBusy,
-                      onPressed: () => _toggleGoing(e),
+                      onPressed: _gone ? null : () => _toggleGoing(e),
                     )
                   : null,
               status: Text(

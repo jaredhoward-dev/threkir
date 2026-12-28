@@ -25,7 +25,9 @@ import { USER_A, USER_B } from '../fixtures/users';
  *   (d) lapsed: a passed deadline promises nothing — no held line, no claim;
  *   (e) leave asks first: Cancel keeps the place, confirming removes it;
  *   (f) sales closed: a sold-out occurrence nobody can pay for any more offers
- *       no waitlist to join.
+ *       no waitlist to join;
+ *   (g) a free place taken before the event had a price is given up without a
+ *       word of refund, and the seat is offered on (decisions § 3480).
  */
 
 const RICHMOND_CLUB_ID = 'c1111111-0000-0000-0000-000000000001';
@@ -175,6 +177,59 @@ test.describe('paid occurrence waitlist — join, wait, offer, claim, leave', ()
 		await expect(page.getByRole('heading', { name: title })).toBeVisible({ timeout: 15_000 });
 		await expect(page.getByTestId('register-box')).toBeVisible();
 	}
+
+	test('a free place on an event priced later can be given up, and the seat is offered on', async ({
+		page
+	}) => {
+		const admin = getAdminClient();
+		const title = `e2e-free-place ${Date.now()}`;
+		const instanceStart = hoursOut(7 * 24);
+		const id = await insertEvent({
+			club_id: RICHMOND_CLUB_ID,
+			author_id: USER_A.id,
+			title,
+			category: 'class',
+			discipline: 'Reformer pilates',
+			capacity: 1,
+			starts_at: instanceStart
+		});
+		created.push(id);
+		for (const [user_id, status] of [[USER_A.id, 'going'], [USER_B.id, 'waitlisted']]) {
+			const { error } = await admin
+				.from('event_attendees')
+				.upsert({ event_id: id, user_id, instance_start: instanceStart, status });
+			expect(error).toBeNull();
+		}
+		cleanups.push(await priceEvent(id));
+		let cancels = 0;
+		page.on('request', (r) => {
+			if (r.url().includes('/functions/v1/events-cancel')) cancels++;
+		});
+		await open(page, id, title);
+
+		await expect(page.getByTestId('free-place')).toContainText('Going');
+		await expect(page.getByTestId('cancel-registration')).toHaveCount(0);
+		await expect(page.getByTestId('register-cta')).toHaveCount(0);
+		await page.getByTestId('give-up-place').click();
+		const dialog = page.getByTestId('give-up-place-dialog');
+		await expect(dialog).not.toContainText(/refund/i);
+		await dialog.getByRole('button', { name: 'Give up my place' }).click();
+		await expect(page.getByText("You're no longer going. Your place is released.")).toBeVisible();
+		await expect(page.getByTestId('free-place')).toHaveCount(0);
+
+		expect(await readMaybeRow('viewer row', viewerRows(id).maybeSingle())).toBeNull();
+		const waiter = await readMaybeRow(
+			'waiter row',
+			admin
+				.from('event_attendees')
+				.select('offer_expires_at')
+				.eq('event_id', id)
+				.eq('user_id', USER_B.id)
+				.maybeSingle()
+		);
+		expect(waiter?.offer_expires_at).not.toBeNull();
+		expect(cancels).toBe(0);
+	});
 
 	test('a sold-out occurrence offers the waitlist, and joining lands a row with no order', async ({
 		page

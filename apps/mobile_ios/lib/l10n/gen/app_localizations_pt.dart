@@ -7346,6 +7346,23 @@ class AppLocalizationsPt extends AppLocalizations {
   String get eventRsvpDeclined => 'Não posso ir';
 
   @override
+  String get eventGiveUpPlaceTitle => 'Desistir do seu lugar?';
+
+  @override
+  String get eventGiveUpPlaceBody =>
+      'Deixará de participar e o seu lugar ficará livre para alguém da lista de espera. O evento passou a ser pago: para voltar mais tarde, terá de pagar um lugar.';
+
+  @override
+  String get eventGiveUpPlaceConfirm => 'Desistir do meu lugar';
+
+  @override
+  String get eventPaidCancelOnWeb =>
+      'O seu lugar neste evento está associado a um pagamento. Cancele-o na web, onde qualquer reembolso é tratado.';
+
+  @override
+  String get eventPaidCancelOnWebOpen => 'Abrir o evento';
+
+  @override
   String get eventRaceArmed => 'Preparada — a aguardar o GO';
 
   @override
@@ -36828,6 +36845,23 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get eventRsvpDeclined => 'Não posso ir';
+
+  @override
+  String get eventGiveUpPlaceTitle => 'Abrir mão da sua vaga?';
+
+  @override
+  String get eventGiveUpPlaceBody =>
+      'Você não vai mais participar, e sua vaga será liberada para alguém da lista de espera. O evento agora é pago: para voltar depois, será preciso pagar por uma vaga.';
+
+  @override
+  String get eventGiveUpPlaceConfirm => 'Abrir mão da minha vaga';
+
+  @override
+  String get eventPaidCancelOnWeb =>
+      'Sua vaga neste evento está ligada a um pagamento. Cancele na web, onde qualquer reembolso é tratado.';
+
+  @override
+  String get eventPaidCancelOnWebOpen => 'Abrir o evento';
 
   @override
   String get eventRaceArmed => 'Preparada — aguardando o GO';

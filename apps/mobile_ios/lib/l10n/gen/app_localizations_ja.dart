@@ -6742,6 +6742,23 @@ class AppLocalizationsJa extends AppLocalizations {
   String get eventRsvpDeclined => '行けない';
 
   @override
+  String get eventGiveUpPlaceTitle => '参加枠を手放しますか？';
+
+  @override
+  String get eventGiveUpPlaceBody =>
+      '参加は取り消され、あなたの枠はキャンセル待ちの人に回ります。このイベントは現在有料のため、後で参加し直すには枠の料金を支払う必要があります。';
+
+  @override
+  String get eventGiveUpPlaceConfirm => '枠を手放す';
+
+  @override
+  String get eventPaidCancelOnWeb =>
+      'このイベントの参加枠には支払いが関連付けられています。Webでキャンセルしてください。返金がある場合もWebで処理されます。';
+
+  @override
+  String get eventPaidCancelOnWebOpen => 'イベントを開く';
+
+  @override
   String get eventRaceArmed => '準備完了 — GO待ち';
 
   @override
