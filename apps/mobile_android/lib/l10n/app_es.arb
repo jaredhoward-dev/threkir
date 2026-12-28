@@ -3209,6 +3209,7 @@
   "dashboardSectionPersonalBests": "Mejores marcas personales",
   "dashboardLongestRun": "Carrera más larga",
   "dashboardFastestDistance": "Más rápido en {distance}",
+  "dashboardAgeGradesLoadFailed": "No se pudieron cargar tus grados por edad.",
   "dashboardGoals": "Objetivos",
   "dashboardAdd": "Añadir",
   "dashboardGoalWeekly": "SEMANAL",

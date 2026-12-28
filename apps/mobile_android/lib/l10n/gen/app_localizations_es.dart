@@ -12458,6 +12458,10 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String get dashboardAgeGradesLoadFailed =>
+      'No se pudieron cargar tus grados por edad.';
+
+  @override
   String get dashboardGoals => 'Objetivos';
 
   @override

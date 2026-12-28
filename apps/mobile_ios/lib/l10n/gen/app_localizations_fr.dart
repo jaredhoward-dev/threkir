@@ -12510,6 +12510,10 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String get dashboardAgeGradesLoadFailed =>
+      'Impossible de charger vos indices d\'âge.';
+
+  @override
   String get dashboardGoals => 'Objectifs';
 
   @override

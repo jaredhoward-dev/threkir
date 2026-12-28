@@ -18630,6 +18630,12 @@ abstract class AppLocalizations {
   /// **'{percent} age grade'**
   String dashboardPbAgeGrade(String percent);
 
+  /// Shown in the personal-bests card, with Retry, when the profile an age grade needs could not be read
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load your age grades.'**
+  String get dashboardAgeGradesLoadFailed;
+
   /// Section header above the goals list
   ///
   /// In en, this message translates to:

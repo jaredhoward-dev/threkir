@@ -12479,6 +12479,10 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String get dashboardAgeGradesLoadFailed =>
+      'Não foi possível carregar os seus índices por idade.';
+
+  @override
   String get dashboardGoals => 'Metas';
 
   @override
@@ -42093,6 +42097,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String dashboardPbAgeGrade(String percent) {
     return 'Índice por idade de $percent';
   }
+
+  @override
+  String get dashboardAgeGradesLoadFailed =>
+      'Não foi possível carregar seus índices por idade.';
 
   @override
   String get dashboardGoals => 'Metas';
