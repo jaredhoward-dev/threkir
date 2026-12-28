@@ -184,20 +184,21 @@ void main() {
     await tester.pumpWidget(_app(const _Hub()));
     await tester.pump();
 
+    // Followed past the top of the list too, where a finder stops seeing it.
+    final first = find.text('one row 0', skipOffstage: false);
     final gesture =
         await tester.startGesture(tester.getCenter(find.byType(TabBarView)));
     await gesture.moveBy(const Offset(0, -30));
     await tester.pump();
     var strip = tester.getRect(find.byType(TabBar)).top;
-    var row = tester.getRect(find.text('one row 0')).top;
+    var row = tester.getRect(first).top;
     var sawBar = false;
-    // Past the collapse, and short of where the list lets go of its first row.
-    for (var i = 0; i < 45; i++) {
+    for (var i = 0; i < 60; i++) {
       await gesture.moveBy(const Offset(0, -4));
       await tester.pump();
       await tester.pump();
       final nextStrip = tester.getRect(find.byType(TabBar)).top;
-      final nextRow = tester.getRect(find.text('one row 0')).top;
+      final nextRow = tester.getRect(first).top;
       expect(row - nextRow, moreOrLessEquals(4),
           reason: 'step $i: the row moves with the finger');
       expect(strip - nextStrip, inInclusiveRange(-0.01, 4.01),
