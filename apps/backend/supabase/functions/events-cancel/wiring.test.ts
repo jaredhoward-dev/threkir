@@ -124,8 +124,11 @@ Deno.test('every refund in the tier goes through ONE refundOrder over ONE transp
   const settle = fnBody('settleOrders');
   assert(/results\.push\(await refundOrder\(refunds, service, order\)\)/.test(settle));
   assert(/const refunds = stripeRestRefunds\(stripeSecretKey!, ENVIRONMENTS\);/.test(settle));
-  assert(/await settleOrders\(planned, service, stripeSecretKey\)/.test(occurrenceBody()));
-  assert(/await settleOrders\(planned, service, stripeSecretKey\)/.test(seriesBody()));
+  assert(/await settleOrders\(planned, retained, service, stripeSecretKey\)/.test(occurrenceBody()));
+  assert(/await settleOrders\(planned, finalRetained, service, stripeSecretKey\)/.test(seriesBody()));
+  // Payments of erased buyers go the sweep's way, under the sweep's key.
+  assert(/results\.push\(await refundRetainedPayment\(refunds, service, payment\)\)/.test(settle));
+  assert(/await refundUnmatchedPayment\(stripe, service, /.test(files['events-cancel/retained.ts']));
   assert(
     /const result = await refundOrder\(stripeRestRefunds\(stripeSecretKey!, ENVIRONMENTS\), service, order\)/
       .test(SRC),
@@ -184,7 +187,7 @@ Deno.test('occurrence cancel: authority, then the Stripe gate, then the cancel, 
 
 Deno.test('Refund now is its own path, over the one transport, and cannot write the date', async () => {
   const scope = await Deno.readTextFile(new URL('./refund_scope.ts', import.meta.url));
-  assert(/results\.push\(await refundOrder\(stripe!\.refunds, service, order\)\)/.test(scope));
+  assert(/return await refundOrder\(stripe!\.refunds, service, order\);/.test(scope));
   for (const write of ['.insert(', '.upsert(', '.update(', '.delete(', "from('event_exceptions')"]) {
     assert(!scope.includes(write), `the refund scope has ${write}`);
   }
@@ -194,13 +197,13 @@ Deno.test('Refund now is its own path, over the one transport, and cannot write 
   assert(/refunds: stripeRestRefunds\(stripeSecretKey, ENVIRONMENTS\),/.test(branch));
 });
 
-Deno.test('a settled dropped date is read the same way by the function and by the sweep', async () => {
+Deno.test('what a person settled as kept by the buyer is read the same way by the function and by the sweep', async () => {
   const sql = await Deno.readTextFile(
-    new URL('../../migrations/20280708110000_refund_a_date_without_calling_it_off.sql', import.meta.url),
+    new URL('../../migrations/20280710100000_erased_buyer_refunded_when_date_called_off.sql', import.meta.url),
   );
-  assert(/s\.reason not in \('no_outcome', 'date_dropped'\)/.test(sql));
-  assertEquals(sql.match(/and not private\.refund_settled_by_hand\([ou]\.id\)/g)?.length, 2, 'both worklists ask it');
-  assert(/\.neq\('reason', 'no_outcome'\)/.test(REFUND) && /r !== 'date_dropped'/.test(REFUND));
+  assert(/s\.reason not in \('no_outcome', 'date_dropped', 'paid_without_seat'\)/.test(sql));
+  assertEquals(sql.match(/and not private\.refund_settled_by_hand\([ou]\.id\)\n/g)?.length, 2, 'both worklists ask it');
+  assert(/\.neq\('reason', 'no_outcome'\)/.test(REFUND) && /r !== 'date_dropped' && \(r !== 'paid_without_seat' \|\| refusedSeat\)/.test(REFUND));
 });
 
 Deno.test('occurrence cancel selects exactly the statuses the DB guard refuses a client cancel over', () => {

@@ -16,6 +16,7 @@ import {
   summarizeOccurrenceRefunds,
 } from './lib.ts';
 import { refundOrder, type StripeRefunds } from './refund.ts';
+import { readRetainedPayments, refundRetainedPayment } from './retained.ts';
 
 export interface RefundScopeDeps {
   /// Asked as the caller, like the cancel's own check.
@@ -70,10 +71,30 @@ export async function refundDate(deps: RefundScopeDeps): Promise<Response> {
   // On a dropped date only what the database marked as paid for it: an open
   // checkout there is not a payment yet.
   const planned = (orders ?? []).filter((o) => state === 'called_off' || o.date_dropped_at !== null);
-  if (planned.length > 0 && !stripe) return refuse('stripe_not_configured', 503);
+  // The database marks an erased buyer's payment for a dropped date `needs_person`.
+  const retained = (await readRetainedPayments(service, eventId, { on: instanceStart }))
+    ?.filter((p) => state === 'called_off' || p.state !== 'refunded');
+  if (!retained) return refuse('refund_failed', 500);
+  if (planned.length + retained.length > 0 && !stripe) return refuse('stripe_not_configured', 503);
 
+  const work: Array<{ left: Pick<OrderRefundResult, 'orderId' | 'retained'>; refund: () => Promise<OrderRefundResult> }> = [
+    ...planned.map((order) => ({
+      left: { orderId: order.id },
+      refund: async (): Promise<OrderRefundResult> => {
+        if (hostCancelAction(order.status) !== 'release_reservation') {
+          return await refundOrder(stripe!.refunds, service, order);
+        }
+        await stripe!.release(order.stripe_checkout_session_id);
+        return { orderId: order.id, outcome: 'released' };
+      },
+    })),
+    ...retained.map((payment) => ({
+      left: { orderId: payment.id, retained: true as const },
+      refund: () => refundRetainedPayment(stripe!.refunds, service, payment),
+    })),
+  ];
   const results: OrderRefundResult[] = [];
-  for (const order of planned) {
+  for (const { refund } of work) {
     // Asked again before each one: every refund takes a second or more, and
     // another organiser can put the date back in between.
     const now = await readDateState(service, eventId, instanceStart);
@@ -83,17 +104,12 @@ export async function refundDate(deps: RefundScopeDeps): Promise<Response> {
       }
       // Some went out, so neither refusal would be true: say which did not.
       const code = now === null ? 'date_read_failed' : 'date_still_on';
-      for (const left of planned.slice(results.length)) {
-        results.push({ orderId: left.id, outcome: 'failed', code });
+      for (const { left } of work.slice(results.length)) {
+        results.push({ ...left, outcome: 'failed', code });
       }
       break;
     }
-    if (hostCancelAction(order.status) === 'release_reservation') {
-      await stripe!.release(order.stripe_checkout_session_id);
-      results.push({ orderId: order.id, outcome: 'released' });
-    } else {
-      results.push(await refundOrder(stripe!.refunds, service, order));
-    }
+    results.push(await refund());
   }
 
   return Response.json({

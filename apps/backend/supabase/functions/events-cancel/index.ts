@@ -22,6 +22,8 @@
 /// `refund` — an ORGANISER's Refund now: refunds what is owed for a date that is
 /// called off or that an edit took off the event, and never changes the date. One
 /// that is still on answers 409 `date_still_on` (refund_scope.ts, § 3467).
+/// The three organiser scopes also refund what buyers who erased their account
+/// had paid (retained.ts, § 3477).
 ///
 /// Either way this EF only INITIATES. The stripe-events-webhook — still the
 /// SOLE, idempotent, service-role-only writer of event_orders.status —
@@ -90,6 +92,7 @@ import {
 } from './lib.ts';
 import { refundOrder, stripeRestRefunds } from './refund.ts';
 import { refundDate } from './refund_scope.ts';
+import { readRetainedPayments, refundRetainedPayment, type RetainedPayment } from './retained.ts';
 import { publishableKey, secretKey } from '../_shared/api_keys.ts';
 import { ownEnvironments } from '../_shared/stripe_environment.ts';
 import { refuseConnectorTokens } from '../_shared/connector_token.ts';
@@ -321,13 +324,14 @@ async function cancelOccurrence(args: {
   }
 
   let planned = await planOccurrenceOrders(service, eventId, instanceStart);
-  if (planned === null) {
+  let retained = await readRetainedPayments(service, eventId, { on: instanceStart });
+  if (planned === null || retained === null) {
     return Response.json({ error: 'cancel_failed' }, { status: 500 });
   }
 
   // Fail closed before anything changes: an occurrence holding money is not
   // called off unless the refunds can be issued in the same breath.
-  if (planned.length > 0 && !stripeSecretKey) {
+  if (planned.length + retained.length > 0 && !stripeSecretKey) {
     return Response.json({ error: 'stripe_not_configured' }, { status: 503 });
   }
 
@@ -360,9 +364,10 @@ async function cancelOccurrence(args: {
   // leaves the first plan, and the refund sweep has the rest.
   if (stripeSecretKey) {
     planned = await planOccurrenceOrders(service, eventId, instanceStart) ?? planned;
+    retained = await readRetainedPayments(service, eventId, { on: instanceStart }) ?? retained;
   }
 
-  const results = await settleOrders(planned, service, stripeSecretKey);
+  const results = await settleOrders(planned, retained, service, stripeSecretKey);
 
   // 200 even when a refund failed: the occurrence IS cancelled, and the body
   // says exactly which orders still hold money. `outcome: 'incomplete'` is the
@@ -413,11 +418,12 @@ type CancelableOrder = {
 /// has already refused to start without a key when anything is planned.
 async function settleOrders(
   planned: ReadonlyArray<PlannedOrder>,
+  retained: ReadonlyArray<RetainedPayment>,
   service: DbClient,
   stripeSecretKey: string | null,
 ): Promise<OrderRefundResult[]> {
   const results: OrderRefundResult[] = [];
-  if (planned.length === 0) return results;
+  if (planned.length + retained.length === 0) return results;
   const stripe = newStripe(stripeSecretKey!);
   const refunds = stripeRestRefunds(stripeSecretKey!, ENVIRONMENTS);
   for (const { order, action } of planned) {
@@ -427,6 +433,9 @@ async function settleOrders(
       continue;
     }
     results.push(await refundOrder(refunds, service, order));
+  }
+  for (const payment of retained) {
+    results.push(await refundRetainedPayment(refunds, service, payment));
   }
   return results;
 }
@@ -483,12 +492,17 @@ async function cancelSeries(args: {
       .in('status', [...OCCURRENCE_CANCEL_STATUSES])
       .order('created_at', { ascending: true });
 
-  const first = await readOrders();
-  if (first.error) {
+  const readRetained = () => readRetainedPayments(service, eventId, { from: cutoff });
+
+  const [first, firstRetained] = await Promise.all([readOrders(), readRetained()]);
+  if (first.error || firstRetained === null) {
     console.error('series orders read failed (code):', first.error?.code ?? 'unknown');
     return Response.json({ error: 'cancel_failed' }, { status: 500 });
   }
-  if (!stripeSecretKey && (first.data ?? []).some((o) => hostCancelAction(o.status) !== 'noop')) {
+  if (
+    !stripeSecretKey &&
+    (firstRetained.length > 0 || (first.data ?? []).some((o) => hostCancelAction(o.status) !== 'noop'))
+  ) {
     return Response.json({ error: 'stripe_not_configured' }, { status: 503 });
   }
 
@@ -512,8 +526,9 @@ async function cancelSeries(args: {
   // catches it with its occurrence then cancelled behind it.
   let cancelledOccurrences = 0;
   for (let pass = 0; pass < 2; pass++) {
-    const [orders, attendees, exceptions] = await Promise.all([
+    const [orders, retained, attendees, exceptions] = await Promise.all([
       readOrders(),
+      readRetained(),
       service
         .from('event_attendees')
         .select('instance_start')
@@ -526,13 +541,17 @@ async function cancelSeries(args: {
         .eq('event_id', eventId)
         .gte('instance_start', cutoff),
     ]);
-    if (orders.error || attendees.error || exceptions.error) {
+    if (orders.error || retained === null || attendees.error || exceptions.error) {
       const code = (orders.error ?? attendees.error ?? exceptions.error)?.code ?? 'unknown';
       console.error('series occurrence read failed (code):', code);
       return Response.json({ error: 'cancel_failed' }, { status: 500 });
     }
     const instances = seriesCancelInstances(
-      [...(orders.data ?? []), ...(attendees.data ?? [])],
+      [
+        ...(orders.data ?? []),
+        ...retained.map((p) => ({ instance_start: p.instance_start! })),
+        ...(attendees.data ?? []),
+      ],
       (exceptions.data ?? []).map((e) => e.instance_start),
       cutoffMs,
     );
@@ -555,18 +574,18 @@ async function cancelSeries(args: {
     cancelledOccurrences += instances.length;
   }
 
-  const final = await readOrders();
-  if (final.error) {
+  const [final, finalRetained] = await Promise.all([readOrders(), readRetained()]);
+  if (final.error || finalRetained === null) {
     console.error('series orders re-read failed (code):', final.error?.code ?? 'unknown');
     return Response.json({ error: 'cancel_failed' }, { status: 500 });
   }
   const planned = (final.data ?? [])
     .map((order) => ({ order, action: hostCancelAction(order.status) }))
     .filter((p) => p.action !== 'noop');
-  if (planned.length > 0 && !stripeSecretKey) {
+  if (planned.length + finalRetained.length > 0 && !stripeSecretKey) {
     return Response.json({ error: 'stripe_not_configured' }, { status: 503 });
   }
-  const results = await settleOrders(planned, service, stripeSecretKey);
+  const results = await settleOrders(planned, finalRetained, service, stripeSecretKey);
 
   return Response.json({
     ok: true,

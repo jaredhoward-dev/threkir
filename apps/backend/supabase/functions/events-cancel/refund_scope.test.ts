@@ -4,9 +4,9 @@
 /// Run with `cd apps/backend && deno test --no-check --allow-read
 /// supabase/functions/events-cancel/refund_scope.test.ts`.
 
-import { assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
+import { assert, assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
 import type { DbClient } from '../_shared/database.ts';
-import { refundIdempotencyKey } from './lib.ts';
+import { refundIdempotencyKey, unrecordedPaymentRefundKey } from './lib.ts';
 import { refundDate } from './refund_scope.ts';
 import { StripeRefundError, type StripeRefunds } from './refund.ts';
 
@@ -30,7 +30,21 @@ const order = (id: string, over: Row = {}): Row => ({
 });
 const dropped = (id: string, over: Row = {}) => order(id, { date_dropped_at: '2031-01-01T00:00:00Z', ...over });
 
+/// What an erased buyer's order leaves.
+const kept = (id: string, over: Row = {}): Row => ({
+  id,
+  event_id: EVENT,
+  instance_start: DATE,
+  state: 'refund_due',
+  state_changed_at: '2031-01-01T00:00:00Z',
+  stripe_payment_intent_id: `pi_${id}`,
+  ...over,
+});
+
 interface World {
+  retained?: Row[];
+  retainedFail?: boolean;
+  settled?: string[];
   /// What each read of the date answers; the last one stands.
   states: State[];
   orders: Row[];
@@ -58,14 +72,15 @@ async function press(world: World) {
   };
   const from = (table: string) => {
     if (table === 'payment_problem_settlements') {
-      const b: Row = { select: () => b, eq: () => b, neq: () => Promise.resolve({ data: [], error: null }) };
+      const b: Row = { select: () => b, eq: () => b, neq: () => Promise.resolve({ data: (world.settled ?? []).map((reason) => ({ reason })), error: null }) };
       return b;
     }
     let set: Row | null = null;
     const where: Array<(r: Row) => boolean> = [];
     const run = () => {
-      if (table !== 'event_orders') throw new Error(`the refund scope touched ${table}`);
-      const hit = world.orders.filter((r) => where.every((w) => w(r)));
+      if (table !== 'event_orders' && table !== 'unmatched_payments') throw new Error(`the refund scope touched ${table}`);
+      if (table === 'unmatched_payments' && world.retainedFail) return null;
+      const hit = (table === 'event_orders' ? world.orders : world.retained ?? []).filter((r) => where.every((w) => w(r)));
       if (set) {
         writes.push(...Object.keys(set));
         for (const r of hit) Object.assign(r, set);
@@ -85,8 +100,11 @@ async function press(world: World) {
       is: (c: string, v: unknown) => (where.push((r) => r[c] === v), b),
       in: (c: string, v: unknown[]) => (where.push((r) => v.includes(r[c])), b),
       order: () => world.ordersFail ? Promise.resolve({ data: null, error: { code: '57014' } }) : b,
-      maybeSingle: () => Promise.resolve({ data: run()[0] ?? null, error: null }),
-      then: (ok: (v: unknown) => unknown) => Promise.resolve({ data: run(), error: null }).then(ok),
+      maybeSingle: () => Promise.resolve({ data: run()?.[0] ?? null, error: null }),
+      then: (ok: (v: unknown) => unknown) => {
+        const data = run();
+        return Promise.resolve({ data, error: data ? null : { code: '57014' } }).then(ok);
+      },
     };
     return b;
   };
@@ -216,4 +234,45 @@ Deno.test('one refused refund is reported and the rest go on; a second press rep
   const second = await r.again();
   assertEquals(second.body.refunds, summary({ outcome: 'incomplete', already_refunded: 1, failed: 1, failed_order_ids: ['a'] }));
   assertEquals(r.refunded, ['pi_b']);
+});
+
+Deno.test('an erased buyer is refunded too, once, under the sweep\'s key, and counted without a name', async () => {
+  const r = await press({ states: ['called_off'], orders: [order('a')], retained: [kept('k'), kept('m', { state: 'refunded' })] });
+  assertEquals(r.body.refunds, summary({ initiated: 3 }));
+  assertEquals(r.refunded, ['pi_a', 'pi_k', 'pi_m']);
+  assertEquals(r.keys.slice(1), [unrecordedPaymentRefundKey('k', 'pi_k'), unrecordedPaymentRefundKey('m', 'pi_m')]);
+  await r.again();
+  assertEquals(r.keys.length, 3, 'a second press asks Stripe for nothing');
+});
+
+Deno.test('a refused refund of an erased buyer is a count, never an id, and stays owed', async () => {
+  const retained = [kept('k', { state: 'needs_person' })];
+  const r = await press({ states: ['called_off'], orders: [], retained, refuseRefund: ['pi_k'] });
+  assertEquals(r.body.refunds, summary({ outcome: 'incomplete', failed: 1 }));
+  assert(!JSON.stringify(r.body).includes('"k"'));
+  assertEquals(retained[0].state, 'refund_due');
+});
+
+Deno.test('a dropped date refunds what the database marked for an erased buyer, not one that stands', async () => {
+  const r = await press({ states: ['dropped'], orders: [], retained: [kept('k', { state: 'needs_person' }), kept('held', { state: 'refunded' })] });
+  assertEquals([r.body.refunds, r.refunded], [summary({ initiated: 1 }), ['pi_k']]);
+});
+
+Deno.test('an erased buyer paid back by hand is not paid twice, and one who took another date is', async () => {
+  for (const [settled, refunded] of [[['date_dropped', 'refund_returned'], []], [['date_dropped'], ['pi_k']], [['paid_without_seat'], ['pi_k']]] as const) {
+    const r = await press({ states: ['called_off'], orders: [], retained: [kept('k', { state: 'needs_person' })], settled: [...settled] });
+    assertEquals([r.status, r.refunded], [200, [...refunded]], settled.join());
+  }
+});
+
+Deno.test('erased buyers owed with Stripe unset, or unreadable, refuse before anything is sent', async () => {
+  const unset = await press({ states: ['called_off'], orders: [], retained: [kept('k')], stripe: false });
+  assertEquals([unset.status, unset.body, unset.writes], [503, { error: 'stripe_not_configured' }, []]);
+  const unread = await press({ states: ['called_off'], orders: [order('a')], retainedFail: true });
+  assertEquals([unread.status, unread.body, unread.refunded], [500, { error: 'refund_failed' }, []]);
+});
+
+Deno.test('a date put back half way leaves an erased buyer counted and unnamed', async () => {
+  const r = await press({ states: ['called_off', 'called_off', 'on'], orders: [order('a')], retained: [kept('k')] });
+  assertEquals(r.body.refunds, summary({ outcome: 'incomplete', initiated: 1, failed: 1, date_back_on: true }));
 });
