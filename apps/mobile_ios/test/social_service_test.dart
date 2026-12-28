@@ -614,7 +614,8 @@ void main() {
       change(update, now: mine),
       change(delete, was: mine),
     ]) {
-      expect(attendeeChange(own, 'me'), EventPageChange.ownPlace);
+      expect(attendeeChange(own, 'me').part, EventPagePart.ownPlace);
+      expect(attendeeChange(own, 'me').place, isNull);
       expect(attendeeChange(own, null), EventPageChange.places);
     }
     for (final other in [
@@ -624,5 +625,60 @@ void main() {
     ]) {
       expect(attendeeChange(other, 'me'), EventPageChange.places);
     }
+  });
+
+  test('an own change says the place it left, or nothing when it cannot say '
+      'all of it', () {
+    const row = {
+      'user_id': 'me',
+      'event_id': 'e1',
+      'instance_start': '2026-06-20T08:00:00+00:00',
+      'status': 'waitlisted',
+      'course_id': 'c1',
+      'attendance': null,
+      'offer_expires_at': '2026-06-19T08:00:00+00:00',
+      'order_id': null,
+      'joined_at': '2026-06-01T08:00:00+00:00',
+    };
+    ViewerPlace? place(Map<String, dynamic> row, {bool deleted = false}) =>
+        attendeeChange(
+          PostgresChangePayload(
+            schema: 'public',
+            table: 'event_attendees',
+            commitTimestamp: DateTime.utc(2026, 6, 20),
+            eventType: deleted
+                ? PostgresChangeEvent.delete
+                : PostgresChangeEvent.update,
+            newRecord: deleted ? const {} : row,
+            oldRecord: deleted ? row : const {},
+            errors: null,
+          ),
+          'me',
+        ).place;
+    expect(place(row), (
+      at: DateTime.utc(2026, 6, 20, 8),
+      status: 'waitlisted',
+      courseId: 'c1',
+      attendance: null,
+      offerExpiresAt: DateTime.utc(2026, 6, 19, 8),
+    ));
+    expect(
+      place(const {
+        'user_id': 'me',
+        'event_id': 'e1',
+        'instance_start': '2026-06-20T08:00:00+00:00',
+      }, deleted: true),
+      (
+        at: DateTime.utc(2026, 6, 20, 8),
+        status: null,
+        courseId: null,
+        attendance: null,
+        offerExpiresAt: null,
+      ),
+    );
+    expect(place({...row, 'order_id': 'o1'}), isNull);
+    expect(place({...row, 'offer_expires_at': 'soon'}), isNull);
+    expect(place({...row, 'instance_start': null}), isNull);
+    expect(place({...row}..remove('attendance')), isNull);
   });
 }

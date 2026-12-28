@@ -809,18 +809,78 @@ bool isPaidPlaceRefusal(Object error) =>
 
 /// What an open event page is told has changed. The viewer's own place is
 /// apart because the event card, payment and course offer all follow from it.
-enum EventPageChange { ownPlace, places, race }
+class EventPageChange {
+  const EventPageChange._(this.part, [this.place]);
+  const EventPageChange.own(ViewerPlace? place)
+      : this._(EventPagePart.ownPlace, place);
+
+  static const ownPlace = EventPageChange.own(null);
+  static const places = EventPageChange._(EventPagePart.places);
+  static const race = EventPageChange._(EventPagePart.race);
+
+  final EventPagePart part;
+
+  /// The viewer's place as the change left it. Null when the row does not say
+  /// all of it, or has an order behind it, which the page draws from elsewhere.
+  final ViewerPlace? place;
+}
+
+enum EventPagePart { ownPlace, places, race }
+
+/// The viewer's place on one date; a null [status] is no place at all.
+typedef ViewerPlace = ({
+  DateTime at,
+  String? status,
+  String? courseId,
+  String? attendance,
+  DateTime? offerExpiresAt,
+});
 
 /// Whose place an `event_attendees` change is about. A deleted row brings its
-/// key, which has the user in it.
+/// key, which has the user and the date in it.
 @visibleForTesting
 EventPageChange attendeeChange(PostgresChangePayload change, String? viewerId) {
-  final row = change.eventType == PostgresChangeEvent.delete
-      ? change.oldRecord
-      : change.newRecord;
+  final deleted = change.eventType == PostgresChangeEvent.delete;
+  final row = deleted ? change.oldRecord : change.newRecord;
   return viewerId != null && row['user_id'] == viewerId
-      ? EventPageChange.ownPlace
+      ? EventPageChange.own(_viewerPlace(row, deleted: deleted))
       : EventPageChange.places;
+}
+
+ViewerPlace? _viewerPlace(Map<String, dynamic> row, {required bool deleted}) {
+  final at = parseIsoStrictValue(row['instance_start']);
+  if (at == null) return null;
+  if (deleted) {
+    return (
+      at: at,
+      status: null,
+      courseId: null,
+      attendance: null,
+      offerExpiresAt: null,
+    );
+  }
+  const read = [
+    'status',
+    'course_id',
+    'attendance',
+    'offer_expires_at',
+    'order_id',
+  ];
+  final status = row['status'];
+  final offer = parseIsoStrictValue(row['offer_expires_at']);
+  if (!read.every(row.containsKey) ||
+      status is! String ||
+      row['order_id'] != null ||
+      (offer == null) != (row['offer_expires_at'] == null)) {
+    return null;
+  }
+  return (
+    at: at,
+    status: status,
+    courseId: row['course_id'] as String?,
+    attendance: row['attendance'] as String?,
+    offerExpiresAt: offer,
+  );
 }
 
 /// All Supabase calls for the social layer. Instances are notifier-backed so

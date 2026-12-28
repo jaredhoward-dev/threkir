@@ -194,6 +194,10 @@ const _kRaceReadWait = Duration(seconds: 10);
 const _kRaceGrace = Duration(seconds: 5);
 const _kRaceDeadline = Duration(seconds: 10);
 
+/// Whether an answer that leaves a date may be sent, and whether the runner
+/// was asked and said yes.
+enum _Leave { no, yes, confirmed }
+
 /// The server gave no answer, so the write may have landed (decisions
 /// § 3456).
 class _NoAnswer implements Exception {
@@ -318,6 +322,13 @@ class _EventDetailScreenState extends State<EventDetailScreen>
   /// A page load numbered below this began before the attendees on screen were
   /// read behind realtime.
   int _placesSeq = 0;
+
+  /// The same for the called-off dates, which that read may fail to bring.
+  int _cancelledSeq = 0;
+
+  /// Completes when the answer being given has been sent and the page read
+  /// after it, or it was let go.
+  Completer<void>? _answering;
 
   /// What this page wrote and the server took, numbered with the reads. A
   /// read that began before it does not undo it (decisions § 3456).
@@ -1077,7 +1088,11 @@ class _EventDetailScreenState extends State<EventDetailScreen>
           _shownInstance = read.at;
         }
         _meetPoint = read.meetPoint;
-        _takeCancelled(event, read.cancelled, read.now, seq);
+        if (seq >= _cancelledSeq) {
+          _takeCancelled(event, read.cancelled, read.now, seq);
+        } else {
+          _drawDates(event, read.now);
+        }
         _drawMyAnswer(seq);
         _loading = false;
       });
@@ -1653,7 +1668,9 @@ class _EventDetailScreenState extends State<EventDetailScreen>
     );
   }
 
-  Future<void> _changeCourse() async {
+  Future<void> _changeCourse() => _whileAnswering(_sendCourseChange);
+
+  Future<void> _sendCourseChange() async {
     final e = _event;
     final inst = _activeInstance;
     if (e == null || inst == null || _busy) return;
@@ -1758,11 +1775,67 @@ class _EventDetailScreenState extends State<EventDetailScreen>
     unawaited(_load());
   }
 
-  void _onRealtimeChange(EventPageChange change) => switch (change) {
-        EventPageChange.ownPlace => _pageReads.changed(),
-        EventPageChange.places => _placesReads.changed(),
-        EventPageChange.race => _raceReads.changed(),
+  void _onRealtimeChange(EventPageChange change) => switch (change.part) {
+        EventPagePart.ownPlace => unawaited(_ownPlaceChanged(change.place)),
+        EventPagePart.places => _placesReads.changed(),
+        EventPagePart.race => _raceReads.changed(),
       };
+
+  /// An answer given here comes back as a change, and the page is read after
+  /// it anyway. That read is enough when it shows the place just as the change
+  /// left it; anything else was changed by somebody, or not read (decisions
+  /// § 3502).
+  Future<void> _ownPlaceChanged(ViewerPlace? place) async {
+    final answering = _answering;
+    if (answering != null) await answering.future;
+    if (!mounted || (place != null && _answerShown(place))) return;
+    _pageReads.changed();
+  }
+
+  /// Whether [place] is the last answer given here, and a page load begun after
+  /// the server took it shows it.
+  bool _answerShown(ViewerPlace place) {
+    final a = _myAnswer;
+    final e = _event;
+    final uid = widget.social.currentUserId;
+    if (a == null ||
+        e == null ||
+        a.uid != uid ||
+        a.status != place.status ||
+        !a.at.isAtSameMomentAs(place.at) ||
+        a.at != _shownInstance ||
+        _eventLandedSeq <= a.seq ||
+        _landedSeq <= a.seq) {
+      return false;
+    }
+    if (a.at == e.nextInstanceStart && e.viewerRsvp != place.status) {
+      return false;
+    }
+    AttendeeView? mine;
+    for (final other in _attendees) {
+      if (other.userId == uid) mine = other;
+    }
+    if (mine == null) return place.status == null;
+    final offer = mine.offerExpiresAt;
+    final placeOffer = place.offerExpiresAt;
+    return mine.status == place.status &&
+        mine.courseId == place.courseId &&
+        mine.attendance == place.attendance &&
+        (offer == null || placeOffer == null
+            ? offer == placeOffer
+            : offer.isAtSameMomentAs(placeOffer));
+  }
+
+  Future<void> _whileAnswering(Future<void> Function() answer) async {
+    if (_answering != null) return answer();
+    final done = _answering = Completer<void>();
+    try {
+      await answer();
+    } finally {
+      _answering = null;
+      done.complete();
+    }
+  }
 
   /// Not waited for: page loads are numbered, so a slow one holds up nothing.
   Future<void> _readPageAgain() async {
@@ -1830,6 +1903,7 @@ class _EventDetailScreenState extends State<EventDetailScreen>
       _placesSeq = seq;
       _attendees = attendees;
       if (cancelled != null) {
+        _cancelledSeq = seq;
         _takeCancelled(event, cancelled, DateTime.now(), seq);
       }
       _drawMyAnswer(seq);
@@ -2468,28 +2542,35 @@ class _EventDetailScreenState extends State<EventDetailScreen>
   /// price, one with an order behind it is refused here and sent to the web,
   /// where cancelling handles the money. A free place taken before the event
   /// had a price is asked about, since coming back would cost (decisions
-  /// § 3480). Throws when the orders cannot be read.
-  Future<bool> _mayLeave(EventView e, DateTime inst,
-      {required bool asked}) async {
+  /// § 3480), unless [confirmed] says the runner already said yes. A date the
+  /// page has not read may have such a place. Throws when the orders cannot be
+  /// read.
+  Future<_Leave> _mayLeave(EventView e, DateTime inst,
+      {required bool confirmed}) async {
+    final kept = confirmed ? _Leave.confirmed : _Leave.yes;
     if (!_priceRead) await _readPrice(e.row.id);
-    if (_priceRead && !_hasPrice) return true;
+    if (_priceRead && !_hasPrice) return kept;
     final held = await widget.social
         .holdsEventOrder(e.row.id, inst)
         .timeout(kBackendLoadTimeout);
-    if (!mounted) return false;
+    if (!mounted) return _Leave.no;
     final l10n = AppLocalizations.of(context);
     if (held) {
       _sayPaidPlace(e);
-      return false;
+      return _Leave.no;
     }
-    final going = _viewerGoing || _currentRsvp(e) == 'going';
-    if (asked || !_hasPrice || !going) return true;
-    return confirmDestructive(
+    final next = inst == e.nextInstanceStart;
+    final going = inst == _shownInstance
+        ? _viewerGoing || (next && e.viewerRsvp == 'going')
+        : !next || e.viewerRsvp == 'going';
+    if (confirmed || !_hasPrice || !going) return kept;
+    final yes = await confirmDestructive(
       context,
       title: l10n.eventGiveUpPlaceTitle,
       body: l10n.eventGiveUpPlaceBody,
       confirmLabel: l10n.eventGiveUpPlaceConfirm,
     );
+    return yes ? _Leave.confirmed : _Leave.no;
   }
 
   void _sayPaidPlace(EventView e) {
@@ -2503,8 +2584,14 @@ class _EventDetailScreenState extends State<EventDetailScreen>
   }
 
   /// [again] is what a failed press meant, for its Retry: the page may show
-  /// another date or answer by then.
-  Future<void> _rsvp(String status, {({DateTime at, bool clear})? again}) async {
+  /// another date or answer by then. Its `confirmed` is that the runner said
+  /// yes to giving the place up.
+  Future<void> _rsvp(String status,
+          {({DateTime at, bool clear, bool confirmed})? again}) =>
+      _whileAnswering(() => _sendAnswer(status, again));
+
+  Future<void> _sendAnswer(String status,
+      ({DateTime at, bool clear, bool confirmed})? again) async {
     final e = _event;
     final inst = again?.at ?? _activeInstance;
     if (!mounted || e == null || inst == null || _busy) return;
@@ -2534,7 +2621,8 @@ class _EventDetailScreenState extends State<EventDetailScreen>
           l10n.eventRsvpFailed(l10n.eventCoursesLoadFailed),
           duration: const Duration(seconds: 6),
           actionLabel: l10n.errorStateRetry,
-          onAction: () => _rsvp(status, again: (at: inst, clear: false)),
+          onAction: () => _rsvp(status,
+              again: (at: inst, clear: false, confirmed: false)),
         );
         return;
       }
@@ -2547,12 +2635,16 @@ class _EventDetailScreenState extends State<EventDetailScreen>
         if (courseId == null || !mounted) return;
       }
     }
+    var confirmed = again?.confirmed ?? false;
     setState(() => _busy = true);
     try {
-      if ((isSameNext || status != 'going') &&
-          !await _mayLeave(e, inst, asked: again != null)) {
-        if (mounted) setState(() => _busy = false);
-        return;
+      if (isSameNext || status != 'going') {
+        final leave = await _mayLeave(e, inst, confirmed: confirmed);
+        if (leave == _Leave.no) {
+          if (mounted) setState(() => _busy = false);
+          return;
+        }
+        confirmed = leave == _Leave.confirmed;
       }
       if (!mounted) return;
       if (isSameNext) {
@@ -2595,7 +2687,8 @@ class _EventDetailScreenState extends State<EventDetailScreen>
           duration: const Duration(seconds: 6),
           actionLabel: retryable ? l10n.errorStateRetry : null,
           onAction: retryable
-              ? () => _rsvp(status, again: (at: inst, clear: isSameNext))
+              ? () => _rsvp(status,
+                  again: (at: inst, clear: isSameNext, confirmed: confirmed))
               : null,
         );
         unawaited(_checkStillThere());

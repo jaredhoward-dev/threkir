@@ -1345,6 +1345,123 @@ void main() {
       expect(named('Ben'), findsOneWidget);
     });
 
+    _tallTest('nor does it bring back a date called off since', (tester) async {
+      final social = await pumpOpen(tester);
+      final hold = social.raceHolds[start] = Completer<void>();
+      await change(tester, social, EventPageChange.ownPlace);
+      expect(social.pageReads, 2);
+      social.cancelled = {start};
+      await change(tester, social, EventPageChange.places);
+      expect(find.text(l10n.eventEventCancelled), findsOneWidget);
+      hold.complete();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.text(l10n.eventEventCancelled), findsOneWidget);
+      social.cancelled = {};
+      await change(tester, social, EventPageChange.ownPlace);
+      expect(find.text(l10n.eventEventCancelled), findsNothing);
+    });
+
+    EventPageChange own(String? status, {String? attendance}) =>
+        EventPageChange.own((
+          at: start,
+          status: status,
+          courseId: null,
+          attendance: attendance,
+          offerExpiresAt: null,
+        ));
+
+    /// Presses "Can't make it" with the page read after it held.
+    Future<Completer<void>> decline(
+        WidgetTester tester, _EventSocial social) async {
+      social
+        ..viewerRsvp = 'declined'
+        ..attendees = const [
+          ana,
+          AttendeeView(userId: 'u-viewer', status: 'declined'),
+        ];
+      final hold = social.holdLoad = Completer<void>();
+      await tester.tap(find.text(l10n.eventRsvpDeclined));
+      await tester.pump();
+      expect(social.writes, ['rsvp declined']);
+      expect(social.pageReads, 2);
+      return hold;
+    }
+
+    _tallTest("the viewer's own answer coming back does not read the page "
+        'again, and what somebody did to it since does', (tester) async {
+      final social = await pumpOpen(tester);
+      final hold = await decline(tester, social);
+      social.changed!(own('declined'));
+      await tester.pump(const Duration(seconds: 1));
+      hold.complete();
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(social.pageReads, 2);
+      await change(tester, social, own('declined'));
+      expect(social.pageReads, 2);
+      await change(tester, social, own('declined', attendance: 'no_show'));
+      expect(social.pageReads, 3);
+      await change(tester, social, own(null));
+      expect(social.pageReads, 4);
+    });
+
+    _tallTest('a change to it from another device during that read is read',
+        (tester) async {
+      final social = await pumpOpen(tester);
+      final hold = await decline(tester, social);
+      social.changed!(own('declined'));
+      social.changed!(own('waitlisted'));
+      await tester.pump(const Duration(seconds: 1));
+      hold.complete();
+      await tester.pump();
+      social
+        ..viewerRsvp = 'waitlisted'
+        ..attendees = const [
+          ana,
+          AttendeeView(userId: 'u-viewer', status: 'waitlisted'),
+        ];
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(social.pageReads, 3);
+      expect(find.text(l10n.eventRsvpWaitlisted), findsWidgets);
+    });
+
+    _tallTest('an own answer whose page read failed is read again',
+        (tester) async {
+      final social = await pumpOpen(tester);
+      final hold = await decline(tester, social);
+      social.changed!(own('declined'));
+      social.offline = true;
+      hold.complete();
+      await tester.pump();
+      social.offline = false;
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(social.pageReads, 3);
+    });
+
+    _tallTest('taking an answer back is read once too', (tester) async {
+      final social = await pumpOpen(tester);
+      social
+        ..viewerRsvp = 'going'
+        ..attendees = const [
+          ana,
+          AttendeeView(userId: 'u-viewer', status: 'going'),
+        ];
+      await change(tester, social, EventPageChange.ownPlace);
+      expect(social.pageReads, 2);
+      social
+        ..viewerRsvp = null
+        ..attendees = const [ana];
+      await tester.tap(find.text(l10n.eventRsvpGoing).first);
+      await tester.pump();
+      expect(social.writes, ['clear']);
+      expect(social.pageReads, 3);
+      await change(tester, social, own(null));
+      expect(social.pageReads, 3);
+    });
+
     _tallTest('nobody left is checked with the page, so a deleted event keeps '
         'its attendees and says so', (tester) async {
       final social = await pumpOpen(tester);
@@ -4949,6 +5066,71 @@ void main() {
       await answer(tester, l10n.eventRsvpDeclined);
       expect(social.writes, isEmpty);
       expect(find.textContaining("Couldn't update your RSVP"), findsOneWidget);
+      await clearBanner(tester);
+    });
+
+    for (final (label, write) in [
+      (l10n.eventRsvpDeclined, 'rsvp declined'),
+      (l10n.eventRsvpMaybe, 'rsvp maybe'),
+      (l10n.eventRsvpGoing, 'clear'),
+    ]) {
+      _tallTest('$label after unread orders is still asked about on Retry',
+          (tester) async {
+        final social = goingOnPriced(orderHeld: null);
+        await pumpEvent(tester, social);
+        await tester.pump();
+        await answer(tester, label);
+        expect(social.writes, isEmpty);
+        social.orderHeld = false;
+        await answer(tester, l10n.errorStateRetry);
+        expect(find.text(l10n.eventGiveUpPlaceBody), findsOneWidget);
+        expect(social.writes, isEmpty);
+        await answer(tester, l10n.eventGiveUpPlaceConfirm);
+        expect(social.writes, [write]);
+        await clearBanner(tester);
+      });
+    }
+
+    _tallTest('a yes to giving the place up holds for the Retry of its write',
+        (tester) async {
+      final social = goingOnPriced()
+        ..rsvpRefusal = const PostgrestException(message: 'boom', code: '500');
+      await pumpEvent(tester, social);
+      await tester.pump();
+      await answer(tester, l10n.eventRsvpDeclined);
+      await answer(tester, l10n.eventGiveUpPlaceConfirm);
+      expect(social.writes, isEmpty);
+      social.rsvpRefusal = null;
+      await answer(tester, l10n.errorStateRetry);
+      expect(find.text(l10n.eventGiveUpPlaceBody), findsNothing);
+      expect(social.writes, ['rsvp declined']);
+      await clearBanner(tester);
+    });
+
+    _tallTest('a Retry for a date no longer on screen asks about that date',
+        (tester) async {
+      final now = DateTime.now();
+      final social = goingOnPriced(orderHeld: null)
+        ..startsAt = DateTime(now.year, now.month, now.day + 2, 12)
+        ..recurrenceFreq = 'weekly';
+      await pumpEvent(tester, social);
+      await tester.pump();
+      await answer(tester, l10n.eventRsvpDeclined);
+      social
+        ..orderHeld = false
+        ..attendees = const [
+          AttendeeView(userId: 'u-1', status: 'going', displayName: 'Ana'),
+        ];
+      tester
+          .widget<ChoiceChip>(find.byType(ChoiceChip).at(1))
+          .onSelected!(true);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await answer(tester, l10n.errorStateRetry);
+      expect(find.text(l10n.eventGiveUpPlaceBody), findsOneWidget);
+      expect(social.writes, isEmpty);
+      await answer(tester, l10n.commonCancel);
+      expect(social.writes, isEmpty);
       await clearBanner(tester);
     });
 
