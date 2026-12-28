@@ -69,6 +69,17 @@ test('live/event: the board is polled, and no ping is subscribed to', () => {
 	assert.match(LIVE_EVENT, /boardPace\.saw\(v\.leaders, boardReadAt\);/);
 });
 
+// The mark moves only with an answer put on the board: a dropped answer that
+// had moved it would leave its pings unasked for (decisions § 3544).
+test('live/event: the board goes on from the last answer it showed', () => {
+	const ticks = LIVE_EVENT.slice(LIVE_EVENT.indexOf('pingRefetcher = new'), LIVE_EVENT.indexOf('resultsRefetcher = new'));
+	const [read, shown] = ticks.split('apply: (v) => {');
+	assert.match(read, /mark: boardMark,\s*running: boardRuns,/);
+	assert.doesNotMatch(read, /boardMark = /);
+	assert.match(shown, /leaderPings = v\.leaders;\s*boardMark = v\.mark;/);
+	assert.match(LIVE_EVENT, /leaderPings = board\.value;[\s\S]{0,120}boardMark = NO_BOARD_MARK;/);
+});
+
 // A scheduled or self-timed race goes live by the clock and writes no row, and
 // a race that could not be read may be running.
 test('live/event: the board is read at the running pace whenever pings can arrive', () => {
