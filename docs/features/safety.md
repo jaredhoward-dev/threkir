@@ -231,6 +231,14 @@ clipping; the email only carries times + the link.
 - **With the `safety_audience` gate open (§1964)** the automatic share is
   never public: nobody but the runner can see the run until an escalation
   fires, and then only each confirmed contact, through their own link.
+- **An alert follows a linked contact to their new address** (decisions § 3538).
+  A contact who confirmed in the app is mailed at their account's confirmed
+  email, read when the alert is queued. While a change is waiting to be
+  confirmed that is still the old address, and with no confirmed address, or a
+  failed lookup, the alert goes to the one the runner typed. The runner's list
+  goes on showing what they typed: the new address is the contact's to give.
+  The contact can withdraw from their account after a change, and whoever takes
+  the old address cannot do it for them.
 - **When a contact's account goes, the runner is told** (`safety_contact_gone`,
   decisions § 3508): the inbox, email and push say that a safety contact is no
   longer available and open the list. They do not say who or why, because the
