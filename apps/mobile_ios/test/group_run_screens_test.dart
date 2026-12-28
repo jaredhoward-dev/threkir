@@ -10,7 +10,6 @@ import 'package:flutter_map/flutter_map.dart' show FlutterMap;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
-import 'package:ui_kit/ui_kit.dart' show HeroCta;
 
 import '../lib/known_place.dart';
 import '../lib/l10n/gen/app_localizations.dart';
@@ -829,8 +828,11 @@ void main() {
 
       expect(find.byKey(const ValueKey('group-run-gone')), findsOneWidget);
       expect(find.byKey(const ValueKey('group-run-missing')), findsNothing);
-      expect(tester.widget<HeroCta>(going).onPressed, isNull);
-      expect(tester.widget<HeroCta>(going).icon, isNot(Icons.check_circle));
+      expect(tester.widget<ButtonStyleButton>(going).onPressed, isNull);
+      expect(
+          find.descendant(
+              of: going, matching: find.byIcon(Icons.check_circle)),
+          findsNothing);
       expect(tester.takeException(), isNull);
     });
 
@@ -862,7 +864,7 @@ void main() {
       social.there = null;
       await comeBack();
       expect(gone, findsNothing);
-      expect(tester.widget<HeroCta>(going).onPressed, isNotNull);
+      expect(tester.widget<ButtonStyleButton>(going).onPressed, isNotNull);
 
       social
         ..there = false
@@ -870,14 +872,14 @@ void main() {
       await comeBack();
       expect(gone, findsOneWidget);
       expect(find.byKey(const ValueKey('group-run-meet-label')), findsOneWidget);
-      expect(tester.widget<HeroCta>(going).onPressed, isNull);
+      expect(tester.widget<ButtonStyleButton>(going).onPressed, isNull);
 
       social
         ..there = true
         ..event = run;
       await comeBack();
       expect(gone, findsNothing);
-      expect(tester.widget<HeroCta>(going).onPressed, isNotNull);
+      expect(tester.widget<ButtonStyleButton>(going).onPressed, isNotNull);
     });
 
     testWidgets('a run the reader cannot see says so', (tester) async {
