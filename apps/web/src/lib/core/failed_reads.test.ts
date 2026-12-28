@@ -84,7 +84,7 @@ test('a paid event offers no free RSVP until the price of the date on screen has
 	const page = read(EVENT_PAGE);
 	// A date can carry its own price, so one date's answer is not another's.
 	assert.match(page, /let pricingKnown = \$derived\(pricingFor !== null && pricingFor === activeInstance\);/);
-	assert.match(page, /if \(price\) \{[^}]*pricing = price\.value;\s*pricingFor = instance;/);
+	assert.match(page, /if \(price && lands\('money'\)\) \{[^}]*pricing = price\.value;\s*pricingFor = instance;/);
 	assert.match(page, /\{:else if !isPast && pricing && pricingKnown\}/);
 	assert.match(page, /\{:else if !isPast && auth\.user && pricingKnown\}/);
 });
@@ -649,7 +649,7 @@ test('the race course dialogs give up on a routes read that hangs, and drop one 
 	const tools = read('lib/components/RaceCourseTools.svelte');
 	const link = fnOf(tools, 'loadLinkRoutes');
 	assert.match(link, /await readWithin\(fetchClubRoutesWithError\(clubId\)\)/);
-	assert.match(link, /if \(read\.error\) throw read\.error;/);
+	assert.match(link, /if \(read\.error\) throw dbError\(read\.error\);/);
 	assert.match(link, /catch \(e\) \{[^}]*if \(seq === linkSeq\) linkRoutesFailed = true;\s*return;/);
 	assert.ok(link.indexOf('if (seq !== linkSeq) return;') < link.indexOf('linkRoutes = routes'));
 	assert.ok(link.includes('if (seq !== linkSeq) return;'));

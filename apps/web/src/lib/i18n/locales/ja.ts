@@ -211,7 +211,7 @@ export const messages = {
 	"coachChat.errorStreamFailed": "コーチの返信が途中で途切れました。もう一度メッセージを送信してください。",
 	"coachChat.errorLoadArchive": "保存された会話を開けませんでした。もう一度お試しください。",
 	"coachChat.errorLoad": "会話を読み込めませんでした。もう一度お試しください。",
-	"coachChat.errorSignInUnread": "サインインを確認できませんでした。再試行が有効になるまで最大 1 分かかることがあります。ページを再読み込みすると、すぐに確認します。",
+	"coachChat.errorSignInUnread": "サインインを確認できませんでした。再試行が有効になるまで最大1分かかることがあります。ページを再読み込みすると、すぐに確認します。",
 	"coachChat.newChat": "新しいチャット",
 	"coachChat.newChatTitle": "現在の会話をアーカイブして新しい会話を始める",
 	"coachChat.conversations": "会話",

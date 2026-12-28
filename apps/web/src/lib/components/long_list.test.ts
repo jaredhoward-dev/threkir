@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { JSDOM } from 'jsdom';
 import { compile } from 'svelte/compiler';
+import { svelteModuleJs } from './svelte_module_fixture.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const LIB = resolve(HERE, '..');
@@ -89,6 +90,7 @@ before(async () => {
 						contents: "export const m = (key, args) => [key, ...Object.values(args ?? {})].join(' '); export const currentLocale = () => 'en';",
 					}));
 					b.onResolve({ filter: /^#lib\// }, ({ path }) => ({ path: resolve(LIB, path.slice('#lib/'.length)) }));
+					b.onLoad({ filter: /\.svelte\.ts$/ }, ({ path }) => ({ contents: svelteModuleJs(path), resolveDir: dirname(path) }));
 					b.onLoad({ filter: /\.svelte$/ }, ({ path }) => ({ contents: toJs(readFileSync(path, 'utf8'), path), resolveDir: dirname(path) }));
 				},
 			},

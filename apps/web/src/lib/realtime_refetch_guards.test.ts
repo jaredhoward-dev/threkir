@@ -158,7 +158,7 @@ test('live/event: a board refresh asks only what the last one did not answer', (
 test('the event page reads what a change touched, and nothing while hidden', () => {
 	const eventPage = readFileSync(resolve('src/routes/clubs/[slug]/events/[id]/+page.svelte'), 'utf-8');
 	const from = eventPage.indexOf('function subscribeRealtime()');
-	const blocks = eventPage.slice(from, eventPage.indexOf('.subscribe(', from)).split('.on(');
+	const blocks = eventPage.slice(from, eventPage.indexOf('.subscribe((status)', from)).split('.on(');
 	const handler = (named: string) => {
 		const found = blocks.filter((b) => b.includes(named));
 		assert.equal(found.length, 1, named);
