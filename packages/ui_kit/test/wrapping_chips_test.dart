@@ -246,6 +246,8 @@ void main() {
   });
 
   group('the remove button takes 48 dp', () {
+    // Material draws a 1 dp border around the part of a chip that takes taps.
+    const border = 1.0;
     final kinds = <String,
         Widget Function(BuildContext, String, VoidCallback, VoidCallback)>{
       'input': (context, label, remove, open) => wrappingInputChip(
@@ -271,9 +273,9 @@ void main() {
             final chip = tester.getRect(_chip);
             for (final y in [chip.top + 1, chip.center.dy, chip.bottom - 1]) {
               removed = 0;
-              await tester.tapAt(Offset(chip.right - 47.5, y));
+              await tester.tapAt(Offset(chip.right - border - 47.5, y));
               await tester.pump();
-              await tester.tapAt(Offset(chip.right - 0.5, y));
+              await tester.tapAt(Offset(chip.right - border - 0.5, y));
               await tester.pump();
               expect(removed, 2, reason: 'at $y');
             }
@@ -289,7 +291,7 @@ void main() {
           (context) => kinds['input']!(context, 'Weekly',
               () => calls.add('remove'), () => calls.add('open')));
       final chip = tester.getRect(_chip);
-      await tester.tapAt(chip.centerRight - const Offset(49, 0));
+      await tester.tapAt(chip.centerRight - const Offset(border + 49, 0));
       await tester.pump();
       expect(calls, ['open']);
     });
@@ -333,7 +335,7 @@ void main() {
       expect(fromLeft(find.byIcon(Icons.clear)), closeTo(x, 0.5));
       expect(fromLeft(find.text('Weekly')), closeTo(words, 0.5));
       await tester.tapAt(
-          tester.getRect(_chip).centerLeft + const Offset(47.5, 0));
+          tester.getRect(_chip).centerLeft + const Offset(border + 47.5, 0));
       await tester.pump();
       expect(removed, 1);
     });

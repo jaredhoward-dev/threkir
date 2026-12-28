@@ -167,11 +167,12 @@ InputChip wrappingInputChip(
 /// it and takes taps over [kMinInteractiveDimension] of the chip's end.
 ///
 /// Material gives the button the chip's end padding, its box and the padding
-/// after the label, up to 24 dp from the middle of the box: 36 dp at ordinary
-/// text. A larger box alone would push the x away from the words, so what it
-/// adds lies over the end of the label instead ([_RoomAtEnd.lap]). Material
-/// also stops the button at about half of the chip, which keeps the words of a
-/// short one in reach, so a chip under about 88 dp has a smaller target.
+/// right of the label, which is after the words only when reading left to
+/// right: 36 dp at ordinary text, 28 the other way. So the box takes the whole
+/// width by itself. That would push the x away from the words, so what it adds
+/// lies over the end of the label instead ([_RoomAtEnd.lap]). Material also
+/// stops the button at about half of the chip, which keeps the words of a short
+/// one in reach, so a chip under about 88 dp has a smaller target.
 class _RemoveButton {
   factory _RemoveButton.of(BuildContext context) {
     final gap = _gapOf(context);
@@ -179,13 +180,11 @@ class _RemoveButton {
     // would take half the chip. This is its size on one line, up to 2x text.
     final glyph =
         math.min(MediaQuery.textScalerOf(context).scale(14) / 14 * 20, 40.0);
-    const wanted = kMinInteractiveDimension - _edge;
-    // The smallest box whose middle is within 24 dp of the target's far side.
-    final box = math.max(glyph, (wanted - 24) * 2);
+    final box = math.max(glyph, kMinInteractiveDimension - _edge);
     return _RemoveButton._(
       glyph: glyph,
       box: box,
-      labelGap: math.max(gap, wanted - box),
+      labelGap: math.max(0, gap + glyph - box),
       drawn: gap + glyph,
     );
   }
@@ -211,7 +210,7 @@ class _RemoveButton {
       EdgeInsetsDirectional.only(end: labelGap);
 
   BoxConstraints get boxConstraints =>
-      BoxConstraints.tight(Size.square(box));
+      BoxConstraints.tightFor(width: box, height: math.max(glyph, 32));
 
   Widget icon(IconData data) => Align(
         alignment: AlignmentDirectional.centerEnd,

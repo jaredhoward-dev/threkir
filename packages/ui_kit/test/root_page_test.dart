@@ -191,7 +191,8 @@ void main() {
     var strip = tester.getRect(find.byType(TabBar)).top;
     var row = tester.getRect(find.text('one row 0')).top;
     var sawBar = false;
-    for (var i = 0; i < 60; i++) {
+    // Past the collapse, and short of where the list lets go of its first row.
+    for (var i = 0; i < 45; i++) {
       await gesture.moveBy(const Offset(0, -4));
       await tester.pump();
       await tester.pump();
