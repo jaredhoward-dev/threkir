@@ -24,7 +24,7 @@ import { USER_A, USER_B } from '../fixtures/users';
  * land WITHOUT a page reload. A regression in any link of the chain
  * (the page's realtime channel filter, the race_sessions publication,
  * RLS on race_sessions for non-admin readers, or the page's
- * scheduleReload debounce) would surface as a stale member banner.
+ * `ChangeReads`) would surface as a stale member banner.
  *
  * Per-context auth pattern: instead of `test.use({ storageState })`,
  * which would lock the whole describe to a single auth, each test
@@ -134,7 +134,7 @@ test.describe('/clubs/[slug]/events/[id] — race control (admin + member multi-
 			// Member's banner flips from "armed" to "running" via the
 			// same realtime channel (an UPDATE event on race_sessions,
 			// not a fresh INSERT — the regression vector here is the
-			// page's scheduleReload mistakenly only handling INSERTs).
+			// page's race handler mistakenly only handling INSERTs).
 			await expect(memberPage.locator('.race-banner')).toContainText(
 				/Race running/i,
 				{ timeout: 15_000 }

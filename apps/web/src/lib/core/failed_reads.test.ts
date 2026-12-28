@@ -111,8 +111,9 @@ test('an answer for a date the reader has left is dropped after every read', () 
 	assert.ok(start > 0);
 	const fn = page.slice(start, page.indexOf('\n\t}\n', start));
 	assert.match(fn, /const moved = \(\) => lifetime\.aborted \|\| activeInstance !== instance;/);
-	assert.equal([...fn.matchAll(/activeInstance/g)].length, 1, 'read the date passed in, not the one on screen');
-	const waits = [...fn.matchAll(/^\t+(?:const .*= |refunds = )?\(?await /gm)].length;
+	// Going back to the date still shown is a write, not a read of the one on screen.
+	assert.equal([...fn.matchAll(/activeInstance(?! = )/g)].length, 1, 'read the date passed in, not the one on screen');
+	const waits = [...fn.matchAll(/^\t+(?:const .*= |there = )?\(?await /gm)].length;
 	assert.equal([...fn.matchAll(/if \(moved\(\)\) return;/g)].length, waits);
 });
 
@@ -364,7 +365,7 @@ test('the run picker, the meeting point and the race photos say a read failed', 
 	assert.match(page, /details\.read\(fetchEventMeetPoint\(ev\.id\)\)/);
 	const run = read('routes/events/[id]/GroupRunView.svelte');
 	assert.match(run, /\{#if meetFailed\}/);
-	assert.match(run, /\{#if isHost && !meetFailed\}\s*<button[^>]*onclick=\{\(\) => \(showEdit = true\)\}/, 'an edit would carry no pin');
+	assert.match(run, /\{#if isHost && !meetFailed\}\s*<button[^>]*onclick=\{\(\) => \(gone \? undefined : \(showEdit = true\)\)\}/, 'an edit would carry no pin');
 	for (const path of ['routes/races/[id]/+page.svelte', 'routes/share/race/[id]/+page.svelte']) {
 		assert.match(read(path), /\{#if photosError !== null \|\| photos\.length > 0\}/, path);
 	}
