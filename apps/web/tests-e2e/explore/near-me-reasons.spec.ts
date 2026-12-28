@@ -7,7 +7,7 @@ import { USER_A } from '../fixtures/users';
  * Use my location on Events, Races & courses and Collections (decisions
  * § 3493): each says why it found nothing in the words the maps use, a
  * position that answers after the reader typed a place sets nothing, and the
- * active filter reads "Near me". The browser's geolocation is replaced by one
+ * active filter reads "Near me", or "Near" and the place typed (§ 3514). The browser's geolocation is replaced by one
  * the case answers by hand; no place lookup leaves the page.
  */
 
@@ -99,6 +99,23 @@ for (const { name, url, prefix } of FILTER_PAGES) {
 		await expect(page.getByText("Couldn't find that place")).toBeVisible();
 		await expect(place).toHaveValue('zzyzxville');
 		await expect(page.getByTestId(`${prefix}-near-clear`)).toHaveCount(0);
+	});
+
+	test(`${name}: an active typed place reads Near and the place, as on the phone`, async ({ page, mockRoute }) => {
+		await mockRoute(page, GEOCODER, (route) =>
+			route.fulfill({
+				status: 200,
+				contentType: 'application/json',
+				body:
+					new URL(route.request().url()).hostname === 'api.maptiler.com'
+						? JSON.stringify({ features: [{ place_name: 'Zzyzxville', center: [-77.5, 37.5] }] })
+						: JSON.stringify([{ display_name: 'Zzyzxville', lat: '37.5', lon: '-77.5' }]),
+			}),
+		);
+		await page.goto(url);
+		await page.getByTestId(`${prefix}-filters-toggle`).click();
+		await page.getByTestId(`${prefix}-near`).fill('Zzyzxville');
+		await expect(page.getByTestId(`${prefix}-near-clear`)).toContainText('Near Zzyzxville');
 	});
 }
 
