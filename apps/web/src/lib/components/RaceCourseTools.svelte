@@ -179,18 +179,26 @@
 	// A failed read is an error with Retry, never "Your club has no public
 	// routes yet" (issue #1374 FS-3).
 	let linkRoutesFailed = $state(false);
+	let linkSeq = 0;
 
 	async function loadLinkRoutes(forSuggestion: RaceCourseSuggestion | null) {
+		const seq = ++linkSeq;
 		linkRoutes = null;
 		linkRouteId = null;
 		linkRoutesFailed = false;
 		const clubId = race.organiser?.id;
 		if (!clubId) return;
-		const { routes, error } = await fetchClubRoutesWithError(clubId);
-		if (error) {
-			linkRoutesFailed = true;
+		let routes: Awaited<ReturnType<typeof fetchClubRoutesWithError>>['routes'];
+		try {
+			const read = await readWithin(fetchClubRoutesWithError(clubId));
+			if (read.error) throw read.error;
+			routes = read.routes;
+		} catch (e) {
+			console.error('race course tools: club routes read failed', e);
+			if (seq === linkSeq) linkRoutesFailed = true;
 			return;
 		}
+		if (seq !== linkSeq) return;
 		linkRoutes = routes
 			.filter((r) => r.is_public === true)
 			.map((r) => ({ id: r.id, name: r.name }));
@@ -296,19 +304,22 @@
 	}
 
 	let suggestRoutesFailed = $state(false);
+	let suggestSeq = 0;
 
 	async function loadSuggestRoutes() {
+		const seq = ++suggestSeq;
 		suggestRoutes = null;
 		suggestRouteId = null;
 		suggestRoutesFailed = false;
 		let routes: { id: string; name: string }[];
 		try {
-			routes = await fetchMyPublicRoutes();
+			routes = await readWithin(fetchMyPublicRoutes());
 		} catch (e) {
 			console.error('race course tools: own routes read failed', e);
-			suggestRoutesFailed = true;
+			if (seq === suggestSeq) suggestRoutesFailed = true;
 			return;
 		}
+		if (seq !== suggestSeq) return;
 		suggestRoutes = routes;
 		suggestRouteId =
 			mySuggestionRouteId && routes.some((r) => r.id === mySuggestionRouteId)
