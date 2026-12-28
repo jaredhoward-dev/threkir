@@ -3609,7 +3609,7 @@
           },
           {
             "type": "p",
-            "text": "Les fichiers GPX et TCX contenus dans un zip d'export Strava ou Garmin sont lus comme des courses : les imports groupés ci-dessus sont donc le moyen d'ajouter un historique d'activités GPX."
+            "text": "Les fichiers GPX et TCX contenus dans un zip d'export Strava ou Garmin sont lus comme des activités, chacune avec le sport qu'elle indique : les imports groupés ci-dessus sont donc le moyen d'ajouter un historique d'activités GPX."
           }
         ]
       },

@@ -75,7 +75,7 @@ export const translation: GuideTranslation = {
 				},
 				{
 					type: 'p',
-					text: 'GPX- und TCX-Dateien in einer ZIP-Datei aus einem Strava- oder Garmin-Export werden als Läufe gelesen. Mit den oben beschriebenen Sammelimporten fügst du also eine Historie aus GPX-Aktivitäten hinzu.',
+					text: 'GPX- und TCX-Dateien in einer ZIP-Datei aus einem Strava- oder Garmin-Export werden als Aktivitäten gelesen, jede in der Sportart, die sie nennt. Mit den oben beschriebenen Sammelimporten fügst du also eine Historie aus GPX-Aktivitäten hinzu.',
 				},
 			],
 		},
@@ -119,7 +119,7 @@ export const translation: GuideTranslation = {
 		's2.b2': '7d501c5e8de3d96e',
 		's3.heading': '8b42dffcf7f0d635',
 		's3.b0': '0dba61c98d441dad',
-		's3.b1': '5dbef244bd55926e',
+		's3.b1': 'e555e3a434868b5a',
 		's4.heading': '35509c7701b9dabc',
 		's4.b0': '26a0daac64b29af6',
 		's4.b1': '62def7927f0a45bf',

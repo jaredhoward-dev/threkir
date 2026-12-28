@@ -3609,7 +3609,7 @@
           },
           {
             "type": "p",
-            "text": "GPX- und TCX-Dateien in einer ZIP-Datei aus einem Strava- oder Garmin-Export werden als Läufe gelesen. Mit den oben beschriebenen Sammelimporten fügst du also eine Historie aus GPX-Aktivitäten hinzu."
+            "text": "GPX- und TCX-Dateien in einer ZIP-Datei aus einem Strava- oder Garmin-Export werden als Aktivitäten gelesen, jede in der Sportart, die sie nennt. Mit den oben beschriebenen Sammelimporten fügst du also eine Historie aus GPX-Aktivitäten hinzu."
           }
         ]
       },
