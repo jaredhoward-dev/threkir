@@ -26,6 +26,27 @@ class _Fake extends http.BaseClient {
   }
 }
 
+/// A database from before save ids: it has no function that takes them.
+class _Older extends http.BaseClient {
+  final sent = <Map<String, dynamic>>[];
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    final body =
+        jsonDecode((request as http.Request).body) as Map<String, dynamic>;
+    sent.add(body);
+    final known = !body.containsKey('p_save_id') && !body.containsKey('p_sent');
+    return http.StreamedResponse(
+      Stream.value(utf8.encode(jsonEncode(known
+          ? _stored
+          : {'code': 'PGRST202', 'message': 'no such function'}))),
+      known ? 200 : 404,
+      headers: {'content-type': 'application/json'},
+      request: request,
+    );
+  }
+}
+
 const _version = '2026-05-01T10:00:00.123456+00:00';
 const _seen = GymWorkoutCopy(
   row: {'title': 'Legs'},
@@ -43,7 +64,7 @@ const _stored = {
 };
 
 void main() {
-  ApiClient clientOf(_Fake fake) {
+  ApiClient clientOf(http.BaseClient fake) {
     final client = SupabaseClient('http://127.0.0.1:24321', 'test-anon-key',
         httpClient: fake);
     addTearDown(client.dispose);
@@ -85,6 +106,43 @@ void main() {
         .saveGymWorkoutEdit('w', seen: _seen, patch: {'is_public': true});
     expect(fake.sent['p_sets'], isNull);
     expect(fake.sent['p_expected_sets'], isNull);
+  });
+
+  test('a save names itself and asks after the ones with no answer', () async {
+    final fake = _Fake({
+      ..._stored,
+      'landed': ['a'],
+    });
+    final answer = await clientOf(fake).saveGymWorkoutEdit('w',
+        seen: _seen, patch: {'title': 'x'}, saveId: 'c', unanswered: ['a', 'b']);
+    expect(fake.sent['p_save_id'], 'c');
+    expect(fake.sent['p_sent'], ['a', 'b']);
+    expect(answer.landed, {'a'});
+  });
+
+  test('a call with no ids is the one every database has', () async {
+    final fake = _Fake(_stored);
+    final answer = await clientOf(fake).saveGymWorkoutEdit('w', seen: null);
+    expect(fake.sent, isNot(contains('p_save_id')));
+    expect(fake.sent, isNot(contains('p_sent')));
+    expect(answer.landed, isNull);
+  });
+
+  test('an older database is read without ids, and a save is left to its caller',
+      () async {
+    final older = _Older();
+    final read = await clientOf(older)
+        .saveGymWorkoutEdit('w', seen: null, unanswered: ['a']);
+    expect(read.landed, isNull);
+    expect(read.copy, isNotNull);
+    expect(older.sent, hasLength(2));
+    await expectLater(
+      clientOf(older).saveGymWorkoutEdit('w',
+          seen: _seen, patch: {'title': 'x'}, saveId: 'c', unanswered: ['a']),
+      throwsA(isA<PostgrestException>()
+          .having((e) => e.code, 'code', 'PGRST202')),
+    );
+    expect(older.sent, hasLength(3));
   });
 
   test('gone carries no copy, and an unknown answer throws', () async {

@@ -16438,7 +16438,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get gymKeptBoth =>
-      'This workout was also changed on another device. We kept the sets from both, so check for doubles.';
+      'This workout was also changed on another device. We kept the sets and notes from both. Check for doubles, and that the title and duration are right.';
 
   @override
   String get gymBroughtBack =>

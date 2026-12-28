@@ -16609,7 +16609,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get gymKeptBoth =>
-      'Dieses Training wurde auch auf einem anderen Gerät geändert. Wir haben die Sätze von beiden behalten. Prüfe, ob welche doppelt sind.';
+      'Dieses Training wurde auch auf einem anderen Gerät geändert. Wir haben die Sätze und Notizen von beiden behalten. Prüfe, ob etwas doppelt ist und ob Titel und Dauer stimmen.';
 
   @override
   String get gymBroughtBack =>

@@ -25178,10 +25178,10 @@ abstract class AppLocalizations {
   /// **'Leave'**
   String get gymSessionLeaveFinished;
 
-  /// Notice on a workout edited on two devices at once: a set changed on both is in it twice.
+  /// Notice on a workout edited on two devices at once: a set or note changed on both is in it twice, and a title or duration changed on both is the one from the device that saved last.
   ///
   /// In en, this message translates to:
-  /// **'This workout was also changed on another device. We kept the sets from both, so check for doubles.'**
+  /// **'This workout was also changed on another device. We kept the sets and notes from both. Check for doubles, and that the title and duration are right.'**
   String get gymKeptBoth;
 
   /// Notice on a workout deleted on one device while an edit to it was waiting on this one.

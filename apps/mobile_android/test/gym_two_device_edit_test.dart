@@ -5,6 +5,8 @@ import 'dart:math';
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:supabase_flutter/supabase_flutter.dart'
+    show PostgrestException;
 
 import '../lib/gym_session_draft.dart' show saveGymDraftAsIs;
 import '../lib/local_gym_store.dart';
@@ -19,6 +21,10 @@ class _Account extends ApiClient {
   final deleted = <String>[];
   final patches = <Map<String, dynamic>>[];
   bool offline = false;
+
+  /// A database from before save ids (decisions § 3533).
+  bool older = false;
+  final stored = <String>{};
 
   /// The save lands and its answer does not.
   bool loseAnswer = false;
@@ -76,14 +82,25 @@ class _Account extends ApiClient {
     required GymWorkoutCopy? seen,
     Map<String, dynamic> patch = const {},
     List<Map<String, dynamic>>? sets,
+    String? saveId,
+    List<String> unanswered = const [],
   }) async {
     _reach();
+    if (older && saveId != null) {
+      throw const PostgrestException(
+          message: 'no such function', code: 'PGRST202');
+    }
     if (seen != null) {
       _late?.call();
       _late = null;
     }
-    final answer = answerGymEdit(rows[id], this.sets[id] ?? const [],
+    final plain = answerGymEdit(rows[id], this.sets[id] ?? const [],
         seen: seen, patch: patch, newSets: sets);
+    final answer = (
+      status: plain.status,
+      copy: plain.copy,
+      landed: older ? null : {...unanswered, ?saveId}.intersection(stored),
+    );
     if (answer.status == GymWorkoutSaveStatus.changed) {
       final write = meanwhile;
       meanwhile = null;
@@ -97,11 +114,13 @@ class _Account extends ApiClient {
             if (!identical(rows[id], over)) return;
             rows[id] = answer.copy!.row;
             this.sets[id] = answer.copy!.sets;
+            if (saveId != null) stored.add(saveId);
           };
         }
         throw const SocketException('never arrived');
       }
       patches.add(patch);
+      if (saveId != null) stored.add(saveId);
       rows[id] = answer.copy!.row;
       this.sets[id] = answer.copy!.sets;
       if (!sent.isCompleted) sent.complete();
@@ -186,6 +205,7 @@ class _Account extends ApiClient {
   void deleteForGood(String id) {
     rows.remove(id);
     sets.remove(id);
+    stored.clear();
   }
 
   @override
@@ -786,8 +806,12 @@ void main() {
         ),
         ([5, 5], [5, 5, 9], [5, 5, 5], [5, 5, 5, 9], null),
       ]) {
-        for (final lost in [0, 1, 2, 5]) {
-          account.put('w', squats(base));
+        for (final (lost, older) in [
+          for (final lost in [0, 1, 2, 5]) ...[(lost, false), (lost, true)],
+        ]) {
+          account
+            ..older = older
+            ..put('w', squats(base));
           await phone.dropGone('w');
           await refresh();
           await edit(here);
@@ -803,7 +827,7 @@ void main() {
           account.loseAnswer = account.offline = false;
           await phone.syncWithServer(account);
           expect(repsOf(account.sets['w']!), want,
-              reason: '$base / $here / $there, $lost lost');
+              reason: '$base / $here / $there, $lost lost, older $older');
           expect(repsOf(phone.byId('w')!.sets), want);
           expect(phone.byId('w')!.notice, notice);
           expect(phone.hasPending, isFalse);
@@ -826,6 +850,60 @@ void main() {
       settledOn(['Squat 5x100.0', 'Row 10x50.0']);
     });
   }
+
+  for (final (base, here, there, landed, want) in [
+    ([5], [5, 9], [5, 12], true, [5, 12]),
+    ([5], [5, 9], [5], true, [5]),
+    ([5, 8], [5, 9], [5, 8, 7], true, [5, 8, 7]),
+    ([5, 5], [5], [5, 5, 8], false, [5, 8]),
+    ([5], [5, 9], [5, 12], false, [5, 12, 9]),
+  ]) {
+    test('the account knows whether $here over $base was stored, not guessed '
+        'from $there (stored: $landed)', () async {
+      account.put('w', squats(base));
+      await refresh();
+      await edit(here);
+      landed ? account.loseAnswer = true : account.drop = true;
+      await phone.syncWithServer(account);
+      account.loseAnswer = account.drop = false;
+      account.put('w', squats(there));
+      phone = await open();
+      await phone.syncWithServer(account);
+      expect(repsOf(account.sets['w']!), want);
+      expect(repsOf(phone.byId('w')!.sets), want);
+      expect(phone.byId('w')!.notice, isNull);
+    });
+  }
+
+  test('an older database gets the save without an id, once', () async {
+    account
+      ..older = true
+      ..put('w', squats([5]));
+    await refresh();
+    await edit([5, 9]);
+    account.loseAnswer = true;
+    await phone.syncWithServer(account);
+    expect(account.patches, hasLength(1));
+    expect(phone.byId('w')!.sent.single.saveId, isNull);
+    account.loseAnswer = false;
+    phone = await open();
+    await phone.syncWithServer(account);
+    expect(repsOf(account.sets['w']!), [5, 9]);
+    expect(phone.byId('w')!.notice, isNull);
+    expect(phone.hasPending, isFalse);
+  });
+
+  test('a title and a note written on both devices are not lost unsaid',
+      () async {
+    await phone.updateLocal('w', title: 'Mine', notes: 'Mine');
+    account.put('w', account.sets['w']!,
+        row: {'title': 'Theirs', 'notes': 'Theirs'});
+    await phone.syncWithServer(account);
+    expect(account.rows['w']!['title'], 'Mine');
+    expect(account.rows['w']!['notes'], 'Theirs\n\nMine');
+    settledOn(['Squat 5x100.0', 'Row 8x50.0'],
+        notice: GymWorkoutNotice.keptBoth);
+  });
 
   test('a set corrected while its save is out and lost is one set', () async {
     await phone.updateLocal('w', sets: [_in('Squat', 5, 100), _in('Row', 9, 50)]);
@@ -897,6 +975,7 @@ void main() {
     for (var round = 0; round < 300; round++) {
       final start = List.filled(1 + rand.nextInt(3), 5);
       account
+        ..older = round.isOdd
         ..takeLate()
         ..deleteForGood('w');
       await phone.dropGone('w');

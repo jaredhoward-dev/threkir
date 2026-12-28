@@ -4408,7 +4408,7 @@
   "gymSessionFinishedElsewhere": "Terminaste este entrenamiento en otro dispositivo. Las series que registres aquí se añaden a él.",
   "gymSessionFinishedElsewhereLeaveBody": "Las series que registraste aquí se añaden al entrenamiento que terminaste en otro dispositivo.",
   "gymSessionLeaveFinished": "Salir",
-  "gymKeptBoth": "Este entrenamiento también se cambió en otro dispositivo. Hemos conservado las series de ambos; revisa si hay alguna repetida.",
+  "gymKeptBoth": "Este entrenamiento también se cambió en otro dispositivo. Hemos conservado las series y las notas de ambos. Revisa si hay algo repetido y si el título y la duración son correctos.",
   "gymBroughtBack": "Este entrenamiento se eliminó en otro dispositivo. Lo hemos conservado porque lo cambiaste aquí.",
   "gymSessionLeaveDraft": "Salir y conservar el borrador",
   "gymSessionKeepGoing": "Seguir entrenando",

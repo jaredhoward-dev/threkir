@@ -149,6 +149,21 @@ const cases: [string, MergeSet[], MergeSet[], MergeSet[], string[], boolean?][] 
 		[s('Bench', 5, 65)],
 		['BENCH 5x65'],
 	],
+	[
+		'a set deleted here while another device moved it stays, and that is said',
+		[bench, squat],
+		[squat],
+		[squat, bench],
+		['Squat 5x100', 'Bench 5x60'],
+		true,
+	],
+	[
+		'a set deleted on each side is gone, whatever else was logged',
+		[bench, squat],
+		[squat],
+		[squat, row],
+		['Squat 5x100', 'Row 8x50'],
+	],
 ];
 for (const [name, base, local, server, want, both = false] of cases) {
 	test(name, () => {
@@ -196,6 +211,47 @@ test('columns and metadata keys changed on each side are all kept', () => {
 	);
 	assert.equal(m.copy.row.title, 'B');
 	assert.deepEqual(m.copy.row.metadata, { x: 3, mine: 2 });
+	assert.equal(m.keptBoth, false);
+});
+
+const notes: [string, string | null, string | null, string | null, string, boolean?][] = [
+	['written on each side', null, 'Mine', 'Theirs', 'Theirs\n\nMine', true],
+	['rewritten on each side', 'Old', 'Mine', 'Theirs', 'Theirs\n\nMine', true],
+	['cleared here and rewritten there', 'Old', null, 'Theirs', 'Theirs', true],
+	['rewritten here and cleared there', 'Old', 'Mine', null, 'Mine', true],
+	['one of them already in the other', 'Old', 'Mine', 'Theirs\n\nMine', 'Theirs\n\nMine', true],
+	['corrected here and added to there', 'Old', 'New', 'Old\n\nTheirs', 'New\n\nTheirs'],
+	['added to here and corrected there', 'Old', 'Old\n\nMine', 'New', 'New\n\nMine'],
+	['cleared here and added to there', 'Old', null, 'Old\n\nTheirs', 'Theirs'],
+	['a word of it is not a paragraph', 'Old', 'Mine', 'Older', 'Older\n\nMine', true],
+	['changed alike on each side', 'Old', 'New', 'New', 'New'],
+	['changed there alone', 'Old', 'Old', 'New', 'New'],
+];
+for (const [name, base, local, server, want, both = false] of notes) {
+	test(`a note ${name}`, () => {
+		const m = mergeGymWorkout(copy([], { notes: base }), copy([], { notes: local }), copy([], { notes: server }));
+		assert.equal(m.copy.row.notes, want);
+		assert.equal(m.keptBoth, both);
+	});
+}
+
+test('a title or a length changed on each side is the one here, and that is said', () => {
+	const from = copy([bench], { title: 'A', duration_s: 60 });
+	const there = copy([bench], { title: 'C', duration_s: 80 });
+	const title = mergeGymWorkout(from, copy([bench], { title: 'B', duration_s: 60 }), there);
+	assert.deepEqual([title.copy.row.title, title.copy.row.duration_s, title.keptBoth], ['B', 80, true]);
+	const length = mergeGymWorkout(from, copy([bench], { title: 'A', duration_s: 70 }), there);
+	assert.deepEqual([length.copy.row.title, length.copy.row.duration_s, length.keptBoth], ['C', 70, true]);
+	const cleared = mergeGymWorkout(from, copy([bench], { title: null, duration_s: 60 }), there);
+	assert.deepEqual([cleared.copy.row.title, cleared.keptBoth], ['C', true]);
+});
+
+test('the clock of a session open on both sides is not a change to speak of', () => {
+	const m = mergeGymWorkout(
+		copy([bench], { metadata: draft, duration_s: 60 }),
+		copy([bench], { metadata: draft, duration_s: 90 }),
+		copy([bench], { metadata: draft, duration_s: 95 }),
+	);
 	assert.equal(m.keptBoth, false);
 });
 
@@ -287,6 +343,21 @@ for (const [name, from, sent, held, want, unsure] of bases) {
 		const b = sentGymBase(copy(from), sent.map((x) => copy(x)), copy(held, { title: 'New' }));
 		assert.deepEqual(show(b.base.sets), want);
 		assert.equal(b.unsure, unsure);
+	});
+}
+
+const known: [string, MergeSet[], [string | null, MergeSet[]][], MergeSet[], string[], string[]][] = [
+	['the first of two', [bench], [['a', [bench, row]], ['b', [bench, squat]]], [bench, s('Curl', 1, 1)], ['a'], ['Bench 5x60', 'Row 8x50']],
+	['none of them', [bench], [['a', [bench, row]]], [bench, row], [], ['Bench 5x60']],
+	['one that took a set away', [bench, bench], [['a', [bench]]], [bench, bench, row], ['a'], ['Bench 5x60']],
+	['not one that took a set away', [bench, bench], [['a', [bench]]], [bench, row], [], ['Bench 5x60', 'Bench 5x60']],
+	['none, but for one sent without an id', [bench], [[null, [bench, row]], ['b', [bench, squat]]], [bench, row, squat], [], ['Bench 5x60', 'Row 8x50']],
+];
+for (const [name, from, sent, held, landed, want] of known) {
+	test(`the account says which save it stored: ${name}`, () => {
+		const b = sentGymBase(copy(from), sent.map(([saveId, x]) => ({ ...copy(x), saveId })), copy(held, { title: 'New' }), landed);
+		assert.deepEqual(show(b.base.sets), want);
+		assert.equal(b.unsure, false);
 	});
 }
 

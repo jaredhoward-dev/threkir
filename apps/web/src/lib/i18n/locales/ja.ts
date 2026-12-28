@@ -7528,7 +7528,7 @@ export const messages = {
 	"gym.session.finishedElsewhere": "このワークアウトは別の端末で終了しています。ここで記録したセットはそのワークアウトに追加されます。",
 	"gym.session.finishedElsewhereLeaveBody": "ここで記録したセットは、別の端末で終了したワークアウトに追加されます。",
 	"gym.session.leaveFinished": "離れる",
-	"gym.keptBoth": "このワークアウトは別の端末でも変更されました。両方のセットを残したので、重複がないか確認してください。",
+	"gym.keptBoth": "このワークアウトは別の端末でも変更されました。両方のセットとメモを残したので、重複がないか、タイトルと時間が正しいか確認してください。",
 	"gym.broughtBack": "このワークアウトは別の端末で削除されましたが、ここで変更されていたため残しました。",
 	"gym.session.leaveKeepDraft": "下書きを残して離れる",
 	"gym.draft.title": "未完了のセッション",

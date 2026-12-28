@@ -15334,7 +15334,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get gymKeptBoth =>
-      'このワークアウトは別の端末でも変更されました。両方のセットを残したので、重複がないか確認してください。';
+      'このワークアウトは別の端末でも変更されました。両方のセットとメモを残したので、重複がないか、タイトルと時間が正しいか確認してください。';
 
   @override
   String get gymBroughtBack => 'このワークアウトは別の端末で削除されましたが、ここで変更されていたため残しました。';

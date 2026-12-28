@@ -7533,7 +7533,7 @@ export const messages = {
 	"gym.session.finishedElsewhere": "Terminaste este entrenamiento en otro dispositivo. Las series que registres aquí se añaden a él.",
 	"gym.session.finishedElsewhereLeaveBody": "Las series que registraste aquí se añaden al entrenamiento que terminaste en otro dispositivo.",
 	"gym.session.leaveFinished": "Salir",
-	"gym.keptBoth": "Este entrenamiento también se cambió en otro dispositivo. Hemos conservado las series de ambos; revisa si hay alguna repetida.",
+	"gym.keptBoth": "Este entrenamiento también se cambió en otro dispositivo. Hemos conservado las series y las notas de ambos. Revisa si hay algo repetido y si el título y la duración son correctos.",
 	"gym.broughtBack": "Este entrenamiento se eliminó en otro dispositivo. Lo hemos conservado porque lo cambiaste aquí.",
 	"gym.session.leaveKeepDraft": "Salir y guardar borrador",
 	"gym.draft.title": "Sesión sin terminar",

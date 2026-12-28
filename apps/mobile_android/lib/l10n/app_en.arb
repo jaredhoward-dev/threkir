@@ -20904,9 +20904,9 @@
   "@gymSessionLeaveFinished": {
     "description": "Leave dialog button, in place of gymSessionLeaveDraft: there is no draft left to keep."
   },
-  "gymKeptBoth": "This workout was also changed on another device. We kept the sets from both, so check for doubles.",
+  "gymKeptBoth": "This workout was also changed on another device. We kept the sets and notes from both. Check for doubles, and that the title and duration are right.",
   "@gymKeptBoth": {
-    "description": "Notice on a workout edited on two devices at once: a set changed on both is in it twice."
+    "description": "Notice on a workout edited on two devices at once: a set or note changed on both is in it twice, and a title or duration changed on both is the one from the device that saved last."
   },
   "gymBroughtBack": "This workout was deleted on another device. We kept it because you changed it here.",
   "@gymBroughtBack": {

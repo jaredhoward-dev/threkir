@@ -4408,7 +4408,7 @@
   "gymSessionFinishedElsewhere": "Vous avez terminé cette séance sur un autre appareil. Les séries que vous enregistrez ici y sont ajoutées.",
   "gymSessionFinishedElsewhereLeaveBody": "Les séries enregistrées ici sont ajoutées à la séance que vous avez terminée sur un autre appareil.",
   "gymSessionLeaveFinished": "Quitter",
-  "gymKeptBoth": "Cette séance a aussi été modifiée sur un autre appareil. Nous avons gardé les séries des deux : vérifiez s'il y a des doublons.",
+  "gymKeptBoth": "Cette séance a aussi été modifiée sur un autre appareil. Nous avons gardé les séries et les notes des deux : vérifiez s'il y a des doublons, et si le titre et la durée sont corrects.",
   "gymBroughtBack": "Cette séance a été supprimée sur un autre appareil. Nous l'avons gardée parce que vous l'avez modifiée ici.",
   "gymSessionLeaveDraft": "Quitter — garder le brouillon",
   "gymSessionKeepGoing": "Continuer la séance",

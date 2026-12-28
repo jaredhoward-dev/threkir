@@ -24,9 +24,15 @@ GymWorkoutCopy copy(
   String? title,
   Map<String, dynamic> metadata = const {},
   int? durationS,
+  String? notes,
 }) =>
     GymWorkoutCopy(
-      row: {'title': title, 'duration_s': durationS, 'metadata': metadata},
+      row: {
+        'title': title,
+        'duration_s': durationS,
+        'notes': notes,
+        'metadata': metadata,
+      },
       sets: sets,
       version: 'v',
     );
@@ -138,6 +144,17 @@ void main() {
         local: [{...bench, 'exercise_name': 'BENCH', 'exercise_id': 'b'}],
         server: [s('Bench', 5, 65)],
         want: ['BENCH 5x65']);
+    sets('a set deleted here while another device moved it stays, and that is said',
+        base: [bench, squat],
+        local: [squat],
+        server: [squat, bench],
+        want: ['Squat 5x100', 'Bench 5x60'],
+        both: true);
+    sets('a set deleted on each side is gone, whatever else was logged',
+        base: [bench, squat],
+        local: [squat],
+        server: [squat, row],
+        want: ['Squat 5x100', 'Row 8x50']);
   });
 
   test('no set either side changed or added is ever missing', () {
@@ -180,6 +197,77 @@ void main() {
       );
       expect(m.copy.row['title'], 'B');
       expect(m.copy.metadata, {'x': 3, 'mine': 2});
+      expect(m.keptBoth, isFalse);
+    });
+
+    void note(
+      String name,
+      String? base,
+      String? local,
+      String? server,
+      String want, {
+      bool both = false,
+    }) =>
+        test('a note $name', () {
+          final m = mergeGymWorkout(
+            base: copy([], notes: base),
+            local: copy([], notes: local),
+            server: copy([], notes: server),
+          );
+          expect(m.copy.row['notes'], want);
+          expect(m.keptBoth, both);
+        });
+    note('written on each side', null, 'Mine', 'Theirs', 'Theirs\n\nMine',
+        both: true);
+    note('rewritten on each side', 'Old', 'Mine', 'Theirs', 'Theirs\n\nMine',
+        both: true);
+    note('cleared here and rewritten there', 'Old', null, 'Theirs', 'Theirs',
+        both: true);
+    note('rewritten here and cleared there', 'Old', 'Mine', null, 'Mine',
+        both: true);
+    note('one of them already in the other', 'Old', 'Mine', 'Theirs\n\nMine',
+        'Theirs\n\nMine',
+        both: true);
+    note('corrected here and added to there', 'Old', 'New', 'Old\n\nTheirs',
+        'New\n\nTheirs');
+    note('added to here and corrected there', 'Old', 'Old\n\nMine', 'New',
+        'New\n\nMine');
+    note('cleared here and added to there', 'Old', null, 'Old\n\nTheirs',
+        'Theirs');
+    note('a word of it is not a paragraph', 'Old', 'Mine', 'Older',
+        'Older\n\nMine',
+        both: true);
+    note('changed alike on each side', 'Old', 'New', 'New', 'New');
+    note('changed there alone', 'Old', 'Old', 'New', 'New');
+
+    test(
+        'a title or a length changed on each side is the one here, and that is '
+        'said', () {
+      GymMerge onto(GymWorkoutCopy local) => mergeGymWorkout(
+            base: copy([bench], title: 'A', durationS: 60),
+            local: local,
+            server: copy([bench], title: 'C', durationS: 80),
+          );
+      final title = onto(copy([bench], title: 'B', durationS: 60));
+      expect(title.copy.row['title'], 'B');
+      expect(title.copy.row['duration_s'], 80);
+      expect(title.keptBoth, isTrue);
+      final length = onto(copy([bench], title: 'A', durationS: 70));
+      expect(length.copy.row['title'], 'C');
+      expect(length.copy.row['duration_s'], 70);
+      expect(length.keptBoth, isTrue);
+      final cleared = onto(copy([bench], durationS: 60));
+      expect(cleared.copy.row['title'], 'C');
+      expect(cleared.keptBoth, isTrue);
+    });
+
+    test('the clock of a session open on both sides is not a change to speak of',
+        () {
+      final m = mergeGymWorkout(
+        base: copy([bench], metadata: draft, durationS: 60),
+        local: copy([bench], metadata: draft, durationS: 90),
+        server: copy([bench], metadata: draft, durationS: 95),
+      );
       expect(m.keptBoth, isFalse);
     });
 
@@ -335,6 +423,55 @@ void main() {
         from: [bench],
         sent: [[bench, row], [bench, squat]],
         held: [bench, row, s('Curl', 1, 1)],
+        want: ['Bench 5x60', 'Row 8x50']);
+
+    void known(
+      String name, {
+      required List<Map<String, dynamic>> from,
+      required List<(String?, List<Map<String, dynamic>>)> sent,
+      required List<Map<String, dynamic>> held,
+      required Set<String> landed,
+      required List<String> want,
+    }) =>
+        test('the account says which save it stored: $name', () {
+          final b = sentGymBase(
+            from: copy(from),
+            sent: [for (final (id, x) in sent) copy(x).sentAs(id)],
+            held: copy(held, title: 'New'),
+            landed: landed,
+          );
+          expect(show(b.base.sets), want);
+          expect(b.unsure, isFalse);
+        });
+    known('the first of two',
+        from: [bench],
+        sent: [('a', [bench, row]), ('b', [bench, squat])],
+        held: [bench, s('Curl', 1, 1)],
+        landed: {'a'},
+        want: ['Bench 5x60', 'Row 8x50']);
+    known('none of them',
+        from: [bench],
+        sent: [('a', [bench, row])],
+        held: [bench, row],
+        landed: {},
+        want: ['Bench 5x60']);
+    known('one that took a set away',
+        from: [bench, bench],
+        sent: [('a', [bench])],
+        held: [bench, bench, row],
+        landed: {'a'},
+        want: ['Bench 5x60']);
+    known('not one that took a set away',
+        from: [bench, bench],
+        sent: [('a', [bench])],
+        held: [bench, row],
+        landed: {},
+        want: ['Bench 5x60', 'Bench 5x60']);
+    known('none, but for one sent without an id',
+        from: [bench],
+        sent: [(null, [bench, row]), ('b', [bench, squat])],
+        held: [bench, row, squat],
+        landed: {},
         want: ['Bench 5x60', 'Row 8x50']);
 
     test('a column a save sent before stored is where the next edit starts',

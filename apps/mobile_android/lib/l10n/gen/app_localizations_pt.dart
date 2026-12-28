@@ -16631,7 +16631,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get gymKeptBoth =>
-      'Este treino também foi alterado noutro dispositivo. Guardámos as séries de ambos; veja se há alguma repetida.';
+      'Este treino também foi alterado noutro dispositivo. Guardámos as séries e as notas de ambos. Veja se há algo repetido e se o título e a duração estão certos.';
 
   @override
   String get gymBroughtBack =>
@@ -46249,7 +46249,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get gymKeptBoth =>
-      'Este treino também foi alterado em outro dispositivo. Mantivemos as séries dos dois; veja se há alguma repetida.';
+      'Este treino também foi alterado em outro dispositivo. Mantivemos as séries e as notas dos dois. Veja se há algo repetido e se o título e a duração estão certos.';
 
   @override
   String get gymBroughtBack =>
