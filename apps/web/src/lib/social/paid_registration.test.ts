@@ -9,6 +9,7 @@ import {
 	occurrenceRefundState,
 	occurrenceRefunds,
 	canRefundNow,
+	refundNowAsks,
 	refundNowCopy,
 	refundNowRefusalKey,
 	buyersOrder,
@@ -236,6 +237,16 @@ test('canRefundNow: a called-off date that owes, or a dropped one somebody paid 
 	}
 });
 
+test('refundNowAsks: a dropped date asks and names everyone the press refunds, a cancelled one goes at once', () => {
+	const row = (cancelled: boolean, ...orders: RefundableOrder[]) => ({
+		instanceStart: AT,
+		cancelled,
+		state: occurrenceRefundState(orders, cancelled)
+	});
+	assert.equal(refundNowAsks(row(true, order('paid'), dropped(order('paid')))), null);
+	assert.equal(refundNowAsks(row(false, dropped(order('paid')), dropped(order('paid', true)), dropped(order('refunded')))), 2);
+});
+
 test('Refund now speaks of refunds and never of cancelling, in every language', () => {
 	const done = { outcome: 'complete' as const, initiated: 2, already_refunded: 1, released: 0, failed: 0, failed_order_ids: [] };
 	assert.deepEqual(refundNowCopy(done), { key: 'clubEvent.refundNowStarted', n: 3, ok: true });
@@ -246,9 +257,9 @@ test('Refund now speaks of refunds and never of cancelling, in every language', 
 	});
 	assert.equal(refundNowCopy({ ...done, initiated: 0, already_refunded: 0, released: 1 }), null);
 
-	assert.equal(refundNowRefusalKey('date_still_on'), null, 'the page reads itself again and says nothing');
-	const refusals = ['stripe_not_configured', 'not_event_organiser', 'refund_failed', ''].map(refundNowRefusalKey);
+	const refusals = ['date_still_on', 'stripe_not_configured', 'not_event_organiser', 'refund_failed', ''].map(refundNowRefusalKey);
 	assert.deepEqual(refusals, [
+		'clubEvent.refundNowDateBackOn',
 		'clubEvent.refundNowNotConfigured',
 		'clubEvent.refundNowNotOrganiser',
 		'clubEvent.refundNowFailed',
@@ -258,7 +269,7 @@ test('Refund now speaks of refunds and never of cancelling, in every language', 
 	for (const locale of ['en', 'de', 'es', 'fr', 'ja', 'pt-BR', 'pt-PT']) {
 		const source = readFileSync(new URL(`../i18n/locales/${locale}.ts`, import.meta.url), 'utf8');
 		const lines = source.split('\n').filter((l) => l.includes('"clubEvent.refundNow'));
-		assert.equal(lines.length, 5, locale);
+		assert.equal(lines.length, 8, locale);
 		for (const line of lines) assert.doesNotMatch(line, cancelling, locale);
 	}
 });

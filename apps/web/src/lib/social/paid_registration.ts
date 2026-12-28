@@ -232,17 +232,22 @@ export function refundNowCopy(refunds: OccurrenceRefundSummary): {
 	return n > 0 ? { key: 'clubEvent.refundNowStarted', n, ok: true } : null;
 }
 
+/// How many people the question before Refund now names, or null when it asks
+/// nothing. A cancelled date was confirmed when it was cancelled. A dropped one was
+/// not, and its host may have agreed another date with the people who paid.
+export function refundNowAsks(row: OccurrenceRefunds): number | null {
+	return row.cancelled ? null : row.state.dropped + row.state.owed;
+}
+
 /// The sentence for a Refund now that threw, by the function's machine code.
-/// Null for a date that is back on: nothing was refunded and nothing is wrong, so
-/// the page reads itself again.
 export function refundNowRefusalKey(
 	code: string
 ):
 	| 'clubEvent.refundNowNotConfigured'
 	| 'clubEvent.refundNowNotOrganiser'
-	| 'clubEvent.refundNowFailed'
-	| null {
-	if (code === 'date_still_on') return null;
+	| 'clubEvent.refundNowDateBackOn'
+	| 'clubEvent.refundNowFailed' {
+	if (code === 'date_still_on') return 'clubEvent.refundNowDateBackOn';
 	if (code === 'stripe_not_configured') return 'clubEvent.refundNowNotConfigured';
 	if (code === 'not_event_organiser') return 'clubEvent.refundNowNotOrganiser';
 	return 'clubEvent.refundNowFailed';

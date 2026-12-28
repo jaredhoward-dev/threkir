@@ -246,6 +246,9 @@ test.describe('host cancels a paid occurrence (M8)', () => {
 		if (error) throw new Error(`putting the date back failed: ${error.message}`);
 
 		await page.locator(`[data-refunds="${startsAt}"]`).getByTestId('occurrence-refunds-retry').click();
+		await expect(page.getByText('This date is back on, so nothing was refunded.')).toBeVisible({
+			timeout: 10_000
+		});
 		await expect(retry).toHaveCount(1, { timeout: 10_000 });
 		expect(answers).toEqual([{ scope: 'refund', status: 409 }]);
 		const paid = await readRows(
@@ -299,7 +302,7 @@ test.describe('host cancels a paid occurrence (M8)', () => {
 		await expect(panel.getByTestId('occurrence-refunds-retry')).toHaveCount(0);
 	});
 
-	test('a date the series no longer has shows who paid for it, and Refund now does not call it off', async ({ page }) => {
+	test('a date the series no longer has shows who paid for it, and Refund now asks first and does not call it off', async ({ page }) => {
 		const title = `e2e-dropped ${Date.now()}`;
 		const [first, second] = [weeksOut(1), weeksOut(2)];
 		const id = await pricedClass(title, first);
@@ -314,9 +317,26 @@ test.describe('host cancels a paid occurrence (M8)', () => {
 		await expect(panel).toContainText('1 registrant paid for this date, which is no longer on the schedule');
 		await expect(panel.getByTestId('occurrence-refunds-retry')).toHaveCount(1);
 
-		await page.locator(`[data-refunds="${second}"]`).getByTestId('occurrence-refunds-retry').click();
+		const sent: unknown[] = [];
+		page.on('request', (r) => {
+			if (r.method() === 'POST' && r.url().includes('/functions/v1/events-cancel')) {
+				sent.push(r.postDataJSON()?.scope);
+			}
+		});
+		const retry = page.locator(`[data-refunds="${second}"]`).getByTestId('occurrence-refunds-retry');
+		const dialog = page.getByRole('dialog');
+		await retry.click();
+		await expect(dialog).toContainText(/Refund 1 person who paid for .+\?/);
+		await expect(dialog).toContainText("This can't be undone.");
+		await dialog.getByRole('button', { name: 'Cancel' }).click();
+		await expect(dialog).toHaveCount(0);
+
+		await retry.click();
+		await dialog.getByRole('button', { name: 'Refund now' }).click();
 		// Refused for want of Stripe and not as a date that is still on.
 		await expect(page.getByText(/so no refund was started/i)).toBeVisible({ timeout: 10_000 });
+		// One request over both rounds: backing out sent none.
+		expect(sent).toEqual(['refund']);
 		await expect(panel).toContainText('1 registrant paid for this date');
 		const off = await readRows(
 			'event_exceptions by event_id',
