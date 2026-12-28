@@ -30,12 +30,13 @@ import {
 	heartRateReadings,
 	mayLackHeartRate,
 	mayLackReadings,
+	storedReadings,
 	type FileHeartRate,
 	type HeartRateReading,
 } from '../core/run_heart_rate';
 import type { JsonObject, TrackPoint } from '../types';
 import { METADATA_KEYS } from '../core/schema';
-import { recordMapNotStored } from './import_maps';
+import { countFilledMap, recordMapNotStored } from './import_maps';
 import { isDuplicateKeyError, thrownMessage } from '../core/supabase_error';
 import { parseStravaMediaPaths, STRAVA_PHOTO_MIME } from './strava_media';
 import { isStoredCopy } from './garmin_dedupe';
@@ -58,7 +59,9 @@ import { stravaArchiveRoot } from './strava_archive_layout';
 import {
 	newImportFailureLog,
 	recordImportFailure,
+	withdrawImportFailure,
 	type ImportFailureLog,
+	type RecordedImportFailure,
 } from './import_failures';
 import { ImportRefusedError } from './import_refusal';
 import { ownDownloadFormat } from './own_download';
@@ -99,6 +102,8 @@ export interface StravaZipProgress {
 	tooLargeMaps: ImportFailureLog;
 	/// Runs that were already here without a map, and have one now.
 	filledMaps: number;
+	/// Those of `filledMaps` that people other than the runner can see.
+	shownMaps: number;
 	filledPhotos: number;
 	/// Runs that were already here without heart rate, or part of it, or
 	/// without a shoe, and were given the archive's.
@@ -127,6 +132,8 @@ export interface ExistingRun {
 	hasAverageHeartRate?: boolean;
 	hasHeartRateSeries?: boolean;
 	hasGear?: boolean;
+	/// Whether it has readings, when this import added it (`HeldHeartRate`).
+	hasReadings?: boolean;
 	pendingPhotos: string[];
 }
 
@@ -170,11 +177,12 @@ export interface StravaArchiveStore {
 	): Promise<
 		{ id: string; trackUploaded: boolean; trackError?: unknown; heartRateDropped: boolean } | AlreadyHere | null
 	>;
-	/// False when the run has a map by now, or is gone.
+	/// False when the run has a map by now, or is gone. 'shown' when it was
+	/// given the map and people other than the runner can see the run.
 	attachTrack(
 		runId: string,
 		input: { track: TrackPoint[]; embedded_bests: Partial<Record<EmbeddedBestColumn, number>> },
-	): Promise<boolean>;
+	): Promise<boolean | 'shown'>;
 	/// True when the run was given heart rate it did not have.
 	giveHeartRate(runId: string, file: FileHeartRate): Promise<boolean>;
 	/// True when the run had no gear and now has this shoe.
@@ -206,6 +214,7 @@ export function newStravaZipProgress(currentName: string | null = null): StravaZ
 		unreadableMaps: newImportFailureLog(),
 		tooLargeMaps: newImportFailureLog(),
 		filledMaps: 0,
+		shownMaps: 0,
 		filledPhotos: 0,
 		filledHeartRate: 0,
 		filledShoes: 0,
@@ -224,6 +233,9 @@ interface Archive {
 	zip: ZipArchive;
 	/// The folder the export sits in; every path the csv names is below it.
 	root: string;
+	/// The runs this import has reported as without a map, by id. Another row's
+	/// file for the same run may still give it one.
+	mapless: Map<string, RecordedImportFailure>;
 }
 
 /// Import every run-type activity of a Strava export. The zip is read a
@@ -250,7 +262,7 @@ export async function importStravaZip(
 
 	const { layout, missing } = readStravaExportHeader(rows[0], dataRows);
 	if (layout === null) throw new ImportRefusedError('strava_zip_missing_columns', { columns: missing });
-	const archive: Archive = { zip, root };
+	const archive: Archive = { zip, root, mapless: new Map() };
 
 	const byId = new Map<string, ExistingRun>();
 	const byStravaId = new Map<string, ExistingRun>();
@@ -312,17 +324,15 @@ export async function importStravaZip(
 				progress.skipped++;
 			} else if (uploads.length > 0) {
 				const run = closestRun({ started_at: startedAt, distance_m: distanceM }, uploads)!.run;
-				if (run !== null) {
-					// The photos it is owed are those of its own row.
-					fromOtherUploads.push(() =>
-						fillGaps(store, archive, row, activityType, { ...run, pendingPhotos: [] }, shoes, progress),
-					);
-				}
+				// The photos it is owed are those of its own row.
+				fromOtherUploads.push(() =>
+					fillGaps(store, archive, row, activityType, { ...run, pendingPhotos: [] }, shoes, progress),
+				);
 				progress.skipped++;
 			} else {
-				const durationS = await importOne(store, archive, row, activityType, startedAt, byId, shoes, progress);
-				if (durationS !== null && (row.distanceM ?? 0) > 0) {
-					fromStrava.push(heldUpload({ ...effort, durationS }, null));
+				const added = await importOne(store, archive, row, activityType, startedAt, byId, shoes, progress);
+				if (added !== null && (row.distanceM ?? 0) > 0) {
+					fromStrava.push(heldUpload({ ...effort, durationS: added.duration_s ?? 0 }, added));
 				}
 			}
 			if (progress.firstStart === null || startedAt < progress.firstStart) progress.firstStart = startedAt;
@@ -357,10 +367,10 @@ function effortOf(row: StravaExportRow, startedAt: string): StravaEffort {
 }
 
 /// A Strava run an upload is compared with, and the run as the account had it
-/// when the import began, or null for one this import added.
-type HeldUpload = StravaEffort & { started_at: string; distance_m: number; run: ExistingRun | null };
+/// when the import began or as this import added it.
+type HeldUpload = StravaEffort & { started_at: string; distance_m: number; run: ExistingRun };
 
-function heldUpload(effort: StravaEffort, run: ExistingRun | null): HeldUpload {
+function heldUpload(effort: StravaEffort, run: ExistingRun): HeldUpload {
 	return { ...effort, started_at: new Date(effort.startedAtMs).toISOString(), distance_m: effort.distanceM, run };
 }
 
@@ -440,6 +450,7 @@ async function readTrack({ zip, root }: Archive, { filename }: StravaExportRow):
 	};
 }
 
+/// The run it added, or null when it added none.
 async function importOne(
 	store: StravaArchiveStore,
 	archive: Archive,
@@ -449,7 +460,7 @@ async function importOne(
 	byId: ReadonlyMap<string, ExistingRun>,
 	shoes: readonly ShoeLike[],
 	progress: StravaZipProgress,
-): Promise<number | null> {
+): Promise<ExistingRun | null> {
 	const { track, deviceDistance, fileDistanceM, hrSeries, indoor, unreadable, exportedRunId } =
 		await readTrack(archive, row);
 	// Strava's own figure for the activity, as the mobile importer and the
@@ -545,21 +556,35 @@ async function importOne(
 	progress.droppedPhotos += photos.dropped;
 	if (saved.heartRateDropped) progress.droppedHeartRate++;
 	if (unreadable !== null) {
-		recordImportFailure(progress.unreadableMaps, entry, unreadable);
+		archive.mapless.set(saved.id, recordImportFailure(progress.unreadableMaps, entry, unreadable));
 	} else if (track && !saved.trackUploaded) {
-		recordMapNotStored(progress, entry, saved.trackError);
+		archive.mapless.set(saved.id, recordMapNotStored(progress, entry, saved.trackError));
 	}
 
 	const shoe = matchStravaShoe(row.gear, shoes);
+	let hasGear = false;
 	if (shoe !== null) {
 		try {
 			await store.setShoe(saved.id, shoe);
+			hasGear = true;
 		} catch (e) {
 			console.warn('strava import: the shoe was not set', e);
 		}
 	}
 	await uploadPhotos(store, archive, saved.id, photos.kept, entry, progress);
-	return durationS;
+	return {
+		id: saved.id,
+		source: 'strava',
+		started_at: startedAt,
+		distance_m: Math.max(0, Math.round(runDistanceM)),
+		duration_s: durationS,
+		stravaId: row.id,
+		hasTrack: saved.trackUploaded,
+		hasAverageHeartRate: row.averageHeartRate !== null && !saved.heartRateDropped,
+		hasReadings: storedReadings(track, saved),
+		hasGear,
+		pendingPhotos: [],
+	};
 }
 
 /// A run already here, given what an earlier import, a rate-limited sync or a
@@ -576,6 +601,11 @@ async function fillGaps(
 ): Promise<void> {
 	const entry = { name: row.name || row.id, startedAt: row.startedAt };
 	let readings: HeartRateReading[] = [];
+	const withdrawReport = () => {
+		const reported = archive.mapless.get(existing.id);
+		if (reported) withdrawImportFailure(reported);
+		archive.mapless.delete(existing.id);
+	};
 	if (!existing.hasTrack) {
 		try {
 			if (/\.fit(\.gz)?$/i.test(row.filename)) await loadFitParser();
@@ -585,19 +615,23 @@ async function fillGaps(
 			}));
 			readings = heartRateReadings(track, hrSeries);
 			if (unreadable !== null) {
-				recordImportFailure(progress.unreadableMaps, entry, unreadable);
+				if (!archive.mapless.has(existing.id)) {
+					archive.mapless.set(existing.id, recordImportFailure(progress.unreadableMaps, entry, unreadable));
+				}
 			} else if (track) {
 				const attached = await store.attachTrack(existing.id, {
 					track,
 					embedded_bests: computeEmbeddedBests(track, activityType, deviceDistance),
 				});
 				if (attached) {
-					progress.filledMaps++;
+					countFilledMap(progress, attached);
+					withdrawReport();
 					if (track.some((p) => p.bpm != null)) readings = [];
 				}
 			}
 		} catch (err) {
-			recordMapNotStored(progress, entry, err);
+			withdrawReport();
+			archive.mapless.set(existing.id, recordMapNotStored(progress, entry, err));
 		}
 	}
 	await fillHeartRate(store, archive, row, existing, readings, progress);
@@ -634,6 +668,7 @@ async function fillHeartRate(
 		hasSeries: existing.hasHeartRateSeries,
 		hasTrack: existing.hasTrack,
 		sameSource: existing.source === 'strava',
+		hasReadings: existing.hasReadings,
 	};
 	let series = readings;
 	try {

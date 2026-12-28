@@ -596,6 +596,17 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String importResultShownMaps(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Other people can see $count runs that now have a map, so they can see the maps too',
+      one: 'Other people can see $count run that now has a map, so they can see the map too',
+    );
+    return '$_temp0. Your privacy zones are applied. You can change who sees a run on its page.';
+  }
+
+  @override
   String importResultMissingMaps(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

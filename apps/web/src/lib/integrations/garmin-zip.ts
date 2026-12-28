@@ -23,7 +23,7 @@ import { openZip } from '../core/zip_archive';
 import { parseActivityFile, tracklessActivityKind, type TcxIndoorSummary } from './import';
 import { attachRunTrack, fillRunHeartRate, saveRun, type SavedRun } from '../core/data';
 import { closestRun } from '../core/imported_run_save';
-import { heartRateReadings, mayLackHeartRate, type FileHeartRate, type HeldHeartRate } from '../core/run_heart_rate';
+import { heartRateReadings, mayLackHeartRate, storedReadings, type FileHeartRate, type HeldHeartRate } from '../core/run_heart_rate';
 import type { JsonObject, TrackPoint } from '../types';
 import { supabase } from '../core/supabase';
 import { TABLES, METADATA_KEYS } from '../core/schema';
@@ -51,7 +51,7 @@ import {
 	recordImportFailure,
 	type ImportFailureLog,
 } from './import_failures';
-import { newMapReport, recordMapNotStored, type MapReport } from './import_maps';
+import { countFilledMap, newMapReport, recordMapNotStored, type MapReport } from './import_maps';
 import { ImportRefusedError } from './import_refusal';
 import { ownDownloadFormat } from './own_download';
 import { knownRun } from './exported_run_id';
@@ -85,8 +85,8 @@ export interface GarminZipProgress extends MapReport {
 	missingHeartRate?: number;
 }
 
-/// A run the account had when the import began, or, with no id, one this import
-/// added since, which came with what its file has.
+/// A run the account had when the import began, or one this import added since.
+/// With no id it is one the runner deleted, which nothing is given to.
 interface HeldRun extends HeldHeartRate {
 	id: string | null;
 	garminId: string | null;
@@ -141,7 +141,8 @@ async function attachMap(
 ): Promise<void> {
 	if (track.length < 2) return;
 	try {
-		if (await attachRunTrack(id, { track, embedded_bests: bests() })) maps.filledMaps++;
+		const attached = await attachRunTrack(id, { track, embedded_bests: bests() });
+		if (attached) countFilledMap(maps, attached);
 	} catch (err) {
 		recordMapNotStored(maps, entry, err);
 	}
@@ -191,24 +192,31 @@ async function fillHeld(
 	if (mayLackHeartRate(held, file.heartRate)) await giveHeartRate(held.id, file.heartRate, collector);
 }
 
-/// Keep a run just added among those a later file of the bundle is compared with.
+/// Keep a run just added among those a later file of the bundle is compared
+/// with, and may give what this one's file lacked. A map that did not upload
+/// has been reported, so another file does not try it again.
 function noteAdded(
 	run: { garminId?: string | null; startedAt: string; distanceM: number; durationS: number },
+	file: { saved: SavedRun | null; track: TrackPoint[]; avgBpm: number | null },
 	existingIdentities: ImportedEffort[],
-	{ held }: ImportCollector,
+	{ held, mapsTried }: ImportCollector,
 ): void {
+	const { saved, track } = file;
 	const startedAtMs = Date.parse(run.startedAt);
 	if (!Number.isFinite(startedAtMs)) return;
 	existingIdentities.push({ startedAtMs, distanceM: run.distanceM, durationS: run.durationS });
 	held.push({
-		id: null,
+		id: saved?.id ?? null,
 		garminId: run.garminId ?? null,
 		started_at: run.startedAt,
 		distance_m: run.distanceM,
 		duration_s: run.durationS,
-		hasTrack: true,
+		hasTrack: saved?.trackUploaded ?? false,
+		hasAverage: file.avgBpm !== null && saved?.heartRateDropped === false,
+		hasReadings: saved ? storedReadings(track, saved) : undefined,
 		sameSource: true,
 	});
+	if (saved && !saved.trackUploaded && track.length >= 2) mapsTried.add(saved.id);
 }
 
 async function giveHeartRate(id: string, file: FileHeartRate, collector: ImportCollector): Promise<void> {
@@ -379,6 +387,7 @@ export async function importGarminBundle(
 		progress.filledHeartRate = collector.filledHeartRate;
 		progress.missingHeartRate = collector.missingHeartRate;
 		progress.filledMaps = collector.maps.filledMaps;
+		progress.shownMaps = collector.maps.shownMaps;
 		progress.currentName = null;
 		onProgress?.(progress);
 		return progress;
@@ -483,6 +492,7 @@ export async function importGarminBundle(
 	progress.filledHeartRate = collector.filledHeartRate;
 	progress.missingHeartRate = collector.missingHeartRate;
 	progress.filledMaps = collector.maps.filledMaps;
+	progress.shownMaps = collector.maps.shownMaps;
 	progress.currentName = null;
 	onProgress?.(progress);
 	return progress;
@@ -613,6 +623,7 @@ async function importFitFile(
 	seenComposite.add(composite);
 	noteAdded(
 		{ garminId: parsed.garmin_file_id, startedAt: parsed.startedAt, distanceM: parsed.distance_m, durationS: parsed.duration_s },
+		{ saved, track: parsed.track, avgBpm: heartRate.avgBpm },
 		existingIdentities,
 		collector,
 	);
@@ -724,7 +735,7 @@ async function importRouteFile(
 	noteMap(saved, waypoints, entry, collector);
 
 	seenComposite.add(composite);
-	noteAdded({ startedAt, distanceM, durationS }, existingIdentities, collector);
+	noteAdded({ startedAt, distanceM, durationS }, { saved, track: waypoints, avgBpm: null }, existingIdentities, collector);
 	return saved ? 'imported' : 'trashed';
 }
 
@@ -790,6 +801,6 @@ async function importIndoorTcx(
 	}
 	if (saved?.heartRateDropped) collector.heartRateDropped++;
 	seenComposite.add(compositeKey(startedAt, summary.distanceM));
-	noteAdded({ startedAt, distanceM, durationS: summary.durationS }, existingIdentities, collector);
+	noteAdded({ startedAt, distanceM, durationS: summary.durationS }, { saved, track: [], avgBpm: null }, existingIdentities, collector);
 	return saved ? 'imported' : 'trashed';
 }

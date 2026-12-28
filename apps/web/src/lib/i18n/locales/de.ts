@@ -2652,6 +2652,7 @@ export const messages = {
 	"settingsIntegrations.stravaResultMissingPhotos": "{count, plural, one {Bei # Lauf fehlen Fotos. Wähle dieselbe Datei noch einmal aus, um sie hinzuzufügen.} other {Bei # Läufen fehlen Fotos. Wähle dieselbe Datei noch einmal aus, um sie hinzuzufügen.}}",
 	"settingsIntegrations.stravaResultMissingHeartRate": "{count, plural, one {Bei # Lauf konnte die Herzfrequenz nicht ergänzt werden. Wähle dieselbe Datei noch einmal aus, um es erneut zu versuchen.} other {Bei # Läufen konnte die Herzfrequenz nicht ergänzt werden. Wähle dieselbe Datei noch einmal aus, um es erneut zu versuchen.}}",
 	"settingsIntegrations.stravaResultFilledMaps": "{count, plural, one {Fehlende Karte bei # Lauf ergänzt} other {Fehlende Karten bei # Läufen ergänzt}}",
+	"settingsIntegrations.importShownMaps": "{count, plural, one {Andere können # Lauf sehen, der jetzt eine Karte hat, und damit auch die Karte} other {Andere können # Läufe sehen, die jetzt eine Karte haben, und damit auch die Karten}}. Deine Datenschutzzonen werden angewendet. Wer einen Lauf sieht, kannst du auf seiner Seite ändern.",
 	"settingsIntegrations.stravaResultFilledPhotos": "{count, plural, one {# fehlendes Foto ergänzt} other {# fehlende Fotos ergänzt}}",
 	"settingsIntegrations.stravaResultFilledHeartRate": "{count, plural, one {Fehlende Herzfrequenz bei # Lauf ergänzt} other {Fehlende Herzfrequenz bei # Läufen ergänzt}}",
 	"settingsIntegrations.stravaResultFilledShoes": "{count, plural, one {Fehlenden Schuh bei # Lauf ergänzt} other {Fehlende Schuhe bei # Läufen ergänzt}}",

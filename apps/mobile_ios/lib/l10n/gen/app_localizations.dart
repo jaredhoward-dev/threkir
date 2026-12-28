@@ -725,6 +725,12 @@ abstract class AppLocalizations {
   /// **'{count, plural, one{Map added to 1 run that was missing it} other{Maps added to {count} runs that were missing them}}'**
   String importResultFilledMaps(int count);
 
+  /// Of the runs a Strava archive import gave a map to, those that people other than the runner can see, public or shared with followers. Shown under importResultFilledMaps
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{Other people can see {count} run that now has a map, so they can see the map too} other{Other people can see {count} runs that now have a map, so they can see the maps too}}. Your privacy zones are applied. You can change who sees a run on its page.'**
+  String importResultShownMaps(int count);
+
   /// Runs already here without a map whose map is in the Strava archive but could not be saved this time; importing the same file again retries them
   ///
   /// In en, this message translates to:

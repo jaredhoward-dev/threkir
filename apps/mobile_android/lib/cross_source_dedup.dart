@@ -194,6 +194,14 @@ bool _overlap(DateTime startA, Duration durationA, DateTime startB,
   return secondStart.isBefore(firstStart.add(firstDuration));
 }
 
+/// Whether [candidate] is [held] uploaded to the same provider a second time:
+/// the same effort, under way at the same moment. Web's `isOtherUpload`.
+bool isOtherUpload(TimedEffort candidate, TimedEffort held) =>
+    _overlap(candidate.startedAt, candidate.duration, held.startedAt,
+        held.duration) &&
+    isSameEffort(candidate.startedAt, candidate.distanceMetres, held.startedAt,
+        held.distanceMetres);
+
 /// The starts, distances and durations already here, for an archive of
 /// thousands of rows: [contains] looks only at the runs that start near the candidate.
 ///
@@ -242,11 +250,7 @@ class KnownEfforts {
         if (isStoredCopy(candidate, r)) return true;
       }
       for (final r in _sameSourceByWindow[w] ?? const <TimedEffort>[]) {
-        if (_overlap(startedAt, duration, r.startedAt, r.duration) &&
-            isSameEffort(
-                startedAt, distanceMetres, r.startedAt, r.distanceMetres)) {
-          return true;
-        }
+        if (isOtherUpload(candidate, r)) return true;
       }
     }
     return false;

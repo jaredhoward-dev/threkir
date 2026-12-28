@@ -29,7 +29,7 @@ import { saveImportedRow, type AlreadyHere, type NearRunRule } from './imported_
 import { saveRunEdit, type RunEditFields, type RunEditOutcome } from './run_edit_cas';
 import { markListsStale } from './list_freshness';
 import { stripHeartRate } from './heart_rate_consent';
-import { attachTrackWhereNone, sendTrack } from './run_track_attach';
+import { attachTrackWhereNone, sendTrack, storedTrackIsGone } from './run_track_attach';
 import { fillHeartRateWhereNone, type FileHeartRate } from './run_heart_rate';
 import type { EmbeddedBestColumn } from '../integrations/garmin-fit';
 import {
@@ -1163,10 +1163,12 @@ export async function fetchRunsOnRoute(
 async function fetchTrack(path: string) {
 	const { data, error } = await supabase.storage.from(BUCKETS.runs).download(path);
 	if (error || !data) throw error ? dbError(error) : new Error('No data');
-	const buf = await data.arrayBuffer();
-	const decompressed = await decompressGzip(buf);
-	const json = new TextDecoder().decode(decompressed);
-	return JSON.parse(json);
+	return readTrackFile(data);
+}
+
+async function readTrackFile(file: Blob) {
+	const decompressed = await decompressGzip(await file.arrayBuffer());
+	return JSON.parse(new TextDecoder().decode(decompressed));
 }
 
 /// Public wrapper for list-page thumbnail fetches. Same pipeline as
@@ -2190,7 +2192,8 @@ async function uploadRunTrack(
 /// Give a run that was saved without its map the track an import found for it
 /// later, and the bests read from it where it has none. Heart rate is kept only
 /// with consent, as in `saveRun`. False when the
-/// run has a map by now or is gone. Throws when the track did not land, so the
+/// run has a map by now or is gone, and 'shown' when it was given the map and
+/// people other than the runner can see the run. Throws when the track did not land, so the
 /// importer reports it and tries again next time.
 export async function attachRunTrack(
 	runId: string,
@@ -2198,7 +2201,7 @@ export async function attachRunTrack(
 		track: Array<{ lat: number; lng: number; ele?: number; ts?: string; bpm?: number }>;
 		embedded_bests?: Partial<Record<EmbeddedBestColumn, number>>;
 	},
-): Promise<boolean> {
+): Promise<boolean | 'shown'> {
 	const userId = auth.user?.id;
 	if (!userId) throw new Error('Not authenticated');
 	const { track } = (await fetchHealthDataConsented()) ? input : stripHeartRate({ track: input.track });
@@ -2208,7 +2211,8 @@ export async function attachRunTrack(
 	const gzipped = await gzipBytes(new TextEncoder().encode(JSON.stringify(track)));
 	const bucket = supabase.storage.from(BUCKETS.runs);
 	const bests = { ...input.embedded_bests };
-	return attachTrackWhereNone({
+	let shown = false;
+	const attached = await attachTrackWhereNone({
 		row: async () => {
 			const { data, error } = await supabase
 				.from(TABLES.runs)
@@ -2247,14 +2251,16 @@ export async function attachRunTrack(
 				.eq('id', runId)
 				.eq('user_id', userId)
 				.is('track_url', null)
-				.select('id');
+				.select('is_public, followers_only');
 			if (error) throw dbError(error);
+			shown = data.some((r) => r.is_public === true || r.followers_only);
 			return data.length > 0;
 		},
 		remove: async () => {
 			await bucket.remove([path]);
 		},
 	});
+	return attached && shown ? 'shown' : attached;
 }
 
 /// Give a run already on the account the heart rate of a file matched to it,
@@ -2290,7 +2296,22 @@ export async function fillRunHeartRate(runId: string, file: FileHeartRate): Prom
 			trackHasHeartRate: async () => {
 				const url = (await read())?.track_url;
 				if (!url) return false;
-				const track: unknown = await fetchTrack(url);
+				const { data: stored, error } = await bucket.download(url);
+				if (error || !stored) {
+					const mapName = `${runId}.json.gz`;
+					const gone = await storedTrackIsGone(error, {
+						own: url === `${userId}/${mapName}`,
+						listed: async () => {
+							const { data, error } = await bucket.list(userId, { search: mapName, limit: 1 });
+							if (error) throw new Error(error.message);
+							return data.some((f) => f.name === mapName);
+						},
+						named: async () => (await read())?.track_url === url,
+					});
+					if (gone) return false;
+					throw error ? dbError(error) : new Error('No data');
+				}
+				const track: unknown = await readTrackFile(stored);
 				if (!Array.isArray(track)) throw new Error('track is not a list');
 				return track.some((p) => p?.bpm != null);
 			},

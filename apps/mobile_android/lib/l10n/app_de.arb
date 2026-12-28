@@ -122,6 +122,7 @@
   "importResultPhotos": "{count, plural, one{1 Foto wurde nicht importiert} other{{count} Fotos wurden nicht importiert}}",
   "importResultToUpload": "{count, plural, one{1 Lauf ist auf diesem Handy und muss noch hochgeladen werden. Das passiert von selbst, sobald du angemeldet und online bist.} other{{count} Läufe sind auf diesem Handy und müssen noch hochgeladen werden. Das passiert von selbst, sobald du angemeldet und online bist.}}",
   "importResultFilledMaps": "{count, plural, one{Fehlende Karte bei 1 Lauf ergänzt} other{Fehlende Karten bei {count} Läufen ergänzt}}",
+  "importResultShownMaps": "{count, plural, one{Andere können {count} Lauf sehen, der jetzt eine Karte hat, und damit auch die Karte} other{Andere können {count} Läufe sehen, die jetzt eine Karte haben, und damit auch die Karten}}. Deine Datenschutzzonen werden angewendet. Wer einen Lauf sieht, kannst du auf seiner Seite ändern.",
   "importResultMissingMaps": "{count, plural, one{1 Lauf ist ohne Karte da. Wähle dieselbe Datei noch einmal aus, um sie hinzuzufügen.} other{{count} Läufe sind ohne Karte da. Wähle dieselbe Datei noch einmal aus, um die Karten hinzuzufügen.}}",
   "importResultFilledPhotos": "{count, plural, one{1 fehlendes Foto ergänzt} other{{count} fehlende Fotos ergänzt}}",
   "importResultMissingPhotos": "{count, plural, one{Bei 1 Lauf fehlen Fotos. Wähle dieselbe Datei noch einmal aus, um sie hinzuzufügen.} other{Bei {count} Läufen fehlen Fotos. Wähle dieselbe Datei noch einmal aus, um sie hinzuzufügen.}}",

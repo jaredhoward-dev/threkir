@@ -608,6 +608,17 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String importResultShownMaps(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Outras pessoas podem ver $count corridas que agora têm mapa, por isso também veem os mapas',
+      one: 'Outras pessoas podem ver $count corrida que agora tem mapa, por isso também veem o mapa',
+    );
+    return '$_temp0. As suas zonas de privacidade são aplicadas. Pode alterar quem vê uma corrida na página dela.';
+  }
+
+  @override
   String importResultMissingMaps(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -30212,6 +30223,17 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       one: 'Mapa adicionado a $count corrida que estava sem ele',
     );
     return '$_temp0';
+  }
+
+  @override
+  String importResultShownMaps(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Outras pessoas podem ver $count corridas que agora têm mapa, então também veem os mapas',
+      one: 'Outras pessoas podem ver $count corrida que agora tem mapa, então também veem o mapa',
+    );
+    return '$_temp0. Suas zonas de privacidade são aplicadas. Você pode mudar quem vê uma corrida na página dela.';
   }
 
   @override

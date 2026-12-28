@@ -130,6 +130,7 @@ class _StravaImportStatusState extends State<StravaImportStatus> {
       if (p.alreadyHere > 0) l10n.importResultAlreadyHere(p.alreadyHere),
       if (inTrash > 0) l10n.recentlyDeletedRunsNotAdded(inTrash),
       if (p.filledMaps > 0) l10n.importResultFilledMaps(p.filledMaps),
+      if (p.shownMaps > 0) l10n.importResultShownMaps(p.shownMaps),
       if (p.filledPhotos > 0) l10n.importResultFilledPhotos(p.filledPhotos),
       if (p.leftOutTotal > 0) l10n.importResultLeftOut(_kinds(l10n, p.leftOut)),
       if (photos > 0) l10n.importResultPhotos(photos),

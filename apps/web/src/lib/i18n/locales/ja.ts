@@ -2647,6 +2647,7 @@ export const messages = {
 	"settingsIntegrations.stravaResultMissingPhotos": "{count, plural, other {#件のランに写真が足りません。追加するには、同じファイルをもう一度選んでください。}}",
 	"settingsIntegrations.stravaResultMissingHeartRate": "{count, plural, other {#件のランに心拍数を追加できませんでした。もう一度試すには、同じファイルを選び直してください。}}",
 	"settingsIntegrations.stravaResultFilledMaps": "{count, plural, other {地図がなかった#件のランに地図を追加}}",
+	"settingsIntegrations.importShownMaps": "{count, plural, other {地図が付いた#件のランはほかの人も見られるため、その地図も見られます}}。プライバシーゾーンは適用されています。公開範囲は各ランのページで変更できます。",
 	"settingsIntegrations.stravaResultFilledPhotos": "{count, plural, other {足りなかった写真を#枚追加}}",
 	"settingsIntegrations.stravaResultFilledHeartRate": "{count, plural, other {心拍数がなかった#件のランに心拍数を追加}}",
 	"settingsIntegrations.stravaResultFilledShoes": "{count, plural, other {シューズがなかった#件のランにシューズを追加}}",

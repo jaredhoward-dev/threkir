@@ -33,6 +33,7 @@ class StravaImportProgress {
     this.leftOut = const {},
     this.photos = 0,
     this.filledMaps = 0,
+    this.shownMaps = 0,
     this.filledPhotos = 0,
     this.missingPhotos = 0,
     this.heartRateDropped = 0,
@@ -58,6 +59,9 @@ class StravaImportProgress {
 
   /// Runs that were already here without a map, and have one now.
   final int filledMaps;
+
+  /// Those of [filledMaps] that people other than the runner can see.
+  final int shownMaps;
 
   /// Photos added to runs that were already here and still owed them.
   final int filledPhotos;
@@ -97,6 +101,7 @@ class StravaImportProgress {
         leftOut: leftOut,
         photos: photos,
         filledMaps: filledMaps,
+        shownMaps: shownMaps,
         filledPhotos: filledPhotos,
         missingPhotos: missingPhotos,
         heartRateDropped: heartRateDropped,
@@ -116,6 +121,7 @@ class StravaImportProgress {
         leftOut: leftOut,
         photos: photos + lost,
         filledMaps: filledMaps,
+        shownMaps: shownMaps,
         filledPhotos: filledPhotos + filled,
         missingPhotos: missingPhotos + missing,
         heartRateDropped: heartRateDropped,
@@ -127,7 +133,8 @@ class StravaImportProgress {
   StravaImportProgress after(StravaArchiveBatch batch,
       {required Set<String> saved,
       required int heartRateDropped,
-      required int filledMaps}) {
+      required int filledMaps,
+      required int shownMaps}) {
     final counts = {...leftOut};
     batch.leftOut.forEach((k, n) => counts[k] = (counts[k] ?? 0) + n);
     var first = firstRun;
@@ -147,6 +154,7 @@ class StravaImportProgress {
       leftOut: counts,
       photos: photos + batch.photos,
       filledMaps: this.filledMaps + filledMaps,
+      shownMaps: this.shownMaps + shownMaps,
       filledPhotos: filledPhotos,
       missingPhotos: missingPhotos,
       heartRateDropped: this.heartRateDropped + heartRateDropped,
@@ -555,7 +563,10 @@ class StravaImportService extends ChangeNotifier {
         }
         final filled = await _fillMaps(api, batch.mapsFound, withoutMap);
         _set(_progress.after(batch,
-            saved: saved, heartRateDropped: dropped, filledMaps: filled));
+            saved: saved,
+            heartRateDropped: dropped,
+            filledMaps: filled.maps,
+            shownMaps: filled.shown));
         _tries = 0;
         await _writeState();
       }
@@ -566,19 +577,26 @@ class StravaImportService extends ChangeNotifier {
 
   /// Give runs already on the server without a map the one the archive has.
   /// A run whose copy on this phone holds a track is left alone: that track
-  /// is the runner's, and sync is what sends it. Returns how many it gave.
-  Future<int> _fillMaps(ApiClient? api, List<Run> found,
+  /// is the runner's, and sync is what sends it. Returns how many it gave, and
+  /// how many of those runs other people can see.
+  Future<({int maps, int shown})> _fillMaps(ApiClient? api, List<Run> found,
       Map<String, String> withoutMap) async {
     final filled = <String>[];
+    var shown = 0;
     for (final run in found) {
       if (api == null || _abandoned) break;
       final id = withoutMap[run.externalId];
       if (id == null) continue;
       try {
         if ((await _store.runById(id))?.track.isNotEmpty ?? false) continue;
-        if (await api.attachImportedTrack(runId: id, from: run) ==
-            TrackAttach.stored) {
-          filled.add(id);
+        switch (await api.attachImportedTrack(runId: id, from: run)) {
+          case TrackAttach.stored:
+            filled.add(id);
+          case TrackAttach.storedAndShown:
+            filled.add(id);
+            shown++;
+          case TrackAttach.alreadyThere || TrackAttach.noRun:
+            break;
         }
       } catch (e) {
         recordImportFailure(
@@ -597,7 +615,7 @@ class StravaImportService extends ChangeNotifier {
         debugPrint('Strava import: filled runs not read back: $e');
       }
     }
-    return filled.length;
+    return (maps: filled.length, shown: shown);
   }
 
   Future<void> _upload(ApiClient? api) async {
@@ -852,6 +870,7 @@ class StravaImportService extends ChangeNotifier {
         'left_out': {for (final e in p.leftOut.entries) e.key.name: e.value},
         'photos': p.photos,
         'filled_maps': p.filledMaps,
+        'shown_maps': p.shownMaps,
         'filled_photos': p.filledPhotos,
         'missing_photos': p.missingPhotos,
         'heart_rate_dropped': p.heartRateDropped,
@@ -965,6 +984,7 @@ class StravaImportService extends ChangeNotifier {
           },
           photos: j['photos'] as int,
           filledMaps: j['filled_maps'] as int? ?? 0,
+          shownMaps: j['shown_maps'] as int? ?? 0,
           filledPhotos: j['filled_photos'] as int? ?? 0,
           missingPhotos: j['missing_photos'] as int? ?? 0,
           heartRateDropped: j['heart_rate_dropped'] as int,

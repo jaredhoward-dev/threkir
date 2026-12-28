@@ -38,6 +38,14 @@ class _FakeServer extends http.BaseClient {
   /// The map a download answers with, or null when Storage refuses it.
   List<Waypoint>? storedMap;
 
+  /// What a refused download says instead of a plain refusal, with the HTTP
+  /// status it comes with, and the files the folder's list has.
+  ({int status, Map<String, String> body})? mapAnswer;
+  List<String> files = ['web-2.json.gz'];
+
+  /// The map the run names by the time it is asked again.
+  String? namedMap = 'user-1/phone-2.json.gz';
+
   /// The run row whose owed photos are recorded, and the runs owed some.
   Map<String, dynamic>? metadataRow;
   List<Map<String, dynamic>> owedRows = [];
@@ -72,6 +80,13 @@ class _FakeServer extends http.BaseClient {
         request.method == 'GET' &&
         select == 'metadata,updated_at') {
       return _json([?metadataRow], 200, request);
+    }
+    if (path.endsWith('/rest/v1/runs') &&
+        request.method == 'GET' &&
+        select == 'track_url') {
+      return _json([
+        {'track_url': namedMap},
+      ], 200, request);
     }
     if (path.endsWith('/rest/v1/runs') &&
         request.method == 'GET' &&
@@ -116,6 +131,9 @@ class _FakeServer extends http.BaseClient {
       return _json(const <Object>[], 200, request);
     }
     if (path.contains('/storage/') && request.method == 'GET') {
+      if (mapAnswer case final answer?) {
+        return _json(answer.body, answer.status, request);
+      }
       final map = storedMap;
       if (map == null) {
         return _json({'statusCode': '403', 'error': 'x', 'message': 'x'}, 400,
@@ -127,7 +145,7 @@ class _FakeServer extends http.BaseClient {
     }
     if (path.contains('/object/list/')) {
       return _json([
-        {'name': 'web-2.json.gz', 'updated_at': trackStoredAt},
+        for (final name in files) {'name': name, 'updated_at': trackStoredAt},
       ], 200, request);
     }
     if (path.contains('/storage/')) {
@@ -378,6 +396,19 @@ void main() {
           {'track_url': 'user-1/web-2.json.gz', 'fastest_10k_s': 3100});
     });
 
+    test('says when other people can see the run it gave a map to', () async {
+      for (final (public, followers, expected) in [
+        (false, false, TrackAttach.stored),
+        (true, false, TrackAttach.storedAndShown),
+        (false, true, TrackAttach.storedAndShown),
+      ]) {
+        fake.linked = [
+          {'is_public': public, 'followers_only': followers},
+        ];
+        expect(await attach(), expected);
+      }
+    });
+
     test('leaves a run that has a map, or that is not there, alone', () async {
       fake.trackRow = {'track_url': 'user-1/web-2.json.gz'};
       expect(await attach(), TrackAttach.alreadyThere);
@@ -624,6 +655,43 @@ void main() {
       }
       expect(thrown, isStateError);
       expect(ApiClient.hrSeriesRefusal(thrown!), isNull);
+      expect(fake.uploads, isEmpty);
+      expect(fake.runWrites, isEmpty);
+    });
+
+    test('a map whose file is gone holds nothing back, and is not written over '
+        '(decisions § 3523)', () async {
+      const missing = {
+        'statusCode': '404',
+        'error': 'not_found',
+        'message': 'Object not found',
+      };
+      const own = 'user-1/phone-2.json.gz';
+      fake
+        ..seriesRow = {'hr_series_url': null, 'track_url': own}
+        ..mapAnswer = (status: 400, body: missing);
+      expect(await attach(), HrSeriesAttach.stored);
+      expect(fake.uploads.single, endsWith('/runs/user-1/phone-2.hr.json.gz'));
+      expect(jsonDecode(fake.runWrites.single.body),
+          {'hr_series_url': 'user-1/phone-2.hr.json.gz'});
+
+      fake
+        ..uploads.clear()
+        ..runWrites.clear();
+      for (final (status, body, named, url, files) in [
+        (400, {...missing, 'message': 'Bucket not found'}, own, own, ['x']),
+        (500, {'message': 'Object not found'}, own, own, ['x']),
+        (400, missing, own, own, ['phone-2.json.gz']),
+        (400, missing, null, own, ['x']),
+        (400, missing, 'user-2/x.json.gz', 'user-2/x.json.gz', ['x']),
+      ]) {
+        fake
+          ..mapAnswer = (status: status, body: body)
+          ..files = files
+          ..namedMap = named
+          ..seriesRow = {'hr_series_url': null, 'track_url': url};
+        await expectLater(attach(), throwsStateError, reason: '$body $files');
+      }
       expect(fake.uploads, isEmpty);
       expect(fake.runWrites, isEmpty);
     });

@@ -5,6 +5,7 @@ import {
 	fillHeartRateWhereNone,
 	heartRateReadings,
 	mayLackHeartRate,
+	storedReadings,
 	type FileHeartRate,
 	type HeartRateStore,
 } from './run_heart_rate';
@@ -106,8 +107,18 @@ test('the account is asked only about a run that may lack what the file has', ()
 		['one with no map', { ...whole, hasTrack: false }, true],
 		["another source's map, which has to be opened", { ...whole, sameSource: false }, true],
 		["another source's with a series", { ...whole, sameSource: false, hasSeries: true }, false],
+		['one this import added with an average and no readings', { ...whole, hasReadings: false }, true],
+		['one this import added with both', { ...whole, sameSource: false, hasReadings: true }, false],
 		['a run read without these', { hasTrack: true, sameSource: true }, true],
 	];
 	for (const [name, held, expected] of cases) assert.equal(mayLackHeartRate(held, FILE), expected, name);
 	assert.equal(mayLackHeartRate({ hasTrack: false, sameSource: false }, { avgBpm: null, maxBpm: null, series: [] }), false);
+});
+
+test('the readings of a run just added are known only when its map landed with them (decisions § 3523)', () => {
+	const landed = { trackUploaded: true, heartRateDropped: false };
+	assert.equal(storedReadings([{ bpm: 140 }, {}], landed), true);
+	assert.equal(storedReadings([{}, {}], landed), false);
+	assert.equal(storedReadings([{ bpm: 140 }], { ...landed, trackUploaded: false }), undefined);
+	assert.equal(storedReadings([{ bpm: 140 }], { ...landed, heartRateDropped: true }), undefined);
 });

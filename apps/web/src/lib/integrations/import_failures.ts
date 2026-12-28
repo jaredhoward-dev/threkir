@@ -139,18 +139,32 @@ export function recordImportFailure(
 	log: ImportFailureLog,
 	entry: { name: string; startedAt?: string | null },
 	err: unknown,
-): void {
+): RecordedImportFailure {
 	if (log.items.length >= MAX_RECORDED_IMPORT_FAILURES) {
 		log.truncated++;
-		return;
+		return { log, item: null };
 	}
 	const { reason, detail } = classifyImportFailure(err);
-	log.items.push({
+	const item = {
 		name: entry.name.trim() || 'Unnamed activity',
 		startedAt: entry.startedAt ?? null,
 		reason,
 		detail,
-	});
+	};
+	log.items.push(item);
+	return { log, item };
+}
+
+/// Where a failure was recorded; no item when it was only counted.
+export interface RecordedImportFailure {
+	log: ImportFailureLog;
+	item: ImportFailure | null;
+}
+
+/// Take back a failure a later part of the same import put right.
+export function withdrawImportFailure({ log, item }: RecordedImportFailure): void {
+	if (item === null) log.truncated--;
+	else log.items.splice(log.items.indexOf(item), 1);
 }
 
 /// Total order on two reason identifiers, in UTF-16 code units — the one

@@ -526,6 +526,16 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String importResultShownMaps(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '地図が付いた$count件のランはほかの人も見られるため、その地図も見られます',
+    );
+    return '$_temp0。プライバシーゾーンは適用されています。公開範囲は各ランのページで変更できます。';
+  }
+
+  @override
   String importResultMissingMaps(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

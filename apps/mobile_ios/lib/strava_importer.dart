@@ -31,6 +31,16 @@ typedef _ActivityFile = ({
   String? exportedRunId,
 });
 
+typedef _RowEffort = ({int index, TimedEffort effort});
+
+/// A run read from its row and file, with the heart rate that is not along its
+/// track and its Strava gear name.
+typedef _RunRead = ({
+  Run run,
+  List<({int bpm, DateTime? timestamp})> series,
+  String gear,
+});
+
 /// What an added run brings from the archive besides itself: its Strava gear
 /// name and its photos, attached once the run is on the server.
 class StravaRunExtras {
@@ -475,21 +485,27 @@ class StravaArchiveReader {
             if (_members.containsKey('$_prefix$p')) p,
         ];
         final kept = present.take(kMaxStravaPhotosPerActivity).toList();
-        final run =
+        final own =
             _runFrom(row, file, startedAt, externalId, kind.activityType!, kept);
+        final (:run, :series, :gear) = _withOtherUploads((
+          run: own,
+          series: [
+            if (own.track.length < 2)
+              for (final s in file?.heartRate ?? const <HeartRateSample>[])
+                (bpm: s.bpm, timestamp: s.timestamp),
+          ],
+          gear: row.gear,
+        ), kind.activityType!);
         runs.add(run);
         points += run.track.length;
-        final series = file?.heartRate ?? const <HeartRateSample>[];
-        if (run.track.length < 2 && series.isNotEmpty) {
-          heartRate[run.id] = encodeHeartRateSeries([
-            for (final s in series) (bpm: s.bpm, timestamp: s.timestamp),
-          ]);
+        if (series.isNotEmpty) {
+          heartRate[run.id] = encodeHeartRateSeries(series);
           points += series.length;
         }
         photos += _photoCount(row.media) - kept.length;
-        if (kept.isNotEmpty || row.gear.trim().isNotEmpty) {
-          extras.add(
-              StravaRunExtras(runId: run.id, gear: row.gear, photos: kept));
+        if (kept.isNotEmpty || gear.trim().isNotEmpty) {
+          extras
+              .add(StravaRunExtras(runId: run.id, gear: gear, photos: kept));
         }
         _known.add(externalId);
         _efforts.addFromSameSource((
@@ -497,7 +513,7 @@ class StravaArchiveReader {
           distanceMetres: run.distanceMetres,
           duration: run.duration,
         ));
-        if (unreadable != null) {
+        if (unreadable != null && run.track.length < 2) {
           recordImportFailure(
             unreadableMaps,
             name: row.name.isEmpty ? row.id : row.name,
@@ -528,6 +544,158 @@ class StravaArchiveReader {
       nextRow: _nextRow,
     );
   }
+
+  /// The rows for a run, walk or hike, by when they start.
+  late final Map<int, List<_RowEffort>> _rowsByWindow = _indexRows();
+
+  static int _windowOf(DateTime at) =>
+      at.millisecondsSinceEpoch ~/ kCrossSourceTimeWindow.inMilliseconds;
+
+  Map<int, List<_RowEffort>> _indexRows() {
+    final out = <int, List<_RowEffort>>{};
+    for (var i = 0; i < _rows.length; i++) {
+      final row = readStravaExportRow(_rows[i], _layout);
+      final startedAt = row.startedAt;
+      if (startedAt == null ||
+          classifyStravaActivity(row.type).leftOut != null) {
+        continue;
+      }
+      (out[_windowOf(startedAt)] ??= []).add((
+        index: i,
+        effort: (
+          startedAt: startedAt,
+          distanceMetres: row.distanceM ?? 0,
+          duration: Duration(seconds: (row.durationS ?? 0).round()),
+        ),
+      ));
+    }
+    return out;
+  }
+
+  /// The rows still to come that are [run], the row just read, uploaded a
+  /// second time, closest first. A row that is also another run's, here
+  /// already or as close in this archive, is left to that one.
+  List<StravaExportRow> _otherUploadsOf(Run run) {
+    final effort = (
+      startedAt: run.startedAt,
+      distanceMetres: run.distanceMetres,
+      duration: run.duration,
+    );
+    final at = _windowOf(run.startedAt);
+    final near = [
+      for (var w = at - 2; w <= at + 2; w++)
+        for (final r in _rowsByWindow[w] ?? const <_RowEffort>[])
+          if (r.index != _nextRow - 1) r,
+    ];
+    Duration off(TimedEffort a, TimedEffort b) =>
+        a.startedAt.difference(b.startedAt).abs();
+    bool isAnothers(TimedEffort upload) =>
+        _efforts.contains(upload.startedAt, upload.distanceMetres,
+            duration: upload.duration) ||
+        near.any((r) =>
+            !isOtherUpload(r.effort, effort) &&
+            isOtherUpload(upload, r.effort) &&
+            off(upload, r.effort) <= off(upload, effort));
+    final uploads = [
+      for (final r in near)
+        if (r.index >= _nextRow &&
+            isOtherUpload(r.effort, effort) &&
+            !isAnothers(r.effort))
+          r,
+    ]..sort((a, b) => off(a.effort, effort).compareTo(off(b.effort, effort)));
+    return [
+      for (final r in uploads)
+        if (readStravaExportRow(_rows[r.index], _layout) case final row
+            when !_known.contains('strava:${row.id}'))
+          row,
+    ];
+  }
+
+  /// [read] with what it lacks taken from the run's other uploads in this
+  /// archive: a map with the bests read from it, heart rate and a shoe. Those
+  /// rows are then skipped as already here. Nothing it has is replaced
+  /// (decisions § 3523; web's `fromOtherUploads`).
+  _RunRead _withOtherUploads(_RunRead read, String activityType) {
+    var (:run, :series, :gear) = read;
+    for (final row in _otherUploadsOf(run)) {
+      if (gear.trim().isEmpty) gear = row.gear;
+      if (run.metadata?[MetadataKeys.avgBpm] == null &&
+          row.averageHeartRate != null) {
+        run = _withTrackAndMetadata(run, run.track, {
+          ...?run.metadata,
+          MetadataKeys.avgBpm: row.averageHeartRate!.round(),
+          if (run.metadata?[MetadataKeys.maxBpm] == null &&
+              row.maxHeartRate != null)
+            MetadataKeys.maxBpm: row.maxHeartRate!.round(),
+        });
+      }
+      final noMap = run.track.length < 2;
+      final noReadings =
+          series.isEmpty && !run.track.any((p) => p.bpm != null);
+      if (!noMap && !noReadings) continue;
+      final _ActivityFile? file;
+      try {
+        file = _parseTrack(row.filename).file;
+      } catch (e) {
+        debugPrint('Strava archive: another upload was not read: $e');
+        continue;
+      }
+      if (file == null) continue;
+      final track = _runFrom(row, file, row.startedAt!, 'strava:${row.id}',
+              activityType, const [])
+          .track;
+      final along = [
+        for (final p in track)
+          if (p.bpm case final bpm?) (bpm: bpm, timestamp: p.timestamp),
+      ];
+      final givesMap = noMap && track.length >= 2;
+      if (givesMap) {
+        final map = noReadings ? track : _withoutBpm(track);
+        run = _withTrackAndMetadata(
+          run,
+          map,
+          enrichMetadataWithEmbeddedBests(
+            track: map,
+            deviceDistancesMetres: file.distancesMetres,
+            metadata: run.metadata,
+          ),
+        );
+      }
+      if (noReadings && !(givesMap && along.isNotEmpty)) {
+        series = along.isNotEmpty
+            ? along
+            : [
+                for (final s in file.heartRate)
+                  (bpm: s.bpm, timestamp: s.timestamp),
+              ];
+      }
+    }
+    return (run: run, series: series, gear: gear);
+  }
+
+  static List<Waypoint> _withoutBpm(List<Waypoint> track) => [
+        for (final p in track)
+          Waypoint(
+            lat: p.lat,
+            lng: p.lng,
+            elevationMetres: p.elevationMetres,
+            timestamp: p.timestamp,
+            cumulativeDistanceMetres: p.cumulativeDistanceMetres,
+          ),
+      ];
+
+  static Run _withTrackAndMetadata(
+          Run run, List<Waypoint> track, Map<String, dynamic>? metadata) =>
+      Run(
+        id: run.id,
+        startedAt: run.startedAt,
+        duration: run.duration,
+        distanceMetres: run.distanceMetres,
+        track: track,
+        source: run.source,
+        externalId: run.externalId,
+        metadata: metadata,
+      );
 
   /// The run [row]'s file makes, when it has a line. One the archive lacks or
   /// cannot give goes in [unreadable]; one recorded without GPS is neither.

@@ -601,6 +601,17 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String importResultShownMaps(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Otras personas pueden ver $count carreras que ahora tienen mapa, así que también ven los mapas',
+      one: 'Otras personas pueden ver $count carrera que ahora tiene mapa, así que también ven el mapa',
+    );
+    return '$_temp0. Se aplican tus zonas de privacidad. Puedes cambiar quién ve una carrera en su página.';
+  }
+
+  @override
   String importResultMissingMaps(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

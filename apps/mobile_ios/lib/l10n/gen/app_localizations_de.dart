@@ -600,6 +600,17 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String importResultShownMaps(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Andere können $count Läufe sehen, die jetzt eine Karte haben, und damit auch die Karten',
+      one: 'Andere können $count Lauf sehen, der jetzt eine Karte hat, und damit auch die Karte',
+    );
+    return '$_temp0. Deine Datenschutzzonen werden angewendet. Wer einen Lauf sieht, kannst du auf seiner Seite ändern.';
+  }
+
+  @override
   String importResultMissingMaps(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
