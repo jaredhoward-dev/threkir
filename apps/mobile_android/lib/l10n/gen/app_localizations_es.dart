@@ -17859,6 +17859,10 @@ class AppLocalizationsEs extends AppLocalizations {
       'No se pudieron cargar las colecciones de parques. En un reto creado ahora cuenta cualquier parque.';
 
   @override
+  String get challengesCollectionRefused =>
+      'Esta colección de parques ya no se ofrece. Elige otra o «Cualquier parque».';
+
+  @override
   String get challengesCollectionNamesUnread =>
       'No se pudieron cargar las colecciones de parques, así que un reto limitado a una no dice a cuál.';
 

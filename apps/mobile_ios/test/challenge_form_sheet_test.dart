@@ -789,6 +789,65 @@ void main() {
       expect(social.calls.single.parkCollectionId, 'col-1');
     });
 
+    testWidgets('a collection retired while the form was open is refused at '
+        'the picker, and stays the choice until another is made '
+        '(decisions § 3528)', (tester) async {
+      const refusal = 'This park collection is no longer offered. Pick another '
+          'one, or Any park.';
+      const utah = ParkCollection(id: 'col-2', title: 'Utah', slug: 'utah');
+      final social = _FakeSocial(
+        throwOnCreate: const PostgrestException(
+            message: 'park_collection_retired', code: 'P0001'),
+      );
+      await _open(tester, social, collections: [...collections, utah]);
+      await pickCollection(tester);
+      await tester.enterText(_title, 'Every park');
+      _collections = const [utah];
+      await _tap(tester, _submit);
+
+      expect(tester.takeException(), isNull);
+      expect(find.text(refusal), findsOneWidget);
+      expect(find.text('Every park'), findsOneWidget);
+      expect(find.descendant(of: picker, matching: find.text('National parks')),
+          findsOneWidget,
+          reason: 'never moved to any park by itself');
+
+      await _tap(tester, _submit);
+      expect(social.calls.map((c) => c.parkCollectionId), ['col-1', 'col-1']);
+
+      await _tap(tester, picker);
+      await _tap(tester, find.text('Utah').last);
+      expect(tester.takeException(), isNull);
+      expect(find.text(refusal), findsNothing);
+      await _tap(tester, _submit);
+      expect(social.calls.last.parkCollectionId, 'col-2');
+      expect(social.calls.last.title, 'Every park');
+    });
+
+    testWidgets('the refusal stays at the picker when no collection is left, '
+        'or the list cannot be read again', (tester) async {
+      for (final fails in [false, true]) {
+        _collectionsFail = false;
+        await _open(
+          tester,
+          _FakeSocial(
+            throwOnCreate: const PostgrestException(
+                message: 'park_collection_retired', code: 'P0001'),
+          ),
+          collections: collections,
+        );
+        await pickCollection(tester);
+        await tester.enterText(_title, 'Every park');
+        _collections = const [];
+        _collectionsFail = fails;
+        await _tap(tester, _submit);
+        expect(tester.takeException(), isNull);
+        expect(find.textContaining('no longer offered'), findsOneWidget);
+        expect(picker, findsOneWidget);
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+
     testWidgets('leaving the park metrics drops the collection',
         (tester) async {
       final social = _FakeSocial();

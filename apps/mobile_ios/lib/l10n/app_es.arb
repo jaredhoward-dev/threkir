@@ -4746,6 +4746,7 @@
   "challengesCollectionLabel": "Colección de parques",
   "challengesCollectionAny": "Cualquier parque",
   "challengesCollectionsUnread": "No se pudieron cargar las colecciones de parques. En un reto creado ahora cuenta cualquier parque.",
+  "challengesCollectionRefused": "Esta colección de parques ya no se ofrece. Elige otra o «Cualquier parque».",
   "challengesCollectionNamesUnread": "No se pudieron cargar las colecciones de parques, así que un reto limitado a una no dice a cuál.",
   "challengesParksProgress": "{n} de {m, plural, one {{m} parque} other {{m} parques}}",
   "challengesParkRegion": "Cuenta los recorridos de parque en {region}",

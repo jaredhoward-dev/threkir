@@ -8400,6 +8400,7 @@ export const messages = {
 	"challenges.collectionsUnread": "Die Parksammlungen konnten nicht geladen werden. Bei einer jetzt erstellten Challenge zählt jeder Park.",
 	"challenges.collectionsUnreadKept": "Die Parksammlungen konnten nicht geladen werden. Diese Challenge behält ihre Sammlung.",
 	"challenges.collectionRetired": "Die Parksammlung dieser Challenge wird nicht mehr angeboten. Die Challenge behält sie, und ihre Strecken zählen weiter.",
+	"challenges.collectionRefused": "Diese Parksammlung wird nicht mehr angeboten. Wähle eine andere oder „Jeder Park“.",
 	"challenges.collectionNamesUnread": "Die Parksammlungen konnten nicht geladen werden. Bei einer Challenge, die auf eine Sammlung beschränkt ist, fehlt deshalb der Name.",
 	"challenges.parksProgress": "{n} von {m, plural, one {# Park} other {# Parks}}",
 	"challenges.backToList": "Zurück zu den Challenges",

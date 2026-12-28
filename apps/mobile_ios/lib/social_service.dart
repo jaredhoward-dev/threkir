@@ -593,6 +593,12 @@ class ChallengeView implements MyProgressRow {
 bool isParkChallengeMetric(String metric) =>
     metric == 'park_courses' || metric == 'parks';
 
+/// Whether [error] is the server refusing a challenge because the collection
+/// picked for it was retired after the form read the list
+/// (`challenges_refuse_retired_collection`, 20280725700000).
+bool isRetiredCollectionRefusal(Object error) =>
+    error is PostgrestException && error.message == 'park_collection_retired';
+
 class ChallengeLeaderboardEntry implements StandingEntry {
   @override
   final String? userId;

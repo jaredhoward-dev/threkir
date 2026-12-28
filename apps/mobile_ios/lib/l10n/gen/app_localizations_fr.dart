@@ -17916,6 +17916,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'Impossible de charger les collections de parcs. Dans un défi créé maintenant, tous les parcs comptent.';
 
   @override
+  String get challengesCollectionRefused =>
+      'Cette collection de parcs n\'est plus proposée. Choisissez-en une autre ou « Tous les parcs ».';
+
+  @override
   String get challengesCollectionNamesUnread =>
       'Impossible de charger les collections de parcs : un défi limité à l\'une d\'elles n\'indique donc pas laquelle.';
 

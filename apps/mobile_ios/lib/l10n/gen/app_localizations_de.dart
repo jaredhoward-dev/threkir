@@ -17868,6 +17868,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Die Parksammlungen konnten nicht geladen werden. Bei einer jetzt erstellten Challenge zählt jeder Park.';
 
   @override
+  String get challengesCollectionRefused =>
+      'Diese Parksammlung wird nicht mehr angeboten. Wähle eine andere oder „Jeder Park“.';
+
+  @override
   String get challengesCollectionNamesUnread =>
       'Die Parksammlungen konnten nicht geladen werden. Bei einer Challenge, die auf eine Sammlung beschränkt ist, fehlt deshalb der Name.';
 

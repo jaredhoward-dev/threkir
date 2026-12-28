@@ -8400,6 +8400,7 @@ export const messages = {
 	"challenges.collectionsUnread": "No se pudieron cargar las colecciones de parques. En un reto creado ahora cuenta cualquier parque.",
 	"challenges.collectionsUnreadKept": "No se pudieron cargar las colecciones de parques. Este reto conserva la suya.",
 	"challenges.collectionRetired": "La colección de parques de este reto se ha retirado. El reto la conserva y sus recorridos siguen contando.",
+	"challenges.collectionRefused": "Esta colección de parques ya no se ofrece. Elige otra o «Cualquier parque».",
 	"challenges.collectionNamesUnread": "No se pudieron cargar las colecciones de parques, así que un reto limitado a una no dice a cuál.",
 	"challenges.parksProgress": "{n} de {m, plural, one {# parque} other {# parques}}",
 	"challenges.backToList": "Volver a los desafíos",

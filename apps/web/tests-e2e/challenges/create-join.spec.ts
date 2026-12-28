@@ -161,6 +161,49 @@ test.describe('/challenges — create + join', () => {
 		await expect(page.getByTestId('challenge-parks-line')).toContainText('0 of 3 parks');
 	});
 
+	test('a collection retired while the form was open is refused beside the picker, and another can be picked', async ({
+		page
+	}) => {
+		const admin = getAdminClient();
+		const tag = `${Date.now()}`;
+		const { data: collection, error } = await admin
+			.from('park_collections')
+			.insert({ slug: `e2e-retired-${tag}`, title: `E2E retired ${tag}`, rule_park_slugs: [`e2e-none-${tag}`] })
+			.select('id')
+			.single();
+		if (error) throw error;
+		try {
+			const title = `e2e-retired ${tag}`;
+			await page.goto('/challenges/new');
+			await page.getByLabel(/Title/).fill(title);
+			await page.getByLabel(/Metric/).selectOption('parks');
+			const picker = page.getByTestId('challenge-collection');
+			await picker.selectOption(collection.id, { timeout: 10_000 });
+
+			const { error: retireError } = await admin
+				.from('park_collections')
+				.update({ is_active: false })
+				.eq('id', collection.id);
+			expect(retireError).toBeNull();
+
+			const create = page.getByRole('button', { name: 'Create challenge' });
+			await create.click();
+			await expect(page.getByTestId('challenge-collection-refused')).toContainText('no longer offered', {
+				timeout: 10_000
+			});
+			await expect(picker).toHaveValue(collection.id);
+			await expect(page.getByLabel(/Title/)).toHaveValue(title);
+
+			await picker.selectOption('');
+			await expect(page.getByTestId('challenge-collection-refused')).toHaveCount(0);
+			await create.click();
+			await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible({ timeout: 10_000 });
+			created.push(new URL(page.url()).pathname.split('/').pop()!);
+		} finally {
+			await admin.from('park_collections').delete().eq('id', collection.id);
+		}
+	});
+
 	test('the goal unit follows the metric, and switching metric clears the number', async ({
 		page
 	}) => {

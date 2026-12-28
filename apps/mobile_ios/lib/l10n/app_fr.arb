@@ -4746,6 +4746,7 @@
   "challengesCollectionLabel": "Collection de parcs",
   "challengesCollectionAny": "Tous les parcs",
   "challengesCollectionsUnread": "Impossible de charger les collections de parcs. Dans un défi créé maintenant, tous les parcs comptent.",
+  "challengesCollectionRefused": "Cette collection de parcs n'est plus proposée. Choisissez-en une autre ou « Tous les parcs ».",
   "challengesCollectionNamesUnread": "Impossible de charger les collections de parcs : un défi limité à l'une d'elles n'indique donc pas laquelle.",
   "challengesParksProgress": "{n} sur {m, plural, one {{m} parc} other {{m} parcs}}",
   "challengesParkRegion": "Compte les parcours de parc de la région {region}",
