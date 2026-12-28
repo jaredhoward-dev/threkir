@@ -339,7 +339,9 @@ void main() {
     for (var i = 0; i < 4; i++) {
       await tester.pump();
     }
-    expect(find.byKey(const Key('race-detail-effort-error')), findsOneWidget);
+    await tester.scrollUntilVisible(
+        find.byKey(const Key('race-detail-effort-error')), 100,
+        scrollable: primaryScrollable());
     await walkScrollable(tester, primaryScrollable(), 'Race detail');
   });
 
