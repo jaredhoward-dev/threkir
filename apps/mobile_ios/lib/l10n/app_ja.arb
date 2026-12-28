@@ -122,6 +122,7 @@
   "importResultPhotos": "{count, plural, other{写真{count}枚は取り込まれませんでした}}",
   "importResultToUpload": "{count, plural, other{{count}件のランはこのスマートフォンにあり、まだアップロードされていません。サインインしてオンラインになると自動でアップロードされます。}}",
   "importResultFilledMaps": "{count, plural, other{地図がなかった{count}件のランに地図を追加}}",
+  "importResultShownMaps": "{count, plural, other{地図が付いた{count}件のランはほかの人も見られるため、その地図も見られます}}。プライバシーゾーンは適用されています。公開範囲は各ランのページで変更できます。",
   "importResultMissingMaps": "{count, plural, other{{count}件のランに地図がありません。追加するには、同じファイルをもう一度選んでください。}}",
   "importResultFilledPhotos": "{count, plural, other{足りなかった写真を{count}枚追加}}",
   "importResultMissingPhotos": "{count, plural, other{{count}件のランに写真が足りません。追加するには、同じファイルをもう一度選んでください。}}",

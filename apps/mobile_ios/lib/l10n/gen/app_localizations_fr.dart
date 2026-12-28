@@ -603,6 +603,17 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String importResultShownMaps(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'D\'autres personnes peuvent voir $count courses qui ont maintenant une carte, et donc aussi ces cartes',
+      one: 'D\'autres personnes peuvent voir $count course qui a maintenant une carte, et donc aussi cette carte',
+    );
+    return '$_temp0. Vos zones de confidentialité sont appliquées. Vous pouvez changer qui voit une course sur sa page.';
+  }
+
+  @override
   String importResultMissingMaps(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

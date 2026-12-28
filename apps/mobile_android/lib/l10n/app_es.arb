@@ -122,6 +122,7 @@
   "importResultPhotos": "{count, plural, one{1 foto no se importó} other{{count} fotos no se importaron}}",
   "importResultToUpload": "{count, plural, one{1 carrera está en este teléfono y falta subirla. Se sube sola cuando tengas la sesión iniciada y conexión.} other{{count} carreras están en este teléfono y falta subirlas. Se suben solas cuando tengas la sesión iniciada y conexión.}}",
   "importResultFilledMaps": "{count, plural, one{Mapa añadido a 1 carrera a la que le faltaba} other{Mapas añadidos a {count} carreras a las que les faltaba}}",
+  "importResultShownMaps": "{count, plural, one{Otras personas pueden ver {count} carrera que ahora tiene mapa, así que también ven el mapa} other{Otras personas pueden ver {count} carreras que ahora tienen mapa, así que también ven los mapas}}. Se aplican tus zonas de privacidad. Puedes cambiar quién ve una carrera en su página.",
   "importResultMissingMaps": "{count, plural, one{1 carrera está aquí sin su mapa. Elige de nuevo el mismo archivo para añadirlo.} other{{count} carreras están aquí sin su mapa. Elige de nuevo el mismo archivo para añadirlos.}}",
   "importResultFilledPhotos": "{count, plural, one{Añadida 1 foto que faltaba} other{Añadidas {count} fotos que faltaban}}",
   "importResultMissingPhotos": "{count, plural, one{A 1 carrera le faltan fotos. Elige de nuevo el mismo archivo para añadirlas.} other{A {count} carreras les faltan fotos. Elige de nuevo el mismo archivo para añadirlas.}}",

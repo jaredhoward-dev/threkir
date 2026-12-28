@@ -329,6 +329,95 @@ void main() {
       expect(bare.alreadyHere, 0);
     });
 
+    group('the second upload of a run just added (decisions § 3523)', () {
+      FullStravaRow upload(int n, String time,
+              {String file = '',
+              String gear = '',
+              double? avgHr,
+              int movingS = 1800,
+              double metres = 5000}) =>
+          FullStravaRow(
+            id: _id(n),
+            date: 'Mar 1, 2024, $time AM',
+            name: 'Activity $n',
+            file: file,
+            gear: gear,
+            avgHr: avgHr,
+            movingS: movingS,
+            metres: metres,
+          );
+      Future<WholeArchive> read(List<FullStravaRow> rows) =>
+          readWholeArchive(writeStravaZip('${dir.path}/strava.zip', {
+            'activities.csv': utf8.encode(fullStravaCsv(rows)),
+            'activities/gps.fit': gpsFit(),
+            'activities/indoor.fit': treadmillFit(),
+            'activities/broken.fit.gz': utf8.encode('this is not gzip'),
+            'activities/broken.fit': utf8.encode('this is not a FIT file'),
+          }));
+
+      test('gives it the map, heart rate and the average it lacks', () async {
+        final r = await read([
+          upload(1, '6:30:00', file: 'activities/broken.fit.gz'),
+          upload(2, '6:30:20',
+              file: 'activities/gps.fit', avgHr: 151, metres: 5050),
+        ]);
+        final run = r.runs.single;
+        expect(run.externalId, 'strava:${_id(1)}');
+        expect(run.distanceMetres, 5000);
+        expect(run.metadata!['title'], 'Activity 1');
+        expect(run.track.map((p) => p.bpm), [140, 141, 142, 143, 144]);
+        expect(run.metadata!['avg_bpm'], 151);
+        expect(r.unreadableMaps.isEmpty, isTrue);
+        expect(r.heartRate, isEmpty, reason: 'it is along the track');
+        expect(r.alreadyHere, 1);
+        expect(r.failures.isEmpty, isTrue);
+      });
+
+      test('replaces nothing it has', () async {
+        final r = await read([
+          upload(1, '6:30:00', file: 'activities/indoor.fit', avgHr: 140),
+          upload(2, '6:30:20', file: 'activities/gps.fit', avgHr: 151),
+        ]);
+        final alone = await read([
+          upload(1, '6:30:00', file: 'activities/indoor.fit', avgHr: 140),
+        ]);
+        final run = r.runs.single;
+        expect(run.metadata!['avg_bpm'], 140);
+        expect(r.heartRate, alone.heartRate);
+        expect(r.heartRate, isNotEmpty);
+        expect(run.track, hasLength(5));
+        expect(run.track.every((p) => p.bpm == null), isTrue,
+            reason: 'its own readings are kept apart from the map');
+
+        final whole = await read([
+          upload(1, '6:30:00', file: 'activities/gps.fit', avgHr: 140),
+          upload(2, '6:30:20', file: 'activities/indoor.fit', avgHr: 151),
+        ]);
+        expect(whole.runs.single.metadata!['avg_bpm'], 140);
+        expect(whole.heartRate, isEmpty);
+      });
+
+      test('that cannot be read leaves the run as it was', () async {
+        final r = await read([
+          upload(1, '6:30:00', file: 'activities/broken.fit.gz'),
+          upload(2, '6:30:20', file: 'activities/broken.fit'),
+        ]);
+        expect(r.runs.single.track, isEmpty);
+        expect(r.unreadableMaps.items.map((f) => f.name), ['Activity 1']);
+        expect(r.failures.isEmpty, isTrue);
+        expect(r.alreadyHere, 1);
+      });
+
+      test('the next lap of a session is not one', () async {
+        final r = await read([
+          upload(1, '6:30:00', movingS: 90, metres: 400),
+          upload(2, '6:32:00',
+              movingS: 90, metres: 400, file: 'activities/gps.fit'),
+        ]);
+        expect(r.runs.map((x) => x.track.length), [0, 5]);
+      });
+    });
+
     test('a repeat is added when the one before it is already here from '
         'Strava, and the other upload of a run already here is not',
         () async {

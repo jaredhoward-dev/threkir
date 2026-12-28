@@ -679,6 +679,15 @@
       }
     }
   },
+  "importResultShownMaps": "{count, plural, one{Other people can see {count} run that now has a map, so they can see the map too} other{Other people can see {count} runs that now have a map, so they can see the maps too}}. Your privacy zones are applied. You can change who sees a run on its page.",
+  "@importResultShownMaps": {
+    "description": "Of the runs a Strava archive import gave a map to, those that people other than the runner can see, public or shared with followers. Shown under importResultFilledMaps",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "importResultMissingMaps": "{count, plural, one{1 run is here without its map. Choose the same file again to add it.} other{{count} runs are here without their maps. Choose the same file again to add them.}}",
   "@importResultMissingMaps": {
     "description": "Runs already here without a map whose map is in the Strava archive but could not be saved this time; importing the same file again retries them",

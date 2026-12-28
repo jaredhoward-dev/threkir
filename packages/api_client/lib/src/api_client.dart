@@ -126,8 +126,9 @@ enum DistanceRecomputeRefusal { notAuthorized, noTrack }
 /// row may belong to an account that is no longer signed in.
 enum HrSeriesAttach { stored, alreadyThere, noRun, noConsent }
 
-/// What [ApiClient.attachImportedTrack] found.
-enum TrackAttach { stored, alreadyThere, noRun }
+/// What [ApiClient.attachImportedTrack] found. [storedAndShown]: stored, on a
+/// run that people other than the runner can see.
+enum TrackAttach { stored, storedAndShown, alreadyThere, noRun }
 
 /// What [ApiClient.addImportedRunPhoto] did. [unusable]: Storage will never
 /// take this file, for its size or its type.
@@ -3699,7 +3700,7 @@ class ApiClient {
   /// file, gzipped as [fetchHrSeries] reads it. A run that has a series, or
   /// heart rate along its map, or that is not the caller's, is left alone, so a
   /// repeat writes nothing. A map that cannot be read throws: not knowing is
-  /// not "none" (decisions § 3507).
+  /// not "none" (decisions § 3507). One whose file is gone has none (§ 3523).
   /// Nothing is sent without health-data consent, and an answer that cannot
   /// be read throws, as a change of account part-way does (decisions § 2514,
   /// § 3174).
@@ -3727,7 +3728,7 @@ class ApiClient {
     if (row == null) return HrSeriesAttach.noRun;
     if (row[RunRow.colHrSeriesUrl] != null) return HrSeriesAttach.alreadyThere;
     if (row[RunRow.colTrackUrl] case final String map) {
-      final along = await _mapHasHeartRate(map);
+      final along = await _mapHasHeartRate(userId, runId, map);
       sameUser();
       if (along) return HrSeriesAttach.alreadyThere;
     }
@@ -3753,12 +3754,46 @@ class ApiClient {
 
   /// A failure is thrown as its own error, so [hrSeriesRefusal] does not take
   /// Storage's answer about the map for one about the series.
-  Future<bool> _mapHasHeartRate(String path) async {
+  Future<bool> _mapHasHeartRate(
+      String userId, String runId, String path) async {
     try {
       return (await _downloadTrack(path)).any((p) => p.bpm != null);
     } catch (e) {
+      try {
+        if (await _mapIsGone(e, userId, runId, path)) return false;
+      } catch (e) {
+        debugPrint('map of $runId not looked for: ${safeErrorLabel(e)}');
+      }
       throw StateError('the map was not read: ${safeErrorLabel(e)}');
     }
+  }
+
+  /// Whether the file run [runId] names as its map is gone from Storage, by
+  /// the answer [error] to its download. Storage says the same of a file the
+  /// caller may not see, so only a file in the owner's own folder counts, one
+  /// the folder's list does not have either, while the run still names it.
+  /// Anything else is not knowing. Web's `storedTrackIsGone` has the same rule.
+  Future<bool> _mapIsGone(
+      Object error, String userId, String runId, String path) async {
+    // A download's error has the HTTP status, 400 for a missing object, and
+    // the whole body as its message.
+    if (error is! StorageException ||
+        !const {'400', '404'}.contains(error.statusCode) ||
+        !error.message.toLowerCase().contains('object not found')) {
+      return false;
+    }
+    final name = '$runId.json.gz';
+    if (path != '$userId/$name') return false;
+    final files = await _client.storage.from(StorageBuckets.runs).list(
+        path: userId, searchOptions: SearchOptions(search: name, limit: 1));
+    if (files.any((f) => f.name == name)) return false;
+    final row = await _client
+        .from(RunRow.table)
+        .select(RunRow.colTrackUrl)
+        .eq(RunRow.colId, runId)
+        .eq(RunRow.colUserId, userId)
+        .maybeSingle();
+    return row?[RunRow.colTrackUrl] == path;
   }
 
   static const _bestColumns = [
@@ -3833,9 +3868,13 @@ class ApiClient {
         .eq(RunRow.colId, runId)
         .eq(RunRow.colUserId, userId)
         .isFilter(RunRow.colTrackUrl, null)
-        .select(RunRow.colId);
+        .select('${RunRow.colIsPublic},${RunRow.colFollowersOnly}');
     _storedTracks.remove(path);
-    if (linked.isNotEmpty) return TrackAttach.stored;
+    if (linked.isNotEmpty) {
+      final shown = linked.any((r) =>
+          r[RunRow.colIsPublic] == true || r[RunRow.colFollowersOnly] == true);
+      return shown ? TrackAttach.storedAndShown : TrackAttach.stored;
+    }
     sameUser();
     if (await stored() != null) return TrackAttach.alreadyThere;
     await _client.storage.from(StorageBuckets.runs).remove([path]);

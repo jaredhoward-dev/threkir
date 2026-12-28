@@ -38,6 +38,7 @@ void main() {
     List<Map<String, Object?>> unreadable = const [],
     int truncated = 0,
     int filled = 0,
+    int shown = 0,
     int filledPhotos = 0,
     int missingPhotos = 0,
     List<String> photosHeld = const [],
@@ -67,6 +68,7 @@ void main() {
           'unreadable_maps': unreadable,
           'unreadable_maps_truncated': truncated,
           'filled_maps': filled,
+          'shown_maps': shown,
           'filled_photos': filledPhotos,
           'missing_photos': missingPhotos,
           'photos_held': photosHeld,
@@ -201,9 +203,18 @@ void main() {
     await pumpResult(tester,
         filled: 2, missing: [_unreadable('Canal run', '2024-03-17T06:30:00Z')]);
     expect(find.text(l10n.importResultFilledMaps(2)), findsOneWidget);
+    expect(find.textContaining('privacy zones'), findsNothing);
     expect(find.byKey(const Key('strava-import-missing-maps')), findsOneWidget);
     expect(find.text(l10n.importResultMissingMaps(1)), findsOneWidget);
     expect(find.byKey(line), findsNothing);
+  });
+
+  testWidgets('a map other people can now see is said, with the privacy zones '
+      'and where to change it', (tester) async {
+    await pumpResult(tester, filled: 2, shown: 1);
+    final said = l10n.importResultShownMaps(1);
+    expect(said, contains('privacy zones are applied'));
+    expect(find.text(said), findsOneWidget);
   });
 
   testWidgets('a map too large for the account is said apart, and named',
