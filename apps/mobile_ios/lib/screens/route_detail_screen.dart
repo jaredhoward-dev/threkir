@@ -74,6 +74,7 @@ import '../widgets/offline_pack_status.dart';
 import '../park_course_routes.dart';
 import '../widgets/report_sheet.dart';
 import '../course_gates.dart' show GatePoint, startFinishShareSpot;
+import '../imported_run_id.dart' show ImportAccountChanged;
 import '../widgets/route_markers_panel.dart';
 import '../widgets/route_review_dialog.dart';
 import '../race_service.dart';
@@ -1099,8 +1100,9 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
       return;
     }
 
+    final reviewer = api.userId;
     final existing = _reviews
-        .where((r) => r.userId == api.userId)
+        .where((r) => r.userId == reviewer)
         .firstOrNull;
     final draft = await showRouteReviewDialog(
       context,
@@ -1110,6 +1112,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
     if (draft == null) return;
 
     try {
+      if (api.userId != reviewer) throw const ImportAccountChanged();
       await api.upsertRouteReview(
         routeId: _route.id,
         rating: draft.rating,
@@ -1147,7 +1150,10 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
       context,
       DeferredDestruction(
         message: l10n.routeDetailReviewRemoved,
-        commit: () => api.deleteRouteReview(_route.id),
+        commit: () async {
+          if (api.userId != viewerId) throw const ImportAccountChanged();
+          await api.deleteRouteReview(_route.id);
+        },
         restore: () {
           if (!mounted) return;
           setState(() => _reviews = snapshot);
@@ -1939,6 +1945,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
     );
     if (ok != true || !mounted) return false;
     try {
+      widget.routeStore.requireAccount(_openedBy);
       final pushed = !_neverPushed;
       if (pushed) await widget.apiClient!.setRoutePublic(_route.id, true);
       await _storeEdit(isPublic: true, pushed: pushed);

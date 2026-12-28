@@ -38,9 +38,10 @@ class _ReviewsApi extends ApiClient {
   final String reviewerId;
   final bool deleteThrows;
   int deleteCalls = 0;
+  String? user = 'viewer';
 
   @override
-  String? get userId => 'viewer';
+  String? get userId => user;
 
   @override
   Future<List<cm.RouteReviewRow>> getRouteReviews(String routeId) async =>
@@ -158,6 +159,23 @@ void main() {
 
       await tester.pump(const Duration(seconds: 9));
       expect(api.deleteCalls, 1);
+    });
+
+    // decisions § 3524
+    testWidgets('never deletes the review of the account signed in since',
+        (tester) async {
+      final api = _ReviewsApi(reviewerId: 'viewer');
+      await _pump(tester, api);
+
+      await tester.tap(_deleteReviewButton(tester));
+      await tester.pump();
+      api.user = 'somebody-else';
+      await tester.pump(const Duration(seconds: 9));
+      await tester.pump();
+
+      expect(api.deleteCalls, 0);
+      expect(find.textContaining('The signed-in account changed'),
+          findsOneWidget);
     });
 
     testWidgets('a failing commit restores the review and banners',
