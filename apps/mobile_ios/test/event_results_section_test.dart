@@ -5,6 +5,7 @@ import 'package:ui_kit/ui_kit.dart' show AppMenuButton;
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/screens/event_detail_screen.dart';
 import '../lib/social_service.dart';
+import '../lib/widgets/section_scroll_view.dart';
 
 EventResultView _result({
   required String? userId,
@@ -39,16 +40,18 @@ Future<void> _pump(
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       home: Scaffold(
-        body: EventResultsSection(
-          results: results,
-          myUserId: myUserId,
-          submitting: submitting,
-          onSubmit: onSubmit,
-          onRemove: onRemove,
-          eventTitle: 'Riverside 10K',
-          clubName: 'Richmond Run Club',
-          certificateDate: DateTime(2026, 6, 12),
-        ),
+        body: SectionScrollView(children: [
+          EventResultsSection(
+            results: results,
+            myUserId: myUserId,
+            submitting: submitting,
+            onSubmit: onSubmit,
+            onRemove: onRemove,
+            eventTitle: 'Riverside 10K',
+            clubName: 'Richmond Run Club',
+            certificateDate: DateTime(2026, 6, 12),
+          ),
+        ]),
       ),
     ),
   );
@@ -257,8 +260,8 @@ void main() {
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
-          body: SingleChildScrollView(
-            child: EventResultsSection(
+          body: SectionScrollView(children: [
+            EventResultsSection(
               results: results,
               myUserId: null,
               submitting: false,
@@ -269,7 +272,7 @@ void main() {
               certificateDate: DateTime(2026, 6, 12),
               courses: courses,
             ),
-          ),
+          ]),
         ),
       ));
     }
@@ -372,8 +375,8 @@ void main() {
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
-          body: SingleChildScrollView(
-            child: EventResultsSection(
+          body: SectionScrollView(children: [
+            EventResultsSection(
               results: results,
               myUserId: me,
               submitting: false,
@@ -391,7 +394,7 @@ void main() {
                     )
                   : null,
             ),
-          ),
+          ]),
         ),
       ));
       return calls;
@@ -471,6 +474,128 @@ void main() {
           resultApprovalAction(row('me', approved: true), myUserId: 'me'), isNull);
       expect(resultApprovalAction(row(null, approved: true), myUserId: null),
           isFalse);
+    });
+  });
+
+  group('EventResultsSection, a field of thousands (decisions § 3521)', () {
+    EventResultView finisher(int place, {String? course}) => EventResultView(
+          id: 'r-$place',
+          userId: 'u-$place',
+          displayName: 'Runner $place',
+          runId: null,
+          durationS: 1500 + place,
+          distanceM: 5000,
+          rank: place,
+          finisherStatus: 'finished',
+          organiserApproved: true,
+          ageGradePct: null,
+          note: null,
+          createdAt: DateTime(2026, 1, 1),
+          courseId: course,
+        );
+
+    Future<List<String>> pumpField(
+      WidgetTester tester,
+      List<EventResultView> results, {
+      String? me,
+      List<EventCourseView> courses = const [],
+    }) async {
+      final calls = <String>[];
+      await tester.pumpWidget(MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: SectionScrollView(children: [
+            EventResultsSection(
+              results: results,
+              myUserId: me,
+              submitting: false,
+              onSubmit: () {},
+              onRemove: () {},
+              eventTitle: 'Club race',
+              clubName: null,
+              certificateDate: DateTime(2026, 6, 12),
+              courses: courses,
+              moderation: ResultModeration(
+                busy: false,
+                onApprove: (r, a) =>
+                    calls.add('${a ? 'approve' : 'unverify'}:${r.id}'),
+                onEdit: (r) => calls.add('edit:${r.id}'),
+              ),
+            ),
+            const Text('After the results'),
+          ]),
+        ),
+      ));
+      return calls;
+    }
+
+    final own = find.byKey(const Key('event-own-result'));
+    List<EventResultView> field(int n) =>
+        [for (var i = 1; i <= n; i++) finisher(i)];
+
+    testWidgets('only the rows near the screen are built', (tester) async {
+      await pumpField(tester, field(5000));
+      expect(find.text('Runner 1'), findsOneWidget);
+      expect(
+          find
+              .textContaining(RegExp(r'^Runner \d+$'), skipOffstage: false)
+              .evaluate()
+              .length,
+          lessThan(60));
+    });
+
+    testWidgets('scrolling reaches the last row, its actions and what follows',
+        (tester) async {
+      final calls = await pumpField(tester, field(300));
+      await tester.scrollUntilVisible(find.text('After the results'), 500,
+          maxScrolls: 200);
+      await tester.pumpAndSettle();
+      expect(find.text('Runner 300'), findsOneWidget);
+      await tester.tap(find.byTooltip('Result actions for Runner 300'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Unverify'));
+      await tester.pumpAndSettle();
+      expect(calls, ['unverify:r-300']);
+    });
+
+    testWidgets("the viewer's row far down is also drawn above the list",
+        (tester) async {
+      await pumpField(tester, field(3000), me: 'u-2412');
+      expect(own, findsOneWidget);
+      for (final said in ['Runner 2412', '2412', '(you)']) {
+        expect(find.descendant(of: own, matching: find.text(said)),
+            findsOneWidget,
+            reason: said);
+      }
+    });
+
+    testWidgets('a viewer within the first hundred is drawn once',
+        (tester) async {
+      await pumpField(tester, field(3000), me: 'u-100');
+      expect(own, findsNothing);
+      await pumpField(tester, field(3000), me: 'u-101');
+      expect(own, findsOneWidget);
+    });
+
+    testWidgets('rows of the courses above count', (tester) async {
+      EventCourseView course(String id, int order) => EventCourseView(
+          id: id,
+          eventId: 'e',
+          routeId: null,
+          name: id,
+          distanceM: 5000,
+          sortOrder: order);
+      await pumpField(
+        tester,
+        [
+          for (var i = 1; i <= 120; i++) finisher(i, course: 'first'),
+          finisher(121, course: 'second'),
+        ],
+        me: 'u-121',
+        courses: [course('first', 0), course('second', 1)],
+      );
+      expect(own, findsOneWidget);
     });
   });
 

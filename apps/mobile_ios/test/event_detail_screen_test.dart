@@ -26,6 +26,7 @@ import '../lib/social_service.dart';
 import '../lib/widgets/course_lines_map.dart';
 import '../lib/widgets/loading_skeletons.dart';
 import '../lib/widgets/option_dialog.dart';
+import '../lib/widgets/section_scroll_view.dart';
 import 'exercise_demo_gate_on.dart';
 import 'pump_until.dart';
 import 'realtime_drain.dart';
@@ -2685,7 +2686,7 @@ void main() {
             child: child!,
           ),
           home: Scaffold(
-            body: ListView(children: [
+            body: SectionScrollView(children: [
               EventResultsSection(
                 results: [
                   EventResultView(
@@ -2749,7 +2750,7 @@ void main() {
             child: child!,
           ),
           home: Scaffold(
-            body: ListView(children: [
+            body: SectionScrollView(children: [
               EventResultsSection(
                 results: [
                   EventResultView(

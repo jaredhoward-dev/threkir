@@ -4733,8 +4733,15 @@ class EventDisciplineLabel extends StatelessWidget {
   }
 }
 
+/// Results past which the viewer's own row is also drawn above the list, as
+/// far down as web's `LONG_LIST_FIRST` stops.
 @visibleForTesting
-class EventResultsSection extends StatelessWidget {
+const ownResultFirstPast = 100;
+
+/// The rows are built as they near the viewport: a race can file thousands
+/// (decisions § 3521).
+@visibleForTesting
+class EventResultsSection extends StatelessWidget implements SliverSection {
   final List<EventResultView> results;
   final String? myUserId;
   final bool submitting;
@@ -4782,51 +4789,85 @@ class EventResultsSection extends StatelessWidget {
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context);
     final hasMine = myUserId != null && results.any((r) => r.userId == myUserId);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SectionHeader.title(
-          label: l10n.eventResultsTitle,
-          icon: Icons.emoji_events,
-          iconColor: theme.colorScheme.primary,
-          trailing: hasMine
-              ? TextButton(
-                  onPressed: submitting || onRemove == null
-                      ? null
-                      : () => _confirmRemove(context),
-                  child: Text(l10n.eventRemoveMine),
-                )
-              : FilledButton.tonalIcon(
-                  onPressed: submitting ? null : onSubmit,
-                  icon: const Icon(Icons.timer, size: 16),
-                  label: Text(submitting
-                      ? l10n.eventSubmitting
-                      : l10n.eventSubmitMyTime),
+    final List<({EventCourseView? course, List<EventResultView> results})>
+        groups = courses.length > 1
+            ? groupResultsByCourse(results, courses)
+            : [(course: null, results: results)];
+    final mineFarDown = _mineFarDown(groups);
+    return SliverMainAxisGroup(
+      slivers: [
+        SliverToBoxAdapter(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SectionHeader.title(
+                label: l10n.eventResultsTitle,
+                icon: Icons.emoji_events,
+                iconColor: theme.colorScheme.primary,
+                trailing: hasMine
+                    ? TextButton(
+                        onPressed: submitting || onRemove == null
+                            ? null
+                            : () => _confirmRemove(context),
+                        child: Text(l10n.eventRemoveMine),
+                      )
+                    : FilledButton.tonalIcon(
+                        onPressed: submitting ? null : onSubmit,
+                        icon: const Icon(Icons.timer, size: 16),
+                        label: Text(submitting
+                            ? l10n.eventSubmitting
+                            : l10n.eventSubmitMyTime),
+                      ),
+              ),
+              const SizedBox(height: 8),
+              if (results.isEmpty)
+                Text(
+                  l10n.eventNoResults,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
                 ),
+              if (mineFarDown != null)
+                KeyedSubtree(
+                  key: const Key('event-own-result'),
+                  child: _row(mineFarDown),
+                ),
+            ],
+          ),
         ),
-        const SizedBox(height: 8),
-        if (results.isEmpty)
-          Text(
-            l10n.eventNoResults,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          )
-        else if (courses.length > 1)
-          for (final group in groupResultsByCourse(results, courses)) ...[
-            Padding(
-              padding: const EdgeInsets.only(top: 8, bottom: 2),
-              child: Text(
-                group.course?.name ?? l10n.eventResultsOtherCourse,
-                style: theme.textTheme.labelLarge,
+        for (final group in groups) ...[
+          if (courses.length > 1)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.only(top: 8, bottom: 2),
+                child: Text(
+                  group.course?.name ?? l10n.eventResultsOtherCourse,
+                  style: theme.textTheme.labelLarge,
+                ),
               ),
             ),
-            ...group.results.map(_row),
-          ]
-        else
-          ...results.map(_row),
+          SliverList.builder(
+            itemCount: group.results.length,
+            itemBuilder: (_, i) => _row(group.results[i]),
+          ),
+        ],
       ],
     );
+  }
+
+  /// The viewer's result when it stands past [ownResultFirstPast] rows.
+  EventResultView? _mineFarDown(
+      List<({EventCourseView? course, List<EventResultView> results})> groups) {
+    if (myUserId == null) return null;
+    var above = 0;
+    for (final group in groups) {
+      final at = group.results.indexWhere((r) => r.userId == myUserId);
+      if (at >= 0) {
+        return above + at >= ownResultFirstPast ? group.results[at] : null;
+      }
+      above += group.results.length;
+    }
+    return null;
   }
 
   Widget _row(EventResultView r) => _ResultRow(
