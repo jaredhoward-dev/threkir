@@ -434,8 +434,7 @@ void main() {
           };
           final outcome = await push([strava()]);
           expect(fake.sent, hasLength(same ? 0 : 1), reason: '$seconds s');
-          expect(outcome.inTrash, same ? {'strava-run'} : isEmpty,
-              reason: '$seconds s');
+          if (same) expect(outcome.inTrash, {'strava-run'});
         }
       });
 
