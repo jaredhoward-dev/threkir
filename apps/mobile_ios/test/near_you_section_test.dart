@@ -4,7 +4,8 @@ import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:geolocator/geolocator.dart' show Position;
+import 'package:geolocator/geolocator.dart'
+    show PermissionDeniedException, Position;
 
 import '../lib/geocoding.dart' show GeocodedPlace, PlaceLookup;
 import '../lib/known_place.dart';
@@ -132,14 +133,32 @@ void main() {
     expect(find.text('Near your location'), findsOneWidget);
   });
 
-  testWidgets('a refused location says so and keeps the ask card',
-      (tester) async {
-    await _pump(tester, place: null, fetch: (_) async => const []);
-    await tester.tap(find.byKey(const ValueKey('near-you-use-location')));
+  testWidgets('a refused location says so with Open settings, no fix offers '
+      'another try, and the ask card stays', (tester) async {
+    Object? error = const PermissionDeniedException('denied');
+    await _pump(tester,
+        place: null,
+        fetch: (_) async => const [],
+        locate: () async => error == null ? _fix(51.5, -0.1) : throw error);
+    final use = find.byKey(const ValueKey('near-you-use-location'));
+    await tester.tap(use);
     await tester.pump();
     await tester.pump();
     expect(find.byKey(const ValueKey('near-you-ask')), findsOneWidget);
+    expect(find.text('Location is off for this app. Turn it on in Settings.'),
+        findsOneWidget);
+    expect(find.byKey(const Key('locate-open-settings')), findsOneWidget);
+
+    error = StateError('no fix');
+    await tester.tap(use);
+    await tester.pump();
+    await tester.pump();
     expect(find.text("Couldn't get your location."), findsOneWidget);
+    error = null;
+    await tester.tap(find.byKey(const Key('locate-try-again')));
+    await tester.pump();
+    await tester.pump();
+    expect(find.byKey(const ValueKey('near-you-ask')), findsNothing);
   });
 
   testWidgets('a typed place is looked up and named', (tester) async {

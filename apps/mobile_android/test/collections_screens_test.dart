@@ -3,6 +3,7 @@ import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:geolocator/geolocator.dart';
 
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/screens/collection_checklist_screen.dart';
@@ -142,6 +143,19 @@ class _FakeApi extends ApiClient {
   }
 }
 
+Position _fix(double lat, double lng) => Position(
+      latitude: lat,
+      longitude: lng,
+      timestamp: DateTime.utc(2026, 1, 1),
+      accuracy: 5,
+      altitude: 0,
+      altitudeAccuracy: 0,
+      heading: 0,
+      headingAccuracy: 0,
+      speed: 0,
+      speedAccuracy: 0,
+    );
+
 Future<({double lat, double lng})?> _nearShenandoah() async =>
     (lat: 38.5, lng: -78.68);
 
@@ -232,25 +246,59 @@ void main() {
       expect(find.byKey(const Key('collections-near-empty')), findsNothing);
     });
 
-    testWidgets('no known place says so with a retry, never a prompt',
-        (tester) async {
+    testWidgets('no known place says so and asks only on the tap; a refusal '
+        'says how to turn it on, and a fix lists the parks', (tester) async {
       var asked = 0;
       await tester.pumpWidget(_app(CollectionsScreen(
         api: _FakeApi(),
-        locate: () async {
+        locate: () async => null,
+        askLocation: () async {
           asked += 1;
-          return asked == 1 ? null : (lat: 38.5, lng: -78.68);
+          if (asked == 1) throw const PermissionDeniedException('denied');
+          return _fix(38.5, -78.68);
         },
       )));
       await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(
-          find.text('Parks near you'), 200,
+      final use = find.byKey(const Key('collections-near-use-location'));
+      await tester.scrollUntilVisible(use, 200,
           scrollable: find.byType(Scrollable).first);
       await tester.pumpAndSettle();
       expect(find.text("Couldn't work out where you are."), findsOneWidget);
-      await tester.tap(find.byKey(const Key('collections-near-retry')));
+      expect(asked, 0);
+
+      await tester.tap(use);
       await tester.pumpAndSettle();
+      expect(find.text('Location is off for this app. Turn it on in Settings.'),
+          findsOneWidget);
+      expect(find.byKey(const Key('locate-open-settings')), findsOneWidget);
+
+      await tester.ensureVisible(use);
+      await tester.tap(use);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('collections-near-problem')), findsNothing);
       expect(find.byKey(const Key('collections-near-shen')), findsOneWidget);
+    });
+
+    testWidgets('a failed Use my location keeps the saved place in use',
+        (tester) async {
+      await tester.pumpWidget(_app(CollectionsScreen(
+        api: _FakeApi(
+          savedPlaceGate: true,
+          savedPlace: UserSavedPlaceRow(
+              userId: 'u1', lat: 38.5, lng: -78.68, updatedAt: DateTime.utc(2026)),
+        ),
+        locate: () async => null,
+        askLocation: () async => throw const LocationServiceDisabledException(),
+      )));
+      await tester.pumpAndSettle();
+      final use = find.byKey(const Key('collections-near-use-location'));
+      await tester.scrollUntilVisible(use, 200,
+          scrollable: find.byType(Scrollable).first);
+      await tester.pumpAndSettle();
+      await tester.tap(use);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('locate-try-again')), findsOneWidget);
+      expect(find.text('From your saved place'), findsOneWidget);
     });
 
     testWidgets('a failed parks read keeps the collections and says so',

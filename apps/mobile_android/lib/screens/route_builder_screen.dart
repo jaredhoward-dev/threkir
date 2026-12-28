@@ -9,7 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_map/flutter_map.dart';
-import 'package:geolocator/geolocator.dart';
+import 'package:geolocator/geolocator.dart' show Position;
 import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import 'package:ui_kit/ui_kit.dart'
@@ -69,6 +69,7 @@ import '../widgets/live_run_map.dart'
         mapDraftLine,
         mapOverlapLine,
         solidMapLine;
+import '../widgets/locate_problem.dart';
 import '../widgets/map_attribution.dart';
 import '../widgets/park_course_map.dart' show animateCameraFit;
 import '../widgets/snap_to_start.dart';
@@ -195,8 +196,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
 
   /// Why Locate could not place the reader: a note over the mode row,
   /// never a banner over the map, with Open settings for a refusal for good.
-  String? _locateNote;
-  bool _locateOffersSettings = false;
+  LocateProblem? _locateProblem;
   StreamSubscription<Position>? _openingFixes;
 
   // Waypoint + polyline state.
@@ -1264,8 +1264,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
       final at = LatLng(pos.latitude, pos.longitude);
       setState(() {
         _readerPlace = at;
-        _locateNote = null;
-        _locateOffersSettings = false;
+        _locateProblem = null;
       });
       // Never out: a closer view keeps its zoom, as Explore's locate does.
       _map.move(at, math.max(_map.camera.zoom, 15));
@@ -1273,11 +1272,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
       debugPrint('route builder location unavailable: $e');
       if (!mounted) return;
       final l10n = AppLocalizations.of(context);
-      setState(() {
-        _locateNote = l10n.routeBuilderLocationUnavailable(
-            browseLocateErrorText(l10n, e));
-        _locateOffersSettings = e is LocationPermanentlyDeniedException;
-      });
+      setState(() => _locateProblem = LocateProblem.from(l10n, e));
     }
   }
 
@@ -1948,22 +1943,17 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
             onCancelDrag: () => setState(() => _dragIndex = null),
             onDeleteDragged: _deleteSelectedWaypoint,
           ),
-          if (_locateNote case final note?)
+          if (_locateProblem case final problem?)
             Padding(
               key: const Key('route-builder-locate-note'),
               padding: const EdgeInsetsDirectional.fromSTEB(16, 4, 4, 4),
               child: Row(
                 children: [
                   Expanded(
-                    child: Text(note, style: theme.textTheme.bodyMedium),
+                    child: Text(problem.message,
+                        style: theme.textTheme.bodyMedium),
                   ),
-                  if (_locateOffersSettings)
-                    TextButton(
-                      onPressed: () => unawaited(Geolocator.openAppSettings()),
-                      child: Text(l10n.runOpenSettings),
-                    )
-                  else
-                    const SizedBox(width: 12),
+                  LocateProblemButton(problem: problem, onRetry: _locate),
                 ],
               ),
             ),

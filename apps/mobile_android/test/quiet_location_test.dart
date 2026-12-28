@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/last_browse_fix.dart';
 import '../lib/quiet_location.dart';
+import '../lib/widgets/locate_problem.dart';
 
 Position _fix(double lat) => Position(
   latitude: lat,
@@ -260,26 +261,63 @@ void main() {
     });
   });
 
-  group('browseLocateErrorText', () {
+  group('LocateProblem', () {
     final l10n = lookupAppLocalizations(const Locale('en'));
 
-    test('names the reason a Locate tap failed', () {
-      expect(
-          browseLocateErrorText(
-              l10n, const PermissionDeniedException('denied')),
-          'location permission is off');
-      expect(
-          browseLocateErrorText(l10n, const LocationServiceDisabledException()),
-          'location is turned off on this device');
-      expect(browseLocateErrorText(l10n, TimeoutException('fix')),
-          'no position yet, try again in a moment');
+    test('a refused permission opens settings, asked once or for good', () {
+      for (final e in [
+        const PermissionDeniedException('denied'),
+        const LocationPermanentlyDeniedException(),
+      ]) {
+        final problem = LocateProblem.from(l10n, e);
+        expect(problem.message,
+            'Location is off for this app. Turn it on in Settings.');
+        expect(problem.opensSettings, isTrue);
+      }
     });
 
-    test('anything else reads as the generic error, never the raw text', () {
-      final text = browseLocateErrorText(l10n, StateError('plugin internals'));
-      expect(text, l10n.authErrorGeneric);
-      expect(text, isNot(contains('plugin internals')));
+    test('location switched off, no fix in time and anything else say so and '
+        'try again, never with the raw text', () {
+      for (final (error, message) in <(Object, String)>[
+        (
+          const LocationServiceDisabledException(),
+          'Location is turned off on this device. Turn it on, then try again.'
+        ),
+        (
+          TimeoutException('fix'),
+          'No position yet. Try again in a moment.'
+        ),
+        (StateError('plugin internals'), "Couldn't get your location."),
+      ]) {
+        final problem = LocateProblem.from(l10n, error);
+        expect(problem.message, message);
+        expect(problem.opensSettings, isFalse);
+      }
     });
+  });
+
+  // Opening a screen never raises the system prompt (decisions § 3481): the
+  // one browse path that can ask is locateForBrowse, reached from a tap. The
+  // others ask at START, at a drive's Start and on the onboarding page.
+  test('only the named files can raise the location prompt', () {
+    const asks = {
+      'lib/quiet_location.dart',
+      'lib/course_drive_location.dart',
+      'lib/pre_run_status.dart',
+      'lib/screens/onboarding_screen.dart',
+      'lib/screens/run_screen.dart',
+    };
+    final found = {
+      for (final f in Directory('lib')
+          .listSync(recursive: true)
+          .whereType<File>()
+          .where((f) => f.path.endsWith('.dart')))
+        if (RegExp(r'Geolocator\s*\.requestPermission|'
+                r'Permission\.location(WhenInUse|Always)?\s*\.request')
+            .hasMatch(f.readAsStringSync()))
+          f.path.replaceAll(r'\', '/'),
+    };
+    expect(found, asks);
   });
 
   group('only the recorder may ask for more than a browse fix', () {

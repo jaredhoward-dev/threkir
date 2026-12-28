@@ -283,11 +283,11 @@ void main() {
       (
         'a refusal',
         const PermissionDeniedException('denied'),
-        'location permission is off',
+        'Location is off for this app',
       ),
-      ('no fix in time', TimeoutException('fix'), 'no position yet'),
+      ('no fix in time', TimeoutException('fix'), 'No position yet'),
     ]) {
-      testWidgets('$name says why under the field and narrows nothing',
+      testWidgets('$name says why and narrows nothing',
           (tester) async {
         narrow(tester);
         final service = _FakeRaceService();
@@ -299,6 +299,11 @@ void main() {
 
         expect(tester.takeException(), isNull);
         expect(find.textContaining(reason), findsOneWidget);
+        expect(
+            find.byKey(Key(error is PermissionDeniedException
+                ? 'locate-open-settings'
+                : 'locate-try-again')),
+            findsOneWidget);
         expect(service.lastNear, isNull);
         expect(chip(tester, nearMe).selected, isFalse);
         expect(chip(tester, nearMe).onSelected, isNotNull,

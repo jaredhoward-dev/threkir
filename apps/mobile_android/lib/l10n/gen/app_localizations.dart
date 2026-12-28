@@ -7299,12 +7299,6 @@ abstract class AppLocalizations {
   /// **'Saved locally. {detail} Will sync next time.'**
   String routeBuilderSavedLocally(String detail);
 
-  /// Banner shown when the Locate-me FAB can't get a position
-  ///
-  /// In en, this message translates to:
-  /// **'Location unavailable: {error}'**
-  String routeBuilderLocationUnavailable(String error);
-
   /// Friendly save-route error message when Supabase couldn't be reached
   ///
   /// In en, this message translates to:
@@ -8455,18 +8449,6 @@ abstract class AppLocalizations {
   /// **'Could not load more — check your connection'**
   String get exploreRoutesLoadMoreFailed;
 
-  /// Error state shown when location permission is denied in near-me mode
-  ///
-  /// In en, this message translates to:
-  /// **'Location permission required to find nearby routes'**
-  String get exploreRoutesLocationPermissionRequired;
-
-  /// Error state shown when a near-me search cannot get a position; {error} is the lower-case reason (location off, no fix in time)
-  ///
-  /// In en, this message translates to:
-  /// **'Location unavailable: {error}'**
-  String exploreRoutesNearbyLocationUnavailable(String error);
-
   /// Error state shown when a near-me search fails
   ///
   /// In en, this message translates to:
@@ -8478,12 +8460,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No routes match your search'**
   String get exploreRoutesEmptyNoMatch;
-
-  /// Explore's Near me when location was refused for good, above an Open settings button
-  ///
-  /// In en, this message translates to:
-  /// **'Location is off for this app. Turn it on in Settings to see routes near you.'**
-  String get exploreRoutesLocationOff;
 
   /// Explore's empty state when filters are on and nothing matches, above a Clear filters button
   ///
@@ -9997,7 +9973,7 @@ abstract class AppLocalizations {
   /// **'Near a place'**
   String get discoverNearPlaceholder;
 
-  /// Events tab Filters sheet — chip that centres the search on the best place the app already knows, and the active chip's value then. Web twin discover.nearMe
+  /// Events tab and Races & courses Filters sheets: chip that centres the search on where the runner is (this may raise the system permission prompt), and the active chip's value then. Web twin discover.nearMe
   ///
   /// In en, this message translates to:
   /// **'Near me'**
@@ -10014,12 +9990,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t find that place.'**
   String get discoverNearNoMatch;
-
-  /// Events tab Filters sheet — Near me found no remembered map view, no granted location fix and no recorded run start to centre on
-  ///
-  /// In en, this message translates to:
-  /// **'Couldn\'t work out where you are. Try a place instead.'**
-  String get discoverNearUnavailable;
 
   /// Events tab result card — how far the club's public point is from the search centre, after the category and cadence. Web twin discover.distanceAway
   ///
@@ -17465,12 +17435,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Save failed: {error}'**
   String privacyZonesSaveFailed(Object error);
-
-  /// Banner shown when the Locate FAB can't get a fix
-  ///
-  /// In en, this message translates to:
-  /// **'Location unavailable: {error}'**
-  String privacyZonesLocationUnavailable(Object error);
 
   /// Save button in the AppBar
   ///
@@ -37482,22 +37446,22 @@ abstract class AppLocalizations {
   /// **'Try again'**
   String get routeDetailLineRetry;
 
-  /// Reason after "Location unavailable:" when a Locate tap finds location permission refused. Lower-case: it follows a colon.
+  /// Shown when a tapped Near me, Use my location or Locate finds location permission refused, above an Open settings button.
   ///
   /// In en, this message translates to:
-  /// **'location permission is off'**
+  /// **'Location is off for this app. Turn it on in Settings.'**
   String get locationErrorPermissionDenied;
 
-  /// Reason after "Location unavailable:" when a Locate tap finds the device location switched off. Lower-case: it follows a colon.
+  /// Shown when a tapped Near me, Use my location or Locate finds the device's location switched off, above a Retry button.
   ///
   /// In en, this message translates to:
-  /// **'location is turned off on this device'**
+  /// **'Location is turned off on this device. Turn it on, then try again.'**
   String get locationErrorServicesOff;
 
-  /// Reason after "Location unavailable:" when a Locate tap gets no position in time. Lower-case: it follows a colon.
+  /// Shown when a tapped Near me, Use my location or Locate gets no position in time, above a Retry button.
   ///
   /// In en, this message translates to:
-  /// **'no position yet, try again in a moment'**
+  /// **'No position yet. Try again in a moment.'**
   String get locationErrorNoFix;
 
   /// Banner when an imported route file parses but holds no line of two or more points (or is not a route file at all).
@@ -41944,12 +41908,6 @@ abstract class AppLocalizations {
   /// **'Couldn\'t work out where you are.'**
   String get collectionsNearUnknown;
 
-  /// Collections list — button that works the Parks near you place out again
-  ///
-  /// In en, this message translates to:
-  /// **'Try again'**
-  String get collectionsNearRetry;
-
   /// Collections list — Parks near you with no park inside the chosen radius; {radius} is a formatted distance (50 km). Web twin collections.nearEmpty
   ///
   /// In en, this message translates to:
@@ -41979,12 +41937,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Use my saved place'**
   String get collectionsSavedPlaceUseUnnamed;
-
-  /// Collections list — button that measures Parks near you from where the phone is instead of the saved place
-  ///
-  /// In en, this message translates to:
-  /// **'Use my location'**
-  String get collectionsSavedPlaceUseDevice;
 
   /// Collections list — line saying Parks near you is measured from the saved place, which is coordinates only (no name). Web twin collections.savedPlaceFromUnnamed
   ///
@@ -42148,7 +42100,7 @@ abstract class AppLocalizations {
   /// **'See runs, clubs, races and courses close to you. Your location is used to look and is not saved.'**
   String get nearYouAskBody;
 
-  /// Near you section — filled button that asks for the device's location (this may raise the system permission prompt)
+  /// Near you section and Parks near you: button that asks for the device's location (this may raise the system permission prompt)
   ///
   /// In en, this message translates to:
   /// **'Use my location'**
@@ -42172,7 +42124,7 @@ abstract class AppLocalizations {
   /// **'Couldn\'t find that place.'**
   String get nearYouPlaceNotFound;
 
-  /// Near you section — shown in the ask card when Use my location was tapped and no position could be read (permission refused, location off, no fix)
+  /// Shown when a tapped Near me, Use my location or Locate fails for any reason but a refused permission, location switched off or no position in time, above a Retry button.
   ///
   /// In en, this message translates to:
   /// **'Couldn\'t get your location.'**
