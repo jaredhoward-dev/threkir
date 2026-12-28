@@ -49,6 +49,7 @@ const STUBS: [RegExp, string][] = [
 	],
 	[/i18n\/error_copy\.ts$/, 'export const errorCopy = (e) => String(e?.message ?? e);'],
 	[/core\/data\.ts$/, DATA],
+	[/\/supabase(?:\.ts)?$/, 'export const supabase = {};'],
 	[/core\/supabase_error\.ts$/, 'export const dbError = (e) => e;'],
 	[/stores\/auth\.svelte\.ts$/, "export const auth = { user: { id: 'me' }, loggedIn: true };"],
 	[/stores\/toast\.svelte\.ts$/, 'export const showToast = () => {};'],
@@ -60,7 +61,7 @@ const STUBS: [RegExp, string][] = [
 	],
 	[/util\/smart_back\.ts$/, 'export const smartBack = () => ({ handle: () => {} });'],
 	[/^\$app\/navigation$/, 'export const beforeNavigate = (guard) => (globalThis.leaveGuard = guard); export const goto = async () => {};'],
-	[/(?:ChallengeProgressBar|ExerciseDemo|AppSearchField|OfficialBadge)\.svelte$/, NOTHING],
+	[/(?:ActionMenu|AppSearchField|ChallengeProgressBar|ExerciseDemo|GrisnirArt|OfficialBadge)\.svelte$/, NOTHING],
 ];
 
 type Answer = (...args: unknown[]) => unknown;
