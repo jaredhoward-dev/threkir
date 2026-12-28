@@ -10361,7 +10361,12 @@ export type Database = {
         }
       }
       latest_race_pings: {
-        Args: { p_event_id: string; p_instance_start: string }
+        Args: {
+          p_after?: string
+          p_event_id: string
+          p_instance_start: string
+          p_limit?: number
+        }
         Returns: {
           at: string
           bpm: number | null

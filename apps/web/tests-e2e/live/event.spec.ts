@@ -6,6 +6,7 @@ import {
 	insertRacePings,
 	insertRaceSession
 } from '../fixtures/simulate';
+import { acceptCookieConsent } from '../fixtures/helpers';
 import { USER_A, USER_B, USER_C_PRO } from '../fixtures/users';
 
 const SYDNEY_RUN_CLUB_ID = 'c1111111-0000-0000-0000-000000000001';
@@ -586,6 +587,58 @@ test.describe('/live/event/[id]/[instance] — no realtime', () => {
 			const before = asked;
 			await page.clock.runFor(200_000);
 			expect(asked).toBe(before);
+		} finally {
+			await deleteRaceState(eventId, startsAt);
+		}
+	});
+
+	test('a field past the server row cap is on the board whole, and the page says when trails are cut', async ({
+		page,
+		context,
+		mockRoute
+	}) => {
+		await acceptCookieConsent(context);
+		const startsAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+		const eventId = await insertEvent({
+			club_id: SYDNEY_RUN_CLUB_ID,
+			author_id: USER_A.id,
+			title: `e2e live-event big field ${Date.now()}`,
+			starts_at: startsAt
+		});
+		const runner = (i: number) => `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`;
+		const field = Array.from({ length: 1005 }, (_, i) => ({
+			user_id: runner(i + 1),
+			at: new Date().toISOString(),
+			lat: OUT_OF_ZONE_LAT,
+			lng: OUT_OF_ZONE_LNG,
+			distance_m: 1_000 + i,
+			elapsed_s: 600,
+			coarse: false,
+			since_start_line_s: null
+		}));
+		const json = (body: unknown) => ({
+			status: 200,
+			contentType: 'application/json',
+			body: JSON.stringify(body)
+		});
+		try {
+			await insertRaceSession({
+				event_id: eventId,
+				instance_start: startsAt,
+				status: 'running',
+				started_at: new Date(Date.now() - 10 * 60 * 1000).toISOString(),
+				started_by: USER_A.id
+			});
+			await mockRoute(page, '**/rest/v1/rpc/latest_race_pings*', (route) => {
+				const after = new URL(route.request().url()).searchParams.get('p_after') ?? '';
+				return route.fulfill(json(field.filter((p) => p.user_id > after).slice(0, 1000)));
+			});
+			await mockRoute(page, '**/rest/v1/race_pings*', (route) =>
+				route.fulfill(json(field.slice(0, 1000).map(({ user_id, lat, lng }) => ({ user_id, lat, lng }))))
+			);
+			await page.goto(`/live/event/${eventId}/${encodeURIComponent(startsAt)}`);
+			await expect(page.locator('.leaderboard .count')).toHaveText('1005', { timeout: 15_000 });
+			await expect(page.getByTestId('live-trails-cut')).toBeVisible();
 		} finally {
 			await deleteRaceState(eventId, startsAt);
 		}
