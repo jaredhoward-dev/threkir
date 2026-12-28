@@ -167,14 +167,30 @@ test('the event page reads what a change touched, and nothing while hidden', () 
 	assert.match(handler("table: 'event_results'"), /\(\) => resultReads\.changed\(\)/);
 	assert.match(handler("table: 'race_sessions'"), /\(\) => raceReads\.changed\(\)/);
 	assert.match(handler("event: 'race-state-changed'"), /\(\) => raceReads\.changed\(\)/);
+	assert.match(handler("event: 'result-claims-changed'"), /\(\) => claimReads\.changed\(\)/);
 	assert.match(handler("table: 'event_attendees'"), /\(isOwnPlace\(change, myUserId\) \? pageReads : peopleReads\)\.changed\(\)/);
 	assert.match(handler("table: 'club_posts'"), /postMayBeOnPage\(change, event\.id, eventPosts\.map\(\(p\) => p\.id\)\)\) postReads\.changed\(\)/);
 	assert.doesNotMatch(blocks.join(''), /reloadInstance|load\(/, 'a change must not read the whole page itself');
 	// The parts read the whole page only through what tells them it is owed.
-	assert.equal([...eventPage.matchAll(/new ChangeReads\(/g)].length, 5);
+	assert.equal([...eventPage.matchAll(/new ChangeReads\(/g)].length, 6);
 	assert.match(eventPage, /if \(subscribedBefore\) setTimeout\(\(\) => pageReads\.changed\(\)/);
 	assert.match(eventPage, /event &&\s*isAthletic &&\s*!\(raceKnown/);
-	assert.match(eventPage, /for \(const r of \[pageReads, peopleReads, postReads, raceReads, resultReads\]\) r\.dispose\(\);/);
+	assert.match(eventPage, /for \(const r of \[pageReads, peopleReads, postReads, raceReads, resultReads, claimReads\]\) r\.dispose\(\);/);
+});
+
+// `event_result_claims` is on no publication, so the page that writes a claim
+// tells the others, and only one that shows claims reads for it.
+test('the event page says a claim was made or decided, without saying whose', () => {
+	const eventPage = readFileSync(resolve('src/routes/clubs/[slug]/events/[id]/+page.svelte'), 'utf-8');
+	assert.match(eventPage, /await requestEventResultClaim\(resultId\);\s*broadcastClaimsChanged\(\);/);
+	assert.match(eventPage, /await decideEventResultClaim\(claimId, approve\);\s*broadcastClaimsChanged\(\);/);
+	assert.match(eventPage, /event: 'result-claims-changed', payload: \{\} \}/);
+	const from = eventPage.indexOf('async function readChangedClaims()');
+	const read = eventPage.slice(from, eventPage.indexOf('\n\t}', from));
+	assert.match(read, /if \(!claimant && !organiser\) return;[\s\S]*await changedOn\(\)/);
+	assert.match(read, /await throwIfGone\(id\)/);
+	assert.match(read, /if \(!reads\.lands\(`claims \$\{instance\}`, turn\)\) return;\s*if \(mine\)/);
+	assert.doesNotMatch(read, /fetchEventResults/);
 });
 
 test('live/event: both refetchers are disposed on destroy', () => {

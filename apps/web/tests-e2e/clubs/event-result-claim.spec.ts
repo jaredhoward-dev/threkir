@@ -146,3 +146,42 @@ test.describe('bib-result claim — organiser approval', () => {
 		expect(data.user_id).toBeNull();
 	});
 });
+
+test.describe('bib-result claim — organiser page already open', () => {
+	test.use({ storageState: USER_A.storageStatePath });
+	let eventId: string | null = null;
+	test.afterEach(async () => {
+		if (eventId) await deleteEvent(eventId).catch(() => {});
+		eventId = null;
+	});
+
+	test('a new claim joins the queue without a reload', async ({ page, browser }) => {
+		const instanceStart = new Date(Date.now() + 9 * 24 * 3600 * 1000).toISOString();
+		eventId = await insertEvent({
+			club_id: RICHMOND_RUN_CLUB_ID,
+			author_id: USER_A.id,
+			title: `e2e-claim-live ${Date.now()}`,
+			starts_at: instanceStart,
+			distance_m: 10000
+		});
+		await seedBibResult(eventId, instanceStart, crypto.randomUUID());
+		const url = `/clubs/richmond-run-club/events/${eventId}`;
+		await page.goto(url);
+		await expect(page.locator('.page.realtime-ready')).toBeVisible({ timeout: 20_000 });
+		await expect(page.getByRole('heading', { name: /^Results \(1\)/ })).toBeVisible();
+		await expect(page.getByRole('heading', { name: /^Result claims/ })).toHaveCount(0);
+
+		const claimant = await browser.newContext({ storageState: USER_B.storageStatePath });
+		try {
+			const other = await claimant.newPage();
+			await other.goto(url);
+			await expect(other.locator('.page.realtime-ready')).toBeVisible({ timeout: 20_000 });
+			await other.getByRole('button', { name: 'This is me' }).click();
+			await expect(other.getByText('Claim pending')).toBeVisible({ timeout: 10_000 });
+
+			await expect(page.getByRole('heading', { name: /^Result claims/ })).toBeVisible({ timeout: 15_000 });
+		} finally {
+			await claimant.close();
+		}
+	});
+});
