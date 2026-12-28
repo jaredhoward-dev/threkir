@@ -11540,11 +11540,7 @@ export type Database = {
       purge_stale_plan_change_drafts: { Args: never; Returns: number }
       purge_stale_training_plan_drafts: { Args: never; Returns: number }
       race_board_changes: {
-        Args: {
-          p_event_id: string
-          p_instance_start: string
-          p_since?: string
-        }
+        Args: { p_event_id: string; p_instance_start: string; p_since?: string }
         Returns: Json
       }
       race_course_review_queue: {

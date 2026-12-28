@@ -28,7 +28,6 @@
 		proposePlanChange,
 	} from '#lib/core/data.ts';
 	import { dbError, thrownMessage } from '#lib/core/supabase_error.ts';
-	import { activeFormatLocale } from '#lib/format/time.ts';
 	import { fmtKm } from '#lib/format/units.svelte.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { formatList } from '#lib/i18n/list_format.ts';
@@ -46,9 +45,10 @@
 		type SeasonEdit,
 	} from '#lib/training/plan_edit/season.ts';
 	import { PlanEditError, requestPlanEdits } from '#lib/training/plan_edit_client.ts';
+	import { planDayLabel } from '#lib/training/plan_app_change_text.ts';
 	import { plansFollowing } from '#lib/training/plan_current.ts';
 	import { recentRunVolume, type RunForVolume } from '#lib/training/plan_ramp.ts';
-	import { parseISO, todayISO } from '#lib/training/training.ts';
+	import { todayISO } from '#lib/training/training.ts';
 	import { workoutKindLabel } from '#lib/training/workout_labels.ts';
 
 	interface Props {
@@ -269,17 +269,9 @@
 		phase = 'discarded';
 	}
 
-	function dayLabel(iso: string): string {
-		return parseISO(iso).toLocaleDateString(activeFormatLocale(), {
-			weekday: 'short',
-			day: 'numeric',
-			month: 'short',
-		});
-	}
-
 	function describe(s: WorkoutState): string {
 		const size = s.distanceM != null && s.distanceM > 0 ? ` · ${fmtKm(s.distanceM)}` : '';
-		return `${dayLabel(s.scheduledDate)} · ${workoutKindLabel(s.kind)}${size}`;
+		return `${planDayLabel(s.scheduledDate)} · ${workoutKindLabel(s.kind)}${size}`;
 	}
 
 	onMount(() => {
@@ -381,7 +373,7 @@
 							{/each}
 							{#each b.check.stackedDays as d (d.join('|'))}
 								<li>
-									{m('planDetail.aiAdjustWarnStacked', { first: dayLabel(d[0]), second: dayLabel(d[1]) })}
+									{m('planDetail.aiAdjustWarnStacked', { first: planDayLabel(d[0]), second: planDayLabel(d[1]) })}
 								</li>
 							{/each}
 						</ul>

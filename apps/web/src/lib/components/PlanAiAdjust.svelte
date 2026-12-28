@@ -22,7 +22,6 @@
 	} from '#lib/core/data.ts';
 	import { AI_CONSENT_HREF } from '#lib/core/ai_disclosure.ts';
 	import { thrownMessage } from '#lib/core/supabase_error.ts';
-	import { activeFormatLocale } from '#lib/format/time.ts';
 	import { fmtKm } from '#lib/format/units.svelte.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { formatList } from '#lib/i18n/list_format.ts';
@@ -44,9 +43,9 @@
 	} from '#lib/training/plan_edit/ops.ts';
 	import { aiPlanEditPayload, planEditBlock } from '#lib/training/plan_edit/season.ts';
 	import { PlanEditError, requestPlanEdits } from '#lib/training/plan_edit_client.ts';
+	import { planDayLabel } from '#lib/training/plan_app_change_text.ts';
 	import type { PlanRace } from '#lib/training/plan_races.ts';
 	import { recentRunVolume, type RunForVolume } from '#lib/training/plan_ramp.ts';
-	import { parseISO } from '#lib/training/training.ts';
 	import { workoutKindLabel } from '#lib/training/workout_labels.ts';
 	import type { PlanWeek, PlanWorkout, TrainingPlan } from '#lib/types.ts';
 
@@ -257,17 +256,9 @@
 		}
 	}
 
-	function dayLabel(iso: string): string {
-		return parseISO(iso).toLocaleDateString(activeFormatLocale(), {
-			weekday: 'short',
-			day: 'numeric',
-			month: 'short',
-		});
-	}
-
 	function describe(s: WorkoutState): string {
 		const size = s.distanceM != null && s.distanceM > 0 ? ` · ${fmtKm(s.distanceM)}` : '';
-		return `${dayLabel(s.scheduledDate)} · ${workoutKindLabel(s.kind)}${size}`;
+		return `${planDayLabel(s.scheduledDate)} · ${workoutKindLabel(s.kind)}${size}`;
 	}
 
 	onMount(() => {
@@ -375,7 +366,7 @@
 						<li>{m('planDetail.aiAdjustWarnBand', { n: w.weekIndex + 1 })}</li>
 					{/each}
 					{#each result.check.stackedDays as d (d.join('|'))}
-						<li>{m('planDetail.aiAdjustWarnStacked', { first: dayLabel(d[0]), second: dayLabel(d[1]) })}</li>
+						<li>{m('planDetail.aiAdjustWarnStacked', { first: planDayLabel(d[0]), second: planDayLabel(d[1]) })}</li>
 					{/each}
 				</ul>
 			{/if}
