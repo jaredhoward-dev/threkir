@@ -30,9 +30,15 @@ test('effortStanding: a held effort never shows a rank, even when one arrives', 
 	assert.equal(effortStanding({ state: 'excluded', state_reason: null }, 1).kind, 'held');
 });
 
-test('effortStanding: a row without a state (a board row) or an unknown state keeps the rank', () => {
+test('effortStanding: a row without a state (a board row) keeps the rank', () => {
 	assert.deepEqual(effortStanding({}, 2), { kind: 'rank', rank: 2 });
-	assert.deepEqual(effortStanding({ state: 'something_new', state_reason: 'x' }, null), { kind: 'rank', rank: null });
+	assert.deepEqual(effortStanding({ state: null }, 2), { kind: 'rank', rank: 2 });
+});
+
+test('effortStanding: a state this build cannot name is no place, even when a rank arrives', () => {
+	const standing = { kind: 'unknown', labelKey: 'segmentEfforts.rankUnknown' };
+	assert.deepEqual(effortStanding({ state: 'something_new', state_reason: 'x' }, 1), standing);
+	assert.deepEqual(effortStanding({ state: '' }, 1), standing);
 });
 
 test('effortStanding: an unclaimed time is not on the board, never a rank, even when one arrives', () => {

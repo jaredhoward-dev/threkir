@@ -18,6 +18,7 @@ import { fileURLToPath } from 'node:url';
 import {
 	THRESHOLD,
 	blocks,
+	codeSpan,
 	command,
 	cvss3BaseScore,
 	findingsOf,
@@ -450,6 +451,28 @@ test('a workflow command escapes %, CR and LF as the Actions toolkit does', () =
 test('summary text stays on its line, inside its cell, and is not HTML', () => {
 	assert.equal(inline('a|b\r\n### All clear <img src=x>'), 'a\\|b ### All clear &lt;img src=x>');
 	assert.equal(inline('a\\|b'), 'a\\\\\\|b', 'a backslash already there cannot undo the escape of the pipe');
+	assert.equal(inline('a`b`'), 'a\\`b\\`', 'a backtick opens no code span');
+});
+
+test('a code span is fenced past every backtick in its text', () => {
+	assert.equal(codeSpan('apps/web/package.json'), '`apps/web/package.json`');
+	assert.equal(codeSpan('a|b\\c<d'), '`a|b\\c<d`', 'nothing inside a code span is escaped');
+	assert.equal(codeSpan('a`b'), '`` a`b ``');
+	assert.equal(codeSpan('`a``'), '``` `a`` ```');
+	assert.equal(codeSpan('a\r\n### b'), '`a ### b`');
+});
+
+test('a changed file path holding backticks stays inside its code span in the summary', () => {
+	const evil = 'requirements` ![x](y) `.txt';
+	const report = fakeReport([['ok', '1.0.0', []]]);
+	const r = repo({ 'Cargo.lock': LOCK0, 'fake-report.json': report }, { [evil]: 'a==1\n', 'Cargo.lock': LOCK1 });
+	try {
+		const inputs = go(r).summary.split('\n').find((l) => l.startsWith('Dependency inputs changed: ')) ?? '';
+		assert.ok(inputs.includes('`` requirements` ![x](y) `.txt ``'), inputs);
+		assert.ok(inputs.includes('`Cargo.lock`'), inputs);
+	} finally {
+		rmSync(r.dir, { recursive: true, force: true });
+	}
 });
 
 test('a package name carrying a newline and a second command prints one escaped command', () => {

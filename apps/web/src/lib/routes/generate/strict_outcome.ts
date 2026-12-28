@@ -30,6 +30,10 @@ export type StrictOutcome =
 			crossings?: RouteCrossing[];
 			/// The loop was lengthened with dead-end out-and-backs.
 			padded: boolean;
+			/// Dead-end streets run to the end of and back. Absent means not known.
+			deadEnds?: number;
+			/// Metres of street run a second time. Absent means not known.
+			runTwiceM?: number;
 			allowedStreetsUsed?: string[];
 			allowedStreetsNotFound?: string[];
 			/// The runner named streets and the answer says nothing about them.
@@ -59,6 +63,28 @@ function paddingAsSent<T extends StrictLoopDetail>(loop: T, raw: unknown): T {
 	return sent === null ? { ...loop, padding: null } : loop;
 }
 
+/// Under this a repeated stretch is the odd corner, not something a runner would
+/// notice. The phone's notice uses the same figure.
+export const MIN_RUN_TWICE_SHOWN_M = 100;
+
+function repeatedStreet(
+	loop: StrictLoopDetail,
+	distanceM: unknown,
+): { deadEnds?: number; runTwiceM?: number } {
+	const out: { deadEnds?: number; runTwiceM?: number } = {};
+	if (loop.turnArounds !== undefined) out.deadEnds = loop.turnArounds;
+	if (
+		loop.runOnceShare !== undefined &&
+		typeof distanceM === 'number' &&
+		Number.isFinite(distanceM) &&
+		distanceM > 0
+	) {
+		// The share is of the whole loop, which counts such a street both times.
+		out.runTwiceM = (distanceM * (1 - loop.runOnceShare)) / 2;
+	}
+	return out;
+}
+
 /// Read a 200 or 422 body. Served only when the body itself names
 /// `quiet_strict` as applied; anything else is an unserved ask.
 export function parseStrictOutcome(
@@ -73,6 +99,7 @@ export function parseStrictOutcome(
 		const out: StrictOutcome = {
 			served: true,
 			padded: loop.padding !== undefined,
+			...repeatedStreet(loop, (json as { distanceM?: unknown }).distanceM),
 			// A sidecar that knows the field always reports both lists, empty or
 			// not, so only one that ignored the list sends neither.
 			allowedStreetsUnreported:
@@ -117,6 +144,7 @@ export function outcomeOfShorterLoop(unserved: StrictOutcome): StrictOutcome | n
 	const out: StrictOutcome = {
 		served: true,
 		padded: loop.padding !== undefined,
+		...repeatedStreet(loop, loop.distanceM),
 		allowedStreetsUnreported: false,
 		allowedStreetsNotNeeded: false,
 	};

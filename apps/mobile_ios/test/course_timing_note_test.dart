@@ -138,4 +138,26 @@ void main() {
       byDuration,
     );
   });
+
+  test('after a link, only times read after a yes from the server settle them',
+      () {
+    CourseLinkCheck after(bool scored, bool timesRead, int checks) =>
+        courseLinkCheckAfter(
+            scored: scored, timesRead: timesRead, checks: checks);
+    expect(after(true, true, 1), CourseLinkCheck.settled);
+    expect(after(false, true, 1), CourseLinkCheck.checking);
+    expect(after(true, false, 1), CourseLinkCheck.checking);
+  });
+
+  test('the checks after a link end at the cap, and the last can still settle',
+      () {
+    const last = kCourseLinkRecheckCap;
+    CourseLinkCheck after(bool scored, bool timesRead, int checks) =>
+        courseLinkCheckAfter(
+            scored: scored, timesRead: timesRead, checks: checks);
+    expect(after(false, true, last - 1), CourseLinkCheck.checking);
+    expect(after(false, true, last), CourseLinkCheck.slow);
+    expect(after(true, false, last), CourseLinkCheck.slow);
+    expect(after(true, true, last), CourseLinkCheck.settled);
+  });
 }

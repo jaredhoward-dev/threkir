@@ -398,13 +398,28 @@ Deno.test('refundOrder — a payment a person settled is never refunded by itsel
     const [reason, outcome, code] of [
       ['refund_stuck', 'already_refunded', undefined],
       ['refund_returned', 'already_refunded', undefined],
-      ['paid_without_seat', 'failed', 'settled_by_hand'],
+      ['part_refund_returned', 'failed', 'settled_by_hand'],
     ] as const
   ) {
     const db = orderDb({}, {}, [reason]);
     const { stripe, keys } = fakeStripe();
     const result = await refundOrder(stripe, db.client, ORDER);
     assertEquals([result.outcome, result.code, keys.length], [outcome, code, 0], reason);
+  }
+});
+
+Deno.test('refundOrder — a missing seat settled by a person is refunded when the date is called off, not when a delivery finds it full', async () => {
+  for (const [settled, unseated, outcome] of [
+    [['paid_without_seat'], undefined, 'initiated'],
+    [['paid_without_seat'], 'called_off', 'initiated'],
+    [['paid_without_seat'], 'full', 'failed'],
+    [['paid_without_seat'], 'already_paid', 'failed'],
+    [['paid_without_seat', 'refund_returned'], undefined, 'already_refunded'],
+  ] as const) {
+    const db = orderDb({}, {}, [...settled]);
+    const { stripe, keys } = fakeStripe();
+    const result = await refundOrder(stripe, db.client, ORDER, unseated);
+    assertEquals([result.outcome, keys.length], [outcome, outcome === 'initiated' ? 1 : 0], `${settled} ${unseated}`);
   }
 });
 

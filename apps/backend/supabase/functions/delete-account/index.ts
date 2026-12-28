@@ -419,6 +419,10 @@ async function invalidatePushTokens(
 // confirms the erasure, so they must run. The jobs_scrub_terminal_payload
 // trigger (migration 20280108121455) strips their paths / address when they
 // finish, so the 30-day terminal retention keeps neither.
+//
+// A safety alert the user was the CONTACT of (safety_email / safety_sms) is
+// not drained either: it is about the runner, who may be overdue. A trigger on
+// auth.users takes the user out of it (migration 20280716100000).
 async function drainUserJobs(
   adminClient: DbClient,
   userId: string,

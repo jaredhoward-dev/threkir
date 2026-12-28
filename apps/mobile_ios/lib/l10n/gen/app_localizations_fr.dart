@@ -28415,6 +28415,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'Votre temps est en cours de vérification pour le classement. Cela peut prendre quelques minutes.';
 
   @override
+  String get courseClaimCheckSlow =>
+      'Cela prend du temps. Rouvrez cette course plus tard pour voir si votre temps est au classement.';
+
+  @override
   String get courseClaimCheckedAfterUpload =>
       'Votre temps sera vérifié pour le classement une fois cette course envoyée.';
 

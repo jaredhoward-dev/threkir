@@ -327,22 +327,33 @@ Deno.serve(withCors(refuseConnectorTokens(withSentry('donations-checkout', async
     return Response.json({ error: 'stripe_checkout_failed' }, { status: 502 });
   }
 
+  // A resumed attempt keeps the donor's LATEST name and message rather than the
+  // abandoned attempt's — they are not part of what `resolveDonationIntent`
+  // compares precisely because they do not change the charge. Only while the row
+  // still names the same donor: one who erased their account since the read above
+  // has had both cleared, and this must not put them back (decisions § 3478).
+  if (intent.action === 'resume') {
+    const refresh = service
+      .from('donations')
+      .update({ display_name: displayName, message, is_anonymous: isAnonymous })
+      .eq('id', donationId)
+      .eq('status', 'pending');
+    const { error: refreshErr } = await (donorUserId
+      ? refresh.eq('donor_user_id', donorUserId)
+      : refresh.is('donor_user_id', null));
+    if (refreshErr) {
+      console.error('donation presentation update failed (code):', refreshErr?.code ?? 'unknown');
+      return Response.json({ error: 'checkout_failed' }, { status: 500 });
+    }
+  }
+
   // Attach the session to the row. Also the repair path: a first attempt that
   // died between the Stripe create and this write left the row session-less,
-  // and the retry lands here with the replayed session. The three presentation
-  // fields ride along so a resumed attempt keeps the donor's LATEST name and
-  // message rather than the abandoned attempt's — they are not part of what
-  // `resolveDonationIntent` compares precisely because they do not change the
-  // charge. Still CAS'd on `pending` so a confirmed donation can never have its
-  // session or its feed entry rewritten.
+  // and the retry lands here with the replayed session. CAS'd on `pending` so a
+  // confirmed donation can never have its session rewritten.
   const { error: sessionErr } = await service
     .from('donations')
-    .update({
-      stripe_checkout_session_id: session.id,
-      display_name: displayName,
-      message,
-      is_anonymous: isAnonymous,
-    })
+    .update({ stripe_checkout_session_id: session.id })
     .eq('id', donationId)
     .eq('status', 'pending');
   if (sessionErr) {

@@ -26290,6 +26290,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get courseClaimChecking => 'タイムをランキング用に確認しています。数分かかることがあります。';
 
   @override
+  String get courseClaimCheckSlow =>
+      '確認に時間がかかっています。タイムがランキングに載ったかどうかは、後でこのランをもう一度開いて確認してください。';
+
+  @override
   String get courseClaimCheckedAfterUpload =>
       'このランのアップロードが済むと、タイムがランキング用に確認されます。';
 

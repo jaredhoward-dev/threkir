@@ -8,6 +8,7 @@
 // `PlanRequestError` and the caller keeps the form working. Refreshes the JWT
 // once on a 401, mirroring route_request_client.
 
+import { sessionAccessToken } from '../core/session';
 import { supabase } from '../core/supabase';
 import { payloadSha256Hex } from '../util/payload_hash';
 import type { PlanRequestInputs } from './plan_request/inputs';
@@ -40,7 +41,7 @@ export async function requestPlanInputs(
 			body,
 		});
 
-	let token = (await supabase.auth.getSession()).data.session?.access_token;
+	let token = await sessionAccessToken();
 	if (!token) throw new PlanRequestError('not_authenticated');
 
 	let res = await post(token);

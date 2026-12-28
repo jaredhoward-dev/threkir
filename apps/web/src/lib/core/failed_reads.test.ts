@@ -643,3 +643,27 @@ test('a club\'s routines that could not be read are not "no routines", and nothi
 	const refused = open.search(/if \(read\.error\) \{[^}]*return;/);
 	assert.ok(refused > 0 && refused < open.indexOf('showRoutineAttach = true'));
 });
+
+test('the race course dialogs give up on a routes read that hangs, and drop one a later opening replaced', () => {
+	const tools = read('lib/components/RaceCourseTools.svelte');
+	const link = fnOf(tools, 'loadLinkRoutes');
+	assert.match(link, /await readWithin\(fetchClubRoutesWithError\(clubId\)\)/);
+	assert.match(link, /if \(read\.error\) throw read\.error;/);
+	assert.match(link, /catch \(e\) \{[^}]*if \(seq === linkSeq\) linkRoutesFailed = true;\s*return;/);
+	assert.ok(link.indexOf('if (seq !== linkSeq) return;') < link.indexOf('linkRoutes = routes'));
+	assert.ok(link.includes('if (seq !== linkSeq) return;'));
+	const suggest = fnOf(tools, 'loadSuggestRoutes');
+	assert.match(suggest, /await readWithin\(fetchMyPublicRoutes\(\)\)/);
+	assert.match(suggest, /catch \(e\) \{[^}]*if \(seq === suggestSeq\) suggestRoutesFailed = true;\s*return;/);
+	assert.ok(suggest.includes('if (seq !== suggestSeq) return;'));
+	assert.ok(suggest.indexOf('if (seq !== suggestSeq) return;') < suggest.indexOf('suggestRoutes = routes'));
+});
+
+test('after a link, run detail reads whether the run was scored before the times it offers Add to board on', () => {
+	const chips = read('lib/components/RunParkCourseChips.svelte');
+	before(chips, 'await readWithin(fetchRunParkCoursesScored(forRunId))', 'const timesRead = await load();');
+	assert.match(chips, /\{#if linkCheck === 'settled' && \(!refused \|\| courseClaimCanRetry\(refused\)\)\}/);
+	assert.match(chips, /if \(claiming !== null \|\| linkCheck !== 'settled'\) return;/);
+	const page = read('routes/runs/[id]/+page.svelte');
+	assert.match(fnOf(page, 'linkRoute'), /await linkRunToRoute\([\s\S]*courseLinked = \{ runId: run\.id \};/);
+});

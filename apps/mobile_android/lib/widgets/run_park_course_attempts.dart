@@ -56,6 +56,10 @@ class RunParkCourseAttempts extends StatefulWidget {
   /// notes read the times again.
   final int timesRefresh;
 
+  /// Bumped by run detail when the times were read again after the runner
+  /// linked the run to a route: the pass that settles them writes attempts too.
+  final int linkRefresh;
+
   /// Saves the run under a new on-foot activity type (the run edit path);
   /// true when it was saved. Absent, the activity note offers no change.
   final Future<bool> Function(String activityType)? onChangeActivityType;
@@ -85,6 +89,7 @@ class RunParkCourseAttempts extends StatefulWidget {
     this.recheckInterval = kCourseTimeRecheckInterval,
     this.onCourseTimeLanded,
     this.timesRefresh = 0,
+    this.linkRefresh = 0,
     this.onChangeActivityType,
     this.isPrivate = false,
     this.boardPromptDismissed = false,
@@ -138,7 +143,11 @@ class _RunParkCourseAttemptsState extends State<RunParkCourseAttempts> {
   @override
   void didUpdateWidget(RunParkCourseAttempts oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.timesRefresh != widget.timesRefresh) _loadTimes();
+    final afterLink = oldWidget.linkRefresh != widget.linkRefresh;
+    if (afterLink) _load();
+    if (afterLink || oldWidget.timesRefresh != widget.timesRefresh) {
+      _loadTimes();
+    }
     _syncRescoreWatch();
   }
 

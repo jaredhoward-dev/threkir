@@ -1,4 +1,4 @@
-import { supabase } from '../core/supabase';
+import { sessionAccessToken } from '../core/session';
 
 /**
  * Client for the OSRM waypoint-routing proxy.
@@ -27,11 +27,11 @@ export async function osrmProxyFetch(
 	pathAndQuery: string,
 	init: { signal?: AbortSignal } = {},
 ): Promise<Response> {
-	let token: string | undefined;
+	let token: string | null;
 	try {
-		token = (await supabase.auth.getSession()).data.session?.access_token;
+		token = await sessionAccessToken();
 	} catch {
-		token = undefined;
+		token = null;
 	}
 	return fetch(`${OSRM_PROXY_BASE}${pathAndQuery}`, {
 		headers: token ? { 'x-supabase-authorization': `Bearer ${token}` } : {},

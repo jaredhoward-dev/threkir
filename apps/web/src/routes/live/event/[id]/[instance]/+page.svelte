@@ -26,6 +26,7 @@
 	import { watchMapResize } from '#lib/routes/map_resize.ts';
 	import { lockNorthUp } from '#lib/geo/map_north_up.ts';
 	import { FramedView, zoomStep } from '#lib/routes/map_whole_view.ts';
+	import { readSession } from '#lib/core/session.ts';
 	import { supabase } from '#lib/core/supabase.ts';
 	import { queryChunked } from '#lib/social/feed_merge.ts';
 	import { readGroup } from '#lib/core/read_group.ts';
@@ -351,7 +352,7 @@
 		for (const p of ps) runnerIds.add(p.user_id);
 		for (const r of rr) if (r.user_id) runnerIds.add(r.user_id);
 
-		const viewerId = (await supabase.auth.getSession()).data.session?.user?.id ?? null;
+		const viewerId = (await readSession()).session?.user?.id ?? null;
 
 		// One bulk probe per direction over the viewer's follow edges
 		// against this race's runners, so the reveal decision is a set

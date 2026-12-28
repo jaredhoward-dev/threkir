@@ -297,6 +297,38 @@ test('an unbuilt parks file that cannot be read or parsed is a problem, and the 
 	check(/^unbuilt_parks\.json cannot be read: EISDIR/);
 });
 
+test("a park's manifest or waits file that cannot be read or parsed is a problem, and the other parks are still listed", (t) => {
+	const { root, unbuiltFile, dir } = catalogueOnDisk({ waits: [held()], unbuiltParks: [unbuiltPark()] });
+	t.after(() => fs.rmSync(dir, { recursive: true }));
+	const parkDir = path.join(root, 'zz', 'bog');
+	const manifestFile = path.join(parkDir, 'manifest.json');
+	const waitsFile = path.join(parkDir, WAITS_FILE);
+	/** @param {string | null} manifestText @param {string | null} waitsText @param {RegExp[]} expected */
+	const check = (manifestText, waitsText, expected) => {
+		fs.rmSync(parkDir, { recursive: true, force: true });
+		fs.mkdirSync(parkDir);
+		if (manifestText === null) fs.mkdirSync(manifestFile);
+		else fs.writeFileSync(manifestFile, manifestText);
+		if (waitsText === null) fs.mkdirSync(waitsFile);
+		else fs.writeFileSync(waitsFile, waitsText);
+		const out = readCatalogueWaits(root, unbuiltFile);
+		assert.equal(out.problems.length, expected.length, out.problems.join('\n'));
+		expected.forEach((problem, i) => assert.match(out.problems[i], problem));
+		assert.deepEqual(out.parks.map((p) => p.park), ['bog', 'pond'], 'a park with an unreadable manifest is not a removed one');
+		assert.deepEqual(out.waits.map((w) => w.park), ['pond', 'mill-park']);
+	};
+	const goodManifest = JSON.stringify(manifest());
+	const goodWaits = JSON.stringify({ waits: [held()] });
+	check('{ "park": ', goodWaits, [/^zz\/bog\/manifest\.json cannot be read: /]);
+	check('null', goodWaits, [/^zz\/bog\/manifest\.json cannot be read: it is not a JSON object$/]);
+	check(null, goodWaits, [/^zz\/bog\/manifest\.json cannot be read: EISDIR/]);
+	check('{}', goodWaits, [/^zz\/bog has no release/]);
+	check(goodManifest, '{ "waits": [', [/^zz\/bog\/waits\.json cannot be read: /]);
+	check(goodManifest, '{ "waits": [] }', [/^zz\/bog\/waits\.json lists no waits: delete the file instead$/]);
+	check(goodManifest, null, [/^zz\/bog\/waits\.json cannot be read: EISDIR/]);
+	check('{', '{', [/^zz\/bog\/manifest\.json cannot be read: /, /^zz\/bog\/waits\.json cannot be read: /]);
+});
+
 // The committed catalogue's own record. A held course with no entry, an open
 // entry for a course that now loads, and a check the gate cannot emit each
 // fail here, in CI's globbed parks suites.

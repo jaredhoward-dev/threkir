@@ -84,6 +84,15 @@ test('no session is not_authenticated, and nothing is posted', async () => {
 	}
 });
 
+test('a sign-in that could not be read is unavailable, not signed out', async () => {
+	const { d, calls } = deps([]);
+	d.currentToken = async () => {
+		throw new Error('refresh failed');
+	};
+	assert.equal(await kindOf(sendSeasonRequest('x', '2026-10-16', d)), 'unavailable');
+	assert.equal(calls.length, 0);
+});
+
 test('a 401 refreshes once and replays with the new token', async () => {
 	const { d, calls, refreshes } = deps([response(401, {}), response(200, OK_BODY)]);
 	const result = await sendSeasonRequest('x', '2026-10-16', d);

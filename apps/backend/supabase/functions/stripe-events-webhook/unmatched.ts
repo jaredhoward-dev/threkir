@@ -13,6 +13,7 @@ import type { DbClient } from '../_shared/database.ts';
 import { isValidUuid } from '../_shared/input_validation.ts';
 import { paymentOrigin } from '../_shared/stripe_environment.ts';
 import { handSettlement, type RefundCheck, refundUnrecordedPayment, type StripeRefunds } from '../events-cancel/refund.ts';
+import type { OrderRefundResult } from '../events-cancel/lib.ts';
 import type { Charge, CheckoutSession, Refund } from './lib.ts';
 import { afterFailures, askAgain, fullRefundStands, sameSecond, unproven } from './refund_timing.ts';
 
@@ -104,6 +105,21 @@ export async function unmatchedRefundDue(
   const settled = await handSettlement(service, data.id);
   if (settled === 'failed') return 'failed';
   return settled === 'none' ? 'due' : 'not_due';
+}
+
+/// Refund one payment the list says is owed, unless it has moved on since.
+export async function refundUnmatchedPayment(
+  stripe: StripeRefunds,
+  service: DbClient,
+  recordId: string,
+  paymentIntent: string,
+): Promise<OrderRefundResult> {
+  const due = await unmatchedRefundDue(service, paymentIntent);
+  if (due === 'not_due') return { orderId: recordId, outcome: 'already_refunded' };
+  if (due === 'failed') return { orderId: recordId, outcome: 'failed', code: 'unmatched_read_failed' };
+  const result = await refundUnrecordedPayment(stripe, recordId, paymentIntent);
+  if (result.outcome !== 'failed') await markUnmatchedRefunded(service, paymentIntent);
+  return result;
 }
 
 /// Stripe has taken the refund. A write that fails leaves a returned payment on

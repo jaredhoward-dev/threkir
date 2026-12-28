@@ -23,6 +23,7 @@
 	import AvatarCropDialog from '#lib/components/AvatarCropDialog.svelte';
 	import { AVATAR_SOURCE_MAX_BYTES } from '#lib/util/avatar_render.ts';
 	import AiDisclosureNotice from '#lib/components/AiDisclosureNotice.svelte';
+	import { currentSession } from '#lib/core/session.ts';
 	import { supabase } from '#lib/core/supabase.ts';
 	import {
 		LINK_REFUSAL_STASH_KEY,
@@ -887,7 +888,7 @@
 			// exists; settled afterwards (by the logout below) it would run
 			// against an account that is already gone.
 			await settleBeforeSessionEnds(undoStore.flush);
-			const { data: { session } } = await supabase.auth.getSession();
+			const session = await currentSession();
 			if (!session) throw new AppError('settingsAccount.notSignedIn', { message: m('settingsAccount.notSignedIn') });
 			const resp = await fetch(
 				`${PUBLIC_SUPABASE_URL}/functions/v1/delete-account`,

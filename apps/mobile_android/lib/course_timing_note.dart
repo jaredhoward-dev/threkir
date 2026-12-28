@@ -15,6 +15,31 @@ const Duration kCourseScoredReadTimeout = Duration(seconds: 4);
 const Duration kCourseTimeRecheckInterval = Duration(seconds: 30);
 const int kCourseTimeRecheckCap = 20;
 
+/// How often, on [kCourseTimeRecheckInterval], run detail asks after the
+/// runner linked the run to a route (three minutes). The link itself moves a
+/// scored run's time onto the board, so the first check nearly always settles
+/// it; only a run whose scoring pass is still to come needs the others
+/// (decisions § 3498). The web's `COURSE_LINK_RECHECK_CAP`.
+const int kCourseLinkRecheckCap = 6;
+
+/// Whether the times on screen are known to follow the run's new link.
+enum CourseLinkCheck { settled, checking, slow }
+
+/// Where the wait stands after a check. [scored] is the server's answer, read
+/// before the times: only times read after a yes are final, so an `unclaimed`
+/// one among them is really the runner's to add. A failed read of either is
+/// no answer. The web's `courseLinkCheckAfter`.
+CourseLinkCheck courseLinkCheckAfter({
+  required bool scored,
+  required bool timesRead,
+  required int checks,
+}) {
+  if (scored && timesRead) return CourseLinkCheck.settled;
+  return checks >= kCourseLinkRecheckCap
+      ? CourseLinkCheck.slow
+      : CourseLinkCheck.checking;
+}
+
 /// The `metadata.course_timing` value the recorder writes at the final save;
 /// null when no course was loaded for live timing.
 String? liveCourseTimingValue({

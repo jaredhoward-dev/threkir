@@ -28338,6 +28338,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Deine Zeit wird für die Bestenliste geprüft. Das kann ein paar Minuten dauern.';
 
   @override
+  String get courseClaimCheckSlow =>
+      'Das dauert gerade länger. Öffne diesen Lauf später noch einmal, um zu sehen, ob deine Zeit in der Bestenliste steht.';
+
+  @override
   String get courseClaimCheckedAfterUpload =>
       'Deine Zeit wird für die Bestenliste geprüft, sobald dieser Lauf hochgeladen ist.';
 

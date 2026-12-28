@@ -1799,6 +1799,84 @@ test.describe('/routes/new — generate-loop (mocked OSRM)', () => {
 		);
 		await expect(page.getByTestId('route-allowed-unreported')).toHaveCount(0);
 		await expect(page.getByTestId('route-strict-padded')).toHaveCount(0);
+		await expect(page.getByTestId('route-strict-dead-ends')).toHaveCount(0);
+		await expect(page.getByTestId('route-strict-run-twice')).toHaveCount(0);
+
+		// The number of dead ends takes the place of the general sentence.
+		report = { crossings: [], padding: null, turnArounds: 2, runOnceShare: 0.5, distanceM: 5000 };
+		await generate.click();
+		await expect(page.getByTestId('route-strict-dead-ends')).toHaveText(
+			'This loop runs to the end of 2 dead-end streets and back.',
+		);
+		await expect(page.getByTestId('route-strict-run-twice')).toHaveText(
+			/^You run (1\.25 km|1,367 yd) of street twice\.$/,
+		);
+		await expect(page.getByTestId('route-strict-padded')).toHaveCount(0);
+
+		// 50 m run twice is the odd corner, so it is not mentioned.
+		report = { crossings: [], turnArounds: 1, runOnceShare: 0.98, distanceM: 5000 };
+		await generate.click();
+		await expect(page.getByTestId('route-strict-dead-ends')).toHaveText(
+			'This loop runs to the end of 1 dead-end street and back.',
+		);
+		await expect(page.getByTestId('route-strict-run-twice')).toHaveCount(0);
+	});
+
+	test('asking the assistant for quiet streets only sets that choice, and a start with no such loop says so', async ({
+		page,
+		mockRoute
+	}) => {
+		await mockRoute(page, '**/api/coach/route-request', async (route: Route) => {
+			await route.fulfill({
+				status: 200,
+				contentType: 'application/json',
+				body: JSON.stringify({
+					constraints: {
+						distanceM: 5000,
+						shape: 'loop',
+						surface: 'road',
+						avoidHighways: true,
+						preference: 'quiet_strict',
+						assumptions: [],
+					},
+				}),
+			});
+		});
+		const preferences: Array<string | undefined> = [];
+		await page.unroute('**/api/routes/generate');
+		await mockRoute(page, '**/api/routes/generate', async (route: Route) => {
+			const body = route.request().postDataJSON() as {
+				start: { lat: number; lng: number };
+				targetDistanceM: number;
+				preference?: string;
+			};
+			preferences.push(body.preference);
+			await route.fulfill({
+				status: 200,
+				contentType: 'application/json',
+				body: JSON.stringify({
+					coordinates: loopPolyline(body.start, body.targetDistanceM),
+					distanceM: body.targetDistanceM,
+					strictFallbackReason: 'start_not_quiet',
+				}),
+			});
+		});
+
+		await page.getByRole('button', { name: /Generate a route by distance/ }).click();
+		await page
+			.getByPlaceholder(/a flat 10k loop avoiding main roads/i)
+			.fill('a 5k loop on quiet streets only, never on a busy road');
+		await page.getByRole('button', { name: /^Fill$/i }).click();
+		await expect(page.locator('.ai-request-applied')).toContainText('Quiet streets');
+		await expect(page.getByTestId('route-pref-quiet-strict')).toBeChecked();
+		await expect(page.getByTestId('route-allow-streets')).toBeVisible();
+
+		await setStartViaHook(page, FIELD_START);
+		await page.getByRole('button', { name: /Generate .* loop/i }).click();
+		const notKept = page.getByTestId('route-strict-not-kept');
+		await expect(notKept).toContainText('No quiet-streets loop was made.');
+		await expect(notKept).toContainText('The route shown may run along busy roads.');
+		expect(preferences).toEqual(['quiet_strict']);
 	});
 
 	test('quiet streets with a separate end point says it works for loops only, and asks nothing', async ({

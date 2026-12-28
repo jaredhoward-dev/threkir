@@ -539,8 +539,9 @@ the same section (web `RunParkCourseAttempts.svelte`, Dart
   catalogue effort, park course or not, with its state ("Excluded" /
   "Under review") in place of the rank pill and the trimmed `state_reason`
   under the row; the effort read already carries both columns
-  (`select('*')`). An `ok` effort, a board row with no state, and a state the
-  build does not know keep the rank pill. The rule is pure on each side:
+  (`select('*')`). An `ok` effort and a board row with no state
+  keep the rank pill; a state the build does not know reads "Rank
+  unavailable" (decisions § 3498). The rule is pure on each side:
   `segments/effort_state.ts` (`effortStanding`) and `catalogueEffortHeld`.
 
 ### Fixing a time off the board
@@ -901,6 +902,18 @@ The link queues no scoring pass. Taking it off leaves the time on the board,
 as before. If the move fails, the link is still saved and the time stays the
 runner's own.
 
+**Run detail after a link (decisions § 3498).** Linking a run from run detail,
+on web and the phone, reads the times again without a reload. The page asks
+`run_park_courses_scored` first and reads the times after it: only times read
+after a yes are final, and an `unclaimed` one still among them is on a course
+the route is not for, so it keeps its Add to board. Until then no Add to board
+is offered on that run, and the line says the time is being checked. A no, or
+a read that failed, is asked again every 30 seconds, six checks in all
+(`COURSE_LINK_RECHECK_CAP`, the phone's `kCourseLinkRecheckCap`), and none
+while the page is hidden; after the last the line says it is taking a while
+and to open the run again later. The Segments list and the attempt cards are
+read again after each check.
+
 **Add to board on web run detail.** `RunParkCourseChips.svelte` splits what
 `run_park_course_times` returns (`groupCourseTimes` in
 `apps/web/src/lib/parks/course_claim.ts`): an `unclaimed` time is not a chip.
@@ -933,7 +946,9 @@ row itself is hidden from them by the select policy.
 (`RunSegmentEfforts.svelte`) reads the owner's own effort rows, so it holds
 the unclaimed one. `effortStanding` (`segments/effort_state.ts`) answers
 `unclaimed` for it and the pill reads "Not on the board" instead of a place
-the ranks read cannot give.
+the ranks read cannot give. A state this build cannot name reads "Rank
+unavailable" there on web and the phone, and a course chip shows places only
+for an `ok` time, whatever rank arrives with it (decisions § 3498).
 
 **The admin effort panel.** `SegmentEffortState` in `types.ts` holds all four
 column values, and `check_constraint_unions.mjs` holds it to the CHECK with
@@ -3385,8 +3400,9 @@ is now live, when an entry's checks are not the manifest's or not ones the
 gate emits, and when an unbuilt park's entry outlives its folder being added.
 `node scripts/parks/list_waits.mjs [--region <region>] [--park <slug>]` prints
 every open wait across the catalogue as JSON, which the weekly re-check below
-reads. An `unbuilt_parks.json` that cannot be read or parsed is one of the
-problems it prints before exiting 1, whatever the narrowing, and a problem
+reads. A park's `manifest.json` or `waits.json` that cannot be read or parsed
+is one of the problems it prints before exiting 1, and so is an
+`unbuilt_parks.json`, that one whatever the narrowing; a problem
 with one of that file's entries is printed only when `--region` and `--park`
 take its park. The record
 holds 37 held courses in 12 parks and 5 unbuilt ones (the Twin Lakes and

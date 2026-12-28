@@ -191,6 +191,17 @@ test('validateConstraints: cul_de_sac is never derived, only asked for', () => {
 	}
 });
 
+test('validateConstraints: quiet_strict passes when asked for and is never derived', () => {
+	// A hard rule can come back with no loop at all, so a wish to avoid traffic
+	// stays the soft `quiet`.
+	const asked = validateConstraints({ preference: 'quiet_strict', avoid_highways: true });
+	assert.equal(asked.preference, 'quiet_strict');
+	assert.ok(!asked.assumptions.includes('preference'));
+	for (const raw of [{}, { avoid_highways: true }, { surface: 'road', avoid_highways: true }]) {
+		assert.notEqual(validateConstraints(raw).preference, 'quiet_strict');
+	}
+});
+
 test('validateConstraints: a request naming neither road nor trail assumes no preference', () => {
 	const c = validateConstraints({ distance_m: 5000, surface: 'mixed', avoid_highways: false });
 	assert.equal(c.preference, null);

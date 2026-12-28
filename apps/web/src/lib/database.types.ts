@@ -7594,10 +7594,12 @@ export type Database = {
           amount_cents: number | null
           created_at: string
           currency: string | null
+          event_id: string | null
           failed_refund_at: string[]
           failed_refund_cents: number[]
           failed_refund_ids: string[]
           id: string
+          instance_start: string | null
           reason: string
           record_id: string | null
           refunded_at: string | null
@@ -7609,10 +7611,12 @@ export type Database = {
           amount_cents?: number | null
           created_at?: string
           currency?: string | null
+          event_id?: string | null
           failed_refund_at?: string[]
           failed_refund_cents?: number[]
           failed_refund_ids?: string[]
           id?: string
+          instance_start?: string | null
           reason: string
           record_id?: string | null
           refunded_at?: string | null
@@ -7624,10 +7628,12 @@ export type Database = {
           amount_cents?: number | null
           created_at?: string
           currency?: string | null
+          event_id?: string | null
           failed_refund_at?: string[]
           failed_refund_cents?: number[]
           failed_refund_ids?: string[]
           id?: string
+          instance_start?: string | null
           reason?: string
           record_id?: string | null
           refunded_at?: string | null

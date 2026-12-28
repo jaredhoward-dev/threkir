@@ -36221,7 +36221,11 @@
   },
   "courseClaimChecking": "Your time is being checked for the board. This can take a few minutes.",
   "@courseClaimChecking": {
-    "description": "Finished-run summary: under a park course time while the server decides whether it is on the board, once the run has uploaded"
+    "description": "Finished-run summary: under a park course time while the server decides whether it is on the board, once the run has uploaded. Run detail: the same, after the runner linked the run to a route. Web key courseClaim.checking."
+  },
+  "courseClaimCheckSlow": "This is taking a while. Open this run again later to see whether your time is on the board.",
+  "@courseClaimCheckSlow": {
+    "description": "Run detail: under a park course time the run earned, when the checks after the runner linked the run to a route ended with no answer. Web key courseClaim.checkSlow."
   },
   "courseClaimCheckedAfterUpload": "Your time will be checked for the board once this run has uploaded.",
   "@courseClaimCheckedAfterUpload": {

@@ -99,6 +99,40 @@ class _RouteApi extends ApiClient {
   }
 }
 
+/// A run with one time on a course it did not choose, which the server has
+/// still to score again.
+class _CourseTimeApi extends _RouteApi {
+  _CourseTimeApi({super.candidates});
+
+  @override
+  Future<bool> fetchRunParkCoursesScored(String runId) async => false;
+
+  @override
+  Future<List<ParkCourseAttempt>> fetchParkCourseAttempts(String runId) async =>
+      const [];
+
+  @override
+  Future<List<Map<String, dynamic>>> fetchRunParkCourseTimes(
+          String runId) async =>
+      const [
+        {
+          'effort_id': 'effort-1',
+          'course_name': 'River Course',
+          'course_slug': 'river-course',
+          'park_name': 'River Park',
+          'park_slug': 'river-park',
+          'region_code': 'US-VA',
+          'time_seconds': 600,
+          'season': 2026,
+          'season_rank': null,
+          'month': 4,
+          'month_rank': null,
+          'state': 'unclaimed',
+          'counts_on_boards': false,
+        },
+      ];
+}
+
 Future<void> _pump(
   WidgetTester tester,
   Run run, {
@@ -282,6 +316,36 @@ void main() {
     await pumpUntil(tester, () => find.textContaining('River loop', findRichText: true).evaluate().isNotEmpty,
         describe: 'the suggestion');
     expect(find.byKey(const ValueKey('run-route-choice')), findsNothing);
+  });
+
+  testWidgets(
+      'once linked, a time the server has still to score is not offered to the '
+      'board', (tester) async {
+    final api = _CourseTimeApi(candidates: [whole, shorter]);
+    await _pump(tester, _run('run-1', metres: 1200, seconds: 600, track: _north(1200)),
+        api: api);
+    final pick = find.byKey(const ValueKey('run-route-choice-route-whole'));
+    await pumpUntil(tester, () => pick.evaluate().isNotEmpty,
+        describe: 'the route choice card');
+    await tester.ensureVisible(pick);
+    await tester.pump();
+    await tester.tap(pick);
+    await pumpUntil(tester, () => api.linked.isNotEmpty, describe: 'the link');
+    await tester.pump();
+
+    await tester.scrollUntilVisible(
+      find.text('You also ran River Course in 10:00'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pump();
+    expect(
+      find.text('Your time is being checked for the board. This can take a few minutes.'),
+      findsOneWidget,
+    );
+    expect(find.text('Add to board'), findsNothing);
+    // The banner's dismiss timer.
+    await tester.pump(const Duration(seconds: 5));
   });
 
   testWidgets('a run that stops a quarter of the way along is offered nothing',

@@ -2,6 +2,7 @@
 	import { sessionStore } from '#lib/core/browser_storage.ts';
 	import { onMount } from 'svelte';
 	import { goto, replaceState } from '$app/navigation';
+	import { readSession } from '#lib/core/session.ts';
 	import { supabase } from '#lib/core/supabase.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
@@ -49,7 +50,7 @@
 		if (refused) {
 			replaceState(window.location.pathname, {});
 			takeStashed(OAUTH_PROVIDER_STASH_KEY);
-			const signedIn = linking ? (await supabase.auth.getSession()).data.session : null;
+			const signedIn = linking ? (await readSession()).session : null;
 			if (linking && signedIn) {
 				try {
 					sessionStore()?.setItem(
@@ -95,7 +96,7 @@
 			// first, leaving our call to fail with "code verifier not found"
 			// even though a valid session now exists. Treat that as success:
 			// only surface the error when no session was established.
-			session = (await supabase.auth.getSession()).data.session;
+			session = (await readSession()).session;
 			if (!session) {
 				linkExpired = classifyAuthError(authError) === 'linkExpired';
 				error = authError.message;

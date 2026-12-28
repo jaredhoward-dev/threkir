@@ -1,6 +1,6 @@
 <script lang="ts">
 	import SectionHeader from '#lib/components/SectionHeader.svelte';
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { formatDuration } from '#lib/format/time.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
@@ -18,8 +18,11 @@
 	interface Props {
 		runId: string;
 		routeId: string | null;
+		/// Bumped by the page when this run's course times were read again, so
+		/// the list does not go on saying what they were.
+		refresh?: number;
 	}
-	let { runId, routeId }: Props = $props();
+	let { runId, routeId, refresh = 0 }: Props = $props();
 
 	let efforts = $state<SegmentEffortWithSegment[]>([]);
 	let globalEfforts = $state<GlobalSegmentEffortWithSegment[]>([]);
@@ -63,6 +66,27 @@
 	}
 
 	onMount(load);
+
+	let rereads = 0;
+
+	/// Reads again without clearing the list: a failure keeps what it showed.
+	async function reread() {
+		if (loading || loadError !== null || catalogueFailed) return;
+		const seq = ++rereads;
+		try {
+			const [res, globals] = await Promise.all([fetchEffortsForRunWithError(runId), fetchGlobalEffortsForRun(runId)]);
+			if (seq !== rereads) return;
+			if (res.error) throw res.error;
+			efforts = res.efforts;
+			globalEfforts = globals;
+		} catch (e) {
+			console.warn('RunSegmentEfforts: re-read failed', e);
+		}
+	}
+
+	$effect(() => {
+		if (refresh > 0) untrack(() => void reread());
+	});
 
 	function fmtDist(m: number): string {
 		const { value, unit } = distanceInPreferred(m);
@@ -141,6 +165,8 @@
 							<span class="rank-pill held">{m(standing.labelKey)}</span>
 						{:else if standing.kind === 'unclaimed'}
 							<span class="rank-pill held" data-testid="effort-not-on-board">{m(standing.labelKey)}</span>
+						{:else if standing.kind === 'unknown'}
+							<span class="rank-pill held" data-testid="effort-state-unknown">{m(standing.labelKey)}</span>
 						{:else}
 							<span
 								class="rank-pill {rankPillClass(e.rank)}"

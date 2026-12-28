@@ -1,6 +1,7 @@
 /**
  * Data access layer — all Supabase queries in one place.
  */
+import { readSession, sessionUserId } from './session';
 import { supabase } from './supabase';
 import { edgeFunctionErrorCode, edgeFunctionErrorMessage } from './edge_function_error';
 import { DbError, dbError, isDuplicateKeyError, supabaseErrorFields, thrownMessage } from './supabase_error';
@@ -1447,7 +1448,8 @@ export async function fetchViewableRun(
 ): Promise<{ run: Run | null; error: Error | null; shared: boolean }> {
 	const pub = await fetchPublicRun(id);
 	if (pub.error || pub.run) return { ...pub, shared: false };
-	if (!(await currentViewerId())) return { run: null, error: null, shared: false };
+	const viewer = await readViewer();
+	if (!viewer.id) return { run: null, error: viewer.error, shared: false };
 	const shared = await fetchSharedRun(id);
 	return { ...shared, shared: shared.run !== null };
 }
@@ -1724,8 +1726,7 @@ export async function insertFitnessSnapshot(input: {
 	trainingStressBal: number | null;
 	qualifyingRunCount: number;
 }): Promise<void> {
-	const { data: authUser } = await supabase.auth.getUser();
-	const userId = authUser.user?.id;
+	const userId = await sessionUserId();
 	if (!userId) return;
 	// Don't spam writes — only persist when the user has enough data
 	// for the numbers to mean something. Anything less is just noise
@@ -1814,8 +1815,7 @@ export async function saveRunAsRoute(
 		elevationMinDeltaM,
 	);
 
-	const { data: authUser } = await supabase.auth.getUser();
-	const userId = authUser.user?.id;
+	const userId = await sessionUserId();
 	if (!userId) throw new Error('Not authenticated');
 
 	markListsStale('runs', 'history', 'routes');
@@ -1916,8 +1916,7 @@ export async function createManualRun(input: {
 	if (isImpossiblyFast(input.activityType ?? 'run', input.durationS, input.distanceM)) {
 		throw new AppError('runEditor.impossiblyFast');
 	}
-	const { data: authUser } = await supabase.auth.getUser();
-	const userId = authUser.user?.id;
+	const userId = await sessionUserId();
 	if (!userId) throw new Error('Not authenticated');
 	const audience = await runAudienceFor(userId, input);
 
@@ -2031,8 +2030,7 @@ export async function saveRun(input: {
 	followersOnly?: boolean;
 	near?: NearRunRule;
 }): Promise<SavedRun | AlreadyHere | null> {
-	const { data: authUser } = await supabase.auth.getUser();
-	const userId = authUser.user?.id;
+	const userId = await sessionUserId();
 	if (!userId) throw new Error('Not authenticated');
 	const audience = await runAudienceFor(userId, input);
 	// Heart rate is kept only with health-data consent (decisions § 2514). The
@@ -2590,8 +2588,9 @@ export async function fetchRoutesWithError(): Promise<{
 	// instant the supabase-js client has initialised. Falls back to
 	// just running the query and letting RLS decide if no session is
 	// found, since the user might be in the brief hydration window.
-	const { data: sessionData } = await supabase.auth.getSession();
-	const userId = sessionData.session?.user?.id;
+	const viewer = await readSession();
+	if (viewer.error) return { routes: [], error: viewer.error };
+	const userId = viewer.session?.user?.id;
 
 	if (!userId) {
 		return { routes: [], error: new Error('Not signed in') };
@@ -2734,8 +2733,7 @@ export async function fetchClubRoutesWithError(
 /// Bookmark a public route. Inserts a `saved_routes` reference rather
 /// than cloning the row — see decisions.md § 30.
 export async function bookmarkRoute(routeId: string): Promise<void> {
-	const { data: sessionData } = await supabase.auth.getSession();
-	const userId = sessionData.session?.user?.id;
+	const userId = await sessionUserId();
 	if (!userId) throw new Error('Not signed in');
 	const { error } = await supabase
 		.from('saved_routes')
@@ -2745,8 +2743,7 @@ export async function bookmarkRoute(routeId: string): Promise<void> {
 }
 
 export async function unbookmarkRoute(routeId: string): Promise<void> {
-	const { data: sessionData } = await supabase.auth.getSession();
-	const userId = sessionData.session?.user?.id;
+	const userId = await sessionUserId();
 	if (!userId) throw new Error('Not signed in');
 	const { error } = await supabase
 		.from('saved_routes')
@@ -2784,13 +2781,25 @@ export async function setRouteClubId(routeId: string, clubId: string | null): Pr
 /// The store is the fallback for a THROWN session read only, and it can only
 /// ever name the viewer themselves — never another account — so a stale
 /// answer can widen nothing it would not already have widened.
-async function currentViewerId(): Promise<string | null> {
+///
+/// `error` is a sign-in that could not be refreshed: the request then goes out
+/// as anon, so the answer is right for a public row and says nothing about any
+/// other.
+async function readViewer(): Promise<{ id: string | null; error: Error | null }> {
 	try {
-		const { data } = await supabase.auth.getSession();
-		return data.session?.user?.id ?? null;
+		const { session, error } = await readSession();
+		return { id: session?.user?.id ?? null, error };
 	} catch {
-		return auth.user?.id ?? null;
+		return { id: auth.user?.id ?? null, error: null };
 	}
+}
+
+/// `readViewer` for a read or write that needs to know who is asking: a
+/// sign-in that could not be refreshed throws.
+async function currentViewerId(): Promise<string | null> {
+	const { id, error } = await readViewer();
+	if (error) throw dbError(error);
+	return id;
 }
 
 /// Read a route by id. The OWNER gets the full `routes` row directly.
@@ -2807,9 +2816,12 @@ async function currentViewerId(): Promise<string | null> {
 /// visible to the caller — RLS filters rows, it does not error). A
 /// transport or permission failure throws, so a caller can tell "this
 /// route was deleted" apart from "we could not reach the server" and
-/// offer a retry instead of a headstone.
+/// offer a retry instead of a headstone. A sign-in that could not be refreshed
+/// is such a failure unless the route is public, which then opens as it does
+/// for a visitor, marked `viewer_unread`.
 export async function fetchRouteById(id: string): Promise<Route | null> {
-	const viewerId = await currentViewerId();
+	const { id: viewerId, error: viewerError } = await readViewer();
+	const unread = viewerError ? { viewer_unread: true } : {};
 	const ownerRead = await supabase
 		.from('routes')
 		.select('*, is_official')
@@ -2830,6 +2842,7 @@ export async function fetchRouteById(id: string): Promise<Route | null> {
 				start_point: null,
 				waypoints: clipped ?? [],
 				line_unavailable: clipped === null,
+				...unread,
 			};
 		}
 		return owned;
@@ -2855,7 +2868,10 @@ export async function fetchRouteById(id: string): Promise<Route | null> {
 		},
 		() => fetchClippedRouteForViewer(id).catch(lineUnavailable),
 	);
-	if (!assembled) return null;
+	if (!assembled) {
+		if (viewerError) throw dbError(viewerError);
+		return null;
+	}
 
 	// public_routes intentionally omits `waypoints`, `geom`, `start_point`,
 	// and `is_starred`; pad them out so downstream consumers that read
@@ -2865,6 +2881,7 @@ export async function fetchRouteById(id: string): Promise<Route | null> {
 		waypoints: assembled.clipped ?? [],
 		line_unavailable: assembled.clipped === null,
 		is_starred: false,
+		...unread,
 	} as Route;
 }
 
@@ -3823,8 +3840,7 @@ export async function reviewRaceCourseSuggestion(
 
 /// The caller's own public routes, for the "Suggest a course" picker.
 export async function fetchMyPublicRoutes(): Promise<{ id: string; name: string }[]> {
-	const { data: sessionData } = await supabase.auth.getSession();
-	const userId = sessionData.session?.user?.id;
+	const userId = await sessionUserId();
 	if (!userId) return [];
 	const { data, error } = await supabase
 		.from('routes')
@@ -4201,8 +4217,9 @@ export async function fetchMyClubsWithError(): Promise<{
 	// Without this, the first caller in a page's onMount silently gets [].
 	let userId = auth.user?.id;
 	if (!userId) {
-		const { data: { session } } = await supabase.auth.getSession();
-		userId = session?.user?.id;
+		const viewer = await readSession();
+		if (viewer.error) return { clubs: [], error: viewer.error };
+		userId = viewer.session?.user?.id;
 	}
 	if (!userId) return { clubs: [], error: null };
 	const uid = userId;
@@ -7166,7 +7183,9 @@ export async function fetchMyPlansWithError(
 	// RLS also lets a coach read their linked athletes' plans, so the owner
 	// filter is what keeps those out of the coach's own list; templates live
 	// in the same table and are filtered out too (decisions §35).
-	const userId = await currentViewerId();
+	const viewer = await readViewer();
+	if (viewer.error) return { plans: [], error: viewer.error };
+	const userId = viewer.id;
 	if (!userId) return { plans: [], error: new Error('Not signed in') };
 	const { data, error } = await supabase
 		.from('training_plans')
@@ -7750,8 +7769,7 @@ export async function createTrainingPlan(input: {
 	// which races with "Create plan" — using the session avoids the
 	// spurious "Not authenticated" when the session is valid but the profile
 	// hasn't loaded.
-	const { data: { session } } = await supabase.auth.getSession();
-	const userId = session?.user?.id;
+	const userId = await sessionUserId();
 	if (!userId) throw new AppError('errorCopy.signedOut', { message: 'Please sign in to create a plan.' });
 
 	// Pre-flight validation — the RPC enforces the same rules, but a
@@ -7898,8 +7916,7 @@ export async function fetchMyOverlappingActivePlans(
 	startIso: string,
 	endIso: string
 ): Promise<Pick<TrainingPlan, 'id' | 'name' | 'start_date' | 'end_date'>[]> {
-	const { data: { session } } = await supabase.auth.getSession();
-	const userId = session?.user?.id;
+	const userId = await sessionUserId();
 	if (!userId) return [];
 	return fetchOverlappingActivePlans(userId, startIso, endIso);
 }
@@ -7962,8 +7979,7 @@ export async function resumePlan(
 export async function fetchMyActivePlanWindows(): Promise<
 	Pick<TrainingPlan, 'id' | 'name' | 'start_date' | 'end_date'>[]
 > {
-	const { data: { session } } = await supabase.auth.getSession();
-	const userId = session?.user?.id;
+	const userId = await sessionUserId();
 	if (!userId) return [];
 	const { data, error } = await supabase
 		.from('training_plans')
@@ -8671,8 +8687,7 @@ export type FollowOutcome = 'following' | 'requested';
 /// the client never has to read the target's privacy and race its change; the
 /// server writes through the same RLS a direct insert would hit.
 export async function followUser(targetUserId: string): Promise<FollowOutcome> {
-	const { data: sessionData } = await supabase.auth.getSession();
-	const userId = sessionData.session?.user?.id;
+	const userId = await sessionUserId();
 	if (!userId) throw new Error('Not signed in');
 	if (userId === targetUserId) throw new AppError('profile.cannotFollowSelf', { message: "Can't follow yourself" });
 	const { data, error } = await supabase.rpc('request_follow', { p_target: targetUserId });
@@ -8682,8 +8697,7 @@ export async function followUser(targetUserId: string): Promise<FollowOutcome> {
 
 /// Withdraw the viewer's pending request to follow `targetUserId`.
 export async function cancelFollowRequest(targetUserId: string): Promise<void> {
-	const { data: sessionData } = await supabase.auth.getSession();
-	const userId = sessionData.session?.user?.id;
+	const userId = await sessionUserId();
 	if (!userId) throw new Error('Not signed in');
 	const { error } = await supabase
 		.from(TABLES.follow_requests)
@@ -8699,8 +8713,7 @@ export interface IncomingFollowRequest extends PublicProfile {
 
 /// Requests to follow the signed-in user, newest first.
 export async function fetchIncomingFollowRequests(): Promise<IncomingFollowRequest[]> {
-	const { data: sessionData } = await supabase.auth.getSession();
-	const userId = sessionData.session?.user?.id;
+	const userId = await sessionUserId();
 	if (!userId) return [];
 	const { data, error } = await supabase
 		.from(TABLES.follow_requests)
@@ -8722,8 +8735,7 @@ export async function approveFollowRequest(requesterId: string): Promise<void> {
 }
 
 export async function declineFollowRequest(requesterId: string): Promise<void> {
-	const { data: sessionData } = await supabase.auth.getSession();
-	const userId = sessionData.session?.user?.id;
+	const userId = await sessionUserId();
 	if (!userId) throw new Error('Not signed in');
 	const { error } = await supabase
 		.from(TABLES.follow_requests)
@@ -8735,8 +8747,7 @@ export async function declineFollowRequest(requesterId: string): Promise<void> {
 
 /// The signed-in user's own private-profile switch.
 export async function fetchMyProfilePrivate(): Promise<boolean> {
-	const { data: sessionData } = await supabase.auth.getSession();
-	const userId = sessionData.session?.user?.id;
+	const userId = await sessionUserId();
 	if (!userId) return false;
 	const { data, error } = await supabase
 		.from('user_profiles')
@@ -8750,8 +8761,7 @@ export async function fetchMyProfilePrivate(): Promise<boolean> {
 /// Turning it off approves every pending request (a trigger does it in the
 /// same statement), so nobody is left asking a profile that no longer asks.
 export async function setProfilePrivate(next: boolean): Promise<void> {
-	const { data: sessionData } = await supabase.auth.getSession();
-	const userId = sessionData.session?.user?.id;
+	const userId = await sessionUserId();
 	if (!userId) throw new Error('Not signed in');
 	const { error } = await supabase
 		.from('user_profiles')
@@ -8761,8 +8771,7 @@ export async function setProfilePrivate(next: boolean): Promise<void> {
 }
 
 export async function unfollowUser(targetUserId: string): Promise<void> {
-	const { data: sessionData } = await supabase.auth.getSession();
-	const userId = sessionData.session?.user?.id;
+	const userId = await sessionUserId();
 	if (!userId) throw new Error('Not signed in');
 	const { error } = await supabase
 		.from('user_follows')
@@ -8778,8 +8787,7 @@ export async function unfollowUser(targetUserId: string): Promise<void> {
 /// unfollow on both sides. Re-calling with a new reason updates the
 /// reason in place (the RPC upserts on conflict).
 export async function blockUser(targetUserId: string, reason?: string): Promise<void> {
-	const { data: sessionData } = await supabase.auth.getSession();
-	const userId = sessionData.session?.user?.id;
+	const userId = await sessionUserId();
 	if (!userId) throw new Error('Not signed in');
 	if (userId === targetUserId) throw new AppError('profile.cannotBlockSelf', { message: "Can't block yourself" });
 	const { error } = await supabase.rpc('block_user', {
@@ -8790,8 +8798,7 @@ export async function blockUser(targetUserId: string, reason?: string): Promise<
 }
 
 export async function unblockUser(targetUserId: string): Promise<void> {
-	const { data: sessionData } = await supabase.auth.getSession();
-	const userId = sessionData.session?.user?.id;
+	const userId = await sessionUserId();
 	if (!userId) throw new Error('Not signed in');
 	const { error } = await supabase.rpc('unblock_user', { p_target: targetUserId });
 	if (error) throw dbError(error);
@@ -8801,8 +8808,7 @@ export async function unblockUser(targetUserId: string): Promise<void> {
 /// `user_blocks` directly — RLS already gates the read to rows where
 /// the viewer is the blocker, so no SECURITY DEFINER needed.
 export async function isBlockedByViewer(targetUserId: string): Promise<boolean> {
-	const { data: sessionData } = await supabase.auth.getSession();
-	const userId = sessionData.session?.user?.id;
+	const userId = await sessionUserId();
 	if (!userId) return false;
 	const { data, error } = await supabase
 		.from(TABLES.user_blocks)
@@ -8843,8 +8849,7 @@ export interface PeopleSuggestion extends PublicProfile {
 export async function searchPeople(q: string, limit = 20): Promise<PeopleSuggestion[]> {
 	const term = q.trim();
 	if (term.length < 1) return [];
-	const { data: sessionData } = await supabase.auth.getSession();
-	const viewerId = sessionData.session?.user?.id ?? null;
+	const viewerId = await sessionUserId();
 
 	// Direct-id / profile-URL lookup: a pasted uuid (or `/u/<uuid>` link)
 	// resolves that exact runner. Safe — it needs the full uuid, so there's
@@ -8896,8 +8901,7 @@ export async function searchPeople(q: string, limit = 20): Promise<PeopleSuggest
 /// client-composed queries (no SECURITY DEFINER RPC — every table read
 /// is covered by existing RLS).
 export async function fetchSuggestedPeople(limit = 12): Promise<PeopleSuggestion[]> {
-	const { data: sessionData } = await supabase.auth.getSession();
-	const viewerId = sessionData.session?.user?.id ?? null;
+	const viewerId = await sessionUserId();
 	if (!viewerId) return [];
 
 	// Signal 1: co-members of the viewer's clubs, weighted by shared-club count.
@@ -9012,8 +9016,7 @@ export interface NearbyRunner {
 /// flag pending owner + CISO/counsel sign-off; this data function is inert
 /// (returns []) for anyone who has not opted in with an area set.
 export async function fetchNearbyRunners(radiusM = 25000): Promise<NearbyRunner[]> {
-	const { data: sessionData } = await supabase.auth.getSession();
-	const viewerId = sessionData.session?.user?.id ?? null;
+	const viewerId = await sessionUserId();
 	if (!viewerId) return [];
 
 	const { data, error } = await supabase.rpc('discoverable_runners_near', {
@@ -9313,10 +9316,7 @@ export const FEED_WINDOW_DAYS = 14;
 /// runs + lifts branches so a default feed page issues one user_follows read,
 /// not two, and the two branches can't derive a divergent followee set.
 async function resolveFollowedAuthorIds(authorId?: string | null): Promise<string[]> {
-	const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-	// An expired sign-in that could not be refreshed is not a signed-out viewer.
-	if (sessionError) throw dbError(sessionError);
-	const userId = sessionData.session?.user?.id;
+	const userId = await sessionUserId();
 	if (!userId) return [];
 	// The whole followee set: a single read stops at PostgREST's max-rows
 	// without saying so, and a failed one used to read as "follows nobody".
@@ -9613,8 +9613,7 @@ export async function fetchEngagementSummaries(
 	const out = new Map<string, { kudos_count: number; viewer_has_kudos: boolean; comment_count: number }>();
 	if (runIds.length === 0) return out;
 
-	const { data: sessionData } = await supabase.auth.getSession();
-	const viewerId = sessionData.session?.user?.id;
+	const viewerId = await sessionUserId();
 
 	// Counts come from a server-side GROUP BY (run_engagement_counts) so the
 	// wire payload is one small row per run, not every kudos + comment row on
@@ -9669,8 +9668,9 @@ export async function fetchKudosForRun(runId: string): Promise<RunKudosSummary> 
 export async function fetchKudosForRunWithError(
 	runId: string,
 ): Promise<{ kudos: RunKudosSummary; error: Error | null }> {
-	const { data: sessionData } = await supabase.auth.getSession();
-	const viewerId = sessionData.session?.user?.id;
+	const viewer = await readSession();
+	if (viewer.error) return { kudos: { count: 0, viewer_has_kudos: false }, error: viewer.error };
+	const viewerId = viewer.session?.user?.id;
 
 	const [countRes, viewerRes] = await Promise.all([
 		supabase
@@ -9714,8 +9714,7 @@ export async function fetchKudosForRunWithError(
 /// session) must not bump the count, or the displayed total drifts
 /// above the server's.
 export async function giveKudos(runId: string): Promise<boolean> {
-	const { data: sessionData } = await supabase.auth.getSession();
-	const userId = sessionData.session?.user?.id;
+	const userId = await sessionUserId();
 	if (!userId) throw new Error('Not signed in');
 	const { error } = await supabase
 		.from(TABLES.run_kudos)
@@ -9732,8 +9731,7 @@ export async function giveKudos(runId: string): Promise<boolean> {
 /// `giveKudos` — the caller applies the optimistic `-1` only on a real
 /// delete so a stale local flag can't push the count below the server's.
 export async function rescindKudos(runId: string): Promise<boolean> {
-	const { data: sessionData } = await supabase.auth.getSession();
-	const userId = sessionData.session?.user?.id;
+	const userId = await sessionUserId();
 	if (!userId) throw new Error('Not signed in');
 	const { data, error } = await supabase
 		.from(TABLES.run_kudos)
@@ -9792,8 +9790,7 @@ export async function postRunComment(input: {
 	body: string;
 	parent_comment_id?: string | null;
 }): Promise<void> {
-	const { data: sessionData } = await supabase.auth.getSession();
-	const userId = sessionData.session?.user?.id;
+	const userId = await sessionUserId();
 	if (!userId) throw new Error('Not signed in');
 	const { error } = await supabase.from(TABLES.run_comments).insert({
 		run_id: input.run_id,
@@ -18409,8 +18406,7 @@ export async function fetchUserBadges(userId: string): Promise<Achievement[]> {
 
 /** The signed-in user's own badges (incl. private). Empty when signed out. */
 export async function fetchMyBadges(): Promise<Achievement[]> {
-	const { data: authUser } = await supabase.auth.getUser();
-	const uid = authUser.user?.id;
+	const uid = await sessionUserId();
 	if (!uid) return [];
 	return fetchUserBadges(uid);
 }

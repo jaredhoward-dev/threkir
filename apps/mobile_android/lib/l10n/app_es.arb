@@ -7452,6 +7452,7 @@
   "courseClaimNotOnBoard": "Fuera de la clasificación",
   "courseClaimPrivateNote": "Solo tú ves este tiempo. No cuenta para tu mejor tiempo, tus parques completados ni tus logros hasta que lo añadas a la clasificación.",
   "courseClaimChecking": "Tu tiempo se está revisando para la clasificación. Puede tardar unos minutos.",
+  "courseClaimCheckSlow": "Está tardando más de lo normal. Vuelve a abrir esta carrera más tarde para ver si tu tiempo está en la clasificación.",
   "courseClaimCheckedAfterUpload": "Tu tiempo se revisará para la clasificación cuando esta carrera se haya subido.",
   "courseClaimFailed": "No se pudo añadir tu tiempo a la clasificación. Inténtalo de nuevo.",
   "courseClaimRefused": "Este tiempo ya no se puede añadir a la clasificación.",

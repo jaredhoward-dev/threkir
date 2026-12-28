@@ -61,7 +61,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
  * @param {'full' | 'course-ends'} mode
  * @returns {Promise<void>}
  */
-function fetchSnapshot(dir, mode) {
+function fetchSnapshotProcess(dir, mode) {
 	const args = [path.join(HERE, 'fetch_snapshot.mjs'), ...(mode === 'course-ends' ? ['--course-ends-only'] : []), dir];
 	return new Promise((resolve, reject) => {
 		const child = spawn(process.execPath, args, { stdio: ['ignore', 'inherit', 'inherit'] });
@@ -89,26 +89,50 @@ function parseArgs(argv) {
 	return reportJson === null || reportMd === null ? null : { ...opts, reportJson, reportMd };
 }
 
-/** @param {string[]} argv */
-async function main(argv) {
+/**
+ * One run. `deps` stands in for the committed paths, the network fetch, the
+ * build and the clock, so a test runs the whole script on a folder of its own.
+ *
+ * @param {string[]} argv
+ * @param {{
+ *   catalogue?: string,
+ *   unbuiltParks?: string,
+ *   liveFailuresPath?: string,
+ *   fetchSnapshot?: (dir: string, mode: 'full' | 'course-ends') => Promise<void>,
+ *   build?: (dir: string) => Map<string, string>,
+ *   now?: Date,
+ *   githubOutput?: string,
+ * }} [deps]
+ * @returns {Promise<number>} the exit code
+ */
+export async function main(
+	argv,
+	{
+		catalogue = CATALOGUE,
+		unbuiltParks = UNBUILT_PARKS,
+		liveFailuresPath = path.join(HERE, LIVE_FAILURES_FILE),
+		fetchSnapshot = fetchSnapshotProcess,
+		build = (dir) => buildPark(dir),
+		now = new Date(),
+		githubOutput = process.env.GITHUB_OUTPUT,
+	} = {},
+) {
 	const opts = parseArgs(argv);
 	if (opts === null) {
 		console.error('usage: node scripts/parks/recheck.mjs --report-json <file> --report-md <file> [--max-parks <n>] [--max-live-parks <n>] [--max-recorded-parks <n>] [--park <region>/<slug>]');
-		process.exit(2);
+		return 2;
 	}
-	const { waits, problems, parks } = readCatalogueWaits(CATALOGUE, UNBUILT_PARKS);
+	const { waits, problems, parks } = readCatalogueWaits(catalogue, unbuiltParks);
 	if (problems.length > 0) {
 		for (const problem of problems) console.error(problem);
-		process.exit(1);
+		return 1;
 	}
-	const now = new Date();
 	const today = now.toISOString().slice(0, 10);
 	const week = weekIndex(now);
 	/** @param {{ region: string, park: string }} p */
 	const wanted = (p) => opts.park === null || `${p.region}/${p.park}` === opts.park;
 	const selection = selectParks(waits.filter(wanted), { maxParks: opts.maxParks, week });
 	const liveSelection = selectLiveParks(parks.filter(wanted), waits, { maxParks: opts.maxLiveParks, week });
-	const liveFailuresPath = path.join(HERE, LIVE_FAILURES_FILE);
 	const before = readIfExists(liveFailuresPath);
 	const recordedFailures = parseLiveFailures(before);
 	const recorded = selectRecordedParks(recordedFailures.filter(wanted), parks, { maxParks: opts.maxRecordedParks, week });
@@ -124,11 +148,11 @@ async function main(argv) {
 	const visits = [];
 	for (const { window, ...ref } of rechecked) {
 		const startedAt = Date.now();
-		const parkDir = path.join(CATALOGUE, ref.region, ref.park);
+		const parkDir = path.join(catalogue, ref.region, ref.park);
 		const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'parks-recheck-'));
 		console.log(`rechecking ${ref.region}/${ref.park}`);
 		try {
-			const { outcome, files } = await recheckPark({ ref, parkDir, workDir, today, fetchSnapshot, build: (dir) => buildPark(dir) });
+			const { outcome, files } = await recheckPark({ ref, parkDir, workDir, today, fetchSnapshot, build });
 			outcomes.push(outcome);
 			if (files !== null) {
 				for (const [name, contents] of files) fs.writeFileSync(path.join(parkDir, name), contents);
@@ -167,11 +191,11 @@ async function main(argv) {
 	});
 	fs.writeFileSync(opts.reportJson, `${JSON.stringify(report, null, 2)}\n`);
 	fs.writeFileSync(opts.reportMd, reportMarkdown(report));
-	if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `changed=${report.changed}\n`);
+	if (githubOutput) fs.appendFileSync(githubOutput, `changed=${report.changed}\n`);
 	console.log(
 		`${rechecked.length} parks rechecked (${recorded.rechecked.length} with a live failure on record, ${selection.rechecked.length} in the held window, ${liveSelection.rechecked.length} in the live window), ${written.length} written, ${report.newly_passes.length} courses now pass, ${report.live_now_fails.length} live courses would now fail, ${errors.length} parks failed to fetch`,
 	);
-	if (rechecked.length > 0 && errors.length === rechecked.length) process.exit(1);
+	return rechecked.length > 0 && errors.length === rechecked.length ? 1 : 0;
 }
 
-if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) await main(process.argv.slice(2));
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) process.exitCode = await main(process.argv.slice(2));

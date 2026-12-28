@@ -55,6 +55,23 @@ func TestSafetyEmail_FinishSendsRegardlessOfPreference(t *testing.T) {
 	}
 }
 
+// What a queued alert looks like once its contact has erased their account
+// (migration 20280716100000): it is about the runner, so it is still sent.
+func TestSafetyEmail_ErasedContactStillAlerted(t *testing.T) {
+	sender := &fakeEmailSender{}
+	w := newEmailTestWorker(&fakeBackend{}, sender)
+
+	job := &Job{ID: 1, Kind: "safety_email", Payload: json.RawMessage(
+		`{"template":"overdue","contact_email":"left@safe.local","contact_erased":true,` +
+			`"owner_name":"Ada Owner","run_id":"r1","started_at":"2026-07-06T18:00:00+00:00"}`)}
+	if err := w.handleSafetyEmail(context.Background(), job); err != nil {
+		t.Fatalf("handler: %v", err)
+	}
+	if len(sender.sent) != 1 || sender.sent[0].to != "left@safe.local" {
+		t.Fatalf("an alert queued before the erasure must reach its contact, got %+v", sender.sent)
+	}
+}
+
 func TestSafetyEmail_FinishLocalizesToLinkedContact(t *testing.T) {
 	be := &fakeBackend{
 		userPrefs: map[string]map[string]interface{}{"c1": {"locale": "de"}},
