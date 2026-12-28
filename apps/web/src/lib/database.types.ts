@@ -9689,6 +9689,26 @@ export type Database = {
           name: string
         }[]
       }
+      export_connected_app_entries: {
+        Args: { p_user_id: string }
+        Returns: {
+          client_id: string
+          created_at: string
+          item_id: string
+          kind: string
+          removed_at: string
+          restored_at: string
+        }[]
+      }
+      export_connected_app_food_deletions: {
+        Args: { p_user_id: string }
+        Returns: {
+          deleted_at: string
+          entry: Json
+          entry_id: string
+          product_ref: string
+        }[]
+      }
       export_connected_apps: {
         Args: { p_user_id: string }
         Returns: {
@@ -9702,6 +9722,21 @@ export type Database = {
           id: string
           revoked_at: string
           scopes: string
+        }[]
+      }
+      export_followed_strava_activities: {
+        Args: { p_user_id: string }
+        Returns: {
+          activity_id: number
+          activity_type: string
+          deleted_on_strava_at: string
+          distance_m: number
+          duration_s: number
+          erase_after: string
+          imported_at: string
+          kept_at: string
+          name: string
+          started_at: string
         }[]
       }
       export_held_strava_activities: {
@@ -9721,7 +9756,63 @@ export type Database = {
           kind: string
         }[]
       }
+      export_live_overlay_settings: {
+        Args: { p_user_id: string }
+        Returns: {
+          created_at: string
+          delay_s: number
+          show_heart_rate: boolean
+          show_map: boolean
+          updated_at: string
+        }[]
+      }
       export_retention_overrun: { Args: { p_grace?: string }; Returns: Json }
+      export_share_link_arrivals: {
+        Args: { p_user_id: string }
+        Returns: {
+          created_at: string
+          item_id: string
+          kind: string
+        }[]
+      }
+      export_share_link_code: {
+        Args: { p_user_id: string }
+        Returns: {
+          code: string
+          created_at: string
+        }[]
+      }
+      export_share_link_visits: {
+        Args: { p_user_id: string }
+        Returns: {
+          bot_visits: number
+          day: string
+          entity_id: string
+          kind: string
+          ref_visits: number
+          signups: number
+          visits: number
+        }[]
+      }
+      export_signup_source: {
+        Args: { p_user_id: string }
+        Returns: {
+          campaign: string
+          created_at: string
+          medium: string
+          referrer_host: string
+          source: string
+        }[]
+      }
+      export_withheld_run_hr: {
+        Args: { p_user_id: string }
+        Returns: {
+          hr: Json
+          hr_series_url: string
+          run_id: string
+          withheld_at: string
+        }[]
+      }
       fetch_checkpoint_crossings_for_organiser: {
         Args: { p_event_id: string; p_instance_start: string }
         Returns: {

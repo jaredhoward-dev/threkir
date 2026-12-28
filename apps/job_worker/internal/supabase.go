@@ -3294,6 +3294,27 @@ func (c *SupabaseClient) StreamExportPersonalDataTables(
 		comp.note(strings.TrimSuffix(connectedAppsEntry, ".json"), written, total, complete)
 	}
 
+	for _, s := range privateExportSections {
+		u := c.BaseURL + "/rest/v1/rpc/" + privateExportRPCPrefix + s.section +
+			"?p_user_id=" + uid + "&order=" + s.order
+		written := 0
+		total, complete, err := walkExportPages(ctx, c, u, func(page []map[string]interface{}) error {
+			if err := emit(s.section+".json", page); err != nil {
+				return err
+			}
+			written += len(page)
+			return nil
+		})
+		if err != nil {
+			var ee *emitError
+			if errors.As(err, &ee) {
+				return comp, ee.err
+			}
+			complete = false
+		}
+		comp.note(s.section, written, total, complete)
+	}
+
 	return comp, nil
 }
 
@@ -3305,6 +3326,24 @@ const (
 	jobsSummaryRPC            = "export_job_counts"
 	jobsSummaryEntry          = "jobs_summary.json"
 )
+
+const privateExportRPCPrefix = "export_"
+
+// privateExportSections is the rest of what the private schema holds about the
+// subject (decisions § 3518): `<section>.json` from the service-only
+// export_<section>(p_user_id), ordered by a key unique within one person's
+// rows. PRIVATE_EXPORT_SECTIONS in the Edge Function is the same list.
+var privateExportSections = []struct{ section, order string }{
+	{"withheld_run_hr", "run_id"},
+	{"followed_strava_activities", "activity_id"},
+	{"connected_app_entries", "kind,item_id"},
+	{"connected_app_food_deletions", "entry_id"},
+	{"signup_source", "created_at"},
+	{"share_link_code", "code"},
+	{"share_link_visits", "kind,entity_id,day"},
+	{"share_link_arrivals", "kind,item_id"},
+	{"live_overlay_settings", "created_at"},
+}
 
 // DownloadRawTrackBytes pulls the **gzipped** bytes from Storage
 // without decoding. Sibling of DownloadTrack which decompresses +
