@@ -115,6 +115,7 @@ import '../safety_live_audience.dart';
 import '../streamer_overlay.dart';
 import '../safety_nudge.dart';
 import '../settings_sync.dart';
+import '../sign_out.dart' show liveShareEnders;
 import '../calories.dart' show estimateRunCalories;
 import '../viewer_gender.dart';
 import '../sim_watch_link.dart' show maybeDevBackendUrl;
@@ -1256,6 +1257,7 @@ class _RunScreenState extends State<RunScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    liveShareEnders.add(_endShareAtSignOut);
     unawaited(fetchViewerGender(widget.apiClient).then((g) {
       if (mounted && g != null) setState(() => _viewerGender = g);
     }));
@@ -3483,6 +3485,31 @@ class _RunScreenState extends State<RunScreen>
     lb?.detach();
     _liveShareActive.value = false;
     if (mounted) _showTopBanner(_l10n.runLiveShareStopped);
+  }
+
+  /// [_stopLiveShare] for a sign-out ([liveShareEnders]): nothing more of the
+  /// run can be sent, so its page says the share ended. The recording goes on.
+  /// Throws when the server did not take it, with the share left as it was: the
+  /// finish concludes it if the owner is back by then.
+  Future<void> _endShareAtSignOut() async {
+    final api = _recordingApi;
+    final id = _runId;
+    if (!_liveConcludeOwed || id == null) return;
+    if (api == null || api.userId == null) return;
+    await api.concludeLiveBroadcast(id);
+    if (!mounted || _runId != id) return;
+    _liveConcludeOwed = false;
+    _liveBroadcaster?.detach();
+    _liveShareActive.value = false;
+    setState(() => _liveShareRequested = false);
+    // A link shared ahead of a start says it ended, so no run may use it.
+    if (_state == _ScreenState.idle && !_startRequested) {
+      _runId = null;
+      _startedBy = null;
+      _liveBroadcastBegun = false;
+      _liveBroadcastPublic = false;
+    }
+    _showTopBanner(_l10n.runLiveShareStopped);
   }
 
   /// Pre-create the parent runs row + flip the broadcaster on so the
@@ -6271,6 +6298,7 @@ class _RunScreenState extends State<RunScreen>
     // shell in non-swipeable state.
     _releaseShellSignals();
     WidgetsBinding.instance.removeObserver(this);
+    liveShareEnders.remove(_endShareAtSignOut);
     pendingStartWorkout.removeListener(_onPendingStartWorkout);
     pendingArmGuidedRun.removeListener(_onPendingArmGuidedRun);
     runStopRequests.removeListener(_onDockedStopRequest);
