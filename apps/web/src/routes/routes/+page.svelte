@@ -801,4 +801,10 @@
 			justify-content: center;
 		}
 	}
+
+	@media (max-width: 15rem) {
+		.skel-search {
+			min-width: 0;
+		}
+	}
 </style>

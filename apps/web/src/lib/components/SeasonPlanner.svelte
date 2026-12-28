@@ -680,4 +680,10 @@
 		font-size: 0.9rem;
 		margin: 0;
 	}
+
+	@media (max-width: 15rem) {
+		.goal-inputs input {
+			padding-inline: 0.25rem;
+		}
+	}
 </style>

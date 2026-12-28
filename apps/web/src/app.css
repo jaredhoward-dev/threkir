@@ -462,11 +462,16 @@
    a card too. The shell lays the rail out as a row above the page here
    (+layout.svelte), so nothing keeps clear of it at the side. A media query
    reads the browser's own text size, and no phone is 240px wide, so ordinary
-   text never gets here. */
+   text never gets here. The larger spacing steps halve, which at 200 % is their
+   ordinary size in px: a card on a page then has 238px inside it at 320px, not 190. */
 @media (max-width: 15rem) {
 	:root {
 		--sidebar-collapsed-width: 0px;
 		--page-padding-x: var(--space-sm);
+		--space-md: 0.5rem;
+		--space-lg: 0.75rem;
+		--space-xl: 1rem;
+		--space-2xl: 1.5rem;
 	}
 }
 
@@ -1475,4 +1480,97 @@ img {
 	color: var(--color-danger-text);
 	font-size: 0.85rem;
 	font-weight: 400;
+}
+
+/* Very large text on a narrow screen, the query of the shell and the tokens
+   above. A word too long for its line breaks, and at a syllable in a heading.
+   `break-word`, not `anywhere`: it leaves intrinsic widths alone, so a button
+   beside a paragraph is not squeezed to a letter a line and a data table keeps
+   its columns and scrolls. */
+@media (max-width: 15rem) {
+	body {
+		overflow-wrap: break-word;
+	}
+	h1,
+	h2,
+	h3 {
+		hyphens: auto;
+	}
+	input,
+	select,
+	textarea {
+		min-width: 0;
+		max-width: 100%;
+	}
+	.btn,
+	.btn-primary,
+	.btn-secondary,
+	.btn-outline,
+	.btn-danger {
+		max-width: 100%;
+		padding-inline: var(--space-sm);
+	}
+	/* Rows two or more components draw under one class name, or a page draws
+	   once: none sets flex-wrap itself, so a component that does still wins.
+	   large_text_guard.test.ts fails on a name no component has. */
+	.actions,
+	.bulk-actions,
+	.bulk-bar,
+	.card-head,
+	.chart-header,
+	.coach-row,
+	.dash-load-error,
+	.error-banner,
+	.filter-meta,
+	.first-run-alts li,
+	.avatar-row,
+	.data-row,
+	.goal-card-top,
+	.goal-editor-actions,
+	.goal-target-top,
+	.goals-header,
+	.goals-strip-row,
+	.gym-footer-prompt,
+	.handle-row,
+	.health-consent-notice,
+	.identity-row,
+	.load-error-banner,
+	.mini-top,
+	.near-you-head,
+	.nutrition-rings-head,
+	.pr-hidden-list li,
+	.progress-head,
+	.readiness-head,
+	.run-info,
+	.run-stats,
+	.run-top,
+	.save-meal-actions,
+	.section-head,
+	.sheet-actions,
+	.sort,
+	.today-summary-head,
+	.toolbar-actions,
+	.trend-toggle,
+	.week-strip-head {
+		flex-wrap: wrap;
+	}
+	/* The id outranks the component's own `nowrap`. */
+	#main-content
+		:is(
+			.badge,
+			.budget-chip,
+			.gym-footer-cta,
+			.lic-toggle,
+			.lift-volume,
+			.nutrient-amount,
+			.provenance-badge,
+			.route-meta > span,
+			.run-event-text,
+			.source-badge,
+			.unverified-tag,
+			.water-units,
+			.week-delta
+		) {
+		white-space: normal;
+	}
 }

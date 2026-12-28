@@ -4385,7 +4385,7 @@
 	}
 	.summary-grid {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
+		grid-template-columns: repeat(auto-fit, minmax(min(7rem, 100%), 1fr));
 		gap: var(--space-sm);
 		margin: 0;
 	}
@@ -4602,5 +4602,47 @@
 		}
 		.chart { height: 9rem; gap: var(--space-xs); }
 		.bar-label { font-size: 0.6rem; }
+	}
+
+	@media (max-width: 15rem) {
+		.stat-grid {
+			grid-template-columns: minmax(0, 1fr);
+		}
+		.plan-hero-today-btn,
+		.event-card,
+		.today-lift-card,
+		.today-hero-run,
+		.welcome-back-card {
+			flex-wrap: wrap;
+		}
+		.plan-hero-today-body,
+		.event-body,
+		.today-lift-body,
+		.today-hero-main,
+		.welcome-back-body {
+			flex-basis: 100%;
+			order: 1;
+		}
+		.event-title,
+		.today-lift-title {
+			white-space: normal;
+		}
+		.gym-footer-prompt > span:nth-child(2) {
+			flex-basis: 100%;
+		}
+		.coach-row strong,
+		.coach-row-sub {
+			white-space: normal;
+		}
+		.coach-row-sub {
+			flex-basis: 100%;
+		}
+		.load-disclosure-text {
+			flex: 1;
+			min-width: 0;
+		}
+		.toggle-row {
+			flex-wrap: wrap;
+		}
 	}
 </style>

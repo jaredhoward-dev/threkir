@@ -163,4 +163,11 @@
 		font-size: 0.78rem;
 		color: var(--color-text-secondary);
 	}
+
+	@media (max-width: 15rem) {
+		.headline,
+		.consistency-stats {
+			flex-wrap: wrap;
+		}
+	}
 </style>

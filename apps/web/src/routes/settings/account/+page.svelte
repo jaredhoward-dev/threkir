@@ -1633,4 +1633,17 @@
 	}
 	.provider-icon[data-provider="apple"] { background: #000; color: #FFF; border-color: #000; }
 	.provider-icon[data-provider="email"] { background: var(--color-primary-light); color: var(--color-primary); border-color: transparent; }
+
+	@media (max-width: 15rem) {
+		.data-row-text {
+			flex-basis: 100%;
+		}
+		.handle-input,
+		.identity-info {
+			flex-basis: 6rem;
+		}
+		.identity-meta {
+			white-space: normal;
+		}
+	}
 </style>

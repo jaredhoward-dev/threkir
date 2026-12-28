@@ -82,6 +82,7 @@
 	class:selected
 	class:dense
 	class:flush
+	class:trailing={trailing != null}
 	class:tappable={href != null || onclick != null}
 	data-testid={testid}
 >
@@ -239,5 +240,19 @@
 		justify-content: flex-end;
 		gap: var(--space-sm);
 		padding: 0 var(--space-md) var(--space-sm);
+	}
+
+	@media (max-width: 15rem) {
+		/* A value beside the title leaves the title a few letters a line. */
+		.trailing .lc-top {
+			flex-wrap: wrap;
+		}
+		.trailing .lc-tap {
+			flex-basis: 100%;
+		}
+		.trailing .lc-end {
+			max-width: 100%;
+			margin-inline-start: auto;
+		}
 	}
 </style>

@@ -2476,4 +2476,24 @@
 		.meal-list li { gap: var(--space-xs); }
 		.item-facts { flex-wrap: wrap; gap: var(--space-2xs) var(--space-md); }
 	}
+
+	@media (max-width: 15rem) {
+		.day-label {
+			min-width: 0;
+		}
+		.exercise-unknown > span:not(.material-symbols) {
+			flex-basis: 100%;
+			min-width: 0;
+		}
+		.nutrient-row {
+			grid-template-columns: minmax(0, 1fr);
+		}
+		.nutrient-row .budget-chip {
+			grid-column: 1;
+			justify-self: start;
+		}
+		.template-name {
+			white-space: normal;
+		}
+	}
 </style>

@@ -743,4 +743,13 @@
 		background: var(--color-bg);
 		color: var(--color-text-tertiary);
 	}
+
+	@media (max-width: 15rem) {
+		.link-body {
+			flex-basis: 100%;
+		}
+		.link-name {
+			white-space: normal;
+		}
+	}
 </style>

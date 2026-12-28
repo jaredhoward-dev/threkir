@@ -1,6 +1,6 @@
 import { test } from '../fixtures/test';
 
-import { expectReflows } from '../fixtures/reflow';
+import { expectReflows, STATIC_ROUTES } from '../fixtures/reflow';
 import { USER_A } from '../fixtures/users';
 import { acceptCookieConsent } from '../fixtures/helpers';
 
@@ -35,30 +35,7 @@ test.describe('no horizontal document scroll at 300 / 320 / 360 px', () => {
 			await acceptCookieConsent(context);
 		});
 
-		// /dashboard is the route the audit named (its cards now split across
-		// Today and Progress, so both are swept); the rest are the other
-		// shapes the same sweep found — a card grid, a filter toolbar, a
-		// timeline, a settings shell, and the two split/grid editors.
-		for (const route of [
-			'/dashboard',
-			'/dashboard/progress',
-			'/runs',
-			'/routes',
-			'/segments',
-			'/explore',
-			'/history',
-			'/gym',
-			'/nutrition',
-			'/plans',
-			'/challenges',
-			'/coaching',
-			'/sessions',
-			'/settings',
-			'/settings/licenses',
-			'/plans/new',
-			'/plans/season',
-			'/gym/routines/new'
-		]) {
+		for (const route of STATIC_ROUTES) {
 			test(route, async ({ page }) => {
 				await expectReflows(page, route);
 			});

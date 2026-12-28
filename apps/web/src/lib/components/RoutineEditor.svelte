@@ -911,4 +911,13 @@
 		color: var(--color-danger-text);
 		margin: 0;
 	}
+
+	@media (max-width: 15rem) {
+		.exercise-head {
+			flex-wrap: wrap;
+		}
+		.exercise-head input[type='text'] {
+			flex-basis: 100%;
+		}
+	}
 </style>

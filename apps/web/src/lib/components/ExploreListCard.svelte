@@ -79,4 +79,13 @@
 		color: var(--color-text-secondary);
 		font-size: 0.85rem;
 	}
+
+	@media (max-width: 15rem) {
+		.list-card {
+			flex-wrap: wrap;
+		}
+		.body {
+			flex: 1 1 100%;
+		}
+	}
 </style>
