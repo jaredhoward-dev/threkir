@@ -4,9 +4,11 @@ import {
 	addRunPhoto,
 	attachRunTrack,
 	fetchMyGear,
+	fillRunHeartRate,
 	saveRun,
 	setImportPendingPhotos,
 	setRunGear,
+	setRunShoeWhereNone,
 } from '../core/data';
 import { AppError } from '../core/app_error';
 import { walkKeyset } from '../core/keyset_page';
@@ -36,7 +38,7 @@ export function stravaArchiveStore(): StravaArchiveStore {
 			const walk = await walkKeyset(RUN_DEDUPE_ORDER, (after, limit) => {
 				let q = supabase
 					.from(TABLES.runs)
-					.select('id, source, started_at, distance_m, duration_s, external_id, track_url, metadata')
+					.select('id, source, started_at, distance_m, duration_s, external_id, track_url, hr_series_url, metadata, run_gear(gear_id)')
 					.eq('user_id', uid!);
 				if (after) q = q.or(after);
 				for (const k of RUN_DEDUPE_ORDER) {
@@ -61,6 +63,8 @@ export function stravaArchiveStore(): StravaArchiveStore {
 		shoes: fetchMyGear,
 		saveRun: (run) => saveRun({ ...run, near: NEAR_RUN_RULE }),
 		attachTrack: attachRunTrack,
+		giveHeartRate: fillRunHeartRate,
+		giveShoe: setRunShoeWhereNone,
 		addPhoto: async (runId, archivePath, file) => {
 			try {
 				await addRunPhoto({ run_id: runId, file, photo_id: await stravaPhotoId(runId, archivePath) });

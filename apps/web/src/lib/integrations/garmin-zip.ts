@@ -21,7 +21,9 @@
 
 import { openZip } from '../core/zip_archive';
 import { parseActivityFile, tracklessActivityKind, type TcxIndoorSummary } from './import';
-import { attachRunTrack, saveRun, type SavedRun } from '../core/data';
+import { attachRunTrack, fillRunHeartRate, saveRun, type SavedRun } from '../core/data';
+import { closestRun } from '../core/imported_run_save';
+import { heartRateReadings, mayLackHeartRate, type FileHeartRate, type HeldHeartRate } from '../core/run_heart_rate';
 import type { JsonObject, TrackPoint } from '../types';
 import { supabase } from '../core/supabase';
 import { TABLES, METADATA_KEYS } from '../core/schema';
@@ -75,6 +77,21 @@ export interface GarminZipProgress extends MapReport {
 	heartRateDropped?: number;
 	/// Activities the runner deleted and can still restore. Not added again.
 	trashed?: number;
+	/// Runs that were already here without heart rate, or part of it, and were
+	/// given the file's.
+	filledHeartRate?: number;
+	/// Runs already here whose heart rate from the file did not land. Choosing
+	/// the same file again tries these again.
+	missingHeartRate?: number;
+}
+
+/// A run the account had when the import began.
+interface HeldRun extends HeldHeartRate {
+	id: string;
+	garminId: string | null;
+	started_at: string;
+	distance_m: number | null;
+	duration_s: number | null;
 }
 
 /// Every run from a Garmin file is private, whatever the runner's default. The
@@ -98,6 +115,9 @@ interface ImportCollector {
 	ownedIds: ReadonlySet<string>;
 	/// The runs in Recently deleted, by id.
 	deleted: ReadonlyMap<string, DeletedRun>;
+	held: readonly HeldRun[];
+	filledHeartRate: number;
+	missingHeartRate: number;
 }
 
 /// A map that did not reach the account leaves its run here without one, so it
@@ -140,6 +160,42 @@ async function attachMap(
 		if (await attachRunTrack(id, { track, embedded_bests: bests() })) maps.filledMaps++;
 	} catch (err) {
 		recordMapNotStored(maps, entry, err);
+	}
+}
+
+/// Give a run already here the file's heart rate, where it has none. It is the
+/// run with the file's Garmin id, or else the closest one this file is a copy of.
+async function fillHeartRateOfHeld(
+	run: { garminId?: string | null; startedAt: string; distancesM: readonly number[]; durationS: number },
+	file: FileHeartRate,
+	collector: ImportCollector,
+): Promise<void> {
+	if (file.avgBpm === null && file.series.length === 0) return;
+	const startedAtMs = Date.parse(run.startedAt);
+	const held =
+		(run.garminId ? collector.held.find((h) => h.garminId === run.garminId) : undefined) ??
+		closestRun(
+			{ started_at: run.startedAt, distance_m: run.distancesM[0] },
+			collector.held.filter((h) => {
+				const stored = {
+					startedAtMs: Date.parse(h.started_at),
+					distanceM: h.distance_m ?? 0,
+					durationS: h.duration_s ?? 0,
+				};
+				return run.distancesM.some((distanceM) =>
+					isStoredCopy({ startedAtMs, distanceM, durationS: run.durationS }, [stored]),
+				);
+			}),
+		);
+	if (held && mayLackHeartRate(held, file)) await giveHeartRate(held.id, file, collector);
+}
+
+async function giveHeartRate(id: string, file: FileHeartRate, collector: ImportCollector): Promise<void> {
+	try {
+		if (await fillRunHeartRate(id, file)) collector.filledHeartRate++;
+	} catch (err) {
+		console.warn('garmin import: the heart rate was not added', err);
+		collector.missingHeartRate++;
 	}
 }
 
@@ -228,17 +284,31 @@ export async function importGarminBundle(
 	// walks the whole history by keyset cursor — PostgREST caps an unbounded
 	// SELECT at 1000 rows, the very histories this guard exists to protect.
 	const ownedIds = new Set<string>();
+	const held: HeldRun[] = [];
 	const existingIdentities = await collectRunIdentities(async (after, limit) => {
 		let q = supabase
 			.from(TABLES.runs)
-			.select('id, started_at, distance_m, duration_s')
+			.select('id, source, started_at, distance_m, duration_s, track_url, hr_series_url, avg_bpm:metadata->>avg_bpm, garmin_id:metadata->>garmin_id')
 			.eq('user_id', uid);
 		if (after) q = q.or(after);
 		for (const k of RUN_DEDUPE_ORDER) {
 			q = q.order(k.column, { ascending: k.ascending, nullsFirst: k.nullsFirst });
 		}
 		const page = await q.limit(limit);
-		for (const r of page.data ?? []) ownedIds.add(r.id);
+		for (const r of page.data ?? []) {
+			ownedIds.add(r.id);
+			held.push({
+				id: r.id,
+				garminId: r.garmin_id ?? null,
+				started_at: r.started_at,
+				distance_m: r.distance_m,
+				duration_s: r.duration_s,
+				hasAverage: r.avg_bpm != null,
+				hasSeries: r.hr_series_url != null,
+				hasTrack: r.track_url != null,
+				sameSource: r.source === 'garmin',
+			});
+		}
 		return page;
 	}, undefined, () => {
 		throw new ImportRefusedError('existing_runs_unread');
@@ -257,6 +327,9 @@ export async function importGarminBundle(
 		mapless,
 		ownedIds,
 		deleted,
+		held,
+		filledHeartRate: 0,
+		missingHeartRate: 0,
 	};
 
 	if (lower.endsWith('.fit')) {
@@ -288,6 +361,8 @@ export async function importGarminBundle(
 		}
 		await seedHrZonesIfUnset(uid, collector, progress);
 		progress.heartRateDropped = collector.heartRateDropped;
+		progress.filledHeartRate = collector.filledHeartRate;
+		progress.missingHeartRate = collector.missingHeartRate;
 		progress.filledMaps = collector.maps.filledMaps;
 		progress.currentName = null;
 		onProgress?.(progress);
@@ -390,6 +465,8 @@ export async function importGarminBundle(
 
 	await seedHrZonesIfUnset(uid, collector, progress);
 	progress.heartRateDropped = collector.heartRateDropped;
+	progress.filledHeartRate = collector.filledHeartRate;
+	progress.missingHeartRate = collector.missingHeartRate;
 	progress.filledMaps = collector.maps.filledMaps;
 	progress.currentName = null;
 	onProgress?.(progress);
@@ -430,9 +507,21 @@ async function importFitFile(
 	// imported run reaches personal_records. Empty {} → nothing written for
 	// indoor/trackless or too-short runs; no fake bests.
 	const bests = () => computeEmbeddedBests(parsed.track, parsed.activity_type!, parsed.distance_stream);
+	const heartRate: FileHeartRate = {
+		avgBpm: parsed.avg_bpm ?? null,
+		maxBpm: parsed.max_bpm ?? null,
+		series: heartRateReadings(parsed.track, parsed.hr_series),
+	};
+	const effort = {
+		garminId: parsed.garmin_file_id,
+		startedAt: parsed.startedAt,
+		distancesM: [parsed.distance_m],
+		durationS: parsed.duration_s,
+	};
 	const composite = compositeKey(parsed.startedAt, parsed.distance_m);
 	if ((parsed.garmin_file_id && seenIds.has(parsed.garmin_file_id)) || seenComposite.has(composite)) {
 		await fillMap([parsed.garmin_file_id, composite], parsed.track, bests, entry, collector);
+		await fillHeartRateOfHeld(effort, heartRate, collector);
 		return 'skipped';
 	}
 
@@ -447,6 +536,7 @@ async function importFitFile(
 			existingIdentities,
 		)
 	) {
+		await fillHeartRateOfHeld(effort, heartRate, collector);
 		return 'skipped';
 	}
 	const known = await knownRun(
@@ -494,6 +584,7 @@ async function importFitFile(
 	});
 	if (saved && 'alreadyHere' in saved) {
 		await attachMap(saved.alreadyHere, parsed.track, bests, entry, collector.maps);
+		await giveHeartRate(saved.alreadyHere, heartRate, collector);
 		return 'skipped';
 	}
 	if (saved?.heartRateDropped) collector.heartRateDropped++;
@@ -558,6 +649,7 @@ async function importRouteFile(
 	const bests = () => computeEmbeddedBests(waypoints, 'run', r.distance_stream);
 	const entry = { name: file.name, startedAt };
 	const startMs = Date.parse(startedAt);
+	const heartRate: FileHeartRate = { avgBpm: null, maxBpm: null, series: heartRateReadings(waypoints, hrSeries) };
 	if (
 		isImportDuplicate(
 			startedAt,
@@ -574,6 +666,7 @@ async function importRouteFile(
 			entry,
 			collector,
 		);
+		await fillHeartRateOfHeld({ startedAt, distancesM: [routeDistanceM, r.distance_m], durationS }, heartRate, collector);
 		return 'skipped';
 	}
 	const known = await knownRun(
@@ -605,6 +698,7 @@ async function importRouteFile(
 	});
 	if (saved && 'alreadyHere' in saved) {
 		await attachMap(saved.alreadyHere, waypoints, bests, entry, collector.maps);
+		await giveHeartRate(saved.alreadyHere, heartRate, collector);
 		return 'skipped';
 	}
 	if (saved?.heartRateDropped) collector.heartRateDropped++;
@@ -634,7 +728,13 @@ async function importIndoorTcx(
 	if (summary.durationS <= 0 && summary.distanceM <= 0) throw new Error('TCX activity has no time or distance');
 	const startedAt = new Date(startMs).toISOString();
 	const distanceM = Math.max(0, Math.round(summary.distanceM));
+	const heartRate: FileHeartRate = { avgBpm: null, maxBpm: null, series: hrSeries };
 	if (isImportDuplicate(startedAt, [summary.distanceM], seenComposite, existingIdentities, summary.durationS)) {
+		await fillHeartRateOfHeld(
+			{ startedAt, distancesM: [summary.distanceM], durationS: summary.durationS },
+			heartRate,
+			collector,
+		);
 		return 'skipped';
 	}
 	const known = await knownRun(
@@ -664,7 +764,10 @@ async function importIndoorTcx(
 		hrSeries: hrSeries.length > 0 ? hrSeries : undefined,
 		title: null,
 	});
-	if (saved && 'alreadyHere' in saved) return 'skipped';
+	if (saved && 'alreadyHere' in saved) {
+		await giveHeartRate(saved.alreadyHere, heartRate, collector);
+		return 'skipped';
+	}
 	if (saved?.heartRateDropped) collector.heartRateDropped++;
 	seenComposite.add(compositeKey(startedAt, summary.distanceM));
 	existingIdentities.push({ startedAtMs: startMs, distanceM, durationS: summary.durationS });

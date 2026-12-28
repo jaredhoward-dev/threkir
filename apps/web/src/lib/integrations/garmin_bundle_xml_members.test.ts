@@ -110,6 +110,7 @@ registerHooks({
 				export const attachRunTrack = async () => {
 					throw new Error('no run here was imported without its map');
 				};
+				export const fillRunHeartRate = async () => false;
 				export const browser = false;
 			`,
 		};

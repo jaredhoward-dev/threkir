@@ -27,6 +27,13 @@ import {
 	type EmbeddedBestColumn,
 } from './garmin-fit';
 import { closestRun, type AlreadyHere } from '../core/imported_run_save';
+import {
+	heartRateReadings,
+	mayLackHeartRate,
+	mayLackReadings,
+	type FileHeartRate,
+	type HeartRateReading,
+} from '../core/run_heart_rate';
 import type { JsonObject, TrackPoint } from '../types';
 import { METADATA_KEYS } from '../core/schema';
 import { recordMapNotStored } from './import_maps';
@@ -94,6 +101,13 @@ export interface StravaZipProgress {
 	/// Runs that were already here without a map, and have one now.
 	filledMaps: number;
 	filledPhotos: number;
+	/// Runs that were already here without heart rate, or part of it, or
+	/// without a shoe, and were given the archive's.
+	filledHeartRate: number;
+	filledShoes: number;
+	/// Runs already here whose heart rate from the archive did not land.
+	/// Running the archive again tries just those again.
+	missingHeartRate: number;
 	/// The earliest and latest start among the runs added or already here.
 	firstStart: string | null;
 	lastStart: string | null;
@@ -110,6 +124,10 @@ export interface ExistingRun {
 	/// Its Strava activity id, under either key it is stored by.
 	stravaId: string | null;
 	hasTrack: boolean;
+	/// Left out when not known; the account is then asked.
+	hasAverageHeartRate?: boolean;
+	hasHeartRateSeries?: boolean;
+	hasGear?: boolean;
 	pendingPhotos: string[];
 }
 
@@ -158,6 +176,10 @@ export interface StravaArchiveStore {
 		runId: string,
 		input: { track: TrackPoint[]; embedded_bests: Partial<Record<EmbeddedBestColumn, number>> },
 	): Promise<boolean>;
+	/// True when the run was given heart rate it did not have.
+	giveHeartRate(runId: string, file: FileHeartRate): Promise<boolean>;
+	/// True when the run had no gear and now has this shoe.
+	giveShoe(runId: string, shoeId: string): Promise<boolean>;
 	/// Uploading the same archive path to the same run twice adds it once.
 	/// 'unusable' is a file that can never be stored; a failed upload throws.
 	addPhoto(runId: string, archivePath: string, file: File): Promise<'added' | 'already_there' | 'unusable'>;
@@ -186,6 +208,9 @@ export function newStravaZipProgress(currentName: string | null = null): StravaZ
 		tooLargeMaps: newImportFailureLog(),
 		filledMaps: 0,
 		filledPhotos: 0,
+		filledHeartRate: 0,
+		filledShoes: 0,
+		missingHeartRate: 0,
 		firstStart: null,
 		lastStart: null,
 		currentName,
@@ -279,7 +304,7 @@ export async function importStravaZip(
 					),
 				);
 			if (existing) {
-				await fillGaps(store, archive, row, activityType, existing, progress);
+				await fillGaps(store, archive, row, activityType, existing, shoes, progress);
 				progress.skipped++;
 			} else if (isOtherUpload(effortOf(row, startedAt), fromStrava)) {
 				progress.skipped++;
@@ -478,7 +503,7 @@ async function importOne(
 				[METADATA_KEYS.notes]: row.description,
 			})
 			.then(() => null, (err: unknown) => ({ err }));
-		await fillGaps(store, archive, row, activityType, { id, hasTrack: false, pendingPhotos: photos.kept }, progress);
+		await fillGaps(store, archive, row, activityType, { id, hasTrack: false, pendingPhotos: photos.kept }, shoes, progress);
 		if (notRecorded) throw notRecorded.err;
 		progress.skipped++;
 		progress.droppedPhotos += photos.dropped;
@@ -512,17 +537,21 @@ async function fillGaps(
 	archive: Archive,
 	row: StravaExportRow,
 	activityType: StravaFootActivity,
-	existing: Pick<ExistingRun, 'id' | 'hasTrack' | 'pendingPhotos'>,
+	existing: Omit<ExistingRun, 'source' | 'started_at' | 'distance_m' | 'duration_s' | 'stravaId'> &
+		Partial<Pick<ExistingRun, 'source'>>,
+	shoes: readonly ShoeLike[],
 	progress: StravaZipProgress,
 ): Promise<void> {
 	const entry = { name: row.name || row.id, startedAt: row.startedAt };
+	let readings: HeartRateReading[] = [];
 	if (!existing.hasTrack) {
 		try {
 			if (/\.fit(\.gz)?$/i.test(row.filename)) await loadFitParser();
-			const { track, deviceDistance, unreadable } = await readTrack(archive, row).catch((err: unknown) => ({
+			const { track, deviceDistance, hrSeries, unreadable } = await readTrack(archive, row).catch((err: unknown) => ({
 				...NO_TRACK,
 				unreadable: err,
 			}));
+			readings = heartRateReadings(track, hrSeries);
 			if (unreadable !== null) {
 				recordImportFailure(progress.unreadableMaps, entry, unreadable);
 			} else if (track) {
@@ -530,10 +559,22 @@ async function fillGaps(
 					track,
 					embedded_bests: computeEmbeddedBests(track, activityType, deviceDistance),
 				});
-				if (attached) progress.filledMaps++;
+				if (attached) {
+					progress.filledMaps++;
+					if (track.some((p) => p.bpm != null)) readings = [];
+				}
 			}
 		} catch (err) {
 			recordMapNotStored(progress, entry, err);
+		}
+	}
+	await fillHeartRate(store, archive, row, existing, readings, progress);
+	const shoe = existing.hasGear ? null : matchStravaShoe(row.gear, shoes);
+	if (shoe !== null) {
+		try {
+			if (await store.giveShoe(existing.id, shoe)) progress.filledShoes++;
+		} catch (e) {
+			console.warn('strava import: the shoe was not set', e);
 		}
 	}
 	progress.filledPhotos += await uploadPhotos(
@@ -544,6 +585,44 @@ async function fillGaps(
 		entry,
 		progress,
 	);
+}
+
+/// [readings] are the file's when it was opened for its map. A run that has a
+/// map has its file opened only when the csv says there was heart rate.
+async function fillHeartRate(
+	store: StravaArchiveStore,
+	archive: Archive,
+	row: StravaExportRow,
+	existing: Parameters<typeof fillGaps>[4],
+	readings: HeartRateReading[],
+	progress: StravaZipProgress,
+): Promise<void> {
+	const held = {
+		hasAverage: existing.hasAverageHeartRate,
+		hasSeries: existing.hasHeartRateSeries,
+		hasTrack: existing.hasTrack,
+		sameSource: existing.source === 'strava',
+	};
+	let series = readings;
+	try {
+		if (existing.hasTrack && row.averageHeartRate !== null && mayLackReadings(held)) {
+			if (/\.fit(\.gz)?$/i.test(row.filename)) await loadFitParser();
+			const { track, hrSeries } = await readTrack(archive, row).catch((err: unknown) => {
+				console.warn('strava import: a file was not read for its heart rate', err);
+				return NO_TRACK;
+			});
+			series = heartRateReadings(track, hrSeries);
+		}
+		const file: FileHeartRate = {
+			avgBpm: row.averageHeartRate === null ? null : Math.round(row.averageHeartRate),
+			maxBpm: row.maxHeartRate === null ? null : Math.round(row.maxHeartRate),
+			series,
+		};
+		if (mayLackHeartRate(held, file) && (await store.giveHeartRate(existing.id, file))) progress.filledHeartRate++;
+	} catch (err) {
+		console.warn('strava import: the heart rate was not added', err);
+		progress.missingHeartRate++;
+	}
 }
 
 /// The photos of a csv row this import can bring: in the archive, in a format

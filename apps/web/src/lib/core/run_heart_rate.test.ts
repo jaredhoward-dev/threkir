@@ -1,0 +1,93 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+import {
+	fillHeartRateWhereNone,
+	heartRateReadings,
+	mayLackHeartRate,
+	type FileHeartRate,
+	type HeartRateStore,
+} from './run_heart_rate';
+
+const FILE: FileHeartRate = { avgBpm: 150, maxBpm: 171, series: [{ bpm: 149 }, { bpm: 151 }] };
+
+class Run implements HeartRateStore {
+	given: string[] = [];
+	consent = true;
+	state: { hasAverage: boolean; hasSeries: boolean; hasTrack: boolean } | null;
+	constructor(
+		state: Partial<{ hasAverage: boolean; hasSeries: boolean; hasTrack: boolean }> | null = {},
+		readonly map: 'with' | 'without' | 'unreadable' = 'without',
+	) {
+		this.state = state && { hasAverage: false, hasSeries: false, hasTrack: false, ...state };
+	}
+	consented = async () => this.consent;
+	row = async () => this.state;
+	trackHasHeartRate = async () => {
+		if (this.map === 'unreadable') throw new Error('Failed to fetch');
+		return this.map === 'with';
+	};
+	giveAverage = async () => {
+		this.given.push('average');
+		return true;
+	};
+	giveSeries = async () => {
+		this.given.push('series');
+		return true;
+	};
+}
+
+test('a run is given only the heart rate it lacks', async () => {
+	const cases: Array<[string, Run, string[]]> = [
+		['a treadmill run with none', new Run(), ['average', 'series']],
+		['one with an average', new Run({ hasAverage: true }), ['series']],
+		['one with a series', new Run({ hasSeries: true }), ['average']],
+		['one with both', new Run({ hasAverage: true, hasSeries: true }), []],
+		['a map without heart rate', new Run({ hasTrack: true }), ['average', 'series']],
+		['a map with heart rate', new Run({ hasTrack: true }, 'with'), ['average']],
+		['a run that is gone', new Run(null), []],
+	];
+	for (const [name, run, given] of cases) {
+		assert.equal(await fillHeartRateWhereNone(run, FILE), given.length > 0, name);
+		assert.deepEqual(run.given, given, name);
+	}
+});
+
+test('nothing is given without consent, or from a file with no heart rate', async () => {
+	const refused = new Run();
+	refused.consent = false;
+	assert.equal(await fillHeartRateWhereNone(refused, FILE), false);
+	const run = new Run();
+	assert.equal(await fillHeartRateWhereNone(run, { avgBpm: null, maxBpm: null, series: [] }), false);
+	assert.deepEqual([refused.given, run.given], [[], []]);
+});
+
+test('a map that cannot be read is not taken for one without heart rate', async () => {
+	const run = new Run({ hasAverage: true, hasTrack: true }, 'unreadable');
+	await assert.rejects(fillHeartRateWhereNone(run, FILE), /Failed to fetch/);
+	assert.deepEqual(run.given, []);
+});
+
+test('the readings are those along the track, or else the ones apart from it', () => {
+	const apart = [{ bpm: 120, ts: '2026-06-01T06:00:00Z' }];
+	assert.deepEqual(heartRateReadings([{ bpm: 140, ts: '2026-06-01T06:30:00Z' }, {}, { bpm: 141 }], apart), [
+		{ bpm: 140, ts: '2026-06-01T06:30:00Z' },
+		{ bpm: 141 },
+	]);
+	assert.deepEqual(heartRateReadings([{}, {}], apart), apart);
+	assert.deepEqual(heartRateReadings(null, []), []);
+});
+
+test('the account is asked only about a run that may lack what the file has', () => {
+	const whole = { hasAverage: true, hasSeries: false, hasTrack: true, sameSource: true };
+	const cases: Array<[string, Parameters<typeof mayLackHeartRate>[0], boolean]> = [
+		['an earlier import with its map and average', whole, false],
+		['one with no average, imported before consent', { ...whole, hasAverage: false }, true],
+		['one with no map', { ...whole, hasTrack: false }, true],
+		["another source's map, which has to be opened", { ...whole, sameSource: false }, true],
+		["another source's with a series", { ...whole, sameSource: false, hasSeries: true }, false],
+		['a run read without these', { hasTrack: true, sameSource: true }, true],
+	];
+	for (const [name, held, expected] of cases) assert.equal(mayLackHeartRate(held, FILE), expected, name);
+	assert.equal(mayLackHeartRate({ hasTrack: false, sameSource: false }, { avgBpm: null, maxBpm: null, series: [] }), false);
+});

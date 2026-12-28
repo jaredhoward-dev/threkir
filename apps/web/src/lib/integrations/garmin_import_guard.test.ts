@@ -54,7 +54,7 @@ test('an activity the runner deleted and can restore is not counted as a failure
 test('every Garmin save asks about a run the account got meanwhile, and does not count it as added', () => {
 	assert.equal((source.match(/\bsaveRun\(\{[^}]*?\bnear: NEAR_RUN_RULE,/g) ?? []).length, 3);
 	assert.equal(
-		(source.match(/if \(saved && 'alreadyHere' in saved\)(?: return| \{\s+await attachMap\(saved\.alreadyHere,[^}]*?return) 'skipped';/g) ?? []).length,
+		(source.match(/if \(saved && 'alreadyHere' in saved\)(?: return| \{\s+await (?:attachMap|giveHeartRate)\(saved\.alreadyHere,[^}]*?return) 'skipped';/g) ?? []).length,
 		3,
 	);
 });
