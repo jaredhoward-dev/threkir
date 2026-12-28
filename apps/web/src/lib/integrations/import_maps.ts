@@ -1,5 +1,5 @@
 import { TrackTooLargeError } from '../core/run_track_attach';
-import { newImportFailureLog, recordImportFailure, type ImportFailureLog } from './import_failures';
+import { newImportFailureLog, recordImportFailure, type ImportFailureLog, type RecordedImportFailure } from './import_failures';
 
 /// What an import could not, and could, do about the maps of runs that are on
 /// the account.
@@ -11,16 +11,24 @@ export interface MapReport {
 	tooLargeMaps: ImportFailureLog;
 	/// Runs that were already here without a map, and have one now.
 	filledMaps: number;
+	/// Those of `filledMaps` that people other than the runner can see.
+	shownMaps: number;
 }
 
 export function newMapReport(): MapReport {
-	return { missingMaps: newImportFailureLog(), tooLargeMaps: newImportFailureLog(), filledMaps: 0 };
+	return { missingMaps: newImportFailureLog(), tooLargeMaps: newImportFailureLog(), filledMaps: 0, shownMaps: 0 };
+}
+
+/// Count a map given to a run already here, by what `attachRunTrack` answered.
+export function countFilledMap(report: MapReport, attached: true | 'shown'): void {
+	report.filledMaps++;
+	if (attached === 'shown') report.shownMaps++;
 }
 
 export function recordMapNotStored(
 	report: MapReport,
 	entry: { name: string; startedAt: string | null },
 	err: unknown,
-): void {
-	recordImportFailure(err instanceof TrackTooLargeError ? report.tooLargeMaps : report.missingMaps, entry, err);
+): RecordedImportFailure {
+	return recordImportFailure(err instanceof TrackTooLargeError ? report.tooLargeMaps : report.missingMaps, entry, err);
 }

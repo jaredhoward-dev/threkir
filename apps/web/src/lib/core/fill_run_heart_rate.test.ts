@@ -17,6 +17,8 @@ interface Row {
 	track_url?: string | null;
 	fastest_5k_s?: number | null;
 	fastest_10k_s?: number | null;
+	is_public?: boolean;
+	followers_only?: boolean;
 }
 
 const account = {
@@ -24,6 +26,10 @@ const account = {
 	runs: {} as Record<string, Row>,
 	/// The runs written to, in order.
 	writes: [] as string[],
+	/// What Storage answers a download with, and the files its list has.
+	download: { status: 400, body: { statusCode: '404', error: 'not_found', message: 'Object not found' } as unknown },
+	files: [] as string[],
+	uploads: [] as string[],
 };
 
 async function answer(input: string | URL | Request, init?: RequestInit): Promise<Response> {
@@ -33,7 +39,12 @@ async function answer(input: string | URL | Request, init?: RequestInit): Promis
 	if (url.pathname.endsWith('/rpc/get_my_profile')) {
 		return Response.json([{ health_data_consent_at: account.consent ? '2026-01-01T00:00:00Z' : null }]);
 	}
+	if (url.pathname.includes('/object/list/')) return Response.json(account.files.map((name) => ({ name })));
+	if (url.pathname.includes('/storage/') && method === 'GET') {
+		return Response.json(account.download.body, { status: account.download.status });
+	}
 	if (url.pathname.includes('/storage/')) {
+		if (method !== 'DELETE') account.uploads.push(url.pathname);
 		return Response.json(method === 'DELETE' ? [] : { Id: 'x', Key: url.pathname });
 	}
 	assert.ok(url.pathname.endsWith('/rest/v1/runs'), url.pathname);
@@ -109,4 +120,46 @@ test('a map brings only the bests its run does not have (decisions § 3507)', as
 	assert.equal(await attachRunTrack('d', { track, embedded_bests: { fastest_5k_s: 1400, fastest_10k_s: 3000 } }), true);
 	const { track_url, fastest_5k_s, fastest_10k_s } = account.runs.d;
 	assert.deepEqual([track_url, fastest_5k_s, fastest_10k_s], ['user-1/d.json.gz', 1500, 3000]);
+});
+
+test('a run whose map is gone is given its heart rate, and one whose map only did not load is not (decisions § 3523)', async () => {
+	account.consent = true;
+	const file = { avgBpm: 150, maxBpm: 171, series: [{ bpm: 149 }] };
+	const missing = account.download;
+	const mapped = (id: string): Row => ({ ...none(), track_url: `user-1/${id}.json.gz` });
+	const refused = { status: 400, body: { statusCode: '403', error: 'Unauthorized', message: 'not allowed' } };
+	for (const [download, files, run] of [
+		[refused, [], mapped('e')],
+		[{ status: 500, body: { message: 'down' } }, [], mapped('e')],
+		[missing, ['e.json.gz'], mapped('e')],
+		[missing, [], { ...none(), track_url: 'user-2/e.json.gz' }],
+	] as const) {
+		account.runs = { e: structuredClone(run) };
+		Object.assign(account, { download, files, writes: [], uploads: [] });
+		await assert.rejects(fillRunHeartRate('e', file));
+		assert.deepEqual([account.runs.e, account.writes, account.uploads], [run, [], []]);
+	}
+
+	Object.assign(account, { download: missing, files: [], uploads: [] });
+	account.runs = { e: mapped('e') };
+	assert.equal(await fillRunHeartRate('e', file), true);
+	assert.deepEqual(account.runs.e, {
+		metadata: { title: 'Morning', avg_bpm: 150, max_bpm: 171 },
+		hr_series_url: 'user-1/e.hr.json.gz',
+		track_url: 'user-1/e.json.gz',
+	});
+	assert.deepEqual(account.uploads.map((p) => p.split('/').at(-1)), ['e.hr.json.gz'], 'nothing is written where the map was');
+});
+
+test('a map given to a run other people can see is told apart (decisions § 3523)', async () => {
+	const track = [{ lat: 1, lng: 2 }, { lat: 1.1, lng: 2 }];
+	for (const [seen, expected] of [
+		[{ is_public: false, followers_only: false }, true],
+		[{ is_public: true, followers_only: false }, 'shown'],
+		[{ is_public: false, followers_only: true }, 'shown'],
+	] as const) {
+		account.runs = { f: { ...none(), ...seen } };
+		assert.equal(await attachRunTrack('f', { track }), expected);
+		assert.equal(await attachRunTrack('f', { track }), false);
+	}
 });

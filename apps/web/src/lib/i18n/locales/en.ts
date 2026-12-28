@@ -2667,6 +2667,7 @@ export const en = {
 	"settingsIntegrations.stravaResultMissingPhotos": "{count, plural, one {# run is missing photos. Choose the same file again to add them.} other {# runs are missing photos. Choose the same file again to add them.}}",
 	"settingsIntegrations.stravaResultMissingHeartRate": "{count, plural, one {Heart rate could not be added to # run. Choose the same file again to try again.} other {Heart rate could not be added to # runs. Choose the same file again to try again.}}",
 	"settingsIntegrations.stravaResultFilledMaps": "{count, plural, one {Map added to # run that was missing it} other {Maps added to # runs that were missing them}}",
+	"settingsIntegrations.importShownMaps": "{count, plural, one {Other people can see # run that now has a map, so they can see the map too} other {Other people can see # runs that now have a map, so they can see the maps too}}. Your privacy zones are applied. You can change who sees a run on its page.",
 	"settingsIntegrations.stravaResultFilledPhotos": "{count, plural, one {# missing photo added} other {# missing photos added}}",
 	"settingsIntegrations.stravaResultFilledHeartRate": "{count, plural, one {Heart rate added to # run that was missing it} other {Heart rate added to # runs that were missing it}}",
 	"settingsIntegrations.stravaResultFilledShoes": "{count, plural, one {Shoe added to # run that had none} other {Shoes added to # runs that had none}}",

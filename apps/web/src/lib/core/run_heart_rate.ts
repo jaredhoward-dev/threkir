@@ -34,11 +34,24 @@ export interface HeldHeartRate {
 	/// It came from the provider being imported, which brings a map with the
 	/// heart rate along it.
 	sameSource: boolean;
+	/// Whether it has readings, when this import stored them itself.
+	hasReadings?: boolean;
+}
+
+/// Whether a run an import has just stored has readings, or undefined when that
+/// cannot be told: `saveRun` does not say if a series apart from the track landed.
+export function storedReadings(
+	track: ReadonlyArray<{ bpm?: number | null }> | null | undefined,
+	saved: { trackUploaded: boolean; heartRateDropped: boolean },
+): boolean | undefined {
+	if (!saved.trackUploaded || saved.heartRateDropped) return undefined;
+	return track?.some((p) => p.bpm != null) ?? false;
 }
 
 /// Whether [held] may lack readings. A map from elsewhere has to be opened to
 /// know, which `fillHeartRateWhereNone` does.
 export function mayLackReadings(held: HeldHeartRate): boolean {
+	if (held.hasReadings !== undefined) return !held.hasReadings;
 	if (held.hasSeries) return false;
 	return !held.hasTrack || !held.sameSource || !held.hasAverage;
 }
@@ -51,7 +64,8 @@ export interface HeartRateStore {
 	consented(): Promise<boolean>;
 	/// The run as it is now, or null when it is gone.
 	row(): Promise<{ hasAverage: boolean; hasSeries: boolean; hasTrack: boolean } | null>;
-	/// Throws when the map cannot be read: not knowing is not "no".
+	/// False too when the map's file is gone (`storedTrackIsGone`). Throws when
+	/// the map cannot be read: not knowing is not "no".
 	trackHasHeartRate(): Promise<boolean>;
 	/// False when the run has an average by now, or the account kept none.
 	giveAverage(): Promise<boolean>;
