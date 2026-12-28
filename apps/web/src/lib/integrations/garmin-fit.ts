@@ -538,6 +538,45 @@ export function normalizeSportToken(raw: unknown): string | null {
 	return s;
 }
 
+/// The activity type a FIT session's normalised `sport` and `sub_sport` are
+/// recorded as, or null for a sport the app does not record.
+function activityTypeForSport(sport: string, subSport: string): ParsedFitRun['activity_type'] {
+	if (sport === 'running' || subSport.includes('run')) return 'run';
+	if (sport === 'walking' || subSport.includes('walk')) return 'walk';
+	if (sport === 'hiking' || subSport.includes('hike')) return 'hike';
+	if (sport === 'cycling' || subSport.includes('cycl') || subSport.includes('bike')) return 'cycle';
+	return null;
+}
+
+/// Names from the FIT profile's sports, and Garmin Connect's for the same ones.
+const UNRECORDED_SPORT = new RegExp(
+	[
+		'swim|div(?:e|ing)(?:_|$)|apnea|snorkel|surfing|sailing|(?:^|_)row(?:ing)?(?:_|$)|paddl|kayak|canoe',
+		'rafting|boating|wakeboard|tubing|water_sport|skiing|(?:^|_)ski(?:_|$)|snowshoe|snowboard|snowmobil',
+		'winter_sport|skating|motor|(?:^|_)atv(?:_|$)|driving|flying|gliding|parachut|horseback|hunting',
+		'fishing|shooting|archery|climbing|bouldering|mountaineering|golf|tennis|pickleball|padel|squash',
+		'racquet|racket|badminton|soccer|football|rugby|volleyball|basketball|baseball|softball|cricket',
+		'hockey|lacrosse|boxing|martial_art|strength|cardio|flexibility|hiit|yoga|pilates|breathing|breathwork',
+		'meditation|mobility|elliptical|fitness_equipment|stair|jump|danc|grinding|gaming|tactical',
+		'team_sport|para_sport|transition|multi_?sport|triathlon|duathlon',
+	].join('|'),
+);
+
+/// The activity type a GPX `<type>` or a TCX `Sport` is recorded as, by the
+/// FIT mapping, or null for a sport the app does not record. Both are free
+/// text to whoever wrote the file, so a name this does not know, `Other`
+/// among them, says nothing and the file stays a run.
+export function activityTypeForNamedSport(
+	raw: string | null,
+): NonNullable<ParsedFitRun['activity_type']> | null {
+	const name = (normalizeSportToken(raw) ?? '').replace(/[\s-]+/g, '_');
+	if (UNRECORDED_SPORT.test(name)) return null;
+	const sport = name
+		.replace(/biking|ride(?=_|$)|^bmx$/, 'cycling')
+		.replace('hiking', 'hike');
+	return activityTypeForSport(sport, sport) ?? 'run';
+}
+
 /// Parse a single FIT activity buffer. Returns `null` for files that
 /// aren't activity files (workouts, courses, settings, etc.) or that
 /// have no usable session data.
@@ -664,12 +703,7 @@ export async function parseFitActivity(
 		subSport.includes('indoor') ||
 		subSport.includes('virtual') ||
 		sport.includes('treadmill');
-	let activityType: ParsedFitRun['activity_type'] = null;
-	if (sport === 'running' || subSport.includes('run')) activityType = 'run';
-	else if (sport === 'walking' || subSport.includes('walk')) activityType = 'walk';
-	else if (sport === 'hiking' || subSport.includes('hike')) activityType = 'hike';
-	else if (sport === 'cycling' || subSport.includes('cycl') || subSport.includes('bike'))
-		activityType = 'cycle';
+	const activityType = activityTypeForSport(sport, subSport);
 
 	const isFoot =
 		activityType === 'run' || activityType === 'walk' || activityType === 'hike';
