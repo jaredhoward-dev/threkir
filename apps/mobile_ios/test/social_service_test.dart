@@ -2,6 +2,8 @@ import 'dart:math';
 
 import 'package:core_models/core_models.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:supabase_flutter/supabase_flutter.dart'
+    show PostgresChangeEvent, PostgresChangePayload;
 
 import '../lib/challenge_list.dart';
 import '../lib/event_gym_template.dart';
@@ -561,5 +563,41 @@ void main() {
           {'duration_s': 2450, 'gun_time_s': 2450});
       expect(hostTimeEditPatch(2450, null), {'duration_s': 2450});
     });
+  });
+
+  test('an attendee change is the viewer\'s own only when their row says so',
+      () {
+    PostgresChangePayload change(PostgresChangeEvent type,
+            {Map<String, dynamic> now = const {},
+            Map<String, dynamic> was = const {}}) =>
+        PostgresChangePayload(
+          schema: 'public',
+          table: 'event_attendees',
+          commitTimestamp: DateTime.utc(2026, 6, 20),
+          eventType: type,
+          newRecord: now,
+          oldRecord: was,
+          errors: null,
+        );
+    const mine = {'user_id': 'me'};
+    const theirs = {'user_id': 'them'};
+    const insert = PostgresChangeEvent.insert;
+    const update = PostgresChangeEvent.update;
+    const delete = PostgresChangeEvent.delete;
+    for (final own in [
+      change(insert, now: mine),
+      change(update, now: mine),
+      change(delete, was: mine),
+    ]) {
+      expect(attendeeChange(own, 'me'), EventPageChange.ownPlace);
+      expect(attendeeChange(own, null), EventPageChange.places);
+    }
+    for (final other in [
+      change(insert, now: theirs),
+      change(delete, was: theirs),
+      change(update),
+    ]) {
+      expect(attendeeChange(other, 'me'), EventPageChange.places);
+    }
   });
 }

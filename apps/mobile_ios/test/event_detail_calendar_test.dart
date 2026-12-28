@@ -107,8 +107,7 @@ class _CalendarSocial extends SocialService {
   @override
   RealtimeChannel subscribeToEvent(
     String eventId,
-    String clubId,
-    void Function() onChange,
+    void Function(EventPageChange) onChange,
   ) => Supabase.instance.client.channel('test-$eventId');
 }
 
