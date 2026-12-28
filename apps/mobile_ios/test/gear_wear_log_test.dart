@@ -199,8 +199,10 @@ void main() {
       await tester.tap(find.byTooltip('Delete observation').first);
       await tester.pump();
       await tester.tap(find.byTooltip('Close'));
-      await pumpUntil(tester, () => !tester.any(find.text('Wear log')),
-          describe: 'the form to close');
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(find.text('Wear log'), findsNothing);
       await tester.tap(find.text('open'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
