@@ -1,6 +1,6 @@
 import 'package:core_models/core_models.dart' show EventRow;
 import 'package:flutter/material.dart';
-import 'package:ui_kit/ui_kit.dart' show FieldColumn;
+import 'package:ui_kit/ui_kit.dart' show FieldColumn, wrappingChoiceChip;
 
 import '../event_park_course_picker.dart'
     show isParkCourseNotLiveError, parkCourseIdForSave;
@@ -607,8 +607,8 @@ class _EventFormState extends State<_EventForm> {
                   ('class', l10n.eventEditorCatClass),
                   ('social', l10n.eventEditorCatSocial),
                 ])
-                  ChoiceChip(
-                    label: Text(option.$2),
+                  wrappingChoiceChip(
+                    label: option.$2,
                     selected: _category == option.$1,
                     onSelected: (_) => _pickCategory(option.$1),
                   ),
@@ -773,8 +773,8 @@ class _EventFormState extends State<_EventForm> {
                   ('biweekly', l10n.eventFormRecurBiweekly),
                   ('monthly', l10n.eventFormRecurMonthly),
                 ])
-                  ChoiceChip(
-                    label: Text(option.$2),
+                  wrappingChoiceChip(
+                    label: option.$2,
                     selected: _recurrence == option.$1,
                     onSelected: (_) =>
                         setState(() => _recurrence = option.$1),

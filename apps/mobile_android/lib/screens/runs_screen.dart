@@ -22,7 +22,8 @@ import 'package:ui_kit/ui_kit.dart'
         SelectionHint,
         SheetScaffold,
         buildChoiceChip,
-        showFilterSheet;
+        showFilterSheet,
+        wrappingChoiceChip;
 
 import '../import_queue_drain.dart';
 import '../widgets/grisnir_moments.dart';
@@ -1227,11 +1228,11 @@ class _RunsScreenState extends State<RunsScreen>
                   spacing: AppSpace.sm,
                   children: [
                     for (final src in <RunSource?>[null, ..._runSourceOrder])
-                      ChoiceChip(
+                      wrappingChoiceChip(
                         key: ValueKey('runs-source-${src?.name ?? 'all'}'),
-                        label: Text(src == null
+                        label: src == null
                             ? l10n.historySourceAll
-                            : _runSourceLabel(l10n, src)),
+                            : _runSourceLabel(l10n, src),
                         selected: _sourceFilter == src,
                         onSelected: (_) {
                           _setSource(src);
@@ -1252,9 +1253,9 @@ class _RunsScreenState extends State<RunsScreen>
                   spacing: AppSpace.sm,
                   children: [
                     for (final sort in _RunsSort.values)
-                      ChoiceChip(
+                      wrappingChoiceChip(
                         key: ValueKey('runs-sort-${sort.name}'),
-                        label: Text(_sortLabel(l10n, sort)),
+                        label: _sortLabel(l10n, sort),
                         selected: _sort == sort,
                         onSelected: (_) {
                           _setSort(sort);
@@ -2026,8 +2027,8 @@ class _KindChipRow extends StatelessWidget {
         child: Row(
           children: [
             for (final (k, label) in chips) ...[
-              ChoiceChip(
-                label: Text(label),
+              wrappingChoiceChip(
+                label: label,
                 selected: kind == k,
                 onSelected: (_) => onChanged(k),
               ),

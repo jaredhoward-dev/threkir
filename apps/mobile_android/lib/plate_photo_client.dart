@@ -65,6 +65,7 @@ PlatePhotoErrorKind platePhotoErrorKind(int status, Object? body) {
 const double kPlateUploadLongEdgePx = 1568;
 const int kPlateUploadJpegQuality = 85;
 const int kMaxPlateNoteChars = 200;
+const int kMaxPlateItemNameChars = 120;
 
 class PlateItem {
   final String itemName;

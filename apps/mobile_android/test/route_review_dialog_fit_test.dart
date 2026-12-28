@@ -65,6 +65,40 @@ void main() {
     });
   }
 
+  testWidgets('a comment past the limit is refused and kept', (tester) async {
+    var closed = false;
+    await tester.pumpWidget(MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: Builder(
+        builder: (context) => Scaffold(
+          body: TextButton(
+            onPressed: () async {
+              await showRouteReviewDialog(context, initialRating: 3);
+              closed = true;
+            },
+            child: const Text('open'),
+          ),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    final l10n = AppLocalizations.of(tester.element(find.byType(AlertDialog)));
+    final long = 'a' * 2001;
+    await tester.enterText(find.byType(TextField), long);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l10n.routeDetailSubmit));
+    await tester.pump();
+    await tester.pump();
+    expect(closed, isFalse);
+    expect(find.text(l10n.commonTextTooLong(2001, 2000)), findsOneWidget);
+    expect(tester.widget<TextField>(find.byType(TextField)).controller!.text,
+        long);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('Cancel resolves to null and a blank comment to null',
       (tester) async {
     final results = <RouteReviewDraft?>[];

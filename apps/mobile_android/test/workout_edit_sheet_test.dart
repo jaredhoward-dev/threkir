@@ -215,6 +215,30 @@ void main() {
       expect(find.text('Save'), findsOneWidget);
     });
 
+    testWidgets('notes past the limit are refused and kept', (tester) async {
+      final training = _FakeTraining();
+      await _pumpSheet(
+        tester,
+        _workout(targetDistanceM: 10000, notes: 'old note'),
+        training,
+      );
+      final long = 'n' * 501;
+      final notes = find.widgetWithText(TextField, 'old note');
+      await tester.ensureVisible(notes);
+      await tester.enterText(notes, long);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Save'));
+      await tester.tap(find.text('Save'));
+      await tester.pump();
+      await tester.pump();
+      expect(training.lastUpdate, isNull);
+      expect(find.text('Too long: 501/500. Shorten the text to continue.'),
+          findsOneWidget);
+      expect(find.text(long, skipOffstage: false), findsOneWidget);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+    });
+
     testWidgets('Save calls updateWorkout with the edited values', (tester) async {
       final training = _FakeTraining();
       await _pumpSheet(

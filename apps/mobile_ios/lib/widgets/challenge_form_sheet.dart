@@ -2,7 +2,7 @@ import 'package:api_client/api_client.dart' show ApiClient;
 import 'package:core_models/core_models.dart'
     show ActivityType, DistanceUnit, ParkCollection;
 import 'package:flutter/material.dart';
-import 'package:ui_kit/ui_kit.dart' show FieldColumn;
+import 'package:ui_kit/ui_kit.dart' show FieldColumn, wrappingChoiceChip;
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import '../activity_type_labels.dart';
@@ -404,8 +404,8 @@ class _ChallengeFormState extends State<_ChallengeForm> {
           spacing: 8,
           children: [
             for (final metric in kChallengeMetrics)
-              ChoiceChip(
-                label: Text(challengeMetricLabel(l10n, metric)),
+              wrappingChoiceChip(
+                label: challengeMetricLabel(l10n, metric),
                 selected: _metric == metric,
                 onSelected: (_) => _pickMetric(metric),
               ),
@@ -418,8 +418,8 @@ class _ChallengeFormState extends State<_ChallengeForm> {
           spacing: 8,
           children: [
             for (final scope in kChallengeScopes)
-              ChoiceChip(
-                label: Text(_scopeLabel(l10n, scope)),
+              wrappingChoiceChip(
+                label: _scopeLabel(l10n, scope),
                 selected: _scope == scope,
                 onSelected: (_) => _pickScope(scope),
               ),

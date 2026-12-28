@@ -156,6 +156,36 @@ void main() {
     }
   });
 
+  testWidgets('a typed item name past the limit is refused and kept',
+      (tester) async {
+    final f = await _store('too_long_');
+    try {
+      await tester.pumpWidget(_host(f.store));
+      await tester.pump();
+      await tester.tap(find.text('Enter manually'));
+      await tester.pump();
+      final long = 'b' * 201;
+      await tester.enterText(
+          find.widgetWithText(TextField, 'Item name'), long);
+      await tester.enterText(find.widgetWithText(TextField, 'Calories'), '105');
+      await tester.pump();
+      final add = find.widgetWithText(FilledButton, 'Add');
+      await tester.ensureVisible(add);
+      await tester.pump();
+      await tester.tap(add);
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('Too long: 201/200. Shorten the text to continue.'),
+          findsOneWidget);
+      expect(f.store.rows, isEmpty);
+      expect(find.text(long, skipOffstage: false), findsOneWidget);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pump(const Duration(seconds: 1));
+    } finally {
+      f.dir.deleteSync(recursive: true);
+    }
+  });
+
   testWidgets('a diaryDate stamps the entry inside that day, not at now',
       (tester) async {
     // The point of the /nutrition day stepper: a composer opened while

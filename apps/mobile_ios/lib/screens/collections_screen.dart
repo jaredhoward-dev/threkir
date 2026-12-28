@@ -9,7 +9,7 @@ import 'package:core_models/core_models.dart'
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart' show Position;
 import 'package:ui_kit/ui_kit.dart'
-    show AppSpace, AsyncView, EmptyState, ListCard, LoadingState, PageHeader, PushedPage, SectionHeader;
+    show AppSpace, AsyncView, EmptyState, ListCard, LoadingState, PageHeader, PushedPage, SectionHeader, wrappingChoiceChip;
 
 import '../known_place.dart';
 import '../l10n/gen/app_localizations.dart';
@@ -343,9 +343,9 @@ class _CollectionsScreenState extends State<CollectionsScreen> {
             spacing: AppSpace.sm,
             children: [
               for (final r in nearYouRadiiKm)
-                ChoiceChip(
+                wrappingChoiceChip(
                   key: Key('collections-near-radius-$r'),
-                  label: Text(compactDistanceForPref(r * 1000)),
+                  label: compactDistanceForPref(r * 1000),
                   selected: r == _radiusKm,
                   onSelected: (_) => setState(() => _radiusKm = r),
                 ),

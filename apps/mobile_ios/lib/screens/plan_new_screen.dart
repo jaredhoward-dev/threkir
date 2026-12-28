@@ -1240,9 +1240,9 @@ class _PlanNewScreenState extends State<PlanNewScreen> {
                           (p.id, _kUltraLabels[p.id]!),
                         (_kUltraOther, l10n.planNewUltraOther),
                       ])
-                        ChoiceChip(
+                        wrappingChoiceChip(
                           key: Key('plan-new-goal-$value'),
-                          label: Text(label),
+                          label: label,
                           selected:
                               (_ultraChoice ?? goalEventDbValue(_goal)) ==
                               value,
@@ -1311,9 +1311,9 @@ class _PlanNewScreenState extends State<PlanNewScreen> {
                   runSpacing: 4,
                   children: [
                     for (final n in _dayOptions)
-                      ChoiceChip(
+                      wrappingChoiceChip(
                         key: Key('plan-new-days-$n'),
-                        label: Text(l10n.planNewDaysOption(n)),
+                        label: l10n.planNewDaysOption(n),
                         selected: _daysPerWeek == n,
                         onSelected: (_) => setState(() => _daysPerWeek = n),
                       ),

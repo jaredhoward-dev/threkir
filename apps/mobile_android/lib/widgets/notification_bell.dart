@@ -1,5 +1,6 @@
 import 'package:api_client/api_client.dart';
 import 'package:flutter/material.dart';
+import 'package:ui_kit/ui_kit.dart' show CountedIcon;
 
 import '../l10n/gen/app_localizations.dart';
 import '../screens/profile_screen.dart';
@@ -8,8 +9,8 @@ import '../screen_names.dart';
 /// Notification bell icon for the dashboard action toolbar. Mirrors
 /// `apps/web/src/lib/components/NotificationBell.svelte`. Tapping
 /// navigates to the user's own ProfileScreen with the Notifications
-/// tab pre-selected. Unread notifications show as a Material `Badge`
-/// carrying the count (9+ past nine, as web's badge does), and the
+/// tab pre-selected. Unread notifications show as a `CountedIcon`
+/// badge carrying the count (9+ past nine, as web's badge does), and the
 /// tooltip, which is also the button's accessible name, says how many:
 /// a colour-only dot told neither a screen reader nor a colour-blind
 /// reader anything (#1374 A11Y-5).
@@ -74,13 +75,11 @@ class _NotificationBellState extends State<NotificationBell> {
       tooltip: unread
           ? l10n.notificationBellUnread(_unread)
           : l10n.notificationBellTooltip,
-      icon: Badge.count(
+      icon: CountedIcon(
+        icon:
+            unread ? Icons.notifications_active : Icons.notifications_outlined,
         count: _unread,
         maxCount: 9,
-        isLabelVisible: unread,
-        child: Icon(
-          unread ? Icons.notifications_active : Icons.notifications_outlined,
-        ),
       ),
       onPressed: _open,
     );

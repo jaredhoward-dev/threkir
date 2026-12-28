@@ -487,6 +487,28 @@ void main() {
       expect(api.addCalls, 0);
     });
 
+    testWidgets('a comment past the limit is refused and kept', (
+      tester,
+    ) async {
+      final api = _SocialApi();
+      await _pumpApi(tester, api);
+      final long = 'a' * 2001;
+      await tester.enterText(find.byType(TextField), long);
+      await tester.pumpAndSettle();
+      final post = find.widgetWithText(FilledButton, 'Post');
+      await tester.ensureVisible(post);
+      await tester.tap(post);
+      await tester.pump();
+      await tester.pump();
+      expect(api.addCalls, 0);
+      expect(find.text('Too long: 2001/2000. Shorten the text to continue.'),
+          findsOneWidget);
+      expect(tester.widget<TextField>(find.byType(TextField)).controller!.text,
+          long);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+    });
+
     testWidgets('double-submit guard — second tap while posting is a no-op', (
       tester,
     ) async {

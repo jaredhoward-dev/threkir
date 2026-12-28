@@ -28,6 +28,7 @@ import 'package:ui_kit/ui_kit.dart'
 import 'package:supabase_flutter/supabase_flutter.dart'
     show PostgrestException;
 
+import '../lib/column_limits.dart' show columnLength;
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/local_route_store.dart';
 import '../lib/rate_limit_message.dart';
@@ -1462,6 +1463,35 @@ void main() {
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
       expect((await result)?.clubId, 'c1');
+    });
+
+    testWidgets('a name or description past the limit is refused and kept',
+        (tester) async {
+      await openDialog(tester);
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      for (final (column, name, description) in [
+        ('routes.name', true, false),
+        ('routes.description', false, true),
+      ]) {
+        final max = columnLength(column);
+        final long = 'a' * (max + 1);
+        await tester.enterText(
+            find.byType(TextField).at(0), name ? long : 'Loop');
+        await tester.enterText(
+            find.byType(TextField).at(1), description ? long : '');
+        await tester.pumpAndSettle();
+        final save = find.widgetWithText(FilledButton, 'Save');
+        await tester.ensureVisible(save);
+        await tester.tap(save);
+        await tester.pump();
+        await tester.pump();
+        expect(find.text(l10n.commonTextTooLong(max + 1, max)), findsOneWidget,
+            reason: column);
+        expect(find.byType(SaveRouteDialog), findsOneWidget);
+        expect(find.text(long, skipOffstage: false), findsOneWidget);
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pumpAndSettle();
+      }
     });
 
     testWidgets('a route for a club is not saved while the clubs are loading',

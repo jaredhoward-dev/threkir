@@ -66,6 +66,7 @@ import 'help_screen.dart' show openGuide;
 import 'roadbook_screen.dart';
 import '../widgets/ai_disclosure_notice.dart';
 import '../widgets/app_bar_actions.dart';
+import '../widgets/char_limit_counter.dart';
 import '../widgets/confirm_destructive.dart';
 import '../widgets/live_run_map.dart';
 import '../widgets/missing_map_tiles_hint.dart';
@@ -2895,6 +2896,7 @@ class _RouteTagsRowState extends State<_RouteTagsRow> {
     if (api == null) return;
     final t = _controller.text.trim().toLowerCase();
     if (t.isEmpty || _tags.contains(t)) { _controller.clear(); return; }
+    if (refuseTooLong(context, [_controller])) return;
     final next = [..._tags, t];
     setState(() { _saving = true; });
     try {
@@ -2954,6 +2956,8 @@ class _RouteTagsRowState extends State<_RouteTagsRow> {
               width: 120,
               child: TextField(
                 controller: _controller,
+                buildCounter:
+                    charLimitCounter(_controller, 24, onlyOver: true),
                 enabled: !_saving,
                 style: theme.textTheme.bodySmall,
                 textInputAction: TextInputAction.done,

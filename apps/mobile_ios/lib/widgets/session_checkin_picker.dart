@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:ui_kit/ui_kit.dart' show PageHeader, PushedPage;
+import 'package:ui_kit/ui_kit.dart'
+    show PageHeader, PushedPage, wrappingChoiceChip;
 
 import '../l10n/gen/app_localizations.dart';
 
@@ -58,9 +59,9 @@ class _SessionCheckinPageState extends State<SessionCheckinPage> {
                     selected: _score == i,
                     button: true,
                     excludeSemantics: true,
-                    child: ChoiceChip(
+                    child: wrappingChoiceChip(
                       key: Key('session-checkin-score-$i'),
-                      label: Text('$i'),
+                      label: '$i',
                       selected: _score == i,
                       onSelected: (_) => setState(() => _score = i),
                     ),

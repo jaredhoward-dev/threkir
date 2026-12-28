@@ -21,7 +21,8 @@ import 'package:ui_kit/ui_kit.dart'
         MapSheetController,
         reduceMotion,
         ReaderPlaceDot,
-        showFilterSheet;
+        showFilterSheet,
+        wrappingChoiceChip;
 
 import '../auth_change_aware.dart';
 import '../auth_error.dart';
@@ -1510,9 +1511,9 @@ class _ExploreScreenState extends State<ExploreScreen> with AuthChangeAware {
               group(l10n.heatmapLensShow, [
                 for (final lens in lenses)
                   if (lens != 'friends' || _signedIn)
-                    ChoiceChip(
+                    wrappingChoiceChip(
                       key: ValueKey('explore-lens-$lens'),
-                      label: Text(_lensLabel(l10n, lens)),
+                      label: _lensLabel(l10n, lens),
                       selected: _facets.lens == lens,
                       onSelected: (_) {
                         _setFacets(_facets.copyWith(lens: lens));
@@ -1523,8 +1524,8 @@ class _ExploreScreenState extends State<ExploreScreen> with AuthChangeAware {
             if (lengthsOn)
               group(l10n.filterBarDistance, [
                 for (final e in _distanceLabels(l10n).entries)
-                  ChoiceChip(
-                    label: Text(e.value),
+                  wrappingChoiceChip(
+                    label: e.value,
                     selected: _facets.distance == e.key,
                     onSelected: (_) {
                       _setFacets(_facets.copyWith(distance: e.key));
@@ -1535,8 +1536,8 @@ class _ExploreScreenState extends State<ExploreScreen> with AuthChangeAware {
             if (lengthsOn)
               group(l10n.filterBarSurface, [
                 for (final e in _surfaceLabels(l10n).entries)
-                  ChoiceChip(
-                    label: Text(e.value),
+                  wrappingChoiceChip(
+                    label: e.value,
                     selected: _facets.surface == e.key,
                     onSelected: (_) {
                       _setFacets(_facets.copyWith(surface: () => e.key));

@@ -15,6 +15,7 @@ import 'nutrition_totals.dart' show mealSlots;
 import 'offline_sync_store.dart' show AccountMark;
 import 'recipe.dart';
 import 'typed_decimal.dart';
+import 'widgets/char_limit_counter.dart';
 import 'widgets/nutrition_log_sheet.dart' show SavedFoodOption;
 import 'widgets/top_banner.dart';
 
@@ -325,6 +326,11 @@ Widget _actions(List<Widget> buttons) => Padding(
 
 Future<String?> _askMealName(BuildContext context, AppLocalizations l10n) {
   final controller = TextEditingController();
+  void save(BuildContext ctx) {
+    if (refuseTooLong(ctx, [controller])) return;
+    Navigator.pop(ctx, controller.text);
+  }
+
   return showDialog<String>(
     context: context,
     builder: (ctx) => AlertDialog(
@@ -337,11 +343,12 @@ Future<String?> _askMealName(BuildContext context, AppLocalizations l10n) {
           TextField(
             controller: controller,
             autofocus: true,
+            buildCounter: charLimitCounter(controller, 120, onlyOver: true),
             decoration: InputDecoration(
               labelText: l10n.nutritionTemplateName,
               hintText: l10n.nutritionTemplateNamePlaceholder,
             ),
-            onSubmitted: (v) => Navigator.pop(ctx, v),
+            onSubmitted: (_) => save(ctx),
           ),
           _actions([
             TextButton(
@@ -349,7 +356,7 @@ Future<String?> _askMealName(BuildContext context, AppLocalizations l10n) {
               child: Text(l10n.nutritionCancel),
             ),
             TextButton(
-              onPressed: () => Navigator.pop(ctx, controller.text),
+              onPressed: () => save(ctx),
               child: Text(l10n.nutritionSaveTemplate),
             ),
           ]),
@@ -390,6 +397,8 @@ Future<({String name, double servings})?> _askRecipe(
                 TextField(
                   controller: nameController,
                   autofocus: true,
+                  buildCounter:
+                      charLimitCounter(nameController, 120, onlyOver: true),
                   decoration: InputDecoration(
                     labelText: l10n.nutritionRecipeName,
                     hintText: l10n.nutritionRecipeNamePlaceholder,
@@ -421,13 +430,16 @@ Future<({String name, double servings})?> _askRecipe(
                 TextButton(
                   onPressed: outOfRange
                       ? null
-                      : () => Navigator.pop(
+                      : () {
+                          if (refuseTooLong(ctx, [nameController])) return;
+                          Navigator.pop(
                             ctx,
                             (
                               name: nameController.text,
                               servings: typed ?? columnMin(servingsKey).toDouble(),
                             ),
-                          ),
+                          );
+                        },
                   child: Text(l10n.nutritionSaveRecipe),
                 ),
               ]),

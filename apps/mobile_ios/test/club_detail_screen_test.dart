@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:ui_kit/ui_kit.dart';
+import '../lib/column_limits.dart' show columnLength;
 import '../lib/event_park_course.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/screens/club_detail_screen.dart';
@@ -1291,6 +1292,46 @@ void main() {
         await tester.pump(const Duration(milliseconds: 50));
       },
     );
+  });
+
+  realtimeWidgetTest('a reply past the limit is refused and kept',
+      (tester) async {
+    final social = _ReplySocial();
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: ClubDetailScreen(
+          social: social,
+          training: _FakeTraining(),
+          slug: 'track-club',
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.text('Reply'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    final max = columnLength('club_posts.body');
+    final long = 'a' * (max + 1);
+    final field = find.widgetWithText(TextField, 'Write a reply…');
+    await tester.enterText(field, long);
+    await tester.pump();
+    final send = find.widgetWithText(FilledButton, 'Send');
+    await tester.ensureVisible(send);
+    await tester.pump();
+    await tester.tap(send);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(social.createCalls, 0);
+    expect(find.text(long, skipOffstage: false), findsOneWidget);
+    expect(
+        find.text('Too long: ${max + 1}/$max. Shorten the text to continue.'),
+        findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pump(const Duration(milliseconds: 300));
   });
 
   group('ClubDetailScreen — compose double-submit guard', () {

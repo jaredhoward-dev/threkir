@@ -7,6 +7,7 @@ import '../gym_prs.dart' show namesAnExercise, normaliseExerciseName;
 import '../l10n/locale_support.dart';
 import '../l10n/number_format.dart';
 import '../l10n/gen/app_localizations.dart';
+import 'char_limit_counter.dart';
 import 'entry_field_grid.dart';
 import '../metrics.dart';
 import '../local_routine_store.dart';
@@ -269,6 +270,10 @@ class _RoutineBuilderSheetState extends State<RoutineBuilderSheet> {
       Navigator.pop(context);
       return;
     }
+    if (refuseTooLong(context,
+        [_titleCtl, _notesCtl, for (final ex in _exercises) ex.name])) {
+      return;
+    }
     setState(() {
       _error = null;
       _saving = true;
@@ -335,6 +340,7 @@ class _RoutineBuilderSheetState extends State<RoutineBuilderSheet> {
         const SizedBox(height: 8),
         TextField(
           controller: _titleCtl,
+          buildCounter: charLimitCounter(_titleCtl, 120, onlyOver: true),
           textInputAction: TextInputAction.next,
           decoration: InputDecoration(
             isDense: true,
@@ -367,6 +373,7 @@ class _RoutineBuilderSheetState extends State<RoutineBuilderSheet> {
           label: l10n.gymRoutineEditorNotesLabel,
           child: TextField(
             controller: _notesCtl,
+            buildCounter: charLimitCounter(_notesCtl, 1000, onlyOver: true),
             maxLines: 2,
             decoration: const InputDecoration(
               isDense: true,
@@ -732,6 +739,7 @@ class _RoutineBuilderSheetState extends State<RoutineBuilderSheet> {
     if (widget.suggestions.isEmpty) {
       return TextField(
           controller: ex.name,
+          buildCounter: charLimitCounter(ex.name, 120, onlyOver: true),
           focusNode: ex.nameFocus,
           textCapitalization: TextCapitalization.words,
           decoration: deco(),
@@ -750,6 +758,7 @@ class _RoutineBuilderSheetState extends State<RoutineBuilderSheet> {
       },
       fieldViewBuilder: (context, controller, focusNode, onSubmit) => TextField(
           controller: controller,
+          buildCounter: charLimitCounter(controller, 120, onlyOver: true),
           focusNode: focusNode,
           textCapitalization: TextCapitalization.words,
           decoration: deco(),

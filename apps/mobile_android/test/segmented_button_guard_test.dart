@@ -89,6 +89,29 @@ void main() {
             'Offenders: ${offenders.join(', ')}');
   });
 
+  // A plain ChoiceChip draws its label on one line and fades out what the
+  // screen has no room for, at large text or in a long language (decisions
+  // § 3513).
+  test('no screen builds a ChoiceChip that can cut its label', () {
+    final offenders = <String>[];
+    var wrapping = 0;
+    for (final entity in Directory('lib').listSync(recursive: true)) {
+      if (entity is! File || !entity.path.endsWith('.dart')) continue;
+      final source = _blank(entity.readAsStringSync());
+      wrapping += RegExp(r'\bwrappingChoiceChip\(').allMatches(source).length;
+      for (final match
+          in RegExp(r'\bChoiceChip(?:\.elevated)?\(').allMatches(source)) {
+        final line =
+            '\n'.allMatches(source.substring(0, match.start)).length + 1;
+        offenders.add('${entity.path}:$line');
+      }
+    }
+    expect(wrapping, greaterThan(20));
+    expect(offenders, isEmpty,
+        reason: 'use ui_kit wrappingChoiceChip or ChoiceChipRow. '
+            'Offenders: ${offenders.join(', ')}');
+  });
+
   group('the matcher', () {
     test('flags the control', () {
       expect(_scan('SegmentedButton<int>(segments: []);', 'x.dart'),

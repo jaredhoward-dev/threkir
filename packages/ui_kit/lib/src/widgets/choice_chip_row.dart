@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'wrapping_choice_chip.dart';
+
 /// One option in a [ChoiceChipRow].
 @immutable
 class ChoiceChipOption<T> {
@@ -32,12 +34,13 @@ class ChoiceChipOption<T> {
 /// intrinsic width when it has room and bursts the container instead
 /// (decisions § 500).
 ///
-/// A `Wrap` of `ChoiceChip`s cannot do either. A chip is sized by its own
-/// label, so nothing is clipped; when the run no longer fits, it moves to a
-/// second line. One run of chips lays out exactly as the segmented row did, so
-/// the common case is unchanged. It also restores the checkmark that
-/// `SegmentedButton` sites had been switching off to save width, so selection
-/// stops being signalled by fill colour alone.
+/// A `Wrap` of chips cannot do either. A chip is sized by its own label, so
+/// nothing is clipped; when the run no longer fits, it moves to a second line,
+/// and a label wider than the whole row wraps inside its chip
+/// ([wrappingChoiceChip]). One run of chips lays out exactly as the segmented
+/// row did, so the common case is unchanged. It also restores the checkmark
+/// that `SegmentedButton` sites had been switching off to save width, so
+/// selection stops being signalled by fill colour alone.
 class ChoiceChipRow<T> extends StatelessWidget {
   const ChoiceChipRow({
     super.key,
@@ -73,7 +76,7 @@ class ChoiceChipRow<T> extends StatelessWidget {
 }
 
 /// One chip of a [ChoiceChipRow], also laid in `FilterBar`'s single line so
-/// the two read the same: a checkmark in the avatar slot while selected, and
+/// the two read the same: a checkmark in the leading slot while selected, and
 /// a slot held when not, so selecting never resizes a chip.
 Widget buildChoiceChip<T>(
   BuildContext context,
@@ -81,32 +84,17 @@ Widget buildChoiceChip<T>(
   T selected,
   ValueChanged<T>? onChanged,
 ) =>
-    ChoiceChip(
-      label: Text(option.label),
-      // Never a null avatar. With no avatar, Material grows the chip to fit
-      // the checkmark as it animates in and shrinks the one losing it, so
-      // every selection resized two chips and slid the row sideways. With one,
-      // every chip holds the same square slot.
-      //
-      // The checkmark is ours, not Material's: Material paints its own over
-      // the avatar after darkening the avatar's circle, so a chip with an icon
-      // showed a dark disc with the glyph and the check drawn through each
-      // other. Swapping the glyph for the check keeps the cue and drops the
-      // collision.
-      avatar: option.value == selected
-          ? Icon(
-              Icons.check,
-              size: 18,
-              color: Theme.of(context).chipTheme.checkmarkColor,
-            )
+    wrappingChoiceChip(
+      label: option.label,
+      // Never null. With no slot the chip grows as its check appears and the
+      // one losing it shrinks, so every selection resized two chips and slid
+      // the row sideways. The check takes the glyph's place: Material paints
+      // its own over the glyph, on a dark disc.
+      leading: option.value == selected
+          ? chipCheck(context)
           : option.icon == null
               ? const SizedBox.shrink()
               : Icon(option.icon, size: 18),
-      showCheckmark: false,
       selected: option.value == selected,
       onSelected: onChanged == null ? null : (_) => onChanged(option.value),
-      // The theme's density and a padded tap target: compact and shrink-wrap
-      // made each chip a 24-32 dp target (#1374 A11Y-15). The padding is
-      // vertical, so a run of chips keeps its spacing.
-      materialTapTargetSize: MaterialTapTargetSize.padded,
     );

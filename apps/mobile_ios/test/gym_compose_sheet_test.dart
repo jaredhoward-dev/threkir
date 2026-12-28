@@ -240,6 +240,34 @@ void main() {
     }
   });
 
+  testWidgets('a title or exercise name past the limit is refused and kept',
+      (tester) async {
+    final f = await _store('too_long_');
+    try {
+      await tester.pumpWidget(_opener(f.store));
+      await tester.tap(find.text('open'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      final long = 'a' * 121;
+      for (final (title, exercise) in [(long, 'Squat'), ('Legs', long)]) {
+        await tester.enterText(find.byType(TextField).at(0), title);
+        await tester.enterText(find.byType(TextField).at(1), exercise);
+        await tester.pump();
+        await tester.tap(find.text('Save workout'));
+        await tester.pump();
+        await tester.pump();
+        expect(find.text('Too long: 121/120. Shorten the text to continue.'),
+            findsOneWidget);
+        expect(f.store.workouts, isEmpty);
+        expect(find.text(long, skipOffstage: false), findsOneWidget);
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pump(const Duration(seconds: 1));
+      }
+    } finally {
+      f.dir.deleteSync(recursive: true);
+    }
+  });
+
   testWidgets('entering an exercise + saving creates a workout in the store',
       (tester) async {
     final f = await _store('create_');

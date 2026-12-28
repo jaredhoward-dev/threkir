@@ -35,6 +35,7 @@ import '../auth_error.dart';
 import '../age_grade.dart';
 import '../backend_timeout.dart';
 import '../calories.dart';
+import '../column_limits.dart' show columnLength;
 import '../detail_map_height.dart';
 import '../distance_recompute.dart';
 import '../l10n/date_format.dart';
@@ -68,6 +69,7 @@ import '../typed_decimal.dart';
 import 'guided_runs_screen.dart';
 import 'recently_deleted_screen.dart';
 import 'settings_preferences_screen.dart';
+import '../widgets/char_limit_counter.dart';
 import '../widgets/confirm_destructive.dart';
 import '../widgets/delete_runs_dialog.dart';
 import '../widgets/elevation_chart.dart';
@@ -3270,6 +3272,11 @@ class _RunDetailScreenState extends State<RunDetailScreen>
     }
 
     final nameCtl = TextEditingController(text: _title);
+    void save(BuildContext ctx) {
+      if (refuseTooLong(ctx, [nameCtl])) return;
+      Navigator.pop(ctx, true);
+    }
+
     final saved = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -3284,11 +3291,14 @@ class _RunDetailScreenState extends State<RunDetailScreen>
             TextField(
               controller: nameCtl,
               autofocus: true,
+              buildCounter: charLimitCounter(
+                  nameCtl, columnLength('routes.name'),
+                  onlyOver: true),
               decoration: InputDecoration(
                 labelText: l10n.runDetailRouteNameLabel,
               ),
               textInputAction: TextInputAction.done,
-              onSubmitted: (_) => Navigator.pop(ctx, true),
+              onSubmitted: (_) => save(ctx),
             ),
           ],
         ),
@@ -3298,7 +3308,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
             child: Text(l10n.runDetailCancel),
           ),
           FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
+            onPressed: () => save(ctx),
             child: Text(l10n.runDetailSave),
           ),
         ],

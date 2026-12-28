@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart' show AppSemanticColors, StarRatingInput;
 
 import '../l10n/gen/app_localizations.dart';
+import 'char_limit_counter.dart';
 
 typedef RouteReviewDraft = ({int rating, String? comment});
 
@@ -63,6 +64,7 @@ class _RouteReviewDialogState extends State<_RouteReviewDialog> {
           const SizedBox(height: 12),
           TextField(
             controller: _comment,
+            buildCounter: charLimitCounter(_comment, 2000, onlyOver: true),
             decoration: InputDecoration(labelText: l10n.routeDetailCommentLabel),
             maxLines: 3,
           ),
@@ -75,6 +77,7 @@ class _RouteReviewDialogState extends State<_RouteReviewDialog> {
         ),
         FilledButton(
           onPressed: () {
+            if (refuseTooLong(context, [_comment])) return;
             final text = _comment.text.trim();
             Navigator.pop<RouteReviewDraft>(
                 context, (rating: _rating, comment: text.isEmpty ? null : text));

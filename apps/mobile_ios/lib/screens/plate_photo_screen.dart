@@ -232,6 +232,7 @@ class PlatePhotoFormState extends State<PlatePhotoForm> {
         if (d.name.text.trim().isNotEmpty) d,
     ];
     if (keep.isEmpty || _saving) return;
+    if (refuseTooLong(context, [for (final d in keep) d.name])) return;
     setState(() {
       _saving = true;
       _saveError = null;
@@ -397,6 +398,9 @@ class PlatePhotoFormState extends State<PlatePhotoForm> {
                       Expanded(
                         child: TextField(
                           controller: d.name,
+                          buildCounter: charLimitCounter(
+                              d.name, kMaxPlateItemNameChars,
+                              onlyOver: true),
                           decoration: InputDecoration(labelText: l10n.platePhotoItemName),
                         ),
                       ),
