@@ -8395,7 +8395,7 @@ export const messages = {
 	"challenges.collectionHint": "Só contam os parques desta coleção, segundo sua regra de percursos.",
 	"challenges.collectionsUnread": "Não foi possível carregar as coleções de parques. Em um desafio criado agora, conta qualquer parque.",
 	"challenges.collectionsUnreadKept": "Não foi possível carregar as coleções de parques. Este desafio mantém a que tem.",
-	"challenges.collectionRetired": "A coleção de parques deste desafio foi retirada. O desafio a mantém.",
+	"challenges.collectionRetired": "A coleção de parques deste desafio foi retirada. O desafio a mantém, e seus percursos continuam contando.",
 	"challenges.collectionNamesUnread": "Não foi possível carregar as coleções de parques, por isso um desafio limitado a uma não diz qual.",
 	"challenges.parksProgress": "{n} de {m, plural, one {# parque} other {# parques}}",
 	"challenges.backToList": "Voltar aos desafios",
