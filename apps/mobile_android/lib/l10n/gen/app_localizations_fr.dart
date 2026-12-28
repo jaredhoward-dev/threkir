@@ -4324,6 +4324,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'Itinéraire enregistré. Connectez-vous au compte avec lequel il a été créé pour le voir.';
 
   @override
+  String get routeNotKeptAccountDeleted =>
+      'Itinéraire non enregistré. Le compte avec lequel il a été créé a été supprimé.';
+
+  @override
   String runDetailMakePublicFailed(String error) {
     return 'Impossible de rendre la course publique : $error';
   }

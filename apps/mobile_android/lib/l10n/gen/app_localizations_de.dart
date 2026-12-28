@@ -4316,6 +4316,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Route gespeichert. Melde dich bei dem Konto an, mit dem sie erstellt wurde, um sie zu sehen.';
 
   @override
+  String get routeNotKeptAccountDeleted =>
+      'Route nicht gespeichert. Das Konto, mit dem sie erstellt wurde, wurde gelöscht.';
+
+  @override
   String runDetailMakePublicFailed(String error) {
     return 'Lauf konnte nicht öffentlich gemacht werden: $error';
   }

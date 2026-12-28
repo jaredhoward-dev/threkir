@@ -4027,6 +4027,10 @@ class AppLocalizationsJa extends AppLocalizations {
       'ルートを保存しました。表示するには、作成したときのアカウントでサインインしてください。';
 
   @override
+  String get routeNotKeptAccountDeleted =>
+      'ルートは保存されませんでした。作成したときのアカウントが削除されています。';
+
+  @override
   String runDetailMakePublicFailed(String error) {
     return 'ランを公開できませんでした：$error';
   }

@@ -725,9 +725,6 @@ class LocalRunStore extends ChangeNotifier {
   /// Whether [owner]'s account was deleted while this store was open.
   bool isErased(String? owner) => _erasedOwners.contains(owner);
 
-  /// [owner], or null once this phone has forgotten the account.
-  String? standingOwner(String? owner) => isErased(owner) ? null : owner;
-
   /// Whether a deleted account's recording was still going, or unfinished,
   /// when its checkpoint was last due. [clearInProgress] forgets it.
   bool get erasedRecordingLeft => _erasedRecordingFile.existsSync();

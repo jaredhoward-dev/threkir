@@ -1084,6 +1084,7 @@
   "runDetailRouteSaved": "«{name}» guardada — {kept, plural, one{{kept} punto de paso} other{{kept} puntos de paso}} ({smoothed, plural, one{{smoothed} suavizado} other{{smoothed} suavizados}})",
   "runDetailRouteSaveFailed": "No se pudo guardar «{name}» como ruta.",
   "routeSavedForItsAccount": "Ruta guardada. Inicia sesión en la cuenta con la que se creó para verla.",
+  "routeNotKeptAccountDeleted": "Ruta no guardada. Se ha eliminado la cuenta con la que se creó.",
   "runDetailMakePublicFailed": "No se pudo hacer pública la carrera: {error}",
   "runDetailShareZonesUnknown": "No se pudieron cargar tus zonas de privacidad, así que no se compartió nada. Comprueba tu conexión e inténtalo de nuevo.",
   "runDetailMakePublicTitle": "¿Hacer pública esta carrera?",

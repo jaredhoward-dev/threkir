@@ -4262,6 +4262,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Route saved. Sign in to the account that made it to see it.';
 
   @override
+  String get routeNotKeptAccountDeleted =>
+      'Route not saved. The account that made it has been deleted.';
+
+  @override
   String runDetailMakePublicFailed(String error) {
     return 'Could not make run public: $error';
   }

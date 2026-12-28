@@ -4322,6 +4322,10 @@ class AppLocalizationsPt extends AppLocalizations {
       'Rota guardada. Inicie sessão na conta com que foi criada para a ver.';
 
   @override
+  String get routeNotKeptAccountDeleted =>
+      'Rota não guardada. A conta com que foi criada foi eliminada.';
+
+  @override
   String runDetailMakePublicFailed(String error) {
     return 'Não foi possível tornar a corrida pública: $error';
   }
@@ -33851,6 +33855,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get routeSavedForItsAccount =>
       'Rota salva. Faça login na conta em que ela foi criada para vê-la.';
+
+  @override
+  String get routeNotKeptAccountDeleted =>
+      'Rota não salva. A conta em que ela foi criada foi excluída.';
 
   @override
   String runDetailMakePublicFailed(String error) {

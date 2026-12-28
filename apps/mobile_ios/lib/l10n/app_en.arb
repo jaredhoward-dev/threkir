@@ -5444,6 +5444,10 @@
   "@routeSavedForItsAccount": {
     "description": "Banner after a route is saved while the account that drew it, or whose run it came from, is not signed in"
   },
+  "routeNotKeptAccountDeleted": "Route not saved. The account that made it has been deleted.",
+  "@routeNotKeptAccountDeleted": {
+    "description": "Banner when a route is not saved because the account that drew it, or whose run it came from, was deleted from this phone"
+  },
   "runDetailMakePublicFailed": "Could not make run public: {error}",
   "@runDetailMakePublicFailed": {
     "description": "Banner shown when flipping a run to public fails",

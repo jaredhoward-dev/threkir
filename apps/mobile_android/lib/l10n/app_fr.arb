@@ -1084,6 +1084,7 @@
   "runDetailRouteSaved": "« {name} » enregistré — {kept, plural, one{{kept} point} other{{kept} points}} ({smoothed} lissés)",
   "runDetailRouteSaveFailed": "Impossible d'enregistrer « {name} » comme itinéraire.",
   "routeSavedForItsAccount": "Itinéraire enregistré. Connectez-vous au compte avec lequel il a été créé pour le voir.",
+  "routeNotKeptAccountDeleted": "Itinéraire non enregistré. Le compte avec lequel il a été créé a été supprimé.",
   "runDetailMakePublicFailed": "Impossible de rendre la course publique : {error}",
   "runDetailShareZonesUnknown": "Impossible de charger vos zones de confidentialité, rien n'a donc été partagé. Vérifiez votre connexion et réessayez.",
   "runDetailMakePublicTitle": "Rendre cette course publique ?",

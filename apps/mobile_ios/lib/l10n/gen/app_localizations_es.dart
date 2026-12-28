@@ -4319,6 +4319,10 @@ class AppLocalizationsEs extends AppLocalizations {
       'Ruta guardada. Inicia sesión en la cuenta con la que se creó para verla.';
 
   @override
+  String get routeNotKeptAccountDeleted =>
+      'Ruta no guardada. Se ha eliminado la cuenta con la que se creó.';
+
+  @override
   String runDetailMakePublicFailed(String error) {
     return 'No se pudo hacer pública la carrera: $error';
   }

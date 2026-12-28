@@ -6549,6 +6549,12 @@ abstract class AppLocalizations {
   /// **'Route saved. Sign in to the account that made it to see it.'**
   String get routeSavedForItsAccount;
 
+  /// Banner when a route is not saved because the account that drew it, or whose run it came from, was deleted from this phone
+  ///
+  /// In en, this message translates to:
+  /// **'Route not saved. The account that made it has been deleted.'**
+  String get routeNotKeptAccountDeleted;
+
   /// Banner shown when flipping a run to public fails
   ///
   /// In en, this message translates to:
