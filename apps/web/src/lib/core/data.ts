@@ -9313,7 +9313,9 @@ export const FEED_WINDOW_DAYS = 14;
 /// runs + lifts branches so a default feed page issues one user_follows read,
 /// not two, and the two branches can't derive a divergent followee set.
 async function resolveFollowedAuthorIds(authorId?: string | null): Promise<string[]> {
-	const { data: sessionData } = await supabase.auth.getSession();
+	const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+	// An expired sign-in that could not be refreshed is not a signed-out viewer.
+	if (sessionError) throw sessionError;
 	const userId = sessionData.session?.user?.id;
 	if (!userId) return [];
 	// The whole followee set: a single read stops at PostgREST's max-rows
