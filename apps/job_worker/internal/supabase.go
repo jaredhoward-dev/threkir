@@ -2393,6 +2393,14 @@ const exportDirectMessagesReceivedSelect = "id,sender_id,recipient_id,body,creat
 // EVENT_ORDERS_AS_HOST_SELECT in export-data/backup_spec.ts.
 const exportEventOrdersAsHostSelect = "id,event_id,instance_start,host_user_id,amount_cents,currency,platform_fee_cents,status,created_at,paid_at,refunded_at,refund_initiated_at"
 
+// exportDonationsGivenSelect is a donation as its donor made it: what they
+// typed, what they paid and what came back, with the Stripe ids of their own
+// payment. It leaves out who runs the fundraiser (owner_user_id), the
+// platform's share of it (platform_fee_cents) and the checkout's retry key
+// (client_request_id), none of which the donor was shown (Art 15(4)). Twin of
+// DONATIONS_GIVEN_SELECT in export-data/backup_spec.ts.
+const exportDonationsGivenSelect = "id,fundraiser_id,donor_user_id,display_name,message,is_anonymous,amount_cents,refunded_cents,currency,status,created_at,paid_at,refunded_at,stripe_checkout_session_id,stripe_payment_intent_id"
+
 // exportPersonalDataSpecs is the SINGLE SOURCE OF TRUTH for which
 // personal-data tables the Art 20 export fetches one-row-per-table.
 // `uid` must already be url.QueryEscape'd by the caller (the filter
@@ -2998,6 +3006,12 @@ func exportPersonalDataSpecs(uid string) []exportTableSpec {
 			name: "event_pricing_as_host.json", table: schema.TableEventPricing,
 			filter: "events.host_user_id=eq." + uid,
 			sel:    "*,events!inner(host_user_id)",
+		},
+		// donations the subject gave while signed in (decisions § 3487). A gift
+		// made without an account names nobody and is found only on request.
+		{
+			name: "donations_given.json", table: schema.TableDonations,
+			filter: "donor_user_id=eq." + uid, sel: exportDonationsGivenSelect,
 		},
 		// achievements — the subject's earned badges (PR / segment / streak /
 		// distance / plan), tier, and earned_at. Owner-scoped (user_id) Art 20

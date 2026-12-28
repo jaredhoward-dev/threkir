@@ -125,6 +125,16 @@ export const DIRECT_MESSAGES_RECEIVED_SELECT =
 export const EVENT_ORDERS_AS_HOST_SELECT =
 	'id,event_id,instance_start,host_user_id,amount_cents,currency,platform_fee_cents,status,created_at,paid_at,refunded_at,refund_initiated_at';
 
+/**
+ * A donation as its donor made it: what they typed, what they paid and what
+ * came back, with the Stripe ids of their own payment. Leaves out who runs the
+ * fundraiser (owner_user_id), the platform's share of it (platform_fee_cents)
+ * and the checkout's retry key (client_request_id): the donor was shown none
+ * of them (Art 15(4)). Twin of exportDonationsGivenSelect in the Go worker.
+ */
+export const DONATIONS_GIVEN_SELECT =
+	'id,fundraiser_id,donor_user_id,display_name,message,is_anonymous,amount_cents,refunded_cents,currency,status,created_at,paid_at,refunded_at,stripe_checkout_session_id,stripe_payment_intent_id';
+
 /// Build the full table-spec list. Pure — only takes the caller's
 /// user id. Mirrors the Go worker's `FetchExportPersonalDataTables`
 /// shape so the EF rollback path is functionally equivalent. See
@@ -748,6 +758,14 @@ export function buildBackupSpecs(userId: string): BackupTableSpec[] {
 			table: 'event_pricing',
 			filter: `events.host_user_id=eq.${uid}`,
 			select: '*,events!inner(host_user_id)',
+		},
+		// donations the subject gave while signed in (decisions § 3487). Mirror
+		// of the Go worker's exportPersonalDataSpecs.
+		{
+			entry: 'donations_given.json',
+			table: 'donations',
+			filter: `donor_user_id=eq.${uid}`,
+			select: DONATIONS_GIVEN_SELECT,
 		},
 		// achievements — the subject's earned badges (PR / segment / streak /
 		// distance / plan), tier, earned_at. Owner-scoped (user_id) Art 20 data.

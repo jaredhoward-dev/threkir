@@ -21,6 +21,7 @@ import {
 	jobsSummarySpec,
 	orderForTable,
 	DIRECT_MESSAGES_RECEIVED_SELECT,
+	DONATIONS_GIVEN_SELECT,
 	EVENT_ORDERS_AS_HOST_SELECT,
 	orphanStorageEntries,
 	PROFILE_SELECT,
@@ -89,7 +90,8 @@ Deno.test('buildBackupSpecs covers the Go worker table set', () => {
 	// Recently deleted (migration 20280422110000) added deleted_items.
 	// Changes connected apps asked for (migration 20280430100000) added change_requests.
 	// Water from connected apps (migration 20280502100000) added water_app_additions.
-	assertEquals(specs.length, 102, `expected 102 specs, got ${specs.length}`);
+	// Donations the subject gave (decisions § 3487) added donations_given.
+	assertEquals(specs.length, 103, `expected 103 specs, got ${specs.length}`);
 	const entries = new Set(specs.map((s) => s.entry));
 	for (const expected of [
 		'coach_messages.json',
@@ -181,6 +183,7 @@ Deno.test('buildBackupSpecs covers the Go worker table set', () => {
 		'event_orders_as_buyer.json',
 		'event_orders_as_host.json',
 		'event_pricing_as_host.json',
+		'donations_given.json',
 		'achievements.json',
 		'challenge_participants.json',
 		'challenge_badges.json',
@@ -841,6 +844,25 @@ Deno.test('event orders as host leave out the buyer and the payment internals (A
 	assertEquals(asHost.select.split(',').sort(), all.filter((c) => !withheld.includes(c)).sort());
 	// The buyer's own order, payment references included, is theirs in full.
 	assertEquals(asBuyer.select, '*');
+});
+
+Deno.test('donations given ship to the donor without who runs the fundraiser (decisions § 3487)', () => {
+	// donations columns: 20270213_001 + refunded_cents (20270620_001) +
+	// client_request_id (20270620000002).
+	const all = [
+		'id', 'fundraiser_id', 'donor_user_id', 'owner_user_id', 'display_name', 'message',
+		'stripe_checkout_session_id', 'stripe_payment_intent_id', 'amount_cents', 'currency',
+		'platform_fee_cents', 'status', 'is_anonymous', 'created_at', 'paid_at', 'refunded_at',
+		'refunded_cents', 'client_request_id',
+	];
+	const withheld = ['owner_user_id', 'platform_fee_cents', 'client_request_id'];
+	const given = buildBackupSpecs(TEST_UID).filter((s) => s.table === 'donations');
+	assertEquals(given.length, 1);
+	assertEquals(given[0].entry, 'donations_given.json');
+	assertEquals(given[0].filter, `donor_user_id=eq.${TEST_UID}`);
+	assertEquals(given[0].select, DONATIONS_GIVEN_SELECT);
+	assertEquals(given[0].select.split(',').sort(), all.filter((c) => !withheld.includes(c)).sort());
+	assertEquals(orderForTable('donations'), 'id');
 });
 
 Deno.test('buildBackupManifest matches the run-app-backup v1 shape', () => {
