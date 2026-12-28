@@ -9488,7 +9488,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get coachStreamFailed =>
-      'La respuesta del Entrenador IA se cortó. Vuelve a enviar tu mensaje.';
+      'La respuesta del Entrenador IA se cortó. Tu pregunta sigue aquí.';
 
   @override
   String get coachNewConversationFailed =>

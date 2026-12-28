@@ -53,6 +53,13 @@ class _Api extends ApiClient {
         content: 'How should I pace Sunday?',
         createdAt: DateTime.utc(2026, 6, 1, 8),
       ),
+      CoachMessageRow(
+        id: 'm2',
+        userId: 'u1',
+        role: 'assistant',
+        content: 'Hold back until halfway.',
+        createdAt: DateTime.utc(2026, 6, 1, 8, 1),
+      ),
     ]);
   }
 

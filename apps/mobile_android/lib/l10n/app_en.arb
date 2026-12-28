@@ -12190,9 +12190,9 @@
   "@coachTransportError": {
     "description": "Error on transport-layer failure"
   },
-  "coachStreamFailed": "The Coach's reply was cut off. Try sending your message again.",
+  "coachStreamFailed": "The Coach's reply was cut off. Your question is still here.",
   "@coachStreamFailed": {
-    "description": "Shown when the Coach reply stream fails part-way; the server sends no text of its own"
+    "description": "Shown when the Coach reply stream fails part-way, with a Retry button beside the question in the conversation; the server sends no text of its own"
   },
   "coachNewConversationFailed": "Could not start a new conversation.",
   "@coachNewConversationFailed": {

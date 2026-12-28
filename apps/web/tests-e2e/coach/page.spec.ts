@@ -5,7 +5,7 @@ import { USER_A } from '../fixtures/users';
 
 const SEED_PLAN_ID = 'a1a1eada-aaaa-0000-0000-000000000001';
 // en `coachChat.errorStreamFailed`: what a failed or cut-off stream shows.
-const STREAM_FAILED = "The Coach's reply was cut off. Try sending your message again.";
+const STREAM_FAILED = "The Coach's reply was cut off. Your question is still here.";
 
 /**
  * /coach — Anthropic-backed chat surface. The LLM round-trip itself

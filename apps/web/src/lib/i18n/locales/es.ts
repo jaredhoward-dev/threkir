@@ -213,7 +213,7 @@ export const messages = {
 	"coachChat.errorGeneric": "Error del Entrenador IA ({status})",
 	"coachChat.errorUnavailable": "El Entrenador IA no está disponible ahora mismo. Vuelve a intentarlo en un momento.",
 	"coachChat.errorTransport": "No se pudo contactar con el Entrenador IA. Comprueba tu conexión e inténtalo de nuevo.",
-	"coachChat.errorStreamFailed": "La respuesta del Entrenador IA se cortó. Vuelve a enviar tu mensaje.",
+	"coachChat.errorStreamFailed": "La respuesta del Entrenador IA se cortó. Tu pregunta sigue aquí.",
 	"coachChat.errorLoadArchive": "No se pudo abrir esa conversación guardada. Inténtalo de nuevo.",
 	"coachChat.errorLoad": "No se pudo cargar tu conversación. Inténtalo de nuevo.",
 	"coachChat.errorSignInUnread": "No se pudo comprobar tu sesión. Reintentar puede tardar hasta un minuto en funcionar. Si recargas la página, se comprueba al momento.",

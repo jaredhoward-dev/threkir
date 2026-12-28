@@ -9394,7 +9394,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get coachStreamFailed =>
-      'The Coach\'s reply was cut off. Try sending your message again.';
+      'The Coach\'s reply was cut off. Your question is still here.';
 
   @override
   String get coachNewConversationFailed =>

@@ -33,6 +33,7 @@ import '../fitness_surface_requests.dart';
 import '../ai_disclosure.dart';
 import '../ai_disclosure_memo.dart';
 import '../backend_timeout.dart';
+import '../coach_turn.dart';
 import '../auth_error.dart';
 import '../payload_hash.dart';
 import '../preferences.dart' show activeDistanceUnit, activePreferences;
@@ -266,6 +267,9 @@ class CoachScreen extends StatefulWidget {
   /// Backs the races list the season hint opens. Tests inject a fake.
   final RaceService? raceService;
 
+  /// Posts a turn's body in place of the network. Tests inject a fake.
+  final Future<CoachHttpReply> Function(String body)? postTurn;
+
   const CoachScreen({
     super.key,
     required this.api,
@@ -274,11 +278,58 @@ class CoachScreen extends StatefulWidget {
     this.loadAiPlanAvailable,
     this.now,
     this.raceService,
+    this.postTurn,
   });
 
   @override
   State<CoachScreen> createState() => _CoachScreenState();
 }
+
+/// What `/api/coach` answered a turn with, before the body is read.
+class CoachHttpReply {
+  const CoachHttpReply({
+    required this.statusCode,
+    required this.contentType,
+    required this.body,
+  });
+
+  final int statusCode;
+  final String contentType;
+  final Stream<List<int>> body;
+}
+
+/// One request to the Coach and the conversation it was sent from.
+class _Turn {
+  _Turn({
+    required this.mode,
+    required this.text,
+    required this.anchorId,
+    required this.planId,
+    required this.before,
+    required this.known,
+    required this.thread,
+  }) : replyIdx = thread.length - 1;
+
+  final String mode;
+  final String? text;
+  final String? anchorId;
+  final String? planId;
+
+  /// The conversation as it was, for a turn the server refused.
+  final List<_Msg> before;
+
+  /// The rows in it, or null when it had not been read.
+  final Set<String>? known;
+
+  /// The list this turn draws in. A plan switch puts another on screen, which
+  /// the turn then leaves alone.
+  List<_Msg> thread;
+  final int replyIdx;
+  bool started = false;
+  bool done = false;
+}
+
+typedef _Unsure = ({String text, String? planId, Set<String>? known});
 
 class _Msg {
   String? id;
@@ -362,7 +413,18 @@ class _CoachScreenState extends State<CoachScreen> {
   String get _effectiveScope =>
       _planScope == 'season' && _seasonPlans.length <= 1 ? 'plan' : _planScope;
 
+  /// The active conversation, whatever is on screen: a reply and a live row
+  /// go here even while an archive is open (decisions § 3519).
   List<_Msg> _messages = [];
+  List<_Msg> _archiveMessages = [];
+
+  /// The question whose answer stopped. The server has it, so it is answered
+  /// again, never sent again.
+  CutAnswer? _cut;
+
+  /// A question that may still turn out to be saved: the request failed with
+  /// no word on it. Looked up before the same text is sent again.
+  _Unsure? _unsure;
   bool _threadLoaded = false;
   bool _threadFailed = false;
   bool _busy = false;
@@ -619,6 +681,15 @@ class _CoachScreenState extends State<CoachScreen> {
         for (final r in rows ?? const <CoachMessageRow>[])
           _Msg(id: r.id, role: r.role, content: r.content, reaction: r.reaction),
       ];
+      if (rows != null && rows.isNotEmpty) {
+        final last = rows.last;
+        _cut = overdueQuestion(
+              (id: last.id, role: last.role, content: last.content),
+              last.createdAt,
+              (widget.now ?? DateTime.now)(),
+            ) ??
+            _cut;
+      }
       _threadFailed = rows == null;
       _threadLoaded = true;
     });
@@ -758,27 +829,57 @@ class _CoachScreenState extends State<CoachScreen> {
             // and channel.unsubscribe (the latter is async). Without
             // the mounted guard, setState here throws "called after
             // dispose" and the unhandled error is reported to Sentry.
-            if (!mounted) return;
-            final row = payload.newRecord;
-            if (row['archived_at'] != null) return;
-            final rowPlan = row['plan_id'];
-            if ((rowPlan ?? null) != (_planId ?? null)) return;
-            final id = row['id'] as String?;
-            if (id == null) return;
-            if (_messages.any((m) => m.id == id)) return;
-            setState(() {
-              _messages.add(_Msg(
-                id: id,
-                role: (row['role'] as String?) ?? 'assistant',
-                content: (row['content'] as String?) ?? '',
-                reaction: row['reaction'] as String?,
-              ));
-            });
-            _scrollToBottom();
+            if (mounted) onLiveRow(payload.newRecord);
           },
         )
         .subscribe();
   }
+
+  /// A row the server has just stored, by this phone's turn or another device.
+  @visibleForTesting
+  void onLiveRow(Map<String, dynamic> row) {
+    if (row['archived_at'] != null) return;
+    if ((row['plan_id'] as String?) != _planId) return;
+    final id = row['id'] as String?;
+    if (id == null) return;
+    final role = (row['role'] as String?) ?? 'assistant';
+    final content = (row['content'] as String?) ?? '';
+    final unsure = _unsure;
+    // The question that failed was saved after all.
+    if (!_busy &&
+        unsure != null &&
+        role == 'user' &&
+        content == unsure.text &&
+        unsure.planId == _planId &&
+        !(unsure.known?.contains(id) ?? false)) {
+      _unsure = null;
+      if (_draftCtrl.text.trim() == content) _draftCtrl.clear();
+    }
+    final at = liveRowIndex(_records(_messages),
+        id: id, role: role, content: content);
+    setState(() {
+      if (at == -1) {
+        _messages.add(_Msg(
+          id: id,
+          role: role,
+          content: content,
+          reaction: row['reaction'] as String?,
+        ));
+      } else if (_messages[at].id == null) {
+        _messages[at].id = id;
+        // Tokens still on their way would be added after the full text.
+        if (!_busy) _messages[at].content.value = content;
+      }
+    });
+    if (at == -1 && _viewingArchiveAt == null) _scrollToBottom();
+  }
+
+  List<TurnMessage> _records(List<_Msg> messages) => [
+        for (final m in messages)
+          (id: m.id, role: m.role, content: m.content.value),
+      ];
+
+  bool get _answerCut => !_busy && stillCut(_records(_messages), _cut);
 
   /// Follows new content only while the runner is at the bottom of the
   /// log (issue #1214); [force] is for their own turn and thread switches.
@@ -790,15 +891,123 @@ class _CoachScreenState extends State<CoachScreen> {
     if (t.isEmpty || _busy || !_plansRead) return;
     if (refuseTooLong(context, [_draftCtrl])) return;
     _draftCtrl.clear();
-    await _runTurn(mode: 'send', userText: t);
+    await _ask(t);
+  }
+
+  Future<void> _ask(String text) async {
+    final unsure = _unsure;
+    if (unsure != null &&
+        unsure.text == text &&
+        unsure.planId == _planId &&
+        !await _wasNotSaved(unsure)) {
+      return;
+    }
+    if (!mounted) return;
+    await _runTurn(mode: 'send', userText: text);
+  }
+
+  /// True when the question can be sent again. When the server turns out to
+  /// have it, its answer is asked for instead.
+  Future<bool> _wasNotSaved(_Unsure question) async {
+    final shown = _shownIds();
+    setState(() => _busy = true);
+    final rows = await _reread(question.planId);
+    if (!mounted) return false;
+    setState(() => _busy = false);
+    if (rows == null || question.planId != _planId) {
+      _giveBack(question.text);
+      if (rows == null) {
+        showTopBanner(context, AppLocalizations.of(context).coachTransportError);
+      }
+      return false;
+    }
+    _unsure = null;
+    final saved = _savedIn(rows, question.known, question.text);
+    if (saved == null) return true;
+    setState(() {
+      _adoptRows(rows, shown);
+      _cut = (questionId: saved, partial: '');
+    });
+    if (_answerCut) await _runTurn(mode: 'regenerate');
+    return false;
+  }
+
+  /// Asks for the answer that stopped. The conversation is read first: the
+  /// server may have finished it after the connection dropped.
+  Future<void> _retryAnswer() async {
+    final cut = _cut;
+    if (cut == null || _busy || !_plansRead) return;
+    final planId = _planId;
+    final shown = _shownIds();
+    setState(() => _busy = true);
+    final rows = await _reread(planId);
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (planId != _planId) return;
+    final l10n = AppLocalizations.of(context);
+    if (rows == null) {
+      showTopBanner(context, l10n.coachTransportError);
+      return;
+    }
+    if (!rows.any((m) => m.id == cut.questionId)) {
+      showTopBanner(context, coachHttpErrorCopy(l10n, 409));
+      return;
+    }
+    setState(() => _adoptRows(rows, shown));
+    if (!_answerCut) return;
+    final last = _messages.last;
+    final lastId = last.id;
+    if (last.role == 'assistant' && lastId != null) {
+      await _regenerate(lastId);
+    } else {
+      await _runTurn(mode: 'regenerate');
+    }
+  }
+
+  Set<String> _shownIds() => {for (final m in _messages) ?m.id};
+
+  /// The conversation as the server has it, or null when it could not be read.
+  Future<List<_Msg>?> _reread(String? planId) async {
+    final rows = await _tryRead(
+        'thread',
+        () => widget.api
+            .fetchCoachMessages(planId: planId)
+            .timeout(kBackendLoadTimeout));
+    if (rows == null) return null;
+    return [
+      for (final r in rows)
+        _Msg(id: r.id, role: r.role, content: r.content, reaction: r.reaction),
+    ];
+  }
+
+  /// With no telling which rows were there before ([known] is null), only an
+  /// unanswered question at the end counts.
+  String? _savedIn(List<_Msg> rows, Set<String>? known, String text) {
+    if (known != null) return savedQuestionId(_records(rows), known, text);
+    if (rows.isEmpty) return null;
+    return savedQuestionId(_records([rows.last]), const {}, text);
+  }
+
+  /// Takes the server's account of the conversation, keeping what arrived live
+  /// while it was being read. [known] is what was here before.
+  void _adoptRows(List<_Msg> rows, Set<String> known) {
+    final read = {for (final m in rows) m.id};
+    _messages = [
+      ...rows,
+      for (final m in _messages)
+        if (m.id != null && !known.contains(m.id) && !read.contains(m.id)) m,
+    ];
+    _threadFailed = false;
   }
 
   Future<void> _regenerate(String assistantId) async {
     if (_busy) return;
     final idx = _messages.indexWhere((m) => m.id == assistantId);
     if (idx == -1) return;
-    setState(() => _messages = _messages.sublist(0, idx));
-    await _runTurn(mode: 'regenerate', anchorId: assistantId);
+    await _runTurn(
+        mode: 'regenerate',
+        anchorId: assistantId,
+        keep: _messages.sublist(0, idx));
   }
 
   Future<void> _commitEdit() async {
@@ -808,38 +1017,85 @@ class _CoachScreenState extends State<CoachScreen> {
     if (refuseTooLong(context, [_editCtrl])) return;
     final idx = _messages.indexWhere((m) => m.id == id);
     if (idx == -1) return;
-    setState(() {
-      _messages = _messages.sublist(0, idx);
-      _editingId = null;
-    });
-    await _runTurn(mode: 'edit', userText: newText, anchorId: id);
+    setState(() => _editingId = null);
+    await _runTurn(
+        mode: 'edit',
+        userText: newText,
+        anchorId: id,
+        keep: _messages.sublist(0, idx));
+  }
+
+  Future<CoachHttpReply> _post(String token, String body) async {
+    final fake = widget.postTurn;
+    if (fake != null) return fake(body);
+    // Each call uses a fresh HttpClient so a redirect / error leaves no
+    // half-open connection. Audit/coach May 2026 Medium #10.
+    final c = HttpClient();
+    try {
+      final r = await c.postUrl(Uri.parse('${resolveWebBaseUrl()}/api/coach'));
+      r.headers.set(HttpHeaders.contentTypeHeader, 'application/json');
+      // Production Lambda reads `x-supabase-authorization` only —
+      // CloudFront's Lambda OAC sigv4-signs every origin request in
+      // the `Authorization` header, so forwarding the viewer's
+      // bearer token in that slot would collide with IAM auth on the
+      // Function URL. The SvelteKit dev wrapper accepts the same
+      // header for parity. See apps/web/lambda/coach/src/index.ts.
+      r.headers.set('x-supabase-authorization', 'Bearer $token');
+      // CloudFront's Lambda OAC can't hash the body itself — the
+      // client supplies the sigv4 payload hash or the Function URL
+      // 403s (#590).
+      r.headers.set('x-amz-content-sha256', payloadSha256Hex(body));
+      r.add(utf8.encode(body));
+      final res = await r.close();
+      return CoachHttpReply(
+        statusCode: res.statusCode,
+        contentType: res.headers.value(HttpHeaders.contentTypeHeader) ?? '',
+        body: res,
+      );
+    } catch (_) {
+      c.close(force: true);
+      rethrow;
+    }
   }
 
   Future<void> _runTurn({
     required String mode,
     String? userText,
     String? anchorId,
+    List<_Msg>? keep,
   }) async {
     final l10n = AppLocalizations.of(context);
-    setState(() => _busy = true);
-    if (userText != null) {
-      _messages.add(_Msg(role: 'user', content: userText));
-    }
-    _messages.add(_Msg(role: 'assistant', content: ''));
-    final assistantIdx = _messages.length - 1;
-    setState(() {});
+    final before = _messages;
+    final turn = _Turn(
+      mode: mode,
+      text: userText,
+      anchorId: anchorId,
+      planId: _planId,
+      before: before,
+      known: _threadFailed ? null : _shownIds(),
+      thread: [
+        ...(keep ?? before),
+        if (userText != null) _Msg(role: 'user', content: userText),
+        _Msg(role: 'assistant', content: ''),
+      ],
+    );
+    setState(() {
+      _busy = true;
+      _messages = turn.thread;
+    });
     _scrollToBottom(force: true);
 
     try {
-      String? token =
-          Supabase.instance.client.auth.currentSession?.accessToken;
+      final token = widget.postTurn != null
+          ? ''
+          : Supabase.instance.client.auth.currentSession?.accessToken;
       if (token == null) {
         showTopBanner(context, l10n.coachSignInFirst);
-        _rollback(assistantIdx, mode, userText);
+        _withdraw(turn);
         return;
       }
-      final payloadMessages = _messages
-          .sublist(0, assistantIdx)
+      final payloadMessages = turn.thread
+          .sublist(0, turn.replyIdx)
           .map((m) => {'role': m.role, 'content': m.content.value})
           .toList();
       final body = jsonEncode(coachRequestBody(
@@ -851,61 +1107,36 @@ class _CoachScreenState extends State<CoachScreen> {
         anchorMessageId: anchorId,
       ));
 
-      final uri = Uri.parse('${resolveWebBaseUrl()}/api/coach');
-
-      // Inline helper so we can retry once after a 401 (stale JWT).
-      // Each call uses a fresh HttpClient so a redirect / error
-      // leaves no half-open connection. Audit/coach May 2026 Medium #10.
-      Future<HttpClientResponse> postWith(String t) async {
-        final c = HttpClient();
-        try {
-          final r = await c.postUrl(uri);
-          r.headers.set(HttpHeaders.contentTypeHeader, 'application/json');
-          // Production Lambda reads `x-supabase-authorization` only —
-          // CloudFront's Lambda OAC sigv4-signs every origin request in
-          // the `Authorization` header, so forwarding the viewer's
-          // bearer token in that slot would collide with IAM auth on the
-          // Function URL. The SvelteKit dev wrapper accepts the same
-          // header for parity. See apps/web/lambda/coach/src/index.ts.
-          r.headers.set('x-supabase-authorization', 'Bearer $t');
-          // CloudFront's Lambda OAC can't hash the body itself — the
-          // client supplies the sigv4 payload hash or the Function URL
-          // 403s (#590).
-          r.headers.set('x-amz-content-sha256', payloadSha256Hex(body));
-          r.add(utf8.encode(body));
-          return await r.close();
-        } catch (_) {
-          c.close(force: true);
-          rethrow;
-        }
-      }
-
-      var res = await postWith(token);
+      var res = await _post(token, body);
       if (res.statusCode == 401) {
         // Stale JWT — refresh once + replay. The supabase-flutter
         // refreshSession() drains its own retry budget; if it returns
         // null we fall through to the 401 surface below.
+        String? newToken;
         try {
           final refreshed =
               await Supabase.instance.client.auth.refreshSession();
-          final newToken = refreshed.session?.accessToken;
-          if (newToken != null) {
-            token = newToken;
-            res = await postWith(newToken);
-          }
+          newToken = refreshed.session?.accessToken;
         } catch (e) {
           debugPrint('coach_screen: refreshSession failed: $e');
         }
+        // Outside the catch: a replay that drops is not a refusal.
+        if (newToken != null) res = await _post(newToken, body);
       }
 
-      final ct = res.headers.value(HttpHeaders.contentTypeHeader) ?? '';
-      if (res.statusCode != 200 || !ct.contains('event-stream')) {
-        final raw = await res.transform(utf8.decoder).join();
+      if (res.statusCode != 200 || !res.contentType.contains('event-stream')) {
+        final raw = await utf8.decoder.bind(res.body).join();
         Map<String, dynamic> j = const {};
         try {
           j = jsonDecode(raw) as Map<String, dynamic>;
         } catch (e) {
           debugPrint('coach_screen: non-JSON error body: $e');
+        }
+        var saved = false;
+        if (mayHaveSaved(res.statusCode)) {
+          saved = await _recover(turn);
+        } else {
+          _withdraw(turn);
         }
         if (res.statusCode == 401) {
           if (mounted) {
@@ -927,83 +1158,200 @@ class _CoachScreenState extends State<CoachScreen> {
             });
             showTopBanner(context, l10n.coachDailyLimitError(_dailyLimit));
           }
-        } else {
-          if (mounted) {
-            // Every status maps to catalogue copy: the server's `error` /
-            // `message` fields are English and are for logs (§ 2509).
-            showTopBanner(
-              context,
-              coachHttpErrorCopy(l10n, res.statusCode),
-              duration: const Duration(seconds: 6),
-              actionLabel: l10n.errorStateRetry,
-              onAction: () => _retryTurn(
-                  mode: mode, userText: userText, anchorId: anchorId),
-            );
-          }
+        } else if (!saved) {
+          // Every status maps to catalogue copy: the server's `error` /
+          // `message` fields are English and are for logs (§ 2509).
+          _offerRetry(turn, coachHttpErrorCopy(l10n, res.statusCode));
         }
-        _rollback(assistantIdx, mode, userText);
         return;
       }
       if (mounted) setState(() => _usedToday++);
-      await _readSse(res, assistantIdx);
+      await _readSse(res.body, turn);
+      await _settleStream(turn);
     } catch (e) {
       // Transport-layer failure (DNS, TLS, abort, timeout). Map to a
       // user-actionable string; full detail to debugPrint for triage.
       // Audit/coach May 2026 Low #16.
       debugPrint('coach_screen: transport error: $e');
-      if (mounted) {
-        showTopBanner(
-          context,
-          l10n.coachTransportError,
-          duration: const Duration(seconds: 6),
-          actionLabel: l10n.errorStateRetry,
-          onAction: () =>
-              _retryTurn(mode: mode, userText: userText, anchorId: anchorId),
-        );
-      }
-      _rollback(assistantIdx, mode, userText);
+      if (!await _recover(turn)) _offerRetry(turn, l10n.coachTransportError);
     } finally {
       if (mounted) {
         setState(() => _busy = false);
+        if (_answerCut && _viewingArchiveAt == null) _scrollToBottom();
       }
       if (mounted) await _loadArchives();
     }
   }
 
-  /// Retry hook for the failure banners. [_rollback] has already removed
-  /// the optimistic messages, so re-running the turn with the same
-  /// arguments reproduces the original request for all three modes.
-  void _retryTurn({required String mode, String? userText, String? anchorId}) {
-    if (_busy || !_plansRead) return;
-    // [_rollback] put the question back in the box; what was typed after it
-    // stays there.
-    if (mode == 'send' && userText != null) {
-      final box = _draftCtrl.text;
-      if (box.trim() == userText) {
-        _draftCtrl.clear();
-      } else if (box.startsWith('$userText\n')) {
-        _draftCtrl.text = box.substring(userText.length + 1);
-      }
-    }
-    _runTurn(mode: mode, userText: userText, anchorId: anchorId);
-  }
-
-  /// Withdraws a turn that failed. A question just asked goes back in the
-  /// box, as a message that did not go does in the other chats.
-  void _rollback(int assistantIdx, String mode, String? userText) {
+  void _offerRetry(_Turn turn, String message) {
     if (!mounted) return;
-    if (mode == 'send' && userText != null) {
-      restoreUnsentText(_draftCtrl, userText);
-    }
-    final cut = userText != null ? assistantIdx - 1 : assistantIdx;
-    if (cut < 0) return;
-    setState(() => _messages = _messages.sublist(0, cut));
+    showTopBanner(
+      context,
+      message,
+      duration: const Duration(seconds: 6),
+      actionLabel: AppLocalizations.of(context).errorStateRetry,
+      onAction: () => _retryTurn(turn),
+    );
   }
 
-  Future<void> _readSse(HttpClientResponse res, int assistantIdx) async {
+  /// Retry hook for the failure banners. The turn has been withdrawn, so its
+  /// question is back in the box or in the edit form it came from.
+  void _retryTurn(_Turn turn) {
+    if (!mounted || _busy || !_plansRead) return;
+    if (_viewingArchiveAt != null || turn.planId != _planId) return;
+    final text = turn.text;
+    final anchorId = turn.anchorId;
+    final idx = anchorId == null
+        ? -1
+        : _messages.indexWhere((m) => m.id == anchorId);
+    if (text == null) {
+      if (anchorId != null && idx != -1) {
+        _regenerate(anchorId);
+      } else {
+        _retryAnswer();
+      }
+      return;
+    }
+    if (_editingId != null && _editingId == anchorId) {
+      _commitEdit();
+      return;
+    }
+    // What was typed after the question stays in the box. A box that no longer
+    // starts with it has been changed since, and Retry sends what it says.
+    final box = _draftCtrl.text;
+    if (box.trim() == text) {
+      _draftCtrl.clear();
+    } else if (box.startsWith('$text\n')) {
+      _draftCtrl.text = box.substring(text.length + 1);
+    } else {
+      _send();
+      return;
+    }
+    _ask(text);
+  }
+
+  /// Puts [list] on screen unless another conversation has taken its place.
+  void _redraw(_Turn turn, List<_Msg> list) {
+    if (!identical(_messages, turn.thread)) return;
+    _messages = list;
+    turn.thread = list;
+  }
+
+  /// The server stored nothing, so the conversation is as it was.
+  void _withdraw(_Turn turn) {
+    if (!mounted) return;
+    setState(() {
+      _redraw(
+          turn, [...turn.before, ...turn.thread.sublist(turn.replyIdx + 1)]);
+      if (turn.text == null) _markUnanswered(turn.before);
+    });
+    _returnText(turn);
+  }
+
+  /// Marks the question [thread] ends with, if it does, as still to answer.
+  bool _markUnanswered(List<_Msg> thread) {
+    if (thread.isEmpty || thread.last.role != 'user') return false;
+    final id = thread.last.id;
+    if (id == null) return false;
+    _cut = (questionId: id, partial: '');
+    return true;
+  }
+
+  /// A question goes back in the box, as a message that did not go does in the
+  /// other chats, and an edit back in its form.
+  void _returnText(_Turn turn) {
+    final text = turn.text;
+    if (text == null) return;
+    if (turn.mode == 'edit' &&
+        _editingId == null &&
+        _messages.any((m) => m.id == turn.anchorId)) {
+      _editCtrl.text = text;
+      setState(() => _editingId = turn.anchorId);
+    } else {
+      _giveBack(text);
+    }
+  }
+
+  void _giveBack(String text) {
+    if (_draftCtrl.text.trim() != text) restoreUnsentText(_draftCtrl, text);
+  }
+
+  /// The request failed without saying whether the question was stored, so the
+  /// server is asked before it is offered to be sent again. True when the
+  /// conversation has the question, waiting for an answer or answered.
+  Future<bool> _recover(_Turn turn) async {
+    final rows = await _reread(turn.planId);
+    if (!mounted) return true;
+    final text = turn.text;
+    final bubble =
+        turn.replyIdx > 0 ? turn.thread[turn.replyIdx - 1] : null;
+    final live = text != null && bubble?.role == 'user' ? bubble?.id : null;
+    if (rows == null) {
+      if (live != null) {
+        setState(() {
+          _redraw(turn, [...turn.thread]..removeAt(turn.replyIdx));
+          _cut = (questionId: live, partial: '');
+        });
+        return true;
+      }
+      if (text != null) {
+        _unsure = (text: text, planId: turn.planId, known: turn.known);
+      }
+      _withdraw(turn);
+      return false;
+    }
+    final saved =
+        live ?? (text == null ? null : _savedIn(rows, turn.known, text));
+    var unanswered = false;
+    setState(() {
+      if (identical(_messages, turn.thread)) {
+        _adoptRows(rows, turn.known ?? const {});
+      }
+      if (saved != null) {
+        _cut = (questionId: saved, partial: '');
+      } else if (text == null) {
+        unanswered = _markUnanswered(rows);
+      }
+    });
+    if (text == null) return unanswered;
+    if (saved != null) return true;
+    _unsure = (text: text, planId: turn.planId, known: turn.known);
+    _returnText(turn);
+    return false;
+  }
+
+  /// A stream that closed. One that did not finish leaves the question where
+  /// the server has it, or gives it back when the server does not.
+  Future<void> _settleStream(_Turn turn) async {
+    if (!mounted) return;
+    final l10n = AppLocalizations.of(context);
+    final reply = turn.thread[turn.replyIdx].content.value;
+    if (turn.done && reply.isNotEmpty) return;
+    if (!turn.started) {
+      if (!await _recover(turn)) _offerRetry(turn, l10n.coachTransportError);
+      return;
+    }
+    final question =
+        turn.replyIdx > 0 ? turn.thread[turn.replyIdx - 1] : null;
+    final questionId = question?.role == 'user' ? question?.id : null;
+    final lost = questionId == null && reply.isEmpty && turn.text != null;
+    setState(() {
+      if (reply.isEmpty) {
+        _redraw(turn, [
+          for (final (i, m) in turn.thread.indexed)
+            if (i != turn.replyIdx && !(lost && i == turn.replyIdx - 1)) m,
+        ]);
+      }
+      if (questionId != null) _cut = (questionId: questionId, partial: reply);
+    });
+    if (lost) _giveBack(turn.text!);
+    if (questionId == null) showTopBanner(context, l10n.coachStreamFailed);
+  }
+
+  Future<void> _readSse(Stream<List<int>> body, _Turn turn) async {
     final completer = Completer<void>();
     String buffer = '';
-    _streamSub = res.transform(utf8.decoder).listen(
+    _streamSub = utf8.decoder.bind(body).listen(
       (chunk) {
         buffer += chunk;
         while (true) {
@@ -1011,20 +1359,13 @@ class _CoachScreenState extends State<CoachScreen> {
           if (i == -1) break;
           final block = buffer.substring(0, i);
           buffer = buffer.substring(i + 2);
-          _handleSseEvent(block, assistantIdx);
+          _handleSseEvent(block, turn);
         }
       },
       onDone: () => completer.complete(),
       onError: (e) {
+        // [_settleStream] says what became of the question.
         debugPrint('CoachScreen stream error: $e');
-        // No retry action: partial assistant content stays in the thread
-        // (no rollback on a mid-stream failure), so a blind re-send would
-        // duplicate the user message — the per-message regenerate
-        // affordance is the recovery path.
-        if (mounted) {
-          showTopBanner(
-              context, friendlyError(AppLocalizations.of(context), e));
-        }
         completer.complete();
       },
       cancelOnError: true,
@@ -1032,7 +1373,17 @@ class _CoachScreenState extends State<CoachScreen> {
     await completer.future;
   }
 
-  void _handleSseEvent(String block, int assistantIdx) {
+  /// The row for a bubble may have arrived live first, as a message of its own.
+  void _claimRow(_Turn turn, int at, String id) {
+    setState(() {
+      turn.thread[at].id = id;
+      for (var i = turn.thread.length - 1; i > at; i--) {
+        if (turn.thread[i].id == id) turn.thread.removeAt(i);
+      }
+    });
+  }
+
+  void _handleSseEvent(String block, _Turn turn) {
     // SSE events can land after the user pops the screen — the HTTP
     // client is closed in the catch/finally but stream blocks may still
     // be in-flight. Guarding once at the top is enough; every setState
@@ -1043,16 +1394,12 @@ class _CoachScreenState extends State<CoachScreen> {
     final event = parsed.event;
     final data = parsed.data;
     if (event == 'meta') {
+      turn.started = true;
       final userMessageId = data['user_message_id'] as String?;
-      // _messages may have been mutated by _rollback / _archiveCurrent
-      // in a parallel code path; bracket-guard every index access so we
-      // never crash with RangeError on a stale assistantIdx.
-      if (userMessageId != null &&
-          assistantIdx - 1 >= 0 &&
-          assistantIdx - 1 < _messages.length) {
-        final m = _messages[assistantIdx - 1];
+      if (userMessageId != null && turn.replyIdx > 0) {
+        final m = turn.thread[turn.replyIdx - 1];
         if (m.role == 'user' && m.id == null) {
-          setState(() => m.id = userMessageId);
+          _claimRow(turn, turn.replyIdx - 1, userMessageId);
         }
       }
       if (data['tier'] is String) {
@@ -1066,21 +1413,22 @@ class _CoachScreenState extends State<CoachScreen> {
         setState(() => _dailyLimit = (limits['daily_limit'] as num).toInt());
       }
     } else if (event == 'token') {
-      final text = (data['text'] as String?) ?? '';
-      if (assistantIdx >= 0 && assistantIdx < _messages.length) {
-        // No setState — the bubble subscribes via ValueListenableBuilder.
-        _messages[assistantIdx].content.value += text;
+      // No setState — the bubble subscribes via ValueListenableBuilder.
+      turn.thread[turn.replyIdx].content.value +=
+          (data['text'] as String?) ?? '';
+      if (_viewingArchiveAt == null && identical(_messages, turn.thread)) {
+        _scrollToBottom();
       }
-      _scrollToBottom();
     } else if (event == 'done') {
+      turn.done = true;
       final id = data['assistant_message_id'] as String?;
-      if (id != null &&
-          assistantIdx >= 0 &&
-          assistantIdx < _messages.length) {
-        setState(() => _messages[assistantIdx].id = id);
-      }
+      if (id != null) _claimRow(turn, turn.replyIdx, id);
     } else if (event == 'error') {
-      showTopBanner(context, AppLocalizations.of(context).coachStreamFailed);
+      // The server gives the message back when nothing was streamed, and only
+      // this event says so.
+      if (turn.thread[turn.replyIdx].content.value.isEmpty) {
+        setState(() => _usedToday = math.max(0, _usedToday - 1));
+      }
     }
   }
 
@@ -1117,6 +1465,7 @@ class _CoachScreenState extends State<CoachScreen> {
       if (!mounted) return;
       setState(() {
         _messages = [];
+        _cut = null;
         _threadFailed = false;
         _viewingArchiveAt = null;
       });
@@ -1142,7 +1491,7 @@ class _CoachScreenState extends State<CoachScreen> {
       if (!mounted) return;
       setState(() {
         _viewingArchiveAt = t;
-        _messages = rows
+        _archiveMessages = rows
             .map((r) => _Msg(
                 id: r.id,
                 role: r.role,
@@ -1161,6 +1510,11 @@ class _CoachScreenState extends State<CoachScreen> {
 
   Future<void> _backToActive() async {
     setState(() => _viewingArchiveAt = null);
+    // A reload replaces the list a reply is being written into.
+    if (_busy) {
+      await _scrollToBottom(force: true);
+      return;
+    }
     await _reloadAll();
   }
 
@@ -1201,7 +1555,7 @@ class _CoachScreenState extends State<CoachScreen> {
       _archives = _archives.where((x) => x != t).toList();
       if (wasViewing) _viewingArchiveAt = null;
     });
-    if (wasViewing) _reloadAll();
+    if (wasViewing) _backToActive();
   }
 
   Future<void> _react(String messageId, String reaction) async {
@@ -1315,7 +1669,6 @@ class _CoachScreenState extends State<CoachScreen> {
         _planId = next;
       }
     });
-    _streamSub?.cancel();
     _reloadAll();
     _subscribeRealtime();
   }
@@ -2026,7 +2379,10 @@ class _CoachScreenState extends State<CoachScreen> {
   }
 
   Widget _buildScroll(ThemeData theme, AppLocalizations l10n, bool hasPlan) {
-    final failed = _threadFailed && _viewingArchiveAt == null;
+    final archive = _viewingArchiveAt != null;
+    final failed = _threadFailed && !archive;
+    final shown = archive ? _archiveMessages : _messages;
+    final cut = !archive && _answerCut;
     // A reload replaces the list a reply is being written into.
     void retry() {
       if (!_busy) _reloadAll();
@@ -2101,12 +2457,19 @@ class _CoachScreenState extends State<CoachScreen> {
         ListView.builder(
           controller: _scrollCtrl,
           padding: const EdgeInsets.all(16),
-          itemCount: _messages.length + (failed ? 1 : 0),
+          itemCount: shown.length + (failed ? 1 : 0) + (cut ? 1 : 0),
           itemBuilder: (context, i) {
-            if (!failed) return _buildBubble(theme, l10n, _messages[i]);
-            if (i > 0) return _buildBubble(theme, l10n, _messages[i - 1]);
+            if (failed && i == 0) {
+              return AppErrorState.inline(
+                  message: l10n.messagesThreadLoadError, onRetry: retry);
+            }
+            final at = failed ? i - 1 : i;
+            if (at < shown.length) return _buildBubble(theme, l10n, shown[at]);
             return AppErrorState.inline(
-                message: l10n.messagesThreadLoadError, onRetry: retry);
+              key: const Key('coach-answer-cut'),
+              message: l10n.coachStreamFailed,
+              onRetry: _retryAnswer,
+            );
           },
         ),
         Positioned(

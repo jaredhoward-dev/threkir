@@ -2423,7 +2423,7 @@
   "coachUnavailable": "El Entrenador IA no está disponible ahora mismo. Vuelve a intentarlo en un momento.",
   "coachStaleThread": "Esta conversación está desactualizada. Vuelve a abrir el Entrenador IA e inténtalo de nuevo.",
   "coachTransportError": "No se pudo contactar con el Entrenador IA. Comprueba tu conexión e inténtalo de nuevo.",
-  "coachStreamFailed": "La respuesta del Entrenador IA se cortó. Vuelve a enviar tu mensaje.",
+  "coachStreamFailed": "La respuesta del Entrenador IA se cortó. Tu pregunta sigue aquí.",
   "coachNewConversationFailed": "No se pudo iniciar una nueva conversación.",
   "coachOpenArchiveFailed": "No se pudo abrir el archivo.",
   "coachJumpToLatest": "Ir al último mensaje",

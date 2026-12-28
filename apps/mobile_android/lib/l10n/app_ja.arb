@@ -2423,7 +2423,7 @@
   "coachUnavailable": "コーチは現在利用できません。しばらくしてからもう一度お試しください。",
   "coachStaleThread": "この会話は最新ではありません。コーチを開き直してからもう一度お試しください。",
   "coachTransportError": "コーチに接続できませんでした。接続を確認して再試行してください。",
-  "coachStreamFailed": "コーチの返信が途中で途切れました。もう一度メッセージを送信してください。",
+  "coachStreamFailed": "コーチの返信が途中で途切れました。質問は残っています。",
   "coachNewConversationFailed": "新しい会話を開始できませんでした。",
   "coachOpenArchiveFailed": "アーカイブを開けませんでした。",
   "coachJumpToLatest": "最新のメッセージへ",

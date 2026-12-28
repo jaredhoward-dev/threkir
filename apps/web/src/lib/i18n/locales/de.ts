@@ -213,7 +213,7 @@ export const messages = {
 	"coachChat.errorGeneric": "Coach-Fehler ({status})",
 	"coachChat.errorUnavailable": "Der Coach ist gerade nicht erreichbar. Versuche es gleich noch einmal.",
 	"coachChat.errorTransport": "Coach konnte nicht erreicht werden. Prüfe deine Verbindung und versuche es erneut.",
-	"coachChat.errorStreamFailed": "Die Antwort des Coachs wurde abgebrochen. Sende deine Nachricht noch einmal.",
+	"coachChat.errorStreamFailed": "Die Antwort des Coachs wurde abgebrochen. Deine Frage ist noch da.",
 	"coachChat.errorLoadArchive": "Gespeicherte Unterhaltung konnte nicht geöffnet werden. Versuche es erneut.",
 	"coachChat.errorLoad": "Unterhaltung konnte nicht geladen werden. Versuche es erneut.",
 	"coachChat.errorSignInUnread": "Deine Anmeldung konnte nicht geprüft werden. Es kann bis zu einer Minute dauern, bis ein erneuter Versuch klappt. Wenn du die Seite neu lädst, wird sofort geprüft.",
