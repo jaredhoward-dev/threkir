@@ -639,8 +639,12 @@ export function assertServiceWriteForCaller(runUserId: string, callerId: string)
 /// Recently deleted, or the activity is held (decisions § 3224); or the same
 /// effort is already here as another run, or in Recently deleted as one. Not a
 /// failure, so callers count it as already dealt with.
+///
+/// `deleted` when it is in Recently deleted, not here. An insert that returns no
+/// row is that too: a held activity is known by its run id, which a new row
+/// from Strava never has.
 export class ActivityNotKept extends Error {
-	constructor(message = 'the activity was not kept as a run') {
+	constructor(message: string, readonly deleted: boolean) {
 		super(message);
 		this.name = 'ActivityNotKept';
 	}
@@ -677,7 +681,7 @@ async function insertUnlessHeld(
 			p_with_deleted: true,
 		});
 		if (error) throw error;
-		if (!data || data.length === 0) throw new ActivityNotKept();
+		if (!data || data.length === 0) throw new ActivityNotKept('the activity is in Recently deleted', true);
 		if (data[0].inserted) return data[0].id;
 		for (const near of data) {
 			const held: TimedEffort = {
@@ -686,12 +690,12 @@ async function insertUnlessHeld(
 				durationS: Number(near.duration_s ?? 0),
 			};
 			if (near.deleted && isDeletedRun(effort, held)) {
-				throw new ActivityNotKept('the same effort is in Recently deleted');
+				throw new ActivityNotKept('the same effort is in Recently deleted', true);
 			}
 			const same = near.source === 'strava'
 				? isOtherStravaUpload(effort, [held])
 				: isStoredCopy(effort, [held]);
-			if (same) throw new ActivityNotKept('the same effort is already here');
+			if (same) throw new ActivityNotKept('the same effort is already here', false);
 			seen.push(near.id);
 		}
 	}

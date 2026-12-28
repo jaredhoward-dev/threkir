@@ -256,6 +256,7 @@ The activity list costs one request per 50 activities; each run's GPS track cost
 - On the first throttle the sync asks Strava for nothing more. The rest of the page it already has is still inserted, as owed; the walk stops and the next sync resumes after it.
 - Every sync then asks again for owed tracks (`strava_tracks_owed`): marked runs first, then any Strava run with no track that nobody marked, which is how runs imported before this get theirs, archive imports included.
 - `complete` is true only when the window was walked, nothing was throttled, the owed list could be read, and no marked run is owed a track. A failed read of the owed list answers `resumable`, not `complete`. The response also carries `tracks_owed` and `tracks_filled`.
+- `skipped` counts the activities not added because the run is here or in Recently deleted; `skipped_deleted` says how many of them are in Recently deleted. Both clients take those out of "already present" and say on the Strava card that they were deleted and can be restored (decisions § 3495). `skipped` keeps the whole count, so an older client shows what it did before.
 - The Strava card on web and phone says how many runs are still owed a map (`countStravaTracksOwed`: the runner's own runs marked `owed`, read on opening the screen, so it is still said after a reload; after a sync, the response's `tracks_owed`), until a sync fetches them.
 - A sync stops itself after 110 seconds, because the platform kills it at 150 with no answer and no resume point.
 

@@ -178,6 +178,7 @@
 				// never be said at all.
 				stravaPartial = result.complete ? null : { resumable: result.resumable };
 				stravaTracksOwed = result.tracksOwed;
+				stravaTrashed = result.trashed;
 				stravaJustConnected = true;
 				const counts = { imported: result.imported, skipped: result.skipped };
 				showToast(
@@ -379,6 +380,7 @@
 	// Runs a throttled sync imported without their maps. Read from the runs
 	// themselves, so it is still said after a reload, until a sync fetches them.
 	let stravaTracksOwed = $state(0);
+	let stravaTrashed = $state(0);
 	// When a link the runner did not end stopped, until they connect again or
 	// close the notice (decisions § 3397).
 	let stravaEnd = $state<StravaEnd | null>(null);
@@ -393,6 +395,7 @@
 			await refreshIntegrations();
 			stravaPartial = result.complete ? null : { resumable: result.resumable };
 			stravaTracksOwed = result.tracksOwed;
+			stravaTrashed = result.trashed;
 			const counts = { imported: result.imported, skipped: result.skipped };
 			showToast(
 				!result.complete
@@ -615,6 +618,7 @@
 									{m('settingsIntegrations.stravaTracksOwed', { count: stravaTracksOwed })}
 								</p>
 							{/if}
+							<RunsInTrashNote count={stravaTrashed} />
 						{/if}
 					</div>
 					<div class="btn-group">
