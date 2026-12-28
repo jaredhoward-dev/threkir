@@ -71,3 +71,17 @@ Deno.test('the Stripe key is derived from the resolved donation id', () => {
     'a resumed attempt must reuse the donation id it already opened',
   );
 });
+
+Deno.test('a retry never puts back the name of a donor erased meanwhile', () => {
+  // Erasure clears display_name and message in the same update that nulls
+  // donor_user_id, so a later write of either has to name the donor it is for.
+  const updates = SRC.split(".from('donations')").slice(1)
+    .filter((block) => /^\s*\.update\(/.test(block));
+  assert(updates.length > 0, 'the donation updates are gone — have they moved?');
+  const naming = updates.filter((block) => /display_name|message/.test(block.slice(0, block.indexOf('})'))));
+  assert(naming.length === 1, 'exactly one update may write the donor\'s name');
+  assert(
+    /\? refresh\.eq\('donor_user_id', donorUserId\)\s*: refresh\.is\('donor_user_id', null\)/.test(naming[0]),
+    'the name may only be written while the row still names the same donor',
+  );
+});
