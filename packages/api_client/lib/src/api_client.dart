@@ -192,6 +192,15 @@ class GymWorkoutNotSavedException extends StateError {
   GymWorkoutNotSavedException() : super('gym workout not saved');
 }
 
+/// What [ApiClient.saveGymWorkoutEdit] answers. `copy` is the workout as it now
+/// stands, null when it is gone. `landed` is which of the saves asked about are
+/// stored, null when the database does not note them (decisions § 3533).
+typedef GymWorkoutSaveAnswer = ({
+  GymWorkoutSaveStatus status,
+  GymWorkoutCopy? copy,
+  Set<String>? landed,
+});
+
 /// [ApiClient.createGymWorkout] saved nothing: the workout is in Recently
 /// deleted.
 class GymWorkoutInTrashException implements Exception {
@@ -11603,16 +11612,21 @@ class ApiClient {
   ///
   /// [seen] is that version, as read; null only asks for the one stored. [patch]
   /// holds the columns to change and [sets] the whole new set list, null to
-  /// leave it. The answer's `copy` is the workout as it now stands, its row
-  /// carrying every `gym_workouts` column; null when it is gone.
-  Future<({GymWorkoutSaveStatus status, GymWorkoutCopy? copy})>
-      saveGymWorkoutEdit(
+  /// leave it. The answer's row carries every `gym_workouts` column.
+  ///
+  /// [saveId] names this save, and [unanswered] the earlier ones to ask about.
+  /// An older database takes neither: a read is then made without them, while a
+  /// save with an id fails as `PGRST202` with nothing stored, for the caller to
+  /// send again without one.
+  Future<GymWorkoutSaveAnswer> saveGymWorkoutEdit(
     String id, {
     required GymWorkoutCopy? seen,
     Map<String, dynamic> patch = const {},
     List<Map<String, dynamic>>? sets,
+    String? saveId,
+    List<String> unanswered = const [],
   }) async {
-    final res = await _client.rpc('save_gym_workout_edit', params: {
+    final params = {
       'p_id': id,
       'p_expected_last_modified_at': seen?.version,
       'p_expected_sets': seen == null || sets == null
@@ -11620,14 +11634,29 @@ class ApiClient {
           : [for (final s in seen.sets) _gymSetColumns(s)],
       'p_patch': patch,
       'p_sets': sets == null ? null : [for (final s in sets) _gymSetColumns(s)],
-    });
+    };
+    Future<dynamic> send(Map<String, dynamic> asked) =>
+        _client.rpc('save_gym_workout_edit', params: {...params, ...asked});
+    dynamic res;
+    try {
+      res = await send({
+        'p_save_id': ?saveId,
+        if (unanswered.isNotEmpty) 'p_sent': unanswered,
+      });
+    } on PostgrestException catch (e) {
+      if (e.code != 'PGRST202' || saveId != null || unanswered.isEmpty) rethrow;
+      res = await send(const {});
+    }
     final answer = Map<String, dynamic>.from(res as Map);
     final status = GymWorkoutSaveStatus.values.asNameMap()[answer['status']];
     if (status == null) {
       throw FormatException(
           'save_gym_workout_edit: unknown answer ${answer['status']}');
     }
-    if (status == GymWorkoutSaveStatus.gone) return (status: status, copy: null);
+    if (status == GymWorkoutSaveStatus.gone) {
+      return (status: status, copy: null, landed: null);
+    }
+    final landed = answer['landed'];
     final row = Map<String, dynamic>.from(answer['workout'] as Map);
     return (
       status: status,
@@ -11639,6 +11668,7 @@ class ApiClient {
         ],
         version: row[GymWorkoutRow.colLastModifiedAt] as String,
       ),
+      landed: landed is List ? {...landed.cast<String>()} : null,
     );
   }
 
