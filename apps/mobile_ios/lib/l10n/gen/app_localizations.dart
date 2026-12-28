@@ -32545,7 +32545,7 @@ abstract class AppLocalizations {
   /// Refunds list: people who paid for a date an edit took off the schedule
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, one{{count} registrant} other{{count} registrants}} paid for this date, which is no longer on the schedule, and got no refund. Put the date back, or contact us to refund them.'**
+  /// **'{count, plural, one{{count} registrant} other{{count} registrants}} paid for this date, which is no longer on the schedule, and got no refund. Put the date back, or refund them now.'**
   String eventRefundsDropped(int count);
 
   /// Refunds list: refunds that arrived
@@ -32571,6 +32571,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Refunding…'**
   String get eventRefundsRetrying;
+
+  /// Banner after Refund now sent refunds. The date may be cancelled or off the schedule, so it says nothing about cancelling
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} registrant is} other{{count} registrants are}} being refunded in full.'**
+  String eventRefundsStarted(int count);
+
+  /// Banner after Refund now when some refunds could not be started
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} refund} other{{count} refunds}} couldn\'t be started. Use Refund now to try again.'**
+  String eventRefundsIncomplete(int count);
+
+  /// Banner after Refund now when another organiser has put the date back
+  ///
+  /// In en, this message translates to:
+  /// **'This date is back on, so nothing was refunded.'**
+  String get eventRefundsDateBackOn;
+
+  /// Error after Refund now when payments are unavailable
+  ///
+  /// In en, this message translates to:
+  /// **'Payments aren\'t available right now, so nothing was refunded.'**
+  String get eventRefundsUnavailable;
+
+  /// Error after Refund now when the viewer may not refund
+  ///
+  /// In en, this message translates to:
+  /// **'Only an organiser of this club can refund a date.'**
+  String get eventRefundsNotOrganiser;
+
+  /// Generic Refund now failure
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t send the refunds. Please try again.'**
+  String get eventRefundsFailed;
 
   /// In place of the refunds list when it could not be read; Retry follows
   ///

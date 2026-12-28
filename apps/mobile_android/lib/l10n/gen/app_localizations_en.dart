@@ -21026,7 +21026,7 @@ class AppLocalizationsEn extends AppLocalizations {
       other: '$count registrants',
       one: '$count registrant',
     );
-    return '$_temp0 paid for this date, which is no longer on the schedule, and got no refund. Put the date back, or contact us to refund them.';
+    return '$_temp0 paid for this date, which is no longer on the schedule, and got no refund. Put the date back, or refund them now.';
   }
 
   @override
@@ -21048,6 +21048,44 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get eventRefundsRetrying => 'Refunding…';
+
+  @override
+  String eventRefundsStarted(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count registrants are',
+      one: '$count registrant is',
+    );
+    return '$_temp0 being refunded in full.';
+  }
+
+  @override
+  String eventRefundsIncomplete(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count refunds',
+      one: '$count refund',
+    );
+    return '$_temp0 couldn\'t be started. Use Refund now to try again.';
+  }
+
+  @override
+  String get eventRefundsDateBackOn =>
+      'This date is back on, so nothing was refunded.';
+
+  @override
+  String get eventRefundsUnavailable =>
+      'Payments aren\'t available right now, so nothing was refunded.';
+
+  @override
+  String get eventRefundsNotOrganiser =>
+      'Only an organiser of this club can refund a date.';
+
+  @override
+  String get eventRefundsFailed =>
+      'Couldn\'t send the refunds. Please try again.';
 
   @override
   String get eventRefundsLoadFailed =>

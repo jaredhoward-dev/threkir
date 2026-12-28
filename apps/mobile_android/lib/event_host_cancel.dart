@@ -102,6 +102,10 @@ String eventCancelErrorCode(Object? details) {
 /// client calls off an occurrence that still holds money.
 const paidOccurrenceRefusal = 'paid_occurrence_requires_refund';
 
+/// The code `events-cancel`'s `refund` scope answers with (409) when the date is
+/// on again, having refunded nothing.
+const dateStillOnRefusal = 'date_still_on';
+
 /// The `event_orders` statuses the organiser's Refunds list reads, as web's
 /// `fetchOccurrenceRefunds`: `canceled` and `failed` never held money.
 const refundOrderStatuses = [

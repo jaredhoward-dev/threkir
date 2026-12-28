@@ -90,7 +90,7 @@ class EventRefundsSection extends StatelessWidget {
               child: Text(line,
                   style: theme.textTheme.bodyMedium?.copyWith(color: ink)),
             ),
-          if (s.owed > 0 && row.cancelled)
+          if (s.dropped > 0 || (s.owed > 0 && row.cancelled))
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: FilledButton(

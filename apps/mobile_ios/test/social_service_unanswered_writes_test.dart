@@ -89,7 +89,8 @@ void main() {
             .having((e) => e.mayHaveLanded, 'mayHaveLanded', isTrue)));
   });
 
-  test("Refund now sends web's request, and nothing before it", () async {
+  test('Refund now asks for refunds only, and sends nothing before it',
+      () async {
     fake.answers['events-cancel'] = (
       200,
       {
@@ -109,8 +110,33 @@ void main() {
     expect(jsonDecode(fake.sent.single), {
       'event_id': 'e1',
       'instance_start': '2027-01-02T08:00:00.000Z',
+      'scope': 'refund',
+    });
+  });
+
+  for (final (status, code) in [(400, 'invalid_scope'), (409, 'date_still_on')]) {
+    test('a Refund now refused with $code is never sent as a cancel', () async {
+      fake.answers['events-cancel'] = (status, {'error': code});
+      await expectLater(
+          social.retryOccurrenceRefunds('e1', at),
+          throwsA(isA<EventCancelRefused>()
+              .having((e) => e.code, 'code', code)
+              .having((e) => e.mayHaveLanded, 'mayHaveLanded', isFalse)));
+      expect(fake.asked, ['events-cancel']);
+    });
+  }
+
+  test('a paid cancel still calls the date off, with its reason', () async {
+    fake.answers['event_exceptions'] =
+        (400, {'code': 'P0001', 'message': paidOccurrenceRefusal});
+    fake.answers['events-cancel'] = (400, {'error': 'x'});
+    await expectLater(social.cancelEventOccurrence('e1', at, reason: ' ill '),
+        throwsA(isA<EventCancelRefused>()));
+    expect(jsonDecode(fake.sent.last), {
+      'event_id': 'e1',
+      'instance_start': '2027-01-02T08:00:00.000Z',
       'scope': 'occurrence',
-      'reason': null,
+      'reason': 'ill',
     });
   });
 
