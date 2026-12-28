@@ -550,8 +550,9 @@ void main() {
     testWidgets('scrolling reaches the last row, its actions and what follows',
         (tester) async {
       final calls = await pumpField(tester, field(300));
+      // The page, not the search field, which scrolls its own text.
       await tester.scrollUntilVisible(find.text('After the results'), 500,
-          maxScrolls: 200);
+          maxScrolls: 200, scrollable: find.byType(Scrollable).first);
       await tester.pumpAndSettle();
       expect(find.text('Runner 300'), findsOneWidget);
       await tester.tap(find.byTooltip('Result actions for Runner 300'));

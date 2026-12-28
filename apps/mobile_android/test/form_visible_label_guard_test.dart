@@ -91,7 +91,7 @@ const _judged = <String, (int, String)>{
   'screens/routine_public_library_screen.dart::(unnamed)': (1, _search),
   'widgets/exercise_catalogue_picker.dart::_search': (1, _search),
   'screens/club_detail_screen.dart::_postCtrl': (1, _composer),
-  'screens/club_detail_screen.dart::_replyCtrls.putIfAbsent': (1, _composer),
+  'screens/club_detail_screen.dart::_replyCtrl': (1, _composer),
   'widgets/chat_composer.dart::controller': (1, _composer),
   'widgets/run_social_section.dart::controller': (1, _composer),
   'screens/route_detail_screen.dart::_controller': (
