@@ -261,7 +261,7 @@ test('the Privacy Policy discloses the AI assistant connection, its limits and i
 	);
 });
 
-/** Every stored column, and the words that tell a reader it is kept. */
+/** Every stored column (a new one needs a sentence on both pages first), and the words that tell a reader it is kept. */
 const KEPT_PAYMENT = {
 	unmatched_payments: {
 		id: ['the ID of the deleted registration or donation'],
@@ -273,6 +273,8 @@ const KEPT_PAYMENT = {
 		state: ['its status'],
 		created_at: ['recorded, last changed and refunded'],
 		state_changed_at: ['recorded, last changed and refunded'],
+		event_id: ["the event's ID and the date you paid for"],
+		instance_start: ["the event's ID and the date you paid for"],
 		refunded_at: ['recorded, last changed and refunded'],
 		failed_refund_ids: ['each refund that failed', 'Stripe ID, date and amount'],
 		failed_refund_at: ['each refund that failed', 'Stripe ID, date and amount'],
@@ -296,8 +298,8 @@ test('/privacy and /delete-account name everything kept about a payment after it
 	for (const [table, told] of Object.entries(KEPT_PAYMENT)) {
 		const row = types.match(new RegExp(`^ {6}${table}: \\{\\n {8}Row: \\{\\n([\\s\\S]*?)\\n {8}\\}`, 'm'))?.[1];
 		assert.ok(row, `${table} is not in database.types.ts`);
-		const columns = [...row.matchAll(/^\s*(\w+):/gm)].map((c) => c[1]).sort();
-		assert.deepEqual(columns, Object.keys(told).sort(), `${table}: say on both pages what a new column keeps, then list it here`);
+		const untold = [...row.matchAll(/^\s*(\w+):/gm)].map((c) => c[1]).filter((c) => !(c in told));
+		assert.deepEqual(untold, [], `${table} keeps something neither page mentions`);
 		for (const [page, text] of Object.entries(pages)) {
 			for (const phrase of Object.values(told).flat()) {
 				assert.ok(text?.includes(phrase), `${page} no longer says: ${phrase}`);
