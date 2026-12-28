@@ -66,6 +66,8 @@ create function pg_temp.send(p_change jsonb) returns text language sql volatile 
   select mcp_save_plan_change((mcp_draft_race_change(p_change, '7e350000-0000-4000-8000-000000000001') ->> 'draft_id')::uuid, true) ->> 'outcome';
 $$;
 select pg_temp.remember();
+-- The plan above told the athlete it was assigned; what follows counts the rest.
+delete from notifications where user_id = '7e350000-0000-4000-8000-0000000000a1';
 
 -- ── 1. A goal time is sent, and changes nothing yet ──
 select pg_temp.connector();

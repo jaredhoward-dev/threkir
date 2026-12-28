@@ -38,6 +38,64 @@ revoke all on private.deleted_strava_runs from public, anon, authenticated, serv
 comment on table private.deleted_strava_runs is
   'The Strava activity a deleted run was imported from, kept beside its run_deletions row until that activity is deleted on Strava too (decisions § 3532).';
 
+-- From 20280627120000_park_course_claims.sql, with the table above.
+create or replace function private.run_references()
+returns table (ord integer, rel text, col text, parent text, treatment text, person text, exported boolean)
+language sql
+immutable
+set search_path = ''
+as $$
+  values
+    (1,  'run_photos', 'run_id', null, 'keep', 'owner_id', true),
+    (2,  'run_gear', 'run_id', null, 'keep', null, true),
+    (3,  'run_matched_tracks', 'run_id', null, 'keep', null, false),
+    (4,  'run_track_extents', 'run_id', null, 'keep', null, false),
+    -- After the extents, whose insert writes a hash row of its own.
+    (5,  'private.run_track_scored_hash', 'run_id', null, 'keep', null, false),
+    (6,  'run_route_coverage', 'run_id', null, 'keep', null, false),
+    (7,  'run_motion', 'run_id', null, 'keep', null, true),
+    (8,  'private.run_signal_quality', 'run_id', null, 'keep', null, false),
+    (9,  'private.run_attestations', 'run_id', null, 'keep', null, false),
+    (10, 'private.withheld_run_hr', 'run_id', null, 'keep', null, false),
+    (11, 'segment_efforts', 'run_id', null, 'keep', null, true),
+    (12, 'global_segment_efforts', 'run_id', null, 'keep', null, true),
+    (13, 'private.segment_effort_state_log', 'effort_id', 'global_segment_efforts', 'keep', null, false),
+    (14, 'park_course_attempts', 'run_id', null, 'keep', null, true),
+    (25, 'park_course_claims', 'run_id', null, 'keep', null, true),
+    (15, 'personal_record_improvements', 'run_id', null, 'keep', null, true),
+    (16, 'run_kudos', 'run_id', null, 'keep', 'user_id', true),
+    (17, 'run_reactions', 'run_id', null, 'keep', 'user_id', true),
+    (18, 'run_comments', 'run_id', null, 'keep', 'author_id', true),
+    (19, 'run_comment_likes', 'comment_id', 'run_comments', 'keep', 'user_id', true),
+    (20, 'run_shares', 'run_id', null, 'keep', 'recipient_id', false),
+    -- Good for 48 hours and only while the run is live, which a trashed one is not.
+    (52, 'private.run_safety_links', 'run_id', null, 'drop', null, false),
+    (22, 'private.plan_workout_link_refusals', 'run_id', null, 'keep', null, false),
+    (23, 'fundraisers', 'run_id', null, 'keep', null, true),
+    -- The runner's own only. A follower's copy of "finished a run" goes, and
+    -- nothing sends it again.
+    (24, 'notifications', 'run_id', null, 'keep', 'user_id', true),
+    (50, 'notifications', 'comment_id', 'run_comments', 'drop', null, false),
+    (51, 'live_run_pings', 'run_id', null, 'drop', null, false),
+    (60, 'donations', 'fundraiser_id', 'fundraisers', 'block', null, false),
+    (61, 'payment_refunds', 'donation_id', 'donations', 'block', null, false),
+    (70, 'plan_workouts', 'completed_run_id', null, 'recalculate', null, false),
+    (71, 'event_results', 'run_id', null, 'recalculate', null, false),
+    (72, 'personal_records', 'run_id', null, 'recalculate', null, false),
+    (80, 'run_deletions', 'run_id', null, 'recalculate', null, false),
+    (90, 'notifications', 'activity_id', null, 'stay', null, false),
+    (91, 'achievements', 'source_id', null, 'stay', null, false),
+    (92, 'reports', 'target_id', null, 'stay', null, false),
+    (93, 'private.share_link_daily', 'entity_id', null, 'stay', null, false),
+    (94, 'private.held_strava_activities', 'run_id', null, 'stay', null, false),
+    (95, 'private.run_track_same_samples', 'run_id', null, 'stay', null, false),
+    (96, 'private.health_backlog_drain', 'last_run_id', null, 'stay', null, false),
+    (97, 'private.run_file_erasures', 'run_id', null, 'stay', null, false),
+    (98, 'private.mcp_logged_runs', 'run_id', null, 'stay', null, false),
+    -- Goes with its run_deletions row.
+    (99, 'private.deleted_strava_runs', 'run_id', null, 'stay', null, false);
+$$;
+
 -- From 20280629140100_run_gone_on_strava_stays_gone.sql, with the second insert.
 create or replace function private.record_run_deletions()
 returns trigger
