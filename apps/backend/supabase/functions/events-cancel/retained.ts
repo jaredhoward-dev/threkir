@@ -57,7 +57,7 @@ export async function refundRetainedPayment(
   });
 
   const settled = await handSettlement(service, payment.id);
-  if (settled === 'returned') return result('already_refunded');
+  if (settled === 'returned') return { ...result('already_refunded'), byHand: true };
   if (settled === 'failed') return result('failed', 'settlement_read_failed');
 
   if (payment.state !== 'refund_due') {

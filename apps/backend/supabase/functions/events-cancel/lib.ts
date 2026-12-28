@@ -277,6 +277,9 @@ export interface OrderRefundResult {
   /// The payment of a buyer who has erased their account: counted for the host,
   /// never named (decisions § 3477).
   retained?: true;
+  /// An `already_refunded` payment whose money a person returned outside Stripe,
+  /// so nothing is on its way (decisions § 3491).
+  byHand?: true;
 }
 
 export interface OccurrenceRefundSummary {
@@ -284,6 +287,10 @@ export interface OccurrenceRefundSummary {
   outcome: 'complete' | 'incomplete';
   initiated: number;
   already_refunded: number;
+  /// Paid back another way before this call. Not part of `already_refunded`: a
+  /// phone that does not know the field says nothing about them, which is true,
+  /// where counting them there said they are being refunded now.
+  returned_by_hand: number;
   released: number;
   failed: number;
   failed_order_ids: string[];
@@ -302,12 +309,13 @@ export function summarizeOccurrenceRefunds(
     outcome: 'complete',
     initiated: 0,
     already_refunded: 0,
+    returned_by_hand: 0,
     released: 0,
     failed: 0,
     failed_order_ids: [],
   };
   for (const r of results) {
-    summary[r.outcome] += 1;
+    summary[r.byHand && r.outcome === 'already_refunded' ? 'returned_by_hand' : r.outcome] += 1;
     if (r.outcome === 'failed' && !r.retained) summary.failed_order_ids.push(r.orderId);
     if (r.code === 'date_still_on') summary.date_back_on = true;
   }

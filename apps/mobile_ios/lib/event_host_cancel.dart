@@ -17,8 +17,15 @@ class OccurrenceRefundSummary {
   final bool complete;
   final int initiated;
   final int alreadyRefunded;
+
+  /// Money a person returned outside Stripe before the press, so none is on
+  /// its way (decisions § 3491).
+  final int returnedByHand;
   final int released;
   final int failed;
+
+  /// Shorter than [failed] when a buyer has erased their account: counted, not
+  /// named.
   final List<String> failedOrderIds;
 
   /// The date was put back part-way: the failed ones were left alone and are
@@ -29,6 +36,7 @@ class OccurrenceRefundSummary {
     required this.complete,
     required this.initiated,
     required this.alreadyRefunded,
+    this.returnedByHand = 0,
     required this.released,
     required this.failed,
     required this.failedOrderIds,
@@ -49,14 +57,18 @@ OccurrenceRefundSummary? parseOccurrenceRefundSummary(Object? raw) {
     if (v is! int || v < 0) return null;
     counts[k] = v;
   }
+  // Absent from a function deployed before the field.
+  final byHand = raw['returned_by_hand'] ?? 0;
+  if (byHand is! int || byHand < 0) return null;
   final ids = raw['failed_order_ids'];
   if (ids is! List || ids.any((id) => id is! String)) return null;
-  if (ids.length != counts['failed']) return null;
+  if (ids.length > counts['failed']!) return null;
   if ((outcome == 'complete') != (counts['failed'] == 0)) return null;
   return OccurrenceRefundSummary(
     complete: outcome == 'complete',
     initiated: counts['initiated']!,
     alreadyRefunded: counts['already_refunded']!,
+    returnedByHand: byHand,
     released: counts['released']!,
     failed: counts['failed']!,
     failedOrderIds: ids.cast<String>(),

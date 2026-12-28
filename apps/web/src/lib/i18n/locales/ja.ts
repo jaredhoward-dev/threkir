@@ -7291,6 +7291,7 @@ export const messages = {
 	"clubEvent.occurrenceRefundsRetry": "今すぐ返金",
 	"clubEvent.occurrenceRefundsRetrying": "返金中…",
 	"clubEvent.refundNowStarted": "{n, plural, other {#名}}の登録者に全額を返金しています。",
+	"clubEvent.refundsReturnedByHand": "{n, plural, other {#名}}の登録者には、すでに別の方法で返金済みです。",
 	"clubEvent.refundNowIncomplete": "{n, plural, other {#件}}の返金を開始できませんでした。未返金の分はこのページの一覧で確認できます。",
 	"clubEvent.refundNowNotConfigured": "現在お支払いを処理できないため、返金は開始されていません。後でもう一度お試しください。",
 	"clubEvent.refundNowNotOrganiser": "日程の返金ができるのは、このクラブの主催者だけです。",

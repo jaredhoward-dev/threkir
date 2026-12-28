@@ -21365,6 +21365,17 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String eventRefundsReturnedByHand(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count personnes inscrites avaient déjà été remboursées',
+      one: '$count personne inscrite avait déjà été remboursée',
+    );
+    return '$_temp0 par un autre moyen.';
+  }
+
+  @override
   String eventRefundsIncomplete(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

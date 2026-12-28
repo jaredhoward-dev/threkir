@@ -2391,7 +2391,10 @@
 		try {
 			const refunds = await refundEventDate(event.id, instanceStart);
 			const copy = refundNowCopy(refunds);
-			if (copy) showToast(m(copy.key, { n: copy.n }), copy.ok ? 'success' : 'error');
+			if (copy) {
+				const said = m(copy.key, { n: copy.n });
+				showToast(withReturnedByHand(said, copy.byHand), copy.ok ? 'success' : 'error');
+			}
 		} catch (e: unknown) {
 			const code = refusalCode(e);
 			const key = refundNowRefusalKey(code);
@@ -2402,6 +2405,16 @@
 		} finally {
 			retryingRefundsFor = null;
 		}
+	}
+
+	/// Someone paid back by hand is not being refunded now, so they get their own
+	/// sentence after the one about those who are (decisions § 3491).
+	function withReturnedByHand(first: string, n: number): string {
+		if (n === 0) return first;
+		return m('common.sentencePair', {
+			first: withoutFinalStop(first),
+			second: m('clubEvent.refundsReturnedByHand', { n })
+		});
 	}
 
 	/// A failed refund is an error toast, never folded into the success one.
@@ -2429,9 +2442,11 @@
 					: scope === 'event'
 						? 'clubEvent.eventRefundsStarted'
 						: 'clubEvent.occurrenceRefundsStarted';
-			showToast(m(key, { n: refunded }), 'success');
+			showToast(withReturnedByHand(m(key, { n: refunded }), refunds.returned_by_hand), 'success');
 		} else if (scope === 'series') {
-			showToast(m('clubEvent.seriesCancelledToast'), 'success');
+			showToast(withReturnedByHand(m('clubEvent.seriesCancelledToast'), refunds.returned_by_hand), 'success');
+		} else if (refunds.returned_by_hand > 0) {
+			showToast(m('clubEvent.refundsReturnedByHand', { n: refunds.returned_by_hand }), 'success');
 		}
 	}
 

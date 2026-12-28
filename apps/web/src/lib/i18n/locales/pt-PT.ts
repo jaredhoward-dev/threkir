@@ -7295,6 +7295,7 @@ export const messages = {
 	"clubEvent.occurrenceRefundsRetry": "Reembolsar agora",
 	"clubEvent.occurrenceRefundsRetrying": "A reembolsar…",
 	"clubEvent.refundNowStarted": "{n, plural, one {# pessoa inscrita está a ser reembolsada} other {# pessoas inscritas estão a ser reembolsadas}} na totalidade.",
+	"clubEvent.refundsReturnedByHand": "{n, plural, one {# pessoa inscrita já tinha sido reembolsada} other {# pessoas inscritas já tinham sido reembolsadas}} por outra via.",
 	"clubEvent.refundNowIncomplete": "Não foi possível iniciar {n, plural, one {# reembolso} other {# reembolsos}}. A lista nesta página mostra o que ainda falta devolver.",
 	"clubEvent.refundNowNotConfigured": "Os pagamentos não estão disponíveis neste momento, por isso nenhum reembolso foi iniciado. Tente novamente mais tarde.",
 	"clubEvent.refundNowNotOrganiser": "Só um organizador deste clube pode reembolsar uma data.",

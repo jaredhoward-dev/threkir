@@ -287,6 +287,50 @@ test.describe('host cancels a paid occurrence (M8)', () => {
 		await expect(panel.getByTestId('occurrence-refunds-retry')).toHaveCount(0);
 	});
 
+	test('Refund now says apart who had been paid back by hand', async ({ page }) => {
+		const title = `e2e-hostcancel-byhand ${Date.now()}`;
+		const startsAt = weeksOut(1);
+		const id = await pricedClass(title, startsAt);
+		await insertOrder(id, startsAt, USER_B.id, 'paid', false);
+		await cancelAsService(id, startsAt);
+		let initiated = 1;
+		await page.route('**/functions/v1/events-cancel', (route) =>
+			route.request().method() === 'POST'
+				? route.fulfill({
+						status: 200,
+						contentType: 'application/json',
+						headers: { 'access-control-allow-origin': '*' },
+						body: JSON.stringify({
+							ok: true,
+							action: 'date_refunded',
+							refunds: {
+								outcome: 'complete',
+								initiated,
+								already_refunded: 0,
+								returned_by_hand: 2,
+								released: 0,
+								failed: 0,
+								failed_order_ids: []
+							}
+						})
+					})
+				: route.fallback()
+		);
+
+		await page.goto(`/clubs/${RICHMOND_SLUG}/events/${id}`);
+		const retry = page.getByTestId('occurrence-refunds-retry');
+		await retry.click();
+		await expect(
+			page.getByText('1 registrant is being refunded in full. 2 registrants were already paid back another way.')
+		).toBeVisible({ timeout: 10_000 });
+
+		initiated = 0;
+		await retry.click();
+		await expect(page.getByText('2 registrants were already paid back another way.', { exact: true })).toBeVisible({
+			timeout: 10_000
+		});
+	});
+
 	test('a date still on shows the refund it owes, with no button that would call the date off', async ({ page }) => {
 		const title = `e2e-livedate-owed ${Date.now()}`;
 		const startsAt = weeksOut(1);

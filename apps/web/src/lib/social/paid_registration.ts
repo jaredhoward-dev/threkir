@@ -123,8 +123,11 @@ export interface OccurrenceRefundSummary {
 	outcome: 'complete' | 'incomplete';
 	initiated: number;
 	already_refunded: number;
+	/** Money a person returned outside Stripe before the press, so none is on its way. */
+	returned_by_hand: number;
 	released: number;
 	failed: number;
+	/** Shorter than `failed` when a buyer has erased their account: counted, not named. */
 	failed_order_ids: string[];
 	/** The date was put back part-way: the `failed` ones were left alone and are not owed. */
 	date_back_on?: true;
@@ -142,14 +145,18 @@ export function parseOccurrenceRefundSummary(raw: unknown): OccurrenceRefundSumm
 		const v = r[k];
 		if (typeof v !== 'number' || !Number.isInteger(v) || v < 0) return null;
 	}
+	// Absent from a function deployed before the field.
+	const byHand = r.returned_by_hand ?? 0;
+	if (typeof byHand !== 'number' || !Number.isInteger(byHand) || byHand < 0) return null;
 	const ids = r.failed_order_ids;
 	if (!Array.isArray(ids) || !ids.every((id) => typeof id === 'string')) return null;
-	if (ids.length !== r.failed) return null;
+	if (ids.length > (r.failed as number)) return null;
 	if ((r.outcome === 'complete') !== (r.failed === 0)) return null;
 	return {
 		outcome: r.outcome,
 		initiated: r.initiated as number,
 		already_refunded: r.already_refunded as number,
+		returned_by_hand: byHand,
 		released: r.released as number,
 		failed: r.failed as number,
 		failed_order_ids: ids as string[],
@@ -222,18 +229,27 @@ export function canRefundNow(row: OccurrenceRefunds): boolean {
 }
 
 /// What Refund now says when the server answered. Null when there was nothing to
-/// refund. None of these speak of cancelling: the date was off already.
+/// refund. None of these speak of cancelling: the date was off already. `byHand`
+/// is how many to add in a second sentence, once a first one speaks of refunds
+/// that are under way (decisions § 3491).
 export function refundNowCopy(refunds: OccurrenceRefundSummary): {
-	key: 'clubEvent.refundNowStarted' | 'clubEvent.refundNowIncomplete' | 'clubEvent.refundNowStopped';
+	key:
+		| 'clubEvent.refundNowStarted'
+		| 'clubEvent.refundsReturnedByHand'
+		| 'clubEvent.refundNowIncomplete'
+		| 'clubEvent.refundNowStopped';
 	n: number;
 	ok: boolean;
+	byHand: number;
 } | null {
 	if (refunds.outcome === 'incomplete') {
 		const key = refunds.date_back_on ? 'clubEvent.refundNowStopped' : 'clubEvent.refundNowIncomplete';
-		return { key, n: refunds.failed, ok: false };
+		return { key, n: refunds.failed, ok: false, byHand: 0 };
 	}
 	const n = refunds.initiated + refunds.already_refunded;
-	return n > 0 ? { key: 'clubEvent.refundNowStarted', n, ok: true } : null;
+	const byHand = refunds.returned_by_hand;
+	if (n > 0) return { key: 'clubEvent.refundNowStarted', n, ok: true, byHand };
+	return byHand > 0 ? { key: 'clubEvent.refundsReturnedByHand', n: byHand, ok: true, byHand: 0 } : null;
 }
 
 /// How many people the question before Refund now names, or null when it asks

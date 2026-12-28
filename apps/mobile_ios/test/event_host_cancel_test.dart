@@ -7,11 +7,13 @@ Map<String, Object?> _summary({
   Object? initiated = 2,
   Object? failed = 0,
   Object? ids = const <String>[],
+  Object? byHand = 0,
 }) =>
     {
       'outcome': outcome,
       'initiated': initiated,
       'already_refunded': 1,
+      'returned_by_hand': byHand,
       'released': 0,
       'failed': failed,
       'failed_order_ids': ids,
@@ -41,6 +43,23 @@ void main() {
         isTrue);
   });
 
+  test('money returned by hand is counted apart from refunds under way', () {
+    final s = parseOccurrenceRefundSummary(_summary(byHand: 2))!;
+    expect([s.refunded, s.returnedByHand], [3, 2]);
+    final older = _summary()..remove('returned_by_hand');
+    expect(parseOccurrenceRefundSummary(older)!.returnedByHand, 0);
+  });
+
+  test('a failure with no name is an erased buyer, and is still a failure', () {
+    final s = parseOccurrenceRefundSummary(
+        _summary(outcome: 'incomplete', failed: 2, ids: ['o1']))!;
+    expect([s.complete, s.failed, s.failedOrderIds], [
+      false,
+      2,
+      ['o1']
+    ]);
+  });
+
   test('a body that does not add up is refused, not read as success', () {
     for (final bad in <Object?>[
       null,
@@ -52,6 +71,10 @@ void main() {
       _summary(outcome: 'incomplete', failed: 0),
       _summary(outcome: 'complete', failed: 1, ids: ['o1']),
       _summary(ids: [1]),
+      _summary(ids: ['o1']),
+      _summary(outcome: 'incomplete', failed: 1, ids: ['o1', 'o2']),
+      _summary(byHand: -1),
+      _summary(byHand: '1'),
     ]) {
       expect(parseOccurrenceRefundSummary(bad), isNull, reason: '$bad');
     }
