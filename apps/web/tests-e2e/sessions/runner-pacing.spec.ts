@@ -149,4 +149,52 @@ test.describe('/sessions/[id] — follow-along pacing', () => {
 		]);
 		expect(workout!.metadata.session_adherence).toBe('partial');
 	});
+
+	test('Start and Done keep the focus, and one held key does not press both', async ({ page }) => {
+		const admin = getAdminClient();
+		const title = `e2e-pacing-focus ${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+		const { data: planRow, error } = await admin
+			.from('session_plans')
+			.insert({ author_id: USER_A.id, wait_between_steps: true, title, discipline: 'Mobility' })
+			.select('id')
+			.single();
+		if (error) throw error;
+		const planId = planRow!.id as string;
+		createdPlanIds.push(planId);
+		const { error: itemsError } = await admin.from('session_plan_items').insert(
+			['Pigeon', 'Child pose'].map((movement_name, position) => ({
+				plan_id: planId,
+				position,
+				movement_name,
+				kind: 'hold',
+				duration_s: 30,
+				per_side: false
+			}))
+		);
+		if (itemsError) throw itemsError;
+
+		await page.goto(`/sessions/${planId}`);
+		await expect(page.getByRole('heading', { name: title })).toBeVisible({ timeout: 10_000 });
+		await page.getByTestId('session-start').click();
+		const runner = page.getByTestId('session-runner');
+		const name = runner.getByTestId('session-step-name');
+		const start = runner.getByTestId('session-start-step');
+		const done = runner.getByTestId('session-done');
+
+		// Held past the 700 ms in which a Done after a step begins is ignored.
+		await expect(start).toBeVisible();
+		await start.focus();
+		await page.keyboard.down('Enter');
+		for (let i = 0; i < 20; i++) {
+			await page.waitForTimeout(50);
+			await page.keyboard.down('Enter');
+		}
+		await page.keyboard.up('Enter');
+		await expect(name).toHaveText('Pigeon');
+		await expect(done).toBeFocused();
+
+		await page.keyboard.press('Enter');
+		await expect(name).toHaveText('Child pose');
+		await expect(start).toBeFocused();
+	});
 });
