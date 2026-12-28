@@ -18,7 +18,8 @@ export interface CoachAssistDraftInput {
 
 export interface CoachAssistTransport {
 	fetch: (url: string, init: RequestInit) => Promise<Response>;
-	accessToken: () => Promise<string | undefined>;
+	/** Null when signed out; throws when the sign-in could not be read. */
+	accessToken: () => Promise<string | null | undefined>;
 	/** A fresh token after a 401, or undefined when the refresh fails. */
 	refreshedToken: () => Promise<string | undefined>;
 }

@@ -56,6 +56,9 @@ export function errorCopyKey(e: unknown): MessageKey {
 		// supabase-js's wrapper for a fetch that rejected before an Edge
 		// Function answered: the same failure as the bare TypeError above.
 		name === 'FunctionsFetchError' ||
+		// supabase-auth's, for a sign-in it could not refresh. Status 0 is no
+		// answer at all; a 5xx carries its own.
+		(name === 'AuthRetryableFetchError' && httpStatus === 0) ||
 		(typeof navigator !== 'undefined' && navigator.onLine === false)
 	) {
 		return 'errorCopy.offline';

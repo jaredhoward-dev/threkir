@@ -4,7 +4,7 @@
 	import { audienceSharingEnabled, createManualRun, fetchRoutesWithError } from '#lib/core/data.ts';
 	import { loadSettings, effective } from '#lib/settings/settings.ts';
 	import { audienceOf, privacyDefaultToAudience } from '#lib/social/run_visibility.ts';
-	import { supabase } from '#lib/core/supabase.ts';
+	import { sessionUserId } from '#lib/core/session.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import { getUnit } from '#lib/format/units.svelte.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
@@ -98,10 +98,9 @@
 			unit = getUnit();
 		});
 		try {
-			// getUser() (awaited) is reliable on first paint; the reactive
+			// The session is reliable on first paint; the reactive
 			// auth store may not be hydrated yet when onMount fires.
-			const { data: authData } = await supabase.auth.getUser();
-			const userId = authData.user?.id;
+			const userId = await sessionUserId();
 			if (userId) {
 				const [settings, sharingOn] = await Promise.all([
 					loadSettings(userId),

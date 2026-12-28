@@ -208,6 +208,9 @@ test('an app-raised sentence or a fetch failure never reaches the copy as text',
 			name: 'FunctionsFetchError',
 		});
 		assert.equal(errorCopyKey(relay), 'errorCopy.offline');
+		const refresh = (status: number) => ({ name: 'AuthRetryableFetchError', message: 'Failed to fetch', status });
+		assert.equal(errorCopyKey(refresh(0)), 'errorCopy.offline');
+		assert.equal(errorCopyKey(refresh(503)), 'errorCopy.generic');
 		// A bug in our own code is not a network failure.
 		assert.equal(
 			errorCopy(new TypeError("Cannot read properties of undefined (reading 'id')"), t, 'ctx', fallback),

@@ -7,6 +7,7 @@
 	import { componentLifetime } from '#lib/core/component_lifetime.ts';
 	import { renderCoachMarkdown } from '#lib/coach/markdown.ts';
 	import type { RealtimeChannel } from '@supabase/supabase-js';
+	import { currentSession, sessionAccessToken } from '#lib/core/session.ts';
 	import { supabase } from '#lib/core/supabase.ts';
 	import { AI_DISCLOSURE_ERROR } from '#lib/core/ai_disclosure.ts';
 	import { payloadSha256Hex } from '#lib/util/payload_hash.ts';
@@ -362,9 +363,22 @@
 	}
 
 	const lifetime = componentLifetime();
-	onMount(async () => {
-		const { data: { session } } = await supabase.auth.getSession();
-		if (!session) return;
+	/// The sign-in could not be refreshed, so nothing of the chat was read and a
+	/// blank one would say there is no conversation (decisions § 3486).
+	let openFailed = $state(false);
+
+	/// False when there is nobody to open a chat for, or no telling who.
+	async function readChat(): Promise<boolean> {
+		let session: Awaited<ReturnType<typeof currentSession>>;
+		try {
+			session = await currentSession();
+		} catch (e) {
+			console.error('[coach] session read failed', thrownMessage(e));
+			openFailed = true;
+			return false;
+		}
+		openFailed = false;
+		if (!session) return false;
 		cachedUserId = session.user.id;
 		void loadShareCoaches();
 		await loadThread(session.user.id);
@@ -387,12 +401,24 @@
 		}
 
 		await loadContextSummary(session.user.id);
+		return true;
+	}
+
+	onMount(async () => {
+		if (!(await readChat())) return;
 		// Closed while loading: onDestroy has already run, so a channel opened
 		// now would outlive the chat.
 		if (lifetime.aborted) return;
 		subscribeToThread();
 		await scrollToBottom({ force: true });
 	});
+
+	async function reopenChat() {
+		// The reply being streamed is written into the list a read would replace.
+		if (busy || !(await readChat()) || lifetime.aborted) return;
+		subscribeToThread();
+		await scrollToBottom({ force: true });
+	}
 
 	$effect(() => {
 		const _ = runsLimit;
@@ -625,8 +651,7 @@
 				});
 			}
 
-			let session = (await supabase.auth.getSession()).data.session;
-			let token = session?.access_token;
+			let token = await sessionAccessToken();
 			if (!token) {
 				error = t('coachChat.errorSignInFirst');
 				return;
@@ -1319,6 +1344,14 @@
 			{/if}
 		</div>
 
+		{#if openFailed}
+			<p class="error" role="alert" data-testid="coach-open-failed">
+				{t('coachChat.errorLoad')}
+				<button type="button" class="btn btn-outline btn-sm" onclick={handsFocus(reopenChat, '#main-content textarea')}>
+					{t('coachChat.planEditRetry')}
+				</button>
+			</p>
+		{/if}
 		{#if error}
 			<p class="error">{error}</p>
 		{/if}

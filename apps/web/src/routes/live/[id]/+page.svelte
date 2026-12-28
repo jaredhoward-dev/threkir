@@ -30,6 +30,7 @@
 	import { RouteLine } from '#lib/routes/route_follow.ts';
 	import type { RouteWaypoint } from '#lib/routes/route_geometry.ts';
 	import { NO_COURSE_PLACE, coursePlaceAfter, nextCutoffEta } from '#lib/runs/live_cutoff_eta.ts';
+	import { readSession } from '#lib/core/session.ts';
 	import { supabase } from '#lib/core/supabase.ts';
 	import { dbError } from '#lib/core/supabase_error.ts';
 	import { TABLES } from '#lib/core/schema.ts';
@@ -518,7 +519,7 @@
 			// Forward the viewer's Supabase JWT so the Go authorizer
 			// accepts the request on private runs (public runs work
 			// either way). /audit/livehub May 2026 C1.
-			const sess = (await supabase.auth.getSession()).data.session;
+			const sess = (await readSession()).session;
 			const snap = await fetchLiveSnapshot(data.id, sess?.access_token ?? null);
 			return snap != null;
 		}
@@ -701,7 +702,7 @@
 			// live URL doesn't unmask the runner to anyone with the
 			// link. Two follow-edge probes — both small index lookups
 			// — gate the reveal.
-			const viewerId = (await supabase.auth.getSession()).data.session?.user
+			const viewerId = (await readSession()).session?.user
 				?.id ?? null;
 			let viewerFollowsRunner = false;
 			let runnerFollowsViewer = false;
@@ -936,7 +937,7 @@
 		}).data.subscription;
 		(async () => {
 			currentAccessToken =
-				(await supabase.auth.getSession()).data.session?.access_token ?? null;
+				(await readSession()).session?.access_token ?? null;
 			if (!(await ensureRunIsVisible())) return;
 			const run = visibleRun;
 			if (!run) return;

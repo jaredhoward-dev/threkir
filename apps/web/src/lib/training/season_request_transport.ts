@@ -17,6 +17,7 @@ export const SEASON_REQUEST_PATH = '/api/coach/season-request';
 
 export interface SeasonRequestDeps {
 	fetch: (url: string, init: RequestInit) => Promise<Response>;
+	/// Null when signed out; throws when the sign-in could not be read.
 	currentToken: () => Promise<string | null | undefined>;
 	refreshToken: () => Promise<string | null | undefined>;
 }
@@ -90,7 +91,7 @@ export async function sendSeasonRequest(
 	try {
 		token = await deps.currentToken();
 	} catch (_) {
-		token = null;
+		throw new PlanRequestError('unavailable');
 	}
 	if (!token) throw new PlanRequestError('not_authenticated');
 

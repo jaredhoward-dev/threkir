@@ -27,6 +27,7 @@
 
 import { PUBLIC_EXPORT_HUB_URL } from '$app/env/public';
 import { edgeFunctionErrorCode } from '../core/edge_function_error';
+import { sessionAccessToken } from '../core/session';
 import { supabase } from '../core/supabase';
 import {
 	type CloudExportFormat,
@@ -81,8 +82,7 @@ function retryAfterSeconds(headers: Headers): number | null {
 }
 
 async function hubSession(): Promise<string> {
-	const { data } = await supabase.auth.getSession();
-	const token = data.session?.access_token;
+	const token = await sessionAccessToken();
 	if (!token) throw new CloudExportError('unauthorized');
 	return token;
 }
