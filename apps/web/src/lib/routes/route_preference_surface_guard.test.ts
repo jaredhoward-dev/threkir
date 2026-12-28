@@ -130,7 +130,7 @@ test('the not-applied note is a permanently mounted live region', () => {
 	// the instance, because the scan spares a region mounted with a
 	// surrounding panel and this one is.
 	const src = read(PAGE);
-	const note = src.match(/<p class="pref-not-applied"[\s\S]*?<\/p>/)?.[0] ?? '';
+	const note = src.match(/<p class="pref-not-applied"[^>]*data-testid="route-pref-not-applied"[\s\S]*?<\/p>/)?.[0] ?? '';
 	assert.ok(note.length > 0, 'the not-applied note was not found');
 	assert.match(note, /aria-live="polite"/, 'the note announces');
 	assert.doesNotMatch(

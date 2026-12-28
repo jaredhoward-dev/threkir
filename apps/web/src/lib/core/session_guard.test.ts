@@ -142,7 +142,7 @@ test('a page that depends on who is here says the sign-in could not be checked',
 
 test('a fundraiser with no row is "not found" only once the sign-in was read', () => {
 	const src = read('routes/fundraisers/[id]/+page.svelte');
-	assert.match(src, /if \(fundraiser\) await refreshTotalsFeed\(\);(?:\s*\/\/[^\n]*)*\s*else await currentSession\(\);\s*\} catch/);
+	assert.match(src, /if \(fundraiser\) await refreshTotalsFeed\(\);\s*else await currentSession\(\);\s*\} catch/);
 	assert.match(src, /signInUnread \? m\('coachChat\.errorSignInUnread'\) : m\('fundraiser\.loadFailed'\)/);
 });
 

@@ -180,7 +180,7 @@ test('the layout gives the shell-less branch no landmark of its own', () => {
 	// branch in a <main>, the per-page landmarks below become NESTED (invalid,
 	// and two main landmarks to a screen reader) and this file should be
 	// rewritten rather than kept passing.
-	const branch = /\{#if isShellless\(page\.url\.pathname\)\}([\s\S]*?)\{:else if/.exec(layout);
+	const branch = /\{(?:#|:else )if isShellless\(page\.url\.pathname\)\}([\s\S]*?)\{:else if/.exec(layout);
 	assert.ok(branch, 'could not find the shell-less branch in +layout.svelte');
 	assert.ok(
 		!stripHtmlComments(branch[1]).includes('<main'),
@@ -210,7 +210,7 @@ test('a landmark in one branch of an if-chain appears in all of them', () => {
 	const offenders: string[] = [];
 	for (const p of PAGES) {
 		for (const branches of topLevelIfChains(markup(p))) {
-			const withMain = branches.filter((b) => b.includes('<main')).length;
+			const withMain = branches.filter((b) => b.includes('<main') || b.includes('<SignInUnread')).length;
 			if (withMain > 0 && withMain < branches.length) {
 				offenders.push(
 					`${p.slice(routesDir.length + 1)} (${withMain}/${branches.length} branches)`,
@@ -224,6 +224,12 @@ test('a landmark in one branch of an if-chain appears in all of them', () => {
 		'these pages render a <main> in some branches of a top-level {#if} chain but ' +
 			'not others, so the landmark is missing in a reachable state',
 	);
+});
+
+test('the page that stands in for one with an unread sign-in owns the landmark', () => {
+	// The branch check above takes `<SignInUnread>` for a <main>.
+	const src = markup(resolve(webRoot, 'src', 'lib', 'components', 'SignInUnread.svelte'));
+	assert.equal((src.match(/<main\b[^>]*id="main-content"/g) ?? []).length, 1);
 });
 
 test('every <main> on a shell-less page is the skip-link target', () => {
@@ -252,7 +258,7 @@ test('the shell-less branch renders a skip link to that target', () => {
 	// and this branch was the one the 2026-05-30 audit missed. The link has to
 	// live in the LAYOUT rather than on each page — 24 copies is 24 chances to
 	// omit one, which is exactly how the landmark defect happened.
-	const branch = /\{#if isShellless\(page\.url\.pathname\)\}([\s\S]*?)\{:else if/.exec(layout);
+	const branch = /\{(?:#|:else )if isShellless\(page\.url\.pathname\)\}([\s\S]*?)\{:else if/.exec(layout);
 	assert.ok(branch, 'could not find the shell-less branch in +layout.svelte');
 	const src = stripHtmlComments(branch[1]);
 	assert.match(

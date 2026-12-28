@@ -13,7 +13,7 @@ const uncommented = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, '');
 
 const styles = readdirSync(SRC, { recursive: true, encoding: 'utf-8' })
 	.filter((f) => f.endsWith('.svelte'))
-	.map((f) => /<style[^>]*>([\s\S]*)<\/style>/.exec(readFileSync(join(SRC, f), 'utf-8'))?.[1])
+	.map((f) => /<style[^>]*>([\s\S]*)<\/style(?=[\s/>])[^>]*>/.exec(readFileSync(join(SRC, f), 'utf-8'))?.[1])
 	.filter((css) => css !== undefined)
 	.map(uncommented);
 
