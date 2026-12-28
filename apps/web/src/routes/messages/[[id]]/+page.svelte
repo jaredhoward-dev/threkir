@@ -31,7 +31,7 @@
 		parseDmThreadRouteId
 	} from '#lib/social/dm_thread.ts';
 	import { dmMarkReadThrough, seenReceipt } from '#lib/social/dm_read_receipt.ts';
-	import { canEditDm } from '#lib/social/dm_edit.ts';
+	import { canEditDm, DM_BODY_MAX } from '#lib/social/dm_edit.ts';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 	import ReportDialog from '#lib/components/ReportDialog.svelte';
 	import {
@@ -643,7 +643,7 @@
 	}
 
 	async function send() {
-		if (refuseTooLong([draft, 4000])) return;
+		if (refuseTooLong([draft, DM_BODY_MAX])) return;
 		const id = activeId;
 		const partnerId = activePartnerId;
 		const photo = photoDraft?.thread === id ? photoDraft : null;
@@ -709,7 +709,7 @@
 	}
 
 	async function saveEdit() {
-		if (refuseTooLong([editDraft, 4000])) return;
+		if (refuseTooLong([editDraft, DM_BODY_MAX])) return;
 		const targetId = editingId;
 		const id = activeId;
 		if (!targetId || !id || editBusy || !editDraft.trim()) return;
@@ -892,7 +892,7 @@
 								onkeydown={onEditKeydown}
 								aria-label={tr('messages.editLabel')}
 								rows="2"
-								{@attach charLimit(4000, () => editDraft)}
+								{@attach charLimit(DM_BODY_MAX, () => editDraft)}
 								data-testid="dm-edit-input"
 							></textarea>
 							{#if editError}<p class="edit-error" role="alert" data-testid="dm-edit-error">{editError}</p>{/if}
@@ -1097,7 +1097,7 @@
 				onkeydown={onKeydown}
 				placeholder={tr('messages.composerPlaceholder')}
 				rows="1"
-				{@attach charLimit(4000, () => draft)}
+				{@attach charLimit(DM_BODY_MAX, () => draft)}
 			></textarea>
 			<button
 				class="btn btn-primary"

@@ -34,6 +34,10 @@
 	import { trackDirty } from '#lib/core/form_dirty.ts';
 	import UnsavedChangesGuard from './UnsavedChangesGuard.svelte';
 
+	const ROUTINE_TITLE_MAX = 120;
+	const ROUTINE_NOTES_MAX = 1000;
+	const EXERCISE_NAME_MAX = 120;
+
 	interface Props {
 		/// The saved routine to edit; absent, the form creates one. Only its author
 		/// may save it, so the caller checks that before mounting the form.
@@ -193,7 +197,7 @@
 	}
 
 	async function save() {
-		if (refuseTooLong([title, 120], [notes, 1000], ...exercises.map((x): [string, number] => [x.name, 120]))) return;
+		if (refuseTooLong([title, ROUTINE_TITLE_MAX], [notes, ROUTINE_NOTES_MAX], ...exercises.map((x): [string, number] => [x.name, EXERCISE_NAME_MAX]))) return;
 		if (saving) return;
 		if (title.trim() === '') {
 			error = t('gym.routine.editor.needTitle');
@@ -278,7 +282,7 @@
 					class="text-input"
 					type="text"
 					bind:value={title}
-					{@attach charLimit(120, () => title)}
+					{@attach charLimit(ROUTINE_TITLE_MAX, () => title)}
 					placeholder={t('gym.routine.editor.titlePlaceholder')}
 					data-testid="routine-title"
 					aria-describedby="{uid}-title-hint"
@@ -299,7 +303,7 @@
 							class="text-input"
 							type="text"
 							list="routine-exercise-names"
-							{@attach charLimit(120, () => exercises[ei]?.name)}
+							{@attach charLimit(EXERCISE_NAME_MAX, () => exercises[ei]?.name)}
 							bind:value={exercises[ei].name}
 							placeholder={t('gym.editor.exercisePlaceholder')}
 							data-testid="routine-exercise-name"
@@ -649,7 +653,7 @@
 			<textarea
 				class="text-input"
 				rows="2"
-				{@attach charLimit(1000, () => notes)}
+				{@attach charLimit(ROUTINE_NOTES_MAX, () => notes)}
 				bind:value={notes}
 				data-testid="routine-notes"
 			></textarea>

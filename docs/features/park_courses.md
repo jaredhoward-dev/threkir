@@ -1867,7 +1867,7 @@ because a course is something you go and do, not a stretch you happen to run.
   centre), and any place with a course within 1,000 km is offered below the
   matches as a "Courses near …" row (`course_place_search.ts`). A place is
   never applied by typing: tapping its row clears the search, sets the
-  "Near: …" chip (focus moves to it; removing it undoes it) and orders the
+  "Near …" chip (focus moves to it; removing it undoes it) and orders the
   parks from it. With no name match the view says "No parks or courses are
   called “…”" above the place rows, or "No parks, courses or places called
   “…”" when there are none; a failed lookup says so and leaves the name
@@ -4052,7 +4052,8 @@ largest radius (`NEAR_YOU_PLACE_REACH_M`, derived from `NEAR_YOU_RADII_KM`;
 the Courses view's rule, § 2591, with this list's own reach); a failed lookup
 says so with Retry. The picked place lives in the page's state only, and the
 latest of Use my location, a pick and Clear wins: a late fix sets nothing, and
-a failed locate clears the place it was replacing. Still owed by S4: the "Part of"
+a failed locate says why above the list and keeps the place in use, as the
+phone does (decisions § 3514). Still owed by S4: the "Part of"
 line on the share-course page (SSR by the share-entity Lambda, which reads no
 ticks) and a Playwright spec for the Explore pin tick.
 `park-collections-pages.spec.ts` drives the list, the checklist, the line and

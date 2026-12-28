@@ -49,6 +49,8 @@
 	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import SkeletonBlock from '#lib/components/SkeletonBlock.svelte';
 
+	const WEAR_NOTE_MAX = 500;
+
 	type GearPatch = Pick<
 		Gear,
 		'name' | 'brand' | 'model' | 'purchased_at' | 'target_distance_m' | 'notes'
@@ -150,7 +152,7 @@
 		const gearId = editingId;
 		const note = wearNote.trim();
 		const area = wearArea;
-		if (!gearId || !note || addingWear || refuseTooLong([note, 500])) return;
+		if (!gearId || !note || addingWear || refuseTooLong([note, WEAR_NOTE_MAX])) return;
 		const turn = formTurn;
 		const name = pairName(gearId);
 		wearAddsOut = [...wearAddsOut, gearId];
@@ -1045,7 +1047,7 @@
 							{t('settingsGear.wearLogAddNote')}
 							<input
 								type="text"
-								{@attach charLimit(500, () => wearNote)}
+								{@attach charLimit(WEAR_NOTE_MAX, () => wearNote)}
 								bind:value={wearNote}
 								placeholder={t('settingsGear.wearLogNotePlaceholder')}
 							/>

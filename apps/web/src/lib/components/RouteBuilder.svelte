@@ -57,7 +57,7 @@
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import { watchMapResize } from '#lib/routes/map_resize.ts';
 	import { EXPLORE_MAP_VIEW_KEY, loadMapView, quietFix } from '#lib/routes/map_view_memory.ts';
-	import { locatePermission } from '#lib/explore/map_browse.ts';
+	import { locatePermission, locateReader } from '#lib/explore/map_browse.ts';
 	import { lockNorthUp } from '#lib/geo/map_north_up.ts';
 	import { fetchElevations, sampleCoordinates, calculateElevationGain } from '#lib/routes/elevation.ts';
 	import { hasAcceptedConsent } from '#lib/settings/consent.svelte.ts';
@@ -2487,46 +2487,19 @@
 		document.addEventListener('keydown', keyHandler);
 	});
 
-	function goToMyLocation() {
-		// `navigator.geolocation` is gated to secure contexts in
-		// modern browsers (localhost counts as secure). On `http://`
-		// over a LAN it'll be undefined — surface that explicitly.
-		if (!navigator.geolocation) {
-			showToast(t('routeBuilder.geolocationNeedsHttps'), 'error');
+	let locating = $state(false);
+
+	async function goToMyLocation() {
+		locating = true;
+		const found = await locateReader(navigator);
+		locating = false;
+		if (destroyed) return;
+		if (!found.at) {
+			showToast(t(found.note), 'error');
 			return;
 		}
-		// The previous handler had an empty error callback, so a
-		// denied permission, position-unavailable, or timeout left
-		// the user staring at a non-responsive button. Surface each
-		// failure mode as a toast so the user knows the click landed.
-		navigator.geolocation.getCurrentPosition(
-			(pos) => {
-				recentreMap([pos.coords.longitude, pos.coords.latitude], 17);
-				watchReader();
-			},
-			(err) => {
-				// Compare against the numeric `code` literals from the
-				// GeolocationPositionError spec — not `err.PERMISSION_DENIED`
-				// etc., because those constants aren't reliably present on
-				// the error instance in every implementation (they live on
-				// the prototype interface).
-				const msg =
-					err.code === 1
-						? t('routeBuilder.locationPermissionDenied')
-						: err.code === 2
-							? t('routeBuilder.locationUnavailable')
-							: err.code === 3
-								? t('routeBuilder.locationTimedOut')
-								: t('routeBuilder.locationFailed');
-				showToast(msg, 'error');
-			},
-			// Accept a cached fix up to 60s old (maximumAge) so a repeat click
-			// returns instantly instead of forcing a fresh network fix, and give
-			// a cold desktop/Brave fix a realistic 15s. The old `{ timeout: 5000 }`
-			// with the default maximumAge:0 forced a fresh IP/Wi-Fi lookup every
-			// click and routinely timed out before it could resolve.
-			{ enableHighAccuracy: false, timeout: 15000, maximumAge: 60000 },
-		);
+		recentreMap([found.at.lng, found.at.lat], 17);
+		watchReader();
 	}
 
 	function addMapSourcesAndLayers() {
@@ -2770,7 +2743,7 @@
 	{/if}
 
 	{#if mapConsented}
-		<MapControlStack idPrefix="route-builder" onzoom={(d, press) => map && zoomStep(map, d, press)} onlocate={goToMyLocation} />
+		<MapControlStack idPrefix="route-builder" onzoom={(d, press) => map && zoomStep(map, d, press)} onlocate={goToMyLocation} {locating} />
 	{/if}
 
 	{#if !mapConsented}

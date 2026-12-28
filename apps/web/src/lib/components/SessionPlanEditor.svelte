@@ -33,6 +33,8 @@
 	import UnsavedChangesGuard from './UnsavedChangesGuard.svelte';
 	import { SESSION_CHECKIN_LABEL_MAX } from '#lib/social/session_checkin.ts';
 
+	const SESSION_TITLE_MAX = 120;
+
 	interface Props {
 		existing?: SessionPlanWithItems | null;
 		/// When set on a create (no `existing`), the new plan is club-owned — it
@@ -405,7 +407,7 @@
 	}
 
 	async function save() {
-		if (refuseTooLong([title, 120], [askCheckin ? checkinLabel : null, SESSION_CHECKIN_LABEL_MAX])) return;
+		if (refuseTooLong([title, SESSION_TITLE_MAX], [askCheckin ? checkinLabel : null, SESSION_CHECKIN_LABEL_MAX])) return;
 		if (saving) return;
 		const trimmedTitle = title.trim();
 		if (!trimmedTitle) {
@@ -508,7 +510,7 @@
 				id="{uid}-title"
 				type="text"
 				bind:value={title}
-				{@attach charLimit(120, () => title)}
+				{@attach charLimit(SESSION_TITLE_MAX, () => title)}
 				aria-describedby="{uid}-title-hint"
 			/>
 		</label>

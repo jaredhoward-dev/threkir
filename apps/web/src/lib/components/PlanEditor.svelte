@@ -82,6 +82,8 @@
 	} from '#lib/training/plan_request_client.ts';
 	import { racePlanPreset, type RacePlanRefusal } from '#lib/training/race_plan_preset.ts';
 
+	const AI_REQUEST_MAX = 600;
+
 	// Persona-hunt Round 3 finding Woman #3. Pull the runner's gender
 	// off user_profiles so generatePlan can apply the gender-aware
 	// pace calibration when available. We don't ask in the wizard
@@ -507,7 +509,7 @@
 
 	async function fillFromDescription() {
 		const text = aiRequest.trim();
-		if (!text || aiBusy || refuseTooLong([text, 600])) return;
+		if (!text || aiBusy || refuseTooLong([text, AI_REQUEST_MAX])) return;
 		aiBusy = true;
 		aiError = null;
 		aiApplied = null;
@@ -1022,7 +1024,7 @@
 						class="ai-text"
 						bind:value={aiRequest}
 						rows="3"
-						{@attach charLimit(600, () => aiRequest)}
+						{@attach charLimit(AI_REQUEST_MAX, () => aiRequest)}
 						placeholder={t('planEditor.aiPlaceholder')}
 						aria-describedby="plan-ai-hint"
 						readonly={aiBusy}

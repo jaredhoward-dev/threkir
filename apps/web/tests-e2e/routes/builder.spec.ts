@@ -1467,8 +1467,38 @@ test.describe('/routes/new — Route Builder control surface', () => {
 
 		const toast = page.locator('.toast.toast-error');
 		await expect(toast).toBeVisible({ timeout: 5_000 });
-		await expect(toast).toContainText(/permission denied/i);
+		await expect(toast).toContainText('Location is blocked for this site');
 		await expect(page.locator('.point-row').first().locator('.point-unset')).toBeVisible();
+	});
+
+	test('a start set on the map while the position is on its way is kept', async ({ page }) => {
+		await page.addInitScript(() => {
+			const w = window as unknown as { __fixes: PositionCallback[] };
+			w.__fixes = [];
+			navigator.permissions.query = async () => ({ state: 'prompt' }) as PermissionStatus;
+			navigator.geolocation.getCurrentPosition = (ok) => void w.__fixes.push(ok);
+			navigator.geolocation.watchPosition = () => 0;
+		});
+		await page.goto('/routes/new');
+		await waitForRouteBuilder(page);
+		await page.getByRole('button', { name: /Generate a route by distance/ }).click();
+		await page.getByRole('button', { name: 'Use my location for start' }).click();
+		await expect
+			.poll(() => page.evaluate(() => (window as unknown as { __fixes: unknown[] }).__fixes.length))
+			.toBe(1);
+
+		await page.getByLabel('Start latitude').fill('40.7128');
+		await page.getByLabel('Start longitude').fill('-74.0060');
+		await page.getByRole('button', { name: 'Set start', exact: true }).click();
+		const start = page.locator('.point-set').first();
+		await expect(start).toContainText('40.7128, -74.0060');
+
+		await page.evaluate(async () => {
+			const [ok] = (window as unknown as { __fixes: PositionCallback[] }).__fixes;
+			ok({ coords: { latitude: 48.8566, longitude: 2.3522, accuracy: 10 }, timestamp: Date.now() } as GeolocationPosition);
+			await new Promise((resolve) => setTimeout(resolve, 0));
+		});
+		await expect(start).toContainText('40.7128, -74.0060');
 	});
 
 	test('opening the builder never asks for location; the locate button does', async ({ page }) => {
@@ -1507,7 +1537,7 @@ test.describe('/routes/new — Route Builder control surface', () => {
 
 		const toast = page.locator('.toast.toast-error');
 		await expect(toast).toBeVisible({ timeout: 5_000 });
-		await expect(toast).toContainText(/permission denied/i);
+		await expect(toast).toContainText('Location is blocked for this site');
 	});
 
 	test('an export keeps a non-ASCII route name in its filename', async ({

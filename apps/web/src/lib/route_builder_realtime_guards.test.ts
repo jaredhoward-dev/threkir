@@ -449,15 +449,15 @@ test('the keyboard shortcuts are the panel\'s Tips & shortcuts list, never a hin
 	}
 });
 
-test('routes/new/+page.svelte: useMyLocation pans the map + guards geolocation', () => {
+test('routes/new/+page.svelte: useMyLocation pans the map and locates through locateReader', () => {
 	const src = read('src/routes/routes/new/+page.svelte');
 	const fn = src.match(/function useMyLocation\([^)]*\)\s*\{[\s\S]*?\n\t\}/);
 	assert.ok(fn, 'useMyLocation must exist');
 	assert.match(
 		fn![0],
-		/if \(!navigator\.geolocation\)/,
-		'useMyLocation must guard a missing navigator.geolocation (insecure ' +
-			'context) instead of throwing uncaught — matches the map locate button.',
+		/locateReader\(navigator\)/,
+		'useMyLocation must locate through locateReader, which says why a ' +
+			'browser with no geolocation, a refusal or a missing position found nothing.',
 	);
 	assert.match(
 		fn![0],

@@ -37,6 +37,8 @@
 	import { trackDirty } from '#lib/core/form_dirty.ts';
 	import UnsavedChangesGuard from './UnsavedChangesGuard.svelte';
 
+	const SEASON_REQUEST_MAX = 1200;
+
 	interface RaceRow {
 		key: number;
 		name: string;
@@ -153,7 +155,7 @@
 	}
 
 	async function findRaces() {
-		if (refuseTooLong([request, 1200])) return;
+		if (refuseTooLong([request, SEASON_REQUEST_MAX])) return;
 		const text = request.trim();
 		if (!text || requestBusy) return;
 		requestBusy = true;
@@ -301,7 +303,7 @@
 				id="season-describe"
 				bind:value={request}
 				rows="3"
-				{@attach charLimit(1200, () => request)}
+				{@attach charLimit(SEASON_REQUEST_MAX, () => request)}
 				placeholder={m('seasonPlanner.describePlaceholder')}
 				aria-describedby="season-describe-hint"
 				readonly={requestBusy}

@@ -242,11 +242,8 @@ test('locateReader: a refusal already recorded never asks the browser again', as
 // § 3493), which holds only while it goes through locateReader.
 test('only the named files read the position without locateReader', () => {
 	const own = [
-		'src/lib/components/MapPointPicker.svelte',
-		'src/lib/components/RouteBuilder.svelte',
 		'src/lib/explore/map_browse.ts',
 		'src/lib/routes/map_view_memory.ts',
-		'src/routes/routes/new/+page.svelte',
 	];
 	const found = readdirSync('src', { recursive: true, encoding: 'utf8' })
 		.map((f) => `src/${f.replaceAll('\\', '/')}`)

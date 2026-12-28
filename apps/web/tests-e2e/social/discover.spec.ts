@@ -1,6 +1,7 @@
 import { expect, test } from '../fixtures/test';
 
 import { getAdminClient } from '../fixtures/local-supabase';
+import { readsSettled } from '../fixtures/reads';
 import { deleteEvent, insertEvent } from '../fixtures/simulate';
 import { USER_A } from '../fixtures/users';
 
@@ -300,5 +301,55 @@ test.describe('/social — discovery failure', () => {
 		failing = false;
 		await page.getByTestId('discover-retry').click();
 		await expect(page.getByTestId('discover-error')).toBeHidden({ timeout: 10_000 });
+	});
+
+	test('a search answered late never replaces the search typed after it', async ({ page, mockRoute }) => {
+		// The page's own first read is held and answered with an event; the read
+		// for the typed words answers at once with none.
+		let release!: () => void;
+		const held = new Promise<void>((resolve) => (release = resolve));
+		let reads = 0;
+		await mockRoute(page, '**/rest/v1/rpc/search_public_events*', async (route) => {
+			reads += 1;
+			if (reads > 1) {
+				await route.fulfill({ json: [] });
+				return;
+			}
+			await held;
+			await route.fulfill({
+				json: [
+					{
+						id: '00000000-0000-4000-8000-0000000e2e02',
+						club_id: RICHMOND_CLUB_ID,
+						club_name: 'Richmond Run Club',
+						club_slug: 'richmond-run-club',
+						title: 'Stale Answer Class',
+						category: 'class',
+						discipline: null,
+						starts_at: '2099-06-01T12:00:00Z',
+						timezone: 'UTC',
+						duration_min: 60,
+						recurrence_freq: null,
+						recurrence_byday: null,
+						capacity: null,
+						price_cents: null,
+						currency: null,
+						distance_m: null,
+						host_run: false,
+						park_course: null,
+					},
+				],
+			});
+		});
+		const firstRead = page.waitForRequest('**/rest/v1/rpc/search_public_events*');
+		await page.goto('/social?tab=events');
+		await firstRead;
+		await page.getByTestId('discover-search').fill('no event has this name');
+		await expect(page.getByTestId('discover-empty')).toBeVisible({ timeout: 10_000 });
+
+		release();
+		await readsSettled(page.getByTestId('discover'));
+		await expect(page.getByTestId('discover-empty')).toBeVisible();
+		await expect(page.getByText('Stale Answer Class')).toHaveCount(0);
 	});
 });

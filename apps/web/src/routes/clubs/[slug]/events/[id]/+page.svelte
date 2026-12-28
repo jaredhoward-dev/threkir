@@ -214,6 +214,8 @@
 		EventOrder
 	} from '#lib/types.ts';
 
+	const CANCEL_REASON_MAX = 300;
+
 	let slug = $derived(page.params.slug as string);
 	let eventId = $derived(page.params.id as string);
 	// Fold this in-app (CSR) event page onto the public, crawlable
@@ -2573,7 +2575,7 @@
 	}
 
 	async function confirmCancelInstance() {
-		if (refuseTooLong([cancelReason, 300])) return;
+		if (refuseTooLong([cancelReason, CANCEL_REASON_MAX])) return;
 		if (!event || !activeInstance || busy) return;
 		busy = true;
 		try {
@@ -2703,7 +2705,7 @@
 	}
 
 	async function confirmCancelSeries() {
-		if (refuseTooLong([seriesCancelReason, 300])) return;
+		if (refuseTooLong([seriesCancelReason, CANCEL_REASON_MAX])) return;
 		if (!event || busy) return;
 		busy = true;
 		try {
@@ -4373,7 +4375,7 @@
 			<textarea
 				bind:value={cancelReason}
 				rows="2"
-				{@attach charLimit(300, () => cancelReason)}
+				{@attach charLimit(CANCEL_REASON_MAX, () => cancelReason)}
 				placeholder={m('clubEvent.cancelReasonPlaceholder')}
 			></textarea>
 		</label>
@@ -4418,7 +4420,7 @@
 			<textarea
 				bind:value={seriesCancelReason}
 				rows="2"
-				{@attach charLimit(300, () => seriesCancelReason)}
+				{@attach charLimit(CANCEL_REASON_MAX, () => seriesCancelReason)}
 				placeholder={m('clubEvent.cancelReasonPlaceholder')}
 			></textarea>
 		</label>

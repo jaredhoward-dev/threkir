@@ -176,7 +176,7 @@ test.describe('park collections: Parks near a place (web)', () => {
 		await expect(near.getByTestId('collections-near-place-results')).toBeFocused();
 	});
 
-	test('Use my location failing after a pick drops the picked place, so the alert stands alone', async ({ page, mockRoute }) => {
+	test('Use my location failing after a pick says so and keeps the picked place and its parks', async ({ page, mockRoute }) => {
 		await heldGeolocation(page);
 		await answerPlaces(page, mockRoute, () => [ALASKA_TOWN]);
 		await page.goto('/collections');
@@ -186,8 +186,12 @@ test.describe('park collections: Parks near a place (web)', () => {
 		await near.getByTestId('collections-near-locate').click();
 		await answerFix(page, 'fail');
 		await expect(near.getByTestId('collections-near-locate-failed')).toBeVisible();
+		await expect(near.getByTestId('collections-near-from')).toContainText('From Zzyzxville, Alaska');
+		await expect(near.getByTestId('collections-near-park').filter({ hasText: parkName })).toBeVisible();
+
+		await near.getByTestId('collections-near-clear').click();
+		await expect(near.getByTestId('collections-near-locate-failed')).toHaveCount(0);
 		await expect(near.getByTestId('collections-near-from')).toHaveCount(0);
-		await expect(near.getByTestId('collections-near-park')).toHaveCount(0);
 	});
 
 	test('a fix that lands after a later pick changes nothing: the pick wins', async ({ page, mockRoute }) => {

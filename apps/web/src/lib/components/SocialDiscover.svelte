@@ -34,9 +34,9 @@
 	let center = $state<{ lng: number; lat: number } | null>(null);
 	let radiusM = $state<number | undefined>(undefined);
 	let nearLabel = $state('');
-	// Where the reader is reads "Near me" by itself; a place reads "Near: Oslo".
+	// Where the reader is reads "Near me" by itself; a place reads "Near Oslo".
 	let nearIsMe = $state(false);
-	const nearChipLabel = $derived(nearIsMe ? nearLabel : m('common.labelValue', { label: m('discover.nearLabel'), value: nearLabel }));
+	const nearChipLabel = $derived(nearIsMe ? nearLabel : m('nearYou.nearPlace', { place: nearLabel }));
 	let geoError = $state('');
 	// The place lookup itself failed, so the message offers another go.
 	let nearLookupFailed = $state(false);
@@ -119,7 +119,15 @@
 		return out;
 	});
 
+	// Only the latest search's answer is shown: an earlier one can answer last.
+	let runSeq = 0;
+	// Searches still out, the dropped ones included, so a test can tell when a
+	// late answer has been handled rather than sleeping on it.
+	let runsOut = $state(0);
+
 	async function run() {
+		const seq = ++runSeq;
+		runsOut++;
 		loading = true;
 		error = false;
 		const f: PublicEventFilters = {};
@@ -134,11 +142,13 @@
 			if (radiusM != null) f.radiusM = radiusM;
 		}
 		try {
-			results = await searchPublicEvents(f);
+			const rows = await searchPublicEvents(f);
+			if (seq === runSeq) results = rows;
 		} catch {
-			error = true;
+			if (seq === runSeq) error = true;
 		} finally {
-			loading = false;
+			if (seq === runSeq) loading = false;
+			runsOut--;
 		}
 	}
 
@@ -399,7 +409,7 @@
 	</section>
 {/snippet}
 
-<div class="discover">
+<div class="discover" data-testid="discover" data-reads-out={runsOut}>
 	<!-- Search and the category chips on the bar; place, cadence, day, time
 	     and price in the Filters sheet (conventions.md § Web lists). -->
 	<div class="discover-filter-bar">

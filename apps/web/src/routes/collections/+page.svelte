@@ -143,9 +143,8 @@
 	// from: a fix that answers after a later pick or clear sets nothing.
 	let nearSeq = 0;
 
-	// A failed locate was the runner's latest choice, so the place it was
-	// meant to replace goes too; the alert stands alone, never beside a From
-	// line it contradicts.
+	// A failed locate says why and leaves the place in use, as on the phone
+	// (decisions § 3514).
 	async function locate() {
 		if (locating) return;
 		const seq = ++nearSeq;
@@ -154,14 +153,13 @@
 		const found = await locateReader(navigator);
 		if (seq !== nearSeq) return;
 		locating = false;
-		placeName = null;
-		fromSaved = false;
 		if (!found.at) {
-			place = null;
 			locateNote = found.note;
 			return;
 		}
 		place = found.at;
+		placeName = null;
+		fromSaved = false;
 		saveState = 'idle';
 		void loadParks();
 	}
@@ -459,7 +457,8 @@
 		{/if}
 		{#if locateNote}
 			<p class="state-msg" role="alert" data-testid="collections-near-locate-failed">{m(locateNote)}</p>
-		{:else if place}
+		{/if}
+		{#if place}
 			{#if parksState === 'loading'}
 				<p class="state-msg">{m('parks.loading')}</p>
 			{:else if parksState === 'failed'}

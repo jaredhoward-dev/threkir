@@ -713,7 +713,8 @@ binding ceiling. Four fields were in that state when the class was swept
   (`widgets/char_limit_counter.dart`) and never `maxLength`, which counts
   grapheme clusters. Both keep an over-long paste, show the count and refuse the
   save: a web form does it through the field's validity, and any other save, on
-  either client, calls `refuseTooLong` first. Script compares with `withinChars`
+  either client, calls `refuseTooLong` first, with the constant its field
+  passes to `charLimit`, never the number again. Script compares with `withinChars`
   and trims text the app fills in itself with `clampChars`, never `.length`.
   `char_limit_guard.test.ts` and `char_limit_guard_test.dart` fail on the old
   forms.

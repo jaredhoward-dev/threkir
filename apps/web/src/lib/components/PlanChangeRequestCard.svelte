@@ -27,6 +27,8 @@
 	import { parseISO, todayISO } from '#lib/training/training.ts';
 	import { workoutKindLabel } from '#lib/training/workout_labels.ts';
 
+	const PLAN_CHANGE_NOTE_MAX = 500;
+
 	interface Props {
 		request: PlanChangeRequest;
 		lines: PlanChangeLines;
@@ -106,7 +108,7 @@
 	}
 
 	async function approve(): Promise<void> {
-		if (refuseTooLong([note, 500])) return;
+		if (refuseTooLong([note, PLAN_CHANGE_NOTE_MAX])) return;
 		if (busy) return;
 		const partial = excluded.size > 0;
 		const workoutIds = partial ? lines.workouts.map((l) => l.workoutId).filter((id) => !excluded.has(id)) : null;
@@ -118,7 +120,7 @@
 	}
 
 	async function decline(): Promise<void> {
-		if (refuseTooLong([note, 500])) return;
+		if (refuseTooLong([note, PLAN_CHANGE_NOTE_MAX])) return;
 		if (busy) return;
 		await run(
 			() => decidePlanChange(request.id, false, todayISO(), null, null, note.trim() || null),
@@ -201,7 +203,7 @@
 			<textarea
 				bind:value={note}
 				rows="2"
-				{@attach charLimit(500, () => note)}
+				{@attach charLimit(PLAN_CHANGE_NOTE_MAX, () => note)}
 				placeholder={m('planChange.notePlaceholder')}
 				readonly={busy}
 				data-testid="plan-change-note-input"

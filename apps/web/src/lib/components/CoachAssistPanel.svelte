@@ -13,6 +13,8 @@
 	import type { CoachAssistMode } from '#lib/coach/assist/context.ts';
 	import { todayISO } from '#lib/training/training.ts';
 
+	const ASSIST_REQUEST_MAX = 500;
+
 	interface Props {
 		athleteId: string;
 		athleteName: string;
@@ -29,7 +31,7 @@
 	let failure = $state<CoachAssistErrorKind | null>(null);
 
 	async function run() {
-		if (refuseTooLong([request, 500])) return;
+		if (refuseTooLong([request, ASSIST_REQUEST_MAX])) return;
 		if (busy) return;
 		busy = true;
 		failure = null;
@@ -74,7 +76,7 @@
 			<textarea
 				bind:value={request}
 				rows="2"
-				{@attach charLimit(500, () => request)}
+				{@attach charLimit(ASSIST_REQUEST_MAX, () => request)}
 				placeholder={m('coachAssist.requestPlaceholder')}
 				aria-label={m('coachAssist.requestPlaceholder')}
 				data-testid="coach-assist-request"

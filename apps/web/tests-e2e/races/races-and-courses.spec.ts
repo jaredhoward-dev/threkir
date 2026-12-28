@@ -709,7 +709,7 @@ test.describe('races & courses', () => {
 
 			await suggestions.getByRole('button').click();
 			const chip = anyTime.getByTestId('races-near-clear');
-			await expect(chip).toContainText('Near: Zzyzxtown, Alaska');
+			await expect(chip).toContainText('Near Zzyzxtown, Alaska');
 			await expect(chip).toBeFocused();
 			await expect(search).toHaveValue('');
 

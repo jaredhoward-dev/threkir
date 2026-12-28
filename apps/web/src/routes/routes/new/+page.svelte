@@ -46,7 +46,7 @@
 	} from '#lib/routes/generate/strict_outcome.ts';
 	import { formatList } from '#lib/i18n/list_format.ts';
 	import type { ArtFidelity, FidelityVerdict } from '#lib/routes/route_art.ts';
-	import { parseMapAt } from '#lib/explore/map_browse.ts';
+	import { locateReader, parseMapAt } from '#lib/explore/map_browse.ts';
 
 	// True when the local Protomaps tile-style override is set —
 	// in that mode all three map-style buttons (streets/satellite/
@@ -599,51 +599,25 @@
 		builder?.setMapStyle(style);
 	}
 
-	function useMyLocation(target: 'start' | 'end') {
-		// Match the map's locate button: `navigator.geolocation` is
-		// undefined on an insecure (http-over-LAN) context, where calling
-		// getCurrentPosition would throw uncaught and the button would
-		// truly do nothing. Surface it instead.
-		if (!navigator.geolocation) {
-			showToast(m('routeBuilder.geolocationNeedsHttps'), 'error');
+	async function useMyLocation(target: 'start' | 'end') {
+		const chosen = () => (target === 'start' ? startPoint : endPoint);
+		const before = chosen();
+		const found = await locateReader(navigator);
+		// A point set while the position was on its way is the later choice.
+		if (chosen() !== before) return;
+		if (!found.at) {
+			showToast(m(found.note), 'error');
 			return;
 		}
-		navigator.geolocation.getCurrentPosition(
-			(pos) => {
-				const point = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-				const label = m('routeNew.myLocation');
-				if (target === 'start') { startPoint = point; startLabel = label; }
-				else { endPoint = point; endLabel = label; }
-				// Pan the map to the located point. Without this the click
-				// only updated the sidebar label + painted a marker that
-				// could be off-screen, so on the default world view the
-				// button looked dead — the reported "does nothing".
-				//
-				// Before the tile-provider consent gate is taken there is no
-				// map to pan at all, and the sidebar label is the only thing
-				// that moves — which reads as a dead button a second time.
-				// Say so instead of letting the recentre vanish.
-				if (builder?.flyTo(point) === false) {
-					showToast(m('routeNew.loadMapToSeeLocation'), 'info');
-				}
-			},
-			(err) => {
-				// Don't fail silently — the old empty callback left the button
-				// looking dead on denial/timeout. Surface each error code.
-				const msg =
-					err.code === 1
-						? m('routeBuilder.locationPermissionDenied')
-						: err.code === 2
-							? m('routeBuilder.locationUnavailable')
-							: err.code === 3
-								? m('routeBuilder.locationTimedOut')
-								: m('routeBuilder.locationFailed');
-				showToast(msg, 'error');
-			},
-			// Same as the map's locate button: a cached fix + a realistic timeout
-			// so desktop/Brave IP geolocation doesn't time out at 5s.
-			{ enableHighAccuracy: false, timeout: 15000, maximumAge: 60000 }
-		);
+		const point = found.at;
+		const label = m('routeNew.myLocation');
+		if (target === 'start') { startPoint = point; startLabel = label; }
+		else { endPoint = point; endLabel = label; }
+		// Move the map to the point, or say why it can't: before the map is
+		// loaded only the sidebar label changes, which reads as a dead button.
+		if (builder?.flyTo(point) === false) {
+			showToast(m('routeNew.loadMapToSeeLocation'), 'info');
+		}
 	}
 
 	function pickOnMap(target: 'start' | 'end') {

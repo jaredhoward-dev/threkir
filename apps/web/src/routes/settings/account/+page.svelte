@@ -75,6 +75,8 @@
 	} from '#lib/training/cycle_plan.ts';
 	import { handsFocus, handsFocusOnLeave } from '#lib/util/focus_handoff.ts';
 
+	const HANDLE_MAX = 30;
+
 	let displayName = $state(auth.user?.display_name ?? '');
 	// Public @handle (issue #465). Claimed / edited through the set_my_handle
 	// RPC (the only owner write path) so uniqueness + format errors surface.
@@ -454,7 +456,7 @@
 	}
 
 	async function saveHandle() {
-		if (refuseTooLong([handle, 30])) return;
+		if (refuseTooLong([handle, HANDLE_MAX])) return;
 		if (!auth.user || handleSaving || !handleChanged || profileLoad !== 'ready') return;
 		handleSaving = true;
 		handleSaved = false;
@@ -990,7 +992,7 @@
 							autocomplete="off"
 							autocapitalize="none"
 							spellcheck="false"
-							{@attach charLimit(30, () => handle)}
+							{@attach charLimit(HANDLE_MAX, () => handle)}
 							data-testid="handle-input"
 							oninput={() => {
 								handleSaved = false;

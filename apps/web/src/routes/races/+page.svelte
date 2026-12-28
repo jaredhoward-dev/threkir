@@ -125,9 +125,9 @@
 	let center = $state<{ lng: number; lat: number } | null>(null);
 	let radiusM = $state<number | undefined>(undefined);
 	let nearLabel = $state('');
-	// Where the reader is reads "Near me" by itself; a place reads "Near: Oslo".
+	// Where the reader is reads "Near me" by itself; a place reads "Near Oslo".
 	let nearIsMe = $state(false);
-	const nearChipLabel = $derived(nearIsMe ? nearLabel : m('common.labelValue', { label: m('discover.nearLabel'), value: nearLabel }));
+	const nearChipLabel = $derived(nearIsMe ? nearLabel : m('nearYou.nearPlace', { place: nearLabel }));
 	let geoError = $state('');
 	// The place lookup itself failed, so the message offers another go.
 	let nearLookupFailed = $state(false);
