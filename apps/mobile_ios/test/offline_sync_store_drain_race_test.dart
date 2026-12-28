@@ -244,12 +244,11 @@ void main() {
       final gate = Completer<void>();
       final held = serialiseStoreWrite(dir.path, () => gate.future);
       final cleared = store.clear();
-      final late = expectLater(
-          store.updateLocal('g1', {'name': 'Late'}), throwsStateError);
+      final late = store.updateLocal('g1', {'name': 'Late'});
       gate.complete();
       await held;
       await cleared;
-      await late;
+      expect(await late, isFalse, reason: 'the caller is told');
       expect(store.debugStored('g1'), isNull);
     });
 
