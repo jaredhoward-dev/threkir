@@ -317,9 +317,23 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
   // reads them itself and says so if it can't.
   List<RouteClubChoice>? _clubChoices;
 
+  /// Who was signed in when the builder opened: what is drawn here is theirs
+  /// whoever is signed in at the save (decisions § 3490).
+  late final String? _openedBy;
+
+  /// Null when nobody was, or the account is gone: then whoever saves it.
+  String? get _drawnBy =>
+      widget.routeStore.standingOwner(_openedBy) ?? widget.routeStore.account;
+
+  bool get _anotherSignedIn {
+    final account = widget.routeStore.account;
+    return account != null && account != _drawnBy;
+  }
+
   @override
   void initState() {
     super.initState();
+    _openedBy = widget.routeStore.account;
     _move = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 450),
@@ -1135,46 +1149,64 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
           context, AppLocalizations.of(context).routeBuilderSaveNeedTwo);
       return;
     }
+    final forOwner = _anotherSignedIn;
     final result = await showDialog<SaveDialogResult>(
       context: context,
       builder: (_) => SaveRouteDialog(
-        clubChoices: _clubChoices ?? const [],
-        loadClubs: _clubChoices == null ? _readClubs : null,
+        clubChoices: forOwner ? const [] : _clubChoices ?? const [],
+        loadClubs: forOwner || _clubChoices != null ? null : _readClubs,
         initialClubId: widget.initialClubId,
       ),
     );
     if (result == null || !mounted) return;
     setState(() => _saving = true);
+    final store = widget.routeStore;
+    final owner = _drawnBy;
+    // Who may see the route is its owner's to say, not the next account's.
+    final chosenByOwner = !forOwner && !_anotherSignedIn;
     final route = cm.Route(
       id: const Uuid().v4(),
-      // Stamp the signed-in user's id when available so route-detail
+      // Stamp the owner's id when there is one so route-detail
       // / share / kudos surfaces that branch on owner-vs-viewer can
       // recognise the freshly-built route as "mine" before the cloud
       // round-trip stamps it server-side. Falls back to '' for
       // signed-out builds (the route still saves locally; the detail
       // screen's empty-ownerId branch picks it up).
-      userId: widget.apiClient.userId ?? '',
+      userId: owner ?? widget.apiClient.userId ?? '',
       name: result.name,
       waypoints: _polyline,
       distanceMetres: _distanceM,
       elevationGainMetres: _elevationGainM,
-      isPublic: result.isPublic,
+      isPublic: chosenByOwner && result.isPublic,
       surface: _surfaceFor(_mode),
       description: result.description,
-      clubId: result.clubId,
+      clubId: chosenByOwner ? result.clubId : null,
     );
     // Local-first save. The route lands on disk (unsynced) BEFORE we
     // attempt the cloud push, so a signed-out / offline / Supabase-
     // init-failed state can never lose the route the user just spent
     // a few minutes building. SyncService drains unsynced routes on
     // the next connectivity flap / app foreground / manual Sync chip.
-    await widget.routeStore.save(route);
+    try {
+      await store.saveMade(route, owner: owner);
+    } catch (e) {
+      debugPrint('route builder: route not saved: $e');
+      if (!mounted) return;
+      setState(() => _saving = false);
+      showTopBanner(
+        context,
+        AppLocalizations.of(context).runDetailRouteSaveFailed(route.name),
+      );
+      return;
+    }
+    if (store.account != owner) return _closeForItsOwner();
 
     final cloudSave = widget.saveRouteFn ?? widget.apiClient.saveRoute;
     try {
       await cloudSave(route);
-      await widget.routeStore.markRouteSynced(route.id);
+      await store.markRoutesPushed([route], owner);
       if (!mounted) return;
+      if (store.account != owner) return _closeForItsOwner();
       Navigator.of(context).pop<cm.Route>(route);
     } catch (e) {
       // Local copy is already on disk — surface a non-blocking note
@@ -1183,6 +1215,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
       // issue at someone who just wants to capture the route they
       // built.
       if (!mounted) return;
+      if (store.account != owner) return _closeForItsOwner();
       showTopBanner(
         context,
         AppLocalizations.of(context)
@@ -1190,6 +1223,15 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
       );
       Navigator.of(context).pop<cm.Route>(route);
     }
+  }
+
+  /// The route is saved for an account that is not signed in, so nothing is
+  /// handed back: the page underneath would show it, or put it on a run.
+  void _closeForItsOwner() {
+    if (!mounted) return;
+    showTopBanner(
+        context, AppLocalizations.of(context).routeSavedForItsAccount);
+    Navigator.of(context).pop<cm.Route>();
   }
 
   /// The opening camera when the caller names no centre: the start of the

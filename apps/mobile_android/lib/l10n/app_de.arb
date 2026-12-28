@@ -1081,6 +1081,7 @@
   "runDetailOriginallyRecorded": "Ursprünglich aufgezeichnet: {distance}",
   "runDetailRouteSaved": "„{name}“ gespeichert — {kept, plural, one{{kept} Wegpunkt} other{{kept} Wegpunkte}} ({smoothed} geglättet)",
   "runDetailRouteSaveFailed": "„{name}“ konnte nicht als Route gespeichert werden.",
+  "routeSavedForItsAccount": "Route gespeichert. Melde dich bei dem Konto an, mit dem sie erstellt wurde, um sie zu sehen.",
   "runDetailMakePublicFailed": "Lauf konnte nicht öffentlich gemacht werden: {error}",
   "runDetailShareZonesUnknown": "Deine Datenschutzzonen konnten nicht geladen werden, daher wurde nichts geteilt. Prüfe deine Verbindung und versuche es erneut.",
   "runDetailMakePublicTitle": "Diesen Lauf öffentlich machen?",

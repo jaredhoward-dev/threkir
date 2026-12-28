@@ -119,9 +119,9 @@ class _MemoryStore extends LocalRouteStore {
   bool isOfflinePinned(String routeId) => pinned.contains(routeId);
 
   @override
-  Future<void> saveBatch(
+  Future<void> savePage(
     Iterable<cm.Route> routes, {
-    bool markSynced = true,
+    required String? readFor,
   }) async => debugSeed({
     for (final r in [...this.routes, ...routes]) r.id: r,
   }.values);

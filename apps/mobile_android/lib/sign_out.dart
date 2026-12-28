@@ -34,12 +34,38 @@ Future<void> settleBeforeSessionEnds(
   }
 }
 
-/// Settles a pending delete, then calls [signOut]. [signOut]'s own failure
-/// still reaches the caller, which decides how to say so.
+/// How long signing out waits for a live share to be ended. It runs beside
+/// the settle above, so the two together never hold a sign-out for longer
+/// than [kSignOutSettleTimeout].
+const Duration kSignOutShareTimeout = Duration(seconds: 3);
+
+/// Ends a run screen's live share while the session still works. Each mounted
+/// run screen adds its own; a set because one is built before the one it
+/// replaces is disposed.
+final Set<Future<void> Function()> liveShareEnders = {};
+
+/// Never throws. A share that could not be ended stays as it was
+/// (decisions § 3490).
+Future<void> _endLiveShares() async {
+  for (final end in liveShareEnders.toList()) {
+    try {
+      await end().timeout(kSignOutShareTimeout);
+    } catch (e) {
+      debugPrint('sign-out: live share not ended: ${safeErrorLabel(e)}');
+    }
+  }
+}
+
+/// Settles a pending delete and ends a live share, then calls [signOut].
+/// [signOut]'s own failure still reaches the caller, which decides how to say
+/// so.
 Future<void> signOutAfterSettling({
   required Future<void> Function() settlePending,
   required Future<void> Function() signOut,
 }) async {
-  await settleBeforeSessionEnds(settlePending);
+  await Future.wait([
+    settleBeforeSessionEnds(settlePending),
+    _endLiveShares().timeout(kSignOutShareTimeout, onTimeout: () {}),
+  ]);
   await signOut();
 }

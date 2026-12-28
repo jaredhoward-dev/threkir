@@ -6531,6 +6531,12 @@ abstract class AppLocalizations {
   /// **'Couldn\'t save \"{name}\" as a route.'**
   String runDetailRouteSaveFailed(String name);
 
+  /// Banner after a route is saved while the account that drew it, or whose run it came from, is not signed in
+  ///
+  /// In en, this message translates to:
+  /// **'Route saved. Sign in to the account that made it to see it.'**
+  String get routeSavedForItsAccount;
+
   /// Banner shown when flipping a run to public fails
   ///
   /// In en, this message translates to:

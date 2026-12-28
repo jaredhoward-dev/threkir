@@ -24,6 +24,7 @@ Future<List<cm.Route>> pickAndImportRouteFile(
   BuildContext context,
   LocalRouteStore routeStore,
 ) async {
+  final account = routeStore.account;
   try {
     // Inside the try: the picker throws a PlatformException when the OS
     // refuses it (no document provider, one already open), and outside it
@@ -58,7 +59,8 @@ Future<List<cm.Route>> pickAndImportRouteFile(
       }
       return const [];
     }
-    final (:saved, :error) = await saveImportedRoutes(routeStore, usable);
+    final (:saved, :error) =
+        await saveImportedRoutes(routeStore, usable, readFor: account);
     if (saved.isEmpty) throw error!;
     if (context.mounted) {
       final l10n = AppLocalizations.of(context);

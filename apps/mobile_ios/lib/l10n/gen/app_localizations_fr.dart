@@ -4311,6 +4311,10 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String get routeSavedForItsAccount =>
+      'Itinéraire enregistré. Connectez-vous au compte avec lequel il a été créé pour le voir.';
+
+  @override
   String runDetailMakePublicFailed(String error) {
     return 'Impossible de rendre la course publique : $error';
   }

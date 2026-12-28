@@ -264,6 +264,7 @@ class SharedFileImportService {
   /// file, unknown format, no line of two points — collapses to
   /// [SharedRouteImport.failure]; the caller shows one generic banner.
   Future<SharedRouteImport> importPath(String path) async {
+    final account = routeStore.account;
     Uint8List bytes;
     try {
       // BYTES, not text: a KMZ is a zip and `readAsString` throws on one
@@ -278,7 +279,9 @@ class SharedFileImportService {
     try {
       final imported = await parseRouteFile(extension: ext, bytes: bytes);
       if (imported.isEmpty) return const SharedRouteImport.failure();
-      final saved = (await saveImportedRoutes(routeStore, imported)).saved;
+      final saved = (await saveImportedRoutes(routeStore, imported,
+              readFor: account))
+          .saved;
       final notSaved = imported.length - saved.length;
       if (saved.isEmpty) return SharedRouteImport.failure(notSaved: notSaved);
       return SharedRouteImport.success(
@@ -309,14 +312,16 @@ int importedMarkerCount(List<ImportedRoute> imported) =>
     imported.fold(0, (n, i) => n + i.markers.length);
 
 /// Save every route in [imported] with its markers. A marker the file left
-/// unnamed takes its kind's name, in the app's language.
+/// unnamed takes its kind's name, in the app's language. [readFor] is whoever
+/// was signed in when the file was opened.
 ///
 /// One that cannot be saved does not stop the rest: [saved] are the ones that
 /// were, and [error] is what the first of the others failed with.
 Future<({List<ImportedRoute> saved, Object? error})> saveImportedRoutes(
   LocalRouteStore routeStore,
-  List<ImportedRoute> imported,
-) async {
+  List<ImportedRoute> imported, {
+  required String? readFor,
+}) async {
   final l10n = lookupAppLocalizations(
       localeFromTag(activeLocaleTag) ?? defaultLocale);
   final saved = <ImportedRoute>[];
@@ -334,7 +339,7 @@ Future<({List<ImportedRoute> saved, Object? error})> saveImportedRoutes(
             lng: m.lng,
             meta: m.meta,
           ),
-      ]);
+      ], readFor: readFor);
       saved.add(i);
     } catch (e) {
       debugPrint('route import: a route was not saved: $e');

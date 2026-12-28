@@ -126,7 +126,13 @@ run, so the share persists until the run finishes. The `concluded_at` stamp is
 *owed* until it lands (`_liveConcludeOwed`), not until the broadcaster is torn
 down: stopping the share while out of signal detaches the pump anyway, so the
 finish path retries the stamp rather than leaving spectators on a frozen live
-trace with no conclusion. **On finish** the stop
+trace with no conclusion. **Signing out** ends the share the same way first,
+while the session still works (`liveShareEnders` in `sign_out.dart`, decisions
+§ 3490): it waits at most three seconds, never fails the sign-out, and the
+recording goes on for its owner. The run stays in progress on the server, so a
+set return time still alerts. A share the server did not take (offline, the
+session already gone) stays open until its owner's finish or upload.
+**On finish** the stop
 path resolves the saved run's visibility (`_resolvePostLiveVisibility`,
 issue #664): with a not-public default it asks — an `AlertDialog` where
 "Keep public" is the explicit act and decline/dismiss fails closed to

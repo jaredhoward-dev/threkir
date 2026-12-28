@@ -921,6 +921,7 @@ void main() {
       r'Future<void> settleEdit\(Route sent, Set<String> fields\)',
       r'Future<void> dropPendingEdit\(String routeId\)',
       r'Future<void> keepOffline\(Route route\)',
+      r'Future<void> savePage\(Iterable<Route> rows, \{required String\? readFor\}\)',
     ];
     for (final signature in routeEntryPoints) {
       test('LocalRouteStore.$signature is serialised', () {
@@ -1308,7 +1309,7 @@ void main() {
           reason: 'the keep-public dialog is the consent surface; pin '
               'its localized title key.');
       final dialogIdx = source.indexOf('runLiveShareEndedTitle');
-      final makePublicIdx = source.indexOf('api!.makeRunPublic');
+      final makePublicIdx = source.indexOf('sender.makeRunPublic');
       expect(makePublicIdx, greaterThanOrEqualTo(0),
           reason: 'the explicit keep-public choice still calls '
               'makeRunPublic (inside _resolvePostLiveVisibility).');

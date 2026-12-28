@@ -20,6 +20,7 @@ import '../lib/local_run_store.dart';
 import '../lib/preferences.dart';
 import '../lib/race_controller.dart';
 import '../lib/screens/run_screen.dart';
+import '../lib/sign_out.dart';
 import '../lib/social_service.dart';
 import '../lib/training_service.dart';
 import 'pump_until.dart';
@@ -42,6 +43,23 @@ class _LiveApi extends ApiClient {
   String? get userId => user;
 
   String? user = 'user-a';
+
+  final _changes = StreamController<String?>.broadcast(sync: true);
+
+  @override
+  Stream<String?> get authUserChanges => _changes.stream;
+
+  void become(String? id) {
+    user = id;
+    _changes.add(id);
+  }
+
+  /// Held open, the search for a saved route the run fits does not answer.
+  Completer<void>? linkGate;
+  bool linkAsked = false;
+
+  bool failConclude = false;
+  final List<(String, String?)> concluded = [];
 
   @override
   Future<void> beginLiveBroadcast({
@@ -73,8 +91,11 @@ class _LiveApi extends ApiClient {
   Future<List<RouteLinkCandidate>> fetchRouteLinkCandidates(
     List<Waypoint> track, {
     int maxResults = 5,
-  }) async =>
-      const [];
+  }) async {
+    linkAsked = true;
+    await linkGate?.future;
+    return const [];
+  }
 
   @override
   Future<void> saveRun(Run run, {bool? isPublic, bool followersOnly = false}) async {
@@ -93,6 +114,8 @@ class _LiveApi extends ApiClient {
 
   @override
   Future<void> concludeLiveBroadcast(String runId) async {
+    if (failConclude) throw const SocketException('offline');
+    concluded.add((runId, user));
     calls.add('conclude');
   }
 }
@@ -477,6 +500,192 @@ void main() {
       expect(s.runStore.owners[run.id], 'user-b');
       expect(s.api.begun, [shared]);
       expect(s.api.pings, 0);
+      await drainAndUnmount(tester);
+    });
+  });
+
+  group('RunScreen — signing out while a live link is shared '
+      '(decisions § 3490)', () {
+    Future<void> signOut(WidgetTester tester, _LiveApi api) async {
+      var done = false;
+      unawaited(signOutAfterSettling(
+        settlePending: () async {},
+        signOut: () async => api.become(null),
+      ).whenComplete(() => done = true));
+      await pumpUntil(tester, () => done, describe: 'the sign-out');
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+
+    testWidgets('ends the share as its owner, and the recording goes on',
+        (tester) async {
+      final s = await pumpLiveRunScreen(tester);
+      await shareAndRecord(tester, s.api);
+      final shared = s.api.begun.single;
+      await signOut(tester, s.api);
+      expect(s.api.concluded, [(shared, 'user-a')]);
+      expect(find.text('Live sharing stopped'), findsOneWidget);
+
+      final pings = s.api.pings;
+      for (var i = 5; i < 20; i++) {
+        geolocator.emit(_pos(metresEast: i * 12.0, secondsFromStart: i * 2));
+        await tester.pump(const Duration(seconds: 1));
+      }
+      await finishAndSettle(tester, () => s.runStore.captured.isNotEmpty);
+      final run = s.runStore.captured.single as Run;
+      expect(run.id, shared);
+      expect(run.track.length, greaterThan(5));
+      expect(s.runStore.owners[shared], 'user-a');
+      expect(s.api.pings, pings);
+      expect(s.api.concluded, hasLength(1));
+      await drainAndUnmount(tester);
+    });
+
+    testWidgets('that the server did not take leaves it to the finish',
+        (tester) async {
+      final s = await pumpLiveRunScreen(tester);
+      await shareAndRecord(tester, s.api);
+      s.api.failConclude = true;
+      await signOut(tester, s.api);
+      expect(s.api.user, isNull);
+      expect(s.api.concluded, isEmpty);
+      expect(find.text('Live sharing stopped'), findsNothing);
+
+      s.api.failConclude = false;
+      s.api.become('user-a');
+      await finishAndSettle(tester, () => s.api.concluded.isNotEmpty,
+          describe: 'the share to be concluded');
+      expect(s.api.concluded.single, (s.api.begun.single, 'user-a'));
+      await drainAndUnmount(tester);
+    });
+
+    testWidgets('before the start: the ended link is not used by a later run',
+        (tester) async {
+      final s = await pumpLiveRunScreen(tester);
+      await openRunOptions(tester);
+      await tester.tap(find.text('Share live link'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      final shared = s.api.begun.single;
+      await signOut(tester, s.api);
+      expect(s.api.concluded, [(shared, 'user-a')]);
+
+      s.api.become('user-a');
+      await tester.tap(find.text('START'));
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(seconds: 1));
+      }
+      tester.takeException();
+      for (var i = 0; i < 5; i++) {
+        geolocator.emit(_pos(metresEast: i * 12.0, secondsFromStart: i * 2));
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await finishAndSettle(tester, () => s.runStore.captured.isNotEmpty);
+      expect((s.runStore.captured.first as Run).id, isNot(shared));
+      expect(s.api.begun, [shared]);
+      await drainAndUnmount(tester);
+    });
+
+    testWidgets('with nothing shared, asks the server nothing', (tester) async {
+      final s = await pumpLiveRunScreen(tester);
+      await signOut(tester, s.api);
+      expect(s.api.calls, isEmpty);
+      await drainAndUnmount(tester);
+      expect(liveShareEnders, isEmpty);
+    });
+  });
+
+  group('RunScreen — a finished summary that outlives a sign-out '
+      '(decisions § 3490)', () {
+    final question = find.byKey(const ValueKey('live-share-keep-public-dialog'));
+    final summary = find.byType(FinishedSummary);
+
+    Future<bool Function()> untilAsked(WidgetTester tester) async {
+      final stopped = await holdFinish(tester,
+          until: () => question.evaluate().isNotEmpty,
+          describe: 'the question about the share');
+      await tester.pump(const Duration(milliseconds: 400));
+      tester.takeException();
+      return stopped;
+    }
+
+    testWidgets('goes, with its open question, when another account signs in, '
+        'and not before', (tester) async {
+      final s = await pumpLiveRunScreen(tester);
+      await shareAndRecord(tester, s.api);
+      final stopped = await untilAsked(tester);
+
+      s.api.become(null);
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(summary, findsOneWidget,
+          reason: 'an expired session is not another runner');
+      expect(question, findsOneWidget);
+
+      s.api.become('user-b');
+      await pumpUntil(tester, stopped, describe: 'the stop path to finish');
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(question, findsNothing);
+      expect(summary, findsNothing);
+      expect(find.text('START'), findsOneWidget);
+      expect(s.api.calls.where((c) => c.startsWith('makeRun')), isEmpty);
+      expect(s.runStore.owners.values.toSet(), {'user-a'});
+      await drainAndUnmount(tester);
+    });
+
+    testWidgets('stays for the same runner signing in again', (tester) async {
+      final s = await pumpLiveRunScreen(tester);
+      await shareAndRecord(tester, s.api);
+      final stopped = await untilAsked(tester);
+      s.api.become(null);
+      s.api.become('user-a');
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(find.text('Keep private'));
+      await pumpUntil(tester, stopped, describe: 'the choice to be sent');
+      expect(s.api.calls, contains('makeRunPrivate'));
+      expect(summary, findsOneWidget);
+      await drainAndUnmount(tester);
+    });
+
+    testWidgets('a choice made after the sign-out is not sent', (tester) async {
+      final s = await pumpLiveRunScreen(tester);
+      await shareAndRecord(tester, s.api);
+      final stopped = await untilAsked(tester);
+      s.api.become(null);
+      await tester.tap(find.text('Keep public'));
+      await pumpUntil(tester, stopped, describe: 'the stop path to finish');
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(s.api.calls, isNot(contains('makeRunPublic')));
+      expect(find.textContaining('Could not make run public'), findsOneWidget);
+      await drainAndUnmount(tester);
+    });
+
+    testWidgets('a summary closed before its upload sends nothing as the next '
+        'account', (tester) async {
+      final s = await pumpLiveRunScreen(tester);
+      await shareAndRecord(tester, s.api);
+      s.api.linkGate = Completer<void>();
+      final stopped = await holdFinish(tester,
+          until: () => s.api.linkAsked, describe: 'the search for its route');
+      await tester.pump();
+      s.api.become('user-b');
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(summary, findsNothing);
+      s.api.linkGate!.complete();
+      await pumpUntil(tester, stopped, describe: 'the stop path to finish');
+      expect(s.api.calls, ['begin']);
+      await drainAndUnmount(tester);
+    });
+
+    testWidgets('whose run was not saved leaves the checkpoint',
+        (tester) async {
+      final s = await pumpLiveRunScreen(tester);
+      await shareAndRecord(tester, s.api);
+      s.runStore.failSave = true;
+      await finishAndSettle(tester, () => summary.evaluate().isNotEmpty,
+          describe: 'the summary');
+      s.api.become('user-b');
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(summary, findsNothing);
+      expect(s.runStore.clears, 0);
       await drainAndUnmount(tester);
     });
   });

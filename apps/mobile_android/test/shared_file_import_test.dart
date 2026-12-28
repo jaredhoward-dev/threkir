@@ -29,10 +29,11 @@ class _FullFor extends LocalRouteStore {
   final Set<String> names;
 
   @override
-  Future<void> saveImported(Route route, List<PendingRouteMarker> markers) =>
+  Future<void> saveImported(Route route, List<PendingRouteMarker> markers,
+          {required String? readFor}) =>
       names.contains(route.name)
           ? throw const FileSystemException('No space left on device')
-          : super.saveImported(route, markers);
+          : super.saveImported(route, markers, readFor: readFor);
 }
 
 const _gpx = '''<?xml version="1.0"?>

@@ -477,7 +477,7 @@ void main() {
       await routes.saveImported(_route('ridge'), const [
         PendingRouteMarker(
             id: 'm1', kind: 'water', label: 'Spring', lat: 47.37, lng: 8.54),
-      ]);
+      ], readFor: null);
       await routes.markRouteSynced('ridge');
 
       await reconcileServerRoutes(api, routes);

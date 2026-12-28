@@ -5424,6 +5424,10 @@
       }
     }
   },
+  "routeSavedForItsAccount": "Route saved. Sign in to the account that made it to see it.",
+  "@routeSavedForItsAccount": {
+    "description": "Banner after a route is saved while the account that drew it, or whose run it came from, is not signed in"
+  },
   "runDetailMakePublicFailed": "Could not make run public: {error}",
   "@runDetailMakePublicFailed": {
     "description": "Banner shown when flipping a run to public fails",

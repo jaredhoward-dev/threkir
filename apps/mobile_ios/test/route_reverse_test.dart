@@ -189,7 +189,7 @@ void main() {
       for (final write in <Future<void> Function(LocalRouteStore)>[
         (s) => s.save(_route.turned),
         (s) => s.saveBatch([_route.turned]),
-        (s) => s.saveImported(_route.turned, const []),
+        (s) => s.saveImported(_route.turned, const [], readFor: null),
         (s) => s.keepOffline(_route.turned),
       ]) {
         final store = LocalRouteStore();

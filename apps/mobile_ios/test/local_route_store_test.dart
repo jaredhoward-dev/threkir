@@ -1128,7 +1128,7 @@ void main() {
       const marker = PendingRouteMarker(
           id: 'm-1', kind: 'water', label: 'Tap', lat: 47.37, lng: 8.54);
       for (final id in badIds()) {
-        await expectLater(store.saveImported(makeRoute(id: id), [marker]),
+        await expectLater(store.saveImported(makeRoute(id: id), [marker], readFor: null),
             throwsA(isA<UnusableRowId>()),
             reason: 'id ${jsonEncode(id)}');
         expect(store.pendingMarkersFor(id), isEmpty);

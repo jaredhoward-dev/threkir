@@ -226,11 +226,12 @@ class RoutesScreenState extends State<RoutesScreen> with AuthChangeAware {
     if (_starredLoaded) return;
     final api = widget.apiClient;
     if (api == null || api.userId == null) return;
+    final account = widget.routeStore.account;
     try {
       final starred = await api
           .getRoutes(starredOnly: true, limit: 500)
           .timeout(kBackendLoadTimeout);
-      await widget.routeStore.saveBatch(starred.rows);
+      await widget.routeStore.savePage(starred.rows, readFor: account);
       _starredLoaded = true;
       if (mounted) setState(() {});
     } catch (e) {
@@ -263,6 +264,7 @@ class RoutesScreenState extends State<RoutesScreen> with AuthChangeAware {
       _syncing = true;
       _fetchError = false;
     });
+    final account = widget.routeStore.account;
     try {
       // Initial sync pulls only the first page — older routes flow in
       // through Load more. Cap mirrors `_kRoutesPageSize` so a returning
@@ -270,7 +272,7 @@ class RoutesScreenState extends State<RoutesScreen> with AuthChangeAware {
       final page = await api
           .getRoutes(limit: _kRoutesPageSize)
           .timeout(kBackendLoadTimeout);
-      await widget.routeStore.saveBatch(page.rows);
+      await widget.routeStore.savePage(page.rows, readFor: account);
       if (!mounted) return;
       setState(() {
         _remoteNext = page.next;
@@ -323,6 +325,7 @@ class RoutesScreenState extends State<RoutesScreen> with AuthChangeAware {
     }
 
     setState(() => _loadingMore = true);
+    final account = widget.routeStore.account;
     try {
       // The cursor is the last row the SERVER returned, not the store's last
       // route: the store keeps insertion order and also holds the starred
@@ -336,7 +339,7 @@ class RoutesScreenState extends State<RoutesScreen> with AuthChangeAware {
             after: _remoteNext,
           )
           .timeout(kBackendLoadTimeout);
-      await widget.routeStore.saveBatch(page.rows);
+      await widget.routeStore.savePage(page.rows, readFor: account);
       if (!mounted) return;
       setState(() {
         _remoteNext = page.next;

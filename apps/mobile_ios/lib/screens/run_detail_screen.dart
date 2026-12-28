@@ -186,6 +186,10 @@ class RunDetailScreen extends StatefulWidget {
 class _RunDetailScreenState extends State<RunDetailScreen>
     with SingleTickerProviderStateMixin {
   late Run run = widget.run;
+
+  /// Who was signed in when the run was opened: a route made from it is
+  /// theirs (decisions § 3490).
+  late final String? _openedBy;
   int _parkCourseRefresh = 0;
   int _parkCourseClaims = 0;
   int _routeLinks = 0;
@@ -337,6 +341,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
   @override
   void initState() {
     super.initState();
+    _openedBy = widget.routeStore.account;
     _loadLinkedRoute();
     _loadRouteAttempts();
     _maybeFetchTrack();
@@ -3301,9 +3306,11 @@ class _RunDetailScreenState extends State<RunDetailScreen>
         simplifyTrack(runAltitude(run.track, run.source).track, epsilonMetres: 10);
     final gain = computeRunElevationGain(run.track, run.source);
 
+    final store = widget.routeStore;
+    final owner = store.standingOwner(_openedBy) ?? store.account;
     final route = Route(
       id: const Uuid().v4(),
-      userId: widget.apiClient?.userId ?? '',
+      userId: owner ?? widget.apiClient?.userId ?? '',
       name: name,
       waypoints: simplified,
       distanceMetres: run.distanceMetres,
@@ -3311,7 +3318,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
       createdAt: DateTime.now(),
     );
     try {
-      await widget.routeStore.save(route);
+      await store.saveMade(route, owner: owner);
     } catch (e) {
       debugPrint('run_detail: save-as-route persist failed: $e');
       if (!mounted) return;
@@ -3320,6 +3327,10 @@ class _RunDetailScreenState extends State<RunDetailScreen>
     }
 
     if (!mounted) return;
+    if (store.account != owner) {
+      showTopBanner(context, l10n.routeSavedForItsAccount);
+      return;
+    }
     showTopBanner(
         context,
         l10n.runDetailRouteSaved(
