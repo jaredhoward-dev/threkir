@@ -1,3 +1,4 @@
+import { DbError } from '../core/supabase_error';
 import type { ChallengeMetric } from '../types';
 
 /// The metrics a `park_collection_id` may scope: `challenges_park_collection_id_ck`
@@ -22,7 +23,7 @@ export function challengeCollection<T extends CollectionRef>(
 /// was retired after the form read the list
 /// (`challenges_refuse_retired_collection`, 20280725700000).
 export function isRetiredCollectionRefusal(e: unknown): boolean {
-	return e instanceof Error && e.message === 'park_collection_retired';
+	return e instanceof DbError && /^park_collection_retired\b/.test(e.message);
 }
 
 /// Whether a list of challenges needs the collections read at all.
