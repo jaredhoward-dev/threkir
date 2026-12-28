@@ -95,6 +95,8 @@ class _Social extends SocialService {
 
   @override
   Future<void> clearRsvp(String eventId, DateTime instance) async {
+    final refusal = rsvpRefusal;
+    if (refusal != null) throw refusal;
     if (goneOnceCleared) event = null;
   }
 
@@ -683,6 +685,28 @@ void main() {
       expect(social.going, isEmpty);
       expect(find.text(l10n.eventOccurrenceCancelled), findsOneWidget);
       expect(find.textContaining("Couldn't update your RSVP"), findsNothing);
+      await tester.pump(const Duration(seconds: 7));
+    });
+
+    testWidgets('a paid place is kept by the server, and the page says where to '
+        'cancel (decisions § 3488)', (tester) async {
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      final social = page(viewer: 'stranger-1')
+        ..event = _run(viewerRsvp: 'going')
+        ..rsvpRefusal = const PostgrestException(
+            message: 'event_place_paid', code: 'P0001');
+      await tester.pumpWidget(
+          _app(GroupRunScreen(social: social, eventId: 'e1', api: ApiClient())));
+      await tester.pumpAndSettle();
+
+      final going = find.byKey(const ValueKey('group-run-going'));
+      await tester.ensureVisible(going);
+      await tester.tap(going);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.text(l10n.eventPaidCancelOnWeb), findsOneWidget);
+      expect(find.textContaining("Couldn't update your RSVP"), findsNothing);
+      expect(tester.widget<HeroCta>(going).icon, Icons.check_circle);
       await tester.pump(const Duration(seconds: 7));
     });
 

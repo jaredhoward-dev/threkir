@@ -7273,6 +7273,7 @@ export const messages = {
 	"clubEvent.giveUpPlaceMessage": "Vous ne participerez plus et votre place sera libérée pour une personne de la liste d'attente. L'événement est désormais payant : pour revenir plus tard, il faudra payer une place.",
 	"clubEvent.giveUpPlaceConfirm": "Renoncer à ma place",
 	"clubEvent.placeGivenUp": "Vous ne participez plus. Votre place est libérée.",
+	"clubEvent.paidPlaceKept": "Cette place a été payée, votre réponse n'a donc pas été modifiée. Annulez votre inscription pour être remboursé, ou contactez l'organisateur si vous ne pouvez pas l'annuler ici.",
 	"clubEvent.refundInitiated": "Remboursement lancé — il peut prendre quelques jours à apparaître. Votre place a été libérée.",
 	"clubEvent.reservationReleased": "Inscription annulée. Votre place réservée a été libérée.",
 	"clubEvent.refundPending": "Remboursement en cours",

@@ -7273,6 +7273,7 @@ export const messages = {
 	"clubEvent.giveUpPlaceMessage": "Du nimmst dann nicht mehr teil, und dein Platz wird für jemanden auf der Warteliste frei. Das Event kostet inzwischen etwas: Wenn du später zurückkommen willst, musst du für einen Platz bezahlen.",
 	"clubEvent.giveUpPlaceConfirm": "Platz aufgeben",
 	"clubEvent.placeGivenUp": "Du nimmst nicht mehr teil. Dein Platz ist freigegeben.",
+	"clubEvent.paidPlaceKept": "Dieser Platz wurde bezahlt, deshalb wurde deine Antwort nicht geändert. Storniere deine Anmeldung, um dein Geld zurückzubekommen, oder wende dich an den Veranstalter, wenn das hier nicht geht.",
 	"clubEvent.refundInitiated": "Erstattung gestartet – es kann einige Tage dauern, bis sie erscheint. Dein Platz wurde freigegeben.",
 	"clubEvent.reservationReleased": "Anmeldung storniert. Dein reservierter Platz wurde freigegeben.",
 	"clubEvent.refundPending": "Erstattung läuft",

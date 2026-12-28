@@ -157,7 +157,7 @@
 	} from '#lib/social/paid_registration.ts';
 	import { waitlistOfferState } from '#lib/social/event_waitlist_offer.ts';
 	import { raceDirectorPrimary, registerButtonDrawn } from '#lib/social/event_primary.ts';
-	import { sendRsvp } from '#lib/social/rsvp_send.ts';
+	import { isPaidPlaceRefusal, sendRsvp } from '#lib/social/rsvp_send.ts';
 	import { buildEventIcs, buildEventSeriesIcs, icsFilename } from '#lib/social/event_ics.ts';
 	import { PUBLIC_SITE_URL } from '$app/env/public';
 	import { buildFinisherCertificateSvg, CERT_WIDTH, CERT_HEIGHT } from '#lib/runs/finisher_certificate.ts';
@@ -2168,9 +2168,10 @@
 	}
 
 	/// Every answer this page writes goes through here. False when the
-	/// occurrence was called off, or the organiser moved the event off it:
-	/// nothing was saved, and the reader is told. A date that is gone is
-	/// dropped from the page, so the caller's reload lands on the next one.
+	/// occurrence was called off, the organiser moved the event off it, or a
+	/// payment stands behind the place: nothing was saved, and the reader is
+	/// told. A date that is gone is dropped from the page, so the caller's
+	/// reload lands on the next one.
 	async function sendAnswer(
 		eventId: string,
 		instance: string,
@@ -2189,6 +2190,10 @@
 			activeInstance = null;
 			return false;
 		}
+		if (sent === 'paid_place') {
+			showToast(m('clubEvent.paidPlaceKept'), 'error');
+			return false;
+		}
 		showToast(
 			m(event?.recurrence_freq ? 'clubEvent.occurrenceCancelled' : 'clubEvent.eventCancelled'),
 			'error'
@@ -2204,6 +2209,17 @@
 	const REGISTRATION = ['[data-testid="register-box"] .register-status', '[data-testid="register-cta"]', ...LOADED];
 	const MY_RESULT = ['.results .result.me', '#event-results-title'];
 
+	/// Take the viewer's row off the date. A place with a payment behind it stays,
+	/// and the reader is told (decisions § 3488).
+	async function clearAnswer(eventId: string, instance: string): Promise<void> {
+		try {
+			await clearRsvp(eventId, instance);
+		} catch (e: unknown) {
+			if (!isPaidPlaceRefusal(e)) throw e;
+			showToast(m('clubEvent.paidPlaceKept'), 'error');
+		}
+	}
+
 	async function rsvp(status: RsvpStatus) {
 		if (!event || !activeInstance || busy) return;
 		busy = true;
@@ -2215,7 +2231,7 @@
 				viewerRsvpForActive === status ||
 				(status === 'going' && viewerRsvpForActive === 'waitlisted');
 			if (shouldClear) {
-				await clearRsvp(event.id, activeInstance);
+				await clearAnswer(event.id, activeInstance);
 			} else {
 				if (status === 'going' && needsCoursePick(courses) && !courseChoice) {
 					courseError = m('clubEvent.pickCourseFirst');
@@ -2356,7 +2372,7 @@
 		if (!event || !activeInstance || waitlistBusy) return;
 		waitlistBusy = true;
 		try {
-			await clearRsvp(event.id, activeInstance);
+			await clearAnswer(event.id, activeInstance);
 			showLeaveWaitlist = false;
 			await load({ inPlace: true });
 		} catch (e: unknown) {

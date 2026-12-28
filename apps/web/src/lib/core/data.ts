@@ -73,7 +73,7 @@ import {
 	type PlanTargets,
 } from '../nutrition/meal_plan';
 import { challengesToRecomputeForRun } from '../social/challenge_progress';
-import { CALLED_OFF_REFUSAL, DATE_GONE_REFUSAL } from '../social/rsvp_send';
+import { CALLED_OFF_REFUSAL, DATE_GONE_REFUSAL, PAID_PLACE_REFUSAL } from '../social/rsvp_send';
 import { isParkChallengeMetric } from '../social/challenge_collection';
 import {
 	EARLIEST_RUN_YEAR,
@@ -5880,6 +5880,7 @@ export async function rsvpEvent(
 	// Plain, before dbError puts the code on the message: sendRsvp compares it.
 	if (error?.message === CALLED_OFF_REFUSAL) throw new Error(CALLED_OFF_REFUSAL);
 	if (error?.message === DATE_GONE_REFUSAL) throw new Error(DATE_GONE_REFUSAL);
+	if (error?.message === PAID_PLACE_REFUSAL) throw new Error(PAID_PLACE_REFUSAL);
 	if (error) throw dbError(error);
 	return (data?.status as RsvpStatus | undefined) ?? status;
 }
@@ -5893,6 +5894,7 @@ export async function clearRsvp(eventId: string, instanceStart: string): Promise
 		.eq('event_id', eventId)
 		.eq('user_id', userId)
 		.eq('instance_start', instanceStart);
+	if (error?.message === PAID_PLACE_REFUSAL) throw new Error(PAID_PLACE_REFUSAL);
 	if (error) throw dbError(error);
 }
 
@@ -5923,6 +5925,7 @@ export async function leaveFreePlace(
 		.eq('user_id', userId)
 		.eq('instance_start', instanceStart)
 		.is('order_id', null);
+	if (error?.message === PAID_PLACE_REFUSAL) return 'paid';
 	if (error) throw dbError(error);
 	const kept = await supabase
 		.from(TABLES.event_attendees)
