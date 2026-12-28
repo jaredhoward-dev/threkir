@@ -160,7 +160,7 @@ class Ledger {
     for (const u of this.t.unmatched_payments) {
       if (!u.event_id || u.state !== (dropped ? 'refunded' : 'needs_person')) continue;
       u.state = dropped ? 'needs_person' : 'refunded';
-      u.state_changed_at = dropped ? new Date().toISOString() : u.created_at;
+      u.state_changed_at = dropped ? new Date().toISOString() : [u.created_at as string, (u.part_refunded_at ?? '') as string].sort()[1];
     }
     const o = this.order;
     if (o?.status !== 'paid' && o?.status !== 'partially_refunded') return;
@@ -263,7 +263,7 @@ class Ledger {
     else if (table === 'event_orders' && charged) {
       const before = old.refund_owed_at || old.refund_initiated_at || this.t.event_exceptions.length > 0;
       if (before || this.buyerThere || this.t.events.length === 0 || (!old.seated_at && !this.settled(old.id) && !this.seat())) state = 'refund_due';
-      else if (this.dropUnsettled(old)) state = 'needs_person';
+      else if (old.date_dropped_at) state = 'needs_person';
     }
     if (state === null && charged) [state, standing] = ['refunded', true];
     if (state === null || this.t.unmatched_payments.some((u) => u.stripe_payment_intent_id === old.stripe_payment_intent_id)) return;

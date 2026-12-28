@@ -5,11 +5,13 @@
 -- calling the date off, or deleting the event before it, owes it back once; that
 -- one refunded or paid back by hand is left alone and names no date; that an edit
 -- moves or lists it as it does an order; and that a missing seat a person settled
--- is refunded when its date is called off.
+-- is refunded when its date is called off. And that a dropped date a person settled
+-- stays settled through the erasure and later edits, and a partial refund made
+-- meanwhile is still counted from once the date is back (decisions § 3503).
 
 begin;
 
-select plan(32);
+select plan(39);
 
 create function pg_temp.person(n int) returns uuid language sql immutable as $$
   select ('ab77a000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid;
@@ -36,7 +38,7 @@ $$;
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 select pg_temp.person(n), 'authenticated', 'authenticated', 'eb' || n || '@erased-buyer.local', '', now(), now()
-  from generate_series(1, 23) n;
+  from generate_series(1, 25) n;
 insert into clubs (id, owner_id, name, slug, is_public) values
   ('ab77c000-0000-0000-0000-000000000001', pg_temp.person(1), 'Erased buyer', 'erased-buyer-club', true);
 -- 1: Saturdays from 2031. 2: one date. 3: Sundays since 2020. 4: one date, moved.
@@ -44,7 +46,8 @@ insert into events (id, club_id, author_id, title, starts_at, timezone, recurren
   (pg_temp.ev(1), 'ab77c000-0000-0000-0000-000000000001', pg_temp.person(1), 'One', '2031-03-01 10:00+00', 'UTC', 'weekly'),
   (pg_temp.ev(2), 'ab77c000-0000-0000-0000-000000000001', pg_temp.person(1), 'Two', '2031-06-07 10:00+00', 'UTC', null),
   (pg_temp.ev(3), 'ab77c000-0000-0000-0000-000000000001', pg_temp.person(1), 'Three', '2020-03-01 10:00+00', 'UTC', 'weekly'),
-  (pg_temp.ev(4), 'ab77c000-0000-0000-0000-000000000001', pg_temp.person(1), 'Four', '2031-07-05 10:00+00', 'UTC', null);
+  (pg_temp.ev(4), 'ab77c000-0000-0000-0000-000000000001', pg_temp.person(1), 'Four', '2031-07-05 10:00+00', 'UTC', null),
+  (pg_temp.ev(5), 'ab77c000-0000-0000-0000-000000000001', pg_temp.person(1), 'Five', '2031-03-01 10:00+00', 'UTC', 'weekly');
 insert into event_orders (id, event_id, instance_start, buyer_user_id, amount_cents, currency, status,
                           stripe_payment_intent_id, stripe_checkout_session_id, paid_at, seated_at, refunded_at)
 select pg_temp.ord(v.n), pg_temp.ev(v.e), v.at::timestamptz, pg_temp.person(v.n), 2000, 'usd', v.status,
@@ -65,7 +68,9 @@ select pg_temp.ord(v.n), pg_temp.ev(v.e), v.at::timestamptz, pg_temp.person(v.n)
     (20, 1, '2031-04-05 10:00+00', 'paid'),
     (21, 1, '2031-04-05 10:00+00', 'paid'),
     (22, 1, '2031-04-05 10:00+00', 'paid'),
-    (23, 1, '2031-04-05 10:00+00', 'paid')) as v(n, e, at, status);
+    (23, 1, '2031-04-05 10:00+00', 'paid'),
+    (24, 5, '2031-03-15 10:00+00', 'paid'),
+    (25, 5, '2031-03-15 10:00+00', 'paid')) as v(n, e, at, status);
 
 -- ── What the erasure leaves ─────────────────────────────────────────────────
 
@@ -122,6 +127,32 @@ values (pg_temp.ev(1), '2031-03-29 10:00+00', pg_temp.person(1));
 select is(pg_temp.due(7), true, 'called off after that, one who took another date is refunded');
 select is(pg_temp.due(8), false, 'and one paid back by hand is not paid twice');
 update events set recurrence_until = null where id = pg_temp.ev(1);
+
+-- ── A dropped date settled before the erasure ───────────────────────────────
+
+update events set recurrence_until = '2031-03-10 00:00+00' where id = pg_temp.ev(5);
+select settle_payment_problem(pg_temp.ord(24), 'date_dropped', 'took another date');
+-- Three days ago, so an edit now that marked it again would be a new problem.
+update event_orders set date_dropped_at = now() - interval '4 days' where id in (pg_temp.ord(24), pg_temp.ord(25));
+update payment_problem_settlements set settled_at = now() - interval '3 days' where problem_id = pg_temp.ord(24);
+delete from auth.users where id in (pg_temp.person(24), pg_temp.person(25));
+select is(pg_temp.kept(24), 'needs_person 2031-03-15', 'one settled before the erasure is kept as a dropped date');
+select is(
+  (select state_changed_at from unmatched_payments where id = pg_temp.ord(24)), now() - interval '4 days', 'since it was dropped');
+update events set recurrence_until = '2031-03-09 00:00+00' where id = pg_temp.ev(5);
+select is(pg_temp.listed(24), null, 'and the next edit does not list it again');
+select is(pg_temp.listed(25), 'date_dropped', 'as it does one nobody settled');
+select is(pg_temp.due(24), false, 'nor refund it');
+
+update unmatched_payments set created_at = now() - interval '100 days' where id in (pg_temp.ord(24), pg_temp.ord(25));
+update unmatched_payments set part_refunded_at = now() - interval '2 days' where id = pg_temp.ord(25);
+update events set recurrence_until = null where id = pg_temp.ev(5);
+select results_eq(
+  format('select state, state_changed_at from unmatched_payments where id in (%L, %L) order by id', pg_temp.ord(24), pg_temp.ord(25)),
+  $$ values ('refunded'::text, now() - interval '100 days'), ('refunded', now() - interval '2 days') $$,
+  'back on, each counts from its erasure, or from a part refunded since');
+update events set recurrence_until = '2031-03-10 00:00+00' where id = pg_temp.ev(5);
+select is(pg_temp.listed(24), 'date_dropped', 'dropped again after that, it is a new problem');
 
 -- ── An event moved, and one deleted ─────────────────────────────────────────
 
