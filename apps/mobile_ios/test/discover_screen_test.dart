@@ -301,6 +301,8 @@ void main() {
     expect(api.lastArgs['paid'], isNull);
 
     await _openFilters(tester);
+    await tester.ensureVisible(find.widgetWithText(ChoiceChip, 'Paid'));
+    await tester.pump();
     await tester.tap(find.widgetWithText(ChoiceChip, 'Paid'));
     await _settle(tester);
     expect(api.lastArgs['paid'], 'paid');
@@ -365,6 +367,8 @@ void main() {
     expect(api.lastArgs['paid'], isNull);
 
     await _openFilters(tester);
+    await tester.ensureVisible(find.widgetWithText(ChoiceChip, 'Free'));
+    await tester.pump();
     await tester.tap(find.widgetWithText(ChoiceChip, 'Free'));
     await _settle(tester);
     expect(api.lastArgs['paid'], 'free');
@@ -408,6 +412,8 @@ void main() {
     await _settle(tester);
 
     await _openFilters(tester);
+    await tester.ensureVisible(find.widgetWithText(ChoiceChip, 'Morning'));
+    await tester.pump();
     await tester.tap(find.widgetWithText(ChoiceChip, 'Morning'));
     await _settle(tester);
     expect(api.lastArgs['time'], 'morning');
