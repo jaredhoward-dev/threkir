@@ -1,5 +1,7 @@
 <script lang="ts">
 	import SectionHeader from '#lib/components/SectionHeader.svelte';
+	import LongList, { type RowTools } from '#lib/components/LongList.svelte';
+	import { steppedClock } from '#lib/util/long_list.ts';
 	import { selfTimedBoard } from '#lib/races/race_start_modes.ts';
 	import type * as GeoJSON from 'geojson';
 	import HelpLink from '#lib/components/help/HelpLink.svelte';
@@ -108,7 +110,12 @@
 	// the finisher boards are split. Read only for a multi-course race.
 	let courseByUser = $state<Map<string, string>>(new Map());
 	let profiles = $state<Map<string, { display_name: string | null }>>(new Map());
+	// Rows drawn wherever they stand on a long board: the viewer's own and those
+	// of runners they follow.
+	let viewer = $state<string | null>(null);
+	let followed = $state.raw<ReadonlySet<string>>(new Set());
 	let nowTick = $state(Date.now());
+	let offScreenTick = $derived(steppedClock(nowTick));
 	let loading = $state(true);
 	let loadError = $state<string | null>(null);
 	let resultsFailed = $state(false);
@@ -382,6 +389,7 @@
 		for (const r of rr) if (r.user_id) runnerIds.add(r.user_id);
 
 		const viewerId = (await readSession()).session?.user?.id ?? null;
+		viewer = viewerId;
 
 		const realNames = await runnerNames.revealed(viewerId, runnerIds);
 		for (const id of runnerIds) {
@@ -435,7 +443,8 @@
 			if (vfr.error || rfv.error) complete = false;
 			for (const row of vfr.data ?? []) viewerFollows.add(row.followee_id);
 			for (const row of rfv.data ?? []) followsViewer.add(row.follower_id);
-		}
+			if (!vfr.error) noteFollowed(ids, viewerFollows);
+		} else noteFollowed(ids, viewerFollows);
 
 		// Pull display_names only for runners the gate will actually reveal,
 		// so a name we won't show never even leaves the server.
@@ -457,6 +466,18 @@
 		}
 		return { names, complete };
 	}
+
+	function noteFollowed(asked: string[], follows: ReadonlySet<string>) {
+		const next = new Set(followed);
+		for (const id of asked) {
+			if (follows.has(id)) next.add(id);
+			else next.delete(id);
+		}
+		followed = next;
+	}
+
+	const isPinned = (userId: string | null) =>
+		userId !== null && (userId === viewer || followed.has(userId));
 
 	const runnerNames = new RaceNames(readNames);
 
@@ -730,8 +751,8 @@
 		return p.elapsed_s / (p.distance_m / 1000);
 	}
 
-	function freshnessFor_(p: RacePingRow): Freshness {
-		return freshnessFor(new Date(p.at).getTime(), nowTick);
+	function freshnessFor_(p: RacePingRow, onScreen: boolean): Freshness {
+		return freshnessFor(new Date(p.at).getTime(), onScreen ? nowTick : offScreenTick);
 	}
 
 	function freshnessText(f: Freshness): string {
@@ -783,6 +804,29 @@
 			const split = selfTimedBoard(b.results.map((p) => ({ ...p, userId: p.user_id, sinceStartLineS: p.since_start_line_s ?? null })));
 			return { course: b.course, timed: split.timed, untimed: split.untimed };
 		})
+	);
+	interface OnCourseGroup {
+		key: string;
+		under?: string;
+		course: EventCourse | null;
+		items: RacePingRow[];
+		/// Runners ahead of this group on the same course.
+		ahead: number;
+		untimed: boolean;
+	}
+	let onCourseGroups = $derived(
+		onCourseBlocks.flatMap((b): OnCourseGroup[] => {
+			const key = b.course?.id ?? 'none';
+			const timed = { key, course: b.course, items: b.timed, ahead: 0, untimed: false };
+			if (b.untimed.length === 0) return [timed];
+			return [
+				timed,
+				{ key: `${key}-untimed`, under: key, course: b.course, items: b.untimed, ahead: b.timed.length, untimed: true }
+			];
+		})
+	);
+	let finishedGroups = $derived(
+		finishedBoards.map((b) => ({ key: b.course?.id ?? 'none', course: b.course, items: b.results }))
 	);
 	function clockTime(iso: string | null | undefined): string {
 		if (!iso) return '';
@@ -1031,10 +1075,18 @@
 	});
 </script>
 
-	{#snippet runnerRow(p: RacePingRow, i: number, sinceStart: boolean)}
-							{@const fresh = freshnessFor_(p)}
-							<li class="runner" class:stale={fresh.stale} class:coarse={p.coarse}>
-								<span class="pos">{i + 1}</span>
+	{#snippet runnerRow(p: RacePingRow, place: number, size: number, held: boolean, sinceStart: boolean, tools: RowTools)}
+							{@const fresh = freshnessFor_(p, tools.onScreen(p.user_id))}
+							<li
+								class="runner"
+								class:stale={fresh.stale}
+								class:coarse={p.coarse}
+								class:held
+								use:tools.track={p.user_id}
+								aria-posinset={place}
+								aria-setsize={size}
+							>
+								<span class="pos">{place}</span>
 								<span class="avatar" style="background: {tintFor(p.user_id)}; color: {colorFor(p.user_id)};">
 									{initialsFor(p.user_id)}
 								</span>
@@ -1117,24 +1169,28 @@
 						</div>
 					{/if}
 				{:else}
-					{#each onCourseBlocks as board (board.course?.id ?? 'none')}
-					{#if courses.length > 1}
-						<h3 class="course-title" data-testid="live-oncourse-title">{courseTitle(board.course)}</h3>
-					{/if}
-					<ol class="runners" data-testid="live-oncourse-board">
-						{#each board.timed as p, i (p.user_id)}
-							{@render runnerRow(p, i, selfTimed)}
-						{/each}
-					</ol>
-					{#if board.untimed.length > 0}
-						<h4 class="course-title" data-testid="live-untimed-title">{m('liveEvent.noStartLineTime')}</h4>
-						<ol class="runners" data-testid="live-untimed-board">
-							{#each board.untimed as p, i (p.user_id)}
-								{@render runnerRow(p, board.timed.length + i, false)}
-							{/each}
-						</ol>
-					{/if}
-					{/each}
+					<LongList
+						groups={onCourseGroups}
+						label={m('liveEvent.onCourse')}
+						searchLabel={m('socialPeople.searchAriaLabel')}
+						keyOf={(p) => p.user_id}
+						textOf={(p) => nameFor(p.user_id)}
+						isPinned={(p) => isPinned(p.user_id)}
+						testid="live-oncourse"
+					>
+						{#snippet group(board, rows, tools)}
+							{#if board.untimed}
+								<h4 class="course-title" data-testid="live-untimed-title">{m('liveEvent.noStartLineTime')}</h4>
+							{:else if courses.length > 1}
+								<h3 class="course-title" data-testid="live-oncourse-title">{courseTitle(board.course)}</h3>
+							{/if}
+							<ol class="runners" data-testid={board.untimed ? 'live-untimed-board' : 'live-oncourse-board'}>
+								{#each rows as { item: p, index, held } (p.user_id)}
+									{@render runnerRow(p, board.ahead + index + 1, board.ahead + board.items.length, held, selfTimed && !board.untimed, tools)}
+								{/each}
+							</ol>
+						{/snippet}
+					</LongList>
 				{/if}
 			</section>
 
@@ -1209,13 +1265,29 @@
 							<span class="count">{finishedResults.length}</span>
 						{/snippet}
 					</SectionHeader>
-					{#each finishedBoards as board (board.course?.id ?? 'none')}
+					<LongList
+						groups={finishedGroups}
+						label={m('liveEvent.finished')}
+						searchLabel={m('socialPeople.searchAriaLabel')}
+						{keyOf}
+						textOf={(r) => nameFor(keyOf(r))}
+						isPinned={(r) => isPinned(r.user_id)}
+						testid="live-finished"
+					>
+					{#snippet group(board, rows, tools)}
 						{#if finishedBoards.length > 1 || courses.length > 1}
 							<h3 class="course-title" data-testid="live-course-title">{courseTitle(board.course)}</h3>
 						{/if}
 						<ol class="runners" data-testid="live-course-board">
-							{#each board.results as r (keyOf(r))}
-								<li class="runner" class:pending={!r.organiser_approved}>
+							{#each rows as { item: r, index, held } (keyOf(r))}
+								<li
+									class="runner"
+									class:pending={!r.organiser_approved}
+									class:held
+									use:tools.track={keyOf(r)}
+									aria-posinset={index + 1}
+									aria-setsize={board.items.length}
+								>
 									<span class="pos">{r.organiser_approved ? (r.rank ?? '—') : '…'}</span>
 									<span class="avatar" style="background: {tintFor(keyOf(r))}; color: {colorFor(keyOf(r))};">
 										{initialsFor(keyOf(r))}
@@ -1237,7 +1309,8 @@
 								</li>
 							{/each}
 						</ol>
-					{/each}
+					{/snippet}
+					</LongList>
 				{/if}
 
 				{#if dnfResults.length > 0}
@@ -1246,9 +1319,25 @@
 							<span class="count">{dnfResults.length}</span>
 						{/snippet}
 					</SectionHeader>
+					<LongList
+						groups={[{ key: 'dnf', items: dnfResults }]}
+						label={m('liveEvent.didNotFinish')}
+						searchLabel={m('socialPeople.searchAriaLabel')}
+						{keyOf}
+						textOf={(r) => nameFor(keyOf(r))}
+						isPinned={(r) => isPinned(r.user_id)}
+						testid="live-dnf"
+					>
+					{#snippet group(board, rows, tools)}
 					<ol class="runners">
-						{#each dnfResults as r (keyOf(r))}
-							<li class="runner dnf-row">
+						{#each rows as { item: r, index, held } (keyOf(r))}
+							<li
+								class="runner dnf-row"
+								class:held
+								use:tools.track={keyOf(r)}
+								aria-posinset={index + 1}
+								aria-setsize={board.items.length}
+							>
 								<span class="pos">—</span>
 								<span class="avatar" style="background: {tintFor(keyOf(r))}; color: {colorFor(keyOf(r))};">
 									{initialsFor(keyOf(r))}
@@ -1258,6 +1347,8 @@
 							</li>
 						{/each}
 					</ol>
+					{/snippet}
+					</LongList>
 				{/if}
 			</section>
 		{/if}
@@ -1492,6 +1583,10 @@
 	.runner:hover {
 		border-color: var(--color-border);
 		transform: translateX(calc(2px * var(--dir-sign)));
+	}
+	.runner.held {
+		border-style: dashed;
+		border-color: var(--color-border);
 	}
 	.runner.pending {
 		opacity: 0.75;

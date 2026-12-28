@@ -2011,6 +2011,7 @@ export const messages = {
 	"runs.bulkConfirmMessage": "ランとそのGPSトラックを完全に削除します。元に戻せません。",
 	"runs.loadMore": "さらに{count}件読み込む",
 	"runs.showMore": "さらに{count}件表示",
+	"longList.showing": "{total}件中{shown}件を表示",
 	"runs.emptyNoData": "まだランがありません。",
 	"runs.loadFailed": "ランを読み込めませんでした。",
 	"runs.loadMoreFailed": "これ以上のランを読み込めませんでした。",

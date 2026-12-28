@@ -4,10 +4,14 @@
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import EmptyState from '#lib/components/EmptyState.svelte';
+	import LongList from '#lib/components/LongList.svelte';
+	import { sessionUserId } from '#lib/core/session.ts';
+	import { LONG_LIST_FIRST } from '#lib/util/long_list.ts';
 	import { formatDuration } from '#lib/format/time.ts';
 	import {
 		fetchEventById,
 		fetchEventCheckpoints,
+		fetchFollowedIds,
 		fetchPublicCrossings,
 		fetchRaceSession,
 		type EventCheckpoint
@@ -23,6 +27,7 @@
 	let event = $state<EventWithMeta | null>(null);
 	let checkpoints = $state<EventCheckpoint[]>([]);
 	let board = $state<BoardRunner[]>([]);
+	let pinned = $state.raw<ReadonlySet<string>>(new Set());
 	let loading = $state(true);
 	let notFound = $state(false);
 	let loadError = $state<string | null>(null);
@@ -69,10 +74,24 @@
 				})),
 				raceStartMs
 			);
+			if (board.length > LONG_LIST_FIRST) void readPinned();
 		} catch (e) {
 			loadError = errorCopy(e, m, 'share/event/[id]/results: loadError', 'clubEvent.loadError');
 		} finally {
 			loading = false;
+		}
+	}
+
+	// The viewer's own row and those of people they follow are drawn wherever
+	// they stand. Without the answer the search still reaches every row.
+	async function readPinned() {
+		try {
+			const me = await sessionUserId();
+			if (me === null) return;
+			pinned = new Set([me]);
+			pinned = new Set([me, ...(await fetchFollowedIds(me))]);
+		} catch (e) {
+			console.warn('share/event/results: followed runners read failed', e);
 		}
 	}
 
@@ -134,35 +153,53 @@
 			<EmptyState icon="emoji_events" title={m('checkpoint.publicEmpty')} />
 		{:else}
 			<p class="rp-count">{m('checkpoint.publicFinishers', { n: board.length })}</p>
-			<div class="board-scroll">
-				<table class="results" data-testid="public-results">
-					<thead>
-						<tr>
-							<th>#</th>
-							<th>{m('checkpoint.boardRunner')}</th>
-							<th>{m('checkpoint.boardStatus')}</th>
-							{#each checkpoints as cp (cp.id)}
-								<th class="col-cp">{cp.name}</th>
-							{/each}
-						</tr>
-					</thead>
-					<tbody>
-						{#each board as r, i (r.key)}
-							<tr data-testid="public-results-row" class:dnf={r.projection.status === 'dnf'}>
-								<td class="rank">{i + 1}</td>
-								<td>
-									<strong>{runnerName(r)}</strong>
-									{#if r.bib}<span class="bib-tag">#{r.bib}</span>{/if}
-								</td>
-								<td><span class="status-chip status-{r.projection.status}">{statusLabel(r.projection.status)}</span></td>
-								{#each checkpoints as cp (cp.id)}
-									<td class="col-cp">{legActual(r, cp.id)}</td>
+			<LongList
+				groups={[{ key: 'all', items: board }]}
+				label={m('checkpoint.publicTitle')}
+				searchLabel={m('socialPeople.searchAriaLabel')}
+				keyOf={(r) => r.key}
+				textOf={(r) => (r.bib ? `${runnerName(r)} #${r.bib}` : runnerName(r))}
+				isPinned={(r) => r.userId !== null && pinned.has(r.userId)}
+				testid="public-results"
+			>
+				{#snippet group(_, rows, tools)}
+					<div class="board-scroll">
+						<table class="results" aria-rowcount={board.length + 1} data-testid="public-results">
+							<thead>
+								<tr>
+									<th>#</th>
+									<th>{m('checkpoint.boardRunner')}</th>
+									<th>{m('checkpoint.boardStatus')}</th>
+									{#each checkpoints as cp (cp.id)}
+										<th class="col-cp">{cp.name}</th>
+									{/each}
+								</tr>
+							</thead>
+							<tbody>
+								{#each rows as { item: r, index, held } (r.key)}
+									<tr
+										use:tools.track={r.key}
+										aria-rowindex={index + 2}
+										data-testid="public-results-row"
+										class:dnf={r.projection.status === 'dnf'}
+										class:held
+									>
+										<td class="rank">{index + 1}</td>
+										<td>
+											<strong>{runnerName(r)}</strong>
+											{#if r.bib}<span class="bib-tag">#{r.bib}</span>{/if}
+										</td>
+										<td><span class="status-chip status-{r.projection.status}">{statusLabel(r.projection.status)}</span></td>
+										{#each checkpoints as cp (cp.id)}
+											<td class="col-cp">{legActual(r, cp.id)}</td>
+										{/each}
+									</tr>
 								{/each}
-							</tr>
-						{/each}
-					</tbody>
-				</table>
-			</div>
+							</tbody>
+						</table>
+					</div>
+				{/snippet}
+			</LongList>
 		{/if}
 	{/if}
 </main>
@@ -231,6 +268,9 @@
 	tr.dnf strong {
 		text-decoration: line-through;
 		color: var(--color-text-tertiary);
+	}
+	tr.held td {
+		border-top: 1px dashed var(--color-border);
 	}
 	.status-chip {
 		display: inline-block;
