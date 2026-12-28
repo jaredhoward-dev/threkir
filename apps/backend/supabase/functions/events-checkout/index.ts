@@ -20,10 +20,10 @@
 ///     not a cancelled one (event_exceptions) and not past the series end,
 ///   - the sales window is still open,
 ///   - the host has a charges-enabled payout account (else 409),
-///   - capacity is not already full counting going + non-expired pending
-///     + seats held for someone else by a waitlist offer (20270726000002).
-///     A caller already going on the date holds a place and is not counted
-///     out of it (decisions § 3470).
+///   - capacity is not already full counting everybody else who is going, has a
+///     non-expired pending order or holds a waitlist offer (20270726000002),
+///     each once (`event_place_open`, decisions § 3491). A caller already going
+///     on the date holds a place and is not counted out of it (§ 3470).
 ///     A waitlister who has been OFFERED a seat claims it here: their own
 ///     offer is the one hold the count leaves out.
 ///
@@ -173,7 +173,7 @@ Deno.serve(withCors(refuseConnectorTokens(withSentry('events-checkout', async (r
   // event id.
   const { data: event, error: eventErr } = await service
     .from('events')
-    .select('host_user_id, capacity, title, recurrence_until')
+    .select('host_user_id, title, recurrence_until')
     .eq('id', eventId)
     .maybeSingle();
   if (eventErr || !event) {
@@ -298,16 +298,13 @@ Deno.serve(withCors(refuseConnectorTokens(withSentry('events-checkout', async (r
   const orderId = hold.orderId ?? crypto.randomUUID();
 
   // Capacity precheck (service role — counts every buyer's pending
-  // reservation, not just the caller's). going + non-expired pending.
-  // Skipped when reusing a live hold: that reservation is the caller's
-  // own and is already inside the count, so re-checking it would 409 a
-  // double-click on any class the caller has themselves filled.
+  // reservation, not just the caller's). Skipped when reusing a live hold:
+  // that reservation is a place the caller already has.
   if (!hold.orderId) {
     const capacityOutcome = await precheckCapacity(
       service,
       eventId,
       instanceStart,
-      (event.capacity as number | null) ?? null,
       user.id,
     );
     if (capacityOutcome === 'unknown') {

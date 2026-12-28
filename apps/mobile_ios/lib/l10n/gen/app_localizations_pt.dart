@@ -21340,6 +21340,17 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String eventRefundsReturnedByHand(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count pessoas inscritas já tinham sido reembolsadas',
+      one: '$count pessoa inscrita já tinha sido reembolsada',
+    );
+    return '$_temp0 por outra via.';
+  }
+
+  @override
   String eventRefundsIncomplete(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -50820,6 +50831,17 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       one: '$count pessoa inscrita está recebendo',
     );
     return '$_temp0 o reembolso integral.';
+  }
+
+  @override
+  String eventRefundsReturnedByHand(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count pessoas inscritas já tinham recebido',
+      one: '$count pessoa inscrita já tinha recebido',
+    );
+    return '$_temp0 o dinheiro de volta por outro meio.';
   }
 
   @override

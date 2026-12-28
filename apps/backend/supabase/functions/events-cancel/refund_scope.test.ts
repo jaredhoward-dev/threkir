@@ -148,7 +148,7 @@ async function press(world: World) {
 }
 
 const summary = (over: Row = {}) => ({
-  outcome: 'complete', initiated: 0, already_refunded: 0, released: 0, failed: 0, failed_order_ids: [], ...over,
+  outcome: 'complete', initiated: 0, already_refunded: 0, returned_by_hand: 0, released: 0, failed: 0, failed_order_ids: [], ...over,
 });
 
 Deno.test('a called-off date: every payment refunded, an open checkout released, in the shape a cancel answers', async () => {
@@ -262,7 +262,16 @@ Deno.test('an erased buyer paid back by hand is not paid twice, and one who took
   for (const [settled, refunded] of [[['date_dropped', 'refund_returned'], []], [['date_dropped'], ['pi_k']], [['paid_without_seat'], ['pi_k']]] as const) {
     const r = await press({ states: ['called_off'], orders: [], retained: [kept('k', { state: 'needs_person' })], settled: [...settled] });
     assertEquals([r.status, r.refunded], [200, [...refunded]], settled.join());
+    assertEquals(r.body.refunds, summary(refunded.length ? { initiated: 1 } : { returned_by_hand: 1 }), settled.join());
   }
+});
+
+Deno.test('a payment returned by hand is counted apart from the refunds under way', async () => {
+  const r = await press({ states: ['called_off'], orders: [order('a')], settled: ['refund_returned'] });
+  assertEquals([r.body.refunds, r.refunded], [summary({ returned_by_hand: 1 }), []]);
+  // One Stripe says is refunded already is on its way, as before.
+  const sent = await press({ states: ['called_off'], orders: [order('a')] });
+  assertEquals((await sent.again()).body.refunds, summary({ already_refunded: 1 }));
 });
 
 Deno.test('erased buyers owed with Stripe unset, or unreadable, refuse before anything is sent', async () => {

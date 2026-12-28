@@ -157,7 +157,7 @@ export async function refundOrder(
   }
 
   const settled = await handSettlement(service, order.id, unseated);
-  if (settled === 'returned') return { orderId: order.id, outcome: 'already_refunded' };
+  if (settled === 'returned') return { orderId: order.id, outcome: 'already_refunded', byHand: true };
   if (settled !== 'none') {
     return {
       orderId: order.id,

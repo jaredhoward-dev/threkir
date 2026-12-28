@@ -300,6 +300,32 @@ void main() {
     });
 
     realtimeWidgetTest(
+        'a cancel whose only payment was returned by hand starts no refund and '
+        'says so (decisions § 3491)', (tester) async {
+      final social = _CancelSocial(
+        startsAt: aheadBy(7),
+        refunds: const OccurrenceRefundSummary(
+          complete: true,
+          initiated: 0,
+          alreadyRefunded: 0,
+          returnedByHand: 1,
+          released: 0,
+          failed: 0,
+          failedOrderIds: [],
+        ),
+      );
+      await pump(tester, social);
+      await reveal(tester, find.byKey(const Key('cancel-occurrence')));
+      await tester.tap(find.byKey(const Key('cancel-occurrence')));
+      await tester.pumpAndSettle();
+      await confirm(tester);
+      expect(
+          find.text(
+              'Cancelled. 1 registrant was already paid back another way.'),
+          findsOneWidget);
+    });
+
+    realtimeWidgetTest(
         'a series offers both cancels, and the series cancel reports its refunds',
         (tester) async {
       final social = _CancelSocial(
@@ -893,6 +919,42 @@ void main() {
       expect(find.text(l10n.eventRefundsOwed(1)), findsNothing);
       expect(enabled(tester, refundNow(gone)), isTrue);
     });
+
+    for (final (sent, byHand, says) in [
+      (
+        1,
+        2,
+        '1 registrant is being refunded in full. '
+            '2 registrants were already paid back another way.'
+      ),
+      (0, 1, '1 registrant was already paid back another way.'),
+    ]) {
+      realtimeWidgetTest(
+          'Refund now says apart who had been paid back by hand: $sent sent, '
+          '$byHand by hand (decisions § 3491)', (tester) async {
+        final start = aheadBy(7);
+        final social = _CancelSocial(
+          startsAt: start,
+          cancelled: {start},
+          refunds: OccurrenceRefundSummary(
+            complete: true,
+            initiated: sent,
+            alreadyRefunded: 0,
+            returnedByHand: byHand,
+            released: 0,
+            failed: 0,
+            failedOrderIds: const [],
+          ),
+        )..orders = [order(start, 'paid', owed: true)];
+        await pump(tester, social);
+        await reveal(tester, refundNow(start));
+        await tester.tap(refundNow(start));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(find.text(says), findsOneWidget);
+        await settle(tester);
+      });
+    }
 
     realtimeWidgetTest('Refund now that leaves some says how many',
         (tester) async {

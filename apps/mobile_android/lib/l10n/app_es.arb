@@ -5674,6 +5674,7 @@
   "eventRefundsConfirmTitle": "¿Reembolsar a {count, plural, one{{count} persona que pagó} other{{count} personas que pagaron}} por el {date}?",
   "eventRefundsConfirmBody": "Esto no se puede deshacer. Si quieres que conserven su plaza, vuelve a poner la fecha.",
   "eventRefundsStarted": "{count, plural, one{{count} persona inscrita recibe} other{{count} personas inscritas reciben}} el reembolso completo.",
+  "eventRefundsReturnedByHand": "{count, plural, one{{count} persona inscrita ya había recibido} other{{count} personas inscritas ya habían recibido}} su dinero por otra vía.",
   "eventRefundsIncomplete": "No se {count, plural, one{pudo iniciar {count} reembolso} other{pudieron iniciar {count} reembolsos}}. Usa «Reembolsar ahora» para volver a intentarlo.",
   "eventRefundsDateBackOn": "Esta fecha vuelve a estar en pie, así que no se ha reembolsado nada.",
   "eventRefundsStopped": "Esta fecha vuelve a estar en pie, así que no se {count, plural, one{ha enviado {count} reembolso} other{han enviado {count} reembolsos}}.",

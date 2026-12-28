@@ -25,6 +25,7 @@ test('parseOccurrenceRefundSummary: reads the function body and refuses anything
 		outcome: 'incomplete',
 		initiated: 3,
 		already_refunded: 1,
+		returned_by_hand: 2,
 		released: 0,
 		failed: 1,
 		failed_order_ids: ['o9']
@@ -32,6 +33,13 @@ test('parseOccurrenceRefundSummary: reads the function body and refuses anything
 	assert.deepEqual(parseOccurrenceRefundSummary(ok), ok);
 	const done = { ...ok, outcome: 'complete', failed: 0, failed_order_ids: [] };
 	assert.deepEqual(parseOccurrenceRefundSummary(done), done);
+	const { returned_by_hand: _, ...older } = ok;
+	assert.deepEqual(parseOccurrenceRefundSummary(older), { ...ok, returned_by_hand: 0 }, 'a function from before the field');
+	// A buyer who erased their account is counted and never named (decisions § 3477).
+	const unnamed = { ...ok, failed: 2 };
+	assert.deepEqual(parseOccurrenceRefundSummary(unnamed), unnamed);
+	const nobodyNamed = { ...ok, failed_order_ids: [] };
+	assert.deepEqual(parseOccurrenceRefundSummary(nobodyNamed), nobodyNamed);
 	for (const bad of [
 		null,
 		undefined,
@@ -42,9 +50,12 @@ test('parseOccurrenceRefundSummary: reads the function body and refuses anything
 		{ ...ok, failed: '1' },
 		{ ...ok, failed_order_ids: 'o9' },
 		{ ...ok, failed_order_ids: [9] },
-		// The two shapes that would read a failure as a success.
+		{ ...ok, returned_by_hand: -1 },
+		{ ...ok, returned_by_hand: '1' },
+		// The shapes that would read a failure as a success.
 		{ ...ok, outcome: 'complete' },
-		{ ...ok, failed_order_ids: [] }
+		{ ...done, failed_order_ids: ['o9'] },
+		{ ...ok, failed_order_ids: ['o9', 'o10'] }
 	]) {
 		assert.equal(parseOccurrenceRefundSummary(bad), null, JSON.stringify(bad));
 	}
@@ -249,19 +260,33 @@ test('refundNowAsks: a dropped date asks and names everyone the press refunds, a
 });
 
 test('Refund now speaks of refunds and never of cancelling, in every language', () => {
-	const done = { outcome: 'complete' as const, initiated: 2, already_refunded: 1, released: 0, failed: 0, failed_order_ids: [] };
-	assert.deepEqual(refundNowCopy(done), { key: 'clubEvent.refundNowStarted', n: 3, ok: true });
+	const done = { outcome: 'complete' as const, initiated: 2, already_refunded: 1, returned_by_hand: 0, released: 0, failed: 0, failed_order_ids: [] };
+	assert.deepEqual(refundNowCopy(done), { key: 'clubEvent.refundNowStarted', n: 3, ok: true, byHand: 0 });
 	assert.deepEqual(refundNowCopy({ ...done, outcome: 'incomplete', failed: 1, failed_order_ids: ['a'] }), {
 		key: 'clubEvent.refundNowIncomplete',
 		n: 1,
-		ok: false
+		ok: false,
+		byHand: 0
 	});
 	assert.deepEqual(refundNowCopy({ ...done, outcome: 'incomplete', failed: 1, failed_order_ids: ['a'], date_back_on: true }), {
 		key: 'clubEvent.refundNowStopped',
 		n: 1,
-		ok: false
+		ok: false,
+		byHand: 0
 	});
 	assert.equal(refundNowCopy({ ...done, initiated: 0, already_refunded: 0, released: 1 }), null);
+
+	assert.deepEqual(
+		refundNowCopy({ ...done, returned_by_hand: 2 }),
+		{ key: 'clubEvent.refundNowStarted', n: 3, ok: true, byHand: 2 },
+		'money returned by hand is not among the refunds under way'
+	);
+	assert.deepEqual(refundNowCopy({ ...done, initiated: 0, already_refunded: 0, returned_by_hand: 1 }), {
+		key: 'clubEvent.refundsReturnedByHand',
+		n: 1,
+		ok: true,
+		byHand: 0
+	});
 
 	const refusals = ['date_still_on', 'event_not_found', 'stripe_not_configured', 'not_event_organiser', 'refund_failed', ''].map(refundNowRefusalKey);
 	assert.deepEqual(refusals, [

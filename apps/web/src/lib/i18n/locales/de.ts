@@ -7300,6 +7300,7 @@ export const messages = {
 	"clubEvent.occurrenceRefundsRetry": "Jetzt erstatten",
 	"clubEvent.occurrenceRefundsRetrying": "Wird erstattet…",
 	"clubEvent.refundNowStarted": "{n, plural, one {# angemeldete Person bekommt} other {# angemeldete Personen bekommen}} den vollen Betrag erstattet.",
+	"clubEvent.refundsReturnedByHand": "{n, plural, one {# angemeldete Person hat} other {# angemeldete Personen haben}} das Geld bereits auf anderem Weg zurückbekommen.",
 	"clubEvent.refundNowIncomplete": "{n, plural, one {# Erstattung konnte} other {# Erstattungen konnten}} nicht gestartet werden. Die Liste auf dieser Seite zeigt, was noch offen ist.",
 	"clubEvent.refundNowNotConfigured": "Zahlungen sind gerade nicht verfügbar, deshalb wurde keine Erstattung gestartet. Versuche es später erneut.",
 	"clubEvent.refundNowNotOrganiser": "Nur Eventorganisatoren dieses Clubs können einen Termin erstatten.",

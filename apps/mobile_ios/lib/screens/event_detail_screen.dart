@@ -3233,7 +3233,10 @@ class _EventDetailScreenState extends State<EventDetailScreen>
                 : l10n.eventRefundsIncomplete(refunds.failed),
             duration: const Duration(seconds: 6));
       } else if (refunds.refunded > 0) {
-        _sayOutcome(l10n.eventRefundsStarted(refunds.refunded));
+        _sayWithReturnedByHand(
+            l10n.eventRefundsStarted(refunds.refunded), refunds);
+      } else if (refunds.returnedByHand > 0) {
+        _sayOutcome(l10n.eventRefundsReturnedByHand(refunds.returnedByHand));
       }
       await _load();
       await _refundsRead;
@@ -3413,11 +3416,25 @@ class _EventDetailScreenState extends State<EventDetailScreen>
       return;
     }
     if (refunds != null && refunds.refunded > 0) {
-      _sayOutcome(l10n.eventCancelRefundsStarted(refunds.refunded));
+      _sayWithReturnedByHand(
+          l10n.eventCancelRefundsStarted(refunds.refunded), refunds);
       return;
     }
+    _sayWithReturnedByHand(
+        series ? l10n.eventSeriesCancelledToast : l10n.eventCancelledToast,
+        refunds);
+  }
+
+  /// Someone paid back by hand is not being refunded now, so they get their own
+  /// sentence after the one about those who are (decisions § 3491).
+  void _sayWithReturnedByHand(String first, OccurrenceRefundSummary? refunds) {
+    final n = refunds?.returnedByHand ?? 0;
+    if (n == 0) return _sayOutcome(first);
+    final l10n = AppLocalizations.of(context);
     _sayOutcome(
-        series ? l10n.eventSeriesCancelledToast : l10n.eventCancelledToast);
+        l10n.commonSentencePair(
+            withoutFinalStop(first), l10n.eventRefundsReturnedByHand(n)),
+        duration: const Duration(seconds: 6));
   }
 
   String _cancelErrorMessage(Object err) {

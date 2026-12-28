@@ -26841,6 +26841,15 @@
       }
     }
   },
+  "eventRefundsReturnedByHand": "{count, plural, one{{count} registrant was} other{{count} registrants were}} already paid back another way.",
+  "@eventRefundsReturnedByHand": {
+    "description": "Banner after Refund now or a host cancel, for people whose money had already been returned outside Stripe. Shown alone or after the sentence about the refunds that were sent",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "eventRefundsIncomplete": "{count, plural, one{{count} refund} other{{count} refunds}} couldn't be started. Use Refund now to try again.",
   "@eventRefundsIncomplete": {
     "description": "Banner after Refund now when some refunds could not be started",

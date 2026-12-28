@@ -5674,6 +5674,7 @@
   "eventRefundsConfirmTitle": "Allen, die für {date} bezahlt haben, das Geld erstatten ({count, plural, one{{count} Person} other{{count} Personen}})?",
   "eventRefundsConfirmBody": "Das lässt sich nicht rückgängig machen. Sollen die Plätze bestehen bleiben, setze stattdessen den Termin wieder an.",
   "eventRefundsStarted": "{count, plural, one{{count} angemeldete Person bekommt} other{{count} angemeldete Personen bekommen}} den vollen Betrag erstattet.",
+  "eventRefundsReturnedByHand": "{count, plural, one{{count} angemeldete Person hat} other{{count} angemeldete Personen haben}} das Geld bereits auf anderem Weg zurückbekommen.",
   "eventRefundsIncomplete": "{count, plural, one{{count} Erstattung konnte} other{{count} Erstattungen konnten}} nicht gestartet werden. Nutze „Jetzt erstatten“, um es erneut zu versuchen.",
   "eventRefundsDateBackOn": "Dieser Termin findet wieder statt, deshalb wurde nichts erstattet.",
   "eventRefundsStopped": "Dieser Termin findet wieder statt, deshalb {count, plural, one{wurde {count} Erstattung} other{wurden {count} Erstattungen}} nicht gesendet.",

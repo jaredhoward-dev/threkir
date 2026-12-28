@@ -7319,6 +7319,7 @@ export const en = {
 	"clubEvent.occurrenceRefundsRetry": "Refund now",
 	"clubEvent.occurrenceRefundsRetrying": "Refunding…",
 	"clubEvent.refundNowStarted": "{n, plural, one {# registrant is} other {# registrants are}} being refunded in full.",
+	"clubEvent.refundsReturnedByHand": "{n, plural, one {# registrant was} other {# registrants were}} already paid back another way.",
 	"clubEvent.refundNowIncomplete": "{n, plural, one {# refund} other {# refunds}} couldn't be started. The list on this page shows what is still owed.",
 	"clubEvent.refundNowNotConfigured": "Payments aren't available right now, so no refund was started. Try again later.",
 	"clubEvent.refundNowNotOrganiser": "Only an organiser of this club can refund a date.",

@@ -405,6 +405,7 @@ Deno.test('refundOrder — a payment a person settled is never refunded by itsel
     const { stripe, keys } = fakeStripe();
     const result = await refundOrder(stripe, db.client, ORDER);
     assertEquals([result.outcome, result.code, keys.length], [outcome, code, 0], reason);
+    assertEquals(result.byHand, outcome === 'already_refunded' ? true : undefined, reason);
   }
 });
 

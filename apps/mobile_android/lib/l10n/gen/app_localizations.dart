@@ -32614,6 +32614,12 @@ abstract class AppLocalizations {
   /// **'{count, plural, one{{count} registrant is} other{{count} registrants are}} being refunded in full.'**
   String eventRefundsStarted(int count);
 
+  /// Banner after Refund now or a host cancel, for people whose money had already been returned outside Stripe. Shown alone or after the sentence about the refunds that were sent
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} registrant was} other{{count} registrants were}} already paid back another way.'**
+  String eventRefundsReturnedByHand(int count);
+
   /// Banner after Refund now when some refunds could not be started
   ///
   /// In en, this message translates to:

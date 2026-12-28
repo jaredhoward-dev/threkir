@@ -5674,6 +5674,7 @@
   "eventRefundsConfirmTitle": "{date}の料金を支払った{count, plural, other{{count}名}}に返金しますか？",
   "eventRefundsConfirmBody": "この操作は元に戻せません。参加枠を残したい場合は、代わりに日程を元に戻してください。",
   "eventRefundsStarted": "{count, plural, other{{count}名}}の登録者に全額を返金しています。",
+  "eventRefundsReturnedByHand": "{count, plural, other{{count}名}}の登録者には、すでに別の方法で返金済みです。",
   "eventRefundsIncomplete": "{count, plural, other{{count}件}}の返金を開始できませんでした。「今すぐ返金」から再度お試しください。",
   "eventRefundsDateBackOn": "この日程は再び開催予定になったため、返金は行われていません。",
   "eventRefundsStopped": "この日程は再び開催予定になったため、{count, plural, other{{count}件}}の返金は行われていません。",

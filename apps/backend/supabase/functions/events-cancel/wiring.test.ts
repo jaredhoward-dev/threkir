@@ -268,7 +268,7 @@ Deno.test('checkout refuses an instant past an ended series', async () => {
   const checkout = await Deno.readTextFile(new URL('../events-checkout/index.ts', import.meta.url));
   const gate = await Deno.readTextFile(new URL('../events-checkout/occurrence.ts', import.meta.url));
   assert(
-    /\.select\('host_user_id, capacity, title, recurrence_until'\)/.test(checkout),
+    /\.select\('host_user_id, title, recurrence_until'\)/.test(checkout),
     'events-checkout must read recurrence_until to know a series has ended',
   );
   assert(
