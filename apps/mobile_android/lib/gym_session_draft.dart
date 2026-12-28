@@ -78,7 +78,7 @@ Future<void> saveGymDraftAsIs(
         LocalGymStore store, StoredGymWorkout draft, AccountMark mark) =>
     store.updateLocal(
       draft.id,
-      from: (copy: draft.copy, stored: draft, mark: mark),
+      from: (copy: draft.copy, era: mark.era, mark: mark),
       metadata: {...(draft.row['metadata'] as Map? ?? const {})}
         ..remove(MetadataKeys.gymSessionDraft),
     );

@@ -256,7 +256,7 @@ void main() {
   /// What a form opened on [id] now starts from.
   GymEditStart startOf(String id) {
     final held = phone.byId(id)!;
-    return (copy: held.copy, stored: held, mark: phone.accountMark());
+    return (copy: held.copy, era: phone.era, mark: phone.accountMark());
   }
 
   void settledOn(List<String> want, {GymWorkoutNotice? notice}) {
@@ -440,12 +440,148 @@ void main() {
         });
 
         if (unsent) {
-          test('private in the form, it does not turn public $how', () async {
+          test('made public on web, a form that left it alone keeps it so $how',
+              () async {
             await save(opened: false, onAccount: true, form: false);
-            expect(account.rows['w']!['is_public'], isFalse);
+            expect(account.rows['w']!['is_public'], isTrue);
           });
         }
       }
+
+      test(
+          'a switch to public that was not sent is still sent '
+          '(refreshed since: $refreshed)', () async {
+        await phone.updateLocal('w', isPublic: true);
+        openIt();
+        await outAndBack();
+        if (refreshed) await refresh();
+        await phone.updateLocal('w', from: from, title: 'Mine', isPublic: true);
+        await phone.syncWithServer(account);
+        expect(account.rows['w']!['is_public'], isTrue);
+      });
+
+      for (final gone in [false, true]) {
+        test(
+            'a set sent while the form was open, then '
+            '${gone ? 'deleted' : 'changed'} on web, stays so '
+            '(refreshed since: $refreshed)', () async {
+          final sets = [
+            _in('Squat', 5, 100), _in('Row', 8, 50), _in('Dip', 6, 0), //
+          ];
+          await phone.updateLocal('w', sets: sets);
+          openIt();
+          await phone.syncWithServer(account);
+          account.put('w', [
+            _s('Squat', 5, 100), _s('Row', 8, 50), //
+            if (!gone) _s('Dip', 9, 0),
+          ]);
+          await outAndBack();
+          if (refreshed) await refresh();
+          await phone.updateLocal('w', from: from, title: 'Mine', sets: sets);
+          await phone.syncWithServer(account);
+          settledOn([
+            'Squat 5x100.0', 'Row 8x50.0', if (!gone) 'Dip 9x0.0', //
+          ]);
+          expect(account.rows['w']!['title'], 'Mine');
+        });
+      }
+
+      test(
+          'a first save sent while the form was open, then changed on web, '
+          'stays so (refreshed since: $refreshed)', () async {
+        await phone.createLocal(
+            mark: phone.accountMark(),
+            id: 'n',
+            startedAt: DateTime.utc(2026, 6, 2),
+            sets: [_in('Dip', 6, 0)]);
+        openIt('n');
+        await phone.syncWithServer(account);
+        account.put('n', [_s('Dip', 9, 0)]);
+        await outAndBack();
+        if (refreshed) await refresh();
+        await phone.updateLocal('n',
+            from: from, sets: [_in('Dip', 6, 0), _in('Curl', 10, 10)]);
+        await phone.syncWithServer(account);
+        expect(_show(account.sets['n']!), ['Dip 9x0.0', 'Curl 10x10.0']);
+        expect(phone.byId('n')!.notice, isNull);
+      });
+
+      for (final private in [false, true]) {
+        test(
+            'an edit an older app kept drops nothing of a later version '
+            '(private there: $private, refreshed since: $refreshed)', () async {
+          await phone.persist(StoredGymWorkout(
+            row: {...account.rows['w']!, 'is_public': true},
+            sets: [_s('Squat', 5, 105)],
+            syncState: SyncState.pendingUpdate,
+            lastModifiedAt: DateTime.utc(2025),
+          ));
+          account.put('w', [_s('Squat', 5, 100), _s('Curl', 1, 1)],
+              row: {'is_public': !private});
+          // Later than that edit, and before the form is saved.
+          account.rows['w']!['last_modified_at'] = '2025-06-01T10:00:00.000Z';
+          openIt();
+          await outAndBack();
+          if (refreshed) await refresh();
+          await phone.updateLocal('w',
+              from: from,
+              title: 'Mine',
+              isPublic: true,
+              sets: [_in('Squat', 5, 105)]);
+          await phone.syncWithServer(account);
+          settledOn(['Squat 5x100.0', 'Squat 5x105.0', 'Curl 1x1.0'],
+              notice: GymWorkoutNotice.keptBoth);
+          expect(account.rows['w']!['title'], 'Mine');
+          expect(account.rows['w']!['is_public'], !private);
+        });
+      }
+
+      test(
+          'one a backup brought is still known as that '
+          '(refreshed since: $refreshed)', () async {
+        final record = phone.byId('w')!.toJson();
+        await phone.clear();
+        await phone.restoreFromBackup([record], mark: phone.accountMark());
+        expect(phone.byId('w')!.restored, isTrue);
+        openIt();
+        account.put('w', [_s('Squat', 5, 100)]);
+        await outAndBack();
+        if (refreshed) await refresh();
+        await phone.updateLocal('w', from: from, title: 'Mine');
+        expect(phone.byId('w')!.restored, isTrue);
+        await phone.syncWithServer(account);
+        expect(_show(account.sets['w']!), ['Squat 5x100.0']);
+        expect(account.rows['w']!['title'], 'Mine');
+      });
+
+      test(
+          'a session discarded after it is deleted on the account '
+          '(refreshed since: $refreshed)', () async {
+        account.put('w', [_s('Squat', 5, 100)], row: {'metadata': _open});
+        await refresh();
+        openIt();
+        await outAndBack();
+        if (refreshed) await refresh();
+        await phone.discardSession('w', from: from);
+        await phone.syncWithServer(account);
+        expect(account.deleted, ['w']);
+        expect(phone.rowsById, isEmpty);
+      });
+
+      test(
+          'a session discarded after it was finished on web stays '
+          '(refreshed since: $refreshed)', () async {
+        account.put('w', [_s('Squat', 5, 100)], row: {'metadata': _open});
+        await refresh();
+        openIt();
+        await outAndBack();
+        account.put('w', [_s('Squat', 5, 100)], row: {'metadata': _done});
+        if (refreshed) await refresh();
+        await phone.discardSession('w', from: from);
+        await phone.syncWithServer(account);
+        expect(account.deleted, isEmpty);
+        settledOn(['Squat 5x100.0']);
+      });
 
       test(
           'a first save with no answer, made private on web since, stays '
@@ -474,6 +610,28 @@ void main() {
         expect(phone.byId('n')!.notice, isNull);
       });
     }
+
+    test('a discard asks nothing for a session never sent, or for another '
+        'account', () async {
+      await phone.createLocal(
+          mark: phone.accountMark(),
+          id: 'n',
+          startedAt: DateTime.utc(2026, 6, 2),
+          metadata: _open,
+          sets: [_in('Dip', 6, 0)]);
+      openIt('n');
+      await outAndBack();
+      await phone.discardSession('n', from: from);
+      expect(phone.rowsById, isEmpty);
+
+      account.put('w', [_s('Squat', 5, 100)], row: {'metadata': _open});
+      await refresh();
+      openIt();
+      await outAndBack();
+      signedIn = 'b';
+      await phone.discardSession('w', from: from);
+      expect(phone.rowsById, isEmpty);
+    });
 
     test('is laid over an edit made since the return', () async {
       account.put('w', [_s('Squat', 5, 100), _s('Row', 8, 50)],
@@ -679,7 +837,7 @@ void main() {
     await account.sent.future;
     final shown = phone.byId('w')!;
     await phone.updateLocal('w',
-        from: (copy: shown.copy, stored: shown, mark: phone.accountMark()),
+        from: (copy: shown.copy, era: phone.era, mark: phone.accountMark()),
         sets: [_in('Squat', 5, 100), _in('Row', 10, 50), _in('Curl', 1, 1)]);
     account.hold!.complete();
     await drain;
@@ -957,6 +1115,22 @@ void main() {
         notice: GymWorkoutNotice.keptBoth);
   });
 
+  test('an edit on top of one an older app version kept leaves it the older',
+      () async {
+    await phone.persist(StoredGymWorkout(
+      row: {...account.rows['w']!},
+      sets: [_s('Squat', 5, 105)],
+      syncState: SyncState.pendingUpdate,
+      lastModifiedAt: DateTime.utc(2025),
+    ));
+    account.put('w', [_s('Squat', 5, 100), _s('Curl', 1, 1)]);
+    account.rows['w']!['last_modified_at'] = '2025-06-01T10:00:00.000Z';
+    await phone.updateLocal('w', title: 'Mine');
+    await phone.syncWithServer(account);
+    settledOn(['Squat 5x100.0', 'Squat 5x105.0', 'Curl 1x1.0'],
+        notice: GymWorkoutNotice.keptBoth);
+  });
+
   group('a session open on two devices', () {
     setUp(() async {
       account.put('w', [_s('Squat', 5, 100)], row: {'metadata': _open});
@@ -994,7 +1168,7 @@ void main() {
         last = (copy: GymWorkoutCopy(
           row: {...last.copy.row, 'metadata': meta},
           sets: LocalGymStore.gymSetMaps(sets),
-        ), stored: phone.byId('w')!, mark: phone.accountMark());
+        ), era: phone.era, mark: phone.accountMark());
         await phone.syncWithServer(account);
       }
       settledOn(['Squat 5x100.0', 'Row 8x50.0', 'Dip 6x0.0', 'Dip 7x0.0']);

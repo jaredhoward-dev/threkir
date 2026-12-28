@@ -19,7 +19,7 @@ import '../l10n/gen/app_localizations.dart';
 import '../local_gym_store.dart';
 import '../local_routine_store.dart';
 import '../metrics.dart';
-import '../offline_sync_store.dart' show AccountMark;
+import '../offline_sync_store.dart' show AccountMark, StoreEra;
 import '../preferences.dart';
 import '../progression_prefill.dart';
 import '../typed_decimal.dart';
@@ -184,8 +184,8 @@ class _GymSessionScreenState extends State<GymSessionScreen> {
     setState(() => _finishedElsewhere = true);
   }
 
-  GymEditStart _written(GymWorkoutCopy copy, StoredGymWorkout stored) =>
-      (copy: copy, stored: stored, mark: _mark);
+  GymEditStart _written(GymWorkoutCopy copy, StoreEra era) =>
+      (copy: copy, era: era, mark: _mark);
 
   /// [stored] is null when a sign-out took the row as it was written: the next
   /// save then still counts from the write before.
@@ -201,7 +201,7 @@ class _GymSessionScreenState extends State<GymSessionScreen> {
         },
         sets: LocalGymStore.gymSetMaps(sets),
       ),
-      stored,
+      widget.gymStore.era,
     );
   }
 
@@ -667,7 +667,7 @@ class _GymSessionScreenState extends State<GymSessionScreen> {
     _draftId = draft.id;
     _lastWritten = _written(
       GymWorkoutCopy(row: draft.row, sets: draft.sets),
-      draft,
+      _mark.era,
     );
     try {
       final meta = draft.row['metadata'];
@@ -706,7 +706,7 @@ class _GymSessionScreenState extends State<GymSessionScreen> {
           row: draft.row,
           sets: LocalGymStore.gymSetMaps(_buildSets()),
         ),
-        draft,
+        _mark.era,
       );
       final savedS = (draft.row['duration_s'] as num?)?.toInt();
       if (savedS != null && savedS > 0) {
@@ -809,10 +809,8 @@ class _GymSessionScreenState extends State<GymSessionScreen> {
       final id = _draftId;
       _draftId = null;
       if (id == null) return;
-      final held = widget.gymStore.byId(id);
-      if (held != null && !isOpenGymSession(held.row['metadata'])) return;
       try {
-        await widget.gymStore.deleteLocal(id);
+        await widget.gymStore.discardSession(id, from: _lastWritten);
       } catch (e) {
         debugPrint('gym session draft discard failed: $e');
       }

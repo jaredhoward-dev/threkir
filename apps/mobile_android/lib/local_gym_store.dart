@@ -34,12 +34,12 @@ enum GymWorkoutNotice {
 
 /// What a form or a session screen built its values on: the workout as it was
 /// then, and whose, so that one left open over a sign-out never writes into the
-/// next account. `stored` is the row the phone held then: a sign-out takes it
-/// away, and only it says which of its changes the account has (decisions
+/// next account. `era` is the store's from when `copy` was read or written: once
+/// a sign-out has ended it, it says how the workout stood by then (decisions
 /// § 3512).
 typedef GymEditStart = ({
   GymWorkoutCopy copy,
-  StoredGymWorkout stored,
+  StoreEra era,
   AccountMark mark,
 });
 
@@ -183,62 +183,6 @@ class StoredGymWorkout implements SyncEntry {
         notice: notice,
         lastModifiedAt: lastModifiedAt,
       );
-
-  /// This row with [form]'s edit in it, for a phone that no longer holds it. It
-  /// may have been sent since it was read, so it joins what was sent without an
-  /// answer, over the same version of the account's.
-  ///
-  /// It is public only when the account's copy is too, or the runner has just
-  /// [switchedPublic] it: the account may have been made private since. The
-  /// base is told so that every later merge answers the same.
-  StoredGymWorkout _putBack(
-    GymMerge form, {
-    required bool switchedPublic,
-    required DateTime at,
-  }) {
-    final edited = form.copy;
-    final from = base ??
-        (syncState == SyncState.pendingCreate
-            ? GymWorkoutCopy(
-                row: {
-                  'metadata': {
-                    if (isOpenGymSession(row['metadata']))
-                      MetadataKeys.gymSessionDraft:
-                          copy.metadata[MetadataKeys.gymSessionDraft],
-                  },
-                },
-                sets: const [],
-              )
-            : null);
-    final asked = edited.row['is_public'] == true;
-    final neverRead =
-        syncState == SyncState.pendingCreate && from?.version == null;
-    final public = asked &&
-        (switchedPublic || neverRead || from?.row['is_public'] == true);
-    final wasPublic = asked ? public && !switchedPublic : true;
-    GymWorkoutCopy told(GymWorkoutCopy c) => GymWorkoutCopy(
-          row: {...c.row, 'is_public': wasPublic},
-          sets: c.sets,
-          version: c.version,
-        );
-    return StoredGymWorkout(
-      row: {
-        ...row,
-        for (final f in kGymWorkoutFields) f: edited.row[f],
-        if (edited.metadata.isNotEmpty || row['metadata'] != null)
-          'metadata': edited.metadata,
-        'is_public': public,
-        'last_modified_at': at.toIso8601String(),
-      },
-      sets: edited.sets,
-      syncState: syncState,
-      editedSinceSent: syncState == SyncState.pendingCreate,
-      base: from == null ? null : told(from),
-      sent: [for (final c in [...creates, ...sent, copy]) told(c)],
-      notice: form.keptBoth ? GymWorkoutNotice.keptBoth : notice,
-      lastModifiedAt: at,
-    );
-  }
 
   @override
   Map<String, dynamic> toJson() => {
@@ -813,21 +757,20 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
   }) async {
     await changeRow(id, (held) {
       if (held == null && from == null) return null;
-      final stored = from?.stored;
-      // The row the screen last knew went with a sign-out, and what is here now
-      // came from elsewhere.
-      final wentMeanwhile = from != null &&
-          !from.mark.stands &&
-          from.mark.mayWrite &&
-          (held == null || !identicalGymWorkout(held.copy, from.stored.copy));
-      final existing = held ??
-          (wentMeanwhile
-              ? stored!
-              : StoredGymWorkout(
-                  row: from!.copy.row,
-                  sets: from.copy.sets,
-                  syncState: SyncState.synced,
-                ));
+      final taken = from == null ? null : _takenBySignOut(id, from);
+      final left = taken?.syncState == SyncState.synced ? null : taken;
+      final editedSince = held != null && held.syncState != SyncState.synced;
+      // Its unsent work is an edit of the version it was made on, whatever has
+      // been read from the account since: the push merges the two.
+      final existing = !editedSince && left != null
+          ? left
+          : held ??
+              taken ??
+              StoredGymWorkout(
+                row: from!.copy.row,
+                sets: from.copy.sets,
+                syncState: SyncState.synced,
+              );
       final now = DateTime.now().toUtc();
       final start = from?.copy ?? existing.copy;
       var edited = GymWorkoutCopy(
@@ -842,68 +785,122 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
         sets: sets != null ? gymSetMaps(sets) : start.sets,
       );
       var notice = existing.notice;
-      if (wentMeanwhile && stored!.syncState != SyncState.synced) {
-        final mine = stored._putBack(
-          mergeGymWorkout(base: start, local: edited, server: stored.copy),
-          switchedPublic:
-              edited.row['is_public'] == true && start.row['is_public'] != true,
-          at: now,
+      if (from != null) {
+        var merged = mergeGymWorkout(
+          base: start,
+          local: edited,
+          server: left?.copy ?? existing.copy,
         );
-        // A copy read from the account since is merged when this is sent, with
-        // what this phone had sent of it known.
-        if (held == null || held.syncState == SyncState.synced) {
-          if (mine.syncState == SyncState.pendingCreate) noteMayBeSent(id);
-          return mine;
-        }
-        final base = mine.base;
-        final before = base == null
-            ? null
-            : sentGymBase(from: base, sent: mine.sent, held: held.copy);
-        final merged = mergeGymWorkout(
-          base: before?.base,
-          local: mine.copy,
-          server: held.copy,
-        );
-        edited = merged.copy;
-        notice = merged.keptBoth || (before?.unsure ?? false)
-            ? GymWorkoutNotice.keptBoth
-            : notice ?? mine.notice;
-      } else if (from != null) {
-        final merged =
-            mergeGymWorkout(base: start, local: edited, server: existing.copy);
-        edited = merged.copy;
         if (merged.keptBoth) notice = GymWorkoutNotice.keptBoth;
+        if (left != null && held != null && !identical(existing, left)) {
+          final before = _baseOf(left, held.copy);
+          merged = _laidOver(before?.base, merged.copy, held.copy);
+          if (merged.keptBoth || (before?.unsure ?? false)) {
+            notice = GymWorkoutNotice.keptBoth;
+          }
+        }
+        edited = merged.copy;
         if (existing.syncState == SyncState.synced &&
             identicalGymWorkout(existing.copy, edited)) {
           return null;
         }
       }
+      final pendingCreate = existing.syncState == SyncState.pendingCreate;
+      final mayBeSent = pendingCreate &&
+          (identical(existing, left)
+              ? from!.era.createMaySent(id)
+              : !isOnlyHere(id));
+      if (mayBeSent) noteMayBeSent(id);
       final known = existing.syncState == SyncState.synced ||
-          (existing.syncState == SyncState.pendingCreate &&
-              !existing.editedSinceSent &&
-              !isOnlyHere(id));
+          (mayBeSent && !existing.editedSinceSent);
+      final base = existing.base ?? (known ? existing.copy : null);
+      // With no base, only this clock says whether the account's version is a
+      // later one ([_over]). A step past it, for the store to see it changed.
+      final undated = base == null &&
+          existing.creates.isEmpty &&
+          (mayBeSent || existing.syncState == SyncState.pendingUpdate);
+      final at = undated
+          ? existing.lastModifiedAt.add(const Duration(microseconds: 1))
+          : now;
       return StoredGymWorkout(
         row: {
           ...existing.row,
           for (final f in kGymWorkoutFields) f: edited.row[f],
           if (edited.metadata.isNotEmpty || existing.row['metadata'] != null)
             'metadata': edited.metadata,
-          'last_modified_at': now.toIso8601String(),
+          'last_modified_at': at.toIso8601String(),
         },
         sets: edited.sets,
-        syncState: existing.syncState == SyncState.pendingCreate
-            ? SyncState.pendingCreate
-            : SyncState.pendingUpdate,
-        editedSinceSent:
-            existing.syncState == SyncState.pendingCreate && !isOnlyHere(id),
-        base: existing.base ?? (known ? existing.copy : null),
+        syncState:
+            pendingCreate ? SyncState.pendingCreate : SyncState.pendingUpdate,
+        editedSinceSent: mayBeSent,
+        base: base,
         sent: existing.sent,
         creates: existing.creates,
         restored: existing.restored,
         notice: notice,
-        lastModifiedAt: now,
+        lastModifiedAt: at,
       );
     }, mark: from?.mark);
+  }
+
+  /// Workout [id] as a sign-out since [from] took it, once the same account is
+  /// back.
+  static StoredGymWorkout? _takenBySignOut(String id, GymEditStart from) {
+    if (!from.mark.mayWrite) return null;
+    final taken = from.era.left(id) as StoredGymWorkout?;
+    return taken == null || taken.isTombstone ? null : taken;
+  }
+
+  /// What the unsent work in [mine] is an edit of, now that [held] is there.
+  /// Null for one of an older app version that kept no record of it.
+  static ({GymWorkoutCopy base, bool unsure})? _baseOf(
+    StoredGymWorkout mine,
+    GymWorkoutCopy held,
+  ) {
+    if (mine.creates.isNotEmpty) {
+      return landedGymCreate(sent: mine.creates, held: held);
+    }
+    final base = mine.base;
+    if (base != null) {
+      return sentGymBase(from: base, sent: mine.sent, held: held);
+    }
+    // One never sent is here only because it was put back, so [held] is a
+    // later version of it.
+    return mine._asMade ? (base: mine.copy, unsure: false) : null;
+  }
+
+  /// Throw away the unfinished session [id], read or written last as [from]. A
+  /// sign-out since has taken it from the phone, so the account is still asked
+  /// to delete what it was sent of it, once the same person is back. One that
+  /// was finished meanwhile stays, there too ([pushDelete]).
+  Future<void> discardSession(String id, {GymEditStart? from}) async {
+    final held = byId(id);
+    if (held != null) {
+      if (isOpenGymSession(held.row['metadata'])) await deleteLocal(id);
+      return;
+    }
+    final left = from == null ? null : _takenBySignOut(id, from);
+    if (from == null ||
+        left == null ||
+        !isOpenGymSession(left.row['metadata']) ||
+        (left.syncState == SyncState.pendingCreate &&
+            !from.era.createMaySent(id))) {
+      return;
+    }
+    await changeRow(
+      id,
+      (existing) =>
+          existing != null && !isOpenGymSession(existing.row['metadata'])
+              ? null
+              : StoredGymWorkout(
+                  row: left.row,
+                  sets: left.sets,
+                  syncState: SyncState.pendingDelete,
+                ),
+      mark: from.mark,
+    );
+    _dropOlderSetsOf(id);
   }
 
   /// The runner has read what [StoredGymWorkout.notice] says.
@@ -1493,7 +1490,26 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
             !isOpenGymSession(held.row['metadata']))) {
       return (copy: stored.copy, keptBoth: false);
     }
-    return mergeGymWorkout(base: base, local: stored.copy, server: held);
+    return _laidOver(base, stored.copy, held);
+  }
+
+  /// [mergeGymWorkout], but with no [base] nothing says which side made it
+  /// private, so it is public only when both are.
+  static GymMerge _laidOver(
+    GymWorkoutCopy? base,
+    GymWorkoutCopy local,
+    GymWorkoutCopy held,
+  ) {
+    final merged = mergeGymWorkout(base: base, local: local, server: held);
+    if (base != null || held.row['is_public'] == true) return merged;
+    return (
+      copy: GymWorkoutCopy(
+        row: {...merged.copy.row, 'is_public': false},
+        sets: merged.copy.sets,
+        version: merged.copy.version,
+      ),
+      keptBoth: merged.keptBoth,
+    );
   }
 
   /// An edit that does not bring back a workout deleted elsewhere: only who
