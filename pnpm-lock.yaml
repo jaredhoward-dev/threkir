@@ -56,8 +56,8 @@ importers:
         specifier: ^2.27.0
         version: 2.27.0
       fit-file-parser:
-        specifier: ^6.2.12
-        version: 6.2.12
+        specifier: ^7.1.0
+        version: 7.1.0
       html-to-image:
         specifier: ^1.11.13
         version: 1.11.13
@@ -1096,8 +1096,8 @@ packages:
       picomatch:
         optional: true
 
-  fit-file-parser@6.2.12:
-    resolution: {integrity: sha512-ABR6JfmgN7eecjVHt36k+hdXiWznP0dtHyePJ9F41StNGl7/mCfDz/KTWRS4jnF/dVGAZelQpDJJ5Ly65F3DnQ==}
+  fit-file-parser@7.1.0:
+    resolution: {integrity: sha512-JGTdAGdZaI8u5reltzhY5HG0IxDVLJnFhLi8fp23VfsByTahrJnl6tOIGYFf+cb9W2ieV/nprxLKdcZzPuGmCw==}
 
   fsevents@2.3.3:
     resolution: {integrity: sha512-5xoDfX+fL7faATnagmWPpbFtwh/R77WmMMqqHGS65C3vvB0YHrgF+B1YmZ3441tMj5n63k0212XNoJwzlhffQw==}
@@ -2438,7 +2438,7 @@ snapshots:
     optionalDependencies:
       picomatch: 4.0.7
 
-  fit-file-parser@6.2.12:
+  fit-file-parser@7.1.0:
     dependencies:
       buffer: 6.0.3
 
