@@ -48,6 +48,10 @@ const _englishByDesign = <String, (int, String)>{
     1,
     "part of the database's refusal of an undo, matched to pick a translated reason"
   ),
+  'lib/apple_watch_route_bridge.dart': (
+    2,
+    'messages of exceptions the route page answers with translated copy'
+  ),
   'lib/crash_context.dart': (
     1,
     'the title of a Sentry event the team reads, never shown to the runner'
@@ -56,7 +60,6 @@ const _englishByDesign = <String, (int, String)>{
 
 /// Reader-facing English still owed to the ARBs. May only shrink.
 const _notYetLocalised = <String, int>{
-  'lib/apple_watch_route_bridge.dart': 1,
   'lib/backup.dart': 3,
   'lib/csv_run_importer.dart': 6,
   'lib/exif_strip.dart': 1,

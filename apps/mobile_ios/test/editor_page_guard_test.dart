@@ -66,7 +66,9 @@ final _host =
     RegExp(r'\b(Scaffold|PushedPage|DetailPage|EditorPage|FullScreenFormBody)\(');
 final _button = RegExp(
     r'\b(?:FilledButton|TextButton|ElevatedButton|OutlinedButton)(?:\.\w+)?\(');
-final _saveHandler = RegExp(r'\b_(?:save|submit|create|redeem)(?:[A-Z]\w*)?\b');
+// A comparison is the button's disabled state, not what it does.
+final _saveHandler = RegExp(
+    r'\b_(?:save|submit|create|redeem)(?:[A-Z]\w*)?\b(?!\s*[=!]=)');
 
 /// The index of the bracket closing the one at [open], skipping comments and
 /// string literals.
@@ -266,5 +268,13 @@ void main() {
         ''').length,
         0,
         reason: '_saving is a flag, not a save handler');
+    expect(
+        _handPlacedSaves('''
+          Widget build(BuildContext c) => Scaffold(
+            body: FilledButton(onPressed: _saveState == 'saving' ? null : _open, child: z),
+          );
+        ''').length,
+        0,
+        reason: 'a compared state is not a save handler');
   });
 }

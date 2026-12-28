@@ -551,7 +551,8 @@ void main() {
 
       expect(api.archiveCalls, 1);
       expect(find.text('Could not start a new conversation.'), findsOneWidget);
-      final retry = find.widgetWithText(TextButton, 'Retry');
+      // The question left without an answer has a Retry of its own.
+      final retry = find.byKey(const Key('topBannerAction'));
       expect(retry, findsOneWidget);
 
       await tester.tap(retry);
