@@ -2714,27 +2714,31 @@ class SocialService extends ChangeNotifier {
     } on PostgrestException catch (e) {
       if (e.message != paidOccurrenceRefusal) rethrow;
     }
-    return _refundOccurrence(eventId, instance,
-        (trimmed == null || trimmed.isEmpty) ? null : trimmed);
-  }
-
-  /// Refund whoever is still owed for an occurrence that is already called off:
-  /// the same request as web's "Refund now" (`cancelPaidEventInstance`). Each
-  /// refund is keyed by its order, so a second run resumes the ones that failed
-  /// and sends no other twice. It calls the date off, so it is never for one
-  /// that is on.
-  Future<OccurrenceRefundSummary> retryOccurrenceRefunds(
-          String eventId, DateTime instance) =>
-      _refundOccurrence(eventId, instance, null);
-
-  Future<OccurrenceRefundSummary> _refundOccurrence(
-      String eventId, DateTime instance, String? reason) async {
-    final body = await _invokeEventsCancel({
+    return _settleOccurrence({
       'event_id': eventId,
       'instance_start': instanceStartKey(instance),
       'scope': 'occurrence',
-      'reason': reason,
+      'reason': (trimmed == null || trimmed.isEmpty) ? null : trimmed,
     });
+  }
+
+  /// Refund whoever paid for an occurrence that is called off or no longer on
+  /// the schedule, through `events-cancel`'s `refund` scope. It never calls a
+  /// date off: one that is on is refused with [dateStillOnRefusal]. Each refund
+  /// is keyed by its order, so a second run resumes the ones that failed and
+  /// sends no other twice. A server without the scope refuses it, and that must
+  /// not fall back to the cancel (decisions § 3468).
+  Future<OccurrenceRefundSummary> retryOccurrenceRefunds(
+          String eventId, DateTime instance) =>
+      _settleOccurrence({
+        'event_id': eventId,
+        'instance_start': instanceStartKey(instance),
+        'scope': 'refund',
+      });
+
+  Future<OccurrenceRefundSummary> _settleOccurrence(
+      Map<String, dynamic> request) async {
+    final body = await _invokeEventsCancel(request);
     final refunds = parseOccurrenceRefundSummary(body['refunds']);
     if (refunds == null) throw const EventCancelRefused('cancel_failed');
     return refunds;

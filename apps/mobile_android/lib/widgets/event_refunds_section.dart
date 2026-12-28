@@ -16,7 +16,7 @@ class EventRefundsSection extends StatelessWidget {
   final bool failed;
   final VoidCallback onReload;
   final DateTime? refundingFor;
-  final void Function(DateTime instanceStart)? onRefund;
+  final void Function(OccurrenceRefunds row)? onRefund;
 
   const EventRefundsSection({
     super.key,
@@ -90,12 +90,12 @@ class EventRefundsSection extends StatelessWidget {
               child: Text(line,
                   style: theme.textTheme.bodyMedium?.copyWith(color: ink)),
             ),
-          if (s.owed > 0 && row.cancelled)
+          if (s.dropped > 0 || (s.owed > 0 && row.cancelled))
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: FilledButton(
                 key: Key('event-refund-now-${at.toIso8601String()}'),
-                onPressed: onRefund == null ? null : () => onRefund!(at),
+                onPressed: onRefund == null ? null : () => onRefund!(row),
                 child: Text(refundingFor == at
                     ? l10n.eventRefundsRetrying
                     : l10n.eventRefundsRetry),

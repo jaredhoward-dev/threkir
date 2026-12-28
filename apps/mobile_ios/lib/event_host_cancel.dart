@@ -72,6 +72,7 @@ class EventCancelRefused implements Exception {
   static const _nothingChanged = {
     'stripe_not_configured',
     'rate_limit_unavailable',
+    'refund_failed',
   };
 
   /// Whether the date may be off, and refunds sent, all the same: the function
@@ -101,6 +102,10 @@ String eventCancelErrorCode(Object? details) {
 /// The message `guard_paid_occurrence_cancel` (20270723000003) raises when a
 /// client calls off an occurrence that still holds money.
 const paidOccurrenceRefusal = 'paid_occurrence_requires_refund';
+
+/// The code `events-cancel`'s `refund` scope answers with (409) when the date is
+/// on again, having refunded nothing.
+const dateStillOnRefusal = 'date_still_on';
 
 /// The `event_orders` statuses the organiser's Refunds list reads, as web's
 /// `fetchOccurrenceRefunds`: `canceled` and `failed` never held money.

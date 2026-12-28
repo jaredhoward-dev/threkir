@@ -26778,7 +26778,7 @@
       }
     }
   },
-  "eventRefundsDropped": "{count, plural, one{{count} registrant} other{{count} registrants}} paid for this date, which is no longer on the schedule, and got no refund. Put the date back, or contact us to refund them.",
+  "eventRefundsDropped": "{count, plural, one{{count} registrant} other{{count} registrants}} paid for this date, which is no longer on the schedule, and got no refund. Put the date back, or refund them now.",
   "@eventRefundsDropped": {
     "description": "Refunds list: people who paid for a date an edit took off the schedule",
     "placeholders": {
@@ -26807,6 +26807,56 @@
   "eventRefundsRetrying": "Refunding…",
   "@eventRefundsRetrying": {
     "description": "The same button while the refunds are being sent"
+  },
+  "eventRefundsConfirmTitle": "Refund {count, plural, one{{count} person} other{{count} people}} who paid for {date}?",
+  "@eventRefundsConfirmTitle": {
+    "description": "Title of the question before Refund now on a date dropped from the event. The button is Refund now",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "eventRefundsConfirmBody": "This can't be undone. If you want them to keep their place, put the date back instead.",
+  "@eventRefundsConfirmBody": {
+    "description": "Body of the question before Refund now on a date dropped from the event"
+  },
+  "eventRefundsStarted": "{count, plural, one{{count} registrant is} other{{count} registrants are}} being refunded in full.",
+  "@eventRefundsStarted": {
+    "description": "Banner after Refund now sent refunds. The date may be cancelled or off the schedule, so it says nothing about cancelling",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "eventRefundsIncomplete": "{count, plural, one{{count} refund} other{{count} refunds}} couldn't be started. Use Refund now to try again.",
+  "@eventRefundsIncomplete": {
+    "description": "Banner after Refund now when some refunds could not be started",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "eventRefundsDateBackOn": "This date is back on, so nothing was refunded.",
+  "@eventRefundsDateBackOn": {
+    "description": "Banner after Refund now when another organiser has put the date back"
+  },
+  "eventRefundsUnavailable": "Payments aren't available right now, so nothing was refunded.",
+  "@eventRefundsUnavailable": {
+    "description": "Error after Refund now when payments are unavailable"
+  },
+  "eventRefundsNotOrganiser": "Only an organiser of this club can refund a date.",
+  "@eventRefundsNotOrganiser": {
+    "description": "Error after Refund now when the viewer may not refund"
+  },
+  "eventRefundsFailed": "Couldn't start the refunds, so nothing was refunded. Please try again.",
+  "@eventRefundsFailed": {
+    "description": "Generic Refund now failure"
   },
   "eventRefundsLoadFailed": "Couldn't check the refunds for this event.",
   "@eventRefundsLoadFailed": {

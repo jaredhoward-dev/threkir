@@ -21251,7 +21251,7 @@ class AppLocalizationsDe extends AppLocalizations {
       other: '$count angemeldete Personen haben',
       one: '$count angemeldete Person hat',
     );
-    return '$_temp0 für diesen Termin bezahlt, der nicht mehr im Plan steht, und keine Erstattung erhalten. Setze den Termin wieder an oder kontaktiere uns wegen der Erstattung.';
+    return '$_temp0 für diesen Termin bezahlt, der nicht mehr im Plan steht, und keine Erstattung erhalten. Setze den Termin wieder an oder erstatte jetzt den Betrag.';
   }
 
   @override
@@ -21273,6 +21273,59 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get eventRefundsRetrying => 'Wird erstattet…';
+
+  @override
+  String eventRefundsConfirmTitle(int count, String date) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Personen',
+      one: '$count Person',
+    );
+    return 'Allen, die für $date bezahlt haben, das Geld erstatten ($_temp0)?';
+  }
+
+  @override
+  String get eventRefundsConfirmBody =>
+      'Das lässt sich nicht rückgängig machen. Sollen die Plätze bestehen bleiben, setze stattdessen den Termin wieder an.';
+
+  @override
+  String eventRefundsStarted(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count angemeldete Personen bekommen',
+      one: '$count angemeldete Person bekommt',
+    );
+    return '$_temp0 den vollen Betrag erstattet.';
+  }
+
+  @override
+  String eventRefundsIncomplete(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Erstattungen konnten',
+      one: '$count Erstattung konnte',
+    );
+    return '$_temp0 nicht gestartet werden. Nutze „Jetzt erstatten“, um es erneut zu versuchen.';
+  }
+
+  @override
+  String get eventRefundsDateBackOn =>
+      'Dieser Termin findet wieder statt, deshalb wurde nichts erstattet.';
+
+  @override
+  String get eventRefundsUnavailable =>
+      'Zahlungen sind gerade nicht verfügbar, deshalb wurde nichts erstattet.';
+
+  @override
+  String get eventRefundsNotOrganiser =>
+      'Nur Eventorganisatoren dieses Clubs können einen Termin erstatten.';
+
+  @override
+  String get eventRefundsFailed =>
+      'Die Erstattungen konnten nicht gestartet werden, deshalb wurde nichts erstattet. Bitte versuche es erneut.';
 
   @override
   String get eventRefundsLoadFailed =>

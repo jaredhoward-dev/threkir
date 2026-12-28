@@ -19683,7 +19683,7 @@ class AppLocalizationsJa extends AppLocalizations {
       locale: localeName,
       other: '$count名',
     );
-    return '$_temp0の登録者が、スケジュールから外れたこの日程の料金を支払い済みで、まだ返金されていません。日程を元に戻すか、返金についてお問い合わせください。';
+    return '$_temp0の登録者が、スケジュールから外れたこの日程の料金を支払い済みで、まだ返金されていません。日程を元に戻すか、今すぐ返金してください。';
   }
 
   @override
@@ -19704,6 +19704,52 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get eventRefundsRetrying => '返金中…';
+
+  @override
+  String eventRefundsConfirmTitle(int count, String date) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count名',
+    );
+    return '$dateの料金を支払った$_temp0に返金しますか？';
+  }
+
+  @override
+  String get eventRefundsConfirmBody =>
+      'この操作は元に戻せません。参加枠を残したい場合は、代わりに日程を元に戻してください。';
+
+  @override
+  String eventRefundsStarted(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count名',
+    );
+    return '$_temp0の登録者に全額を返金しています。';
+  }
+
+  @override
+  String eventRefundsIncomplete(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count件',
+    );
+    return '$_temp0の返金を開始できませんでした。「今すぐ返金」から再度お試しください。';
+  }
+
+  @override
+  String get eventRefundsDateBackOn => 'この日程は再び開催予定になったため、返金は行われていません。';
+
+  @override
+  String get eventRefundsUnavailable => '現在お支払いを処理できないため、返金は行われていません。';
+
+  @override
+  String get eventRefundsNotOrganiser => '日程の返金ができるのは、このクラブの主催者だけです。';
+
+  @override
+  String get eventRefundsFailed => '返金を開始できなかったため、返金は行われていません。もう一度お試しください。';
 
   @override
   String get eventRefundsLoadFailed => 'このイベントの返金状況を確認できませんでした。';

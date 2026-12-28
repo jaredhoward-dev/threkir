@@ -242,8 +242,9 @@ class EventDetailScreen extends StatefulWidget {
   State<EventDetailScreen> createState() => _EventDetailScreenState();
 }
 
-/// How long "Refund now" waits. The platform ends a function's request at 150
-/// seconds, so nothing can answer later; the refunds list is read again then.
+/// How long "Refund now" waits. The platform answers 504 for a function that has
+/// sent nothing in 150 seconds, so nothing can answer later; the refunds list is
+/// read again then. https://supabase.com/docs/guides/functions/limits
 const kRefundAnswerLimit = Duration(seconds: 150);
 
 enum _ContentRead { loading, loaded, missing, failed }
@@ -3184,9 +3185,33 @@ class _EventDetailScreenState extends State<EventDetailScreen>
         failed: failed,
         onReload: datesUnread ? _load : _loadRefunds,
         refundingFor: _refundingFor,
-        onRefund: _cancelBusy ? null : (at) => _refundAgain(e, at),
+        onRefund:
+            _cancelBusy || _gone ? null : (row) => _refundNow(e, row),
       ),
     ];
+  }
+
+  /// A cancelled date was confirmed when it was cancelled. A dropped one was
+  /// not, and its host may have agreed another date with the people who paid.
+  Future<void> _refundNow(EventView e, OccurrenceRefunds row) async {
+    if (!row.cancelled) {
+      final l10n = AppLocalizations.of(context);
+      var ok = false;
+      await _open.openOnce(() async {
+        ok = await confirmDestructive(
+          context,
+          title: l10n.eventRefundsConfirmTitle(
+            row.state.dropped + row.state.owed,
+            formatDowDateShort(row.instanceStart,
+                localeToTag(Localizations.localeOf(context))),
+          ),
+          body: l10n.eventRefundsConfirmBody,
+          confirmLabel: l10n.eventRefundsRetry,
+        );
+      });
+      if (!ok || !mounted || _gone) return;
+    }
+    await _refundAgain(e, row.instanceStart);
   }
 
   Future<void> _refundAgain(EventView e, DateTime at) async {
@@ -3196,39 +3221,29 @@ class _EventDetailScreenState extends State<EventDetailScreen>
       _refundingFor = at;
     });
     try {
-      // The request calls the date off again, so it goes only for one that
-      // still is: another organiser may have put it back since the page read.
-      var stillOff = false;
-      try {
-        stillOff = await widget.social
-            .isOccurrenceCalledOff(e.row.id, at)
-            .timeout(kBackendLoadTimeout);
-      } catch (err) {
-        debugPrint('EventDetailScreen refund date check failed: $err');
-        if (mounted) {
-          showTopBanner(
-              context, AppLocalizations.of(context).eventRefundsLoadFailed);
-        }
-      }
-      if (!mounted) return;
-      if (!stillOff) {
-        await _load();
-        await _refundsRead;
-        return;
-      }
       final refunds = await widget.social
           .retryOccurrenceRefunds(e.row.id, at)
           .timeout(kRefundAnswerLimit);
       if (!mounted) return;
-      if (!refunds.complete || refunds.refunded > 0) {
-        _reportCancel(refunds, series: false);
+      final l10n = AppLocalizations.of(context);
+      if (!refunds.complete) {
+        _sayOutcome(l10n.eventRefundsIncomplete(refunds.failed),
+            duration: const Duration(seconds: 6));
+      } else if (refunds.refunded > 0) {
+        _sayOutcome(l10n.eventRefundsStarted(refunds.refunded));
       }
-      _callOffLanded([at], off: true);
       await _load();
       await _refundsRead;
     } catch (err) {
       debugPrint('EventDetailScreen refund retry failed: $err');
-      await _cancelFailed(err);
+      if (!mounted) return;
+      if (err is EventCancelRefused && err.code == dateStillOnRefusal) {
+        _sayOutcome(AppLocalizations.of(context).eventRefundsDateBackOn);
+        _callOffLanded([at], off: false);
+        await _load();
+      } else {
+        await _cancelFailed(err, message: _refundErrorMessage);
+      }
       await _refundsRead;
     } finally {
       if (mounted) {
@@ -3349,12 +3364,13 @@ class _EventDetailScreenState extends State<EventDetailScreen>
     }
   }
 
-  Future<void> _cancelFailed(Object err) async {
+  Future<void> _cancelFailed(Object err,
+      {String Function(Object err)? message}) async {
     if (!mounted) return;
     final inDoubt =
         err is EventCancelRefused ? err.mayHaveLanded : writeMayHaveLanded(err);
     if (!inDoubt) {
-      _sayOutcome(_cancelErrorMessage(err));
+      _sayOutcome((message ?? _cancelErrorMessage)(err));
       unawaited(_checkStillThere());
       return;
     }
@@ -3412,6 +3428,15 @@ class _EventDetailScreenState extends State<EventDetailScreen>
       default:
         return l10n.eventCancelFailed;
     }
+  }
+
+  String _refundErrorMessage(Object err) {
+    final l10n = AppLocalizations.of(context);
+    return switch (err is EventCancelRefused ? err.code : null) {
+      'stripe_not_configured' => l10n.eventRefundsUnavailable,
+      'not_event_organiser' => l10n.eventRefundsNotOrganiser,
+      _ => l10n.eventRefundsFailed,
+    };
   }
 
   /// One attendee, as a club's member list draws a member: photo, name, what

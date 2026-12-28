@@ -21282,7 +21282,7 @@ class AppLocalizationsPt extends AppLocalizations {
       other: 'foram reembolsadas',
       one: 'foi reembolsada',
     );
-    return '$_temp0 por esta data, que já não está no calendário, e não $_temp1. Reponha a data no calendário ou contacte-nos para fazer o reembolso.';
+    return '$_temp0 por esta data, que já não está no calendário, e não $_temp1. Reponha a data no calendário ou reembolse agora.';
   }
 
   @override
@@ -21304,6 +21304,59 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get eventRefundsRetrying => 'A reembolsar…';
+
+  @override
+  String eventRefundsConfirmTitle(int count, String date) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count pessoas que pagaram',
+      one: '$count pessoa que pagou',
+    );
+    return 'Reembolsar $_temp0 por $date?';
+  }
+
+  @override
+  String get eventRefundsConfirmBody =>
+      'Esta ação não pode ser anulada. Se quiser que mantenham o lugar, reponha antes a data no calendário.';
+
+  @override
+  String eventRefundsStarted(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count pessoas inscritas estão a ser reembolsadas',
+      one: '$count pessoa inscrita está a ser reembolsada',
+    );
+    return '$_temp0 na totalidade.';
+  }
+
+  @override
+  String eventRefundsIncomplete(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count reembolsos',
+      one: '$count reembolso',
+    );
+    return 'Não foi possível iniciar $_temp0. Use «Reembolsar agora» para tentar novamente.';
+  }
+
+  @override
+  String get eventRefundsDateBackOn =>
+      'Esta data voltou a estar marcada, por isso nada foi reembolsado.';
+
+  @override
+  String get eventRefundsUnavailable =>
+      'Os pagamentos não estão disponíveis neste momento, por isso nada foi reembolsado.';
+
+  @override
+  String get eventRefundsNotOrganiser =>
+      'Só um organizador deste clube pode reembolsar uma data.';
+
+  @override
+  String get eventRefundsFailed =>
+      'Não foi possível iniciar os reembolsos, por isso nada foi reembolsado. Tente novamente.';
 
   @override
   String get eventRefundsLoadFailed =>
@@ -50685,7 +50738,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       other: 'foram reembolsadas',
       one: 'foi reembolsada',
     );
-    return '$_temp0 por esta data, que não está mais na agenda, e não $_temp1. Coloque a data de volta na agenda ou fale com a gente para fazer o reembolso.';
+    return '$_temp0 por esta data, que não está mais na agenda, e não $_temp1. Coloque a data de volta na agenda ou reembolse agora.';
   }
 
   @override
@@ -50707,6 +50760,59 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get eventRefundsRetrying => 'Reembolsando…';
+
+  @override
+  String eventRefundsConfirmTitle(int count, String date) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count pessoas que pagaram',
+      one: '$count pessoa que pagou',
+    );
+    return 'Reembolsar $_temp0 por $date?';
+  }
+
+  @override
+  String get eventRefundsConfirmBody =>
+      'Esta ação não pode ser desfeita. Se quiser que elas mantenham a vaga, coloque a data de volta na agenda.';
+
+  @override
+  String eventRefundsStarted(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count pessoas inscritas estão recebendo',
+      one: '$count pessoa inscrita está recebendo',
+    );
+    return '$_temp0 o reembolso integral.';
+  }
+
+  @override
+  String eventRefundsIncomplete(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count reembolsos',
+      one: '$count reembolso',
+    );
+    return 'Não foi possível iniciar $_temp0. Use “Reembolsar agora” para tentar novamente.';
+  }
+
+  @override
+  String get eventRefundsDateBackOn =>
+      'Esta data voltou a ser marcada, então nada foi reembolsado.';
+
+  @override
+  String get eventRefundsUnavailable =>
+      'Os pagamentos não estão disponíveis no momento, então nada foi reembolsado.';
+
+  @override
+  String get eventRefundsNotOrganiser =>
+      'Somente um organizador deste clube pode reembolsar uma data.';
+
+  @override
+  String get eventRefundsFailed =>
+      'Não foi possível iniciar os reembolsos, então nada foi reembolsado. Tente novamente.';
 
   @override
   String get eventRefundsLoadFailed =>
