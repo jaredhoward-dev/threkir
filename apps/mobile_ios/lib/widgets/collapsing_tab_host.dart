@@ -65,7 +65,7 @@ class CollapsingTabHost extends StatelessWidget {
             ),
           ),
         ],
-        body: TabBarView(
+        body: AppTabBarView(
           controller: controller,
           children: [
             for (final tab in tabs)

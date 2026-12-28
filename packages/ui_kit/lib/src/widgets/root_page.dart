@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import '../motion.dart';
 import '../theme/spacing.dart';
 import 'app_tab_bar.dart';
+import 'app_tab_bar_view.dart';
 import 'pushed_page.dart';
 
 /// A bottom-nav root page (Today, the Fitness hub, Social, You): every one
@@ -241,7 +242,7 @@ class _RootPageState extends State<RootPage> {
             // page, opening on the first tab whatever the controller said.
             child: KeyedSubtree(
               key: const PageStorageKey<String>('root-page-tabs'),
-              child: TabBarView(
+              child: AppTabBarView(
                 controller: controller,
                 children: widget.children,
               ),
