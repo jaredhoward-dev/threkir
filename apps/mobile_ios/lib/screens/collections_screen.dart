@@ -128,7 +128,6 @@ class _CollectionsScreenState extends State<CollectionsScreen> {
     final seq = ++_placeSeq;
     setState(() {
       _asking = true;
-      _locating = false;
       _locateProblem = null;
     });
     try {
@@ -356,8 +355,9 @@ class _CollectionsScreenState extends State<CollectionsScreen> {
         const SizedBox(height: AppSpace.sm),
         OutlinedButton.icon(
           key: const Key('collections-near-use-location'),
-          onPressed:
-              _asking || _saveState == 'saving' ? null : _useMyLocation,
+          onPressed: _locating || _asking || _saveState == 'saving'
+              ? null
+              : _useMyLocation,
           icon: const Icon(Icons.my_location),
           label: Text(l10n.nearYouUseLocation),
         ),
