@@ -211,7 +211,7 @@ The Claude connector end to end against a live stack (issue #1650, [decisions §
 
 The read-only `mcp_connector` role ([decisions § 3036](../architecture/decisions.md)): the custom access token hook gives a token carrying `client_id` the role and leaves `aud`, every other event and an empty `client_id` alone, and only Auth may call it; PostgREST may switch to the role and it inherits nothing of `authenticated`. As the role, each table the connector's tools read returns only the user's own rows (never another runner's public ones), embeds as the tools embed them, and `mcp_training_prefs` returns the week start and zone; it cannot insert, update or delete, read `runs.track_url`, `runs.metadata`, plan workout notes or structure, the settings bag, `storage.objects` or the consent stamp; the food log needs health-data consent; every read is empty once the grant's session row is gone or the token has no `session_id`; and no SECURITY DEFINER function in `public` but the connector's two is executable by the role.
 
-### `apps/mobile_android/test/local_run_store_test.dart` — 120 tests
+### `apps/mobile_android/test/local_run_store_test.dart` — 122 tests
 
 Persistence round-trips against a real temporary filesystem directory. Tests inject a tempDir via `LocalRunStore.init(overrideDirectory: ...)` so they never touch `path_provider` or the platform channel.
 
@@ -1225,7 +1225,7 @@ Pure tests for the Open Food Facts client (`food_search.ts`, injectable-fetcher 
 
 Pure tests for the daily nutrition aggregation (`nutrition_totals.ts`; Dart twin `nutrition_totals_test.dart`). `sumMacros` sums fields treating null as zero (zeros for an empty day); `groupByMealSlot` orders slots and omits empty ones (null slot folds into snack); `ringFraction` clamps to [0,1] and returns null on a missing/zero target.
 
-### Mobile nutrition tests (Dart) — `apps/mobile_android/test/food_search_test.dart` (43) · `nutrition_totals_test.dart` (4) · `nutrition_targets_test.dart` (19, mirror) · `nutrition_screen_test.dart` (89 widget) · `nutrition_log_sheet_test.dart` (67 widget)
+### Mobile nutrition tests (Dart) — `apps/mobile_android/test/food_search_test.dart` (43) · `nutrition_totals_test.dart` (4) · `nutrition_targets_test.dart` (19, mirror) · `nutrition_screen_test.dart` (89 widget) · `nutrition_log_sheet_test.dart` (68 widget)
 
 Dart twins of the web nutrition pure logic (equal counts) plus the mobile-only screen/widget coverage: `nutrition_screen_test.dart` (four meals, summary and water with nothing logged, a logged food under its meal with calories, water increment, and what the page must not get wrong: a loading or failed day never reads as 0 or empty, a usual food lands on the tapped day and account and Undo takes back only it, a stuck push holds up no refresh, one account's data never shows for another) and `nutrition_log_sheet_test.dart` (recent and saved foods added in one tap with the form staying open, manual entry logs to the store, Open Food Facts results render via the injected fetcher, and the barcode camera page keeps its back button, title and hint clear of the status and 3-button nav bars while the camera runs under both). Each new part of the page has its own suite: `nutrition_day_picker_test.dart`, `nutrition_summary_card_test.dart`, `nutrition_meal_card_test.dart`, `nutrition_water_card_test.dart`, `nutrition_edit_sheet_test.dart` and `food_memory_test.dart`. The iOS twin runs the same files byte-for-byte.
 
@@ -1398,7 +1398,7 @@ Three source-level resilience guards were added on 2026-09-03 in the same idiom 
 
 The handful of Wear OS surfaces NOT covered (need instrumentation): `Pedometer` sensor binding itself, `HeartRateMonitor.MeasureCallback` registration with Health Services, `GpsRecorder`'s `GPS_PROVIDER` and `FusedLocationProviderClient` callbacks, foreground-service lifecycle, Compose UI behaviour (the store screenshot test renders four screens under Robolectric but asserts nothing about them; `ScreenWiringTest`'s source-grep approach is still how screen wiring is held).
 
-### `apps/job_worker/internal/**/*_test.go` — 1352 tests across 144 files (Go unit tests)
+### `apps/job_worker/internal/**/*_test.go` — 1354 tests across 144 files (Go unit tests)
 
 Run with `go test ./...` from `apps/job_worker`. No network or Postgres dependency — the worker tests use a fake `Backend`, the matcher tests use `httptest.Server` to stand in for OSRM. Gated in CI by the `test-worker` job (`go vet` + `go test ./...`), so a Go-side guard like `internal/personal_data_export_guard_test.go` (the GDPR Art 20 export-completeness tripwire — fails the build when a new `user_id`-bearing table isn't wired into `exportPersonalDataSpecs` or the reasoned exclusion list) now fails a PR, not just a local run. Files:
 
@@ -1578,7 +1578,7 @@ Round 31, *host-tested*. Both modules had been edited hours earlier by the round
 
 Round 31, *host-tested*. Two panics reachable from data rather than from a coding mistake, on a device where a panic is a reset. `predict_race_ladder` seeds both anchor loops with `f64::INFINITY` and takes the strict `<`, so a candidate whose Riegel equivalent IS infinity never wins — a positive-but-denormal distance overflows `libm::pow` — and `best.unwrap()` panicked on a function whose doc already promises `None` for a pool it cannot anchor; the second case pins that one clean effort beside the bad row still predicts, so the guard fails closed on the pool and not on the presence of one row. `compute_calibration` graded the numerator, and `km <= 0.0` is false for a NaN distance, so `trimp / NaN` reached the list: one such row made the window's fallback rate NaN and a second beside it panicked `median`'s `partial_cmp().unwrap()`. Both rails are pinned separately — the source guard by the infinite-distance case, the `total_cmp` comparator by the NaN one. [decisions § 926](../architecture/decisions.md).
 
-### `apps/mobile_android/test/social_service_test.dart` — 41 tests
+### `apps/mobile_android/test/social_service_test.dart` — 42 tests
 
 Pure-unit coverage for the value classes and helpers exposed by `lib/social_service.dart`. Covers `ClubView.isAdmin` / `isEventOrganiser` / `isRaceDirector` / `isMember` (the booleans that drive admin-only buttons + race-director Arm/Fire on `club_detail_screen` + `event_detail_screen`) — pinning that owner / admin both grant the full ladder, that `event_organiser` and `race_director` are siloed, that `member` carries no special affordances, and that an unrecognised viewerRole string is treated as not-admin so a future role we haven't taught the client about doesn't accidentally inherit admin powers. Plus 6 tests for `parseBydayCodes` (the byday-jsonb parser used by `_enrichEvents` + `fetchNextRsvpedEvent`): valid 'MO','WE','FR' shape, order + duplicate preservation, non-array fallback, empty + all-unknown → null (caller treats as "no override"), mixed known/unknown filters to known. The race-control writes are pinned through their pure builders: `raceEndPatch` stamps `finished_at` only on `finished` (a cancel that stamped it was refused by the temporal CHECK) and `hostTimeEditPatch` moves the gun time only on a row that has one, as web's does (decisions § 1863).
 
@@ -1705,7 +1705,7 @@ Pins migration `20271111000001` (decisions § 2353, issue #1300 BUG-015). An org
 
 Pins migration `20271112000001` (decisions § 2356, issue #1300 BUG-005). `private.is_event_visible_to` agrees with the events SELECT policy, evaluated as each of five viewers (owner, active member, pending, stranger, private-club member) over public / private / shadow-hidden clubs and public / members-only events, the matrix holds both outcomes, and a shadow-hidden club's public event is seen by its owner and members only. Rejecting a pending request leaves its RSVPs. The owner removing an active member from their own session drops the member's upcoming members-only RSVP and waitlist entry and promotes the next waitlister into the capped seat, while a past occurrence's RSVP and a public event in a public club stay. A member holding a paid seat keeps it and the order is untouched, and a member with a checkout still in flight keeps their waitlist row. A member leaving a private club on their own loses the RSVP to its public event; a status change out of `active` is an exit too, and a role change is not. Neither function is executable by clients, and a club delete cascading through its members still succeeds. Removing the two triggers fails five of the assertions.
 
-### `apps/backend/supabase/functions/**/*.test.ts` — 2555 deno tests across 190 files
+### `apps/backend/supabase/functions/**/*.test.ts` — 2567 deno tests across 190 files
 
 Run the pure-helper slices with `cd apps/backend && deno test --no-check supabase/functions/_shared/*.test.ts` plus the per-function `lib.test.ts` / `wiring.test.ts` / `handler.test.ts` files (`auth-email`, `delete-account`, `donations-checkout`, `events-cancel`, `events-checkout`, `events-connect-onboard`, `events-refund-sweep`, `export-data`, `race-results-import`, `refresh-tokens`, `revenuecat-webhook`, `strava-clubs`, `strava-import`, `strava-webhook`, `stripe-events-webhook`); the network-touching ones (e.g. `_shared/handler_envelope.test.ts`) need `SUPABASE_TEST_URL=http://127.0.0.1:24321 supabase functions serve --env-file .env.local` and the `--allow-net --allow-env` flags. The `edge-functions` CI job runs all of them on every PR.
 
@@ -1761,7 +1761,7 @@ The happy-path 200s with valid HMAC / freshness / dedupe still need real secrets
 
 The runtime half of the guard `build-web` runs over the build output (`scripts/check_web_removed_kit_apis.mjs`). web@1.12.0 resolved @sentry/sveltekit's Svelte 4 tracing variant, which subscribes to `$app/stores` — a stub that throws on Kit 3 — and `hooks.client.ts` runs `Sentry.init` only when `!dev && PUBLIC_SENTRY_DSN && hasAcceptedConsent()`, so every reader who accepted error reporting got a blank page while every `vite dev` lane stayed green ([decisions § 1896](../architecture/decisions.md)). Runs under `playwright.built.config.ts`: a production build with a dummy DSN, served as CloudFront serves it by `tests-e2e/scripts/serve-build.mjs`. One case seeds consent the way `consent.set('accepted')` stores it and loads `/` (prerendered — the uncaught-error check is what fails there), `/help` and `/login` (the SPA shell — a throw leaves them blank); the other accepts through the banner itself, which reloads the page, and asserts it still renders. Both require a `*.sentry.io` request to have been answered, so neither can pass without `Sentry.init` having run. Against the pre-fix `vite.config.ts` (no `sentrySvelteKit()` plugin) both fail on the `app_stores_removed` page error.
 
-### `apps/web/tests-e2e/**/*.spec.ts` — 3,330 declared tests across 786 spec files (Playwright suite)
+### `apps/web/tests-e2e/**/*.spec.ts` — 3,346 declared tests across 788 spec files (Playwright suite)
 
 End-to-end browser tests that drive the real SvelteKit app against a real local Supabase. Unit tests pin pure helpers and SQL pins RLS at the database; this suite catches the next failure mode — **a UI fetch path that bypasses or misuses an otherwise-correct policy** (a wrong join, a dropped filter, a client-side lookup that trusts the URL, an optimistic update that never round-trips). Browser-only on purpose — mobile / watch don't have an equivalent harness (Flutter `integration_test` is too slow + flaky on CI to be worth the cycles right now).
 
@@ -3458,7 +3458,7 @@ Pins migration `20280129100000` (issue #1586 S2, decisions § 2900): the `park_c
 
 `private.load_park_collections` (same migration): the first load creates, a second with a rule list reordered reports `unchanged` and rewrites neither row, a changed title is `updated`, a collection the list drops is `retired` once and keeps its row, and naming it again brings it back. Refuses the reserved slug `near-you`, a repeated slug, an empty rule list and a collection with no rule, writing nothing; a signed-in or signed-out client cannot call it.
 
-### `apps/backend/supabase/tests/challenge_parks_metric_test.sql` — 26 tests
+### `apps/backend/supabase/tests/challenge_parks_metric_test.sql` — 36 tests
 
 Pins migrations `20280130110000` and `20280130120000` (issue #1586 S3, decisions § 2903, § 2908): the `parks` challenge metric and a collection-scoped park challenge. Six fictional parks, two sharing an `nps_park_code`, one course each; a `parks` or `park_courses` challenge takes a collection or a region and a distance one refuses the collection. Two courses of one unit are one park and two park courses, the board agrees with the value, a park in another region counts unscoped and not under the collection, a closed course, a DNF and an excluded effort count for nothing, the third unit meets the goal and completes the participant row, the collection ticks and the collection badge read the same two units, and the team board counts units distinct across the team. An admin excluding the third unit's effort revokes the `parks` badge and clears `completed_at`; restoring it re-awards the badge at three and completes the row again.
 
@@ -3774,7 +3774,7 @@ Pins migrations `20280501090000` to `20280501100400` (decisions § 3224). A run 
 
 The sets behind the newest hundred workouts (decisions § 3230): no read when the store holds everything, one read without the overlap when it may not, dropped at sign-out, when the workout is deleted (here, elsewhere, through another store, or during the read) and on a pull to refresh; records and an exercise's figures wait for that read and are hidden with a Retry when it fails; and an older session is fetched before it opens, or says why not.
 
-### `apps/mobile_android/test/local_routine_store_edit_test.dart` — 22 tests
+### `apps/mobile_android/test/local_routine_store_edit_test.dart` — 25 tests
 
 Editing a saved routine offline (decisions § 3233): the queue across a relaunch, folding into an unsent create, lost answers, changed and deleted elsewhere with each choice, an edit during a push, ids for an older cache, a second open store, a sign out.
 
@@ -3798,7 +3798,7 @@ The counts a published recap carries: this runner's, in the UTC year, and an err
 
 `trash_deletes_test.dart` (each store's queued delete against the switch, failures, for good, two phones, a restore elsewhere, and that only `sendDelete` deletes), `delete_item_dialog_test.dart` (the dialog in each state, 320 dp at 2x in every language), `delete_dialog_guard_test.dart` (no plain delete dialog) and `packages/api_client/test/move_to_trash_test.dart`. `undo_bar_test.dart` and `nutrition_screen_test.dart` cover the second button on the food bar.
 
-### `apps/web/src/lib/core/capped_reads.test.ts` — 23 tests
+### `apps/web/src/lib/core/capped_reads.test.ts` — 25 tests
 
 The dashboard's runs, the gym set history, the food log and the recap, run against a PostgREST stand-in that caps every response at 1,000 rows (decisions § 3220): whole past the cap, one request below it, an error when a page fails. `packages/api_client/test/capped_reads_test.dart` does the same for the phone's gym sessions, food diary and activities, and `apps/mobile_android/test/training_service_run_walk_test.dart` for the plan wizard's and plan recap's runs. An exercise history of 2,500 sets keeps a record at the 2,400th, a failed page is an error, and an unread recap count is null (decisions § 3230). `fetchRunsWithTrack`, the personal heat's read, is one request for `track_url` alone, picks the same tracks in the same order as the old whole-history walk, throws on a failed read and refuses a limit past 1,000 (decisions § 3298).
 
@@ -3818,7 +3818,7 @@ Decisions § 3238 to § 3243. The Dart files are mirrored byte for byte under `a
 
 Three added (5 to 8) for member names written with backslashes ([decisions § 3238](../architecture/decisions.md)): they are listed with slashes and a folder written that way is no member; a backslash-named member is found by either spelling, in every read form; two members whose names differ only by separator are one path and the first is read.
 
-### `apps/web/src/lib/integrations/strava_archive_import.test.ts` — 43 tests
+### `apps/web/src/lib/integrations/strava_archive_import.test.ts` — 44 tests
 
 Three added (25 to 28): an archive whose member names use backslashes imports what the same archive with slashes does; a gzip track cut short is a run without a map, wherever the cut falls; a row with no Activity ID fails alone. Three more for decisions § 3327: a FIT with no session keeps its points (two positions are enough), one with no positions keeps its heart rate and is listed as an unreadable map, and a run imported before without a map gets its track from such a file on a second import.
 
