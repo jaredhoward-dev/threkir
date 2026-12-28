@@ -121,3 +121,22 @@ test('the Garmin bundle import skips a lone fix, fails an empty file and reads l
 		/if \(r === null\) \{\s*if \(tracklessActivityKind\(activity\) === 'lone_fix'\) return 'skipped';\s*if \(indoor === null\) throw new Error\('File contains no track points'\);\s*return importIndoorTcx\(/,
 	);
 });
+
+test('the sport and the name are those of the activity that was read', async () => {
+	const two = tcxActivity(3).replace(
+		'<Activities>',
+		'<Activities><Activity Sport="Other"><Id>2026-06-01T05:00:00Z</Id><Notes>Warm up</Notes></Activity>',
+	);
+	const line = (await read('two.tcx', two)).file;
+	assert.deepEqual([line.sport, line.name, line.route?.name], ['Running', null, 'Imported Route']);
+
+	const none = (await read('none.tcx', two.replace(/<Position>.*?<\/Position>/g, ''))).file;
+	assert.deepEqual([none.route, none.sport, none.indoor?.sport, none.name], [null, 'Other', 'Other', 'Warm up']);
+
+	const course = (await read('course.tcx', tcxCourse(2))).file;
+	assert.deepEqual([course.sport, course.name], [null, 'Loop']);
+
+	const typed = gpx([trkpt(0), trkpt(1)]).replace('<trkseg>', '<type> cycling </type><trkseg>');
+	assert.equal((await read('typed.gpx', typed)).file.sport, 'cycling');
+	assert.equal((await read('plain.gpx', gpx([trkpt(0), trkpt(1)]))).file.sport, null);
+});

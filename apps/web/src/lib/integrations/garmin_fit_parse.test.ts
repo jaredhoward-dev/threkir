@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
 import { readFileSync } from 'node:fs';
 
-import { fitTimestampIso, parseFitActivity, parseFitBuffer, garminExternalId } from './garmin-fit';
+import { activityTypeForNamedSport, fitTimestampIso, parseFitActivity, parseFitBuffer, garminExternalId } from './garmin-fit';
 
 const SEMI = 2 ** 31 / 180;
 
@@ -483,4 +483,34 @@ test("the phone's own FIT names its run, and any other names none", async () => 
 	const other = Buffer.from(bytes);
 	other.write('another_run_id', other.indexOf('threkir_run_id'), 'ascii');
 	assert.equal((await read(other)).exportedRunId, null);
+});
+
+test('a GPX type or TCX sport takes the FIT mapping, skips a sport not recorded, and is a run when unknown', () => {
+	const expected: Record<string, readonly (string | null)[]> = {
+		run: [
+			'running', 'Running', 'trail_running', 'treadmill_running', 'Trail Run', 'virtual_run', 'snow run',
+			'mixed_surface_run', 'Other', 'generic', '', null, '9', 'training', 'Tuesday session',
+		],
+		walk: ['walking', 'casual_walking', 'speed-walking', 'Walk'],
+		hike: ['hiking', 'Hike', 'trail_hiking'],
+		cycle: [
+			'cycling', 'Biking', 'road_biking', 'mountain_biking', 'gravel_cycling', 'indoor_cycling',
+			'e_bike_fitness', 'e_biking', 'virtual_ride', 'ride', 'cyclocross', 'bmx',
+		],
+		skipped: [
+			'swimming', 'lap_swimming', 'open_water_swimming', 'swim_run', 'rowing', 'indoor_rowing_v2',
+			'paddling', 'kayaking_v2', 'stand_up_paddleboarding_v2', 'whitewater_rafting', 'sailing',
+			'windsurfing', 'single_gas_diving', 'cross_country_skiing_ws', 'resort_skiing_snowboarding_ws',
+			'snowshoeing_ws', 'inline_skating', 'motorcycling_v2', 'driving', 'hang_gliding',
+			'horseback_riding', 'rock_climbing', 'bouldering', 'mountaineering', 'golf', 'tennis_v2',
+			'soccer', 'boxing', 'strength_training', 'indoor_cardio', 'hiit', 'yoga', 'pilates',
+			'elliptical', 'fitness_equipment', 'stair_climbing', 'jump_rope', 'multi_sport',
+			'bike_to_run_transition',
+		],
+	};
+	for (const [type, names] of Object.entries(expected)) {
+		for (const name of names) {
+			assert.equal(activityTypeForNamedSport(name) ?? 'skipped', type, String(name));
+		}
+	}
 });

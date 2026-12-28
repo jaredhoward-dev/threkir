@@ -79,6 +79,10 @@ export async function parseRouteFile(file: File): Promise<ImportedRoute[]> {
 export interface ActivityFile {
 	/** Null when the file is sound but holds no line: recorded without GPS, or with a single fix. */
 	route: ImportedRoute | null;
+	/** What the file calls the activity; null when it gives no name, where `route.name` is a placeholder. */
+	name: string | null;
+	/** The GPX `<type>` or TCX `Sport` as written; null when absent. */
+	sport: string | null;
 	/** Heart rate from every point of a file with no line; empty when `route` is set. */
 	hrSeries: { bpm: number; ts?: string }[];
 	/** A TCX recorded without GPS: what its laps say. Null otherwise. */
@@ -172,14 +176,22 @@ export function tcxIndoorSummary(activity: XmlLike): TcxIndoorSummary {
 export async function parseActivityFile(file: File): Promise<ActivityFile> {
 	const ext = file.name.split('.').pop()?.toLowerCase();
 	if (ext !== 'gpx' && ext !== 'tcx') {
-		return { route: (await parseRouteFile(file))[0] ?? null, hrSeries: [], indoor: null, loneFix: false, exportedRunId: null };
+		const route = (await parseRouteFile(file))[0] ?? null;
+		return { route, name: null, sport: null, hrSeries: [], indoor: null, loneFix: false, exportedRunId: null };
 	}
 	const doc = parseWholeXml(await file.text(), ext === 'gpx' ? 'GPX' : 'TCX');
-	const routes = ext === 'gpx' ? gpxRoutes(doc) : tcxRoutes(doc);
+	const read = (ext === 'gpx' ? gpxRoutes(doc) : tcxRoutes(doc))[0];
+	const hasLine = read !== undefined && read.route.waypoints.length >= 2;
+	const element = hasLine ? read.element : doc.querySelector(ext === 'gpx' ? 'trk' : 'Activity');
+	const name = (ext === 'gpx' ? gpxName(doc, element, '') : element && tcxName(element, '')) || null;
+	const sport =
+		(ext === 'gpx'
+			? element && childrenNamed(element, 'type')[0]?.textContent?.trim()
+			: element?.getAttribute('Sport')?.trim()) || null;
 	// One fix is not a line: a treadmill session that caught a stray position
 	// is still read from its laps and its heart rate.
-	if (routes.length > 0 && routes[0].waypoints.length >= 2) {
-		return { route: routes[0], hrSeries: [], indoor: null, loneFix: false, exportedRunId: exportedRunId(doc) };
+	if (hasLine) {
+		return { route: read.route, name, sport, hrSeries: [], indoor: null, loneFix: false, exportedRunId: exportedRunId(doc) };
 	}
 	const root = ext === 'gpx' ? 'gpx' : 'TrainingCenterDatabase';
 	if (doc.documentElement?.localName !== root) {
@@ -196,9 +208,11 @@ export async function parseActivityFile(file: File): Promise<ActivityFile> {
 	const activity = ext === 'tcx' ? doc.querySelector('Activity') : null;
 	return {
 		route: null,
+		name,
+		sport,
 		hrSeries,
 		indoor: activity ? tcxIndoorSummary(activity) : null,
-		loneFix: routes.length > 0,
+		loneFix: read !== undefined,
 		exportedRunId: exportedRunId(doc),
 	};
 }
@@ -277,7 +291,7 @@ function readToItsEnd(doc: Document, source: string, format: keyof typeof WHOLE_
  * Each `<Activity>` (or `<Course>`) becomes its own route.
  */
 function parseTcx(xml: string): ImportedRoute[] {
-	const routes = tcxRoutes(parseWholeXml(xml, 'TCX'));
+	const routes = tcxRoutes(parseWholeXml(xml, 'TCX')).map((r) => r.route);
 	if (routes.length === 0) {
 		throw new AppError('importRoute.noRouteInFile', { message: 'TCX file contains no track points' });
 	}
@@ -294,9 +308,15 @@ function usableBpm(text: string | null | undefined): number | undefined {
 	return Number.isFinite(v) && v >= 30 && v <= 230 ? v : undefined;
 }
 
-function tcxRoutes(doc: Document): ImportedRoute[] {
+/** A route beside the element it was read from; null when that was the whole file. */
+interface ReadRoute {
+	route: ImportedRoute;
+	element: Element | null;
+}
+
+function tcxRoutes(doc: Document): ReadRoute[] {
 	const activities = Array.from(doc.querySelectorAll('Activity, Course'));
-	const routes: ImportedRoute[] = [];
+	const routes: ReadRoute[] = [];
 
 	// If no explicit Activity/Course wrapper, fall back to one route for
 	// the whole file — some exporters emit a bare `<Trackpoint>` list.
@@ -333,7 +353,9 @@ function tcxRoutes(doc: Document): ImportedRoute[] {
 			distances.push(dist);
 		}
 
-		if (waypoints.length > 0) routes.push(buildRoute(name, waypoints, anyDistance ? distances : null));
+		if (waypoints.length > 0) {
+			routes.push({ route: buildRoute(name, waypoints, anyDistance ? distances : null), element: scope });
+		}
 	}
 
 	return routes;
@@ -375,27 +397,33 @@ export function trackpointDistance(tp: {
 // --- GPX ---
 
 function parseGpx(xml: string): ImportedRoute[] {
-	const routes = gpxRoutes(parseWholeXml(xml, 'GPX'));
+	const routes = gpxRoutes(parseWholeXml(xml, 'GPX')).map((r) => r.route);
 	if (routes.length === 0) {
 		throw new AppError('importRoute.noRouteInFile', { message: 'GPX file contains no track, route, or waypoints' });
 	}
 	return routes;
 }
 
-function gpxRoutes(doc: Document): ImportedRoute[] {
+/** A track's or route's own name, else the file's, else `fallback`. */
+function gpxName(doc: Document, element: Element | null, fallback: string): string {
 	const metadata = Array.from(doc.documentElement?.children ?? []).find((c) => c.localName === 'metadata');
-	const defaultName = metadata ? childName(metadata, DEFAULT_ROUTE_NAME) : DEFAULT_ROUTE_NAME;
+	const fileName = metadata ? childName(metadata, fallback) : fallback;
+	return element ? childName(element, fileName) : fileName;
+}
 
-	const routes: ImportedRoute[] = [];
+function gpxRoutes(doc: Document): ReadRoute[] {
+	const routes: ReadRoute[] = [];
+	const add = (waypoints: TrackPoint[], element: Element | null) => {
+		if (waypoints.length === 0) return;
+		routes.push({ route: buildRoute(gpxName(doc, element, DEFAULT_ROUTE_NAME), waypoints), element });
+	};
 
 	// One route per <trk>. A <trk> may contain several <trkseg>s —
 	// those are segments of the same track (e.g. split around a pause)
 	// so we concatenate them into the single route.
 	const tracks = Array.from(doc.querySelectorAll('trk'));
 	for (const trk of tracks) {
-		const name = childName(trk, defaultName);
-		const waypoints = toWaypoints(Array.from(trk.querySelectorAll('trkpt')));
-		if (waypoints.length > 0) routes.push(buildRoute(name, waypoints));
+		add(toWaypoints(Array.from(trk.querySelectorAll('trkpt'))), trk);
 	}
 
 	// Separately, one route per <rte> (a planned route, distinct from a
@@ -403,21 +431,18 @@ function gpxRoutes(doc: Document): ImportedRoute[] {
 	if (routes.length === 0) {
 		const rtes = Array.from(doc.querySelectorAll('rte'));
 		for (const rte of rtes) {
-			const name = childName(rte, defaultName);
-			const waypoints = toWaypoints(Array.from(rte.querySelectorAll('rtept')));
-			if (waypoints.length > 0) routes.push(buildRoute(name, waypoints));
+			add(toWaypoints(Array.from(rte.querySelectorAll('rtept'))), rte);
 		}
 	}
 
 	// With a line in the file, its <wpt>s are places along it: course markers.
 	// With none, they are the line, which keeps older exports working.
 	if (routes.length === 0) {
-		const waypoints = toWaypoints(Array.from(doc.querySelectorAll('wpt')));
-		if (waypoints.length > 0) routes.push(buildRoute(defaultName, waypoints));
+		add(toWaypoints(Array.from(doc.querySelectorAll('wpt'))), null);
 	} else {
 		const wpts = Array.from(doc.querySelectorAll('wpt')).flatMap((el) => readWaypoint(el) ?? []);
-		const byRoute = markersForLines(wpts, routes.map((r) => r.waypoints));
-		routes.forEach((r, i) => (r.markers = byRoute[i]));
+		const byRoute = markersForLines(wpts, routes.map((r) => r.route.waypoints));
+		routes.forEach((r, i) => (r.route.markers = byRoute[i]));
 	}
 
 	return routes;

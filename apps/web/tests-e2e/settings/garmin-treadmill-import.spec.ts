@@ -100,7 +100,7 @@ test.describe('Garmin export: treadmill TCX', () => {
 		await deleteSagaUsers([saga]);
 	});
 
-	test('a treadmill run comes in from its laps, private under a public default; an indoor ride stays out', async () => {
+	test('a treadmill run comes in from its laps, private under a public default, and an indoor ride as a ride', async () => {
 		// Imports never take the runner's default visibility (decisions § 3209).
 		const { error } = await getAdminClient()
 			.from('user_settings')
@@ -123,7 +123,7 @@ test.describe('Garmin export: treadmill TCX', () => {
 			.filter({ hasText: 'Bulk import from a Garmin export' });
 		await expect(card).toBeVisible({ timeout: 10_000 });
 		await card.locator('input[type="file"]').setInputFiles(archive);
-		await expect(page.getByText('Garmin import: 2 new, 1 already present.')).toBeVisible({
+		await expect(page.getByText('Garmin import: 3 new, 0 already present.')).toBeVisible({
 			timeout: 20_000
 		});
 
@@ -137,7 +137,8 @@ test.describe('Garmin export: treadmill TCX', () => {
 		);
 		expect(rows.map((r) => [r.distance_m, r.duration_s, r.activity_type, r.track_url])).toEqual([
 			[4000, 900, 'run', null],
-			[3000, 900, 'run', null]
+			[3000, 900, 'run', null],
+			[9000, 900, 'cycle', null]
 		]);
 		for (const r of rows) {
 			expect((r.metadata as Record<string, unknown>).indoor).toBe(true);

@@ -341,7 +341,7 @@ test('a GPX and a TCX member become two private Garmin runs with their points, t
 	// carries it counted from the first.
 	assert.equal(tcx.distance_m, 320);
 	assert.deepEqual(distM(tcx), [0, 100, 203, 308]);
-	assert.equal(tcx.title, 'Imported Route', 'a TCX activity has no name, and the parser\'s placeholder is kept');
+	assert.equal(tcx.title, null, 'a TCX activity has no name');
 });
 
 test('the import reports each member as it goes', async () => {
@@ -380,26 +380,63 @@ test('a GPX or TCX wrapped in a zip of its own is read out of it', async () => {
 	);
 });
 
-// Current behaviour, not the intended one: the inner loop stops at the first
-// member it could read, so the other activities in the same wrapper are
-// neither imported nor counted.
-test('a wrapper zip holding several activities yields only its first', async () => {
+test('every activity in a wrapper zip is imported, and each is counted', async () => {
+	const seen: Array<[string | null, number, number]> = [];
 	const out = await importGarminBundle(
 		await bundle({
 			[`${UPLOADS}/UploadedFiles_0-_Part1.zip`]: await zipBytes({
+				'notes.txt': 'shoes',
 				'a.gpx': garminGpx('2024-05-04'),
+				'cut-off.tcx': garminTcx('2024-05-05').slice(0, 900),
 				'b.tcx': garminTcx('2024-05-06'),
+				'a (1).gpx': garminGpx('2024-05-04'),
+				'c.gpx': garminGpx('2024-05-08'),
+			}),
+			[`${UPLOADS}/loose.gpx`]: garminGpx('2024-05-10'),
+		}),
+		(p) => seen.push([p.currentName, p.imported + p.skipped + p.failed, p.total]),
+	);
+	assert.deepEqual(counts(out), [6, 4, 1, 1]);
+	assert.deepEqual(
+		account.saved.map((r) => r.metadata?.source_file),
+		['a.gpx', 'b.tcx', 'c.gpx', 'loose.gpx'],
+	);
+	assert.deepEqual(
+		out.failures.items.map((f) => [f.name, f.detail]),
+		[['UploadedFiles_0-_Part1.zip/cut-off.tcx', 'Malformed TCX file']],
+	);
+	assert.ok(seen.every(([, done, total]) => done <= total));
+	assert.deepEqual(seen.at(-1), [null, 6, 6]);
+});
+
+test('a wrapper with nothing to import fails once, by its own name, and the next is still read', async () => {
+	const out = await importGarminBundle(
+		await bundle({
+			[`${UPLOADS}/empty.zip`]: await zipBytes({ 'notes.txt': 'shoes', '__MACOSX/._a.gpx': 'x' }),
+			[`${UPLOADS}/broken.zip`]: 'not a zip',
+			[`${UPLOADS}/good.zip`]: await zipBytes({ 'a.gpx': garminGpx('2024-05-04'), '__MACOSX/._a.gpx': 'x' }),
+		}),
+	);
+	assert.deepEqual(counts(out), [3, 1, 0, 2]);
+	assert.deepEqual(out.failures.items.map((f) => f.name), ['empty.zip', 'broken.zip']);
+	assert.equal(out.failures.items[0].detail, 'Archive member contains no FIT file');
+});
+
+test('a zip two levels down is not opened, and is counted as failed', async () => {
+	const out = await importGarminBundle(
+		await bundle({
+			[`${UPLOADS}/outer.zip`]: await zipBytes({
+				'deep.zip': await zipBytes({ 'hidden.gpx': garminGpx('2024-05-04') }),
+				'a.gpx': garminGpx('2024-05-06'),
 			}),
 		}),
 	);
-	assert.deepEqual(counts(out), [1, 1, 0, 0]);
+	assert.deepEqual(counts(out), [2, 1, 0, 1]);
 	assert.deepEqual(account.saved.map((r) => r.metadata?.source_file), ['a.gpx']);
+	assert.deepEqual(out.failures.items.map((f) => [f.name, f.reason]), [['outer.zip/deep.zip', 'unparseable']]);
 });
 
-// Current behaviour: the GPX `<type>` and the TCX `Sport` of a file with a
-// line are not read, so a ride with GPS is saved as a run. Only a ride with
-// no positions is recognised and left out.
-test('a ride with a line is saved as a run, and a ride without one is skipped', async () => {
+test('a ride is saved as a ride, with a line or without one', async () => {
 	const out = await importGarminBundle(
 		await bundle({
 			[`${UPLOADS}/ride.gpx`]: garminGpx('2024-05-04', 'cycling'),
@@ -407,11 +444,61 @@ test('a ride with a line is saved as a run, and a ride without one is skipped', 
 			[`${UPLOADS}/trainer.tcx`]: garminTcx('2024-05-08', { sport: 'Biking', position: false }),
 		}),
 	);
-	assert.deepEqual(counts(out), [3, 2, 1, 0]);
-	assert.deepEqual(account.saved.map((r) => [r.metadata?.source_file, r.activity_type]), [
-		['ride.gpx', 'run'],
-		['ride.tcx', 'run'],
-	]);
+	assert.deepEqual(counts(out), [3, 3, 0, 0]);
+	assert.deepEqual(
+		account.saved.map((r) => [r.metadata?.source_file, r.activity_type, r.metadata?.indoor]),
+		[
+			['ride.gpx', 'cycle', undefined],
+			['ride.tcx', 'cycle', undefined],
+			['trainer.tcx', 'cycle', true],
+		],
+	);
+});
+
+test('a sport the app does not record is skipped, and one that says nothing stays a run', async () => {
+	const out = await importGarminBundle(
+		await bundle({
+			[`${UPLOADS}/walk.gpx`]: garminGpx('2024-05-01', 'walking'),
+			[`${UPLOADS}/hike.gpx`]: garminGpx('2024-05-02', 'hiking'),
+			[`${UPLOADS}/swim.gpx`]: garminGpx('2024-05-03', 'open_water_swimming'),
+			[`${UPLOADS}/no-fix-row.gpx`]: garminGpx('2024-05-04', 'rowing_v2').replace(/ lat="[^"]*" lon="[^"]*"/g, ''),
+			[`${UPLOADS}/other.tcx`]: garminTcx('2024-05-05', { sport: 'Other' }),
+			[`${UPLOADS}/typeless.gpx`]: garminGpx('2024-05-06').replace('<type>running</type>', ''),
+			[`${UPLOADS}/words.gpx`]: garminGpx('2024-05-07', 'Tuesday session'),
+		}),
+	);
+	assert.deepEqual(counts(out), [7, 5, 2, 0]);
+	assert.deepEqual(
+		account.saved.map((r) => [r.metadata?.source_file, r.activity_type]),
+		[
+			['walk.gpx', 'walk'],
+			['hike.gpx', 'hike'],
+			['other.tcx', 'run'],
+			['typeless.gpx', 'run'],
+			['words.gpx', 'run'],
+		],
+	);
+});
+
+test('a file with no name gives the activity no title, and a name it does carry is kept', async () => {
+	const unnamed = garminGpx('2024-05-04').replace('<name>Harbour Running</name>', '');
+	await importGarminBundle(
+		await bundle({
+			[`${UPLOADS}/unnamed.gpx`]: unnamed,
+			[`${UPLOADS}/file-name.gpx`]: unnamed
+				.replaceAll('2024-05-04', '2024-05-05')
+				.replace('<metadata>', '<metadata><name>Harbour files</name>'),
+			[`${UPLOADS}/notes.tcx`]: garminTcx('2024-05-06').replace('</Lap>\n      <Creator', '</Lap>\n      <Notes>Tempo</Notes>\n      <Creator'),
+		}),
+	);
+	assert.deepEqual(
+		account.saved.map((r) => [r.metadata?.source_file, r.title]),
+		[
+			['unnamed.gpx', null],
+			['file-name.gpx', 'Harbour files'],
+			['notes.tcx', 'Tempo'],
+		],
+	);
 });
 
 test('a treadmill TCX with no positions is a run from its laps, with its heart rate beside it', async () => {
@@ -640,6 +727,18 @@ for (const [what, members] of [
 		assert.deepEqual(account.saved, []);
 	});
 }
+
+test("a download of this app's own wrapped in a bundle fails by name, and no run is read from it", async () => {
+	const out = await importGarminBundle(
+		await bundle({
+			[`${UPLOADS}/threkir-export.zip`]: await zipBytes(workerGpxZip),
+			[`${UPLOADS}/harbour.gpx`]: garminGpx('2024-05-10'),
+		}),
+	);
+	assert.deepEqual(counts(out), [2, 1, 0, 1]);
+	assert.deepEqual(account.saved.map((r) => r.metadata?.source_file), ['harbour.gpx']);
+	assert.deepEqual(out.failures.items.map((f) => [f.name, f.reason]), [['threkir-export.zip', 'unparseable']]);
+});
 
 test('the refusal is the manifest, not the file names: the same GPX files with no manifest are read as Garmin runs', async () => {
 	const { 'manifest.json': _manifest, ...unmarked } = workerGpxZip;

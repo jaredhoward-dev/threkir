@@ -7,19 +7,19 @@
 ///     Your Data" download — a multi-GB bundle whose activity files
 ///     live in `DI_CONNECT/DI-Connect-Fitness/` and (as originals
 ///     uploaded by the user) `DI_CONNECT/DI-Connect-Fitness-Uploaded-Files/`.
-///     Some entries are themselves `.zip`-wrapped FIT files; we open
-///     those one level deep.
+///     Some entries are themselves `.zip` files holding one activity or
+///     many; we open those one level deep and import every member.
 ///
-/// GPX / TCX entries inside the bundle, loose or wrapped in a per-activity
-/// `.zip`, are read by `parseActivityFile`, so a user-uploaded `.gpx`
-/// original still hydrates a track and a treadmill `.tcx` with no positions
-/// still becomes a run.
+/// GPX / TCX entries inside the bundle, loose or wrapped in a `.zip`, are
+/// read by `parseActivityFile`, so a user-uploaded `.gpx` original still
+/// hydrates a track and a treadmill `.tcx` with no positions still becomes a
+/// run.
 ///
 /// Dedupe is keyed on `metadata.garmin_id = '<time_created>-<serial>'`
 /// pulled from the FIT `file_id` message. Falls back to a
 /// `started_at + distance` composite for non-FIT entries.
 
-import { openZip } from '../core/zip_archive';
+import { openZip, type ZipArchive } from '../core/zip_archive';
 import { parseActivityFile, tracklessActivityKind, type TcxIndoorSummary } from './import';
 import { attachRunTrack, fillRunHeartRate, saveRun, type SavedRun } from '../core/data';
 import { closestRun } from '../core/imported_run_save';
@@ -29,12 +29,14 @@ import { supabase } from '../core/supabase';
 import { TABLES, METADATA_KEYS } from '../core/schema';
 import { auth } from '../stores/auth.svelte';
 import {
+	activityTypeForNamedSport,
 	parseFitActivity,
 	garminExternalId,
 	computeEmbeddedBests,
 	importedDistanceMetres,
 	withDeviceDistances,
 	type FitHrZones,
+	type ParsedFitRun,
 } from './garmin-fit';
 import { loadSettings, effective, updateUniversal } from '../settings/settings';
 import {
@@ -401,14 +403,16 @@ export async function importGarminBundle(
 	if ((await ownDownloadFormat(zip)) !== null) throw new ImportRefusedError('threkir_download');
 
 	// Collect every importable entry first so we can report a real total.
-	type Entry = { path: string; kind: 'fit' | 'route' | 'fit-zip' };
-	const entries: Entry[] = [];
-	for (const path of zip.paths) {
-		const p = path.toLowerCase();
-		if (p.endsWith('.fit')) entries.push({ path, kind: 'fit' });
-		else if (/\.(gpx|tcx)$/.test(p)) entries.push({ path, kind: 'route' });
-		else if (p.endsWith('.zip')) entries.push({ path, kind: 'fit-zip' });
-	}
+	// `._name` is what macOS writes beside a file it zips, not an activity.
+	type Entry = { path: string; name: string; kind: 'fit' | 'route' | 'zip' };
+	const importable = (paths: readonly string[]): Entry[] =>
+		paths.flatMap((path): Entry[] => {
+			const name = path.split('/').pop() ?? path;
+			const ext = /\.(fit|gpx|tcx|zip)$/i.exec(name)?.[1].toLowerCase();
+			if (ext === undefined || name.startsWith('._')) return [];
+			return [{ path, name, kind: ext === 'fit' || ext === 'zip' ? ext : 'route' }];
+		});
+	const entries = importable(zip.paths);
 
 	const progress: GarminZipProgress = {
 		total: entries.length,
@@ -421,70 +425,54 @@ export async function importGarminBundle(
 	};
 	onProgress?.(progress);
 
-	for (const e of entries) {
-		progress.currentName = e.path.split('/').pop() ?? e.path;
+	const importMember = async (archive: ZipArchive, { path, name, kind }: Entry): Promise<Disposition> => {
+		if (kind === 'zip') throw new Error('not a valid activity: a zip inside a wrapped zip is not opened');
+		if (kind === 'fit') {
+			const buf = (await archive.bytes(path))!;
+			return importFitFile(buf, path, seenIds, seenComposite, existingIdentities, collector);
+		}
+		const synthetic = new File([(await archive.blob(path))!], name);
+		return importRouteFile(synthetic, seenComposite, existingIdentities, collector);
+	};
+	const importEntry = async (archive: ZipArchive, entry: Entry, reportedAs: string) => {
+		progress.currentName = entry.name;
 		onProgress?.(progress);
 		try {
-			let handled: Disposition;
-			if (e.kind === 'fit') {
-				const buf = (await zip.bytes(e.path))!;
-				handled = await importFitFile(
-					buf,
-					e.path,
-					seenIds,
-					seenComposite,
-					existingIdentities,
-					collector,
-				);
-			} else if (e.kind === 'route') {
-				const blob = (await zip.blob(e.path))!;
-				const synthetic = new File([blob], e.path.split('/').pop()!);
-				handled = await importRouteFile(synthetic, seenComposite, existingIdentities, collector);
-			} else {
-				// Garmin sometimes wraps a single FIT inside a per-activity
-				// .zip; open it and pull out any .fit entries.
-				const inner = await openZip((await zip.blob(e.path))!);
-				let innerHandled: Disposition | null = null;
-				// A member that throws doesn't end the wrapper: a later .fit
-				// inside the same archive may still be readable, which is the
-				// fall-through the pre-throw disposition gave us.
-				let innerError: unknown = new Error('Archive member contains no FIT file');
-				for (const name of inner.paths) {
-					const lower = name.toLowerCase();
-					const isFit = lower.endsWith('.fit');
-					if (!isFit && !/\.(gpx|tcx)$/.test(lower)) continue;
-					try {
-						innerHandled = isFit
-							? await importFitFile(
-									(await inner.bytes(name))!,
-									name,
-									seenIds,
-									seenComposite,
-									existingIdentities,
-									collector,
-								)
-							: await importRouteFile(
-									new File([(await inner.blob(name))!], name.split('/').pop()!),
-									seenComposite,
-									existingIdentities,
-									collector,
-								);
-						break;
-					} catch (err) {
-						innerError = err;
-					}
-				}
-				if (innerHandled === null) throw innerError;
-				handled = innerHandled;
-			}
+			const handled = await importMember(archive, entry);
 			if (handled === 'imported') progress.imported++;
 			else if (handled === 'trashed') progress.trashed = (progress.trashed ?? 0) + 1;
 			else progress.skipped++;
 		} catch (err) {
 			progress.failed++;
-			recordImportFailure(progress.failures, { name: progress.currentName ?? e.path }, err);
+			recordImportFailure(progress.failures, { name: reportedAs }, err);
 		}
 		onProgress?.(progress);
+	};
+
+	for (const e of entries) {
+		if (e.kind !== 'zip') {
+			await importEntry(zip, e, e.name);
+			continue;
+		}
+		progress.currentName = e.name;
+		onProgress?.(progress);
+		let wrapper: ZipArchive;
+		let members: Entry[];
+		try {
+			wrapper = await openZip((await zip.blob(e.path))!);
+			if ((await ownDownloadFormat(wrapper)) !== null) {
+				throw new Error('not a valid Garmin file: this zip was downloaded from Threkir');
+			}
+			members = importable(wrapper.paths);
+			if (members.length === 0) throw new Error('Archive member contains no FIT file');
+		} catch (err) {
+			progress.failed++;
+			recordImportFailure(progress.failures, { name: e.name }, err);
+			onProgress?.(progress);
+			continue;
+		}
+		progress.total += members.length - 1;
+		for (const m of members) await importEntry(wrapper, m, `${e.name}/${m.name}`);
 	}
 
 	await seedHrZonesIfUnset(uid, collector, progress);
@@ -642,10 +630,12 @@ async function importRouteFile(
 ): Promise<Disposition> {
 	const activity = await parseActivityFile(file);
 	const { route: r, hrSeries, indoor } = activity;
+	const activityType = activityTypeForNamedSport(activity.sport);
+	if (activityType === null) return 'skipped';
 	if (r === null) {
 		if (tracklessActivityKind(activity) === 'lone_fix') return 'skipped';
 		if (indoor === null) throw new Error('File contains no track points');
-		return importIndoorTcx(file, activity.exportedRunId, indoor, hrSeries, seenComposite, existingIdentities, collector);
+		return importIndoorTcx(file, activity.exportedRunId, activityType, indoor, hrSeries, seenComposite, existingIdentities, collector);
 	}
 	// A TCX's own distance stream, when it validates, is stamped on the track
 	// as `distM` and gives the run's distance, as on the FIT path (#1387).
@@ -678,7 +668,7 @@ async function importRouteFile(
 	// the TCX device distance when it validates and the positions otherwise,
 	// same as the FIT path — written to the promoted runs columns. {} when
 	// the original carried no per-point times.
-	const bests = () => computeEmbeddedBests(waypoints, 'run', r.distance_stream);
+	const bests = () => computeEmbeddedBests(waypoints, activityType, r.distance_stream);
 	const entry = { name: file.name, startedAt };
 	const heartRate: FileHeartRate = { avgBpm: null, maxBpm: null, series: heartRateReadings(waypoints, hrSeries) };
 	const activityFile = { track: waypoints, bests, heartRate };
@@ -721,10 +711,10 @@ async function importRouteFile(
 		duration_s: durationS,
 		elevation_m: r.elevation_m ?? null,
 		source: 'garmin',
-		activity_type: 'run',
+		activity_type: activityType,
 		metadata,
 		track: waypoints.length > 0 ? waypoints : undefined,
-		title: r.name || null,
+		title: activity.name,
 	});
 	if (saved && 'alreadyHere' in saved) {
 		await attachMap(saved.alreadyHere, waypoints, bests, entry, collector.maps);
@@ -739,18 +729,18 @@ async function importRouteFile(
 	return saved ? 'imported' : 'trashed';
 }
 
-/// A treadmill TCX: no positions, so the run is what its laps total. A
-/// `Biking` activity is an indoor ride, which is not a run here.
+/// A TCX recorded without GPS, on a treadmill or a trainer: no positions, so
+/// the activity is what its laps total.
 async function importIndoorTcx(
 	file: File,
 	exportedId: string | null,
+	activityType: NonNullable<ParsedFitRun['activity_type']>,
 	summary: TcxIndoorSummary,
 	hrSeries: { bpm: number; ts?: string }[],
 	seenComposite: Set<string>,
 	existingIdentities: ImportedEffort[],
 	collector: ImportCollector,
 ): Promise<Disposition> {
-	if (summary.sport === 'Biking') return 'skipped';
 	const startMs = summary.startedAt ? Date.parse(summary.startedAt) : NaN;
 	if (!Number.isFinite(startMs)) throw new Error('TCX activity has no start time');
 	if (summary.durationS <= 0 && summary.distanceM <= 0) throw new Error('TCX activity has no time or distance');
@@ -784,7 +774,7 @@ async function importIndoorTcx(
 		duration_s: summary.durationS,
 		elevation_m: null,
 		source: 'garmin',
-		activity_type: 'run',
+		activity_type: activityType,
 		metadata: {
 			[METADATA_KEYS.imported_from]: 'garmin',
 			[METADATA_KEYS.imported_at]: new Date().toISOString(),
