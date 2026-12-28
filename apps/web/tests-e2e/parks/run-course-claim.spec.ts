@@ -136,6 +136,8 @@ test.describe('run detail add to board', () => {
 				"Only you can see this time. It doesn't count for your best time, done parks or achievements until you add it to the board.",
 			);
 			await expect(page.getByTestId('run-park-course-chip')).toHaveCount(0);
+			const listed = page.getByTestId('run-catalogue-efforts').locator('li').filter({ hasText: courseName });
+			await expect(listed.getByTestId('effort-not-on-board')).toHaveCount(1);
 
 			const claimed = page.waitForResponse(
 				(res) => res.url().includes('/rest/v1/rpc/claim_park_course_effort') && res.request().method() === 'POST',
@@ -150,6 +152,8 @@ test.describe('run detail add to board', () => {
 			// 12 May 2026 08:00 UTC is May in New York too.
 			await expect(chip).toContainText('#1 in May, #1 in 2026');
 			await expect(page.getByTestId('run-course-claim')).toHaveCount(0);
+			await expect(listed.locator('.rank-pill')).toHaveText('#1');
+			await expect(page.getByTestId('effort-not-on-board')).toHaveCount(0);
 			expect(await effortState()).toBe('ok');
 			// The button went with its line: the result is spoken, and focus is
 			// on the chip that took its place rather than on the page body.
@@ -227,6 +231,24 @@ test.describe('run detail add to board', () => {
 			await page.goto(`/runs/${runId}`);
 			await expect(page.getByTestId('run-course-claim')).toHaveCount(1, { timeout: 20_000 });
 			await expect(page.getByTestId('effort-not-on-board')).toHaveText('Not on the board');
+		});
+
+		test('the admin panel says the time is its runner\'s to add and offers no decision', async ({ page }) => {
+			const { data, error } = await getAdminClient()
+				.from('global_segment_efforts')
+				.select('id')
+				.eq('run_id', runId)
+				.eq('global_segment_id', segmentId)
+				.single();
+			if (error) throw error;
+			await page.goto(`/admin/reports?effort=${data.id}`);
+			const panel = page.getByTestId('admin-effort-panel');
+			await expect(panel.getByTestId('admin-effort-state')).toHaveText('Not added to a board by the runner', {
+				timeout: 20_000,
+			});
+			await expect(panel.getByTestId('admin-effort-unclaimed')).toContainText('only its runner can add it');
+			await expect(panel.getByTestId('admin-effort-reason')).toHaveCount(0);
+			await expect(panel.getByRole('button')).toHaveCount(0);
 		});
 
 		test('a closed course refuses the claim under the time, and the time stays off the board', async ({

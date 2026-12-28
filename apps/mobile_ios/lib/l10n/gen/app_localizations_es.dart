@@ -13083,6 +13083,10 @@ class AppLocalizationsEs extends AppLocalizations {
   String get runSegEffortsChecking => 'Comprobando segmentos…';
 
   @override
+  String get runSegEffortsCheckSlow =>
+      'Está tardando más de lo normal. Vuelve a abrir esta carrera más tarde para ver sus tiempos de segmento.';
+
+  @override
   String get runSegEffortsNoRoute =>
       'Los segmentos se asocian por ruta: vincula esta carrera a una ruta guardada para competir en sus clasificaciones.';
 

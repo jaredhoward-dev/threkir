@@ -13138,6 +13138,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get runSegEffortsChecking => 'Vérification des segments…';
 
   @override
+  String get runSegEffortsCheckSlow =>
+      'Cela prend du temps. Rouvrez cette course plus tard pour voir ses temps de segment.';
+
+  @override
   String get runSegEffortsNoRoute =>
       'Les segments sont associés par itinéraire — liez cette course à un itinéraire enregistré pour figurer dans ses classements.';
 

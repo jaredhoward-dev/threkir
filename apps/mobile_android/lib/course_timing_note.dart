@@ -19,7 +19,9 @@ const int kCourseTimeRecheckCap = 20;
 /// runner linked the run to a route (three minutes). The link itself moves a
 /// scored run's time onto the board, so the first check nearly always settles
 /// it; only a run whose scoring pass is still to come needs the others
-/// (decisions § 3498). The web's `COURSE_LINK_RECHECK_CAP`.
+/// (decisions § 3498). The Segments list waits on the same cadence for the
+/// pass the link queues over the route's own segments (decisions § 3515). The
+/// web's `COURSE_LINK_RECHECK_CAP`.
 const int kCourseLinkRecheckCap = 6;
 
 /// Whether the times on screen are known to follow the run's new link.

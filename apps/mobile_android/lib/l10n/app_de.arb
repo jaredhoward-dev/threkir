@@ -3375,6 +3375,7 @@
   "runSegEffortsStateExcluded": "Ausgeschlossen",
   "runSegEffortsStateUnderReview": "In Prüfung",
   "runSegEffortsChecking": "Segmente werden geprüft…",
+  "runSegEffortsCheckSlow": "Das dauert gerade länger. Öffne diesen Lauf später noch einmal, um die Segmentzeiten zu sehen.",
   "runSegEffortsNoRoute": "Segmente werden pro Route zugeordnet — verknüpfe diesen Lauf mit einer gespeicherten Route, um in den Bestenlisten anzutreten.",
   "runSegEffortsEmpty": "Keine Segmentversuche bei diesem Lauf.",
   "workoutReviewTitle": "Training",

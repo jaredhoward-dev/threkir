@@ -43,8 +43,10 @@
 		/// Called after each read that follows a link, so what the page shows
 		/// beside the times can read again.
 		onlinkcheck?: (forRunId: string) => void;
+		/// Called once Add to board moved a time, for the same reason.
+		onclaimed?: (forRunId: string) => void;
 	}
-	let { runId, runOwnerId, refresh = 0, ontimes, linked = null, onlinkcheck }: Props = $props();
+	let { runId, runOwnerId, refresh = 0, ontimes, linked = null, onlinkcheck, onclaimed }: Props = $props();
 
 	const isOwner = $derived(auth.user?.id === runOwnerId);
 
@@ -154,6 +156,7 @@
 			if (forRunId !== runId) return;
 			times = withClaimOutcome(times, t.effort_id, outcome);
 			ontimes?.(times, forRunId);
+			onclaimed?.(forRunId);
 			await load();
 			if (forRunId !== runId) return;
 			showToast(

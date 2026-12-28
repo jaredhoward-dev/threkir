@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
@@ -10,6 +12,8 @@ import 'package:ui_kit/ui_kit.dart'
         ListCard,
         StatusPill;
 
+import '../backend_timeout.dart';
+import '../course_timing_note.dart';
 import '../fitness_surface_requests.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../preferences.dart';
@@ -27,9 +31,16 @@ class RunSegmentEfforts extends StatefulWidget {
   final String runId;
   final String? routeId;
 
-  /// Bumped by run detail when the run's course times were read again, so
-  /// the list does not go on saying what they were.
+  /// Bumped by run detail when the run's course times were read again or one
+  /// was added to the board, so the list does not go on saying what they were.
   final int refresh;
+
+  /// Bumped by run detail when the runner linked the run to a route.
+  final int routeLinks;
+
+  /// How often the server is asked again whether it has timed a run that was
+  /// just linked.
+  final Duration recheckInterval;
 
   const RunSegmentEfforts({
     super.key,
@@ -37,6 +48,8 @@ class RunSegmentEfforts extends StatefulWidget {
     required this.runId,
     required this.routeId,
     this.refresh = 0,
+    this.routeLinks = 0,
+    this.recheckInterval = kCourseTimeRecheckInterval,
   });
 
   @override
@@ -48,58 +61,144 @@ class _RunSegmentEffortsState extends State<RunSegmentEfforts> {
   List<SegmentEffortWithSegment> _efforts = const [];
   List<GlobalSegmentEffortWithSegment> _globalEfforts = const [];
 
+  /// Two reads can be out at once (the first one and a refresh). Each is
+  /// numbered as it starts, and one that answers late never replaces what a
+  /// newer one put on screen.
+  int _readsStarted = 0;
+  int _effortsShown = 0;
+  int _globalsShown = 0;
+
+  CourseLinkCheck _linkCheck = CourseLinkCheck.settled;
+  int _linkChecks = 0;
+  int _linkPass = 0;
+  bool _linkReading = false;
+  Timer? _linkTimer;
+  late final AppLifecycleListener _lifecycle;
+
   @override
   void initState() {
     super.initState();
-    _load();
+    _lifecycle = AppLifecycleListener(
+      onHide: () {
+        _linkTimer?.cancel();
+        _linkTimer = null;
+      },
+      onShow: () {
+        if (_linkCheck != CourseLinkCheck.checking) return;
+        if (_linkReading || _linkTimer != null) return;
+        unawaited(_checkLink(_linkPass));
+      },
+    );
+    unawaited(_read());
+    // The page is a lazy list: this can be built only after the link.
+    if (widget.routeLinks > 0) _startLinkCheck();
+  }
+
+  @override
+  void dispose() {
+    _linkTimer?.cancel();
+    _lifecycle.dispose();
+    super.dispose();
   }
 
   @override
   void didUpdateWidget(RunSegmentEfforts oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.refresh != widget.refresh && !_loading) _reread();
+    if (oldWidget.refresh != widget.refresh) unawaited(_read());
+    if (oldWidget.routeLinks != widget.routeLinks) _startLinkCheck();
   }
 
-  /// Reads again without clearing the list: a failure keeps what it showed.
-  Future<void> _reread() async {
+  /// The link queues the pass that times the run over the route's own
+  /// segments, so until the server says it scored the run on that route the
+  /// list is not finished and an empty one says nothing about the run
+  /// (decisions § 3515).
+  void _startLinkCheck() {
+    _linkTimer?.cancel();
+    _linkTimer = null;
+    _linkPass++;
+    _linkChecks = 0;
+    if (widget.routeId == null) {
+      _linkCheck = CourseLinkCheck.settled;
+      return;
+    }
+    _linkCheck = CourseLinkCheck.checking;
+    unawaited(_checkLink(_linkPass));
+  }
+
+  Future<void> _checkLink(int pass) async {
+    final routeId = widget.routeId;
+    if (routeId == null) return;
+    _linkTimer = null;
+    _linkReading = true;
+    var scored = false;
+    var timesRead = false;
     try {
-      final efforts =
-          await widget.api.fetchEffortsForRunWithSegments(widget.runId);
-      if (!mounted) return;
-      setState(() => _efforts = efforts);
+      final attempts = await widget.api
+          .fetchRouteAttempts(routeId)
+          .timeout(kBackendLoadTimeout);
+      if (!mounted || pass != _linkPass) return;
+      scored = attempts[widget.runId]?.scored ?? false;
+      if (scored) timesRead = await _read().timeout(kBackendLoadTimeout);
     } catch (e) {
-      debugPrint('run_segment_efforts: re-read failed: $e');
+      debugPrint('run_segment_efforts: check after a link failed: $e');
     }
-    await _loadCatalogueEfforts();
+    if (!mounted || pass != _linkPass) return;
+    _linkReading = false;
+    setState(() {
+      _linkCheck = courseLinkCheckAfter(
+        scored: scored,
+        timesRead: timesRead,
+        checks: ++_linkChecks,
+      );
+    });
+    if (_linkCheck != CourseLinkCheck.checking || _inBackground) return;
+    _linkTimer = Timer(widget.recheckInterval, () => _checkLink(pass));
   }
 
-  Future<void> _load() async {
-    if (!mounted) return;
-    setState(() => _loading = true);
+  bool get _inBackground {
+    final state = WidgetsBinding.instance.lifecycleState;
+    return state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.paused;
+  }
+
+  /// Reads both lists without clearing them: a failure keeps what they
+  /// showed. True when the route's times on screen are this read's or a newer
+  /// one's.
+  Future<bool> _read() async {
+    final read = ++_readsStarted;
+    var landed = false;
     try {
       final efforts =
           await widget.api.fetchEffortsForRunWithSegments(widget.runId);
-      if (!mounted) return;
-      setState(() {
-        _efforts = efforts;
-        _loading = false;
-      });
-    } catch (_) {
-      if (!mounted) return;
-      setState(() => _loading = false);
+      if (!mounted) return false;
+      landed = true;
+      if (read > _effortsShown) {
+        setState(() {
+          _effortsShown = read;
+          _efforts = efforts;
+        });
+      }
+    } catch (e) {
+      debugPrint('run_segment_efforts: read failed: $e');
+      if (!mounted) return false;
     }
-    await _loadCatalogueEfforts();
+    if (_loading && (landed || read == 1)) setState(() => _loading = false);
+    await _readCatalogueEfforts(read);
+    return landed;
   }
 
   /// Catalogue efforts are read in their own guarded pass so a failure there
   /// cannot cost the run its route-segment chips — the catalogue list is the
   /// additive layer of this panel, not its floor.
-  Future<void> _loadCatalogueEfforts() async {
+  Future<void> _readCatalogueEfforts(int read) async {
     if (widget.api.userId == null) return;
     try {
       final globals = await widget.api.fetchGlobalEffortsForRun(widget.runId);
-      if (!mounted) return;
-      setState(() => _globalEfforts = globals);
+      if (!mounted || read < _globalsShown) return;
+      setState(() {
+        _globalsShown = read;
+        _globalEfforts = globals;
+      });
     } catch (e) {
       debugPrint('run_segment_efforts: catalogue efforts unavailable: $e');
     }
@@ -144,10 +243,17 @@ class _RunSegmentEffortsState extends State<RunSegmentEfforts> {
       );
     }
 
+    final linkNote = switch (_linkCheck) {
+      CourseLinkCheck.settled => null,
+      CourseLinkCheck.checking => l10n.runSegEffortsChecking,
+      CourseLinkCheck.slow => l10n.runSegEffortsCheckSlow,
+    };
+
     if (_efforts.isEmpty && _globalEfforts.isEmpty) {
-      final hint = widget.routeId == null
-          ? l10n.runSegEffortsNoRoute
-          : l10n.runSegEffortsEmpty;
+      final hint = linkNote ??
+          (widget.routeId == null
+              ? l10n.runSegEffortsNoRoute
+              : l10n.runSegEffortsEmpty);
       return Padding(
         padding: const EdgeInsets.fromLTRB(AppInsets.gutter, 8, AppInsets.gutter, 8),
         child: Text(
@@ -165,6 +271,16 @@ class _RunSegmentEffortsState extends State<RunSegmentEfforts> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           for (final e in _efforts) _EffortRow(entry: e),
+          if (linkNote != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
+              child: Text(
+                linkNote,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
           if (_globalEfforts.isNotEmpty) ...[
             Padding(
               padding: const EdgeInsets.only(top: 8, bottom: 2),

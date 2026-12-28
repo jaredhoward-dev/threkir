@@ -16,6 +16,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ui_kit/ui_kit.dart' show AppTheme;
 
+import '../lib/course_timing_note.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/local_route_store.dart';
 import '../lib/local_run_store.dart';
@@ -130,6 +131,101 @@ class _CourseTimeApi extends _RouteApi {
           'state': 'unclaimed',
           'counts_on_boards': false,
         },
+      ];
+}
+
+SegmentEffortWithSegment _segmentTime() => SegmentEffortWithSegment(
+      effort: SegmentEffortRow(
+        id: 'se-1',
+        segmentId: 'seg-1',
+        runId: 'run-1',
+        userId: 'user-1',
+        timeSeconds: 420,
+        startedAt: DateTime.utc(2026, 4, 15, 7, 30),
+        createdAt: DateTime.utc(2026, 4, 15, 7, 30),
+      ),
+      segment: SegmentRow(
+        id: 'seg-1',
+        routeId: 'route-whole',
+        name: 'Canal Straight',
+        startDistanceM: 0,
+        endDistanceM: 1000,
+        createdAt: DateTime.utc(2026),
+      ),
+      rank: 2,
+    );
+
+/// The pass the link queues, landing when [timed] is set.
+class _SegmentTimesApi extends _CourseTimeApi {
+  _SegmentTimesApi({super.candidates});
+
+  bool timed = false;
+
+  @override
+  Future<Map<String, RouteAttempt>> fetchRouteAttempts(String routeId) async =>
+      {'run-1': RouteAttempt(runId: 'run-1', scored: timed, isAttempt: timed)};
+
+  @override
+  Future<List<SegmentEffortWithSegment>> fetchEffortsForRunWithSegments(
+          String runId) async =>
+      timed ? [_segmentTime()] : const [];
+
+  @override
+  Future<List<GlobalSegmentEffortWithSegment>> fetchGlobalEffortsForRun(
+          String runId) async =>
+      const [];
+}
+
+/// The run's one time is on no board until it is claimed.
+class _ClaimApi extends _CourseTimeApi {
+  bool claimed = false;
+
+  @override
+  Future<String> claimParkCourseEffort(String effortId) async {
+    claimed = true;
+    return 'ok';
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> fetchRunParkCourseTimes(
+          String runId) async =>
+      [
+        for (final row in await super.fetchRunParkCourseTimes(runId))
+          {...row, if (claimed) 'state': 'ok', 'counts_on_boards': claimed},
+      ];
+
+  @override
+  Future<List<SegmentEffortWithSegment>> fetchEffortsForRunWithSegments(
+          String runId) async =>
+      const [];
+
+  @override
+  Future<List<GlobalSegmentEffortWithSegment>> fetchGlobalEffortsForRun(
+          String runId) async =>
+      [
+        GlobalSegmentEffortWithSegment(
+          effort: GlobalSegmentEffortRow(
+            id: 'effort-1',
+            globalSegmentId: 'gs-1',
+            runId: 'run-1',
+            userId: 'user-1',
+            timeSeconds: 600,
+            startedAt: DateTime.utc(2026, 4, 15, 7, 30),
+            createdAt: DateTime.utc(2026, 4, 15, 7, 30),
+            matchedBy: 'zone',
+            state: claimed ? 'ok' : 'unclaimed',
+          ),
+          segment: GlobalSegmentRow(
+            id: 'gs-1',
+            name: 'River Course',
+            waypoints: const [],
+            distanceM: 1200,
+            surface: 'trail',
+            isActive: true,
+            createdAt: DateTime.utc(2026),
+          ),
+          rank: claimed ? 4 : null,
+        ),
       ];
 }
 
@@ -344,6 +440,68 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Add to board'), findsNothing);
+    // The banner's dismiss timer.
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets(
+      'once linked, the segment times appear when the server has timed the run',
+      (tester) async {
+    final api = _SegmentTimesApi(candidates: [whole, shorter]);
+    await _pump(tester, _run('run-1', metres: 1200, seconds: 600, track: _north(1200)),
+        api: api);
+    final pick = find.byKey(const ValueKey('run-route-choice-route-whole'));
+    await pumpUntil(tester, () => pick.evaluate().isNotEmpty,
+        describe: 'the route choice card');
+    await tester.ensureVisible(pick);
+    await tester.pump();
+    await tester.tap(pick);
+    await pumpUntil(tester, () => api.linked.isNotEmpty, describe: 'the link');
+    await tester.pump();
+
+    await tester.scrollUntilVisible(
+      find.text('Checking segments…'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pump();
+    expect(find.text('No segment efforts on this run.'), findsNothing);
+
+    api.timed = true;
+    await tester.pump(kCourseTimeRecheckInterval);
+    for (var i = 0; i < 6; i++) {
+      await tester.pump();
+    }
+    expect(find.text('Canal Straight', skipOffstage: false), findsOneWidget);
+    expect(find.text('Checking segments…', skipOffstage: false), findsNothing);
+  });
+
+  testWidgets('Add to board also moves the time in the Segments list',
+      (tester) async {
+    final api = _ClaimApi();
+    await _pump(tester, _run('run-1', metres: 1200, seconds: 600, track: _north(1200)),
+        api: api);
+    final add = find.widgetWithText(OutlinedButton, 'Add to board');
+    await tester.scrollUntilVisible(
+      add,
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    // Bring the Segments list above the line back on screen beside it.
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, 300));
+    for (var i = 0; i < 6; i++) {
+      await tester.pump();
+    }
+    // Once in the list and once under the time's own line.
+    expect(find.text('Not on the board', skipOffstage: false), findsNWidgets(2));
+
+    await tester.tap(add);
+    for (var i = 0; i < 6; i++) {
+      await tester.pump();
+    }
+    expect(api.claimed, isTrue);
+    expect(find.text('Not on the board', skipOffstage: false), findsNothing);
+    expect(find.text('#4', skipOffstage: false), findsOneWidget);
     // The banner's dismiss timer.
     await tester.pump(const Duration(seconds: 5));
   });

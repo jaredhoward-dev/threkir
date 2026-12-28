@@ -7,6 +7,7 @@
 	import {
 		fetchEffortsForRunWithError,
 		fetchGlobalEffortsForRun,
+		fetchRunsOnRoute,
 		type SegmentEffortWithSegment,
 		type GlobalSegmentEffortWithSegment,
 	} from '#lib/core/data.ts';
@@ -15,15 +16,25 @@
 	import { effortStanding } from '#lib/segments/effort_state.ts';
 	import { distanceInPreferred } from '#lib/format/units.svelte.ts';
 	import { handsFocus } from '#lib/util/focus_handoff.ts';
+	import {
+		COURSE_TIME_RECHECK_INTERVAL_MS,
+		courseLinkCheckAfter,
+		type CourseLinkCheck,
+	} from '#lib/parks/course_time_line.ts';
+	import { startVisiblePoll } from '#lib/core/visible_poll.ts';
+	import { readWithin } from '#lib/util/read_within.ts';
 
 	interface Props {
 		runId: string;
 		routeId: string | null;
-		/// Bumped by the page when this run's course times were read again, so
-		/// the list does not go on saying what they were.
+		/// Bumped by the page when this run's course times were read again or
+		/// one was added to the board, so the list does not go on saying what
+		/// they were.
 		refresh?: number;
+		/// A new object each time the runner links this run to a route.
+		linked?: { runId: string } | null;
 	}
-	let { runId, routeId, refresh = 0 }: Props = $props();
+	let { runId, routeId, refresh = 0, linked = null }: Props = $props();
 
 	let efforts = $state<SegmentEffortWithSegment[]>([]);
 	let globalEfforts = $state<GlobalSegmentEffortWithSegment[]>([]);
@@ -38,28 +49,40 @@
 	let loadError = $state<string | null>(null);
 	let catalogueFailed = $state(false);
 
+	// Two reads can be out at once (the first one and a refresh). Each is
+	// numbered as it starts, and one that answers late never replaces what a
+	// newer one put on screen.
+	let readsStarted = 0;
+	let readShown = 0;
+
 	// Reads only: the server times a run over its linked route's segments by
 	// its position on the route and is their one writer (decisions § 3011).
 	async function load() {
+		const read = ++readsStarted;
 		loading = true;
 		loadError = null;
 		catalogueFailed = false;
+		let globalsFailed = false;
 		try {
 			const [res, globals] = await Promise.all([
 				fetchEffortsForRunWithError(runId),
 				fetchGlobalEffortsForRun(runId).catch((e) => {
 					console.error('RunSegmentEfforts: catalogue read failed', e);
-					catalogueFailed = true;
+					globalsFailed = true;
 					return [];
 				}),
 			]);
+			if (read < readShown) return;
 			if (res.error) {
 				loadError = errorCopy(res.error, m, 'RunSegmentEfforts: loadError');
 				return;
 			}
+			readShown = read;
 			efforts = res.efforts;
 			globalEfforts = globals;
+			catalogueFailed = globalsFailed;
 		} catch (e) {
+			if (read < readShown) return;
 			loadError = errorCopy(e, m, 'RunSegmentEfforts: loadError');
 		} finally {
 			loading = false;
@@ -68,26 +91,82 @@
 
 	onMount(load);
 
-	let rereads = 0;
-
 	/// Reads again without clearing the list: a failure keeps what it showed.
-	async function reread() {
-		if (loading || loadError !== null || catalogueFailed) return;
-		const seq = ++rereads;
+	/// True when the list on screen is this read's or a newer one's.
+	async function reread(): Promise<boolean> {
+		if (loadError !== null || catalogueFailed) return false;
+		const read = ++readsStarted;
 		try {
-			const [res, globals] = await Promise.all([fetchEffortsForRunWithError(runId), fetchGlobalEffortsForRun(runId)]);
-			if (seq !== rereads) return;
+			const [res, globals] = await readWithin(
+				Promise.all([fetchEffortsForRunWithError(runId), fetchGlobalEffortsForRun(runId)]),
+			);
+			if (read < readShown) return true;
 			if (res.error) throw dbError(res.error);
+			readShown = read;
 			efforts = res.efforts;
 			globalEfforts = globals;
+			loadError = null;
+			catalogueFailed = false;
+			loading = false;
+			return true;
 		} catch (e) {
 			console.warn('RunSegmentEfforts: re-read failed', e);
+			return false;
 		}
 	}
 
 	$effect(() => {
 		if (refresh > 0) untrack(() => void reread());
 	});
+
+	const shownRunId = $derived(runId);
+	const shownRouteId = $derived(routeId);
+	let linkCheck = $state<CourseLinkCheck>('settled');
+
+	$effect(() => {
+		const forRunId = shownRunId;
+		const forRouteId = shownRouteId;
+		if (!forRouteId || linked?.runId !== forRunId) {
+			linkCheck = 'settled';
+			return;
+		}
+		return untrack(() => checkAfterLink(forRunId, forRouteId));
+	});
+
+	/// The link queues the pass that times the run over the route's own
+	/// segments, so until the server says it scored the run on that route the
+	/// list is not finished and an empty one says nothing about the run
+	/// (decisions § 3515).
+	function checkAfterLink(forRunId: string, forRouteId: string): () => void {
+		linkCheck = 'checking';
+		let checks = 0;
+		let reading = false;
+		let stopped = false;
+		const check = async () => {
+			if (reading || stopped) return;
+			reading = true;
+			let scored = false;
+			try {
+				const runs = await readWithin(fetchRunsOnRoute(forRouteId));
+				scored = runs.some((r) => r.id === forRunId && r.scored);
+			} catch (e) {
+				console.warn('RunSegmentEfforts: route score read failed after a link', e);
+			}
+			if (stopped) return;
+			const timesRead = scored && (await reread());
+			reading = false;
+			if (stopped) return;
+			linkCheck = courseLinkCheckAfter({ scored, timesRead, checks: ++checks });
+			if (linkCheck !== 'checking') stop();
+		};
+		const stopPoll = startVisiblePoll(() => void check(), COURSE_TIME_RECHECK_INTERVAL_MS);
+		const stop = () => {
+			stopped = true;
+			stopPoll();
+		};
+		void check();
+		return stop;
+	}
 
 	function fmtDist(m: number): string {
 		const { value, unit } = distanceInPreferred(m);
@@ -99,6 +178,12 @@
 	}
 
 </script>
+
+{#snippet linkNote()}
+	<p class="muted" role="status" data-testid="run-segment-efforts-link-check">
+		{linkCheck === 'slow' ? m('segmentEfforts.checkSlow') : m('segmentEfforts.checking')}
+	</p>
+{/snippet}
 
 {#if loading}
 	<p class="muted">{m('segmentEfforts.checking')}</p>
@@ -134,6 +219,7 @@
 			{/each}
 		</ul>
 	{/if}
+	{#if linkCheck !== 'settled'}{@render linkNote()}{/if}
 	{#if catalogueFailed}
 		<div class="error-banner" role="alert" data-testid="run-segment-efforts-error">
 			<span class="material-symbols" aria-hidden="true">error</span>
@@ -181,6 +267,8 @@
 			{/each}
 		</ul>
 	{/if}
+{:else if linkCheck !== 'settled'}
+	{@render linkNote()}
 {:else if routeId}
 	<p class="muted" data-testid="run-segment-efforts-none">
 		{m('segmentEfforts.none')}

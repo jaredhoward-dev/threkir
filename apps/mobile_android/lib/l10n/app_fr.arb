@@ -3375,6 +3375,7 @@
   "runSegEffortsStateExcluded": "Exclu",
   "runSegEffortsStateUnderReview": "En cours d'examen",
   "runSegEffortsChecking": "Vérification des segments…",
+  "runSegEffortsCheckSlow": "Cela prend du temps. Rouvrez cette course plus tard pour voir ses temps de segment.",
   "runSegEffortsNoRoute": "Les segments sont associés par itinéraire — liez cette course à un itinéraire enregistré pour figurer dans ses classements.",
   "runSegEffortsEmpty": "Aucun effort de segment sur cette course.",
   "workoutReviewTitle": "Séance",

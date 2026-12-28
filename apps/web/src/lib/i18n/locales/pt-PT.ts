@@ -4417,6 +4417,7 @@ export const messages = {
 	"routePreview.finish": "Fim",
 	"routePreview.scrubLabel": "Percorrer a pré-visualização da rota",
 	"segmentEfforts.checking": "A verificar segmentos…",
+	"segmentEfforts.checkSlow": "Está a demorar mais do que o habitual. Volte a abrir esta corrida mais tarde para ver os tempos dos segmentos.",
 	"segmentEfforts.none": "Nenhuma tentativa de segmento nesta corrida.",
 	"segmentEfforts.linkHint": "Os segmentos são associados por rota — vincule esta corrida a uma rota guardada para competir nas respetivas classificações.",
 	"segmentEfforts.catalogueHeading": "Segmentos famosos",

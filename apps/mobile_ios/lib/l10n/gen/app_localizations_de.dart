@@ -13101,6 +13101,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get runSegEffortsChecking => 'Segmente werden geprüft…';
 
   @override
+  String get runSegEffortsCheckSlow =>
+      'Das dauert gerade länger. Öffne diesen Lauf später noch einmal, um die Segmentzeiten zu sehen.';
+
+  @override
   String get runSegEffortsNoRoute =>
       'Segmente werden pro Route zugeordnet — verknüpfe diesen Lauf mit einer gespeicherten Route, um in den Bestenlisten anzutreten.';
 
