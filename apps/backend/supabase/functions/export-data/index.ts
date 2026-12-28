@@ -457,6 +457,7 @@ import {
 	orderForTable,
 	orphanStorageEntries,
 	PROFILE_SELECT,
+	privateSectionSpecs,
 	shapeExportRoute,
 	stripProfileId,
 } from './backup_spec.ts';
@@ -496,7 +497,7 @@ async function writeBackupZip(
 	}
 
 	const zip = new ZipWriter(resumableWritable(upload));
-	const specs = buildBackupSpecs(userId);
+	const specs = [...buildBackupSpecs(userId), ...privateSectionSpecs(userId)];
 	const counts: Record<string, number> = {};
 	const incomplete: string[] = [];
 

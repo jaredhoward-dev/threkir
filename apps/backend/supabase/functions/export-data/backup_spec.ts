@@ -63,6 +63,34 @@ export function jobsSummarySpec(userId: string): BackupTableSpec {
 	};
 }
 
+/**
+ * The rest of what the private schema holds about the subject (decisions
+ * § 3518), each read like `heldStravaActivitiesSpec` from
+ * `export_<section>(p_user_id)` into `<section>.json`. The Go worker's
+ * `privateExportSections` is the same list in the same order.
+ */
+export const PRIVATE_EXPORT_SECTIONS: readonly { section: string; order: string }[] = [
+	{ section: 'withheld_run_hr', order: 'run_id' },
+	{ section: 'followed_strava_activities', order: 'activity_id' },
+	{ section: 'connected_app_entries', order: 'kind,item_id' },
+	{ section: 'connected_app_food_deletions', order: 'entry_id' },
+	{ section: 'signup_source', order: 'created_at' },
+	{ section: 'share_link_code', order: 'code' },
+	{ section: 'share_link_visits', order: 'kind,entity_id,day' },
+	{ section: 'share_link_arrivals', order: 'kind,item_id' },
+	{ section: 'live_overlay_settings', order: 'created_at' },
+];
+
+export function privateSectionSpecs(userId: string): BackupTableSpec[] {
+	return PRIVATE_EXPORT_SECTIONS.map(({ section, order }) => ({
+		entry: `${section}.json`,
+		table: `rpc/export_${section}`,
+		filter: `p_user_id=${encodeURIComponent(userId)}`,
+		select: '*',
+		order,
+	}));
+}
+
 /// Offset paging is only stable under a total order, and PostgREST
 /// applies none by default — two pages of an unordered read can repeat
 /// a row and skip another, which in an Art 20 export means a row the

@@ -251,7 +251,20 @@ report is being kept for legal reasons.
 - `donations_received.json`, the donations to those fundraisers, read by `owner_user_id`: amount, refunded amount, currency, status, times, and the id of the subject's own fundraiser (`DONATIONS_RECEIVED_SELECT` / `exportDonationsReceivedSelect`). Every status is included. Left out as the donor's (Art 15(4)): name, message, account id, whether they asked to be anonymous, Stripe ids and the donation's own id. `platform_fee_cents` is left out too.
 - `segments_created.json` (`author_id`), `challenges_created.json` (`creator_id`), `race_listings_submitted.json` (`submitted_by`) and `event_checkpoints_created.json` (`created_by`), whole rows.
 
-The columns that name a user and are not exported by it (a reviewer, a coach on an athlete's plan, the person in somebody's block list) are listed with reasons in `exportGuardColumnExclusions` in `personal_data_export_guard_test.go`. That check reads the `public` schema only; tables in `private` are not covered by it.
+The columns that name a user and are not exported by it (a reviewer, a coach on an athlete's plan, the person in somebody's block list) are listed with reasons in `exportGuardColumnExclusions` in `personal_data_export_guard_test.go`. That check reads the `public` schema; the next entry covers `private`.
+
+**Added 2026-12-27 (decisions § 3518): what the `private` schema holds.** The API does not serve that schema, so both rails read it through service-only functions (`PRIVATE_EXPORT_SECTIONS` in `export-data/backup_spec.ts`, `privateExportSections` in the Go worker; migration `20280725300000`), beside the existing `held_strava_activities.json` and `connected_apps.json`:
+
+- `withheld_run_hr.json`: heart rate held out of the subject's runs while they have no health-data consent. The food log hidden for the same reason already shipped. **Counsel to confirm.**
+- `followed_strava_activities.json`: what Strava last said about each run its link imported, and when it was deleted there.
+- `connected_app_entries.json`: each run, gym workout, gym routine, session plan, weight entry and training plan a connected app wrote, with when, and the app's client id where one was recorded.
+- `connected_app_food_deletions.json`: food entries a connected app deleted, for the day they are held.
+- `signup_source.json`: the campaign tags or site the account arrived from.
+- `share_link_code.json`, `share_link_visits.json`: the code in the subject's own share links and the daily counts on them. No visitor is identified in either.
+- `share_link_arrivals.json`: that they signed up, joined a challenge or started a plan through a share link. It does not say whose, because the row does not.
+- `live_overlay_settings.json`: the streamer overlay's delay, map and heart rate settings. Left out: its token, which opens the subject's live position.
+
+Every other `private` table is named in `privateTableDecisions` (`private_export_guard_test.go`) with the reason it stays out: a live token or a device key, a check on whether a run or a time is genuine, a marker that something was already done, or nothing about a person. A new `private` table, or a new column in one that names a user, fails that test until somebody decides.
 
 The photo sweep also asserts that every Storage key sits inside the subject's own `{uid}/` folder before the service-role downloader fetches it, beside the owner-prefix CHECKs that already hold this.
 

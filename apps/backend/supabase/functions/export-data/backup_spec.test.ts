@@ -4,6 +4,7 @@
 // the pure spec list is easy.
 
 import {
+	assert,
 	assertEquals,
 	assertExists,
 	assertMatch,
@@ -25,6 +26,8 @@ import {
 	DONATIONS_RECEIVED_SELECT,
 	EVENT_ORDERS_AS_HOST_SELECT,
 	orphanStorageEntries,
+	PRIVATE_EXPORT_SECTIONS,
+	privateSectionSpecs,
 	PROFILE_SELECT,
 	shapeExportRoute,
 	stripProfileId,
@@ -1291,4 +1294,21 @@ Deno.test('the jobs summary is counted by the service-only RPC (decisions § 342
 	assertEquals(spec.filter, `p_user_id=${TEST_UID}`);
 	assertEquals(spec.order, 'kind');
 	assertEquals(buildBackupSpecs(TEST_UID).some((s) => s.entry === spec.entry), false);
+});
+
+Deno.test('the private schema is read through service-only RPCs (decisions § 3518)', () => {
+	const specs = privateSectionSpecs(TEST_UID);
+	assertEquals(specs.length, PRIVATE_EXPORT_SECTIONS.length);
+	const tables = buildBackupSpecs(TEST_UID).map((s) => s.entry);
+	for (const spec of specs) {
+		const section = spec.entry.replace(/\.json$/, '');
+		assertEquals(spec.table, `rpc/export_${section}`);
+		assertEquals(spec.filter, `p_user_id=${TEST_UID}`);
+		// An RPC has no `id` for orderForTable to fall back on.
+		assert(spec.order, `${section} is paged with no order`);
+		assertEquals(tables.includes(spec.entry), false, `${section} would be written twice`);
+	}
+	assertEquals(new Set(specs.map((s) => s.entry)).size, specs.length);
+	assertEquals(specs.find((s) => s.entry === 'withheld_run_hr.json')?.order, 'run_id');
+	assertEquals(specs.find((s) => s.entry === 'share_link_visits.json')?.order, 'kind,entity_id,day');
 });
