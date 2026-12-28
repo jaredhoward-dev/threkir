@@ -795,6 +795,43 @@ void main() {
     });
   }
 
+  testWidgets(
+      'a session discarded once the same account is back is deleted there too '
+      '(decisions § 3512)', (tester) async {
+    String? signedIn = 'a';
+    OfflineSyncStore.currentUserIdProvider = () => signedIn;
+    addTearDown(() => OfflineSyncStore.currentUserIdProvider = null);
+    final g = await _gymStore(tester);
+    addTearDown(() => g.dir.deleteSync(recursive: true));
+    await tester.pumpWidget(_launcher(g.store, _routine()));
+    await tester.tap(find.text('open session'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Complete set'));
+    await tester.pump(_betweenSets);
+    await tester.pump(const Duration(seconds: 10));
+    await _pumpUntil(tester, () => g.store.workouts.isNotEmpty,
+        describe: 'the periodic save');
+    final draft = g.store.workouts.single;
+    unawaited(g.store.persist(StoredGymWorkout(
+          row: draft.row,
+          sets: draft.sets,
+          syncState: SyncState.synced,
+          lastModifiedAt: draft.lastModifiedAt,
+        )));
+    signedIn = null;
+    var cleared = false;
+    unawaited(g.store.clear().then((_) => cleared = true));
+    await _pumpUntil(tester, () => cleared, describe: 'the sign-out');
+    signedIn = 'a';
+
+    await _close(tester);
+    await tester.pumpAndSettle();
+    await tester.tap(_inDialog('Discard'));
+    await _pumpUntil(tester, () => tester.any(find.text('open session')),
+        describe: 'the discard to return to the launcher');
+    expect(g.store.rowsById[draft.id]?.syncState, SyncState.pendingDelete);
+  });
+
   testWidgets('a session finished on another device says so and keeps its sets',
       (tester) async {
     final g = await _gymStore(tester);

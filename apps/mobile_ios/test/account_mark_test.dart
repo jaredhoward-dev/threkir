@@ -192,7 +192,7 @@ void main() {
     await store.init(overrideDirectory: dir);
     final made =
         await store.createLocal(mark: store.accountMark(), startedAt: _at);
-    final from = (copy: made.copy, stored: made, mark: store.accountMark());
+    final from = (copy: made.copy, era: store.era, mark: store.accountMark());
     await store.clear();
     await expectLater(
         store.updateLocal(made.id, from: from, title: 'B'), throwsStateError);

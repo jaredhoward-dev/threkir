@@ -322,6 +322,11 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
 
   int _wipes = 0;
 
+  StoreEra _era = StoreEra._();
+
+  /// The one now, for a caller that has just read a row of it.
+  StoreEra get era => _era;
+
   /// How many times [clear] has emptied this store.
   @protected
   int get wipes => _wipes;
@@ -335,7 +340,7 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
   /// the account has signed out since, unless the same one is back (decisions
   /// § 3475, § 3512). `account_mark_guard_test.dart` checks where it is taken.
   AccountMark accountMark() =>
-      AccountMark._(this, _wipes, currentUserIdProvider?.call());
+      AccountMark._(this, _era, currentUserIdProvider?.call());
 
   /// Throws unless [mark] may still write. Asked in the turn of the write chain
   /// that writes, or a [clear] queued ahead of it goes unseen.
@@ -1903,6 +1908,10 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
 
   void _forget() {
     _wipes++;
+    _era
+      .._left = Map.of(rowsById)
+      .._createSent = {..._createSent};
+    _era = StoreEra._();
     rowsById.clear();
     _createSent.clear();
     _promises.clear();
@@ -2024,20 +2033,39 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
   }
 }
 
+/// The time between two sign-outs of one store. Once it is [over] it says how
+/// the sign-out found a row, so whoever read the row before knows what was sent
+/// of it meanwhile and has no need to guess (decisions § 3512). The store lets
+/// go of it: the rows are gone with the last form that holds it.
+final class StoreEra {
+  StoreEra._();
+
+  Map<String, SyncEntry>? _left;
+  Set<String> _createSent = const {};
+
+  bool get over => _left != null;
+
+  /// Row [id] as the sign-out took it, null when it was not here then.
+  SyncEntry? left(String id) => _left?[id];
+
+  /// Whether a create of row [id] had been sent by then.
+  bool createMaySent(String id) => _createSent.contains(id);
+}
+
 /// The account a store held rows for when something began: a form opened, a
 /// button was pressed.
 final class AccountMark {
-  const AccountMark._(this._store, this._wipes, this._owner);
+  const AccountMark._(this._store, this.era, this._owner);
 
   final OfflineSyncStore _store;
-  final int _wipes;
+  final StoreEra era;
 
   /// Null when nobody was signed in, or nothing says who is.
   final String? _owner;
 
   /// Whether the store has not been emptied by a sign-out since. Stays false
   /// once the same account is back: the rows held then are gone.
-  bool get stands => _wipes == _store._wipes;
+  bool get stands => !era.over;
 
   /// Whether what was begun then may be stored now: [stands], or the account
   /// it was begun under is signed in again. Never once another one is.

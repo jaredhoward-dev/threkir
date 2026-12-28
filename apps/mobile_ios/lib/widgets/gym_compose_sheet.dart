@@ -356,7 +356,7 @@ class _GymComposeSheetState extends State<GymComposeSheet>
           row: existing.row,
           sets: LocalGymStore.gymSetMaps(_buildSets()),
         ),
-        stored: existing,
+        era: _mark.era,
         mark: _mark,
       );
     }
