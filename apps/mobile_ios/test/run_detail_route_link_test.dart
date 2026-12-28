@@ -506,6 +506,44 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
   });
 
+  testWidgets('a course time that lands later also moves in the Segments list',
+      (tester) async {
+    final api = _ClaimApi();
+    await _pump(
+      tester,
+      Run(
+        id: 'run-1',
+        startedAt: DateTime.now().subtract(const Duration(minutes: 11)),
+        duration: const Duration(minutes: 10),
+        distanceMetres: 1200,
+        source: RunSource.app,
+        track: _north(1200),
+        metadata: const {MetadataKeys.courseTiming: 'finished'},
+      ),
+      api: api,
+    );
+    await tester.scrollUntilVisible(
+      find.widgetWithText(OutlinedButton, 'Add to board'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, 300));
+    for (var i = 0; i < 6; i++) {
+      await tester.pump();
+    }
+    expect(find.text('Not on the board', skipOffstage: false), findsWidgets);
+    expect(find.text('#4', skipOffstage: false), findsNothing);
+
+    // The server's pass, not the runner's own press.
+    api.claimed = true;
+    await tester.pump(kCourseTimeRecheckInterval);
+    for (var i = 0; i < 6; i++) {
+      await tester.pump();
+    }
+    expect(find.text('#4', skipOffstage: false), findsOneWidget);
+    expect(find.text('Not on the board', skipOffstage: false), findsNothing);
+  });
+
   testWidgets('a run that stops a quarter of the way along is offered nothing',
       (tester) async {
     final api = _RouteApi(candidates: [whole, shorter]);

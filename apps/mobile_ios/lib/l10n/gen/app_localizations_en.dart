@@ -12976,6 +12976,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get runSegEffortsEmpty => 'No segment efforts on this run.';
 
   @override
+  String get runSegEffortsUntimed =>
+      'This run hasn\'t been timed on this route\'s segments.';
+
+  @override
   String get workoutReviewTitle => 'Workout';
 
   @override

@@ -166,6 +166,16 @@ class _LinkedApi extends _EffortsApi {
   List<SegmentEffortWithSegment>? times = const [];
   int asked = 0;
 
+  /// Whether the pass over the run's track is done, throwing while null.
+  bool? passRan = false;
+
+  /// The server holds the run on route-1 at all.
+  bool onRoute = true;
+
+  @override
+  Future<bool> fetchRunParkCoursesScored(String runId) async =>
+      passRan ?? (throw StateError('offline'));
+
   @override
   Future<Map<String, RouteAttempt>> fetchRouteAttempts(String routeId) async {
     asked++;
@@ -173,7 +183,9 @@ class _LinkedApi extends _EffortsApi {
     final answer = scored ?? (throw StateError('offline'));
     return {
       'run-0': const RouteAttempt(runId: 'run-0', scored: true, isAttempt: true),
-      'run-1': RouteAttempt(runId: 'run-1', scored: answer, isAttempt: answer),
+      if (onRoute)
+        'run-1':
+            RouteAttempt(runId: 'run-1', scored: answer, isAttempt: answer),
     };
   }
 
@@ -206,6 +218,8 @@ Future<void> _pumpLinked(
   String? routeId = 'route-1',
   int routeLinks = 0,
   int refresh = 0,
+  bool hasTrack = true,
+  DateTime? dueFrom,
 }) async {
   await tester.pumpWidget(
     MaterialApp(
@@ -216,6 +230,8 @@ Future<void> _pumpLinked(
           api: api,
           runId: 'run-1',
           routeId: routeId,
+          hasTrack: hasTrack,
+          dueFrom: dueFrom,
           refresh: refresh,
           routeLinks: routeLinks,
           recheckInterval: _linkEvery,
@@ -405,6 +421,173 @@ void main() {
       }
       await _settle(tester);
       expect(api.asked, 2);
+    });
+  });
+
+  group('RunSegmentEfforts — a linked run opened with no times', () {
+    const checking = 'Checking segments…';
+    const slow =
+        'This is taking a while. Open this run again later to see its segment times.';
+    const none = 'No segment efforts on this run.';
+    const untimed = "This run hasn't been timed on this route's segments.";
+    final justNow = DateTime.now().subtract(const Duration(minutes: 1));
+    final error = find.byKey(const Key('run-segment-efforts-error'));
+
+    testWidgets('one the server timed over no segment says so', (tester) async {
+      final api = _LinkedApi()..scored = true;
+      await _pumpLinked(tester, api, dueFrom: justNow);
+      expect(find.text(none), findsOneWidget);
+      expect(api.asked, 1);
+    });
+
+    testWidgets('one whose pass is still to come waits, then shows its times',
+        (tester) async {
+      final api = _LinkedApi();
+      await _pumpLinked(tester, api, dueFrom: justNow);
+      expect(find.text(checking), findsOneWidget);
+      expect(find.text(none), findsNothing);
+
+      api
+        ..scored = true
+        ..times = [_routeEffort()];
+      await tester.pump(_linkEvery);
+      await _settle(tester);
+      expect(find.text('Canal Straight'), findsOneWidget);
+      expect(find.text(checking), findsNothing);
+    });
+
+    testWidgets('one the pass could not judge stops waiting a check later',
+        (tester) async {
+      final api = _LinkedApi();
+      await _pumpLinked(tester, api, dueFrom: justNow);
+      api.passRan = true;
+      await tester.pump(_linkEvery);
+      await _settle(tester);
+      expect(find.text(checking), findsOneWidget,
+          reason: 'the pass writes the route last, so one yes is not enough');
+      await tester.pump(_linkEvery);
+      await _settle(tester);
+      expect(find.text(untimed), findsOneWidget);
+      final asked = api.asked;
+      await tester.pump(_linkEvery * 3);
+      expect(api.asked, asked);
+    });
+
+    testWidgets('one the pass was done with before it was opened never waits',
+        (tester) async {
+      await _pumpLinked(tester, _LinkedApi()..passRan = true, dueFrom: justNow);
+      expect(find.text(untimed), findsOneWidget);
+      expect(find.text(checking), findsNothing);
+    });
+
+    testWidgets('one with no track is not asked about', (tester) async {
+      final api = _LinkedApi();
+      await _pumpLinked(tester, api, hasTrack: false, dueFrom: justNow);
+      expect(find.text(untimed), findsOneWidget);
+      expect(api.asked, 0);
+      await _pumpLinked(tester, api,
+          hasTrack: false, dueFrom: justNow, routeLinks: 1);
+      expect(find.text(untimed), findsOneWidget);
+      expect(api.asked, 0);
+    });
+
+    testWidgets('one the server never scored does not wait after a day',
+        (tester) async {
+      await _pumpLinked(tester, _LinkedApi(),
+          dueFrom: DateTime.now().subtract(const Duration(hours: 25)));
+      expect(find.text(untimed), findsOneWidget);
+    });
+
+    testWidgets('one the server does not hold on the route does not wait',
+        (tester) async {
+      await _pumpLinked(tester, _LinkedApi()..onRoute = false,
+          dueFrom: justNow);
+      expect(find.text(untimed), findsOneWidget);
+    });
+
+    testWidgets('the wait ends at the cap', (tester) async {
+      final api = _LinkedApi();
+      await _pumpLinked(tester, api, dueFrom: justNow);
+      for (var i = 1; i < kCourseLinkRecheckCap; i++) {
+        await tester.pump(_linkEvery);
+        await _settle(tester);
+      }
+      expect(find.text(slow), findsOneWidget);
+      await tester.pump(_linkEvery * 3);
+      expect(api.asked, kCourseLinkRecheckCap);
+    });
+
+    for (final (what, fail) in <(String, void Function(_LinkedApi))>[
+      ('score', (api) => api.scored = null),
+      ('pass', (api) => api.passRan = null),
+    ]) {
+      testWidgets('a failed $what read is an error with Retry, not an answer',
+          (tester) async {
+        final api = _LinkedApi();
+        fail(api);
+        await _pumpLinked(tester, api, dueFrom: justNow);
+        expect(error, findsOneWidget);
+        expect(find.text(none), findsNothing);
+        expect(find.text(untimed), findsNothing);
+
+        api
+          ..scored = true
+          ..passRan = true;
+        await tester.tap(find.text('Retry'));
+        await _settle(tester);
+        expect(error, findsNothing);
+        expect(find.text(none), findsOneWidget);
+      });
+    }
+  });
+
+  group('RunSegmentEfforts — a failed first read', () {
+    final error = find.byKey(const Key('run-segment-efforts-error'));
+    const none = 'No segment efforts on this run.';
+
+    testWidgets('of the route times says so, and Retry reads them again',
+        (tester) async {
+      final api = _LinkedApi(globalEfforts: [_catalogueEffort()])
+        ..times = null;
+      await _pumpLinked(tester, api);
+      expect(error, findsOneWidget);
+      expect(find.text("Couldn't load segments"), findsOneWidget);
+      expect(find.text('Harlem Hill'), findsOneWidget);
+      expect(find.text(none), findsNothing);
+
+      await tester.tap(find.text('Retry'));
+      await _settle(tester);
+      expect(error, findsOneWidget, reason: 'still failing');
+
+      api.times = [_routeEffort()];
+      await tester.tap(find.text('Retry'));
+      await _settle(tester);
+      expect(error, findsNothing);
+      expect(find.text('Canal Straight'), findsOneWidget);
+    });
+
+    testWidgets('of the catalogue times is not an empty list either',
+        (tester) async {
+      final api = _ChangingApi(null);
+      await _pumpWith(tester, api);
+      expect(error, findsOneWidget);
+      expect(find.textContaining('Segments are matched per route'),
+          findsNothing);
+      api.current = [_catalogueEffort()];
+      await tester.tap(find.text('Retry'));
+      await tester.pumpAndSettle();
+      expect(error, findsNothing);
+      expect(find.text('Harlem Hill'), findsOneWidget);
+    });
+
+    testWidgets('gives way to a refresh that answers', (tester) async {
+      final api = _LinkedApi()..times = null;
+      await _pumpLinked(tester, api);
+      expect(error, findsOneWidget);
+      api.times = [_routeEffort()];
+      await _pumpLinked(tester, api, refresh: 1);
+      expect(error, findsNothing);
+      expect(find.text('Canal Straight'), findsOneWidget);
     });
   });
 

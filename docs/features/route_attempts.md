@@ -111,6 +111,14 @@ loses its score and segment times while it keeps its link.
   segment times. It asks every 30 seconds, six times at most, none while the
   page is hidden, then says it is taking a while and to open the run again
   later (decisions § 3515).
+- **A linked run opened with no segment times** is asked about the same way
+  (decisions § 3520). Not `scored` means one of two things, and
+  `run_park_courses_scored`, which answers for the pass over the run's track,
+  tells them apart: while that pass is still to come (and for at most a day
+  after the run ended or reached the server) the list says it is checking.
+  Otherwise, and always for a run with no track, it says the run hasn't been
+  timed on this route's segments. "No segment efforts" is said only of a run
+  the server scored. A failed read shows an error with Retry.
 - **Linking an unlinked run.** `route_link_candidates(track)` returns the
   caller's own routes whose line passes the track, with their lines, and
   `routesTheRunFits` keeps those the run covers as an attempt and is within 20%

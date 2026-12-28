@@ -21,7 +21,7 @@ const PAGE = `
 	import RunParkCourseChips from './RunParkCourseChips.svelte';
 	import SegmentEffortPanel from '../../routes/admin/reports/SegmentEffortPanel.svelte';
 	let { show, props } = $props();
-	let routeId = $state(null);
+	let routeId = $state(show === 'list' ? (props.routeId ?? null) : null);
 	let linked = $state.raw(null);
 	let refresh = $state(0);
 	globalThis.link = () => {
@@ -36,7 +36,7 @@ const PAGE = `
 	{:else if show === 'chips'}
 		<RunParkCourseChips {...props} />
 	{:else}
-		<RunSegmentEfforts runId="run-1" {routeId} {linked} {refresh} />
+		<RunSegmentEfforts runId="run-1" {routeId} {linked} {refresh} hasTrack={props.hasTrack ?? true} dueFromMs={props.dueFromMs ?? 0} />
 	{/if}
 </main>
 `;
@@ -179,19 +179,25 @@ function server() {
 		efforts: [] as unknown[] | null,
 		globals: [] as unknown[],
 		asked: 0,
+		passRan: false as boolean | null,
+		onRoute: true,
 		answers: {} as Record<string, Answer>,
 	};
 	state.answers = {
 		fetchEffortsForRunWithError: async () =>
 			state.efforts ? { efforts: state.efforts, error: null } : { efforts: [], error: new Error('offline') },
 		fetchGlobalEffortsForRun: async () => state.globals,
+		fetchRunParkCoursesScored: async () => {
+			if (state.passRan === null) throw new Error('offline');
+			return state.passRan;
+		},
 		fetchRunsOnRoute: async (routeId) => {
 			state.asked++;
 			assert.equal(routeId, 'route-1');
 			if (state.scored === null) throw new Error('offline');
 			return [
 				{ id: 'run-0', scored: true },
-				{ id: 'run-1', scored: state.scored },
+				...(state.onRoute ? [{ id: 'run-1', scored: state.scored }] : []),
 			];
 		},
 	};
@@ -274,6 +280,89 @@ test('the checks stop at the cap, and the catalogue times stay beside the note',
 	assert.match(words('run-catalogue-efforts') ?? '', /River Course/);
 	await comeBack();
 	assert.equal(s.asked, COURSE_LINK_RECHECK_CAP);
+});
+
+const NONE = 'run-segment-efforts-none';
+const UNTIMED = 'run-segment-efforts-untimed';
+const FAILED = 'run-segment-efforts-error';
+const opened = (over: Record<string, unknown> = {}) => ({ routeId: 'route-1', dueFromMs: Date.now() - 60_000, ...over });
+
+test('a linked run opened with no times says none only once the server has timed it', async () => {
+	const s = server();
+	s.scored = true;
+	await open('list', opened(), s.answers);
+	assert.equal(words(NONE), 'segmentEfforts.none');
+	assert.equal(s.asked, 1);
+});
+
+test('one opened before its pass waits, then shows its times', async () => {
+	const s = server();
+	await open('list', opened(), s.answers);
+	assert.equal(words(LINK_NOTE), 'segmentEfforts.checking');
+	assert.equal(shown(NONE), null);
+	s.scored = true;
+	s.efforts = [routeEffort];
+	await comeBack();
+	assert.match(words('run-segment-efforts') ?? '', /Canal Straight/);
+	assert.equal(shown(LINK_NOTE), null);
+});
+
+test('one the pass could not judge stops waiting a check later', async () => {
+	const s = server();
+	await open('list', opened(), s.answers);
+	s.passRan = true;
+	await comeBack();
+	assert.equal(words(LINK_NOTE), 'segmentEfforts.checking', 'the pass writes the route last, so one yes is not enough');
+	await comeBack();
+	assert.equal(words(UNTIMED), 'segmentEfforts.untimed');
+	const asked = s.asked;
+	await comeBack();
+	assert.equal(s.asked, asked);
+});
+
+for (const [what, props, change] of [
+	['its pass was done before it was opened', {}, (s) => (s.passRan = true)],
+	['it has no track', { hasTrack: false }, () => {}],
+	['the server has not scored it in a day', { dueFromMs: Date.now() - 25 * 3600_000 }, () => {}],
+	['the server does not hold it on the route', {}, (s) => (s.onRoute = false)],
+] as [string, Record<string, unknown>, (s: ReturnType<typeof server>) => void][]) {
+	test(`one that will not be timed never says checking: ${what}`, async () => {
+		const s = server();
+		change(s);
+		await open('list', opened(props), s.answers);
+		assert.equal(words(UNTIMED), 'segmentEfforts.untimed');
+		assert.equal(shown(LINK_NOTE), null);
+		assert.equal(shown(NONE), null);
+	});
+}
+
+for (const failing of ['scored', 'passRan'] as const) {
+	test(`a failed ${failing} read is an error with Retry, not an answer`, async () => {
+		const s = server();
+		s[failing] = null;
+		await open('list', opened(), s.answers);
+		assert.ok(shown(FAILED));
+		assert.equal(shown(NONE), null);
+		assert.equal(shown(UNTIMED), null);
+		s.scored = true;
+		s.passRan = true;
+		shown(FAILED)?.querySelector('button')?.click();
+		await settle();
+		assert.equal(shown(FAILED), null);
+		assert.equal(words(NONE), 'segmentEfforts.none');
+	});
+}
+
+test('a refresh that answers after a failed first read still asks before saying none', async () => {
+	const s = server();
+	s.efforts = null;
+	await open('list', opened(), s.answers);
+	assert.ok(shown(FAILED));
+	s.efforts = [];
+	world.refresh();
+	await settle();
+	assert.equal(words(LINK_NOTE), 'segmentEfforts.checking');
+	assert.equal(shown(NONE), null);
 });
 
 test('a refresh made while the first read is out wins over it', async () => {

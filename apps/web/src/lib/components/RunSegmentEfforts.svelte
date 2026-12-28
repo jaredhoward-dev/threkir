@@ -7,6 +7,7 @@
 	import {
 		fetchEffortsForRunWithError,
 		fetchGlobalEffortsForRun,
+		fetchRunParkCoursesScored,
 		fetchRunsOnRoute,
 		type SegmentEffortWithSegment,
 		type GlobalSegmentEffortWithSegment,
@@ -19,6 +20,7 @@
 	import {
 		COURSE_TIME_RECHECK_INTERVAL_MS,
 		courseLinkCheckAfter,
+		courseTimeScored,
 		type CourseLinkCheck,
 	} from '#lib/parks/course_time_line.ts';
 	import { startVisiblePoll } from '#lib/core/visible_poll.ts';
@@ -33,8 +35,12 @@
 		refresh?: number;
 		/// A new object each time the runner links this run to a route.
 		linked?: { runId: string } | null;
+		/// Whether the run has a stored track. Without one it is never timed.
+		hasTrack: boolean;
+		/// When the server could first have timed the run, in ms.
+		dueFromMs: number;
 	}
-	let { runId, routeId, refresh = 0, linked = null }: Props = $props();
+	let { runId, routeId, refresh = 0, linked = null, hasTrack, dueFromMs }: Props = $props();
 
 	let efforts = $state<SegmentEffortWithSegment[]>([]);
 	let globalEfforts = $state<GlobalSegmentEffortWithSegment[]>([]);
@@ -42,12 +48,15 @@
 		'[data-testid="run-segment-efforts-error"] button',
 		'[data-testid="run-segment-efforts"]',
 		'[data-testid="run-catalogue-efforts"]',
-		'[data-testid="run-segment-efforts-none"]',
+		'[data-testid="run-segment-efforts-note"]',
 	];
 
 	let loading = $state(true);
 	let loadError = $state<string | null>(null);
 	let catalogueFailed = $state(false);
+	let emptyOnOpen = $state(false);
+	let checkFailed = $state(false);
+	let untimed = $state(false);
 
 	// Two reads can be out at once (the first one and a refresh). Each is
 	// numbered as it starts, and one that answers late never replaces what a
@@ -62,6 +71,7 @@
 		loading = true;
 		loadError = null;
 		catalogueFailed = false;
+		emptyOnOpen = false;
 		let globalsFailed = false;
 		try {
 			const [res, globals] = await Promise.all([
@@ -81,6 +91,7 @@
 			efforts = res.efforts;
 			globalEfforts = globals;
 			catalogueFailed = globalsFailed;
+			emptyOnOpen = res.efforts.length === 0;
 		} catch (e) {
 			if (read < readShown) return;
 			loadError = errorCopy(e, m, 'RunSegmentEfforts: loadError');
@@ -101,6 +112,7 @@
 			);
 			if (read < readShown) return true;
 			if (res.error) throw dbError(res.error);
+			if (loading || loadError !== null) emptyOnOpen = res.efforts.length === 0;
 			readShown = read;
 			efforts = res.efforts;
 			globalEfforts = globals;
@@ -125,19 +137,29 @@
 	$effect(() => {
 		const forRunId = shownRunId;
 		const forRouteId = shownRouteId;
-		if (!forRouteId || linked?.runId !== forRunId) {
+		const afterLink = linked?.runId === forRunId;
+		checkFailed = false;
+		untimed = false;
+		if (!forRouteId || !(afterLink || emptyOnOpen)) {
 			linkCheck = 'settled';
 			return;
 		}
-		return untrack(() => checkAfterLink(forRunId, forRouteId));
+		return untrack(() => checkTimed(forRunId, forRouteId, afterLink));
 	});
 
-	/// The link queues the pass that times the run over the route's own
-	/// segments, so until the server says it scored the run on that route the
-	/// list is not finished and an empty one says nothing about the run
-	/// (decisions § 3515).
-	function checkAfterLink(forRunId: string, forRouteId: string): () => void {
+	/// Until the server says it scored the run on its route, the list is not
+	/// finished and an empty one says nothing about the run (decisions § 3515).
+	/// A link queues that pass. A run opened with no times waits only while the
+	/// pass over its track is still to come: a run with no track, or one the
+	/// pass could not judge on the route, is never scored (decisions § 3520).
+	function checkTimed(forRunId: string, forRouteId: string, afterLink: boolean): () => void {
+		if (!hasTrack) {
+			untimed = true;
+			linkCheck = 'settled';
+			return () => {};
+		}
 		linkCheck = 'checking';
+		let passSeen = false;
 		let checks = 0;
 		let reading = false;
 		let stopped = false;
@@ -145,13 +167,37 @@
 			if (reading || stopped) return;
 			reading = true;
 			let scored = false;
+			let never = false;
+			const onRoute = async () =>
+				(await readWithin(fetchRunsOnRoute(forRouteId))).find((r) => r.id === forRunId);
 			try {
-				const runs = await readWithin(fetchRunsOnRoute(forRouteId));
-				scored = runs.some((r) => r.id === forRunId && r.scored);
+				const row = await onRoute();
+				scored = row?.scored ?? false;
+				if (!scored && !afterLink) {
+					const passRan = row !== undefined && (await readWithin(fetchRunParkCoursesScored(forRunId)));
+					// The pass can land between the two reads, and it writes the
+					// route's times a moment after the answer read here.
+					if (passRan && checks === 0) scored = (await onRoute())?.scored ?? false;
+					never =
+						row === undefined ||
+						(passRan ? checks === 0 || passSeen : courseTimeScored(passRan, dueFromMs, Date.now()));
+					passSeen = passRan;
+				}
 			} catch (e) {
-				console.warn('RunSegmentEfforts: route score read failed after a link', e);
+				console.warn('RunSegmentEfforts: route score read failed', e);
+				if (!stopped && !afterLink && checks === 0) {
+					checkFailed = true;
+					linkCheck = 'settled';
+					stop();
+				}
 			}
 			if (stopped) return;
+			if (never && !scored) {
+				untimed = true;
+				linkCheck = 'settled';
+				stop();
+				return;
+			}
 			const timesRead = scored && (await reread());
 			reading = false;
 			if (stopped) return;
@@ -195,7 +241,7 @@
 		</div>
 		<button class="btn btn-outline btn-sm" onclick={handsFocus(load, AFTER_LOAD)}>{m('runs.retry')}</button>
 	</div>
-{:else if efforts.length > 0 || globalEfforts.length > 0 || catalogueFailed}
+{:else if efforts.length > 0 || globalEfforts.length > 0 || catalogueFailed || checkFailed}
 	{#if efforts.length > 0}
 		<ul class="efforts" data-testid="run-segment-efforts">
 			{#each efforts as e (e.effort.id)}
@@ -219,7 +265,7 @@
 		</ul>
 	{/if}
 	{#if linkCheck !== 'settled'}{@render linkNote()}{/if}
-	{#if catalogueFailed}
+	{#if catalogueFailed || (checkFailed && efforts.length === 0)}
 		<div class="error-banner" role="alert" data-testid="run-segment-efforts-error">
 			<span class="material-symbols" aria-hidden="true">error</span>
 			<strong>{m('runs.loadFailed')}</strong>
@@ -266,16 +312,18 @@
 			{/each}
 		</ul>
 	{/if}
-{:else if linkCheck !== 'settled'}
-	{@render linkNote()}
-{:else if routeId}
-	<p class="muted" data-testid="run-segment-efforts-none">
-		{m('segmentEfforts.none')}
-	</p>
 {:else}
-	<p class="muted" data-testid="run-segment-efforts-none">
-		{m('segmentEfforts.linkHint')}
-	</p>
+	<div data-testid="run-segment-efforts-note">
+		{#if linkCheck !== 'settled'}
+			{@render linkNote()}
+		{:else if untimed}
+			<p class="muted" data-testid="run-segment-efforts-untimed">{m('segmentEfforts.untimed')}</p>
+		{:else}
+			<p class="muted" data-testid="run-segment-efforts-none">
+				{m(routeId ? 'segmentEfforts.none' : 'segmentEfforts.linkHint')}
+			</p>
+		{/if}
+	</div>
 {/if}
 
 <style>

@@ -13157,6 +13157,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get runSegEffortsEmpty => 'Aucun effort de segment sur cette course.';
 
   @override
+  String get runSegEffortsUntimed =>
+      'Cette course n\'a pas été chronométrée sur les segments de cet itinéraire.';
+
+  @override
   String get workoutReviewTitle => 'Séance';
 
   @override

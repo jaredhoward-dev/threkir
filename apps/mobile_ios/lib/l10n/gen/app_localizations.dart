@@ -19670,6 +19670,12 @@ abstract class AppLocalizations {
   /// **'No segment efforts on this run.'**
   String get runSegEffortsEmpty;
 
+  /// Shown in place of the empty state for a run on a saved route that the server has not timed and is not about to: it has no GPS track, or its track could not be judged on the route
+  ///
+  /// In en, this message translates to:
+  /// **'This run hasn\'t been timed on this route\'s segments.'**
+  String get runSegEffortsUntimed;
+
   /// Header for the post-run workout review section
   ///
   /// In en, this message translates to:

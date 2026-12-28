@@ -13103,6 +13103,10 @@ class AppLocalizationsEs extends AppLocalizations {
       'No hay intentos de segmento en esta carrera.';
 
   @override
+  String get runSegEffortsUntimed =>
+      'Esta carrera no se ha cronometrado en los segmentos de esta ruta.';
+
+  @override
   String get workoutReviewTitle => 'Entrenamiento';
 
   @override

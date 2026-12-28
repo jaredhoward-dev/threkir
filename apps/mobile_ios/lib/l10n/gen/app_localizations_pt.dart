@@ -13125,6 +13125,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get runSegEffortsEmpty => 'Nenhum esforço de segmento nesta corrida.';
 
   @override
+  String get runSegEffortsUntimed =>
+      'Esta corrida não foi cronometrada nos segmentos desta rota.';
+
+  @override
   String get workoutReviewTitle => 'Treino';
 
   @override
@@ -42671,6 +42675,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get runSegEffortsEmpty =>
       'Nenhuma tentativa de segmento nesta corrida.';
+
+  @override
+  String get runSegEffortsUntimed =>
+      'Esta corrida não foi cronometrada nos segmentos desta rota.';
 
   @override
   String get workoutReviewTitle => 'Treino';

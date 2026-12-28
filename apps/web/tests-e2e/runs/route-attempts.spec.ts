@@ -196,6 +196,35 @@ test.describe('after the run: attempts and links on a saved route', () => {
 		}
 	});
 
+	test('a linked run the server timed over no segment says so', async ({ page }) => {
+		let routeId = '';
+		let runId = '';
+		try {
+			routeId = await insertRoute({
+				user_id: USER_A.id,
+				name: uniq('e2e-no-segment-route'),
+				waypoints: northLine(1200),
+				distance_m: 1200,
+			});
+			runId = await insertRun({
+				user_id: USER_A.id,
+				started_at: '2026-04-27T08:00:00Z',
+				duration_s: 600,
+				distance_m: 1200,
+				route_id: routeId,
+				track: northTrack(1200, 2, '2026-04-27T08:00:00Z'),
+			});
+			await scoreRunOnServer(runId);
+			await page.goto(`/runs/${runId}`);
+			await expect(page.getByTestId('run-segment-efforts-none')).toHaveText('No segment efforts on this run.', {
+				timeout: 15_000,
+			});
+		} finally {
+			if (runId) await deleteRun(runId).catch(() => {});
+			if (routeId) await deleteRoute(routeId).catch(() => {});
+		}
+	});
+
 	test('a run that fits one saved route is offered it, and a run that only starts it is offered nothing', async ({
 		page,
 	}) => {

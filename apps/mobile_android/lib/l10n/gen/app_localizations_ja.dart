@@ -12138,6 +12138,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get runSegEffortsEmpty => 'このランにセグメント記録はありません。';
 
   @override
+  String get runSegEffortsUntimed => 'このランは、このルートのセグメントでは計測されていません。';
+
+  @override
   String get workoutReviewTitle => 'ワークアウト';
 
   @override
