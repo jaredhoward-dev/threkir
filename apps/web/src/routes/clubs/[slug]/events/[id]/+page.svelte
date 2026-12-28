@@ -127,6 +127,7 @@
 	} from '#lib/races/course_gates.ts';
 	import type { DrawnGate } from '#lib/races/course_gate_layers.ts';
 	import EventEditor from '#lib/components/EventEditor.svelte';
+	import LongList from '#lib/components/LongList.svelte';
 	import GymEditor from '#lib/components/GymEditor.svelte';
 	import ClassRoutineSteps from '#lib/components/ClassRoutineSteps.svelte';
 	import CheckpointManager from '#lib/components/CheckpointManager.svelte';
@@ -310,7 +311,13 @@
 	let courseChoiceFor = $state<string | null>(null);
 	let courseChoiceFailed = $state(false);
 	let courseError = $state<string | null>(null);
-	let resultBoards = $derived(groupResultsByCourse(results, courses));
+	let resultBoards = $derived(
+		groupResultsByCourse(results, courses).map((b) => ({
+			key: b.course?.id ?? 'none',
+			course: b.course,
+			items: b.results
+		}))
+	);
 	// End-race preview: how many racers End will mark DNF (null = unknown).
 	let dnfPreview = $state<number | null>(null);
 	// Organiser time edit.
@@ -319,6 +326,9 @@
 	let editStatus = $state<FinisherStatus>('finished');
 	let editError = $state<string | null>(null);
 	let editBusy = $state(false);
+	// The result last acted on: its row stays drawn past the cut, so the press
+	// that re-ranked it has a row to put focus on.
+	let handledResult = $state<string | null>(null);
 	let eventPhotos = $state<EventPhoto[]>([]);
 	let eventPhotosError = $state<string | null>(null);
 	let photoUploading = $state(false);
@@ -1186,8 +1196,10 @@
 	async function claimResult(resultId: string) {
 		if (resultActionBusy || eventGone) return;
 		resultActionBusy = `claim:${resultId}`;
+		handledResult = resultId;
 		try {
 			await requestEventResultClaim(resultId);
+			broadcastClaimsChanged();
 			showToast(m('clubEvent.claimSubmitted'), 'success');
 			await reloadInstance();
 		} catch (err) {
@@ -1203,6 +1215,7 @@
 		resultActionBusy = `decide:${claimId}`;
 		try {
 			await decideEventResultClaim(claimId, approve);
+			broadcastClaimsChanged();
 			showToast(approve ? m('clubEvent.claimApproved') : m('clubEvent.claimRejected'), 'success');
 			await reloadInstance();
 		} catch (err) {
@@ -1407,6 +1420,12 @@
 		});
 	}
 
+	/// `event_result_claims` is on no realtime publication, so the page that
+	/// wrote one says so. It carries nothing: each page reads what it may see.
+	function broadcastClaimsChanged() {
+		channel?.send({ type: 'broadcast', event: 'result-claims-changed', payload: {} });
+	}
+
 	async function loadCourseLines() {
 		if (!event || courses.length === 0) {
 			courseLines = [];
@@ -1572,9 +1591,10 @@
 		'#event-results-title'
 	];
 
-	async function handleApprove(userId: string, approve: boolean) {
+	async function handleApprove(resultId: string, userId: string, approve: boolean) {
 		if (!event || !activeInstance || resultActionBusy || eventGone) return;
 		resultActionBusy = `approve:${userId}`;
+		handledResult = resultId;
 		try {
 			await approveEventResult(event.id, activeInstance, userId, approve);
 			await reloadInstance();
@@ -1592,6 +1612,7 @@
 	async function handleApproveById(resultId: string, approve: boolean) {
 		if (resultActionBusy || eventGone) return;
 		resultActionBusy = `approveById:${resultId}`;
+		handledResult = resultId;
 		try {
 			await approveEventResultById(resultId, approve);
 			await reloadInstance();
@@ -1700,6 +1721,7 @@
 
 	async function saveEditResult() {
 		if (!editingResult || editBusy || eventGone) return;
+		handledResult = editingResult.id;
 		const parsed = parseDurationToSeconds(editTime);
 		if (editStatus === 'finished' && (parsed == null || parsed <= 0)) {
 			editError = m('clubEvent.editResultTimeInvalid');
@@ -1722,6 +1744,18 @@
 			editBusy = false;
 		}
 	}
+
+	function closeEditResult() {
+		handledResult = editingResult?.id ?? handledResult;
+		editingResult = null;
+	}
+
+	const resultName = (r: EventResultWithUser) => r.display_name ?? m('clubEvent.runnerFallback');
+	const keepsRow = (r: EventResultWithUser) =>
+		(r.user_id !== null && r.user_id === myUserId) ||
+		r.id === editingResult?.id ||
+		r.id === handledResult ||
+		myClaims.get(r.id) === 'pending';
 
 	function timeSplit(r: EventResultWithUser): string | null {
 		const gun = r.gun_time_s != null ? baseDuration(r.gun_time_s) : null;
@@ -1978,7 +2012,7 @@
 			clearTimeout(pingRetryTimer);
 			pingRetryTimer = null;
 		}
-		for (const r of [pageReads, peopleReads, postReads, raceReads, resultReads]) r.dispose();
+		for (const r of [pageReads, peopleReads, postReads, raceReads, resultReads, claimReads]) r.dispose();
 		if (channel) {
 			supabase.removeChannel(channel);
 			channel = null;
@@ -2147,6 +2181,8 @@
 		settleMs: 500 + Math.random() * 500
 	});
 
+	const claimReads = new ChangeReads({ read: readChangedClaims, onFail: tellUnread, gapMs: PEOPLE_READ_GAP_MS });
+
 	function tellUnread(e: unknown) {
 		// The page says that much already.
 		if (eventGone) return;
@@ -2299,6 +2335,28 @@
 		if (pending) pendingClaims = pending;
 	}
 
+	/// A claim made or decided: the organiser's queue, and the claimant's own.
+	async function readChangedClaims() {
+		const claimant = myClaims.size > 0;
+		const organiser = isEventOrganiser;
+		if (!claimant && !organiser) return;
+		const on = await changedOn();
+		if (!on) return;
+		const { id, instance, turn } = on;
+		const [mine, pending] = await Promise.all([
+			claimant ? fetchMyEventResultClaims(id, instance) : null,
+			organiser ? fetchPendingEventResultClaims(id, instance) : null
+		]);
+		if (left(instance)) return;
+		if (mine?.size === 0 || (pendingClaims.length > 0 && pending?.length === 0)) {
+			await throwIfGone(id);
+			if (left(instance)) return;
+		}
+		if (!reads.lands(`claims ${instance}`, turn)) return;
+		if (mine) myClaims = mine;
+		if (pending) pendingClaims = pending;
+	}
+
 	let pingRetryTimer: ReturnType<typeof setTimeout> | null = null;
 	function sendReadyPing() {
 		channel?.send({ type: 'broadcast', event: 'ready-ping', payload: {} });
@@ -2337,6 +2395,7 @@
 			// after the race_sessions write. Same handler as
 			// postgres_changes, so duplicate delivery is one read.
 			.on('broadcast', { event: 'race-state-changed' }, () => raceReads.changed())
+			.on('broadcast', { event: 'result-claims-changed' }, () => claimReads.changed())
 			.on(
 				'postgres_changes',
 				{
@@ -3913,22 +3972,40 @@
 					<p class="muted">{resultsFailed ? m('clubEvent.resultsLoadFailed') : m('clubEvent.noResultsYet')}</p>
 				{/if}
 			{:else}
-				{#each resultBoards as board (board.course?.id ?? 'none')}
+				<LongList
+					groups={resultBoards}
+					label={m('clubEvent.resultsTitle', { n: results.length })}
+					searchLabel={m('socialPeople.searchAriaLabel')}
+					keyOf={rowKey}
+					textOf={resultName}
+					isPinned={keepsRow}
+					testid="event-results"
+				>
+				{#snippet group(board, rows, tools)}
 				{#if resultBoards.length > 1}
 					<h4 class="course-board-title" data-testid="course-board-title">
 						{board.course ? courseLabel(board.course) : m('clubEvent.noCourseBoard')}
 					</h4>
 				{/if}
-				{#if board.results.length === 0}
+				{#if board.items.length === 0}
 					<p class="muted">{m('clubEvent.noCourseResultsYet')}</p>
 				{:else}
 				<ol class="results" data-testid="course-board">
-					{#each board.results as r (rowKey(r))}
-						<li class="result" data-result={r.id} class:me={r.user_id !== null && r.user_id === myUserId} class:pending={!r.organiser_approved}>
+					{#each rows as { item: r, index, held } (rowKey(r))}
+						<li
+							class="result"
+							data-result={r.id}
+							class:me={r.user_id !== null && r.user_id === myUserId}
+							class:pending={!r.organiser_approved}
+							class:held
+							use:tools.track={rowKey(r)}
+							aria-posinset={index + 1}
+							aria-setsize={board.items.length}
+						>
 							<span class="rank">{r.organiser_approved ? (r.rank ?? '—') : '…'}</span>
 							<Avatar url={r.avatar_url} name={r.display_name} size="2rem" font="0.85rem" bg="seed" seedHue={hashHue(rowKey(r))} />
 							<div class="res-info">
-								<strong>{r.display_name ?? m('clubEvent.runnerFallback')}</strong>
+								<strong>{resultName(r)}</strong>
 								{#if r.user_id !== null && r.user_id === myUserId}<span class="you">{m('clubEvent.youTag')}</span>{/if}
 								{#if !r.organiser_approved}<span class="pending-tag">{m('clubEvent.pendingTag')}</span>{/if}
 								{#if r.finisher_status !== 'finished'}
@@ -3959,9 +4036,9 @@
 								</button>
 							{/if}
 							{#if isRaceDirector && r.user_id !== null && !r.organiser_approved}
-								<button type="button" class="btn-link approve" aria-disabled={resultActionBusy !== null || eventGone} onclick={handsFocus(() => handleApprove(r.user_id!, true), resultRow(r.id))}>{m('clubEvent.approve')}</button>
+								<button type="button" class="btn-link approve" aria-disabled={resultActionBusy !== null || eventGone} onclick={handsFocus(() => handleApprove(r.id, r.user_id!, true), resultRow(r.id))}>{m('clubEvent.approve')}</button>
 							{:else if isRaceDirector && r.user_id !== null && r.organiser_approved && r.user_id !== myUserId}
-								<button type="button" class="btn-link reject" aria-disabled={resultActionBusy !== null || eventGone} onclick={handsFocus(() => handleApprove(r.user_id!, false), resultRow(r.id))}>{m('clubEvent.unverify')}</button>
+								<button type="button" class="btn-link reject" aria-disabled={resultActionBusy !== null || eventGone} onclick={handsFocus(() => handleApprove(r.id, r.user_id!, false), resultRow(r.id))}>{m('clubEvent.unverify')}</button>
 							{:else if isRaceDirector && r.user_id === null && !r.organiser_approved}
 								<button type="button" class="btn-link approve" aria-disabled={resultActionBusy !== null || eventGone} onclick={handsFocus(() => handleApproveById(r.id, true), resultRow(r.id))}>{m('clubEvent.approve')}</button>
 							{:else if isRaceDirector && r.user_id === null && r.organiser_approved}
@@ -3987,7 +4064,8 @@
 					{/each}
 				</ol>
 				{/if}
-				{/each}
+				{/snippet}
+				</LongList>
 			{/if}
 
 			{#if editingResult}
@@ -4019,7 +4097,7 @@
 						<button type="button" class="btn btn-secondary btn-sm" onclick={handsFocus(saveEditResult, [`[data-result="${editingResult.id}"] .edit-result`, '#event-results-title'])} aria-disabled={editBusy || eventGone} data-testid="edit-result-save">
 							{editBusy ? m('clubEvent.submitting') : m('clubEvent.editResultSave')}
 						</button>
-						<button type="button" class="btn-link" onclick={handsFocus(() => (editingResult = null), `[data-result="${editingResult.id}"] .edit-result`)} disabled={editBusy}>{m('clubEvent.cancel')}</button>
+						<button type="button" class="btn-link" onclick={handsFocus(closeEditResult, `[data-result="${editingResult.id}"] .edit-result`)} disabled={editBusy}>{m('clubEvent.cancel')}</button>
 					</div>
 				</div>
 			{/if}
@@ -5978,6 +6056,7 @@
 		font-size: 0.85rem;
 		margin: 0.4rem 0 0.6rem;
 	}
+	.result.held { border: 1px dashed var(--color-border); }
 	.result.pending { opacity: 0.7; }
 	.result.pending .rank { color: var(--color-text-tertiary); }
 	.pending-tag {

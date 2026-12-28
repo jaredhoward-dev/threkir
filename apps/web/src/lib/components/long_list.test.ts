@@ -236,3 +236,20 @@ test('the live race page and the public results draw every list through LongList
 	assert.match(results, /<LongList\b/);
 	assert.doesNotMatch(results, /\{#each board as/);
 });
+
+test('the event page draws its result boards through LongList and keeps the rows in hand', () => {
+	const page = src('clubs/[slug]/events/[id]/+page.svelte');
+	assert.equal(page.match(/<LongList\b/g)?.length, 1);
+	assert.doesNotMatch(page, /\{#each (?:resultBoards|board\.|results\b)/);
+	assert.match(page, /textOf=\{resultName\}/);
+	assert.match(page, /isPinned=\{keepsRow\}/);
+	const keeps = page.slice(page.indexOf('const keepsRow ='), page.indexOf('function timeSplit('));
+	for (const kept of ['r.user_id === myUserId', 'r.id === editingResult?.id', 'r.id === handledResult', "myClaims.get(r.id) === 'pending'"]) {
+		assert.ok(keeps.includes(kept), kept);
+	}
+	for (const name of ['claimResult', 'handleApprove', 'handleApproveById', 'saveEditResult', 'closeEditResult']) {
+		const from = page.indexOf(`function ${name}(`);
+		assert.notEqual(from, -1, name);
+		assert.match(page.slice(from, page.indexOf('\n\t}', from)), /handledResult = /, name);
+	}
+});
