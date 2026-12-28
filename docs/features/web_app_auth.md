@@ -36,6 +36,7 @@ import { auth } from '#lib/stores/auth.svelte';
 | `auth.user` | `User \| null` | Current user profile (null while loading or signed out) |
 | `auth.loggedIn` | `boolean` | Whether a Supabase session exists |
 | `auth.loading` | `boolean` | True during the initial `getSession()` round-trip |
+| `auth.signInUnread` | `boolean` | A stored sign-in expired and could not be refreshed, so who is here is unknown. Clears by itself when a later refresh lands or is refused ([decisions § 3506](../architecture/decisions.md)) |
 | `auth.profileFailed` | `boolean` | The first profile read for a signed-in session failed, or was still unanswered after 10 s, with no profile hydrated. Releases the layout's shell hold (below); it never routes anyone to a gate |
 
 ### `User` shape
@@ -78,11 +79,13 @@ A single `$effect` redirects unauthenticated visitors to `/login` for any non-pu
 
 ```typescript
 $effect(() => {
-  if (browser && !auth.loading && !auth.loggedIn && !isPublic($page.url.pathname)) {
+  if (browser && !auth.loading && !auth.loggedIn && !auth.signInUnread && !isPublic($page.url.pathname)) {
     goto('/login');
   }
 });
 ```
+
+The condition is `mustSignIn` (`stores/auth_ready.ts`) and the address `signInUrl` (`core/post_auth_route.ts`), which carries the page as `return_to`. While `auth.signInUnread` is set, a page that needs a sign-in shows `SignInUnread.svelte` instead: Try again, and a Sign in link for someone who would rather start over. Public pages open as a visitor sees them. Try again reloads the page, because supabase-js answers a failed refresh from memory for a minute and only a new client asks at once; offline it asks in place, so the page is not lost. The library also keeps trying by itself, and the page opens when it succeeds. A refused refresh is a sign-out and goes to `/login` ([decisions § 3506](../architecture/decisions.md)).
 
 Public routes (no auth, no sidebar):
 
@@ -396,7 +399,7 @@ Sessions are managed by `@supabase/supabase-js` itself:
 
 - The session token is stored in `localStorage` under the Supabase-managed key (`sb-<project-ref>-auth-token`)
 - On reload, the store reads the session (`readSession` in `core/session.ts`) and hydrates from any saved token
-- An expired token that could not be refreshed (a laptop waking offline) is not a sign-out. supabase-js answers a null session with an error beside it, so browser code asks who is signed in through `core/session.ts` only: `sessionUserId()`, `sessionAccessToken()` and `currentSession()` throw that failure and answer null only for a viewer who is signed out. `readSession()` hands it back instead, for a public page that must still open; `session_guard.test.ts` lists the files that may use it. supabase-js remembers a failed refresh for a minute, so a Retry within that minute fails again ([decisions § 3486](../architecture/decisions.md))
+- An expired token that could not be refreshed (a laptop waking offline) is not a sign-out. supabase-js answers a null session with an error beside it, so browser code asks who is signed in through `core/session.ts` only: `sessionUserId()`, `sessionAccessToken()` and `currentSession()` throw that failure and answer null only for a viewer who is signed out. `readSession()` hands it back instead, for a public page that must still open; `session_guard.test.ts` lists the files that may use it. supabase-js remembers a failed refresh for a minute, so a Retry in place within that minute fails again, and the Coach chat says so ([decisions § 3486](../architecture/decisions.md), [§ 3506](../architecture/decisions.md))
 - Token refresh happens automatically; `onAuthStateChange` fires when the user object changes
 - On logout, `supabase.auth.signOut()` clears the storage key and broadcasts SIGNED_OUT to all tabs
 

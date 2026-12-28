@@ -42,7 +42,7 @@ Google → /auth/callback?code=…    src/routes/auth/callback/+page.svelte
 
 ### Guard pattern
 
-Every protected route relies on a root-layout `$effect` that calls `goto('/login')` when `auth.loggedIn` is false. Individual `+page.svelte` files never re-check — trust the layout. If you're adding a new protected route, do **not** add your own redirect; let the layout handle it.
+Every protected route relies on a root-layout `$effect` that calls `goto('/login')` when `auth.loggedIn` is false, unless the stored sign-in could not be refreshed (`auth.signInUnread`), when the layout shows a Retry screen in the page's place. Individual `+page.svelte` files never re-check — trust the layout. If you're adding a new protected route, do **not** add your own redirect; let the layout handle it.
 
 ### Watch out
 

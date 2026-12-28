@@ -100,8 +100,45 @@ test('the auth store does not sign anyone out over a refresh that failed', () =>
 	assert.doesNotMatch(failed, /loggedIn|user = null|resetProfileState/);
 });
 
+test('a page opened while the sign-in is unread waits on a Retry screen, not /login', () => {
+	const store = read('lib/stores/auth.svelte.ts');
+	assert.match(store, /function couldNotRead\(error: unknown\) \{[^}]*signInUnread = !loggedIn;\s*loading = false;\s*\}/);
+	assert.match(
+		store,
+		/onAuthStateChange\(\(event, session\) => \{\s*if \(!session && !eventEndsSession\(event, session\)\) return;/,
+	);
+	assert.equal(store.split('couldNotRead(error);').length - 1, 2, 'both session reads report the failure');
+
+	const layout = read('routes/+layout.svelte');
+	assert.match(layout, /mustSignIn\(\{[^}]*signInUnread: auth\.signInUnread,[^}]*\}\);\s*if \(browser && signIn\) goto\(/);
+	assert.match(layout, /\{:else if auth\.signInUnread\}\s*<SignInUnread signInHref=/);
+	const anon = layout.indexOf('(!auth.loggedIn || hydrating) && isAnonAllowed(');
+	assert.ok(anon > 0 && anon < layout.indexOf('{:else if auth.signInUnread}'), 'public pages open first');
+});
+
+test('Retry asks at once by loading the page again, and stays put offline', () => {
+	const screen = read('lib/components/SignInUnread.svelte');
+	assert.match(screen, /if \(navigator\.onLine\) \{\s*location\.reload\(\);\s*return;/);
+	assert.match(screen, /await auth\.refreshSession\(\);/);
+	assert.match(screen, /href=\{signInHref\}/);
+});
+
 test('the Coach chat says it could not open instead of drawing an empty one', () => {
 	const chat = read('lib/components/CoachChat.svelte');
-	assert.match(chat, /session = await currentSession\(\);\s*\} catch \(e\) \{[^}]*openFailed = true;\s*return false;/);
-	assert.match(chat, /\{#if openFailed\}[\s\S]{0,300}handsFocus\(reopenChat,/);
+	assert.match(chat, /session = await currentSession\(\);\s*\} catch \(e\) \{[^}]*signInUnread = true;\s*openFailed = true;\s*return false;/);
+	assert.match(chat, /\{#if openFailed && !viewingArchiveAt\}[\s\S]{0,500}handsFocus\(reopenChat,/);
+	assert.match(chat, /signInUnread \? t\('coachChat\.errorSignInUnread'\) : t\('coachChat\.errorLoad'\)/);
+});
+
+test('a conversation that could not be read is not drawn empty, and Send waits for it', () => {
+	const chat = read('lib/components/CoachChat.svelte');
+	const reads = chat.match(/\bawait loadThread\((?:cachedUserId|session\.user\.id)\)/g) ?? [];
+	assert.equal(reads.length, 2);
+	assert.equal(chat.split('openFailed = !(await loadThread(').length - 1, reads.length, 'each read says whether it landed');
+	const failed = /if \(err\) \{\s*console\.error\('\[coach\] load thread failed', err\);([^}]*)\}/.exec(chat)?.[1];
+	assert.equal(failed?.trim(), 'return false;', 'the primer shows once threadLoaded is set');
+	const send = chat.slice(chat.indexOf('async function send('), chat.indexOf('async function regenerate('));
+	assert.match(send, /if \([^\n]*\bopenFailed\b[^\n]*\) return;/);
+	assert.match(chat, /aria-disabled=\{busy \|\| openFailed \|\| !draft\.trim\(\)\}/);
+	assert.match(chat, /if \(!cachedUserId \|\| realtimeChannel\) return;/, 'a reopened chat must not subscribe twice');
 });

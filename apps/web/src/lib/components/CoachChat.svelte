@@ -132,7 +132,6 @@
 		);
 		if (err) {
 			console.error('[coach] load thread failed', err);
-			threadLoaded = true;
 			return false;
 		}
 		const rows = (data ?? []) as Msg[];
@@ -244,7 +243,8 @@
 
 	let activeThreadTitle = $derived.by(() => {
 		const firstUser = messages.find((m) => m.role === 'user');
-		return firstUser ? titleFromMessage(firstUser.content) : t('coachChat.newConversation');
+		if (firstUser) return titleFromMessage(firstUser.content);
+		return openFailed ? t('coachChat.coach') : t('coachChat.newConversation');
 	});
 
 	async function viewArchive(archivedAt: string) {
@@ -273,8 +273,10 @@
 		messages = [];
 		threadLoaded = false;
 		error = null;
-		if (cachedUserId && !(await loadThread(cachedUserId))) {
-			error = t('coachChat.errorLoad');
+		if (cachedUserId) {
+			signInUnread = false;
+			openFailed = !(await loadThread(cachedUserId));
+			if (!openFailed && !lifetime.aborted) subscribeToThread();
 		}
 		await scrollToBottom({ force: true });
 	}
@@ -366,25 +368,34 @@
 	}
 
 	const lifetime = componentLifetime();
-	/// The sign-in could not be refreshed, so nothing of the chat was read and a
-	/// blank one would say there is no conversation (decisions § 3486).
+	/// The conversation was not read, so a blank one would say there is none, and
+	/// a message sent now would go to the Coach without what came before it
+	/// (decisions § 3486, § 3506). Stays up until a read lands.
 	let openFailed = $state(false);
+	/// It was the sign-in that could not be read, not the conversation.
+	let signInUnread = $state(false);
+	let reopening = $state(false);
 
-	/// False when there is nobody to open a chat for, or no telling who.
+	/// False when there is nobody to open a chat for, no telling who, or their
+	/// conversation could not be read.
 	async function readChat(): Promise<boolean> {
 		let session: Awaited<ReturnType<typeof currentSession>>;
 		try {
 			session = await currentSession();
 		} catch (e) {
 			console.error('[coach] session read failed', thrownMessage(e));
+			signInUnread = true;
 			openFailed = true;
 			return false;
 		}
-		openFailed = false;
-		if (!session) return false;
+		signInUnread = false;
+		if (!session) {
+			openFailed = false;
+			return false;
+		}
 		cachedUserId = session.user.id;
 		void loadShareCoaches();
-		await loadThread(session.user.id);
+		openFailed = !(await loadThread(session.user.id));
 		await loadArchives();
 		const [usageRes, proRes] = await Promise.all([
 			supabase.rpc('get_coach_usage', { p_user_id: session.user.id }, { get: true }),
@@ -404,7 +415,7 @@
 		}
 
 		await loadContextSummary(session.user.id);
-		return true;
+		return !openFailed;
 	}
 
 	onMount(async () => {
@@ -418,9 +429,15 @@
 
 	async function reopenChat() {
 		// The reply being streamed is written into the list a read would replace.
-		if (busy || !(await readChat()) || lifetime.aborted) return;
-		subscribeToThread();
-		await scrollToBottom({ force: true });
+		if (busy || reopening) return;
+		reopening = true;
+		try {
+			if (!(await readChat()) || lifetime.aborted) return;
+			subscribeToThread();
+			await scrollToBottom({ force: true });
+		} finally {
+			reopening = false;
+		}
 	}
 
 	$effect(() => {
@@ -563,7 +580,7 @@
 
 	async function send() {
 		const text = draft.trim();
-		if (!text || busy || refuseTooLong([text, COACH_MESSAGE_MAX])) return;
+		if (!text || busy || openFailed || refuseTooLong([text, COACH_MESSAGE_MAX])) return;
 		await runTurn({ mode: 'send', userText: text });
 		draft = '';
 	}
@@ -943,7 +960,7 @@
 	let realtimeChannel: RealtimeChannel | null = null;
 
 	function subscribeToThread() {
-		if (!cachedUserId) return;
+		if (!cachedUserId || realtimeChannel) return;
 		// supabase.channel() hands back an existing channel on the same topic,
 		// and the previous mount's channel stays listed until the server acks
 		// its leave. A remount inside that window (the plan picker navigates)
@@ -970,6 +987,8 @@
 					};
 					// Filter to the active thread for the current plan-scope.
 					if (row.archived_at != null) return;
+					// The read that failed brings this row too, with the rest.
+					if (openFailed) return;
 					const expectedPlan = planId ?? null;
 					if ((row.plan_id ?? null) !== expectedPlan) return;
 					// Skip rows we already have (the same tab inserted them).
@@ -1347,11 +1366,16 @@
 			{/if}
 		</div>
 
-		{#if openFailed}
+		{#if openFailed && !viewingArchiveAt}
 			<p class="error" role="alert" data-testid="coach-open-failed">
-				{t('coachChat.errorLoad')}
-				<button type="button" class="btn btn-outline btn-sm" onclick={handsFocus(reopenChat, '#main-content textarea')}>
-					{t('coachChat.planEditRetry')}
+				{signInUnread ? t('coachChat.errorSignInUnread') : t('coachChat.errorLoad')}
+				<button
+					type="button"
+					class="btn btn-outline btn-sm"
+					aria-disabled={reopening}
+					onclick={handsFocus(reopenChat, '#main-content textarea')}
+				>
+					{reopening ? t('shell.loading') : t('coachChat.planEditRetry')}
 				</button>
 			</p>
 		{/if}
@@ -1383,7 +1407,7 @@
 					rows="1"
 					{@attach charLimit(COACH_MESSAGE_MAX, () => draft)}
 				></textarea>
-				<button type="submit" class="btn-primary" aria-disabled={busy || !draft.trim()}>
+				<button type="submit" class="btn-primary" aria-disabled={busy || openFailed || !draft.trim()}>
 					{busy ? '…' : t('coachChat.send')}
 				</button>
 			</form>

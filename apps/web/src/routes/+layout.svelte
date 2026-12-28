@@ -7,6 +7,8 @@
 	import { goto } from '$app/navigation';
 	import { browser } from '$app/env';
 	import { auth } from '#lib/stores/auth.svelte.ts';
+	import { mustSignIn } from '#lib/stores/auth_ready.ts';
+	import SignInUnread from '#lib/components/SignInUnread.svelte';
 	import { accountLabel } from '#lib/format/account_label.ts';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import { initTheme } from '#lib/settings/theme.ts';
@@ -32,7 +34,7 @@
 	} from '#lib/stores/modality_visibility.svelte.ts';
 	import type { Modality } from '#lib/settings/modality_visibility.ts';
 	import { strayConfirmationTarget } from '#lib/core/auth_confirmation.ts';
-	import { CONSENT_PATH, ONBOARDING_PATH, gateUrl, holdAppShell } from '#lib/core/post_auth_route.ts';
+	import { CONSENT_PATH, ONBOARDING_PATH, gateUrl, holdAppShell, signInUrl } from '#lib/core/post_auth_route.ts';
 	import { browserSessionStore, captureFirstTouch } from '#lib/core/signup_source.ts';
 	import { PUBLIC_SUPABASE_URL } from '$app/env/public';
 	import { trackDepartures } from '#lib/util/nav_departure.ts';
@@ -217,7 +219,7 @@
 	// not loaded yet is `undefined`, so the same account's failure still
 	// restores and reports.
 	const undoOwnerId = $derived(auth.user?.id);
-	const undoSessionEnded = $derived(!auth.loading && !auth.loggedIn);
+	const undoSessionEnded = $derived(!auth.loading && !auth.loggedIn && !auth.signInUnread);
 	$effect(() => {
 		const uid = undoOwnerId;
 		return () => {
@@ -401,11 +403,13 @@
 	// to /runs/<id> gets bounced to the dashboard after sign-in and has to
 	// hunt for the destination.
 	$effect(() => {
-		if (browser && !auth.loading && !auth.loggedIn && !isAnonAllowed(page.url.pathname)) {
-			const returnTo = page.url.pathname + page.url.search;
-			const isDefault = returnTo === '/dashboard' || returnTo === '/';
-			goto(isDefault ? '/login' : `/login?return_to=${encodeURIComponent(returnTo)}`);
-		}
+		const signIn = mustSignIn({
+			loading: auth.loading,
+			loggedIn: auth.loggedIn,
+			signInUnread: auth.signInUnread,
+			gatedPath: !isAnonAllowed(page.url.pathname),
+		});
+		if (browser && signIn) goto(signInUrl(page.url.pathname + page.url.search));
 	});
 
 	// Consent gate (GDPR Art 8) — a signed-in user whose profile does not
@@ -642,6 +646,8 @@
 	<div class="loading-screen" data-testid="app-shell-hold">
 		<span class="loading-text">{m('shell.loading')}</span>
 	</div>
+{:else if auth.signInUnread}
+	<SignInUnread signInHref={signInUrl(page.url.pathname + page.url.search)} />
 {:else if auth.loggedIn}
 	<!-- Authenticated app shell -->
 	<div class="app-shell" class:sidebar-collapsed={sidebarCollapsed}>
