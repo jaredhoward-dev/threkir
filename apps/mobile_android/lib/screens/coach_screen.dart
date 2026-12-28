@@ -46,6 +46,7 @@ import '../training_service.dart';
 import '../web_base_url.dart';
 import '../weekly_goal.dart';
 import '../widgets/ai_disclosure_notice.dart';
+import '../widgets/char_limit_counter.dart';
 import '../widgets/chat_composer.dart';
 import '../widgets/ai_tag.dart';
 import '../widgets/app_bar_actions.dart';
@@ -319,6 +320,9 @@ class _CoachScreenState extends State<CoachScreen> {
   // "10 of 10" for a free user's first paint.
   static const _freeDailyLimit = 2;
   static const _proDailyLimit = 10;
+
+  /// Web's composer cap.
+  static const _messageMaxChars = 600;
 
   final _scrollCtrl = ScrollController();
   late final _stick = ChatStickToBottom(_scrollCtrl);
@@ -783,6 +787,7 @@ class _CoachScreenState extends State<CoachScreen> {
   Future<void> _send() async {
     final t = _draftCtrl.text.trim();
     if (t.isEmpty || _busy || !_plansRead) return;
+    if (refuseTooLong(context, [_draftCtrl])) return;
     _draftCtrl.clear();
     await _runTurn(mode: 'send', userText: t);
   }
@@ -799,6 +804,7 @@ class _CoachScreenState extends State<CoachScreen> {
     final newText = _editCtrl.text.trim();
     final id = _editingId;
     if (newText.isEmpty || id == null || _busy) return;
+    if (refuseTooLong(context, [_editCtrl])) return;
     final idx = _messages.indexWhere((m) => m.id == id);
     if (idx == -1) return;
     setState(() {
@@ -2234,6 +2240,8 @@ class _CoachScreenState extends State<CoachScreen> {
       children: [
         TextField(
           controller: _editCtrl,
+          buildCounter:
+              charLimitCounter(_editCtrl, _messageMaxChars, onlyOver: true),
           minLines: 2,
           maxLines: 6,
           autofocus: true,
@@ -2360,6 +2368,7 @@ class _CoachScreenState extends State<CoachScreen> {
 
   Widget _buildComposer(AppLocalizations l10n) => ChatComposer(
         controller: _draftCtrl,
+        maxChars: _messageMaxChars,
         hint: _limitReached
             ? l10n.coachComposerHintLimit
             : l10n.coachComposerHint,

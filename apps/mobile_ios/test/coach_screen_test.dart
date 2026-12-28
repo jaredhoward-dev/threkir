@@ -690,6 +690,24 @@ void main() {
     await _drain(tester);
   });
 
+  testWidgets('a question past the limit is refused and kept', (tester) async {
+    await _pump(tester, api: _ThreadApi());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    final question = 'a' * 601;
+    await tester.enterText(_composer, question);
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('message-send')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('Too long: 601/600. Shorten the text to continue.'),
+        findsOneWidget);
+    expect(tester.widget<TextField>(_composer).controller!.text, question);
+    expect(find.text(question), findsOneWidget, reason: 'only in the box');
+    await tester.pump(const Duration(seconds: 10));
+    await _drain(tester);
+  });
+
   testWidgets('a question that did not go is back in the box', (tester) async {
     await _pump(tester, api: _ThreadApi());
     await tester.pump();

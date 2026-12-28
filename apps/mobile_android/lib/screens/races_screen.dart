@@ -32,6 +32,7 @@ import 'park_courses_screen.dart' show courseShapeLabel;
 import '../training.dart' show toIsoDate;
 import '../training_service.dart';
 import '../typed_decimal.dart';
+import '../widgets/char_limit_counter.dart';
 import '../widgets/error_state.dart';
 import '../widgets/help_button.dart';
 import '../widgets/near_filter_group.dart';
@@ -859,6 +860,7 @@ class _RaceListingFormState extends State<_RaceListingForm> {
 
   Future<void> _save() async {
     if (!_canSave) return;
+    if (refuseTooLong(context, [_name, _location])) return;
     setState(() => _saving = true);
     final l = AppLocalizations.of(context);
     try {
@@ -902,6 +904,7 @@ class _RaceListingFormState extends State<_RaceListingForm> {
             FieldColumn(children: [
               TextField(
                 controller: _name,
+                buildCounter: charLimitCounter(_name, 120, onlyOver: true),
                 decoration: InputDecoration(labelText: l.racesFieldName),
                 onChanged: (_) => setState(() {}),
               ),
@@ -927,6 +930,8 @@ class _RaceListingFormState extends State<_RaceListingForm> {
               ),
               TextField(
                 controller: _location,
+                buildCounter:
+                    charLimitCounter(_location, 80, onlyOver: true),
                 decoration: InputDecoration(labelText: l.racesFieldLocation),
               ),
               TextField(

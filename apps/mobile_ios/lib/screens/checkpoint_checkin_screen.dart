@@ -22,6 +22,7 @@ import '../l10n/number_format.dart' show formatFixed;
 import '../preferences.dart' show WeightFormat, activeWeightUnit;
 import '../weigh_in_flag.dart';
 import '../widgets/form_sheet.dart';
+import '../widgets/char_limit_counter.dart';
 import '../widgets/top_banner.dart';
 import '../widgets/loading_skeletons.dart';
 
@@ -146,6 +147,7 @@ class _CheckpointCheckinScreenState extends State<CheckpointCheckinScreen> {
       showTopBanner(context, l10n.checkpointBibRequired);
       return;
     }
+    if (refuseTooLong(context, [_bib])) return;
 
     var healthConsent = false;
     double? bodyWeightKg;
@@ -348,6 +350,7 @@ class _CheckpointCheckinScreenState extends State<CheckpointCheckinScreen> {
             ),
             TextField(
               controller: _bib,
+              buildCounter: charLimitCounter(_bib, 32, onlyOver: true),
               autofocus: true,
               textInputAction: TextInputAction.done,
               keyboardType: TextInputType.text,

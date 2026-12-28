@@ -454,12 +454,16 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
     });
   }
 
+  TextEditingController _replyCtrl(String postId) =>
+      _replyCtrls.putIfAbsent(postId, () => TextEditingController());
+
   Future<void> _sendReply(String postId) async {
     final c = _club;
     if (c == null || _replyBusy.contains(postId)) return;
     final ctrl = _replyCtrls[postId];
     final body = ctrl?.text.trim();
-    if (body == null || body.isEmpty) return;
+    if (ctrl == null || body == null || body.isEmpty) return;
+    if (refuseTooLong(context, [ctrl])) return;
     setState(() => _replyBusy.add(postId));
     try {
       await widget.social.createPost(
@@ -467,7 +471,7 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
         parentPostId: postId,
         body: body,
       );
-      ctrl?.clear();
+      ctrl.clear();
       final replies = await widget.social.fetchPostReplies(postId);
       if (!mounted) return;
       setState(() => _threads[postId] = replies);
@@ -1050,8 +1054,11 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
                         children: [
                           Expanded(
                             child: TextField(
-                              controller: _replyCtrls.putIfAbsent(
-                                p.row.id, () => TextEditingController()),
+                              controller: _replyCtrl(p.row.id),
+                              buildCounter: charLimitCounter(
+                                  _replyCtrl(p.row.id),
+                                  columnLength('club_posts.body'),
+                                  onlyOver: true),
                               decoration: InputDecoration(
                                 hintText: l10n.clubDetailWriteReplyHint,
                                 isDense: true,

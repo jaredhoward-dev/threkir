@@ -58,6 +58,7 @@ import '../social_service.dart';
 import '../run_stats.dart' show haversineMetres;
 import '../typed_decimal.dart';
 import '../widgets/app_bar_actions.dart';
+import '../column_limits.dart' show columnLength;
 import '../widgets/char_limit_counter.dart';
 import '../widgets/confirm_destructive.dart';
 import '../widgets/confirm_discard.dart';
@@ -3429,6 +3430,9 @@ class _SaveRouteDialogState extends State<SaveRouteDialog> {
               TextField(
                 controller: _name,
                 autofocus: true,
+                buildCounter: charLimitCounter(
+                    _name, columnLength('routes.name'),
+                    onlyOver: true),
                 decoration: InputDecoration(
                   labelText: l10n.routeBuilderNameLabel,
                   hintText: l10n.routeBuilderNameHint,
@@ -3436,6 +3440,9 @@ class _SaveRouteDialogState extends State<SaveRouteDialog> {
               ),
               TextField(
                 controller: _description,
+                buildCounter: charLimitCounter(
+                    _description, columnLength('routes.description'),
+                    onlyOver: true),
                 decoration: InputDecoration(
                   labelText: l10n.routeBuilderDescriptionLabel,
                   hintText: l10n.routeBuilderDescriptionHint,
@@ -3500,6 +3507,7 @@ class _SaveRouteDialogState extends State<SaveRouteDialog> {
               : () {
                   final trimmed = _name.text.trim();
                   if (trimmed.isEmpty) return;
+                  if (refuseTooLong(context, [_name, _description])) return;
                   final desc = _description.text.trim();
                   Navigator.of(context).pop(SaveDialogResult(
                     name: trimmed,

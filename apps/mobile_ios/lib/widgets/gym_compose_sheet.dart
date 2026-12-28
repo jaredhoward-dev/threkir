@@ -22,6 +22,7 @@ import '../typed_decimal.dart';
 import 'exercise_catalogue_picker.dart';
 import 'full_screen_form.dart';
 import '../screen_names.dart';
+import 'char_limit_counter.dart';
 import 'confirm_destructive.dart';
 
 /// One exercise-catalogue entry surfaced to the composer (migration
@@ -660,6 +661,10 @@ class _GymComposeSheetState extends State<GymComposeSheet>
       setState(() => _needExercise = true);
       return;
     }
+    if (refuseTooLong(
+        context, [_titleCtl, for (final ex in _exercises) ex.name])) {
+      return;
+    }
     setState(() {
       _needExercise = false;
       _error = null;
@@ -719,6 +724,7 @@ class _GymComposeSheetState extends State<GymComposeSheet>
         const SizedBox(height: 8),
             TextField(
               controller: _titleCtl,
+              buildCounter: charLimitCounter(_titleCtl, 120, onlyOver: true),
               textInputAction: TextInputAction.next,
               decoration: InputDecoration(
                 isDense: true,
@@ -929,6 +935,7 @@ class _GymComposeSheetState extends State<GymComposeSheet>
     if (_datalistNames.isEmpty) {
       return TextField(
           controller: ex.name,
+          buildCounter: charLimitCounter(ex.name, 120, onlyOver: true),
           focusNode: ex.nameFocus,
           textCapitalization: TextCapitalization.words,
           decoration: deco(),
@@ -947,6 +954,7 @@ class _GymComposeSheetState extends State<GymComposeSheet>
       },
       fieldViewBuilder: (context, controller, focusNode, onSubmit) => TextField(
           controller: controller,
+          buildCounter: charLimitCounter(controller, 120, onlyOver: true),
           focusNode: focusNode,
           textCapitalization: TextCapitalization.words,
           decoration: deco(),

@@ -126,6 +126,29 @@ void main() {
     expect(result, isTrue);
   });
 
+  testWidgets('a race name past the limit is refused and kept', (tester) async {
+    final service = _SlowRaceService();
+    await tester.pumpWidget(
+        _host((context) => showRaceListingForm(context, service), (_) {}));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    final long = 'r' * 121;
+    await tester.enterText(_field(0), long);
+    await tester.tap(_field(1));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await tester.pump();
+    await tester.pump();
+    expect(service.submitted, isFalse);
+    expect(find.text('Too long: 121/120. Shorten the text to continue.'),
+        findsOneWidget);
+    expect(find.text(long), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('submit a race closes on the scrim when nothing is being sent',
       (tester) async {
     final service = _SlowRaceService();

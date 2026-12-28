@@ -271,6 +271,7 @@ class _WorkoutEditSheetState extends State<_WorkoutEditSheet> {
             if (_kind == WorkoutKind.race) ..._raceFields(l10n),
             TextField(
               controller: _notesCtl,
+              buildCounter: charLimitCounter(_notesCtl, 500, onlyOver: true),
               maxLines: 2,
               decoration: InputDecoration(labelText: l10n.workoutEditNotesLabel),
             ),
@@ -472,7 +473,7 @@ class _WorkoutEditSheetState extends State<_WorkoutEditSheet> {
   }
 
   Future<void> _save() async {
-    if (refuseTooLong(context, [_raceNameCtl])) return;
+    if (refuseTooLong(context, [_raceNameCtl, _notesCtl])) return;
     final l10n = AppLocalizations.of(context);
     // Validate both targets in one pass so each invalid field is flagged
     // inline at once (sign_up_screen idiom).

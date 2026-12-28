@@ -150,6 +150,49 @@ void main() {
     ]);
   });
 
+  testWidgets('a name past the limit is refused and kept, and no item is saved',
+      (tester) async {
+    final store = _FakeStore();
+    await _pump(
+      tester,
+      PlatePhotoForm(
+        store: store,
+        picker: _picker,
+        estimator: (_, _) async => const PlateEstimate([
+          PlateItem(itemName: 'Soup', calories: 90),
+          PlateItem(itemName: 'Rice', calories: 205),
+        ], 'dinner'),
+      ),
+    );
+    await tester.tap(find.byKey(const ValueKey('plate-photo-gallery')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('plate-photo-estimate')));
+    await tester.pump();
+    await tester.pump();
+
+    final long = 'r' * 121;
+    await tester.enterText(find.widgetWithText(TextField, 'Rice'), long);
+    await tester.pump();
+    final save = find.byKey(const ValueKey('plate-photo-save'));
+    await tester.ensureVisible(save);
+    await tester.tap(save);
+    await tester.pump();
+    await tester.pump();
+    expect(store.saved, isEmpty);
+    expect(find.text('Too long: 121/120. Shorten the text to continue.'),
+        findsOneWidget);
+    expect(find.text(long), findsOneWidget);
+
+    await tester.enterText(find.text(long), 'r' * 120);
+    await tester.ensureVisible(save);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    await tester.tap(save);
+    await tester.pump();
+    await tester.pump();
+    expect(store.saved.map((r) => r['item_name']), ['Soup', 'r' * 120]);
+  });
+
   testWidgets('a grouped comma-decimal edit is read as one number', (tester) async {
     final store = _FakeStore();
     await _pump(

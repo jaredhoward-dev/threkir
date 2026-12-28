@@ -172,6 +172,24 @@ void main() {
     await pumpUntilStoreWritesSettle(tester);
   });
 
+  testWidgets('a bib past the limit is refused and kept', (tester) async {
+    await _pumpLoaded(tester);
+    final l10n = AppLocalizations.of(
+        tester.element(find.byType(CheckpointCheckinScreen)));
+    final long = '1' * 33;
+    await tester.enterText(find.byType(TextField), long);
+    await tester.pump();
+    await tester.tap(find.text(l10n.checkpointStampIn));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text(l10n.commonTextTooLong(33, 32)), findsOneWidget);
+    expect(store.rows, isEmpty);
+    expect(tester.widget<TextField>(find.byType(TextField)).controller!.text,
+        long);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pump(const Duration(seconds: 1));
+  });
+
   // The gate parses through the canonical isTruthyFlagValue, so it honours
   // every affirmative the rest of the product does. It used to accept `1` and
   // `true` alone, and `yes` — which turns every other gate on, on both

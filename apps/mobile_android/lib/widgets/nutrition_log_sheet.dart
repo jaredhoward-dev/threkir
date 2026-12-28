@@ -33,6 +33,7 @@ import '../local_food_store.dart';
 import '../nutrition_totals.dart';
 import '../offline_sync_store.dart' show AccountMark, SyncState;
 import '../typed_decimal.dart';
+import 'char_limit_counter.dart';
 import 'confirm_destructive.dart';
 import 'food_estimate_badge.dart';
 import 'full_screen_form.dart';
@@ -610,6 +611,7 @@ class _NutritionLogSheetState extends State<NutritionLogSheet> {
           context, AppLocalizations.of(context).nutritionItemNameRequired);
       return;
     }
+    if (refuseTooLong(context, [_manualName])) return;
     await _log(
       itemName: name,
       calories: parseTypedDecimal(_manualKcal.text),
@@ -1066,6 +1068,7 @@ class _NutritionLogSheetState extends State<NutritionLogSheet> {
           FieldColumn(children: [
             TextField(
               controller: _manualName,
+              buildCounter: charLimitCounter(_manualName, 200, onlyOver: true),
               focusNode: _manualNameFocus,
               decoration: InputDecoration(
                 labelText: l10n.nutritionItemName,

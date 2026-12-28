@@ -13,6 +13,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:share_plus_platform_interface/share_plus_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show StorageException;
+import '../lib/column_limits.dart' show columnLength;
 import '../lib/detail_map_height.dart';
 import '../lib/local_route_store.dart';
 import '../lib/local_run_store.dart';
@@ -1622,6 +1623,36 @@ void main() {
 
       expect(find.textContaining('as a route'), findsOneWidget);
 
+    });
+
+    testWidgets('a route name past the limit is refused and kept',
+        (tester) async {
+      final store = _MadeRouteStore();
+      await _pump(tester, _run(title: 'Morning Tempo', withTrack: true),
+          routeStore: store);
+      await tester.tap(find.byTooltip('More'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.text('Save as route').last);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      final max = columnLength('routes.name');
+      final long = 'r' * (max + 1);
+      final name = find.descendant(
+          of: find.byType(AlertDialog), matching: find.byType(TextField));
+      await tester.enterText(name, long);
+      await tester.pump();
+      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(store.made, isEmpty);
+      expect(tester.widget<TextField>(name).controller!.text, long);
+      expect(
+          find.text('Too long: ${max + 1}/$max. '
+              'Shorten the text to continue.'),
+          findsOneWidget);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pump(const Duration(milliseconds: 300));
     });
 
     testWidgets('a route made of a run is the account\'s that opened the run, '

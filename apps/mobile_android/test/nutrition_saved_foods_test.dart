@@ -371,6 +371,33 @@ void main() {
       expect(t.items.last.proteinG, isNull);
     });
 
+    testWidgets('a name past the limit keeps the dialog and the name, from the '
+        'button and the keyboard', (tester) async {
+      await host(tester);
+      final saving = saveEntriesAsMeal(screen,
+          templates: templates, entries: const [_oats]);
+      await tester.pumpAndSettle();
+      final long = 'm' * 121;
+      await tester.enterText(find.byType(TextField), long);
+      await tester.pump();
+      for (final submit in [
+        () => tester.tap(find.text('Save meal')),
+        () => tester.testTextInput.receiveAction(TextInputAction.done),
+      ]) {
+        await submit();
+        await tester.pump();
+        await tester.pump();
+        expect(find.text('Too long: 121/120. Shorten the text to continue.'),
+            findsOneWidget);
+        expect(find.text(long), findsOneWidget);
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pumpAndSettle();
+      }
+      expect(templates.templates, isEmpty);
+      await tester.tap(find.text('Cancel'));
+      expect(await settle(tester, saving), isFalse);
+    });
+
     testWidgets('a sign-out while the name is asked for saves nothing and '
         'says so', (tester) async {
       await host(tester);
