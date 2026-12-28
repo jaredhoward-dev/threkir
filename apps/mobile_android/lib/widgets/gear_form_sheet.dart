@@ -246,24 +246,39 @@ class _GearFormSheetState extends State<_GearFormSheet> {
     final gearId = _gearId;
     final note = _wearNote.text.trim();
     if (api == null || gearId == null || note.isEmpty) return;
+    final area = _wearArea;
+    final l10n = AppLocalizations.of(context);
+    final account = api.userId;
+    // The form may be closed before the answer, and a failure still has to be
+    // said.
+    final bannerContext = Navigator.of(context, rootNavigator: true).context;
     setState(() => _wearAdding = true);
     try {
       final created = await api.addGearWearLog(
         gearId: gearId,
         note: note,
-        area: _wearArea,
+        area: area,
       );
       _savedWear.value = [..._savedWear.value, created];
       if (!mounted) return;
-      setState(() {
-        _wearNote.clear();
-        _wearArea = null;
-      });
+      // Only the note that was sent is done with: the field may hold the next
+      // one by now.
+      if (_wearNote.text.trim() == note) {
+        setState(() {
+          _wearNote.clear();
+          if (_wearArea == area) _wearArea = null;
+        });
+      }
     } catch (e) {
       debugPrint('gear wear log add error: $e');
-      if (!mounted) return;
-      showTopBanner(
-          context, AppLocalizations.of(context).gearWearLogAddError(friendlyError(AppLocalizations.of(context), e)));
+      final message = l10n.gearWearLogAddError(friendlyError(l10n, e));
+      if (mounted) {
+        showTopBanner(context, message);
+      } else if (bannerContext.mounted && api.userId == account) {
+        final name = (widget.existing?['name'] as String? ?? '').trim();
+        showTopBanner(
+            bannerContext, name.isEmpty ? message : '$name: $message');
+      }
     } finally {
       if (mounted) setState(() => _wearAdding = false);
     }
