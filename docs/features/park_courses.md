@@ -3385,8 +3385,9 @@ is now live, when an entry's checks are not the manifest's or not ones the
 gate emits, and when an unbuilt park's entry outlives its folder being added.
 `node scripts/parks/list_waits.mjs [--region <region>] [--park <slug>]` prints
 every open wait across the catalogue as JSON, which the weekly re-check below
-reads. An `unbuilt_parks.json` that cannot be read or parsed is one of the
-problems it prints before exiting 1, whatever the narrowing, and a problem
+reads. A park's `manifest.json` or `waits.json` that cannot be read or parsed
+is one of the problems it prints before exiting 1, and so is an
+`unbuilt_parks.json`, that one whatever the narrowing; a problem
 with one of that file's entries is printed only when `--region` and `--park`
 take its park. The record
 holds 37 held courses in 12 parks and 5 unbuilt ones (the Twin Lakes and
