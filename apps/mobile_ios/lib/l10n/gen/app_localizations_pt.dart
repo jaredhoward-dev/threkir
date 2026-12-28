@@ -17861,6 +17861,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get challengesCollectionAny => 'Qualquer parque';
 
   @override
+  String get challengesCollectionsUnread =>
+      'Não foi possível carregar as coleções de parques. Num desafio criado agora, conta qualquer parque.';
+
+  @override
   String challengesParksProgress(int n, int m) {
     String _temp0 = intl.Intl.pluralLogic(
       m,
@@ -29182,6 +29186,14 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get gymDraftRoutineChangedBody =>
       'Se retomar, essas séries vão parar aos exercícios errados. Guarde-as como estão e comece a rotina de novo.';
+
+  @override
+  String get gymDraftRoutineGone =>
+      'A rotina desta sessão já não está disponível, por isso não pode retomá-la. Guarde a sessão como está para manter as séries que registou ou descarte-a.';
+
+  @override
+  String get gymDraftRoutineUnread =>
+      'A rotina desta sessão não está neste telemóvel e não foi possível verificá-la, por isso ainda não pode retomá-la. Puxe para baixo para tentar novamente ou guarde a sessão como está para manter as séries que registou.';
 
   @override
   String get connectedAppsCanRunNotes =>
@@ -47336,6 +47348,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get challengesCollectionAny => 'Qualquer parque';
 
   @override
+  String get challengesCollectionsUnread =>
+      'Não foi possível carregar as coleções de parques. Em um desafio criado agora, conta qualquer parque.';
+
+  @override
   String challengesParksProgress(int n, int m) {
     String _temp0 = intl.Intl.pluralLogic(
       m,
@@ -58651,6 +58667,14 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get gymDraftRoutineChangedBody =>
       'Se você retomar, essas séries vão parar nos exercícios errados. Salve-as como estão e comece a rotina de novo.';
+
+  @override
+  String get gymDraftRoutineGone =>
+      'A rotina desta sessão não está mais disponível, então não dá para retomá-la. Salve a sessão como está para manter as séries que você registrou ou descarte-a.';
+
+  @override
+  String get gymDraftRoutineUnread =>
+      'A rotina desta sessão não está neste celular e não foi possível verificá-la, então ainda não dá para retomá-la. Puxe para baixo para tentar de novo ou salve a sessão como está para manter as séries que você registrou.';
 
   @override
   String get connectedAppsCanRunNotes =>

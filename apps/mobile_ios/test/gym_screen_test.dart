@@ -2,7 +2,13 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:api_client/api_client.dart';
-import 'package:core_models/core_models.dart' show ExerciseRow, GymWorkoutRow;
+import 'package:core_models/core_models.dart'
+    show
+        ExerciseRow,
+        GymRoutineExerciseRow,
+        GymRoutineRow,
+        GymRoutineSetRow,
+        GymWorkoutRow;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_kit/ui_kit.dart' show EmptyState, PageHeading;
@@ -124,6 +130,75 @@ class _HangingApi extends ApiClient {
                 List<Map<String, dynamic>> sets
               })>>().future;
 }
+
+typedef _RoutineDetail = ({
+  GymRoutineRow routine,
+  List<({GymRoutineExerciseRow exercise, List<GymRoutineSetRow> sets})>
+      exercises,
+});
+
+/// [_SignedInOfflineApi] that answers for one routine by id: null when it is
+/// gone, a throw when [routineFails].
+class _RoutineApi extends _SignedInOfflineApi {
+  _RoutineApi({this.answer, this.routineFails = false, this.gate});
+
+  _RoutineDetail? answer;
+  bool routineFails;
+  Completer<void>? gate;
+  int asked = 0;
+
+  @override
+  Future<_RoutineDetail?> fetchGymRoutineDetail(String id) async {
+    asked++;
+    await gate?.future;
+    if (routineFails) throw Exception('offline');
+    return answer;
+  }
+}
+
+/// The routine [_seedDraft] seeds, as the server holds it.
+final _RoutineDetail _benchOnServer = (
+  routine: GymRoutineRow.fromJson(const {
+    'id': 'routine-1',
+    'author_id': 'user-1',
+    'title': 'Bench routine',
+    'periodisation': 'none',
+    'exercise_count': 1,
+    'last_modified_at': '2026-03-01T09:00:00.000Z',
+    'created_at': '2026-03-01T09:00:00.000Z',
+    'is_public_template': false,
+  }),
+  exercises: [
+    (
+      exercise: GymRoutineExerciseRow.fromJson(const {
+        'id': 'e-1',
+        'routine_id': 'routine-1',
+        'author_id': 'user-1',
+        'exercise_name': 'Bench',
+        'exercise_key': 'bench',
+        'position': 0,
+        'modality': 'weight_reps',
+        'progression': 'none',
+        'progression_params': <String, dynamic>{},
+        'created_at': '2026-03-01T09:00:00.000Z',
+      }),
+      sets: [
+        for (var i = 0; i < 2; i++)
+          GymRoutineSetRow.fromJson({
+            'id': 's-$i',
+            'routine_exercise_id': 'e-1',
+            'author_id': 'user-1',
+            'set_index': i,
+            'set_type': 'working',
+            'target_reps_min': 5,
+            'target_weight_kg': 80,
+            'rest_s': 0,
+            'created_at': '2026-03-01T09:00:00.000Z',
+          }),
+      ],
+    ),
+  ],
+);
 
 /// Online api whose fetches succeed but whose workout push is rejected —
 /// the RLS-denial / 500 / expired-token class of failure issue #666 U2 is
@@ -358,12 +433,13 @@ Future<({LocalGymStore store, LocalRoutineStore routines, Directory dir})>
   return (store: store, routines: routines, dir: dir);
 }
 
-Widget _gymScreen(LocalGymStore store, LocalRoutineStore routines) =>
+Widget _gymScreen(LocalGymStore store, LocalRoutineStore routines,
+        {ApiClient? api}) =>
     MaterialApp(
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       home: GymScreen(
-        api: _OfflineFakeApi(),
+        api: api ?? _OfflineFakeApi(),
         store: store,
         routineStore: routines,
       ),
@@ -1050,17 +1126,100 @@ void main() {
       }
     });
 
-    testWidgets('no card when the draft routine no longer exists',
-        (tester) async {
-      final s = await _seedDraft(tester, withRoutine: false);
-      addTearDown(() => s.dir.deleteSync(recursive: true));
+    group('an old session whose routine is not on this phone '
+        '(decisions § 3483)', () {
+      final gone =
+          find.textContaining('The routine for this session is no longer');
+      final unread =
+          find.textContaining("The routine for this session isn't on this");
+      final resume = find.widgetWithText(FilledButton, 'Resume');
 
-      await tester.pumpWidget(_gymScreen(s.store, s.routines));
-      await tester.pump();
+      Future<({LocalGymStore store, LocalRoutineStore routines, Directory dir})>
+          open(WidgetTester tester, ApiClient? api) async {
+        final s = await _seedDraft(tester, withRoutine: false);
+        addTearDown(() => s.dir.deleteSync(recursive: true));
+        await tester.pumpWidget(_gymScreen(s.store, s.routines, api: api));
+        await tester.pump();
+        await tester.pump();
+        return s;
+      }
 
-      // The draft row still lists as a plain workout; only the card hides.
-      expect(find.text('Workout in progress'), findsNothing);
-      expect(find.text('Bench routine'), findsOneWidget);
+      testWidgets('gone: the card says so, and Save as is keeps the sets',
+          (tester) async {
+        final s = await open(tester, _RoutineApi());
+        expect(gone, findsOneWidget);
+        expect(resume, findsNothing);
+        expect(find.widgetWithText(TextButton, 'Discard'), findsOneWidget);
+        await tester.tap(gone);
+        await tester.pump();
+        expect(find.text('Complete set'), findsNothing);
+
+        await tester.tap(find.widgetWithText(FilledButton, 'Save as is'));
+        await _pumpUntil(tester, () => !tester.any(gone),
+            describe: 'the card to clear after "Save as is"');
+        final w = s.store.workouts.single;
+        expect(w.sets.single['weight_kg'], 80.0);
+        expect((w.row['metadata'] as Map).containsKey('gym_session_draft'),
+            isFalse);
+      });
+
+      testWidgets('not synced here yet: it resumes on the server copy',
+          (tester) async {
+        await open(tester, _RoutineApi(answer: _benchOnServer));
+        expect(gone, findsNothing);
+        expect(resume, findsOneWidget);
+      });
+
+      testWidgets('nothing is said while the server is being asked',
+          (tester) async {
+        final gate = Completer<void>();
+        await open(tester, _RoutineApi(gate: gate));
+        expect(find.text('Workout in progress'), findsNothing);
+        gate.complete();
+        await tester.pump();
+        await tester.pump();
+        expect(gone, findsOneWidget);
+      });
+
+      testWidgets('a failed read is not "gone", and a pull asks again',
+          (tester) async {
+        final api = _RoutineApi(routineFails: true);
+        await open(tester, api);
+        expect(unread, findsOneWidget);
+        expect(gone, findsNothing);
+        expect(resume, findsNothing);
+        expect(find.widgetWithText(FilledButton, 'Save as is'), findsOneWidget);
+
+        api
+          ..routineFails = false
+          ..answer = _benchOnServer;
+        await tester
+            .widget<RefreshIndicator>(find.byType(RefreshIndicator).first)
+            .onRefresh();
+        await tester.pump();
+        await tester.pump();
+        expect(unread, findsNothing);
+        expect(resume, findsOneWidget);
+      });
+
+      testWidgets('signed out, nobody can be asked', (tester) async {
+        await open(tester, null);
+        expect(unread, findsOneWidget);
+        expect(gone, findsNothing);
+      });
+
+      testWidgets('a routine deleted here and not sent yet is gone',
+          (tester) async {
+        final s = await _seedDraft(tester);
+        addTearDown(() => s.dir.deleteSync(recursive: true));
+        await tester.runAsync(() => s.routines.deleteLocal('routine-1'));
+        await tester.pumpWidget(_gymScreen(s.store, s.routines,
+            api: _RoutineApi(answer: _benchOnServer)));
+        await tester.pump();
+        await tester.pump();
+        expect(gone, findsOneWidget);
+        expect(resume, findsNothing);
+      });
     });
 
     testWidgets(

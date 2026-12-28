@@ -17831,6 +17831,10 @@ class AppLocalizationsEs extends AppLocalizations {
   String get challengesCollectionAny => 'Cualquier parque';
 
   @override
+  String get challengesCollectionsUnread =>
+      'No se pudieron cargar las colecciones de parques. En un reto creado ahora cuenta cualquier parque.';
+
+  @override
   String challengesParksProgress(int n, int m) {
     String _temp0 = intl.Intl.pluralLogic(
       m,
@@ -29151,6 +29155,14 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get gymDraftRoutineChangedBody =>
       'Al reanudar, esas series quedarían en los ejercicios equivocados. Guárdalas tal cual y vuelve a empezar la rutina.';
+
+  @override
+  String get gymDraftRoutineGone =>
+      'La rutina de esta sesión ya no está disponible, así que no puedes reanudarla. Guarda la sesión tal cual para conservar las series que registraste, o descártala.';
+
+  @override
+  String get gymDraftRoutineUnread =>
+      'La rutina de esta sesión no está en este teléfono y no se pudo comprobar, así que todavía no puedes reanudarla. Desliza hacia abajo para volver a intentarlo, o guarda la sesión tal cual para conservar las series que registraste.';
 
   @override
   String get connectedAppsCanRunNotes =>
