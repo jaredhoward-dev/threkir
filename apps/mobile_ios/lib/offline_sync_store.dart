@@ -2055,13 +2055,13 @@ final class StoreEra {
 /// The account a store held rows for when something began: a form opened, a
 /// button was pressed.
 final class AccountMark {
-  const AccountMark._(this._store, this.era, this._owner);
+  const AccountMark._(this._store, this.era, this.owner);
 
   final OfflineSyncStore _store;
   final StoreEra era;
 
   /// Null when nobody was signed in, or nothing says who is.
-  final String? _owner;
+  final String? owner;
 
   /// Whether the store has not been emptied by a sign-out since. Stays false
   /// once the same account is back: the rows held then are gone.
@@ -2071,7 +2071,7 @@ final class AccountMark {
   /// it was begun under is signed in again. Never once another one is.
   bool get mayWrite {
     final now = OfflineSyncStore.currentUserIdProvider?.call();
-    if (_owner != null && now != null) return _owner == now;
+    if (owner != null && now != null) return owner == now;
     return stands;
   }
 }

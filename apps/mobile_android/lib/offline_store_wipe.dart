@@ -193,13 +193,17 @@ Future<void> finishSignOut({
 
 /// Forget where the maps last stood: on a shared phone that is usually the
 /// departing runner's home, and the next account's Explore would open on it.
-Future<void> wipeMapPositions() async {
+/// An account's erasure calls it whoever is signed in: losing where a map last
+/// stood costs them nothing. False when they could not be removed.
+Future<bool> wipeMapPositions() async {
   try {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(kLastBrowseFixKey);
     await prefs.remove(kExploreViewKey);
+    return true;
   } catch (e) {
-    debugPrint('Map position wipe on signedOut failed: $e');
+    debugPrint('Map position wipe failed: $e');
+    return false;
   }
 }
 
@@ -208,9 +212,9 @@ Future<void> wipeMapPositions() async {
 /// on its own, so one failing leaves the other. The parameters are test seams.
 ///
 /// The ids go first and nothing is awaited before them: the signed-out
-/// listener has just re-pushed the routes still visible to the watch, and
-/// that push records its ids when the watch side answers. A clear queued
-/// behind the plans could land after it and unlink the routes on the wrist.
+/// listener calls this and then re-pushes the routes still visible to the
+/// watch, whose ids must be recorded behind the clear. A push from before it
+/// records nothing (decisions § 3540).
 Future<void> wipeRouteLeftovers({
   Future<void> Function() watchSentRoutes = WatchSentRoutes.clear,
   Future<void> Function() roadbookPlans = forgetRoadbookPlans,

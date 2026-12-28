@@ -150,7 +150,7 @@ void main() {
       kExploreViewKey: '37.5,-77.5,14',
       'theme_mode': 'dark',
     });
-    await wipeMapPositions();
+    expect(await wipeMapPositions(), isTrue);
     expect((await SharedPreferences.getInstance()).getKeys(), {'theme_mode'});
   });
 
@@ -218,6 +218,12 @@ void main() {
     expect(branch, contains('wipeScreenOwnedOfflineStores()'));
     expect(branch, contains('wipeMapPositions()'));
     expect(branch, contains('wipeRouteLeftovers()'));
+    expect(
+      branch.indexOf('AppleWatchRouteBridge().attach(routeStore)'),
+      greaterThan(branch.indexOf('wipeRouteLeftovers()')),
+      reason: 'the wipe drops the ids of every push begun before it '
+          '(decisions § 3540)',
+    );
     expect(branch, contains('FullBackupJob.instance.clear()'));
     expect(
       code,

@@ -8,10 +8,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'account_erasure_markers.dart';
 import 'active_plan_cache.dart';
 import 'gym_compose_draft.dart';
-import 'last_browse_fix.dart';
 import 'local_route_store.dart';
 import 'local_run_store.dart';
-import 'map_view_memory.dart';
 import 'offline_store_wipe.dart';
 import 'offline_sync_store.dart';
 import 'offline_tile_pack.dart';
@@ -232,7 +230,7 @@ class AccountErasure {
         return true;
       });
     }
-    await step('map positions', _eraseMapPositions);
+    await step('map positions', wipeMapPositions);
     await step(
         'device-wide files',
         () => markers.sweepDeviceWide(markers.confirmedAt(userId)));
@@ -272,15 +270,6 @@ class AccountErasure {
       debugPrint('Account erasure: sign-out: ${safeErrorLabel(e)}');
     }
     return api.userId != userId;
-  }
-
-  /// Whoever is signed in: losing where a map last stood costs them nothing,
-  /// and it may still be the deleted account's home.
-  Future<bool> _eraseMapPositions() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove(kLastBrowseFixKey);
-    await prefs.remove(kExploreViewKey);
-    return true;
   }
 
   /// What is kept beside a route rather than in its store. Before the routes:

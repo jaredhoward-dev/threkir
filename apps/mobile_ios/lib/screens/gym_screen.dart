@@ -344,6 +344,7 @@ class _GymScreenState extends State<GymScreen>
       return;
     }
     try {
+      await widget.store.carryOutDiscards(api);
       await widget.store.refreshFromServer(
         () => api
             .fetchGymWorkoutsWithSets(limit: kGymFetchLimit)
@@ -596,6 +597,11 @@ class _GymScreenState extends State<GymScreen>
   }
 
   Future<void> _discardDraft(StoredGymWorkout draft) async {
+    final from = (
+      copy: draft.copy,
+      era: widget.store.era,
+      mark: widget.store.accountMark(),
+    );
     final l10n = AppLocalizations.of(context);
     final choice = await confirmDeleteItem(
       context,
@@ -609,7 +615,11 @@ class _GymScreenState extends State<GymScreen>
     );
     if (choice == null) return;
     try {
-      await widget.store.deleteLocal(draft.id, promise: choice.promise);
+      if (widget.store.byId(draft.id) != null) {
+        await widget.store.deleteLocal(draft.id, promise: choice.promise);
+      } else {
+        await widget.store.discardSession(draft.id, from: from);
+      }
       await _maybeSync();
     } catch (e) {
       debugPrint('gym_screen: draft discard failed: $e');

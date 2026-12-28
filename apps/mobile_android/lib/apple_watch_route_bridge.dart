@@ -182,6 +182,9 @@ class AppleWatchRouteBridge {
   /// lines. The course goes FIRST, so a refused course stops the arm before
   /// the route changes, and a refused route leaves a course that needs no
   /// route to be timed.
+  ///
+  /// Also throws when the account signs out before the watch side has taken the
+  /// course: the route then stays off the wrist, and neither is recorded.
   static Future<void> push({
     required String id,
     required String name,
@@ -195,9 +198,16 @@ class AppleWatchRouteBridge {
         message: 'Apple Watch push is iOS-only',
       );
     }
+    final clears = WatchSentRoutes.clears;
     await _channel.invokeMethod<void>('push_park_course', {
       'park_course': parkCourse ?? const <String, Object>{},
     });
+    if (clears != WatchSentRoutes.clears) {
+      throw PlatformException(
+        code: 'signed_out',
+        message: 'Signed out before the route was sent',
+      );
+    }
     await _recordArmedParkCourse(parkCourse);
     await _channel.invokeMethod<void>('push', {
       'route_id': id,
@@ -208,7 +218,7 @@ class AppleWatchRouteBridge {
     });
     // A course line is not a route of the runner's, so a run on it is not
     // linked to one.
-    if (parkCourse == null) await WatchSentRoutes.record([id]);
+    if (parkCourse == null) await WatchSentRoutes.record([id], since: clears);
   }
 
   // ---- The park course timed on the wrist (phone -> watch) ---------------
@@ -434,6 +444,7 @@ class AppleWatchRouteBridge {
     List<Map<String, Object>> savedRoutes,
   ) async {
     if (defaultTargetPlatform != TargetPlatform.iOS) return false;
+    final clears = WatchSentRoutes.clears;
     try {
       await _channel.invokeMethod<void>('push_saved', {
         'saved_routes': savedRoutes,
@@ -441,7 +452,7 @@ class AppleWatchRouteBridge {
       await WatchSentRoutes.record([
         for (final r in savedRoutes)
           if (r['route_id'] case final String id) id,
-      ]);
+      ], since: clears);
       return true;
     } on MissingPluginException catch (e) {
       debugPrint('Apple Watch saved-route push has no native side: $e');

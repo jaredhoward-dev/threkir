@@ -5,7 +5,9 @@ import 'dart:math';
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+import '../lib/gym_discards_owed.dart';
 import '../lib/gym_session_draft.dart' show saveGymDraftAsIs;
 import '../lib/local_gym_store.dart';
 import '../lib/offline_sync_store.dart' show OfflineSyncStore, SyncState;
@@ -13,6 +15,9 @@ import 'gym_account_fake.dart';
 
 /// One workout edited on the phone and on another device (decisions § 3420).
 class _Account extends ApiClient {
+  @override
+  String? userId = 'a';
+
   final rows = <String, Map<String, dynamic>>{};
   final sets = <String, List<Map<String, dynamic>>>{};
   final trash = <String>{};
@@ -275,6 +280,7 @@ void main() {
 
     setUp(() {
       signedIn = 'a';
+      SharedPreferences.setMockInitialValues({});
       OfflineSyncStore.currentUserIdProvider = () => signedIn;
     });
     tearDown(() => OfflineSyncStore.currentUserIdProvider = null);
@@ -610,6 +616,121 @@ void main() {
         expect(phone.byId('n')!.notice, isNull);
       });
     }
+
+    /// Session `w`, open here and discarded with [who] signed in, or nobody.
+    Future<void> discardedUnder(String? who) async {
+      account.put('w', [_s('Squat', 5, 100)], row: {'metadata': _open});
+      await refresh();
+      openIt();
+      signedIn = null;
+      await phone.clear();
+      signedIn = who;
+      await phone.discardSession('w', from: from);
+    }
+
+    Future<bool> remembered() async =>
+        (await GymDiscardsOwed.load('a')).containsKey('w');
+
+    for (final who in [null, 'b']) {
+      test('a session discarded with ${who ?? 'nobody'} signed in goes when '
+          'its account is back (decisions § 3540)', () async {
+        await discardedUnder(who);
+        expect(phone.rowsById, isEmpty);
+        expect(await phone.carryOutDiscards(account), isFalse);
+        expect(await remembered(), isTrue);
+
+        signedIn = 'a';
+        expect(await phone.carryOutDiscards(account), isTrue);
+        await refresh();
+        expect(phone.workouts, isEmpty, reason: 'it is not offered again');
+        await phone.syncWithServer(account);
+        expect(account.deleted, ['w']);
+        expect(phone.rowsById, isEmpty);
+        expect(await remembered(), isFalse);
+      });
+    }
+
+    test('signing in sends it', () async {
+      await discardedUnder(null);
+      signedIn = 'a';
+      phone.onSignIn(account);
+      final deadline = DateTime.now().add(const Duration(seconds: 5));
+      while ((account.deleted.isEmpty ||
+              phone.hasPending ||
+              await remembered()) &&
+          DateTime.now().isBefore(deadline)) {
+        await pumpEventQueue();
+      }
+      expect(account.deleted, ['w']);
+      expect(await remembered(), isFalse);
+      await phone.debugWritesSettled();
+    });
+
+    for (final (what, metadata) in [
+      ('finished', _done),
+      ('carried on', _open),
+    ]) {
+      test('one $what on another device since the discard stays', () async {
+        await discardedUnder(null);
+        account.put('w', [_s('Squat', 5, 100), _s('Row', 8, 50)],
+            row: {'metadata': metadata});
+        signedIn = 'a';
+        expect(await phone.carryOutDiscards(account), isFalse);
+        expect(await remembered(), isFalse);
+        await refresh();
+        await phone.syncWithServer(account);
+        expect(account.deleted, isEmpty);
+        settledOn(['Squat 5x100.0', 'Row 8x50.0']);
+      });
+    }
+
+    test('one carried on here before the discard was sent stays', () async {
+      await discardedUnder(null);
+      signedIn = 'a';
+      await refresh();
+      await phone.updateLocal('w',
+          sets: [_in('Squat', 5, 100), _in('Row', 8, 50)]);
+      expect(await phone.carryOutDiscards(account), isFalse);
+      expect(await remembered(), isFalse);
+      await phone.syncWithServer(account);
+      expect(account.deleted, isEmpty);
+      settledOn(['Squat 5x100.0', 'Row 8x50.0']);
+    });
+
+    test('a discard waits for a connection', () async {
+      await discardedUnder(null);
+      signedIn = 'a';
+      account.offline = true;
+      expect(await phone.carryOutDiscards(account), isFalse);
+      expect(await remembered(), isTrue);
+      account.offline = false;
+      expect(await phone.carryOutDiscards(account), isTrue);
+
+      account.offline = true;
+      await phone.syncWithServer(account);
+      expect(await remembered(), isTrue);
+      account.offline = false;
+      await phone.syncWithServer(account);
+      expect(account.deleted, ['w']);
+      expect(await remembered(), isFalse);
+    });
+
+    test('a finished workout, or a session never sent, leaves no word',
+        () async {
+      await phone.createLocal(
+          mark: phone.accountMark(),
+          id: 'n',
+          startedAt: DateTime.utc(2026, 6, 2),
+          metadata: _open,
+          sets: [_in('Dip', 6, 0)]);
+      final finished = startOf('w');
+      final unsent = startOf('n');
+      signedIn = null;
+      await phone.clear();
+      await phone.discardSession('w', from: finished);
+      await phone.discardSession('n', from: unsent);
+      expect(await GymDiscardsOwed.load('a'), isEmpty);
+    });
 
     test('a discard asks nothing for a session never sent, or for another '
         'account', () async {
