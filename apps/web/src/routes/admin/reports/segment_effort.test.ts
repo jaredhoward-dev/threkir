@@ -4,6 +4,7 @@ import {
 	EFFORT_REASON_MAX,
 	EFFORT_STATE_LABELS,
 	effortActions,
+	effortDecider,
 	effortNoDecisionNote,
 	effortReasonValid,
 	trimEffortReason,
@@ -104,4 +105,14 @@ test('the panel acts on what the parser answers: a state it cannot name gets no 
 		effortActions(parseSegmentEffortState('ok')).map((a) => a.state),
 		['excluded', 'under_review'],
 	);
+});
+
+test('effortDecider: a deleted account is not the system, and shows no id', () => {
+	const t = (key: string) => key;
+	const nil = '00000000-0000-0000-0000-000000000000';
+	const id = '5a000000-0000-4000-8000-0000000000a1';
+	assert.equal(effortDecider({ decided_by: null, decided_by_name: null }, t), 'admin.reports.effort.bySystem');
+	assert.equal(effortDecider({ decided_by: nil, decided_by_name: null }, t), 'messages.deletedAccount');
+	assert.equal(effortDecider({ decided_by: id, decided_by_name: 'Ada Admin' }, t), 'Ada Admin');
+	assert.equal(effortDecider({ decided_by: id, decided_by_name: null }, t), id);
 });

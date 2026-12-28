@@ -1274,7 +1274,9 @@ change that.
   Who decided and when is kept off that table, in
   `private.segment_effort_state_log`, written by a trigger on every state
   change and readable by no client role, so the runner never sees the
-  decider. Every board reader calls
+  decider. Once the decider deletes their account the log holds the nil uuid in
+  place of their id, which the admin history shows as a deleted account; null is
+  the system (decisions § 3538). Every board reader calls
   `private.effort_counts_on_boards(run_id, state)`, which is the run-level
   rule above and `state = 'ok'`; the shared-constants guard requires that call,
   `head_to_head`'s catalogue branch asks the same call for an on-foot type (decisions § 2637; its explicit `cycle` mode compares `ok` efforts), the recap's park lines (web

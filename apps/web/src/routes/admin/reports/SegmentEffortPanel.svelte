@@ -28,6 +28,7 @@
 		EFFORT_REASON_MAX,
 		EFFORT_STATE_LABELS,
 		effortActions,
+		effortDecider,
 		effortNoDecisionNote,
 		effortReasonValid,
 		trimEffortReason,
@@ -216,7 +217,7 @@
 					<li>
 						<strong>{t(EFFORT_STATE_LABELS[h.new_state])}</strong>
 						<span class="muted">
-							· {h.decided_by_name ?? (h.decided_by ? h.decided_by : t('admin.reports.effort.bySystem'))}
+							· {effortDecider(h, t)}
 							· {formatRelativeTime(h.decided_at)}
 						</span>
 						{#if h.reason}<p class="notes">{h.reason}</p>{/if}

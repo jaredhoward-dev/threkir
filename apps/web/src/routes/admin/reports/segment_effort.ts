@@ -71,6 +71,19 @@ export function effortReasonValid(reason: string): boolean {
 	return chars >= 1 && chars <= EFFORT_REASON_MAX;
 }
 
+/** `decided_by` once the decider's account is deleted; null is the system (decisions § 3538). */
+const DELETED_DECIDER = '00000000-0000-0000-0000-000000000000';
+
+/** Who made one decision in the history. */
+export function effortDecider(
+	entry: { decided_by: string | null; decided_by_name: string | null },
+	t: (key: MessageKey) => string,
+): string {
+	if (entry.decided_by === null) return t('admin.reports.effort.bySystem');
+	if (entry.decided_by === DELETED_DECIDER) return t('messages.deletedAccount');
+	return entry.decided_by_name ?? entry.decided_by;
+}
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** The effort id from the lookup field or `?effort=`, or null. */
