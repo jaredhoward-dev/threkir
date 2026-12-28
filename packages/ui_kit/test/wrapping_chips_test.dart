@@ -116,6 +116,20 @@ Map<String, _Pair> _pairs() => {
               onPressed: () {},
             ),
       ),
+      'plain': (
+        (label) => Chip(label: Text(label)),
+        (context, label) => wrappingChip(context, label: label),
+      ),
+      'plain with a glyph': (
+        (label) => Chip(avatar: _glyph, label: Text(label)),
+        (context, label) =>
+            wrappingChip(context, leading: _glyph, label: label),
+      ),
+      'plain with a remove button': (
+        (label) => Chip(label: Text(label), onDeleted: () {}),
+        (context, label) =>
+            wrappingChip(context, label: label, onDeleted: () {}),
+      ),
       'input': (
         (label) => InputChip(
               label: Text(label),
@@ -229,6 +243,123 @@ void main() {
         });
       }
     }
+  });
+
+  group('the remove button takes 48 dp', () {
+    final kinds = <String,
+        Widget Function(BuildContext, String, VoidCallback, VoidCallback)>{
+      'input': (context, label, remove, open) => wrappingInputChip(
+            context,
+            label: label,
+            onPressed: open,
+            onDeleted: remove,
+            deleteTooltip: 'Remove',
+          ),
+      'plain': (context, label, remove, _) =>
+          wrappingChip(context, label: label, onDeleted: remove),
+    };
+    for (final MapEntry(key: kind, value: build) in kinds.entries) {
+      for (final scale in [1.0, 1.3, 1.6, 2.0, 3.0]) {
+        for (final label in ['Weekly', _long]) {
+          testWidgets('$kind, "$label" at ${scale}x', (tester) async {
+            var removed = 0;
+            await _pump(
+              tester,
+              (context) => build(context, label, () => removed++, () {}),
+              scale: scale,
+            );
+            final chip = tester.getRect(_chip);
+            for (final y in [chip.top + 1, chip.center.dy, chip.bottom - 1]) {
+              removed = 0;
+              await tester.tapAt(Offset(chip.right - 47.5, y));
+              await tester.pump();
+              await tester.tapAt(Offset(chip.right - 0.5, y));
+              await tester.pump();
+              expect(removed, 2, reason: 'at $y');
+            }
+          });
+        }
+      }
+    }
+
+    testWidgets('and no more than that at ordinary text', (tester) async {
+      final calls = <String>[];
+      await _pump(
+          tester,
+          (context) => kinds['input']!(context, 'Weekly',
+              () => calls.add('remove'), () => calls.add('open')));
+      final chip = tester.getRect(_chip);
+      await tester.tapAt(chip.centerRight - const Offset(49, 0));
+      await tester.pump();
+      expect(calls, ['open']);
+    });
+
+    testWidgets('and leaves the words of a short chip in reach',
+        (tester) async {
+      final calls = <String>[];
+      await _pump(
+          tester,
+          (context) => kinds['input']!(context, 'K',
+              () => calls.add('remove'), () => calls.add('open')));
+      final chip = tester.getRect(_chip);
+      expect(chip.width, lessThan(80));
+      await tester.tapAt(chip.centerLeft + const Offset(24, 0));
+      await tester.pump();
+      await tester.tapAt(chip.centerRight - const Offset(34, 0));
+      await tester.pump();
+      expect(calls, ['open', 'remove']);
+    });
+
+    testWidgets('right to left, at the other end', (tester) async {
+      Widget rtl(Widget Function(BuildContext) chip) => Directionality(
+          textDirection: TextDirection.rtl, child: Builder(builder: chip));
+      await _pump(
+          tester,
+          (_) => rtl((_) => InputChip(
+              label: const Text('Weekly'),
+              selected: true,
+              showCheckmark: false,
+              onDeleted: () {})));
+      double fromLeft(Finder f) =>
+          tester.getCenter(f).dx - tester.getRect(_chip).left;
+      final (x, words) =
+          (fromLeft(find.byIcon(Icons.clear)), fromLeft(find.text('Weekly')));
+
+      var removed = 0;
+      await _pump(
+          tester,
+          (_) => rtl((context) =>
+              kinds['input']!(context, 'Weekly', () => removed++, () {})));
+      expect(fromLeft(find.byIcon(Icons.clear)), closeTo(x, 0.5));
+      expect(fromLeft(find.text('Weekly')), closeTo(words, 0.5));
+      await tester.tapAt(
+          tester.getRect(_chip).centerLeft + const Offset(47.5, 0));
+      await tester.pump();
+      expect(removed, 1);
+    });
+  });
+
+  testWidgets('a plain chip keeps its density and label style',
+      (tester) async {
+    const small = TextStyle(fontSize: 12, height: 1.33);
+    await _pump(
+        tester,
+        (_) => const Chip(
+            label: Text('Weekly'),
+            labelStyle: small,
+            visualDensity: VisualDensity.compact));
+    final size = _drawn(tester);
+    final words = tester.getRect(find.text('Weekly'));
+    await _pump(
+        tester,
+        (context) => wrappingChip(context,
+            label: 'Weekly',
+            labelStyle: small,
+            visualDensity: VisualDensity.compact));
+    expect(_drawn(tester).width, closeTo(size.width, 0.5));
+    expect(_drawn(tester).height, closeTo(size.height, 0.5));
+    expect(tester.getRect(find.text('Weekly')).center.dy,
+        closeTo(words.center.dy, 0.5));
   });
 
   testWidgets('a filter chip shows a check when on, or keeps its own glyph',

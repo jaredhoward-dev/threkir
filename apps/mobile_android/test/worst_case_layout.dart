@@ -168,6 +168,32 @@ bool _shown(RenderObject render, RenderObject? stop) {
   return true;
 }
 
+/// Fails when a chip built so far cuts or fades its label.
+void expectChipLabelsWhole(WidgetTester tester) {
+  final texts = find.descendant(
+      of: find.byType(RawChip, skipOffstage: false),
+      matching: find.byType(Text, skipOffstage: false),
+      skipOffstage: false);
+  final labels = find.descendant(
+      of: texts,
+      matching: find.byType(RichText, skipOffstage: false),
+      skipOffstage: false);
+  expect(labels, findsWidgets);
+  for (final element in labels.evaluate()) {
+    final label = element.renderObject! as RenderParagraph;
+    final said = label.text.toPlainText();
+    final whole = TextPainter(
+      text: label.text,
+      textDirection: label.textDirection,
+      textScaler: label.textScaler,
+    )..layout(maxWidth: label.size.width);
+    expect(label.didExceedMaxLines, isFalse, reason: said);
+    expect(label.size.height, greaterThanOrEqualTo(whole.height - 0.5),
+        reason: said);
+    whole.dispose();
+  }
+}
+
 /// One test per shipped locale at the worst case. [body] pumps the screen
 /// (through [worstCaseApp]) and may walk it; any overflow left at the end
 /// fails the run, and [body] can call [expectNoOverflow] between steps.

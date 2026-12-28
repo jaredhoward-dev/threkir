@@ -1,6 +1,6 @@
 import 'package:api_client/api_client.dart';
 import 'package:flutter/material.dart';
-import 'package:ui_kit/ui_kit.dart' show PageHeader, PushedPage;
+import 'package:ui_kit/ui_kit.dart' show PageHeader, PushedPage, wrappingChip;
 
 import '../catalogue_browse.dart' show compareFoldedNames;
 import '../gym_prs.dart';
@@ -374,32 +374,24 @@ class _ExerciseCataloguePickerScreenState
                         final e = filtered[i];
                         return ListTile(
                           title: Text(e.name),
-                          subtitle: Text(categoryLabel(l10n, e.category)),
-                          // Capped so the badge and the how-to button
-                          // together leave the name some of a 320 dp row at
-                          // 2x text; ListTile asserts on a trailing as wide
-                          // as the tile.
-                          trailing: ConstrainedBox(
-                            constraints: BoxConstraints(
-                                maxWidth:
-                                    MediaQuery.sizeOf(context).width * 0.7),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                if (e.authorId != null)
-                                  Flexible(
-                                    child: Chip(
-                                      label: Text(
-                                        l10n.gymCatalogueCustomBadge,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
+                          // The badge is not in the trailing slot: that is
+                          // 56 dp high at most, one line of it at 2x text.
+                          subtitle: e.authorId == null
+                              ? Text(categoryLabel(l10n, e.category))
+                              : Wrap(
+                                  spacing: 8,
+                                  crossAxisAlignment:
+                                      WrapCrossAlignment.center,
+                                  children: [
+                                    Text(categoryLabel(l10n, e.category)),
+                                    wrappingChip(
+                                      context,
+                                      label: l10n.gymCatalogueCustomBadge,
                                       visualDensity: VisualDensity.compact,
                                     ),
-                                  ),
-                                ExerciseHowToEntry(name: e.name),
-                              ],
-                            ),
-                          ),
+                                  ],
+                                ),
+                          trailing: ExerciseHowToEntry(name: e.name),
                           onTap: () => Navigator.of(context).pop(e),
                         );
                       },

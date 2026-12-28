@@ -20,7 +20,8 @@ import 'package:ui_kit/ui_kit.dart'
         StatGrid,
         StatTile,
         StatusPill,
-        motionScrollTo;
+        motionScrollTo,
+        wrappingChip;
 
 import '../ai_disclosure.dart';
 import '../apple_watch_route_bridge.dart';
@@ -2976,10 +2977,11 @@ class _RouteTagsRowState extends State<_RouteTagsRow> {
           // The delete "x" is the only way to remove a tag, so the chip keeps
           // a padded 48 dp target (#1374 A11Y-15).
           for (final t in _tags)
-            Chip(
-              label: Text(t, style: theme.textTheme.labelMedium),
+            wrappingChip(
+              context,
+              label: t,
+              labelStyle: theme.textTheme.labelMedium,
               onDeleted: widget.isOwner && !_saving ? () => _remove(t) : null,
-              materialTapTargetSize: MaterialTapTargetSize.padded,
             ),
           if (widget.isOwner)
             SizedBox(

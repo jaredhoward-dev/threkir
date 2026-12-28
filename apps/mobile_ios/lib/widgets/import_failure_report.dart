@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:ui_kit/ui_kit.dart' show ListCard;
+import 'package:ui_kit/ui_kit.dart' show ListCard, wrappingChip;
 import 'package:path_provider/path_provider.dart';
 
 import '../import_failures.dart';
@@ -104,9 +104,10 @@ class ImportFailureReport extends StatelessWidget {
             runSpacing: 8,
             children: [
               for (final g in groups)
-                Chip(
+                wrappingChip(
+                  context,
                   visualDensity: VisualDensity.compact,
-                  label: Text('${reasonLabel(l10n, g.reason)} ${g.count}'),
+                  label: '${reasonLabel(l10n, g.reason)} ${g.count}',
                 ),
             ],
           ),

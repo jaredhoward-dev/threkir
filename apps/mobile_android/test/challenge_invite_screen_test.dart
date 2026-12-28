@@ -150,6 +150,7 @@ void main() {
     ));
     await tester.pump();
     await tester.pump();
+    expectChipLabelsWhole(tester);
     await walkScrollable(tester, primaryScrollable(), 'Challenge invite');
   });
 }

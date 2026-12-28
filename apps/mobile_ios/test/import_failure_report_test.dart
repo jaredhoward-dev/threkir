@@ -40,6 +40,7 @@ void main() {
       ),
     ));
     await tester.pump();
+    expectChipLabelsWhole(tester);
   });
 
   testWidgets('names the count and one chip per reason', (tester) async {

@@ -255,5 +255,6 @@ void main() {
       0,
     );
     expect(_countChipWraps('Wrap(children: [Chip(label: x)])'), 0);
+    expect(_countChipWraps('Wrap(children: [wrappingChip(c, label: x)])'), 0);
   });
 }
