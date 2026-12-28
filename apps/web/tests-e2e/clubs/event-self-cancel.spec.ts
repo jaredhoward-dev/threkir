@@ -276,6 +276,22 @@ test.describe('paid registration self-cancel (slice P2)', () => {
 		await expect(page.getByTestId('cancel-registration-dialog')).toContainText(/refunded \$22/i);
 	});
 
+	test('a partly refunded buyer is told the rest comes back', async ({ page }) => {
+		const { id, title } = await seatedClass('partrefund');
+		const { error } = await getAdminClient()
+			.from('event_orders')
+			.update({ status: 'partially_refunded' })
+			.eq('event_id', id);
+		expect(error).toBeNull();
+
+		await page.goto(`/clubs/${RICHMOND_SLUG}/events/${id}`);
+		await expect(page.getByRole('heading', { name: title })).toBeVisible({ timeout: 10_000 });
+		await page.getByTestId('cancel-registration').click();
+		const dialog = page.getByTestId('cancel-registration-dialog');
+		await expect(dialog).toContainText(/refunded the rest of what you paid/i);
+		await expect(dialog).not.toContainText(/past the refund window/i);
+	});
+
 	test('an order with no known policy sends the buyer to the host and claims no refund rule', async ({ page }) => {
 		const { id, title } = await seatedClass('policyunknown');
 		const { error } = await getAdminClient()

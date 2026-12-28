@@ -7269,6 +7269,7 @@ export const messages = {
 	"clubEvent.cancelRegistration": "Cancelar inscrição",
 	"clubEvent.cancelRegistrationTitle": "Cancelar a sua inscrição?",
 	"clubEvent.cancelRegistrationRefundable": "Será reembolsado em {price} no seu método de pagamento original. O seu lugar fica disponível para alguém na lista de espera. Isto não pode ser desfeito.",
+	"clubEvent.cancelRegistrationRestRefundable": "O restante do que pagou será reembolsado no seu método de pagamento original. O seu lugar fica disponível para alguém na lista de espera. Isto não pode ser desfeito.",
 	"clubEvent.cancelRegistrationNoRefund": "Esta inscrição está fora do prazo de reembolso, pelo que cancelar não reembolsará os {price}. Manterá o seu lugar. Para cancelar sem reembolso, fale com o organizador.",
 	"clubEvent.cancelRegistrationPending": "Cancelar esta inscrição pendente? O seu lugar reservado é libertado e não é cobrado nenhum pagamento.",
 	"clubEvent.cancelRegistrationConfirm": "Cancelar inscrição",

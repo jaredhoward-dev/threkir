@@ -10,6 +10,8 @@ export const CHANGE_SETTLE_MS = 250;
 /// A list of names may lag by this much.
 export const PEOPLE_READ_GAP_MS = 5_000;
 export const RACE_READ_GAP_MS = 1_000;
+/// A page with a read that keeps failing sends every change here.
+export const PAGE_READ_GAP_MS = 1_000;
 /// A request that never settles must not hold up every later change.
 export const CHANGE_READ_LIMIT_MS = 15_000;
 

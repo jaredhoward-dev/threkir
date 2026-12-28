@@ -879,6 +879,9 @@ and install from there.
   The same goes for the duration (`duration_s`, migration `20280708100000`,
   decisions § 3469): without it a short lap can still be left out as a copy of
   a deleted one.
+- **The refund policy kept on an order needs `backend@*` before `web@*`**
+  (migration `20280721100000`, decisions § 3504). On an older database the new
+  web finds no policy on an order and tells every paid buyer to contact the host.
 - **The live race board needs `backend@*` before `web@*`** (migration
   `20280718100000`, decisions § 3489). The new web sends `p_limit` to
   `latest_race_pings`; on an older database the board shows a failed read. An

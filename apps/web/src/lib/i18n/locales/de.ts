@@ -7270,6 +7270,7 @@ export const messages = {
 	"clubEvent.cancelRegistration": "Anmeldung stornieren",
 	"clubEvent.cancelRegistrationTitle": "Anmeldung stornieren?",
 	"clubEvent.cancelRegistrationRefundable": "Dir werden {price} auf dein ursprüngliches Zahlungsmittel erstattet. Dein Platz wird für jemanden auf der Warteliste frei. Dies kann nicht rückgängig gemacht werden.",
+	"clubEvent.cancelRegistrationRestRefundable": "Dir wird der Rest deiner Zahlung auf dein ursprüngliches Zahlungsmittel erstattet. Dein Platz wird für jemanden auf der Warteliste frei. Dies kann nicht rückgängig gemacht werden.",
 	"clubEvent.cancelRegistrationNoRefund": "Diese Anmeldung liegt außerhalb der Erstattungsfrist, daher wird beim Stornieren {price} nicht erstattet. Dein Platz bleibt erhalten. Wende dich an den Veranstalter, um ohne Erstattung zu stornieren.",
 	"clubEvent.cancelRegistrationPending": "Diese ausstehende Anmeldung stornieren? Dein reservierter Platz wird freigegeben und es wird keine Zahlung eingezogen.",
 	"clubEvent.cancelRegistrationConfirm": "Anmeldung stornieren",

@@ -7270,6 +7270,7 @@ export const messages = {
 	"clubEvent.cancelRegistration": "Annuler l'inscription",
 	"clubEvent.cancelRegistrationTitle": "Annuler votre inscription ?",
 	"clubEvent.cancelRegistrationRefundable": "Vous serez remboursé de {price} sur votre moyen de paiement d'origine. Votre place sera libérée pour quelqu'un sur la liste d'attente. Ceci est irréversible.",
+	"clubEvent.cancelRegistrationRestRefundable": "Le reste de votre paiement vous sera remboursé sur votre moyen de paiement d'origine. Votre place sera libérée pour quelqu'un sur la liste d'attente. Ceci est irréversible.",
 	"clubEvent.cancelRegistrationNoRefund": "Cette inscription a dépassé le délai de remboursement ; l'annulation ne vous remboursera donc pas les {price}. Vous conservez votre place. Pour annuler sans remboursement, contactez l'organisateur.",
 	"clubEvent.cancelRegistrationPending": "Annuler cette inscription en attente ? Votre place réservée est libérée et aucun paiement n'est prélevé.",
 	"clubEvent.cancelRegistrationConfirm": "Annuler l'inscription",

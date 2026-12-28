@@ -24,7 +24,7 @@
 		raceRowPace,
 		startRacePoll
 	} from '#lib/runs/race_poll.ts';
-	import { ChangeReads, PEOPLE_READ_GAP_MS, RACE_READ_GAP_MS, ReadOrder } from '#lib/runs/change_reads.ts';
+	import { ChangeReads, PAGE_READ_GAP_MS, PEOPLE_READ_GAP_MS, RACE_READ_GAP_MS, ReadOrder } from '#lib/runs/change_reads.ts';
 	import { isOwnPlace, postMayBeOnPage } from '#lib/social/event_page_change.ts';
 	import { currentSession } from '#lib/core/session.ts';
 	import { formatDuration as baseDuration, activeFormatLocale } from '#lib/format/time.ts';
@@ -821,7 +821,7 @@
 	// The terms the page speaks of: a buyer's own once they have paid.
 	let shownRefundPolicy = $derived(
 		myOrder != null && holdsPlace(myOrder)
-			? myOrder.refund_policy
+			? (myOrder.refund_policy ?? null)
 			: (pricing?.refund_policy ?? null)
 	);
 
@@ -1110,12 +1110,13 @@
 			rsvpSummary = summary.value;
 			summaryFor = instance;
 		}
-		if (price) {
+		if (price && lands('money')) {
 			if (returned) returnedPayment = returned.value;
 			else if (pricingFor !== instance) returnedPayment = null;
+			// An order that did not read leaves the one this date had.
+			if (order || myUserId === null || pricingFor !== instance) myOrder = order?.value ?? null;
 			pricing = price.value;
 			pricingFor = instance;
-			myOrder = order?.value ?? null;
 			placeUnknown = place === 'failed';
 			myPlace = place === 'failed' ? null : place;
 		}
@@ -2111,7 +2112,11 @@
 	}
 
 	/// The reads behind realtime, each of what changed only (decisions § 3505).
-	const pageReads = new ChangeReads({ read: reloadInstance, onFail: tellUnread });
+	const pageReads = new ChangeReads({
+		read: reloadInstance,
+		onFail: tellUnread,
+		gapMs: PAGE_READ_GAP_MS
+	});
 	const peopleReads = new ChangeReads({
 		read: readChangedPeople,
 		onFail: tellUnread,
@@ -4510,8 +4515,10 @@
 		? m('clubEvent.cancelRegistrationPending')
 		: cancelWould === 'unknown'
 			? m('clubEvent.cancelPolicyUnknown')
-			: cancelWould === 'refund' && myOrder?.status === 'paid'
-				? m('clubEvent.cancelRegistrationRefundable', { price: paidFormatted })
+			: cancelWould === 'refund'
+				? myOrder?.status === 'paid'
+					? m('clubEvent.cancelRegistrationRefundable', { price: paidFormatted })
+					: m('clubEvent.cancelRegistrationRestRefundable')
 				: m('clubEvent.cancelRegistrationNoRefund', { price: paidFormatted })}
 	confirmLabel={m('clubEvent.cancelRegistrationConfirm')}
 	cancelLabel={m('clubEvent.keepRegistration')}

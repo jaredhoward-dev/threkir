@@ -7265,6 +7265,7 @@ export const messages = {
 	"clubEvent.cancelRegistration": "登録をキャンセル",
 	"clubEvent.cancelRegistrationTitle": "登録をキャンセルしますか？",
 	"clubEvent.cancelRegistrationRefundable": "{price} が元の支払い方法に返金されます。あなたの枠はキャンセル待ちの人に開放されます。この操作は取り消せません。",
+	"clubEvent.cancelRegistrationRestRefundable": "お支払い額の残りが元の支払い方法に返金されます。あなたの枠はキャンセル待ちの人に開放されます。この操作は取り消せません。",
 	"clubEvent.cancelRegistrationNoRefund": "この登録は返金期限を過ぎているため、キャンセルしても {price} は返金されません。枠は保持されます。返金なしでキャンセルするには主催者に連絡してください。",
 	"clubEvent.cancelRegistrationPending": "この保留中の登録をキャンセルしますか？確保された枠は解放され、支払いは発生しません。",
 	"clubEvent.cancelRegistrationConfirm": "登録をキャンセル",

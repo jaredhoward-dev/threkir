@@ -7289,6 +7289,7 @@ export const en = {
 	"clubEvent.cancelRegistration": "Cancel registration",
 	"clubEvent.cancelRegistrationTitle": "Cancel your registration?",
 	"clubEvent.cancelRegistrationRefundable": "You'll be refunded {price} to your original payment method. Your spot opens up for someone on the waitlist. This can't be undone.",
+	"clubEvent.cancelRegistrationRestRefundable": "You'll be refunded the rest of what you paid to your original payment method. Your spot opens up for someone on the waitlist. This can't be undone.",
 	"clubEvent.cancelRegistrationNoRefund": "This registration is past the refund window, so cancelling won't refund your {price}. You'll keep your spot. To cancel without a refund, contact the host.",
 	"clubEvent.cancelRegistrationPending": "Cancel this pending registration? Your held spot is released and no payment is taken.",
 	"clubEvent.cancelRegistrationConfirm": "Cancel registration",
