@@ -424,6 +424,12 @@ The device-led leg — token registration + foreground/background display:
     tapped notification opens nothing, because both would be the last
     account's. A sign-out the app was closed in is noted at the next start
     (`finishSignOut`).
+  - The background task and the app share the note, not a lock, so the task can
+    delete the token the app has just registered for the next account. It tells
+    the app when a deletion has ended (`PushTokenDebt.settleInBackground`, a
+    named port in the same process) and the app registers the platform's token
+    again. A registration that failed is also made on the next reconnect
+    (decisions § 3540).
   - Foreground display + tap-to-deep-link (`onMessage` / `onMessageOpenedApp` →
     route to the notification's target, reusing the existing in-app
     notification-target routing; `/feed` deep links already exist per

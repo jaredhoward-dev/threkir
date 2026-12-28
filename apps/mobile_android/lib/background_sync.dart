@@ -38,7 +38,8 @@ void callbackDispatcher() {
       // Before the session is looked at: it is owed by one that has ended.
       if (await PushTokenDebt.owed()) {
         await initFirebaseForPush();
-        await PushTokenDebt.settle(FirebasePushMessaging().deleteToken);
+        await PushTokenDebt.settleInBackground(
+            FirebasePushMessaging().deleteToken);
       }
       await dotenv.load(fileName: '.env.development');
 
