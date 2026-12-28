@@ -656,9 +656,12 @@ export const LOCALES_DIR = join(WEB_DIR, 'src', 'lib', 'i18n', 'locales');
 // club lists, the gear page and race control, live results polling, and the
 // lap check on restore: about 720 net lines in 47 files, five of them new. No
 // dependency change and the largest chunk still reads 301 KB. A Linux build reads
-// 3039 KB across 761 files. CI has not built it yet: 3039 + the usual 6 KB of
-// cover.
-export const MAX_CODE_KB = 3045;
+// 3039 KB across 761 files. Thirty more lanes after that (the sign-in that
+// cannot be refreshed, refund terms sent with Register, the live board's
+// changes-only read, import and Strava repairs, gym save marks) bring it to 3079,
+// again with no dependency change and the same 301 KB largest chunk. CI has not
+// built it yet: 3079 + the usual 6 KB of cover.
+export const MAX_CODE_KB = 3085;
 // MAX_CORE_CATALOGUE_KB is 19 since five PRs were folded into #1720: CI read
 // the ja core at 18 KB (17,451 bytes gzipped; main reads 17,219, which rounds
 // to the old ceiling of 17 with no cover left). Fourteen keys joined core, each
