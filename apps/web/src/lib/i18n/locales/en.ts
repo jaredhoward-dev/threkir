@@ -4440,6 +4440,7 @@ export const en = {
 	"segmentEfforts.checking": "Checking segments…",
 	"segmentEfforts.checkSlow": "This is taking a while. Open this run again later to see its segment times.",
 	"segmentEfforts.none": "No segment efforts on this run.",
+	"segmentEfforts.untimed": "This run hasn't been timed on this route's segments.",
 	"segmentEfforts.linkHint": "Segments are matched per route — link this run to a saved route to compete on its leaderboards.",
 	"segmentEfforts.catalogueHeading": "Famous segments",
 	"segmentEfforts.rankUnknown": "Rank unavailable",

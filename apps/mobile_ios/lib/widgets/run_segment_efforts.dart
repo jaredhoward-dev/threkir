@@ -38,8 +38,14 @@ class RunSegmentEfforts extends StatefulWidget {
   /// Bumped by run detail when the runner linked the run to a route.
   final int routeLinks;
 
-  /// How often the server is asked again whether it has timed a run that was
-  /// just linked.
+  /// Whether the run has a track, on the device or stored. Without one it is
+  /// never timed.
+  final bool hasTrack;
+
+  /// When the server could first have timed the run.
+  final DateTime? dueFrom;
+
+  /// How often the server is asked again whether it has timed the run.
   final Duration recheckInterval;
 
   const RunSegmentEfforts({
@@ -49,6 +55,8 @@ class RunSegmentEfforts extends StatefulWidget {
     required this.routeId,
     this.refresh = 0,
     this.routeLinks = 0,
+    this.hasTrack = true,
+    this.dueFrom,
     this.recheckInterval = kCourseTimeRecheckInterval,
   });
 
@@ -58,6 +66,9 @@ class RunSegmentEfforts extends StatefulWidget {
 
 class _RunSegmentEffortsState extends State<RunSegmentEfforts> {
   bool _loading = true;
+  bool _readFailed = false;
+  bool _globalsPending = true;
+  bool _globalsFailed = false;
   List<SegmentEffortWithSegment> _efforts = const [];
   List<GlobalSegmentEffortWithSegment> _globalEfforts = const [];
 
@@ -72,6 +83,10 @@ class _RunSegmentEffortsState extends State<RunSegmentEfforts> {
   int _linkChecks = 0;
   int _linkPass = 0;
   bool _linkReading = false;
+  bool _afterLink = false;
+  bool _passSeen = false;
+  bool _untimed = false;
+  bool _checkFailed = false;
   Timer? _linkTimer;
   late final AppLifecycleListener _lifecycle;
 
@@ -108,16 +123,22 @@ class _RunSegmentEffortsState extends State<RunSegmentEfforts> {
     if (oldWidget.routeLinks != widget.routeLinks) _startLinkCheck();
   }
 
-  /// The link queues the pass that times the run over the route's own
-  /// segments, so until the server says it scored the run on that route the
-  /// list is not finished and an empty one says nothing about the run
-  /// (decisions § 3515).
-  void _startLinkCheck() {
+  /// Until the server says it scored the run on its route, the list is not
+  /// finished and an empty one says nothing about the run (decisions § 3515).
+  /// A link queues that pass. A run opened with no times waits only while the
+  /// pass over its track is still to come: a run with no track, or one the
+  /// pass could not judge on the route, is never scored (decisions § 3520).
+  void _startLinkCheck({bool afterLink = true}) {
     _linkTimer?.cancel();
     _linkTimer = null;
     _linkPass++;
     _linkChecks = 0;
-    if (widget.routeId == null) {
+    _afterLink = afterLink;
+    _passSeen = false;
+    _untimed = false;
+    _checkFailed = false;
+    if (widget.routeId == null || !widget.hasTrack) {
+      _untimed = widget.routeId != null;
       _linkCheck = CourseLinkCheck.settled;
       return;
     }
@@ -132,18 +153,55 @@ class _RunSegmentEffortsState extends State<RunSegmentEfforts> {
     _linkReading = true;
     var scored = false;
     var timesRead = false;
+    var never = false;
     try {
-      final attempts = await widget.api
-          .fetchRouteAttempts(routeId)
-          .timeout(kBackendLoadTimeout);
+      final attempt = await _attemptOn(routeId);
       if (!mounted || pass != _linkPass) return;
-      scored = attempts[widget.runId]?.scored ?? false;
+      scored = attempt?.scored ?? false;
+      if (!scored && !_afterLink) {
+        final passRan = attempt != null &&
+            await widget.api
+                .fetchRunParkCoursesScored(widget.runId)
+                .timeout(kCourseScoredReadTimeout);
+        // The pass can land between the two reads, and it writes the route's
+        // times a moment after the answer read here.
+        if (passRan && _linkChecks == 0) {
+          scored = (await _attemptOn(routeId))?.scored ?? false;
+        }
+        if (!mounted || pass != _linkPass) return;
+        never = !scored &&
+            (attempt == null ||
+                (passRan
+                    ? _linkChecks == 0 || _passSeen
+                    : courseTimeTreatedAsScored(
+                        serverScored: false,
+                        endedAt: widget.dueFrom,
+                        now: DateTime.now(),
+                      )));
+        _passSeen = passRan;
+      }
       if (scored) timesRead = await _read().timeout(kBackendLoadTimeout);
     } catch (e) {
-      debugPrint('run_segment_efforts: check after a link failed: $e');
+      debugPrint('run_segment_efforts: route score check failed: $e');
+      if (!mounted || pass != _linkPass) return;
+      if (!scored && !_afterLink && _linkChecks == 0) {
+        _linkReading = false;
+        setState(() {
+          _checkFailed = true;
+          _linkCheck = CourseLinkCheck.settled;
+        });
+        return;
+      }
     }
     if (!mounted || pass != _linkPass) return;
     _linkReading = false;
+    if (never) {
+      setState(() {
+        _untimed = true;
+        _linkCheck = CourseLinkCheck.settled;
+      });
+      return;
+    }
     setState(() {
       _linkCheck = courseLinkCheckAfter(
         scored: scored,
@@ -155,15 +213,32 @@ class _RunSegmentEffortsState extends State<RunSegmentEfforts> {
     _linkTimer = Timer(widget.recheckInterval, () => _checkLink(pass));
   }
 
+  Future<RouteAttempt?> _attemptOn(String routeId) async {
+    final attempts = await widget.api
+        .fetchRouteAttempts(routeId)
+        .timeout(kBackendLoadTimeout);
+    return attempts[widget.runId];
+  }
+
   bool get _inBackground {
     final state = WidgetsBinding.instance.lifecycleState;
     return state == AppLifecycleState.hidden ||
         state == AppLifecycleState.paused;
   }
 
+  void _retry() {
+    setState(() {
+      _loading = true;
+      _readFailed = false;
+      _globalsPending = _globalsShown == 0;
+      _globalsFailed = false;
+    });
+    unawaited(_read());
+  }
+
   /// Reads both lists without clearing them: a failure keeps what they
-  /// showed. True when the route's times on screen are this read's or a newer
-  /// one's.
+  /// showed, and is said only while no read has answered. True when the
+  /// route's times on screen are this read's or a newer one's.
   Future<bool> _read() async {
     final read = ++_readsStarted;
     var landed = false;
@@ -173,16 +248,29 @@ class _RunSegmentEffortsState extends State<RunSegmentEfforts> {
       if (!mounted) return false;
       landed = true;
       if (read > _effortsShown) {
+        final opening = _loading || _readFailed;
         setState(() {
           _effortsShown = read;
           _efforts = efforts;
+          _loading = false;
+          _readFailed = false;
+          if (opening &&
+              efforts.isEmpty &&
+              _linkCheck == CourseLinkCheck.settled) {
+            _startLinkCheck(afterLink: _afterLink);
+          }
         });
       }
     } catch (e) {
       debugPrint('run_segment_efforts: read failed: $e');
       if (!mounted) return false;
+      if (_loading && read == _readsStarted) {
+        setState(() {
+          _loading = false;
+          _readFailed = true;
+        });
+      }
     }
-    if (_loading && (landed || read == 1)) setState(() => _loading = false);
     await _readCatalogueEfforts(read);
     return landed;
   }
@@ -191,16 +279,26 @@ class _RunSegmentEffortsState extends State<RunSegmentEfforts> {
   /// cannot cost the run its route-segment chips — the catalogue list is the
   /// additive layer of this panel, not its floor.
   Future<void> _readCatalogueEfforts(int read) async {
-    if (widget.api.userId == null) return;
+    if (widget.api.userId == null) {
+      if (_globalsPending) setState(() => _globalsPending = false);
+      return;
+    }
     try {
       final globals = await widget.api.fetchGlobalEffortsForRun(widget.runId);
       if (!mounted || read < _globalsShown) return;
       setState(() {
         _globalsShown = read;
         _globalEfforts = globals;
+        _globalsPending = false;
+        _globalsFailed = false;
       });
     } catch (e) {
       debugPrint('run_segment_efforts: catalogue efforts unavailable: $e');
+      if (!mounted || _globalsShown > 0) return;
+      setState(() {
+        _globalsPending = false;
+        _globalsFailed = true;
+      });
     }
   }
 
@@ -249,11 +347,19 @@ class _RunSegmentEffortsState extends State<RunSegmentEfforts> {
       CourseLinkCheck.slow => l10n.runSegEffortsCheckSlow,
     };
 
-    if (_efforts.isEmpty && _globalEfforts.isEmpty) {
+    final failed = _readFailed ||
+        _globalsFailed ||
+        (_checkFailed && _efforts.isEmpty);
+
+    if (_efforts.isEmpty && _globalEfforts.isEmpty && !failed) {
       final hint = linkNote ??
-          (widget.routeId == null
-              ? l10n.runSegEffortsNoRoute
-              : l10n.runSegEffortsEmpty);
+          (_globalsPending
+              ? l10n.runSegEffortsChecking
+              : _untimed
+                  ? l10n.runSegEffortsUntimed
+                  : widget.routeId == null
+                      ? l10n.runSegEffortsNoRoute
+                      : l10n.runSegEffortsEmpty);
       return Padding(
         padding: const EdgeInsets.fromLTRB(AppInsets.gutter, 8, AppInsets.gutter, 8),
         child: Text(
@@ -280,6 +386,27 @@ class _RunSegmentEffortsState extends State<RunSegmentEfforts> {
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
+            ),
+          if (failed)
+            Row(
+              key: const Key('run-segment-efforts-error'),
+              children: [
+                Expanded(
+                  child: Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      l10n.segmentsPanelLoadError,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ),
+                TextButton(
+                  onPressed: _retry,
+                  child: Text(l10n.errorStateRetry),
+                ),
+              ],
             ),
           if (_globalEfforts.isNotEmpty) ...[
             Padding(

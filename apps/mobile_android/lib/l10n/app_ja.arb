@@ -3380,6 +3380,7 @@
   "runSegEffortsCheckSlow": "確認に時間がかかっています。セグメントのタイムは、後でこのランをもう一度開いて確認してください。",
   "runSegEffortsNoRoute": "セグメントはルートごとに照合されます。このランを保存済みルートに紐付けると、そのランキングで競えます。",
   "runSegEffortsEmpty": "このランにセグメント記録はありません。",
+  "runSegEffortsUntimed": "このランは、このルートのセグメントでは計測されていません。",
   "workoutReviewTitle": "ワークアウト",
   "workoutReviewColStep": "ステップ",
   "workoutReviewColPlan": "計画",

@@ -4424,6 +4424,7 @@ export const messages = {
 	"segmentEfforts.checking": "Comprobando segmentos…",
 	"segmentEfforts.checkSlow": "Está tardando más de lo normal. Vuelve a abrir esta carrera más tarde para ver sus tiempos de segmento.",
 	"segmentEfforts.none": "No hay intentos de segmento en esta carrera.",
+	"segmentEfforts.untimed": "Esta carrera no se ha cronometrado en los segmentos de esta ruta.",
 	"segmentEfforts.linkHint": "Los segmentos se emparejan por ruta: vincula esta carrera a una ruta guardada para competir en sus clasificaciones.",
 	"segmentEfforts.catalogueHeading": "Segmentos famosos",
 	"segmentEfforts.rankUnknown": "Clasificación no disponible",

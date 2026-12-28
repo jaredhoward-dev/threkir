@@ -1260,6 +1260,18 @@ class _RunDetailScreenState extends State<RunDetailScreen>
     }
   }
 
+  /// The later of the run's end and its arrival on the server, so a run
+  /// imported long after it was run is still waited for.
+  DateTime get _segmentsDueFrom {
+    final ended = courseRunEndedAt(
+      startedAt: run.startedAt,
+      duration: run.duration,
+      lastFixAt: run.track.isEmpty ? null : run.track.last.timestamp,
+    );
+    final created = run.createdAt;
+    return created != null && created.isAfter(ended) ? created : ended;
+  }
+
   /// The park course self-fix (decisions § 2635): the same local write and
   /// compare-and-swap push as the edit dialog, for the activity type alone.
   /// The server's re-score trigger on activity_type queues the run's segment
@@ -1923,8 +1935,8 @@ class _RunDetailScreenState extends State<RunDetailScreen>
         ..._buildSplits(theme, l10n, unit),
       ],
 
-      // Segment efforts — auto-generated client-side when this run
-      // is linked to a saved route the viewer owns (decisions §37).
+      // Segment efforts, timed by the server on the run's linked route and on
+      // the catalogue (decisions § 3011).
       if (widget.apiClient != null) ...[
         Padding(
           padding: const EdgeInsets.fromLTRB(AppInsets.gutter, 16, AppInsets.gutter, 8),
@@ -1935,8 +1947,11 @@ class _RunDetailScreenState extends State<RunDetailScreen>
           api: widget.apiClient!,
           runId: run.id,
           routeId: run.routeId,
-          refresh: _courseLinkChecks + _parkCourseClaims,
+          refresh: _courseLinkChecks + _parkCourseClaims + _parkCourseRefresh,
           routeLinks: _routeLinks,
+          hasTrack: run.track.isNotEmpty ||
+              run.metadata?[MetadataKeys.trackUrl] != null,
+          dueFrom: _segmentsDueFrom,
         ),
       ],
 

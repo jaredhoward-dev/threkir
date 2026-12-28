@@ -131,6 +131,8 @@ test.describe('run detail park course activity fix', () => {
 		await page.clock.install();
 		await page.goto(`/runs/${runId}`);
 		const note = page.getByTestId('run-park-course-standing-note');
+		const segmentTime = page.getByTestId('run-catalogue-efforts').locator('li').filter({ hasText: courseName }).locator('.time');
+		await expect(segmentTime).toHaveText('5:12', { timeout: 20_000 });
 		await note.getByTestId('run-park-course-activity').click({ timeout: 20_000 });
 		await expect.poll(() => stampReads).toBe(1);
 		await page.getByTestId('park-course-activity-submit').click();
@@ -142,12 +144,13 @@ test.describe('run detail park course activity fix', () => {
 
 		const { error } = await getAdminClient()
 			.from('global_segment_efforts')
-			.update({ server_matched_at: new Date().toISOString() })
+			.update({ time_seconds: 320, server_matched_at: new Date().toISOString() })
 			.eq('run_id', runId!);
 		if (error) throw error;
 		await page.clock.fastForward(30_000);
 		await expect(note).toHaveCount(0, { timeout: 20_000 });
 		await expect(page.getByTestId('run-park-course-chip')).toContainText(courseName);
+		await expect(segmentTime).toHaveText('5:20');
 	});
 
 	test('a times read that fails after the re-score is made again at the next check', async ({ page, mockRoute }) => {

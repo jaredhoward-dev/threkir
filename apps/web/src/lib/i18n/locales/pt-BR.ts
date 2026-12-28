@@ -4423,6 +4423,7 @@ export const messages = {
 	"segmentEfforts.checking": "Verificando segmentos…",
 	"segmentEfforts.checkSlow": "Isso está demorando mais do que o normal. Abra esta corrida de novo mais tarde para ver os tempos dos segmentos.",
 	"segmentEfforts.none": "Nenhuma tentativa de segmento nesta corrida.",
+	"segmentEfforts.untimed": "Esta corrida não foi cronometrada nos segmentos desta rota.",
 	"segmentEfforts.linkHint": "Os segmentos são associados por rota — vincule esta corrida a uma rota salva para competir nas classificações dela.",
 	"segmentEfforts.catalogueHeading": "Segmentos famosos",
 	"segmentEfforts.rankUnknown": "Posição indisponível",

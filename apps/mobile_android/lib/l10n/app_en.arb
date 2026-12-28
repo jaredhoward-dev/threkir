@@ -16862,6 +16862,10 @@
   "@runSegEffortsEmpty": {
     "description": "Empty state when a run has no segment efforts"
   },
+  "runSegEffortsUntimed": "This run hasn't been timed on this route's segments.",
+  "@runSegEffortsUntimed": {
+    "description": "Shown in place of the empty state for a run on a saved route that the server has not timed and is not about to: it has no GPS track, or its track could not be judged on the route"
+  },
   "workoutReviewTitle": "Workout",
   "@workoutReviewTitle": {
     "description": "Header for the post-run workout review section"

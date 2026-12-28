@@ -4424,6 +4424,7 @@ export const messages = {
 	"segmentEfforts.checking": "Vérification des segments…",
 	"segmentEfforts.checkSlow": "Cela prend du temps. Rouvrez cette course plus tard pour voir ses temps de segment.",
 	"segmentEfforts.none": "Aucune tentative de segment sur cette course.",
+	"segmentEfforts.untimed": "Cette course n'a pas été chronométrée sur les segments de cet itinéraire.",
 	"segmentEfforts.linkHint": "Les segments sont associés par itinéraire — associez cette course à un itinéraire enregistré pour figurer dans ses classements.",
 	"segmentEfforts.catalogueHeading": "Segments célèbres",
 	"segmentEfforts.rankUnknown": "Classement indisponible",

@@ -3380,6 +3380,7 @@
   "runSegEffortsCheckSlow": "Isso está demorando mais do que o normal. Abra esta corrida de novo mais tarde para ver os tempos dos segmentos.",
   "runSegEffortsNoRoute": "Os segmentos são associados por rota — vincule esta corrida a uma rota salva para competir nas classificações dela.",
   "runSegEffortsEmpty": "Nenhuma tentativa de segmento nesta corrida.",
+  "runSegEffortsUntimed": "Esta corrida não foi cronometrada nos segmentos desta rota.",
   "workoutReviewTitle": "Treino",
   "workoutReviewColStep": "Etapa",
   "workoutReviewColPlan": "Plano",

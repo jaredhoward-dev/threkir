@@ -2840,7 +2840,17 @@
 		     stays gated on route_id. -->
 		<section class="section">
 			<h2>{m('runDetail.segments')}</h2>
-			<RunSegmentEfforts runId={run.id} routeId={run.route_id} refresh={effortsRefresh} linked={courseLinked} />
+			<RunSegmentEfforts
+				runId={run.id}
+				routeId={run.route_id}
+				refresh={effortsRefresh + parkCourseRefresh}
+				linked={courseLinked}
+				hasTrack={run.track_url != null}
+				dueFromMs={Math.max(
+					courseRunEndedAtMs(run.started_at, run.duration_s, run.track?.at(-1)?.ts) ?? 0,
+					Date.parse(run.created_at ?? '') || 0,
+				)}
+			/>
 		</section>
 		{#if run.route_id}
 			<section class="section">

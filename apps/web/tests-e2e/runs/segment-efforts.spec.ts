@@ -20,7 +20,7 @@ import { acceptCookieConsent } from '../fixtures/helpers';
  *   - Each row shows the segment name + length + rank pill + time.
  *   - Rank pill class colour-codes top-3 (.gold / .silver / .bronze)
  *     and >=11 (no class).
- *   - Empty-state copy when route_id is set but no efforts.
+ *   - "Hasn't been timed" copy for a linked run with no track.
  *   - "Link this run to a saved route" copy when route_id is null.
  *   - Rows link to /routes/[id]#segment-[segId].
  *
@@ -127,9 +127,8 @@ test.describe('/runs/[id] — RunSegmentEfforts panel', () => {
 		page
 	}) => {
 		// The host renders `<section class="section"><h2>Segments</h2>
-		// <RunSegmentEfforts.../></section>` only when run.route_id is
-		// set. Pin the section header so a regression that removed the
-		// guard or the import would surface here.
+		// <RunSegmentEfforts.../></section>` for every run. Pin the
+		// section header so a regression that removed it would surface here.
 		await page.goto(`/runs/${myRunId}`);
 		await expect(
 			page.locator('section h2', { hasText: /^Segments$/ })
@@ -179,13 +178,9 @@ test.describe('/runs/[id] — RunSegmentEfforts panel', () => {
 		).toBeVisible({ timeout: 10_000 });
 	});
 
-	test('Empty-state copy renders when route_id is set but no efforts', async ({
-		page
-	}) => {
-		// Plant a run with route_id but no segment_efforts. The component
-		// branches to the "No segment efforts on this run" copy.
-		const admin = getAdminClient();
-		const { data: emptyRun } = await admin
+	/** A run of USER_A's with no track, so no pass is queued for it. */
+	async function plantRun(routeId: string | null): Promise<string> {
+		const { data, error } = await getAdminClient()
 			.from('runs')
 			.insert({
 				user_id: USER_A.id,
@@ -195,60 +190,47 @@ test.describe('/runs/[id] — RunSegmentEfforts panel', () => {
 				source: 'app',
 				is_public: false,
 				metadata: { activity_type: 'run' },
-				route_id: BATTERSEA_ROUTE_ID
+				route_id: routeId
 			})
 			.select('id')
 			.single();
-		const emptyRunId = (emptyRun as { id: string }).id;
+		if (error) throw error;
+		return (data as { id: string }).id;
+	}
+
+	test('a linked run with no track says it was not timed, never that it is checking', async ({
+		page
+	}) => {
+		const runId = await plantRun(BATTERSEA_ROUTE_ID);
 		try {
-			await page.goto(`/runs/${emptyRunId}`);
-			// Section header still mounts; the body shows the empty copy.
-			await expect(
-				page.locator('section h2', { hasText: /^Segments$/ })
-			).toBeVisible({ timeout: 10_000 });
-			await expect(
-				page.getByText(/No segment efforts on this run/i)
-			).toBeVisible();
+			await page.goto(`/runs/${runId}`);
+			await expect(page.getByTestId('run-segment-efforts-untimed')).toHaveText(
+				"This run hasn't been timed on this route's segments.",
+				{ timeout: 10_000 }
+			);
+			await expect(page.getByTestId('run-segment-efforts-none')).toHaveCount(0);
+			await expect(page.getByTestId('run-segment-efforts-link-check')).toHaveCount(0);
 		} finally {
-			await admin.from('runs').delete().eq('id', emptyRunId);
+			await getAdminClient().from('runs').delete().eq('id', runId);
 		}
 	});
 
-	test('"Link to a saved route" copy renders when route_id is null', async ({
+	test('a run with no route keeps the Segments section and asks for a link', async ({
 		page
 	}) => {
-		// Without a route_id, the Segments section itself is gated off
-		// by `{#if run.route_id}` on /runs/[id]. The component's third
-		// branch ("Segments are matched per route — link this run…") is
-		// reachable when the section host changes but route_id stays
-		// null. Currently the host gates the section out entirely, so
-		// the third branch is NOT reachable through normal navigation.
-		// Pin the negative: a regression that mounted the section on a
-		// route-less run would surface here as the absence of the
-		// segments header.
-		const admin = getAdminClient();
-		const { data: solo } = await admin
-			.from('runs')
-			.insert({
-				user_id: USER_A.id,
-				started_at: new Date().toISOString(),
-				duration_s: 1500,
-				distance_m: 5000,
-				source: 'app',
-				is_public: false,
-				metadata: { activity_type: 'run' }
-				// route_id intentionally omitted
-			})
-			.select('id')
-			.single();
-		const soloId = (solo as { id: string }).id;
+		// The section is not gated on route_id: the catalogue times a run with
+		// no linked route.
+		const runId = await plantRun(null);
 		try {
-			await page.goto(`/runs/${soloId}`);
+			await page.goto(`/runs/${runId}`);
 			await expect(
 				page.locator('section h2', { hasText: /^Segments$/ })
-			).toHaveCount(0);
+			).toBeVisible({ timeout: 10_000 });
+			await expect(page.getByTestId('run-segment-efforts-none')).toHaveText(
+				'Segments are matched per route — link this run to a saved route to compete on its leaderboards.'
+			);
 		} finally {
-			await admin.from('runs').delete().eq('id', soloId);
+			await getAdminClient().from('runs').delete().eq('id', runId);
 		}
 	});
 

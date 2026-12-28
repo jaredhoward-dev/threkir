@@ -390,8 +390,8 @@ See [decisions.md §37](../architecture/decisions.md#37-segments-v1-are-slices-o
 | Scenario | Steps | Pass |
 |---|---|---|
 | Segment leaderboard | Web `/routes/[id]` → Segments panel | `SegmentsPanel` renders the segment list with leaderboard. |
-| Segment efforts on a run | Web `/runs/[id]` → run-segment-efforts strip | Auto-effort generation from the matched (or raw) track; pure compute via `lib/segments.ts` (8 unit tests pin haversine distance + timestamp interpolation). |
-| Manual segment creation | Owner on `/routes/[id]` | Define a segment by start/end on the route; new segment writes to `segments` + automatically creates `segment_efforts` for prior runs on that route. |
+| Segment efforts on a run | Web `/runs/[id]` → run-segment-efforts strip | On a run linked to a route with segments: a row per segment the run covered, with its rank and time. The server times them (`segment-match`, [route_attempts.md](../features/route_attempts.md)); the page only reads. Opened before the server's pass, the list says "Checking segments…" and fills in by itself. A linked run with no track, or one the server could not judge on the route, says "This run hasn't been timed on this route's segments." With the network off on the phone, the list says it couldn't load, with **Retry**. |
+| Manual segment creation | Owner on `/routes/[id]` | Define a segment by start/end on the route; new segment writes to `segments`, and the server times the runs already linked to that route on it. |
 
 ---
 
