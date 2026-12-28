@@ -110,12 +110,19 @@ Future<void> keepInProgressRecording(
 }
 
 /// Drop the crash-recovery snapshot of a run in progress, and the hand-off of
-/// a torn-down run screen ([orphanedRecording]): its account has been deleted.
+/// a torn-down run screen ([orphanedRecording]): the account they were started
+/// under, [userId], has been deleted. Those that name nobody go with it, being
+/// what that account would have been asked to resume; another account's stay.
 /// A sign-out keeps them instead ([keepInProgressRecording]).
-Future<void> wipeInProgressRecording(LocalRunStore store) async {
-  orphanedRecording.value = null;
+Future<void> wipeInProgressRecording(LocalRunStore store,
+    {String? userId}) async {
+  final orphan = orphanedRecording.value;
+  final startedBy = orphan == null ? null : recordingOwner(orphan);
+  if (startedBy == null || startedBy == userId) {
+    orphanedRecording.value = null;
+  }
   try {
-    await store.clearInProgress();
+    await store.eraseCheckpointOf(userId ?? '', orNobodys: true);
   } catch (e) {
     debugPrint('In-progress recording wipe failed: $e');
   }
@@ -170,7 +177,7 @@ Future<void> finishSignOut({
     await const SessionResumeStore().clear(userId);
   }
   if (signedIn == null) {
-    await clearPendingRaceResults();
+    await clearPendingRaceResults(departing: cut.userId);
     await const ParkrunBarcodeCache().clear();
     await wipeRouteLeftovers();
     for (final MapEntry(key: name, value: body) in settings.entries) {

@@ -314,7 +314,8 @@ Map<String, Future<void> Function(String userId)> deviceWideErasureSteps({
         store.debugLabel: (_) => store.clear(),
       'screen-owned stores': (_) => wipeScreenOwnedOfflineStores(),
       'gym form': (_) => GymComposeDraftStore.shared.clear(),
-      'run in progress': (_) => wipeInProgressRecording(runStore),
+      'run in progress': (userId) =>
+          wipeInProgressRecording(runStore, userId: userId),
     };
 
 /// The settings half of what the signed-out listener empties.

@@ -1930,7 +1930,7 @@ class LocalRunStore extends ChangeNotifier {
           noticesGone = false;
         }
         final heartRateGone = await _eraseHeartRateOf(userId);
-        final checkpointGone = await _eraseCheckpointOf(userId);
+        final checkpointGone = await eraseCheckpointOf(userId);
         return heartRateGone &&
             checkpointGone &&
             noticesGone &&
@@ -1938,10 +1938,12 @@ class LocalRunStore extends ChangeNotifier {
                 (d) => d.state == RunDeleteState.done && _hasRunFile(d.id));
       });
 
-  /// Drop the checkpoint of a recording started under [userId]. Another
-  /// account's, and one that names nobody, stays. False when it could not be
-  /// read or removed.
-  Future<bool> _eraseCheckpointOf(String userId) async {
+  /// Drop the checkpoint of a recording started under [userId], whose account
+  /// has been deleted, and leave word of it ([erasedRecordingLeft]). Another
+  /// account's stays, and so does one that names nobody unless [orNobodys].
+  /// False when it could not be read or removed.
+  Future<bool> eraseCheckpointOf(String userId,
+      {bool orNobodys = false}) async {
     try {
       // An append past its guard still writes the owner.
       await _inFlightSave;
@@ -1951,12 +1953,12 @@ class LocalRunStore extends ChangeNotifier {
       final data = await compute(_readInProgress, file.path);
       final header = data?['header'];
       final metadata = header is Map ? header['metadata'] : null;
-      if (metadata is! Map ||
-          metadata[MetadataKeys.createdByUserId] != userId) {
-        return true;
-      }
+      final owner =
+          metadata is Map ? metadata[MetadataKeys.createdByUserId] : null;
+      final nobodys = owner == null || owner == '';
+      if (nobodys ? !orNobodys : owner != userId) return true;
       await clearInProgress();
-      _noteErasedRecording();
+      if (!nobodys) _noteErasedRecording();
       return !file.existsSync();
     } catch (e) {
       debugPrint('Account erasure: checkpoint not removed: $e');
@@ -4093,6 +4095,29 @@ Future<void> _appendInProgressLine(Map<String, dynamic> args) async {
   } finally {
     await sink.close();
   }
+}
+
+/// Who the checkpoint in [file] was started under, or null when it names
+/// nobody. Reads the file alone, for the sweep that runs before any store has
+/// loaded; the last header that is whole counts, as in [_readInProgress].
+String? checkpointOwner(File file) {
+  final lines = const LineSplitter()
+      .convert(utf8.decode(file.readAsBytesSync(), allowMalformed: true));
+  for (final line in lines.reversed) {
+    final Object? record;
+    try {
+      record = jsonDecode(line);
+    } on FormatException {
+      continue;
+    }
+    final header = record is Map ? record['h'] ?? record['run'] : null;
+    if (header is! Map) continue;
+    final metadata = header['metadata'];
+    final owner =
+        metadata is Map ? metadata[MetadataKeys.createdByUserId] : null;
+    return owner is String && owner.isNotEmpty ? owner : null;
+  }
+  return null;
 }
 
 /// Read the NDJSON in-progress file + reconstruct (header, waypoints).

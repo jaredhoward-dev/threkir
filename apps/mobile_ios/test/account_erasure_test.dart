@@ -14,6 +14,7 @@ import '../lib/account_erasure_markers.dart';
 import '../lib/background_sync.dart';
 import '../lib/local_route_store.dart';
 import '../lib/local_run_store.dart';
+import '../lib/offline_store_wipe.dart' show wipeInProgressRecording;
 import '../lib/screens/roadbook_screen.dart' show roadbookPlanPrefsKey;
 import '../lib/strava_import_service.dart';
 import '../lib/watch_ingest_queue.dart';
@@ -925,6 +926,62 @@ void main() {
     expect(runs.isErased(_gone), isTrue);
     expect(runs.erasedRecordingLeft, isTrue);
     expect(markers.pending, isEmpty);
+  });
+
+  // decisions § 3524
+  test('a checkpoint older than the deletion goes too, and is told of',
+      () async {
+    await runs.saveInProgress(_run('live', owner: _gone));
+    markers.write(_gone);
+    api.user = _other;
+    await AccountErasureMarkers.sweepAtLaunch();
+    await open();
+    await erasure().resume();
+    expect(await runs.loadInProgress(), isNull);
+    expect(runs.erasedRecordingLeft, isTrue);
+    expect(markers.pending, isEmpty);
+  });
+
+  test('another account\'s older checkpoint outlives a deletion', () async {
+    await runs.saveInProgress(_run('live', owner: _other));
+    markers.write(_gone);
+    api.user = _other;
+    await AccountErasureMarkers.sweepAtLaunch();
+    await open();
+    await erasure().resume();
+    expect((await runs.loadInProgress())?.id, 'live');
+    expect(runs.erasedRecordingLeft, isFalse);
+  });
+
+  test('nor does the erase in the app take it, only one that names nobody',
+      () async {
+    for (final (owner, left) in [(_other, true), (null, false)]) {
+      await runs.clearInProgress();
+      await runs.saveInProgress(_run('live', owner: owner));
+      markers.write(_gone);
+      api.user = _gone;
+      await erasure(deviceWide: {
+        'run in progress': (userId) =>
+            wipeInProgressRecording(runs, userId: userId),
+      }).eraseConfirmed(_gone);
+      expect(File('${runsDir().path}/in_progress.json').existsSync(), left,
+          reason: '$owner');
+    }
+  });
+
+  test('a checkpoint names its account by its last whole line', () {
+    final file = File('${root.path}/checkpoint.json');
+    String line(String owner) => jsonEncode({
+          'h': {
+            'id': 'live',
+            'metadata': {'created_by_user_id': owner},
+          },
+          'w': <Object>[],
+        });
+    file.writeAsStringSync('${line(_other)}\n${line(_gone)}\n{"h":{"me');
+    expect(checkpointOwner(file), _gone);
+    file.writeAsStringSync('');
+    expect(checkpointOwner(file), isNull);
   });
 
   test('the app builds the erasure at launch and both isolates heed it', () {

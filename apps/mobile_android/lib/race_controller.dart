@@ -18,9 +18,9 @@ import 'social_service.dart';
 /// the server yet, as a JSON list of [PendingRaceResult].
 const kPendingRaceResultsKey = 'race_pending_results';
 
-/// Upper bound on the queue. A finisher time is one row per race, so this
-/// is generous; the cap only exists so a permanently-failing write can't
-/// grow the stored list without limit. Oldest entries drop first.
+/// Upper bound on each account's part of the queue. A finisher time is one row
+/// per race, so this is generous; the cap only exists so a permanently-failing
+/// write can't grow the stored list without limit. Oldest entries drop first.
 const kPendingRaceResultsMax = 20;
 
 /// SharedPreferences key holding the last scheduled or self-timed race this
@@ -149,21 +149,52 @@ bool isRetryableRaceResultFailure(Object e) {
   return status == null || !const {400, 403, 404, 422}.contains(status);
 }
 
-/// Remove every queued finisher time, the undone finish, the race in progress
-/// with its course, and the remembered clock offset. Called on sign-out: the queue is the one place a departing
-/// account's results would otherwise wait for the next account to sign in.
-/// Never throws.
-Future<void> clearPendingRaceResults() async {
+/// Remove [departing]'s queued finisher times and undone finishes, the race in
+/// progress with its course, and the remembered clock offset. Called on
+/// sign-out: the queue is the one place a departing account's results would
+/// otherwise wait for the next account to sign in.
+///
+/// Another account's stay, filed here when a run of theirs ended under
+/// [departing]: only they can send them (decisions § 3524). So does every
+/// entry that names somebody when who departed is not known. Never throws.
+Future<void> clearPendingRaceResults({required String? departing}) async {
   try {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.remove(kPendingRaceResultsKey);
-    await prefs.remove(kPendingRaceVoidsKey);
+    await _dropQueuedOf(prefs, kPendingRaceResultsKey, departing);
+    await _dropQueuedOf(prefs, kPendingRaceVoidsKey, departing);
     await prefs.remove(kRaceUndoneFinishKey);
     await prefs.remove(kServerClockOffsetKey);
     await prefs.remove(kActiveRaceCacheKey);
     await prefs.remove(kRaceCourseCacheKey);
   } catch (e) {
     debugPrint('[clearPendingRaceResults] ${safeErrorLabel(e)}');
+  }
+}
+
+/// Reads and writes with no await between them, so nothing the controller
+/// queues meanwhile is written over.
+Future<void> _dropQueuedOf(
+    SharedPreferences prefs, String key, String? departing) async {
+  final raw = prefs.getString(key);
+  if (raw == null) return;
+  Object? entries;
+  try {
+    entries = jsonDecode(raw);
+  } on FormatException {
+    entries = null;
+  }
+  final kept = [
+    if (entries is List)
+      for (final e in entries)
+        if (e is Map)
+          if (e['user_id'] case final String owner
+              when owner.isNotEmpty && owner != departing)
+            e,
+  ];
+  if (kept.isEmpty) {
+    await prefs.remove(key);
+  } else {
+    await prefs.setString(key, jsonEncode(kept));
   }
 }
 
@@ -675,6 +706,13 @@ class RaceController extends ChangeNotifier {
   /// Who was signed in when the recording attached: the account its result
   /// belongs to, whoever is signed in by the time it is filed.
   String? _hostingUserId;
+
+  /// Who was signed in when the recording started ([beginRecording]). It joins
+  /// no race of anybody else's.
+  String? _recordingUserId;
+
+  bool get _recordingIsAnothers =>
+      _recordingUserId != null && _recordingUserId != _signedInUserId;
 
   /// GO, on the server clock. Null until the session row says so.
   DateTime? _gunAt;
@@ -1255,14 +1293,19 @@ class RaceController extends ChangeNotifier {
   /// it would be refused the same way.
   Future<bool> ingestWatchResult(WatchRaceResult result) async {
     final uid = _signedInUserId;
-    Future<void> send() => _social.submitEventResult(
-          eventId: result.eventId,
-          instance: result.instanceStart,
-          durationS: result.durationS,
-          distanceM: result.distanceM,
-          runId: result.runId,
-          finisherStatus: 'finished',
-        );
+    Future<void> send() async {
+      // An earlier send for this race may have been waited for.
+      if (uid != null) _requireSignedIn(uid);
+      return _social.submitEventResult(
+        eventId: result.eventId,
+        instance: result.instanceStart,
+        durationS: result.durationS,
+        distanceM: result.distanceM,
+        runId: result.runId,
+        finisherStatus: 'finished',
+      );
+    }
+
     if (uid == null) {
       try {
         await send();
@@ -1298,6 +1341,7 @@ class RaceController extends ChangeNotifier {
     final race = _active;
     if (race == null || !race.isRunning) return false;
     if (race.isSelfTimed && !_attemptArmed) return false;
+    if (_recordingIsAnothers) return false;
     attachRecorder(
       eventId: race.eventId,
       instance: race.instanceStart,
@@ -1346,6 +1390,7 @@ class RaceController extends ChangeNotifier {
     _fixLog.clear();
     _attachLogIndex = 0;
     _recording = true;
+    _recordingUserId = _signedInUserId;
     _recordingStartedAt = startedAt;
     _undone = null;
     _latestUndoneAt = null;
@@ -1420,6 +1465,7 @@ class RaceController extends ChangeNotifier {
     _hostingEventId = null;
     _hostingInstance = null;
     _hostingUserId = null;
+    _recordingUserId = null;
     _gunAt = null;
     _recordingStartedAt = null;
     _recording = false;
@@ -1478,7 +1524,7 @@ class RaceController extends ChangeNotifier {
         goAt: _gunAt,
       );
     }
-    if (!_recording || a == null) return null;
+    if (!_recording || a == null || _recordingIsAnothers) return null;
     if (!a.isArmed && !a.isRunning) return null;
     if (a.isSelfTimed && !_attemptArmed) return null;
     return (
@@ -2173,6 +2219,8 @@ class RaceController extends ChangeNotifier {
       await _drainFuture;
       if (owner != null) await _dequeuePendingResult(owner, eid, inst);
       try {
+        // It deletes for whoever is signed in; kept, it waits for the owner.
+        if (owner != null) _requireSignedIn(owner);
         await _social.deleteOwnAutoEventResult(eventId: eid, instance: inst);
       } catch (e) {
         debugPrint('[RaceController.voidAutoFinish] ${safeErrorLabel(e)}');
@@ -2344,14 +2392,19 @@ class RaceController extends ChangeNotifier {
     });
   }
 
+  void _requireSignedIn(String owner) {
+    if (_signedInUserId != owner) {
+      throw StateError('race result belongs to another account');
+    }
+  }
+
   /// The upsert writes whoever is signed in, so a result is only ever sent
   /// while its own account is; otherwise it throws, which the callers read
   /// as retryable and keep on disk for that account's return.
   Future<void> _submitPending(PendingRaceResult r) async {
-    if (_signedInUserId != r.userId) {
-      throw StateError('race result belongs to another account');
-    }
+    _requireSignedIn(r.userId);
     await _flushPendingVoid(r.userId, r.eventId, r.instanceStart);
+    _requireSignedIn(r.userId);
     return _social.submitEventResult(
       eventId: r.eventId,
       instance: r.instanceStart,
@@ -2390,6 +2443,7 @@ class RaceController extends ChangeNotifier {
     final uid = _signedInUserId;
     if (uid == null) return;
     for (final v in await _readPendingVoids()) {
+      if (_signedInUserId != uid) return;
       if (v.userId != uid) continue;
       try {
         await _flushPendingVoid(v.userId, v.eventId, v.instance);
@@ -2398,6 +2452,7 @@ class RaceController extends ChangeNotifier {
       }
     }
     for (final r in await _readPendingResults()) {
+      if (_signedInUserId != uid) return;
       if (r.userId != uid) continue;
       await _inRaceOrder(r, () async {
         final wire = jsonEncode(r.toJson());
@@ -2487,6 +2542,7 @@ class RaceController extends ChangeNotifier {
         v.eventId == eventId &&
         v.instance.isAtSameMomentAs(instance);
     if (!voids.any(same)) return;
+    _requireSignedIn(userId);
     try {
       await _social.deleteOwnAutoEventResult(
           eventId: eventId, instance: instance);
@@ -2513,9 +2569,12 @@ class RaceController extends ChangeNotifier {
             r.eventId == result.eventId &&
             r.instanceStart.isAtSameMomentAs(result.instanceStart));
         queued.add(result);
-        await _writePendingResults(queued.length > kPendingRaceResultsMax
-            ? queued.sublist(queued.length - kPendingRaceResultsMax)
-            : queued);
+        final own = queued.where((r) => r.userId == result.userId).toList();
+        if (own.length > kPendingRaceResultsMax) {
+          final over = own.take(own.length - kPendingRaceResultsMax).toSet();
+          queued.removeWhere(over.contains);
+        }
+        await _writePendingResults(queued);
         return true;
       } catch (e) {
         debugPrint('[RaceController._queuePendingResult] $e');
