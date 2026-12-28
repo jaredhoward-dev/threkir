@@ -12,6 +12,7 @@
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { formatDistance } from '#lib/format/units.svelte.ts';
+	import { locateReader, type LocateNote } from '#lib/explore/map_browse.ts';
 	import {
 		fetchParkCollectionTicks,
 		fetchParkCollectionUnits,
@@ -57,7 +58,7 @@
 	// short name, or null for the device's own fix.
 	let placeName = $state<string | null>(null);
 	let locating = $state(false);
-	let locateFailed = $state(false);
+	let locateNote = $state<LocateNote | null>(null);
 	let radiusKm = $state<NearYouRadiusKm>(NEAR_YOU_DEFAULT_RADIUS_KM);
 
 	let saveAllowed = $state(false);
@@ -145,38 +146,24 @@
 	// A failed locate was the runner's latest choice, so the place it was
 	// meant to replace goes too; the alert stands alone, never beside a From
 	// line it contradicts.
-	function locateFailedNow() {
-		place = null;
-		placeName = null;
-		locateFailed = true;
-	}
-
-	function locate() {
+	async function locate() {
 		if (locating) return;
 		const seq = ++nearSeq;
-		locateFailed = false;
-		if (typeof navigator === 'undefined' || !navigator.geolocation) {
-			locateFailedNow();
+		locateNote = null;
+		locating = true;
+		const found = await locateReader(navigator);
+		if (seq !== nearSeq) return;
+		locating = false;
+		placeName = null;
+		fromSaved = false;
+		if (!found.at) {
+			place = null;
+			locateNote = found.note;
 			return;
 		}
-		locating = true;
-		navigator.geolocation.getCurrentPosition(
-			(pos) => {
-				if (seq !== nearSeq) return;
-				place = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-				placeName = null;
-				fromSaved = false;
-				saveState = 'idle';
-				locating = false;
-				void loadParks();
-			},
-			() => {
-				if (seq !== nearSeq) return;
-				locating = false;
-				locateFailedNow();
-			},
-			{ maximumAge: 300_000, timeout: 15_000 },
-		);
+		place = found.at;
+		saveState = 'idle';
+		void loadParks();
 	}
 
 	// The place search. A term is looked up once typing pauses, ranked near
@@ -246,7 +233,7 @@
 		placeName = placeLabel(picked.name);
 		fromSaved = false;
 		saveState = 'idle';
-		locateFailed = false;
+		locateNote = null;
 		placeQuery = '';
 		placeLookup = { status: 'idle' };
 	}
@@ -254,7 +241,7 @@
 	function clearPlace() {
 		nearSeq += 1;
 		locating = false;
-		locateFailed = false;
+		locateNote = null;
 		place = null;
 		placeName = null;
 		fromSaved = false;
@@ -280,7 +267,7 @@
 		if (!saved) return;
 		nearSeq += 1;
 		locating = false;
-		locateFailed = false;
+		locateNote = null;
 		place = { lat: saved.lat, lng: saved.lng };
 		placeName = null;
 		fromSaved = true;
@@ -470,8 +457,8 @@
 				{/if}
 			</div>
 		{/if}
-		{#if locateFailed}
-			<p class="state-msg" role="alert" data-testid="collections-near-locate-failed">{m('collections.nearLocateFailed')}</p>
+		{#if locateNote}
+			<p class="state-msg" role="alert" data-testid="collections-near-locate-failed">{m(locateNote)}</p>
 		{:else if place}
 			{#if parksState === 'loading'}
 				<p class="state-msg">{m('parks.loading')}</p>

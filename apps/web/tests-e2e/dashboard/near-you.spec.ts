@@ -171,6 +171,24 @@ test.describe('Near you on the first-run Home', () => {
 		}
 	});
 
+	test('a position that never comes says so and leaves both ways in', async ({ browser }) => {
+		const { ctx, page } = await firstRunHome(browser, user, RICHMOND);
+		try {
+			await page.evaluate(() => {
+				navigator.geolocation.getCurrentPosition = (_ok, fail) =>
+					fail?.({ code: 3, PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3, message: 'late' } as GeolocationPositionError);
+			});
+			await page.getByTestId('near-you-use-location').click();
+			await expect(page.getByTestId('near-you-place-error')).toHaveText(
+				"Couldn't find your location. Try again outdoors or in a moment."
+			);
+			await expect(page.getByTestId('near-you-use-location')).toBeEnabled();
+			await expect(page.getByTestId('near-you-type-place')).toBeVisible();
+		} finally {
+			await ctx.close();
+		}
+	});
+
 	test('a failed read shows Retry, Retry recovers, and the rest of Home still renders', async ({
 		browser,
 		mockRoute,

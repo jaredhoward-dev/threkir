@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import {
@@ -235,6 +236,24 @@ test('locateReader: a refusal already recorded never asks the browser again', as
 	const nav = fakeNavigator({ state: 'denied', answer: { lat: 1, lng: 2 } });
 	assert.deepEqual(await locateReader(nav), { note: 'mapBrowse.locationRefused' });
 	assert.equal(nav.asked, 0);
+});
+
+// Every Use my location says why it failed in the same words (decisions
+// § 3493), which holds only while it goes through locateReader.
+test('only the named files read the position without locateReader', () => {
+	const own = [
+		'src/lib/components/MapPointPicker.svelte',
+		'src/lib/components/RouteBuilder.svelte',
+		'src/lib/explore/map_browse.ts',
+		'src/lib/routes/map_view_memory.ts',
+		'src/routes/routes/new/+page.svelte',
+	];
+	const found = readdirSync('src', { recursive: true, encoding: 'utf8' })
+		.map((f) => `src/${f.replaceAll('\\', '/')}`)
+		.filter((f) => /\.(svelte|ts)$/.test(f) && !f.endsWith('.test.ts'))
+		.filter((f) => /\.getCurrentPosition\(/.test(readFileSync(f, 'utf8')))
+		.sort();
+	assert.deepEqual(found, own);
 });
 
 test('sheetState: selected wins, then every-layer-off, then error, then empty', () => {
