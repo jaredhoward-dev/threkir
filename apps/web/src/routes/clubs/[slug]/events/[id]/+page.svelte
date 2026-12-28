@@ -13,6 +13,8 @@
 	import { initial, hashHue } from '#lib/format/avatar.ts';
 	import { runnerHandle } from '#lib/social/runner_handle.ts';
 	import {
+		RACE_REARM_POLL_CAP_MS,
+		RACE_REARM_POLL_MS,
 		RACE_ROW_POLL_CAP_MS,
 		RACE_ROW_POLL_MS,
 		RACE_ROW_TELL_AFTER,
@@ -188,6 +190,7 @@
 		);
 	}
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
+	import { withoutFinalStop } from '#lib/i18n/sentence_join.ts';
 	import { rsvpStatusLabel } from '#lib/i18n/enum_labels.svelte.ts';
 	import { activityTypeLabel } from '#lib/runs/activity_type.svelte.ts';
 	import type {
@@ -244,7 +247,8 @@
 	let resultsFailed = $state(false);
 	// The poll behind the results failed, or has run its time: the list on
 	// screen may be missing some.
-	let resultsStale = $state<'failed' | 'ended' | null>(null);
+	let resultsStale = $state(false);
+	let resultsPollEnded = $state(false);
 	let resultsReadAt = 0;
 	let detailsFor: string | null = null;
 	let busy = $state(false);
@@ -936,7 +940,7 @@
 		if (resultRows) {
 			results = resultRows.value;
 			resultsReadAt = Date.now();
-			if (resultsStale === 'failed') resultsStale = null;
+			resultsStale = false;
 		}
 		tellDetails();
 		if (session) {
@@ -1823,28 +1827,34 @@
 	/**
 	 * Re-reads just the race row behind realtime, which is best-effort: a
 	 * dropped broadcast would leave a spectator on an old state. It stops once
-	 * the race is over and starts again for another date or a re-armed race.
+	 * the race is over and starts again for another date or a re-armed race; a
+	 * cancelled one is still read, slowly, while it could be armed again.
 	 * Two seconds, because five let `event-race-control.spec.ts` miss the
 	 * armed banner on a cold channel.
 	 */
 	let racePolling = $state(false);
 	// The poll has failed for a while: the race drawn may be old.
 	let raceStale = $state(false);
+	// A cancelled race can be armed again until two hours after its start.
+	let raceCancelled = $derived(raceKnown && raceSession?.status === 'cancelled');
 	let racePollFor = $derived(
 		racePolling &&
 			event &&
-			!(raceKnown && (raceSession?.status === 'finished' || raceSession?.status === 'cancelled'))
+			!(raceKnown && raceSession?.status === 'finished') &&
+			!(raceCancelled && activeException)
 			? event.id
 			: null
 	);
 	$effect(() => {
 		const id = racePollFor;
 		const instance = activeInstance;
+		const rearmMs = raceCancelled && instance ? raceRearmMs(instance, Date.now()) : undefined;
 		raceStale = false;
-		if (!id || !instance) return;
+		if (!id || !instance || rearmMs === 0) return;
 		return startRacePoll({
-			baseMs: RACE_ROW_POLL_MS,
-			capMs: RACE_ROW_POLL_CAP_MS,
+			baseMs: rearmMs === undefined ? RACE_ROW_POLL_MS : RACE_REARM_POLL_MS,
+			capMs: rearmMs === undefined ? RACE_ROW_POLL_CAP_MS : RACE_REARM_POLL_CAP_MS,
+			lastMs: rearmMs,
 			ask: async () => {
 				const held = raceSession;
 				return { held, fresh: await fetchRaceSession(id, instance) };
@@ -1882,7 +1892,7 @@
 		const instance = activeInstance;
 		const finished = raceFinished;
 		void resultsChecks;
-		resultsStale = null;
+		resultsStale = resultsPollEnded = false;
 		if (!id || !instance) return;
 		return startRacePoll({
 			baseMs: RACE_RESULTS_POLL_MS,
@@ -1904,7 +1914,7 @@
 				return { heldRows, heldRace, rows, race };
 			},
 			apply: ({ heldRows, heldRace, rows, race }) => {
-				resultsStale = null;
+				resultsStale = false;
 				// An action or a reload wrote them while this was out.
 				if (results === heldRows) {
 					results = rows;
@@ -1915,16 +1925,16 @@
 			},
 			onFail: (_, e) => {
 				console.warn('event results poll failed', e);
-				resultsStale = 'failed';
+				resultsStale = true;
 			},
-			onEnd: () => (resultsStale = 'ended')
+			onEnd: () => (resultsPollEnded = true)
 		});
 	});
 
 	async function checkResultsAgain() {
 		resultsChecks++;
 		await reloadInstance();
-		if (resultsFailed) resultsStale = 'failed';
+		if (resultsFailed) resultsStale = true;
 	}
 
 	/**
@@ -3368,14 +3378,23 @@
 					{/if}
 				</div>
 			</div>
-			{#if resultsStale}
-				<div class="results-stale" role={resultsStale === 'failed' ? 'alert' : 'status'} data-testid="event-results-stale">
-					<span>{resultsStale === 'failed' ? m('clubEvent.resultsLoadFailed') : m('clubEvent.resultsCheckEnded')}</span>
+			{#if resultsStale || resultsPollEnded}
+				<div class="results-stale" role={resultsStale ? 'alert' : 'status'} data-testid="event-results-stale">
+					<span
+						>{!resultsPollEnded
+							? m('clubEvent.resultsLoadFailed')
+							: resultsStale
+								? m('common.sentencePair', {
+										first: withoutFinalStop(m('clubEvent.resultsLoadFailed')),
+										second: m('clubEvent.resultsCheckEnded')
+									})
+								: m('clubEvent.resultsCheckEnded')}</span
+					>
 					<button type="button" class="btn-link" onclick={handsFocus(checkResultsAgain, ['[data-testid="event-results-stale"] button', '#event-results-title'])}>{m('clubEvent.retry')}</button>
 				</div>
 			{/if}
 			{#if results.length === 0}
-				{#if resultsStale !== 'failed'}
+				{#if !resultsStale}
 					<p class="muted">{resultsFailed ? m('clubEvent.resultsLoadFailed') : m('clubEvent.noResultsYet')}</p>
 				{/if}
 			{:else}

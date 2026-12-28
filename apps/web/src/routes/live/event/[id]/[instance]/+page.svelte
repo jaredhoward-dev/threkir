@@ -60,6 +60,7 @@
 	} from '#lib/runs/race_poll.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
+	import { withoutFinalStop } from '#lib/i18n/sentence_join.ts';
 	import { handsFocus, handsFocusToMap } from '#lib/util/focus_handoff.ts';
 	import {
 		finishMethodBadge,
@@ -1118,8 +1119,15 @@
 		{#if resultsFailed}
 			<div class="error-banner" role="alert" data-testid="live-event-results-error">
 				<span class="material-symbols" aria-hidden="true">error</span>
-				<div>{m('clubEvent.resultsLoadFailed')}</div>
-				<button class="btn btn-outline" onclick={handsFocus(() => resultsRefetcher?.runNow(), ['[data-testid="live-event-results-error"] button', '#live-event-title'])}>{m('liveEvent.retry')}</button>
+				<div>
+					{resultsPollEnded
+						? m('common.sentencePair', {
+								first: withoutFinalStop(m('clubEvent.resultsLoadFailed')),
+								second: m('clubEvent.resultsCheckEnded')
+							})
+						: m('clubEvent.resultsLoadFailed')}
+				</div>
+				<button class="btn btn-outline" onclick={handsFocus(() => (resultsPollEnded ? checkResultsAgain() : resultsRefetcher?.runNow()), ['[data-testid="live-event-results-error"] button', '#live-event-title'])}>{m('liveEvent.retry')}</button>
 			</div>
 		{:else if resultsPollEnded}
 			<div class="results-ended" role="status" data-testid="live-event-results-ended">
