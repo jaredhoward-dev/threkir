@@ -1,7 +1,7 @@
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
-import 'package:ui_kit/ui_kit.dart' show SheetScaffold;
+import 'package:ui_kit/ui_kit.dart' show SheetScaffold, wrappingChip;
 
 import '../auth_error.dart';
 import '../l10n/gen/app_localizations.dart';
@@ -232,20 +232,16 @@ class _RunGearChipsState extends State<RunGearChips> {
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           for (final g in _assigned)
-            Chip(
-              avatar: Icon(
+            wrappingChip(
+              context,
+              leading: Icon(
                 g.kind == 'bike'
                     ? Icons.directions_bike
                     : Icons.directions_run,
                 size: 16,
                 color: theme.colorScheme.onSurfaceVariant,
               ),
-              // Cap the chip + ellipsize so a long gear name can't blow
-              // past the row width (RenderFlex overflow).
-              label: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 220),
-                child: Text(g.name, overflow: TextOverflow.ellipsis),
-              ),
+              label: g.name,
               visualDensity: VisualDensity.compact,
             ),
           if (_canManage)

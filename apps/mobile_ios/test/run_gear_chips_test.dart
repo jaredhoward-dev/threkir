@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/settings_destination.dart';
 import '../lib/widgets/run_gear_chips.dart';
+import 'worst_case_layout.dart' show expectChipLabelsWhole;
 
 class _FakeApiClient extends ApiClient {
   _FakeApiClient({this.viewerId, this.gear = const []});
@@ -130,26 +131,28 @@ void main() {
       expect(find.text('+ Tag gear'), findsNothing);
     });
 
-    testWidgets('a long gear name ellipsizes and does not overflow the row',
-        (tester) async {
-      // Narrow surface so an uncapped chip would blow past the row width.
-      tester.view.physicalSize = const Size(320, 640);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      const longName = 'Nike Vaporfly Next% 3 Special Limited Edition';
-      await _pump(
-        tester,
-        _FakeApiClient(
-          viewerId: 'someone-else',
-          gear: [_gear('g1', 'shoe', longName)],
-        ),
-      );
-      final text = tester.widget<Text>(find.text(longName));
-      expect(text.overflow, TextOverflow.ellipsis);
-      // No RenderFlex overflow was thrown while laying the chip out.
-      expect(tester.takeException(), isNull);
-    });
+    for (final scale in [1.0, 2.0]) {
+      testWidgets('a long gear name is shown whole at 320 dp and ${scale}x',
+          (tester) async {
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        tester.view.physicalSize = const Size(320, 640);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        const longName = 'Nike Vaporfly Next% 3 Special Limited Edition';
+        await _pump(
+          tester,
+          _FakeApiClient(
+            viewerId: 'someone-else',
+            gear: [_gear('g1', 'shoe', longName)],
+          ),
+        );
+        expectChipLabelsWhole(tester);
+        expect(tester.getRect(find.byType(Chip)).right, lessThanOrEqualTo(320));
+        expect(tester.takeException(), isNull);
+      });
+    }
   });
 
   group('RunGearChips — owner view', () {

@@ -9540,6 +9540,15 @@
   "@eventResultsCheckEnded": {
     "description": "Event page, two hours after a race finished: the page no longer looks for new results; a Retry button follows"
   },
+  "eventResultsSearchFound": "{n, plural, one{{n} runner found} other{{n} runners found}}",
+  "@eventResultsSearchFound": {
+    "description": "Event page results: screen-reader announcement of how many runners a search of the results found",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
   "eventResultRunner": "Runner",
   "@eventResultRunner": {
     "description": "Fallback name in a result row"

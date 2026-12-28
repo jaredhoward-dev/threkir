@@ -72,7 +72,7 @@ List<String> _scan(String source, String path) {
 }
 
 final _wrapping =
-    RegExp(r'\bwrapping(?:Choice|Filter|Action|Input)Chip\(');
+    RegExp(r'\bwrapping(?:Choice|Filter|Action|Input)?Chip\(');
 
 List<File> _appAndKit() => [
       for (final root in const ['lib', '../../packages/ui_kit/lib'])
@@ -87,7 +87,7 @@ List<String> _bareChips(String source, String path) {
   final blanked = _blank(source);
   return [
     for (final m in RegExp(
-            r'\b(?:Choice|Filter|Action|Input|Raw)Chip(?:\.elevated)?\(')
+            r'\b(?:Choice|Filter|Action|Input|Raw)?Chip(?:\.elevated)?\(')
         .allMatches(blanked))
       '$path:${_lineAt(blanked, m.start)}',
   ];
@@ -131,7 +131,7 @@ void main() {
 
   // Material's chips draw their label on one line and fade out what the
   // screen has no room for, at large text or in a long language (decisions
-  // §§ 3513, 3525).
+  // §§ 3513, 3525, 3539).
   test('nothing builds a Material chip that can cut its label', () {
     final offenders = <String>[];
     var wrapping = 0;
@@ -144,7 +144,8 @@ void main() {
     expect(wrapping, greaterThan(40));
     expect(offenders, isEmpty,
         reason: 'use ui_kit wrappingChoiceChip, wrappingFilterChip, '
-            'wrappingActionChip, wrappingInputChip or ChoiceChipRow. '
+            'wrappingActionChip, wrappingInputChip, wrappingChip or '
+            'ChoiceChipRow. '
             'Offenders: ${offenders.join(', ')}');
   });
 
@@ -201,6 +202,7 @@ void main() {
         'ActionChip(',
         'InputChip(',
         'RawChip(',
+        'Chip(',
       ]) {
         expect(_bareChips('$chip label: Text(x));', 'x.dart'), ['x.dart:1'],
             reason: chip);
@@ -208,7 +210,8 @@ void main() {
       expect(
           _bareChips(
               'wrappingFilterChip(label: x); wrappingActionChip(label: x); '
-              'wrappingInputChip(c, label: x); ParkCourseFilterChip(x);',
+              'wrappingInputChip(c, label: x); wrappingChip(c, label: x); '
+              'ParkCourseFilterChip(x); _MetaChip(x);',
               'x.dart'),
           isEmpty);
     });

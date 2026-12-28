@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
@@ -95,10 +96,42 @@ ActionChip wrappingActionChip({
       ),
     );
 
+/// A plain [Chip], a label nobody presses, built like [wrappingChoiceChip].
+/// With [onDeleted] it has the remove button of [wrappingInputChip].
+Chip wrappingChip(
+  BuildContext context, {
+  Key? key,
+  required String label,
+  Widget? leading,
+  TextStyle? labelStyle,
+  VisualDensity? visualDensity,
+  VoidCallback? onDeleted,
+}) {
+  final remove = onDeleted == null ? null : _RemoveButton.of(context);
+  final words = _ChipLabel(
+    label: label,
+    enabled: true,
+    leading: leading,
+    padEnd: remove == null,
+  );
+  return Chip(
+    key: key,
+    padding: remove?.chipPadding ?? EdgeInsets.zero,
+    labelPadding: remove?.labelPadding ?? EdgeInsets.zero,
+    labelStyle: labelStyle,
+    visualDensity: visualDensity,
+    materialTapTargetSize: MaterialTapTargetSize.padded,
+    onDeleted: onDeleted,
+    deleteIcon: remove?.icon(Icons.cancel),
+    deleteIconBoxConstraints: remove?.boxConstraints,
+    label: remove == null ? words : remove.beside(words),
+  );
+}
+
 /// A selected [InputChip] with a remove button, built like
 /// [wrappingChoiceChip]. The button stays Material's own, since a chip only
 /// passes taps to its label and its delete icon, so the label is told how much
-/// room the button takes ([_RoomAtEnd]).
+/// room the button takes ([_RemoveButton]).
 InputChip wrappingInputChip(
   BuildContext context, {
   Key? key,
@@ -107,33 +140,92 @@ InputChip wrappingInputChip(
   required VoidCallback onDeleted,
   required String deleteTooltip,
 }) {
-  final gap = _gapOf(context);
-  // Material's box is as tall as the whole label, so on three lines it would
-  // take half the chip. This is its size on one line, up to 2x text.
-  final box =
-      math.min(MediaQuery.textScalerOf(context).scale(14) / 14 * 20, 40.0);
+  final remove = _RemoveButton.of(context);
   return InputChip(
     key: key,
-    padding: const EdgeInsetsDirectional.only(end: _edge),
-    labelPadding: EdgeInsetsDirectional.only(end: gap),
-    deleteIconBoxConstraints: BoxConstraints.tight(Size.square(box)),
+    padding: remove.chipPadding,
+    labelPadding: remove.labelPadding,
+    deleteIcon: remove.icon(Icons.clear),
+    deleteIconBoxConstraints: remove.boxConstraints,
     showCheckmark: false,
     materialTapTargetSize: MaterialTapTargetSize.padded,
     selected: true,
     onPressed: onPressed,
     onDeleted: onDeleted,
     deleteButtonTooltipMessage: deleteTooltip,
-    label: _RoomAtEnd(
-      room: gap + box + _edge,
-      child: _ChipLabel(
-        label: label,
-        selected: true,
-        enabled: true,
-        checkmark: false,
-        padEnd: false,
-      ),
-    ),
+    label: remove.beside(_ChipLabel(
+      label: label,
+      selected: true,
+      enabled: true,
+      checkmark: false,
+      padEnd: false,
+    )),
   );
+}
+
+/// The measures of a chip's remove button. The x is drawn where Material puts
+/// it and takes taps over [kMinInteractiveDimension] of the chip's end.
+///
+/// Material gives the button the chip's end padding, its box and the padding
+/// after the label, up to 24 dp from the middle of the box: 36 dp at ordinary
+/// text. A larger box alone would push the x away from the words, so what it
+/// adds lies over the end of the label instead ([_RoomAtEnd.lap]). Material
+/// also stops the button at about half of the chip, which keeps the words of a
+/// short one in reach, so a chip under about 88 dp has a smaller target.
+class _RemoveButton {
+  factory _RemoveButton.of(BuildContext context) {
+    final gap = _gapOf(context);
+    // Material's glyph box is as tall as the whole label, so on three lines it
+    // would take half the chip. This is its size on one line, up to 2x text.
+    final glyph =
+        math.min(MediaQuery.textScalerOf(context).scale(14) / 14 * 20, 40.0);
+    const wanted = kMinInteractiveDimension - _edge;
+    // The smallest box whose middle is within 24 dp of the target's far side.
+    final box = math.max(glyph, (wanted - 24) * 2);
+    return _RemoveButton._(
+      glyph: glyph,
+      box: box,
+      labelGap: math.max(gap, wanted - box),
+      drawn: gap + glyph,
+    );
+  }
+
+  const _RemoveButton._({
+    required this.glyph,
+    required this.box,
+    required this.labelGap,
+    required this.drawn,
+  });
+
+  final double glyph;
+  final double box;
+  final double labelGap;
+
+  /// The width the button is drawn in, after the words and before the edge.
+  final double drawn;
+
+  EdgeInsetsGeometry get chipPadding =>
+      const EdgeInsetsDirectional.only(end: _edge);
+
+  EdgeInsetsGeometry get labelPadding =>
+      EdgeInsetsDirectional.only(end: labelGap);
+
+  BoxConstraints get boxConstraints =>
+      BoxConstraints.tight(Size.square(box));
+
+  Widget icon(IconData data) => Align(
+        alignment: AlignmentDirectional.centerEnd,
+        child: SizedBox.square(
+          dimension: glyph,
+          child: Icon(data, size: 18),
+        ),
+      );
+
+  Widget beside(Widget label) => _RoomAtEnd(
+        room: drawn + _edge,
+        lap: labelGap + box - drawn,
+        child: label,
+      );
 }
 
 /// The chip's padding at its edges.
@@ -246,29 +338,39 @@ class _ChipLabel extends StatelessWidget {
   }
 }
 
-/// Keeps [room] free after a chip's label for the chip's remove button.
+/// Keeps [room] free after a chip's label for the chip's remove button, and
+/// lets the button reach [lap] over the end of the label.
 ///
 /// A chip measures its label at the whole width, then lays it out in what the
 /// button leaves with the measured height as both floor and ceiling. The
 /// button's share comes off here while measuring, so the two agree; the second
-/// pass, the one with a floor, has already had it taken off.
+/// pass, the one with a floor, has already had it taken off. In both passes
+/// the label says it is [lap] narrower than it is drawn.
 class _RoomAtEnd extends SingleChildRenderObjectWidget {
-  const _RoomAtEnd({required this.room, required Widget super.child});
+  const _RoomAtEnd({
+    required this.room,
+    required this.lap,
+    required Widget super.child,
+  });
 
   final double room;
+  final double lap;
 
   @override
   RenderObject createRenderObject(BuildContext context) =>
-      _RenderRoomAtEnd(room);
+      _RenderRoomAtEnd(room, lap, Directionality.of(context));
 
   @override
   void updateRenderObject(
           BuildContext context, _RenderRoomAtEnd renderObject) =>
-      renderObject.room = room;
+      renderObject
+        ..room = room
+        ..lap = lap
+        ..textDirection = Directionality.of(context);
 }
 
-class _RenderRoomAtEnd extends RenderProxyBox {
-  _RenderRoomAtEnd(this._room);
+class _RenderRoomAtEnd extends RenderShiftedBox {
+  _RenderRoomAtEnd(this._room, this._lap, this._textDirection) : super(null);
 
   double _room;
   set room(double value) {
@@ -277,12 +379,31 @@ class _RenderRoomAtEnd extends RenderProxyBox {
     markNeedsLayout();
   }
 
+  double _lap;
+  set lap(double value) {
+    if (value == _lap) return;
+    _lap = value;
+    markNeedsLayout();
+  }
+
+  TextDirection _textDirection;
+  set textDirection(TextDirection value) {
+    if (value == _textDirection) return;
+    _textDirection = value;
+    markNeedsLayout();
+  }
+
   double _less(double width) => math.max(0.0, width - _room);
 
+  // The tolerance keeps rounding from giving the second pass less width than
+  // the first, which would break a line the measured height has no room for.
   BoxConstraints _forChild(BoxConstraints c) =>
       c.minHeight > 0 || !c.hasBoundedWidth
-          ? c
+          ? c.copyWith(maxWidth: c.maxWidth + _lap + precisionErrorTolerance)
           : c.copyWith(minWidth: 0, maxWidth: _less(c.maxWidth));
+
+  Size _sizeFor(BoxConstraints c, Size child) =>
+      c.constrain(Size(math.max(0.0, child.width - _lap), child.height));
 
   @override
   double computeMinIntrinsicHeight(double width) =>
@@ -294,12 +415,22 @@ class _RenderRoomAtEnd extends RenderProxyBox {
 
   @override
   Size computeDryLayout(BoxConstraints constraints) =>
-      constraints.constrain(child!.getDryLayout(_forChild(constraints)));
+      _sizeFor(constraints, child!.getDryLayout(_forChild(constraints)));
+
+  @override
+  double? computeDryBaseline(
+          BoxConstraints constraints, TextBaseline baseline) =>
+      child!.getDryBaseline(_forChild(constraints), baseline);
 
   @override
   void performLayout() {
     final child = this.child!;
     child.layout(_forChild(constraints), parentUsesSize: true);
-    size = constraints.constrain(child.size);
+    size = _sizeFor(constraints, child.size);
+    (child.parentData! as BoxParentData).offset = Offset(
+        _textDirection == TextDirection.rtl
+            ? size.width - child.size.width
+            : 0,
+        0);
   }
 }

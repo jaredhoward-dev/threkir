@@ -1926,6 +1926,7 @@
   "eventNoResults": "まだ結果がありません。イベント後にタイムを送信すると、ここに表示されます。",
   "eventResultsLoadFailed": "結果を読み込めませんでした。",
   "eventResultsCheckEnded": "このページは新しい結果の確認を終了しました。一覧は最新ではない可能性があります。",
+  "eventResultsSearchFound": "{n}人のランナーが見つかりました",
   "eventResultRunner": "ランナー",
   "eventResultYou": "(あなた)",
   "eventSubmitTimeTitle": "タイムを送信",

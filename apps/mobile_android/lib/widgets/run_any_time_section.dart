@@ -5,7 +5,7 @@ import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart' show Position;
 import 'package:ui_kit/ui_kit.dart'
-    show AppSpace, EmptyState, ListCard, ListSkeleton, SectionHeader;
+    show AppSpace, EmptyState, ListCard, ListSkeleton, SectionHeader, wrappingChip;
 
 import '../any_time_courses.dart';
 import '../backend_timeout.dart';
@@ -681,7 +681,8 @@ class _CourseCard extends StatelessWidget {
             )
           else
             Flexible(
-              child: Chip(label: Text(courseStatusLabel(l10n, course.status))),
+              child: wrappingChip(context,
+                  label: courseStatusLabel(l10n, course.status)),
             ),
         ],
       ),

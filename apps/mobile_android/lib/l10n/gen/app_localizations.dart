@@ -11233,6 +11233,12 @@ abstract class AppLocalizations {
   /// **'This page has stopped checking for new results. The list may be out of date.'**
   String get eventResultsCheckEnded;
 
+  /// Event page results: screen-reader announcement of how many runners a search of the results found
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, one{{n} runner found} other{{n} runners found}}'**
+  String eventResultsSearchFound(int n);
+
   /// Fallback name in a result row
   ///
   /// In en, this message translates to:

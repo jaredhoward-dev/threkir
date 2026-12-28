@@ -7492,6 +7492,17 @@ class AppLocalizationsDe extends AppLocalizations {
       'Diese Seite sucht nicht mehr nach neuen Ergebnissen. Die Liste ist möglicherweise veraltet.';
 
   @override
+  String eventResultsSearchFound(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n Läufer gefunden',
+      one: '$n Läufer gefunden',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get eventResultRunner => 'Läufer';
 
   @override

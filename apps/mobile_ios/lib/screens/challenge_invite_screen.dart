@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
-import 'package:ui_kit/ui_kit.dart' show PageHeading, DetailPage;
+import 'package:ui_kit/ui_kit.dart' show PageHeading, DetailPage, wrappingChip;
 
 import '../auth_error.dart';
 import '../l10n/gen/app_localizations.dart';
@@ -173,10 +173,13 @@ class _ChallengeInviteScreenState extends State<ChallengeInviteScreen> {
             spacing: 8,
             runSpacing: 8,
             children: [
-              Chip(label: Text(_windowLabel(l10n, p))),
+              wrappingChip(context, label: _windowLabel(l10n, p)),
               if (p.goalValue != null)
-                Chip(label: Text(challengeValueLabel(l10n, p.metric, p.goalValue!))),
-              Chip(label: Text(l10n.challengeInviteParticipants(p.participantCount))),
+                wrappingChip(context,
+                    label:
+                        challengeValueLabel(l10n, p.metric, p.goalValue!)),
+              wrappingChip(context,
+                  label: l10n.challengeInviteParticipants(p.participantCount)),
             ],
           ),
           if ((p.description ?? '').isNotEmpty) ...[

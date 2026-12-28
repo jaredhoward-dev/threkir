@@ -13,10 +13,12 @@ import '../column_limits.dart';
 import '../exercise_demonstration.dart' show ExerciseHowToEntry;
 import '../course_gates.dart'
     show CourseGate, PreflightCourse, SessionStartMode, racePreflight;
+import '../a11y_announce.dart' show announceForAccessibility;
 import '../activity_type_labels.dart';
 import '../adaptive_width.dart';
 import '../auth_error.dart';
 import '../calendar_intent.dart';
+import '../catalogue_browse.dart' show fold;
 import '../change_reads.dart';
 import '../event_category.dart';
 import '../event_gym_template.dart';
@@ -4733,15 +4735,15 @@ class EventDisciplineLabel extends StatelessWidget {
   }
 }
 
-/// Results past which the viewer's own row is also drawn above the list, as
-/// far down as web's `LONG_LIST_FIRST` stops.
+/// Results past which the list has a search and the viewer's own row is also
+/// drawn above it, as far down as web's `LONG_LIST_FIRST` stops.
 @visibleForTesting
-const ownResultFirstPast = 100;
+const longResultsPast = 100;
 
 /// The rows are built as they near the viewport: a race can file thousands
 /// (decisions § 3521).
 @visibleForTesting
-class EventResultsSection extends StatelessWidget implements SliverSection {
+class EventResultsSection extends StatefulWidget implements SliverSection {
   final List<EventResultView> results;
   final String? myUserId;
   final bool submitting;
@@ -4770,6 +4772,50 @@ class EventResultsSection extends StatelessWidget implements SliverSection {
     this.moderation,
   });
 
+  @override
+  State<EventResultsSection> createState() => _EventResultsSectionState();
+}
+
+class _EventResultsSectionState extends State<EventResultsSection> {
+  final _query = TextEditingController();
+  Timer? _announce;
+
+  @override
+  void dispose() {
+    _announce?.cancel();
+    _query.dispose();
+    super.dispose();
+  }
+
+  /// The results whose shown name holds the query, all of them without one.
+  /// Only the name is read: finding a runner by something the row does not
+  /// show would give it away.
+  List<EventResultView> _matches(AppLocalizations l10n) {
+    final needle = fold(_query.text.trim());
+    if (needle.isEmpty) return widget.results;
+    return [
+      for (final r in widget.results)
+        if (fold(r.displayName ?? l10n.eventResultRunner).contains(needle)) r
+    ];
+  }
+
+  /// Says what the search left once the typing stops, never for a refresh: a
+  /// live board's total moves all day.
+  void _onQuery(String _) {
+    setState(() {});
+    _announce?.cancel();
+    _announce = Timer(const Duration(milliseconds: 500), () {
+      if (!mounted || widget.results.isEmpty) return;
+      final l10n = AppLocalizations.of(context);
+      final found = _matches(l10n).length;
+      announceForAccessibility(
+          context,
+          found == 0
+              ? l10n.peopleEmptySearchTitle(_query.text.trim())
+              : l10n.eventResultsSearchFound(found));
+    });
+  }
+
   // The result removal is destructive (it deletes the runner's
   // submitted finish time), so it asks to confirm before invoking
   // onRemove. The host owns the actual deletion + error banner.
@@ -4781,18 +4827,22 @@ class EventResultsSection extends StatelessWidget implements SliverSection {
       body: l10n.eventRemoveResultBody,
       confirmLabel: l10n.eventRemoveResultConfirm,
     );
-    if (ok) onRemove?.call();
+    if (ok) widget.onRemove?.call();
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context);
+    final results = widget.results;
+    final courses = widget.courses;
+    final myUserId = widget.myUserId;
     final hasMine = myUserId != null && results.any((r) => r.userId == myUserId);
+    final matches = _matches(l10n);
     final List<({EventCourseView? course, List<EventResultView> results})>
         groups = courses.length > 1
-            ? groupResultsByCourse(results, courses)
-            : [(course: null, results: results)];
+            ? groupResultsByCourse(matches, courses)
+            : [(course: null, results: matches)];
     final mineFarDown = _mineFarDown(groups);
     return SliverMainAxisGroup(
       slivers: [
@@ -4806,15 +4856,15 @@ class EventResultsSection extends StatelessWidget implements SliverSection {
                 iconColor: theme.colorScheme.primary,
                 trailing: hasMine
                     ? TextButton(
-                        onPressed: submitting || onRemove == null
+                        onPressed: widget.submitting || widget.onRemove == null
                             ? null
                             : () => _confirmRemove(context),
                         child: Text(l10n.eventRemoveMine),
                       )
                     : FilledButton.tonalIcon(
-                        onPressed: submitting ? null : onSubmit,
+                        onPressed: widget.submitting ? null : widget.onSubmit,
                         icon: const Icon(Icons.timer, size: 16),
-                        label: Text(submitting
+                        label: Text(widget.submitting
                             ? l10n.eventSubmitting
                             : l10n.eventSubmitMyTime),
                       ),
@@ -4823,6 +4873,25 @@ class EventResultsSection extends StatelessWidget implements SliverSection {
               if (results.isEmpty)
                 Text(
                   l10n.eventNoResults,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              if (results.length > longResultsPast || _query.text.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: AppSearchField(
+                    key: const Key('event-results-search'),
+                    controller: _query,
+                    hint: l10n.peopleSearchHint,
+                    clearTooltip: l10n.peopleClearSearchTooltip,
+                    onChanged: _onQuery,
+                  ),
+                ),
+              if (matches.isEmpty && results.isNotEmpty)
+                Text(
+                  l10n.peopleEmptySearchTitle(_query.text.trim()),
+                  key: const Key('event-results-no-match'),
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
@@ -4855,15 +4924,16 @@ class EventResultsSection extends StatelessWidget implements SliverSection {
     );
   }
 
-  /// The viewer's result when it stands past [ownResultFirstPast] rows.
+  /// The viewer's result when it stands past [longResultsPast] rows.
   EventResultView? _mineFarDown(
       List<({EventCourseView? course, List<EventResultView> results})> groups) {
+    final myUserId = widget.myUserId;
     if (myUserId == null) return null;
     var above = 0;
     for (final group in groups) {
       final at = group.results.indexWhere((r) => r.userId == myUserId);
       if (at >= 0) {
-        return above + at >= ownResultFirstPast ? group.results[at] : null;
+        return above + at >= longResultsPast ? group.results[at] : null;
       }
       above += group.results.length;
     }
@@ -4872,11 +4942,11 @@ class EventResultsSection extends StatelessWidget implements SliverSection {
 
   Widget _row(EventResultView r) => _ResultRow(
         row: r,
-        isMe: r.userId == myUserId,
-        eventTitle: eventTitle,
-        clubName: clubName,
-        certificateDate: certificateDate,
-        moderation: moderation,
+        isMe: r.userId == widget.myUserId,
+        eventTitle: widget.eventTitle,
+        clubName: widget.clubName,
+        certificateDate: widget.certificateDate,
+        moderation: widget.moderation,
       );
 }
 

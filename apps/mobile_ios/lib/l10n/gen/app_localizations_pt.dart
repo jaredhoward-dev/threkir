@@ -7490,6 +7490,17 @@ class AppLocalizationsPt extends AppLocalizations {
       'Esta página deixou de procurar novos resultados. A lista pode estar desatualizada.';
 
   @override
+  String eventResultsSearchFound(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n corredores encontrados',
+      one: '$n corredor encontrado',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get eventResultRunner => 'Corredor';
 
   @override
@@ -37127,6 +37138,17 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get eventResultsCheckEnded =>
       'Esta página parou de buscar novos resultados. A lista pode estar desatualizada.';
+
+  @override
+  String eventResultsSearchFound(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n corredores encontrados',
+      one: '$n corredor encontrado',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get eventResultRunner => 'Corredor';

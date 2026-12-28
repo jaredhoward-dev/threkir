@@ -107,6 +107,9 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Remove Near Richmond'));
       expect(removed, 1);
+      await tester.tapAt(tester.getRect(find.byType(InputChip)).centerRight -
+          const Offset(47.5, 0));
+      expect(removed, 2, reason: 'the x takes taps over 48 dp');
     });
   }
 
