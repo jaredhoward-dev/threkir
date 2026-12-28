@@ -16724,7 +16724,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get gymKeptBoth =>
-      'Cette séance a aussi été modifiée sur un autre appareil. Nous avons gardé les séries des deux : vérifiez s\'il y a des doublons.';
+      'Cette séance a aussi été modifiée sur un autre appareil. Nous avons gardé les séries et les notes des deux : vérifiez s\'il y a des doublons, et si le titre et la durée sont corrects.';
 
   @override
   String get gymBroughtBack =>

@@ -15602,23 +15602,36 @@ export async function fetchLastSessionCheckin(planId: string): Promise<SessionCh
 
 /// How `saveGymEdit` reaches the account (decisions § 3420).
 export const gymEditServer: GymEditServer = {
-	async save(id, seen, patch, sets) {
+	async save(id, seen, patch, sets, saves) {
 		markListsStale('history');
-		const { data, error } = await supabase.rpc('save_gym_workout_edit', {
-			p_id: id,
-			p_expected_last_modified_at: seen?.row.last_modified_at ?? null,
-			p_expected_sets: seen && sets ? (seen.sets as unknown as Json) : null,
-			p_patch: patch,
-			p_sets: sets as unknown as Json,
-		});
+		const send = (asked: { p_save_id?: string; p_sent?: string[] }) =>
+			supabase.rpc('save_gym_workout_edit', {
+				p_id: id,
+				p_expected_last_modified_at: seen?.row.last_modified_at ?? null,
+				p_expected_sets: seen && sets ? (seen.sets as unknown as Json) : null,
+				p_patch: patch,
+				p_sets: sets as unknown as Json,
+				...asked,
+			});
+		const own = saves?.id ? { p_save_id: saves.id } : {};
+		const asked = saves?.sent.length ? { ...own, p_sent: saves.sent } : own;
+		let { data, error } = await send(asked);
+		// An older database takes no ids. A read goes again without them; a save is
+		// the caller's to send again, which first forgets the id it had.
+		if (error?.code === 'PGRST202' && !saves?.id && asked !== own) ({ data, error } = await send({}));
 		if (error) throw dbError(error);
 		const answer = data as unknown as {
 			status: 'saved' | 'changed' | 'gone';
 			workout: StoredGymWorkout['row'];
 			sets: GymSet[];
+			landed?: string[];
 		};
 		if (answer.status === 'gone') return { status: 'gone' };
-		return { status: answer.status, copy: { row: answer.workout, sets: answer.sets } };
+		return {
+			status: answer.status,
+			copy: { row: answer.workout, sets: answer.sets },
+			landed: answer.landed,
+		};
 	},
 	async bringBack(id, was) {
 		markListsStale('history');

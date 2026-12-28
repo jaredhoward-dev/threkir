@@ -12197,6 +12197,8 @@ export type Database = {
           p_expected_sets: Json
           p_id: string
           p_patch: Json
+          p_save_id?: string
+          p_sent?: string[]
           p_sets: Json
         }
         Returns: Json

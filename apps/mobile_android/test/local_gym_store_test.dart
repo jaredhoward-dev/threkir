@@ -61,9 +61,16 @@ class _GatedGymApi extends _FakeGymApi {
     required GymWorkoutCopy? seen,
     Map<String, dynamic> patch = const {},
     List<Map<String, dynamic>>? sets,
+    String? saveId,
+    List<String> unanswered = const [],
   }) async {
     await _hold();
-    return super.saveGymWorkoutEdit(id, seen: seen, patch: patch, sets: sets);
+    return super.saveGymWorkoutEdit(id,
+        seen: seen,
+        patch: patch,
+        sets: sets,
+        saveId: saveId,
+        unanswered: unanswered);
   }
 }
 
@@ -116,8 +123,12 @@ class _FakeGymApi extends ApiClient {
     required GymWorkoutCopy? seen,
     Map<String, dynamic> patch = const {},
     List<Map<String, dynamic>>? sets,
+    String? saveId,
+    List<String> unanswered = const [],
   }) async {
-    if (seen == null) return (status: GymWorkoutSaveStatus.gone, copy: null);
+    if (seen == null) {
+      return (status: GymWorkoutSaveStatus.gone, copy: null, landed: null);
+    }
     calls.add('update:$id');
     if (sets != null) sentSets['update:$id'] = sets;
     if (failedUpdates.contains(id)) throw StateError('update failed');
@@ -170,6 +181,8 @@ class _FinishedElsewhereApi extends _FakeGymApi {
     required GymWorkoutCopy? seen,
     Map<String, dynamic> patch = const {},
     List<Map<String, dynamic>>? sets,
+    String? saveId,
+    List<String> unanswered = const [],
   }) async {
     final held = (await fetchGymWorkoutWithSets(id))!;
     final answer = answerGymEdit(

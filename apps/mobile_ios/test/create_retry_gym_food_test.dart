@@ -126,6 +126,8 @@ class _Server extends ApiClient {
     required GymWorkoutCopy? seen,
     Map<String, dynamic> patch = const {},
     List<Map<String, dynamic>>? sets,
+    String? saveId,
+    List<String> unanswered = const [],
   }) async {
     if (readsDown) throw const SocketException('offline');
     final answer = answerGymEdit(

@@ -84,6 +84,8 @@ class _Account extends ApiClient {
     required GymWorkoutCopy? seen,
     Map<String, dynamic> patch = const {},
     List<Map<String, dynamic>>? sets,
+    String? saveId,
+    List<String> unanswered = const [],
   }) async {
     if (seen != null) {
       meanwhile?.call();

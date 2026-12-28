@@ -4421,7 +4421,7 @@
   "gymSessionFinishedElsewhere": "このワークアウトは別の端末で終了しています。ここで記録したセットはそのワークアウトに追加されます。",
   "gymSessionFinishedElsewhereLeaveBody": "ここで記録したセットは、別の端末で終了したワークアウトに追加されます。",
   "gymSessionLeaveFinished": "離れる",
-  "gymKeptBoth": "このワークアウトは別の端末でも変更されました。両方のセットを残したので、重複がないか確認してください。",
+  "gymKeptBoth": "このワークアウトは別の端末でも変更されました。両方のセットとメモを残したので、重複がないか、タイトルと時間が正しいか確認してください。",
   "gymBroughtBack": "このワークアウトは別の端末で削除されましたが、ここで変更されていたため残しました。",
   "gymSessionLeaveDraft": "中断して下書きを保存",
   "gymSessionKeepGoing": "続ける",

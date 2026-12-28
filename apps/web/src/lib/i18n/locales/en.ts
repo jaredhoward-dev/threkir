@@ -7560,7 +7560,7 @@ export const en = {
 	"gym.session.finishedElsewhere": "You finished this workout on another device. Sets you log here are added to it.",
 	"gym.session.finishedElsewhereLeaveBody": "The sets you logged here are added to the workout you finished on another device.",
 	"gym.session.leaveFinished": "Leave",
-	"gym.keptBoth": "This workout was also changed on another device. We kept the sets from both, so check for doubles.",
+	"gym.keptBoth": "This workout was also changed on another device. We kept the sets and notes from both. Check for doubles, and that the title and duration are right.",
 	"gym.broughtBack": "This workout was deleted on another device. We kept it because you changed it here.",
 	"gym.session.leaveKeepDraft": "Leave, keep draft",
 	"gym.draft.title": "Unfinished session",

@@ -209,6 +209,8 @@ class _Server extends ApiClient {
     required GymWorkoutCopy? seen,
     Map<String, dynamic> patch = const {},
     List<Map<String, dynamic>>? sets,
+    String? saveId,
+    List<String> unanswered = const [],
   }) async {
     final e = writeError;
     if (e != null) throw e;
@@ -222,6 +224,7 @@ class _Server extends ApiClient {
         sets: sets ?? const [],
         version: _at.toIso8601String(),
       ),
+      landed: null,
     );
   }
 }

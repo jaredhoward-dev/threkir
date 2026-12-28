@@ -7541,7 +7541,7 @@ export const messages = {
 	"gym.session.finishedElsewhere": "Du hast dieses Training auf einem anderen Gerät beendet. Sätze, die du hier protokollierst, kommen dazu.",
 	"gym.session.finishedElsewhereLeaveBody": "Die hier protokollierten Sätze kommen zu dem Training, das du auf einem anderen Gerät beendet hast.",
 	"gym.session.leaveFinished": "Verlassen",
-	"gym.keptBoth": "Dieses Training wurde auch auf einem anderen Gerät geändert. Wir haben die Sätze von beiden behalten. Prüfe, ob welche doppelt sind.",
+	"gym.keptBoth": "Dieses Training wurde auch auf einem anderen Gerät geändert. Wir haben die Sätze und Notizen von beiden behalten. Prüfe, ob etwas doppelt ist und ob Titel und Dauer stimmen.",
 	"gym.broughtBack": "Dieses Training wurde auf einem anderen Gerät gelöscht. Wir haben es behalten, weil du es hier geändert hast.",
 	"gym.session.leaveKeepDraft": "Verlassen, Entwurf behalten",
 	"gym.draft.title": "Unvollendete Einheit",

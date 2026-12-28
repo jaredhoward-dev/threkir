@@ -71,7 +71,7 @@ List<Map<String, dynamic>>? wholeArchivedGymSets(Map<String, dynamic> record) {
 /// [version]. Every change to a workout's sets moves its version, so none there
 /// at the version a backup has with sets means they never arrived (decisions
 /// § 3464). The server compares both under the row's lock.
-Future<({GymWorkoutSaveStatus status, GymWorkoutCopy? copy})> fillGymSets(
+Future<GymWorkoutSaveAnswer> fillGymSets(
   ApiClient api,
   String id, {
   required String version,
@@ -1023,7 +1023,12 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
       final row = stripped(copy?.row);
       return row == null
           ? null
-          : GymWorkoutCopy(row: row, sets: copy!.sets, version: copy.version);
+          : GymWorkoutCopy(
+              row: row,
+              sets: copy!.sets,
+              version: copy.version,
+              saveId: copy.saveId,
+            );
     }
 
     final wipesAtEntry = wipes;
@@ -1513,7 +1518,9 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
 
   /// The answer to a save can be lost, so what is sent is stored first, with
   /// the version it is sent over: this phone's copy is from then on an edit of
-  /// that version, and the next push reads the account before it sends.
+  /// that version, and the next push reads the account before it sends. Each
+  /// carries an id, so that read says which of them the account has (decisions
+  /// § 3533).
   Future<void> _pushEdit(
     ApiClient api,
     StoredGymWorkout stored,
@@ -1531,10 +1538,17 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
             takesFromGymSets(start.sets, stored.sets)
         ? null
         : start;
+    Set<String>? landed;
+    var takesIds = true;
+    List<String> idsOf(List<GymWorkoutCopy> sent) =>
+        [for (final c in sent) ?c.saveId];
     for (var tries = 0; tries < 8; tries++) {
       if (held == null) {
-        final read = await api.saveGymWorkoutEdit(stored.id, seen: null);
+        final read = await api.saveGymWorkoutEdit(stored.id,
+            seen: null, unanswered: idsOf(mine.sent));
         held = read.copy;
+        landed = read.landed;
+        if (held != null) takesIds = landed != null;
         if (held == null) {
           final base = mine.base;
           if (base != null && _nothingToKeep(base, mine.copy)) {
@@ -1566,7 +1580,8 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
             ? landedGymCreate(sent: made, held: held)
             : base == null
                 ? null
-                : sentGymBase(from: base, sent: sent, held: held);
+                : sentGymBase(
+                    from: base, sent: sent, held: held, landed: landed);
         final merged = _over(before?.base, mine, held);
         if (merged.keptBoth || (before?.unsure ?? false)) {
           notice = GymWorkoutNotice.keptBoth;
@@ -1579,19 +1594,34 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
       if (!awaited && identicalGymWorkout(held, next)) {
         return _settle(mine, held, notice);
       }
-      final noted = await _noteSending(mine, next, held, sent, notice);
-      if (noted == null) return;
-      mine = noted;
-      final answer = await api.saveGymWorkoutEdit(
-        stored.id,
-        seen: held,
-        patch: gymWorkoutPatch(held, next),
-        sets: identicalGymSets(held.sets, next.sets) ? null : next.sets,
-      );
+      GymWorkoutSaveAnswer? answer;
+      while (answer == null) {
+        final saveId = takesIds ? OfflineSyncStore.newUuid() : null;
+        final noted = await _noteSending(
+            mine, next.sentAs(saveId), held, sent, notice);
+        if (noted == null) return;
+        mine = noted;
+        try {
+          answer = await api.saveGymWorkoutEdit(
+            stored.id,
+            seen: held,
+            patch: gymWorkoutPatch(held, next),
+            sets: identicalGymSets(held.sets, next.sets) ? null : next.sets,
+            saveId: saveId,
+            unanswered: idsOf(sent),
+          );
+        } on PostgrestException catch (e) {
+          // A database that notes no ids refused this one unread, so it goes
+          // again as a save nobody can ask about.
+          if (saveId == null || e.code != 'PGRST202') rethrow;
+          takesIds = false;
+        }
+      }
       if (answer.status == GymWorkoutSaveStatus.saved) {
         return _settle(mine, answer.copy!, notice);
       }
       held = answer.copy;
+      landed = answer.landed;
     }
     throw StateError('gym workout ${stored.id} keeps changing');
   }
@@ -1610,7 +1640,11 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
     List<GymWorkoutCopy> sent,
     GymWorkoutNotice? notice,
   ) async {
-    StoredGymWorkout over(StoredGymWorkout was, GymWorkoutCopy copy) =>
+    StoredGymWorkout over(
+      StoredGymWorkout was,
+      GymWorkoutCopy copy,
+      GymWorkoutNotice? notice,
+    ) =>
         StoredGymWorkout(
           row: {...was.row, ...copy.row, 'last_modified_at': was.row['last_modified_at']},
           sets: copy.sets,
@@ -1620,14 +1654,16 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
           notice: notice,
           lastModifiedAt: was.lastModifiedAt,
         );
-    final asSent = over(mine, next);
+    final asSent = over(mine, next, notice);
     final stored = await changeRow(mine.id, (existing) {
       if (existing == null || existing.isTombstone) return null;
       if (identical(existing, mine)) return asSent;
+      final merged = mergeGymWorkout(
+          base: mine.copy, local: existing.copy, server: next);
       return over(
         existing,
-        mergeGymWorkout(base: mine.copy, local: existing.copy, server: next)
-            .copy,
+        merged.copy,
+        merged.keptBoth ? GymWorkoutNotice.keptBoth : notice,
       );
     });
     return stored == null ? null : asSent;
@@ -1707,7 +1743,9 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
         sets: merged.copy.sets,
         syncState: SyncState.pendingUpdate,
         base: held,
-        notice: merged.keptBoth ? GymWorkoutNotice.keptBoth : notice,
+        notice: merged.keptBoth
+            ? GymWorkoutNotice.keptBoth
+            : notice ?? existing.notice,
         lastModifiedAt: existing.lastModifiedAt,
       );
     });

@@ -7541,7 +7541,7 @@ export const messages = {
 	"gym.session.finishedElsewhere": "Vous avez terminé cette séance sur un autre appareil. Les séries que vous enregistrez ici y sont ajoutées.",
 	"gym.session.finishedElsewhereLeaveBody": "Les séries enregistrées ici sont ajoutées à la séance que vous avez terminée sur un autre appareil.",
 	"gym.session.leaveFinished": "Quitter",
-	"gym.keptBoth": "Cette séance a aussi été modifiée sur un autre appareil. Nous avons gardé les séries des deux : vérifiez s'il y a des doublons.",
+	"gym.keptBoth": "Cette séance a aussi été modifiée sur un autre appareil. Nous avons gardé les séries et les notes des deux : vérifiez s'il y a des doublons, et si le titre et la durée sont corrects.",
 	"gym.broughtBack": "Cette séance a été supprimée sur un autre appareil. Nous l'avons gardée parce que vous l'avez modifiée ici.",
 	"gym.session.leaveKeepDraft": "Quitter, garder le brouillon",
 	"gym.draft.title": "Séance inachevée",

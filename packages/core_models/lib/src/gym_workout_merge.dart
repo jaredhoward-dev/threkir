@@ -20,17 +20,27 @@ const List<String> kGymWorkoutFields = [
 
 /// A workout as one side has it: the columns above, its metadata, and its sets
 /// in `gym_sets` column names. [version] is the server's `last_modified_at` in
-/// the string it was sent as, null for a copy the server never had.
+/// the string it was sent as, null for a copy the server never had. [saveId]
+/// is the id a save of it carried (decisions § 3533).
 class GymWorkoutCopy {
   const GymWorkoutCopy({
     required this.row,
     required this.sets,
     this.version,
+    this.saveId,
   });
 
   final Map<String, dynamic> row;
   final List<Map<String, dynamic>> sets;
   final String? version;
+  final String? saveId;
+
+  GymWorkoutCopy sentAs(String? saveId) => GymWorkoutCopy(
+        row: row,
+        sets: sets,
+        version: version,
+        saveId: saveId,
+      );
 
   Map<String, dynamic> get metadata => switch (row['metadata']) {
         final Map m => Map<String, dynamic>.from(m),
@@ -44,13 +54,14 @@ class GymWorkoutCopy {
         },
         'sets': sets,
         'version': ?version,
+        'save_id': ?saveId,
       };
 
   static GymWorkoutCopy? fromJson(Object? json) {
     if (json is! Map || json['row'] is! Map || json['sets'] is! List) {
       return null;
     }
-    final version = json['version'];
+    final version = json['version'], saveId = json['save_id'];
     return GymWorkoutCopy(
       row: Map<String, dynamic>.from(json['row'] as Map),
       sets: [
@@ -58,6 +69,7 @@ class GymWorkoutCopy {
           if (s is Map) Map<String, dynamic>.from(s),
       ],
       version: version is String ? version : null,
+      saveId: saveId is String ? saveId : null,
     );
   }
 }
@@ -209,6 +221,8 @@ const int _move = 1000;
   final theirs = _align(base, server);
   final out = <Map<String, dynamic>>[];
   var keptBoth = false;
+  int like(List<List<Map<String, dynamic>>> gaps, Map<String, dynamic> s) =>
+      gaps.expand((gap) => gap).where((x) => sameGymSet(x, s)).length;
 
   // A set both sides added alike is one set: this device's save landed with
   // its answer lost, or one set was logged on two screens.
@@ -245,7 +259,12 @@ const int _move = 1000;
         if (!sameGymSet(was, b)) changedThere++;
       }
     }
-    if (here == null && there == null) continue;
+    if (here == null && there == null) {
+      // One like it was logged there since, or it was only moved there: either
+      // may be the one the runner took away here, and it stays.
+      keptBoth |= like(theirs.added, was) > like(mine.added, was);
+      continue;
+    }
     if (here == null || there == null) {
       final left = (here ?? there)!;
       if (sameGymSet(was, left) &&
@@ -316,9 +335,39 @@ Map<String, dynamic>? _mergeSet(
   return out;
 }
 
+const String _gap = '\n\n';
+
+/// [text] with [now] in place of [was], where that is one of its paragraphs or
+/// several in a row.
+String? _noteWith(String text, String was, String now) {
+  final at = '$_gap$text$_gap'.indexOf('$_gap$was$_gap');
+  return at < 0
+      ? null
+      : (text.substring(0, at) + now + text.substring(at + was.length)).trim();
+}
+
+/// Two rewritings of one note, the account's text first when both have to stay.
+({String notes, bool keptBoth}) _mergeNotes(
+    String was, String here, String there) {
+  final one = was.isEmpty
+      ? null
+      : _noteWith(there, was, here) ?? _noteWith(here, was, there);
+  if (one != null) return (notes: one, keptBoth: false);
+  if (here.isEmpty ||
+      (there.isNotEmpty && _noteWith(there, here, '') != null)) {
+    return (notes: there, keptBoth: true);
+  }
+  if (there.isEmpty || _noteWith(here, there, '') != null) {
+    return (notes: here, keptBoth: true);
+  }
+  return (notes: '$there$_gap$here', keptBoth: true);
+}
+
 /// [local]'s edit laid over [server]'s version. A column or metadata key both
 /// changed takes this side's, the later to arrive, as a run edit does
-/// (decisions § 2147). A session finished on either side stays finished.
+/// (decisions § 2147), but notes written on both are both kept, and
+/// [GymMerge.keptBoth] says so of a title, a note or a length changed on both
+/// (decisions § 3533). A session finished on either side stays finished.
 ///
 /// With no [base] the edit predates its being recorded, so nothing says which
 /// side deleted what: every set of both is kept.
@@ -340,7 +389,33 @@ GymMerge mergeGymWorkout({
     for (final f in kGymWorkoutFields)
       f: sameGymValue(from.row[f], local.row[f]) ? server.row[f] : local.row[f],
   };
+  bool clash(String f) {
+    final a = local.row[f], b = server.row[f];
+    if (sameGymValue(a, b)) return false;
+    return base == null
+        ? a != null && b != null
+        : !sameGymValue(base.row[f], a) && !sameGymValue(base.row[f], b);
+  }
+
+  var said = false;
+  if (clash('title')) {
+    row['title'] = local.row['title'] ?? server.row['title'];
+    said = true;
+  }
+  if (clash('notes')) {
+    String text(GymWorkoutCopy? c) => c?.row['notes'] as String? ?? '';
+    final both = _mergeNotes(text(base), text(local), text(server));
+    row['notes'] = both.notes.isEmpty ? null : both.notes;
+    said |= both.keptBoth;
+  }
   final was = from.metadata, here = local.metadata, there = server.metadata;
+  if (clash('duration_s') &&
+      !isOpenGymSession(was) &&
+      !isOpenGymSession(here) &&
+      !isOpenGymSession(there)) {
+    row['duration_s'] = local.row['duration_s'] ?? server.row['duration_s'];
+    said = true;
+  }
   Map<String, dynamic> bag;
   if (isOpenGymSession(here) && !isOpenGymSession(there)) {
     bag = there;
@@ -374,10 +449,11 @@ GymMerge mergeGymWorkout({
       sets: merged.sets,
       version: server.version,
     ),
-    keptBoth: base == null
-        ? merged.sets.length > server.sets.length &&
-            merged.sets.length > local.sets.length
-        : merged.keptBoth,
+    keptBoth: said ||
+        (base == null
+            ? merged.sets.length > server.sets.length &&
+                merged.sets.length > local.sets.length
+            : merged.keptBoth),
   );
 }
 
@@ -396,6 +472,11 @@ bool takesFromGymSets(
 /// [held]: saves of it were [sent] (oldest first) and no answer came, so any
 /// one of them may be stored, with another device's changes on top.
 ///
+/// [landed] is what the account says of them, by [GymWorkoutCopy.saveId]
+/// (decisions § 3533): the one it names is stored, and one it does not name is
+/// not. Null from a database that does not note them; then, and for a save an
+/// older app sent without an id, the sets have to tell.
+///
 /// A set a save added counts as stored only when [held] shows it, so one that
 /// never arrived is not taken for one deleted elsewhere. A set a save took away
 /// counts as gone even when [held] shows an equal one, which another device may
@@ -405,7 +486,17 @@ bool takesFromGymSets(
   required GymWorkoutCopy from,
   required List<GymWorkoutCopy> sent,
   required GymWorkoutCopy held,
+  Set<String>? landed,
 }) {
+  if (landed != null) {
+    for (final c in sent) {
+      if (landed.contains(c.saveId)) return (base: c, unsure: false);
+    }
+    sent = [
+      for (final c in sent)
+        if (c.saveId == null) c,
+    ];
+  }
   if (sent.isEmpty) return (base: from, unsure: false);
   if (identicalGymWorkout(sent.last, held)) {
     return (base: sent.last, unsure: false);

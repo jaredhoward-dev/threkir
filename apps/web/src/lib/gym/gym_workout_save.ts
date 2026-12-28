@@ -14,6 +14,7 @@ import {
 	sentGymBase,
 	takesFromGymSets,
 	type GymCreateSent,
+	type GymSaveSent,
 	type GymWorkoutCopy,
 	type MergeSet,
 } from './gym_workout_merge.ts';
@@ -24,7 +25,13 @@ export type StoredGymWorkout = GymWorkoutCopy & {
 
 export type GymEditAnswer =
 	| { status: 'gone' }
-	| { status: 'saved' | 'changed'; copy: StoredGymWorkout };
+	| {
+			status: 'saved' | 'changed';
+			copy: StoredGymWorkout;
+			/// Which of the saves asked about are stored; absent from a database
+			/// that does not note them (decisions § 3533).
+			landed?: readonly string[] | null;
+	  };
 
 export interface GymEditServer {
 	/// Without `seen` it only reads: `changed` or `gone`.
@@ -33,6 +40,8 @@ export interface GymEditServer {
 		seen: StoredGymWorkout | null,
 		patch: JsonObject,
 		sets: readonly MergeSet[] | null,
+		/// This save's own id, and those of the ones with no answer yet.
+		saves?: { id: string | null; sent: string[] },
 	): Promise<GymEditAnswer>;
 	/// Brings a deleted workout back, without its sets if it has to be made
 	/// again from `was`.
@@ -59,7 +68,7 @@ export interface GymTrail {
 		/// The caller's values when it was sent.
 		local: GymWorkoutCopy;
 		base: StoredGymWorkout;
-		sent: GymWorkoutCopy[];
+		sent: GymSaveSent[];
 		keptBoth: boolean;
 	} | null;
 	/// Every first save sent, oldest first: any one of them may be the one the
@@ -78,6 +87,9 @@ export async function saveGymEdit(
 	let sent = trail.out?.sent ?? [];
 	let keptBoth = trail.out?.keptBoth ?? false;
 	let broughtBack = false;
+	let landed: readonly string[] | null = null;
+	let noted = true;
+	const ids = () => sent.flatMap((c) => c.saveId ?? []);
 	const over = (was: GymWorkoutCopy, mine: GymWorkoutCopy, theirs: GymWorkoutCopy) => {
 		const merged = mergeGymWorkout(was, mine, theirs);
 		keptBoth ||= merged.keptBoth;
@@ -92,9 +104,12 @@ export async function saveGymEdit(
 	let held = sent.length || (base && next && takesFromGymSets(base.sets, next.sets)) ? null : base;
 	for (let tries = 0; tries < 8; tries++) {
 		if (!held) {
-			const read = await server.save(id, null, {}, null);
-			if (read.status !== 'gone') held = read.copy;
-			else if (!edit.bringBack()) {
+			const read = await server.save(id, null, {}, null, { id: null, sent: ids() });
+			if (read.status !== 'gone') {
+				held = read.copy;
+				landed = read.landed ?? null;
+				noted = landed !== null;
+			} else if (!edit.bringBack()) {
 				trail.out = null;
 				return null;
 			} else {
@@ -110,7 +125,7 @@ export async function saveGymEdit(
 			next = over(made?.base ?? from, local, held);
 			keptBoth ||= made?.unsure ?? false;
 		} else if (!sameVersion(base, held)) {
-			const before = sentGymBase(base, sent, held);
+			const before = sentGymBase(base, sent, held, landed);
 			next = over(before.base, next, held);
 			keptBoth ||= before.unsure;
 			sent = [];
@@ -122,19 +137,33 @@ export async function saveGymEdit(
 			trail.out = null;
 			return { stored: held, keptBoth, broughtBack };
 		}
-		sent = [...sent, next];
-		trail.out = { local, base, sent, keptBoth };
-		const answer: GymEditAnswer = await server.save(
-			id,
-			held,
-			gymWorkoutPatch(held, next),
-			identicalGymSets(held.sets, next.sets) ? null : next.sets,
-		);
+		const before = sent;
+		const earlier = ids();
+		const patch = gymWorkoutPatch(held, next);
+		const sets = identicalGymSets(held.sets, next.sets) ? null : next.sets;
+		let answer: GymEditAnswer | null = null;
+		while (!answer) {
+			const saveId: string | null = noted ? crypto.randomUUID() : null;
+			sent = [...before, { ...next, saveId }];
+			trail.out = { local, base, sent, keptBoth };
+			try {
+				answer = await server.save(id, held, patch, sets, { id: saveId, sent: earlier });
+			} catch (e) {
+				// A database that notes no ids refused this one unread, so it goes
+				// again as a save nobody can ask about.
+				if (!saveId || (e as { code?: unknown }).code !== 'PGRST202') throw e;
+				noted = false;
+			}
+		}
 		if (answer.status === 'saved') {
 			trail.out = null;
 			return { stored: answer.copy, keptBoth, broughtBack };
 		}
-		held = answer.status === 'changed' ? answer.copy : null;
+		held = null;
+		if (answer.status === 'changed') {
+			held = answer.copy;
+			landed = answer.landed ?? null;
+		}
 	}
 	throw new Error('gym workout keeps changing');
 }
