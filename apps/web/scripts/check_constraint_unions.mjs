@@ -370,6 +370,10 @@ export const PAIRS = [
 		],
 	},
 	{
+		tableColumn: 'event_orders.refund_policy',
+		clients: [{ file: TS_TYPES, decl: 'RefundPolicy', shape: 'union' }],
+	},
+	{
 		tableColumn: 'event_pricing.modality',
 		clients: [{ file: TS_TYPES, decl: 'EventModality', shape: 'union' }],
 	},

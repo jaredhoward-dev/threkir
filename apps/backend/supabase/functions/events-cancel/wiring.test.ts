@@ -281,3 +281,11 @@ Deno.test('checkout refuses an instant past an ended series', async () => {
     'the occurrence gate must refuse an instant past recurrence_until as a cancelled occurrence',
   );
 });
+
+Deno.test('a buyer cancel is decided by the order, never by the price the event has now', () => {
+  assert(!/event_pricing'|selectEffectivePricing/.test(SRC), 'the price can have changed or gone since (decisions § 3504)');
+  assert(/\.select\('id, status, refund_policy, /.test(SRC));
+  assert(/const action = selfCancelAction\(order, Date\.now\(\), instanceStart\);/.test(SRC));
+  assert(/if \(action === 'policy_unknown'\) \{\s*return Response\.json\(\{ error: 'refund_policy_unknown' \}, \{ status: 409 \}\);/.test(SRC));
+  assert(SRC.indexOf("action === 'policy_unknown'") < SRC.indexOf('const result = await refundOrder('));
+});

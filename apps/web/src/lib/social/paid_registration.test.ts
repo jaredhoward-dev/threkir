@@ -14,7 +14,9 @@ import {
 	refundNowCopy,
 	refundNowRefusalKey,
 	buyersOrder,
+	cancelOutcome,
 	isFreePlace,
+	viewerHoldsPlace,
 	LIVE_ORDER_STATUSES,
 	parseOccurrenceRefundSummary,
 	type OccurrenceRefundState,
@@ -330,6 +332,42 @@ test('a place is free only while no order holds or may take money for it (§ 348
 	for (const viewer of ['waitlisted', 'maybe', 'declined', null]) {
 		assert.equal(isFreePlace(viewer, null), false, String(viewer));
 	}
+});
+
+test('a paid order holds the place whatever the answer says and whether or not a price is left (§ 3504)', () => {
+	for (const viewer of ['maybe', 'declined', 'waitlisted', 'going', null]) {
+		for (const priced of [true, false]) {
+			assert.equal(viewerHoldsPlace(priced, viewer, order('paid')), true, `${viewer} ${priced}`);
+			assert.equal(viewerHoldsPlace(priced, viewer, order('partially_refunded')), true, `${viewer} ${priced}`);
+		}
+	}
+});
+
+test('without money behind it only a going answer on a priced date is a place', () => {
+	const none = [null, order('pending'), order('canceled'), order('refunded'), order('refund_failed'), order('paid', true)];
+	for (const o of none) {
+		const said = o?.status ?? 'no order';
+		assert.equal(viewerHoldsPlace(true, 'going', o), true, said);
+		assert.equal(viewerHoldsPlace(false, 'going', o), false, said);
+		for (const viewer of ['maybe', 'waitlisted', 'declined', null]) {
+			assert.equal(viewerHoldsPlace(true, viewer, o), false, `${viewer}, ${said}`);
+		}
+	}
+});
+
+test('a cancel is told by the policy on the order, and an order without one is unknown', () => {
+	const start = '2026-07-01T18:00:00Z';
+	const twoHoursBefore = new Date('2026-07-01T16:00:00Z');
+	const say = (status: OrderStatus, refund_policy: 'full_until_start' | 'full_until_24h' | 'no_refund' | null) =>
+		cancelOutcome({ status, refund_policy }, twoHoursBefore, start);
+	assert.equal(say('paid', 'full_until_start'), 'refund');
+	assert.equal(say('paid', 'full_until_24h'), 'no_refund');
+	assert.equal(say('paid', 'no_refund'), 'no_refund');
+	assert.equal(say('paid', null), 'unknown');
+	assert.equal(say('partially_refunded', null), 'unknown');
+	assert.equal(say('pending', null), 'release');
+	assert.equal(say('refunded', 'full_until_start'), null);
+	assert.equal(cancelOutcome(null, twoHoursBefore, start), null);
 });
 
 test('the live order statuses are the ones events-cancel looks for', () => {

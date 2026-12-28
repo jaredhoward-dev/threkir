@@ -120,6 +120,7 @@ const HOLD: PendingOrderRow = {
   amount_cents: 2200,
   currency: 'usd',
   platform_fee_cents: 55,
+  refund_policy: 'full_until_24h',
 };
 const HOLD_CREATED_MS = Date.parse(HOLD.created_at);
 

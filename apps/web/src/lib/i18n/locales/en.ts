@@ -7305,6 +7305,7 @@ export const en = {
 	"clubEvent.returnedAlreadyPaid": "You had already paid for this event, so your second payment of {price} goes back to you. It can take a few days to arrive.",
 	"clubEvent.cancelRegistrationFailed": "Could not cancel your registration. Please try again.",
 	"clubEvent.cancelPolicyNoRefund": "This registration is past the refund window. Contact the host to cancel.",
+	"clubEvent.cancelPolicyUnknown": "The refund terms this registration was sold under aren't on record, so it can't be cancelled here. You keep your spot. Contact the host to cancel and ask about your refund.",
 	"clubEvent.cancelNoOrder": "We couldn't find a registration to cancel.",
 	"clubEvent.cancelRefundFailed": "The refund couldn't be started. Please try again, or contact the host.",
 	"clubEvent.cancelInstancePaidBody": "Everyone registered for this occurrence is refunded in full, whatever the refund policy says.",

@@ -23,7 +23,9 @@ import { USER_A } from '../fixtures/users';
  *       "Refund in progress" badge instead of a live Cancel button;
  *   (e) an order the bank reversed (status refund_failed, seat already gone)
  *       says so, on a page whose registered block cannot draw because there is
- *       no seat left to draw it for (decisions § 789 + § 825).
+ *       no seat left to draw it for (decisions § 789 + § 825);
+ *   (f) what a buyer is owed and may cancel follows their order: the answer on
+ *       the row, a new policy and a removed price change neither (§ 3504).
  */
 
 const RICHMOND_CLUB_ID = 'c1111111-0000-0000-0000-000000000001';
@@ -210,6 +212,85 @@ test.describe('paid registration self-cancel (slice P2)', () => {
 		});
 		// The seat is untouched — still registered.
 		await expect(page.getByText("You're registered")).toBeVisible();
+	});
+
+	/// A seated buyer of a class a week out, sold under full_until_24h.
+	async function seatedClass(name: string): Promise<{ id: string; title: string }> {
+		const title = `e2e-${name} ${Date.now()}`;
+		const startsAt = new Date(Date.now() + 7 * 24 * 3600 * 1000).toISOString();
+		const id = await insertEvent({
+			club_id: RICHMOND_CLUB_ID,
+			author_id: USER_A.id,
+			title,
+			category: 'class',
+			discipline: 'Mobility',
+			capacity: 10,
+			starts_at: startsAt
+		});
+		created.push(id);
+		cleanups.push(await priceEvent(USER_A.id, id));
+		cleanups.push(await seatBuyer(id, startsAt, USER_A.id, USER_A.id));
+		return { id, title };
+	}
+
+	test('a paid place an older phone moved to Maybe is still registered and can be cancelled', async ({ page }) => {
+		const { id, title } = await seatedClass('paidmaybe');
+		const { error } = await getAdminClient()
+			.from('event_attendees')
+			.update({ status: 'maybe' })
+			.eq('event_id', id)
+			.eq('user_id', USER_A.id);
+		expect(error).toBeNull();
+
+		await page.goto(`/clubs/${RICHMOND_SLUG}/events/${id}`);
+		await expect(page.getByRole('heading', { name: title })).toBeVisible({ timeout: 10_000 });
+		await expect(page.getByTestId('cancel-registration')).toBeVisible();
+		await expect(page.getByTestId('register-cta')).toHaveCount(0);
+	});
+
+	test('a policy and a price changed after the sale leave the buyer the terms they paid under', async ({ page }) => {
+		const { id, title } = await seatedClass('policychanged');
+		const { error } = await getAdminClient()
+			.from('event_pricing')
+			.update({ refund_policy: 'no_refund', price_cents: 9900 })
+			.eq('event_id', id);
+		expect(error).toBeNull();
+
+		await page.goto(`/clubs/${RICHMOND_SLUG}/events/${id}`);
+		await expect(page.getByRole('heading', { name: title })).toBeVisible({ timeout: 10_000 });
+		await expect(page.getByTestId('register-refund-policy')).toHaveText(/until 24 hours before/i);
+		await page.getByTestId('cancel-registration').click();
+		await expect(page.getByTestId('cancel-registration-dialog')).toContainText(/refunded \$22/i);
+	});
+
+	test('a price taken off after the sale leaves the buyer their Cancel', async ({ page }) => {
+		const { id, title } = await seatedClass('priceremoved');
+		const { error } = await getAdminClient().from('event_pricing').delete().eq('event_id', id);
+		expect(error).toBeNull();
+
+		await page.goto(`/clubs/${RICHMOND_SLUG}/events/${id}`);
+		await expect(page.getByRole('heading', { name: title })).toBeVisible({ timeout: 10_000 });
+		await expect(page.getByText("You're registered")).toBeVisible();
+		await expect(page.getByTestId('register-refund-policy')).toHaveText(/until 24 hours before/i);
+		await page.getByTestId('cancel-registration').click();
+		await expect(page.getByTestId('cancel-registration-dialog')).toContainText(/refunded \$22/i);
+	});
+
+	test('an order with no known policy sends the buyer to the host and claims no refund rule', async ({ page }) => {
+		const { id, title } = await seatedClass('policyunknown');
+		const { error } = await getAdminClient()
+			.from('event_orders')
+			.update({ refund_policy: null })
+			.eq('event_id', id);
+		expect(error).toBeNull();
+
+		await page.goto(`/clubs/${RICHMOND_SLUG}/events/${id}`);
+		await expect(page.getByRole('heading', { name: title })).toBeVisible({ timeout: 10_000 });
+		await expect(page.getByTestId('register-refund-policy')).toHaveCount(0);
+		await page.getByTestId('cancel-registration').click();
+		const dialog = page.getByTestId('cancel-registration-dialog');
+		await expect(dialog).toContainText(/contact the host/i);
+		await expect(dialog).not.toContainText(/past the refund window/i);
 	});
 
 	test('order mid-refund shows Refund in progress, not a live Cancel button', async ({ page }) => {

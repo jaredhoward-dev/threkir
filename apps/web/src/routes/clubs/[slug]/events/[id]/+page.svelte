@@ -152,7 +152,8 @@
 		refundNowAsks,
 		refundNowCopy,
 		refundNowRefusalKey,
-		resolveRefundEligibility,
+		cancelOutcome,
+		viewerHoldsPlace,
 		holdsPlace,
 		isFreePlace,
 		type OccurrenceRefunds,
@@ -710,14 +711,8 @@
 		return summaryKnown ? rsvpSummary.viewerStatus : null;
 	});
 
-	// A paid registration is the order-backed `going` row (not maybe/declined).
-	// A `waitlisted` row is one only when an order backs it — a buyer the
-	// capacity trigger demoted after paying. Since 20270726000002 a priced
-	// occurrence also has an UNPAID waitlist, and those rows hold no seat.
 	let viewerHasPaidSlot = $derived(
-		pricing != null &&
-			(viewerRsvpForActive === 'going' ||
-				(viewerRsvpForActive === 'waitlisted' && myOrder != null && holdsPlace(myOrder)))
+		viewerHoldsPlace(pricing != null, viewerRsvpForActive, myOrder)
 	);
 
 	let viewerHasFreePlace = $derived(
@@ -803,15 +798,26 @@
 	// being owed once the event has happened.
 	let refundFailed = $derived(pricingKnown && myOrder != null && myOrder.status === 'refund_failed');
 
-	// Whether a self-cancel of the current paid slot would refund the buyer,
-	// per the event's refund_policy and the time remaining. Pure mirror of the
-	// EF's server-side gate — used only to pick the confirm copy; the EF still
-	// decides authoritatively.
-	let cancelWouldRefund = $derived.by(() => {
-		if (!pricing || !activeInstance || myOrder?.status !== 'paid') return false;
-		return resolveRefundEligibility(pricing.refund_policy, new Date(nowTick), activeInstance)
-			.eligible;
-	});
+	// Used only to pick the confirm copy; events-cancel decides.
+	let cancelWould = $derived(
+		activeInstance ? cancelOutcome(myOrder, new Date(nowTick), activeInstance) : null
+	);
+
+	// What this buyer paid, which the event's price today need not be.
+	let paidFormatted = $derived(
+		myOrder
+			? formatPrice(fromMinorUnits(myOrder.amount_cents, myOrder.currency), {
+					currency: myOrder.currency.toUpperCase()
+				})
+			: priceFormatted
+	);
+
+	// The terms the page speaks of: a buyer's own once they have paid.
+	let shownRefundPolicy = $derived(
+		myOrder != null && holdsPlace(myOrder)
+			? myOrder.refund_policy
+			: (pricing?.refund_policy ?? null)
+	);
 
 	// Set while a posted group run's nested address forwards to the run's own
 	// page, so the skeleton holds rather than a club layout flashing up.
@@ -1058,11 +1064,15 @@
 		}
 		courseChoiceFailed = course === null && courseChoiceFor !== instance;
 		// The buyer's own order for this instance, so the registered-state
-		// surface can offer Cancel + reflect an in-flight refund (P2). Only
-		// meaningful on a priced event with a signed-in viewer.
+		// surface can offer Cancel + reflect an in-flight refund (P2).
 		const buyer = !!price?.value && myUserId !== null;
 		const [order, place, returned] = await Promise.all([
-			buyer ? money.read(fetchMyOrder(ev.id, instance)) : null,
+			// A price taken off leaves the people who paid it with an order.
+			buyer
+				? money.read(fetchMyOrder(ev.id, instance))
+				: myUserId !== null
+					? details.read(fetchMyOrder(ev.id, instance))
+					: null,
 			buyer
 				? fetchMyWaitlistPlace(ev.id, instance).catch((e: unknown) => {
 						console.error('waitlist place read failed:', e);
@@ -2530,11 +2540,13 @@
 			const key =
 				code === 'policy_no_refund'
 					? 'clubEvent.cancelPolicyNoRefund'
-					: code === 'no_cancelable_order'
-						? 'clubEvent.cancelNoOrder'
-						: code === 'stripe_refund_failed'
-							? 'clubEvent.cancelRefundFailed'
-							: null;
+					: code === 'refund_policy_unknown'
+						? 'clubEvent.cancelPolicyUnknown'
+						: code === 'no_cancelable_order'
+							? 'clubEvent.cancelNoOrder'
+							: code === 'stripe_refund_failed'
+								? 'clubEvent.cancelRefundFailed'
+								: null;
 			showToast(
 				key
 					? m(key)
@@ -3010,6 +3022,39 @@
 						</div>
 					</div>
 				{/if}
+				{#snippet refundPolicyLine()}
+					{#if shownRefundPolicy !== null}
+						<p class="register-refund-policy" data-testid="register-refund-policy">
+							{shownRefundPolicy === 'full_until_start'
+								? m('clubEvent.refundPolicyFullUntilStart')
+								: shownRefundPolicy === 'full_until_24h'
+									? m('clubEvent.refundPolicyFullUntil24h')
+									: m('clubEvent.refundPolicyNoRefund')}
+						</p>
+					{/if}
+				{/snippet}
+				{#snippet paidPlace()}
+					<div class="register-status registered" role="status">
+						<span class="material-symbols" aria-hidden="true">check_circle</span>
+						{m('clubEvent.registered')}
+					</div>
+					{#if refundPending}
+						<p class="register-status processing" role="status">
+							<span class="material-symbols" aria-hidden="true">hourglass_top</span>
+							{m('clubEvent.refundPending')}
+						</p>
+					{:else}
+						<button
+							type="button"
+							class="btn btn-secondary register-cancel"
+							onclick={() => (cancellingRegistration ? undefined : (showCancelRegistration = true))}
+							aria-disabled={cancellingRegistration || eventGone}
+							data-testid="cancel-registration"
+						>
+							{m('clubEvent.cancelRegistration')}
+						</button>
+					{/if}
+				{/snippet}
 				{#if returnedPayment && pricingKnown && !refundFailed}
 					<div class="cancelled-banner" role="status" data-testid="returned-payment">
 						<span class="material-symbols" aria-hidden="true">payments</span>
@@ -3061,13 +3106,7 @@
 							<span class="register-price-label">{m('clubEvent.priceLabel')}</span>
 							<span class="register-price-amount">{priceFormatted}</span>
 						</div>
-						<p class="register-refund-policy" data-testid="register-refund-policy">
-							{pricing.refund_policy === 'full_until_start'
-								? m('clubEvent.refundPolicyFullUntilStart')
-								: pricing.refund_policy === 'full_until_24h'
-									? m('clubEvent.refundPolicyFullUntil24h')
-									: m('clubEvent.refundPolicyNoRefund')}
-						</p>
+						{@render refundPolicyLine()}
 						{#if paymentState === 'processing'}
 							<p class="register-status processing" role="status">
 								<span class="material-symbols" aria-hidden="true">hourglass_top</span>
@@ -3111,26 +3150,7 @@
 								{m('clubEvent.cantMakeIt')}
 							</button>
 						{:else if regState === 'already_registered'}
-							<div class="register-status registered" role="status">
-								<span class="material-symbols" aria-hidden="true">check_circle</span>
-								{m('clubEvent.registered')}
-							</div>
-							{#if refundPending}
-								<p class="register-status processing" role="status">
-									<span class="material-symbols" aria-hidden="true">hourglass_top</span>
-									{m('clubEvent.refundPending')}
-								</p>
-							{:else}
-								<button
-									type="button"
-									class="btn btn-secondary register-cancel"
-									onclick={() => (cancellingRegistration ? undefined : (showCancelRegistration = true))}
-									aria-disabled={cancellingRegistration || eventGone}
-									data-testid="cancel-registration"
-								>
-									{m('clubEvent.cancelRegistration')}
-								</button>
-							{/if}
+							{@render paidPlace()}
 						{:else if offerState.kind === 'offered'}
 							<div class="register-status offered" role="status" data-testid="waitlist-offer">
 								<span class="material-symbols" aria-hidden="true">hourglass_top</span>
@@ -3195,6 +3215,11 @@
 									: m('clubEvent.registerForPrice', { price: priceFormatted })}
 							</button>
 						{/if}
+					</div>
+				{:else if !isPast && pricingKnown && viewerHasPaidSlot}
+					<div class="register-box" data-testid="register-box">
+						{@render refundPolicyLine()}
+						{@render paidPlace()}
 					</div>
 				{:else if !isPast && auth.user && pricingKnown}
 					{#if courses.length > 1}
@@ -4299,9 +4324,11 @@
 	title={m('clubEvent.cancelRegistrationTitle')}
 	message={myOrder?.status === 'pending'
 		? m('clubEvent.cancelRegistrationPending')
-		: cancelWouldRefund
-			? m('clubEvent.cancelRegistrationRefundable', { price: priceFormatted })
-			: m('clubEvent.cancelRegistrationNoRefund', { price: priceFormatted })}
+		: cancelWould === 'unknown'
+			? m('clubEvent.cancelPolicyUnknown')
+			: cancelWould === 'refund' && myOrder?.status === 'paid'
+				? m('clubEvent.cancelRegistrationRefundable', { price: paidFormatted })
+				: m('clubEvent.cancelRegistrationNoRefund', { price: paidFormatted })}
 	confirmLabel={m('clubEvent.cancelRegistrationConfirm')}
 	cancelLabel={m('clubEvent.keepRegistration')}
 	onconfirm={confirmCancelRegistration}
