@@ -11193,7 +11193,29 @@ class ApiClient {
         .eq(GymWorkoutRow.colUserId, uid)
         .order(GymWorkoutRow.colStartedAt, ascending: false)
         .limit(limit);
-    final workouts = (ws as List).cast<Map<String, dynamic>>();
+    return _withGymSets((ws as List).cast<Map<String, dynamic>>());
+  }
+
+  /// Those of the workouts [ids] the account still has, whatever their dates,
+  /// in the shape of [fetchGymWorkoutsWithSets]. One left out is gone, so this
+  /// throws rather than answer for nobody, or for another account.
+  Future<List<({Map<String, dynamic> workout, List<Map<String, dynamic>> sets})>>
+      fetchGymWorkoutsWithSetsByIds(List<String> ids) async {
+    final uid = _signedInUserId();
+    final read = await _withGymSets(await readChunked<Map<String, dynamic>>(
+      ids,
+      (chunk) async => _client
+          .from(GymWorkoutRow.table)
+          .select()
+          .eq(GymWorkoutRow.colUserId, uid)
+          .inFilter(GymWorkoutRow.colId, chunk),
+    ));
+    _sameAccount(uid);
+    return read;
+  }
+
+  Future<List<({Map<String, dynamic> workout, List<Map<String, dynamic>> sets})>>
+      _withGymSets(List<Map<String, dynamic>> workouts) async {
     if (workouts.isEmpty) return [];
     final ids = [for (final w in workouts) w[GymWorkoutRow.colId] as String];
     final ss = await readChunked(
@@ -12371,6 +12393,23 @@ class ApiClient {
     required DateTime startedAt,
     required String itemName,
     String? mealSlot,
+  /// Those of the food entries [ids] the account still has, whatever their
+  /// dates. One left out is gone, so this throws rather than answer for nobody,
+  /// or for another account.
+  Future<List<FoodLogRow>> fetchFoodLogByIds(List<String> ids) async {
+    final uid = _signedInUserId();
+    final rows = await readChunked<Map<String, dynamic>>(
+      ids,
+      (chunk) async => _client
+          .from(FoodLogRow.table)
+          .select()
+          .eq(FoodLogRow.colUserId, uid)
+          .inFilter(FoodLogRow.colId, chunk),
+    );
+    _sameAccount(uid);
+    return rows.map(FoodLogRow.fromJson).toList();
+  }
+
     double? calories,
     double? proteinG,
     double? carbsG,

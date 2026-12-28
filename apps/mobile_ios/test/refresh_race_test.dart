@@ -36,6 +36,10 @@ Map<String, dynamic> _row(String id,
       'recorded_at': DateTime.now().toUtc().toIso8601String(),
     };
 
+/// For a refresh with no workout to ask about.
+Future<List<GymServerWorkout>> _noAsk(List<String> ids) =>
+    throw StateError('asked about $ids');
+
 typedef _Kind = (
   OfflineSyncStore Function(),
   Future<void> Function(OfflineSyncStore, List<Map<String, dynamic>>),
@@ -277,7 +281,7 @@ void main() {
         await _keep(store, _row('made', at: _july), SyncState.pendingCreate);
         await _send(store, 'made');
         return [(workout: _row('w1'), sets: const [])];
-      }, fetchLimit: 1);
+      }, fetchLimit: 1, ask: (ids) async => const []);
       expect(store.rowsById.keys, unorderedEquals(['w1', 'made', 'older']));
     });
 
@@ -459,13 +463,14 @@ void main() {
       final first = store.refreshFromServer(() async {
         await slow.future;
         return [(workout: _row('w1'), sets: const [])];
-      }, fetchLimit: 2);
+      }, fetchLimit: 2, ask: _noAsk);
       await store.refreshFromServer(
           () async => [
                 (workout: _row('w1'), sets: const []),
                 (workout: _row('w2', at: _july), sets: const []),
               ],
-          fetchLimit: 2);
+          fetchLimit: 2,
+          ask: _noAsk);
       slow.complete();
       await first;
       expect(store.rowsById.keys, unorderedEquals(['w1', 'w2']));
@@ -486,13 +491,14 @@ void main() {
       final first = store.refreshFromServer(() async {
         await slow.future;
         return [(workout: _row('w1'), sets: const [])];
-      }, fetchLimit: 2);
+      }, fetchLimit: 2, ask: _noAsk);
       await other.refreshFromServer(
           () async => [
                 (workout: _row('w1'), sets: const []),
                 (workout: _row('w2', at: _july), sets: const []),
               ],
-          fetchLimit: 2);
+          fetchLimit: 2,
+          ask: _noAsk);
       slow.complete();
       await first;
       expect(store.rowsById.keys, unorderedEquals(['w1', 'w2', 'mine']));

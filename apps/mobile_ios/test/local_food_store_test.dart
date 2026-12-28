@@ -6,6 +6,7 @@ import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../lib/local_activities.dart' show kActivityTimelineLimit;
 import '../lib/local_food_store.dart';
 import '../lib/offline_sync_store.dart' show kUnknownStoredClock;
 
@@ -26,6 +27,17 @@ class _FakeFoodApi extends ApiClient {
   @override
   Future<List<FoodLogRow>> fetchRecentFoodLog({required int limit}) async =>
       recent.take(limit).toList();
+
+  final asked = <String>[];
+
+  /// What the account has of the entries asked about by id; null fails.
+  List<FoodLogRow>? byId = const [];
+
+  @override
+  Future<List<FoodLogRow>> fetchFoodLogByIds(List<String> ids) async {
+    asked.addAll(ids);
+    return byId ?? (throw const SocketException('offline'));
+  }
 
   final Completer<void> createStarted = Completer<void>();
   Completer<void>? createGate;
@@ -650,6 +662,39 @@ void main() {
       await store.refreshRecent(
           _FakeFoodApi()..recent = [server('kept', DateTime.utc(2026, 6, 1))]);
       expect([for (final r in store.rows) r['id']], ['kept']);
+    });
+
+    // Decisions § 3545.
+    test('an entry a full page left out is asked about before it goes',
+        () async {
+      final start = DateTime.utc(2026, 6, 1);
+      final january = DateTime.utc(2026, 1, 1);
+      await store.replaceFromServer([
+        for (final id in ['moved', 'deleted'])
+          _serverRow(id, startedAt: start.add(const Duration(days: 30))),
+        _serverRow('older', startedAt: january),
+      ]);
+      final api = _FakeFoodApi()
+        ..recent = [
+          for (var i = 0; i < kActivityTimelineLimit; i++)
+            server('p$i', start.add(Duration(minutes: i))),
+        ]
+        ..byId = null;
+      Set<Object?> beyondPage() => {
+            for (final r in store.rows)
+              if (!(r['id'] as String).startsWith('p')) r['id'],
+          };
+
+      await store.refreshRecent(api);
+      expect(api.asked, unorderedEquals(['moved', 'deleted']));
+      expect(beyondPage(), {'moved', 'deleted', 'older'},
+          reason: 'no answer is not "gone"');
+
+      api.byId = [server('moved', january)];
+      await store.refreshRecent(api);
+      expect(beyondPage(), {'moved', 'older'});
+      expect(store.rowsById['moved']!.startedAt, january);
+      expect(store.rowsById, hasLength(kActivityTimelineLimit + 2));
     });
 
     test('a full page keeps rows older than it, and at its edge', () async {

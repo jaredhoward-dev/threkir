@@ -99,6 +99,18 @@ void main() {
     expect(q.containsKey('started_at'), isFalse);
   });
 
+  test('entries asked about by id are the owner\'s, whatever their dates',
+      () async {
+    await api.fetchFoodLogByIds([for (var i = 0; i < 150; i++) 'f$i']);
+    expect(fake.requests, hasLength(2));
+    for (final r in fake.requests) {
+      final q = r.url.queryParameters;
+      expect(q['user_id'], 'eq.user-1');
+      expect(q['id'], startsWith('in.('));
+      expect(q.containsKey('started_at'), isFalse);
+    }
+  });
+
   test('a logged product goes in product_ref, never in external_id', () async {
     final at = DateTime(2026, 6, 1, 20);
     fake.pages.add([

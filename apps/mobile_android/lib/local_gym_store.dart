@@ -43,6 +43,12 @@ typedef GymEditStart = ({
   AccountMark mark,
 });
 
+/// A workout as the server answers with it.
+typedef GymServerWorkout = ({
+  Map<String, dynamic> workout,
+  List<Map<String, dynamic>> sets,
+});
+
 /// Sync state for a single gym workout. Alias of the shared [SyncState] so the
 /// store tests + screens keep the `GymSyncState` name.
 typedef GymSyncState = SyncState;
@@ -982,8 +988,10 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
   }
 
   /// Read the account's workouts with [fetch] and take them as
-  /// [replaceFromServer] does. Answers the page, or null when the store was
-  /// emptied by a sign-out meanwhile and nothing was taken.
+  /// [replaceFromServer] does. A workout held here that a full page left out is
+  /// asked about with [ask], by id: one moved to an earlier date is on the
+  /// account still (decisions § 3545). Answers the page, or null when the store
+  /// was emptied by a sign-out meanwhile and nothing was taken.
   Future<
       List<
           ({
@@ -999,9 +1007,47 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
             Function()
         fetch, {
     int? fetchLimit,
-  }) =>
-      refreshWith(
-          fetch, (page) => replaceFromServer(page, fetchLimit: fetchLimit));
+    required Future<List<GymServerWorkout>> Function(List<String> ids) ask,
+  }) async {
+    Future<({List<GymServerWorkout> page, AskedRows<GymServerWorkout>? asked})>
+        read() async {
+      final page = await fetch();
+      if (fetchLimit == null || page.length < fetchLimit) {
+        return (page: page, asked: null);
+      }
+      final inPage = {for (final w in page) w.workout['id']};
+      final start = _oldestOf(page);
+      return (
+        page: page,
+        asked: await askAbout(
+          [
+            for (final w in rowsById.values)
+              if (w.syncState == SyncState.synced &&
+                  !inPage.contains(w.id) &&
+                  !outsideFetchWindow(w.startedAt, start, null))
+                w.id,
+          ],
+          ask,
+        ),
+      );
+    }
+
+    final fresh = await refreshWith(
+      read,
+      (fresh) => replaceFromServer(fresh.page,
+          fetchLimit: fetchLimit, asked: fresh.asked),
+    );
+    return fresh?.page;
+  }
+
+  static DateTime? _oldestOf(List<GymServerWorkout> page) {
+    DateTime? oldest;
+    for (final w in page) {
+      final ts = parseServerTimestamp(w.workout['started_at']);
+      if (ts != null && (oldest == null || ts.isBefore(oldest))) oldest = ts;
+    }
+    return oldest;
+  }
 
   /// Replace the in-memory state from a fresh server fetch (workout rows
   /// each paired with their sets). Pending-* workouts are preserved as-is
@@ -1018,6 +1064,9 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
   /// With no [fetchLimit] / window this is a full replace — correct only when
   /// the caller fetched the COMPLETE set.
   ///
+  /// [asked] is what the server said of the workouts a full page left out: only
+  /// one it was asked about and no longer has goes.
+  ///
   /// Rows, mark and files change in one turn of the write chain, so nothing
   /// queued before or after can land between them (decisions § 3430). The app
   /// goes through [refreshFromServer], which also covers a sign-out while the
@@ -1029,13 +1078,14 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
     DateTime? windowStart,
     DateTime? windowEnd,
     int? fetchLimit,
+    AskedRows<GymServerWorkout>? asked,
   }) async {
     requireInitialised('replaceFromServer');
     final wipesBefore = wipes;
     await serialiseStoreWrite(dir!.path, () async {
       if (wipesBefore != wipes || answerOvertaken) return;
       await _takePage(
-          serverWorkouts, windowStart, windowEnd, fetchLimit);
+          serverWorkouts, windowStart, windowEnd, fetchLimit, asked);
       notifyListeners();
       await rereadPeers();
     });
@@ -1047,16 +1097,13 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
     DateTime? windowStart,
     DateTime? windowEnd,
     int? fetchLimit,
+    AskedRows<GymServerWorkout>? asked,
   ) async {
     final fullPage = fetchLimit != null && serverWorkouts.length >= fetchLimit;
     final everything = windowStart == null && windowEnd == null && !fullPage;
     DateTime? oldest;
     if (windowStart == null && fullPage) {
-      for (final w in serverWorkouts) {
-        final ts = parseServerTimestamp(w.workout['started_at']);
-        if (ts != null && (oldest == null || ts.isBefore(oldest))) oldest = ts;
-      }
-      windowStart = oldest;
+      windowStart = oldest = _oldestOf(serverWorkouts);
     }
     // A workout the page holds is taken from it, however far back the copy held
     // here is dated.
@@ -1067,14 +1114,15 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
       if (entry.value.syncState != SyncState.synced) {
         preserved[entry.key] = entry.value;
       } else if (!inPage.contains(entry.key) &&
-          outsideFetchWindow(entry.value.startedAt, windowStart, windowEnd)) {
+          (outsideFetchWindow(entry.value.startedAt, windowStart, windowEnd) ||
+              (asked != null && !asked.ids.contains(entry.key)))) {
         preserved[entry.key] = entry.value;
       } else {
         syncedLocal[entry.key] = entry.value;
       }
     }
     final next = <String, StoredGymWorkout>{};
-    for (final w in serverWorkouts) {
+    for (final w in [...serverWorkouts, ...?asked?.rows]) {
       final id = w.workout['id'] as String;
       if (preserved.containsKey(id)) {
         next[id] = preserved.remove(id)!;
