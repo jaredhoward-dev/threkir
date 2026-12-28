@@ -1213,14 +1213,21 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
   @override
   Future<void> pushCreate(ApiClient api, StoredGymWorkout first) async {
     final earlier = first.creates;
-    if (first.restored && earlier.isEmpty) {
+    // A restore made signed out, not sent yet and not on the account. Only this
+    // first send may pass the hour a delete holds the id for (decisions
+    // § 3545): it is noted before it goes, so sending it again is a first save
+    // like any other, which a delete made since then stops.
+    final restoring = first.restored && earlier.isEmpty;
+    if (restoring) {
       final held = (await api.saveGymWorkoutEdit(first.id, seen: null)).copy;
       if (held != null) return _pushRestored(api, first, held);
     }
     // Sent before as it stands, or by an app version that kept no record of
     // what it sent, where this one alone would be taken for the one stored.
     if (earlier.any((c) => c.version == _stampOf(first)) ||
-        (earlier.isEmpty && (first.editedSinceSent || first.base != null))) {
+        (earlier.isEmpty &&
+            !restoring &&
+            (first.editedSinceSent || first.base != null))) {
       return _pushCreate(api, first, earlier);
     }
     // One sent before has no answer: with no signal this read fails, so no
@@ -1231,7 +1238,7 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
     }
     final noted = await _noteCreate(first);
     if (noted == null) return;
-    await _pushCreate(api, noted, earlier);
+    await _pushCreate(api, noted, earlier, restoring: restoring);
     await markSynced(noted);
   }
 
@@ -1300,11 +1307,14 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
   Future<void> _pushCreate(
     ApiClient api,
     StoredGymWorkout stored,
-    List<GymWorkoutCopy> earlier,
-  ) async {
+    List<GymWorkoutCopy> earlier, {
+    bool restoring = false,
+  }) async {
     final GymWorkoutRow landed;
     try {
-      landed = await _create(api, stored);
+      landed = restoring
+          ? await _createRestored(api, stored)
+          : await _create(api, stored);
     } on GymWorkoutInTrashException {
       if (!stored.editedSinceSent) {
         // The first save may have been cut short before its sets, which the
@@ -1331,6 +1341,20 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
       return _pushEdit(api, stored, stored.notice, creates: earlier);
     }
     await _takeAccountCopy(api, stored);
+  }
+
+  /// Refused with nothing in Recently deleted to say why, the row goes the way
+  /// a restore made signed in sends it, and the first save then finds it there
+  /// and gives it its sets.
+  static Future<GymWorkoutRow> _createRestored(
+      ApiClient api, StoredGymWorkout stored) async {
+    try {
+      return await _create(api, stored);
+    } on GymWorkoutNotSavedException {
+      await api.upsertGymWorkoutRowRaw(
+          {...stored.row, 'last_modified_at': _stampOf(stored)});
+      return _create(api, stored);
+    }
   }
 
   static Future<GymWorkoutRow> _create(ApiClient api, StoredGymWorkout stored) =>

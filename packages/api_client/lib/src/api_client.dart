@@ -184,6 +184,13 @@ enum TrashMove {
 /// nothing: the workout is not the version named, or is not there.
 enum GymWorkoutSaveStatus { saved, changed, gone }
 
+/// [ApiClient.createGymWorkout] saved nothing and the workout is not in Recently
+/// deleted: it was deleted within the hour with nothing left to restore
+/// (decisions § 3408), or the id is another account's.
+class GymWorkoutNotSavedException extends StateError {
+  GymWorkoutNotSavedException() : super('gym workout not saved');
+}
+
 /// [ApiClient.createGymWorkout] saved nothing: the workout is in Recently
 /// deleted.
 class GymWorkoutInTrashException implements Exception {
@@ -11481,7 +11488,8 @@ class ApiClient {
   /// [lastModifiedAt] was edited since.
   ///
   /// Throws a [GymWorkoutInTrashException], with nothing saved, when the
-  /// workout is in Recently deleted (decisions § 3408).
+  /// workout is in Recently deleted (decisions § 3408), and a
+  /// [GymWorkoutNotSavedException] when it was refused for another reason.
   Future<GymWorkoutRow> createGymWorkout({
     String? id,
     String? title,
@@ -11528,7 +11536,7 @@ class ApiClient {
       if ((await _trashed('gym_workout')).containsKey(id)) {
         throw GymWorkoutInTrashException(id);
       }
-      throw StateError('gym workout not saved');
+      throw GymWorkoutNotSavedException();
     }
     final workout = GymWorkoutRow.fromJson(stored);
     // A session carried on elsewhere writes its whole set list on every save,

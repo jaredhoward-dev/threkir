@@ -329,7 +329,10 @@ Before signing in, the phone restores into its own stores under the archive's
 ids, because there is no account to derive new ones from yet. A run the phone
 has from another source is skipped, a route already there keeps who can see it,
 and when the runs go up after signing in each is compared with the account
-(decisions § 3211).
+(decisions § 3211). A gym workout goes up as a restore the first time it is
+sent, so one deleted for good within the last hour is put back; sent again
+after that, it is an ordinary first save, which a later delete stops (decisions
+§ 3545).
 
 **Member names on the phone.** The phone finds every member of a backup by its
 `/`-separated name: a `\` in a member's name is read as `/`, so a backup that
