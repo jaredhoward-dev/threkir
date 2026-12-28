@@ -58,7 +58,7 @@ export const translation: GuideTranslation = {
 				},
 				{
 					type: 'p',
-					text: 'Se saiu da página de pagamento antes de pagar, o mesmo botão cancela a inscrição pendente: o seu lugar reservado é libertado e não é cobrado qualquer pagamento.',
+					text: 'Se saiu da página de pagamento antes de pagar, nada foi cobrado e não há nada a cancelar. O seu lugar fica reservado durante 15 minutos a partir do momento em que começou e depois é libertado. Se afinal quiser pagar, abra o evento e inscreva-se novamente.',
 				},
 			],
 		},
@@ -98,7 +98,7 @@ export const translation: GuideTranslation = {
 		's2.b0.i1': '46cf562b1c2b6db6',
 		's2.b0.i2': '769ffd95161fd1d5',
 		's2.b1': '36a76c72aba97bcd',
-		's2.b2': '3cd5377cc8a2bfcf',
+		's2.b2': '4be106ad0c36fad9',
 		's3.heading': '41bf02bef2f3e906',
 		's3.b0': '79864fedf6e2a3a4',
 		's4.heading': '9bc91646456ca461',

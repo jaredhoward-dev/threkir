@@ -1826,7 +1826,7 @@
           },
           {
             "type": "p",
-            "text": "Se você saiu do pagamento antes de pagar, o mesmo botão cancela a inscrição pendente: a vaga reservada para você é liberada e nenhum pagamento é cobrado."
+            "text": "Se você saiu do pagamento antes de pagar, nada foi cobrado e não há nada a cancelar. Sua vaga fica reservada por 15 minutos a partir do momento em que você começou e depois é liberada. Se quiser pagar depois, abra o evento e inscreva-se novamente."
           }
         ]
       },

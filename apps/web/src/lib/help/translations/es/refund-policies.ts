@@ -58,7 +58,7 @@ export const translation: GuideTranslation = {
 				},
 				{
 					type: 'p',
-					text: 'Si saliste del proceso de pago antes de pagar, el mismo botón cancela en su lugar la inscripción pendiente: tu plaza reservada se libera y no se cobra ningún pago.',
+					text: 'Si saliste del proceso de pago antes de pagar, no se cobró nada y no hay nada que cancelar. Tu plaza queda reservada durante 15 minutos desde que empezaste y después se libera. Si al final quieres pagar, abre el evento y vuelve a inscribirte.',
 				},
 			],
 		},
@@ -98,7 +98,7 @@ export const translation: GuideTranslation = {
 		's2.b0.i1': '46cf562b1c2b6db6',
 		's2.b0.i2': '769ffd95161fd1d5',
 		's2.b1': '36a76c72aba97bcd',
-		's2.b2': '3cd5377cc8a2bfcf',
+		's2.b2': '4be106ad0c36fad9',
 		's3.heading': '41bf02bef2f3e906',
 		's3.b0': '79864fedf6e2a3a4',
 		's4.heading': '9bc91646456ca461',

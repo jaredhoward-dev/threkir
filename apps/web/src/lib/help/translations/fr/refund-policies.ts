@@ -58,7 +58,7 @@ export const translation: GuideTranslation = {
 				},
 				{
 					type: 'p',
-					text: 'Si vous avez quitté le paiement avant de payer, le même bouton annule plutôt l\'inscription en attente : votre place réservée est libérée et aucun paiement n\'est prélevé.',
+					text: 'Si vous avez quitté le paiement avant de payer, rien n\'a été prélevé et il n\'y a rien à annuler. Votre place est réservée pendant 15 minutes à partir du début du paiement, puis libérée. Pour payer finalement, ouvrez l\'événement et inscrivez-vous à nouveau.',
 				},
 			],
 		},
@@ -98,7 +98,7 @@ export const translation: GuideTranslation = {
 		's2.b0.i1': '46cf562b1c2b6db6',
 		's2.b0.i2': '769ffd95161fd1d5',
 		's2.b1': '36a76c72aba97bcd',
-		's2.b2': '3cd5377cc8a2bfcf',
+		's2.b2': '4be106ad0c36fad9',
 		's3.heading': '41bf02bef2f3e906',
 		's3.b0': '79864fedf6e2a3a4',
 		's4.heading': '9bc91646456ca461',
