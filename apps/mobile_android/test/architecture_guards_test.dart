@@ -669,7 +669,7 @@ void main() {
         source,
         r'Future<void> _stop\(\)\s*async\s*\{',
       );
-      final saveIdx = body.indexOf('widget.runStore.save(');
+      final saveIdx = body.indexOf('widget.runStore.saveRecording(');
       final clearIdx = body.indexOf('widget.runStore.clearInProgress(');
       expect(saveIdx, greaterThan(-1),
           reason: '_stop must call runStore.save(run)');
@@ -701,7 +701,7 @@ void main() {
         source,
         r'Future<void> _stop\(\)\s*async\s*\{',
       );
-      final saveIdx = body.indexOf('widget.runStore.save(');
+      final saveIdx = body.indexOf('widget.runStore.saveRecording(');
       // Find every `if (!mounted) return` (or `if (!mounted)`) that
       // appears BEFORE the save call. There must be zero — the save
       // must be unconditional on widget mount state.

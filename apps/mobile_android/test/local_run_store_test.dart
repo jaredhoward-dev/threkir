@@ -1423,6 +1423,43 @@ void main() {
       expect(store.runs.single.metadata?['created_by_user_id'], 'user-a');
     });
 
+    test('a recording stays its starter\'s, and uploads only as theirs',
+        () async {
+      String? user = 'user-b';
+      final store = LocalRunStore()..currentUserIdProvider = () => user;
+      await store.init(overrideDirectory: tempDir);
+      await store.saveRecording(makeRun(id: 'r-1'), owner: 'user-a');
+      expect(store.runs, isEmpty);
+      expect(store.unsyncedRuns, isEmpty);
+      user = null;
+      expect(store.runs, isEmpty);
+      user = 'user-a';
+      expect(store.runs.single.id, 'r-1');
+      expect(store.unsyncedRuns.single.id, 'r-1');
+    });
+
+    test('a recording started signed out is claimed as any run is', () async {
+      final store = LocalRunStore()..currentUserIdProvider = () => 'user-b';
+      await store.init(overrideDirectory: tempDir);
+      await store.saveRecording(makeRun(id: 'r-1'), owner: null);
+      expect(store.runs.single.metadata?['created_by_user_id'], 'user-b');
+    });
+
+    test('a recording that outlives its account is not hidden for good',
+        () async {
+      String? user = 'user-a';
+      final store = LocalRunStore()..currentUserIdProvider = () => user;
+      await store.init(overrideDirectory: tempDir);
+      await store.eraseOwner('user-a');
+      user = null;
+      final run =
+          makeRun(id: 'r-1', metadata: {'created_by_user_id': 'user-a'});
+      await store.saveInProgress(run);
+      expect(recordingOwner((await store.loadInProgress())!), isNull);
+      await store.saveRecording(run, owner: 'user-a');
+      expect(store.runs.single.metadata?['created_by_user_id'], isNull);
+    });
+
     test('tag persists across cold start', () async {
       var store = LocalRunStore();
       await store.init(overrideDirectory: tempDir);

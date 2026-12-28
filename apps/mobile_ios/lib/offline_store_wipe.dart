@@ -1,10 +1,12 @@
 import 'dart:io';
 
+import 'package:core_models/core_models.dart' show MetadataKeys;
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'account_erasure_markers.dart';
 import 'gym_compose_draft.dart';
+import 'in_progress_recovery.dart' show keepPartialFor;
 import 'last_browse_fix.dart';
 import 'local_crossings_store.dart';
 import 'local_run_store.dart';
@@ -67,30 +69,55 @@ Future<void> wipeScreenOwnedOfflineStores({
   }
 }
 
-/// Drop the crash-recovery snapshot of a run in progress.
+/// Put away what a sign-out finds of an unfinished recording: the checkpoint
+/// of one the app was killed in, and the hand-off of one whose screen was torn
+/// down ([orphanedRecording]). Each is saved as a finished run of the account
+/// it was started under, so nobody else is offered it and that account has it
+/// when they sign in again (decisions § 3476).
 ///
-/// The one artifact the per-row wipe above cannot reach, and the only file in
-/// the run store that carries no owner tag. Recovery runs at COLD START,
-/// after `currentUserIdProvider` is wired, and stamps whatever it finds with
-/// whoever is signed in at that moment (§67). So a partial left behind by A —
-/// app force-killed mid-run, A signs out, B signs in, next cold start — is
-/// promoted into B's list as B's own run and pushed to B's account, GPS trace
-/// and all. Sign-out is the boundary where nothing of the prior user may
-/// survive, and this file was the exemption.
+/// A checkpoint that names nobody goes to [departing], who would have been
+/// asked to resume it; with [writtenBy], only if it is no newer. With neither
+/// it is left as it is. So is that of a run being recorded now ([recording]):
+/// it names its owner, and the recorder writes it again anyway.
 ///
-/// Clearing it costs at most the tail of a recording that was live at
-/// sign-out: the run screen re-writes the snapshot on its next incremental
-/// tick, and `_stop` saves from memory rather than from this file.
-///
-/// The in-memory hand-off of a run whose screen was torn down mid-run
-/// ([orphanedRecording]) is the same snapshot by another route, and goes with
-/// it.
+/// Throws, with the checkpoint left, when it could not be saved.
+Future<void> keepInProgressRecording(
+  LocalRunStore store, {
+  required String? departing,
+  bool recording = false,
+  DateTime? writtenBy,
+}) async {
+  final orphan = orphanedRecording.value;
+  orphanedRecording.value = null;
+  if (orphan != null) {
+    final owner = recordingOwner(orphan) ?? departing;
+    if (owner != null) await keepPartialFor(store, orphan, owner);
+  }
+  if (recording) return;
+  final partial = await store.loadInProgress();
+  if (partial == null) return;
+  var owner = recordingOwner(partial);
+  if (owner == null) {
+    final savedAt = DateTime.tryParse(
+        '${partial.metadata?[MetadataKeys.inProgressSavedAt]}');
+    if (writtenBy == null || savedAt == null || !savedAt.isAfter(writtenBy)) {
+      owner = departing;
+    }
+  }
+  if (owner == null) return;
+  await keepPartialFor(store, partial, owner);
+  await store.clearInProgress();
+}
+
+/// Drop the crash-recovery snapshot of a run in progress, and the hand-off of
+/// a torn-down run screen ([orphanedRecording]): its account has been deleted.
+/// A sign-out keeps them instead ([keepInProgressRecording]).
 Future<void> wipeInProgressRecording(LocalRunStore store) async {
   orphanedRecording.value = null;
   try {
     await store.clearInProgress();
   } catch (e) {
-    debugPrint('In-progress recording wipe on signedOut failed: $e');
+    debugPrint('In-progress recording wipe failed: $e');
   }
 }
 
@@ -122,10 +149,19 @@ Future<void> finishSignOut({
   required bool clientStarted,
   required String? signedIn,
   required Map<String, Future<void> Function(String userId)> settings,
+  LocalRunStore? runStore,
 }) async {
   final cut = markers.signOutUnfinished;
   // A client that failed to start looks the same as a sign-out.
   if (cut == null || !clientStarted) return;
+  if (runStore != null) {
+    try {
+      await keepInProgressRecording(runStore,
+          departing: cut.userId, writtenBy: cut.at);
+    } catch (e) {
+      debugPrint('Sign-out: the run in progress was not put away: $e');
+    }
+  }
   // The app may have been closed before the push bridge heard of it.
   await PushTokenDebt.owe();
   await wipeMapPositions();

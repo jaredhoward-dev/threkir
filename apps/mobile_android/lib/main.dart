@@ -53,7 +53,8 @@ import 'run_attestation.dart';
 import 'screens/home_screen.dart';
 import 'screens/onboarding_screen.dart';
 import 'screens/roadbook_screen.dart' show currentRoadbookRouteId;
-import 'screens/run_screen.dart' show runResumePending, runSessionBusy;
+import 'screens/run_screen.dart'
+    show runRecordingActive, runResumePending, runSessionBusy;
 import 'missing_run_pull.dart' show pullChangedRuns;
 import 'server_refresh.dart';
 import 'settings_cache.dart';
@@ -454,21 +455,29 @@ void main() async {
       clientStarted: api != null,
       signedIn: api?.userId,
       settings: settingsErasureSteps(api: api, settingsSync: settingsSync),
+      runStore: store,
     );
   }
 
   // Recovery runs AFTER the owner-tag providers are wired, not before:
   // `store.save` only stamps `created_by_user_id` when the provider is
-  // set, and the in-progress file itself is never tagged. Recovering
+  // set, and a checkpoint started signed out names nobody. Recovering
   // first left the run untagged, which `filterRunsForCurrentUser` reads
   // as adoptable — so on a shared device the next account to sign in
   // would push a previous user's crashed run as its own (§67).
   try {
-    final partial = await store.loadInProgress();
+    var partial = await store.loadInProgress();
+    final owner = partial == null ? null : recordingOwner(partial);
+    final signedIn = api?.userId;
+    if (owner != null && signedIn != null && owner != signedIn) {
+      await keepPartialFor(store, partial!, owner);
+      await store.clearInProgress();
+      partial = null;
+    }
     final evaluation = evaluateInProgressPartial(partial);
     switch (evaluation.outcome) {
       case InProgressOutcome.recovered:
-        await store.save(evaluation.recovered!);
+        await store.saveRecording(evaluation.recovered!, owner: owner);
         recoveredRun = evaluation.recovered;
         await store.clearInProgress();
       case InProgressOutcome.resumable:
@@ -719,9 +728,10 @@ void main() async {
           debugPrint('Screen-owned store wipe on signedOut failed: $e');
         }));
         // The run store's rows are owner-tagged and stay (a re-signing-in
-        // account keeps its own history), but the in-progress snapshot is
-        // not tagged and would be adopted by whoever signs in next.
-        wipes.add(wipeInProgressRecording(store));
+        // account keeps its own history); an unfinished run joins them. Left
+        // unsaved, the next start does it, so the sign-out note stays.
+        wipes.add(keepInProgressRecording(store,
+            departing: departingUserId, recording: runRecordingActive.value));
         wipes.add(wipeMapPositions());
         wipes.add(wipeListFilters());
         // Race plans and the watch's sent-route ids name no account.
