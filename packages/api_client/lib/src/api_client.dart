@@ -3761,8 +3761,16 @@ class ApiClient {
     }
   }
 
+  static const _bestColumns = [
+    RunRow.colFastest5kS,
+    RunRow.colFastest10kS,
+    RunRow.colFastestHalfMarathonS,
+    RunRow.colFastestMarathonS,
+  ];
+
   /// Give run [runId], already on the server without a map, the track of
-  /// [from] and the bests read from it. Nothing else on the row is written,
+  /// [from] and those bests read from it that the run lacks. Nothing else on
+  /// the row is written,
   /// and a run that has a map, or is not the caller's, is left alone. Heart
   /// rate goes up only with consent, as in [saveRun].
   ///
@@ -3786,14 +3794,14 @@ class ApiClient {
     sameUser();
     Future<Map<String, dynamic>?> stored() => _client
         .from(RunRow.table)
-        .select(RunRow.colTrackUrl)
+        .select([RunRow.colTrackUrl, ..._bestColumns].join(','))
         .eq(RunRow.colId, runId)
         .eq(RunRow.colUserId, userId)
         .maybeSingle();
-    final before = await stored();
+    var held = await stored();
     sameUser();
-    if (before == null) return TrackAttach.noRun;
-    if (before[RunRow.colTrackUrl] != null) return TrackAttach.alreadyThere;
+    if (held == null) return TrackAttach.noRun;
+    if (held[RunRow.colTrackUrl] != null) return TrackAttach.alreadyThere;
     Future<String> upload({required bool replace}) => _uploadTrack(
         userId: userId, runId: runId, track: source.track, replace: replace);
     String path;
@@ -3802,9 +3810,9 @@ class ApiClient {
     } on StorageException catch (e) {
       if (e.statusCode != '409') rethrow;
       sameUser();
-      final now = await stored();
-      if (now == null) return TrackAttach.noRun;
-      if (now[RunRow.colTrackUrl] != null) return TrackAttach.alreadyThere;
+      held = await stored();
+      if (held == null) return TrackAttach.noRun;
+      if (held[RunRow.colTrackUrl] != null) return TrackAttach.alreadyThere;
       if (!await _trackIsLeftOver(userId, runId)) {
         throw StateError('another upload of the map of $runId is under way');
       }
@@ -3818,13 +3826,9 @@ class ApiClient {
         .from(RunRow.table)
         .update({
           RunRow.colTrackUrl: path,
-          for (final best in const [
-            RunRow.colFastest5kS,
-            RunRow.colFastest10kS,
-            RunRow.colFastestHalfMarathonS,
-            RunRow.colFastestMarathonS,
-          ])
-            if (row[best] case final seconds?) best: seconds,
+          for (final best in _bestColumns)
+            if (held[best] == null)
+              if (row[best] case final seconds?) best: seconds,
         })
         .eq(RunRow.colId, runId)
         .eq(RunRow.colUserId, userId)

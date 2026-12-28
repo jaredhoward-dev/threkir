@@ -161,7 +161,9 @@ class _FakeServer extends http.BaseClient {
     }
     if (path.endsWith('/rest/v1/runs') &&
         request.method == 'GET' &&
-        request.url.queryParameters['select'] == 'track_url') {
+        request.url.queryParameters['select'] ==
+            'track_url,fastest_5k_s,fastest_10k_s,'
+                'fastest_half_marathon_s,fastest_marathon_s') {
       return _json([?trackRow], 200, request);
     }
     if (path.endsWith('/rest/v1/runs') &&
@@ -348,6 +350,32 @@ void main() {
       expect(write.url.queryParameters['track_url'], 'is.null');
       expect(jsonDecode(write.body),
           {'track_url': 'user-1/web-2.json.gz', 'fastest_5k_s': 1500});
+    });
+
+    test('keeps the bests the run has and gives it only the ones it lacks',
+        () async {
+      fake.linked = [
+        {'id': 'web-2'},
+      ];
+      fake.trackRow = {
+        'track_url': null,
+        'fastest_5k_s': 1400,
+        'fastest_10k_s': null,
+      };
+      final both = Run(
+        id: from.id,
+        startedAt: from.startedAt,
+        duration: from.duration,
+        distanceMetres: from.distanceMetres,
+        track: from.track,
+        source: from.source,
+        externalId: from.externalId,
+        metadata: const {'fastest_5k_s': 1500, 'fastest_10k_s': 3100},
+      );
+      expect(await api.attachImportedTrack(runId: 'web-2', from: both),
+          TrackAttach.stored);
+      expect(jsonDecode(fake.runWrites.single.body),
+          {'track_url': 'user-1/web-2.json.gz', 'fastest_10k_s': 3100});
     });
 
     test('leaves a run that has a map, or that is not there, alone', () async {
