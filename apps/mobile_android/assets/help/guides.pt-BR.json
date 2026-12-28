@@ -2443,7 +2443,7 @@
           {
             "type": "note",
             "tone": "caution",
-            "text": "O encerramento não pode ser desfeito. Depois de encerrada a prova, os dispositivos dos corredores deixam de esperar um resultado. Para correr a mesma ocorrência de novo, prepare uma nova sessão."
+            "text": "O encerramento não pode ser desfeito. Depois de encerrada a prova, os dispositivos dos corredores deixam de esperar um resultado, e a corrida não pode ser preparada de novo."
           }
         ]
       },
@@ -2461,7 +2461,7 @@
           {
             "type": "note",
             "tone": "caution",
-            "text": "O cancelamento não pode ser desfeito. Use **Encerrar corrida** se as pessoas realmente correram e você quer os resultados delas."
+            "text": "Se você cancelou por engano, escolha **Preparar corrida** de novo."
           }
         ]
       },

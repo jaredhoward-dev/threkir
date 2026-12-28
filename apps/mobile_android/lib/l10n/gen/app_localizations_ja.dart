@@ -6787,8 +6787,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get eventRaceEndConfirmBody => 'レースを終了しますか？全ランナーのイベントが確定され、元に戻せません。';
 
   @override
-  String get eventRaceCancelConfirmBody =>
-      'レースを中止しますか？全ランナーのイベントが中止され、元に戻せません。';
+  String get eventRaceCancelConfirmBody => 'レースを中止しますか？全ランナーのイベントが中止されます。';
 
   @override
   String get eventUpdatePosted => 'クラブフィードに更新を投稿しました。';

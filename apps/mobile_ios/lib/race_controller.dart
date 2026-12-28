@@ -936,12 +936,14 @@ class RaceController extends ChangeNotifier {
       if (next != null && next.isSelfTimed) {
         next = await _withStartLine(next);
       }
+      final listed = {for (final r in rows) _raceKey(r.eventId, r.instanceStart)};
+      // A race cancelled and armed again freezes its lines again.
+      _coursePrefetched
+          .removeWhere((read) => !listed.any((key) => read.startsWith('$key|')));
       _setActive(next);
       unawaited(_writeActiveCache(next));
       if (next != null) unawaited(_prefetchCourse(next));
-      await _forgetUndoneUnless({
-        for (final r in rows) _raceKey(r.eventId, r.instanceStart),
-      });
+      await _forgetUndoneUnless(listed);
     } catch (e) {
       debugPrint('[RaceController._refresh] ${safeErrorLabel(e)}');
       // Offline: a self-timed or scheduled race found earlier still stands

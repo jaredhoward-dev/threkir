@@ -2443,7 +2443,7 @@
           {
             "type": "note",
             "tone": "caution",
-            "text": "Finalizar no se puede deshacer. Una vez finalizada, los dispositivos de los corredores dejan de esperar un resultado. Para volver a correr la misma ocurrencia, prepara una nueva sesión."
+            "text": "Finalizar no se puede deshacer. Una vez finalizada, los dispositivos de los corredores dejan de esperar un resultado y la carrera no se puede volver a preparar."
           }
         ]
       },
@@ -2461,7 +2461,7 @@
           {
             "type": "note",
             "tone": "caution",
-            "text": "Cancelar no se puede deshacer. Usa **Finalizar carrera** en su lugar si la gente llegó a correr y quieres sus resultados."
+            "text": "Si cancelaste por error, elige **Preparar carrera** de nuevo."
           }
         ]
       },

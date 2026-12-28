@@ -7396,7 +7396,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get eventRaceCancelConfirmBody =>
-      'Rennen abbrechen? Damit wird das Event für alle Läufer abgebrochen und kann nicht rückgängig gemacht werden.';
+      'Rennen abbrechen? Damit wird das Event für alle Läufer abgebrochen.';
 
   @override
   String get eventUpdatePosted => 'Update im Club-Feed veröffentlicht.';

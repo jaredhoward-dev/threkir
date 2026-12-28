@@ -13,14 +13,17 @@
 	import { initial, hashHue } from '#lib/format/avatar.ts';
 	import { runnerHandle } from '#lib/social/runner_handle.ts';
 	import {
-		RACE_ROW_POLL_CAP_MS,
-		RACE_ROW_POLL_MS,
+		RACE_REARM_POLL_CAP_MS,
+		RACE_REARM_POLL_MS,
 		RACE_ROW_TELL_AFTER,
 		RACE_RESULTS_POLL_CAP_MS,
 		RACE_RESULTS_POLL_FOR_MS,
 		RACE_RESULTS_POLL_MS,
+		raceRearmMs,
+		raceRowPace,
 		startRacePoll
 	} from '#lib/runs/race_poll.ts';
+	import { CoalescingRefetcher } from '#lib/runs/live_refetch.ts';
 	import { formatDuration as baseDuration, activeFormatLocale } from '#lib/format/time.ts';
 	import { page } from '$app/state';
 	import { afterNavigate, goto } from '$app/navigation';
@@ -1374,7 +1377,7 @@
 	$effect(() => {
 		void courses;
 		void activeInstance;
-		void linesFrozen;
+		void raceSession?.courses_frozen_at;
 		untrack(() => void loadCourseLines());
 	});
 
@@ -1927,6 +1930,7 @@
 			clearTimeout(pingRetryTimer);
 			pingRetryTimer = null;
 		}
+		resultsRefetcher.dispose();
 		if (channel) {
 			supabase.removeChannel(channel);
 			channel = null;
@@ -1937,28 +1941,47 @@
 	/**
 	 * Re-reads just the race row behind realtime, which is best-effort: a
 	 * dropped broadcast would leave a spectator on an old state. It stops once
-	 * the race is over and starts again for another date.
-	 * Two seconds, because five let `event-race-control.spec.ts` miss the
-	 * armed banner on a cold channel.
+	 * the race is over and starts again for another date or a re-armed race; a
+	 * cancelled one is still read, slowly, while it could be armed again.
+	 * Two seconds around the start, because five let
+	 * `event-race-control.spec.ts` miss the armed banner on a cold channel;
+	 * thirty at other times, and never for a class or social (decisions § 3482).
 	 */
 	let racePolling = $state(false);
 	// The poll has failed for a while: the race drawn may be old.
 	let raceStale = $state(false);
+	// A cancelled race can be armed again until two hours after its start.
+	let raceCancelled = $derived(raceKnown && raceSession?.status === 'cancelled');
+	let raceStartsAt = $derived(raceSession?.scheduled_start_at ?? raceSession?.window_opens_at ?? null);
 	let racePollFor = $derived(
 		racePolling &&
 			event &&
-			!(raceKnown && (raceSession?.status === 'finished' || raceSession?.status === 'cancelled'))
+			isAthletic &&
+			!(raceKnown && raceSession?.status === 'finished') &&
+			!(raceCancelled && activeException)
 			? event.id
 			: null
 	);
+	let racePaces = $state(0);
 	$effect(() => {
+		void racePaces;
 		const id = racePollFor;
 		const instance = activeInstance;
+		const rearmMs = raceCancelled && instance ? raceRearmMs(raceStartsAt ?? instance, Date.now()) : undefined;
 		raceStale = false;
-		if (!id || !instance) return;
+		if (!id || !instance || rearmMs === 0) return;
+		const pace =
+			rearmMs === undefined
+				? raceRowPace(
+						{ status: raceStatusNow, hostGo: raceMode === 'host_go', start: raceStartsAt ?? instance },
+						Date.now()
+					)
+				: { baseMs: RACE_REARM_POLL_MS, capMs: RACE_REARM_POLL_CAP_MS, forMs: rearmMs };
 		return startRacePoll({
-			baseMs: RACE_ROW_POLL_MS,
-			capMs: RACE_ROW_POLL_CAP_MS,
+			baseMs: pace.baseMs,
+			capMs: pace.capMs,
+			lastMs: pace.forMs,
+			onEnd: () => racePaces++,
 			ask: async () => {
 				const held = raceSession;
 				const fresh = await fetchRaceSession(id, instance);
@@ -2053,8 +2076,51 @@
 	function scheduleReload() {
 		if (debounceTimer) clearTimeout(debounceTimer);
 		debounceTimer = setTimeout(() => {
-			if (event && activeInstance) reloadInstance();
+			// Nobody is looking: one read when the tab comes back.
+			if (document.hidden) reloadOwed = true;
+			else if (event && activeInstance) reloadInstance();
 		}, 250);
+	}
+
+	let reloadOwed = false;
+	onMount(() => {
+		const back = () => {
+			if (document.hidden || !reloadOwed) return;
+			reloadOwed = false;
+			scheduleReload();
+		};
+		document.addEventListener('visibilitychange', back);
+		return () => document.removeEventListener('visibilitychange', back);
+	});
+
+	// A finisher's row changes the results and nothing else on the page, and a
+	// field files hundreds of them. A claim is settled with one too, so whoever
+	// has claims on screen reads the whole page.
+	const resultsRefetcher = new CoalescingRefetcher({
+		debounceMs: 500 + Math.random() * 500,
+		fetch: async () => {
+			const id = event?.id;
+			const instance = activeInstance;
+			const held = results;
+			const rows = id && instance ? await fetchEventResults(id, instance) : held;
+			return { instance, held, rows };
+		},
+		apply: ({ instance, held, rows }) => {
+			if (lifetime.aborted || instance !== activeInstance) return;
+			// An action or a reload wrote them while this was out.
+			if (results !== held) return resultsRefetcher.trigger();
+			results = rows;
+			resultsReadAt = Date.now();
+			resultsFailed = resultsStale = false;
+		},
+		onError: (e) => {
+			console.warn('event results refetch failed', e);
+			resultsStale = true;
+		}
+	});
+	function onResultRow() {
+		if (document.hidden || isEventOrganiser || myClaims.size > 0) scheduleReload();
+		else resultsRefetcher.trigger();
 	}
 
 	let pingRetryTimer: ReturnType<typeof setTimeout> | null = null;
@@ -2133,7 +2199,7 @@
 					table: 'event_results',
 					filter: `event_id=eq.${event.id}`
 				},
-				scheduleReload
+				onResultRow
 			)
 			.subscribe((status) => {
 				console.log(`[realtime] event-${event?.id} status=${status}`);
@@ -3512,6 +3578,7 @@
 							? m('clubEvent.racePreviousCancelled')
 							: m('clubEvent.raceArmHint')}
 					</p>
+					{#if raceSession?.status !== 'finished'}
 					<label class="auto-approve">
 						<input type="checkbox" bind:checked={autoApproveOnArm} />
 						<span>{m('clubEvent.autoApproveResults')}</span>
@@ -3519,6 +3586,7 @@
 					<button type="button" class="btn {racePrimary === 'arm' ? 'btn-primary' : 'btn-secondary'} btn-sm" onclick={handsFocus(() => handleArm(), RACE_PANEL)} aria-disabled={raceBusy || eventGone} data-testid="race-arm">
 						{m('clubEvent.armRace')}
 					</button>
+					{/if}
 				{:else if raceSession.status === 'armed'}
 					<p class="race-state armed">
 						<span class="dot armed-dot"></span>

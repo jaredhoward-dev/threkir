@@ -2443,7 +2443,7 @@
           {
             "type": "note",
             "tone": "caution",
-            "text": "Encerrar a prova não pode ser desfeito. Depois de encerrada, os dispositivos dos corredores deixam de esperar um resultado. Para voltar a disputar a mesma ocorrência, prepare uma nova sessão."
+            "text": "Encerrar a prova não pode ser desfeito. Depois de encerrada, os dispositivos dos corredores deixam de esperar um resultado e a prova não pode voltar a ser preparada."
           }
         ]
       },
@@ -2461,7 +2461,7 @@
           {
             "type": "note",
             "tone": "caution",
-            "text": "Cancelar não pode ser desfeito. Use antes **Encerrar prova** se as pessoas chegaram a correr e quer os seus resultados."
+            "text": "Se cancelou por engano, escolha **Preparar prova** de novo."
           }
         ]
       },

@@ -7378,7 +7378,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get eventRaceCancelConfirmBody =>
-      '¿Cancelar la carrera? Esto cancela el evento para todos los corredores y no se puede deshacer.';
+      '¿Cancelar la carrera? Esto cancela el evento para todos los corredores.';
 
   @override
   String get eventUpdatePosted => 'Novedad publicada en el feed del club.';

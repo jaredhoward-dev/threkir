@@ -66,6 +66,25 @@ RaceStatus effectiveRaceStatus(StartModeSession s, DateTime serverNow) {
   return s.status;
 }
 
+/// Whether Arm has a race to arm: none yet, or one cancelled before it ever
+/// started (decisions § 3482). A scheduled race is not armed again after its
+/// GO, nor a self-timed one after its window closed. [startedAt] is the
+/// session's `started_at`. Mirrors `race_sessions_enforce_transition`.
+bool raceCanBeArmed(
+  StartModeSession? s, {
+  required DateTime? startedAt,
+  required DateTime serverNow,
+}) {
+  if (s == null) return true;
+  if (s.status != RaceStatus.cancelled || startedAt != null) return false;
+  if (s.startMode == SessionStartMode.hostGo) return true;
+  final close = s.windowClosesAt;
+  if (close == null || !close.isAfter(serverNow)) return false;
+  if (s.startMode == SessionStartMode.selfTimed) return true;
+  final start = s.scheduledStartAt;
+  return start != null && start.isAfter(serverNow);
+}
+
 /// The instant a session's clock starts: the scheduled GO or the window's
 /// opening; null for Host GO.
 DateTime? raceStartInstant(StartModeSession s) => switch (s.startMode) {

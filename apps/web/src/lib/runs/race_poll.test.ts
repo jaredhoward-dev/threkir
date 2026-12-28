@@ -6,6 +6,10 @@ import {
 	LIVE_BOARD_POLL_MS,
 	RACE_POLL_LIMIT_MS,
 	racePollDelay,
+	raceRearmMs,
+	raceRowPace,
+	RACE_ROW_IDLE_POLL_MS,
+	RACE_ROW_POLL_MS,
 	startRacePoll,
 	type RacePollDeps
 } from './race_poll';
@@ -83,6 +87,16 @@ test('the delay doubles with each failure up to the cap, and spreads viewers by 
 
 test('a board read on the slowest beat is not yet old enough to mark a runner delayed', () => {
 	assert.ok(racePollDelay(LIVE_BOARD_POLL_MS, LIVE_BOARD_POLL_MS, 0, 1) < LIVE_STALE_AFTER_MS / 2);
+});
+
+test('a cancelled race is read until two hours after its start, and not after', () => {
+	const start = Date.UTC(2026, 5, 20, 8);
+	const iso = new Date(start).toISOString();
+	const hour = 3_600_000;
+	assert.equal(raceRearmMs(iso, start - hour), 3 * hour);
+	assert.equal(raceRearmMs(iso, start + 2 * hour), 0);
+	assert.equal(raceRearmMs(iso, start + 9 * hour), 0);
+	assert.equal(raceRearmMs('not a date', start), 0);
 });
 
 test('it asks one question at a time, and again one period after the answer', async () => {
@@ -225,4 +239,21 @@ test('after teardown nothing is asked, applied or told', async () => {
 	assert.equal(h.asks.length, 1);
 	assert.deepEqual([h.applied, h.failed], [[], []]);
 	assert.equal(h.timers.size + h.listeners.size, 0);
+});
+
+test('the race row is asked for quickly only while it is about to change', () => {
+	const start = '2026-12-27T12:00:00Z';
+	const at = (h: number) => new Date(start).getTime() + h * 3_600_000;
+	const pace = (status: 'armed' | 'running' | null, hostGo: boolean, h: number) =>
+		raceRowPace({ status, hostGo, start }, at(h));
+	assert.equal(pace(null, true, -72).baseMs, RACE_ROW_IDLE_POLL_MS);
+	assert.equal(pace(null, true, -72).forMs, 70 * 3_600_000);
+	assert.equal(pace(null, true, -2).baseMs, RACE_ROW_POLL_MS);
+	assert.equal(pace(null, true, -2).forMs, 4 * 3_600_000);
+	assert.equal(pace(null, true, 2).baseMs, RACE_ROW_IDLE_POLL_MS);
+	assert.equal(pace(null, true, 2).forMs, undefined);
+	assert.equal(pace('armed', false, -20).baseMs, RACE_ROW_IDLE_POLL_MS);
+	assert.equal(pace('armed', true, -20).baseMs, RACE_ROW_POLL_MS);
+	assert.equal(pace('running', false, 30).baseMs, RACE_ROW_POLL_MS);
+	assert.equal(raceRowPace({ status: null, hostGo: true, start: 'x' }, 0).baseMs, RACE_ROW_POLL_MS);
 });

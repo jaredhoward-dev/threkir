@@ -112,7 +112,7 @@ export const guide: Guide = {
 				{
 					type: 'note',
 					tone: 'caution',
-					text: "Ending cannot be undone. Once ended, racers' devices stop expecting a result. To race the same occurrence again, arm a new session."
+					text: "Ending cannot be undone. Once ended, racers' devices stop expecting a result, and the race cannot be armed again."
 				}
 			]
 		},
@@ -130,7 +130,7 @@ export const guide: Guide = {
 				{
 					type: 'note',
 					tone: 'caution',
-					text: 'Cancelling cannot be undone. Use **End race** instead if people actually raced and you want their results.'
+					text: 'If you cancelled by mistake, choose **Arm race** again.'
 				}
 			]
 		},

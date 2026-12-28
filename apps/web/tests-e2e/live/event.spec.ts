@@ -523,6 +523,10 @@ test.describe('/live/event/[id]/[instance] — no realtime', () => {
 		});
 		let fail = false;
 		let asked = 0;
+		let followProbes = 0;
+		page.on('request', (r) => {
+			if (r.url().includes('/rest/v1/user_follows')) followProbes++;
+		});
 
 		try {
 			await insertRaceSession({
@@ -558,6 +562,8 @@ test.describe('/live/event/[id]/[instance] — no realtime', () => {
 			await results;
 			const runners = page.locator('.leaderboard .runner');
 			await expect(runners).toHaveCount(1, { timeout: 10_000 });
+			const probes = followProbes;
+			expect(probes).toBeGreaterThan(0);
 
 			fail = true;
 			await page.clock.runFor(40_000);
@@ -568,6 +574,7 @@ test.describe('/live/event/[id]/[instance] — no realtime', () => {
 			fail = false;
 			await page.clock.runFor(80_000);
 			await expect(stale).toHaveCount(0, { timeout: 10_000 });
+			expect(followProbes).toBe(probes);
 
 			await getAdminClient()
 				.from('race_sessions')

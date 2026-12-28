@@ -7393,7 +7393,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get eventRaceCancelConfirmBody =>
-      'Cancelar a prova? Isto aborta o evento para todos os corredores e não pode ser desfeito.';
+      'Cancelar a prova? Isto aborta o evento para todos os corredores.';
 
   @override
   String get eventUpdatePosted => 'Novidade publicada no feed do clube.';
@@ -36909,7 +36909,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get eventRaceCancelConfirmBody =>
-      'Cancelar a corrida? Isso aborta o evento para todos os corredores e não pode ser desfeito.';
+      'Cancelar a corrida? Isso aborta o evento para todos os corredores.';
 
   @override
   String get eventUpdatePosted => 'Novidade publicada no feed do clube.';

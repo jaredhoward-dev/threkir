@@ -8,6 +8,7 @@ import {
 	effectiveRaceStatus,
 	localFromStartOffset,
 	parseStartMode,
+	raceCanBeArmed,
 	raceCountdownS,
 	raceStartInstant,
 	selfTimedAttemptState,
@@ -36,6 +37,25 @@ test('effectiveRaceStatus matches the fixture', () => {
 				windowOpensAt: c.windowOpensAt,
 				windowClosesAt: c.windowClosesAt
 			},
+			serverNow
+		);
+		assert.equal(got, c.expected, c.note);
+	}
+});
+
+test('raceCanBeArmed matches the fixture', () => {
+	for (const c of fixture.canBeArmed) {
+		const got = raceCanBeArmed(
+			c.status === null
+				? null
+				: {
+						status: c.status as RaceStatus,
+						startMode: c.mode as SessionStartMode,
+						scheduledStartAt: c.scheduledStartAt,
+						windowOpensAt: c.windowOpensAt,
+						windowClosesAt: c.windowClosesAt,
+						startedAt: c.startedAt
+					},
 			serverNow
 		);
 		assert.equal(got, c.expected, c.note);

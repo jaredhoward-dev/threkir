@@ -2827,7 +2827,7 @@ export const messages = {
 	"clubEvent.updatesTitle": "Atualizações",
 	"clubEvent.raceControlTitle": "Controle da corrida",
 	"clubEvent.spectatorView": "Visão do espectador",
-	"clubEvent.raceFinishedHint": "Esta corrida terminou. Prepare uma nova sessão para iniciar outra.",
+	"clubEvent.raceFinishedHint": "Esta corrida terminou.",
 	"clubEvent.racePreviousCancelled": "Corrida anterior cancelada.",
 	"clubEvent.raceArmHint": "Prepare a corrida quando todos estiverem prontos — os participantes veem uma tela preparada no relógio e no celular.",
 	"clubEvent.autoApproveResults": "Aprovar automaticamente os resultados enviados",

@@ -1960,6 +1960,37 @@ void main() {
       expect(offline.active?.startLineLat, 51.5);
     });
 
+    test('a race cancelled and armed again has its course read again',
+        () async {
+      var reads = 0;
+      final c = _rc(_FakeSocial())
+        ..courseLoader = (_, _) async {
+          reads++;
+          return null;
+        };
+      final armed = ActiveRace(
+        eventId: 'e-again',
+        instanceStart: now,
+        status: 'armed',
+        startedAt: null,
+        eventTitle: 'Again',
+      );
+      Future<void> poll(List<ActiveRace> rows) async {
+        c.activeRaceLoader = () async => rows;
+        await c.refreshForTest();
+        await pumpEventQueue();
+      }
+
+      await poll([armed]);
+      await poll([armed]);
+      expect(reads, 1);
+      await poll([]);
+      expect(c.active, isNull);
+      await poll([armed]);
+      expect(c.active?.status, 'armed');
+      expect(reads, 2);
+    });
+
     test('a cached race of another account is never restored', () async {
       final c = _rc(_FakeSocial())..courseLoader = (_, _) async => null;
       c.activeRaceLoader = () async => [selfTimed()];

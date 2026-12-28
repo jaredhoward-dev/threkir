@@ -2823,7 +2823,7 @@ export const messages = {
 	"clubEvent.updatesTitle": "お知らせ",
 	"clubEvent.raceControlTitle": "レース管理",
 	"clubEvent.spectatorView": "観戦ビュー",
-	"clubEvent.raceFinishedHint": "このレースは終了しました。別のランを始めるには新しいセッションを準備してください。",
+	"clubEvent.raceFinishedHint": "このレースは終了しました。",
 	"clubEvent.racePreviousCancelled": "前回のレースはキャンセルされました。",
 	"clubEvent.raceArmHint": "全員がそろったらレースを準備してください。参加者のウォッチとスマートフォンに準備完了画面が表示されます。",
 	"clubEvent.autoApproveResults": "提出された結果を自動承認",

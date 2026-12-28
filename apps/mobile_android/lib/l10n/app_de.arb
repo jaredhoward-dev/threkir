@@ -1902,7 +1902,7 @@
   "eventRaceEnd": "Rennen beenden",
   "eventRaceCancelRace": "Rennen abbrechen",
   "eventRaceEndConfirmBody": "Rennen beenden? Damit wird das Event für alle Läufer abgeschlossen und kann nicht rückgängig gemacht werden.",
-  "eventRaceCancelConfirmBody": "Rennen abbrechen? Damit wird das Event für alle Läufer abgebrochen und kann nicht rückgängig gemacht werden.",
+  "eventRaceCancelConfirmBody": "Rennen abbrechen? Damit wird das Event für alle Läufer abgebrochen.",
   "eventUpdatePosted": "Update im Club-Feed veröffentlicht.",
   "eventPostUpdateFailed": "Update konnte nicht veröffentlicht werden: {error}",
   "eventPostUpdateLabel": "UPDATE POSTEN",

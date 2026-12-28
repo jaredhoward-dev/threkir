@@ -1902,7 +1902,7 @@
   "eventRaceEnd": "レースを終了",
   "eventRaceCancelRace": "レースを中止",
   "eventRaceEndConfirmBody": "レースを終了しますか？全ランナーのイベントが確定され、元に戻せません。",
-  "eventRaceCancelConfirmBody": "レースを中止しますか？全ランナーのイベントが中止され、元に戻せません。",
+  "eventRaceCancelConfirmBody": "レースを中止しますか？全ランナーのイベントが中止されます。",
   "eventUpdatePosted": "クラブフィードに更新を投稿しました。",
   "eventPostUpdateFailed": "更新を投稿できませんでした：{error}",
   "eventPostUpdateLabel": "更新を投稿",
