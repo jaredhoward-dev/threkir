@@ -21,6 +21,8 @@ class Run implements HeartRateStore {
 	) {
 		this.state = state && { hasAverage: false, hasSeries: false, hasTrack: false, ...state };
 	}
+	seriesFails = false;
+	withdrawnBeforeAverage = false;
 	consented = async () => this.consent;
 	row = async () => this.state;
 	trackHasHeartRate = async () => {
@@ -28,10 +30,15 @@ class Run implements HeartRateStore {
 		return this.map === 'with';
 	};
 	giveAverage = async () => {
+		if (this.withdrawnBeforeAverage) {
+			this.consent = false;
+			return false;
+		}
 		this.given.push('average');
 		return true;
 	};
 	giveSeries = async () => {
+		if (this.seriesFails) throw new Error('Failed to fetch');
 		this.given.push('series');
 		return true;
 	};
@@ -39,11 +46,11 @@ class Run implements HeartRateStore {
 
 test('a run is given only the heart rate it lacks', async () => {
 	const cases: Array<[string, Run, string[]]> = [
-		['a treadmill run with none', new Run(), ['average', 'series']],
+		['a treadmill run with none', new Run(), ['series', 'average']],
 		['one with an average', new Run({ hasAverage: true }), ['series']],
 		['one with a series', new Run({ hasSeries: true }), ['average']],
 		['one with both', new Run({ hasAverage: true, hasSeries: true }), []],
-		['a map without heart rate', new Run({ hasTrack: true }), ['average', 'series']],
+		['a map without heart rate', new Run({ hasTrack: true }), ['series', 'average']],
 		['a map with heart rate', new Run({ hasTrack: true }, 'with'), ['average']],
 		['a run that is gone', new Run(null), []],
 	];
@@ -62,10 +69,23 @@ test('nothing is given without consent, or from a file with no heart rate', asyn
 	assert.deepEqual([refused.given, run.given], [[], []]);
 });
 
-test('a map that cannot be read is not taken for one without heart rate', async () => {
-	const run = new Run({ hasAverage: true, hasTrack: true }, 'unreadable');
-	await assert.rejects(fillHeartRateWhereNone(run, FILE), /Failed to fetch/);
-	assert.deepEqual(run.given, []);
+test('no average is given while the readings are owed, so the next import still looks at the run (decisions § 3507)', async () => {
+	const unreadable = new Run({ hasTrack: true }, 'unreadable');
+	const refused = new Run();
+	refused.seriesFails = true;
+	for (const run of [unreadable, refused]) {
+		await assert.rejects(fillHeartRateWhereNone(run, FILE), /Failed to fetch/);
+		assert.deepEqual(run.given, []);
+		const held = { hasAverage: run.state!.hasAverage, hasTrack: run.state!.hasTrack, sameSource: true };
+		assert.equal(mayLackHeartRate(held, FILE), true);
+	}
+});
+
+test('what a withdrawal part-way took back is not counted as given', async () => {
+	const run = new Run();
+	run.withdrawnBeforeAverage = true;
+	assert.equal(await fillHeartRateWhereNone(run, FILE), false);
+	assert.deepEqual(run.given, ['series']);
 });
 
 test('the readings are those along the track, or else the ones apart from it', () => {

@@ -53,26 +53,28 @@ export interface HeartRateStore {
 	row(): Promise<{ hasAverage: boolean; hasSeries: boolean; hasTrack: boolean } | null>;
 	/// Throws when the map cannot be read: not knowing is not "no".
 	trackHasHeartRate(): Promise<boolean>;
-	/// False when the run has an average by now.
+	/// False when the run has an average by now, or the account kept none.
 	giveAverage(): Promise<boolean>;
-	/// False when the run has a series by now.
+	/// False when the run has a series by now, or the account kept none.
 	giveSeries(): Promise<boolean>;
 }
 
 /// True when the run was given something. An average and the readings are each
 /// given only where the run has none, and nothing is without health-data
 /// consent. Throws when something could not be read or stored; choosing the
-/// file again then tries what is left.
+/// file again then tries what is left. The average is given last: a run that has
+/// one is not looked at again, so the readings must have landed before it.
 export async function fillHeartRateWhereNone(store: HeartRateStore, file: FileHeartRate): Promise<boolean> {
 	if (file.avgBpm === null && file.series.length === 0) return false;
 	if (!(await store.consented())) return false;
 	const run = await store.row();
 	if (run === null) return false;
-	const average = file.avgBpm !== null && !run.hasAverage && (await store.giveAverage());
 	const series =
 		file.series.length > 0 &&
 		!run.hasSeries &&
 		!(run.hasTrack && (await store.trackHasHeartRate())) &&
 		(await store.giveSeries());
-	return average || series;
+	const average = file.avgBpm !== null && !run.hasAverage && (await store.giveAverage());
+	// A withdrawal part-way takes back what was given before it.
+	return (series || average) && (await store.consented());
 }
