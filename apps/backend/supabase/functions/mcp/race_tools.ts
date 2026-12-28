@@ -3,7 +3,7 @@
 /// kind plan_change_tools.ts saves and undoes; the database works it out and
 /// grades it (migration 20280504100000).
 
-import type { McpServer } from 'npm:@modelcontextprotocol/server@2.5.0';
+import type { McpServer } from 'npm:@modelcontextprotocol/server@2.6.0';
 import { type DraftReply, draftResult, planChangeCall } from './plan_change_tools.ts';
 import { UUID_PATTERN } from './sessions.ts';
 import { strictInput } from './strict_input.ts';

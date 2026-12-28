@@ -7,7 +7,7 @@
 /// app may not read a run's title or notes, so nothing here, a refusal
 /// included, says what the run holds.
 
-import type { McpServer } from 'npm:@modelcontextprotocol/server@2.5.0';
+import type { McpServer } from 'npm:@modelcontextprotocol/server@2.6.0';
 import { GymWriteError } from './gym_tools.ts';
 import { type AskedChange, askedText, OWN_CHANGES_WAITING, WHERE_TO_ANSWER } from './own_data_tools.ts';
 import { isUuid, UUID_PATTERN } from './sessions.ts';

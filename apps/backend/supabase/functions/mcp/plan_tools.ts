@@ -4,7 +4,7 @@
 /// 20280312100000); only the runner's tap on "Start plan" in the app starts
 /// it, so the connector can draft and discard, never activate.
 
-import { fromJsonSchema, type McpServer } from 'npm:@modelcontextprotocol/server@2.5.0';
+import { fromJsonSchema, type McpServer } from 'npm:@modelcontextprotocol/server@2.6.0';
 import { UUID_PATTERN } from './sessions.ts';
 import { REQUEST_ID_SCHEMA, TrainingWriteError } from './training_writes.ts';
 import { type PlanChangeReason, reasonText } from './plan_change_tools.ts';

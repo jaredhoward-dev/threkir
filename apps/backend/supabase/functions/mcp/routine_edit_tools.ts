@@ -7,7 +7,7 @@
 /// people see: one shared in the public library, a club's, or one a club class
 /// follows.
 
-import type { McpServer } from 'npm:@modelcontextprotocol/server@2.5.0';
+import type { McpServer } from 'npm:@modelcontextprotocol/server@2.6.0';
 import { type GymRoutineExercise, GymWriteError, ROUTINE_EXERCISES_SCHEMA } from './gym_tools.ts';
 import { type AskedChange, askedText, OWN_CHANGES_WAITING, OWN_DELETES_A_DAY, OWN_EDITS_A_DAY, WHERE_TO_ANSWER } from './own_data_tools.ts';
 import { isUuid, UUID_PATTERN } from './sessions.ts';

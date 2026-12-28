@@ -5,7 +5,7 @@
 /// app's own button writes and refuses what the app would ask about first; this
 /// file describes the tools and words what comes back.
 
-import type { McpServer } from 'npm:@modelcontextprotocol/server@2.5.0';
+import type { McpServer } from 'npm:@modelcontextprotocol/server@2.6.0';
 import { UUID_PATTERN } from './sessions.ts';
 import { strictInput } from './strict_input.ts';
 import { PLAN_TEXT_NOTICE, type PlanRow } from './training.ts';

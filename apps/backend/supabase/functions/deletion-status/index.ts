@@ -5,7 +5,7 @@
 /// ended, with the publishable key alone. A ticket is issued only to a session
 /// Auth accepts, and only a valid ticket is answered.
 
-import { createClient } from 'npm:@supabase/supabase-js@2.120.0';
+import { createClient } from 'npm:@supabase/supabase-js@2.120.1';
 import type { Database, DbClient } from '../_shared/database.ts';
 import { publishableKey, secretKey } from '../_shared/api_keys.ts';
 import { checkRateLimit, ipBucketKey } from '../_shared/rate_limit.ts';

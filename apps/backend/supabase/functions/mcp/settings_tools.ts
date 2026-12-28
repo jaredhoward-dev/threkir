@@ -9,7 +9,7 @@
 /// until the runner approves it in Threkir, where it then shows as changed by
 /// this app with an undo.
 
-import { fromJsonSchema, type McpServer } from 'npm:@modelcontextprotocol/server@2.5.0';
+import { fromJsonSchema, type McpServer } from 'npm:@modelcontextprotocol/server@2.6.0';
 import { GymWriteError } from './gym_tools.ts';
 import { type AskedChange, askedText, OWN_CHANGES_WAITING, OWN_EDITS_A_DAY, ownDataErrorText, WHERE_TO_ANSWER } from './own_data_tools.ts';
 import { strictInput } from './strict_input.ts';

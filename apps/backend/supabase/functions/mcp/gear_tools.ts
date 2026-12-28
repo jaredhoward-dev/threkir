@@ -8,7 +8,7 @@
 /// is the app's rollup, the sum of the tagged runs' distances, less the
 /// activities from other services, which a connected app never receives.
 
-import { fromJsonSchema, type McpServer } from 'npm:@modelcontextprotocol/server@2.5.0';
+import { fromJsonSchema, type McpServer } from 'npm:@modelcontextprotocol/server@2.6.0';
 import { REQUEST_ID_SCHEMA, TrainingWriteError } from './training_writes.ts';
 import { strictInput } from './strict_input.ts';
 

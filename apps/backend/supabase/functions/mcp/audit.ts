@@ -11,7 +11,7 @@
 /// request because the record could not be written would make the audit
 /// table an availability dependency of every tool and protect nothing.
 
-import type { AuthInfo } from 'npm:@modelcontextprotocol/server@2.5.0';
+import type { AuthInfo } from 'npm:@modelcontextprotocol/server@2.6.0';
 import { reportFailure, type ReportFailure } from './failures.ts';
 
 export type ToolCallOutcome = 'ok' | 'refused' | 'error' | 'rate_limited' | 'limit_unavailable';

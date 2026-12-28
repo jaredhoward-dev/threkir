@@ -5,7 +5,7 @@
 /// returns only while they still describe the track, so the connector never
 /// reads a track itself.
 
-import { fromJsonSchema, type McpServer } from 'npm:@modelcontextprotocol/server@2.5.0';
+import { fromJsonSchema, type McpServer } from 'npm:@modelcontextprotocol/server@2.6.0';
 import { reportFailure, type ReportFailure } from './failures.ts';
 import { kmOf, type RunRow, summarizeRun } from './lib.ts';
 import { isUuid, UUID_PATTERN } from './sessions.ts';
