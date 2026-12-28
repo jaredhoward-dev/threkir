@@ -8396,7 +8396,7 @@ export const messages = {
 	"challenges.collectionHint": "Seuls les parcs de cette collection comptent, selon sa règle de parcours.",
 	"challenges.collectionsUnread": "Impossible de charger les collections de parcs. Dans un défi créé maintenant, tous les parcs comptent.",
 	"challenges.collectionsUnreadKept": "Impossible de charger les collections de parcs. Ce défi garde la sienne.",
-	"challenges.collectionRetired": "La collection de parcs de ce défi a été retirée. Le défi la garde.",
+	"challenges.collectionRetired": "La collection de parcs de ce défi a été retirée. Le défi la garde et ses parcours comptent toujours.",
 	"challenges.collectionNamesUnread": "Impossible de charger les collections de parcs : un défi limité à l'une d'elles n'indique donc pas laquelle.",
 	"challenges.parksProgress": "{n} sur {m, plural, one {# parc} other {# parcs}}",
 	"challenges.backToList": "Retour aux défis",

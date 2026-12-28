@@ -8423,7 +8423,7 @@ export const en = {
 	"challenges.collectionHint": "Only parks in this collection count, under its course rule.",
 	"challenges.collectionsUnread": "Couldn't load the park collections. A challenge created now counts any park.",
 	"challenges.collectionsUnreadKept": "Couldn't load the park collections. This challenge keeps the one it has.",
-	"challenges.collectionRetired": "This challenge's park collection has been retired. The challenge keeps it.",
+	"challenges.collectionRetired": "This challenge's park collection has been retired. The challenge keeps it, and its courses still count.",
 	"challenges.collectionNamesUnread": "Couldn't load the park collections, so a challenge limited to one doesn't say which.",
 	"challenges.parksProgress": "{n} of {m, plural, one {# park} other {# parks}}",
 	"challenges.backToList": "Back to challenges",
