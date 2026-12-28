@@ -228,6 +228,70 @@ test('a collection still offered, or one that could not be read, is not called r
 	assert.ok(said('challenges.collectionsUnreadKept'));
 });
 
+const retired = async () => {
+	throw new Error('park_collection_retired');
+};
+const picker = () => find(testid('challenge-collection')) as HTMLSelectElement;
+const offered = () => [...picker().options].map((o) => o.value);
+
+async function newParkChallenge(answers: Record<string, Answer>) {
+	await open('ChallengeEditor', {}, { fetchMyClubsWithError: noClubs, ...answers });
+	const title = find('input[type="text"]') as HTMLInputElement;
+	title.value = 'Three parks';
+	title.dispatchEvent(new Event('input', { bubbles: true }));
+	await pick('[aria-describedby="challenge-metric-hint"]', 'parks');
+	await pick(testid('challenge-collection'), 'virginia');
+}
+
+test('a collection retired while the form was open is refused beside the picker, and stays the choice until another is made', async () => {
+	const sent: unknown[] = [];
+	const other = { ...collection, id: 'utah', title: 'Utah' };
+	let active = [collection, other];
+	await newParkChallenge({
+		fetchParkCollections: async () => active,
+		createChallenge: async (input) => {
+			sent.push((input as { park_collection_id: unknown }).park_collection_id);
+			return retired();
+		},
+	});
+	active = [other];
+	await press('button[type="submit"]');
+	assert.ok(said('challenges.collectionRefused'));
+	assert.equal(picker().getAttribute('aria-invalid'), 'true');
+	holds(testid('challenge-collection'));
+	assert.equal((find('input[type="text"]') as HTMLInputElement).value, 'Three parks');
+	assert.deepEqual(offered(), ['', 'utah', 'virginia'], 'the list was read again');
+	assert.equal(picker().value, 'virginia', 'never moved to any park by itself');
+
+	await press('button[type="submit"]');
+	assert.deepEqual(sent, ['virginia', 'virginia']);
+	assert.ok(said('challenges.collectionRefused'));
+
+	const made: unknown[] = [];
+	world.answers.createChallenge = async (input) => (made.push(input), { id: 'new' });
+	await pick(testid('challenge-collection'), 'utah');
+	assert.equal(said('challenges.collectionRefused'), false);
+	assert.deepEqual(offered(), ['', 'utah'], 'the refused one goes once it is not the choice');
+	await press('button[type="submit"]');
+	assert.equal((made[0] as { park_collection_id: string }).park_collection_id, 'utah');
+	assert.equal((made[0] as { title: string }).title, 'Three parks');
+});
+
+test('the refusal stays beside the picker when no collection is left, or the list cannot be read again', async () => {
+	for (const again of [async () => [], offline]) {
+		let read: Answer = async () => [collection];
+		await newParkChallenge({ fetchParkCollections: () => read(), createChallenge: retired });
+		read = again;
+		await press('button[type="submit"]');
+		assert.ok(said('challenges.collectionRefused'));
+		assert.equal(picker().value, 'virginia');
+		await pick(testid('challenge-collection'), '');
+		assert.equal(said('challenges.collectionRefused'), false);
+		await bundle.unmount(app!);
+		app = undefined;
+	}
+});
+
 for (const [show, heading] of [
 	['ChallengesPanel', testid('my-challenges-heading')],
 	['ChallengesPage', '#challenges-mine-heading'],

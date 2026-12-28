@@ -27222,6 +27222,12 @@ abstract class AppLocalizations {
   /// **'Couldn\'t load the park collections. A challenge created now counts any park.'**
   String get challengesCollectionsUnread;
 
+  /// Challenge form, under the collection picker when the server refused the picked collection because it was retired after the form opened (challenges.collectionRefused)
+  ///
+  /// In en, this message translates to:
+  /// **'This park collection is no longer offered. Pick another one, or Any park.'**
+  String get challengesCollectionRefused;
+
   /// Challenge list, when a listed challenge is limited to a park collection and the collections could not be read; Retry is beside it (challenges.collectionNamesUnread)
   ///
   /// In en, this message translates to:

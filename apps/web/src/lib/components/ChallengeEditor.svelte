@@ -6,7 +6,7 @@
 		fetchParkCollections,
 		type ParkCollection
 	} from '#lib/core/data.ts';
-	import { isParkChallengeMetric } from '#lib/social/challenge_collection.ts';
+	import { isParkChallengeMetric, isRetiredCollectionRefusal } from '#lib/social/challenge_collection.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import type {
 		Challenge,
@@ -28,7 +28,7 @@
 		checkChallengeGoal
 	} from '#lib/social/challenge_goal.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
-	import { untrack } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { readWithin } from '#lib/util/read_within.ts';
 	import { trackDirty } from '#lib/core/form_dirty.ts';
@@ -191,6 +191,20 @@
 			collections !== null &&
 			!collections.some((c) => c.id === existing.park_collection_id)
 	);
+	// Refused at Create because it was retired after the list was read. It stays
+	// in the picker while it is the choice: falling back to "Any park" would
+	// create a challenge the author did not ask for, and it cannot be changed.
+	let refusedCollection = $state<ParkCollection | null>(null);
+	const collectionRefused = $derived(
+		refusedCollection !== null && parkCollectionId === refusedCollection.id
+	);
+	const offeredCollections = $derived.by(() => {
+		const offered = collections ?? [];
+		return refusedCollection && collectionRefused && !offered.some((c) => c.id === refusedCollection?.id)
+			? [...offered, refusedCollection]
+			: offered;
+	});
+	let collectionSelect = $state<HTMLSelectElement>();
 	let collectionsReading = false;
 	async function loadCollections() {
 		if (collectionsReading) return;
@@ -253,6 +267,7 @@
 		windowError = nextWindowError;
 		if (nextGoalError || nextWindowError) return;
 
+		const sentCollectionId = parkCollectionId;
 		busy = true;
 		try {
 			const goal = storedGoal;
@@ -277,7 +292,7 @@
 					goal_value: goal,
 					activity_type: activityType || null,
 					club_id: scope === 'club_vs_club' ? null : clubId || null,
-					park_collection_id: parkMetric ? parkCollectionId || null : null,
+					park_collection_id: parkMetric ? sentCollectionId || null : null,
 					starts_at: new Date(startsAt).toISOString(),
 					ends_at: new Date(endsAt).toISOString(),
 					is_public: isPublic
@@ -286,6 +301,14 @@
 			oncreated?.({ id: created.id });
 			}
 		} catch (err) {
+			const picked = offeredCollections.find((c) => c.id === sentCollectionId);
+			if (picked && parkCollectionId === sentCollectionId && isRetiredCollectionRefusal(err)) {
+				refusedCollection = picked;
+				void loadCollections();
+				await tick();
+				collectionSelect?.focus();
+				return;
+			}
 			showToast(errorCopy(err, m, 'challenges.createFailed', 'challenges.createFailed'), 'error');
 		} finally {
 			busy = false;
@@ -349,23 +372,30 @@
 		<p class="field-hint" data-testid="challenge-collection-retired">
 			{m('challenges.collectionRetired')}
 		</p>
-	{:else if parkMetric && collections && collections.length > 0}
+	{:else if parkMetric && offeredCollections.length > 0}
 		<div class="field">
 			<label>
 				{m('challenges.collectionLabel')}
 				<select
+					bind:this={collectionSelect}
 					bind:value={parkCollectionId}
 					disabled={!!existing}
+					aria-invalid={collectionRefused}
 					aria-describedby="challenge-collection-hint"
 					data-testid="challenge-collection"
 				>
 					<option value="">{m('challenges.collectionAny')}</option>
-					{#each collections as c (c.id)}
+					{#each offeredCollections as c (c.id)}
 						<option value={c.id}>{c.title}</option>
 					{/each}
 				</select>
 			</label>
 			<span class="field-hint" id="challenge-collection-hint">{m('challenges.collectionHint')}</span>
+			{#if collectionRefused}
+				<span class="error" role="alert" data-testid="challenge-collection-refused">
+					{m('challenges.collectionRefused')}
+				</span>
+			{/if}
 		</div>
 	{:else if parkMetric && collectionsFailed}
 		<div class="collections-unread" role="alert" data-testid="challenge-collections-error">

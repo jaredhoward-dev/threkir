@@ -17889,6 +17889,10 @@ class AppLocalizationsPt extends AppLocalizations {
       'Não foi possível carregar as coleções de parques. Num desafio criado agora, conta qualquer parque.';
 
   @override
+  String get challengesCollectionRefused =>
+      'Esta coleção de parques já não está disponível. Escolha outra ou “Qualquer parque”.';
+
+  @override
   String get challengesCollectionNamesUnread =>
       'Não foi possível carregar as coleções de parques, por isso um desafio limitado a uma não diz qual.';
 
@@ -47430,6 +47434,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get challengesCollectionsUnread =>
       'Não foi possível carregar as coleções de parques. Em um desafio criado agora, conta qualquer parque.';
+
+  @override
+  String get challengesCollectionRefused =>
+      'Esta coleção de parques não está mais disponível. Escolha outra ou “Qualquer parque”.';
 
   @override
   String get challengesCollectionNamesUnread =>

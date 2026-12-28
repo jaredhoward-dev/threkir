@@ -4746,6 +4746,7 @@
   "challengesCollectionLabel": "公園コレクション",
   "challengesCollectionAny": "すべての公園",
   "challengesCollectionsUnread": "公園コレクションを読み込めませんでした。今作成するチャレンジはすべての公園が対象になります。",
+  "challengesCollectionRefused": "この公園コレクションは提供を終了しました。別のコレクションか「すべての公園」を選んでください。",
   "challengesCollectionNamesUnread": "公園コレクションを読み込めなかったため、コレクションを限定したチャレンジにその名前が表示されません。",
   "challengesParksProgress": "{m, plural, other {{m} 公園}}中 {n}",
   "challengesParkRegion": "{region}の公園コースが対象",

@@ -131,6 +131,26 @@ class _ChallengeFormState extends State<_ChallengeForm> {
   List<ParkCollection>? _collections;
   bool _collectionsFailed = false;
 
+  /// Refused at Create because it was retired after the list was read. It stays
+  /// in the picker while it is the choice: falling back to "Any park" would
+  /// create a challenge the author did not ask for, and it cannot be changed.
+  ParkCollection? _refusedCollection;
+  final _collectionField = GlobalKey();
+
+  bool get _collectionRefused =>
+      _refusedCollection != null && _parkCollectionId == _refusedCollection!.id;
+
+  List<ParkCollection> get _offeredCollections {
+    final offered = _collections ?? const <ParkCollection>[];
+    final refused = _refusedCollection;
+    if (refused == null ||
+        !_collectionRefused ||
+        offered.any((c) => c.id == refused.id)) {
+      return offered;
+    }
+    return [...offered, refused];
+  }
+
   /// The collection is set once, at creation, and none means any park, so
   /// Create waits for the list or for the message that it could not be read.
   bool get _collectionsPending =>
@@ -320,6 +340,7 @@ class _ChallengeFormState extends State<_ChallengeForm> {
     });
     if (titleError != null || goalError != null || windowError != null) return;
 
+    final sentCollectionId = _parkCollectionId;
     setState(() {
       _busy = true;
       _error = null;
@@ -334,7 +355,7 @@ class _ChallengeFormState extends State<_ChallengeForm> {
         goalValue: goal,
         activityType: _activityType,
         clubId: _clubId,
-        parkCollectionId: _parkCollectionId,
+        parkCollectionId: sentCollectionId,
         startsAt: _starts,
         endsAt: _ends,
       );
@@ -343,6 +364,23 @@ class _ChallengeFormState extends State<_ChallengeForm> {
     } catch (e) {
       debugPrint('challenge create failed: $e');
       if (!mounted) return;
+      final picked = _offeredCollections
+          .where((c) => c.id == sentCollectionId)
+          .firstOrNull;
+      if (picked != null &&
+          _parkCollectionId == sentCollectionId &&
+          isRetiredCollectionRefusal(e)) {
+        setState(() {
+          _busy = false;
+          _refusedCollection = picked;
+        });
+        _loadCollections();
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          final field = _collectionField.currentContext;
+          if (field != null && field.mounted) Scrollable.ensureVisible(field);
+        });
+        return;
+      }
       // The create_challenge throttle (migration 20270610_001) raises a
       // P0001 carrying the bucket and the wait. It has to win over
       // friendlyError, whose rate-limited branch collapses it into a generic
@@ -365,7 +403,7 @@ class _ChallengeFormState extends State<_ChallengeForm> {
     final l10n = AppLocalizations.of(context);
     final tag = localeToTag(Localizations.localeOf(context));
     final unit = activeDistanceUnit;
-    final collections = _collections ?? const <ParkCollection>[];
+    final collections = _offeredCollections;
     final adminClubs = _adminClubs ?? const <ClubView>[];
     return FullScreenFormBody(
       save: EditorSave(
@@ -463,24 +501,32 @@ class _ChallengeFormState extends State<_ChallengeForm> {
             onChanged: (v) => setState(() => _activityType = v),
           ),
           if (isParkChallengeMetric(_metric) && collections.isNotEmpty) ...[
-            DropdownButtonFormField<String?>(
-              key: const Key('challenge-collection'),
-              isExpanded: true,
-              initialValue: _parkCollectionId,
-              decoration:
-                  InputDecoration(labelText: l10n.challengesCollectionLabel),
-              items: [
-                DropdownMenuItem<String?>(
-                  value: null,
-                  child: Text(l10n.challengesCollectionAny),
+            KeyedSubtree(
+              key: _collectionField,
+              child: DropdownButtonFormField<String?>(
+                key: const Key('challenge-collection'),
+                isExpanded: true,
+                initialValue: _parkCollectionId,
+                decoration: InputDecoration(
+                  labelText: l10n.challengesCollectionLabel,
+                  errorText: _collectionRefused
+                      ? l10n.challengesCollectionRefused
+                      : null,
+                  errorMaxLines: 4,
                 ),
-                for (final c in collections)
+                items: [
                   DropdownMenuItem<String?>(
-                    value: c.id,
-                    child: Text(c.title),
+                    value: null,
+                    child: Text(l10n.challengesCollectionAny),
                   ),
-              ],
-              onChanged: (v) => setState(() => _parkCollectionId = v),
+                  for (final c in collections)
+                    DropdownMenuItem<String?>(
+                      value: c.id,
+                      child: Text(c.title),
+                    ),
+                ],
+                onChanged: (v) => setState(() => _parkCollectionId = v),
+              ),
             ),
           ] else if (isParkChallengeMetric(_metric) && _collectionsFailed)
             AppErrorState.inline(

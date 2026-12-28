@@ -17684,6 +17684,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Couldn\'t load the park collections. A challenge created now counts any park.';
 
   @override
+  String get challengesCollectionRefused =>
+      'This park collection is no longer offered. Pick another one, or Any park.';
+
+  @override
   String get challengesCollectionNamesUnread =>
       'Couldn\'t load the park collections, so a challenge limited to one doesn\'t say which.';
 

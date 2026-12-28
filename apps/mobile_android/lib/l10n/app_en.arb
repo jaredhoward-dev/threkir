@@ -22644,6 +22644,10 @@
   "@challengesCollectionsUnread": {
     "description": "Challenge form, in the collection picker's place when the list could not be read; Retry is beside it (challenges.collectionsUnread)"
   },
+  "challengesCollectionRefused": "This park collection is no longer offered. Pick another one, or Any park.",
+  "@challengesCollectionRefused": {
+    "description": "Challenge form, under the collection picker when the server refused the picked collection because it was retired after the form opened (challenges.collectionRefused)"
+  },
   "challengesCollectionNamesUnread": "Couldn't load the park collections, so a challenge limited to one doesn't say which.",
   "@challengesCollectionNamesUnread": {
     "description": "Challenge list, when a listed challenge is limited to a park collection and the collections could not be read; Retry is beside it (challenges.collectionNamesUnread)"

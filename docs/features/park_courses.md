@@ -4155,7 +4155,9 @@ cards' worst case) and `races_courses_screen_test.dart` cover the ticks.
   A collection the list drops is retired (`is_active` false), never deleted.
   It leaves the lists, the ticks and the challenge picker, but a challenge
   that already has it goes on counting its courses, new runs included
-  (migration `20280723100000`, decisions § 3510).
+  (migration `20280723100000`, decisions § 3510). A new challenge cannot take
+  it: the server refuses with `park_collection_retired` (migration
+  `20280725700000`, decisions § 3528).
 - **`near-you` is a reserved slug.** The "parks near you" list is computed on
   the device from a place the runner picks; nothing about it is stored, so no
   stored collection may take its slug (the table, the loader and the catalogue

@@ -16538,6 +16538,10 @@ class AppLocalizationsJa extends AppLocalizations {
       '公園コレクションを読み込めませんでした。今作成するチャレンジはすべての公園が対象になります。';
 
   @override
+  String get challengesCollectionRefused =>
+      'この公園コレクションは提供を終了しました。別のコレクションか「すべての公園」を選んでください。';
+
+  @override
   String get challengesCollectionNamesUnread =>
       '公園コレクションを読み込めなかったため、コレクションを限定したチャレンジにその名前が表示されません。';
 
