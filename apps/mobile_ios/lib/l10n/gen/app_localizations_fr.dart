@@ -4744,6 +4744,55 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String routesDeletePhoneOnly(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count itinéraires retirés de ce téléphone uniquement. Nous ne les avons pas trouvés en ligne, rien n\'y a donc été supprimé.',
+      one: '$count itinéraire retiré de ce téléphone uniquement. Nous ne l\'avons pas trouvé en ligne, rien n\'y a donc été supprimé.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String routesUnplacedNotice(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Nous ne savons pas à qui appartiennent $count itinéraires de ce téléphone.',
+      one: 'Nous ne savons pas à qui appartient $count itinéraire de ce téléphone.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get routesUnplacedTitle => 'À qui sont ces itinéraires ?';
+
+  @override
+  String get routesUnplacedBody =>
+      'Nous n\'avons pu associer ces itinéraires à aucun compte en ligne : ce téléphone contient peut-être la seule copie. Rien n\'est envoyé ni supprimé tant que vous n\'avez pas choisi. Un itinéraire que vous gardez est enregistré comme privé dans votre compte.';
+
+  @override
+  String get routesUnplacedKeep => 'Garder comme le mien';
+
+  @override
+  String get routesUnplacedNotMine => 'Pas à moi';
+
+  @override
+  String get routesUnplacedHidden => 'Itinéraire d\'un autre compte';
+
+  @override
+  String get routesUnplacedHiddenBody =>
+      'Il appartient peut-être à une autre personne qui utilise ce téléphone, son nom est donc masqué. Choisissez « Pas à moi » pour le laisser ici pour elle.';
+
+  @override
+  String get routesUnplacedRemoveTitle => 'Retirer cet itinéraire ?';
+
+  @override
+  String get routesUnplacedRemoveBody =>
+      'Ce téléphone contient peut-être la seule copie. Cette action est irréversible.';
+
+  @override
   String get routeBuilderRouteCleared => 'Itinéraire effacé';
 
   @override

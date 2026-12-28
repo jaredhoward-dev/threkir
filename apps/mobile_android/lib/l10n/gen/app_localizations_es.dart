@@ -4737,6 +4737,55 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String routesDeletePhoneOnly(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count rutas quitadas solo de este teléfono. No las encontramos en línea, así que allí no se eliminó nada.',
+      one: '$count ruta quitada solo de este teléfono. No la encontramos en línea, así que allí no se eliminó nada.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String routesUnplacedNotice(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'No sabemos de quién son $count rutas de este teléfono.',
+      one: 'No sabemos de quién es $count ruta de este teléfono.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get routesUnplacedTitle => '¿De quién son estas rutas?';
+
+  @override
+  String get routesUnplacedBody =>
+      'No pudimos relacionar estas rutas con ninguna cuenta en línea, así que puede que la única copia esté en este teléfono. No se envía ni se elimina nada hasta que elijas. Las rutas que conserves se guardan en tu cuenta como privadas.';
+
+  @override
+  String get routesUnplacedKeep => 'Conservar como mía';
+
+  @override
+  String get routesUnplacedNotMine => 'No es mía';
+
+  @override
+  String get routesUnplacedHidden => 'Ruta de otra cuenta';
+
+  @override
+  String get routesUnplacedHiddenBody =>
+      'Puede ser de otra persona que usa este teléfono, por eso su nombre está oculto. Elige «No es mía» para dejarla aquí para esa persona.';
+
+  @override
+  String get routesUnplacedRemoveTitle => '¿Quitar esta ruta?';
+
+  @override
+  String get routesUnplacedRemoveBody =>
+      'Puede que la única copia esté en este teléfono. Esto no se puede deshacer.';
+
+  @override
   String get routeBuilderRouteCleared => 'Ruta borrada';
 
   @override

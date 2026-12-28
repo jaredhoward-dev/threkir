@@ -4675,6 +4675,55 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String routesDeletePhoneOnly(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count routes removed from this phone only. We couldn\'t find them online, so nothing was deleted there.',
+      one: '$count route removed from this phone only. We couldn\'t find it online, so nothing was deleted there.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String routesUnplacedNotice(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'We couldn\'t tell whose $count routes on this phone are.',
+      one: 'We couldn\'t tell whose $count route on this phone is.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get routesUnplacedTitle => 'Whose routes are these?';
+
+  @override
+  String get routesUnplacedBody =>
+      'We couldn\'t match these routes to an account online, so this phone may hold the only copy. Nothing is sent or deleted until you choose. A route you keep is saved to your account as private.';
+
+  @override
+  String get routesUnplacedKeep => 'Keep as mine';
+
+  @override
+  String get routesUnplacedNotMine => 'Not mine';
+
+  @override
+  String get routesUnplacedHidden => 'Route from another account';
+
+  @override
+  String get routesUnplacedHiddenBody =>
+      'It may belong to someone else who uses this phone, so its name is hidden. Choose “Not mine” to leave it here for them.';
+
+  @override
+  String get routesUnplacedRemoveTitle => 'Remove this route?';
+
+  @override
+  String get routesUnplacedRemoveBody =>
+      'This phone may hold the only copy. You can\'t undo this.';
+
+  @override
   String get routeBuilderRouteCleared => 'Route cleared';
 
   @override

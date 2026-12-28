@@ -4412,6 +4412,43 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String routesDeletePhoneOnly(int count) {
+    return '$count件のルートをこのスマートフォンからのみ削除しました。オンラインでは見つからなかったため、オンラインでは何も削除していません。';
+  }
+
+  @override
+  String routesUnplacedNotice(int count) {
+    return 'このスマートフォンに、誰のものか確認できないルートが$count件あります。';
+  }
+
+  @override
+  String get routesUnplacedTitle => '誰のルートですか？';
+
+  @override
+  String get routesUnplacedBody =>
+      'これらのルートは、オンラインのどのアカウントのものか確認できませんでした。このスマートフォンにしか残っていない可能性があります。選択するまで、送信も削除もされません。自分のルートとして残すと、非公開でアカウントに保存されます。';
+
+  @override
+  String get routesUnplacedKeep => '自分のルートとして残す';
+
+  @override
+  String get routesUnplacedNotMine => '自分のものではない';
+
+  @override
+  String get routesUnplacedHidden => '別のアカウントのルート';
+
+  @override
+  String get routesUnplacedHiddenBody =>
+      'このスマートフォンを使う別の人のルートかもしれないため、名前を表示していません。「自分のものではない」を選ぶと、その人のためにここに残します。';
+
+  @override
+  String get routesUnplacedRemoveTitle => 'このルートを削除しますか？';
+
+  @override
+  String get routesUnplacedRemoveBody =>
+      'このスマートフォンにしか残っていない可能性があります。この操作は取り消せません。';
+
+  @override
   String get routeBuilderRouteCleared => 'ルートをクリアしました';
 
   @override

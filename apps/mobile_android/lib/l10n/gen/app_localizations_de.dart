@@ -4738,6 +4738,55 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String routesDeletePhoneOnly(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Routen nur von diesem Telefon entfernt. Online haben wir sie nicht gefunden, dort wurde also nichts gelöscht.',
+      one: '$count Route nur von diesem Telefon entfernt. Online haben wir sie nicht gefunden, dort wurde also nichts gelöscht.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String routesUnplacedNotice(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Bei $count Routen auf diesem Telefon ist unklar, wem sie gehören.',
+      one: 'Bei $count Route auf diesem Telefon ist unklar, wem sie gehört.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get routesUnplacedTitle => 'Wem gehören diese Routen?';
+
+  @override
+  String get routesUnplacedBody =>
+      'Wir konnten diese Routen online keinem Konto zuordnen. Vielleicht gibt es sie nur auf diesem Telefon. Bis du dich entscheidest, wird nichts gesendet oder gelöscht. Eine Route, die du behältst, wird als privat in deinem Konto gespeichert.';
+
+  @override
+  String get routesUnplacedKeep => 'Als meine behalten';
+
+  @override
+  String get routesUnplacedNotMine => 'Nicht meine';
+
+  @override
+  String get routesUnplacedHidden => 'Route aus einem anderen Konto';
+
+  @override
+  String get routesUnplacedHiddenBody =>
+      'Sie gehört vielleicht jemand anderem, der dieses Telefon nutzt. Deshalb ist ihr Name ausgeblendet. Mit „Nicht meine“ bleibt sie für diese Person hier.';
+
+  @override
+  String get routesUnplacedRemoveTitle => 'Diese Route entfernen?';
+
+  @override
+  String get routesUnplacedRemoveBody =>
+      'Vielleicht gibt es sie nur auf diesem Telefon. Das lässt sich nicht rückgängig machen.';
+
+  @override
   String get routeBuilderRouteCleared => 'Route gelöscht';
 
   @override

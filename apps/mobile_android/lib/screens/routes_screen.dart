@@ -35,6 +35,8 @@ import '../l10n/gen/app_localizations.dart';
 import '../distance_bucket_label.dart';
 import '../explore_viewport.dart' show DistanceBucket, distanceBucketBounds;
 import '../fab_clearance.dart';
+import '../foreign_row_cleanup.dart' show confirmHeldByNamedOwner;
+import '../l10n/sentence_join.dart' show withoutFinalStop;
 import '../local_route_store.dart';
 import '../local_run_store.dart';
 import '../map_view_memory.dart' show lastRunStart;
@@ -48,6 +50,8 @@ import '../social_service.dart';
 import '../backend_timeout.dart';
 import '../widgets/error_state.dart';
 import '../widgets/route_track_preview.dart';
+import '../widgets/sheet_note.dart';
+import '../widgets/unplaced_routes_sheet.dart';
 import 'explore_screen.dart';
 import 'global_segments_screen.dart';
 import 'route_builder_screen.dart';
@@ -632,7 +636,30 @@ class RoutesScreenState extends State<RoutesScreen> with AuthChangeAware {
     final api = widget.apiClient;
     final owner = api?.userId;
     bool accountLeft() => api?.userId != owner;
+    final phoneOnly = <String>{};
     if (api != null && owner != null) {
+      // Another member's club route is the server's to delete once it is seen
+      // to hold it. Not asked, it would go here alone and be called deleted.
+      var stalled = false;
+      for (final route in store.presumedForeign) {
+        if (!unsent.contains(route.id)) continue;
+        if (stalled) {
+          refusedIds.add(route.id);
+          continue;
+        }
+        try {
+          if (await confirmHeldByNamedOwner(api, store, route,
+              userId: owner)) {
+            unsent.remove(route.id);
+          } else {
+            phoneOnly.add(route.id);
+          }
+        } catch (e) {
+          debugPrint('who holds route ${route.id} is unknown: $e');
+          refusedIds.add(route.id);
+          stalled = e is TimeoutException;
+        }
+      }
       for (final id in ids.difference(unsent)) {
         if (accountLeft()) {
           failedIds.add(id);
@@ -675,6 +702,12 @@ class RoutesScreenState extends State<RoutesScreen> with AuthChangeAware {
         ownerUserId: owner,
       );
     }
+    final onlyHere = ok2.intersection(phoneOnly).length;
+    final gone = ok2.length - onlyHere;
+    String said(String deleted) => onlyHere == 0
+        ? deleted
+        : l10n.commonSentencePair(
+            withoutFinalStop(deleted), l10n.routesDeletePhoneOnly(onlyHere));
     if (!mounted) return;
     // After a change of account the selection is the next one's.
     if (turn == _accountTurn) {
@@ -686,17 +719,20 @@ class RoutesScreenState extends State<RoutesScreen> with AuthChangeAware {
     }
     if (accountLeft() && failedIds.isNotEmpty) {
       showTopBanner(context,
-          l10n.routesDeleteAccountChanged(ok2.length, failedIds.length),
+          said(l10n.routesDeleteAccountChanged(gone, failedIds.length)),
           duration: kTopBannerMaxDuration);
     } else if (failedIds.isNotEmpty || refusedIds.isNotEmpty) {
       showTopBanner(
         context,
-        l10n.routesDeletePartial(ok2.length, failedIds.length + refusedIds.length),
+        said(l10n.routesDeletePartial(
+            gone, failedIds.length + refusedIds.length)),
       );
     } else {
       showTopBanner(
         context,
-        l10n.routesDeleteDone(count),
+        gone == 0 && onlyHere > 0
+            ? l10n.routesDeletePhoneOnly(onlyHere)
+            : said(l10n.routesDeleteDone(count - onlyHere)),
       );
     }
   }
@@ -882,6 +918,7 @@ class RoutesScreenState extends State<RoutesScreen> with AuthChangeAware {
     );
     final emptyAfterFilter =
         mergedRoutes.isNotEmpty && filtered.isEmpty;
+    final unplaced = widget.routeStore.unplacedRoutes.length;
 
     final body = mergedRoutes.isEmpty && _fetchError && !_syncing
         ? AppErrorState(
@@ -1129,6 +1166,23 @@ class RoutesScreenState extends State<RoutesScreen> with AuthChangeAware {
       // The list never refreshed on its own: a stale cache stayed stale with
       // no way to ask again (issue #1374 FS-5).
       onRefresh: _refresh,
+      banner: unplaced == 0
+          ? null
+          : SheetNote(
+              key: const ValueKey('routes-unplaced-note'),
+              icon: Icons.help_outline,
+              title: l10n.routesUnplacedNotice(unplaced),
+              action: TextButton(
+                key: const ValueKey('routes-unplaced-review'),
+                onPressed: () => showUnplacedRoutesSheet(
+                  context,
+                  store: widget.routeStore,
+                  statsOf: (route) =>
+                      routeStatsLine(route, widget.preferences.unit),
+                ),
+                child: Text(l10n.coachingReview),
+              ),
+            ),
       body: body,
     );
   }

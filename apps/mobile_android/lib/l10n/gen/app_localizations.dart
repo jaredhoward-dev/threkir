@@ -7185,6 +7185,66 @@ abstract class AppLocalizations {
   /// **'{count, plural, one{{count} route deleted.} other{{count} routes deleted.}}'**
   String routesDeleteDone(int count);
 
+  /// Banner after a delete that removed routes from this phone but nothing online, because the server did not show them. Can follow routesDeleteDone in one banner
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} route removed from this phone only. We couldn\'t find it online, so nothing was deleted there.} other{{count} routes removed from this phone only. We couldn\'t find them online, so nothing was deleted there.}}'**
+  String routesDeletePhoneOnly(int count);
+
+  /// Note above the routes list: routes on this phone that neither the phone nor the server can match to an account. A Review button sits under it
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{We couldn\'t tell whose {count} route on this phone is.} other{We couldn\'t tell whose {count} routes on this phone are.}}'**
+  String routesUnplacedNotice(int count);
+
+  /// Title of the sheet that asks about routes that could not be matched to an account
+  ///
+  /// In en, this message translates to:
+  /// **'Whose routes are these?'**
+  String get routesUnplacedTitle;
+
+  /// Intro of the sheet that asks about routes that could not be matched to an account
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t match these routes to an account online, so this phone may hold the only copy. Nothing is sent or deleted until you choose. A route you keep is saved to your account as private.'**
+  String get routesUnplacedBody;
+
+  /// Button: the route is the runner's own, so save it to their account
+  ///
+  /// In en, this message translates to:
+  /// **'Keep as mine'**
+  String get routesUnplacedKeep;
+
+  /// Button on a route that may belong to someone else who uses this phone: leave it on the phone for them
+  ///
+  /// In en, this message translates to:
+  /// **'Not mine'**
+  String get routesUnplacedNotMine;
+
+  /// Shown in place of the name of a route that may belong to someone else who uses this phone
+  ///
+  /// In en, this message translates to:
+  /// **'Route from another account'**
+  String get routesUnplacedHidden;
+
+  /// Under routesUnplacedHidden: why the name is hidden, and what the Not mine button (routesUnplacedNotMine) does
+  ///
+  /// In en, this message translates to:
+  /// **'It may belong to someone else who uses this phone, so its name is hidden. Choose “Not mine” to leave it here for them.'**
+  String get routesUnplacedHiddenBody;
+
+  /// Title of the confirm before a route that could not be matched to an account is removed from this phone
+  ///
+  /// In en, this message translates to:
+  /// **'Remove this route?'**
+  String get routesUnplacedRemoveTitle;
+
+  /// Body of the confirm before a route that could not be matched to an account is removed from this phone
+  ///
+  /// In en, this message translates to:
+  /// **'This phone may hold the only copy. You can\'t undo this.'**
+  String get routesUnplacedRemoveBody;
+
   /// Screen-reader announcement when the builder's route is cleared
   ///
   /// In en, this message translates to:

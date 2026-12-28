@@ -31,6 +31,7 @@ import '../course_drive_flag.dart';
 import '../detail_map_height.dart';
 import '../dev_auto_login.dart' show isLocalSupabaseUrl;
 import '../file_name.dart' show safeFileStem;
+import '../foreign_row_cleanup.dart' show confirmHeldByNamedOwner;
 import '../imported_run_id.dart' show ImportAccountChanged;
 import '../l10n/date_format.dart';
 import '../l10n/gen/app_localizations.dart';
@@ -2515,6 +2516,25 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
     final api = widget.apiClient;
     final owner = api?.userId;
     final signedIn = api != null && owner != null;
+    var phoneOnly = false;
+    final theirs = widget.routeStore.presumedForeign
+        .where((r) => r.id == _route.id)
+        .firstOrNull;
+    if (signedIn && theirs != null) {
+      try {
+        phoneOnly = !await confirmHeldByNamedOwner(
+            api, widget.routeStore, theirs,
+            userId: owner);
+      } catch (e) {
+        debugPrint('who holds route ${theirs.id} is unknown: $e');
+        if (!context.mounted) return;
+        final l10n = AppLocalizations.of(context);
+        showTopBanner(
+            context, l10n.routeDetailDeleteFailed(friendlyError(l10n, e)));
+        return;
+      }
+      if (!context.mounted) return;
+    }
     RouteDeleteImpact? impact;
     if (signedIn && !_mayBeUnsent) {
       try {
@@ -2576,6 +2596,9 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
           notAsked: {if (notSent || left) id});
       for (final id in deleted) {
         unawaited(_tilePacks.deletePack(id));
+      }
+      if (phoneOnly && deleted.isNotEmpty && context.mounted) {
+        showTopBanner(context, l10n.routesDeletePhoneOnly(1));
       }
     }
     if (context.mounted) Navigator.pop(context);
