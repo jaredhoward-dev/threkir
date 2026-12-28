@@ -853,6 +853,9 @@ and install from there.
   fails; the `deletion-status` function is missing, so a phone gets no ticket and
   can ask after a deletion only while its session lasts; `my_returned_payment`
   (`20280629150000`) is missing, so the event page reports a failed read.
+  Migration `20280726200000` ([§ 3533](../architecture/decisions.md)) replaces
+  `save_gym_workout_edit` with one that takes two more, optional, arguments:
+  older clients call it as before, and newer ones fall back without it.
 - **The stray run file sweep is armed after the backend release**, once its
   dry-run counts have been read ([decisions § 3408](../architecture/decisions.md)).
 - **Strava edits and deletions need `backend@*` before `worker@*`**
