@@ -4709,6 +4709,12 @@ abstract class AppLocalizations {
   /// **'Saved offline.'**
   String get runSavedOffline;
 
+  /// Run screen: shown when a finished run belongs to an account that is not signed in, because the phone was signed out during the run
+  ///
+  /// In en, this message translates to:
+  /// **'Run saved. Sign in to the account that started it to see it.'**
+  String get runSavedForItsAccount;
+
   /// Banner shown at each split/distance tick during a run, showing total distance and current pace or speed
   ///
   /// In en, this message translates to:
@@ -15497,6 +15503,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{name} is deleted. You can restore it for 28 days.'**
   String recentlyDeletedMoved(String name);
+
+  /// Shown when a workout or routine was to be deleted, but the phone was signed out while the delete question was open
+  ///
+  /// In en, this message translates to:
+  /// **'You were signed out, so nothing was deleted.'**
+  String get deleteAfterSignOut;
 
   /// Banner when a deleted item is put back in its list, because Recently deleted was not available to keep it
   ///

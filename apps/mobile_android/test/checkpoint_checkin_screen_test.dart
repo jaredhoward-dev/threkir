@@ -294,6 +294,29 @@ void main() {
     }
   });
 
+  testWidgets('a bib typed before a sign-out is not stamped for the next '
+      'account; one typed since is', (tester) async {
+    await _pumpLoaded(tester);
+    final l10n = AppLocalizations.of(
+        tester.element(find.byType(CheckpointCheckinScreen)));
+
+    await tester.enterText(find.byType(TextField), '101');
+    await tester.runAsync(store.clear);
+    await tester.pump();
+    await tester.tap(find.text(l10n.checkpointStampIn));
+    await _settleUntil(tester, () => tester.any(find.text(l10n.checkpointStampFailed)),
+        describe: 'the refusal');
+    expect(store.rows, isEmpty);
+    expect(api.upserts, isEmpty);
+
+    await tester.enterText(find.byType(TextField), '102');
+    await tester.tap(find.text(l10n.checkpointStampIn));
+    await _settleUntil(tester, () => api.upserts.isNotEmpty,
+        describe: 'the new stamp to be sent');
+    expect(api.upserts.single['bib'], '102');
+    await pumpUntilStoreWritesSettle(tester);
+  });
+
   testWidgets('an empty bib is rejected without writing', (tester) async {
     await _pumpLoaded(tester);
     final l10n = AppLocalizations.of(

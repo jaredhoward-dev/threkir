@@ -545,6 +545,32 @@ void main() {
       expect(f.store.byId('r-1')?.syncState, RoutineSyncState.synced);
     });
 
+    testWidgets('asked before a sign-out says nothing was deleted',
+        (tester) async {
+      final f = await _fixture('delete_signed_out');
+      addTearDown(() => f.dir.deleteSync(recursive: true));
+      await tester.runAsync(() => f.store
+          .replaceFromServer(_seed(_row('r-1', 'Push day', authorId: 'me'))));
+      final api = _DeleteApi(refuse: false);
+      await tester.pumpWidget(hosted(f.store, f.gym, api));
+      await tester.tap(find.text('open routine'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('More'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Delete'));
+      await tester.pumpAndSettle();
+      await tester.runAsync(f.store.clear);
+      await tester.tap(find.descendant(
+          of: find.byType(AlertDialog), matching: find.text('Delete')));
+      await pumpUntil(
+          tester,
+          () => tester.any(
+              find.text('You were signed out, so nothing was deleted.')),
+          describe: 'the banner');
+      expect(find.text('Routine deleted'), findsNothing);
+      expect(api.asked, isFalse);
+    });
+
     testWidgets('the server accepts removes it', (tester) async {
       final f = await _fixture('delete_ok');
       addTearDown(() => f.dir.deleteSync(recursive: true));

@@ -3094,6 +3094,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get runSavedOffline => 'Enregistré hors ligne.';
 
   @override
+  String get runSavedForItsAccount =>
+      'Course enregistrée. Connectez-vous au compte avec lequel elle a été lancée pour la voir.';
+
+  @override
   String runSplitTick(String distance, String pace) {
     return '$distance — $pace';
   }
@@ -10441,6 +10445,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String recentlyDeletedMoved(String name) {
     return 'Supprimé : $name. Vous pouvez restaurer cet élément pendant 28 jours.';
   }
+
+  @override
+  String get deleteAfterSignOut =>
+      'Vous avez été déconnecté, rien n\'a donc été supprimé.';
 
   @override
   String recentlyDeletedNotDeleted(String name) {

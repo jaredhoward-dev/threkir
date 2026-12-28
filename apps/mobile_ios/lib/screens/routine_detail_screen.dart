@@ -388,6 +388,7 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
   }
 
   Future<void> _delete(StoredRoutine r) async {
+    final mark = widget.store.accountMark();
     final l10n = AppLocalizations.of(context);
     final choice = await confirmDeleteItem(
       context,
@@ -399,7 +400,12 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
       unsureBody: l10n.gymRoutineDeleteUnsureBody,
       confirmLabel: l10n.gymRoutineDelete,
     );
-    if (choice == null) return;
+    if (choice == null || !mounted) return;
+    if (!mark.stands) {
+      showTopBanner(context, l10n.deleteAfterSignOut);
+      if (widget.store.byId(r.id) == null) Navigator.pop(context);
+      return;
+    }
     final forGood = choice == DeleteChoice.forGood;
     await widget.store.deleteLocal(r.id, promise: choice.promise);
     final synced = await _maybeSync(r.id);
@@ -407,6 +413,8 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
     // Not deleted: the store put it back and has said so itself
     // (LocalRoutineStore.onDeleteRefused, OfflineSyncStore.onDeleteNotKept).
     if (widget.store.byId(r.id) != null) return;
+    // Signed out while it was sent: whether it went is not known.
+    if (!mark.stands) return Navigator.pop(context);
     final title = r.title.trim();
     final name = title.isEmpty ? l10n.recentlyDeletedKindRoutine : title;
     if (!synced) {

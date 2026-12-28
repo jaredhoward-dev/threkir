@@ -3046,6 +3046,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get runSavedOffline => 'Saved offline.';
 
   @override
+  String get runSavedForItsAccount =>
+      'Run saved. Sign in to the account that started it to see it.';
+
+  @override
   String runSplitTick(String distance, String pace) {
     return '$distance — $pace';
   }
@@ -10288,6 +10292,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String recentlyDeletedMoved(String name) {
     return '$name is deleted. You can restore it for 28 days.';
   }
+
+  @override
+  String get deleteAfterSignOut =>
+      'You were signed out, so nothing was deleted.';
 
   @override
   String recentlyDeletedNotDeleted(String name) {
