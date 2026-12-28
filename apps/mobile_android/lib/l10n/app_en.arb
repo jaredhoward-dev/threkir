@@ -8374,6 +8374,10 @@
   "@profileNotifPaymentReturned": {
     "description": "Inbox line: a payment for an event is being refunded. The event page says why"
   },
+  "profileNotifSafetyContactGone": "One of your safety contacts is no longer available. Check your list",
+  "@profileNotifSafetyContactGone": {
+    "description": "Inbox line for a safety contact who can no longer be alerted. A tap opens the safety contacts list"
+  },
   "profileNotifRefundFailed": "A refund we started couldn't be completed. The money is still with us and we'll arrange another way to return it.",
   "@profileNotifRefundFailed": {
     "description": "Notification text for a refund the bank reversed, on an event order or a donation"

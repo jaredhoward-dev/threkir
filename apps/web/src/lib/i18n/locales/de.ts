@@ -6126,6 +6126,7 @@ export const messages = {
 	"notificationsList.verbPolicyNotice": "Wir ändern unsere Datenschutzerklärung zu KI-Assistenten, die du verbindest. Öffne dies, um zu lesen, was sich ändert.",
 	"notificationsList.verbRefundFailed": "Eine von uns gestartete Erstattung konnte nicht abgeschlossen werden. Das Geld liegt noch bei uns, und wir finden einen anderen Weg, es zurückzuzahlen.",
 	"notificationsList.verbPaymentReturned": "Eine Zahlung für ein Event geht an dich zurück.",
+	"notificationsList.verbSafetyContactGone": "Einer deiner Sicherheitskontakte ist nicht mehr verfügbar. Prüfe deine Liste",
 	"notificationsList.verbGeneric": "Du hast eine neue Benachrichtigung",
 	"notificationsList.markAllFailed": "Konnte nicht alle als gelesen markieren: {error}",
 	"notificationsList.deleteFailed": "Löschen fehlgeschlagen: {error}",

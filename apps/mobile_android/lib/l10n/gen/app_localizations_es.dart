@@ -6583,6 +6583,10 @@ class AppLocalizationsEs extends AppLocalizations {
       'Te estamos devolviendo un pago que hiciste para un evento.';
 
   @override
+  String get profileNotifSafetyContactGone =>
+      'Uno de tus contactos de seguridad ya no está disponible. Revisa tu lista';
+
+  @override
   String get profileNotifRefundFailed =>
       'Un reembolso que iniciamos no se pudo completar. El dinero sigue con nosotros y buscaremos otra forma de devolvértelo.';
 

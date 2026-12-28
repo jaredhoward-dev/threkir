@@ -746,6 +746,7 @@ export type NotificationKind =
 	| 'strava_run_removed'
 	| 'refund_failed'
 	| 'payment_returned'
+	| 'safety_contact_gone'
 	| 'event_waitlist_slot'
 	| 'follow_request'
 	| 'reaction'

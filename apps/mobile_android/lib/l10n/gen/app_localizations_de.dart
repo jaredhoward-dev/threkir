@@ -6600,6 +6600,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Eine Zahlung für ein Event geht an dich zurück.';
 
   @override
+  String get profileNotifSafetyContactGone =>
+      'Einer deiner Sicherheitskontakte ist nicht mehr verfügbar. Prüfe deine Liste';
+
+  @override
   String get profileNotifRefundFailed =>
       'Eine von uns gestartete Erstattung konnte nicht abgeschlossen werden. Das Geld liegt noch bei uns, und wir finden einen anderen Weg, es zurückzuzahlen.';
 

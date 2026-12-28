@@ -6611,6 +6611,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'Un paiement que vous avez fait pour un événement vous est rendu.';
 
   @override
+  String get profileNotifSafetyContactGone =>
+      'Un de vos contacts de sécurité n\'est plus disponible. Vérifiez votre liste';
+
+  @override
   String get profileNotifRefundFailed =>
       'Un remboursement que nous avions lancé n\'a pas pu aboutir. L\'argent est toujours chez nous et nous trouverons un autre moyen de vous le rendre.';
 

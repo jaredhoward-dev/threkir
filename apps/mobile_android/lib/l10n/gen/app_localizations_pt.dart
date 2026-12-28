@@ -6594,6 +6594,10 @@ class AppLocalizationsPt extends AppLocalizations {
       'Estamos a devolver-lhe um pagamento que fez para um evento.';
 
   @override
+  String get profileNotifSafetyContactGone =>
+      'Um dos seus contactos de segurança já não está disponível. Verifique a sua lista';
+
+  @override
   String get profileNotifRefundFailed =>
       'Um reembolso que iniciámos não pôde ser concluído. O dinheiro continua connosco e vamos combinar outra forma de o devolver.';
 
@@ -36118,6 +36122,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get profileNotifPaymentReturned =>
       'Estamos devolvendo um pagamento que você fez para um evento.';
+
+  @override
+  String get profileNotifSafetyContactGone =>
+      'Um dos seus contatos de segurança não está mais disponível. Confira sua lista';
 
   @override
   String get profileNotifRefundFailed =>

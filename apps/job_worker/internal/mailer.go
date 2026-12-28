@@ -453,6 +453,8 @@ var importantKinds = map[string]bool{
 	"payment_returned":   true,
 	// A run leaves their history with two days to save anything from it.
 	"strava_run_removed": true,
+	// Someone the runner counts on to notice if they don't come back.
+	"safety_contact_gone": true,
 	// A seat held for the recipient that lapses to the next person if they
 	// don't act: the definition of something they are waiting on.
 	"event_waitlist_slot": true,
@@ -858,6 +860,8 @@ func pathForKind(kind, base string, n NotificationRow) string {
 		return base + "/settings/account/data"
 	case "strava_run_removed":
 		return base + "/settings/account/deleted"
+	case "safety_contact_gone":
+		return base + "/settings/safety"
 	case "refund_failed", "payment_returned":
 		// Two ledgers, two shapes. An event order carries event_id and lands
 		// on the page whose banner explains the same thing at length

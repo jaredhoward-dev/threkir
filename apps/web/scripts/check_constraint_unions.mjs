@@ -764,7 +764,7 @@ export const PAIRS = [
 				file: 'apps/mobile_android/lib/notification_groups.dart',
 				decl: '_targetKeyFor',
 				shape: 'switch',
-				allowMissing: ['content_hidden', 'data_export_ready', 'data_export_failed', 'data_export_expired', 'strava_run_removed', 'refund_failed', 'payment_returned'],
+				allowMissing: ['content_hidden', 'data_export_ready', 'data_export_failed', 'data_export_expired', 'strava_run_removed', 'refund_failed', 'payment_returned', 'safety_contact_gone'],
 			},
 			{
 				file: 'apps/mobile_android/lib/screens/profile_screen.dart',

@@ -714,6 +714,8 @@ class _HomeScreenState extends State<HomeScreen>
         await _pushSettings(SettingsDestination.downloadMyData);
       case PushTargetKind.recentlyDeleted:
         await _pushSettings(SettingsDestination.recentlyDeleted);
+      case PushTargetKind.safetyContacts:
+        await _pushSettings(SettingsDestination.safety);
       case PushTargetKind.courseAlert:
         final service = RaceService(api: api);
         ({String? listingId, String? routeId})? alert;

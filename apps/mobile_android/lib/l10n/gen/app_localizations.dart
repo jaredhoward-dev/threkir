@@ -9769,6 +9769,12 @@ abstract class AppLocalizations {
   /// **'A payment you made for an event is going back to you.'**
   String get profileNotifPaymentReturned;
 
+  /// Inbox line for a safety contact who can no longer be alerted. A tap opens the safety contacts list
+  ///
+  /// In en, this message translates to:
+  /// **'One of your safety contacts is no longer available. Check your list'**
+  String get profileNotifSafetyContactGone;
+
   /// Notification text for a refund the bank reversed, on an event order or a donation
   ///
   /// In en, this message translates to:

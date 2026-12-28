@@ -6523,6 +6523,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'A payment you made for an event is going back to you.';
 
   @override
+  String get profileNotifSafetyContactGone =>
+      'One of your safety contacts is no longer available. Check your list';
+
+  @override
   String get profileNotifRefundFailed =>
       'A refund we started couldn\'t be completed. The money is still with us and we\'ll arrange another way to return it.';
 

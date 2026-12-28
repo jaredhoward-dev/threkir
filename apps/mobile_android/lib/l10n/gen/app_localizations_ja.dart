@@ -6047,6 +6047,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get profileNotifPaymentReturned => 'イベントのお支払いを返金しています。';
 
   @override
+  String get profileNotifSafetyContactGone =>
+      '緊急連絡先の1人が利用できなくなりました。リストをご確認ください';
+
+  @override
   String get profileNotifRefundFailed =>
       '開始した返金が完了しませんでした。代金はまだ当方にあり、別の方法で返金の手配をします。';
 

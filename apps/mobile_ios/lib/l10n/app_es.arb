@@ -1676,6 +1676,7 @@
     "description": "Notification line for a run moved to Recently deleted because its activity was deleted on Strava"
   },
   "profileNotifPaymentReturned": "Te estamos devolviendo un pago que hiciste para un evento.",
+  "profileNotifSafetyContactGone": "Uno de tus contactos de seguridad ya no está disponible. Revisa tu lista",
   "profileNotifRefundFailed": "Un reembolso que iniciamos no se pudo completar. El dinero sigue con nosotros y buscaremos otra forma de devolvértelo.",
   "profileNotifPolicyNotice": "Vamos a cambiar nuestra Política de privacidad sobre los asistentes de IA que conectas. Abre esta notificación para leer qué cambia.",
   "@profileNotifPolicyNotice": {

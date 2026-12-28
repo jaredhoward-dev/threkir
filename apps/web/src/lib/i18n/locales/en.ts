@@ -6144,6 +6144,7 @@ export const en = {
 	"notificationsList.verbPolicyNotice": "We're changing our Privacy Policy on AI assistants you connect. Open this to read what changes.",
 	"notificationsList.verbRefundFailed": "A refund we started couldn't be completed. The money is still with us and we'll arrange another way to return it.",
 	"notificationsList.verbPaymentReturned": "A payment you made for an event is going back to you.",
+	"notificationsList.verbSafetyContactGone": "One of your safety contacts is no longer available. Check your list",
 	"notificationsList.verbGeneric": "You have a new notification",
 	"notificationsList.markAllFailed": "Failed to mark all read: {error}",
 	"notificationsList.deleteFailed": "Failed to delete: {error}",

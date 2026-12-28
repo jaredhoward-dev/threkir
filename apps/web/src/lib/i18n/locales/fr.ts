@@ -6126,6 +6126,7 @@ export const messages = {
 	"notificationsList.verbPolicyNotice": "Nous modifions notre politique de confidentialité concernant les assistants IA que vous connectez. Ouvrez cette notification pour lire ce qui change.",
 	"notificationsList.verbRefundFailed": "Un remboursement que nous avions lancé n'a pas pu aboutir. L'argent est toujours chez nous et nous trouverons un autre moyen de vous le rendre.",
 	"notificationsList.verbPaymentReturned": "Un paiement que vous avez fait pour un événement vous est rendu.",
+	"notificationsList.verbSafetyContactGone": "Un de vos contacts de sécurité n'est plus disponible. Vérifiez votre liste",
 	"notificationsList.verbGeneric": "Vous avez une nouvelle notification",
 	"notificationsList.markAllFailed": "Échec du marquage de tout comme lu : {error}",
 	"notificationsList.deleteFailed": "Échec de la suppression : {error}",

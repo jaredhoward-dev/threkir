@@ -6121,6 +6121,7 @@ export const messages = {
 	"notificationsList.verbPolicyNotice": "接続するAIアシスタントについて、プライバシーポリシーを変更します。開いて変更内容をお読みください。",
 	"notificationsList.verbRefundFailed": "開始した返金が完了しませんでした。代金はまだ当方にあり、別の方法で返金の手配をします。",
 	"notificationsList.verbPaymentReturned": "イベントのお支払いを返金しています。",
+	"notificationsList.verbSafetyContactGone": "緊急連絡先の1人が利用できなくなりました。リストをご確認ください",
 	"notificationsList.verbGeneric": "新しい通知があります",
 	"notificationsList.markAllFailed": "すべて既読にできませんでした：{error}",
 	"notificationsList.deleteFailed": "削除できませんでした：{error}",
