@@ -473,7 +473,7 @@ test.describe('/live/event/[id]/[instance] — MapTiler consent gate', () => {
 test.describe('/live/event/[id]/[instance] — no realtime', () => {
 	test.use({ storageState: { cookies: [], origins: [] } });
 
-	test('a ping reaches the board through realtime, before the poll would ask', async ({ page }) => {
+	test('a ping reaches the board within one poll, and no ping is subscribed to', async ({ page }) => {
 		const startsAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
 		const eventId = await insertEvent({
 			club_id: SYDNEY_RUN_CLUB_ID,
@@ -489,14 +489,18 @@ test.describe('/live/event/[id]/[instance] — no realtime', () => {
 				started_at: new Date(Date.now() - 10 * 60 * 1000).toISOString(),
 				started_by: USER_A.id
 			});
-			const joined = page.waitForEvent('websocket', (ws) => ws.url().includes('/realtime/')).then((ws) =>
-				ws.waitForEvent('framereceived', {
+			const sent: string[] = [];
+			const joined = page.waitForEvent('websocket', (ws) => ws.url().includes('/realtime/')).then((ws) => {
+				ws.on('framesent', ({ payload }) => sent.push(String(payload)));
+				return ws.waitForEvent('framereceived', {
 					predicate: ({ payload }) => String(payload).includes('Subscribed to PostgreSQL')
-				})
-			);
+				});
+			});
 			await page.goto(`/live/event/${eventId}/${encodeURIComponent(startsAt)}`);
 			await expect(page.getByText(/No live position data yet/)).toBeVisible({ timeout: 10_000 });
 			await joined;
+			expect(sent.join('\n')).toContain('race_sessions');
+			expect(sent.join('\n')).not.toContain('race_pings');
 
 			await insertRacePings({
 				event_id: eventId,
@@ -509,84 +513,6 @@ test.describe('/live/event/[id]/[instance] — no realtime', () => {
 				]
 			});
 			await expect(page.locator('.leaderboard .runner')).toHaveCount(1, { timeout: 14_000 });
-		} finally {
-			await deleteRaceState(eventId, startsAt);
-		}
-	});
-
-	test('the board asks on its own, says when it cannot, and recovers', async ({ page, mockRoute }) => {
-		const startsAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
-		const eventId = await insertEvent({
-			club_id: SYDNEY_RUN_CLUB_ID,
-			author_id: USER_A.id,
-			title: `e2e live-event no-realtime ${Date.now()}`,
-			starts_at: startsAt
-		});
-		let fail = false;
-		let asked = 0;
-		let followProbes = 0;
-		page.on('request', (r) => {
-			if (r.url().includes('/rest/v1/user_follows')) followProbes++;
-		});
-
-		try {
-			await insertRaceSession({
-				event_id: eventId,
-				instance_start: startsAt,
-				status: 'running',
-				started_at: new Date(Date.now() - 10 * 60 * 1000).toISOString(),
-				started_by: USER_A.id
-			});
-			await page.clock.install();
-			await page.routeWebSocket(/\/realtime\//, (ws) => ws.close());
-			await mockRoute(page, '**/rest/v1/rpc/latest_race_pings*', async (route) => {
-				asked++;
-				if (fail) await route.fulfill({ status: 500, contentType: 'application/json', body: '{}' });
-				else await route.fallback();
-			});
-
-			await page.goto(`/live/event/${eventId}/${encodeURIComponent(startsAt)}`);
-			await expect(page.getByText(/No live position data yet/)).toBeVisible({ timeout: 10_000 });
-
-			await insertRacePings({
-				event_id: eventId,
-				instance_start: startsAt,
-				runners: [
-					{
-						user_id: USER_B.id,
-						points: [{ lat: OUT_OF_ZONE_LAT, lng: OUT_OF_ZONE_LNG, distance_m: 3_500, elapsed_s: 600 }]
-					}
-				]
-			});
-			const results = page.waitForResponse((r) => r.url().includes('/event_results'));
-			await page.clock.runFor(40_000);
-			await results;
-			const runners = page.locator('.leaderboard .runner');
-			await expect(runners).toHaveCount(1, { timeout: 10_000 });
-			const probes = followProbes;
-			expect(probes).toBeGreaterThan(0);
-
-			fail = true;
-			await page.clock.runFor(40_000);
-			const stale = page.getByTestId('live-event-stale');
-			await expect(stale).toBeVisible({ timeout: 10_000 });
-			await expect(runners).toHaveCount(1);
-
-			fail = false;
-			await page.clock.runFor(80_000);
-			await expect(stale).toHaveCount(0, { timeout: 10_000 });
-			expect(followProbes).toBe(probes);
-
-			await getAdminClient()
-				.from('race_sessions')
-				.update({ status: 'finished', finished_at: new Date().toISOString() })
-				.eq('event_id', eventId)
-				.eq('instance_start', startsAt);
-			await page.clock.runFor(40_000);
-			await expect(page.locator('.status-dot.status-finished')).toBeVisible({ timeout: 10_000 });
-			const before = asked;
-			await page.clock.runFor(200_000);
-			expect(asked).toBe(before);
 		} finally {
 			await deleteRaceState(eventId, startsAt);
 		}
@@ -701,6 +627,99 @@ test.describe('/live/event/[id]/[instance] — no realtime', () => {
 			await expect(error500).toHaveCount(0);
 			await ended.getByRole('button', { name: 'Retry' }).click();
 			await expect(ended).toHaveCount(0);
+		} finally {
+			await deleteRaceState(eventId, startsAt);
+		}
+	});
+});
+
+test.describe('/live/event/[id]/[instance] — no realtime, signed in', () => {
+	test.use({ storageState: USER_A.storageStatePath });
+
+	test('the board asks on its own, says when it cannot, and recovers', async ({ page, mockRoute }) => {
+		test.setTimeout(90_000);
+		const startsAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+		const eventId = await insertEvent({
+			club_id: SYDNEY_RUN_CLUB_ID,
+			author_id: USER_A.id,
+			title: `e2e live-event no-realtime ${Date.now()}`,
+			starts_at: startsAt
+		});
+		let fail = false;
+		let asked = 0;
+		let resultsAsked = 0;
+		let followProbes = 0;
+		page.on('request', (r) => {
+			if (r.url().includes('/rest/v1/user_follows')) followProbes++;
+			if (r.url().includes('/rest/v1/event_results_redacted')) resultsAsked++;
+		});
+		// In steps: a read still open after 15 s of the page's clock has failed.
+		const pollUntil = (done: () => Promise<void>) =>
+			expect(async () => {
+				await page.clock.runFor(8_000);
+				await done();
+			}).toPass({ timeout: 40_000 });
+
+		try {
+			await insertRaceSession({
+				event_id: eventId,
+				instance_start: startsAt,
+				status: 'running',
+				started_at: new Date(Date.now() - 10 * 60 * 1000).toISOString(),
+				started_by: USER_A.id
+			});
+			await page.clock.install();
+			await page.routeWebSocket(/\/realtime\//, (ws) => ws.close());
+			await mockRoute(page, '**/rest/v1/rpc/latest_race_pings*', async (route) => {
+				asked++;
+				if (fail) await route.fulfill({ status: 500, contentType: 'application/json', body: '{}' });
+				else await route.fallback();
+			});
+
+			await page.goto(`/live/event/${eventId}/${encodeURIComponent(startsAt)}`);
+			await expect(page.getByText(/No live position data yet/)).toBeVisible({ timeout: 10_000 });
+
+			await insertRacePings({
+				event_id: eventId,
+				instance_start: startsAt,
+				runners: [
+					{
+						user_id: USER_B.id,
+						points: [{ lat: OUT_OF_ZONE_LAT, lng: OUT_OF_ZONE_LNG, distance_m: 3_500, elapsed_s: 600 }]
+					}
+				]
+			});
+			const runners = page.locator('.leaderboard .runner');
+			await pollUntil(() => expect(runners).toHaveCount(1, { timeout: 1_000 }));
+			const resultsBefore = resultsAsked;
+			await pollUntil(() => expect.poll(() => resultsAsked, { timeout: 1_000 }).toBeGreaterThan(resultsBefore));
+			const probes = followProbes;
+			expect(probes).toBeGreaterThan(0);
+
+			fail = true;
+			const stale = page.getByTestId('live-event-stale');
+			await pollUntil(() => expect(stale).toBeVisible({ timeout: 1_000 }));
+			await expect(runners).toHaveCount(1);
+
+			fail = false;
+			await pollUntil(() => expect(stale).toHaveCount(0, { timeout: 1_000 }));
+			expect(followProbes).toBe(probes);
+
+			await getAdminClient()
+				.from('race_sessions')
+				.update({ status: 'finished', finished_at: new Date().toISOString() })
+				.eq('event_id', eventId)
+				.eq('instance_start', startsAt);
+			await pollUntil(() => expect(page.locator('.status-dot.status-finished')).toBeVisible({ timeout: 1_000 }));
+			// The board is read once more as the race ends.
+			await expect(async () => {
+				const n = asked;
+				await page.waitForTimeout(500);
+				expect(asked).toBe(n);
+			}).toPass();
+			const before = asked;
+			await page.clock.runFor(200_000);
+			expect(asked).toBe(before);
 		} finally {
 			await deleteRaceState(eventId, startsAt);
 		}

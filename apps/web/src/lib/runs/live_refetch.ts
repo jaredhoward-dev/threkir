@@ -1,16 +1,13 @@
 /// Coalescing refetcher for a high-cadence live-subscription handler.
 ///
-/// The race spectator page (`/live/event/[id]/[instance]`) subscribes to
-/// INSERTs on `race_pings` filtered only by event + instance, so its handler
-/// fires once per ping from EVERY runner — ~N pings every 5 s for an N-runner
-/// field. Each fire used to launch a fresh `select('*').limit(1000)` + a
-/// leaderboard RPC and unconditionally reassign state, so the work was O(N)
-/// per ping and O(N^2) as the field grew, and out-of-order promise resolution
-/// could overwrite fresh state with a stale snapshot (the board flickered
-/// backward).
+/// Postgres replication emits one change event per ROW, so one statement that
+/// touches a thousand rows (an organiser's results import, "mark all read")
+/// calls the handler a thousand times. Fetching per call costs O(N) reads, and
+/// out-of-order promise resolution could overwrite fresh state with a stale
+/// snapshot.
 ///
-/// This wraps the fetch behind three guards so a burst of pings costs one
-/// refetch pair and can never regress the applied state:
+/// This wraps the fetch behind three guards so a burst of changes costs one
+/// refetch and can never regress the applied state:
 ///   - a window opened by the first trigger coalesces a burst into ONE fetch,
 ///     and a stream that never pauses still gets one fetch per window;
 ///   - an in-flight guard never stacks a second concurrent fetch — a trigger

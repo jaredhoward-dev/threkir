@@ -3,7 +3,10 @@ import assert from 'node:assert/strict';
 
 import { LIVE_STALE_AFTER_MS } from './live_freshness';
 import {
+	BoardPace,
 	LIVE_BOARD_POLL_MS,
+	LIVE_BOARD_QUIET_POLL_MS,
+	LIVE_BOARD_RUN_POLL_MS,
 	RACE_POLL_LIMIT_MS,
 	racePollDelay,
 	raceRearmMs,
@@ -16,7 +19,7 @@ import {
 
 const settle = () => new Promise((r) => setImmediate(r));
 
-function harness(opts: { hidden?: boolean; freshAt?: () => number; lastMs?: number } = {}) {
+function harness(opts: { hidden?: boolean; freshAt?: () => number; lastMs?: number; baseMs?: () => number } = {}) {
 	let now = 1_000_000;
 	let id = 0;
 	const timers = new Map<number, { at: number; fn: () => void }>();
@@ -42,7 +45,7 @@ function harness(opts: { hidden?: boolean; freshAt?: () => number; lastMs?: numb
 	const ends: number[] = [];
 	const stop = startRacePoll<string>(
 		{
-			baseMs: 1_000,
+			baseMs: opts.baseMs ?? 1_000,
 			capMs: 4_000,
 			freshAt: opts.freshAt,
 			lastMs: opts.lastMs,
@@ -87,6 +90,57 @@ test('the delay doubles with each failure up to the cap, and spreads viewers by 
 
 test('a board read on the slowest beat is not yet old enough to mark a runner delayed', () => {
 	assert.ok(racePollDelay(LIVE_BOARD_POLL_MS, LIVE_BOARD_POLL_MS, 0, 1) < LIVE_STALE_AFTER_MS / 2);
+});
+
+test('a running board is asked for every 5 to 7.5 seconds', () => {
+	const wait = (random: number) => racePollDelay(LIVE_BOARD_RUN_POLL_MS, LIVE_BOARD_POLL_MS, 0, random);
+	assert.ok(wait(0) >= 5_000);
+	assert.ok(wait(1) <= 7_500);
+	assert.equal(racePollDelay(LIVE_BOARD_RUN_POLL_MS, LIVE_BOARD_POLL_MS, 9, 0), LIVE_BOARD_POLL_MS);
+});
+
+const pingAt = (user_id: string, at: string) => ({ user_id, at });
+
+test('the board slows only once no ping has come for as long as marks a runner delayed', () => {
+	const pace = new BoardPace(0);
+	assert.equal(pace.baseMs(LIVE_STALE_AFTER_MS - 1), LIVE_BOARD_RUN_POLL_MS, 'an empty board at the start is watched closely');
+	assert.equal(pace.baseMs(LIVE_STALE_AFTER_MS), LIVE_BOARD_QUIET_POLL_MS);
+
+	pace.saw([pingAt('a', 't1'), pingAt('b', 't1')], 100_000);
+	pace.saw([pingAt('b', 't1'), pingAt('a', 't1')], 150_000);
+	assert.equal(pace.baseMs(189_999), LIVE_BOARD_RUN_POLL_MS);
+	assert.equal(pace.baseMs(190_000), LIVE_BOARD_QUIET_POLL_MS, 'the same rows in another order are not news');
+
+	pace.saw([pingAt('a', 't1'), pingAt('b', 't2')], 200_000);
+	assert.equal(pace.baseMs(200_001), LIVE_BOARD_RUN_POLL_MS, 'one runner is enough');
+	pace.saw([pingAt('b', 't2')], 280_000);
+	assert.equal(pace.baseMs(290_000), LIVE_BOARD_QUIET_POLL_MS, 'a runner taken off the board is not a ping');
+	pace.saw([pingAt('b', 't2'), pingAt('c', 't0')], 300_000);
+	assert.equal(pace.baseMs(300_000), LIVE_BOARD_RUN_POLL_MS, 'an old clock on a new runner still counts');
+});
+
+test('a runner who moves again is on the board by about their second ping, and not yet marked delayed', () => {
+	const slowest = racePollDelay(LIVE_BOARD_QUIET_POLL_MS, LIVE_BOARD_POLL_MS, 0, 1);
+	assert.ok(slowest < 20_000);
+	assert.ok(slowest + RACE_POLL_LIMIT_MS < LIVE_STALE_AFTER_MS);
+});
+
+test('a pace that changes is used from the next wait', async () => {
+	let base = 1_000;
+	const h = harness({ baseMs: () => base });
+	h.advance(1_000);
+	base = 3_000;
+	h.asks[0].resolve('a');
+	await settle();
+	h.advance(2_999);
+	assert.equal(h.asks.length, 1);
+	h.advance(1);
+	assert.equal(h.asks.length, 2);
+	base = 1_000;
+	h.asks[1].resolve('b');
+	await settle();
+	h.advance(1_000);
+	assert.equal(h.asks.length, 3);
 });
 
 test('a cancelled race is read until two hours after its start, and not after', () => {

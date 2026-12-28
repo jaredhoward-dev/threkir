@@ -57,6 +57,7 @@
 	import { RaceNames, type RaceNamesRead } from '#lib/runs/race_names.ts';
 	import { RACE_TRAIL_ROWS } from '#lib/runs/race_leaderboard.ts';
 	import {
+		BoardPace,
 		LIVE_BOARD_POLL_CAP_MS,
 		LIVE_BOARD_POLL_MS,
 		RACE_REARM_POLL_CAP_MS,
@@ -127,27 +128,25 @@
 
 	let channel: RealtimeChannel | null = null;
 	let listening = $state(false);
+	// The channel says it has joined, which it also says of a subscription the
+	// server refused, so results are read behind it all the same.
+	let joined = false;
 	let retries = $state(0);
 	let boardReadAt = 0;
 	let trailsReadAt = 0;
 	let resultsReadAt = 0;
 	let splitReadAt = 0;
 	let splitAskedFor = new Set<string>();
-	// Apart from the board's: pings refresh the board and say nothing about a
-	// race the clock has started, which writes no row to hear of.
 	let raceReadAt = 0;
 	// The channel joined or dropped: rows written around it never arrive, so
-	// the next beat asks even over a board a ping has just refreshed.
+	// the next beat asks whatever the age of what is on screen.
 	let missedRows = false;
+	let boardPace = new BoardPace(Date.now());
 	let raceTurn = 0;
 
-	// Coalesces the per-ping leaderboard refetch. The INSERT subscription
-	// below fires once per ping from EVERY runner (~N/5s for an N-runner
-	// field), so a raw handler ran the recent-pings query + leaderboard RPC +
-	// full GeoJSON rebuild once per ping — O(N) per ping, O(N^2) as the field
-	// grows. The refetcher collapses a burst to one fetch, never stacks a
-	// concurrent one, and discards any stale out-of-order resolution so the
-	// board can't flicker backward. Built in subscribe(), disposed on destroy.
+	// The poll, Retry and the last read of a finished race can overlap; the
+	// newest one asked wins, so the board cannot step backward. Built in
+	// subscribe(), disposed on destroy.
 	let pingRefetcher: CoalescingRefetcher<{
 		recent: RaceTrailPoint[];
 		leaders: RacePingRow[];
@@ -155,9 +154,8 @@
 		profiles: Map<string, { display_name: string | null }>;
 	}> | null = null;
 
-	// Coalesces the results refetch, for the same reason and with the same
-	// guards. Postgres replication emits one change event per ROW, so the
-	// organiser's one-statement results import (a mass-participation field is
+	// Coalesces the results refetch. Postgres replication emits one change
+	// event per ROW, so the organiser's one-statement results import (a mass-participation field is
 	// thousands of rows) arrives here as thousands of separate triggers — each
 	// of which re-read the whole unbounded results set and rebuilt every
 	// profile. Built in subscribe(), disposed on destroy.
@@ -293,7 +291,10 @@
 			const row = await fetchRaceSession(eventId, instance);
 			const frozenAt = race?.courses_frozen_at ?? null;
 			if (turn !== raceTurn) return;
+			const wasOver = raceOver;
 			race = row;
+			// The board's poll ends with the race: read the last positions once.
+			if (!wasOver && raceOver) void pingRefetcher?.runNow();
 			raceFailed = false;
 			raceReadAt = Date.now();
 			// Arming freezes the lines, and arming again freezes them anew.
@@ -485,8 +486,6 @@
 
 	function subscribe() {
 		pingRefetcher = new CoalescingRefetcher({
-			// Every spectator hears the same ping at the same moment.
-			debounceMs: 5000 + Math.random() * 2500,
 			fetch: async () => {
 				// A runner who RSVPs after the page loaded joins their course
 				// board on their first ping, not on a reload.
@@ -502,18 +501,21 @@
 				recentPings = v.recent;
 				leaderPings = v.leaders;
 				courseByUser = v.byUser;
-				profiles = v.profiles;
+				// Board and results are read apart, and each may land with names the
+				// other did not ask for.
+				profiles = new Map([...profiles, ...v.profiles]);
 				pingsFailed = false;
 				boardReadAt = Date.now();
+				boardPace.saw(v.leaders, boardReadAt);
 				// The first load brought nothing and the board now answers.
 				if (loadError !== null && !loading) void load();
 			},
 			onError: (err) => {
 				// Layered resilience: a failed background refetch must not blank
 				// the leaderboard or tear down the map. Keep the last good
-				// snapshot, say it is old, and log; the next ping or Retry
+				// snapshot, say it is old, and log; the next poll or Retry
 				// recovers. Mirrors the /live/[id] next-cut-off card's guard.
-				console.warn('live/event: ping refetch failed', err);
+				console.warn('live/event: board read failed', err);
 				pingsFailed = true;
 			}
 		});
@@ -528,7 +530,7 @@
 				results = v.rows;
 				resultsFailed = false;
 				resultsReadAt = Date.now();
-				profiles = v.profiles;
+				profiles = new Map([...profiles, ...v.profiles]);
 			},
 			onError: (err) => {
 				console.warn('live/event: results refetch failed', err);
@@ -547,23 +549,11 @@
 		// Realtime does not split a filter on `&`: it reads the rest as part of
 		// the id and refuses the subscription, so these match on the event
 		// alone and the reads narrow to the occurrence.
+		//
+		// `race_pings` is not here: a message per ping per viewer costs more than
+		// reading the board on a poll and says no more (decisions § 3526).
 		channel = supabase
 			.channel(`live-event-${eventId}-${instance}`)
-			.on(
-				'postgres_changes',
-				{
-					event: 'INSERT',
-					schema: 'public',
-					table: 'race_pings',
-					filter: `event_id=eq.${eventId}`
-				},
-				() => {
-					// Nobody is looking: the poll asks when the tab comes back. It has
-					// stopped once the race is over, so then the rows are read.
-					if (document.hidden && !raceOver) missedRows = true;
-					else pingRefetcher?.trigger();
-				}
-			)
 			.on(
 				'postgres_changes',
 				{
@@ -584,35 +574,85 @@
 				},
 				() => resultsRefetcher?.trigger()
 			)
-			.subscribe(() => (missedRows = true));
+			.subscribe((status) => {
+				joined = status === 'SUBSCRIBED';
+				missedRows = true;
+			});
 		listening = true;
 	}
 
-	// Results after the board: each builds the names from the other's rows.
+	let raceOver = $derived(raceStatus === 'finished' || raceStatus === 'cancelled');
+	// When a race nobody has to start becomes live by the clock, a change that
+	// writes no row to hear of.
+	let clockStart = $derived(
+		raceStatus !== 'armed'
+			? null
+			: race?.start_mode === 'scheduled'
+				? race.scheduled_start_at
+				: race?.start_mode === 'self_timed'
+					? race.window_opens_at
+					: null
+	);
+	// The server takes pings only while the race is live. A race that could not
+	// be read may be.
+	let boardRuns = $derived(
+		raceStatus === 'running' ||
+			(raceFailed && !raceOver) ||
+			(!!clockStart && nowTick >= new Date(clockStart).getTime())
+	);
+
+	$effect(() => {
+		void retries;
+		if (!listening || !boardRuns) return;
+		boardPace = new BoardPace(Date.now());
+		return startRacePoll({
+			baseMs: () => boardPace.baseMs(Date.now()),
+			capMs: LIVE_BOARD_POLL_MS,
+			freshAt: () => boardReadAt,
+			ask: async () => {
+				if (loading) return;
+				await pingRefetcher?.runNow();
+				if (pingsFailed) throw new Error('the board read failed');
+			},
+			apply: () => {},
+			onFail: (_, err) => {
+				console.warn('live/event: running board poll failed', err);
+				if (age(boardReadAt) >= LIVE_BOARD_POLL_MS) pingsFailed = true;
+			}
+		});
+	});
+
+	// Behind the channel: the race, the results less often while the channel
+	// says it is joined, and the board of a race that is not running. Results
+	// after the board: each builds the names from the other's rows.
 	async function askAll() {
 		if (loading) return;
-		const boardIsFresh = !missedRows && age(boardReadAt) < LIVE_BOARD_POLL_MS;
+		const missed = missedRows;
 		missedRows = false;
-		await Promise.all([
-			eventFailed ? readEvent() : null,
-			readRace(),
-			boardIsFresh ? null : pingRefetcher?.runNow().then(() => resultsRefetcher?.runNow())
-		]);
-		if (eventFailed || raceFailed || pingsFailed || resultsFailed) throw new Error('a read failed');
+		const boardDue = !boardRuns && (missed || pingsFailed || age(boardReadAt) >= LIVE_BOARD_POLL_MS);
+		const resultsDue =
+			missed || resultsFailed || age(resultsReadAt) >= (joined ? RACE_RESULTS_POLL_MS : LIVE_BOARD_POLL_MS);
+		const resultsAfter = async () => {
+			if (boardDue) await pingRefetcher?.runNow();
+			if (resultsDue) await resultsRefetcher?.runNow();
+		};
+		await Promise.all([eventFailed ? readEvent() : null, readRace(), resultsAfter()]);
+		if (eventFailed || raceFailed || resultsFailed || (boardDue && pingsFailed)) {
+			throw new Error('a read failed');
+		}
 	}
 
-	let raceOver = $derived(raceStatus === 'finished' || raceStatus === 'cancelled');
 	$effect(() => {
 		void retries;
 		if (!listening || raceOver) return;
 		return startRacePoll({
 			baseMs: LIVE_BOARD_POLL_MS,
 			capMs: LIVE_BOARD_POLL_CAP_MS,
-			freshAt: () => (missedRows ? 0 : Math.min(boardReadAt, raceReadAt)),
+			freshAt: () => (missedRows ? 0 : boardRuns ? raceReadAt : Math.min(boardReadAt, raceReadAt)),
 			ask: askAll,
 			apply: () => {},
 			onFail: (_, err) => {
-				console.warn('live/event: board poll failed', err);
+				console.warn('live/event: race poll failed', err);
 				missedRows = true;
 				if (age(boardReadAt) >= LIVE_BOARD_POLL_MS) pingsFailed = true;
 			}

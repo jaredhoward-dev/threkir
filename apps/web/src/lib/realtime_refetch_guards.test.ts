@@ -58,27 +58,63 @@ test('live/event: the results subscription coalesces instead of refetching per r
 	);
 });
 
-test('live/event: the ping subscription coalesces too', () => {
-	const handler = handlerFor(LIVE_EVENT, 'race_pings');
+// A message per ping per viewer: 1,200 a minute each at 200 runners, used only
+// as a signal to read the board (decisions § 3526).
+test('live/event: the board is polled, and no ping is subscribed to', () => {
+	assert.doesNotMatch(LIVE_EVENT, /table: 'race_pings'/);
 	assert.match(
-		handler,
-		/pingRefetcher\?\.trigger\(\)/,
-		'the race_pings handler must trigger the coalescing refetcher',
+		LIVE_EVENT,
+		/if \(!listening \|\| !boardRuns\) return;\s*boardPace = new BoardPace\(Date\.now\(\)\);\s*return startRacePoll\(\{\s*baseMs: \(\) => boardPace\.baseMs\(Date\.now\(\)\),\s*capMs: LIVE_BOARD_POLL_MS,\s*freshAt: \(\) => boardReadAt,/,
 	);
+	assert.match(LIVE_EVENT, /boardPace\.saw\(v\.leaders, boardReadAt\);/);
+});
+
+// A scheduled or self-timed race goes live by the clock and writes no row, and
+// a race that could not be read may be running.
+test('live/event: the board is read at the running pace whenever pings can arrive', () => {
+	const runs = LIVE_EVENT.slice(LIVE_EVENT.indexOf('let clockStart ='), LIVE_EVENT.indexOf('boardPace = new BoardPace(Date.now());\n\t\treturn'));
+	assert.match(runs, /start_mode === 'scheduled'\s*\? race\.scheduled_start_at/);
+	assert.match(runs, /start_mode === 'self_timed'\s*\? race\.window_opens_at/);
+	assert.match(
+		runs,
+		/raceStatus === 'running' \|\|\s*\(raceFailed && !raceOver\) \|\|\s*\(!!clockStart && nowTick >= new Date\(clockStart\)\.getTime\(\)\)/,
+	);
+});
+
+test('live/event: the last positions of a race are read when it ends', () => {
+	assert.match(
+		LIVE_EVENT,
+		/const wasOver = raceOver;\s*race = row;[\s\S]{0,120}if \(!wasOver && raceOver\) void pingRefetcher\?\.runNow\(\);/,
+	);
+});
+
+// With no ping to prove the channel alive, results are read behind it: at the
+// finished race's pace while it says it is joined, sooner when it does not.
+test('live/event: results do not rest on the channel alone', () => {
+	const ask = LIVE_EVENT.slice(LIVE_EVENT.indexOf('async function askAll()'));
+	assert.match(
+		ask.slice(0, 900),
+		/missed \|\| resultsFailed \|\| age\(resultsReadAt\) >= \(joined \? RACE_RESULTS_POLL_MS : LIVE_BOARD_POLL_MS\)/,
+	);
+});
+
+test('live/event: names from the board and the results are kept together', () => {
+	assert.equal(LIVE_EVENT.split('profiles = new Map([...profiles, ...v.profiles]);').length - 1, 2);
+	assert.doesNotMatch(LIVE_EVENT, /profiles = v\.profiles/);
 });
 
 // Realtime splits a filter on commas only. With `&` the rest is read as part of
 // the uuid, the cast fails and the channel delivers nothing (decisions § 3450).
 test('no realtime filter joins two conditions with an ampersand', () => {
-	for (const table of ['race_pings', 'race_sessions', 'event_results']) {
+	for (const table of ['race_sessions', 'event_results']) {
 		assert.match(handlerFor(LIVE_EVENT, table), /filter: `event_id=eq\.\$\{eventId\}`/);
 	}
 });
 
 test('live/event: a poll stands behind the channel until the race is over', () => {
 	assert.match(LIVE_EVENT, /if \(!listening \|\| raceOver\) return;\s*return startRacePoll\(\{/);
-	assert.match(LIVE_EVENT, /\.subscribe\(\(\) => \(missedRows = true\)\)/);
-	assert.match(LIVE_EVENT, /if \(turn !== raceTurn\) return;\s*race = row;/);
+	assert.match(LIVE_EVENT, /\.subscribe\(\(status\) => \{\s*joined = status === 'SUBSCRIBED';\s*missedRows = true;/);
+	assert.match(LIVE_EVENT, /if \(turn !== raceTurn\) return;\s*const wasOver = raceOver;\s*race = row;/);
 });
 
 // Times are filed after the finish, so a finished race is still read, more
@@ -133,14 +169,10 @@ test('Arm is offered only where the server would take it', () => {
 });
 
 // A scheduled race starts by the clock and writes no row, so a board kept fresh
-// by pings must not put off reading the race.
-test('live/event: a board kept fresh by pings does not put off the race', () => {
-	assert.match(LIVE_EVENT, /freshAt: \(\) => \(missedRows \? 0 : Math\.min\(boardReadAt, raceReadAt\)\)/);
+// by its own poll must not put off reading the race.
+test('live/event: a board kept fresh by its poll does not put off the race', () => {
+	assert.match(LIVE_EVENT, /freshAt: \(\) => \(missedRows \? 0 : boardRuns \? raceReadAt : Math\.min\(boardReadAt, raceReadAt\)\)/);
 	assert.match(LIVE_EVENT, /raceFailed = false;\s*raceReadAt = Date\.now\(\);/);
-});
-
-test('live/event: a hidden tab reads nothing per ping while the poll will catch it up', () => {
-	assert.match(handlerFor(LIVE_EVENT, 'race_pings'), /if \(document\.hidden && !raceOver\) missedRows = true;/);
 });
 
 // Two follow probes per hundred runners, every few seconds, for every signed-in

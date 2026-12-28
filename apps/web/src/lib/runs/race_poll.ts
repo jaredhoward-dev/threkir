@@ -7,10 +7,20 @@
 import type { VisibilitySource } from '../format/local_day_ticker';
 import type { RaceSessionStatus } from '../types';
 import { RACE_ARM_AFTER_MS, RACE_ARM_LEAD_MS } from '../social/event_primary';
+import { LIVE_STALE_AFTER_MS } from './live_freshness';
 
-/// The live board when no ping has brought a read: a third of
-/// `LIVE_STALE_AFTER_MS`, so a runner still sending is not marked delayed for
-/// want of asking.
+/// The live board while its race runs: 6 to 7.5 seconds with the jitter
+/// (decisions § 3526).
+export const LIVE_BOARD_RUN_POLL_MS = 6_000;
+/// The same board once no ping has reached it for `LIVE_STALE_AFTER_MS`, when
+/// every runner on it is already marked delayed. A phone sends every ten
+/// seconds, so somebody who moves again is on the board by about the time of
+/// their second ping.
+export const LIVE_BOARD_QUIET_POLL_MS = 15_000;
+/// What stands behind realtime on the live page, the most the running board
+/// backs off to while it fails, and the board of a race that is not running:
+/// a third of `LIVE_STALE_AFTER_MS`, so a runner still sending is not marked
+/// delayed for want of asking.
 export const LIVE_BOARD_POLL_MS = 30_000;
 export const LIVE_BOARD_POLL_CAP_MS = 120_000;
 /// The event page's race row.
@@ -68,8 +78,30 @@ export function raceRowPace(
 	return idle;
 }
 
+/// How often to read the board of a running race: less often once no ping has
+/// come for a while. The quiet is timed on the viewer's clock, because a
+/// ping's `at` is the runner's own.
+export class BoardPace {
+	#at = new Map<string, string>();
+	#movedAt: number;
+
+	constructor(nowMs: number) {
+		this.#movedAt = nowMs;
+	}
+
+	saw(board: readonly { user_id: string; at: string }[], nowMs: number): void {
+		if (board.some((p) => this.#at.get(p.user_id) !== p.at)) this.#movedAt = nowMs;
+		this.#at = new Map(board.map((p) => [p.user_id, p.at]));
+	}
+
+	baseMs(nowMs: number): number {
+		return nowMs - this.#movedAt < LIVE_STALE_AFTER_MS ? LIVE_BOARD_RUN_POLL_MS : LIVE_BOARD_QUIET_POLL_MS;
+	}
+}
+
 export interface RacePollOptions<T> {
-	baseMs: number;
+	/// Asked again for each wait when the pace can change.
+	baseMs: number | (() => number);
 	capMs: number;
 	/// When the answer on screen was last read by any path. Younger than
 	/// `baseMs`, and the poll waits out the rest instead of asking.
@@ -109,6 +141,7 @@ export function startRacePoll<T>(o: RacePollOptions<T>, deps: RacePollDeps = bro
 	let turn = 0;
 	const startedAt = deps.now();
 
+	const base = () => (typeof o.baseMs === 'number' ? o.baseMs : o.baseMs());
 	const visible = () => deps.doc === null || deps.doc.visibilityState === 'visible';
 	const clear = () => {
 		if (timer !== null) deps.clearTimeout(timer);
@@ -127,7 +160,7 @@ export function startRacePoll<T>(o: RacePollOptions<T>, deps: RacePollDeps = bro
 			stop();
 			return true;
 		}
-		wait(racePollDelay(o.baseMs, o.capMs, failures, deps.random()));
+		wait(racePollDelay(base(), o.capMs, failures, deps.random()));
 		return false;
 	};
 	const fail = (err: unknown) => {
@@ -141,9 +174,10 @@ export function startRacePoll<T>(o: RacePollOptions<T>, deps: RacePollDeps = bro
 	function beat() {
 		timer = null;
 		const age = o.freshAt ? deps.now() - o.freshAt() : Infinity;
-		if (age >= 0 && age < o.baseMs) {
+		const due = base();
+		if (age >= 0 && age < due) {
 			failures = 0;
-			wait(racePollDelay(o.baseMs - age, o.capMs, 0, deps.random()));
+			wait(racePollDelay(due - age, o.capMs, 0, deps.random()));
 			return;
 		}
 		const mine = ++turn;
