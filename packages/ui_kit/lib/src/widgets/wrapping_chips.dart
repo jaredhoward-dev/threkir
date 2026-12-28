@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
+import '../motion.dart';
+
 /// A [ChoiceChip] that never cuts its label: where the words are wider than
 /// the screen, at large text or in a long language, they go onto more lines.
 ///
@@ -319,7 +321,7 @@ class _ChipLabel extends StatelessWidget {
                 ),
                 child: AnimatedSwitcher(
                   duration: const Duration(milliseconds: 150),
-                  switchInCurve: Curves.fastOutSlowIn,
+                  switchInCurve: AppMotion.curveStandard,
                   child: leading,
                 ),
               ),
