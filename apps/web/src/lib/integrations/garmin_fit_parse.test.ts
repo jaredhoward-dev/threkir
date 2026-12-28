@@ -505,7 +505,8 @@ test('a GPX type or TCX sport takes the FIT mapping, skips a sport not recorded,
 			'horseback_riding', 'rock_climbing', 'bouldering', 'mountaineering', 'golf', 'tennis_v2',
 			'soccer', 'boxing', 'strength_training', 'indoor_cardio', 'hiit', 'yoga', 'pilates',
 			'elliptical', 'fitness_equipment', 'stair_climbing', 'jump_rope', 'multi_sport',
-			'bike_to_run_transition',
+			'bike_to_run_transition', 'AlpineSki', 'BackcountrySki', 'NordicSki', 'InlineSkate', 'IceSkate',
+			'Kitesurf', 'WeightTraining',
 		],
 	};
 	for (const [type, names] of Object.entries(expected)) {

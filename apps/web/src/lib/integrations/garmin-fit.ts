@@ -552,11 +552,11 @@ function activityTypeForSport(sport: string, subSport: string): ParsedFitRun['ac
 const UNRECORDED_SPORT = new RegExp(
 	[
 		'swim|div(?:e|ing)(?:_|$)|apnea|snorkel|surfing|sailing|(?:^|_)row(?:ing)?(?:_|$)|paddl|kayak|canoe',
-		'rafting|boating|wakeboard|tubing|water_sport|skiing|(?:^|_)ski(?:_|$)|snowshoe|snowboard|snowmobil',
-		'winter_sport|skating|motor|(?:^|_)atv(?:_|$)|driving|flying|gliding|parachut|horseback|hunting',
+		'rafting|boating|wakeboard|tubing|water_sport|skiing|ski(?:_|$)|kitesurf|snowshoe|snowboard|snowmobil',
+		'winter_sport|skat(?:e|ing)|motor|(?:^|_)atv(?:_|$)|driving|flying|gliding|parachut|horseback|hunting',
 		'fishing|shooting|archery|climbing|bouldering|mountaineering|golf|tennis|pickleball|padel|squash',
 		'racquet|racket|badminton|soccer|football|rugby|volleyball|basketball|baseball|softball|cricket',
-		'hockey|lacrosse|boxing|martial_art|strength|cardio|flexibility|hiit|yoga|pilates|breathing|breathwork',
+		'hockey|lacrosse|boxing|martial_art|strength|weight_?training|cardio|flexibility|hiit|yoga|pilates|breathing|breathwork',
 		'meditation|mobility|elliptical|fitness_equipment|stair|jump|danc|grinding|gaming|tactical',
 		'team_sport|para_sport|transition|multi_?sport|triathlon|duathlon',
 	].join('|'),
