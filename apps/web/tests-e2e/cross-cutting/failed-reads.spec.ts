@@ -592,7 +592,7 @@ test.describe('clubs that could not be read are told, not drawn as none', () => 
 		if (draftError) throw draftError;
 		cleanUps.push(() => admin.from('gym_workouts').delete().eq('id', draft.id));
 
-		const release = await failUntilReleased(mockRoute, page, 'gym_routines', `author_id=eq.${USER_A.id}`);
+		const release = await failUntilReleased(mockRoute, page, 'gym_routines', `id=eq.${data.id}`);
 		await page.goto('/gym');
 		const note = page.getByTestId('gym-draft-unread');
 		await expect(note).toBeVisible({ timeout: 15_000 });

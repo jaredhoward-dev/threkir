@@ -10,20 +10,15 @@
 		fetchGymHasWeightedSets,
 		fetchSessionPlans,
 		fetchExerciseCatalogue,
-		fetchGymRoutinesWithError,
+		fetchGymRoutineDetail,
 		closeGymDraft,
 		discardGymDraft,
 		GymDraftFinishedError,
 		type GymWorkout,
 		type GymWorkoutSummary,
 	} from '#lib/core/data.ts';
-	import { dbError } from '#lib/core/supabase_error.ts';
-	import {
-		draftLoggedCount,
-		draftRoutineId,
-		hasSessionDraft,
-		draftSteps,
-	} from '#lib/gym/gym_session_draft.ts';
+	import { draftLoggedCount } from '#lib/gym/gym_session_draft.ts';
+	import { findResumable, type ResumableSession } from '#lib/gym/gym_resumable.ts';
 	import type { Exercise } from '#lib/types.ts';
 	import { formatDate } from '#lib/format/time.ts';
 	import { formatWeight } from '#lib/format/units.svelte.ts';
@@ -58,9 +53,9 @@
 	let showCreate = $state(false);
 	// The in-flight guided-session draft, if any: what the resume card offers. A
 	// draft that carries its own steps resumes even after its routine was
-	// deleted; an older one has nothing to replay against then and degrades to a
-	// plain workout row in the list below.
-	let resumable = $state<{ draft: GymWorkout; routineId: string; title: string } | null>(null);
+	// deleted; an older one can then only be saved or discarded, and its card
+	// says so.
+	let resumable = $state<ResumableSession<GymWorkout> | null>(null);
 	// A draft is there and its routine could not be read, so whether it can be
 	// resumed is not known.
 	let resumeUnread = $state(false);
@@ -115,27 +110,12 @@
 	async function loadResumable(): Promise<void> {
 		resumeUnread = false;
 		try {
-			resumable = await findResumable(workouts);
+			resumable = await findResumable(workouts, fetchGymRoutineDetail);
 		} catch (e) {
 			console.error('gym: draft routine read failed', e);
 			resumable = null;
 			resumeUnread = true;
 		}
-	}
-
-	// Routines are fetched only once a draft that needs one is present.
-	async function findResumable(
-		rows: GymWorkout[],
-	): Promise<{ draft: GymWorkout; routineId: string; title: string } | null> {
-		const draft = rows.find((r) => hasSessionDraft(r.metadata));
-		const routineId = draft ? draftRoutineId(draft.metadata) : null;
-		if (!draft || !routineId) return null;
-		if (draftSteps(draft.metadata)) return { draft, routineId, title: draft.title ?? '' };
-		const read = await fetchGymRoutinesWithError();
-		if (read.error) throw dbError(read.error);
-		const routine = read.routines.find((r) => r.id === routineId);
-		if (!routine) return null;
-		return { draft, routineId, title: routine.title };
 	}
 
 	async function saveDraftAsIs() {
@@ -199,19 +179,24 @@
 				<p class="draft-title">{t('gym.draft.title')}</p>
 				<p class="draft-body">
 					{t('gym.draft.body', {
-						title: resumable.title,
+						title: resumable.title || t('gym.untitled'),
 						sets: draftLoggedCount(resumable.draft.metadata),
 					})}
 				</p>
+				{#if resumable.routineId === null}
+					<p class="draft-body" data-testid="gym-draft-routine-gone">{t('gym.draft.routineGone')}</p>
+				{/if}
 			</div>
 			<div class="draft-actions">
-				<a
-					class="btn btn-primary"
-					href={`/gym/session/${resumable.routineId}`}
-					data-testid="gym-draft-resume"
-				>
-					{t('gym.draft.resume')}
-				</a>
+				{#if resumable.routineId !== null}
+					<a
+						class="btn btn-primary"
+						href={`/gym/session/${resumable.routineId}`}
+						data-testid="gym-draft-resume"
+					>
+						{t('gym.draft.resume')}
+					</a>
+				{/if}
 				<button
 					type="button"
 					class="btn btn-secondary"
@@ -241,7 +226,7 @@
 			<button
 				type="button"
 				class="btn btn-outline"
-				onclick={handsFocus(loadResumable, ['[data-testid="gym-draft-unread"] button', '[data-testid="gym-draft-resume"]'])}
+				onclick={handsFocus(loadResumable, ['[data-testid="gym-draft-unread"] button', '[data-testid="gym-draft-resume"]', '[data-testid="gym-draft-save-as-is"]'])}
 			>
 				{t('gym.routine.retry')}
 			</button>

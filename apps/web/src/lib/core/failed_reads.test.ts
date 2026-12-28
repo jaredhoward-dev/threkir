@@ -504,7 +504,7 @@ test('a plan edit is not offered as a plain Apply while its coach is unknown', (
 
 test('an unfinished session whose routine could not be read is told, not dropped', () => {
 	const page = read('routes/gym/+page.svelte');
-	assert.match(fnOf(page, 'findResumable'), /if \(read\.error\) throw dbError\(read\.error\);/);
+	assert.match(page, /await findResumable\(workouts, fetchGymRoutineDetail\);/);
 	assert.match(fnOf(page, 'loadResumable'), /catch \(e\) \{[^}]*resumable = null;\s*resumeUnread = true;/);
 	assert.match(page, /\{#if resumeUnread\}[\s\S]*?handsFocus\(loadResumable,/);
 });

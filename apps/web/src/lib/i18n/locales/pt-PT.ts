@@ -7500,6 +7500,7 @@ export const messages = {
 	"gym.draft.saveAsIs": "Guardar como está",
 	"gym.draft.routineChangedTitle": "Esta rotina mudou desde que começou",
 	"gym.draft.routineChangedBody": "Se retomar, essas séries vão parar aos exercícios errados. Guarde-as como estão e comece a rotina de novo.",
+	"gym.draft.routineGone": "A rotina desta sessão já não está disponível, por isso não pode retomá-la. Guarde a sessão como está para manter as séries que registou ou descarte-a.",
 	"gym.session.rest": "Descanso",
 	"gym.session.restRemaining": "{seconds}s",
 	"gym.session.restAnnounce": "Descanso, {seconds, plural, one {falta # segundo} other {faltam # segundos}}",

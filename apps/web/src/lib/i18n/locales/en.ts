@@ -7520,6 +7520,7 @@ export const en = {
 	"gym.draft.saveAsIs": "Save as is",
 	"gym.draft.routineChangedTitle": "This routine changed since you started",
 	"gym.draft.routineChangedBody": "Resuming would put those sets under the wrong exercises. Save them as they are, then start the routine again.",
+	"gym.draft.routineGone": "The routine for this session is no longer available, so you can't resume it. Save it as is to keep the sets you logged, or discard it.",
 	"gym.session.rest": "Rest",
 	"gym.session.restRemaining": "{seconds}s",
 	"gym.session.restAnnounce": "Rest, {seconds, plural, one {# second} other {# seconds}} left",
