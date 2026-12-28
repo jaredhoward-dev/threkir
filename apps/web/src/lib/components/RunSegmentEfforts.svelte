@@ -94,7 +94,6 @@
 	/// Reads again without clearing the list: a failure keeps what it showed.
 	/// True when the list on screen is this read's or a newer one's.
 	async function reread(): Promise<boolean> {
-		if (loadError !== null || catalogueFailed) return false;
 		const read = ++readsStarted;
 		try {
 			const [res, globals] = await readWithin(

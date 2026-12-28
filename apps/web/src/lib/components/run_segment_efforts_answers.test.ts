@@ -241,6 +241,24 @@ test('a times read that fails after the yes is not an empty list', async () => {
 	assert.equal(shown('run-segment-efforts-none'), null);
 });
 
+test('a link after a first read that failed still brings the times', async () => {
+	const s = server();
+	const answer = s.answers.fetchGlobalEffortsForRun;
+	s.answers.fetchGlobalEffortsForRun = async () => {
+		throw new Error('offline');
+	};
+	await open('list', {}, s.answers);
+	assert.ok(!/Canal Straight/.test(words('run-segment-efforts') ?? ''));
+
+	s.answers.fetchGlobalEffortsForRun = answer;
+	s.scored = true;
+	s.efforts = [routeEffort];
+	world.link();
+	await settle();
+	assert.match(words('run-segment-efforts') ?? '', /Canal Straight/);
+	assert.equal(shown(LINK_NOTE), null);
+});
+
 test('the checks stop at the cap, and the catalogue times stay beside the note', async () => {
 	const s = server();
 	s.scored = null;
