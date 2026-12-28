@@ -170,7 +170,7 @@ Deno.test('only an organiser of the club, and a failed check is not a yes', asyn
 
 Deno.test('a state that cannot be read, or is not one we know, refuses', async () => {
   for (const state of ['error', 'something new'] as State[]) {
-    for (const states of [[state], ['called_off', state]]) {
+    for (const states of [[state], ['called_off', state]] as State[][]) {
       const r = await press({ states, orders: [order('a')] });
       assertEquals([r.status, r.body, r.refunded, r.writes], [500, { error: 'refund_failed' }, [], []], states.join());
     }
