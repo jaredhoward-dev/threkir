@@ -735,7 +735,9 @@ void main() {
         await _pumpUntil(tester, () => g.store.workouts.isNotEmpty,
             describe: 'the periodic save');
       }
-      await tester.runAsync(g.store.clear);
+      var cleared = false;
+      unawaited(g.store.clear().then((_) => cleared = true));
+      await _pumpUntil(tester, () => cleared, describe: 'the sign-out');
 
       await _close(tester);
       await tester.pumpAndSettle();

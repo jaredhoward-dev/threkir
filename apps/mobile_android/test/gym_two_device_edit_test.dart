@@ -647,11 +647,13 @@ void main() {
         notice: GymWorkoutNotice.broughtBack);
   });
 
-  test('a form left open over a sign-out writes nothing for the next account',
+  test('a form left open over a sign-out is refused, not saved for the next account',
       () async {
     final opened = (copy: phone.byId('w')!.copy, mark: phone.accountMark());
     await phone.clear();
-    await phone.updateLocal('w', from: opened, sets: [_in('Squat', 5, 105)]);
+    await expectLater(
+        phone.updateLocal('w', from: opened, sets: [_in('Squat', 5, 105)]),
+        throwsStateError);
     expect(phone.byId('w'), isNull);
     expect(phone.hasPending, isFalse);
   });

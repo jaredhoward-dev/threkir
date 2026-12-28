@@ -377,7 +377,9 @@ void main() {
       final saving = saveEntriesAsMeal(screen,
           templates: templates, entries: const [_oats]);
       await tester.pumpAndSettle();
-      await tester.runAsync(templates.clear);
+      var cleared = false;
+      unawaited(templates.clear().then((_) => cleared = true));
+      await pumpUntil(tester, () => cleared, describe: 'the sign-out');
       await tester.tap(find.text('Save meal'));
       bool? result;
       unawaited(saving.then((v) => result = v));

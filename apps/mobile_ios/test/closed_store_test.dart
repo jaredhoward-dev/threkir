@@ -251,10 +251,12 @@ void main() {
 
     group('leaves unsent work that another store', () {
       late LocalGearStore app;
+      late LocalGearStore other;
       late LocalGearStore screen;
 
       setUp(() async {
         app = await gear();
+        other = await gear();
         screen = await gear();
         await screen.createLocal(
             mark: screen.accountMark(), kind: 'shoe', name: 'Left');
@@ -262,7 +264,6 @@ void main() {
 
       test('sends in its next drain, once, with no refresh before it',
           () async {
-        final other = await gear();
         expect(app.hasPending, isFalse);
         screen.dispose();
         expect((app.hasPending, app.pendingCount), (true, 1));
@@ -278,7 +279,6 @@ void main() {
       });
 
       test('is sent once when two stores drain together', () async {
-        final other = await gear();
         screen.dispose();
         final sent = await Future.wait(
             [app.syncWithServer(api), other.syncWithServer(api)]);
