@@ -10,6 +10,7 @@
 
 import { sessionStore } from '../core/browser_storage';
 import { PUBLIC_STRAVA_CLIENT_ID as PUBLIC_STRAVA_CLIENT_ID_ENV } from '$app/env/public';
+import { sessionAccessToken } from '../core/session';
 import { supabase } from '../core/supabase';
 import { edgeFunctionErrorBody, edgeFunctionErrorMessage } from '../core/edge_function_error';
 import { markListsStale } from '../core/list_freshness';
@@ -92,7 +93,7 @@ export async function completeStravaOAuth(
 ): Promise<StravaSyncResult> {
 	return completeStravaCallback(searchParams, origin, {
 		consumeState: () => consumeOAuthState(sessionStore()),
-		signedIn: async () => Boolean((await supabase.auth.getSession()).data.session?.access_token),
+		signedIn: async () => Boolean(await sessionAccessToken()),
 		connect: (body) => {
 			markListsStale('runs', 'history', 'routes');
 			return supabase.functions.invoke('strava-import', { body });

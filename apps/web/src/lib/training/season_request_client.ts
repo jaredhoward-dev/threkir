@@ -7,6 +7,7 @@
 // so the caller can fall back to entering the races by hand. Each assumption
 // key renders through `seasonAssumptionMessageKey` (season_request_labels).
 
+import { sessionAccessToken } from '../core/session';
 import { supabase } from '../core/supabase';
 import { sendSeasonRequest } from './season_request_transport';
 import type { SeasonRequestResult } from './season_types';
@@ -25,7 +26,7 @@ export async function requestSeasonRaces(
 ): Promise<SeasonRequestResult> {
 	return sendSeasonRequest(request, todayIso, {
 		fetch: (url, init) => fetch(url, init),
-		currentToken: async () => (await supabase.auth.getSession()).data.session?.access_token,
+		currentToken: sessionAccessToken,
 		refreshToken: async () => (await supabase.auth.refreshSession()).data.session?.access_token,
 	});
 }

@@ -293,6 +293,11 @@ Rules:
   front of the reader through a field no scan could tell from copy;
   `error_copy_guard.test.ts` fails the PR on a `core/data.ts` reader that
   declares one; there is no allowlist.
+- **A sign-in that could not be refreshed is a failed read.** On web, take the
+  viewer from `core/session.ts` (`sessionUserId()`), never from
+  `supabase.auth.getSession()` or `getUser()`, whose null does not say whether
+  the viewer is signed out; `session_guard.test.ts` fails the PR on either
+  ([decisions.md § 3486](decisions.md)).
 - **Keep a genuine miss distinguishable.** A read that succeeded and matched
   nothing is still an empty result: preserve it. `supabase-js` gives
   `PGRST116` for `.single()` no-rows and `{data: null, error: null}` for

@@ -395,7 +395,8 @@ Whether prod has confirmations on is **dashboard-managed and invisible from the 
 Sessions are managed by `@supabase/supabase-js` itself:
 
 - The session token is stored in `localStorage` under the Supabase-managed key (`sb-<project-ref>-auth-token`)
-- On reload, the store calls `supabase.auth.getSession()` and hydrates from any saved token
+- On reload, the store reads the session (`readSession` in `core/session.ts`) and hydrates from any saved token
+- An expired token that could not be refreshed (a laptop waking offline) is not a sign-out. supabase-js answers a null session with an error beside it, so browser code asks who is signed in through `core/session.ts` only: `sessionUserId()`, `sessionAccessToken()` and `currentSession()` throw that failure and answer null only for a viewer who is signed out. `readSession()` hands it back instead, for a public page that must still open; `session_guard.test.ts` lists the files that may use it. supabase-js remembers a failed refresh for a minute, so a Retry within that minute fails again ([decisions § 3486](../architecture/decisions.md))
 - Token refresh happens automatically; `onAuthStateChange` fires when the user object changes
 - On logout, `supabase.auth.signOut()` clears the storage key and broadcasts SIGNED_OUT to all tabs
 

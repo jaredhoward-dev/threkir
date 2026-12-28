@@ -11,6 +11,7 @@
 // shape; callers only treat a non-200 (or a thrown fetch) as a hard
 // error and keep the locally-rendered baseline.
 
+import { sessionAccessToken } from '../core/session';
 import { supabase } from '../core/supabase';
 import { AI_DISCLOSURE_ERROR } from '../core/ai_disclosure';
 import { payloadSha256Hex } from '../util/payload_hash';
@@ -78,7 +79,7 @@ export async function requestAiDescription(
 			body,
 		});
 
-	let token = (await supabase.auth.getSession()).data.session?.access_token;
+	let token = await sessionAccessToken();
 	if (!token) throw new Error('not_authenticated');
 
 	let res = await post(token);

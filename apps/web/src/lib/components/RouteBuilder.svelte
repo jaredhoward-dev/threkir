@@ -47,7 +47,7 @@
 		STRICT_UNAVAILABLE,
 		type StrictOutcome,
 	} from '#lib/routes/generate/strict_outcome.ts';
-	import { supabase } from '#lib/core/supabase.ts';
+	import { sessionAccessToken } from '#lib/core/session.ts';
 	import { payloadSha256Hex } from '#lib/util/payload_hash.ts';
 	import { formatDistance, getUnit } from '#lib/format/units.svelte.ts';
 	import { m as t } from '#lib/i18n/store.svelte.ts';
@@ -1770,11 +1770,11 @@
 		// `x-supabase-authorization` (CloudFront's OAC owns `Authorization`).
 		// A failed session read just sends no header — the server answers 401
 		// and the heuristic fallback takes over, same as any other non-200.
-		let token: string | undefined;
+		let token: string | null;
 		try {
-			token = (await supabase.auth.getSession()).data.session?.access_token;
+			token = await sessionAccessToken();
 		} catch {
-			token = undefined;
+			token = null;
 		}
 		if (routeVersion !== startVersion) return false;
 		let res: Response;

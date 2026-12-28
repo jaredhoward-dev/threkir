@@ -45,9 +45,9 @@ test('a viewer-scoped read resolves its viewer from the session, not the store',
 	for (const name of VIEWER_SCOPED_READS) {
 		const body = bodyOf(src, name);
 		assert.ok(
-			/currentViewerId\(|auth\.getSession\(/.test(body),
-			`${name} must resolve its viewer from the session — currentViewerId() or ` +
-				'supabase.auth.getSession(). Reading the store instead clips the owner ' +
+			/readViewer\(|currentViewerId\(/.test(body),
+			`${name} must resolve its viewer from the session — readViewer() or ` +
+				'currentViewerId(). Reading the store instead clips the owner ' +
 				'out of their own row whenever auth.ready() falls through on its timeout.',
 		);
 		assert.ok(
@@ -60,12 +60,12 @@ test('a viewer-scoped read resolves its viewer from the session, not the store',
 	}
 });
 
-test('currentViewerId prefers the session and falls back only on a throw', () => {
+test('readViewer prefers the session and falls back only on a throw', () => {
 	const src = stripComments(
 		readFileSync(resolve(import.meta.dirname, 'data.ts'), 'utf-8'),
 	);
-	const start = src.indexOf('async function currentViewerId(');
-	assert.ok(start >= 0, 'currentViewerId is gone — the guard above has nothing to point at.');
+	const start = src.indexOf('async function readViewer(');
+	assert.ok(start >= 0, 'readViewer is gone — the guard above has nothing to point at.');
 	const body = src.slice(start, src.indexOf('\n}', start));
 	// The store read has to sit inside the catch: as the primary it is the
 	// bug, and as an `??` coalesce off a null session it would answer for an

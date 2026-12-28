@@ -1,5 +1,6 @@
 import { sessionStore } from '../core/browser_storage';
 import { browser } from '$app/env';
+import { readSession } from '#lib/core/session.ts';
 import { supabase } from '#lib/core/supabase.ts';
 import { dbError } from '#lib/core/supabase_error.ts';
 import { dropUserCache } from '#lib/settings/settings.ts';
@@ -145,8 +146,12 @@ function createAuthStore() {
 	}
 
 	async function refreshSession() {
-		const { data: { session } } = await supabase.auth.getSession();
-		if (session) {
+		const { session, error } = await readSession();
+		if (error) {
+			// Not a sign-out: whoever was signed in here still is.
+			console.warn('auth: the sign-in could not be refreshed', error);
+			loading = false;
+		} else if (session) {
 			loggedIn = true;
 			loading = false;
 			// Awaited so callers like auth/callback can navigate after the
@@ -166,7 +171,7 @@ function createAuthStore() {
 
 	async function fetchUser(userId?: string, email?: string, retriedAfterConflict = false) {
 		if (!userId) {
-			const { data: { session } } = await supabase.auth.getSession();
+			const { session } = await readSession();
 			if (!session) return;
 			userId = session.user.id;
 			email = session.user.email ?? '';
@@ -319,7 +324,8 @@ function createAuthStore() {
 		});
 
 		// Initial session check
-		supabase.auth.getSession().then(({ data: { session } }) => {
+		readSession().then(({ session, error }) => {
+			if (error) console.warn('auth: the sign-in could not be refreshed', error);
 			if (session) {
 				loggedIn = true;
 				loadProfile(session.user.id, session.user.email ?? '');
