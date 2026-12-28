@@ -2078,6 +2078,25 @@ test.describe('/routes/new — generate-loop (mocked OSRM)', () => {
 		await expect(generate).toBeVisible();
 	});
 
+	test('a waiting Generate is dropped when the runner goes on drawing, so the loop never replaces their line', async ({
+		page,
+		mockRoute,
+	}) => {
+		mockRoute.neverFires('**/api/routes/generate', 'the runner drew on, so nothing is generated');
+		await holdLocation(page);
+		await page.getByRole('button', { name: /Generate a route by distance/ }).click();
+		await page.getByRole('button', { name: 'Use my location for start' }).click();
+		const generate = page.getByRole('button', { name: /Generate .* loop/i });
+		await generate.click();
+		await expect(page.getByTestId('route-generate-waiting')).not.toHaveText('');
+
+		await page.getByRole('button', { name: 'Add point' }).first().click();
+		await expect(page.getByTestId('route-generate-waiting')).toHaveText('');
+		await land(page, FIELD_START);
+		await expect(page.locator('.point-set').first()).toHaveText('My location');
+		await expect(generate).toBeVisible();
+	});
+
 	test('keyboard coordinate entry sets the start point without a map tap (WCAG 2.1.1)', async ({
 		page,
 		mockRoute

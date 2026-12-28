@@ -171,6 +171,9 @@
 		routed: boolean;
 		waypointList: TrackPoint[];
 	}) {
+		// The runner went on with the line by hand, so a loop still waiting for
+		// their position would replace what they are drawing.
+		if (data.waypoints !== waypointCount) generateWaiting = null;
 		waypointCount = data.waypoints;
 		distance = data.distance;
 		elevation = data.elevation;

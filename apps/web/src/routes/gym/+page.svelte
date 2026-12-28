@@ -47,7 +47,8 @@
 	// Session-plan count gates the Sessions link. Session plans are authored
 	// independently of gym workouts (a yoga user may have plans but no logged
 	// workouts), so this self-hides on its own data presence, not workouts.length.
-	let sessionPlanCount = $state(0);
+	// Null when it could not be read: the link stays, and that page says why.
+	let sessionPlanCount = $state<number | null>(0);
 	let loading = $state(true);
 	let loadError = $state<string | null>(null);
 	let showCreate = $state(false);
@@ -66,7 +67,7 @@
 		loading = true;
 		loadError = null;
 		try {
-			const [w, s, names, weighted, plans, cat] = await Promise.all([
+			const [w, s, names, weighted, planCount, cat] = await Promise.all([
 				fetchGymWorkoutsWithError({ limit: 100 }),
 				fetchGymWorkoutSummariesWithError(100),
 				fetchGymExerciseNames(),
@@ -74,7 +75,13 @@
 					console.error('gym: weighted sets read failed', e);
 					return null;
 				}),
-				fetchSessionPlans(),
+				fetchSessionPlans().then(
+					(plans) => plans.length,
+					(e) => {
+						console.error('gym: session plans read failed', e);
+						return null;
+					},
+				),
 				fetchExerciseCatalogue(),
 			]);
 			// Surface a real load failure as a retry banner rather than the empty
@@ -88,7 +95,7 @@
 			// Unread, the link stays for anyone with workouts: the records page
 			// says for itself what it has.
 			hasWeightedRecords = weighted ?? w.workouts.length > 0;
-			sessionPlanCount = plans.length;
+			sessionPlanCount = planCount;
 			// A failed catalogue read keeps whatever was last known rather than
 			// replacing it with `[]` — a stale entry still binds its id correctly,
 			// and deleting the list would be a second untruth on top of the first.
@@ -96,8 +103,7 @@
 			catalogueUnavailable = cat.error !== null;
 			await loadResumable();
 		} catch (e) {
-			// fetchSessionPlans rethrows rather than returning an error field,
-			// so a rejection used to escape the Promise.all and leave `loading`
+			// Not every reader returns an error field, so a rejection used to escape the Promise.all and leave `loading`
 			// true forever — the retry banner below was unreachable.
 			loadError = errorCopy(e, t, 'gym: loadError');
 			catalogueUnavailable = true;
@@ -233,7 +239,7 @@
 		</div>
 	{/if}
 
-	{#if !loading && (workouts.length > 0 || sessionPlanCount > 0 || hasWeightedRecords)}
+	{#if !loading && (workouts.length > 0 || sessionPlanCount !== 0 || hasWeightedRecords)}
 		<nav class="destinations" aria-label={t('gym.destinationsAria')}>
 			{#if workouts.length > 0}
 				<a
@@ -250,7 +256,7 @@
 					</span>
 				</a>
 			{/if}
-			{#if sessionPlanCount > 0}
+			{#if sessionPlanCount !== 0}
 				<a
 					class="destination"
 					href="/sessions"
