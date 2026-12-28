@@ -98,7 +98,8 @@ begin
                  when 'needs_person' then s.reason = 'origin_unknown'
                    or (s.reason = 'date_dropped' and s.settled_at >= u.state_changed_at
                        and u.created_at < now() - interval '180 days')
-                 else s.reason = 'refund_stuck' end)));
+                 -- Paid back by hand while the date was dropped, then called off.
+                 else s.reason in ('refund_stuck', 'refund_returned') end)));
   get diagnostics v_count = row_count;
   return v_count;
 end;

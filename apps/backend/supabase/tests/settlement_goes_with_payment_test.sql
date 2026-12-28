@@ -100,7 +100,8 @@ select pg_temp.pay(v.n), 'pi_keep_' || v.n, 'record_deleted', v.state, pg_temp.p
     (69, 'needs_person', '200 days', null, now() - interval '100 days'),
     (70, 'needs_person', '400 days', null, now() - interval '100 days'),
     (71, 'needs_person', '400 days', null, now() - interval '100 days'),
-    (72, 'needs_person', '400 days', null, now() - interval '100 days')) as v(n, state, changed, refunded, at);
+    (72, 'needs_person', '400 days', null, now() - interval '100 days'),
+    (73, 'refund_due', '400 days', null, null)) as v(n, state, changed, refunded, at);
 insert into payment_problem_settlements (problem_id, reason, note, settled_at) values
   (pg_temp.pay(62), 'paid_without_seat', 'gone', now() - interval '400 days'),
   (pg_temp.pay(67), 'paid_without_seat', 'kept', now() - interval '400 days'),
@@ -108,13 +109,14 @@ insert into payment_problem_settlements (problem_id, reason, note, settled_at) v
   (pg_temp.pay(69), 'date_dropped', 'before', now() - interval '300 days'),
   (pg_temp.pay(70), 'date_dropped', 'over', now() - interval '181 days'),
   (pg_temp.pay(71), 'date_dropped', 'erased', now() - interval '181 days'),
-  (pg_temp.pay(72), 'date_dropped', 'part', now() - interval '181 days');
-select is(purge_finished_unmatched_payments(), 4, 'the purge takes four');
+  (pg_temp.pay(72), 'date_dropped', 'part', now() - interval '181 days'),
+  (pg_temp.pay(73), 'refund_returned', 'by hand', now() - interval '181 days');
+select is(purge_finished_unmatched_payments(), 5, 'the purge takes five');
 select results_eq(
   $$ select stripe_payment_intent_id from unmatched_payments where stripe_payment_intent_id like 'pi_keep_%' order by 1 $$,
   $$ values ('pi_keep_60'::text), ('pi_keep_61'), ('pi_keep_63'), ('pi_keep_66'), ('pi_keep_67'), ('pi_keep_68'),
             ('pi_keep_69'), ('pi_keep_71'), ('pi_keep_72') $$,
-  'a date ahead or only yesterday outlasts 180 days, a settled dropped date too; a date that is over, no date and a refund go at 180 days and not before, and a settled dropped date not before its last drop is settled, 180 days from the erasure or from a partial refund');
+  'a date ahead or only yesterday outlasts 180 days, a settled dropped date too; a date that is over, no date and a refund go at 180 days and not before, one owed but paid back by hand too, and a settled dropped date not before its last drop is settled, 180 days from the erasure or from a partial refund');
 select is(pg_temp.notes(), '4 by bank,67 kept,68 agreed,69 before,71 erased,72 part', 'each note goes or stays with its record');
 insert into event_exceptions (event_id, instance_start, cancelled_by)
 select distinct event_id, instance_start, pg_temp.person(1) from unmatched_payments where id in (pg_temp.pay(60), pg_temp.pay(67));
