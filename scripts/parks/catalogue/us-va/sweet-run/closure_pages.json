@@ -3,15 +3,10 @@
     {
       "url": "https://www.dcr.virginia.gov/state-parks/sweet-run",
       "reader": "dcr_alert/1",
-      "read_at": "2026-12-24",
+      "read_at": "2026-12-27",
       "etag": null,
       "last_modified": null,
-      "notices": [
-        {
-          "sha": "523eac2497e5805e",
-          "quote": "The Visitor Center is closed Dec. 24 and Dec. 25."
-        }
-      ],
+      "notices": [],
       "not_checked": null
     }
   ]
