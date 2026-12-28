@@ -372,13 +372,7 @@ class _GymScreenState extends State<GymScreen>
   /// before the card says anything about it (decisions § 3483). Never throws.
   Future<void> _askForDraftRoutine({bool again = false}) async {
     if (!mounted || !_routinesSettled) return;
-    final String? id;
-    try {
-      id = gymDraftRoutineNeeded(widget.store.workouts);
-    } catch (e) {
-      debugPrint('gym_screen: draft scan failed: $e');
-      return;
-    }
+    final id = _neededRoutine();
     final account = widget.api?.userId;
     if (id == null || _heldRoutine(id) != null) {
       _draftRoutine = null;
@@ -420,6 +414,15 @@ class _GymScreenState extends State<GymScreen>
     }
     setState(() => _draftRoutine =
         (id: id, account: account, read: read, routine: routine));
+  }
+
+  String? _neededRoutine() {
+    try {
+      return gymDraftRoutineNeeded(widget.store.workouts);
+    } catch (e) {
+      debugPrint('gym_screen: draft scan failed: $e');
+      return null;
+    }
   }
 
   StoredRoutine? _heldRoutine(String id) =>
