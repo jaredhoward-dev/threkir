@@ -154,4 +154,10 @@
 	.page-head-actions :global(.material-symbols) {
 		font-size: 1.1rem;
 	}
+
+	@media (max-width: 15rem) {
+		.page-head-title h1 {
+			min-width: 0;
+		}
+	}
 </style>

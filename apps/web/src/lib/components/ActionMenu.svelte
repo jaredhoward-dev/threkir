@@ -291,4 +291,11 @@
 		margin: 0.25rem 0.5rem;
 		background: var(--color-border);
 	}
+
+	@media (max-width: 15rem) {
+		.action-menu-panel {
+			min-width: 0;
+			width: max-content;
+		}
+	}
 </style>

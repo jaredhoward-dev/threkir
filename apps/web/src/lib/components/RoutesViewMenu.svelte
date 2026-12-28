@@ -133,4 +133,11 @@
 		color: var(--color-primary);
 		font-weight: 600;
 	}
+
+	@media (max-width: 15rem) {
+		.list {
+			min-width: 0;
+			width: max-content;
+		}
+	}
 </style>

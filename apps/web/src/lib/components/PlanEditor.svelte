@@ -1894,4 +1894,19 @@
 	.muted {
 		color: var(--color-text-tertiary);
 	}
+
+	@media (max-width: 15rem) {
+		.week-row,
+		.pace-row,
+		.actions {
+			display: flex;
+			flex-wrap: wrap;
+		}
+		.week-phase {
+			white-space: normal;
+		}
+		.wo-row {
+			grid-template-columns: minmax(0, 1fr);
+		}
+	}
 </style>

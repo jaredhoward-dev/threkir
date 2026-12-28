@@ -274,4 +274,10 @@
 		flex-direction: column;
 		gap: var(--space-xs);
 	}
+
+	@media (max-width: 15rem) {
+		.timeline-primary {
+			white-space: normal;
+		}
+	}
 </style>

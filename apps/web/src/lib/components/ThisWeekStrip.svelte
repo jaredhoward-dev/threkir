@@ -159,4 +159,10 @@
 			padding: 0.3rem 0.1rem;
 		}
 	}
+
+	@media (max-width: 15rem) {
+		.week-strip-row {
+			grid-template-columns: repeat(3, minmax(0, 1fr));
+		}
+	}
 </style>

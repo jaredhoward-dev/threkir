@@ -174,4 +174,14 @@
 		.nutrition-rings { gap: var(--space-sm); }
 		.nutrition-ring-dial { width: 48px; height: 48px; }
 	}
+
+	@media (max-width: 15rem) {
+		.nutrition-rings {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+		.nutrition-ring-dial {
+			width: 3rem;
+			height: 3rem;
+		}
+	}
 </style>
