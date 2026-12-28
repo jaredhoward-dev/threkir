@@ -15,6 +15,7 @@ import 'local_route_store.dart';
 import 'local_run_store.dart';
 import 'preferences.dart';
 import 'push_token_debt.dart';
+import 'sent_maps_store.dart';
 import 'server_route_reconcile.dart';
 import 'sync_service.dart'
     show
@@ -57,6 +58,7 @@ void callbackDispatcher() {
       if (erasures.any) return true;
 
       await ApiClient.initialize(url: supabaseUrl, anonKey: anonKey);
+      ApiClient.sentMaps = const SentMapsStore();
       final api = ApiClient();
       if (api.userId == null) return true;
 

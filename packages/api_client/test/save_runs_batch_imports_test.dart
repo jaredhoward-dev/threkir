@@ -19,6 +19,9 @@ class _FakeServer extends http.BaseClient {
   final Set<String> events = {};
   bool trashFails = false;
   bool readsFail = false;
+
+  /// Only the question which runs the account holds, before files are removed.
+  bool ownersFail = false;
   bool writesFail = false;
   int reads = 0;
   final Set<String> files = {};
@@ -67,6 +70,9 @@ class _FakeServer extends http.BaseClient {
     reads++;
     if (readsFail) return _json({'message': 'down'}, 403, request);
     final asked = request.url.queryParametersAll;
+    if (ownersFail && asked['select']!.single.contains('user_id')) {
+      return _json({'message': 'down'}, 403, request);
+    }
     bool named(String column, Object? value) =>
         !(asked[column]?.any((f) => f.startsWith('in.')) ?? false) ||
         asked[column]!.any((f) => value != null && f.contains('$value'));
@@ -80,6 +86,31 @@ class _FakeServer extends http.BaseClient {
           Object body, int status, http.BaseRequest request) =>
       http.StreamedResponse(Stream.value(utf8.encode(jsonEncode(body))), status,
           headers: {'content-type': 'application/json'}, request: request);
+}
+
+/// What the phone keeps past a restart.
+class _KeptMaps implements SentMaps {
+  final kept = <String>{};
+  bool broken = false;
+
+  @override
+  Future<void> sent(String userId, String runId) async {
+    if (broken) throw StateError('disk full');
+    kept.add('$userId/$runId');
+  }
+
+  @override
+  Future<Set<String>> sentBy(String userId) async {
+    if (broken) throw StateError('unreadable');
+    return {
+      for (final k in kept)
+        if (k.startsWith('$userId/')) k.substring(userId.length + 1),
+    };
+  }
+
+  @override
+  Future<void> settled(String userId, Iterable<String> runIds) async =>
+      kept.removeAll([for (final id in runIds) '$userId/$id']);
 }
 
 final _seven = DateTime.utc(2026, 4, 9, 7);
@@ -244,6 +275,71 @@ void main() {
     final out = await api.saveRunsBatch([run]);
     expect(out.alreadyStored, {'here': 'there'});
     expect(fake.files, {'user-1/there.json.gz'});
+  });
+
+  // Decisions § 3545.
+  group('after a restart,', () {
+    late _KeptMaps maps;
+    final run = _run('here',
+        externalId: 'healthconnect:1',
+        track: const [Waypoint(lat: 1, lng: 2), Waypoint(lat: 1.1, lng: 2)]);
+
+    setUp(() => ApiClient.sentMaps = maps = _KeptMaps());
+    tearDown(() => ApiClient.sentMaps = null);
+
+    Future<void> sentWithoutItsRow() async {
+      fake.writesFail = true;
+      await expectLater(api.saveRunsBatch([run]), throwsA(anything));
+      fake
+        ..writesFail = false
+        ..held.add(_row('there', externalId: 'healthconnect:1'))
+        ..files.add('user-1/there.json.gz');
+      api = ApiClient.withClient(client);
+    }
+
+    test('the map of an import given up is still taken back', () async {
+      await sentWithoutItsRow();
+      expect(maps.kept, {'user-1/here'});
+      final out = await api.saveRunsBatch([run]);
+      expect(out.alreadyStored, {'here': 'there'});
+      expect(fake.files, {'user-1/there.json.gz'});
+      expect(maps.kept, isEmpty);
+    });
+
+    test('it stays when the account cannot say who holds the run', () async {
+      await sentWithoutItsRow();
+      fake.ownersFail = true;
+      await api.saveRunsBatch([run]);
+      expect(fake.files, {'user-1/here.json.gz', 'user-1/there.json.gz'});
+      expect(maps.kept, {'user-1/here'});
+    });
+
+    test('a file this phone did not send is not touched', () async {
+      fake
+        ..held.add(_row('there', externalId: 'healthconnect:1'))
+        ..files.add('user-1/here.json.gz');
+      final out = await api.saveRunsBatch([run]);
+      expect(out.alreadyStored, {'here': 'there'});
+      expect(fake.files, {'user-1/here.json.gz'});
+    });
+
+    test('a saved import leaves no note, and a recorded run never has one',
+        () async {
+      final recorded = _run('own', source: RunSource.app, track: run.track);
+      await api.saveRunsBatch([run]);
+      expect(maps.kept, isEmpty);
+      fake.writesFail = true;
+      await expectLater(api.saveRunsBatch([recorded]), throwsA(anything));
+      expect(fake.files, contains('user-1/own.json.gz'));
+      expect(maps.kept, isEmpty);
+    });
+
+    test('a note that cannot be kept does not hold back the push', () async {
+      maps.broken = true;
+      final out = await api.saveRunsBatch([run]);
+      expect(out.failedIds, isEmpty);
+      expect(sentIds(), ['here']);
+    });
   });
 
   test('a run recorded here is never compared', () async {

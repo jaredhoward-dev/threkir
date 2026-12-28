@@ -18,6 +18,7 @@ import 'live_overlay.dart';
 import 'route_delete.dart';
 import 'run_delete.dart';
 import 'segments_rank.dart';
+import 'sent_maps.dart';
 import 'smoothed_sidecar.dart';
 
 // Column-level grant lockdowns: see migrations 20260801_001 +
@@ -260,6 +261,29 @@ class ApiClient {
       debugPrint('ApiClient.onTracksSaved listener failed: $e');
     }
   }
+
+  /// Where the app keeps which maps went up ahead of an import's row, so that
+  /// a restart does not forget one (decisions § 3545). Null keeps them for as
+  /// long as this client lives.
+  static SentMaps? sentMaps;
+
+  /// Never throws: a record that cannot be kept must not hold back a push.
+  static Future<T> _askSentMaps<T>(
+      Future<T> Function(SentMaps maps) ask, T otherwise) async {
+    final maps = sentMaps;
+    if (maps == null) return otherwise;
+    try {
+      return await ask(maps);
+    } catch (e) {
+      debugPrint('ApiClient.sentMaps failed: ${safeErrorLabel(e)}');
+      return otherwise;
+    }
+  }
+
+  static Future<void> _mapsSettled(String userId, List<String> runIds) =>
+      runIds.isEmpty
+          ? Future.value()
+          : _askSentMaps<void>((maps) => maps.settled(userId, runIds), null);
 
   /// Called when a run landed without its `route_id` because the server holds
   /// no such route. The mobile sync listens, so a run that followed a route
@@ -1549,9 +1573,15 @@ class ApiClient {
         {...outcome.failedIds, ...outcome.alreadyStored.keys});
     // The account got these from elsewhere after an earlier try here had sent
     // the map and not the row. The copy here is given up, and its map with it.
+    final sentBefore = check.storedAs.isEmpty
+        ? const <String>{}
+        : await _askSentMaps<Set<String>>(
+            (maps) => maps.sentBy(userId), const {});
     await removeFilesWithoutRun([
       for (final id in check.storedAs.keys)
-        if (_storedTracks.containsKey('$userId/$id.json.gz')) id,
+        if (_storedTracks.containsKey(_trackPath(userId, id)) ||
+            sentBefore.contains(id))
+          id,
     ]);
     return _noteTrashed(
         [for (final r in send) if (!outcome.alreadyStored.containsKey(r.id)) r],
@@ -2347,6 +2377,11 @@ class ApiClient {
       final batch = runsWithTracks.skip(i).take(uploadConcurrency);
       final futures = batch.map((r) async {
         try {
+          // Before the file: an app that dies in between has noted one too
+          // many, and the account is asked before anything is removed.
+          if (runIsImport(r)) {
+            await _askSentMaps<void>((maps) => maps.sent(userId, r.id), null);
+          }
           final url = await _uploadTrack(
               userId: userId, runId: r.id, track: r.track);
           trackUrls[r.id] = url;
@@ -2457,6 +2492,10 @@ class ApiClient {
     for (final r in landed) {
       _storedTracks.remove(_trackPath(userId, r.id));
     }
+    await _mapsSettled(userId, [
+      for (final r in landed)
+        if (trackUrls.containsKey(r.id) && runIsImport(r)) r.id,
+    ]);
     _notifyTracksSaved([
       for (final r in landed)
         if (trackUrls.containsKey(r.id)) r,
@@ -2873,6 +2912,7 @@ class ApiClient {
       switch (answer) {
         case 'deleted':
           _storedTracks.remove(_trackPath(userId, runId));
+          await _mapsSettled(userId, [runId]);
           return;
         case 'not_found':
           step();
@@ -3691,6 +3731,7 @@ class ApiClient {
           for (final id in gone.skip(i).take(100)) ..._runFilePaths(userId, id),
         ]);
       }
+      await _mapsSettled(userId, ids);
     } catch (e) {
       debugPrint('files of unsaved runs not removed: ${safeErrorLabel(e)}');
     }
