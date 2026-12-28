@@ -25,7 +25,8 @@ import 'package:ui_kit/ui_kit.dart'
         SkeletonBlock,
         StatusPill,
         syncMotionLoop,
-        ThreadTitle;
+        ThreadTitle,
+        wrappingActionChip;
 
 import '../char_limit.dart';
 import '../fitness_surface_requests.dart';
@@ -1834,21 +1835,13 @@ class _CoachScreenState extends State<CoachScreen> {
   }) {
     final cs = theme.colorScheme;
     final color = muted ? cs.onSurfaceVariant : cs.onSurface;
-    return ActionChip(
+    return wrappingActionChip(
       key: key,
       tooltip: tooltip,
-      materialTapTargetSize: MaterialTapTargetSize.padded,
-      avatar: Icon(icon, size: 18, color: color),
-      label: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Flexible(
-            child: Text(label,
-                style: theme.textTheme.labelMedium?.copyWith(color: color)),
-          ),
-          Icon(Icons.arrow_drop_down, size: 18, color: color),
-        ],
-      ),
+      leading: Icon(icon, size: 18, color: color),
+      label: label,
+      labelStyle: theme.textTheme.labelMedium?.copyWith(color: color),
+      trailing: Icon(Icons.arrow_drop_down, size: 18, color: color),
       onPressed: _busy ? null : onPressed,
     );
   }
@@ -2090,8 +2083,8 @@ class _CoachScreenState extends State<CoachScreen> {
             runSpacing: 8,
             children: [
               for (final s in suggestions)
-                ActionChip(
-                  label: Text(s),
+                wrappingActionChip(
+                  label: s,
                   onPressed: _busy
                       ? null
                       : () {

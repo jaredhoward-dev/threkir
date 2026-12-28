@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/spacing.dart';
 import 'pushed_page.dart';
+import 'wrapping_chips.dart';
 
 /// The one primary action of a detail page: Join, RSVP, Start, Follow.
 ///
@@ -99,9 +100,9 @@ class DetailParentChip extends StatelessWidget {
       label: semanticsLabel ?? label,
       onTap: onPressed,
       excludeSemantics: true,
-      child: ActionChip(
-        avatar: Icon(icon, size: 18),
-        label: Text(label),
+      child: wrappingActionChip(
+        leading: Icon(icon, size: 18),
+        label: label,
         onPressed: onPressed,
       ),
     );

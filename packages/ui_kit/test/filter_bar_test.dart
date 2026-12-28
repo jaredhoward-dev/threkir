@@ -110,6 +110,68 @@ void main() {
     });
   }
 
+  testWidgets('the Filters count covers no more of the icon at large text',
+      (tester) async {
+    Future<double> covered(double scale) async {
+      await _pump(
+        tester,
+        width: 320,
+        textScale: scale,
+        FilterBar(
+          chips: _bands('All', (_) {}),
+          filtersLabel: 'Filters',
+          activeFilterCount: 12,
+          onOpenFilters: () {},
+        ),
+      );
+      final pill = tester.getRect(find
+          .ancestor(of: find.text('12'), matching: find.byType(Container))
+          .first);
+      return pill.bottom - tester.getRect(find.byIcon(Icons.tune)).top;
+    }
+
+    final ordinary = await covered(1);
+    for (final scale in [1.3, 2.0, 3.0]) {
+      expect(await covered(scale), lessThanOrEqualTo(ordinary + 1),
+          reason: '${scale}x');
+    }
+  });
+
+  testWidgets('under a map, an active filter wider than a 320 dp phone wraps '
+      'at 2x and is still removed by its x', (tester) async {
+    var removed = 0;
+    const long = 'Near Fredericksburg and Spotsylvania';
+    await _pump(
+      tester,
+      width: 320,
+      textScale: 2,
+      FilterBar(
+        collapsibleSearch: true,
+        search: AppSearchField(
+          controller: TextEditingController(),
+          hint: 'Search',
+          clearTooltip: 'Clear',
+        ),
+        activeFilters: [
+          ActiveFilter(
+              label: long,
+              onRemove: () => removed++,
+              removeTooltip: 'Remove'),
+        ],
+        filtersLabel: 'Filters',
+        activeFilterCount: 1,
+        onOpenFilters: () {},
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    final chip = tester.getRect(find.byType(InputChip));
+    expect(chip.right, lessThanOrEqualTo(320 - 16));
+    expect(tester.getSize(find.text(long)).height, greaterThan(60),
+        reason: 'it wrapped');
+    await tester.tap(find.byTooltip('Remove'));
+    expect(removed, 1);
+  });
+
   testWidgets('with no search, Filters leads the chip line', (tester) async {
     await _pump(
       tester,

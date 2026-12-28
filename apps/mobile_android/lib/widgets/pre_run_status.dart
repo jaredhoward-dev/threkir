@@ -1063,13 +1063,18 @@ class _PreRunStatusSliverState extends State<PreRunStatusSliver>
           ),
           if (!_tiles.unavailable)
             PositionedDirectional(
+              start: AppSpace.sm,
               end: AppSpace.sm,
               bottom: AppSpace.sm,
-              child: ActionChip(
-                key: const ValueKey('pre-run-look-around'),
-                onPressed: () => _lookAround(view),
-                avatar: const Icon(Icons.open_in_full, size: 18),
-                label: Text(l10n.parksMapLookAround),
+              child: Align(
+                alignment: AlignmentDirectional.centerEnd,
+                heightFactor: 1,
+                child: wrappingActionChip(
+                  key: const ValueKey('pre-run-look-around'),
+                  onPressed: () => _lookAround(view),
+                  leading: const Icon(Icons.open_in_full, size: 18),
+                  label: l10n.parksMapLookAround,
+                ),
               ),
             ),
           if (_tiles.unavailable)

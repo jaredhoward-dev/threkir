@@ -95,7 +95,8 @@ int _close(String s, int open) {
 }
 
 final _search = RegExp(r'prefixIcon:\s*(?:const\s+)?Icon\(\s*Icons\.search\b');
-final _chip = RegExp(r'\b(?:FilterChip|ChoiceChip|InputChip|wrappingChoiceChip)\(|'
+final _chip = RegExp(r'\b(?:FilterChip|ChoiceChip|InputChip|'
+    r'wrapping(?:Filter|Choice|Input)Chip)\(|'
     r'\bbuildChoiceChip\b');
 final _sheet = RegExp(r'\b(?:showFilterSheet|SheetScaffold|showModalBottomSheet)\s*(?:<[^(]*>)?\(');
 
@@ -246,6 +247,7 @@ void main() {
   test('the scan sees a wrapped chip row and ignores one inside a sheet', () {
     expect(_countChipWraps('Wrap(children: [ChoiceChip(label: x)])'), 1);
     expect(_countChipWraps('Wrap(children: [wrappingChoiceChip(label: x)])'), 1);
+    expect(_countChipWraps('Wrap(children: [wrappingFilterChip(label: x)])'), 1);
     expect(_countChipWraps('ChoiceChipRow<int>(options: o)'), 1);
     expect(
       _countChipWraps(

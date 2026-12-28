@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
 import '../theme/spacing.dart';
+import 'counted_icon.dart';
 import 'edge_fade_scroll.dart';
 import 'hub_tab_body.dart';
 import 'sheet_scaffold.dart';
+import 'wrapping_chips.dart';
 
 /// The one search field: a search glyph, the hint, and a clear button while
 /// there is text. Every list's search is this widget, so clear is always
@@ -192,12 +194,11 @@ class FilterToggle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return FilterChip(
-      label: Text(label),
-      avatar: Icon(selected ? selectedIcon : icon,
+    return wrappingFilterChip(
+      label: label,
+      leading: Icon(selected ? selectedIcon : icon,
           size: 18, color: _glyphColor(theme)),
       selected: selected,
-      showCheckmark: false,
       onSelected: onChanged,
     );
   }
@@ -355,11 +356,7 @@ class FilterBar extends StatelessWidget {
           tooltip: filtersLabel,
           onPressed: onOpenFilters,
           isSelected: activeFilterCount > 0,
-          icon: Badge(
-            isLabelVisible: activeFilterCount > 0,
-            label: Text('$activeFilterCount'),
-            child: const Icon(Icons.tune),
-          ),
+          icon: CountedIcon(icon: Icons.tune, count: activeFilterCount),
         ),
       );
 
@@ -372,14 +369,12 @@ class FilterBar extends StatelessWidget {
     final lineChips = [
       ...chips,
       for (final f in activeFilters)
-        InputChip(
-          label: Text(f.label),
-          selected: true,
-          showCheckmark: false,
+        wrappingInputChip(
+          context,
+          label: f.label,
           onPressed: onOpenFilters,
           onDeleted: f.onRemove,
-          deleteButtonTooltipMessage: f.removeTooltip,
-          materialTapTargetSize: MaterialTapTargetSize.padded,
+          deleteTooltip: f.removeTooltip,
         ),
     ];
     return Padding(
@@ -485,14 +480,12 @@ class FilterBar extends StatelessWidget {
           if (filtersOnLine) spaced(_filtersButton()),
           for (final chip in lineChips) spaced(chip),
           for (final f in activeFilters)
-            spaced(InputChip(
-              label: Text(f.label),
-              selected: true,
-              showCheckmark: false,
+            spaced(wrappingInputChip(
+              context,
+              label: f.label,
               onPressed: onOpenFilters,
               onDeleted: f.onRemove,
-              deleteButtonTooltipMessage: f.removeTooltip,
-              materialTapTargetSize: MaterialTapTargetSize.padded,
+              deleteTooltip: f.removeTooltip,
             )),
         ],
       ),

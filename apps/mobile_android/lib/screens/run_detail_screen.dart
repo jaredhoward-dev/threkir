@@ -27,7 +27,9 @@ import 'package:ui_kit/ui_kit.dart'
         StatGrid,
         StatTile,
         StatusPill,
-        StatusPillSize;
+        StatusPillSize,
+        wrappingActionChip,
+        wrappingFilterChip;
 import 'package:uuid/uuid.dart';
 
 import '../adaptive_width.dart';
@@ -1557,8 +1559,8 @@ class _RunDetailScreenState extends State<RunDetailScreen>
           children: [
             ?match,
             if (_mapTrackHasTiming) ...[
-              FilterChip(
-                label: Text(l10n.runDetailMapPaceColours),
+              wrappingFilterChip(
+                label: l10n.runDetailMapPaceColours,
                 selected: _colourByPace,
                 onSelected: (v) => setState(() => _colourByPace = v),
               ),
@@ -2211,12 +2213,9 @@ class _RunDetailScreenState extends State<RunDetailScreen>
               )
             : Align(
                 alignment: AlignmentDirectional.centerStart,
-                child: ActionChip(
-                  avatar: const Icon(Icons.headset_mic_outlined, size: 16),
-                  label: Text(
-                    l10n.runDetailGuidedRun(guided.title),
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                child: wrappingActionChip(
+                  leading: const Icon(Icons.headset_mic_outlined, size: 16),
+                  label: l10n.runDetailGuidedRun(guided.title),
                   onPressed: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(
                       settings: ScreenName.guidedRunDetail.settings,
@@ -3456,16 +3455,11 @@ class _RunDetailScreenState extends State<RunDetailScreen>
           button: true,
           label: semantics,
           excludeSemantics: true,
-          child: ActionChip(
+          child: wrappingActionChip(
             key: const ValueKey('run-visibility-chip'),
-            avatar: Icon(icon, size: 18, color: fg),
-            label: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(label),
-                Icon(Icons.expand_more, size: 18, color: fg),
-              ],
-            ),
+            leading: Icon(icon, size: 18, color: fg),
+            label: label,
+            trailing: Icon(Icons.expand_more, size: 18, color: fg),
             labelStyle: theme.textTheme.labelLarge?.copyWith(color: fg),
             onPressed: _visibilityBusy ? null : _changeVisibility,
           ),

@@ -225,8 +225,11 @@ void main() {
       expect(find.text(_en.coachSuggestBuildHalfPlan), findsOneWidget);
       expect(find.text(_en.coachSuggestNoPlanTempo), findsNothing);
       expect(_suggestions(tester), hasLength(4));
-      final first = _suggestions(tester).first;
-      expect((first.label as Text).data, _en.coachSuggestBuildHalfPlan);
+      expect(
+          find.descendant(
+              of: find.byWidget(_suggestions(tester).first),
+              matching: find.text(_en.coachSuggestBuildHalfPlan)),
+          findsOneWidget);
     });
 
     realtimeWidgetTest('no plan: no build-a-plan chip when the assistant is off',

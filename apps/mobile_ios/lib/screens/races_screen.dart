@@ -614,9 +614,9 @@ class _RacesScreenState extends State<RacesScreen> {
               f.shape == shape, () => f.copyWith(shape: () => shape)),
       ]),
       group(l.racesCourseClosedGroup, [
-        FilterChip(
+        wrappingFilterChip(
           key: const Key('races-course-hide-closed'),
-          label: Text(l.racesCourseHideClosed),
+          label: l.racesCourseHideClosed,
           selected: f.hideClosed,
           onSelected: (on) => apply(
               () => _setCourseFilters(f.copyWith(hideClosed: on))),
