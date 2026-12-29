@@ -9,6 +9,7 @@
 /// shapes what goes in and turns the function's errors into the text Claude
 /// reads. The tools exist only while both flags are on.
 
+import { refusalWords } from './failures.ts';
 import {
   type DaySummary,
   daySummaryText,
@@ -117,7 +118,7 @@ export const FOOD_WRITE_CODES = ['MCPV1', 'MCPF1', 'MCPL1', 'MCPN1'] as const;
 /// failure named by its code, never by its message.
 export function foodWriteFailure(error: { code?: string; message: string }): Error {
   if (error.code && (FOOD_WRITE_CODES as readonly string[]).includes(error.code)) {
-    return new FoodWriteError(error.code, error.message);
+    return new FoodWriteError(error.code, refusalWords(error.message));
   }
   return new Error(error.code ?? 'food_log_write_failed');
 }

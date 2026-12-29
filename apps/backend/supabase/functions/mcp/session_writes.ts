@@ -9,6 +9,7 @@
 /// text Claude reads. The tools exist only while the flag is on; the functions
 /// read the same flag, so one switch governs both.
 
+import { refusalWords } from './failures.ts';
 import { MAX_ITEM_REPEATS, MAX_ITEM_REST_S, PLAN_MAX_ITEMS, type SideOrder, UUID_PATTERN } from './sessions.ts';
 import { REQUEST_ID_SCHEMA } from './training_writes.ts';
 
@@ -95,7 +96,7 @@ export const PLAN_WRITE_CODES = ['MCPV1', 'MCPC1', 'MCPN1', 'MCPF1', 'MCPP1', 'M
 /// infrastructure failure named by its code, never by its message.
 export function planWriteFailure(error: { code?: string; message: string }, fallback: string): Error {
   if (error.code && (PLAN_WRITE_CODES as readonly string[]).includes(error.code)) {
-    return new PlanWriteError(error.code, error.message);
+    return new PlanWriteError(error.code, refusalWords(error.message));
   }
   return new Error(error.code ?? fallback);
 }

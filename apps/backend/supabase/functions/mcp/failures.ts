@@ -46,3 +46,20 @@ export async function reportFailure(report: ReportFailure | undefined, where: st
     console.error('[mcp] failure report not sent');
   }
 }
+
+export const REFUSAL_MAX_CHARS = 1000;
+
+/// The words of a refusal a SQL function raised on purpose, as the assistant
+/// gets them. The functions write them as fixed sentences around numbers,
+/// dates, ids and field names (refusal_text_guard.test.ts), and a few quote a
+/// key or id of the call back. Whatever one holds arrives as one line, with no
+/// control, invisible or direction-changing character, and no longer than the
+/// longest sentence the functions write.
+export function refusalWords(message: string): string {
+  return message
+    .replace(/[\u0000-\u001F\u007F-\u009F\u2028\u2029]+/g, ' ')
+    .replace(/[\u00AD\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]/g, '')
+    .replace(/ {2,}/g, ' ')
+    .trim()
+    .slice(0, REFUSAL_MAX_CHARS);
+}

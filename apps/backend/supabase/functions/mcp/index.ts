@@ -35,6 +35,7 @@ import type { RouteLinkReply, RouteRenameReply, SavedRoutesRow } from './saved_r
 import { type SavedMealFoodsRow, type SavedMealsRow } from './saved_meal_tools.ts';
 import type { BadgesRow, ChallengesRow, TrainingLoadRow } from './progress_tools.ts';
 import type { GearAddReply, GearRetireReply, GearRow, GearTagReply } from './gear_tools.ts';
+import { refusalWords } from './failures.ts';
 import { type ManualRunResult, runVisibility, TrainingWriteError, trainingWriteFailure } from './training_writes.ts';
 import type { DraftReply, SaveReply, UndoReply } from './plan_change_tools.ts';
 import type { RaceSearchReply } from './race_tools.ts';
@@ -576,7 +577,7 @@ const handler = makeMcpHandler({
       };
       // The function answers a clash rather than raising it, so the day's
       // slot it spent is kept (decisions § 3114).
-      if (row.refusal) throw new TrainingWriteError('MCPV1', row.refusal);
+      if (row.refusal) throw new TrainingWriteError('MCPV1', refusalWords(row.refusal));
       return {
         run_id: row.id,
         started_at: row.started_at,
