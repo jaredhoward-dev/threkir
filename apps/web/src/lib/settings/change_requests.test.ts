@@ -150,7 +150,7 @@ test('a changed setting reaches the app-wide signals through the one applier, an
 	assert.match(layout, /applyShellSettings\(settings, auth\.user\?\.preferred_unit\)/);
 	assert.doesNotMatch(layout, SETTERS, 'the root layout sets the signals only through applyShellSettings');
 	const api = read('src/lib/settings/change_requests_api.ts');
-	const refresh = api.slice(api.indexOf('export async function showChangedSettings'));
+	const refresh = api.slice(api.indexOf('export function showChangedSettings'));
 	assert.match(refresh, /loadSettings\(uid\)/);
 	assert.match(refresh, /applyShellSettings\(settings, /);
 	assert.doesNotMatch(api, SETTERS);

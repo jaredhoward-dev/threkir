@@ -245,7 +245,7 @@ Some per-device prefs are **never** synced to `user_settings` / `user_device_set
   (distance unit, weight unit, map style, undo window) and the saved copy the
   next view reads, and the controls of a settings page that is open
   (decisions § 3573): `showChangedSettings` hands the bags it just read to
-  `tellSettingsReadAgain` (`settings/settings_refresh.ts`), and
+  `takeSettingsRead` (`settings/settings_refresh.ts`), which tells the page, and
   `createPrefsPage` runs the page's own `load` over them, with the form left
   on screen. A page with a change of its own not yet saved keeps every
   control: a save queued, being sent or kept after a failed write, a text
@@ -260,15 +260,22 @@ Some per-device prefs are **never** synced to `user_settings` / `user_device_set
   awaits nothing, and `SettingsRefreshGate` calls it only when no edit began
   while the read was out. Otherwise what was read is dropped and the page is
   read again when the edit ends; of two reads out at once only the newer is
-  used. Settings read before the page's last save was answered are dropped
-  too, whoever sent the read (decisions § 3578): the read another tab's ping
-  causes can be sent before this page saves and come back after, holding the
-  old value. The order is a count kept in the tab (`settingsMoment`), taken
-  when a read is sent and whenever `editEnded` runs, which every save reaches
-  once it is answered; a read sent after that holds the save, one sent before
-  it is thrown away and a new read made. No `updated_at` is compared: a page
-  saves to both bags and to profile columns, and no one row's stamp orders
-  them. On Display the Gym and Nutrition switches read the modality store,
+  used. Settings read before the tab's last save was answered are dropped
+  whole, whoever sent the read and whichever page the save was made on
+  (decisions § 3578): the read another tab's ping causes can be sent before
+  a save and come back after, holding the old value. The order is a count
+  kept in the tab (`settingsMoment`), taken when a read is sent and when a
+  save is answered (`settingsSaved`, which `updateUniversal`, `updateDevice`
+  and every `editEnded` reach). `takeSettingsRead` is the one way such a read
+  reaches the screen: nothing it found is written, the app-wide signals
+  included, until the read is known to be no older than that save; a read
+  sent before it is thrown away and one new read made, and a read heard
+  while a page has unsaved work is thrown away and made again when the edit
+  ends. The Gym and Nutrition choices ride the same write
+  (`applyShellSettings` calls `putModalityChoices`), so the sidebar follows
+  a switch changed elsewhere on any page. No `updated_at` is compared: a
+  page saves to both bags and to profile columns, and no one row's stamp
+  orders them. On Display the Gym and Nutrition switches read the modality store,
   so the page's `load` takes `readModalityVisibility`, which writes that
   store only in the function it returns, with the other controls. A privacy zone is removed by its own centre and radius
   (`withoutZone`, `settings/zone_removal.ts`; a stored zone has no id), so

@@ -10,7 +10,10 @@ import {
 	SettingsRefreshGate,
 	onSettingsReadAgain,
 	settingsMoment,
+	settingsSaved,
+	takeSettingsRead,
 	tellSettingsReadAgain,
+	type SettingsRead,
 	typingIn,
 } from './settings_refresh';
 
@@ -293,17 +296,161 @@ test('the save queue says it holds a change until the write is done, and after a
 	assert.equal(queue.unsaved, true, 'a failed write is kept for the next save, so the control still holds it');
 });
 
+/// The tab's read, answered by hand, and the app-wide values it wrote.
+function tab() {
+	const appWide: LoadedSettings[] = [];
+	const out: ((settings: LoadedSettings | null) => void)[] = [];
+	const read = () =>
+		new Promise<SettingsRead | null>((answer) =>
+			out.push((settings) => answer(settings && { settings, putAppWide: () => appWide.push(settings) })),
+		);
+	const answer = async (settings: LoadedSettings | null) => {
+		out.shift()?.(settings);
+		await settled();
+	};
+	return { appWide, read, answer, sent: () => out.length };
+}
+
+function openPage(editing: { now: boolean }) {
+	const p = page(editing);
+	const leave = onSettingsReadAgain(
+		(settings, readStarted) => p.g.changed(settings, readStarted),
+		() => p.g.editing,
+	);
+	return { ...p, leave };
+}
+
+test('a read sent before a save on one page and heard on the next is dropped whole, and one new read is sent', async () => {
+	const t = tab();
+	const a = openPage({ now: false });
+	const taken = takeSettingsRead(t.read);
+	// Page A saves and the save is answered; the runner moves to page B.
+	a.g.editEnded();
+	a.leave();
+	const b = openPage({ now: false });
+	try {
+		await t.answer(bag('km'));
+		assert.deepEqual(t.appWide, [], 'the old unit is not put on the app');
+		assert.deepEqual(b.asked, [], 'and page B is not handed it');
+		assert.equal(t.sent(), 1, 'one new read is out');
+		const fresh = bag('mi');
+		await t.answer(fresh);
+		await taken;
+		assert.deepEqual(t.appWide, [fresh]);
+		assert.deepEqual(b.asked, [fresh]);
+		await b.answer();
+		assert.deepEqual(b.put, [fresh]);
+		assert.equal(t.sent(), 0);
+	} finally {
+		b.leave();
+	}
+});
+
+test('the gate of a page opened after a save on another page drops a read sent before that save', async () => {
+	const a = page({ now: false });
+	const readStarted = settingsMoment();
+	a.g.editEnded();
+	const b = page({ now: false });
+	b.g.changed(bag('km'), readStarted);
+	assert.deepEqual(b.asked, [null], 'what was heard is not used: page B reads again');
+	await b.answer();
+	assert.deepEqual(b.put, [null]);
+});
+
+test('a stale read writes no app-wide value with no settings page open, and a save from anywhere counts', async () => {
+	const t = tab();
+	const taken = takeSettingsRead(t.read);
+	settingsSaved();
+	await t.answer(bag('km'));
+	assert.deepEqual(t.appWide, []);
+	const fresh = bag('mi');
+	await t.answer(fresh);
+	await taken;
+	assert.deepEqual(t.appWide, [fresh]);
+});
+
+test('a read sent after the save puts the app-wide values and the page, app-wide first', async () => {
+	const t = tab();
+	const p = openPage({ now: false });
+	try {
+		p.g.editEnded();
+		const taken = takeSettingsRead(t.read);
+		const after = bag('mi');
+		await t.answer(after);
+		await taken;
+		assert.deepEqual(t.appWide, [after]);
+		assert.deepEqual(p.asked, [after]);
+		await p.answer();
+		assert.deepEqual(p.put, [after]);
+		assert.equal(t.sent(), 0, 'no second read');
+	} finally {
+		p.leave();
+	}
+});
+
+test('a read heard while a page is edited writes nothing, app-wide or on the page, and is made again when the edit ends', async () => {
+	const t = tab();
+	const editing = { now: true };
+	const p = openPage(editing);
+	try {
+		const taken = takeSettingsRead(t.read);
+		await t.answer(bag('km'));
+		await taken;
+		assert.deepEqual(t.appWide, [], 'the save in flight is not in this read');
+		assert.deepEqual(p.asked, []);
+		assert.equal(t.sent(), 0, 'nothing is read while the edit is open');
+		p.g.editEnded();
+		assert.equal(t.sent(), 0, 'still editing');
+		editing.now = false;
+		p.g.editEnded();
+		assert.equal(t.sent(), 1);
+		const fresh = bag('mi');
+		await t.answer(fresh);
+		assert.deepEqual(t.appWide, [fresh]);
+		assert.deepEqual(p.asked, [fresh]);
+		await p.answer();
+		assert.deepEqual(p.put, [fresh]);
+		p.g.editEnded();
+		assert.equal(t.sent(), 0, 'the owed read is made once');
+	} finally {
+		p.leave();
+	}
+});
+
+test('a read answered after a later one was shown is dropped, and a read with nothing to show writes nothing', async () => {
+	const older = tab();
+	const newer = tab();
+	const first = takeSettingsRead(older.read);
+	const second = takeSettingsRead(newer.read);
+	const mi = bag('mi');
+	await newer.answer(mi);
+	await older.answer(bag('km'));
+	await Promise.all([first, second]);
+	assert.deepEqual(newer.appWide, [mi]);
+	assert.deepEqual(older.appWide, []);
+	const none = tab();
+	const third = takeSettingsRead(none.read);
+	await none.answer(null);
+	await third;
+	assert.deepEqual(none.appWide, []);
+});
+
 const read = (file: string) => readFileSync(resolve(file), 'utf8');
 
-test('the read the settings ping causes is the one handed to the open page: no second listener', () => {
+test('the read the settings ping causes is the one handed to the open page, and writes nothing itself', () => {
 	const api = read('src/lib/settings/change_requests_api.ts');
-	const start = api.indexOf('export async function showChangedSettings(');
-	const body = api.slice(start);
-	const shell = body.indexOf('applyShellSettings(settings, auth.user?.preferred_unit);');
-	const told = body.indexOf('tellSettingsReadAgain(settings, readStarted);');
-	assert.ok(shell !== -1 && told > shell, 'the page is told after the app-wide signals are written');
-	const moment = body.indexOf('const readStarted = settingsMoment();');
-	assert.ok(moment !== -1 && moment < body.indexOf('loadSettings(uid)'), 'the moment is taken before the read is sent');
+	const body = api.slice(api.indexOf('export function showChangedSettings('));
+	assert.match(body, /^export function showChangedSettings\(from: \{ savedCopy\?: boolean \} = \{\}\): Promise<void> \{\s*return takeSettingsRead\(async \(\) => \{/);
+	const put = body.indexOf('putAppWide: () => {');
+	assert.ok(put !== -1);
+	for (const write of ['auth.notePreferredUnit(', 'applyShellSettings(']) {
+		assert.ok(body.indexOf(write) > put, `${write} waits for the ordering`);
+	}
+	assert.doesNotMatch(api, /tellSettingsReadAgain|settingsMoment/);
+	const shell = read('src/lib/settings/shell_settings.ts');
+	assert.match(shell, /putModalityChoices\(settings\);/, 'the sidebar follows a Gym or Nutrition switch changed elsewhere');
+	const writes = read('src/lib/settings/settings.ts');
+	assert.equal(writes.split('settingsSaved();\n\tsettingsPing.announce();').length, 3, 'both bag writes are ordered once answered');
 	for (const file of ['src/lib/settings/prefs_page.svelte.ts', 'src/lib/settings/settings_refresh.ts']) {
 		assert.doesNotMatch(read(file), /BroadcastChannel|settingsPing|addEventListener\('storage'/, file);
 	}
@@ -315,7 +462,10 @@ test('a settings page follows through the gate, counts a queued save and a typed
 		page,
 		/editing: \(\) =>\s*state\.status === 'saving' \|\|\s*queue\.unsaved \|\|\s*typingIn\(document\.activeElement\) \|\|\s*opts\.editing\?\.\(\) === true,/,
 	);
-	assert.match(page, /const stopFollowing = onSettingsReadAgain\(\(settings, readStarted\) => \{\s*if \(state\.phase === 'ready'\) gate\.changed\(settings, readStarted\);/);
+	assert.match(
+		page,
+		/const stopFollowing = onSettingsReadAgain\(\s*\(settings, readStarted\) => \{\s*if \(state\.phase === 'ready'\) gate\.changed\(settings, readStarted\);\s*\},\s*\(\) => state\.phase === 'ready' && gate\.editing,\s*\);/,
+	);
 	assert.match(page, /onDestroy\(\(\) => \{\s*stopFollowing\(\);/);
 	assert.doesNotMatch(
 		page.slice(page.indexOf('async function read(')),

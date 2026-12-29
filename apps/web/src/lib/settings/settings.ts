@@ -24,6 +24,7 @@ import {
 	pushWithoutRefusedHealthPrefs,
 } from './settings_write';
 import { settingsPing } from './settings_ping';
+import { settingsSaved } from './settings_refresh';
 import type { JsonObject } from '../types';
 
 /// Typed accessor for `user_settings` + `user_device_settings`.
@@ -233,6 +234,7 @@ export async function updateUniversal(userId: string, changes: PrefsBag): Promis
 		queue: () => cache.appendPending(userId, deviceId, { isDevice: false, changes }),
 		rollback: () => cache.writeUniversal(userId, base),
 	});
+	settingsSaved();
 	settingsPing.announce();
 
 	return merged;
@@ -251,6 +253,7 @@ export async function updateDevice(userId: string, changes: PrefsBag): Promise<P
 		queue: () => cache.appendPending(userId, deviceId, { isDevice: true, changes }),
 		rollback: () => cache.writeDevice(userId, deviceId, base),
 	});
+	settingsSaved();
 	settingsPing.announce();
 
 	return merged;

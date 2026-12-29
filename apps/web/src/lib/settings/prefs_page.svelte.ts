@@ -35,7 +35,7 @@ export interface PrefsLoadContext {
 /// it returns does every assignment, synchronously. It runs again, on the
 /// form as it stands, when the settings changed in another tab or under
 /// Waiting for you (decisions § 3573), and what it read is dropped when an
-/// edit began meanwhile or the read was sent before the page's last save was
+/// edit began meanwhile or the read was sent before the tab's last save was
 /// answered (decisions § 3578). `editing` names unsaved work the save queue cannot
 /// see: a direct write in flight, an open dialog, a form saved by a button.
 export function createPrefsPage(
@@ -123,9 +123,12 @@ export function createPrefsPage(
 			opts.editing?.() === true,
 		read,
 	});
-	const stopFollowing = onSettingsReadAgain((settings, readStarted) => {
-		if (state.phase === 'ready') gate.changed(settings, readStarted);
-	});
+	const stopFollowing = onSettingsReadAgain(
+		(settings, readStarted) => {
+			if (state.phase === 'ready') gate.changed(settings, readStarted);
+		},
+		() => state.phase === 'ready' && gate.editing,
+	);
 	// focusout runs before the browser moves the focus on.
 	const onFocusOut = () => setTimeout(() => gate.editEnded(), 0);
 

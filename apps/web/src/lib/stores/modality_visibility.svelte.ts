@@ -77,6 +77,14 @@ export async function readModalityVisibility(
 	};
 }
 
+/// The switches as a later read of the settings found them, for the sidebar
+/// of a tab that is not on the Display page. Before the sign-in read has
+/// named the user there is nothing to follow: `hydrateModalityVisibility`
+/// puts them.
+export function putModalityChoices(settings: LoadedSettings): void {
+	if (state.userId) putExplicit(settings);
+}
+
 function putExplicit(settings: LoadedSettings): void {
 	for (const modality of MODALITIES) {
 		state[modality].explicit = explicitModalityChoice(settings, modality);
