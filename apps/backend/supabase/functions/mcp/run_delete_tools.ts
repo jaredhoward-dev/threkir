@@ -2,8 +2,9 @@
 /// request_run_delete stores a request and deletes nothing; only the runner's
 /// own answer in Threkir moves the run to Recently deleted, where they can
 /// restore it. It is one SECURITY DEFINER function behind the
-/// `mcp_own_data_write` flag (migration 20280602100000). The app may not read
-/// a run's title or notes, so nothing here says what the run holds.
+/// `mcp_own_data_write` flag (migration 20280602100000). Nothing here says
+/// what the run holds: an app reads a title or notes only through
+/// list_run_notes, when the runner allowed it.
 
 import type { McpServer } from 'npm:@modelcontextprotocol/server@2.6.0';
 import { GymWriteError } from './gym_tools.ts';

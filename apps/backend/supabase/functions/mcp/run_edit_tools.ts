@@ -3,9 +3,9 @@
 /// start of a run the runner typed in (P4.2, decisions § 3280).
 /// request_run_edit stores a request and changes nothing; only the runner's own
 /// answer in Threkir applies it. It is one SECURITY DEFINER function behind the
-/// `mcp_own_data_write` flag (migrations 20280510100000, 20280601100000). The
-/// app may not read a run's title or notes, so nothing here, a refusal
-/// included, says what the run holds.
+/// `mcp_own_data_write` flag (migrations 20280510100000, 20280601100000).
+/// Nothing here, a refusal included, says what the run holds: an app reads a
+/// title or notes only through list_run_notes, when the runner allowed it.
 
 import type { McpServer } from 'npm:@modelcontextprotocol/server@2.6.0';
 import { GymWriteError } from './gym_tools.ts';
@@ -61,7 +61,7 @@ export function registerRunEditTools(
     {
       title: 'Ask to change a run',
       description:
-        `Asks the runner to approve a change to one of their runs: its title, notes, activity type or did-not-finish, and for a run they typed in by hand also its distance, time or start. This only asks. Nothing changes when you call it: Threkir shows the runner the run as it is and as it would be, and only their own answer ${WHERE_TO_ANSWER}, applies it. A yes in this chat does not count, so never say it is done: say that it is waiting for them there, for 24 hours. Send only the fields to change; one left out stays as it is. title and notes may be null, which clears them. You cannot read a run's title or notes, and the reply does not hold them: it names the fields asked about and nothing else. If the run changes before the runner answers, on their phone for instance, the request is closed and nothing is overwritten. distance_m, duration_s and started_at correct only a run that was typed in ("entry" is "by_hand" in list_recent_runs): a recorded run's figures come from its track and an imported run's from where it came, so both are refused, and so are a pace no one could run and a time that overlaps another activity. Records and plan ticks follow a correction the runner approves. A track cannot be changed here. A new request about the same run replaces your earlier one still waiting. At most ${OWN_CHANGES_WAITING} requests can wait at a time. Takes a run_id from list_recent_runs.`,
+        `Asks the runner to approve a change to one of their runs: its title, notes, activity type or did-not-finish, and for a run they typed in by hand also its distance, time or start. This only asks. Nothing changes when you call it: Threkir shows the runner the run as it is and as it would be, and only their own answer ${WHERE_TO_ANSWER}, applies it. A yes in this chat does not count, so never say it is done: say that it is waiting for them there, for 24 hours. Send only the fields to change; one left out stays as it is. title and notes may be null, which clears them. The reply does not hold the title or notes: it names the fields asked about and nothing else. To read them, use list_run_notes if it is offered. If the run changes before the runner answers, on their phone for instance, the request is closed and nothing is overwritten. distance_m, duration_s and started_at correct only a run that was typed in ("entry" is "by_hand" in list_recent_runs): a recorded run's figures come from its track and an imported run's from where it came, so both are refused, and so are a pace no one could run and a time that overlaps another activity. Records and plan ticks follow a correction the runner approves. A track cannot be changed here. A new request about the same run replaces your earlier one still waiting. At most ${OWN_CHANGES_WAITING} requests can wait at a time. Takes a run_id from list_recent_runs.`,
       inputSchema: strictInput<RunEditPayload>({
         type: 'object',
         properties: {

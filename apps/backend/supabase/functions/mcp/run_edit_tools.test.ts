@@ -95,6 +95,13 @@ Deno.test('the reply says it is waiting for the runner and holds no title or not
   assertStringIncludes(stale.content[0].text, 'Nothing was changed: the run had changed');
 });
 
+Deno.test('the description points to list_run_notes and does not say titles and notes cannot be read', async () => {
+  const { handler } = setup();
+  const tool = (await rpc(handler, 'tools/list')).result.tools.find((t: { name: string }) => t.name === 'request_run_edit');
+  assertStringIncludes(tool.description, 'The reply does not hold the title or notes: it names the fields asked about and nothing else. To read them, use list_run_notes if it is offered.');
+  assert(!/cannot read a run's title or notes/i.test(tool.description), tool.description);
+});
+
 Deno.test('a call the form would refuse asks nothing', async () => {
   const { handler, calls } = setup();
   const bad: Array<Record<string, unknown>> = [
