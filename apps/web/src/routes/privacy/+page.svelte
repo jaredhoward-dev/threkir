@@ -547,8 +547,9 @@
 		</li>
 		<li data-testid="ai-connector-writes-nutrition-plan">
 			<strong>Nutrition plans</strong>, only once we switch it on and only if you have given
-			health-data consent: it can create a nutrition plan. Without that consent, or once you
-			withdraw it, it cannot.
+			health-data consent: it can create a nutrition plan when you follow none. It cannot change
+			or replace a plan you already have. Without that consent, or once you withdraw it, it cannot
+			create one.
 		</li>
 		<li data-testid="ai-connector-writes-gear">
 			<strong>Shoes and bikes</strong>, only once we switch it on: it can add a shoe or a bike you
@@ -563,8 +564,8 @@
 	<p data-testid="ai-connector-levels">
 		<strong>How much each assistant may change.</strong> Only once we switch it on, you can choose one
 		of three levels for each assistant you connect, on the consent screen or under Settings →
-		Integrations → Connected apps: read only; add, which lets it log new things and undo what it
-		added; or add, edit and delete. An assistant cannot change its own level. Connected
+		Integrations → Connected apps: read only; add, which lets it log new things, undo what it
+		added and make the other changes listed above; or add, edit and delete. An assistant cannot change its own level. Connected
 		apps and the consent screen will say which level each change listed above needs.
 	</p>
 	<p data-testid="ai-connector-earlier">
@@ -591,11 +592,11 @@
 		<li>
 			<strong>Meals and water</strong>, only while you give health-data consent: edit or delete
 			entries in your food log, including the ones you logged yourself; correct the water you logged;
-			and change your saved meals, recipes and nutrition plan.
+			and change or delete your saved meals and recipes. It cannot change your nutrition plan.
 		</li>
 		<li>
-			<strong>Shoes, bikes and saved routes</strong>: retire a shoe or bike, set which one you used
-			for a run, rename a saved route, or link it to a run.
+			<strong>Shoes, bikes and saved routes</strong>: retire a shoe or bike, set which shoe or
+			bike you used for a run, rename a saved route, or link a run to a saved route.
 		</li>
 		<li>
 			<strong>Three settings</strong>: your units, the first day of your week and your default
@@ -624,13 +625,18 @@
 		so honestly, so connect only an assistant you trust.
 	</p>
 	<p data-testid="ai-connector-at-once">
-		<strong>Changes Threkir does not ask you about.</strong> Some smaller actions are not filed as a
-		request and happen at once, each only once we switch it on and only for an assistant you have
-		given that last level: retiring a shoe or bike or bringing it back, setting which one you used
-		for a run, renaming a saved route, linking a run to a saved route, and ending a plan. Threkir
-		does not ask you about these itself. The assistant must ask you first, and we rely on the
-		assistant telling us that you agreed. We cannot check that it asked, so connect only an assistant
-		you trust.
+		<strong>Changes Threkir does not ask you about.</strong> Threkir's own question covers only the
+		kinds named in the paragraph above. Nothing else a connected assistant changes is filed as a
+		request: it takes effect at once. For an assistant with the add level, that is everything in
+		the list under "It can change only the following": for example changing your planned
+		workouts or a race, marking a workout done, pausing, resuming or renaming a plan, setting or
+		removing a goal, editing or deleting one of your session plans, and changing or removing what
+		the assistant added itself. For an assistant you have given the last level, and only once we
+		switch each on, it is also these five: retiring a shoe or bike or bringing it back, setting
+		which shoe or bike you used for a run, renaming a saved route, linking a run to a saved route,
+		and ending a plan. Threkir does not ask you about any of these itself. The assistant must ask
+		you first, and at most we rely on the assistant telling us that you agreed. We cannot check
+		that it asked, so connect only an assistant you trust.
 	</p>
 	<p data-testid="ai-connector-trash">
 		<strong>Recently deleted.</strong> Only once we switch it on, a run, gym
