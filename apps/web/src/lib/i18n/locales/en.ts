@@ -2361,6 +2361,7 @@ export const en = {
 	"waiting.changedByRemoved": "Changed by an app you removed",
 	"waiting.deletedBy": "Deleted by {app}",
 	"waiting.deletedByRemoved": "Deleted by an app you removed",
+	"waiting.approvedInChat": "You said yes to this in the chat.",
 	"waiting.now": "Now",
 	"waiting.new": "New",
 	"waiting.before": "Before",

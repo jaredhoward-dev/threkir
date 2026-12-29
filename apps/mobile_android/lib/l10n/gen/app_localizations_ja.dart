@@ -9439,6 +9439,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get waitingDeletedByRemoved => '接続を解除したアプリが削除';
 
   @override
+  String get waitingApprovedInChat => 'チャットで「はい」と答えました。';
+
+  @override
   String get waitingNow => '現在';
 
   @override

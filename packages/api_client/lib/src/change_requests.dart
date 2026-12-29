@@ -20,6 +20,7 @@ class ChangeRequest {
     this.after,
     this.createdAt,
     this.expiresAt,
+    this.answeredIn,
   });
 
   final String id;
@@ -50,6 +51,10 @@ class ChangeRequest {
   /// undone.
   final DateTime? expiresAt;
 
+  /// `app` or `chat`: where the runner answered. Null while waiting, and for
+  /// an answer from before the server kept it.
+  final String? answeredIn;
+
   bool get isWaiting => status == 'waiting';
   bool get isApplied => status == 'applied';
   bool get isDelete => action == 'delete';
@@ -67,6 +72,7 @@ class ChangeRequest {
         after: after,
         status: 'applied',
         createdAt: createdAt,
+        answeredIn: 'app',
       );
 }
 
@@ -96,6 +102,7 @@ List<ChangeRequest> parseChangeRequests(Object? body) {
             status: text(row['status']) ?? '',
             createdAt: parseIsoStrictValue(row['created_at'])?.toUtc(),
             expiresAt: parseIsoStrictValue(row['expires_at'])?.toUtc(),
+            answeredIn: text(row['answered_in']),
           ),
   ];
 }

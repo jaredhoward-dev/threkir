@@ -7,6 +7,10 @@ import type { MessageKey } from '../i18n/messages';
 
 export type ChangeAction = 'edit' | 'delete';
 
+/// Where the runner answered: on Threkir's own screen, or in the chat with the
+/// app that asked (decisions § 3566).
+export type AnsweredIn = 'app' | 'chat';
+
 export interface ChangeRequest {
 	id: string;
 	app: string | null;
@@ -15,6 +19,8 @@ export interface ChangeRequest {
 	date: string | null;
 	action: ChangeAction;
 	applied: boolean;
+	/// Null while waiting, and for an answer older than the column.
+	answeredIn: AnsweredIn | null;
 	before: Record<string, unknown>;
 	after: Record<string, unknown>;
 	expiresAt: string | null;
@@ -57,6 +63,7 @@ export function parseChangeRequest(row: unknown): ChangeRequest | null {
 		date: instant(r.item_date) ?? instant(before?.started_at) ?? localDay(before?.day),
 		action: isDelete ? 'delete' : 'edit',
 		applied: r.status === 'applied',
+		answeredIn: r.answered_in === 'app' || r.answered_in === 'chat' ? r.answered_in : null,
 		before: before ?? {},
 		after: after ?? {},
 		expiresAt: instant(r.expires_at),
@@ -67,6 +74,12 @@ export function parseChangeRequest(row: unknown): ChangeRequest | null {
 export function parseChangeRequests(rows: unknown): ChangeRequest[] {
 	if (!Array.isArray(rows)) throw new Error('list_change_requests: unexpected answer');
 	return rows.map(parseChangeRequest).filter((r) => r !== null);
+}
+
+/// The line under "Changed by" for a change the runner approved in the chat.
+/// One approved on this page needs no line: the runner did it here.
+export function answeredInKey(r: ChangeRequest): MessageKey | null {
+	return r.applied && r.answeredIn === 'chat' ? 'waiting.approvedInChat' : null;
 }
 
 const KIND_KEYS: Record<string, MessageKey> = {

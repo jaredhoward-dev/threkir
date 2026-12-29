@@ -15300,6 +15300,12 @@ abstract class AppLocalizations {
   /// **'Deleted by an app you removed'**
   String get waitingDeletedByRemoved;
 
+  /// Waiting for you: under a change already made, when the runner approved it in the chat with the connected app instead of in Threkir
+  ///
+  /// In en, this message translates to:
+  /// **'You said yes to this in the chat.'**
+  String get waitingApprovedInChat;
+
   /// Waiting for you: label of the current value, in a waiting change and in one already made
   ///
   /// In en, this message translates to:

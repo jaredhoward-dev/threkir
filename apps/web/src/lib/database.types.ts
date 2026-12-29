@@ -337,6 +337,7 @@ export type Database = {
           action: string
           after: Json | null
           answered_at: string | null
+          answered_in: string | null
           applied_fingerprint: string | null
           before: Json
           client_id: string
@@ -357,6 +358,7 @@ export type Database = {
           action: string
           after?: Json | null
           answered_at?: string | null
+          answered_in?: string | null
           applied_fingerprint?: string | null
           before: Json
           client_id: string
@@ -377,6 +379,7 @@ export type Database = {
           action?: string
           after?: Json | null
           answered_at?: string | null
+          answered_in?: string | null
           applied_fingerprint?: string | null
           before?: Json
           client_id?: string
@@ -10580,6 +10583,7 @@ export type Database = {
         Returns: {
           action: string
           after: Json
+          answered_in: string
           app_name: string
           before: Json
           created_at: string

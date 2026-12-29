@@ -2345,6 +2345,7 @@ export const messages = {
 	"waiting.changedByRemoved": "Geändert von einer App, die du entfernt hast",
 	"waiting.deletedBy": "Gelöscht von {app}",
 	"waiting.deletedByRemoved": "Gelöscht von einer App, die du entfernt hast",
+	"waiting.approvedInChat": "Du hast im Chat Ja dazu gesagt.",
 	"waiting.now": "Jetzt",
 	"waiting.new": "Neu",
 	"waiting.before": "Vorher",

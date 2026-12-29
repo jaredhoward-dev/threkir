@@ -13,6 +13,7 @@ import { formatWeightKg, type WeightUnit } from '../format/weight';
 import { interpolate } from '../i18n/interpolate';
 import { en } from '../i18n/locales/en';
 import {
+	answeredInKey,
 	answerSaid,
 	APP_SETTINGS,
 	changeText,
@@ -687,4 +688,22 @@ test('Account and Home lead here only once the switch is known to be on', () => 
 		assert.equal(links.length, 1, file);
 		assert.ok(insideIfBranch(t, flag)(links[0].index), file);
 	}
+});
+
+test('a change approved in the chat says so under "Changed by", and one approved here does not', () => {
+	const said = (over: Record<string, unknown>) => {
+		const key = answeredInKey(request(over));
+		return key ? wording().m(key) : null;
+	};
+	assert.equal(said({ status: 'applied', answered_in: 'chat' }), 'You said yes to this in the chat.');
+	assert.equal(said({ status: 'applied', answered_in: 'chat', action: 'delete', after: null }), 'You said yes to this in the chat.');
+	assert.equal(said({ status: 'applied', answered_in: 'app' }), null);
+	assert.equal(said({ status: 'applied' }), null);
+	assert.equal(said({ status: 'applied', answered_in: 'email' }), null);
+	assert.equal(said({ status: 'waiting', answered_in: 'chat' }), null);
+	assert.equal(request({ status: 'applied', answered_in: 'email' }).answeredIn, null);
+
+	const page = readFileSync(resolve('src/routes/settings/account/waiting/+page.svelte'), 'utf8');
+	assert.match(page, /\{@const answeredIn = answeredInKey\(r\)\}/);
+	assert.match(page, /\{#if answeredIn\}<p class="line" data-testid="waiting-answered-in">\{m\(answeredIn\)\}<\/p>\{\/if\}/);
 });

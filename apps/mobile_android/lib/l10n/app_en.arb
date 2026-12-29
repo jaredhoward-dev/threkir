@@ -13150,6 +13150,10 @@
   "@waitingDeletedByRemoved": {
     "description": "Waiting for you: a delete already made, by an app no longer connected"
   },
+  "waitingApprovedInChat": "You said yes to this in the chat.",
+  "@waitingApprovedInChat": {
+    "description": "Waiting for you: under a change already made, when the runner approved it in the chat with the connected app instead of in Threkir"
+  },
   "waitingNow": "Now",
   "@waitingNow": {
     "description": "Waiting for you: label of the current value, in a waiting change and in one already made"

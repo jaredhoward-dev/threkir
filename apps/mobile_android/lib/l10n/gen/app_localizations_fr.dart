@@ -10294,6 +10294,9 @@ class AppLocalizationsFr extends AppLocalizations {
       'Supprimé par une app que vous avez retirée';
 
   @override
+  String get waitingApprovedInChat => 'Vous avez dit oui dans le chat.';
+
+  @override
   String get waitingNow => 'Actuel';
 
   @override

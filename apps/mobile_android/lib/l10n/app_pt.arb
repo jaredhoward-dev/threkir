@@ -2627,6 +2627,7 @@
   "waitingChangedByRemoved": "Alterado por uma app que removeu",
   "waitingDeletedBy": "Eliminado por {app}",
   "waitingDeletedByRemoved": "Eliminado por uma app que removeu",
+  "waitingApprovedInChat": "Disse que sim no chat.",
   "waitingNow": "Agora",
   "waitingNew": "Novo",
   "waitingBefore": "Antes",

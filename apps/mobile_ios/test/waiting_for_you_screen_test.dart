@@ -294,6 +294,54 @@ void main() {
     await _settleBanner(tester);
   });
 
+  testWidgets('a change approved in the chat says so, one approved here not',
+      (tester) async {
+    ChangeRequest applied(String id, String? answeredIn) => ChangeRequest(
+          id: id,
+          appName: 'Claude',
+          itemKind: 'food',
+          itemId: 'f-$id',
+          itemName: 'Porridge $id',
+          action: 'edit',
+          status: 'applied',
+          before: const {'calories': 300},
+          after: const {'calories': 350},
+          expiresAt: DateTime.utc(2027, 1, 7, 12),
+          answeredIn: answeredIn,
+        );
+    Finder inCard(String id) => find.descendant(
+        of: find.byKey(ValueKey('waiting-$id')),
+        matching: find.text('You said yes to this in the chat.'));
+    tester.view.physicalSize = const Size(800, 6000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await _pump(
+        tester,
+        _Api([
+          applied('chat', 'chat'),
+          applied('here', 'app'),
+          applied('old', null),
+          applied('new', 'email'),
+          ChangeRequest(
+            id: 'asked',
+            appName: 'Claude',
+            itemKind: 'food',
+            itemId: 'f-asked',
+            action: 'edit',
+            status: 'waiting',
+            before: const {'calories': 300},
+            after: const {'calories': 350},
+            answeredIn: 'chat',
+          ),
+        ]));
+    expect(find.text('Changed by Claude'), findsNWidgets(4));
+    expect(inCard('chat'), findsOneWidget);
+    for (final id in ['here', 'old', 'new', 'asked']) {
+      expect(inCard(id), findsNothing, reason: id);
+    }
+    expect(_edit('a').asApplied().answeredIn, 'app');
+  });
+
   group('a setting', () {
     ChangeRequest setting({bool applied = false}) {
       final r = ChangeRequest(
