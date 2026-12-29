@@ -194,8 +194,9 @@ test('the Privacy Policy discloses the AI assistant connection, its limits and i
 		'the name and distance of your saved routes, never their map or coordinates',
 		'only if you have given health-data consent</strong>: your readiness and training load scores, but not the heart rate they may be worked out from',
 		'what it gets leaves those activities out too, so it can differ from what you see in Threkir',
-		'pause, resume, rename or end a plan; and add or change a race and its goal time',
-		'It cannot delete a plan',
+		'pause, resume or rename a plan; and add or change a race and its goal time',
+		'It cannot delete a plan, and it can end one only if you approve it',
+		'Threkir also asks you before a training plan is ended, because an ended plan cannot be made active again',
 		'It cannot change any other setting, except the five named under editing and deleting (below)',
 		'your distance, pace and weight units, the first day of your week and your default activity',
 		'That record will be in your data export and deleted with your account too, and any health data in it is erased if you withdraw health-data consent',
@@ -209,7 +210,7 @@ test('the Privacy Policy discloses the AI assistant connection, its limits and i
 		"Threkir's own question covers only the kinds named in the paragraph above. Nothing else a connected assistant changes is filed as a request: it takes effect at once",
 		'For an assistant with the add level, that is everything in the list under "It can change only the following"',
 		'setting or removing a goal, editing or deleting one of your session plans, and changing or removing what the assistant added itself',
-		'it is also these five: retiring a shoe or bike or bringing it back, setting which shoe or bike you used for a run, renaming a saved route, linking a run to a saved route, and ending a plan. You can undo the first four. Ending a plan cannot be undone. Threkir does not ask you about any of these itself',
+		'it is also these four: retiring a shoe or bike or bringing it back, setting which shoe or bike you used for a run, renaming a saved route, and linking a run to a saved route. You can undo all four. Threkir does not ask you about any of these itself',
 		'Threkir does not ask you about any of these itself. The assistant must ask you first, and at most we rely on the assistant telling us that you agreed. We cannot check that it asked',
 		'the question describes that part without quoting it, and the full before and after are in Threkir',
 		'Only your own answer counts. The assistant telling us that you agreed is not enough',
@@ -260,7 +261,7 @@ test('the Privacy Policy discloses the AI assistant connection, its limits and i
 		'/health-data-notice no longer says how long deleted items are kept and that withdrawing consent erases the health data among them',
 	);
 	assert.ok(
-		notice.includes('and you approve it in the chat or in Threkir. Only once we switch it on, Threkir may show its own question in the chat. What is there now is taken from our own records; what it would become is what the assistant asked for, as we stored it, and the question marks it as coming from the app') && notice.includes('Threkir does not ask you itself about anything else an assistant changes. That is everything the two paragraphs above list, such as changes to your planned workouts, goals and session plans, and, for an assistant you allow to edit and delete, five more: retiring a shoe or bike, setting which shoe or bike you used for a run, renaming a saved route, linking a run to a saved route, and ending a plan. You can undo the first four. Ending a plan cannot be undone. All of those take effect at once') && notice.includes('we rely on the assistant telling us that you agreed') && notice.includes('Only your own answer counts, and a question you do not answer changes nothing: the request waits in Threkir for 24 hours'),
+		notice.includes('and you approve it in the chat or in Threkir. Only once we switch it on, Threkir may show its own question in the chat. What is there now is taken from our own records; what it would become is what the assistant asked for, as we stored it, and the question marks it as coming from the app') && notice.includes('Threkir does not ask you itself about anything else an assistant changes. That is everything the two paragraphs above list, such as changes to your planned workouts, goals and session plans, and, for an assistant you allow to edit and delete, four more: retiring a shoe or bike, setting which shoe or bike you used for a run, renaming a saved route, and linking a run to a saved route. You can undo all four. All of those take effect at once') && notice.includes('and before ending a plan, which cannot be undone, and you approve it in the chat or in Threkir') && notice.includes('we rely on the assistant telling us that you agreed') && notice.includes('Only your own answer counts, and a question you do not answer changes nothing: the request waits in Threkir for 24 hours'),
 		'/health-data-notice no longer says a change is approved in the chat or in Threkir, and that an unanswered question changes nothing',
 	);
 	assert.ok(

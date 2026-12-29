@@ -508,9 +508,10 @@
 		</li>
 		<li data-testid="ai-connector-writes-plan-upkeep">
 			<strong>Your training plans and races</strong>, only once we switch it on: it can mark a
-			planned workout done or not done; pause, resume, rename or end a plan; and add or change a race
+			planned workout done or not done; pause, resume or rename a plan; and add or change a race
 			and its goal time, which is drafted and checked before it is saved, like the changes above. If
-			your coach gave you the plan, the same rule as above applies. It cannot delete a plan.
+			your coach gave you the plan, the same rule as above applies. It cannot delete a plan, and it
+			can end one only if you approve it (see "Threkir's own question" below).
 		</li>
 		<li data-testid="ai-connector-writes-goals">
 			<strong>Your goals</strong>: after you say yes in the chat, it can set, change or remove your
@@ -611,7 +612,8 @@
 		<strong>Threkir's own question.</strong> Once we switch editing and deleting on, Threkir itself
 		asks you before a change or delete to what you entered yourself in these kinds: your runs, gym
 		workouts, gym routines, finished follow-along sessions, meals, water, saved meals, recipes and
-		the five settings. The assistant files a request, and you approve it in the chat or in
+		the five settings. Threkir also asks you before a training plan is ended, because an ended plan
+		cannot be made active again. The assistant files a request, and you approve it in the chat or in
 		Threkir. The request is saved in Threkir first. Only once we switch it on, Threkir may then show
 		its own question in the chat. The question shows what is there now, which comes from our own
 		records, and what it would become, or what would be deleted. What it would become is what the
@@ -632,9 +634,9 @@
 		workouts or a race, marking a workout done, pausing, resuming or renaming a plan, setting or
 		removing a goal, editing or deleting one of your session plans, and changing or removing what
 		the assistant added itself. For an assistant you have given the last level, and only once we
-		switch each on, it is also these five: retiring a shoe or bike or bringing it back, setting
-		which shoe or bike you used for a run, renaming a saved route, linking a run to a saved route,
-		and ending a plan. You can undo the first four. Ending a plan cannot be undone. Threkir does
+		switch each on, it is also these four: retiring a shoe or bike or bringing it back, setting
+		which shoe or bike you used for a run, renaming a saved route, and linking a run to a saved
+		route. You can undo all four. Threkir does
 		not ask you about any of these itself. The assistant must ask
 		you first, and at most we rely on the assistant telling us that you agreed. We cannot check
 		that it asked, so connect only an assistant you trust.

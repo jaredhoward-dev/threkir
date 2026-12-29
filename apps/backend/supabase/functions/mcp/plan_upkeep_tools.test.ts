@@ -1,7 +1,6 @@
 import { assert, assertEquals, assertStringIncludes } from 'https://deno.land/std@0.224.0/assert/mod.ts';
 import { makeMcpHandler } from './handler.ts';
 import {
-  endedText,
   markedText,
   type MarkedWorkout,
   pausedText,
@@ -18,7 +17,6 @@ import { TrainingWriteError } from './training_writes.ts';
 const PLAN_ID = '5c000000-0000-4000-8000-00000001000b';
 const WORKOUT_ID = '5c000000-0000-4000-8000-00000003010b';
 const TOOLS = [
-  'end_training_plan',
   'mark_planned_workout',
   'pause_training_plan',
   'rename_training_plan',
@@ -57,7 +55,6 @@ function setup(o: { flags?: Partial<ToolFlags>; fail?: Error; page?: number } = 
     pause: dep('pause', { ...PLAN, status: 'paused' as const }),
     resume: dep('resume', { ...PLAN, weeks_moved: 2 }),
     rename: dep('rename', { ...PLAN, previous_name: 'Autumn 10k' }),
-    end: dep('end', { ...PLAN, status: 'abandoned' as const }),
   };
   const handler = makeMcpHandler(testDeps({
     planUpkeep,
@@ -111,7 +108,6 @@ Deno.test('each tool sends its function what the runner asked, and nothing agree
   await call(handler, 'resume_training_plan', { plan_id: PLAN_ID });
   await call(handler, 'resume_training_plan', { plan_id: PLAN_ID, new_end_date: '2027-02-07' });
   await call(handler, 'rename_training_plan', { plan_id: PLAN_ID, current_name: 'Autumn 10k', new_name: 'Winter 10k' });
-  await call(handler, 'end_training_plan', { plan_id: PLAN_ID, end_as: 'abandoned' });
   assertEquals(calls, [
     ['mark', WORKOUT_ID, false, false],
     ['mark', WORKOUT_ID, false, true],
@@ -119,7 +115,6 @@ Deno.test('each tool sends its function what the runner asked, and nothing agree
     ['resume', PLAN_ID, null],
     ['resume', PLAN_ID, '2027-02-07'],
     ['rename', PLAN_ID, 'Autumn 10k', 'Winter 10k'],
-    ['end', PLAN_ID, 'abandoned'],
   ]);
 });
 
@@ -131,8 +126,6 @@ Deno.test('a field the tool does not have, or one missing, never reaches the dat
     ['pause_training_plan', { plan_id: 'current' }],
     ['resume_training_plan', { plan_id: PLAN_ID, shift_weeks: 3 }],
     ['rename_training_plan', { plan_id: PLAN_ID, new_name: 'Winter 10k' }],
-    ['end_training_plan', { plan_id: PLAN_ID }],
-    ['end_training_plan', { plan_id: PLAN_ID, end_as: 'deleted' }],
   ] as const) {
     assertEquals((await call(handler, name, args)).isError, true, `${name} ${JSON.stringify(args)}`);
   }
@@ -163,14 +156,12 @@ Deno.test('every reply says what happened and how to undo it, or that nothing ch
   assertStringIncludes(resumedText({ ...PLAN, weeks_moved: 2 }), 'moved back 2 week(s), so it ends on 2027-02-07');
   assertStringIncludes(resumedText({ ...PLAN, weeks_moved: 0 }), 'pause it');
   assertStringIncludes(renamedText({ ...PLAN, previous_name: 'Autumn 10k' }), 'rename it back to "Autumn 10k"');
-  assertStringIncludes(endedText({ ...PLAN, status: 'abandoned' }), 'cannot be undone');
   const same = { ...PLAN, changed: false };
   for (const text of [
     markedText({ ...MARKED, changed: false }),
     pausedText(same),
     resumedText({ ...same, weeks_moved: 0 }),
     renamedText({ ...same, previous_name: 'Winter 10k' }),
-    endedText(same),
   ]) {
     assertStringIncludes(text, 'nothing was changed');
   }
@@ -187,11 +178,12 @@ Deno.test('a refusal reaches the runner in words; an infrastructure failure does
   assertEquals(planUpkeepErrorText(new Error('42501')), null);
 });
 
-Deno.test('ending, unlinking and moving weeks ask for a clear yes, and ending offers a pause', async () => {
-  const tools = (await rpc(setup().handler, 'tools/list')).result.tools as Array<{ name: string; description: string }>;
+Deno.test('unlinking and moving weeks ask for a clear yes, and no upkeep tool ends a plan', async () => {
+  const tools = (await rpc(setup({ flags: { own_data_write: true } }).handler, 'tools/list')).result.tools as Array<{ name: string; description: string }>;
   const text = (name: string) => tools.find((t) => t.name === name)!.description;
-  for (const name of ['end_training_plan', 'mark_planned_workout', 'resume_training_plan']) {
+  for (const name of ['mark_planned_workout', 'resume_training_plan']) {
     assert(/clear yes/.test(text(name)), name);
   }
-  assertStringIncludes(text('end_training_plan'), 'pause_training_plan');
+  assert(!tools.some((t) => t.name === 'end_training_plan'), 'ending a plan at once is gone');
+  assert(!tools.some((t) => t.name === 'request_plan_end'), 'asking to end one has its own dependency');
 });

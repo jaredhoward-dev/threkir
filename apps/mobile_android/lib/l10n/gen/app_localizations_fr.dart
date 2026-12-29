@@ -10411,6 +10411,48 @@ class AppLocalizationsFr extends AppLocalizations {
       'Si vous approuvez, l\'élément va dans Supprimés récemment, où vous pouvez le restaurer pendant 28 jours.';
 
   @override
+  String get waitingKindPlan => 'Plan d\'entraînement';
+
+  @override
+  String waitingAsksEnd(String app) {
+    return '$app veut mettre fin à ce plan.';
+  }
+
+  @override
+  String get waitingAsksEndRemoved =>
+      'Une app que vous avez retirée veut mettre fin à ce plan.';
+
+  @override
+  String waitingPlanDates(String start, String end) {
+    return 'Il va du $start au $end.';
+  }
+
+  @override
+  String get waitingPlanEndCompleted =>
+      'Si vous approuvez, il est classé comme terminé.';
+
+  @override
+  String get waitingPlanEndAbandoned =>
+      'Si vous approuvez, il prend fin comme abandonné. Cela veut dire que vous n\'irez pas au bout.';
+
+  @override
+  String get waitingPlanEndNoUndo =>
+      'Cette action est définitive. Vos semaines, vos séances et vos courses sont conservées, mais le plan est fini.';
+
+  @override
+  String waitingPlanEndConfirmTitle(String name) {
+    return 'Mettre fin à « $name » ?';
+  }
+
+  @override
+  String get waitingPlanEndConfirm => 'Mettre fin au plan';
+
+  @override
+  String waitingAppliedEnd(String name) {
+    return '$name a pris fin. Cette action est définitive.';
+  }
+
+  @override
   String waitingAnswerBy(String when) {
     return 'Sans réponse de votre part avant le $when, rien ne change.';
   }
@@ -29002,7 +29044,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get connectedAppsLevelEditHint =>
-      'Tout ce qui précède. Elle peut aussi modifier et supprimer ce que vous avez saisi vous-même, mais uniquement quand Threkir l\'active. Pour la plupart des modifications, Threkir vous demande alors d\'abord votre accord. Quelques-unes se font tout de suite, comme retirer une paire de chaussures ou renommer un itinéraire enregistré, ce que vous pouvez annuler, et mettre fin à un plan, ce que vous ne pouvez pas annuler.';
+      'Tout ce qui précède. Elle peut aussi modifier et supprimer ce que vous avez saisi vous-même, mais uniquement quand Threkir l\'active. Pour la plupart des modifications, Threkir vous demande alors d\'abord votre accord, et toujours avant de mettre fin à un plan, car cela ne peut pas être annulé. Quelques-unes se font tout de suite, comme retirer une paire de chaussures ou renommer un itinéraire enregistré, et vous pouvez les annuler.';
 
   @override
   String connectedAppsLevelEditConfirmTitle(String name) {
@@ -29011,7 +29053,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String connectedAppsLevelEditConfirmBody(String name) {
-    return '$name pourra modifier et supprimer les courses, séances, repas et autres éléments que vous avez saisis vous-même, mais uniquement quand Threkir l\'active. Pour la plupart des modifications, Threkir vous demande alors d\'abord votre accord, et ce que l\'application supprime peut être restauré pendant 28 jours. Quelques modifications se font tout de suite. Vous pouvez annuler celles-ci : retirer une paire de chaussures ou un vélo, indiquer la paire de chaussures ou le vélo utilisé pour une course, renommer un itinéraire enregistré, y associer une course. Mettre fin à un plan se fait aussi tout de suite et ne peut pas être annulé : les séances et les courses de votre plan sont conservées, mais le plan est terminé.';
+    return '$name pourra modifier et supprimer les courses, séances, repas et autres éléments que vous avez saisis vous-même, mais uniquement quand Threkir l\'active. Pour la plupart des modifications, Threkir vous demande alors d\'abord votre accord, et ce que l\'application supprime peut être restauré pendant 28 jours. Quelques modifications se font tout de suite. Vous pouvez annuler celles-ci : retirer une paire de chaussures ou un vélo, indiquer la paire de chaussures ou le vélo utilisé pour une course, renommer un itinéraire enregistré, y associer une course. Mettre fin à un plan ne peut pas être annulé, donc Threkir vous demande toujours d\'abord votre accord : votre plan ne prend fin que si vous dites oui.';
   }
 
   @override
@@ -29556,7 +29598,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get connectedAppsChangePlanUpkeep =>
-      'Uniquement quand Threkir l\'active : marquer une séance prévue comme faite ou non faite ; mettre un plan en pause, le reprendre, le renommer ou y mettre fin ; et ajouter ou modifier une épreuve et son temps visé. Elle ne peut pas supprimer un plan.';
+      'Uniquement quand Threkir l\'active : marquer une séance prévue comme faite ou non faite ; mettre un plan en pause, le reprendre ou le renommer ; et ajouter ou modifier une épreuve et son temps visé. Elle ne peut pas supprimer un plan, et elle ne peut y mettre fin que si vous l\'approuvez.';
 
   @override
   String get connectedAppsChangeGear =>
@@ -29568,7 +29610,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get connectedAppsCannotEditOwn =>
-      'Modifier ou supprimer les courses, séances de musculation, routines, séances guidées terminées et repas que vous avez saisis vous-même, ni modifier vos chaussures, vélos, itinéraires enregistrés, eau notée, repas enregistrés, recettes ou réglages. Uniquement quand Threkir l\'active, vous pouvez choisir de l\'autoriser pour une app à la fois, au moment de la connecter ou plus tard dans les Réglages ; aucune app ne l\'obtient d\'elle-même. Pour la plupart des modifications, Threkir vous demande alors d\'abord votre accord, et ce que l\'app supprime peut être restauré pendant 28 jours. Quelques modifications se font tout de suite. Vous pouvez annuler celles-ci : retirer une paire de chaussures ou un vélo, indiquer la paire de chaussures ou le vélo utilisé pour une course, renommer un itinéraire enregistré, y associer une course. Mettre fin à un plan se fait aussi tout de suite et ne peut pas être annulé : les séances et les courses de votre plan sont conservées, mais le plan est terminé.';
+      'Modifier ou supprimer les courses, séances de musculation, routines, séances guidées terminées et repas que vous avez saisis vous-même, ni modifier vos chaussures, vélos, itinéraires enregistrés, eau notée, repas enregistrés, recettes ou réglages. Uniquement quand Threkir l\'active, vous pouvez choisir de l\'autoriser pour une app à la fois, au moment de la connecter ou plus tard dans les Réglages ; aucune app ne l\'obtient d\'elle-même. Pour la plupart des modifications, Threkir vous demande alors d\'abord votre accord, et ce que l\'app supprime peut être restauré pendant 28 jours. Quelques modifications se font tout de suite. Vous pouvez annuler celles-ci : retirer une paire de chaussures ou un vélo, indiquer la paire de chaussures ou le vélo utilisé pour une course, renommer un itinéraire enregistré, y associer une course. Mettre fin à un plan ne peut pas être annulé, donc Threkir vous demande toujours d\'abord votre accord : votre plan ne prend fin que si vous dites oui.';
 
   @override
   String get runDetailAlreadyInAccountTitle => 'Déjà dans votre compte';

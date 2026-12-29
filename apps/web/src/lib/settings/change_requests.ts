@@ -5,7 +5,8 @@ import { normaliseExerciseName, sameExerciseName } from '../gym/gym_prs';
 import { formatList } from '../i18n/list_format';
 import type { MessageKey } from '../i18n/messages';
 
-export type ChangeAction = 'edit' | 'delete';
+/// 'end' is a training plan ended for good: nothing undoes it (decisions § 3579).
+export type ChangeAction = 'edit' | 'delete' | 'end';
 
 /// Where the runner answered: on Threkir's own screen, or in the chat with the
 /// app that asked (decisions § 3566).
@@ -55,19 +56,20 @@ export function parseChangeRequest(row: unknown): ChangeRequest | null {
 	const before = bag(r.before);
 	const after = bag(r.after);
 	const isDelete = r.action === 'delete';
+	const isEnd = r.action === 'end';
 	return {
 		id,
 		app: text(r.app_name),
 		kind: text(r.item_kind) ?? '',
 		name: text(r.item_name) ?? text(before?.title),
 		date: instant(r.item_date) ?? instant(before?.started_at) ?? localDay(before?.day),
-		action: isDelete ? 'delete' : 'edit',
+		action: isDelete ? 'delete' : isEnd ? 'end' : 'edit',
 		applied: r.status === 'applied',
 		answeredIn: r.answered_in === 'app' || r.answered_in === 'chat' ? r.answered_in : null,
 		before: before ?? {},
 		after: after ?? {},
 		expiresAt: instant(r.expires_at),
-		partial: !before || (!isDelete && (!after || r.action !== 'edit')),
+		partial: !before || (!isDelete && (!after || (r.action !== 'edit' && !isEnd))),
 	};
 }
 
@@ -91,6 +93,7 @@ const KIND_KEYS: Record<string, MessageKey> = {
 	setting: 'waiting.kindSetting',
 	gym_routine: 'recentlyDeleted.kindRoutine',
 	food: 'recentlyDeleted.kindFood',
+	training_plan: 'waiting.kindPlan',
 };
 
 export function kindKey(kind: string): MessageKey {
@@ -649,11 +652,38 @@ export function deleteFacts(
 	return { facts, partial };
 }
 
+export type PlanEnding = 'completed' | 'abandoned';
+
+/// What a request to end a plan says: the plan's two days and how it would
+/// end. `ending` is null when the row does not say, and then there is nothing
+/// to approve: the page offers only Refuse.
+export interface PlanEndText {
+	start: string | null;
+	end: string | null;
+	ending: PlanEnding | null;
+}
+
+export function planEndText(r: ChangeRequest): PlanEndText {
+	const status = r.after.status;
+	return {
+		start: localDay(r.before.start_date),
+		end: localDay(r.before.end_date),
+		ending: r.kind === 'training_plan' && r.action === 'end' && (status === 'completed' || status === 'abandoned') ? status : null,
+	};
+}
+
+/// Whether Approve is offered. Ending a plan cannot be undone, so it is only
+/// offered when the page can say how the plan would end.
+export function canApprove(r: ChangeRequest): boolean {
+	return r.action !== 'end' || planEndText(r).ending !== null;
+}
+
 type Said = { key: MessageKey; tone: 'success' | 'info' | 'error' };
 
 const APPLIED: Record<ChangeAction, Said> = {
 	edit: { key: 'waiting.applied', tone: 'success' },
 	delete: { key: 'waiting.appliedDelete', tone: 'success' },
+	end: { key: 'waiting.appliedEnd', tone: 'success' },
 };
 const ANSWERS: Record<string, Said> = {
 	refused: { key: 'waiting.refused', tone: 'success' },

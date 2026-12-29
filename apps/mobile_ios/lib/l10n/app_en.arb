@@ -13310,6 +13310,69 @@
   "@waitingTrashNote": {
     "description": "Waiting for you: under a request to delete: where the item goes"
   },
+  "waitingKindPlan": "Training plan",
+  "@waitingKindPlan": {
+    "description": "Waiting for you: kind of item: a training plan"
+  },
+  "waitingAsksEnd": "{app} wants to end this plan.",
+  "@waitingAsksEnd": {
+    "description": "Waiting for you: a request to end a training plan for good; app is the connected app",
+    "placeholders": {
+      "app": {
+        "type": "String"
+      }
+    }
+  },
+  "waitingAsksEndRemoved": "An app you removed wants to end this plan.",
+  "@waitingAsksEndRemoved": {
+    "description": "Waiting for you: a request to end a training plan, from an app since removed"
+  },
+  "waitingPlanDates": "It runs from {start} to {end}.",
+  "@waitingPlanDates": {
+    "description": "Waiting for you: under a request to end a plan: the plan's first and last day, both already formatted dates",
+    "placeholders": {
+      "start": {
+        "type": "String"
+      },
+      "end": {
+        "type": "String"
+      }
+    }
+  },
+  "waitingPlanEndCompleted": "If you approve, it is filed as completed.",
+  "@waitingPlanEndCompleted": {
+    "description": "Waiting for you: under a request to end a plan: it would be filed with the completed plans"
+  },
+  "waitingPlanEndAbandoned": "If you approve, it ends as abandoned. That means you are not going to finish it.",
+  "@waitingPlanEndAbandoned": {
+    "description": "Waiting for you: under a request to end a plan: it would end as abandoned"
+  },
+  "waitingPlanEndNoUndo": "This cannot be undone. Your weeks, workouts and runs are kept, but the plan is over.",
+  "@waitingPlanEndNoUndo": {
+    "description": "Waiting for you: warning under a request to end a plan, and the body of its confirm dialog: nothing undoes it"
+  },
+  "waitingPlanEndConfirmTitle": "End {name}?",
+  "@waitingPlanEndConfirmTitle": {
+    "description": "Waiting for you: title of the confirm dialog before a plan is ended; name is the plan's name",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "waitingPlanEndConfirm": "End plan",
+  "@waitingPlanEndConfirm": {
+    "description": "Waiting for you: the confirm button that ends the plan"
+  },
+  "waitingAppliedEnd": "{name} has ended. This cannot be undone.",
+  "@waitingAppliedEnd": {
+    "description": "Waiting for you: result of Approve on a request to end a plan; name is the plan's name",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "waitingAnswerBy": "If you don't answer by {when}, nothing changes.",
   "@waitingAnswerBy": {
     "description": "Waiting for you: when a waiting request runs out; when is a date and time",
@@ -36970,7 +37033,7 @@
   "@connectedAppsLevelEdit": {
     "description": "Connected apps level: the app may add, edit and delete"
   },
-  "connectedAppsLevelEditHint": "Everything above. It can also edit and delete what you entered yourself, but only once Threkir switches it on. For most changes Threkir then asks you first. A few happen straight away, like retiring a shoe or renaming a saved route, which you can undo, and ending a plan, which you cannot.",
+  "connectedAppsLevelEditHint": "Everything above. It can also edit and delete what you entered yourself, but only once Threkir switches it on. For most changes Threkir then asks you first, and it always asks before a plan is ended, because that cannot be undone. A few happen straight away, like retiring a shoe or renaming a saved route, and you can undo those.",
   "@connectedAppsLevelEditHint": {
     "description": "Connected apps level choice: what Add, edit and delete allows"
   },
@@ -36983,7 +37046,7 @@
       }
     }
   },
-  "connectedAppsLevelEditConfirmBody": "{name} will be able to edit and delete the runs, workouts, meals and other things you entered yourself, but only once Threkir switches it on. For most changes Threkir then asks you first, and what the app deletes can be restored for 28 days. A few changes happen straight away. You can undo these: retiring a shoe or bike, tagging a run with a shoe or bike, renaming a saved route, linking a run to it. Ending a plan also happens straight away and cannot be undone: your plan's workouts and runs are kept, but the plan is over.",
+  "connectedAppsLevelEditConfirmBody": "{name} will be able to edit and delete the runs, workouts, meals and other things you entered yourself, but only once Threkir switches it on. For most changes Threkir then asks you first, and what the app deletes can be restored for 28 days. A few changes happen straight away. You can undo these: retiring a shoe or bike, tagging a run with a shoe or bike, renaming a saved route, linking a run to it. Ending a plan cannot be undone, so Threkir always asks you first: your plan ends only when you say yes.",
   "@connectedAppsLevelEditConfirmBody": {
     "description": "Confirm dialog body before raising an app to Add, edit and delete; {name} is the app",
     "placeholders": {
@@ -37697,7 +37760,7 @@
   "@connectedAppsChangeNutritionPlan": {
     "description": "Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeNutritionPlan"
   },
-  "connectedAppsChangePlanUpkeep": "Only once Threkir switches it on: mark a planned workout done or not done; pause, resume, rename or end a plan; and add or change a race and its goal time. It cannot delete a plan.",
+  "connectedAppsChangePlanUpkeep": "Only once Threkir switches it on: mark a planned workout done or not done; pause, resume or rename a plan; and add or change a race and its goal time. It cannot delete a plan, and it can end one only if you approve it.",
   "@connectedAppsChangePlanUpkeep": {
     "description": "Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changePlanUpkeep"
   },
@@ -37709,7 +37772,7 @@
   "@connectedAppsChangeAskInChat": {
     "description": "Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeAskInChat"
   },
-  "connectedAppsCannotEditOwn": "Edit or delete the runs, gym workouts, routines, finished follow-along sessions and meals you entered yourself, or change your shoes, bikes, saved routes, water, saved meals, recipes or settings. Only once Threkir switches it on, you can choose to allow this for one app at a time, when you connect it or later in Settings; no app gets it by itself. For most changes Threkir then asks you first, and what the app deletes can be restored for 28 days. A few changes happen straight away. You can undo these: retiring a shoe or bike, tagging a run with a shoe or bike, renaming a saved route, linking a run to it. Ending a plan also happens straight away and cannot be undone: your plan's workouts and runs are kept, but the plan is over.",
+  "connectedAppsCannotEditOwn": "Edit or delete the runs, gym workouts, routines, finished follow-along sessions and meals you entered yourself, or change your shoes, bikes, saved routes, water, saved meals, recipes or settings. Only once Threkir switches it on, you can choose to allow this for one app at a time, when you connect it or later in Settings; no app gets it by itself. For most changes Threkir then asks you first, and what the app deletes can be restored for 28 days. A few changes happen straight away. You can undo these: retiring a shoe or bike, tagging a run with a shoe or bike, renaming a saved route, linking a run to it. Ending a plan cannot be undone, so Threkir always asks you first: your plan ends only when you say yes.",
   "@connectedAppsCannotEditOwn": {
     "description": "Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.cannotEditOwn"
   },

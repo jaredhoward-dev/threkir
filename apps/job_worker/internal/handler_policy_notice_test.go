@@ -181,14 +181,14 @@ var actsAtOnceMark = map[string]string{
 	"pt-PT": "aposentar uns ténis ou uma bicicleta",
 }
 
-var fiveExceptions = map[string]string{
-	"en":    "five exceptions",
-	"de":    "fünf Ausnahmen",
-	"fr":    "cinq exceptions",
-	"es":    "cinco excepciones",
-	"ja":    "例外が5つ",
-	"pt-BR": "cinco exceções",
-	"pt-PT": "cinco exceções",
+var fourExceptions = map[string]string{
+	"en":    "four exceptions",
+	"de":    "vier Ausnahmen",
+	"fr":    "quatre exceptions",
+	"es":    "cuatro excepciones",
+	"ja":    "例外が4つ",
+	"pt-BR": "quatro exceções",
+	"pt-PT": "quatro exceções",
 }
 
 // The connector notice is one notice for the whole plan (issue #1684): what
@@ -207,8 +207,9 @@ func TestPolicyNotice_ConnectorCopyCoversTheWholeChange(t *testing.T) {
 		"and five settings: your distance, pace and weight units, the first day of your week and your default activity",
 		"Threkir asks you itself",
 		"before any of these is changed or deleted, and nothing changes unless you say yes",
-		"There are five exceptions, which happen straight away without Threkir asking: retiring a shoe or bike, tagging a run with a shoe or bike, renaming a saved route, linking a run to a saved route, and ending a plan",
-		"and ending a plan. You can undo the first four. Ending a plan cannot be undone.",
+		"Threkir also asks you itself before a plan is ended, because that cannot be undone.",
+		"There are four exceptions, which happen straight away without Threkir asking: retiring a shoe or bike, tagging a run with a shoe or bike, renaming a saved route, and linking a run to a saved route",
+		"and linking a run to a saved route. You can undo all four.",
 		"restored for 28 days",
 		"run titles and notes are a separate choice for each assistant",
 		"health-data consent",
@@ -243,7 +244,7 @@ func TestPolicyNotice_ConnectorCopyCoversTheWholeChange(t *testing.T) {
 		if mark := actsAtOnceMark[loc]; mark == "" || !strings.Contains(body[3], mark) {
 			t.Errorf("%s: the paragraph on editing and deleting no longer names the actions Threkir does not ask about", loc)
 		}
-		if count := fiveExceptions[loc]; count == "" || !strings.Contains(body[3], count) {
+		if count := fourExceptions[loc]; count == "" || !strings.Contains(body[3], count) {
 			t.Errorf("%s: the paragraph on editing and deleting no longer counts its exceptions", loc)
 		}
 		if strings.Contains(body[2]+body[3], "Before each edit or delete") {

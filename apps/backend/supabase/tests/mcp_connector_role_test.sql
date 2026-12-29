@@ -298,7 +298,7 @@ select is_empty(
                               'mcp_request_gym_routine_edit', 'mcp_request_gym_routine_delete',
                               'mcp_request_food_entry_edit', 'mcp_request_food_entry_delete',
                               'mcp_mark_planned_workout', 'mcp_pause_training_plan', 'mcp_resume_training_plan',
-                              'mcp_rename_training_plan', 'mcp_end_training_plan',
+                              'mcp_rename_training_plan', 'mcp_request_plan_end',
                               'mcp_list_saved_meals', 'mcp_get_saved_meal', 'mcp_log_saved_meal',
                               'mcp_list_saved_routes', 'mcp_rename_saved_route', 'mcp_link_run_to_route',
                               'mcp_list_settings', 'mcp_request_setting_change', 'mcp_list_run_notes',

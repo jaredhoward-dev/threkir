@@ -493,7 +493,6 @@ const PLANTS: Plant[] = [
         markWorkout: refuse,
         pause: refuse,
         resume: refuse,
-        end: refuse,
         rename: () =>
           Promise.resolve({
             plan_id: ID,

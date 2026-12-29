@@ -16,7 +16,7 @@
 --   7. The switch, an older consent page and a revoked connection refuse.
 --   8. Only mcp_connector and service_role may call the five functions.
 begin;
-select plan(77);
+select plan(66);
 -- What each consent page opens is mcp_consent_page_test.sql's subject.
 select tests.connector_on_newest_page();
 set local timezone = 'UTC';
@@ -271,37 +271,16 @@ select results_eq(
   $$ values (1, 13, 2), (2, 14, 1), (3, null, null), (4, null, null) $$,
   'and so do its cases for a plan whose weeks an earlier resume moved, or that has none');
 
--- ── End ──
-select throws_like($$ select pg_temp.connector('mcp_end_training_plan(' || pg_temp.w('1000b') || ', ''abandoned'')') $$,
-  'The runner has not allowed this app to make this kind of change.%', 'an app the runner has not let edit cannot end a plan');
-create or replace function private.mcp_app_level() returns text language sql stable security definer set search_path = '' as $$ select 'edit'::text $$;
-select throws_ok($$ select pg_temp.connector('mcp_end_training_plan(' || pg_temp.w('1000b') || ', null)') $$, 'MCPV1',
-  'end_as must be completed or abandoned.', 'how it ends has to be said');
-select throws_like($$ select pg_temp.connector('mcp_end_training_plan(' || pg_temp.w('1000b') || ', ''completed'')') $$,
-  'This plan runs until %', 'a plan still running cannot be filed as completed, as in the app');
+-- ── A plan that has ended ──
+-- Ending one is asked first (change_requests_plan_end_test.sql).
 update training_plans set start_date = start_date - 60, end_date = end_date - 60 where id in (pg_temp.id('1000a'), pg_temp.id('1000b'));
-select pg_temp.connector('mcp_pause_training_plan(' || pg_temp.w('1000b') || ')');
-select throws_like($$ select pg_temp.connector('mcp_end_training_plan(' || pg_temp.w('1000b') || ', ''completed'')') $$,
-  'This plan is paused, so it cannot be filed as completed%', 'nor one paused meanwhile on the phone');
-select is((select status from training_plans where id = pg_temp.id('1000b')), 'paused', 'which stays paused');
-update training_plans set status = 'active' where id = pg_temp.id('1000b');
-select is(pg_temp.connector('mcp_end_training_plan(' || pg_temp.w('1000b') || $$, 'completed')$$) -> 'status', '"completed"', 'a plan past its last day is completed');
-select pg_temp.app($$update training_plans set status = 'completed' where status = 'active' and id = $$ || pg_temp.w('1000a'));
-select is(pg_temp.b(), pg_temp.a(), 'as Finish plan does it');
-select ok(jsonb_array_length(pg_temp.b() -> 'badges') > 0, 'badge included');
-select is(pg_temp.connector('mcp_end_training_plan(' || pg_temp.w('1000b') || $$, 'completed')$$) -> 'changed', 'false', 'ending it again changes nothing');
-select throws_like($$ select pg_temp.connector('mcp_end_training_plan(' || pg_temp.w('1000b') || ', ''abandoned'')') $$,
-  'This plan has already ended (it is completed)%', 'a finished plan is not relabelled');
+update training_plans set status = 'completed' where id = pg_temp.id('1000b');
 select throws_like($$ select pg_temp.connector('mcp_pause_training_plan(' || pg_temp.w('1000b') || ')') $$,
-  'This plan has already ended%', 'nor paused');
+  'This plan has already ended (it is completed)%', 'a plan that has ended is not paused');
 select throws_like($$ select pg_temp.connector('mcp_mark_planned_workout(' || pg_temp.w('3010b') || ', true)') $$,
   'This plan has already ended%', 'nor ticked');
-
-update training_plans set status = 'active' where id in (pg_temp.id('1000a'), pg_temp.id('1000b'));
-select is(pg_temp.connector('mcp_end_training_plan(' || pg_temp.w('1000b') || $$, 'abandoned')$$) -> 'status', '"abandoned"', 'a plan is abandoned');
-select pg_temp.app($$update training_plans set status = 'abandoned' where id = $$ || pg_temp.w('1000a'));
-select is(pg_temp.b(), pg_temp.a(), 'as Abandon plan does it');
 select is((select count(*)::int from notifications where user_id = pg_temp.id('000c3')), 0, 'and through all of it the coach was told nothing, as in the app');
+select ok(to_regprocedure('public.mcp_end_training_plan(uuid, text)') is null, 'no function ends a plan at once any more');
 
 -- ── 6. Whose plan ──
 update training_plans set status = 'active' where id in (pg_temp.id('1000a'), pg_temp.id('1000b'));
@@ -310,9 +289,8 @@ select throws_ok($$ select pg_temp.connector('mcp_mark_planned_workout(' || pg_t
 select is((select array_agg(pg_temp.refused_code(q) order by q) from unnest(array[
     'mcp_pause_training_plan(' || pg_temp.w('1000a') || ')',
     'mcp_resume_training_plan(' || pg_temp.w('1000a') || ')',
-    'mcp_rename_training_plan(' || pg_temp.w('1000a') || $$, 'Winter 10k', 'x')$$,
-    'mcp_end_training_plan(' || pg_temp.w('1000a') || $$, 'abandoned')$$]) q),
-  array['MCPN1', 'MCPN1', 'MCPN1', 'MCPN1'], 'nor is their plan');
+    'mcp_rename_training_plan(' || pg_temp.w('1000a') || $$, 'Winter 10k', 'x')$$]) q),
+  array['MCPN1', 'MCPN1', 'MCPN1'], 'nor is their plan');
 select throws_ok($$ select pg_temp.connector('mcp_mark_planned_workout(' || pg_temp.w('3010b') || ', true)', 'coach') $$, 'MCPN1',
   'The runner has no planned workout of their own with that id.', 'a coach''s connected app does not reach an athlete''s workout');
 update training_plans set status = 'paused', is_template = true where id = pg_temp.id('1000b');
@@ -328,9 +306,8 @@ select is((select array_agg(distinct pg_temp.refused_code(q)) from unnest(array[
     'mcp_mark_planned_workout(' || pg_temp.w('3010b') || ', true)',
     'mcp_pause_training_plan(' || pg_temp.w('1000b') || ')',
     'mcp_resume_training_plan(' || pg_temp.w('1000b') || ')',
-    'mcp_rename_training_plan(' || pg_temp.w('1000b') || $$, 'Winter 10k', 'x')$$,
-    'mcp_end_training_plan(' || pg_temp.w('1000b') || $$, 'abandoned')$$]) q),
-  array['MCPF1'], 'switched off, all five are refused');
+    'mcp_rename_training_plan(' || pg_temp.w('1000b') || $$, 'Winter 10k', 'x')$$]) q),
+  array['MCPF1'], 'switched off, all four are refused');
 update private.feature_flags set enabled = true where name = 'mcp_plan_upkeep';
 create or replace function private.mcp_consent_page() returns integer language sql stable security definer set search_path = '' as 'select 2';
 select throws_like($$ select pg_temp.connector('mcp_pause_training_plan(' || pg_temp.w('1000b') || ')') $$,
@@ -341,7 +318,7 @@ select is(
   (select array_agg(distinct array[has_function_privilege('mcp_connector', p.oid, 'execute'), has_function_privilege('service_role', p.oid, 'execute'),
                                    has_function_privilege('anon', p.oid, 'execute'), has_function_privilege('authenticated', p.oid, 'execute')])
      from pg_proc p where p.pronamespace = 'public'::regnamespace
-      and p.proname in ('mcp_mark_planned_workout', 'mcp_pause_training_plan', 'mcp_resume_training_plan', 'mcp_rename_training_plan', 'mcp_end_training_plan')),
+      and p.proname in ('mcp_mark_planned_workout', 'mcp_pause_training_plan', 'mcp_resume_training_plan', 'mcp_rename_training_plan')),
   array[array[true, true, false, false]], 'only the connector''s role and service_role call them');
 
 select * from finish();

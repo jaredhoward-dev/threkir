@@ -642,7 +642,8 @@ test('the screen names the rest of the plan: scores, gear, routes, water, saved 
 	assert.match(en['oauthConsent.changeSavedMeals'], /only if you've given health-data consent: log one of your saved meals or recipes\.$/);
 	assert.match(en['oauthConsent.changeNutritionPlan'], /only if you've given health-data consent: create a nutrition plan\.$/);
 	assert.ok(!('oauthConsent.changeNutrition' in en), 'water, saved meals and the nutrition plan are a line each since page 5');
-	assert.match(en['oauthConsent.changePlanUpkeep'], /pause, resume, rename or end a plan/);
+	assert.match(en['oauthConsent.changePlanUpkeep'], /pause, resume or rename a plan/);
+	assert.match(en['oauthConsent.changePlanUpkeep'], /It cannot delete a plan, and it can end one only if you approve it\./);
 	assert.match(en['oauthConsent.changePlanUpkeep'], /cannot delete a plan/);
 	assert.match(en['oauthConsent.cannotEditOwn'], /or change your shoes, bikes, saved routes, water, saved meals, recipes or settings\./);
 	assert.doesNotMatch(en['oauthConsent.cannotEditOwn'], /nutrition plan/);
@@ -671,7 +672,7 @@ test('the lines the page shows are the ones its version stands for', () => {
 	const lines = [...TRAINING_READ.can, ...TRAINING_READ.change, ...TRAINING_READ.cannot, ...levels].map((k) => `${k}=${en[k]}`);
 	assert.deepEqual(
 		[CONSENT_PAGE_VERSION, createHash('sha256').update(lines.join('\n')).digest('hex').slice(0, 16)],
-		[5, 'c27024a14125dc65'],
+		[5, '3adff3a7eb3941f8'],
 		'What the page lists changed. If a web release has shown the old lines, raise CONSENT_PAGE_VERSION and private.mcp_newest_consent_page() together, and give anything newly listed that version in private.mcp_first_page_listing(). Then update the digest.',
 	);
 });

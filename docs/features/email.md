@@ -318,9 +318,9 @@ recorded `sent_on` (decisions § 3574).
 that run titles and notes are a separate choice for each assistant; the level
 that editing and deleting needs; that Threkir itself asks before a change or
 delete that is filed as a request (a run, gym workout, routine, session, meal,
-water total or setting), and that retiring a shoe or bike, tagging a run with
-one, renaming a saved route or linking a run to it, and ending a plan happen at
-once on the assistant's word that the runner agreed;
+water total or setting) and before a plan is ended, and that retiring a shoe or
+bike, tagging a run with one, renaming a saved route or linking a run to it
+happen at once on the assistant's word that the runner agreed, and can be undone;
 the 28 days in Recently deleted; that nothing starts sooner than 30 days after
 the email; that nothing changes for someone who connects no assistant; and
 where to disconnect. `TestPolicyNotice_ConnectorCopyCoversTheWholeChange` holds

@@ -141,6 +141,12 @@ export const TOOL_EFFECTS: Readonly<Record<string, ToolEffect>> = {
     adds_only_because: REPLACES_OWN_REQUEST,
     runner_may_answer_in_call: 'delete',
   },
+  request_plan_end: {
+    does: 'add',
+    repeatable: true,
+    adds_only_because: REPLACES_OWN_REQUEST,
+    runner_may_answer_in_call: 'change',
+  },
   request_gym_routine_edit: {
     does: 'add',
     repeatable: true,
@@ -178,7 +184,6 @@ export const TOOL_EFFECTS: Readonly<Record<string, ToolEffect>> = {
   // Drops the whole-plan draft already waiting in the app.
   draft_training_plan: { does: 'change', repeatable: true },
   correct_added_water: { does: 'change', repeatable: true },
-  end_training_plan: { does: 'change', repeatable: true },
   mark_planned_workout: { does: 'change', repeatable: true },
   pause_training_plan: { does: 'change', repeatable: true },
   rename_training_plan: { does: 'change', repeatable: true },

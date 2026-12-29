@@ -80,7 +80,7 @@ const ARGUMENTS: Readonly<Record<string, Record<string, unknown>>> = {
   pause_training_plan: { plan_id: ID },
   resume_training_plan: { plan_id: ID },
   rename_training_plan: { plan_id: ID, current_name: 'Autumn 10k', new_name: 'Winter 10k' },
-  end_training_plan: { plan_id: ID, end_as: 'abandoned' },
+  request_plan_end: { request_id: REQUEST, plan_id: ID, end_as: 'abandoned' },
   set_goals: { request_id: REQUEST, runner_agreed: true, weekly_goal_m: 30000, expected_weekly_goal_m: null },
   add_gear: { request_id: REQUEST, runner_agreed: true, kind: 'shoe', name: 'Road pair' },
   retire_gear: { runner_agreed: true, gear_id: ID },

@@ -28,13 +28,14 @@ class ChangeRequest {
   /// Null once the app has been removed.
   final String? appName;
 
-  /// `gym_workout`, `water_day`, `saved_meal`, `recipe`, or a kind added since.
+  /// `gym_workout`, `water_day`, `saved_meal`, `recipe`, `training_plan`, or a
+  /// kind added since.
   final String itemKind;
   final String? itemId;
   final String? itemName;
   final DateTime? itemDate;
 
-  /// `edit` or `delete`.
+  /// `edit`, `delete`, or `end` for a training plan ended for good.
   final String action;
 
   /// The fields an edit changes, or a summary of the item a delete removes.
@@ -58,6 +59,10 @@ class ChangeRequest {
   bool get isWaiting => status == 'waiting';
   bool get isApplied => status == 'applied';
   bool get isDelete => action == 'delete';
+
+  /// A training plan ended for good. Nothing undoes it, so an applied one is
+  /// never listed.
+  bool get isEnd => action == 'end';
 
   /// As the server will list it once approved. Its new deadline is not known.
   ChangeRequest asApplied() => ChangeRequest(

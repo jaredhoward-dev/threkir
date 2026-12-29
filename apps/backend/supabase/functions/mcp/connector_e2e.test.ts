@@ -101,7 +101,6 @@ const WRITE_TOOLS = [
   'draft_plan_change',
   'draft_race_change',
   'draft_training_plan',
-  'end_training_plan',
   'link_run_to_route',
   'log_body_weight',
   'log_food',
@@ -119,6 +118,7 @@ const WRITE_TOOLS = [
   'request_food_entry_edit',
   'request_gym_workout_delete',
   'request_gym_workout_edit',
+  'request_plan_end',
   'request_run_delete',
   'request_run_edit',
   'request_saved_meal_delete',
@@ -697,11 +697,22 @@ Deno.test({
         assertEquals([resumed.status, resumed.weeks_moved], ['active', 0], 'resumed the same day, no dates move');
         const rename = { plan_id, current_name: 'Connector e2e', new_name: 'Connector e2e renamed' };
         assertEquals(ok(await alexMcp.call('rename_training_plan', rename), 'rename_training_plan').previous_name, 'Connector e2e');
-        const end = { plan_id, end_as: 'completed' };
-        refused(await alexMcp.call('end_training_plan', end), 'end_training_plan by an app that may only add');
+        const end = { request_id: crypto.randomUUID(), plan_id, end_as: 'completed' };
+        refused(await alexMcp.call('request_plan_end', end), 'request_plan_end by an app that may only add');
         await setLevel(alex.token, clientId, 'edit');
-        ok(await alexMcp.call('end_training_plan', end), 'end_training_plan');
-        refused(await alexMcp.call('end_training_plan', { plan_id, end_as: 'abandoned' }), 'end_training_plan on an ended plan');
+        const asked = ok(await alexMcp.call('request_plan_end', end), 'request_plan_end');
+        assertEquals([asked.status, asked.action, asked.plan_id, asked.end_as, asked.repeated], ['waiting', 'end', plan_id, 'completed', false]);
+        const waiting = await app(`training_plans?select=status&id=eq.${plan_id}`);
+        assertEquals(waiting.status, 'active', 'asking ended nothing');
+        const yes = { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ p_id: asked.change_id, p_approve: true }) };
+        const byApp = await rest(alexMcp.token, '/rest/v1/rpc/answer_change_request', yes);
+        await byApp.body?.cancel();
+        assert(byApp.status === 401 || byApp.status === 403, `a connector token cannot approve (got ${byApp.status})`);
+        assertEquals(await (await rest(alex.token, '/rest/v1/rpc/answer_change_request', yes)).json(), 'applied', 'the runner approves');
+        refused(
+          await alexMcp.call('request_plan_end', { request_id: crypto.randomUUID(), plan_id, end_as: 'abandoned' }),
+          'request_plan_end on an ended plan',
+        );
         const plan = await app(`training_plans?select=name,status&id=eq.${plan_id}`);
         assertEquals(plan, { name: 'Connector e2e renamed', status: 'completed' }, 'the app reads the new name and the end');
       } finally {

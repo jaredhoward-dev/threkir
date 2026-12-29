@@ -10386,6 +10386,48 @@ class AppLocalizationsDe extends AppLocalizations {
       'Wenn du zustimmst, kommt es zu „Zuletzt gelöscht“. Dort kannst du es 28 Tage lang wiederherstellen.';
 
   @override
+  String get waitingKindPlan => 'Trainingsplan';
+
+  @override
+  String waitingAsksEnd(String app) {
+    return '$app möchte diesen Plan beenden.';
+  }
+
+  @override
+  String get waitingAsksEndRemoved =>
+      'Eine App, die du entfernt hast, möchte diesen Plan beenden.';
+
+  @override
+  String waitingPlanDates(String start, String end) {
+    return 'Er läuft vom $start bis zum $end.';
+  }
+
+  @override
+  String get waitingPlanEndCompleted =>
+      'Wenn du zustimmst, wird er als abgeschlossen abgelegt.';
+
+  @override
+  String get waitingPlanEndAbandoned =>
+      'Wenn du zustimmst, endet er als abgebrochen. Das heißt: Du wirst ihn nicht mehr abschließen.';
+
+  @override
+  String get waitingPlanEndNoUndo =>
+      'Das lässt sich nicht rückgängig machen. Deine Wochen, Trainingseinheiten und Läufe bleiben erhalten, aber der Plan ist vorbei.';
+
+  @override
+  String waitingPlanEndConfirmTitle(String name) {
+    return '„$name“ beenden?';
+  }
+
+  @override
+  String get waitingPlanEndConfirm => 'Plan beenden';
+
+  @override
+  String waitingAppliedEnd(String name) {
+    return '$name ist beendet. Das lässt sich nicht rückgängig machen.';
+  }
+
+  @override
   String waitingAnswerBy(String when) {
     return 'Wenn du bis $when nicht antwortest, ändert sich nichts.';
   }
@@ -28919,7 +28961,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get connectedAppsLevelEditHint =>
-      'Alles oben Genannte. Außerdem kann sie bearbeiten und löschen, was du selbst eingetragen hast, aber erst, wenn Threkir es freischaltet. Bei den meisten Änderungen fragt Threkir dich dann vorher. Ein paar passieren sofort, etwa einen Schuh ausmustern oder eine gespeicherte Route umbenennen, was du rückgängig machen kannst, und einen Plan beenden, was du nicht rückgängig machen kannst.';
+      'Alles oben Genannte. Außerdem kann sie bearbeiten und löschen, was du selbst eingetragen hast, aber erst, wenn Threkir es freischaltet. Bei den meisten Änderungen fragt Threkir dich dann vorher, und immer, bevor ein Plan beendet wird, denn das lässt sich nicht rückgängig machen. Ein paar passieren sofort, etwa einen Schuh ausmustern oder eine gespeicherte Route umbenennen, und die kannst du rückgängig machen.';
 
   @override
   String connectedAppsLevelEditConfirmTitle(String name) {
@@ -28928,7 +28970,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String connectedAppsLevelEditConfirmBody(String name) {
-    return '$name kann dann Läufe, Trainings, Mahlzeiten und anderes bearbeiten und löschen, was du selbst eingetragen hast, aber erst, wenn Threkir es freischaltet. Bei den meisten Änderungen fragt Threkir dich dann vorher, und was die App löscht, lässt sich 28 Tage lang wiederherstellen. Ein paar Änderungen passieren sofort. Diese kannst du rückgängig machen: einen Schuh oder ein Rad ausmustern, einem Lauf einen Schuh oder ein Rad zuordnen, eine gespeicherte Route umbenennen, einen Lauf mit ihr verknüpfen. Auch einen Plan zu beenden passiert sofort und lässt sich nicht rückgängig machen: Die Einheiten und Läufe deines Plans bleiben erhalten, aber der Plan ist beendet.';
+    return '$name kann dann Läufe, Trainings, Mahlzeiten und anderes bearbeiten und löschen, was du selbst eingetragen hast, aber erst, wenn Threkir es freischaltet. Bei den meisten Änderungen fragt Threkir dich dann vorher, und was die App löscht, lässt sich 28 Tage lang wiederherstellen. Ein paar Änderungen passieren sofort. Diese kannst du rückgängig machen: einen Schuh oder ein Rad ausmustern, einem Lauf einen Schuh oder ein Rad zuordnen, eine gespeicherte Route umbenennen, einen Lauf mit ihr verknüpfen. Einen Plan zu beenden lässt sich nicht rückgängig machen, deshalb fragt Threkir dich immer vorher: Dein Plan endet nur, wenn du Ja sagst.';
   }
 
   @override
@@ -29472,7 +29514,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get connectedAppsChangePlanUpkeep =>
-      'Erst wenn Threkir es freischaltet: ein geplantes Workout als erledigt oder nicht erledigt markieren; einen Plan pausieren, fortsetzen, umbenennen oder beenden; und ein Rennen mit seiner Zielzeit hinzufügen oder ändern. Einen Plan löschen kann sie nicht.';
+      'Erst wenn Threkir es freischaltet: ein geplantes Workout als erledigt oder nicht erledigt markieren; einen Plan pausieren, fortsetzen oder umbenennen; und ein Rennen mit seiner Zielzeit hinzufügen oder ändern. Einen Plan löschen kann sie nicht, und beenden nur, wenn du es genehmigst.';
 
   @override
   String get connectedAppsChangeGear =>
@@ -29484,7 +29526,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get connectedAppsCannotEditOwn =>
-      'Läufe, Krafttrainings, Routinen, abgeschlossene Mitmach-Einheiten und Mahlzeiten bearbeiten oder löschen, die du selbst eingetragen hast, oder deine Schuhe, Räder, gespeicherten Routen, Wassermengen, gespeicherten Mahlzeiten, Rezepte oder deine Einstellungen ändern. Erst wenn Threkir es freischaltet, kannst du das für jede App einzeln erlauben, beim Verbinden oder später in den Einstellungen; keine App bekommt es von selbst. Bei den meisten Änderungen fragt Threkir dich dann vorher, und was die App löscht, lässt sich 28 Tage lang wiederherstellen. Ein paar Änderungen passieren sofort. Diese kannst du rückgängig machen: einen Schuh oder ein Rad ausmustern, einem Lauf einen Schuh oder ein Rad zuordnen, eine gespeicherte Route umbenennen, einen Lauf mit ihr verknüpfen. Auch einen Plan zu beenden passiert sofort und lässt sich nicht rückgängig machen: Die Einheiten und Läufe deines Plans bleiben erhalten, aber der Plan ist beendet.';
+      'Läufe, Krafttrainings, Routinen, abgeschlossene Mitmach-Einheiten und Mahlzeiten bearbeiten oder löschen, die du selbst eingetragen hast, oder deine Schuhe, Räder, gespeicherten Routen, Wassermengen, gespeicherten Mahlzeiten, Rezepte oder deine Einstellungen ändern. Erst wenn Threkir es freischaltet, kannst du das für jede App einzeln erlauben, beim Verbinden oder später in den Einstellungen; keine App bekommt es von selbst. Bei den meisten Änderungen fragt Threkir dich dann vorher, und was die App löscht, lässt sich 28 Tage lang wiederherstellen. Ein paar Änderungen passieren sofort. Diese kannst du rückgängig machen: einen Schuh oder ein Rad ausmustern, einem Lauf einen Schuh oder ein Rad zuordnen, eine gespeicherte Route umbenennen, einen Lauf mit ihr verknüpfen. Einen Plan zu beenden lässt sich nicht rückgängig machen, deshalb fragt Threkir dich immer vorher: Dein Plan endet nur, wenn du Ja sagst.';
 
   @override
   String get runDetailAlreadyInAccountTitle => 'Schon in deinem Konto';

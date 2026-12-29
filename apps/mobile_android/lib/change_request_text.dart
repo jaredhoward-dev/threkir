@@ -42,6 +42,7 @@ String changeRequestKind(AppLocalizations l10n, ChangeRequest r) =>
       'setting' => l10n.waitingKindSetting,
       'gym_routine' => l10n.recentlyDeletedKindRoutine,
       'food' => l10n.recentlyDeletedKindFood,
+      'training_plan' => l10n.waitingKindPlan,
       _ => l10n.waitingKindOther,
     };
 
@@ -70,13 +71,36 @@ DateTime? changeRequestDate(ChangeRequest r) =>
     changeRequestDay(r);
 
 /// The calendar day a request about water is for.
-DateTime? changeRequestDay(ChangeRequest r) {
-  final day = r.before['day'];
-  return day is String && RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(day)
-      // zone-verbatim: as an instant it would show as the day before out west.
-      ? DateTime.tryParse(day)
-      : null;
+DateTime? changeRequestDay(ChangeRequest r) => _day(r.before['day']);
+
+DateTime? _day(Object? day) =>
+    day is String && RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(day)
+        // zone-verbatim: as an instant it would show as the day before out west.
+        ? DateTime.tryParse(day)
+        : null;
+
+/// What a request to end a training plan says: the plan's two days and how it
+/// would end, `completed` or `abandoned`. [ending] is null when the row does
+/// not say, and then there is nothing to approve.
+typedef PlanEndText = ({DateTime? start, DateTime? end, String? ending});
+
+PlanEndText planEndText(ChangeRequest r) {
+  final status = r.after?['status'];
+  return (
+    start: _day(r.before['start_date']),
+    end: _day(r.before['end_date']),
+    ending: r.isEnd &&
+            r.itemKind == 'training_plan' &&
+            (status == 'completed' || status == 'abandoned')
+        ? status as String
+        : null,
+  );
 }
+
+/// Whether Approve is offered. Ending a plan cannot be undone, so it is only
+/// offered when the screen can say how the plan would end.
+bool canApproveChangeRequest(ChangeRequest r) =>
+    !r.isEnd || planEndText(r).ending != null;
 
 const _fieldOrder = [
   'title',

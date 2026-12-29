@@ -89,7 +89,7 @@
 		only with your health-data consent, your readiness and training load scores (not the heart rate they
 		may be worked out from) and your saved meals, recipes and nutrition plan. Those scores
 		and totals leave out the activities it cannot read. Only once we switch each on, it can also mark a
-		planned workout done or not done, pause, resume, rename or end a plan, add or change a race and its
+		planned workout done or not done, pause, resume or rename a plan, add or change a race and its
 		goal time, add shoes and bikes, and, only with your health-data consent, add water, log a saved
 		meal or recipe and create a nutrition plan.
 	</p>
@@ -103,16 +103,15 @@
 		consent screen did not list stays off until you connect that assistant again or allow it under
 		Connected apps. Threkir asks you before an edit or delete to your runs, gym workouts, gym
 		routines, finished follow-along sessions, meals, water, saved meals, recipes and the five
-		settings, and you approve it in the chat or in Threkir. Only once we switch it on, Threkir may
+		settings, and before ending a plan, which cannot be undone, and you approve it in the chat or in Threkir. Only once we switch it on, Threkir may
 		show its own question in the chat. What is there now is taken from our own records; what it would
 		become is what the assistant asked for, as we stored it, and the question marks it as coming from
 		the app. Only your own answer counts, and a question you do not answer changes nothing: the
 		request waits in Threkir for 24 hours. Threkir does not ask you itself about anything else an
 		assistant changes. That is everything the two paragraphs above list, such as changes to your
 		planned workouts, goals and session plans, and, for an assistant you allow to edit and delete,
-		five more: retiring a shoe or bike, setting which shoe or bike you used for a run, renaming a
-		saved route, linking a run to a saved route, and ending a plan. You can undo the first four. Ending a plan
-		cannot be undone. All of those take effect at once:
+		four more: retiring a shoe or bike, setting which shoe or bike you used for a run, renaming a
+		saved route, and linking a run to a saved route. You can undo all four. All of those take effect at once:
 		the assistant must ask you first, and at most we rely on the assistant telling us that you agreed,
 		so connect only an assistant you trust. What an assistant
 		deletes is kept for 28 days in Recently deleted, where you can restore it or delete it for good
