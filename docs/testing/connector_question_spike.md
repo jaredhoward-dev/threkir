@@ -162,7 +162,7 @@ In every row the reply is then the request tool's ordinary one: the reply the fi
 **Not built.**
 
 - The answering call spends a second slot of the rate ceiling. That is left as it is: the audit records the asking call as `asked` and the answering call as its own row (decisions § 3565), and each is a request the limiter saw.
-- The wording is written and not signed off. The consent screen says it from page 5 (`oauthConsent.changeAskInChat`, decisions § 3571; the page is built and the owner has not yet agreed to it): Threkir may show its question inside the chat, only the runner's own tap counts, and the change can be approved in the chat or in Threkir. The Privacy Policy, the health-data notice and the `connect-claude` guide say a change is approved in the chat or in Threkir, with the question in the chat "only once we switch it on" (decisions § 3572). All of it needs its sign-off before either switch is on.
+- The wording is written and not signed off. The consent screen says it from page 5 (`oauthConsent.changeAskInChat`, decisions § 3571; the page is built and the owner has not yet agreed to it): Threkir may show its question inside the chat, only the runner's own answer counts, and the change can be approved in the chat or in Threkir. The Privacy Policy, the health-data notice and the `connect-claude` guide say a change is approved in the chat or in Threkir, with the question in the chat "only once we switch it on" (decisions § 3572). All of it needs its sign-off before either switch is on.
 - The quoted-text limit (120) and the 240-second window are from Claude's documentation, not from the run. Set them from the table's steps 3 and 6.
 - Every request kind but a food log entry (the list under "Which requests ask").
 
