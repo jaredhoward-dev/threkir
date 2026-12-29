@@ -3,7 +3,7 @@
 	import { normaliseSiteUrl } from '#lib/share/share_meta.ts';
 	import { NOT_PROVIDED, OPERATOR, OPERATOR_FACTS_COMPLETE } from '#lib/legal/operator.ts';
 
-	const lastUpdated = '2026-12-27';
+	const lastUpdated = '2026-12-28';
 
 	let { data } = $props();
 </script>

@@ -242,6 +242,8 @@ test('the run notes choice says it waits for its switch and that notes can hold 
 	const policy = privacy.find((b) => b.testid === 'ai-connector-run-notes')?.text ?? '';
 	assert.match(policy, /a separate choice for each app, off until you turn it on/);
 	assert.match(policy, /notes can hold health details/);
+	const told = notice.find((b) => b.testid === 'ai-connector-more')?.text ?? '';
+	assert.match(told, /only for an assistant you turn that on for, a separate choice that is off until you do, because notes can hold health details/);
 	assert.match(new Map(translatableStrings(guide)).get('s1.b0.i5') ?? '', /separate choice for each app, off until you turn it on[^.]*notes can hold health details/);
 	for (const locale of SUPPORTED_LOCALES) {
 		const catalogue = Object.values(await import(`./i18n/locales/${locale}.ts`))[0] as Record<string, string>;
