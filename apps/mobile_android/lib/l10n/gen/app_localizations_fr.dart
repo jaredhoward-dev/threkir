@@ -29002,7 +29002,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get connectedAppsLevelEditHint =>
-      'Tout ce qui précède. Elle peut aussi modifier et supprimer ce que vous avez saisi vous-même, mais uniquement quand Threkir l\'active. Threkir vous demande alors votre accord avant chaque modification.';
+      'Tout ce qui précède. Elle peut aussi modifier et supprimer ce que vous avez saisi vous-même, mais uniquement quand Threkir l\'active. Pour la plupart des modifications, Threkir vous demande alors d\'abord votre accord. Quelques petites modifications que vous pouvez annuler, comme retirer une paire de chaussures ou renommer un itinéraire enregistré, se font tout de suite.';
 
   @override
   String connectedAppsLevelEditConfirmTitle(String name) {
@@ -29011,7 +29011,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String connectedAppsLevelEditConfirmBody(String name) {
-    return '$name pourra modifier et supprimer les courses, séances, repas et autres éléments que vous avez saisis vous-même, mais uniquement quand Threkir l\'active. Threkir vous demande alors votre accord avant chaque modification, et ce que l\'application supprime peut être restauré pendant 28 jours.';
+    return '$name pourra modifier et supprimer les courses, séances, repas et autres éléments que vous avez saisis vous-même, mais uniquement quand Threkir l\'active. Pour la plupart des modifications, Threkir vous demande alors d\'abord votre accord, et ce que l\'application supprime peut être restauré pendant 28 jours. Quelques petites modifications que vous pouvez annuler se font tout de suite : retirer une paire de chaussures ou un vélo, indiquer la paire de chaussures ou le vélo utilisé pour une course, renommer un itinéraire enregistré, y associer une course et mettre fin à un plan.';
   }
 
   @override
@@ -29564,11 +29564,11 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get connectedAppsChangeAskInChat =>
-      'Uniquement quand Threkir l\'active : quand une app demande à modifier quelque chose, Threkir peut vous poser sa question directement dans la conversation. Seul votre propre toucher compte comme un oui. Vous pouvez l\'approuver dans la conversation ou dans Threkir.';
+      'Uniquement quand Threkir l\'active : quand une app demande à modifier quelque chose, Threkir peut vous poser sa question directement dans la conversation. Seule votre propre réponse compte comme un oui. Vous pouvez l\'approuver dans la conversation ou dans Threkir.';
 
   @override
   String get connectedAppsCannotEditOwn =>
-      'Modifier ou supprimer les courses, séances de musculation, routines, séances guidées terminées et repas que vous avez saisis vous-même, ni modifier vos chaussures, vélos, itinéraires enregistrés, eau notée, repas enregistrés, recettes, plan nutritionnel ou réglages. Uniquement quand Threkir l\'active, vous pouvez choisir de l\'autoriser une app à la fois, au moment de la connecter ou plus tard dans les Réglages ; aucune app ne l\'obtient d\'elle-même. Threkir vous demande alors votre accord avant chaque modification, et ce que l\'app supprime peut être restauré pendant 28 jours.';
+      'Modifier ou supprimer les courses, séances de musculation, routines, séances guidées terminées et repas que vous avez saisis vous-même, ni modifier vos chaussures, vélos, itinéraires enregistrés, eau notée, repas enregistrés, recettes, plan nutritionnel ou réglages. Uniquement quand Threkir l\'active, vous pouvez choisir de l\'autoriser une app à la fois, au moment de la connecter ou plus tard dans les Réglages ; aucune app ne l\'obtient d\'elle-même. Pour la plupart des modifications, Threkir vous demande alors d\'abord votre accord, et ce que l\'app supprime peut être restauré pendant 28 jours. Quelques petites modifications que vous pouvez annuler se font tout de suite : retirer une paire de chaussures ou un vélo, indiquer la paire de chaussures ou le vélo utilisé pour une course, renommer un itinéraire enregistré, y associer une course et mettre fin à un plan.';
 
   @override
   String get runDetailAlreadyInAccountTitle => 'Déjà dans votre compte';

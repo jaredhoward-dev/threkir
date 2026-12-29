@@ -245,6 +245,24 @@ test('the choice of editing and deleting says it does nothing yet, in every lang
 	}
 });
 
+test('the edit level says Threkir asks first for most changes and that a few small ones happen straight away', async () => {
+	const { en } = await import('./i18n/locales/en.ts');
+	const said = [
+		en['oauthConsent.cannotEditOwn'],
+		en[LEVEL_COPY.edit.hint],
+		en['connectedApps.levelEditConfirmBody'],
+		new Map(translatableStrings(guide)).get('s3.b1.i1') ?? '',
+	];
+	for (const line of said) {
+		assert.match(line, /For most (of these )?changes,? Threkir (then )?asks you first/);
+		assert.match(line, /that you can undo[^.]*happen straight away/);
+		assert.doesNotMatch(line, /before each/);
+	}
+	for (const line of [said[0], said[2], said[3]]) {
+		assert.match(line, /retiring a shoe or bike, tagging a run with a shoe or bike, renaming a saved route, linking a run to it, and ending a plan\.$/);
+	}
+});
+
 test('the run notes choice says it waits for its switch and that notes can hold health details', async () => {
 	const { en } = await import('./i18n/locales/en.ts');
 	assert.match(en[RUN_NOTES_COPY.hint], /^Off unless you turn it on here/);

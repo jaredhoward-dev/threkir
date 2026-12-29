@@ -28919,7 +28919,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get connectedAppsLevelEditHint =>
-      'Alles oben Genannte. Außerdem kann sie bearbeiten und löschen, was du selbst eingetragen hast, aber erst, wenn Threkir es freischaltet. Threkir fragt dich dann vor jeder Änderung.';
+      'Alles oben Genannte. Außerdem kann sie bearbeiten und löschen, was du selbst eingetragen hast, aber erst, wenn Threkir es freischaltet. Bei den meisten Änderungen fragt Threkir dich dann vorher. Ein paar kleine, die du rückgängig machen kannst, etwa einen Schuh ausmustern oder eine gespeicherte Route umbenennen, passieren sofort.';
 
   @override
   String connectedAppsLevelEditConfirmTitle(String name) {
@@ -28928,7 +28928,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String connectedAppsLevelEditConfirmBody(String name) {
-    return '$name kann dann Läufe, Trainings, Mahlzeiten und anderes bearbeiten und löschen, was du selbst eingetragen hast, aber erst, wenn Threkir es freischaltet. Threkir fragt dich dann vor jeder Änderung, und was die App löscht, lässt sich 28 Tage lang wiederherstellen.';
+    return '$name kann dann Läufe, Trainings, Mahlzeiten und anderes bearbeiten und löschen, was du selbst eingetragen hast, aber erst, wenn Threkir es freischaltet. Bei den meisten Änderungen fragt Threkir dich dann vorher, und was die App löscht, lässt sich 28 Tage lang wiederherstellen. Ein paar kleine Änderungen, die du rückgängig machen kannst, passieren sofort: einen Schuh oder ein Rad ausmustern, einem Lauf einen Schuh oder ein Rad zuordnen, eine gespeicherte Route umbenennen, einen Lauf mit ihr verknüpfen und einen Plan beenden.';
   }
 
   @override
@@ -29480,11 +29480,11 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get connectedAppsChangeAskInChat =>
-      'Erst wenn Threkir es freischaltet: Wenn eine App etwas ändern möchte, kann Threkir dir seine Frage direkt im Chat zeigen. Nur dein eigenes Tippen zählt als Ja. Du kannst es im Chat oder in Threkir genehmigen.';
+      'Erst wenn Threkir es freischaltet: Wenn eine App etwas ändern möchte, kann Threkir dir seine Frage direkt im Chat zeigen. Nur deine eigene Antwort zählt als Ja. Du kannst es im Chat oder in Threkir genehmigen.';
 
   @override
   String get connectedAppsCannotEditOwn =>
-      'Läufe, Krafttrainings, Routinen, abgeschlossene Mitmach-Einheiten und Mahlzeiten bearbeiten oder löschen, die du selbst eingetragen hast, oder deine Schuhe, Räder, gespeicherten Routen, Wassermengen, gespeicherten Mahlzeiten, Rezepte, deinen Ernährungsplan oder deine Einstellungen ändern. Erst wenn Threkir es freischaltet, kannst du das für jede App einzeln erlauben, beim Verbinden oder später in den Einstellungen; keine App bekommt es von selbst. Threkir fragt dich dann vor jeder Änderung, und was die App löscht, lässt sich 28 Tage lang wiederherstellen.';
+      'Läufe, Krafttrainings, Routinen, abgeschlossene Mitmach-Einheiten und Mahlzeiten bearbeiten oder löschen, die du selbst eingetragen hast, oder deine Schuhe, Räder, gespeicherten Routen, Wassermengen, gespeicherten Mahlzeiten, Rezepte, deinen Ernährungsplan oder deine Einstellungen ändern. Erst wenn Threkir es freischaltet, kannst du das für jede App einzeln erlauben, beim Verbinden oder später in den Einstellungen; keine App bekommt es von selbst. Bei den meisten Änderungen fragt Threkir dich dann vorher, und was die App löscht, lässt sich 28 Tage lang wiederherstellen. Ein paar kleine Änderungen, die du rückgängig machen kannst, passieren sofort: einen Schuh oder ein Rad ausmustern, einem Lauf einen Schuh oder ein Rad zuordnen, eine gespeicherte Route umbenennen, einen Lauf mit ihr verknüpfen und einen Plan beenden.';
 
   @override
   String get runDetailAlreadyInAccountTitle => 'Schon in deinem Konto';
