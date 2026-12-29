@@ -285,5 +285,29 @@ test('every settings page reads first and assigns only in the function it return
 		assert.ok(put !== -1, `${name}: load returns the function that assigns`);
 		assert.doesNotMatch(load.slice(put), /\bawait\b/, `${name}: nothing is awaited once assigning has begun`);
 		assert.doesNotMatch(load.slice(0, put), /^\t\t[A-Za-z]\w* = /m, `${name}: no control is set while reads are still out`);
+		assert.doesNotMatch(
+			load.slice(0, put),
+			/\b(?:hydrate|set|apply|reset|note)[A-Z]\w*\(/,
+			`${name}: no store a control reads is written while reads are still out`,
+		);
+	}
+});
+
+test('the Gym and Nutrition switches are set with the other controls, from a read that wrote nothing', () => {
+	const display = read('src/routes/settings/display/+page.svelte');
+	assert.match(display, /const putModalities = await readModalityVisibility\(userId, settings\);\n\t\treturn \(\) => \{\n\t\t\tputModalities\(\);/);
+	assert.doesNotMatch(display, /hydrateModalityVisibility/);
+	const store = read('src/lib/stores/modality_visibility.svelte.ts');
+	const fn = (name: string) => {
+		const start = store.indexOf(`function ${name}(`);
+		assert.notEqual(start, -1, name);
+		return store.slice(start, store.indexOf('\n}\n', start));
+	};
+	for (const name of ['readModalityVisibility', 'readPresence']) {
+		const body = fn(name);
+		const put = body.indexOf('\n\treturn () => {');
+		assert.ok(put !== -1, `${name}: returns the function that writes`);
+		assert.doesNotMatch(body.slice(0, put), /state\b[^;\n]*[^=!<>]=[^=]|resetModalityVisibility\(|putExplicit\(/, `${name}: the store is not written while the read is out`);
+		assert.doesNotMatch(body.slice(put), /\bawait\b/, `${name}: nothing is awaited once writing has begun`);
 	}
 });

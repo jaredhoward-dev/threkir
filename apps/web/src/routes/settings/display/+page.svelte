@@ -30,8 +30,8 @@
 	import type { MessageKey } from '#lib/i18n/messages.ts';
 	import PrefsPage from '#lib/components/settings/PrefsPage.svelte';
 	import {
-		hydrateModalityVisibility,
 		modalityVisible,
+		readModalityVisibility,
 		setModalityChoice,
 	} from '#lib/stores/modality_visibility.svelte.ts';
 	import type { Modality } from '#lib/settings/modality_visibility.ts';
@@ -101,9 +101,12 @@
 	const prefs = createPrefsPage(async ({ userId, settings, preferredUnit: unit }) => {
 		// Awaited so the Gym / Nutrition switches open on what the sidebar shows,
 		// not on Off for a runner whose presence read had not landed yet. It never
-		// throws: a failed read resolves as data present.
-		await hydrateModalityVisibility(userId, settings);
+		// throws: a failed read resolves as data present. The store the switches
+		// read is written below with every other control, so a read the page
+		// drops never reaches them.
+		const putModalities = await readModalityVisibility(userId, settings);
 		return () => {
+			putModalities();
 			preferredUnit = unit;
 			setUnit(unit);
 			// Unset weight_unit follows the distance unit (lbs for imperial) rather
