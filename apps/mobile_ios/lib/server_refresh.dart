@@ -48,8 +48,8 @@ class ServerRefresh {
 
   AppLifecycleListener? _lifecycle;
   DateTime? _answeredAt;
-  Future<void>? _running;
-  Future<void>? _next;
+  _Round? _running;
+  Future<_Round?>? _next;
   bool _owed = false;
 
   void start() {
@@ -71,21 +71,36 @@ class ServerRefresh {
   /// those reads (the launch, which reads the settings itself). A limited
   /// refresh stands apart: it neither holds off nor stands in for a whole one,
   /// so a resume or a pull during it, or just after, still reads everything.
-  Future<void> refresh({bool force = false, Set<String>? only}) {
+  Future<void> refresh({bool force = false, Set<String>? only}) =>
+      _round(force: force, only: only).then((round) => round?.done);
+
+  /// A whole refresh a runner asked for, resolving as soon as the read called
+  /// [name] is in: whether the server answered it and the phone took the
+  /// answer. So a screen that must say whether one thing was loaded makes no
+  /// read of its own beside this one. False when nothing was read (signed out,
+  /// or a run is recording and the refresh is owed). Null when no read has
+  /// that name.
+  Future<bool?> refreshAnswering(String name) async {
+    if (!reads.containsKey(name)) return null;
+    final round = await _round(force: true);
+    return await round?.answers[name] ?? false;
+  }
+
+  Future<_Round?> _round({required bool force, Set<String>? only}) {
     if (only != null) {
       if (!signedIn()) return Future.value();
       if (busy?.value == true) {
         _owed = true;
         return Future.value();
       }
-      return _readAll(only, whole: false, forced: force);
+      return Future.value(_readAll(only, whole: false, forced: force));
     }
     final running = _running;
     if (running != null) {
-      if (!force) return running;
-      return _next ??= running.then((_) {
+      if (!force) return Future.value(running);
+      return _next ??= running.done.then((_) {
         _next = null;
-        return refresh(force: true);
+        return _round(force: true);
       });
     }
     if (!signedIn()) return Future.value();
@@ -99,11 +114,12 @@ class ServerRefresh {
       if (!since.isNegative && since < minInterval) return Future.value();
     }
     _owed = false;
-    late final Future<void> run;
-    run = _readAll(null, whole: true, forced: force).whenComplete(() {
-      if (identical(_running, run)) _running = null;
-    });
-    return _running = run;
+    final round = _readAll(null, whole: true, forced: force);
+    _running = round;
+    unawaited(round.done.whenComplete(() {
+      if (identical(_running, round)) _running = null;
+    }));
+    return Future.value(round);
   }
 
   /// For a read to ask before it applies what it read: a run started while it
@@ -114,27 +130,31 @@ class ServerRefresh {
     return false;
   }
 
-  Future<void> _readAll(
+  _Round _readAll(
     Set<String>? only, {
     required bool whole,
     required bool forced,
-  }) async {
+  }) {
     final startedAt = _now();
     var reached = false;
-    await Future.wait([
+    final answers = {
       for (final MapEntry(key: name, value: read) in reads.entries)
-        if (only == null || only.contains(name))
-          _readOne(name, read).then((answered) {
-            if (!answered || reached || !mayApply) return;
-            reached = true;
-            if (whole) _answeredAt = startedAt;
-            try {
-              onServerReached(forced: forced);
-            } catch (e) {
-              debugPrint('server refresh: telling the plan readers failed: $e');
-            }
-          }),
+        if (only == null || only.contains(name)) name: _readOne(name, read),
+    };
+    final done = Future.wait([
+      for (final answer in answers.values)
+        answer.then((answered) {
+          if (!answered || reached || !mayApply) return;
+          reached = true;
+          if (whole) _answeredAt = startedAt;
+          try {
+            onServerReached(forced: forced);
+          } catch (e) {
+            debugPrint('server refresh: telling the plan readers failed: $e');
+          }
+        }),
     ]);
+    return (answers: answers, done: done);
   }
 
   Future<bool> _readOne(String name, Future<bool> Function() read) async {
@@ -147,6 +167,8 @@ class ServerRefresh {
   }
 }
 
+typedef _Round = ({Map<String, Future<bool>> answers, Future<void> done});
+
 ServerRefresh? _active;
 
 void registerActiveServerRefresh(ServerRefresh? refresh) => _active = refresh;
@@ -156,6 +178,12 @@ void registerActiveServerRefresh(ServerRefresh? refresh) => _active = refresh;
 /// plan's readers (the widget, the shortcuts and both watches) follow.
 Future<void> refreshAfterServerChange() =>
     _active?.refresh(force: true) ?? Future.value();
+
+/// The same refresh, for a change whose own read is one of the refresh's:
+/// whether the read called [name] was answered, so the caller reads nothing
+/// itself. Null when nothing registered reads by that name.
+Future<bool?> refreshAnsweringAfterServerChange(String name) =>
+    _active?.refreshAnswering(name) ?? Future.value();
 
 /// A pull to refresh: the page's [own] read, and everything else the app keeps
 /// from the server beside it. Resolves with the page's own read.

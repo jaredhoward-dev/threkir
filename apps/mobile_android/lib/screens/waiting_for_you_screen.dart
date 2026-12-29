@@ -148,6 +148,19 @@ class _WaitingForYouScreenState extends State<WaitingForYouScreen>
         _loadError = error;
       });
 
+  /// The phone's copy of the item, then everything else the app keeps from
+  /// the server. A setting is one of that refresh's own reads, so its answer
+  /// there is the one waited for and the settings are read once.
+  Future<bool> _show(ChangeRequest r) async {
+    if (r.itemKind == 'setting') {
+      final answered = await refreshAnsweringAfterServerChange('settings');
+      if (answered != null) return answered;
+    }
+    final shown = await widget.items.show(r);
+    unawaited(refreshAfterServerChange());
+    return shown;
+  }
+
   Future<void> _press(ChangeRequest r, _Press press) async {
     if (_busy != null) return;
     final l10n = AppLocalizations.of(context);
@@ -218,8 +231,7 @@ class _WaitingForYouScreenState extends State<WaitingForYouScreen>
     // read again then too.
     var shown = true;
     if (done || (failed != null && maybeSent)) {
-      shown = await widget.items.show(r);
-      unawaited(refreshAfterServerChange());
+      shown = await _show(r);
     }
     changeRequestsAnswered.value++;
     if (!mounted || !here()) return;
