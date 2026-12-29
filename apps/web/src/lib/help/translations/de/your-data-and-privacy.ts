@@ -71,7 +71,7 @@ export const translation: GuideTranslation = {
 			blocks: [
 				{
 					type: 'p',
-					text: 'Erst wenn Threkir es freischaltet: Ein Ernährungseintrag, ein Gym-Workout, eine Gym-Routine oder ein Session-Plan, den du löschst, kommt unter **Zuletzt gelöscht** und bleibt dort 28 Tage. Danach wird er endgültig gelöscht. Solange es nicht freigeschaltet ist, ist alles, was du löschst, sofort endgültig weg.',
+					text: 'Erst wenn Threkir es freischaltet: Ein Ernährungseintrag, ein Gym-Workout, eine Gym-Routine, ein Session-Plan, eine gespeicherte Mahlzeit oder ein Rezept, das du löschst, kommt unter **Zuletzt gelöscht** und bleibt dort 28 Tage. Danach wird es endgültig gelöscht. Solange es nicht freigeschaltet ist, ist alles, was du löschst, sofort endgültig weg.',
 				},
 				{
 					type: 'steps',
@@ -138,7 +138,7 @@ export const translation: GuideTranslation = {
 		's2.b1.i2': 'ae5734791b24714c',
 		's2.b1.i3': 'b4f249757f7867a1',
 		's3.heading': '5aeffd23fd4ffca9',
-		's3.b0': 'ac7c69d18fac45ac',
+		's3.b0': '593d7ef6d6436807',
 		's3.b1.i0': '2ad6ac4e40c012a8',
 		's3.b1.i1': 'ee2da43722923b58',
 		's3.b1.i2': '2090bc38fc3836e6',

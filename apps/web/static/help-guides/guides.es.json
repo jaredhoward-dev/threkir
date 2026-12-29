@@ -599,7 +599,7 @@
         "blocks": [
           {
             "type": "p",
-            "text": "Solo cuando Threkir lo active: una entrada de comida, un entrenamiento de gimnasio, una rutina de gimnasio o un plan de sesión que elimines pasa a **Eliminados recientemente** y se queda ahí 28 días. Después se elimina definitivamente. Mientras no esté activado, todo lo que elimines se borra definitivamente al momento."
+            "text": "Solo cuando Threkir lo active: una entrada de comida, un entrenamiento de gimnasio, una rutina de gimnasio, un plan de sesión, una comida guardada o una receta que elimines pasa a **Eliminados recientemente** y se queda ahí 28 días. Después se elimina definitivamente. Mientras no esté activado, todo lo que elimines se borra definitivamente al momento."
           },
           {
             "type": "steps",
