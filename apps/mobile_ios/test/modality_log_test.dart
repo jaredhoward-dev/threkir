@@ -9,6 +9,7 @@ import 'package:path_provider_platform_interface/path_provider_platform_interfac
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../lib/deleted_items.dart' show recentlyDeletedSwitch;
 import '../lib/food_composer.dart' show mealSlotForTime;
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/local_food_store.dart';
@@ -17,12 +18,23 @@ import '../lib/local_recipe_store.dart';
 import '../lib/modality_log.dart';
 import '../lib/preferences.dart';
 import '../lib/widgets/nutrition_log_sheet.dart';
+import '../lib/widgets/top_banner.dart' show kTopBannerMaxDuration;
 import 'pump_until.dart';
 import 'store_write_watch.dart';
 
 class _Api extends ApiClient {
-  _Api({this.consented = true});
+  _Api({this.consented = true, this.trash});
   final bool consented;
+
+  /// What the `recently_deleted` switch answers; null is no answer.
+  final bool? trash;
+  int switchAsked = 0;
+
+  @override
+  Future<bool?> recentlyDeletedOn() async {
+    switchAsked++;
+    return trash;
+  }
 
   @override
   String? get userId => 'u1';
@@ -85,7 +97,9 @@ void main() {
   setUp(() {
     documents = Directory.systemTemp.createTempSync('modality_log_docs_');
     PathProviderPlatform.instance = _FakePathProvider(documents);
+    recentlyDeletedSwitch.debugSet(null, null);
   });
+  tearDown(() => recentlyDeletedSwitch.debugSet(null, null));
   tearDown(() => documents.deleteSync(recursive: true));
 
   /// A saved meal and a saved recipe already on the server.
@@ -300,6 +314,60 @@ void main() {
       await pumpUntilStoreWritesSettle(tester);
       expect(api.deleted, [id]);
       expect(store.rowsAtSync, isEmpty);
+    });
+  }
+
+  testWidgets('the form asks the trash switch itself, offers both outcomes '
+      'and says the meal can be restored once the delete is sent',
+      (tester) async {
+    await seedSaved(tester);
+    final api = _Api(trash: true);
+    await open(tester, api: api);
+    expect(api.switchAsked, 1);
+    await tester
+        .tap(find.byTooltip(l10n.platePhotoRemoveItem('Usual breakfast')));
+    await tester.pumpAndSettle();
+    final dialog = find.byType(AlertDialog);
+    expect(find.text(l10n.recentlyDeletedChoice), findsOneWidget);
+    expect(
+        find.descendant(
+            of: dialog, matching: find.text(l10n.recentlyDeletedForGood)),
+        findsOneWidget);
+    await tester.tap(find.descendant(
+        of: dialog, matching: find.text(l10n.nutritionDeleteTemplate)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(CloseButton));
+    await tester.pumpAndSettle();
+    await pumpUntil(
+        tester,
+        () => tester
+            .any(find.text(l10n.recentlyDeletedMoved('Usual breakfast'))),
+        describe: 'the restore to be said');
+    expect(api.deleted, ['meal-1']);
+    await pumpUntilStoreWritesSettle(tester);
+    await tester.pump(kTopBannerMaxDuration);
+    await tester.pumpAndSettle();
+  });
+
+  for (final (name, trash) in [('is off', false), ('does not answer', null)]) {
+    testWidgets('a trash switch that $name offers no restore', (tester) async {
+      await seedSaved(tester);
+      final api = _Api(trash: trash);
+      await open(tester, api: api);
+      expect(api.switchAsked, 1);
+      await tester
+          .tap(find.byTooltip(l10n.platePhotoRemoveItem('Usual breakfast')));
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.recentlyDeletedChoice), findsNothing);
+      expect(find.text(l10n.recentlyDeletedForGood), findsNothing);
+      expect(find.text(l10n.nutritionDeleteTemplateMessage('Usual breakfast')),
+          findsOneWidget);
+      await tester.tap(find.descendant(
+          of: find.byType(AlertDialog), matching: find.text(l10n.commonCancel)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(CloseButton));
+      await tester.pumpAndSettle();
+      await pumpUntilStoreWritesSettle(tester);
     });
   }
 

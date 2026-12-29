@@ -292,6 +292,37 @@ void main() {
       }
     });
 
+    test('the live options list a meal the moment another open store '
+        'restores it', () async {
+      final live = LiveSavedFoods(options, [templates, recipes]);
+      addTearDown(live.dispose);
+      expect(live.value, isEmpty);
+      var told = 0;
+      live.addListener(() => told++);
+
+      final elsewhere = LocalMealTemplateStore();
+      await elsewhere.init(overrideDirectory: templates.dir);
+      addTearDown(elsewhere.dispose);
+      await elsewhere.installRestored(
+        StoredMealTemplate(
+          row: {
+            'id': 't1',
+            'name': 'Race breakfast',
+            'item_count': 1,
+            'last_modified_at': '2026-12-01T08:00:00Z',
+          },
+          items: [StoredMealTemplateItem(itemName: 'Oats', calories: 300)],
+          syncState: SyncState.synced,
+          lastModifiedAt: DateTime.utc(2026, 12, 1, 8),
+        ),
+        mark: elsewhere.accountMark(),
+      );
+
+      expect(told, greaterThan(0));
+      expect(live.value.single.name, 'Race breakfast');
+      expect(live.value.single.id, 'saved_meal:t1');
+    });
+
     test('only a saved food the trash will keep offers a restore, and the '
         'delete carries what the runner was told', () async {
       addTearDown(() => recentlyDeletedSwitch.debugSet(null, null));

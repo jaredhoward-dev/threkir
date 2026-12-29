@@ -5,6 +5,7 @@ import 'package:core_models/core_models.dart'
     show FoodEntry, serialiseStoreWrite;
 import 'package:flutter/material.dart';
 
+import 'deleted_items.dart' show recentlyDeletedSwitch;
 import 'food_memory.dart';
 import 'health_consent_gate.dart';
 import 'l10n/gen/app_localizations.dart';
@@ -73,33 +74,56 @@ Future<void> logFoodFrom(
     final templatesLoad = _load(templates);
     final recipesLoad = _load(recipes);
     try {
-      final [hasTemplates, hasRecipes] = await Future.wait([
+      // The switch is asked while the saved foods load, so the delete offers
+      // a restore only on an answer this form asked for itself.
+      final [hasTemplates, hasRecipes, _] = await Future.wait([
         for (final load in [templatesLoad, recipesLoad])
           load.timeout(_savedFoodsWait, onTimeout: () => false),
+        recentlyDeletedSwitch
+            .ask(api)
+            .then((_) => true)
+            .timeout(_savedFoodsWait, onTimeout: () => false),
       ]);
       if (!context.mounted || !mark.stands) return;
-      final added = await showNutritionLogSheet(
-        context: context,
-        store: store,
-        recentFor: (slot) =>
-            recentFoods(store.rows.map(FoodEntry.fromRow), slot: slot),
-        saved: [
+      final l10n = AppLocalizations.of(context);
+      final deleted = <DeletedSavedFood>[];
+      final options = LiveSavedFoods(
+        () => [
           for (final option in savedFoodOptions(
             foods: store,
             templates: templates,
             recipes: recipes,
             mark: mark,
-            l10n: AppLocalizations.of(context),
+            l10n: l10n,
             api: api,
+            deleted: deleted,
           ))
             if (option.isRecipe ? hasRecipes : hasTemplates) option,
         ],
+        [templates, recipes],
       );
+      final bool? added;
+      try {
+        added = await showNutritionLogSheet(
+          context: context,
+          store: store,
+          recentFor: (slot) =>
+              recentFoods(store.rows.map(FoodEntry.fromRow), slot: slot),
+          savedSource: options,
+        );
+      } finally {
+        options.dispose();
+      }
+      final account = api?.userId;
       sync = Future.wait([
         if (added == true) _drain(api, store.syncWithServer),
         if (hasTemplates) _finishDeletes(api, templates),
         if (hasRecipes) _finishDeletes(api, recipes),
-      ]);
+      ]).then((_) {
+        if (context.mounted && mark.stands && api?.userId == account) {
+          saySavedFoodsDeleted(context, deleted);
+        }
+      });
     } finally {
       // A load or a sync still running notifies its store when it ends.
       final synced = sync ?? Future<void>.value();

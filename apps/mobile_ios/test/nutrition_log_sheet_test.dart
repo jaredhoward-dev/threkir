@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:core_models/core_models.dart' show FoodEntry;
 import 'package:flutter/gestures.dart' show kDoubleTapTimeout;
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart' show SystemChannels;
@@ -548,6 +549,7 @@ void main() {
       String? diaryDate,
       List<FoodEntry> Function(String)? recentFor,
       List<SavedFoodOption> Function(LocalFoodStore)? saved,
+      ValueListenable<List<SavedFoodOption>>? savedSource,
       LocalFoodStore? use,
       ThemeData? theme,
     }) async {
@@ -573,6 +575,7 @@ void main() {
               diaryDate: diaryDate,
               recentFor: recentFor ?? (_) => const [porridge, flatWhite],
               saved: saved?.call(store) ?? const [],
+              savedSource: savedSource,
             )),
             child: const Text('open'),
           ),
@@ -941,6 +944,46 @@ void main() {
         DeletePromise.none,
       ]);
       expect(find.text('Usual'), findsNothing);
+    });
+
+    storeWidgetTest('a form that follows its stores shows a restored meal at '
+        'once, one deleted here included', (tester) async {
+      final source = ValueNotifier<List<SavedFoodOption>>(const []);
+      addTearDown(source.dispose);
+      SavedFoodOption meal(String id, String name) => SavedFoodOption(
+            id: id,
+            name: name,
+            detail: '2 foods',
+            isRecipe: false,
+            onLog: (_, __) async => true,
+            onDelete: (_) async => source.value = [
+              for (final o in source.value)
+                if (o.id != id) o,
+            ],
+          );
+      source.value = [meal('a', 'Usual'), meal('b', 'Other')];
+      await open(tester, savedSource: source);
+      expect(find.text('Usual'), findsOneWidget);
+
+      await tester.ensureVisible(find.byTooltip('Remove Usual'));
+      await tester.tap(find.byTooltip('Remove Usual'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text(l10n.nutritionDeleteTemplate)));
+      await tester.pumpAndSettle();
+      expect(find.text('Usual'), findsNothing);
+      expect(find.text('Other'), findsOneWidget);
+
+      // Restored from Recently deleted: the store is told, and builds the
+      // options again under the same id.
+      source.value = [meal('a', 'Usual'), ...source.value];
+      await tester.pump();
+      expect(find.text('Usual'), findsOneWidget);
+
+      source.value = [...source.value, meal('c', 'Race breakfast')];
+      await tester.pump();
+      expect(find.text('Race breakfast'), findsOneWidget);
     });
 
     storeWidgetTest('a deleted saved food is said, and focus goes to the next row, '
