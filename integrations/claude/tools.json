@@ -792,7 +792,7 @@
 			"summary": "Asks the runner to approve deleting one of their own gym routines, with its exercises.",
 			"annotations": {
 				"readOnlyHint": false,
-				"destructiveHint": false,
+				"destructiveHint": true,
 				"idempotentHint": true,
 				"openWorldHint": false
 			},
@@ -807,7 +807,7 @@
 			"summary": "Asks the runner to approve a change to one of their own gym routines.",
 			"annotations": {
 				"readOnlyHint": false,
-				"destructiveHint": false,
+				"destructiveHint": true,
 				"idempotentHint": true,
 				"openWorldHint": false
 			},
@@ -822,7 +822,7 @@
 			"summary": "Asks the runner to approve deleting one gym workout, with its sets, from their log.",
 			"annotations": {
 				"readOnlyHint": false,
-				"destructiveHint": false,
+				"destructiveHint": true,
 				"idempotentHint": true,
 				"openWorldHint": false
 			},
@@ -837,7 +837,7 @@
 			"summary": "Asks the runner to approve a correction to one gym workout in their log.",
 			"annotations": {
 				"readOnlyHint": false,
-				"destructiveHint": false,
+				"destructiveHint": true,
 				"idempotentHint": true,
 				"openWorldHint": false
 			},
@@ -852,7 +852,7 @@
 			"summary": "Asks the runner to approve deleting one of their runs, with its track, photos, kudos and comments.",
 			"annotations": {
 				"readOnlyHint": false,
-				"destructiveHint": false,
+				"destructiveHint": true,
 				"idempotentHint": true,
 				"openWorldHint": false
 			},
@@ -867,7 +867,7 @@
 			"summary": "Asks the runner to approve a change to one of their runs.",
 			"annotations": {
 				"readOnlyHint": false,
-				"destructiveHint": false,
+				"destructiveHint": true,
 				"idempotentHint": true,
 				"openWorldHint": false
 			},
@@ -882,7 +882,7 @@
 			"summary": "Asks the runner to approve deleting one of their saved meals or recipes, with its foods.",
 			"annotations": {
 				"readOnlyHint": false,
-				"destructiveHint": false,
+				"destructiveHint": true,
 				"idempotentHint": true,
 				"openWorldHint": false
 			},
@@ -898,7 +898,7 @@
 			"summary": "Asks the runner to approve a change to one of their saved meals or recipes.",
 			"annotations": {
 				"readOnlyHint": false,
-				"destructiveHint": false,
+				"destructiveHint": true,
 				"idempotentHint": true,
 				"openWorldHint": false
 			},
@@ -914,7 +914,7 @@
 			"summary": "Asks the runner to approve deleting one finished follow-along session from their history.",
 			"annotations": {
 				"readOnlyHint": false,
-				"destructiveHint": false,
+				"destructiveHint": true,
 				"idempotentHint": true,
 				"openWorldHint": false
 			},
@@ -929,7 +929,7 @@
 			"summary": "Asks the runner to approve a correction to one finished follow-along session in their history.",
 			"annotations": {
 				"readOnlyHint": false,
-				"destructiveHint": false,
+				"destructiveHint": true,
 				"idempotentHint": true,
 				"openWorldHint": false
 			},
@@ -944,7 +944,7 @@
 			"summary": "Asks the runner to approve a new value for one display setting, one setting a call.",
 			"annotations": {
 				"readOnlyHint": false,
-				"destructiveHint": false,
+				"destructiveHint": true,
 				"idempotentHint": true,
 				"openWorldHint": false
 			},
@@ -960,7 +960,7 @@
 			"summary": "Asks the runner to approve a new water total for one whole day, their own taps included.",
 			"annotations": {
 				"readOnlyHint": false,
-				"destructiveHint": false,
+				"destructiveHint": true,
 				"idempotentHint": true,
 				"openWorldHint": false
 			},
