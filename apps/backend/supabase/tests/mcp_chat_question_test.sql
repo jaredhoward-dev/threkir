@@ -24,8 +24,14 @@
 --      heart rate are held back while the new notes are shown; a delete
 --      carries no values; a setting the app can no longer read has no
 --      question and takes no answer in the chat.
+--  13. Shown whole and identified, or not asked: a gym routine, a saved meal,
+--      a recipe, a day's water and a follow-along session are asked about
+--      when every changed value can be shown; replaced sets, exercises or
+--      foods are not; nor is the delete of an item whose name is held back
+--      and that has no date; nor a run from a hidden source; nor a delete
+--      once Recently deleted is off, where a late yes is told `delete_off`.
 begin;
-select plan(59);
+select plan(87);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 select ('8c000000-0000-4000-8000-0000000000' || k)::uuid, 'authenticated', 'authenticated', k || '@chatquestion.local', '', now(), now()
@@ -375,6 +381,142 @@ select is(pg_temp.app(pg_temp.question((select v from t where k = 'setting'))), 
 select is(pg_temp.app(pg_temp.answer((select v from t where k = 'setting'), true)), '{"result": "not_found"}'::jsonb,
   'and no answer about the setting is taken in the chat');
 select is(pg_temp.status((select v from t where k = 'setting')), 'waiting', 'the setting request still waits for the runner''s own screen');
+
+-- ── 13. Shown whole and identified, or not asked ──
+delete from change_requests where user_id = pg_temp.id('00a1');
+insert into private.feature_flags (name, enabled)
+select f, true from unnest(array['mcp_settings', 'mcp_water_write', 'mcp_saved_meals']) f
+  on conflict (name) do update set enabled = true, testers = false;
+insert into gym_routines (id, author_id, club_id, is_public_template, title, notes, exercise_count) values
+  (pg_temp.id('0401'), pg_temp.id('00a1'), null, false, 'Leg day', 'After the knee operation', 2),
+  (pg_temp.id('0406'), pg_temp.id('00a1'), null, false, 'Heart rate circuit', null, 1),
+  (pg_temp.id('0407'), pg_temp.id('00a1'), null, false, 'To delete', null, 1);
+insert into gym_routine_exercises (id, routine_id, exercise_name, position, superset_group, superset_order) values
+  (pg_temp.id('0e01'), pg_temp.id('0401'), 'Back squat', 0, 1, 0),
+  (pg_temp.id('0e02'), pg_temp.id('0401'), 'Row', 1, 1, 1),
+  (pg_temp.id('0e03'), pg_temp.id('0406'), 'Plank', 0, null, null),
+  (pg_temp.id('0e04'), pg_temp.id('0407'), 'Plank', 0, null, null);
+insert into gym_routine_sets (routine_exercise_id, set_index, target_reps_min, target_reps_max, target_weight_kg, tempo) values
+  (pg_temp.id('0e01'), 0, 5, 5, 80, '3110'),
+  (pg_temp.id('0e01'), 1, 5, 5, 85, null),
+  (pg_temp.id('0e02'), 0, 8, 8, 40, null);
+insert into gym_routine_sets (routine_exercise_id, set_index, target_duration_s) values
+  (pg_temp.id('0e03'), 0, 60), (pg_temp.id('0e04'), 0, 60);
+insert into meal_templates (id, user_id, name, meal_slot, item_count) values
+  (pg_temp.id('0101'), pg_temp.id('00a1'), 'Oats', 'breakfast', 2), (pg_temp.id('0103'), pg_temp.id('00a1'), 'Heart rate fuel', null, 1);
+insert into meal_template_items (id, template_id, position, item_name, meal_slot, calories, protein_g, carbs_g, fat_g, external_id) values
+  (pg_temp.id('1101'), pg_temp.id('0101'), 0, 'Rolled oats', null, 303.5, 10.6, 54, 5.3, 'off:5000000000001'),
+  (pg_temp.id('1102'), pg_temp.id('0101'), 1, 'Max heart rate gel', 'snack', 100, null, 25, null, 'off:5000000000009'),
+  (pg_temp.id('1104'), pg_temp.id('0103'), 0, 'Gel', null, 100, null, 25, null, null);
+insert into recipes (id, user_id, name, servings, meal_slot, ingredient_count) values (pg_temp.id('0201'), pg_temp.id('00a1'), 'Stew', 2, 'dinner', 1);
+insert into recipe_ingredients (id, recipe_id, position, item_name, quantity, calories, protein_g, carbs_g, fat_g, external_id) values
+  (pg_temp.id('1201'), pg_temp.id('0201'), 0, 'Stew', 1.5, 42.8, 49, 12.6, 7.9, 'off:5000000000003');
+insert into gym_workouts (id, user_id, title, started_at, duration_s, last_modified_at, metadata) values
+  (pg_temp.id('0b02'), pg_temp.id('00a1'), 'pilates', date_trunc('day', now()) - interval '9 days' + interval '7 hours', 900, now() - interval '1 hour',
+   '{"session_plan_id": "8c000000-0000-4000-8000-000000000301", "session_adherence": "partial",
+     "session_step_results": [{"item_id": "8c000000-0000-4000-8000-00000000030a", "movement_name": "Side plank", "kind": "hold", "target_duration_s": 30, "status": "completed"}]}');
+insert into gym_sets (workout_id, set_index, exercise_name, set_type, duration_s) values (pg_temp.id('0b02'), 0, 'Side plank', 'working', 30);
+insert into runs (id, user_id, started_at, distance_m, duration_s, source, metadata) values
+  (pg_temp.id('0a03'), pg_temp.id('00a1'), now() - interval '12 days', 5000, 1800, 'app', '{}');
+create function pg_temp.shown(p_key text) returns jsonb language sql as $$
+  select jsonb_build_array(q -> 'item_kind', q -> 'action', q -> 'item_name', q -> 'item_name_held_back', q -> 'before', q -> 'after')
+    from (select pg_temp.app(pg_temp.question((select v from t where k = p_key))) q) x;
+$$;
+
+insert into t select 'routine', pg_temp.app(format('mcp_request_gym_routine_edit(%L)', jsonb_build_object(
+  'request_id', 'pgtap-chat-routine-1', 'routine_id', pg_temp.id('0401'), 'title', 'Legs')));
+select is(pg_temp.shown('routine'), '["gym_routine", "edit", "Leg day", false, {"title": "Leg day"}, {"title": "Legs"}]'::jsonb,
+  'a gym routine: a new title is asked about by the routine''s name, with the title now and after');
+insert into t select 'routine-sets', pg_temp.app(format('mcp_request_gym_routine_edit(%L)', jsonb_build_object(
+  'request_id', 'pgtap-chat-routine-2', 'routine_id', pg_temp.id('0401')) || $${"unit": "lb", "exercises": [
+  {"name": "Back squat", "sets": [{"reps": 5, "load": 200}, {"reps": 3, "reps_max": 5, "load": 210, "rest_s": 180}]},
+  {"name": "Row", "notes": "Slow", "sets": [{"reps": 8, "load": 90}]}]}$$::jsonb));
+select is(pg_temp.app(pg_temp.question((select v from t where k = 'routine-sets'))), null::jsonb,
+  'a gym routine whose exercises would be replaced: they could only be counted, so there is no question');
+select is(pg_temp.app(pg_temp.answer((select v from t where k = 'routine-sets'), true)), '{"result": "not_found"}'::jsonb,
+  'and no answer to the replaced exercises is taken in the chat');
+select is(pg_temp.status((select v from t where k = 'routine-sets')), 'waiting', 'the routine request waits for the runner''s own screen');
+insert into t select 'routine-del', pg_temp.app(format('mcp_request_gym_routine_delete(%L, %L)', pg_temp.id('0406'), 'pgtap-chat-routine-3'));
+select is(pg_temp.app(pg_temp.question((select v from t where k = 'routine-del'))), null::jsonb,
+  'a gym routine whose name is held back has no date to go by, so its delete is not asked about');
+select is(pg_temp.app(pg_temp.answer((select v from t where k = 'routine-del'), true)), '{"result": "not_found"}'::jsonb,
+  'and no answer to the unnamed routine''s delete is taken in the chat');
+select is((select count(*)::integer from gym_routines where id = pg_temp.id('0406')), 1, 'the unnamed routine is still there');
+
+insert into t select 'meal', pg_temp.app(format('mcp_request_saved_meal_edit(%L)', jsonb_build_object(
+  'request_id', 'pgtap-chat-meal-1', 'saved_meal_id', pg_temp.id('0101'), 'name', 'Big oats')));
+select is(pg_temp.shown('meal'), '["saved_meal", "edit", "Oats", false, {"name": "Oats"}, {"name": "Big oats"}]'::jsonb,
+  'a saved meal: a new name is asked about, with the name now and after');
+update private.feature_flags set enabled = false where name = 'mcp_saved_meals';
+select is(pg_temp.app(pg_temp.question((select v from t where k = 'meal'))), null::jsonb,
+  'saved meals switched off for connected apps: the app cannot read the meal, so there is no question');
+update private.feature_flags set enabled = true where name = 'mcp_saved_meals';
+insert into t select 'meal-foods', pg_temp.app(format('mcp_request_saved_meal_edit(%L)', jsonb_build_object(
+  'request_id', 'pgtap-chat-meal-2', 'saved_meal_id', pg_temp.id('0101'), 'foods', jsonb_build_array(
+    jsonb_build_object('food_id', pg_temp.id('1102')),
+    jsonb_build_object('food_id', pg_temp.id('1101'), 'calories', 400),
+    '{"item_name": "Whey", "calories": 120, "protein_g": 24}'::jsonb))));
+select is(pg_temp.app(pg_temp.question((select v from t where k = 'meal-foods'))), null::jsonb,
+  'a saved meal whose foods would be replaced: they could only be counted, so there is no question');
+select is(pg_temp.app(pg_temp.answer((select v from t where k = 'meal-foods'), true)), '{"result": "not_found"}'::jsonb,
+  'and no answer to the replaced foods is taken in the chat');
+insert into t select 'recipe', pg_temp.app(format('mcp_request_saved_meal_edit(%L)', jsonb_build_object(
+  'request_id', 'pgtap-chat-recipe-1', 'saved_meal_id', pg_temp.id('0201'), 'servings', 4)));
+select is(pg_temp.shown('recipe') - 4,
+  '["recipe", "edit", "Stew", false, {"servings": 4, "per_serving": {"calories": 16, "protein_g": 18.4, "carbs_g": 4.7, "fat_g": 3}}]'::jsonb,
+  'a recipe: a new yield is asked about with one serving''s four amounts in full');
+
+delete from change_requests where user_id = pg_temp.id('00a1');
+insert into t select 'meal-del', pg_temp.app(format('mcp_request_saved_meal_delete(%L, %L)', pg_temp.id('0103'), 'pgtap-chat-meal-3'));
+select is(pg_temp.app(pg_temp.question((select v from t where k = 'meal-del'))), null::jsonb,
+  'a saved meal whose name is held back has no date to go by, so its delete is not asked about');
+insert into t select 'water', pg_temp.app(format('mcp_request_water_total(%L)', jsonb_build_object(
+  'request_id', 'pgtap-chat-water-1', 'date', (now() at time zone 'UTC')::date - 1, 'amount', 750, 'unit', 'ml')));
+insert into t select 'water-q', pg_temp.app(pg_temp.question((select v from t where k = 'water')));
+select is(
+  (select jsonb_build_array(v -> 'item_kind', v -> 'action', v -> 'after' -> 'day', (v -> 'after' ->> 'water_ml')::numeric = 750) from t where k = 'water-q'),
+  jsonb_build_array('water_day', 'edit', (now() at time zone 'UTC')::date - 1, true),
+  'a day''s water: the question shows the day and the total asked for');
+update user_profiles set health_data_consent_at = null where id = pg_temp.id('00a1');
+select is(pg_temp.app(pg_temp.question((select v from t where k = 'water'))), null::jsonb,
+  'without health-data consent no question about water is shown');
+select is(pg_temp.app(pg_temp.answer((select v from t where k = 'water'), true)), '{"result": "not_found"}'::jsonb,
+  'and no answer about water is taken in the chat');
+update user_profiles set health_data_consent_at = now() where id = pg_temp.id('00a1');
+
+insert into t select 'session', pg_temp.app(format('mcp_request_gym_workout_edit(%L)', jsonb_build_object(
+  'request_id', 'pgtap-chat-session-1', 'workout_id', pg_temp.id('0b02'), 'title', 'Morning pilates')));
+select is(pg_temp.shown('session'), '["gym_workout", "edit", "pilates", false, {"title": "pilates"}, {"title": "Morning pilates"}]'::jsonb,
+  'a follow-along session: a new title is asked about, with the title now and after');
+
+insert into t select 'hidden', pg_temp.app(format('mcp_request_run_edit(%L)', jsonb_build_object(
+  'request_id', 'pgtap-chat-run-3', 'run_id', pg_temp.id('0a03'), 'activity_type', 'walk')));
+select isnt(pg_temp.app(pg_temp.question((select v from t where k = 'hidden'))), null::jsonb, 'a run the app recorded in Threkir is asked about');
+update runs set source = 'strava' where id = pg_temp.id('0a03');
+select is(pg_temp.app(pg_temp.question((select v from t where k = 'hidden'))), null::jsonb,
+  'a run from a source connected apps never see has no question');
+select is(pg_temp.app(pg_temp.answer((select v from t where k = 'hidden'), true)), '{"result": "not_found"}'::jsonb,
+  'and no answer about the hidden run is taken in the chat');
+
+delete from change_requests where user_id = pg_temp.id('00a1');
+insert into t select 'gym-sets', pg_temp.app(format('mcp_request_gym_workout_edit(%L)', jsonb_build_object(
+  'request_id', 'pgtap-chat-gym-3', 'workout_id', pg_temp.id('0b01')) || '{"unit": "kg", "exercises": [{"name": "Row", "sets": [{"reps": 5}]}]}'::jsonb));
+select is(pg_temp.app(pg_temp.question((select v from t where k = 'gym-sets'))), null::jsonb,
+  'a workout whose sets would be replaced: they could only be counted, so there is no question');
+select is(pg_temp.app(pg_temp.answer((select v from t where k = 'gym-sets'), true)), '{"result": "not_found"}'::jsonb,
+  'and no answer to the replaced sets is taken in the chat');
+select is(pg_temp.status((select v from t where k = 'gym-sets')), 'waiting', 'the workout request waits for the runner''s own screen');
+
+insert into t select 'named-del', pg_temp.app(format('mcp_request_gym_routine_delete(%L, %L)', pg_temp.id('0407'), 'pgtap-chat-routine-4'));
+select is(pg_temp.shown('named-del'), '["gym_routine", "delete", "To delete", false, {}, {}]'::jsonb,
+  'a gym routine''s delete is asked about by its name');
+update private.feature_flags set enabled = false where name = 'recently_deleted';
+select is(pg_temp.app(pg_temp.question((select v from t where k = 'named-del'))), null::jsonb,
+  'Recently deleted switched off: a delete could not be restored, so it is not asked about');
+select is(pg_temp.app(pg_temp.answer((select v from t where k = 'named-del'), true)), '{"result": "delete_off"}'::jsonb,
+  'and a yes that arrives after it was switched off is told so');
+select is((select count(*)::integer from gym_routines where id = pg_temp.id('0407')), 1, 'the routine was not deleted');
+select is(pg_temp.status((select v from t where k = 'named-del')), 'waiting', 'and its request is left as it was');
 
 select * from finish();
 rollback;

@@ -107,7 +107,7 @@ Deno.test('the reply says nothing is deleted until the runner answers in Threkir
   assertStringIncludes(res.content[0].text, 'Waiting for you');
   assertEquals(res.structuredContent, ASKED);
   const applied = await call(setup({ reply: { ...ASKED, status: 'applied', repeated: true } }).handler, DELETE);
-  assertStringIncludes(applied.content[0].text, 'already approved this delete');
+  assertStringIncludes(applied.content[0].text, 'The runner approved this delete, and it is done.');
   const stale = await call(setup({ reply: { ...ASKED, status: 'stale', repeated: true } }).handler, DELETE);
   assertStringIncludes(stale.content[0].text, 'Nothing was changed: the run had changed');
   const refusedByRunner = await call(setup({ reply: { ...ASKED, status: 'refused', repeated: true } }).handler, DELETE);

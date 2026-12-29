@@ -199,6 +199,8 @@ const HOW_TO_ANSWER =
   'Yes makes it happen now. No refuses it. Close this to decide later in Threkir, under Waiting for you, within 24 hours.';
 const HELD_BACK =
   'This app is not shown some of the words this holds now, so this question does not show them either. Everything it would change to is shown above, and the whole request is in Threkir, under Waiting for you.';
+const NAME_HELD_BACK =
+  'This app is not shown its name, so this question does not show it either. The whole request is in Threkir, under Waiting for you.';
 
 const UNITS: Record<string, string> = { kcal: 'kcal', g: 'grams', mg: 'milligrams', ml: 'ml', kg: 'kg' };
 
@@ -206,9 +208,9 @@ type FieldSpec = {
   label: string;
   unit?: keyof typeof UNITS;
   /// How the stored value is said. `text` is somebody's words, which the row
-  /// may hold back; `sets`, `exercises`, `foods` and `serving` are nested
-  /// values the row carries as counts and amounts; `hidden` is never a line.
-  kind?: 'time' | 'flag' | 'text' | 'duration' | 'distance' | 'sets' | 'exercises' | 'foods' | 'serving' | 'choice' | 'hidden';
+  /// may hold back; `serving` is one serving's four amounts, the one nested
+  /// value said in full; `hidden` is never a line.
+  kind?: 'time' | 'flag' | 'text' | 'duration' | 'distance' | 'serving' | 'choice' | 'hidden';
 };
 
 const NUTRIENTS: Record<string, FieldSpec> = {
@@ -221,7 +223,6 @@ const SAVED_MEAL: Record<string, FieldSpec> = {
   name: { label: 'name', kind: 'text' },
   meal_slot: { label: 'meal' },
   servings: { label: 'servings it makes' },
-  foods: { label: 'foods', kind: 'foods' },
   per_serving: { label: 'one serving', kind: 'serving' },
 };
 
@@ -245,12 +246,10 @@ const FIELDS: Record<QuestionKind, Record<string, FieldSpec>> = {
     notes: { label: 'notes', kind: 'text' },
     started_at: { label: 'start', kind: 'time' },
     duration_s: { label: 'length', kind: 'duration' },
-    sets: { label: 'sets', kind: 'sets' },
   },
   gym_routine: {
     title: { label: 'title', kind: 'text' },
     notes: { label: 'notes', kind: 'text' },
-    exercises: { label: 'exercises', kind: 'exercises' },
   },
   saved_meal: SAVED_MEAL,
   recipe: SAVED_MEAL,
@@ -325,10 +324,6 @@ export function spokenDay(value: unknown): string | null {
     .format(date).replace(',', '');
 }
 
-function count(n: unknown, one: string, many: string): string | null {
-  return typeof n === 'number' && Number.isInteger(n) && n >= 0 && n <= 100000 ? `${n} ${n === 1 ? one : many}` : null;
-}
-
 function wholeNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0;
 }
@@ -347,46 +342,36 @@ function heldBack(value: unknown): boolean {
   return isObject(value) && value.held_back === true;
 }
 
-function nested(kind: FieldSpec['kind'], value: unknown): string | null {
+/// One serving's amounts, every one of them; null when the value holds
+/// anything else.
+function serving(value: unknown): string | null {
   if (!isObject(value)) return null;
-  if (kind === 'sets') {
-    const [sets, exercises] = [count(value.sets, 'set', 'sets'), count(value.exercises, 'exercise', 'exercises')];
-    return sets && exercises ? `${sets} of ${exercises}` : null;
-  }
-  if (kind === 'exercises') {
-    const [exercises, sets] = [count(value.exercises, 'exercise', 'exercises'), count(value.sets, 'set', 'sets')];
-    return exercises && sets ? `${exercises} with ${sets} in all` : null;
-  }
-  if (kind === 'foods') return count(value.foods, 'food', 'foods');
-  if (kind === 'serving') {
-    const said = Object.entries(NUTRIENTS).flatMap(([key, spec]) => {
-      const n = value[key];
-      if (typeof n !== 'number' || !Number.isFinite(n)) return [];
-      return [key === 'calories' ? `${n} kcal` : `${n} ${UNITS[spec.unit ?? 'g']} of ${spec.label}`];
-    });
-    return said.length > 0 ? said.join(', ') : 'no amounts';
-  }
-  return null;
+  const amounts = Object.entries(value);
+  if (!amounts.every(([key, n]) => key in NUTRIENTS && (n === null || (typeof n === 'number' && Number.isFinite(n))))) return null;
+  const said = amounts.flatMap(([key, n]) =>
+    n === null ? [] : [key === 'calories' ? `${n} kcal` : `${n} ${UNITS[NUTRIENTS[key].unit ?? 'g']} of ${NUTRIENTS[key].label}`]
+  );
+  return said.length > 0 ? said.join(', ') : 'no amounts';
 }
 
-/// A nested value is never shown as stored: it is said in a few plain words.
-function unreadable(value: unknown): string | null {
-  if (Array.isArray(value)) return count(value.length, 'item', 'items') ?? 'a list';
-  return isObject(value) ? 'several values' : null;
+/// Whether a value can be said whole. A list or a nested value could only be
+/// summarised, and a summary is not what the runner would be approving.
+function sayable(spec: FieldSpec | undefined, value: unknown): boolean {
+  if (Array.isArray(value)) return false;
+  if (!isObject(value)) return true;
+  return heldBack(value) || (spec?.kind === 'serving' && serving(value) !== null);
 }
 
 function shown(spec: FieldSpec | undefined, value: unknown, zone: Zone, withOffset: boolean): string {
   if (heldBack(value)) return 'not shown here';
   if (value === null || value === undefined) return spec?.kind === 'choice' ? "Threkir's own default" : 'nothing';
-  if (spec?.kind === 'time') return spokenTime(value, zone, withOffset) ?? unreadable(value) ?? quoted(value);
+  if (spec?.kind === 'time') return spokenTime(value, zone, withOffset) ?? quoted(value);
   if (spec?.kind === 'flag' && typeof value === 'boolean') return value ? 'yes' : 'no';
-  if (spec?.kind === 'duration') return spokenDuration(value) ?? unreadable(value) ?? quoted(value);
+  if (spec?.kind === 'duration') return spokenDuration(value) ?? quoted(value);
   if (spec?.kind === 'distance' && wholeNumber(value)) return `${Math.round(value / 10) / 100} km`;
-  if (spec?.kind === 'sets' || spec?.kind === 'exercises' || spec?.kind === 'foods' || spec?.kind === 'serving') {
-    return nested(spec.kind, value) ?? unreadable(value) ?? quoted(value);
-  }
+  if (spec?.kind === 'serving') return serving(value) ?? quoted(value);
   if (spec?.unit && typeof value === 'number' && Number.isFinite(value)) return `${value} ${UNITS[spec.unit]}`;
-  return unreadable(value) ?? quoted(value);
+  return quoted(value);
 }
 
 function changeLine(field: string, row: ChangeQuestionRow, zone: Zone): string {
@@ -402,7 +387,9 @@ function changeLine(field: string, row: ChangeQuestionRow, zone: Zone): string {
   return `${label}: now ${now}, after ${after}.`;
 }
 
-function itemWords(row: ChangeQuestionRow, zone: Zone): string {
+/// The item by its name or by its date and time; null when the row gives
+/// neither, so the runner could not tell which one a yes would touch.
+function itemWords(row: ChangeQuestionRow, zone: Zone): string | null {
   if (row.item_kind === 'water_day') {
     const day = row.after.day ?? row.before.day;
     return `the water total for ${spokenDay(day) ?? quoted(day)}`;
@@ -412,6 +399,7 @@ function itemWords(row: ChangeQuestionRow, zone: Zone): string {
     const label = typeof setting === 'string' ? SETTING_LABELS[setting] : undefined;
     return `the setting ${label ?? quoted(setting)}`;
   }
+  if (row.item_name === null && row.item_date === null) return null;
   const when = row.item_date === null ? '' : ` of ${spokenTime(row.item_date, zone) ?? quoted(row.item_date)}`;
   if (row.item_name_held_back) return `a ${WHAT[row.item_kind]}${when}, whose name is not shown here`;
   if (row.item_name === null && row.item_kind !== 'food') return `the ${WHAT[row.item_kind]}${when}`;
@@ -424,17 +412,23 @@ function itemWords(row: ChangeQuestionRow, zone: Zone): string {
 export function questionMessage(row: ChangeQuestionRow): string | null {
   const zone = zoneOf(row);
   const item = itemWords(row, zone);
+  if (item === null) return null;
   const fields = Object.keys(row.after).sort().filter((f) => FIELDS[row.item_kind][f]?.kind !== 'hidden');
   if (row.action === 'edit' && fields.length === 0) return null;
   // What the runner is asked to approve is never left unseen: the database
   // answers no row for such a request, and a row that slips through asks nothing.
   if (row.action === 'edit' && Object.values(row.after).some(heldBack)) return null;
+  if (row.action === 'edit' && fields.some((f) => {
+    const spec = FIELDS[row.item_kind][f];
+    return !sayable(spec, row.before[f]) || !sayable(spec, row.after[f]);
+  })) return null;
   const body = row.action === 'delete'
     ? `A connected app asked to delete ${item}. It would go to Recently deleted, where you can restore it for 28 days.`
     : `A connected app asked to change ${item}. ${fields.map((f) => changeLine(f, row, zone)).join(' ')}`;
-  const held = row.item_name_held_back ||
-    (row.action === 'edit' && fields.some((f) => heldBack(row.before[f])));
-  const message = `Threkir is asking you, not the assistant. ${body}${held ? ` ${HELD_BACK}` : ''} ${HOW_TO_ANSWER} ${NOT_THREKIR}`;
+  const held = row.action === 'delete'
+    ? (row.item_name_held_back ? NAME_HELD_BACK : null)
+    : (row.item_name_held_back || fields.some((f) => heldBack(row.before[f])) ? HELD_BACK : null);
+  const message = `Threkir is asking you, not the assistant. ${body}${held ? ` ${held}` : ''} ${HOW_TO_ANSWER} ${NOT_THREKIR}`;
   return [...message].length <= MESSAGE_MAX_CHARS ? message : null;
 }
 
@@ -500,6 +494,15 @@ function goneReply() {
 export const STATUS_NOT_READ =
   `This request was filed with Threkir earlier, and how it stands could not be read just now. It may still be waiting for the runner ${WHERE_TO_ANSWER}, or their answer may already have been applied or refused. Do not say it is done, and do not say it was left as it was: read it again from Threkir before saying what it holds, and tell the runner they can look ${WHERE_TO_ANSWER}. Do not send this request again unless the runner, having looked, still wants the change.`;
 
+/// The runner said yes to a delete after deleting through a connected app was
+/// switched off: the item could no longer be restored, so nothing was deleted.
+export const DELETE_SWITCHED_OFF =
+  'Nothing was deleted: the runner said yes, but deleting through a connected app was switched off in Threkir after this was asked, so their yes was not applied. Tell the runner that plainly. Do not say it is done, do not say it is waiting for them, and do not send this request again.';
+
+function deleteOffReply() {
+  return { content: [{ type: 'text' as const, text: DELETE_SWITCHED_OFF }], isError: true };
+}
+
 function unreadReply() {
   return { content: [{ type: 'text' as const, text: STATUS_NOT_READ }], isError: true };
 }
@@ -531,9 +534,10 @@ export async function askOrWait<R extends StoredRequest, T>(
     const answer = question.now() - state.asked_at_ms > ANSWER_WINDOW_S * 1000 || question.now() < state.asked_at_ms
       ? 'none'
       : readAnswer(c.mcpReq.inputResponses);
+    let answered: unknown;
     if (answer !== 'none') {
       try {
-        await question.deps.answerChange(token, state.id, answer === 'yes');
+        answered = await question.deps.answerChange(token, state.id, answer === 'yes');
       } catch (e) {
         await reportFailure(question.report, 'chat question answer', e);
       }
@@ -546,6 +550,7 @@ export async function askOrWait<R extends StoredRequest, T>(
       return unreadReply();
     }
     const status = parseStatus(read);
+    if (status === 'waiting' && isObject(answered) && answered.result === 'delete_off') return deleteOffReply();
     return status === null ? goneReply() : reply({ ...(state.stored as R), status, repeated: true });
   }
 
