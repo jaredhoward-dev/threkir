@@ -106,7 +106,7 @@
 		// The form is behind the loading skeleton until this resolves, so
 		// nothing typed can be absorbed into the baseline.
 		rebaselineDemographics();
-	});
+	}, { editing: () => demographicsDirty });
 
 	// The two cards save differently on purpose (Art 9 demographics behind an
 	// explicit button, nutrition effort labels on change), so each card says
@@ -245,6 +245,7 @@
 			}
 			demographicsSaved = true;
 			rebaselineDemographics();
+			prefs.editEnded();
 			showToast(m('prefs.demographicsSavedToast'), 'success');
 			setTimeout(() => (demographicsSaved = false), 2000);
 		} catch (e) {
