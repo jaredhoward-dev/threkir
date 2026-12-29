@@ -110,6 +110,7 @@ const HELP_LINES: Record<string, Abilities> = {
 	's2.b1.i8': NUTRITION,
 	's3.b0': 'editOwn',
 	's3.b1.i0': 'levels',
+	's3.b1.i1': 'chatQuestion',
 };
 
 const DATA_GUIDE_TRASH = 's3.b0';

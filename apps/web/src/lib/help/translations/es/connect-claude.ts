@@ -80,7 +80,7 @@ export const translation: GuideTranslation = {
 					type: 'list',
 					items: [
 						'Solo cuando Threkir lo active, eliges un nivel para cada app: solo lectura; añadir; o añadir, editar y eliminar. Si después Threkir activa algo que no aparecía en la pantalla de consentimiento de una app conectada, queda desactivado para esa app hasta que la conectes de nuevo o lo permitas.',
-						'Threkir te pregunta antes de cada uno de estos cambios, en el chat o en Threkir. Si no respondes, no cambia nada.',
+						'Threkir te pregunta antes de cada uno de estos cambios, y tú lo apruebas en el chat o en Threkir. Solo cuando Threkir lo active, la pregunta podrá aparecer en el chat. Viene de Threkir y muestra lo que tienes ahora y cómo quedaría. Solo cuenta tu propia respuesta. Si no respondes, no cambia nada: la pregunta espera 24 horas en **Pendiente de tu respuesta**, en **Cuenta**, dentro de Ajustes.',
 						'Lo que la app elimina se queda 28 días en **Eliminados recientemente**, en **Cuenta**, dentro de Ajustes. Puedes restaurarlo, o eliminarlo definitivamente en cualquier momento. Consulta [[guide:your-data-and-privacy|Tus datos y tu privacidad]].',
 						'Las actividades de Salud de Apple, Salud conectada, Strava y Garmin quedan como están. También la distancia y el tiempo de una carrera que grabaste.',
 						'Con el último nivel también puede cambiar tus zapatillas, bicicletas, rutas guardadas, agua registrada, comidas guardadas, recetas, plan de nutrición, unidades, primer día de la semana y actividad predeterminada.',
@@ -157,7 +157,7 @@ export const translation: GuideTranslation = {
 		's3.heading': 'cc8afd6e855b7d29',
 		's3.b0': '7de1ebcaa92433c0',
 		's3.b1.i0': '39ffe2ebde18564a',
-		's3.b1.i1': '801b8c9838ad2480',
+		's3.b1.i1': 'a8bae6aa3a97443b',
 		's3.b1.i2': '407a4961140c83a6',
 		's3.b1.i3': '32523a7b9225867c',
 		's3.b1.i4': '7f5e636d24391d0b',
