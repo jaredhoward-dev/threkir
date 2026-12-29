@@ -608,17 +608,29 @@
 	</p>
 	<p data-testid="ai-connector-approval">
 		<strong>Threkir's own question.</strong> Once we switch editing and deleting on, Threkir itself
-		asks you before each change or delete in the list above, and you approve it in the chat or in
+		asks you before a change or delete to what you entered yourself in these kinds: your runs, gym
+		workouts, gym routines, finished follow-along sessions, meals, water, saved meals, recipes and
+		the three settings. The assistant files a request, and you approve it in the chat or in
 		Threkir. The request is saved in Threkir first. Only once we switch it on, Threkir may then show
-		its own question in the chat. We write the question from our own records of your data, never from
-		what the assistant sends us, and it shows what is there now and what it would become, or what
-		would be deleted. If the assistant is not allowed to read part of that, such as the notes of a
+		its own question in the chat. The question shows what is there now, which comes from our own
+		records, and what it would become, or what would be deleted. What it would become is what the
+		assistant asked for, as we stored it, and the question marks that text as coming from the app,
+		not from Threkir. If the assistant is not allowed to read part of that, such as the notes of a
 		run, the question describes that part without quoting it, and the full before and after are in
 		Threkir. Only your own answer counts. The assistant telling us that you agreed is not enough. If
 		the question cannot be shown in the chat, or you do not answer it, nothing changes: the request
 		waits in Threkir for 24 hours, where you can approve or drop it, and then lapses. In the chat, the
 		assistant's app shows you the question and sends us your answer, and we cannot check that it does
 		so honestly, so connect only an assistant you trust.
+	</p>
+	<p data-testid="ai-connector-at-once">
+		<strong>Changes Threkir does not ask you about.</strong> Some smaller actions are not filed as a
+		request and happen at once, each only once we switch it on and only for an assistant you have
+		given that last level: retiring a shoe or bike or bringing it back, setting which one you used
+		for a run, renaming a saved route, linking a run to a saved route, and ending a plan. Threkir
+		does not ask you about these itself. The assistant must ask you first, and we rely on the
+		assistant telling us that you agreed. We cannot check that it asked, so connect only an assistant
+		you trust.
 	</p>
 	<p data-testid="ai-connector-trash">
 		<strong>Recently deleted.</strong> Only once we switch it on, a run, gym
