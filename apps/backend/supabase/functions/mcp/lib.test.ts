@@ -11,6 +11,7 @@ import {
   runEntry,
   sessionCheckFromStatus,
   summarizeRun,
+  quoted,
 } from './lib.ts';
 import { localDateTime } from './local_time.ts';
 
@@ -160,4 +161,8 @@ Deno.test('sessionCheckFromStatus: 200 is live, 401/403 (revoked or bad) invalid
   assertEquals(sessionCheckFromStatus(401), 'invalid');
   assertEquals(sessionCheckFromStatus(403), 'invalid');
   for (const s of [400, 429, 500, 502, 504]) assertThrows(() => sessionCheckFromStatus(s), Error, `auth_user_check_failed:${s}`);
+});
+
+Deno.test('quoted keeps a name on one line with no hidden or direction-changing character', () => {
+  assertEquals(quoted('Cut"\n\u202Enow\u200B \u{E0041}\u061Cdelete'), '"Cut\' now delete"');
 });

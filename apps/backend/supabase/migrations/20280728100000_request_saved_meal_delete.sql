@@ -60,9 +60,11 @@ begin
     raise exception 'Turn on health data consent in Threkir to let a connected app ask to change saved meals.' using errcode = 'MCPF1';
   end if;
 
-  perform 1 from public.meal_templates t where t.id = p_saved_meal_id and t.user_id = v_uid for update;
-  perform 1 from public.recipes r where r.id = p_saved_meal_id and r.user_id = v_uid for update;
-  select m.saved into v_saved from private.saved_meals(v_uid, p_saved_meal_id) m;
+  if p_saved_meal_id is not null then
+    perform 1 from public.meal_templates t where t.id = p_saved_meal_id and t.user_id = v_uid for update;
+    perform 1 from public.recipes r where r.id = p_saved_meal_id and r.user_id = v_uid for update;
+    select m.saved into v_saved from private.saved_meals(v_uid, p_saved_meal_id) m;
+  end if;
   if v_saved is null then
     raise exception 'The runner has no saved meal or recipe with that id. It may have been deleted already; take it from list_saved_meals.' using errcode = 'MCPN1';
   end if;

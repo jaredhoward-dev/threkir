@@ -9,7 +9,7 @@
 --   4. Yes applies it exactly as the app's screen does; no refuses it.
 --   5. The app's screen still answers, and still refuses a connector token.
 begin;
-select plan(19);
+select plan(22);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 select ('8c000000-0000-4000-8000-0000000000' || k)::uuid, 'authenticated', 'authenticated', k || '@chatquestion.local', '', now(), now()
@@ -155,6 +155,15 @@ select is((select calories from food_log where id = pg_temp.id('0f02')), 100::nu
 insert into t select 'ask3', pg_temp.app(pg_temp.edit('0f02', '{"calories": 95}'));
 select is(pg_temp.runner(format('answer_change_request(%L, true)', (select v ->> 'change_id' from t where k = 'ask3'))) #>> '{}', 'applied',
   'the runner''s own screen answers as before');
+
+-- ── 6. The food switches still stop it ──
+insert into t select 'ask4', pg_temp.app(pg_temp.edit('0f02', '{"calories": 96}'));
+update private.feature_flags set enabled = false where name = 'mcp_food_write';
+select alike(pg_temp.app_error(pg_temp.answer((select v from t where k = 'ask4'), true)), 'MCPF1 Changing food from a connected app is not switched on.%',
+  'food writes off: no answer is taken in the chat');
+select alike(pg_temp.app_error(pg_temp.question((select v from t where k = 'ask4'))), 'MCPF1 Changing food from a connected app is not switched on.%',
+  'and no question is shown');
+select is(pg_temp.status((select v from t where k = 'ask4')), 'waiting', 'the request still waits for the runner''s own screen');
 
 select * from finish();
 rollback;

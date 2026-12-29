@@ -54,3 +54,7 @@ Deno.test('refusalWords hands planted text on as one line, with nothing hidden i
   assertEquals(refusalWords('  one\r\n\ttwo \u202Eeerht\u202C\u200b  '), 'one two eerht');
   assertEquals(refusalWords('x'.repeat(REFUSAL_MAX_CHARS + 50)).length, REFUSAL_MAX_CHARS);
 });
+
+Deno.test('refusalWords drops tag characters and the Arabic letter mark too', () => {
+  assertEquals(refusalWords('No \u{E0049}\u{E0067}field\u061C "x"'), 'No field "x"');
+});

@@ -705,7 +705,7 @@ for (const plant of PLANTS) {
       const body = result.structuredContent;
       const text: string = result.content[0].text;
 
-      const quoted = `"${hostile.text.replaceAll('"', "'").replace(/\s+/g, ' ')}"`;
+      const quoted = `"${hostile.text.replaceAll('"', "'").replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, ' ').replace(/\p{Cf}/gu, '').replace(/\s+/g, ' ')}"`;
       const marked_leaves = leaves(body).filter(([, v]) => v.includes(HOSTILE_MARK));
       for (const [key, value] of marked_leaves.filter(([k]) => plant.prose?.includes(k))) {
         assertEquals(

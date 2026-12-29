@@ -57,8 +57,8 @@ export const REFUSAL_MAX_CHARS = 1000;
 /// longest sentence the functions write.
 export function refusalWords(message: string): string {
   return message
-    .replace(/[\u0000-\u001F\u007F-\u009F\u2028\u2029]+/g, ' ')
-    .replace(/[\u00AD\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]/g, '')
+    .replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, ' ')
+    .replace(/\p{Cf}/gu, '')
     .replace(/ {2,}/g, ' ')
     .trim()
     .slice(0, REFUSAL_MAX_CHARS);

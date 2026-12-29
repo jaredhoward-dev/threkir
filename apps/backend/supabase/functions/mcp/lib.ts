@@ -191,5 +191,5 @@ export function summarizeRun(row: RunRow, timeZone: string, byHand: boolean): Ru
 /// A person's text inside a sentence the connector writes: one line, inside
 /// one pair of double quotes, so nothing in it reads as the connector's words.
 export function quoted(text: string): string {
-  return `"${text.replaceAll('"', "'").replace(/\s+/g, ' ')}"`;
+  return `"${text.replaceAll('"', "'").replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, ' ').replace(/\p{Cf}/gu, '').replace(/\s+/g, ' ')}"`;
 }

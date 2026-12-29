@@ -139,7 +139,7 @@ security definer
 set search_path = ''
 as $$
 declare
-  v_uid uuid := private.mcp_own_data_write_gate();
+  v_uid uuid := private.mcp_food_request_gate();
 begin
   perform private.mcp_require_level('edit');
   if not private.mcp_chat_question_enabled() then
@@ -168,7 +168,7 @@ security definer
 set search_path = ''
 as $$
 declare
-  v_uid uuid := private.mcp_own_data_write_gate();
+  v_uid uuid := private.mcp_food_request_gate();
 begin
   -- The level first, as every write the connector can call checks it.
   perform private.mcp_require_level('edit');
