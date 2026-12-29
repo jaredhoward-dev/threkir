@@ -7,6 +7,8 @@ import 'package:flutter_test/flutter_test.dart';
 import '../lib/deleted_items.dart';
 import '../lib/local_food_store.dart';
 import '../lib/local_gym_store.dart';
+import '../lib/local_meal_template_store.dart';
+import '../lib/local_recipe_store.dart';
 import '../lib/local_routine_store.dart';
 import '../lib/offline_sync_store.dart';
 
@@ -62,6 +64,10 @@ class _Server extends ApiClient {
   Future<void> deleteGymWorkout(String id) => _remove(id);
   @override
   Future<void> deleteGymRoutine(String id) => _remove(id);
+  @override
+  Future<void> deleteMealTemplate(String id) => _remove(id);
+  @override
+  Future<void> deleteRecipe(String id) => _remove(id);
   @override
   Future<void> requireGymRoutineGone(String id) async {
     if (live.contains(id)) throw GymRoutineDeleteRefused(id);
@@ -119,6 +125,38 @@ final _kinds = <DeletedItemKind, _Kind>{
             ),
         ]),
     delete: (s, p) => (s as LocalRoutineStore).deleteLocal('a', promise: p),
+  ),
+  DeletedItemKind.savedMeal: (
+    open: LocalMealTemplateStore.new,
+    fromServer: (s, ids) => (s as LocalMealTemplateStore).replaceFromServer([
+          for (final id in ids)
+            (
+              template: {
+                'id': id,
+                'name': 'Race breakfast',
+                'last_modified_at': _stamp,
+              },
+              items: const [],
+            ),
+        ]),
+    delete: (s, p) =>
+        (s as LocalMealTemplateStore).deleteLocal('a', promise: p),
+  ),
+  DeletedItemKind.recipe: (
+    open: LocalRecipeStore.new,
+    fromServer: (s, ids) => (s as LocalRecipeStore).replaceFromServer([
+          for (final id in ids)
+            (
+              recipe: {
+                'id': id,
+                'name': 'Rice bowl',
+                'servings': 2,
+                'last_modified_at': _stamp,
+              },
+              ingredients: const [],
+            ),
+        ]),
+    delete: (s, p) => (s as LocalRecipeStore).deleteLocal('a', promise: p),
   ),
 };
 

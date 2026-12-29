@@ -46,6 +46,13 @@ class _FakeApi implements ConnectedAppsApi {
     final a = answer;
     return a == null ? level : a(level);
   }
+
+  @override
+  Future<Map<String, bool>> runNotes() async =>
+      throw const ConnectorRunNotesOff();
+  @override
+  Future<void> setRunNotes(String clientId, bool allowed) =>
+      throw const ConnectorRunNotesOff();
 }
 
 const _claude = ConnectedGrant(clientId: 'c1', name: 'Claude', grantedAt: null);

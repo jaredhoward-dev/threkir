@@ -207,7 +207,7 @@ select alike(pg_temp.edit_error(jsonb_build_object('started_at', (select started
   'MCPV1 change: another workout is already logged at that time%', 'moving it onto another workout is refused');
 select alike(pg_temp.edit_error('{"exercises": [{"name": "Row", "sets": [{"reps": 5}]}]}'), 'MCPV1 workout: unit must be%', 'sets need their unit');
 select alike(pg_temp.edit_error('{"unit": "kg", "exercises": []}'), 'MCPV1 workout: exercises must be a list of 1 to 30%', 'every set cannot be taken away');
-select alike(pg_temp.edit_error('{"unit": "kg", "exercises": [{"name": "Row 40 kg", "sets": [{"reps": 5}]}]}'), 'MCPV1 exercise 1: "Row 40 kg" carries a load%', 'a load in a name is refused');
+select alike(pg_temp.edit_error('{"unit": "kg", "exercises": [{"name": "Row 40 kg", "sets": [{"reps": 5}]}]}'), 'MCPV1 exercise 1: the name carries a load%', 'a load in a name is refused');
 select alike(pg_temp.edit_error('{"title": "Session 2", "duration_s": 3600}'), 'MCPV1 change: nothing would change%', 'a change that changes nothing is refused');
 select alike(pg_temp.edit_error('{"title": "x"}', '011b'), 'MCPN1 The runner has no gym workout%', 'another runner''s workout is not found');
 update gym_workouts set metadata = '{"session_plan_id": "x"}' where id = pg_temp.id('021a');
@@ -308,9 +308,9 @@ select is(pg_temp.undo((select v from t where k = 'undo')), 'stale', 'and its un
 select is((select row(title, notes)::text from gym_workouts where id = pg_temp.id('021a')), '(Approved,"Changed after")', 'the runner''s later edit stands');
 -- Two sessions cannot be opened here. Both functions take this row's lock
 -- before they read the request, so the second reads what the first wrote.
-select ok(bool_and(p.prosrc ~ 'mcp_log_gym_workout:.*private\.lock_change_requests\(v_uid\);.*private\.lock_change_item\(v_request\);.*for update'
+select ok(bool_and(p.prosrc ~ 'mcp_log_gym_workout:.*private\.lock_change_requests\(p_uid\);.*private\.lock_change_item\(v_request\);.*for update'
     or p.prosrc ~ 'mcp_log_gym_workout:.*private\.lock_change_requests\(v_uid\);.*private\.lock_change_item\(v_request\);.*status = ''applied'''),
-  'an answer and an undo take the logging lock, the runner''s and the item''s, in that order') from pg_proc p where p.oid in ('public.answer_change_request'::regproc, 'public.undo_change_request'::regproc);
+  'an answer and an undo take the logging lock, the runner''s and the item''s, in that order') from pg_proc p where p.oid in ('private.answer_change_request_as'::regproc, 'public.undo_change_request'::regproc);
 select alike(pg_get_functiondef('private.lock_change_requests'::regproc), '%for no key update%', 'which only one can hold');
 
 -- Another workout logged meanwhile at the time an edit moves this one to.

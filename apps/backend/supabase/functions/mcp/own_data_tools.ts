@@ -1,9 +1,9 @@
 /// Asking to change what the runner entered (issue #1684 P3.3, P4.4, P5.6, P5.7;
-/// decisions §§ 3221, 3235): a gym workout, a day's water total, a saved meal or
+/// decisions §§ 3221, 3235, 3562): a gym workout, a day's water total, a saved meal or
 /// a recipe. Each request_ tool stores a request and changes nothing; only the
 /// runner's own answer in Threkir applies one, and no argument here can stand in
 /// for it. Each is one SECURITY DEFINER function behind the `mcp_own_data_write`
-/// flag (migrations 20280430100000 and 20280507100000), which checks the session, the consent page, the runner's
+/// flag (migrations 20280430100000, 20280507100000 and 20280728100000), which checks the session, the consent page, the runner's
 /// level for the app, ownership and every value.
 
 import type { McpServer } from 'npm:@modelcontextprotocol/server@2.6.0';
@@ -86,6 +86,7 @@ export interface OwnDataDeps {
   requestWorkoutDelete: (token: string, workoutId: string, requestId: string) => Promise<AskedChange>;
   requestWaterTotal: (token: string, payload: WaterTotalRequest) => Promise<AskedChange>;
   requestSavedMealEdit: (token: string, payload: SavedMealEditPayload) => Promise<AskedChange>;
+  requestSavedMealDelete: (token: string, savedMealId: string, requestId: string) => Promise<AskedChange>;
   waitingChanges: (token: string) => Promise<WaitingChange[]>;
 }
 
@@ -285,6 +286,29 @@ export function registerOwnDataTools(
       async (args, ctx) =>
         isUuid(args.saved_meal_id)
           ? await ask(() => deps.requestSavedMealEdit(tokenOf(ctx.http?.authInfo), args))
+          : refusal('"saved_meal_id" is not a saved meal id.'),
+    );
+
+    server.registerTool(
+      'request_saved_meal_delete',
+      {
+        title: 'Ask the runner to approve deleting a saved meal or recipe',
+        description:
+          `Asks the runner to approve deleting one of their saved meals or recipes, with its foods. Use it only when the runner says they want that saved meal gone, and tell them which one you are asking about (its name). To change a saved meal, use request_saved_meal_edit instead. Food already logged from it stays in the food log. ${howItWorks('saved meal')} If the saved meal changes before the runner answers, the request is closed and nothing is deleted. Once approved, the saved meal goes to Recently deleted, where the runner can restore it for 28 days; you cannot restore it or see what is there. If Recently deleted is not on for them, the request is refused and they can delete the saved meal in Threkir. Connected apps can ask for at most ${OWN_DELETES_A_DAY} deletes a day. Takes a saved_meal_id from list_saved_meals.`,
+        inputSchema: strictInput<{ request_id: string; saved_meal_id: string }>({
+          type: 'object',
+          properties: {
+            request_id: REQUEST_ID,
+            saved_meal_id: { type: 'string', pattern: UUID_PATTERN, description: 'saved_meal_id from list_saved_meals.' },
+          },
+          required: ['request_id', 'saved_meal_id'],
+          additionalProperties: false,
+        }),
+        annotations: ASKS,
+      },
+      async (args, ctx) =>
+        isUuid(args.saved_meal_id)
+          ? await ask(() => deps.requestSavedMealDelete(tokenOf(ctx.http?.authInfo), args.saved_meal_id, args.request_id))
           : refusal('"saved_meal_id" is not a saved meal id.'),
     );
   }

@@ -177,6 +177,29 @@ void main() {
     expect(find.text('Session plan'), findsOneWidget);
   });
 
+  testWidgets('a saved meal and a recipe say their kind and can be restored',
+      (tester) async {
+    final api = _FakeApi([
+      _item('m', DeletedItemKind.savedMeal, 'Race breakfast'),
+      _item('c', DeletedItemKind.recipe, null,
+          left: const Duration(days: 3)),
+    ]);
+    final restored = await _pump(tester, api);
+    expect(find.text('Race breakfast'), findsOneWidget);
+    expect(find.text('Saved meal'), findsOneWidget);
+    expect(find.text('Recipe'), findsWidgets);
+    expect(find.text('3 days left'), findsOneWidget);
+
+    await _tap(tester, _restore('saved_meal:m'));
+    expect(restored.calls, [
+      'prepare saved_meal:m',
+      'restore saved_meal:m',
+      'show saved_meal:m',
+    ]);
+    expect(find.text('Race breakfast'), findsNothing);
+    await _settleBanner(tester);
+  });
+
   testWidgets('a run says its day, which stands in for a missing name',
       (tester) async {
     DeletedItem run(String id, String? name) => DeletedItem(

@@ -9240,6 +9240,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get recentlyDeletedKindRun => 'ラン';
 
   @override
+  String get recentlyDeletedKindSavedMeal => '保存した食事';
+
+  @override
+  String get recentlyDeletedKindRecipe => 'レシピ';
+
+  @override
   String recentlyDeletedOn(String date) {
     return '$date に削除';
   }
@@ -26872,6 +26878,36 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String connectedAppsOlderPage(String name) {
     return 'このアプリは、下記の項目の一部がThrekirに追加される前に接続されたため、閲覧・変更できるものが少なくなっています。残りも許可するには、$nameからもう一度接続してください。';
+  }
+
+  @override
+  String connectedAppsRunNotesTitle(String name) {
+    return '$nameにランのタイトルとメモの読み取りを許可';
+  }
+
+  @override
+  String get connectedAppsRunNotesHint => 'メモには、けがや体調など健康に関する内容が含まれることがあります。';
+
+  @override
+  String connectedAppsRunNotesMixed(String name) {
+    return '$nameの一部の接続だけが読み取れます。オフまたはオンにすると、すべての接続に適用されます。';
+  }
+
+  @override
+  String get connectedAppsRunNotesUnavailable => '現在は利用できません。';
+
+  @override
+  String get connectedAppsRunNotesLoadFailed =>
+      'ランのタイトルとメモを読み取れるアプリを読み込めませんでした。';
+
+  @override
+  String connectedAppsRunNotesOn(String name) {
+    return '$nameがランのタイトルとメモを読み取れるようになりました。';
+  }
+
+  @override
+  String connectedAppsRunNotesOff(String name) {
+    return '$nameはランのタイトルとメモを読み取れなくなりました。';
   }
 
   @override

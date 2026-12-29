@@ -69,6 +69,7 @@ const FUNCTIONS_DIR = new URL('../', import.meta.url);
 // is NOT a connector's (mcp/lib.ts connectorClaims).
 const EXEMPT: Record<string, { file: string; requires: string }> = {
   mcp: { file: 'handler.ts', requires: 'connectorClaims(token)' },
+  'mcp-question-spike': { file: 'handler.ts', requires: 'connectorClaims(token)' },
 };
 
 function verifyJwtFalse(toml: string): Set<string> {

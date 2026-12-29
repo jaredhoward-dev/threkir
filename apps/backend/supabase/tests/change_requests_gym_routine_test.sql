@@ -14,10 +14,11 @@
 --   4. A delete goes to the trash and a restore gives back identical rows; none
 --      is asked for with the trash off; the runner deleting a routine takes its
 --      waiting request and leaves an applied delete.
---   5. Refused: a shared routine, a club's, one a class follows, another
+--   5. Refused, expired, sent again and a stale delete change nothing.
+--   6. Refused: a shared routine, a club's, one a class follows, another
 --      runner's, values the forms refuse, the level and the switch.
 begin;
-select plan(46);
+select plan(59);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 select ('7e000000-0000-4000-8000-0000000000' || k)::uuid, 'authenticated', 'authenticated', k || '@routineasks.local', '', now(), now()
@@ -242,7 +243,39 @@ select is(pg_temp.answer((select v from t where k = 'class-late')), 'stale', 'a 
 select is((select title from gym_routines where id = pg_temp.id('0401')), 'Leg day', 'and keeps its title');
 delete from events where id = pg_temp.id('0f02');
 
--- ── 5. What may be asked ──
+-- ── 5. Refused, expired, sent again ──
+insert into gym_routines (id, author_id, club_id, is_public_template, title, notes, exercise_count)
+values (pg_temp.id('0408'), pg_temp.id('00a1'), null, false, 'Kept', null, 0);
+insert into t select 'gone-late', pg_temp.app(pg_temp.remove('0408'));
+update gym_routines set is_public_template = true where id = pg_temp.id('0408');
+select is(pg_temp.answer((select v from t where k = 'gone-late')), 'stale', 'a routine shared since the app asked is not deleted');
+update gym_routines set is_public_template = false where id = pg_temp.id('0408');
+insert into t select 'routine2', pg_temp.routine('0401');
+insert into t select 'routine8', pg_temp.routine('0408');
+insert into t select 'no', pg_temp.app(pg_temp.edit('0401', '{"title": "Refused"}', 'pgtap-routines-no'));
+select is(pg_temp.answer((select v from t where k = 'no'), false), 'refused', 'the runner refuses an edit');
+select is(pg_temp.answer((select v from t where k = 'no')), 'not_found', 'and a yes after the no finds nothing');
+select is((select row(r ->> 'change_id', r ->> 'status', r ->> 'repeated')::text from pg_temp.app(pg_temp.edit('0401', '{"title": "Refused"}', 'pgtap-routines-no')) r),
+  (select row(v ->> 'change_id', 'refused', 'true')::text from t where k = 'no'), 'the app sending it again is told it was refused and asks nothing new');
+insert into t select 'old', pg_temp.app(pg_temp.edit('0401', '{"title": "Too late"}', 'pgtap-routines-old'));
+update change_requests set created_at = now() - interval '24 hours' where id = (select (v ->> 'change_id')::uuid from t where k = 'old');
+select is(pg_temp.answer((select v from t where k = 'old')), 'expired', 'an edit unanswered for a day is not applied');
+select is(pg_temp.answer((select v from t where k = 'old'), false), 'expired', 'and a no comes too late as well');
+select is(pg_temp.app(pg_temp.edit('0401', '{"title": "Too late"}', 'pgtap-routines-old')) ->> 'status', 'expired', 'the app is told it expired');
+insert into t select 'no-gone', pg_temp.app(pg_temp.remove('0408'));
+select is(pg_temp.answer((select v from t where k = 'no-gone'), false), 'refused', 'the runner refuses a delete');
+insert into t select 'old-gone', pg_temp.app(format('mcp_request_gym_routine_delete(%L, %L)', pg_temp.id('0408'), 'pgtap-routines-old-gone'));
+update change_requests set created_at = now() - interval '24 hours' where id = (select (v ->> 'change_id')::uuid from t where k = 'old-gone');
+select is(pg_temp.answer((select v from t where k = 'old-gone')), 'expired', 'a delete unanswered for a day is not made');
+select is((select row(r ->> 'change_id', r ->> 'status', r ->> 'repeated')::text from pg_temp.app(format('mcp_request_gym_routine_delete(%L, %L)', pg_temp.id('0408'), 'pgtap-routines-old-gone')) r),
+  (select row(v ->> 'change_id', 'expired', 'true')::text from t where k = 'old-gone'), 'and the app sending the delete again is told it expired');
+select is(pg_temp.routine('0401'), (select v from t where k = 'routine2'), 'the routine the edits named is exactly as it was');
+select is(pg_temp.routine('0408'), (select v from t where k = 'routine8'), 'and so is the one the deletes named');
+select is((select string_agg(c.status, ' ' order by t.k collate "C") from t join change_requests c on c.id = (t.v ->> 'change_id')::uuid
+            where t.k in ('no', 'old', 'no-gone', 'old-gone')),
+  'refused refused waiting waiting', 'none of the four is recorded as a change the app made');
+
+-- ── 6. What may be asked ──
 select is(
   array[left(pg_temp.app_error(pg_temp.edit('0402', '{"title": "Renamed"}')), 5), left(pg_temp.app_error(pg_temp.remove('0402')), 5)],
   array['MCPP1', 'MCPP1'], 'a routine shared in the public library is refused, to change and to delete');

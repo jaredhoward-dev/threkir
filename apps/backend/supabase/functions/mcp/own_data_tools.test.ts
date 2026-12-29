@@ -15,16 +15,18 @@ import { NO_TOOL_FLAGS, type ToolFlags } from './tool_flags.ts';
 
 const WORKOUT_ID = '6c000000-0000-4000-8000-00000000011a';
 const MEAL_ID = '7c000000-0000-4000-8000-000000000101';
-const TOOLS = ['list_waiting_changes', 'request_gym_workout_delete', 'request_gym_workout_edit', 'request_saved_meal_edit', 'request_water_total'];
+const TOOLS = ['list_waiting_changes', 'request_gym_workout_delete', 'request_gym_workout_edit', 'request_saved_meal_delete', 'request_saved_meal_edit', 'request_water_total'];
 const EDIT = { request_id: 'req-own-0001', workout_id: WORKOUT_ID, title: 'Leg day', notes: null };
 const DELETE = { request_id: 'req-own-0002', workout_id: WORKOUT_ID };
 const WATER = { request_id: 'req-own-0003', date: '2026-12-22', amount: 64, unit: 'fl_oz' };
 const MEAL = { request_id: 'req-own-0004', saved_meal_id: MEAL_ID, meal_slot: null, foods: [{ food_id: MEAL_ID, calories: 210 }, { item_name: 'Milk' }] };
+const MEAL_DELETE = { request_id: 'req-own-0005', saved_meal_id: MEAL_ID };
 const REQUESTS = [
   ['request_gym_workout_edit', EDIT],
   ['request_gym_workout_delete', DELETE],
   ['request_water_total', WATER],
   ['request_saved_meal_edit', MEAL],
+  ['request_saved_meal_delete', MEAL_DELETE],
 ] as const;
 const ASKED: AskedChange = {
   change_id: '6c000000-0000-4000-8000-0000000000f1',
@@ -38,19 +40,21 @@ const ASKED: AskedChange = {
   repeated: false,
 };
 
-function setup(o: { flags?: Partial<ToolFlags>; fail?: Error; page?: number } = {}) {
+function setup(o: { flags?: Partial<ToolFlags>; fail?: Error; page?: number; status?: AskedChange['status'] } = {}) {
+  const asked: AskedChange = o.status ? { ...ASKED, status: o.status, repeated: true } : ASKED;
   const calls: unknown[][] = [];
   const dep = <R>(name: string, reply: R) => (_token: string, ...args: unknown[]) => {
     calls.push([name, ...args]);
     return o.fail ? Promise.reject(o.fail) : Promise.resolve(reply);
   };
-  const { repeated: _, ...waiting } = ASKED;
-  const { workout_id: _w, started_at: _s, ...other } = ASKED;
+  const { repeated: _, ...waiting } = asked;
+  const { workout_id: _w, started_at: _s, ...other } = asked;
   const ownData: OwnDataDeps = {
-    requestWorkoutEdit: dep('edit', ASKED),
-    requestWorkoutDelete: dep('delete', { ...ASKED, action: 'delete' as const, fields: null }),
+    requestWorkoutEdit: dep('edit', asked),
+    requestWorkoutDelete: dep('delete', { ...asked, action: 'delete' as const, fields: null }),
     requestWaterTotal: dep('water', { ...other, kind: 'water_day' as const, date: '2026-12-22', fields: ['water_ml'] }),
     requestSavedMealEdit: dep('meal', { ...other, kind: 'saved_meal' as const, saved_meal_id: MEAL_ID, fields: ['foods', 'meal_slot'] }),
+    requestSavedMealDelete: dep('meal-delete', { ...other, kind: 'saved_meal' as const, saved_meal_id: MEAL_ID, action: 'delete' as const, fields: null }),
     waitingChanges: dep('list', [waiting]),
   };
   const handler = makeMcpHandler(testDeps({
@@ -93,14 +97,14 @@ Deno.test('the requests are served only on their own flag, and one about water o
   const without = (name: string) => TOOLS.filter((t) => t !== name);
   assertEquals(await names({ food_log: false }), without('request_water_total'));
   assertEquals(await names({ water_write: false }), without('request_water_total'));
-  assertEquals(await names({ saved_meals: false }), without('request_saved_meal_edit'));
+  assertEquals(await names({ saved_meals: false }), TOOLS.filter((t) => !t.startsWith('request_saved_meal_')));
   assertEquals(await names({ own_data_write: false, gym_log_write: true, gym_write: true }), []);
 });
 
 Deno.test('a request passes on what was sent, a cleared field as null, and nothing that says the runner agreed', async () => {
   const { handler, calls } = setup();
   for (const [name, args] of REQUESTS) await call(handler, name, args);
-  assertEquals(calls, [['edit', EDIT], ['delete', WORKOUT_ID, 'req-own-0002'], ['water', WATER], ['meal', MEAL]]);
+  assertEquals(calls, [['edit', EDIT], ['delete', WORKOUT_ID, 'req-own-0002'], ['water', WATER], ['meal', MEAL], ['meal-delete', MEAL_ID, 'req-own-0005']]);
   for (const field of ['confirmed', 'approved', 'runner_agreed', 'is_public', 'user_id', 'source', 'metadata', 'routine_id']) {
     for (const [name, args] of REQUESTS) {
       const res = await call(handler, name, { ...args, [field]: true });
@@ -108,7 +112,7 @@ Deno.test('a request passes on what was sent, a cleared field as null, and nothi
       assertStringIncludes(res.content[0].text, field);
     }
   }
-  assertEquals(calls.length, 4);
+  assertEquals(calls.length, 5);
 });
 
 Deno.test('a request without its id, or for nothing it can name, never reaches the database', async () => {
@@ -125,6 +129,9 @@ Deno.test('a request without its id, or for nothing it can name, never reaches t
     ['request_saved_meal_edit', { ...MEAL, saved_meal_id: 'oats' }],
     ['request_saved_meal_edit', { ...MEAL, foods: [] }],
     ['request_saved_meal_edit', { ...MEAL, foods: [{ item_name: 'Milk', per_serving: 1 }] }],
+    ['request_saved_meal_delete', { saved_meal_id: MEAL_ID }],
+    ['request_saved_meal_delete', { ...MEAL_DELETE, saved_meal_id: 'oats' }],
+    ['request_saved_meal_delete', { ...MEAL_DELETE, name: 'Oats' }],
   ] as const) {
     assertEquals((await call(handler, name, args)).isError, true, JSON.stringify(args));
   }
@@ -151,7 +158,23 @@ Deno.test('a repeat says how the first request ended, and only an approved one a
   assertStringIncludes(askedText({ ...ASKED, status: 'refused' }), 'Do not ask again');
   assertStringIncludes(askedText({ ...ASKED, status: 'stale' }), 'or another one at that time, had changed');
   assertStringIncludes(askedText({ ...ASKED, kind: 'recipe', status: 'stale' }), 'the recipe had changed');
+  assertStringIncludes(askedText({ ...ASKED, kind: 'saved_meal', action: 'delete', fields: null, status: 'stale' }), 'the saved meal had changed');
   assertStringIncludes(askedText({ ...ASKED, status: 'undone' }), 'undid it');
+});
+
+Deno.test('a request the runner refused, left unanswered or changed under comes back as nothing changed, never as waiting or done', async () => {
+  for (const status of ['expired', 'refused', 'stale'] as const) {
+    const { handler } = setup({ status });
+    for (const [name, args] of REQUESTS) {
+      const res = await call(handler, name, args);
+      const label = `${name} ${status}`;
+      const text = res.content[0].text;
+      assert(!res.isError, label);
+      assert(text.startsWith('Nothing was changed: '), `${label}: ${text}`);
+      assert(!text.includes('is done') && !text.includes('Nothing has changed yet'), `${label}: ${text}`);
+      assertEquals([res.structuredContent.status, res.structuredContent.repeated], [status, true], label);
+    }
+  }
 });
 
 Deno.test('the list shows what is waiting, and never says it was done', async () => {
@@ -187,4 +210,18 @@ Deno.test('every request says a yes in the chat does not count, and the limits a
   assertStringIncludes(sql, `c_deletes_a_day constant integer := ${OWN_DELETES_A_DAY};`);
   assertStringIncludes(sql, `c_max_waiting constant integer := ${OWN_CHANGES_WAITING};`);
   assert(/interval '24 hours'/.test(sql));
+});
+
+Deno.test('asking to delete a saved meal says it goes to Recently deleted, never that it is gone, and its function is asked for the id alone', async () => {
+  const tools = (await rpc(setup().handler, 'tools/list')).tools as Array<{ name: string; description: string; inputSchema: { properties: object } }>;
+  const tool = tools.find((t) => t.name === 'request_saved_meal_delete')!;
+  assertStringIncludes(tool.description, 'goes to Recently deleted, where the runner can restore it for 28 days');
+  assertStringIncludes(tool.description, `at most ${OWN_DELETES_A_DAY} deletes a day`);
+  assertEquals(Object.keys(tool.inputSchema.properties).sort(), ['request_id', 'saved_meal_id']);
+  const res = await call(setup().handler, 'request_saved_meal_delete', MEAL_DELETE);
+  assertStringIncludes(res.content[0].text, 'Threkir is asking the runner about this delete');
+  assertEquals([res.structuredContent.kind, res.structuredContent.action, res.structuredContent.fields], ['saved_meal', 'delete', null]);
+  const sql = await Deno.readTextFile(new URL('../../migrations/20280728100000_request_saved_meal_delete.sql', import.meta.url));
+  assertStringIncludes(sql, 'public.mcp_request_saved_meal_delete(p_saved_meal_id uuid, p_request_id text)');
+  assertStringIncludes(sql, 'private.recently_deleted_enabled()');
 });

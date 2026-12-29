@@ -94,10 +94,17 @@ export function goalsView(row: GoalsRow, nowMs: number) {
   };
 }
 
+export const goalChangeNotice = (r: GoalChangeReply): { notice?: typeof PLAN_TEXT_NOTICE } =>
+  r.goals.some((g) => g.before?.title || g.after?.title) ? { notice: PLAN_TEXT_NOTICE } : {};
+
 export function goalChangeText(r: GoalChangeReply): string {
-  if (r.repeated) return `This change was already saved by an earlier call with the same request_id; nothing new was written. ${JSON.stringify(r)}`;
-  if (!r.changed) return `Nothing changed: the goals already held these values. ${JSON.stringify(r)}`;
-  return `Saved. To undo, send set_goals the "undo" object with a new request_id after the runner agrees. ${JSON.stringify(r)}`;
+  const head = r.repeated
+    ? 'This change was already saved by an earlier call with the same request_id; nothing new was written.'
+    : !r.changed
+    ? 'Nothing changed: the goals already held these values.'
+    : 'Saved. To undo, send set_goals the "undo" object with a new request_id after the runner agrees.';
+  const notice = goalChangeNotice(r).notice;
+  return `${head}${notice ? ` ${notice}` : ''} ${JSON.stringify(r)}`;
 }
 
 export function goalErrorText(err: unknown): string | null {
@@ -199,7 +206,7 @@ export function registerGoalTools(
     async (args, ctx) => {
       try {
         const reply = await deps.set(tokenOf(ctx.http?.authInfo), args);
-        return { content: [{ type: 'text' as const, text: goalChangeText(reply) }], structuredContent: reply };
+        return { content: [{ type: 'text' as const, text: goalChangeText(reply) }], structuredContent: { ...reply, ...goalChangeNotice(reply) } };
       } catch (err) {
         const text = goalErrorText(err);
         if (text === null) throw err;

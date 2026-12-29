@@ -36,6 +36,8 @@
     "mcp_gear": { "enabled": false },
     "mcp_gear_edit": { "enabled": false },
     "mcp_settings": { "enabled": false },
+    "mcp_run_notes": { "enabled": false },
+    "mcp_chat_question": { "enabled": false },
     "exercise_demos": { "enabled": false }
   },
   "function_env": {

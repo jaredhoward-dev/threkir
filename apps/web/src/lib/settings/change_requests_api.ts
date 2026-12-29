@@ -60,7 +60,10 @@ export function sendUndo(id: string): Promise<unknown> {
 /// them only at sign-in. The profile's unit column is read too, because an
 /// undo can hand the distance unit back to it. Throws when the settings could
 /// not be read; the answer is saved either way, and the caller only logs it.
-export async function showChangedSettings(): Promise<void> {
+/// `savedCopy` is for a tab told by another tab (`followSettingsChanges`):
+/// the tab that made the change wrote this browser's saved copy, so offline
+/// it is the newer one.
+export async function showChangedSettings(from: { savedCopy?: boolean } = {}): Promise<void> {
 	const uid = auth.user?.id;
 	if (!uid) return;
 	const [settings, profile] = await Promise.all([
@@ -68,8 +71,11 @@ export async function showChangedSettings(): Promise<void> {
 		supabase.rpc('get_my_profile', undefined, { get: true }).maybeSingle(),
 	]);
 	if (auth.user?.id !== uid) return;
-	if (settings.fromCache) throw new Error('settings not read from the server');
-	if (profile.error) console.warn('waiting for you: profile unit not read', profile.error);
-	else if (profile.data) auth.notePreferredUnit(parsePreferredUnit(profile.data.preferred_unit));
+	if (settings.fromCache && (!from.savedCopy || settings.universalUnknown)) {
+		throw new Error('settings not read from the server');
+	}
+	if (profile.error) console.warn('settings: profile unit not read', profile.error);
+	// Another tab may have signed in as somebody else since this one loaded.
+	else if (profile.data?.id === uid) auth.notePreferredUnit(parsePreferredUnit(profile.data.preferred_unit));
 	applyShellSettings(settings, auth.user?.preferred_unit);
 }

@@ -10057,6 +10057,12 @@ class AppLocalizationsDe extends AppLocalizations {
   String get recentlyDeletedKindRun => 'Lauf';
 
   @override
+  String get recentlyDeletedKindSavedMeal => 'Gespeicherte Mahlzeit';
+
+  @override
+  String get recentlyDeletedKindRecipe => 'Rezept';
+
+  @override
   String recentlyDeletedOn(String date) {
     return 'Gelöscht am $date';
   }
@@ -28979,6 +28985,37 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String connectedAppsOlderPage(String name) {
     return 'Diese App wurde verbunden, bevor Threkir einiges von dem unten Aufgeführten ergänzt hat. Sie kann deshalb weniger sehen und ändern. Um ihr auch den Rest zu erlauben, verbinde sie erneut über $name.';
+  }
+
+  @override
+  String connectedAppsRunNotesTitle(String name) {
+    return '$name darf die Titel und Notizen deiner Läufe lesen';
+  }
+
+  @override
+  String get connectedAppsRunNotesHint =>
+      'Deine Notizen können Angaben zu deiner Gesundheit enthalten, etwa eine Verletzung oder wie du dich gefühlt hast.';
+
+  @override
+  String connectedAppsRunNotesMixed(String name) {
+    return 'Nur ein Teil deiner Verbindungen zu $name kann sie lesen. Schalte dies aus oder ein, damit es für alle gilt.';
+  }
+
+  @override
+  String get connectedAppsRunNotesUnavailable => 'Im Moment nicht verfügbar.';
+
+  @override
+  String get connectedAppsRunNotesLoadFailed =>
+      'Es konnte nicht geladen werden, welche Apps die Titel und Notizen deiner Läufe lesen dürfen.';
+
+  @override
+  String connectedAppsRunNotesOn(String name) {
+    return '$name kann jetzt die Titel und Notizen deiner Läufe lesen.';
+  }
+
+  @override
+  String connectedAppsRunNotesOff(String name) {
+    return '$name kann die Titel und Notizen deiner Läufe nicht mehr lesen.';
   }
 
   @override

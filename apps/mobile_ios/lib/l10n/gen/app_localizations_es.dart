@@ -10039,6 +10039,12 @@ class AppLocalizationsEs extends AppLocalizations {
   String get recentlyDeletedKindRun => 'Carrera';
 
   @override
+  String get recentlyDeletedKindSavedMeal => 'Comida guardada';
+
+  @override
+  String get recentlyDeletedKindRecipe => 'Receta';
+
+  @override
   String recentlyDeletedOn(String date) {
     return 'Eliminado el $date';
   }
@@ -28963,6 +28969,38 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String connectedAppsOlderPage(String name) {
     return 'Esta app se conectó antes de que Threkir añadiera parte de lo que aparece abajo, así que puede ver y cambiar menos cosas. Para darle el resto, vuelve a conectarla desde $name.';
+  }
+
+  @override
+  String connectedAppsRunNotesTitle(String name) {
+    return '$name puede leer los títulos y las notas de tus carreras';
+  }
+
+  @override
+  String get connectedAppsRunNotesHint =>
+      'Tus notas pueden incluir datos de salud, como una lesión o cómo te sentiste.';
+
+  @override
+  String connectedAppsRunNotesMixed(String name) {
+    return 'Solo algunas de tus conexiones con $name pueden leerlos. Desactiva o activa esto para aplicarlo a todas.';
+  }
+
+  @override
+  String get connectedAppsRunNotesUnavailable =>
+      'No disponible en este momento.';
+
+  @override
+  String get connectedAppsRunNotesLoadFailed =>
+      'No se pudo cargar qué apps pueden leer los títulos y las notas de tus carreras.';
+
+  @override
+  String connectedAppsRunNotesOn(String name) {
+    return '$name ya puede leer los títulos y las notas de tus carreras.';
+  }
+
+  @override
+  String connectedAppsRunNotesOff(String name) {
+    return '$name ya no puede leer los títulos y las notas de tus carreras.';
   }
 
   @override

@@ -10,6 +10,8 @@ export const DELETED_ITEM_KIND_KEYS = {
 	gym_routine: 'recentlyDeleted.kindRoutine',
 	session_plan: 'recentlyDeleted.kindSessionPlan',
 	run: 'recentlyDeleted.kindRun',
+	saved_meal: 'recentlyDeleted.kindSavedMeal',
+	recipe: 'recentlyDeleted.kindRecipe',
 } as const satisfies Record<DeletedItemKind, MessageKey>;
 
 /// What to say about a restore, and whether the item is still in the trash.

@@ -1,9 +1,11 @@
+import 'package:api_client/api_client.dart' show ApiClient;
 import 'package:core_models/core_models.dart' show FoodEntry;
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart' show AppSpace, FieldColumn;
 
 import 'auth_error.dart' show friendlyError;
 import 'column_limits.dart';
+import 'deleted_items.dart' show DeletePromise, recentlyDeletedSwitch;
 import 'l10n/gen/app_localizations.dart';
 import 'l10n/locale_support.dart';
 import 'l10n/number_format.dart';
@@ -12,12 +14,13 @@ import 'local_meal_template_store.dart';
 import 'local_recipe_store.dart';
 import 'meal_template.dart';
 import 'nutrition_totals.dart' show mealSlots;
-import 'offline_sync_store.dart' show AccountMark;
+import 'offline_sync_store.dart' show AccountMark, OfflineSyncStore;
 import 'recipe.dart';
 import 'typed_decimal.dart';
 import 'widgets/char_limit_counter.dart';
 import 'widgets/nutrition_log_sheet.dart' show SavedFoodOption;
 import 'widgets/top_banner.dart';
+import 'widgets/undo_bar.dart' show undoQueue;
 
 /// The saved meals, then the saved recipes, for `showNutritionLogSheet`.
 ///
@@ -25,13 +28,17 @@ import 'widgets/top_banner.dart';
 /// entry; both go to the meal the runner chose, else to the one they were saved
 /// from (decisions § 3353). Nothing here syncs: after the form closes the caller drains [foods],
 /// and also [templates] and [recipes], since a delete reports nothing back.
-/// [mark] is of [foods], from when the form was asked for.
+/// [mark] is of [foods], from when the form was asked for. With [api], a saved
+/// food Recently deleted will keep is deleted with both outcomes offered. Each
+/// delete made in the form is added to [deleted], for [saySavedFoodsDeleted].
 List<SavedFoodOption> savedFoodOptions({
   required LocalFoodStore foods,
   required LocalMealTemplateStore templates,
   required LocalRecipeStore recipes,
   required AccountMark mark,
   required AppLocalizations l10n,
+  ApiClient? api,
+  List<DeletedSavedFood>? deleted,
 }) =>
     [
       for (final t in templates.templates)
@@ -43,7 +50,19 @@ List<SavedFoodOption> savedFoodOptions({
           savedSlots: _slots(t.items.map((it) => it.mealSlot ?? t.mealSlot)),
           onLog: (slot, startedAt) =>
               _logTemplate(foods, mark, t, slot, startedAt),
-          onDelete: () => templates.deleteLocal(t.id),
+          id: 'saved_meal:${t.id}',
+          onDelete: (promise) async {
+            await templates.deleteLocal(t.id, promise: promise);
+            deleted?.add((
+              store: templates,
+              id: t.id,
+              name: t.name,
+              forGood: promise == DeletePromise.forGood,
+            ));
+          },
+          canRestore: () =>
+              recentlyDeletedSwitch.onFor(api?.userId) == true &&
+              templates.isOnServer(t.id),
         ),
       for (final r in recipes.recipes)
         SavedFoodOption(
@@ -57,9 +76,69 @@ List<SavedFoodOption> savedFoodOptions({
           savedSlots: _slots([r.mealSlot]),
           onLog: (slot, startedAt) =>
               _logRecipe(foods, mark, r, slot, startedAt),
-          onDelete: () => recipes.deleteLocal(r.id),
+          id: 'recipe:${r.id}',
+          onDelete: (promise) async {
+            await recipes.deleteLocal(r.id, promise: promise);
+            deleted?.add((
+              store: recipes,
+              id: r.id,
+              name: r.name,
+              forGood: promise == DeletePromise.forGood,
+            ));
+          },
+          canRestore: () =>
+              recentlyDeletedSwitch.onFor(api?.userId) == true &&
+              recipes.isOnServer(r.id),
         ),
     ];
+
+/// A saved meal or recipe deleted in the food form.
+typedef DeletedSavedFood = ({
+  OfflineSyncStore store,
+  String id,
+  String name,
+  bool forGood,
+});
+
+/// Says where the saved food last deleted in the form went, once the deletes
+/// have been sent: to Recently deleted, as web's toast says, or for good when
+/// that was chosen. Nothing is said of one still waiting to be sent.
+void saySavedFoodsDeleted(BuildContext context, List<DeletedSavedFood> deleted) {
+  // Another delete's undo offer sits where the banner would.
+  if (deleted.isEmpty || !context.mounted || undoQueue.hasPending()) return;
+  final l10n = AppLocalizations.of(context);
+  final last = deleted.last;
+  if (last.store.wentToTrash(last.id)) {
+    showTopBanner(context, l10n.recentlyDeletedMoved(last.name),
+        duration: kTopBannerMaxDuration);
+  } else if (last.forGood && !last.store.rowsById.containsKey(last.id)) {
+    showTopBanner(context, l10n.recentlyDeletedDeletedForGood(last.name));
+  }
+}
+
+/// [savedFoodOptions] that follow their stores, so a form already open shows a
+/// meal or recipe restored from Recently deleted, or changed by an answer in
+/// Waiting for you, when the store is told and not at its next refresh.
+class LiveSavedFoods extends ValueNotifier<List<SavedFoodOption>> {
+  LiveSavedFoods(this._build, this._stores) : super(_build()) {
+    for (final store in _stores) {
+      store.addListener(_rebuild);
+    }
+  }
+
+  final List<SavedFoodOption> Function() _build;
+  final List<Listenable> _stores;
+
+  void _rebuild() => value = _build();
+
+  @override
+  void dispose() {
+    for (final store in _stores) {
+      store.removeListener(_rebuild);
+    }
+    super.dispose();
+  }
+}
 
 /// In the day's order; a food saved with no meal is one of the diary's snacks.
 List<String> _slots(Iterable<String?> saved) {

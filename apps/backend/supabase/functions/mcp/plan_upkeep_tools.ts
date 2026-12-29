@@ -6,6 +6,7 @@
 /// file describes the tools and words what comes back.
 
 import type { McpServer } from 'npm:@modelcontextprotocol/server@2.6.0';
+import { quoted } from './lib.ts';
 import { UUID_PATTERN } from './sessions.ts';
 import { strictInput } from './strict_input.ts';
 import { PLAN_TEXT_NOTICE, type PlanRow } from './training.ts';
@@ -88,10 +89,12 @@ export function resumedText(r: ResumedPlan): string {
     : `The plan is active again and ends on ${r.end_date}, with no dates moved. To undo this, pause it.`;
 }
 
+const named = (name: string | null) => (name === null ? 'a name connected apps cannot see, because it mentions heart rate' : quoted(name));
+
 export function renamedText(r: RenamedPlan): string {
   return r.changed
-    ? `The plan is now called ${JSON.stringify(r.name)}. To undo this, rename it back to ${JSON.stringify(r.previous_name)}.`
-    : `The plan was already called ${JSON.stringify(r.name)}; nothing was changed.`;
+    ? `The plan is now called ${named(r.name)}. To undo this, rename it back to ${quoted(r.previous_name)}.`
+    : `The plan was already called ${named(r.name)}; nothing was changed.`;
 }
 
 export function endedText(r: UpkeptPlan): string {
@@ -103,8 +106,9 @@ async function answer<B extends Record<string, unknown>>(write: () => Promise<B>
   try {
     const body = await write();
     // Only a name someone else may have written calls for the notice.
-    const structured = 'written_by' in body ? { about_text: PLAN_TEXT_NOTICE, ...body } : body;
-    return { content: [{ type: 'text' as const, text: text(body) }], structuredContent: structured };
+    const names = 'written_by' in body;
+    const structured = names ? { about_text: PLAN_TEXT_NOTICE, ...body } : body;
+    return { content: [{ type: 'text' as const, text: names ? `${text(body)}\n${PLAN_TEXT_NOTICE}` : text(body) }], structuredContent: structured };
   } catch (err) {
     const refused = planUpkeepErrorText(err);
     if (refused === null) throw err;

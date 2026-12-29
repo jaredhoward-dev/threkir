@@ -9939,6 +9939,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get recentlyDeletedKindRun => 'Run';
 
   @override
+  String get recentlyDeletedKindSavedMeal => 'Saved meal';
+
+  @override
+  String get recentlyDeletedKindRecipe => 'Recipe';
+
+  @override
   String recentlyDeletedOn(String date) {
     return 'Deleted $date';
   }
@@ -28637,6 +28643,37 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String connectedAppsOlderPage(String name) {
     return 'This app was connected before Threkir added some of what is listed below, so it can see and change less. To give it the rest, connect it again from $name.';
+  }
+
+  @override
+  String connectedAppsRunNotesTitle(String name) {
+    return '$name may read your run titles and notes';
+  }
+
+  @override
+  String get connectedAppsRunNotesHint =>
+      'Your notes can hold health details, like an injury or how you felt.';
+
+  @override
+  String connectedAppsRunNotesMixed(String name) {
+    return 'Only some of your connections to $name can read them. Turn this off or on to set them all.';
+  }
+
+  @override
+  String get connectedAppsRunNotesUnavailable => 'Not available right now.';
+
+  @override
+  String get connectedAppsRunNotesLoadFailed =>
+      'Couldn\'t load which apps may read your run titles and notes.';
+
+  @override
+  String connectedAppsRunNotesOn(String name) {
+    return '$name can now read your run titles and notes.';
+  }
+
+  @override
+  String connectedAppsRunNotesOff(String name) {
+    return '$name can no longer read your run titles and notes.';
   }
 
   @override

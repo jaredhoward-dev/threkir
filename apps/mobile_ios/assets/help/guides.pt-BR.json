@@ -51,7 +51,7 @@
               "Seu plano de treino, passado e futuro, com as etapas e as notas de cada treino. Uma nota que menciona a frequência cardíaca não é enviada.",
               "Suas sessões guiadas, seus treinos de academia (exercícios, séries, repetições e cargas) e suas rotinas de academia.",
               "Só se você tiver dado o consentimento de dados de saúde: seu registro alimentar, a água que você registrou em cada dia, suas metas nutricionais diárias e a nota de check-in que você deu antes de uma sessão guiada.",
-              "Só quando o Threkir ativar: os títulos e as notas das suas corridas. Um título ou uma nota que menciona a frequência cardíaca não é enviado.",
+              "Só quando o Threkir ativar, e só para um app em que você ligar: os títulos e as notas das suas corridas. É uma escolha à parte para cada app, desligada até você ligar, porque as notas podem conter dados de saúde. Um título ou uma nota que menciona a frequência cardíaca não é enviado.",
               "Só quando o Threkir ativar: seus tênis e bicicletas, o nome e a distância das suas rotas salvas, suas medalhas, sequências e desafios, e suas unidades, o primeiro dia da semana e a atividade padrão.",
               "Só quando o Threkir ativar, e apenas se você tiver dado o consentimento de dados de saúde: suas pontuações de prontidão e de carga de treino, e suas refeições salvas, receitas e plano de nutrição."
             ]
@@ -599,7 +599,7 @@
         "blocks": [
           {
             "type": "p",
-            "text": "Só quando o Threkir ativar: um registro alimentar, um treino de academia, uma rotina de academia ou um plano de sessão que você excluir vai para **Excluídos recentemente** e fica lá por 28 dias. Depois disso, a exclusão é definitiva. Enquanto não estiver ativado, tudo o que você excluir é apagado de vez na hora."
+            "text": "Só quando o Threkir ativar: um registro alimentar, um treino de academia, uma rotina de academia, um plano de sessão, uma refeição salva ou uma receita que você excluir vai para **Excluídos recentemente** e fica lá por 28 dias. Depois disso, a exclusão é definitiva. Enquanto não estiver ativado, tudo o que você excluir é apagado de vez na hora."
           },
           {
             "type": "steps",

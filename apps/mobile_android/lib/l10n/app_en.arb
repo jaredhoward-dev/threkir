@@ -12851,6 +12851,14 @@
   "@recentlyDeletedKindRun": {
     "description": "Recently deleted: kind of item, one recorded run"
   },
+  "recentlyDeletedKindSavedMeal": "Saved meal",
+  "@recentlyDeletedKindSavedMeal": {
+    "description": "Recently deleted: kind of item, one saved meal"
+  },
+  "recentlyDeletedKindRecipe": "Recipe",
+  "@recentlyDeletedKindRecipe": {
+    "description": "Recently deleted: kind of item, one saved recipe"
+  },
   "recentlyDeletedOn": "Deleted {date}",
   "@recentlyDeletedOn": {
     "description": "Recently deleted: when an item was deleted",
@@ -37061,6 +37069,54 @@
   "connectedAppsOlderPage": "This app was connected before Threkir added some of what is listed below, so it can see and change less. To give it the rest, connect it again from {name}.",
   "@connectedAppsOlderPage": {
     "description": "Connected apps: the app was approved on an earlier consent page; {name} is the app",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "connectedAppsRunNotesTitle": "{name} may read your run titles and notes",
+  "@connectedAppsRunNotesTitle": {
+    "description": "Connected apps: the switch that lets one app read run titles and notes, off by default; {name} is the app",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "connectedAppsRunNotesHint": "Your notes can hold health details, like an injury or how you felt.",
+  "@connectedAppsRunNotesHint": {
+    "description": "Connected apps: one plain sentence under the run titles and notes switch, saying notes can hold health details"
+  },
+  "connectedAppsRunNotesMixed": "Only some of your connections to {name} can read them. Turn this off or on to set them all.",
+  "@connectedAppsRunNotesMixed": {
+    "description": "Connected apps: under the run titles and notes switch when only some of the connections behind one app may read them; {name} is the app",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "connectedAppsRunNotesUnavailable": "Not available right now.",
+  "@connectedAppsRunNotesUnavailable": {
+    "description": "Connected apps: shown in place of the run titles and notes switch when the choice could not be read"
+  },
+  "connectedAppsRunNotesLoadFailed": "Couldn't load which apps may read your run titles and notes.",
+  "@connectedAppsRunNotesLoadFailed": {
+    "description": "Connected apps: the run titles and notes choices could not be loaded; a Try again button follows"
+  },
+  "connectedAppsRunNotesOn": "{name} can now read your run titles and notes.",
+  "@connectedAppsRunNotesOn": {
+    "description": "Connected apps: banner after the run titles and notes switch was turned on and saved; {name} is the app",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "connectedAppsRunNotesOff": "{name} can no longer read your run titles and notes.",
+  "@connectedAppsRunNotesOff": {
+    "description": "Connected apps: banner after the run titles and notes switch was turned off and saved; {name} is the app",
     "placeholders": {
       "name": {
         "type": "String"

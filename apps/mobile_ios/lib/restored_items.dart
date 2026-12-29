@@ -5,6 +5,8 @@ import 'backend_timeout.dart';
 import 'deleted_items.dart';
 import 'local_food_store.dart';
 import 'local_gym_store.dart';
+import 'local_meal_template_store.dart';
+import 'local_recipe_store.dart';
 import 'local_routine_store.dart';
 import 'local_run_store.dart';
 import 'offline_sync_store.dart';
@@ -27,10 +29,14 @@ class RestoredItems {
     LocalFoodStore? foodStore,
     LocalRoutineStore? routineStore,
     LocalRunStore? runStore,
+    LocalMealTemplateStore? mealStore,
+    LocalRecipeStore? recipeStore,
     this.timeout = kBackendLoadTimeout,
   })  : _gym = gymStore,
         _food = foodStore,
         _routines = routineStore,
+        _meals = mealStore,
+        _recipes = recipeStore,
         _runs = runStore ?? LocalRunStore.app;
 
   final ApiClient? api;
@@ -38,6 +44,8 @@ class RestoredItems {
   LocalGymStore? _gym;
   LocalFoodStore? _food;
   LocalRoutineStore? _routines;
+  LocalMealTemplateStore? _meals;
+  LocalRecipeStore? _recipes;
   final LocalRunStore? _runs;
 
   final List<OfflineSyncStore> _own = [];
@@ -55,6 +63,8 @@ class RestoredItems {
     if (_own.contains(_gym)) _gym = null;
     if (_own.contains(_food)) _food = null;
     if (_own.contains(_routines)) _routines = null;
+    if (_own.contains(_meals)) _meals = null;
+    if (_own.contains(_recipes)) _recipes = null;
     _own.clear();
   }
 
@@ -64,6 +74,10 @@ class RestoredItems {
       _food ??= await _opened(LocalFoodStore.app ?? _made(LocalFoodStore()));
   Future<LocalRoutineStore> _routineStore() async =>
       _routines ??= await _opened(_made(LocalRoutineStore()));
+  Future<LocalMealTemplateStore> _mealStore() async =>
+      _meals ??= await _opened(_made(LocalMealTemplateStore()));
+  Future<LocalRecipeStore> _recipeStore() async =>
+      _recipes ??= await _opened(_made(LocalRecipeStore()));
 
   static Future<T> _opened<T extends OfflineSyncStore>(T store) async {
     if (store.dir == null) await store.init();
@@ -81,6 +95,10 @@ class RestoredItems {
         store = await _gymStore();
       case DeletedItemKind.gymRoutine:
         store = await _routineStore();
+      case DeletedItemKind.savedMeal:
+        store = await _mealStore();
+      case DeletedItemKind.recipe:
+        store = await _recipeStore();
       case DeletedItemKind.sessionPlan:
         return;
       case DeletedItemKind.run:
@@ -158,6 +176,43 @@ class RestoredItems {
           StoredRoutine(
             row: json,
             exercises: StoredRoutineExercise.fromDetail(found.exercises),
+            syncState: SyncState.synced,
+            lastModifiedAt: storedClockOrEpoch(json['last_modified_at']),
+          ),
+          mark: mark,
+        );
+        return true;
+      case DeletedItemKind.savedMeal:
+        final store = await _mealStore();
+        final mark = store.accountMark();
+        final found = await api.fetchMealTemplateDetail(item.id);
+        if (found == null || !sameReader()) return false;
+        final json = found.template.toJson();
+        await store.installRestored(
+          StoredMealTemplate(
+            row: json,
+            items: [
+              for (final it in found.items) StoredMealTemplateItem.fromRow(it),
+            ],
+            syncState: SyncState.synced,
+            lastModifiedAt: storedClockOrEpoch(json['last_modified_at']),
+          ),
+          mark: mark,
+        );
+        return true;
+      case DeletedItemKind.recipe:
+        final store = await _recipeStore();
+        final mark = store.accountMark();
+        final found = await api.fetchRecipeDetail(item.id);
+        if (found == null || !sameReader()) return false;
+        final json = found.recipe.toJson();
+        await store.installRestored(
+          StoredRecipe(
+            row: json,
+            ingredients: [
+              for (final it in found.ingredients)
+                StoredRecipeIngredient.fromRow(it),
+            ],
             syncState: SyncState.synced,
             lastModifiedAt: storedClockOrEpoch(json['last_modified_at']),
           ),

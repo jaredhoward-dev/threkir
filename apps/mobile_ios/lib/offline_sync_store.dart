@@ -1429,7 +1429,8 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
 
   void _sayNotKept(DeletedItemKind kind, S item) {
     final row = item.toJson()['row'];
-    final name = row is Map ? row['title'] ?? row['item_name'] : null;
+    final name =
+        row is Map ? row['title'] ?? row['item_name'] ?? row['name'] : null;
     try {
       onDeleteNotKept?.call(kind, name is String ? name.trim() : '');
     } catch (e) {

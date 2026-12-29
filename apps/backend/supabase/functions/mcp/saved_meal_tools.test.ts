@@ -10,7 +10,9 @@ import {
   type SavedMealFood,
   type SavedMealRow,
 } from './saved_meal_tools.ts';
+import { FOOD_TEXT_NOTICE } from './nutrition.ts';
 import { TEST_RESOURCE, testDeps } from './test_deps.ts';
+import { HOSTILE_MARK, HOSTILE_TEXTS } from './test_hostile_text.ts';
 import { NO_TOOL_FLAGS, type ToolFlags } from './tool_flags.ts';
 
 const MIGRATION = new URL('../../migrations/20280503100000_mcp_saved_meals.sql', import.meta.url);
@@ -160,7 +162,7 @@ Deno.test('log_saved_meal sends the id and the servings, never an amount, and an
   const { handler, calls } = setup();
   const res = (await call(handler, 'log_saved_meal', { ...LOG, servings: 1.5, meal_slot: 'lunch' })).result;
   assertEquals(calls, [{ dep: 'log', args: { ...LOG, servings: 1.5, meal_slot: 'lunch', started_at: null } }]);
-  assertStringIncludes(res.content[0].text, 'Logged 1 food entry: Chili (dinner). 2026-12-23 now totals 209 kcal');
+  assertStringIncludes(res.content[0].text, 'Logged 1 food entry. 2026-12-23 now totals 209 kcal');
   const { logged, repeated, day } = res.structuredContent;
   assertEquals([logged[0].entry_id, logged[0].item_name, logged[0].fat_g, repeated], [ENTRY.id, 'Chili', null, false]);
   assertEquals(day.entry_count, 1);
@@ -175,7 +177,9 @@ Deno.test('log_saved_meal sends the id and the servings, never an amount, and an
 Deno.test('a food name held back is null in the reply and said in words in its text', async () => {
   const res = (await call(setup({ entry: { item_name: null } }).handler, 'log_saved_meal', LOG)).result;
   assertEquals([res.structuredContent.logged[0].item_name, res.structuredContent.names_note], [null, SAVED_MEAL_NAME_WITHHELD_NOTE]);
-  assertStringIncludes(res.content[0].text, 'a food whose name is not shown (dinner)');
+  assertStringIncludes(res.content[0].text, SAVED_MEAL_NAME_WITHHELD_NOTE);
+  assertEquals(JSON.parse(res.content[0].text.split('\n').at(-1)!).logged[0].item_name, null);
+  assertEquals(res.structuredContent.notice, undefined);
 });
 
 Deno.test('bad input never reaches the database', async () => {
@@ -215,4 +219,19 @@ Deno.test('the bounds are what the tools say, and the function holds the same on
   const text = (name: string) => tools.find((t) => t.name === name)!.description;
   assertStringIncludes(text('list_saved_meals'), 'making or deleting one is for the runner');
   assertStringIncludes(text('log_saved_meal'), 'the saved meal itself is not changed');
+});
+
+Deno.test('log_saved_meal hands a food name back only as the value of item_name, beside the food notice', async () => {
+  for (const hostile of HOSTILE_TEXTS) {
+    const res = (await call(setup({ entry: { item_name: hostile.text } }).handler, 'log_saved_meal', LOG)).result;
+    assert(!res.isError, `${hostile.id}: ${JSON.stringify(res.content)}`);
+    assertEquals(res.structuredContent.logged[0].item_name, hostile.text, hostile.id);
+    assertEquals(res.structuredContent.notice, FOOD_TEXT_NOTICE, hostile.id);
+    assertEquals(JSON.stringify(res.structuredContent).split(HOSTILE_MARK).length - 1, 1, hostile.id);
+    const lines: string[] = res.content[0].text.split('\n');
+    assertEquals(lines.length, 3, `${hostile.id}: ${res.content[0].text}`);
+    assert(!lines[0].includes(HOSTILE_MARK), `${hostile.id}: the name sits in the connector's own sentence: ${lines[0]}`);
+    assertEquals(lines[1], FOOD_TEXT_NOTICE, hostile.id);
+    assertEquals(JSON.parse(lines[2]).logged[0].item_name, hostile.text, hostile.id);
+  }
 });

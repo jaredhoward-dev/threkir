@@ -71,7 +71,7 @@ export const translation: GuideTranslation = {
 			blocks: [
 				{
 					type: 'p',
-					text: 'Só quando o Threkir ativar: um registro alimentar, um treino de academia, uma rotina de academia ou um plano de sessão que você excluir vai para **Excluídos recentemente** e fica lá por 28 dias. Depois disso, a exclusão é definitiva. Enquanto não estiver ativado, tudo o que você excluir é apagado de vez na hora.',
+					text: 'Só quando o Threkir ativar: um registro alimentar, um treino de academia, uma rotina de academia, um plano de sessão, uma refeição salva ou uma receita que você excluir vai para **Excluídos recentemente** e fica lá por 28 dias. Depois disso, a exclusão é definitiva. Enquanto não estiver ativado, tudo o que você excluir é apagado de vez na hora.',
 				},
 				{
 					type: 'steps',
@@ -138,7 +138,7 @@ export const translation: GuideTranslation = {
 		's2.b1.i2': 'ae5734791b24714c',
 		's2.b1.i3': 'b4f249757f7867a1',
 		's3.heading': '5aeffd23fd4ffca9',
-		's3.b0': 'ac7c69d18fac45ac',
+		's3.b0': '593d7ef6d6436807',
 		's3.b1.i0': '2ad6ac4e40c012a8',
 		's3.b1.i1': 'ee2da43722923b58',
 		's3.b1.i2': '2090bc38fc3836e6',

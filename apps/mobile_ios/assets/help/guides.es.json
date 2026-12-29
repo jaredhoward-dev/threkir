@@ -51,7 +51,7 @@
               "Tu plan de entrenamiento, pasado y futuro, con los pasos y las notas de cada entrenamiento. Una nota que menciona la frecuencia cardíaca no se envía.",
               "Tus sesiones guiadas, tus entrenamientos de gimnasio (ejercicios, series, repeticiones y cargas) y tus rutinas de gimnasio.",
               "Solo si has dado tu consentimiento de datos de salud: tu registro de comidas, el agua que registraste cada día, tus objetivos de nutrición diarios y la puntuación de estado que diste antes de una sesión guiada.",
-              "Solo cuando Threkir lo active: los títulos y las notas de tus carreras. Un título o una nota que menciona la frecuencia cardíaca no se envía.",
+              "Solo cuando Threkir lo active, y solo para una app en la que tú lo actives: los títulos y las notas de tus carreras. Es una elección aparte para cada app, desactivada hasta que la actives, porque las notas pueden contener datos de salud. Un título o una nota que menciona la frecuencia cardíaca no se envía.",
               "Solo cuando Threkir lo active: tus zapatillas y bicicletas, el nombre y la distancia de tus rutas guardadas, tus insignias, rachas y desafíos, y tus unidades, el primer día de tu semana y tu actividad predeterminada.",
               "Solo cuando Threkir lo active, y solo si has dado tu consentimiento de datos de salud: tus puntuaciones de preparación y de carga de entrenamiento, y tus comidas guardadas, recetas y plan de nutrición."
             ]
@@ -599,7 +599,7 @@
         "blocks": [
           {
             "type": "p",
-            "text": "Solo cuando Threkir lo active: una entrada de comida, un entrenamiento de gimnasio, una rutina de gimnasio o un plan de sesión que elimines pasa a **Eliminados recientemente** y se queda ahí 28 días. Después se elimina definitivamente. Mientras no esté activado, todo lo que elimines se borra definitivamente al momento."
+            "text": "Solo cuando Threkir lo active: una entrada de comida, un entrenamiento de gimnasio, una rutina de gimnasio, un plan de sesión, una comida guardada o una receta que elimines pasa a **Eliminados recientemente** y se queda ahí 28 días. Después se elimina definitivamente. Mientras no esté activado, todo lo que elimines se borra definitivamente al momento."
           },
           {
             "type": "steps",

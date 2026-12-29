@@ -8,6 +8,8 @@ import 'package:flutter_test/flutter_test.dart';
 import '../lib/deleted_items.dart';
 import '../lib/local_food_store.dart';
 import '../lib/local_gym_store.dart';
+import '../lib/local_meal_template_store.dart';
+import '../lib/local_recipe_store.dart';
 import '../lib/local_routine_store.dart';
 import '../lib/local_run_store.dart';
 import '../lib/offline_sync_store.dart';
@@ -147,7 +149,74 @@ class _Server extends ApiClient {
 
   @override
   Future<void> deleteGymRoutine(String id) => _delete(id, routines);
+
+  final Map<String, MealTemplateRow> meals = {};
+  final Map<String, RecipeRow> recipes = {};
+
+  @override
+  Future<({MealTemplateRow template, List<MealTemplateItemRow> items})?>
+      fetchMealTemplateDetail(String id) async {
+    _read();
+    final t = meals[id];
+    if (t == null) return null;
+    return (
+      template: t,
+      items: [
+        MealTemplateItemRow(
+          id: 'i1',
+          templateId: id,
+          position: 0,
+          itemName: 'Porridge',
+        ),
+      ],
+    );
+  }
+
+  @override
+  Future<void> deleteMealTemplate(String id) => _delete(id, meals);
+
+  @override
+  Future<({RecipeRow recipe, List<RecipeIngredientRow> ingredients})?>
+      fetchRecipeDetail(String id) async {
+    _read();
+    final r = recipes[id];
+    if (r == null) return null;
+    return (
+      recipe: r,
+      ingredients: [
+        RecipeIngredientRow(
+          id: 'n1',
+          recipeId: id,
+          position: 0,
+          itemName: 'Rice',
+          quantity: 1,
+        ),
+      ],
+    );
+  }
+
+  @override
+  Future<void> deleteRecipe(String id) => _delete(id, recipes);
 }
+
+MealTemplateRow _savedMeal(String id) => MealTemplateRow(
+      id: id,
+      userId: 'u1',
+      name: 'Race breakfast',
+      itemCount: 1,
+      lastModifiedAt: _at,
+      createdAt: _at,
+    );
+
+RecipeRow _recipe(String id) => RecipeRow(
+      id: id,
+      userId: 'u1',
+      name: 'Rice bowl',
+      servings: 2,
+      ingredientCount: 1,
+      lastModifiedAt: _at,
+      createdAt: _at,
+    );
 
 GymWorkoutRow _workout(String id, {DateTime? at}) => GymWorkoutRow(
       id: id,
@@ -200,6 +269,8 @@ void main() {
   late LocalGymStore gym;
   late LocalFoodStore food;
   late LocalRoutineStore routines;
+  late LocalMealTemplateStore meals;
+  late LocalRecipeStore recipes;
   late RestoredItems restored;
 
   Directory sub(String name) => Directory('${tmp.path}/$name');
@@ -213,11 +284,17 @@ void main() {
     await gym.init(overrideDirectory: sub('gym'));
     await food.init(overrideDirectory: sub('food'));
     await routines.init(overrideDirectory: sub('routines'));
+    meals = LocalMealTemplateStore();
+    recipes = LocalRecipeStore();
+    await meals.init(overrideDirectory: sub('meals'));
+    await recipes.init(overrideDirectory: sub('recipes'));
     restored = RestoredItems(
       api: server,
       gymStore: gym,
       foodStore: food,
       routineStore: routines,
+      mealStore: meals,
+      recipeStore: recipes,
     );
   });
 
@@ -259,6 +336,24 @@ void main() {
       deleteHere: (s) => (s as LocalRoutineStore).deleteLocal('a'),
       another: LocalRoutineStore.new,
     ),
+    DeletedItemKind.savedMeal: (
+      store: () => meals,
+      hold: () => meals.replaceFromServer([
+            (template: _savedMeal('a').toJson(), items: const []),
+          ]),
+      putBack: () => server.meals['a'] = _savedMeal('a'),
+      deleteHere: (s) => (s as LocalMealTemplateStore).deleteLocal('a'),
+      another: LocalMealTemplateStore.new,
+    ),
+    DeletedItemKind.recipe: (
+      store: () => recipes,
+      hold: () => recipes.replaceFromServer([
+            (recipe: _recipe('a').toJson(), ingredients: const []),
+          ]),
+      putBack: () => server.recipes['a'] = _recipe('a'),
+      deleteHere: (s) => (s as LocalRecipeStore).deleteLocal('a'),
+      another: LocalRecipeStore.new,
+    ),
   };
 
   bool live(OfflineSyncStore store) =>
@@ -277,6 +372,23 @@ void main() {
         final relaunched = k.another();
         await relaunched.init(overrideDirectory: k.store().dir);
         expect(live(relaunched), isTrue);
+      });
+
+      test('a page with its own open store shows it without a refresh',
+          () async {
+        final page = k.another();
+        await page.init(overrideDirectory: k.store().dir);
+        addTearDown(page.dispose);
+        expect(page.rowsById, isEmpty);
+        var told = 0;
+        page.addListener(() => told++);
+
+        k.putBack();
+        await restored.prepare(item);
+        expect(await restored.show(item), isTrue);
+
+        expect(live(page), isTrue);
+        expect(told, greaterThan(0));
       });
 
       test('a delete still waiting here never reaches the restored row',
@@ -345,6 +457,8 @@ void main() {
           gymStore: gym,
           foodStore: food,
           routineStore: routines,
+          mealStore: meals,
+          recipeStore: recipes,
           timeout: const Duration(milliseconds: 50),
         );
         await expectLater(

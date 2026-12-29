@@ -7,8 +7,9 @@
 --   3. A delete waits too; their yes puts the session in Recently deleted, and
 --      a restore brings back the same row, session keys included.
 --   4. Another runner's session is not found.
+--   5. A stale delete, a refusal and an expired edit or delete change nothing.
 begin;
-select plan(11);
+select plan(22);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 select ('6d400000-0000-4000-8000-0000000000' || k)::uuid, 'authenticated', 'authenticated', k || '@sessionchanges.local', '', now(), now()
@@ -121,6 +122,39 @@ select is(pg_temp.session_row(), (select v from t where k = 'before'), 'a restor
 -- ── 4. Another runner's ──
 select alike(pg_temp.app_error($$mcp_request_gym_workout_delete('6d400000-0000-4000-8000-0000000001b2', 'pgtap-schange-04')$$),
   'MCPN1 The runner has no gym workout%', 'another runner''s session is not found');
+
+-- ── 5. Stale, refused, expired ──
+create function pg_temp.answer(p_k text, p_yes boolean) returns text language sql as $$
+  select pg_temp.runner(format('answer_change_request(%L, %L)', (select v ->> 'change_id' from t where k = p_k), p_yes)) #>> '{}';
+$$;
+create function pg_temp.expire(p_k text) returns void language sql as $$
+  update public.change_requests set created_at = now() - interval '24 hours' where id = (select (v ->> 'change_id')::uuid from t where k = p_k);
+$$;
+insert into t select 'late', pg_temp.app($$mcp_request_gym_workout_delete('6d400000-0000-4000-8000-0000000001a1', 'pgtap-schange-05')$$);
+update gym_workouts set notes = 'Felt good', last_modified_at = last_modified_at + interval '1 second' where id = '6d400000-0000-4000-8000-0000000001a1';
+select is(pg_temp.answer('late', true), 'stale', 'a session changed on the phone since the app asked is not deleted');
+select is((select notes from gym_workouts where id = '6d400000-0000-4000-8000-0000000001a1'), 'Felt good', 'and stays as the phone left it');
+insert into t select 'row1', pg_temp.session_row() || (select jsonb_build_object('title', title) from gym_workouts where id = '6d400000-0000-4000-8000-0000000001a1');
+insert into t select 'no', pg_temp.app($$mcp_request_gym_workout_edit('{"request_id": "pgtap-schange-06", "workout_id": "6d400000-0000-4000-8000-0000000001a1", "title": "Refused"}')$$);
+select is(pg_temp.answer('no', false), 'refused', 'the runner refuses a new title');
+select is(pg_temp.answer('no', true), 'not_found', 'and a yes after the no finds nothing');
+select is((select row(r ->> 'change_id', r ->> 'status', r ->> 'repeated')::text from pg_temp.app($$mcp_request_gym_workout_edit('{"request_id": "pgtap-schange-06", "workout_id": "6d400000-0000-4000-8000-0000000001a1", "title": "Refused"}')$$) r),
+  (select row(v ->> 'change_id', 'refused', 'true')::text from t where k = 'no'), 'the app sending it again is told it was refused and asks nothing new');
+insert into t select 'no-gone', pg_temp.app($$mcp_request_gym_workout_delete('6d400000-0000-4000-8000-0000000001a1', 'pgtap-schange-09')$$);
+select is(pg_temp.answer('no-gone', false), 'refused', 'the runner refuses a delete');
+insert into t select 'old', pg_temp.app($$mcp_request_gym_workout_edit('{"request_id": "pgtap-schange-07", "workout_id": "6d400000-0000-4000-8000-0000000001a1", "title": "Too late"}')$$);
+select pg_temp.expire('old');
+select is(pg_temp.answer('old', true), 'expired', 'a title unanswered for a day is not applied');
+insert into t select 'old-gone', pg_temp.app($$mcp_request_gym_workout_delete('6d400000-0000-4000-8000-0000000001a1', 'pgtap-schange-08')$$);
+select pg_temp.expire('old-gone');
+select is(pg_temp.answer('old-gone', true), 'expired', 'nor is a delete');
+select is((select row(r ->> 'change_id', r ->> 'status', r ->> 'repeated')::text from pg_temp.app($$mcp_request_gym_workout_delete('6d400000-0000-4000-8000-0000000001a1', 'pgtap-schange-08')$$) r),
+  (select row(v ->> 'change_id', 'expired', 'true')::text from t where k = 'old-gone'), 'and the app sending the delete again is told it expired');
+select is(pg_temp.session_row() || (select jsonb_build_object('title', title) from gym_workouts where id = '6d400000-0000-4000-8000-0000000001a1'),
+  (select v from t where k = 'row1'), 'the session is exactly as it was, title included');
+select is((select string_agg(c.status, ' ' order by t.k collate "C") from t join change_requests c on c.id = (t.v ->> 'change_id')::uuid
+            where t.k in ('no', 'no-gone', 'old-gone')),
+  'refused refused waiting', 'and none of the three is recorded as a change the app made');
 
 select * from finish();
 rollback;

@@ -229,6 +229,8 @@ Run detail and History's bulk delete share `deleteRunsEverywhere` (`run_deletion
 
 Each read has its own catch and timeout. A resume within a minute of the last answered refresh does nothing; a pull always reads; an unanswered one does not count. Nothing is read while a run is being started, recorded or saved (`runSessionBusy`), so the recorder keeps what it started with, and one refresh follows when it ends.
 
+A change the runner makes on the server from the phone (an Undo, a Start plan, removing an app, an answer under Waiting for you) asks for the same refresh at once (`refreshAfterServerChange`). When the change is itself one of the reads, the caller asks which with `refreshAnsweringAfterServerChange`: an approved or undone `setting` request waits for that refresh's settings read and for nothing else, makes no read of its own, and says so when the phone could not load it. A run being recorded, or being signed out, answers "not loaded" without a read.
+
 ### Triggers for a push
 
 ```

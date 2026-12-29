@@ -93,6 +93,7 @@ const GATED_DEPS: Partial<McpDeps> = {
   savedMeals: {} as McpDeps['savedMeals'],
   savedRoutes: {} as McpDeps['savedRoutes'],
   settings: {} as McpDeps['settings'],
+  runNotes: {} as McpDeps['runNotes'],
   water: {} as McpDeps['water'],
   nutritionPlan: {} as McpDeps['nutritionPlan'],
   planDrafts: {} as McpDeps['planDrafts'],
@@ -123,6 +124,7 @@ const GATED_TOOLS = [
   'log_saved_meal',
   'list_saved_routes',
   'list_settings',
+  'list_run_notes',
   'request_setting_change',
   'add_water',
   'draft_training_plan',
@@ -213,10 +215,15 @@ Deno.test('no line of connector code names an assistant outside the allowlist, o
 // is German for beats a minute.
 const PATTERNS_ONLY = 'private.mcp_mentions_heart_rate';
 
+// A format() template whose `%1$I` positions read as an amount of money. It
+// builds an insert and no reply holds it; reached through the approval
+// public.mcp_answer_change_request shares with the app (decisions § 3563).
+const FORMAT_ONLY = 'private.insert_saved_rows';
+
 function sqlProblems(functions: Map<string, SqlFunction[]>): string[] {
   const problems: string[] = [];
   for (const [name, defs] of functions) {
-    if (name === PATTERNS_ONLY) continue;
+    if (name === PATTERNS_ONLY || name === FORMAT_ONLY) continue;
     for (const { file, text } of defs) {
       for (const s of sqlStrings(text)) {
         const named = s.match(ASSISTANT);
@@ -240,6 +247,7 @@ Deno.test('no text in a connector SQL function, as last defined, names an assist
   // A helper with no mcp_ prefix, in a migration whose name has none either.
   assert(functions.has('private.plan_change_fields'), 'the functions a connector function calls went unread');
   assert(functions.has(PATTERNS_ONLY), `${PATTERNS_ONLY} is gone: drop its exemption`);
+  assert(functions.has(FORMAT_ONLY), `${FORMAT_ONLY} is no longer reached: drop its exemption`);
   assertEquals(sqlProblems(functions), []);
 });
 

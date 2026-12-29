@@ -10,6 +10,7 @@
 /// applies. This file shapes what goes in and turns the function's refusals
 /// into the text Claude reads.
 
+import { refusalWords } from './failures.ts';
 import { type Restorable, restoreText } from './trash.ts';
 
 export const MANUAL_RUN_ACTIVITY_TYPES = ['run', 'walk', 'hike', 'cycle', 'stroller'] as const;
@@ -80,7 +81,7 @@ export const TRAINING_WRITE_CODES = ['MCPV1', 'MCPN1', 'MCPF1', 'MCPL1', 'MCPP1'
 /// its message.
 export function trainingWriteFailure(error: { code?: string; message: string }, fallback: string): Error {
   if (error.code && (TRAINING_WRITE_CODES as readonly string[]).includes(error.code)) {
-    return new TrainingWriteError(error.code, error.message);
+    return new TrainingWriteError(error.code, refusalWords(error.message));
   }
   return new Error(error.code ?? fallback);
 }

@@ -612,6 +612,47 @@ void main() {
     expect(held.partial, isFalse);
   });
 
+  test(
+      'a saved meal or recipe delete says its usual meal, its servings and the whole of one serving',
+      () {
+    const perServing = {
+      'calories': 403.5,
+      'protein_g': 10.6,
+      'carbs_g': 79,
+      'fat_g': null,
+    };
+    final meal = _edit({'meal_slot': 'breakfast', 'per_serving': perServing},
+        null,
+        action: 'delete', kind: 'saved_meal');
+    final held = deleteFacts(_l10n, 'en', meal);
+    expect([
+      for (final f in held.facts) '${f.label}: ${f.value}'
+    ], [
+      'Meal: Breakfast',
+      'One serving: 403.5 kcal, 10.6 g protein, 79 g carbs',
+    ]);
+    expect(held.partial, isFalse);
+    expect(changeRequestKind(_l10n, meal), 'Saved meal');
+    expect(changeRequestDate(meal), isNull);
+    final recipe = deleteFacts(
+        _l10n,
+        'en',
+        _edit({'meal_slot': null, 'servings': 2, 'per_serving': perServing},
+            null,
+            action: 'delete', kind: 'recipe'));
+    expect([for (final f in recipe.facts) f.label],
+        ['Servings it makes', 'One serving']);
+    expect(recipe.partial, isFalse);
+    expect(
+        deleteFacts(
+                _l10n,
+                'en',
+                _edit({'meal_slot': null, 'foods': <dynamic>[]}, null,
+                    action: 'delete', kind: 'saved_meal'))
+            .partial,
+        isTrue);
+  });
+
   test('a deleted item says what it held', () {
     final r = _edit({
       'title': 'Leg day',

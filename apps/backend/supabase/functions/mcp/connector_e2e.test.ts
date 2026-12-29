@@ -78,6 +78,7 @@ const READ_TOOLS = [
   'list_gym_workouts',
   'list_personal_records',
   'list_recent_runs',
+  'list_run_notes',
   'list_saved_meals',
   'list_saved_routes',
   'list_session_plans',
@@ -120,6 +121,7 @@ const WRITE_TOOLS = [
   'request_gym_workout_edit',
   'request_run_delete',
   'request_run_edit',
+  'request_saved_meal_delete',
   'request_saved_meal_edit',
   'request_session_delete',
   'request_session_edit',
@@ -1383,6 +1385,69 @@ Deno.test({
       assertEquals(await (await rpcAs(morgan.token, 'undo_change_request', { p_id: asked.change_id })).json(), 'undone');
       assertEquals(await prefs(), before, 'the undo puts it back');
       await level('add');
+    });
+
+    await t.step('run titles and notes reach an app only after the runner allows that app, and heart rate is held back', async () => {
+      const json = { 'Content-Type': 'application/json' };
+      const rpcAs = (token: string, fn: string, body: unknown) =>
+        rest(token, `/rest/v1/rpc/${fn}`, { method: 'POST', headers: json, body: JSON.stringify(body) });
+      const WORDS = /Canal out and back|Shins sore|Threshold blocks|Sat at 158/;
+      const made = await rest(morgan.token, '/rest/v1/runs', {
+        method: 'POST',
+        headers: { ...json, Prefer: 'return=representation' },
+        body: JSON.stringify(
+          [
+            { started_at: '2019-04-02T08:00:00Z', metadata: { title: 'Canal out and back', notes: 'Shins sore on the cobbles' } },
+            { started_at: '2019-04-03T08:00:00Z', metadata: { title: 'Threshold blocks', notes: 'Sat at 158 bpm for the last one' } },
+          ].map((r) => ({ ...r, user_id: morgan.userId, duration_s: 1800, distance_m: 5000, source: 'app', activity_type: 'run' })),
+        ),
+      });
+      assertEquals(made.status, 201, 'the runner saves two runs with a title and a note');
+      const ids: string[] = (await made.json()).map((r: { id: string }) => r.id);
+      const choose = async (p_allowed: boolean) => {
+        const res = await rpcAs(morgan.token, 'set_connector_run_notes', { p_client_id: clientId, p_allowed });
+        await res.body?.cancel();
+        assert(res.status < 300, `the runner sets the choice to ${p_allowed} (got ${res.status})`);
+      };
+      const chosen = async () =>
+        (await (await rpcAs(morgan.token, 'list_connector_run_notes', {})).json()).find(
+          (a: { client_id: string }) => a.client_id === clientId,
+        )?.run_notes_allowed;
+      try {
+        assertEquals(await chosen(), false, 'off until the runner turns it on');
+        const off = await morganMcp.call('list_run_notes', {});
+        refused(off, 'list_run_notes before the runner allows it');
+        assert(!WORDS.test(JSON.stringify(off)), 'the refusal carries nothing of a title or note');
+        const direct = await rpcAs(morganMcp.token, 'mcp_list_run_notes', {});
+        const directText = await direct.text();
+        assert(direct.status >= 400 && !WORDS.test(directText), `the database refuses the app's own token too (got ${direct.status})`);
+        const self = await rpcAs(morganMcp.token, 'set_connector_run_notes', { p_client_id: clientId, p_allowed: true });
+        await self.body?.cancel();
+        assert(self.status >= 400, `the app cannot allow itself (got ${self.status})`);
+        assertEquals(await chosen(), false);
+
+        await choose(true);
+        const body = ok(await morganMcp.call('list_run_notes', { before: '2019-04-04T00:00:00Z', limit: 2 }), 'list_run_notes');
+        assertEquals(
+          // deno-lint-ignore no-explicit-any
+          body.runs.map((r: any) => [r.run_id, r.title, r.notes, r.notes_held_back]),
+          [
+            [ids[1], 'Threshold blocks', null, true],
+            [ids[0], 'Canal out and back', 'Shins sore on the cobbles', false],
+          ],
+          'both runs, the note that mentions heart rate held back',
+        );
+        assertEquals(body.held_back, 1);
+        assert(!JSON.stringify(body).includes('158'), 'the held-back note is nowhere in the reply');
+
+        await choose(false);
+        const again = await morganMcp.call('list_run_notes', {});
+        refused(again, 'list_run_notes after the runner turns it off');
+        assert(!WORDS.test(JSON.stringify(again)), 'and that refusal carries nothing either');
+      } finally {
+        await choose(false);
+        for (const id of ids) await (await rest(morgan.token, `/rest/v1/runs?id=eq.${id}`, { method: 'DELETE' })).body?.cancel();
+      }
     });
 
     await t.step('a run an app asks to delete leaves public reads when the runner approves, and comes back on undo', async () => {

@@ -1,6 +1,7 @@
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 
+import 'deleted_items.dart';
 import 'offline_sync_store.dart';
 
 /// Sync state for a single meal template. Alias of the shared [SyncState] so
@@ -216,13 +217,19 @@ class LocalMealTemplateStore extends OfflineSyncStore<StoredMealTemplate> {
   /// disappears immediately; a synced template becomes a pendingDelete
   /// tombstone so the next sync issues the server DELETE (which cascades the
   /// items). Logged food_log entries are untouched.
-  Future<void> deleteLocal(String id) => deleteRow(
+  ///
+  /// It goes to Recently deleted when it is sent, unless [promise] or the
+  /// switch is off (decisions § 3555).
+  Future<void> deleteLocal(String id,
+          {DeletePromise promise = DeletePromise.none}) =>
+      deleteRow(
         id,
         (existing) => StoredMealTemplate(
           row: existing.row,
           items: existing.items,
           syncState: SyncState.pendingDelete,
         ),
+        promise: promise,
       );
 
   /// Replace the in-memory state from a fresh server fetch (each template with
@@ -333,8 +340,17 @@ class LocalMealTemplateStore extends OfflineSyncStore<StoredMealTemplate> {
   }
 
   @override
-  Future<void> pushDelete(ApiClient api, StoredMealTemplate stored) =>
-      api.deleteMealTemplate(stored.id);
+  Future<void> pushDelete(ApiClient api, StoredMealTemplate stored) async =>
+      noteDeleteAnswer(
+        stored.id,
+        await sendDelete(
+          api,
+          DeletedItemKind.savedMeal,
+          stored.id,
+          promise: deletePromiseOf(stored.id),
+          permanently: () => api.deleteMealTemplate(stored.id),
+        ),
+      );
 
   static List<MealTemplateItemInput> _itemsToInput(
           List<StoredMealTemplateItem> items) =>

@@ -49,6 +49,7 @@ export const TOOL_PAGES: Readonly<Record<string, number>> = {
   request_session_delete: 3,
   request_water_total: 3,
   request_saved_meal_edit: 3,
+  request_saved_meal_delete: 3,
   request_run_edit: 3,
   request_run_delete: 3,
   request_gym_routine_edit: 3,
@@ -86,6 +87,7 @@ export const TOOL_PAGES: Readonly<Record<string, number>> = {
   tag_run_gear: 3,
 
   undo_manual_run: 4,
+  list_run_notes: 4,
 };
 
 const APPROVE_AGAIN =

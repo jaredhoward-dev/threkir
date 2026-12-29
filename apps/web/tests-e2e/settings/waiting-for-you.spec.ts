@@ -169,6 +169,38 @@ test.describe('/settings/account/waiting — Waiting for you', () => {
 		expect(sent).toEqual([{ p_id: removal().id, p_approve: false }]);
 	});
 
+	test('a saved meal delete says what the meal holds, and approving it moves it to Recently deleted', async ({ mockRoute }) => {
+		const meal = removal({
+			id: '51111111-1111-4111-8111-111111111111',
+			item_kind: 'saved_meal',
+			item_name: 'E2E oats',
+			item_date: null,
+			before: { meal_slot: 'breakfast', per_serving: { calories: 403.5, protein_g: 10.6, carbs_g: 79, fat_g: 5.3 } },
+		});
+		let rows: unknown[] = [meal];
+		const sent: unknown[] = [];
+		await mockRoute(page, LIST, (route) => reply(route, rows));
+		await mockRoute(page, ANSWER, (route) => {
+			sent.push(route.request().postDataJSON());
+			rows = [{ ...meal, status: 'applied' }];
+			return reply(route, 'applied');
+		});
+		await page.goto('/settings/account/waiting');
+		const card = page.getByTestId('waiting-request');
+		await expect(card).toContainText('Saved meal');
+		await expect(card).toContainText('E2E oats');
+		await expect(card).toContainText('Claude wants to delete this.');
+		await expect(card).toContainText('Recently deleted');
+		await expect(card).toContainText('Breakfast');
+		await expect(card).toContainText('403.5 kcal');
+		await expect(card).toContainText('5.3 g fat');
+		await expect(page.getByTestId('waiting-partial')).toHaveCount(0);
+
+		await card.getByTestId('waiting-approve').click();
+		await expect(page.getByTestId('toast-live-polite')).toContainText('E2E oats is deleted.');
+		expect(sent).toEqual([{ p_id: meal.id, p_approve: true }]);
+	});
+
 	for (const [answer, said] of [
 		['stale', 'Something changed after the app asked'],
 		['expired', 'The time to answer ran out'],
@@ -185,6 +217,56 @@ test.describe('/settings/account/waiting — Waiting for you', () => {
 			await page.getByTestId('waiting-approve').click();
 			await expect(page.getByText(said).first()).toBeAttached();
 			await expect(page.getByTestId('waiting-empty')).toBeVisible();
+		});
+	}
+
+	for (const [answer, said] of [
+		['expired', 'The time to answer ran out'],
+		['not_found', 'This request is no longer waiting'],
+	]) {
+		test(`"${answer}" to a refusal says so, and only the other request is left to answer`, async ({ mockRoute }) => {
+			let rows: unknown[] = [edit(), removal()];
+			const sent: unknown[] = [];
+			await mockRoute(page, LIST, (route) => reply(route, rows));
+			await mockRoute(page, ANSWER, (route) => {
+				sent.push(route.request().postDataJSON());
+				rows = [removal()];
+				return reply(route, answer);
+			});
+			await page.goto('/settings/account/waiting');
+			const cards = page.getByTestId('waiting-request');
+			await expect(cards).toHaveCount(2);
+			await cards.filter({ hasText: 'E2E push day' }).getByTestId('waiting-refuse').click();
+			await expect(page.getByText(said).first()).toBeAttached();
+			await expect(cards).toHaveCount(1);
+			await expect(cards).toContainText('E2E leg day');
+			await expect(page.getByTestId('waiting-applied')).toHaveCount(0);
+			await expect(page.getByTestId('waiting-problem')).toHaveCount(0);
+			expect(sent).toEqual([{ p_id: edit().id, p_approve: false }]);
+		});
+	}
+
+	for (const [answer, said] of [
+		['expired', 'The time to undo this ran out'],
+		['not_found', 'This can no longer be undone'],
+	]) {
+		test(`"${answer}" to an undo says so, and the change is no longer offered`, async ({ mockRoute }) => {
+			let rows: unknown[] = [edit({ status: 'applied' })];
+			const sent: unknown[] = [];
+			await mockRoute(page, LIST, (route) => reply(route, rows));
+			await mockRoute(page, UNDO, (route) => {
+				sent.push(route.request().postDataJSON());
+				rows = [];
+				return reply(route, answer);
+			});
+			await page.goto('/settings/account/waiting');
+			await expect(page.getByTestId('waiting-applied')).toContainText('Changed by Claude');
+			await page.getByRole('button', { name: 'Undo E2E push day', exact: true }).click();
+			await expect(page.getByText(said).first()).toBeAttached();
+			await expect(page.getByTestId('waiting-applied')).toHaveCount(0);
+			await expect(page.getByTestId('waiting-empty')).toBeVisible();
+			await expect(page.getByTestId('waiting-problem')).toHaveCount(0);
+			expect(sent).toEqual([{ p_id: edit().id }]);
 		});
 	}
 

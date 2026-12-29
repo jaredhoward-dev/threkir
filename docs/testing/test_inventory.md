@@ -199,7 +199,7 @@ The web half of refusing a Claude connector's token ([decisions § 3039](../arch
 
 The Edge Function half ([decisions § 3039](../architecture/decisions.md)): the same claim test (a cron secret is not a connector token either); `refuseConnectorTokens` answers 403 `connector_token_not_allowed` before the handler runs and passes everything else through; every function that takes a user JWT (`verify_jwt` on, or an `auth.getUser` / `/auth/v1/user` call) wraps `Deno.serve` in it; and the one exemption, `mcp`, is not stale.
 
-### `apps/backend/supabase/functions/mcp/nutrition.test.ts` — 22 tests
+### `apps/backend/supabase/functions/mcp/nutrition.test.ts` — 23 tests
 
 The connector's `list_food_log` tool (issue #1659, [decisions § 3038](../architecture/decisions.md)): its `sumMacros` body is the web's and a slotless entry is a snack as the web files it; nulls count as 0 and each total is rounded once; the tool is titled read-only, idempotent and closed-world and takes no user id; with the `mcp_food_log` feature flag off (read on every request, or no nutrition deps) it is not registered and a call reads nothing; without health-data consent it says how to turn it on and reads no food; it reads as the token's user over whole days in the runner's zone and totals each day; a range over the 31-day cap, a reversed range and a non-date are refused, and the cap itself and the default week ending today are accepted; a full page is reported incomplete and an empty window says so; an unreadable timestamp is skipped rather than guessed.
 
@@ -778,7 +778,7 @@ Source scan (decisions § 2999): no string literal under `lib/screens` or `lib/w
 
 Source scan: run detail, the public run page and the sections they draw spell no 20 or 24 dp side margin of their own; the margin is `AppInsets.gutter`.
 
-### `apps/mobile_ios/test/` — 1,224 files, byte-for-byte
+### `apps/mobile_ios/test/` — 1,225 files, byte-for-byte
 
 After the April 2026 mobile-codebase unification, `apps/mobile_ios/test/` is kept identical to `apps/mobile_android/test/` via `diff -rq`. Every test file documented above runs on the iOS target too **locally** — `melos run test` has no scope filter — but **not in CI**: the `test-packages` job scopes `melos exec` to `run_recorder`, `mobile_android`, `api_client`, `gpx_parser`, `ui_kit` and `core_models`, and `mobile_ios` is not among them. That is not a gap for byte-identical Dart, but it is why a test gated on an `ios/` file being present asserts nothing on any CI run — two such groups existed and were removed in favour of `scripts/check_ios_native_declarations.mjs` (decisions.md § 742). Per-target counts: `flutter test` compiles separately, so each test file is executed twice when you run both apps locally. Don't add iOS-specific test files — every test belongs in both apps. The architecture-guard tests under `apps/mobile_android/test/architecture_guards_test.dart` read `lib/screens/run_screen.dart` from the working directory, so they pin the same invariants on both targets.
 
@@ -1225,7 +1225,7 @@ Pure tests for the Open Food Facts client (`food_search.ts`, injectable-fetcher 
 
 Pure tests for the daily nutrition aggregation (`nutrition_totals.ts`; Dart twin `nutrition_totals_test.dart`). `sumMacros` sums fields treating null as zero (zeros for an empty day); `groupByMealSlot` orders slots and omits empty ones (null slot folds into snack); `ringFraction` clamps to [0,1] and returns null on a missing/zero target.
 
-### Mobile nutrition tests (Dart) — `apps/mobile_android/test/food_search_test.dart` (43) · `nutrition_totals_test.dart` (4) · `nutrition_targets_test.dart` (19, mirror) · `nutrition_screen_test.dart` (89 widget) · `nutrition_log_sheet_test.dart` (68 widget)
+### Mobile nutrition tests (Dart) — `apps/mobile_android/test/food_search_test.dart` (43) · `nutrition_totals_test.dart` (4) · `nutrition_targets_test.dart` (19, mirror) · `nutrition_screen_test.dart` (90 widget) · `nutrition_log_sheet_test.dart` (70 widget)
 
 Dart twins of the web nutrition pure logic (equal counts) plus the mobile-only screen/widget coverage: `nutrition_screen_test.dart` (four meals, summary and water with nothing logged, a logged food under its meal with calories, water increment, and what the page must not get wrong: a loading or failed day never reads as 0 or empty, a usual food lands on the tapped day and account and Undo takes back only it, a stuck push holds up no refresh, one account's data never shows for another) and `nutrition_log_sheet_test.dart` (recent and saved foods added in one tap with the form staying open, manual entry logs to the store, Open Food Facts results render via the injected fetcher, and the barcode camera page keeps its back button, title and hint clear of the status and 3-button nav bars while the camera runs under both). Each new part of the page has its own suite: `nutrition_day_picker_test.dart`, `nutrition_summary_card_test.dart`, `nutrition_meal_card_test.dart`, `nutrition_water_card_test.dart`, `nutrition_edit_sheet_test.dart` and `food_memory_test.dart`. The iOS twin runs the same files byte-for-byte.
 
@@ -1705,7 +1705,7 @@ Pins migration `20271111000001` (decisions § 2353, issue #1300 BUG-015). An org
 
 Pins migration `20271112000001` (decisions § 2356, issue #1300 BUG-005). `private.is_event_visible_to` agrees with the events SELECT policy, evaluated as each of five viewers (owner, active member, pending, stranger, private-club member) over public / private / shadow-hidden clubs and public / members-only events, the matrix holds both outcomes, and a shadow-hidden club's public event is seen by its owner and members only. Rejecting a pending request leaves its RSVPs. The owner removing an active member from their own session drops the member's upcoming members-only RSVP and waitlist entry and promotes the next waitlister into the capped seat, while a past occurrence's RSVP and a public event in a public club stay. A member holding a paid seat keeps it and the order is untouched, and a member with a checkout still in flight keeps their waitlist row. A member leaving a private club on their own loses the RSVP to its public event; a status change out of `active` is an exit too, and a role change is not. Neither function is executable by clients, and a club delete cascading through its members still succeeds. Removing the two triggers fails five of the assertions.
 
-### `apps/backend/supabase/functions/**/*.test.ts` — 2572 deno tests across 190 files
+### `apps/backend/supabase/functions/**/*.test.ts` — 2653 deno tests across 196 files
 
 Run the pure-helper slices with `cd apps/backend && deno test --no-check supabase/functions/_shared/*.test.ts` plus the per-function `lib.test.ts` / `wiring.test.ts` / `handler.test.ts` files (`auth-email`, `delete-account`, `donations-checkout`, `events-cancel`, `events-checkout`, `events-connect-onboard`, `events-refund-sweep`, `export-data`, `race-results-import`, `refresh-tokens`, `revenuecat-webhook`, `strava-clubs`, `strava-import`, `strava-webhook`, `stripe-events-webhook`); the network-touching ones (e.g. `_shared/handler_envelope.test.ts`) need `SUPABASE_TEST_URL=http://127.0.0.1:24321 supabase functions serve --env-file .env.local` and the `--allow-net --allow-env` flags. The `edge-functions` CI job runs all of them on every PR.
 
@@ -1761,7 +1761,7 @@ The happy-path 200s with valid HMAC / freshness / dedupe still need real secrets
 
 The runtime half of the guard `build-web` runs over the build output (`scripts/check_web_removed_kit_apis.mjs`). web@1.12.0 resolved @sentry/sveltekit's Svelte 4 tracing variant, which subscribes to `$app/stores` — a stub that throws on Kit 3 — and `hooks.client.ts` runs `Sentry.init` only when `!dev && PUBLIC_SENTRY_DSN && hasAcceptedConsent()`, so every reader who accepted error reporting got a blank page while every `vite dev` lane stayed green ([decisions § 1896](../architecture/decisions.md)). Runs under `playwright.built.config.ts`: a production build with a dummy DSN, served as CloudFront serves it by `tests-e2e/scripts/serve-build.mjs`. One case seeds consent the way `consent.set('accepted')` stores it and loads `/` (prerendered — the uncaught-error check is what fails there), `/help` and `/login` (the SPA shell — a throw leaves them blank); the other accepts through the banner itself, which reloads the page, and asserts it still renders. Both require a `*.sentry.io` request to have been answered, so neither can pass without `Sentry.init` having run. Against the pre-fix `vite.config.ts` (no `sentrySvelteKit()` plugin) both fail on the `app_stores_removed` page error.
 
-### `apps/web/tests-e2e/**/*.spec.ts` — 3,378 declared tests across 792 spec files (Playwright suite)
+### `apps/web/tests-e2e/**/*.spec.ts` — 3,390 declared tests across 793 spec files (Playwright suite)
 
 End-to-end browser tests that drive the real SvelteKit app against a real local Supabase. Unit tests pin pure helpers and SQL pins RLS at the database; this suite catches the next failure mode — **a UI fetch path that bypasses or misuses an otherwise-correct policy** (a wrong join, a dropped filter, a client-side lookup that trusts the URL, an optimistic update that never round-trips). Browser-only on purpose — mobile / watch don't have an equivalent harness (Flutter `integration_test` is too slow + flaky on CI to be worth the cycles right now).
 
@@ -1827,7 +1827,7 @@ tests-e2e/
     settings/delete-to-trash.spec.ts — deletes made in the app (§ 3225): for a gym workout, gym routine and session plan, Delete keeps it 28 days and the toast's link leads to a restore, Delete for good leaves nothing (an older trashed copy included), a failed move deletes nothing and says so, switch off is one permanent delete; switched off with the dialog open asks again; food keeps its undo bar, then waits in Recently deleted, where it can go for good; runs (§ 3237): Delete keeps the track file and a restore brings the run back to the list, Delete for good leaves neither row nor file, only the runs switch off, a run still being recorded, and bulk delete whole, part failed (the rest stays selected) and switched off part way.
     recap/load-failure.spec.ts — the year and month recap show an error with a working retry when the runs read fails
     settings/export_job.spec.ts — the QUEUED Art 20 export rail on /settings/account, against a real Go worker and a real Storage stack. NOT run by the sharded suite (testIgnore'd) — only by the dedicated `playwright.exporthub.config.ts`, which boots the job_worker on :8098 with auth ON (an export is the caller's own data, so unlike the live-hub lane the verifier is NOT disabled) and a dev server with PUBLIC_EXPORT_HUB_URL set. The same worker process drains the `data_export` queue, so there is one thing to boot. Two cases: (1) one journey — the archive is enqueued, a reload mid-flight finds it again with nothing stored locally (the property the queued rail exists for), and it lands as a real zip whose signed URL is fetched and magic bytes checked; (2) `POST /v1/export` answers 404 against the running binary, because a deleted route is worth checking where it was mounted. The journey is one test rather than three because each enqueue spends a `check_rate_limit_tiered` token, and it signs in as the PRO seed user for the same reason — free allows 2/h and the lane retries once on CI, so a free user would sit exactly on the ceiling with no headroom and a 429 would read as a broken rail. `scripts/start-exporthub.sh` verifies the JWT signing secret against the stack's own anon key before booting, so a wrong secret fails at boot instead of as a 401 mid-spec. Needs the Go toolchain; CI job `e2e-web-exporthub` (unsharded). Run locally: `pnpm test:e2e:exporthub`.
-    settings/waiting-for-you.spec.ts — /settings/account/waiting with the three functions stubbed at the network: the ways in from Home and Account; an edit shows only what differs; approve, refuse and undo; stale, expired and not_found each say so; a failed answer stays on its request and sends once; a lost reply is not offered again; a failed read with Try again; 320 px and tap targets; switch off (0A000): no way in, page says not available
+    settings/waiting-for-you.spec.ts — /settings/account/waiting with the three functions stubbed at the network: the ways in from Home and Account; an edit shows only what differs; approve, refuse and undo; stale, expired and not_found each say so; a failed answer stays on its request and sends once; a lost reply is not offered again; a failed read with Try again; 320 px and tap targets; switch off (0A000): no way in, page says not available; expired and not_found answered to a refusal and to an undo each say so and leave nothing to press again
     event.spec.ts              — /live/event/[id]/[instance] (pre-race empty state; running race + 3 runners → status pill, leaderboard sorted distance-desc with per-user avatar tint)
   runs/
     list.spec.ts               — /history (filter, sort, search, multi-select, create, delete; bulk-delete actually-deletes round-trip)
@@ -3718,9 +3718,9 @@ Pins migration `20280502100000` (decisions § 3227): an app's addition and the p
 
 Which flags register which water tool, what each sends its function, calls refused before the database, the consent page, and the words of each reply and refusal.
 
-### `apps/backend/supabase/functions/mcp/run_edit_tools.test.ts` — 9 tests
+### `apps/backend/supabase/functions/mcp/run_edit_tools.test.ts` — 11 tests
 
-`request_run_edit` (decisions § 3248): served only with `own_data_write`; labelled a write that asks; sends the function the fields as given; the reply says it waits for the runner and holds no title or notes; a call the form would refuse asks nothing; an older consent page is refused before the database; a refusal in the function's words.
+`request_run_edit` (decisions § 3248): served only with `own_data_write`; labelled a write that asks; sends the function the fields as given; the reply says it waits for the runner and holds no title or notes; the description points to `list_run_notes` for reading them; a call the form would refuse asks nothing; an older consent page is refused before the database; a refusal in the function's words.
 
 ### `apps/backend/supabase/tests/mcp_saved_meals_test.sql` — 53 tests
 
@@ -3730,7 +3730,7 @@ Pins migration `20280503100000` (decisions § 3228): the list's fields, order an
 
 Generated from `fixtures/saved_meal_log_cases.json` by `saved_meal_log.test.ts` (`SAVED_MEAL_LOG_WRITE=1`): `private.saved_meal_entries` gives the entries both clients write.
 
-### `apps/backend/supabase/functions/mcp/saved_meal_tools.test.ts` — 8 tests
+### `apps/backend/supabase/functions/mcp/saved_meal_tools.test.ts` — 9 tests
 
 The flags, reply shape, withheld names, bad input, refusals, and bounds equal to the SQL's (decisions § 3228).
 
@@ -3746,21 +3746,25 @@ The estimate mark on a saved meal logged from web (decisions § 3251): the key (
 
 Pins migration `20280430100000` (decisions § 3221): asking stores the exact values and changes nothing; the fields and values refused; an approved edit and delete against the same change made in the app by a second runner, and their exact undo; refused, stale, expired, reused and another runner's; page, level, switch, revoked connection and a client's token; the three limits; and the purge, consent withdrawal and account deletion.
 
-### `apps/backend/supabase/tests/change_requests_water_and_meals_test.sql` — 72 tests
+### `apps/backend/supabase/tests/change_requests_water_and_meals_test.sql` — 85 tests
 
 The other kinds a connected app may ask about (decisions § 3235): a day's water, a saved meal and a recipe asked for, approved, stale and undone; what the app is told; the level and switches each needs; and the waiting requests closed when an app is removed or set below the edit level.
 
-### `apps/backend/supabase/tests/change_requests_run_edit_test.sql` — 55 tests
+### `apps/backend/supabase/tests/change_requests_saved_meal_delete_test.sql` — 38 tests
+
+A saved meal or recipe delete a connected app asks for (decisions § 3562): asking changes nothing and tells the app no name or amount; approved, the meal and its foods are in Recently deleted and the undo puts every row back; refused, expired, sent again, replaced and stale change nothing; both switches, Recently deleted, the page, the level, health-data consent, a removed app and another runner's meal.
+
+### `apps/backend/supabase/tests/change_requests_run_edit_test.sql` — 57 tests
 
 A run edit a connected app asks for (decisions § 3248): asked, shown before and after, approved and undone exactly; a change on the phone meanwhile is refused and not overwritten, for the answer and for the undo; expired, reused and refused requests change nothing; another runner's run, a deleted run and values the forms refuse; no reply, list or refusal holds a title or note; the level and the switch.
 
-### `apps/backend/supabase/functions/mcp/own_data_tools.test.ts` — 9 tests
+### `apps/backend/supabase/functions/mcp/own_data_tools.test.ts` — 11 tests
 
-The three tools behind `own_data_write`: what is sent on, that no argument can say the runner agreed, that every reply says nothing has changed and where to answer, each way a repeat can stand, and the limits against the migration.
+`request_saved_meal_delete` (decisions § 3562): served only with `saved_meals`, asked for by id alone, and its description says Recently deleted and the daily limit. The three tools behind `own_data_write`: what is sent on, that no argument can say the runner agreed, that every reply says nothing has changed and where to answer, each way a repeat can stand, and the limits against the migration.
 
-### `apps/web/src/lib/settings/change_requests.test.ts` — 31 tests
+### `apps/web/src/lib/settings/change_requests.test.ts` — 32 tests
 
-Rows read fail-soft, the before and after wording (own weight unit, sets paired past equal ends, exercises added, removed and reordered), a difference that cannot be shown is always said, a delete's summary, one message per answer, the copy's 28 days against the database's, and both ways in under the switch (decisions § 3222). On the phone (decisions § 3223): `change_requests_test.dart` in `api_client` (the three calls, unknown kinds and answers, the switch), `change_request_text_test.dart` (only what differs, units, what cannot be shown), `changed_items_test.dart` (real store: change, delete, undo, unsent edits, account change), `waiting_for_you_screen_test.dart` (every answer, offline, a lost reply, 320 dp at 2x in every language) and `waiting_for_you_entry_test.dart` (Account row, Today card) A run edit (decisions § 3248) is worded here and in `change_request_text_test.dart`; `run_edit_sync_test.dart` covers the phone sending its own unsent edit of the run before an approval and pulling the run after.
+A saved meal or recipe delete shows its usual meal, its servings and every amount of one serving (decisions § 3562). Rows read fail-soft, the before and after wording (own weight unit, sets paired past equal ends, exercises added, removed and reordered), a difference that cannot be shown is always said, a delete's summary, one message per answer, the copy's 28 days against the database's, and both ways in under the switch (decisions § 3222). On the phone (decisions § 3223): `change_requests_test.dart` in `api_client` (the three calls, unknown kinds and answers, the switch), `change_request_text_test.dart` (only what differs, units, what cannot be shown), `changed_items_test.dart` (real store: change, delete, undo, unsent edits, account change), `waiting_for_you_screen_test.dart` (every answer, offline, a lost reply, 320 dp at 2x in every language) and `waiting_for_you_entry_test.dart` (Account row, Today card) A run edit (decisions § 3248) is worded here and in `change_request_text_test.dart`; `run_edit_sync_test.dart` covers the phone sending its own unsent edit of the run before an approval and pulling the run after.
 
 ### `apps/backend/supabase/tests/data_export_expiry_and_stall_notices_test.sql` — 22 tests
 
@@ -3802,7 +3806,7 @@ The counts a published recap carries: this runner's, in the UTC year, and an err
 
 The dashboard's runs, the gym set history, the food log and the recap, run against a PostgREST stand-in that caps every response at 1,000 rows (decisions § 3220): whole past the cap, one request below it, an error when a page fails. `packages/api_client/test/capped_reads_test.dart` does the same for the phone's gym sessions, food diary and activities, and `apps/mobile_android/test/training_service_run_walk_test.dart` for the plan wizard's and plan recap's runs. An exercise history of 2,500 sets keeps a record at the 2,400th, a failed page is an error, and an unread recap count is null (decisions § 3230). `fetchRunsWithTrack`, the personal heat's read, is one request for `track_url` alone, picks the same tracks in the same order as the old whole-history walk, throws on a failed read and refuses a limit past 1,000 (decisions § 3298).
 
-### `apps/web/src/lib/settings/recently_deleted.test.ts` — 28 tests
+### `apps/web/src/lib/settings/recently_deleted.test.ts` — 30 tests
 
 The paging cursor, days left, every restore answer read from the migration, off only on `0A000`, focus after a removal, the copy's 28 days against the database's, the entry point under the switch (decisions § 3213); and which delete runs in each switch state, that a promised restore is never swapped for a permanent delete, and that a failed move removes nothing (decisions § 3225). On the phone (decisions § 3214): `deleted_items_test.dart`, `restored_items_test.dart` (waiting deletes, open instances, a delete on the wire, old workouts), `recently_deleted_screen_test.dart` and `settings_account_recently_deleted_test.dart`.
 
@@ -3897,3 +3901,27 @@ The Strava tile's Disconnect on the phone: what it says when the call succeeds, 
 ### Export worker's conditional writes (decisions § 3265) — `apps/job_worker/internal/supabase_dataexport_jobs_test.go` (30) · `apps/job_worker/internal/handler_data_export_lifecycle_test.go` (28)
 
 The running stamp and the outcome write carry their state filter and ask for the row back; no row matched is false and not an error, an unreadable answer is an error. In the handler, a row closed as stalled before the stamp is not built, one closed while building does not become ready, and a failure against a closed row is neither recorded nor announced.
+
+### `apps/backend/supabase/tests/mcp_run_notes_test.sql` — 31 tests
+
+Connector run titles and notes (issue #1684 P4.1b, decisions § 3550, § 3551): who may set the per-app choice, the read (own runs, hidden sources, heart rate held back, a page never ending between runs that started at the same instant), every off state refusing with a fixed sentence, `0A000` with the switch off, the export, renewal and removal. `apps/backend/supabase/functions/mcp/run_notes_tools.test.ts` (9): `list_run_notes` is served only on its flag, an off state sends nothing in replies or errors, held-back text never leaves. `connector_e2e.test.ts` gains the step "run titles and notes reach an app only after the runner allows that app, and heart rate is held back". Web: `oauth/consent.test.ts` (the choice saved after the level, a failed save taking the approval back, the box never ticked for the runner, the list read failing closed), `connector_wording_guard.test.ts` (the choice says it waits for its switch and that notes can hold health details) and one Playwright test in `settings/oauth-consent.spec.ts`. Phone, both twins: `connected_app_run_notes_test.dart` (14: 2 unit, 12 widget, with 1.5x and 2x text on 320 dp in every locale) and three more cases in `connected_apps_api_test.dart` (a server without the functions reads as off, any other failure does not).
+
+### `apps/backend/supabase/functions/mcp/hostile_text.test.ts` — 9 tests
+
+Hostile text through the connector (issue #1684 P6.3, decisions § 3552); one of the eight runs once per planted tool, 13 today. Each planted text comes back only as the value of its own named field beside the tool's notice, cut at its cap, on one quoted line in a prose reply and never in `tools/list`; every string field the connector's sources declare is classified, and every text field and read tool is planted or listed as owed; a request the runner must approve is worded from fixed words; the seed script refuses a stack that is not local and an account off `@test.com`. The run against a real assistant is `docs/testing/connector_hostile_text.md`.
+
+### `apps/backend/supabase/functions/mcp-question-spike/handler.test.ts` — 18 tests
+
+The connector question test (issue #1684 P0.5, decisions § 3553). It drives the throwaway question test through the real SDK with a stand-in 2026-07-28 client: closed unless three settings name the project, the connector's sign-in, and each outcome (accepted, declined, cancelled, no answer, late, unsupported), signed and account-bound state, logs that name nobody.
+
+### `apps/backend/supabase/functions/mcp/tool_list.test.ts` — 2 tests
+
+The connector's tool list (issue #1684 P6.4, decisions § 3554): `integrations/claude/tools.json` equals what the server serves and passes the directory's mechanical review criteria; each tool is found under the flags it needs and every flag gates at least one tool. `scripts/gen_claude_tool_list.test.mjs` (8, node): switch states from `prod_config.json`, a tool's state is its least available switch, the first-sentence summary, the Markdown, the review criteria, and the committed files against the tree.
+
+### `apps/backend/supabase/tests/deleted_saved_meals_test.sql` — 41 tests
+
+Saved meals and recipes in Recently deleted (decisions § 3555): delete and restore give identical rows, another runner, the export's role, conflict and Delete for good, consent withdrawal, 28 days, the child tables and the validated CHECK, account deletion. Phone, both twins: the per-kind tables in `trash_sync_test.dart`, `restored_items_test.dart` and `deleted_items_test.dart` run `saved_meal` and `recipe`; `recently_deleted_screen_test.dart`, `nutrition_log_sheet_test.dart` and `nutrition_saved_foods_test.dart` gain one case each. Follow-up (2026-12-29): `modality_log_test.dart` pins that Today's food form asks the switch itself, offers both outcomes only on a yes (off and no answer offer no restore) and says the meal can be restored once the delete is sent; `restored_items_test.dart` pins, per kind, that a page's own open store shows a restored item without a refresh; `nutrition_saved_foods_test.dart` and `nutrition_log_sheet_test.dart` pin that an open form's saved list follows its stores.
+
+### `apps/web/src/lib/settings/settings_ping.test.ts` — 11 tests
+
+A changed setting on the phone and in other web tabs (issue #1684 P5.9, decisions § 3557, § 3559). Phone, both twins: `server_refresh_test.dart` group "whether a named read was answered" (6) and `waiting_for_you_screen_test.dart` group "a setting" (6): a setting answer reads the settings once. Web: `apps/web/src/lib/settings/settings_ping.test.ts` (11: told at once, nothing personal in the message, a missed message found by the stamp, no `BroadcastChannel`, never throws, teardown), `apps/web/src/lib/settings/settings_follow.test.ts` (4 source pins) and `settings/settings-other-tabs.spec.ts` (4 Playwright tests, first run is CI's).

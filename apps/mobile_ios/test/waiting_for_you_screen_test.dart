@@ -176,6 +176,42 @@ void main() {
     expect(find.textContaining('Recently deleted'), findsOneWidget);
   });
 
+  testWidgets('a saved meal delete says its meal and one whole serving',
+      (tester) async {
+    await _pump(
+        tester,
+        _Api([
+          ChangeRequest(
+            id: 'm',
+            appName: 'Claude',
+            itemKind: 'saved_meal',
+            itemId: 'meal-m',
+            itemName: 'Oats',
+            action: 'delete',
+            status: 'waiting',
+            before: const {
+              'meal_slot': 'breakfast',
+              'per_serving': {
+                'calories': 403.5,
+                'protein_g': 10.6,
+                'carbs_g': 79,
+                'fat_g': 5.3,
+              },
+            },
+            expiresAt: DateTime.utc(2027, 1, 7, 12),
+          ),
+        ]));
+    expect(find.text('Claude wants to delete this.'), findsOneWidget);
+    expect(find.textContaining('Oats'), findsWidgets);
+    expect(find.text('Meal: Breakfast'), findsOneWidget);
+    expect(
+        find.text(
+            'One serving: 403.5 kcal, 10.6 g protein, 79 g carbs, 5.3 g fat'),
+        findsOneWidget);
+    expect(find.textContaining('Recently deleted'), findsOneWidget);
+    expect(_button('approve', 'm'), findsOneWidget);
+  });
+
   testWidgets('an unknown kind and a removed app are still shown',
       (tester) async {
     await _pump(tester, _Api([_edit('a', app: null, kind: 'spaceship')]));
@@ -256,6 +292,124 @@ void main() {
     expect(answered, 1);
     expect(find.text('Push day is back to how it was.'), findsOneWidget);
     await _settleBanner(tester);
+  });
+
+  group('a setting', () {
+    ChangeRequest setting({bool applied = false}) {
+      final r = ChangeRequest(
+        id: 's',
+        appName: 'Claude',
+        itemKind: 'setting',
+        itemId: null,
+        action: 'edit',
+        status: 'waiting',
+        before: const {'setting': 'preferred_unit', 'value': 'km'},
+        after: const {'setting': 'preferred_unit', 'value': 'mi'},
+        expiresAt: DateTime.utc(2027, 1, 7, 12),
+      );
+      return applied ? r.asApplied() : r;
+    }
+
+    late int settingsReads;
+    late bool settingsAnswered;
+
+    void register(_Api api) {
+      settingsReads = 0;
+      settingsAnswered = true;
+      registerActiveServerRefresh(ServerRefresh(
+        reads: {
+          'settings': () async {
+            settingsReads++;
+            return settingsAnswered;
+          },
+          'runs': () async => true,
+        },
+        onServerReached: ({required forced}) => api.calls.add('readers'),
+        signedIn: () => true,
+      ));
+      addTearDown(() => registerActiveServerRefresh(null));
+    }
+
+    const notLoaded = "but this phone couldn't load it";
+
+    testWidgets('approved, the settings are read once', (tester) async {
+      final api = _Api([setting()]);
+      await _pump(tester, api);
+      register(api);
+      api.onAct = () => api.requests = [setting(applied: true)];
+      await _tap(tester, _button('approve', 's'));
+      expect(settingsReads, 1);
+      expect(api.calls.take(2), ['prepare s', 'approve s']);
+      expect(api.calls.skip(2), unorderedEquals(['readers', 'list']));
+      expect(find.textContaining('is changed. You can undo it here.'),
+          findsOneWidget);
+      expect(find.textContaining(notLoaded), findsNothing);
+      await _settleBanner(tester);
+      expect(settingsReads, 1);
+    });
+
+    testWidgets('undone, the settings are read once', (tester) async {
+      final api = _Api([setting(applied: true)]);
+      await _pump(tester, api);
+      register(api);
+      api.onAct = () => api.requests = const [];
+      await _tap(tester, _button('undo', 's'));
+      expect(settingsReads, 1);
+      expect(api.calls, isNot(contains('show s')));
+      expect(find.textContaining('is back to how it was.'), findsOneWidget);
+      await _settleBanner(tester);
+      expect(settingsReads, 1);
+    });
+
+    testWidgets('the one read unanswered, the runner is told', (tester) async {
+      final api = _Api([setting()]);
+      await _pump(tester, api);
+      register(api);
+      settingsAnswered = false;
+      api.onAct = () => api.requests = [setting(applied: true)];
+      await _tap(tester, _button('approve', 's'));
+      expect(settingsReads, 1);
+      expect(api.calls, isNot(contains('show s')));
+      expect(find.textContaining(notLoaded), findsOneWidget);
+      await _settleBanner(tester);
+      expect(settingsReads, 1);
+    });
+
+    testWidgets('a lost reply still reads once', (tester) async {
+      final api = _Api([setting()])..actError = const SocketException('gone');
+      await _pump(tester, api);
+      register(api);
+      api.onAct = () => api.requests = [setting(applied: true)];
+      await _tap(tester, _button('approve', 's'));
+      expect(settingsReads, 1);
+      expect(api.calls, isNot(contains('show s')));
+      await _settleBanner(tester);
+    });
+
+    testWidgets('with no refresh to read them, the phone reads its own copy',
+        (tester) async {
+      final api = _Api([setting()]);
+      final items = await _pump(tester, api);
+      registerActiveServerRefresh(null);
+      items.shows = false;
+      api.onAct = () => api.requests = [setting(applied: true)];
+      await _tap(tester, _button('approve', 's'));
+      expect(api.calls.where((c) => c == 'show s'), hasLength(1));
+      expect(find.textContaining(notLoaded), findsOneWidget);
+      await _settleBanner(tester);
+    });
+
+    testWidgets('any other kind leaves the settings to the refresh alone',
+        (tester) async {
+      final api = _Api([_edit('a')]);
+      await _pump(tester, api);
+      register(api);
+      api.onAct = () => api.requests = [_edit('a').asApplied()];
+      await _tap(tester, _button('approve', 'a'));
+      expect(api.calls.where((c) => c == 'show a'), hasLength(1));
+      expect(settingsReads, 1);
+      await _settleBanner(tester);
+    });
   });
 
   final answers = {

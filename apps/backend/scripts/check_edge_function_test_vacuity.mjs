@@ -100,6 +100,11 @@ export const MATERIALISED = [FUNCTIONS_REL, ...NEUTERED_ARTIFACTS.map((a) => a.p
 /** @type {{ file: string, name: string, reason: string }[]} */
 export const EXPECTED_SURVIVORS = [
   {
+    file: './supabase/functions/mcp/refusal_text_guard.test.ts',
+    name: 'no listed value is a name, a title or a note, and every kind is used',
+    reason: "its subject is the guard's own WORDS and KINDS tables, which say what each interpolated value of a SQL refusal is; the case beside it reads the migrations against those tables, and neither is a function module (decisions § 3561)",
+  },
+  {
     file: './supabase/functions/_shared/cors_wiring.test.ts',
     name: 'the call-site scan still finds the browser callers it was written against',
     reason: "its subject is apps/web/src's call sites (a sibling app's source), which the mutation leaves intact",

@@ -115,6 +115,39 @@ void main() {
     }
   });
 
+  test('reads and sets who may read run titles and notes by client id', () async {
+    final api = SupabaseConnectedAppsApi(client: client);
+    rpcReply = (200, [
+      {'client_id': 'c1', 'run_notes_allowed': true},
+      {'client_id': 'c2', 'run_notes_allowed': false},
+    ]);
+    expect(await api.runNotes(), {'c1': true, 'c2': false});
+    rpcReply = (204, null);
+    await api.setRunNotes('c1', false);
+    expect(requests, [
+      'GET /rest/v1/rpc/list_connector_run_notes',
+      'POST /rest/v1/rpc/set_connector_run_notes {"p_client_id":"c1","p_allowed":false}',
+    ]);
+  });
+
+  test('run notes switched off, and a server without the functions, are off', () async {
+    final api = SupabaseConnectedAppsApi(client: client);
+    for (final (status, code) in [(400, '0A000'), (404, 'PGRST202')]) {
+      rpcReply = (status, refusal(code));
+      await expectLater(api.runNotes(), throwsA(isA<ConnectorRunNotesOff>()));
+      await expectLater(api.setRunNotes('c1', true), throwsA(isA<ConnectorRunNotesOff>()));
+    }
+  });
+
+  test('any other run notes failure is not read as off', () async {
+    final api = SupabaseConnectedAppsApi(client: client);
+    for (final (status, code) in [(500, 'XX000'), (403, '42501')]) {
+      rpcReply = (status, refusal(code));
+      await expectLater(api.runNotes(), throwsA(isA<PostgrestException>()));
+      await expectLater(api.setRunNotes('c1', true), throwsA(isA<PostgrestException>()));
+    }
+  });
+
   test('an app to connect again, and any other refusal, are told apart', () async {
     final api = SupabaseConnectedAppsApi(client: client);
     rpcReply = (400, refusal('55000'));

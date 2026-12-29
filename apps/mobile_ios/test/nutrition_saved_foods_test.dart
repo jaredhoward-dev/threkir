@@ -2,10 +2,12 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart' show FoodEntry;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../lib/deleted_items.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/local_food_store.dart';
 import '../lib/local_meal_template_store.dart';
@@ -43,6 +45,11 @@ const _oats = FoodEntry(
   productRef: 'off:123',
 );
 const _coffee = FoodEntry(id: 'coffee', itemName: 'Coffee', calories: 5);
+
+class _Me extends ApiClient {
+  @override
+  String? get userId => 'u1';
+}
 
 void main() {
   final l10n = l10nFor(const Locale('en'));
@@ -285,6 +292,81 @@ void main() {
       }
     });
 
+    test('the live options list a meal the moment another open store '
+        'restores it', () async {
+      final live = LiveSavedFoods(options, [templates, recipes]);
+      addTearDown(live.dispose);
+      expect(live.value, isEmpty);
+      var told = 0;
+      live.addListener(() => told++);
+
+      final elsewhere = LocalMealTemplateStore();
+      await elsewhere.init(overrideDirectory: templates.dir);
+      addTearDown(elsewhere.dispose);
+      await elsewhere.installRestored(
+        StoredMealTemplate(
+          row: {
+            'id': 't1',
+            'name': 'Race breakfast',
+            'item_count': 1,
+            'last_modified_at': '2026-12-01T08:00:00Z',
+          },
+          items: [StoredMealTemplateItem(itemName: 'Oats', calories: 300)],
+          syncState: SyncState.synced,
+          lastModifiedAt: DateTime.utc(2026, 12, 1, 8),
+        ),
+        mark: elsewhere.accountMark(),
+      );
+
+      expect(told, greaterThan(0));
+      expect(live.value.single.name, 'Race breakfast');
+      expect(live.value.single.id, 'saved_meal:t1');
+    });
+
+    test('only a saved food the trash will keep offers a restore, and the '
+        'delete carries what the runner was told', () async {
+      addTearDown(() => recentlyDeletedSwitch.debugSet(null, null));
+      await templates.replaceFromServer([
+        (
+          template: {
+            'id': 'held',
+            'name': 'Usual',
+            'last_modified_at': '2026-12-01T10:00:00Z',
+          },
+          items: const [],
+        ),
+      ]);
+      await templates.createLocal(
+          mark: templates.accountMark(),
+          name: 'New',
+          items: [StoredMealTemplateItem(itemName: 'Oats')]);
+      List<SavedFoodOption> asked(ApiClient? api) => savedFoodOptions(
+            foods: foods,
+            templates: templates,
+            recipes: recipes,
+            mark: foods.accountMark(),
+            l10n: l10n,
+            api: api,
+          );
+      SavedFoodOption named(List<SavedFoodOption> all, String name) =>
+          all.singleWhere((o) => o.name == name);
+
+      recentlyDeletedSwitch.debugSet('u1', true);
+      expect(named(asked(null), 'Usual').canRestore!(), isFalse);
+      final mine = asked(_Me());
+      expect(named(mine, 'Usual').canRestore!(), isTrue);
+      expect(named(mine, 'New').canRestore!(), isFalse,
+          reason: 'it never left this phone');
+      recentlyDeletedSwitch.debugSet('u1', false);
+      expect(named(mine, 'Usual').canRestore!(), isFalse);
+
+      await named(mine, 'Usual').onDelete!(DeletePromise.restorable);
+      expect(
+          File('${templates.dir!.path}/held.json').readAsStringSync(),
+          contains('"delete_promise":"restorable"'));
+      expect(templates.rowsById['held']!.syncState, SyncState.pendingDelete);
+    });
+
     test('delete removes the saved food and leaves the food log alone',
         () async {
       await templates.createLocal(
@@ -297,7 +379,7 @@ void main() {
       final all = options();
       for (final o in all) {
         await o.onLog('lunch', lunch);
-        await o.onDelete!();
+        await o.onDelete!(DeletePromise.none);
       }
       expect(templates.templates, isEmpty);
       expect(recipes.recipes, isEmpty);
@@ -324,7 +406,8 @@ void main() {
       expect(all, hasLength(2));
       for (final o in all) {
         await expectLater(
-            o.onDelete!(), throwsA(isA<FileSystemException>()));
+            o.onDelete!(DeletePromise.none),
+            throwsA(isA<FileSystemException>()));
       }
     });
   });

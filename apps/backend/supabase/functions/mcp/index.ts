@@ -35,12 +35,14 @@ import type { RouteLinkReply, RouteRenameReply, SavedRoutesRow } from './saved_r
 import { type SavedMealFoodsRow, type SavedMealsRow } from './saved_meal_tools.ts';
 import type { BadgesRow, ChallengesRow, TrainingLoadRow } from './progress_tools.ts';
 import type { GearAddReply, GearRetireReply, GearRow, GearTagReply } from './gear_tools.ts';
+import { refusalWords } from './failures.ts';
 import { type ManualRunResult, runVisibility, TrainingWriteError, trainingWriteFailure } from './training_writes.ts';
 import type { DraftReply, SaveReply, UndoReply } from './plan_change_tools.ts';
 import type { RaceSearchReply } from './race_tools.ts';
 import { type GymRoutineRow, type GymWorkoutRow, gymWriteFailure } from './gym_tools.ts';
 import type { WholePlanDraftReply } from './plan_tools.ts';
 import type { AskedChange, WaitingChange } from './own_data_tools.ts';
+import type { RunNotesRow } from './run_notes_tools.ts';
 import type { SettingsRow } from './settings_tools.ts';
 import type { MarkedWorkout, RenamedPlan, ResumedPlan, UpkeptPlan } from './plan_upkeep_tools.ts';
 import type { AddedWater, CorrectedWater } from './water_tools.ts';
@@ -413,6 +415,12 @@ const handler = makeMcpHandler({
       if (error) throw gymWriteFailure(error, 'saved_meal_edit_request_failed');
       return data as unknown as AskedChange;
     },
+    requestSavedMealDelete: async (token, savedMealId, requestId) => {
+      const { data, error } = await userClient(token)
+        .rpc('mcp_request_saved_meal_delete', { p_saved_meal_id: savedMealId, p_request_id: requestId });
+      if (error) throw gymWriteFailure(error, 'saved_meal_delete_request_failed');
+      return data as unknown as AskedChange;
+    },
     waitingChanges: async (token) => {
       const { data, error } = await userClient(token).rpc('mcp_waiting_changes');
       if (error) throw gymWriteFailure(error, 'waiting_changes_read_failed');
@@ -468,6 +476,21 @@ const handler = makeMcpHandler({
       return data as unknown as AskedChange;
     },
   },
+  // Off unless the function holds MCP_QUESTION_STATE_KEY and the
+  // `mcp_chat_question` feature flag is on for the runner (decisions § 3563).
+  chatQuestion: {
+    changeQuestion: async (token, changeId) => {
+      const { data, error } = await userClient(token).rpc('mcp_change_question', { p_id: changeId });
+      if (error) throw gymWriteFailure(error, 'change_question_read_failed');
+      return data;
+    },
+    answerChange: async (token, changeId, approve) => {
+      const { data, error } = await userClient(token).rpc('mcp_answer_change_request', { p_id: changeId, p_approve: approve });
+      if (error) throw gymWriteFailure(error, 'change_question_answer_failed');
+      return data;
+    },
+  },
+  questionStateKey: Deno.env.get('MCP_QUESTION_STATE_KEY'),
   // Off unless the `mcp_plan_upkeep` feature flag is on (decisions § 3219).
   planUpkeep: {
     markWorkout: async (token, workoutId, done, confirmed) => {
@@ -575,7 +598,7 @@ const handler = makeMcpHandler({
       };
       // The function answers a clash rather than raising it, so the day's
       // slot it spent is kept (decisions § 3114).
-      if (row.refusal) throw new TrainingWriteError('MCPV1', row.refusal);
+      if (row.refusal) throw new TrainingWriteError('MCPV1', refusalWords(row.refusal));
       return {
         run_id: row.id,
         started_at: row.started_at,
@@ -642,6 +665,15 @@ const handler = makeMcpHandler({
       const { data, error } = await userClient(token).rpc('mcp_request_setting_change', { payload });
       if (error) throw gymWriteFailure(error, 'setting_change_request_failed');
       return data as unknown as AskedChange;
+    },
+  },
+  // Off unless the `mcp_run_notes` feature flag is on and the runner said yes
+  // for the calling app (decisions § 3550).
+  runNotes: {
+    list: async (token, limit, before) => {
+      const { data, error } = await userClient(token).rpc('mcp_list_run_notes', { p_limit: limit, ...(before === null ? {} : { p_before: before }) });
+      if (error) throw gymWriteFailure(error, 'run_notes_read_failed');
+      return data as unknown as RunNotesRow;
     },
   },
   // Off unless the `mcp_saved_meals` feature flag is on (decisions § 3228).

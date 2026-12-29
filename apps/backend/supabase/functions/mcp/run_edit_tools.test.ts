@@ -95,6 +95,13 @@ Deno.test('the reply says it is waiting for the runner and holds no title or not
   assertStringIncludes(stale.content[0].text, 'Nothing was changed: the run had changed');
 });
 
+Deno.test('the description points to list_run_notes and does not say titles and notes cannot be read', async () => {
+  const { handler } = setup();
+  const tool = (await rpc(handler, 'tools/list')).result.tools.find((t: { name: string }) => t.name === 'request_run_edit');
+  assertStringIncludes(tool.description, 'The reply does not hold the title or notes: it names the fields asked about and nothing else. To read them, use list_run_notes if it is offered.');
+  assert(!/cannot read a run's title or notes/i.test(tool.description), tool.description);
+});
+
 Deno.test('a call the form would refuse asks nothing', async () => {
   const { handler, calls } = setup();
   const bad: Array<Record<string, unknown>> = [
@@ -160,4 +167,18 @@ Deno.test('a refusal reaches the app in the function\'s words, and a fault is no
   const res = await call(handler, EDIT);
   assert(res.isError);
   assertStringIncludes(res.content[0].text, 'no finished run of their own');
+});
+
+Deno.test('a request the runner refused, left unanswered or changed under comes back as nothing changed, never as waiting or done', async () => {
+  for (const status of ['expired', 'refused', 'stale'] as const) {
+    for (const args of [EDIT, { request_id: 'run-edit-0002', run_id: ID, distance_m: 5100 }]) {
+      const res = await call(setup({ reply: { ...ASKED, status, repeated: true } }).handler, args);
+      const label = `${Object.keys(args).join(',')} ${status}`;
+      const text = res.content[0].text;
+      assert(!res.isError, label);
+      assert(text.startsWith('Nothing was changed: '), `${label}: ${text}`);
+      assert(!text.includes('is done') && !text.includes('Nothing has changed yet'), `${label}: ${text}`);
+      assertEquals([res.structuredContent.status, res.structuredContent.repeated], [status, true], label);
+    }
+  }
 });

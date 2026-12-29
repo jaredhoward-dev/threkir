@@ -1,0 +1,1159 @@
+{
+	"generated_by": "node scripts/gen_claude_tool_list.mjs",
+	"connector_enabled": true,
+	"switches": {
+		"mcp_food_log": "off",
+		"mcp_food_write": "off",
+		"mcp_gear": "off",
+		"mcp_gear_edit": "off",
+		"mcp_goal_write": "off",
+		"mcp_gym_log_write": "off",
+		"mcp_gym_write": "off",
+		"mcp_own_data_write": "off",
+		"mcp_plan_upkeep": "off",
+		"mcp_plan_write": "off",
+		"mcp_race_write": "off",
+		"mcp_run_notes": "off",
+		"mcp_saved_meals": "off",
+		"mcp_saved_routes": "off",
+		"mcp_settings": "off",
+		"mcp_training_load_read": "off",
+		"mcp_training_write": "off",
+		"mcp_water_write": "off"
+	},
+	"tools": [
+		{
+			"name": "add_gear",
+			"title": "Add a shoe or a bike",
+			"summary": "Adds one shoe or bike the runner told you about.",
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
+			"switches": [
+				"mcp_gear"
+			],
+			"state": "off"
+		},
+		{
+			"name": "add_water",
+			"title": "Add water",
+			"summary": "Adds water the runner told you they drank to one day in Threkir, on top of what is there.",
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
+			"switches": [
+				"mcp_water_write"
+			],
+			"state": "off"
+		},
+		{
+			"name": "correct_added_water",
+			"title": "Correct water this app added",
+			"summary": "Changes one amount this app added with add_water in the last 30 days, or takes it back.",
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": true,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
+			"switches": [
+				"mcp_water_write"
+			],
+			"state": "off"
+		},
+		{
+			"name": "create_gym_routine",
+			"title": "Create a gym routine",
+			"summary": "Saves a new gym routine to the runner's Threkir gym log.",
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
+			"switches": [
+				"mcp_gym_write"
+			],
+			"state": "off"
+		},
+		{
+			"name": "create_session_plan",
+			"title": "Create a session plan",
+			"summary": "Creates a new personal session plan (a yoga, pilates, mobility or circuit routine to follow along) in Threkir.",
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
+			"switches": [
+				"mcp_plan_write"
+			],
+			"state": "off"
+		},
+		{
+			"name": "delete_food_entry",
+			"title": "Delete a food log entry",
+			"summary": "Deletes one food log entry that a connected app logged (logged_by_connected_app in list_food_log) in the last 30 days, such as a duplicate or a food that was ...",
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": true,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
+			"switches": [
+				"mcp_food_log",
+				"mcp_food_write"
+			],
+			"state": "off"
+		},
+		{
+			"name": "delete_gym_routine",
+			"title": "Delete a gym routine a connected app made",
+			"summary": "Deletes a gym routine a connected app created (made_by_connected_app in list_gym_routines), when the runner asks to undo it or no longer wants it.",
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": true,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
+			"switches": [
+				"mcp_gym_write"
+			],
+			"state": "off"
+		},
+		{
+			"name": "delete_session_plan",
+			"title": "Delete a session plan",
+			"summary": "Deletes one of your own personal session plans.",
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": true,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
+			"switches": [
+				"mcp_plan_write"
+			],
+			"state": "off"
+		},
+		{
+			"name": "discard_training_plan_draft",
+			"title": "Discard a drafted plan",
+			"summary": "Drops a plan from draft_training_plan that the runner does not want, so it no longer waits in the app.",
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": true,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
+			"switches": [
+				"mcp_training_write"
+			],
+			"state": "off"
+		},
+		{
+			"name": "draft_plan_change",
+			"title": "Draft a change to planned workouts",
+			"summary": "Works out a change to one or more workouts in the runner's training plan and checks it, without changing the plan.",
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": true,
+				"idempotentHint": false,
+				"openWorldHint": false
+			},
+			"switches": [
+				"mcp_training_write"
+			],
+			"state": "off"
+		},
+		{
+			"name": "draft_race_change",
+			"title": "Draft a race or goal time change",
+			"summary": "Works out one change to the races in the runner's training plan, or to the plan's goal time, and checks it, without changing the plan.",
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": true,
+				"idempotentHint": false,
+				"openWorldHint": false
+			},
+			"switches": [
+				"mcp_race_write",
+				"mcp_training_write"
+			],
+			"state": "off"
+		},
+		{
+			"name": "draft_training_plan",
+			"title": "Draft a whole training plan",
+			"summary": "Builds a whole training plan for a race and checks it, without starting it.",
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": true,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
+			"switches": [
+				"mcp_training_write"
+			],
+			"state": "off"
+		},
+		{
+			"name": "end_training_plan",
+			"title": "End a training plan",
+			"summary": "Ends the runner's plan for good, if the runner has let this app edit and delete.",
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": true,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
+			"switches": [
+				"mcp_plan_upkeep"
+			],
+			"state": "off"
+		},
+		{
+			"name": "get_goals",
+			"title": "Goals",
+			"summary": "The runner's goals.",
+			"annotations": {
+				"readOnlyHint": true,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
+			"switches": [],
+			"state": "everyone"
+		},
+		{
+			"name": "get_nutrition_plan",
+			"title": "Get nutrition plan",
+			"summary": "The nutrition plan the runner follows today in Threkir.",
+			"annotations": {
+				"readOnlyHint": true,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
+			"switches": [
+				"mcp_food_log"
+			],
+			"state": "off"
+		},
+		{
+			"name": "get_nutrition_targets",
+			"title": "Nutrition targets and what is left",
+			"summary": "Your calorie, protein, carb and fat targets for one day and how much of each is left, worked out as Threkir's nutrition page does.",
+			"annotations": {
+				"readOnlyHint": true,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
+			"switches": [
+				"mcp_food_log"
+			],
+			"state": "off"
+		},
+		{
+			"name": "get_run",
+			"title": "Run detail",
+			"summary": "One of your runs or other activities.",
+			"annotations": {
+				"readOnlyHint": true,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
+			"switches": [],
+			"state": "everyone"
+		},
+		{
+			"name": "get_saved_meal",
+			"title": "One saved meal or recipe",
+			"summary": "One of the runner's saved meals or recipes with everything list_saved_meals says of it, and \"food_list\".",
+			"annotations": {
+				"readOnlyHint": true,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
+			"switches": [
+				"mcp_saved_meals"
+			],
+			"state": "off"
+		},
+		{
+			"name": "get_session_plan",
+			"title": "Session plan",
+			"summary": "One of your session plans.",
+			"annotations": {
+				"readOnlyHint": true,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
+			"switches": [],
+			"state": "everyone"
+		},
+		{
+			"name": "get_training_load",
+			"title": "Readiness and training load",
+			"summary": "The runner's readiness and training load today, as their Threkir dashboard works them out.",
+			"annotations": {
+				"readOnlyHint": true,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
+			"switches": [
+				"mcp_training_load_read"
+			],
+			"state": "off"
+		},
+		{
+			"name": "get_training_plan",
+			"title": "Training plan and workouts",
+			"summary": "Your training plan and its workouts, past and future.",
+			"annotations": {
+				"readOnlyHint": true,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
+			"switches": [],
+			"state": "everyone"
+		},
+		{
+			"name": "get_weekly_totals",
+			"title": "Weekly totals",
+			"summary": "Totals per week (activity count, distance, elapsed time, elevation gain, and distance by activity type) for your last few weeks, newest first, on your own week ...",
+			"annotations": {
+				"readOnlyHint": true,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
+			"switches": [],
+			"state": "everyone"
+		},
+		{
+			"name": "get_workout_session",
+			"title": "Follow-along session detail",
+			"summary": "One completed follow-along session with every step, planned against actual.",
+			"annotations": {
+				"readOnlyHint": true,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
+			"switches": [],
+			"state": "everyone"
+		},
+		{
+			"name": "link_run_to_route",
+			"title": "Link a run to a saved route",
+			"summary": "Links one of the runner's own runs to one of their own saved routes, so Threkir counts it among their runs on that route, or takes that link off with linked ...",
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": true,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
+			"switches": [
+				"mcp_saved_routes"
+			],
+			"state": "off"
+		},
+		{
+			"name": "list_badges_and_streaks",
+			"title": "Badges and streaks",
+			"summary": "The runner's badges, newest first, and their run streaks.",
+			"annotations": {
+				"readOnlyHint": true,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
+			"switches": [
+				"mcp_training_load_read"
+			],
+			"state": "off"
+		},
+		{
+			"name": "list_challenges",
+			"title": "Challenges",
+			"summary": "The challenges the runner has joined that have not started, are running or ended in the last 7 days, soonest to end first.",
+			"annotations": {
+				"readOnlyHint": true,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
+			"switches": [
+				"mcp_training_load_read"
+			],
+			"state": "off"
+		},
+		{
+			"name": "list_food_log",
+			"title": "Food log",
+			"summary": "Your food log by day, newest first.",
+			"annotations": {
+				"readOnlyHint": true,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
+			"switches": [
+				"mcp_food_log"
+			],
+			"state": "off"
+		},
+		{
+			"name": "list_gear",
+			"title": "Shoes and bikes",
+			"summary": "The runner's shoes and bikes, those in use first.",
+			"annotations": {
+				"readOnlyHint": true,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
+			"switches": [
+				"mcp_gear"
+			],
+			"state": "off"
+		},
+		{
+			"name": "list_gym_routines",
+			"title": "Gym routines",
+			"summary": "Lists your own gym routines, most recently changed first, each with its exercises and planned sets.",
+			"annotations": {
+				"readOnlyHint": true,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
+			"switches": [],
+			"state": "everyone"
+		},
+		{
+			"name": "list_gym_workouts",
+			"title": "Gym workouts",
+			"summary": "Lists your logged gym workouts, newest first.",
+			"annotations": {
+				"readOnlyHint": true,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
+			"switches": [],
+			"state": "everyone"
+		},
+		{
+			"name": "list_personal_records",
+			"title": "Personal records",
+			"summary": "Your fastest time a connected app can see at each standard distance you have run (1 mile, 5K, 8K, 10K, 12K, half marathon, marathon) and the day it was set in ...",
+			"annotations": {
+				"readOnlyHint": true,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
+			"switches": [],
+			"state": "everyone"
+		},
+		{
+			"name": "list_recent_runs",
+			"title": "Recent runs",
+			"summary": "Lists your recent runs and other activities, newest first, as summaries.",
+			"annotations": {
+				"readOnlyHint": true,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
+			"switches": [],
+			"state": "everyone"
+		},
+		{
+			"name": "list_run_notes",
+			"title": "Run titles and notes",
+			"summary": "The titles and notes the runner wrote on their own runs, newest first, only runs that have one.",
+			"annotations": {
+				"readOnlyHint": true,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
+			"switches": [
+				"mcp_run_notes"
+			],
+			"state": "off"
+		},
+		{
+			"name": "list_saved_meals",
+			"title": "Saved meals and recipes",
+			"summary": "The meals and recipes the runner saved in Threkir, last changed first.",
+			"annotations": {
+				"readOnlyHint": true,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
+			"switches": [
+				"mcp_saved_meals"
+			],
+			"state": "off"
+		},
+		{
+			"name": "list_saved_routes",
+			"title": "Saved routes",
+			"summary": "The routes the runner saved in Threkir, newest first.",
+			"annotations": {
+				"readOnlyHint": true,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
+			"switches": [
+				"mcp_saved_routes"
+			],
+			"state": "off"
+		},
+		{
+			"name": "list_session_plans",
+			"title": "Session plans",
+			"summary": "Lists the session plans you made (yoga, pilates, mobility and other follow-along sequences), most recently changed first, with the day each was made and last ...",
+			"annotations": {
+				"readOnlyHint": true,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
+			"switches": [],
+			"state": "everyone"
+		},
+		{
+			"name": "list_settings",
+			"title": "Display settings",
+			"summary": "Five of the runner's display settings in Threkir, and no others.",
+			"annotations": {
+				"readOnlyHint": true,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
+			"switches": [
+				"mcp_settings"
+			],
+			"state": "off"
+		},
+		{
+			"name": "list_upcoming_races",
+			"title": "Race calendar",
+			"summary": "Your upcoming races from your active and paused training plans, soonest first.",
+			"annotations": {
+				"readOnlyHint": true,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
+			"switches": [],
+			"state": "everyone"
+		},
+		{
+			"name": "list_waiting_changes",
+			"title": "List changes waiting for the runner",
+			"summary": "Lists the changes you asked for that the runner has not answered yet, so you can remind them.",
+			"annotations": {
+				"readOnlyHint": true,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
+			"switches": [
+				"mcp_own_data_write"
+			],
+			"state": "off"
+		},
+		{
+			"name": "list_workout_sessions",
+			"title": "Follow-along sessions",
+			"summary": "Lists your completed follow-along sessions (yoga, pilates, mobility and other session plans you followed and logged), newest first.",
+			"annotations": {
+				"readOnlyHint": true,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
+			"switches": [],
+			"state": "everyone"
+		},
+		{
+			"name": "log_body_weight",
+			"title": "Save a body weight entry",
+			"summary": "Saves one body weight entry the runner told you, dated now, as Settings, Body metrics does in Threkir.",
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
+			"switches": [
+				"mcp_food_log",
+				"mcp_food_write"
+			],
+			"state": "off"
+		},
+		{
+			"name": "log_food",
+			"title": "Log food",
+			"summary": "Adds one meal to your Threkir food log.",
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
+			"switches": [
+				"mcp_food_log",
+				"mcp_food_write"
+			],
+			"state": "off"
+		},
+		{
+			"name": "log_gym_workout",
+			"title": "Log a gym workout",
+			"summary": "Adds one finished gym workout to the runner's Threkir gym log.",
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
+			"switches": [
+				"mcp_gym_log_write"
+			],
+			"state": "off"
+		},
+		{
+			"name": "log_manual_run",
+			"title": "Log a run",
+			"summary": "Adds one finished run, walk, hike, ride or stroller run to the runner's Threkir history, the way the app's Add run form does.",
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
+			"switches": [
+				"mcp_training_write"
+			],
+			"state": "off"
+		},
+		{
+			"name": "log_saved_meal",
+			"title": "Log a saved meal or recipe",
+			"summary": "Adds one of the runner's saved meals or recipes to their Threkir food log, with the amounts Threkir's own Log button writes.",
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
+			"switches": [
+				"mcp_food_log",
+				"mcp_food_write",
+				"mcp_saved_meals"
+			],
+			"state": "off"
+		},
+		{
+			"name": "log_session",
+			"title": "Log a finished follow-along session",
+			"summary": "Adds one finished follow-along session (a yoga, pilates, mobility or circuit routine the runner did from one of their own session plans) to their Threkir ...",
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
+			"switches": [
+				"mcp_gym_log_write"
+			],
+			"state": "off"
+		},
+		{
+			"name": "mark_planned_workout",
+			"title": "Mark a planned workout done or not done",
+			"summary": "Ticks one workout in the runner's plan as done, or takes the tick away, like the button in Threkir.",
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": true,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
+			"switches": [
+				"mcp_plan_upkeep"
+			],
+			"state": "off"
+		},
+		{
+			"name": "pause_training_plan",
+			"title": "Pause a training plan",
+			"summary": "Puts the runner's active plan on hold until it is resumed, for illness, injury or travel.",
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": true,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
+			"switches": [
+				"mcp_plan_upkeep"
+			],
+			"state": "off"
+		},
+		{
+			"name": "rename_route",
+			"title": "Rename a saved route",
+			"summary": "Changes the name of one of the runner's own saved routes, and nothing else about it.",
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": true,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
+			"switches": [
+				"mcp_saved_routes"
+			],
+			"state": "off"
+		},
+		{
+			"name": "rename_training_plan",
+			"title": "Rename a training plan",
+			"summary": "Gives the runner's active or paused plan a new name.",
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": true,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
+			"switches": [
+				"mcp_plan_upkeep"
+			],
+			"state": "off"
+		},
+		{
+			"name": "request_food_entry_delete",
+			"title": "Ask the runner to approve deleting a food log entry",
+			"summary": "Asks the runner to approve deleting one food log entry they logged themselves.",
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
+			"switches": [
+				"mcp_food_log",
+				"mcp_food_write",
+				"mcp_own_data_write"
+			],
+			"state": "off"
+		},
+		{
+			"name": "request_food_entry_edit",
+			"title": "Ask the runner to approve a correction to a food log entry",
+			"summary": "Asks the runner to approve a correction to one food log entry they logged themselves.",
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
+			"switches": [
+				"mcp_food_log",
+				"mcp_food_write",
+				"mcp_own_data_write"
+			],
+			"state": "off"
+		},
+		{
+			"name": "request_gym_routine_delete",
+			"title": "Ask the runner to approve deleting a gym routine",
+			"summary": "Asks the runner to approve deleting one of their own gym routines, with its exercises.",
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
+			"switches": [
+				"mcp_own_data_write"
+			],
+			"state": "off"
+		},
+		{
+			"name": "request_gym_routine_edit",
+			"title": "Ask the runner to approve an edit to a gym routine",
+			"summary": "Asks the runner to approve a change to one of their own gym routines.",
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
+			"switches": [
+				"mcp_own_data_write"
+			],
+			"state": "off"
+		},
+		{
+			"name": "request_gym_workout_delete",
+			"title": "Ask the runner to approve deleting a gym workout",
+			"summary": "Asks the runner to approve deleting one gym workout, with its sets, from their log.",
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
+			"switches": [
+				"mcp_own_data_write"
+			],
+			"state": "off"
+		},
+		{
+			"name": "request_gym_workout_edit",
+			"title": "Ask the runner to approve an edit to a gym workout",
+			"summary": "Asks the runner to approve a correction to one gym workout in their log.",
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
+			"switches": [
+				"mcp_own_data_write"
+			],
+			"state": "off"
+		},
+		{
+			"name": "request_run_delete",
+			"title": "Ask the runner to approve deleting a run",
+			"summary": "Asks the runner to approve deleting one of their runs, with its track, photos, kudos and comments.",
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
+			"switches": [
+				"mcp_own_data_write"
+			],
+			"state": "off"
+		},
+		{
+			"name": "request_run_edit",
+			"title": "Ask to change a run",
+			"summary": "Asks the runner to approve a change to one of their runs.",
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
+			"switches": [
+				"mcp_own_data_write"
+			],
+			"state": "off"
+		},
+		{
+			"name": "request_saved_meal_delete",
+			"title": "Ask the runner to approve deleting a saved meal or recipe",
+			"summary": "Asks the runner to approve deleting one of their saved meals or recipes, with its foods.",
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
+			"switches": [
+				"mcp_own_data_write",
+				"mcp_saved_meals"
+			],
+			"state": "off"
+		},
+		{
+			"name": "request_saved_meal_edit",
+			"title": "Ask the runner to approve a change to a saved meal or recipe",
+			"summary": "Asks the runner to approve a change to one of their saved meals or recipes.",
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
+			"switches": [
+				"mcp_own_data_write",
+				"mcp_saved_meals"
+			],
+			"state": "off"
+		},
+		{
+			"name": "request_session_delete",
+			"title": "Ask the runner to approve deleting a finished session",
+			"summary": "Asks the runner to approve deleting one finished follow-along session from their history.",
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
+			"switches": [
+				"mcp_own_data_write"
+			],
+			"state": "off"
+		},
+		{
+			"name": "request_session_edit",
+			"title": "Ask the runner to approve an edit to a finished session",
+			"summary": "Asks the runner to approve a correction to one finished follow-along session in their history.",
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
+			"switches": [
+				"mcp_own_data_write"
+			],
+			"state": "off"
+		},
+		{
+			"name": "request_setting_change",
+			"title": "Ask the runner to approve a change to a display setting",
+			"summary": "Asks the runner to approve a new value for one display setting, one setting a call.",
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
+			"switches": [
+				"mcp_own_data_write",
+				"mcp_settings"
+			],
+			"state": "off"
+		},
+		{
+			"name": "request_water_total",
+			"title": "Ask the runner to approve a new water total for a day",
+			"summary": "Asks the runner to approve a new water total for one whole day, their own taps included.",
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
+			"switches": [
+				"mcp_food_log",
+				"mcp_own_data_write",
+				"mcp_water_write"
+			],
+			"state": "off"
+		},
+		{
+			"name": "resume_training_plan",
+			"title": "Resume a paused training plan",
+			"summary": "Makes a paused plan the runner's active plan again.",
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": true,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
+			"switches": [
+				"mcp_plan_upkeep"
+			],
+			"state": "off"
+		},
+		{
+			"name": "retire_gear",
+			"title": "Retire a shoe or a bike",
+			"summary": "Retires one of the runner's shoes or bikes, or brings a retired one back with retired false.",
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": true,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
+			"switches": [
+				"mcp_gear",
+				"mcp_gear_edit"
+			],
+			"state": "off"
+		},
+		{
+			"name": "save_plan_change",
+			"title": "Save a drafted plan change",
+			"summary": "Saves a draft from draft_plan_change or draft_race_change to the runner's plan.",
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": true,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
+			"switches": [
+				"mcp_training_write"
+			],
+			"state": "off"
+		},
+		{
+			"name": "search_race_calendar",
+			"title": "Search the race calendar",
+			"summary": "Searches Threkir's public race calendar, the one anyone can open without an account, for upcoming races by name, place, distance and dates, soonest first.",
+			"annotations": {
+				"readOnlyHint": true,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
+			"switches": [
+				"mcp_race_write"
+			],
+			"state": "off"
+		},
+		{
+			"name": "set_goals",
+			"title": "Set goals",
+			"summary": "Sets, changes or removes the runner's weekly distance goal and their other run goals.",
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": true,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
+			"switches": [
+				"mcp_goal_write"
+			],
+			"state": "off"
+		},
+		{
+			"name": "set_nutrition_plan",
+			"title": "Save a nutrition plan",
+			"summary": "Saves a nutrition plan for a runner who follows none, with the fields of the plan form in Threkir, and they follow it from today.",
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": false,
+				"idempotentHint": false,
+				"openWorldHint": false
+			},
+			"switches": [
+				"mcp_food_log",
+				"mcp_food_write"
+			],
+			"state": "off"
+		},
+		{
+			"name": "tag_run_gear",
+			"title": "Tag a run with a shoe or a bike",
+			"summary": "Puts one of the runner's shoes or bikes on one of their own runs, or takes it off with tagged false.",
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": true,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
+			"switches": [
+				"mcp_gear",
+				"mcp_gear_edit"
+			],
+			"state": "off"
+		},
+		{
+			"name": "undo_gym_workout",
+			"title": "Undo a gym workout this app logged",
+			"summary": "Removes a gym workout that this same app logged with log_gym_workout, or a follow-along session it logged with log_session, when the runner says it was wrong or ...",
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": true,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
+			"switches": [
+				"mcp_gym_log_write"
+			],
+			"state": "off"
+		},
+		{
+			"name": "undo_manual_run",
+			"title": "Undo a run this app logged",
+			"summary": "Removes a run that this same app logged with log_manual_run, when the runner says it was wrong, did not happen or was logged twice.",
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": true,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
+			"switches": [
+				"mcp_training_write"
+			],
+			"state": "off"
+		},
+		{
+			"name": "undo_plan_change",
+			"title": "Undo a saved plan change",
+			"summary": "Puts the plan back exactly as it was before a change saved with save_plan_change.",
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": true,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
+			"switches": [
+				"mcp_training_write"
+			],
+			"state": "off"
+		},
+		{
+			"name": "update_food_entry",
+			"title": "Correct a food log entry",
+			"summary": "Changes one food log entry that a connected app logged (logged_by_connected_app in list_food_log) in the last 30 days.",
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": true,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
+			"switches": [
+				"mcp_food_log",
+				"mcp_food_write"
+			],
+			"state": "off"
+		},
+		{
+			"name": "update_session_plan",
+			"title": "Change a session plan",
+			"summary": "Changes one of your own personal session plans.",
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": true,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
+			"switches": [
+				"mcp_plan_write"
+			],
+			"state": "off"
+		}
+	]
+}

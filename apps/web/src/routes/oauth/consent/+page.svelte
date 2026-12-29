@@ -6,6 +6,7 @@
 	import { page } from '$app/state';
 	import ConnectedAppAccess from '#lib/components/ConnectedAppAccess.svelte';
 	import ConnectorLevelPicker from '#lib/components/ConnectorLevelPicker.svelte';
+	import ConnectorRunNotesChoice from '#lib/components/ConnectorRunNotesChoice.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
@@ -27,12 +28,15 @@
 		loadConsentRequest,
 		preselectedLevel,
 		readConnectorLevels,
+		readConnectorRunNotes,
 		recordConsentPage,
 		requestAppLevel,
 		redirectHost,
 		retryable,
 		revokeConnectedApp,
+		runNotesToSave,
 		setConnectorLevels,
+		setConnectorRunNotes,
 		type ConnectorAge,
 		type ConnectorLevel,
 		type ConsentFailure,
@@ -61,6 +65,10 @@
 	let level = $state<ConnectorLevel | null>(null);
 	// The level an app approved before is at now, which this page does not change.
 	let levelNow = $state<ConnectorLevel | 'unread' | null>(null);
+	// The connections that may read run notes now; null while the choice is not
+	// switched on for this runner. The box starts empty every time.
+	let notesAllowed = $state<string[] | null>(null);
+	let notesTicked = $state(false);
 
 	function leave(url: string) {
 		const host = redirectHost(url);
@@ -99,6 +107,8 @@
 			if (age === 'ok' && request.kind === 'ask') {
 				const levels = await readConnectorLevels(() => supabase.rpc('list_connector_levels', undefined, { get: true }));
 				level = levels && preselectedLevel(levels, request.clientId);
+				notesAllowed = await readConnectorRunNotes(() => supabase.rpc('list_connector_run_notes', undefined, { get: true }));
+				notesTicked = false;
 			} else if (age === 'ok') {
 				await loadLevelNow();
 			}
@@ -170,9 +180,16 @@
 					approve: () => answerConsentRequest(supabase, id, true),
 					recordPage,
 					saveLevel: (chosen) => saveLevel(clientId, chosen),
+					saveRunNotes: (allowed) =>
+						setConnectorRunNotes(
+							(args) => supabase.rpc('set_connector_run_notes', args).abortSignal(AbortSignal.timeout(5_000)),
+							[clientId],
+							allowed,
+						),
 					revoke: () => revokeConnectedApp(supabase, clientId),
 				},
 				level,
+				runNotesToSave(notesAllowed, clientId, notesTicked),
 			);
 			if ('failure' in result) view = { kind: 'failed', failure: result.failure };
 			else leave(result.url);
@@ -281,6 +298,15 @@
 						</div>
 					{:else}
 						<p>{m(LEVEL_COPY[levelNow].label)}</p>
+						<p class="muted">{m('oauthConsent.levelChangeLater')}</p>
+					{/if}
+				</div>
+			{/if}
+
+			{#if req.kind === 'ask' && notesAllowed !== null}
+				<div class="choice" data-testid="oauth-consent-run-notes">
+					<ConnectorRunNotesChoice checked={notesTicked} disabled={answering !== null} onchoose={(allowed) => (notesTicked = allowed)} />
+					{#if level === null}
 						<p class="muted">{m('oauthConsent.levelChangeLater')}</p>
 					{/if}
 				</div>

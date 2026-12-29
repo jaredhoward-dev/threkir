@@ -71,7 +71,7 @@ export const translation: GuideTranslation = {
 			blocks: [
 				{
 					type: 'p',
-					text: 'Solo cuando Threkir lo active: una entrada de comida, un entrenamiento de gimnasio, una rutina de gimnasio o un plan de sesión que elimines pasa a **Eliminados recientemente** y se queda ahí 28 días. Después se elimina definitivamente. Mientras no esté activado, todo lo que elimines se borra definitivamente al momento.',
+					text: 'Solo cuando Threkir lo active: una entrada de comida, un entrenamiento de gimnasio, una rutina de gimnasio, un plan de sesión, una comida guardada o una receta que elimines pasa a **Eliminados recientemente** y se queda ahí 28 días. Después se elimina definitivamente. Mientras no esté activado, todo lo que elimines se borra definitivamente al momento.',
 				},
 				{
 					type: 'steps',
@@ -138,7 +138,7 @@ export const translation: GuideTranslation = {
 		's2.b1.i2': 'ae5734791b24714c',
 		's2.b1.i3': 'b4f249757f7867a1',
 		's3.heading': '5aeffd23fd4ffca9',
-		's3.b0': 'ac7c69d18fac45ac',
+		's3.b0': '593d7ef6d6436807',
 		's3.b1.i0': '2ad6ac4e40c012a8',
 		's3.b1.i1': 'ee2da43722923b58',
 		's3.b1.i2': '2090bc38fc3836e6',

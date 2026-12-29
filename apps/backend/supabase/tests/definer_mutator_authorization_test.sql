@@ -59,7 +59,7 @@ language sql stable as $fn$
   select p.proname,
          (p.prosrc ~* ('(auth\.uid|auth\.role|request\.jwt|is_admin|is_event_organiser'
                        || '|is_club_admin|is_challenge_visible|_visible_to'
-                       || '|change_request_caller|session_user|current_user)'))
+                       || '|change_request_caller|connector_run_notes_caller|session_user|current_user)'))
     from pg_proc p
     join pg_namespace n on n.oid = p.pronamespace and n.nspname = 'public'
    where p.prosecdef
@@ -71,6 +71,8 @@ $fn$;
 
 -- `change_request_caller` raises unless auth.uid() is set and the token is not a
 -- connected app's (change_requests_test.sql).
+-- `connector_run_notes_caller` does the same for the run-notes choice
+-- (mcp_run_notes_test.sql).
 
 -- ── operator validation ─────────────────────────────────────────────────────
 -- A sweep that had stopped finding anything would satisfy assertion (3) for

@@ -19,6 +19,7 @@
 import {
   type AuthInfo,
   createMcpHandler,
+  createRequestStateCodec,
   fromJsonSchema,
   McpServer,
   OAuthError,
@@ -26,12 +27,14 @@ import {
   requireBearerAuth,
 } from 'npm:@modelcontextprotocol/server@2.6.0';
 import { NO_TOOL_FLAGS, type ToolFlags, toolFlagsKey } from './tool_flags.ts';
+import type { ChatQuestion, ChatQuestionDeps, QuestionState } from './change_question.ts';
 import {
   connectorClaims,
   isProtectedResourceMetadataPath,
   originAllowed,
   protectedResourceMetadata,
   protectedResourceMetadataUrl,
+  quoted,
   RECENT_RUNS_DEFAULT_DAYS,
   RECENT_RUNS_DEFAULT_LIMIT,
   RECENT_RUNS_MAX_DAYS,
@@ -118,6 +121,7 @@ import {
   type PlanUpdatePayload,
   planWriteErrorText,
   type PlanWriteResult,
+  SESSION_PLAN_TITLE_NOTICE,
 } from './session_writes.ts';
 import {
   isTimestampWithOffset,
@@ -147,6 +151,7 @@ import { type PlanUpkeepDeps, registerPlanUpkeepTools } from './plan_upkeep_tool
 import { registerSavedMealTools, type SavedMealDeps } from './saved_meal_tools.ts';
 import { registerSavedRouteTools, type SavedRouteDeps } from './saved_route_tools.ts';
 import { registerRunEditTools, type RunEditDeps } from './run_edit_tools.ts';
+import { registerRunNotesTools, type RunNotesDeps } from './run_notes_tools.ts';
 import { registerSettingsTools, type SettingsDeps } from './settings_tools.ts';
 import { registerRunDeleteTools, type RunDeleteDeps } from './run_delete_tools.ts';
 import { registerRoutineEditTools, type RoutineEditDeps } from './routine_edit_tools.ts';
@@ -294,6 +299,14 @@ export interface McpDeps extends RunDetailDeps {
   /// off, and request_food_entry_edit and request_food_entry_delete are not
   /// registered; their functions read the same flags (decisions § 3284).
   foodEntryRequests?: FoodEntryRequestDeps;
+  /// Threkir's own question in the chat (change_question.ts, decisions § 3563).
+  /// Absent, or no `questionStateKey` of at least 32 bytes, and no request tool
+  /// asks in the chat or reads anything more: each request waits under
+  /// "Waiting for you", as before. With both, the `mcp_chat_question` flag
+  /// decides in the database, per runner, on every call.
+  chatQuestion?: ChatQuestionDeps;
+  /// MCP_QUESTION_STATE_KEY: signs the state a question carries.
+  questionStateKey?: string | undefined;
   /// Absent, or the `saved_routes` flag off, and list_saved_routes,
   /// rename_route and link_run_to_route are not registered; the functions read
   /// the same flag (decisions § 3218).
@@ -302,6 +315,10 @@ export interface McpDeps extends RunDetailDeps {
   /// request_setting_change needs `own_data_write` on as well, as its function
   /// does (decisions § 3269).
   settings?: SettingsDeps;
+  /// Absent, or the `run_notes` flag off, and list_run_notes is not registered.
+  /// The function also asks the runner's choice for the calling app, which is
+  /// off until they turn it on (decisions § 3550).
+  runNotes?: RunNotesDeps;
   /// Absent, or the `saved_meals` flag off, and list_saved_meals and
   /// get_saved_meal are not registered; log_saved_meal needs the `food_log` and `food_write` flags on
   /// as well, as its function does (decisions § 3228).
@@ -398,8 +415,38 @@ export function toolError(text: string) {
 }
 
 
+/// Bound to the account and the app, so one runner's question cannot be
+/// answered from another's conversation or by another app.
+function chatQuestionFor(
+  deps: McpDeps,
+  now: () => number,
+): (ChatQuestion & { verify: ReturnType<typeof createRequestStateCodec<QuestionState>>['verify'] }) | undefined {
+  const key = deps.questionStateKey;
+  if (!deps.chatQuestion || typeof key !== 'string' || new TextEncoder().encode(key).length < 32) {
+    return undefined;
+  }
+  const codec = createRequestStateCodec<QuestionState>({
+    key,
+    ttlSeconds: 3600,
+    bind: (ctx) => {
+      const auth = connectorAuth(ctx.http?.authInfo);
+      return `${auth.extra.userId}\0${auth.clientId}`;
+    },
+  });
+  return {
+    deps: deps.chatQuestion,
+    mint: (state, ctx) => codec.mint(state, ctx as Parameters<typeof codec.mint>[1]),
+    now,
+    report: deps.reportFailure,
+    verify: codec.verify,
+  };
+}
+
 function buildServer(deps: McpDeps, now: () => number, flags: ToolFlags): McpServer {
-  const server = new McpServer({ name: 'threkir', title: 'Threkir', version: SERVER_VERSION });
+  const question = chatQuestionFor(deps, now);
+  const server = question
+    ? new McpServer({ name: 'threkir', title: 'Threkir', version: SERVER_VERSION }, { requestState: { verify: question.verify } })
+    : new McpServer({ name: 'threkir', title: 'Threkir', version: SERVER_VERSION });
   limitToolCalls(server, deps.spendToolCall, deps.recordToolCall, deps.reportFailure);
   const canUndoRuns = canUndoReader(
     flags.training_write ? deps.trainingWrites?.undoableRuns : undefined,
@@ -681,13 +728,16 @@ function buildServer(deps: McpDeps, now: () => number, flags: ToolFlags): McpSer
     registerRoutineEditTools(server, deps.routineEdits, (auth) => connectorAuth(auth as AuthInfo | undefined).token);
   }
   if (flags.own_data_write && flags.food_log && flags.food_write && deps.foodEntryRequests) {
-    registerFoodEntryRequestTools(server, deps.foodEntryRequests, (auth) => connectorAuth(auth as AuthInfo | undefined).token);
+    registerFoodEntryRequestTools(server, deps.foodEntryRequests, (auth) => connectorAuth(auth as AuthInfo | undefined).token, question);
   }
   if (flags.saved_routes && deps.savedRoutes) {
     registerSavedRouteTools(server, deps.savedRoutes, (auth) => connectorAuth(auth as AuthInfo | undefined).token);
   }
   if (flags.settings && deps.settings) {
     registerSettingsTools(server, deps.settings, flags.own_data_write, (auth) => connectorAuth(auth as AuthInfo | undefined).token);
+  }
+  if (flags.run_notes && deps.runNotes) {
+    registerRunNotesTools(server, deps.runNotes, (auth) => connectorAuth(auth as AuthInfo | undefined).token);
   }
   if (flags.saved_meals && deps.savedMeals) {
     registerSavedMealTools(server, deps, deps.savedMeals, flags.food_log && flags.food_write ? deps.nutrition : undefined, now);
@@ -986,7 +1036,7 @@ function registerPlanWriteTools(server: McpServer, writes: PlanWriteDeps): void 
       title: 'Delete a session plan',
       description:
         'Deletes one of your own personal session plans. First name the plan to the runner (its title, and when it was last followed) and delete it only after they say yes in this conversation. Follow-along sessions already done with it stay in your history. Club plans, plans shared publicly and plans a club class follows cannot be deleted. ' +
-        RESTORE_NOTICE,
+        `${SESSION_PLAN_TITLE_NOTICE} ${RESTORE_NOTICE}`,
       inputSchema: fromJsonSchema<{ plan_id: string }>({
         type: 'object',
         properties: {
@@ -1002,7 +1052,7 @@ function registerPlanWriteTools(server: McpServer, writes: PlanWriteDeps): void 
       if (!isUuid(args.plan_id)) return toolError('"plan_id" is not a session plan id.');
       return await planWriteCall(
         () => writes.deletePlan(auth.token, args.plan_id),
-        (r) => `Deleted session plan "${r.title}".` + (r.sessions_kept > 0 ? ` Its ${r.sessions_kept} follow-along session(s) stay in your history.` : '') + ` ${restoreText(r)}`,
+        (r) => `Deleted session plan ${quoted(r.title)}. ${SESSION_PLAN_TITLE_NOTICE}` + (r.sessions_kept > 0 ? ` Its ${r.sessions_kept} follow-along session(s) stay in your history.` : '') + ` ${restoreText(r)}`,
       );
     },
   );
