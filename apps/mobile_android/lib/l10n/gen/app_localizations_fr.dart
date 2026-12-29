@@ -10294,7 +10294,7 @@ class AppLocalizationsFr extends AppLocalizations {
       'Supprimé par une app que vous avez retirée';
 
   @override
-  String get waitingApprovedInChat => 'Vous avez dit oui dans le chat.';
+  String get waitingApprovedInChat => 'Vous avez dit oui dans la conversation.';
 
   @override
   String get waitingNow => 'Actuel';
@@ -29564,7 +29564,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get connectedAppsChangeAskInChat =>
-      'Uniquement quand Threkir l\'active : quand une app demande à modifier quelque chose, Threkir peut vous poser sa question directement dans la conversation. Seul votre propre appui compte comme un oui. Vous pouvez l\'approuver dans la conversation ou dans Threkir.';
+      'Uniquement quand Threkir l\'active : quand une app demande à modifier quelque chose, Threkir peut vous poser sa question directement dans la conversation. Seul votre propre toucher compte comme un oui. Vous pouvez l\'approuver dans la conversation ou dans Threkir.';
 
   @override
   String get connectedAppsCannotEditOwn =>

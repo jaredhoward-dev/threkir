@@ -630,7 +630,7 @@ test('page 5 says Threkir may ask in the chat, that only the runner\'s tap count
 	assert.equal(TRAINING_READ.change.at(-1), 'oauthConsent.changeAskInChat');
 	const ask = en['oauthConsent.changeAskInChat'];
 	assert.match(ask, /^Only once Threkir switches it on: /);
-	assert.match(ask, /Threkir may show you its question inside the chat/);
+	assert.match(ask, /Threkir may ask you itself inside the chat/);
 	assert.match(ask, /Only your own tap counts as a yes/);
 	assert.match(ask, /approve it in the chat or in Threkir/);
 });
@@ -670,7 +670,7 @@ test('the lines the page shows are the ones its version stands for', () => {
 	const lines = [...TRAINING_READ.can, ...TRAINING_READ.change, ...TRAINING_READ.cannot, ...levels].map((k) => `${k}=${en[k]}`);
 	assert.deepEqual(
 		[CONSENT_PAGE_VERSION, createHash('sha256').update(lines.join('\n')).digest('hex').slice(0, 16)],
-		[5, '6ef08d189adcb97c'],
+		[5, 'c02e9b9d53a266a8'],
 		'What the page lists changed. If a web release has shown the old lines, raise CONSENT_PAGE_VERSION and private.mcp_newest_consent_page() together, and give anything newly listed that version in private.mcp_first_page_listing(). Then update the digest.',
 	);
 });

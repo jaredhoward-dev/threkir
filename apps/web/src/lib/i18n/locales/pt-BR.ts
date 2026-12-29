@@ -9492,7 +9492,7 @@ export const messages = {
 	"oauthConsent.canHeading": "Pode ver",
 	"oauthConsent.cannotHeading": "Não pode ver nem fazer",
 	"oauthConsent.canRuns": "Os resumos das suas corridas: data, tipo de atividade, distância, tempo, ritmo, tempo em movimento e ritmo em movimento, ganho de elevação, parciais por quilômetro e por milha, voltas, se você adicionou a corrida manualmente e se terminou",
-	"oauthConsent.canRunNotes": "Só quando o Threkir ativar, e apenas para um app que você escolher: os títulos e as notas das suas corridas. Fica desligado para cada app enquanto você não ligar para esse app, ao conectá-lo ou depois em Configurações. As notas podem conter dados de saúde, como uma lesão ou como você se sentiu. Um título ou uma nota que menciona a frequência cardíaca não é enviado",
+	"oauthConsent.canRunNotes": "Só quando o Threkir ativar, e apenas para um app que você escolher: os títulos e as notas das suas corridas. Fica desligado para cada app enquanto você não ligar essa opção para esse app, ao conectá-lo ou depois em Configurações. As notas podem conter dados de saúde, como uma lesão ou como você se sentiu. Um título ou uma nota que menciona a frequência cardíaca não é enviado",
 	"oauthConsent.canMore": "Só quando o Threkir ativar: seus tênis e bicicletas, o nome e a distância das suas rotas salvas (nunca o mapa), suas medalhas, sequências e desafios, e suas unidades, o primeiro dia da semana e a atividade padrão",
 	"oauthConsent.canWeekly": "Seus totais semanais",
 	"oauthConsent.canPlan": "Seu plano de treino: os treinos passados e futuros com suas etapas e notas, como cada um foi concluído e se o plano foi escrito por você, por um treinador ou vem de um modelo. Uma nota que menciona a frequência cardíaca não é enviada",

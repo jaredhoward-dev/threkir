@@ -9552,7 +9552,7 @@ export const en = {
 	"oauthConsent.changePlanUpkeep": "Only once Threkir switches it on: mark a planned workout done or not done; pause, resume, rename or end a plan; and add or change a race and its goal time. It cannot delete a plan.",
 	"oauthConsent.changeGoals": "Only once Threkir switches it on, and only after you say yes: your weekly distance goal and your other run goals, which it can set, change or remove. Each change can be undone. Your plan's goal race and target time change only through your plan.",
 	"oauthConsent.changeGear": "Only once Threkir switches it on: add a shoe or a bike you tell it about.",
-	"oauthConsent.changeAskInChat": "Only once Threkir switches it on: when an app asks to change something, Threkir may show you its question inside the chat. Only your own tap counts as a yes. You can approve it in the chat or in Threkir.",
+	"oauthConsent.changeAskInChat": "Only once Threkir switches it on: when an app asks to change something, Threkir may ask you itself inside the chat. Only your own tap counts as a yes. You can approve it in the chat or in Threkir.",
 	"oauthConsent.cannotTracks": "Your GPS tracks or where you ran",
 	"oauthConsent.cannotHeartRate": "Your heart rate",
 	"oauthConsent.cannotHealth": "Runs imported from Strava or Garmin, or anything from Apple Health or Health Connect, except how many were left out of a week, a day or a plan check, whether one is faster than a record it shows, which planned workouts one completed, and whether one overlaps a run it tries to log",

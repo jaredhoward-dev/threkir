@@ -44736,7 +44736,7 @@ abstract class AppLocalizations {
   /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeAskInChat
   ///
   /// In en, this message translates to:
-  /// **'Only once Threkir switches it on: when an app asks to change something, Threkir may show you its question inside the chat. Only your own tap counts as a yes. You can approve it in the chat or in Threkir.'**
+  /// **'Only once Threkir switches it on: when an app asks to change something, Threkir may ask you itself inside the chat. Only your own tap counts as a yes. You can approve it in the chat or in Threkir.'**
   String get connectedAppsChangeAskInChat;
 
   /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.cannotEditOwn

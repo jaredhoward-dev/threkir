@@ -10264,7 +10264,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get waitingDeletedByRemoved => 'Eliminado por uma app que removeu';
 
   @override
-  String get waitingApprovedInChat => 'Disse que sim no chat.';
+  String get waitingApprovedInChat => 'Disse que sim na conversa.';
 
   @override
   String get waitingNow => 'Agora';
@@ -29090,7 +29090,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get connectedAppsChangeFoodLog =>
-      'Só quando o Threkir o ativar, e apenas se tiver dado o consentimento de dados de saúde: adicionar entradas ao seu registo alimentar (alimento, refeição, hora, calorias e nutrientes). Pode alterar ou eliminar as entradas que a própria app adicionou nos últimos 30 dias.';
+      'Só quando o Threkir o ativar, e apenas se tiver dado o consentimento de dados de saúde: adicionar entradas ao seu registo alimentar (alimento, refeição, hora, calorias e nutrientes). A app pode alterar ou eliminar as entradas que ela própria adicionou nos últimos 30 dias.';
 
   @override
   String get connectedAppsChangeFoodOwn =>
@@ -29494,7 +29494,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get connectedAppsChangeAskInChat =>
-      'Só quando o Threkir o ativar: quando uma app pede para alterar algo, o Threkir pode mostrar-lhe a pergunta dentro do chat. Só o seu próprio toque conta como um sim. Pode aprovar no chat ou no Threkir.';
+      'Só quando o Threkir o ativar: quando uma app pede para alterar algo, o Threkir pode mostrar-lhe a pergunta dentro da conversa. Só o seu próprio toque conta como um sim. Pode aprovar na conversa ou no Threkir.';
 
   @override
   String get connectedAppsCannotEditOwn =>
@@ -59205,7 +59205,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get connectedAppsCanRunNotes =>
-      'Só quando o Threkir ativar, e apenas para um app que você escolher: os títulos e as notas das suas corridas. Fica desligado para cada app enquanto você não ligar para esse app, ao conectá-lo ou depois em Configurações. As notas podem conter dados de saúde, como uma lesão ou como você se sentiu. Um título ou uma nota que menciona a frequência cardíaca não é enviado';
+      'Só quando o Threkir ativar, e apenas para um app que você escolher: os títulos e as notas das suas corridas. Fica desligado para cada app enquanto você não ligar essa opção para esse app, ao conectá-lo ou depois em Configurações. As notas podem conter dados de saúde, como uma lesão ou como você se sentiu. Um título ou uma nota que menciona a frequência cardíaca não é enviado';
 
   @override
   String get connectedAppsCanMore =>

@@ -29135,7 +29135,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get connectedAppsChangeAskInChat =>
-      'Only once Threkir switches it on: when an app asks to change something, Threkir may show you its question inside the chat. Only your own tap counts as a yes. You can approve it in the chat or in Threkir.';
+      'Only once Threkir switches it on: when an app asks to change something, Threkir may ask you itself inside the chat. Only your own tap counts as a yes. You can approve it in the chat or in Threkir.';
 
   @override
   String get connectedAppsCannotEditOwn =>
