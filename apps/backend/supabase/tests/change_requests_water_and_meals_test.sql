@@ -11,7 +11,7 @@
 --   4. What may be asked.
 --   5. Switches, page, level, removal of the app, consent, the item deleted.
 begin;
-select plan(84);
+select plan(85);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 select ('7c000000-0000-4000-8000-0000000000' || k)::uuid, 'authenticated', 'authenticated', k || '@asks.local', '', now(), now()
@@ -229,10 +229,13 @@ select is(pg_temp.saved(), (select v from t where k = 'saved0'), 'and the meal k
 create function pg_temp.expire(p_k text) returns void language sql as $$
   update public.change_requests set created_at = now() - interval '24 hours' where id = (select (v ->> 'change_id')::uuid from t where k = p_k);
 $$;
-insert into t select 'old water', pg_temp.app(pg_temp.water(1, 900));
+insert into t select 'old water sql', to_jsonb(pg_temp.water(1, 900));
+insert into t select 'old water', pg_temp.app((select v #>> '{}' from t where k = 'old water sql'));
 select pg_temp.expire('old water');
 select is(pg_temp.answer((select v from t where k = 'old water')), 'expired', 'a water total unanswered for a day is not applied');
 select is(pg_temp.answer((select v from t where k = 'old water'), false), 'expired', 'and a no comes too late as well');
+select is((select row(r ->> 'change_id', r ->> 'status', r ->> 'repeated')::text from pg_temp.app((select v #>> '{}' from t where k = 'old water sql')) r),
+  (select row(v ->> 'change_id', 'expired', 'true')::text from t where k = 'old water'), 'the app sending it again is told it expired and asks nothing new');
 select is(pg_temp.has(1), '1250/500', 'the day keeps its total and the apps'' part of it');
 insert into t select 'stale recipe', pg_temp.app(pg_temp.meal('0201', '{"servings": 3}'));
 update recipe_ingredients set calories = 1 where id = pg_temp.id('1201');
