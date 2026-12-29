@@ -283,3 +283,10 @@ verify_jwt = false
 # Auth (signature and live session) and refuses one without `client_id`.
 [functions.mcp]
 verify_jwt = false
+
+# mcp-question-spike is the throwaway test of MCP form questions (issue #1684
+# P0.5, docs/testing/connector_question_spike.md). It signs Claude in the way
+# `mcp` does, so it needs the same unauthenticated first call. It answers 404
+# to everything unless its three settings name the project it runs in.
+[functions.mcp-question-spike]
+verify_jwt = false

@@ -25,6 +25,9 @@ const ANON_REACHABLE = [
   // Claude's connector: the first call has no token and must get the 401 +
   // WWW-Authenticate challenge; handler.ts verifies every token with Auth.
   'mcp',
+  // The question test signs Claude in as `mcp` does; closed outside one dev
+  // project (mcp-question-spike/handler.ts `spikeOpen`).
+  'mcp-question-spike',
   // A subscribed calendar app sends no header at all; the 96-hex URL token
   // is checked in-handler against a stored SHA-256 (plan-calendar/handler.ts).
   'plan-calendar',
