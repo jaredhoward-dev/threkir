@@ -46,7 +46,7 @@
 /// rows. A webhook firing while a backfill is mid-run is harmless —
 /// the dedupe check on `metadata.strava_id` short-circuits.
 
-import { createClient } from 'npm:@supabase/supabase-js@2.120.1';
+import { createClient } from 'npm:@supabase/supabase-js@2.121.0';
 import type { Database } from '../_shared/database.ts';
 import { handleStravaActivityEvent, handleStravaDeauthorization } from './event.ts';
 import { refuseUncredentialed, secretRefusal } from './gate.ts';

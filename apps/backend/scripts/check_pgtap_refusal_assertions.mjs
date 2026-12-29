@@ -534,7 +534,39 @@ export function statementEnd(text, offset) {
 // ~90 DDL statements per assertion, and leaving them ungated would widen the
 // file's fixtures and its unmutated assertions too.
 export const WIDEN_GUC = 'pgtap_guard.widen';
+// Every lock the mutant's DDL needs, taken before the first of it and never
+// waited for while another is held. The widening below locks ~every table in
+// turn, and pg_cron's minute jobs lock some of the same ones in their own
+// order, so the two could each hold what the other wanted: Postgres then
+// aborted one side, and when that was the mutant its file came back unmeasured
+// (decisions § 3549). NOWAIT makes a busy table an error instead of a wait, and
+// the exception block gives back every lock already taken before trying again.
+export const LOCK_TABLES_SQL = `do $pgtap_guard$
+declare t regclass; give_up timestamptz := clock_timestamp() + interval '60 seconds';
+begin
+  loop
+    begin
+      for t in select c.oid::regclass from pg_class c
+                 join pg_namespace n on n.oid = c.relnamespace
+                where n.nspname in ('public','private') and c.relkind in ('r','p')
+                  and pg_has_role(c.relowner, 'USAGE')
+                order by c.oid
+      loop
+        execute format('lock table only %s in access exclusive mode nowait', t);
+      end loop;
+      return;
+    exception when lock_not_available then
+      if clock_timestamp() > give_up then
+        raise exception 'pgtap guard: % stayed locked by another session for 60 seconds', t;
+      end if;
+    end;
+    perform pg_sleep(0.05);
+  end loop;
+end
+$pgtap_guard$;
+`;
 export const PREAMBLE =
+  LOCK_TABLES_SQL +
   'create extension if not exists pgtap with schema extensions;\n' +
   TRANSACTION_LOCAL_SQL +
   `do $pgtap_guard$
@@ -966,7 +998,7 @@ export function validateNeutralisers() {
   for (const [name, entry] of DEFINER_NEUTRALISERS) {
     const probe = entry.witness.probe.trim().replace(/;$/, '');
     const out = psql(
-      `begin;\n${TRANSACTION_LOCAL_SQL}${entry.witness.setup}\nselect 'before=' || (${probe});\n` +
+      `begin;\n${LOCK_TABLES_SQL}${TRANSACTION_LOCAL_SQL}${entry.witness.setup}\nselect 'before=' || (${probe});\n` +
         `${entry.sql}\nselect 'after=' || (${probe});\nrollback;`,
     );
     /** @param {string} key */

@@ -40,7 +40,7 @@ import Stripe, {
   type AssertNoUnknownParamKeys,
   type UnknownParamKeys,
 } from '../_shared/stripe.ts';
-import { createClient } from 'npm:@supabase/supabase-js@2.120.1';
+import { createClient } from 'npm:@supabase/supabase-js@2.121.0';
 import type { Database } from '../_shared/database.ts';
 import { readJsonWithLimit } from '../_shared/body_limit.ts';
 import { selectEffectivePricing } from '../_shared/event_instance.ts';

@@ -38,6 +38,7 @@ import {
   stampedPairCount,
   stampedValueWrites,
   tgOpCondition,
+  LOCK_TABLES_SQL,
   PREAMBLE,
   REFUSAL_VOCABULARY,
   TESTS_DIR,
@@ -451,6 +452,25 @@ test('the base-table operator widens row-level security rather than bypassing it
     PREAMBLE,
     /permissive = 'RESTRICTIVE'[\s\S]*alter policy %I on %s using \(\(current_setting/,
     'a restrictive policy is AND-ed over the permissive set, so the added permissive policy cannot reach a row it hides; the preamble must rewrite each restrictive SELECT policy under the same gate',
+  );
+});
+
+// The widening locks nearly every table in turn while pg_cron's jobs lock some of
+// them in another order. Waiting for one lock while holding another is what let
+// the two deadlock and left a file unmeasured (decisions § 3549).
+test('a mutant takes every table lock without waiting before its first DDL', () => {
+  assert.ok(PREAMBLE.startsWith(LOCK_TABLES_SQL), 'something in the preamble can lock a table before the lock step');
+  assert.match(LOCK_TABLES_SQL, /in access exclusive mode nowait/);
+  assert.match(LOCK_TABLES_SQL, /nspname in \('public','private'\)/);
+  assert.match(
+    LOCK_TABLES_SQL,
+    /exception when lock_not_available then[\s\S]*pg_sleep/,
+    'a busy table must roll the inner block back, which releases the locks already taken, before the next try',
+  );
+  const guard = readFileSync(GUARD, 'utf8');
+  assert.ok(
+    guard.includes('`begin;\\n${LOCK_TABLES_SQL}${TRANSACTION_LOCAL_SQL}${entry.witness.setup}'),
+    'the operator validation replaces relations without taking the locks first',
   );
 });
 
