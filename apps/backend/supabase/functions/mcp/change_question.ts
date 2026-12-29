@@ -42,7 +42,22 @@ export const CLOSE = '\u00bb';
 
 /// The request tools that ask. A tool joins by calling `askOrWait` and being
 /// named here; its kind joins QUESTION_KINDS and the SQL list with it.
-export const QUESTION_TOOLS = ['request_food_entry_edit', 'request_food_entry_delete'] as const;
+export const QUESTION_TOOLS = [
+  'request_food_entry_edit',
+  'request_food_entry_delete',
+  'request_gym_workout_edit',
+  'request_gym_workout_delete',
+  'request_gym_routine_edit',
+  'request_gym_routine_delete',
+  'request_saved_meal_edit',
+  'request_saved_meal_delete',
+  'request_water_total',
+  'request_run_edit',
+  'request_run_delete',
+  'request_session_edit',
+  'request_session_delete',
+  'request_setting_change',
+] as const;
 export type QuestionTool = (typeof QUESTION_TOOLS)[number];
 
 export interface QuestionState {
