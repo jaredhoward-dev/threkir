@@ -716,7 +716,7 @@ function buildServer(deps: McpDeps, now: () => number, flags: ToolFlags): McpSer
   }
   if (flags.own_data_write && deps.ownData) {
     registerOwnDataTools(server, deps.ownData, { water: flags.water_write && flags.food_log, savedMeals: flags.saved_meals }, (auth) =>
-      connectorAuth(auth as AuthInfo | undefined).token);
+      connectorAuth(auth as AuthInfo | undefined).token, question);
   }
   if (flags.own_data_write && deps.runEdits) {
     registerRunEditTools(server, deps.runEdits, (auth) => connectorAuth(auth as AuthInfo | undefined).token);
