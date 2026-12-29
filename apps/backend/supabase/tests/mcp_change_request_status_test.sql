@@ -36,7 +36,7 @@ select gen_random_uuid(), u.id, c.id, 'openid', now() - interval '1 day'
   from auth.users u, auth.oauth_clients c
  where u.id::text like '8d000000-%' and c.id::text like '8d000000-%';
 insert into private.connector_consent_pages (user_id, client_id, page_version, granted_at)
-select user_id, client_id, 3, granted_at from auth.oauth_consents where user_id::text like '8d000000-%';
+select user_id, client_id, 5, granted_at from auth.oauth_consents where user_id::text like '8d000000-%';
 insert into private.connector_app_levels (user_id, client_id, level, granted_at)
 select user_id, client_id, 'edit', granted_at from auth.oauth_consents where user_id::text like '8d000000-%';
 grant usage on schema extensions to mcp_connector;

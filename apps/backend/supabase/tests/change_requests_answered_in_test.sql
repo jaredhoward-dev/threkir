@@ -32,7 +32,7 @@ select (jsonb_populate_record(null::auth.oauth_clients, jsonb_build_object(
 insert into auth.oauth_consents (id, user_id, client_id, scopes, granted_at)
 values (gen_random_uuid(), '8d000000-0000-4000-8000-0000000000a1', '8d000000-0000-4000-8000-0000000000e1', 'openid', now() - interval '1 day');
 insert into private.connector_consent_pages (user_id, client_id, page_version, granted_at)
-select user_id, client_id, 3, granted_at from auth.oauth_consents where user_id::text like '8d000000-%';
+select user_id, client_id, 5, granted_at from auth.oauth_consents where user_id::text like '8d000000-%';
 insert into private.connector_app_levels (user_id, client_id, level, granted_at)
 select user_id, client_id, 'edit', granted_at from auth.oauth_consents where user_id::text like '8d000000-%';
 grant usage on schema extensions to mcp_connector;

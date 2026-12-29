@@ -63,11 +63,9 @@ const ABILITIES = {
 	// The units, first day of the week and default activity (decisions § 3269).
 	settings: 'mcp_settings',
 	levels: 'connected_app_levels',
-	// Threkir's own question in the chat (decisions § 3563), first said on consent page 5.
+	// Threkir's own question in the chat (decisions § 3563), first said on consent page 5; also needs a function key.
 	chatQuestion: 'mcp_chat_question',
 	editOwn: null,
-	// Threkir's own question in the chat; also needs a function key (decisions § 3563).
-	chatQuestion: 'mcp_chat_question',
 	trash: 'recently_deleted',
 } as const satisfies Record<string, string | readonly string[] | null>;
 type Ability = keyof typeof ABILITIES;
