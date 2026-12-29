@@ -85,6 +85,7 @@ export const TOOL_EFFECTS: Readonly<Record<string, ToolEffect>> = {
   request_session_delete: { does: 'add', repeatable: true, adds_only_because: REPLACES_OWN_REQUEST },
   request_session_edit: { does: 'add', repeatable: true, adds_only_because: REPLACES_OWN_REQUEST },
   request_saved_meal_edit: { does: 'add', repeatable: true, adds_only_because: REPLACES_OWN_REQUEST },
+  request_saved_meal_delete: { does: 'add', repeatable: true, adds_only_because: REPLACES_OWN_REQUEST },
   request_run_edit: { does: 'add', repeatable: true, adds_only_because: REPLACES_OWN_REQUEST },
   request_setting_change: { does: 'add', repeatable: true, adds_only_because: REPLACES_OWN_REQUEST },
   request_run_delete: { does: 'add', repeatable: true, adds_only_because: REPLACES_OWN_REQUEST },

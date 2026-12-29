@@ -294,7 +294,7 @@ select is_empty(
                               'mcp_gym_workouts', 'mcp_gym_routines', 'mcp_create_gym_routine', 'mcp_delete_gym_routine',
                               'mcp_log_gym_workout', 'mcp_undo_gym_workout', 'mcp_log_session', 'mcp_undoable_runs', 'mcp_undoable_gym_workouts',
                               'mcp_request_gym_workout_edit', 'mcp_request_gym_workout_delete', 'mcp_waiting_changes',
-                              'mcp_request_water_total', 'mcp_request_saved_meal_edit', 'mcp_request_run_edit', 'mcp_request_run_delete',
+                              'mcp_request_water_total', 'mcp_request_saved_meal_edit', 'mcp_request_saved_meal_delete', 'mcp_request_run_edit', 'mcp_request_run_delete',
                               'mcp_request_gym_routine_edit', 'mcp_request_gym_routine_delete',
                               'mcp_request_food_entry_edit', 'mcp_request_food_entry_delete',
                               'mcp_mark_planned_workout', 'mcp_pause_training_plan', 'mcp_resume_training_plan',

@@ -414,6 +414,12 @@ const handler = makeMcpHandler({
       if (error) throw gymWriteFailure(error, 'saved_meal_edit_request_failed');
       return data as unknown as AskedChange;
     },
+    requestSavedMealDelete: async (token, savedMealId, requestId) => {
+      const { data, error } = await userClient(token)
+        .rpc('mcp_request_saved_meal_delete', { p_saved_meal_id: savedMealId, p_request_id: requestId });
+      if (error) throw gymWriteFailure(error, 'saved_meal_delete_request_failed');
+      return data as unknown as AskedChange;
+    },
     waitingChanges: async (token) => {
       const { data, error } = await userClient(token).rpc('mcp_waiting_changes');
       if (error) throw gymWriteFailure(error, 'waiting_changes_read_failed');

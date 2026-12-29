@@ -121,6 +121,7 @@ const WRITE_TOOLS = [
   'request_gym_workout_edit',
   'request_run_delete',
   'request_run_edit',
+  'request_saved_meal_delete',
   'request_saved_meal_edit',
   'request_session_delete',
   'request_session_edit',

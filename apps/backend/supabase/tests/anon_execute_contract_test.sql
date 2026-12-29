@@ -309,6 +309,7 @@ insert into server_only (fn, keeps_service_role) values
   ('mcp_request_run_edit', true),
   ('mcp_request_gym_routine_edit', true),
   ('mcp_request_gym_routine_delete', true),
+  ('mcp_request_saved_meal_delete', true),
   ('mcp_request_saved_meal_edit', true),
   ('mcp_request_setting_change', true),
   ('mcp_request_water_total', true),
