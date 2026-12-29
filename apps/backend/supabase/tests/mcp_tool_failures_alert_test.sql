@@ -1,13 +1,14 @@
 -- Pins 20280310130000 (issue #1672 N2, decisions § 3114): the alert over the
 -- Claude connector's tool-call audit.
 --
---   1. Failures are `error` and `limit_unavailable`; refusals are calls.
+--   1. Failures are `error` and `limit_unavailable`; refusals are calls, and
+--      so is a call that asked the runner (`asked`, decisions § 3565).
 --   2. Alerting needs 5 failures and a tenth of the window's calls.
 --   3. A failure outside the window is in the earlier rate, not the count.
 --   4. Counts and tool names only; service_role only; the schedule landed.
 
 begin;
-select plan(11);
+select plan(12);
 
 -- The summary reads every row, so the table starts empty here.
 delete from mcp_tool_calls;
@@ -44,6 +45,14 @@ select ok(
   (mcp_tool_failures_summary() ->> 'failed_count')::int = 5
   and (mcp_tool_failures_summary() ->> 'previous_failure_rate')::numeric = 1,
   'a failure before the window is in the earlier rate only');
+
+insert into mcp_tool_calls (user_id, client_id, tool, outcome)
+values ('3a000000-0000-4000-8000-0000000000a1', 'secret-client', 'request_food_entry_edit', 'asked');
+select ok(
+  (mcp_tool_failures_summary() ->> 'failed_count')::int = 5
+  and (mcp_tool_failures_summary() ->> 'call_count')::int = 52
+  and not (mcp_tool_failures_summary() -> 'by_tool') ? 'request_food_entry_edit',
+  'a call that asked the runner is a call and not a failure');
 
 select ok(
   mcp_tool_failures_summary()::text not like '%3a000000%'
