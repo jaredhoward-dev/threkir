@@ -442,6 +442,99 @@ test.describe('OAuth consent and connected apps', () => {
 		await ctx.close();
 	});
 
+	// The database's half is stood in for, so this holds whatever the choice's
+	// switch says on the local stack (issue #1684 P4.1b, decisions § 3551).
+	test('reading run titles and notes is its own choice, off until the runner ticks it, when connecting and later in Settings', async ({ browser, mockRoute }) => {
+		const ctx = await browser.newContext({ storageState: runner.storageStatePath });
+		await acceptCookieConsent(ctx);
+		const page = await ctx.newPage();
+		await mockRoute(page, `${CALLBACK}**`, (route) =>
+			route.fulfill({ status: 200, contentType: 'text/html', body: '<p>back at the client</p>' }),
+		);
+		const app = await registerClient('Notes tool');
+		const allowed = new Set<string>();
+		const saved: { p_client_id: string; p_allowed: boolean }[] = [];
+		let failSave = false;
+		let failList = false;
+		const LIST = '**/rest/v1/rpc/list_connector_run_notes*';
+		const SAVE = '**/rest/v1/rpc/set_connector_run_notes*';
+		await mockRoute(page, LIST, (route) =>
+			failList
+				? route.fulfill({ status: 500, contentType: 'application/json', body: '{}' })
+				: route.fulfill({
+						status: 200,
+						contentType: 'application/json',
+						body: JSON.stringify([{ client_id: app, run_notes_allowed: allowed.has(app) }]),
+					}),
+		);
+		await mockRoute(page, SAVE, async (route) => {
+			if (failSave) return route.fulfill({ status: 500, contentType: 'application/json', body: '{}' });
+			const args = route.request().postDataJSON() as { p_client_id: string; p_allowed: boolean };
+			saved.push(args);
+			if (args.p_allowed) allowed.add(args.p_client_id);
+			else allowed.delete(args.p_client_id);
+			return route.fulfill({ status: 204, body: '' });
+		});
+		const box = page.getByRole('checkbox', { name: 'It may read my run titles and notes' });
+		const failure = page.getByTestId('oauth-consent-error');
+
+		// Never ticked for the runner, and it says why it is a choice.
+		await page.goto(`/oauth/consent?authorization_id=${await startAuthorization(app)}`);
+		await expect(box).not.toBeChecked();
+		await expect(page.getByTestId('oauth-consent-run-notes')).toContainText('notes can hold health details');
+
+		// A choice that was not saved takes the approval back.
+		await box.check();
+		failSave = true;
+		await page.getByTestId('oauth-consent-approve').click();
+		await expect(failure).toHaveAttribute('data-failure', 'notesNotSaved');
+		await page.goto('/settings/integrations');
+		await expect(page.getByTestId('connected-apps-empty')).toBeVisible();
+		failSave = false;
+
+		// Approved with the box empty, nothing is written and the app is off.
+		await page.goto(`/oauth/consent?authorization_id=${await startAuthorization(app)}`);
+		await expect(box).not.toBeChecked();
+		await page.getByTestId('oauth-consent-approve').click();
+		await page.waitForURL(`${CALLBACK}**`);
+		expect(saved).toEqual([]);
+
+		// In Settings the same box turns it on and off, and says so.
+		await page.goto('/settings/integrations');
+		const row = page.getByTestId('connected-app-run-notes');
+		await expect(row).toContainText('notes can hold health details');
+		await expect(box).not.toBeChecked();
+		await box.check();
+		await expect(page.getByText('Notes tool may now read your run titles and notes.')).toBeVisible();
+		expect(saved).toEqual([{ p_client_id: app, p_allowed: true }]);
+		await page.reload();
+		await expect(box).toBeChecked();
+
+		// One that did not save goes back to what holds.
+		failSave = true;
+		await box.click();
+		await expect(page.getByTestId('connected-app-run-notes-error')).toBeVisible();
+		await expect(box).toBeChecked();
+		failSave = false;
+		await box.uncheck();
+		await expect(page.getByText('Notes tool can no longer read your run titles and notes.')).toBeVisible();
+		await expect(box).not.toBeChecked();
+
+		// A choice that cannot be read is said, with a retry, and no box is shown.
+		failList = true;
+		await page.reload();
+		await expect(page.getByTestId('connected-apps-run-notes-load-error')).toBeVisible();
+		await expect(box).toHaveCount(0);
+		failList = false;
+		await page.getByTestId('connected-apps-run-notes-retry').click();
+		await expect(box).not.toBeChecked();
+
+		await page.getByTestId('connected-app-revoke').click();
+		await page.getByTestId('connected-app-revoke-confirm').getByRole('button', { name: 'Remove access' }).click();
+		await expect(page.getByTestId('connected-apps-empty')).toBeVisible();
+		await ctx.close();
+	});
+
 	test('denying sends the runner back with access_denied and leaves no grant', async ({ browser }) => {
 		const ctx = await browser.newContext({ storageState: runner.storageStatePath });
 		const page = await ctx.newPage();

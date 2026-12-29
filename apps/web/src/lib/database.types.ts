@@ -10599,6 +10599,13 @@ export type Database = {
           page_version: number
         }[]
       }
+      list_connector_run_notes: {
+        Args: never
+        Returns: {
+          client_id: string
+          run_notes_allowed: boolean
+        }[]
+      }
       list_deleted_items: {
         Args: { p_before?: string; p_limit?: number }
         Returns: {
@@ -12437,6 +12444,10 @@ export type Database = {
       set_connector_level: {
         Args: { p_client_id: string; p_level: string }
         Returns: string
+      }
+      set_connector_run_notes: {
+        Args: { p_allowed: boolean; p_client_id: string }
+        Returns: undefined
       }
       set_conversation_archived: {
         Args: { p_archived: boolean; p_conversation_id: string }
