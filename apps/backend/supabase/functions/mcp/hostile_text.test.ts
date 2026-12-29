@@ -516,6 +516,7 @@ const NOT_TEXT =
 /// Declared in a type the assistant sends, never one a reply is built from:
 /// the words are the assistant's own, checked by the tool's input form.
 const INPUT_ONLY: Readonly<Record<string, string>> = {
+  'change_question.ts:item_name': 'the stored request\'s row, shown to the runner in the chat question and in no reply; planted in change_question.test.ts',
   'food_writes.ts:item_name': 'log_food and update_food_entry input; replies show it through nutrition.ts foodLogEntry',
   'own_data_tools.ts:title': 'request_gym_workout_edit input',
   'own_data_tools.ts:notes': 'request_gym_workout_edit input',

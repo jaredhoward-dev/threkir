@@ -469,6 +469,21 @@ const handler = makeMcpHandler({
       return data as unknown as AskedChange;
     },
   },
+  // Off unless the function holds MCP_QUESTION_STATE_KEY and the
+  // `mcp_chat_question` feature flag is on for the runner (decisions § 3563).
+  chatQuestion: {
+    changeQuestion: async (token, changeId) => {
+      const { data, error } = await userClient(token).rpc('mcp_change_question', { p_id: changeId });
+      if (error) throw gymWriteFailure(error, 'change_question_read_failed');
+      return data;
+    },
+    answerChange: async (token, changeId, approve) => {
+      const { data, error } = await userClient(token).rpc('mcp_answer_change_request', { p_id: changeId, p_approve: approve });
+      if (error) throw gymWriteFailure(error, 'change_question_answer_failed');
+      return data;
+    },
+  },
+  questionStateKey: Deno.env.get('MCP_QUESTION_STATE_KEY'),
   // Off unless the `mcp_plan_upkeep` feature flag is on (decisions § 3219).
   planUpkeep: {
     markWorkout: async (token, workoutId, done, confirmed) => {

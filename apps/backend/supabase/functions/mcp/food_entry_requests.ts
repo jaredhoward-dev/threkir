@@ -7,6 +7,7 @@
 /// the runner's level for the app and their health-data consent on every call.
 
 import type { McpServer } from 'npm:@modelcontextprotocol/server@2.6.0';
+import { askOrWait, type ChatQuestion, type QuestionTool } from './change_question.ts';
 import { type FoodChanges, foodChanges, FOOD_UPDATE_SCHEMA } from './food_writes.ts';
 import { GymWriteError } from './gym_tools.ts';
 import { FOOD_TEXT_NOTICE } from './nutrition.ts';
@@ -50,10 +51,12 @@ function refusal(text: string) {
   return { content: [{ type: 'text' as const, text }], isError: true };
 }
 
-async function ask(request: () => Promise<AskedChange>) {
+async function ask(question: ChatQuestion | undefined, ctx: unknown, token: string, tool: QuestionTool, request: () => Promise<AskedChange>) {
   try {
-    const body = await request();
-    return { content: [{ type: 'text' as const, text: askedText(body) }], structuredContent: body };
+    return await askOrWait(question, ctx, token, tool, request, (body) => ({
+      content: [{ type: 'text' as const, text: askedText(body) }],
+      structuredContent: body,
+    }));
   } catch (err) {
     const refused = foodEntryRequestErrorText(err);
     if (refused === null) throw err;
@@ -65,6 +68,7 @@ export function registerFoodEntryRequestTools(
   server: McpServer,
   deps: FoodEntryRequestDeps,
   tokenOf: (authInfo: unknown) => string,
+  question?: ChatQuestion,
 ): void {
   server.registerTool(
     'request_food_entry_edit',
@@ -88,8 +92,9 @@ export function registerFoodEntryRequestTools(
       }
       const changes = foodChanges(args);
       if (Object.keys(changes).length === 0) return refusal('Nothing was asked: give at least one field to change.');
-      return await ask(() =>
-        deps.requestFoodEntryEdit(tokenOf(ctx.http?.authInfo), { request_id: args.request_id, entry_id: args.entry_id, ...changes })
+      const token = tokenOf(ctx.http?.authInfo);
+      return await ask(question, ctx, token, 'request_food_entry_edit', () =>
+        deps.requestFoodEntryEdit(token, { request_id: args.request_id, entry_id: args.entry_id, ...changes })
       );
     },
   );
@@ -110,7 +115,8 @@ export function registerFoodEntryRequestTools(
     },
     async (args, ctx) => {
       if (!isUuid(args.entry_id)) return refusal('"entry_id" is not a food log entry id.');
-      return await ask(() => deps.requestFoodEntryDelete(tokenOf(ctx.http?.authInfo), args.entry_id, args.request_id));
+      const token = tokenOf(ctx.http?.authInfo);
+      return await ask(question, ctx, token, 'request_food_entry_delete', () => deps.requestFoodEntryDelete(token, args.entry_id, args.request_id));
     },
   );
 }
