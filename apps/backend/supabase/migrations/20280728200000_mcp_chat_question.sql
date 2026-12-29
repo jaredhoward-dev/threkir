@@ -142,7 +142,7 @@ declare
   v_uid uuid := private.mcp_food_request_gate();
 begin
   perform private.mcp_require_level('edit');
-  if not private.mcp_chat_question_enabled() then
+  if not private.mcp_chat_question_enabled() or not private.health_data_consented(v_uid) then
     return null;
   end if;
   return (
@@ -174,6 +174,9 @@ begin
   perform private.mcp_require_level('edit');
   if not private.mcp_chat_question_enabled() then
     raise exception 'Answering a request in the chat is not switched on.' using errcode = 'MCPF1';
+  end if;
+  if not private.health_data_consented(v_uid) then
+    raise exception 'Turn on health data consent in Threkir to let a connected app ask to change food.' using errcode = 'MCPF1';
   end if;
   if not exists (select 1 from public.change_requests c
                   where c.id = p_id and c.user_id = v_uid and c.client_id = private.request_client_id()

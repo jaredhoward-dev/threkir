@@ -9,7 +9,7 @@
 --   4. Yes applies it exactly as the app's screen does; no refuses it.
 --   5. The app's screen still answers, and still refuses a connector token.
 begin;
-select plan(22);
+select plan(24);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 select ('8c000000-0000-4000-8000-0000000000' || k)::uuid, 'authenticated', 'authenticated', k || '@chatquestion.local', '', now(), now()
@@ -164,6 +164,13 @@ select alike(pg_temp.app_error(pg_temp.answer((select v from t where k = 'ask4')
 select alike(pg_temp.app_error(pg_temp.question((select v from t where k = 'ask4'))), 'MCPF1 Changing food from a connected app is not switched on.%',
   'and no question is shown');
 select is(pg_temp.status((select v from t where k = 'ask4')), 'waiting', 'the request still waits for the runner''s own screen');
+
+-- ── 7. Health-data consent withdrawn ──
+update private.feature_flags set enabled = true where name = 'mcp_food_write';
+update user_profiles set health_data_consent_at = null where id = pg_temp.id('00a1');
+select is(pg_temp.app(pg_temp.question((select v from t where k = 'ask4'))), null::jsonb, 'without health-data consent no question is shown');
+select alike(pg_temp.app_error(pg_temp.answer((select v from t where k = 'ask4'), true)), 'MCPF1 Turn on health data consent%',
+  'and no answer is taken in the chat');
 
 select * from finish();
 rollback;
