@@ -28,11 +28,12 @@
 	}
 </script>
 
-<label aria-disabled={disabled} data-testid="connector-run-notes">
+<label data-testid="connector-run-notes">
 	<input
 		bind:this={input}
 		type="checkbox"
 		{checked}
+		aria-disabled={disabled}
 		onclick={(e) => {
 			if (disabled) e.preventDefault();
 		}}
@@ -55,7 +56,7 @@
 		min-height: 44px;
 		cursor: pointer;
 	}
-	label[aria-disabled='true'] {
+	label:has(input[aria-disabled='true']) {
 		opacity: 0.6;
 		cursor: default;
 	}
