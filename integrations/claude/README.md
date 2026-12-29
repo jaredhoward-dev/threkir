@@ -25,6 +25,30 @@ The other three write (issue #1684 P5.11, decisions § 3249), each change one at
 
 A `request_` tool changes nothing: the runner approves it in Threkir under Waiting for you, and the skills say that it waits. `request_run_edit` asks to change a run's title, notes, activity type or did-not-finish, and to correct the distance, time or start of a run that was typed in; `request_run_delete` asks to delete a run, into Recently deleted. A recorded or imported run's distance, time and start cannot be changed, and the skills say so. A tool whose flag is off is not offered, and each skill then sends the runner to the app.
 
+## The connector's tool list
+
+[TOOLS.md](TOOLS.md) lists every tool the connector has: its name, title, what it does, whether it reads, adds or changes, the switches it needs, and whether those are on in production. It is grouped into "Live for everyone", "On for testers only" and "Built, switched off". `tools.json` is the same list for scripts. Both are generated; do not edit them.
+
+Regenerate both with one command from the repo root, after adding, renaming or removing a tool, changing a title or the first sentence of a description, or changing a connector switch in `apps/backend/ops/prod_config.json`:
+
+```
+node scripts/gen_claude_tool_list.mjs
+```
+
+It needs `deno` and the workspace's `node_modules` (`pnpm install --frozen-lockfile`). It asks the connector itself for its tools with every switch on, then with one switch off at a time to learn which switches each tool needs, and reads `prod_config.json` for who each switch is on for.
+
+CI fails when the committed files are stale. `node scripts/gen_claude_tool_list.mjs --check` (the `parity-matrix` job, no deno needed) holds them to `prod_config.json` and to the tools the sources register; `tool_list.test.ts` in `apps/backend/supabase/functions/mcp/` (the `edge-functions` job) holds `tools.json` to what the server serves. Both also check what Anthropic's [connector pre-submission checklist](https://claude.com/docs/connectors/building/review-criteria.md) (read 2026-12-28) asks of every tool that a script can check: a title, the read-only and destructive hints set, and a name of 64 characters or fewer.
+
+### Owner step: edit the directory listing
+
+Tools deploy without a resubmission, but the tool names shown on the connector's directory listing are listing details, and changing them is a listing edit that a reviewer approves ([Manage your listing after publishing](https://claude.com/docs/connectors/building/after-publishing.md), read 2026-12-28). Nothing in this repo edits the listing. When a pull request changes the "Live for everyone" group in `TOOLS.md` (a switch turned on for everyone, or a live tool added, renamed or removed):
+
+1. Wait until the release that carries the change is live, so the listing never names a tool a runner is not offered.
+2. At claude.ai/directory/manage, open the Threkir connector and edit the listing so its tool names are the ones under "Live for everyone" in `TOOLS.md`.
+3. Submit the edit and wait for the reviewer's approval.
+
+A tool that is on for testers only or switched off stays out of the listing.
+
 ## Fill in the connector URL
 
 `threkir-training/.mcp.json` points at the production project, `https://mcbgrgvegqcmdmtraikl.supabase.co/functions/v1/mcp`, the same URL the connector's own directory listing uses, so a runner with both sees one set of tools rather than two. To try the plugin against another project, edit the copy you zip or load, not the committed file.
