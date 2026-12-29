@@ -176,7 +176,7 @@ insert into private.feature_flags (name, enabled) values ('mcp_chat_question', t
   on conflict (name) do update set enabled = true, testers = false;
 select is(pg_temp.app(pg_temp.question((select v from t where k = 'ask'))) - 'item_date',
   jsonb_build_object('item_kind', 'food', 'action', 'edit', 'item_name', 'Porridge',
-    'before', '{"calories": 300}'::jsonb, 'after', '{"calories": 420}'::jsonb),
+    'before', '{"calories": 300}'::jsonb, 'after', '{"calories": 420}'::jsonb, 'time_zone', 'UTC'),
   'on: the question row is the stored request''s own name, before and after');
 
 -- ── 3. Only the asking app's own waiting food request ──
