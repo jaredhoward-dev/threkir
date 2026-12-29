@@ -54,6 +54,7 @@ apps/backend/
         ├── mcp/{goal,gym,gear}_tools.ts           # goals (§ 3119), gym log and routines (§ 3118), shoes and bikes behind mcp_gear / mcp_gear_edit (§ 3198)
         ├── mcp/settings_tools.ts                  # five display settings behind mcp_settings: list, and ask the runner to approve a change (§ 3269)
         ├── mcp/tool_flags.ts                      # TOOL_FLAGS + fail-closed parse of public.mcp_tool_flags(), read once per request, per account (§ 3046, § 3158)
+        ├── mcp/test_tool_list.ts                  # every tool the server serves and the flags each needs; `node scripts/gen_claude_tool_list.mjs` writes integrations/claude/tools.json + TOOLS.md from it, rerun after any tool, title or switch change (§ 3554)
         ├── mcp/consent_page.ts                    # which consent page first listed each tool; the refusal and the partial-answer note (§ 3189)
         ├── mcp/rate_limit.ts                      # per-user call ceiling, 30 a minute and 1000 a day, fail-closed (§ 3043)
         ├── refresh-tokens/index.ts
