@@ -245,7 +245,7 @@ test('the choice of editing and deleting says it does nothing yet, in every lang
 	}
 });
 
-test('the edit level says Threkir asks first for most changes, which few happen straight away, and that ending a plan cannot be undone', async () => {
+test('the edit level says Threkir asks first for most changes and always before a plan is ended, and that the few done straight away can be undone', async () => {
 	const { en } = await import('./i18n/locales/en.ts');
 	const said = [
 		en['oauthConsent.cannotEditOwn'],
@@ -257,11 +257,14 @@ test('the edit level says Threkir asks first for most changes, which few happen 
 		assert.match(line, /For most (of these )?changes,? Threkir (then )?asks you first/);
 		assert.doesNotMatch(line, /before each/);
 	}
-	assert.match(said[1], /A few happen straight away, like retiring a shoe or renaming a saved route, which you can undo, and ending a plan, which you cannot\.$/);
+	assert.match(
+		said[1],
+		/it always asks before a plan is ended, because that cannot be undone\. A few happen straight away, like retiring a shoe or renaming a saved route, and you can undo those\.$/,
+	);
 	for (const line of [said[0], said[2], said[3]]) {
 		assert.match(
 			line,
-			/A few changes happen straight away\. You can undo these: retiring a shoe or bike, tagging a run with a shoe or bike, renaming a saved route, linking a run to it\. Ending a plan also happens straight away and cannot be undone: your plan's workouts and runs are kept, but the plan is over\.$/,
+			/A few changes happen straight away\. You can undo these: retiring a shoe or bike, tagging a run with a shoe or bike, renaming a saved route, linking a run to it\. Ending a plan cannot be undone, so Threkir always asks you first: your plan ends only when you say yes\.$/,
 		);
 	}
 });
@@ -307,9 +310,13 @@ test('Threkir is said to ask only about what is filed as a request, and the rest
 	for (const [page, text] of [['/privacy', atOnce], ['/health-data-notice', told]] as const) {
 		assert.match(text, /shoe or bike/, page);
 		assert.match(text, /saved route/, page);
-		assert.match(text, /ends? a plan|ending a plan/, page);
 		assert.match(text, /we rely on the assistant telling us that you agreed/, page);
 	}
+	// Ending a plan is asked first, so it is not among what takes effect at once.
+	assert.doesNotMatch(atOnce, /ends? a plan|ending a plan/);
+	assert.doesNotMatch(told, /and ending a plan\. You can undo/);
+	assert.match(policy, /Threkir also asks you before a training plan is ended/);
+	assert.match(told, /before ending a plan, which cannot be undone/);
 });
 
 test('the help guide says the same of each new ability, in every language', async () => {
