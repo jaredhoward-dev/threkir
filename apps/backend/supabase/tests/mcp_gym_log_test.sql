@@ -194,7 +194,7 @@ select throws_like($$ select mcp_log_gym_workout(pg_temp.workout('pgtap-glog-001
 select throws_like($$ select mcp_log_gym_workout(pg_temp.workout('pgtap-glog-0010', '{"exercises": []}')) $$,
   'workout: exercises must be a list of 1 to 30%', 'a workout with no exercise is refused');
 select throws_like($$ select mcp_log_gym_workout(pg_temp.workout('pgtap-glog-0010', '{"exercises": [{"name": "Squat 60 kg", "sets": [{"reps": 5}]}]}')) $$,
-  'exercise 1: "Squat 60 kg" carries a load in its text%', 'a load in an exercise name is refused');
+  'exercise 1: the name carries a load in its text%', 'a load in an exercise name is refused');
 select throws_like($$ select mcp_log_gym_workout(pg_temp.workout('pgtap-glog-0010', '{"exercises": [{"name": "Row", "sets": [{"reps": 8, "weight_kg": 40}]}]}')) $$,
   'exercise 1, set 1: unknown field "weight_kg"%', 'an unknown field is refused by name');
 select throws_like($$ select mcp_log_gym_workout(pg_temp.workout('pgtap-glog-0010', '{"exercises": [{"name": "Row", "sets": [{"reps": 8, "load": 1001}]}]}')) $$,

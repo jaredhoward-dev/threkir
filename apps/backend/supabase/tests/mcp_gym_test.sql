@@ -150,10 +150,10 @@ select throws_like($$ select mcp_create_gym_routine('{"title": "T", "unit": "kg"
   'request_id is required%', 'a create without request_id is refused');
 select throws_like($$ select mcp_create_gym_routine('{"request_id": "pgtap-gym-0010", "title": "T", "unit": "kg",
   "exercises": [{"name": "Squat 60 kg", "sets": [{"reps": 5}]}]}') $$,
-  'exercise 1: "Squat 60 kg" carries a load in its text%', 'a load in an exercise name is refused');
+  'exercise 1: the name or notes carry a load in their text%', 'a load in an exercise name is refused');
 select throws_like($$ select mcp_create_gym_routine('{"request_id": "pgtap-gym-0011", "title": "T", "unit": "kg",
   "exercises": [{"name": "Deadlift", "notes": "work up to 80% of 1RM", "sets": [{"reps": 5}]}]}') $$,
-  'exercise 1: "Deadlift" carries a load in its text%', 'a load in an exercise note is refused');
+  'exercise 1: the name or notes carry a load in their text%', 'a load in an exercise note is refused');
 select throws_like($$ select mcp_create_gym_routine('{"request_id": "pgtap-gym-0012", "title": "Bench @ 135 lb", "unit": "lb",
   "exercises": [{"name": "Bench press", "sets": [{"reps": 5}]}]}') $$,
   'routine: the title and notes must not carry a load%', 'a load in the title is refused');
