@@ -489,6 +489,11 @@ const handler = makeMcpHandler({
       if (error) throw gymWriteFailure(error, 'change_question_answer_failed');
       return data;
     },
+    changeStatus: async (token, changeId) => {
+      const { data, error } = await userClient(token).rpc('mcp_change_request_status', { p_id: changeId });
+      if (error) throw gymWriteFailure(error, 'change_question_status_failed');
+      return data;
+    },
   },
   questionStateKey: Deno.env.get('MCP_QUESTION_STATE_KEY'),
   // Off unless the `mcp_plan_upkeep` feature flag is on (decisions § 3219).
