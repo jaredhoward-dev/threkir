@@ -5,6 +5,7 @@ import { resolve } from 'node:path';
 
 import type { LoadedSettings } from './settings_overlay';
 import { PrefsSaveQueue } from './prefs_save_queue';
+import { withoutZone } from './zone_removal';
 import {
 	SettingsRefreshGate,
 	onSettingsReadAgain,
@@ -14,49 +15,164 @@ import {
 
 const bag = (unit: string): LoadedSettings => ({ universal: { preferred_unit: unit }, device: {} });
 
-function gate(editing: { now: boolean }) {
-	const applied: (LoadedSettings | null)[] = [];
-	const g = new SettingsRefreshGate({ editing: () => editing.now, apply: (s) => applied.push(s) });
-	return { g, applied };
+const settled = () => new Promise<void>((done) => setImmediate(done));
+
+/// A page whose read is answered by hand: `answer()` lets the oldest read
+/// that is still out return, the way the server calls inside a page's load do.
+function page(editing: { now: boolean }) {
+	const asked: (LoadedSettings | null)[] = [];
+	const put: (LoadedSettings | null)[] = [];
+	const out: (() => void)[] = [];
+	const g = new SettingsRefreshGate({
+		editing: () => editing.now,
+		read: (settings) => {
+			asked.push(settings);
+			return new Promise((answer) => out.push(() => answer(() => put.push(settings))));
+		},
+	});
+	const answer = async () => {
+		out.shift()?.();
+		await settled();
+	};
+	return { g, asked, put, answer };
 }
 
-test('a page with nothing unsaved takes the change at once, with the settings just read', () => {
-	const { g, applied } = gate({ now: false });
+test('a page with nothing unsaved takes the change at once, with the settings just read', async () => {
+	const { g, asked, put, answer } = page({ now: false });
 	const mi = bag('mi');
 	g.changed(mi);
-	assert.deepEqual(applied, [mi]);
+	assert.deepEqual(asked, [mi]);
+	await answer();
+	assert.deepEqual(put, [mi]);
 	assert.equal(g.owed, false);
 	g.editEnded();
-	assert.equal(applied.length, 1, 'nothing is owed, so an edit ending reads nothing');
+	assert.equal(asked.length, 1, 'nothing is owed, so an edit ending reads nothing');
 });
 
-test('a page being edited keeps its controls, and reads again once the edit ends', () => {
+test('a page being edited keeps its controls, and reads again once the edit ends', async () => {
 	const editing = { now: true };
-	const { g, applied } = gate(editing);
+	const { g, asked, put, answer } = page(editing);
 	g.changed(bag('mi'));
 	g.changed(bag('km'));
-	assert.deepEqual(applied, [], 'no control is written while the person is editing');
+	assert.deepEqual(asked, [], 'nothing is read while the person is editing');
 	assert.equal(g.owed, true);
 
 	g.editEnded();
-	assert.deepEqual(applied, [], 'still editing: a field left while a save is out changes nothing');
+	assert.deepEqual(asked, [], 'still editing: a field left while a save is out changes nothing');
 
 	editing.now = false;
 	g.editEnded();
-	assert.deepEqual(applied, [null], 'one new read, not the settings heard before the edit was saved');
+	assert.deepEqual(asked, [null], 'one new read, not the settings heard before the edit was saved');
+	await answer();
+	assert.deepEqual(put, [null]);
 	g.editEnded();
-	assert.equal(applied.length, 1, 'read once');
+	assert.equal(asked.length, 1, 'read once');
 });
 
-test('a change taken at once clears what an earlier edit left owed', () => {
+test('a change taken at once clears what an earlier edit left owed', async () => {
 	const editing = { now: true };
-	const { g, applied } = gate(editing);
+	const { g, asked, put, answer } = page(editing);
 	g.changed(bag('mi'));
 	editing.now = false;
 	const km = bag('km');
 	g.changed(km);
+	assert.equal(g.owed, false);
+	await answer();
 	g.editEnded();
-	assert.deepEqual(applied, [km]);
+	assert.deepEqual(asked, [km]);
+	assert.deepEqual(put, [km]);
+});
+
+test('an edit that begins while the read is out keeps what was typed, and the read is made again when it ends', async () => {
+	const editing = { now: false };
+	const { g, asked, put, answer } = page(editing);
+	// What the Body page holds: a height field and whether the card is unsaved.
+	const form = { height: 170 as number | null, unsaved: false };
+	g.changed(bag('mi'));
+	form.height = 182;
+	form.unsaved = true;
+	editing.now = true;
+	await answer();
+	assert.deepEqual(put, [], 'nothing read before the edit is put on the page');
+	assert.deepEqual(form, { height: 182, unsaved: true });
+	assert.equal(g.owed, true);
+
+	g.editEnded();
+	assert.equal(asked.length, 1, 'still unsaved: no read yet');
+
+	editing.now = false;
+	g.editEnded();
+	assert.deepEqual(asked, [bag('mi'), null], 'read again once the edit ends, not the earlier answer reused');
+	await answer();
+	assert.deepEqual(put, [null]);
+	assert.equal(g.owed, false);
+});
+
+test('a write that began and finished while the read was out is not overwritten by that read', async () => {
+	const editing = { now: false };
+	const { g, asked, put, answer } = page(editing);
+	g.changed(bag('mi'));
+	// A privacy switch written straight to its column: begun, then done.
+	editing.now = true;
+	g.editEnded();
+	editing.now = false;
+	g.editEnded();
+	await answer();
+	assert.deepEqual(put, [], 'the read may hold the value from before the write');
+	assert.deepEqual(asked, [bag('mi'), null], 'so a new read is made');
+	await answer();
+	assert.deepEqual(put, [null]);
+});
+
+test('a privacy write still in flight when the read returns keeps its switch', async () => {
+	const editing = { now: false };
+	const { g, asked, put, answer } = page(editing);
+	g.changed(bag('mi'));
+	editing.now = true;
+	await answer();
+	assert.deepEqual(put, []);
+	editing.now = false;
+	g.editEnded();
+	await answer();
+	assert.deepEqual(asked, [bag('mi'), null]);
+	assert.deepEqual(put, [null]);
+});
+
+test('of two reads out at once only the newer is put on the page, and a failed read changes nothing', async () => {
+	const { g, put, answer } = page({ now: false });
+	const km = bag('km');
+	g.changed(bag('mi'));
+	g.changed(km);
+	await answer();
+	assert.deepEqual(put, []);
+	await answer();
+	assert.deepEqual(put, [km]);
+
+	const warn = console.warn;
+	console.warn = () => {};
+	try {
+		const failing = new SettingsRefreshGate({ editing: () => false, read: () => Promise.reject(new Error('offline')) });
+		failing.changed(km);
+		await settled();
+		assert.equal(failing.owed, false);
+		const left = new SettingsRefreshGate({ editing: () => false, read: () => Promise.resolve(null) });
+		left.changed(km);
+		await settled();
+	} finally {
+		console.warn = warn;
+	}
+});
+
+test('the zone confirmed for removal is the one removed, whatever a later read did to the list', () => {
+	const home = { lat: 37.1, lng: -80.4, radius_m: 300 };
+	const work = { lat: 37.2, lng: -80.5, radius_m: 200 };
+	const gym = { lat: 37.3, lng: -80.6, radius_m: 100 };
+	assert.deepEqual(withoutZone([home, work, gym], work), [home, gym]);
+	assert.deepEqual(withoutZone([gym, work, home], work), [gym, home], 'reordered: still that zone, not the one now second');
+	assert.deepEqual(withoutZone([work, gym], { ...work }), [gym], 'matched by its own values, not by object or position');
+	assert.equal(withoutZone([home, gym], work), null, 'dropped elsewhere: nothing else is removed in its place');
+	assert.deepEqual(withoutZone([work, work], work), [work], 'one of two identical zones');
+	assert.equal(withoutZone([{ ...work, radius_m: 250 }], work), null, 'a zone resized elsewhere is not the one confirmed');
 });
 
 test('typing is a text field, a text area or editable text, not a switch or a button', () => {
@@ -145,10 +261,29 @@ test('a settings page follows through the gate, counts a queued save and a typed
 	assert.match(page, /const stopFollowing = onSettingsReadAgain\(\(settings\) => \{\s*if \(state\.phase === 'ready'\) gate\.changed\(settings\);/);
 	assert.match(page, /onDestroy\(\(\) => \{\s*stopFollowing\(\);/);
 	assert.doesNotMatch(
-		page.slice(page.indexOf('async function follow(')),
+		page.slice(page.indexOf('async function read(')),
 		/state\.phase = 'loading'/,
 		'the form stays on screen: a skeleton would drop focus and scroll',
 	);
+	assert.match(page, /load: \(ctx: PrefsLoadContext\) => Promise<PutSettings>,/);
 	const body = read('src/routes/settings/body/+page.svelte');
 	assert.match(body, /editing: \(\) => demographicsDirty/, 'the measurements form saves on a button, so its own dirty state counts');
+	const privacy = read('src/routes/settings/privacy/+page.svelte');
+	assert.match(privacy, /\{ editing: \(\) => editingHere \}/);
+	for (const work of ['profilePrivateSaving', 'readReceiptsSaving', 'messageRequestsSaving', 'nearbySavingArea', 'zonesSaving > 0', 'showZonePicker', 'zoneToRemove !== null']) {
+		assert.ok(privacy.slice(privacy.indexOf('const editingHere'), privacy.indexOf('const prefs =')).includes(work), work);
+	}
+	assert.doesNotMatch(privacy, /removeZoneIdx|filter\(\(_, i\) => i !== idx\)/, 'a zone is removed by what it is, not where it sits');
+});
+
+test('every settings page reads first and assigns only in the function it returns', () => {
+	for (const name of ['body', 'display', 'notifications', 'privacy', 'recording', 'training']) {
+		const src = read(`src/routes/settings/${name}/+page.svelte`);
+		const start = src.indexOf('const prefs = createPrefsPage(');
+		const load = src.slice(start, src.indexOf('\n\t}', start));
+		const put = load.indexOf('\n\t\treturn () => {');
+		assert.ok(put !== -1, `${name}: load returns the function that assigns`);
+		assert.doesNotMatch(load.slice(put), /\bawait\b/, `${name}: nothing is awaited once assigning has begun`);
+		assert.doesNotMatch(load.slice(0, put), /^\t\t[A-Za-z]\w* = /m, `${name}: no control is set while reads are still out`);
+	}
 });

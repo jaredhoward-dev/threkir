@@ -61,17 +61,19 @@
 	};
 
 	const prefs = createPrefsPage(async ({ settings, preferredUnit: unit }) => {
-		preferredUnit = unit;
-		defaultActivity = effective(settings, 'default_activity_type', 'run') ?? 'run';
-		voiceFeedbackEnabled =
-			effective(settings, 'voice_feedback_enabled', VOICE_FEEDBACK_ENABLED_DEFAULT) ??
-			VOICE_FEEDBACK_ENABLED_DEFAULT;
-		voiceFeedbackVerbosity = effective<string>(settings, 'voice_feedback_verbosity', 'full') ?? 'full';
-		voiceFeedbackIntervalKm = (
-			effective<number>(settings, 'voice_feedback_interval_km', 1.0) ?? 1.0
-		).toString();
-		splitPaceMode = readSplitPaceMode(effective<unknown>(settings, 'voice_split_pace_mode'));
-		voiceCueTypes = readVoiceCueMap(effective<unknown>(settings, 'voice_cue_types'));
+		return () => {
+			preferredUnit = unit;
+			defaultActivity = effective(settings, 'default_activity_type', 'run') ?? 'run';
+			voiceFeedbackEnabled =
+				effective(settings, 'voice_feedback_enabled', VOICE_FEEDBACK_ENABLED_DEFAULT) ??
+				VOICE_FEEDBACK_ENABLED_DEFAULT;
+			voiceFeedbackVerbosity = effective<string>(settings, 'voice_feedback_verbosity', 'full') ?? 'full';
+			voiceFeedbackIntervalKm = (
+				effective<number>(settings, 'voice_feedback_interval_km', 1.0) ?? 1.0
+			).toString();
+			splitPaceMode = readSplitPaceMode(effective<unknown>(settings, 'voice_split_pace_mode'));
+			voiceCueTypes = readVoiceCueMap(effective<unknown>(settings, 'voice_cue_types'));
+		};
 	});
 
 	function toggleVoiceCue(id: VoiceCueId, on: boolean) {

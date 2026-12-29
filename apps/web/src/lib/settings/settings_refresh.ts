@@ -52,18 +52,27 @@ export function typingIn(el: FocusedElement | null | undefined): boolean {
 	return el.isContentEditable === true;
 }
 
+/// Puts what a read found on the page's controls. Synchronous, so nothing
+/// can be edited between the check that allows it and the last assignment.
+export type PutSettings = () => void;
+
 export interface SettingsRefreshGateOptions {
 	/// The person has a change of their own on this page that is not saved.
 	editing: () => boolean;
-	/// Put settings on the page's controls; null asks for a new read, because
-	/// the ones heard while editing are older than the edit just saved.
-	apply: (settings: LoadedSettings | null) => void;
+	/// Read everything the page shows and assign nothing; null when the read
+	/// failed or the page left. Passed null it makes a new read, because the
+	/// settings heard while editing are older than the edit just saved.
+	read: (settings: LoadedSettings | null) => Promise<PutSettings | null>;
 }
 
 /// The rule: a page with nothing unsaved takes the change at once; a page
-/// being edited keeps every control and reads again when the edit ends.
+/// being edited keeps every control and reads again when the edit ends. An
+/// edit that begins while the read is out counts: what was read is dropped.
 export class SettingsRefreshGate {
 	#owed = false;
+	#reading = 0;
+	#reads = 0;
+	#editedSince = false;
 
 	constructor(private readonly opts: SettingsRefreshGateOptions) {}
 
@@ -72,18 +81,41 @@ export class SettingsRefreshGate {
 			this.#owed = true;
 			return;
 		}
-		this.#owed = false;
-		this.opts.apply(settings);
+		void this.#follow(settings);
 	}
 
-	/// Call whenever an edit may have ended: a save finished, a field was left.
+	/// Call whenever an edit may have begun or ended: a save was queued or
+	/// finished, a field was left, a dialog closed.
 	editEnded(): void {
+		if (this.#reading !== 0) this.#editedSince = true;
 		if (!this.#owed || this.opts.editing()) return;
-		this.#owed = false;
-		this.opts.apply(null);
+		void this.#follow(null);
 	}
 
 	get owed(): boolean {
 		return this.#owed;
+	}
+
+	async #follow(settings: LoadedSettings | null): Promise<void> {
+		const mine = ++this.#reads;
+		this.#reading = mine;
+		this.#owed = false;
+		this.#editedSince = false;
+		let put: PutSettings | null = null;
+		try {
+			put = await this.opts.read(settings);
+		} catch (e) {
+			console.warn('settings page: a change made elsewhere was not shown', e);
+		}
+		// A newer read owns the page.
+		if (this.#reading !== mine) return;
+		this.#reading = 0;
+		if (!put) return;
+		if (this.#editedSince || this.opts.editing()) {
+			this.#owed = true;
+			this.editEnded();
+			return;
+		}
+		put();
 	}
 }

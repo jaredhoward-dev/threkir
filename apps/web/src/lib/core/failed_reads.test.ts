@@ -203,7 +203,7 @@ test('a failed weight read never asks for a weight already given', () => {
 
 test('the body page keeps its form back when the weight could not be read', () => {
 	// createPrefsPage turns a throw into its error state with Retry.
-	assert.match(read('routes/settings/body/+page.svelte'), /\n\t\tloadedWeightKg = await fetchLatestWeightKg\(\);/);
+	assert.match(read('routes/settings/body/+page.svelte'), /\n\t\tconst latestWeightKg = await fetchLatestWeightKg\(\);/);
 });
 
 test('the roadbook applies the saved fuel rates before the weight read that can throw', () => {

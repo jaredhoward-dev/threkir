@@ -249,9 +249,21 @@ Some per-device prefs are **never** synced to `user_settings` / `user_device_set
   `createPrefsPage` runs the page's own `load` over them, with the form left
   on screen. A page with a change of its own not yet saved keeps every
   control: a save queued, being sent or kept after a failed write, a text
-  field with the cursor in it, or the measurements form on Body with unsaved
-  edits. It reads the settings again when that edit ends (the save finishes,
-  the field is left), so a page's `load` must only set what it reads.
+  field with the cursor in it, the measurements form on Body with unsaved
+  edits, or on Privacy a column write in flight (private profile, read
+  receipts, message requests, the nearby area, the zone list), the zone
+  picker or the remove-zone dialog open. It reads the settings again when
+  that edit ends (the save finishes, the field is left, the dialog closes).
+  The check is made twice: before the read, and again when the read is back
+  and before any control is set. So a page's `load` reads everything first
+  and assigns nothing; it returns the function that sets the controls, which
+  awaits nothing, and `SettingsRefreshGate` calls it only when no edit began
+  while the read was out. Otherwise what was read is dropped and the page is
+  read again when the edit ends; of two reads out at once only the newer is
+  used. A privacy zone is removed by its own centre and radius
+  (`withoutZone`, `settings/zone_removal.ts`; a stored zone has no id), so
+  the zone confirmed in the dialog is the one removed, and one already gone
+  from the list writes nothing.
 
 ## Where it's wired today
 

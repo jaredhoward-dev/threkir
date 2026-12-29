@@ -27,6 +27,7 @@
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import { consent } from '#lib/settings/consent.svelte.ts';
 	import { createPrefsPage } from '#lib/settings/prefs_page.svelte.ts';
+	import { withoutZone } from '#lib/settings/zone_removal.ts';
 	import PrefsPage from '#lib/components/settings/PrefsPage.svelte';
 	import StreamerOverlayCard from '#lib/components/StreamerOverlayCard.svelte';
 
@@ -65,25 +66,53 @@
 		showZonePicker = true;
 	}
 
+	// Work the save queue cannot see: a column write in flight, a zone list
+	// being written, the zone picker or the remove dialog open. A change made
+	// elsewhere waits for all of it (decisions § 3573).
+	const editingHere = $derived.by(
+		() =>
+			profilePrivateSaving ||
+			readReceiptsSaving ||
+			messageRequestsSaving ||
+			nearbySavingArea ||
+			zonesSaving > 0 ||
+			showZonePicker ||
+			zoneToRemove !== null,
+	);
+	// Told when such work begins as well as when it ends: a read that was out
+	// across a whole write may hold the value from before it.
+	$effect(() => {
+		void editingHere;
+		prefs.editEnded();
+	});
+
 	const prefs = createPrefsPage(async ({ settings }) => {
-		privacyDefault = effective(settings, 'privacy_default', 'private') ?? 'private';
-		stravaAutoShare = effective(settings, 'strava_auto_share', false) ?? false;
-		discoverableInSearch = effective(settings, 'discoverable_in_search', true) ?? true;
-		discoverableNearby = effective(settings, 'discoverable_nearby', false) ?? false;
+		let area: { label: string | null } | null = null;
 		if (NEARBY_RUNNERS_ENABLED) {
 			try {
-				nearbyAreaLabel = await fetchMyDiscoverableArea();
-				nearbyAreaFailed = false;
+				area = { label: await fetchMyDiscoverableArea() };
 			} catch (e) {
 				console.error('settings/privacy: nearby area read failed', e);
-				nearbyAreaFailed = true;
 			}
 		}
-		privacyZones = effective<PrivacyZone[]>(settings, PRIVACY_ZONES_KEY) ?? [];
-		profilePrivate = await fetchMyProfilePrivate();
-		readReceipts = await fetchMyDmReadReceipts();
-		messageRequests = await fetchMyDmRequests();
-	});
+		const isPrivate = await fetchMyProfilePrivate();
+		const receipts = await fetchMyDmReadReceipts();
+		const requests = await fetchMyDmRequests();
+		return () => {
+			privacyDefault = effective(settings, 'privacy_default', 'private') ?? 'private';
+			stravaAutoShare = effective(settings, 'strava_auto_share', false) ?? false;
+			discoverableInSearch = effective(settings, 'discoverable_in_search', true) ?? true;
+			discoverableNearby = effective(settings, 'discoverable_nearby', false) ?? false;
+			if (NEARBY_RUNNERS_ENABLED) {
+				if (area) nearbyAreaLabel = area.label;
+				nearbyAreaFailed = area === null;
+			}
+			privacyZones = effective<PrivacyZone[]>(settings, PRIVACY_ZONES_KEY) ?? [];
+			profilePrivate = isPrivate;
+			readReceipts = receipts;
+			messageRequests = requests;
+		};
+	}, { editing: () => editingHere });
 
 	async function saveMessageRequests() {
 		if (messageRequestsSaving) return;
@@ -177,8 +206,10 @@
 	// the zone is that the area is clipped out of every public share, and a
 	// runner who believes their home is hidden when it isn't is the worst
 	// outcome on this page.
+	let zonesSaving = $state(0);
 	async function persistZones(next: PrivacyZone[]) {
 		if (!auth.user) return;
+		zonesSaving++;
 		try {
 			// Projected field by field on the way into the jsonb bag, which pins
 			// what a zone persists as: § 33 makes that a privacy contract, so a
@@ -194,6 +225,8 @@
 			privacyZones = next;
 		} catch (e) {
 			showToast(m('prefs.zoneSaveFailed', { error: errorCopy(e, m, 'prefs.zoneSaveFailed') }), 'error');
+		} finally {
+			zonesSaving--;
 		}
 	}
 
@@ -204,9 +237,12 @@
 
 	// Removing a privacy zone re-exposes that area on every public share, so it
 	// confirms first (the write persists immediately via persistZones).
-	let removeZoneIdx = $state<number | null>(null);
-	async function removeZone(idx: number) {
-		await persistZones(privacyZones.filter((_, i) => i !== idx));
+	// The dialog holds the zone itself, and a zone no longer in the list is
+	// already gone, so nothing is written for it.
+	let zoneToRemove = $state<PrivacyZone | null>(null);
+	async function removeZone(zone: PrivacyZone) {
+		const next = withoutZone(privacyZones, zone);
+		if (next) await persistZones(next);
 	}
 </script>
 
@@ -356,7 +392,7 @@
 							</div>
 							<div class="zone-radius">{m('prefs.zoneRadius', { radius: String(effectiveZoneRadius(zone)) })}</div>
 						</div>
-						<button class="btn btn-outline btn-sm" type="button" onclick={() => (removeZoneIdx = idx)}>
+						<button class="btn btn-outline btn-sm" type="button" onclick={() => (zoneToRemove = zone)}>
 							{m('prefs.removeZone')}
 						</button>
 					</li>
@@ -417,16 +453,16 @@
 </Modal>
 
 <ConfirmDialog
-	open={removeZoneIdx !== null}
+	open={zoneToRemove !== null}
 	title={m('prefs.removeZoneTitle')}
 	message={m('prefs.removeZoneMessage')}
 	confirmLabel={m('prefs.removeZone')}
 	onconfirm={() => {
-		const idx = removeZoneIdx;
-		removeZoneIdx = null;
-		if (idx !== null) return removeZone(idx);
+		const zone = zoneToRemove;
+		zoneToRemove = null;
+		if (zone !== null) return removeZone(zone);
 	}}
-	oncancel={() => (removeZoneIdx = null)}
+	oncancel={() => (zoneToRemove = null)}
 	danger
 />
 
