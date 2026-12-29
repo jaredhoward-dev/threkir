@@ -14,11 +14,12 @@ import {
   QUOTE_MAX_CHARS,
   readAnswer,
   spokenTime,
+  STATUS_NOT_READ,
 } from './change_question.ts';
 import type { FoodEntryRequestDeps } from './food_entry_requests.ts';
 import { GymWriteError } from './gym_tools.ts';
 import { makeMcpHandler } from './handler.ts';
-import { type AskedChange, askedText } from './own_data_tools.ts';
+import { type AskedChange, askedText, WHERE_TO_ANSWER } from './own_data_tools.ts';
 import { TEST_RESOURCE, testDeps } from './test_deps.ts';
 import { HOSTILE_MARK, HOSTILE_TEXTS } from './test_hostile_text.ts';
 import { NO_TOOL_FLAGS } from './tool_flags.ts';
@@ -509,12 +510,38 @@ Deno.test('a request that is gone by the time of the answer files nothing and sa
   }
 });
 
-Deno.test('a status that cannot be read is the tool\'s own refusal, and still files nothing', async () => {
-  const f = setup({ statusFails: new GymWriteError('MCPF1', 'Answering a request in the chat is not switched on.') });
-  const { state } = await ask(f);
-  const { raw, msg } = await call(f, { requestState: state, inputResponses: { threkir_question: { action: 'cancel' } } });
-  assert(msg.result.isError);
-  assertStringIncludes(msg.result.content[0].text, 'Answering a request in the chat is not switched on.');
-  assertEquals(f.calls.map((c) => c[0]), ['store_edit', 'question', 'status']);
-  assertNothingShown(raw);
+Deno.test('a status that cannot be read after the question never says nothing was asked or changed, and files nothing', async () => {
+  const off = new GymWriteError('MCPF1', `Answering a request in the chat is not switched on. ${SECRET_NAME}`);
+  const answers: [string, unknown, boolean | null][] = [
+    ['yes', { action: 'accept', content: {} }, true],
+    ['no', { action: 'decline' }, false],
+    ['cancel', { action: 'cancel' }, null],
+  ];
+  for (const statusFails of [off, new Error('57014'), new Error(`boom ${SECRET_NAME}`)]) {
+    for (const [label, response, approve] of answers) {
+      const f = setup({ statusFails });
+      const { state } = await ask(f);
+      const { raw, msg } = await call(f, { requestState: state, inputResponses: { threkir_question: response } });
+      const where = `${label}, ${statusFails.message.slice(0, 20)}`;
+      assertEquals(f.calls.slice(2), [...(approve === null ? [] : [['answer', CHANGE, approve]]), ['status', CHANGE]], where);
+      assertEquals(f.calls.filter((c) => String(c[0]).startsWith('store')).length, 1, where);
+      assertEquals(msg.result.content, [{ type: 'text', text: STATUS_NOT_READ }], where);
+      assertEquals(msg.result.structuredContent, undefined, where);
+      assert(msg.result.isError, where);
+      const said = raw.toLowerCase();
+      assert(!said.includes('nothing was asked'), where);
+      assert(!said.includes('nothing was changed'), where);
+      assert(!raw.includes('not switched on'), where);
+      assertEquals(f.reports.length, 1, where);
+      assertStringIncludes(f.reports[0], 'chat question status');
+      assert(!f.reports[0].includes('QX9-CURRENT-TEXT'), where);
+      assertNothingShown(raw);
+    }
+  }
+});
+
+Deno.test('the reply for an unread status names where the runner answers and promises nothing', () => {
+  assertStringIncludes(STATUS_NOT_READ, WHERE_TO_ANSWER);
+  assert(!STATUS_NOT_READ.includes('request_id'));
+  assert(!/\b(380|420|Porridge)\b/.test(STATUS_NOT_READ));
 });

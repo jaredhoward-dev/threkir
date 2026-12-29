@@ -992,10 +992,11 @@ Deno.test('audit: a call whose reply is Threkir\'s question is recorded as asked
   const args = { request_id: 'food-edit-0001', entry_id: entry, calories: 420 };
   let status: 'waiting' | 'applied' = 'waiting';
   let stored = 0;
+  let statusReads = 0;
   const { handler } = setup({
     recordToolCall: audit.recordToolCall,
     spendToolCall: limit.spendToolCall,
-    readConsentPage: () => Promise.resolve(3),
+    readConsentPage: () => Promise.resolve(5),
     readToolFlags: () => Promise.resolve({ ...NO_TOOL_FLAGS, own_data_write: true, food_log: true, food_write: true }),
     questionStateKey: 'k'.repeat(32),
     foodEntryRequests: {
@@ -1022,10 +1023,15 @@ Deno.test('audit: a call whose reply is Threkir\'s question is recorded as asked
           item_date: '2026-12-17T12:30:00+00:00',
           before: { calories: 380 },
           after: { calories: 420 },
+          time_zone: null,
         }),
       answerChange: () => {
         status = 'applied';
         return Promise.resolve({ result: status });
+      },
+      changeStatus: () => {
+        statusReads++;
+        return Promise.resolve({ status });
       },
     },
   });
@@ -1066,6 +1072,8 @@ Deno.test('audit: a call whose reply is Threkir\'s question is recorded as asked
   assertEquals(second.result.resultType, 'complete');
   assertEquals(second.result.isError, undefined);
   assertEquals(status, 'applied');
+  assertEquals(second.result.structuredContent.status, 'applied');
+  assertEquals([stored, statusReads], [1, 1]);
   assertEquals(audit.rows.map((r) => r.outcome), ['asked', 'ok']);
   assertEquals(limit.spent.length, 2);
 });

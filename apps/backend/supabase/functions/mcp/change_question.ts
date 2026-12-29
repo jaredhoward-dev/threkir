@@ -8,7 +8,7 @@
 /// What the question shows is read from the stored request, never from the
 /// call, and never enters a reply: every reply is the request tool's own. After
 /// an answer the status is read by the request's id and nothing is stored again
-/// (decisions § 3567).
+/// (decisions § 3567); when that read fails the reply says so and claims nothing.
 
 import {
   CLIENT_CAPABILITIES_META_KEY,
@@ -17,6 +17,7 @@ import {
   PROTOCOL_VERSION_META_KEY,
 } from 'npm:@modelcontextprotocol/server@2.6.0';
 import { reportFailure, type ReportFailure } from './failures.ts';
+import { WHERE_TO_ANSWER } from './own_data_tools.ts';
 import { resolveTimeZone } from './training.ts';
 
 export const QUESTION_KEY = 'threkir_question';
@@ -281,6 +282,16 @@ function goneReply() {
   return { content: [{ type: 'text' as const, text: NO_LONGER_WAITING }], isError: true };
 }
 
+/// The request was filed by the first call, and an answer may have been
+/// applied by this one, so neither "nothing was asked" nor "nothing changed"
+/// can be said when its status cannot be read.
+export const STATUS_NOT_READ =
+  `This request was filed with Threkir earlier, and how it stands could not be read just now. It may still be waiting for the runner ${WHERE_TO_ANSWER}, or their answer may already have been applied or refused. Do not say it is done, and do not say the entry was left as it was: read the entry again before saying what it holds, and tell the runner they can look ${WHERE_TO_ANSWER}. Do not send this request again unless the runner, having looked, still wants the change.`;
+
+function unreadReply() {
+  return { content: [{ type: 'text' as const, text: STATUS_NOT_READ }], isError: true };
+}
+
 export interface StoredRequest {
   change_id: string;
   status: 'waiting' | 'expired' | 'applied' | 'refused' | 'stale' | 'undone';
@@ -299,7 +310,7 @@ export async function askOrWait<R extends StoredRequest, T>(
   tool: QuestionTool,
   store: () => Promise<R>,
   reply: (stored: R) => T,
-): Promise<T | ReturnType<typeof inputRequired> | ReturnType<typeof goneReply>> {
+): Promise<T | ReturnType<typeof inputRequired> | ReturnType<typeof goneReply> | ReturnType<typeof unreadReply>> {
   if (!question) return reply(await store());
   const c = ctx as QuestionContext;
 
@@ -315,7 +326,14 @@ export async function askOrWait<R extends StoredRequest, T>(
         await reportFailure(question.report, 'chat question answer', e);
       }
     }
-    const status = parseStatus(await question.deps.changeStatus(token, state.id));
+    let read: unknown;
+    try {
+      read = await question.deps.changeStatus(token, state.id);
+    } catch (e) {
+      await reportFailure(question.report, 'chat question status', e);
+      return unreadReply();
+    }
+    const status = parseStatus(read);
     return status === null ? goneReply() : reply({ ...(state.stored as R), status, repeated: true });
   }
 
