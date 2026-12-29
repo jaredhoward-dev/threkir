@@ -257,8 +257,7 @@ test('the edit level says Threkir asks first for most changes, which few happen 
 		assert.match(line, /For most (of these )?changes,? Threkir (then )?asks you first/);
 		assert.doesNotMatch(line, /before each/);
 	}
-	assert.match(said[1], /that you can undo, like retiring a shoe or renaming a saved route, happen straight away/);
-	assert.doesNotMatch(said[1], /plan/);
+	assert.match(said[1], /A few happen straight away, like retiring a shoe or renaming a saved route, which you can undo, and ending a plan, which you cannot\.$/);
 	for (const line of [said[0], said[2], said[3]]) {
 		assert.match(
 			line,

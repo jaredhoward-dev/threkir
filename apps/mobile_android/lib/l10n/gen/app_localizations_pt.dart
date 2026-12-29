@@ -28933,7 +28933,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get connectedAppsLevelEditHint =>
-      'Tudo o que está acima. Também pode editar e eliminar o que foi registado por si, mas só quando o Threkir o ativar. Na maioria das alterações, o Threkir pergunta-lhe então primeiro. Algumas alterações pequenas que pode desfazer, como aposentar uns ténis ou mudar o nome de uma rota guardada, acontecem logo.';
+      'Tudo o que está acima. Também pode editar e eliminar o que foi registado por si, mas só quando o Threkir o ativar. Na maioria das alterações, o Threkir pergunta-lhe então primeiro. Algumas acontecem logo, como aposentar uns ténis ou mudar o nome de uma rota guardada, que pode desfazer, e terminar um plano, que não pode desfazer.';
 
   @override
   String connectedAppsLevelEditConfirmTitle(String name) {
@@ -29498,7 +29498,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get connectedAppsCannotEditOwn =>
-      'Editar ou eliminar as corridas, treinos de ginásio, rotinas, sessões guiadas terminadas e refeições registadas por si, nem alterar os seus ténis, bicicletas, rotas guardadas, água registada, refeições guardadas, receitas, plano de nutrição ou definições. Só quando o Threkir o ativar é que pode permitir isto a uma app de cada vez, ao ligá-la ou mais tarde nas Definições; nenhuma app o obtém sozinha. Na maioria das alterações, o Threkir pergunta-lhe então primeiro, e o que a app eliminar pode ser restaurado durante 28 dias. Algumas alterações acontecem logo. Pode desfazer estas: aposentar uns ténis ou uma bicicleta, indicar os ténis ou a bicicleta que usou numa corrida, mudar o nome de uma rota guardada, vincular uma corrida a essa rota. Terminar um plano também acontece logo e não pode ser desfeito: os treinos e as corridas do seu plano são mantidos, mas o plano fica terminado.';
+      'Editar ou eliminar as corridas, treinos de ginásio, rotinas, sessões guiadas terminadas e refeições registadas por si, nem alterar os seus ténis, bicicletas, rotas guardadas, água registada, refeições guardadas, receitas ou definições. Só quando o Threkir o ativar é que pode permitir isto a uma app de cada vez, ao ligá-la ou mais tarde nas Definições; nenhuma app o obtém sozinha. Na maioria das alterações, o Threkir pergunta-lhe então primeiro, e o que a app eliminar pode ser restaurado durante 28 dias. Algumas alterações acontecem logo. Pode desfazer estas: aposentar uns ténis ou uma bicicleta, indicar os ténis ou a bicicleta que usou numa corrida, mudar o nome de uma rota guardada, vincular uma corrida a essa rota. Terminar um plano também acontece logo e não pode ser desfeito: os treinos e as corridas do seu plano são mantidos, mas o plano fica terminado.';
 
   @override
   String get runDetailAlreadyInAccountTitle => 'Já está na sua conta';
@@ -58684,7 +58684,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get connectedAppsLevelEditHint =>
-      'Tudo o que está acima. Ele também pode editar e excluir o que você registrou por conta própria, mas só quando o Threkir ativar. Na maioria das alterações, o Threkir então pergunta a você primeiro. Algumas alterações pequenas que você pode desfazer, como aposentar um tênis ou renomear uma rota salva, acontecem na hora.';
+      'Tudo o que está acima. Ele também pode editar e excluir o que você registrou por conta própria, mas só quando o Threkir ativar. Na maioria das alterações, o Threkir então pergunta a você primeiro. Algumas acontecem na hora, como aposentar um tênis ou renomear uma rota salva, que você pode desfazer, e encerrar um plano, que você não pode desfazer.';
 
   @override
   String connectedAppsLevelEditConfirmTitle(String name) {
@@ -59249,7 +59249,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get connectedAppsCannotEditOwn =>
-      'Editar ou excluir as corridas, treinos de academia, rotinas, sessões guiadas concluídas e refeições que você registrou por conta própria, nem alterar seus tênis, bicicletas, rotas salvas, água registrada, refeições salvas, receitas, plano de nutrição ou configurações. Só quando o Threkir ativar, você poderá permitir isso a um app de cada vez, ao conectá-lo ou depois em Configurações; nenhum app recebe isso sozinho. Na maioria das alterações, o Threkir então pergunta a você primeiro, e o que o app excluir pode ser restaurado por 28 dias. Algumas alterações acontecem na hora. Você pode desfazer estas: aposentar um tênis ou uma bicicleta, indicar o tênis ou a bicicleta que você usou em uma corrida, renomear uma rota salva, vincular uma corrida a essa rota. Encerrar um plano também acontece na hora e não pode ser desfeito: os treinos e as corridas do seu plano são mantidos, mas o plano fica encerrado.';
+      'Editar ou excluir as corridas, treinos de academia, rotinas, sessões guiadas concluídas e refeições que você registrou por conta própria, nem alterar seus tênis, bicicletas, rotas salvas, água registrada, refeições salvas, receitas ou configurações. Só quando o Threkir ativar, você poderá permitir isso a um app de cada vez, ao conectá-lo ou depois em Configurações; nenhum app recebe isso sozinho. Na maioria das alterações, o Threkir então pergunta a você primeiro, e o que o app excluir pode ser restaurado por 28 dias. Algumas alterações acontecem na hora. Você pode desfazer estas: aposentar um tênis ou uma bicicleta, indicar o tênis ou a bicicleta que você usou em uma corrida, renomear uma rota salva, vincular uma corrida a essa rota. Encerrar um plano também acontece na hora e não pode ser desfeito: os treinos e as corridas do seu plano são mantidos, mas o plano fica encerrado.';
 
   @override
   String get runDetailAlreadyInAccountTitle => 'Já está na sua conta';

@@ -28904,7 +28904,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get connectedAppsLevelEditHint =>
-      'Todo lo anterior. También puede editar y eliminar lo que registraste tú, pero solo cuando Threkir lo active. En la mayoría de los cambios, Threkir te pregunta entonces antes de hacerlos. Unos pocos cambios pequeños que puedes deshacer, como retirar unas zapatillas o renombrar una ruta guardada, se hacen al momento.';
+      'Todo lo anterior. También puede editar y eliminar lo que registraste tú, pero solo cuando Threkir lo active. En la mayoría de los cambios, Threkir te pregunta entonces antes de hacerlos. Unos pocos se hacen al momento, como retirar unas zapatillas o renombrar una ruta guardada, que puedes deshacer, y terminar un plan, que no puedes deshacer.';
 
   @override
   String connectedAppsLevelEditConfirmTitle(String name) {
@@ -29468,7 +29468,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get connectedAppsCannotEditOwn =>
-      'Editar ni eliminar las carreras, entrenamientos de gimnasio, rutinas, sesiones guiadas terminadas y comidas que registraste tú, ni cambiar tus zapatillas, bicicletas, rutas guardadas, agua registrada, comidas guardadas, recetas, plan de nutrición o ajustes. Solo cuando Threkir lo active, podrás permitirlo app por app, al conectarla o más tarde en Ajustes; ninguna app lo obtiene por sí sola. En la mayoría de los cambios, Threkir te pregunta entonces antes de hacerlos, y lo que la app elimine se puede restaurar durante 28 días. Unos pocos cambios se hacen al momento. Estos los puedes deshacer: retirar unas zapatillas o una bicicleta, indicar con qué zapatillas o bicicleta hiciste una carrera, renombrar una ruta guardada, vincular una carrera a ella. Terminar un plan también se hace al momento y no se puede deshacer: los entrenamientos y las carreras de tu plan se conservan, pero el plan se acaba.';
+      'Editar ni eliminar las carreras, entrenamientos de gimnasio, rutinas, sesiones guiadas terminadas y comidas que registraste tú, ni cambiar tus zapatillas, bicicletas, rutas guardadas, agua registrada, comidas guardadas, recetas o ajustes. Solo cuando Threkir lo active, podrás permitirlo app por app, al conectarla o más tarde en Ajustes; ninguna app lo obtiene por sí sola. En la mayoría de los cambios, Threkir te pregunta entonces antes de hacerlos, y lo que la app elimine se puede restaurar durante 28 días. Unos pocos cambios se hacen al momento. Estos los puedes deshacer: retirar unas zapatillas o una bicicleta, indicar con qué zapatillas o bicicleta hiciste una carrera, renombrar una ruta guardada, vincular una carrera a ella. Terminar un plan también se hace al momento y no se puede deshacer: los entrenamientos y las carreras de tu plan se conservan, pero el plan se acaba.';
 
   @override
   String get runDetailAlreadyInAccountTitle => 'Ya está en tu cuenta';

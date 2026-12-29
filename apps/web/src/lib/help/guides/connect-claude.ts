@@ -88,7 +88,7 @@ export const guide: Guide = {
 						'For most of these changes, Threkir asks you first, and you approve it in the chat or in Threkir. Only once Threkir switches it on, the question can show up in the chat. It comes from Threkir, and it shows what you have now and what it would change to. Only your own answer counts. If you do not answer, nothing changes: the question waits for 24 hours under **Waiting for you**, in **Account** in Settings. A few changes happen straight away. You can undo these: retiring a shoe or bike, tagging a run with a shoe or bike, renaming a saved route, linking a run to it. Ending a plan also happens straight away and cannot be undone: your plan\'s workouts and runs are kept, but the plan is over.',
 						'What the app deletes stays in **Recently deleted**, under **Account** in Settings, for 28 days. You can restore it, or delete it for good at any time. See [[guide:your-data-and-privacy|Your data and privacy]].',
 						'Activities from Apple Health, Health Connect, Strava and Garmin stay as they are. So do the distance and time of a run you recorded.',
-						'With the last level it can also change your shoes, bikes, saved routes, water, saved meals, recipes, nutrition plan, units, first day of the week and default activity.',
+						'With the last level it can also change your shoes, bikes, saved routes, water, saved meals, recipes, units, first day of the week and default activity.',
 					],
 				},
 			],

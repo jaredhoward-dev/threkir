@@ -28578,7 +28578,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get connectedAppsLevelEditHint =>
-      'Everything above. It can also edit and delete what you entered yourself, but only once Threkir switches it on. For most changes Threkir then asks you first. A few small ones that you can undo, like retiring a shoe or renaming a saved route, happen straight away.';
+      'Everything above. It can also edit and delete what you entered yourself, but only once Threkir switches it on. For most changes Threkir then asks you first. A few happen straight away, like retiring a shoe or renaming a saved route, which you can undo, and ending a plan, which you cannot.';
 
   @override
   String connectedAppsLevelEditConfirmTitle(String name) {
@@ -29139,7 +29139,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get connectedAppsCannotEditOwn =>
-      'Edit or delete the runs, gym workouts, routines, finished follow-along sessions and meals you entered yourself, or change your shoes, bikes, saved routes, water, saved meals, recipes, nutrition plan or settings. Only once Threkir switches it on, you can choose to allow this for one app at a time, when you connect it or later in Settings; no app gets it by itself. For most changes Threkir then asks you first, and what the app deletes can be restored for 28 days. A few changes happen straight away. You can undo these: retiring a shoe or bike, tagging a run with a shoe or bike, renaming a saved route, linking a run to it. Ending a plan also happens straight away and cannot be undone: your plan\'s workouts and runs are kept, but the plan is over.';
+      'Edit or delete the runs, gym workouts, routines, finished follow-along sessions and meals you entered yourself, or change your shoes, bikes, saved routes, water, saved meals, recipes or settings. Only once Threkir switches it on, you can choose to allow this for one app at a time, when you connect it or later in Settings; no app gets it by itself. For most changes Threkir then asks you first, and what the app deletes can be restored for 28 days. A few changes happen straight away. You can undo these: retiring a shoe or bike, tagging a run with a shoe or bike, renaming a saved route, linking a run to it. Ending a plan also happens straight away and cannot be undone: your plan\'s workouts and runs are kept, but the plan is over.';
 
   @override
   String get runDetailAlreadyInAccountTitle => 'Already in your account';
