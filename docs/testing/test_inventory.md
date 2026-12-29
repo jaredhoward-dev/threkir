@@ -1705,7 +1705,7 @@ Pins migration `20271111000001` (decisions § 2353, issue #1300 BUG-015). An org
 
 Pins migration `20271112000001` (decisions § 2356, issue #1300 BUG-005). `private.is_event_visible_to` agrees with the events SELECT policy, evaluated as each of five viewers (owner, active member, pending, stranger, private-club member) over public / private / shadow-hidden clubs and public / members-only events, the matrix holds both outcomes, and a shadow-hidden club's public event is seen by its owner and members only. Rejecting a pending request leaves its RSVPs. The owner removing an active member from their own session drops the member's upcoming members-only RSVP and waitlist entry and promotes the next waitlister into the capped seat, while a past occurrence's RSVP and a public event in a public club stay. A member holding a paid seat keeps it and the order is untouched, and a member with a checkout still in flight keeps their waitlist row. A member leaving a private club on their own loses the RSVP to its public event; a status change out of `active` is an exit too, and a role change is not. Neither function is executable by clients, and a club delete cascading through its members still succeeds. Removing the two triggers fails five of the assertions.
 
-### `apps/backend/supabase/functions/**/*.test.ts` — 2617 deno tests across 194 files
+### `apps/backend/supabase/functions/**/*.test.ts` — 2618 deno tests across 194 files
 
 Run the pure-helper slices with `cd apps/backend && deno test --no-check supabase/functions/_shared/*.test.ts` plus the per-function `lib.test.ts` / `wiring.test.ts` / `handler.test.ts` files (`auth-email`, `delete-account`, `donations-checkout`, `events-cancel`, `events-checkout`, `events-connect-onboard`, `events-refund-sweep`, `export-data`, `race-results-import`, `refresh-tokens`, `revenuecat-webhook`, `strava-clubs`, `strava-import`, `strava-webhook`, `stripe-events-webhook`); the network-touching ones (e.g. `_shared/handler_envelope.test.ts`) need `SUPABASE_TEST_URL=http://127.0.0.1:24321 supabase functions serve --env-file .env.local` and the `--allow-net --allow-env` flags. The `edge-functions` CI job runs all of them on every PR.
 
@@ -3718,9 +3718,9 @@ Pins migration `20280502100000` (decisions § 3227): an app's addition and the p
 
 Which flags register which water tool, what each sends its function, calls refused before the database, the consent page, and the words of each reply and refusal.
 
-### `apps/backend/supabase/functions/mcp/run_edit_tools.test.ts` — 10 tests
+### `apps/backend/supabase/functions/mcp/run_edit_tools.test.ts` — 11 tests
 
-`request_run_edit` (decisions § 3248): served only with `own_data_write`; labelled a write that asks; sends the function the fields as given; the reply says it waits for the runner and holds no title or notes; a call the form would refuse asks nothing; an older consent page is refused before the database; a refusal in the function's words.
+`request_run_edit` (decisions § 3248): served only with `own_data_write`; labelled a write that asks; sends the function the fields as given; the reply says it waits for the runner and holds no title or notes; the description points to `list_run_notes` for reading them; a call the form would refuse asks nothing; an older consent page is refused before the database; a refusal in the function's words.
 
 ### `apps/backend/supabase/tests/mcp_saved_meals_test.sql` — 53 tests
 
@@ -3898,9 +3898,9 @@ The Strava tile's Disconnect on the phone: what it says when the call succeeds, 
 
 The running stamp and the outcome write carry their state filter and ask for the row back; no row matched is false and not an error, an unreadable answer is an error. In the handler, a row closed as stalled before the stamp is not built, one closed while building does not become ready, and a failure against a closed row is neither recorded nor announced.
 
-### `apps/backend/supabase/tests/mcp_run_notes_test.sql` — 29 tests
+### `apps/backend/supabase/tests/mcp_run_notes_test.sql` — 31 tests
 
-Connector run titles and notes (issue #1684 P4.1b, decisions § 3550, § 3551): who may set the per-app choice, the read (own runs, hidden sources, heart rate held back), every off state refusing with a fixed sentence, `0A000` with the switch off, the export, renewal and removal. `apps/backend/supabase/functions/mcp/run_notes_tools.test.ts` (9): `list_run_notes` is served only on its flag, an off state sends nothing in replies or errors, held-back text never leaves. `connector_e2e.test.ts` gains the step "run titles and notes reach an app only after the runner allows that app, and heart rate is held back". Web: `oauth/consent.test.ts` (the choice saved after the level, a failed save taking the approval back, the box never ticked for the runner, the list read failing closed), `connector_wording_guard.test.ts` (the choice says it waits for its switch and that notes can hold health details) and one Playwright test in `settings/oauth-consent.spec.ts`. Phone, both twins: `connected_app_run_notes_test.dart` (14: 2 unit, 12 widget, with 1.5x and 2x text on 320 dp in every locale) and two more cases in `connected_apps_api_test.dart`.
+Connector run titles and notes (issue #1684 P4.1b, decisions § 3550, § 3551): who may set the per-app choice, the read (own runs, hidden sources, heart rate held back, a page never ending between runs that started at the same instant), every off state refusing with a fixed sentence, `0A000` with the switch off, the export, renewal and removal. `apps/backend/supabase/functions/mcp/run_notes_tools.test.ts` (9): `list_run_notes` is served only on its flag, an off state sends nothing in replies or errors, held-back text never leaves. `connector_e2e.test.ts` gains the step "run titles and notes reach an app only after the runner allows that app, and heart rate is held back". Web: `oauth/consent.test.ts` (the choice saved after the level, a failed save taking the approval back, the box never ticked for the runner, the list read failing closed), `connector_wording_guard.test.ts` (the choice says it waits for its switch and that notes can hold health details) and one Playwright test in `settings/oauth-consent.spec.ts`. Phone, both twins: `connected_app_run_notes_test.dart` (14: 2 unit, 12 widget, with 1.5x and 2x text on 320 dp in every locale) and three more cases in `connected_apps_api_test.dart` (a server without the functions reads as off, any other failure does not).
 
 ### `apps/backend/supabase/functions/mcp/hostile_text.test.ts` — 8 tests
 
