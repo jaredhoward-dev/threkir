@@ -29077,7 +29077,11 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get connectedAppsChangeFoodLog =>
-      'Erst wenn Threkir es freischaltet und nur, wenn du die Einwilligung zu Gesundheitsdaten erteilt hast: Einträge zu deinem Ernährungstagebuch hinzufügen (Lebensmittel, Mahlzeit, Uhrzeit, Kalorien und Nährstoffe) und Einträge ändern oder löschen, die sie in den letzten 30 Tagen hinzugefügt hat.';
+      'Erst wenn Threkir es freischaltet und nur, wenn du die Einwilligung zu Gesundheitsdaten erteilt hast: Einträge zu deinem Ernährungstagebuch hinzufügen (Lebensmittel, Mahlzeit, Uhrzeit, Kalorien und Nährstoffe). Einträge, die sie in den letzten 30 Tagen selbst hinzugefügt hat, kann sie ändern oder löschen.';
+
+  @override
+  String get connectedAppsChangeFoodOwn =>
+      'Erst wenn Threkir es freischaltet, nur, wenn du die Einwilligung zu Gesundheitsdaten erteilt hast, und nur für eine App, der du Bearbeiten und Löschen erlaubst: darum bitten, einen Eintrag im Ernährungstagebuch zu ändern oder zu löschen, den du selbst eingetragen hast. Es ändert sich nichts, bis du es genehmigst.';
 
   @override
   String get connectedAppsChangeTraining =>
@@ -29436,7 +29440,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get connectedAppsCanRunNotes =>
-      'Erst wenn Threkir es freischaltet: die Titel und Notizen deiner Läufe. Ein Titel oder eine Notiz, die die Herzfrequenz erwähnt, wird zurückgehalten';
+      'Erst wenn Threkir es freischaltet und nur für eine App, die du auswählst: die Titel und Notizen deiner Läufe. Für jede App ist das aus, bis du es für sie einschaltest, beim Verbinden oder später in den Einstellungen. Notizen können Angaben zur Gesundheit enthalten, etwa eine Verletzung oder wie du dich gefühlt hast. Ein Titel oder eine Notiz, die die Herzfrequenz erwähnt, wird zurückgehalten';
 
   @override
   String get connectedAppsCanMore =>
@@ -29455,8 +29459,16 @@ class AppLocalizationsDe extends AppLocalizations {
       'Erst wenn Threkir es freischaltet und nur, wenn du die Einwilligung zu Gesundheitsdaten erteilt hast: ein Körpergewicht speichern, das du ihr nennst. Die Gewichte, die schon in deinem Konto stehen, werden nicht übermittelt.';
 
   @override
-  String get connectedAppsChangeNutrition =>
-      'Erst wenn Threkir es freischaltet und nur, wenn du die Einwilligung zu Gesundheitsdaten erteilt hast: Wasser eintragen, von dem du ihr erzählst, eine gespeicherte Mahlzeit oder ein Rezept protokollieren und einen Ernährungsplan anlegen.';
+  String get connectedAppsChangeWater =>
+      'Erst wenn Threkir es freischaltet und nur, wenn du die Einwilligung zu Gesundheitsdaten erteilt hast: Wasser eintragen, von dem du ihr erzählst.';
+
+  @override
+  String get connectedAppsChangeSavedMeals =>
+      'Erst wenn Threkir es freischaltet und nur, wenn du die Einwilligung zu Gesundheitsdaten erteilt hast: eine gespeicherte Mahlzeit oder ein Rezept protokollieren.';
+
+  @override
+  String get connectedAppsChangeNutritionPlan =>
+      'Erst wenn Threkir es freischaltet und nur, wenn du die Einwilligung zu Gesundheitsdaten erteilt hast: einen Ernährungsplan anlegen.';
 
   @override
   String get connectedAppsChangePlanUpkeep =>
@@ -29465,6 +29477,10 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get connectedAppsChangeGear =>
       'Erst wenn Threkir es freischaltet: einen Schuh oder ein Rad hinzufügen, von dem du ihr erzählst.';
+
+  @override
+  String get connectedAppsChangeAskInChat =>
+      'Erst wenn Threkir es freischaltet: Wenn eine App etwas ändern möchte, kann Threkir dir seine Frage direkt im Chat zeigen. Nur dein eigenes Tippen zählt als Ja. Du kannst es im Chat oder in Threkir genehmigen.';
 
   @override
   String get connectedAppsCannotEditOwn =>

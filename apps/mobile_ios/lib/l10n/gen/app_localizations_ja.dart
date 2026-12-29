@@ -26967,7 +26967,11 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get connectedAppsChangeFoodLog =>
-      'Threkirが有効にした場合で、健康データの利用に同意している場合のみ：食事記録への項目の追加（食品・食事・時刻・カロリー・栄養素）と、このアプリが過去30日以内に追加した項目の変更や削除。';
+      'Threkirが有効にした場合で、健康データの利用に同意している場合のみ：食事記録への項目の追加（食品・食事・時刻・カロリー・栄養素）。このアプリ自身が過去30日以内に追加した項目は、変更や削除ができます。';
+
+  @override
+  String get connectedAppsChangeFoodOwn =>
+      'Threkirが有効にした場合で、健康データの利用に同意していて、編集と削除を許可したアプリのみ：あなた自身が記録した食事記録の項目について、変更や削除の依頼。あなたが承認するまで何も変わりません。';
 
   @override
   String get connectedAppsChangeTraining =>
@@ -27297,7 +27301,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get connectedAppsCanRunNotes =>
-      'Threkirが有効にした場合のみ：ランのタイトルとメモ。心拍数に触れているタイトルやメモは送信されません';
+      'Threkirが有効にした場合で、あなたが選んだアプリのみ：ランのタイトルとメモ。接続するときや、後から設定でそのアプリについてオンにするまで、どのアプリでもオフです。メモには、けがや体調など健康に関する内容が含まれることがあります。心拍数に触れているタイトルやメモは送信されません';
 
   @override
   String get connectedAppsCanMore =>
@@ -27316,8 +27320,16 @@ class AppLocalizationsJa extends AppLocalizations {
       'Threkirが有効にした場合で、健康データの利用に同意している場合のみ：あなたが伝えた体重の保存。すでにアカウントにある体重は送信されません。';
 
   @override
-  String get connectedAppsChangeNutrition =>
-      'Threkirが有効にした場合で、健康データの利用に同意している場合のみ：あなたが飲んだと伝えた水分の追加、保存した食事やレシピの記録、栄養プランの作成。';
+  String get connectedAppsChangeWater =>
+      'Threkirが有効にした場合で、健康データの利用に同意している場合のみ：あなたが飲んだと伝えた水分の追加。';
+
+  @override
+  String get connectedAppsChangeSavedMeals =>
+      'Threkirが有効にした場合で、健康データの利用に同意している場合のみ：保存した食事やレシピの記録。';
+
+  @override
+  String get connectedAppsChangeNutritionPlan =>
+      'Threkirが有効にした場合で、健康データの利用に同意している場合のみ：栄養プランの作成。';
 
   @override
   String get connectedAppsChangePlanUpkeep =>
@@ -27325,6 +27337,10 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get connectedAppsChangeGear => 'Threkirが有効にした場合のみ：あなたが伝えたシューズやバイクの追加。';
+
+  @override
+  String get connectedAppsChangeAskInChat =>
+      'Threkirが有効にした場合のみ：アプリが変更を依頼したとき、Threkirがチャットの中で確認の質問を表示することがあります。「はい」として扱われるのは、あなた自身のタップだけです。チャットでもThrekirでも承認できます。';
 
   @override
   String get connectedAppsCannotEditOwn =>

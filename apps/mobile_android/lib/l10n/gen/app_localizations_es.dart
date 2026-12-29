@@ -29062,7 +29062,11 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get connectedAppsChangeFoodLog =>
-      'Solo cuando Threkir lo active, y solo si has dado tu consentimiento de datos de salud: añadir entradas a tu registro de comidas (alimento, comida, hora, calorías y nutrientes) y cambiar o eliminar las entradas que haya añadido en los últimos 30 días.';
+      'Solo cuando Threkir lo active, y solo si has dado tu consentimiento de datos de salud: añadir entradas a tu registro de comidas (alimento, comida, hora, calorías y nutrientes). Puede cambiar o eliminar las entradas que ella misma haya añadido en los últimos 30 días.';
+
+  @override
+  String get connectedAppsChangeFoodOwn =>
+      'Solo cuando Threkir lo active, solo si has dado tu consentimiento de datos de salud, y solo para una app a la que permitas editar y eliminar: pedir cambiar o eliminar una entrada del registro de comidas que registraste tú. Nada cambia hasta que lo apruebes.';
 
   @override
   String get connectedAppsChangeTraining =>
@@ -29420,7 +29424,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get connectedAppsCanRunNotes =>
-      'Solo cuando Threkir lo active: los títulos y las notas de tus carreras. Un título o una nota que menciona la frecuencia cardíaca no se envía';
+      'Solo cuando Threkir lo active, y solo para una app que tú elijas: los títulos y las notas de tus carreras. Está desactivado para cada app hasta que lo actives para ella, al conectarla o más tarde en Ajustes. Las notas pueden contener datos de salud, como una lesión o cómo te sentiste. Un título o una nota que menciona la frecuencia cardíaca no se envía';
 
   @override
   String get connectedAppsCanMore =>
@@ -29439,8 +29443,16 @@ class AppLocalizationsEs extends AppLocalizations {
       'Solo cuando Threkir lo active, y solo si has dado tu consentimiento de datos de salud: guardar un peso corporal que le digas. Los pesos que ya están en tu cuenta no se envían.';
 
   @override
-  String get connectedAppsChangeNutrition =>
-      'Solo cuando Threkir lo active, y solo si has dado tu consentimiento de datos de salud: añadir el agua que le digas que bebiste, registrar una de tus comidas guardadas o recetas y crear un plan de nutrición.';
+  String get connectedAppsChangeWater =>
+      'Solo cuando Threkir lo active, y solo si has dado tu consentimiento de datos de salud: añadir el agua que le digas que bebiste.';
+
+  @override
+  String get connectedAppsChangeSavedMeals =>
+      'Solo cuando Threkir lo active, y solo si has dado tu consentimiento de datos de salud: registrar una de tus comidas guardadas o recetas.';
+
+  @override
+  String get connectedAppsChangeNutritionPlan =>
+      'Solo cuando Threkir lo active, y solo si has dado tu consentimiento de datos de salud: crear un plan de nutrición.';
 
   @override
   String get connectedAppsChangePlanUpkeep =>
@@ -29449,6 +29461,10 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get connectedAppsChangeGear =>
       'Solo cuando Threkir lo active: añadir unas zapatillas o una bicicleta de las que le hables.';
+
+  @override
+  String get connectedAppsChangeAskInChat =>
+      'Solo cuando Threkir lo active: cuando una app pida cambiar algo, Threkir puede mostrarte su pregunta dentro del chat. Solo tu propio toque cuenta como un sí. Puedes aprobarlo en el chat o en Threkir.';
 
   @override
   String get connectedAppsCannotEditOwn =>

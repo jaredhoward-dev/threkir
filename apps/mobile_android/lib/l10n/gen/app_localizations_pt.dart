@@ -29090,7 +29090,11 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get connectedAppsChangeFoodLog =>
-      'Só quando o Threkir o ativar, e apenas se tiver dado o consentimento de dados de saúde: adicionar entradas ao seu registo alimentar (alimento, refeição, hora, calorias e nutrientes) e alterar ou eliminar as entradas que a própria app adicionou nos últimos 30 dias.';
+      'Só quando o Threkir o ativar, e apenas se tiver dado o consentimento de dados de saúde: adicionar entradas ao seu registo alimentar (alimento, refeição, hora, calorias e nutrientes). Pode alterar ou eliminar as entradas que a própria app adicionou nos últimos 30 dias.';
+
+  @override
+  String get connectedAppsChangeFoodOwn =>
+      'Só quando o Threkir o ativar, apenas se tiver dado o consentimento de dados de saúde, e apenas para uma app a que permita editar e eliminar: pedir para alterar ou eliminar uma entrada do registo alimentar registada por si. Nada muda até aprovar.';
 
   @override
   String get connectedAppsChangeTraining =>
@@ -29450,7 +29454,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get connectedAppsCanRunNotes =>
-      'Só quando o Threkir o ativar: os títulos e as notas das suas corridas. Um título ou uma nota que menciona a frequência cardíaca não é enviado';
+      'Só quando o Threkir o ativar, e apenas para uma app que escolher: os títulos e as notas das suas corridas. Fica desligado para cada app enquanto não o ligar para ela, quando a liga ao Threkir ou mais tarde nas Definições. As notas podem conter dados de saúde, como uma lesão ou como se sentiu. Um título ou uma nota que menciona a frequência cardíaca não é enviado';
 
   @override
   String get connectedAppsCanMore =>
@@ -29469,8 +29473,16 @@ class AppLocalizationsPt extends AppLocalizations {
       'Só quando o Threkir o ativar, e apenas se tiver dado o consentimento de dados de saúde: guardar um peso corporal que lhe indicar. Os pesos que já estão na sua conta não são enviados.';
 
   @override
-  String get connectedAppsChangeNutrition =>
-      'Só quando o Threkir o ativar, e apenas se tiver dado o consentimento de dados de saúde: adicionar a água que lhe disser que bebeu, registar uma das suas refeições guardadas ou receitas e criar um plano de nutrição.';
+  String get connectedAppsChangeWater =>
+      'Só quando o Threkir o ativar, e apenas se tiver dado o consentimento de dados de saúde: adicionar a água que lhe disser que bebeu.';
+
+  @override
+  String get connectedAppsChangeSavedMeals =>
+      'Só quando o Threkir o ativar, e apenas se tiver dado o consentimento de dados de saúde: registar uma das suas refeições guardadas ou receitas.';
+
+  @override
+  String get connectedAppsChangeNutritionPlan =>
+      'Só quando o Threkir o ativar, e apenas se tiver dado o consentimento de dados de saúde: criar um plano de nutrição.';
 
   @override
   String get connectedAppsChangePlanUpkeep =>
@@ -29479,6 +29491,10 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get connectedAppsChangeGear =>
       'Só quando o Threkir o ativar: adicionar uns ténis ou uma bicicleta de que lhe fale.';
+
+  @override
+  String get connectedAppsChangeAskInChat =>
+      'Só quando o Threkir o ativar: quando uma app pede para alterar algo, o Threkir pode mostrar-lhe a pergunta dentro do chat. Só o seu próprio toque conta como um sim. Pode aprovar no chat ou no Threkir.';
 
   @override
   String get connectedAppsCannotEditOwn =>
@@ -58825,7 +58841,11 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get connectedAppsChangeFoodLog =>
-      'Só quando o Threkir ativar, e apenas se você tiver dado o consentimento de dados de saúde: adicionar itens ao seu registro alimentar (alimento, refeição, horário, calorias e nutrientes) e alterar ou excluir os itens que o próprio app adicionou nos últimos 30 dias.';
+      'Só quando o Threkir ativar, e apenas se você tiver dado o consentimento de dados de saúde: adicionar itens ao seu registro alimentar (alimento, refeição, horário, calorias e nutrientes). Ele pode alterar ou excluir os itens que o próprio app adicionou nos últimos 30 dias.';
+
+  @override
+  String get connectedAppsChangeFoodOwn =>
+      'Só quando o Threkir ativar, apenas se você tiver dado o consentimento de dados de saúde, e apenas para um app que você deixa editar e excluir: pedir para alterar ou excluir um item do registro alimentar que você registrou por conta própria. Nada muda até você aprovar.';
 
   @override
   String get connectedAppsChangeTraining =>
@@ -59185,7 +59205,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get connectedAppsCanRunNotes =>
-      'Só quando o Threkir ativar: os títulos e as notas das suas corridas. Um título ou uma nota que menciona a frequência cardíaca não é enviado';
+      'Só quando o Threkir ativar, e apenas para um app que você escolher: os títulos e as notas das suas corridas. Fica desligado para cada app enquanto você não ligar para esse app, ao conectá-lo ou depois em Configurações. As notas podem conter dados de saúde, como uma lesão ou como você se sentiu. Um título ou uma nota que menciona a frequência cardíaca não é enviado';
 
   @override
   String get connectedAppsCanMore =>
@@ -59204,8 +59224,16 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       'Só quando o Threkir ativar, e apenas se você tiver dado o consentimento de dados de saúde: salvar um peso corporal que você informar. Os pesos que já estão na sua conta não são enviados.';
 
   @override
-  String get connectedAppsChangeNutrition =>
-      'Só quando o Threkir ativar, e apenas se você tiver dado o consentimento de dados de saúde: adicionar a água que você disser que bebeu, registrar uma das suas refeições salvas ou receitas e criar um plano de nutrição.';
+  String get connectedAppsChangeWater =>
+      'Só quando o Threkir ativar, e apenas se você tiver dado o consentimento de dados de saúde: adicionar a água que você disser que bebeu.';
+
+  @override
+  String get connectedAppsChangeSavedMeals =>
+      'Só quando o Threkir ativar, e apenas se você tiver dado o consentimento de dados de saúde: registrar uma das suas refeições salvas ou receitas.';
+
+  @override
+  String get connectedAppsChangeNutritionPlan =>
+      'Só quando o Threkir ativar, e apenas se você tiver dado o consentimento de dados de saúde: criar um plano de nutrição.';
 
   @override
   String get connectedAppsChangePlanUpkeep =>
@@ -59214,6 +59242,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get connectedAppsChangeGear =>
       'Só quando o Threkir ativar: adicionar um tênis ou uma bicicleta que você contar a ele.';
+
+  @override
+  String get connectedAppsChangeAskInChat =>
+      'Só quando o Threkir ativar: quando um app pede para alterar algo, o Threkir pode mostrar a pergunta a você dentro do chat. Só o seu próprio toque conta como um sim. Você pode aprovar no chat ou no Threkir.';
 
   @override
   String get connectedAppsCannotEditOwn =>
