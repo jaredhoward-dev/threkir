@@ -10146,6 +10146,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get waitingDeletedByRemoved => 'Deleted by an app you removed';
 
   @override
+  String get waitingApprovedInChat => 'You said yes to this in the chat.';
+
+  @override
   String get waitingNow => 'Now';
 
   @override

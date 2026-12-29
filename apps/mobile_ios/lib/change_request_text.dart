@@ -45,6 +45,17 @@ String changeRequestKind(AppLocalizations l10n, ChangeRequest r) =>
       _ => l10n.waitingKindOther,
     };
 
+/// The line under "Changed by" for a change the runner approved in the chat.
+/// One approved on this screen needs no line: the runner did it here.
+String? changeRequestAnsweredIn(AppLocalizations l10n, ChangeRequest r) =>
+    !r.isApplied
+        ? null
+        : switch (r.answeredIn) {
+            'chat' => l10n.waitingApprovedInChat,
+            'app' => null,
+            _ => null,
+          };
+
 String changeRequestName(AppLocalizations l10n, ChangeRequest r) {
   final title = r.before['title'];
   return r.itemName ??

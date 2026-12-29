@@ -2627,6 +2627,7 @@
   "waitingChangedByRemoved": "接続を解除したアプリが変更",
   "waitingDeletedBy": "{app} が削除",
   "waitingDeletedByRemoved": "接続を解除したアプリが削除",
+  "waitingApprovedInChat": "チャットで「はい」と答えました。",
   "waitingNow": "現在",
   "waitingNew": "変更後",
   "waitingBefore": "変更前",

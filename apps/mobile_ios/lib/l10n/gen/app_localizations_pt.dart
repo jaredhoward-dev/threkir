@@ -10264,6 +10264,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get waitingDeletedByRemoved => 'Eliminado por uma app que removeu';
 
   @override
+  String get waitingApprovedInChat => 'Disse que sim no chat.';
+
+  @override
   String get waitingNow => 'Agora';
 
   @override
@@ -40007,6 +40010,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get waitingDeletedByRemoved =>
       'Exclusão feita por um app que você removeu';
+
+  @override
+  String get waitingApprovedInChat => 'Você disse sim no chat.';
 
   @override
   String get waitingNow => 'Agora';

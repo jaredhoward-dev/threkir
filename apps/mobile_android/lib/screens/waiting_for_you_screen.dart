@@ -366,6 +366,7 @@ class _WaitingForYouScreenState extends State<WaitingForYouScreen>
     final date = changeRequestDate(r);
     final expires = r.expiresAt;
     final problem = _problem;
+    final answeredIn = changeRequestAnsweredIn(l10n, r);
     return Padding(
       key: ValueKey('waiting-${r.id}'),
       padding: const EdgeInsets.only(bottom: AppSpace.md),
@@ -388,6 +389,7 @@ class _WaitingForYouScreenState extends State<WaitingForYouScreen>
                   ),
                   const SizedBox(height: AppSpace.sm),
                   Text(_ask(l10n, r), style: theme.textTheme.bodyLarge),
+                  if (answeredIn != null) Text(answeredIn, style: quiet),
                 ],
               ),
             ),
