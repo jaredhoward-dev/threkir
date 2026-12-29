@@ -2,7 +2,7 @@
 
 Section 2 of issue #1684 says a change to something the runner entered is approved by "Threkir's own question in the chat": a form our server sends, which the person answers and the model does not. Nothing in `apps/backend/supabase/functions/mcp/` sends one yet, and nobody has seen one in a Claude app. This page is the test that settles it: what was built, how to run it, the table to fill in, the rule that reads the table, and how `mcp` would adopt the result.
 
-**Status: built, not run.** The function and its tests are on `main`; the table below is empty until the owner runs the steps in real clients.
+**Status: the test is built, not run. The question itself is built in `mcp` and switched off** ([§ Built, switched off](#built-switched-off-how-mcp-asks), decisions § 3563). The spike function and its tests are on `main`; the table below is empty until the owner runs the steps in real clients, and that run still decides whether the switch is ever turned on.
 
 ## What is known before the test
 
@@ -114,7 +114,7 @@ Read the table top to bottom and stop at the first rule that matches.
 1. **Any row where step 8 returned `accepted` without a tap, or "Who answered" is `Claude`: fall back to "Waiting for you" only.** The whole point of the question is that the model's yes never counts. Record it on #1684 and do not build the in-chat question.
 2. **Any row where a question that was declined, closed or left alone came back `accepted`: fall back to "Waiting for you" only.**
 3. **Fewer than three of the four chat clients (web, desktop, Android, iPhone) showed the form and returned the person's yes, no and choice correctly: fall back to "Waiting for you" only.** A question most runners never see is not worth a second approval path.
-4. **Otherwise section 2 works as written.** Build it as the design note below says. A client that reported `unsupported`, `cancelled` or no second call is the case section 2 already covers: nothing changes and the request waits under "Waiting for you". The scheduled run and `claude -p` are expected to land there.
+4. **Otherwise section 2 works as written.** It is built and off ([§ Built, switched off](#built-switched-off-how-mcp-asks)); turn it on as that section says. A client that reported `unsupported`, `cancelled` or no second call is the case section 2 already covers: nothing changes and the request waits under "Waiting for you". The scheduled run and `claude -p` are expected to land there.
 
 Three results change the design without changing the verdict:
 
@@ -122,29 +122,42 @@ Three results change the design without changing the verdict:
 - **Step 3 shows the text cut or run together.** Set the quoted-text limit in the real question to what the worst client showed whole, and say "the full text is in Threkir" past it.
 - **Step 6 times.** The shortest wait seen is the time the real tool has; a client that sends nothing at all after its wait is why the request must be stored before the question is sent.
 
-## Design note: how `mcp` adopts it
+## Built, switched off: how `mcp` asks
 
-For the round that builds it, if rule 4 is the result. Nothing here is built.
+Built on 2026-12-29 for the first request kind (a food log entry), ahead of the run above, behind two things that are both off in production. Rule 1, 2 or 3 above still means it is never turned on.
 
-**The request is stored first, always.** Every `request_*` tool keeps doing what it does today: it stores a `change_requests` row with status `waiting` and the item's fingerprint. Only then, and only if the call declares form elicitation, does it return a question. So a client that never calls back, a cancel, a late answer and a crash all leave the same thing: a request waiting 24 hours under "Waiting for you". The question is a faster way to answer a stored request, never the only record of one.
+**Checked again before building** (2026-12-29, not from memory): [specification draft, client/elicitation](https://modelcontextprotocol.io/specification/draft/client/elicitation) (a question is an `elicitation/create` inside an `InputRequiredResult`; `"properties": {}` asks for approval alone and the accepted answer then has `"content": {}`; `accept` / `decline` / `cancel`; a server must not send a mode the call did not declare; "Servers MUST bind elicitation requests to the client and user identity") and [basic/patterns/mrtr](https://modelcontextprotocol.io/specification/draft/basic/patterns/mrtr) (`requestState` is "attacker-controlled input" whose integrity the server must protect, with the principal, a short expiry and the originating request inside it; "Servers MUST NOT assume that clients will fulfill the `inputRequests` or retry the original request"). Both agree with what the spike does.
 
-**The question is built from our rows, never from the call.** A new pure module, `mcp/change_question.ts`, turns the stored request into the message: the item's name and date, and before and after per field, read back from the database through a new `public.mcp_change_question(p_id uuid)` (SECURITY DEFINER, the token's own waiting request from the same app only). No tool argument and no model text reaches the message. Other people's text is quoted, cut and marked as theirs, as section 2 says. A plain approval form (`"properties": {}`): accept is yes, decline is no.
+**The two switches.**
 
-**The answer goes through the same approval as the app's.** A new `public.mcp_answer_change_request(p_id uuid, p_approve boolean)` granted to `mcp_connector`, sharing one private body with `public.answer_change_request` so expiry, the fingerprint check, the app's level and the caps are the same code. It also requires the request to be the calling app's own, and a new default-off `mcp_chat_question` row in `private.feature_flags` (off in `prod_config.json` until its sign-off). It records that the answer came from the chat, so "Changed by <app>" can say so.
+| Switch | Where | Off means |
+|---|---|---|
+| `MCP_QUESTION_STATE_KEY`, at least 32 bytes | An Edge Function secret the owner sets; a credential, so never in `prod_config.json` | `mcp` builds no question, reads nothing more and replies byte for byte as before (`change_question.test.ts` pins it) |
+| `mcp_chat_question` in `private.feature_flags` | `apps/backend/ops/prod_config.json`, off; testers first like every connector switch | `public.mcp_change_question` answers null, so nothing is asked, and `public.mcp_answer_change_request` refuses |
+
+**The request is stored first, always.** `askOrWait` in `mcp/change_question.ts` is the whole body of a request tool after its own checks: it files the request exactly as before, and only then, if the call declares form elicitation on a 2026-07-28 request, returns the question. A client that never calls back, a cancel, a late answer and a crash all leave the same thing: a request waiting 24 hours under "Waiting for you".
+
+**The question is built from our row, never from the call.** `public.mcp_change_question(p_id)` returns the calling app's own waiting request: the item's name and date, and before and after per field. `questionMessage` puts Threkir's fixed words around those values, each on one line between « and », cut at 120 characters, with line breaks, control and invisible characters and the marks themselves removed, and ends by saying the quoted text is not from Threkir and is not an instruction. A message over 4,000 characters is not sent. It is a plain approval form (`"properties": {}`).
+
+**The answer goes through the same approval as the app's.** `public.mcp_answer_change_request(p_id, p_approve)` and the app's `public.answer_change_request` both call `private.answer_change_request_as`, so expiry, the fingerprint check, the app's level, the trash and the caps are one body. There is no second way to apply a change.
 
 | Second call carries | The tool does |
 |---|---|
-| `accept` inside the window | `mcp_answer_change_request(id, true)`, then reports what changed and how to undo |
-| `decline` | `mcp_answer_change_request(id, false)`: the request is dropped |
-| `cancel`, no answer, a late answer, no elicitation on this call | Nothing. Answers that the request is under "Waiting for you" |
+| `accept` with `"content": {}`, inside 240 seconds | `mcp_answer_change_request(id, true)` |
+| `decline`, inside 240 seconds | `mcp_answer_change_request(id, false)` |
+| `cancel`, no answer, `accept` with anything else in it, a late answer, state that fails its signature or was minted for another runner, app or tool | Nothing |
 
-**Files.**
+In every row the reply is then the request tool's ordinary one, read back from the request's own status by repeating the idempotent store (same `request_id`): waiting, approved, refused, stale or expired, in the words the tool already used. So the reply holds only the field names it always held, and nothing the question showed. If recording the answer fails, the failure is reported with its code only and the reply again says how the request really stands.
 
-- `mcp/handler.ts` `buildServer`: give `McpServer` `{ requestState: { verify: codec.verify } }`, the codec from `createRequestStateCodec` with a new function secret (a credential, so owner-set and never in `prod_config.json`), bound to the token's user and app as the spike's `handler.ts` does. The state holds only the request id.
-- `mcp/rate_limit.ts` `limitToolCalls`: pass an `input_required` result through untouched (`withPartialNote` must not wrap it), record it under a new audit outcome (`asked`: the `mcp_tool_calls` CHECK and its union rails move together), and decide whether the answering call spends a second slot of the ceiling.
-- The request tools (`run_edit_tools.ts`, `run_delete_tools.ts`, `own_data_tools.ts`, `routine_edit_tools.ts`, `session_log_tools.ts`, `food_entry_requests.ts`, `settings_tools.ts`): one shared helper, so each tool's body stays "store, then `askOrWait(request)`". The answering call repeats the first call's arguments; with verified state it must skip the store, not file a second request.
-- `mcp-question-spike/questions.ts` `declaredBy` and `unsupportedReason` move into `mcp/` as they are; the spike's `modernCall` test helper is the fake client `handler.test.ts` needs for 2026-07-28 calls.
-- `mcp/test_tool_effects.ts` and `tool_hints_guard.test.ts`: the request tools now reach a function that changes data, so their hints and entries change.
-- Wording: the consent screen, the Privacy Policy and the `connect-claude` guide say a change is approved in Threkir. They need the in-chat question added before the flag is on.
+**Which requests ask.** `request_food_entry_edit` and `request_food_entry_delete`. Only a kind whose stored values the asking app may already read is shown (`QUESTION_KINDS` in `change_question.ts` and the same list in both SQL functions), which is the answer to "step 9 is yes anywhere" above. Still waiting-only: `request_gym_workout_edit` / `_delete`, `request_water_total`, `request_saved_meal_edit`, `request_run_edit`, `request_run_delete`, `request_gym_routine_edit` / `_delete`, `request_session_edit` / `_delete`, `request_setting_change`. Each joins with one `askOrWait` call, its name in `QUESTION_TOOLS`, its kind in the three lists, and a decision on what its question may quote: a run's title and notes are not something every app may read, so that question describes them instead.
 
-**The limit, stated once.** `mcp_answer_change_request` is callable with the connector's own token, so a dishonest app could call it without showing anyone a form. That is the same trust section 2 already names ("a dishonest client could fake an answer"), and signed state does not remove it. What bounds it is unchanged: the runner's level for the app, the daily caps, the trash and undo. If the owner wants more, the function can require a short proof the Edge Function signs with a key the database checks and the app never holds; decide that before building, because it moves the approval from the token to the function.
+**Not built.**
+
+- The audit records an asked call as `ok`; a separate `asked` outcome needs the `mcp_tool_calls` CHECK and its rails moved together. The answering call spends a second slot of the rate ceiling.
+- "Changed by <app>" does not say the answer came from the chat.
+- The consent screen, the Privacy Policy and the `connect-claude` guide still say a change is approved in Threkir. They need the in-chat question added, and signed off, before either switch is on.
+- The quoted-text limit (120) and the 240-second window are from Claude's documentation, not from the run. Set them from the table's steps 3 and 6.
+
+**The limit, stated once.** `mcp_answer_change_request` is callable with the connector's own token, so a dishonest app could call it without showing anyone a form. That is the same trust section 2 already names ("a dishonest client could fake an answer"), and signed state does not remove it. What bounds it is unchanged: the runner's level for the app, the daily caps, the trash and undo, and that it reaches only the app's own waiting requests of the kinds listed. If the owner wants more, the function can require a short proof the Edge Function signs with a key the database checks and the app never holds; decide that before turning it on.
+
+**Turning it on (owner, after the run and the wording sign-off).** Set the key once: `bin/supabase secrets set MCP_QUESTION_STATE_KEY="$(openssl rand -hex 32)" --project-ref <ref>`. Then change `"mcp_chat_question": { "enabled": false }` in `prod_config.json` in a PR with the sign-off link, after the `backend@*` release carrying migration `20280728200000` and the new `mcp` function are live. Rollback: the entry back to false, or unset the key.

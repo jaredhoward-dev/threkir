@@ -116,7 +116,7 @@ Not here, because a backend release cannot reach them:
 - `STRIPE_FORMER_HOSTS`, which is a list of hosts and is set once, by hand, when production moves to another Supabase project ([deployment.md § Real-incident playbook](../deployment.md#real-incident-playbook)).
 - the mobile dotenv toggles (`ADAPTIVE_FITNESS_GATE`, `WEIGHT_FLUID_ENABLED`, `--dart-define`s), which ship in a store build.
 - the hosted project's Auth OAuth server (on, consent path `/oauth/consent`, dynamic client registration) and its JWT signing keys. They are dashboard settings the owner makes once before `MCP_CONNECTOR_ENABLED` is turned on ([deployment.md § Claude connector](../../../docs/ops/deployment.md#claude-connector--after-the-owner--ciso--counsel-sign-off)); `config.toml`'s `[auth.oauth_server]` reaches only the local stack.
-- any credential. `cron_secret` and every key stay operator-held secrets.
+- any credential. `cron_secret` and every key stay operator-held secrets, `MCP_QUESTION_STATE_KEY` among them: it signs the connector's chat question, and unset it keeps the question off whatever `mcp_chat_question` says ([connector_question_spike.md § Built, switched off](../../../docs/testing/connector_question_spike.md#built-switched-off-how-mcp-asks)).
 
 ## One-off tasks
 
