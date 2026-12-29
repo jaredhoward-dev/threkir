@@ -1188,7 +1188,9 @@ composer is a modal sheet, matching `gear_form_sheet` / `goal_editor_sheet`.
 > next one. That delete goes to Recently deleted while the switch is on, with
 > Delete for good in the same dialog (`DeleteItemDialog`, kinds `saved_meal` and
 > `recipe`, decisions § 3555); the phone sends its delete there too, offline
-> ones when they are sent, and restores from its Recently deleted screen. A search says how many foods it found, and the 7-day chart is read
+> ones when they are sent, offers both outcomes in the add-food form when it
+> knows the trash will keep the meal (`SavedFoodOption.canRestore`), and
+> restores from its Recently deleted screen. A search says how many foods it found, and the 7-day chart is read
 > as one line per day.
 >
 > **Saved meals and recipes stay on the page on web.** Mobile moved them into
