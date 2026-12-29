@@ -3784,7 +3784,7 @@ Pinned by `change_requests_test.sql` and `change_requests_water_and_meals_test.s
 | Food entry, delete | F § 4 | F § 6 | F § 4 | F § 6 | F § 6 | F § 6 | `food_entry_requests.test.ts` |
 | Water total | W § 1 | W § 1 | W § 1 (a replaced request) | W § 3 | W § 3 | W § 1 | `own_data_tools.test.ts` |
 | Saved meal, edit | W § 2 | W § 3 | W § 3 | W § 3 | W § 3 | W § 2 | `own_data_tools.test.ts` |
-| Recipe, edit | W § 3 | W § 3 | none | W § 3 | none | W § 3 | `own_data_tools.test.ts` |
+| Recipe, edit | W § 3 | W § 3 | W § 3 | W § 3 | W § 3 | W § 3 | `own_data_tools.test.ts` |
 | Saved meal, delete | SD § 1 | SD § 2 | none | SD § 2 | SD § 2 | none | `own_data_tools.test.ts` |
 | Recipe, delete | none | none | SD § 2 (a replaced request) | none | none | SD § 2 | `own_data_tools.test.ts` |
 | Setting | ST § 3 | ST § 4 | ST § 4 | ST § 4 | ST § 4 | ST § 4 | `settings_tools.test.ts` |
