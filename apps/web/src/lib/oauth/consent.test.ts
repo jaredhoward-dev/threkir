@@ -670,7 +670,7 @@ test('the lines the page shows are the ones its version stands for', () => {
 	const lines = [...TRAINING_READ.can, ...TRAINING_READ.change, ...TRAINING_READ.cannot, ...levels].map((k) => `${k}=${en[k]}`);
 	assert.deepEqual(
 		[CONSENT_PAGE_VERSION, createHash('sha256').update(lines.join('\n')).digest('hex').slice(0, 16)],
-		[5, '9d4ab7f8138fd085'],
+		[5, 'f52c3b8107bcadec'],
 		'What the page lists changed. If a web release has shown the old lines, raise CONSENT_PAGE_VERSION and private.mcp_newest_consent_page() together, and give anything newly listed that version in private.mcp_first_page_listing(). Then update the digest.',
 	);
 });

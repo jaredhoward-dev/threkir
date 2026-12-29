@@ -245,7 +245,7 @@ test('the choice of editing and deleting says it does nothing yet, in every lang
 	}
 });
 
-test('the edit level says Threkir asks first for most changes and that a few small ones happen straight away', async () => {
+test('the edit level says Threkir asks first for most changes, which few happen straight away, and that ending a plan cannot be undone', async () => {
 	const { en } = await import('./i18n/locales/en.ts');
 	const said = [
 		en['oauthConsent.cannotEditOwn'],
@@ -255,11 +255,15 @@ test('the edit level says Threkir asks first for most changes and that a few sma
 	];
 	for (const line of said) {
 		assert.match(line, /For most (of these )?changes,? Threkir (then )?asks you first/);
-		assert.match(line, /that you can undo[^.]*happen straight away/);
 		assert.doesNotMatch(line, /before each/);
 	}
+	assert.match(said[1], /that you can undo, like retiring a shoe or renaming a saved route, happen straight away/);
+	assert.doesNotMatch(said[1], /plan/);
 	for (const line of [said[0], said[2], said[3]]) {
-		assert.match(line, /retiring a shoe or bike, tagging a run with a shoe or bike, renaming a saved route, linking a run to it, and ending a plan\.$/);
+		assert.match(
+			line,
+			/A few changes happen straight away\. You can undo these: retiring a shoe or bike, tagging a run with a shoe or bike, renaming a saved route, linking a run to it\. Ending a plan also happens straight away and cannot be undone: your plan's workouts and runs are kept, but the plan is over\.$/,
+		);
 	}
 });
 
