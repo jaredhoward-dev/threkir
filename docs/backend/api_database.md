@@ -3773,7 +3773,7 @@ Pinned by `change_requests_test.sql` and `change_requests_water_and_meals_test.s
 | Kind, action | Unanswered | Refused | Answered twice | Expired | Sent again once closed | Stale | Tool test (Deno) |
 |---|---|---|---|---|---|---|---|
 | Gym workout, edit | C § 1 | C § 2, S § 5 | C § 3, S § 5 | C § 4, S § 5 | S § 5 | C § 4 | `own_data_tools.test.ts` |
-| Gym workout, delete | C § 3 | S § 5 | none | S § 5 | S § 5 | C § 4, S § 5 | `own_data_tools.test.ts` |
+| Gym workout, delete | C § 3 | S § 5 | C § 3 | S § 5 | S § 5 | C § 4, S § 5 | `own_data_tools.test.ts` |
 | Finished session, edit and delete | S § 2, § 3 | S § 5 | S § 5 | S § 5 | S § 5 | S § 5 (delete) | `session_log_tools.test.ts` |
 | Gym routine, edit | GR § 1 | GR § 5 | GR § 2, § 5 | GR § 5 | GR § 5 | GR § 3 | `routine_edit_tools.test.ts` |
 | Gym routine, delete | GR § 4 | GR § 5 | none | GR § 5 | GR § 5 | GR § 5 | `routine_edit_tools.test.ts` |
