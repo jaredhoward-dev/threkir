@@ -28966,6 +28966,38 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String connectedAppsRunNotesTitle(String name) {
+    return '$name puede leer los títulos y las notas de tus carreras';
+  }
+
+  @override
+  String get connectedAppsRunNotesHint =>
+      'Tus notas pueden incluir datos de salud, como una lesión o cómo te sentiste.';
+
+  @override
+  String connectedAppsRunNotesMixed(String name) {
+    return 'Solo algunas de tus conexiones con $name pueden leerlos. Desactiva o activa esto para aplicarlo a todas.';
+  }
+
+  @override
+  String get connectedAppsRunNotesUnavailable =>
+      'No disponible en este momento.';
+
+  @override
+  String get connectedAppsRunNotesLoadFailed =>
+      'No se pudo cargar qué apps pueden leer los títulos y las notas de tus carreras.';
+
+  @override
+  String connectedAppsRunNotesOn(String name) {
+    return '$name ya puede leer los títulos y las notas de tus carreras.';
+  }
+
+  @override
+  String connectedAppsRunNotesOff(String name) {
+    return '$name ya no puede leer los títulos y las notas de tus carreras.';
+  }
+
+  @override
   String get connectedAppsAccessHeading =>
       'Qué pueden ver y cambiar las apps conectadas';
 

@@ -26875,6 +26875,36 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String connectedAppsRunNotesTitle(String name) {
+    return '$nameにランのタイトルとメモの読み取りを許可';
+  }
+
+  @override
+  String get connectedAppsRunNotesHint => 'メモには、けがや体調など健康に関する内容が含まれることがあります。';
+
+  @override
+  String connectedAppsRunNotesMixed(String name) {
+    return '$nameの一部の接続だけが読み取れます。オフまたはオンにすると、すべての接続に適用されます。';
+  }
+
+  @override
+  String get connectedAppsRunNotesUnavailable => '現在は利用できません。';
+
+  @override
+  String get connectedAppsRunNotesLoadFailed =>
+      'ランのタイトルとメモを読み取れるアプリを読み込めませんでした。';
+
+  @override
+  String connectedAppsRunNotesOn(String name) {
+    return '$nameがランのタイトルとメモを読み取れるようになりました。';
+  }
+
+  @override
+  String connectedAppsRunNotesOff(String name) {
+    return '$nameはランのタイトルとメモを読み取れなくなりました。';
+  }
+
+  @override
   String get connectedAppsAccessHeading => '接続済みのアプリが閲覧・変更できるもの';
 
   @override
