@@ -177,7 +177,7 @@ select is(pg_temp.answer((select v from t where k = 'twice')), 'applied', 'a sav
 select is(pg_temp.answer((select v from t where k = 'twice')) || ' ' || pg_temp.answer((select v from t where k = 'twice'), false), 'not_found not_found',
   'a second yes and a no after it find nothing');
 select is(pg_temp.trash(), '[["saved_meal", "Oats"]]'::jsonb, 'and the meal is in Recently deleted once');
-select is(pg_temp.undo((select v from t where k = 'twice')), 'undone', 'the runner undoes it');
+select is(pg_temp.undo((select v from t where k = 'twice')), 'undone', 'the runner undoes the delete approved once');
 select is(pg_temp.saved(), (select v from t where k = 'saved0'), 'and the meal is back as it was');
 
 insert into t select 'stale meal sql', to_jsonb(pg_temp.del('0101'));
@@ -190,7 +190,7 @@ select is(pg_temp.answer((select v from t where k = 'stale meal')), 'not_found',
 insert into t select 'no recipe sql', to_jsonb(pg_temp.del('0201'));
 insert into t select 'no recipe', pg_temp.app((select v #>> '{}' from t where k = 'no recipe sql'));
 select is(pg_temp.saved(), (select v from t where k = 'saved0'), 'asking to delete a recipe changes nothing');
-select is(pg_temp.trash(), '[]'::jsonb, 'and puts nothing in Recently deleted');
+select is(pg_temp.trash(), '[]'::jsonb, 'and asking about a recipe puts nothing in Recently deleted');
 select is(pg_temp.answer((select v from t where k = 'no recipe'), false), 'refused', 'the runner refuses a recipe delete');
 select is(pg_temp.answer((select v from t where k = 'no recipe')), 'not_found', 'and a yes after the no finds nothing');
 insert into t select 'old recipe sql', to_jsonb(pg_temp.del('0201'));
@@ -215,7 +215,7 @@ select is((select row(r ->> 'change_id', r ->> 'status', r ->> 'repeated')::text
 select is(pg_temp.closed(), (select v from t where k = 'closed'),
   'the meal, the recipe, Recently deleted, every request and the day''s allowance are exactly as they were, with no request added');
 select is(pg_temp.saved(), (select v from t where k = 'saved0'), 'the meal and the recipe are exactly as they were before any request');
-select is(pg_temp.trash(), '[]'::jsonb, 'and Recently deleted is empty');
+select is(pg_temp.trash(), '[]'::jsonb, 'and Recently deleted is empty after every closed request was sent again');
 select is((select string_agg(c.status, ' ' order by t.k collate "C") from t join change_requests c on c.id = (t.v ->> 'change_id')::uuid
             where t.k in ('no recipe', 'old recipe', 'stale meal')),
   'refused waiting stale', 'none of the three is recorded as a change the app made');

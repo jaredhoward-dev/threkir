@@ -326,7 +326,7 @@ insert into t select 'run', pg_temp.app(format('mcp_request_run_edit(%L)', jsonb
 select is(pg_temp.app(pg_temp.question((select v from t where k = 'run'))), null::jsonb,
   'a run: the app may not read run titles, so a new title is not put to the runner unseen and there is no question');
 select is(pg_temp.app(pg_temp.answer((select v from t where k = 'run'), true)), '{"result": "not_found"}'::jsonb,
-  'and no answer is taken in the chat');
+  'and no answer to the unseen title is taken in the chat');
 select is(pg_temp.status((select v from t where k = 'run')), 'waiting', 'the request waits for the runner''s own screen');
 insert into t select 'kind', pg_temp.app(format('mcp_request_run_edit(%L)', jsonb_build_object(
   'request_id', 'pgtap-chat-run-2', 'run_id', pg_temp.id('0a02'), 'activity_type', 'walk')));
@@ -373,8 +373,8 @@ update private.feature_flags set enabled = false where name = 'mcp_settings';
 select is(pg_temp.app(pg_temp.question((select v from t where k = 'setting'))), null::jsonb,
   'settings switched off for connected apps: the app cannot read the setting, so there is no question');
 select is(pg_temp.app(pg_temp.answer((select v from t where k = 'setting'), true)), '{"result": "not_found"}'::jsonb,
-  'and no answer is taken in the chat');
-select is(pg_temp.status((select v from t where k = 'setting')), 'waiting', 'the request still waits for the runner''s own screen');
+  'and no answer about the setting is taken in the chat');
+select is(pg_temp.status((select v from t where k = 'setting')), 'waiting', 'the setting request still waits for the runner''s own screen');
 
 select * from finish();
 rollback;
