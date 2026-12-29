@@ -3,7 +3,7 @@
 	import { normaliseSiteUrl } from '#lib/share/share_meta.ts';
 	import { NOT_PROVIDED, OPERATOR, OPERATOR_FACTS_COMPLETE } from '#lib/legal/operator.ts';
 
-	const lastUpdated = '2026-12-27';
+	const lastUpdated = '2026-12-28';
 
 	let { data } = $props();
 </script>
@@ -394,7 +394,10 @@
 		</li>
 		<li data-testid="ai-connector-run-notes">
 			<strong>Run titles and notes, only once we switch it on</strong>: the title and the notes you
-			write on a run. A title or note that mentions heart rate is held back.
+			write on a run, and only for an app you have turned this on for. It is a separate choice for
+			each app, off until you turn it on when you connect the app or later in Settings, under
+			Integrations, because your notes can hold health details. A title or note that mentions heart
+			rate is held back.
 		</li>
 		<li data-testid="ai-connector-more-reads">
 			<strong>Other parts of your training and settings, only once we switch each on</strong>: your
@@ -532,11 +535,20 @@
 			account. This is health data; without that consent, or once you withdraw it, it cannot save
 			one.
 		</li>
-		<li data-testid="ai-connector-writes-nutrition">
-			<strong>Water, saved meals and nutrition plans</strong>, only once we switch it on and only if
-			you have given health-data consent: it can add water you tell it you drank, log one of your
-			saved meals or recipes, and create a nutrition plan. Without that consent, or once you withdraw
+		<li data-testid="ai-connector-writes-water">
+			<strong>Water</strong>, only once we switch it on and only if you have given health-data
+			consent: it can add water you tell it you drank. Without that consent, or once you withdraw
 			it, it cannot.
+		</li>
+		<li data-testid="ai-connector-writes-saved-meals">
+			<strong>Saved meals and recipes</strong>, only once we switch it on and only if you have given
+			health-data consent: it can log one of your saved meals or recipes. Without that consent, or
+			once you withdraw it, it cannot.
+		</li>
+		<li data-testid="ai-connector-writes-nutrition-plan">
+			<strong>Nutrition plans</strong>, only once we switch it on and only if you have given
+			health-data consent: it can create a nutrition plan. Without that consent, or once you
+			withdraw it, it cannot.
 		</li>
 		<li data-testid="ai-connector-writes-gear">
 			<strong>Shoes and bikes</strong>, only once we switch it on: it can add a shoe or a bike you

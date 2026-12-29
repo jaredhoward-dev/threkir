@@ -2,7 +2,7 @@
 	import SeoHead from '#lib/components/SeoHead.svelte';
 	import { normaliseSiteUrl } from '#lib/share/share_meta.ts';
 
-	const lastUpdated = '2026-12-26';
+	const lastUpdated = '2026-12-28';
 
 	let { data } = $props();
 </script>
@@ -82,8 +82,9 @@
 		<a href="/privacy#ai-connectors">Privacy Policy</a> has the full list.
 	</p>
 	<p data-testid="ai-connector-more">
-		Only once we switch each on, it can also read the titles and notes of your runs (one that mentions
-		heart rate is held back), your shoes and bikes, the name and distance of your saved routes, your
+		Only once we switch each on, it can also read the titles and notes of your runs (only for an
+		assistant you turn that on for, a separate choice that is off until you do, because notes can hold
+		health details; one that mentions heart rate is held back), your shoes and bikes, the name and distance of your saved routes, your
 		badges, streaks and challenges, and your units, first day of the week and default activity; and,
 		only with your health-data consent, your readiness and training load scores (not the heart rate they
 		may be worked out from) and your saved meals, recipes and nutrition plan. Those scores

@@ -15,12 +15,14 @@ export type OAuthServerClient = { auth: { oauth: AuthOAuthServerApi } };
 /// Why a consent request could not be shown or answered. `gone` is Auth's
 /// `oauth_authorization_not_found`, which it answers for an unknown id, an
 /// expired request and a request made for another account alike.
-/// `levelNotSaved` and `levelNotUndone` are connectAtLevel()'s.
+/// The last four are connectAtLevel()'s.
 export type ConsentFailure =
 	| 'missing' | 'gone' | 'answered' | 'signedOut' | 'network' | 'unsafeRedirect' | 'unknown'
-	| 'levelNotSaved' | 'levelNotUndone';
+	| ConnectFailure;
 
-export function classifyConsentError(e: unknown): Exclude<ConsentFailure, 'missing' | 'unsafeRedirect' | 'levelNotSaved' | 'levelNotUndone'> {
+export type ConnectFailure = 'levelNotSaved' | 'levelNotUndone' | 'notesNotSaved' | 'notesNotUndone';
+
+export function classifyConsentError(e: unknown): Exclude<ConsentFailure, 'missing' | 'unsafeRedirect' | ConnectFailure> {
 	const err = (e ?? {}) as { name?: unknown; code?: unknown; status?: unknown; message?: unknown };
 	if (err.name === 'AuthRetryableFetchError' || err.name === 'TypeError') return 'network';
 	if (err.name === 'AuthSessionMissingError' || err.code === 'bad_jwt' || err.code === 'session_not_found') {
@@ -43,6 +45,8 @@ export const CONSENT_FAILURE_COPY: Record<ConsentFailure, MessageKey> = {
 	unknown: 'oauthConsent.errorUnknown',
 	levelNotSaved: 'oauthConsent.errorLevelNotSaved',
 	levelNotUndone: 'oauthConsent.errorLevelNotUndone',
+	notesNotSaved: 'oauthConsent.errorNotesNotSaved',
+	notesNotUndone: 'oauthConsent.errorNotesNotUndone',
 };
 
 /// Whether retrying the same request can succeed.
@@ -281,6 +285,14 @@ export const TRAINING_READ: AccessLine = {
 		'oauthConsent.cannotChange',
 	],
 };
+
+/// Reading run titles and notes is a choice of its own for each app (issue
+/// #1684 P4.1b, decisions § 3551): off until the runner turns it on, whatever
+/// the level, because a note can hold health details.
+export const RUN_NOTES_COPY = {
+	label: 'connectedApps.runNotesLabel',
+	hint: 'connectedApps.runNotesHint',
+} as const satisfies Record<string, MessageKey>;
 
 /// Connected apps are for adults (decisions § 3114). The database answers for
 /// the signed-in runner from their birth date and their 16+ confirmation, and
@@ -521,6 +533,7 @@ type ConnectSteps = {
 	approve: () => Promise<string>;
 	recordPage: () => Promise<unknown>;
 	saveLevel: (level: ConnectorLevel) => Promise<boolean>;
+	saveRunNotes: (allowed: boolean) => Promise<boolean>;
 	revoke: () => Promise<void>;
 };
 
@@ -533,24 +546,89 @@ type ConnectSteps = {
 /// on a later request without asking again. So 'read' is in the database before
 /// Auth is asked, wherever this page stops after that (decisions § 3236). The
 /// other two need no such step: an unsaved one is 'add' or less.
+///
+/// `runNotes` is what to save for run titles and notes, null to leave what the
+/// database holds. An unsaved one is off, so it needs no step before Auth
+/// either; a save that fails takes the approval back, so the runner is never
+/// told an app is connected as they chose when it is not.
 export async function connectAtLevel(
 	steps: ConnectSteps,
 	level: ConnectorLevel | null,
-): Promise<{ url: string } | { failure: 'levelNotSaved' | 'levelNotUndone' }> {
+	runNotes: boolean | null = null,
+): Promise<{ url: string } | { failure: ConnectFailure }> {
 	if (level === 'read' && !(await steps.holdReadOnly())) return { failure: 'levelNotSaved' };
 	const url = await steps.approve();
 	// The page first: the database refuses 'edit' to an app with none.
 	await steps.recordPage();
-	if (level === null || (await steps.saveLevel(level))) return { url };
+	const levelSaved = level === null || (await steps.saveLevel(level));
+	if (levelSaved && (runNotes === null || (await steps.saveRunNotes(runNotes)))) return { url };
 	for (let attempt = 0; attempt < 2; attempt++) {
 		try {
 			await steps.revoke();
-			return { failure: 'levelNotSaved' };
+			return { failure: levelSaved ? 'notesNotSaved' : 'levelNotSaved' };
 		} catch (e) {
 			console.error('oauth consent: approval not taken back', e);
 		}
 	}
-	return { failure: 'levelNotUndone' };
+	return { failure: levelSaved ? 'notesNotUndone' : 'levelNotUndone' };
+}
+
+type RunNotesRow = { client_id: string; run_notes_allowed: boolean };
+
+/// The connections that may read run titles and notes, or null while the
+/// choice is not switched on for this runner (or the backend does not have it
+/// yet), when the pages show none. Only a true from the database counts as on.
+export async function readConnectorRunNotes(
+	read: () => PromiseLike<{ data: RunNotesRow[] | null; error: unknown }>,
+): Promise<string[] | null> {
+	const { data, error } = await read();
+	if (error) {
+		const code = (error as { code?: unknown }).code;
+		if (code === '0A000' || code === 'PGRST202') return null;
+		throw dbError(error);
+	}
+	return (data ?? []).filter((r) => r.run_notes_allowed === true).map((r) => r.client_id);
+}
+
+/// What the consent page saves on approval. The box is never ticked for the
+/// runner, so connecting again does not turn the choice on; an app that had it
+/// on and is approved with the box empty has it turned off, because off is
+/// what the page showed. Nothing is written for an app that stays off.
+export function runNotesToSave(allowed: readonly string[] | null, clientId: string, ticked: boolean): boolean | null {
+	if (allowed === null) return null;
+	if (ticked) return true;
+	return allowed.includes(clientId) ? false : null;
+}
+
+type SetConnectorRunNotes = (args: { p_client_id: string; p_allowed: boolean }) => PromiseLike<{ error: unknown }>;
+
+/// True only when the database took the choice for every connection. Tries
+/// each one, so a failure while turning it off does not leave the rest on.
+export async function setConnectorRunNotes(
+	set: SetConnectorRunNotes,
+	clientIds: readonly string[],
+	allowed: boolean,
+): Promise<boolean> {
+	let saved = true;
+	for (const id of clientIds) {
+		try {
+			const { error } = await set({ p_client_id: id, p_allowed: allowed });
+			if (!error) continue;
+			console.error('connected apps: run notes choice not saved', error);
+		} catch (e) {
+			console.error('connected apps: run notes choice not saved', e);
+		}
+		saved = false;
+	}
+	return saved;
+}
+
+/// One app row's choice, over every connection behind it. On when any of them
+/// may read, so the box never shows less than the app can reach and one click
+/// stops them all; `mixed` says the rest may not.
+export function appRunNotes(allowed: readonly string[], clientIds: readonly string[]): { on: boolean; mixed: boolean } {
+	const count = clientIds.filter((id) => allowed.includes(id)).length;
+	return { on: count > 0, mixed: count > 0 && count < clientIds.length };
 }
 
 /// One app row's level, over every connection behind it. `level` is null when

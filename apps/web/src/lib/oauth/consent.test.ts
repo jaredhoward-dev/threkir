@@ -9,8 +9,10 @@ import {
 	CONSENT_PAGE_VERSION,
 	CONNECTOR_LEVELS,
 	LEVEL_COPY,
+	RUN_NOTES_COPY,
 	TRAINING_READ,
 	appLevel,
+	appRunNotes,
 	connectAtLevel,
 	answerConsentRequest,
 	checkBeforeLeaving,
@@ -27,12 +29,15 @@ import {
 	loadConsentRequest,
 	preselectedLevel,
 	readConnectorLevels,
+	readConnectorRunNotes,
 	recordConsentPage,
 	requestAppLevel,
 	redirectHost,
 	retryable,
 	revokeConnectedApp,
+	runNotesToSave,
 	setConnectorLevels,
+	setConnectorRunNotes,
 	type OAuthServerClient,
 } from './consent';
 
@@ -734,6 +739,7 @@ test('an app is let in at the level chosen for it, or its approval is taken back
 				approve: async () => { calls.push('approve'); return 'https://x.example/cb?code=1'; },
 				recordPage: async () => { calls.push('page'); },
 				saveLevel: async (l) => { calls.push(l); return saves; },
+				saveRunNotes: async () => assert.fail('a choice nobody made was saved'),
 				revoke: async () => { calls.push('revoke'); if (revokeFailures-- > 0) throw new Error('down'); },
 			},
 			level,
@@ -765,6 +771,7 @@ test('nothing is approved until the database holds a read-only choice', async (t
 				approve: async () => assert.fail('approved'),
 				recordPage: async () => {},
 				saveLevel: async () => true,
+				saveRunNotes: async () => true,
 				revoke: async () => {},
 			},
 			'read',
@@ -773,6 +780,109 @@ test('nothing is approved until the database holds a read-only choice', async (t
 	}
 	assert.deepEqual(sent, [{ p_authorization_id: 'a1' }, { p_authorization_id: 'a1' }]);
 	assert.equal(await holdReadOnly(async () => ({ error: null }), 'a1'), true);
+});
+
+test('the run notes choice is saved after the level, and a failed save takes the approval back', async (t) => {
+	t.mock.method(console, 'error', () => {});
+	const run = async (notes: boolean | null, o: { level?: boolean; notes?: boolean; revokeFailures?: number } = {}) => {
+		const calls: string[] = [];
+		let revokeFailures = o.revokeFailures ?? 0;
+		const result = await connectAtLevel(
+			{
+				holdReadOnly: async () => true,
+				approve: async () => { calls.push('approve'); return 'https://x.example/cb?code=1'; },
+				recordPage: async () => { calls.push('page'); },
+				saveLevel: async (l) => { calls.push(l); return o.level ?? true; },
+				saveRunNotes: async (allowed) => { calls.push(`notes ${allowed}`); return o.notes ?? true; },
+				revoke: async () => { calls.push('revoke'); if (revokeFailures-- > 0) throw new Error('down'); },
+			},
+			'add',
+			notes,
+		);
+		return { result, calls };
+	};
+	const url = { url: 'https://x.example/cb?code=1' };
+	assert.deepEqual(await run(true), { result: url, calls: ['approve', 'page', 'add', 'notes true'] });
+	assert.deepEqual(await run(false), { result: url, calls: ['approve', 'page', 'add', 'notes false'] });
+	assert.deepEqual(await run(null), { result: url, calls: ['approve', 'page', 'add'] }, 'nothing is written for a choice left alone');
+	assert.deepEqual(await run(true, { notes: false }), {
+		result: { failure: 'notesNotSaved' },
+		calls: ['approve', 'page', 'add', 'notes true', 'revoke'],
+	});
+	assert.deepEqual((await run(true, { notes: false, revokeFailures: 1 })).result, { failure: 'notesNotSaved' });
+	assert.deepEqual((await run(true, { notes: false, revokeFailures: 2 })).result, { failure: 'notesNotUndone' });
+	assert.deepEqual(await run(true, { level: false }), {
+		result: { failure: 'levelNotSaved' },
+		calls: ['approve', 'page', 'add', 'revoke'],
+	}, 'the notes choice is not saved for an app that is not let in');
+	for (const failure of ['notesNotSaved', 'notesNotUndone'] as const) {
+		assert.match(en[CONSENT_FAILURE_COPY[failure]], /run titles and notes/);
+		assert.equal(retryable(failure), false);
+	}
+});
+
+test('the run notes box is never ticked for the runner, and connecting again does not turn it on', () => {
+	assert.equal(runNotesToSave(null, 'a', true), null, 'no choice to save while it is not switched on');
+	assert.equal(runNotesToSave([], 'a', false), null, 'an app that stays off is not written');
+	assert.equal(runNotesToSave([], 'a', true), true);
+	assert.equal(runNotesToSave(['a'], 'a', true), true);
+	assert.equal(runNotesToSave(['a'], 'a', false), false, 'approved with the box empty, so off is what holds');
+	assert.equal(runNotesToSave(['b'], 'a', false), null, "another app's choice is not this one's");
+	const page = readFileSync(new URL('../../routes/oauth/consent/+page.svelte', import.meta.url), 'utf-8');
+	assert.match(page, /let notesTicked = \$state\(false\);/);
+	assert.deepEqual(
+		page.match(/notesTicked = [^;)]+/g),
+		['notesTicked = $state(false', 'notesTicked = false', 'notesTicked = allowed'],
+		'only the runner ticks it',
+	);
+	assert.match(page, /runNotesToSave\(notesAllowed, clientId, notesTicked\)/);
+});
+
+test('which apps may read run notes is read fail-closed, and no choice shows while it is off', async () => {
+	const rows = [
+		{ client_id: 'a', run_notes_allowed: true },
+		{ client_id: 'b', run_notes_allowed: false },
+		{ client_id: 'c', run_notes_allowed: 'true' as unknown as boolean },
+	];
+	assert.deepEqual(await readConnectorRunNotes(async () => ({ data: rows, error: null })), ['a']);
+	assert.deepEqual(await readConnectorRunNotes(async () => ({ data: null, error: null })), []);
+	for (const code of ['0A000', 'PGRST202']) {
+		assert.equal(await readConnectorRunNotes(async () => ({ data: null, error: { code } })), null, code);
+	}
+	await assert.rejects(readConnectorRunNotes(async () => ({ data: null, error: { code: '42501', message: 'denied' } })));
+});
+
+test('the run notes choice is saved to every connection, and one failure is reported', async (t) => {
+	t.mock.method(console, 'error', () => {});
+	const sent: unknown[] = [];
+	const ok = async (args: unknown) => { sent.push(args); return { error: null }; };
+	assert.equal(await setConnectorRunNotes(ok, ['a', 'b'], true), true);
+	assert.deepEqual(sent, [{ p_client_id: 'a', p_allowed: true }, { p_client_id: 'b', p_allowed: true }]);
+	const ids: string[] = [];
+	const partly = async (args: { p_client_id: string }) => {
+		ids.push(args.p_client_id);
+		if (args.p_client_id === 'a') return { error: { code: '500' } };
+		if (args.p_client_id === 'b') throw new Error('timed out');
+		return { error: null };
+	};
+	assert.equal(await setConnectorRunNotes(partly, ['a', 'b', 'c'], false), false);
+	assert.deepEqual(ids, ['a', 'b', 'c'], 'the rest are still turned off');
+});
+
+test("an app row's run notes box is on when any of its connections may read them", () => {
+	assert.deepEqual(appRunNotes([], ['a', 'b']), { on: false, mixed: false });
+	assert.deepEqual(appRunNotes(['a', 'b'], ['a', 'b']), { on: true, mixed: false });
+	assert.deepEqual(appRunNotes(['a'], ['a', 'b']), { on: true, mixed: true });
+	assert.deepEqual(appRunNotes(['z'], ['a', 'b']), { on: false, mixed: false });
+});
+
+test('the run notes choice names health details and says it is off until turned on', () => {
+	assert.match(en[RUN_NOTES_COPY.label], /run titles and notes/);
+	assert.match(en[RUN_NOTES_COPY.hint], /^Off unless you turn it on here/);
+	assert.match(en[RUN_NOTES_COPY.hint], /notes can hold health details/);
+	const card = readFileSync(new URL('../components/ConnectedAppsCard.svelte', import.meta.url), 'utf-8');
+	assert.match(card, /notesErrorFor = app\.name;[\s\S]*?await loadRunNotes\(\);/, 'a failed save asks what holds now');
+	assert.match(card, /data-testid="connected-apps-run-notes-load-error"/);
 });
 
 test('the database knows the version the page records', () => {

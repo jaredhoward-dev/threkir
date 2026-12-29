@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { LEVEL_COPY, TRAINING_READ } from './oauth/consent.ts';
+import { LEVEL_COPY, RUN_NOTES_COPY, TRAINING_READ } from './oauth/consent.ts';
 import { guide } from './help/guides/connect-claude.ts';
 import { guide as dataGuide } from './help/guides/your-data-and-privacy.ts';
 import { translatableStrings } from './help/translate.ts';
@@ -21,11 +21,18 @@ import { SUPPORTED_LOCALES, type Locale } from './i18n/locale.ts';
  * them are on. `planUpkeep` names races and goal times as well, which need
  * `mcp_race_write` to draft and `mcp_training_write` to save (decisions § 3229).
  *
- * `mcp_training_load_read`, `mcp_saved_routes` and `mcp_saved_meals` are built
- * and named nowhere here: `moreReads`, `moreHealthReads` and `nutrition` each
- * promise something else in the same sentence (shoes and settings; the
- * nutrition plan) that has no switch, so the condition stays until all of the
- * sentence has one (decisions § 3203, § 3218, § 3228).
+ * `mcp_training_load_read` and `mcp_saved_routes` are built and named nowhere
+ * here: `moreReads` and `moreHealthReads` each promise something else in the
+ * same sentence (shoes and settings) that has no switch, so the condition
+ * stays until all of the sentence has one (decisions § 3203, § 3218).
+ *
+ * The nutrition writes are three abilities, each with its own switches
+ * (decisions § 3227, § 3228, § 3285). The Privacy Policy gives each its own
+ * item; the consent line and the help guide still say all three in one
+ * sentence, which is off until every one of them is on (decisions § 3551).
+ *
+ * `runNotes` is also each app's own choice, off until the runner turns it on
+ * (decisions § 3551); its switch is named here once `prod_config.json` has it.
  *
  * `mcp_own_data_write` is built and named nowhere here either: `editOwn` covers
  * runs, routines, meals and more, and the switch opens gym workouts alone
@@ -43,7 +50,9 @@ const ABILITIES = {
 	bodyWeight: null,
 	moreReads: null,
 	moreHealthReads: null,
-	nutrition: null,
+	water: 'mcp_water_write',
+	savedMealLog: ['mcp_saved_meals', 'mcp_food_log', 'mcp_food_write'],
+	nutritionPlan: ['mcp_food_log', 'mcp_food_write'],
 	planUpkeep: ['mcp_plan_upkeep', 'mcp_race_write', 'mcp_training_write'],
 	// One switch for the list and the add; retiring an item and tagging a run
 	// are edits, with a switch of their own (decisions § 3198).
@@ -59,6 +68,7 @@ const ABILITIES = {
 type Ability = keyof typeof ABILITIES;
 /** A line or block that names several abilities keeps its condition while any of them is off. */
 type Abilities = Ability | readonly Ability[];
+const NUTRITION = ['water', 'savedMealLog', 'nutritionPlan'] as const satisfies readonly Ability[];
 
 const APP_CONDITION: Record<Locale, RegExp> = {
 	en: /once Threkir switches it on/,
@@ -80,7 +90,7 @@ const CONSENT_LINES: Record<string, Abilities> = {
 	'oauthConsent.changeGymWorkouts': 'gymWorkouts',
 	'oauthConsent.changeFoodLog': 'food',
 	'oauthConsent.changeBodyWeight': 'bodyWeight',
-	'oauthConsent.changeNutrition': 'nutrition',
+	'oauthConsent.changeNutrition': NUTRITION,
 	'oauthConsent.changePlanUpkeep': 'planUpkeep',
 	'oauthConsent.changeGear': 'gear',
 	'oauthConsent.changeTraining': 'training',
@@ -95,7 +105,7 @@ const HELP_LINES: Record<string, Abilities> = {
 	's2.b1.i5': 'gymWorkouts',
 	's2.b1.i6': 'bodyWeight',
 	's2.b1.i7': 'planUpkeep',
-	's2.b1.i8': 'nutrition',
+	's2.b1.i8': NUTRITION,
 	's3.b0': 'editOwn',
 	's3.b1.i0': 'levels',
 };
@@ -108,7 +118,9 @@ const PRIVACY_BLOCKS: Record<string, Abilities> = {
 	'ai-connector-more-reads': ['moreReads', 'gearList'],
 	'ai-connector-more-health-reads': 'moreHealthReads',
 	'ai-connector-writes-weight': 'bodyWeight',
-	'ai-connector-writes-nutrition': 'nutrition',
+	'ai-connector-writes-water': 'water',
+	'ai-connector-writes-saved-meals': 'savedMealLog',
+	'ai-connector-writes-nutrition-plan': 'nutritionPlan',
 	'ai-connector-writes-plan-upkeep': 'planUpkeep',
 	'ai-connector-writes-gear': 'gear',
 	'ai-connector-levels': 'levels',
@@ -182,7 +194,7 @@ test('the Privacy Policy and health-data notice put each unreleased ability behi
 		assert.match(all, /Only once we switch each on, it can also read the titles and notes of your runs[^.]*badges, streaks and challenges[^.]*only with your health-data consent, your readiness and training load scores/);
 	}
 	if (isOff('levels')) assert.match(all, /Once we switch that choice on, anything new we switch on after it/);
-	if (isOff('planUpkeep') || isOff('gear') || isOff('nutrition')) {
+	if (isOff('planUpkeep') || isOff('gear') || isOff(NUTRITION)) {
 		assert.match(all, /Only once we switch each on, it can also mark a planned workout done[^.]*add shoes and bikes[^.]*only with your health-data consent, add water[^.]*create a nutrition plan/);
 	}
 	if (isOff('gymWorkouts') || isOff('bodyWeight')) {
@@ -221,6 +233,22 @@ test('the choice of editing and deleting says it does nothing yet, in every lang
 		for (const key of [LEVEL_COPY.edit.hint, 'connectedApps.levelEditConfirmBody']) {
 			if (isOff('editOwn')) assert.match(catalogue[key] ?? '', APP_CONDITION[locale], `${locale} ${key}`);
 		}
+	}
+});
+
+test('the run notes choice says it waits for its switch and that notes can hold health details', async () => {
+	const { en } = await import('./i18n/locales/en.ts');
+	assert.match(en[RUN_NOTES_COPY.hint], /^Off unless you turn it on here/);
+	assert.match(en[RUN_NOTES_COPY.hint], /notes can hold health details/);
+	const policy = privacy.find((b) => b.testid === 'ai-connector-run-notes')?.text ?? '';
+	assert.match(policy, /a separate choice for each app, off until you turn it on/);
+	assert.match(policy, /notes can hold health details/);
+	const told = notice.find((b) => b.testid === 'ai-connector-more')?.text ?? '';
+	assert.match(told, /only for an assistant you turn that on for, a separate choice that is off until you do, because notes can hold health details/);
+	assert.match(new Map(translatableStrings(guide)).get('s1.b0.i5') ?? '', /separate choice for each app, off until you turn it on[^.]*notes can hold health details/);
+	for (const locale of SUPPORTED_LOCALES) {
+		const catalogue = Object.values(await import(`./i18n/locales/${locale}.ts`))[0] as Record<string, string>;
+		if (isOff('runNotes')) assert.match(catalogue[RUN_NOTES_COPY.hint] ?? '', APP_CONDITION[locale], locale);
 	}
 });
 

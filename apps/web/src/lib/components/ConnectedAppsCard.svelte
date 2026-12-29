@@ -4,23 +4,29 @@
 	// § 3032), one row per app (issue #1672 N4). Removing one is not reversible
 	// from here (the client has to run its sign-in again), so it confirms
 	// rather than offering undo. While levels are switched on, each row also
-	// carries how much the app may change (issue #1684 P3.2, decisions § 3216).
+	// carries how much the app may change (issue #1684 P3.2, decisions § 3216),
+	// and, while that choice is switched on, whether it may read run titles and
+	// notes (issue #1684 P4.1b, decisions § 3551).
 	import { onMount } from 'svelte';
 	import { supabase } from '#lib/core/supabase.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { activeFormatLocale } from '#lib/format/time.ts';
 	import ConnectedAppAccess from '#lib/components/ConnectedAppAccess.svelte';
 	import ConnectorLevelPicker from '#lib/components/ConnectorLevelPicker.svelte';
+	import ConnectorRunNotesChoice from '#lib/components/ConnectorRunNotesChoice.svelte';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import {
 		LEVEL_COPY,
 		appLevel,
+		appRunNotes,
 		groupConnectedApps,
 		listConnectedApps,
 		readConnectorLevels,
+		readConnectorRunNotes,
 		revokeConnectedAppGroup,
 		setConnectorLevels,
+		setConnectorRunNotes,
 		type ConnectedApp,
 		type ConnectorGrantLevel,
 		type ConnectorLevel,
@@ -38,6 +44,10 @@
 	let savingLevel = $state<string | null>(null);
 	let levelErrorFor = $state<string | null>(null);
 	let allowingEdit = $state<ConnectedApp | null>(null);
+	let notesAllowed = $state<string[] | null>(null);
+	let notesFailed = $state(false);
+	let savingNotes = $state<string | null>(null);
+	let notesErrorFor = $state<string | null>(null);
 
 	async function load() {
 		loading = true;
@@ -91,9 +101,39 @@
 		savingLevel = null;
 	}
 
+	// Its own failure too: the level and Remove do not wait on it.
+	async function loadRunNotes() {
+		notesFailed = false;
+		try {
+			notesAllowed = await readConnectorRunNotes(() => supabase.rpc('list_connector_run_notes', undefined, { get: true }));
+		} catch (e) {
+			console.error('connected apps: run notes choice not read', e);
+			notesAllowed = null;
+			notesFailed = true;
+		}
+	}
+
+	async function saveRunNotes(app: ConnectedApp, allowed: boolean) {
+		if (savingNotes || !notesAllowed) return;
+		savingNotes = app.name;
+		notesErrorFor = null;
+		const others = notesAllowed.filter((id) => !app.clientIds.includes(id));
+		notesAllowed = allowed ? [...others, ...app.clientIds] : others;
+		const saved = await setConnectorRunNotes((args) => supabase.rpc('set_connector_run_notes', args), app.clientIds, allowed);
+		if (saved) {
+			showToast(m(allowed ? 'connectedApps.runNotesOn' : 'connectedApps.runNotesOff', { name: app.name }), 'success');
+		} else {
+			notesErrorFor = app.name;
+			// Some of its connections may have been changed, so ask what holds now.
+			await loadRunNotes();
+		}
+		savingNotes = null;
+	}
+
 	onMount(() => {
 		void load();
 		void loadLevels();
+		void loadRunNotes();
 	});
 
 	function grantedOn(iso: string): string {
@@ -146,6 +186,7 @@
 		<ul class="apps" data-testid="connected-apps-list">
 			{#each apps as app (app.name)}
 				{@const access = levels ? appLevel(levels, app.clientIds) : null}
+				{@const notes = notesAllowed ? appRunNotes(notesAllowed, app.clientIds) : null}
 				<li class="app" data-testid="connected-app-row">
 					<div class="info">
 						<span class="name">{app.name}</span>
@@ -186,6 +227,21 @@
 					{#if levelErrorFor === app.name}
 						<p class="error" role="alert" data-testid="connected-app-level-error">{m('connectedApps.levelSaveFailed')}</p>
 					{/if}
+					{#if notes}
+						<div class="level" data-testid="connected-app-run-notes">
+							{#if notes.mixed}
+								<p class="note" data-testid="connected-app-run-notes-mixed">{m('connectedApps.runNotesMixed', { name: app.name })}</p>
+							{/if}
+							<ConnectorRunNotesChoice
+								checked={notes.on}
+								disabled={savingNotes !== null || revoking !== null}
+								onchoose={(allowed) => saveRunNotes(app, allowed)}
+							/>
+						</div>
+					{/if}
+					{#if notesErrorFor === app.name}
+						<p class="error" role="alert" data-testid="connected-app-run-notes-error">{m('connectedApps.levelSaveFailed')}</p>
+					{/if}
 				</li>
 			{/each}
 		</ul>
@@ -196,6 +252,15 @@
 				class="btn btn-outline btn-sm"
 				onclick={handsFocus(loadLevels, ['[data-testid="connected-apps-levels-retry"]', '[data-testid="connected-apps-list"]', '#connected-apps h2'])}
 				data-testid="connected-apps-levels-retry"
+			>{m('connectedApps.retry')}</button>
+		{/if}
+		{#if notesFailed}
+			<p class="error" role="alert" data-testid="connected-apps-run-notes-load-error">{m('connectedApps.runNotesLoadFailed')}</p>
+			<button
+				type="button"
+				class="btn btn-outline btn-sm"
+				onclick={handsFocus(loadRunNotes, ['[data-testid="connected-apps-run-notes-retry"]', '[data-testid="connected-apps-list"]', '#connected-apps h2'])}
+				data-testid="connected-apps-run-notes-retry"
 			>{m('connectedApps.retry')}</button>
 		{/if}
 		<details class="access" data-testid="connected-apps-access">
