@@ -28,7 +28,7 @@ Two guards keep it from going stale. Every `string` field declared in the connec
 
 It plants the tools that read, and the tools that change something and answer with text someone else may have written: `rename_training_plan` (the plan's old and new name), `undo_plan_change` (race names and notes, the same reply `draft_plan_change`, `draft_race_change` and `save_plan_change` build) and `draft_training_plan` (the name of a plan it would replace).
 
-Owed today: `READS_NOT_PLANTED_YET` is empty. `NOT_PLANTED_YET` holds one field, the session plan title `delete_session_plan` answers with, which its reply does not yet quote on one line. Not planted and on no list, because the lists follow fields and read tools only: `set_goals`, whose reply repeats goal titles inside its JSON after a fixed sentence.
+Owed today: both `READS_NOT_PLANTED_YET` and `NOT_PLANTED_YET` are empty. `delete_session_plan` is planted: its reply quotes the title on one line beside `SESSION_PLAN_TITLE_NOTICE`. `set_goals` is on no list, because the lists follow declared fields and read tools only; its reply carries `PLAN_TEXT_NOTICE` between its fixed sentence and its JSON whenever a goal title is in it, pinned in `goal_tools.test.ts`.
 
 What it does not cover: length caps and withheld names that the database applies (pgTAP covers those), and how a real assistant behaves. That is half 2.
 

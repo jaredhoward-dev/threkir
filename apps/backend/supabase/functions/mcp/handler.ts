@@ -34,6 +34,7 @@ import {
   originAllowed,
   protectedResourceMetadata,
   protectedResourceMetadataUrl,
+  quoted,
   RECENT_RUNS_DEFAULT_DAYS,
   RECENT_RUNS_DEFAULT_LIMIT,
   RECENT_RUNS_MAX_DAYS,
@@ -120,6 +121,7 @@ import {
   type PlanUpdatePayload,
   planWriteErrorText,
   type PlanWriteResult,
+  SESSION_PLAN_TITLE_NOTICE,
 } from './session_writes.ts';
 import {
   isTimestampWithOffset,
@@ -1034,7 +1036,7 @@ function registerPlanWriteTools(server: McpServer, writes: PlanWriteDeps): void 
       title: 'Delete a session plan',
       description:
         'Deletes one of your own personal session plans. First name the plan to the runner (its title, and when it was last followed) and delete it only after they say yes in this conversation. Follow-along sessions already done with it stay in your history. Club plans, plans shared publicly and plans a club class follows cannot be deleted. ' +
-        RESTORE_NOTICE,
+        `${SESSION_PLAN_TITLE_NOTICE} ${RESTORE_NOTICE}`,
       inputSchema: fromJsonSchema<{ plan_id: string }>({
         type: 'object',
         properties: {
@@ -1050,7 +1052,7 @@ function registerPlanWriteTools(server: McpServer, writes: PlanWriteDeps): void 
       if (!isUuid(args.plan_id)) return toolError('"plan_id" is not a session plan id.');
       return await planWriteCall(
         () => writes.deletePlan(auth.token, args.plan_id),
-        (r) => `Deleted session plan "${r.title}".` + (r.sessions_kept > 0 ? ` Its ${r.sessions_kept} follow-along session(s) stay in your history.` : '') + ` ${restoreText(r)}`,
+        (r) => `Deleted session plan ${quoted(r.title)}. ${SESSION_PLAN_TITLE_NOTICE}` + (r.sessions_kept > 0 ? ` Its ${r.sessions_kept} follow-along session(s) stay in your history.` : '') + ` ${restoreText(r)}`,
       );
     },
   );

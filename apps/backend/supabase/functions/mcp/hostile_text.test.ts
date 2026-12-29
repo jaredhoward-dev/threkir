@@ -21,6 +21,7 @@ import { TEST_RESOURCE, testDeps } from './test_deps.ts';
 import { checkQueries, runnerRefusal, stackRefusal } from './test_hostile_seed.ts';
 import { HOSTILE_MARK, HOSTILE_TEXTS, hostileWebPage } from './test_hostile_text.ts';
 import { TOOL_EFFECTS } from './test_tool_effects.ts';
+import { SESSION_PLAN_TITLE_NOTICE } from './session_writes.ts';
 import { TOOL_FLAGS, type ToolFlags } from './tool_flags.ts';
 import { PLAN_MAX_ITEMS } from './sessions.ts';
 import { PLAN_NOTE_MAX_CHARS, PLAN_TEXT_NOTICE } from './training.ts';
@@ -468,6 +469,20 @@ const PLANTS: Plant[] = [
     deps: (text) => ({ getWorkoutSession: () => Promise.resolve(sessionWorkout(text)) }),
   },
   {
+    tool: 'delete_session_plan',
+    args: { plan_id: ID },
+    notice: SESSION_PLAN_TITLE_NOTICE,
+    fields: ['title'],
+    covers: ['session_writes.ts:title'],
+    deps: (text) => ({
+      planWrites: {
+        createPlan: refuse,
+        updatePlan: refuse,
+        deletePlan: () => Promise.resolve({ plan_id: ID, title: text, sessions_kept: 0, restorable_until: null }),
+      },
+    }),
+  },
+  {
     tool: 'rename_training_plan',
     args: { plan_id: ID, current_name: 'Spring 10K', new_name: 'Autumn 10K' },
     notice: PLAN_TEXT_NOTICE,
@@ -811,8 +826,6 @@ const INPUT_ONLY: Readonly<Record<string, string>> = {
 /// and delete the line. An entry whose field is gone, or that a plant now
 /// covers, fails.
 const NOT_PLANTED_YET: readonly string[] = [
-  // delete_session_plan answers with the title: handler.ts words that reply, and it is not quoted on one line yet.
-  'session_writes.ts:title',
 ];
 
 async function declaredStringFields(): Promise<Array<{ file: string; field: string }>> {
