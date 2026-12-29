@@ -1190,7 +1190,12 @@ composer is a modal sheet, matching `gear_form_sheet` / `goal_editor_sheet`.
 > `recipe`, decisions § 3555); the phone sends its delete there too, offline
 > ones when they are sent, offers both outcomes in the add-food form when it
 > knows the trash will keep the meal (`SavedFoodOption.canRestore`), and
-> restores from its Recently deleted screen. A search says how many foods it found, and the 7-day chart is read
+> restores from its Recently deleted screen. Both ways into the form ask the
+> switch first (the Nutrition tab when it opens, Today's form while the saved
+> foods load), and no answer offers no restore. Once the delete has been sent
+> the phone says, as web's toast does, that the meal can be restored for 28
+> days (`saySavedFoodsDeleted`). The form's saved list follows its stores
+> (`LiveSavedFoods`), so a meal restored while a form is open shows at once. A search says how many foods it found, and the 7-day chart is read
 > as one line per day.
 >
 > **Saved meals and recipes stay on the page on web.** Mobile moved them into
