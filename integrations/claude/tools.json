@@ -13,6 +13,7 @@
 		"mcp_plan_upkeep": "off",
 		"mcp_plan_write": "off",
 		"mcp_race_write": "off",
+		"mcp_run_notes": "off",
 		"mcp_saved_meals": "off",
 		"mcp_saved_routes": "off",
 		"mcp_settings": "off",
@@ -482,6 +483,21 @@
 			},
 			"switches": [],
 			"state": "everyone"
+		},
+		{
+			"name": "list_run_notes",
+			"title": "Run titles and notes",
+			"summary": "The titles and notes the runner wrote on their own runs, newest first, only runs that have one.",
+			"annotations": {
+				"readOnlyHint": true,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
+			"switches": [
+				"mcp_run_notes"
+			],
+			"state": "off"
 		},
 		{
 			"name": "list_saved_meals",
