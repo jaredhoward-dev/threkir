@@ -3776,7 +3776,7 @@ Pinned by `change_requests_test.sql` and `change_requests_water_and_meals_test.s
 | Gym workout, delete | C § 3 | S § 5 | C § 3 | S § 5 | S § 5 | C § 4, S § 5 | `own_data_tools.test.ts` |
 | Finished session, edit and delete | S § 2, § 3 | S § 5 | S § 5 | S § 5 | S § 5 | S § 5 (delete) | `session_log_tools.test.ts` |
 | Gym routine, edit | GR § 1 | GR § 5 | GR § 2, § 5 | GR § 5 | GR § 5 | GR § 3 | `routine_edit_tools.test.ts` |
-| Gym routine, delete | GR § 4 | GR § 5 | none | GR § 5 | GR § 5 | GR § 5 | `routine_edit_tools.test.ts` |
+| Gym routine, delete | GR § 4 | GR § 5 | GR § 4 | GR § 5 | GR § 5 | GR § 5 | `routine_edit_tools.test.ts` |
 | Run, edit | RE § 1 | RE § 4 | RE § 2 | RE § 4 | RE § 4 | RE § 3 | `run_edit_tools.test.ts` |
 | Run, correct | RC § 4 | RC § 7 | RC § 7 | RC § 7 | RC § 7 | RC § 6 | `run_edit_tools.test.ts` |
 | Run, delete | RD § 1 | RD § 4 | RD § 2 | RD § 4 | RD § 4 | RD § 3 | `run_delete_tools.test.ts` |
