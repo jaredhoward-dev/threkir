@@ -707,6 +707,7 @@ export const SERVER_ONLY_BUCKETS = new Map([
 	['mcp_own_edit_request_day', 'mcp_request_gym_workout_edit(), mcp_request_water_total(), mcp_request_saved_meal_edit(), mcp_request_run_edit() and mcp_request_food_entry_edit() refuse a connected app with their own MCPL1 message; the app\'s own edits never spend it (decisions § 3221, § 3235, § 3248)'],
 	['mcp_own_delete_request_day', 'mcp_request_gym_workout_delete(), mcp_request_food_entry_delete() and mcp_request_saved_meal_delete() refuse a connected app with their own MCPL1 message; the app\'s own deletes never spend it (decisions § 3221, § 3562)'],
 	['mcp_run_delete_request_day', 'mcp_request_run_delete() refuses a connected app with its own MCPL1 message; the app\'s own deletes never spend it (decisions § 3281)'],
+	['mcp_plan_end_request_day', 'mcp_request_plan_end() refuses a connected app with its own MCPL1 message; the app\'s own Finish plan and Abandon never spend it (decisions § 3579)'],
 	['mcp_saved_route_write_day', 'mcp_rename_saved_route() and mcp_link_run_to_route() refuse a connected app with their own MCPL1 message; the app\'s own route edits never spend it (decisions § 3218)'],
 	['mcp_water_add_day', 'mcp_add_water() refuses a connected app with its own MCPL1 message; the app\'s own taps go through adjust_water_intake and never spend it (decisions § 3227)'],
 	['mcp_nutrition_plan_day', 'mcp_set_nutrition_plan() refuses a connected app with its own MCPL1 message; the app\'s own plan saves never spend it (decisions § 3285)'],

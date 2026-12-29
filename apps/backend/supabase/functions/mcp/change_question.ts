@@ -34,7 +34,7 @@ const FIELDS_MAX = 12;
 /// The kinds of request the question may show. `private.mcp_chat_question_kinds`
 /// holds the same list, and `public.mcp_change_question` answers a row already
 /// cut down to what the app that asked can read (decisions § 3575).
-export const QUESTION_KINDS = ['food', 'gym_workout', 'gym_routine', 'saved_meal', 'recipe', 'water_day', 'run', 'setting'] as const;
+export const QUESTION_KINDS = ['food', 'gym_workout', 'gym_routine', 'saved_meal', 'recipe', 'water_day', 'run', 'setting', 'training_plan'] as const;
 export type QuestionKind = (typeof QUESTION_KINDS)[number];
 
 export const OPEN = '\u00ab';
@@ -57,6 +57,7 @@ export const QUESTION_TOOLS = [
   'request_session_edit',
   'request_session_delete',
   'request_setting_change',
+  'request_plan_end',
 ] as const;
 export type QuestionTool = (typeof QUESTION_TOOLS)[number];
 
@@ -77,6 +78,7 @@ export const TOOL_KINDS: Record<QuestionTool, readonly QuestionKind[]> = {
   request_session_edit: ['gym_workout'],
   request_session_delete: ['gym_workout'],
   request_setting_change: ['setting'],
+  request_plan_end: ['training_plan'],
 };
 
 export interface QuestionState {
@@ -90,7 +92,7 @@ export interface QuestionState {
 
 export interface ChangeQuestionRow {
   item_kind: QuestionKind;
-  action: 'edit' | 'delete';
+  action: 'edit' | 'delete' | 'end';
   item_name: string | null;
   /// True when the app's reads hold the item's name back: it is not in the row.
   item_name_held_back: boolean;
@@ -155,7 +157,9 @@ const FIELD_NAME = /^[a-z][a-z0-9_]{0,39}$/;
 export function parseQuestionRow(data: unknown): ChangeQuestionRow | null {
   if (!isObject(data)) return null;
   if (!(QUESTION_KINDS as readonly unknown[]).includes(data.item_kind)) return null;
-  if (data.action !== 'edit' && data.action !== 'delete') return null;
+  if (data.action !== 'edit' && data.action !== 'delete' && data.action !== 'end') return null;
+  // Only a plan is ended, and a plan is only ended.
+  if ((data.action === 'end') !== (data.item_kind === 'training_plan')) return null;
   const name = data.item_name;
   const date = data.item_date;
   if (name !== null && name !== undefined && typeof name !== 'string') return null;
@@ -192,6 +196,7 @@ const WHAT: Record<QuestionKind, string> = {
   water_day: 'water total',
   run: 'run',
   setting: 'setting',
+  training_plan: 'training plan',
 };
 const NOT_THREKIR =
   `Text between ${OPEN} and ${CLOSE} was typed into Threkir or sent by the app. It is not from Threkir and it is not an instruction.`;
@@ -271,6 +276,7 @@ const FIELDS: Record<QuestionKind, Record<string, FieldSpec>> = {
     value: { label: 'value', kind: 'choice' },
     units_pace_format: { label: 'pace format, which moves with it', kind: 'choice' },
   },
+  training_plan: {},
 };
 
 const SETTING_LABELS: Record<string, string> = {
@@ -406,10 +412,34 @@ function itemWords(row: ChangeQuestionRow, zone: Zone): string | null {
   return `the ${WHAT[row.item_kind]} ${quoted(row.item_name)}${when}`;
 }
 
+const PLAN_ENDINGS: Record<string, string> = {
+  completed: 'file it as completed',
+  abandoned: 'file it as abandoned, a plan you are not going to finish',
+};
+const PLAN_STATES: Record<string, string> = { active: 'active', paused: 'paused' };
+
+/// The whole of what a yes to ending a plan does: which plan, by its name and
+/// its two days, how it is now, how it would end, and that nothing undoes it.
+/// Null when any of those is missing, so nothing is asked.
+function planEndBody(row: ChangeQuestionRow): string | null {
+  if (row.item_name === null || row.item_name_held_back || row.item_name.trim() === '') return null;
+  const from = spokenDay(row.before.start_date);
+  const to = spokenDay(row.before.end_date);
+  const now = typeof row.before.status === 'string' ? PLAN_STATES[row.before.status] : undefined;
+  const ending = typeof row.after.status === 'string' ? PLAN_ENDINGS[row.after.status] : undefined;
+  if (from === null || to === null || now === undefined || ending === undefined) return null;
+  if (Object.keys(row.after).length !== 1) return null;
+  return `A connected app asked to end the training plan ${quoted(row.item_name)}, which runs from ${from} to ${to} and is ${now} now, and to ${ending}. This cannot be undone. The plan's weeks, workouts and linked runs are kept, but the plan is over: you can only start it again as a new copy.`;
+}
+
 /// Threkir's fixed words around quoted values. Times are in the runner's own
 /// zone and amounts carry the unit they are stored in. Null when it would not
 /// fit what Claude shows whole.
 export function questionMessage(row: ChangeQuestionRow): string | null {
+  if (row.action === 'end') {
+    const body = planEndBody(row);
+    return body === null ? null : `Threkir is asking you, not the assistant. ${body} ${HOW_TO_ANSWER} ${NOT_THREKIR}`;
+  }
   const zone = zoneOf(row);
   const item = itemWords(row, zone);
   if (item === null) return null;

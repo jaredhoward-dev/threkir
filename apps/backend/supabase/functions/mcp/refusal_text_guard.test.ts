@@ -151,7 +151,7 @@ const WORDS: Record<string, Record<string, Kind>> = {
     'v_field.name': 'field',
   },
   'private.store_change_request': {
-    'case when p_request.action = \'edit\' then \'edits\' when v_run_delete then \'deleted runs\' else \'deletes\' end': 'words',
+    'case when p_request.action = \'edit\' then \'edits\' when p_request.action = \'end\' then \'ended plans\' when v_run_delete then \'deleted runs\' else \'deletes\' end': 'words',
   },
   'private.undo_plan_change': {
     'v_row.scheduled_date': 'date',
@@ -177,9 +177,6 @@ const WORDS: Record<string, Record<string, Kind>> = {
   'public.mcp_draft_training_plan': {
     'regexp_replace(v_message, \'^create_training_plan: \', \'\')': 'relay',
   },
-  'public.mcp_end_training_plan': {
-    'v_plan.end_date': 'date',
-  },
   'public.mcp_log_gym_workout': {
     'v_clash.id': 'id',
   },
@@ -201,6 +198,9 @@ const WORDS: Record<string, Record<string, Kind>> = {
   'public.mcp_request_gym_workout_edit': {
     'v_clash.id': 'id',
     'v_field': 'field',
+  },
+  'public.mcp_request_plan_end': {
+    'v_plan.end_date': 'date',
   },
   'public.mcp_request_run_edit': {
     'array_to_string(c_activity_types, \', \')': 'choice',

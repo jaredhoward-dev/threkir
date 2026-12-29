@@ -59,7 +59,7 @@ export type SavedMealEditPayload = {
 
 export type WaitingChange = {
   change_id: string;
-  kind: 'gym_workout' | 'water_day' | 'saved_meal' | 'recipe' | 'run' | 'setting' | 'gym_routine' | 'food';
+  kind: 'gym_workout' | 'water_day' | 'saved_meal' | 'recipe' | 'run' | 'setting' | 'gym_routine' | 'food' | 'training_plan';
   /// A workout's. When it started, as it is now; null once the request is closed.
   workout_id?: string;
   started_at?: string | null;
@@ -75,8 +75,12 @@ export type WaitingChange = {
   routine_id?: string;
   /// A food log entry's, with started_at.
   entry_id?: string;
-  action: 'edit' | 'delete';
-  /// The fields an edit would change, never what they hold; null for a delete.
+  /// A training plan's (plan_end_tools.ts), and how it would end; null once the
+  /// request is closed.
+  plan_id?: string;
+  end_as?: 'completed' | 'abandoned' | null;
+  action: 'edit' | 'delete' | 'end';
+  /// The fields an edit would change, never what they hold; null otherwise.
   fields: string[] | null;
   status: 'waiting' | 'expired' | 'applied' | 'refused' | 'stale' | 'undone';
   expires_at: string;
@@ -111,15 +115,18 @@ const KINDS: Record<WaitingChange['kind'], { what: string; stale: string }> = {
   setting: { what: 'the setting', stale: 'the runner had changed that setting themselves' },
   gym_routine: { what: 'the routine', stale: 'the routine had changed, or been shared,' },
   food: { what: 'the food log entry', stale: 'the entry had changed' },
+  training_plan: { what: 'the plan', stale: 'the plan had been paused, resumed, renamed, moved or ended' },
 };
 
 export function askedText(r: AskedChange): string {
-  const what = r.action === 'edit' ? `this change to ${KINDS[r.kind].what}` : 'this delete';
+  const what = r.action === 'edit' ? `this change to ${KINDS[r.kind].what}` : r.action === 'end' ? 'ending the plan' : 'this delete';
   switch (r.status) {
     case 'waiting':
       return `Nothing has changed yet. Threkir is asking the runner about ${what}: they approve or refuse it ${WHERE_TO_ANSWER}, until ${r.expires_at}. A yes in this chat does not do it. Tell them that.`;
     case 'applied':
-      return `The runner approved ${what}, and it is done.`;
+      return r.action === 'end'
+        ? 'The runner approved ending the plan, and it has ended. This cannot be undone; the runner can start it again as a new copy in Threkir.'
+        : `The runner approved ${what}, and it is done.`;
     case 'expired':
       return `Nothing was changed: the runner did not answer ${what} in time. Ask again with a new request_id only if they still want it.`;
     case 'refused':

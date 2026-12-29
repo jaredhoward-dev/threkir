@@ -61,7 +61,7 @@ export const TOOL_PAGES: Readonly<Record<string, number>> = {
   pause_training_plan: 3,
   resume_training_plan: 3,
   rename_training_plan: 3,
-  end_training_plan: 3,
+  request_plan_end: 3,
   get_training_load: 3,
   list_badges_and_streaks: 3,
   list_challenges: 3,

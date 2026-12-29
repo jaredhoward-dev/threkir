@@ -147,6 +147,7 @@ import { type ProgressDeps, registerProgressTools } from './progress_tools.ts';
 import { type GymLogDeps, registerGymLogTools } from './gym_log_tools.ts';
 import { registerSessionChangeTools, registerSessionLogTools, type SessionLogDeps } from './session_log_tools.ts';
 import { type OwnDataDeps, registerOwnDataTools } from './own_data_tools.ts';
+import { type PlanEndDeps, registerPlanEndTools } from './plan_end_tools.ts';
 import { type PlanUpkeepDeps, registerPlanUpkeepTools } from './plan_upkeep_tools.ts';
 import { registerSavedMealTools, type SavedMealDeps } from './saved_meal_tools.ts';
 import { registerSavedRouteTools, type SavedRouteDeps } from './saved_route_tools.ts';
@@ -278,8 +279,12 @@ export interface McpDeps extends RunDetailDeps {
   /// registered at all (decisions § 3283).
   sessionLog?: SessionLogDeps;
   /// Absent, or the `plan_upkeep` flag off, and mark_planned_workout and the
-  /// pause, resume, rename and end tools are not registered (decisions § 3219).
+  /// pause, resume and rename tools are not registered (decisions § 3219).
   planUpkeep?: PlanUpkeepDeps;
+  /// Absent, or either of the `plan_upkeep` and `own_data_write` flags off, and
+  /// request_plan_end is not registered; its function reads the same two flags
+  /// (decisions § 3579).
+  planEnd?: PlanEndDeps;
   /// Absent, or the `own_data_write` flag off, and request_gym_workout_edit,
   /// request_gym_workout_delete and list_waiting_changes are not registered
   /// (decisions § 3221). request_water_total also needs `water_write` and
@@ -710,6 +715,9 @@ function buildServer(deps: McpDeps, now: () => number, flags: ToolFlags): McpSer
   }
   if (flags.plan_upkeep && deps.planUpkeep) {
     registerPlanUpkeepTools(server, deps.planUpkeep, (auth) => connectorAuth(auth as AuthInfo | undefined).token);
+  }
+  if (flags.plan_upkeep && flags.own_data_write && deps.planEnd) {
+    registerPlanEndTools(server, deps.planEnd, (auth) => connectorAuth(auth as AuthInfo | undefined).token, question);
   }
   if (flags.own_data_write && deps.ownData) {
     registerSessionChangeTools(server, deps.ownData, (auth) => connectorAuth(auth as AuthInfo | undefined).token, question);

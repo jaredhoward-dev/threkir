@@ -205,21 +205,6 @@
 			"state": "off"
 		},
 		{
-			"name": "end_training_plan",
-			"title": "End a training plan",
-			"summary": "Ends the runner's plan for good, if the runner has let this app edit and delete.",
-			"annotations": {
-				"readOnlyHint": false,
-				"destructiveHint": true,
-				"idempotentHint": true,
-				"openWorldHint": false
-			},
-			"switches": [
-				"mcp_plan_upkeep"
-			],
-			"state": "off"
-		},
-		{
 			"name": "get_goals",
 			"title": "Goals",
 			"summary": "The runner's goals.",
@@ -843,6 +828,22 @@
 			},
 			"switches": [
 				"mcp_own_data_write"
+			],
+			"state": "off"
+		},
+		{
+			"name": "request_plan_end",
+			"title": "Ask the runner to approve ending a training plan",
+			"summary": "Asks the runner to approve ending their training plan for good.",
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": true,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
+			"switches": [
+				"mcp_own_data_write",
+				"mcp_plan_upkeep"
 			],
 			"state": "off"
 		},

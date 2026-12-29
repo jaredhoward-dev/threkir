@@ -42,7 +42,6 @@ Deployed, and offered to nobody until a switch is turned on in `prod_config.json
 | `draft_plan_change` | Draft a change to planned workouts | Works out a change to one or more workouts in the runner's training plan and checks it, without changing the plan. | Changes or deletes | `mcp_training_write` |
 | `draft_race_change` | Draft a race or goal time change | Works out one change to the races in the runner's training plan, or to the plan's goal time, and checks it, without changing the plan. | Changes or deletes | `mcp_race_write`, `mcp_training_write` |
 | `draft_training_plan` | Draft a whole training plan | Builds a whole training plan for a race and checks it, without starting it. | Changes or deletes | `mcp_training_write` |
-| `end_training_plan` | End a training plan | Ends the runner's plan for good, if the runner has let this app edit and delete. | Changes or deletes | `mcp_plan_upkeep` |
 | `get_nutrition_plan` | Get nutrition plan | The nutrition plan the runner follows today in Threkir. | Reads | `mcp_food_log` |
 | `get_nutrition_targets` | Nutrition targets and what is left | Your calorie, protein, carb and fat targets for one day and how much of each is left, worked out as Threkir's nutrition page does. | Reads | `mcp_food_log` |
 | `get_saved_meal` | One saved meal or recipe | One of the runner's saved meals or recipes with everything list_saved_meals says of it, and "food_list". | Reads | `mcp_saved_meals` |
@@ -73,6 +72,7 @@ Deployed, and offered to nobody until a switch is turned on in `prod_config.json
 | `request_gym_routine_edit` | Ask the runner to approve an edit to a gym routine | Asks the runner to approve a change to one of their own gym routines. | Changes or deletes | `mcp_own_data_write` |
 | `request_gym_workout_delete` | Ask the runner to approve deleting a gym workout | Asks the runner to approve deleting one gym workout, with its sets, from their log. | Changes or deletes | `mcp_own_data_write` |
 | `request_gym_workout_edit` | Ask the runner to approve an edit to a gym workout | Asks the runner to approve a correction to one gym workout in their log. | Changes or deletes | `mcp_own_data_write` |
+| `request_plan_end` | Ask the runner to approve ending a training plan | Asks the runner to approve ending their training plan for good. | Changes or deletes | `mcp_own_data_write`, `mcp_plan_upkeep` |
 | `request_run_delete` | Ask the runner to approve deleting a run | Asks the runner to approve deleting one of their runs, with its track, photos, kudos and comments. | Changes or deletes | `mcp_own_data_write` |
 | `request_run_edit` | Ask to change a run | Asks the runner to approve a change to one of their runs. | Changes or deletes | `mcp_own_data_write` |
 | `request_saved_meal_delete` | Ask the runner to approve deleting a saved meal or recipe | Asks the runner to approve deleting one of their saved meals or recipes, with its foods. | Changes or deletes | `mcp_own_data_write`, `mcp_saved_meals` |
