@@ -199,7 +199,12 @@ test('the Privacy Policy discloses the AI assistant connection, its limits and i
 		'That record will be in your data export and deleted with your account too, and any health data in it is erased if you withdraw health-data consent',
 		'correct the distance, time or start of a run you typed in by hand, but not of a recorded run',
 		'it cannot edit or delete an activity that came from Strava, Garmin, Apple Health or Health Connect',
-		'The assistant telling us that you agreed is not enough',
+		'and you approve it in the chat or in Threkir',
+		'The request is saved in Threkir first. Only once we switch it on, Threkir may then show its own question in the chat',
+		'We write the question from our own records of your data, never from what the assistant sends us',
+		'it shows what is there now and what it would become, or what would be deleted',
+		'the question describes that part without quoting it, and the full before and after are in Threkir',
+		'Only your own answer counts. The assistant telling us that you agreed is not enough',
 		'nothing changes: the request waits in Threkir for 24 hours',
 		'we cannot check that it does so honestly',
 		'It leaves your lists, totals and records, and any public page, at once',
@@ -245,6 +250,10 @@ test('the Privacy Policy discloses the AI assistant connection, its limits and i
 	assert.ok(
 		notice.includes('What an assistant deletes is kept for 28 days in Recently deleted') && notice.includes('If you withdraw health-data consent, we erase at once the meals held there'),
 		'/health-data-notice no longer says how long deleted items are kept and that withdrawing consent erases the health data among them',
+	);
+	assert.ok(
+		notice.includes('and you approve it in the chat or in Threkir. Only once we switch it on, Threkir may show its own question in the chat, with the before and after taken from our own records') && notice.includes('Only your own answer counts, and a question you do not answer changes nothing: the request waits in Threkir for 24 hours'),
+		'/health-data-notice no longer says a change is approved in the chat or in Threkir, and that an unanswered question changes nothing',
 	);
 	assert.ok(
 		notice.includes("anything new we switch on after it that an assistant's consent screen did not list stays off until you connect that assistant again or allow it under Connected apps"),
