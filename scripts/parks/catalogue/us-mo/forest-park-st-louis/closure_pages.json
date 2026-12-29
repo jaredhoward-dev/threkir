@@ -3,10 +3,14 @@
     {
       "url": "https://www.forestparkforever.org/",
       "reader": "closure_lines/1",
-      "read_at": "2026-12-24",
-      "etag": "W/\"0e5172fa1e4c72fe9a7cf1e11299172e\"",
+      "read_at": "2026-12-27",
+      "etag": "W/\"77a0c6613921837478ec1bdeaf379646--gzip\"",
       "last_modified": null,
       "notices": [
+        {
+          "sha": "3c9ee9a0a14c266e",
+          "quote": "Community response during The Glade’s opening has been magical, with thousands of skaters returning to the reopened Steinberg Rink!"
+        },
         {
           "sha": "4acf88d7d37494a4",
           "quote": "The Dennis & Judith Jones Visitor and Education Center has shorter hours on Saturday and Sunday during the colder months. The Visitor Center will have holiday…"
@@ -92,15 +96,10 @@
     {
       "url": "https://www.stlouis-mo.gov/government/departments/parks/parks/browse-parks/view-park.cfm?parkID=1",
       "reader": "closure_lines/1",
-      "read_at": "2026-12-24",
+      "read_at": "2026-12-27",
       "etag": null,
       "last_modified": null,
-      "notices": [
-        {
-          "sha": "7ecf0c2fbdf4c300",
-          "quote": "Code Blue is currently active at Level 3 until Dec 25, 2026: Code Blue at Level 3 from 12/24 - 12/25: Find warming centers, available shelters, and more detail…"
-        }
-      ],
+      "notices": [],
       "not_checked": null
     },
     {

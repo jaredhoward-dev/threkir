@@ -291,7 +291,7 @@
             "npm:svelte@5.63.0",
             "npm:tsx@^4.23.16",
             "npm:typescript@6.0.3",
-            "npm:vite@8.4.4"
+            "npm:vite@8.4.5"
           ]
         }
       }
