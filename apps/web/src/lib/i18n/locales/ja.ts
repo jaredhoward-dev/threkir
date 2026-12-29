@@ -2291,6 +2291,8 @@ export const messages = {
 	"recentlyDeleted.kindRoutine": "ジムルーティン",
 	"recentlyDeleted.kindSessionPlan": "セッションプラン",
 	"recentlyDeleted.kindRun": "ラン",
+	"recentlyDeleted.kindSavedMeal": "保存した食事",
+	"recentlyDeleted.kindRecipe": "レシピ",
 	"recentlyDeleted.on": "{date} に削除",
 	"recentlyDeleted.daysLeft": "{days, plural, =0 {残り1日未満} other {残り#日}}",
 	"recentlyDeleted.goneOnStrava": "Stravaで削除されたため、復元しても2日以内に完全に消去されます。",

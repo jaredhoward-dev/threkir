@@ -2578,6 +2578,8 @@
   "recentlyDeletedKindRoutine": "ジムルーティン",
   "recentlyDeletedKindSessionPlan": "セッションプラン",
   "recentlyDeletedKindRun": "ラン",
+  "recentlyDeletedKindSavedMeal": "保存した食事",
+  "recentlyDeletedKindRecipe": "レシピ",
   "recentlyDeletedOn": "{date} に削除",
   "recentlyDeletedDaysLeft": "{days, plural, =0{残り1日未満} other{残り{days}日}}",
   "recentlyDeletedGoneOnStrava": "Stravaで削除されたため、復元しても2日以内に完全に消去されます。",

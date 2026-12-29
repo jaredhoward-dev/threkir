@@ -2,7 +2,7 @@
 /// § 3213): how one page of the list becomes rows, how long an item has left,
 /// what each answer from the database means, and where focus goes once a row
 /// has gone. The reads and writes are in `recently_deleted_api.ts`.
-export type DeletedItemKind = 'food' | 'gym_workout' | 'gym_routine' | 'session_plan' | 'run';
+export type DeletedItemKind = 'food' | 'gym_workout' | 'gym_routine' | 'session_plan' | 'run' | 'saved_meal' | 'recipe';
 
 export function parseDeletedItemKind(value: string): DeletedItemKind | null {
 	switch (value) {
@@ -11,6 +11,8 @@ export function parseDeletedItemKind(value: string): DeletedItemKind | null {
 		case 'gym_routine':
 		case 'session_plan':
 		case 'run':
+		case 'saved_meal':
+		case 'recipe':
 			return value;
 		default:
 			return null;

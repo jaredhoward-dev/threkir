@@ -858,7 +858,7 @@ void main() {
               detail: '4 servings',
               isRecipe: true,
               onLog: (_, __) async => true,
-              onDelete: () async {
+              onDelete: (_) async {
                 deletes++;
                 if (fail) throw StateError('disk');
               },
@@ -889,6 +889,60 @@ void main() {
       expect(find.text(l10n.nutritionSavedHeading), findsNothing);
     });
 
+    storeWidgetTest('a saved meal the trash will keep is deleted with both '
+        'outcomes offered', (tester) async {
+      final promises = <DeletePromise>[];
+      var kept = true;
+      await open(tester, saved: (_) => [
+            for (final name in ['Usual', 'Other', 'Third'])
+              SavedFoodOption(
+                name: name,
+                detail: '2 foods',
+                isRecipe: false,
+                onLog: (_, __) async => true,
+                onDelete: (p) async => promises.add(p),
+                canRestore: () => kept,
+              ),
+          ]);
+      Future<void> delete(String name, String answer) async {
+        final button = find.byTooltip('Remove $name');
+        await tester.ensureVisible(button);
+        await tester.tap(button);
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.nutritionDeleteTemplateTitle), findsOneWidget);
+        await tester.tap(find.widgetWithText(TextButton, answer));
+        await tester.pumpAndSettle();
+      }
+
+      await tester.ensureVisible(find.byTooltip('Remove Usual'));
+      await tester.tap(find.byTooltip('Remove Usual'));
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.recentlyDeletedChoice), findsOneWidget);
+      expect(find.text(l10n.nutritionDeleteTemplateMessage('Usual')),
+          findsNothing);
+      await tester.tap(find.widgetWithText(TextButton, l10n.commonCancel));
+      await tester.pumpAndSettle();
+      expect(promises, isEmpty);
+
+      await delete('Usual', l10n.nutritionDeleteTemplate);
+      await delete('Other', l10n.recentlyDeletedForGood);
+      kept = false;
+      await tester.ensureVisible(find.byTooltip('Remove Third'));
+      await tester.tap(find.byTooltip('Remove Third'));
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.recentlyDeletedChoice), findsNothing);
+      expect(find.text(l10n.recentlyDeletedForGood), findsNothing);
+      await tester.tap(
+          find.widgetWithText(TextButton, l10n.nutritionDeleteTemplate));
+      await tester.pumpAndSettle();
+      expect(promises, [
+        DeletePromise.restorable,
+        DeletePromise.forGood,
+        DeletePromise.none,
+      ]);
+      expect(find.text('Usual'), findsNothing);
+    });
+
     storeWidgetTest('a deleted saved food is said, and focus goes to the next row, '
         'else the search box', (tester) async {
       final handle = tester.ensureSemantics();
@@ -901,7 +955,7 @@ void main() {
                 detail: '4 servings',
                 isRecipe: true,
                 onLog: (_, __) async => true,
-                onDelete: () async {},
+                onDelete: (_) async {},
               ),
           ]);
       messenger.setMockDecodedMessageHandler<Object?>(
@@ -969,7 +1023,7 @@ void main() {
             detail: '5 items',
             isRecipe: false,
             onLog: (_, __) async => true,
-            onDelete: () async {},
+            onDelete: (_) async {},
           ),
         ],
       );
@@ -1404,7 +1458,7 @@ void main() {
               detail: '2 items',
               isRecipe: false,
               onLog: (_, __) async => true,
-              onDelete: () async {
+              onDelete: (_) async {
                 if (fail) throw StateError('disk');
               },
             ),
@@ -1789,7 +1843,7 @@ void main() {
                 kcal: 1640,
                 isRecipe: true,
                 onLog: (_, __) async => true,
-                onDelete: () async {},
+                onDelete: (_) async {},
               ),
             ],
           ),

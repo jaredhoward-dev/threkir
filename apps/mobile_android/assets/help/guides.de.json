@@ -599,7 +599,7 @@
         "blocks": [
           {
             "type": "p",
-            "text": "Erst wenn Threkir es freischaltet: Ein Ernährungseintrag, ein Gym-Workout, eine Gym-Routine oder ein Session-Plan, den du löschst, kommt unter **Zuletzt gelöscht** und bleibt dort 28 Tage. Danach wird er endgültig gelöscht. Solange es nicht freigeschaltet ist, ist alles, was du löschst, sofort endgültig weg."
+            "text": "Erst wenn Threkir es freischaltet: Ein Ernährungseintrag, ein Gym-Workout, eine Gym-Routine, ein Session-Plan, eine gespeicherte Mahlzeit oder ein Rezept, das du löschst, kommt unter **Zuletzt gelöscht** und bleibt dort 28 Tage. Danach wird es endgültig gelöscht. Solange es nicht freigeschaltet ist, ist alles, was du löschst, sofort endgültig weg."
           },
           {
             "type": "steps",

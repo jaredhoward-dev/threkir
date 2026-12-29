@@ -90,6 +90,7 @@ Future<void> logFoodFrom(
             recipes: recipes,
             mark: mark,
             l10n: AppLocalizations.of(context),
+            api: api,
           ))
             if (option.isRecipe ? hasRecipes : hasTemplates) option,
         ],

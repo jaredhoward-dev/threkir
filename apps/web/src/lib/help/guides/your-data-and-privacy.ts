@@ -76,7 +76,7 @@ export const guide: Guide = {
 			blocks: [
 				{
 					type: 'p',
-					text: 'Only once Threkir switches it on: a food entry, gym workout, gym routine or session plan you delete goes to **Recently deleted** and stays there for 28 days. After that it is deleted for good. While it is not switched on, anything you delete is gone for good straight away.',
+					text: 'Only once Threkir switches it on: a food entry, gym workout, gym routine, session plan, saved meal or recipe you delete goes to **Recently deleted** and stays there for 28 days. After that it is deleted for good. While it is not switched on, anything you delete is gone for good straight away.',
 				},
 				{
 					type: 'steps',

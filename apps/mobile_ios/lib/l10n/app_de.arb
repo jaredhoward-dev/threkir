@@ -2578,6 +2578,8 @@
   "recentlyDeletedKindRoutine": "Gym-Routine",
   "recentlyDeletedKindSessionPlan": "Session-Plan",
   "recentlyDeletedKindRun": "Lauf",
+  "recentlyDeletedKindSavedMeal": "Gespeicherte Mahlzeit",
+  "recentlyDeletedKindRecipe": "Rezept",
   "recentlyDeletedOn": "Gelöscht am {date}",
   "recentlyDeletedDaysLeft": "{days, plural, =0{Weniger als ein Tag übrig} one{Noch {days} Tag} other{Noch {days} Tage}}",
   "recentlyDeletedGoneOnStrava": "Der Lauf wurde auf Strava gelöscht. Er wird deshalb innerhalb von 2 Tagen endgültig gelöscht, auch wenn du ihn wiederherstellst.",

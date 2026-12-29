@@ -103,7 +103,8 @@
 	import { WaterDays, waterQueueKey, withTabLock, type WaterDayView } from '#lib/nutrition/water_days.ts';
 	import { deferDestructive } from '#lib/stores/undo.svelte.ts';
 	import Modal from '#lib/components/Modal.svelte';
-	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
+	import DeleteItemDialog from '#lib/components/DeleteItemDialog.svelte';
+	import type { DeleteChoice, DeleteOutcome } from '#lib/settings/recently_deleted.ts';
 	import ActionMenu from '#lib/components/ActionMenu.svelte';
 	import type { ActionMenuItem } from '#lib/util/action_menu.ts';
 	import FoodEntryEditor from '#lib/components/FoodEntryEditor.svelte';
@@ -180,7 +181,6 @@
 	let savingMeal = $state(false);
 	let loggingTemplateId = $state<string | null>(null);
 	let confirmDeleteTemplate = $state<MealTemplateSummary | null>(null);
-	let deletingTemplate = $state(false);
 
 	let recipes = $state<RecipeSummary[]>([]);
 	let recipesError = $state(false);
@@ -194,7 +194,6 @@
 	let savingRecipe = $state(false);
 	let loggingRecipeId = $state<string | null>(null);
 	let confirmDeleteRecipe = $state<RecipeSummary | null>(null);
-	let deletingRecipe = $state(false);
 
 	const WATER_UNIT_ML = 250;
 
@@ -734,21 +733,13 @@
 	let focusAfterDelete = '';
 	const afterDelete = () => document.getElementById(focusAfterDelete);
 
-	async function removeTemplate() {
+	async function removeTemplate(choice: DeleteChoice): Promise<DeleteOutcome> {
 		const t = confirmDeleteTemplate;
-		if (!t || deletingTemplate) return;
-		deletingTemplate = true;
-		try {
-			await deleteMealTemplate(t.id);
-			focusAfterDelete = focusAfterRemoving(templates, t.id, 'delete-template');
-			templates = templates.filter((x) => x.id !== t.id);
-			confirmDeleteTemplate = null;
-			showToast(m('nutrition.entryRemoved', { item: t.name }), 'success');
-		} catch (e) {
-			showToast(m('nutrition.deleteTemplateFailed', { error: errorCopy(e, m, 'nutrition.deleteTemplateFailed') }), 'error');
-		} finally {
-			deletingTemplate = false;
-		}
+		if (!t) throw new Error('no saved meal to delete');
+		const outcome = await deleteMealTemplate(t.id, choice);
+		focusAfterDelete = focusAfterRemoving(templates, t.id, 'delete-template');
+		templates = templates.filter((x) => x.id !== t.id);
+		return outcome;
 	}
 
 	async function saveRecipe() {
@@ -805,21 +796,13 @@
 		}
 	}
 
-	async function removeRecipe() {
+	async function removeRecipe(choice: DeleteChoice): Promise<DeleteOutcome> {
 		const r = confirmDeleteRecipe;
-		if (!r || deletingRecipe) return;
-		deletingRecipe = true;
-		try {
-			await deleteRecipe(r.id);
-			focusAfterDelete = focusAfterRemoving(recipes, r.id, 'delete-recipe');
-			recipes = recipes.filter((x) => x.id !== r.id);
-			confirmDeleteRecipe = null;
-			showToast(m('nutrition.entryRemoved', { item: r.name }), 'success');
-		} catch (e) {
-			showToast(m('nutrition.deleteRecipeFailed', { error: errorCopy(e, m, 'nutrition.deleteRecipeFailed') }), 'error');
-		} finally {
-			deletingRecipe = false;
-		}
+		if (!r) throw new Error('no recipe to delete');
+		const outcome = await deleteRecipe(r.id, choice);
+		focusAfterDelete = focusAfterRemoving(recipes, r.id, 'delete-recipe');
+		recipes = recipes.filter((x) => x.id !== r.id);
+		return outcome;
 	}
 
 	// Water lives on the account (decisions § 3121). The page is behind the
@@ -1685,15 +1668,24 @@
 	</form>
 </Modal>
 
-<ConfirmDialog
-	open={confirmDeleteTemplate !== null}
+<DeleteItemDialog
+	bind:open={
+		() => confirmDeleteTemplate !== null,
+		(open) => {
+			if (!open) confirmDeleteTemplate = null;
+		}
+	}
+	kind="saved_meal"
+	name={confirmDeleteTemplate?.name}
 	title={m('nutrition.deleteTemplateTitle')}
 	message={m('nutrition.deleteTemplateMessage', { name: confirmDeleteTemplate?.name ?? '' })}
 	confirmLabel={m('nutrition.deleteTemplate')}
-	onconfirm={removeTemplate}
-	oncancel={() => (confirmDeleteTemplate = null)}
+	failed={(e) => m('nutrition.deleteTemplateFailed', { error: errorCopy(e, m, 'nutrition.deleteTemplateFailed') })}
+	deleted={m('nutrition.entryRemoved', { item: confirmDeleteTemplate?.name ?? '' })}
+	remove={removeTemplate}
+	ondeleted={() => {}}
 	returnFocus={afterDelete}
-	danger
+	data-testid="delete-template-dialog"
 />
 
 <Modal open={showSaveRecipe} title={m('nutrition.saveAsRecipeTitle')} narrow onclose={() => (showSaveRecipe = false)}>
@@ -1734,15 +1726,24 @@
 	</form>
 </Modal>
 
-<ConfirmDialog
-	open={confirmDeleteRecipe !== null}
+<DeleteItemDialog
+	bind:open={
+		() => confirmDeleteRecipe !== null,
+		(open) => {
+			if (!open) confirmDeleteRecipe = null;
+		}
+	}
+	kind="recipe"
+	name={confirmDeleteRecipe?.name}
 	title={m('nutrition.deleteRecipeTitle')}
 	message={m('nutrition.deleteRecipeMessage', { name: confirmDeleteRecipe?.name ?? '' })}
 	confirmLabel={m('nutrition.deleteRecipe')}
-	onconfirm={removeRecipe}
-	oncancel={() => (confirmDeleteRecipe = null)}
+	failed={(e) => m('nutrition.deleteRecipeFailed', { error: errorCopy(e, m, 'nutrition.deleteRecipeFailed') })}
+	deleted={m('nutrition.entryRemoved', { item: confirmDeleteRecipe?.name ?? '' })}
+	remove={removeRecipe}
+	ondeleted={() => {}}
 	returnFocus={afterDelete}
-	danger
+	data-testid="delete-recipe-dialog"
 />
 
 <style>

@@ -16452,9 +16452,11 @@ export async function createMealTemplate(input: MealTemplateInput): Promise<Meal
 /// Delete a template; its items cascade via FK (migration 20270218_001).
 /// Logged food_log entries are untouched — the template is a parallel plan,
 /// never linked to the entries it spawned.
-export async function deleteMealTemplate(id: string): Promise<void> {
-	const { error } = await supabase.from(TABLES.meal_templates).delete().eq('id', id);
-	if (error) throw dbError(error);
+export async function deleteMealTemplate(id: string, choice: DeleteChoice): Promise<DeleteOutcome> {
+	return deleteItem('saved_meal', id, choice, async () => {
+		const { error } = await supabase.from(TABLES.meal_templates).delete().eq('id', id);
+		if (error) throw dbError(error);
+	});
 }
 
 const ESTIMATED_FOOD_ORDER: readonly KeysetKey[] = [{ column: 'id', ascending: true, nullsFirst: false }];
@@ -16684,9 +16686,11 @@ export async function createRecipe(input: RecipeInput): Promise<RecipeSummary> {
 /// Delete a recipe; its ingredients cascade via FK (migration 20270221_001).
 /// Logged food_log entries are untouched — the recipe is a parallel plan,
 /// never linked to the meals it spawned.
-export async function deleteRecipe(id: string): Promise<void> {
-	const { error } = await supabase.from(TABLES.recipes).delete().eq('id', id);
-	if (error) throw dbError(error);
+export async function deleteRecipe(id: string, choice: DeleteChoice): Promise<DeleteOutcome> {
+	return deleteItem('recipe', id, choice, async () => {
+		const { error } = await supabase.from(TABLES.recipes).delete().eq('id', id);
+		if (error) throw dbError(error);
+	});
 }
 
 /// Log ONE serving of a recipe as a SINGLE food_log entry at `startedAt`

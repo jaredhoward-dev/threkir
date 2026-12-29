@@ -1,9 +1,11 @@
+import 'package:api_client/api_client.dart' show ApiClient;
 import 'package:core_models/core_models.dart' show FoodEntry;
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart' show AppSpace, FieldColumn;
 
 import 'auth_error.dart' show friendlyError;
 import 'column_limits.dart';
+import 'deleted_items.dart' show recentlyDeletedSwitch;
 import 'l10n/gen/app_localizations.dart';
 import 'l10n/locale_support.dart';
 import 'l10n/number_format.dart';
@@ -25,13 +27,15 @@ import 'widgets/top_banner.dart';
 /// entry; both go to the meal the runner chose, else to the one they were saved
 /// from (decisions § 3353). Nothing here syncs: after the form closes the caller drains [foods],
 /// and also [templates] and [recipes], since a delete reports nothing back.
-/// [mark] is of [foods], from when the form was asked for.
+/// [mark] is of [foods], from when the form was asked for. With [api], a saved
+/// food Recently deleted will keep is deleted with both outcomes offered.
 List<SavedFoodOption> savedFoodOptions({
   required LocalFoodStore foods,
   required LocalMealTemplateStore templates,
   required LocalRecipeStore recipes,
   required AccountMark mark,
   required AppLocalizations l10n,
+  ApiClient? api,
 }) =>
     [
       for (final t in templates.templates)
@@ -43,7 +47,10 @@ List<SavedFoodOption> savedFoodOptions({
           savedSlots: _slots(t.items.map((it) => it.mealSlot ?? t.mealSlot)),
           onLog: (slot, startedAt) =>
               _logTemplate(foods, mark, t, slot, startedAt),
-          onDelete: () => templates.deleteLocal(t.id),
+          onDelete: (promise) => templates.deleteLocal(t.id, promise: promise),
+          canRestore: () =>
+              recentlyDeletedSwitch.onFor(api?.userId) == true &&
+              templates.isOnServer(t.id),
         ),
       for (final r in recipes.recipes)
         SavedFoodOption(
@@ -57,7 +64,10 @@ List<SavedFoodOption> savedFoodOptions({
           savedSlots: _slots([r.mealSlot]),
           onLog: (slot, startedAt) =>
               _logRecipe(foods, mark, r, slot, startedAt),
-          onDelete: () => recipes.deleteLocal(r.id),
+          onDelete: (promise) => recipes.deleteLocal(r.id, promise: promise),
+          canRestore: () =>
+              recentlyDeletedSwitch.onFor(api?.userId) == true &&
+              recipes.isOnServer(r.id),
         ),
     ];
 

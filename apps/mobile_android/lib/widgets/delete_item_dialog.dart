@@ -62,33 +62,41 @@ Future<DeleteChoice?> askWhichDelete(
   required String title,
   required String body,
   required String confirmLabel,
-}) {
+  bool untilClosed = false,
+}) async {
   final l10n = AppLocalizations.of(context);
-  return showDialog<DeleteChoice>(
+  ModalRoute<Object?>? dialog;
+  final choice = await showDialog<DeleteChoice>(
     context: context,
-    builder: (ctx) => AlertDialog(
-      scrollable: true,
-      title: Text(title),
-      content: Text(body),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(ctx),
-          child: Text(l10n.commonCancel),
-        ),
-        TextButton(
-          onPressed: () => Navigator.pop(ctx, DeleteChoice.forGood),
-          style: TextButton.styleFrom(
-            foregroundColor: Theme.of(ctx).colorScheme.error,
+    builder: (ctx) {
+      dialog = ModalRoute.of(ctx);
+      return AlertDialog(
+        scrollable: true,
+        title: Text(title),
+        content: Text(body),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(l10n.commonCancel),
           ),
-          child: Text(l10n.recentlyDeletedForGood),
-        ),
-        TextButton(
-          onPressed: () => Navigator.pop(ctx, DeleteChoice.restorable),
-          child: Text(confirmLabel),
-        ),
-      ],
-    ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, DeleteChoice.forGood),
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(ctx).colorScheme.error,
+            ),
+            child: Text(l10n.recentlyDeletedForGood),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, DeleteChoice.restorable),
+            child: Text(confirmLabel),
+          ),
+        ],
+      );
+    },
   );
+  // As confirmDestructive's: the caller moves focus once the dialog has gone.
+  if (untilClosed) await dialog?.completed;
+  return choice;
 }
 
 /// The confirmation in front of every "Delete for good".

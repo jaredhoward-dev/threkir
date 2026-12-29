@@ -10039,6 +10039,12 @@ class AppLocalizationsEs extends AppLocalizations {
   String get recentlyDeletedKindRun => 'Carrera';
 
   @override
+  String get recentlyDeletedKindSavedMeal => 'Comida guardada';
+
+  @override
+  String get recentlyDeletedKindRecipe => 'Receta';
+
+  @override
   String recentlyDeletedOn(String date) {
     return 'Eliminado el $date';
   }

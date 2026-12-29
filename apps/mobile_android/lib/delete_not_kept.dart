@@ -17,6 +17,8 @@ void showDeleteNotKept(DeletedItemKind kind, String name) {
     DeletedItemKind.gymRoutine => l10n.recentlyDeletedKindRoutine,
     DeletedItemKind.sessionPlan => l10n.recentlyDeletedKindSessionPlan,
     DeletedItemKind.run => l10n.recentlyDeletedKindRun,
+    DeletedItemKind.savedMeal => l10n.recentlyDeletedKindSavedMeal,
+    DeletedItemKind.recipe => l10n.recentlyDeletedKindRecipe,
   };
   showTopBanner(
     context,

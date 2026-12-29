@@ -599,7 +599,7 @@
         "blocks": [
           {
             "type": "p",
-            "text": "Só quando o Threkir o ativar: um registo alimentar, um treino de ginásio, uma rotina de ginásio ou um plano de sessão que elimine vai para **Eliminados recentemente** e fica lá 28 dias. Depois disso, é eliminado definitivamente. Enquanto não estiver ativado, tudo o que eliminar é apagado definitivamente de imediato."
+            "text": "Só quando o Threkir o ativar: um registo alimentar, um treino de ginásio, uma rotina de ginásio, um plano de sessão, uma refeição guardada ou uma receita que elimine vai para **Eliminados recentemente** e fica lá 28 dias. Depois disso, é eliminado definitivamente. Enquanto não estiver ativado, tudo o que eliminar é apagado definitivamente de imediato."
           },
           {
             "type": "steps",

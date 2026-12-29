@@ -184,6 +184,7 @@ test.describe('/nutrition — recipes', () => {
 			expect(stillLogged.length).toBe(1);
 		} finally {
 			if (recipeId) await admin.from('recipes').delete().eq('id', recipeId);
+			await admin.from('deleted_items').delete().eq('user_id', USER_A.id).eq('item_kind', 'recipe').eq('name', recipeName);
 			await admin.from('food_log').delete().eq('user_id', USER_A.id).eq('item_name', recipeName);
 			if (seedA) await admin.from('food_log').delete().eq('id', seedA.id);
 			if (seedB) await admin.from('food_log').delete().eq('id', seedB.id);

@@ -703,6 +703,7 @@ class _NutritionScreenState extends State<NutritionScreen>
         recipes: _recipeStore,
         mark: mark,
         l10n: AppLocalizations.of(context),
+        api: widget.api,
       ),
     );
     if (saved == true) await _maybeSync();

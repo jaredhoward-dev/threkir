@@ -599,7 +599,7 @@
         "blocks": [
           {
             "type": "p",
-            "text": "Seulement quand Threkir l'active : une entrée alimentaire, une séance de gym, une routine de gym ou un plan de séance que vous supprimez va dans **Supprimés récemment** et y reste 28 jours. Ensuite, la suppression est définitive. Tant que ce n'est pas activé, tout ce que vous supprimez l'est définitivement, tout de suite."
+            "text": "Seulement quand Threkir l'active : une entrée alimentaire, une séance de gym, une routine de gym, un plan de séance, un repas enregistré ou une recette que vous supprimez va dans **Supprimés récemment** et y reste 28 jours. Ensuite, la suppression est définitive. Tant que ce n'est pas activé, tout ce que vous supprimez l'est définitivement, tout de suite."
           },
           {
             "type": "steps",

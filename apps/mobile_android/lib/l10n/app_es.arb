@@ -2578,6 +2578,8 @@
   "recentlyDeletedKindRoutine": "Rutina de gimnasio",
   "recentlyDeletedKindSessionPlan": "Plan de sesión",
   "recentlyDeletedKindRun": "Carrera",
+  "recentlyDeletedKindSavedMeal": "Comida guardada",
+  "recentlyDeletedKindRecipe": "Receta",
   "recentlyDeletedOn": "Eliminado el {date}",
   "recentlyDeletedDaysLeft": "{days, plural, =0{Queda menos de un día} one{Queda {days} día} other{Quedan {days} días}}",
   "recentlyDeletedGoneOnStrava": "Se eliminó en Strava, así que se borrará definitivamente en un plazo de 2 días, aunque la restaures.",

@@ -2578,6 +2578,8 @@
   "recentlyDeletedKindRoutine": "Rotina de academia",
   "recentlyDeletedKindSessionPlan": "Plano de sessão",
   "recentlyDeletedKindRun": "Corrida",
+  "recentlyDeletedKindSavedMeal": "Refeição salva",
+  "recentlyDeletedKindRecipe": "Receita",
   "recentlyDeletedOn": "Excluído em {date}",
   "recentlyDeletedDaysLeft": "{days, plural, =0{Resta menos de um dia} one{Resta {days} dia} other{Restam {days} dias}}",
   "recentlyDeletedGoneOnStrava": "Esta corrida foi excluída no Strava, então será apagada de vez em até 2 dias, mesmo que você a restaure.",
