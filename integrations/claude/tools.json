@@ -758,7 +758,7 @@
 			"summary": "Asks the runner to approve deleting one food log entry they logged themselves.",
 			"annotations": {
 				"readOnlyHint": false,
-				"destructiveHint": false,
+				"destructiveHint": true,
 				"idempotentHint": true,
 				"openWorldHint": false
 			},
@@ -775,7 +775,7 @@
 			"summary": "Asks the runner to approve a correction to one food log entry they logged themselves.",
 			"annotations": {
 				"readOnlyHint": false,
-				"destructiveHint": false,
+				"destructiveHint": true,
 				"idempotentHint": true,
 				"openWorldHint": false
 			},

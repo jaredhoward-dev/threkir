@@ -14,6 +14,11 @@ export type ToolEffect = {
   /// Set on a `delete` whose item goes to Recently deleted while that switch is
   /// on for the runner (decisions § 3215).
   restorable?: true;
+  /// Set on a request tool named in QUESTION_TOOLS (change_question.ts): the
+  /// request it adds can be approved by the runner on Threkir's own question
+  /// in the chat, so the same call can end with their data changed or deleted
+  /// (decisions § 3568).
+  runner_may_answer_in_call?: 'change' | 'delete';
 };
 
 const REPLACES_OWN_REQUEST = 'the delete drops only this app\'s own unanswered request for the same workout';
@@ -91,9 +96,21 @@ export const TOOL_EFFECTS: Readonly<Record<string, ToolEffect>> = {
   request_run_delete: { does: 'add', repeatable: true, adds_only_because: REPLACES_OWN_REQUEST },
   request_gym_routine_edit: { does: 'add', repeatable: true, adds_only_because: REPLACES_OWN_REQUEST },
   request_gym_routine_delete: { does: 'add', repeatable: true, adds_only_because: REPLACES_OWN_REQUEST },
-  request_food_entry_delete: { does: 'add', repeatable: true, adds_only_because: REPLACES_OWN_REQUEST },
-  request_food_entry_edit: { does: 'add', repeatable: true, adds_only_because: REPLACES_OWN_REQUEST },
   request_water_total: { does: 'add', repeatable: true, adds_only_because: REPLACES_OWN_REQUEST },
+  // The request is all the tool's own function writes, but the runner's yes on
+  // Threkir's question in the chat applies it before the call returns.
+  request_food_entry_delete: {
+    does: 'add',
+    repeatable: true,
+    adds_only_because: REPLACES_OWN_REQUEST,
+    runner_may_answer_in_call: 'delete',
+  },
+  request_food_entry_edit: {
+    does: 'add',
+    repeatable: true,
+    adds_only_because: REPLACES_OWN_REQUEST,
+    runner_may_answer_in_call: 'change',
+  },
 
   // Each call makes a new draft and drops the open one, whose id then stops working.
   draft_plan_change: { does: 'change', repeatable: false },
@@ -127,11 +144,12 @@ export const TOOL_EFFECTS: Readonly<Record<string, ToolEffect>> = {
 
 /// The four hints an effect calls for. destructiveHint is true for a change as
 /// well as a delete: the MCP specification keeps false for tools that only add,
-/// and Anthropic's review criteria ask for true on "modify or delete data".
+/// and Anthropic's review criteria ask for true on "modify or delete data". It
+/// is also true for a request the runner may approve within the call.
 export function hintsFor(effect: ToolEffect) {
   return {
     readOnlyHint: effect.does === 'read',
-    destructiveHint: effect.does === 'change' || effect.does === 'delete',
+    destructiveHint: effect.does === 'change' || effect.does === 'delete' || effect.runner_may_answer_in_call !== undefined,
     idempotentHint: effect.repeatable,
     // Every tool works on the runner's own Threkir data and nothing outside it.
     openWorldHint: false,
