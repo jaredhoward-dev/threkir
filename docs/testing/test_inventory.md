@@ -3702,7 +3702,7 @@ Pins migration `20280427100000` (decisions § 3218): the list's fields and order
 
 Pins migration `20280428100000` (decisions § 3219): the four plan upkeep functions against the app's own writes, what each refuses until the runner has agreed, the shift dates `resumeShift` gives, whose plan it is, and the gate. Ending a plan left this file with migration `20280730200000`: it holds only that an ended plan is not paused or ticked and that `mcp_end_training_plan` is gone.
 
-### `apps/backend/supabase/tests/change_requests_plan_end_test.sql` — 43 tests
+### `apps/backend/supabase/tests/change_requests_plan_end_test.sql` — 44 tests
 
 Pins migration `20280730200000` (decisions § 3579): a connected app asks to end a plan and only the runner's answer ends it. Asking changes nothing and the reply holds no name; the runner's list shows the plan, its dates and how it would end; an approved end closes the request with its values cleared, is never listed again and is not undone; `completed` only for an active plan past its last day; a plan paused or renamed since answers `stale`; refused and expired requests end nothing; deleting the plan drops its requests; another runner's plan, the level and both switches; the chat question's row, which is null for a name that mentions heart rate, and a yes in the chat; five plan ends a day, apart from the other limits. `functions/mcp/plan_end_tools.test.ts` holds the tool to the same limit and to its words, and `change_question.test.ts` the question's sentence.
 

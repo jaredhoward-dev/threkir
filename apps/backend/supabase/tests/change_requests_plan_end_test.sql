@@ -14,7 +14,7 @@
 --      for a name the app's reads hold back.
 --   7. Five ended plans a day, apart from the edits and the deletes.
 begin;
-select plan(43);
+select plan(44);
 set local timezone = 'UTC';
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
@@ -129,8 +129,10 @@ select is(
      from change_requests c where c.id = (select (v ->> 'change_id')::uuid from t where k = 'ask')),
   jsonb_build_object('status', 'applied', 'name', null, 'before', '{}'::jsonb, 'after', null, 'answered_in', 'app'),
   'the request is closed and keeps none of its values');
-select isnt(pg_temp.runner(format('undo_change_request(%L)', (select v ->> 'change_id' from t where k = 'ask'))) #>> '{}', 'undone',
+select is(pg_temp.runner(format('undo_change_request(%L)', (select v ->> 'change_id' from t where k = 'ask'))) #>> '{}', 'not_found',
   'nothing undoes it');
+select is((select status from change_requests where id = (select (v ->> 'change_id')::uuid from t where k = 'ask')), 'applied',
+  'and the request still says it was applied');
 select is(pg_temp.status('1001'), 'abandoned', 'and the plan stays ended');
 select alike(pg_temp.app_error(pg_temp.ask('1001')), 'MCPV1 This plan has already ended (it is abandoned)%',
   'an ended plan cannot be asked about again');

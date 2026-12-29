@@ -35,9 +35,10 @@
 -- private.drop_change_requests (20280605100000), private.store_change_request
 -- (20280602100000), private.answer_change_request_as (20280729200000),
 -- private.mcp_chat_question_kinds and private.mcp_change_question_row
--- (20280730100000). public.answer_change_request, public.mcp_change_question,
--- public.mcp_answer_change_request and public.mcp_change_request_status call
--- those and are not replaced.
+-- (20280730100000), and public.undo_change_request (20280430100000), which
+-- answers 'not_found' for an end. public.answer_change_request,
+-- public.mcp_change_question, public.mcp_answer_change_request and
+-- public.mcp_change_request_status call those and are not replaced.
 --
 -- SQLSTATEs as there: MCPV1 refused as asked, MCPN1 no such item, MCPF1 switched
 -- off or not allowed, MCPL1 a limit.
@@ -399,6 +400,58 @@ end;
 $$;
 
 revoke execute on function private.answer_change_request_as(uuid, uuid, boolean) from public, anon, authenticated, service_role;
+
+-- From 20280430100000, plus an end: nothing undoes one, and it is answered
+-- before the fingerprint is read, so the request is not relabelled 'stale'.
+create or replace function public.undo_change_request(p_id uuid)
+returns text
+language plpgsql
+volatile
+security definer
+set search_path = ''
+as $$
+declare
+  v_uid uuid := private.change_request_caller('undo_change_request');
+  v_request public.change_requests;
+begin
+  -- mcp_log_gym_workout's own lock, taken first as it takes it, so an app cannot
+  -- log a workout between the check for an overlap and the change.
+  perform pg_advisory_xact_lock(hashtextextended('mcp_log_gym_workout:' || v_uid, 0));
+  perform private.lock_change_requests(v_uid);
+  select c.* into v_request from public.change_requests c where c.id = p_id and c.user_id = v_uid;
+  perform private.lock_change_item(v_request);
+  select c.* into v_request
+    from public.change_requests c
+   where c.id = p_id and c.user_id = v_uid and c.status = 'applied';
+  if not found or v_request.action = 'end' then
+    return 'not_found';
+  end if;
+  if private.change_request_expires_at(v_request) <= now() then
+    return 'expired';
+  end if;
+
+  -- The restore drops the request itself, through the trigger on deleted_items.
+  if v_request.action = 'delete' then
+    return case public.restore_deleted_item(v_request.item_kind, v_request.item_id)
+             when 'conflict' then 'stale'
+             when 'not_found' then 'not_found'
+             else 'undone' end;
+  end if;
+
+  if v_request.applied_fingerprint is distinct from private.change_item_fingerprint(v_request) then
+    perform private.close_change_request(p_id, 'stale');
+    return 'stale';
+  end if;
+  if not private.undo_change_edit(v_request) then
+    return 'stale';
+  end if;
+  perform private.close_change_request(p_id, 'undone');
+  return 'undone';
+end;
+$$;
+
+revoke execute on function public.undo_change_request(uuid) from public, anon;
+grant execute on function public.undo_change_request(uuid) to authenticated;
 
 -- ─────────────────────────── The question in the chat ───────────────────────────
 
