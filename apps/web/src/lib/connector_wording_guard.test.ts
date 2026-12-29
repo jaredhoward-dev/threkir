@@ -63,6 +63,8 @@ const ABILITIES = {
 	settings: 'mcp_settings',
 	levels: 'connected_app_levels',
 	editOwn: null,
+	// Threkir's own question in the chat; also needs a function key (decisions § 3563).
+	chatQuestion: 'mcp_chat_question',
 	trash: 'recently_deleted',
 } as const satisfies Record<string, string | readonly string[] | null>;
 type Ability = keyof typeof ABILITIES;
@@ -249,6 +251,18 @@ test('the run notes choice says it waits for its switch and that notes can hold 
 	for (const locale of SUPPORTED_LOCALES) {
 		const catalogue = Object.values(await import(`./i18n/locales/${locale}.ts`))[0] as Record<string, string>;
 		if (isOff('runNotes')) assert.match(catalogue[RUN_NOTES_COPY.hint] ?? '', APP_CONDITION[locale], locale);
+	}
+});
+
+test('the question in the chat is promised only once it is switched on, and Threkir stays a place to answer', () => {
+	const policy = privacy.find((b) => b.testid === 'ai-connector-approval')?.text ?? '';
+	const told = notice.find((b) => b.testid === 'ai-connector-edits')?.text ?? '';
+	for (const [page, text] of [['/privacy', policy], ['/health-data-notice', told]] as const) {
+		assert.match(text, /you approve it in the chat or in Threkir/, page);
+		assert.match(text, /the request waits in Threkir for 24 hours/, page);
+		if (isOff('chatQuestion')) {
+			assert.match(text, /Only once we switch it on, Threkir may (then )?show its own question in the chat/, page);
+		}
 	}
 });
 

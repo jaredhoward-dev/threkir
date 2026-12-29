@@ -2,7 +2,7 @@
 	import SeoHead from '#lib/components/SeoHead.svelte';
 	import { normaliseSiteUrl } from '#lib/share/share_meta.ts';
 
-	const lastUpdated = '2026-12-28';
+	const lastUpdated = '2026-12-29';
 
 	let { data } = $props();
 </script>
@@ -101,8 +101,12 @@
 		nutrition plan. An assistant that is already connected does not get this by itself: you choose it
 		for each one. Once we switch that choice on, anything new we switch on after it that an assistant's
 		consent screen did not list stays off until you connect that assistant again or allow it under
-		Connected apps. Threkir asks you before each of these edits and deletes. What an assistant deletes is kept for 28 days in Recently deleted, where you can restore it or delete it
-		for good without waiting. Until it is erased it is in your account archive, and deleting your
+		Connected apps. Threkir asks you before each of these edits and deletes, and you approve it in the
+		chat or in Threkir. Only once we switch it on, Threkir may show its own question in the chat, with
+		the before and after taken from our own records. Only your own answer counts, and a question you
+		do not answer changes nothing: the request waits in Threkir for 24 hours. What an assistant
+		deletes is kept for 28 days in Recently deleted, where you can restore it or delete it for good
+		without waiting. Until it is erased it is in your account archive, and deleting your
 		account erases it too. If you withdraw health-data consent, we erase at once the meals held there,
 		and any heart rate or session check-in score held with the other items.
 	</p>

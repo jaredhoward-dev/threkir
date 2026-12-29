@@ -3,7 +3,7 @@
 	import { normaliseSiteUrl } from '#lib/share/share_meta.ts';
 	import { NOT_PROVIDED, OPERATOR, OPERATOR_FACTS_COMPLETE } from '#lib/legal/operator.ts';
 
-	const lastUpdated = '2026-12-28';
+	const lastUpdated = '2026-12-29';
 
 	let { data } = $props();
 </script>
@@ -608,12 +608,17 @@
 	</p>
 	<p data-testid="ai-connector-approval">
 		<strong>Threkir's own question.</strong> Once we switch editing and deleting on, Threkir itself
-		asks you before each change or delete in the list above. We write the question from your own
-		data, and it shows what would change or be deleted. The assistant telling us that you agreed is
-		not enough. If the question cannot be shown in the chat, or you do not answer
-		it, nothing changes: the request waits in Threkir for 24 hours, where you can approve or drop it,
-		and then lapses. In the chat, the assistant's app shows you the question and sends us your answer,
-		and we cannot check that it does so honestly, so connect only an assistant you trust.
+		asks you before each change or delete in the list above, and you approve it in the chat or in
+		Threkir. The request is saved in Threkir first. Only once we switch it on, Threkir may then show
+		its own question in the chat. We write the question from our own records of your data, never from
+		what the assistant sends us, and it shows what is there now and what it would become, or what
+		would be deleted. If the assistant is not allowed to read part of that, such as the notes of a
+		run, the question describes that part without quoting it, and the full before and after are in
+		Threkir. Only your own answer counts. The assistant telling us that you agreed is not enough. If
+		the question cannot be shown in the chat, or you do not answer it, nothing changes: the request
+		waits in Threkir for 24 hours, where you can approve or drop it, and then lapses. In the chat, the
+		assistant's app shows you the question and sends us your answer, and we cannot check that it does
+		so honestly, so connect only an assistant you trust.
 	</p>
 	<p data-testid="ai-connector-trash">
 		<strong>Recently deleted.</strong> Only once we switch it on, a run, gym
