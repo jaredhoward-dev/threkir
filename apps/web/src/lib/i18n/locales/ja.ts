@@ -2340,6 +2340,7 @@ export const messages = {
 	"waiting.changedByRemoved": "接続を解除したアプリが変更",
 	"waiting.deletedBy": "{app} が削除",
 	"waiting.deletedByRemoved": "接続を解除したアプリが削除",
+	"waiting.approvedInChat": "チャットで「はい」と答えました。",
 	"waiting.now": "現在",
 	"waiting.new": "変更後",
 	"waiting.before": "変更前",

@@ -16,6 +16,7 @@
 	import type { MessageKey } from '#lib/i18n/messages.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import {
+		answeredInKey,
 		answerSaid,
 		changeText,
 		deleteFacts,
@@ -197,11 +198,13 @@
 {#snippet card(r: ChangeRequest)}
 	<li data-testid={r.applied ? 'waiting-applied' : 'waiting-request'}>
 		<ListCard>
+			{@const answeredIn = answeredInKey(r)}
 			<h3 class="name" id="name-{r.id}">{nameOf(r)}</h3>
 			<p class="line">
 				{r.date ? m('waiting.kindDate', { kind: m(kindKey(r.kind)), date: formatDate(r.date) }) : m(kindKey(r.kind))}
 			</p>
 			<p class="ask">{askLine(r)}</p>
+			{#if answeredIn}<p class="line" data-testid="waiting-answered-in">{m(answeredIn)}</p>{/if}
 			{#if r.action === 'delete'}
 				{@const held = deleteFacts(r, wording)}
 				{#if held.facts.length > 0}
