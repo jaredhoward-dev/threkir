@@ -17,7 +17,9 @@ enum DeletedItemKind {
   gymWorkout('gym_workout'),
   gymRoutine('gym_routine'),
   sessionPlan('session_plan'),
-  run('run');
+  run('run'),
+  savedMeal('saved_meal'),
+  recipe('recipe');
 
   const DeletedItemKind(this.wire);
   final String wire;

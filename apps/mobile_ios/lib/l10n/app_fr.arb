@@ -2578,6 +2578,8 @@
   "recentlyDeletedKindRoutine": "Routine de gym",
   "recentlyDeletedKindSessionPlan": "Plan de séance",
   "recentlyDeletedKindRun": "Course",
+  "recentlyDeletedKindSavedMeal": "Repas enregistré",
+  "recentlyDeletedKindRecipe": "Recette",
   "recentlyDeletedOn": "Supprimé le {date}",
   "recentlyDeletedDaysLeft": "{days, plural, =0{Moins d'un jour restant} one{{days} jour restant} other{{days} jours restants}}",
   "recentlyDeletedGoneOnStrava": "Cette course a été supprimée sur Strava. Elle sera donc effacée définitivement sous 2 jours, même si vous la restaurez.",

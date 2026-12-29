@@ -9939,6 +9939,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get recentlyDeletedKindRun => 'Run';
 
   @override
+  String get recentlyDeletedKindSavedMeal => 'Saved meal';
+
+  @override
+  String get recentlyDeletedKindRecipe => 'Recipe';
+
+  @override
   String recentlyDeletedOn(String date) {
     return 'Deleted $date';
   }

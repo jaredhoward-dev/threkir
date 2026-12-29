@@ -35,7 +35,15 @@ void main() {
   group('parseDeletedItems', () {
     test('reads every kind', () {
       final page = parseDeletedItems([
-        for (final k in ['food', 'gym_workout', 'gym_routine', 'session_plan', 'run'])
+        for (final k in [
+          'food',
+          'gym_workout',
+          'gym_routine',
+          'session_plan',
+          'run',
+          'saved_meal',
+          'recipe',
+        ])
           _row(k, kind: k),
       ], limit: 50);
       expect([for (final i in page.items) i.kind], DeletedItemKind.values);

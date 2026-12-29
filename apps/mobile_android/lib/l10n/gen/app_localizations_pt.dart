@@ -10057,6 +10057,12 @@ class AppLocalizationsPt extends AppLocalizations {
   String get recentlyDeletedKindRun => 'Corrida';
 
   @override
+  String get recentlyDeletedKindSavedMeal => 'Refeição guardada';
+
+  @override
+  String get recentlyDeletedKindRecipe => 'Receita';
+
+  @override
   String recentlyDeletedOn(String date) {
     return 'Eliminado em $date';
   }
@@ -39759,6 +39765,12 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get recentlyDeletedKindRun => 'Corrida';
+
+  @override
+  String get recentlyDeletedKindSavedMeal => 'Refeição salva';
+
+  @override
+  String get recentlyDeletedKindRecipe => 'Receita';
 
   @override
   String recentlyDeletedOn(String date) {

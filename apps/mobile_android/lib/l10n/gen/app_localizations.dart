@@ -15006,6 +15006,18 @@ abstract class AppLocalizations {
   /// **'Run'**
   String get recentlyDeletedKindRun;
 
+  /// Recently deleted: kind of item, one saved meal
+  ///
+  /// In en, this message translates to:
+  /// **'Saved meal'**
+  String get recentlyDeletedKindSavedMeal;
+
+  /// Recently deleted: kind of item, one saved recipe
+  ///
+  /// In en, this message translates to:
+  /// **'Recipe'**
+  String get recentlyDeletedKindRecipe;
+
   /// Recently deleted: when an item was deleted
   ///
   /// In en, this message translates to:

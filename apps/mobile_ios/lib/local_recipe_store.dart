@@ -1,6 +1,7 @@
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 
+import 'deleted_items.dart';
 import 'offline_sync_store.dart';
 
 /// Sync state for a single recipe. Alias of the shared [SyncState] so the store
@@ -218,13 +219,19 @@ class LocalRecipeStore extends OfflineSyncStore<StoredRecipe> {
   /// disappears immediately; a synced recipe becomes a pendingDelete tombstone
   /// so the next sync issues the server DELETE (which cascades the
   /// ingredients). Logged food_log entries are untouched.
-  Future<void> deleteLocal(String id) => deleteRow(
+  ///
+  /// It goes to Recently deleted when it is sent, unless [promise] or the
+  /// switch is off (decisions § 3555).
+  Future<void> deleteLocal(String id,
+          {DeletePromise promise = DeletePromise.none}) =>
+      deleteRow(
         id,
         (existing) => StoredRecipe(
           row: existing.row,
           ingredients: existing.ingredients,
           syncState: SyncState.pendingDelete,
         ),
+        promise: promise,
       );
 
   /// Replace the in-memory state from a fresh server fetch (each recipe with
@@ -337,8 +344,17 @@ class LocalRecipeStore extends OfflineSyncStore<StoredRecipe> {
   }
 
   @override
-  Future<void> pushDelete(ApiClient api, StoredRecipe stored) =>
-      api.deleteRecipe(stored.id);
+  Future<void> pushDelete(ApiClient api, StoredRecipe stored) async =>
+      noteDeleteAnswer(
+        stored.id,
+        await sendDelete(
+          api,
+          DeletedItemKind.recipe,
+          stored.id,
+          promise: deletePromiseOf(stored.id),
+          permanently: () => api.deleteRecipe(stored.id),
+        ),
+      );
 
   static List<RecipeIngredientInput> _ingredientsToInput(
           List<StoredRecipeIngredient> ingredients) =>

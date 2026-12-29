@@ -12851,6 +12851,14 @@
   "@recentlyDeletedKindRun": {
     "description": "Recently deleted: kind of item, one recorded run"
   },
+  "recentlyDeletedKindSavedMeal": "Saved meal",
+  "@recentlyDeletedKindSavedMeal": {
+    "description": "Recently deleted: kind of item, one saved meal"
+  },
+  "recentlyDeletedKindRecipe": "Recipe",
+  "@recentlyDeletedKindRecipe": {
+    "description": "Recently deleted: kind of item, one saved recipe"
+  },
   "recentlyDeletedOn": "Deleted {date}",
   "@recentlyDeletedOn": {
     "description": "Recently deleted: when an item was deleted",

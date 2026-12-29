@@ -10057,6 +10057,12 @@ class AppLocalizationsDe extends AppLocalizations {
   String get recentlyDeletedKindRun => 'Lauf';
 
   @override
+  String get recentlyDeletedKindSavedMeal => 'Gespeicherte Mahlzeit';
+
+  @override
+  String get recentlyDeletedKindRecipe => 'Rezept';
+
+  @override
   String recentlyDeletedOn(String date) {
     return 'Gelöscht am $date';
   }

@@ -9240,6 +9240,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get recentlyDeletedKindRun => 'ラン';
 
   @override
+  String get recentlyDeletedKindSavedMeal => '保存した食事';
+
+  @override
+  String get recentlyDeletedKindRecipe => 'レシピ';
+
+  @override
   String recentlyDeletedOn(String date) {
     return '$date に削除';
   }
