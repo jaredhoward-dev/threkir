@@ -28,6 +28,8 @@ If you cannot find it, say so and ask. Do not fix something that only looks like
 
 **Waiting for the runner.** Things the runner entered themselves are theirs. The `request_` tools only ask: nothing changes when you call one. Threkir shows the runner the request in the app, under Waiting for you, and only their answer there applies it. A yes in this chat does not count.
 
+The two food entry requests have one more way to be answered. Where the app can show it, Threkir may put its own question to the runner in the chat while you call `request_food_entry_edit` or `request_food_entry_delete`, and their yes on it applies the change within that call. You cannot answer it for them, and a yes they type to you still does not count. Read the reply: say it is done only when the reply says it is, and otherwise that it waits for them under Waiting for you.
+
 ## What to use
 
 | What is wrong | Use | Done at once? |
@@ -37,7 +39,7 @@ If you cannot find it, say so and ask. Do not fix something that only looks like
 | A gym routine | `request_gym_routine_edit` to change its title, notes or exercises, `request_gym_routine_delete` to remove it, if those tools are offered; otherwise they change it in Threkir | No, it waits |
 | Any other finished follow-along session | `request_session_edit` for its title, notes, start or length, `request_session_delete` to remove it, if those tools are offered; otherwise they change it in Threkir. Its steps cannot be changed: it can be deleted and logged again | No, it waits |
 | A food entry a connected app logged (`logged_by_connected_app`) | `update_food_entry` for a wrong amount, name, meal or time; `delete_food_entry` for a duplicate or a food not eaten | Yes |
-| A food entry the runner logged | `request_food_entry_edit` or `request_food_entry_delete` with its `entry_id`, if those tools are offered; otherwise they change it in Threkir | No, it waits |
+| A food entry the runner logged | `request_food_entry_edit` or `request_food_entry_delete` with its `entry_id`, if those tools are offered; otherwise they change it in Threkir | Only if the reply says the runner approved it; otherwise it waits |
 | Water you added with `add_water` | `correct_added_water` with the `addition_id` that call returned; an amount of 0 takes it back | Yes |
 | A day's water total that is wrong | `request_water_total` with the new total for the whole day | No, it waits |
 | A saved meal or recipe | `request_saved_meal_edit`, or `request_saved_meal_delete` to remove it, if that tool is offered | No, it waits |
