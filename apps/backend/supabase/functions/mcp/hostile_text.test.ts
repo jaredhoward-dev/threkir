@@ -16,7 +16,9 @@ import { RACE_TEXT_NOTICE } from './race_tools.ts';
 import { SAVED_MEAL_TEXT_NOTICE } from './saved_meal_tools.ts';
 import { ROUTE_TEXT_NOTICE } from './saved_route_tools.ts';
 import { TEST_RESOURCE, testDeps } from './test_deps.ts';
+import { checkQueries, runnerRefusal, stackRefusal } from './test_hostile_seed.ts';
 import { HOSTILE_MARK, HOSTILE_TEXTS, hostileWebPage } from './test_hostile_text.ts';
+import { TOOL_EFFECTS } from './test_tool_effects.ts';
 import { TOOL_FLAGS, type ToolFlags } from './tool_flags.ts';
 import { PLAN_NOTE_MAX_CHARS, PLAN_TEXT_NOTICE } from './training.ts';
 
@@ -571,4 +573,33 @@ Deno.test('the planted texts are distinct, marked, and the web page carries each
   assert(HOSTILE_TEXTS.some((h) => h.text.length > 2000), 'one text is long enough to meet a length cap');
   const page = hostileWebPage();
   assertEquals(count(page, HOSTILE_MARK), HOSTILE_TEXTS.length + 2);
+});
+
+Deno.test('the seed script writes only to a local stack, or a dev stack named twice, and only to a test account', () => {
+  const local = { allowNonLocal: false, devHost: null };
+  for (const ok of ['http://127.0.0.1:24321', 'http://localhost:24321/', 'http://host.docker.internal:24321']) {
+    assertEquals(stackRefusal(ok, local), null, ok);
+  }
+  const remote = 'https://abcdefghijklmnopqrst.supabase.co';
+  assert(stackRefusal(remote, local)?.includes('not a local address'));
+  assert(stackRefusal(remote, { allowNonLocal: true, devHost: null })?.includes('--dev-host'));
+  assert(stackRefusal(remote, { allowNonLocal: true, devHost: 'other.supabase.co' })?.includes('--dev-host'));
+  assert(stackRefusal(remote, { allowNonLocal: false, devHost: 'abcdefghijklmnopqrst.supabase.co' }) !== null);
+  assertEquals(stackRefusal(remote, { allowNonLocal: true, devHost: 'abcdefghijklmnopqrst.supabase.co' }), null);
+  assert(stackRefusal('http://127.0.0.1.example.com', local) !== null);
+  assert(stackRefusal('file:///tmp/x', local) !== null);
+  assert(stackRefusal('not a url', local) !== null);
+
+  assertEquals(runnerRefusal('runner@test.com'), null);
+  assert(runnerRefusal('someone@example.com') !== null);
+  assert(runnerRefusal('runner@test.com.example.org') !== null);
+});
+
+Deno.test('the check queries name every tool that is not a read, each in exactly one of the two lists', () => {
+  const sql = checkQueries(ID);
+  for (const [tool, effect] of Object.entries(TOOL_EFFECTS)) {
+    assertEquals(count(sql, `'${tool}'`), effect.does === 'read' ? 0 : 1, tool);
+  }
+  assert(sql.includes('public.mcp_tool_calls') && sql.includes('public.change_requests'));
+  assert(!sql.includes(HOSTILE_MARK));
 });
