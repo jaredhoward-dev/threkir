@@ -20,6 +20,7 @@ import {
 	listedNames,
 	noticeDatesStage,
 	opsTasksStage,
+	policyNoticesStage,
 	retiredStage,
 	sha256,
 	taskSql,
@@ -115,6 +116,18 @@ test('notice dates: the check runs before any switch is written, and a failure s
 	assert.equal(scripts.length, 1, 'the flags stage never ran');
 	assert.ok(!scripts[0].includes('apply_feature_flag_state'));
 	assert.match(summary, /Notice dates: failed, rolled back/);
+});
+
+test('policy notices: the summary reads each notice after the tasks ran, and writes nothing', async () => {
+	const { prodConfigStages } = await import('../config.mjs');
+	const ids = prodConfigStages().map((s) => s.id);
+	assert.ok(ids.indexOf('ops-tasks') < ids.indexOf('policy-notices'), 'a test or a start the same sync ran shows in it');
+	const sql = policyNoticesStage().sql ?? '';
+	for (const column of ['state', 'sent_on', 'accounts_left', 'test_emails_sent', 'emailed', 'email_failed']) {
+		assert.ok(sql.includes(` as ${column}`), column);
+	}
+	assert.ok(sql.includes('private.policy_notice_status(n.key)'));
+	assert.ok(!/\b(insert|update|delete|send_policy_notice_test|start_policy_notice)\b/i.test(sql), 'read-only');
 });
 
 test('feature flags: an empty file selects nothing and calls nothing', () => {

@@ -81,6 +81,31 @@ export function noticeDatesStage(config) {
 }
 
 /**
+ * Where each policy change notice stands, in every sync's summary: a dry-run
+ * dispatch is how an operator reads a test's arrival (`test_emails_sent`),
+ * the progress of a send and its `sent_on` without a query typed into
+ * production. Read-only, counts only.
+ *
+ * @returns {Stage}
+ */
+export function policyNoticesStage() {
+	return {
+		id: 'policy-notices',
+		title: 'Policy change notices',
+		note: 'Read-only. sent_on is empty until every account has been dealt with; it is the day a notice_sent_on must carry.',
+		sql:
+			"select n.key as notice, s.status ->> 'state' as state, s.status ->> 'sent_on' as sent_on,\n" +
+			"       s.status ->> 'accounts_left' as accounts_left, s.status ->> 'test_emails_sent' as test_emails_sent,\n" +
+			"       s.status -> 'counts' ->> 'in_app' as in_app, s.status -> 'counts' ->> 'emailed' as emailed,\n" +
+			"       s.status -> 'counts' ->> 'email_waiting' as email_waiting, s.status -> 'counts' ->> 'email_failed' as email_failed,\n" +
+			"       s.status -> 'counts' ->> 'email_unconfirmed' as email_unconfirmed, s.status -> 'counts' ->> 'email_not_reached' as email_not_reached\n" +
+			'  from private.policy_notices n\n' +
+			' cross join lateral (select private.policy_notice_status(n.key) as status) s\n' +
+			' order by n.key;\n',
+	};
+}
+
+/**
  * Upserts each declared flag through private.apply_feature_flag_state, as off,
  * testers or everyone. An absent flag is not in the VALUES list, so it is never touched.
  *

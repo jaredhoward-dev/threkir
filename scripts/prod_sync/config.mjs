@@ -26,6 +26,7 @@ import {
 	functionEnvStage,
 	noticeDatesStage,
 	opsTasksStage,
+	policyNoticesStage,
 	retiredStage,
 	webEnvStage,
 } from './lib/config_stages.mjs';
@@ -151,5 +152,6 @@ export function prodConfigStages(root = REPO, now = new Date()) {
 		webEnvStage(config),
 		cronUrlsStage(config),
 		opsTasksStage(tasks),
+		policyNoticesStage(),
 	];
 }
