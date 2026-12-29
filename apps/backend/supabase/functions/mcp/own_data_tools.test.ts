@@ -43,10 +43,8 @@ const ASKED: AskedChange = {
 };
 
 const SHOWN = 'QX9-CURRENT-TEXT';
-/// `parseQuestionRow` reads only the kinds in QUESTION_KINDS, so the stub
-/// answers with one of those whatever the tool asked about.
 const ROW = {
-  item_kind: 'food',
+  item_kind: 'gym_workout',
   action: 'edit',
   item_name: `Porridge with ${SHOWN} honey`,
   item_date: '2026-12-20T12:30:00+00:00',
@@ -54,6 +52,10 @@ const ROW = {
   after: { calories: 420 },
   time_zone: 'America/New_York',
 };
+const rowFor = (tool: string) => ({
+  ...ROW,
+  item_kind: tool.startsWith('request_saved_meal') ? 'saved_meal' : tool === 'request_water_total' ? 'water_day' : 'gym_workout',
+});
 const FORM = { elicitation: { form: {} } };
 const YES = { action: 'accept', content: {} };
 const NO = { action: 'decline' };
@@ -339,7 +341,7 @@ Deno.test('a waiting request is stored first and then asked in the chat; yes app
       [undefined, 'waiting', 'Nothing has changed yet.'],
     ] as const) {
       const label = `${name} ${JSON.stringify(answer)}`;
-      const { handler, calls } = setup({ question: { row: ROW } });
+      const { handler, calls } = setup({ question: { row: rowFor(name) } });
       const first = await formCall(handler, name, args);
       assertEquals(first.result.resultType, 'input_required', label);
       assertEquals(Object.keys(first.result.inputRequests), ['threkir_question'], label);
@@ -361,7 +363,7 @@ Deno.test('a waiting request is stored first and then asked in the chat; yes app
 
 Deno.test('a refusal from the database asks no question, even of a client that can show one', async () => {
   for (const [name, args] of REQUESTS) {
-    const { handler, calls } = setup({ question: { row: ROW }, fail: new GymWriteError('MCPL1', 'The runner already has 5 changes waiting.') });
+    const { handler, calls } = setup({ question: { row: rowFor(name) }, fail: new GymWriteError('MCPL1', 'The runner already has 5 changes waiting.') });
     const { result } = await formCall(handler, name, args);
     assertEquals([result.isError, result.content[0].text], [true, 'Nothing was changed and nothing was asked: The runner already has 5 changes waiting.'], name);
     assertEquals(calls.length, 1, name);
@@ -370,7 +372,7 @@ Deno.test('a refusal from the database asks no question, even of a client that c
 
 Deno.test('a request already answered, or a repeat, is not asked again in the chat', async () => {
   for (const [name, args] of REQUESTS) {
-    const { handler, calls } = setup({ question: { row: ROW }, status: 'stale' });
+    const { handler, calls } = setup({ question: { row: rowFor(name) }, status: 'stale' });
     const { result } = await formCall(handler, name, args);
     assert(result.content[0].text.startsWith('Nothing was changed: '), name);
     assertEquals(calls.length, 1, name);

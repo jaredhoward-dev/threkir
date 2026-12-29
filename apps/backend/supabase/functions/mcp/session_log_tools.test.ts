@@ -274,7 +274,7 @@ const SHOWN = 'Evening flow QX9-CURRENT-TEXT';
 /// What the question shows is change_question.ts's to test: any row it takes
 /// does here, and none of it may reach a reply.
 const ROW = {
-  item_kind: 'food',
+  item_kind: 'gym_workout',
   action: 'edit',
   item_name: SHOWN,
   item_date: '2026-12-18T12:30:00+00:00',

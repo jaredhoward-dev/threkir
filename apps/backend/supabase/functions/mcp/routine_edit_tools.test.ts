@@ -195,9 +195,8 @@ Deno.test('a request the runner refused, left unanswered or changed under comes 
 
 const FORM = { elicitation: { form: {} } };
 const SHOWN = 'QX9-SHOWN-TEXT';
-// The stub answers with a kind the question can show today; which kinds it shows is decided in change_question.ts.
 const ROW = {
-  item_kind: 'food',
+  item_kind: 'gym_routine',
   action: 'edit',
   item_name: SHOWN,
   item_date: '2026-12-20T07:30:00+00:00',
