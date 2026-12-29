@@ -35,6 +35,7 @@ import { reportFailure } from './failures.ts';
 export const undoRequestId = (entryId: string): string => `undo-${entryId.replaceAll('-', '')}`;
 import {
   deleteFoodText,
+  foodNotice,
   FOOD_DELETE_SCHEMA,
   FOOD_UPDATE_SCHEMA,
   FOOD_WRITE_MAX_ENTRIES,
@@ -206,6 +207,7 @@ export function registerFoodWriteTools(
         repeated,
         day: logged.length > 0 ? await dayAfter(auth.token, auth.extra.userId, logged[0].started_at, zone) : null,
         ...(logged.some((r) => r.item_name === null) ? { names_note: FOOD_NAME_WITHHELD_NOTE } : {}),
+        ...foodNotice(logged),
       };
       return { content: [{ type: 'text' as const, text: logFoodText(result) }], structuredContent: result };
     },
@@ -235,6 +237,7 @@ export function registerFoodWriteTools(
         undo: { entry_id: previous.id, started_at: previous.started_at, ...writeEntryOf(previous) },
         day: await dayAfter(auth.token, auth.extra.userId, entry.started_at, zone),
         ...(entry.item_name === null ? { names_note: FOOD_NAME_WITHHELD_NOTE } : {}),
+        ...foodNotice([entry, previous]),
       };
       return { content: [{ type: 'text' as const, text: updateFoodText(result) }], structuredContent: result };
     },
@@ -266,6 +269,7 @@ export function registerFoodWriteTools(
         ...(deleted.item_name === null
           ? { names_note: restorable_until === null ? `${FOOD_NAME_WITHHELD_NOTE} ${FOOD_UNDO_ONE_DAY_NOTE}` : FOOD_NAME_WITHHELD_NOTE }
           : {}),
+        ...foodNotice([deleted]),
       };
       return { content: [{ type: 'text' as const, text: deleteFoodText(result) }], structuredContent: result };
     },

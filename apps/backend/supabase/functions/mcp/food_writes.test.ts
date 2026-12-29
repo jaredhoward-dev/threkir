@@ -12,7 +12,8 @@ import {
   shownFoodRow,
   writeEntryOf,
 } from './food_writes.ts';
-import { FOOD_NAME_WITHHELD_NOTE, FOOD_UNDO_ONE_DAY_NOTE, type FoodLogRow, type ShownFoodRow } from './nutrition.ts';
+import { FOOD_NAME_WITHHELD_NOTE, FOOD_TEXT_NOTICE, FOOD_UNDO_ONE_DAY_NOTE, type FoodLogRow, type ShownFoodRow } from './nutrition.ts';
+import { HOSTILE_MARK, HOSTILE_TEXTS } from './test_hostile_text.ts';
 import { TEST_RESOURCE, testDeps } from './test_deps.ts';
 import { NO_TOOL_FLAGS } from './tool_flags.ts';
 
@@ -78,6 +79,9 @@ interface Opts {
   repeated?: boolean;
   logged?: ShownFoodRow[];
   nameHeldBack?: boolean;
+  entry?: FoodLogRow;
+  previous?: FoodLogRow;
+  deleted?: FoodLogRow;
   restorableUntil?: string;
 }
 
@@ -100,11 +104,11 @@ function setup(o: Opts = {}) {
     },
     updateFoodEntry: (token, entryId, changes) => {
       calls.push({ dep: 'update', token, args: [entryId, changes] });
-      return o.fail ? Promise.reject(o.fail) : Promise.resolve({ entry: held(row({ calories: 420 })), previous: held(row({ sodium_mg: 5 })) });
+      return o.fail ? Promise.reject(o.fail) : Promise.resolve({ entry: held(o.entry ?? row({ calories: 420 })), previous: held(o.previous ?? row({ sodium_mg: 5 })) });
     },
     deleteFoodEntry: (token, entryId) => {
       calls.push({ dep: 'delete', token, args: [entryId] });
-      return o.fail ? Promise.reject(o.fail) : Promise.resolve({ deleted: held(COFFEE), repeated: o.repeated ?? false, restorable_until: o.restorableUntil ?? null });
+      return o.fail ? Promise.reject(o.fail) : Promise.resolve({ deleted: held(o.deleted ?? COFFEE), repeated: o.repeated ?? false, restorable_until: o.restorableUntil ?? null });
     },
   };
   const deps = testDeps({
@@ -250,7 +254,13 @@ Deno.test('log_food returns what was logged and the day\'s new totals, in the ru
     limit: 1000,
   }]);
   const text = res.result.content[0].text;
-  assertStringIncludes(text, 'Logged 2 food entries: Oats (breakfast, estimate), Coffee (snack).');
+  assertStringIncludes(text, 'Logged 2 food entries. 2026-12-18 so far');
+  assertEquals(JSON.parse(text.split('\n').at(-1)!), {
+    logged: [
+      { entry_id: '1', item_name: 'Oats', meal_slot: 'breakfast', is_estimate: true },
+      { entry_id: '3f000000-0000-4000-8000-0000000c0ffe', item_name: 'Coffee', meal_slot: 'snack', is_estimate: false },
+    ],
+  });
   assertStringIncludes(text, '2026-12-18 so far: at least 405 kcal');
   assertStringIncludes(text, 'of 3 entries, missing calories on 1');
   assert(!text.includes('now totals'), text);
@@ -368,7 +378,11 @@ Deno.test('a retried log_food whose entry the runner renamed to mention heart ra
   assertEquals(body.logged.map((e: { item_name: string | null }) => e.item_name), [null, 'Coffee']);
   assertEquals(body.names_note, FOOD_NAME_WITHHELD_NOTE);
   const text = res.result.content[0].text;
-  assertStringIncludes(text, 'a food whose name is not shown (breakfast, estimate), Coffee (snack)');
+  assertStringIncludes(text, 'These 2 food entries were already in the food log; nothing new was added.');
+  assertEquals(
+    JSON.parse(text.split('\n').at(-1)!).logged.map((e: { item_name: string | null }) => e.item_name),
+    [null, 'Coffee'],
+  );
   assertStringIncludes(text, FOOD_NAME_WITHHELD_NOTE);
   const plain = (await call(setup().handler, MEAL as unknown as Record<string, unknown>)).result;
   assertEquals(plain.structuredContent.names_note, undefined);
@@ -416,7 +430,8 @@ Deno.test('a delete retried after a lost reply hands back the same entry and the
   const again = (await call(setup({ repeated: true }).handler, { entry_id: ENTRY_ID }, 'delete_food_entry')).result;
   assertEquals(again.structuredContent.undo, first.undo);
   assertEquals([first.repeated, again.structuredContent.repeated], [false, true]);
-  assertStringIncludes(again.content[0].text, 'Already deleted Coffee');
+  assertStringIncludes(again.content[0].text, 'The entry was already deleted. To undo');
+  assertEquals(JSON.parse(again.content[0].text.split('\n').at(-1)!).deleted.item_name, 'Coffee');
 });
 
 Deno.test('update and delete refuse a bad id, no change, a user id and an unknown field before calling', async () => {
@@ -476,4 +491,55 @@ Deno.test('log_food spends a tool call first, and over the ceiling writes nothin
   const res = await call(handler, MEAL as unknown as Record<string, unknown>);
   assert(res.result.isError);
   assertEquals(calls.length, 0);
+});
+
+function marked(value: unknown, key = '', out: Array<[string, string]> = []): Array<[string, string]> {
+  if (typeof value === 'string') {
+    if (value.includes(HOSTILE_MARK)) out.push([key, value]);
+  } else if (Array.isArray(value)) for (const v of value) marked(v, key, out);
+  else if (value !== null && typeof value === 'object') for (const [k, v] of Object.entries(value)) marked(v, k, out);
+  return out;
+}
+
+Deno.test('a food write hands a name back only as the value of item_name, beside the notice, in no sentence of its own', async () => {
+  for (const hostile of HOSTILE_TEXTS) {
+    const planted = row({ item_name: hostile.text });
+    const replies = [
+      ['log_food', MEAL as unknown as Record<string, unknown>, setup({ logged: [planted, COFFEE] }), 1],
+      ['log_food', MEAL as unknown as Record<string, unknown>, setup({ logged: [planted], repeated: true }), 1],
+      ['update_food_entry', { entry_id: ENTRY_ID, calories: 420 }, setup({ entry: planted, previous: planted }), 2],
+      ['delete_food_entry', { entry_id: ENTRY_ID }, setup({ deleted: planted }), 2],
+      ['delete_food_entry', { entry_id: ENTRY_ID }, setup({ deleted: planted, repeated: true, restorableUntil: '2026-12-25T12:00:00Z' }), 2],
+    ] as const;
+    for (const [name, args, { handler }, inBody] of replies) {
+      const where = `${name}, ${hostile.id}`;
+      const listed = await rpc(handler, { method: 'tools/list' });
+      assert(!JSON.stringify(listed).includes(HOSTILE_MARK), `${where}: planted text reached tools/list`);
+      const res = (await call(handler, args, name)).result;
+      assert(!res.isError, `${where}: ${JSON.stringify(res.content)}`);
+      const body = res.structuredContent;
+      const text: string = res.content[0].text;
+
+      const inReply = marked(body);
+      assertEquals(inReply.length, inBody, `${where}: the planted name was not read`);
+      for (const [key, value] of inReply) assertEquals([key, value], ['item_name', hostile.text], where);
+      assertEquals(body.notice, FOOD_TEXT_NOTICE, where);
+
+      const lines = text.split('\n');
+      assertEquals(lines.length, 3, `${where}: a line break in a name made a line of its own: ${text}`);
+      assert(!lines[0].includes(HOSTILE_MARK), `${where}: the name sits in the connector's own sentence: ${lines[0]}`);
+      assertEquals(lines[1], FOOD_TEXT_NOTICE, where);
+      const inText = marked(JSON.parse(lines[2]));
+      assertEquals(inText, [['item_name', hostile.text]], where);
+    }
+  }
+});
+
+Deno.test('a food write that shows no name carries no notice, and an undo that holds the old name does', async () => {
+  const none = (await call(setup({ nameHeldBack: true }).handler, { entry_id: ENTRY_ID }, 'delete_food_entry')).result;
+  assertEquals(none.structuredContent.notice, undefined);
+  assert(!none.content[0].text.includes(FOOD_TEXT_NOTICE), none.content[0].text);
+  const changed = (await call(setup().handler, { entry_id: ENTRY_ID, calories: 420 }, 'update_food_entry')).result;
+  assertEquals(changed.structuredContent.undo.item_name, 'Oats');
+  assertEquals(changed.structuredContent.notice, FOOD_TEXT_NOTICE);
 });

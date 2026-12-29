@@ -11,7 +11,7 @@
 /// gained by mistake still would not reach the assistant.
 
 import { fromJsonSchema, type McpServer } from 'npm:@modelcontextprotocol/server@2.6.0';
-import { logFoodText } from './food_writes.ts';
+import { foodNotice, logFoodText } from './food_writes.ts';
 import { connectorAuth, type McpDeps, type NutritionDeps, READ_ONLY, textResult, toolError, WRITE } from './handler.ts';
 import { foodLogEntry, MEAL_SLOTS, type MealSlot, type ShownFoodRow, TARGET_NUTRIENTS, type TargetNutrient } from './nutrition.ts';
 import { BAD_TIME, foodDayReads, foodWriteCall } from './nutrition_tools.ts';
@@ -221,14 +221,16 @@ export function registerSavedMealTools(
       if (!res.ok) return toolError(res.refusal);
       const { logged, repeated } = res.value;
       const day = logged.length > 0 ? await dayAfter(auth.token, auth.extra.userId, logged[0].started_at, zone) : null;
-      const entries = logged.map((r) => foodLogEntry({ ...r, item_name: r.item_name ?? 'a food whose name is not shown' }, zone.timeZone));
+      const entries = logged.map((r) => foodLogEntry(r, zone.timeZone));
+      const names_note = logged.some((r) => r.item_name === null) ? { names_note: SAVED_MEAL_NAME_WITHHELD_NOTE } : {};
       return {
-        content: [{ type: 'text' as const, text: logFoodText({ logged: entries, repeated, day }) }],
+        content: [{ type: 'text' as const, text: logFoodText({ logged: entries, repeated, day, ...names_note, ...foodNotice(logged) }) }],
         structuredContent: {
-          logged: entries.map((e, i) => ({ ...e, item_name: logged[i].item_name })),
+          logged: entries,
           repeated,
           day,
-          ...(logged.some((r) => r.item_name === null) ? { names_note: SAVED_MEAL_NAME_WITHHELD_NOTE } : {}),
+          ...foodNotice(logged),
+          ...names_note,
         },
       };
     },
