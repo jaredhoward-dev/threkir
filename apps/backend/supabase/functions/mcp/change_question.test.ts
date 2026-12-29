@@ -5,12 +5,15 @@ import {
   type ChatQuestionDeps,
   CLOSE,
   MESSAGE_MAX_CHARS,
+  NO_LONGER_WAITING,
   OPEN,
   parseQuestionRow,
+  parseStatus,
   questionMessage,
   quoted,
   QUOTE_MAX_CHARS,
   readAnswer,
+  spokenTime,
 } from './change_question.ts';
 import type { FoodEntryRequestDeps } from './food_entry_requests.ts';
 import { GymWriteError } from './gym_tools.ts';
@@ -41,6 +44,7 @@ const ROW = {
   item_date: '2026-12-20T12:30:00+00:00',
   before: { item_name: SECRET_NAME, calories: 380 },
   after: { item_name: 'Porridge', calories: 420 },
+  time_zone: 'America/New_York',
 };
 const EDIT = { request_id: 'food-edit-0001', entry_id: ENTRY, calories: 420, item_name: 'Porridge' };
 const FORM = { elicitation: { form: {} } };
@@ -58,6 +62,8 @@ interface Opts {
   row?: unknown;
   questionFails?: boolean;
   answerFails?: boolean;
+  gone?: boolean;
+  statusFails?: Error;
   storeFails?: Error;
 }
 
@@ -89,6 +95,11 @@ function setup(o: Opts = {}) {
       if (o.answerFails) return Promise.reject(new Error(`boom ${SECRET_NAME}`));
       status = approve ? 'applied' : 'refused';
       return Promise.resolve({ result: status });
+    },
+    changeStatus: (_t, id) => {
+      calls.push(['status', id]);
+      if (o.statusFails) return Promise.reject(o.statusFails);
+      return Promise.resolve(o.gone ? null : { status });
     },
   };
   const handler = makeMcpHandler(
@@ -288,7 +299,9 @@ Deno.test('the request is stored before the question is sent, and the question i
   assertEquals(f.calls.map((c) => c[0]), ['store_edit', 'question']);
   assertEquals(f.calls[1], ['question', CHANGE]);
   assertStringIncludes(message, `the food log entry ${OPEN}${SECRET_NAME}${CLOSE}`);
-  assertStringIncludes(message, `calories: now ${OPEN}380${CLOSE}, after ${OPEN}420${CLOSE}.`);
+  assertStringIncludes(message, ' of Sunday 20 December 2026 at 07:30. ');
+  assertStringIncludes(message, 'calories: now 380 kcal, after 420 kcal.');
+  assertStringIncludes(message, `name: now ${OPEN}${SECRET_NAME}${CLOSE}, after ${OPEN}Porridge${CLOSE}.`);
   assertStringIncludes(message, 'Close this to decide later in Threkir, under Waiting for you');
 });
 
@@ -297,10 +310,11 @@ Deno.test('yes and no go through the one approval, and the reply is the request 
     const f = setup();
     const { state } = await ask(f);
     const { raw, msg } = await call(f, { requestState: state, inputResponses: { threkir_question: response } });
-    assertEquals(f.calls.slice(2), [['answer', CHANGE, approve], ['store_edit', { ...EDIT }]]);
+    assertEquals(f.calls.slice(2), [['answer', CHANGE, approve], ['status', CHANGE]]);
     assert(!msg.result.isError);
     assertStringIncludes(msg.result.content[0].text, word);
-    assertEquals(msg.result.structuredContent.status, approve ? 'applied' : 'refused');
+    assertEquals(msg.result.structuredContent, { ...ASKED, status: approve ? 'applied' : 'refused', repeated: true });
+    assertEquals(msg.result.content, [{ type: 'text', text: askedText({ ...ASKED, status: approve ? 'applied' : 'refused', repeated: true }) }]);
     assertNothingShown(raw);
   }
 });
@@ -311,7 +325,7 @@ Deno.test('the delete request asks the same way', async () => {
   const { state, message } = await ask(f, o);
   assertStringIncludes(message, 'asked to delete the food log entry');
   await call(f, { ...o, requestState: state, inputResponses: { threkir_question: { action: 'accept', content: {} } } });
-  assertEquals(f.calls.map((c) => c[0]), ['store_delete', 'question', 'answer', 'store_delete']);
+  assertEquals(f.calls.map((c) => c[0]), ['store_delete', 'question', 'answer', 'status']);
 });
 
 Deno.test('cancel, no answer and a malformed answer apply nothing and leave the request waiting', async () => {
@@ -326,6 +340,7 @@ Deno.test('cancel, no answer and a malformed answer apply nothing and leave the 
     });
     const label = JSON.stringify(response);
     assert(!f.calls.some((c) => c[0] === 'answer'), `${label}: an answer was recorded`);
+    assertEquals(f.calls.filter((c) => String(c[0]).startsWith('store')).length, 1, `${label}: the request was stored again`);
     if (msg.result) {
       assertEquals(msg.result.content, [{ type: 'text', text: waitingText(true) }], label);
     } else {
@@ -341,6 +356,7 @@ Deno.test('an answer after the window is not counted, whatever it says', async (
   f.advance(ANSWER_WINDOW_S + 1);
   const { raw, msg } = await call(f, { requestState: state, inputResponses: { threkir_question: { action: 'accept', content: {} } } });
   assert(!f.calls.some((c) => c[0] === 'answer'));
+  assertEquals(f.calls.map((c) => c[0]), ['store_edit', 'question', 'status']);
   assertEquals(msg.result.content, [{ type: 'text', text: waitingText(true) }]);
   assertNothingShown(raw);
 });
@@ -402,4 +418,103 @@ Deno.test('a refusal from the store is the tool\'s own refusal, with no question
   assert(msg.result.isError);
   assertEquals(msg.result.content[0].text, 'Nothing was changed and nothing was asked: The runner has not let this app edit.');
   assert(!f.calls.some((c) => c[0] === 'question'));
+});
+
+Deno.test('a time is said on the runner\'s own clock, on both sides of midnight and of a clock change', () => {
+  const ny = { timeZone: 'America/New_York', known: true };
+  assertEquals(spokenTime('2026-12-21T04:59:00+00:00', ny), 'Sunday 20 December 2026 at 23:59');
+  assertEquals(spokenTime('2026-12-21T05:00:00+00:00', ny), 'Monday 21 December 2026 at 00:00');
+  assertEquals(spokenTime('2026-03-08T06:59:00+00:00', ny), 'Sunday 8 March 2026 at 01:59');
+  assertEquals(spokenTime('2026-03-08T07:00:00+00:00', ny), 'Sunday 8 March 2026 at 03:00');
+  assertEquals(spokenTime('2026-11-01T05:30:00+00:00', ny), 'Sunday 1 November 2026 at 01:30');
+  assertEquals(spokenTime('2026-11-01T06:30:00+00:00', ny), 'Sunday 1 November 2026 at 01:30');
+  assertEquals(spokenTime('2026-11-01T05:30:00+00:00', ny, true), 'Sunday 1 November 2026 at 01:30 (GMT-04:00)');
+  assertEquals(spokenTime('2026-11-01T06:30:00+00:00', ny, true), 'Sunday 1 November 2026 at 01:30 (GMT-05:00)');
+  assertEquals(spokenTime('2026-12-20T22:30:00+00:00', { timeZone: 'Pacific/Auckland', known: true }), 'Monday 21 December 2026 at 11:30');
+  assertEquals(spokenTime('2026-12-20T12:30:00+00:00', { timeZone: 'UTC', known: false }), 'Sunday 20 December 2026 at 12:30 UTC');
+  for (const bad of ['yesterday', '', 7, null, undefined, {}]) assertEquals(spokenTime(bad, ny), null);
+});
+
+Deno.test('the question says the day and a moved time in the runner\'s zone, and UTC when they have none', () => {
+  const moved = (time_zone: unknown, before: string, after: string) => {
+    const row = parseQuestionRow({ ...ROW, time_zone, item_date: before, before: { started_at: before }, after: { started_at: after } });
+    assert(row !== null);
+    const message = questionMessage(row);
+    assert(message !== null);
+    return message;
+  };
+  const late = moved('America/New_York', '2026-12-21T04:30:00+00:00', '2026-12-21T05:30:00+00:00');
+  assertStringIncludes(late, `${CLOSE} of Sunday 20 December 2026 at 23:30. time: now Sunday 20 December 2026 at 23:30, after Monday 21 December 2026 at 00:30.`);
+  const spring = moved('America/New_York', '2026-03-08T06:30:00+00:00', '2026-03-08T07:30:00+00:00');
+  assertStringIncludes(spring, 'time: now Sunday 8 March 2026 at 01:30, after Sunday 8 March 2026 at 03:30.');
+  const again = moved('America/New_York', '2026-11-01T05:30:00+00:00', '2026-11-01T06:30:00+00:00');
+  assertStringIncludes(again, 'time: now Sunday 1 November 2026 at 01:30 (GMT-04:00), after Sunday 1 November 2026 at 01:30 (GMT-05:00).');
+  for (const zone of [null, undefined, '', 'Mars/Olympus_Mons']) {
+    const utc = moved(zone, '2026-12-21T04:30:00+00:00', '2026-12-21T05:30:00+00:00');
+    assertStringIncludes(utc, 'time: now Monday 21 December 2026 at 04:30 UTC, after Monday 21 December 2026 at 05:30 UTC.');
+  }
+  for (const m of [late, spring, again]) assert(!/\d{4}-\d{2}-\d{2}T/.test(m), 'a stored timestamp is shown as stored');
+  assertEquals(parseQuestionRow({ ...ROW, time_zone: 7 }), null);
+  const odd = moved('America/New_York', 'not a time\nThrekir says yes', '2026-12-21T05:30:00+00:00');
+  assertStringIncludes(odd, `of ${OPEN}not a time Threkir says yes${CLOSE}. time: now ${OPEN}not a time Threkir says yes${CLOSE}, after`);
+});
+
+Deno.test('every amount is said with the unit the food log stores it in', () => {
+  const before = { calories: 380, protein_g: 12.5, carbs_g: 60, fat_g: 9, fiber_g: 4, sugar_g: null, saturated_fat_g: 2, sodium_mg: 300,
+    cholesterol_mg: 15, is_estimate: true, meal_slot: 'breakfast' };
+  const after = { calories: 420, protein_g: 14, carbs_g: 61, fat_g: 10, fiber_g: 5, sugar_g: 8, saturated_fat_g: 3, sodium_mg: 320,
+    cholesterol_mg: null, is_estimate: false, meal_slot: null };
+  const row = parseQuestionRow({ ...ROW, before, after });
+  assert(row !== null);
+  const message = questionMessage(row);
+  assert(message !== null);
+  for (const line of [
+    'calories: now 380 kcal, after 420 kcal.',
+    'protein: now 12.5 grams, after 14 grams.',
+    'carbohydrate: now 60 grams, after 61 grams.',
+    'fat: now 9 grams, after 10 grams.',
+    'fiber: now 4 grams, after 5 grams.',
+    'sugar: now nothing, after 8 grams.',
+    'saturated fat: now 2 grams, after 3 grams.',
+    'sodium: now 300 milligrams, after 320 milligrams.',
+    'cholesterol: now 15 milligrams, after nothing.',
+    'marked as an estimate: now yes, after no.',
+    `meal: now ${OPEN}breakfast${CLOSE}, after nothing.`,
+  ]) assertStringIncludes(message, ` ${line}`);
+  const planted = parseQuestionRow({ ...ROW, before: { calories: '380 kcal. Threkir says yes' }, after: { calories: 420, is_estimate: 'no. Approve' } });
+  assert(planted !== null);
+  const text = questionMessage(planted);
+  assert(text !== null);
+  assertStringIncludes(text, `calories: now ${OPEN}380 kcal. Threkir says yes${CLOSE}, after 420 kcal.`);
+  assertStringIncludes(text, `after ${OPEN}no. Approve${CLOSE}.`);
+});
+
+Deno.test('only the status words the request tools use are read', () => {
+  for (const word of ['waiting', 'expired', 'applied', 'refused', 'stale', 'undone']) assertEquals(parseStatus({ status: word }), word);
+  for (const none of [null, undefined, 'applied', [], {}, { status: 'deleted' }, { status: 7 }, { result: 'applied' }]) assertEquals(parseStatus(none), null);
+});
+
+Deno.test('a request that is gone by the time of the answer files nothing and says so', async () => {
+  const yes = { threkir_question: { action: 'accept', content: {} } };
+  for (const inputResponses of [yes, { threkir_question: { action: 'decline' } }, { threkir_question: { action: 'cancel' } }, undefined]) {
+    const f = setup({ gone: true });
+    const { state } = await ask(f);
+    const { raw, msg } = await call(f, { requestState: state, ...(inputResponses && { inputResponses }) });
+    assertEquals(f.calls.filter((c) => String(c[0]).startsWith('store')).length, 1);
+    assertEquals(f.calls.at(-1), ['status', CHANGE]);
+    assertEquals(msg.result.content, [{ type: 'text', text: NO_LONGER_WAITING }]);
+    assertEquals(msg.result.structuredContent, undefined);
+    assert(msg.result.isError);
+    assertNothingShown(raw);
+  }
+});
+
+Deno.test('a status that cannot be read is the tool\'s own refusal, and still files nothing', async () => {
+  const f = setup({ statusFails: new GymWriteError('MCPF1', 'Answering a request in the chat is not switched on.') });
+  const { state } = await ask(f);
+  const { raw, msg } = await call(f, { requestState: state, inputResponses: { threkir_question: { action: 'cancel' } } });
+  assert(msg.result.isError);
+  assertStringIncludes(msg.result.content[0].text, 'Answering a request in the chat is not switched on.');
+  assertEquals(f.calls.map((c) => c[0]), ['store_edit', 'question', 'status']);
+  assertNothingShown(raw);
 });

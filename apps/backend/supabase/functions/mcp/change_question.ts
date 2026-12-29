@@ -6,8 +6,9 @@
 /// yes or no inside the window leaves the request under "Waiting for you".
 ///
 /// What the question shows is read from the stored request, never from the
-/// call, and never enters a reply: every reply is the request tool's own, read
-/// back from the request's status.
+/// call, and never enters a reply: every reply is the request tool's own. After
+/// an answer the status is read by the request's id and nothing is stored again
+/// (decisions § 3567).
 
 import {
   CLIENT_CAPABILITIES_META_KEY,
@@ -16,6 +17,7 @@ import {
   PROTOCOL_VERSION_META_KEY,
 } from 'npm:@modelcontextprotocol/server@2.6.0';
 import { reportFailure, type ReportFailure } from './failures.ts';
+import { resolveTimeZone } from './training.ts';
 
 export const QUESTION_KEY = 'threkir_question';
 
@@ -46,6 +48,9 @@ export interface QuestionState {
   tool: QuestionTool;
   id: string;
   asked_at_ms: number;
+  /// The request tool's own reply as it stood when the question was sent: the
+  /// fields a waiting reply always held, and nothing the question showed.
+  stored: StoredRequest;
 }
 
 export interface ChangeQuestionRow {
@@ -55,6 +60,8 @@ export interface ChangeQuestionRow {
   item_date: string | null;
   before: Record<string, unknown>;
   after: Record<string, unknown>;
+  /// The runner's own zone from their settings; null when they have none.
+  time_zone: string | null;
 }
 
 export interface ChatQuestionDeps {
@@ -65,6 +72,9 @@ export interface ChatQuestionDeps {
   /// `public.mcp_answer_change_request`: the approval the app's own screen
   /// uses, for the app's own waiting request.
   answerChange: (token: string, changeId: string, approve: boolean) => Promise<unknown>;
+  /// `public.mcp_change_request_status`: how the app's own request stands,
+  /// read by its id; null when that request is gone.
+  changeStatus: (token: string, changeId: string) => Promise<unknown>;
 }
 
 export interface ChatQuestion {
@@ -113,13 +123,15 @@ export function parseQuestionRow(data: unknown): ChangeQuestionRow | null {
   const date = data.item_date;
   if (name !== null && typeof name !== 'string') return null;
   if (date !== null && typeof date !== 'string') return null;
+  const zone = data.time_zone;
+  if (zone !== null && zone !== undefined && typeof zone !== 'string') return null;
   const before = isObject(data.before) ? data.before : {};
   const after = isObject(data.after) ? data.after : {};
   if (data.action === 'edit') {
     const fields = Object.keys(after);
     if (fields.length === 0 || fields.length > FIELDS_MAX || !fields.every((f) => FIELD_NAME.test(f))) return null;
   }
-  return { item_kind: data.item_kind as QuestionKind, action: data.action, item_name: name, item_date: date, before, after };
+  return { item_kind: data.item_kind as QuestionKind, action: data.action, item_name: name, item_date: date, before, after, time_zone: zone ?? null };
 }
 
 const WHAT: Record<QuestionKind, string> = { food: 'food log entry' };
@@ -128,15 +140,87 @@ const NOT_THREKIR =
 const HOW_TO_ANSWER =
   'Yes makes it happen now. No refuses it. Close this to decide later in Threkir, under Waiting for you, within 24 hours.';
 
-/// Threkir's fixed words around quoted values. Null when it would not fit
-/// what Claude shows whole.
+const UNITS: Record<string, string> = { kcal: 'kcal', g: 'grams', mg: 'milligrams' };
+
+/// What the question calls each field of a food log entry and the unit its
+/// number is stored in. A field not named here is shown by its own name, quoted.
+const FIELDS: Record<string, { label: string; unit?: keyof typeof UNITS; kind?: 'time' | 'flag' }> = {
+  item_name: { label: 'name' },
+  meal_slot: { label: 'meal' },
+  started_at: { label: 'time', kind: 'time' },
+  calories: { label: 'calories', unit: 'kcal' },
+  protein_g: { label: 'protein', unit: 'g' },
+  carbs_g: { label: 'carbohydrate', unit: 'g' },
+  fat_g: { label: 'fat', unit: 'g' },
+  fiber_g: { label: 'fiber', unit: 'g' },
+  sugar_g: { label: 'sugar', unit: 'g' },
+  saturated_fat_g: { label: 'saturated fat', unit: 'g' },
+  sodium_mg: { label: 'sodium', unit: 'mg' },
+  cholesterol_mg: { label: 'cholesterol', unit: 'mg' },
+  is_estimate: { label: 'marked as an estimate', kind: 'flag' },
+};
+
+interface Zone {
+  timeZone: string;
+  known: boolean;
+}
+
+function zoneOf(row: ChangeQuestionRow): Zone {
+  const timeZone = resolveTimeZone(row.time_zone);
+  return { timeZone, known: row.time_zone !== null && row.time_zone !== '' && timeZone === row.time_zone };
+}
+
+/// A stored instant in plain words on the runner's own clock, e.g. "Sunday 20
+/// December 2026 at 07:30"; it says UTC when the runner has no zone set. Null
+/// when the value is not an instant.
+export function spokenTime(value: unknown, zone: Zone, withOffset = false): string | null {
+  const ms = typeof value === 'string' ? Date.parse(value) : NaN;
+  if (!Number.isFinite(ms)) return null;
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: zone.timeZone,
+    hourCycle: 'h23',
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    ...(withOffset && { timeZoneName: 'longOffset' as const }),
+  }).formatToParts(new Date(ms));
+  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? '';
+  const said = `${get('weekday')} ${get('day')} ${get('month')} ${get('year')} at ${get('hour')}:${get('minute')}`;
+  if (!zone.known) return `${said} UTC`;
+  return withOffset ? `${said} (${get('timeZoneName')})` : said;
+}
+
+function shown(field: string, value: unknown, zone: Zone, withOffset: boolean): string {
+  if (value === null || value === undefined) return 'nothing';
+  const spec = FIELDS[field];
+  if (spec?.kind === 'time') return spokenTime(value, zone, withOffset) ?? quoted(value);
+  if (spec?.kind === 'flag' && typeof value === 'boolean') return value ? 'yes' : 'no';
+  if (spec?.unit && typeof value === 'number' && Number.isFinite(value)) return `${value} ${UNITS[spec.unit]}`;
+  return quoted(value);
+}
+
+function changeLine(field: string, row: ChangeQuestionRow, zone: Zone): string {
+  const label = FIELDS[field]?.label ?? field.replaceAll('_', ' ');
+  const pair = (withOffset: boolean) => [shown(field, row.before[field], zone, withOffset), shown(field, row.after[field], zone, withOffset)];
+  let [now, after] = pair(false);
+  // The hour a clock repeats when it goes back: two instants, one reading.
+  if (now === after) [now, after] = pair(true);
+  return `${label}: now ${now}, after ${after}.`;
+}
+
+/// Threkir's fixed words around quoted values. Times are in the runner's own
+/// zone and amounts carry the unit the food log stores them in. Null when it
+/// would not fit what Claude shows whole.
 export function questionMessage(row: ChangeQuestionRow): string | null {
-  const item = `the ${WHAT[row.item_kind]} ${quoted(row.item_name)}${row.item_date === null ? '' : ` of ${quoted(row.item_date)}`}`;
+  const zone = zoneOf(row);
+  const when = row.item_date === null ? '' : ` of ${spokenTime(row.item_date, zone) ?? quoted(row.item_date)}`;
+  const item = `the ${WHAT[row.item_kind]} ${quoted(row.item_name)}${when}`;
   const body = row.action === 'delete'
     ? `A connected app asked to delete ${item}. It would go to Recently deleted, where you can restore it for 28 days.`
-    : `A connected app asked to change ${item}. ${
-      Object.keys(row.after).sort().map((f) => `${f.replaceAll('_', ' ')}: now ${quoted(row.before[f])}, after ${quoted(row.after[f])}.`).join(' ')
-    }`;
+    : `A connected app asked to change ${item}. ${Object.keys(row.after).sort().map((f) => changeLine(f, row, zone)).join(' ')}`;
   const message = `Threkir is asking you, not the assistant. ${body} ${HOW_TO_ANSWER} ${NOT_THREKIR}`;
   return [...message].length <= MESSAGE_MAX_CHARS ? message : null;
 }
@@ -177,7 +261,24 @@ function verifiedState(ctx: QuestionContext, tool: QuestionTool): QuestionState 
     return null;
   }
   if (!isObject(state) || state.tool !== tool || typeof state.id !== 'string' || typeof state.asked_at_ms !== 'number') return null;
+  if (!isObject(state.stored) || state.stored.change_id !== state.id) return null;
   return state as unknown as QuestionState;
+}
+
+const STATUSES = ['waiting', 'expired', 'applied', 'refused', 'stale', 'undone'] as const;
+
+/// The status word of `public.mcp_change_request_status`; null when the
+/// request is gone or the word is not one the request tools use.
+export function parseStatus(data: unknown): StoredRequest['status'] | null {
+  const word = isObject(data) ? data.status : null;
+  return (STATUSES as readonly unknown[]).includes(word) ? (word as StoredRequest['status']) : null;
+}
+
+export const NO_LONGER_WAITING =
+  'That request is no longer waiting: a newer request replaced it, or the runner undid it or removed the entry in Threkir. Nothing new was asked. Read the entry again before saying what it holds, and ask with a new request_id only if the runner still wants a change.';
+
+function goneReply() {
+  return { content: [{ type: 'text' as const, text: NO_LONGER_WAITING }], isError: true };
 }
 
 export interface StoredRequest {
@@ -189,7 +290,8 @@ export interface StoredRequest {
 /// A request tool's whole body after its own checks: `store` files the
 /// request (and, repeated with the same request_id, answers how it stands)
 /// and `reply` is the tool's reply for it. With no `question` this is
-/// `reply(await store())`, which is what the tool did before.
+/// `reply(await store())`, which is what the tool did before. The call that
+/// carries an answer never stores: it reads the status by the request's id.
 export async function askOrWait<R extends StoredRequest, T>(
   question: ChatQuestion | undefined,
   ctx: unknown,
@@ -197,7 +299,7 @@ export async function askOrWait<R extends StoredRequest, T>(
   tool: QuestionTool,
   store: () => Promise<R>,
   reply: (stored: R) => T,
-): Promise<T | ReturnType<typeof inputRequired>> {
+): Promise<T | ReturnType<typeof inputRequired> | ReturnType<typeof goneReply>> {
   if (!question) return reply(await store());
   const c = ctx as QuestionContext;
 
@@ -213,7 +315,8 @@ export async function askOrWait<R extends StoredRequest, T>(
         await reportFailure(question.report, 'chat question answer', e);
       }
     }
-    return reply(await store());
+    const status = parseStatus(await question.deps.changeStatus(token, state.id));
+    return status === null ? goneReply() : reply({ ...(state.stored as R), status, repeated: true });
   }
 
   const stored = await store();
@@ -224,7 +327,7 @@ export async function askOrWait<R extends StoredRequest, T>(
     if (message === null) return reply(stored);
     return inputRequired({
       inputRequests: { [QUESTION_KEY]: inputRequired.elicit({ message, requestedSchema: { type: 'object', properties: {} } }) },
-      requestState: await question.mint({ tool, id: stored.change_id, asked_at_ms: question.now() }, ctx),
+      requestState: await question.mint({ tool, id: stored.change_id, asked_at_ms: question.now(), stored }, ctx),
     });
   } catch (e) {
     await reportFailure(question.report, 'chat question', e);

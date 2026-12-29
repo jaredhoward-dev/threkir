@@ -10672,6 +10672,7 @@ export type Database = {
       mcp_badges_and_streaks: { Args: never; Returns: Json }
       mcp_challenges: { Args: never; Returns: Json }
       mcp_change_question: { Args: { p_id: string }; Returns: Json }
+      mcp_change_request_status: { Args: { p_id: string }; Returns: Json }
       mcp_consent_page: { Args: never; Returns: number }
       mcp_correct_added_water: {
         Args: { p_addition_id: string; p_amount: number; p_unit: string }
