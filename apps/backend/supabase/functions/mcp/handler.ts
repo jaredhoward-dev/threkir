@@ -712,7 +712,7 @@ function buildServer(deps: McpDeps, now: () => number, flags: ToolFlags): McpSer
     registerPlanUpkeepTools(server, deps.planUpkeep, (auth) => connectorAuth(auth as AuthInfo | undefined).token);
   }
   if (flags.own_data_write && deps.ownData) {
-    registerSessionChangeTools(server, deps.ownData, (auth) => connectorAuth(auth as AuthInfo | undefined).token);
+    registerSessionChangeTools(server, deps.ownData, (auth) => connectorAuth(auth as AuthInfo | undefined).token, question);
   }
   if (flags.own_data_write && deps.ownData) {
     registerOwnDataTools(server, deps.ownData, { water: flags.water_write && flags.food_log, savedMeals: flags.saved_meals }, (auth) =>
@@ -734,7 +734,7 @@ function buildServer(deps: McpDeps, now: () => number, flags: ToolFlags): McpSer
     registerSavedRouteTools(server, deps.savedRoutes, (auth) => connectorAuth(auth as AuthInfo | undefined).token);
   }
   if (flags.settings && deps.settings) {
-    registerSettingsTools(server, deps.settings, flags.own_data_write, (auth) => connectorAuth(auth as AuthInfo | undefined).token);
+    registerSettingsTools(server, deps.settings, flags.own_data_write, (auth) => connectorAuth(auth as AuthInfo | undefined).token, question);
   }
   if (flags.run_notes && deps.runNotes) {
     registerRunNotesTools(server, deps.runNotes, (auth) => connectorAuth(auth as AuthInfo | undefined).token);

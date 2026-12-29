@@ -9,8 +9,14 @@
 /// request_session_edit and request_session_delete ask the runner to approve a
 /// change to any finished session of theirs, through the gym workout's own
 /// request functions (migration 20280604100100) behind `mcp_own_data_write`.
+/// The runner answers in Threkir, or on Threkir's own question in the chat
+/// (change_question.ts), where a yes applies the request within the same call,
+/// so both carry `destructiveHint: true` and one description true with the
+/// question on or off (decisions § 3568).
 
 import type { McpServer } from 'npm:@modelcontextprotocol/server@2.6.0';
+import { askOrWait, type ChatQuestion, type QuestionTool } from './change_question.ts';
+import { ANSWERED_BY_THE_RUNNER } from './food_entry_requests.ts';
 import { GYM_LOG_MAX_DURATION_S, GYM_LOGS_A_DAY } from './gym_log_tools.ts';
 import { GymWriteError } from './gym_tools.ts';
 import {
@@ -151,7 +157,7 @@ export type SessionEditRequest = {
 
 export type SessionChangeDeps = Pick<OwnDataDeps, 'requestWorkoutEdit' | 'requestWorkoutDelete'>;
 
-const ASKS = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false } as const;
+const ASKS = { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false } as const;
 const ASK_REQUEST_ID = {
   type: 'string',
   pattern: REQUEST_ID_PATTERN,
@@ -159,13 +165,15 @@ const ASK_REQUEST_ID = {
     'A new UUID you make up for this one request. Send the same request_id again only to retry the same call (after a timeout or a lost reply): a repeat answers how the first one stands and asks nothing new.',
 } as const;
 const SESSION_ID = { type: 'string', pattern: UUID_PATTERN, description: 'workout_id from list_workout_sessions.' } as const;
-const ONLY_ASKS =
-  `This only asks. Nothing changes when you call it: Threkir shows the runner the request, and only their own answer ${WHERE_TO_ANSWER}, applies it. A yes in this chat does not count, so never say it is done: say that it is waiting for them there, for 24 hours. A new request about the same session replaces your earlier one still waiting. At most ${OWN_CHANGES_WAITING} requests can wait at a time. A session you logged yourself by mistake is taken back with undo_gym_workout, if that tool is offered.`;
+const HOW_IT_WORKS =
+  `${ANSWERED_BY_THE_RUNNER} Threkir stores the request, and the runner answers it ${WHERE_TO_ANSWER}. Where the app they are using can show it, Threkir may also put its own question to the runner in this chat while you call this, and their yes on it applies the request at once, within this call. A yes the runner types to you does not count, and you cannot answer Threkir's question for them. So read the reply: say it is done only when the reply says it is; otherwise say that it is waiting for them there, for 24 hours. If the session changes before they answer, the request is closed and nothing is overwritten. A new request about the same session replaces your earlier one still waiting. At most ${OWN_CHANGES_WAITING} requests can wait at a time. A session you logged yourself by mistake is taken back with undo_gym_workout, if that tool is offered.`;
 
-async function ask(request: () => Promise<AskedChange>) {
+async function ask(question: ChatQuestion | undefined, ctx: unknown, token: string, tool: QuestionTool, request: () => Promise<AskedChange>) {
   try {
-    const body = await request();
-    return { content: [{ type: 'text' as const, text: askedText(body) }], structuredContent: body };
+    return await askOrWait(question, ctx, token, tool, request, (body) => ({
+      content: [{ type: 'text' as const, text: askedText(body) }],
+      structuredContent: body,
+    }));
   } catch (err) {
     const refused = ownDataErrorText(err);
     if (refused === null) throw err;
@@ -173,13 +181,18 @@ async function ask(request: () => Promise<AskedChange>) {
   }
 }
 
-export function registerSessionChangeTools(server: McpServer, deps: SessionChangeDeps, tokenOf: (authInfo: unknown) => string): void {
+export function registerSessionChangeTools(
+  server: McpServer,
+  deps: SessionChangeDeps,
+  tokenOf: (authInfo: unknown) => string,
+  question?: ChatQuestion,
+): void {
   server.registerTool(
     'request_session_edit',
     {
       title: 'Ask the runner to approve an edit to a finished session',
       description:
-        `Asks the runner to approve a correction to one finished follow-along session in their history: its title, notes, start or length. Use it when the runner says one of those is wrong, and read the session with list_workout_sessions first. Send only what should change; a field you leave out stays as it is. The steps of a session, what was skipped and how it reads (completed or partial) come from its plan and cannot be changed: if those are wrong, the runner can delete the session and it can be logged again. ${ONLY_ASKS} Connected apps can ask for at most ${OWN_EDITS_A_DAY} edits a day.`,
+        `Asks the runner to approve a correction to one finished follow-along session in their history: its title, notes, start or length. Use it when the runner says one of those is wrong, and read the session with list_workout_sessions first. Send only what should change; a field you leave out stays as it is. The steps of a session, what was skipped and how it reads (completed or partial) come from its plan and cannot be changed: if those are wrong, the runner can delete the session and it can be logged again. ${HOW_IT_WORKS} Connected apps can ask for at most ${OWN_EDITS_A_DAY} edits a day.`,
       inputSchema: strictInput<SessionEditRequest>({
         type: 'object',
         properties: {
@@ -204,7 +217,8 @@ export function registerSessionChangeTools(server: McpServer, deps: SessionChang
       if (args.started_at !== undefined && !isTimestampWithOffset(args.started_at)) {
         return refusal('"started_at" must be an ISO 8601 date and time with its offset, e.g. 2026-12-18T07:30:00-05:00.');
       }
-      return await ask(() => deps.requestWorkoutEdit(tokenOf(ctx.http?.authInfo), args));
+      const token = tokenOf(ctx.http?.authInfo);
+      return await ask(question, ctx, token, 'request_session_edit', () => deps.requestWorkoutEdit(token, args));
     },
   );
 
@@ -213,7 +227,7 @@ export function registerSessionChangeTools(server: McpServer, deps: SessionChang
     {
       title: 'Ask the runner to approve deleting a finished session',
       description:
-        `Asks the runner to approve deleting one finished follow-along session from their history. Use it only when the runner says they want that session gone, and tell them which one you are asking about (its plan and date). Its plan is not touched. ${ONLY_ASKS} Once approved, the session goes to Recently deleted, where the runner can restore it for 28 days; if Recently deleted is not on for them, the request is refused and they can delete the session in Threkir. Connected apps can ask for at most ${OWN_DELETES_A_DAY} deletes a day.`,
+        `Asks the runner to approve deleting one finished follow-along session from their history. Use it only when the runner says they want that session gone, and tell them which one you are asking about (its plan and date). Its plan is not touched. ${HOW_IT_WORKS} Once approved, the session goes to Recently deleted, where the runner can restore it for 28 days; if Recently deleted is not on for them, the request is refused and they can delete the session in Threkir. Connected apps can ask for at most ${OWN_DELETES_A_DAY} deletes a day.`,
       inputSchema: strictInput<{ request_id: string; workout_id: string }>({
         type: 'object',
         properties: { request_id: ASK_REQUEST_ID, workout_id: SESSION_ID },
@@ -224,7 +238,8 @@ export function registerSessionChangeTools(server: McpServer, deps: SessionChang
     },
     async (args, ctx) => {
       if (!isUuid(args.workout_id)) return refusal('"workout_id" is not a session id.');
-      return await ask(() => deps.requestWorkoutDelete(tokenOf(ctx.http?.authInfo), args.workout_id, args.request_id));
+      const token = tokenOf(ctx.http?.authInfo);
+      return await ask(question, ctx, token, 'request_session_delete', () => deps.requestWorkoutDelete(token, args.workout_id, args.request_id));
     },
   );
 }
