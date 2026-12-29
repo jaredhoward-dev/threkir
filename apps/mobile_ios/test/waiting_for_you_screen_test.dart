@@ -176,6 +176,42 @@ void main() {
     expect(find.textContaining('Recently deleted'), findsOneWidget);
   });
 
+  testWidgets('a saved meal delete says its meal and one whole serving',
+      (tester) async {
+    await _pump(
+        tester,
+        _Api([
+          ChangeRequest(
+            id: 'm',
+            appName: 'Claude',
+            itemKind: 'saved_meal',
+            itemId: 'meal-m',
+            itemName: 'Oats',
+            action: 'delete',
+            status: 'waiting',
+            before: const {
+              'meal_slot': 'breakfast',
+              'per_serving': {
+                'calories': 403.5,
+                'protein_g': 10.6,
+                'carbs_g': 79,
+                'fat_g': 5.3,
+              },
+            },
+            expiresAt: DateTime.utc(2027, 1, 7, 12),
+          ),
+        ]));
+    expect(find.text('Claude wants to delete this.'), findsOneWidget);
+    expect(find.textContaining('Oats'), findsWidgets);
+    expect(find.text('Meal: Breakfast'), findsOneWidget);
+    expect(
+        find.text(
+            'One serving: 403.5 kcal, 10.6 g protein, 79 g carbs, 5.3 g fat'),
+        findsOneWidget);
+    expect(find.textContaining('Recently deleted'), findsOneWidget);
+    expect(_button('approve', 'm'), findsOneWidget);
+  });
+
   testWidgets('an unknown kind and a removed app are still shown',
       (tester) async {
     await _pump(tester, _Api([_edit('a', app: null, kind: 'spaceship')]));
