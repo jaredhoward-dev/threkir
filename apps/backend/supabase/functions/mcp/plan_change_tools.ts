@@ -4,6 +4,7 @@
 /// turns the answer into what Claude shows the runner.
 
 import { fromJsonSchema, type McpServer } from 'npm:@modelcontextprotocol/server@2.6.0';
+import { quoted } from './lib.ts';
 import { UUID_PATTERN } from './sessions.ts';
 import { TrainingWriteError } from './training_writes.ts';
 import { PLAN_TEXT_NOTICE, type PlanRow, type PlanStepsRow, type WorkoutStepSummary, workoutSteps } from './training.ts';
@@ -173,14 +174,14 @@ const WITHHELD = 'a note connected apps cannot see, because it mentions heart ra
 export function changeView(c: RowChange): ChangeView {
   const { before, after } = c;
   let summary = '';
-  if (before === null && after !== null) summary = `${after.date}: adds ${sizeText(after)}${after.race_name === null ? '' : ` "${after.race_name}"`}`;
+  if (before === null && after !== null) summary = `${after.date}: adds ${sizeText(after)}${after.race_name === null ? '' : ` ${quoted(after.race_name)}`}`;
   else if (after === null && before !== null) summary = `${before.date}: removes ${sizeText(before)}`;
   else if (before !== null && after !== null) {
     const what = [];
     if (before.date !== after.date) what.push(`moves to ${after.date}`);
     if (sizeText(before) !== sizeText(after)) what.push(`becomes ${sizeText(after)}`);
     else if (before.pace_tolerance_s !== after.pace_tolerance_s) what.push('gets a new pace tolerance');
-    if (after.race_name !== null && before.race_name !== after.race_name) what.push(`is named "${after.race_name}"`);
+    if (after.race_name !== null && before.race_name !== after.race_name) what.push(`is named ${quoted(after.race_name)}`);
     if (after.kind === 'race' && before.race_priority !== after.race_priority) {
       what.push(after.race_priority === null ? 'has no priority' : `has priority ${after.race_priority}`);
     }
