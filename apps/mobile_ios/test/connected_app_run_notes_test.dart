@@ -203,7 +203,7 @@ void main() {
       'choices that could not be read show no switch, and the levels still work',
       (tester) async {
     final api = _FakeApi(const {'c1': true})
-      ..notesError = Exception('no such function');
+      ..notesError = Exception('network down');
     await _pump(tester, api);
     expect(find.text('Claude'), findsOneWidget);
     expect(_switch, findsNothing);

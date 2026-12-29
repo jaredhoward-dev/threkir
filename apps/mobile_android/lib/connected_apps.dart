@@ -238,12 +238,13 @@ abstract class ConnectedAppsApi {
   Future<ConnectorLevel?> setLevel(String clientId, ConnectorLevel level);
 
   /// Whether each app may read run titles and notes, by client id. Throws
-  /// [ConnectorRunNotesOff] while the feature is off.
+  /// [ConnectorRunNotesOff] while the feature is off or not on the server.
   Future<Map<String, bool>> runNotes();
   Future<void> setRunNotes(String clientId, bool allowed);
 }
 
-/// Reading run titles and notes is switched off on the server (0A000).
+/// Reading run titles and notes is switched off on the server (0A000), or this
+/// server has no such functions yet (PGRST202).
 class ConnectorRunNotesOff implements Exception {
   const ConnectorRunNotesOff();
   @override
@@ -381,7 +382,9 @@ class SupabaseConnectedAppsApi implements ConnectedAppsApi {
     try {
       return await call().timeout(timeout);
     } on PostgrestException catch (e) {
-      if (e.code == '0A000') throw const ConnectorRunNotesOff();
+      if (e.code == '0A000' || e.code == 'PGRST202') {
+        throw const ConnectorRunNotesOff();
+      }
       rethrow;
     }
   }

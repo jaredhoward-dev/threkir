@@ -130,14 +130,22 @@ void main() {
     ]);
   });
 
-  test('run notes switched off is told apart from a server without the function', () async {
+  test('run notes switched off, and a server without the functions, are off', () async {
     final api = SupabaseConnectedAppsApi(client: client);
-    rpcReply = (400, refusal('0A000'));
-    await expectLater(api.runNotes(), throwsA(isA<ConnectorRunNotesOff>()));
-    await expectLater(api.setRunNotes('c1', true), throwsA(isA<ConnectorRunNotesOff>()));
-    rpcReply = (404, refusal('PGRST202'));
-    await expectLater(api.runNotes(), throwsA(isA<PostgrestException>()));
-    await expectLater(api.setRunNotes('c1', true), throwsA(isA<PostgrestException>()));
+    for (final (status, code) in [(400, '0A000'), (404, 'PGRST202')]) {
+      rpcReply = (status, refusal(code));
+      await expectLater(api.runNotes(), throwsA(isA<ConnectorRunNotesOff>()));
+      await expectLater(api.setRunNotes('c1', true), throwsA(isA<ConnectorRunNotesOff>()));
+    }
+  });
+
+  test('any other run notes failure is not read as off', () async {
+    final api = SupabaseConnectedAppsApi(client: client);
+    for (final (status, code) in [(500, 'XX000'), (403, '42501')]) {
+      rpcReply = (status, refusal(code));
+      await expectLater(api.runNotes(), throwsA(isA<PostgrestException>()));
+      await expectLater(api.setRunNotes('c1', true), throwsA(isA<PostgrestException>()));
+    }
   });
 
   test('an app to connect again, and any other refusal, are told apart', () async {
