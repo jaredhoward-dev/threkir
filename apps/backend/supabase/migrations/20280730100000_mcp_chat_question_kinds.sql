@@ -16,15 +16,19 @@
 --         it was approved on does not list the read, the read's switch is
 --         off, health-data consent is withdrawn (food, saved meals, recipes,
 --         water), or the run is gone or from a source connected apps never see;
---       - a title, note or name the app's reads hold back is replaced by
---         {"held_back": true}, and on the "after" side by that and the number
---         of characters the app itself sent. That is every title and note of a
---         run unless the runner allowed this app to read them
+--       - words the app's reads hold back are every title and note of a run
+--         unless the runner allowed this app to read them
 --         (private.mcp_run_notes_allowed, with `mcp_run_notes` on and the page
 --         listing it), any text that mentions heart rate, and the notes of a
---         follow-along session, which no read returns. The item's own name is
---         held back the same way: `item_name` null and `item_name_held_back`
---         true;
+--         follow-along session, which no read returns;
+--       - null when a new title, note or name the request asks for would be
+--         held back: the runner would be approving words the question cannot
+--         show, so nothing is asked and the request waits in Threkir, where
+--         they see all of it;
+--       - the words a field holds now, when held back, are replaced by
+--         {"held_back": true}, and the item's own name the same way:
+--         `item_name` null and `item_name_held_back` true. Neither is what
+--         the runner is asked to approve;
 --       - a workout's sets, a routine's exercises and a saved meal's foods are
 --         counts and nothing else: no exercise name, note or food name leaves;
 --       - a delete carries no "before" at all, for any kind but food (whose
@@ -141,11 +145,11 @@ begin
             or coalesce(private.mcp_mentions_heart_rate(v_before ->> v_field), false)) then
       v_before := v_before || jsonb_build_object(v_field, jsonb_build_object('held_back', true));
     end if;
-    -- A null here is the app's own request to clear the field, and stays.
+    -- New words the question could not show are not approved unseen. A null
+    -- here is the app's own request to clear the field, and stays.
     if jsonb_typeof(v_after -> v_field) = 'string'
        and (not v_words or coalesce(private.mcp_mentions_heart_rate(v_after ->> v_field), false)) then
-      v_after := v_after || jsonb_build_object(v_field, jsonb_build_object(
-        'held_back', true, 'characters', char_length(v_after ->> v_field)));
+      return null;
     end if;
   end loop;
   -- Held back whether or not there is a name, so that its absence says nothing.
@@ -192,8 +196,9 @@ $$;
 
 comment on function private.mcp_change_question_row(public.change_requests) is
   'What Threkir''s question in the chat may show of a stored request: only what the calling app''s own reads give it. '
-  'Null when the app could not read the item; a title, note or name its reads hold back is replaced by '
-  '{"held_back": true}; nested values are counts (decisions § 3575).';
+  'Null when the app could not read the item, or when new words it asks for would be held back; the item''s name '
+  'and the words a field holds now are replaced by {"held_back": true} when its reads hold them back; nested '
+  'values are counts (decisions § 3575).';
 
 revoke execute on function private.mcp_change_question_row(public.change_requests) from public, anon, authenticated, service_role;
 

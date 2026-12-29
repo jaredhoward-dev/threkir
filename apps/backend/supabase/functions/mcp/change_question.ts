@@ -198,7 +198,7 @@ const NOT_THREKIR =
 const HOW_TO_ANSWER =
   'Yes makes it happen now. No refuses it. Close this to decide later in Threkir, under Waiting for you, within 24 hours.';
 const HELD_BACK =
-  'This app is not shown some of the words here, so this question does not show them either. The whole request is in Threkir, under Waiting for you.';
+  'This app is not shown some of the words this holds now, so this question does not show them either. Everything it would change to is shown above, and the whole request is in Threkir, under Waiting for you.';
 
 const UNITS: Record<string, string> = { kcal: 'kcal', g: 'grams', mg: 'milligrams', ml: 'ml', kg: 'kg' };
 
@@ -342,11 +342,9 @@ export function spokenDuration(value: unknown): string | null {
   return said === '' ? '0 s' : said;
 }
 
-/// The row's stand-in for words the app's reads hold back; null for anything else.
-function heldBack(value: unknown): { characters: number | null } | null {
-  if (!isObject(value) || value.held_back !== true) return null;
-  const n = value.characters;
-  return { characters: typeof n === 'number' && Number.isInteger(n) && n >= 0 && n <= 100000 ? n : null };
+/// The row's stand-in for words the app's reads hold back.
+function heldBack(value: unknown): boolean {
+  return isObject(value) && value.held_back === true;
 }
 
 function nested(kind: FieldSpec['kind'], value: unknown): string | null {
@@ -377,12 +375,8 @@ function unreadable(value: unknown): string | null {
   return isObject(value) ? 'several values' : null;
 }
 
-function shown(spec: FieldSpec | undefined, value: unknown, zone: Zone, withOffset: boolean, side: 'now' | 'after'): string {
-  const held = heldBack(value);
-  if (held) {
-    if (side === 'now') return 'not shown here';
-    return held.characters === null ? 'new words, not shown here' : `new words of ${count(held.characters, 'character', 'characters')}, not shown here`;
-  }
+function shown(spec: FieldSpec | undefined, value: unknown, zone: Zone, withOffset: boolean): string {
+  if (heldBack(value)) return 'not shown here';
   if (value === null || value === undefined) return spec?.kind === 'choice' ? "Threkir's own default" : 'nothing';
   if (spec?.kind === 'time') return spokenTime(value, zone, withOffset) ?? unreadable(value) ?? quoted(value);
   if (spec?.kind === 'flag' && typeof value === 'boolean') return value ? 'yes' : 'no';
@@ -399,8 +393,8 @@ function changeLine(field: string, row: ChangeQuestionRow, zone: Zone): string {
   const spec = FIELDS[row.item_kind][field];
   const label = spec?.label ?? field.replaceAll('_', ' ');
   const pair = (withOffset: boolean) => [
-    shown(spec, row.before[field], zone, withOffset, 'now'),
-    shown(spec, row.after[field], zone, withOffset, 'after'),
+    shown(spec, row.before[field], zone, withOffset),
+    shown(spec, row.after[field], zone, withOffset),
   ];
   let [now, after] = pair(false);
   // The hour a clock repeats when it goes back: two instants, one reading.
@@ -432,11 +426,14 @@ export function questionMessage(row: ChangeQuestionRow): string | null {
   const item = itemWords(row, zone);
   const fields = Object.keys(row.after).sort().filter((f) => FIELDS[row.item_kind][f]?.kind !== 'hidden');
   if (row.action === 'edit' && fields.length === 0) return null;
+  // What the runner is asked to approve is never left unseen: the database
+  // answers no row for such a request, and a row that slips through asks nothing.
+  if (row.action === 'edit' && Object.values(row.after).some(heldBack)) return null;
   const body = row.action === 'delete'
     ? `A connected app asked to delete ${item}. It would go to Recently deleted, where you can restore it for 28 days.`
     : `A connected app asked to change ${item}. ${fields.map((f) => changeLine(f, row, zone)).join(' ')}`;
   const held = row.item_name_held_back ||
-    (row.action === 'edit' && fields.some((f) => heldBack(row.before[f]) !== null || heldBack(row.after[f]) !== null));
+    (row.action === 'edit' && fields.some((f) => heldBack(row.before[f])));
   const message = `Threkir is asking you, not the assistant. ${body}${held ? ` ${HELD_BACK}` : ''} ${HOW_TO_ANSWER} ${NOT_THREKIR}`;
   return [...message].length <= MESSAGE_MAX_CHARS ? message : null;
 }
