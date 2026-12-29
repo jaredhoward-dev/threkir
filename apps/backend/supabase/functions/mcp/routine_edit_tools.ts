@@ -1,6 +1,9 @@
 /// Asking to change or delete a gym routine the runner made (issue #1684
-/// P4.5c, decisions § 3282). Both tools store a request and change nothing;
-/// only the runner's own answer in Threkir applies one. Each is one SECURITY
+/// P4.5c, decisions § 3282). Each tool stores a request, and only the runner's
+/// own answer applies it: in Threkir, or on Threkir's own question in the chat
+/// (change_question.ts), where a yes applies it within the same call. So both
+/// carry `destructiveHint: true` and one description true with the question on
+/// or off (decisions § 3568). Each is one SECURITY
 /// DEFINER function behind the `mcp_own_data_write` flag (migration
 /// 20280603100000), which checks the session, the consent page, the runner's
 /// level for the app, ownership and every value, and refuses a routine other
@@ -8,6 +11,8 @@
 /// follows.
 
 import type { McpServer } from 'npm:@modelcontextprotocol/server@2.6.0';
+import { askOrWait, type ChatQuestion, type QuestionTool } from './change_question.ts';
+import { ANSWERED_BY_THE_RUNNER } from './food_entry_requests.ts';
 import { type GymRoutineExercise, GymWriteError, ROUTINE_EXERCISES_SCHEMA } from './gym_tools.ts';
 import { type AskedChange, askedText, OWN_CHANGES_WAITING, OWN_DELETES_A_DAY, OWN_EDITS_A_DAY, WHERE_TO_ANSWER } from './own_data_tools.ts';
 import { isUuid, UUID_PATTERN } from './sessions.ts';
@@ -34,7 +39,7 @@ export function routineEditErrorText(err: unknown): string | null {
   return `Nothing was changed and nothing was asked: ${err.message}`;
 }
 
-const ASKS = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false } as const;
+const ASKS = { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false } as const;
 const REQUEST_ID = {
   type: 'string',
   pattern: REQUEST_ID_PATTERN,
@@ -44,16 +49,18 @@ const REQUEST_ID = {
 const ROUTINE_ID = { type: 'string', pattern: UUID_PATTERN, description: 'routine_id from list_gym_routines.' } as const;
 
 const HOW_IT_WORKS =
-  `This only asks. Nothing changes when you call it: Threkir shows the runner the request, and only their own answer ${WHERE_TO_ANSWER}, applies it. A yes in this chat does not count, so never say it is done: say that it is waiting for them there, for 24 hours. A new request about the same routine replaces your earlier one still waiting. At most ${OWN_CHANGES_WAITING} requests can wait at a time. A routine shared in the public library, a club's routine and one a club class follows are refused, because other people see them: the runner changes those in Threkir. Workouts already logged from the routine keep their sets.`;
+  `${ANSWERED_BY_THE_RUNNER} Threkir stores the request, and the runner answers it ${WHERE_TO_ANSWER}. Where the app they are using can show it, Threkir may also put its own question to the runner in this chat while you call this, and their yes on it applies the request at once, within this call. A yes the runner types to you does not count, and you cannot answer Threkir's question for them. So read the reply: say it is done only when the reply says it is; otherwise say that it is waiting for them there, for 24 hours. A new request about the same routine replaces your earlier one still waiting. At most ${OWN_CHANGES_WAITING} requests can wait at a time. A routine shared in the public library, a club's routine and one a club class follows are refused, because other people see them: the runner changes those in Threkir. Workouts already logged from the routine keep their sets.`;
 
 function refusal(text: string) {
   return { content: [{ type: 'text' as const, text }], isError: true };
 }
 
-async function ask(request: () => Promise<AskedChange>) {
+async function ask(question: ChatQuestion | undefined, ctx: unknown, token: string, tool: QuestionTool, request: () => Promise<AskedChange>) {
   try {
-    const body = await request();
-    return { content: [{ type: 'text' as const, text: askedText(body) }], structuredContent: body };
+    return await askOrWait(question, ctx, token, tool, request, (body) => ({
+      content: [{ type: 'text' as const, text: askedText(body) }],
+      structuredContent: body,
+    }));
   } catch (err) {
     const refused = routineEditErrorText(err);
     if (refused === null) throw err;
@@ -65,6 +72,7 @@ export function registerRoutineEditTools(
   server: McpServer,
   deps: RoutineEditDeps,
   tokenOf: (authInfo: unknown) => string,
+  question?: ChatQuestion,
 ): void {
   server.registerTool(
     'request_gym_routine_edit',
@@ -95,7 +103,8 @@ export function registerRoutineEditTools(
       if ((args.exercises === undefined) !== (args.unit === undefined)) {
         return refusal('Nothing was asked: "unit" and "exercises" go together.');
       }
-      return await ask(() => deps.requestRoutineEdit(tokenOf(ctx.http?.authInfo), args));
+      const token = tokenOf(ctx.http?.authInfo);
+      return await ask(question, ctx, token, 'request_gym_routine_edit', () => deps.requestRoutineEdit(token, args));
     },
   );
 
@@ -115,7 +124,8 @@ export function registerRoutineEditTools(
     },
     async (args, ctx) => {
       if (!isUuid(args.routine_id)) return refusal('"routine_id" is not a routine id.');
-      return await ask(() => deps.requestRoutineDelete(tokenOf(ctx.http?.authInfo), args.routine_id, args.request_id));
+      const token = tokenOf(ctx.http?.authInfo);
+      return await ask(question, ctx, token, 'request_gym_routine_delete', () => deps.requestRoutineDelete(token, args.routine_id, args.request_id));
     },
   );
 }
