@@ -96,13 +96,13 @@
 	<p data-testid="ai-connector-edits">
 		Only once we switch it on, and only for an assistant you allow to do it, it can also edit or
 		delete what you entered yourself: your runs, gym workouts, gym routines, finished follow-along
-		sessions, shoes, bikes, saved routes and three settings (units, first day of the week and default
+		sessions, shoes, bikes, saved routes and five settings (distance, pace and weight units, first day of the week and default
 		activity) and, only with your health-data consent, your meals, water, saved meals and recipes. It
 		cannot change your nutrition plan. An assistant that is already connected does not get this by itself: you choose it
 		for each one. Once we switch that choice on, anything new we switch on after it that an assistant's
 		consent screen did not list stays off until you connect that assistant again or allow it under
 		Connected apps. Threkir asks you before an edit or delete to your runs, gym workouts, gym
-		routines, finished follow-along sessions, meals, water, saved meals, recipes and the three
+		routines, finished follow-along sessions, meals, water, saved meals, recipes and the five
 		settings, and you approve it in the chat or in Threkir. Only once we switch it on, Threkir may
 		show its own question in the chat. What is there now is taken from our own records; what it would
 		become is what the assistant asked for, as we stored it, and the question marks it as coming from

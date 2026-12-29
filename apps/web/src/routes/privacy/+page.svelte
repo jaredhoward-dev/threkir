@@ -516,7 +516,7 @@
 			<strong>Your goals</strong>: after you say yes in the chat, it can set, change or remove your
 			weekly distance goal and your other run goals, and it is told how to undo each change. It
 			cannot change your plan's goal race or target time except by changing the plan. It cannot
-			change any other setting, except the three named under editing and deleting (below), once we
+			change any other setting, except the five named under editing and deleting (below), once we
 			switch that on and you allow it.
 		</li>
 		<li data-testid="ai-connector-food-writes">
@@ -599,8 +599,8 @@
 			bike you used for a run, rename a saved route, or link a run to a saved route.
 		</li>
 		<li>
-			<strong>Three settings</strong>: your units, the first day of your week and your default
-			activity.
+			<strong>Five settings</strong>: your distance, pace and weight units, the first day of your
+			week and your default activity.
 		</li>
 	</ul>
 	<p data-testid="ai-connector-edits-limits">
@@ -611,7 +611,7 @@
 		<strong>Threkir's own question.</strong> Once we switch editing and deleting on, Threkir itself
 		asks you before a change or delete to what you entered yourself in these kinds: your runs, gym
 		workouts, gym routines, finished follow-along sessions, meals, water, saved meals, recipes and
-		the three settings. The assistant files a request, and you approve it in the chat or in
+		the five settings. The assistant files a request, and you approve it in the chat or in
 		Threkir. The request is saved in Threkir first. Only once we switch it on, Threkir may then show
 		its own question in the chat. The question shows what is there now, which comes from our own
 		records, and what it would become, or what would be deleted. What it would become is what the
