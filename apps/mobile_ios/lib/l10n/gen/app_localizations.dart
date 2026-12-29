@@ -44227,8 +44227,14 @@ abstract class AppLocalizations {
   /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeFoodLog
   ///
   /// In en, this message translates to:
-  /// **'Only once Threkir switches it on, and only if you\'ve given health-data consent: add entries to your food log (food, meal, time, calories and nutrients), and change or delete entries it added in the last 30 days.'**
+  /// **'Only once Threkir switches it on, and only if you\'ve given health-data consent: add entries to your food log (food, meal, time, calories and nutrients). It can change or delete entries it added itself in the last 30 days.'**
   String get connectedAppsChangeFoodLog;
+
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeFoodOwn
+  ///
+  /// In en, this message translates to:
+  /// **'Only once Threkir switches it on, only if you\'ve given health-data consent, and only for an app you let edit and delete: ask to change or delete a food entry you logged yourself. Nothing changes until you approve it.'**
+  String get connectedAppsChangeFoodOwn;
 
   /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeTraining
   ///
@@ -44670,7 +44676,7 @@ abstract class AppLocalizations {
   /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.canRunNotes
   ///
   /// In en, this message translates to:
-  /// **'Only once Threkir switches it on: the titles and notes of your runs. A title or note that mentions heart rate is held back'**
+  /// **'Only once Threkir switches it on, and only for an app you turn it on for: the titles and notes of your runs. It is off for each app until you turn it on, when you connect it or later in Settings. Notes can hold health details, such as an injury or how you felt. A title or note that mentions heart rate is held back'**
   String get connectedAppsCanRunNotes;
 
   /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.canMore
@@ -44697,11 +44703,23 @@ abstract class AppLocalizations {
   /// **'Only once Threkir switches it on, and only if you\'ve given health-data consent: save a body weight you tell it. The weights already on your account are not sent.'**
   String get connectedAppsChangeBodyWeight;
 
-  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeNutrition
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeWater
   ///
   /// In en, this message translates to:
-  /// **'Only once Threkir switches it on, and only if you\'ve given health-data consent: add water you tell it you drank, log one of your saved meals or recipes, and create a nutrition plan.'**
-  String get connectedAppsChangeNutrition;
+  /// **'Only once Threkir switches it on, and only if you\'ve given health-data consent: add water you tell it you drank.'**
+  String get connectedAppsChangeWater;
+
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeSavedMeals
+  ///
+  /// In en, this message translates to:
+  /// **'Only once Threkir switches it on, and only if you\'ve given health-data consent: log one of your saved meals or recipes.'**
+  String get connectedAppsChangeSavedMeals;
+
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeNutritionPlan
+  ///
+  /// In en, this message translates to:
+  /// **'Only once Threkir switches it on, and only if you\'ve given health-data consent: create a nutrition plan.'**
+  String get connectedAppsChangeNutritionPlan;
 
   /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changePlanUpkeep
   ///
@@ -44714,6 +44732,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Only once Threkir switches it on: add a shoe or a bike you tell it about.'**
   String get connectedAppsChangeGear;
+
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeAskInChat
+  ///
+  /// In en, this message translates to:
+  /// **'Only once Threkir switches it on: when an app asks to change something, Threkir may show you its question inside the chat. Only your own tap counts as a yes. You can approve it in the chat or in Threkir.'**
+  String get connectedAppsChangeAskInChat;
 
   /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.cannotEditOwn
   ///

@@ -37187,9 +37187,13 @@
   "@connectedAppsChangeGymRoutines": {
     "description": "Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeGymRoutines"
   },
-  "connectedAppsChangeFoodLog": "Only once Threkir switches it on, and only if you've given health-data consent: add entries to your food log (food, meal, time, calories and nutrients), and change or delete entries it added in the last 30 days.",
+  "connectedAppsChangeFoodLog": "Only once Threkir switches it on, and only if you've given health-data consent: add entries to your food log (food, meal, time, calories and nutrients). It can change or delete entries it added itself in the last 30 days.",
   "@connectedAppsChangeFoodLog": {
     "description": "Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeFoodLog"
+  },
+  "connectedAppsChangeFoodOwn": "Only once Threkir switches it on, only if you've given health-data consent, and only for an app you let edit and delete: ask to change or delete a food entry you logged yourself. Nothing changes until you approve it.",
+  "@connectedAppsChangeFoodOwn": {
+    "description": "Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeFoodOwn"
   },
   "connectedAppsChangeTraining": "Only once Threkir switches it on: your training, where it can log a run you tell it you did (no GPS or heart rate) and change your planned workouts: move, edit, add or skip them. It can also draft a whole new plan, which starts only when you start it yourself in the app. A change can be undone until the workout is done or changed again, and a plan from your coach goes to your coach first unless you choose otherwise. It can remove a run it logged if you haven't changed it since. A run it logs gets your default visibility for new runs: if that is public, anyone can see it and your followers are notified.",
   "@connectedAppsChangeTraining": {
@@ -37661,7 +37665,7 @@
   "@gymDraftRoutineUnread": {
     "description": "Resume card body when the session's routine is not on the phone and the server could not be asked; it may still exist. Pulling down asks again. The actions are gymDraftSave and gymSessionDiscardConfirm"
   },
-  "connectedAppsCanRunNotes": "Only once Threkir switches it on: the titles and notes of your runs. A title or note that mentions heart rate is held back",
+  "connectedAppsCanRunNotes": "Only once Threkir switches it on, and only for an app you turn it on for: the titles and notes of your runs. It is off for each app until you turn it on, when you connect it or later in Settings. Notes can hold health details, such as an injury or how you felt. A title or note that mentions heart rate is held back",
   "@connectedAppsCanRunNotes": {
     "description": "Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.canRunNotes"
   },
@@ -37681,9 +37685,17 @@
   "@connectedAppsChangeBodyWeight": {
     "description": "Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeBodyWeight"
   },
-  "connectedAppsChangeNutrition": "Only once Threkir switches it on, and only if you've given health-data consent: add water you tell it you drank, log one of your saved meals or recipes, and create a nutrition plan.",
-  "@connectedAppsChangeNutrition": {
-    "description": "Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeNutrition"
+  "connectedAppsChangeWater": "Only once Threkir switches it on, and only if you've given health-data consent: add water you tell it you drank.",
+  "@connectedAppsChangeWater": {
+    "description": "Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeWater"
+  },
+  "connectedAppsChangeSavedMeals": "Only once Threkir switches it on, and only if you've given health-data consent: log one of your saved meals or recipes.",
+  "@connectedAppsChangeSavedMeals": {
+    "description": "Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeSavedMeals"
+  },
+  "connectedAppsChangeNutritionPlan": "Only once Threkir switches it on, and only if you've given health-data consent: create a nutrition plan.",
+  "@connectedAppsChangeNutritionPlan": {
+    "description": "Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeNutritionPlan"
   },
   "connectedAppsChangePlanUpkeep": "Only once Threkir switches it on: mark a planned workout done or not done; pause, resume, rename or end a plan; and add or change a race and its goal time. It cannot delete a plan.",
   "@connectedAppsChangePlanUpkeep": {
@@ -37692,6 +37704,10 @@
   "connectedAppsChangeGear": "Only once Threkir switches it on: add a shoe or a bike you tell it about.",
   "@connectedAppsChangeGear": {
     "description": "Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeGear"
+  },
+  "connectedAppsChangeAskInChat": "Only once Threkir switches it on: when an app asks to change something, Threkir may show you its question inside the chat. Only your own tap counts as a yes. You can approve it in the chat or in Threkir.",
+  "@connectedAppsChangeAskInChat": {
+    "description": "Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeAskInChat"
   },
   "connectedAppsCannotEditOwn": "Edit or delete the runs, gym workouts, routines, finished follow-along sessions and meals you entered yourself, or change your shoes, bikes, saved routes, water, saved meals, recipes, nutrition plan or settings. Only once Threkir switches it on, you can choose to allow this for one app at a time, when you connect it or later in Settings; no app gets it by itself. Threkir then asks you before each change, and what the app deletes can be restored for 28 days.",
   "@connectedAppsCannotEditOwn": {
