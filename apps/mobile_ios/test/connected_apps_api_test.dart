@@ -125,7 +125,7 @@ void main() {
     rpcReply = (204, null);
     await api.setRunNotes('c1', false);
     expect(requests, [
-      'POST /rest/v1/rpc/list_connector_run_notes {}',
+      'GET /rest/v1/rpc/list_connector_run_notes',
       'POST /rest/v1/rpc/set_connector_run_notes {"p_client_id":"c1","p_allowed":false}',
     ]);
   });

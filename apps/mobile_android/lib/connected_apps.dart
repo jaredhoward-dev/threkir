@@ -363,6 +363,7 @@ class SupabaseConnectedAppsApi implements ConnectedAppsApi {
     final rows = await _client.rpc<Object?>(
       'list_connector_run_notes',
       params: const {},
+      get: true,
     );
     return parseConnectorRunNotes(rows);
   });
