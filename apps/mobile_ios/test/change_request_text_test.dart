@@ -700,4 +700,53 @@ void main() {
             action: 'delete', kind: 'run'));
     expect([for (final f in bare.facts) f.label], ['Length', 'Distance']);
   });
+
+  group('ending a plan', () {
+    const days = {
+      'status': 'active',
+      'start_date': '2026-09-07',
+      'end_date': '2026-11-29',
+    };
+    ChangeRequest end(Map<String, dynamic>? after,
+            {String action = 'end', String kind = 'training_plan'}) =>
+        _edit(days, after, action: action, kind: kind);
+
+    test('is a training plan with its two days and how it would end', () {
+      final r = end({'status': 'abandoned'});
+      expect(changeRequestKind(_l10n, r), 'Training plan');
+      final said = planEndText(r);
+      expect(said.ending, 'abandoned');
+      // zone-verbatim: a plan's day belongs to no zone.
+      expect(said.start, DateTime(2026, 9, 7));
+      expect(said.end, DateTime(2026, 11, 29));
+      expect(planEndText(end({'status': 'completed'})).ending, 'completed');
+      expect(changeRequestDate(r), isNull);
+    });
+
+    test('Approve is offered only when the row says how the plan would end',
+        () {
+      expect(canApproveChangeRequest(end({'status': 'abandoned'})), isTrue);
+      for (final after in <Map<String, dynamic>?>[
+        null,
+        {},
+        {'status': 'deleted'},
+        {'status': null},
+      ]) {
+        expect(planEndText(end(after)).ending, isNull, reason: '$after');
+        expect(canApproveChangeRequest(end(after)), isFalse, reason: '$after');
+      }
+      expect(planEndText(end({'status': 'abandoned'}, kind: 'run')).ending,
+          isNull,
+          reason: 'only a plan is ended');
+      expect(
+          planEndText(end({'status': 'abandoned'}, action: 'edit')).ending,
+          isNull,
+          reason: 'and only by an end');
+      expect(canApproveChangeRequest(_edit({'title': 'a'}, {'title': 'b'})),
+          isTrue);
+      expect(
+          canApproveChangeRequest(_edit({'title': 'a'}, null, action: 'delete')),
+          isTrue);
+    });
+  });
 }
