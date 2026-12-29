@@ -7,7 +7,8 @@
 --   2. Reading: the five, the runner's own, nothing else of the bag.
 --   3. Asking, approving and undoing; the distance unit, read from the bag or the
 --      profile, with the pace format that follows it.
---   4. Stale only when the same setting changed.
+--   4. Stale only when the same setting changed; refused, expired and sent
+--      again change nothing.
 --   5. Every other setting is refused by name, and so is a wrong value.
 --   6. Switches, page, level, session, another runner, a retry, one request a setting.
 begin;
