@@ -14,7 +14,7 @@
 --   6. A run sent to Recently deleted drops its waiting and its applied
 --      request, and a restore brings back the run without them.
 begin;
-select plan(55);
+select plan(57);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 select ('7d000000-0000-4000-8000-0000000000' || k)::uuid, 'authenticated', 'authenticated', k || '@runasks.local', '', now(), now()
@@ -179,6 +179,8 @@ select is(pg_temp.run('0301'), (select v from t where k = 'run3'), 'which leaves
 select is((select row(v -> 'metadata' ->> 'notes', v ->> 'distance_m')::text from t where k = 'run3'), '("App note",8100.00)', 'the app''s note and the new distance');
 
 -- ── 4. Expired, reused, refused ──
+insert into t select 'run-kept', pg_temp.run('0302');
+insert into t select 'applied0', to_jsonb((select count(*) from change_requests where status = 'applied'));
 insert into t select 'old', pg_temp.app(pg_temp.edit('0302', '{"title": "Too late"}', 'pgtap-runs-old'));
 update change_requests set created_at = now() - interval '25 hours' where id = (select (v ->> 'change_id')::uuid from t where k = 'old');
 select is(pg_temp.answer((select v from t where k = 'old')), 'expired', 'a request older than a day is not applied');
@@ -190,6 +192,8 @@ select alike(pg_temp.app_error(pg_temp.edit('0302', '{"title": "Something else"}
 insert into t select 'no', pg_temp.app(pg_temp.edit('0302', '{"notes": "Refuse me"}'));
 select is(pg_temp.answer((select v from t where k = 'no'), false), 'refused', 'the runner refuses one');
 select ok((select metadata is null from runs where id = pg_temp.id('0302')), 'and none of the three changed the run');
+select is(pg_temp.run('0302'), (select v from t where k = 'run-kept'), 'the run is exactly as it was, every column');
+select is(to_jsonb((select count(*) from change_requests where status = 'applied')), (select v from t where k = 'applied0'), 'and no change by the app was recorded');
 
 -- ── 5. What may be asked ──
 select alike(pg_temp.app_error(pg_temp.edit('0303', '{"title": "Mine now"}')), 'MCPN1 The runner has no finished run of their own%', 'another runner''s run is refused');

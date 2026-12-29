@@ -11,7 +11,7 @@
 --   5. Every other setting is refused by name, and so is a wrong value.
 --   6. Switches, page, level, session, another runner, a retry, one request a setting.
 begin;
-select plan(87);
+select plan(95);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 select ('7e000000-0000-4000-8000-0000000000' || k)::uuid, 'authenticated', 'authenticated', k || '@settings.local', '', now(), now()
@@ -274,6 +274,23 @@ select is(pg_temp.undo((select v from t where k = 'other')), 'stale', 'and an un
 select is(pg_temp.bag() ->> 'week_start_day', 'monday', 'so their later choice is kept');
 select pg_temp.clear();
 update user_settings set prefs = (select bag from kept) where user_id = pg_temp.id('00a1');
+
+-- Refused, expired, sent again.
+insert into t select 'no', pg_temp.app(format('mcp_request_setting_change(%L)', '{"request_id": "pgtap-setting-no", "setting": "week_start_day", "value": "sunday"}'));
+select is(pg_temp.answer((select v from t where k = 'no'), false), 'refused', 'the runner refuses a setting change');
+select is(pg_temp.answer((select v from t where k = 'no')), 'not_found', 'and a yes after the no finds nothing');
+select is((select row(r ->> 'change_id', r ->> 'status', r ->> 'repeated')::text from pg_temp.app(format('mcp_request_setting_change(%L)', '{"request_id": "pgtap-setting-no", "setting": "week_start_day", "value": "sunday"}')) r),
+  (select row(v ->> 'change_id', 'refused', 'true')::text from t where k = 'no'), 'the app sending it again is told it was refused and asks nothing new');
+insert into t select 'old', pg_temp.app(format('mcp_request_setting_change(%L)', '{"request_id": "pgtap-setting-old", "setting": "week_start_day", "value": "sunday"}'));
+update change_requests set created_at = now() - interval '24 hours' where id = (select (v ->> 'change_id')::uuid from t where k = 'old');
+select is(pg_temp.answer((select v from t where k = 'old')), 'expired', 'a setting change unanswered for a day is not applied');
+select is(pg_temp.answer((select v from t where k = 'old'), false), 'expired', 'and a no comes too late as well');
+select is(pg_temp.app(format('mcp_request_setting_change(%L)', '{"request_id": "pgtap-setting-old", "setting": "week_start_day", "value": "sunday"}')) ->> 'status', 'expired', 'the app is told it expired');
+select is(pg_temp.bag(), (select bag from kept), 'every setting is exactly as it was');
+select is((select string_agg(c.status, ' ' order by t.k collate "C") from t join change_requests c on c.id = (t.v ->> 'change_id')::uuid
+            where t.k in ('no', 'old')),
+  'refused waiting', 'and neither is recorded as a change the app made');
+select pg_temp.clear();
 
 -- ── 5. Every other setting, and every other value ──
 select is(cardinality(pg_temp.other_settings()) >= 74, true, 'the walk below covers every other setting the registry names');
