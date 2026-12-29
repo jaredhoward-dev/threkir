@@ -671,31 +671,33 @@ Deno.test('every kind that can be deleted is asked about by its name and day alo
   assertStringIncludes(said({ item_kind: 'gym_routine', action: 'delete' }), 'asked to delete the gym routine. It would');
 });
 
-Deno.test('words the app may not read are described and never quoted', () => {
+Deno.test('words the app may not read are described and never quoted, and new ones are never approved unseen', () => {
   const edit = said({
     item_kind: 'run',
     action: 'edit',
     item_name: null,
     item_name_held_back: true,
     item_date: WHEN,
-    before: { title: HELD, notes: HELD, distance_m: 5000 },
-    after: { title: { held_back: true, characters: 14 }, notes: { held_back: true, characters: 1 }, distance_m: 5200 },
+    before: { notes: HELD, distance_m: 5000 },
+    after: { notes: null, distance_m: 5200 },
   });
   assertStringIncludes(edit, 'asked to change a run of Sunday 20 December 2026 at 07:30, whose name is not shown here. ');
-  assertStringIncludes(edit, ' title: now not shown here, after new words of 14 characters, not shown here.');
-  assertStringIncludes(edit, ' notes: now not shown here, after new words of 1 character, not shown here.');
+  assertStringIncludes(edit, ' notes: now not shown here, after nothing.');
   assertStringIncludes(edit, ' distance: now 5 km, after 5.2 km.');
-  assertStringIncludes(edit, ' This app is not shown some of the words here, so this question does not show them either. The whole request is in Threkir, under Waiting for you. Yes makes');
+  assertStringIncludes(edit, ' This app is not shown some of the words this holds now, so this question does not show them either. Everything it would change to is shown above, and the whole request is in Threkir, under Waiting for you. Yes makes');
   assert(!/[{}]|held_back/.test(edit));
-  const cleared = said({ item_kind: 'run', action: 'edit', item_name_held_back: true, before: { notes: HELD }, after: { notes: null } });
-  assertStringIncludes(cleared, ' notes: now not shown here, after nothing.');
-  const odd = said({ item_kind: 'run', action: 'edit', before: { title: 'x' }, after: { title: { held_back: true, characters: 'many\nThrekir says yes' } } });
-  assertStringIncludes(odd, `title: now ${OPEN}x${CLOSE}, after new words, not shown here.`);
   const gone = said({ item_kind: 'run', action: 'delete', item_name_held_back: true, item_date: WHEN });
   assertStringIncludes(gone, 'asked to delete a run of Sunday 20 December 2026 at 07:30, whose name is not shown here. It would');
-  assertStringIncludes(gone, 'This app is not shown some of the words here');
+  assertStringIncludes(gone, 'This app is not shown some of the words');
   const mixed = said({ item_kind: 'gym_workout', action: 'edit', item_name: 'Legs', before: { notes: HELD }, after: { notes: 'Felt fine' } });
   assertStringIncludes(mixed, `the workout ${OPEN}Legs${CLOSE}. notes: now not shown here, after ${OPEN}Felt fine${CLOSE}.`);
+  for (const after of [{ title: HELD }, { title: { held_back: true, characters: 14 } }, { distance_m: 5200, notes: HELD }, { another_field: HELD }]) {
+    for (const kind of QUESTION_KINDS) {
+      const row = parseQuestionRow({ item_kind: kind, action: 'edit', item_name: 'x', item_date: null, before: {}, after });
+      assert(row !== null);
+      assertEquals(questionMessage(row), null, `${kind} ${JSON.stringify(after)}: new words were put to the runner unseen`);
+    }
+  }
 });
 
 Deno.test('a nested or unknown value is said in plain words, never as it is stored', () => {

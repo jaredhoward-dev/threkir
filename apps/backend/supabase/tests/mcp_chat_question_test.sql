@@ -17,13 +17,15 @@
 --      chat, nor the other way round.
 --  10. The food switches still stop it.
 --  11. Withdrawing health-data consent stops it.
---  12. The other kinds (migration 20280730100000, decisions § 3575): a run's
---      title is described, not shown, until the runner lets the app read run
---      titles and notes; a workout title that mentions heart rate is held
---      back; a delete carries no values; a setting the app can no longer read
---      has no question and takes no answer in the chat.
+--  12. The other kinds (migration 20280730100000, decisions § 3575): a new
+--      run title the app may not read is never approved unseen, so there is
+--      no question and no chat answer until the runner lets the app read run
+--      titles and notes; a workout's title and current notes that mention
+--      heart rate are held back while the new notes are shown; a delete
+--      carries no values; a setting the app can no longer read has no
+--      question and takes no answer in the chat.
 begin;
-select plan(56);
+select plan(59);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 select ('8c000000-0000-4000-8000-0000000000' || k)::uuid, 'authenticated', 'authenticated', k || '@chatquestion.local', '', now(), now()
@@ -314,18 +316,26 @@ select f, true from unnest(array['mcp_settings', 'mcp_run_notes']) f
   on conflict (name) do update set enabled = true, testers = false;
 insert into runs (id, user_id, started_at, distance_m, duration_s, source, metadata) values
   (pg_temp.id('0a01'), pg_temp.id('00a1'), now() - interval '3 days', 8000, 2700, 'app',
-   '{"title": "Sore knee tempo", "notes": "Took ibuprofen before"}');
+   '{"title": "Sore knee tempo", "notes": "Took ibuprofen before"}'),
+  (pg_temp.id('0a02'), pg_temp.id('00a1'), now() - interval '6 days', 5000, 1800, 'app', '{"title": "Long run"}');
 insert into gym_workouts (id, user_id, title, notes, started_at, duration_s, last_modified_at, metadata) values
-  (pg_temp.id('0b01'), pg_temp.id('00a1'), 'Heart rate zone 2 lifts', 'As planned', now() - interval '2 days', 3600, now() - interval '1 hour', '{}');
+  (pg_temp.id('0b01'), pg_temp.id('00a1'), 'Heart rate zone 2 lifts', 'Heart rate stayed low', now() - interval '2 days', 3600, now() - interval '1 hour', '{}');
 
 insert into t select 'run', pg_temp.app(format('mcp_request_run_edit(%L)', jsonb_build_object(
   'request_id', 'pgtap-chat-run-1', 'run_id', pg_temp.id('0a01'), 'title', 'Tempo')));
-insert into t select 'run-q', pg_temp.app(pg_temp.question((select v from t where k = 'run')));
+select is(pg_temp.app(pg_temp.question((select v from t where k = 'run'))), null::jsonb,
+  'a run: the app may not read run titles, so a new title is not put to the runner unseen and there is no question');
+select is(pg_temp.app(pg_temp.answer((select v from t where k = 'run'), true)), '{"result": "not_found"}'::jsonb,
+  'and no answer is taken in the chat');
+select is(pg_temp.status((select v from t where k = 'run')), 'waiting', 'the request waits for the runner''s own screen');
+insert into t select 'kind', pg_temp.app(format('mcp_request_run_edit(%L)', jsonb_build_object(
+  'request_id', 'pgtap-chat-run-2', 'run_id', pg_temp.id('0a02'), 'activity_type', 'walk')));
+insert into t select 'kind-q', pg_temp.app(pg_temp.question((select v from t where k = 'kind')));
 select is(
   (select jsonb_build_array(v -> 'item_kind', v -> 'item_name', v -> 'item_name_held_back', v -> 'before', v -> 'after',
-            v::text like '%Sore knee%' or v::text like '%Tempo%') from t where k = 'run-q'),
-  '["run", null, true, {"title": {"held_back": true}}, {"title": {"held_back": true, "characters": 5}}, false]'::jsonb,
-  'a run: an app the runner has not let read titles and notes is given neither title, only that there is one and how long its own is');
+            v::text like '%Long run%') from t where k = 'kind-q'),
+  '["run", null, true, {"activity_type": "run"}, {"activity_type": "walk"}, false]'::jsonb,
+  'a change to nothing but the activity is asked about, with the run''s title held back');
 select is(pg_temp.other_app(pg_temp.question((select v from t where k = 'run'))), null::jsonb, 'another app is shown nothing of the run request');
 insert into t select 'allow', pg_temp.runner(format('set_connector_run_notes(%L, true) is null', pg_temp.id('00e1')));
 insert into t select 'run-q2', pg_temp.app(pg_temp.question((select v from t where k = 'run')));
@@ -344,8 +354,8 @@ insert into t select 'gym-q', pg_temp.app(pg_temp.question((select v from t wher
 select is(
   (select jsonb_build_array(v -> 'item_kind', v -> 'item_name', v -> 'item_name_held_back', v -> 'before', v -> 'after',
             v::text ilike '%heart rate%') from t where k = 'gym-q'),
-  '["gym_workout", null, true, {"notes": "As planned"}, {"notes": "Felt strong"}, false]'::jsonb,
-  'a workout: the notes the app can read are shown, and the title that mentions heart rate is held back as its reads hold it back');
+  '["gym_workout", null, true, {"notes": {"held_back": true}}, {"notes": "Felt strong"}, false]'::jsonb,
+  'a workout: the new notes are shown, and the title and current notes that mention heart rate are held back as its reads hold them back');
 insert into t select 'gym-del', pg_temp.app(format('mcp_request_gym_workout_delete(%L, %L)', pg_temp.id('0b01'), 'pgtap-chat-gym-2'));
 select is(pg_temp.app(pg_temp.question((select v from t where k = 'gym-del'))) - 'item_date',
   jsonb_build_object('item_kind', 'gym_workout', 'action', 'delete', 'item_name', null, 'item_name_held_back', true,
