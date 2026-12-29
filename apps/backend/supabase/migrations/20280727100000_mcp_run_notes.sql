@@ -311,7 +311,10 @@ begin
       using errcode = 'MCPF1';
   end if;
 
-  with worded as (
+  -- The next page is asked for by time alone, so a page never ends between
+  -- runs that started at the same instant: the rest of them (at most 100) ride
+  -- along past p_limit.
+  with worded as not materialized (
     select r.id, r.started_at, t.title, t.notes
       from public.runs r
      cross join lateral (
@@ -319,15 +322,31 @@ begin
               nullif(btrim(case when jsonb_typeof(r.metadata -> 'notes') = 'string' then r.metadata ->> 'notes' end), '') as notes) t
      where r.user_id = v_uid
        and not private.mcp_source_hidden(r.source)
-       and (p_before is null or r.started_at < p_before)
        and (t.title is not null or t.notes is not null)
-     order by r.started_at desc, r.id
-     limit v_limit + 1
-  ), numbered as (
-    select w.*, row_number() over (order by w.started_at desc, w.id) as n,
-           w.title is not null and private.mcp_mentions_heart_rate(w.title) as title_held,
-           w.notes is not null and private.mcp_mentions_heart_rate(w.notes) as notes_held
+  ), page as (
+    select w.id, w.started_at, w.title, w.notes
       from worded w
+     where p_before is null or w.started_at < p_before
+     order by w.started_at desc, w.id
+     limit v_limit
+  ), edge as (
+    select min(p.started_at) as edge_at from page p having count(*) = v_limit
+  ), ties as (
+    select w.id, w.started_at, w.title, w.notes
+      from worded w
+      join edge e on w.started_at = e.edge_at
+     where w.id not in (select p.id from page p)
+     order by w.id
+     limit 100
+  ), listed as (
+    select * from page
+    union all
+    select * from ties
+  ), numbered as (
+    select l.*, row_number() over (order by l.started_at desc, l.id) as n,
+           l.title is not null and private.mcp_mentions_heart_rate(l.title) as title_held,
+           l.notes is not null and private.mcp_mentions_heart_rate(l.notes) as notes_held
+      from listed l
   )
   select jsonb_build_object(
            'runs', coalesce(jsonb_agg(jsonb_build_object(
@@ -337,10 +356,10 @@ begin
              'title_held_back', s.title_held,
              'notes', case when not s.notes_held then left(s.notes, 2000) end,
              'notes_held_back', s.notes_held,
-             'notes_cut_short', not s.notes_held and char_length(s.notes) > 2000)
-             order by s.n) filter (where s.n <= v_limit), '[]'::jsonb),
-           'held_back', count(*) filter (where s.n <= v_limit and (s.title_held or s.notes_held)),
-           'more', coalesce(bool_or(s.n > v_limit), false))
+             'notes_cut_short', not s.notes_held and coalesce(char_length(s.notes) > 2000, false))
+             order by s.n), '[]'::jsonb),
+           'held_back', count(*) filter (where s.title_held or s.notes_held),
+           'more', coalesce((select exists (select 1 from worded w where w.started_at < e.edge_at) from edge e), false))
     into v_body
     from numbered s;
   return v_body;
@@ -349,7 +368,7 @@ $$;
 
 comment on function public.mcp_list_run_notes(integer, timestamptz) is
   'The titles and notes of the calling runner''s own runs for a connected app the runner allowed to read them, '
-  'newest first. A title or note that mentions heart rate is null and counted in held_back. Refused while '
+  'newest first; runs that started at the same instant as the last one of a page come with it. A title or note that mentions heart rate is null and counted in held_back. Refused while '
   'mcp_run_notes is off (decisions § 3550).';
 
 revoke execute on function public.mcp_list_run_notes(integer, timestamptz) from public, anon, authenticated;

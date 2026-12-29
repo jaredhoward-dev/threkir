@@ -9,7 +9,7 @@
 --      approval and a removed app each refuse with a fixed sentence.
 --   4. The export carries the choice.
 begin;
-select plan(29);
+select plan(31);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 select ('7f000000-0000-4000-8000-0000000000' || k)::uuid, 'authenticated', 'authenticated', k || '@runnotes.local', '', now(), now()
@@ -142,6 +142,19 @@ select ok((select body::text !~ '152|Imported|Somebody|from the other service|no
 select is(pg_temp.app('mcp_list_run_notes(1)') -> 'more', 'true'::jsonb, 'a shorter page says there is more');
 select is(pg_temp.app(format('mcp_list_run_notes(5, %L)', '2028-07-02 08:00+00')) #> '{runs,0,run_id}', to_jsonb(pg_temp.id('00c1')),
   'and the next page starts before a time');
+insert into runs (id, user_id, started_at, distance_m, duration_s, source, metadata) values
+  ('7f000000-0000-4000-8000-0000000000c6', '7f000000-0000-4000-8000-0000000000a1', '2028-07-02 08:00+00', 4000, 1200, 'app',
+   '{"title": "Same minute"}');
+select is(
+  (select jsonb_agg(r -> 'run_id') from jsonb_array_elements(pg_temp.app('mcp_list_run_notes(1)') -> 'runs') r),
+  jsonb_build_array(pg_temp.id('00c2'), pg_temp.id('00c6')),
+  'a page never ends between two runs that started at the same instant');
+select is(
+  (select jsonb_build_object('more', body -> 'more', 'ids', (select jsonb_agg(r -> 'run_id') from jsonb_array_elements(body -> 'runs') r))
+     from (select pg_temp.app(format('mcp_list_run_notes(1, %L)', '2028-07-02 08:00+00')) as body) p),
+  jsonb_build_object('more', false, 'ids', jsonb_build_array(pg_temp.id('00c1'))),
+  'so the page before that time holds only older runs and none is skipped');
+delete from runs where id = pg_temp.id('00c6');
 select is((select key from jsonb_each(pg_temp.app('mcp_tool_flags()')) where key = 'run_notes' and value = 'true'), 'run_notes',
   'the tool flags carry the switch');
 
