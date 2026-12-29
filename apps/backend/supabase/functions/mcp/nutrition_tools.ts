@@ -22,6 +22,7 @@ import {
   foodLogEntry,
   foodLogResult,
   FOOD_NAME_WITHHELD_NOTE,
+  FOOD_TEXT_NOTICE,
   FOOD_UNDO_ONE_DAY_NOTE,
   foodLogWindow,
   NUTRITION_CONSENT_ERROR,
@@ -62,7 +63,7 @@ export function registerNutritionTools(server: McpServer, deps: McpDeps, nutriti
     {
       title: 'Food log',
       description:
-        `Your food log by day, newest first: each day's totals and its entries (entry_id, local date and time, meal, food name, calories, macros, any other nutrients known, whether the amounts are an estimate, and whether a connected app logged it). An entry with no meal counts as a snack. A food name that mentions heart rate is null. Many entries lack calories or a macro: each total carries "total" (null when an entry lacks the value), "at_least" and "entries_missing", so when "total" is null say "at least" and how many entries are missing it, never an exact figure. Days are in your own time zone; days with nothing logged are left out, and a meal already dated tomorrow comes back under "dated_ahead" when no "to" is given. If the range holds more entries than one reply carries, the oldest days are left out, "complete" is false and "complete_from" names the first day included whole. For what is left to eat today, use get_nutrition_targets. Needs health data consent turned on in Threkir.`,
+        `Your food log by day, newest first: each day's totals and its entries (entry_id, local date and time, meal, food name, calories, macros, any other nutrients known, whether the amounts are an estimate, and whether a connected app logged it). An entry with no meal counts as a snack. A food name that mentions heart rate is null. Many entries lack calories or a macro: each total carries "total" (null when an entry lacks the value), "at_least" and "entries_missing", so when "total" is null say "at least" and how many entries are missing it, never an exact figure. Days are in your own time zone; days with nothing logged are left out, and a meal already dated tomorrow comes back under "dated_ahead" when no "to" is given. If the range holds more entries than one reply carries, the oldest days are left out, "complete" is false and "complete_from" names the first day included whole. For what is left to eat today, use get_nutrition_targets. ${FOOD_TEXT_NOTICE} Needs health data consent turned on in Threkir.`,
       inputSchema: fromJsonSchema<{ from?: string; to?: string }>({
         type: 'object',
         properties: {
@@ -101,6 +102,7 @@ export function registerNutritionTools(server: McpServer, deps: McpDeps, nutriti
         complete_from,
         ...(incomplete ? { note: INCOMPLETE_NOTE } : {}),
         ...(rows.some((r) => r.item_name === null) ? { names_note: FOOD_NAME_WITHHELD_NOTE } : {}),
+        ...(rows.some((r) => r.item_name !== null) ? { notice: FOOD_TEXT_NOTICE } : {}),
         days,
         dated_ahead,
       };

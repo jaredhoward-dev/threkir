@@ -52,7 +52,9 @@ export interface RaceDeps {
   draft: (token: string, change: RaceChange, planId: string | null) => Promise<DraftReply>;
 }
 
-const quoted = (s: string) => `"${s.replaceAll('"', "'")}"`;
+/// One line inside one pair of quotes, so a name cannot end its own quote or
+/// start a line of its own in the text reply.
+const quoted = (s: string) => `"${s.replaceAll('"', "'").replace(/\s+/g, ' ')}"`;
 
 export function raceSearchResult(r: RaceSearchReply) {
   const lines = r.races.map((race) => {
