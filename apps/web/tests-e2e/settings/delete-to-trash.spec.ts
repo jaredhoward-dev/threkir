@@ -123,6 +123,12 @@ test.describe('deletes in the app and Recently deleted', () => {
 	test.beforeEach(async ({ browser }) => {
 		const { error } = await getAdminClient().from('deleted_items').delete().eq('user_id', user.id);
 		if (error) throw error;
+		// The nutrition page finds a saved meal by its name, so one left by the
+		// case before would make two.
+		for (const table of ['meal_templates', 'recipes'] as const) {
+			const left = await getAdminClient().from(table).delete().eq('user_id', user.id);
+			if (left.error) throw left.error;
+		}
 		const ctx = await browser.newContext({ storageState: user.storageStatePath });
 		await acceptCookieConsent(ctx);
 		page = await ctx.newPage();
