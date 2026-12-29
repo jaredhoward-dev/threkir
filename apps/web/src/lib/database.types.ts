@@ -10665,8 +10665,13 @@ export type Database = {
       }
       mcp_add_gear: { Args: { payload: Json }; Returns: Json }
       mcp_add_water: { Args: { payload: Json }; Returns: Json }
+      mcp_answer_change_request: {
+        Args: { p_approve: boolean; p_id: string }
+        Returns: Json
+      }
       mcp_badges_and_streaks: { Args: never; Returns: Json }
       mcp_challenges: { Args: never; Returns: Json }
+      mcp_change_question: { Args: { p_id: string }; Returns: Json }
       mcp_consent_page: { Args: never; Returns: number }
       mcp_correct_added_water: {
         Args: { p_addition_id: string; p_amount: number; p_unit: string }

@@ -284,6 +284,8 @@ insert into server_only (fn, keeps_service_role) values
   ('mcp_list_saved_meals', true),
   ('mcp_list_saved_routes', true),
   ('mcp_list_run_notes', true),
+  ('mcp_change_question', true),
+  ('mcp_answer_change_request', true),
   ('mcp_list_settings', true),
   ('mcp_log_body_weight', true),
   ('mcp_log_food', true),
