@@ -27,6 +27,25 @@ Two guards keep it from going stale. Every `string` field declared in the connec
 
 What it does not cover: length caps and withheld names that the database applies (pgTAP covers those), and how a real assistant behaves. That is half 2.
 
+### Writes and refusals (the tools' own tests and `refusal_text_guard.test.ts`)
+
+Two more places hand text to an assistant, and each has its own test in the same suite.
+
+**Replies of the food and nutrition plan writes.** `log_food`, `update_food_entry`, `delete_food_entry`, `log_saved_meal` and `set_nutrition_plan` used to name the food or the plan inside their own sentence ("Logged 2 food entries: Oats (breakfast)"). Now the sentence is fixed words and figures, the notice follows on its own line (`FOOD_TEXT_NOTICE`, `NUTRITION_PLAN_TEXT_NOTICE`, also in the reply's `notice`), and the names come last as JSON, each the value of `item_name`, `title` or `notes`. `food_writes.test.ts`, `saved_meal_tools.test.ts` and `nutrition_plan_tools.test.ts` plant every text of `test_hostile_text.ts` and check exactly that. The water writes and `log_body_weight` reply with figures only.
+
+**Refusals.** A SQL function refuses with an `MCP*` SQLSTATE, and the Edge Function hands that message to the assistant word for word, so a name inside one would read as the connector speaking. `refusal_text_guard.test.ts` reads every function the connector reaches, as the migrations last define it, and every value a refusal puts into its sentence: the arguments of a `raise` with an `MCP*` code, a `using message`, `detail` or `hint` that is not a literal, and the arguments of `format()` in a helper that returns text.
+
+```
+cd apps/backend && deno test --no-check --allow-read --allow-env supabase/functions/mcp/refusal_text_guard.test.ts
+```
+
+- A value made only of parameters and variables declared as a number, a date, a uuid or a boolean passes on its own.
+- Any other value must be listed in `WORDS` with what it is: where in the call the problem is, a field name, one of a fixed list, a date or id read from a record, or a key, id or date the call itself sent (`own`). No kind is a name, a title or a note, and an entry no refusal uses fails the suite.
+- A new refusal that formats a column such as `v_row.title` fails until the name is taken out of the sentence. Say where the problem is ("exercise 2", "that item") and leave the text out.
+- Every database message passes through `refusalWords` (`failures.ts`) on its way out: one line, no control, invisible or direction-changing characters, at most `REFUSAL_MAX_CHARS`. The guard fails when a source file hands `error.message` on without it, or when a passed-on code is not `MCP*`.
+
+What the guard does not read: a refusal built with `||` into a variable inside the same function, text a trigger raises, and Postgres's own messages that a function passes on (`mcp_draft_training_plan` relays a bad date's "invalid input syntax" line, which quotes the call's own value). Those are listed as `relay` or `own` where they are raised, and `refusalWords` bounds them.
+
 ## Half 2: the run against a real assistant (owner step)
 
 Local or dev stack only, never production. The seed script refuses any address that is not local unless `ALLOW_PROD_URL_IN_DEV=true` is set and the host is typed again as `--dev-host` ([dev_prod_isolation.md](dev_prod_isolation.md)), and it writes only to an account whose email ends in `@test.com`.
