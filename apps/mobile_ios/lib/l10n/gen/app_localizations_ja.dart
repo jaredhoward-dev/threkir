@@ -9553,6 +9553,46 @@ class AppLocalizationsJa extends AppLocalizations {
   String get waitingTrashNote => '承認すると「最近削除した項目」に移り、28日間は元に戻せます。';
 
   @override
+  String get waitingKindPlan => 'トレーニングプラン';
+
+  @override
+  String waitingAsksEnd(String app) {
+    return '$app がこのプランを終了しようとしています。';
+  }
+
+  @override
+  String get waitingAsksEndRemoved => '接続を解除したアプリがこのプランを終了しようとしています。';
+
+  @override
+  String waitingPlanDates(String start, String end) {
+    return '期間は $start から $end までです。';
+  }
+
+  @override
+  String get waitingPlanEndCompleted => '承認すると、完了したプランとして保存されます。';
+
+  @override
+  String get waitingPlanEndAbandoned =>
+      '承認すると、中止したプランとして終了します。最後まで続けないという意味です。';
+
+  @override
+  String get waitingPlanEndNoUndo =>
+      'この操作は取り消せません。週、ワークアウト、ランは残りますが、プランは終了します。';
+
+  @override
+  String waitingPlanEndConfirmTitle(String name) {
+    return '「$name」を終了しますか？';
+  }
+
+  @override
+  String get waitingPlanEndConfirm => 'プランを終了';
+
+  @override
+  String waitingAppliedEnd(String name) {
+    return '$name を終了しました。この操作は取り消せません。';
+  }
+
+  @override
   String waitingAnswerBy(String when) {
     return '$when までに回答しない場合、何も変わりません。';
   }

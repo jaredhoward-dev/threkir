@@ -10411,6 +10411,48 @@ class AppLocalizationsFr extends AppLocalizations {
       'Si vous approuvez, l\'élément va dans Supprimés récemment, où vous pouvez le restaurer pendant 28 jours.';
 
   @override
+  String get waitingKindPlan => 'Plan d\'entraînement';
+
+  @override
+  String waitingAsksEnd(String app) {
+    return '$app veut mettre fin à ce plan.';
+  }
+
+  @override
+  String get waitingAsksEndRemoved =>
+      'Une app que vous avez retirée veut mettre fin à ce plan.';
+
+  @override
+  String waitingPlanDates(String start, String end) {
+    return 'Il va du $start au $end.';
+  }
+
+  @override
+  String get waitingPlanEndCompleted =>
+      'Si vous approuvez, il est classé comme terminé.';
+
+  @override
+  String get waitingPlanEndAbandoned =>
+      'Si vous approuvez, il prend fin comme abandonné. Cela veut dire que vous n\'irez pas au bout.';
+
+  @override
+  String get waitingPlanEndNoUndo =>
+      'Cette action est définitive. Vos semaines, vos séances et vos courses sont conservées, mais le plan est fini.';
+
+  @override
+  String waitingPlanEndConfirmTitle(String name) {
+    return 'Mettre fin à « $name » ?';
+  }
+
+  @override
+  String get waitingPlanEndConfirm => 'Mettre fin au plan';
+
+  @override
+  String waitingAppliedEnd(String name) {
+    return '$name a pris fin. Cette action est définitive.';
+  }
+
+  @override
   String waitingAnswerBy(String when) {
     return 'Sans réponse de votre part avant le $when, rien ne change.';
   }

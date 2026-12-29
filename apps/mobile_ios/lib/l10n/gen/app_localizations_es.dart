@@ -10365,6 +10365,48 @@ class AppLocalizationsEs extends AppLocalizations {
       'Si lo apruebas, pasa a Eliminados recientemente, donde puedes restaurarlo durante 28 días.';
 
   @override
+  String get waitingKindPlan => 'Plan de entrenamiento';
+
+  @override
+  String waitingAsksEnd(String app) {
+    return '$app quiere terminar este plan.';
+  }
+
+  @override
+  String get waitingAsksEndRemoved =>
+      'Una app que quitaste quiere terminar este plan.';
+
+  @override
+  String waitingPlanDates(String start, String end) {
+    return 'Va del $start al $end.';
+  }
+
+  @override
+  String get waitingPlanEndCompleted =>
+      'Si lo apruebas, se archiva como completado.';
+
+  @override
+  String get waitingPlanEndAbandoned =>
+      'Si lo apruebas, termina como abandonado. Eso significa que no lo vas a terminar.';
+
+  @override
+  String get waitingPlanEndNoUndo =>
+      'Esto no se puede deshacer. Se conservan tus semanas, entrenamientos y carreras, pero el plan se acaba.';
+
+  @override
+  String waitingPlanEndConfirmTitle(String name) {
+    return '¿Terminar «$name»?';
+  }
+
+  @override
+  String get waitingPlanEndConfirm => 'Terminar plan';
+
+  @override
+  String waitingAppliedEnd(String name) {
+    return '$name ha terminado. Esto no se puede deshacer.';
+  }
+
+  @override
   String waitingAnswerBy(String when) {
     return 'Si no respondes antes del $when, nada cambia.';
   }

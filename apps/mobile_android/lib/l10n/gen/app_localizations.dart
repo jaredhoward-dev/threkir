@@ -15498,6 +15498,66 @@ abstract class AppLocalizations {
   /// **'If you approve, it goes to Recently deleted, where you can restore it for 28 days.'**
   String get waitingTrashNote;
 
+  /// Waiting for you: kind of item: a training plan
+  ///
+  /// In en, this message translates to:
+  /// **'Training plan'**
+  String get waitingKindPlan;
+
+  /// Waiting for you: a request to end a training plan for good; app is the connected app
+  ///
+  /// In en, this message translates to:
+  /// **'{app} wants to end this plan.'**
+  String waitingAsksEnd(String app);
+
+  /// Waiting for you: a request to end a training plan, from an app since removed
+  ///
+  /// In en, this message translates to:
+  /// **'An app you removed wants to end this plan.'**
+  String get waitingAsksEndRemoved;
+
+  /// Waiting for you: under a request to end a plan: the plan's first and last day, both already formatted dates
+  ///
+  /// In en, this message translates to:
+  /// **'It runs from {start} to {end}.'**
+  String waitingPlanDates(String start, String end);
+
+  /// Waiting for you: under a request to end a plan: it would be filed with the completed plans
+  ///
+  /// In en, this message translates to:
+  /// **'If you approve, it is filed as completed.'**
+  String get waitingPlanEndCompleted;
+
+  /// Waiting for you: under a request to end a plan: it would end as abandoned
+  ///
+  /// In en, this message translates to:
+  /// **'If you approve, it ends as abandoned. That means you are not going to finish it.'**
+  String get waitingPlanEndAbandoned;
+
+  /// Waiting for you: warning under a request to end a plan, and the body of its confirm dialog: nothing undoes it
+  ///
+  /// In en, this message translates to:
+  /// **'This cannot be undone. Your weeks, workouts and runs are kept, but the plan is over.'**
+  String get waitingPlanEndNoUndo;
+
+  /// Waiting for you: title of the confirm dialog before a plan is ended; name is the plan's name
+  ///
+  /// In en, this message translates to:
+  /// **'End {name}?'**
+  String waitingPlanEndConfirmTitle(String name);
+
+  /// Waiting for you: the confirm button that ends the plan
+  ///
+  /// In en, this message translates to:
+  /// **'End plan'**
+  String get waitingPlanEndConfirm;
+
+  /// Waiting for you: result of Approve on a request to end a plan; name is the plan's name
+  ///
+  /// In en, this message translates to:
+  /// **'{name} has ended. This cannot be undone.'**
+  String waitingAppliedEnd(String name);
+
   /// Waiting for you: when a waiting request runs out; when is a date and time
   ///
   /// In en, this message translates to:

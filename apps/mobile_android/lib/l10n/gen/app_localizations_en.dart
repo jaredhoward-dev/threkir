@@ -10262,6 +10262,48 @@ class AppLocalizationsEn extends AppLocalizations {
       'If you approve, it goes to Recently deleted, where you can restore it for 28 days.';
 
   @override
+  String get waitingKindPlan => 'Training plan';
+
+  @override
+  String waitingAsksEnd(String app) {
+    return '$app wants to end this plan.';
+  }
+
+  @override
+  String get waitingAsksEndRemoved =>
+      'An app you removed wants to end this plan.';
+
+  @override
+  String waitingPlanDates(String start, String end) {
+    return 'It runs from $start to $end.';
+  }
+
+  @override
+  String get waitingPlanEndCompleted =>
+      'If you approve, it is filed as completed.';
+
+  @override
+  String get waitingPlanEndAbandoned =>
+      'If you approve, it ends as abandoned. That means you are not going to finish it.';
+
+  @override
+  String get waitingPlanEndNoUndo =>
+      'This cannot be undone. Your weeks, workouts and runs are kept, but the plan is over.';
+
+  @override
+  String waitingPlanEndConfirmTitle(String name) {
+    return 'End $name?';
+  }
+
+  @override
+  String get waitingPlanEndConfirm => 'End plan';
+
+  @override
+  String waitingAppliedEnd(String name) {
+    return '$name has ended. This cannot be undone.';
+  }
+
+  @override
   String waitingAnswerBy(String when) {
     return 'If you don\'t answer by $when, nothing changes.';
   }

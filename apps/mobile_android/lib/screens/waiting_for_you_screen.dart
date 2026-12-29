@@ -23,6 +23,7 @@ import '../l10n/gen/app_localizations.dart';
 import '../l10n/locale_support.dart';
 import '../run_deletion.dart' show runDeleteInUse;
 import '../server_refresh.dart';
+import '../widgets/confirm_destructive.dart';
 import '../widgets/error_state.dart';
 import '../widgets/top_banner.dart';
 
@@ -165,6 +166,17 @@ class _WaitingForYouScreenState extends State<WaitingForYouScreen>
     if (_busy != null) return;
     final l10n = AppLocalizations.of(context);
     final name = changeRequestName(l10n, r);
+    // Nothing undoes the end of a plan, so it is confirmed first.
+    if (press == _Press.approve && r.isEnd) {
+      final yes = await confirmDestructive(
+        context,
+        title: l10n.waitingPlanEndConfirmTitle(name),
+        body: l10n.waitingPlanEndNoUndo,
+        confirmLabel: l10n.waitingPlanEndConfirm,
+        confirmKey: ValueKey('waiting-end-confirm-${r.id}'),
+      );
+      if (!yes || !mounted || _busy != null) return;
+    }
     final account = _accounts;
     bool here() => mounted && account == _accounts;
     setState(() {
@@ -202,11 +214,13 @@ class _WaitingForYouScreenState extends State<WaitingForYouScreen>
             .timeout(kBackendLoadTimeout);
         done = answer == ChangeAnswer.applied;
         refused = answer == ChangeAnswer.refused;
-        removed = !done;
+        removed = !done || r.isEnd;
         said = switch (answer) {
-          ChangeAnswer.applied => r.isDelete
-              ? l10n.waitingAppliedDelete(name)
-              : l10n.waitingApplied(name),
+          ChangeAnswer.applied => r.isEnd
+              ? l10n.waitingAppliedEnd(name)
+              : r.isDelete
+                  ? l10n.waitingAppliedDelete(name)
+                  : l10n.waitingApplied(name),
           ChangeAnswer.refused => l10n.waitingRefused(name),
           ChangeAnswer.stale => l10n.waitingStale(name),
           ChangeAnswer.expired => l10n.waitingExpired(name),
@@ -242,7 +256,7 @@ class _WaitingForYouScreenState extends State<WaitingForYouScreen>
             for (final q in _requests)
               if (q.id != r.id)
                 q
-              else if (done && press == _Press.approve)
+              else if (done && press == _Press.approve && !r.isEnd)
                 q.asApplied()
               else if (!removed)
                 q,
@@ -347,6 +361,9 @@ class _WaitingForYouScreenState extends State<WaitingForYouScreen>
 
   static String _ask(AppLocalizations l10n, ChangeRequest r) {
     final app = r.appName;
+    if (r.isEnd) {
+      return app == null ? l10n.waitingAsksEndRemoved : l10n.waitingAsksEnd(app);
+    }
     if (r.isApplied) {
       return r.isDelete
           ? (app == null ? l10n.waitingDeletedByRemoved : l10n.waitingDeletedBy(app))
@@ -394,9 +411,11 @@ class _WaitingForYouScreenState extends State<WaitingForYouScreen>
               ),
             ),
             const SizedBox(height: AppSpace.sm),
-            ...r.isDelete
-                ? _facts(l10n, tag, r, quiet)
-                : _changes(l10n, tag, r, quiet),
+            ...r.isEnd
+                ? _planEnd(l10n, tag, r, quiet)
+                : r.isDelete
+                    ? _facts(l10n, tag, r, quiet)
+                    : _changes(l10n, tag, r, quiet),
             if (expires != null)
               Text(
                 r.isApplied
@@ -425,7 +444,8 @@ class _WaitingForYouScreenState extends State<WaitingForYouScreen>
                   _button(l10n, r, _Press.undo, l10n.waitingUndo)
                 else ...[
                   _button(l10n, r, _Press.refuse, l10n.waitingRefuse),
-                  _button(l10n, r, _Press.approve, l10n.waitingApprove),
+                  if (canApproveChangeRequest(r))
+                    _button(l10n, r, _Press.approve, l10n.waitingApprove),
                 ],
               ],
             ),
@@ -473,6 +493,31 @@ class _WaitingForYouScreenState extends State<WaitingForYouScreen>
         Text(l10n.commonLabelValue(fact.label, fact.value)),
       if (held.partial) _note(l10n.waitingPartial, quiet),
       if (!r.isApplied) _note(l10n.waitingTrashNote, quiet),
+    ];
+  }
+
+  /// Which plan by its days, how it would end, and that nothing undoes it.
+  List<Widget> _planEnd(AppLocalizations l10n, String tag, ChangeRequest r,
+      TextStyle? quiet) {
+    final plan = planEndText(r);
+    final start = plan.start;
+    final end = plan.end;
+    return [
+      if (start != null && end != null)
+        _note(
+          l10n.waitingPlanDates(
+              formatDateMed(start, tag), formatDateMed(end, tag)),
+          quiet,
+        ),
+      _note(
+        switch (plan.ending) {
+          'completed' => l10n.waitingPlanEndCompleted,
+          'abandoned' => l10n.waitingPlanEndAbandoned,
+          _ => l10n.waitingPartial,
+        },
+        quiet,
+      ),
+      _note(l10n.waitingPlanEndNoUndo, Theme.of(context).textTheme.titleSmall),
     ];
   }
 

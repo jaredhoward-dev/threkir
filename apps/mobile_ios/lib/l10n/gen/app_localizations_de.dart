@@ -10386,6 +10386,48 @@ class AppLocalizationsDe extends AppLocalizations {
       'Wenn du zustimmst, kommt es zu „Zuletzt gelöscht“. Dort kannst du es 28 Tage lang wiederherstellen.';
 
   @override
+  String get waitingKindPlan => 'Trainingsplan';
+
+  @override
+  String waitingAsksEnd(String app) {
+    return '$app möchte diesen Plan beenden.';
+  }
+
+  @override
+  String get waitingAsksEndRemoved =>
+      'Eine App, die du entfernt hast, möchte diesen Plan beenden.';
+
+  @override
+  String waitingPlanDates(String start, String end) {
+    return 'Er läuft vom $start bis zum $end.';
+  }
+
+  @override
+  String get waitingPlanEndCompleted =>
+      'Wenn du zustimmst, wird er als abgeschlossen abgelegt.';
+
+  @override
+  String get waitingPlanEndAbandoned =>
+      'Wenn du zustimmst, endet er als abgebrochen. Das heißt: Du wirst ihn nicht mehr abschließen.';
+
+  @override
+  String get waitingPlanEndNoUndo =>
+      'Das lässt sich nicht rückgängig machen. Deine Wochen, Trainingseinheiten und Läufe bleiben erhalten, aber der Plan ist vorbei.';
+
+  @override
+  String waitingPlanEndConfirmTitle(String name) {
+    return '„$name“ beenden?';
+  }
+
+  @override
+  String get waitingPlanEndConfirm => 'Plan beenden';
+
+  @override
+  String waitingAppliedEnd(String name) {
+    return '$name ist beendet. Das lässt sich nicht rückgängig machen.';
+  }
+
+  @override
   String waitingAnswerBy(String when) {
     return 'Wenn du bis $when nicht antwortest, ändert sich nichts.';
   }

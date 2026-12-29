@@ -10381,6 +10381,48 @@ class AppLocalizationsPt extends AppLocalizations {
       'Se aprovar, o item vai para Eliminados recentemente, onde o pode restaurar durante 28 dias.';
 
   @override
+  String get waitingKindPlan => 'Plano de treino';
+
+  @override
+  String waitingAsksEnd(String app) {
+    return '$app quer terminar este plano.';
+  }
+
+  @override
+  String get waitingAsksEndRemoved =>
+      'Uma app que removeu quer terminar este plano.';
+
+  @override
+  String waitingPlanDates(String start, String end) {
+    return 'Vai de $start a $end.';
+  }
+
+  @override
+  String get waitingPlanEndCompleted =>
+      'Se aprovar, fica arquivado como concluído.';
+
+  @override
+  String get waitingPlanEndAbandoned =>
+      'Se aprovar, termina como abandonado. Isso quer dizer que não o vai terminar.';
+
+  @override
+  String get waitingPlanEndNoUndo =>
+      'Não é possível anular esta ação. As semanas, os treinos e as corridas mantêm-se, mas o plano acabou.';
+
+  @override
+  String waitingPlanEndConfirmTitle(String name) {
+    return 'Terminar “$name”?';
+  }
+
+  @override
+  String get waitingPlanEndConfirm => 'Terminar plano';
+
+  @override
+  String waitingAppliedEnd(String name) {
+    return '$name terminou. Não é possível anular esta ação.';
+  }
+
+  @override
   String waitingAnswerBy(String when) {
     return 'Se não responder até $when, nada muda.';
   }
@@ -40143,6 +40185,48 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get waitingTrashNote =>
       'Se você aprovar, o item vai para Excluídos recentemente, onde pode ser restaurado por 28 dias.';
+
+  @override
+  String get waitingKindPlan => 'Plano de treino';
+
+  @override
+  String waitingAsksEnd(String app) {
+    return '$app quer encerrar este plano.';
+  }
+
+  @override
+  String get waitingAsksEndRemoved =>
+      'Um app que você removeu quer encerrar este plano.';
+
+  @override
+  String waitingPlanDates(String start, String end) {
+    return 'Ele vai de $start a $end.';
+  }
+
+  @override
+  String get waitingPlanEndCompleted =>
+      'Se você aprovar, ele é arquivado como concluído.';
+
+  @override
+  String get waitingPlanEndAbandoned =>
+      'Se você aprovar, ele termina como abandonado. Isso quer dizer que você não vai terminá-lo.';
+
+  @override
+  String get waitingPlanEndNoUndo =>
+      'Isso não pode ser desfeito. As semanas, os treinos e as corridas são mantidos, mas o plano acabou.';
+
+  @override
+  String waitingPlanEndConfirmTitle(String name) {
+    return 'Encerrar “$name”?';
+  }
+
+  @override
+  String get waitingPlanEndConfirm => 'Encerrar plano';
+
+  @override
+  String waitingAppliedEnd(String name) {
+    return '$name foi encerrado. Isso não pode ser desfeito.';
+  }
 
   @override
   String waitingAnswerBy(String when) {

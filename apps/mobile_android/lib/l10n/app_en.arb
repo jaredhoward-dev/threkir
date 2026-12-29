@@ -13310,6 +13310,69 @@
   "@waitingTrashNote": {
     "description": "Waiting for you: under a request to delete: where the item goes"
   },
+  "waitingKindPlan": "Training plan",
+  "@waitingKindPlan": {
+    "description": "Waiting for you: kind of item: a training plan"
+  },
+  "waitingAsksEnd": "{app} wants to end this plan.",
+  "@waitingAsksEnd": {
+    "description": "Waiting for you: a request to end a training plan for good; app is the connected app",
+    "placeholders": {
+      "app": {
+        "type": "String"
+      }
+    }
+  },
+  "waitingAsksEndRemoved": "An app you removed wants to end this plan.",
+  "@waitingAsksEndRemoved": {
+    "description": "Waiting for you: a request to end a training plan, from an app since removed"
+  },
+  "waitingPlanDates": "It runs from {start} to {end}.",
+  "@waitingPlanDates": {
+    "description": "Waiting for you: under a request to end a plan: the plan's first and last day, both already formatted dates",
+    "placeholders": {
+      "start": {
+        "type": "String"
+      },
+      "end": {
+        "type": "String"
+      }
+    }
+  },
+  "waitingPlanEndCompleted": "If you approve, it is filed as completed.",
+  "@waitingPlanEndCompleted": {
+    "description": "Waiting for you: under a request to end a plan: it would be filed with the completed plans"
+  },
+  "waitingPlanEndAbandoned": "If you approve, it ends as abandoned. That means you are not going to finish it.",
+  "@waitingPlanEndAbandoned": {
+    "description": "Waiting for you: under a request to end a plan: it would end as abandoned"
+  },
+  "waitingPlanEndNoUndo": "This cannot be undone. Your weeks, workouts and runs are kept, but the plan is over.",
+  "@waitingPlanEndNoUndo": {
+    "description": "Waiting for you: warning under a request to end a plan, and the body of its confirm dialog: nothing undoes it"
+  },
+  "waitingPlanEndConfirmTitle": "End {name}?",
+  "@waitingPlanEndConfirmTitle": {
+    "description": "Waiting for you: title of the confirm dialog before a plan is ended; name is the plan's name",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "waitingPlanEndConfirm": "End plan",
+  "@waitingPlanEndConfirm": {
+    "description": "Waiting for you: the confirm button that ends the plan"
+  },
+  "waitingAppliedEnd": "{name} has ended. This cannot be undone.",
+  "@waitingAppliedEnd": {
+    "description": "Waiting for you: result of Approve on a request to end a plan; name is the plan's name",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "waitingAnswerBy": "If you don't answer by {when}, nothing changes.",
   "@waitingAnswerBy": {
     "description": "Waiting for you: when a waiting request runs out; when is a date and time",
