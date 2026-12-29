@@ -171,6 +171,16 @@ func TestPolicyNotice_EveryLocaleSaysItAndLinksToTheSection(t *testing.T) {
 	}
 }
 
+var actsAtOnceMark = map[string]string{
+	"en":    "retiring a shoe or bike",
+	"de":    "einen Schuh oder ein Rad ausmustern",
+	"fr":    "retirer une chaussure ou un vélo",
+	"es":    "retirar unas zapatillas o una bicicleta",
+	"ja":    "シューズやバイクの引退",
+	"pt-BR": "aposentar um tênis ou uma bicicleta",
+	"pt-PT": "aposentar uns ténis ou uma bicicleta",
+}
+
 // The connector notice is one notice for the whole plan (issue #1684): what
 // is read, what is written, the level, Threkir's own question, the trash,
 // from when, and where to disconnect.
@@ -181,6 +191,9 @@ func TestPolicyNotice_ConnectorCopyCoversTheWholeChange(t *testing.T) {
 		"add, edit and delete",
 		"a level you choose for each assistant",
 		"Threkir asks you itself",
+		"before an assistant at that level changes or deletes a run, gym workout, routine, session, meal, water total or setting you entered",
+		"retiring a shoe or bike, tagging a run with one, renaming a saved route or linking a run to it, and ending a plan",
+		"Threkir relies on the assistant telling it that you agreed",
 		"restored for 28 days",
 		"run titles and notes are a separate choice for each assistant",
 		"health-data consent",
@@ -201,6 +214,14 @@ func TestPolicyNotice_ConnectorCopyCoversTheWholeChange(t *testing.T) {
 		// question Threkir asks itself, which names Threkir in every locale.
 		if !strings.Contains(body[2], "28") || !strings.Contains(body[2], "Threkir") {
 			t.Errorf("%s: the paragraph on changes lost the 28 days or Threkir's own question", loc)
+		}
+		// The same paragraph names what happens at once on the assistant's
+		// word, by the shoe each locale's notice already names in paragraph 2.
+		if mark := actsAtOnceMark[loc]; mark == "" || !strings.Contains(body[2], mark) {
+			t.Errorf("%s: the paragraph on changes no longer names the actions Threkir does not ask about", loc)
+		}
+		if strings.Contains(body[2], "Before each edit or delete") {
+			t.Errorf("%s: the notice again says Threkir asks before each edit or delete", loc)
 		}
 		if !strings.Contains(body[4], "30") {
 			t.Errorf("%s: the paragraph on timing lost the 30 days", loc)

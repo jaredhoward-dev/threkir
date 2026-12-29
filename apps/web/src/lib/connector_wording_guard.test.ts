@@ -135,6 +135,7 @@ const PRIVACY_BLOCKS: Record<string, Abilities> = {
 	'ai-connector-earlier': 'levels',
 	'ai-connector-edits': ['editOwn', 'gearEdit'],
 	'ai-connector-approval': 'editOwn',
+	'ai-connector-at-once': ['gearEdit', 'planUpkeep'],
 	'ai-connector-trash': 'trash',
 	'ai-connector-trash-retention': 'trash',
 };
@@ -269,6 +270,24 @@ test('the question in the chat is promised only once it is switched on, and Thre
 		if (isOff('chatQuestion')) {
 			assert.match(text, /Only once we switch it on, Threkir may (then )?show its own question in the chat/, page);
 		}
+	}
+});
+
+test('Threkir is said to ask only about what is filed as a request, and the rest is named', () => {
+	const policy = privacy.find((b) => b.testid === 'ai-connector-approval')?.text ?? '';
+	const atOnce = privacy.find((b) => b.testid === 'ai-connector-at-once')?.text ?? '';
+	const told = notice.find((b) => b.testid === 'ai-connector-edits')?.text ?? '';
+	for (const [page, text] of [['/privacy', policy], ['/health-data-notice', told]] as const) {
+		assert.doesNotMatch(text, /asks you before each/, page);
+		assert.doesNotMatch(text, /never from what the assistant sends/, page);
+		assert.doesNotMatch(text, /before and after taken from our own records/, page);
+		assert.match(text, /what it would\s+become is what the assistant asked for, as we stored it/i, page);
+	}
+	for (const [page, text] of [['/privacy', atOnce], ['/health-data-notice', told]] as const) {
+		assert.match(text, /shoe or bike/, page);
+		assert.match(text, /saved route/, page);
+		assert.match(text, /ends? a plan|ending a plan/, page);
+		assert.match(text, /we rely on the assistant telling us that you agreed/, page);
 	}
 });
 

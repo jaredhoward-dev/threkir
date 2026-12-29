@@ -101,10 +101,16 @@
 		nutrition plan. An assistant that is already connected does not get this by itself: you choose it
 		for each one. Once we switch that choice on, anything new we switch on after it that an assistant's
 		consent screen did not list stays off until you connect that assistant again or allow it under
-		Connected apps. Threkir asks you before each of these edits and deletes, and you approve it in the
-		chat or in Threkir. Only once we switch it on, Threkir may show its own question in the chat, with
-		the before and after taken from our own records. Only your own answer counts, and a question you
-		do not answer changes nothing: the request waits in Threkir for 24 hours. What an assistant
+		Connected apps. Threkir asks you before an edit or delete to your runs, gym workouts, gym
+		routines, finished follow-along sessions, meals, water, saved meals, recipes and the three
+		settings, and you approve it in the chat or in Threkir. Only once we switch it on, Threkir may
+		show its own question in the chat. What is there now is taken from our own records; what it would
+		become is what the assistant asked for, as we stored it, and the question marks it as coming from
+		the app. Only your own answer counts, and a question you do not answer changes nothing: the
+		request waits in Threkir for 24 hours. Threkir does not ask you itself before an assistant retires
+		a shoe or bike, sets which one you used for a run, renames a saved route or links a run to it, or
+		ends a plan. Those happen at once: the assistant must ask you first, and we rely on the assistant
+		telling us that you agreed, so connect only an assistant you trust. What an assistant
 		deletes is kept for 28 days in Recently deleted, where you can restore it or delete it for good
 		without waiting. Until it is erased it is in your account archive, and deleting your
 		account erases it too. If you withdraw health-data consent, we erase at once the meals held there,

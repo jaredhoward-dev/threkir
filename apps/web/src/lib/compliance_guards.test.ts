@@ -201,8 +201,11 @@ test('the Privacy Policy discloses the AI assistant connection, its limits and i
 		'it cannot edit or delete an activity that came from Strava, Garmin, Apple Health or Health Connect',
 		'and you approve it in the chat or in Threkir',
 		'The request is saved in Threkir first. Only once we switch it on, Threkir may then show its own question in the chat',
-		'We write the question from our own records of your data, never from what the assistant sends us',
-		'it shows what is there now and what it would become, or what would be deleted',
+		'asks you before a change or delete to what you entered yourself in these kinds: your runs, gym workouts, gym routines, finished follow-along sessions, meals, water, saved meals, recipes and the three settings',
+		'The question shows what is there now, which comes from our own records, and what it would become, or what would be deleted',
+		'What it would become is what the assistant asked for, as we stored it, and the question marks that text as coming from the app, not from Threkir',
+		'happen at once, each only once we switch it on and only for an assistant you have given that last level: retiring a shoe or bike or bringing it back, setting which one you used for a run, renaming a saved route, linking a run to a saved route, and ending a plan',
+		'Threkir does not ask you about these itself. The assistant must ask you first, and we rely on the assistant telling us that you agreed',
 		'the question describes that part without quoting it, and the full before and after are in Threkir',
 		'Only your own answer counts. The assistant telling us that you agreed is not enough',
 		'nothing changes: the request waits in Threkir for 24 hours',
@@ -252,7 +255,7 @@ test('the Privacy Policy discloses the AI assistant connection, its limits and i
 		'/health-data-notice no longer says how long deleted items are kept and that withdrawing consent erases the health data among them',
 	);
 	assert.ok(
-		notice.includes('and you approve it in the chat or in Threkir. Only once we switch it on, Threkir may show its own question in the chat, with the before and after taken from our own records') && notice.includes('Only your own answer counts, and a question you do not answer changes nothing: the request waits in Threkir for 24 hours'),
+		notice.includes('and you approve it in the chat or in Threkir. Only once we switch it on, Threkir may show its own question in the chat. What is there now is taken from our own records; what it would become is what the assistant asked for, as we stored it, and the question marks it as coming from the app') && notice.includes('Threkir does not ask you itself before an assistant retires a shoe or bike, sets which one you used for a run, renames a saved route or links a run to it, or ends a plan') && notice.includes('we rely on the assistant telling us that you agreed') && notice.includes('Only your own answer counts, and a question you do not answer changes nothing: the request waits in Threkir for 24 hours'),
 		'/health-data-notice no longer says a change is approved in the chat or in Threkir, and that an unanswered question changes nothing',
 	);
 	assert.ok(
