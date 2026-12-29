@@ -18,7 +18,7 @@
 --   6. Refused: a shared routine, a club's, one a class follows, another
 --      runner's, values the forms refuse, the level and the switch.
 begin;
-select plan(58);
+select plan(59);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 select ('7e000000-0000-4000-8000-0000000000' || k)::uuid, 'authenticated', 'authenticated', k || '@routineasks.local', '', now(), now()
@@ -264,9 +264,11 @@ select is(pg_temp.answer((select v from t where k = 'old'), false), 'expired', '
 select is(pg_temp.app(pg_temp.edit('0401', '{"title": "Too late"}', 'pgtap-routines-old')) ->> 'status', 'expired', 'the app is told it expired');
 insert into t select 'no-gone', pg_temp.app(pg_temp.remove('0408'));
 select is(pg_temp.answer((select v from t where k = 'no-gone'), false), 'refused', 'the runner refuses a delete');
-insert into t select 'old-gone', pg_temp.app(pg_temp.remove('0408'));
+insert into t select 'old-gone', pg_temp.app(format('mcp_request_gym_routine_delete(%L, %L)', pg_temp.id('0408'), 'pgtap-routines-old-gone'));
 update change_requests set created_at = now() - interval '24 hours' where id = (select (v ->> 'change_id')::uuid from t where k = 'old-gone');
 select is(pg_temp.answer((select v from t where k = 'old-gone')), 'expired', 'a delete unanswered for a day is not made');
+select is((select row(r ->> 'change_id', r ->> 'status', r ->> 'repeated')::text from pg_temp.app(format('mcp_request_gym_routine_delete(%L, %L)', pg_temp.id('0408'), 'pgtap-routines-old-gone')) r),
+  (select row(v ->> 'change_id', 'expired', 'true')::text from t where k = 'old-gone'), 'and the app sending the delete again is told it expired');
 select is(pg_temp.routine('0401'), (select v from t where k = 'routine2'), 'the routine the edits named is exactly as it was');
 select is(pg_temp.routine('0408'), (select v from t where k = 'routine8'), 'and so is the one the deletes named');
 select is((select string_agg(c.status, ' ' order by t.k collate "C") from t join change_requests c on c.id = (t.v ->> 'change_id')::uuid
