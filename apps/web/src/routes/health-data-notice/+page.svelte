@@ -111,7 +111,8 @@
 		assistant changes. That is everything the two paragraphs above list, such as changes to your
 		planned workouts, goals and session plans, and, for an assistant you allow to edit and delete,
 		five more: retiring a shoe or bike, setting which shoe or bike you used for a run, renaming a
-		saved route, linking a run to a saved route, and ending a plan. All of those take effect at once:
+		saved route, linking a run to a saved route, and ending a plan. You can undo the first four. Ending a plan
+		cannot be undone. All of those take effect at once:
 		the assistant must ask you first, and at most we rely on the assistant telling us that you agreed,
 		so connect only an assistant you trust. What an assistant
 		deletes is kept for 28 days in Recently deleted, where you can restore it or delete it for good

@@ -634,7 +634,8 @@
 		the assistant added itself. For an assistant you have given the last level, and only once we
 		switch each on, it is also these five: retiring a shoe or bike or bringing it back, setting
 		which shoe or bike you used for a run, renaming a saved route, linking a run to a saved route,
-		and ending a plan. Threkir does not ask you about any of these itself. The assistant must ask
+		and ending a plan. You can undo the first four. Ending a plan cannot be undone. Threkir does
+		not ask you about any of these itself. The assistant must ask
 		you first, and at most we rely on the assistant telling us that you agreed. We cannot check
 		that it asked, so connect only an assistant you trust.
 	</p>

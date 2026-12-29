@@ -208,6 +208,7 @@ func TestPolicyNotice_ConnectorCopyCoversTheWholeChange(t *testing.T) {
 		"Threkir asks you itself",
 		"before any of these is changed or deleted, and nothing changes unless you say yes",
 		"There are five exceptions, which happen straight away without Threkir asking: retiring a shoe or bike, tagging a run with a shoe or bike, renaming a saved route, linking a run to a saved route, and ending a plan",
+		"and ending a plan. You can undo the first four. Ending a plan cannot be undone.",
 		"restored for 28 days",
 		"run titles and notes are a separate choice for each assistant",
 		"health-data consent",
