@@ -11,12 +11,14 @@ import '../server_refresh.dart';
 import 'confirm_destructive.dart';
 import 'connected_app_access.dart';
 import 'connected_app_level.dart';
+import 'connected_app_run_notes.dart';
 import 'top_banner.dart';
 
 /// Settings → Integrations: the apps the runner let into their account, each
 /// with Remove access. Removing one can't be undone from here (the app has to
 /// sign in again), so it confirms. While the server has levels switched on, each
-/// app also shows how much it may change, with a tap to choose. Web twin:
+/// app also shows how much it may change, with a tap to choose, and a switch
+/// for whether it may read run titles and notes. Web twin:
 /// `ConnectedAppsCard.svelte`.
 class ConnectedAppsSection extends StatefulWidget {
   const ConnectedAppsSection({super.key, required this.api});
@@ -45,7 +47,15 @@ class _ConnectedAppsSectionState extends State<ConnectedAppsSection> {
   int _levelsRound = 0;
   String? _settingLevel;
 
-  bool get _busy => _removing != null || _settingLevel != null;
+  /// Null while reading run titles and notes is switched off or not read
+  /// yet: nothing about it is drawn, unless [_runNotesFailed].
+  Map<String, bool>? _runNotes;
+  bool _runNotesFailed = false;
+  int _runNotesRound = 0;
+  String? _settingRunNotes;
+
+  bool get _busy =>
+      _removing != null || _settingLevel != null || _settingRunNotes != null;
 
   @override
   void initState() {
@@ -62,7 +72,10 @@ class _ConnectedAppsSectionState extends State<ConnectedAppsSection> {
       final grants = await widget.api.list();
       if (!mounted) return;
       setState(() => _grants = grants);
-      if (grants.isNotEmpty) unawaited(_loadLevels());
+      if (grants.isNotEmpty) {
+        unawaited(_loadLevels());
+        unawaited(_loadRunNotes());
+      }
     } catch (e) {
       debugPrint('connected apps: load failed: $e');
       if (mounted) setState(() => _failed = true);
@@ -85,6 +98,23 @@ class _ConnectedAppsSectionState extends State<ConnectedAppsSection> {
       debugPrint('connected apps: levels load failed: $e');
       if (mounted && round == _levelsRound) {
         setState(() => _levelsFailed = _levels == null);
+      }
+    }
+  }
+
+  /// Apart from the list and the levels, so a failure here hides neither.
+  Future<void> _loadRunNotes() async {
+    final round = ++_runNotesRound;
+    setState(() => _runNotesFailed = false);
+    try {
+      final notes = await widget.api.runNotes();
+      if (mounted && round == _runNotesRound) setState(() => _runNotes = notes);
+    } on ConnectorRunNotesOff {
+      if (mounted && round == _runNotesRound) setState(() => _runNotes = null);
+    } catch (e) {
+      debugPrint('connected apps: run notes load failed: $e');
+      if (mounted && round == _runNotesRound) {
+        setState(() => _runNotesFailed = _runNotes == null);
       }
     }
   }
@@ -163,6 +193,35 @@ class _ConnectedAppsSectionState extends State<ConnectedAppsSection> {
     );
     // A timed-out call may still have been applied, so ask what holds now.
     if (settled == null) unawaited(_loadLevels());
+  }
+
+  /// The switch moves only once the server has taken the change.
+  Future<void> _setRunNotes(ConnectedApp app, bool allowed) async {
+    if (_busy) return;
+    final l10n = AppLocalizations.of(context);
+    _runNotesRound++;
+    setState(() => _settingRunNotes = app.name);
+    final (done, error) = await _onEach(app, (id) async {
+      await widget.api.setRunNotes(id, allowed);
+      return allowed;
+    });
+    if (!mounted) return;
+    setState(() {
+      _settingRunNotes = null;
+      _runNotes = {...?_runNotes, ...done};
+    });
+    showTopBanner(
+      context,
+      error != null
+          ? done.isEmpty
+                ? l10n.connectedAppsLevelFailed
+                : l10n.connectedAppsLevelPartial(app.name)
+          : allowed
+          ? l10n.connectedAppsRunNotesOn(app.name)
+          : l10n.connectedAppsRunNotesOff(app.name),
+    );
+    // A timed-out call may still have been applied, so ask what holds now.
+    if (error != null) unawaited(_loadRunNotes());
   }
 
   Future<void> _remove(ConnectedApp app) async {
@@ -288,6 +347,29 @@ class _ConnectedAppsSectionState extends State<ConnectedAppsSection> {
             ),
           );
         }
+        final notes = _runNotes;
+        if (notes != null || _runNotesFailed) {
+          rows.add(
+            ConnectedAppRunNotesTile(
+              app: app,
+              notes: notes == null ? null : appRunNotes(notes, app.clientIds),
+              saving: _settingRunNotes == app.name,
+              onChanged: _busy ? null : (v) => _setRunNotes(app, v),
+            ),
+          );
+        }
+      }
+      if (_runNotesFailed) {
+        rows.add(
+          _ActionRow(
+            key: const ValueKey('connected-apps-run-notes-error'),
+            title: Text(l10n.connectedAppsRunNotesLoadFailed),
+            action: TextButton(
+              onPressed: _loadRunNotes,
+              child: Text(l10n.connectedAppsRetry),
+            ),
+          ),
+        );
       }
       if (_levelsFailed) {
         rows.add(

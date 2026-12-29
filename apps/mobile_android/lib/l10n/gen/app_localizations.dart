@@ -44074,6 +44074,48 @@ abstract class AppLocalizations {
   /// **'This app was connected before Threkir added some of what is listed below, so it can see and change less. To give it the rest, connect it again from {name}.'**
   String connectedAppsOlderPage(String name);
 
+  /// Connected apps: the switch that lets one app read run titles and notes, off by default; {name} is the app
+  ///
+  /// In en, this message translates to:
+  /// **'{name} may read your run titles and notes'**
+  String connectedAppsRunNotesTitle(String name);
+
+  /// Connected apps: one plain sentence under the run titles and notes switch, saying notes can hold health details
+  ///
+  /// In en, this message translates to:
+  /// **'Your notes can hold health details, like an injury or how you felt.'**
+  String get connectedAppsRunNotesHint;
+
+  /// Connected apps: under the run titles and notes switch when only some of the connections behind one app may read them; {name} is the app
+  ///
+  /// In en, this message translates to:
+  /// **'Only some of your connections to {name} can read them. Turn this off or on to set them all.'**
+  String connectedAppsRunNotesMixed(String name);
+
+  /// Connected apps: shown in place of the run titles and notes switch when the choice could not be read
+  ///
+  /// In en, this message translates to:
+  /// **'Not available right now.'**
+  String get connectedAppsRunNotesUnavailable;
+
+  /// Connected apps: the run titles and notes choices could not be loaded; a Try again button follows
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load which apps may read your run titles and notes.'**
+  String get connectedAppsRunNotesLoadFailed;
+
+  /// Connected apps: banner after the run titles and notes switch was turned on and saved; {name} is the app
+  ///
+  /// In en, this message translates to:
+  /// **'{name} can now read your run titles and notes.'**
+  String connectedAppsRunNotesOn(String name);
+
+  /// Connected apps: banner after the run titles and notes switch was turned off and saved; {name} is the app
+  ///
+  /// In en, this message translates to:
+  /// **'{name} can no longer read your run titles and notes.'**
+  String connectedAppsRunNotesOff(String name);
+
   /// Settings, Integrations, Connected apps access list, heading; the same text as web connectedApps.accessHeading
   ///
   /// In en, this message translates to:

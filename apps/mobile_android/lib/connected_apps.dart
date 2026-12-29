@@ -8,7 +8,9 @@
 ///
 /// How much each app may change is Threkir's own setting, not Auth's (issue
 /// #1684 P3.2): `list_connector_levels` and `set_connector_level`, which the
-/// database enforces.
+/// database enforces. Whether an app may read run titles and notes is a
+/// separate choice per app, off until the runner turns it on (issue #1684
+/// P4.1b): `list_connector_run_notes` and `set_connector_run_notes`.
 ///
 /// Web twin: `apps/web/src/lib/components/ConnectedAppsCard.svelte`.
 library;
@@ -191,6 +193,37 @@ AppLevel? appLevel(
   );
 }
 
+/// By client id; a connection the server lists as anything but allowed is
+/// not allowed.
+Map<String, bool> parseConnectorRunNotes(Object? body) {
+  if (body is! List) return const {};
+  final out = <String, bool>{};
+  for (final row in body) {
+    if (row is! Map) continue;
+    final id = row['client_id'];
+    if (id is! String || id.isEmpty) continue;
+    out[id] = row['run_notes_allowed'] == true;
+  }
+  return out;
+}
+
+/// One row's run-notes choice, over every connection behind it.
+class AppRunNotes {
+  const AppRunNotes({required this.allowed, required this.mixed});
+
+  /// True when any connection may read them, so a row never reads as off
+  /// while one of its connections is on.
+  final bool allowed;
+  final bool mixed;
+}
+
+/// A connection the server does not list has never been allowed.
+AppRunNotes appRunNotes(Map<String, bool> notes, List<String> clientIds) {
+  final own = [for (final id in clientIds) notes[id] ?? false];
+  final allowed = own.contains(true);
+  return AppRunNotes(allowed: allowed, mixed: allowed && own.contains(false));
+}
+
 abstract class ConnectedAppsApi {
   /// Newest first.
   Future<List<ConnectedGrant>> list();
@@ -203,6 +236,18 @@ abstract class ConnectedAppsApi {
   /// Returns the level now in force, which the server decides; null when it
   /// is one this build does not know.
   Future<ConnectorLevel?> setLevel(String clientId, ConnectorLevel level);
+
+  /// Whether each app may read run titles and notes, by client id. Throws
+  /// [ConnectorRunNotesOff] while the feature is off.
+  Future<Map<String, bool>> runNotes();
+  Future<void> setRunNotes(String clientId, bool allowed);
+}
+
+/// Reading run titles and notes is switched off on the server (0A000).
+class ConnectorRunNotesOff implements Exception {
+  const ConnectorRunNotesOff();
+  @override
+  String toString() => 'ConnectorRunNotesOff';
 }
 
 /// The levels are switched off (0A000), or this server has no such functions
@@ -312,6 +357,33 @@ class SupabaseConnectedAppsApi implements ConnectedAppsApi {
         );
         return parseConnectorLevel(now);
       });
+
+  @override
+  Future<Map<String, bool>> runNotes() => _runNotesCall(() async {
+    final rows = await _client.rpc<Object?>(
+      'list_connector_run_notes',
+      params: const {},
+    );
+    return parseConnectorRunNotes(rows);
+  });
+
+  @override
+  Future<void> setRunNotes(String clientId, bool allowed) =>
+      _runNotesCall(() async {
+        await _client.rpc<Object?>(
+          'set_connector_run_notes',
+          params: {'p_client_id': clientId, 'p_allowed': allowed},
+        );
+      });
+
+  Future<T> _runNotesCall<T>(Future<T> Function() call) async {
+    try {
+      return await call().timeout(timeout);
+    } on PostgrestException catch (e) {
+      if (e.code == '0A000') throw const ConnectorRunNotesOff();
+      rethrow;
+    }
+  }
 
   Future<T> _levelCall<T>(Future<T> Function() call) async {
     try {
