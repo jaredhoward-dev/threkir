@@ -190,6 +190,7 @@ const READS: Readonly<Record<string, unknown>> = {
   'races.search': { races: [], more_exist: false },
   'savedRoutes.list': { routes: [], truncated: false },
   'settings.list': { settings: [] },
+  'runNotes.list': { runs: [], held_back: 0, more: false },
   'gear.list': [],
   'goals.read': { weekly_goal_m: null, run_goals: {}, week_start_day: null, time_zone: null, plans: [] },
 };

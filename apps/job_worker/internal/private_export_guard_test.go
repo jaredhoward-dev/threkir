@@ -34,6 +34,7 @@ var privateTableDecisions = map[string]privateTableDecision{
 	"challenge_share_joins":      {rpc: "export_share_link_arrivals", users: byUser},
 	"connector_app_levels":       {rpc: "export_connected_apps", users: byUser},
 	"connector_consent_pages":    {rpc: "export_connected_apps", users: byUser},
+	"connector_run_notes":        {rpc: "export_connected_apps", users: byUser},
 	"deleted_strava_runs":        {rpc: "export_deleted_strava_runs", users: byUser},
 	"followed_strava_activities": {rpc: "export_followed_strava_activities", users: byUser},
 	"former_strava_links":        {rpc: "export_former_strava_links", users: byUser},

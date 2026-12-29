@@ -41,6 +41,7 @@ import type { RaceSearchReply } from './race_tools.ts';
 import { type GymRoutineRow, type GymWorkoutRow, gymWriteFailure } from './gym_tools.ts';
 import type { WholePlanDraftReply } from './plan_tools.ts';
 import type { AskedChange, WaitingChange } from './own_data_tools.ts';
+import type { RunNotesRow } from './run_notes_tools.ts';
 import type { SettingsRow } from './settings_tools.ts';
 import type { MarkedWorkout, RenamedPlan, ResumedPlan, UpkeptPlan } from './plan_upkeep_tools.ts';
 import type { AddedWater, CorrectedWater } from './water_tools.ts';
@@ -642,6 +643,15 @@ const handler = makeMcpHandler({
       const { data, error } = await userClient(token).rpc('mcp_request_setting_change', { payload });
       if (error) throw gymWriteFailure(error, 'setting_change_request_failed');
       return data as unknown as AskedChange;
+    },
+  },
+  // Off unless the `mcp_run_notes` feature flag is on and the runner said yes
+  // for the calling app (decisions § 3550).
+  runNotes: {
+    list: async (token, limit, before) => {
+      const { data, error } = await userClient(token).rpc('mcp_list_run_notes', { p_limit: limit, ...(before === null ? {} : { p_before: before }) });
+      if (error) throw gymWriteFailure(error, 'run_notes_read_failed');
+      return data as unknown as RunNotesRow;
     },
   },
   // Off unless the `mcp_saved_meals` feature flag is on (decisions § 3228).

@@ -52,6 +52,7 @@ apps/backend/
         │                                          # plans come through mcp_training_plans() / mcp_plan_workouts(), which withhold heart rate (§ 3105)
         ├── mcp/{session,food,training}_writes.ts  # write tools, each calling one definer function behind its own flag (§ 3042, § 3044, § 3045)
         ├── mcp/{goal,gym,gear}_tools.ts           # goals (§ 3119), gym log and routines (§ 3118), shoes and bikes behind mcp_gear / mcp_gear_edit (§ 3198)
+        ├── mcp/run_notes_tools.ts                 # run titles and notes behind mcp_run_notes and the runner's yes per app (§ 3550)
         ├── mcp/settings_tools.ts                  # five display settings behind mcp_settings: list, and ask the runner to approve a change (§ 3269)
         ├── mcp/tool_flags.ts                      # TOOL_FLAGS + fail-closed parse of public.mcp_tool_flags(), read once per request, per account (§ 3046, § 3158)
         ├── mcp/test_tool_list.ts                  # every tool the server serves and the flags each needs; `node scripts/gen_claude_tool_list.mjs` writes integrations/claude/tools.json + TOOLS.md from it, rerun after any tool, title or switch change (§ 3554)

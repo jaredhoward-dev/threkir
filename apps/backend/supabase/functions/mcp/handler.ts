@@ -147,6 +147,7 @@ import { type PlanUpkeepDeps, registerPlanUpkeepTools } from './plan_upkeep_tool
 import { registerSavedMealTools, type SavedMealDeps } from './saved_meal_tools.ts';
 import { registerSavedRouteTools, type SavedRouteDeps } from './saved_route_tools.ts';
 import { registerRunEditTools, type RunEditDeps } from './run_edit_tools.ts';
+import { registerRunNotesTools, type RunNotesDeps } from './run_notes_tools.ts';
 import { registerSettingsTools, type SettingsDeps } from './settings_tools.ts';
 import { registerRunDeleteTools, type RunDeleteDeps } from './run_delete_tools.ts';
 import { registerRoutineEditTools, type RoutineEditDeps } from './routine_edit_tools.ts';
@@ -302,6 +303,10 @@ export interface McpDeps extends RunDetailDeps {
   /// request_setting_change needs `own_data_write` on as well, as its function
   /// does (decisions § 3269).
   settings?: SettingsDeps;
+  /// Absent, or the `run_notes` flag off, and list_run_notes is not registered.
+  /// The function also asks the runner's choice for the calling app, which is
+  /// off until they turn it on (decisions § 3550).
+  runNotes?: RunNotesDeps;
   /// Absent, or the `saved_meals` flag off, and list_saved_meals and
   /// get_saved_meal are not registered; log_saved_meal needs the `food_log` and `food_write` flags on
   /// as well, as its function does (decisions § 3228).
@@ -688,6 +693,9 @@ function buildServer(deps: McpDeps, now: () => number, flags: ToolFlags): McpSer
   }
   if (flags.settings && deps.settings) {
     registerSettingsTools(server, deps.settings, flags.own_data_write, (auth) => connectorAuth(auth as AuthInfo | undefined).token);
+  }
+  if (flags.run_notes && deps.runNotes) {
+    registerRunNotesTools(server, deps.runNotes, (auth) => connectorAuth(auth as AuthInfo | undefined).token);
   }
   if (flags.saved_meals && deps.savedMeals) {
     registerSavedMealTools(server, deps, deps.savedMeals, flags.food_log && flags.food_write ? deps.nutrition : undefined, now);

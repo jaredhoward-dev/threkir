@@ -9741,6 +9741,8 @@ export type Database = {
           granted_at: string
           id: string
           revoked_at: string
+          run_notes_allowed: boolean
+          run_notes_set_at: string
           scopes: string
         }[]
       }
@@ -10599,6 +10601,13 @@ export type Database = {
           page_version: number
         }[]
       }
+      list_connector_run_notes: {
+        Args: never
+        Returns: {
+          client_id: string
+          run_notes_allowed: boolean
+        }[]
+      }
       list_deleted_items: {
         Args: { p_before?: string; p_limit?: number }
         Returns: {
@@ -10776,6 +10785,10 @@ export type Database = {
         Returns: Json[]
       }
       mcp_list_gear: { Args: never; Returns: Json }
+      mcp_list_run_notes: {
+        Args: { p_before?: string; p_limit?: number }
+        Returns: Json
+      }
       mcp_list_saved_meals: { Args: never; Returns: Json }
       mcp_list_saved_routes: { Args: never; Returns: Json }
       mcp_list_settings: { Args: never; Returns: Json }
@@ -12437,6 +12450,10 @@ export type Database = {
       set_connector_level: {
         Args: { p_client_id: string; p_level: string }
         Returns: string
+      }
+      set_connector_run_notes: {
+        Args: { p_allowed: boolean; p_client_id: string }
+        Returns: undefined
       }
       set_conversation_archived: {
         Args: { p_archived: boolean; p_conversation_id: string }
