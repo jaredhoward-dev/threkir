@@ -4,6 +4,7 @@
 /// without BroadcastChannel) finds the stamp moved when it is next seen.
 /// Nothing here throws: a setting is saved whether or not another tab hears.
 
+import { localStore } from '../core/browser_storage';
 import type { VisibilitySource } from '../format/local_day_ticker';
 
 export const SETTINGS_PING_CHANNEL = 'threkir.settings.changed';
@@ -33,7 +34,7 @@ export interface SettingsPingDeps {
 const browserDeps = (): SettingsPingDeps => ({
 	openChannel: () =>
 		typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel(SETTINGS_PING_CHANNEL),
-	storage: () => (typeof localStorage === 'undefined' ? null : localStorage),
+	storage: localStore,
 	now: () => Date.now(),
 	doc: typeof document === 'undefined' ? null : document
 });

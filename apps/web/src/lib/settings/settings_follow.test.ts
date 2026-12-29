@@ -52,7 +52,7 @@ test('a tab told by another reads its own account and never applies another runn
 
 test('the root layout follows other tabs only while signed in, and stops at sign-out', () => {
 	const layout = read('src/routes/+layout.svelte');
-	const at = layout.indexOf("import('#lib/settings/settings_follow.ts')");
+	const at = layout.indexOf("('#lib/settings/settings_follow.ts')");
 	assert.notEqual(at, -1);
 	const effect = layout.slice(layout.lastIndexOf('$effect(', at), layout.indexOf('\n\t});', at));
 	assert.match(effect, /const uid = auth\.user\?\.id;\s*if \(!browser \|\| !uid\) return;/);
