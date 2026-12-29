@@ -14,6 +14,7 @@ import { askedText, type AskedChange } from './own_data_tools.ts';
 import { CHALLENGE_TEXT_NOTICE } from './progress_tools.ts';
 import { RACE_TEXT_NOTICE } from './race_tools.ts';
 import { SAVED_MEAL_TEXT_NOTICE } from './saved_meal_tools.ts';
+import { RUN_NOTE_MAX, RUN_NOTES_TEXT_NOTICE, RUN_TITLE_MAX } from './run_notes_tools.ts';
 import { ROUTE_TEXT_NOTICE } from './saved_route_tools.ts';
 import { TEST_RESOURCE, testDeps } from './test_deps.ts';
 import { checkQueries, runnerRefusal, stackRefusal } from './test_hostile_seed.ts';
@@ -333,6 +334,31 @@ const PLANTS: Plant[] = [
             side_order: 'alternate',
           }],
         }),
+    }),
+  },
+  {
+    tool: 'list_run_notes',
+    notice: RUN_NOTES_TEXT_NOTICE,
+    fields: ['title', 'notes'],
+    caps: { title: RUN_TITLE_MAX, notes: RUN_NOTE_MAX },
+    covers: ['run_notes_tools.ts:title', 'run_notes_tools.ts:notes'],
+    deps: (text) => ({
+      runNotes: {
+        list: () =>
+          Promise.resolve({
+            runs: [{
+              run_id: ID,
+              started_at: '2026-12-17T08:00:00Z',
+              title: text,
+              title_held_back: false,
+              notes: text,
+              notes_held_back: false,
+              notes_cut_short: false,
+            }],
+            held_back: 0,
+            more: false,
+          }),
+      },
     }),
   },
 ];
