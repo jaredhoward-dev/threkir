@@ -20,6 +20,7 @@ import 'package:permission_handler/permission_handler.dart';
 import '../a11y_announce.dart';
 import '../auth_error.dart' show friendlyError;
 import '../catalogue_browse.dart' show fold;
+import '../deleted_items.dart' show DeletePromise;
 import '../diary_day.dart';
 import '../food_composer.dart';
 import '../food_memory.dart' show recentFoods;
@@ -35,6 +36,7 @@ import '../offline_sync_store.dart' show AccountMark, SyncState;
 import '../typed_decimal.dart';
 import 'char_limit_counter.dart';
 import 'confirm_destructive.dart';
+import 'delete_item_dialog.dart';
 import 'food_estimate_badge.dart';
 import 'full_screen_form.dart';
 import 'text_measure.dart';
@@ -56,6 +58,7 @@ class SavedFoodOption {
     this.kcal,
     this.savedSlots = const [],
     this.onDelete,
+    this.canRestore,
   });
 
   final String name;
@@ -64,7 +67,11 @@ class SavedFoodOption {
   final bool isRecipe;
   final List<String> savedSlots;
   final Future<bool> Function(String? slot, DateTime startedAt) onLog;
-  final Future<void> Function()? onDelete;
+  final Future<void> Function(DeletePromise promise)? onDelete;
+
+  /// Whether Recently deleted will keep this one, as far as the phone knows.
+  /// The delete then offers both outcomes (decisions § 3555).
+  final bool Function()? canRestore;
 }
 
 String _slotLabel(AppLocalizations l10n, String slot) => switch (slot) {
@@ -550,26 +557,40 @@ class _NutritionLogSheetState extends State<NutritionLogSheet> {
 
   Future<void> _deleteSaved(SavedFoodOption o) async {
     final l10n = AppLocalizations.of(context);
-    final ok = await confirmDestructive(
-      context,
-      title: o.isRecipe
-          ? l10n.nutritionDeleteRecipeTitle
-          : l10n.nutritionDeleteTemplateTitle,
-      body: o.isRecipe
-          ? l10n.nutritionDeleteRecipeMessage(o.name)
-          : l10n.nutritionDeleteTemplateMessage(o.name),
-      confirmLabel: o.isRecipe
-          ? l10n.nutritionDeleteRecipe
-          : l10n.nutritionDeleteTemplate,
-      untilClosed: true,
-    );
-    if (!ok || !mounted) return;
+    final title = o.isRecipe
+        ? l10n.nutritionDeleteRecipeTitle
+        : l10n.nutritionDeleteTemplateTitle;
+    final confirmLabel =
+        o.isRecipe ? l10n.nutritionDeleteRecipe : l10n.nutritionDeleteTemplate;
+    var promise = DeletePromise.none;
+    if (o.canRestore?.call() ?? false) {
+      final choice = await askWhichDelete(
+        context,
+        title: title,
+        body: l10n.recentlyDeletedChoice,
+        confirmLabel: confirmLabel,
+        untilClosed: true,
+      );
+      if (choice == null || !mounted) return;
+      promise = choice.promise;
+    } else {
+      final ok = await confirmDestructive(
+        context,
+        title: title,
+        body: o.isRecipe
+            ? l10n.nutritionDeleteRecipeMessage(o.name)
+            : l10n.nutritionDeleteTemplateMessage(o.name),
+        confirmLabel: confirmLabel,
+        untilClosed: true,
+      );
+      if (!ok || !mounted) return;
+    }
     setState(() {
       _deleted.add(o);
       _error = null;
     });
     try {
-      await o.onDelete!();
+      await o.onDelete!(promise);
     } catch (e) {
       debugPrint('nutrition_log_sheet: saved delete failed: $e');
       if (!mounted) return;

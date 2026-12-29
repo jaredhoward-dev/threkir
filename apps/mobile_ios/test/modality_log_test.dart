@@ -37,6 +37,12 @@ class _Api extends ApiClient {
 
   @override
   Future<void> deleteRecipe(String id) async => deleted.add(id);
+
+  @override
+  Future<TrashMove> moveToTrash(String kind, String id) async {
+    deleted.add(id);
+    return TrashMove.moved;
+  }
 }
 
 class _FakePathProvider extends PathProviderPlatform
