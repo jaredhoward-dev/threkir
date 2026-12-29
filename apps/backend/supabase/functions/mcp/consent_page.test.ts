@@ -1,5 +1,5 @@
 /// What an older consent page lets each tool do (issue #1684 P0.6, decisions
-/// § 3189). mcp_consent_page_test.sql pins the database's half.
+/// § 3189, and § 3571 for page 5). mcp_consent_page_test.sql pins the database's half.
 
 import { assert, assertEquals, assertStringIncludes, assertThrows } from 'https://deno.land/std@0.224.0/assert/mod.ts';
 import { PAGE_REFUSAL, PAGE_UNREAD, pageRefusal, parseConsentPage, partialNote, TOOL_PAGES } from './consent_page.ts';
@@ -94,4 +94,30 @@ Deno.test('an unregistered tool is refused on every page, and only a whole versi
 
 Deno.test('index.ts reads the page as the token', async () => {
   assert((await Deno.readTextFile(new URL('index.ts', import.meta.url))).includes(".rpc('mcp_consent_page')"));
+});
+
+/// The newest body of a function across the migrations, as the database ends up with it.
+async function newestBody(name: string): Promise<string> {
+  const dir = new URL('../../migrations/', import.meta.url);
+  const files: string[] = [];
+  for await (const f of Deno.readDir(dir)) if (f.name.endsWith('.sql')) files.push(f.name);
+  let body = '';
+  for (const f of files.sort()) {
+    const sql = await Deno.readTextFile(new URL(f, dir));
+    const at = sql.lastIndexOf(`create or replace function ${name}(`);
+    if (at >= 0) body = sql.slice(at, sql.indexOf('\n$$;', at));
+  }
+  return body;
+}
+
+Deno.test('page 5 adds the question in the chat and moves nothing a page 4 app had (decisions § 3571)', async () => {
+  assert(/as \$\$\s*select 5;?\s*$/.test(await newestBody('private.mcp_newest_consent_page')));
+  const listing = await newestBody('private.mcp_first_page_listing');
+  const pages = Object.fromEntries([...listing.matchAll(/when '([a-z_]+)' then (\d+)/g)].map((m) => [m[1], Number(m[2])]));
+  assertEquals(Object.entries(pages).filter(([, page]) => page > 4), [['chat_question', 5]]);
+  assertEquals([pages.run_notes, pages.manual_run_undo, pages.own_data_write], [4, 4, 3]);
+  assertStringIncludes(await newestBody('private.mcp_chat_question_enabled'), "private.mcp_page_lists('chat_question')");
+  // No tool is page 5's alone: a page 4 app is refused no tool it had.
+  assertEquals(Object.values(TOOL_PAGES).filter((page) => page > 4), []);
+  assertEquals([4, 5].map((page) => pageRefusal('list_run_notes', page)), [null, null]);
 });

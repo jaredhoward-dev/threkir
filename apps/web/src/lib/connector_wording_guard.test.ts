@@ -28,8 +28,9 @@ import { SUPPORTED_LOCALES, type Locale } from './i18n/locale.ts';
  *
  * The nutrition writes are three abilities, each with its own switches
  * (decisions § 3227, § 3228, § 3285). The Privacy Policy gives each its own
- * item; the consent line and the help guide still say all three in one
- * sentence, which is off until every one of them is on (decisions § 3551).
+ * item, and since consent page 5 so does the consent screen (decisions
+ * § 3571); the help guide still says all three in one sentence, which is off
+ * until every one of them is on (decisions § 3551).
  *
  * `runNotes` is also each app's own choice, off until the runner turns it on
  * (decisions § 3551); its switch is named here once `prod_config.json` has it.
@@ -62,6 +63,8 @@ const ABILITIES = {
 	// The units, first day of the week and default activity (decisions § 3269).
 	settings: 'mcp_settings',
 	levels: 'connected_app_levels',
+	// Threkir's own question in the chat (decisions § 3563), first said on consent page 5.
+	chatQuestion: 'mcp_chat_question',
 	editOwn: null,
 	trash: 'recently_deleted',
 } as const satisfies Record<string, string | readonly string[] | null>;
@@ -89,8 +92,12 @@ const CONSENT_LINES: Record<string, Abilities> = {
 	'oauthConsent.changeGymRoutines': 'gymRoutines',
 	'oauthConsent.changeGymWorkouts': 'gymWorkouts',
 	'oauthConsent.changeFoodLog': 'food',
+	'oauthConsent.changeFoodOwn': 'editOwn',
+	'oauthConsent.changeAskInChat': 'chatQuestion',
 	'oauthConsent.changeBodyWeight': 'bodyWeight',
-	'oauthConsent.changeNutrition': NUTRITION,
+	'oauthConsent.changeWater': 'water',
+	'oauthConsent.changeSavedMeals': 'savedMealLog',
+	'oauthConsent.changeNutritionPlan': 'nutritionPlan',
 	'oauthConsent.changePlanUpkeep': 'planUpkeep',
 	'oauthConsent.changeGear': 'gear',
 	'oauthConsent.changeTraining': 'training',

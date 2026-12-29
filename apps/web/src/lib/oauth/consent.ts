@@ -231,7 +231,11 @@ export type AccessLine = {
 /// Recorded with each approval. The database holds the app to that version on
 /// every read and write, and refuses one above its own
 /// private.mcp_newest_consent_page().
-export const CONSENT_PAGE_VERSION = 4;
+/// Page 5 (decisions § 3571) says that run titles and notes are each app's own
+/// choice, gives food the runner logged a line apart from food the app logs,
+/// gives water, saved meals and the nutrition plan a line each, and is the
+/// first to say Threkir may ask about a change inside the chat.
+export const CONSENT_PAGE_VERSION = 5;
 
 /// How much one app may change (issue #1684 P3.2, decisions § 3216), narrowest
 /// first. An app nobody chose for is at 'add', what `change` below lists.
@@ -270,12 +274,16 @@ export const TRAINING_READ: AccessLine = {
 		'oauthConsent.changeGymRoutines',
 		'oauthConsent.changeGymWorkouts',
 		'oauthConsent.changeFoodLog',
+		'oauthConsent.changeFoodOwn',
 		'oauthConsent.changeBodyWeight',
-		'oauthConsent.changeNutrition',
+		'oauthConsent.changeWater',
+		'oauthConsent.changeSavedMeals',
+		'oauthConsent.changeNutritionPlan',
 		'oauthConsent.changeTraining',
 		'oauthConsent.changePlanUpkeep',
 		'oauthConsent.changeGoals',
 		'oauthConsent.changeGear',
+		'oauthConsent.changeAskInChat',
 	],
 	cannot: [
 		'oauthConsent.cannotTracks',
