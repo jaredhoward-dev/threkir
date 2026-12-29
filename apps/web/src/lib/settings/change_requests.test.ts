@@ -236,6 +236,36 @@ test('a food entry shows its name, meal and amounts in words, and a delete what 
 	assert.deepEqual(gone, { facts: [{ label: 'Meal', value: 'Lunch' }, { label: 'Calories', value: '420 kcal' }], partial: false });
 });
 
+test('a saved meal or recipe delete says its usual meal, its servings and the whole of one serving', () => {
+	const per_serving = { calories: 403.5, protein_g: 10.6, carbs_g: 79, fat_g: null };
+	const meal = request({
+		item_kind: 'saved_meal',
+		item_name: 'Oats',
+		item_date: null,
+		action: 'delete',
+		before: { meal_slot: 'breakfast', per_serving },
+		after: null,
+	});
+	assert.deepEqual([en[kindKey(meal.kind)], meal.name, meal.date, meal.partial], ['Saved meal', 'Oats', null, false]);
+	assert.deepEqual(deleteFacts(meal, wording()), {
+		facts: [
+			{ label: 'Meal', value: 'Breakfast' },
+			{ label: 'One serving', value: '403.5 kcal, 10.6 g protein, 79 g carbs' },
+		],
+		partial: false,
+	});
+	const recipe = request({ item_kind: 'recipe', action: 'delete', before: { meal_slot: null, servings: 2, per_serving }, after: null });
+	assert.equal(en[kindKey(recipe.kind)], 'Recipe');
+	assert.deepEqual(
+		deleteFacts(recipe, wording()).facts.map((f) => f.label),
+		['Servings it makes', 'One serving'],
+	);
+	assert.deepEqual(
+		deleteFacts(request({ item_kind: 'saved_meal', action: 'delete', before: { meal_slot: null, foods: [] }, after: null }), wording()).partial,
+		true,
+	);
+});
+
 test('a run edit shows its title, notes, activity type and did-not-finish in words', () => {
 	const r = request({
 		item_kind: 'run',

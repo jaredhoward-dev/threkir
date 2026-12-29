@@ -10930,6 +10930,10 @@ export type Database = {
         Returns: Json
       }
       mcp_request_run_edit: { Args: { payload: Json }; Returns: Json }
+      mcp_request_saved_meal_delete: {
+        Args: { p_request_id: string; p_saved_meal_id: string }
+        Returns: Json
+      }
       mcp_request_saved_meal_edit: { Args: { payload: Json }; Returns: Json }
       mcp_request_setting_change: { Args: { payload: Json }; Returns: Json }
       mcp_request_water_total: { Args: { payload: Json }; Returns: Json }

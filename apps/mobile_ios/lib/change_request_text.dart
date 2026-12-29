@@ -746,7 +746,10 @@ DeleteFacts deleteFacts(AppLocalizations l10n, String tag, ChangeRequest r) {
     if (value == null) {
       partial = true;
     } else if (value.isNotEmpty) {
-      facts.add((label: _label(l10n, key), value: value.first));
+      facts.add((
+        label: _label(l10n, key),
+        value: formatList(l10n, value, kind: ListKind.plain),
+      ));
     }
   }
   return (facts: facts, partial: partial);

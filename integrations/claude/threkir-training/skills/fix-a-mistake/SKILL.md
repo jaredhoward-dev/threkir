@@ -40,7 +40,7 @@ If you cannot find it, say so and ask. Do not fix something that only looks like
 | A food entry the runner logged | `request_food_entry_edit` or `request_food_entry_delete` with its `entry_id`, if those tools are offered; otherwise they change it in Threkir | No, it waits |
 | Water you added with `add_water` | `correct_added_water` with the `addition_id` that call returned; an amount of 0 takes it back | Yes |
 | A day's water total that is wrong | `request_water_total` with the new total for the whole day | No, it waits |
-| A saved meal or recipe | `request_saved_meal_edit` | No, it waits |
+| A saved meal or recipe | `request_saved_meal_edit`, or `request_saved_meal_delete` to remove it, if that tool is offered | No, it waits |
 | A plan change saved with `save_plan_change` | `undo_plan_change` with its `change_id` | Yes |
 | A planned workout ticked by mistake | `mark_planned_workout` with `done` false | Yes |
 | A run's title, notes, activity type or did-not-finish | `request_run_edit` with its `run_id` | No, it waits |

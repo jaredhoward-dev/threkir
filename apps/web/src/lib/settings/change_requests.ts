@@ -629,7 +629,9 @@ export function deleteFacts(
 		if (key === 'title' || key === 'started_at') continue;
 		const value = fieldText(key, r.before[key], w);
 		if (!value) partial = true;
-		else if (value.length > 0) facts.push({ label: w.m(FIELDS[key] ?? 'waiting.fieldOther'), value: value[0] });
+		else if (value.length > 0) {
+			facts.push({ label: w.m(FIELDS[key] ?? 'waiting.fieldOther'), value: formatList(value, 'plain', w.locale) });
+		}
 	}
 	return { facts, partial };
 }

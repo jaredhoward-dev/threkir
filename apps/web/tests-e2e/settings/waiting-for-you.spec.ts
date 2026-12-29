@@ -169,6 +169,38 @@ test.describe('/settings/account/waiting — Waiting for you', () => {
 		expect(sent).toEqual([{ p_id: removal().id, p_approve: false }]);
 	});
 
+	test('a saved meal delete says what the meal holds, and approving it moves it to Recently deleted', async ({ mockRoute }) => {
+		const meal = removal({
+			id: '51111111-1111-4111-8111-111111111111',
+			item_kind: 'saved_meal',
+			item_name: 'E2E oats',
+			item_date: null,
+			before: { meal_slot: 'breakfast', per_serving: { calories: 403.5, protein_g: 10.6, carbs_g: 79, fat_g: 5.3 } },
+		});
+		let rows: unknown[] = [meal];
+		const sent: unknown[] = [];
+		await mockRoute(page, LIST, (route) => reply(route, rows));
+		await mockRoute(page, ANSWER, (route) => {
+			sent.push(route.request().postDataJSON());
+			rows = [{ ...meal, status: 'applied' }];
+			return reply(route, 'applied');
+		});
+		await page.goto('/settings/account/waiting');
+		const card = page.getByTestId('waiting-request');
+		await expect(card).toContainText('Saved meal');
+		await expect(card).toContainText('E2E oats');
+		await expect(card).toContainText('Claude wants to delete this.');
+		await expect(card).toContainText('Recently deleted');
+		await expect(card).toContainText('Breakfast');
+		await expect(card).toContainText('403.5 kcal');
+		await expect(card).toContainText('5.3 g fat');
+		await expect(page.getByTestId('waiting-partial')).toHaveCount(0);
+
+		await card.getByTestId('waiting-approve').click();
+		await expect(page.getByTestId('toast-live-polite')).toContainText('E2E oats is deleted.');
+		expect(sent).toEqual([{ p_id: meal.id, p_approve: true }]);
+	});
+
 	for (const [answer, said] of [
 		['stale', 'Something changed after the app asked'],
 		['expired', 'The time to answer ran out'],
