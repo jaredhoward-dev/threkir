@@ -5,6 +5,7 @@
 /// functions check the session, the flag, ownership and every payload rule;
 /// this file shapes what goes in and words what comes back.
 
+import { refusalWords } from './failures.ts';
 import { fromJsonSchema, type McpServer } from 'npm:@modelcontextprotocol/server@2.6.0';
 import { DATE_PATTERN, isUuid, sessionWindow, UUID_PATTERN } from './sessions.ts';
 import { localDateTime } from './local_time.ts';
@@ -121,7 +122,7 @@ export const GYM_WRITE_CODES = ['MCPV1', 'MCPN1', 'MCPF1', 'MCPP1', 'MCPL1'] as 
 /// other failure is named by its code, never its message.
 export function gymWriteFailure(error: { code?: string; message: string }, fallback: string): Error {
   if (error.code && (GYM_WRITE_CODES as readonly string[]).includes(error.code)) {
-    return new GymWriteError(error.code, error.message);
+    return new GymWriteError(error.code, refusalWords(error.message));
   }
   return new Error(error.code ?? fallback);
 }

@@ -9,10 +9,12 @@
 /// shapes what goes in and turns the function's errors into the text Claude
 /// reads. The tools exist only while both flags are on.
 
+import { refusalWords } from './failures.ts';
 import {
   type DaySummary,
   daySummaryText,
   EXTENDED_NUTRIENTS,
+  FOOD_TEXT_NOTICE,
   type FoodLogEntry,
   type FoodLogRow,
   MEAL_SLOTS,
@@ -74,6 +76,8 @@ export type LogFoodResult = {
   day: FoodDay | null;
   /// Set when a repeat returns an entry whose name is held back.
   names_note?: string;
+  /// Set when the reply shows a food name.
+  notice?: typeof FOOD_TEXT_NOTICE;
 };
 
 export type UpdateFoodResult = {
@@ -82,6 +86,8 @@ export type UpdateFoodResult = {
   undo: FoodWriteEntry & { entry_id: string; started_at: string };
   day: FoodDay | null;
   names_note?: string;
+  /// Set when the reply shows a food name.
+  notice?: typeof FOOD_TEXT_NOTICE;
 };
 
 export type DeleteFoodResult = {
@@ -92,6 +98,7 @@ export type DeleteFoodResult = {
   undo: { started_at: string; request_id: string; entries: FoodWriteEntry[] };
   day: FoodDay | null;
   names_note?: string;
+  notice?: typeof FOOD_TEXT_NOTICE;
 } & Restorable;
 
 /// An error a food write function raised on purpose; `code` is its SQLSTATE.
@@ -111,7 +118,7 @@ export const FOOD_WRITE_CODES = ['MCPV1', 'MCPF1', 'MCPL1', 'MCPN1'] as const;
 /// failure named by its code, never by its message.
 export function foodWriteFailure(error: { code?: string; message: string }): Error {
   if (error.code && (FOOD_WRITE_CODES as readonly string[]).includes(error.code)) {
-    return new FoodWriteError(error.code, error.message);
+    return new FoodWriteError(error.code, refusalWords(error.message));
   }
   return new Error(error.code ?? 'food_log_write_failed');
 }
@@ -226,20 +233,27 @@ export function loggedDay(startedAtIso: string, timeZone: string): { date: strin
 const dayText = (day: FoodDay | null): string =>
   day ? daySummaryText(day) : "The day's totals could not be read; call list_food_log to see them.";
 
-const named = (e: FoodLogEntry): string => `${e.item_name ?? 'a food whose name is not shown'} (${e.meal_slot}${e.is_estimate ? ', estimate' : ''})`;
+/// A food name is a person's text, so no sentence here holds one: the entries
+/// follow the fixed words as JSON, each name the value of "item_name", after
+/// the notice that says what a name is.
+const shown = (e: FoodLogEntry) => ({ entry_id: e.entry_id, item_name: e.item_name, meal_slot: e.meal_slot, is_estimate: e.is_estimate });
+
+const entriesText = (key: 'logged' | 'entry' | 'deleted', entries: FoodLogEntry[], notice?: string): string =>
+  `${notice ? `${notice}\n` : ''}${JSON.stringify({ [key]: key === 'logged' ? entries.map(shown) : shown(entries[0]) })}`;
+
+const tail = (r: { day: FoodDay | null; names_note?: string }): string => `${dayText(r.day)}${r.names_note ? ` ${r.names_note}` : ''}`;
 
 /// What went in, and where the day stands when known.
 export function logFoodText(r: LogFoodResult): string {
-  const names = r.logged.map(named).join(', ');
   const n = r.logged.length;
   const head = r.repeated
-    ? `These ${n} food entr${n === 1 ? 'y was' : 'ies were'} already in the food log; nothing new was added: ${names}.`
-    : `Logged ${n} food entr${n === 1 ? 'y' : 'ies'}: ${names}.`;
-  return `${head} ${dayText(r.day)}${r.names_note ? ` ${r.names_note}` : ''}`;
+    ? `These ${n} food entr${n === 1 ? 'y was' : 'ies were'} already in the food log; nothing new was added.`
+    : `Logged ${n} food entr${n === 1 ? 'y' : 'ies'}.`;
+  return `${head} ${tail(r)}\n${entriesText('logged', r.logged, r.notice)}`;
 }
 
 export const updateFoodText = (r: UpdateFoodResult): string =>
-  `Changed ${named(r.entry)}. To undo, call update_food_entry with "undo". ${dayText(r.day)}${r.names_note ? ` ${r.names_note}` : ''}`;
+  `Changed the entry. To undo, call update_food_entry with "undo". ${tail(r)}\n${entriesText('entry', [r.entry], r.notice)}`;
 
 const deleteUndoText = (r: DeleteFoodResult): string =>
   r.restorable_until === null
@@ -247,7 +261,11 @@ const deleteUndoText = (r: DeleteFoodResult): string =>
     : `${restoreText(r)} Or, to undo it here, call log_food with "undo" exactly as it is.`;
 
 export const deleteFoodText = (r: DeleteFoodResult): string =>
-  `${r.repeated ? 'Already deleted' : 'Deleted'} ${named(r.deleted)}. ${deleteUndoText(r)} ${dayText(r.day)}${r.names_note ? ` ${r.names_note}` : ''}`;
+  `${r.repeated ? 'The entry was already deleted' : 'Deleted the entry'}. ${deleteUndoText(r)} ${tail(r)}\n${entriesText('deleted', [r.deleted], r.notice)}`;
+
+/// The notice a food write's reply carries whenever it shows a name.
+export const foodNotice = (rows: Array<{ item_name: string | null }>): { notice?: typeof FOOD_TEXT_NOTICE } =>
+  rows.some((r) => r.item_name !== null) ? { notice: FOOD_TEXT_NOTICE } : {};
 
 const SLOT = { type: ['string', 'null'], enum: [...MEAL_SLOTS, null] } as const;
 const amount = (maximum: number, description: string) =>

@@ -877,6 +877,22 @@
 			"state": "off"
 		},
 		{
+			"name": "request_saved_meal_delete",
+			"title": "Ask the runner to approve deleting a saved meal or recipe",
+			"summary": "Asks the runner to approve deleting one of their saved meals or recipes, with its foods.",
+			"annotations": {
+				"readOnlyHint": false,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": false
+			},
+			"switches": [
+				"mcp_own_data_write",
+				"mcp_saved_meals"
+			],
+			"state": "off"
+		},
+		{
 			"name": "request_saved_meal_edit",
 			"title": "Ask the runner to approve a change to a saved meal or recipe",
 			"summary": "Asks the runner to approve a change to one of their saved meals or recipes.",

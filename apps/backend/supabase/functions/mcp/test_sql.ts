@@ -144,3 +144,137 @@ function sqlCode(text: string): string {
   }
   return out;
 }
+
+export type SqlRaise = {
+  level: string;
+  /// The format string, or null when the message is only in `using`.
+  format: string | null;
+  /// The expressions that fill the format's `%` places, as written.
+  args: string[];
+  /// `using` options by lower-case name, as written: errcode, message, detail, hint.
+  using: Record<string, string>;
+};
+
+const RAISE_LEVELS = ['exception', 'warning', 'notice', 'info', 'log', 'debug'];
+
+/// Every `raise` in a function, its comments left out. A bare `raise;` passes
+/// on an error another statement raised and is not listed.
+export function sqlRaises(text: string): SqlRaise[] {
+  const out: SqlRaise[] = [];
+  let tokens: string[] | null = null;
+  for (const m of text.matchAll(SQL_TOKEN)) {
+    const { comment, dollar, tag } = m.groups!;
+    if (dollar) {
+      out.push(...sqlRaises(dollar.slice(tag.length + 2, -(tag.length + 2))));
+      continue;
+    }
+    if (comment) continue;
+    if (tokens === null) {
+      if (/^raise$/i.test(m[0])) tokens = [];
+      continue;
+    }
+    if (m[0] !== ';') {
+      tokens.push(m[0]);
+      continue;
+    }
+    const raised = raiseOf(tokens);
+    if (raised) out.push(raised);
+    tokens = null;
+  }
+  return out;
+}
+
+function splitTopLevel(tokens: string[], at: (token: string) => boolean): string[][] {
+  const parts: string[][] = [[]];
+  let depth = 0;
+  for (const t of tokens) {
+    if (t === '(' || t === '[') depth++;
+    else if (t === ')' || t === ']') depth--;
+    if (depth === 0 && at(t)) parts.push([]);
+    else parts[parts.length - 1].push(t);
+  }
+  return parts;
+}
+
+const expr = (tokens: string[]): string => tokens.join('').replace(/\s+/g, ' ').trim();
+
+function raiseOf(tokens: string[]): SqlRaise | null {
+  let rest = tokens.filter((t, i) => i > 0 || t.trim() !== '');
+  while (rest.length > 0 && rest[0].trim() === '') rest = rest.slice(1);
+  if (rest.length === 0) return null;
+  let level = 'exception';
+  if (RAISE_LEVELS.includes(rest[0].toLowerCase())) {
+    level = rest[0].toLowerCase();
+    rest = rest.slice(1);
+  }
+  const [head, ...usingParts] = splitTopLevel(rest, (t) => /^using$/i.test(t));
+  const pieces = splitTopLevel(head, (t) => t === ',').map(expr);
+  const first = pieces[0] ?? '';
+  const format = /^'(?:[^']|'')*'$/.test(first) ? first.slice(1, -1).replaceAll("''", "'") : null;
+  const using: Record<string, string> = {};
+  for (const option of splitTopLevel(usingParts.flat(), (t) => t === ',')) {
+    const eq = option.indexOf('=');
+    if (eq > 0) using[expr(option.slice(0, eq)).toLowerCase()] = expr(option.slice(eq + 1));
+  }
+  return { level, format, args: format === null ? pieces.filter((p) => p !== '') : pieces.slice(1), using };
+}
+
+/// Every `format('…', a, b)` call in a function, as its argument expressions.
+/// A helper that returns a refusal as text builds it this way.
+export function sqlFormats(text: string): string[][] {
+  const out: string[][] = [];
+  const tokens: string[] = [];
+  for (const m of text.matchAll(SQL_TOKEN)) {
+    const { comment, dollar, tag } = m.groups!;
+    if (dollar) out.push(...sqlFormats(dollar.slice(tag.length + 2, -(tag.length + 2))));
+    else if (!comment) tokens.push(m[0]);
+  }
+  const code = tokens;
+  for (let i = 0; i < code.length; i++) {
+    if (!/^format$/i.test(code[i])) continue;
+    let j = i + 1;
+    while (j < code.length && code[j].trim() === '') j++;
+    if (code[j] !== '(') continue;
+    let depth = 0;
+    const inner: string[] = [];
+    for (; j < code.length; j++) {
+      if (code[j] === '(') depth++;
+      if (code[j] === ')' && --depth === 0) break;
+      if (depth > 1 || code[j] !== '(') inner.push(code[j]);
+    }
+    out.push(splitTopLevel(inner, (t) => t === ',').map(expr).slice(1));
+  }
+  return out;
+}
+
+const NO_FREE_TEXT =
+  /^(?:smallint|integer|int|bigint|numeric(?:\s*\([\d\s,]+\))?|real|float8|double precision|boolean|date|timestamptz|timestamp with time zone|interval|uuid)$/i;
+
+/// The parameters and declared variables of a function whose type cannot hold
+/// free text: a number, a date or time, a uuid, a boolean.
+export function typedNames(text: string): Set<string> {
+  const names = new Set<string>();
+  const add = (declaration: string) => {
+    const m = declaration.trim().match(/^(?:(?:in|out|inout)\s+)?(\w+)\s+(?:constant\s+)?(.+?)(?:\s+not\s+null)?(?:\s*(?::=|=|\bdefault\b)[\s\S]*)?$/i);
+    if (m && NO_FREE_TEXT.test(m[2].trim())) names.add(m[1].toLowerCase());
+  };
+  const tokens: string[] = [];
+  let body = '';
+  for (const m of text.matchAll(SQL_TOKEN)) {
+    const { comment, dollar, tag } = m.groups!;
+    if (dollar && body === '') body = dollar.slice(tag.length + 2, -(tag.length + 2));
+    else if (!comment && body === '') tokens.push(m[0]);
+  }
+  const open = tokens.indexOf('(');
+  let depth = 0;
+  const params: string[] = [];
+  for (let i = open; i >= 0 && i < tokens.length; i++) {
+    if (tokens[i] === '(') depth++;
+    if (tokens[i] === ')' && --depth === 0) break;
+    if (depth > 1 || tokens[i] !== '(') params.push(tokens[i]);
+  }
+  for (const part of splitTopLevel(params, (t) => t === ',')) add(expr(part));
+  const declared = body.match(/\bdeclare\b([\s\S]*?)\bbegin\b/i);
+  if (declared) for (const line of statements(declared[1])) add(line.replace(/\s+/g, ' '));
+  return names;
+}
