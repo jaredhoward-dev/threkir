@@ -80,7 +80,7 @@ export const translation: GuideTranslation = {
 					type: 'list',
 					items: [
 						'Uniquement quand Threkir l\'active, vous choisissez un niveau pour chaque application : lecture seule ; ajout ; ou ajout, modification et suppression. Si Threkir active ensuite quelque chose qui ne figurait pas sur l\'écran de consentement d\'une application connectée, cela reste désactivé pour elle tant que vous ne la reconnectez pas ou ne l\'autorisez pas.',
-						'Pour la plupart de ces modifications, Threkir vous demande d\'abord votre accord, et vous le donnez dans la conversation ou dans Threkir. Uniquement quand Threkir l\'active, la question peut s\'afficher dans la conversation. Elle vient de Threkir et montre ce que vous avez maintenant et ce que cela deviendrait. Seule votre propre réponse compte. Si vous ne répondez pas, rien ne change : la question attend 24 heures dans **En attente de votre réponse**, sous **Compte** dans les Réglages. Quelques petites modifications que vous pouvez annuler se font tout de suite : retirer une paire de chaussures ou un vélo, indiquer la paire de chaussures ou le vélo utilisé pour une course, renommer un itinéraire enregistré, y associer une course et mettre fin à un plan.',
+						'Pour la plupart de ces modifications, Threkir vous demande d\'abord votre accord, et vous le donnez dans la conversation ou dans Threkir. Uniquement quand Threkir l\'active, la question peut s\'afficher dans la conversation. Elle vient de Threkir et montre ce que vous avez maintenant et ce que cela deviendrait. Seule votre propre réponse compte. Si vous ne répondez pas, rien ne change : la question attend 24 heures dans **En attente de votre réponse**, sous **Compte** dans les Réglages. Quelques modifications se font tout de suite. Vous pouvez annuler celles-ci : retirer une paire de chaussures ou un vélo, indiquer la paire de chaussures ou le vélo utilisé pour une course, renommer un itinéraire enregistré, y associer une course. Mettre fin à un plan se fait aussi tout de suite et ne peut pas être annulé : les séances et les courses de votre plan sont conservées, mais le plan est terminé.',
 						'Ce que l\'application supprime reste 28 jours dans **Supprimés récemment**, sous **Compte** dans les Réglages. Vous pouvez le restaurer, ou le supprimer définitivement à tout moment. Voir [[guide:your-data-and-privacy|Vos données et votre vie privée]].',
 						'Les activités d\'Apple Santé, de Santé Connect, de Strava et de Garmin restent inchangées. La distance et le temps d\'une course que vous avez enregistrée en direct aussi.',
 						'Avec le dernier niveau, elle peut aussi modifier vos chaussures, vélos, itinéraires enregistrés, eau notée, repas enregistrés, recettes, plan nutritionnel, unités, premier jour de la semaine et activité par défaut.',
@@ -157,7 +157,7 @@ export const translation: GuideTranslation = {
 		's3.heading': 'cc8afd6e855b7d29',
 		's3.b0': '7de1ebcaa92433c0',
 		's3.b1.i0': '39ffe2ebde18564a',
-		's3.b1.i1': '5054e58686b99e19',
+		's3.b1.i1': 'dc4a919affbb0cee',
 		's3.b1.i2': '407a4961140c83a6',
 		's3.b1.i3': '32523a7b9225867c',
 		's3.b1.i4': '7f5e636d24391d0b',

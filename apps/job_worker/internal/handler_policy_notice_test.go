@@ -174,7 +174,7 @@ func TestPolicyNotice_EveryLocaleSaysItAndLinksToTheSection(t *testing.T) {
 var actsAtOnceMark = map[string]string{
 	"en":    "retiring a shoe or bike",
 	"de":    "einen Schuh oder ein Rad ausmustern",
-	"fr":    "retirer une chaussure ou un vélo",
+	"fr":    "mettre à la retraite une paire de chaussures ou un vélo",
 	"es":    "retirar unas zapatillas o una bicicleta",
 	"ja":    "シューズやバイクの引退",
 	"pt-BR": "aposentar um tênis ou uma bicicleta",
@@ -203,6 +203,7 @@ func TestPolicyNotice_ConnectorCopyCoversTheWholeChange(t *testing.T) {
 		"All of this happens straight away. Threkir does not ask you about it itself.",
 		"Threkir cannot check that it did",
 		"a level you choose for each assistant",
+		"finished sessions, meals, saved meals, recipes and water totals",
 		"Threkir asks you itself",
 		"before any of these is changed or deleted, and nothing changes unless you say yes",
 		"There are five exceptions, which happen straight away without Threkir asking: retiring a shoe or bike, tagging a run with a shoe or bike, renaming a saved route, linking a run to a saved route, and ending a plan",
