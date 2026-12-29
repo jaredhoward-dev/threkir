@@ -39,6 +39,7 @@ export const TOOL_EFFECTS: Readonly<Record<string, ToolEffect>> = {
   list_gym_workouts: read,
   list_personal_records: read,
   list_recent_runs: read,
+  list_run_notes: read,
   list_saved_meals: read,
   list_saved_routes: read,
   list_session_plans: read,
