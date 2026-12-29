@@ -1185,7 +1185,10 @@ composer is a modal sheet, matching `gear_form_sheet` / `goal_editor_sheet`.
 > 0 shows. A failed history read only drops the shortcuts. Focus follows the
 > work: picking a search result goes to its grams and Back returns to it, Undo
 > goes to the food it restores, and deleting a saved meal or recipe goes to the
-> next one. A search says how many foods it found, and the 7-day chart is read
+> next one. That delete goes to Recently deleted while the switch is on, with
+> Delete for good in the same dialog (`DeleteItemDialog`, kinds `saved_meal` and
+> `recipe`, decisions § 3555); the phone sends its delete there too, offline
+> ones when they are sent, and restores from its Recently deleted screen. A search says how many foods it found, and the 7-day chart is read
 > as one line per day.
 >
 > **Saved meals and recipes stay on the page on web.** Mobile moved them into
