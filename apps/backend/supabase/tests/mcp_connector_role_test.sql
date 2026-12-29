@@ -302,7 +302,7 @@ select is_empty(
                               'mcp_list_saved_meals', 'mcp_get_saved_meal', 'mcp_log_saved_meal',
                               'mcp_list_saved_routes', 'mcp_rename_saved_route', 'mcp_link_run_to_route',
                               'mcp_list_settings', 'mcp_request_setting_change', 'mcp_list_run_notes',
-                              'mcp_change_question', 'mcp_answer_change_request',
+                              'mcp_change_question', 'mcp_answer_change_request', 'mcp_change_request_status',
                               'mcp_get_goals', 'mcp_set_goals', 'mcp_run_motion',
                               'mcp_search_races', 'mcp_draft_race_change',
                               'mcp_training_load', 'mcp_badges_and_streaks', 'mcp_challenges', 'mcp_consent_page',
