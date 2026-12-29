@@ -208,7 +208,7 @@ test.describe('/nutrition — accessibility', () => {
 					.getByRole('dialog', { name: title })
 					.getByRole('button', { name: 'Delete', exact: true })
 					.press('Enter');
-				await expect(page.getByText(`${name} removed`).first()).toBeVisible();
+				await expect(page.getByText(`${name} is deleted. You can restore it for 28 days.`).first()).toBeVisible();
 				await expect(buttons).toHaveCount(left);
 				await expect(left ? buttons.first() : page.locator('#day-heading')).toBeFocused();
 			}

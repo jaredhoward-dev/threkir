@@ -16,6 +16,8 @@ import { expect, test } from '../fixtures/test';
  * `recently_deleted` switch is open on every local stack (seed.sql); the off
  * state is the database's own refusal, answered by a mock. Runs have a second
  * switch, `recently_deleted_runs`, which only a move answers for (§ 3237).
+ * Saved meals and recipes are deleted from their cards on /nutrition, which
+ * the runner stays on (§ 3555).
  */
 
 const LIST = '**/rest/v1/rpc/list_deleted_items*';
@@ -31,7 +33,7 @@ const BROKEN = { status: 500, contentType: 'application/json', body: '{"message"
 const NO_RUN = '00000000-0000-0000-0000-000000000000';
 const movedId = (route: Route) => (route.request().postDataJSON() as { p_id: string }).p_id;
 
-type Table = 'runs' | 'food_log' | 'gym_workouts' | 'gym_routines' | 'session_plans';
+type Table = 'runs' | 'food_log' | 'gym_workouts' | 'gym_routines' | 'session_plans' | 'meal_templates' | 'recipes';
 interface Kind {
 	kind: string;
 	table: Table;
@@ -193,6 +195,113 @@ test.describe('deletes in the app and Recently deleted', () => {
 			await expect(page).toHaveURL(k.after);
 			expect(await live(k.table, id)).toBe(0);
 			expect(await trashed(id)).toBe(0);
+		});
+	}
+
+	const SAVED = [
+		{
+			kind: 'saved_meal',
+			table: 'meal_templates',
+			items: 'meal_template_items',
+			parent: 'template_id',
+			name: 'E2E trash breakfast',
+			card: 'meal-templates',
+			dialog: 'delete-template-dialog',
+			failed: "Couldn't delete the saved meal",
+		},
+		{
+			kind: 'recipe',
+			table: 'recipes',
+			items: 'recipe_ingredients',
+			parent: 'recipe_id',
+			name: 'E2E trash rice bowl',
+			card: 'recipes',
+			dialog: 'delete-recipe-dialog',
+			failed: "Couldn't delete the recipe",
+		},
+	] as const;
+
+	for (const k of SAVED) {
+		const count = k.kind === 'recipe' ? 'ingredient_count' : 'item_count';
+		const plant = async () => {
+			const id = await seed(k.table, { user_id: user.id, name: k.name, [count]: 2 });
+			const { error } = await getAdminClient()
+				.from(k.items)
+				.insert([
+					{ [k.parent]: id, position: 0, item_name: 'Rice', calories: 260 },
+					{ [k.parent]: id, position: 1, item_name: 'Egg', calories: 78 },
+				]);
+			if (error) throw error;
+			return id;
+		};
+		const foods = (id: string) =>
+			readRows(
+				'the foods of a saved item',
+				getAdminClient().from(k.items).select('id, position, item_name, calories').eq(k.parent, id).order('position'),
+			);
+		const ask = async () => {
+			await page.goto('/nutrition');
+			await page.getByTestId(k.card).getByRole('button', { name: `Delete ${k.name}`, exact: true }).click();
+			return page.getByTestId(k.dialog);
+		};
+
+		test(`${k.kind}: Delete keeps it for 28 days, and a restore puts it back with its foods`, async () => {
+			const id = await plant();
+			const before = await foods(id);
+			const dialog = await ask();
+			await expect(dialog).toContainText('you can restore it for 28 days');
+			await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
+
+			await expect(toasts()).toContainText(`${k.name} is deleted. You can restore it for 28 days.`);
+			await expect(page.getByTestId(k.card).getByRole('button', { name: `Delete ${k.name}`, exact: true })).toHaveCount(0);
+			expect([await live(k.table, id), await trashed(id)]).toEqual([0, 1]);
+			expect(await foods(id)).toEqual([]);
+
+			await page.getByTestId('toast-action').click();
+			await expect(page).toHaveURL(/\/settings\/account\/deleted$/);
+			await page.getByRole('button', { name: `Restore ${k.name}`, exact: true }).click();
+			await expect(toasts()).toContainText(`${k.name} is restored.`);
+			expect([await live(k.table, id), await trashed(id)]).toEqual([1, 0]);
+			expect(await foods(id)).toEqual(before);
+
+			await page.goto('/nutrition');
+			await expect(page.getByTestId(k.card).getByRole('button', { name: `Delete ${k.name}`, exact: true })).toBeVisible();
+		});
+
+		test(`${k.kind}: Delete for good leaves nothing to restore, not even an older copy`, async () => {
+			const id = await plant();
+			const { error } = await getAdminClient()
+				.from('deleted_items')
+				.insert({ user_id: user.id, item_kind: k.kind, item_id: id, name: k.name, content: {} });
+			if (error) throw error;
+			const dialog = await ask();
+			await dialog.getByRole('button', { name: 'Delete for good', exact: true }).click();
+
+			await expect(toasts()).toContainText(`${k.name} is deleted for good.`);
+			await expect(page.getByTestId('toast-action')).toHaveCount(0);
+			expect([await live(k.table, id), await trashed(id)]).toEqual([0, 0]);
+		});
+
+		test(`${k.kind}: a move that fails deletes nothing and says so`, async ({ mockRoute }) => {
+			const id = await plant();
+			await mockRoute(page, MOVE, (route) => route.fulfill(BROKEN));
+			const dialog = await ask();
+			await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
+			await expect(page.getByTestId('toast-live-assertive')).toContainText(k.failed);
+			await expect(page.getByTestId(k.card).getByRole('button', { name: `Delete ${k.name}`, exact: true })).toBeVisible();
+			expect(await live(k.table, id)).toBe(1);
+		});
+
+		test(`${k.kind}: while the switch is off, one permanent delete and no word of a restore`, async ({ mockRoute }) => {
+			const id = await plant();
+			await mockRoute(page, LIST, (route) => route.fulfill(SWITCHED_OFF));
+			const dialog = await ask();
+			await expect(dialog).toBeVisible();
+			await expect(dialog).not.toContainText('28 days');
+			await expect(dialog.getByRole('button', { name: 'Delete for good' })).toHaveCount(0);
+			await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
+			await expect(toasts()).toContainText(`${k.name} removed`);
+			expect([await live(k.table, id), await trashed(id)]).toEqual([0, 0]);
 		});
 	}
 

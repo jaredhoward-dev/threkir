@@ -3,6 +3,7 @@
 	/// is on it offers two outcomes, restorable or for good; while it is off,
 	/// or the item is not the viewer's to restore, it is the plain confirm that
 	/// a permanent delete always had. It opens only once it knows which.
+	import type { ComponentProps } from 'svelte';
 	import ConfirmDialog from './ConfirmDialog.svelte';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
@@ -34,6 +35,9 @@
 		/// Says what happened in place of the dialog's own toasts, for a delete
 		/// of several items.
 		announce?: (outcome: DeleteOutcome) => void;
+		/// Where focus goes on close when the button that opened the dialog has
+		/// gone with its row.
+		returnFocus?: ComponentProps<typeof ConfirmDialog>['returnFocus'];
 		'data-testid'?: string;
 	}
 
@@ -50,6 +54,7 @@
 		remove,
 		ondeleted,
 		announce,
+		returnFocus,
 		'data-testid': testId,
 	}: Props = $props();
 
@@ -118,5 +123,6 @@
 	altDanger
 	onalt={() => run('for_good')}
 	oncancel={() => (open = false)}
+	{returnFocus}
 	data-testid={testId}
 />

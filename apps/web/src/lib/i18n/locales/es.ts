@@ -2296,6 +2296,8 @@ export const messages = {
 	"recentlyDeleted.kindRoutine": "Rutina de gimnasio",
 	"recentlyDeleted.kindSessionPlan": "Plan de sesión",
 	"recentlyDeleted.kindRun": "Carrera",
+	"recentlyDeleted.kindSavedMeal": "Comida guardada",
+	"recentlyDeleted.kindRecipe": "Receta",
 	"recentlyDeleted.on": "Eliminado el {date}",
 	"recentlyDeleted.daysLeft": "{days, plural, =0 {Queda menos de un día} one {Queda # día} other {Quedan # días}}",
 	"recentlyDeleted.goneOnStrava": "Se eliminó en Strava, así que se borrará definitivamente en un plazo de 2 días, aunque la restaures.",

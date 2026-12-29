@@ -115,6 +115,30 @@ test('focus goes to the row that takes the removed one’s place, else the one b
 	assert.equal(rowAfterRemoval(['a'], 'z'), null);
 });
 
+test('a saved meal and a recipe are listed as kinds of their own, with no day', () => {
+	const { items } = deletedItemsPage(
+		[row({ item_kind: 'saved_meal', name: 'Race breakfast', item_date: null }), row({ item_kind: 'recipe', name: 'Rice bowl', item_date: null })],
+		20,
+	);
+	assert.deepEqual(items.map((i) => [i.kind, i.name, i.itemDate]), [
+		['saved_meal', 'Race breakfast', null],
+		['recipe', 'Rice bowl', null],
+	]);
+	assert.equal(en[DELETED_ITEM_KIND_KEYS.saved_meal], 'Saved meal');
+	assert.equal(en[DELETED_ITEM_KIND_KEYS.recipe], 'Recipe');
+});
+
+test('deleting a saved meal or a recipe goes through the trash, with the choice the dialog gave', () => {
+	const data = readFileSync(resolve('src/lib/core/data.ts'), 'utf8');
+	assert.match(data, /export async function deleteMealTemplate\(id: string, choice: DeleteChoice\): Promise<DeleteOutcome> \{\s*return deleteItem\('saved_meal', id, choice,/);
+	assert.match(data, /export async function deleteRecipe\(id: string, choice: DeleteChoice\): Promise<DeleteOutcome> \{\s*return deleteItem\('recipe', id, choice,/);
+	const page = readFileSync(resolve('src/routes/nutrition/+page.svelte'), 'utf8');
+	const dialogs = [...page.matchAll(/<DeleteItemDialog[\s\S]*?\/>/g)].map((d) => d[0]);
+	assert.deepEqual(dialogs.map((d) => d.match(/kind="(\w+)"/)?.[1]), ['saved_meal', 'recipe']);
+	for (const dialog of dialogs) assert.match(dialog, /returnFocus=\{afterDelete\}/);
+	assert.doesNotMatch(page, /<ConfirmDialog/);
+});
+
 test('the copy gives the period the database keeps', () => {
 	const days = MIGRATION.match(/deleted_item_lifetime\(\)[\s\S]*?interval '(\d+) days'/)?.[1];
 	assert.ok(days);

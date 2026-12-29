@@ -2296,6 +2296,8 @@ export const messages = {
 	"recentlyDeleted.kindRoutine": "Gym-Routine",
 	"recentlyDeleted.kindSessionPlan": "Session-Plan",
 	"recentlyDeleted.kindRun": "Lauf",
+	"recentlyDeleted.kindSavedMeal": "Gespeicherte Mahlzeit",
+	"recentlyDeleted.kindRecipe": "Rezept",
 	"recentlyDeleted.on": "Gelöscht am {date}",
 	"recentlyDeleted.daysLeft": "{days, plural, =0 {Weniger als ein Tag übrig} one {Noch # Tag} other {Noch # Tage}}",
 	"recentlyDeleted.goneOnStrava": "Der Lauf wurde auf Strava gelöscht. Er wird deshalb innerhalb von 2 Tagen endgültig gelöscht, auch wenn du ihn wiederherstellst.",

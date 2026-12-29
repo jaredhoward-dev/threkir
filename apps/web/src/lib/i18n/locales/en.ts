@@ -2312,6 +2312,8 @@ export const en = {
 	"recentlyDeleted.kindRoutine": "Gym routine",
 	"recentlyDeleted.kindSessionPlan": "Session plan",
 	"recentlyDeleted.kindRun": "Run",
+	"recentlyDeleted.kindSavedMeal": "Saved meal",
+	"recentlyDeleted.kindRecipe": "Recipe",
 	"recentlyDeleted.on": "Deleted {date}",
 	"recentlyDeleted.daysLeft": "{days, plural, =0 {Less than a day left} one {# day left} other {# days left}}",
 	"recentlyDeleted.goneOnStrava": "It was deleted on Strava, so it is erased for good within 2 days, even if you restore it.",

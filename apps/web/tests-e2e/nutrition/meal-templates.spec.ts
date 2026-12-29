@@ -164,6 +164,7 @@ test.describe('/nutrition — meal templates', () => {
 			expect((stillLogged.length)).toBeGreaterThanOrEqual(1);
 		} finally {
 			if (templateId) await admin.from('meal_templates').delete().eq('id', templateId);
+			await admin.from('deleted_items').delete().eq('user_id', USER_A.id).eq('item_kind', 'saved_meal').eq('name', templateName);
 			await admin.from('food_log').delete().eq('user_id', USER_A.id).eq('item_name', item);
 			if (seedEntry) await admin.from('food_log').delete().eq('id', seedEntry.id);
 		}
