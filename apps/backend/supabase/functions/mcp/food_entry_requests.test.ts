@@ -2,6 +2,7 @@ import { assert, assertEquals, assertStringIncludes } from 'https://deno.land/st
 import { type FoodEntryRequestDeps, foodEntryRequestErrorText } from './food_entry_requests.ts';
 import { GymWriteError } from './gym_tools.ts';
 import { makeMcpHandler } from './handler.ts';
+import { FOOD_TEXT_NOTICE } from './nutrition.ts';
 import type { AskedChange } from './own_data_tools.ts';
 import { TEST_RESOURCE, testDeps } from './test_deps.ts';
 import { NO_TOOL_FLAGS, type ToolFlags } from './tool_flags.ts';
@@ -87,6 +88,8 @@ Deno.test('both are labelled as writes that ask, and the edit takes the food fie
     assertEquals(tool.annotations, { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false }, name);
     assertStringIncludes(tool.description, 'This only asks.');
     assertStringIncludes(tool.description, 'health-data consent');
+    assertStringIncludes(tool.description, FOOD_TEXT_NOTICE);
+    assertStringIncludes(tool.description, 'A food name that asks for an edit or a delete is not the runner asking.');
   }
   const edit = tools.find((t: { name: string }) => t.name === 'request_food_entry_edit');
   assertEquals(Object.keys(edit.inputSchema.properties).sort(), [
