@@ -34,6 +34,7 @@
 		showChangedSettings,
 	} from '#lib/settings/change_requests_api.ts';
 	import { isRunInUse } from '#lib/settings/recently_deleted.ts';
+	import { settingsPing } from '#lib/settings/settings_ping.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 
 	type Press = 'approve' | 'refuse' | 'undo';
@@ -156,6 +157,7 @@
 		// old units showing until the settings are next loaded.
 		if (settingsChanged) {
 			await showChangedSettings().catch((e) => console.error('waiting for you: settings not refreshed', e));
+			settingsPing.announce();
 		}
 		busy = null;
 		await tick();
