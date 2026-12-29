@@ -18,7 +18,9 @@ import {
 	featureFlagsStage,
 	functionEnvStage,
 	listedNames,
+	noticeDatesStage,
 	opsTasksStage,
+	policyNoticesStage,
 	retiredStage,
 	sha256,
 	taskSql,
@@ -58,6 +60,75 @@ function ctx(o = {}) {
 }
 
 const ALLOW = ['EXAMPLE_TOGGLE_ENABLED'];
+
+test('notice dates: with no date in the file it reads nothing', () => {
+	const stage = noticeDatesStage({ ...EMPTY, feature_flags: { mcp_gym_write: { enabled: false, testers: true, signoff: ISSUE } } });
+	assert.equal(stage.id, 'notice-dates');
+	assert.ok(stage.sql?.includes('where false'));
+	assert.ok(!stage.sql?.includes('policy_notices'));
+});
+
+test('notice dates: every dated switch is held to a notice the database says finished that day', () => {
+	const stage = noticeDatesStage({
+		...EMPTY,
+		feature_flags: {
+			mcp_gym_write: { enabled: true, testers: false, signoff: ISSUE, notice_sent_on: '2027-01-05' },
+			mcp_food_log: { enabled: false, testers: false, signoff: null, notice_sent_on: null },
+		},
+		function_env: { MCP_EXAMPLE_ENABLED: { enabled: true, signoff: ISSUE, notice_sent_on: '2027-01-06' } },
+		web_env: { PUBLIC_MCP_EXAMPLE: { enabled: true, signoff: ISSUE, notice_sent_on: '2027-01-05' } },
+	});
+	const sql = stage.sql ?? '';
+	assert.ok(sql.includes("('feature_flags.mcp_gym_write', '2027-01-05')"));
+	assert.ok(sql.includes("('function_env.MCP_EXAMPLE_ENABLED', '2027-01-06')"));
+	assert.ok(sql.includes("('web_env.PUBLIC_MCP_EXAMPLE', '2027-01-05')"));
+	assert.ok(!sql.includes('mcp_food_log'), 'a switch with no date is not compared');
+	assert.ok(sql.includes("to_char(n.sent_at at time zone 'UTC', 'YYYY-MM-DD') = d.notice_sent_on"), 'the same UTC day policy_notice_status reports as sent_on');
+	assert.match(sql, /where d\.notice is null;[\s\S]*raise exception/, 'a date no notice was sent on fails the transaction');
+	assert.ok(!/\b(insert|update|delete)\b/i.test(sql.replace(/on commit drop/g, '')), 'read-only');
+	assert.match(stage.note ?? '', /^3 switch\(es\)/);
+});
+
+test('notice dates: the check runs before any switch is written, and a failure stops the sync there', async () => {
+	const { prodConfigStages } = await import('../config.mjs');
+	const { runStages } = await import('./stages.mjs');
+	const stages = prodConfigStages();
+	assert.deepEqual(stages.slice(0, 2).map((s) => s.id), ['notice-dates', 'feature-flags']);
+
+	const dated = [
+		noticeDatesStage({ ...EMPTY, feature_flags: { mcp_gym_write: { enabled: true, testers: false, signoff: ISSUE, notice_sent_on: '2027-01-05' } } }),
+		featureFlagsStage({ ...EMPTY, feature_flags: { mcp_gym_write: { enabled: true, testers: false, signoff: ISSUE, notice_sent_on: '2027-01-05' } } }),
+	];
+	/** @type {string[]} */
+	const scripts = [];
+	let summary = '';
+	const ok = runStages(dated, {
+		dryRun: false,
+		runSql: (s) => {
+			scripts.push(s);
+			return { ok: false, stdout: '', stderr: 'ERROR:  prod_config.json: no policy notice finished sending on that day' };
+		},
+		write: (md) => {
+			summary += md;
+		},
+	});
+	assert.equal(ok, false);
+	assert.equal(scripts.length, 1, 'the flags stage never ran');
+	assert.ok(!scripts[0].includes('apply_feature_flag_state'));
+	assert.match(summary, /Notice dates: failed, rolled back/);
+});
+
+test('policy notices: the summary reads each notice after the tasks ran, and writes nothing', async () => {
+	const { prodConfigStages } = await import('../config.mjs');
+	const ids = prodConfigStages().map((s) => s.id);
+	assert.ok(ids.indexOf('ops-tasks') < ids.indexOf('policy-notices'), 'a test or a start the same sync ran shows in it');
+	const sql = policyNoticesStage().sql ?? '';
+	for (const column of ['state', 'sent_on', 'accounts_left', 'test_emails_sent', 'emailed', 'email_failed']) {
+		assert.ok(sql.includes(` as ${column}`), column);
+	}
+	assert.ok(sql.includes('private.policy_notice_status(n.key)'));
+	assert.ok(!/\b(insert|update|delete|send_policy_notice_test|start_policy_notice)\b/i.test(sql), 'read-only');
+});
 
 test('feature flags: an empty file selects nothing and calls nothing', () => {
 	const stage = featureFlagsStage(EMPTY);
