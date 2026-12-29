@@ -312,3 +312,15 @@ Deno.test('the database test walks every other setting the registry names', asyn
   const others = (await registryKeys()).filter((k) => !(SETTING_NAMES as string[]).includes(k)).sort();
   assertEquals(walked, others);
 });
+
+Deno.test('a request the runner refused, left unanswered or changed under comes back as nothing changed, never as waiting or done', async () => {
+  for (const status of ['expired', 'refused', 'stale'] as const) {
+    const res = (await call(setup({ asked: { status, repeated: true } }).handler, 'request_setting_change', ASK)).result;
+    const label = `request_setting_change ${status}`;
+    const text = res.content[0].text;
+    assert(!res.isError, label);
+    assert(text.startsWith('Nothing was changed: '), `${label}: ${text}`);
+    assert(!text.includes('is done') && !text.includes('Nothing has changed yet'), `${label}: ${text}`);
+    assertEquals([res.structuredContent.status, res.structuredContent.repeated], [status, true], label);
+  }
+});

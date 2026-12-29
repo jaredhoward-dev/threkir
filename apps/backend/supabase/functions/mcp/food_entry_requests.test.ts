@@ -159,3 +159,20 @@ Deno.test('a refusal reaches the app in the function\'s words, withdrawn consent
     assertEquals(res.content[0].text, `Nothing was changed and nothing was asked: ${consent}`);
   }
 });
+
+Deno.test('a request the runner refused, left unanswered or changed under comes back as nothing changed, never as waiting or done', async () => {
+  for (const status of ['expired', 'refused', 'stale'] as const) {
+    for (const [name, args, reply] of [
+      ['request_food_entry_edit', EDIT, ASKED],
+      ['request_food_entry_delete', DELETE, { ...ASKED, action: 'delete' as const, fields: null }],
+    ] as const) {
+      const res = await call(setup({ reply: { ...reply, status, repeated: true } }).handler, name, args);
+      const label = `${name} ${status}`;
+      const text = res.content[0].text;
+      assert(!res.isError, label);
+      assert(text.startsWith('Nothing was changed: '), `${label}: ${text}`);
+      assert(!text.includes('is done') && !text.includes('Nothing has changed yet'), `${label}: ${text}`);
+      assertEquals([res.structuredContent.status, res.structuredContent.repeated], [status, true], label);
+    }
+  }
+});
