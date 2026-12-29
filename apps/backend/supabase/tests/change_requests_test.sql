@@ -308,9 +308,9 @@ select is(pg_temp.undo((select v from t where k = 'undo')), 'stale', 'and its un
 select is((select row(title, notes)::text from gym_workouts where id = pg_temp.id('021a')), '(Approved,"Changed after")', 'the runner''s later edit stands');
 -- Two sessions cannot be opened here. Both functions take this row's lock
 -- before they read the request, so the second reads what the first wrote.
-select ok(bool_and(p.prosrc ~ 'mcp_log_gym_workout:.*private\.lock_change_requests\(v_uid\);.*private\.lock_change_item\(v_request\);.*for update'
+select ok(bool_and(p.prosrc ~ 'mcp_log_gym_workout:.*private\.lock_change_requests\(p_uid\);.*private\.lock_change_item\(v_request\);.*for update'
     or p.prosrc ~ 'mcp_log_gym_workout:.*private\.lock_change_requests\(v_uid\);.*private\.lock_change_item\(v_request\);.*status = ''applied'''),
-  'an answer and an undo take the logging lock, the runner''s and the item''s, in that order') from pg_proc p where p.oid in ('public.answer_change_request'::regproc, 'public.undo_change_request'::regproc);
+  'an answer and an undo take the logging lock, the runner''s and the item''s, in that order') from pg_proc p where p.oid in ('private.answer_change_request_as'::regproc, 'public.undo_change_request'::regproc);
 select alike(pg_get_functiondef('private.lock_change_requests'::regproc), '%for no key update%', 'which only one can hold');
 
 -- Another workout logged meanwhile at the time an edit moves this one to.

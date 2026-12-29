@@ -87,10 +87,10 @@ $$;
 create function pg_temp.trash() returns jsonb language sql as $$
   select pg_temp.runner('(select coalesce(jsonb_agg(jsonb_build_array(d.item_kind, d.name) order by d.item_kind), ''[]'') from list_deleted_items() d)');
 $$;
+create temporary table t (k text primary key, v jsonb) on commit drop;
 create function pg_temp.expire(p_k text) returns void language sql as $$
   update public.change_requests set created_at = now() - interval '24 hours' where id = (select (v ->> 'change_id')::uuid from t where k = p_k);
 $$;
-create temporary table t (k text primary key, v jsonb) on commit drop;
 
 insert into meal_templates (id, user_id, name, meal_slot, item_count) values
   (pg_temp.id('0101'), pg_temp.id('00a1'), 'Oats', 'breakfast', 2), (pg_temp.id('0102'), pg_temp.id('00b2'), 'Theirs', null, 1);
