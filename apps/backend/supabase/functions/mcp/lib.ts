@@ -187,3 +187,9 @@ export function summarizeRun(row: RunRow, timeZone: string, byHand: boolean): Ru
     entry: runEntry(row.source, byHand),
   };
 }
+
+/// A person's text inside a sentence the connector writes: one line, inside
+/// one pair of double quotes, so nothing in it reads as the connector's words.
+export function quoted(text: string): string {
+  return `"${text.replaceAll('"', "'").replace(/\s+/g, ' ')}"`;
+}

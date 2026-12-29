@@ -4,6 +4,7 @@
 /// grades it (migration 20280504100000).
 
 import type { McpServer } from 'npm:@modelcontextprotocol/server@2.6.0';
+import { quoted } from './lib.ts';
 import { type DraftReply, draftResult, planChangeCall } from './plan_change_tools.ts';
 import { UUID_PATTERN } from './sessions.ts';
 import { strictInput } from './strict_input.ts';
@@ -54,7 +55,6 @@ export interface RaceDeps {
 
 /// One line inside one pair of quotes, so a name cannot end its own quote or
 /// start a line of its own in the text reply.
-const quoted = (s: string) => `"${s.replaceAll('"', "'").replace(/\s+/g, ' ')}"`;
 
 export function raceSearchResult(r: RaceSearchReply) {
   const lines = r.races.map((race) => {

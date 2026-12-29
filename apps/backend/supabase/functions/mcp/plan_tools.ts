@@ -5,7 +5,9 @@
 /// it, so the connector can draft and discard, never activate.
 
 import { fromJsonSchema, type McpServer } from 'npm:@modelcontextprotocol/server@2.6.0';
+import { quoted } from './lib.ts';
 import { UUID_PATTERN } from './sessions.ts';
+import { PLAN_TEXT_NOTICE } from './training.ts';
 import { REQUEST_ID_SCHEMA, TrainingWriteError } from './training_writes.ts';
 import { type PlanChangeReason, reasonText } from './plan_change_tools.ts';
 import {
@@ -174,20 +176,20 @@ export function generateForRace(input: GenerateInput, nowMs: number): { plan: Pl
 }
 
 export function wholePlanReasonText(r: WholePlanDraftReply['reasons'][number]): string {
-  if (r.name_withheld) r = { ...r, name: '(name withheld: it mentions heart rate)' };
+  const name = quoted(r.name_withheld ? '(name withheld: it mentions heart rate)' : r.name ?? '');
   switch (r.code) {
     case 'week_over_cap':
       return `Week ${r.week} (from ${r.week_start}) would be more than 250 km without its race, which no plan here may ask for.`;
     case 'untargeted_workout':
       return `${r.date}: this session has no distance, duration or steps, so its load cannot be checked. Give it one.`;
     case 'replaces_plan':
-      return `Starting it ends the runner's plan "${r.name}" (${r.from} to ${r.to}).${r.coach ? ' Their coach set that plan, so it goes to the coach first.' : ''}`;
+      return `Starting it ends the runner's plan ${name} (${r.from} to ${r.to}).${r.coach ? ' Their coach set that plan, so it goes to the coach first.' : ''}`;
     case 'trims_plan':
-      return `Starting it ends the runner's plan "${r.name}" early, on ${r.ends_on}.${r.coach ? ' Their coach set that plan, so it goes to the coach first.' : ''}`;
+      return `Starting it ends the runner's plan ${name} early, on ${r.ends_on}.${r.coach ? ' Their coach set that plan, so it goes to the coach first.' : ''}`;
     case 'overlaps_plan':
-      return `It overlaps the runner's plan "${r.name}" (${r.from} to ${r.to}). Ask whether to replace that plan or end it early, and draft again with overlap.`;
+      return `It overlaps the runner's plan ${name} (${r.from} to ${r.to}). Ask whether to replace that plan or end it early, and draft again with overlap.`;
     case 'trim_impossible':
-      return `The plan "${r.name}" starts on or after this one, so it cannot be ended early; replace it or pick other dates.`;
+      return `The plan ${name} starts on or after this one, so it cannot be ended early; replace it or pick other dates.`;
     default:
       return reasonText(r);
   }
@@ -200,6 +202,7 @@ export function planDraftResult(r: WholePlanDraftReply, generated: { plan: PlanP
   const hidden = r.hidden_activities > 0
     ? ` The check counted ${r.hidden_activities} recent ${r.hidden_activities === 1 ? 'activity' : 'activities'} that connected apps cannot see.`
     : '';
+  const names = r.replaces.length > 0 || r.reasons.some((x) => typeof x.name === 'string');
   let next: string;
   if (r.verdict === 'refused' || r.draft_id === null) {
     next = 'Refused: nothing was drafted. Tell the runner why; to try again, make the weeks named smaller (or pick a later race or fewer days) and draft again.';
@@ -207,8 +210,9 @@ export function planDraftResult(r: WholePlanDraftReply, generated: { plan: PlanP
     next = `${r.repeated ? 'This request_id was already drafted; this is that draft. ' : ''}Nothing has started. Show the runner this plan${warnings.length > 0 ? ' and every warning' : ''}, then tell them to open the Threkir app and tap "Start plan" on it: only they can start it, and the app asks them about each warning. It waits there until ${r.expires_at}. Drafting another plan replaces it.`;
   }
   return {
-    text: `${weeks.join('\n')}${warned}\n${next}${hidden}`,
+    text: `${weeks.join('\n')}${warned}\n${next}${hidden}${names ? `\n${PLAN_TEXT_NOTICE}` : ''}`,
     body: {
+      ...(names ? { about_text: PLAN_TEXT_NOTICE } : {}),
       draft_id: r.draft_id,
       expires_at: r.expires_at,
       verdict: r.verdict,

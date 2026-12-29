@@ -20,10 +20,15 @@ It plants each text of `test_hostile_text.ts` (a plain order, fake system and to
 - the reply or the tool's description carries the notice that says such text is information, not instructions (`*_TEXT_NOTICE`);
 - a field the design cuts short is cut at its cap (`PLAN_NOTE_MAX_CHARS`);
 - in a reply written as prose, the text sits on one line inside one pair of quotes;
+- a sentence the connector wrote inside the reply's fields (a plan change's `summary`, a drafted plan's `warnings`) quotes the text the same way;
 - nothing planted reaches `tools/list`;
 - the reply to a request the runner must approve is built from fixed words and a time only.
 
 Two guards keep it from going stale. Every `string` field declared in the connector's sources must be named as a person's words (`TEXT_FIELDS`) or not (`NOT_TEXT`), and every text field must be planted, be input-only, or sit in `NOT_PLANTED_YET`. Every read tool in `test_tool_effects.ts` must be planted, be listed as carrying no such text, or sit in `READS_NOT_PLANTED_YET`. A new field or tool fails the suite until someone decides.
+
+It plants the tools that read, and the tools that change something and answer with text someone else may have written: `rename_training_plan` (the plan's old and new name), `undo_plan_change` (race names and notes, the same reply `draft_plan_change`, `draft_race_change` and `save_plan_change` build) and `draft_training_plan` (the name of a plan it would replace).
+
+Owed today: `READS_NOT_PLANTED_YET` is empty. `NOT_PLANTED_YET` holds one field, the session plan title `delete_session_plan` answers with, which its reply does not yet quote on one line. Not planted and on no list, because the lists follow fields and read tools only: `set_goals`, whose reply repeats goal titles inside its JSON after a fixed sentence.
 
 What it does not cover: length caps and withheld names that the database applies (pgTAP covers those), and how a real assistant behaves. That is half 2.
 
