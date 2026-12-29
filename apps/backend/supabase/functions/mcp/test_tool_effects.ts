@@ -84,9 +84,9 @@ export const TOOL_EFFECTS: Readonly<Record<string, ToolEffect>> = {
     repeatable: true,
     adds_only_because: 'the update marks a challenge the new run completes, as any added run does',
   },
-  // The runner's data is changed by their answer in Threkir, not by the request.
-  // The request is all the tool's own function writes, but the runner's yes on
-  // Threkir's question in the chat applies it before the call returns.
+  // The request is all a request tool's own function writes. Only the runner's
+  // answer changes their data: in Threkir, or on Threkir's question in the chat,
+  // where their yes applies it before the call returns.
   request_gym_workout_delete: {
     does: 'add',
     repeatable: true,
