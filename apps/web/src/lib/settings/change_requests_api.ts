@@ -8,6 +8,7 @@ import { SNAPSHOT_LISTS, markListsStale } from '../core/list_freshness';
 import { auth } from '../stores/auth.svelte';
 import { parsePreferredUnit } from '../types';
 import { loadSettings } from './settings';
+import { tellSettingsReadAgain } from './settings_refresh';
 import { applyShellSettings } from './shell_settings';
 
 type Reply = { data: unknown; error: { code: string; message: string } | null };
@@ -78,4 +79,5 @@ export async function showChangedSettings(from: { savedCopy?: boolean } = {}): P
 	// Another tab may have signed in as somebody else since this one loaded.
 	else if (profile.data?.id === uid) auth.notePreferredUnit(parsePreferredUnit(profile.data.preferred_unit));
 	applyShellSettings(settings, auth.user?.preferred_unit);
+	tellSettingsReadAgain(settings);
 }

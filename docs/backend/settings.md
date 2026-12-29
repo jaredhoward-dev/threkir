@@ -243,8 +243,15 @@ Some per-device prefs are **never** synced to `user_settings` / `user_device_set
   drain of queued changes inside `loadSettings` does not announce, or two tabs
   would answer each other. What follows the ping is what the signals carry
   (distance unit, weight unit, map style, undo window) and the saved copy the
-  next view reads; a settings page already open in the other tab keeps the
-  values on its own controls until it is opened again.
+  next view reads, and the controls of a settings page that is open
+  (decisions § 3573): `showChangedSettings` hands the bags it just read to
+  `tellSettingsReadAgain` (`settings/settings_refresh.ts`), and
+  `createPrefsPage` runs the page's own `load` over them, with the form left
+  on screen. A page with a change of its own not yet saved keeps every
+  control: a save queued, being sent or kept after a failed write, a text
+  field with the cursor in it, or the measurements form on Body with unsaved
+  edits. It reads the settings again when that edit ends (the save finishes,
+  the field is left), so a page's `load` must only set what it reads.
 
 ## Where it's wired today
 
