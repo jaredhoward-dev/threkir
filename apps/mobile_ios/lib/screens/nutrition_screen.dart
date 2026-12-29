@@ -691,25 +691,38 @@ class _NutritionScreenState extends State<NutritionScreen>
     final mark = widget.store.accountMark();
     final sameAccount = _accountCheck();
     if (!await _foodConsent() || !mounted || !sameAccount()) return;
-    final saved = await showNutritionLogSheet(
-      context: context,
-      store: widget.store,
-      diaryDate: day,
-      initialSlot: slot,
-      recentFor: (slot) => recentFoods(_entries, slot: slot),
-      saved: savedFoodOptions(
+    final l10n = AppLocalizations.of(context);
+    final deleted = <DeletedSavedFood>[];
+    final options = LiveSavedFoods(
+      () => savedFoodOptions(
         foods: widget.store,
         templates: _templateStore,
         recipes: _recipeStore,
         mark: mark,
-        l10n: AppLocalizations.of(context),
+        l10n: l10n,
         api: widget.api,
+        deleted: deleted,
       ),
+      [_templateStore, _recipeStore],
     );
+    final bool? saved;
+    try {
+      saved = await showNutritionLogSheet(
+        context: context,
+        store: widget.store,
+        diaryDate: day,
+        initialSlot: slot,
+        recentFor: (slot) => recentFoods(_entries, slot: slot),
+        savedSource: options,
+      );
+    } finally {
+      options.dispose();
+    }
     if (saved == true) await _maybeSync();
     // A saved food can be deleted there without anything being logged.
     if (_templateStore.hasPending) await _maybeSyncTemplates();
     if (_recipeStore.hasPending) await _maybeSyncRecipes();
+    if (mounted && sameAccount()) saySavedFoodsDeleted(context, deleted);
   }
 
   /// One tap logs [food] again at [slot] on the viewed day. The undo offer

@@ -374,6 +374,23 @@ void main() {
         expect(live(relaunched), isTrue);
       });
 
+      test('a page with its own open store shows it without a refresh',
+          () async {
+        final page = k.another();
+        await page.init(overrideDirectory: k.store().dir);
+        addTearDown(page.dispose);
+        expect(page.rowsById, isEmpty);
+        var told = 0;
+        page.addListener(() => told++);
+
+        k.putBack();
+        await restored.prepare(item);
+        expect(await restored.show(item), isTrue);
+
+        expect(live(page), isTrue);
+        expect(told, greaterThan(0));
+      });
+
       test('a delete still waiting here never reaches the restored row',
           () async {
         await k.hold();

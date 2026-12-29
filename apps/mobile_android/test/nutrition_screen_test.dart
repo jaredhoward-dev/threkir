@@ -1758,6 +1758,40 @@ void _savedFoodTests() {
     expect(store.rows, isEmpty);
   }));
 
+  testWidgets('with Recently deleted on, a saved meal deleted in the add form '
+      'is said to be restorable once the delete is sent',
+      _diary((tester, store) async {
+    addTearDown(() => recentlyDeletedSwitch.debugSet(null, null));
+    recentlyDeletedSwitch.debugSet('u1', true);
+    final api = _DiaryApi()
+      ..trashOn = true
+      ..savedMeals.add('Race morning');
+    await _openToday(tester, api, store);
+    await pumpUntil(tester, () => _written('meal_templates').isNotEmpty,
+        describe: "the account's saved meal");
+    await pumpUntilStoreWritesSettle(tester);
+    await tester.pump();
+    await _openLogFood(tester);
+    await tester.tap(find.byTooltip('Remove Race morning'));
+    await tester.pumpAndSettle();
+    final dialog = find.byType(AlertDialog);
+    expect(find.descendant(of: dialog, matching: find.text('Delete for good')),
+        findsOneWidget);
+    await tester
+        .tap(find.descendant(of: dialog, matching: find.text('Delete')));
+    await tester.pumpAndSettle();
+    await pumpUntilStoreWritesSettle(tester);
+    expect(find.textContaining('You can restore it'), findsNothing);
+    await _closeForm(tester);
+    await pumpUntil(
+        tester,
+        () => tester.any(find
+            .text('Race morning is deleted. You can restore it for 28 days.')),
+        describe: 'the restore to be said');
+    expect(api.trashed, hasLength(1));
+    expect(api.deletedSaved, isEmpty);
+  }));
+
   for (final (kind, subdir) in const [
     ('meal', 'meal_templates'),
     ('recipe', 'recipes'),

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:core_models/core_models.dart' show FoodEntry;
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/gestures.dart' show kDoubleTapTimeout;
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart' show FocusSemanticEvent;
@@ -59,7 +60,12 @@ class SavedFoodOption {
     this.savedSlots = const [],
     this.onDelete,
     this.canRestore,
+    this.id,
   });
+
+  /// The same for the same saved meal or recipe each time the options are
+  /// built, so a form that follows its stores knows the row it already shows.
+  final Object? id;
 
   final String name;
   final String detail;
@@ -104,6 +110,7 @@ Future<bool?> showNutritionLogSheet({
   String? initialSlot,
   List<FoodEntry> Function(String slot)? recentFor,
   List<SavedFoodOption> saved = const [],
+  ValueListenable<List<SavedFoodOption>>? savedSource,
 }) async {
   final l10n = AppLocalizations.of(context);
   final formKey = GlobalKey<_NutritionLogSheetState>();
@@ -128,6 +135,7 @@ Future<bool?> showNutritionLogSheet({
       initialSlot: initialSlot,
       recentFor: recentFor,
       saved: saved,
+      savedSource: savedSource,
       onAdded: () => added = true,
     ),
   );
@@ -170,6 +178,10 @@ class NutritionLogSheet extends StatefulWidget {
 
   final List<SavedFoodOption> saved;
 
+  /// [saved] as it is now, for a form that stays open while a saved meal is
+  /// restored or changed elsewhere. Used in place of [saved] when given.
+  final ValueListenable<List<SavedFoodOption>>? savedSource;
+
   /// Called on every write to [store].
   final VoidCallback? onAdded;
   const NutritionLogSheet({
@@ -182,6 +194,7 @@ class NutritionLogSheet extends StatefulWidget {
     this.initialSlot,
     this.recentFor,
     this.saved = const [],
+    this.savedSource,
     this.onAdded,
   });
 
@@ -221,10 +234,30 @@ class _NutritionLogSheetState extends State<NutritionLogSheet> {
   List<FoodEntry> _matches = const [];
 
   late final AccountMark _mark;
-  final _deleted = <SavedFoodOption>{};
+
+  /// Saved rows hidden while their delete is written, by [_savedKey].
+  final _deleted = <Object>{};
 
   /// One per saved row, not focusable itself: it leads to the row inside it.
-  final _savedRows = <SavedFoodOption, FocusNode>{};
+  final _savedRows = <Object, FocusNode>{};
+
+  List<SavedFoodOption> get _saved =>
+      widget.savedSource?.value ?? widget.saved;
+
+  static Object _savedKey(SavedFoodOption o) => o.id ?? o;
+
+  /// A row the stores no longer hold needs no hiding, and one restored later
+  /// under the same id has to show.
+  void _onSavedChanged() {
+    if (!mounted) return;
+    final held = {for (final o in _saved) _savedKey(o)};
+    setState(() {
+      _deleted.removeWhere((key) => !held.contains(key));
+      for (final key in _savedRows.keys.toList()) {
+        if (!held.contains(key)) _savedRows.remove(key)!.dispose();
+      }
+    });
+  }
 
   bool _searching = false;
   bool _searched = false;
@@ -308,9 +341,10 @@ class _NutritionLogSheetState extends State<NutritionLogSheet> {
     super.initState();
     _mealSlot = widget.initialSlot ?? mealSlotForTime(_startedAt());
     _recent = _recentFoods();
-    _searchFirst = _recent.isEmpty && widget.saved.isEmpty;
+    _searchFirst = _recent.isEmpty && _saved.isEmpty;
     _mark = widget.store.accountMark();
     widget.store.addListener(_closeIfWiped);
+    widget.savedSource?.addListener(_onSavedChanged);
   }
 
   /// Sign-out empties the store. What this form still holds, typed or listed,
@@ -337,6 +371,7 @@ class _NutritionLogSheetState extends State<NutritionLogSheet> {
   void dispose() {
     _debounce?.cancel();
     widget.store.removeListener(_closeIfWiped);
+    widget.savedSource?.removeListener(_onSavedChanged);
     _settling?.cancel();
     for (final t in _resting.values) {
       t?.cancel();
@@ -543,7 +578,7 @@ class _NutritionLogSheetState extends State<NutritionLogSheet> {
 
   Future<void> _logSaved(SavedFoodOption o) {
     final slot = _slotChosen ? _mealSlot : null;
-    return _tapRow(o, o.name, () => o.onLog(slot, _startedAt()));
+    return _tapRow(_savedKey(o), o.name, () => o.onLog(slot, _startedAt()));
   }
 
   Future<void> _tapRow(
@@ -585,8 +620,14 @@ class _NutritionLogSheetState extends State<NutritionLogSheet> {
       );
       if (!ok || !mounted) return;
     }
+    final key = _savedKey(o);
+    final next = _saved
+        .skipWhile((x) => _savedKey(x) != key)
+        .skip(1)
+        .where((x) => !_deleted.contains(_savedKey(x)))
+        .firstOrNull;
     setState(() {
-      _deleted.add(o);
+      _deleted.add(key);
       _error = null;
     });
     try {
@@ -596,7 +637,7 @@ class _NutritionLogSheetState extends State<NutritionLogSheet> {
       if (!mounted) return;
       final reason = friendlyError(l10n, e);
       setState(() {
-        _deleted.remove(o);
+        _deleted.remove(key);
         _error = o.isRecipe
             ? l10n.nutritionRecipeDeleteFailed(reason)
             : l10n.nutritionTemplateDeleteFailed(reason);
@@ -606,15 +647,13 @@ class _NutritionLogSheetState extends State<NutritionLogSheet> {
     }
     if (!mounted) return;
     announceForAccessibility(context, l10n.nutritionEntryRemoved(o.name));
-    _focusSavedAfter(o);
+    _focusSaved(next);
   }
 
-  void _focusSavedAfter(SavedFoodOption removed) {
-    final next = widget.saved
-        .skipWhile((o) => o != removed)
-        .where((o) => !_deleted.contains(o))
-        .firstOrNull;
-    final row = _savedRows[next]?.traversalDescendants.firstOrNull;
+  void _focusSaved(SavedFoodOption? next) {
+    final row = next == null
+        ? null
+        : _savedRows[_savedKey(next)]?.traversalDescendants.firstOrNull;
     if (row == null) {
       _focusSearch();
     } else {
@@ -849,8 +888,8 @@ class _NutritionLogSheetState extends State<NutritionLogSheet> {
     final typing = MediaQuery.viewInsetsOf(context).bottom > 0;
     final browsing = _queryCtl.text.trim().isEmpty;
     final saved = [
-      for (final o in widget.saved)
-        if (!_deleted.contains(o)) o,
+      for (final o in _saved)
+        if (!_deleted.contains(_savedKey(o))) o,
     ];
     final recentFirst = saved.isEmpty ? _recent.length : _recentFirst;
     // A typed manual entry is the one thing here with a Save to press; every
@@ -1002,8 +1041,8 @@ class _NutritionLogSheetState extends State<NutritionLogSheet> {
             _heading(l10n.nutritionSavedHeading),
             for (final o in saved)
               Focus(
-                key: ObjectKey(o),
-                focusNode: _savedRows[o] ??= FocusNode(),
+                key: ValueKey(_savedKey(o)),
+                focusNode: _savedRows[_savedKey(o)] ??= FocusNode(),
                 canRequestFocus: false,
                 skipTraversal: true,
                 includeSemantics: false,
