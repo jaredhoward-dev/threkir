@@ -181,19 +181,31 @@ var actsAtOnceMark = map[string]string{
 	"pt-PT": "aposentar uns ténis ou uma bicicleta",
 }
 
+var fiveExceptions = map[string]string{
+	"en":    "five exceptions",
+	"de":    "fünf Ausnahmen",
+	"fr":    "cinq exceptions",
+	"es":    "cinco excepciones",
+	"ja":    "例外が5つ",
+	"pt-BR": "cinco exceções",
+	"pt-PT": "cinco exceções",
+}
+
 // The connector notice is one notice for the whole plan (issue #1684): what
-// is read, what is written, the level, Threkir's own question, the trash,
-// from when, and where to disconnect.
+// is read, what is changed straight away, the level, Threkir's own question
+// and its exceptions, the trash, from when, and where to disconnect.
 func TestPolicyNotice_ConnectorCopyCoversTheWholeChange(t *testing.T) {
 	en := emailCatalogue["en"]["policy_notice_connector"].body
 	for _, part := range []string{
 		"gym workouts",
-		"add, edit and delete",
+		"correct or remove what they added",
+		"change your training plans, your goals and your session plans",
+		"All of this happens straight away. Threkir does not ask you about it itself.",
+		"Threkir cannot check that it did",
 		"a level you choose for each assistant",
 		"Threkir asks you itself",
-		"before an assistant at that level changes or deletes a run, gym workout, routine, session, meal, water total or setting you entered",
-		"retiring a shoe or bike, tagging a run with one, renaming a saved route or linking a run to it, and ending a plan",
-		"Threkir relies on the assistant telling it that you agreed",
+		"before any of these is changed or deleted, and nothing changes unless you say yes",
+		"There are five exceptions, which happen straight away without Threkir asking: retiring a shoe or bike, tagging a run with a shoe or bike, renaming a saved route, linking a run to a saved route, and ending a plan",
 		"restored for 28 days",
 		"run titles and notes are a separate choice for each assistant",
 		"health-data consent",
@@ -205,25 +217,36 @@ func TestPolicyNotice_ConnectorCopyCoversTheWholeChange(t *testing.T) {
 			t.Errorf("the English notice no longer says %q", part)
 		}
 	}
+	for _, said := range []string{"tagging a run with one", "nutrition plan", "Some smaller actions happen at once"} {
+		if strings.Contains(strings.Join(en, "\n"), said) {
+			t.Errorf("the English notice again says %q", said)
+		}
+	}
 	for _, loc := range emailLocales {
 		body := emailCatalogue[loc]["policy_notice_connector"].body
 		if len(body) != len(en) {
 			t.Fatalf("%s has %d paragraphs, English has %d", loc, len(body), len(en))
 		}
-		// Paragraph 3 is what an assistant may change: the 28 days and the
-		// question Threkir asks itself, which names Threkir in every locale.
-		if !strings.Contains(body[2], "28") || !strings.Contains(body[2], "Threkir") {
-			t.Errorf("%s: the paragraph on changes lost the 28 days or Threkir's own question", loc)
+		// Paragraph 3 is what happens straight away with no question from
+		// Threkir, so it must not name the level or the 28 days of paragraph 4.
+		if !strings.Contains(body[2], "Threkir") || strings.Contains(body[2], "28") {
+			t.Errorf("%s: the paragraph on immediate changes lost Threkir or took the 28 days", loc)
 		}
-		// The same paragraph names what happens at once on the assistant's
-		// word, by the shoe each locale's notice already names in paragraph 2.
-		if mark := actsAtOnceMark[loc]; mark == "" || !strings.Contains(body[2], mark) {
-			t.Errorf("%s: the paragraph on changes no longer names the actions Threkir does not ask about", loc)
+		// Paragraph 4 is the level: Threkir's own question, its exceptions by
+		// the shoe each locale's notice names in paragraph 2, and the 28 days.
+		if !strings.Contains(body[3], "28") || !strings.Contains(body[3], "Threkir") {
+			t.Errorf("%s: the paragraph on editing and deleting lost the 28 days or Threkir's own question", loc)
 		}
-		if strings.Contains(body[2], "Before each edit or delete") {
+		if mark := actsAtOnceMark[loc]; mark == "" || !strings.Contains(body[3], mark) {
+			t.Errorf("%s: the paragraph on editing and deleting no longer names the actions Threkir does not ask about", loc)
+		}
+		if count := fiveExceptions[loc]; count == "" || !strings.Contains(body[3], count) {
+			t.Errorf("%s: the paragraph on editing and deleting no longer counts its exceptions", loc)
+		}
+		if strings.Contains(body[2]+body[3], "Before each edit or delete") {
 			t.Errorf("%s: the notice again says Threkir asks before each edit or delete", loc)
 		}
-		if !strings.Contains(body[4], "30") {
+		if !strings.Contains(body[5], "30") {
 			t.Errorf("%s: the paragraph on timing lost the 30 days", loc)
 		}
 	}
