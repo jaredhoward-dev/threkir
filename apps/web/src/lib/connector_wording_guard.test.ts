@@ -37,7 +37,8 @@ const ABILITIES = {
 	food: 'mcp_food_write',
 	training: 'mcp_training_write',
 	goals: 'mcp_goal_write',
-	runNotes: null,
+	// Also needs the runner's own yes for each app (decisions § 3550).
+	runNotes: 'mcp_run_notes',
 	gymWorkouts: 'mcp_gym_log_write',
 	bodyWeight: null,
 	moreReads: null,
