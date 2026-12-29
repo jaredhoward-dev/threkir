@@ -171,6 +171,43 @@ func TestPolicyNotice_EveryLocaleSaysItAndLinksToTheSection(t *testing.T) {
 	}
 }
 
+// The connector notice is one notice for the whole plan (issue #1684): what
+// is read, what is written, the level, Threkir's own question, the trash,
+// from when, and where to disconnect.
+func TestPolicyNotice_ConnectorCopyCoversTheWholeChange(t *testing.T) {
+	en := emailCatalogue["en"]["policy_notice_connector"].body
+	for _, part := range []string{
+		"gym workouts",
+		"add, edit and delete",
+		"a level you choose for each assistant",
+		"Threkir asks you itself",
+		"restored for 28 days",
+		"run titles and notes are a separate choice for each assistant",
+		"health-data consent",
+		"30 days after this email",
+		"If you do not connect an assistant, nothing changes for you",
+		"Settings, under Integrations, Connected apps",
+	} {
+		if !strings.Contains(strings.Join(en, "\n"), part) {
+			t.Errorf("the English notice no longer says %q", part)
+		}
+	}
+	for _, loc := range emailLocales {
+		body := emailCatalogue[loc]["policy_notice_connector"].body
+		if len(body) != len(en) {
+			t.Fatalf("%s has %d paragraphs, English has %d", loc, len(body), len(en))
+		}
+		// Paragraph 3 is what an assistant may change: the 28 days and the
+		// question Threkir asks itself, which names Threkir in every locale.
+		if !strings.Contains(body[2], "28") || !strings.Contains(body[2], "Threkir") {
+			t.Errorf("%s: the paragraph on changes lost the 28 days or Threkir's own question", loc)
+		}
+		if !strings.Contains(body[4], "30") {
+			t.Errorf("%s: the paragraph on timing lost the 30 days", loc)
+		}
+	}
+}
+
 func TestPolicyNotice_InboxRowAddsNoSecondEmailOrPush(t *testing.T) {
 	all := map[string]interface{}{"email_notifications": "all", "push_notifications": "all"}
 	if shouldEmail("policy_notice", all) || shouldPush("policy_notice", all) {
