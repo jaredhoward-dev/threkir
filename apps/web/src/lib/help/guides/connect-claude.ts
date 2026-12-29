@@ -44,7 +44,7 @@ export const guide: Guide = {
 						'Your training plan, past and upcoming, with each workout\'s steps and notes. A note that mentions heart rate is held back.',
 						'Your follow-along sessions, your gym workouts (exercises, sets, reps and loads) and your gym routines.',
 						'Only if you have given health-data consent: your food log, the water you logged each day, your daily nutrition targets and the check-in score you gave before a follow-along session.',
-						'Only once Threkir switches it on: the titles and notes of your runs. One that mentions heart rate is held back.',
+						'Only once Threkir switches it on, and only for an app you turn it on for: the titles and notes of your runs. It is a separate choice for each app, off until you turn it on, because notes can hold health details. One that mentions heart rate is held back.',
 						'Only once Threkir switches it on: your shoes and bikes, the names and distances of your saved routes, your badges, streaks and challenges, and your units, first day of the week and default activity.',
 						'Only once Threkir switches it on, and only if you have given health-data consent: your readiness and training load scores, and your saved meals, recipes and nutrition plan.',
 					],
