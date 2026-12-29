@@ -28933,7 +28933,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get connectedAppsLevelEditHint =>
-      'Tudo o que está acima. Também pode editar e eliminar o que foi registado por si, mas só quando o Threkir o ativar. Na maioria das alterações, o Threkir pergunta-lhe então primeiro. Algumas acontecem logo, como aposentar uns ténis ou mudar o nome de uma rota guardada, que pode desfazer, e terminar um plano, que não pode desfazer.';
+      'Tudo o que está acima. Também pode editar e eliminar o que foi registado por si, mas só quando o Threkir o ativar. Na maioria das alterações, o Threkir pergunta-lhe então primeiro. Algumas acontecem logo, como aposentar uns ténis ou mudar o nome de uma rota guardada, algo que pode desfazer, e terminar um plano, algo que não pode desfazer.';
 
   @override
   String connectedAppsLevelEditConfirmTitle(String name) {
@@ -29494,7 +29494,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get connectedAppsChangeAskInChat =>
-      'Só quando o Threkir o ativar: quando uma app pede para alterar algo, o Threkir pode mostrar-lhe a pergunta dentro da conversa. Só a sua própria resposta conta como um sim. Pode aprovar na conversa ou no Threkir.';
+      'Só quando o Threkir o ativar: quando uma app pede para alterar algo, o próprio Threkir pode perguntar-lhe dentro da conversa. Só a sua própria resposta conta como um sim. Pode aprovar na conversa ou no Threkir.';
 
   @override
   String get connectedAppsCannotEditOwn =>
@@ -58684,7 +58684,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get connectedAppsLevelEditHint =>
-      'Tudo o que está acima. Ele também pode editar e excluir o que você registrou por conta própria, mas só quando o Threkir ativar. Na maioria das alterações, o Threkir então pergunta a você primeiro. Algumas acontecem na hora, como aposentar um tênis ou renomear uma rota salva, que você pode desfazer, e encerrar um plano, que você não pode desfazer.';
+      'Tudo o que está acima. Ele também pode editar e excluir o que você registrou por conta própria, mas só quando o Threkir ativar. Na maioria das alterações, o Threkir então pergunta a você primeiro. Algumas acontecem na hora, como aposentar um tênis ou renomear uma rota salva, algo que você pode desfazer, e encerrar um plano, algo que você não pode desfazer.';
 
   @override
   String connectedAppsLevelEditConfirmTitle(String name) {
@@ -59245,7 +59245,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get connectedAppsChangeAskInChat =>
-      'Só quando o Threkir ativar: quando um app pede para alterar algo, o Threkir pode mostrar a pergunta a você dentro do chat. Só a sua própria resposta conta como um sim. Você pode aprovar no chat ou no Threkir.';
+      'Só quando o Threkir ativar: quando um app pede para alterar algo, o próprio Threkir pode perguntar a você dentro do chat. Só a sua própria resposta conta como um sim. Você pode aprovar no chat ou no Threkir.';
 
   @override
   String get connectedAppsCannotEditOwn =>

@@ -29002,7 +29002,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get connectedAppsLevelEditHint =>
-      'Tout ce qui précède. Elle peut aussi modifier et supprimer ce que vous avez saisi vous-même, mais uniquement quand Threkir l\'active. Pour la plupart des modifications, Threkir vous demande alors d\'abord votre accord. Quelques-unes se font tout de suite, comme retirer une paire de chaussures ou renommer un itinéraire enregistré, que vous pouvez annuler, et mettre fin à un plan, que vous ne pouvez pas annuler.';
+      'Tout ce qui précède. Elle peut aussi modifier et supprimer ce que vous avez saisi vous-même, mais uniquement quand Threkir l\'active. Pour la plupart des modifications, Threkir vous demande alors d\'abord votre accord. Quelques-unes se font tout de suite, comme retirer une paire de chaussures ou renommer un itinéraire enregistré, ce que vous pouvez annuler, et mettre fin à un plan, ce que vous ne pouvez pas annuler.';
 
   @override
   String connectedAppsLevelEditConfirmTitle(String name) {

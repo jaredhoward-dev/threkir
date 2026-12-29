@@ -28904,7 +28904,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get connectedAppsLevelEditHint =>
-      'Todo lo anterior. También puede editar y eliminar lo que registraste tú, pero solo cuando Threkir lo active. En la mayoría de los cambios, Threkir te pregunta entonces antes de hacerlos. Unos pocos se hacen al momento, como retirar unas zapatillas o renombrar una ruta guardada, que puedes deshacer, y terminar un plan, que no puedes deshacer.';
+      'Todo lo anterior. También puede editar y eliminar lo que registraste tú, pero solo cuando Threkir lo active. En la mayoría de los cambios, Threkir te pregunta entonces antes de hacerlos. Unos pocos se hacen al momento, como retirar unas zapatillas o renombrar una ruta guardada, algo que puedes deshacer, y terminar un plan, algo que no puedes deshacer.';
 
   @override
   String connectedAppsLevelEditConfirmTitle(String name) {
