@@ -189,6 +189,24 @@
 		})();
 	});
 
+	// A setting changed in another tab of this runner's is read here too
+	// (decisions § 3559). Imported on demand like the settings read above.
+	$effect(() => {
+		const uid = auth.user?.id;
+		if (!browser || !uid) return;
+		let stop: (() => void) | null = null;
+		let ended = false;
+		import('#lib/settings/settings_follow.ts')
+			.then(({ followSettingsChanges }) => {
+				if (!ended) stop = followSettingsChanges();
+			})
+			.catch((e) => console.warn('settings follow not started', e));
+		return () => {
+			ended = true;
+			stop?.();
+		};
+	});
+
 	// Notification bell — refresh unread count on auth-ready, on window
 	// focus, and live via a Realtime subscription so kudos / comments /
 	// follows arriving while the tab is open bump the badge immediately.
