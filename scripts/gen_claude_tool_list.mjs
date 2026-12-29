@@ -154,7 +154,7 @@ function kind(t) {
 }
 
 /** @param {string | null} text */
-const cell = (text) => (text ?? '').replace(/\|/g, '\\|');
+const cell = (text) => (text ?? '').replace(/\\/g, '\\\\').replace(/\|/g, '\\|');
 
 /**
  * @param {string} heading
