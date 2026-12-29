@@ -97,8 +97,8 @@
 		Only once we switch it on, and only for an assistant you allow to do it, it can also edit or
 		delete what you entered yourself: your runs, gym workouts, gym routines, finished follow-along
 		sessions, shoes, bikes, saved routes and three settings (units, first day of the week and default
-		activity) and, only with your health-data consent, your meals, water, saved meals, recipes and
-		nutrition plan. An assistant that is already connected does not get this by itself: you choose it
+		activity) and, only with your health-data consent, your meals, water, saved meals and recipes. It
+		cannot change your nutrition plan. An assistant that is already connected does not get this by itself: you choose it
 		for each one. Once we switch that choice on, anything new we switch on after it that an assistant's
 		consent screen did not list stays off until you connect that assistant again or allow it under
 		Connected apps. Threkir asks you before an edit or delete to your runs, gym workouts, gym
@@ -107,10 +107,13 @@
 		show its own question in the chat. What is there now is taken from our own records; what it would
 		become is what the assistant asked for, as we stored it, and the question marks it as coming from
 		the app. Only your own answer counts, and a question you do not answer changes nothing: the
-		request waits in Threkir for 24 hours. Threkir does not ask you itself before an assistant retires
-		a shoe or bike, sets which one you used for a run, renames a saved route or links a run to it, or
-		ends a plan. Those happen at once: the assistant must ask you first, and we rely on the assistant
-		telling us that you agreed, so connect only an assistant you trust. What an assistant
+		request waits in Threkir for 24 hours. Threkir does not ask you itself about anything else an
+		assistant changes. That is everything the two paragraphs above list, such as changes to your
+		planned workouts, goals and session plans, and, for an assistant you allow to edit and delete,
+		five more: retiring a shoe or bike, setting which shoe or bike you used for a run, renaming a
+		saved route, linking a run to a saved route, and ending a plan. All of those take effect at once:
+		the assistant must ask you first, and at most we rely on the assistant telling us that you agreed,
+		so connect only an assistant you trust. What an assistant
 		deletes is kept for 28 days in Recently deleted, where you can restore it or delete it for good
 		without waiting. Until it is erased it is in your account archive, and deleting your
 		account erases it too. If you withdraw health-data consent, we erase at once the meals held there,
