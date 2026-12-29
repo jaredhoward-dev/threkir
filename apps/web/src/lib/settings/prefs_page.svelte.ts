@@ -13,7 +13,7 @@ import {
 	type PrefsBag,
 } from './settings';
 import { PrefsSaveQueue, type PrefsSaveStatus } from './prefs_save_queue';
-import { SettingsRefreshGate, onSettingsReadAgain, typingIn } from './settings_refresh';
+import { SettingsRefreshGate, onSettingsReadAgain, typingIn, type PutSettings } from './settings_refresh';
 
 export type PrefsLoadPhase = 'loading' | 'ready' | 'failed';
 
@@ -31,11 +31,14 @@ export interface PrefsLoadContext {
 /// page in `failed`, where the shell renders an alert with Retry instead of the
 /// form, and every persist path stays unreachable until a reload succeeds.
 ///
-/// `load` runs again, on the form as it stands, when the settings changed in
-/// another tab or under Waiting for you (decisions § 3573), so it must only
-/// set what it reads. `editing` names unsaved work the save queue cannot see.
+/// `load` reads everything the page shows and assigns nothing; the function
+/// it returns does every assignment, synchronously. It runs again, on the
+/// form as it stands, when the settings changed in another tab or under
+/// Waiting for you (decisions § 3573), and what it read is dropped when an
+/// edit began meanwhile. `editing` names unsaved work the save queue cannot
+/// see: a direct write in flight, an open dialog, a form saved by a button.
 export function createPrefsPage(
-	load: (ctx: PrefsLoadContext) => Promise<void>,
+	load: (ctx: PrefsLoadContext) => Promise<PutSettings>,
 	opts: { editing?: () => boolean } = {},
 ) {
 	const state = $state({
@@ -75,11 +78,12 @@ export function createPrefsPage(
 		state.error = null;
 		try {
 			const settings = await loadSettings(user.id);
-			await load({
+			const put = await load({
 				userId: user.id,
 				settings,
 				preferredUnit: effectivePreferredUnit(settings, user.preferred_unit),
 			});
+			put();
 			// The server localises email by this key (decisions § 120); write it
 			// once for a runner who never opened the language picker.
 			if (effective<string>(settings, 'locale') == null) save({ locale: currentLocale() });
@@ -95,20 +99,19 @@ export function createPrefsPage(
 		if (anchor) document.getElementById(anchor)?.scrollIntoView();
 	}
 
-	async function follow(heard: LoadedSettings | null) {
+	async function read(heard: LoadedSettings | null): Promise<PutSettings | null> {
 		const user = auth.user;
-		if (!user || state.phase !== 'ready') return;
-		try {
-			const settings = heard ?? (await loadSettings(user.id));
-			if (auth.user?.id !== user.id || state.phase !== 'ready') return;
-			await load({
-				userId: user.id,
-				settings,
-				preferredUnit: effectivePreferredUnit(settings, auth.user.preferred_unit),
-			});
-		} catch (e) {
-			console.warn('settings page: a change made elsewhere was not shown', e);
-		}
+		if (!user || state.phase !== 'ready') return null;
+		const settings = heard ?? (await loadSettings(user.id));
+		if (auth.user?.id !== user.id) return null;
+		const put = await load({
+			userId: user.id,
+			settings,
+			preferredUnit: effectivePreferredUnit(settings, auth.user.preferred_unit),
+		});
+		return () => {
+			if (auth.user?.id === user.id && state.phase === 'ready') put();
+		};
 	}
 
 	const gate = new SettingsRefreshGate({
@@ -117,7 +120,7 @@ export function createPrefsPage(
 			queue.unsaved ||
 			typingIn(document.activeElement) ||
 			opts.editing?.() === true,
-		apply: (settings) => void follow(settings),
+		read,
 	});
 	const stopFollowing = onSettingsReadAgain((settings) => {
 		if (state.phase === 'ready') gate.changed(settings);
@@ -156,7 +159,8 @@ export function createPrefsPage(
 		save,
 		flush: () => queue.flush(),
 		reload,
-		/// For work `editing` names: call when it is saved or thrown away.
+		/// For work `editing` names: call when it begins, and when it is saved
+		/// or thrown away.
 		editEnded: () => gate.editEnded(),
 	};
 }

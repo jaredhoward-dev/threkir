@@ -65,8 +65,10 @@ test('the workout editor writes a bpm target only under the gate, and clears it 
 test('the training settings read the consent stamp only under the gate', () => {
 	const src = read('src/routes/settings/training/+page.svelte');
 	const script = src.slice(0, src.indexOf('</script>'));
-	const gateAt = script.indexOf('if (hrPrescription) {');
-	assert.ok(gateAt > 0, 'the profile read must sit behind `if (hrPrescription)`');
+	assert.match(script, /const prescribes = await hrPrescriptionEnabled\(\);/);
+	assert.match(script, /hrPrescription = prescribes;/);
+	const gateAt = script.indexOf('if (prescribes) {');
+	assert.ok(gateAt > 0, 'the profile read must sit behind `if (prescribes)`');
 	assert.equal(script.split("rpc('get_my_profile'").length - 1, 1);
 	assert.ok(script.indexOf("rpc('get_my_profile'") > gateAt);
 });
