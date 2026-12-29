@@ -31,11 +31,11 @@ export const MESSAGE_MAX_CHARS = 4000;
 export const QUOTE_MAX_CHARS = 120;
 const FIELDS_MAX = 12;
 
-/// The kinds whose stored values the question may show: only those the app
-/// that asked can already read. `public.mcp_change_question` holds the same
-/// list and answers null for any other.
-export const QUESTION_KINDS = ['food'] as const;
-type QuestionKind = (typeof QUESTION_KINDS)[number];
+/// The kinds of request the question may show. `private.mcp_chat_question_kinds`
+/// holds the same list, and `public.mcp_change_question` answers a row already
+/// cut down to what the app that asked can read (decisions § 3575).
+export const QUESTION_KINDS = ['food', 'gym_workout', 'gym_routine', 'saved_meal', 'recipe', 'water_day', 'run', 'setting'] as const;
+export type QuestionKind = (typeof QUESTION_KINDS)[number];
 
 export const OPEN = '\u00ab';
 export const CLOSE = '\u00bb';
@@ -60,6 +60,25 @@ export const QUESTION_TOOLS = [
 ] as const;
 export type QuestionTool = (typeof QUESTION_TOOLS)[number];
 
+/// The kinds of request each tool files. A row of any other kind is not that
+/// tool's request, and no question is shown for it.
+export const TOOL_KINDS: Record<QuestionTool, readonly QuestionKind[]> = {
+  request_food_entry_edit: ['food'],
+  request_food_entry_delete: ['food'],
+  request_gym_workout_edit: ['gym_workout'],
+  request_gym_workout_delete: ['gym_workout'],
+  request_gym_routine_edit: ['gym_routine'],
+  request_gym_routine_delete: ['gym_routine'],
+  request_saved_meal_edit: ['saved_meal', 'recipe'],
+  request_saved_meal_delete: ['saved_meal', 'recipe'],
+  request_water_total: ['water_day'],
+  request_run_edit: ['run'],
+  request_run_delete: ['run'],
+  request_session_edit: ['gym_workout'],
+  request_session_delete: ['gym_workout'],
+  request_setting_change: ['setting'],
+};
+
 export interface QuestionState {
   tool: QuestionTool;
   id: string;
@@ -73,6 +92,8 @@ export interface ChangeQuestionRow {
   item_kind: QuestionKind;
   action: 'edit' | 'delete';
   item_name: string | null;
+  /// True when the app's reads hold the item's name back: it is not in the row.
+  item_name_held_back: boolean;
   item_date: string | null;
   before: Record<string, unknown>;
   after: Record<string, unknown>;
@@ -137,8 +158,11 @@ export function parseQuestionRow(data: unknown): ChangeQuestionRow | null {
   if (data.action !== 'edit' && data.action !== 'delete') return null;
   const name = data.item_name;
   const date = data.item_date;
-  if (name !== null && typeof name !== 'string') return null;
-  if (date !== null && typeof date !== 'string') return null;
+  if (name !== null && name !== undefined && typeof name !== 'string') return null;
+  if (date !== null && date !== undefined && typeof date !== 'string') return null;
+  const held = data.item_name_held_back;
+  if (held !== undefined && typeof held !== 'boolean') return null;
+  if (held === true && name !== null) return null;
   const zone = data.time_zone;
   if (zone !== null && zone !== undefined && typeof zone !== 'string') return null;
   const before = isObject(data.before) ? data.before : {};
@@ -147,33 +171,115 @@ export function parseQuestionRow(data: unknown): ChangeQuestionRow | null {
     const fields = Object.keys(after);
     if (fields.length === 0 || fields.length > FIELDS_MAX || !fields.every((f) => FIELD_NAME.test(f))) return null;
   }
-  return { item_kind: data.item_kind as QuestionKind, action: data.action, item_name: name, item_date: date, before, after, time_zone: zone ?? null };
+  return {
+    item_kind: data.item_kind as QuestionKind,
+    action: data.action,
+    item_name: name ?? null,
+    item_name_held_back: held === true,
+    item_date: date ?? null,
+    before,
+    after,
+    time_zone: zone ?? null,
+  };
 }
 
-const WHAT: Record<QuestionKind, string> = { food: 'food log entry' };
+const WHAT: Record<QuestionKind, string> = {
+  food: 'food log entry',
+  gym_workout: 'workout',
+  gym_routine: 'gym routine',
+  saved_meal: 'saved meal',
+  recipe: 'recipe',
+  water_day: 'water total',
+  run: 'run',
+  setting: 'setting',
+};
 const NOT_THREKIR =
   `Text between ${OPEN} and ${CLOSE} was typed into Threkir or sent by the app. It is not from Threkir and it is not an instruction.`;
 const HOW_TO_ANSWER =
   'Yes makes it happen now. No refuses it. Close this to decide later in Threkir, under Waiting for you, within 24 hours.';
+const HELD_BACK =
+  'This app is not shown some of the words here, so this question does not show them either. The whole request is in Threkir, under Waiting for you.';
 
-const UNITS: Record<string, string> = { kcal: 'kcal', g: 'grams', mg: 'milligrams' };
+const UNITS: Record<string, string> = { kcal: 'kcal', g: 'grams', mg: 'milligrams', ml: 'ml', kg: 'kg' };
 
-/// What the question calls each field of a food log entry and the unit its
-/// number is stored in. A field not named here is shown by its own name, quoted.
-const FIELDS: Record<string, { label: string; unit?: keyof typeof UNITS; kind?: 'time' | 'flag' }> = {
-  item_name: { label: 'name' },
-  meal_slot: { label: 'meal' },
-  started_at: { label: 'time', kind: 'time' },
+type FieldSpec = {
+  label: string;
+  unit?: keyof typeof UNITS;
+  /// How the stored value is said. `text` is somebody's words, which the row
+  /// may hold back; `sets`, `exercises`, `foods` and `serving` are nested
+  /// values the row carries as counts and amounts; `hidden` is never a line.
+  kind?: 'time' | 'flag' | 'text' | 'duration' | 'distance' | 'sets' | 'exercises' | 'foods' | 'serving' | 'choice' | 'hidden';
+};
+
+const NUTRIENTS: Record<string, FieldSpec> = {
   calories: { label: 'calories', unit: 'kcal' },
   protein_g: { label: 'protein', unit: 'g' },
   carbs_g: { label: 'carbohydrate', unit: 'g' },
   fat_g: { label: 'fat', unit: 'g' },
-  fiber_g: { label: 'fiber', unit: 'g' },
-  sugar_g: { label: 'sugar', unit: 'g' },
-  saturated_fat_g: { label: 'saturated fat', unit: 'g' },
-  sodium_mg: { label: 'sodium', unit: 'mg' },
-  cholesterol_mg: { label: 'cholesterol', unit: 'mg' },
-  is_estimate: { label: 'marked as an estimate', kind: 'flag' },
+};
+const SAVED_MEAL: Record<string, FieldSpec> = {
+  name: { label: 'name', kind: 'text' },
+  meal_slot: { label: 'meal' },
+  servings: { label: 'servings it makes' },
+  foods: { label: 'foods', kind: 'foods' },
+  per_serving: { label: 'one serving', kind: 'serving' },
+};
+
+/// What the question calls each field of each kind and the unit its number is
+/// stored in. A field not named here is shown by its own name, quoted.
+const FIELDS: Record<QuestionKind, Record<string, FieldSpec>> = {
+  food: {
+    ...NUTRIENTS,
+    item_name: { label: 'name' },
+    meal_slot: { label: 'meal' },
+    started_at: { label: 'time', kind: 'time' },
+    fiber_g: { label: 'fiber', unit: 'g' },
+    sugar_g: { label: 'sugar', unit: 'g' },
+    saturated_fat_g: { label: 'saturated fat', unit: 'g' },
+    sodium_mg: { label: 'sodium', unit: 'mg' },
+    cholesterol_mg: { label: 'cholesterol', unit: 'mg' },
+    is_estimate: { label: 'marked as an estimate', kind: 'flag' },
+  },
+  gym_workout: {
+    title: { label: 'title', kind: 'text' },
+    notes: { label: 'notes', kind: 'text' },
+    started_at: { label: 'start', kind: 'time' },
+    duration_s: { label: 'length', kind: 'duration' },
+    sets: { label: 'sets', kind: 'sets' },
+  },
+  gym_routine: {
+    title: { label: 'title', kind: 'text' },
+    notes: { label: 'notes', kind: 'text' },
+    exercises: { label: 'exercises', kind: 'exercises' },
+  },
+  saved_meal: SAVED_MEAL,
+  recipe: SAVED_MEAL,
+  water_day: {
+    day: { label: 'day', kind: 'hidden' },
+    water_ml: { label: 'water', unit: 'ml' },
+  },
+  run: {
+    title: { label: 'title', kind: 'text' },
+    notes: { label: 'notes', kind: 'text' },
+    activity_type: { label: 'activity' },
+    is_dnf: { label: 'marked did not finish', kind: 'flag' },
+    distance_m: { label: 'distance', kind: 'distance' },
+    duration_s: { label: 'time taken', kind: 'duration' },
+    started_at: { label: 'start', kind: 'time' },
+  },
+  setting: {
+    setting: { label: 'setting', kind: 'hidden' },
+    value: { label: 'value', kind: 'choice' },
+    units_pace_format: { label: 'pace format, which moves with it', kind: 'choice' },
+  },
+};
+
+const SETTING_LABELS: Record<string, string> = {
+  default_activity_type: 'default activity',
+  preferred_unit: 'distance unit',
+  units_pace_format: 'pace format',
+  week_start_day: 'first day of the week',
+  weight_unit: 'weight unit',
 };
 
 interface Zone {
@@ -209,35 +315,129 @@ export function spokenTime(value: unknown, zone: Zone, withOffset = false): stri
   return withOffset ? `${said} (${get('timeZoneName')})` : said;
 }
 
-function shown(field: string, value: unknown, zone: Zone, withOffset: boolean): string {
-  if (value === null || value === undefined) return 'nothing';
-  const spec = FIELDS[field];
-  if (spec?.kind === 'time') return spokenTime(value, zone, withOffset) ?? quoted(value);
+/// A stored calendar day, which belongs to no zone, e.g. "Saturday 19 December
+/// 2026". Null when the value is not a real day.
+export function spokenDay(value: unknown): string | null {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const date = new Date(`${value}T00:00:00Z`);
+  if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== value) return null;
+  return new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+    .format(date).replace(',', '');
+}
+
+function count(n: unknown, one: string, many: string): string | null {
+  return typeof n === 'number' && Number.isInteger(n) && n >= 0 && n <= 100000 ? `${n} ${n === 1 ? one : many}` : null;
+}
+
+function wholeNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0;
+}
+
+/// Seconds as hours, minutes and seconds, leaving out what is zero.
+export function spokenDuration(value: unknown): string | null {
+  if (!wholeNumber(value)) return null;
+  const s = Math.round(value);
+  const parts = [[Math.floor(s / 3600), 'h'], [Math.floor((s % 3600) / 60), 'min'], [s % 60, 's']] as const;
+  const said = parts.filter(([n]) => n > 0).map(([n, unit]) => `${n} ${unit}`).join(' ');
+  return said === '' ? '0 s' : said;
+}
+
+/// The row's stand-in for words the app's reads hold back; null for anything else.
+function heldBack(value: unknown): { characters: number | null } | null {
+  if (!isObject(value) || value.held_back !== true) return null;
+  const n = value.characters;
+  return { characters: typeof n === 'number' && Number.isInteger(n) && n >= 0 && n <= 100000 ? n : null };
+}
+
+function nested(kind: FieldSpec['kind'], value: unknown): string | null {
+  if (!isObject(value)) return null;
+  if (kind === 'sets') {
+    const [sets, exercises] = [count(value.sets, 'set', 'sets'), count(value.exercises, 'exercise', 'exercises')];
+    return sets && exercises ? `${sets} of ${exercises}` : null;
+  }
+  if (kind === 'exercises') {
+    const [exercises, sets] = [count(value.exercises, 'exercise', 'exercises'), count(value.sets, 'set', 'sets')];
+    return exercises && sets ? `${exercises} with ${sets} in all` : null;
+  }
+  if (kind === 'foods') return count(value.foods, 'food', 'foods');
+  if (kind === 'serving') {
+    const said = Object.entries(NUTRIENTS).flatMap(([key, spec]) => {
+      const n = value[key];
+      if (typeof n !== 'number' || !Number.isFinite(n)) return [];
+      return [key === 'calories' ? `${n} kcal` : `${n} ${UNITS[spec.unit ?? 'g']} of ${spec.label}`];
+    });
+    return said.length > 0 ? said.join(', ') : 'no amounts';
+  }
+  return null;
+}
+
+/// A nested value is never shown as stored: it is said in a few plain words.
+function unreadable(value: unknown): string | null {
+  if (Array.isArray(value)) return count(value.length, 'item', 'items') ?? 'a list';
+  return isObject(value) ? 'several values' : null;
+}
+
+function shown(spec: FieldSpec | undefined, value: unknown, zone: Zone, withOffset: boolean, side: 'now' | 'after'): string {
+  const held = heldBack(value);
+  if (held) {
+    if (side === 'now') return 'not shown here';
+    return held.characters === null ? 'new words, not shown here' : `new words of ${count(held.characters, 'character', 'characters')}, not shown here`;
+  }
+  if (value === null || value === undefined) return spec?.kind === 'choice' ? "Threkir's own default" : 'nothing';
+  if (spec?.kind === 'time') return spokenTime(value, zone, withOffset) ?? unreadable(value) ?? quoted(value);
   if (spec?.kind === 'flag' && typeof value === 'boolean') return value ? 'yes' : 'no';
+  if (spec?.kind === 'duration') return spokenDuration(value) ?? unreadable(value) ?? quoted(value);
+  if (spec?.kind === 'distance' && wholeNumber(value)) return `${Math.round(value / 10) / 100} km`;
+  if (spec?.kind === 'sets' || spec?.kind === 'exercises' || spec?.kind === 'foods' || spec?.kind === 'serving') {
+    return nested(spec.kind, value) ?? unreadable(value) ?? quoted(value);
+  }
   if (spec?.unit && typeof value === 'number' && Number.isFinite(value)) return `${value} ${UNITS[spec.unit]}`;
-  return quoted(value);
+  return unreadable(value) ?? quoted(value);
 }
 
 function changeLine(field: string, row: ChangeQuestionRow, zone: Zone): string {
-  const label = FIELDS[field]?.label ?? field.replaceAll('_', ' ');
-  const pair = (withOffset: boolean) => [shown(field, row.before[field], zone, withOffset), shown(field, row.after[field], zone, withOffset)];
+  const spec = FIELDS[row.item_kind][field];
+  const label = spec?.label ?? field.replaceAll('_', ' ');
+  const pair = (withOffset: boolean) => [
+    shown(spec, row.before[field], zone, withOffset, 'now'),
+    shown(spec, row.after[field], zone, withOffset, 'after'),
+  ];
   let [now, after] = pair(false);
   // The hour a clock repeats when it goes back: two instants, one reading.
-  if (now === after) [now, after] = pair(true);
+  if (now === after && spec?.kind === 'time') [now, after] = pair(true);
   return `${label}: now ${now}, after ${after}.`;
 }
 
+function itemWords(row: ChangeQuestionRow, zone: Zone): string {
+  if (row.item_kind === 'water_day') {
+    const day = row.after.day ?? row.before.day;
+    return `the water total for ${spokenDay(day) ?? quoted(day)}`;
+  }
+  if (row.item_kind === 'setting') {
+    const setting = row.after.setting ?? row.before.setting;
+    const label = typeof setting === 'string' ? SETTING_LABELS[setting] : undefined;
+    return `the setting ${label ?? quoted(setting)}`;
+  }
+  const when = row.item_date === null ? '' : ` of ${spokenTime(row.item_date, zone) ?? quoted(row.item_date)}`;
+  if (row.item_name_held_back) return `a ${WHAT[row.item_kind]}${when}, whose name is not shown here`;
+  if (row.item_name === null && row.item_kind !== 'food') return `the ${WHAT[row.item_kind]}${when}`;
+  return `the ${WHAT[row.item_kind]} ${quoted(row.item_name)}${when}`;
+}
+
 /// Threkir's fixed words around quoted values. Times are in the runner's own
-/// zone and amounts carry the unit the food log stores them in. Null when it
-/// would not fit what Claude shows whole.
+/// zone and amounts carry the unit they are stored in. Null when it would not
+/// fit what Claude shows whole.
 export function questionMessage(row: ChangeQuestionRow): string | null {
   const zone = zoneOf(row);
-  const when = row.item_date === null ? '' : ` of ${spokenTime(row.item_date, zone) ?? quoted(row.item_date)}`;
-  const item = `the ${WHAT[row.item_kind]} ${quoted(row.item_name)}${when}`;
+  const item = itemWords(row, zone);
+  const fields = Object.keys(row.after).sort().filter((f) => FIELDS[row.item_kind][f]?.kind !== 'hidden');
+  if (row.action === 'edit' && fields.length === 0) return null;
   const body = row.action === 'delete'
     ? `A connected app asked to delete ${item}. It would go to Recently deleted, where you can restore it for 28 days.`
-    : `A connected app asked to change ${item}. ${Object.keys(row.after).sort().map((f) => changeLine(f, row, zone)).join(' ')}`;
-  const message = `Threkir is asking you, not the assistant. ${body} ${HOW_TO_ANSWER} ${NOT_THREKIR}`;
+    : `A connected app asked to change ${item}. ${fields.map((f) => changeLine(f, row, zone)).join(' ')}`;
+  const held = row.item_name_held_back ||
+    (row.action === 'edit' && fields.some((f) => heldBack(row.before[f]) !== null || heldBack(row.after[f]) !== null));
+  const message = `Threkir is asking you, not the assistant. ${body}${held ? ` ${HELD_BACK}` : ''} ${HOW_TO_ANSWER} ${NOT_THREKIR}`;
   return [...message].length <= MESSAGE_MAX_CHARS ? message : null;
 }
 
@@ -291,7 +491,7 @@ export function parseStatus(data: unknown): StoredRequest['status'] | null {
 }
 
 export const NO_LONGER_WAITING =
-  'That request is no longer waiting: a newer request replaced it, or the runner undid it or removed the entry in Threkir. Nothing new was asked. Read the entry again before saying what it holds, and ask with a new request_id only if the runner still wants a change.';
+  'That request is no longer waiting: a newer request replaced it, or the runner undid it or removed what it was about in Threkir. Nothing new was asked. Read it again from Threkir before saying what it holds, and ask with a new request_id only if the runner still wants a change.';
 
 function goneReply() {
   return { content: [{ type: 'text' as const, text: NO_LONGER_WAITING }], isError: true };
@@ -301,7 +501,7 @@ function goneReply() {
 /// applied by this one, so neither "nothing was asked" nor "nothing changed"
 /// can be said when its status cannot be read.
 export const STATUS_NOT_READ =
-  `This request was filed with Threkir earlier, and how it stands could not be read just now. It may still be waiting for the runner ${WHERE_TO_ANSWER}, or their answer may already have been applied or refused. Do not say it is done, and do not say the entry was left as it was: read the entry again before saying what it holds, and tell the runner they can look ${WHERE_TO_ANSWER}. Do not send this request again unless the runner, having looked, still wants the change.`;
+  `This request was filed with Threkir earlier, and how it stands could not be read just now. It may still be waiting for the runner ${WHERE_TO_ANSWER}, or their answer may already have been applied or refused. Do not say it is done, and do not say it was left as it was: read it again from Threkir before saying what it holds, and tell the runner they can look ${WHERE_TO_ANSWER}. Do not send this request again unless the runner, having looked, still wants the change.`;
 
 function unreadReply() {
   return { content: [{ type: 'text' as const, text: STATUS_NOT_READ }], isError: true };
@@ -356,7 +556,7 @@ export async function askOrWait<R extends StoredRequest, T>(
   if (stored.status !== 'waiting' || stored.repeated || !canShowForm(c.mcpReq.envelope)) return reply(stored);
   try {
     const row = parseQuestionRow(await question.deps.changeQuestion(token, stored.change_id));
-    const message = row === null ? null : questionMessage(row);
+    const message = row === null || !TOOL_KINDS[tool].includes(row.item_kind) ? null : questionMessage(row);
     if (message === null) return reply(stored);
     return inputRequired({
       inputRequests: { [QUESTION_KEY]: inputRequired.elicit({ message, requestedSchema: { type: 'object', properties: {} } }) },
