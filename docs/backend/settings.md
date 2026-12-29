@@ -260,7 +260,17 @@ Some per-device prefs are **never** synced to `user_settings` / `user_device_set
   awaits nothing, and `SettingsRefreshGate` calls it only when no edit began
   while the read was out. Otherwise what was read is dropped and the page is
   read again when the edit ends; of two reads out at once only the newer is
-  used. A privacy zone is removed by its own centre and radius
+  used. Settings read before the page's last save was answered are dropped
+  too, whoever sent the read (decisions § 3578): the read another tab's ping
+  causes can be sent before this page saves and come back after, holding the
+  old value. The order is a count kept in the tab (`settingsMoment`), taken
+  when a read is sent and whenever `editEnded` runs, which every save reaches
+  once it is answered; a read sent after that holds the save, one sent before
+  it is thrown away and a new read made. No `updated_at` is compared: a page
+  saves to both bags and to profile columns, and no one row's stamp orders
+  them. On Display the Gym and Nutrition switches read the modality store,
+  so the page's `load` takes `readModalityVisibility`, which writes that
+  store only in the function it returns, with the other controls. A privacy zone is removed by its own centre and radius
   (`withoutZone`, `settings/zone_removal.ts`; a stored zone has no id), so
   the zone confirmed in the dialog is the one removed, and one already gone
   from the list writes nothing.

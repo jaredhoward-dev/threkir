@@ -8,7 +8,7 @@ import { SNAPSHOT_LISTS, markListsStale } from '../core/list_freshness';
 import { auth } from '../stores/auth.svelte';
 import { parsePreferredUnit } from '../types';
 import { loadSettings } from './settings';
-import { tellSettingsReadAgain } from './settings_refresh';
+import { settingsMoment, tellSettingsReadAgain } from './settings_refresh';
 import { applyShellSettings } from './shell_settings';
 
 type Reply = { data: unknown; error: { code: string; message: string } | null };
@@ -67,6 +67,7 @@ export function sendUndo(id: string): Promise<unknown> {
 export async function showChangedSettings(from: { savedCopy?: boolean } = {}): Promise<void> {
 	const uid = auth.user?.id;
 	if (!uid) return;
+	const readStarted = settingsMoment();
 	const [settings, profile] = await Promise.all([
 		loadSettings(uid),
 		supabase.rpc('get_my_profile', undefined, { get: true }).maybeSingle(),
@@ -79,5 +80,5 @@ export async function showChangedSettings(from: { savedCopy?: boolean } = {}): P
 	// Another tab may have signed in as somebody else since this one loaded.
 	else if (profile.data?.id === uid) auth.notePreferredUnit(parsePreferredUnit(profile.data.preferred_unit));
 	applyShellSettings(settings, auth.user?.preferred_unit);
-	tellSettingsReadAgain(settings);
+	tellSettingsReadAgain(settings, readStarted);
 }

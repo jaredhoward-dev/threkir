@@ -9,6 +9,7 @@ import { withoutZone } from './zone_removal';
 import {
 	SettingsRefreshGate,
 	onSettingsReadAgain,
+	settingsMoment,
 	tellSettingsReadAgain,
 	typingIn,
 } from './settings_refresh';
@@ -40,7 +41,7 @@ function page(editing: { now: boolean }) {
 test('a page with nothing unsaved takes the change at once, with the settings just read', async () => {
 	const { g, asked, put, answer } = page({ now: false });
 	const mi = bag('mi');
-	g.changed(mi);
+	g.changed(mi, settingsMoment());
 	assert.deepEqual(asked, [mi]);
 	await answer();
 	assert.deepEqual(put, [mi]);
@@ -52,8 +53,8 @@ test('a page with nothing unsaved takes the change at once, with the settings ju
 test('a page being edited keeps its controls, and reads again once the edit ends', async () => {
 	const editing = { now: true };
 	const { g, asked, put, answer } = page(editing);
-	g.changed(bag('mi'));
-	g.changed(bag('km'));
+	g.changed(bag('mi'), settingsMoment());
+	g.changed(bag('km'), settingsMoment());
 	assert.deepEqual(asked, [], 'nothing is read while the person is editing');
 	assert.equal(g.owed, true);
 
@@ -72,10 +73,10 @@ test('a page being edited keeps its controls, and reads again once the edit ends
 test('a change taken at once clears what an earlier edit left owed', async () => {
 	const editing = { now: true };
 	const { g, asked, put, answer } = page(editing);
-	g.changed(bag('mi'));
+	g.changed(bag('mi'), settingsMoment());
 	editing.now = false;
 	const km = bag('km');
-	g.changed(km);
+	g.changed(km, settingsMoment());
 	assert.equal(g.owed, false);
 	await answer();
 	g.editEnded();
@@ -88,7 +89,7 @@ test('an edit that begins while the read is out keeps what was typed, and the re
 	const { g, asked, put, answer } = page(editing);
 	// What the Body page holds: a height field and whether the card is unsaved.
 	const form = { height: 170 as number | null, unsaved: false };
-	g.changed(bag('mi'));
+	g.changed(bag('mi'), settingsMoment());
 	form.height = 182;
 	form.unsaved = true;
 	editing.now = true;
@@ -111,7 +112,7 @@ test('an edit that begins while the read is out keeps what was typed, and the re
 test('a write that began and finished while the read was out is not overwritten by that read', async () => {
 	const editing = { now: false };
 	const { g, asked, put, answer } = page(editing);
-	g.changed(bag('mi'));
+	g.changed(bag('mi'), settingsMoment());
 	// A privacy switch written straight to its column: begun, then done.
 	editing.now = true;
 	g.editEnded();
@@ -124,10 +125,64 @@ test('a write that began and finished while the read was out is not overwritten 
 	assert.deepEqual(put, [null]);
 });
 
+test('settings read before this page saved and heard after it are dropped, and the page reads again', async () => {
+	const { g, asked, put, answer } = page({ now: false });
+	// Another tab's ping set this tab reading; the read is out.
+	const readStarted = settingsMoment();
+	const before = bag('km');
+	// This page saves meanwhile, and the save is answered.
+	g.editEnded();
+	// The read is back, holding the value from before the save.
+	g.changed(before, readStarted);
+	assert.deepEqual(asked, [null], 'what was heard is not used: a new read is sent');
+	await answer();
+	assert.deepEqual(put, [null]);
+	assert.equal(g.owed, false);
+});
+
+test('settings read after this page saved are taken at once', async () => {
+	const { g, asked, put, answer } = page({ now: false });
+	g.editEnded();
+	const after = bag('mi');
+	g.changed(after, settingsMoment());
+	assert.deepEqual(asked, [after]);
+	await answer();
+	assert.deepEqual(put, [after]);
+});
+
+test('settings read before a save and heard while the next edit is open wait for that edit', async () => {
+	const editing = { now: false };
+	const { g, asked, put, answer } = page(editing);
+	const readStarted = settingsMoment();
+	g.editEnded();
+	editing.now = true;
+	g.changed(bag('km'), readStarted);
+	assert.deepEqual(asked, []);
+	assert.equal(g.owed, true);
+	editing.now = false;
+	g.editEnded();
+	assert.deepEqual(asked, [null]);
+	await answer();
+	assert.deepEqual(put, [null]);
+});
+
+test('a save answered while the new read is out drops that read too', async () => {
+	const { g, asked, put, answer } = page({ now: false });
+	const readStarted = settingsMoment();
+	g.editEnded();
+	g.changed(bag('km'), readStarted);
+	g.editEnded();
+	await answer();
+	assert.deepEqual(put, [], 'sent before the second save was answered');
+	assert.deepEqual(asked, [null, null]);
+	await answer();
+	assert.deepEqual(put, [null]);
+});
+
 test('a privacy write still in flight when the read returns keeps its switch', async () => {
 	const editing = { now: false };
 	const { g, asked, put, answer } = page(editing);
-	g.changed(bag('mi'));
+	g.changed(bag('mi'), settingsMoment());
 	editing.now = true;
 	await answer();
 	assert.deepEqual(put, []);
@@ -141,8 +196,8 @@ test('a privacy write still in flight when the read returns keeps its switch', a
 test('of two reads out at once only the newer is put on the page, and a failed read changes nothing', async () => {
 	const { g, put, answer } = page({ now: false });
 	const km = bag('km');
-	g.changed(bag('mi'));
-	g.changed(km);
+	g.changed(bag('mi'), settingsMoment());
+	g.changed(km, settingsMoment());
 	await answer();
 	assert.deepEqual(put, []);
 	await answer();
@@ -152,11 +207,11 @@ test('of two reads out at once only the newer is put on the page, and a failed r
 	console.warn = () => {};
 	try {
 		const failing = new SettingsRefreshGate({ editing: () => false, read: () => Promise.reject(new Error('offline')) });
-		failing.changed(km);
+		failing.changed(km, settingsMoment());
 		await settled();
 		assert.equal(failing.owed, false);
 		const left = new SettingsRefreshGate({ editing: () => false, read: () => Promise.resolve(null) });
-		left.changed(km);
+		left.changed(km, settingsMoment());
 		await settled();
 	} finally {
 		console.warn = warn;
@@ -198,9 +253,9 @@ test('every open page is told, a page that throws does not stop the rest, and a 
 	const warn = console.warn;
 	console.warn = () => {};
 	try {
-		tellSettingsReadAgain(bag('mi'));
+		tellSettingsReadAgain(bag('mi'), settingsMoment());
 		stopA();
-		tellSettingsReadAgain(bag('km'));
+		tellSettingsReadAgain(bag('km'), settingsMoment());
 	} finally {
 		console.warn = warn;
 		stopB();
@@ -245,8 +300,10 @@ test('the read the settings ping causes is the one handed to the open page: no s
 	const start = api.indexOf('export async function showChangedSettings(');
 	const body = api.slice(start);
 	const shell = body.indexOf('applyShellSettings(settings, auth.user?.preferred_unit);');
-	const told = body.indexOf('tellSettingsReadAgain(settings);');
+	const told = body.indexOf('tellSettingsReadAgain(settings, readStarted);');
 	assert.ok(shell !== -1 && told > shell, 'the page is told after the app-wide signals are written');
+	const moment = body.indexOf('const readStarted = settingsMoment();');
+	assert.ok(moment !== -1 && moment < body.indexOf('loadSettings(uid)'), 'the moment is taken before the read is sent');
 	for (const file of ['src/lib/settings/prefs_page.svelte.ts', 'src/lib/settings/settings_refresh.ts']) {
 		assert.doesNotMatch(read(file), /BroadcastChannel|settingsPing|addEventListener\('storage'/, file);
 	}
@@ -258,7 +315,7 @@ test('a settings page follows through the gate, counts a queued save and a typed
 		page,
 		/editing: \(\) =>\s*state\.status === 'saving' \|\|\s*queue\.unsaved \|\|\s*typingIn\(document\.activeElement\) \|\|\s*opts\.editing\?\.\(\) === true,/,
 	);
-	assert.match(page, /const stopFollowing = onSettingsReadAgain\(\(settings\) => \{\s*if \(state\.phase === 'ready'\) gate\.changed\(settings\);/);
+	assert.match(page, /const stopFollowing = onSettingsReadAgain\(\(settings, readStarted\) => \{\s*if \(state\.phase === 'ready'\) gate\.changed\(settings, readStarted\);/);
 	assert.match(page, /onDestroy\(\(\) => \{\s*stopFollowing\(\);/);
 	assert.doesNotMatch(
 		page.slice(page.indexOf('async function read(')),
@@ -285,5 +342,29 @@ test('every settings page reads first and assigns only in the function it return
 		assert.ok(put !== -1, `${name}: load returns the function that assigns`);
 		assert.doesNotMatch(load.slice(put), /\bawait\b/, `${name}: nothing is awaited once assigning has begun`);
 		assert.doesNotMatch(load.slice(0, put), /^\t\t[A-Za-z]\w* = /m, `${name}: no control is set while reads are still out`);
+		assert.doesNotMatch(
+			load.slice(0, put),
+			/\b(?:hydrate|set|apply|reset|note)[A-Z]\w*\(/,
+			`${name}: no store a control reads is written while reads are still out`,
+		);
+	}
+});
+
+test('the Gym and Nutrition switches are set with the other controls, from a read that wrote nothing', () => {
+	const display = read('src/routes/settings/display/+page.svelte');
+	assert.match(display, /const putModalities = await readModalityVisibility\(userId, settings\);\n\t\treturn \(\) => \{\n\t\t\tputModalities\(\);/);
+	assert.doesNotMatch(display, /hydrateModalityVisibility/);
+	const store = read('src/lib/stores/modality_visibility.svelte.ts');
+	const fn = (name: string) => {
+		const start = store.indexOf(`function ${name}(`);
+		assert.notEqual(start, -1, name);
+		return store.slice(start, store.indexOf('\n}\n', start));
+	};
+	for (const name of ['readModalityVisibility', 'readPresence']) {
+		const body = fn(name);
+		const put = body.indexOf('\n\treturn () => {');
+		assert.ok(put !== -1, `${name}: returns the function that writes`);
+		assert.doesNotMatch(body.slice(0, put), /state\b[^;\n]*[^=!<>]=[^=]|resetModalityVisibility\(|putExplicit\(/, `${name}: the store is not written while the read is out`);
+		assert.doesNotMatch(body.slice(put), /\bawait\b/, `${name}: nothing is awaited once writing has begun`);
 	}
 });
