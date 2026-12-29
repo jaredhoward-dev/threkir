@@ -25,7 +25,7 @@ import { PLAN_NOTE_MAX_CHARS, PLAN_TEXT_NOTICE } from './training.ts';
 const HERE = new URL('./', import.meta.url);
 const NOW = Date.parse('2026-12-18T12:00:00Z');
 const ID = '3f000000-0000-4000-8000-000000000101';
-const ALL_ON = Object.fromEntries(TOOL_FLAGS.map((f) => [f, true])) as ToolFlags;
+const allOn = () => Object.fromEntries(TOOL_FLAGS.map((f) => [f, true])) as ToolFlags;
 
 type Plant = {
   tool: string;
@@ -319,7 +319,7 @@ function jwt(payload: Record<string, unknown>): string {
 
 // deno-lint-ignore no-explicit-any
 async function rpc(over: Partial<McpDeps>, method: string, params?: unknown): Promise<Record<string, any>> {
-  const handler = makeMcpHandler(testDeps({ ...over, readToolFlags: () => Promise.resolve(ALL_ON), now: () => NOW }));
+  const handler = makeMcpHandler(testDeps({ ...over, readToolFlags: () => Promise.resolve(allOn()), now: () => NOW }));
   const token = jwt({ sub: 'user-a', client_id: 'client-a', exp: 4_000_000_000, role: 'mcp_connector' });
   const res = await handler(
     new Request(TEST_RESOURCE, {
