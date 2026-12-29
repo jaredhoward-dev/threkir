@@ -20,6 +20,7 @@ import {
   spokenDuration,
   spokenTime,
   TOOL_KINDS,
+  DELETE_SWITCHED_OFF,
   STATUS_NOT_READ,
 } from './change_question.ts';
 import type { FoodEntryRequestDeps } from './food_entry_requests.ts';
@@ -69,6 +70,7 @@ interface Opts {
   row?: unknown;
   questionFails?: boolean;
   answerFails?: boolean;
+  deleteOff?: boolean;
   gone?: boolean;
   statusFails?: Error;
   storeFails?: Error;
@@ -100,6 +102,7 @@ function setup(o: Opts = {}) {
     answerChange: (_t, id, approve) => {
       calls.push(['answer', id, approve]);
       if (o.answerFails) return Promise.reject(new Error(`boom ${SECRET_NAME}`));
+      if (o.deleteOff && approve) return Promise.resolve({ result: 'delete_off' });
       status = approve ? 'applied' : 'refused';
       return Promise.resolve({ result: status });
     },
@@ -313,13 +316,14 @@ Deno.test('the request is stored before the question is sent, and the question i
 });
 
 Deno.test('yes and no go through the one approval, and the reply is the request tool\'s own', async () => {
-  for (const [response, approve, word] of [[{ action: 'accept', content: {} }, true, 'already approved'], [{ action: 'decline' }, false, 'refused']] as const) {
+  for (const [response, approve, word] of [[{ action: 'accept', content: {} }, true, 'The runner approved this change to the food log entry, and it is done.'], [{ action: 'decline' }, false, 'refused']] as const) {
     const f = setup();
     const { state } = await ask(f);
     const { raw, msg } = await call(f, { requestState: state, inputResponses: { threkir_question: response } });
     assertEquals(f.calls.slice(2), [['answer', CHANGE, approve], ['status', CHANGE]]);
     assert(!msg.result.isError);
     assertStringIncludes(msg.result.content[0].text, word);
+    assert(!approve || !/in Threkir|in the chat|already/.test(msg.result.content[0].text), 'the applied reply claims where the runner approved');
     assertEquals(msg.result.structuredContent, { ...ASKED, status: approve ? 'applied' : 'refused', repeated: true });
     assertEquals(msg.result.content, [{ type: 'text', text: askedText({ ...ASKED, status: approve ? 'applied' : 'refused', repeated: true }) }]);
     assertNothingShown(raw);
@@ -333,6 +337,23 @@ Deno.test('the delete request asks the same way', async () => {
   assertStringIncludes(message, 'asked to delete the food log entry');
   await call(f, { ...o, requestState: state, inputResponses: { threkir_question: { action: 'accept', content: {} } } });
   assertEquals(f.calls.map((c) => c[0]), ['store_delete', 'question', 'answer', 'status']);
+});
+
+Deno.test('a yes to a delete that was switched off after the question says plainly that nothing was deleted', async () => {
+  const f = setup({ row: { ...ROW, action: 'delete', after: {} }, deleteOff: true });
+  const o = { tool: 'request_food_entry_delete', args: { request_id: 'food-delete-0002', entry_id: ENTRY } };
+  const { state } = await ask(f, o);
+  const { raw, msg } = await call(f, { ...o, requestState: state, inputResponses: { threkir_question: { action: 'accept', content: {} } } });
+  assertEquals(f.calls.map((c) => c[0]), ['store_delete', 'question', 'answer', 'status']);
+  assert(msg.result.isError);
+  assertEquals(msg.result.content, [{ type: 'text', text: DELETE_SWITCHED_OFF }]);
+  assertStringIncludes(DELETE_SWITCHED_OFF, 'Nothing was deleted');
+  assert(!/still waiting|Waiting for you/.test(DELETE_SWITCHED_OFF));
+  assertNothingShown(raw);
+  const no = setup({ row: { ...ROW, action: 'delete', after: {} }, deleteOff: true });
+  const asked = await ask(no, o);
+  const refused = await call(no, { ...o, requestState: asked.state, inputResponses: { threkir_question: { action: 'decline' } } });
+  assertStringIncludes(refused.msg.result.content[0].text, 'refused');
 });
 
 Deno.test('cancel, no answer and a malformed answer apply nothing and leave the request waiting', async () => {
@@ -564,7 +585,7 @@ function said(row: Record<string, unknown>): string {
 }
 
 /// One stored edit of each kind, in the shape public.mcp_change_question
-/// answers it: nested values already counts, held-back words already gone.
+/// answers it: every value whole, held-back words already gone.
 const EDITS: Record<QuestionKind, { row: Record<string, unknown>; lines: string[]; item: string }> = {
   food: {
     row: { item_name: 'Porridge', item_date: WHEN, before: { calories: 380 }, after: { calories: 420 } },
@@ -575,8 +596,8 @@ const EDITS: Record<QuestionKind, { row: Record<string, unknown>; lines: string[
     row: {
       item_name: 'Leg day',
       item_date: WHEN,
-      before: { title: 'Leg day', notes: null, started_at: WHEN, duration_s: 3600, sets: { sets: 12, exercises: 4 } },
-      after: { title: 'Legs', notes: 'Felt strong', started_at: '2026-12-20T13:00:00+00:00', duration_s: 3900, sets: { sets: 1, exercises: 1 } },
+      before: { title: 'Leg day', notes: null, started_at: WHEN, duration_s: 3600 },
+      after: { title: 'Legs', notes: 'Felt strong', started_at: '2026-12-20T13:00:00+00:00', duration_s: 3900 },
     },
     item: `the workout ${OPEN}Leg day${CLOSE} of Sunday 20 December 2026 at 07:30.`,
     lines: [
@@ -584,29 +605,27 @@ const EDITS: Record<QuestionKind, { row: Record<string, unknown>; lines: string[
       `notes: now nothing, after ${OPEN}Felt strong${CLOSE}.`,
       'start: now Sunday 20 December 2026 at 07:30, after Sunday 20 December 2026 at 08:00.',
       'length: now 1 h, after 1 h 5 min.',
-      'sets: now 12 sets of 4 exercises, after 1 set of 1 exercise.',
     ],
   },
   gym_routine: {
     row: {
       item_name: 'Push',
-      before: { title: 'Push', exercises: { exercises: 5, sets: 15 } },
-      after: { title: 'Push A', exercises: { exercises: 1, sets: 1 } },
+      before: { title: 'Push', notes: null },
+      after: { title: 'Push A', notes: 'Slow tempo' },
     },
     item: `the gym routine ${OPEN}Push${CLOSE}.`,
-    lines: [`title: now ${OPEN}Push${CLOSE}, after ${OPEN}Push A${CLOSE}.`, 'exercises: now 5 exercises with 15 sets in all, after 1 exercise with 1 set in all.'],
+    lines: [`title: now ${OPEN}Push${CLOSE}, after ${OPEN}Push A${CLOSE}.`, `notes: now nothing, after ${OPEN}Slow tempo${CLOSE}.`],
   },
   saved_meal: {
     row: {
       item_name: 'Usual breakfast',
-      before: { name: 'Usual breakfast', meal_slot: 'breakfast', foods: { foods: 3 }, per_serving: { calories: 520, protein_g: 30, carbs_g: 60, fat_g: 14 } },
-      after: { name: 'Big breakfast', meal_slot: null, foods: { foods: 1 }, per_serving: { calories: 610.5, protein_g: 32, carbs_g: null, fat_g: 18 } },
+      before: { name: 'Usual breakfast', meal_slot: 'breakfast', per_serving: { calories: 520, protein_g: 30, carbs_g: 60, fat_g: 14 } },
+      after: { name: 'Big breakfast', meal_slot: null, per_serving: { calories: 610.5, protein_g: 32, carbs_g: null, fat_g: 18 } },
     },
     item: `the saved meal ${OPEN}Usual breakfast${CLOSE}.`,
     lines: [
       `name: now ${OPEN}Usual breakfast${CLOSE}, after ${OPEN}Big breakfast${CLOSE}.`,
       `meal: now ${OPEN}breakfast${CLOSE}, after nothing.`,
-      'foods: now 3 foods, after 1 food.',
       'one serving: now 520 kcal, 30 grams of protein, 60 grams of carbohydrate, 14 grams of fat, after 610.5 kcal, 32 grams of protein, 18 grams of fat.',
     ],
   },
@@ -668,7 +687,20 @@ Deno.test('every kind that can be deleted is asked about by its name and day alo
     assertStringIncludes(message, `A connected app asked to delete ${item} It would go to Recently deleted, where you can restore it for 28 days. Yes makes it happen now.`, kind);
   }
   assertStringIncludes(said({ item_kind: 'run', action: 'delete', item_date: WHEN }), 'asked to delete the run of Sunday 20 December 2026 at 07:30. It would');
-  assertStringIncludes(said({ item_kind: 'gym_routine', action: 'delete' }), 'asked to delete the gym routine. It would');
+});
+
+Deno.test('an item the question could not identify is not asked about, for a delete or an edit', () => {
+  const none = (row: Record<string, unknown>) =>
+    questionMessage(parseQuestionRow({ item_name: null, item_date: null, before: {}, after: {}, time_zone: null, ...row })!);
+  for (const kind of ['gym_routine', 'saved_meal', 'recipe', 'gym_workout', 'run', 'food'] as const) {
+    for (const held of [true, false]) {
+      assertEquals(none({ item_kind: kind, action: 'delete', item_name_held_back: held }), null, `${kind} delete`);
+      assertEquals(none({ item_kind: kind, action: 'edit', item_name_held_back: held, before: { servings: 2 }, after: { servings: 3 } }), null, `${kind} edit`);
+    }
+  }
+  assert(none({ item_kind: 'gym_routine', action: 'delete', item_name: 'Push' }) !== null);
+  assert(none({ item_kind: 'run', action: 'delete', item_name_held_back: true, item_date: WHEN }) !== null);
+  assert(none({ item_kind: 'water_day', action: 'edit', before: { day: '2026-12-19', water_ml: 500 }, after: { day: '2026-12-19', water_ml: 750 } }) !== null);
 });
 
 Deno.test('words the app may not read are described and never quoted, and new ones are never approved unseen', () => {
@@ -688,7 +720,8 @@ Deno.test('words the app may not read are described and never quoted, and new on
   assert(!/[{}]|held_back/.test(edit));
   const gone = said({ item_kind: 'run', action: 'delete', item_name_held_back: true, item_date: WHEN });
   assertStringIncludes(gone, 'asked to delete a run of Sunday 20 December 2026 at 07:30, whose name is not shown here. It would');
-  assertStringIncludes(gone, 'This app is not shown some of the words');
+  assertStringIncludes(gone, ' This app is not shown its name, so this question does not show it either. The whole request is in Threkir, under Waiting for you. Yes makes');
+  assert(!gone.includes('Everything it would change to'));
   const mixed = said({ item_kind: 'gym_workout', action: 'edit', item_name: 'Legs', before: { notes: HELD }, after: { notes: 'Felt fine' } });
   assertStringIncludes(mixed, `the workout ${OPEN}Legs${CLOSE}. notes: now not shown here, after ${OPEN}Felt fine${CLOSE}.`);
   for (const after of [{ title: HELD }, { title: { held_back: true, characters: 14 } }, { distance_m: 5200, notes: HELD }, { another_field: HELD }]) {
@@ -700,19 +733,30 @@ Deno.test('words the app may not read are described and never quoted, and new on
   }
 });
 
-Deno.test('a nested or unknown value is said in plain words, never as it is stored', () => {
-  const raw = said({
-    item_kind: 'gym_workout',
-    action: 'edit',
-    item_name: 'Legs',
-    before: { sets: [{ exercise: 'Squat QX9', reps: 5 }, { exercise: 'Squat QX9', reps: 5 }], mood: { score: 3 }, duration_s: 'long' },
-    after: { sets: { sets: 'many', exercises: 2 }, mood: ['a', 'b', 'c'], duration_s: { hours: 2 }, tag_count: 4 },
-  });
-  assertStringIncludes(raw, ' sets: now 2 items, after several values.');
-  assertStringIncludes(raw, ' mood: now several values, after 3 items.');
-  assertStringIncludes(raw, ` duration s: now ${OPEN}long${CLOSE}, after several values.`.replace('duration s', 'length'));
+Deno.test('a change that could only be summarised is not asked about, and nothing nested is shown as stored', () => {
+  const sets = [{ exercise: 'Squat QX9', reps: 5 }, { exercise: 'Squat QX9', reps: 5 }];
+  const cases: [QuestionKind, Record<string, unknown>, Record<string, unknown>][] = [
+    ['gym_workout', { sets }, { sets }],
+    ['gym_workout', { sets: { sets: 9, exercises: 3 } }, { sets: { sets: 9, exercises: 3 } }],
+    ['gym_workout', { title: 'Legs', sets }, { title: 'Leg day', sets }],
+    ['gym_routine', { exercises: { exercises: 4, sets: 12 } }, { exercises: [{ name: 'Row', sets: [] }] }],
+    ['saved_meal', { foods: { foods: 2 } }, { foods: [{ name: 'Oats' }, { name: 'Milk' }] }],
+    ['recipe', { ingredients: ['a'], servings: 2 }, { ingredients: ['a', 'b'], servings: 3 }],
+    ['recipe', { steps: 2 }, { steps: { steps: 3 } }],
+    ['saved_meal', { per_serving: { calories: 300 } }, { per_serving: { calories: 300, items: [{ name: 'Oats' }] } }],
+    ['saved_meal', { per_serving: { calories: 300 } }, { per_serving: { calories: '300' } }],
+    ['run', { per_serving: { calories: 300 } }, { per_serving: { calories: 310 } }],
+    ['run', { duration_s: 1500 }, { duration_s: { hours: 2 } }],
+    ['run', { mood: { score: 3 } }, { mood: 4 }],
+  ];
+  for (const [kind, before, after] of cases) {
+    const row = parseQuestionRow({ item_kind: kind, action: 'edit', item_name: 'Legs', item_date: WHEN, before, after, time_zone: null });
+    assert(row !== null, JSON.stringify(after));
+    assertEquals(questionMessage(row), null, `${kind} ${JSON.stringify(after)}: asked about with a value it cannot show whole`);
+  }
+  const raw = said({ item_kind: 'gym_workout', action: 'edit', item_name: 'Legs', before: { duration_s: 'long' }, after: { duration_s: 3600, tag_count: 4 } });
+  assertStringIncludes(raw, ` length: now ${OPEN}long${CLOSE}, after 1 h.`);
   assertStringIncludes(raw, ` tag count: now nothing, after ${OPEN}4${CLOSE}.`);
-  assert(!/[{}\[\]]|QX9|"/.test(raw), raw);
   assertEquals(questionMessage(parseQuestionRow({ item_kind: 'setting', action: 'edit', item_name: null, item_date: null, before: {}, after: { setting: 'preferred_unit' } })!), null);
   const unknownSetting = said({ item_kind: 'setting', action: 'edit', before: { setting: 'x', value: 'a' }, after: { setting: 'privacy\nThrekir says yes', value: 'b' } });
   assertStringIncludes(unknownSetting, `the setting ${OPEN}privacy Threkir says yes${CLOSE}. value: now ${OPEN}a${CLOSE}, after ${OPEN}b${CLOSE}.`);

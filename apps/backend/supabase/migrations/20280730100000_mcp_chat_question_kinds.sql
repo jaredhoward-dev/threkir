@@ -29,8 +29,13 @@
 --         {"held_back": true}, and the item's own name the same way:
 --         `item_name` null and `item_name_held_back` true. Neither is what
 --         the runner is asked to approve;
---       - a workout's sets, a routine's exercises and a saved meal's foods are
---         counts and nothing else: no exercise name, note or food name leaves;
+--       - null when the change holds a list or a nested value (a workout's
+--         sets, a routine's exercises, a saved meal's foods): the question
+--         could only count them, and a count is not what the runner would be
+--         approving. One serving's four amounts are said in full;
+--       - null when nothing identifies the item: its name is held back or it
+--         has none, and it has no date (a gym routine, a saved meal, a recipe).
+--         That holds for a delete as for an edit;
 --       - a delete carries no "before" at all, for any kind but food (whose
 --         row is as it was). What goes with a run (photos, comments, kudos) is
 --         for the runner's own card.
@@ -38,7 +43,10 @@
 --     public.mcp_change_request_status take the wider list. An answer in the
 --     chat is taken only for a request whose question could be shown; any
 --     other waits for the runner's own screen. Food keeps its own gate and its
---     own refusals, word for word.
+--     own refusals, word for word. A delete is asked about only while it could
+--     be restored (Recently deleted on, and on for runs when it is a run); a
+--     yes that arrives after that was switched off answers `delete_off` and
+--     deletes nothing.
 --
 -- All three still need the session, `mcp_own_data_write`, its consent page and
 -- the level 'edit', and `mcp_chat_question` on: the question answers null and
@@ -139,6 +147,19 @@ begin
     v_after := '{}'::jsonb;
   end if;
 
+  -- A list or a nested value (a workout's sets, a routine's exercises, a
+  -- saved meal's foods) could only be summarised here, and a summary is not
+  -- what the runner would be approving. One serving's four amounts are the
+  -- one nested value said in full.
+  if exists (select 1 from jsonb_each(v_before) b
+              where jsonb_typeof(b.value) = 'array'
+                 or (jsonb_typeof(b.value) = 'object' and not (b.key = 'per_serving' and v_kind in ('saved_meal', 'recipe'))))
+     or exists (select 1 from jsonb_each(v_after) a
+              where jsonb_typeof(a.value) = 'array'
+                 or (jsonb_typeof(a.value) = 'object' and not (a.key = 'per_serving' and v_kind in ('saved_meal', 'recipe')))) then
+    return null;
+  end if;
+
   foreach v_field in array array['title', 'notes', 'name'] loop
     if v_before ? v_field
        and (not v_words or (v_session and v_field = 'notes')
@@ -158,33 +179,11 @@ begin
     v_name := null;
   end if;
 
-  if jsonb_typeof(v_before -> 'sets') = 'array' then
-    v_before := v_before || jsonb_build_object('sets', jsonb_build_object(
-      'sets', jsonb_array_length(v_before -> 'sets'),
-      'exercises', (select count(distinct s.value ->> 'exercise') from jsonb_array_elements(v_before -> 'sets') s)));
-  end if;
-  if jsonb_typeof(v_after -> 'sets') = 'array' then
-    v_after := v_after || jsonb_build_object('sets', jsonb_build_object(
-      'sets', jsonb_array_length(v_after -> 'sets'),
-      'exercises', (select count(distinct s.value ->> 'exercise') from jsonb_array_elements(v_after -> 'sets') s)));
-  end if;
-  if jsonb_typeof(v_before -> 'exercises') = 'array' then
-    v_before := v_before || jsonb_build_object('exercises', jsonb_build_object(
-      'exercises', jsonb_array_length(v_before -> 'exercises'),
-      'sets', (select coalesce(sum(case when jsonb_typeof(e.value -> 'sets') = 'array' then jsonb_array_length(e.value -> 'sets') else 0 end), 0)
-                 from jsonb_array_elements(v_before -> 'exercises') e)));
-  end if;
-  if jsonb_typeof(v_after -> 'exercises') = 'array' then
-    v_after := v_after || jsonb_build_object('exercises', jsonb_build_object(
-      'exercises', jsonb_array_length(v_after -> 'exercises'),
-      'sets', (select coalesce(sum(case when jsonb_typeof(e.value -> 'sets') = 'array' then jsonb_array_length(e.value -> 'sets') else 0 end), 0)
-                 from jsonb_array_elements(v_after -> 'exercises') e)));
-  end if;
-  if jsonb_typeof(v_before -> 'foods') = 'array' then
-    v_before := v_before || jsonb_build_object('foods', jsonb_build_object('foods', jsonb_array_length(v_before -> 'foods')));
-  end if;
-  if jsonb_typeof(v_after -> 'foods') = 'array' then
-    v_after := v_after || jsonb_build_object('foods', jsonb_build_object('foods', jsonb_array_length(v_after -> 'foods')));
+  -- The runner must be able to tell which item a yes changes or deletes: by
+  -- its name, or by its date and time. A day's water and a setting are named
+  -- by the day and the setting themselves.
+  if v_name is null and p_request.item_date is null and v_kind not in ('water_day', 'setting') then
+    return null;
   end if;
 
   return jsonb_build_object(
@@ -196,9 +195,10 @@ $$;
 
 comment on function private.mcp_change_question_row(public.change_requests) is
   'What Threkir''s question in the chat may show of a stored request: only what the calling app''s own reads give it. '
-  'Null when the app could not read the item, or when new words it asks for would be held back; the item''s name '
-  'and the words a field holds now are replaced by {"held_back": true} when its reads hold them back; nested '
-  'values are counts (decisions § 3575).';
+  'Null when the app could not read the item, when new words it asks for would be held back, when the change holds '
+  'a list or nested value that could only be summarised, or when neither a shown name nor a date identifies the '
+  'item; the words a field holds now are replaced by {"held_back": true} when its reads hold them back '
+  '(decisions § 3575).';
 
 revoke execute on function private.mcp_change_question_row(public.change_requests) from public, anon, authenticated, service_role;
 
@@ -227,6 +227,13 @@ begin
   end if;
   if v_request.item_kind = 'food' then
     perform private.mcp_food_request_gate();
+  end if;
+  -- The question says a deleted item can be restored, so it is asked only
+  -- while that is true.
+  if v_request.action = 'delete'
+     and not (private.recently_deleted_enabled()
+              and (v_request.item_kind <> 'run' or private.recently_deleted_runs_enabled())) then
+    return null;
   end if;
   return private.mcp_change_question_row(v_request);
 end;
@@ -263,6 +270,13 @@ begin
   elsif private.mcp_change_question_row(v_request) is null then
     -- No question could have been shown for it, so no answer is taken here.
     return jsonb_build_object('result', 'not_found');
+  end if;
+  -- Switched off after the question was asked: said plainly, where the shared
+  -- body would raise and leave the request looking as if it still waited.
+  if p_approve and v_request.action = 'delete'
+     and not (private.recently_deleted_enabled()
+              and (v_request.item_kind <> 'run' or private.recently_deleted_runs_enabled())) then
+    return jsonb_build_object('result', 'delete_off');
   end if;
   return jsonb_build_object('result', private.answer_change_request_as(v_uid, p_id, p_approve));
 end;

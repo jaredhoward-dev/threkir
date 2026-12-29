@@ -119,7 +119,7 @@ export function askedText(r: AskedChange): string {
     case 'waiting':
       return `Nothing has changed yet. Threkir is asking the runner about ${what}: they approve or refuse it ${WHERE_TO_ANSWER}, until ${r.expires_at}. A yes in this chat does not do it. Tell them that.`;
     case 'applied':
-      return `The runner already approved ${what} in Threkir, and it is done.`;
+      return `The runner approved ${what}, and it is done.`;
     case 'expired':
       return `Nothing was changed: the runner did not answer ${what} in time. Ask again with a new request_id only if they still want it.`;
     case 'refused':
