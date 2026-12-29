@@ -229,6 +229,78 @@ void main() {
     expect(told, 2);
   });
 
+  group('whether a named read was answered', () {
+    test('one whole refresh, and its answer for that read', () async {
+      final refresh = make();
+      expect(await refresh.refreshAnswering('settings'), isTrue);
+      await refresh.refresh();
+      expect(reads, {'settings': 1, 'runs': 1});
+      expect(told, 1);
+      expect(forcedTells, [true]);
+    });
+
+    test('unanswered is false, whatever the other reads did', () async {
+      answers['settings'] = () async => false;
+      final refresh = make();
+      expect(await refresh.refreshAnswering('settings'), isFalse);
+      answers['settings'] = () => throw StateError('offline');
+      expect(await refresh.refreshAnswering('settings'), isFalse);
+      expect(reads, {'settings': 2, 'runs': 2});
+      expect(told, 2, reason: 'the runs were answered');
+    });
+
+    test('it does not wait for the other reads', () async {
+      final runs = Completer<bool>();
+      answers['runs'] = () => runs.future;
+      final refresh = make();
+      expect(await refresh.refreshAnswering('settings'), isTrue);
+      runs.complete(true);
+      await refresh.refresh();
+      expect(reads, {'settings': 1, 'runs': 1});
+    });
+
+    test('asked while another is out, it is the read made after that one',
+        () async {
+      final first = Completer<bool>();
+      answers['settings'] = () => first.future;
+      final refresh = make();
+      final resume = refresh.refresh();
+      final asked = refresh.refreshAnswering('settings');
+      answers['settings'] = () async => false;
+      first.complete(true);
+      await resume;
+      expect(await asked, isFalse);
+      expect(reads['settings'], 2);
+    });
+
+    test('nothing is read signed out or during a run, and that is false',
+        () async {
+      final refresh = make()..start();
+      addTearDown(refresh.dispose);
+      signedIn = false;
+      expect(await refresh.refreshAnswering('settings'), isFalse);
+      signedIn = true;
+      busy.value = true;
+      expect(await refresh.refreshAnswering('settings'), isFalse);
+      expect(reads, isEmpty);
+      busy.value = false;
+      await Future<void>.delayed(Duration.zero);
+      expect(reads['settings'], 1, reason: 'owed once the run ends');
+    });
+
+    test('a name nothing reads by is null, and reads nothing', () async {
+      final refresh = make();
+      expect(await refresh.refreshAnswering('plans'), isNull);
+      expect(reads, isEmpty);
+      registerActiveServerRefresh(refresh);
+      addTearDown(() => registerActiveServerRefresh(null));
+      expect(await refreshAnsweringAfterServerChange('plans'), isNull);
+      expect(await refreshAnsweringAfterServerChange('settings'), isTrue);
+      registerActiveServerRefresh(null);
+      expect(await refreshAnsweringAfterServerChange('settings'), isNull);
+    });
+  });
+
   test('with no refresh registered it does nothing', () async {
     registerActiveServerRefresh(null);
     await refreshAfterServerChange();

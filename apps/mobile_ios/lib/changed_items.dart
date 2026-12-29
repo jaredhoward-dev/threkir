@@ -250,7 +250,8 @@ class ChangedItems {
   /// them, a paired Apple Watch included. Not applied while a run is recording,
   /// which keeps the units it started with: the refresh made when the run ends
   /// applies it. Without a settings sync there is no copy here to bring up to
-  /// date.
+  /// date. Waiting for you asks the app's server refresh for this read first,
+  /// so this one is made only where no refresh reads the settings.
   Future<bool> _showSetting(
       ApiClient _, ChangeRequest _, bool Function() sameReader) async {
     final sync = _settings ?? activeSettingsSync();
