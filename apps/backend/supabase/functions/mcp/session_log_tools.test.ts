@@ -181,7 +181,7 @@ Deno.test('the function clamps rounds and repeats where expandSessionSteps does,
   assertEquals(SESSION_LOG_MAX_ITEM_STEPS, MAX_SESSION_ROUNDS * MAX_SESSION_REPEATS * 2);
 });
 
-function asking() {
+function asking(status: AskedChange['status'] = 'waiting') {
   const calls: unknown[] = [];
   const asked = (action: 'edit' | 'delete', fields: string[] | null): AskedChange => ({
     change_id: '3d400000-0000-4000-8000-0000000000c1',
@@ -190,9 +190,9 @@ function asking() {
     started_at: '2026-12-18T12:30:00+00:00',
     action,
     fields,
-    status: 'waiting',
+    status,
     expires_at: '2026-12-19T12:30:00+00:00',
-    repeated: false,
+    repeated: status !== 'waiting',
   });
   const ownData = {
     requestWorkoutEdit: (token: string, payload: Record<string, unknown>) => {
@@ -247,4 +247,22 @@ Deno.test('a session may be asked about and its sets may not: the database agree
   const sql = await Deno.readTextFile(new URL('../../migrations/20280604100100_change_requests_session_workouts.sql', import.meta.url));
   assert(!/not \(g\.metadata \? 'session_plan_id'\)/.test(sql), 'gym_workout_to_change no longer leaves sessions out');
   assertStringIncludes(sql, "if v_workout.metadata ? 'session_plan_id' and payload ?| array['exercises', 'unit'] then");
+});
+
+Deno.test('a request the runner refused, left unanswered or changed under comes back as nothing changed, never as waiting or done', async () => {
+  for (const status of ['expired', 'refused', 'stale'] as const) {
+    const h = asking(status).handler({ own_data_write: true });
+    for (const [name, args] of [
+      ['request_session_edit', { request_id: 'req-sedit-0002', workout_id: WORKOUT_ID, title: 'Morning pilates' }],
+      ['request_session_delete', { request_id: 'req-sdel-0002', workout_id: WORKOUT_ID }],
+    ] as const) {
+      const res = (await callTool(h, name, args)).result;
+      const label = `${name} ${status}`;
+      const text = res.content[0].text;
+      assert(!res.isError, label);
+      assert(text.startsWith('Nothing was changed: '), `${label}: ${text}`);
+      assert(!text.includes('is done') && !text.includes('Nothing has changed yet'), `${label}: ${text}`);
+      assertEquals([res.structuredContent.status, res.structuredContent.repeated], [status, true], label);
+    }
+  }
 });

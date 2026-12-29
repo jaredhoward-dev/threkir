@@ -38,17 +38,18 @@ const ASKED: AskedChange = {
   repeated: false,
 };
 
-function setup(o: { flags?: Partial<ToolFlags>; fail?: Error; page?: number } = {}) {
+function setup(o: { flags?: Partial<ToolFlags>; fail?: Error; page?: number; status?: AskedChange['status'] } = {}) {
+  const asked: AskedChange = o.status ? { ...ASKED, status: o.status, repeated: true } : ASKED;
   const calls: unknown[][] = [];
   const dep = <R>(name: string, reply: R) => (_token: string, ...args: unknown[]) => {
     calls.push([name, ...args]);
     return o.fail ? Promise.reject(o.fail) : Promise.resolve(reply);
   };
-  const { repeated: _, ...waiting } = ASKED;
-  const { workout_id: _w, started_at: _s, ...other } = ASKED;
+  const { repeated: _, ...waiting } = asked;
+  const { workout_id: _w, started_at: _s, ...other } = asked;
   const ownData: OwnDataDeps = {
-    requestWorkoutEdit: dep('edit', ASKED),
-    requestWorkoutDelete: dep('delete', { ...ASKED, action: 'delete' as const, fields: null }),
+    requestWorkoutEdit: dep('edit', asked),
+    requestWorkoutDelete: dep('delete', { ...asked, action: 'delete' as const, fields: null }),
     requestWaterTotal: dep('water', { ...other, kind: 'water_day' as const, date: '2026-12-22', fields: ['water_ml'] }),
     requestSavedMealEdit: dep('meal', { ...other, kind: 'saved_meal' as const, saved_meal_id: MEAL_ID, fields: ['foods', 'meal_slot'] }),
     waitingChanges: dep('list', [waiting]),
@@ -152,6 +153,21 @@ Deno.test('a repeat says how the first request ended, and only an approved one a
   assertStringIncludes(askedText({ ...ASKED, status: 'stale' }), 'or another one at that time, had changed');
   assertStringIncludes(askedText({ ...ASKED, kind: 'recipe', status: 'stale' }), 'the recipe had changed');
   assertStringIncludes(askedText({ ...ASKED, status: 'undone' }), 'undid it');
+});
+
+Deno.test('a request the runner refused, left unanswered or changed under comes back as nothing changed, never as waiting or done', async () => {
+  for (const status of ['expired', 'refused', 'stale'] as const) {
+    const { handler } = setup({ status });
+    for (const [name, args] of REQUESTS) {
+      const res = await call(handler, name, args);
+      const label = `${name} ${status}`;
+      const text = res.content[0].text;
+      assert(!res.isError, label);
+      assert(text.startsWith('Nothing was changed: '), `${label}: ${text}`);
+      assert(!text.includes('is done') && !text.includes('Nothing has changed yet'), `${label}: ${text}`);
+      assertEquals([res.structuredContent.status, res.structuredContent.repeated], [status, true], label);
+    }
+  }
 });
 
 Deno.test('the list shows what is waiting, and never says it was done', async () => {

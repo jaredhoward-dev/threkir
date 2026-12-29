@@ -15,8 +15,9 @@
 --      row, the record and the tick are back.
 --   6. A change on the phone meanwhile is refused and not overwritten, and so
 --      is a correction onto a run saved since the app asked.
+--   7. Refused, expired and sent again change nothing.
 begin;
-select plan(45);
+select plan(53);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 select ('7e000000-0000-4000-8000-0000000000' || k)::uuid, 'authenticated', 'authenticated', k || '@runfix.local', '', now(), now()
@@ -236,6 +237,23 @@ insert into t select 'run4', pg_temp.run('0402');
 select is(pg_temp.answer((select v from t where k = 'moved')), 'stale', 'a run saved at that time since then makes the request stale when the runner approves');
 select is(pg_temp.run('0402'), (select v from t where k = 'run4'), 'and the typed run stays where it was');
 select is(pg_temp.answer((select v from t where k = 'moved')), 'not_found', 'the request is closed');
+
+-- ── 7. Refused, expired, sent again ──
+insert into t select 'run5', pg_temp.run('0402');
+insert into t select 'no', pg_temp.app(pg_temp.edit('0402', '{"distance_m": 3100}', 'pgtap-fix-no'));
+select is(pg_temp.answer((select v from t where k = 'no'), false), 'refused', 'the runner refuses a correction');
+select is(pg_temp.answer((select v from t where k = 'no')), 'not_found', 'and a yes after the no finds nothing');
+select is((select row(r ->> 'change_id', r ->> 'status', r ->> 'repeated')::text from pg_temp.app(pg_temp.edit('0402', '{"distance_m": 3100}', 'pgtap-fix-no')) r),
+  (select row(v ->> 'change_id', 'refused', 'true')::text from t where k = 'no'), 'the app sending it again is told it was refused and asks nothing new');
+insert into t select 'old', pg_temp.app(pg_temp.edit('0402', '{"duration_s": 1300}', 'pgtap-fix-old'));
+update change_requests set created_at = now() - interval '24 hours' where id = (select (v ->> 'change_id')::uuid from t where k = 'old');
+select is(pg_temp.answer((select v from t where k = 'old')), 'expired', 'a correction unanswered for a day is not applied');
+select is(pg_temp.answer((select v from t where k = 'old'), false), 'expired', 'and a no comes too late as well');
+select is(pg_temp.app(pg_temp.edit('0402', '{"duration_s": 1300}', 'pgtap-fix-old')) ->> 'status', 'expired', 'the app is told it expired');
+select is(pg_temp.run('0402'), (select v from t where k = 'run5'), 'the run is exactly as it was');
+select is((select string_agg(c.status, ' ' order by t.k collate "C") from t join change_requests c on c.id = (t.v ->> 'change_id')::uuid
+            where t.k in ('no', 'old')),
+  'refused waiting', 'and neither is recorded as a change the app made');
 
 select * from finish();
 rollback;

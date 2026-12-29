@@ -188,6 +188,56 @@ test.describe('/settings/account/waiting — Waiting for you', () => {
 		});
 	}
 
+	for (const [answer, said] of [
+		['expired', 'The time to answer ran out'],
+		['not_found', 'This request is no longer waiting'],
+	]) {
+		test(`"${answer}" to a refusal says so, and only the other request is left to answer`, async ({ mockRoute }) => {
+			let rows: unknown[] = [edit(), removal()];
+			const sent: unknown[] = [];
+			await mockRoute(page, LIST, (route) => reply(route, rows));
+			await mockRoute(page, ANSWER, (route) => {
+				sent.push(route.request().postDataJSON());
+				rows = [removal()];
+				return reply(route, answer);
+			});
+			await page.goto('/settings/account/waiting');
+			const cards = page.getByTestId('waiting-request');
+			await expect(cards).toHaveCount(2);
+			await cards.filter({ hasText: 'E2E push day' }).getByTestId('waiting-refuse').click();
+			await expect(page.getByText(said).first()).toBeAttached();
+			await expect(cards).toHaveCount(1);
+			await expect(cards).toContainText('E2E leg day');
+			await expect(page.getByTestId('waiting-applied')).toHaveCount(0);
+			await expect(page.getByTestId('waiting-problem')).toHaveCount(0);
+			expect(sent).toEqual([{ p_id: edit().id, p_approve: false }]);
+		});
+	}
+
+	for (const [answer, said] of [
+		['expired', 'The time to undo this ran out'],
+		['not_found', 'This can no longer be undone'],
+	]) {
+		test(`"${answer}" to an undo says so, and the change is no longer offered`, async ({ mockRoute }) => {
+			let rows: unknown[] = [edit({ status: 'applied' })];
+			const sent: unknown[] = [];
+			await mockRoute(page, LIST, (route) => reply(route, rows));
+			await mockRoute(page, UNDO, (route) => {
+				sent.push(route.request().postDataJSON());
+				rows = [];
+				return reply(route, answer);
+			});
+			await page.goto('/settings/account/waiting');
+			await expect(page.getByTestId('waiting-applied')).toContainText('Changed by Claude');
+			await page.getByRole('button', { name: 'Undo E2E push day', exact: true }).click();
+			await expect(page.getByText(said).first()).toBeAttached();
+			await expect(page.getByTestId('waiting-applied')).toHaveCount(0);
+			await expect(page.getByTestId('waiting-empty')).toBeVisible();
+			await expect(page.getByTestId('waiting-problem')).toHaveCount(0);
+			expect(sent).toEqual([{ p_id: edit().id }]);
+		});
+	}
+
 	test('undo puts a change back, and one edited since says why it cannot', async ({ mockRoute }) => {
 		let rows: unknown[] = [edit({ status: 'applied' }), removal({ status: 'applied' })];
 		let answer = 'stale';

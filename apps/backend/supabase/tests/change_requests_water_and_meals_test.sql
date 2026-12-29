@@ -7,10 +7,11 @@
 --      undo is exact, and no reply holds an amount.
 --   2. A saved meal and a recipe: before and after with one serving worked out
 --      as the log works it out, a withheld name survives, the undo is exact.
---   3. What may be asked.
---   4. Switches, page, level, removal of the app, consent, the item deleted.
+--   3. Refused, expired, sent again and a stale recipe change nothing.
+--   4. What may be asked.
+--   5. Switches, page, level, removal of the app, consent, the item deleted.
 begin;
-select plan(72);
+select plan(85);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 select ('7c000000-0000-4000-8000-0000000000' || k)::uuid, 'authenticated', 'authenticated', k || '@asks.local', '', now(), now()
@@ -224,7 +225,42 @@ select is(pg_temp.answer((select v from t where k = 'stale')), 'stale', 'one cha
 update meal_template_items set calories = 303.5 where id = pg_temp.id('1101');
 select is(pg_temp.saved(), (select v from t where k = 'saved0'), 'and the meal keeps its name');
 
--- ── 3. What may be asked ──
+-- ── 3. Refused, expired, sent again ──
+create function pg_temp.expire(p_k text) returns void language sql as $$
+  update public.change_requests set created_at = now() - interval '24 hours' where id = (select (v ->> 'change_id')::uuid from t where k = p_k);
+$$;
+insert into t select 'old water sql', to_jsonb(pg_temp.water(1, 900));
+insert into t select 'old water', pg_temp.app((select v #>> '{}' from t where k = 'old water sql'));
+select pg_temp.expire('old water');
+select is(pg_temp.answer((select v from t where k = 'old water')), 'expired', 'a water total unanswered for a day is not applied');
+select is(pg_temp.answer((select v from t where k = 'old water'), false), 'expired', 'and a no comes too late as well');
+select is((select row(r ->> 'change_id', r ->> 'status', r ->> 'repeated')::text from pg_temp.app((select v #>> '{}' from t where k = 'old water sql')) r),
+  (select row(v ->> 'change_id', 'expired', 'true')::text from t where k = 'old water'), 'the app sending it again is told it expired and asks nothing new');
+select is(pg_temp.has(1), '1250/500', 'the day keeps its total and the apps'' part of it');
+insert into t select 'stale recipe', pg_temp.app(pg_temp.meal('0201', '{"servings": 3}'));
+update recipe_ingredients set calories = 1 where id = pg_temp.id('1201');
+select is(pg_temp.answer((select v from t where k = 'stale recipe')), 'stale', 'one changed ingredient is enough to refuse a recipe edit');
+update recipe_ingredients set calories = 42.8 where id = pg_temp.id('1201');
+insert into t select 'no sql', to_jsonb(pg_temp.meal('0101', '{"name": "Refused"}'));
+insert into t select 'no', pg_temp.app((select v #>> '{}' from t where k = 'no sql'));
+select is(pg_temp.answer((select v from t where k = 'no'), false), 'refused', 'the runner refuses a saved meal edit');
+select is(pg_temp.answer((select v from t where k = 'no')), 'not_found', 'and a yes after the no finds nothing');
+select is((select row(r ->> 'change_id', r ->> 'status', r ->> 'repeated')::text from pg_temp.app((select v #>> '{}' from t where k = 'no sql')) r),
+  (select row(v ->> 'change_id', 'refused', 'true')::text from t where k = 'no'), 'the app sending it again is told it was refused and asks nothing new');
+insert into t select 'old meal', pg_temp.app(pg_temp.meal('0101', '{"name": "Too late"}'));
+select pg_temp.expire('old meal');
+select is(pg_temp.answer((select v from t where k = 'old meal')), 'expired', 'a saved meal edit unanswered for a day is not applied');
+insert into t select 'no recipe', pg_temp.app(pg_temp.meal('0201', '{"servings": 3}'));
+select is(pg_temp.answer((select v from t where k = 'no recipe'), false), 'refused', 'the runner refuses a recipe edit');
+insert into t select 'old recipe', pg_temp.app(pg_temp.meal('0201', '{"servings": 5}'));
+select pg_temp.expire('old recipe');
+select is(pg_temp.answer((select v from t where k = 'old recipe')), 'expired', 'nor is a recipe edit a day old');
+select is(pg_temp.saved(), (select v from t where k = 'saved0'), 'the meal and the recipe are exactly as they were');
+select is((select string_agg(c.status, ' ' order by t.k collate "C") from t join change_requests c on c.id = (t.v ->> 'change_id')::uuid
+            where t.k in ('no', 'no recipe', 'old meal', 'old recipe', 'old water')),
+  'refused refused waiting waiting waiting', 'none of the five is recorded as a change the app made');
+
+-- ── 4. What may be asked ──
 create function pg_temp.meal_error(p_change jsonb, p_id text default '0101') returns text language sql as $$
   select pg_temp.app_error(pg_temp.meal(p_id, p_change));
 $$;
@@ -249,7 +285,7 @@ select alike(pg_temp.meal_error(c), 'MCPV1 ' || e, e) from (values
 select alike(pg_temp.meal_error('{"servings": 0}', '0201'), 'MCPV1 change: servings must be a number from 1 to 99%', 'a recipe makes at least one serving');
 select alike(pg_temp.meal_error('{"name": "x"}', '0102'), 'MCPN1 The runner has no saved meal%', 'another runner''s meal cannot be asked about');
 
--- ── 4. What it needs ──
+-- ── 5. What it needs ──
 create function pg_temp.refused(p_flag text, p_sql text) returns text language plpgsql as $$
 declare r text;
 begin

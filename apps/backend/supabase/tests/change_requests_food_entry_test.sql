@@ -9,9 +9,10 @@
 --   4. Delete: to the trash, the day's total follows, and the undo restores it.
 --   5. What may be asked: another runner's entry, one the app logged, an old
 --      one, values the forms refuse, the switches and the level.
---   6. Withdrawing health-data consent stops it at once.
+--   6. Refused, expired, sent again and a stale delete change nothing.
+--   7. Withdrawing health-data consent stops it at once.
 begin;
-select plan(38);
+select plan(52);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 select ('7e000000-0000-4000-8000-0000000000' || k)::uuid, 'authenticated', 'authenticated', k || '@foodasks.local', '', now(), now()
@@ -205,7 +206,37 @@ select alike(pg_temp.app_error(pg_temp.edit('0f01', '{"calories": 1}')) || pg_te
   'an app the runner lets only add is refused both');
 update private.connector_app_levels set level = 'edit' where user_id = pg_temp.id('00a1');
 
--- ── 6. Consent withdrawn ──
+-- ── 6. Refused, expired, sent again ──
+insert into t select 'gone-late', pg_temp.app(pg_temp.del('0f02'));
+update food_log set calories = 110, last_modified_at = now() + interval '3 seconds' where id = pg_temp.id('0f02');
+select is(pg_temp.answer((select v from t where k = 'gone-late')), 'stale', 'an entry changed on the phone since the app asked is not deleted');
+select is((select calories::int from food_log where id = pg_temp.id('0f02')), 110, 'and stays as the phone left it');
+insert into t select 'entry2', pg_temp.entry('0f01');
+insert into t select 'banana0', pg_temp.entry('0f02');
+insert into t select 'no', pg_temp.app(pg_temp.edit('0f01', '{"calories": 510}', 'pgtap-food-no'));
+select is(pg_temp.answer((select v from t where k = 'no'), false), 'refused', 'the runner refuses an edit');
+select is(pg_temp.answer((select v from t where k = 'no')), 'not_found', 'and a yes after the no finds nothing');
+select is((select row(r ->> 'change_id', r ->> 'status', r ->> 'repeated')::text from pg_temp.app(pg_temp.edit('0f01', '{"calories": 510}', 'pgtap-food-no')) r),
+  (select row(v ->> 'change_id', 'refused', 'true')::text from t where k = 'no'), 'the app sending it again is told it was refused and asks nothing new');
+insert into t select 'old', pg_temp.app(pg_temp.edit('0f01', '{"calories": 520}', 'pgtap-food-old'));
+update change_requests set created_at = now() - interval '24 hours' where id = (select (v ->> 'change_id')::uuid from t where k = 'old');
+select is(pg_temp.answer((select v from t where k = 'old')), 'expired', 'an edit unanswered for a day is not applied');
+select is(pg_temp.answer((select v from t where k = 'old'), false), 'expired', 'and a no comes too late as well');
+select is(pg_temp.app(pg_temp.edit('0f01', '{"calories": 520}', 'pgtap-food-old')) ->> 'status', 'expired', 'the app is told it expired');
+insert into t select 'no-gone', pg_temp.app(pg_temp.del('0f02'));
+select is(pg_temp.answer((select v from t where k = 'no-gone'), false), 'refused', 'the runner refuses a delete');
+insert into t select 'old-gone', pg_temp.app(format('mcp_request_food_entry_delete(%L, %L)', pg_temp.id('0f02'), 'pgtap-food-old-gone'));
+update change_requests set created_at = now() - interval '24 hours' where id = (select (v ->> 'change_id')::uuid from t where k = 'old-gone');
+select is(pg_temp.answer((select v from t where k = 'old-gone')), 'expired', 'a delete unanswered for a day is not made');
+select is((select row(r ->> 'change_id', r ->> 'status', r ->> 'repeated')::text from pg_temp.app(format('mcp_request_food_entry_delete(%L, %L)', pg_temp.id('0f02'), 'pgtap-food-old-gone')) r),
+  (select row(v ->> 'change_id', 'expired', 'true')::text from t where k = 'old-gone'), 'and the app sending the delete again is told it expired');
+select is(pg_temp.entry('0f01'), (select v from t where k = 'entry2'), 'the entry the edits named is exactly as it was');
+select is(pg_temp.entry('0f02'), (select v from t where k = 'banana0'), 'and so is the one the deletes named');
+select is((select string_agg(c.status, ' ' order by t.k collate "C") from t join change_requests c on c.id = (t.v ->> 'change_id')::uuid
+            where t.k in ('no', 'old', 'no-gone', 'old-gone')),
+  'refused refused waiting waiting', 'none of the four is recorded as a change the app made');
+
+-- ── 7. Consent withdrawn ──
 insert into t select 'withdrawn', pg_temp.app(pg_temp.edit('0f01', '{"meal_slot": "dinner"}'));
 update user_profiles set health_data_consent_at = null where id = pg_temp.id('00a1');
 select is(pg_temp.answer((select v from t where k = 'withdrawn')), 'not_found', 'withdrawing health-data consent takes the waiting request, so no answer applies it');

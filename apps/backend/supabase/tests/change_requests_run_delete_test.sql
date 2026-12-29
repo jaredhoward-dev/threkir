@@ -14,7 +14,7 @@
 --      leave out, a run being recorded, the switches and the level.
 --   6. Ten deleted runs a day, apart from the 20 other deletes.
 begin;
-select plan(42);
+select plan(44);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 select ('7e000000-0000-4000-8000-0000000000' || k)::uuid, 'authenticated', 'authenticated', k || '@rundeletes.local', '', now(), now()
@@ -176,6 +176,8 @@ select is(pg_temp.answer((select v from t where k = 'late')), 'stale', 'a run ch
 select is((select metadata ->> 'notes' from runs where id = pg_temp.id('0401')), 'Phone wrote this', 'and stays as the phone has it');
 
 -- ── 4. Refused and expired ──
+insert into t select 'run-kept', pg_temp.run('0401');
+insert into t select 'applied0', to_jsonb((select count(*) from change_requests where status = 'applied'));
 insert into t select 'no', pg_temp.app(pg_temp.del('0401'));
 select is(pg_temp.answer((select v from t where k = 'no'), false), 'refused', 'the runner refuses one');
 insert into t select 'old', pg_temp.app(pg_temp.del('0401', 'pgtap-rundel-old'));
@@ -183,6 +185,8 @@ update change_requests set created_at = now() - interval '25 hours' where id = (
 select is(pg_temp.answer((select v from t where k = 'old')), 'expired', 'a request older than a day is not applied');
 select is(pg_temp.app(pg_temp.del('0401', 'pgtap-rundel-old')) ->> 'status', 'expired', 'and the app is told it expired');
 select is((select count(*)::int from runs where id = pg_temp.id('0401')), 1, 'neither deleted the run');
+select is(pg_temp.run('0401'), (select v from t where k = 'run-kept'), 'the run is exactly as it was, every column');
+select is(to_jsonb((select count(*) from change_requests where status = 'applied')), (select v from t where k = 'applied0'), 'and no change by the app was recorded');
 
 -- ── 5. What may be asked ──
 select alike(pg_temp.app_error(pg_temp.del('0403')), 'MCPN1 The runner has no finished run of their own%', 'another runner''s run is refused');

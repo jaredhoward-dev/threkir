@@ -133,3 +133,15 @@ Deno.test('a refusal reaches the app in the function\'s words, and a fault is no
   assert(res.isError);
   assertStringIncludes(res.content[0].text, 'at most 10 deleted runs a day');
 });
+
+Deno.test('a request the runner refused, left unanswered or changed under comes back as nothing changed, never as waiting or done', async () => {
+  for (const status of ['expired', 'refused', 'stale'] as const) {
+    const res = await call(setup({ reply: { ...ASKED, status, repeated: true } }).handler, DELETE);
+    const label = `request_run_delete ${status}`;
+    const text = res.content[0].text;
+    assert(!res.isError, label);
+    assert(text.startsWith('Nothing was changed: '), `${label}: ${text}`);
+    assert(!text.includes('is done') && !text.includes('Nothing has changed yet'), `${label}: ${text}`);
+    assertEquals([res.structuredContent.status, res.structuredContent.repeated], [status, true], label);
+  }
+});
