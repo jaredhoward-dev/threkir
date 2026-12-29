@@ -235,7 +235,7 @@ select is(pg_temp.app(pg_temp.answer((select v from t where k = 'late'), true)),
 select is(pg_temp.entry('0f04'), (select v from t where k = 'late-entry'), 'the entry is exactly as the runner left it');
 select is(pg_temp.request((select v from t where k = 'late')) - 'answered_at',
   (select v - 'answered_at' from t where k = 'late-request')
-    || jsonb_build_object('status', 'stale', 'item_name', null, 'item_date', null, 'before', '{}'::jsonb, 'after', null),
+    || jsonb_build_object('status', 'stale', 'item_name', null, 'item_date', null, 'before', '{}'::jsonb, 'after', null, 'answered_in', 'chat'),
   'and the request is closed as stale, keeping no name and no value');
 select is(pg_temp.app(pg_temp.answer((select v from t where k = 'late'), true)), '{"result": "not_found"}'::jsonb,
   'and a yes after that finds nothing waiting');
