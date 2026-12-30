@@ -622,7 +622,7 @@ test('an unread block is neither "blocked" nor "not blocked"', () => {
 
 	const thread = read('routes/messages/[[id]]/+page.svelte');
 	assert.match(thread, /let blockedByMe = \$state<boolean \| null>\(null\);/);
-	assert.match(thread, /aria-pressed=\{blockedByMe \?\? undefined\}/);
+	assert.match(thread, /label: blockedByMe \? tr\('messages\.unblock'\) : tr\('messages\.block'\),/);
 	assert.match(thread, /\{#if blockCheckFailed && activePartnerId && !deleted\}[\s\S]{0,400}loadBlockState\(activePartnerId\)/);
 });
 

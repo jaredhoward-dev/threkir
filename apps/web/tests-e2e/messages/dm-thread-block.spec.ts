@@ -67,9 +67,13 @@ test.describe('/messages — block from the conversation', () => {
 			await page.goto(`/messages/${partner.id}`);
 			const composer = page.getByPlaceholder('Message…');
 			await expect(composer).toBeVisible({ timeout: 10_000 });
+			// Block is a row of the header's menu, never a button beside the name.
+			const menu = page.getByTestId('dm-actions-trigger');
 			const toggle = page.getByTestId('dm-block-toggle');
-			await expect(toggle).toHaveText('Block');
-			await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+			await expect(page.getByRole('button', { name: 'Block', exact: true })).toHaveCount(0);
+			await menu.click();
+			await expect(toggle).toHaveAttribute('role', 'menuitem');
+			await expect(toggle).toHaveAccessibleName('Block');
 
 			// Cancelling the confirm records nothing.
 			await toggle.click();
@@ -80,6 +84,7 @@ test.describe('/messages — block from the conversation', () => {
 			await expect(composer).toBeVisible();
 			expect(await blockRow()).toBeNull();
 
+			await menu.click();
 			await toggle.click();
 			await dialog.getByRole('button', { name: 'Block', exact: true }).click();
 
@@ -90,8 +95,8 @@ test.describe('/messages — block from the conversation', () => {
 			);
 			await expect(composer).toHaveCount(0);
 			await expect(page.getByRole('button', { name: 'Send', exact: true })).toHaveCount(0);
-			await expect(toggle).toHaveText('Unblock');
-			await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+			await menu.click();
+			await expect(toggle).toHaveAccessibleName('Unblock');
 
 			expect(await blockRow()).not.toBeNull();
 			const follows = await readRows(
@@ -113,7 +118,8 @@ test.describe('/messages — block from the conversation', () => {
 			await notice.getByRole('button', { name: 'Unblock' }).click();
 			await expect(composer).toBeVisible({ timeout: 10_000 });
 			await expect(dialog).toBeHidden();
-			await expect(toggle).toHaveText('Block');
+			await menu.click();
+			await expect(toggle).toHaveAccessibleName('Block');
 			await expect.poll(blockRow, { timeout: 10_000 }).toBeNull();
 		} finally {
 			await ctx.close();
