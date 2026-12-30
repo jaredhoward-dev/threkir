@@ -311,8 +311,8 @@ select is(pg_temp.status((select v from t where k = 'ask4')), 'waiting', 'the re
 update private.feature_flags set enabled = true where name = 'mcp_food_write';
 update user_profiles set health_data_consent_at = null where id = pg_temp.id('00a1');
 select is(pg_temp.app(pg_temp.question((select v from t where k = 'ask4'))), null::jsonb, 'without health-data consent no question is shown');
-select alike(pg_temp.app_error(pg_temp.answer((select v from t where k = 'ask4'), true)), 'MCPF1 Turn on health data consent%',
-  'and no answer is taken in the chat');
+select is(pg_temp.app(pg_temp.answer((select v from t where k = 'ask4'), true)), '{"result": "not_found"}'::jsonb,
+  'the request went when consent was withdrawn, so a yes in the chat finds nothing');
 
 -- ── 12. The other kinds ──
 update user_profiles set health_data_consent_at = now() where id = pg_temp.id('00a1');

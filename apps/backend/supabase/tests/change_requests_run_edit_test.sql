@@ -119,7 +119,7 @@ select is((select v - array['change_id', 'expires_at', 'started_at'] from t wher
   'the app is told the run, the fields and that it is waiting');
 select ok((select v::text !~* 'knee|ibuprofen|river' from t where k = 'ask'), 'and no title or notes text, old or new');
 select is(pg_temp.run('0301'), (select v from t where k = 'run0'), 'asking changes nothing');
-select is((pg_temp.listed() -> 0) - array['id', 'created_at', 'expires_at', 'item_date'],
+select is((pg_temp.listed() -> 0) - array['id', 'answered_in', 'created_at', 'expires_at', 'item_date'],
   jsonb_build_object('app_name', 'Helper', 'item_kind', 'run', 'item_id', pg_temp.id('0301'), 'item_name', 'Sore knee tempo', 'action', 'edit', 'status', 'waiting',
     'before', '{"title": "Sore knee tempo", "notes": "Took ibuprofen before", "activity_type": "run", "is_dnf": false}'::jsonb,
     'after', '{"title": "River loop", "notes": null, "activity_type": "hike", "is_dnf": true}'::jsonb),

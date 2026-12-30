@@ -142,7 +142,7 @@ select is((select v - array['change_id', 'expires_at'] from t where k = 'ask'),
   'the app is told the routine, the fields and that it is waiting');
 select ok((select v::text !~* 'knee|heavier|squat' from t where k = 'ask'), 'and no text of the routine, old or new');
 select is(pg_temp.routine('0401'), (select v from t where k = 'routine0'), 'asking changes nothing');
-select is((pg_temp.listed() -> 0) - array['id', 'created_at', 'expires_at', 'before', 'after'],
+select is((pg_temp.listed() -> 0) - array['id', 'answered_in', 'created_at', 'expires_at', 'before', 'after'],
   jsonb_build_object('app_name', 'Helper', 'item_kind', 'gym_routine', 'item_id', pg_temp.id('0401'), 'item_name', 'Leg day',
     'item_date', null, 'action', 'edit', 'status', 'waiting'),
   'the runner is shown the request');

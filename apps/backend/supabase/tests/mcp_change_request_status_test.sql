@@ -137,7 +137,7 @@ select is((select count(*)::int from change_requests c join before_read b using 
 insert into t select 'ask4', pg_temp.app(pg_temp.edit('0f02', '{"calories": 96}'));
 select is(pg_temp.app(format('mcp_change_question(%L)', (select v ->> 'change_id' from t where k = 'ask4'))) - 'item_date',
   jsonb_build_object('item_kind', 'food', 'action', 'edit', 'item_name', 'Banana',
-    'before', '{"calories": 100}'::jsonb, 'after', '{"calories": 96}'::jsonb, 'time_zone', 'America/New_York'),
+    'before', '{"calories": 100}'::jsonb, 'after', '{"calories": 96}'::jsonb, 'time_zone', 'America/New_York', 'item_name_held_back', false),
   'the question row is as it was, plus the runner''s own zone');
 update user_settings set prefs = prefs - 'time_zone' where user_id = pg_temp.id('00a1');
 select is(pg_temp.app(format('mcp_change_question(%L)', (select v ->> 'change_id' from t where k = 'ask4'))) -> 'time_zone', 'null'::jsonb,

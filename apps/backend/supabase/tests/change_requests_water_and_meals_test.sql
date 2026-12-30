@@ -106,7 +106,7 @@ select is((select v - array['change_id', 'expires_at'] from t where k = 'w'),
   jsonb_build_object('kind', 'water_day', 'date', pg_temp.day(1), 'action', 'edit', 'fields', '["water_ml"]'::jsonb, 'status', 'waiting', 'repeated', false),
   'the app is told the day and that it is waiting, and no amount');
 select is(pg_temp.has(1), '3500/500', 'asking changes nothing');
-select is((pg_temp.listed() -> 0) - array['id', 'item_id', 'created_at', 'expires_at'],
+select is((pg_temp.listed() -> 0) - array['id', 'answered_in', 'item_id', 'created_at', 'expires_at'],
   jsonb_build_object('app_name', 'Helper', 'item_kind', 'water_day', 'item_name', null, 'item_date', null, 'action', 'edit', 'status', 'waiting',
     'before', jsonb_build_object('day', pg_temp.day(1), 'water_ml', 3500), 'after', jsonb_build_object('day', pg_temp.day(1), 'water_ml', 300)),
   'the runner sees the day''s total before and after');

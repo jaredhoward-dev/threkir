@@ -115,7 +115,7 @@ select is((select v - array['change_id', 'expires_at', 'started_at'] from t wher
   'the app is told the entry, the fields that would change and that it is waiting');
 select is(pg_temp.entry('0f01'), (select v from t where k = 'entry0'), 'asking changes nothing');
 select is(pg_temp.day_kcal(), 400::numeric, 'nor the day''s total');
-select is((pg_temp.listed() -> 0) - array['id', 'created_at', 'expires_at', 'item_date'],
+select is((pg_temp.listed() -> 0) - array['id', 'answered_in', 'created_at', 'expires_at', 'item_date'],
   jsonb_build_object('app_name', 'Helper', 'item_kind', 'food', 'item_id', pg_temp.id('0f01'), 'item_name', 'Porridge', 'action', 'edit', 'status', 'waiting',
     'before', '{"calories": 300, "meal_slot": "breakfast"}'::jsonb,
     'after', '{"calories": 420, "meal_slot": "lunch"}'::jsonb),

@@ -121,7 +121,7 @@ select is((select v - array['change_id', 'expires_at'] from t where k = 'meal'),
   'the app is told which saved meal and that it is waiting, and nothing the meal holds');
 select is(pg_temp.saved(), (select v from t where k = 'saved0'), 'asking changes nothing');
 select is(pg_temp.trash(), '[]'::jsonb, 'and puts nothing in Recently deleted');
-select is((pg_temp.listed() -> 0) - array['id', 'created_at', 'expires_at'],
+select is((pg_temp.listed() -> 0) - array['id', 'answered_in', 'created_at', 'expires_at'],
   jsonb_build_object('app_name', 'Helper', 'item_kind', 'saved_meal', 'item_id', pg_temp.id('0101'), 'item_name', 'Oats', 'item_date', null,
     'action', 'delete', 'status', 'waiting', 'after', null,
     'before', '{"meal_slot": "breakfast", "per_serving": {"calories": 403.5, "protein_g": 10.6, "carbs_g": 79, "fat_g": 5.3}}'::jsonb),

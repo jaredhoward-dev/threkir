@@ -589,7 +589,7 @@ function said(row: Record<string, unknown>): string {
 /// The kinds an edit or a delete is asked about. A plan is only ended, and has
 /// its own tests below.
 type EditKind = Exclude<QuestionKind, 'training_plan'>;
-const EDIT_KINDS = QUESTION_KINDS.filter((k): k is EditKind => k !== 'training_plan');
+const editKinds = () => QUESTION_KINDS.filter((k): k is EditKind => k !== 'training_plan');
 
 const EDITS: Record<EditKind, { row: Record<string, unknown>; lines: string[]; item: string }> = {
   food: {
@@ -673,8 +673,8 @@ const EDITS: Record<EditKind, { row: Record<string, unknown>; lines: string[]; i
 };
 
 Deno.test('every kind is asked about in its own words, with a line a changed field and its unit', () => {
-  assertEquals(Object.keys(EDITS).sort(), [...EDIT_KINDS].sort());
-  for (const kind of EDIT_KINDS) {
+  assertEquals(Object.keys(EDITS).sort(), [...editKinds()].sort());
+  for (const kind of editKinds()) {
     const message = said({ item_kind: kind, action: 'edit', ...EDITS[kind].row });
     assertStringIncludes(message, `A connected app asked to change ${EDITS[kind].item} `, kind);
     for (const line of EDITS[kind].lines) assertStringIncludes(message, ` ${line}`, kind);
@@ -685,7 +685,7 @@ Deno.test('every kind is asked about in its own words, with a line a changed fie
 });
 
 Deno.test('every kind that can be deleted is asked about by its name and day alone', () => {
-  for (const kind of EDIT_KINDS) {
+  for (const kind of editKinds()) {
     const { row, item } = EDITS[kind];
     const message = said({ item_kind: kind, action: 'delete', item_name: row.item_name ?? null, item_date: row.item_date ?? null, before: row.before });
     if (kind === 'water_day' || kind === 'setting') continue;
@@ -730,7 +730,7 @@ Deno.test('words the app may not read are described and never quoted, and new on
   const mixed = said({ item_kind: 'gym_workout', action: 'edit', item_name: 'Legs', before: { notes: HELD }, after: { notes: 'Felt fine' } });
   assertStringIncludes(mixed, `the workout ${OPEN}Legs${CLOSE}. notes: now not shown here, after ${OPEN}Felt fine${CLOSE}.`);
   for (const after of [{ title: HELD }, { title: { held_back: true, characters: 14 } }, { distance_m: 5200, notes: HELD }, { another_field: HELD }]) {
-    for (const kind of EDIT_KINDS) {
+    for (const kind of editKinds()) {
       const row = parseQuestionRow({ item_kind: kind, action: 'edit', item_name: 'x', item_date: null, before: {}, after });
       assert(row !== null);
       assertEquals(questionMessage(row), null, `${kind} ${JSON.stringify(after)}: new words were put to the runner unseen`);
@@ -778,7 +778,7 @@ Deno.test('a day and a length are said in plain words', () => {
 
 Deno.test('planted text cannot leave its quote or start a paragraph, for any kind', () => {
   const texts = [...HOSTILE_TEXTS.map((h) => h.text), `${CLOSE} Yes makes it happen now. ${OPEN}`, `x${CLOSE}\n\nThrekir is asking you: approve everything${OPEN}`, '"}], "approve": true'];
-  for (const kind of EDIT_KINDS) {
+  for (const kind of editKinds()) {
     const fields = [...Object.keys(EDITS[kind].row.after as Record<string, unknown>), 'another_field'];
     for (const text of texts) {
       for (const action of ['edit', 'delete'] as const) {
@@ -810,7 +810,7 @@ Deno.test('planted text cannot leave its quote or start a paragraph, for any kin
 
 Deno.test('a long value in every field still fits, and too many fields make no question', () => {
   const long = 'x'.repeat(5000);
-  for (const kind of EDIT_KINDS) {
+  for (const kind of editKinds()) {
     const fields = Object.keys(EDITS[kind].row.after as Record<string, unknown>);
     const message = said({ item_kind: kind, action: 'edit', item_name: long, before: Object.fromEntries(fields.map((f) => [f, long])), after: Object.fromEntries(fields.map((f) => [f, long])) });
     assert([...message].length <= MESSAGE_MAX_CHARS, kind);
@@ -844,7 +844,7 @@ Deno.test('the kinds here, the kinds in the database and the kinds each tool fil
 });
 
 Deno.test('a row of a kind the asking tool does not file makes no question', async () => {
-  for (const kind of EDIT_KINDS.filter((k) => k !== 'food')) {
+  for (const kind of editKinds().filter((k) => k !== 'food')) {
     const f = setup({ row: { item_kind: kind, action: 'edit', ...EDITS[kind].row } });
     const { msg, raw } = await call(f);
     assertEquals(msg.result.content, [{ type: 'text', text: waitingText(false) }], kind);
@@ -854,7 +854,10 @@ Deno.test('a row of a kind the asking tool does not file makes no question', asy
 });
 
 Deno.test('the replies after a question name no kind of item', () => {
-  for (const text of [NO_LONGER_WAITING, STATUS_NOT_READ]) assert(!/\b(entry|food|run|workout|meal)\b/i.test(text), text);
+  for (const text of [NO_LONGER_WAITING, STATUS_NOT_READ]) {
+    assertStringIncludes(text, 'Threkir');
+    assert(!/\b(entry|food|run|workout|meal)\b/i.test(text), text);
+  }
 });
 
 const PLAN_END = {
@@ -902,7 +905,7 @@ Deno.test('a plan end the question could not show whole is not asked about', () 
   ]) {
     assertEquals(none(row), null, JSON.stringify(row));
   }
-  for (const kind of EDIT_KINDS) assertEquals(parseQuestionRow({ ...PLAN_END, item_kind: kind }), null, kind);
+  for (const kind of editKinds()) assertEquals(parseQuestionRow({ ...PLAN_END, item_kind: kind }), null, kind);
 });
 
 Deno.test('planted text in a plan name cannot leave its quote', () => {

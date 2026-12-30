@@ -173,7 +173,7 @@ select is(pg_temp.app(pg_temp.edit('011a', pg_temp.the_edit(), 'pgtap-the-edit')
   'the same request_id answers the same request');
 select is((select count from rate_limits where user_id = pg_temp.id('00a1') and bucket = 'mcp_own_edit_request_day'), 1, 'and spends nothing');
 select alike(pg_temp.app_error(pg_temp.edit('011a', '{"title": "x"}', 'pgtap-the-edit')), 'MCPV1 this request_id was already used%', 'with other content it is refused');
-select is((pg_temp.listed() -> 0) - array['id', 'created_at', 'expires_at'],
+select is((pg_temp.listed() -> 0) - array['id', 'answered_in', 'created_at', 'expires_at'],
   jsonb_build_object('app_name', 'Helper', 'item_kind', 'gym_workout', 'item_id', pg_temp.id('011a'), 'item_name', 'Session 1',
     'item_date', (select started_at from gym_workouts where id = pg_temp.id('011a')), 'action', 'edit', 'status', 'waiting',
     'before', jsonb_build_object('title', 'Session 1', 'notes', 'As planned', 'duration_s', 3600,
