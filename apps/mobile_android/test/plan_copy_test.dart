@@ -207,6 +207,8 @@ void main() {
       'updated_at', // server-maintained
       'trimmed_at', // the owner's plan state, not the design
       'paused_at', // the owner's plan state: a template is never paused
+      'last_pause_started_at', // the owner's plan state: written by the status trigger
+      'last_pause_ended_at', // the owner's plan state: written by the status trigger
       'race_listing_id', // the owner's own race: nulled on every template
       'library_copy_id', // the source's link to its library copy; publish_plan_to_library only, never on a template (decisions § 2340)
       'source_author_id', // whose public plan a copy started from; clone_public_plan only (decisions § 2262)

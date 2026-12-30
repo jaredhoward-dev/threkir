@@ -8,6 +8,7 @@ import 'package:core_models/core_models.dart';
 
 import 'plan_auto_adjust.dart';
 import 'plan_missed_prompt.dart' show missedPromptWindowDays;
+import 'training.dart' show toIsoDate;
 
 /// How long an applied adjustment stays on the plan screen.
 const int kPlanAdjustmentShownDays = 14;
@@ -241,6 +242,42 @@ AutoAdjustPause? answeredBreakPause({
     return null;
   }
   return AutoAdjustPause(fromIso: window.fromIso, untilIso: window.untilIso);
+}
+
+/// The pause a plan was last resumed from, in the runner's local days: the
+/// day it began to the day it was resumed. The plan row keeps both after the
+/// resume (`last_pause_started_at`, `last_pause_ended_at`), so any device
+/// that reads the plan knows the pause. Null for a plan never resumed, or
+/// one whose dates run backwards. Web twin: `storedPause`.
+AutoAdjustPause? storedPlanPause({
+  required DateTime? startedAt,
+  required DateTime? endedAt,
+}) {
+  if (startedAt == null || endedAt == null) return null;
+  final fromIso = toIsoDate(startedAt.toLocal());
+  final untilIso = toIsoDate(endedAt.toLocal());
+  if (fromIso.compareTo(untilIso) > 0) return null;
+  return AutoAdjustPause(fromIso: fromIso, untilIso: untilIso);
+}
+
+/// The engine's `pause`: the later of the pause the plan was last resumed
+/// from ([resumed], from [storedPlanPause]) and the break the runner kept
+/// the plan through ([answeredBreak], from [answeredBreakPause]). Later by
+/// last day, the resume on a tie. Null while the break offer shows or is
+/// not yet known, as for the break itself. Web twin: `autoAdjustPause`.
+AutoAdjustPause? planPauseForEngine({
+  required bool dismissalLoaded,
+  required bool offerShowing,
+  required AutoAdjustPause? resumed,
+  required AutoAdjustPause? answeredBreak,
+}) {
+  if (!dismissalLoaded || offerShowing) return null;
+  if (resumed != null && answeredBreak != null) {
+    return answeredBreak.untilIso.compareTo(resumed.untilIso) > 0
+        ? answeredBreak
+        : resumed;
+  }
+  return resumed ?? answeredBreak;
 }
 
 /// Whether the plan may adjust itself now, as far as the break offer goes:

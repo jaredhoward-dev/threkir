@@ -27,9 +27,10 @@ final DateTime _today = DateTime(2026, 3, 11);
 final DateTime _start = DateTime(2026, 2, 23);
 
 class _Training extends TrainingService {
-  _Training({this.coachId, this.missAnswered = false});
+  _Training({this.coachId, this.missAnswered = false, this.lastPause});
   final String? coachId;
   final bool missAnswered;
+  final ({DateTime startedAt, DateTime endedAt})? lastPause;
   int fetches = 0;
 
   @override
@@ -55,6 +56,8 @@ class _Training extends TrainingService {
         isTemplate: false,
         isPublicTemplate: false,
         assignedByCoachId: coachId,
+        lastPauseStartedAt: lastPause?.startedAt,
+        lastPauseEndedAt: lastPause?.endedAt,
       ),
       weeks: [
         for (var i = 0; i < 4; i++)
@@ -245,11 +248,13 @@ Future<_Pumped> _pump(
   PlanReview? openReview,
   bool missAnswered = false,
   String? coachId,
+  ({DateTime startedAt, DateTime endedAt})? lastPause,
 }) async {
   tester.view.physicalSize = const Size(420, 4000);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  final training = _Training(coachId: coachId, missAnswered: missAnswered);
+  final training = _Training(
+      coachId: coachId, missAnswered: missAnswered, lastPause: lastPause);
   var isPro = pro;
   final l10n = await AppLocalizations.delegate.load(const Locale('en'));
   final pumped = _Pumped(l10n, training);
@@ -522,6 +527,32 @@ void main() {
 
     expect(p.inputs.last.handledKeys, {'missed_session:plan-1:w0'});
     expect(p.inputs.last.answeredIds, {'missed'});
+  });
+
+  testWidgets(
+      'the engine is given the pause the plan row kept, with no resume on this screen',
+      (tester) async {
+    final api = _Api();
+    final p = await _pump(tester, api, pro: false, lastPause: (
+      startedAt: DateTime(2026, 2, 24, 9),
+      endedAt: DateTime(2026, 3, 5, 18),
+    ));
+    await pumpUntil(tester, () => p.inputs.isNotEmpty,
+        describe: 'the engine to be asked');
+    await _settle(tester);
+
+    expect(p.inputs.last.pause?.fromIso, '2026-02-24');
+    expect(p.inputs.last.pause?.untilIso, '2026-03-05');
+  });
+
+  testWidgets('a plan never resumed gives the engine no pause', (tester) async {
+    final api = _Api();
+    final p = await _pump(tester, api, pro: false);
+    await pumpUntil(tester, () => p.inputs.isNotEmpty,
+        describe: 'the engine to be asked');
+    await _settle(tester);
+
+    expect(p.inputs.last.pause, isNull);
   });
 
   testWidgets('a miss the runner already answered: no free line',

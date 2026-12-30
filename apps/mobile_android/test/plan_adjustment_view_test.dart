@@ -286,6 +286,60 @@ void main() {
           isNull);
     });
 
+    test('the plan row gives the pause it was last resumed from', () {
+      final pause = storedPlanPause(
+          startedAt: DateTime(2026, 3, 1, 9),
+          endedAt: DateTime(2026, 3, 12, 18, 30));
+      expect(pause?.fromIso, '2026-03-01');
+      expect(pause?.untilIso, '2026-03-12');
+      final sameDay = storedPlanPause(
+          startedAt: DateTime(2026, 3, 1, 9), endedAt: DateTime(2026, 3, 1, 17));
+      expect(sameDay?.fromIso, '2026-03-01');
+      expect(sameDay?.untilIso, '2026-03-01');
+    });
+
+    test('the stored pause is read in local days', () {
+      final pause = storedPlanPause(
+          startedAt: DateTime(2026, 3, 1, 0, 30).toUtc(),
+          endedAt: DateTime(2026, 3, 12, 23, 30).toUtc());
+      expect(pause?.fromIso, '2026-03-01');
+      expect(pause?.untilIso, '2026-03-12');
+    });
+
+    test('a plan never resumed, or dates that run backwards, is no pause', () {
+      final at = DateTime(2026, 3, 12, 9);
+      expect(storedPlanPause(startedAt: null, endedAt: null), isNull);
+      expect(storedPlanPause(startedAt: at, endedAt: null), isNull);
+      expect(storedPlanPause(startedAt: null, endedAt: at), isNull);
+      expect(
+          storedPlanPause(startedAt: at, endedAt: DateTime(2026, 3, 1, 9)),
+          isNull);
+    });
+
+    test('the engine gets the later of the resume and the kept break', () {
+      const resumed =
+          AutoAdjustPause(fromIso: '2026-03-14', untilIso: '2026-03-20');
+      const kept =
+          AutoAdjustPause(fromIso: '2026-03-01', untilIso: '2026-03-10');
+      AutoAdjustPause? pick(AutoAdjustPause? r, AutoAdjustPause? k,
+              {bool loaded = true, bool showing = false}) =>
+          planPauseForEngine(
+              dismissalLoaded: loaded,
+              offerShowing: showing,
+              resumed: r,
+              answeredBreak: k);
+      expect(pick(resumed, kept), same(resumed));
+      expect(pick(kept, resumed), same(resumed),
+          reason: 'a break kept after the resume is the later pause');
+      const tie = AutoAdjustPause(fromIso: '2026-03-16', untilIso: '2026-03-20');
+      expect(pick(resumed, tie), same(resumed));
+      expect(pick(resumed, null), same(resumed));
+      expect(pick(null, kept), same(kept));
+      expect(pick(null, null), isNull);
+      expect(pick(resumed, kept, showing: true), isNull);
+      expect(pick(resumed, kept, loaded: false), isNull);
+    });
+
     test('breakAnswerWasDismissal reads the kept marker', () {
       const base = {'plan_id': 'p', 'from': '2026-03-01', 'until': '2026-03-10'};
       expect(breakAnswerWasDismissal({...base, 'answer': 'kept'}), isTrue);

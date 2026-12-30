@@ -7526,6 +7526,8 @@ export type Database = {
           id: string
           is_public_template: boolean
           is_template: boolean
+          last_pause_ended_at: string | null
+          last_pause_started_at: string | null
           library_copy_id: string | null
           name: string
           notes: string | null
@@ -7555,6 +7557,8 @@ export type Database = {
           id?: string
           is_public_template?: boolean
           is_template?: boolean
+          last_pause_ended_at?: string | null
+          last_pause_started_at?: string | null
           library_copy_id?: string | null
           name: string
           notes?: string | null
@@ -7584,6 +7588,8 @@ export type Database = {
           id?: string
           is_public_template?: boolean
           is_template?: boolean
+          last_pause_ended_at?: string | null
+          last_pause_started_at?: string | null
           library_copy_id?: string | null
           name?: string
           notes?: string | null

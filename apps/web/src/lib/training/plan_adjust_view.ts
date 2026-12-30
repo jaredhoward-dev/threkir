@@ -182,12 +182,35 @@ export function breakKeptAsIs(dismissedPref: unknown): boolean {
 	);
 }
 
-/// The `pause` the plan page hands `autoAdjustPlan`, or null. A plan resumed
-/// on this page comes first (`resumed`: the day it was paused to the day it
-/// was resumed; the server keeps no record of a finished pause, so only the
-/// page that resumed it knows). Otherwise it is the last break in this plan
-/// the runner answered with "Keep the plan as it is" (`breakKeptAsIs`); a
-/// break change they accepted is no pause. Never while the break offer is
+type PauseWindow = { fromIso: string; untilIso: string };
+
+function validWindow(w: PauseWindow | null): PauseWindow | null {
+	if (!w || !ISO_DAY.test(w.fromIso) || !ISO_DAY.test(w.untilIso)) return null;
+	return w.fromIso > w.untilIso ? null : { fromIso: w.fromIso, untilIso: w.untilIso };
+}
+
+/// The pause a plan was last resumed from, as the engine reads it: the
+/// runner's local day it began to the local day it was resumed. The plan row
+/// keeps both after the resume (`last_pause_started_at`,
+/// `last_pause_ended_at`), so any device that reads the plan knows the pause.
+/// Null for a plan never resumed, or one whose dates do not read.
+export function storedPause(
+	plan: { id: string; last_pause_started_at: string | null; last_pause_ended_at: string | null },
+	localDay: (at: Date) => string,
+): { planId: string; fromIso: string; untilIso: string } | null {
+	if (!plan.last_pause_started_at || !plan.last_pause_ended_at) return null;
+	const from = new Date(plan.last_pause_started_at);
+	const until = new Date(plan.last_pause_ended_at);
+	if (Number.isNaN(from.getTime()) || Number.isNaN(until.getTime())) return null;
+	const window = validWindow({ fromIso: localDay(from), untilIso: localDay(until) });
+	return window ? { planId: plan.id, ...window } : null;
+}
+
+/// The `pause` the plan page hands `autoAdjustPlan`, or null: the later of
+/// the pause the plan was last resumed from (`resumed`, from `storedPause`)
+/// and the last break in this plan the runner answered with "Keep the plan
+/// as it is" (`breakKeptAsIs`); a break change they accepted is no pause.
+/// Later by last day, the resume on a tie. Never while the break offer is
 /// showing or still loading: the runner has not yet chosen what to do with
 /// the missed weeks.
 export function autoAdjustPause(input: {
@@ -195,14 +218,14 @@ export function autoAdjustPause(input: {
 	breakOfferQuiet: boolean;
 	dismissedPref: unknown;
 	resumed: { planId: string; fromIso: string; untilIso: string } | null;
-}): { fromIso: string; untilIso: string } | null {
+}): PauseWindow | null {
 	if (!input.breakOfferQuiet) return null;
-	const resumed = input.resumed?.planId === input.planId ? input.resumed : null;
-	const kept = breakKeptAsIs(input.dismissedPref) ? input.dismissedPref : null;
-	const found = resumed ?? breakWindow(null, kept, input.planId, '');
-	if (!found || !ISO_DAY.test(found.fromIso) || !ISO_DAY.test(found.untilIso)) return null;
-	if (found.fromIso > found.untilIso) return null;
-	return { fromIso: found.fromIso, untilIso: found.untilIso };
+	const resumed = validWindow(input.resumed?.planId === input.planId ? input.resumed : null);
+	const kept = validWindow(
+		breakKeptAsIs(input.dismissedPref) ? breakWindow(null, input.dismissedPref, input.planId, '') : null,
+	);
+	if (resumed && kept) return kept.untilIso > resumed.untilIso ? kept : resumed;
+	return resumed ?? kept;
 }
 
 /// What a link that opens a re-plan preview on the plan page (`?makeup=1`,
