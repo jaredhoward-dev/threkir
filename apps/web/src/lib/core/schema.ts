@@ -67,6 +67,7 @@ export const TABLES = {
 	course_alerts: 'course_alerts',
 	direct_messages: 'direct_messages',
 	coach_athletes: 'coach_athletes',
+	plan_adjustments: 'plan_adjustments',
 	plan_change_requests: 'plan_change_requests',
 	plan_changes: 'plan_changes',
 	plan_change_drafts: 'plan_change_drafts',
