@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
@@ -24,7 +24,9 @@
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 	import DangerZone from '#lib/components/DangerZone.svelte';
 	import MealPlanEditor from '#lib/components/MealPlanEditor.svelte';
-	import { handsFocus } from '#lib/util/focus_handoff.ts';
+	import ActionMenu from '#lib/components/ActionMenu.svelte';
+	import type { ActionMenuItem } from '#lib/util/action_menu.ts';
+	import { handsFocus, handsFocusBack } from '#lib/util/focus_handoff.ts';
 
 	let plan = $state<NutritionPlan | null>(null);
 	let assignments = $state<NutritionPlanAssignment[]>([]);
@@ -105,6 +107,30 @@
 		await load();
 	}
 
+	// Stopping takes the menu away, and the menu's trigger holds focus.
+	async function stopFromMenu() {
+		const handBack = handsFocusBack();
+		await stop();
+		await tick();
+		handBack('[data-testid="plan-detail-follow"]');
+	}
+
+	const planActions = $derived<ActionMenuItem[]>(
+		followingThis
+			? [
+					{
+						id: 'stop',
+						label: m('nutrition.plan.stopFollowing'),
+						icon: 'cancel',
+						onSelect: stopFromMenu,
+						destructive: true,
+						disabled: busy,
+						testid: 'plan-stop',
+					},
+				]
+			: [],
+	);
+
 	async function doDelete() {
 		if (!plan) return;
 		try {
@@ -155,12 +181,8 @@
 				</p>
 			{/if}
 			{#snippet actions()}
-				{#if followingThis}
-					<button class="btn btn-outline" type="button" aria-disabled={busy} onclick={handsFocus(stop, '[data-testid="plan-detail-follow"]')} data-testid="plan-stop">
-						{m('nutrition.plan.stopFollowing')}
-					</button>
-				{:else}
-					<button class="btn btn-primary" type="button" aria-disabled={busy} onclick={handsFocus(follow, '[data-testid="plan-stop"]')} data-testid="plan-detail-follow">
+				{#if !followingThis}
+					<button class="btn btn-primary" type="button" aria-disabled={busy} onclick={handsFocus(follow, '[data-testid="plan-actions-trigger"]')} data-testid="plan-detail-follow">
 						{m('nutrition.plan.follow')}
 					</button>
 				{/if}
@@ -169,6 +191,9 @@
 						<span class="material-symbols" aria-hidden="true">edit</span>
 						{m('nutrition.plan.edit')}
 					</button>
+				{/if}
+				{#if planActions.length > 0}
+					<ActionMenu items={planActions} label={m('session.menu')} icon="more_horiz" testid="plan-actions" />
 				{/if}
 			{/snippet}
 		</PageHeader>
