@@ -23995,8 +23995,8 @@ class AppLocalizationsEs extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       total,
       locale: localeName,
-      other: 'Se recuperaron $restored de $total carreras.',
-      one: 'Se recuperó $restored de 1 carrera.',
+      other: 'Recuperadas: $restored de $total carreras.',
+      one: 'Recuperadas: $restored de 1 carrera.',
     );
     return '$_temp0 Las demás ya están hechas o han cambiado.';
   }
@@ -24400,7 +24400,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get planTrialFailed =>
-      'No se pudo empezar la prueba. Tu plan está guardado.';
+      'No se pudo empezar la prueba gratis. Tu plan está guardado.';
 
   @override
   String get planTrialStarted =>
