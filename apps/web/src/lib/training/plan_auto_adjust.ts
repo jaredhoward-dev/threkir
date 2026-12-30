@@ -61,6 +61,12 @@ export interface AutoAdjustChange {
 	reason: AutoAdjustReason;
 	before: AutoAdjustWorkoutState;
 	after: AutoAdjustWorkoutState;
+	/// The missed key session this day takes over. The server copies that
+	/// session's own paces, heart-rate and effort targets onto the day, and
+	/// its steps and duration too when the day runs its full distance. The
+	/// client names the session and never sends the targets, so it cannot
+	/// ask for a harder one.
+	structureFrom?: string;
 }
 
 export interface AutoAdjustResult {
@@ -102,6 +108,7 @@ export type AutoAdjustChangeJson = {
 	reason: AutoAdjustReason;
 	before: AutoAdjustWorkoutStateJson;
 	after: AutoAdjustWorkoutStateJson;
+	structure_from?: string;
 };
 
 /// One adjustment per plan, trigger and plan week.
@@ -203,13 +210,16 @@ function change(
 	wo: ReplanWorkout,
 	reason: AutoAdjustReason,
 	after: Partial<AutoAdjustWorkoutState>,
+	structureFrom?: string,
 ): AutoAdjustChange {
 	const before = { scheduledDate: wo.scheduledDate, kind: wo.kind, targetDistanceM: wo.targetDistanceM };
 	const next = { ...before, ...after };
 	if (next.targetDistanceM != null && next.targetDistanceM !== before.targetDistanceM) {
 		next.targetDistanceM = fromCents(toCents(next.targetDistanceM));
 	}
-	return { workoutId: wo.id, reason, before, after: next };
+	const made: AutoAdjustChange = { workoutId: wo.id, reason, before, after: next };
+	if (structureFrom != null) made.structureFrom = structureFrom;
+	return made;
 }
 
 function result(
@@ -396,10 +406,12 @@ function missedSession(f: Frame, cur: ReplanWeek): AutoAdjustResult | null {
 	const room = day.targetDistanceM ?? 0;
 	const asked = missed.targetDistanceM ?? 0;
 	return result('missed_session', cur.weekIndex, key, [
-		change(day, 'move_key_session', {
-			kind: missed.kind,
-			targetDistanceM: asked > 0 ? Math.min(asked, room) : room,
-		}),
+		change(
+			day,
+			'move_key_session',
+			{ kind: missed.kind, targetDistanceM: asked > 0 ? Math.min(asked, room) : room },
+			missed.id,
+		),
 	]);
 }
 
@@ -469,5 +481,6 @@ export function autoAdjustChangesJson(result: AutoAdjustResult): AutoAdjustChang
 		reason: c.reason,
 		before: stateJson(c.before),
 		after: stateJson(c.after),
+		...(c.structureFrom != null ? { structure_from: c.structureFrom } : {}),
 	}));
 }

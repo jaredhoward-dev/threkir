@@ -143,6 +143,22 @@ void _expectServerRules(AutoAdjustInput input, AutoAdjustResult result) {
     after += c.after.targetDistanceM ?? 0;
   }
   expect((after * 100).round() <= (before * 100).round(), isTrue);
+  final taken = [
+    for (final c in result.changes)
+      if (c.structureFrom != null) c.structureFrom!,
+  ];
+  expect(taken.toSet().length, taken.length);
+  for (final c in result.changes) {
+    if (c.structureFrom == null) continue;
+    final week = input.weeks.firstWhere((w) => w.workouts.any((wo) => wo.id == c.workoutId));
+    final source = week.workouts.firstWhere((wo) => wo.id == c.structureFrom);
+    expect(source.id, isNot(c.workoutId));
+    expect(source.scheduledDate.compareTo(input.todayIso) < 0, isTrue);
+    expect(source.completed || source.skipped, isFalse);
+    expect(source.kind, c.after.kind);
+    expect(c.after.kind, isNot(c.before.kind));
+    expect(c.after.kind, anyOf('tempo', 'interval', 'marathon_pace'));
+  }
   for (final c in result.changes) {
     final nothingToGive = c.before.kind == 'rest' || (c.before.targetDistanceM ?? 0) == 0;
     if (nothingToGive && c.after.kind != c.before.kind) expect(c.after.kind, anyOf('rest', 'easy'));
@@ -274,6 +290,60 @@ void main() {
       autoAdjustPlan(_plan(today: '2031-03-12', missed: ['w1d1'], skipped: ['w1d2', 'w1d3'])),
       isNull,
     );
+  });
+
+  test('autoAdjustPlan: the day that takes a missed session names it, so the server copies its paces', () {
+    final result = autoAdjustPlan(_plan(today: '2031-03-12', missed: ['w1d1']))!;
+    expect(
+      [
+        for (final c in result.changes) [c.workoutId, c.structureFrom],
+      ],
+      [
+        ['w1d2', 'w1d1'],
+      ],
+    );
+    expect(autoAdjustChangesJson(result), [
+      {
+        'workout_id': 'w1d2',
+        'reason': 'move_key_session',
+        'before': {'scheduled_date': '2031-03-12', 'kind': 'easy', 'target_distance_m': 6000},
+        'after': {'scheduled_date': '2031-03-12', 'kind': 'tempo', 'target_distance_m': 6000},
+        'structure_from': 'w1d1',
+      },
+    ]);
+    final shortDay = autoAdjustPlan(_plan(today: '2031-03-12', missed: ['w1d1'], easyMetres: 9000))!;
+    expect(
+      [
+        for (final c in shortDay.changes) [c.workoutId, c.after.targetDistanceM, c.structureFrom],
+      ],
+      [
+        ['w1d2', 8000, 'w1d1'],
+      ],
+    );
+  });
+
+  test('autoAdjustPlan: a swap, an easy run, a make-up and an eased week name no session', () {
+    final results = [
+      autoAdjustPlan(_plan(today: '2031-03-18', missed: ['w1d5', 'w1d6', 'w2d0'])),
+      autoAdjustPlan(_plan(
+        today: '2031-03-11',
+        missed: ['w0d5', 'w0d6', 'w1d0'],
+        skipped: ['w1d2', 'w1d3', 'w1d5'],
+      )),
+      autoAdjustPlan(_plan(today: '2031-03-17', missed: ['w1d6'], longs: [16000, 18000, 15000, 22000, 12000])),
+      autoAdjustPlan(_plan(
+        today: '2031-03-17',
+        pause: const AutoAdjustPause(fromIso: '2031-03-07', untilIso: '2031-03-17'),
+      )),
+    ];
+    expect(
+      [for (final r in results) r?.changes.first.reason.wire],
+      ['move_key_session', 'drop_key_session', 'make_up_long', 'ramp_after_pause'],
+    );
+    for (final r in results) {
+      expect(r!.changes.every((c) => c.structureFrom == null), isTrue);
+      expect(autoAdjustChangesJson(r).every((c) => !c.containsKey('structure_from')), isTrue);
+    }
   });
 
   test('autoAdjustPlan: a missed long run is made up from the easy running of the same week', () {
