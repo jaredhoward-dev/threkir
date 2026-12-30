@@ -1,7 +1,9 @@
 -- Three corrections to the plan adjustment functions after review (issue
 -- #1753). Both bodies are those of 20280731100100 with the changes named
 -- here; the owner check still comes first, a repeat still answers before the
--- Pro gate, and PADJ1 / PADJ2 / PADJ3 are unchanged.
+-- Pro gate, and PADJ1 / PADJ3 are unchanged. PADJ2 is gone: a plan a coach
+-- assigned adjusts like any other and the coach is told (20280731100300,
+-- decisions § 3596).
 --
 -- 1. Distances are rounded to the column's two decimal places on the way in.
 --    plan_workouts.target_distance_m is numeric(10,2) and a client's
@@ -62,7 +64,6 @@ declare
   v_end date;
   v_status text;
   v_is_template boolean;
-  v_coach uuid;
   v_existing uuid;
   v_tz text;
   v_today date;
@@ -94,8 +95,8 @@ begin
       message = 'apply_plan_adjustment: not authenticated';
   end if;
 
-  select tp.user_id, tp.start_date, tp.end_date, tp.status, tp.is_template, tp.assigned_by_coach_id
-    into v_owner, v_start, v_end, v_status, v_is_template, v_coach
+  select tp.user_id, tp.start_date, tp.end_date, tp.status, tp.is_template
+    into v_owner, v_start, v_end, v_status, v_is_template
   from public.training_plans tp
   where tp.id = p_plan_id
   for update;
@@ -114,11 +115,6 @@ begin
 
   if not public.is_pro() then
     raise exception using errcode = 'PADJ1', message = 'pro_required';
-  end if;
-
-  if v_coach is not null and v_coach <> caller
-     and private.is_active_coach_of(v_coach, caller) then
-    raise exception using errcode = 'PADJ2', message = 'coach_assigned_plan';
   end if;
 
   if v_status <> 'active' or v_is_template then
@@ -344,6 +340,7 @@ begin
   insert into public.plan_adjustments (plan_id, user_id, trigger, week_index, occurrence_key, changes)
   values (p_plan_id, caller, p_trigger, p_week_index, p_occurrence_key, v_stored)
   returning id into v_new;
+  perform private.notify_coach_of_plan_adjustment(p_plan_id);
   return v_new;
 end;
 $$;
@@ -373,6 +370,10 @@ drop function public.revert_plan_adjustment(uuid);
 -- is asked once: 0 means nothing could go back (every workout was run,
 -- skipped, changed since, or is in the past) and the client says so. An
 -- adjustment already reverted returns 0 and writes nothing.
+--
+-- A revert sends the coach of an assigned plan nothing; it takes back their
+-- unread 'plan_adjusted' notice when the whole adjustment went back and no
+-- other is in place (private.withdraw_plan_adjustment_notice, 20280731100300).
 create or replace function public.revert_plan_adjustment(p_adjustment_id uuid)
 returns integer
 language plpgsql
@@ -511,6 +512,7 @@ begin
   end if;
 
   update public.plan_adjustments set reverted_at = now() where id = p_adjustment_id;
+  perform private.withdraw_plan_adjustment_notice(p_adjustment_id, v_count);
   return v_count;
 end;
 $$;

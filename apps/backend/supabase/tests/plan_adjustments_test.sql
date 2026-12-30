@@ -124,12 +124,12 @@ select throws_ok(
   'a workout dated before today is frozen'
 );
 
-set local "request.jwt.claims" = '{"sub":"ad1ad1ad-0000-0000-0000-000000000005","role":"authenticated"}';
+set local "request.jwt.claims" = '{"sub":"ad1ad1ad-0000-0000-0000-000000000004","role":"authenticated"}';
 select throws_ok(
   $$ select apply_plan_adjustment('b0adb0ad-0000-0000-0000-000000000004', 'missed_session', 0, 'coach-1',
        jsonb_build_array(pg_temp.ch('41', 'reduce_after_gap', 1, 'easy', 6000, 1, 'easy', 5000))) $$,
-  'PADJ2', 'coach_assigned_plan',
-  'a plan an active coach assigned is left alone'
+  '42501', 'apply_plan_adjustment: not the plan owner',
+  'the coach who assigned a plan cannot adjust it for the runner'
 );
 
 set local "request.jwt.claims" = '{"sub":"ad1ad1ad-0000-0000-0000-000000000001","role":"authenticated"}';
