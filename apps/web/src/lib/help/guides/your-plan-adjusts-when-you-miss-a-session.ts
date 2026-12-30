@@ -3,7 +3,7 @@ import type { Guide } from '../types';
 export const guide: Guide = {
 	id: 'your-plan-adjusts-when-you-miss-a-session',
 	title: 'Your plan adjusts when you miss a session',
-	summary: 'With Pro, your training plan changes the rest of the week for you when you miss a session, and you can always keep the original week.',
+	summary: 'With Pro, your plan changes your next runs when you miss a key session, a long run or several days, and you can always keep the original week.',
 	kind: 'explainer',
 	category: 'running',
 	audience: ['runner'],
@@ -16,7 +16,7 @@ export const guide: Guide = {
 			blocks: [
 				{
 					type: 'p',
-					text: 'Life gets in the way of a plan. When you miss a session, Threkir works out what the rest of that week should look like and, with Pro, changes it for you. You do not have to tap anything.',
+					text: 'Life gets in the way of a plan. When you miss a key session, a long run or several days in a row, Threkir works out what your next runs should look like and, with Pro, changes them for you. You do not have to tap anything.',
 				},
 				{
 					type: 'p',
@@ -30,7 +30,7 @@ export const guide: Guide = {
 				{
 					type: 'list',
 					items: [
-						'You miss one session.',
+						'You miss a key session, such as a tempo or interval run.',
 						'You miss a long run.',
 						'You miss several days in a row.',
 						'You come back after pausing your plan.',
@@ -38,7 +38,7 @@ export const guide: Guide = {
 				},
 				{
 					type: 'p',
-					text: 'Threkir checks when you open the app, so a change appears the next time you look, not the moment you miss a run.',
+					text: 'Threkir checks when you open your plan, so a change appears the next time you look at it, not the moment you miss a run. An easy run you miss is simply let go: nothing changes for it.',
 				},
 			],
 		},

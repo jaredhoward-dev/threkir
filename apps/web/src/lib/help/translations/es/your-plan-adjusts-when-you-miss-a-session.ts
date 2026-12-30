@@ -3,14 +3,14 @@ import type { GuideTranslation } from '../../types';
 export const translation: GuideTranslation = {
 	id: 'your-plan-adjusts-when-you-miss-a-session',
 	title: 'Tu plan se ajusta cuando te saltas una sesión',
-	summary: 'Con Pro, tu plan de entrenamiento cambia por ti el resto de la semana cuando te saltas una sesión, y siempre puedes conservar la semana original.',
+	summary: 'Con Pro, tu plan cambia tus próximas carreras cuando te saltas una sesión clave, una tirada larga o varios días, y siempre puedes conservar la semana original.',
 	sections: [
 		{
 			heading: 'Qué hace',
 			blocks: [
 				{
 					type: 'p',
-					text: 'A veces surgen imprevistos que complican un plan. Cuando te saltas una sesión, Threkir calcula cómo debería quedar el resto de esa semana y, con Pro, lo cambia por ti. No tienes que tocar nada.',
+					text: 'A veces la vida se cruza con un plan. Cuando te saltas una sesión clave, una tirada larga o varios días seguidos, Threkir calcula cómo deberían ser tus próximas carreras y, con Pro, las cambia por ti. No tienes que tocar nada.',
 				},
 				{
 					type: 'p',
@@ -24,7 +24,7 @@ export const translation: GuideTranslation = {
 				{
 					type: 'list',
 					items: [
-						'Te saltas una sesión.',
+						'Te saltas una sesión clave, como un ritmo tempo o unas series.',
 						'Te saltas una tirada larga.',
 						'Te saltas varios días seguidos.',
 						'Vuelves después de pausar tu plan.',
@@ -32,7 +32,7 @@ export const translation: GuideTranslation = {
 				},
 				{
 					type: 'p',
-					text: 'Threkir lo comprueba cuando abres la app, así que el cambio aparece la próxima vez que mires, no en el momento en que te saltas un entrenamiento.',
+					text: 'Threkir lo comprueba cuando abres tu plan, así que el cambio aparece la próxima vez que lo mires, no en el momento en que te saltas una carrera. Un rodaje suave que te saltas simplemente se deja pasar: no cambia nada por él.',
 				},
 			],
 		},
@@ -89,16 +89,16 @@ export const translation: GuideTranslation = {
 	],
 	sources: {
 		title: 'ae4fc384b8f29add',
-		summary: 'a796a6cf13c6c812',
+		summary: 'd1b5b6b9db2c7ce1',
 		's0.heading': 'c74ea9dc9cd25b58',
-		's0.b0': '370ff1b65c9ab4e4',
+		's0.b0': '4d4d13be2e6dffff',
 		's0.b1': 'e2b30616edcb28af',
 		's1.heading': 'dc120e888b431427',
-		's1.b0.i0': 'c74616d92431287d',
+		's1.b0.i0': '04ca151eb4dfbf1e',
 		's1.b0.i1': 'ead84f4fb757ca0f',
 		's1.b0.i2': '87f21dd47387bac3',
 		's1.b0.i3': '178797b0572d489f',
-		's1.b1': 'b826c9537d5d35c8',
+		's1.b1': '0d3676720732af06',
 		's2.heading': 'f19b41939205e435',
 		's2.b0.i0': 'b3b37b02fd467db1',
 		's2.b0.i1': '7f71eafa5764e403',

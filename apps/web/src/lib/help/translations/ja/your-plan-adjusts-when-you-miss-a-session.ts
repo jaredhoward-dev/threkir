@@ -3,14 +3,14 @@ import type { GuideTranslation } from '../../types';
 export const translation: GuideTranslation = {
 	id: 'your-plan-adjusts-when-you-miss-a-session',
 	title: 'セッションを逃すとプランが調整されます',
-	summary: 'Proでは、セッションを逃したときにトレーニングプランがその週の残りを自動で変更し、元の週はいつでも残せます。',
+	summary: 'Proなら、ポイント練習やロング走、または数日続けて休んだときにプランが次のランを自動で変更し、元の週にはいつでも戻せます。',
 	sections: [
 		{
 			heading: 'できること',
 			blocks: [
 				{
 					type: 'p',
-					text: '予定どおりにいかないこともあります。セッションを逃すと、Threkirがその週の残りをどうすべきかを計算し、Proならプランを自動で変更します。何もタップする必要はありません。',
+					text: '予定どおりにいかないこともあります。ポイント練習やロング走、または数日続けて休んだとき、Threkirは次のランをどうすべきかを計算し、Proなら自動で変更します。タップは不要です。',
 				},
 				{
 					type: 'p',
@@ -24,7 +24,7 @@ export const translation: GuideTranslation = {
 				{
 					type: 'list',
 					items: [
-						'セッションを1回逃したとき。',
+						'テンポ走やインターバル走などのポイント練習を休んだとき。',
 						'ロング走を逃したとき。',
 						'何日か続けて逃したとき。',
 						'プランを一時停止したあとに戻ってきたとき。',
@@ -32,7 +32,7 @@ export const translation: GuideTranslation = {
 				},
 				{
 					type: 'p',
-					text: 'Threkirはアプリを開いたときに確認します。そのため、変更はランを逃した瞬間ではなく、次にアプリを見たときに表示されます。',
+					text: 'Threkirはプランを開いたときに確認します。そのため、変更はランを休んだ瞬間ではなく、次にプランを見たときに表示されます。休んだイージーランはそのまま見送られ、変更は行われません。',
 				},
 			],
 		},
@@ -89,16 +89,16 @@ export const translation: GuideTranslation = {
 	],
 	sources: {
 		title: 'ae4fc384b8f29add',
-		summary: 'a796a6cf13c6c812',
+		summary: 'd1b5b6b9db2c7ce1',
 		's0.heading': 'c74ea9dc9cd25b58',
-		's0.b0': '370ff1b65c9ab4e4',
+		's0.b0': '4d4d13be2e6dffff',
 		's0.b1': 'e2b30616edcb28af',
 		's1.heading': 'dc120e888b431427',
-		's1.b0.i0': 'c74616d92431287d',
+		's1.b0.i0': '04ca151eb4dfbf1e',
 		's1.b0.i1': 'ead84f4fb757ca0f',
 		's1.b0.i2': '87f21dd47387bac3',
 		's1.b0.i3': '178797b0572d489f',
-		's1.b1': 'b826c9537d5d35c8',
+		's1.b1': '0d3676720732af06',
 		's2.heading': 'f19b41939205e435',
 		's2.b0.i0': 'b3b37b02fd467db1',
 		's2.b0.i1': '7f71eafa5764e403',
