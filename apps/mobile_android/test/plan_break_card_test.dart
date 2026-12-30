@@ -337,7 +337,7 @@ void main() {
     await tester.tap(find.byKey(const Key('planBreakDismiss')));
     await tester.pumpAndSettle();
     expect(prefs.writes, [
-      {'plan_id': 'plan-1', 'from': shiftIsoDate(_s, 8), 'until': '2026-07-07'}
+      {'plan_id': 'plan-1', 'from': shiftIsoDate(_s, 8), 'until': '2026-07-07', 'answer': 'kept'}
     ]);
     expect(training.calls, isEmpty);
     expect(find.byKey(const Key('planBreakCard')), findsNothing);

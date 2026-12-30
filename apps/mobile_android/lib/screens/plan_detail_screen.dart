@@ -38,6 +38,8 @@ import '../plan_adherence.dart';
 import '../plan_adjustment_view.dart';
 import '../plan_adjustments_store.dart';
 import '../plan_auto_adjust.dart';
+import '../revenuecat.dart' show ProStore, RevenueCatProStore;
+import 'settings_pro_screen.dart';
 import '../plan_current.dart';
 import '../plan_progress.dart';
 import '../plan_replan.dart';
@@ -209,8 +211,13 @@ class PlanDetailScreen extends StatefulWidget {
   /// The plan that adjusts itself (issue #1753). Null reads Supabase.
   final PlanAdjustmentsApi? planAdjustmentsApi;
 
-  /// Whether the runner is Pro. Null asks `is_pro` through the app's client.
+  /// Whether the runner is Pro. Null asks the store's entitlement and the
+  /// server tier, and takes either (`proFromEitherSource`).
   final Future<bool> Function()? loadPro;
+
+  /// The store whose entitlement counts as Pro beside the server tier. Null
+  /// uses RevenueCat.
+  final ProStore? proStore;
 
   /// Replaces the free runner's link to the Pro screen.
   @visibleForTesting
@@ -239,6 +246,7 @@ class PlanDetailScreen extends StatefulWidget {
     this.openRaceOverride,
     this.planAdjustmentsApi,
     this.loadPro,
+    this.proStore,
     this.openProOverride,
     this.autoAdjust = autoAdjustPlan,
   });
@@ -336,11 +344,15 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
     final adjustmentsApi = widget.planAdjustmentsApi ??
         (ApiClient.isInitialized ? SupabasePlanAdjustmentsApi() : null);
     if (adjustmentsApi != null) {
+      final training = widget.training;
       _adjustments = PlanAdjustmentsController(
         api: adjustmentsApi,
-        loadPro: widget.loadPro ?? _planChangeApi?.isPro,
-        onChanged: () =>
-            widget.training.serverMayHaveChanged(shareReadsOut: false),
+        loadPro: widget.loadPro ?? _loadProFromEitherSource,
+        // Runs after this screen is gone too: the write happened anyway.
+        onChanged: () {
+          _dropPreviewsOfTheOldPlan();
+          training.serverMayHaveChanged(shareReadsOut: false);
+        },
         onApplyFailed: _onAdjustmentFailed,
       )..addListener(_onAdjustmentsChanged);
     }
@@ -563,7 +575,11 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
           _isOwner(loaded)) {
         _reviewOffered = true;
         await runsLoaded;
+        // As for the make-up link: an adjustment the plan just made, or is
+        // about to make, outranks a preview worked out from the old plan.
+        await adjustmentsSynced;
         if (!mounted || _plan == null) return;
+        if (_adjustmentOutranksPreviews) return;
         if (review == PlanReview.adaptive) {
           _proposeAdaptiveReplan(_plan!);
         } else {
@@ -996,7 +1012,8 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
       await controller.sync(
         planId: p.id,
         now: widget.now(),
-        propose: canAdjust ? () => _proposeAutoAdjust(p) : null,
+        propose:
+            canAdjust ? (handled) => _proposeAutoAdjust(p, handled) : null,
         // The server refuses a plan an active coach assigned, and this
         // screen cannot tell an active coach from a former one, so a free
         // runner is not told Pro would have adjusted a coach's plan.
@@ -1007,7 +1024,58 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
     }
   }
 
-  AutoAdjustResult? _proposeAutoAdjust(TrainingPlanRow p) {
+  late final ProStore _proStore = widget.proStore ??
+      RevenueCatProStore(() => Supabase.instance.client.auth.currentUser?.id);
+
+  Future<bool> _loadProFromEitherSource() => proFromEitherSource(
+        server: _planChangeApi?.isPro,
+        store: () async => await _proStore.loadEntitlement() != null,
+      );
+
+  /// A preview built from the plan as it was must not be accepted over the
+  /// plan as an adjustment or its revert just left it.
+  void _dropPreviewsOfTheOldPlan() {
+    if (!mounted) return;
+    if (_replanPreview == null &&
+        _taperPreview == null &&
+        _makeUpAnswers == null &&
+        _adaptiveInfo == null) {
+      return;
+    }
+    setState(() {
+      _replanPreview = null;
+      _taperPreview = null;
+      _makeUpAnswers = null;
+      _adaptiveInfo = null;
+    });
+  }
+
+  /// While the plan's own check runs, or its adjustment covers a recent
+  /// miss, nothing else is offered about that miss: not the prompt, not the
+  /// make-up link, not a re-plan preview opened from Home.
+  bool get _adjustmentOutranksPreviews {
+    final a = _adjustments;
+    return a != null &&
+        (a.checking || planAdjustmentCoversRecentMiss(a.shown, widget.now()));
+  }
+
+  /// The free runner's link: the Pro screen, then Pro is asked again, so a
+  /// trial or purchase made there takes the line away.
+  Future<void> _openPro() async {
+    final override = widget.openProOverride;
+    if (override != null) {
+      override();
+    } else {
+      await Navigator.of(context).push(MaterialPageRoute<void>(
+        settings: ScreenName.settingsPro.settings,
+        builder: (_) => SettingsProScreen(apiClient: _planChangeApi),
+      ));
+    }
+    if (mounted) await _syncAdjustments(Future<void>.value());
+  }
+
+  AutoAdjustResult? _proposeAutoAdjust(
+      TrainingPlanRow p, Set<String> handledKeys) {
     final brk = _breakState(p);
     return widget.autoAdjust(AutoAdjustInput(
       planId: p.id,
@@ -1016,8 +1084,11 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
       pause: answeredBreakPause(
         dismissalLoaded: brk.dismissalLoaded,
         offerShowing: brk.showing,
+        answerWasDismissal: brk.answerWasDismissal,
         window: brk.window,
       ),
+      handledKeys: handledKeys,
+      answeredIds: answeredMissIds(_byWeek.values.expand((x) => x)),
     ));
   }
 
@@ -1031,7 +1102,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
       !FinishPlanCard.shows(
           status: p.status, endDate: p.endDate, now: widget.now()) &&
       !_breakState(p).showing &&
-      !planAdjustmentCoversRecentMiss(_adjustments?.shown, widget.now());
+      !_adjustmentOutranksPreviews;
 
   /// The break offer (decisions § 2128), for the owner's active plan only.
   /// While it shows it outranks the missed-workout prompt, here and for
@@ -2537,7 +2608,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
           PlanAdjustmentCard(
             key: const Key('planDetailAdjustment'),
             controller: adjustments,
-            onSeePro: widget.openProOverride,
+            onSeePro: _openPro,
           ),
         if (todayWorkout != null)
           TodaysWorkoutCard(

@@ -123,7 +123,7 @@ class _Adjustments implements PlanAdjustmentsApi {
 
   @override
   Future<List<PlanAdjustmentRecord>> recent(
-      String planId, DateTime since) async {
+      String planId, DateTime? since) async {
     reads++;
     if (fail) throw Exception('offline');
     return [
@@ -159,7 +159,7 @@ class _Adjustments implements PlanAdjustmentsApi {
       throw UnimplementedError();
 
   @override
-  Future<void> revert(String adjustmentId) => throw UnimplementedError();
+  Future<int> revert(String adjustmentId) => throw UnimplementedError();
 }
 
 Future<AppLocalizations> _pump(WidgetTester tester, _Training training,
@@ -254,7 +254,8 @@ void main() {
         findsOneWidget);
   });
 
-  testWidgets('a failed adjustments read costs Home nothing', (tester) async {
+  testWidgets('a failed adjustments read holds the prompt back and costs '
+      'Home nothing else', (tester) async {
     final adjustments = _Adjustments(fail: true);
     final l10n = await _pump(tester, _Training(), adjustments: adjustments);
     await pumpUntil(tester, () => adjustments.reads > 0,
@@ -263,7 +264,8 @@ void main() {
     await tester.pump();
 
     expect(find.byKey(const ValueKey('dashboardMissedPrompt-missed')),
-        findsOneWidget);
+        findsNothing,
+        reason: 'Home cannot rule out that the plan already handled the miss');
     expect(find.text(l10n.todaysWorkoutToday), findsOneWidget);
   });
 

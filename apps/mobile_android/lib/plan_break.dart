@@ -178,6 +178,16 @@ bool isBreakDismissed(Object? pref, String planId, String fromIso) {
   return pref['plan_id'] == planId && pref['from'] == fromIso;
 }
 
+/// Whether the runner answered the break offer with "Keep the plan as it
+/// is", as opposed to accepting a change that re-ran the missed weeks. Only
+/// the dismissal marks the stored answer, with `answer: 'kept'`; an accepted
+/// change writes no `answer`, and neither did any value from before the
+/// marker existed. No `answer` therefore reads as accepted, the safe side:
+/// the weeks were already re-run, and easing the week back on top would
+/// change the plan twice. Web twin: the same field on `plan_break_dismissed`.
+bool breakAnswerWasDismissal(Object? pref) =>
+    pref is Map && pref['answer'] == 'kept';
+
 /// Whether the break offer is on screen: a break to offer that the runner has
 /// not answered. While it is, a host shows neither the missed-workout prompt
 /// nor the plan nudge card, and a make-up deep link only opens the plan: those

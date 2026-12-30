@@ -715,8 +715,13 @@ class _TodayScreenState extends State<TodayScreen>
   /// (`planAdjustmentCoversRecentMiss`).
   ({String planId, PlanAdjustmentRecord record})? _planAdjustment;
 
-  /// Off the critical path (L4): the cards it holds back are drawn without
-  /// it until it answers, and a failed read changes nothing.
+  /// The plan whose adjustments have been read. Until they are, Home cannot
+  /// rule out that a miss was already handled, so it asks nothing about it:
+  /// the plan screen, which checks for itself, is one tap away.
+  String? _planAdjustmentKnownFor;
+
+  /// Off the critical path (L4): nothing but the two cards about a miss
+  /// waits for it, and a failed read leaves them held back.
   Future<void> _refreshPlanAdjustment(String planId) async {
     final api = _planAdjustmentsApi;
     if (api == null) return;
@@ -724,17 +729,24 @@ class _TodayScreenState extends State<TodayScreen>
       final record = await readShownPlanAdjustment(api, planId, DateTime.now());
       if (!mounted) return;
       final next = record == null ? null : (planId: planId, record: record);
-      if (next?.record.id == _planAdjustment?.record.id &&
+      if (_planAdjustmentKnownFor == planId &&
+          next?.record.id == _planAdjustment?.record.id &&
           next?.planId == _planAdjustment?.planId) {
         return;
       }
-      setState(() => _planAdjustment = next);
+      setState(() {
+        _planAdjustmentKnownFor = planId;
+        _planAdjustment = next;
+      });
     } catch (e) {
       debugPrint('dashboard plan adjustment read failed: $e');
     }
   }
 
   bool _adjustmentCoversMiss(String planId, DateTime now) {
+    if (_planAdjustmentsApi != null && _planAdjustmentKnownFor != planId) {
+      return true;
+    }
     final held = _planAdjustment;
     return held != null &&
         held.planId == planId &&
