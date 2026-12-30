@@ -79,11 +79,19 @@ class AutoAdjustChange {
   final AutoAdjustWorkoutState before;
   final AutoAdjustWorkoutState after;
 
+  /// The missed key session this day takes over. The server copies that
+  /// session's own paces, heart-rate and effort targets onto the day, and
+  /// its steps and duration too when the day runs its full distance. The
+  /// client names the session and never sends the targets, so it cannot
+  /// ask for a harder one.
+  final String? structureFrom;
+
   const AutoAdjustChange({
     required this.workoutId,
     required this.reason,
     required this.before,
     required this.after,
+    this.structureFrom,
   });
 }
 
@@ -270,6 +278,7 @@ AutoAdjustChange _keep(
   String? scheduledDate,
   String? kind,
   double? targetDistanceM,
+  String? structureFrom,
 }) {
   final before = wo.targetDistanceM;
   return AutoAdjustChange(
@@ -287,6 +296,7 @@ AutoAdjustChange _keep(
           ? before
           : _fromCents(_toCents(targetDistanceM)),
     ),
+    structureFrom: structureFrom,
   );
 }
 
@@ -504,6 +514,7 @@ AutoAdjustResult? _missedSession(_Frame f, ReplanWeek cur) {
       AutoAdjustReason.moveKeySession,
       kind: missed.kind,
       targetDistanceM: asked > 0 ? math.min(asked, room) : room,
+      structureFrom: missed.id,
     ),
   ]);
 }
@@ -587,6 +598,7 @@ List<Map<String, Object?>> autoAdjustChangesJson(AutoAdjustResult result) {
         'reason': c.reason.wire,
         'before': _stateJson(c.before),
         'after': _stateJson(c.after),
+        if (c.structureFrom != null) 'structure_from': c.structureFrom,
       },
   ];
 }
