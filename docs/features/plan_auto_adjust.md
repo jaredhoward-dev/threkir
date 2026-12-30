@@ -81,15 +81,25 @@ Guarantees of the engine: every result `autoAdjustPlan` returns keeps all of the
 - **Done and skipped workouts are left alone.** Engine, and enforced by `apply_plan_adjustment` (it answers `stale`).
 - **The taper is sacred.** Nothing in a `taper` or `race` week changes. Engine, and enforced by `apply_plan_adjustment`.
 - **Race day never moves.** A `race` workout and the workout on the plan's last day are never touched. Engine, and enforced by `apply_plan_adjustment`.
-- **No distance is added.** The distances after, at two decimal places, never add up to more than the distances before. Engine, and enforced by `apply_plan_adjustment` on the sum.
+- **No distance is added.** The distances after, at two decimal places, never add up to more than the distances before. Engine, and enforced by `apply_plan_adjustment`, which rounds each distance to two decimals before it compares, sums and stores.
 - **No workout leaves its plan week.** Engine, and enforced by `apply_plan_adjustment`.
-- **A date only changes as a swap** of two workouts of the same plan week, and both are in the result. Engine guarantee.
-- **A rest day never becomes a session**, and a workout with no distance is never given one. Engine guarantee.
+- **A date only changes as a swap** of two workouts of the same plan week, and both are in the result, also in a week with empty days. Engine, and enforced by `apply_plan_adjustment` (a move onto a day no other change frees is refused).
+- **No session from nothing.** A rest day, or a session with no distance (a timed one), keeps its kind or becomes `rest` or `easy`, nothing harder, and is never the day that takes a missed session. Engine, and enforced by `apply_plan_adjustment`.
 - **A key session only lands on an easy day with no hard day beside it**, and only at that day's distance or less. Engine guarantee.
 - **Nothing is added after missed days.** While a run of missed days is on, and for the sessions missed inside it afterwards, no long run is stretched and no key session is moved onto another day. Engine guarantee.
 - **A miss the runner answered starts nothing.** Engine guarantee, given `answeredIds`.
 - **One adjustment per call**, of at most 20 changes. Engine; `apply_plan_adjustment` refuses more than 20.
 - **One adjustment per key.** Engine, given `handledKeys`; `apply_plan_adjustment` also answers a repeated key with the first row's id and writes nothing.
+
+## Keep the original week
+
+`revert_plan_adjustment` puts back what it still can and returns how many workouts it restored. It skips a workout that is now done or skipped, one whose day (now, or the day it would go back to) is before today, and one that no longer matches what the adjustment left. So a revert can leave part of an adjustment in place, or restore nothing and return 0; the host says which.
+
+The engine does not look at reverts. The row keeps its key whether its changes were put back in whole, in part or not at all, the host passes that key in `handledKeys`, and the rule proposes nothing more for that occurrence. A half-restored week is not a new miss: nothing in it is past and undone that was not before.
+
+## What the host supplies
+
+`handledKeys` and `answeredIds` come from the host, not from the plan snapshot: the engine cannot see `plan_adjustments` rows or the runner's answers to the missed-workout prompt. A host that leaves them out gets the rules without those two guarantees; the server still refuses a second row for the same key.
 
 ## The occurrence key
 
