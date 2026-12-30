@@ -678,7 +678,8 @@ void main() {
 
   group('benefits', () {
     const racePlan =
-        'Your training plan for a race changes itself when you miss a run.';
+        'When you open your race plan after missing a key session, a long '
+        'run or several days in a row, it adjusts itself.';
     const coach =
         '10 AI Coach messages a day instead of 2, with longer answers.';
     const platePhoto = 'Log a meal by taking a photo of it.';

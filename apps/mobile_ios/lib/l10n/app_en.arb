@@ -14770,7 +14770,7 @@
   "@proBenefitsTitle": {
     "description": "Heading above the list of what a Pro subscription gives, on the Pro screen"
   },
-  "proBenefitRacePlan": "Your training plan for a race changes itself when you miss a run.",
+  "proBenefitRacePlan": "When you open your race plan after missing a key session, a long run or several days in a row, it adjusts itself.",
   "@proBenefitRacePlan": {
     "description": "First Pro benefit: the training plan for a race re-plans itself after a missed run. The free app only suggests a change the runner must accept"
   },
@@ -30238,23 +30238,23 @@
   "@planBreakWeeksMore": {
     "description": "Accessible label of the button raising how many weeks run again"
   },
-  "planAdjustTitle": "We adjusted your week",
+  "planAdjustTitle": "We adjusted your plan",
   "@planAdjustTitle": {
     "description": "Heading of the card saying the Pro plan adjusted itself"
   },
-  "planAdjustWhyMissedSession": "You missed a workout, so we moved things to keep your week on track.",
+  "planAdjustWhyMissedSession": "You missed a key session, so we moved it to an easy day.",
   "@planAdjustWhyMissedSession": {
     "description": "Why the plan adjusted itself: a workout was missed"
   },
-  "planAdjustWhyMissedLongRun": "You missed your long run, so we made room for it this week.",
+  "planAdjustWhyMissedLongRun": "You missed a long run, so we made your next long run longer and your easy runs shorter.",
   "@planAdjustWhyMissedLongRun": {
     "description": "Why the plan adjusted itself: the long run was missed"
   },
-  "planAdjustWhyMissedDays": "You missed a few days, so this week is a little lighter.",
+  "planAdjustWhyMissedDays": "You missed several days in a row, so we made your first sessions back easier.",
   "@planAdjustWhyMissedDays": {
     "description": "Why the plan adjusted itself: several days were missed"
   },
-  "planAdjustWhyPauseReturn": "You are back from a break, so this week starts gently.",
+  "planAdjustWhyPauseReturn": "You are back from a break, so we made your first week back lighter.",
   "@planAdjustWhyPauseReturn": {
     "description": "Why the plan adjusted itself: the runner is back from a break"
   },
@@ -30314,6 +30314,14 @@
   "@planAdjustKept": {
     "description": "Banner after the original week was restored"
   },
+  "planAdjustKeptSome": "We put back the sessions we could. The others had changed since.",
+  "@planAdjustKeptSome": {
+    "description": "Banner after Keep the original week put back only some of the changed sessions"
+  },
+  "planAdjustKeptNone": "There was nothing to put back.",
+  "@planAdjustKeptNone": {
+    "description": "Banner after Keep the original week found nothing it could put back"
+  },
   "planAdjustKeepFailed": "Couldn't bring your original week back: {error}",
   "@planAdjustKeepFailed": {
     "description": "Banner when restoring the original week failed, with the reason",
@@ -30332,7 +30340,7 @@
       }
     }
   },
-  "planAdjustFreeLine": "{count, plural, =1{With Pro, your plan would have adjusted 1 workout for you this week.} other{With Pro, your plan would have adjusted {count} workouts for you this week.}}",
+  "planAdjustFreeLine": "{count, plural, =1{With Pro, your plan would have adjusted 1 workout for you.} other{With Pro, your plan would have adjusted {count} workouts for you.}}",
   "@planAdjustFreeLine": {
     "description": "One line for a runner without Pro: how many workouts Pro would have adjusted this week. Nothing was changed.",
     "placeholders": {
@@ -30802,7 +30810,7 @@
       }
     }
   },
-  "planTrialBody": "With Pro, your plan changes itself when you miss a session.",
+  "planTrialBody": "With Pro, your plan adjusts itself when you open it after missing a key session, a long run or several days in a row.",
   "@planTrialBody": {
     "description": "What the Pro trial unlocks, one plain sentence"
   },
@@ -30854,7 +30862,7 @@
   "@planTrialFailed": {
     "description": "Shown on the trial sheet when the store could not complete the purchase"
   },
-  "planTrialStarted": "Pro is on. Your plan now changes itself when you miss a session.",
+  "planTrialStarted": "Pro is on. Your plan now adjusts itself when you open it after missing a key session, a long run or several days in a row.",
   "@planTrialStarted": {
     "description": "Shown on the trial sheet once the trial has started"
   },

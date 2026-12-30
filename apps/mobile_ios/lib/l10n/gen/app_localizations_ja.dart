@@ -10604,7 +10604,8 @@ class AppLocalizationsJa extends AppLocalizations {
   String get proBenefitsTitle => 'Pro でできること';
 
   @override
-  String get proBenefitRacePlan => 'ランを休んだとき、レースに向けたトレーニングプランが自動で調整されます。';
+  String get proBenefitRacePlan =>
+      'ポイント練習やロング走、または数日続けて休んだあとにレースプランを開くと、プランが自動で調整されます。';
 
   @override
   String get proBenefitCoach => 'AIコーチへのメッセージが1日2件から10件に増え、回答も長くなります。';
@@ -22190,19 +22191,19 @@ class AppLocalizationsJa extends AppLocalizations {
   String get planBreakWeeksMore => '1週増やす';
 
   @override
-  String get planAdjustTitle => '今週の予定を調整しました';
+  String get planAdjustTitle => 'プランを調整しました';
 
   @override
-  String get planAdjustWhyMissedSession => 'ワークアウトを1回休んだため、今週の予定を組み直しました。';
+  String get planAdjustWhyMissedSession => 'ポイント練習を休んだため、楽な日に移しました。';
 
   @override
-  String get planAdjustWhyMissedLongRun => 'ロング走を休んだため、今週に入れ直しました。';
+  String get planAdjustWhyMissedLongRun => 'ロング走を休んだため、次のロング走を長くし、楽なランを短くしました。';
 
   @override
-  String get planAdjustWhyMissedDays => '数日休んだため、今週は少し軽めにしました。';
+  String get planAdjustWhyMissedDays => '数日続けて休んだため、再開後の最初の練習を軽くしました。';
 
   @override
-  String get planAdjustWhyPauseReturn => '休みから戻ったばかりなので、今週はゆっくり始めます。';
+  String get planAdjustWhyPauseReturn => '休みから戻ったばかりなので、再開後の最初の週を軽くしました。';
 
   @override
   String planAdjustLineMoved(String workout, String fromDay, String toDay) {
@@ -22231,6 +22232,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get planAdjustKept => '元の週に戻しました。';
 
   @override
+  String get planAdjustKeptSome => '戻せる練習だけ元に戻しました。ほかの練習はその後に変更されていました。';
+
+  @override
+  String get planAdjustKeptNone => '元に戻すものはありませんでした。';
+
+  @override
   String planAdjustKeepFailed(String error) {
     return '元の週に戻せませんでした：$error';
   }
@@ -22245,7 +22252,7 @@ class AppLocalizationsJa extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'Proなら、今週のワークアウト$count件をプランが自動で調整していました。',
+      other: 'Proなら、ワークアウト$count件をプランが自動で調整していました。',
     );
     return '$_temp0';
   }
@@ -22573,7 +22580,8 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get planTrialBody => 'Proなら、練習を休んだときにプランが自動で調整されます。';
+  String get planTrialBody =>
+      'Proなら、ポイント練習やロング走、または数日続けて休んだあとにプランを開くと、プランが自動で調整されます。';
 
   @override
   String planTrialChargeAnnual(String price, String date) {
@@ -22606,7 +22614,8 @@ class AppLocalizationsJa extends AppLocalizations {
   String get planTrialFailed => '無料体験を始められませんでした。プランは保存されています。';
 
   @override
-  String get planTrialStarted => 'Proが有効になりました。練習を休むと、プランが自動で調整されます。';
+  String get planTrialStarted =>
+      'Proが有効になりました。ポイント練習やロング走、または数日続けて休んだあとにプランを開くと、プランが自動で調整されます。';
 
   @override
   String get planTrialDone => 'プランを見る';
