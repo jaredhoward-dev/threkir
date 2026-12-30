@@ -12,7 +12,7 @@ This page is the engine's rule book. The pure engine is the `plan_auto_adjust` p
 4. For a Pro runner the client sends it to `apply_plan_adjustment` (`autoAdjustChangesJson` writes `p_changes`). The server re-checks its own rules (see [What it never does](#what-it-never-does)) against the stored plan, applies the changes in one transaction and records a `plan_adjustments` row. The runner sees what changed and why, with **Keep the original week** (`revert_plan_adjustment`).
 5. A free runner's client only describes the result. Nothing is written.
 
-An adjustment carries a `trigger`, the plan week it changed, an `occurrenceKey` and a list of changes. Each change is one workout's `before` and `after` (`scheduledDate`, `kind`, `targetDistanceM`) and a `reason`.
+An adjustment carries a `trigger`, the plan week it changed, an `occurrenceKey` and a list of changes. Each change is one workout's `before` and `after` (`scheduledDate`, `kind`, `targetDistanceM`) and a `reason`. The change of a day that takes over a missed key session also carries `structureFrom`, the missed session's id (`structure_from` on the wire); see [A missed key session](#a-missed-key-session-missed_session).
 
 ## What starts an adjustment
 
@@ -71,7 +71,13 @@ In a plan whose long runs only ever grow, the next long run is already longer th
 
 The missed day is in the past and stays as it is. If an easy day still ahead in the same plan week has no hard day (a key session, a long run or a race, done or still to come) on either side of it, that day takes the missed session's kind, at the smaller of the two distances, so the week's distance does not grow. The key kinds are the `tempo`, `interval` and `marathon_pace` set the rest of the training code calls quality. When no such day is left the session is let go: two hard days in a row to catch up is how runners get hurt.
 
-Because the easy day changes kind, the server clears its pace and structure; the moved session is a plain session of that kind and distance.
+**The session keeps its paces and intervals.** The change names the missed session in `structureFrom`, and `apply_plan_adjustment` copies that session's own targets onto the day from the stored row: pace zone, pace, pace range and tolerance, heart-rate and effort targets always, and its steps (`structure`) and duration when the day runs the session's full distance. A day shorter than the missed session takes the paces and is a plain session of that kind: the steps were written for the full distance, and the distance sum cannot see what longer steps would add. The same holds for a missed session with no distance (a timed one). Steps saved before the structure trigger existed, which it would refuse now, are not copied.
+
+The client names the session and sends no pace and no step, so a client that is wrong or tampered with has nowhere to put a harder workout: anything else it sends is not read. The server takes the targets only from a session of the kind the day becomes, in the same plan week, dated before today and before the day, not done and not skipped. When the named row is not that (the runner has since run it, skipped it, moved it or changed its kind), the answer is `stale`, the client reads the plan again and the engine decides again. A change that names a session without the day becoming a key session from another kind, names one twice, or names something that is not an id is refused (`22023`).
+
+The missed session is read and never written. The day's own targets go into the change's `restore`, so **Keep the original week** makes it the easy run it was, with its own pace.
+
+After missed days the first session back swaps days with an easy day instead ([Missed days](#missed-days-missed_days)); nothing is copied there, since each workout keeps its own row and only the dates trade.
 
 ## What it never does
 
@@ -86,6 +92,7 @@ Guarantees of the engine: every result `autoAdjustPlan` returns keeps all of the
 - **A date only changes as a swap** of two workouts of the same plan week, and both are in the result, also in a week with empty days. Engine, and enforced by `apply_plan_adjustment` (a move onto a day no other change frees is refused).
 - **No session from nothing.** A rest day, or a session with no distance (a timed one), keeps its kind or becomes `rest` or `easy`, nothing harder, and is never the day that takes a missed session. Engine, and enforced by `apply_plan_adjustment`.
 - **A key session only lands on an easy day with no hard day beside it**, and only at that day's distance or less. Engine guarantee.
+- **A day that takes a session takes that session's targets, never the client's.** The engine names the missed session and sends no pace or step. `apply_plan_adjustment` reads them from the stored row, answers `stale` when the row is not a missed session of the same week and kind, and copies steps only at the session's full distance.
 - **Nothing is added after missed days.** While a run of missed days is on, and for the sessions missed inside it afterwards, no long run is stretched and no key session is moved onto another day. Engine guarantee.
 - **A miss the runner answered starts nothing.** Engine guarantee, given `answeredIds`.
 - **One adjustment per call**, of at most 20 changes. Engine; `apply_plan_adjustment` refuses more than 20.
@@ -109,4 +116,4 @@ The host passes the keys of the plan's existing rows as `handledKeys`. A rule wh
 
 ## Tests
 
-`apps/web/src/lib/training/plan_auto_adjust.test.ts` ↔ `apps/mobile_android/test/plan_auto_adjust_test.dart` (equal counts) cover each trigger, each never-rule, the swap, the paid-for make-up, mile distances (one fixed case and a sweep of 625), answered misses and the key. A set of them apply a result to the fixture as the server would, add its key to `handledKeys`, keep or advance the date and run the engine again, asserting that the week's total never grows and the same miss is never answered twice. Every result in them is also run through a check of the server's refusal rules. The RPC's own rules are pinned by the pgTAP suite beside the migration.
+`apps/web/src/lib/training/plan_auto_adjust.test.ts` ↔ `apps/mobile_android/test/plan_auto_adjust_test.dart` (equal counts) cover each trigger, each never-rule, the swap, the session a day takes over, the paid-for make-up, mile distances (one fixed case and a sweep of 625), answered misses and the key. A set of them apply a result to the fixture as the server would, add its key to `handledKeys`, keep or advance the date and run the engine again, asserting that the week's total never grows and the same miss is never answered twice. Every result in them is also run through a check of the server's refusal rules. The RPC's own rules are pinned by the pgTAP suites beside the migration; `plan_adjustments_structure_test.sql` holds the copied targets, the revert, and what a call may not name or send.
