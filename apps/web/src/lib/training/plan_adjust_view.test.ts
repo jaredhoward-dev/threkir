@@ -1,0 +1,188 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+import {
+	ADJUSTMENT_CARD_DAYS,
+	adjustErrorKind,
+	adjustmentCoversRecentMiss,
+	latestAdjustment,
+	occurrenceHandled,
+	parseAdjustTrigger,
+	resultAdjustmentLines,
+	storedAdjustmentLines,
+	type AdjustmentRow,
+} from './plan_adjust_view';
+
+const NOW = Date.parse('2026-03-20T12:00:00Z');
+const DAY = 86_400_000;
+
+function state(date: string, kind: string, m: number | null) {
+	return { scheduled_date: date, kind, target_distance_m: m };
+}
+
+function change(id: string, before: ReturnType<typeof state>, after: ReturnType<typeof state>) {
+	return { workout_id: id, reason: 'move_key_session', before, after, restore: {} };
+}
+
+function row(over: Partial<AdjustmentRow> = {}): AdjustmentRow {
+	return {
+		id: 'a1',
+		trigger: 'missed_session',
+		week_index: 3,
+		occurrence_key: 'missed_session:2026-03-17',
+		changes: [change('w1', state('2026-03-19', 'tempo', 8000), state('2026-03-21', 'tempo', 8000))],
+		created_at: new Date(NOW - DAY).toISOString(),
+		reverted_at: null,
+		...over,
+	};
+}
+
+test('a stored change becomes a before and after line', () => {
+	assert.deepEqual(storedAdjustmentLines(row().changes), [
+		{
+			workoutId: 'w1',
+			before: { scheduledDate: '2026-03-19', kind: 'tempo', targetDistanceM: 8000 },
+			after: { scheduledDate: '2026-03-21', kind: 'tempo', targetDistanceM: 8000 },
+		},
+	]);
+});
+
+test('lines come earliest original day first', () => {
+	const lines = storedAdjustmentLines([
+		change('w2', state('2026-03-22', 'long', 16000), state('2026-03-22', 'long', 14000)),
+		change('w1', state('2026-03-19', 'tempo', 8000), state('2026-03-21', 'tempo', 8000)),
+	]);
+	assert.deepEqual(lines.map((l) => l.workoutId), ['w1', 'w2']);
+});
+
+test('a change that changed nothing is not a line', () => {
+	const same = state('2026-03-19', 'easy', 5000);
+	assert.deepEqual(storedAdjustmentLines([change('w1', same, { ...same })]), []);
+});
+
+test('a malformed change is left out, the rest kept', () => {
+	const good = change('w1', state('2026-03-19', 'easy', 5000), state('2026-03-19', 'easy', 4000));
+	const lines = storedAdjustmentLines([
+		null,
+		'x',
+		{ workout_id: 7, before: good.before, after: good.after },
+		{ workout_id: 'w2', before: good.before },
+		change('w3', state('19 March', 'easy', 5000), good.after),
+		change('w4', state('2026-03-19', '', 5000), good.after),
+		change('w5', good.before, { scheduled_date: '2026-03-19', kind: 'easy', target_distance_m: -1 }),
+		change('w6', good.before, { scheduled_date: '2026-03-19', kind: 'easy', target_distance_m: '4000' } as never),
+		good,
+	]);
+	assert.deepEqual(lines.map((l) => l.workoutId), ['w1']);
+	assert.deepEqual(storedAdjustmentLines({}), []);
+	assert.deepEqual(storedAdjustmentLines(null), []);
+});
+
+test('a workout with no distance keeps null', () => {
+	const lines = storedAdjustmentLines([
+		change('w1', state('2026-03-19', 'tempo', 8000), state('2026-03-19', 'rest', null)),
+	]);
+	assert.equal(lines[0].after.targetDistanceM, null);
+	assert.equal(lines[0].after.kind, 'rest');
+});
+
+test('an engine result gives the same lines as its stored form', () => {
+	const lines = resultAdjustmentLines({
+		trigger: 'missed_long_run',
+		weekIndex: 3,
+		occurrenceKey: 'k',
+		changes: [
+			{
+				workoutId: 'w2',
+				reason: 'make_up_long',
+				before: { scheduledDate: '2026-03-22', kind: 'easy', targetDistanceM: 6000 },
+				after: { scheduledDate: '2026-03-22', kind: 'long', targetDistanceM: 6000 },
+			},
+			{
+				workoutId: 'w1',
+				reason: 'drop_key_session',
+				before: { scheduledDate: '2026-03-20', kind: 'easy', targetDistanceM: 5000 },
+				after: { scheduledDate: '2026-03-20', kind: 'easy', targetDistanceM: 5000 },
+			},
+		],
+	});
+	assert.deepEqual(lines.map((l) => l.workoutId), ['w2']);
+});
+
+test('only the four known triggers parse', () => {
+	for (const t of ['missed_session', 'missed_long_run', 'missed_days', 'pause_return']) {
+		assert.equal(parseAdjustTrigger(t), t);
+	}
+	assert.equal(parseAdjustTrigger('weather'), null);
+});
+
+test('the newest unreverted adjustment of the last 14 days is shown', () => {
+	const view = latestAdjustment(
+		[
+			row({ id: 'old', created_at: new Date(NOW - 5 * DAY).toISOString() }),
+			row({ id: 'new', created_at: new Date(NOW - 2 * DAY).toISOString(), trigger: 'missed_days' }),
+			row({ id: 'reverted', created_at: new Date(NOW - DAY).toISOString(), reverted_at: new Date(NOW).toISOString() }),
+		],
+		NOW,
+	);
+	assert.equal(view?.id, 'new');
+	assert.equal(view?.trigger, 'missed_days');
+	assert.equal(view?.lines.length, 1);
+});
+
+test('an adjustment 14 days old or older is not shown', () => {
+	const edge = new Date(NOW - ADJUSTMENT_CARD_DAYS * DAY).toISOString();
+	assert.equal(latestAdjustment([row({ created_at: edge })], NOW), null);
+	const inside = new Date(NOW - ADJUSTMENT_CARD_DAYS * DAY + 1000).toISOString();
+	assert.equal(latestAdjustment([row({ created_at: inside })], NOW)?.id, 'a1');
+});
+
+test('a reverted adjustment, an unreadable date and no rows show nothing', () => {
+	assert.equal(latestAdjustment([row({ reverted_at: new Date(NOW).toISOString() })], NOW), null);
+	assert.equal(latestAdjustment([row({ created_at: 'yesterday' })], NOW), null);
+	assert.equal(latestAdjustment([], NOW), null);
+});
+
+test('a newest adjustment this build cannot read hides the card, not an older one', () => {
+	const rows = [
+		row({ id: 'old', created_at: new Date(NOW - 3 * DAY).toISOString() }),
+		row({ id: 'new', created_at: new Date(NOW - DAY).toISOString(), trigger: 'weather' }),
+	];
+	assert.equal(latestAdjustment(rows, NOW), null);
+	assert.equal(latestAdjustment([row({ changes: [] })], NOW), null);
+});
+
+test('an adjustment covers the missed prompt for 7 days', () => {
+	const fresh = latestAdjustment([row({ created_at: new Date(NOW - 6 * DAY).toISOString() })], NOW);
+	const older = latestAdjustment([row({ created_at: new Date(NOW - 8 * DAY).toISOString() })], NOW);
+	assert.equal(adjustmentCoversRecentMiss(fresh, NOW), true);
+	assert.ok(older);
+	assert.equal(adjustmentCoversRecentMiss(older, NOW), false);
+	assert.equal(adjustmentCoversRecentMiss(null, NOW), false);
+});
+
+test('an occurrence already adjusted is handled, reverted or not', () => {
+	const rows = [row({ occurrence_key: 'k1', reverted_at: new Date(NOW).toISOString() }), row({ occurrence_key: 'k2' })];
+	assert.equal(occurrenceHandled(rows, 'k1'), true);
+	assert.equal(occurrenceHandled(rows, 'k2'), true);
+	assert.equal(occurrenceHandled(rows, 'k3'), false);
+});
+
+test('each server refusal maps to its own state', () => {
+	assert.equal(adjustErrorKind({ code: 'PADJ1', message: 'pro_required' }), 'pro_required');
+	assert.equal(adjustErrorKind({ code: 'PADJ2', message: 'coach_assigned_plan' }), 'coach_assigned_plan');
+	assert.equal(adjustErrorKind({ code: 'PADJ3', message: 'stale' }), 'stale');
+	assert.equal(adjustErrorKind({ code: '22023' }), 'refused');
+	assert.equal(adjustErrorKind({ code: '42501' }), 'refused');
+});
+
+test('a network failure and anything unknown is a plain failure', () => {
+	assert.equal(adjustErrorKind(new TypeError('Failed to fetch')), 'failed');
+	assert.equal(adjustErrorKind({ code: '57014' }), 'failed');
+	assert.equal(adjustErrorKind(null), 'failed');
+	assert.equal(adjustErrorKind('PADJ1'), 'failed');
+});
+
+test('the message alone never decides: a Pro refusal is read from the code', () => {
+	assert.equal(adjustErrorKind({ message: 'pro_required' }), 'failed');
+});
