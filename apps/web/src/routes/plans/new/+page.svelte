@@ -16,6 +16,7 @@
 	import PlanEditor from '#lib/components/PlanEditor.svelte';
 	import PlanOverlapDialog, { trimBlockedMessage } from '#lib/components/PlanOverlapDialog.svelte';
 	import PlanTrialOffer from '#lib/components/PlanTrialOffer.svelte';
+	import { planTrialRace } from '#lib/training/plan_trial_offer.ts';
 	import { attemptPlanCreate, clonedPlanEndIso, type OverlapPlan } from '#lib/training/plan_overlap.ts';
 	import SessionPlanEditor from '#lib/components/SessionPlanEditor.svelte';
 	import RoutineEditor from '#lib/components/RoutineEditor.svelte';
@@ -115,6 +116,16 @@
 				notBeforeIso: notBeforeParam,
 			})
 		: null;
+	// The race day the wizard holds: the link's to begin with, then whatever
+	// PlanEditor reports, so a race entered there raises the same Pro offer.
+	let wizardRaceDate = $state<string | null>(racePreset?.ok ? raceDateParam : null);
+	const trialRace = $derived(
+		planTrialRace({
+			wizardRaceDateIso: wizardRaceDate,
+			linkRaceDateIso: racePreset?.ok ? raceDateParam : null,
+			linkListingId: isEntityId(raceListingParam) ? raceListingParam : null,
+		})
+	);
 	// A refusal still renders the wizard on its own defaults — we just say
 	// why the dates aren't the race's, rather than silently ignoring the link.
 	// The name field is capped; a programmatic bind bypasses that, so clamp
@@ -611,16 +622,13 @@
 				{m('plansNew.raceChained', { date: formatDate(racePreset.preset.startDate) })}
 			</p>
 		{/if}
-		{#if raceDateParam}
-			<PlanTrialOffer
-				raceDateIso={raceDateParam}
-				raceListingId={isEntityId(raceListingParam) ? raceListingParam : null}
-			/>
-		{/if}
 	{:else if raceRefusalKey}
 		<p class="picker-hint race-preset-note" data-testid="race-preset-refusal">
 			{m(raceRefusalKey)}
 		</p>
+	{/if}
+	{#if trialRace}
+		<PlanTrialOffer raceDateIso={trialRace.raceDateIso} raceListingId={trialRace.raceListingId} />
 	{/if}
 
 	<PlanEditor
@@ -635,6 +643,7 @@
 		initialStartDate={racePreset?.ok ? racePreset.preset.startDate : initialStartFromLink}
 		initialWeeks={racePreset?.ok ? racePreset.preset.weeks : undefined}
 		initialRace={racePreset?.ok && raceDateParam ? { date: raceDateParam, name: initialName ?? null } : null}
+		onraceday={(date) => (wizardRaceDate = date)}
 		notBeforeIso={notBeforeParam}
 		raceListingId={racePreset?.ok && isEntityId(raceListingParam) ? raceListingParam : null}
 		initialDescription={describeParam}
