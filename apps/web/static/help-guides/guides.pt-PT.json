@@ -4505,5 +4505,114 @@
       "live-tracking-and-safety",
       "import-your-history"
     ]
+  },
+  {
+    "id": "your-plan-adjusts-when-you-miss-a-session",
+    "lang": "pt-PT",
+    "title": "O seu plano ajusta-se quando falha um treino",
+    "summary": "Com o Pro, o seu plano de treino altera por si o resto da semana quando falha um treino, e pode sempre manter a semana original.",
+    "kind": "explainer",
+    "category": "running",
+    "audience": [
+      "runner"
+    ],
+    "requires": [
+      "pro"
+    ],
+    "platforms": [
+      "web",
+      "android",
+      "ios"
+    ],
+    "routes": [
+      "/plans/[id]"
+    ],
+    "sections": [
+      {
+        "heading": "O que faz",
+        "blocks": [
+          {
+            "type": "p",
+            "text": "Às vezes a vida atravessa-se no caminho de um plano. Quando falha um treino, o Threkir calcula como deve ficar o resto dessa semana e, com o Pro, altera-o por si. Não precisa de tocar em nada."
+          },
+          {
+            "type": "p",
+            "text": "Depois de uma alteração, o seu plano mostra o que mudou e porquê."
+          }
+        ]
+      },
+      {
+        "heading": "O que o desencadeia",
+        "blocks": [
+          {
+            "type": "list",
+            "items": [
+              "Falha um treino.",
+              "Falha um longão.",
+              "Falha vários dias seguidos.",
+              "Regressa depois de pausar o seu plano."
+            ]
+          },
+          {
+            "type": "p",
+            "text": "O Threkir verifica o plano quando a app é aberta, por isso a alteração aparece da próxima vez que abrir a app, e não no momento em que falha um treino."
+          }
+        ]
+      },
+      {
+        "heading": "O que nunca faz",
+        "blocks": [
+          {
+            "type": "list",
+            "items": [
+              "Nunca pede mais corrida do que a semana tinha antes da alteração.",
+              "Nunca muda o dia da sua prova.",
+              "Nunca mexe no polimento, as semanas mais leves antes da prova, nem na semana da prova.",
+              "Nunca altera dias que já passaram.",
+              "Nunca altera um plano atribuído pelo seu treinador."
+            ]
+          },
+          {
+            "type": "note",
+            "tone": "tip",
+            "text": "Um treino pode passar para outro dia da mesma semana, ficar mais curto ou ser retirado. Nada passa para outra semana."
+          }
+        ]
+      },
+      {
+        "heading": "Manter a semana original",
+        "blocks": [
+          {
+            "type": "p",
+            "text": "Se preferir a semana como estava, escolha manter a semana original onde a alteração é mostrada. Os seus treinos voltam aos dias e às distâncias que tinham antes."
+          },
+          {
+            "type": "p",
+            "text": "Pode fazê-lo mesmo depois de o seu Pro terminar."
+          }
+        ]
+      },
+      {
+        "heading": "Pro e gratuito",
+        "blocks": [
+          {
+            "type": "p",
+            "text": "O seu plano de treino é gratuito. Também o são as sugestões que aceita por si, como compensar um longão falhado."
+          },
+          {
+            "type": "p",
+            "text": "O plano ajustar-se sozinho faz parte do Pro. Sem o Pro, o seu plano fica como está, e o Threkir diz-lhe o que o Pro teria alterado."
+          },
+          {
+            "type": "p",
+            "text": "Veja [[guide:what-pro-includes|O que o Pro inclui]] ou abra [[route:/settings/upgrade|Pro e apoio]]."
+          }
+        ]
+      }
+    ],
+    "related": [
+      "what-pro-includes",
+      "adjust-a-plan-with-ai"
+    ]
   }
 ]

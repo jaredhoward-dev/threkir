@@ -402,13 +402,14 @@ Generate loop (the overflow menu): choose a distance and one street preference, 
 Price: **$9.99 / month** or **$79.99 / year** (33% less than twelve months; yearly is the preselected plan on web and mobile). Managed via RevenueCat (abstracts App Store + Play Store + Stripe web checkout). The Pro tier is the only paying tier marketed today; the `lifetime` tier exists in the schema as a future option.
 
 **Free forever:**
-- Every feature. Recording, routes, plans, clubs, sync, imports, dashboard, public share pages.
+- Every feature but the self-adjusting plan below. Recording, routes, plans and their tap-to-accept re-plan suggestions, clubs, sync, imports, dashboard, public share pages.
 - AI Coach — capped at 2 messages / day (enforced server-side via `increment_coach_usage`).
 - Standard processing priority.
 
 **Pro:**
 - **Higher AI Coach daily cap** — 10 messages / day (5× the free cap). Both tiers share the same `increment_coach_usage` + `usedToday > TIER_LIMITS[tier].dailyLimit` gate in `handler.ts`; only the resolved cap differs.
 - **Priority processing** — Pro requests routed ahead of the free queue when the service is under heavy load (front-of-queue for `map_match` jobs today). Tier-aware rate-limiting on other endpoints lands over time.
+- **A training plan that adjusts itself around missed sessions** (issue #1753; built on web and mobile, not released). A plan and every re-plan suggestion the runner accepts by hand stay free; Pro changes the rest of the week without a tap, shows what changed and why, and offers **Keep the original week**. It never adds load after a gap, never moves race day and never touches a taper or race week. Gate and rules are server-side (`apply_plan_adjustment`). See [training.md § The plan that adjusts itself](../features/training.md#the-plan-that-adjusts-itself-pro-issue-1753).
 
 **Donations:** a one-off "Donate" button on `/settings/upgrade` links to a Stripe Payment Link (`PUBLIC_DONATE_URL`), and is hidden while that is unset. Donations are kept alongside the subscription because a chunk of users will want to chip in without committing to a recurring charge.
 

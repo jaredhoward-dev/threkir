@@ -4505,5 +4505,114 @@
       "live-tracking-and-safety",
       "import-your-history"
     ]
+  },
+  {
+    "id": "your-plan-adjusts-when-you-miss-a-session",
+    "lang": "en",
+    "title": "Your plan adjusts when you miss a session",
+    "summary": "With Pro, your training plan changes the rest of the week for you when you miss a session, and you can always keep the original week.",
+    "kind": "explainer",
+    "category": "running",
+    "audience": [
+      "runner"
+    ],
+    "requires": [
+      "pro"
+    ],
+    "platforms": [
+      "web",
+      "android",
+      "ios"
+    ],
+    "routes": [
+      "/plans/[id]"
+    ],
+    "sections": [
+      {
+        "heading": "What it does",
+        "blocks": [
+          {
+            "type": "p",
+            "text": "Life gets in the way of a plan. When you miss a session, Threkir works out what the rest of that week should look like and, with Pro, changes it for you. You do not have to tap anything."
+          },
+          {
+            "type": "p",
+            "text": "After a change, your plan shows what changed and why."
+          }
+        ]
+      },
+      {
+        "heading": "What sets it off",
+        "blocks": [
+          {
+            "type": "list",
+            "items": [
+              "You miss one session.",
+              "You miss a long run.",
+              "You miss several days in a row.",
+              "You come back after pausing your plan."
+            ]
+          },
+          {
+            "type": "p",
+            "text": "Threkir checks when you open the app, so a change appears the next time you look, not the moment you miss a run."
+          }
+        ]
+      },
+      {
+        "heading": "What it never does",
+        "blocks": [
+          {
+            "type": "list",
+            "items": [
+              "It never asks for more running than the week had before the change.",
+              "It never moves your race day.",
+              "It never touches the taper, the easier weeks before your race, or race week.",
+              "It never changes days that have already passed.",
+              "It never changes a plan your coach gave you."
+            ]
+          },
+          {
+            "type": "note",
+            "tone": "tip",
+            "text": "A session may move to another day of the same week, get shorter or be left out. Nothing moves to a different week."
+          }
+        ]
+      },
+      {
+        "heading": "Keeping the original week",
+        "blocks": [
+          {
+            "type": "p",
+            "text": "If you would rather have the week as it was, choose to keep the original week where the change is shown. Your sessions go back to the days and distances they had before."
+          },
+          {
+            "type": "p",
+            "text": "You can do this even after your Pro has ended."
+          }
+        ]
+      },
+      {
+        "heading": "Pro and free",
+        "blocks": [
+          {
+            "type": "p",
+            "text": "Your training plan is free. So are the suggestions you accept yourself, such as making up a missed long run."
+          },
+          {
+            "type": "p",
+            "text": "The plan adjusting itself is part of Pro. Without Pro your plan stays as it is, and Threkir tells you what Pro would have changed."
+          },
+          {
+            "type": "p",
+            "text": "See [[guide:what-pro-includes|What Pro includes]], or open [[route:/settings/upgrade|Pro & support]]."
+          }
+        ]
+      }
+    ],
+    "related": [
+      "what-pro-includes",
+      "adjust-a-plan-with-ai"
+    ]
   }
 ]

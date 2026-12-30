@@ -1,0 +1,117 @@
+import type { GuideTranslation } from '../../types';
+
+export const translation: GuideTranslation = {
+	id: 'your-plan-adjusts-when-you-miss-a-session',
+	title: 'Votre plan s\'adapte quand vous manquez une séance',
+	summary: 'Avec Pro, votre plan d\'entraînement modifie pour vous le reste de la semaine quand vous manquez une séance, et vous pouvez toujours garder la semaine d\'origine.',
+	sections: [
+		{
+			heading: 'Ce que ça fait',
+			blocks: [
+				{
+					type: 'p',
+					text: 'La vie bouscule parfois un plan. Quand vous manquez une séance, Threkir calcule à quoi devrait ressembler le reste de la semaine et, avec Pro, le modifie pour vous. Vous n\'avez rien à toucher.',
+				},
+				{
+					type: 'p',
+					text: 'Après une modification, votre plan indique ce qui a changé et pourquoi.',
+				},
+			],
+		},
+		{
+			heading: 'Ce qui le déclenche',
+			blocks: [
+				{
+					type: 'list',
+					items: [
+						'Vous manquez une séance.',
+						'Vous manquez une sortie longue.',
+						'Vous manquez plusieurs jours de suite.',
+						'Vous revenez après avoir mis votre plan en pause.',
+					],
+				},
+				{
+					type: 'p',
+					text: 'Threkir vérifie quand vous ouvrez l\'app. Une modification apparaît donc à votre prochaine visite, pas au moment où vous manquez une course.',
+				},
+			],
+		},
+		{
+			heading: 'Ce qu\'il ne fait jamais',
+			blocks: [
+				{
+					type: 'list',
+					items: [
+						'Il ne demande jamais plus de course que la semaine n\'en prévoyait.',
+						'Il ne déplace jamais le jour J.',
+						'Il ne touche jamais à l\'affûtage, les semaines plus légères avant votre épreuve, ni à la semaine de l\'épreuve.',
+						'Il ne modifie jamais les jours déjà passés.',
+						'Il ne modifie jamais un plan donné par votre coach.',
+					],
+				},
+				{
+					type: 'note',
+					tone: 'tip',
+					text: 'Une séance peut passer à un autre jour de la même semaine, être raccourcie ou supprimée. Rien ne passe dans une autre semaine.',
+				},
+			],
+		},
+		{
+			heading: 'Garder la semaine d\'origine',
+			blocks: [
+				{
+					type: 'p',
+					text: 'Si vous préférez la semaine telle qu\'elle était, choisissez de garder la semaine d\'origine là où la modification est affichée. Vos séances retrouvent les jours et les distances d\'avant.',
+				},
+				{
+					type: 'p',
+					text: 'Vous pouvez le faire même après la fin de votre Pro.',
+				},
+			],
+		},
+		{
+			heading: 'Pro et gratuit',
+			blocks: [
+				{
+					type: 'p',
+					text: 'Votre plan d\'entraînement est gratuit. Les suggestions que vous acceptez vous-même le sont aussi, comme rattraper une sortie longue manquée.',
+				},
+				{
+					type: 'p',
+					text: 'Le plan qui s\'adapte tout seul fait partie de Pro. Sans Pro, votre plan reste tel quel, et Threkir vous indique ce que Pro aurait modifié.',
+				},
+				{
+					type: 'p',
+					text: 'Consultez [[guide:what-pro-includes|Ce que comprend Pro]] ou ouvrez [[route:/settings/upgrade|Pro et soutien]].',
+				},
+			],
+		},
+	],
+	sources: {
+		title: 'ae4fc384b8f29add',
+		summary: 'a796a6cf13c6c812',
+		's0.heading': 'c74ea9dc9cd25b58',
+		's0.b0': '370ff1b65c9ab4e4',
+		's0.b1': 'e2b30616edcb28af',
+		's1.heading': 'dc120e888b431427',
+		's1.b0.i0': 'c74616d92431287d',
+		's1.b0.i1': 'ead84f4fb757ca0f',
+		's1.b0.i2': '87f21dd47387bac3',
+		's1.b0.i3': '178797b0572d489f',
+		's1.b1': 'b826c9537d5d35c8',
+		's2.heading': 'f19b41939205e435',
+		's2.b0.i0': 'b3b37b02fd467db1',
+		's2.b0.i1': '7f71eafa5764e403',
+		's2.b0.i2': '6767bf794aa65911',
+		's2.b0.i3': 'ee4547b1c01ff4ac',
+		's2.b0.i4': '6b3012426d36b6de',
+		's2.b1': 'f14c71a464d168d2',
+		's3.heading': 'a8db4341666c40cf',
+		's3.b0': 'a832dce625cb2bde',
+		's3.b1': '7b923dab4d8124c3',
+		's4.heading': '9908f65db822f658',
+		's4.b0': '753bb2790000e857',
+		's4.b1': 'fc3fed34c71d7381',
+		's4.b2': '7f7d781c63c0ddd8',
+	},
+};
