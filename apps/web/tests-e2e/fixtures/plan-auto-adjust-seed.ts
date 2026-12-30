@@ -55,3 +55,13 @@ export const MISSED_LONG_EXPECTED = {
 	long: { week: 2, day: 5, before: 12000, after: 13800 },
 	easy: { week: 2, day: 0, before: 6000, after: 4200 }
 } as const;
+
+/// The same plan after its next long run was changed to 12.5 km on another
+/// device between the page's read and its apply: the first apply is stale,
+/// and the engine's second result stretches from the new distance up to the
+/// missed 14 km, which is under the 15% cap.
+export const STALE_RETRY_EXPECTED = {
+	longChangedTo: 12500,
+	longAfter: 14000,
+	easyAfter: 4500
+} as const;
