@@ -19,6 +19,7 @@ import {
 	previewLinkAction,
 	resultAdjustmentLines,
 	storedAdjustmentLines,
+	storedPause,
 	type AdjustmentRow,
 } from './plan_adjust_view';
 import { autoAdjustKey } from './plan_auto_adjust';
@@ -228,12 +229,80 @@ test('no pause is passed while the break offer shows or loads', () => {
 	assert.equal(autoAdjustPause({ planId: 'plan-1', breakOfferQuiet: false, dismissedPref: PREF, resumed }), null);
 });
 
-test('a plan resumed on this page outranks an older answered break', () => {
+test('a resume outranks an older answered break', () => {
 	const resumed = { planId: 'plan-1', fromIso: '2026-03-14', untilIso: '2026-03-20' };
 	assert.deepEqual(
 		autoAdjustPause({ planId: 'plan-1', breakOfferQuiet: true, dismissedPref: PREF, resumed }),
 		{ fromIso: '2026-03-14', untilIso: '2026-03-20' },
 	);
+});
+
+test('a break kept after the resume outranks it, and the resume wins a tie', () => {
+	const older = { planId: 'plan-1', fromIso: '2026-02-01', untilIso: '2026-02-20' };
+	assert.deepEqual(
+		autoAdjustPause({ planId: 'plan-1', breakOfferQuiet: true, dismissedPref: PREF, resumed: older }),
+		{ fromIso: '2026-03-01', untilIso: '2026-03-12' },
+	);
+	const sameDay = { planId: 'plan-1', fromIso: '2026-03-05', untilIso: '2026-03-12' };
+	assert.deepEqual(
+		autoAdjustPause({ planId: 'plan-1', breakOfferQuiet: true, dismissedPref: PREF, resumed: sameDay }),
+		{ fromIso: '2026-03-05', untilIso: '2026-03-12' },
+	);
+});
+
+test('a resume that reads wrong leaves the kept break as the pause', () => {
+	const backwards = { planId: 'plan-1', fromIso: '2026-03-20', untilIso: '2026-03-14' };
+	assert.deepEqual(
+		autoAdjustPause({ planId: 'plan-1', breakOfferQuiet: true, dismissedPref: PREF, resumed: backwards }),
+		{ fromIso: '2026-03-01', untilIso: '2026-03-12' },
+	);
+});
+
+const utcDay = (at: Date) => at.toISOString().slice(0, 10);
+
+test('the plan row gives the pause it was last resumed from, on any device', () => {
+	const plan = {
+		id: 'plan-1',
+		last_pause_started_at: '2026-03-01T09:00:00Z',
+		last_pause_ended_at: '2026-03-12T18:30:00Z',
+	};
+	const stored = storedPause(plan, utcDay);
+	assert.deepEqual(stored, { planId: 'plan-1', fromIso: '2026-03-01', untilIso: '2026-03-12' });
+	assert.deepEqual(
+		autoAdjustPause({ planId: 'plan-1', breakOfferQuiet: true, dismissedPref: null, resumed: stored }),
+		{ fromIso: '2026-03-01', untilIso: '2026-03-12' },
+	);
+});
+
+test("the stored pause is read in the runner's own days", () => {
+	const plan = {
+		id: 'plan-1',
+		last_pause_started_at: '2026-03-01T03:00:00Z',
+		last_pause_ended_at: '2026-03-12T03:00:00Z',
+	};
+	const fiveHoursWest = (at: Date) => utcDay(new Date(at.getTime() - 5 * 3_600_000));
+	assert.deepEqual(storedPause(plan, fiveHoursWest), {
+		planId: 'plan-1',
+		fromIso: '2026-02-28',
+		untilIso: '2026-03-11',
+	});
+});
+
+test('a plan never resumed, or one whose dates do not read, has no stored pause', () => {
+	const at = '2026-03-12T18:30:00Z';
+	for (const [from, until] of [
+		[null, null],
+		[null, at],
+		[at, null],
+		['soon', at],
+		[at, 'later'],
+		[at, '2026-03-01T09:00:00Z'],
+	] as const) {
+		assert.equal(
+			storedPause({ id: 'plan-1', last_pause_started_at: from, last_pause_ended_at: until }, utcDay),
+			null,
+		);
+	}
 });
 
 test("another plan's break or resume is not this plan's pause", () => {
