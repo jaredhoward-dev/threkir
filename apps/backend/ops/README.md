@@ -145,6 +145,16 @@ select private.set_ops_task_result(
 );
 ```
 
+Both are written out, with their comments, in [`drafts/`](drafts/): copy one into
+`tasks/` under a timestamp to run it. The sync reads `tasks/` only, so a file in
+`drafts/` never runs. The owner's steps, in order, are in
+[deployment.md § The notice comes first](../../../docs/ops/deployment.md#the-notice-comes-first).
+
+Every sync ends its prod config stages with a "Policy change notices" table:
+each notice's `state`, `sent_on`, `accounts_left`, `test_emails_sent` and email
+counts. A dry-run dispatch prints it without changing anything, which is how to
+check that a test arrived or how far a send has got.
+
 A dry-run dispatch rolls both back and sends nothing. The rest, when needed:
 
 | Call | What it does |
@@ -155,7 +165,9 @@ A dry-run dispatch rolls both back and sends nothing. The rest, when needed:
 | `private.give_up_policy_notice_failures('connector_changes')` | Counts them as not reached, so the notice can finish. |
 
 `sent_on` is the notice date. The 30 days count from it, never from the day the
-task ran.
+task ran. The sync's first prod config stage, "Notice dates", fails when a
+`notice_sent_on` in `prod_config.json` is not the `sent_on` of a notice that
+finished sending, before any switch is written (decisions § 3574).
 
 ## Checks
 

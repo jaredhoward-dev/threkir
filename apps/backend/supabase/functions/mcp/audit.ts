@@ -11,10 +11,10 @@
 /// request because the record could not be written would make the audit
 /// table an availability dependency of every tool and protect nothing.
 
-import type { AuthInfo } from 'npm:@modelcontextprotocol/server@2.6.0';
+import { type AuthInfo, isInputRequiredResult } from 'npm:@modelcontextprotocol/server@2.6.0';
 import { reportFailure, type ReportFailure } from './failures.ts';
 
-export type ToolCallOutcome = 'ok' | 'refused' | 'error' | 'rate_limited' | 'limit_unavailable';
+export type ToolCallOutcome = 'ok' | 'refused' | 'error' | 'rate_limited' | 'limit_unavailable' | 'asked';
 
 /// Appends one row as the token's user. Throws when the write fails.
 export type RecordToolCall = (
@@ -38,7 +38,11 @@ export function argumentShape(args: unknown): string[] {
 
 /// A tool error result is a refusal the tool answered itself (bad arguments,
 /// a write the database refused, a missing consent); a throw is an error.
+/// A reply that is Threkir's question to the runner (change_question.ts) is
+/// `asked`: the call did nothing but file the request and ask, and the call
+/// that carries the answer is recorded by how it ends, as its own row.
 export function outcomeOf(result: unknown): ToolCallOutcome {
+  if (isInputRequiredResult(result)) return 'asked';
   return (result as { isError?: unknown } | null)?.isError === true ? 'refused' : 'ok';
 }
 

@@ -11,14 +11,23 @@ import { formatShortDistance } from '../format/short_distance';
 import { formatDuration } from '../format/time';
 import { formatWeightKg, type WeightUnit } from '../format/weight';
 import { interpolate } from '../i18n/interpolate';
+import { messages as de } from '../i18n/locales/de';
 import { en } from '../i18n/locales/en';
+import { messages as es } from '../i18n/locales/es';
+import { messages as fr } from '../i18n/locales/fr';
+import { messages as ja } from '../i18n/locales/ja';
+import { messages as ptBR } from '../i18n/locales/pt-BR';
+import { messages as ptPT } from '../i18n/locales/pt-PT';
 import {
+	answeredInKey,
 	answerSaid,
+	canApprove,
 	APP_SETTINGS,
 	changeText,
 	deleteFacts,
 	kindKey,
 	parseChangeRequest,
+	planEndText,
 	parseChangeRequests,
 	settingChanged,
 	undoSaid,
@@ -149,7 +158,7 @@ test('a changed setting reaches the app-wide signals through the one applier, an
 	assert.match(layout, /applyShellSettings\(settings, auth\.user\?\.preferred_unit\)/);
 	assert.doesNotMatch(layout, SETTERS, 'the root layout sets the signals only through applyShellSettings');
 	const api = read('src/lib/settings/change_requests_api.ts');
-	const refresh = api.slice(api.indexOf('export async function showChangedSettings'));
+	const refresh = api.slice(api.indexOf('export function showChangedSettings'));
 	assert.match(refresh, /loadSettings\(uid\)/);
 	assert.match(refresh, /applyShellSettings\(settings, /);
 	assert.doesNotMatch(api, SETTERS);
@@ -687,4 +696,87 @@ test('Account and Home lead here only once the switch is known to be on', () => 
 		assert.equal(links.length, 1, file);
 		assert.ok(insideIfBranch(t, flag)(links[0].index), file);
 	}
+});
+
+test('a change approved in the chat says so under "Changed by", and one approved here does not', () => {
+	const said = (over: Record<string, unknown>) => {
+		const key = answeredInKey(request(over));
+		return key ? wording().m(key) : null;
+	};
+	assert.equal(said({ status: 'applied', answered_in: 'chat' }), 'You said yes to this in the chat.');
+	assert.equal(said({ status: 'applied', answered_in: 'chat', action: 'delete', after: null }), 'You said yes to this in the chat.');
+	assert.equal(said({ status: 'applied', answered_in: 'app' }), null);
+	assert.equal(said({ status: 'applied' }), null);
+	assert.equal(said({ status: 'applied', answered_in: 'email' }), null);
+	assert.equal(said({ status: 'waiting', answered_in: 'chat' }), null);
+	assert.equal(request({ status: 'applied', answered_in: 'email' }).answeredIn, null);
+
+	const page = readFileSync(resolve('src/routes/settings/account/waiting/+page.svelte'), 'utf8');
+	assert.match(page, /\{@const answeredIn = answeredInKey\(r\)\}/);
+	assert.match(page, /\{#if answeredIn\}<p class="line" data-testid="waiting-answered-in">\{m\(answeredIn\)\}<\/p>\{\/if\}/);
+});
+
+const planEnd = (over: Record<string, unknown> = {}) =>
+	request({
+		item_kind: 'training_plan',
+		item_id: 'p1',
+		item_name: 'Autumn 10k',
+		item_date: null,
+		action: 'end',
+		before: { status: 'active', start_date: '2026-09-07', end_date: '2026-11-29' },
+		after: { status: 'abandoned' },
+		...over,
+	});
+
+test('a request to end a plan is its own action, named as a training plan, with its days and how it ends', () => {
+	const r = planEnd();
+	assert.deepEqual([r.action, r.name, r.date, r.partial, r.applied], ['end', 'Autumn 10k', null, false, false]);
+	assert.equal(en[kindKey(r.kind)], 'Training plan');
+	const said = planEndText(r);
+	assert.equal(said.ending, 'abandoned');
+	assert.ok(said.start && said.end);
+	assert.deepEqual(
+		[new Date(said.start).getDate(), new Date(said.start).getMonth(), new Date(said.end).getDate(), new Date(said.end).getMonth()],
+		[7, 8, 29, 10],
+		'the days are read as local days, so they do not show as the day before west of Greenwich',
+	);
+	assert.equal(planEndText(planEnd({ after: { status: 'completed' } })).ending, 'completed');
+});
+
+test('ending a plan is approved only when the page can say how it ends', () => {
+	assert.equal(canApprove(planEnd()), true);
+	for (const after of [{}, { status: 'deleted' }, { status: null }, null]) {
+		const r = planEnd({ after });
+		assert.equal(planEndText(r).ending, null, JSON.stringify(after));
+		assert.equal(canApprove(r), false, JSON.stringify(after));
+	}
+	assert.equal(planEndText(planEnd({ item_kind: 'run' })).ending, null, 'only a plan is ended');
+	assert.equal(planEndText(request({ item_kind: 'training_plan', after: { status: 'abandoned' } })).ending, null, 'and only by an end');
+	assert.equal(canApprove(request()), true, 'every other request keeps its Approve');
+	assert.equal(canApprove(request({ action: 'delete', after: null })), true);
+});
+
+test('an approved end says the plan has ended and that it cannot be undone, never that it can', () => {
+	const said = answerSaid('applied', 'end');
+	assert.deepEqual(said, { key: 'waiting.appliedEnd', tone: 'success' });
+	for (const locale of [en, de, es, fr, ja, ptBR, ptPT]) {
+		assert.ok(!/undo it here/i.test(locale['waiting.appliedEnd']));
+		assert.ok(locale['waiting.appliedEnd'].includes('{name}'));
+		assert.ok(locale['waiting.planEndConfirmTitle'].includes('{name}'));
+		assert.ok(locale['waiting.planDates'].includes('{start}') && locale['waiting.planDates'].includes('{end}'));
+		assert.ok(locale['waiting.asksEnd'].includes('{app}'));
+	}
+	assert.equal(en['waiting.appliedEnd'], '{name} has ended. This cannot be undone.');
+	assert.equal(en['waiting.planEndNoUndo'], 'This cannot be undone. Your weeks, workouts and runs are kept, but the plan is over.');
+	assert.deepEqual(answerSaid('stale', 'end'), { key: 'waiting.stale', tone: 'error' });
+});
+
+test('the page shows a plan end in full and confirms before it sends the yes', () => {
+	const page = readFileSync(resolve('src/routes/settings/account/waiting/+page.svelte'), 'utf8');
+	for (const key of ['waiting.planDates', 'waiting.planEndCompleted', 'waiting.planEndAbandoned', 'waiting.planEndNoUndo', 'waiting.asksEnd']) {
+		assert.ok(page.includes(`'${key}'`), key);
+	}
+	assert.match(page, /press === 'approve' && r\.action === 'end' \? askToEnd\(r\) : send\(r, press\)/);
+	assert.match(page, /<ConfirmDialog[\s\S]*?message=\{m\('waiting\.planEndNoUndo'\)\}[\s\S]*?danger[\s\S]*?onconfirm=\{confirmEnd\}/);
+	assert.match(page, /\{#if canApprove\(r\)\}/);
 });

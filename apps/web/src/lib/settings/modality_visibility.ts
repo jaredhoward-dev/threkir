@@ -45,3 +45,11 @@ export function nonRunDataPresence(gym: boolean | null, nutrition: boolean | nul
 	if (gym === null || nutrition === null) return null;
 	return false;
 }
+
+/// What a presence read leaves in the store when it is put there: a lift or
+/// a meal logged while the read was out (`true`) is kept over a read that
+/// counted none, and a read that was not made (`null`) changes nothing.
+export function presenceAfterRead(held: boolean | null, read: boolean | null): boolean | null {
+	if (read === null || held === true) return held;
+	return read;
+}

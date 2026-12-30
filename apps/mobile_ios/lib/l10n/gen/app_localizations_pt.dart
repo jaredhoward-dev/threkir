@@ -10264,6 +10264,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get waitingDeletedByRemoved => 'Eliminado por uma app que removeu';
 
   @override
+  String get waitingApprovedInChat => 'Disse que sim na conversa.';
+
+  @override
   String get waitingNow => 'Agora';
 
   @override
@@ -10376,6 +10379,48 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get waitingTrashNote =>
       'Se aprovar, o item vai para Eliminados recentemente, onde o pode restaurar durante 28 dias.';
+
+  @override
+  String get waitingKindPlan => 'Plano de treino';
+
+  @override
+  String waitingAsksEnd(String app) {
+    return '$app quer terminar este plano.';
+  }
+
+  @override
+  String get waitingAsksEndRemoved =>
+      'Uma app que removeu quer terminar este plano.';
+
+  @override
+  String waitingPlanDates(String start, String end) {
+    return 'Vai de $start a $end.';
+  }
+
+  @override
+  String get waitingPlanEndCompleted =>
+      'Se aprovar, fica arquivado como concluído.';
+
+  @override
+  String get waitingPlanEndAbandoned =>
+      'Se aprovar, termina como abandonado. Isso quer dizer que não o vai terminar.';
+
+  @override
+  String get waitingPlanEndNoUndo =>
+      'Não é possível anular esta ação. As semanas, os treinos e as corridas mantêm-se, mas o plano acabou.';
+
+  @override
+  String waitingPlanEndConfirmTitle(String name) {
+    return 'Terminar “$name”?';
+  }
+
+  @override
+  String get waitingPlanEndConfirm => 'Terminar plano';
+
+  @override
+  String waitingAppliedEnd(String name) {
+    return '$name terminou. Não é possível anular esta ação.';
+  }
 
   @override
   String waitingAnswerBy(String when) {
@@ -28930,7 +28975,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get connectedAppsLevelEditHint =>
-      'Tudo o que está acima. Também pode editar e eliminar o que foi registado por si, mas só quando o Threkir o ativar. O Threkir pergunta-lhe então antes de cada alteração.';
+      'Tudo o que está acima. Também pode editar e eliminar o que foi registado por si, mas só quando o Threkir o ativar. Na maioria das alterações, o Threkir pergunta-lhe então primeiro, e sempre antes de terminar um plano, porque isso não pode ser desfeito. Algumas acontecem logo, como aposentar uns ténis ou mudar o nome de uma rota guardada, e essas pode desfazer.';
 
   @override
   String connectedAppsLevelEditConfirmTitle(String name) {
@@ -28939,7 +28984,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String connectedAppsLevelEditConfirmBody(String name) {
-    return '$name vai poder editar e eliminar as corridas, treinos, refeições e outras coisas registadas por si, mas só quando o Threkir o ativar. O Threkir pergunta-lhe então antes de cada alteração, e o que a app eliminar pode ser restaurado durante 28 dias.';
+    return '$name vai poder editar e eliminar as corridas, treinos, refeições e outras coisas registadas por si, mas só quando o Threkir o ativar. Na maioria das alterações, o Threkir pergunta-lhe então primeiro, e o que a app eliminar pode ser restaurado durante 28 dias. Algumas alterações acontecem logo. Pode desfazer estas: aposentar uns ténis ou uma bicicleta, indicar os ténis ou a bicicleta que usou numa corrida, mudar o nome de uma rota guardada, vincular uma corrida a essa rota. Terminar um plano não pode ser desfeito, por isso o Threkir pergunta-lhe sempre primeiro: o seu plano só termina se disser que sim.';
   }
 
   @override
@@ -29087,7 +29132,11 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get connectedAppsChangeFoodLog =>
-      'Só quando o Threkir o ativar, e apenas se tiver dado o consentimento de dados de saúde: adicionar entradas ao seu registo alimentar (alimento, refeição, hora, calorias e nutrientes) e alterar ou eliminar as entradas que a própria app adicionou nos últimos 30 dias.';
+      'Só quando o Threkir o ativar, e apenas se tiver dado o consentimento de dados de saúde: adicionar entradas ao seu registo alimentar (alimento, refeição, hora, calorias e nutrientes). A app pode alterar ou eliminar as entradas que ela própria adicionou nos últimos 30 dias.';
+
+  @override
+  String get connectedAppsChangeFoodOwn =>
+      'Só quando o Threkir o ativar, apenas se tiver dado o consentimento de dados de saúde, e apenas para uma app a que permita editar e eliminar: pedir para alterar ou eliminar uma entrada do registo alimentar registada por si. Nada muda até aprovar.';
 
   @override
   String get connectedAppsChangeTraining =>
@@ -29447,7 +29496,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get connectedAppsCanRunNotes =>
-      'Só quando o Threkir o ativar: os títulos e as notas das suas corridas. Um título ou uma nota que menciona a frequência cardíaca não é enviado';
+      'Só quando o Threkir o ativar, e apenas para uma app que escolher: os títulos e as notas das suas corridas. Fica desligado para cada app enquanto não o ligar para ela, quando a liga ao Threkir ou mais tarde nas Definições. As notas podem conter dados de saúde, como uma lesão ou como se sentiu. Um título ou uma nota que menciona a frequência cardíaca não é enviado';
 
   @override
   String get connectedAppsCanMore =>
@@ -29466,20 +29515,32 @@ class AppLocalizationsPt extends AppLocalizations {
       'Só quando o Threkir o ativar, e apenas se tiver dado o consentimento de dados de saúde: guardar um peso corporal que lhe indicar. Os pesos que já estão na sua conta não são enviados.';
 
   @override
-  String get connectedAppsChangeNutrition =>
-      'Só quando o Threkir o ativar, e apenas se tiver dado o consentimento de dados de saúde: adicionar a água que lhe disser que bebeu, registar uma das suas refeições guardadas ou receitas e criar um plano de nutrição.';
+  String get connectedAppsChangeWater =>
+      'Só quando o Threkir o ativar, e apenas se tiver dado o consentimento de dados de saúde: adicionar a água que lhe disser que bebeu.';
+
+  @override
+  String get connectedAppsChangeSavedMeals =>
+      'Só quando o Threkir o ativar, e apenas se tiver dado o consentimento de dados de saúde: registar uma das suas refeições guardadas ou receitas.';
+
+  @override
+  String get connectedAppsChangeNutritionPlan =>
+      'Só quando o Threkir o ativar, e apenas se tiver dado o consentimento de dados de saúde: criar um plano de nutrição.';
 
   @override
   String get connectedAppsChangePlanUpkeep =>
-      'Só quando o Threkir o ativar: marcar um treino planeado como feito ou não feito; pausar, retomar, mudar o nome ou terminar um plano; e adicionar ou alterar uma prova e o seu tempo-alvo. A app não pode eliminar um plano.';
+      'Só quando o Threkir o ativar: marcar um treino planeado como feito ou não feito; pausar, retomar ou mudar o nome de um plano; e adicionar ou alterar uma prova e o seu tempo-alvo. A app não pode eliminar um plano, e só pode terminar um se o aprovar.';
 
   @override
   String get connectedAppsChangeGear =>
       'Só quando o Threkir o ativar: adicionar uns ténis ou uma bicicleta de que lhe fale.';
 
   @override
+  String get connectedAppsChangeAskInChat =>
+      'Só quando o Threkir o ativar: quando uma app pede para alterar algo, o próprio Threkir pode perguntar-lhe dentro da conversa. Só a sua própria resposta conta como um sim. Pode aprovar na conversa ou no Threkir.';
+
+  @override
   String get connectedAppsCannotEditOwn =>
-      'Editar ou eliminar as corridas, treinos de ginásio, rotinas, sessões guiadas terminadas e refeições registadas por si, nem alterar os seus ténis, bicicletas, rotas guardadas, água registada, refeições guardadas, receitas, plano de nutrição ou definições. Só quando o Threkir o ativar, pode permitir isto a uma app de cada vez, ao ligá-la ou mais tarde nas Definições; nenhuma app o obtém sozinha. O Threkir pergunta-lhe então antes de cada alteração, e o que a app eliminar pode ser restaurado durante 28 dias.';
+      'Editar ou eliminar as corridas, treinos de ginásio, rotinas, sessões guiadas terminadas e refeições registadas por si, nem alterar os seus ténis, bicicletas, rotas guardadas, água registada, refeições guardadas, receitas ou definições. Só quando o Threkir o ativar é que pode permitir isto a uma app de cada vez, ao ligá-la ou mais tarde nas Definições; nenhuma app o obtém sozinha. Na maioria das alterações, o Threkir pergunta-lhe então primeiro, e o que a app eliminar pode ser restaurado durante 28 dias. Algumas alterações acontecem logo. Pode desfazer estas: aposentar uns ténis ou uma bicicleta, indicar os ténis ou a bicicleta que usou numa corrida, mudar o nome de uma rota guardada, vincular uma corrida a essa rota. Terminar um plano não pode ser desfeito, por isso o Threkir pergunta-lhe sempre primeiro: o seu plano só termina se disser que sim.';
 
   @override
   String get runDetailAlreadyInAccountTitle => 'Já está na sua conta';
@@ -40009,6 +40070,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       'Exclusão feita por um app que você removeu';
 
   @override
+  String get waitingApprovedInChat => 'Você disse sim no chat.';
+
+  @override
   String get waitingNow => 'Agora';
 
   @override
@@ -40121,6 +40185,48 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get waitingTrashNote =>
       'Se você aprovar, o item vai para Excluídos recentemente, onde pode ser restaurado por 28 dias.';
+
+  @override
+  String get waitingKindPlan => 'Plano de treino';
+
+  @override
+  String waitingAsksEnd(String app) {
+    return '$app quer encerrar este plano.';
+  }
+
+  @override
+  String get waitingAsksEndRemoved =>
+      'Um app que você removeu quer encerrar este plano.';
+
+  @override
+  String waitingPlanDates(String start, String end) {
+    return 'Ele vai de $start a $end.';
+  }
+
+  @override
+  String get waitingPlanEndCompleted =>
+      'Se você aprovar, ele é arquivado como concluído.';
+
+  @override
+  String get waitingPlanEndAbandoned =>
+      'Se você aprovar, ele termina como abandonado. Isso quer dizer que você não vai terminá-lo.';
+
+  @override
+  String get waitingPlanEndNoUndo =>
+      'Isso não pode ser desfeito. As semanas, os treinos e as corridas são mantidos, mas o plano acabou.';
+
+  @override
+  String waitingPlanEndConfirmTitle(String name) {
+    return 'Encerrar “$name”?';
+  }
+
+  @override
+  String get waitingPlanEndConfirm => 'Encerrar plano';
+
+  @override
+  String waitingAppliedEnd(String name) {
+    return '$name foi encerrado. Isso não pode ser desfeito.';
+  }
 
   @override
   String waitingAnswerBy(String when) {
@@ -58662,7 +58768,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get connectedAppsLevelEditHint =>
-      'Tudo o que está acima. Ele também pode editar e excluir o que você registrou por conta própria, mas só quando o Threkir ativar. O Threkir então pergunta a você antes de cada alteração.';
+      'Tudo o que está acima. Ele também pode editar e excluir o que você registrou por conta própria, mas só quando o Threkir ativar. Na maioria das alterações, o Threkir então pergunta a você primeiro, e sempre antes de encerrar um plano, porque isso não pode ser desfeito. Algumas acontecem na hora, como aposentar um tênis ou renomear uma rota salva, e essas você pode desfazer.';
 
   @override
   String connectedAppsLevelEditConfirmTitle(String name) {
@@ -58671,7 +58777,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String connectedAppsLevelEditConfirmBody(String name) {
-    return '$name vai poder editar e excluir as corridas, treinos, refeições e outras coisas que você registrou por conta própria, mas só quando o Threkir ativar. O Threkir então pergunta a você antes de cada alteração, e o que o app excluir pode ser restaurado por 28 dias.';
+    return '$name vai poder editar e excluir as corridas, treinos, refeições e outras coisas que você registrou por conta própria, mas só quando o Threkir ativar. Na maioria das alterações, o Threkir então pergunta a você primeiro, e o que o app excluir pode ser restaurado por 28 dias. Algumas alterações acontecem na hora. Você pode desfazer estas: aposentar um tênis ou uma bicicleta, indicar o tênis ou a bicicleta que você usou em uma corrida, renomear uma rota salva, vincular uma corrida a essa rota. Encerrar um plano não pode ser desfeito, então o Threkir sempre pergunta a você primeiro: seu plano só é encerrado se você disser sim.';
   }
 
   @override
@@ -58819,7 +58925,11 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get connectedAppsChangeFoodLog =>
-      'Só quando o Threkir ativar, e apenas se você tiver dado o consentimento de dados de saúde: adicionar itens ao seu registro alimentar (alimento, refeição, horário, calorias e nutrientes) e alterar ou excluir os itens que o próprio app adicionou nos últimos 30 dias.';
+      'Só quando o Threkir ativar, e apenas se você tiver dado o consentimento de dados de saúde: adicionar itens ao seu registro alimentar (alimento, refeição, horário, calorias e nutrientes). Ele pode alterar ou excluir os itens que o próprio app adicionou nos últimos 30 dias.';
+
+  @override
+  String get connectedAppsChangeFoodOwn =>
+      'Só quando o Threkir ativar, apenas se você tiver dado o consentimento de dados de saúde, e apenas para um app que você deixa editar e excluir: pedir para alterar ou excluir um item do registro alimentar que você registrou por conta própria. Nada muda até você aprovar.';
 
   @override
   String get connectedAppsChangeTraining =>
@@ -59179,7 +59289,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get connectedAppsCanRunNotes =>
-      'Só quando o Threkir ativar: os títulos e as notas das suas corridas. Um título ou uma nota que menciona a frequência cardíaca não é enviado';
+      'Só quando o Threkir ativar, e apenas para um app que você escolher: os títulos e as notas das suas corridas. Fica desligado para cada app enquanto você não ligar essa opção para esse app, ao conectá-lo ou depois em Configurações. As notas podem conter dados de saúde, como uma lesão ou como você se sentiu. Um título ou uma nota que menciona a frequência cardíaca não é enviado';
 
   @override
   String get connectedAppsCanMore =>
@@ -59198,20 +59308,32 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       'Só quando o Threkir ativar, e apenas se você tiver dado o consentimento de dados de saúde: salvar um peso corporal que você informar. Os pesos que já estão na sua conta não são enviados.';
 
   @override
-  String get connectedAppsChangeNutrition =>
-      'Só quando o Threkir ativar, e apenas se você tiver dado o consentimento de dados de saúde: adicionar a água que você disser que bebeu, registrar uma das suas refeições salvas ou receitas e criar um plano de nutrição.';
+  String get connectedAppsChangeWater =>
+      'Só quando o Threkir ativar, e apenas se você tiver dado o consentimento de dados de saúde: adicionar a água que você disser que bebeu.';
+
+  @override
+  String get connectedAppsChangeSavedMeals =>
+      'Só quando o Threkir ativar, e apenas se você tiver dado o consentimento de dados de saúde: registrar uma das suas refeições salvas ou receitas.';
+
+  @override
+  String get connectedAppsChangeNutritionPlan =>
+      'Só quando o Threkir ativar, e apenas se você tiver dado o consentimento de dados de saúde: criar um plano de nutrição.';
 
   @override
   String get connectedAppsChangePlanUpkeep =>
-      'Só quando o Threkir ativar: marcar um treino planejado como feito ou não feito; pausar, retomar, renomear ou encerrar um plano; e adicionar ou alterar uma prova e seu tempo-alvo. Ele não pode excluir um plano.';
+      'Só quando o Threkir ativar: marcar um treino planejado como feito ou não feito; pausar, retomar ou renomear um plano; e adicionar ou alterar uma prova e seu tempo-alvo. Ele não pode excluir um plano, e só pode encerrar um se você aprovar.';
 
   @override
   String get connectedAppsChangeGear =>
       'Só quando o Threkir ativar: adicionar um tênis ou uma bicicleta que você contar a ele.';
 
   @override
+  String get connectedAppsChangeAskInChat =>
+      'Só quando o Threkir ativar: quando um app pede para alterar algo, o próprio Threkir pode perguntar a você dentro do chat. Só a sua própria resposta conta como um sim. Você pode aprovar no chat ou no Threkir.';
+
+  @override
   String get connectedAppsCannotEditOwn =>
-      'Editar ou excluir as corridas, treinos de academia, rotinas, sessões guiadas concluídas e refeições que você registrou por conta própria, nem alterar seus tênis, bicicletas, rotas salvas, água registrada, refeições salvas, receitas, plano de nutrição ou configurações. Só quando o Threkir ativar, você poderá permitir isso a um app de cada vez, ao conectá-lo ou depois em Configurações; nenhum app recebe isso sozinho. O Threkir então pergunta a você antes de cada alteração, e o que o app excluir pode ser restaurado por 28 dias.';
+      'Editar ou excluir as corridas, treinos de academia, rotinas, sessões guiadas concluídas e refeições que você registrou por conta própria, nem alterar seus tênis, bicicletas, rotas salvas, água registrada, refeições salvas, receitas ou configurações. Só quando o Threkir ativar, você poderá permitir isso a um app de cada vez, ao conectá-lo ou depois em Configurações; nenhum app recebe isso sozinho. Na maioria das alterações, o Threkir então pergunta a você primeiro, e o que o app excluir pode ser restaurado por 28 dias. Algumas alterações acontecem na hora. Você pode desfazer estas: aposentar um tênis ou uma bicicleta, indicar o tênis ou a bicicleta que você usou em uma corrida, renomear uma rota salva, vincular uma corrida a essa rota. Encerrar um plano não pode ser desfeito, então o Threkir sempre pergunta a você primeiro: seu plano só é encerrado se você disser sim.';
 
   @override
   String get runDetailAlreadyInAccountTitle => 'Já está na sua conta';

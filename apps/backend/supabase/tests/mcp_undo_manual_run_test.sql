@@ -266,8 +266,8 @@ select ok(has_function_privilege('mcp_connector', 'public.mcp_undo_manual_run(uu
 select ok(not has_table_privilege('mcp_connector', 'private.mcp_logged_runs', 'select, insert, update, delete')
       and not has_table_privilege('authenticated', 'private.mcp_logged_runs', 'select, insert, update, delete')
       and (select relrowsecurity from pg_class where oid = 'private.mcp_logged_runs'::regclass), 'and the record is out of reach');
-select ok(private.mcp_first_page_listing('manual_run_undo') = private.mcp_newest_consent_page()
-      and private.mcp_first_page_listing('training_write') = 2, 'the newest consent page is the first that listed it, and logging a run keeps its own');
+select ok(private.mcp_first_page_listing('manual_run_undo') = 4
+      and private.mcp_first_page_listing('training_write') = 2, 'consent page 4 is the first that listed it, and logging a run keeps its own');
 
 select * from finish();
 rollback;

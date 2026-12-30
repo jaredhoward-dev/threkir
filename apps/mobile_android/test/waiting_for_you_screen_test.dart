@@ -50,6 +50,24 @@ ChangeRequest _delete(String id) => ChangeRequest(
       expiresAt: DateTime.utc(2027, 1, 7, 12),
     );
 
+ChangeRequest _planEnd(String id, {String? ending = 'abandoned'}) =>
+    ChangeRequest(
+      id: id,
+      appName: 'Claude',
+      itemKind: 'training_plan',
+      itemId: 'p-$id',
+      itemName: 'Autumn 10k',
+      action: 'end',
+      status: 'waiting',
+      before: const {
+        'status': 'active',
+        'start_date': '2026-09-07',
+        'end_date': '2026-11-29',
+      },
+      after: {'status': ?ending},
+      expiresAt: DateTime.utc(2027, 1, 7, 12),
+    );
+
 class _Api extends ApiClient {
   _Api(this.requests);
 
@@ -292,6 +310,54 @@ void main() {
     expect(answered, 1);
     expect(find.text('Push day is back to how it was.'), findsOneWidget);
     await _settleBanner(tester);
+  });
+
+  testWidgets('a change approved in the chat says so, one approved here not',
+      (tester) async {
+    ChangeRequest applied(String id, String? answeredIn) => ChangeRequest(
+          id: id,
+          appName: 'Claude',
+          itemKind: 'food',
+          itemId: 'f-$id',
+          itemName: 'Porridge $id',
+          action: 'edit',
+          status: 'applied',
+          before: const {'calories': 300},
+          after: const {'calories': 350},
+          expiresAt: DateTime.utc(2027, 1, 7, 12),
+          answeredIn: answeredIn,
+        );
+    Finder inCard(String id) => find.descendant(
+        of: find.byKey(ValueKey('waiting-$id')),
+        matching: find.text('You said yes to this in the chat.'));
+    tester.view.physicalSize = const Size(800, 6000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await _pump(
+        tester,
+        _Api([
+          applied('chat', 'chat'),
+          applied('here', 'app'),
+          applied('old', null),
+          applied('new', 'email'),
+          ChangeRequest(
+            id: 'asked',
+            appName: 'Claude',
+            itemKind: 'food',
+            itemId: 'f-asked',
+            action: 'edit',
+            status: 'waiting',
+            before: const {'calories': 300},
+            after: const {'calories': 350},
+            answeredIn: 'chat',
+          ),
+        ]));
+    expect(find.text('Changed by Claude'), findsNWidgets(4));
+    expect(inCard('chat'), findsOneWidget);
+    for (final id in ['here', 'old', 'new', 'asked']) {
+      expect(inCard(id), findsNothing, reason: id);
+    }
+    expect(_edit('a').asApplied().answeredIn, 'app');
   });
 
   group('a setting', () {
@@ -619,6 +685,7 @@ void main() {
     final api = _Api([
       _edit('a'),
       _delete('d'),
+      _planEnd('p'),
       _edit('b', app: null).asApplied(),
     ])
       ..actError = StateError('down');
@@ -650,5 +717,90 @@ void main() {
     ));
     await tester.tap(find.byType(WaitingForYouCard));
     expect(taps, 1);
+  });
+
+  group('ending a plan', () {
+    Future<void> closeDialog(WidgetTester tester) async {
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 200));
+      }
+    }
+
+    testWidgets('says which plan, how it ends and that nothing undoes it',
+        (tester) async {
+      await _pump(tester, _Api([_planEnd('p')]));
+      expect(find.text('Autumn 10k'), findsOneWidget);
+      expect(find.text('Training plan'), findsOneWidget);
+      expect(find.text('Claude wants to end this plan.'), findsOneWidget);
+      expect(find.text('It runs from Sep 7, 2026 to Nov 29, 2026.'),
+          findsOneWidget);
+      expect(
+          find.text('If you approve, it ends as abandoned. '
+              'That means you are not going to finish it.'),
+          findsOneWidget);
+      expect(
+          find.text('This cannot be undone. Your weeks, workouts and runs '
+              'are kept, but the plan is over.'),
+          findsOneWidget);
+      expect(find.textContaining('Recently deleted'), findsNothing);
+      expect(find.text('Now'), findsNothing);
+    });
+
+    testWidgets('filed as completed says so', (tester) async {
+      await _pump(tester, _Api([_planEnd('p', ending: 'completed')]));
+      expect(find.text('If you approve, it is filed as completed.'),
+          findsOneWidget);
+    });
+
+    testWidgets('Approve asks first, and Cancel sends nothing',
+        (tester) async {
+      final api = _Api([_planEnd('p')]);
+      await _pump(tester, api);
+      await _tap(tester, _button('approve', 'p'));
+      expect(find.text('End Autumn 10k?'), findsOneWidget);
+      expect(api.calls, isEmpty);
+      await tester.tap(find.text('Cancel'));
+      await closeDialog(tester);
+      expect(find.text('End Autumn 10k?'), findsNothing);
+      expect(api.calls, isEmpty);
+      expect(_button('approve', 'p'), findsOneWidget);
+    });
+
+    testWidgets('End plan sends the yes, and nothing is left to undo',
+        (tester) async {
+      final api = _Api([_planEnd('p')]);
+      await _pump(tester, api);
+      await _tap(tester, _button('approve', 'p'));
+      api.requests = [];
+      await tester.tap(find.byKey(const ValueKey('waiting-end-confirm-p')));
+      await closeDialog(tester);
+      expect(api.calls.take(3), ['prepare p', 'approve p', 'show p']);
+      expect(find.text('Autumn 10k has ended. This cannot be undone.'),
+          findsOneWidget);
+      expect(_button('undo', 'p'), findsNothing);
+      expect(_button('approve', 'p'), findsNothing);
+      await _settleBanner(tester);
+    });
+
+    testWidgets('a lost list read after the yes does not offer an undo',
+        (tester) async {
+      final api = _Api([_planEnd('p')]);
+      await _pump(tester, api);
+      await _tap(tester, _button('approve', 'p'));
+      api.onAct = () => api.listError = Exception('offline');
+      await tester.tap(find.byKey(const ValueKey('waiting-end-confirm-p')));
+      await closeDialog(tester);
+      expect(_button('undo', 'p'), findsNothing);
+      await _settleBanner(tester);
+    });
+
+    testWidgets('one that does not say how it ends offers only Refuse',
+        (tester) async {
+      await _pump(tester, _Api([_planEnd('p', ending: null)]));
+      expect(find.text("Part of this change can't be shown here."),
+          findsOneWidget);
+      expect(_button('approve', 'p'), findsNothing);
+      expect(_button('refuse', 'p'), findsOneWidget);
+    });
   });
 }

@@ -63,6 +63,17 @@ void main() {
     expect(r.isWaiting, isTrue);
     expect(r.isDelete, isFalse);
     expect(r.expiresAt, DateTime.utc(2027, 1, 7, 8));
+    expect(r.answeredIn, isNull);
+  });
+
+  test('where it was answered is kept as the server names it', () {
+    final rows = parseChangeRequests([
+      {..._edit, 'status': 'applied', 'answered_in': 'chat'},
+      {..._edit, 'id': 'r2', 'status': 'applied', 'answered_in': 'app'},
+      {..._edit, 'id': 'r3', 'status': 'applied', 'answered_in': 7},
+    ]);
+    expect(rows.map((r) => r.answeredIn), ['chat', 'app', null]);
+    expect(rows.first.asApplied().answeredIn, 'app');
   });
 
   test('keeps what this build does not know, and a row with gaps', () {

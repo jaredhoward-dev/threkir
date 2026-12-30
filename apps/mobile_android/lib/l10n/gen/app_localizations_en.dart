@@ -10146,6 +10146,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get waitingDeletedByRemoved => 'Deleted by an app you removed';
 
   @override
+  String get waitingApprovedInChat => 'You said yes to this in the chat.';
+
+  @override
   String get waitingNow => 'Now';
 
   @override
@@ -10257,6 +10260,48 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get waitingTrashNote =>
       'If you approve, it goes to Recently deleted, where you can restore it for 28 days.';
+
+  @override
+  String get waitingKindPlan => 'Training plan';
+
+  @override
+  String waitingAsksEnd(String app) {
+    return '$app wants to end this plan.';
+  }
+
+  @override
+  String get waitingAsksEndRemoved =>
+      'An app you removed wants to end this plan.';
+
+  @override
+  String waitingPlanDates(String start, String end) {
+    return 'It runs from $start to $end.';
+  }
+
+  @override
+  String get waitingPlanEndCompleted =>
+      'If you approve, it is filed as completed.';
+
+  @override
+  String get waitingPlanEndAbandoned =>
+      'If you approve, it ends as abandoned. That means you are not going to finish it.';
+
+  @override
+  String get waitingPlanEndNoUndo =>
+      'This cannot be undone. Your weeks, workouts and runs are kept, but the plan is over.';
+
+  @override
+  String waitingPlanEndConfirmTitle(String name) {
+    return 'End $name?';
+  }
+
+  @override
+  String get waitingPlanEndConfirm => 'End plan';
+
+  @override
+  String waitingAppliedEnd(String name) {
+    return '$name has ended. This cannot be undone.';
+  }
 
   @override
   String waitingAnswerBy(String when) {
@@ -28575,7 +28620,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get connectedAppsLevelEditHint =>
-      'Everything above. It can also edit and delete what you entered yourself, but only once Threkir switches it on. Threkir then asks you before each change.';
+      'Everything above. It can also edit and delete what you entered yourself, but only once Threkir switches it on. For most changes Threkir then asks you first, and it always asks before a plan is ended, because that cannot be undone. A few happen straight away, like retiring a shoe or renaming a saved route, and you can undo those.';
 
   @override
   String connectedAppsLevelEditConfirmTitle(String name) {
@@ -28584,7 +28629,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String connectedAppsLevelEditConfirmBody(String name) {
-    return '$name will be able to edit and delete the runs, workouts, meals and other things you entered yourself, but only once Threkir switches it on. Threkir then asks you before each change, and what the app deletes can be restored for 28 days.';
+    return '$name will be able to edit and delete the runs, workouts, meals and other things you entered yourself, but only once Threkir switches it on. For most changes Threkir then asks you first, and what the app deletes can be restored for 28 days. A few changes happen straight away. You can undo these: retiring a shoe or bike, tagging a run with a shoe or bike, renaming a saved route, linking a run to it. Ending a plan cannot be undone, so Threkir always asks you first: your plan ends only when you say yes.';
   }
 
   @override
@@ -28732,7 +28777,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get connectedAppsChangeFoodLog =>
-      'Only once Threkir switches it on, and only if you\'ve given health-data consent: add entries to your food log (food, meal, time, calories and nutrients), and change or delete entries it added in the last 30 days.';
+      'Only once Threkir switches it on, and only if you\'ve given health-data consent: add entries to your food log (food, meal, time, calories and nutrients). It can change or delete entries it added itself in the last 30 days.';
+
+  @override
+  String get connectedAppsChangeFoodOwn =>
+      'Only once Threkir switches it on, only if you\'ve given health-data consent, and only for an app you let edit and delete: ask to change or delete a food entry you logged yourself. Nothing changes until you approve it.';
 
   @override
   String get connectedAppsChangeTraining =>
@@ -29088,7 +29137,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get connectedAppsCanRunNotes =>
-      'Only once Threkir switches it on: the titles and notes of your runs. A title or note that mentions heart rate is held back';
+      'Only once Threkir switches it on, and only for an app you turn it on for: the titles and notes of your runs. It is off for each app until you turn it on, when you connect it or later in Settings. Notes can hold health details, such as an injury or how you felt. A title or note that mentions heart rate is held back';
 
   @override
   String get connectedAppsCanMore =>
@@ -29107,20 +29156,32 @@ class AppLocalizationsEn extends AppLocalizations {
       'Only once Threkir switches it on, and only if you\'ve given health-data consent: save a body weight you tell it. The weights already on your account are not sent.';
 
   @override
-  String get connectedAppsChangeNutrition =>
-      'Only once Threkir switches it on, and only if you\'ve given health-data consent: add water you tell it you drank, log one of your saved meals or recipes, and create a nutrition plan.';
+  String get connectedAppsChangeWater =>
+      'Only once Threkir switches it on, and only if you\'ve given health-data consent: add water you tell it you drank.';
+
+  @override
+  String get connectedAppsChangeSavedMeals =>
+      'Only once Threkir switches it on, and only if you\'ve given health-data consent: log one of your saved meals or recipes.';
+
+  @override
+  String get connectedAppsChangeNutritionPlan =>
+      'Only once Threkir switches it on, and only if you\'ve given health-data consent: create a nutrition plan.';
 
   @override
   String get connectedAppsChangePlanUpkeep =>
-      'Only once Threkir switches it on: mark a planned workout done or not done; pause, resume, rename or end a plan; and add or change a race and its goal time. It cannot delete a plan.';
+      'Only once Threkir switches it on: mark a planned workout done or not done; pause, resume or rename a plan; and add or change a race and its goal time. It cannot delete a plan, and it can end one only if you approve it.';
 
   @override
   String get connectedAppsChangeGear =>
       'Only once Threkir switches it on: add a shoe or a bike you tell it about.';
 
   @override
+  String get connectedAppsChangeAskInChat =>
+      'Only once Threkir switches it on: when an app asks to change something, Threkir may ask you itself inside the chat. Only your own answer counts as a yes. You can approve it in the chat or in Threkir.';
+
+  @override
   String get connectedAppsCannotEditOwn =>
-      'Edit or delete the runs, gym workouts, routines, finished follow-along sessions and meals you entered yourself, or change your shoes, bikes, saved routes, water, saved meals, recipes, nutrition plan or settings. Only once Threkir switches it on, you can choose to allow this for one app at a time, when you connect it or later in Settings; no app gets it by itself. Threkir then asks you before each change, and what the app deletes can be restored for 28 days.';
+      'Edit or delete the runs, gym workouts, routines, finished follow-along sessions and meals you entered yourself, or change your shoes, bikes, saved routes, water, saved meals, recipes or settings. Only once Threkir switches it on, you can choose to allow this for one app at a time, when you connect it or later in Settings; no app gets it by itself. For most changes Threkir then asks you first, and what the app deletes can be restored for 28 days. A few changes happen straight away. You can undo these: retiring a shoe or bike, tagging a run with a shoe or bike, renaming a saved route, linking a run to it. Ending a plan cannot be undone, so Threkir always asks you first: your plan ends only when you say yes.';
 
   @override
   String get runDetailAlreadyInAccountTitle => 'Already in your account';

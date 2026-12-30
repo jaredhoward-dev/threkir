@@ -1,4 +1,6 @@
 import { assert, assertEquals, assertStringIncludes } from 'https://deno.land/std@0.224.0/assert/mod.ts';
+import type { ChatQuestionDeps } from './change_question.ts';
+import { ANSWERED_BY_THE_RUNNER } from './food_entry_requests.ts';
 import { makeMcpHandler } from './handler.ts';
 import { GymWriteError } from './gym_tools.ts';
 import {
@@ -40,9 +42,45 @@ const ASKED: AskedChange = {
   repeated: false,
 };
 
-function setup(o: { flags?: Partial<ToolFlags>; fail?: Error; page?: number; status?: AskedChange['status'] } = {}) {
+const SHOWN = 'QX9-CURRENT-TEXT';
+const ROW = {
+  item_kind: 'gym_workout',
+  action: 'edit',
+  item_name: `Porridge with ${SHOWN} honey`,
+  item_date: '2026-12-20T12:30:00+00:00',
+  before: { calories: 380 },
+  after: { calories: 420 },
+  time_zone: 'America/New_York',
+};
+const rowFor = (tool: string) => ({
+  ...ROW,
+  item_kind: tool.startsWith('request_saved_meal') ? 'saved_meal' : tool === 'request_water_total' ? 'water_day' : 'gym_workout',
+});
+const FORM = { elicitation: { form: {} } };
+const YES = { action: 'accept', content: {} };
+const NO = { action: 'decline' };
+
+function setup(
+  o: { flags?: Partial<ToolFlags>; fail?: Error; page?: number; status?: AskedChange['status']; question?: { row: unknown } } = {},
+) {
   const asked: AskedChange = o.status ? { ...ASKED, status: o.status, repeated: true } : ASKED;
   const calls: unknown[][] = [];
+  let answered: AskedChange['status'] = 'waiting';
+  const chatQuestion: ChatQuestionDeps = {
+    changeQuestion: (_t, id) => {
+      calls.push(['question', id]);
+      return Promise.resolve(o.question?.row);
+    },
+    answerChange: (_t, id, approve) => {
+      calls.push(['answer', id, approve]);
+      answered = approve ? 'applied' : 'refused';
+      return Promise.resolve({ result: answered });
+    },
+    changeStatus: (_t, id) => {
+      calls.push(['status', id]);
+      return Promise.resolve({ status: answered });
+    },
+  };
   const dep = <R>(name: string, reply: R) => (_token: string, ...args: unknown[]) => {
     calls.push([name, ...args]);
     return o.fail ? Promise.reject(o.fail) : Promise.resolve(reply);
@@ -59,6 +97,7 @@ function setup(o: { flags?: Partial<ToolFlags>; fail?: Error; page?: number; sta
   };
   const handler = makeMcpHandler(testDeps({
     ownData,
+    ...(o.question && { chatQuestion, questionStateKey: 'k'.repeat(32) }),
     readToolFlags: () => Promise.resolve({ ...NO_TOOL_FLAGS, own_data_write: true, water_write: true, food_log: true, saved_meals: true, ...o.flags }),
     readConsentPage: () => Promise.resolve(o.page ?? 3),
     reportFailure: () => Promise.resolve(),
@@ -88,6 +127,48 @@ async function rpc(handler: ReturnType<typeof makeMcpHandler>, method: string, p
   return JSON.parse(data ? data.slice(6) : text).result;
 }
 const call = (handler: ReturnType<typeof makeMcpHandler>, name: string, args: unknown) => rpc(handler, 'tools/call', { name, arguments: args });
+
+/// A call from a client that can show a form, on the protocol that carries one.
+async function formCall(
+  handler: ReturnType<typeof makeMcpHandler>,
+  name: string,
+  args: unknown,
+  o: { requestState?: unknown; answer?: unknown } = {},
+  // deno-lint-ignore no-explicit-any
+): Promise<{ raw: string; result: any }> {
+  const res = await handler(
+    new Request(TEST_RESOURCE, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json, text/event-stream',
+        Authorization: `Bearer ${TOKEN}`,
+        'MCP-Protocol-Version': '2026-07-28',
+        'Mcp-Method': 'tools/call',
+        'Mcp-Name': name,
+      },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: {
+          name,
+          arguments: args,
+          ...(o.answer !== undefined && { inputResponses: { threkir_question: o.answer } }),
+          ...(o.requestState !== undefined && { requestState: o.requestState }),
+          _meta: {
+            'io.modelcontextprotocol/protocolVersion': '2026-07-28',
+            'io.modelcontextprotocol/clientInfo': { name: 'fake-claude', version: '1' },
+            'io.modelcontextprotocol/clientCapabilities': FORM,
+          },
+        },
+      }),
+    }),
+  );
+  const raw = await res.text();
+  const data = raw.split('\n').find((l) => l.startsWith('data: '));
+  return { raw, result: JSON.parse(data ? data.slice(6) : raw).result };
+}
 
 Deno.test('the requests are served only on their own flag, and one about water or a saved meal only where the app can see it', async () => {
   const names = async (flags: Partial<ToolFlags>) =>
@@ -200,10 +281,20 @@ Deno.test('a refusal reaches the runner in words; an infrastructure failure does
   assertEquals(ownDataErrorText(new Error('42501')), null);
 });
 
-Deno.test('every request says a yes in the chat does not count, and the limits are the database function\'s', async () => {
-  const tools = (await rpc(setup().handler, 'tools/list')).tools as Array<{ name: string; description: string }>;
+Deno.test('every request is labelled as able to change or delete once the runner approves, and the limits are the database function\'s', async () => {
+  const tools = (await rpc(setup().handler, 'tools/list')).tools as Array<{ name: string; description: string; annotations: unknown }>;
   for (const name of TOOLS.slice(1)) {
-    assertStringIncludes(tools.find((t) => t.name === name)!.description, 'A yes in this chat does not count');
+    const tool = tools.find((t) => t.name === name)!;
+    assertEquals(tool.annotations, { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false }, name);
+    assertStringIncludes(tool.description, ANSWERED_BY_THE_RUNNER);
+    assertStringIncludes(tool.description, 'in Threkir, under Waiting for you');
+    assertStringIncludes(tool.description, 'Threkir may also put its own question to the runner in this chat');
+    assertStringIncludes(tool.description, "A yes the runner types to you does not count, and you cannot answer Threkir's question for them.");
+    assertStringIncludes(tool.description, 'say it is done only when the reply says it is');
+    assertStringIncludes(tool.description, `At most ${OWN_CHANGES_WAITING} requests can wait at a time.`);
+    for (const untrue of ['This only asks', 'Nothing changes when you call it', 'never say it is done']) {
+      assert(!tool.description.includes(untrue), `${name}: "${untrue}" is false once the runner can answer in the chat`);
+    }
   }
   const sql = await Deno.readTextFile(new URL('../../migrations/20280430100000_change_requests.sql', import.meta.url));
   assertStringIncludes(sql, `c_edits_a_day constant integer := ${OWN_EDITS_A_DAY};`);
@@ -224,4 +315,66 @@ Deno.test('asking to delete a saved meal says it goes to Recently deleted, never
   const sql = await Deno.readTextFile(new URL('../../migrations/20280728100000_request_saved_meal_delete.sql', import.meta.url));
   assertStringIncludes(sql, 'public.mcp_request_saved_meal_delete(p_saved_meal_id uuid, p_request_id text)');
   assertStringIncludes(sql, 'private.recently_deleted_enabled()');
+});
+
+Deno.test('with no question wired, or none the database will show, a client that can show a form gets the waiting request as before', async () => {
+  for (const [name, args] of REQUESTS) {
+    const before = await call(setup().handler, name, args);
+    for (const question of [undefined, { row: null }]) {
+      const { handler, calls } = setup({ question });
+      const { result } = await formCall(handler, name, args);
+      assertEquals(result.content, before.content, name);
+      assertEquals(result.structuredContent, before.structuredContent, name);
+      assertEquals(calls.length, question ? 2 : 1, name);
+      assertEquals(calls.slice(1), question ? [['question', ASKED.change_id]] : [], name);
+    }
+  }
+});
+
+Deno.test('a waiting request is stored first and then asked in the chat; yes applies it, no refuses it, and no answer leaves it waiting', async () => {
+  for (const [name, args] of REQUESTS) {
+    const stored = (await call(setup().handler, name, args)).structuredContent as AskedChange;
+    for (const [answer, status, says] of [
+      [YES, 'applied', 'it is done'],
+      [NO, 'refused', 'Nothing was changed: the runner refused'],
+      [{ action: 'cancel' }, 'waiting', 'Nothing has changed yet.'],
+      [undefined, 'waiting', 'Nothing has changed yet.'],
+    ] as const) {
+      const label = `${name} ${JSON.stringify(answer)}`;
+      const { handler, calls } = setup({ question: { row: rowFor(name) } });
+      const first = await formCall(handler, name, args);
+      assertEquals(first.result.resultType, 'input_required', label);
+      assertEquals(Object.keys(first.result.inputRequests), ['threkir_question'], label);
+      assertStringIncludes(first.result.inputRequests.threkir_question.params.message, 'Threkir is asking you, not the assistant.');
+      assertEquals(calls.length, 2, label);
+      assertEquals(calls[1], ['question', ASKED.change_id], label);
+
+      const second = await formCall(handler, name, args, { requestState: first.result.requestState, answer });
+      assertEquals(calls.slice(2), status === 'waiting' ? [['status', ASKED.change_id]] : [['answer', ASKED.change_id, status === 'applied'], ['status', ASKED.change_id]], label);
+      assert(!second.result.isError, label);
+      const expected = { ...stored, status, repeated: true };
+      assertEquals(second.result.structuredContent, expected, label);
+      assertEquals(second.result.content, [{ type: 'text', text: askedText(expected) }], label);
+      assertStringIncludes(second.result.content[0].text, says, label);
+      assert(!second.raw.includes(SHOWN) && !second.raw.includes('380'), `${label}: what the question showed is in a reply`);
+    }
+  }
+});
+
+Deno.test('a refusal from the database asks no question, even of a client that can show one', async () => {
+  for (const [name, args] of REQUESTS) {
+    const { handler, calls } = setup({ question: { row: rowFor(name) }, fail: new GymWriteError('MCPL1', 'The runner already has 5 changes waiting.') });
+    const { result } = await formCall(handler, name, args);
+    assertEquals([result.isError, result.content[0].text], [true, 'Nothing was changed and nothing was asked: The runner already has 5 changes waiting.'], name);
+    assertEquals(calls.length, 1, name);
+  }
+});
+
+Deno.test('a request already answered, or a repeat, is not asked again in the chat', async () => {
+  for (const [name, args] of REQUESTS) {
+    const { handler, calls } = setup({ question: { row: rowFor(name) }, status: 'stale' });
+    const { result } = await formCall(handler, name, args);
+    assert(result.content[0].text.startsWith('Nothing was changed: '), name);
+    assertEquals(calls.length, 1, name);
+  }
 });

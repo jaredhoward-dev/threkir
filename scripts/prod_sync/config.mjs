@@ -19,7 +19,17 @@ import {
 	testerFlagNamesFromMigrations,
 	webFlagsFrom,
 } from './lib/prod_config.mjs';
-import { appVersionsStage, cronUrlsStage, featureFlagsStage, functionEnvStage, opsTasksStage, retiredStage, webEnvStage } from './lib/config_stages.mjs';
+import {
+	appVersionsStage,
+	cronUrlsStage,
+	featureFlagsStage,
+	functionEnvStage,
+	noticeDatesStage,
+	opsTasksStage,
+	policyNoticesStage,
+	retiredStage,
+	webEnvStage,
+} from './lib/config_stages.mjs';
 
 export const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
@@ -134,6 +144,7 @@ export function prodConfigStages(root = REPO, now = new Date()) {
 	if (!checked.config) throw new Error(`apps/backend/ops/prod_config.json fails its guard:\n- ${checked.problems.join('\n- ')}`);
 	const { config, tasks } = checked;
 	return [
+		noticeDatesStage(config),
 		featureFlagsStage(config),
 		appVersionsStage(config),
 		functionEnvStage(config),
@@ -141,5 +152,6 @@ export function prodConfigStages(root = REPO, now = new Date()) {
 		webEnvStage(config),
 		cronUrlsStage(config),
 		opsTasksStage(tasks),
+		policyNoticesStage(),
 	];
 }

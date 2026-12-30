@@ -18,7 +18,7 @@
 --   6. Refused: a shared routine, a club's, one a class follows, another
 --      runner's, values the forms refuse, the level and the switch.
 begin;
-select plan(59);
+select plan(62);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 select ('7e000000-0000-4000-8000-0000000000' || k)::uuid, 'authenticated', 'authenticated', k || '@routineasks.local', '', now(), now()
@@ -142,7 +142,7 @@ select is((select v - array['change_id', 'expires_at'] from t where k = 'ask'),
   'the app is told the routine, the fields and that it is waiting');
 select ok((select v::text !~* 'knee|heavier|squat' from t where k = 'ask'), 'and no text of the routine, old or new');
 select is(pg_temp.routine('0401'), (select v from t where k = 'routine0'), 'asking changes nothing');
-select is((pg_temp.listed() -> 0) - array['id', 'created_at', 'expires_at', 'before', 'after'],
+select is((pg_temp.listed() -> 0) - array['id', 'answered_in', 'created_at', 'expires_at', 'before', 'after'],
   jsonb_build_object('app_name', 'Helper', 'item_kind', 'gym_routine', 'item_id', pg_temp.id('0401'), 'item_name', 'Leg day',
     'item_date', null, 'action', 'edit', 'status', 'waiting'),
   'the runner is shown the request');
@@ -198,6 +198,19 @@ select is((select v - array['change_id', 'expires_at'] from t where k = 'gone'),
   'a delete is asked for');
 select is(pg_temp.routine('0406'), (select v from t where k = 'routine6'), 'and asking deletes nothing');
 select is(pg_temp.answer((select v from t where k = 'gone')), 'applied', 'the runner approves the delete');
+create function pg_temp.closed(p_k text, p_item text) returns jsonb language sql as $$
+  select jsonb_build_object(
+    'item', pg_temp.routine(p_item),
+    'kept', pg_temp.routine('0401'),
+    'trash', (select jsonb_agg(to_jsonb(d)) from public.deleted_items d where d.item_kind = 'gym_routine' and d.item_id = pg_temp.id(p_item)),
+    'request', (select to_jsonb(c) from public.change_requests c where c.id = (select (v ->> 'change_id')::uuid from t where k = p_k)));
+$$;
+insert into t values ('gone closed', pg_temp.closed('gone', '0406'));
+select is((select row(v #>> '{request,status}', jsonb_array_length(v -> 'trash'), v #>> '{kept,0,title}')::text from t where k = 'gone closed'),
+  '(applied,1,"Leg day")', 'which leaves an applied request, one row in the trash and the other routine');
+select is(pg_temp.answer((select v from t where k = 'gone')) || ' ' || pg_temp.answer((select v from t where k = 'gone'), false), 'not_found not_found',
+  'a second yes to the delete finds nothing, nor does a no');
+select is(pg_temp.closed('gone', '0406'), (select v from t where k = 'gone closed'), 'and the trash row, the request and the other routine are exactly as the first answer left them');
 select is((select row(pg_temp.routine('0406') is null, (select count(*) from deleted_items d where d.item_kind = 'gym_routine' and d.item_id = pg_temp.id('0406')))::text),
   '(t,1)', 'the routine is off its tables and in the trash');
 select is(pg_temp.undo((select v from t where k = 'gone')), 'undone', 'the runner restores it');

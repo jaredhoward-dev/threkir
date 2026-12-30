@@ -21,6 +21,7 @@ export class PrefsSaveQueue {
 	private pending: PrefsBag = {};
 	private flushTimer: unknown = null;
 	private savedTimer: unknown = null;
+	private writing = 0;
 	private readonly debounceMs: number;
 	private readonly savedMs: number;
 	private readonly setTimer: (fn: () => void, ms: number) => unknown;
@@ -32,6 +33,11 @@ export class PrefsSaveQueue {
 		this.setTimer = opts.setTimer ?? ((fn, ms) => setTimeout(fn, ms));
 		this.clearTimer =
 			opts.clearTimer ?? ((handle) => clearTimeout(handle as ReturnType<typeof setTimeout>));
+	}
+
+	/// A change is queued, being sent, or kept after a failed write.
+	get unsaved(): boolean {
+		return this.writing > 0 || Object.keys(this.pending).length > 0;
 	}
 
 	enqueue(changes: PrefsBag): void {
@@ -49,12 +55,15 @@ export class PrefsSaveQueue {
 		if (Object.keys(this.pending).length === 0) return;
 		const batch = this.pending;
 		this.pending = {};
+		this.writing++;
 		try {
 			await this.opts.write(batch);
+			this.writing--;
 			this.opts.onStatus('saved');
 			if (this.savedTimer !== null) this.clearTimer(this.savedTimer);
 			this.savedTimer = this.setTimer(() => this.opts.onStatus('idle'), this.savedMs);
 		} catch (e) {
+			this.writing--;
 			this.pending = { ...batch, ...this.pending };
 			this.opts.onStatus('idle');
 			this.opts.onError(e as Error);

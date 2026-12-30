@@ -159,7 +159,7 @@ select is((select v - array['change_id', 'expires_at'] from t where k = 'week'),
   '{"kind": "setting", "setting": "week_start_day", "action": "edit", "fields": ["value"], "status": "waiting", "repeated": false}'::jsonb,
   'the app is told which setting and that it is waiting');
 select is(pg_temp.bag(), (select bag from kept), 'asking changes nothing');
-select is((pg_temp.listed() -> 0) - array['id', 'item_id', 'created_at', 'expires_at'],
+select is((pg_temp.listed() -> 0) - array['id', 'answered_in', 'item_id', 'created_at', 'expires_at'],
   '{"app_name": "Helper", "item_kind": "setting", "item_name": null, "item_date": null, "action": "edit", "status": "waiting",
     "before": {"setting": "week_start_day", "value": null}, "after": {"setting": "week_start_day", "value": "sunday"}}'::jsonb,
   'the runner sees the app''s name, the setting, and its value before and after');

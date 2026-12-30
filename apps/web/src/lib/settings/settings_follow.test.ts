@@ -9,7 +9,7 @@ import { resolve } from 'node:path';
 const read = (file: string) => readFileSync(resolve(file), 'utf8');
 
 function fnBody(source: string, name: string): string {
-	const start = source.indexOf(`export async function ${name}(`);
+	const start = source.search(new RegExp(`export (async )?function ${name}\\(`));
 	assert.notEqual(start, -1, `${name} missing`);
 	const next = source.indexOf('\nexport ', start + 1);
 	return next === -1 ? source.slice(start) : source.slice(start, next);
@@ -44,8 +44,9 @@ test('a tab told by another reads its own account and never applies another runn
 	assert.match(follow, /read: \(\) => showChangedSettings\(\{ savedCopy: true \}\)/);
 	assert.match(follow, /stop\(\);\s*reads\.dispose\(\);/);
 	const refresh = fnBody(read('src/lib/settings/change_requests_api.ts'), 'showChangedSettings');
-	assert.match(refresh, /const uid = auth\.user\?\.id;\s*if \(!uid\) return;/, 'a signed-out tab reads nothing');
-	assert.match(refresh, /if \(auth\.user\?\.id !== uid\) return;/, 'an account that left meanwhile is not written to');
+	assert.match(refresh, /const uid = auth\.user\?\.id;\s*if \(!uid\) return null;/, 'a signed-out tab reads nothing');
+	assert.match(refresh, /if \(auth\.user\?\.id !== uid\) return null;/, 'an account that left while the read was out is not shown it');
+	assert.match(refresh, /putAppWide: \(\) => \{\s*if \(auth\.user\?\.id !== uid\) return;/, 'nor one that left before the read was put on screen');
 	assert.match(refresh, /profile\.data\?\.id === uid/, 'a profile answered for another session is not this runner\'s');
 	assert.match(refresh, /settings\.fromCache && \(!from\.savedCopy \|\| settings\.universalUnknown\)/);
 });

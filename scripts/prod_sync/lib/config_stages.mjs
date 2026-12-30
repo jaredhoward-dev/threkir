@@ -23,6 +23,89 @@ const lit = (s) => `'${s.replace(/'/g, "''")}'`;
 export const sha256 = (text) => createHash('sha256').update(text).digest('hex');
 
 /**
+ * Holds every `notice_sent_on` in the file to the database's own record: the
+ * UTC day `private.policy_notices.sent_at` of a notice that finished sending
+ * (decisions § 3574). The guard in ./prod_config.mjs counts 30 days from the
+ * date and has no database, so a mistyped or invented day would pass it. This
+ * runs first, and a date that matches no sent notice fails the sync before
+ * any switch is written. Read-only.
+ *
+ * @param {ProdConfig} config
+ * @returns {Stage}
+ */
+export function noticeDatesStage(config) {
+	/** @type {[string, string][]} */
+	const dated = [];
+	for (const section of /** @type {const} */ (['feature_flags', 'function_env', 'web_env'])) {
+		for (const [name, t] of Object.entries(config[section])) {
+			if (t.notice_sent_on) dated.push([`${section}.${name}`, t.notice_sent_on]);
+		}
+	}
+	dated.sort(([a], [b]) => a.localeCompare(b));
+	const note = `${dated.length} switch(es) carry a notice_sent_on; each must be the sent_on of a policy notice that finished sending.`;
+	if (dated.length === 0) {
+		return {
+			id: 'notice-dates',
+			title: 'Notice dates',
+			note,
+			sql: 'select null::text as entry, null::text as notice_sent_on, null::text as notice where false;\n',
+		};
+	}
+	const values = dated.map(([entry, day]) => `(${lit(entry)}, ${lit(day)})`).join(',\n  ');
+	return {
+		id: 'notice-dates',
+		title: 'Notice dates',
+		note,
+		sql:
+			'create temp table prod_config_notice_dates on commit drop as\n' +
+			'select d.entry, d.notice_sent_on,\n' +
+			"       (select string_agg(n.key, ', ' order by n.key)\n" +
+			'          from private.policy_notices n\n' +
+			"         where to_char(n.sent_at at time zone 'UTC', 'YYYY-MM-DD') = d.notice_sent_on) as notice\n" +
+			`  from (values\n  ${values}\n) as d(entry, notice_sent_on);\n` +
+			'do $notice_dates$\n' +
+			'declare\n' +
+			'  v_wrong text;\n' +
+			'begin\n' +
+			"  select string_agg(format('%s says %s', d.entry, d.notice_sent_on), '; ' order by d.entry)\n" +
+			'    into v_wrong\n' +
+			'    from pg_temp.prod_config_notice_dates d\n' +
+			'   where d.notice is null;\n' +
+			'  if v_wrong is not null then\n' +
+			"    raise exception 'prod_config.json: no policy notice finished sending on that day (%). Write the sent_on that private.policy_notice_status() reports; it is null until the notice is sent.', v_wrong;\n" +
+			'  end if;\n' +
+			'end\n' +
+			'$notice_dates$;\n' +
+			'select entry, notice_sent_on, notice from pg_temp.prod_config_notice_dates order by entry;\n',
+	};
+}
+
+/**
+ * Where each policy change notice stands, in every sync's summary: a dry-run
+ * dispatch is how an operator reads a test's arrival (`test_emails_sent`),
+ * the progress of a send and its `sent_on` without a query typed into
+ * production. Read-only, counts only.
+ *
+ * @returns {Stage}
+ */
+export function policyNoticesStage() {
+	return {
+		id: 'policy-notices',
+		title: 'Policy change notices',
+		note: 'Read-only. sent_on is empty until every account has been dealt with; it is the day a notice_sent_on must carry.',
+		sql:
+			"select n.key as notice, s.status ->> 'state' as state, s.status ->> 'sent_on' as sent_on,\n" +
+			"       s.status ->> 'accounts_left' as accounts_left, s.status ->> 'test_emails_sent' as test_emails_sent,\n" +
+			"       s.status -> 'counts' ->> 'in_app' as in_app, s.status -> 'counts' ->> 'emailed' as emailed,\n" +
+			"       s.status -> 'counts' ->> 'email_waiting' as email_waiting, s.status -> 'counts' ->> 'email_failed' as email_failed,\n" +
+			"       s.status -> 'counts' ->> 'email_unconfirmed' as email_unconfirmed, s.status -> 'counts' ->> 'email_not_reached' as email_not_reached\n" +
+			'  from private.policy_notices n\n' +
+			' cross join lateral (select private.policy_notice_status(n.key) as status) s\n' +
+			' order by n.key;\n',
+	};
+}
+
+/**
  * Upserts each declared flag through private.apply_feature_flag_state, as off,
  * testers or everyone. An absent flag is not in the VALUES list, so it is never touched.
  *

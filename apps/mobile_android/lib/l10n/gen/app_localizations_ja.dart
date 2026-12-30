@@ -9439,6 +9439,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get waitingDeletedByRemoved => '接続を解除したアプリが削除';
 
   @override
+  String get waitingApprovedInChat => 'チャットで「はい」と答えました。';
+
+  @override
   String get waitingNow => '現在';
 
   @override
@@ -9548,6 +9551,46 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get waitingTrashNote => '承認すると「最近削除した項目」に移り、28日間は元に戻せます。';
+
+  @override
+  String get waitingKindPlan => 'トレーニングプラン';
+
+  @override
+  String waitingAsksEnd(String app) {
+    return '$app がこのプランを終了しようとしています。';
+  }
+
+  @override
+  String get waitingAsksEndRemoved => '接続を解除したアプリがこのプランを終了しようとしています。';
+
+  @override
+  String waitingPlanDates(String start, String end) {
+    return '期間は $start から $end までです。';
+  }
+
+  @override
+  String get waitingPlanEndCompleted => '承認すると、完了したプランとして保存されます。';
+
+  @override
+  String get waitingPlanEndAbandoned =>
+      '承認すると、中止したプランとして終了します。最後まで続けないという意味です。';
+
+  @override
+  String get waitingPlanEndNoUndo =>
+      'この操作は取り消せません。週、ワークアウト、ランは残りますが、プランは終了します。';
+
+  @override
+  String waitingPlanEndConfirmTitle(String name) {
+    return '「$name」を終了しますか？';
+  }
+
+  @override
+  String get waitingPlanEndConfirm => 'プランを終了';
+
+  @override
+  String waitingAppliedEnd(String name) {
+    return '$name を終了しました。この操作は取り消せません。';
+  }
 
   @override
   String waitingAnswerBy(String when) {
@@ -26813,7 +26856,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get connectedAppsLevelEditHint =>
-      '上記のすべてに加えて、あなた自身が記録したものの編集と削除ができます。ただし、Threkirが有効にした場合のみです。その場合は、変更のたびにThrekirがあなたに確認します。';
+      '上記のすべてに加えて、あなた自身が記録したものの編集と削除ができます。ただし、Threkirが有効にした場合のみです。その場合は、ほとんどの変更について、事前にThrekirがあなたに確認します。プランの終了は元に戻せないため、必ず事前に確認します。シューズの引退や保存したルートの名前の変更など、いくつかの変更はすぐに行われますが、元に戻せます。';
 
   @override
   String connectedAppsLevelEditConfirmTitle(String name) {
@@ -26822,7 +26865,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String connectedAppsLevelEditConfirmBody(String name) {
-    return '$nameは、あなた自身が記録したラン、ワークアウト、食事などを編集、削除できるようになります。ただし、Threkirが有効にした場合のみです。その場合は、変更のたびにThrekirがあなたに確認し、アプリが削除したものは28日間復元できます。';
+    return '$nameは、あなた自身が記録したラン、ワークアウト、食事などを編集、削除できるようになります。ただし、Threkirが有効にした場合のみです。その場合は、ほとんどの変更について、事前にThrekirがあなたに確認し、アプリが削除したものは28日間復元できます。いくつかの変更は、すぐに行われます。次の変更は元に戻せます：シューズやバイクの引退、ランで使ったシューズやバイクの設定、保存したルートの名前の変更、ランと保存したルートの紐付け。プランの終了は元に戻せないため、Threkirが必ず事前にあなたに確認します。あなたが「はい」と答えた場合にのみ、プランは終了します。';
   }
 
   @override
@@ -26964,7 +27007,11 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get connectedAppsChangeFoodLog =>
-      'Threkirが有効にした場合で、健康データの利用に同意している場合のみ：食事記録への項目の追加（食品・食事・時刻・カロリー・栄養素）と、このアプリが過去30日以内に追加した項目の変更や削除。';
+      'Threkirが有効にした場合で、健康データの利用に同意している場合のみ：食事記録への項目の追加（食品・食事・時刻・カロリー・栄養素）。このアプリ自身が過去30日以内に追加した項目は、変更や削除ができます。';
+
+  @override
+  String get connectedAppsChangeFoodOwn =>
+      'Threkirが有効にした場合で、健康データの利用に同意していて、編集と削除を許可したアプリのみ：あなた自身が記録した食事記録の項目について、変更や削除の依頼。あなたが承認するまで何も変わりません。';
 
   @override
   String get connectedAppsChangeTraining =>
@@ -27294,7 +27341,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get connectedAppsCanRunNotes =>
-      'Threkirが有効にした場合のみ：ランのタイトルとメモ。心拍数に触れているタイトルやメモは送信されません';
+      'Threkirが有効にした場合で、あなたが選んだアプリのみ：ランのタイトルとメモ。接続するときや、後から設定でそのアプリについてオンにするまで、どのアプリでもオフです。メモには、けがや体調など健康に関する内容が含まれることがあります。心拍数に触れているタイトルやメモは送信されません';
 
   @override
   String get connectedAppsCanMore =>
@@ -27313,19 +27360,31 @@ class AppLocalizationsJa extends AppLocalizations {
       'Threkirが有効にした場合で、健康データの利用に同意している場合のみ：あなたが伝えた体重の保存。すでにアカウントにある体重は送信されません。';
 
   @override
-  String get connectedAppsChangeNutrition =>
-      'Threkirが有効にした場合で、健康データの利用に同意している場合のみ：あなたが飲んだと伝えた水分の追加、保存した食事やレシピの記録、栄養プランの作成。';
+  String get connectedAppsChangeWater =>
+      'Threkirが有効にした場合で、健康データの利用に同意している場合のみ：あなたが飲んだと伝えた水分の追加。';
+
+  @override
+  String get connectedAppsChangeSavedMeals =>
+      'Threkirが有効にした場合で、健康データの利用に同意している場合のみ：保存した食事やレシピの記録。';
+
+  @override
+  String get connectedAppsChangeNutritionPlan =>
+      'Threkirが有効にした場合で、健康データの利用に同意している場合のみ：栄養プランの作成。';
 
   @override
   String get connectedAppsChangePlanUpkeep =>
-      'Threkirが有効にした場合のみ：予定したワークアウトを完了または未完了にすること、プランの一時停止、再開、名前の変更、終了、レースとその目標タイムの追加や変更。プランの削除はできません。';
+      'Threkirが有効にした場合のみ：予定したワークアウトを完了または未完了にすること、プランの一時停止、再開、名前の変更、レースとその目標タイムの追加や変更。プランの削除はできません。プランの終了は、あなたが承認した場合にのみできます。';
 
   @override
   String get connectedAppsChangeGear => 'Threkirが有効にした場合のみ：あなたが伝えたシューズやバイクの追加。';
 
   @override
+  String get connectedAppsChangeAskInChat =>
+      'Threkirが有効にした場合のみ：アプリが変更を依頼したとき、Threkirがチャットの中で確認の質問を表示することがあります。「はい」として扱われるのは、あなた自身の回答だけです。チャットでもThrekirでも承認できます。';
+
+  @override
   String get connectedAppsCannotEditOwn =>
-      'あなた自身が記録したラン、ジムのワークアウト、ルーティン、完了したフォローアロングのセッション、食事の編集や削除、およびシューズ、バイク、保存したルート、水分量、保存した食事、レシピ、栄養プラン、設定の変更。Threkirが有効にした場合のみ、接続するときや、後から設定で、アプリごとに許可できます。アプリが自動的にこの権限を得ることはありません。許可した場合は、変更のたびにThrekirがあなたに確認し、アプリが削除したものは28日間復元できます。';
+      'あなた自身が記録したラン、ジムのワークアウト、ルーティン、完了したフォローアロングのセッション、食事の編集や削除、およびシューズ、バイク、保存したルート、水分量、保存した食事、レシピ、設定の変更。Threkirが有効にした場合のみ、接続するときや、後から設定で、アプリごとに許可できます。アプリが自動的にこの権限を得ることはありません。許可した場合は、ほとんどの変更について、事前にThrekirがあなたに確認し、アプリが削除したものは28日間復元できます。いくつかの変更は、すぐに行われます。次の変更は元に戻せます：シューズやバイクの引退、ランで使ったシューズやバイクの設定、保存したルートの名前の変更、ランと保存したルートの紐付け。プランの終了は元に戻せないため、Threkirが必ず事前にあなたに確認します。あなたが「はい」と答えた場合にのみ、プランは終了します。';
 
   @override
   String get runDetailAlreadyInAccountTitle => 'すでにアカウントにあります';

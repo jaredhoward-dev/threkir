@@ -30,8 +30,8 @@
 	import type { MessageKey } from '#lib/i18n/messages.ts';
 	import PrefsPage from '#lib/components/settings/PrefsPage.svelte';
 	import {
-		hydrateModalityVisibility,
 		modalityVisible,
+		readModalityVisibility,
 		setModalityChoice,
 	} from '#lib/stores/modality_visibility.svelte.ts';
 	import type { Modality } from '#lib/settings/modality_visibility.ts';
@@ -99,43 +99,48 @@
 	let language = $state<Locale>('en');
 
 	const prefs = createPrefsPage(async ({ userId, settings, preferredUnit: unit }) => {
-		preferredUnit = unit;
-		setUnit(unit);
-		// Unset weight_unit follows the distance unit (lbs for imperial) rather
-		// than a hard-coded kg — matches +layout + onboarding (issue #488).
-		const storedWeightUnit = effective<string>(settings, 'weight_unit');
-		weightUnit =
-			storedWeightUnit === 'lbs' || storedWeightUnit === 'kg'
-				? storedWeightUnit
-				: defaultWeightUnitForDistanceUnit(unit);
-		setWeightUnit(weightUnit);
-		paceFormat = effective(settings, 'units_pace_format', 'min_per_km') ?? 'min_per_km';
-		// A new account has no stored week_start_day, so the locale convention
-		// decides (Sunday-first for US/CA, Monday for ISO) rather than Monday.
-		weekStartDay =
-			effective(settings, 'week_start_day', defaultWeekStartForLocale(navigator.language)) ??
-			'monday';
-		mapStyle = effective(settings, 'map_style', 'streets') ?? 'streets';
-		setMapStyle(mapStyle);
-		undoWindowS = undoWindowSFromPref(effective<number>(settings, 'undo_window_s'));
-		setUndoWindowS(undoWindowS);
-		showCalories = effective<boolean>(settings, 'show_calories', true) !== false;
-		showMascot = effective<boolean>(settings, 'show_mascot', true) !== false;
-		coachRow = parseCoachInboxPlacement(effective(settings, MESSAGES_COACH_ROW_KEY));
-		hiddenCards = parseHiddenCards(effective<unknown>(settings, DASHBOARD_HIDDEN_CARDS_KEY));
-		const storedDisclosure = effective<string>(settings, DISCLOSURE_LEVEL_KEY);
-		disclosureChoice = isDisclosureLevel(storedDisclosure) ? storedDisclosure : 'auto';
-		primaryGoal = effective<string>(settings, PRIMARY_GOAL_KEY) ?? null;
-		// The count only refines what the hint says Automatic resolves to today,
-		// so it is fetched beside the page rather than inside its load: a settings
-		// page must not land in its failed state over one explanatory sentence.
-		void fetchRunAllTimeStats()
-			.then((stats) => (runCount = stats.totalRuns))
-			.catch((e) => console.warn('settings/display: run count failed', e));
 		// Awaited so the Gym / Nutrition switches open on what the sidebar shows,
 		// not on Off for a runner whose presence read had not landed yet. It never
-		// throws: a failed read resolves as data present.
-		await hydrateModalityVisibility(userId, settings);
+		// throws: a failed read resolves as data present. The store the switches
+		// read is written below with every other control, so a read the page
+		// drops never reaches them.
+		const putModalities = await readModalityVisibility(userId, settings);
+		return () => {
+			putModalities();
+			preferredUnit = unit;
+			setUnit(unit);
+			// Unset weight_unit follows the distance unit (lbs for imperial) rather
+			// than a hard-coded kg — matches +layout + onboarding (issue #488).
+			const storedWeightUnit = effective<string>(settings, 'weight_unit');
+			weightUnit =
+				storedWeightUnit === 'lbs' || storedWeightUnit === 'kg'
+					? storedWeightUnit
+					: defaultWeightUnitForDistanceUnit(unit);
+			setWeightUnit(weightUnit);
+			paceFormat = effective(settings, 'units_pace_format', 'min_per_km') ?? 'min_per_km';
+			// A new account has no stored week_start_day, so the locale convention
+			// decides (Sunday-first for US/CA, Monday for ISO) rather than Monday.
+			weekStartDay =
+				effective(settings, 'week_start_day', defaultWeekStartForLocale(navigator.language)) ??
+				'monday';
+			mapStyle = effective(settings, 'map_style', 'streets') ?? 'streets';
+			setMapStyle(mapStyle);
+			undoWindowS = undoWindowSFromPref(effective<number>(settings, 'undo_window_s'));
+			setUndoWindowS(undoWindowS);
+			showCalories = effective<boolean>(settings, 'show_calories', true) !== false;
+			showMascot = effective<boolean>(settings, 'show_mascot', true) !== false;
+			coachRow = parseCoachInboxPlacement(effective(settings, MESSAGES_COACH_ROW_KEY));
+			hiddenCards = parseHiddenCards(effective<unknown>(settings, DASHBOARD_HIDDEN_CARDS_KEY));
+			const storedDisclosure = effective<string>(settings, DISCLOSURE_LEVEL_KEY);
+			disclosureChoice = isDisclosureLevel(storedDisclosure) ? storedDisclosure : 'auto';
+			primaryGoal = effective<string>(settings, PRIMARY_GOAL_KEY) ?? null;
+			// The count only refines what the hint says Automatic resolves to today,
+			// so it is fetched beside the page rather than inside its load: a settings
+			// page must not land in its failed state over one explanatory sentence.
+			void fetchRunAllTimeStats()
+				.then((stats) => (runCount = stats.totalRuns))
+				.catch((e) => console.warn('settings/display: run count failed', e));
+		};
 	});
 
 	onMount(() => {

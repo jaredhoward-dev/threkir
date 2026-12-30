@@ -5,7 +5,12 @@ import { normaliseExerciseName, sameExerciseName } from '../gym/gym_prs';
 import { formatList } from '../i18n/list_format';
 import type { MessageKey } from '../i18n/messages';
 
-export type ChangeAction = 'edit' | 'delete';
+/// 'end' is a training plan ended for good: nothing undoes it (decisions § 3579).
+export type ChangeAction = 'edit' | 'delete' | 'end';
+
+/// Where the runner answered: on Threkir's own screen, or in the chat with the
+/// app that asked (decisions § 3566).
+export type AnsweredIn = 'app' | 'chat';
 
 export interface ChangeRequest {
 	id: string;
@@ -15,6 +20,8 @@ export interface ChangeRequest {
 	date: string | null;
 	action: ChangeAction;
 	applied: boolean;
+	/// Null while waiting, and for an answer older than the column.
+	answeredIn: AnsweredIn | null;
 	before: Record<string, unknown>;
 	after: Record<string, unknown>;
 	expiresAt: string | null;
@@ -49,24 +56,32 @@ export function parseChangeRequest(row: unknown): ChangeRequest | null {
 	const before = bag(r.before);
 	const after = bag(r.after);
 	const isDelete = r.action === 'delete';
+	const isEnd = r.action === 'end';
 	return {
 		id,
 		app: text(r.app_name),
 		kind: text(r.item_kind) ?? '',
 		name: text(r.item_name) ?? text(before?.title),
 		date: instant(r.item_date) ?? instant(before?.started_at) ?? localDay(before?.day),
-		action: isDelete ? 'delete' : 'edit',
+		action: isDelete ? 'delete' : isEnd ? 'end' : 'edit',
 		applied: r.status === 'applied',
+		answeredIn: r.answered_in === 'app' || r.answered_in === 'chat' ? r.answered_in : null,
 		before: before ?? {},
 		after: after ?? {},
 		expiresAt: instant(r.expires_at),
-		partial: !before || (!isDelete && (!after || r.action !== 'edit')),
+		partial: !before || (!isDelete && (!after || (r.action !== 'edit' && !isEnd))),
 	};
 }
 
 export function parseChangeRequests(rows: unknown): ChangeRequest[] {
 	if (!Array.isArray(rows)) throw new Error('list_change_requests: unexpected answer');
 	return rows.map(parseChangeRequest).filter((r) => r !== null);
+}
+
+/// The line under "Changed by" for a change the runner approved in the chat.
+/// One approved on this page needs no line: the runner did it here.
+export function answeredInKey(r: ChangeRequest): MessageKey | null {
+	return r.applied && r.answeredIn === 'chat' ? 'waiting.approvedInChat' : null;
 }
 
 const KIND_KEYS: Record<string, MessageKey> = {
@@ -78,6 +93,7 @@ const KIND_KEYS: Record<string, MessageKey> = {
 	setting: 'waiting.kindSetting',
 	gym_routine: 'recentlyDeleted.kindRoutine',
 	food: 'recentlyDeleted.kindFood',
+	training_plan: 'waiting.kindPlan',
 };
 
 export function kindKey(kind: string): MessageKey {
@@ -636,11 +652,38 @@ export function deleteFacts(
 	return { facts, partial };
 }
 
+export type PlanEnding = 'completed' | 'abandoned';
+
+/// What a request to end a plan says: the plan's two days and how it would
+/// end. `ending` is null when the row does not say, and then there is nothing
+/// to approve: the page offers only Refuse.
+export interface PlanEndText {
+	start: string | null;
+	end: string | null;
+	ending: PlanEnding | null;
+}
+
+export function planEndText(r: ChangeRequest): PlanEndText {
+	const status = r.after.status;
+	return {
+		start: localDay(r.before.start_date),
+		end: localDay(r.before.end_date),
+		ending: r.kind === 'training_plan' && r.action === 'end' && (status === 'completed' || status === 'abandoned') ? status : null,
+	};
+}
+
+/// Whether Approve is offered. Ending a plan cannot be undone, so it is only
+/// offered when the page can say how the plan would end.
+export function canApprove(r: ChangeRequest): boolean {
+	return r.action !== 'end' || planEndText(r).ending !== null;
+}
+
 type Said = { key: MessageKey; tone: 'success' | 'info' | 'error' };
 
 const APPLIED: Record<ChangeAction, Said> = {
 	edit: { key: 'waiting.applied', tone: 'success' },
 	delete: { key: 'waiting.appliedDelete', tone: 'success' },
+	end: { key: 'waiting.appliedEnd', tone: 'success' },
 };
 const ANSWERS: Record<string, Said> = {
 	refused: { key: 'waiting.refused', tone: 'success' },

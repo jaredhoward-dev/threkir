@@ -15300,6 +15300,12 @@ abstract class AppLocalizations {
   /// **'Deleted by an app you removed'**
   String get waitingDeletedByRemoved;
 
+  /// Waiting for you: under a change already made, when the runner approved it in the chat with the connected app instead of in Threkir
+  ///
+  /// In en, this message translates to:
+  /// **'You said yes to this in the chat.'**
+  String get waitingApprovedInChat;
+
   /// Waiting for you: label of the current value, in a waiting change and in one already made
   ///
   /// In en, this message translates to:
@@ -15491,6 +15497,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'If you approve, it goes to Recently deleted, where you can restore it for 28 days.'**
   String get waitingTrashNote;
+
+  /// Waiting for you: kind of item: a training plan
+  ///
+  /// In en, this message translates to:
+  /// **'Training plan'**
+  String get waitingKindPlan;
+
+  /// Waiting for you: a request to end a training plan for good; app is the connected app
+  ///
+  /// In en, this message translates to:
+  /// **'{app} wants to end this plan.'**
+  String waitingAsksEnd(String app);
+
+  /// Waiting for you: a request to end a training plan, from an app since removed
+  ///
+  /// In en, this message translates to:
+  /// **'An app you removed wants to end this plan.'**
+  String get waitingAsksEndRemoved;
+
+  /// Waiting for you: under a request to end a plan: the plan's first and last day, both already formatted dates
+  ///
+  /// In en, this message translates to:
+  /// **'It runs from {start} to {end}.'**
+  String waitingPlanDates(String start, String end);
+
+  /// Waiting for you: under a request to end a plan: it would be filed with the completed plans
+  ///
+  /// In en, this message translates to:
+  /// **'If you approve, it is filed as completed.'**
+  String get waitingPlanEndCompleted;
+
+  /// Waiting for you: under a request to end a plan: it would end as abandoned
+  ///
+  /// In en, this message translates to:
+  /// **'If you approve, it ends as abandoned. That means you are not going to finish it.'**
+  String get waitingPlanEndAbandoned;
+
+  /// Waiting for you: warning under a request to end a plan, and the body of its confirm dialog: nothing undoes it
+  ///
+  /// In en, this message translates to:
+  /// **'This cannot be undone. Your weeks, workouts and runs are kept, but the plan is over.'**
+  String get waitingPlanEndNoUndo;
+
+  /// Waiting for you: title of the confirm dialog before a plan is ended; name is the plan's name
+  ///
+  /// In en, this message translates to:
+  /// **'End {name}?'**
+  String waitingPlanEndConfirmTitle(String name);
+
+  /// Waiting for you: the confirm button that ends the plan
+  ///
+  /// In en, this message translates to:
+  /// **'End plan'**
+  String get waitingPlanEndConfirm;
+
+  /// Waiting for you: result of Approve on a request to end a plan; name is the plan's name
+  ///
+  /// In en, this message translates to:
+  /// **'{name} has ended. This cannot be undone.'**
+  String waitingAppliedEnd(String name);
 
   /// Waiting for you: when a waiting request runs out; when is a date and time
   ///
@@ -43999,7 +44065,7 @@ abstract class AppLocalizations {
   /// Connected apps level choice: what Add, edit and delete allows
   ///
   /// In en, this message translates to:
-  /// **'Everything above. It can also edit and delete what you entered yourself, but only once Threkir switches it on. Threkir then asks you before each change.'**
+  /// **'Everything above. It can also edit and delete what you entered yourself, but only once Threkir switches it on. For most changes Threkir then asks you first, and it always asks before a plan is ended, because that cannot be undone. A few happen straight away, like retiring a shoe or renaming a saved route, and you can undo those.'**
   String get connectedAppsLevelEditHint;
 
   /// Confirm dialog title before raising an app to Add, edit and delete; {name} is the app
@@ -44011,7 +44077,7 @@ abstract class AppLocalizations {
   /// Confirm dialog body before raising an app to Add, edit and delete; {name} is the app
   ///
   /// In en, this message translates to:
-  /// **'{name} will be able to edit and delete the runs, workouts, meals and other things you entered yourself, but only once Threkir switches it on. Threkir then asks you before each change, and what the app deletes can be restored for 28 days.'**
+  /// **'{name} will be able to edit and delete the runs, workouts, meals and other things you entered yourself, but only once Threkir switches it on. For most changes Threkir then asks you first, and what the app deletes can be restored for 28 days. A few changes happen straight away. You can undo these: retiring a shoe or bike, tagging a run with a shoe or bike, renaming a saved route, linking a run to it. Ending a plan cannot be undone, so Threkir always asks you first: your plan ends only when you say yes.'**
   String connectedAppsLevelEditConfirmBody(String name);
 
   /// Confirm dialog button: let the app edit and delete
@@ -44221,8 +44287,14 @@ abstract class AppLocalizations {
   /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeFoodLog
   ///
   /// In en, this message translates to:
-  /// **'Only once Threkir switches it on, and only if you\'ve given health-data consent: add entries to your food log (food, meal, time, calories and nutrients), and change or delete entries it added in the last 30 days.'**
+  /// **'Only once Threkir switches it on, and only if you\'ve given health-data consent: add entries to your food log (food, meal, time, calories and nutrients). It can change or delete entries it added itself in the last 30 days.'**
   String get connectedAppsChangeFoodLog;
+
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeFoodOwn
+  ///
+  /// In en, this message translates to:
+  /// **'Only once Threkir switches it on, only if you\'ve given health-data consent, and only for an app you let edit and delete: ask to change or delete a food entry you logged yourself. Nothing changes until you approve it.'**
+  String get connectedAppsChangeFoodOwn;
 
   /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeTraining
   ///
@@ -44664,7 +44736,7 @@ abstract class AppLocalizations {
   /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.canRunNotes
   ///
   /// In en, this message translates to:
-  /// **'Only once Threkir switches it on: the titles and notes of your runs. A title or note that mentions heart rate is held back'**
+  /// **'Only once Threkir switches it on, and only for an app you turn it on for: the titles and notes of your runs. It is off for each app until you turn it on, when you connect it or later in Settings. Notes can hold health details, such as an injury or how you felt. A title or note that mentions heart rate is held back'**
   String get connectedAppsCanRunNotes;
 
   /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.canMore
@@ -44691,16 +44763,28 @@ abstract class AppLocalizations {
   /// **'Only once Threkir switches it on, and only if you\'ve given health-data consent: save a body weight you tell it. The weights already on your account are not sent.'**
   String get connectedAppsChangeBodyWeight;
 
-  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeNutrition
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeWater
   ///
   /// In en, this message translates to:
-  /// **'Only once Threkir switches it on, and only if you\'ve given health-data consent: add water you tell it you drank, log one of your saved meals or recipes, and create a nutrition plan.'**
-  String get connectedAppsChangeNutrition;
+  /// **'Only once Threkir switches it on, and only if you\'ve given health-data consent: add water you tell it you drank.'**
+  String get connectedAppsChangeWater;
+
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeSavedMeals
+  ///
+  /// In en, this message translates to:
+  /// **'Only once Threkir switches it on, and only if you\'ve given health-data consent: log one of your saved meals or recipes.'**
+  String get connectedAppsChangeSavedMeals;
+
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeNutritionPlan
+  ///
+  /// In en, this message translates to:
+  /// **'Only once Threkir switches it on, and only if you\'ve given health-data consent: create a nutrition plan.'**
+  String get connectedAppsChangeNutritionPlan;
 
   /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changePlanUpkeep
   ///
   /// In en, this message translates to:
-  /// **'Only once Threkir switches it on: mark a planned workout done or not done; pause, resume, rename or end a plan; and add or change a race and its goal time. It cannot delete a plan.'**
+  /// **'Only once Threkir switches it on: mark a planned workout done or not done; pause, resume or rename a plan; and add or change a race and its goal time. It cannot delete a plan, and it can end one only if you approve it.'**
   String get connectedAppsChangePlanUpkeep;
 
   /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeGear
@@ -44709,10 +44793,16 @@ abstract class AppLocalizations {
   /// **'Only once Threkir switches it on: add a shoe or a bike you tell it about.'**
   String get connectedAppsChangeGear;
 
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeAskInChat
+  ///
+  /// In en, this message translates to:
+  /// **'Only once Threkir switches it on: when an app asks to change something, Threkir may ask you itself inside the chat. Only your own answer counts as a yes. You can approve it in the chat or in Threkir.'**
+  String get connectedAppsChangeAskInChat;
+
   /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.cannotEditOwn
   ///
   /// In en, this message translates to:
-  /// **'Edit or delete the runs, gym workouts, routines, finished follow-along sessions and meals you entered yourself, or change your shoes, bikes, saved routes, water, saved meals, recipes, nutrition plan or settings. Only once Threkir switches it on, you can choose to allow this for one app at a time, when you connect it or later in Settings; no app gets it by itself. Threkir then asks you before each change, and what the app deletes can be restored for 28 days.'**
+  /// **'Edit or delete the runs, gym workouts, routines, finished follow-along sessions and meals you entered yourself, or change your shoes, bikes, saved routes, water, saved meals, recipes or settings. Only once Threkir switches it on, you can choose to allow this for one app at a time, when you connect it or later in Settings; no app gets it by itself. For most changes Threkir then asks you first, and what the app deletes can be restored for 28 days. A few changes happen straight away. You can undo these: retiring a shoe or bike, tagging a run with a shoe or bike, renaming a saved route, linking a run to it. Ending a plan cannot be undone, so Threkir always asks you first: your plan ends only when you say yes.'**
   String get connectedAppsCannotEditOwn;
 
   /// Title of the card on an imported or restored run that was kept on this phone because the account already has the same run from another source.

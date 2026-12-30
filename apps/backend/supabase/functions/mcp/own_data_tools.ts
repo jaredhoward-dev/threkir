@@ -1,12 +1,20 @@
 /// Asking to change what the runner entered (issue #1684 P3.3, P4.4, P5.6, P5.7;
 /// decisions §§ 3221, 3235, 3562): a gym workout, a day's water total, a saved meal or
-/// a recipe. Each request_ tool stores a request and changes nothing; only the
-/// runner's own answer in Threkir applies one, and no argument here can stand in
-/// for it. Each is one SECURITY DEFINER function behind the `mcp_own_data_write`
+/// a recipe. Each request_ tool stores a request, and only the runner's own
+/// answer applies it: in Threkir, or on Threkir's own question in the chat
+/// (change_question.ts), where a yes applies it within the same call. So each
+/// carries `destructiveHint: true` and one description true with the question
+/// on or off (decisions § 3568); no argument here can stand in for the answer.
+/// Each is one SECURITY DEFINER function behind the `mcp_own_data_write`
 /// flag (migrations 20280430100000, 20280507100000 and 20280728100000), which checks the session, the consent page, the runner's
 /// level for the app, ownership and every value.
 
 import type { McpServer } from 'npm:@modelcontextprotocol/server@2.6.0';
+// First, and re-exported below: change_question.ts and food_entry_requests.ts
+// read these while they load, and both are imported here.
+import { OWN_CHANGES_WAITING, OWN_DELETES_A_DAY, OWN_EDITS_A_DAY, WHERE_TO_ANSWER } from './own_data_limits.ts';
+import { askOrWait, type ChatQuestion, type QuestionTool } from './change_question.ts';
+import { ANSWERED_BY_THE_RUNNER } from './food_entry_requests.ts';
 import { GYM_LOG_MAX_DURATION_S, type GymLogPayload, gymLogExercisesSchema } from './gym_log_tools.ts';
 import { GymWriteError } from './gym_tools.ts';
 import { MEAL_SLOTS, type MealSlot } from './nutrition.ts';
@@ -15,9 +23,7 @@ import { strictInput } from './strict_input.ts';
 import { isTimestampWithOffset, REQUEST_ID_PATTERN, TIMESTAMP_WITH_OFFSET_PATTERN } from './training_writes.ts';
 import { amountSchema, WATER_UNIT, type WaterUnit } from './water_tools.ts';
 
-export const OWN_EDITS_A_DAY = 50;
-export const OWN_DELETES_A_DAY = 20;
-export const OWN_CHANGES_WAITING = 5;
+export { OWN_CHANGES_WAITING, OWN_DELETES_A_DAY, OWN_EDITS_A_DAY, WHERE_TO_ANSWER };
 
 export type GymWorkoutEditPayload = {
   request_id: string;
@@ -53,7 +59,7 @@ export type SavedMealEditPayload = {
 
 export type WaitingChange = {
   change_id: string;
-  kind: 'gym_workout' | 'water_day' | 'saved_meal' | 'recipe' | 'run' | 'setting' | 'gym_routine' | 'food';
+  kind: 'gym_workout' | 'water_day' | 'saved_meal' | 'recipe' | 'run' | 'setting' | 'gym_routine' | 'food' | 'training_plan';
   /// A workout's. When it started, as it is now; null once the request is closed.
   workout_id?: string;
   started_at?: string | null;
@@ -69,8 +75,12 @@ export type WaitingChange = {
   routine_id?: string;
   /// A food log entry's, with started_at.
   entry_id?: string;
-  action: 'edit' | 'delete';
-  /// The fields an edit would change, never what they hold; null for a delete.
+  /// A training plan's (plan_end_tools.ts), and how it would end; null once the
+  /// request is closed.
+  plan_id?: string;
+  end_as?: 'completed' | 'abandoned' | null;
+  action: 'edit' | 'delete' | 'end';
+  /// The fields an edit would change, never what they hold; null otherwise.
   fields: string[] | null;
   status: 'waiting' | 'expired' | 'applied' | 'refused' | 'stale' | 'undone';
   expires_at: string;
@@ -90,8 +100,6 @@ export interface OwnDataDeps {
   waitingChanges: (token: string) => Promise<WaitingChange[]>;
 }
 
-export const WHERE_TO_ANSWER = 'in Threkir, under Waiting for you';
-
 export function ownDataErrorText(err: unknown): string | null {
   if (!(err instanceof GymWriteError)) return null;
   return `Nothing was changed and nothing was asked: ${err.message}`;
@@ -107,15 +115,18 @@ const KINDS: Record<WaitingChange['kind'], { what: string; stale: string }> = {
   setting: { what: 'the setting', stale: 'the runner had changed that setting themselves' },
   gym_routine: { what: 'the routine', stale: 'the routine had changed, or been shared,' },
   food: { what: 'the food log entry', stale: 'the entry had changed' },
+  training_plan: { what: 'the plan', stale: 'the plan had been paused, resumed, renamed, moved or ended' },
 };
 
 export function askedText(r: AskedChange): string {
-  const what = r.action === 'edit' ? `this change to ${KINDS[r.kind].what}` : 'this delete';
+  const what = r.action === 'edit' ? `this change to ${KINDS[r.kind].what}` : r.action === 'end' ? 'ending the plan' : 'this delete';
   switch (r.status) {
     case 'waiting':
       return `Nothing has changed yet. Threkir is asking the runner about ${what}: they approve or refuse it ${WHERE_TO_ANSWER}, until ${r.expires_at}. A yes in this chat does not do it. Tell them that.`;
     case 'applied':
-      return `The runner already approved ${what} in Threkir, and it is done.`;
+      return r.action === 'end'
+        ? 'The runner approved ending the plan, and it has ended. This cannot be undone; the runner can start it again as a new copy in Threkir.'
+        : `The runner approved ${what}, and it is done.`;
     case 'expired':
       return `Nothing was changed: the runner did not answer ${what} in time. Ask again with a new request_id only if they still want it.`;
     case 'refused':
@@ -127,7 +138,7 @@ export function askedText(r: AskedChange): string {
   }
 }
 
-const ASKS = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false } as const;
+const ASKS = { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false } as const;
 const REQUEST_ID = {
   type: 'string',
   pattern: REQUEST_ID_PATTERN,
@@ -137,18 +148,20 @@ const REQUEST_ID = {
 const WORKOUT_ID = { type: 'string', pattern: UUID_PATTERN, description: 'workout_id from list_gym_workouts.' } as const;
 
 const howItWorks = (item: string) =>
-  `This only asks. Nothing changes when you call it: Threkir shows the runner the request, and only their own answer ${WHERE_TO_ANSWER}, applies it. A yes in this chat does not count, so never say it is done: say that it is waiting for them there, for 24 hours. A new request about the same ${item} replaces your earlier one still waiting. At most ${OWN_CHANGES_WAITING} requests can wait at a time.`;
-const WORKOUTS =
+  `${ANSWERED_BY_THE_RUNNER} Threkir stores the request, and the runner answers it ${WHERE_TO_ANSWER}. Where the app they are using can show it, Threkir may also put its own question to the runner in this chat while you call this, and their yes on it applies the request at once, within this call. A yes the runner types to you does not count, and you cannot answer Threkir's question for them. So read the reply: say it is done only when the reply says it is; otherwise say that it is waiting for them there, for 24 hours. A new request about the same ${item} replaces your earlier one still waiting. At most ${OWN_CHANGES_WAITING} requests can wait at a time.`;
+const workouts = () =>
   `${howItWorks('workout')} A workout you logged yourself by mistake is taken back with undo_gym_workout, if that tool is offered. For a follow-along session use request_session_edit or request_session_delete, if those tools are offered.`;
 
 function refusal(text: string) {
   return { content: [{ type: 'text' as const, text }], isError: true };
 }
 
-async function ask(request: () => Promise<AskedChange>) {
+async function ask(question: ChatQuestion | undefined, ctx: unknown, token: string, tool: QuestionTool, request: () => Promise<AskedChange>) {
   try {
-    const body = await request();
-    return { content: [{ type: 'text' as const, text: askedText(body) }], structuredContent: body };
+    return await askOrWait(question, ctx, token, tool, request, (body) => ({
+      content: [{ type: 'text' as const, text: askedText(body) }],
+      structuredContent: body,
+    }));
   } catch (err) {
     const refused = ownDataErrorText(err);
     if (refused === null) throw err;
@@ -162,13 +175,14 @@ export function registerOwnDataTools(
   /// What else this app may see, and so ask to change.
   sees: { water: boolean; savedMeals: boolean },
   tokenOf: (authInfo: unknown) => string,
+  question?: ChatQuestion,
 ): void {
   server.registerTool(
     'request_gym_workout_edit',
     {
       title: 'Ask the runner to approve an edit to a gym workout',
       description:
-        `Asks the runner to approve a correction to one gym workout in their log: its title, notes, start, length or sets. Use it when the runner says something in it is wrong, and read the workout with list_gym_workouts first. Send only what should change; a field you leave out stays as it is. "exercises" replaces every set, so send the whole workout as it should be, with "unit" for its loads, and not only the set that was wrong. When list_gym_workouts withheld the title or notes, tell the runner you cannot see what you would replace. Visibility, routine links and anything else cannot be changed here. ${WORKOUTS} Connected apps can ask for at most ${OWN_EDITS_A_DAY} edits a day.`,
+        `Asks the runner to approve a correction to one gym workout in their log: its title, notes, start, length or sets. Use it when the runner says something in it is wrong, and read the workout with list_gym_workouts first. Send only what should change; a field you leave out stays as it is. "exercises" replaces every set, so send the whole workout as it should be, with "unit" for its loads, and not only the set that was wrong. When list_gym_workouts withheld the title or notes, tell the runner you cannot see what you would replace. Visibility, routine links and anything else cannot be changed here. ${workouts()} Connected apps can ask for at most ${OWN_EDITS_A_DAY} edits a day.`,
       inputSchema: strictInput<GymWorkoutEditPayload>({
         type: 'object',
         properties: {
@@ -195,7 +209,8 @@ export function registerOwnDataTools(
       if (args.started_at !== undefined && !isTimestampWithOffset(args.started_at)) {
         return refusal('"started_at" must be an ISO 8601 date and time with its offset, e.g. 2026-12-18T07:30:00-05:00.');
       }
-      return await ask(() => deps.requestWorkoutEdit(tokenOf(ctx.http?.authInfo), args));
+      const token = tokenOf(ctx.http?.authInfo);
+      return await ask(question, ctx, token, 'request_gym_workout_edit', () => deps.requestWorkoutEdit(token, args));
     },
   );
 
@@ -204,7 +219,7 @@ export function registerOwnDataTools(
     {
       title: 'Ask the runner to approve deleting a gym workout',
       description:
-        `Asks the runner to approve deleting one gym workout, with its sets, from their log. Use it only when the runner says they want that workout gone, and tell them which one you are asking about (its date and exercises). To correct a workout, use request_gym_workout_edit instead. ${WORKOUTS} Once approved, the workout goes to Recently deleted, where the runner can restore it for 28 days; if Recently deleted is not on for them, the request is refused and they can delete the workout in Threkir. Connected apps can ask for at most ${OWN_DELETES_A_DAY} deletes a day.`,
+        `Asks the runner to approve deleting one gym workout, with its sets, from their log. Use it only when the runner says they want that workout gone, and tell them which one you are asking about (its date and exercises). To correct a workout, use request_gym_workout_edit instead. ${workouts()} Once approved, the workout goes to Recently deleted, where the runner can restore it for 28 days; if Recently deleted is not on for them, the request is refused and they can delete the workout in Threkir. Connected apps can ask for at most ${OWN_DELETES_A_DAY} deletes a day.`,
       inputSchema: strictInput<{ request_id: string; workout_id: string }>({
         type: 'object',
         properties: { request_id: REQUEST_ID, workout_id: WORKOUT_ID },
@@ -215,7 +230,8 @@ export function registerOwnDataTools(
     },
     async (args, ctx) => {
       if (!isUuid(args.workout_id)) return refusal('"workout_id" is not a workout id.');
-      return await ask(() => deps.requestWorkoutDelete(tokenOf(ctx.http?.authInfo), args.workout_id, args.request_id));
+      const token = tokenOf(ctx.http?.authInfo);
+      return await ask(question, ctx, token, 'request_gym_workout_delete', () => deps.requestWorkoutDelete(token, args.workout_id, args.request_id));
     },
   );
 
@@ -239,7 +255,10 @@ export function registerOwnDataTools(
         }),
         annotations: ASKS,
       },
-      async (args, ctx) => await ask(() => deps.requestWaterTotal(tokenOf(ctx.http?.authInfo), args)),
+      async (args, ctx) => {
+        const token = tokenOf(ctx.http?.authInfo);
+        return await ask(question, ctx, token, 'request_water_total', () => deps.requestWaterTotal(token, args));
+      },
     );
   }
 
@@ -283,10 +302,11 @@ export function registerOwnDataTools(
         }),
         annotations: ASKS,
       },
-      async (args, ctx) =>
-        isUuid(args.saved_meal_id)
-          ? await ask(() => deps.requestSavedMealEdit(tokenOf(ctx.http?.authInfo), args))
-          : refusal('"saved_meal_id" is not a saved meal id.'),
+      async (args, ctx) => {
+        if (!isUuid(args.saved_meal_id)) return refusal('"saved_meal_id" is not a saved meal id.');
+        const token = tokenOf(ctx.http?.authInfo);
+        return await ask(question, ctx, token, 'request_saved_meal_edit', () => deps.requestSavedMealEdit(token, args));
+      },
     );
 
     server.registerTool(
@@ -306,10 +326,13 @@ export function registerOwnDataTools(
         }),
         annotations: ASKS,
       },
-      async (args, ctx) =>
-        isUuid(args.saved_meal_id)
-          ? await ask(() => deps.requestSavedMealDelete(tokenOf(ctx.http?.authInfo), args.saved_meal_id, args.request_id))
-          : refusal('"saved_meal_id" is not a saved meal id.'),
+      async (args, ctx) => {
+        if (!isUuid(args.saved_meal_id)) return refusal('"saved_meal_id" is not a saved meal id.');
+        const token = tokenOf(ctx.http?.authInfo);
+        return await ask(question, ctx, token, 'request_saved_meal_delete', () =>
+          deps.requestSavedMealDelete(token, args.saved_meal_id, args.request_id)
+        );
+      },
     );
   }
 

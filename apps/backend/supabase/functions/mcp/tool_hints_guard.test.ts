@@ -16,10 +16,12 @@
 /// request_id its function reads.
 
 import { assert, assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
+import { QUESTION_TOOLS } from './change_question.ts';
+import { ANSWERED_BY_THE_RUNNER } from './food_entry_requests.ts';
 import { makeMcpHandler, type McpDeps } from './handler.ts';
 import { testDeps, TEST_RESOURCE } from './test_deps.ts';
 import { connectorFunctions, liveFunctions, readMigrations, type SqlFunction, tableWrites } from './test_sql.ts';
-import { hintsFor, TOOL_EFFECTS } from './test_tool_effects.ts';
+import { hintsFor, type ToolEffect, TOOL_EFFECTS } from './test_tool_effects.ts';
 import { TOOL_FLAGS, type ToolFlags } from './tool_flags.ts';
 
 const ID = '3c000000-0000-4000-8000-00000000a001';
@@ -78,7 +80,7 @@ const ARGUMENTS: Readonly<Record<string, Record<string, unknown>>> = {
   pause_training_plan: { plan_id: ID },
   resume_training_plan: { plan_id: ID },
   rename_training_plan: { plan_id: ID, current_name: 'Autumn 10k', new_name: 'Winter 10k' },
-  end_training_plan: { plan_id: ID, end_as: 'abandoned' },
+  request_plan_end: { request_id: REQUEST, plan_id: ID, end_as: 'abandoned' },
   set_goals: { request_id: REQUEST, runner_agreed: true, weekly_goal_m: 30000, expected_weekly_goal_m: null },
   add_gear: { request_id: REQUEST, runner_agreed: true, kind: 'shoe', name: 'Road pair' },
   retire_gear: { runner_agreed: true, gear_id: ID },
@@ -307,6 +309,70 @@ Deno.test('every tool served with every flag on is in TOOL_EFFECTS, with the hin
     assertEquals(t.annotations, hintsFor(TOOL_EFFECTS[t.name]), t.name);
     assert(t.title, `${t.name} has no title`);
   }
+});
+
+/// How a request tool's entry and text disagree with whether the runner can
+/// answer it in the chat (QUESTION_TOOLS, issue #1684 P0.4, decisions § 3568).
+function questionProblems(
+  tools: ReadonlyArray<Pick<Tool, 'name' | 'annotations' | 'description'>>,
+  effects: Readonly<Record<string, ToolEffect>>,
+  asking: readonly string[],
+): string[] {
+  const problems: string[] = [];
+  for (const name of asking) {
+    const tool = tools.find((t) => t.name === name);
+    if (!tool) {
+      problems.push(`${name} is in QUESTION_TOOLS but is not served`);
+      continue;
+    }
+    const outcome = name.endsWith('_delete') ? 'delete' : 'change';
+    if (effects[name]?.runner_may_answer_in_call !== outcome) {
+      problems.push(`${name} is in QUESTION_TOOLS, so its entry needs runner_may_answer_in_call: '${outcome}'`);
+    }
+    if (tool.annotations?.destructiveHint !== true) {
+      problems.push(`${name} can ${outcome} within the call once the runner says yes in the chat, so it needs destructiveHint: true`);
+    }
+    const text = tool.description ?? '';
+    if (!text.includes(ANSWERED_BY_THE_RUNNER) || !/its own question to the runner in this chat/.test(text)) {
+      problems.push(`${name} must say that it changes something only after the runner approves, in Threkir or on Threkir's question in the chat`);
+    }
+    if (/This only asks|Nothing changes when you call it/.test(text)) {
+      problems.push(`${name} says it only asks, which is false once the runner can answer in the chat`);
+    }
+  }
+  for (const [name, effect] of Object.entries(effects)) {
+    if (effect.runner_may_answer_in_call !== undefined && !asking.includes(name)) {
+      problems.push(`${name} is entered as answerable in the call, but it is not in QUESTION_TOOLS`);
+    }
+  }
+  return problems;
+}
+
+Deno.test('a request tool the runner can answer in the chat is labelled as able to change or delete', async () => {
+  const tools = await recordingServer(dependencies(await readIndex()).keys()).list();
+  assertEquals(questionProblems(tools, TOOL_EFFECTS, QUESTION_TOOLS), []);
+});
+
+Deno.test('a request tool that joins QUESTION_TOOLS with an only-asks label is caught', () => {
+  const asks: ToolEffect = { does: 'add', repeatable: true, adds_only_because: 'it replaces its own request' };
+  assertEquals(hintsFor(asks).destructiveHint, false);
+  assertEquals(hintsFor({ ...asks, runner_may_answer_in_call: 'change' }).destructiveHint, true);
+  const onlyAsks = {
+    name: 'request_run_delete',
+    annotations: hintsFor(asks),
+    description: 'This only asks. Nothing changes when you call it.',
+  };
+  assertEquals(questionProblems([onlyAsks], { request_run_delete: asks }, ['request_run_delete']), [
+    "request_run_delete is in QUESTION_TOOLS, so its entry needs runner_may_answer_in_call: 'delete'",
+    'request_run_delete can delete within the call once the runner says yes in the chat, so it needs destructiveHint: true',
+    "request_run_delete must say that it changes something only after the runner approves, in Threkir or on Threkir's question in the chat",
+    'request_run_delete says it only asks, which is false once the runner can answer in the chat',
+  ]);
+  assertEquals(questionProblems([], {}, ['request_run_edit']), ['request_run_edit is in QUESTION_TOOLS but is not served']);
+  assertEquals(
+    questionProblems([], { request_run_edit: { ...asks, runner_may_answer_in_call: 'change' } }, []),
+    ['request_run_edit is entered as answerable in the call, but it is not in QUESTION_TOOLS'],
+  );
 });
 
 /// How an entry disagrees with the functions its tool reaches.

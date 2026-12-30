@@ -134,7 +134,7 @@ select is((select v - array['change_id', 'expires_at', 'started_at'] from t wher
 select ok((select v::text !~* 'knee|ibuprofen|_count' from t where k = 'ask'), 'and no title or notes, nor a count of what goes with it');
 select is(pg_temp.run('0401'), (select v from t where k = 'run0'), 'asking deletes nothing');
 select is(pg_temp.public_reads('0401'), '1,1', 'and the run is still public');
-select is((pg_temp.listed() -> 0) - array['id', 'created_at', 'expires_at', 'item_date'],
+select is((pg_temp.listed() -> 0) - array['id', 'answered_in', 'created_at', 'expires_at', 'item_date'],
   jsonb_build_object('app_name', 'Helper', 'item_kind', 'run', 'item_id', pg_temp.id('0401'), 'item_name', 'Sore knee tempo', 'action', 'delete', 'status', 'waiting',
     'before', jsonb_build_object('title', 'Sore knee tempo', 'started_at', (select started_at from runs where id = pg_temp.id('0401')),
                                  'duration_s', 2700, 'distance_m', (select distance_m from runs where id = pg_temp.id('0401')),

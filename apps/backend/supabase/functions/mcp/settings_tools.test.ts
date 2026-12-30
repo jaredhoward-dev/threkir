@@ -1,7 +1,9 @@
 import { assert, assertEquals, assertStringIncludes } from 'https://deno.land/std@0.224.0/assert/mod.ts';
+import type { ChatQuestionDeps } from './change_question.ts';
+import { ANSWERED_BY_THE_RUNNER } from './food_entry_requests.ts';
 import { GymWriteError, gymWriteFailure } from './gym_tools.ts';
 import { makeMcpHandler } from './handler.ts';
-import { type AskedChange, OWN_CHANGES_WAITING, OWN_EDITS_A_DAY } from './own_data_tools.ts';
+import { type AskedChange, askedText, OWN_CHANGES_WAITING, OWN_EDITS_A_DAY } from './own_data_tools.ts';
 import { NO_DEFAULT, SETTING_NAMES, settingRefusal, valueRefusal, SETTINGS, type SettingsDeps, settingsView } from './settings_tools.ts';
 import { TEST_RESOURCE, testDeps } from './test_deps.ts';
 import { NO_TOOL_FLAGS, type ToolFlags } from './tool_flags.ts';
@@ -323,4 +325,211 @@ Deno.test('a request the runner refused, left unanswered or changed under comes 
     assert(!text.includes('is done') && !text.includes('Nothing has changed yet'), `${label}: ${text}`);
     assertEquals([res.structuredContent.status, res.structuredContent.repeated], [status, true], label);
   }
+});
+
+const SHOWN = 'QX9-CURRENT-TEXT';
+/// What the question shows is change_question.ts's to test: any row it takes
+/// does here, and none of it may reach a reply.
+const ROW = {
+  item_kind: 'setting',
+  action: 'edit',
+  item_name: SHOWN,
+  item_date: null,
+  before: { item_name: SHOWN },
+  after: { item_name: 'sunday' },
+  time_zone: null,
+};
+const UNIT = { request_id: REQUEST, setting: 'preferred_unit', value: 'mi' };
+
+function chat(o: { question?: boolean; row?: unknown; fail?: Error } = {}) {
+  const calls: unknown[][] = [];
+  let status: AskedChange['status'] = 'waiting';
+  let stored = 0;
+  const settings: SettingsDeps = {
+    list: () => Promise.reject(new Error('unused')),
+    requestChange: (_t, payload) => {
+      calls.push(['store', payload.setting, payload.value]);
+      if (o.fail) return Promise.reject(o.fail);
+      const fields = payload.setting === 'preferred_unit' ? ['units_pace_format', 'value'] : ['value'];
+      return Promise.resolve({ ...ASKED, setting: payload.setting, fields, status, repeated: stored++ > 0, ...REST_OF_BAG });
+    },
+  };
+  const chatQuestion: ChatQuestionDeps = {
+    changeQuestion: (_t, id) => {
+      calls.push(['question', id]);
+      return Promise.resolve('row' in o ? o.row : ROW);
+    },
+    answerChange: (_t, id, approve) => {
+      calls.push(['answer', id, approve]);
+      status = approve ? 'applied' : 'refused';
+      return Promise.resolve({ result: status });
+    },
+    changeStatus: (_t, id) => {
+      calls.push(['status', id]);
+      return Promise.resolve({ status });
+    },
+  };
+  const handler = makeMcpHandler(testDeps({
+    settings,
+    ...(o.question !== false && { chatQuestion, questionStateKey: 'k'.repeat(32) }),
+    readToolFlags: () => Promise.resolve({ ...NO_TOOL_FLAGS, settings: true, own_data_write: true }),
+    reportFailure: () => Promise.resolve(),
+  }));
+  return { handler, calls };
+}
+
+// deno-lint-ignore no-explicit-any
+async function modern(handler: (r: Request) => Promise<Response>, args: unknown, extra: Record<string, unknown> = {}, caps: unknown = { elicitation: { form: {} } }): Promise<{ raw: string; result: any }> {
+  const res = await handler(
+    new Request(TEST_RESOURCE, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json, text/event-stream',
+        Authorization: `Bearer ${TOKEN}`,
+        'MCP-Protocol-Version': '2026-07-28',
+        'Mcp-Method': 'tools/call',
+        'Mcp-Name': 'request_setting_change',
+      },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: {
+          name: 'request_setting_change',
+          arguments: args,
+          ...extra,
+          _meta: {
+            'io.modelcontextprotocol/protocolVersion': '2026-07-28',
+            'io.modelcontextprotocol/clientInfo': { name: 'fake-claude', version: '1' },
+            'io.modelcontextprotocol/clientCapabilities': caps,
+          },
+        },
+      }),
+    }),
+  );
+  const raw = await res.text();
+  const data = raw.split('\n').find((l) => l.startsWith('data: '));
+  return { raw, result: JSON.parse(data ? data.slice(6) : raw).result };
+}
+const YES = { threkir_question: { action: 'accept', content: {} } };
+const WAITING = {
+  change_id: ASKED.change_id,
+  kind: 'setting',
+  setting: 'week_start_day',
+  action: 'edit',
+  also_changes: [],
+  status: 'waiting',
+  expires_at: ASKED.expires_at,
+  repeated: false,
+};
+
+Deno.test('request_setting_change is labelled as able to change once the runner approves, in Threkir or in the chat', async () => {
+  const tools = (await rpc(chat().handler, 'tools/list')).result.tools;
+  const tool = tools.find((t: { name: string }) => t.name === 'request_setting_change');
+  assertEquals(tool.annotations, { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false });
+  for (const says of [
+    ANSWERED_BY_THE_RUNNER,
+    'in Threkir, under Waiting for you',
+    'Threkir may also put its own question to the runner in this chat',
+    "A yes the runner types to you does not count, and you cannot answer Threkir's question for them.",
+    'say it is done only when the reply says it is',
+    'Every other setting is refused by name',
+  ]) {
+    assertStringIncludes(tool.description, says);
+  }
+  for (const untrue of ['This only asks', 'Nothing changes when you call it', 'never say it is done']) {
+    assert(!tool.description.includes(untrue), `"${untrue}" is false once the runner can answer in the chat`);
+  }
+});
+
+Deno.test('a setting request waits in Threkir, as before, when there is no question to put: none set up, no form, or none for this request', async () => {
+  const off = chat({ question: false });
+  const res = (await modern(off.handler, ASK)).result;
+  assertEquals(res.resultType, 'complete');
+  assertEquals(res.structuredContent, WAITING);
+  assertStringIncludes(res.content[0].text, 'Nothing has changed yet');
+  assertEquals(off.calls, [['store', 'week_start_day', 'sunday']]);
+
+  const noForm = chat();
+  assertEquals((await modern(noForm.handler, ASK, {}, {})).result.structuredContent.status, 'waiting');
+  assertEquals((await call(noForm.handler, 'request_setting_change', ASK)).result.structuredContent.status, 'waiting');
+  assertEquals(noForm.calls, [['store', 'week_start_day', 'sunday'], ['store', 'week_start_day', 'sunday']]);
+
+  const none = chat({ row: null });
+  assertEquals((await modern(none.handler, ASK)).result.structuredContent, WAITING);
+  assertEquals(none.calls, [['store', 'week_start_day', 'sunday'], ['question', ASKED.change_id]]);
+});
+
+Deno.test('a setting request is stored first and then asked in the chat; a yes applies it and the reply says done, with nothing the question showed', async () => {
+  const f = chat();
+  const first = await modern(f.handler, UNIT);
+  assertEquals(first.result.resultType, 'input_required');
+  assertEquals(Object.keys(first.result.inputRequests), ['threkir_question']);
+  assertEquals(f.calls, [['store', 'preferred_unit', 'mi'], ['question', ASKED.change_id]]);
+
+  const second = await modern(f.handler, UNIT, { requestState: first.result.requestState, inputResponses: YES });
+  assertEquals(second.result.resultType, 'complete');
+  assert(!second.result.isError);
+  assertStringIncludes(second.result.content[0].text, 'it is done');
+  assertEquals(second.result.structuredContent, {
+    ...WAITING,
+    setting: 'preferred_unit',
+    also_changes: ['units_pace_format'],
+    status: 'applied',
+    repeated: true,
+  });
+  assertEquals(f.calls.slice(2), [['answer', ASKED.change_id, true], ['status', ASKED.change_id]]);
+  assert(!NOT_SHARED.test(second.raw), second.raw);
+  assert(!second.raw.includes(SHOWN), 'the text the question showed is in the reply');
+});
+
+Deno.test('the answering call says which setting was stored, not one it names anew', async () => {
+  const f = chat();
+  const state = (await modern(f.handler, ASK)).result.requestState;
+  const res = (await modern(f.handler, { ...ASK, setting: 'weight_unit', value: 'lbs' }, { requestState: state, inputResponses: YES })).result;
+  assertEquals([res.structuredContent.setting, res.structuredContent.status], ['week_start_day', 'applied']);
+  assertEquals(f.calls.filter(([dep]) => dep === 'store'), [['store', 'week_start_day', 'sunday']]);
+});
+
+Deno.test('a no on the question refuses the setting request, and no answer leaves it waiting', async () => {
+  const refusedBy = chat();
+  const asked = await modern(refusedBy.handler, ASK);
+  const no = (await modern(refusedBy.handler, ASK, { requestState: asked.result.requestState, inputResponses: { threkir_question: { action: 'decline' } } })).result;
+  assert(no.content[0].text.startsWith('Nothing was changed: the runner refused'), no.content[0].text);
+  assertEquals(no.structuredContent.status, 'refused');
+  assertEquals(refusedBy.calls.slice(2), [['answer', ASKED.change_id, false], ['status', ASKED.change_id]]);
+
+  for (const inputResponses of [{ threkir_question: { action: 'cancel' } }, undefined]) {
+    const f = chat();
+    const state = (await modern(f.handler, ASK)).result.requestState;
+    const res = (await modern(f.handler, ASK, { requestState: state, ...(inputResponses && { inputResponses }) })).result;
+    assertEquals(res.structuredContent, { ...WAITING, repeated: true });
+    assertEquals(res.content[0].text, askedText({ ...ASKED, repeated: true }));
+    assertEquals(f.calls, [['store', 'week_start_day', 'sunday'], ['question', ASKED.change_id], ['status', ASKED.change_id]]);
+  }
+});
+
+Deno.test('a setting request the database refuses keeps its refusal, and nothing is asked in the chat', async () => {
+  const f = chat({ fail: new GymWriteError('MCPF1', 'Settings are not switched on for connected apps.') });
+  const res = (await modern(f.handler, ASK)).result;
+  assert(res.isError);
+  assertEquals(res.content[0].text, 'Nothing was changed and nothing was asked: Settings are not switched on for connected apps.');
+  assertEquals(f.calls, [['store', 'week_start_day', 'sunday']]);
+});
+
+Deno.test('with the question on, a setting off the list or a value off its list is still refused before anything is stored or asked', async () => {
+  const f = chat();
+  for (const setting of ['privacy_default', 'privacy_zones', 'body_weight_kg', 'push_notifications', 'not_a_setting']) {
+    const res = (await modern(f.handler, { ...ASK, setting, value: 'public' })).result;
+    assert(res.isError, setting);
+    assertEquals(res.content[0].text, settingRefusal(setting));
+  }
+  assertEquals((await modern(f.handler, { ...ASK, value: 'saturday' })).result.content[0].text, valueRefusal('week_start_day'));
+  assertEquals((await modern(f.handler, { ...ASK, setting: 'preferred_unit', value: null })).result.content[0].text, valueRefusal('preferred_unit'));
+
+  const state = (await modern(f.handler, ASK)).result.requestState;
+  const late = (await modern(f.handler, { ...ASK, setting: 'privacy_default', value: 'public' }, { requestState: state, inputResponses: YES })).result;
+  assertEquals(late.content[0].text, settingRefusal('privacy_default'));
+  assertEquals(f.calls, [['store', 'week_start_day', 'sunday'], ['question', ASKED.change_id]]);
 });

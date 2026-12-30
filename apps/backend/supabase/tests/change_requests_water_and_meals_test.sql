@@ -11,7 +11,7 @@
 --   4. What may be asked.
 --   5. Switches, page, level, removal of the app, consent, the item deleted.
 begin;
-select plan(85);
+select plan(90);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 select ('7c000000-0000-4000-8000-0000000000' || k)::uuid, 'authenticated', 'authenticated', k || '@asks.local', '', now(), now()
@@ -106,7 +106,7 @@ select is((select v - array['change_id', 'expires_at'] from t where k = 'w'),
   jsonb_build_object('kind', 'water_day', 'date', pg_temp.day(1), 'action', 'edit', 'fields', '["water_ml"]'::jsonb, 'status', 'waiting', 'repeated', false),
   'the app is told the day and that it is waiting, and no amount');
 select is(pg_temp.has(1), '3500/500', 'asking changes nothing');
-select is((pg_temp.listed() -> 0) - array['id', 'item_id', 'created_at', 'expires_at'],
+select is((pg_temp.listed() -> 0) - array['id', 'answered_in', 'item_id', 'created_at', 'expires_at'],
   jsonb_build_object('app_name', 'Helper', 'item_kind', 'water_day', 'item_name', null, 'item_date', null, 'action', 'edit', 'status', 'waiting',
     'before', jsonb_build_object('day', pg_temp.day(1), 'water_ml', 3500), 'after', jsonb_build_object('day', pg_temp.day(1), 'water_ml', 300)),
   'the runner sees the day''s total before and after');
@@ -250,11 +250,34 @@ select is((select row(r ->> 'change_id', r ->> 'status', r ->> 'repeated')::text
 insert into t select 'old meal', pg_temp.app(pg_temp.meal('0101', '{"name": "Too late"}'));
 select pg_temp.expire('old meal');
 select is(pg_temp.answer((select v from t where k = 'old meal')), 'expired', 'a saved meal edit unanswered for a day is not applied');
-insert into t select 'no recipe', pg_temp.app(pg_temp.meal('0201', '{"servings": 3}'));
+insert into t select 'no recipe sql', to_jsonb(pg_temp.meal('0201', '{"servings": 3}'));
+insert into t select 'no recipe', pg_temp.app((select v #>> '{}' from t where k = 'no recipe sql'));
 select is(pg_temp.answer((select v from t where k = 'no recipe'), false), 'refused', 'the runner refuses a recipe edit');
-insert into t select 'old recipe', pg_temp.app(pg_temp.meal('0201', '{"servings": 5}'));
+insert into t select 'old recipe sql', to_jsonb(pg_temp.meal('0201', '{"servings": 5}'));
+insert into t select 'old recipe', pg_temp.app((select v #>> '{}' from t where k = 'old recipe sql'));
 select pg_temp.expire('old recipe');
 select is(pg_temp.answer((select v from t where k = 'old recipe')), 'expired', 'nor is a recipe edit a day old');
+create function pg_temp.recipe_closed() returns jsonb language sql as $$
+  select jsonb_build_object(
+    'recipe', (select to_jsonb(r) from public.recipes r where r.id = pg_temp.id('0201')),
+    'ingredients', (select jsonb_agg(to_jsonb(i) order by i.position) from public.recipe_ingredients i where i.recipe_id = pg_temp.id('0201')),
+    'requests', (select jsonb_agg(to_jsonb(c) order by c.request_id) from public.change_requests c
+                  where c.user_id = pg_temp.id('00a1') and c.item_id = pg_temp.id('0201')),
+    'spent', (select jsonb_agg(to_jsonb(l) order by l.bucket, l.window_start) from public.rate_limits l where l.user_id = pg_temp.id('00a1')));
+$$;
+insert into t values ('recipe closed', pg_temp.recipe_closed());
+select is((select row(v #>> '{recipe,name}', jsonb_array_length(v -> 'ingredients'),
+                      (select string_agg(c ->> 'status', ' ' order by c ->> 'status') from jsonb_array_elements(v -> 'requests') c
+                        where c ->> 'id' in (select x.v ->> 'change_id' from t x where x.k in ('no recipe', 'old recipe'))))::text
+             from t where k = 'recipe closed'),
+  '(Stew,1,"refused waiting")', 'the recipe has one refused edit and one a day old');
+select is(pg_temp.answer((select v from t where k = 'no recipe')), 'not_found', 'a yes after the no to a recipe edit finds nothing');
+select is((select row(r ->> 'change_id', r ->> 'status', r ->> 'repeated')::text from pg_temp.app((select v #>> '{}' from t where k = 'no recipe sql')) r),
+  (select row(v ->> 'change_id', 'refused', 'true')::text from t where k = 'no recipe'), 'the app sending the refused recipe edit again is told it was refused');
+select is((select row(r ->> 'change_id', r ->> 'status', r ->> 'repeated')::text from pg_temp.app((select v #>> '{}' from t where k = 'old recipe sql')) r),
+  (select row(v ->> 'change_id', 'expired', 'true')::text from t where k = 'old recipe'), 'and sending the one a day old again that it expired');
+select is(pg_temp.recipe_closed(), (select v from t where k = 'recipe closed'),
+  'the recipe, its ingredients, every request about it and the day''s allowance are exactly as they were, with no request added');
 select is(pg_temp.saved(), (select v from t where k = 'saved0'), 'the meal and the recipe are exactly as they were');
 select is((select string_agg(c.status, ' ' order by t.k collate "C") from t join change_requests c on c.id = (t.v ->> 'change_id')::uuid
             where t.k in ('no', 'no recipe', 'old meal', 'old recipe', 'old water')),

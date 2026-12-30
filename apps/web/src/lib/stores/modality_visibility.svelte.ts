@@ -4,6 +4,7 @@ import {
 	explicitModalityChoice,
 	modalityShown,
 	nonRunDataPresence,
+	presenceAfterRead,
 	type Modality,
 } from '#lib/settings/modality_visibility.ts';
 import type { LoadedSettings } from '#lib/settings/settings_overlay.ts';
@@ -57,24 +58,58 @@ export async function hydrateModalityVisibility(
 	settings: LoadedSettings,
 ): Promise<void> {
 	if (state.userId !== userId) resetModalityVisibility(userId);
+	putExplicit(settings);
+	(await readPresence(userId))();
+}
+
+/// The same two reads for a settings page, which may throw away what it read
+/// (decisions § 3578): nothing is written until the returned function runs,
+/// and that function awaits nothing.
+export async function readModalityVisibility(
+	userId: string,
+	settings: LoadedSettings,
+): Promise<() => void> {
+	const putPresence = await readPresence(userId);
+	return () => {
+		if (state.userId !== userId) resetModalityVisibility(userId);
+		putExplicit(settings);
+		putPresence();
+	};
+}
+
+/// The switches as a later read of the settings found them, for the sidebar
+/// of a tab that is not on the Display page. Before the sign-in read has
+/// named the user there is nothing to follow: `hydrateModalityVisibility`
+/// puts them.
+export function putModalityChoices(settings: LoadedSettings): void {
+	if (state.userId) putExplicit(settings);
+}
+
+function putExplicit(settings: LoadedSettings): void {
 	for (const modality of MODALITIES) {
 		state[modality].explicit = explicitModalityChoice(settings, modality);
 	}
-	await Promise.all(
+}
+
+async function readPresence(userId: string): Promise<() => void> {
+	const read = await Promise.all(
 		MODALITIES.map(async (modality) => {
-			const slot = state[modality];
-			if (slot.hasData !== null) return;
-			let hasData: boolean;
+			if (state.userId === userId && state[modality].hasData !== null) return null;
 			try {
-				hasData = await fetchModalityHasData(userId, modality);
+				return await fetchModalityHasData(userId, modality);
 			} catch (e) {
 				// Fail open: an outage must not take Gym away from someone who lifts.
 				console.warn(`modality presence read failed (${modality})`, e);
-				hasData = true;
+				return true;
 			}
-			if (state.userId === userId) state[modality].hasData = hasData;
 		}),
 	);
+	return () => {
+		if (state.userId !== userId) return;
+		MODALITIES.forEach((modality, i) => {
+			state[modality].hasData = presenceAfterRead(state[modality].hasData, read[i]);
+		});
+	};
 }
 
 export function resetModalityVisibility(userId: string | null = null): void {

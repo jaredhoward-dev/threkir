@@ -489,6 +489,11 @@ const handler = makeMcpHandler({
       if (error) throw gymWriteFailure(error, 'change_question_answer_failed');
       return data;
     },
+    changeStatus: async (token, changeId) => {
+      const { data, error } = await userClient(token).rpc('mcp_change_request_status', { p_id: changeId });
+      if (error) throw gymWriteFailure(error, 'change_question_status_failed');
+      return data;
+    },
   },
   questionStateKey: Deno.env.get('MCP_QUESTION_STATE_KEY'),
   // Off unless the `mcp_plan_upkeep` feature flag is on (decisions § 3219).
@@ -524,10 +529,15 @@ const handler = makeMcpHandler({
       if (error) throw trainingWriteFailure(error, 'training_plan_rename_failed');
       return data as unknown as RenamedPlan;
     },
-    end: async (token, planId, endAs) => {
-      const { data, error } = await userClient(token).rpc('mcp_end_training_plan', { p_plan_id: planId, p_end_as: endAs });
-      if (error) throw trainingWriteFailure(error, 'training_plan_end_failed');
-      return data as unknown as UpkeptPlan;
+  },
+  // Off unless the `mcp_plan_upkeep` and `mcp_own_data_write` feature flags
+  // are on (decisions § 3579).
+  planEnd: {
+    requestPlanEnd: async (token, planId, endAs, requestId) => {
+      const { data, error } = await userClient(token)
+        .rpc('mcp_request_plan_end', { p_plan_id: planId, p_end_as: endAs, p_request_id: requestId });
+      if (error) throw gymWriteFailure(error, 'plan_end_request_failed');
+      return data as unknown as AskedChange;
     },
   },
   // Off unless the `mcp_plan_write` feature flag is on (decisions § 3042).

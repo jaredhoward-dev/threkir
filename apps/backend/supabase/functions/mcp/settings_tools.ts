@@ -6,10 +6,15 @@
 /// settings_tools.test.ts fails when the two differ.
 ///
 /// A change is a request like the ones in own_data_tools.ts: nothing changes
-/// until the runner approves it in Threkir, where it then shows as changed by
-/// this app with an undo.
+/// until the runner approves it, in Threkir or on Threkir's own question in the
+/// chat (change_question.ts), where a yes applies it within the same call. So
+/// the tool carries `destructiveHint: true` and one description true with the
+/// question on or off (decisions § 3568). An approved change shows in Threkir
+/// as changed by this app with an undo.
 
 import { fromJsonSchema, type McpServer } from 'npm:@modelcontextprotocol/server@2.6.0';
+import { askOrWait, type ChatQuestion } from './change_question.ts';
+import { ANSWERED_BY_THE_RUNNER } from './food_entry_requests.ts';
 import { GymWriteError } from './gym_tools.ts';
 import { type AskedChange, askedText, OWN_CHANGES_WAITING, OWN_EDITS_A_DAY, ownDataErrorText, WHERE_TO_ANSWER } from './own_data_tools.ts';
 import { strictInput } from './strict_input.ts';
@@ -99,6 +104,7 @@ export function registerSettingsTools(
   /// Whether this app may ask to change what the runner entered.
   canAsk: boolean,
   tokenOf: (authInfo: unknown) => string,
+  question?: ChatQuestion,
 ): void {
   server.registerTool(
     'list_settings',
@@ -127,7 +133,7 @@ export function registerSettingsTools(
     {
       title: 'Ask the runner to approve a change to a display setting',
       description:
-        `Asks the runner to approve a new value for one display setting, one setting a call: ${LIST_TEXT}. Use it only when the runner asks for that setting to change; call list_settings first and tell them the old value and the new one. "value" null asks to go back to the app's own default, except for preferred_unit, which takes only km or mi. Changing preferred_unit also moves units_pace_format between min_per_km and min_per_mi to match, as Threkir's own unit picker does, and leaves kph or mph alone: when the reply's "also_changes" names units_pace_format, tell the runner that too. Threkir shows them both. Every other setting is refused by name and can only be changed by the runner in Threkir: privacy, sharing, safety, notifications, health, payments, the account, connected apps and anything set per device. This only asks. Nothing changes when you call it: Threkir shows the runner the request, and only their own answer ${WHERE_TO_ANSWER}, applies it. A yes in this chat does not count, so never say it is done: say that it is waiting for them there, for 24 hours. They can undo it there afterwards. A new request about the same setting replaces your earlier one still waiting. At most ${OWN_CHANGES_WAITING} requests can wait at a time, and connected apps can ask for at most ${OWN_EDITS_A_DAY} edits a day.`,
+        `Asks the runner to approve a new value for one display setting, one setting a call: ${LIST_TEXT}. Use it only when the runner asks for that setting to change; call list_settings first and tell them the old value and the new one. "value" null asks to go back to the app's own default, except for preferred_unit, which takes only km or mi. Changing preferred_unit also moves units_pace_format between min_per_km and min_per_mi to match, as Threkir's own unit picker does, and leaves kph or mph alone: when the reply's "also_changes" names units_pace_format, tell the runner that too. Threkir shows them both. Every other setting is refused by name and can only be changed by the runner in Threkir: privacy, sharing, safety, notifications, health, payments, the account, connected apps and anything set per device. ${ANSWERED_BY_THE_RUNNER} Threkir stores the request, and the runner answers it ${WHERE_TO_ANSWER}. Where the app they are using can show it, Threkir may also put its own question to the runner in this chat while you call this, and their yes on it applies the request at once, within this call. A yes the runner types to you does not count, and you cannot answer Threkir's question for them. So read the reply: say it is done only when the reply says it is; otherwise say that it is waiting for them there, for 24 hours. They can undo it in Threkir afterwards. If the runner changes the setting themselves before they answer, the request is closed and nothing is overwritten. A new request about the same setting replaces your earlier one still waiting. At most ${OWN_CHANGES_WAITING} requests can wait at a time, and connected apps can ask for at most ${OWN_EDITS_A_DAY} edits a day.`,
       inputSchema: strictInput<SettingChangeRequest>({
         type: 'object',
         properties: {
@@ -143,32 +149,38 @@ export function registerSettingsTools(
         required: ['request_id', 'setting', 'value'],
         additionalProperties: false,
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
     },
     async (args, ctx) => {
       if (!isSettingName(args.setting)) return refusal(settingRefusal(args.setting));
       const choices: readonly string[] = SETTINGS[args.setting];
       if (args.value === null ? args.setting === NO_DEFAULT : !choices.includes(args.value)) return refusal(valueRefusal(args.setting));
+      const { setting, value } = args;
+      const token = tokenOf(ctx.http?.authInfo);
       try {
-        const asked = await deps.requestChange(tokenOf(ctx.http?.authInfo), {
-          request_id: args.request_id,
-          setting: args.setting,
-          value: args.value,
-        });
-        const body = {
-          change_id: asked.change_id,
-          kind: 'setting' as const,
-          setting: args.setting,
-          action: 'edit' as const,
-          also_changes: Array.isArray(asked.fields) && asked.fields.includes('units_pace_format') ? ['units_pace_format'] : [],
-          status: asked.status,
-          expires_at: asked.expires_at,
-          repeated: asked.repeated === true,
-        };
-        return {
-          content: [{ type: 'text' as const, text: askedText({ ...asked, kind: 'setting', action: 'edit' }) }],
-          structuredContent: body,
-        };
+        return await askOrWait(
+          question,
+          ctx,
+          token,
+          'request_setting_change',
+          async () => {
+            const asked = await deps.requestChange(token, { request_id: args.request_id, setting, value });
+            return {
+              change_id: asked.change_id,
+              kind: 'setting' as const,
+              setting,
+              action: 'edit' as const,
+              also_changes: Array.isArray(asked.fields) && asked.fields.includes('units_pace_format') ? ['units_pace_format'] : [],
+              status: asked.status,
+              expires_at: asked.expires_at,
+              repeated: asked.repeated === true,
+            };
+          },
+          (body) => ({
+            content: [{ type: 'text' as const, text: askedText({ ...body, fields: null }) }],
+            structuredContent: body,
+          }),
+        );
       } catch (err) {
         return refused(err);
       }

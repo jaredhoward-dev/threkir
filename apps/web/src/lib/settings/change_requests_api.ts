@@ -8,6 +8,7 @@ import { SNAPSHOT_LISTS, markListsStale } from '../core/list_freshness';
 import { auth } from '../stores/auth.svelte';
 import { parsePreferredUnit } from '../types';
 import { loadSettings } from './settings';
+import { takeSettingsRead } from './settings_refresh';
 import { applyShellSettings } from './shell_settings';
 
 type Reply = { data: unknown; error: { code: string; message: string } | null };
@@ -62,20 +63,31 @@ export function sendUndo(id: string): Promise<unknown> {
 /// not be read; the answer is saved either way, and the caller only logs it.
 /// `savedCopy` is for a tab told by another tab (`followSettingsChanges`):
 /// the tab that made the change wrote this browser's saved copy, so offline
-/// it is the newer one.
-export async function showChangedSettings(from: { savedCopy?: boolean } = {}): Promise<void> {
-	const uid = auth.user?.id;
-	if (!uid) return;
-	const [settings, profile] = await Promise.all([
-		loadSettings(uid),
-		supabase.rpc('get_my_profile', undefined, { get: true }).maybeSingle(),
-	]);
-	if (auth.user?.id !== uid) return;
-	if (settings.fromCache && (!from.savedCopy || settings.universalUnknown)) {
-		throw new Error('settings not read from the server');
-	}
-	if (profile.error) console.warn('settings: profile unit not read', profile.error);
-	// Another tab may have signed in as somebody else since this one loaded.
-	else if (profile.data?.id === uid) auth.notePreferredUnit(parsePreferredUnit(profile.data.preferred_unit));
-	applyShellSettings(settings, auth.user?.preferred_unit);
+/// it is the newer one. Nothing is written here: `takeSettingsRead` decides
+/// whether the read is shown, and writes the unit column with the rest.
+export function showChangedSettings(from: { savedCopy?: boolean } = {}): Promise<void> {
+	return takeSettingsRead(async () => {
+		const uid = auth.user?.id;
+		if (!uid) return null;
+		const [settings, profile] = await Promise.all([
+			loadSettings(uid),
+			supabase.rpc('get_my_profile', undefined, { get: true }).maybeSingle(),
+		]);
+		if (auth.user?.id !== uid) return null;
+		if (settings.fromCache && (!from.savedCopy || settings.universalUnknown)) {
+			throw new Error('settings not read from the server');
+		}
+		if (profile.error) console.warn('settings: profile unit not read', profile.error);
+		return {
+			settings,
+			putAppWide: () => {
+				if (auth.user?.id !== uid) return;
+				// Another tab may have signed in as somebody else since this one loaded.
+				if (!profile.error && profile.data?.id === uid) {
+					auth.notePreferredUnit(parsePreferredUnit(profile.data.preferred_unit));
+				}
+				applyShellSettings(settings, auth.user.preferred_unit);
+			},
+		};
+	});
 }

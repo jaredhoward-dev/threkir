@@ -6,9 +6,11 @@ import {
   MAX_SESSION_ROUNDS,
   type SessionStepResult,
 } from '../../../../web/src/lib/social/session_steps.ts';
+import type { ChatQuestionDeps } from './change_question.ts';
+import { ANSWERED_BY_THE_RUNNER } from './food_entry_requests.ts';
 import { GymWriteError } from './gym_tools.ts';
 import { makeMcpHandler, type McpDeps } from './handler.ts';
-import type { AskedChange } from './own_data_tools.ts';
+import { type AskedChange, askedText } from './own_data_tools.ts';
 import { SESSION_LOG_MAX_ITEM_STEPS, type SessionLogDeps, sessionLogErrorText } from './session_log_tools.ts';
 import { TEST_RESOURCE, testDeps } from './test_deps.ts';
 import { NO_TOOL_FLAGS, type ToolFlags } from './tool_flags.ts';
@@ -264,5 +266,197 @@ Deno.test('a request the runner refused, left unanswered or changed under comes 
       assert(!text.includes('is done') && !text.includes('Nothing has changed yet'), `${label}: ${text}`);
       assertEquals([res.structuredContent.status, res.structuredContent.repeated], [status, true], label);
     }
+  }
+});
+
+const CHANGE = '3d400000-0000-4000-8000-0000000000c1';
+const SHOWN = 'Evening flow QX9-CURRENT-TEXT';
+/// What the question shows is change_question.ts's to test: any row it takes
+/// does here, and none of it may reach a reply.
+const ROW = {
+  item_kind: 'gym_workout',
+  action: 'edit',
+  item_name: SHOWN,
+  item_date: '2026-12-18T12:30:00+00:00',
+  before: { item_name: SHOWN },
+  after: { item_name: 'Morning pilates' },
+  time_zone: null,
+};
+const SESSION_EDIT = { request_id: 'req-sedit-0003', workout_id: WORKOUT_ID, title: 'Morning pilates' };
+const SESSION_DELETE = { request_id: 'req-sdel-0003', workout_id: WORKOUT_ID };
+const SESSION_ASKS = [['request_session_edit', SESSION_EDIT, 'edit'], ['request_session_delete', SESSION_DELETE, 'delete']] as const;
+
+function chat(o: { question?: boolean; row?: unknown; fail?: Error } = {}) {
+  const calls: unknown[][] = [];
+  let status: AskedChange['status'] = 'waiting';
+  let stored = 0;
+  const asked = (action: 'edit' | 'delete', fields: string[] | null): AskedChange => ({
+    change_id: CHANGE,
+    kind: 'gym_workout',
+    workout_id: WORKOUT_ID,
+    started_at: '2026-12-18T12:30:00+00:00',
+    action,
+    fields,
+    status,
+    expires_at: '2026-12-19T12:30:00+00:00',
+    repeated: stored++ > 0,
+  });
+  const ownData = {
+    requestWorkoutEdit: () => {
+      calls.push(['store', 'edit']);
+      return o.fail ? Promise.reject(o.fail) : Promise.resolve(asked('edit', ['title']));
+    },
+    requestWorkoutDelete: () => {
+      calls.push(['store', 'delete']);
+      return o.fail ? Promise.reject(o.fail) : Promise.resolve(asked('delete', null));
+    },
+  } as unknown as McpDeps['ownData'];
+  const chatQuestion: ChatQuestionDeps = {
+    changeQuestion: (_t, id) => {
+      calls.push(['question', id]);
+      return Promise.resolve('row' in o ? o.row : ROW);
+    },
+    answerChange: (_t, id, approve) => {
+      calls.push(['answer', id, approve]);
+      status = approve ? 'applied' : 'refused';
+      return Promise.resolve({ result: status });
+    },
+    changeStatus: (_t, id) => {
+      calls.push(['status', id]);
+      return Promise.resolve({ status });
+    },
+  };
+  const handler = makeMcpHandler(testDeps({
+    ownData,
+    ...(o.question !== false && { chatQuestion, questionStateKey: 'k'.repeat(32) }),
+    readToolFlags: () => Promise.resolve({ ...NO_TOOL_FLAGS, own_data_write: true }),
+    reportFailure: () => Promise.resolve(),
+  }));
+  return { handler, calls };
+}
+
+// deno-lint-ignore no-explicit-any
+async function modern(handler: (r: Request) => Promise<Response>, name: string, args: unknown, extra: Record<string, unknown> = {}, caps: unknown = { elicitation: { form: {} } }): Promise<{ raw: string; result: any }> {
+  const res = await handler(
+    new Request(TEST_RESOURCE, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json, text/event-stream',
+        Authorization: `Bearer ${TOKEN}`,
+        'MCP-Protocol-Version': '2026-07-28',
+        'Mcp-Method': 'tools/call',
+        'Mcp-Name': name,
+      },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: {
+          name,
+          arguments: args,
+          ...extra,
+          _meta: {
+            'io.modelcontextprotocol/protocolVersion': '2026-07-28',
+            'io.modelcontextprotocol/clientInfo': { name: 'fake-claude', version: '1' },
+            'io.modelcontextprotocol/clientCapabilities': caps,
+          },
+        },
+      }),
+    }),
+  );
+  const raw = await res.text();
+  const data = raw.split('\n').find((l) => l.startsWith('data: '));
+  return { raw, result: JSON.parse(data ? data.slice(6) : raw).result };
+}
+const YES = { threkir_question: { action: 'accept', content: {} } };
+const NO = { threkir_question: { action: 'decline' } };
+
+Deno.test('the two session requests are labelled as able to change or delete once the runner approves, in Threkir or in the chat', async () => {
+  const tools = (await rpc(chat().handler, 'tools/list')).result.tools;
+  for (const [name] of SESSION_ASKS) {
+    const tool = tools.find((t: { name: string }) => t.name === name);
+    assertEquals(tool.annotations, { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false }, name);
+    for (const says of [
+      ANSWERED_BY_THE_RUNNER,
+      'in Threkir, under Waiting for you',
+      'Threkir may also put its own question to the runner in this chat',
+      "A yes the runner types to you does not count, and you cannot answer Threkir's question for them.",
+      'say it is done only when the reply says it is',
+    ]) {
+      assertStringIncludes(tool.description, says, name);
+    }
+    for (const untrue of ['This only asks', 'Nothing changes when you call it', 'never say it is done']) {
+      assert(!tool.description.includes(untrue), `${name}: "${untrue}" is false once the runner can answer in the chat`);
+    }
+  }
+});
+
+Deno.test('a session request waits in Threkir, as before, when there is no question to put: none set up, no form, or none for this request', async () => {
+  for (const [name, args, action] of SESSION_ASKS) {
+    const off = chat({ question: false });
+    const res = (await modern(off.handler, name, args)).result;
+    assertEquals(res.resultType, 'complete', name);
+    assertStringIncludes(res.content[0].text, 'Nothing has changed yet');
+    assertEquals([res.structuredContent.status, res.structuredContent.repeated], ['waiting', false], name);
+    assertEquals(off.calls, [['store', action]]);
+
+    const noForm = chat();
+    assertEquals((await modern(noForm.handler, name, args, {}, {})).result.structuredContent.status, 'waiting', name);
+    assertEquals((await callTool(noForm.handler, name, args)).result.structuredContent.status, 'waiting', name);
+    assertEquals(noForm.calls, [['store', action], ['store', action]]);
+
+    const none = chat({ row: null });
+    assertEquals((await modern(none.handler, name, args)).result.structuredContent.status, 'waiting', name);
+    assertEquals(none.calls, [['store', action], ['question', CHANGE]]);
+  }
+});
+
+Deno.test('a session request is stored first and then asked in the chat; a yes applies it and the reply says done, with nothing the question showed', async () => {
+  for (const [name, args, action] of SESSION_ASKS) {
+    const f = chat();
+    const first = await modern(f.handler, name, args);
+    assertEquals(first.result.resultType, 'input_required', name);
+    assertEquals(Object.keys(first.result.inputRequests), ['threkir_question']);
+    assertEquals(f.calls, [['store', action], ['question', CHANGE]]);
+
+    const second = await modern(f.handler, name, args, { requestState: first.result.requestState, inputResponses: YES });
+    assertEquals(second.result.resultType, 'complete', name);
+    assert(!second.result.isError, name);
+    assertStringIncludes(second.result.content[0].text, 'it is done');
+    assertEquals([second.result.structuredContent.status, second.result.structuredContent.change_id], ['applied', CHANGE], name);
+    assertEquals(f.calls.slice(2), [['answer', CHANGE, true], ['status', CHANGE]]);
+    assert(!second.raw.includes('QX9-CURRENT-TEXT'), `${name}: the text the question showed is in the reply`);
+  }
+});
+
+Deno.test('a no on the question refuses the session request, and no answer leaves it waiting', async () => {
+  for (const [name, args, action] of SESSION_ASKS) {
+    const refusedBy = chat();
+    const asked = await modern(refusedBy.handler, name, args);
+    const no = (await modern(refusedBy.handler, name, args, { requestState: asked.result.requestState, inputResponses: NO })).result;
+    assert(no.content[0].text.startsWith('Nothing was changed: the runner refused'), `${name}: ${no.content[0].text}`);
+    assertEquals(no.structuredContent.status, 'refused', name);
+    assertEquals(refusedBy.calls.slice(2), [['answer', CHANGE, false], ['status', CHANGE]]);
+
+    for (const inputResponses of [{ threkir_question: { action: 'cancel' } }, undefined]) {
+      const f = chat();
+      const state = (await modern(f.handler, name, args)).result.requestState;
+      const res = (await modern(f.handler, name, args, { requestState: state, ...(inputResponses && { inputResponses }) })).result;
+      assertEquals(res.structuredContent.status, 'waiting', name);
+      assertEquals(res.content[0].text, askedText({ ...res.structuredContent, status: 'waiting' }));
+      assertStringIncludes(res.content[0].text, 'Nothing has changed yet');
+      assertEquals(f.calls, [['store', action], ['question', CHANGE], ['status', CHANGE]]);
+    }
+  }
+});
+
+Deno.test('a session request the database refuses keeps its refusal, and nothing is asked in the chat', async () => {
+  for (const [name, args, action] of SESSION_ASKS) {
+    const f = chat({ fail: new GymWriteError('MCPF1', 'Asking is not switched on for connected apps.') });
+    const res = (await modern(f.handler, name, args)).result;
+    assert(res.isError, name);
+    assertEquals(res.content[0].text, 'Nothing was changed and nothing was asked: Asking is not switched on for connected apps.');
+    assertEquals(f.calls, [['store', action]]);
   }
 });

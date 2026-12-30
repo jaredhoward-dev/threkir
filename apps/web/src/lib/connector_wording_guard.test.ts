@@ -28,8 +28,9 @@ import { SUPPORTED_LOCALES, type Locale } from './i18n/locale.ts';
  *
  * The nutrition writes are three abilities, each with its own switches
  * (decisions § 3227, § 3228, § 3285). The Privacy Policy gives each its own
- * item; the consent line and the help guide still say all three in one
- * sentence, which is off until every one of them is on (decisions § 3551).
+ * item, and since consent page 5 so does the consent screen (decisions
+ * § 3571); the help guide still says all three in one sentence, which is off
+ * until every one of them is on (decisions § 3551).
  *
  * `runNotes` is also each app's own choice, off until the runner turns it on
  * (decisions § 3551); its switch is named here once `prod_config.json` has it.
@@ -62,6 +63,8 @@ const ABILITIES = {
 	// The units, first day of the week and default activity (decisions § 3269).
 	settings: 'mcp_settings',
 	levels: 'connected_app_levels',
+	// Threkir's own question in the chat (decisions § 3563), first said on consent page 5; also needs a function key.
+	chatQuestion: 'mcp_chat_question',
 	editOwn: null,
 	trash: 'recently_deleted',
 } as const satisfies Record<string, string | readonly string[] | null>;
@@ -89,8 +92,12 @@ const CONSENT_LINES: Record<string, Abilities> = {
 	'oauthConsent.changeGymRoutines': 'gymRoutines',
 	'oauthConsent.changeGymWorkouts': 'gymWorkouts',
 	'oauthConsent.changeFoodLog': 'food',
+	'oauthConsent.changeFoodOwn': 'editOwn',
+	'oauthConsent.changeAskInChat': 'chatQuestion',
 	'oauthConsent.changeBodyWeight': 'bodyWeight',
-	'oauthConsent.changeNutrition': NUTRITION,
+	'oauthConsent.changeWater': 'water',
+	'oauthConsent.changeSavedMeals': 'savedMealLog',
+	'oauthConsent.changeNutritionPlan': 'nutritionPlan',
 	'oauthConsent.changePlanUpkeep': 'planUpkeep',
 	'oauthConsent.changeGear': 'gear',
 	'oauthConsent.changeTraining': 'training',
@@ -108,6 +115,7 @@ const HELP_LINES: Record<string, Abilities> = {
 	's2.b1.i8': NUTRITION,
 	's3.b0': 'editOwn',
 	's3.b1.i0': 'levels',
+	's3.b1.i1': 'chatQuestion',
 };
 
 const DATA_GUIDE_TRASH = 's3.b0';
@@ -127,6 +135,7 @@ const PRIVACY_BLOCKS: Record<string, Abilities> = {
 	'ai-connector-earlier': 'levels',
 	'ai-connector-edits': ['editOwn', 'gearEdit'],
 	'ai-connector-approval': 'editOwn',
+	'ai-connector-at-once': ['gearEdit', 'planUpkeep'],
 	'ai-connector-trash': 'trash',
 	'ai-connector-trash-retention': 'trash',
 };
@@ -236,6 +245,30 @@ test('the choice of editing and deleting says it does nothing yet, in every lang
 	}
 });
 
+test('the edit level says Threkir asks first for most changes and always before a plan is ended, and that the few done straight away can be undone', async () => {
+	const { en } = await import('./i18n/locales/en.ts');
+	const said = [
+		en['oauthConsent.cannotEditOwn'],
+		en[LEVEL_COPY.edit.hint],
+		en['connectedApps.levelEditConfirmBody'],
+		new Map(translatableStrings(guide)).get('s3.b1.i1') ?? '',
+	];
+	for (const line of said) {
+		assert.match(line, /For most (of these )?changes,? Threkir (then )?asks you first/);
+		assert.doesNotMatch(line, /before each/);
+	}
+	assert.match(
+		said[1],
+		/it always asks before a plan is ended, because that cannot be undone\. A few happen straight away, like retiring a shoe or renaming a saved route, and you can undo those\.$/,
+	);
+	for (const line of [said[0], said[2], said[3]]) {
+		assert.match(
+			line,
+			/A few changes happen straight away\. You can undo these: retiring a shoe or bike, tagging a run with a shoe or bike, renaming a saved route, linking a run to it\. Ending a plan cannot be undone, so Threkir always asks you first: your plan ends only when you say yes\.$/,
+		);
+	}
+});
+
 test('the run notes choice says it waits for its switch and that notes can hold health details', async () => {
 	const { en } = await import('./i18n/locales/en.ts');
 	assert.match(en[RUN_NOTES_COPY.hint], /^Off unless you turn it on here/);
@@ -250,6 +283,40 @@ test('the run notes choice says it waits for its switch and that notes can hold 
 		const catalogue = Object.values(await import(`./i18n/locales/${locale}.ts`))[0] as Record<string, string>;
 		if (isOff('runNotes')) assert.match(catalogue[RUN_NOTES_COPY.hint] ?? '', APP_CONDITION[locale], locale);
 	}
+});
+
+test('the question in the chat is promised only once it is switched on, and Threkir stays a place to answer', () => {
+	const policy = privacy.find((b) => b.testid === 'ai-connector-approval')?.text ?? '';
+	const told = notice.find((b) => b.testid === 'ai-connector-edits')?.text ?? '';
+	for (const [page, text] of [['/privacy', policy], ['/health-data-notice', told]] as const) {
+		assert.match(text, /you approve it in the chat or in Threkir/, page);
+		assert.match(text, /the request waits in Threkir for 24 hours/, page);
+		if (isOff('chatQuestion')) {
+			assert.match(text, /Only once we switch it on, Threkir may (then )?show its own question in the chat/, page);
+		}
+	}
+});
+
+test('Threkir is said to ask only about what is filed as a request, and the rest is named', () => {
+	const policy = privacy.find((b) => b.testid === 'ai-connector-approval')?.text ?? '';
+	const atOnce = privacy.find((b) => b.testid === 'ai-connector-at-once')?.text ?? '';
+	const told = notice.find((b) => b.testid === 'ai-connector-edits')?.text ?? '';
+	for (const [page, text] of [['/privacy', policy], ['/health-data-notice', told]] as const) {
+		assert.doesNotMatch(text, /asks you before each/, page);
+		assert.doesNotMatch(text, /never from what the assistant sends/, page);
+		assert.doesNotMatch(text, /before and after taken from our own records/, page);
+		assert.match(text, /what it would\s+become is what the assistant asked for, as we stored it/i, page);
+	}
+	for (const [page, text] of [['/privacy', atOnce], ['/health-data-notice', told]] as const) {
+		assert.match(text, /shoe or bike/, page);
+		assert.match(text, /saved route/, page);
+		assert.match(text, /we rely on the assistant telling us that you agreed/, page);
+	}
+	// Ending a plan is asked first, so it is not among what takes effect at once.
+	assert.doesNotMatch(atOnce, /ends? a plan|ending a plan/);
+	assert.doesNotMatch(told, /and ending a plan\. You can undo/);
+	assert.match(policy, /Threkir also asks you before a training plan is ended/);
+	assert.match(told, /before ending a plan, which cannot be undone/);
 });
 
 test('the help guide says the same of each new ability, in every language', async () => {

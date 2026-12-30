@@ -1,4 +1,5 @@
 import { assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
+import { inputRequired } from 'npm:@modelcontextprotocol/server@2.6.0';
 import { AUDIT_MAX_ARG_KEYS, argumentShape, auditToolCall, outcomeOf } from './audit.ts';
 
 const AUTH = { token: 't', clientId: 'c', scopes: [], extra: { userId: 'u' } };
@@ -24,6 +25,18 @@ Deno.test('outcomeOf: an error result is a refusal, anything else ok', () => {
   assertEquals(outcomeOf({ content: [], isError: true }), 'refused');
   assertEquals(outcomeOf({ content: [] }), 'ok');
   assertEquals(outcomeOf(null), 'ok');
+});
+
+Deno.test('outcomeOf: a reply that is a question to the runner is asked', () => {
+  const question = inputRequired({
+    inputRequests: { q: inputRequired.elicit({ message: 'Change it?', requestedSchema: { type: 'object', properties: {} } }) },
+    requestState: 'state',
+  });
+  assertEquals(outcomeOf(question), 'asked');
+  assertEquals(outcomeOf(inputRequired({ requestState: 'state' })), 'asked');
+  assertEquals(outcomeOf({ content: [{ type: 'text', text: 'input_required' }] }), 'ok');
+  assertEquals(outcomeOf({ content: [], structuredContent: { resultType: 'input_required' } }), 'ok');
+  assertEquals(outcomeOf([{ resultType: 'input_required' }]), 'ok');
 });
 
 Deno.test('auditToolCall swallows a failed write and skips a call with no token', async () => {

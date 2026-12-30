@@ -9,8 +9,12 @@
 --   4. A revoked, re-granted, too-new or older-page approval opens nothing new.
 --   5. Every table and function the role can reach asks the page, by the
 --      catalogue, so one added later without it fails here.
+--
+-- And 20280729400000 (decisions § 3571): page 5 is the newest, an app approved
+-- on page 4 keeps what page 4 listed, and Threkir's question in the chat is
+-- for an app approved on page 5 alone.
 begin;
-select plan(39);
+select plan(46);
 
 -- A connects two apps; B connects the first of them too.
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
@@ -177,6 +181,27 @@ select record_connector_consent('a-approved', 3);
 select record_connector_consent('a-approved', 1);
 set local "request.jwt.claims" = '{"sub":"5c000000-0000-4000-8000-0000000000a1","role":"mcp_connector","session_id":"5c000000-0000-4000-8000-00000000005a","client_id":"5c000000-0000-4000-8000-0000000000c1"}';
 select is(private.mcp_consent_page(), 1, 'the last page approved is the one that counts, an older one included');
+
+-- Page 5: the question in the chat.
+select is(private.mcp_newest_consent_page(), 5, 'page 5 is the newest page');
+insert into private.feature_flags (name, enabled) values ('mcp_chat_question', true)
+  on conflict (name) do update set enabled = true, testers = false;
+set local "request.jwt.claims" = '{"sub":"5c000000-0000-4000-8000-0000000000a1","role":"authenticated"}';
+select throws_ok($$ select record_connector_consent('a-approved', 6) $$, '22023', null, 'a page after the newest is refused');
+select record_connector_consent('a-approved', 4);
+set local "request.jwt.claims" = '{"sub":"5c000000-0000-4000-8000-0000000000a1","role":"mcp_connector","session_id":"5c000000-0000-4000-8000-00000000005a","client_id":"5c000000-0000-4000-8000-0000000000c1"}';
+select ok(private.mcp_page_lists('run_notes') and private.mcp_page_lists('manual_run_undo') and private.mcp_page_lists('own_data_write'),
+  'an app approved on page 4 keeps what page 4 listed');
+select is(private.mcp_chat_question_enabled(), false, 'but is not asked in the chat, which page 4 did not say');
+set local "request.jwt.claims" = '{"sub":"5c000000-0000-4000-8000-0000000000a1","role":"authenticated"}';
+select record_connector_consent('a-approved', 5);
+set local "request.jwt.claims" = '{"sub":"5c000000-0000-4000-8000-0000000000a1","role":"mcp_connector","session_id":"5c000000-0000-4000-8000-00000000005a","client_id":"5c000000-0000-4000-8000-0000000000c1"}';
+select is(private.mcp_chat_question_enabled(), true, 'approved again on page 5, it can be');
+set local "request.jwt.claims" = '{"sub":"5c000000-0000-4000-8000-0000000000a1","role":"mcp_connector","session_id":"5c000000-0000-4000-8000-00000000005a","client_id":"5c000000-0000-4000-8000-0000000000c2"}';
+select is(private.mcp_chat_question_enabled(), false, 'the runner''s other app is not');
+set local "request.jwt.claims" = '{"sub":"5c000000-0000-4000-8000-0000000000a1","role":"mcp_connector","session_id":"5c000000-0000-4000-8000-00000000005a","client_id":"5c000000-0000-4000-8000-0000000000c1"}';
+update private.feature_flags set enabled = false where name = 'mcp_chat_question';
+select is(private.mcp_chat_question_enabled(), false, 'and page 5 alone does not switch the question on');
 delete from auth.users where id = '5c000000-0000-4000-8000-0000000000a1';
 select is((select count(*)::int from private.connector_consent_pages where user_id = '5c000000-0000-4000-8000-0000000000a1'), 0,
   'deleting the account deletes the versions');

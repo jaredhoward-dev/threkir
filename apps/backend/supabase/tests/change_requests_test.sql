@@ -18,7 +18,7 @@
 --   7. The stored values go with a deletion, a withdrawal of consent, the
 --      daily purge and the account.
 begin;
-select plan(128);
+select plan(131);
 
 -- A: a connected app changes it. B: the app changes it. C: nobody to them.
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
@@ -173,7 +173,7 @@ select is(pg_temp.app(pg_temp.edit('011a', pg_temp.the_edit(), 'pgtap-the-edit')
   'the same request_id answers the same request');
 select is((select count from rate_limits where user_id = pg_temp.id('00a1') and bucket = 'mcp_own_edit_request_day'), 1, 'and spends nothing');
 select alike(pg_temp.app_error(pg_temp.edit('011a', '{"title": "x"}', 'pgtap-the-edit')), 'MCPV1 this request_id was already used%', 'with other content it is refused');
-select is((pg_temp.listed() -> 0) - array['id', 'created_at', 'expires_at'],
+select is((pg_temp.listed() -> 0) - array['id', 'answered_in', 'created_at', 'expires_at'],
   jsonb_build_object('app_name', 'Helper', 'item_kind', 'gym_workout', 'item_id', pg_temp.id('011a'), 'item_name', 'Session 1',
     'item_date', (select started_at from gym_workouts where id = pg_temp.id('011a')), 'action', 'edit', 'status', 'waiting',
     'before', jsonb_build_object('title', 'Session 1', 'notes', 'As planned', 'duration_s', 3600,
@@ -273,6 +273,18 @@ select is(pg_temp.listed() -> 0 -> 'before', jsonb_build_object('title', 'Sessio
   'duration_s', 3600, 'exercise_count', 1, 'set_count', 1), 'the runner sees what would go');
 select is(pg_temp.rows('a1'), (select v from t where k = 'rows0'), 'asking deleted nothing');
 select is(pg_temp.answer((select v from t where k = 'del'), true), 'applied', 'the runner says yes to the delete');
+create function pg_temp.closed(p_k text, p_item text) returns jsonb language sql as $$
+  select jsonb_build_object(
+    'log', pg_temp.rows('a1'),
+    'trash', (select jsonb_agg(to_jsonb(d)) from public.deleted_items d where d.user_id = pg_temp.id('00a1') and d.item_id = pg_temp.id(p_item)),
+    'request', (select to_jsonb(c) from public.change_requests c where c.id = (select (v ->> 'change_id')::uuid from t where k = p_k)));
+$$;
+insert into t values ('del closed', pg_temp.closed('del', '021a'));
+select is((select row(v #>> '{request,status}', jsonb_array_length(v -> 'trash'), jsonb_array_length(v #> '{log,workouts}'))::text from t where k = 'del closed'),
+  '(applied,1,2)', 'which leaves an applied request, one row in the trash and the other two workouts');
+select is(pg_temp.answer((select v from t where k = 'del'), true) || ' ' || pg_temp.answer((select v from t where k = 'del'), false), 'not_found not_found',
+  'a second yes to the delete finds nothing, nor does a no');
+select is(pg_temp.closed('del', '021a'), (select v from t where k = 'del closed'), 'and the trash row, the request and the rest of the log are exactly as the first answer left them');
 delete from gym_workouts where id = pg_temp.id('021b');
 update gym_workouts b set title = a.title, notes = a.notes, started_at = a.started_at, duration_s = a.duration_s
   from gym_workouts a where a.id = pg_temp.id('011a') and b.id = pg_temp.id('011b');

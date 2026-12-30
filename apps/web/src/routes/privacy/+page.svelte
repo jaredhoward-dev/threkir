@@ -3,7 +3,7 @@
 	import { normaliseSiteUrl } from '#lib/share/share_meta.ts';
 	import { NOT_PROVIDED, OPERATOR, OPERATOR_FACTS_COMPLETE } from '#lib/legal/operator.ts';
 
-	const lastUpdated = '2026-12-28';
+	const lastUpdated = '2026-12-29';
 
 	let { data } = $props();
 </script>
@@ -508,15 +508,16 @@
 		</li>
 		<li data-testid="ai-connector-writes-plan-upkeep">
 			<strong>Your training plans and races</strong>, only once we switch it on: it can mark a
-			planned workout done or not done; pause, resume, rename or end a plan; and add or change a race
+			planned workout done or not done; pause, resume or rename a plan; and add or change a race
 			and its goal time, which is drafted and checked before it is saved, like the changes above. If
-			your coach gave you the plan, the same rule as above applies. It cannot delete a plan.
+			your coach gave you the plan, the same rule as above applies. It cannot delete a plan, and it
+			can end one only if you approve it (see "Threkir's own question" below).
 		</li>
 		<li data-testid="ai-connector-writes-goals">
 			<strong>Your goals</strong>: after you say yes in the chat, it can set, change or remove your
 			weekly distance goal and your other run goals, and it is told how to undo each change. It
 			cannot change your plan's goal race or target time except by changing the plan. It cannot
-			change any other setting, except the three named under editing and deleting (below), once we
+			change any other setting, except the five named under editing and deleting (below), once we
 			switch that on and you allow it.
 		</li>
 		<li data-testid="ai-connector-food-writes">
@@ -547,8 +548,9 @@
 		</li>
 		<li data-testid="ai-connector-writes-nutrition-plan">
 			<strong>Nutrition plans</strong>, only once we switch it on and only if you have given
-			health-data consent: it can create a nutrition plan. Without that consent, or once you
-			withdraw it, it cannot.
+			health-data consent: it can create a nutrition plan when you follow none. It cannot change
+			or replace a plan you already have. Without that consent, or once you withdraw it, it cannot
+			create one.
 		</li>
 		<li data-testid="ai-connector-writes-gear">
 			<strong>Shoes and bikes</strong>, only once we switch it on: it can add a shoe or a bike you
@@ -563,8 +565,8 @@
 	<p data-testid="ai-connector-levels">
 		<strong>How much each assistant may change.</strong> Only once we switch it on, you can choose one
 		of three levels for each assistant you connect, on the consent screen or under Settings →
-		Integrations → Connected apps: read only; add, which lets it log new things and undo what it
-		added; or add, edit and delete. An assistant cannot change its own level. Connected
+		Integrations → Connected apps: read only; add, which lets it log new things, undo what it
+		added and make the other changes listed above; or add, edit and delete. An assistant cannot change its own level. Connected
 		apps and the consent screen will say which level each change listed above needs.
 	</p>
 	<p data-testid="ai-connector-earlier">
@@ -591,15 +593,15 @@
 		<li>
 			<strong>Meals and water</strong>, only while you give health-data consent: edit or delete
 			entries in your food log, including the ones you logged yourself; correct the water you logged;
-			and change your saved meals, recipes and nutrition plan.
+			and change or delete your saved meals and recipes. It cannot change your nutrition plan.
 		</li>
 		<li>
-			<strong>Shoes, bikes and saved routes</strong>: retire a shoe or bike, set which one you used
-			for a run, rename a saved route, or link it to a run.
+			<strong>Shoes, bikes and saved routes</strong>: retire a shoe or bike, set which shoe or
+			bike you used for a run, rename a saved route, or link a run to a saved route.
 		</li>
 		<li>
-			<strong>Three settings</strong>: your units, the first day of your week and your default
-			activity.
+			<strong>Five settings</strong>: your distance, pace and weight units, the first day of your
+			week and your default activity.
 		</li>
 	</ul>
 	<p data-testid="ai-connector-edits-limits">
@@ -608,12 +610,36 @@
 	</p>
 	<p data-testid="ai-connector-approval">
 		<strong>Threkir's own question.</strong> Once we switch editing and deleting on, Threkir itself
-		asks you before each change or delete in the list above. We write the question from your own
-		data, and it shows what would change or be deleted. The assistant telling us that you agreed is
-		not enough. If the question cannot be shown in the chat, or you do not answer
-		it, nothing changes: the request waits in Threkir for 24 hours, where you can approve or drop it,
-		and then lapses. In the chat, the assistant's app shows you the question and sends us your answer,
-		and we cannot check that it does so honestly, so connect only an assistant you trust.
+		asks you before a change or delete to what you entered yourself in these kinds: your runs, gym
+		workouts, gym routines, finished follow-along sessions, meals, water, saved meals, recipes and
+		the five settings. Threkir also asks you before a training plan is ended, because an ended plan
+		cannot be made active again. The assistant files a request, and you approve it in the chat or in
+		Threkir. The request is saved in Threkir first. Only once we switch it on, Threkir may then show
+		its own question in the chat. The question shows what is there now, which comes from our own
+		records, and what it would become, or what would be deleted. What it would become is what the
+		assistant asked for, as we stored it, and the question marks that text as coming from the app,
+		not from Threkir. If the assistant is not allowed to read part of that, such as the notes of a
+		run, the question describes that part without quoting it, and the full before and after are in
+		Threkir. Only your own answer counts. The assistant telling us that you agreed is not enough. If
+		the question cannot be shown in the chat, or you do not answer it, nothing changes: the request
+		waits in Threkir for 24 hours, where you can approve or drop it, and then lapses. In the chat, the
+		assistant's app shows you the question and sends us your answer, and we cannot check that it does
+		so honestly, so connect only an assistant you trust.
+	</p>
+	<p data-testid="ai-connector-at-once">
+		<strong>Changes Threkir does not ask you about.</strong> Threkir's own question covers only the
+		kinds named in the paragraph above. Nothing else a connected assistant changes is filed as a
+		request: it takes effect at once. For an assistant with the add level, that is everything in
+		the list under "It can change only the following": for example changing your planned
+		workouts or a race, marking a workout done, pausing, resuming or renaming a plan, setting or
+		removing a goal, editing or deleting one of your session plans, and changing or removing what
+		the assistant added itself. For an assistant you have given the last level, and only once we
+		switch each on, it is also these four: retiring a shoe or bike or bringing it back, setting
+		which shoe or bike you used for a run, renaming a saved route, and linking a run to a saved
+		route. You can undo all four. Threkir does
+		not ask you about any of these itself. The assistant must ask
+		you first, and at most we rely on the assistant telling us that you agreed. We cannot check
+		that it asked, so connect only an assistant you trust.
 	</p>
 	<p data-testid="ai-connector-trash">
 		<strong>Recently deleted.</strong> Only once we switch it on, a run, gym

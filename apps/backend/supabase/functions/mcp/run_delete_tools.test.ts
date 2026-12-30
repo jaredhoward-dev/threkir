@@ -1,7 +1,9 @@
 import { assert, assertEquals, assertStringIncludes } from 'https://deno.land/std@0.224.0/assert/mod.ts';
+import type { ChatQuestionDeps } from './change_question.ts';
+import { ANSWERED_BY_THE_RUNNER } from './food_entry_requests.ts';
 import { GymWriteError } from './gym_tools.ts';
 import { makeMcpHandler } from './handler.ts';
-import type { AskedChange } from './own_data_tools.ts';
+import { type AskedChange, askedText } from './own_data_tools.ts';
 import { RUN_DELETES_A_DAY, type RunDeleteDeps, runDeleteErrorText } from './run_delete_tools.ts';
 import { TEST_RESOURCE, testDeps } from './test_deps.ts';
 import { NO_TOOL_FLAGS, type ToolFlags } from './tool_flags.ts';
@@ -71,10 +73,19 @@ Deno.test('request_run_delete is served only while own_data_write is on', async 
   assert(!(await served({ own_data_write: false, training_write: true, gear_edit: true })));
 });
 
-Deno.test('it is labelled as a write that asks, states its daily limit, and sends the function the run and the request', async () => {
+Deno.test('it is labelled as able to delete once the runner approves, states its daily limit, and sends the function the run and the request', async () => {
   const { handler, calls } = setup();
   const tool = (await rpc(handler, 'tools/list')).result.tools.find((t: { name: string }) => t.name === 'request_run_delete');
-  assertEquals(tool.annotations, { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false });
+  assertEquals(tool.annotations, { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false });
+  assertStringIncludes(tool.description, ANSWERED_BY_THE_RUNNER);
+  assertStringIncludes(tool.description, 'in Threkir, under Waiting for you');
+  assertStringIncludes(tool.description, 'Threkir may also put its own question to the runner in this chat');
+  assertStringIncludes(tool.description, "A yes the runner types to you does not count, and you cannot answer Threkir's question for them.");
+  assertStringIncludes(tool.description, 'say it is done only when the reply says it is');
+  for (const untrue of ['This only asks', 'Nothing changes when you call it', 'Nothing is deleted when you call it', 'never say it is done']) {
+    assert(!tool.description.includes(untrue), `"${untrue}" is false once the runner can answer in the chat`);
+  }
+  assertStringIncludes(tool.description, 'their yes on it deletes the run at once, within this call');
   assertEquals(Object.keys(tool.inputSchema.properties).sort(), ['request_id', 'run_id']);
   assertStringIncludes(tool.description, `at most ${RUN_DELETES_A_DAY} runs a day`);
   const sql = await Deno.readTextFile(new URL('../../migrations/20280602100000_change_requests_run_delete.sql', import.meta.url));
@@ -96,7 +107,7 @@ Deno.test('the reply says nothing is deleted until the runner answers in Threkir
   assertStringIncludes(res.content[0].text, 'Waiting for you');
   assertEquals(res.structuredContent, ASKED);
   const applied = await call(setup({ reply: { ...ASKED, status: 'applied', repeated: true } }).handler, DELETE);
-  assertStringIncludes(applied.content[0].text, 'already approved this delete');
+  assertStringIncludes(applied.content[0].text, 'The runner approved this delete, and it is done.');
   const stale = await call(setup({ reply: { ...ASKED, status: 'stale', repeated: true } }).handler, DELETE);
   assertStringIncludes(stale.content[0].text, 'Nothing was changed: the run had changed');
   const refusedByRunner = await call(setup({ reply: { ...ASKED, status: 'refused', repeated: true } }).handler, DELETE);
@@ -143,5 +154,164 @@ Deno.test('a request the runner refused, left unanswered or changed under comes 
     assert(text.startsWith('Nothing was changed: '), `${label}: ${text}`);
     assert(!text.includes('is done') && !text.includes('Nothing has changed yet'), `${label}: ${text}`);
     assertEquals([res.structuredContent.status, res.structuredContent.repeated], [status, true], label);
+  }
+});
+
+const FORM = { elicitation: { form: {} } };
+const SHOWN = 'QX9-SHOWN-TEXT';
+const ROW = {
+  item_kind: 'run',
+  action: 'delete',
+  item_name: SHOWN,
+  item_date: '2026-12-20T07:30:00+00:00',
+  before: {},
+  after: {},
+  time_zone: null,
+};
+
+function asking(o: { row?: unknown; fail?: Error } = {}) {
+  const calls: unknown[][] = [];
+  let status: AskedChange['status'] = 'waiting';
+  let stored = 0;
+  const store = (base: AskedChange) => {
+    calls.push(['store']);
+    return o.fail ? Promise.reject(o.fail) : Promise.resolve({ ...base, status, repeated: stored++ > 0 });
+  };
+  const runDeletes: RunDeleteDeps = { requestRunDelete: () => store(ASKED) };
+  const chatQuestion: ChatQuestionDeps = {
+    changeQuestion: (_t, id) => {
+      calls.push(['question', id]);
+      return Promise.resolve('row' in o ? o.row : ROW);
+    },
+    answerChange: (_t, id, approve) => {
+      calls.push(['answer', id, approve]);
+      status = approve ? 'applied' : 'refused';
+      return Promise.resolve({ result: status });
+    },
+    changeStatus: (_t, id) => {
+      calls.push(['status', id]);
+      return Promise.resolve({ status });
+    },
+  };
+  const handler = makeMcpHandler(testDeps({
+    runDeletes,
+    chatQuestion,
+    questionStateKey: 'k'.repeat(32),
+    readToolFlags: () => Promise.resolve({ ...NO_TOOL_FLAGS, own_data_write: true }),
+    readConsentPage: () => Promise.resolve(3),
+    reportFailure: () => Promise.resolve(),
+    now: () => 1_800_000_000_000,
+  }));
+  return { handler, calls };
+}
+
+// deno-lint-ignore no-explicit-any
+async function callWithForm(handler: ReturnType<typeof makeMcpHandler>, name: string, args: unknown, more: Record<string, unknown> = {}): Promise<{ raw: string; result: any }> {
+  const res = await handler(
+    new Request(TEST_RESOURCE, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json, text/event-stream',
+        Authorization: `Bearer ${TOKEN}`,
+        'MCP-Protocol-Version': '2026-07-28',
+        'Mcp-Method': 'tools/call',
+        'Mcp-Name': name,
+      },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: {
+          name,
+          arguments: args,
+          ...more,
+          _meta: {
+            'io.modelcontextprotocol/protocolVersion': '2026-07-28',
+            'io.modelcontextprotocol/clientInfo': { name: 'fake-claude', version: '1' },
+            'io.modelcontextprotocol/clientCapabilities': FORM,
+          },
+        },
+      }),
+    }),
+  );
+  const raw = await res.text();
+  const data = raw.split('\n').find((l) => l.startsWith('data: '));
+  return { raw, result: JSON.parse(data ? data.slice(6) : raw).result };
+}
+
+const REFUSED = 'Nothing was deleted and nothing was asked:';
+const CASES = [['request_run_delete', DELETE, ASKED]] as const;
+
+Deno.test('with no question set up, a client that can show a form gets the waiting request as before', async () => {
+  for (const [name, args, asked] of CASES) {
+    const { result } = await callWithForm(setup({ reply: asked }).handler, name, args);
+    assertEquals(result.content, [{ type: 'text', text: askedText(asked) }], name);
+    assertEquals(result.structuredContent, asked, name);
+  }
+});
+
+Deno.test('a waiting request is stored first, then Threkir\'s own question goes to a client that can show a form', async () => {
+  for (const [name, args, asked] of CASES) {
+    const f = asking();
+    const { result } = await callWithForm(f.handler, name, args);
+    assertEquals(result.resultType, 'input_required', name);
+    assertEquals(result.inputRequests.threkir_question.method, 'elicitation/create', name);
+    assertStringIncludes(result.inputRequests.threkir_question.params.message, 'Threkir is asking you, not the assistant.');
+    assertEquals(typeof result.requestState, 'string', name);
+    assertEquals(f.calls, [['store'], ['question', asked.change_id]], name);
+  }
+});
+
+Deno.test('a yes on the question applies the request and the reply says it is done; a no refuses it', async () => {
+  for (const [name, args, asked] of CASES) {
+    for (const [response, approve] of [[{ action: 'accept', content: {} }, true], [{ action: 'decline' }, false]] as const) {
+      const f = asking();
+      const first = await callWithForm(f.handler, name, args);
+      const { raw, result } = await callWithForm(f.handler, name, args, {
+        requestState: first.result.requestState,
+        inputResponses: { threkir_question: response },
+      });
+      const label = `${name} ${approve ? 'yes' : 'no'}`;
+      const now = { ...asked, status: approve ? 'applied' as const : 'refused' as const, repeated: true };
+      assertEquals(f.calls.slice(2), [['answer', asked.change_id, approve], ['status', asked.change_id]], label);
+      assert(!result.isError, label);
+      assertEquals(result.content, [{ type: 'text', text: askedText(now) }], label);
+      assertEquals(result.content[0].text.includes('it is done'), approve, label);
+      assertEquals(result.structuredContent, now, label);
+      assert(!raw.includes(SHOWN), `${label}: what the question showed is in the reply`);
+    }
+  }
+});
+
+Deno.test('no answer to the question leaves the request waiting and stores nothing again', async () => {
+  for (const [name, args, asked] of CASES) {
+    for (const response of [undefined, { action: 'cancel' }, { action: 'accept', content: { ok: true } }]) {
+      const f = asking();
+      const first = await callWithForm(f.handler, name, args);
+      const { raw, result } = await callWithForm(f.handler, name, args, {
+        requestState: first.result.requestState,
+        ...(response !== undefined && { inputResponses: { threkir_question: response } }),
+      });
+      const label = `${name} ${JSON.stringify(response)}`;
+      assertEquals(f.calls.slice(2), [['status', asked.change_id]], label);
+      assertEquals(result.content, [{ type: 'text', text: askedText({ ...asked, repeated: true }) }], label);
+      assertStringIncludes(result.content[0].text, 'Nothing has changed yet');
+      assert(!raw.includes(SHOWN), label);
+    }
+  }
+});
+
+Deno.test('with the question off for the runner the request waits, and a refusal from the database keeps its words', async () => {
+  for (const [name, args, asked] of CASES) {
+    const off = asking({ row: null });
+    const waiting = await callWithForm(off.handler, name, args);
+    assertEquals(waiting.result.content, [{ type: 'text', text: askedText(asked) }], name);
+    assertEquals(off.calls, [['store'], ['question', asked.change_id]], name);
+    const f = asking({ fail: new GymWriteError('MCPL1', 'Why not.') });
+    const { result } = await callWithForm(f.handler, name, args);
+    assert(result.isError, name);
+    assertEquals(result.content[0].text, `${REFUSED} Why not.`, name);
+    assertEquals(f.calls, [['store']], name);
   }
 });

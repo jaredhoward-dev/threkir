@@ -171,6 +171,91 @@ func TestPolicyNotice_EveryLocaleSaysItAndLinksToTheSection(t *testing.T) {
 	}
 }
 
+var actsAtOnceMark = map[string]string{
+	"en":    "retiring a shoe or bike",
+	"de":    "einen Schuh oder ein Rad ausmustern",
+	"fr":    "mettre à la retraite une paire de chaussures ou un vélo",
+	"es":    "retirar unas zapatillas o una bicicleta",
+	"ja":    "シューズやバイクの引退",
+	"pt-BR": "aposentar um tênis ou uma bicicleta",
+	"pt-PT": "aposentar uns ténis ou uma bicicleta",
+}
+
+var fourExceptions = map[string]string{
+	"en":    "four exceptions",
+	"de":    "vier Ausnahmen",
+	"fr":    "quatre exceptions",
+	"es":    "cuatro excepciones",
+	"ja":    "例外が4つ",
+	"pt-BR": "quatro exceções",
+	"pt-PT": "quatro exceções",
+}
+
+// The connector notice is one notice for the whole plan (issue #1684): what
+// is read, what is changed straight away, the level, Threkir's own question
+// and its exceptions, the trash, from when, and where to disconnect.
+func TestPolicyNotice_ConnectorCopyCoversTheWholeChange(t *testing.T) {
+	en := emailCatalogue["en"]["policy_notice_connector"].body
+	for _, part := range []string{
+		"gym workouts",
+		"correct or remove what they added",
+		"change your training plans, your goals and your session plans",
+		"All of this happens straight away, except that a change to a plan your coach gave you goes to your coach first, unless you choose to apply it yourself. Threkir does not ask you about it itself.",
+		"Threkir cannot check that it did",
+		"a level you choose for each assistant",
+		"finished sessions, meals, saved meals, recipes and water totals",
+		"and five settings: your distance, pace and weight units, the first day of your week and your default activity",
+		"Threkir asks you itself",
+		"before any of these is changed or deleted, and nothing changes unless you say yes",
+		"Threkir also asks you itself before a plan is ended, because that cannot be undone.",
+		"There are four exceptions, which happen straight away without Threkir asking: retiring a shoe or bike, tagging a run with a shoe or bike, renaming a saved route, and linking a run to a saved route",
+		"and linking a run to a saved route. You can undo all four.",
+		"restored for 28 days",
+		"run titles and notes are a separate choice for each assistant",
+		"health-data consent",
+		"30 days after this email",
+		"If you do not connect an assistant, nothing changes for you",
+		"Settings, under Integrations, Connected apps",
+	} {
+		if !strings.Contains(strings.Join(en, "\n"), part) {
+			t.Errorf("the English notice no longer says %q", part)
+		}
+	}
+	for _, said := range []string{"tagging a run with one", "nutrition plan", "Some smaller actions happen at once"} {
+		if strings.Contains(strings.Join(en, "\n"), said) {
+			t.Errorf("the English notice again says %q", said)
+		}
+	}
+	for _, loc := range emailLocales {
+		body := emailCatalogue[loc]["policy_notice_connector"].body
+		if len(body) != len(en) {
+			t.Fatalf("%s has %d paragraphs, English has %d", loc, len(body), len(en))
+		}
+		// Paragraph 3 is what happens straight away with no question from
+		// Threkir, so it must not name the level or the 28 days of paragraph 4.
+		if !strings.Contains(body[2], "Threkir") || strings.Contains(body[2], "28") {
+			t.Errorf("%s: the paragraph on immediate changes lost Threkir or took the 28 days", loc)
+		}
+		// Paragraph 4 is the level: Threkir's own question, its exceptions by
+		// the shoe each locale's notice names in paragraph 2, and the 28 days.
+		if !strings.Contains(body[3], "28") || !strings.Contains(body[3], "Threkir") {
+			t.Errorf("%s: the paragraph on editing and deleting lost the 28 days or Threkir's own question", loc)
+		}
+		if mark := actsAtOnceMark[loc]; mark == "" || !strings.Contains(body[3], mark) {
+			t.Errorf("%s: the paragraph on editing and deleting no longer names the actions Threkir does not ask about", loc)
+		}
+		if count := fourExceptions[loc]; count == "" || !strings.Contains(body[3], count) {
+			t.Errorf("%s: the paragraph on editing and deleting no longer counts its exceptions", loc)
+		}
+		if strings.Contains(body[2]+body[3], "Before each edit or delete") {
+			t.Errorf("%s: the notice again says Threkir asks before each edit or delete", loc)
+		}
+		if !strings.Contains(body[5], "30") {
+			t.Errorf("%s: the paragraph on timing lost the 30 days", loc)
+		}
+	}
+}
+
 func TestPolicyNotice_InboxRowAddsNoSecondEmailOrPush(t *testing.T) {
 	all := map[string]interface{}{"email_notifications": "all", "push_notifications": "all"}
 	if shouldEmail("policy_notice", all) || shouldPush("policy_notice", all) {

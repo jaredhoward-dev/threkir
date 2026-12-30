@@ -306,6 +306,28 @@ day. Count the 30 days from it.
    in each connector switch's `notice_sent_on` in `prod_config.json`, which
    cannot be on for everyone until 30 full days after it (decisions § 3234).
 
+The two tasks are drafted in `apps/backend/ops/drafts/`, which the sync never
+reads, and the same steps written for the owner are in
+[deployment.md § The notice comes first](../ops/deployment.md#the-notice-comes-first).
+Every sync prints a "Policy change notices" table (state, `sent_on`,
+`test_emails_sent`, counts), and refuses a `notice_sent_on` that is not a
+recorded `sent_on` (decisions § 3574).
+
+**What the connector notice says.** One notice for the whole plan in issue
+#1684: what a connected assistant will read and change, gym workouts included;
+that run titles and notes are a separate choice for each assistant; the level
+that editing and deleting needs; that Threkir itself asks before a change or
+delete that is filed as a request (a run, gym workout, routine, session, meal,
+water total or setting) and before a plan is ended, and that retiring a shoe or
+bike, tagging a run with one, renaming a saved route or linking a run to it
+happen at once on the assistant's word that the runner agreed, and can be undone;
+the 28 days in Recently deleted; that nothing starts sooner than 30 days after
+the email; that nothing changes for someone who connects no assistant; and
+where to disconnect. `TestPolicyNotice_ConnectorCopyCoversTheWholeChange` holds
+the English to that list and every locale to the same paragraphs. The inbox
+row's text is the general line in `notificationBell.policyNotice` /
+`notificationsList.verbPolicyNotice` and opens the same section.
+
 A 200-account batch goes in each minute, and no new batch is added while a full
 one waits, so check the mail provider's daily limit before starting. To hold it,
 `private.set_policy_notice_paused('connector_changes', true)`: at most the email

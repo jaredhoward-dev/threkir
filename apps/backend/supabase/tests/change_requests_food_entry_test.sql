@@ -12,7 +12,7 @@
 --   6. Refused, expired, sent again and a stale delete change nothing.
 --   7. Withdrawing health-data consent stops it at once.
 begin;
-select plan(52);
+select plan(55);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 select ('7e000000-0000-4000-8000-0000000000' || k)::uuid, 'authenticated', 'authenticated', k || '@foodasks.local', '', now(), now()
@@ -115,7 +115,7 @@ select is((select v - array['change_id', 'expires_at', 'started_at'] from t wher
   'the app is told the entry, the fields that would change and that it is waiting');
 select is(pg_temp.entry('0f01'), (select v from t where k = 'entry0'), 'asking changes nothing');
 select is(pg_temp.day_kcal(), 400::numeric, 'nor the day''s total');
-select is((pg_temp.listed() -> 0) - array['id', 'created_at', 'expires_at', 'item_date'],
+select is((pg_temp.listed() -> 0) - array['id', 'answered_in', 'created_at', 'expires_at', 'item_date'],
   jsonb_build_object('app_name', 'Helper', 'item_kind', 'food', 'item_id', pg_temp.id('0f01'), 'item_name', 'Porridge', 'action', 'edit', 'status', 'waiting',
     'before', '{"calories": 300, "meal_slot": "breakfast"}'::jsonb,
     'after', '{"calories": 420, "meal_slot": "lunch"}'::jsonb),
@@ -159,6 +159,18 @@ select is((select v - array['change_id', 'expires_at', 'started_at'] from t wher
   'asking to delete an entry waits for the runner');
 select is(pg_temp.day_kcal(), 580::numeric, 'and deletes nothing');
 select is(pg_temp.answer((select v from t where k = 'gone')), 'applied', 'the runner approves the delete');
+create function pg_temp.closed(p_k text, p_item text) returns jsonb language sql as $$
+  select jsonb_build_object(
+    'log', (select jsonb_agg(to_jsonb(f) order by f.id) from public.food_log f where f.user_id = pg_temp.id('00a1')),
+    'trash', (select jsonb_agg(to_jsonb(d)) from public.deleted_items d where d.item_kind = 'food' and d.item_id = pg_temp.id(p_item)),
+    'request', (select to_jsonb(c) from public.change_requests c where c.id = (select (v ->> 'change_id')::uuid from t where k = p_k)));
+$$;
+insert into t values ('gone closed', pg_temp.closed('gone', '0f02'));
+select is((select row(v #>> '{request,status}', jsonb_array_length(v -> 'trash'), jsonb_array_length(v -> 'log'))::text from t where k = 'gone closed'),
+  '(applied,1,3)', 'which leaves an applied request, one row in the trash and the runner''s other three entries');
+select is(pg_temp.answer((select v from t where k = 'gone')) || ' ' || pg_temp.answer((select v from t where k = 'gone'), false), 'not_found not_found',
+  'a second yes to the delete finds nothing, nor does a no');
+select is(pg_temp.closed('gone', '0f02'), (select v from t where k = 'gone closed'), 'and the trash row, the request and the rest of the food log are exactly as the first answer left them');
 select is((select row((select count(*) from food_log where id = pg_temp.id('0f02')),
                       (select count(*) from deleted_items where item_kind = 'food' and item_id = pg_temp.id('0f02')))::text), '(0,1)',
   'the entry is in the trash');

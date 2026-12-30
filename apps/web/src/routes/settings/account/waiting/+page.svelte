@@ -5,6 +5,7 @@
 	/// Account page link here only while the `mcp_own_data_write` switch is on;
 	/// opened by its address before then, it says it is not available.
 	import { onMount, tick } from 'svelte';
+	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import ListCard from '#lib/components/ListCard.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
@@ -16,11 +17,14 @@
 	import type { MessageKey } from '#lib/i18n/messages.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import {
+		answeredInKey,
 		answerSaid,
+		canApprove,
 		changeText,
 		deleteFacts,
 		kindKey,
 		parseChangeRequests,
+		planEndText,
 		settingChanged,
 		undoSaid,
 		type ChangeRequest,
@@ -46,6 +50,9 @@
 	let busy = $state<{ id: string; press: Press } | null>(null);
 	let problem = $state<{ id: string; text: string } | null>(null);
 	let content = $state<HTMLDivElement>();
+	/// The plan end the runner pressed Approve on. Nothing undoes it, so it is
+	/// confirmed first (conventions.md, Destructive actions).
+	let ending = $state<ChangeRequest | null>(null);
 
 	const waiting = $derived(items.filter((r) => !r.applied));
 	const applied = $derived(items.filter((r) => r.applied));
@@ -103,13 +110,16 @@
 	}
 
 	function askLine(r: ChangeRequest): string {
-		const says: [named: MessageKey, removed: MessageKey] = r.applied
-			? r.action === 'delete'
-				? ['waiting.deletedBy', 'waiting.deletedByRemoved']
-				: ['waiting.changedBy', 'waiting.changedByRemoved']
-			: r.action === 'delete'
-				? ['waiting.asksDelete', 'waiting.asksDeleteRemoved']
-				: ['waiting.asksEdit', 'waiting.asksEditRemoved'];
+		const says: [named: MessageKey, removed: MessageKey] =
+			r.action === 'end'
+				? ['waiting.asksEnd', 'waiting.asksEndRemoved']
+				: r.applied
+					? r.action === 'delete'
+						? ['waiting.deletedBy', 'waiting.deletedByRemoved']
+						: ['waiting.changedBy', 'waiting.changedByRemoved']
+					: r.action === 'delete'
+						? ['waiting.asksDelete', 'waiting.asksDeleteRemoved']
+						: ['waiting.asksEdit', 'waiting.asksEditRemoved'];
 		return r.app ? m(says[0], { app: r.app }) : m(says[1]);
 	}
 
@@ -121,6 +131,16 @@
 		const copy = errorCopy(e, m, 'waiting for you');
 		if (errorCopyKey(e) === 'errorCopy.offline') return copy;
 		return m(press === 'undo' ? 'waiting.undoFailed' : 'waiting.answerFailed');
+	}
+
+	function askToEnd(r: ChangeRequest) {
+		if (!busy) ending = r;
+	}
+
+	async function confirmEnd() {
+		const r = ending;
+		ending = null;
+		if (r) await send(r, 'approve');
 	}
 
 	async function send(r: ChangeRequest, press: Press) {
@@ -187,7 +207,7 @@
 		aria-labelledby="{press}-{r.id} name-{r.id}"
 		aria-busy={busy?.id === r.id && busy.press === press}
 		aria-disabled={busy !== null}
-		onclick={() => send(r, press)}
+		onclick={() => (press === 'approve' && r.action === 'end' ? askToEnd(r) : send(r, press))}
 		data-testid="waiting-{press}"
 	>
 		{busy?.id === r.id && busy.press === press ? m('waiting.sending') : label}
@@ -197,12 +217,29 @@
 {#snippet card(r: ChangeRequest)}
 	<li data-testid={r.applied ? 'waiting-applied' : 'waiting-request'}>
 		<ListCard>
+			{@const answeredIn = answeredInKey(r)}
 			<h3 class="name" id="name-{r.id}">{nameOf(r)}</h3>
 			<p class="line">
 				{r.date ? m('waiting.kindDate', { kind: m(kindKey(r.kind)), date: formatDate(r.date) }) : m(kindKey(r.kind))}
 			</p>
 			<p class="ask">{askLine(r)}</p>
-			{#if r.action === 'delete'}
+			{#if answeredIn}<p class="line" data-testid="waiting-answered-in">{m(answeredIn)}</p>{/if}
+			{#if r.action === 'end'}
+				{@const plan = planEndText(r)}
+				{#if plan.start && plan.end}
+					<p class="line" data-testid="waiting-plan-dates">
+						{m('waiting.planDates', { start: formatDate(plan.start), end: formatDate(plan.end) })}
+					</p>
+				{/if}
+				{#if plan.ending}
+					<p class="line" data-testid="waiting-plan-ending">
+						{m(plan.ending === 'completed' ? 'waiting.planEndCompleted' : 'waiting.planEndAbandoned')}
+					</p>
+				{:else}
+					<p class="line" data-testid="waiting-partial">{m('waiting.partial')}</p>
+				{/if}
+				<p class="no-undo" data-testid="waiting-no-undo">{m('waiting.planEndNoUndo')}</p>
+			{:else if r.action === 'delete'}
 				{@const held = deleteFacts(r, wording)}
 				{#if held.facts.length > 0}
 					<dl>
@@ -237,12 +274,25 @@
 					{@render button(r, 'undo', m('waiting.undo'), 'btn-outline')}
 				{:else}
 					{@render button(r, 'refuse', m('waiting.refuse'), 'btn-outline')}
-					{@render button(r, 'approve', m('waiting.approve'), 'btn-primary')}
+					{#if canApprove(r)}
+						{@render button(r, 'approve', m('waiting.approve'), r.action === 'end' ? 'btn-danger' : 'btn-primary')}
+					{/if}
 				{/if}
 			{/snippet}
 		</ListCard>
 	</li>
 {/snippet}
+
+<ConfirmDialog
+	open={ending !== null}
+	title={ending ? m('waiting.planEndConfirmTitle', { name: nameOf(ending) }) : ''}
+	message={m('waiting.planEndNoUndo')}
+	confirmLabel={m('waiting.planEndConfirm')}
+	danger
+	onconfirm={confirmEnd}
+	oncancel={() => (ending = null)}
+	data-testid="waiting-end-confirm"
+/>
 
 <div class="page">
 	<PageHeader
@@ -372,6 +422,11 @@
 	}
 	.item-problem {
 		color: var(--color-danger-text);
+	}
+	.no-undo {
+		margin: var(--space-sm) 0 0;
+		font-weight: 600;
+		overflow-wrap: anywhere;
 	}
 	.tall {
 		min-height: var(--tap-target-min);

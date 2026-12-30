@@ -2,7 +2,7 @@
 	import SeoHead from '#lib/components/SeoHead.svelte';
 	import { normaliseSiteUrl } from '#lib/share/share_meta.ts';
 
-	const lastUpdated = '2026-12-28';
+	const lastUpdated = '2026-12-29';
 
 	let { data } = $props();
 </script>
@@ -89,20 +89,33 @@
 		only with your health-data consent, your readiness and training load scores (not the heart rate they
 		may be worked out from) and your saved meals, recipes and nutrition plan. Those scores
 		and totals leave out the activities it cannot read. Only once we switch each on, it can also mark a
-		planned workout done or not done, pause, resume, rename or end a plan, add or change a race and its
+		planned workout done or not done, pause, resume or rename a plan, add or change a race and its
 		goal time, add shoes and bikes, and, only with your health-data consent, add water, log a saved
 		meal or recipe and create a nutrition plan.
 	</p>
 	<p data-testid="ai-connector-edits">
 		Only once we switch it on, and only for an assistant you allow to do it, it can also edit or
 		delete what you entered yourself: your runs, gym workouts, gym routines, finished follow-along
-		sessions, shoes, bikes, saved routes and three settings (units, first day of the week and default
-		activity) and, only with your health-data consent, your meals, water, saved meals, recipes and
-		nutrition plan. An assistant that is already connected does not get this by itself: you choose it
+		sessions, shoes, bikes, saved routes and five settings (distance, pace and weight units, first day of the week and default
+		activity) and, only with your health-data consent, your meals, water, saved meals and recipes. It
+		cannot change your nutrition plan. An assistant that is already connected does not get this by itself: you choose it
 		for each one. Once we switch that choice on, anything new we switch on after it that an assistant's
 		consent screen did not list stays off until you connect that assistant again or allow it under
-		Connected apps. Threkir asks you before each of these edits and deletes. What an assistant deletes is kept for 28 days in Recently deleted, where you can restore it or delete it
-		for good without waiting. Until it is erased it is in your account archive, and deleting your
+		Connected apps. Threkir asks you before an edit or delete to your runs, gym workouts, gym
+		routines, finished follow-along sessions, meals, water, saved meals, recipes and the five
+		settings, and before ending a plan, which cannot be undone, and you approve it in the chat or in Threkir. Only once we switch it on, Threkir may
+		show its own question in the chat. What is there now is taken from our own records; what it would
+		become is what the assistant asked for, as we stored it, and the question marks it as coming from
+		the app. Only your own answer counts, and a question you do not answer changes nothing: the
+		request waits in Threkir for 24 hours. Threkir does not ask you itself about anything else an
+		assistant changes. That is everything the two paragraphs above list, such as changes to your
+		planned workouts, goals and session plans, and, for an assistant you allow to edit and delete,
+		four more: retiring a shoe or bike, setting which shoe or bike you used for a run, renaming a
+		saved route, and linking a run to a saved route. You can undo all four. All of those take effect at once:
+		the assistant must ask you first, and at most we rely on the assistant telling us that you agreed,
+		so connect only an assistant you trust. What an assistant
+		deletes is kept for 28 days in Recently deleted, where you can restore it or delete it for good
+		without waiting. Until it is erased it is in your account archive, and deleting your
 		account erases it too. If you withdraw health-data consent, we erase at once the meals held there,
 		and any heart rate or session check-in score held with the other items.
 	</p>

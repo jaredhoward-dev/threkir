@@ -206,7 +206,14 @@ export const PAIRS = [
 	{
 		tableColumn: 'change_requests.action',
 		clients: [{ file: 'apps/web/src/lib/settings/change_requests.ts', decl: 'ChangeAction', shape: 'union' }],
-		note: "'edit' or 'delete', written by the mcp_request_* functions; the phone compares the text and declares no list.",
+		note: "'edit', 'delete' or 'end' (a training plan ended for good), written by the mcp_request_* functions; the phone compares the text and declares no list.",
+	},
+	{
+		tableColumn: 'change_requests.answered_in',
+		clients: [
+			{ file: 'apps/web/src/lib/settings/change_requests.ts', decl: 'AnsweredIn', shape: 'union' },
+			{ file: 'apps/mobile_android/lib/change_request_text.dart', decl: 'changeRequestAnsweredIn', shape: 'switch' },
+		],
 	},
 	{
 		tableColumn: 'change_requests.item_kind',

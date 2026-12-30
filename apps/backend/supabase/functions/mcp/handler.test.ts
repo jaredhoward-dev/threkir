@@ -984,6 +984,133 @@ Deno.test('audit: a tool that throws is recorded as error', async () => {
   assertEquals(audit.rows.map((r) => r.outcome), ['error']);
 });
 
+Deno.test('audit: a call whose reply is Threkir\'s question is recorded as asked, and the answering call by how it ends', async () => {
+  const audit = recorder();
+  const limit = counter(5);
+  const entry = '4a000000-0000-4000-8000-00000000f001';
+  const change = '4a000000-0000-4000-8000-00000000f002';
+  const args = { request_id: 'food-edit-0001', entry_id: entry, calories: 420 };
+  let status: 'waiting' | 'applied' = 'waiting';
+  let stored = 0;
+  let statusReads = 0;
+  const { handler } = setup({
+    recordToolCall: audit.recordToolCall,
+    spendToolCall: limit.spendToolCall,
+    readConsentPage: () => Promise.resolve(5),
+    readToolFlags: () => Promise.resolve({ ...NO_TOOL_FLAGS, own_data_write: true, food_log: true, food_write: true }),
+    questionStateKey: 'k'.repeat(32),
+    foodEntryRequests: {
+      requestFoodEntryEdit: () =>
+        Promise.resolve({
+          change_id: change,
+          kind: 'food',
+          entry_id: entry,
+          started_at: '2026-12-17T12:30:00+00:00',
+          action: 'edit',
+          fields: ['calories'],
+          status,
+          expires_at: '2026-12-19T12:00:00+00:00',
+          repeated: stored++ > 0,
+        }),
+      requestFoodEntryDelete: () => Promise.reject(new Error('unused')),
+    },
+    chatQuestion: {
+      changeQuestion: () =>
+        Promise.resolve({
+          item_kind: 'food',
+          action: 'edit',
+          item_name: 'Porridge',
+          item_date: '2026-12-17T12:30:00+00:00',
+          before: { calories: 380 },
+          after: { calories: 420 },
+          time_zone: null,
+        }),
+      answerChange: () => {
+        status = 'applied';
+        return Promise.resolve({ result: status });
+      },
+      changeStatus: () => {
+        statusReads++;
+        return Promise.resolve({ status });
+      },
+    },
+  });
+  const modern = (extra: Record<string, unknown>) =>
+    rpc({
+      jsonrpc: '2.0',
+      id: 71,
+      method: 'tools/call',
+      params: {
+        name: 'request_food_entry_edit',
+        arguments: args,
+        ...extra,
+        _meta: {
+          'io.modelcontextprotocol/protocolVersion': '2026-07-28',
+          'io.modelcontextprotocol/clientInfo': { name: 'fake-claude', version: '1' },
+          'io.modelcontextprotocol/clientCapabilities': { elicitation: { form: {} } },
+        },
+      },
+    }, {
+      ...bearer(CONNECTOR_TOKEN),
+      'MCP-Protocol-Version': '2026-07-28',
+      'Mcp-Method': 'tools/call',
+      'Mcp-Name': 'request_food_entry_edit',
+    });
+
+  const first = await message(await handler(modern({})));
+  assertEquals(first.result.resultType, 'input_required');
+  assertEquals(audit.rows.map((r) => [r.tool, r.outcome, r.argKeys]), [
+    ['request_food_entry_edit', 'asked', ['calories', 'entry_id', 'request_id']],
+  ]);
+
+  const second = await message(
+    await handler(modern({
+      requestState: first.result.requestState,
+      inputResponses: { threkir_question: { action: 'accept', content: {} } },
+    })),
+  );
+  assertEquals(second.result.resultType, 'complete');
+  assertEquals(second.result.isError, undefined);
+  assertEquals(status, 'applied');
+  assertEquals(second.result.structuredContent.status, 'applied');
+  assertEquals([stored, statusReads], [1, 1]);
+  assertEquals(audit.rows.map((r) => r.outcome), ['asked', 'ok']);
+  assertEquals(limit.spent.length, 2);
+});
+
+Deno.test('audit: a request that waits in Threkir, not asked in the chat, is still ok', async () => {
+  const audit = recorder();
+  const { handler } = setup({
+    recordToolCall: audit.recordToolCall,
+    readConsentPage: () => Promise.resolve(3),
+    readToolFlags: () => Promise.resolve({ ...NO_TOOL_FLAGS, own_data_write: true, food_log: true, food_write: true }),
+    foodEntryRequests: {
+      requestFoodEntryEdit: () =>
+        Promise.resolve({
+          change_id: '4a000000-0000-4000-8000-00000000f002',
+          kind: 'food',
+          entry_id: '4a000000-0000-4000-8000-00000000f001',
+          started_at: '2026-12-17T12:30:00+00:00',
+          action: 'edit',
+          fields: ['calories'],
+          status: 'waiting',
+          expires_at: '2026-12-19T12:00:00+00:00',
+          repeated: false,
+        }),
+      requestFoodEntryDelete: () => Promise.reject(new Error('unused')),
+    },
+  });
+  const { result } = await message(
+    await handler(callTool('request_food_entry_edit', {
+      request_id: 'food-edit-0001',
+      entry_id: '4a000000-0000-4000-8000-00000000f001',
+      calories: 420,
+    })),
+  );
+  assertEquals(result.isError, undefined);
+  assertEquals(audit.rows.map((r) => r.outcome), ['ok']);
+});
+
 Deno.test('audit: a failing audit write does not fail the call', async () => {
   const audit = recorder(true);
   const { handler, calls } = setup({ recordToolCall: audit.recordToolCall });

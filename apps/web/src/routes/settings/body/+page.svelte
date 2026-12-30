@@ -72,15 +72,6 @@
 
 
 	const prefs = createPrefsPage(async ({ settings, preferredUnit }) => {
-		const storedWeightUnit = effective<string>(settings, 'weight_unit');
-		weightUnit =
-			storedWeightUnit === 'lbs' || storedWeightUnit === 'kg'
-				? storedWeightUnit
-				: defaultWeightUnitForDistanceUnit(preferredUnit);
-		nutritionActivityLevel =
-			effective<ActivityLevel>(settings, 'nutrition_activity_level', 'moderate') ?? 'moderate';
-		nutritionGoal = effective<WeightGoal>(settings, 'nutrition_goal', 'maintain') ?? 'maintain';
-
 		// Self-read via get_my_profile(): gender / date_of_birth /
 		// health_data_consent_at are deny-by-default for direct authenticated
 		// SELECTs (column lockdown, 20260707_001). A failed read must FAIL
@@ -89,24 +80,35 @@
 		// round-trip back and clear the runner's real saved values.
 		const { data: prof, error: profErr } = await supabase.rpc('get_my_profile', undefined, { get: true }).maybeSingle();
 		if (profErr) throw dbError(profErr);
-		if (prof) {
-			gender = prof.gender === 'male' || prof.gender === 'female' ? prof.gender : '';
-			dateOfBirth = prof.date_of_birth ?? '';
-			heightCm = prof.height_cm ?? null;
-			healthDataConsentAt = (prof.health_data_consent_at as string | null) ?? null;
-			// A consent stamp on the row means the box was ticked before; keep it
-			// ticked so an edit does not ask for consent again.
-			healthDataConsent = healthDataConsentAt != null;
-		}
-
 		// Latest weight is owner-only (body_metrics, no public read).
-		loadedWeightKg = await fetchLatestWeightKg();
-		weightInput =
-			loadedWeightKg != null ? roundWeight(kgToDisplay(loadedWeightKg, weightUnit)) : null;
-		// The form is behind the loading skeleton until this resolves, so
-		// nothing typed can be absorbed into the baseline.
-		rebaselineDemographics();
-	});
+		const latestWeightKg = await fetchLatestWeightKg();
+		return () => {
+			const storedWeightUnit = effective<string>(settings, 'weight_unit');
+			weightUnit =
+				storedWeightUnit === 'lbs' || storedWeightUnit === 'kg'
+					? storedWeightUnit
+					: defaultWeightUnitForDistanceUnit(preferredUnit);
+			nutritionActivityLevel =
+				effective<ActivityLevel>(settings, 'nutrition_activity_level', 'moderate') ?? 'moderate';
+			nutritionGoal = effective<WeightGoal>(settings, 'nutrition_goal', 'maintain') ?? 'maintain';
+			if (prof) {
+				gender = prof.gender === 'male' || prof.gender === 'female' ? prof.gender : '';
+				dateOfBirth = prof.date_of_birth ?? '';
+				heightCm = prof.height_cm ?? null;
+				healthDataConsentAt = (prof.health_data_consent_at as string | null) ?? null;
+				// A consent stamp on the row means the box was ticked before; keep it
+				// ticked so an edit does not ask for consent again.
+				healthDataConsent = healthDataConsentAt != null;
+			}
+			loadedWeightKg = latestWeightKg;
+			weightInput =
+				loadedWeightKg != null ? roundWeight(kgToDisplay(loadedWeightKg, weightUnit)) : null;
+			// Nothing typed can be absorbed into the baseline: the first load is
+			// behind the skeleton, and a later one is dropped when an edit began
+			// while it read.
+			rebaselineDemographics();
+		};
+	}, { editing: () => demographicsDirty });
 
 	// The two cards save differently on purpose (Art 9 demographics behind an
 	// explicit button, nutrition effort labels on change), so each card says
@@ -245,6 +247,7 @@
 			}
 			demographicsSaved = true;
 			rebaselineDemographics();
+			prefs.editEnded();
 			showToast(m('prefs.demographicsSavedToast'), 'success');
 			setTimeout(() => (demographicsSaved = false), 2000);
 		} catch (e) {

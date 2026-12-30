@@ -11,7 +11,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
-import { checkProdConfig, paths, prodConfigStages, REPO as ROOT } from '../config.mjs';
+import { checkProdConfig, paths, prodConfigStages, readTasks, REPO as ROOT } from '../config.mjs';
 import {
 	duplicateKeys,
 	connectorFlagNamesFromMigrations,
@@ -428,4 +428,33 @@ test('a retirement the repo still ships is refused', () => {
 		repoCheck({ function_env: { EXAMPLE_TOGGLE_ENABLED: { enabled: false } }, retired_function_env: ['EXAMPLE_TOGGLE_ENABLED'] }, { ...REPO, functionEnvRead: new Set(['EXAMPLE_TOGGLE_ENABLED']) }).problems.join('\n'),
 		/function_env also sets/,
 	);
+});
+
+test('the policy notice drafts are outside the folder the sync runs, and ready to be copied into it', (t) => {
+	const drafts = path.join(ROOT, 'apps', 'backend', 'ops', 'drafts');
+	const names = fs.readdirSync(drafts).sort();
+	assert.deepEqual(names, ['policy_notice_connector_start.sql', 'policy_notice_connector_test.sql']);
+	assert.notEqual(path.resolve(drafts), path.resolve(paths().tasks));
+
+	const root = fs.mkdtempSync(path.join(os.tmpdir(), 'prod-config-drafts-'));
+	t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+	fs.mkdirSync(paths(root).tasks, { recursive: true });
+	fs.cpSync(drafts, path.join(root, 'apps', 'backend', 'ops', 'drafts'), { recursive: true });
+	fs.cpSync(drafts, path.join(paths(root).tasks, 'drafts'), { recursive: true });
+	assert.deepEqual(readTasks(root), [], 'a draft is not a task, in its own folder or in one under tasks/');
+
+	const body = (/** @type {string} */ name) => fs.readFileSync(path.join(drafts, name), 'utf8');
+	assert.deepEqual(
+		checkTasks([
+			{ file: '20290101000000_policy_notice_connector_test.sql', body: body('policy_notice_connector_test.sql') },
+			{ file: '20290101000100_policy_notice_connector_start.sql', body: body('policy_notice_connector_start.sql') },
+		]),
+		[],
+	);
+	assert.match(body('policy_notice_connector_test.sql'), /private\.send_policy_notice_test\('connector_changes'\)/);
+	const signoff = /private\.start_policy_notice\('connector_changes', '([^']*)'\)/.exec(body('policy_notice_connector_start.sql'))?.[1];
+	assert.ok(signoff !== undefined);
+	// start_policy_notice's own pattern (migration 20280422120200): the draft
+	// copied without a real link is refused by the database.
+	assert.doesNotMatch(signoff, /^https:\/\/github\.com\/[^\s]+$/);
 });

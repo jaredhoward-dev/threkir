@@ -55,27 +55,29 @@
 	let emailNewDeviceAlerts = $state(true);
 
 	const prefs = createPrefsPage(async ({ settings }) => {
-		emailNotifications = effective(settings, 'email_notifications', 'important') ?? 'important';
-		pushNotifications = effective(settings, 'push_notifications', 'important') ?? 'important';
-		emailWeeklyDigest = effective<string>(settings, 'email_weekly_digest', 'off') === 'on';
-		emailLifecycleDrip = effective<string>(settings, 'email_lifecycle_drip', 'off') === 'on';
-		// Only the literal 'off' mutes — an absent key is a runner who never
-		// chose and a corrupt one is not a decision, matching the worker's own
-		// read in mailer.go's kindMuted.
-		notifyDataExportReady = effective<string>(settings, 'notify_data_export_ready', 'on') !== 'off';
-		notifyMention = effective<string>(settings, 'notify_mention', 'on') !== 'off';
-		notifyReaction = effective<string>(settings, 'notify_reaction', 'on') !== 'off';
-		notifyCommentLike = effective<string>(settings, 'notify_comment_like', 'on') !== 'off';
-		notifyFollowRequest = effective<string>(settings, 'notify_follow_request', 'on') !== 'off';
-		notifyEventRsvp = effective<string>(settings, 'notify_event_rsvp', 'on') !== 'off';
-		notifyClubJoinRequest = effective<string>(settings, 'notify_club_join_request', 'on') !== 'off';
-		notifyClubJoinApproved = effective<string>(settings, 'notify_club_join_approved', 'on') !== 'off';
-		notifyEventUpdated = effective<string>(settings, 'notify_event_updated', 'on') !== 'off';
-		notifyCourseAlert = effective<string>(settings, 'notify_course_alert', 'on') !== 'off';
-		notifyRaceStartingSoon = effective<string>(settings, 'notify_race_starting_soon', 'on') !== 'off';
-		notifyWorkoutReminder = effective<string>(settings, 'notify_workout_reminder', 'on') !== 'off';
-		notifyParkCourseMonth = effective<string>(settings, 'notify_park_course_month', 'on') !== 'off';
-		emailNewDeviceAlerts = effective<string>(settings, 'email_new_device_alerts', 'on') !== 'off';
+		return () => {
+			emailNotifications = effective(settings, 'email_notifications', 'important') ?? 'important';
+			pushNotifications = effective(settings, 'push_notifications', 'important') ?? 'important';
+			emailWeeklyDigest = effective<string>(settings, 'email_weekly_digest', 'off') === 'on';
+			emailLifecycleDrip = effective<string>(settings, 'email_lifecycle_drip', 'off') === 'on';
+			// Only the literal 'off' mutes — an absent key is a runner who never
+			// chose and a corrupt one is not a decision, matching the worker's own
+			// read in mailer.go's kindMuted.
+			notifyDataExportReady = effective<string>(settings, 'notify_data_export_ready', 'on') !== 'off';
+			notifyMention = effective<string>(settings, 'notify_mention', 'on') !== 'off';
+			notifyReaction = effective<string>(settings, 'notify_reaction', 'on') !== 'off';
+			notifyCommentLike = effective<string>(settings, 'notify_comment_like', 'on') !== 'off';
+			notifyFollowRequest = effective<string>(settings, 'notify_follow_request', 'on') !== 'off';
+			notifyEventRsvp = effective<string>(settings, 'notify_event_rsvp', 'on') !== 'off';
+			notifyClubJoinRequest = effective<string>(settings, 'notify_club_join_request', 'on') !== 'off';
+			notifyClubJoinApproved = effective<string>(settings, 'notify_club_join_approved', 'on') !== 'off';
+			notifyEventUpdated = effective<string>(settings, 'notify_event_updated', 'on') !== 'off';
+			notifyCourseAlert = effective<string>(settings, 'notify_course_alert', 'on') !== 'off';
+			notifyRaceStartingSoon = effective<string>(settings, 'notify_race_starting_soon', 'on') !== 'off';
+			notifyWorkoutReminder = effective<string>(settings, 'notify_workout_reminder', 'on') !== 'off';
+			notifyParkCourseMonth = effective<string>(settings, 'notify_park_course_month', 'on') !== 'off';
+			emailNewDeviceAlerts = effective<string>(settings, 'email_new_device_alerts', 'on') !== 'off';
+		};
 	});
 
 	// Re-opting into an engagement stream must lift any prior one-click

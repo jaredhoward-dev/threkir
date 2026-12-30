@@ -1,5 +1,6 @@
 -- Pins migration 20280222100000 (decisions § 3051): one audit row per Claude
--- connector tool call, written through public.mcp_record_tool_call().
+-- connector tool call, written through public.mcp_record_tool_call(), and
+-- 20280729100000 / 20280729100100 (decisions § 3565): the 'asked' outcome.
 --
 --   1. A call records one row: the token's user and client, the tool, the
 --      argument names sorted and deduplicated, a name that could carry a
@@ -14,9 +15,11 @@
 --   6. Only mcp_connector and service_role may call the writer; only
 --      service_role the purge.
 --   7. The purge deletes rows past 90 days and keeps the rest.
+--   8. A call that asked is recorded as 'asked', every time (it spent a call,
+--      so it has no once-a-minute rule), and the widened CHECK is validated.
 
 begin;
-select plan(22);
+select plan(25);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -135,6 +138,28 @@ select throws_ok(
   '23514', null,
   'an outcome outside the vocabulary is refused');
 
+-- ── 8. A call that asked ──
+select lives_ok(
+  $$ do $d$
+     begin
+       perform mcp_record_tool_call('request_food_entry_edit', array['request_id', 'entry_id'], 'asked');
+       perform mcp_record_tool_call('request_food_entry_edit', array['request_id', 'entry_id'], 'asked');
+     end
+     $d$ $$,
+  'a call whose reply was Threkir''s question is recorded as asked');
+reset role;
+select is(
+  (select count(*)::int from mcp_tool_calls
+    where user_id = '3e000000-0000-4000-8000-0000000000a1' and outcome = 'asked'
+      and tool = 'request_food_entry_edit' and arg_keys = array['entry_id', 'request_id']),
+  2,
+  'two asked calls inside a minute keep two rows');
+select ok(
+  (select c.convalidated from pg_catalog.pg_constraint c
+    where c.conrelid = 'public.mcp_tool_calls'::regclass and c.conname = 'mcp_tool_calls_outcome_check'),
+  'the widened outcome CHECK is validated');
+set local role mcp_connector;
+
 set local "request.jwt.claims" = '{"sub":"3e000000-0000-4000-8000-0000000000a1","role":"mcp_connector","session_id":"3e000000-0000-4000-8000-00000000005a"}';
 select throws_ok(
   $$ select mcp_record_tool_call('list_recent_runs', '{}', 'ok') $$,
@@ -180,7 +205,7 @@ select is(
 select is(
   (select count(*)::int from mcp_tool_calls where user_id in (
      '3e000000-0000-4000-8000-0000000000a1', '3e000000-0000-4000-8000-0000000000b2')),
-  4,
+  6,
   'the rows inside 90 days stay');
 
 select * from finish();

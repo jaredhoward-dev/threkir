@@ -337,6 +337,7 @@ export type Database = {
           action: string
           after: Json | null
           answered_at: string | null
+          answered_in: string | null
           applied_fingerprint: string | null
           before: Json
           client_id: string
@@ -357,6 +358,7 @@ export type Database = {
           action: string
           after?: Json | null
           answered_at?: string | null
+          answered_in?: string | null
           applied_fingerprint?: string | null
           before: Json
           client_id: string
@@ -377,6 +379,7 @@ export type Database = {
           action?: string
           after?: Json | null
           answered_at?: string | null
+          answered_in?: string | null
           applied_fingerprint?: string | null
           before?: Json
           client_id?: string
@@ -10580,6 +10583,7 @@ export type Database = {
         Returns: {
           action: string
           after: Json
+          answered_in: string
           app_name: string
           before: Json
           created_at: string
@@ -10672,6 +10676,7 @@ export type Database = {
       mcp_badges_and_streaks: { Args: never; Returns: Json }
       mcp_challenges: { Args: never; Returns: Json }
       mcp_change_question: { Args: { p_id: string }; Returns: Json }
+      mcp_change_request_status: { Args: { p_id: string }; Returns: Json }
       mcp_consent_page: { Args: never; Returns: number }
       mcp_correct_added_water: {
         Args: { p_addition_id: string; p_amount: number; p_unit: string }
@@ -10730,10 +10735,6 @@ export type Database = {
           p_request_id?: string
           p_weeks: Json
         }
-        Returns: Json
-      }
-      mcp_end_training_plan: {
-        Args: { p_end_as: string; p_plan_id: string }
         Returns: Json
       }
       mcp_get_goals: { Args: never; Returns: Json }
@@ -10930,6 +10931,10 @@ export type Database = {
         Returns: Json
       }
       mcp_request_gym_workout_edit: { Args: { payload: Json }; Returns: Json }
+      mcp_request_plan_end: {
+        Args: { p_end_as: string; p_plan_id: string; p_request_id: string }
+        Returns: Json
+      }
       mcp_request_run_delete: {
         Args: { p_request_id: string; p_run_id: string }
         Returns: Json

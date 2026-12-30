@@ -85,6 +85,7 @@ const GATED_DEPS: Partial<McpDeps> = {
   gymLog: {} as McpDeps['gymLog'],
   sessionLog: {} as McpDeps['sessionLog'],
   planUpkeep: {} as McpDeps['planUpkeep'],
+  planEnd: {} as McpDeps['planEnd'],
   ownData: {} as McpDeps['ownData'],
   runEdits: {} as McpDeps['runEdits'],
   runDeletes: {} as McpDeps['runDeletes'],

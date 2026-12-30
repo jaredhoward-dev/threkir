@@ -187,19 +187,33 @@ test('the Privacy Policy discloses the AI assistant connection, its limits and i
 		'It cannot edit or delete routines you made, unless we switch on editing and deleting (below) and you allow it',
 		'It can remove one it logged if you have not changed it since',
 		'it can save a weight you tell it. It is not sent the weights on your account',
-		'read only; add, which lets it log new things and undo what it added; or add, edit and delete',
+		'read only; add, which lets it log new things, undo what it added and make the other changes listed above; or add, edit and delete',
+		'it can create a nutrition plan when you follow none. It cannot change or replace a plan you already have',
+		'and change or delete your saved meals and recipes. It cannot change your nutrition plan',
 		'Once we switch the levels on, an assistant that is already connected gains nothing new by itself. If we then switch on something its consent screen did not list, to read or to change, it stays off for that assistant until you connect it again or allow it under Connected apps',
 		'the name and distance of your saved routes, never their map or coordinates',
 		'only if you have given health-data consent</strong>: your readiness and training load scores, but not the heart rate they may be worked out from',
 		'what it gets leaves those activities out too, so it can differ from what you see in Threkir',
-		'pause, resume, rename or end a plan; and add or change a race and its goal time',
-		'It cannot delete a plan',
-		'It cannot change any other setting, except the three named under editing and deleting (below)',
-		'your units, the first day of your week and your default activity',
+		'pause, resume or rename a plan; and add or change a race and its goal time',
+		'It cannot delete a plan, and it can end one only if you approve it',
+		'Threkir also asks you before a training plan is ended, because an ended plan cannot be made active again',
+		'It cannot change any other setting, except the five named under editing and deleting (below)',
+		'your distance, pace and weight units, the first day of your week and your default activity',
 		'That record will be in your data export and deleted with your account too, and any health data in it is erased if you withdraw health-data consent',
 		'correct the distance, time or start of a run you typed in by hand, but not of a recorded run',
 		'it cannot edit or delete an activity that came from Strava, Garmin, Apple Health or Health Connect',
-		'The assistant telling us that you agreed is not enough',
+		'and you approve it in the chat or in Threkir',
+		'The request is saved in Threkir first. Only once we switch it on, Threkir may then show its own question in the chat',
+		'asks you before a change or delete to what you entered yourself in these kinds: your runs, gym workouts, gym routines, finished follow-along sessions, meals, water, saved meals, recipes and the five settings',
+		'The question shows what is there now, which comes from our own records, and what it would become, or what would be deleted',
+		'What it would become is what the assistant asked for, as we stored it, and the question marks that text as coming from the app, not from Threkir',
+		"Threkir's own question covers only the kinds named in the paragraph above. Nothing else a connected assistant changes is filed as a request: it takes effect at once",
+		'For an assistant with the add level, that is everything in the list under "It can change only the following"',
+		'setting or removing a goal, editing or deleting one of your session plans, and changing or removing what the assistant added itself',
+		'it is also these four: retiring a shoe or bike or bringing it back, setting which shoe or bike you used for a run, renaming a saved route, and linking a run to a saved route. You can undo all four. Threkir does not ask you about any of these itself',
+		'Threkir does not ask you about any of these itself. The assistant must ask you first, and at most we rely on the assistant telling us that you agreed. We cannot check that it asked',
+		'the question describes that part without quoting it, and the full before and after are in Threkir',
+		'Only your own answer counts. The assistant telling us that you agreed is not enough',
 		'nothing changes: the request waits in Threkir for 24 hours',
 		'we cannot check that it does so honestly',
 		'It leaves your lists, totals and records, and any public page, at once',
@@ -247,10 +261,18 @@ test('the Privacy Policy discloses the AI assistant connection, its limits and i
 		'/health-data-notice no longer says how long deleted items are kept and that withdrawing consent erases the health data among them',
 	);
 	assert.ok(
+		notice.includes('and you approve it in the chat or in Threkir. Only once we switch it on, Threkir may show its own question in the chat. What is there now is taken from our own records; what it would become is what the assistant asked for, as we stored it, and the question marks it as coming from the app') && notice.includes('Threkir does not ask you itself about anything else an assistant changes. That is everything the two paragraphs above list, such as changes to your planned workouts, goals and session plans, and, for an assistant you allow to edit and delete, four more: retiring a shoe or bike, setting which shoe or bike you used for a run, renaming a saved route, and linking a run to a saved route. You can undo all four. All of those take effect at once') && notice.includes('and before ending a plan, which cannot be undone, and you approve it in the chat or in Threkir') && notice.includes('we rely on the assistant telling us that you agreed') && notice.includes('Only your own answer counts, and a question you do not answer changes nothing: the request waits in Threkir for 24 hours'),
+		'/health-data-notice no longer says a change is approved in the chat or in Threkir, and that an unanswered question changes nothing',
+	);
+	assert.ok(
 		notice.includes("anything new we switch on after it that an assistant's consent screen did not list stays off until you connect that assistant again or allow it under Connected apps"),
 		'/health-data-notice no longer says an earlier connection gains nothing new by itself',
 	);
 	assert.ok(!privacy.includes('It can only read'), '/privacy still says the assistant can only read');
+	for (const [page, text] of [['/privacy', privacy], ['/health-data-notice', notice]] as const) {
+		assert.doesNotMatch(text, /(edit|change|delete)[^.]*recipes and nutrition plan/, `${page} says an assistant can change a nutrition plan, which no tool does`);
+		assert.ok(!text.includes('which one you used'), `${page} again says "which one" for a shoe or bike`);
+	}
 	assert.ok(
 		notice.includes('and the check-in scores you gave before a follow-along session, and only after'),
 		'/health-data-notice no longer says session check-in scores reach a connected assistant only with health-data consent',

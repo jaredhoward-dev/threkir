@@ -6,6 +6,7 @@ import {
 	explicitModalityChoice,
 	modalityShown,
 	nonRunDataPresence,
+	presenceAfterRead,
 } from './modality_visibility';
 
 test('unset: hidden for a runner with no data, shown once there is some', () => {
@@ -51,4 +52,12 @@ test('non-run data: "none" needs both reads, so a pending one is never read as n
 	assert.equal(nonRunDataPresence(false, null), null);
 	assert.equal(nonRunDataPresence(null, false), null);
 	assert.equal(nonRunDataPresence(null, null), null);
+});
+
+test('a presence read put in the store keeps a lift logged while it was out, and a read not made changes nothing', () => {
+	assert.equal(presenceAfterRead(null, true), true);
+	assert.equal(presenceAfterRead(null, false), false);
+	assert.equal(presenceAfterRead(true, false), true, 'logged while the read was out');
+	assert.equal(presenceAfterRead(false, true), true);
+	for (const held of [true, false, null]) assert.equal(presenceAfterRead(held, null), held);
 });

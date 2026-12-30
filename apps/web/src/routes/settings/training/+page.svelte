@@ -90,24 +90,10 @@
 	let coachPersonality = $state<'supportive' | 'drill_sergeant' | 'analytical'>('supportive');
 
 	const prefs = createPrefsPage(async ({ settings, preferredUnit: unit }) => {
-		preferredUnit = unit;
-		weeklyGoalStoredM = effective<number>(settings, WEEKLY_GOAL_KEY) ?? null;
-		weeklyGoalInput = weeklyGoalToInput(weeklyGoalStoredM, unit);
-		restingHr = (effective<number>(settings, 'resting_hr_bpm') ?? '')?.toString() ?? '';
-		maxHr = (effective<number>(settings, 'max_hr_bpm') ?? '')?.toString() ?? '';
-		const zones = effective<Record<string, number>>(settings, 'hr_zones');
-		if (zones) {
-			z1 = zones.z1?.toString() ?? '';
-			z2 = zones.z2?.toString() ?? '';
-			z3 = zones.z3?.toString() ?? '';
-			z4 = zones.z4?.toString() ?? '';
-			z5 = zones.z5?.toString() ?? '';
-		}
-		excludeGymFromReadiness = effective<boolean>(settings, 'exclude_gym_from_readiness', false) === true;
-		extraRecovery = effective<boolean>(settings, EXTRA_RECOVERY_KEY, false) === true;
-		hrPrescription = await hrPrescriptionEnabled();
-		if (hrPrescription) {
-			hrMedicationAffected = effective<boolean>(settings, 'hr_medication_affected', false) === true;
+		const prescribes = await hrPrescriptionEnabled();
+		let consentGranted = false;
+		let consentFailed = false;
+		if (prescribes) {
 			// Its own failure domain: the consent read only decides whether the
 			// medication toggle may be turned on, so a failed read leaves that one
 			// control shut and says so, and every other field on the page loads.
@@ -116,17 +102,38 @@
 					.rpc('get_my_profile', undefined, { get: true })
 					.maybeSingle();
 				if (profErr) throw dbError(profErr);
-				healthConsentGranted = prof?.health_data_consent_at != null;
-				consentCheckFailed = false;
+				consentGranted = prof?.health_data_consent_at != null;
 			} catch (e) {
 				console.error('settings/training: health-data consent read failed', e);
-				healthConsentGranted = false;
-				consentCheckFailed = true;
+				consentFailed = true;
 			}
 		}
-		carbsPerHour = (effective<number>(settings, 'carbs_per_hour', 60) ?? 60).toString();
-		fluidPerHour = (effective<number>(settings, 'fluid_per_hour', 500) ?? 500).toString();
-		coachPersonality = effective(settings, 'coach_personality', 'supportive') ?? 'supportive';
+		return () => {
+			preferredUnit = unit;
+			weeklyGoalStoredM = effective<number>(settings, WEEKLY_GOAL_KEY) ?? null;
+			weeklyGoalInput = weeklyGoalToInput(weeklyGoalStoredM, unit);
+			restingHr = (effective<number>(settings, 'resting_hr_bpm') ?? '')?.toString() ?? '';
+			maxHr = (effective<number>(settings, 'max_hr_bpm') ?? '')?.toString() ?? '';
+			const zones = effective<Record<string, number>>(settings, 'hr_zones');
+			if (zones) {
+				z1 = zones.z1?.toString() ?? '';
+				z2 = zones.z2?.toString() ?? '';
+				z3 = zones.z3?.toString() ?? '';
+				z4 = zones.z4?.toString() ?? '';
+				z5 = zones.z5?.toString() ?? '';
+			}
+			excludeGymFromReadiness = effective<boolean>(settings, 'exclude_gym_from_readiness', false) === true;
+			extraRecovery = effective<boolean>(settings, EXTRA_RECOVERY_KEY, false) === true;
+			hrPrescription = prescribes;
+			if (prescribes) {
+				hrMedicationAffected = effective<boolean>(settings, 'hr_medication_affected', false) === true;
+				healthConsentGranted = consentGranted;
+				consentCheckFailed = consentFailed;
+			}
+			carbsPerHour = (effective<number>(settings, 'carbs_per_hour', 60) ?? 60).toString();
+			fluidPerHour = (effective<number>(settings, 'fluid_per_hour', 500) ?? 500).toString();
+			coachPersonality = effective(settings, 'coach_personality', 'supportive') ?? 'supportive';
+		};
 	});
 
 	function saveWeeklyGoal() {

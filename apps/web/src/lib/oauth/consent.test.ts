@@ -552,7 +552,16 @@ test('the screen names food logging, behind its switch and health-data consent, 
 	assert.match(line, /once Threkir switches it on/);
 	assert.match(line, /only if you've given health-data consent/);
 	assert.match(line, /add entries to your food log/);
-	assert.match(line, /change or delete entries it added/);
+	assert.match(line, /change or delete entries it added itself in the last 30 days/);
+	assert.ok(TRAINING_READ.change.includes('oauthConsent.changeFoodOwn'));
+	const own = en['oauthConsent.changeFoodOwn'];
+	assert.match(own, /once Threkir switches it on/);
+	assert.match(own, /only if you've given health-data consent/);
+	assert.match(own, /only for an app you let edit and delete/);
+	assert.match(own, /ask to change or delete a food entry you logged yourself/);
+	assert.match(own, /Nothing changes until you approve it/);
+	assert.doesNotMatch(line, /logged yourself/, 'logging food and changing what the runner logged are two lines');
+	assert.doesNotMatch(`${line}${own}`, /weight/, 'and body weight is a third');
 	assert.match(en['oauthConsent.cannotEditOwn'], /meals you entered yourself/);
 	assert.match(en['oauthConsent.cannotEditOwn'], /finished follow-along sessions/);
 	assert.match(en['oauthConsent.cannotEditOwn'], /when you connect it or later in Settings/);
@@ -610,16 +619,34 @@ test('the screen names gym and session logging and body weight, each with its li
 	assert.match(weight, /only if you've given health-data consent/);
 	assert.match(weight, /already on your account are not sent/);
 	assert.ok(TRAINING_READ.can.includes('oauthConsent.canRunNotes'));
-	assert.match(en['oauthConsent.canRunNotes'], /mentions heart rate is held back/);
+	const notes = en['oauthConsent.canRunNotes'];
+	assert.match(notes, /mentions heart rate is held back/);
+	assert.match(notes, /once Threkir switches it on, and only for an app you turn it on for/);
+	assert.match(notes, /off for each app until you turn it on, when you connect it or later in Settings/);
+	assert.match(notes, /Notes can hold health details/);
+});
+
+test('page 5 says Threkir may ask in the chat, that only the runner\'s answer counts, and that Threkir still works', () => {
+	assert.equal(TRAINING_READ.change.at(-1), 'oauthConsent.changeAskInChat');
+	const ask = en['oauthConsent.changeAskInChat'];
+	assert.match(ask, /^Only once Threkir switches it on: /);
+	assert.match(ask, /Threkir may ask you itself inside the chat/);
+	assert.match(ask, /Only your own answer counts as a yes/);
+	assert.match(ask, /approve it in the chat or in Threkir/);
 });
 
 test('the screen names the rest of the plan: scores, gear, routes, water, saved meals, plan upkeep and settings', () => {
 	assert.match(en['oauthConsent.canMore'], /saved routes \(never the map\)/);
 	assert.match(en['oauthConsent.canMoreHealth'], /only if you've given health-data consent: your readiness and training load scores \(not your heart rate\)/);
-	assert.match(en['oauthConsent.changeNutrition'], /only if you've given health-data consent: add water/);
-	assert.match(en['oauthConsent.changePlanUpkeep'], /pause, resume, rename or end a plan/);
+	assert.match(en['oauthConsent.changeWater'], /only if you've given health-data consent: add water you tell it you drank\.$/);
+	assert.match(en['oauthConsent.changeSavedMeals'], /only if you've given health-data consent: log one of your saved meals or recipes\.$/);
+	assert.match(en['oauthConsent.changeNutritionPlan'], /only if you've given health-data consent: create a nutrition plan\.$/);
+	assert.ok(!('oauthConsent.changeNutrition' in en), 'water, saved meals and the nutrition plan are a line each since page 5');
+	assert.match(en['oauthConsent.changePlanUpkeep'], /pause, resume or rename a plan/);
+	assert.match(en['oauthConsent.changePlanUpkeep'], /It cannot delete a plan, and it can end one only if you approve it\./);
 	assert.match(en['oauthConsent.changePlanUpkeep'], /cannot delete a plan/);
-	assert.match(en['oauthConsent.cannotEditOwn'], /or change your shoes, bikes, saved routes, water, saved meals, recipes, nutrition plan or settings/);
+	assert.match(en['oauthConsent.cannotEditOwn'], /or change your shoes, bikes, saved routes, water, saved meals, recipes or settings\./);
+	assert.doesNotMatch(en['oauthConsent.cannotEditOwn'], /nutrition plan/);
 });
 
 test('the page version is recorded for the approved request, and tried twice', async (t) => {
@@ -645,7 +672,7 @@ test('the lines the page shows are the ones its version stands for', () => {
 	const lines = [...TRAINING_READ.can, ...TRAINING_READ.change, ...TRAINING_READ.cannot, ...levels].map((k) => `${k}=${en[k]}`);
 	assert.deepEqual(
 		[CONSENT_PAGE_VERSION, createHash('sha256').update(lines.join('\n')).digest('hex').slice(0, 16)],
-		[4, '8286a067ea2ff295'],
+		[5, '3adff3a7eb3941f8'],
 		'What the page lists changed. If a web release has shown the old lines, raise CONSENT_PAGE_VERSION and private.mcp_newest_consent_page() together, and give anything newly listed that version in private.mcp_first_page_listing(). Then update the digest.',
 	);
 });

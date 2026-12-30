@@ -1,6 +1,6 @@
 /// Keeping a plan up to date from a connected app (issue #1684 P5.2, decisions
 /// § 3219): a planned workout ticked done or not done, and a plan paused,
-/// resumed, renamed or ended. Each tool is one SECURITY DEFINER function behind
+/// resumed or renamed. Ending a plan is asked first (plan_end_tools.ts). Each tool is one SECURITY DEFINER function behind
 /// the `mcp_plan_upkeep` flag (migration 20280428100000), which writes what the
 /// app's own button writes and refuses what the app would ask about first; this
 /// file describes the tools and words what comes back.
@@ -37,7 +37,6 @@ export type UpkeptPlan = {
 };
 export type ResumedPlan = UpkeptPlan & { weeks_moved: number };
 export type RenamedPlan = UpkeptPlan & { previous_name: string };
-export type PlanEnding = 'completed' | 'abandoned';
 
 export interface PlanUpkeepDeps {
   /// Each throws a TrainingWriteError for a refusal its function raised.
@@ -45,7 +44,6 @@ export interface PlanUpkeepDeps {
   pause: (token: string, planId: string) => Promise<UpkeptPlan>;
   resume: (token: string, planId: string, newEndDate: string | null) => Promise<ResumedPlan>;
   rename: (token: string, planId: string, currentName: string, newName: string) => Promise<RenamedPlan>;
-  end: (token: string, planId: string, endAs: PlanEnding) => Promise<UpkeptPlan>;
 }
 
 export function planUpkeepErrorText(err: unknown): string | null {
@@ -95,11 +93,6 @@ export function renamedText(r: RenamedPlan): string {
   return r.changed
     ? `The plan is now called ${named(r.name)}. To undo this, rename it back to ${quoted(r.previous_name)}.`
     : `The plan was already called ${named(r.name)}; nothing was changed.`;
-}
-
-export function endedText(r: UpkeptPlan): string {
-  if (!r.changed) return `The plan had already ended as ${r.status}; nothing was changed.`;
-  return `The plan has ended and is filed as ${r.status}. Its weeks, workouts and linked runs are kept. This cannot be undone; the runner can start it again as a new copy in Threkir.`;
 }
 
 async function answer<B extends Record<string, unknown>>(write: () => Promise<B>, text: (body: B) => string) {
@@ -217,25 +210,5 @@ export function registerPlanUpkeepTools(
         () => deps.rename(tokenOf(ctx.http?.authInfo), args.plan_id, args.current_name, args.new_name),
         renamedText,
       ),
-  );
-
-  server.registerTool(
-    'end_training_plan',
-    {
-      title: 'End a training plan',
-      description:
-        'Ends the runner\'s plan for good, if the runner has let this app edit and delete. It does not delete it: the weeks, workouts and linked runs are kept. It cannot be undone here or in Threkir, where the runner can only start the plan again as a new copy, so tell the runner that and end it only after a clear yes in this conversation. If they only need a break, offer pause_training_plan. end_as completed files an active plan whose last day has passed under their completed plans; end_as abandoned ends a plan they are not going to finish.',
-      inputSchema: strictInput<{ plan_id: string; end_as: PlanEnding }>({
-        type: 'object',
-        properties: {
-          plan_id: PLAN_ID,
-          end_as: { type: 'string', enum: ['completed', 'abandoned'], description: 'Which of the two the runner agreed to.' },
-        },
-        required: ['plan_id', 'end_as'],
-        additionalProperties: false,
-      }),
-      annotations: CHANGES,
-    },
-    (args, ctx) => answer(() => deps.end(tokenOf(ctx.http?.authInfo), args.plan_id, args.end_as), endedText),
   );
 }
