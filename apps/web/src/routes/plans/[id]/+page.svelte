@@ -72,6 +72,7 @@
 	import FinishPlanPrompt from '#lib/components/FinishPlanPrompt.svelte';
 	import PlanRecapCard from '#lib/components/PlanRecapCard.svelte';
 	import PlanBreakCard from '#lib/components/PlanBreakCard.svelte';
+	import PlanAdjustmentCard from '#lib/components/PlanAdjustmentCard.svelte';
 	import { loadBreakContext } from '#lib/core/plan_break_context.ts';
 	import { breakState, type BreakContext } from '#lib/training/plan_break_state.ts';
 	import MissedWorkoutPrompt, { missedPromptFromRows } from '#lib/components/MissedWorkoutPrompt.svelte';
@@ -727,7 +728,7 @@
 	function takeMakeUpParam(): void {
 		const url = new URL(page.url.href);
 		if (url.searchParams.get('makeup') !== '1') return;
-		if (plan && isOwner && missedPromptShown) {
+		if (plan && isOwner && missedPromptOpen) {
 			const p = missedPromptFromRows(weeks, workouts, today);
 			if (p) void chooseMakeUp(p);
 			else showToast(m('missedPrompt.nothingToMakeUp'));
@@ -1543,7 +1544,7 @@
 	/// The missed-workout prompt is the owner's, and only while the plan is
 	/// running: never for a coach viewing an athlete, a template, or a paused,
 	/// finished or abandoned plan.
-	let missedPromptShown = $derived(
+	let missedPromptOpen = $derived(
 		plan != null &&
 			isOwner &&
 			planBreakQuiet &&
@@ -1551,6 +1552,19 @@
 			plan.status === 'active' &&
 			!isPlanFinished(plan, today)
 	);
+
+	/// The plan that adjusts itself (issue #1753, decisions § 3582) runs where
+	/// the missed-workout prompt may, once the runs are read, and never on a
+	/// plan another coach assigned. While its card answers a recent miss the prompt
+	/// stays away, so one miss never gets two cards.
+	let planAdjustActive = $derived(
+		missedPromptOpen &&
+			!loading &&
+			recentRunsLoaded &&
+			(plan?.assigned_by_coach_id == null || plan.assigned_by_coach_id === auth.user?.id)
+	);
+	let planAdjustCovers = $state(false);
+	let missedPromptShown = $derived(missedPromptOpen && !planAdjustCovers);
 
 	let todayWorkout = $derived(
 		workouts.find((w) => w.scheduled_date === today) ?? null
@@ -2138,6 +2152,15 @@
 				<MissedWorkoutPrompt planId={plan.id} {weeks} {workouts} {today} onmakeup={chooseMakeUp} />
 			</div>
 		{/if}
+
+		<PlanAdjustmentCard
+			planId={plan.id}
+			{today}
+			active={planAdjustActive}
+			weeks={buildReplanInput}
+			onchanged={() => load({ inPlace: true })}
+			oncovers={(covers) => (planAdjustCovers = covers)}
+		/>
 
 		{#if todayWorkout}
 			<section class="today">
