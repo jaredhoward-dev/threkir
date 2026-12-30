@@ -48,4 +48,5 @@ jobs:
       - name: Look for screenshots when a page's look changes
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
         run: node .github/scripts/look_check.mjs
