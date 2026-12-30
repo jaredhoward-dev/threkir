@@ -90,6 +90,8 @@ Deno.test('buildBackupSpecs covers the Go worker table set', () => {
 	// plan_changes + plan_change_drafts. Water intake (migration
 	// 20280318100000) added water_intake. Whole plans a
 	// connected app drafted (migration 20280312100000) added training_plan_drafts.
+	// Adjustments a Pro plan made to itself (migration 20280731100000) added
+	// plan_adjustments.
 	// Deleted run ids (migration 20280329100000) added run_deletions.
 	// Recently deleted (migration 20280422110000) added deleted_items.
 	// Changes connected apps asked for (migration 20280430100000) added change_requests.
@@ -97,7 +99,7 @@ Deno.test('buildBackupSpecs covers the Go worker table set', () => {
 	// Donations the subject gave (decisions § 3487) added donations_given.
 	// Fundraisers with the donations they received, and four things a person
 	// makes for others to use (decisions § 3509), added six.
-	assertEquals(specs.length, 109, `expected 109 specs, got ${specs.length}`);
+	assertEquals(specs.length, 110, `expected 110 specs, got ${specs.length}`);
 	const entries = new Set(specs.map((s) => s.entry));
 	for (const expected of [
 		'coach_messages.json',
@@ -127,6 +129,7 @@ Deno.test('buildBackupSpecs covers the Go worker table set', () => {
 		'mcp_tool_calls.json',
 		'plan_changes.json',
 		'plan_change_drafts.json',
+		'plan_adjustments.json',
 		'training_plan_drafts.json',
 		'live_run_pings.json',
 		'following.json',

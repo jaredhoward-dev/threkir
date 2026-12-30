@@ -4701,6 +4701,50 @@ export type Database = {
           },
         ]
       }
+      plan_adjustments: {
+        Row: {
+          changes: Json
+          created_at: string
+          id: string
+          occurrence_key: string
+          plan_id: string
+          reverted_at: string | null
+          trigger: string
+          user_id: string
+          week_index: number
+        }
+        Insert: {
+          changes: Json
+          created_at?: string
+          id?: string
+          occurrence_key: string
+          plan_id: string
+          reverted_at?: string | null
+          trigger: string
+          user_id: string
+          week_index: number
+        }
+        Update: {
+          changes?: Json
+          created_at?: string
+          id?: string
+          occurrence_key?: string
+          plan_id?: string
+          reverted_at?: string | null
+          trigger?: string
+          user_id?: string
+          week_index?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "plan_adjustments_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "training_plans"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       plan_calendar_feeds: {
         Row: {
           created_at: string
@@ -8925,6 +8969,16 @@ export type Database = {
         }
         Returns: undefined
       }
+      apply_plan_adjustment: {
+        Args: {
+          p_changes: Json
+          p_occurrence_key: string
+          p_plan_id: string
+          p_trigger: string
+          p_week_index: number
+        }
+        Returns: string
+      }
       apply_plan_change_myself: {
         Args: { p_request_id: string; p_today: string }
         Returns: undefined
@@ -11926,6 +11980,10 @@ export type Database = {
           p_plan_id: string
           p_shift_weeks?: number
         }
+        Returns: undefined
+      }
+      revert_plan_adjustment: {
+        Args: { p_adjustment_id: string }
         Returns: undefined
       }
       review_race_course_suggestion: {
