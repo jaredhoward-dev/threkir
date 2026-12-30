@@ -41,8 +41,6 @@ test.describe('/plans/new — Pro offer, free runner', () => {
 		const link = offer.getByTestId('plan-trial-link');
 		await expect(link).toHaveAttribute('href', '/settings/upgrade');
 		await expect(link).toHaveAttribute('target', '_blank');
-		await expect(offer.getByTestId('plan-trial-terms')).toHaveCount(0);
-		await expect(offer.getByTestId('plan-trial-start')).toHaveCount(0);
 
 		await expect(page.getByRole('button', { name: /Create plan/ })).toBeEnabled({ timeout: 5_000 });
 	});

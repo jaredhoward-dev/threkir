@@ -1,28 +1,12 @@
 import { localStore } from '../core/browser_storage.ts';
-import type { ProPlan, ProStorefront } from '../billing/revenuecat_links.ts';
-import { shiftIsoDate } from './plan_bulk_ops.ts';
+import type { ProStorefront } from '../billing/revenuecat_links.ts';
 
 // The Pro offer a free runner sees while building a plan for a race (issue
-// #1753): what to show, the day a trial's first charge would land, and the
-// races the runner answered "Not now" for. Pure but for the two storage calls
+// #1753): what to show, and the races the runner answered "Not now" for. Pure but for the two storage calls
 // at the foot.
 
 /** The most races a browser remembers a "Not now" for; the oldest drop first. */
 export const PLAN_TRIAL_DISMISSED_MAX = 50;
-
-/**
- * A free trial as the web checkout would grant it. Every field comes from the
- * checkout's own configuration: the page never states a trial the checkout
- * was not asked for.
- */
-export interface PlanTrialTerms {
-	/** Whole free days before the first charge. */
-	days: number;
-	/** The amount charged when the trial ends, in US dollars. */
-	priceUsd: number;
-	/** The plan that amount renews on. */
-	plan: ProPlan;
-}
 
 export interface PlanTrialOfferInput {
 	/** The signed-in runner's tier has been read. False while it is unknown. */
@@ -33,56 +17,21 @@ export interface PlanTrialOfferInput {
 	/** The runner answered "Not now" for this race in this browser. */
 	dismissed: boolean;
 	storefront: ProStorefront;
-	/** Null until the web checkout is configured with a trial. */
-	trial: PlanTrialTerms | null;
-	/** The runner's local day, `yyyy-mm-dd`. */
-	todayIso: string;
 }
 
-export type PlanTrialOffer =
-	| { kind: 'none' }
-	/// Pro is sold, but no trial can be promised here: a plain link to the
-	/// page that says what Pro adds and where to buy it.
-	| { kind: 'link' }
-	| { kind: 'trial'; days: number; priceUsd: number; plan: ProPlan; firstChargeIso: string };
-
-/**
- * A trial started on `todayIso` is free for `days` whole days, so the first
- * charge lands `days` days later: started on the 1st with 14 days, charged on
- * the 15th.
- */
-export function trialFirstChargeIso(todayIso: string, days: number): string {
-	return shiftIsoDate(todayIso, days);
-}
-
-function usableTrial(trial: PlanTrialTerms | null): trial is PlanTrialTerms {
-	return (
-		trial !== null &&
-		Number.isInteger(trial.days) &&
-		trial.days >= 1 &&
-		Number.isFinite(trial.priceUsd) &&
-		trial.priceUsd > 0
-	);
-}
+/// `link`: Pro is sold, so the offer is a link to the page that says what Pro
+/// adds and where to buy it. Web states no trial: its checkout grants none
+/// (issue #1081).
+export type PlanTrialOffer = { kind: 'none' } | { kind: 'link' };
 
 /**
  * What a runner building a plan sees about Pro. Nothing for a Pro runner, an
  * unknown tier, a plan with no race, a dismissed race, or a deploy that sells
- * no Pro. The full trial terms only when this build can take the payment and
- * the checkout grants a trial; otherwise the link.
+ * no Pro; otherwise the link.
  */
 export function planTrialOffer(input: PlanTrialOfferInput): PlanTrialOffer {
 	if (!input.tierKnown || input.isPro || !input.planIsForRace || input.dismissed) return { kind: 'none' };
 	if (input.storefront === 'coming_soon') return { kind: 'none' };
-	if (input.storefront === 'checkout' && usableTrial(input.trial)) {
-		return {
-			kind: 'trial',
-			days: input.trial.days,
-			priceUsd: input.trial.priceUsd,
-			plan: input.trial.plan,
-			firstChargeIso: trialFirstChargeIso(input.todayIso, input.trial.days),
-		};
-	}
 	return { kind: 'link' };
 }
 
