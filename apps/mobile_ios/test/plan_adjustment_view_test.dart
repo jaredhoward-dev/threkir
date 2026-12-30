@@ -21,10 +21,12 @@ Map<String, Object?> _change(String id, Map<String, Object?> before,
     };
 
 PlanAdjustmentRecord _record(String id, DateTime createdAt,
-        {DateTime? revertedAt, Object? changes}) =>
+        {DateTime? revertedAt,
+        Object? changes,
+        String trigger = 'missed_session'}) =>
     PlanAdjustmentRecord(
       id: id,
-      trigger: 'missed_session',
+      trigger: trigger,
       weekIndex: 2,
       occurrenceKey: 'key-$id',
       createdAt: createdAt,
@@ -60,14 +62,6 @@ void main() {
       expect(lines[2].after.targetDistanceM, 14000);
     });
 
-    test('reads a timestamp date as its day', () {
-      final lines = planAdjustmentLinesFromJson([
-        _change('a', _state('2026-03-12T00:00:00+00:00', 'easy', 5000),
-            _state('2026-03-13', 'easy', 5000)),
-      ]);
-      expect(lines.single.before.scheduledDate, '2026-03-12');
-    });
-
     test('leaves out an unreadable entry and one that changed nothing', () {
       final lines = planAdjustmentLinesFromJson([
         'nonsense',
@@ -75,6 +69,12 @@ void main() {
         _change('same', _state('2026-03-12', 'easy', 5000),
             _state('2026-03-12', 'easy', 5000)),
         _change('bad-distance', _state('2026-03-12', 'easy', 'far'),
+            _state('2026-03-13', 'easy', 5000)),
+        _change('timestamp', _state('2026-03-12T00:00:00+00:00', 'easy', 5000),
+            _state('2026-03-13', 'easy', 5000)),
+        _change('no-kind', _state('2026-03-12', '', 5000),
+            _state('2026-03-13', 'easy', 5000)),
+        _change('negative', _state('2026-03-12', 'easy', -1),
             _state('2026-03-13', 'easy', 5000)),
         _change('ok', _state('2026-03-12', 'easy', null),
             _state('2026-03-13', 'easy', null)),
@@ -124,27 +124,99 @@ void main() {
       expect(latest?.id, 'newest');
     });
 
-    test('none past 14 days, reverted, or with nothing to show', () {
+    test('14 days is elapsed time, as on web', () {
+      final at = DateTime.utc(2026, 3, 20, 9);
+      expect(
+          latestPlanAdjustment(
+                  [_record('in', DateTime.utc(2026, 3, 6, 9, 1))], at)
+              ?.id,
+          'in');
+      expect(
+          latestPlanAdjustment([_record('out', DateTime.utc(2026, 3, 6, 9))], at),
+          isNull);
+    });
+
+    test('none when all are reverted', () {
       expect(
           latestPlanAdjustment([
-            _record('stale', DateTime(2026, 3, 5)),
             _record('reverted', DateTime(2026, 3, 19),
                 revertedAt: DateTime(2026, 3, 19, 12)),
+          ], now),
+          isNull);
+    });
+
+    test('a newest one with nothing to show hides the older one too', () {
+      expect(
+          latestPlanAdjustment([
+            _record('older', DateTime(2026, 3, 17)),
             _record('empty', DateTime(2026, 3, 19), changes: const []),
           ], now),
           isNull);
       expect(
-          latestPlanAdjustment([_record('edge', DateTime(2026, 3, 6, 9))], now)
-              ?.id,
-          'edge');
+          latestPlanAdjustment([
+            _record('older', DateTime(2026, 3, 17)),
+            _record('unknown', DateTime(2026, 3, 19), trigger: 'new_trigger'),
+          ], now),
+          isNull);
     });
   });
 
-  test('planAdjustmentCoversMiss: made on or after the missed day', () {
-    final r = _record('a', DateTime(2026, 3, 12));
-    expect(planAdjustmentCoversMiss(r, '2026-03-12', '2026-03-11'), isTrue);
-    expect(planAdjustmentCoversMiss(r, '2026-03-12', '2026-03-12'), isTrue);
-    expect(planAdjustmentCoversMiss(r, '2026-03-12', '2026-03-13'), isFalse);
-    expect(planAdjustmentCoversMiss(null, '2026-03-12', '2026-03-11'), isFalse);
+  test('parseAutoAdjustTrigger knows every stored trigger and no other', () {
+    for (final t in AutoAdjustTrigger.values) {
+      expect(parseAutoAdjustTrigger(t.wire), t);
+    }
+    expect(parseAutoAdjustTrigger('new_trigger'), isNull);
+  });
+
+  test('planAdjustmentCoversRecentMiss: younger than the prompt look-back', () {
+    final now = DateTime(2026, 3, 20, 9);
+    expect(kPlanAdjustmentCoversMissDays, 7);
+    expect(
+        planAdjustmentCoversRecentMiss(
+            _record('a', DateTime(2026, 3, 13, 9, 1)), now),
+        isTrue);
+    expect(
+        planAdjustmentCoversRecentMiss(_record('a', DateTime(2026, 3, 13, 9)), now),
+        isFalse);
+    expect(planAdjustmentCoversRecentMiss(null, now), isFalse);
+  });
+
+  group('the break offer and the engine', () {
+    const window = (fromIso: '2026-03-01', untilIso: '2026-03-10');
+
+    test('an answered break is the pause', () {
+      final pause = answeredBreakPause(
+          dismissalLoaded: true, offerShowing: false, window: window);
+      expect(pause?.fromIso, '2026-03-01');
+      expect(pause?.untilIso, '2026-03-10');
+    });
+
+    test('no pause while the offer shows, is unknown, or there was none', () {
+      expect(
+          answeredBreakPause(
+              dismissalLoaded: true, offerShowing: true, window: window),
+          isNull);
+      expect(
+          answeredBreakPause(
+              dismissalLoaded: false, offerShowing: false, window: window),
+          isNull);
+      expect(
+          answeredBreakPause(
+              dismissalLoaded: true, offerShowing: false, window: null),
+          isNull);
+    });
+
+    test('the engine waits for the offer to be answered or ruled out', () {
+      expect(
+          autoAdjustClearOfBreakOffer(dismissalLoaded: true, offerShowing: false),
+          isTrue);
+      expect(
+          autoAdjustClearOfBreakOffer(dismissalLoaded: true, offerShowing: true),
+          isFalse);
+      expect(
+          autoAdjustClearOfBreakOffer(
+              dismissalLoaded: false, offerShowing: false),
+          isFalse);
+    });
   });
 }

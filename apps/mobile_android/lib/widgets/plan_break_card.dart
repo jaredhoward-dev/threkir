@@ -52,7 +52,16 @@ class PlanBreakState {
   final bool showing;
   final ({String fromIso, String untilIso})? window;
 
-  const PlanBreakState({this.found, this.showing = false, this.window});
+  /// Whether the runner's last answer is known. False leaves [showing] false
+  /// without saying the offer will not show.
+  final bool dismissalLoaded;
+
+  const PlanBreakState({
+    this.found,
+    this.showing = false,
+    this.window,
+    this.dismissalLoaded = false,
+  });
 
   static const none = PlanBreakState();
 }
@@ -113,6 +122,7 @@ class PlanBreakCard extends StatefulWidget {
       }
       return PlanBreakState(
         found: found,
+        dismissalLoaded: true,
         showing: breakOfferShowing(found, d.value, plan.id),
         window: breakWindow(found, d.value, plan.id, today),
       );

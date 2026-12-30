@@ -516,7 +516,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
         _loading = false;
       });
       final runsLoaded = _loadRecentRuns();
-      unawaited(_syncAdjustments(runsLoaded));
+      final adjustmentsSynced = _syncAdjustments(runsLoaded);
       _loadLinkedRunDistances();
       _loadPublishedState();
       _loadCoachesOwner();
@@ -538,6 +538,8 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
         _makeUpOffered = true;
         // The break offer outranks the prompt; its runs must be known first.
         if (widget.runStore == null) await runsLoaded;
+        // An adjustment that already answered the miss outranks it too.
+        await adjustmentsSynced;
         if (!mounted) return;
         if (_missedPromptShown(loaded)) {
           final prompt = _missedPrompt();
@@ -973,8 +975,9 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
   /// auxiliary effect (L4): whatever goes wrong here, the plan screen stands.
   /// Order with the other cards about a miss: the break offer first, and
   /// while it shows nothing is adjusted; then an applied adjustment, which
-  /// stands in for the missed-workout prompt of the miss it answered; then
-  /// the prompt, with the free runner's Pro line under it.
+  /// stands in for the missed-workout prompt and its make-up deep link
+  /// while it is recent (`planAdjustmentCoversRecentMiss`); then the prompt,
+  /// with the free runner's Pro line under it.
   Future<void> _syncAdjustments(Future<void> runsLoaded) async {
     final controller = _adjustments;
     if (controller == null) return;
@@ -982,15 +985,22 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
       await runsLoaded;
       final p = _plan;
       if (!mounted || p == null || !_isOwner(p) || p.isTemplate) return;
+      final brk = _breakState(p);
       final canAdjust = p.status == 'active' &&
           _replanRunsKnown &&
           !FinishPlanCard.shows(
               status: p.status, endDate: p.endDate, now: widget.now()) &&
-          !_breakState(p).showing;
+          autoAdjustClearOfBreakOffer(
+              dismissalLoaded: brk.dismissalLoaded, offerShowing: brk.showing);
+      final coachId = p.assignedByCoachId;
       await controller.sync(
         planId: p.id,
         now: widget.now(),
         propose: canAdjust ? () => _proposeAutoAdjust(p) : null,
+        // The server refuses a plan an active coach assigned, and this
+        // screen cannot tell an active coach from a former one, so a free
+        // runner is not told Pro would have adjusted a coach's plan.
+        describeToFree: coachId == null || coachId == _viewerId(),
       );
     } catch (e, s) {
       debugPrint('PlanDetailScreen._syncAdjustments failed: $e\n$s');
@@ -998,24 +1008,17 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
   }
 
   AutoAdjustResult? _proposeAutoAdjust(TrainingPlanRow p) {
-    final answered = _breakState(p).window;
+    final brk = _breakState(p);
     return widget.autoAdjust(AutoAdjustInput(
       planId: p.id,
       weeks: _buildReplanInput(p),
       todayIso: toIsoDate(widget.now()),
-      pause: answered == null
-          ? null
-          : AutoAdjustPause(
-              fromIso: answered.fromIso, untilIso: answered.untilIso),
+      pause: answeredBreakPause(
+        dismissalLoaded: brk.dismissalLoaded,
+        offerShowing: brk.showing,
+        window: brk.window,
+      ),
     ));
-  }
-
-  bool _adjustmentCoversMiss(MissedPrompt prompt) {
-    final shown = _adjustments?.shown;
-    return planAdjustmentCoversMiss(
-        shown,
-        shown == null ? '' : toIsoDate(shown.createdAt.toLocal()),
-        prompt.scheduledDate);
   }
 
   /// The missed-workout prompt is the owner's, and only while the plan is
@@ -1027,7 +1030,8 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
       p.status == 'active' &&
       !FinishPlanCard.shows(
           status: p.status, endDate: p.endDate, now: widget.now()) &&
-      !_breakState(p).showing;
+      !_breakState(p).showing &&
+      !planAdjustmentCoversRecentMiss(_adjustments?.shown, widget.now());
 
   /// The break offer (decisions § 2128), for the owner's active plan only.
   /// While it shows it outranks the missed-workout prompt, here and for
@@ -2518,8 +2522,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
         ],
         const SizedBox(height: 12),
         if (_missedPromptShown(p))
-          if (_missedPrompt() case final prompt?
-              when !_adjustmentCoversMiss(prompt)) ...[
+          if (_missedPrompt() case final prompt?) ...[
             MissedWorkoutPromptCard(
               key: ValueKey('planDetailMissedPrompt-${prompt.workoutId}'),
               training: widget.training,

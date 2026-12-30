@@ -12,6 +12,7 @@ import '../lib/training_service.dart';
 import '../lib/widgets/loading_skeletons.dart';
 import '../lib/widgets/missed_workout_prompt_card.dart';
 import '../lib/widgets/plan_adjustment_card.dart';
+import '../lib/widgets/plan_break_card.dart';
 import 'pump_until.dart';
 
 /// The plan that adjusts itself, on the plan screen (issue #1753): a Pro
@@ -26,6 +27,8 @@ final DateTime _today = DateTime(2026, 3, 11);
 final DateTime _start = DateTime(2026, 2, 23);
 
 class _Training extends TrainingService {
+  _Training({this.coachId});
+  final String? coachId;
   int fetches = 0;
 
   @override
@@ -50,6 +53,7 @@ class _Training extends TrainingService {
         source: 'generated',
         isTemplate: false,
         isPublicTemplate: false,
+        assignedByCoachId: coachId,
       ),
       weeks: [
         for (var i = 0; i < 4; i++)
@@ -61,6 +65,22 @@ class _Training extends TrainingService {
               targetVolumeM: 30000),
       ],
       workouts: [
+        PlanWorkoutRow(
+          id: 'done',
+          weekId: 'w1',
+          scheduledDate: DateTime(2026, 3, 6),
+          kind: 'easy',
+          targetDistanceM: 5000,
+          manuallyCompleted: true,
+        ),
+        PlanWorkoutRow(
+          id: 'later',
+          weekId: 'w3',
+          scheduledDate: DateTime(2026, 3, 18),
+          kind: 'easy',
+          targetDistanceM: 5000,
+          manuallyCompleted: false,
+        ),
         PlanWorkoutRow(
           id: 'missed',
           weekId: 'w1',
@@ -78,6 +98,14 @@ class _Training extends TrainingService {
           manuallyCompleted: false,
         ),
         PlanWorkoutRow(
+          id: 'easy',
+          weekId: 'w2',
+          scheduledDate: DateTime(2026, 3, 14),
+          kind: 'easy',
+          targetDistanceM: 6000,
+          manuallyCompleted: false,
+        ),
+        PlanWorkoutRow(
           id: 'next',
           weekId: 'w2',
           scheduledDate: DateTime(2026, 3, 15),
@@ -92,8 +120,16 @@ class _Training extends TrainingService {
 
 class _Social extends SocialService {
   @override
-  Future<List<RecentRunRow>> fetchRecentRuns({int limit = 20}) async =>
-      const [];
+  Future<List<RecentRunRow>> fetchRecentRuns({int limit = 20}) async => [
+        // A run two days ago: the runner is not on a break.
+        RecentRunRow(
+          id: 'run-1',
+          startedAt: DateTime(2026, 3, 9, 7),
+          durationS: 1800,
+          distanceM: 5000,
+          activityType: 'run',
+        ),
+      ];
 }
 
 const _result = AutoAdjustResult(
@@ -121,7 +157,11 @@ const _result = AutoAdjustResult(
 );
 
 class _Api implements PlanAdjustmentsApi {
-  _Api({this.applyErrors = const [], this.revertError});
+  _Api({this.applyErrors = const [], this.revertError, this.replay = false});
+
+  /// The server already holds the occurrence, out of this client's sight:
+  /// apply answers with its id and writes nothing.
+  final bool replay;
 
   /// Thrown by the first applies, in order; later applies succeed.
   final List<Object> applyErrors;
@@ -140,6 +180,7 @@ class _Api implements PlanAdjustmentsApi {
   Future<String?> apply(String planId, AutoAdjustResult result) async {
     final call = _applyCalls++;
     if (call < applyErrors.length) throw applyErrors[call];
+    if (replay) return 'adj-earlier';
     applies.add(result);
     rows.add(PlanAdjustmentRecord(
       id: 'adj-${applies.length}',
@@ -179,6 +220,7 @@ class _Pumped {
   final _Training training;
   int proOpens = 0;
   int proAsks = 0;
+  AutoAdjustResult? engineResult;
 }
 
 Future<_Pumped> _pump(
@@ -188,11 +230,14 @@ Future<_Pumped> _pump(
   Object? proError,
   String viewerId = _uid,
   AutoAdjustResult? result = _result,
+  bool realEngine = false,
+  bool openMakeUp = false,
+  String? coachId,
 }) async {
   tester.view.physicalSize = const Size(420, 4000);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  final training = _Training();
+  final training = _Training(coachId: coachId);
   final l10n = await AppLocalizations.delegate.load(const Locale('en'));
   final pumped = _Pumped(l10n, training);
   await tester.pumpWidget(MaterialApp(
@@ -211,7 +256,10 @@ Future<_Pumped> _pump(
         return pro;
       },
       openProOverride: () => pumped.proOpens++,
-      autoAdjust: (_) => result,
+      autoAdjust: realEngine
+          ? (input) => pumped.engineResult = autoAdjustPlan(input)
+          : (_) => result,
+      openMakeUp: openMakeUp,
     ),
   ));
   await pumpUntil(tester, () => !tester.any(find.byType(SectionedDetailSkeleton)),
@@ -231,7 +279,136 @@ Future<void> _settle(WidgetTester tester) async {
   }
 }
 
+Finder _makeUpPreview(AppLocalizations l10n) =>
+    find.text(l10n.planDetailReplanMakeUp('14.0 km', '16.0 km'));
+
 void main() {
+  setUp(() {
+    final reader = planBreakDismissalReader;
+    planBreakDismissalReader = () => (loaded: true, value: null);
+    addTearDown(() => planBreakDismissalReader = reader);
+  });
+
+  testWidgets('the real engine: the screen applies exactly what it returns',
+      (tester) async {
+    final api = _Api();
+    final p = await _pump(tester, api, pro: true, realEngine: true);
+    await pumpUntil(tester, () => tester.any(_card),
+        describe: 'the adjustment card');
+    await _settle(tester);
+
+    final engine = p.engineResult!;
+    expect(engine.trigger, AutoAdjustTrigger.missedLongRun);
+    expect(engine.weekIndex, 2);
+    expect(engine.occurrenceKey,
+        autoAdjustKey('plan-1', AutoAdjustTrigger.missedLongRun, 2));
+    expect({
+      for (final c in engine.changes)
+        c.workoutId: (c.before.targetDistanceM, c.after.targetDistanceM)
+    }, {
+      'next': (14000.0, 16000.0),
+      'easy': (6000.0, 4000.0),
+    });
+    expect(api.applyCalls, 1);
+    expect(api.applies.single.occurrenceKey, engine.occurrenceKey);
+    expect(autoAdjustChangesJson(api.applies.single),
+        autoAdjustChangesJson(engine));
+    expect(
+        find.text(p.l10n.planAdjustLineChanged(
+            'Sun, Mar 15', 'Long run 14.0 km', 'Long run 16.0 km')),
+        findsOneWidget);
+    expect(
+        find.text(p.l10n.planAdjustLineChanged(
+            'Sat, Mar 14', 'Easy 6.0 km', 'Easy 4.0 km')),
+        findsOneWidget);
+  });
+
+  testWidgets('the engine does not run before the break answer is known',
+      (tester) async {
+    planBreakDismissalReader = () => (loaded: false, value: null);
+    final api = _Api();
+    final p = await _pump(tester, api, pro: true);
+    await _settle(tester);
+
+    expect(p.proAsks, 0);
+    expect(api.applyCalls, 0);
+    expect(_card, findsNothing);
+    expect(_freeLine, findsNothing);
+  });
+
+  testWidgets('an id for an occurrence the server already held is a success',
+      (tester) async {
+    final api = _Api(replay: true);
+    final p = await _pump(tester, api, pro: true);
+    await pumpUntil(tester, () => p.training.fetches == 2,
+        describe: 'the reload after the apply answered');
+    await _settle(tester);
+
+    expect(api.applyCalls, 1, reason: 'answered once, never sent again');
+    expect(p.training.fetches, 2);
+    expect(_card, findsNothing);
+    expect(_freeLine, findsNothing);
+    expect(find.textContaining(p.l10n.planAdjustFailed('').trim()),
+        findsNothing);
+  });
+
+  testWidgets('Home\'s make-up link only opens the plan once an adjustment '
+      'answered the miss', (tester) async {
+    final api = _Api();
+    final p = await _pump(tester, api, pro: true, openMakeUp: true);
+    await pumpUntil(tester, () => tester.any(_card),
+        describe: 'the adjustment card');
+    await _settle(tester);
+
+    expect(_makeUpPreview(p.l10n), findsNothing);
+    expect(find.byType(MissedWorkoutPromptCard), findsNothing);
+  });
+
+  testWidgets('Home\'s make-up link still previews it for a free runner',
+      (tester) async {
+    final api = _Api();
+    final p = await _pump(tester, api, pro: false, openMakeUp: true);
+    await pumpUntil(tester, () => tester.any(_makeUpPreview(p.l10n)),
+        describe: 'the make-up preview');
+    await _settle(tester);
+
+    expect(api.applyCalls, 0);
+    expect(_freeLine, findsOneWidget);
+  });
+
+  testWidgets('a coach-assigned plan: a free runner is promised nothing',
+      (tester) async {
+    final api = _Api();
+    final p = await _pump(tester, api, pro: false, coachId: 'coach-1');
+    await pumpUntil(tester, () => p.proAsks == 1, describe: 'the Pro check');
+    await _settle(tester);
+
+    expect(api.applyCalls, 0);
+    expect(_freeLine, findsNothing);
+    expect(_card, findsNothing);
+  });
+
+  testWidgets('a coach-assigned plan: a Pro runner\'s result goes to the '
+      'server, which knows whether the coach is still active', (tester) async {
+    final api = _Api();
+    await _pump(tester, api, pro: true, coachId: 'coach-1');
+    await pumpUntil(tester, () => tester.any(_card),
+        describe: 'the adjustment card');
+    await _settle(tester);
+
+    expect(api.applyCalls, 1);
+  });
+
+  testWidgets('the card links its help guide', (tester) async {
+    final api = _Api();
+    await _pump(tester, api, pro: true);
+    await pumpUntil(tester, () => tester.any(_card),
+        describe: 'the adjustment card');
+    await _settle(tester);
+
+    expect(find.byKey(const Key('planAdjustGuide')), findsOneWidget);
+  });
+
   testWidgets('Pro: the result is applied once and the card says what changed',
       (tester) async {
     final api = _Api();
