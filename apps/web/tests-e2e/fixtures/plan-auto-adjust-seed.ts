@@ -50,6 +50,8 @@ export function missedLongRunWeek(index: number): SeedWorkout[] {
 export const MISSED_LONG_EXPECTED = {
 	trigger: 'missed_long_run',
 	weekIndex: 2,
+	/// The occurrence is the missed long run's own week, not the week changed.
+	missedWeekIndex: 1,
 	long: { week: 2, day: 5, before: 12000, after: 13800 },
 	easy: { week: 2, day: 0, before: 6000, after: 4200 }
 } as const;
