@@ -20,7 +20,7 @@
 --      callable by the role, none in `public` or `private` is open through
 --      PUBLIC, and it holds no write privilege on any table.
 begin;
-select plan(61);
+select plan(63);
 -- What each consent page opens is mcp_consent_page_test.sql's subject.
 select tests.connector_on_newest_page();
 
@@ -177,7 +177,7 @@ select is(
 select is(
   (select to_jsonb(w) - 'started_at' from mcp_session_workouts(p_workout_id => '3c000000-0000-4000-8000-000000000a05') w),
   jsonb_build_object(
-    'id', '3c000000-0000-4000-8000-000000000a05', 'title', null, 'duration_s', 1800,
+    'id', '3c000000-0000-4000-8000-000000000a05', 'title', null, 'title_withheld', false, 'duration_s', 1800,
     'plan_id', '3c000000-0000-4000-8000-000000000a06',
     'adherence', '{"completed":3}'::jsonb, 'step_results', '[]'::jsonb,
     'checkin', '{"label":"Back?","score":4}'::jsonb),
@@ -251,6 +251,28 @@ select is(
   (select (to_jsonb(w) -> 'step_results') from mcp_session_workouts(p_workout_id => '3c000000-0000-4000-8000-000000000a05') w),
   '[]'::jsonb,
   'mcp_session_workouts still returns the rest of the session without consent');
+
+-- Heart rate is never sent, with or without consent: a session title that
+-- names one is withheld as mcp_gym_workouts withholds a workout's. User
+-- triggers are off so the update is the title and nothing else.
+reset role;
+alter table public.gym_workouts disable trigger user;
+update gym_workouts set title = 'Recovery flow, HR under 120' where id = '3c000000-0000-4000-8000-000000000a05';
+set local role mcp_connector;
+select is(
+  (select jsonb_build_object('title', w.title, 'title_withheld', w.title_withheld)
+     from mcp_session_workouts(p_workout_id => '3c000000-0000-4000-8000-000000000a05') w),
+  '{"title":null,"title_withheld":true}'::jsonb,
+  'mcp_session_workouts withholds a session title that names a heart rate');
+reset role;
+update gym_workouts set title = 'Morning flow' where id = '3c000000-0000-4000-8000-000000000a05';
+alter table public.gym_workouts enable trigger user;
+set local role mcp_connector;
+select is(
+  (select jsonb_build_object('title', w.title, 'title_withheld', w.title_withheld)
+     from mcp_session_workouts(p_workout_id => '3c000000-0000-4000-8000-000000000a05') w),
+  '{"title":"Morning flow","title_withheld":false}'::jsonb,
+  'mcp_session_workouts returns a session title that names no heart rate');
 
 -- ── 5. A revoked grant reads nothing ──
 reset role;
