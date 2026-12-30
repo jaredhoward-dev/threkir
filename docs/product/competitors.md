@@ -67,7 +67,7 @@ The Android app already covers a surprising amount of ground for an in-developme
 
 Most of what this section used to gate has shipped — OAuth (Google + Apple sign-in), Strava live OAuth + webhook sync, BLE chest-strap HR, persistent disk tile cache, premium training endpoints + the matching UI (training plans, VDOT / VO₂ max, training load, recovery advice), the **live structured-workout execution loop** (Android — band overlay + planned-vs-actual review, see [workout_execution.md](../features/workout_execution.md)), **audio-coached / guided runs** (web preview library + mobile TTS execution), live spectator (Supabase Realtime path), segments + leaderboards (v1 + v2 tiered with KOM/QOM crowns), follows + kudos + comments + notifications inbox, clubs + events + posts, gear tracking, photos on runs, heatmap discovery (web + mobile). Today's genuinely deferred items, sourced from the `[ ]` rows in [roadmap.md](roadmap.md) Phase 3 + the unphased competitor-parity backlog:
 
-- ~~**Training-plan re-planning around missed sessions**~~ — no longer deferred. Tap-to-accept re-planning has shipped and is free (the missed-workout prompt, **Re-plan remaining weeks**, **Adaptive re-plan**, the break offer). The plan that adjusts itself without a tap, Runna's headline feature, is built for Pro on web and mobile and not yet released (issue #1753, [training.md § The plan that adjusts itself](../features/training.md#the-plan-that-adjusts-itself-pro-issue-1753)); it never adds load after a gap, never moves race day and never touches the taper, and the runner can keep the original week.
+- ~~**Training-plan re-planning around missed sessions**~~ — no longer deferred. Tap-to-accept re-planning has shipped and is free (the missed-workout prompt, **Re-plan remaining weeks**, **Adaptive re-plan**, the break offer). The plan that adjusts itself without a tap is built for Pro on web and mobile and not yet released (issue #1753, [training.md § The plan that adjusts itself](../features/training.md#the-plan-that-adjusts-itself-pro-issue-1753)); it never adds load after a gap, never moves race day and never touches the taper, and the runner can keep the original week.
 - **Push notifications (FCM / APNs)** — `device_tokens` table is shipped; the sender + client-side token registration are blocked on user-supplied Firebase / APNs credentials.
 - **Garmin Connect OAuth** — hard-blocked on the multi-day Garmin Developer Program application.
 - **Live spectator transport upgrade** — the Realtime fallback is live and shipping; the Go WebSocket hub at `apps/job_worker/internal/livehub/` is code-complete and awaits a Fly deploy.
@@ -207,7 +207,7 @@ Seven apps, each as **Positioning / Strengths / Weaknesses / Verdict**. For the 
 
 **Strengths:**
 - Best-in-class adaptive training plans for 5k, 10k, half marathon, marathon, and ultras
-- Plans adjust automatically based on missed sessions and recent performance
+- Plans can be reshaped after missed sessions: the runner skips or moves a single run, and after more than three missed workouts or a missed week the app offers Plan Realignment, a prompt with options that cannot be undone once confirmed (see [What each app says about a plan after missed sessions](#what-each-app-says-about-a-plan-after-missed-sessions-checked-2026-12-30))
 - Strong onboarding flow that captures fitness level, goals, and race date
 - Apple Watch app with workout-of-the-day push and live pacing prompts
 - Audio coaching during structured workouts (intervals, tempo, fartlek)
@@ -226,6 +226,20 @@ Seven apps, each as **Positioning / Strengths / Weaknesses / Verdict**. For the 
 - No social features at all (deliberate, but a gap if Strava starts pulling features over)
 
 **Verdict:** The most credible threat in the "training plans" space and the closest analogue to what Phase 3 of this app aims at. Their weakness is the lack of free tier and no route planning — both of which this app addresses. Watch the Strava integration carefully: if Strava bundles Runna into Premium, the pricing argument changes overnight.
+
+#### What each app says about a plan after missed sessions (checked 2026-12-30)
+
+Read from each company's own help pages, for a possible `/compare` row on "plan adjusts itself after missed sessions". The row was **not added**: `/compare` has Strava Free and Strava Pro columns and three cell values (Yes, No, Partial), with no "not stated" value, and Strava's pages do not settle the Strava Pro cell.
+
+| App | What its own pages say | Source (date on the page) |
+|---|---|---|
+| Strava, free | Training plans are listed as a subscription feature, so a free account has no plan to adjust. | [Strava subscription features](https://support.strava.com/en-us/articles/15402044-strava-subscription-features) (no date; "updated over 2 weeks ago" on 2026-12-30) |
+| Strava, subscription: running | New running plans can no longer be created on Strava's website and are "powered by Runna", which "is not part of the standard Strava subscription"; a plan already started can be finished. Nothing on the page says a plan changes after a missed session. The subscription feature list still names training plans "for running and cycling", so the two pages disagree. | [Training Plans for Runners](https://support.strava.com/en-us/articles/15401942-training-plans-for-runners) (2026-09-17) |
+| Strava, subscription: cycling | Workouts arrive by email the afternoon before. The athlete may rearrange or skip days by hand; a plan cannot be paused, and leaving one means starting again from the beginning. Nothing says the plan adapts to what was ridden. | [Training Plans for Cyclists](https://support.strava.com/hc/en-us/articles/216945377-Training-Plans-for-Cyclists) (2026-09-17) |
+| Strava + Runna bundle | A separate annual subscription for both apps; the page gives no regional price and says Runna is not part of the Family Plan. | [Strava and Runna Subscription FAQs](https://support.strava.com/en-us/articles/15401576-strava-and-runna-subscription-faqs) (2026-09-10) |
+| Runna | A single missed run is the runner's to skip or move. After more than three missed workouts or a missed week, a Plan Realignment prompt offers options (skip or rearrange the missed workouts, extend the plan, rebuild it to the same end date); "once confirmed, it can't be undone". The pages do not describe the plan changing with no action from the runner. | [Plan Realignment](https://support.runna.com/en/articles/18514748-runna-labs-how-to-use-the-plan-realignment-feature) (no date; "updated over 3 weeks ago" on 2026-12-30), [How and when to skip a run](https://support.runna.com/en/articles/15012850-how-and-when-to-skip-a-run-managing-missed-sessions-in-your-training-plan) (2026-08-31) |
+
+Not checked: the apps themselves (only the help pages were read), Runna's marketing pages, and any other competitor in this document. What a row would also need before it is added: a way to show that the self-adjusting plan is Threkir Pro on a page headed "Everything Strava Pro has, free", and a decision on whether Strava Pro is compared as the standard subscription or as the Runna bundle.
 
 ---
 

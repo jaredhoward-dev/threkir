@@ -60,12 +60,16 @@ class PlanBreakState {
   /// (`breakAnswerWasDismissal`), not an accepted change.
   final bool answerWasDismissal;
 
+  /// The stored answer itself (`plan_break_dismissed`), null until loaded.
+  final Object? dismissedPref;
+
   const PlanBreakState({
     this.found,
     this.showing = false,
     this.window,
     this.dismissalLoaded = false,
     this.answerWasDismissal = false,
+    this.dismissedPref,
   });
 
   static const none = PlanBreakState();
@@ -129,6 +133,7 @@ class PlanBreakCard extends StatefulWidget {
         found: found,
         dismissalLoaded: true,
         answerWasDismissal: breakAnswerWasDismissal(d.value),
+        dismissedPref: d.value,
         showing: breakOfferShowing(found, d.value, plan.id),
         window: breakWindow(found, d.value, plan.id, today),
       );

@@ -1082,10 +1082,10 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
         resumed: storedPlanPause(
             startedAt: p.lastPauseStartedAt, endedAt: p.lastPauseEndedAt),
         answeredBreak: answeredBreakPause(
+          planId: p.id,
           dismissalLoaded: brk.dismissalLoaded,
           offerShowing: brk.showing,
-          answerWasDismissal: brk.answerWasDismissal,
-          window: brk.window,
+          dismissedPref: brk.dismissedPref,
         ),
       ),
       handledKeys: handledKeys,

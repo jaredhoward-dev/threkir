@@ -85,7 +85,7 @@ test.describe('/settings/upgrade — free user', () => {
 		await expect(firstPerk).toContainText('A race plan that adjusts itself');
 		// The free re-plan suggestion is named as free, so the card never
 		// sells it as Pro.
-		await expect(firstPerk).toContainText('On Free, the plan suggests the change');
+		await expect(firstPerk).toContainText('On Free, the plan suggests a change');
 		await expect(proCard).toContainText(/AI Coach\s+—\s+10\/day/i);
 		await expect(proCard.getByTestId('pro-feat-plate-photo')).toContainText('Log meals from a photo');
 		await expect(proCard).toContainText(/Server route generation/i);
