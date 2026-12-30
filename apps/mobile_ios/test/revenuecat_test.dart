@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:purchases_flutter/purchases_flutter.dart'
@@ -94,6 +95,44 @@ void main() {
       // wrapper catches and returns false. The contract under test is
       // "no crashes on a host-test runner".
       expect(ok, isFalse);
+    });
+
+    test('the SDK is set up once, and a second user is a logIn', () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      const channel = MethodChannel('purchases_flutter');
+      final calls = <String>[];
+      final users = <Object?>[];
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        calls.add(call.method);
+        users.add((call.arguments as Map)['appUserId'] ??
+            (call.arguments as Map)['appUserID']);
+        if (call.method != 'logIn') return null;
+        return {
+          'created': false,
+          'customerInfo': {
+            'entitlements': {'all': <String, Object?>{}, 'active': <String, Object?>{}},
+            'allPurchaseDates': <String, Object?>{},
+            'activeSubscriptions': <String>[],
+            'allPurchasedProductIdentifiers': <String>[],
+            'nonSubscriptionTransactions': <Object?>[],
+            'firstSeen': '2026-10-01T00:00:00Z',
+            'originalAppUserId': 'user-2',
+            'allExpirationDates': <String, Object?>{},
+            'requestDate': '2026-10-14T00:00:00Z',
+          },
+        };
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+      expect(await configureRevenueCat('user-1', keyOverride: 'k'), isTrue);
+      expect(await configureRevenueCat('user-1', keyOverride: 'k'), isTrue);
+      expect(await configureRevenueCat('user-2', keyOverride: 'k'), isTrue);
+      expect(await configureRevenueCat('user-2', keyOverride: 'k'), isTrue);
+
+      expect(calls, ['setupPurchases', 'logIn']);
+      expect(users, ['user-1', 'user-2']);
     });
   });
 

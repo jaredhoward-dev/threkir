@@ -57,8 +57,10 @@ bool isRevenueCatConfigured({String? keyOverride}) {
 bool _configured = false;
 String? _configuredUserId;
 
-/// Idempotently configure the native SDK for [userId]. Re-configures
-/// when the user changes so tokens don't leak across sign-outs.
+/// Idempotently configure the native SDK for [userId]. The SDK is set up
+/// once per process; a different user after that is a `logIn`, which is how
+/// RevenueCat switches identity. Configuring a second time builds a second
+/// native instance beside the first.
 /// Returns `false` when no API key is available — caller falls
 /// through to the web URL where [webPaymentLinksAllowed] permits one.
 Future<bool> configureRevenueCat(
@@ -69,9 +71,13 @@ Future<bool> configureRevenueCat(
   if (key.isEmpty) return false;
   if (_configured && _configuredUserId == userId) return true;
   try {
-    final config = PurchasesConfiguration(key)..appUserID = userId;
-    await Purchases.configure(config);
-    _configured = true;
+    if (_configured) {
+      await Purchases.logIn(userId);
+    } else {
+      final config = PurchasesConfiguration(key)..appUserID = userId;
+      await Purchases.configure(config);
+      _configured = true;
+    }
     _configuredUserId = userId;
     return true;
   } catch (e) {
