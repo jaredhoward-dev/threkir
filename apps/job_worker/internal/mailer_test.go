@@ -130,7 +130,7 @@ func TestKindMute_OnlyEverSubtracts(t *testing.T) {
 // opted into everything from being emailed and pushed a provisional moderation
 // notice with no destination.
 func TestInAppOnlyKinds_NeverLeaveTheInbox(t *testing.T) {
-	for _, kind := range []string{"content_hidden", "plan_ai_edit", "effort_off_board", "effort_back_on_board"} {
+	for _, kind := range []string{"content_hidden", "plan_ai_edit", "plan_adjusted", "effort_off_board", "effort_back_on_board"} {
 		if !inAppOnlyKinds[kind] {
 			t.Fatalf("%s must be in-app only — see the inAppOnlyKinds rationale", kind)
 		}
@@ -225,6 +225,7 @@ func TestRenderNotificationEmail_AllKinds(t *testing.T) {
 		// Sent to the assigning coach, whose view of the athlete's plan is the
 		// same /plans/{id} page (decisions § 2230).
 		{"plan_ai_edit", NotificationRow{Kind: "plan_ai_edit", PlanID: &plan}, base + "/plans/plan-1"},
+		{"plan_adjusted", NotificationRow{Kind: "plan_adjusted", PlanID: &plan}, base + "/plans/plan-1"},
 		{"workout_reminder", NotificationRow{Kind: "workout_reminder"}, base + "/plans"},
 		// The athlete's plan page, where both sides see the request
 		// (decisions § 2382).
