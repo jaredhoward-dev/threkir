@@ -11537,7 +11537,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get proBenefitRacePlan =>
-      'Wenn du deinen Wettkampfplan öffnest, nachdem du eine Schlüsseleinheit, einen langen Lauf oder mehrere Tage am Stück verpasst hast, passt er sich selbst an.';
+      'Wenn du deinen Zielrennen-Plan öffnest, nachdem du eine Schlüsseleinheit, einen langen Lauf oder mehrere Tage am Stück verpasst hast, passt er sich selbst an.';
 
   @override
   String get proBenefitCoach =>
@@ -23999,15 +23999,15 @@ class AppLocalizationsDe extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       total,
       locale: localeName,
-      other: '$restored von $total Läufen wurden zurückgesetzt.',
-      one: '$restored von 1 Lauf wurde zurückgesetzt.',
+      other: 'Wiederhergestellt: $restored von $total Läufen.',
+      one: 'Wiederhergestellt: $restored von 1 Lauf.',
     );
     return '$_temp0 Die anderen sind schon erledigt oder wurden geändert.';
   }
 
   @override
   String get planAdjustKeptNone =>
-      'Nichts konnte zurückgesetzt werden. Diese Läufe sind schon erledigt oder wurden geändert.';
+      'Nichts konnte wiederhergestellt werden. Diese Läufe sind schon erledigt oder wurden geändert.';
 
   @override
   String planAdjustState(String day, String workout) {
@@ -24030,9 +24030,9 @@ class AppLocalizationsDe extends AppLocalizations {
       count,
       locale: localeName,
       other:
-          'Mit Pro hätte dein Plan $before in $after geändert und $count weitere Läufe.',
+          'Mit Pro hätte dein Plan $before in $after geändert, und dazu $count weitere Läufe.',
       one:
-          'Mit Pro hätte dein Plan $before in $after geändert und 1 weiteren Lauf.',
+          'Mit Pro hätte dein Plan $before in $after geändert, und dazu 1 weiteren Lauf.',
       zero: 'Mit Pro hätte dein Plan $before in $after geändert.',
     );
     return '$_temp0';
@@ -24406,7 +24406,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get planTrialFailed =>
-      'Der Test konnte nicht starten. Dein Plan ist gespeichert.';
+      'Der Testzeitraum konnte nicht starten. Dein Plan ist gespeichert.';
 
   @override
   String get planTrialStarted =>

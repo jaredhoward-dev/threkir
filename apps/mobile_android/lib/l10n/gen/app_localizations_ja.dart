@@ -10601,7 +10601,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get proSupportSubtitle => 'ブラウザで一回限りの寄付';
 
   @override
-  String get proBenefitsTitle => 'Pro でできること';
+  String get proBenefitsTitle => 'Proでできること';
 
   @override
   String get proBenefitRacePlan =>
@@ -10620,11 +10620,11 @@ class AppLocalizationsJa extends AppLocalizations {
   String get proBenefitMapMatch => 'ランの記録がより早く道路に合わせて補正されます。';
 
   @override
-  String get proPurchasePending => 'お支払いはまだ処理中です。完了すると Pro が有効になります。';
+  String get proPurchasePending => 'お支払いはまだ処理中です。完了するとProが有効になります。';
 
   @override
   String get proPurchaseUnavailable =>
-      '現在、このスマートフォンでは Pro を購入できません。アプリストアにサインインしているか確認してください。';
+      '現在、このスマートフォンではProを購入できません。アプリストアにサインインしているか確認してください。';
 
   @override
   String get aboutTitle => 'アプリ情報とアップデート';
@@ -22598,12 +22598,12 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String planTrialChargeAnnual(String price, String date) {
-    return '$dateに$priceのお支払いがあり、その後は解約するまで毎年かかります。';
+    return '$dateに$priceが請求され、その後は解約するまで毎年請求されます。';
   }
 
   @override
   String planTrialChargeMonthly(String price, String date) {
-    return '$dateに$priceのお支払いがあり、その後は解約するまで毎月かかります。';
+    return '$dateに$priceが請求され、その後は解約するまで毎月請求されます。';
   }
 
   @override
@@ -22621,10 +22621,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get planTrialNotNow => '今はしない';
 
   @override
-  String get planTrialCancelled => '請求はありません。プランは保存されています。';
+  String get planTrialCancelled => '請求は発生していません。プランは保存されています。';
 
   @override
-  String get planTrialFailed => '無料体験を始められませんでした。プランは保存されています。';
+  String get planTrialFailed => '無料トライアルを開始できませんでした。プランは保存されています。';
 
   @override
   String get planTrialStarted =>

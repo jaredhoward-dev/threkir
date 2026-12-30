@@ -696,7 +696,7 @@ export const messages = {
 	"planAdjust.becomes": "pasa a ser",
 	"planAdjust.keep": "Mantener la semana original",
 	"planAdjust.kept": "Tu semana original ha vuelto.",
-	"planAdjust.keptSome": "Se recuperaron {n} de {total, plural, one {# carrera} other {# carreras}}. Las demás ya están hechas o han cambiado.",
+	"planAdjust.keptSome": "Recuperadas: {n} de {total, plural, one {# carrera} other {# carreras}}. Las demás ya están hechas o han cambiado.",
 	"planAdjust.keptNone": "No se pudo recuperar nada. Esas carreras ya están hechas o han cambiado.",
 	"planAdjust.keepFailed": "No se pudo recuperar tu semana original: {error}",
 	"planAdjust.proChange": "Con Pro, tu plan habría cambiado {before} por {after}.",

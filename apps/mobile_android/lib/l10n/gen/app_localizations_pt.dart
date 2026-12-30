@@ -11537,7 +11537,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get proBenefitRacePlan =>
-      'Quando abre o seu plano de prova depois de falhar um treino-chave, um treino longo ou vários dias seguidos, ele ajusta-se sozinho.';
+      'Quando abre o seu plano de prova depois de falhar uma sessão-chave, um longão ou vários dias seguidos, ele ajusta-se sozinho.';
 
   @override
   String get proBenefitCoach =>
@@ -23982,11 +23982,11 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get planAdjustWhyMissedSession =>
-      'Falhou um treino-chave, por isso passámo-lo para um dia leve.';
+      'Falhou uma sessão-chave, por isso passámo-la para um dia leve.';
 
   @override
   String get planAdjustWhyMissedLongRun =>
-      'Falhou um treino longo, por isso o seu próximo treino longo é mais longo e as suas corridas leves são mais curtas.';
+      'Falhou um longão, por isso o seu próximo longão é mais longo e as suas corridas leves são mais curtas.';
 
   @override
   String get planAdjustWhyMissedDays =>
@@ -24027,8 +24027,8 @@ class AppLocalizationsPt extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       total,
       locale: localeName,
-      other: '$restored de $total corridas foram repostas.',
-      one: '$restored de 1 corrida foi reposta.',
+      other: 'Repostas: $restored de $total corridas.',
+      one: 'Repostas: $restored de 1 corrida.',
     );
     return '$_temp0 As outras já estão feitas ou foram alteradas.';
   }
@@ -24401,7 +24401,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get planTrialBody =>
-      'Com o Pro, o seu plano ajusta-se sozinho quando o abre depois de falhar um treino-chave, um treino longo ou vários dias seguidos.';
+      'Com o Pro, o seu plano ajusta-se sozinho quando o abre depois de falhar uma sessão-chave, um longão ou vários dias seguidos.';
 
   @override
   String planTrialChargeAnnual(String price, String date) {
@@ -24437,7 +24437,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get planTrialStarted =>
-      'O Pro está ativo. O seu plano passa a ajustar-se sozinho quando o abre depois de falhar um treino-chave, um treino longo ou vários dias seguidos.';
+      'O Pro está ativo. O seu plano passa a ajustar-se sozinho quando o abre depois de falhar uma sessão-chave, um longão ou vários dias seguidos.';
 
   @override
   String get planTrialDone => 'Ver o meu plano';
@@ -41505,7 +41505,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get proBenefitRacePlan =>
-      'Quando você abre o seu plano de prova depois de perder um treino-chave, um longão ou vários dias seguidos, ele se ajusta sozinho.';
+      'Quando você abre o seu plano de prova depois de perder uma sessão-chave, um longão ou vários dias seguidos, ele se ajusta sozinho.';
 
   @override
   String get proBenefitCoach =>
@@ -53943,7 +53943,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get planAdjustWhyMissedSession =>
-      'Você perdeu um treino-chave, por isso ele foi passado para um dia leve.';
+      'Você perdeu uma sessão-chave, por isso ela foi passada para um dia leve.';
 
   @override
   String get planAdjustWhyMissedLongRun =>
@@ -53988,8 +53988,8 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
     String _temp0 = intl.Intl.pluralLogic(
       total,
       locale: localeName,
-      other: '$restored de $total corridas foram restauradas.',
-      one: '$restored de 1 corrida foi restaurada.',
+      other: 'Restauradas: $restored de $total corridas.',
+      one: 'Restauradas: $restored de 1 corrida.',
     );
     return '$_temp0 As outras já foram feitas ou mudaram.';
   }
@@ -54363,7 +54363,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get planTrialBody =>
-      'Com o Pro, o seu plano se ajusta sozinho quando você o abre depois de perder um treino-chave, um longão ou vários dias seguidos.';
+      'Com o Pro, o seu plano se ajusta sozinho quando você o abre depois de perder uma sessão-chave, um longão ou vários dias seguidos.';
 
   @override
   String planTrialChargeAnnual(String price, String date) {
@@ -54398,7 +54398,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get planTrialStarted =>
-      'O Pro está ativo. Agora o seu plano se ajusta sozinho quando você o abre depois de perder um treino-chave, um longão ou vários dias seguidos.';
+      'O Pro está ativo. Agora o seu plano se ajusta sozinho quando você o abre depois de perder uma sessão-chave, um longão ou vários dias seguidos.';
 
   @override
   String get planTrialDone => 'Ver meu plano';
