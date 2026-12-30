@@ -140,19 +140,16 @@ export function occurrenceHandled(rows: readonly AdjustmentRow[], occurrenceKey:
 
 /// What a failed `apply_plan_adjustment` or `revert_plan_adjustment` means:
 ///  - `pro_required` (PADJ1): the runner is not Pro; describe, do not write;
-///  - `coach_assigned_plan` (PADJ2): a coach's plan never adjusts itself;
 ///  - `stale` (PADJ3): the plan changed under the engine; read it again;
 ///  - `refused` (22023, 42501): the server's rules or ownership said no;
 ///  - `failed`: anything else, the network included.
-export type AdjustErrorKind = 'pro_required' | 'coach_assigned_plan' | 'stale' | 'refused' | 'failed';
+export type AdjustErrorKind = 'pro_required' | 'stale' | 'refused' | 'failed';
 
 export function adjustErrorKind(err: unknown): AdjustErrorKind {
 	const code = typeof err === 'object' && err !== null ? (err as { code?: unknown }).code : undefined;
 	switch (code) {
 		case 'PADJ1':
 			return 'pro_required';
-		case 'PADJ2':
-			return 'coach_assigned_plan';
 		case 'PADJ3':
 			return 'stale';
 		case '22023':

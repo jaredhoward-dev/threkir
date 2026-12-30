@@ -1561,15 +1561,11 @@
 	);
 
 	/// The plan that adjusts itself (issue #1753, decisions § 3582) runs where
-	/// the missed-workout prompt may, once the runs are read, and never on a
-	/// plan another coach assigned. While its card answers a recent miss the prompt
-	/// stays away, so one miss never gets two cards.
-	let planAdjustActive = $derived(
-		missedPromptOpen &&
-			!loading &&
-			recentRunsLoaded &&
-			(plan?.assigned_by_coach_id == null || plan.assigned_by_coach_id === auth.user?.id)
-	);
+	/// the missed-workout prompt may, once the runs are read. A plan a coach
+	/// assigned adjusts too, and the server tells that coach (decisions
+	/// § 3596). While its card answers a recent miss the prompt stays away, so
+	/// one miss never gets two cards.
+	let planAdjustActive = $derived(missedPromptOpen && !loading && recentRunsLoaded);
 	let planAdjustCovers = $state(false);
 	let planAdjustChecked = $state(false);
 	/// Misses "Let it go" answered since the rows were read: with the rows'

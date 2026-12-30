@@ -188,7 +188,6 @@ test('an occurrence already adjusted is handled, reverted or not', () => {
 
 test('each server refusal maps to its own state', () => {
 	assert.equal(adjustErrorKind({ code: 'PADJ1', message: 'pro_required' }), 'pro_required');
-	assert.equal(adjustErrorKind({ code: 'PADJ2', message: 'coach_assigned_plan' }), 'coach_assigned_plan');
 	assert.equal(adjustErrorKind({ code: 'PADJ3', message: 'stale' }), 'stale');
 	assert.equal(adjustErrorKind({ code: '22023' }), 'refused');
 	assert.equal(adjustErrorKind({ code: '42501' }), 'refused');
