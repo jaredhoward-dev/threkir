@@ -5,13 +5,16 @@ import {
 	ADJUSTMENT_CARD_DAYS,
 	adjustErrorKind,
 	adjustmentCoversRecentMiss,
+	autoAdjustPause,
 	latestAdjustment,
 	occurrenceHandled,
 	parseAdjustTrigger,
+	previewLinkAction,
 	resultAdjustmentLines,
 	storedAdjustmentLines,
 	type AdjustmentRow,
 } from './plan_adjust_view';
+import { autoAdjustKey } from './plan_auto_adjust';
 
 const NOW = Date.parse('2026-03-20T12:00:00Z');
 const DAY = 86_400_000;
@@ -185,4 +188,61 @@ test('a network failure and anything unknown is a plain failure', () => {
 
 test('the message alone never decides: a Pro refusal is read from the code', () => {
 	assert.equal(adjustErrorKind({ message: 'pro_required' }), 'failed');
+});
+
+test("the engine's own key for a reverted adjustment still counts as handled", () => {
+	const key = autoAdjustKey('plan-1', 'missed_long_run', 2);
+	assert.equal(key, 'missed_long_run:plan-1:w2');
+	const rows = [row({ occurrence_key: key, reverted_at: new Date(NOW).toISOString() })];
+	assert.equal(occurrenceHandled(rows, key), true);
+	assert.equal(occurrenceHandled(rows, autoAdjustKey('plan-1', 'missed_long_run', 3)), false);
+	assert.equal(occurrenceHandled(rows, autoAdjustKey('plan-1', 'missed_session', 2)), false);
+});
+
+const PREF = { plan_id: 'plan-1', from: '2026-03-01', until: '2026-03-12' };
+
+test('an answered break in this plan is the pause', () => {
+	assert.deepEqual(
+		autoAdjustPause({ planId: 'plan-1', breakOfferQuiet: true, dismissedPref: PREF, resumed: null }),
+		{ fromIso: '2026-03-01', untilIso: '2026-03-12' },
+	);
+});
+
+test('no pause is passed while the break offer shows or loads', () => {
+	const resumed = { planId: 'plan-1', fromIso: '2026-03-01', untilIso: '2026-03-12' };
+	assert.equal(autoAdjustPause({ planId: 'plan-1', breakOfferQuiet: false, dismissedPref: PREF, resumed }), null);
+});
+
+test('a plan resumed on this page outranks an older answered break', () => {
+	const resumed = { planId: 'plan-1', fromIso: '2026-03-14', untilIso: '2026-03-20' };
+	assert.deepEqual(
+		autoAdjustPause({ planId: 'plan-1', breakOfferQuiet: true, dismissedPref: PREF, resumed }),
+		{ fromIso: '2026-03-14', untilIso: '2026-03-20' },
+	);
+});
+
+test("another plan's break or resume is not this plan's pause", () => {
+	const resumed = { planId: 'plan-2', fromIso: '2026-03-14', untilIso: '2026-03-20' };
+	assert.equal(
+		autoAdjustPause({ planId: 'plan-1', breakOfferQuiet: true, dismissedPref: { ...PREF, plan_id: 'plan-2' }, resumed }),
+		null,
+	);
+});
+
+test('a pause that reads wrong is no pause', () => {
+	for (const pref of [null, 'x', [], { ...PREF, from: 'March' }, { ...PREF, until: 12 }, { ...PREF, from: '2026-03-13' }]) {
+		assert.equal(autoAdjustPause({ planId: 'plan-1', breakOfferQuiet: true, dismissedPref: pref, resumed: null }), null);
+	}
+});
+
+test('a preview link opens at once for a free runner or where the plan cannot adjust itself', () => {
+	assert.equal(previewLinkAction({ adjustActive: true, pro: false, checked: false, covers: false }), 'open');
+	assert.equal(previewLinkAction({ adjustActive: false, pro: true, checked: false, covers: false }), 'open');
+});
+
+test("a Pro runner's preview link waits for the check, then yields to the adjustment", () => {
+	assert.equal(previewLinkAction({ adjustActive: true, pro: true, checked: false, covers: false }), 'wait');
+	assert.equal(previewLinkAction({ adjustActive: true, pro: true, checked: false, covers: true }), 'wait');
+	assert.equal(previewLinkAction({ adjustActive: true, pro: true, checked: true, covers: true }), 'plan_only');
+	assert.equal(previewLinkAction({ adjustActive: true, pro: true, checked: true, covers: false }), 'open');
 });

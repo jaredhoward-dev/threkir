@@ -6,6 +6,7 @@
  */
 
 import type { AutoAdjustResult, AutoAdjustTrigger, AutoAdjustWorkoutState } from './plan_auto_adjust';
+import { breakWindow } from './plan_break';
 
 /// How long an adjustment stays on the plan page after it was made.
 export const ADJUSTMENT_CARD_DAYS = 14;
@@ -156,4 +157,46 @@ export function adjustErrorKind(err: unknown): AdjustErrorKind {
 		default:
 			return 'failed';
 	}
+}
+
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/// The `pause` the plan page hands `autoAdjustPlan`, or null. A plan resumed
+/// on this page comes first (`resumed`: the day it was paused to the day it
+/// was resumed; the server keeps no record of a finished pause, so only the
+/// page that resumed it knows). Otherwise it is the break the runner last
+/// answered in this plan (`plan_break_dismissed`). Never while the break
+/// offer is showing or still loading: the runner has not yet chosen what to
+/// do with the missed weeks.
+export function autoAdjustPause(input: {
+	planId: string;
+	breakOfferQuiet: boolean;
+	dismissedPref: unknown;
+	resumed: { planId: string; fromIso: string; untilIso: string } | null;
+}): { fromIso: string; untilIso: string } | null {
+	if (!input.breakOfferQuiet) return null;
+	const resumed = input.resumed?.planId === input.planId ? input.resumed : null;
+	const found = resumed ?? breakWindow(null, input.dismissedPref, input.planId, '');
+	if (!found || !ISO_DAY.test(found.fromIso) || !ISO_DAY.test(found.untilIso)) return null;
+	if (found.fromIso > found.untilIso) return null;
+	return { fromIso: found.fromIso, untilIso: found.untilIso };
+}
+
+/// What a link that opens a re-plan preview on the plan page (`?makeup=1`,
+/// `?review=`) does when the plan may also adjust itself. A Pro runner's
+/// automatic adjustment wins: the link waits for the check, and when the
+/// adjustment card answers a recent miss it only opens the plan, as it does
+/// under the break offer, so one miss is never changed twice. A free runner's
+/// plan is never written, so their link opens its preview at once.
+export type PreviewLinkAction = 'open' | 'wait' | 'plan_only';
+
+export function previewLinkAction(input: {
+	adjustActive: boolean;
+	pro: boolean;
+	checked: boolean;
+	covers: boolean;
+}): PreviewLinkAction {
+	if (!input.adjustActive || !input.pro) return 'open';
+	if (!input.checked) return 'wait';
+	return input.covers ? 'plan_only' : 'open';
 }
