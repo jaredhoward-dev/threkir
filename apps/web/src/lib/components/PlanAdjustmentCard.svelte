@@ -46,6 +46,7 @@
 		/// showing or pending (the offer outranks this card).
 		active: boolean;
 		weeks: () => ReplanWeek[];
+		/// The pause the runner has just come back from (`autoAdjustPause`).
 		pause?: { fromIso: string; untilIso: string } | null;
 		/// The plan's rows changed on the server: read them again, in place.
 		onchanged: () => void | Promise<void>;
@@ -128,6 +129,8 @@
 	$effect(() => {
 		void planId;
 		void today;
+		void pause?.fromIso;
+		void pause?.untilIso;
 		if (active) {
 			untrack(() => void check());
 		} else {

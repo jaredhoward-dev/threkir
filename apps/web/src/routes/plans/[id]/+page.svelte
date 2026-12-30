@@ -73,6 +73,7 @@
 	import PlanRecapCard from '#lib/components/PlanRecapCard.svelte';
 	import PlanBreakCard from '#lib/components/PlanBreakCard.svelte';
 	import PlanAdjustmentCard from '#lib/components/PlanAdjustmentCard.svelte';
+	import { autoAdjustPause } from '#lib/training/plan_adjust_view.ts';
 	import { loadBreakContext } from '#lib/core/plan_break_context.ts';
 	import { breakState, type BreakContext } from '#lib/training/plan_break_state.ts';
 	import MissedWorkoutPrompt, { missedPromptFromRows } from '#lib/components/MissedWorkoutPrompt.svelte';
@@ -920,7 +921,9 @@
 		bulkBusy = true;
 		try {
 			const shift = resumeOffer;
+			const pausedOn = plan.paused_at ? formatISO(new Date(plan.paused_at)) : null;
 			await resumePlan(plan.id, auth.user.id, shift);
+			resumedPause = pausedOn ? { planId: plan.id, fromIso: pausedOn, untilIso: today } : null;
 			showToast(shift ? m('planDetail.resumeShiftedDone', { n: shift.weeks }) : m('planDetail.resumeDone'));
 			await reloadAndOfferAnchor();
 		} catch (e) {
@@ -1564,6 +1567,19 @@
 			(plan?.assigned_by_coach_id == null || plan.assigned_by_coach_id === auth.user?.id)
 	);
 	let planAdjustCovers = $state(false);
+	/// The pause a resume on this page just ended. The server clears
+	/// `paused_at` on resume, so nothing else remembers it.
+	let resumedPause = $state<{ planId: string; fromIso: string; untilIso: string } | null>(null);
+	let planAdjustPause = $derived(
+		plan
+			? autoAdjustPause({
+					planId: plan.id,
+					breakOfferQuiet: planBreakQuiet,
+					dismissedPref: breakContext?.dismissedPref,
+					resumed: resumedPause
+				})
+			: null
+	);
 	let missedPromptShown = $derived(missedPromptOpen && !planAdjustCovers);
 
 	let todayWorkout = $derived(
@@ -2158,6 +2174,7 @@
 			{today}
 			active={planAdjustActive}
 			weeks={buildReplanInput}
+			pause={planAdjustPause}
 			onchanged={() => load({ inPlace: true })}
 			oncovers={(covers) => (planAdjustCovers = covers)}
 		/>
