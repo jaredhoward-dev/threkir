@@ -6,7 +6,7 @@ This page is the engine's rule book. The pure engine is the `plan_auto_adjust` p
 
 ## How it runs
 
-1. When the runner opens the app, the client calls `autoAdjustPlan({ planId, weeks, todayIso, pause })` with the same `ReplanWeek` snapshot `replanRemaining` takes. `pause` is the window `breakWindow` (`plan_break`) returns, or null.
+1. When the runner opens the app, the client calls `autoAdjustPlan({ planId, weeks, todayIso, pause })` with the same `ReplanWeek` snapshot `replanRemaining` takes. `pause` is the pause the runner has just come back from, or null: the window of a break offer they have answered (`breakWindow` in `plan_break`, once the offer is no longer showing) or of a paused plan they have resumed. A host does not pass a break whose offer is still on screen, or the week would be eased before the runner has chosen what to do with the missed weeks.
 2. The engine returns **at most one** adjustment, or null when the plan stands as it is.
 3. For a Pro runner the client sends it to `apply_plan_adjustment` (`autoAdjustChangesJson` writes `p_changes`). The server re-checks every rule below against the stored plan, applies the changes in one transaction and records a `plan_adjustments` row. The runner sees what changed and why, with **Keep the original week** (`revert_plan_adjustment`).
 4. A free runner's client only describes the result. Nothing is written.
@@ -62,7 +62,7 @@ In a plan whose long runs only ever grow, the next long run is already longer th
 
 ### A missed key session (`missed_session`)
 
-The missed day is in the past and stays as it is. If an easy day still ahead in the same plan week has no hard day (a key session, a long run or a race, done or still to come) on either side of it, that day takes the missed session's kind, at the smaller of the two distances, so the week's distance does not grow. Keeping an easy day between hard days is the same hard-easy rule the plan editor's quality kinds (`tempo`, `interval`, `marathon_pace`) are grouped for. When no such day is left the session is let go: two hard days in a row to catch up is how runners get hurt.
+The missed day is in the past and stays as it is. If an easy day still ahead in the same plan week has no hard day (a key session, a long run or a race, done or still to come) on either side of it, that day takes the missed session's kind, at the smaller of the two distances, so the week's distance does not grow. The key kinds are the `tempo`, `interval` and `marathon_pace` set the rest of the training code calls quality. When no such day is left the session is let go: two hard days in a row to catch up is how runners get hurt.
 
 Because the easy day changes kind, the server clears its pace and structure; the moved session is a plain session of that kind and distance.
 
