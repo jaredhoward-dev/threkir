@@ -11233,7 +11233,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get proSubscribeSubtitleConfigured =>
-      '10 AI coach messages a day + priority processing. Auto-renews monthly until cancelled in Settings → Subscriptions.';
+      'Auto-renews monthly until cancelled in Settings → Subscriptions.';
 
   @override
   String get proSubscribeSubtitleWeb =>
@@ -11261,7 +11261,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get proSubscribeSubtitleConfiguredAnnual =>
-      '10 AI coach messages a day + priority processing. Billed once a year. Auto-renews yearly until cancelled in Settings → Subscriptions.';
+      'Billed once a year. Auto-renews yearly until cancelled in Settings → Subscriptions.';
 
   @override
   String proIntroDays(int count) {
@@ -11394,6 +11394,35 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get proSupportSubtitle => 'One-off donation in your browser';
+
+  @override
+  String get proBenefitsTitle => 'What you get with Pro';
+
+  @override
+  String get proBenefitRacePlan =>
+      'Your training plan for a race changes itself when you miss a run.';
+
+  @override
+  String get proBenefitCoach =>
+      '10 AI Coach messages a day instead of 2, with longer answers.';
+
+  @override
+  String get proBenefitPlatePhoto => 'Log a meal by taking a photo of it.';
+
+  @override
+  String get proBenefitRouteGen =>
+      'Better loop routes, closer to the distance you ask for.';
+
+  @override
+  String get proBenefitMapMatch => 'Your runs are matched to roads sooner.';
+
+  @override
+  String get proPurchasePending =>
+      'Your payment is still going through. Pro turns on when it is done.';
+
+  @override
+  String get proPurchaseUnavailable =>
+      'You can\'t buy Pro on this phone right now. Check that you are signed in to the app store.';
 
   @override
   String get aboutTitle => 'About & updates';

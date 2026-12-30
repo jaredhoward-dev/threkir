@@ -14545,7 +14545,7 @@
       }
     }
   },
-  "proSubscribeSubtitleConfigured": "10 AI coach messages a day + priority processing. Auto-renews monthly until cancelled in Settings → Subscriptions.",
+  "proSubscribeSubtitleConfigured": "Auto-renews monthly until cancelled in Settings → Subscriptions.",
   "@proSubscribeSubtitleConfigured": {
     "description": "Pro tile subtitle when in-app purchase is configured"
   },
@@ -14589,7 +14589,7 @@
       }
     }
   },
-  "proSubscribeSubtitleConfiguredAnnual": "10 AI coach messages a day + priority processing. Billed once a year. Auto-renews yearly until cancelled in Settings → Subscriptions.",
+  "proSubscribeSubtitleConfiguredAnnual": "Billed once a year. Auto-renews yearly until cancelled in Settings → Subscriptions.",
   "@proSubscribeSubtitleConfiguredAnnual": {
     "description": "Pro subscribe tile subtitle when the yearly plan is selected: billing period and renewal terms"
   },
@@ -14765,6 +14765,38 @@
   "proSupportSubtitle": "One-off donation in your browser",
   "@proSupportSubtitle": {
     "description": "Subtitle of the Support the app tile"
+  },
+  "proBenefitsTitle": "What you get with Pro",
+  "@proBenefitsTitle": {
+    "description": "Heading above the list of what a Pro subscription gives, on the Pro screen"
+  },
+  "proBenefitRacePlan": "Your training plan for a race changes itself when you miss a run.",
+  "@proBenefitRacePlan": {
+    "description": "First Pro benefit: the training plan for a race re-plans itself after a missed run. The free app only suggests a change the runner must accept"
+  },
+  "proBenefitCoach": "10 AI Coach messages a day instead of 2, with longer answers.",
+  "@proBenefitCoach": {
+    "description": "Pro benefit: the AI Coach daily message limit is 10 instead of the free 2, and answers may be longer"
+  },
+  "proBenefitPlatePhoto": "Log a meal by taking a photo of it.",
+  "@proBenefitPlatePhoto": {
+    "description": "Pro benefit: log food from a photo of the meal"
+  },
+  "proBenefitRouteGen": "Better loop routes, closer to the distance you ask for.",
+  "@proBenefitRouteGen": {
+    "description": "Pro benefit: the route builder's generated loops are better and closer to the asked distance. Free runners still get generated loops"
+  },
+  "proBenefitMapMatch": "Your runs are matched to roads sooner.",
+  "@proBenefitMapMatch": {
+    "description": "Pro benefit: a recorded run is matched to roads ahead of free runners' runs"
+  },
+  "proPurchasePending": "Your payment is still going through. Pro turns on when it is done.",
+  "@proPurchasePending": {
+    "description": "Banner after a Pro purchase the store accepted but has not charged yet (a pending payment)"
+  },
+  "proPurchaseUnavailable": "You can't buy Pro on this phone right now. Check that you are signed in to the app store.",
+  "@proPurchaseUnavailable": {
+    "description": "Banner when the store says this device or account cannot buy right now"
   },
   "aboutTitle": "About & updates",
   "@aboutTitle": {

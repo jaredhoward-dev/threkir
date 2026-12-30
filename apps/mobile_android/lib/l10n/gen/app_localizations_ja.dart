@@ -10445,7 +10445,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get proSubscribeSubtitleConfigured =>
-      'AIコーチへのメッセージ1日10件 + 優先処理。設定 → サブスクリプションで解約するまで毎月自動更新されます。';
+      '設定 → サブスクリプションで解約するまで毎月自動更新されます。';
 
   @override
   String get proSubscribeSubtitleWeb =>
@@ -10473,7 +10473,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get proSubscribeSubtitleConfiguredAnnual =>
-      'AIコーチへのメッセージ1日10件 + 優先処理。年に1回請求されます。設定 → サブスクリプションで解約するまで毎年自動更新されます。';
+      '年に1回請求されます。設定 → サブスクリプションで解約するまで毎年自動更新されます。';
 
   @override
   String proIntroDays(int count) {
@@ -10599,6 +10599,31 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get proSupportSubtitle => 'ブラウザで一回限りの寄付';
+
+  @override
+  String get proBenefitsTitle => 'Pro でできること';
+
+  @override
+  String get proBenefitRacePlan => 'ランを休んだとき、レースに向けたトレーニングプランが自動で調整されます。';
+
+  @override
+  String get proBenefitCoach => 'AIコーチへのメッセージが1日2件から10件に増え、回答も長くなります。';
+
+  @override
+  String get proBenefitPlatePhoto => '食事の写真を撮るだけで記録できます。';
+
+  @override
+  String get proBenefitRouteGen => '希望の距離により近い、より良い周回ルートを作れます。';
+
+  @override
+  String get proBenefitMapMatch => 'ランの記録がより早く道路に合わせて補正されます。';
+
+  @override
+  String get proPurchasePending => 'お支払いはまだ処理中です。完了すると Pro が有効になります。';
+
+  @override
+  String get proPurchaseUnavailable =>
+      '現在、このスマートフォンでは Pro を購入できません。アプリストアにサインインしているか確認してください。';
 
   @override
   String get aboutTitle => 'アプリ情報とアップデート';

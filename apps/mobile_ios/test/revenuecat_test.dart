@@ -9,7 +9,8 @@ import 'package:purchases_flutter/purchases_flutter.dart'
         IntroEligibilityStatus,
         IntroductoryPrice,
         PackageType,
-        PeriodUnit;
+        PeriodUnit,
+        PurchasesErrorCode;
 
 import '../lib/revenuecat.dart';
 import '../lib/store_links.dart';
@@ -101,6 +102,57 @@ void main() {
         () async {
       final r = await startProCheckout('user-1', plan: ProPlan.annual);
       expect(r, PurchaseResult.notConfigured);
+    });
+  });
+
+  group('purchaseResultForError', () {
+    test('a dismissed sheet is a cancel, not a failure', () {
+      expect(purchaseResultForError(PurchasesErrorCode.purchaseCancelledError),
+          PurchaseResult.cancelled);
+    });
+
+    test('a payment the store has not collected yet is pending', () {
+      expect(purchaseResultForError(PurchasesErrorCode.paymentPendingError),
+          PurchaseResult.pending);
+    });
+
+    test('billing switched off or a product not sold here is unavailable', () {
+      expect(purchaseResultForError(PurchasesErrorCode.purchaseNotAllowedError),
+          PurchaseResult.unavailable);
+      expect(
+          purchaseResultForError(
+              PurchasesErrorCode.productNotAvailableForPurchaseError),
+          PurchaseResult.unavailable);
+    });
+
+    test('a store or network problem is a failure worth retrying', () {
+      for (final code in [
+        PurchasesErrorCode.storeProblemError,
+        PurchasesErrorCode.networkError,
+        PurchasesErrorCode.unknownError,
+      ]) {
+        expect(purchaseResultForError(code), PurchaseResult.failed);
+      }
+    });
+  });
+
+  group('reclaimOwnedPro', () {
+    test('an owned purchase that restores Pro counts as purchased', () async {
+      expect(
+        await reclaimOwnedPro(() async => customerWithActive(
+            {proEntitlementId: activeEntitlement(proEntitlementId)})),
+        PurchaseResult.purchased,
+      );
+    });
+
+    test('a restore that brings back no Pro is a failure', () async {
+      expect(await reclaimOwnedPro(() async => customerWithActive(const {})),
+          PurchaseResult.failed);
+    });
+
+    test('a restore that throws is a failure, not a crash', () async {
+      expect(await reclaimOwnedPro(() async => throw StateError('offline')),
+          PurchaseResult.failed);
     });
   });
 

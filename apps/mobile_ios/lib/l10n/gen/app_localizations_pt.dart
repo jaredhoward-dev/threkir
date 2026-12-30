@@ -11370,7 +11370,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get proSubscribeSubtitleConfigured =>
-      '10 mensagens por dia ao Coach de IA + processamento prioritário. Renova automaticamente todos os meses até ser cancelado em Definições → Subscrições.';
+      'Renova automaticamente todos os meses até ser cancelado em Definições → Subscrições.';
 
   @override
   String get proSubscribeSubtitleWeb =>
@@ -11398,7 +11398,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get proSubscribeSubtitleConfiguredAnnual =>
-      '10 mensagens por dia ao Coach de IA + processamento prioritário. Cobrado uma vez por ano. Renova automaticamente todos os anos até ser cancelado em Definições → Subscrições.';
+      'Cobrado uma vez por ano. Renova automaticamente todos os anos até ser cancelado em Definições → Subscrições.';
 
   @override
   String proIntroDays(int count) {
@@ -11531,6 +11531,37 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get proSupportSubtitle => 'Doação única no seu navegador';
+
+  @override
+  String get proBenefitsTitle => 'O que recebe com o Pro';
+
+  @override
+  String get proBenefitRacePlan =>
+      'O seu plano de treino para uma prova ajusta-se sozinho quando falha uma corrida.';
+
+  @override
+  String get proBenefitCoach =>
+      '10 mensagens por dia ao Coach de IA em vez de 2, com respostas mais longas.';
+
+  @override
+  String get proBenefitPlatePhoto =>
+      'Registe uma refeição tirando-lhe uma fotografia.';
+
+  @override
+  String get proBenefitRouteGen =>
+      'Melhores percursos circulares, mais perto da distância que pede.';
+
+  @override
+  String get proBenefitMapMatch =>
+      'As suas corridas são ajustadas às estradas mais cedo.';
+
+  @override
+  String get proPurchasePending =>
+      'O seu pagamento ainda está a ser processado. O Pro fica ativo quando terminar.';
+
+  @override
+  String get proPurchaseUnavailable =>
+      'De momento não pode comprar o Pro neste telemóvel. Verifique se tem sessão iniciada na loja de aplicações.';
 
   @override
   String get aboutTitle => 'Sobre e atualizações';
@@ -41170,7 +41201,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get proSubscribeSubtitleConfigured =>
-      '10 mensagens por dia para o Coach de IA + processamento prioritário. Renova automaticamente todo mês até ser cancelado em Configurações → Assinaturas.';
+      'Renova automaticamente todo mês até ser cancelado em Configurações → Assinaturas.';
 
   @override
   String get proSubscribeSubtitleWeb =>
@@ -41198,7 +41229,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get proSubscribeSubtitleConfiguredAnnual =>
-      '10 mensagens por dia para o Coach de IA + processamento prioritário. Cobrado uma vez por ano. Renova automaticamente todo ano até ser cancelado em Configurações → Assinaturas.';
+      'Cobrado uma vez por ano. Renova automaticamente todo ano até ser cancelado em Configurações → Assinaturas.';
 
   @override
   String proIntroDays(int count) {
@@ -41331,6 +41362,37 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get proSupportSubtitle => 'Doação única no seu navegador';
+
+  @override
+  String get proBenefitsTitle => 'O que você recebe com o Pro';
+
+  @override
+  String get proBenefitRacePlan =>
+      'Seu plano de treino para uma prova se ajusta sozinho quando você perde uma corrida.';
+
+  @override
+  String get proBenefitCoach =>
+      '10 mensagens por dia para o Coach de IA em vez de 2, com respostas mais longas.';
+
+  @override
+  String get proBenefitPlatePhoto =>
+      'Registre uma refeição tirando uma foto dela.';
+
+  @override
+  String get proBenefitRouteGen =>
+      'Percursos circulares melhores, mais perto da distância que você pede.';
+
+  @override
+  String get proBenefitMapMatch =>
+      'Suas corridas são ajustadas às ruas mais cedo.';
+
+  @override
+  String get proPurchasePending =>
+      'Seu pagamento ainda está sendo processado. O Pro é ativado quando terminar.';
+
+  @override
+  String get proPurchaseUnavailable =>
+      'No momento você não pode comprar o Pro neste celular. Verifique se você está conectado à loja de aplicativos.';
 
   @override
   String get aboutTitle => 'Sobre e atualizações';

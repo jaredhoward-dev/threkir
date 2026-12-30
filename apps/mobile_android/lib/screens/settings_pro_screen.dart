@@ -259,6 +259,12 @@ class _SettingsProScreenState extends State<SettingsProScreen>
         case PurchaseResult.failed:
           showTopBanner(context, l10n.proPurchaseFailed);
           break;
+        case PurchaseResult.pending:
+          showTopBanner(context, l10n.proPurchasePending);
+          break;
+        case PurchaseResult.unavailable:
+          showTopBanner(context, l10n.proPurchaseUnavailable);
+          break;
         case PurchaseResult.notConfigured:
           if (webCheckout) {
             await _openExternal(context, webUpgradeUrl());
@@ -291,6 +297,8 @@ class _SettingsProScreenState extends State<SettingsProScreen>
           showTopBanner(context, l10n.proRestoreNone);
           break;
         case PurchaseResult.failed:
+        case PurchaseResult.pending:
+        case PurchaseResult.unavailable:
           showTopBanner(context, l10n.proRestoreFailed);
           break;
         case PurchaseResult.notConfigured:
@@ -404,6 +412,38 @@ class _SettingsProScreenState extends State<SettingsProScreen>
     );
   }
 
+  /// What Pro adds, leading with the plan that adjusts itself. A line shows
+  /// only where this deploy delivers it, so the list never sells a dead perk.
+  List<Widget> _benefits(BuildContext context, ProPerks perks) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final lines = <(IconData, String)>[
+      (Icons.event_repeat, l10n.proBenefitRacePlan),
+      if (perks.coach) (Icons.forum_outlined, l10n.proBenefitCoach),
+      if (perks.platePhotoAvailable)
+        (Icons.photo_camera_outlined, l10n.proBenefitPlatePhoto),
+      if (perks.routeGen) (Icons.route_outlined, l10n.proBenefitRouteGen),
+      (Icons.bolt_outlined, l10n.proBenefitMapMatch),
+    ];
+    return [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(
+            AppInsets.gutter, AppSpace.sm, AppInsets.gutter, 0),
+        child: Semantics(
+          header: true,
+          child: Text(l10n.proBenefitsTitle, style: theme.textTheme.titleSmall),
+        ),
+      ),
+      for (final (i, (icon, text)) in lines.indexed)
+        ListTile(
+          key: Key('pro-benefit-$i'),
+          dense: true,
+          leading: Icon(icon, color: theme.colorScheme.primary),
+          title: Text(text),
+        ),
+    ];
+  }
+
   Widget _footnote(BuildContext context, String text) => Padding(
         padding: const EdgeInsets.fromLTRB(72, 0, 16, 8),
         child: Text(
@@ -453,6 +493,7 @@ class _SettingsProScreenState extends State<SettingsProScreen>
               _proStatusTile(context),
               if (_awaitingServer) _footnote(context, l10n.proActivePending),
             ] else ...[
+              if (sellable) ..._benefits(context, _perks!),
               if (sellable && choices.length > 1)
                 for (final choice in choices)
                   _planTile(context, plans!, choice, selected: choice == plan),
