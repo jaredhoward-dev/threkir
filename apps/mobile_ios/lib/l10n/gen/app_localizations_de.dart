@@ -11370,7 +11370,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get proSubscribeSubtitleConfigured =>
-      '10 KI-Coach-Nachrichten pro Tag + bevorzugte Verarbeitung. Verlängert sich monatlich automatisch, bis es unter Einstellungen → Abonnements gekündigt wird.';
+      'Verlängert sich monatlich automatisch, bis es unter Einstellungen → Abonnements gekündigt wird.';
 
   @override
   String get proSubscribeSubtitleWeb =>
@@ -11398,7 +11398,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get proSubscribeSubtitleConfiguredAnnual =>
-      '10 KI-Coach-Nachrichten pro Tag + bevorzugte Verarbeitung. Einmal im Jahr abgerechnet. Verlängert sich jährlich automatisch, bis es unter Einstellungen → Abonnements gekündigt wird.';
+      'Einmal im Jahr abgerechnet. Verlängert sich jährlich automatisch, bis es unter Einstellungen → Abonnements gekündigt wird.';
 
   @override
   String proIntroDays(int count) {
@@ -11531,6 +11531,37 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get proSupportSubtitle => 'Einmalige Spende in deinem Browser';
+
+  @override
+  String get proBenefitsTitle => 'Das bekommst du mit Pro';
+
+  @override
+  String get proBenefitRacePlan =>
+      'Dein Trainingsplan für ein Rennen passt sich selbst an, wenn du einen Lauf verpasst.';
+
+  @override
+  String get proBenefitCoach =>
+      '10 KI-Coach-Nachrichten pro Tag statt 2, mit längeren Antworten.';
+
+  @override
+  String get proBenefitPlatePhoto =>
+      'Erfasse eine Mahlzeit, indem du sie fotografierst.';
+
+  @override
+  String get proBenefitRouteGen =>
+      'Bessere Rundrouten, näher an der Distanz, die du dir wünschst.';
+
+  @override
+  String get proBenefitMapMatch =>
+      'Deine Läufe werden schneller an Straßen angepasst.';
+
+  @override
+  String get proPurchasePending =>
+      'Deine Zahlung wird noch bearbeitet. Pro startet, sobald sie abgeschlossen ist.';
+
+  @override
+  String get proPurchaseUnavailable =>
+      'Auf diesem Handy kannst du Pro gerade nicht kaufen. Prüfe, ob du im App-Store angemeldet bist.';
 
   @override
   String get aboutTitle => 'Über & Updates';

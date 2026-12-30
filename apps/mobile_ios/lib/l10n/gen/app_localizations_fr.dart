@@ -11400,7 +11400,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get proSubscribeSubtitleConfigured =>
-      '10 messages au coach IA par jour + traitement prioritaire. Renouvellement mensuel automatique jusqu\'à résiliation dans Réglages → Abonnements.';
+      'Renouvellement mensuel automatique jusqu\'à résiliation dans Réglages → Abonnements.';
 
   @override
   String get proSubscribeSubtitleWeb =>
@@ -11428,7 +11428,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get proSubscribeSubtitleConfiguredAnnual =>
-      '10 messages au coach IA par jour + traitement prioritaire. Facturé une fois par an. Renouvellement annuel automatique jusqu\'à résiliation dans Réglages → Abonnements.';
+      'Facturé une fois par an. Renouvellement annuel automatique jusqu\'à résiliation dans Réglages → Abonnements.';
 
   @override
   String proIntroDays(int count) {
@@ -11561,6 +11561,37 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get proSupportSubtitle => 'Don ponctuel dans votre navigateur';
+
+  @override
+  String get proBenefitsTitle => 'Ce que vous obtenez avec Pro';
+
+  @override
+  String get proBenefitRacePlan =>
+      'Votre plan d\'entraînement pour une course s\'ajuste tout seul quand vous manquez une sortie.';
+
+  @override
+  String get proBenefitCoach =>
+      '10 messages au coach IA par jour au lieu de 2, avec des réponses plus longues.';
+
+  @override
+  String get proBenefitPlatePhoto =>
+      'Enregistrez un repas en le prenant en photo.';
+
+  @override
+  String get proBenefitRouteGen =>
+      'De meilleures boucles, plus proches de la distance demandée.';
+
+  @override
+  String get proBenefitMapMatch =>
+      'Vos sorties sont calées sur les routes plus vite.';
+
+  @override
+  String get proPurchasePending =>
+      'Votre paiement est encore en cours. Pro s\'active dès qu\'il est terminé.';
+
+  @override
+  String get proPurchaseUnavailable =>
+      'Vous ne pouvez pas acheter Pro sur ce téléphone pour le moment. Vérifiez que vous êtes connecté à la boutique d\'applications.';
 
   @override
   String get aboutTitle => 'À propos et mises à jour';

@@ -16833,7 +16833,7 @@ abstract class AppLocalizations {
   /// Pro tile subtitle when in-app purchase is configured
   ///
   /// In en, this message translates to:
-  /// **'10 AI coach messages a day + priority processing. Auto-renews monthly until cancelled in Settings → Subscriptions.'**
+  /// **'Auto-renews monthly until cancelled in Settings → Subscriptions.'**
   String get proSubscribeSubtitleConfigured;
 
   /// Pro tile subtitle when falling back to the web portal
@@ -16869,7 +16869,7 @@ abstract class AppLocalizations {
   /// Pro subscribe tile subtitle when the yearly plan is selected: billing period and renewal terms
   ///
   /// In en, this message translates to:
-  /// **'10 AI coach messages a day + priority processing. Billed once a year. Auto-renews yearly until cancelled in Settings → Subscriptions.'**
+  /// **'Billed once a year. Auto-renews yearly until cancelled in Settings → Subscriptions.'**
   String get proSubscribeSubtitleConfiguredAnnual;
 
   /// Length of a store introductory offer in days, used inside the proIntro* sentences
@@ -17027,6 +17027,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'One-off donation in your browser'**
   String get proSupportSubtitle;
+
+  /// Heading above the list of what a Pro subscription gives, on the Pro screen
+  ///
+  /// In en, this message translates to:
+  /// **'What you get with Pro'**
+  String get proBenefitsTitle;
+
+  /// First Pro benefit: the training plan for a race re-plans itself after a missed run. The free app only suggests a change the runner must accept
+  ///
+  /// In en, this message translates to:
+  /// **'Your training plan for a race changes itself when you miss a run.'**
+  String get proBenefitRacePlan;
+
+  /// Pro benefit: the AI Coach daily message limit is 10 instead of the free 2, and answers may be longer
+  ///
+  /// In en, this message translates to:
+  /// **'10 AI Coach messages a day instead of 2, with longer answers.'**
+  String get proBenefitCoach;
+
+  /// Pro benefit: log food from a photo of the meal
+  ///
+  /// In en, this message translates to:
+  /// **'Log a meal by taking a photo of it.'**
+  String get proBenefitPlatePhoto;
+
+  /// Pro benefit: the route builder's generated loops are better and closer to the asked distance. Free runners still get generated loops
+  ///
+  /// In en, this message translates to:
+  /// **'Better loop routes, closer to the distance you ask for.'**
+  String get proBenefitRouteGen;
+
+  /// Pro benefit: a recorded run is matched to roads ahead of free runners' runs
+  ///
+  /// In en, this message translates to:
+  /// **'Your runs are matched to roads sooner.'**
+  String get proBenefitMapMatch;
+
+  /// Banner after a Pro purchase the store accepted but has not charged yet (a pending payment)
+  ///
+  /// In en, this message translates to:
+  /// **'Your payment is still going through. Pro turns on when it is done.'**
+  String get proPurchasePending;
+
+  /// Banner when the store says this device or account cannot buy right now
+  ///
+  /// In en, this message translates to:
+  /// **'You can\'t buy Pro on this phone right now. Check that you are signed in to the app store.'**
+  String get proPurchaseUnavailable;
 
   /// AppBar title for the Settings > About & updates screen
   ///

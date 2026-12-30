@@ -11347,7 +11347,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get proSubscribeSubtitleConfigured =>
-      '10 mensajes al Entrenador IA al día + procesamiento prioritario. Se renueva automáticamente cada mes hasta que se cancele en Ajustes → Suscripciones.';
+      'Se renueva automáticamente cada mes hasta que se cancele en Ajustes → Suscripciones.';
 
   @override
   String get proSubscribeSubtitleWeb =>
@@ -11375,7 +11375,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get proSubscribeSubtitleConfiguredAnnual =>
-      '10 mensajes al Entrenador IA al día + procesamiento prioritario. Se factura una vez al año. Se renueva automáticamente cada año hasta que se cancele en Ajustes → Suscripciones.';
+      'Se factura una vez al año. Se renueva automáticamente cada año hasta que se cancele en Ajustes → Suscripciones.';
 
   @override
   String proIntroDays(int count) {
@@ -11508,6 +11508,36 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get proSupportSubtitle => 'Donación única en tu navegador';
+
+  @override
+  String get proBenefitsTitle => 'Lo que tienes con Pro';
+
+  @override
+  String get proBenefitRacePlan =>
+      'Tu plan de entrenamiento para una carrera se ajusta solo cuando te saltas una salida.';
+
+  @override
+  String get proBenefitCoach =>
+      '10 mensajes al Entrenador IA al día en lugar de 2, con respuestas más largas.';
+
+  @override
+  String get proBenefitPlatePhoto => 'Registra una comida haciéndole una foto.';
+
+  @override
+  String get proBenefitRouteGen =>
+      'Mejores rutas circulares, más cerca de la distancia que pides.';
+
+  @override
+  String get proBenefitMapMatch =>
+      'Tus carreras se ajustan a las calles antes.';
+
+  @override
+  String get proPurchasePending =>
+      'Tu pago sigue en curso. Pro se activa cuando termine.';
+
+  @override
+  String get proPurchaseUnavailable =>
+      'Ahora no puedes comprar Pro en este teléfono. Comprueba que has iniciado sesión en la tienda de aplicaciones.';
 
   @override
   String get aboutTitle => 'Acerca de y actualizaciones';

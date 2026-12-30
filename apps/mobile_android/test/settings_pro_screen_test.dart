@@ -506,6 +506,7 @@ void main() {
       await waitForSubscribe(tester, r'Subscribe to Pro — $9.99/month');
 
       expect(tester.takeException(), isNull);
+      await tester.scrollUntilVisible(find.text('Manage subscription'), 200);
       expect(find.text('Restore purchases'), findsOneWidget);
       expect(find.text('Manage subscription'), findsOneWidget);
     });
@@ -658,6 +659,9 @@ void main() {
       );
       await waitForText(tester, r'Subscribe to Pro — $79.99/year');
 
+      await tester.scrollUntilVisible(find.text('Restore purchases'), 200);
+      await tester.ensureVisible(find.text('Restore purchases'));
+      await tester.pump();
       await tester.tap(find.text('Restore purchases'));
       await waitForText(tester, "You're on Pro");
 
@@ -672,13 +676,173 @@ void main() {
     });
   });
 
+  group('benefits', () {
+    const racePlan =
+        'Your training plan for a race changes itself when you miss a run.';
+    const coach =
+        '10 AI Coach messages a day instead of 2, with longer answers.';
+    const platePhoto = 'Log a meal by taking a photo of it.';
+    const routeGen = 'Better loop routes, closer to the distance you ask for.';
+    const mapMatch = 'Your runs are matched to roads sooner.';
+
+    String benefitAt(WidgetTester tester, int i) => (tester
+            .widget<ListTile>(find.byKey(Key('pro-benefit-$i')))
+            .title! as Text)
+        .data!;
+
+    testWidgets('the list leads with the race plan, then every live perk',
+        (tester) async {
+      await pumpPro(
+        tester,
+        const ProPerks(
+            coach: true, routeGen: true, webCheckout: true, platePhoto: true),
+      );
+
+      expect(find.text('What you get with Pro'), findsOneWidget);
+      expect([for (var i = 0; i < 5; i++) benefitAt(tester, i)],
+          [racePlan, coach, platePhoto, routeGen, mapMatch]);
+      expect(find.byKey(const Key('pro-benefit-5')), findsNothing);
+      expect(
+        tester.getTopLeft(find.text(racePlan)).dy,
+        lessThan(tester.getTopLeft(subscribeButton).dy),
+        reason: 'the buyer reads what Pro is before the price',
+      );
+    });
+
+    testWidgets('a perk this deploy cannot deliver is not listed',
+        (tester) async {
+      await pumpPro(tester,
+          const ProPerks(coach: false, routeGen: true, webCheckout: true));
+
+      expect(benefitAt(tester, 0), racePlan);
+      expect(find.text(coach), findsNothing);
+      expect(find.text(platePhoto), findsNothing);
+      expect(find.text(routeGen), findsOneWidget);
+      expect(find.text(mapMatch), findsOneWidget);
+    });
+
+    testWidgets('the plate photo rides on the Coach', (tester) async {
+      await pumpPro(
+        tester,
+        const ProPerks(
+            coach: false, routeGen: true, webCheckout: true, platePhoto: true),
+      );
+
+      expect(find.text(platePhoto), findsNothing);
+    });
+
+    testWidgets('the teaser and a subscriber see no benefit list',
+        (tester) async {
+      await pumpPro(tester, ProPerks.none);
+      expect(find.text('What you get with Pro'), findsNothing);
+      expect(find.text(racePlan), findsNothing);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: SettingsProScreen(
+            key: UniqueKey(),
+            loadPerks: () async => const ProPerks(coach: true, routeGen: true),
+            store: _FakeProStore(
+              () async => null,
+              entitlement: const ProEntitlement(plan: ProPlan.annual),
+            ),
+          ),
+        ),
+      );
+      await pumpUntil(
+        tester,
+        () => find.text("You're on Pro").evaluate().isNotEmpty,
+        describe: 'the subscriber tile',
+      );
+      expect(find.text('What you get with Pro'), findsNothing);
+    });
+
+    testWidgets('the renewal line no longer repeats the perks', (tester) async {
+      await pumpPro(tester,
+          const ProPerks(coach: false, routeGen: true, webCheckout: true));
+
+      expect(find.textContaining('priority processing'), findsNothing);
+      expect(find.textContaining('AI coach messages'), findsNothing);
+    });
+  });
+
+  group('purchase outcomes', () {
+    Future<void> buyWith(WidgetTester tester, PurchaseResult result) async {
+      final store = _FakeProStore(
+        () async => ProPlanOptions(monthly: proMonthlyPackage),
+        purchaseResult: result,
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: SettingsProScreen(
+            loadPerks: () async => const ProPerks(coach: true, routeGen: false),
+            store: store,
+          ),
+        ),
+      );
+      await pumpUntil(
+        tester,
+        () => subscribeButton.evaluate().isNotEmpty,
+        describe: 'the subscribe button',
+      );
+      await tester.ensureVisible(subscribeButton);
+      await tester.tap(subscribeButton);
+      await tester.pump();
+      await tester.pump();
+      expect(store.purchased, [ProPlan.monthly]);
+    }
+
+    testWidgets('a pending payment says Pro turns on when it clears',
+        (tester) async {
+      await buyWith(tester, PurchaseResult.pending);
+
+      expect(
+        find.text('Your payment is still going through. Pro turns on when it '
+            'is done.'),
+        findsOneWidget,
+      );
+      expect(find.text('Purchase failed. Try again later.'), findsNothing);
+      expect(find.textContaining('Subscribe to Pro'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 4));
+    });
+
+    testWidgets('a store that cannot sell here says so, not "try again later"',
+        (tester) async {
+      await buyWith(tester, PurchaseResult.unavailable);
+
+      expect(
+        find.text("You can't buy Pro on this phone right now. Check that you "
+            'are signed in to the app store.'),
+        findsOneWidget,
+      );
+      expect(find.text('Purchase failed. Try again later.'), findsNothing);
+      await tester.pump(const Duration(seconds: 4));
+    });
+
+    testWidgets('a cancelled sheet says nothing', (tester) async {
+      await buyWith(tester, PurchaseResult.cancelled);
+
+      expect(find.text('Purchase failed. Try again later.'), findsNothing);
+      expect(find.textContaining('payment is still going through'),
+          findsNothing);
+    });
+  });
+
   worstCaseTestWidgets('the Pro storefront', (tester, locale) async {
     await tester.pumpWidget(worstCaseApp(
       locale: locale,
       home: SettingsProScreen(
         loadPerks: () async =>
-            const ProPerks(coach: true, routeGen: true, webCheckout: true),
-        // Both plans carry an eligible offer, so every locale's longest
+            const ProPerks(
+                coach: true,
+                routeGen: true,
+                webCheckout: true,
+                platePhoto: true),
+        // Every benefit line is live, and both plans carry an eligible offer, so every locale's longest
         // offer line is laid out at the worst case.
         store: _FakeProStore(() async => ProPlanOptions(
               monthly: proMonthlyWithIntro(const IntroductoryPrice(
