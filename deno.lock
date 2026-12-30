@@ -254,7 +254,7 @@
       "overrides": {
         "devalue": "^5.9.4",
         "glob": "^14.0.6",
-        "minimatch": "^11.0.8",
+        "minimatch": "^11.0.25",
         "source-map-js": "^1.2.2"
       }
     },
