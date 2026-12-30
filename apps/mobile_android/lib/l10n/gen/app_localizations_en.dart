@@ -6356,6 +6356,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String profileNotifPlanAdjusted(String name) {
+    return 'A plan you assigned to $name adjusted itself after missed training';
+  }
+
+  @override
   String profileNotifPlanChangeRequest(String name) {
     return '$name suggested a change to a plan you assigned';
   }

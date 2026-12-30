@@ -106,13 +106,12 @@ class PlanAdjustmentRevert {
 
 /// Why `apply_plan_adjustment` wrote nothing, for the answers the client
 /// handles without calling it a failure.
-enum PlanAdjustmentRefusal { proRequired, coachAssignedPlan, stale }
+enum PlanAdjustmentRefusal { proRequired, stale }
 
 PlanAdjustmentRefusal? planAdjustmentRefusal(Object error) {
   if (error is! PostgrestException) return null;
   return switch (error.code) {
     'PADJ1' => PlanAdjustmentRefusal.proRequired,
-    'PADJ2' => PlanAdjustmentRefusal.coachAssignedPlan,
     'PADJ3' => PlanAdjustmentRefusal.stale,
     _ => null,
   };
@@ -188,7 +187,6 @@ class PlanAdjustmentsController extends ChangeNotifier {
     String planId,
     DateTime now,
     AutoAdjustResult? Function(Set<String> handledKeys)? propose,
-    bool describeToFree,
   })? _queued;
 
   /// The applied adjustment the card shows, if any.
@@ -228,9 +226,7 @@ class PlanAdjustmentsController extends ChangeNotifier {
   }
 
   /// Reads the plan's adjustments, then acts on [propose]'s result; [propose]
-  /// is given the occurrence keys the plan already holds. With
-  /// [describeToFree] false a runner who is not Pro is told nothing: the host
-  /// cannot say Pro would have adjusted this plan (a coach assigned it).
+  /// is given the occurrence keys the plan already holds.
   /// [propose] is null when the plan must not adjust itself now (not active,
   /// a break offer on screen, the runs not known): the card still shows what
   /// was applied before. Never throws.
@@ -238,7 +234,6 @@ class PlanAdjustmentsController extends ChangeNotifier {
     required String planId,
     required DateTime now,
     required AutoAdjustResult? Function(Set<String> handledKeys)? propose,
-    bool describeToFree = true,
   }) async {
     if (_disposed) return;
     if (_syncing) {
@@ -246,7 +241,6 @@ class PlanAdjustmentsController extends ChangeNotifier {
         planId: planId,
         now: now,
         propose: propose,
-        describeToFree: describeToFree,
       );
       return;
     }
@@ -254,7 +248,7 @@ class PlanAdjustmentsController extends ChangeNotifier {
     _notify();
     var changed = false;
     try {
-      changed = await _sync(planId, now, propose, describeToFree);
+      changed = await _sync(planId, now, propose);
     } catch (e, s) {
       debugPrint('plan adjustments: sync failed: $e\n$s');
     } finally {
@@ -274,7 +268,6 @@ class PlanAdjustmentsController extends ChangeNotifier {
         planId: queued.planId,
         now: queued.now,
         propose: queued.propose,
-        describeToFree: queued.describeToFree,
       );
     }
   }
@@ -283,8 +276,7 @@ class PlanAdjustmentsController extends ChangeNotifier {
   Future<bool> _sync(
       String planId,
       DateTime now,
-      AutoAdjustResult? Function(Set<String> handledKeys)? propose,
-      bool describeToFree) async {
+      AutoAdjustResult? Function(Set<String> handledKeys)? propose) async {
     final List<PlanAdjustmentRecord> rows;
     try {
       rows = await api.recent(planId, null).timeout(kBackendLoadTimeout);
@@ -323,7 +315,7 @@ class PlanAdjustmentsController extends ChangeNotifier {
       }
     }
     if (_pro != true) {
-      _set(shown: shown, proWould: describeToFree ? result : null);
+      _set(shown: shown, proWould: result);
       return false;
     }
     final attempts = _attempts[key] ?? 0;
@@ -342,9 +334,6 @@ class PlanAdjustmentsController extends ChangeNotifier {
           // the store ahead of the server (a trial minutes old): they are
           // not told "With Pro", and the next open asks again.
           debugPrint('plan adjustments: the server does not see Pro yet');
-          _attempts[key] = _maxAttempts;
-          return false;
-        case PlanAdjustmentRefusal.coachAssignedPlan:
           _attempts[key] = _maxAttempts;
           return false;
         case PlanAdjustmentRefusal.stale:

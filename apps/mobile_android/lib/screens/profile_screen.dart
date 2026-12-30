@@ -1639,6 +1639,7 @@ class _ProfileScreenState extends State<ProfileScreen>
     } else if ((kind == 'plan_update' ||
             kind == 'plan_assigned' ||
             kind == 'plan_ai_edit' ||
+            kind == 'plan_adjusted' ||
             kind == 'plan_change_request' ||
             kind == 'plan_change_decision' ||
             kind == 'workout_reminder') &&
@@ -1904,6 +1905,8 @@ class _ProfileScreenState extends State<ProfileScreen>
         return l10n.profileNotifPlanAssigned(name);
       case 'plan_ai_edit':
         return l10n.profileNotifPlanAiEdit(name);
+      case 'plan_adjusted':
+        return l10n.profileNotifPlanAdjusted(name);
       case 'plan_change_request':
         return l10n.profileNotifPlanChangeRequest(name);
       case 'plan_change_decision':

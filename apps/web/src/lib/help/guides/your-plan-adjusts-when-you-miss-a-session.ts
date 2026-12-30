@@ -52,7 +52,7 @@ export const guide: Guide = {
 						'It never moves your race day.',
 						'It never touches the taper, the easier weeks before your race, or race week.',
 						'It never changes days that have already passed.',
-						'It never changes a plan your coach gave you.',
+						'It never changes a plan your coach gave you without telling your coach.',
 					],
 				},
 				{

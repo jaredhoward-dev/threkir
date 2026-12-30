@@ -311,6 +311,7 @@ void main() {
   final planCases = <String, String Function(AppLocalizations)>{
     'plan_update': (l) => l.profileNotifPlanUpdate('Ana'),
     'plan_assigned': (l) => l.profileNotifPlanAssigned('Ana'),
+    'plan_adjusted': (l) => l.profileNotifPlanAdjusted('Ana'),
   };
   for (final entry in planCases.entries) {
     testWidgets('tapping a ${entry.key} row opens the plan', (tester) async {

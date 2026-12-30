@@ -46,7 +46,7 @@ export const translation: GuideTranslation = {
 						'Es verschiebt nie deinen Wettkampftag.',
 						'Es rührt nie das Tapering an, die leichteren Wochen vor deinem Rennen, und auch nicht die Wettkampfwoche.',
 						'Es ändert nie Tage, die schon vorbei sind.',
-						'Es ändert nie einen Plan, den dir dein Coach gegeben hat.',
+						'Es ändert nie einen Plan, den dir dein Coach gegeben hat, ohne es deinem Coach mitzuteilen.',
 					],
 				},
 				{
@@ -104,7 +104,7 @@ export const translation: GuideTranslation = {
 		's2.b0.i1': '7f71eafa5764e403',
 		's2.b0.i2': '6767bf794aa65911',
 		's2.b0.i3': 'ee4547b1c01ff4ac',
-		's2.b0.i4': '6b3012426d36b6de',
+		's2.b0.i4': 'efc1a021e7c35afa',
 		's2.b1': 'f14c71a464d168d2',
 		's3.heading': 'a8db4341666c40cf',
 		's3.b0': '26badcfd4e55dca1',

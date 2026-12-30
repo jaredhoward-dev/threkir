@@ -8111,6 +8111,15 @@
       }
     }
   },
+  "profileNotifPlanAdjusted": "A plan you assigned to {name} adjusted itself after missed training",
+  "@profileNotifPlanAdjusted": {
+    "description": "Notification text for a coach when a plan the coach assigned to an athlete adjusted itself after the athlete missed training",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "profileNotifPlanChangeRequest": "{name} suggested a change to a plan you assigned",
   "@profileNotifPlanChangeRequest": {
     "description": "Notification text for a coach whose athlete suggested a change to a plan the coach assigned",

@@ -47,7 +47,7 @@
 		planId: string;
 		today: string;
 		/// The host's gate: the viewer's own active, unfinished, non-template
-		/// plan that no coach assigned, its runs read, and no break offer
+		/// plan, from a coach or not, its runs read, and no break offer
 		/// showing or pending (the offer outranks this card).
 		active: boolean;
 		weeks: () => ReplanWeek[];

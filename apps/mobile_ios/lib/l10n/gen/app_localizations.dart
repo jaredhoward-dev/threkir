@@ -9481,6 +9481,12 @@ abstract class AppLocalizations {
   /// **'{name} applied AI-suggested changes to a plan you assigned'**
   String profileNotifPlanAiEdit(String name);
 
+  /// Notification text for a coach when a plan the coach assigned to an athlete adjusted itself after the athlete missed training
+  ///
+  /// In en, this message translates to:
+  /// **'A plan you assigned to {name} adjusted itself after missed training'**
+  String profileNotifPlanAdjusted(String name);
+
   /// Notification text for a coach whose athlete suggested a change to a plan the coach assigned
   ///
   /// In en, this message translates to:
