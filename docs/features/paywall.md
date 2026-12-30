@@ -578,6 +578,43 @@ watch inherits the phone's subscription via the paired Supabase session
 
 **Apple Watch (Swift)**: same — inherits from the phone's session.
 
+### The Pro offer on a race plan (web)
+
+A free runner building a plan for a race on `/plans/new` sees one small card,
+`PlanTrialOffer.svelte`, above the wizard (issue #1753). It says in one
+sentence what Pro adds to the plan (the plan changes itself when a run is
+missed) and that the plan is free and works without Pro. It never blocks the
+wizard, "Not now" hides it for that race in this browser
+([settings.md](../backend/settings.md), "Plan Pro offer answered"), and its
+links open in a new tab so the half-built plan is not lost.
+
+What it shows is decided by the pure `planTrialOffer`
+(`#lib/training/plan_trial_offer.ts`):
+
+| Shown | When |
+|---|---|
+| nothing | a Pro runner, a tier not read yet, a plan with no race, a race already answered, or the `coming_soon` storefront |
+| a link, "See what Pro adds to this plan", to `/settings/upgrade` | Pro is sold (`checkout` or `app_only`) and the web checkout grants no trial |
+| the trial terms and a start button | the `checkout` storefront **and** trial terms handed in by the checkout's own configuration |
+
+**Only the link is live.** The web checkout (RevenueCat Web Billing) is not
+configured with a trial and web has no source that reports one, so the page
+mounts the card with no `trial` and no price, trial length or charge date is
+stated on web. The 14-day trial itself is a store introductory offer read on
+mobile through `proIntroOffer`. The trial branch is built and unit-tested for
+the day web checkout carries one (issue #1081): it states the free days, the
+price and period it renews at until cancelled, the date of the first charge
+(`trialFirstChargeIso`, the runner's local day plus the trial length), that
+cancelling before that date costs nothing, the USD note, and Terms, Privacy
+and the page where the subscription is managed beside the button, as the Pro
+card does. The terms arrive as one `PlanTrialTerms` value (days, price, plan)
+so the card can never pair a trial length with a price from somewhere else.
+
+"A plan for a race" on this page means the wizard was opened with a race day
+the generator accepted (`?raceDate=`, the race calendar's "train for this
+race" and a race page's "Add to my season"). A race day typed or described
+inside the wizard is not visible to the page.
+
 ### Secrets
 
 | Secret | Where | What |

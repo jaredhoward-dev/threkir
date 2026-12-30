@@ -15,6 +15,7 @@
 	import { page } from '$app/state';
 	import PlanEditor from '#lib/components/PlanEditor.svelte';
 	import PlanOverlapDialog, { trimBlockedMessage } from '#lib/components/PlanOverlapDialog.svelte';
+	import PlanTrialOffer from '#lib/components/PlanTrialOffer.svelte';
 	import { attemptPlanCreate, clonedPlanEndIso, type OverlapPlan } from '#lib/training/plan_overlap.ts';
 	import SessionPlanEditor from '#lib/components/SessionPlanEditor.svelte';
 	import RoutineEditor from '#lib/components/RoutineEditor.svelte';
@@ -609,6 +610,12 @@
 			<p class="picker-hint race-preset-note" data-testid="race-preset-chained">
 				{m('plansNew.raceChained', { date: formatDate(racePreset.preset.startDate) })}
 			</p>
+		{/if}
+		{#if raceDateParam}
+			<PlanTrialOffer
+				raceDateIso={raceDateParam}
+				raceListingId={isEntityId(raceListingParam) ? raceListingParam : null}
+			/>
 		{/if}
 	{:else if raceRefusalKey}
 		<p class="picker-hint race-preset-note" data-testid="race-preset-refusal">
