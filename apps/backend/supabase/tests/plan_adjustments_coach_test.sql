@@ -33,15 +33,16 @@ grant select on cadj_day to authenticated;
 
 -- Plan 1 is the coached runner's, from their active coach; plan 2 a free
 -- runner's from the same coach; plan 3 from a coach whose link ended; plan 4
--- one the coached runner made for themselves.
+-- one the coached runner made for themselves, starting after plan 1 ends
+-- because a runner's active plans may not overlap.
 insert into training_plans (id, user_id, name, goal_event, goal_distance_m, start_date, end_date, days_per_week, status, is_template, is_public_template, assigned_by_coach_id)
-select v.id, v.user_id, v.name, 'distance_10k', 10000, d0, d0 + 20, 4, 'active', false, false, v.coach
+select v.id, v.user_id, v.name, 'distance_10k', 10000, d0 + v.s, d0 + v.s + 20, 4, 'active', false, false, v.coach
 from cadj_day, (values
-  ('b3adb3ad-0000-0000-0000-000000000001'::uuid, 'ad3ad3ad-0000-0000-0000-000000000002'::uuid, 'From my coach', 'ad3ad3ad-0000-0000-0000-000000000001'::uuid),
-  ('b3adb3ad-0000-0000-0000-000000000002'::uuid, 'ad3ad3ad-0000-0000-0000-000000000003'::uuid, 'Free from a coach', 'ad3ad3ad-0000-0000-0000-000000000001'::uuid),
-  ('b3adb3ad-0000-0000-0000-000000000003'::uuid, 'ad3ad3ad-0000-0000-0000-000000000004'::uuid, 'From a former coach', 'ad3ad3ad-0000-0000-0000-000000000001'::uuid),
-  ('b3adb3ad-0000-0000-0000-000000000004'::uuid, 'ad3ad3ad-0000-0000-0000-000000000002'::uuid, 'My own', null::uuid)
-) as v(id, user_id, name, coach);
+  ('b3adb3ad-0000-0000-0000-000000000001'::uuid, 'ad3ad3ad-0000-0000-0000-000000000002'::uuid, 'From my coach', 'ad3ad3ad-0000-0000-0000-000000000001'::uuid, 0),
+  ('b3adb3ad-0000-0000-0000-000000000002'::uuid, 'ad3ad3ad-0000-0000-0000-000000000003'::uuid, 'Free from a coach', 'ad3ad3ad-0000-0000-0000-000000000001'::uuid, 0),
+  ('b3adb3ad-0000-0000-0000-000000000003'::uuid, 'ad3ad3ad-0000-0000-0000-000000000004'::uuid, 'From a former coach', 'ad3ad3ad-0000-0000-0000-000000000001'::uuid, 0),
+  ('b3adb3ad-0000-0000-0000-000000000004'::uuid, 'ad3ad3ad-0000-0000-0000-000000000002'::uuid, 'My own', null::uuid, 28)
+) as v(id, user_id, name, coach, s);
 
 insert into plan_weeks (id, plan_id, week_index, phase, target_volume_m) values
   ('c3adc3ad-0000-0000-0000-000000000010', 'b3adb3ad-0000-0000-0000-000000000001', 0, 'base', 30000),
@@ -59,7 +60,7 @@ from cadj_day, (values
   ('d3add3ad-0000-0000-0000-000000000015'::uuid, 'c3adc3ad-0000-0000-0000-000000000010'::uuid, 5, 'easy', 6000),
   ('d3add3ad-0000-0000-0000-000000000021'::uuid, 'c3adc3ad-0000-0000-0000-000000000020'::uuid, 1, 'easy', 6000),
   ('d3add3ad-0000-0000-0000-000000000031'::uuid, 'c3adc3ad-0000-0000-0000-000000000030'::uuid, 1, 'easy', 6000),
-  ('d3add3ad-0000-0000-0000-000000000041'::uuid, 'c3adc3ad-0000-0000-0000-000000000040'::uuid, 1, 'easy', 6000)
+  ('d3add3ad-0000-0000-0000-000000000041'::uuid, 'c3adc3ad-0000-0000-0000-000000000040'::uuid, 29, 'easy', 6000)
 ) as v(id, week_id, off, kind, m);
 
 -- One easy run of 6 km on day p_off, eased to p_m.
@@ -247,7 +248,7 @@ select is_empty(
 set local role authenticated;
 set local "request.jwt.claims" = '{"sub":"ad3ad3ad-0000-0000-0000-000000000002","role":"authenticated"}';
 select lives_ok(
-  $$ select apply_plan_adjustment('b3adb3ad-0000-0000-0000-000000000004', 'missed_days', 0, 'coach-own', pg_temp.ease('41', 1, 5000)) $$,
+  $$ select apply_plan_adjustment('b3adb3ad-0000-0000-0000-000000000004', 'missed_days', 0, 'coach-own', pg_temp.ease('41', 29, 5000)) $$,
   'the runner''s own plan adjusts'
 );
 select is(

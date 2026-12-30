@@ -13,9 +13,9 @@ insert into auth.users (id, aud, role, email, encrypted_password, created_at, up
 values
   ('ad4ad4ad-0000-0000-0000-000000000001', 'authenticated', 'authenticated', 'structure-owner@padj.local', '', now(), now())
 on conflict (id) do nothing;
-insert into user_profiles (id, display_name, subscription_tier) values
-  ('ad4ad4ad-0000-0000-0000-000000000001', 'Structure Owner', 'pro')
-on conflict (id) do nothing;
+insert into user_profiles (id, display_name, subscription_tier, health_data_consent_at) values
+  ('ad4ad4ad-0000-0000-0000-000000000001', 'Structure Owner', 'pro', now())
+on conflict (id) do update set health_data_consent_at = excluded.health_data_consent_at;
 insert into user_settings (user_id, prefs) values
   ('ad4ad4ad-0000-0000-0000-000000000001', '{"time_zone":"UTC"}')
 on conflict (user_id) do update set prefs = excluded.prefs;
