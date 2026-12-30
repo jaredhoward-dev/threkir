@@ -766,18 +766,20 @@ void main() {
       expect(training.overlapAction, PlanOverlapAction.replace);
     });
 
-    testWidgets(
-        'a free runner who creates a plan for a race is offered the trial '
-        'once the plan is saved', (tester) async {
-      SharedPreferences.setMockInitialValues({});
+    Future<_SavedTraining> pumpTrialWizard(WidgetTester tester,
+        {required String? raceDateIso}) async {
       await initializeDateFormatting();
       final training = _SavedTraining();
       await tester.pumpWidget(
         MaterialApp(
+          // A fresh wizard each time, as when the runner builds the plan again.
+          key: UniqueKey(),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           home: PlanNewScreen(
             training: training,
+            raceDateIso: raceDateIso,
+            raceDistanceM: 21097.5,
             trialOffers: PlanTrialOfferSource(
               store: _TrialStore(),
               loadPerks: () async =>
@@ -788,7 +790,6 @@ void main() {
         ),
       );
       await tester.pump();
-      expect(find.byType(PlanTrialOfferSheet), findsNothing);
       await tester.enterText(
           find.widgetWithText(TextField, 'Plan name'), 'Autumn half');
       await tester.pump();
@@ -798,6 +799,24 @@ void main() {
         scrollable: find.byType(Scrollable).first,
       );
       await tester.tap(find.widgetWithText(FilledButton, 'Create plan'));
+      return training;
+    }
+
+    String raceDayIn(int days) {
+      final now = DateTime.now();
+      final d = DateTime(now.year, now.month, now.day + days);
+      return '${d.year.toString().padLeft(4, '0')}-'
+          '${d.month.toString().padLeft(2, '0')}-'
+          '${d.day.toString().padLeft(2, '0')}';
+    }
+
+    testWidgets(
+        'a free runner who creates a plan for a race is offered the trial '
+        'once the plan is saved, and Not now holds when the plan for that '
+        'race is built again', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final race = raceDayIn(84);
+      final training = await pumpTrialWizard(tester, raceDateIso: race);
       // Create keeps its spinner while the offer is open, so this cannot
       // settle; the sheet is the thing waited for.
       await pumpUntil(
@@ -810,6 +829,27 @@ void main() {
       expect(find.byType(PlanTrialOfferSheet), findsOneWidget);
       expect(find.text('Try Pro free for 7 days'), findsOneWidget);
       expect(find.textContaining(r'$79.99'), findsOneWidget);
+
+      // "Not now" itself is the sheet's test; here it is the key that
+      // matters: the wizard asked under the race, not the plan it created.
+      await tester.runAsync(() => dismissPlanTrialOffer('date:$race'));
+
+      // The same race, a new plan (and so a new plan id): not asked again.
+      final again = await pumpTrialWizard(tester, raceDateIso: race);
+      await pumpUntil(tester, () => again.created == 1,
+          describe: 'the second plan to be created');
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byType(PlanTrialOfferSheet), findsNothing);
+    });
+
+    testWidgets('a plan with no race day is not a plan for a race: no offer',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final training = await pumpTrialWizard(tester, raceDateIso: null);
+      await pumpUntil(tester, () => training.created == 1,
+          describe: 'the plan to be created');
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byType(PlanTrialOfferSheet), findsNothing);
     });
 
     testWidgets('a plan that started earlier can be ended the day before',

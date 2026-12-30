@@ -1051,12 +1051,21 @@ class _PlanNewScreenState extends State<PlanNewScreen> {
           )
           .timeout(kBackendLoadTimeout);
       if (!mounted) return;
-      if (_startingPoint == _StartingPoint.race) {
+      // Only a plan with a race day is a plan for a race, as on web; the
+      // answer is remembered by the race, so a rebuilt plan does not ask again.
+      final trialRaceKey = _startingPoint == _StartingPoint.race
+          ? planTrialRaceKey(
+              raceDateIso: _raceDay?.date,
+              raceListingId:
+                  _racePreset?.ok == true ? widget.raceListingId : null,
+            )
+          : null;
+      if (trialRaceKey != null) {
         await offerPlanTrial(
           context,
           offer: _trialOffer,
           store: _trialOffers.store,
-          planId: plan.id,
+          raceKey: trialRaceKey,
         );
         if (!mounted) return;
       }

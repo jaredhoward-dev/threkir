@@ -12,19 +12,20 @@ import '../revenuecat.dart';
 
 /// Offers [offer] over the plan wizard once a plan for a race exists, and
 /// resolves when the runner has answered. Shows nothing when there is no
-/// offer or it was answered "Not now" for [planId] before. Closing the sheet
+/// offer or it was answered "Not now" for the race [raceKey]
+/// (`planTrialRaceKey`) before, whichever plan that was. Closing the sheet
 /// any way but by starting the trial counts as "Not now". Never throws: the
 /// plan is already saved, and the wizard goes on to it whatever happens here.
 Future<void> offerPlanTrial(
   BuildContext context, {
   required PlanTrialOffer? offer,
   required ProStore store,
-  required String planId,
+  required String raceKey,
   DateTime? today,
 }) async {
   if (offer == null) return;
   try {
-    if (await planTrialOfferDismissed(planId)) return;
+    if (await planTrialOfferDismissed(raceKey)) return;
     if (!context.mounted) return;
     // single-flight: the wizard's _busy is set before the create this follows and drops a second tap.
     final started = await showModalBottomSheet<bool>(
@@ -38,7 +39,7 @@ Future<void> offerPlanTrial(
         today: today ?? DateTime.now(),
       ),
     );
-    if (started != true) await dismissPlanTrialOffer(planId);
+    if (started != true) await dismissPlanTrialOffer(raceKey);
   } catch (e) {
     debugPrint('plan_trial_offer_sheet: offer failed: $e');
   }
@@ -99,7 +100,8 @@ class _PlanTrialOfferSheetState extends State<PlanTrialOfferSheet> {
     }
     if (outcome == _Outcome.started) {
       // The store's own record of the new entitlement, re-read as the Pro
-      // screen does, so the plan the runner lands on asks an SDK that knows.
+      // screen does: the plan screen takes it beside the server tier
+      // (`proFromEitherSource`), which only follows once the webhook lands.
       try {
         await widget.store.loadEntitlement();
       } catch (e) {

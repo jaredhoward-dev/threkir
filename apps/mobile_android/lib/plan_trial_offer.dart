@@ -124,40 +124,57 @@ class PlanTrialOfferSource {
   }
 }
 
-const _kDismissedPlans = 'plan_trial_offer_dismissed_plans';
-const _kDismissedPlansCap = 50;
+const _kDismissedRaces = 'plan_trial_offer_dismissed_races';
+const _kDismissedRacesCap = 50;
 
-/// [dismissed] with [planId] as its newest entry, keeping the newest
-/// [_kDismissedPlansCap].
-@visibleForTesting
-List<String> withDismissedPlan(List<String> dismissed, String planId) {
-  final next = [...dismissed.where((id) => id != planId), planId];
-  return next.length <= _kDismissedPlansCap
-      ? next
-      : next.sublist(next.length - _kDismissedPlansCap);
+final RegExp _isoDay = RegExp(r'^\d{4}-\d{2}-\d{2}$');
+
+/// What the "Not now" is remembered by: the race, not the plan, because a
+/// rebuilt plan for the same race has a new id and would ask again. The
+/// calendar listing when the plan is built from one, else the race day. Null
+/// when the plan has no race day, and then there is no offer. Web twin:
+/// `planTrialRace` + `planTrialRaceKey`.
+String? planTrialRaceKey({
+  required String? raceDateIso,
+  required String? raceListingId,
+}) {
+  if (raceDateIso == null || !_isoDay.hasMatch(raceDateIso)) return null;
+  return raceListingId != null && raceListingId.isNotEmpty
+      ? 'listing:$raceListingId'
+      : 'date:$raceDateIso';
 }
 
-/// Whether the trial offer was answered "Not now" for [planId] on this
-/// device. A list that cannot be read counts as answered: asking nobody twice
-/// matters more than asking everybody once.
-Future<bool> planTrialOfferDismissed(String planId) async {
+/// [dismissed] with [raceKey] as its newest entry, keeping the newest
+/// [_kDismissedRacesCap]. Web twin: `withDismissedTrialOffer`.
+@visibleForTesting
+List<String> withDismissedTrialOffer(List<String> dismissed, String raceKey) {
+  final next = [...dismissed.where((k) => k != raceKey), raceKey];
+  return next.length <= _kDismissedRacesCap
+      ? next
+      : next.sublist(next.length - _kDismissedRacesCap);
+}
+
+/// Whether the trial offer was answered "Not now" for the race [raceKey] on
+/// this device. A list that cannot be read counts as answered: asking nobody
+/// twice matters more than asking everybody once.
+Future<bool> planTrialOfferDismissed(String raceKey) async {
   try {
     final prefs = await SharedPreferences.getInstance();
-    return (prefs.getStringList(_kDismissedPlans) ?? const [])
-        .contains(planId);
+    return (prefs.getStringList(_kDismissedRaces) ?? const [])
+        .contains(raceKey);
   } catch (e) {
     debugPrint('plan_trial_offer: dismissal read failed: $e');
     return true;
   }
 }
 
-Future<void> dismissPlanTrialOffer(String planId) async {
+Future<void> dismissPlanTrialOffer(String raceKey) async {
   try {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setStringList(
-      _kDismissedPlans,
-      withDismissedPlan(
-          prefs.getStringList(_kDismissedPlans) ?? const [], planId),
+      _kDismissedRaces,
+      withDismissedTrialOffer(
+          prefs.getStringList(_kDismissedRaces) ?? const [], raceKey),
     );
   } catch (e) {
     debugPrint('plan_trial_offer: dismissal write failed: $e');
