@@ -7,6 +7,7 @@ import { getAdminClient } from '../fixtures/local-supabase';
 import {
 	MISSED_LONG_EXPECTED,
 	MISSED_LONG_START,
+	STALE_RETRY_EXPECTED,
 	SEED_WEEKS,
 	SEED_WEEK_VOLUME_M,
 	missedLongRunWeek,
@@ -175,7 +176,7 @@ test.describe('a plan that adjusts itself', () => {
 		await expect(card).toBeVisible({ timeout: 10_000 });
 		await expect(card.getByRole('heading', { name: 'Your plan changed' })).toBeVisible();
 		await expect(card.getByTestId('plan-adjust-why')).toHaveText(
-			'You missed a session, so we moved your next runs around it.'
+			'You missed a key session, so we moved it to an easy day.'
 		);
 		const lines = card.getByTestId('plan-adjust-line');
 		await expect(lines).toHaveCount(1);
@@ -225,7 +226,7 @@ test.describe('a plan that adjusts itself', () => {
 		const card = page.getByTestId('plan-adjust-card');
 		await expect(card).toBeVisible({ timeout: 10_000 });
 		await expect(card.getByTestId('plan-adjust-why')).toHaveText(
-			'You missed your long run, so we changed your next runs to make up for it.'
+			'You missed a long run, so we made your next long run longer and your easy runs shorter.'
 		);
 		const lines = card.getByTestId('plan-adjust-line');
 		await expect(lines).toHaveCount(2);
@@ -270,6 +271,54 @@ test.describe('a plan that adjusts itself', () => {
 		rows = await adjustments(planId);
 		expect(rows).toHaveLength(1);
 		expect(rows[0].reverted_at).not.toBeNull();
+	});
+
+	test('a plan changed elsewhere between the read and the apply is read again and adjusted once', async ({
+		browser
+	}) => {
+		await makePro(runner.id);
+		const { planId, workoutIds } = await seedPlan(runner.id, MISSED_LONG_START, missedLongRunWeek);
+		const longId = workoutIds.get(seedDay(MISSED_LONG_EXPECTED.long));
+		const easyId = workoutIds.get(seedDay(MISSED_LONG_EXPECTED.easy));
+		if (!longId || !easyId) throw new Error('a seeded workout is missing');
+
+		const ctx = await browser.newContext({ storageState: runner.storageStatePath });
+		const page = await ctx.newPage();
+		// The first apply is held while the long run it names changes on the
+		// server, as another device would change it, so the server answers
+		// PADJ3; every later apply goes straight through.
+		const statuses: number[] = [];
+		let applies = 0;
+		await page.route('**/rest/v1/rpc/apply_plan_adjustment', async (route) => {
+			applies++;
+			if (applies === 1) {
+				const { error } = await getAdminClient()
+					.from('plan_workouts')
+					.update({ target_distance_m: STALE_RETRY_EXPECTED.longChangedTo })
+					.eq('id', longId);
+				if (error) throw error;
+			}
+			const response = await route.fetch();
+			statuses.push(response.status());
+			await route.fulfill({ response });
+		});
+		await page.goto(`/plans/${planId}`);
+
+		const card = page.getByTestId('plan-adjust-card');
+		await expect(card).toBeVisible({ timeout: 15_000 });
+		await expect(page.getByTestId('plan-adjust-failed')).toHaveCount(0);
+		const lines = card.getByTestId('plan-adjust-line');
+		await expect(lines).toHaveCount(2);
+		await expect(lines.nth(0)).toContainText(/4\.5 km/);
+		await expect(lines.nth(1)).toContainText(/12\.5 km/);
+		await expect(lines.nth(1)).toContainText(/14(\.0)? km/);
+
+		expect(applies).toBe(2);
+		expect(statuses[0]).toBeGreaterThanOrEqual(400);
+		expect(statuses[1]).toBe(200);
+		expect(await adjustments(planId)).toHaveLength(1);
+		expect((await workout(longId)).target_distance_m).toBe(STALE_RETRY_EXPECTED.longAfter);
+		expect((await workout(easyId)).target_distance_m).toBe(STALE_RETRY_EXPECTED.easyAfter);
 	});
 
 	test('a free runner keeps the plan and reads what Pro would have changed', async ({ browser }) => {

@@ -138,7 +138,7 @@ gate is the `apply_plan_adjustment` RPC and needs no key or engine, and
 it does not make Pro sellable on its own: `proSellable` and
 `/app-capabilities.json` are unchanged, so where Pro is sold is decided
 exactly as before. Its sub-line names the free half ("On Free, the plan
-suggests the change and you tap to accept"), so the card never sells
+suggests a change and you tap to accept"), so the card never sells
 the free suggestion as Pro.
 Each flagged perk's card bullet is additionally gated on its own flag
 (the Coach bullets on `coachOn`, the route-generation bullet on
@@ -582,8 +582,9 @@ watch inherits the phone's subscription via the paired Supabase session
 
 A free runner building a plan for a race on `/plans/new` sees one small card,
 `PlanTrialOffer.svelte`, above the wizard (issue #1753). It says in one
-sentence what Pro adds to the plan (the plan changes itself when a run is
-missed) and that the plan is free and works without Pro. It never blocks the
+sentence what Pro adds to the plan (it changes the runner's next runs when
+a key session, a long run or several days in a row are missed) and that the
+plan is free and works without Pro. It never blocks the
 wizard, "Not now" hides it for that race in this browser
 ([settings.md](../backend/settings.md), "Plan Pro offer answered"), and its
 links open in a new tab so the half-built plan is not lost.

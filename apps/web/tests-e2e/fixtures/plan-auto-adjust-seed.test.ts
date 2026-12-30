@@ -11,6 +11,7 @@ import {
 	MISSED_LONG_START,
 	SEED_WEEKS,
 	SEED_WEEK_VOLUME_M,
+	STALE_RETRY_EXPECTED,
 	missedLongRunWeek
 } from './plan-auto-adjust-seed';
 
@@ -24,7 +25,7 @@ function id(week: number, day: number): string {
 
 /// The engine input the plan page builds for the seeded plan
 /// (`buildReplanInput`): the same builder, no runs outside the plan.
-function seededWeeks() {
+function seededWeeks(nextLongMetres?: number) {
 	return buildReplanWeeks({
 		startDate: START,
 		today: TODAY,
@@ -37,7 +38,10 @@ function seededWeeks() {
 				id: id(i, w.day),
 				scheduledDate: shiftIsoDate(START, 7 * i + w.day),
 				kind: w.kind,
-				targetDistanceM: w.metres,
+				targetDistanceM:
+					nextLongMetres != null && i === MISSED_LONG_EXPECTED.long.week && w.kind === 'long'
+						? nextLongMetres
+						: w.metres,
 				completed: w.done ?? false,
 				skipped: false,
 				answered: false
@@ -101,4 +105,23 @@ test("the seeded result passes apply_plan_adjustment's refusal rules", () => {
 		after += c.after.targetDistanceM ?? 0;
 	}
 	assert.ok(after <= before, 'the changes add distance');
+});
+
+test('after the next long run changes, the retry stretches from the new distance', () => {
+	const s = STALE_RETRY_EXPECTED;
+	const result = autoAdjustPlan({ planId: 'plan-1', weeks: seededWeeks(s.longChangedTo), todayIso: TODAY });
+	assert.ok(result);
+	assert.equal(result.trigger, 'missed_long_run');
+	const e = MISSED_LONG_EXPECTED;
+	const long = result.changes.find((c) => c.workoutId === id(e.long.week, e.long.day));
+	const easy = result.changes.find((c) => c.workoutId === id(e.easy.week, e.easy.day));
+	assert.equal(result.changes.length, 2);
+	assert.equal(long?.before.targetDistanceM, s.longChangedTo);
+	assert.equal(long?.after.targetDistanceM, s.longAfter);
+	assert.equal(easy?.after.targetDistanceM, s.easyAfter);
+	const missed = missedLongRunWeek(1).find((w) => w.kind === 'long')!.metres;
+	const stretch = Math.min(missed, Math.round(s.longChangedTo * (1 + MAKE_UP_MAX_INCREASE))) - s.longChangedTo;
+	assert.equal(stretch, 1500);
+	assert.equal(s.longAfter, s.longChangedTo + stretch);
+	assert.equal(s.easyAfter, e.easy.before - stretch);
 });
