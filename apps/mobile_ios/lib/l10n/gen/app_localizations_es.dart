@@ -11514,7 +11514,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get proBenefitRacePlan =>
-      'Tu plan de entrenamiento para una carrera se ajusta solo cuando te saltas una salida.';
+      'Cuando abres tu plan de carrera después de perderte una sesión clave, una tirada larga o varios días seguidos, se ajusta solo.';
 
   @override
   String get proBenefitCoach =>
@@ -23946,23 +23946,23 @@ class AppLocalizationsEs extends AppLocalizations {
   String get planBreakWeeksMore => 'Una semana más';
 
   @override
-  String get planAdjustTitle => 'Hemos ajustado tu semana';
+  String get planAdjustTitle => 'Hemos ajustado tu plan';
 
   @override
   String get planAdjustWhyMissedSession =>
-      'Te perdiste un entrenamiento, así que reorganizamos tu semana.';
+      'Te perdiste una sesión clave, así que la pasamos a un día suave.';
 
   @override
   String get planAdjustWhyMissedLongRun =>
-      'Te perdiste tu tirada larga, así que le hicimos hueco esta semana.';
+      'Te perdiste una tirada larga, así que tu próxima tirada larga es más larga y tus rodajes suaves son más cortos.';
 
   @override
   String get planAdjustWhyMissedDays =>
-      'Te perdiste unos días, así que esta semana es un poco más suave.';
+      'Te perdiste varios días seguidos, así que tus primeras sesiones de vuelta son más suaves.';
 
   @override
   String get planAdjustWhyPauseReturn =>
-      'Vuelves de un descanso, así que esta semana empieza con calma.';
+      'Vuelves de un descanso, así que tu primera semana de vuelta es más ligera.';
 
   @override
   String planAdjustLineMoved(String workout, String fromDay, String toDay) {
@@ -23991,6 +23991,13 @@ class AppLocalizationsEs extends AppLocalizations {
   String get planAdjustKept => 'Tu semana original ha vuelto.';
 
   @override
+  String get planAdjustKeptSome =>
+      'Recuperamos las sesiones que pudimos. Las demás habían cambiado desde entonces.';
+
+  @override
+  String get planAdjustKeptNone => 'No había nada que recuperar.';
+
+  @override
   String planAdjustKeepFailed(String error) {
     return 'No se pudo recuperar tu semana original: $error';
   }
@@ -24005,10 +24012,8 @@ class AppLocalizationsEs extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other:
-          'Con Pro, tu plan habría ajustado $count entrenamientos por ti esta semana.',
-      one:
-          'Con Pro, tu plan habría ajustado 1 entrenamiento por ti esta semana.',
+      other: 'Con Pro, tu plan habría ajustado $count entrenamientos por ti.',
+      one: 'Con Pro, tu plan habría ajustado 1 entrenamiento por ti.',
     );
     return '$_temp0';
   }
@@ -24347,7 +24352,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get planTrialBody =>
-      'Con Pro, tu plan se ajusta solo cuando te pierdes una sesión.';
+      'Con Pro, tu plan se ajusta solo cuando lo abres después de perderte una sesión clave, una tirada larga o varios días seguidos.';
 
   @override
   String planTrialChargeAnnual(String price, String date) {
@@ -24383,7 +24388,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get planTrialStarted =>
-      'Pro está activo. Ahora tu plan se ajusta solo cuando te pierdes una sesión.';
+      'Pro está activo. Ahora tu plan se ajusta solo cuando lo abres después de perderte una sesión clave, una tirada larga o varios días seguidos.';
 
   @override
   String get planTrialDone => 'Ver mi plan';

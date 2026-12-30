@@ -57,6 +57,19 @@ bool isRevenueCatConfigured({String? keyOverride}) {
 bool _configured = false;
 String? _configuredUserId;
 
+/// The configure or `logIn` in flight, if any. Callers that arrive while it
+/// runs wait behind it, so two reads racing on a cold start (the trial
+/// offer's entitlement and plans) cannot both find the SDK unconfigured and
+/// each build a native instance.
+Future<void>? _configuring;
+
+@visibleForTesting
+void resetRevenueCatConfigurationForTest() {
+  _configured = false;
+  _configuredUserId = null;
+  _configuring = null;
+}
+
 /// Idempotently configure the native SDK for [userId]. The SDK is set up
 /// once per process; a different user after that is a `logIn`, which is how
 /// RevenueCat switches identity. Configuring a second time builds a second
@@ -69,20 +82,34 @@ Future<bool> configureRevenueCat(
 }) async {
   final key = keyOverride ?? envApiKey();
   if (key.isEmpty) return false;
-  if (_configured && _configuredUserId == userId) return true;
-  try {
-    if (_configured) {
-      await Purchases.logIn(userId);
-    } else {
-      final config = PurchasesConfiguration(key)..appUserID = userId;
-      await Purchases.configure(config);
-      _configured = true;
+  while (true) {
+    final running = _configuring;
+    if (running == null) break;
+    try {
+      await running;
+    } catch (_) {
+      // Its own caller reports it; this one tries for itself below.
     }
+  }
+  if (_configured && _configuredUserId == userId) return true;
+  final Future<void> attempt;
+  if (_configured) {
+    attempt = Purchases.logIn(userId);
+  } else {
+    attempt = Purchases.configure(
+        PurchasesConfiguration(key)..appUserID = userId);
+  }
+  _configuring = attempt;
+  try {
+    await attempt;
+    _configured = true;
     _configuredUserId = userId;
     return true;
   } catch (e) {
     debugPrint('RevenueCat configure failed: $e');
     return false;
+  } finally {
+    if (identical(_configuring, attempt)) _configuring = null;
   }
 }
 

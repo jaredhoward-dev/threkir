@@ -11567,7 +11567,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get proBenefitRacePlan =>
-      'Votre plan d\'entraînement pour une course s\'ajuste tout seul quand vous manquez une sortie.';
+      'Quand vous ouvrez votre plan de course après avoir manqué une séance clé, une sortie longue ou plusieurs jours de suite, il s\'ajuste tout seul.';
 
   @override
   String get proBenefitCoach =>
@@ -24022,23 +24022,23 @@ class AppLocalizationsFr extends AppLocalizations {
   String get planBreakWeeksMore => 'Une semaine de plus';
 
   @override
-  String get planAdjustTitle => 'Nous avons ajusté votre semaine';
+  String get planAdjustTitle => 'Nous avons ajusté votre plan';
 
   @override
   String get planAdjustWhyMissedSession =>
-      'Vous avez manqué une séance, alors nous avons réorganisé votre semaine.';
+      'Vous avez manqué une séance clé, alors nous l\'avons déplacée sur un jour facile.';
 
   @override
   String get planAdjustWhyMissedLongRun =>
-      'Vous avez manqué votre sortie longue, alors nous lui avons fait de la place cette semaine.';
+      'Vous avez manqué une sortie longue, alors votre prochaine sortie longue est plus longue et vos footings sont plus courts.';
 
   @override
   String get planAdjustWhyMissedDays =>
-      'Vous avez manqué quelques jours, alors cette semaine est un peu plus légère.';
+      'Vous avez manqué plusieurs jours de suite, alors vos premières séances de reprise sont plus faciles.';
 
   @override
   String get planAdjustWhyPauseReturn =>
-      'Vous revenez d\'une pause, alors cette semaine commence en douceur.';
+      'Vous revenez d\'une pause, alors votre première semaine de reprise est plus légère.';
 
   @override
   String planAdjustLineMoved(String workout, String fromDay, String toDay) {
@@ -24067,6 +24067,13 @@ class AppLocalizationsFr extends AppLocalizations {
   String get planAdjustKept => 'Votre semaine d\'origine est de retour.';
 
   @override
+  String get planAdjustKeptSome =>
+      'Nous avons rétabli les séances que nous pouvions. Les autres avaient changé depuis.';
+
+  @override
+  String get planAdjustKeptNone => 'Il n\'y avait rien à rétablir.';
+
+  @override
   String planAdjustKeepFailed(String error) {
     return 'Impossible de rétablir votre semaine d\'origine : $error';
   }
@@ -24081,10 +24088,8 @@ class AppLocalizationsFr extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other:
-          'Avec Pro, votre plan aurait ajusté $count séances pour vous cette semaine.',
-      one:
-          'Avec Pro, votre plan aurait ajusté 1 séance pour vous cette semaine.',
+      other: 'Avec Pro, votre plan aurait ajusté $count séances pour vous.',
+      one: 'Avec Pro, votre plan aurait ajusté 1 séance pour vous.',
     );
     return '$_temp0';
   }
@@ -24426,7 +24431,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get planTrialBody =>
-      'Avec Pro, votre plan s\'adapte tout seul quand vous manquez une séance.';
+      'Avec Pro, votre plan s\'ajuste tout seul quand vous l\'ouvrez après avoir manqué une séance clé, une sortie longue ou plusieurs jours de suite.';
 
   @override
   String planTrialChargeAnnual(String price, String date) {
@@ -24462,7 +24467,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get planTrialStarted =>
-      'Pro est activé. Votre plan s\'adapte maintenant tout seul quand vous manquez une séance.';
+      'Pro est activé. Votre plan s\'ajuste désormais tout seul quand vous l\'ouvrez après avoir manqué une séance clé, une sortie longue ou plusieurs jours de suite.';
 
   @override
   String get planTrialDone => 'Voir mon plan';

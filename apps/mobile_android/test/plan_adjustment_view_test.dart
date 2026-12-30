@@ -1,7 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import '../lib/plan_adjustment_view.dart';
+import 'package:core_models/core_models.dart';
+
 import '../lib/plan_auto_adjust.dart';
+import '../lib/plan_break.dart';
 
 Map<String, Object?> _state(String date, String kind, Object? metres) => {
       'scheduled_date': date,
@@ -186,7 +189,10 @@ void main() {
 
     test('an answered break is the pause', () {
       final pause = answeredBreakPause(
-          dismissalLoaded: true, offerShowing: false, window: window);
+          dismissalLoaded: true,
+          offerShowing: false,
+          answerWasDismissal: true,
+          window: window);
       expect(pause?.fromIso, '2026-03-01');
       expect(pause?.untilIso, '2026-03-10');
     });
@@ -194,16 +200,100 @@ void main() {
     test('no pause while the offer shows, is unknown, or there was none', () {
       expect(
           answeredBreakPause(
-              dismissalLoaded: true, offerShowing: true, window: window),
+              dismissalLoaded: true,
+              offerShowing: true,
+              answerWasDismissal: true,
+              window: window),
           isNull);
       expect(
           answeredBreakPause(
-              dismissalLoaded: false, offerShowing: false, window: window),
+              dismissalLoaded: false,
+              offerShowing: false,
+              answerWasDismissal: true,
+              window: window),
           isNull);
       expect(
           answeredBreakPause(
-              dismissalLoaded: true, offerShowing: false, window: null),
+              dismissalLoaded: true,
+              offerShowing: false,
+              answerWasDismissal: true,
+              window: null),
           isNull);
+    });
+
+    test('no pause after a break change the runner accepted', () {
+      expect(
+          answeredBreakPause(
+              dismissalLoaded: true,
+              offerShowing: false,
+              answerWasDismissal: false,
+              window: window),
+          isNull);
+    });
+
+    test('breakAnswerWasDismissal reads the kept marker', () {
+      const base = {'plan_id': 'p', 'from': '2026-03-01', 'until': '2026-03-10'};
+      expect(breakAnswerWasDismissal({...base, 'answer': 'kept'}), isTrue);
+      expect(breakAnswerWasDismissal({...base, 'answer': 'other'}), isFalse);
+      expect(breakAnswerWasDismissal(base), isFalse,
+          reason: 'no answer (an accepted change, or an old value) is read '
+              'as accepted');
+      expect(breakAnswerWasDismissal(null), isFalse);
+      expect(breakAnswerWasDismissal('x'), isFalse);
+    });
+
+    test('the engine inputs: handled keys and answered misses', () {
+      expect(
+          handledOccurrenceKeys([
+            _record('a', DateTime(2026, 3, 1)),
+            _record('b', DateTime(2026, 3, 2),
+                revertedAt: DateTime(2026, 3, 3)),
+          ]),
+          {'key-a', 'key-b'});
+      expect(
+          answeredMissIds([
+            PlanWorkoutRow(
+                id: 'asked',
+                weekId: 'w',
+                scheduledDate: DateTime(2026, 3, 8),
+                kind: 'long',
+                manuallyCompleted: false,
+                missedAckAt: DateTime(2026, 3, 9)),
+            PlanWorkoutRow(
+                id: 'open',
+                weekId: 'w',
+                scheduledDate: DateTime(2026, 3, 9),
+                kind: 'tempo',
+                manuallyCompleted: false),
+          ]),
+          {'asked'});
+    });
+
+    test('the revert count: all, some, none', () {
+      expect(planAdjustmentRevertOutcome(restored: 2, changed: 2),
+          PlanAdjustmentRevertOutcome.all);
+      expect(planAdjustmentRevertOutcome(restored: 3, changed: 2),
+          PlanAdjustmentRevertOutcome.all);
+      expect(planAdjustmentRevertOutcome(restored: 1, changed: 2),
+          PlanAdjustmentRevertOutcome.some);
+      expect(planAdjustmentRevertOutcome(restored: 0, changed: 2),
+          PlanAdjustmentRevertOutcome.none);
+    });
+
+    test('a stored distance with two decimals is a number', () {
+      final line = planAdjustmentLinesFromJson([
+        _change('a', _state('2026-03-12', 'long', 16000.00),
+            _state('2026-03-12', 'long', 14000.50)),
+      ]).single;
+      expect(line.before.targetDistanceM, 16000);
+      expect(line.after.targetDistanceM, 14000.5);
+    });
+
+    test('a rule or ownership refusal is told from other failures', () {
+      expect(planAdjustmentRuleRefusal('22023'), isTrue);
+      expect(planAdjustmentRuleRefusal('42501'), isTrue);
+      expect(planAdjustmentRuleRefusal('XX000'), isFalse);
+      expect(planAdjustmentRuleRefusal(null), isFalse);
     });
 
     test('the engine waits for the offer to be answered or ruled out', () {

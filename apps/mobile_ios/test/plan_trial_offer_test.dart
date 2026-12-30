@@ -225,22 +225,37 @@ void main() {
   group('dismissal', () {
     setUp(() => SharedPreferences.setMockInitialValues({}));
 
-    test('is remembered per plan', () async {
-      expect(await planTrialOfferDismissed('plan-a'), isFalse);
-      await dismissPlanTrialOffer('plan-a');
-      expect(await planTrialOfferDismissed('plan-a'), isTrue);
-      expect(await planTrialOfferDismissed('plan-b'), isFalse);
+    test('the key is the race: its listing, else its day', () {
+      expect(
+          planTrialRaceKey(raceDateIso: '2031-04-06', raceListingId: 'race-9'),
+          'listing:race-9');
+      expect(planTrialRaceKey(raceDateIso: '2031-04-06', raceListingId: null),
+          'date:2031-04-06');
+      expect(planTrialRaceKey(raceDateIso: '2031-04-06', raceListingId: ''),
+          'date:2031-04-06');
+      expect(planTrialRaceKey(raceDateIso: null, raceListingId: 'race-9'),
+          isNull,
+          reason: 'no race day, no plan for a race, no offer');
+      expect(planTrialRaceKey(raceDateIso: '6 April', raceListingId: null),
+          isNull);
+    });
+
+    test('is remembered per race', () async {
+      expect(await planTrialOfferDismissed('date:2031-04-06'), isFalse);
+      await dismissPlanTrialOffer('date:2031-04-06');
+      expect(await planTrialOfferDismissed('date:2031-04-06'), isTrue);
+      expect(await planTrialOfferDismissed('listing:race-9'), isFalse);
     });
 
     test('keeps the newest fifty without duplicates', () {
       var list = <String>[];
       for (var i = 0; i < 60; i++) {
-        list = withDismissedPlan(list, 'plan-$i');
+        list = withDismissedTrialOffer(list, 'plan-$i');
       }
       expect(list.length, 50);
       expect(list.first, 'plan-10');
       expect(list.last, 'plan-59');
-      list = withDismissedPlan(list, 'plan-10');
+      list = withDismissedTrialOffer(list, 'plan-10');
       expect(list.length, 50);
       expect(list.last, 'plan-10');
       expect(list.where((id) => id == 'plan-10').length, 1);

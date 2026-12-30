@@ -67,7 +67,7 @@ void main() {
     WidgetTester tester, {
     required PlanTrialOffer? offer,
     required ProStore store,
-    String planId = 'plan-a',
+    String raceKey = 'date:2031-04-06',
   }) async {
     answered = 0;
     await tester.pumpWidget(
@@ -82,7 +82,7 @@ void main() {
                   context,
                   offer: offer,
                   store: store,
-                  planId: planId,
+                  raceKey: raceKey,
                   today: _today,
                 );
                 answered++;
@@ -107,7 +107,8 @@ void main() {
 
     expect(find.text('Try Pro free for 14 days'), findsOneWidget);
     expect(
-        find.text('With Pro, your plan changes itself when you miss a session.'),
+        find.text('With Pro, your plan adjusts itself when you open it after '
+            'missing a key session, a long run or several days in a row.'),
         findsOneWidget);
     final charge = formatDateMed(DateTime(2027, 1, 13), 'en');
     expect(
@@ -152,7 +153,7 @@ void main() {
     expect(answered, 1);
   });
 
-  testWidgets('Not now closes the sheet and is remembered for that plan',
+  testWidgets('Not now closes the sheet and is remembered for that race',
       (tester) async {
     final store = _Store(PurchaseResult.purchased);
     await pumpHost(tester, offer: _annual, store: store);
@@ -167,7 +168,7 @@ void main() {
     expect(find.byType(PlanTrialOfferSheet), findsNothing);
     expect(answered, 2);
 
-    await pumpHost(tester, offer: _annual, store: store, planId: 'plan-b');
+    await pumpHost(tester, offer: _annual, store: store, raceKey: 'listing:race-9');
     await create(tester);
     expect(find.byType(PlanTrialOfferSheet), findsOneWidget);
   });
@@ -179,7 +180,7 @@ void main() {
     await tester.tapAt(const Offset(20, 20));
     await tester.pumpAndSettle();
     expect(find.byType(PlanTrialOfferSheet), findsNothing);
-    expect(await planTrialOfferDismissed('plan-a'), isTrue);
+    expect(await planTrialOfferDismissed('date:2031-04-06'), isTrue);
   });
 
   testWidgets('starting the trial buys the offered plan and says Pro is on',
@@ -199,7 +200,7 @@ void main() {
     await tester.tap(find.byKey(const Key('plan-trial-done')));
     await tester.pumpAndSettle();
     expect(answered, 1);
-    expect(await planTrialOfferDismissed('plan-a'), isFalse);
+    expect(await planTrialOfferDismissed('date:2031-04-06'), isFalse);
   });
 
   testWidgets('a cancelled purchase says nothing was charged and can retry',
@@ -271,7 +272,7 @@ void main() {
                 context,
                 offer: _annual,
                 store: _Store(PurchaseResult.cancelled),
-                planId: 'plan-a',
+                raceKey: 'date:2031-04-06',
                 today: _today,
               ),
               child: const Text('created'),

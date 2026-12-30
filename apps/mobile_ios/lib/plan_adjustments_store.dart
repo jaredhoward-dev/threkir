@@ -15,15 +15,17 @@ import 'plan_adjustment_view.dart';
 import 'plan_auto_adjust.dart';
 
 abstract class PlanAdjustmentsApi {
-  /// The plan's adjustments made at or after [since], reverted ones included.
-  Future<List<PlanAdjustmentRecord>> recent(String planId, DateTime since);
+  /// The plan's adjustments, newest first, reverted ones included: those
+  /// made at or after [since], or every one the plan has when it is null.
+  Future<List<PlanAdjustmentRecord>> recent(String planId, DateTime? since);
 
   /// `apply_plan_adjustment`: the new row's id, or the existing one when the
   /// same occurrence was applied before.
   Future<String?> apply(String planId, AutoAdjustResult result);
 
-  /// `revert_plan_adjustment`.
-  Future<void> revert(String adjustmentId);
+  /// `revert_plan_adjustment`: how many workouts were put back. 0 when none
+  /// could be, or it was taken back before; the row is reverted either way.
+  Future<int> revert(String adjustmentId);
 }
 
 class SupabasePlanAdjustmentsApi implements PlanAdjustmentsApi {
@@ -34,14 +36,19 @@ class SupabasePlanAdjustmentsApi implements PlanAdjustmentsApi {
 
   @override
   Future<List<PlanAdjustmentRecord>> recent(
-      String planId, DateTime since) async {
-    final rows = await _client
+      String planId, DateTime? since) async {
+    var query = _client
         .from(PlanAdjustmentRow.table)
         .select()
-        .eq(PlanAdjustmentRow.colPlanId, planId)
-        .gte(PlanAdjustmentRow.colCreatedAt, since.toUtc().toIso8601String())
+        .eq(PlanAdjustmentRow.colPlanId, planId);
+    if (since != null) {
+      query = query.gte(
+          PlanAdjustmentRow.colCreatedAt, since.toUtc().toIso8601String());
+    }
+    // One row per plan, trigger and plan week at most: a plan has few.
+    final rows = await query
         .order(PlanAdjustmentRow.colCreatedAt, ascending: false)
-        .limit(20);
+        .limit(500);
     final records = <PlanAdjustmentRecord>[];
     for (final r in rows) {
       try {
@@ -66,10 +73,11 @@ class SupabasePlanAdjustmentsApi implements PlanAdjustmentsApi {
   }
 
   @override
-  Future<void> revert(String adjustmentId) async {
-    await _client.rpc('revert_plan_adjustment', params: {
+  Future<int> revert(String adjustmentId) async {
+    final restored = await _client.rpc('revert_plan_adjustment', params: {
       'p_adjustment_id': adjustmentId,
     });
+    return restored is num ? restored.toInt() : 0;
   }
 }
 
@@ -98,8 +106,35 @@ PlanAdjustmentRefusal? planAdjustmentRefusal(Object error) {
   };
 }
 
-bool _unreachable(Object e) =>
-    e is TimeoutException || classifyAuthError(e) == AuthErrorKind.offline;
+bool _offline(Object e) =>
+    e is! TimeoutException && classifyAuthError(e) == AuthErrorKind.offline;
+
+/// Pro from the two places that know (as the Pro screen reads them): the
+/// store's entitlement, true the moment a purchase or trial starts, and the
+/// server tier, which follows once the store's webhook lands and is the only
+/// one that knows Pro bought elsewhere. Either makes the runner Pro. Throws
+/// when neither could say, or when the only answer is the store's "no",
+/// which cannot rule out Pro bought on the web.
+Future<bool> proFromEitherSource({
+  required Future<bool> Function()? server,
+  required Future<bool> Function()? store,
+}) async {
+  Future<bool?> ask(Future<bool> Function()? f, String name) async {
+    if (f == null) return null;
+    try {
+      return await f();
+    } catch (e) {
+      debugPrint('plan adjustments: Pro check ($name) failed: $e');
+      return null;
+    }
+  }
+
+  final answers =
+      await Future.wait([ask(store, 'store'), ask(server, 'server')]);
+  if (answers[0] == true || answers[1] == true) return true;
+  if (answers[1] == false) return false;
+  throw StateError('Pro is not known');
+}
 
 /// One plan screen's view of its adjustments. [sync] runs after every plan
 /// read; the host listens and rebuilds.
@@ -113,12 +148,14 @@ class PlanAdjustmentsController extends ChangeNotifier {
 
   final PlanAdjustmentsApi api;
 
-  /// Whether the runner is Pro (`is_pro`); null when this build cannot ask.
+  /// Whether the runner is Pro; null when this build cannot ask.
   final Future<bool> Function()? loadPro;
 
-  /// Runs after the plan was written (applied or put back), and after a
-  /// `stale` answer, so the host reads the plan again and tells every other
-  /// plan surface.
+  /// Runs after the plan was written or may have been (applied, put back, a
+  /// write that timed out) and after a `stale` answer, so the host reads the
+  /// plan again and tells every other plan surface. It runs even after
+  /// [dispose]: the server changed whether or not this screen is still open,
+  /// and Home, the home-screen widget and the watches must hear of it.
   final VoidCallback onChanged;
 
   /// An apply that failed for a reason the runner should hear about.
@@ -131,13 +168,14 @@ class PlanAdjustmentsController extends ChangeNotifier {
   AutoAdjustResult? _proWould;
   bool _busy = false;
   bool _syncing = false;
+  bool _checkedOnce = false;
   bool _disposed = false;
   bool? _pro;
   final Map<String, int> _attempts = {};
   ({
     String planId,
     DateTime now,
-    AutoAdjustResult? Function()? propose,
+    AutoAdjustResult? Function(Set<String> handledKeys)? propose,
     bool describeToFree,
   })? _queued;
 
@@ -151,10 +189,19 @@ class PlanAdjustmentsController extends ChangeNotifier {
   /// True while "Keep the original week" is in flight.
   bool get busy => _busy;
 
+  /// True until the first check has answered, and again while a later one
+  /// runs for a runner not known to be free: the plan may be about to change
+  /// under whatever else the host would offer about a miss.
+  bool get checking => !_checkedOnce || (_syncing && _pro != false);
+
   @override
   void dispose() {
     _disposed = true;
     super.dispose();
+  }
+
+  void _notify() {
+    if (!_disposed) notifyListeners();
   }
 
   void _set({
@@ -168,16 +215,17 @@ class PlanAdjustmentsController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Reads the plan's adjustments, then acts on [propose]'s result. With
+  /// Reads the plan's adjustments, then acts on [propose]'s result; [propose]
+  /// is given the occurrence keys the plan already holds. With
   /// [describeToFree] false a runner who is not Pro is told nothing: the host
   /// cannot say Pro would have adjusted this plan (a coach assigned it).
-  /// [propose] is null when the plan must not adjust itself now (not active, a break
-  /// offer on screen, the runs not known): the card still shows what was
-  /// applied before. Never throws.
+  /// [propose] is null when the plan must not adjust itself now (not active,
+  /// a break offer on screen, the runs not known): the card still shows what
+  /// was applied before. Never throws.
   Future<void> sync({
     required String planId,
     required DateTime now,
-    required AutoAdjustResult? Function()? propose,
+    required AutoAdjustResult? Function(Set<String> handledKeys)? propose,
     bool describeToFree = true,
   }) async {
     if (_disposed) return;
@@ -191,6 +239,7 @@ class PlanAdjustmentsController extends ChangeNotifier {
       return;
     }
     _syncing = true;
+    _notify();
     var changed = false;
     try {
       changed = await _sync(planId, now, propose, describeToFree);
@@ -198,13 +247,17 @@ class PlanAdjustmentsController extends ChangeNotifier {
       debugPrint('plan adjustments: sync failed: $e\n$s');
     } finally {
       _syncing = false;
+      _checkedOnce = true;
     }
-    if (_disposed) return;
     final queued = _queued;
     _queued = null;
     if (changed) {
       onChanged();
-    } else if (queued != null) {
+      _notify();
+      return;
+    }
+    _notify();
+    if (queued != null && !_disposed) {
       await sync(
         planId: queued.planId,
         now: queued.now,
@@ -215,26 +268,30 @@ class PlanAdjustmentsController extends ChangeNotifier {
   }
 
   /// True when the host must read the plan again.
-  Future<bool> _sync(String planId, DateTime now,
-      AutoAdjustResult? Function()? propose, bool describeToFree) async {
+  Future<bool> _sync(
+      String planId,
+      DateTime now,
+      AutoAdjustResult? Function(Set<String> handledKeys)? propose,
+      bool describeToFree) async {
     final List<PlanAdjustmentRecord> rows;
     try {
-      rows = await api.recent(planId, planAdjustmentShownSince(now)).timeout(kBackendLoadTimeout);
+      rows = await api.recent(planId, null).timeout(kBackendLoadTimeout);
     } catch (e) {
       // Offline or unreadable: nothing is applied from data that may be old.
       debugPrint('plan adjustments: read failed: $e');
       return false;
     }
     final shown = latestPlanAdjustment(rows, now);
+    final handled = handledOccurrenceKeys(rows);
     AutoAdjustResult? result;
     try {
-      result = propose?.call();
+      result = propose?.call(handled);
     } catch (e, s) {
       debugPrint('plan adjustments: engine failed: $e\n$s');
     }
     if (result == null ||
         result.changes.isEmpty ||
-        rows.any((r) => r.occurrenceKey == result!.occurrenceKey)) {
+        handled.contains(result.occurrenceKey)) {
       _set(shown: shown, proWould: null);
       return false;
     }
@@ -266,34 +323,41 @@ class PlanAdjustmentsController extends ChangeNotifier {
     try {
       await api.apply(planId, result).timeout(kBackendLoadTimeout);
     } catch (e, s) {
+      _set(shown: shown, proWould: null);
       switch (planAdjustmentRefusal(e)) {
         case PlanAdjustmentRefusal.proRequired:
-          _pro = false;
-          _set(shown: shown, proWould: describeToFree ? result : null);
+          // Only a runner this client believes is Pro is sent, so this is
+          // the store ahead of the server (a trial minutes old): they are
+          // not told "With Pro", and the next open asks again.
+          debugPrint('plan adjustments: the server does not see Pro yet');
+          _attempts[key] = _maxAttempts;
           return false;
         case PlanAdjustmentRefusal.coachAssignedPlan:
           _attempts[key] = _maxAttempts;
-          _set(shown: shown, proWould: null);
           return false;
         case PlanAdjustmentRefusal.stale:
-          _set(shown: shown, proWould: null);
           return true;
         case null:
           debugPrint('plan adjustments: apply failed: $e\n$s');
-          _set(shown: shown, proWould: null);
-          if (_unreachable(e)) {
-            _attempts[key] = attempts;
-          } else {
-            _attempts[key] = _maxAttempts;
-            if (!_disposed) onApplyFailed(e);
+          if (e is TimeoutException) {
+            // The server may have written it: read again, as after a write.
+            return true;
           }
+          if (_offline(e)) {
+            _attempts[key] = attempts;
+            return false;
+          }
+          _attempts[key] = _maxAttempts;
+          final ruleRefusal = e is PostgrestException &&
+              planAdjustmentRuleRefusal(e.code);
+          if (!ruleRefusal && !_disposed) onApplyFailed(e);
           return false;
       }
     }
     _attempts[key] = _maxAttempts;
+    if (_disposed) return true;
     try {
-      final after =
-          await api.recent(planId, planAdjustmentShownSince(now)).timeout(kBackendLoadTimeout);
+      final after = await api.recent(planId, null).timeout(kBackendLoadTimeout);
       _set(shown: latestPlanAdjustment(after, now), proWould: null);
     } catch (e) {
       debugPrint('plan adjustments: read after apply failed: $e');
@@ -302,25 +366,32 @@ class PlanAdjustmentsController extends ChangeNotifier {
     return true;
   }
 
-  /// "Keep the original week": puts the shown adjustment's workouts back.
-  /// Throws what the server threw, for the card's banner.
-  Future<void> keepOriginalWeek() async {
+  /// "Keep the original week": puts the shown adjustment's workouts back and
+  /// says how that went. Null when there was nothing to do. Throws what the
+  /// server threw, for the card's banner; a timeout still reloads, since the
+  /// server may have put the week back.
+  Future<PlanAdjustmentRevertOutcome?> keepOriginalWeek() async {
     final record = _shown;
-    if (record == null || _busy || _disposed) return;
+    if (record == null || _busy || _disposed) return null;
     _busy = true;
     notifyListeners();
+    final int restored;
     try {
-      await api.revert(record.id).timeout(kBackendLoadTimeout);
-    } catch (_) {
+      restored = await api.revert(record.id).timeout(kBackendLoadTimeout);
+    } catch (e) {
       _busy = false;
-      if (!_disposed) notifyListeners();
+      _notify();
+      if (e is TimeoutException) onChanged();
       rethrow;
     }
     _busy = false;
-    if (_disposed) return;
-    _shown = null;
-    _proWould = null;
-    notifyListeners();
+    if (!_disposed) {
+      _shown = null;
+      _proWould = null;
+      notifyListeners();
+    }
     onChanged();
+    return planAdjustmentRevertOutcome(
+        restored: restored, changed: record.lines.length);
   }
 }

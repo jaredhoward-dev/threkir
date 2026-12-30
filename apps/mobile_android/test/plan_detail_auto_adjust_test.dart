@@ -27,8 +27,9 @@ final DateTime _today = DateTime(2026, 3, 11);
 final DateTime _start = DateTime(2026, 2, 23);
 
 class _Training extends TrainingService {
-  _Training({this.coachId});
+  _Training({this.coachId, this.missAnswered = false});
   final String? coachId;
+  final bool missAnswered;
   int fetches = 0;
 
   @override
@@ -88,6 +89,7 @@ class _Training extends TrainingService {
           kind: 'long',
           targetDistanceM: 16000,
           manuallyCompleted: false,
+          missedAckAt: missAnswered ? _today : null,
         ),
         PlanWorkoutRow(
           id: 'tempo',
@@ -163,6 +165,9 @@ class _Api implements PlanAdjustmentsApi {
   /// apply answers with its id and writes nothing.
   final bool replay;
 
+  /// What revert answers; null puts every changed workout back.
+  int? restored;
+
   /// Thrown by the first applies, in order; later applies succeed.
   final List<Object> applyErrors;
   final Object? revertError;
@@ -173,7 +178,7 @@ class _Api implements PlanAdjustmentsApi {
 
   @override
   Future<List<PlanAdjustmentRecord>> recent(
-          String planId, DateTime since) async =>
+          String planId, DateTime? since) async =>
       List.of(rows);
 
   @override
@@ -197,7 +202,7 @@ class _Api implements PlanAdjustmentsApi {
   int get applyCalls => _applyCalls;
 
   @override
-  Future<void> revert(String adjustmentId) async {
+  Future<int> revert(String adjustmentId) async {
     if (revertError != null) throw revertError!;
     reverts.add(adjustmentId);
     final i = rows.indexWhere((r) => r.id == adjustmentId);
@@ -211,6 +216,7 @@ class _Api implements PlanAdjustmentsApi {
       revertedAt: _today.add(const Duration(hours: 9)),
       lines: r.lines,
     );
+    return restored ?? r.lines.length;
   }
 }
 
@@ -221,6 +227,10 @@ class _Pumped {
   int proOpens = 0;
   int proAsks = 0;
   AutoAdjustResult? engineResult;
+  final inputs = <AutoAdjustInput>[];
+
+  /// The runner starts Pro on the Pro screen the free line opens.
+  bool buysPro = false;
 }
 
 Future<_Pumped> _pump(
@@ -232,12 +242,15 @@ Future<_Pumped> _pump(
   AutoAdjustResult? result = _result,
   bool realEngine = false,
   bool openMakeUp = false,
+  PlanReview? openReview,
+  bool missAnswered = false,
   String? coachId,
 }) async {
   tester.view.physicalSize = const Size(420, 4000);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  final training = _Training(coachId: coachId);
+  final training = _Training(coachId: coachId, missAnswered: missAnswered);
+  var isPro = pro;
   final l10n = await AppLocalizations.delegate.load(const Locale('en'));
   final pumped = _Pumped(l10n, training);
   await tester.pumpWidget(MaterialApp(
@@ -253,13 +266,21 @@ Future<_Pumped> _pump(
       loadPro: () async {
         pumped.proAsks++;
         if (proError != null) throw proError;
-        return pro;
+        return isPro;
       },
-      openProOverride: () => pumped.proOpens++,
-      autoAdjust: realEngine
-          ? (input) => pumped.engineResult = autoAdjustPlan(input)
-          : (_) => result,
+      openProOverride: () {
+        pumped.proOpens++;
+        if (pumped.buysPro) isPro = true;
+      },
+      autoAdjust: (input) {
+        pumped.inputs.add(input);
+        if (!realEngine) return result;
+        final proposed = autoAdjustPlan(input);
+        pumped.engineResult ??= proposed;
+        return proposed;
+      },
       openMakeUp: openMakeUp,
+      openReview: openReview,
     ),
   ));
   await pumpUntil(tester, () => !tester.any(find.byType(SectionedDetailSkeleton)),
@@ -300,8 +321,7 @@ void main() {
     final engine = p.engineResult!;
     expect(engine.trigger, AutoAdjustTrigger.missedLongRun);
     expect(engine.weekIndex, 2);
-    expect(engine.occurrenceKey,
-        autoAdjustKey('plan-1', AutoAdjustTrigger.missedLongRun, 2));
+    expect(engine.occurrenceKey, startsWith('missed_long_run:plan-1:w'));
     expect({
       for (final c in engine.changes)
         c.workoutId: (c.before.targetDistanceM, c.after.targetDistanceM)
@@ -454,20 +474,141 @@ void main() {
     expect(p.proOpens, 1);
   });
 
-  testWidgets('pro_required from the server reads as the free line',
+  testWidgets('pro_required for a runner the store calls Pro is no upsell',
       (tester) async {
     final api = _Api(applyErrors: [
       const PostgrestException(message: 'pro_required', code: 'PADJ1'),
     ]);
     final p = await _pump(tester, api, pro: true);
-    await pumpUntil(tester, () => tester.any(_freeLine),
-        describe: 'the free runner line');
+    await pumpUntil(tester, () => api.applyCalls == 1,
+        describe: 'the one apply');
     await _settle(tester);
 
     expect(api.applies, isEmpty);
     expect(api.applyCalls, 1);
     expect(_card, findsNothing);
-    expect(find.text(p.l10n.planAdjustFreeLine(2)), findsOneWidget);
+    expect(_freeLine, findsNothing);
+    expect(find.textContaining(p.l10n.planAdjustFailed('').trim()),
+        findsNothing);
+  });
+
+  testWidgets('the engine is given the handled keys and the answered misses',
+      (tester) async {
+    final api = _Api()
+      ..rows.add(PlanAdjustmentRecord(
+        id: 'adj-old',
+        trigger: 'missed_session',
+        weekIndex: 0,
+        occurrenceKey: 'missed_session:plan-1:w0',
+        createdAt: _today.subtract(const Duration(hours: 24 * 30)),
+        revertedAt: _today.subtract(const Duration(hours: 24 * 29)),
+        lines: const [],
+      ));
+    final p = await _pump(tester, api, pro: false, missAnswered: true);
+    await pumpUntil(tester, () => p.inputs.isNotEmpty,
+        describe: 'the engine to be asked');
+    await _settle(tester);
+
+    expect(p.inputs.last.handledKeys, {'missed_session:plan-1:w0'});
+    expect(p.inputs.last.answeredIds, {'missed'});
+  });
+
+  testWidgets('a miss the runner already answered: no free line',
+      (tester) async {
+    final api = _Api();
+    final p = await _pump(tester, api,
+        pro: false, realEngine: true, missAnswered: true);
+    await pumpUntil(tester, () => p.inputs.isNotEmpty,
+        describe: 'the engine to be asked');
+    await _settle(tester);
+
+    expect(p.engineResult, isNull);
+    expect(_freeLine, findsNothing);
+    expect(api.applyCalls, 0);
+  });
+
+  testWidgets('a re-plan review from Home gives way to the adjustment',
+      (tester) async {
+    final api = _Api();
+    final p = await _pump(tester, api,
+        pro: true, openReview: PlanReview.replan);
+    await pumpUntil(tester, () => tester.any(_card),
+        describe: 'the adjustment card');
+    await _settle(tester);
+
+    expect(find.text(p.l10n.planDetailReplanApply), findsNothing);
+    expect(find.text(p.l10n.planDetailReplanOnTrack), findsNothing);
+    await tester.pump(const Duration(seconds: 6));
+  });
+
+  testWidgets('Pro started from the free line: asked again, applied, and '
+      'the preview built from the old plan is dropped', (tester) async {
+    final api = _Api();
+    final p = await _pump(tester, api, pro: false, openMakeUp: true);
+    await pumpUntil(tester, () => tester.any(_makeUpPreview(p.l10n)),
+        describe: 'the make-up preview');
+    expect(_freeLine, findsOneWidget);
+
+    p.buysPro = true;
+    await tester.tap(find.byKey(const ValueKey('pro-upsell-link')));
+    await pumpUntil(tester, () => tester.any(_card),
+        describe: 'the adjustment card');
+    await _settle(tester);
+
+    expect(api.applyCalls, 1);
+    expect(_freeLine, findsNothing);
+    expect(_makeUpPreview(p.l10n), findsNothing);
+  });
+
+  testWidgets('Keep the original week says so when nothing could go back',
+      (tester) async {
+    final api = _Api()..restored = 0;
+    final p = await _pump(tester, api, pro: true);
+    await pumpUntil(tester, () => tester.any(_card),
+        describe: 'the adjustment card');
+    await _settle(tester);
+
+    await tester.tap(_keep);
+    await pumpUntil(tester, () => !tester.any(_card),
+        describe: 'the card to go');
+    await _settle(tester);
+
+    expect(find.text(p.l10n.planAdjustKeptNone), findsOneWidget);
+    expect(find.text(p.l10n.planAdjustKept), findsNothing);
+    await tester.pump(const Duration(seconds: 6));
+  });
+
+  testWidgets('Keep the original week says so when only some went back',
+      (tester) async {
+    final api = _Api()..restored = 1;
+    final p = await _pump(tester, api, pro: true);
+    await pumpUntil(tester, () => tester.any(_card),
+        describe: 'the adjustment card');
+    await _settle(tester);
+
+    await tester.tap(_keep);
+    await pumpUntil(tester, () => !tester.any(_card),
+        describe: 'the card to go');
+    await _settle(tester);
+
+    expect(find.text(p.l10n.planAdjustKeptSome), findsOneWidget);
+    expect(find.text(p.l10n.planAdjustKept), findsNothing);
+    await tester.pump(const Duration(seconds: 6));
+  });
+
+  testWidgets('a server rule refusal is silent', (tester) async {
+    final api = _Api(applyErrors: [
+      const PostgrestException(message: 'week moved', code: '22023'),
+    ]);
+    final p = await _pump(tester, api, pro: true);
+    await pumpUntil(tester, () => api.applyCalls == 1,
+        describe: 'the one apply');
+    await _settle(tester);
+
+    expect(_card, findsNothing);
+    expect(find.textContaining(p.l10n.planAdjustFailed('').trim()),
+        findsNothing);
+    expect(p.training.fetches, 1);
   });
 
   testWidgets('Keep the original week reverts, reloads and drops the card',
@@ -588,7 +729,7 @@ void main() {
   testWidgets('another failure is a banner and the plan still stands',
       (tester) async {
     final api = _Api(applyErrors: [
-      const PostgrestException(message: 'week moved', code: '22023'),
+      const PostgrestException(message: 'boom', code: 'XX000'),
     ]);
     final p = await _pump(tester, api, pro: true);
     await pumpUntil(
@@ -681,7 +822,7 @@ void main() {
         ),
       ));
       await tester.runAsync(() => controller.sync(
-          planId: 'plan-1', now: _today, propose: () => _result));
+          planId: 'plan-1', now: _today, propose: (_) => _result));
       await tester.pump();
     }
 

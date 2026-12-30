@@ -56,11 +56,16 @@ class PlanBreakState {
   /// without saying the offer will not show.
   final bool dismissalLoaded;
 
+  /// The stored answer was "Keep the plan as it is"
+  /// (`breakAnswerWasDismissal`), not an accepted change.
+  final bool answerWasDismissal;
+
   const PlanBreakState({
     this.found,
     this.showing = false,
     this.window,
     this.dismissalLoaded = false,
+    this.answerWasDismissal = false,
   });
 
   static const none = PlanBreakState();
@@ -123,6 +128,7 @@ class PlanBreakCard extends StatefulWidget {
       return PlanBreakState(
         found: found,
         dismissalLoaded: true,
+        answerWasDismissal: breakAnswerWasDismissal(d.value),
         showing: breakOfferShowing(found, d.value, plan.id),
         window: breakWindow(found, d.value, plan.id, today),
       );
@@ -221,10 +227,11 @@ class _PlanBreakCardState extends State<PlanBreakCard> {
     }
   }
 
-  Map<String, dynamic> _answer(PlanBreak found) => {
+  Map<String, dynamic> _answer(PlanBreak found, {required bool kept}) => {
     'plan_id': widget.plan.id,
     'from': found.fromIso,
     'until': _todayIso,
+    if (kept) 'answer': 'kept',
   };
 
   Future<void> _propose(PlanBreak found, int k) async {
@@ -291,7 +298,7 @@ class _PlanBreakCardState extends State<PlanBreakCard> {
       return;
     }
     try {
-      await planBreakDismissalWriter(_answer(found));
+      await planBreakDismissalWriter(_answer(found, kept: false));
     } catch (e) {
       debugPrint('plan break: local dismissal write failed: $e');
     }
@@ -310,7 +317,7 @@ class _PlanBreakCardState extends State<PlanBreakCard> {
     final l10n = AppLocalizations.of(context);
     setState(() => _busy = true);
     try {
-      await planBreakDismissalWriter(_answer(found));
+      await planBreakDismissalWriter(_answer(found, kept: true));
     } catch (e) {
       debugPrint('plan break dismiss failed: $e');
       if (mounted) {

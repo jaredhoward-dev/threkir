@@ -68,8 +68,9 @@ class PlanAdjustmentCard extends StatelessWidget {
 
   Future<void> _keep(BuildContext context) async {
     final l10n = AppLocalizations.of(context);
+    final PlanAdjustmentRevertOutcome? outcome;
     try {
-      await controller.keepOriginalWeek();
+      outcome = await controller.keepOriginalWeek();
     } catch (e) {
       debugPrint('plan adjustment: keep the original week failed: $e');
       if (context.mounted) {
@@ -78,7 +79,14 @@ class PlanAdjustmentCard extends StatelessWidget {
       }
       return;
     }
-    if (context.mounted) showTopBanner(context, l10n.planAdjustKept);
+    if (outcome == null || !context.mounted) return;
+    showTopBanner(
+        context,
+        switch (outcome) {
+          PlanAdjustmentRevertOutcome.all => l10n.planAdjustKept,
+          PlanAdjustmentRevertOutcome.some => l10n.planAdjustKeptSome,
+          PlanAdjustmentRevertOutcome.none => l10n.planAdjustKeptNone,
+        });
   }
 
   @override

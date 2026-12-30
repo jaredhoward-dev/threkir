@@ -202,12 +202,19 @@ bool planAdjustmentCoversRecentMiss(PlanAdjustmentRecord? shown, DateTime now) =
 /// while the answer is unknown (the settings bag has not loaded) or the
 /// offer is still on screen, when easing the week would choose for them
 /// (docs/features/plan_auto_adjust.md § How it runs).
+///
+/// Only a break the runner chose to leave as it is ([answerWasDismissal]) is
+/// a pause to ease back from: an accepted break change already re-ran the
+/// missed weeks.
 AutoAdjustPause? answeredBreakPause({
   required bool dismissalLoaded,
   required bool offerShowing,
+  required bool answerWasDismissal,
   required ({String fromIso, String untilIso})? window,
 }) {
-  if (!dismissalLoaded || offerShowing || window == null) return null;
+  if (!dismissalLoaded || offerShowing || !answerWasDismissal || window == null) {
+    return null;
+  }
   return AutoAdjustPause(fromIso: window.fromIso, untilIso: window.untilIso);
 }
 
@@ -218,3 +225,40 @@ bool autoAdjustClearOfBreakOffer({
   required bool offerShowing,
 }) =>
     dismissalLoaded && !offerShowing;
+
+/// The engine's `handledKeys`: the occurrence key of every adjustment the
+/// plan has, reverted or not.
+Set<String> handledOccurrenceKeys(Iterable<PlanAdjustmentRecord> records) =>
+    {for (final r in records) r.occurrenceKey};
+
+/// The engine's `answeredIds`: the workouts the runner already answered
+/// through the missed-workout prompt (`plan_workouts.missed_ack_at`).
+Set<String> answeredMissIds(Iterable<PlanWorkoutRow> workouts) => {
+      for (final w in workouts)
+        if (w.missedAckAt != null) w.id,
+    };
+
+/// What "Keep the original week" did, from the count
+/// `revert_plan_adjustment` returns.
+enum PlanAdjustmentRevertOutcome {
+  /// Every changed workout is back as it was.
+  all,
+
+  /// Some went back; the rest had been changed since and were left alone.
+  some,
+
+  /// Nothing could be put back (or it was already taken back).
+  none,
+}
+
+PlanAdjustmentRevertOutcome planAdjustmentRevertOutcome(
+    {required int restored, required int changed}) {
+  if (restored <= 0) return PlanAdjustmentRevertOutcome.none;
+  return restored < changed
+      ? PlanAdjustmentRevertOutcome.some
+      : PlanAdjustmentRevertOutcome.all;
+}
+
+/// How a failed `apply_plan_adjustment` that is not a `PADJ` answer is
+/// treated. Web twin: `adjustErrorKind`'s `refused`.
+bool planAdjustmentRuleRefusal(Object? code) => code == '22023' || code == '42501';

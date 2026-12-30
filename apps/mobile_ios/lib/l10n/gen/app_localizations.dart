@@ -17037,7 +17037,7 @@ abstract class AppLocalizations {
   /// First Pro benefit: the training plan for a race re-plans itself after a missed run. The free app only suggests a change the runner must accept
   ///
   /// In en, this message translates to:
-  /// **'Your training plan for a race changes itself when you miss a run.'**
+  /// **'When you open your race plan after missing a key session, a long run or several days in a row, it adjusts itself.'**
   String get proBenefitRacePlan;
 
   /// Pro benefit: the AI Coach daily message limit is 10 instead of the free 2, and answers may be longer
@@ -36480,31 +36480,31 @@ abstract class AppLocalizations {
   /// Heading of the card saying the Pro plan adjusted itself
   ///
   /// In en, this message translates to:
-  /// **'We adjusted your week'**
+  /// **'We adjusted your plan'**
   String get planAdjustTitle;
 
   /// Why the plan adjusted itself: a workout was missed
   ///
   /// In en, this message translates to:
-  /// **'You missed a workout, so we moved things to keep your week on track.'**
+  /// **'You missed a key session, so we moved it to an easy day.'**
   String get planAdjustWhyMissedSession;
 
   /// Why the plan adjusted itself: the long run was missed
   ///
   /// In en, this message translates to:
-  /// **'You missed your long run, so we made room for it this week.'**
+  /// **'You missed a long run, so we made your next long run longer and your easy runs shorter.'**
   String get planAdjustWhyMissedLongRun;
 
   /// Why the plan adjusted itself: several days were missed
   ///
   /// In en, this message translates to:
-  /// **'You missed a few days, so this week is a little lighter.'**
+  /// **'You missed several days in a row, so we made your first sessions back easier.'**
   String get planAdjustWhyMissedDays;
 
   /// Why the plan adjusted itself: the runner is back from a break
   ///
   /// In en, this message translates to:
-  /// **'You are back from a break, so this week starts gently.'**
+  /// **'You are back from a break, so we made your first week back lighter.'**
   String get planAdjustWhyPauseReturn;
 
   /// One changed workout that only moved day: the workout (kind and distance), the weekday + date it was on and the one it is on now
@@ -36542,6 +36542,18 @@ abstract class AppLocalizations {
   /// **'Your original week is back.'**
   String get planAdjustKept;
 
+  /// Banner after Keep the original week put back only some of the changed sessions
+  ///
+  /// In en, this message translates to:
+  /// **'We put back the sessions we could. The others had changed since.'**
+  String get planAdjustKeptSome;
+
+  /// Banner after Keep the original week found nothing it could put back
+  ///
+  /// In en, this message translates to:
+  /// **'There was nothing to put back.'**
+  String get planAdjustKeptNone;
+
   /// Banner when restoring the original week failed, with the reason
   ///
   /// In en, this message translates to:
@@ -36557,7 +36569,7 @@ abstract class AppLocalizations {
   /// One line for a runner without Pro: how many workouts Pro would have adjusted this week. Nothing was changed.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =1{With Pro, your plan would have adjusted 1 workout for you this week.} other{With Pro, your plan would have adjusted {count} workouts for you this week.}}'**
+  /// **'{count, plural, =1{With Pro, your plan would have adjusted 1 workout for you.} other{With Pro, your plan would have adjusted {count} workouts for you.}}'**
   String planAdjustFreeLine(int count);
 
   /// Heading of the missed-workout prompt on the Today card: the workout kind and the weekday + date it was scheduled
@@ -37047,7 +37059,7 @@ abstract class AppLocalizations {
   /// What the Pro trial unlocks, one plain sentence
   ///
   /// In en, this message translates to:
-  /// **'With Pro, your plan changes itself when you miss a session.'**
+  /// **'With Pro, your plan adjusts itself when you open it after missing a key session, a long run or several days in a row.'**
   String get planTrialBody;
 
   /// When the first payment is taken and how it renews, for the yearly plan. price is the store-localised price; date is the first charge date in the reader's locale
@@ -37101,7 +37113,7 @@ abstract class AppLocalizations {
   /// Shown on the trial sheet once the trial has started
   ///
   /// In en, this message translates to:
-  /// **'Pro is on. Your plan now changes itself when you miss a session.'**
+  /// **'Pro is on. Your plan now adjusts itself when you open it after missing a key session, a long run or several days in a row.'**
   String get planTrialStarted;
 
   /// Button that closes the trial sheet after the trial started and opens the new plan
