@@ -3,14 +3,14 @@ import type { GuideTranslation } from '../../types';
 export const translation: GuideTranslation = {
 	id: 'your-plan-adjusts-when-you-miss-a-session',
 	title: 'Seu plano se ajusta quando você perde um treino',
-	summary: 'Com o Pro, seu plano muda suas próximas corridas quando você perde uma sessão-chave, um treino longo ou vários dias, e você sempre pode manter a semana original.',
+	summary: 'Com o Pro, seu plano muda suas próximas corridas quando você perde uma sessão-chave, um longão ou vários dias, e você sempre pode manter a semana original.',
 	sections: [
 		{
 			heading: 'O que ele faz',
 			blocks: [
 				{
 					type: 'p',
-					text: 'A vida às vezes atrapalha um plano. Quando você perde uma sessão-chave, um treino longo ou vários dias seguidos, o Threkir calcula como devem ser suas próximas corridas e, com o Pro, muda para você. Você não precisa tocar em nada.',
+					text: 'A vida às vezes atrapalha um plano. Quando você perde uma sessão-chave, um longão ou vários dias seguidos, o Threkir calcula como devem ser suas próximas corridas e, com o Pro, muda para você. Você não precisa tocar em nada.',
 				},
 				{
 					type: 'p',

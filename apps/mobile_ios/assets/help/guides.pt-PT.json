@@ -4510,7 +4510,7 @@
     "id": "your-plan-adjusts-when-you-miss-a-session",
     "lang": "pt-PT",
     "title": "O seu plano ajusta-se quando falha um treino",
-    "summary": "Com o Pro, o seu plano altera as suas próximas corridas quando falha uma sessão-chave, um treino longo ou vários dias, e pode sempre manter a semana original.",
+    "summary": "Com o Pro, o seu plano altera as suas próximas corridas quando falha uma sessão-chave, um longão ou vários dias, e pode sempre manter a semana original.",
     "kind": "explainer",
     "category": "running",
     "audience": [
@@ -4533,7 +4533,7 @@
         "blocks": [
           {
             "type": "p",
-            "text": "A vida mete-se por vezes no caminho de um plano. Quando falha uma sessão-chave, um treino longo ou vários dias seguidos, o Threkir calcula como devem ser as suas próximas corridas e, com o Pro, altera-as por si. Não precisa de tocar em nada."
+            "text": "A vida mete-se por vezes no caminho de um plano. Quando falha uma sessão-chave, um longão ou vários dias seguidos, o Threkir calcula como devem ser as suas próximas corridas e, com o Pro, altera-as por si. Não precisa de tocar em nada."
           },
           {
             "type": "p",
