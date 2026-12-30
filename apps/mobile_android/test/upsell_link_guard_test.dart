@@ -20,6 +20,7 @@ const _upsells = {
   'routeDetailEnhanceUpgradeHint',
   'platePhotoErrorPro',
   'routeBuilderLoopProUpsell',
+  'planAdjustFreeLine',
 };
 
 const _exempt = {

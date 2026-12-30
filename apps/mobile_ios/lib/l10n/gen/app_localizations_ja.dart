@@ -22165,6 +22165,67 @@ class AppLocalizationsJa extends AppLocalizations {
   String get planBreakWeeksMore => '1週増やす';
 
   @override
+  String get planAdjustTitle => '今週の予定を調整しました';
+
+  @override
+  String get planAdjustWhyMissedSession => 'ワークアウトを1回休んだため、今週の予定を組み直しました。';
+
+  @override
+  String get planAdjustWhyMissedLongRun => 'ロング走を休んだため、今週に入れ直しました。';
+
+  @override
+  String get planAdjustWhyMissedDays => '数日休んだため、今週は少し軽めにしました。';
+
+  @override
+  String get planAdjustWhyPauseReturn => '休みから戻ったばかりなので、今週はゆっくり始めます。';
+
+  @override
+  String planAdjustLineMoved(String workout, String fromDay, String toDay) {
+    return '$workout：$fromDay → $toDay';
+  }
+
+  @override
+  String planAdjustLineChanged(String day, String before, String after) {
+    return '$day：$before → $after';
+  }
+
+  @override
+  String planAdjustLineMovedAndChanged(
+    String before,
+    String fromDay,
+    String after,
+    String toDay,
+  ) {
+    return '$before（$fromDay）→ $after（$toDay）';
+  }
+
+  @override
+  String get planAdjustKeep => '元の週のままにする';
+
+  @override
+  String get planAdjustKept => '元の週に戻しました。';
+
+  @override
+  String planAdjustKeepFailed(String error) {
+    return '元の週に戻せませんでした：$error';
+  }
+
+  @override
+  String planAdjustFailed(String error) {
+    return 'プランを調整できませんでした：$error';
+  }
+
+  @override
+  String planAdjustFreeLine(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Proなら、今週のワークアウト$count件をプランが自動で調整していました。',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String missedPromptTitle(String kind, String day) {
     return '未実施：$dayの$kind';
   }

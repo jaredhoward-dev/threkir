@@ -23991,6 +23991,74 @@ class AppLocalizationsFr extends AppLocalizations {
   String get planBreakWeeksMore => 'Une semaine de plus';
 
   @override
+  String get planAdjustTitle => 'Nous avons ajusté votre semaine';
+
+  @override
+  String get planAdjustWhyMissedSession =>
+      'Vous avez manqué une séance, alors nous avons réorganisé votre semaine.';
+
+  @override
+  String get planAdjustWhyMissedLongRun =>
+      'Vous avez manqué votre sortie longue, alors nous lui avons fait de la place cette semaine.';
+
+  @override
+  String get planAdjustWhyMissedDays =>
+      'Vous avez manqué quelques jours, alors cette semaine est un peu plus légère.';
+
+  @override
+  String get planAdjustWhyPauseReturn =>
+      'Vous revenez d\'une pause, alors cette semaine commence en douceur.';
+
+  @override
+  String planAdjustLineMoved(String workout, String fromDay, String toDay) {
+    return '$workout : $fromDay → $toDay';
+  }
+
+  @override
+  String planAdjustLineChanged(String day, String before, String after) {
+    return '$day : $before → $after';
+  }
+
+  @override
+  String planAdjustLineMovedAndChanged(
+    String before,
+    String fromDay,
+    String after,
+    String toDay,
+  ) {
+    return '$before, $fromDay → $after, $toDay';
+  }
+
+  @override
+  String get planAdjustKeep => 'Garder la semaine d\'origine';
+
+  @override
+  String get planAdjustKept => 'Votre semaine d\'origine est de retour.';
+
+  @override
+  String planAdjustKeepFailed(String error) {
+    return 'Impossible de rétablir votre semaine d\'origine : $error';
+  }
+
+  @override
+  String planAdjustFailed(String error) {
+    return 'Impossible d\'ajuster votre plan : $error';
+  }
+
+  @override
+  String planAdjustFreeLine(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Avec Pro, votre plan aurait ajusté $count séances pour vous cette semaine.',
+      one:
+          'Avec Pro, votre plan aurait ajusté 1 séance pour vous cette semaine.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String missedPromptTitle(String kind, String day) {
     return 'Manqué : $kind le $day';
   }

@@ -30206,6 +30206,109 @@
   "@planBreakWeeksMore": {
     "description": "Accessible label of the button raising how many weeks run again"
   },
+  "planAdjustTitle": "We adjusted your week",
+  "@planAdjustTitle": {
+    "description": "Heading of the card saying the Pro plan adjusted itself"
+  },
+  "planAdjustWhyMissedSession": "You missed a workout, so we moved things to keep your week on track.",
+  "@planAdjustWhyMissedSession": {
+    "description": "Why the plan adjusted itself: a workout was missed"
+  },
+  "planAdjustWhyMissedLongRun": "You missed your long run, so we made room for it this week.",
+  "@planAdjustWhyMissedLongRun": {
+    "description": "Why the plan adjusted itself: the long run was missed"
+  },
+  "planAdjustWhyMissedDays": "You missed a few days, so this week is a little lighter.",
+  "@planAdjustWhyMissedDays": {
+    "description": "Why the plan adjusted itself: several days were missed"
+  },
+  "planAdjustWhyPauseReturn": "You are back from a break, so this week starts gently.",
+  "@planAdjustWhyPauseReturn": {
+    "description": "Why the plan adjusted itself: the runner is back from a break"
+  },
+  "planAdjustLineMoved": "{workout}: {fromDay} → {toDay}",
+  "@planAdjustLineMoved": {
+    "description": "One changed workout that only moved day: the workout (kind and distance), the weekday + date it was on and the one it is on now",
+    "placeholders": {
+      "workout": {
+        "type": "String"
+      },
+      "fromDay": {
+        "type": "String"
+      },
+      "toDay": {
+        "type": "String"
+      }
+    }
+  },
+  "planAdjustLineChanged": "{day}: {before} → {after}",
+  "@planAdjustLineChanged": {
+    "description": "One changed workout that kept its day: the weekday + date, what it was and what it is now (kind and distance)",
+    "placeholders": {
+      "day": {
+        "type": "String"
+      },
+      "before": {
+        "type": "String"
+      },
+      "after": {
+        "type": "String"
+      }
+    }
+  },
+  "planAdjustLineMovedAndChanged": "{before}, {fromDay} → {after}, {toDay}",
+  "@planAdjustLineMovedAndChanged": {
+    "description": "One changed workout that moved day and changed: what it was and its weekday + date, then what it is now and its weekday + date",
+    "placeholders": {
+      "before": {
+        "type": "String"
+      },
+      "fromDay": {
+        "type": "String"
+      },
+      "after": {
+        "type": "String"
+      },
+      "toDay": {
+        "type": "String"
+      }
+    }
+  },
+  "planAdjustKeep": "Keep the original week",
+  "@planAdjustKeep": {
+    "description": "Button that undoes the plan's own adjustment and restores the week as it was"
+  },
+  "planAdjustKept": "Your original week is back.",
+  "@planAdjustKept": {
+    "description": "Banner after the original week was restored"
+  },
+  "planAdjustKeepFailed": "Couldn't bring your original week back: {error}",
+  "@planAdjustKeepFailed": {
+    "description": "Banner when restoring the original week failed, with the reason",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "planAdjustFailed": "Couldn't adjust your plan: {error}",
+  "@planAdjustFailed": {
+    "description": "Banner when the plan could not adjust itself, with the reason",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "planAdjustFreeLine": "{count, plural, =1{With Pro, your plan would have adjusted 1 workout for you this week.} other{With Pro, your plan would have adjusted {count} workouts for you this week.}}",
+  "@planAdjustFreeLine": {
+    "description": "One line for a runner without Pro: how many workouts Pro would have adjusted this week. Nothing was changed.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "missedPromptTitle": "Missed: {kind} on {day}",
   "@missedPromptTitle": {
     "description": "Heading of the missed-workout prompt on the Today card: the workout kind and the weekday + date it was scheduled",

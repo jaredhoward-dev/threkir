@@ -36429,6 +36429,89 @@ abstract class AppLocalizations {
   /// **'One week more'**
   String get planBreakWeeksMore;
 
+  /// Heading of the card saying the Pro plan adjusted itself
+  ///
+  /// In en, this message translates to:
+  /// **'We adjusted your week'**
+  String get planAdjustTitle;
+
+  /// Why the plan adjusted itself: a workout was missed
+  ///
+  /// In en, this message translates to:
+  /// **'You missed a workout, so we moved things to keep your week on track.'**
+  String get planAdjustWhyMissedSession;
+
+  /// Why the plan adjusted itself: the long run was missed
+  ///
+  /// In en, this message translates to:
+  /// **'You missed your long run, so we made room for it this week.'**
+  String get planAdjustWhyMissedLongRun;
+
+  /// Why the plan adjusted itself: several days were missed
+  ///
+  /// In en, this message translates to:
+  /// **'You missed a few days, so this week is a little lighter.'**
+  String get planAdjustWhyMissedDays;
+
+  /// Why the plan adjusted itself: the runner is back from a break
+  ///
+  /// In en, this message translates to:
+  /// **'You are back from a break, so this week starts gently.'**
+  String get planAdjustWhyPauseReturn;
+
+  /// One changed workout that only moved day: the workout (kind and distance), the weekday + date it was on and the one it is on now
+  ///
+  /// In en, this message translates to:
+  /// **'{workout}: {fromDay} → {toDay}'**
+  String planAdjustLineMoved(String workout, String fromDay, String toDay);
+
+  /// One changed workout that kept its day: the weekday + date, what it was and what it is now (kind and distance)
+  ///
+  /// In en, this message translates to:
+  /// **'{day}: {before} → {after}'**
+  String planAdjustLineChanged(String day, String before, String after);
+
+  /// One changed workout that moved day and changed: what it was and its weekday + date, then what it is now and its weekday + date
+  ///
+  /// In en, this message translates to:
+  /// **'{before}, {fromDay} → {after}, {toDay}'**
+  String planAdjustLineMovedAndChanged(
+    String before,
+    String fromDay,
+    String after,
+    String toDay,
+  );
+
+  /// Button that undoes the plan's own adjustment and restores the week as it was
+  ///
+  /// In en, this message translates to:
+  /// **'Keep the original week'**
+  String get planAdjustKeep;
+
+  /// Banner after the original week was restored
+  ///
+  /// In en, this message translates to:
+  /// **'Your original week is back.'**
+  String get planAdjustKept;
+
+  /// Banner when restoring the original week failed, with the reason
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t bring your original week back: {error}'**
+  String planAdjustKeepFailed(String error);
+
+  /// Banner when the plan could not adjust itself, with the reason
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t adjust your plan: {error}'**
+  String planAdjustFailed(String error);
+
+  /// One line for a runner without Pro: how many workouts Pro would have adjusted this week. Nothing was changed.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{With Pro, your plan would have adjusted 1 workout for you this week.} other{With Pro, your plan would have adjusted {count} workouts for you this week.}}'**
+  String planAdjustFreeLine(int count);
+
   /// Heading of the missed-workout prompt on the Today card: the workout kind and the weekday + date it was scheduled
   ///
   /// In en, this message translates to:

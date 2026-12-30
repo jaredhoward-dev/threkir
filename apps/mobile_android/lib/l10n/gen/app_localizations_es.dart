@@ -23916,6 +23916,74 @@ class AppLocalizationsEs extends AppLocalizations {
   String get planBreakWeeksMore => 'Una semana más';
 
   @override
+  String get planAdjustTitle => 'Hemos ajustado tu semana';
+
+  @override
+  String get planAdjustWhyMissedSession =>
+      'Te perdiste un entrenamiento, así que reorganizamos tu semana.';
+
+  @override
+  String get planAdjustWhyMissedLongRun =>
+      'Te perdiste tu tirada larga, así que le hicimos hueco esta semana.';
+
+  @override
+  String get planAdjustWhyMissedDays =>
+      'Te perdiste unos días, así que esta semana es un poco más suave.';
+
+  @override
+  String get planAdjustWhyPauseReturn =>
+      'Vuelves de un descanso, así que esta semana empieza con calma.';
+
+  @override
+  String planAdjustLineMoved(String workout, String fromDay, String toDay) {
+    return '$workout: $fromDay → $toDay';
+  }
+
+  @override
+  String planAdjustLineChanged(String day, String before, String after) {
+    return '$day: $before → $after';
+  }
+
+  @override
+  String planAdjustLineMovedAndChanged(
+    String before,
+    String fromDay,
+    String after,
+    String toDay,
+  ) {
+    return '$before, $fromDay → $after, $toDay';
+  }
+
+  @override
+  String get planAdjustKeep => 'Mantener la semana original';
+
+  @override
+  String get planAdjustKept => 'Tu semana original ha vuelto.';
+
+  @override
+  String planAdjustKeepFailed(String error) {
+    return 'No se pudo recuperar tu semana original: $error';
+  }
+
+  @override
+  String planAdjustFailed(String error) {
+    return 'No se pudo ajustar tu plan: $error';
+  }
+
+  @override
+  String planAdjustFreeLine(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Con Pro, tu plan habría ajustado $count entrenamientos por ti esta semana.',
+      one:
+          'Con Pro, tu plan habría ajustado 1 entrenamiento por ti esta semana.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String missedPromptTitle(String kind, String day) {
     return 'Te saltaste: $kind el $day';
   }
