@@ -2,6 +2,7 @@ import { expect, test } from '../fixtures/test';
 
 import { deleteEvent, insertEvent } from '../fixtures/simulate';
 import { USER_A } from '../fixtures/users';
+import { openEventActions } from '../fixtures/event-actions';
 
 /**
  * /clubs/[slug]/events/[id] — "Add to calendar" downloads a valid RFC 5545
@@ -44,6 +45,7 @@ test.describe('/clubs/[slug]/events/[id] — add to calendar', () => {
 			timeout: 10_000
 		});
 
+		await openEventActions(page);
 		const btn = page.getByTestId('add-to-calendar');
 		await expect(btn).toBeVisible();
 
@@ -80,6 +82,7 @@ test.describe('/clubs/[slug]/events/[id] — add to calendar', () => {
 			timeout: 10_000
 		});
 
+		await openEventActions(page);
 		await expect(page.getByTestId('add-to-calendar')).toBeVisible();
 		await expect(page.getByTestId('add-series-to-calendar')).toHaveCount(0);
 	});
@@ -106,6 +109,7 @@ test.describe('/clubs/[slug]/events/[id] — add to calendar', () => {
 		});
 
 		// The per-occurrence export stays available alongside the series one.
+		await openEventActions(page);
 		await expect(page.getByTestId('add-to-calendar')).toBeVisible();
 
 		const btn = page.getByTestId('add-series-to-calendar');
@@ -132,7 +136,7 @@ test.describe('/clubs/[slug]/events/[id] — add to calendar', () => {
 		expect(ics).toContain('DURATION:PT60M');
 	});
 
-	test('past event: the add-to-calendar button is not offered', async ({ page }) => {
+	test('past event: add to calendar is not offered', async ({ page }) => {
 		const title = `e2e calendar past ${Date.now()}`;
 		eventId = await insertEvent({
 			club_id: SYDNEY_RUN_CLUB_ID,
@@ -146,6 +150,7 @@ test.describe('/clubs/[slug]/events/[id] — add to calendar', () => {
 			timeout: 10_000
 		});
 
+		await openEventActions(page);
 		await expect(page.getByTestId('add-to-calendar')).toHaveCount(0);
 	});
 });

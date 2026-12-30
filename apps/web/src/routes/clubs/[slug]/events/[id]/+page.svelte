@@ -113,6 +113,8 @@
 	} from '#lib/core/data.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
+	import ActionMenu from '#lib/components/ActionMenu.svelte';
+	import type { ActionMenuItem } from '#lib/util/action_menu.ts';
 	import ReportDialog from '#lib/components/ReportDialog.svelte';
 	import Modal from '#lib/components/Modal.svelte';
 	import CourseLinesMap from '#lib/components/CourseLinesMap.svelte';
@@ -1947,6 +1949,92 @@
 	let canReportEvent = $derived(myUserId != null && event != null && event.author_id !== myUserId);
 	let showReportDialog = $state(false);
 
+	// Everything about the event itself, as opposed to the reader's answer to
+	// it, is a row of one menu in the hero (issue #1631 rule 5).
+	const pageActions = $derived.by<ActionMenuItem[]>(() => {
+		if (!event) return [];
+		const items: ActionMenuItem[] = [];
+		const live = event;
+		if (!isPast && !activeException && cancellationsKnown && !eventGone) {
+			items.push({
+				id: 'calendar',
+				label: live.recurrence_freq ? m('clubEvent.addOccurrenceToCalendar') : m('clubEvent.addToCalendar'),
+				icon: 'calendar_add_on',
+				description: m('clubEvent.menu.calendar'),
+				onSelect: addToCalendar,
+				testid: 'add-to-calendar',
+			});
+			if (seriesIcs) {
+				items.push({
+					id: 'calendar-series',
+					label: m('clubEvent.addSeriesToCalendar'),
+					icon: 'event_repeat',
+					description: m('clubEvent.menu.calendarSeries'),
+					onSelect: addSeriesToCalendar,
+					testid: 'add-series-to-calendar',
+				});
+			}
+		}
+		if (isEventOrganiser) {
+			items.push({
+				id: 'edit',
+				label: m('clubEvent.editEvent'),
+				icon: 'edit',
+				description: eventGone ? m('clubEvent.eventGone') : m('clubEvent.menu.edit'),
+				disabled: eventGone,
+				onSelect: () => (showEditEvent = true),
+				testid: 'edit-event',
+			});
+			if (activeInstance && !activeException && (live.recurrence_freq ? liveInstances.length > 0 : !isPast)) {
+				items.push({
+					id: 'cancel-occurrence',
+					label: live.recurrence_freq ? m('clubEvent.cancelOccurrence') : m('clubEvent.cancelEvent'),
+					icon: 'event_busy',
+					destructive: true,
+					description: eventGone ? m('clubEvent.eventGone') : undefined,
+					disabled: eventGone,
+					onSelect: () => (showCancelInstance = true),
+					testid: 'cancel-occurrence',
+				});
+			}
+			if (live.recurrence_freq && liveInstances.length > 0) {
+				items.push({
+					id: 'cancel-series',
+					label: m('clubEvent.cancelSeries'),
+					icon: 'event_repeat',
+					destructive: true,
+					description: eventGone ? m('clubEvent.eventGone') : undefined,
+					disabled: eventGone,
+					onSelect: () => (showCancelSeries = true),
+					testid: 'cancel-series',
+				});
+			}
+		}
+		if (canReportEvent) {
+			items.push({
+				id: 'report',
+				label: m('reportDialog.titleEvent'),
+				icon: 'flag',
+				destructive: true,
+				onSelect: () => (showReportDialog = true),
+				testid: 'report-event',
+			});
+		}
+		if (isAdmin) {
+			items.push({
+				id: 'delete',
+				label: m('clubEvent.deleteEvent'),
+				icon: 'delete',
+				destructive: true,
+				description: eventGone ? m('clubEvent.eventGone') : undefined,
+				disabled: eventGone,
+				onSelect: handleDeleteEvent,
+				testid: 'delete-event',
+			});
+		}
+		return items;
+	});
+
 	// Stable per-row key for the leaderboard. Account rows have a unique
 	// user_id per instance; bib-only imported rows (persona #43) have a
 	// unique bib. The identity CHECK guarantees one of them is set.
@@ -3135,15 +3223,27 @@
 
 		<header class="hero" class:past={isPast}>
 			<div class="hero-body">
-				<span class="hero-eyebrow">
-					{#if event.recurrence_freq}
-						{recurrenceLabel}
-					{:else if isPast}
-						{m('clubEvent.pastEvent')}
-					{:else}
-						{m('clubEvent.upcomingEvent')}
+				<div class="hero-top">
+					<span class="hero-eyebrow">
+						{#if event.recurrence_freq}
+							{recurrenceLabel}
+						{:else if isPast}
+							{m('clubEvent.pastEvent')}
+						{:else}
+							{m('clubEvent.upcomingEvent')}
+						{/if}
+					</span>
+					{#if pageActions.length > 0}
+						<ActionMenu
+							items={pageActions}
+							label={m('clubEvent.pageActions')}
+							icon="more_horiz"
+							buttonClass="btn btn-outline btn-sm"
+							menuOnly
+							testid="event-actions"
+						/>
 					{/if}
-				</span>
+				</div>
 				<h1>{event.title}</h1>
 				<HelpLink route="/clubs/[slug]/events/[id]" />
 				{#if event.is_public === false}
@@ -3568,99 +3668,6 @@
 							<span class="material-symbols" aria-hidden="true">close</span>
 							<span class="rsvp-label">{m('clubEvent.cantMakeIt')}</span>
 							<span class="rsvp-count" aria-hidden="true">{rsvpCounts.declined}</span>
-						</button>
-					</div>
-				{/if}
-				{#if !isPast && !activeException && cancellationsKnown && !eventGone}
-					<button
-						type="button"
-						class="btn btn-secondary add-to-calendar"
-						onclick={addToCalendar}
-						data-testid="add-to-calendar"
-					>
-						<span class="material-symbols" aria-hidden="true">calendar_add_on</span>
-						{event.recurrence_freq
-							? m('clubEvent.addOccurrenceToCalendar')
-							: m('clubEvent.addToCalendar')}
-					</button>
-					{#if seriesIcs}
-						<button
-							type="button"
-							class="btn btn-secondary add-to-calendar"
-							onclick={addSeriesToCalendar}
-							data-testid="add-series-to-calendar"
-						>
-							<span class="material-symbols" aria-hidden="true">event_repeat</span>
-							{m('clubEvent.addSeriesToCalendar')}
-						</button>
-					{/if}
-				{/if}
-				{#if isEventOrganiser}
-					<div class="admin-actions">
-						<button
-							type="button"
-							class="btn-ghost"
-							onclick={() => (eventGone ? undefined : (showEditEvent = true))}
-							aria-disabled={eventGone}
-							data-testid="edit-event"
-						>
-							<span class="material-symbols" aria-hidden="true">edit</span>
-							{m('clubEvent.editEvent')}
-						</button>
-					</div>
-				{/if}
-				{#if isEventOrganiser && activeInstance && !activeException && (event.recurrence_freq ? liveInstances.length > 0 : !isPast)}
-					<div class="admin-actions">
-						<button
-							type="button"
-							class="btn-ghost danger"
-							onclick={() => (eventGone ? undefined : (showCancelInstance = true))}
-							aria-disabled={eventGone}
-							data-testid="cancel-occurrence"
-						>
-							<span class="material-symbols" aria-hidden="true">event_busy</span>
-							{event.recurrence_freq ? m('clubEvent.cancelOccurrence') : m('clubEvent.cancelEvent')}
-						</button>
-					</div>
-				{/if}
-				{#if isEventOrganiser && event.recurrence_freq && liveInstances.length > 0}
-					<div class="admin-actions">
-						<button
-							type="button"
-							class="btn-ghost danger"
-							onclick={() => (eventGone ? undefined : (showCancelSeries = true))}
-							aria-disabled={eventGone}
-							data-testid="cancel-series"
-						>
-							<span class="material-symbols" aria-hidden="true">event_repeat</span>
-							{m('clubEvent.cancelSeries')}
-						</button>
-					</div>
-				{/if}
-				{#if isAdmin}
-					<div class="admin-actions">
-						<button
-							type="button"
-							class="btn-ghost danger"
-							onclick={handleDeleteEvent}
-							aria-disabled={eventGone}
-							aria-label={m('clubEvent.deleteEvent')}
-						>
-							<span class="material-symbols" aria-hidden="true">delete</span>
-							{m('clubEvent.deleteEvent')}
-						</button>
-					</div>
-				{/if}
-				{#if canReportEvent}
-					<div class="admin-actions">
-						<button
-							type="button"
-							class="btn-ghost"
-							onclick={() => (showReportDialog = true)}
-							data-testid="report-event"
-						>
-							<span class="material-symbols" aria-hidden="true">flag</span>
-							{m('reportDialog.titleEvent')}
 						</button>
 					</div>
 				{/if}
@@ -4949,6 +4956,12 @@
 		flex-direction: column;
 		gap: var(--space-2xs);
 	}
+	.hero-top {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-sm);
+	}
 	.hero-eyebrow {
 		font-size: var(--font-size-section-label);
 		letter-spacing: 0.1em;
@@ -5321,9 +5334,6 @@
 		width: 100%;
 		justify-content: center;
 	}
-	.add-to-calendar {
-		justify-content: center;
-	}
 	.register-cancel {
 		width: 100%;
 		justify-content: center;
@@ -5437,10 +5447,6 @@
 		background: color-mix(in srgb, var(--color-danger) 18%, var(--color-surface));
 	}
 
-	.admin-actions {
-		display: flex;
-		justify-content: flex-end;
-	}
 	.btn-ghost {
 		background: transparent;
 		border: 1px solid var(--color-border);
@@ -5460,14 +5466,6 @@
 		color: var(--color-text);
 	}
 	.btn-ghost .material-symbols { font-size: 1.05rem; }
-	.btn-ghost.danger {
-		color: var(--color-danger-text);
-		border-color: color-mix(in srgb, var(--color-danger) 35%, var(--color-border));
-	}
-	.btn-ghost.danger:hover {
-		background: var(--color-danger-light);
-		color: var(--color-danger-text);
-	}
 
 	.card {
 		background: var(--color-surface);
