@@ -9,7 +9,8 @@ import 'package:ui_kit/ui_kit.dart'
         AppSpace,
         ListRow,
         PageHeader,
-        PushedPage;
+        PushedPage,
+        SectionHeader;
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -421,25 +422,29 @@ class _SettingsProScreenState extends State<SettingsProScreen>
       (Icons.event_repeat, l10n.proBenefitRacePlan),
       if (perks.coach) (Icons.forum_outlined, l10n.proBenefitCoach),
       if (perks.platePhotoAvailable)
-        (Icons.photo_camera_outlined, l10n.proBenefitPlatePhoto),
-      if (perks.routeGen) (Icons.route_outlined, l10n.proBenefitRouteGen),
-      (Icons.bolt_outlined, l10n.proBenefitMapMatch),
+        (Icons.photo_camera, l10n.proBenefitPlatePhoto),
+      if (perks.routeGen) (Icons.route, l10n.proBenefitRouteGen),
+      (Icons.bolt, l10n.proBenefitMapMatch),
     ];
     return [
       Padding(
         padding: const EdgeInsets.fromLTRB(
             AppInsets.gutter, AppSpace.sm, AppInsets.gutter, 0),
-        child: Semantics(
-          header: true,
-          child: Text(l10n.proBenefitsTitle, style: theme.textTheme.titleSmall),
-        ),
+        child: SectionHeader.title(label: l10n.proBenefitsTitle),
       ),
       for (final (i, (icon, text)) in lines.indexed)
-        ListTile(
+        Padding(
           key: Key('pro-benefit-$i'),
-          dense: true,
-          leading: Icon(icon, color: theme.colorScheme.primary),
-          title: Text(text),
+          padding: const EdgeInsets.fromLTRB(
+              AppInsets.gutter, AppSpace.sm, AppInsets.gutter, 0),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(icon, color: theme.colorScheme.primary),
+              const SizedBox(width: AppSpace.md),
+              Expanded(child: Text(text, style: theme.textTheme.bodyMedium)),
+            ],
+          ),
         ),
     ];
   }

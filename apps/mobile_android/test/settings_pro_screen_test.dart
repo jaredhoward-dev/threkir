@@ -685,9 +685,11 @@ void main() {
     const routeGen = 'Better loop routes, closer to the distance you ask for.';
     const mapMatch = 'Your runs are matched to roads sooner.';
 
-    String benefitAt(WidgetTester tester, int i) => (tester
-            .widget<ListTile>(find.byKey(Key('pro-benefit-$i')))
-            .title! as Text)
+    String benefitAt(WidgetTester tester, int i) => tester
+        .widget<Text>(find.descendant(
+          of: find.byKey(Key('pro-benefit-$i')),
+          matching: find.byType(Text),
+        ))
         .data!;
 
     testWidgets('the list leads with the race plan, then every live perk',
