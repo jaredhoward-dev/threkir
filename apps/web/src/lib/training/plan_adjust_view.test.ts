@@ -21,7 +21,7 @@ import {
 	storedAdjustmentLines,
 	type AdjustmentRow,
 } from './plan_adjust_view';
-import { autoAdjustKey } from './plan_auto_adjust';
+import { autoAdjustChangesJson, autoAdjustKey, type AutoAdjustResult } from './plan_auto_adjust';
 
 const NOW = Date.parse('2026-03-20T12:00:00Z');
 const DAY = 86_400_000;
@@ -81,6 +81,7 @@ test('a malformed change is left out, the rest kept', () => {
 		change('w4', state('2026-03-19', '', 5000), good.after),
 		change('w5', good.before, { scheduled_date: '2026-03-19', kind: 'easy', target_distance_m: -1 }),
 		change('w6', good.before, { scheduled_date: '2026-03-19', kind: 'easy', target_distance_m: '4000' } as never),
+		change('w7', state('2026-03-19T00:00:00+00:00', 'easy', 5000), good.after),
 		good,
 	]);
 	assert.deepEqual(lines.map((l) => l.workoutId), ['w1']);
@@ -97,7 +98,7 @@ test('a workout with no distance keeps null', () => {
 });
 
 test('an engine result gives the same lines as its stored form', () => {
-	const lines = resultAdjustmentLines({
+	const result: AutoAdjustResult = {
 		trigger: 'missed_long_run',
 		weekIndex: 3,
 		occurrenceKey: 'k',
@@ -115,8 +116,10 @@ test('an engine result gives the same lines as its stored form', () => {
 				after: { scheduledDate: '2026-03-20', kind: 'easy', targetDistanceM: 5000 },
 			},
 		],
-	});
+	};
+	const lines = resultAdjustmentLines(result);
 	assert.deepEqual(lines.map((l) => l.workoutId), ['w2']);
+	assert.deepEqual(storedAdjustmentLines(autoAdjustChangesJson(result)), lines);
 });
 
 test('only the four known triggers parse', () => {
@@ -170,10 +173,25 @@ test('a newest adjustment this build cannot read hides the card, not an older on
 	assert.equal(latestAdjustment([row({ changes: [] })], NOW), null);
 });
 
+test('the stored change count is kept beside the readable lines', () => {
+	const same = state('2026-03-19', 'easy', 5000);
+	const changes = [
+		change('w1', state('2026-03-19', 'tempo', 8000), state('2026-03-21', 'tempo', 8000)),
+		'unreadable',
+		change('w2', same, { ...same }),
+	];
+	const view = latestAdjustment([row({ changes })], NOW);
+	assert.equal(view?.lines.length, 1);
+	assert.equal(view?.changeCount, 3);
+});
+
 test('an adjustment covers the missed prompt for 7 days', () => {
 	const fresh = latestAdjustment([row({ created_at: new Date(NOW - 6 * DAY).toISOString() })], NOW);
+	const edge = latestAdjustment([row({ created_at: new Date(NOW - 7 * DAY).toISOString() })], NOW);
 	const older = latestAdjustment([row({ created_at: new Date(NOW - 8 * DAY).toISOString() })], NOW);
 	assert.equal(adjustmentCoversRecentMiss(fresh, NOW), true);
+	assert.ok(edge);
+	assert.equal(adjustmentCoversRecentMiss(edge, NOW), false);
 	assert.ok(older);
 	assert.equal(adjustmentCoversRecentMiss(older, NOW), false);
 	assert.equal(adjustmentCoversRecentMiss(null, NOW), false);
@@ -199,6 +217,12 @@ test('a network failure and anything unknown is a plain failure', () => {
 	assert.equal(adjustErrorKind({ code: '57014' }), 'failed');
 	assert.equal(adjustErrorKind(null), 'failed');
 	assert.equal(adjustErrorKind('PADJ1'), 'failed');
+});
+
+test('a rule or ownership refusal is told from other failures', () => {
+	assert.equal(adjustErrorKind({ code: '22023' }), 'refused');
+	assert.equal(adjustErrorKind({ code: '42501' }), 'refused');
+	for (const code of ['57014', 'PADJ1', null]) assert.notEqual(adjustErrorKind({ code }), 'refused');
 });
 
 test('the message alone never decides: a Pro refusal is read from the code', () => {

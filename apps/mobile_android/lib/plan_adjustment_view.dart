@@ -7,6 +7,7 @@ library;
 import 'package:core_models/core_models.dart';
 
 import 'plan_auto_adjust.dart';
+import 'plan_break.dart' show breakAnswerWasDismissal, breakWindow;
 import 'plan_missed_prompt.dart' show missedPromptWindowDays;
 
 /// How long an applied adjustment stays on the plan screen.
@@ -223,24 +224,30 @@ bool planAdjustmentCoversRecentMiss(PlanAdjustmentRecord? shown, DateTime now) =
     now.difference(shown.createdAt) <
         const Duration(days: kPlanAdjustmentCoversMissDays);
 
-/// The engine's `pause` input: the break the runner has answered, and null
-/// while the answer is unknown (the settings bag has not loaded) or the
-/// offer is still on screen, when easing the week would choose for them
-/// (docs/features/plan_auto_adjust.md § How it runs).
-///
-/// Only a break the runner chose to leave as it is ([answerWasDismissal]) is
-/// a pause to ease back from: an accepted break change already re-ran the
-/// missed weeks.
+/// The engine's `pause` input: the last break in this plan the runner
+/// answered with "Keep the plan as it is" (`breakAnswerWasDismissal`), from
+/// the stored answer's own `from` and `until`. Null while the answer is
+/// unknown (the settings bag has not loaded) or the offer is still on screen,
+/// when easing the week would choose for them
+/// (docs/features/plan_auto_adjust.md § How it runs); after a break change
+/// they accepted, which already re-ran the missed weeks; and for a window
+/// that reads wrong. Web twin: `autoAdjustPause`, without its `resumed`.
 AutoAdjustPause? answeredBreakPause({
+  required String planId,
   required bool dismissalLoaded,
   required bool offerShowing,
-  required bool answerWasDismissal,
-  required ({String fromIso, String untilIso})? window,
+  required Object? dismissedPref,
 }) {
-  if (!dismissalLoaded || offerShowing || !answerWasDismissal || window == null) {
+  if (!dismissalLoaded || offerShowing) return null;
+  if (!breakAnswerWasDismissal(dismissedPref)) return null;
+  final found = breakWindow(null, dismissedPref, planId, '');
+  if (found == null ||
+      !_isoDay.hasMatch(found.fromIso) ||
+      !_isoDay.hasMatch(found.untilIso)) {
     return null;
   }
-  return AutoAdjustPause(fromIso: window.fromIso, untilIso: window.untilIso);
+  if (found.fromIso.compareTo(found.untilIso) > 0) return null;
+  return AutoAdjustPause(fromIso: found.fromIso, untilIso: found.untilIso);
 }
 
 /// Whether the plan may adjust itself now, as far as the break offer goes:
