@@ -5,6 +5,13 @@ import {
 	ADJUSTMENT_CARD_DAYS,
 	adjustErrorKind,
 	adjustmentCoversRecentMiss,
+	answeredWorkoutIds,
+	breakKeptAsIs,
+	createApplyAttempts,
+	handledOccurrenceKeys,
+	headlineChange,
+	revertOutcome,
+	STALE_RETRIES,
 	autoAdjustPause,
 	latestAdjustment,
 	occurrenceHandled,
@@ -119,18 +126,26 @@ test('only the four known triggers parse', () => {
 	assert.equal(parseAdjustTrigger('weather'), null);
 });
 
-test('the newest unreverted adjustment of the last 14 days is shown', () => {
+test('the newest adjustment of the last 14 days is shown', () => {
 	const view = latestAdjustment(
 		[
 			row({ id: 'old', created_at: new Date(NOW - 5 * DAY).toISOString() }),
 			row({ id: 'new', created_at: new Date(NOW - 2 * DAY).toISOString(), trigger: 'missed_days' }),
-			row({ id: 'reverted', created_at: new Date(NOW - DAY).toISOString(), reverted_at: new Date(NOW).toISOString() }),
 		],
 		NOW,
 	);
 	assert.equal(view?.id, 'new');
 	assert.equal(view?.trigger, 'missed_days');
 	assert.equal(view?.lines.length, 1);
+	assert.equal(view?.changeCount, 1);
+});
+
+test('after Keep the original week no older adjustment takes the card', () => {
+	const rows = [
+		row({ id: 'old', created_at: new Date(NOW - 5 * DAY).toISOString() }),
+		row({ id: 'reverted', created_at: new Date(NOW - DAY).toISOString(), reverted_at: new Date(NOW).toISOString() }),
+	];
+	assert.equal(latestAdjustment(rows, NOW), null);
 });
 
 test('an adjustment 14 days old or older is not shown', () => {
@@ -199,9 +214,9 @@ test("the engine's own key for a reverted adjustment still counts as handled", (
 	assert.equal(occurrenceHandled(rows, autoAdjustKey('plan-1', 'missed_session', 2)), false);
 });
 
-const PREF = { plan_id: 'plan-1', from: '2026-03-01', until: '2026-03-12' };
+const PREF = { plan_id: 'plan-1', from: '2026-03-01', until: '2026-03-12', answer: 'kept' };
 
-test('an answered break in this plan is the pause', () => {
+test('a break the runner kept the plan through is the pause', () => {
 	assert.deepEqual(
 		autoAdjustPause({ planId: 'plan-1', breakOfferQuiet: true, dismissedPref: PREF, resumed: null }),
 		{ fromIso: '2026-03-01', untilIso: '2026-03-12' },
@@ -245,4 +260,96 @@ test("a Pro runner's preview link waits for the check, then yields to the adjust
 	assert.equal(previewLinkAction({ adjustActive: true, pro: true, checked: false, covers: true }), 'wait');
 	assert.equal(previewLinkAction({ adjustActive: true, pro: true, checked: true, covers: true }), 'plan_only');
 	assert.equal(previewLinkAction({ adjustActive: true, pro: true, checked: true, covers: false }), 'open');
+});
+
+test('an accepted break change, or a pref from before the mark, is no pause', () => {
+	const accepted = { plan_id: 'plan-1', from: '2026-03-01', until: '2026-03-12' };
+	assert.equal(breakKeptAsIs(accepted), false);
+	assert.equal(breakKeptAsIs({ ...accepted, answer: 'changed' }), false);
+	assert.equal(breakKeptAsIs(PREF), true);
+	for (const bad of [null, 'kept', ['kept']]) assert.equal(breakKeptAsIs(bad), false);
+	assert.equal(autoAdjustPause({ planId: 'plan-1', breakOfferQuiet: true, dismissedPref: accepted, resumed: null }), null);
+});
+
+test('a resume is still the pause when the last break was accepted', () => {
+	const accepted = { plan_id: 'plan-1', from: '2026-03-01', until: '2026-03-12' };
+	const resumed = { planId: 'plan-1', fromIso: '2026-03-14', untilIso: '2026-03-20' };
+	assert.deepEqual(
+		autoAdjustPause({ planId: 'plan-1', breakOfferQuiet: true, dismissedPref: accepted, resumed }),
+		{ fromIso: '2026-03-14', untilIso: '2026-03-20' },
+	);
+});
+
+test('every adjustment row gives the engine its key once, reverted or not', () => {
+	const rows = [
+		row({ occurrence_key: 'k1' }),
+		row({ occurrence_key: 'k2', reverted_at: new Date(NOW).toISOString() }),
+		row({ occurrence_key: 'k1' }),
+	];
+	assert.deepEqual(handledOccurrenceKeys(rows), ['k1', 'k2']);
+	assert.deepEqual(handledOccurrenceKeys([]), []);
+});
+
+test('only workouts whose miss was answered are passed as answered', () => {
+	const ids = answeredWorkoutIds([
+		{ id: 'w1', missed_ack_at: '2026-03-18T10:00:00Z' },
+		{ id: 'w2', missed_ack_at: null },
+		{ id: 'w3', missed_ack_at: '2026-03-19T10:00:00Z' },
+	]);
+	assert.deepEqual(ids, ['w1', 'w3']);
+});
+
+test('a revert says whether all, some or none of the workouts went back', () => {
+	assert.equal(revertOutcome(2, 2), 'all');
+	assert.equal(revertOutcome(3, 2), 'all');
+	assert.equal(revertOutcome(1, 2), 'some');
+	assert.equal(revertOutcome(0, 2), 'none');
+	assert.equal(revertOutcome(0, 0), 'none');
+	assert.equal(revertOutcome(Number.NaN, 2), 'none');
+});
+
+test('the free line leads with the long run for a make-up, else the earliest change', () => {
+	const easy = { workoutId: 'w1', before: { scheduledDate: '2026-03-23', kind: 'easy', targetDistanceM: 6000 }, after: { scheduledDate: '2026-03-23', kind: 'easy', targetDistanceM: 4200 } };
+	const long = { workoutId: 'w2', before: { scheduledDate: '2026-03-28', kind: 'long', targetDistanceM: 12000 }, after: { scheduledDate: '2026-03-28', kind: 'long', targetDistanceM: 13800 } };
+	assert.deepEqual(headlineChange('missed_long_run', [easy, long]), { line: long, others: 1 });
+	assert.deepEqual(headlineChange('missed_days', [easy, long]), { line: easy, others: 1 });
+	assert.deepEqual(headlineChange('missed_session', [easy]), { line: easy, others: 0 });
+	assert.equal(headlineChange('missed_session', []), null);
+});
+
+test('an occurrence is applied once in a visit', () => {
+	const attempts = createApplyAttempts();
+	assert.equal(attempts.mayApply('k'), true);
+	attempts.begin('k');
+	assert.equal(attempts.mayApply('k'), false);
+	assert.equal(attempts.mayApply('other'), true);
+});
+
+test('a stale refusal frees the occurrence for a bounded retry', () => {
+	const attempts = createApplyAttempts();
+	attempts.begin('k');
+	for (let i = 0; i < STALE_RETRIES; i++) {
+		assert.equal(attempts.stale('k'), true);
+		assert.equal(attempts.mayApply('k'), true, 'freed before the plan is read again, so a re-run retries');
+		attempts.begin('k');
+	}
+	assert.equal(attempts.stale('k'), false);
+	assert.equal(attempts.mayApply('k'), false);
+});
+
+test('a failed request frees the occurrence for Try again, as often as asked', () => {
+	const attempts = createApplyAttempts();
+	for (let i = 0; i < 3; i++) {
+		attempts.begin('k');
+		attempts.failed('k');
+		assert.equal(attempts.mayApply('k'), true);
+	}
+});
+
+test('stored distances written as 2 dp numerics read as numbers', () => {
+	const lines = storedAdjustmentLines([
+		change('w1', state('2026-03-19', 'easy', 6000.0), state('2026-03-19', 'easy', 4200.5)),
+	]);
+	assert.equal(lines[0].before.targetDistanceM, 6000);
+	assert.equal(lines[0].after.targetDistanceM, 4200.5);
 });

@@ -35,14 +35,14 @@ test.describe('/plans/new — Pro offer, free runner', () => {
 
 		const offer = page.getByTestId('plan-trial-offer');
 		await expect(offer).toBeVisible();
-		await expect(offer).toContainText('your plan changes itself when you miss a run');
+		await expect(offer).toContainText(
+			'your plan changes your next runs for you when you miss a key session, a long run or several days in a row'
+		);
 		await expect(offer).toContainText('Your plan is free and works without Pro.');
 
 		const link = offer.getByTestId('plan-trial-link');
 		await expect(link).toHaveAttribute('href', '/settings/upgrade');
 		await expect(link).toHaveAttribute('target', '_blank');
-		await expect(offer.getByTestId('plan-trial-terms')).toHaveCount(0);
-		await expect(offer.getByTestId('plan-trial-start')).toHaveCount(0);
 
 		await expect(page.getByRole('button', { name: /Create plan/ })).toBeEnabled({ timeout: 5_000 });
 	});

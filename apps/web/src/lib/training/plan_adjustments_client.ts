@@ -55,8 +55,11 @@ export function applyPlanAdjustment(planId: string, result: AutoAdjustResult): P
 	return request;
 }
 
-/// "Keep the original week": puts every workout the adjustment changed back.
-export async function revertPlanAdjustment(adjustmentId: string): Promise<void> {
-	const { error } = await supabase.rpc('revert_plan_adjustment', { p_adjustment_id: adjustmentId });
+/// "Keep the original week": puts back every workout the adjustment changed
+/// that can still go back, and returns how many did. 0 when none could, or
+/// when it was already reverted.
+export async function revertPlanAdjustment(adjustmentId: string): Promise<number> {
+	const { data, error } = await supabase.rpc('revert_plan_adjustment', { p_adjustment_id: adjustmentId });
 	if (error) throw dbError(error);
+	return data ?? 0;
 }

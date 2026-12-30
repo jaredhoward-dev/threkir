@@ -3,14 +3,14 @@ import type { GuideTranslation } from '../../types';
 export const translation: GuideTranslation = {
 	id: 'your-plan-adjusts-when-you-miss-a-session',
 	title: 'Dein Plan passt sich an, wenn du eine Einheit verpasst',
-	summary: 'Mit Pro ändert dein Trainingsplan den Rest der Woche für dich, wenn du eine Einheit verpasst, und du kannst jederzeit die ursprüngliche Woche behalten.',
+	summary: 'Mit Pro ändert dein Plan deine nächsten Läufe, wenn du eine Schlüsseleinheit, einen langen Lauf oder mehrere Tage verpasst, und du kannst die ursprüngliche Woche jederzeit behalten.',
 	sections: [
 		{
 			heading: 'Was es macht',
 			blocks: [
 				{
 					type: 'p',
-					text: 'Manchmal kommt das Leben einem Plan dazwischen. Wenn du eine Einheit verpasst, berechnet Threkir, wie der Rest dieser Woche aussehen sollte, und ändert ihn mit Pro für dich. Du musst nichts antippen.',
+					text: 'Manchmal kommt das Leben einem Plan dazwischen. Wenn du eine Schlüsseleinheit, einen langen Lauf oder mehrere Tage am Stück verpasst, berechnet Threkir, wie deine nächsten Läufe aussehen sollten, und ändert sie mit Pro für dich. Du musst nichts antippen.',
 				},
 				{
 					type: 'p',
@@ -24,7 +24,7 @@ export const translation: GuideTranslation = {
 				{
 					type: 'list',
 					items: [
-						'Du verpasst eine Einheit.',
+						'Du verpasst eine Schlüsseleinheit, zum Beispiel einen Tempo- oder Intervalllauf.',
 						'Du verpasst einen langen Lauf.',
 						'Du verpasst mehrere Tage hintereinander.',
 						'Du kommst zurück, nachdem du deinen Plan pausiert hast.',
@@ -32,7 +32,7 @@ export const translation: GuideTranslation = {
 				},
 				{
 					type: 'p',
-					text: 'Threkir prüft das, wenn du die App öffnest. Eine Änderung erscheint also beim nächsten Blick in die App, nicht in dem Moment, in dem du einen Lauf verpasst.',
+					text: 'Threkir prüft das, wenn du deinen Plan öffnest. Eine Änderung erscheint also beim nächsten Blick auf den Plan, nicht in dem Moment, in dem du einen Lauf verpasst. Ein verpasster lockerer Lauf fällt einfach weg: dafür ändert sich nichts.',
 				},
 			],
 		},
@@ -89,16 +89,16 @@ export const translation: GuideTranslation = {
 	],
 	sources: {
 		title: 'ae4fc384b8f29add',
-		summary: 'a796a6cf13c6c812',
+		summary: 'd1b5b6b9db2c7ce1',
 		's0.heading': 'c74ea9dc9cd25b58',
-		's0.b0': '370ff1b65c9ab4e4',
+		's0.b0': '4d4d13be2e6dffff',
 		's0.b1': 'e2b30616edcb28af',
 		's1.heading': 'dc120e888b431427',
-		's1.b0.i0': 'c74616d92431287d',
+		's1.b0.i0': '04ca151eb4dfbf1e',
 		's1.b0.i1': 'ead84f4fb757ca0f',
 		's1.b0.i2': '87f21dd47387bac3',
 		's1.b0.i3': '178797b0572d489f',
-		's1.b1': 'b826c9537d5d35c8',
+		's1.b1': '0d3676720732af06',
 		's2.heading': 'f19b41939205e435',
 		's2.b0.i0': 'b3b37b02fd467db1',
 		's2.b0.i1': '7f71eafa5764e403',

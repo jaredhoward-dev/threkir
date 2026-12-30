@@ -594,21 +594,14 @@ What it shows is decided by the pure `planTrialOffer`
 | Shown | When |
 |---|---|
 | nothing | a Pro runner, a tier not read yet, a plan with no race, a race already answered, or the `coming_soon` storefront |
-| a link, "See what Pro adds to this plan", to `/settings/upgrade` | Pro is sold (`checkout` or `app_only`) and the web checkout grants no trial |
-| the trial terms and a start button | the `checkout` storefront **and** trial terms handed in by the checkout's own configuration |
+| a link, "See what Pro adds to this plan", to `/settings/upgrade` | Pro is sold (`checkout` or `app_only`) |
 
-**Only the link is live.** The web checkout (RevenueCat Web Billing) is not
-configured with a trial and web has no source that reports one, so the page
-mounts the card with no `trial` and no price, trial length or charge date is
-stated on web. The 14-day trial itself is a store introductory offer read on
-mobile through `proIntroOffer`. The trial branch is built and unit-tested for
-the day web checkout carries one (issue #1081): it states the free days, the
-price and period it renews at until cancelled, the date of the first charge
-(`trialFirstChargeIso`, the runner's local day plus the trial length), that
-cancelling before that date costs nothing, the USD note, and Terms, Privacy
-and the page where the subscription is managed beside the button, as the Pro
-card does. The terms arrive as one `PlanTrialTerms` value (days, price, plan)
-so the card can never pair a trial length with a price from somewhere else.
+**The web offer is a link until issue #1081.** The web checkout (RevenueCat
+Web Billing) grants no trial and web has no source that reports one, so the
+card states no price, trial length or charge date and holds no code for them.
+The 14-day trial itself is a store introductory offer read on mobile through
+`proIntroOffer`. When web checkout carries a trial, the terms are built then,
+with the checkout's own figures.
 
 "A plan for a race" on this page means the wizard holds a race day: one it was
 opened with and the generator accepted (`?raceDate=`, the race calendar's

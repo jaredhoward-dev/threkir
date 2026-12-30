@@ -71,8 +71,11 @@
 		onmakeup?: (prompt: MissedPrompt) => void;
 		/// Home links to the plan page, which opens the preview there.
 		makeUpHref?: string;
+		/// Told the workout whose miss "Let it go" just answered: the host's
+		/// rows still read it as unanswered until they are loaded again.
+		onletgo?: (workoutId: string) => void;
 	}
-	let { planId, weeks, workouts, today, onmakeup, makeUpHref }: Props = $props();
+	let { planId, weeks, workouts, today, onmakeup, makeUpHref, onletgo }: Props = $props();
 
 	let answered = $state<Set<string>>(new Set());
 	let busy = $state(false);
@@ -126,6 +129,7 @@
 		try {
 			await answerMissedWorkouts(planId, [p.workoutId]);
 			answered = new Set([...answered, p.workoutId]);
+			onletgo?.(p.workoutId);
 			showToast(m('missedPrompt.letGoDone'));
 		} catch (e) {
 			showToast(m('missedPrompt.saveFailed', { error: errorCopy(e, m, 'missedPrompt.saveFailed') }), 'error');

@@ -278,9 +278,8 @@ test.describe('a plan that adjusts itself', () => {
 		const page = await openAs(browser, runner, `/plans/${planId}`);
 		const line = page.getByTestId('plan-adjust-pro-line');
 		await expect(line).toBeVisible({ timeout: 10_000 });
-		await expect(line).toContainText(
-			'You missed your long run. With Pro, your plan would have changed 2 runs to make up for it.'
-		);
+		await expect(line).toContainText('With Pro, your plan would have changed');
+		await expect(line).toContainText(/12(\.0)? km to .*13\.8 km, and 1 more run\./);
 		await expect(page.getByTestId('plan-adjust-card')).toHaveCount(0);
 		await expect(page.getByTestId('missed-prompt')).toBeVisible();
 		expect(await adjustments(planId)).toHaveLength(0);

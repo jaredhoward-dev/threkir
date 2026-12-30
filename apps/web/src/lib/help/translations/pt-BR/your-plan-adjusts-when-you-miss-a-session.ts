@@ -3,14 +3,14 @@ import type { GuideTranslation } from '../../types';
 export const translation: GuideTranslation = {
 	id: 'your-plan-adjusts-when-you-miss-a-session',
 	title: 'Seu plano se ajusta quando você perde um treino',
-	summary: 'Com o Pro, seu plano de treino muda o resto da semana para você quando você perde um treino, e você sempre pode manter a semana original.',
+	summary: 'Com o Pro, seu plano muda suas próximas corridas quando você perde uma sessão-chave, um treino longo ou vários dias, e você sempre pode manter a semana original.',
 	sections: [
 		{
 			heading: 'O que ele faz',
 			blocks: [
 				{
 					type: 'p',
-					text: 'Às vezes a vida atrapalha um plano. Quando você perde um treino, o Threkir calcula como o resto daquela semana deve ficar e, com o Pro, muda para você. Você não precisa tocar em nada.',
+					text: 'A vida às vezes atrapalha um plano. Quando você perde uma sessão-chave, um treino longo ou vários dias seguidos, o Threkir calcula como devem ser suas próximas corridas e, com o Pro, muda para você. Você não precisa tocar em nada.',
 				},
 				{
 					type: 'p',
@@ -24,7 +24,7 @@ export const translation: GuideTranslation = {
 				{
 					type: 'list',
 					items: [
-						'Você perde um treino.',
+						'Você perde uma sessão-chave, como um treino de ritmo ou intervalado.',
 						'Você perde um longão.',
 						'Você perde vários dias seguidos.',
 						'Você volta depois de pausar seu plano.',
@@ -32,7 +32,7 @@ export const translation: GuideTranslation = {
 				},
 				{
 					type: 'p',
-					text: 'O Threkir verifica quando você abre o app, então a mudança aparece na próxima vez que você olhar, e não no momento em que perde um treino.',
+					text: 'O Threkir verifica quando você abre seu plano, então a mudança aparece na próxima vez que você olhar, e não no momento em que perde uma corrida. Uma corrida leve que você perde é simplesmente deixada de lado: nada muda por causa dela.',
 				},
 			],
 		},
@@ -89,16 +89,16 @@ export const translation: GuideTranslation = {
 	],
 	sources: {
 		title: 'ae4fc384b8f29add',
-		summary: 'a796a6cf13c6c812',
+		summary: 'd1b5b6b9db2c7ce1',
 		's0.heading': 'c74ea9dc9cd25b58',
-		's0.b0': '370ff1b65c9ab4e4',
+		's0.b0': '4d4d13be2e6dffff',
 		's0.b1': 'e2b30616edcb28af',
 		's1.heading': 'dc120e888b431427',
-		's1.b0.i0': 'c74616d92431287d',
+		's1.b0.i0': '04ca151eb4dfbf1e',
 		's1.b0.i1': 'ead84f4fb757ca0f',
 		's1.b0.i2': '87f21dd47387bac3',
 		's1.b0.i3': '178797b0572d489f',
-		's1.b1': 'b826c9537d5d35c8',
+		's1.b1': '0d3676720732af06',
 		's2.heading': 'f19b41939205e435',
 		's2.b0.i0': 'b3b37b02fd467db1',
 		's2.b0.i1': '7f71eafa5764e403',

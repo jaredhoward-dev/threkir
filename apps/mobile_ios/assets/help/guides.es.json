@@ -4510,7 +4510,7 @@
     "id": "your-plan-adjusts-when-you-miss-a-session",
     "lang": "es",
     "title": "Tu plan se ajusta cuando te saltas una sesión",
-    "summary": "Con Pro, tu plan de entrenamiento cambia por ti el resto de la semana cuando te saltas una sesión, y siempre puedes conservar la semana original.",
+    "summary": "Con Pro, tu plan cambia tus próximas carreras cuando te saltas una sesión clave, una tirada larga o varios días, y siempre puedes conservar la semana original.",
     "kind": "explainer",
     "category": "running",
     "audience": [
@@ -4533,7 +4533,7 @@
         "blocks": [
           {
             "type": "p",
-            "text": "A veces surgen imprevistos que complican un plan. Cuando te saltas una sesión, Threkir calcula cómo debería quedar el resto de esa semana y, con Pro, lo cambia por ti. No tienes que tocar nada."
+            "text": "A veces la vida se cruza con un plan. Cuando te saltas una sesión clave, una tirada larga o varios días seguidos, Threkir calcula cómo deberían ser tus próximas carreras y, con Pro, las cambia por ti. No tienes que tocar nada."
           },
           {
             "type": "p",
@@ -4547,7 +4547,7 @@
           {
             "type": "list",
             "items": [
-              "Te saltas una sesión.",
+              "Te saltas una sesión clave, como un ritmo tempo o unas series.",
               "Te saltas una tirada larga.",
               "Te saltas varios días seguidos.",
               "Vuelves después de pausar tu plan."
@@ -4555,7 +4555,7 @@
           },
           {
             "type": "p",
-            "text": "Threkir lo comprueba cuando abres la app, así que el cambio aparece la próxima vez que mires, no en el momento en que te saltas un entrenamiento."
+            "text": "Threkir lo comprueba cuando abres tu plan, así que el cambio aparece la próxima vez que lo mires, no en el momento en que te saltas una carrera. Un rodaje suave que te saltas simplemente se deja pasar: no cambia nada por él."
           }
         ]
       },

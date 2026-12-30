@@ -54,7 +54,7 @@ test('the seeded plan gets the long-run make-up the spec expects', () => {
 	assert.deepEqual(result, {
 		trigger: e.trigger,
 		weekIndex: e.weekIndex,
-		occurrenceKey: autoAdjustKey('plan-1', 'missed_long_run', e.weekIndex),
+		occurrenceKey: autoAdjustKey('plan-1', 'missed_long_run', e.missedWeekIndex),
 		changes: [
 			{
 				workoutId: id(e.long.week, e.long.day),

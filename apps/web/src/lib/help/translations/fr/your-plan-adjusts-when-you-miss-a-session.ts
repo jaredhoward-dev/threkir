@@ -3,14 +3,14 @@ import type { GuideTranslation } from '../../types';
 export const translation: GuideTranslation = {
 	id: 'your-plan-adjusts-when-you-miss-a-session',
 	title: 'Votre plan s\'adapte quand vous manquez une séance',
-	summary: 'Avec Pro, votre plan d\'entraînement modifie pour vous le reste de la semaine quand vous manquez une séance, et vous pouvez toujours garder la semaine d\'origine.',
+	summary: 'Avec Pro, votre plan modifie vos prochaines sorties quand vous manquez une séance clé, une sortie longue ou plusieurs jours, et vous pouvez toujours garder la semaine d\'origine.',
 	sections: [
 		{
 			heading: 'Ce que ça fait',
 			blocks: [
 				{
 					type: 'p',
-					text: 'La vie bouscule parfois un plan. Quand vous manquez une séance, Threkir calcule à quoi devrait ressembler le reste de la semaine et, avec Pro, le modifie pour vous. Vous n\'avez rien à toucher.',
+					text: 'La vie bouscule parfois un plan. Quand vous manquez une séance clé, une sortie longue ou plusieurs jours de suite, Threkir calcule à quoi devraient ressembler vos prochaines sorties et, avec Pro, les modifie pour vous. Vous n\'avez rien à toucher.',
 				},
 				{
 					type: 'p',
@@ -24,7 +24,7 @@ export const translation: GuideTranslation = {
 				{
 					type: 'list',
 					items: [
-						'Vous manquez une séance.',
+						'Vous manquez une séance clé, par exemple une séance au seuil ou de fractionné.',
 						'Vous manquez une sortie longue.',
 						'Vous manquez plusieurs jours de suite.',
 						'Vous revenez après avoir mis votre plan en pause.',
@@ -32,7 +32,7 @@ export const translation: GuideTranslation = {
 				},
 				{
 					type: 'p',
-					text: 'Threkir vérifie quand vous ouvrez l\'app. Une modification apparaît donc à votre prochaine visite, pas au moment où vous manquez une course.',
+					text: 'Threkir vérifie quand vous ouvrez votre plan. Une modification apparaît donc la prochaine fois que vous le regardez, pas au moment où vous manquez une sortie. Une sortie facile manquée est simplement laissée de côté : rien ne change pour elle.',
 				},
 			],
 		},
@@ -89,16 +89,16 @@ export const translation: GuideTranslation = {
 	],
 	sources: {
 		title: 'ae4fc384b8f29add',
-		summary: 'a796a6cf13c6c812',
+		summary: 'd1b5b6b9db2c7ce1',
 		's0.heading': 'c74ea9dc9cd25b58',
-		's0.b0': '370ff1b65c9ab4e4',
+		's0.b0': '4d4d13be2e6dffff',
 		's0.b1': 'e2b30616edcb28af',
 		's1.heading': 'dc120e888b431427',
-		's1.b0.i0': 'c74616d92431287d',
+		's1.b0.i0': '04ca151eb4dfbf1e',
 		's1.b0.i1': 'ead84f4fb757ca0f',
 		's1.b0.i2': '87f21dd47387bac3',
 		's1.b0.i3': '178797b0572d489f',
-		's1.b1': 'b826c9537d5d35c8',
+		's1.b1': '0d3676720732af06',
 		's2.heading': 'f19b41939205e435',
 		's2.b0.i0': 'b3b37b02fd467db1',
 		's2.b0.i1': '7f71eafa5764e403',

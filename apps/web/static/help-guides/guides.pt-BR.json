@@ -4510,7 +4510,7 @@
     "id": "your-plan-adjusts-when-you-miss-a-session",
     "lang": "pt-BR",
     "title": "Seu plano se ajusta quando você perde um treino",
-    "summary": "Com o Pro, seu plano de treino muda o resto da semana para você quando você perde um treino, e você sempre pode manter a semana original.",
+    "summary": "Com o Pro, seu plano muda suas próximas corridas quando você perde uma sessão-chave, um treino longo ou vários dias, e você sempre pode manter a semana original.",
     "kind": "explainer",
     "category": "running",
     "audience": [
@@ -4533,7 +4533,7 @@
         "blocks": [
           {
             "type": "p",
-            "text": "Às vezes a vida atrapalha um plano. Quando você perde um treino, o Threkir calcula como o resto daquela semana deve ficar e, com o Pro, muda para você. Você não precisa tocar em nada."
+            "text": "A vida às vezes atrapalha um plano. Quando você perde uma sessão-chave, um treino longo ou vários dias seguidos, o Threkir calcula como devem ser suas próximas corridas e, com o Pro, muda para você. Você não precisa tocar em nada."
           },
           {
             "type": "p",
@@ -4547,7 +4547,7 @@
           {
             "type": "list",
             "items": [
-              "Você perde um treino.",
+              "Você perde uma sessão-chave, como um treino de ritmo ou intervalado.",
               "Você perde um longão.",
               "Você perde vários dias seguidos.",
               "Você volta depois de pausar seu plano."
@@ -4555,7 +4555,7 @@
           },
           {
             "type": "p",
-            "text": "O Threkir verifica quando você abre o app, então a mudança aparece na próxima vez que você olhar, e não no momento em que perde um treino."
+            "text": "O Threkir verifica quando você abre seu plano, então a mudança aparece na próxima vez que você olhar, e não no momento em que perde uma corrida. Uma corrida leve que você perde é simplesmente deixada de lado: nada muda por causa dela."
           }
         ]
       },
