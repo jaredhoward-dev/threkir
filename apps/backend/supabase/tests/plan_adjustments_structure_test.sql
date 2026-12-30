@@ -152,7 +152,7 @@ select is(
 select is(
   revert_plan_adjustment((select id from padj_ids where label = 'whole')),
   1,
-  'reverting it puts the day back'
+  'reverting the full-distance move puts the day back'
 );
 select is(
   pg_temp.shape('03'),
@@ -188,7 +188,7 @@ select is(
 select is(
   revert_plan_adjustment((select id from padj_ids where label = 'short')),
   1,
-  'reverting it puts the day back'
+  'reverting the shortened move puts the day back'
 );
 select is(
   pg_temp.shape('04'),

@@ -236,7 +236,7 @@ select lives_ok(
 select is(
   (select target_distance_m from plan_workouts where id = 'd3add3ad-0000-0000-0000-000000000031'),
   5000::numeric,
-  'its workout reads as the change'
+  'the former coach''s plan reads as the change'
 );
 reset role;
 select is_empty(
@@ -253,7 +253,7 @@ select lives_ok(
 select is(
   (select target_distance_m from plan_workouts where id = 'd3add3ad-0000-0000-0000-000000000041'),
   5000::numeric,
-  'its workout reads as the change'
+  'the runner''s own plan reads as the change'
 );
 reset role;
 select is_empty(
