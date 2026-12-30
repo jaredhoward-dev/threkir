@@ -47,7 +47,9 @@ Play wants 1:1, at least 384x384, app UI only: no watch frame, no added text, no
 heavy bash assets/store/wear/gen-wear-screenshots.sh
 ```
 
-`WearStoreScreenshotTest` (`app/src/test/.../ui/store/`) renders five under Robolectric on a large round Wear device (227 dp at xhdpi, 454x454) with a made-up route and a pinned clock, and the script flattens each onto opaque black into `assets/store/wear/en-US/`. Two runs are byte-identical. Upload them to Store presence → Store listings → default listing → **Wear OS** screenshots.
+`WearStoreScreenshotTest` (`app/src/test/.../ui/store/`) renders five under Robolectric on a large round Wear device (227 dp at xhdpi, 454x454) with a made-up route and a pinned clock, and the script flattens each onto opaque black into `assets/store/wear/en-US/`. Two runs are byte-identical.
+
+**Upload only `01-running.png` and `02-start.png`**, in that order, to Store presence → Store listings → default listing → **Wear OS** screenshots (decisions § 3601). Play shows them unframed after the phone panels, so each one is a bare black square in that row. The other three are not uploaded: `03-tile.png` and `04-complication.png` are drawn inside watch frames on the phone listing's watches panel, and `05-summary.png` is kept as a spare.
 
 Each file is a different surface, so no two slots show the same face (#1378):
 
@@ -221,7 +223,7 @@ A Wear OS-specific edge: Google occasionally tightens Wear OS-specific guideline
 
 - [x] Wear OS form factor added to `com.threkir.app` in Play Console (2026-11-13, #1378)
 - [ ] Wear OS standalone meta-data set to `true`
-- [ ] Wear OS screenshots (`assets/store/wear/en-US/`) uploaded to every store listing; icon and feature graphic are the phone listing's
+- [ ] Wear OS screenshots (`01-running.png` and `02-start.png` from `assets/store/wear/en-US/`) uploaded to every store listing; icon and feature graphic are the phone listing's
 - [x] Privacy policy URL and Data safety: the phone listing's, which now covers the watch too. Re-check the Data safety form against the watch's data (heart rate, location) before the opt-in
 - [x] Upload key: the phone app's (`ANDROID_KEYSTORE_*`)
 - [x] Play service account: the phone app's, which already releases to testing tracks on `com.threkir.app`
