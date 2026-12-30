@@ -11874,7 +11874,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String gearDeleteBody(String name) {
-    return 'Supprimer « $name » ? L\'historique de kilométrage des courses passées sera perdu. Mettez-le plutôt à la retraite pour conserver les enregistrements.';
+    return 'Supprimer « $name » ? L\'historique de kilométrage des courses passées sera perdu. Retirez-le plutôt pour conserver les enregistrements.';
   }
 
   @override
@@ -11939,7 +11939,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get gearWearWorn => 'Distance de remplacement dépassée';
 
   @override
-  String get gearRetire => 'Mettre à la retraite';
+  String get gearRetire => 'Retirer';
 
   @override
   String get gearRestore => 'Réactiver';
