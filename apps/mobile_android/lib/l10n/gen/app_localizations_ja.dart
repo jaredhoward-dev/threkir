@@ -22232,10 +22232,22 @@ class AppLocalizationsJa extends AppLocalizations {
   String get planAdjustKept => '元の週に戻しました。';
 
   @override
-  String get planAdjustKeptSome => '戻せる練習だけ元に戻しました。ほかの練習はその後に変更されていました。';
+  String planAdjustKeptSome(int restored, int total) {
+    String _temp0 = intl.Intl.pluralLogic(
+      total,
+      locale: localeName,
+      other: '$total件中$restored件のランを元に戻しました。',
+    );
+    return '$_temp0ほかのランは実施済みか、変更されています。';
+  }
 
   @override
-  String get planAdjustKeptNone => '元に戻すものはありませんでした。';
+  String get planAdjustKeptNone => '元に戻せるものはありませんでした。それらのランは実施済みか、変更されています。';
+
+  @override
+  String planAdjustState(String day, String workout) {
+    return '$day・$workout';
+  }
 
   @override
   String planAdjustKeepFailed(String error) {
@@ -22248,11 +22260,12 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String planAdjustFreeLine(int count) {
+  String planAdjustFreeLine(String before, String after, int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'Proなら、ワークアウト$count件をプランが自動で調整していました。',
+      other: 'Proなら、プランが$beforeを$afterに変更し、ほかに$count件のランも変更していました。',
+      zero: 'Proなら、プランが$beforeを$afterに変更していました。',
     );
     return '$_temp0';
   }

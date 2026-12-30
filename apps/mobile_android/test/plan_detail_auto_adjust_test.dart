@@ -467,7 +467,18 @@ void main() {
     expect(api.applyCalls, 0);
     expect(p.training.fetches, 1);
     expect(_card, findsNothing);
-    expect(find.text(p.l10n.planAdjustFreeLine(2)), findsOneWidget);
+    expect(
+        find.text(p.l10n.planAdjustFreeLine('Sun, Mar 15 · Long run 14.0 km',
+            'Sat, Mar 14 · Long run 14.0 km', 1)),
+        findsOneWidget,
+        reason: 'the long run leads a make-up; the tempo is the one more');
+    expect(
+        p.l10n.planAdjustFreeLine('A', 'B', 1),
+        'With Pro, your plan would have changed A to B, and 1 more run.');
+    expect(p.l10n.planAdjustFreeLine('A', 'B', 0),
+        'With Pro, your plan would have changed A to B.');
+    expect(p.l10n.planAdjustFreeLine('A', 'B', 3),
+        'With Pro, your plan would have changed A to B, and 3 more runs.');
     expect(find.byType(MissedWorkoutPromptCard), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('pro-upsell-link')));
@@ -591,7 +602,9 @@ void main() {
         describe: 'the card to go');
     await _settle(tester);
 
-    expect(find.text(p.l10n.planAdjustKeptSome), findsOneWidget);
+    expect(find.text(p.l10n.planAdjustKeptSome(1, 2)), findsOneWidget);
+    expect(p.l10n.planAdjustKeptSome(1, 2),
+        '1 of 2 runs went back. The others are already done or have changed.');
     expect(find.text(p.l10n.planAdjustKept), findsNothing);
     await tester.pump(const Duration(seconds: 6));
   });

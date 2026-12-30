@@ -24023,11 +24023,24 @@ class AppLocalizationsPt extends AppLocalizations {
   String get planAdjustKept => 'A sua semana original está de volta.';
 
   @override
-  String get planAdjustKeptSome =>
-      'Repusemos os treinos que foi possível. Os outros tinham sido alterados entretanto.';
+  String planAdjustKeptSome(int restored, int total) {
+    String _temp0 = intl.Intl.pluralLogic(
+      total,
+      locale: localeName,
+      other: '$restored de $total corridas foram repostas.',
+      one: '$restored de 1 corrida foi reposta.',
+    );
+    return '$_temp0 As outras já estão feitas ou foram alteradas.';
+  }
 
   @override
-  String get planAdjustKeptNone => 'Não havia nada para repor.';
+  String get planAdjustKeptNone =>
+      'Não foi possível repor nada. Essas corridas já estão feitas ou foram alteradas.';
+
+  @override
+  String planAdjustState(String day, String workout) {
+    return '$day · $workout';
+  }
 
   @override
   String planAdjustKeepFailed(String error) {
@@ -24040,12 +24053,15 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String planAdjustFreeLine(int count) {
+  String planAdjustFreeLine(String before, String after, int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'Com o Pro, o seu plano teria ajustado $count treinos por si.',
-      one: 'Com o Pro, o seu plano teria ajustado 1 treino por si.',
+      other:
+          'Com o Pro, o seu plano teria mudado $before para $after, e mais $count corridas.',
+      one:
+          'Com o Pro, o seu plano teria mudado $before para $after, e mais 1 corrida.',
+      zero: 'Com o Pro, o seu plano teria mudado $before para $after.',
     );
     return '$_temp0';
   }
@@ -53968,11 +53984,24 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get planAdjustKept => 'A sua semana original está de volta.';
 
   @override
-  String get planAdjustKeptSome =>
-      'Restauramos os treinos que foi possível. Os outros tinham sido alterados depois.';
+  String planAdjustKeptSome(int restored, int total) {
+    String _temp0 = intl.Intl.pluralLogic(
+      total,
+      locale: localeName,
+      other: '$restored de $total corridas foram restauradas.',
+      one: '$restored de 1 corrida foi restaurada.',
+    );
+    return '$_temp0 As outras já foram feitas ou mudaram.';
+  }
 
   @override
-  String get planAdjustKeptNone => 'Não havia nada para restaurar.';
+  String get planAdjustKeptNone =>
+      'Não foi possível restaurar nada. Essas corridas já foram feitas ou mudaram.';
+
+  @override
+  String planAdjustState(String day, String workout) {
+    return '$day · $workout';
+  }
 
   @override
   String planAdjustKeepFailed(String error) {
@@ -53985,12 +54014,15 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   }
 
   @override
-  String planAdjustFreeLine(int count) {
+  String planAdjustFreeLine(String before, String after, int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'Com o Pro, o seu plano teria ajustado $count treinos para você.',
-      one: 'Com o Pro, o seu plano teria ajustado 1 treino para você.',
+      other:
+          'Com o Pro, o seu plano teria mudado $before para $after, e mais $count corridas.',
+      one:
+          'Com o Pro, o seu plano teria mudado $before para $after, e mais 1 corrida.',
+      zero: 'Com o Pro, o seu plano teria mudado $before para $after.',
     );
     return '$_temp0';
   }

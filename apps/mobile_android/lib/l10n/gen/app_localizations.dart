@@ -36542,17 +36542,23 @@ abstract class AppLocalizations {
   /// **'Your original week is back.'**
   String get planAdjustKept;
 
-  /// Banner after Keep the original week put back only some of the changed sessions
+  /// Banner after Keep the original week put back only some of the changed runs: how many went back, out of how many the adjustment changed
   ///
   /// In en, this message translates to:
-  /// **'We put back the sessions we could. The others had changed since.'**
-  String get planAdjustKeptSome;
+  /// **'{total, plural, =1{{restored} of 1 run went back.} other{{restored} of {total} runs went back.}} The others are already done or have changed.'**
+  String planAdjustKeptSome(int restored, int total);
 
   /// Banner after Keep the original week found nothing it could put back
   ///
   /// In en, this message translates to:
-  /// **'There was nothing to put back.'**
+  /// **'Nothing could be put back. Those runs are already done or have changed.'**
   String get planAdjustKeptNone;
+
+  /// A run as the free runner's line names it: the weekday + date, then the kind and distance
+  ///
+  /// In en, this message translates to:
+  /// **'{day} · {workout}'**
+  String planAdjustState(String day, String workout);
 
   /// Banner when restoring the original week failed, with the reason
   ///
@@ -36566,11 +36572,11 @@ abstract class AppLocalizations {
   /// **'Couldn\'t adjust your plan: {error}'**
   String planAdjustFailed(String error);
 
-  /// One line for a runner without Pro: how many workouts Pro would have adjusted this week. Nothing was changed.
+  /// One line for a runner without Pro: the one change Pro would have made (what a run was, and what it would have become), and how many more runs it would have changed. Nothing was changed.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =1{With Pro, your plan would have adjusted 1 workout for you.} other{With Pro, your plan would have adjusted {count} workouts for you.}}'**
-  String planAdjustFreeLine(int count);
+  /// **'{count, plural, =0{With Pro, your plan would have changed {before} to {after}.} =1{With Pro, your plan would have changed {before} to {after}, and 1 more run.} other{With Pro, your plan would have changed {before} to {after}, and {count} more runs.}}'**
+  String planAdjustFreeLine(String before, String after, int count);
 
   /// Heading of the missed-workout prompt on the Today card: the workout kind and the weekday + date it was scheduled
   ///

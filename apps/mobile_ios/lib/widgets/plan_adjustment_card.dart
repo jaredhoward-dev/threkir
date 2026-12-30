@@ -68,9 +68,9 @@ class PlanAdjustmentCard extends StatelessWidget {
 
   Future<void> _keep(BuildContext context) async {
     final l10n = AppLocalizations.of(context);
-    final PlanAdjustmentRevertOutcome? outcome;
+    final PlanAdjustmentRevert? reverted;
     try {
-      outcome = await controller.keepOriginalWeek();
+      reverted = await controller.keepOriginalWeek();
     } catch (e) {
       debugPrint('plan adjustment: keep the original week failed: $e');
       if (context.mounted) {
@@ -79,12 +79,13 @@ class PlanAdjustmentCard extends StatelessWidget {
       }
       return;
     }
-    if (outcome == null || !context.mounted) return;
+    if (reverted == null || !context.mounted) return;
     showTopBanner(
         context,
-        switch (outcome) {
+        switch (reverted.outcome) {
           PlanAdjustmentRevertOutcome.all => l10n.planAdjustKept,
-          PlanAdjustmentRevertOutcome.some => l10n.planAdjustKeptSome,
+          PlanAdjustmentRevertOutcome.some =>
+            l10n.planAdjustKeptSome(reverted.restored, reverted.changed),
           PlanAdjustmentRevertOutcome.none => l10n.planAdjustKeptNone,
         });
   }
@@ -171,13 +172,20 @@ class PlanAdjustmentCard extends StatelessWidget {
   Widget _free(BuildContext context, AutoAdjustResult would) {
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context);
-    final count = planAdjustmentLinesFromResult(would).length;
-    if (count == 0) return const SizedBox.shrink();
+    final tag = localeToTag(Localizations.localeOf(context));
+    final headline = headlinePlanAdjustmentChange(
+        would.trigger.wire, planAdjustmentLinesFromResult(would));
+    if (headline == null) return const SizedBox.shrink();
+    String state(AutoAdjustWorkoutState s) => l10n.planAdjustState(
+        _day(s.scheduledDate, tag), _session(l10n, s));
     return Padding(
       key: const Key('planAdjustFreeLine'),
       padding: const EdgeInsets.only(bottom: 12),
       child: ProUpsellLink(
-        message: l10n.planAdjustFreeLine(count),
+        message: l10n.planAdjustFreeLine(
+            state(headline.line.before),
+            state(headline.line.after),
+            headline.others),
         color: theme.colorScheme.onSurfaceVariant,
         onOpen: onSeePro,
       ),
