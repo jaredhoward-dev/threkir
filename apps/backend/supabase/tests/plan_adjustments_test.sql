@@ -4,7 +4,7 @@
 -- the week back for the owner, Pro or not.
 
 begin;
-select plan(42);
+select plan(45);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -369,6 +369,38 @@ select is(
   (select target_distance_m from plan_workouts where id = 'd0add0ad-0000-0000-0000-000000000005'),
   5000::numeric,
   'and a completed workout keeps what was run'
+);
+
+-- A swap, then the rest day that took the tempo's old day becomes a run, so it
+-- no longer reads as the adjustment left it and stays where it is. Putting the
+-- tempo back on that day would double it up, so the dates are left alone.
+insert into padj_ids
+select 'third', apply_plan_adjustment('b0adb0ad-0000-0000-0000-000000000001', 'missed_session', 0, 'w0-swap',
+  jsonb_build_array(
+    pg_temp.ch('02', 'move_key_session', 1, 'tempo', 9000, 3, 'tempo', 9000),
+    pg_temp.ch('04', 'move_key_session', 3, 'rest', null, 1, 'rest', null)));
+
+reset role;
+set local "request.jwt.claims" = '';
+update plan_workouts set kind = 'easy', target_distance_m = 3000 where id = 'd0add0ad-0000-0000-0000-000000000004';
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub":"ad1ad1ad-0000-0000-0000-000000000001","role":"authenticated"}';
+
+select lives_ok(
+  format('select revert_plan_adjustment(%L)', (select id from padj_ids where label = 'third')),
+  'a revert whose dates would collide still goes through'
+);
+select results_eq(
+  $$ select wo.scheduled_date - d0 from plan_workouts wo, padj_day
+     where wo.id in ('d0add0ad-0000-0000-0000-000000000002', 'd0add0ad-0000-0000-0000-000000000004')
+     order by wo.id $$,
+  $$ values (3), (1) $$,
+  'and leaves both workouts on the days they have'
+);
+select isnt(
+  (select reverted_at from plan_adjustments where id = (select id from padj_ids where label = 'third')),
+  null,
+  'the adjustment is still stamped reverted'
 );
 
 reset role;
