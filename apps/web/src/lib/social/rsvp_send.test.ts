@@ -212,8 +212,10 @@ test('neither run page writes an RSVP except through sendRsvp', () => {
 
 test('the club event page withholds the calendar on unread cancellations and Join on a called-off occurrence', () => {
 	const page = readFileSync(resolve('src/routes/clubs/[slug]/events/[id]/+page.svelte'), 'utf-8');
-	const gate = page.lastIndexOf('{#if ', page.indexOf('onclick={addToCalendar}'));
-	assert.match(page.slice(gate, gate + 80), /^\{#if !isPast && !activeException && cancellationsKnown && !eventGone\}/);
+	const row = page.indexOf('onSelect: addToCalendar,');
+	assert.ok(row > 0, 'the calendar is no longer the menu row this test reads');
+	const gate = page.lastIndexOf('if (', row);
+	assert.match(page.slice(gate, gate + 80), /^if \(!isPast && !activeException && cancellationsKnown && !eventGone\) \{/);
 	assert.match(page, /calledOff=\{activeException !== null \|\| !cancellationsKnown\}/);
 	const panel = readFileSync(resolve('src/lib/components/RaceStartModePanel.svelte'), 'utf-8');
 	assert.match(panel, /\{#if attempt && !calledOff && /);

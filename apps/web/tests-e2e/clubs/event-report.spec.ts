@@ -3,6 +3,7 @@ import { expect, test } from '../fixtures/test';
 import { getAdminClient } from '../fixtures/local-supabase';
 import { deleteEvent, insertEvent } from '../fixtures/simulate';
 import { USER_A, USER_B } from '../fixtures/users';
+import { openEventActions } from '../fixtures/event-actions';
 
 /**
  * /clubs/[slug]/events/[id] — an event is a report target of its own
@@ -51,6 +52,7 @@ test.describe('/clubs/[slug]/events/[id] — report an event', () => {
 			await expect(host.getByRole('heading', { level: 1, name: title })).toBeVisible({
 				timeout: 15_000,
 			});
+			await openEventActions(host);
 			await expect(host.getByTestId('edit-event')).toBeVisible();
 			await expect(host.getByTestId('report-event')).toHaveCount(0);
 
@@ -58,6 +60,7 @@ test.describe('/clubs/[slug]/events/[id] — report an event', () => {
 			await expect(viewer.getByRole('heading', { level: 1, name: title })).toBeVisible({
 				timeout: 15_000,
 			});
+			await openEventActions(viewer);
 			await viewer.getByTestId('report-event').click();
 
 			const dialog = viewer.locator('.modal', { hasText: /Report this event/ });

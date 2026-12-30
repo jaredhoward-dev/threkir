@@ -4,6 +4,7 @@ import { readRows } from '../fixtures/db-read';
 import { getAdminClient } from '../fixtures/local-supabase';
 import { deleteEvent, insertEvent } from '../fixtures/simulate';
 import { USER_A, USER_B, USER_C_PRO } from '../fixtures/users';
+import { openEventActions } from '../fixtures/event-actions';
 
 /**
  * A host cancelling a paid occurrence refunds every registrant (M8,
@@ -161,7 +162,8 @@ test.describe('host cancels a paid occurrence (M8)', () => {
 		await page.goto(`/clubs/${RICHMOND_SLUG}/events/${id}`);
 		await expect(page.getByRole('heading', { name: title })).toBeVisible({ timeout: 10_000 });
 
-		await page.getByRole('button', { name: 'Cancel this occurrence' }).click();
+		await openEventActions(page);
+		await page.getByTestId('cancel-occurrence').click();
 		const dialog = page.getByRole('dialog');
 		// The policy on this class is no_refund; the host cancelling overrides it.
 		await expect(dialog.getByTestId('cancel-instance-refund-note')).toContainText(

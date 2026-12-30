@@ -4,6 +4,7 @@ import { getAdminClient } from '../fixtures/local-supabase';
 import { deleteEvent, insertEvent } from '../fixtures/simulate';
 import { USER_A } from '../fixtures/users';
 import { readMaybeRow, readRows } from '../fixtures/db-read';
+import { openEventActions } from '../fixtures/event-actions';
 
 /**
  * /clubs/[slug]/events/[id] — admin deletes an event from the
@@ -47,7 +48,8 @@ test.describe('/clubs/[slug]/events/[id] — admin event delete', () => {
 		await expect(page.getByRole('heading', { level: 1, name: title }))
 			.toBeVisible({ timeout: 10_000 });
 
-		await page.getByRole('button', { name: 'Delete event' }).click();
+		await openEventActions(page);
+		await page.getByTestId('delete-event').click();
 		const dialog = page.locator('.modal', { hasText: 'Delete event' });
 		await expect(dialog).toBeVisible({ timeout: 5_000 });
 		await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
@@ -98,7 +100,8 @@ test.describe('/clubs/[slug]/events/[id] — admin event delete', () => {
 		await expect(page.getByRole('heading', { level: 1, name: title }))
 			.toBeVisible({ timeout: 10_000 });
 
-		await page.getByRole('button', { name: 'Delete event' }).click();
+		await openEventActions(page);
+		await page.getByTestId('delete-event').click();
 		const dialog = page.locator('.modal', { hasText: 'Delete event' });
 		await expect(dialog).toBeVisible({ timeout: 5_000 });
 		await dialog.getByRole('button', { name: 'Delete', exact: true }).click();

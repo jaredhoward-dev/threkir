@@ -1107,6 +1107,68 @@ test("the event page fills one button: the race director's next control around t
 	}
 });
 
+/// Every action about the event itself, by the id of its menu row. The
+/// reader's own answer (Register, the RSVP, a held place) and the race
+/// director's controls are what the page is for and stay on it.
+const EVENT_PAGE_ACTIONS = ['calendar', 'calendar-series', 'edit', 'cancel-occurrence', 'cancel-series', 'report', 'delete'];
+
+test("the event page's actions are rows of one ActionMenu in its hero, and it has no picked card (rules 4 and 5)", () => {
+	const source = byPath.get('routes/clubs/[slug]/events/[id]/+page.svelte');
+	assert.ok(source);
+	const script = source.slice(0, source.indexOf('</script>'));
+	const all = source.slice(source.indexOf('</script>'), source.lastIndexOf('<style')).replace(/<!--[\s\S]*?-->/g, blank);
+	const hero = all.slice(all.indexOf('<header class="hero"'), all.indexOf('</header>'));
+	assert.ok(hero.length > 0, 'the event page no longer has the hero this test reads');
+
+	assert.equal(all.match(/<ActionMenu\b/g)?.length, 1, 'one menu holds the page actions');
+	assert.match(
+		hero,
+		/\{#if pageActions\.length > 0\}\s*<ActionMenu\s+items=\{pageActions\}[^>]*\bmenuOnly\b[^>]*testid="event-actions"/,
+		"the menu stands in the hero and keeps one shape whatever the reader's role, so a spec opens it the same way",
+	);
+
+	const start = script.indexOf('const pageActions');
+	const menu = script.slice(start, script.indexOf('\n\t});', start));
+	assert.ok(start > 0 && menu.length > 0, 'the event page no longer builds pageActions where this test reads it');
+	assert.deepEqual(
+		[...menu.matchAll(/\bid: '([\w-]+)'/g)].map(([, id]) => id),
+		EVENT_PAGE_ACTIONS,
+		'a row was added to or taken from the event menu: say so here',
+	);
+	for (const id of ['cancel-occurrence', 'cancel-series', 'report', 'delete']) {
+		assert.match(menu, new RegExp(`id: '${id}',[^}]*destructive: true`), `${id} is set apart at the menu's end, never a visible button`);
+	}
+	for (const id of ['calendar', 'calendar-series', 'edit']) {
+		assert.match(menu, new RegExp(`id: '${id}',\\s+label: [^\\n]+\\n\\s+icon: [^\\n]+\\n\\s+description: `), `the ${id} row says what it does`);
+	}
+	for (const id of ['edit', 'cancel-occurrence', 'cancel-series', 'delete']) {
+		assert.match(
+			menu,
+			new RegExp(`id: '${id}',[^}]*description: eventGone \\? m\\('clubEvent\\.eventGone'\\) : [^\\n]+\\n\\s+disabled: eventGone`),
+			`${id} writes, so it is held while the event cannot be read, and its row says why`,
+		);
+	}
+	assert.match(menu, /id: 'delete',[^}]*onSelect: handleDeleteEvent/, 'Delete still goes through its confirm');
+	assert.match(all, /<ConfirmDialog\s[^>]*open=\{showDeleteEventConfirm\}/);
+
+	for (const handler of ['addToCalendar', 'addSeriesToCalendar', 'handleDeleteEvent', 'showEditEvent = true', 'showCancelInstance = true', 'showCancelSeries = true', 'showReportDialog = true']) {
+		assert.doesNotMatch(
+			all.split('\n<Modal')[0],
+			new RegExp(`on(?:click|select)=\\{[^}]*${handler.replace(/[=]/g, '\\$&')}`),
+			`${handler}: a page action is drawn as a button on the event page again (rule 5)`,
+		);
+	}
+	assert.doesNotMatch(source, /class="admin-actions"|btn-ghost danger|class="[^"]*\badd-to-calendar\b/);
+
+	// Rule 4 is about a card for something picked on a map. The event page's
+	// maps pick nothing: the course lines map and the meeting point are
+	// drawings in the hero, each with its text beside it.
+	const lines = hero.match(/<CourseLinesMap\b[\s\S]*?\/>/)?.[0] ?? '';
+	assert.ok(lines.length > 0, 'the hero no longer draws the course lines map this test reads');
+	assert.doesNotMatch(lines, /\bon(?:pick|select|change)\b|\bbind:/, 'the hero\'s course lines map picks something now: its card owes rule 4');
+	assert.doesNotMatch(hero.match(/<EventMeetPoint\b[^>]*>/)?.[0] ?? '', /\bon\w+=|\bbind:/, 'the meeting point map picks something now: its card owes rule 4');
+});
+
 test("a posted group run fills one button: I'm going until it is answered, else sign in to go (rule 6)", () => {
 	const source = byPath.get('routes/events/[id]/GroupRunView.svelte');
 	assert.ok(source);

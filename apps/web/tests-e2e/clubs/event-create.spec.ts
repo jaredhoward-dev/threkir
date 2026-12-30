@@ -4,6 +4,7 @@ import { getAdminClient } from '../fixtures/local-supabase';
 import { deleteEvent, insertEvent } from '../fixtures/simulate';
 import { USER_A } from '../fixtures/users';
 import { readMaybeRow } from '../fixtures/db-read';
+import { openEventActions } from '../fixtures/event-actions';
 
 /**
  * Event create via UI — admin creates an event from /clubs/[slug].
@@ -107,7 +108,8 @@ test.describe('/clubs/[slug] — admin event create', () => {
 			page.getByRole('heading', { name: title })
 		).toBeVisible({ timeout: 10_000 });
 
-		await page.getByRole('button', { name: /Delete event/ }).click();
+		await openEventActions(page);
+		await page.getByTestId('delete-event').click();
 		// ConfirmDialog mounts as a .modal; its title carries the
 		// "Delete event" copy.
 		const dialog = page.locator('.modal', { hasText: /Delete event/i });
