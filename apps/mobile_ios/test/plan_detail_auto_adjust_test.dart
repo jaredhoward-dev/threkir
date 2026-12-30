@@ -18,7 +18,8 @@ import 'pump_until.dart';
 /// The plan that adjusts itself, on the plan screen (issue #1753): a Pro
 /// runner's result is applied once and shown with "Keep the original week";
 /// a free runner gets one line and no write; `stale` reloads quietly and a
-/// coach's plan shows nothing. The engine is a hand-built result here.
+/// coach's plan adjusts like any other. The engine is a hand-built result
+/// here.
 
 const _uid = 'owner-uuid';
 
@@ -396,20 +397,20 @@ void main() {
     expect(_freeLine, findsOneWidget);
   });
 
-  testWidgets('a coach-assigned plan: a free runner is promised nothing',
-      (tester) async {
+  testWidgets('a coach-assigned plan: a free runner is told what Pro would '
+      'change, and nothing is written', (tester) async {
     final api = _Api();
-    final p = await _pump(tester, api, pro: false, coachId: 'coach-1');
-    await pumpUntil(tester, () => p.proAsks == 1, describe: 'the Pro check');
+    await _pump(tester, api, pro: false, coachId: 'coach-1');
+    await pumpUntil(tester, () => tester.any(_freeLine),
+        describe: 'the free line');
     await _settle(tester);
 
     expect(api.applyCalls, 0);
-    expect(_freeLine, findsNothing);
     expect(_card, findsNothing);
   });
 
-  testWidgets('a coach-assigned plan: a Pro runner\'s result goes to the '
-      'server, which knows whether the coach is still active', (tester) async {
+  testWidgets('a coach-assigned plan: a Pro runner\'s result is applied and '
+      'shown like any other', (tester) async {
     final api = _Api();
     await _pump(tester, api, pro: true, coachId: 'coach-1');
     await pumpUntil(tester, () => tester.any(_card),
@@ -417,6 +418,7 @@ void main() {
     await _settle(tester);
 
     expect(api.applyCalls, 1);
+    expect(_freeLine, findsNothing);
   });
 
   testWidgets('the card links its help guide', (tester) async {
@@ -721,22 +723,6 @@ void main() {
     expect(p.training.fetches, 3);
     expect(_card, findsNothing);
     expect(_freeLine, findsNothing);
-  });
-
-  testWidgets('a coach-assigned plan shows no card and is not retried',
-      (tester) async {
-    final api = _Api(applyErrors: [
-      const PostgrestException(message: 'coach_assigned_plan', code: 'PADJ2'),
-    ]);
-    final p = await _pump(tester, api, pro: true);
-    await pumpUntil(tester, () => api.applyCalls == 1,
-        describe: 'the one apply');
-    await _settle(tester);
-
-    expect(_card, findsNothing);
-    expect(_freeLine, findsNothing);
-    expect(p.training.fetches, 1);
-    expect(find.byType(MissedWorkoutPromptCard), findsOneWidget);
   });
 
   testWidgets('another failure is a banner and the plan still stands',

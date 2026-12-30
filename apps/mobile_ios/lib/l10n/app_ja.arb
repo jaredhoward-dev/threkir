@@ -1619,6 +1619,7 @@
   "profileNotifRunCompleted": "{name}がランを完了しました",
   "profileNotifPlanAssigned": "{name}があなたにトレーニングプランを割り当てました",
   "profileNotifPlanAiEdit": "{name}があなたが割り当てたプランにAIの変更案を適用しました",
+  "profileNotifPlanAdjusted": "{name}に割り当てたプランが、練習を休んだため自動で調整されました",
   "profileNotifPlanChangeRequest": "{name}さんが、あなたが割り当てたプランの変更を提案しました",
   "profileNotifPlanChangeDecision": "{name}さんがプラン変更の提案に回答しました",
   "planChangeTitle": "プラン変更の提案",

@@ -1619,6 +1619,7 @@
   "profileNotifRunCompleted": "{name} a terminé une course",
   "profileNotifPlanAssigned": "{name} vous a attribué un plan d'entraînement",
   "profileNotifPlanAiEdit": "{name} a appliqué des modifications proposées par l'IA à un plan que vous avez attribué",
+  "profileNotifPlanAdjusted": "Un plan que vous avez attribué à {name} s'est ajusté après des séances manquées",
   "profileNotifPlanChangeRequest": "{name} propose une modification d'un plan que vous avez attribué",
   "profileNotifPlanChangeDecision": "{name} a répondu à votre proposition de modification du plan",
   "planChangeTitle": "Modification de plan proposée",

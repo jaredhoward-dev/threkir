@@ -1008,16 +1008,11 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
               status: p.status, endDate: p.endDate, now: widget.now()) &&
           autoAdjustClearOfBreakOffer(
               dismissalLoaded: brk.dismissalLoaded, offerShowing: brk.showing);
-      final coachId = p.assignedByCoachId;
       await controller.sync(
         planId: p.id,
         now: widget.now(),
         propose:
             canAdjust ? (handled) => _proposeAutoAdjust(p, handled) : null,
-        // The server refuses a plan an active coach assigned, and this
-        // screen cannot tell an active coach from a former one, so a free
-        // runner is not told Pro would have adjusted a coach's plan.
-        describeToFree: coachId == null || coachId == _viewerId(),
       );
     } catch (e, s) {
       debugPrint('PlanDetailScreen._syncAdjustments failed: $e\n$s');

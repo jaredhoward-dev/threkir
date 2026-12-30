@@ -6444,6 +6444,11 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String profileNotifPlanAdjusted(String name) {
+    return 'Un plan que vous avez attribué à $name s\'est ajusté après des séances manquées';
+  }
+
+  @override
   String profileNotifPlanChangeRequest(String name) {
     return '$name propose une modification d\'un plan que vous avez attribué';
   }

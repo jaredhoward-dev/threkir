@@ -6424,6 +6424,11 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String profileNotifPlanAdjusted(String name) {
+    return 'Um plano que atribuiu a $name ajustou-se depois de treinos falhados';
+  }
+
+  @override
   String profileNotifPlanChangeRequest(String name) {
     return '$name sugeriu uma alteração a um plano que atribuiu';
   }
@@ -36399,6 +36404,11 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String profileNotifPlanAiEdit(String name) {
     return '$name aplicou mudanças sugeridas pela IA a um plano que você atribuiu';
+  }
+
+  @override
+  String profileNotifPlanAdjusted(String name) {
+    return 'Um plano que você atribuiu a $name se ajustou depois de treinos perdidos';
   }
 
   @override
