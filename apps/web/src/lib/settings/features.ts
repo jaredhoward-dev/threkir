@@ -20,13 +20,17 @@ import type { MessageKey } from '../i18n/messages';
 ///
 /// - **Pro perks** — benefits that aren't hidden behind a gate but
 ///   change shape based on tier (e.g. priority processing, larger
-///   context window, higher daily coach-message cap). Not keyed for
-///   gating because they're behaviour changes, not screens.
+///   context window, higher daily coach-message cap, a plan that
+///   adjusts itself). Not keyed for gating because they're behaviour
+///   changes, not screens: the server refuses the Pro half and the
+///   screen stays open to everyone.
 ///
 /// To add a new gated feature:
 ///   1. Add an entry to `GATED_FEATURES` with `features.*` label +
 ///      description message keys, added to every locale catalogue.
-///   2. Add the key to `PRO_ONLY_FEATURES`.
+///   2. Add the key to `PRO_ONLY_FEATURES`, only when a free user must
+///      not see the screen at all. A perk on a screen free users keep
+///      stays out of the set.
 ///   3. Server-side: check `is_pro()` via RPC before the expensive work,
 ///      returning `{ error: 'pro_required', feature: '<key>' }` on 403.
 ///   4. Client-side: wrap the UI entry point with
@@ -56,12 +60,19 @@ export const GATED_FEATURES: Record<
 		label: 'features.priorityProcessing.label',
 		description: 'features.priorityProcessing.description',
 	},
+	// The server gate is the RPC `apply_plan_adjustment` (`pro_required`,
+	// SQLSTATE PADJ1). Free runners keep the plan page and its re-plan
+	// suggestions, so this is a perk and not a locked screen.
+	plan_auto_adjust: {
+		label: 'features.planAutoAdjust.label',
+		description: 'features.planAutoAdjust.description',
+	},
 };
 
 /// Feature keys that are Pro-only. A free user hitting one of these
 /// surfaces sees the `<ProGate>` lock-card. Perk-tier keys (e.g.
-/// `priority_processing`, `ai_coach`) stay out of this set — they
-/// change behaviour, not access. Empty today because every feature is
+/// `priority_processing`, `ai_coach`, `plan_auto_adjust`) stay out of
+/// this set — they change behaviour, not access. Empty today because every feature is
 /// reachable by free users; the AI Coach is rate-limited rather than
 /// gated (see [decisions.md § 23]).
 const PRO_ONLY_FEATURES = new Set<string>();

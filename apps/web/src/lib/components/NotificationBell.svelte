@@ -211,6 +211,8 @@
 				return m('notificationBell.planAssigned', { name });
 			case 'plan_ai_edit':
 				return m('notificationBell.planAiEdit', { name });
+			case 'plan_adjusted':
+				return m('notificationBell.planAdjusted', { name });
 			case 'plan_change_request':
 				return m('notificationBell.planChangeRequest', { name });
 			case 'plan_change_decision':

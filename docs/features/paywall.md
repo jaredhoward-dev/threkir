@@ -17,6 +17,22 @@ gate.
 
 What the Pro tier changes:
 
+- **A training plan that adjusts itself** (issue #1753, feature key
+  `plan_auto_adjust`). Every runner keeps the plan page and the re-plan
+  suggestions on it (the missed-workout prompt, plan nudges, the break
+  offer), each of which the runner accepts by hand. For a Pro runner the
+  client goes one step further: when the pure engine `autoAdjustPlan`
+  returns an adjustment, it calls the RPC `apply_plan_adjustment`, which
+  writes the new week and a `plan_adjustments` row in one transaction.
+  The RPC is the gate: a caller who is not Pro gets SQLSTATE `PADJ1`
+  with the message `pro_required` and nothing is written, so a free
+  client that called it directly gains nothing. A free runner sees a
+  line saying what Pro would have adjusted, computed on the device with
+  no write. **Keep the original week** (`revert_plan_adjustment`) is
+  owner-only and never Pro-gated, so a runner whose subscription lapses
+  can still undo a change Pro made. This is the perk the Pro card and
+  the store listing lead with.
+
 - **Higher AI Coach daily cap (10/day vs 2/day for free).** Both tiers
   go through the same `spend_coach_usage_slot` RPC and the same
   `usedToday > dailyLimit` gate in `apps/web/src/lib/coach/handler.ts`;
@@ -116,6 +132,14 @@ app never sells a hollow subscription and leads with donations instead.
 The Donate card itself renders only when `PUBLIC_DONATE_URL` holds a
 Stripe Payment Link (decisions § 2217), so with both perks off and no
 link the page offers no purchase at all rather than a dead button.
+The card's first bullet is the plan that adjusts itself
+(`upgrade.proFeatPlanAdjustTitle`). It has no deploy flag, because its
+gate is the `apply_plan_adjustment` RPC and needs no key or engine, and
+it does not make Pro sellable on its own: `proSellable` and
+`/app-capabilities.json` are unchanged, so where Pro is sold is decided
+exactly as before. Its sub-line names the free half ("On Free, the plan
+suggests a change and you tap to accept"), so the card never sells
+the free suggestion as Pro.
 Each flagged perk's card bullet is additionally gated on its own flag
 (the Coach bullets on `coachOn`, the route-generation bullet on
 `routeGenOn`, the plate-photo bullet on `coachOn && platePhotoEnabled()`
@@ -134,7 +158,7 @@ in `#lib/billing/revenuecat_links.ts`:
 | Storefront | When | Web Pro card (free user) |
 |---|---|---|
 | `checkout` | a perk is live **and** `PUBLIC_REVENUECAT_WEB_CHECKOUT_URL` is a usable Web Purchase Link | plan picker + "Get Pro" + Terms / Privacy |
-| `app_only` | a perk is live, no usable web checkout link | `upgrade.proInIosApp` ("Pro is available now as a subscription in the Threkir app for iPhone…") + `upgrade.webCheckoutComingSoon`, the price note swapped for `upgrade.appPriceNote`, Donate becomes the primary button, **no buy button** |
+| `app_only` | a perk is live, no usable web checkout link | `upgrade.proInIosApp` ("Pro is available now as a subscription in the Threkir app for iPhone…") + `upgrade.webCheckoutComingSoon` + `upgrade.proTrialNote`, the price note swapped for `upgrade.appPriceNote`, Donate becomes the primary button, **no buy button** |
 | `coming_soon` | no perk is live | `upgrade.proComingSoon` teaser |
 
 `webCheckoutAvailable()` (`#lib/billing/revenuecat.ts`) fails closed
@@ -152,6 +176,18 @@ Pro Coach caps on web regardless. `/app-capabilities.json` publishes
 build knows whether the web page can take the payment (see "Mobile
 mirrors the same gate" below); the perk flags are unchanged, so iOS with
 the store key sells Pro in `app_only` exactly as in `checkout`.
+
+**The web page states a free trial only as the store offers it.** The
+14-day trial is a store introductory offer, read in the app at run time
+(`proIntroOffer`, see "Regional availability" below); it exists only
+once the offer is set up in App Store Connect / Play Console, and only
+for a buyer the store finds eligible. The web page cannot read it and
+the web checkout carries none (#1081), so `upgrade.proTrialNote` says
+only that if the store offers a free trial, the app shows the price,
+the renewal date and how to cancel before it starts. It renders on the
+`app_only` storefront alone, beside the line that sends the buyer to
+the app. `paywall_guards.test.ts` fails a note that is unconditional or
+that names a length or a price.
 
 **Terms and Privacy sit beside the purchase** (App Store Guideline 3.1.2:
 an auto-renewing subscription must link functional Terms of Use and
@@ -256,8 +292,8 @@ dropped); reviving transparent funding later is a one-page revert.
 
 | Tier | How you get it | What it unlocks |
 |---|---|---|
-| `free` | Default for every new account | Every screen in the app. AI Coach capped at 2 messages/day. Standard request priority. Route generation via the in-browser heuristic on web and the on-device loop on the phone, neither of which follows a street preference (quiet streets included). |
-| `pro` | RevenueCat subscription: $9.99 / month (`pro_monthly`, package `$rc_monthly`) or $79.99 / year (`pro_annual`, package `$rc_annual`), both in offering `default` and both granting entitlement `threkir_pro` | Everything free users get + AI Coach capped at 10 messages/day (5× the free cap) + priority processing (wider context budget, longer responses) + AI route descriptions + server-side route generation (real street-graph loops, decisions §204). |
+| `free` | Default for every new account | Every screen in the app. Training plans with re-plan suggestions the runner accepts by hand. AI Coach capped at 2 messages/day. Standard request priority. Route generation via the in-browser heuristic on web and the on-device loop on the phone, neither of which follows a street preference (quiet streets included). |
+| `pro` | RevenueCat subscription: $9.99 / month (`pro_monthly`, package `$rc_monthly`) or $79.99 / year (`pro_annual`, package `$rc_annual`), both in offering `default` and both granting entitlement `threkir_pro` | Everything free users get + a training plan that adjusts itself around missed sessions (`apply_plan_adjustment`) + AI Coach capped at 10 messages/day (5× the free cap) + priority processing (wider context budget, longer responses) + AI route descriptions + server-side route generation (real street-graph loops, decisions §204). |
 | `lifetime` | RevenueCat one-time purchase (not currently sold) | Same as `pro`. |
 
 `user_profiles.subscription_tier` is the authoritative column. A CHECK
@@ -283,6 +319,7 @@ flow requires an admin SQL session; from a client there is no way.
 
 | Perk | Feature key | Enforcement point |
 |---|---|---|
+| Training plan that adjusts itself | `plan_auto_adjust` | DB: the RPC `apply_plan_adjustment(p_plan_id, p_trigger, p_week_index, p_occurrence_key, p_changes)` (migration `20280731100000_plan_adjustments.sql`, security definer) checks the caller owns the plan (`42501` otherwise), then `public.is_pro()`, and raises SQLSTATE `PADJ1` with message `pro_required` before any write. A client reads the SQLSTATE, not the text. Its other refusals are not paywall answers: `PADJ3` `stale`, `22023` for a change that breaks a plan rule. A plan a coach assigned is behind the same gate (decisions § 3596). `plan_adjustments` has an owner SELECT policy and no client write grant, so the RPC is the only way a row appears. `revert_plan_adjustment(p_adjustment_id)` is owner-only and **not** Pro-gated. Client: the plan page stays open to free runners (the key is not in `PRO_ONLY_FEATURES`, so `isLocked('plan_auto_adjust')` is false); a free runner sees what Pro would have adjusted, with no write. `paywall_guards.test.ts` reads the latest definition of both functions and fails if the Pro check leaves `apply_plan_adjustment`, moves after its first write, or appears in the revert. |
 | Higher AI Coach daily cap (10/day vs 2/day) | `ai_coach` | Server: `apps/web/src/lib/coach/handler.ts` checks `is_pro()` via the auth context, resolves `TIER_LIMITS[tier].dailyLimit`, and runs the same `spend_coach_usage_slot` + `usedToday > dailyLimit` gate for both tiers. A free user's 3rd attempt of a UTC day returns 429 with `{ error: 'daily_limit', tier: 'free', limit: 2 }`; a Pro user's 11th attempt returns 429 with `{ error: 'daily_limit', tier: 'pro', limit: 10 }`. Client: `CoachChat.svelte` reads back the tier and limit from the SSE `meta` event and shows the "Free badge · N of 2 remaining" or "Pro badge · N of 10 remaining · priority context window" footer. The composer is replaced with a `.limit-bar` block when `usedToday >= dailyLimit`. |
 | Priority processing — coach context | `priority_processing` | Server: `/api/coach/+server.ts` derives `tier` from `is_pro()` then resolves a `TIER_LIMITS` budget (`maxTokens`, `maxRunsLimit`, `dailyLimit`). Pro gets 2048 max-tokens + 75-runs context cap; free gets 768 + 30. Budget is echoed in `X-Coach-Tier` / `X-RateLimit-*` headers and the response body's `tier` + `limits`, so clients can render the right footer state without parsing headers. |
 | AI route description | _(no key — perk, not gate)_ | Server: `apps/web/src/lib/routes/route_describe/handler.ts` verifies the JWT, gates on `is_pro()` (fail-closed: an RPC error or a free caller serves the templated text, never the model), takes a `route-describe` slot (60/hour per user, `spendRouteRateLimitSlot`, fail-closed to the template), then calls `claude-opus-4-8` (adaptive thinking, 400-token cap, 12 s timeout). A refusal, an empty completion or a provider failure refunds the slot (`refund_rate_limit_slot`, migration `20270827000001`). Reached via `/api/coach/route-describe` (dev `+server.ts`; prod routed inside the coach Lambda by `rawPath.includes('/route-describe')`). Every failure mode — not-Pro, missing `ANTHROPIC_API_KEY`, model error, `stop_reason:'refusal'`, empty completion, timeout — returns 200 with `{ description: <templated>, source: 'template' }`; a free caller also gets `upgrade:true`. Client: `/routes/[id]` renders `localisedTemplate` instantly, then swaps in the AI text on a `source:'ai'` 200 with an `auto_awesome` attribution. |
@@ -296,18 +333,19 @@ flow requires an admin SQL session; from a client there is no way.
 
 `PRO_ONLY_FEATURES` in `features.ts` is empty today — every screen is
 reachable by free users, and the Pro tier is delivered through
-behaviour changes inside the surfaces. The `priority_processing` and
-`ai_coach` perks above are behaviour changes, not gated screens, so
-they don't call through `isLocked()`. Add a key to
+behaviour changes inside the surfaces. The `plan_auto_adjust`,
+`priority_processing` and `ai_coach` perks above are behaviour changes,
+not gated screens, so they don't call through `isLocked()`. Add a key to
 `PRO_ONLY_FEATURES` to gate a new screen behind Pro.
 
 **No feature or analytic is locked behind Pro.** Net effect of the
 above: a free user reaches every screen and gets the full feature set —
 training plans, VDOT / VO₂ max, training-load curves, recovery advice,
 race predictor, segments, social, backup, etc. — all computed
-client-side for free. The Pro tier only buys a *higher* AI-coach daily
-cap, a wider coach context/response budget, and front-of-queue
-map-matching. (The `apps/job_worker/internal/premium/*` Go endpoints
+client-side for free, and a plan's re-plan suggestions stay free too.
+The Pro tier buys the plan making those changes itself, a *higher*
+AI-coach daily cap, a wider coach context/response budget, and
+front-of-queue map-matching. (The `apps/job_worker/internal/premium/*` Go endpoints
 return `402 pro_required` for non-Pro, but **no client calls them** —
 the same analytics run client-side for free, so that gate is dormant
 server scaffolding, not a live paywall. If a client is ever wired to
@@ -381,6 +419,14 @@ server-side with the `is_pro()` RPC.
 
 5. **Update this doc.** Add the feature to the "Gated features" table
    above with the exact `feature` key, label, and where it's gated.
+
+A perk on a screen free users keep (the shape `plan_auto_adjust` has)
+takes steps 1, 2 and 5 only: register it, gate the write on the server,
+document it. Leave the key out of `PRO_ONLY_FEATURES` and skip the
+`<ProGate>` wrap, or a free screen disappears. When the gate is a
+Postgres RPC, raise a dedicated SQLSTATE with the message
+`pro_required` (as `PADJ1` does) so every client can tell the paywall
+answer from a rule refusal, and never gate the undo.
 
 ## BYPASS_PAYWALL
 
@@ -532,6 +578,41 @@ watch inherits the phone's subscription via the paired Supabase session
 
 **Apple Watch (Swift)**: same — inherits from the phone's session.
 
+### The Pro offer on a race plan (web)
+
+A free runner building a plan for a race on `/plans/new` sees one small card,
+`PlanTrialOffer.svelte`, above the wizard (issue #1753). It says in one
+sentence what Pro adds to the plan (it changes the runner's next runs when
+a key session, a long run or several days in a row are missed) and that the
+plan is free and works without Pro. It never blocks the
+wizard, "Not now" hides it for that race in this browser
+([settings.md](../backend/settings.md), "Plan Pro offer answered"), and its
+links open in a new tab so the half-built plan is not lost.
+
+What it shows is decided by the pure `planTrialOffer`
+(`#lib/training/plan_trial_offer.ts`):
+
+| Shown | When |
+|---|---|
+| nothing | a Pro runner, a tier not read yet, a plan with no race, a race already answered, or the `coming_soon` storefront |
+| a link, "See what Pro adds to this plan", to `/settings/upgrade` | Pro is sold (`checkout` or `app_only`) |
+
+**The web offer is a link until issue #1081.** The web checkout (RevenueCat
+Web Billing) grants no trial and web has no source that reports one, so the
+card states no price, trial length or charge date and holds no code for them.
+The 14-day trial itself is a store introductory offer read on mobile through
+`proIntroOffer`. When web checkout carries a trial, the terms are built then,
+with the checkout's own figures.
+
+"A plan for a race" on this page means the wizard holds a race day: one it was
+opened with and the generator accepted (`?raceDate=`, the race calendar's
+"train for this race" and a race page's "Add to my season"), or one the runner
+described inside the wizard. `PlanEditor` reports its race day to the page
+(`onraceday`), and `planTrialRace` names the race the offer is for: the
+calendar listing only while the wizard still holds the link's own day,
+otherwise the day itself, so a "Not now" is remembered under the same key
+whichever way the race arrived.
+
 ### Secrets
 
 | Secret | Where | What |
@@ -548,7 +629,8 @@ watch inherits the phone's subscription via the paired Supabase session
 
 - **Handled by Apple / Google (no work for us):** local currency + payment methods (e.g. UPI / net-banking / cards / carrier billing in India), currency conversion, and — critically — **tax as merchant of record** (Apple/Google collect + remit GST/VAT/sales tax per territory; we never file foreign tax for IAP). They also own refunds and the auto-renewal mechanics. We're paid out in our configured currency after their 15–30% cut.
 - **The buyer always sees their store-localized price**, not a hard-coded USD figure. The mobile screen reads it via `loadProPlans` → each package's `storeProduct.priceString` (`apps/mobile_android/lib/screens/settings_pro_screen.dart` + iOS twin). When the offering carries both plans the buyer picks Yearly or Monthly (yearly preselected), the yearly row states the saving computed from the two STORE prices (rounded down, omitted across two currencies), and the purchase buys exactly the chosen package; a single package is offered alone. It falls back to the monthly `$9.99` USD list price + a "billed in USD" note only when RevenueCat is unconfigured or the offering hasn't loaded or failed. Apple Guideline 3.1.1 / the Play subscription policy require the displayed amount to come from the store (it varies by territory), which is why the price is never hard-coded.
-- **A store introductory offer is stated on the plan it applies to** (decisions § 2615). A free trial or a reduced first stretch is set up in App Store Connect (an introductory offer on `pro_monthly` / `pro_annual`) or Play Console (an offer on the base plan) with no app release; the store applies it at checkout on its own, Play through RevenueCat's default subscription option. The screen reads it from `storeProduct.introductoryPrice` (`proIntroOffer` in `revenuecat.dart`) and states it with the price it renews at, e.g. "7 days free, then $79.99/year" or "$4.99/month for 3 months, then $9.99/month": on the plan's tile when there is a plan picker, at the top of the subscribe tile when one plan is sold alone. It shows only to a buyer who will get it (`introEligiblePlans`): on Android Play returns only offers the buyer is eligible for, so presence is the answer; on iOS the App Store returns the intro price to everyone, so only an explicit `introEligibilityStatusEligible` from `checkTrialOrIntroductoryPriceEligibility` shows it, and Unknown, Ineligible or a failed check show the full price. An offer charged every few weeks or months for several cycles has no per-unit wording and is left to the store's own sheet. Apple promotional offers and offer codes (for current or lapsed subscribers) are not wired: they need a signed offer or an in-app redemption sheet.
+- **A store introductory offer is stated on the plan it applies to** (decisions § 2615). A free trial or a reduced first stretch is set up in App Store Connect (an introductory offer on `pro_monthly` / `pro_annual`) or Play Console (an offer on the base plan) with no app release; the store applies it at checkout on its own, Play through RevenueCat's default subscription option. The screen reads it from `storeProduct.introductoryPrice` (`proIntroOffer` in `revenuecat.dart`) and states it with the price it renews at, e.g. "7 days free, then $79.99/year" or "$4.99/month for 3 months, then $9.99/month": on the plan's tile when there is a plan picker, at the top of the subscribe tile when one plan is sold alone. It shows only to a buyer who will get it (`introEligiblePlans`): on Android Play returns only offers the buyer is eligible for, so presence is the answer; on iOS the App Store returns the intro price to everyone, so only an explicit `introEligibilityStatusEligible` from `checkTrialOrIntroductoryPriceEligibility` shows it, and Unknown, Ineligible or a failed check show the full price. An offer charged every few weeks or months for several cycles has no per-unit wording and is left to the store's own sheet. Apple promotional offers and offer codes (for current or lapsed subscribers) are not wired: they need a signed offer or an in-app redemption sheet. The 14-day trial offered when a runner creates a plan for a race (#1753) is this same store offer: no code grants it, so until it is configured in both consoles the app shows the full price and the web page's `upgrade.proTrialNote` stays true as written.
+- **The free trial is offered when a runner creates a plan for a race** (issue #1753; mobile: `plan_trial_offer.dart`, `widgets/plan_trial_offer_sheet.dart`). The plan wizard reads the offer while the form is being filled (`PlanTrialOfferSource.load`), never on the create path: an offer that has not landed when the plan is saved is not shown, and creating a plan never waits on the store. It is an offer only when the store SDK is configured, the deploy has a live Pro perk (decisions § 466), the runner is Pro by neither the server tier nor the store entitlement, and one of the offering's plans carries a free introductory offer this buyer is eligible for, by the same `introOfferFor` rule as the Pro screen. Any failed or unknown answer is no offer, and there is no trial-less upsell here. When both plans carry a trial the one the Pro screen recommends (annual) is offered. The sheet opens once the plan is saved, when the wizard holds a race day, and states before the start button: the trial's length as the store gives it, the price it renews at from the store's price string, the date of the first charge (`trialFirstChargeDate`: today plus the trial, a month or year step held to the last day of a shorter month) in the reader's locale, that it renews until cancelled, and where to cancel on this platform, with Terms and Privacy beside the button (Guideline 3.1.2). Start runs `ProStore.purchase` for that plan, the Pro screen's purchase path; a cancelled or failed purchase says so on the sheet and leaves it open, and the plan is already saved either way. Closing the sheet without starting is "Not now", remembered per race on the device (the listing, else the race day: `plan_trial_offer_dismissed_races`, [settings.md](../backend/settings.md)). After the sheet the wizard opens the new plan as it always did.
 
 **Operator prerequisites — a purchase from (say) India only succeeds when all of these are set up (none are code):**
 

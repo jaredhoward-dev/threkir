@@ -6424,6 +6424,11 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String profileNotifPlanAdjusted(String name) {
+    return 'Um plano que atribuiu a $name ajustou-se depois de treinos falhados';
+  }
+
+  @override
   String profileNotifPlanChangeRequest(String name) {
     return '$name sugeriu uma alteração a um plano que atribuiu';
   }
@@ -11370,7 +11375,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get proSubscribeSubtitleConfigured =>
-      '10 mensagens por dia ao Coach de IA + processamento prioritário. Renova automaticamente todos os meses até ser cancelado em Definições → Subscrições.';
+      'Renova automaticamente todos os meses até ser cancelado em Definições → Subscrições.';
 
   @override
   String get proSubscribeSubtitleWeb =>
@@ -11398,7 +11403,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get proSubscribeSubtitleConfiguredAnnual =>
-      '10 mensagens por dia ao Coach de IA + processamento prioritário. Cobrado uma vez por ano. Renova automaticamente todos os anos até ser cancelado em Definições → Subscrições.';
+      'Cobrado uma vez por ano. Renova automaticamente todos os anos até ser cancelado em Definições → Subscrições.';
 
   @override
   String proIntroDays(int count) {
@@ -11531,6 +11536,37 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get proSupportSubtitle => 'Doação única no seu navegador';
+
+  @override
+  String get proBenefitsTitle => 'O que recebe com o Pro';
+
+  @override
+  String get proBenefitRacePlan =>
+      'Quando abre o seu plano de prova depois de falhar uma sessão-chave, um longão ou vários dias seguidos, ele ajusta-se sozinho.';
+
+  @override
+  String get proBenefitCoach =>
+      '10 mensagens por dia ao Coach de IA em vez de 2, com respostas mais longas.';
+
+  @override
+  String get proBenefitPlatePhoto =>
+      'Registe uma refeição tirando-lhe uma fotografia.';
+
+  @override
+  String get proBenefitRouteGen =>
+      'Melhores percursos circulares, mais perto da distância que pede.';
+
+  @override
+  String get proBenefitMapMatch =>
+      'As suas corridas são ajustadas às estradas mais cedo.';
+
+  @override
+  String get proPurchasePending =>
+      'O seu pagamento ainda está a ser processado. O Pro fica ativo quando terminar.';
+
+  @override
+  String get proPurchaseUnavailable =>
+      'De momento não pode comprar o Pro neste telemóvel. Verifique se tem sessão iniciada na loja de aplicações.';
 
   @override
   String get aboutTitle => 'Sobre e atualizações';
@@ -23947,6 +23983,95 @@ class AppLocalizationsPt extends AppLocalizations {
   String get planBreakWeeksMore => 'Mais uma semana';
 
   @override
+  String get planAdjustTitle => 'Ajustámos o seu plano';
+
+  @override
+  String get planAdjustWhyMissedSession =>
+      'Falhou uma sessão-chave, por isso passámo-la para um dia leve.';
+
+  @override
+  String get planAdjustWhyMissedLongRun =>
+      'Falhou um longão, por isso o seu próximo longão é mais longo e as suas corridas leves são mais curtas.';
+
+  @override
+  String get planAdjustWhyMissedDays =>
+      'Falhou vários dias seguidos, por isso os seus primeiros treinos de regresso são mais leves.';
+
+  @override
+  String get planAdjustWhyPauseReturn =>
+      'Está de volta de uma pausa, por isso a sua primeira semana de regresso é mais leve.';
+
+  @override
+  String planAdjustLineMoved(String workout, String fromDay, String toDay) {
+    return '$workout: $fromDay → $toDay';
+  }
+
+  @override
+  String planAdjustLineChanged(String day, String before, String after) {
+    return '$day: $before → $after';
+  }
+
+  @override
+  String planAdjustLineMovedAndChanged(
+    String before,
+    String fromDay,
+    String after,
+    String toDay,
+  ) {
+    return '$before, $fromDay → $after, $toDay';
+  }
+
+  @override
+  String get planAdjustKeep => 'Manter a semana original';
+
+  @override
+  String get planAdjustKept => 'A sua semana original está de volta.';
+
+  @override
+  String planAdjustKeptSome(int restored, int total) {
+    String _temp0 = intl.Intl.pluralLogic(
+      total,
+      locale: localeName,
+      other: 'Repostas: $restored de $total corridas.',
+      one: 'Repostas: $restored de 1 corrida.',
+    );
+    return '$_temp0 As outras já estão feitas ou foram alteradas.';
+  }
+
+  @override
+  String get planAdjustKeptNone =>
+      'Não foi possível repor nada. Essas corridas já estão feitas ou foram alteradas.';
+
+  @override
+  String planAdjustState(String day, String workout) {
+    return '$day · $workout';
+  }
+
+  @override
+  String planAdjustKeepFailed(String error) {
+    return 'Não foi possível repor a sua semana original: $error';
+  }
+
+  @override
+  String planAdjustFailed(String error) {
+    return 'Não foi possível ajustar o seu plano: $error';
+  }
+
+  @override
+  String planAdjustFreeLine(String before, String after, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Com o Pro, o seu plano teria mudado $before para $after, e mais $count corridas.',
+      one:
+          'Com o Pro, o seu plano teria mudado $before para $after, e mais 1 corrida.',
+      zero: 'Com o Pro, o seu plano teria mudado $before para $after.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String missedPromptTitle(String kind, String day) {
     return 'Falhado: $kind em $day';
   }
@@ -24273,6 +24398,54 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get planNewDobHintHealthDataAction => 'Rever consentimento';
+
+  @override
+  String planTrialTitle(String duration) {
+    return 'Experimente o Pro grátis durante $duration';
+  }
+
+  @override
+  String get planTrialBody =>
+      'Com o Pro, o seu plano ajusta-se sozinho quando o abre depois de falhar uma sessão-chave, um longão ou vários dias seguidos.';
+
+  @override
+  String planTrialChargeAnnual(String price, String date) {
+    return 'Paga $price a $date e depois todos os anos, até cancelar.';
+  }
+
+  @override
+  String planTrialChargeMonthly(String price, String date) {
+    return 'Paga $price a $date e depois todos os meses, até cancelar.';
+  }
+
+  @override
+  String get planTrialCancelIos =>
+      'Para cancelar antes, abra as Definições no seu iPhone, toque no seu nome e depois em Subscrições.';
+
+  @override
+  String get planTrialCancelAndroid =>
+      'Para cancelar antes, abra o Google Play, toque na sua foto de perfil e depois em Pagamentos e subscrições.';
+
+  @override
+  String get planTrialStart => 'Começar teste grátis';
+
+  @override
+  String get planTrialNotNow => 'Agora não';
+
+  @override
+  String get planTrialCancelled =>
+      'Nada foi cobrado. O seu plano está guardado.';
+
+  @override
+  String get planTrialFailed =>
+      'Não foi possível começar o teste. O seu plano está guardado.';
+
+  @override
+  String get planTrialStarted =>
+      'O Pro está ativo. O seu plano passa a ajustar-se sozinho quando o abre depois de falhar uma sessão-chave, um longão ou vários dias seguidos.';
+
+  @override
+  String get planTrialDone => 'Ver o meu plano';
 
   @override
   String get messagesAiTag => 'IA';
@@ -36234,6 +36407,11 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   }
 
   @override
+  String profileNotifPlanAdjusted(String name) {
+    return 'Um plano que você atribuiu a $name se ajustou depois de treinos perdidos';
+  }
+
+  @override
   String profileNotifPlanChangeRequest(String name) {
     return '$name sugeriu uma mudança em um plano que você atribuiu';
   }
@@ -41170,7 +41348,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get proSubscribeSubtitleConfigured =>
-      '10 mensagens por dia para o Coach de IA + processamento prioritário. Renova automaticamente todo mês até ser cancelado em Configurações → Assinaturas.';
+      'Renova automaticamente todo mês até ser cancelado em Configurações → Assinaturas.';
 
   @override
   String get proSubscribeSubtitleWeb =>
@@ -41198,7 +41376,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get proSubscribeSubtitleConfiguredAnnual =>
-      '10 mensagens por dia para o Coach de IA + processamento prioritário. Cobrado uma vez por ano. Renova automaticamente todo ano até ser cancelado em Configurações → Assinaturas.';
+      'Cobrado uma vez por ano. Renova automaticamente todo ano até ser cancelado em Configurações → Assinaturas.';
 
   @override
   String proIntroDays(int count) {
@@ -41331,6 +41509,37 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get proSupportSubtitle => 'Doação única no seu navegador';
+
+  @override
+  String get proBenefitsTitle => 'O que você recebe com o Pro';
+
+  @override
+  String get proBenefitRacePlan =>
+      'Quando você abre o seu plano de prova depois de perder uma sessão-chave, um longão ou vários dias seguidos, ele se ajusta sozinho.';
+
+  @override
+  String get proBenefitCoach =>
+      '10 mensagens por dia para o Coach de IA em vez de 2, com respostas mais longas.';
+
+  @override
+  String get proBenefitPlatePhoto =>
+      'Registre uma refeição tirando uma foto dela.';
+
+  @override
+  String get proBenefitRouteGen =>
+      'Percursos circulares melhores, mais perto da distância que você pede.';
+
+  @override
+  String get proBenefitMapMatch =>
+      'Suas corridas são ajustadas às ruas mais cedo.';
+
+  @override
+  String get proPurchasePending =>
+      'Seu pagamento ainda está sendo processado. O Pro é ativado quando terminar.';
+
+  @override
+  String get proPurchaseUnavailable =>
+      'No momento você não pode comprar o Pro neste celular. Verifique se você está conectado à loja de aplicativos.';
 
   @override
   String get aboutTitle => 'Sobre e atualizações';
@@ -53740,6 +53949,95 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get planBreakWeeksMore => 'Uma semana a mais';
 
   @override
+  String get planAdjustTitle => 'Ajustamos o seu plano';
+
+  @override
+  String get planAdjustWhyMissedSession =>
+      'Você perdeu uma sessão-chave, por isso ela foi passada para um dia leve.';
+
+  @override
+  String get planAdjustWhyMissedLongRun =>
+      'Você perdeu um longão, por isso o seu próximo longão está mais longo e as suas corridas leves estão mais curtas.';
+
+  @override
+  String get planAdjustWhyMissedDays =>
+      'Você perdeu vários dias seguidos, por isso os seus primeiros treinos de volta estão mais leves.';
+
+  @override
+  String get planAdjustWhyPauseReturn =>
+      'Você voltou de uma pausa, por isso a sua primeira semana de volta está mais leve.';
+
+  @override
+  String planAdjustLineMoved(String workout, String fromDay, String toDay) {
+    return '$workout: $fromDay → $toDay';
+  }
+
+  @override
+  String planAdjustLineChanged(String day, String before, String after) {
+    return '$day: $before → $after';
+  }
+
+  @override
+  String planAdjustLineMovedAndChanged(
+    String before,
+    String fromDay,
+    String after,
+    String toDay,
+  ) {
+    return '$before, $fromDay → $after, $toDay';
+  }
+
+  @override
+  String get planAdjustKeep => 'Manter a semana original';
+
+  @override
+  String get planAdjustKept => 'A sua semana original está de volta.';
+
+  @override
+  String planAdjustKeptSome(int restored, int total) {
+    String _temp0 = intl.Intl.pluralLogic(
+      total,
+      locale: localeName,
+      other: 'Restauradas: $restored de $total corridas.',
+      one: 'Restauradas: $restored de 1 corrida.',
+    );
+    return '$_temp0 As outras já foram feitas ou mudaram.';
+  }
+
+  @override
+  String get planAdjustKeptNone =>
+      'Não foi possível restaurar nada. Essas corridas já foram feitas ou mudaram.';
+
+  @override
+  String planAdjustState(String day, String workout) {
+    return '$day · $workout';
+  }
+
+  @override
+  String planAdjustKeepFailed(String error) {
+    return 'Não foi possível restaurar a sua semana original: $error';
+  }
+
+  @override
+  String planAdjustFailed(String error) {
+    return 'Não foi possível ajustar o seu plano: $error';
+  }
+
+  @override
+  String planAdjustFreeLine(String before, String after, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Com o Pro, o seu plano teria mudado $before para $after, e mais $count corridas.',
+      one:
+          'Com o Pro, o seu plano teria mudado $before para $after, e mais 1 corrida.',
+      zero: 'Com o Pro, o seu plano teria mudado $before para $after.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String missedPromptTitle(String kind, String day) {
     return 'Perdido: $kind em $day';
   }
@@ -54067,6 +54365,53 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get planNewDobHintHealthDataAction => 'Revisar consentimento';
+
+  @override
+  String planTrialTitle(String duration) {
+    return 'Experimente o Pro grátis por $duration';
+  }
+
+  @override
+  String get planTrialBody =>
+      'Com o Pro, o seu plano se ajusta sozinho quando você o abre depois de perder uma sessão-chave, um longão ou vários dias seguidos.';
+
+  @override
+  String planTrialChargeAnnual(String price, String date) {
+    return 'Você paga $price em $date e depois todo ano, até cancelar.';
+  }
+
+  @override
+  String planTrialChargeMonthly(String price, String date) {
+    return 'Você paga $price em $date e depois todo mês, até cancelar.';
+  }
+
+  @override
+  String get planTrialCancelIos =>
+      'Para cancelar antes, abra os Ajustes no seu iPhone, toque no seu nome e depois em Assinaturas.';
+
+  @override
+  String get planTrialCancelAndroid =>
+      'Para cancelar antes, abra o Google Play, toque na sua foto de perfil e depois em Pagamentos e assinaturas.';
+
+  @override
+  String get planTrialStart => 'Começar teste grátis';
+
+  @override
+  String get planTrialNotNow => 'Agora não';
+
+  @override
+  String get planTrialCancelled => 'Nada foi cobrado. Seu plano está salvo.';
+
+  @override
+  String get planTrialFailed =>
+      'Não foi possível começar o teste. Seu plano está salvo.';
+
+  @override
+  String get planTrialStarted =>
+      'O Pro está ativo. Agora o seu plano se ajusta sozinho quando você o abre depois de perder uma sessão-chave, um longão ou vários dias seguidos.';
+
+  @override
+  String get planTrialDone => 'Ver meu plano';
 
   @override
   String get messagesAiTag => 'IA';

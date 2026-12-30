@@ -3595,7 +3595,10 @@ void main() {
         final catalogue =
             jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
         for (final entry in catalogue.entries) {
-          if (!entry.key.startsWith('proSubscribe')) continue;
+          if (!entry.key.startsWith('proSubscribe') &&
+              !entry.key.startsWith('proBenefit')) {
+            continue;
+          }
           expect(
             unlimited.hasMatch(entry.value as String),
             isFalse,
@@ -3609,19 +3612,17 @@ void main() {
       final cap = RegExp(r'static const _proDailyLimit = (\d+);')
           .firstMatch(coach)!
           .group(1);
+      final freeCap = RegExp(r'static const _freeDailyLimit = (\d+);')
+          .firstMatch(coach)!
+          .group(1);
       final en = jsonDecode(File('lib/l10n/app_en.arb').readAsStringSync())
           as Map<String, dynamic>;
-      for (final key in [
-        'proSubscribeSubtitleConfigured',
-        'proSubscribeSubtitleConfiguredAnnual',
-      ]) {
-        expect(
-          en[key] as String,
-          startsWith('$cap AI coach messages a day'),
-          reason: '$key must state the same Pro coach cap the coach screen '
-              'enforces (_proDailyLimit = $cap), on both plans alike.',
-        );
-      }
+      expect(
+        en['proBenefitCoach'] as String,
+        startsWith('$cap AI Coach messages a day instead of $freeCap'),
+        reason: 'the Pro benefit line must state the caps the coach screen '
+            'enforces (_proDailyLimit = $cap, _freeDailyLimit = $freeCap).',
+      );
     });
 
     test('revenuecat.dart exports a restorePurchases helper', () {

@@ -9481,6 +9481,12 @@ abstract class AppLocalizations {
   /// **'{name} applied AI-suggested changes to a plan you assigned'**
   String profileNotifPlanAiEdit(String name);
 
+  /// Notification text for a coach when a plan the coach assigned to an athlete adjusted itself after the athlete missed training
+  ///
+  /// In en, this message translates to:
+  /// **'A plan you assigned to {name} adjusted itself after missed training'**
+  String profileNotifPlanAdjusted(String name);
+
   /// Notification text for a coach whose athlete suggested a change to a plan the coach assigned
   ///
   /// In en, this message translates to:
@@ -16833,7 +16839,7 @@ abstract class AppLocalizations {
   /// Pro tile subtitle when in-app purchase is configured
   ///
   /// In en, this message translates to:
-  /// **'10 AI coach messages a day + priority processing. Auto-renews monthly until cancelled in Settings → Subscriptions.'**
+  /// **'Auto-renews monthly until cancelled in Settings → Subscriptions.'**
   String get proSubscribeSubtitleConfigured;
 
   /// Pro tile subtitle when falling back to the web portal
@@ -16869,7 +16875,7 @@ abstract class AppLocalizations {
   /// Pro subscribe tile subtitle when the yearly plan is selected: billing period and renewal terms
   ///
   /// In en, this message translates to:
-  /// **'10 AI coach messages a day + priority processing. Billed once a year. Auto-renews yearly until cancelled in Settings → Subscriptions.'**
+  /// **'Billed once a year. Auto-renews yearly until cancelled in Settings → Subscriptions.'**
   String get proSubscribeSubtitleConfiguredAnnual;
 
   /// Length of a store introductory offer in days, used inside the proIntro* sentences
@@ -17027,6 +17033,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'One-off donation in your browser'**
   String get proSupportSubtitle;
+
+  /// Heading above the list of what a Pro subscription gives, on the Pro screen
+  ///
+  /// In en, this message translates to:
+  /// **'What you get with Pro'**
+  String get proBenefitsTitle;
+
+  /// First Pro benefit: the training plan for a race re-plans itself after a missed run. The free app only suggests a change the runner must accept
+  ///
+  /// In en, this message translates to:
+  /// **'When you open your race plan after missing a key session, a long run or several days in a row, it adjusts itself.'**
+  String get proBenefitRacePlan;
+
+  /// Pro benefit: the AI Coach daily message limit is 10 instead of the free 2, and answers may be longer
+  ///
+  /// In en, this message translates to:
+  /// **'10 AI Coach messages a day instead of 2, with longer answers.'**
+  String get proBenefitCoach;
+
+  /// Pro benefit: log food from a photo of the meal
+  ///
+  /// In en, this message translates to:
+  /// **'Log a meal by taking a photo of it.'**
+  String get proBenefitPlatePhoto;
+
+  /// Pro benefit: the route builder's generated loops are better and closer to the asked distance. Free runners still get generated loops
+  ///
+  /// In en, this message translates to:
+  /// **'Better loop routes, closer to the distance you ask for.'**
+  String get proBenefitRouteGen;
+
+  /// Pro benefit: a recorded run is matched to roads ahead of free runners' runs
+  ///
+  /// In en, this message translates to:
+  /// **'Your runs are matched to roads sooner.'**
+  String get proBenefitMapMatch;
+
+  /// Banner after a Pro purchase the store accepted but has not charged yet (a pending payment)
+  ///
+  /// In en, this message translates to:
+  /// **'Your payment is still going through. Pro turns on when it is done.'**
+  String get proPurchasePending;
+
+  /// Banner when the store says this device or account cannot buy right now
+  ///
+  /// In en, this message translates to:
+  /// **'You can\'t buy Pro on this phone right now. Check that you are signed in to the app store.'**
+  String get proPurchaseUnavailable;
 
   /// AppBar title for the Settings > About & updates screen
   ///
@@ -36429,6 +36483,107 @@ abstract class AppLocalizations {
   /// **'One week more'**
   String get planBreakWeeksMore;
 
+  /// Heading of the card saying the Pro plan adjusted itself
+  ///
+  /// In en, this message translates to:
+  /// **'We adjusted your plan'**
+  String get planAdjustTitle;
+
+  /// Why the plan adjusted itself: a workout was missed
+  ///
+  /// In en, this message translates to:
+  /// **'You missed a key session, so we moved it to an easy day.'**
+  String get planAdjustWhyMissedSession;
+
+  /// Why the plan adjusted itself: the long run was missed
+  ///
+  /// In en, this message translates to:
+  /// **'You missed a long run, so we made your next long run longer and your easy runs shorter.'**
+  String get planAdjustWhyMissedLongRun;
+
+  /// Why the plan adjusted itself: several days were missed
+  ///
+  /// In en, this message translates to:
+  /// **'You missed several days in a row, so we made your first sessions back easier.'**
+  String get planAdjustWhyMissedDays;
+
+  /// Why the plan adjusted itself: the runner is back from a break
+  ///
+  /// In en, this message translates to:
+  /// **'You are back from a break, so we made your first week back lighter.'**
+  String get planAdjustWhyPauseReturn;
+
+  /// One changed workout that only moved day: the workout (kind and distance), the weekday + date it was on and the one it is on now
+  ///
+  /// In en, this message translates to:
+  /// **'{workout}: {fromDay} → {toDay}'**
+  String planAdjustLineMoved(String workout, String fromDay, String toDay);
+
+  /// One changed workout that kept its day: the weekday + date, what it was and what it is now (kind and distance)
+  ///
+  /// In en, this message translates to:
+  /// **'{day}: {before} → {after}'**
+  String planAdjustLineChanged(String day, String before, String after);
+
+  /// One changed workout that moved day and changed: what it was and its weekday + date, then what it is now and its weekday + date
+  ///
+  /// In en, this message translates to:
+  /// **'{before}, {fromDay} → {after}, {toDay}'**
+  String planAdjustLineMovedAndChanged(
+    String before,
+    String fromDay,
+    String after,
+    String toDay,
+  );
+
+  /// Button that undoes the plan's own adjustment and restores the week as it was
+  ///
+  /// In en, this message translates to:
+  /// **'Keep the original week'**
+  String get planAdjustKeep;
+
+  /// Banner after the original week was restored
+  ///
+  /// In en, this message translates to:
+  /// **'Your original week is back.'**
+  String get planAdjustKept;
+
+  /// Banner after Keep the original week put back only some of the changed runs: how many went back, out of how many the adjustment changed
+  ///
+  /// In en, this message translates to:
+  /// **'{total, plural, =1{{restored} of 1 run went back.} other{{restored} of {total} runs went back.}} The others are already done or have changed.'**
+  String planAdjustKeptSome(int restored, int total);
+
+  /// Banner after Keep the original week found nothing it could put back
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing could be put back. Those runs are already done or have changed.'**
+  String get planAdjustKeptNone;
+
+  /// A run as the free runner's line names it: the weekday + date, then the kind and distance
+  ///
+  /// In en, this message translates to:
+  /// **'{day} · {workout}'**
+  String planAdjustState(String day, String workout);
+
+  /// Banner when restoring the original week failed, with the reason
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t bring your original week back: {error}'**
+  String planAdjustKeepFailed(String error);
+
+  /// Banner when the plan could not adjust itself, with the reason
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t adjust your plan: {error}'**
+  String planAdjustFailed(String error);
+
+  /// One line for a runner without Pro: the one change Pro would have made (what a run was, and what it would have become), and how many more runs it would have changed. Nothing was changed.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{With Pro, your plan would have changed {before} to {after}.} =1{With Pro, your plan would have changed {before} to {after}, and 1 more run.} other{With Pro, your plan would have changed {before} to {after}, and {count} more runs.}}'**
+  String planAdjustFreeLine(String before, String after, int count);
+
   /// Heading of the missed-workout prompt on the Today card: the workout kind and the weekday + date it was scheduled
   ///
   /// In en, this message translates to:
@@ -36906,6 +37061,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Review consent'**
   String get planNewDobHintHealthDataAction;
+
+  /// Title of the sheet offering a store free trial of Pro after a runner creates a plan for a race. duration is a proIntroDays/Weeks/Months/Years phrase, e.g. "14 days"
+  ///
+  /// In en, this message translates to:
+  /// **'Try Pro free for {duration}'**
+  String planTrialTitle(String duration);
+
+  /// What the Pro trial unlocks, one plain sentence
+  ///
+  /// In en, this message translates to:
+  /// **'With Pro, your plan adjusts itself when you open it after missing a key session, a long run or several days in a row.'**
+  String get planTrialBody;
+
+  /// When the first payment is taken and how it renews, for the yearly plan. price is the store-localised price; date is the first charge date in the reader's locale
+  ///
+  /// In en, this message translates to:
+  /// **'You pay {price} on {date}, then every year until you cancel.'**
+  String planTrialChargeAnnual(String price, String date);
+
+  /// When the first payment is taken and how it renews, for the monthly plan. price is the store-localised price; date is the first charge date in the reader's locale
+  ///
+  /// In en, this message translates to:
+  /// **'You pay {price} on {date}, then every month until you cancel.'**
+  String planTrialChargeMonthly(String price, String date);
+
+  /// How to cancel the trial on an iPhone. Use Apple's own names for Settings and Subscriptions in this language
+  ///
+  /// In en, this message translates to:
+  /// **'To cancel before then, open Settings on your iPhone, tap your name, then Subscriptions.'**
+  String get planTrialCancelIos;
+
+  /// How to cancel the trial on Android. Use Google Play's own name for Payments and subscriptions in this language
+  ///
+  /// In en, this message translates to:
+  /// **'To cancel before then, open Google Play, tap your profile picture, then Payments and subscriptions.'**
+  String get planTrialCancelAndroid;
+
+  /// Button that starts the store free trial
+  ///
+  /// In en, this message translates to:
+  /// **'Start free trial'**
+  String get planTrialStart;
+
+  /// Button that closes the trial offer without starting it
+  ///
+  /// In en, this message translates to:
+  /// **'Not now'**
+  String get planTrialNotNow;
+
+  /// Shown on the trial sheet after the runner backed out of the store's payment sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing was charged. Your plan is saved.'**
+  String get planTrialCancelled;
+
+  /// Shown on the trial sheet when the store could not complete the purchase
+  ///
+  /// In en, this message translates to:
+  /// **'The trial could not start. Your plan is saved.'**
+  String get planTrialFailed;
+
+  /// Shown on the trial sheet once the trial has started
+  ///
+  /// In en, this message translates to:
+  /// **'Pro is on. Your plan now adjusts itself when you open it after missing a key session, a long run or several days in a row.'**
+  String get planTrialStarted;
+
+  /// Button that closes the trial sheet after the trial started and opens the new plan
+  ///
+  /// In en, this message translates to:
+  /// **'See my plan'**
+  String get planTrialDone;
 
   /// Short tag on every AI Coach message and on the Coach's inbox row (EU AI Act Art. 50). Keep it to the local abbreviation for AI.
   ///

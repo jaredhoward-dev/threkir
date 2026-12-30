@@ -73,6 +73,7 @@ const (
 	TableMcpToolCalls             = "mcp_tool_calls"
 	TablePlanChanges              = "plan_changes"
 	TablePlanChangeDrafts         = "plan_change_drafts"
+	TablePlanAdjustments          = "plan_adjustments"
 	TableTrainingPlanDrafts       = "training_plan_drafts"
 	TableLiveRunPings             = "live_run_pings"
 	TableRacePings                = "race_pings"

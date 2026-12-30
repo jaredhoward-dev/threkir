@@ -1,0 +1,661 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+	autoAdjustChangesJson,
+	autoAdjustKey,
+	autoAdjustPlan,
+	type AutoAdjustInput,
+	type AutoAdjustResult,
+	type AutoAdjustTrigger,
+} from './plan_auto_adjust';
+import { shiftIsoDate } from './plan_bulk_ops';
+import type { ReplanWeek } from './plan_replan';
+
+const RESULT: AutoAdjustResult = {
+	trigger: 'missed_session',
+	weekIndex: 3,
+	occurrenceKey: 'missed_session:w-tempo:2031-03-04',
+	changes: [
+		{
+			workoutId: 'w-tempo',
+			reason: 'move_key_session',
+			before: { scheduledDate: '2031-03-04', kind: 'tempo', targetDistanceM: 8000 },
+			after: { scheduledDate: '2031-03-06', kind: 'tempo', targetDistanceM: 8000 },
+		},
+		{
+			workoutId: 'w-rest',
+			reason: 'move_key_session',
+			before: { scheduledDate: '2031-03-06', kind: 'rest', targetDistanceM: null },
+			after: { scheduledDate: '2031-03-04', kind: 'rest', targetDistanceM: null },
+		},
+	],
+};
+
+test('autoAdjustChangesJson: writes the keys apply_plan_adjustment reads', () => {
+	assert.deepEqual(autoAdjustChangesJson(RESULT), [
+		{
+			workout_id: 'w-tempo',
+			reason: 'move_key_session',
+			before: { scheduled_date: '2031-03-04', kind: 'tempo', target_distance_m: 8000 },
+			after: { scheduled_date: '2031-03-06', kind: 'tempo', target_distance_m: 8000 },
+		},
+		{
+			workout_id: 'w-rest',
+			reason: 'move_key_session',
+			before: { scheduled_date: '2031-03-06', kind: 'rest', target_distance_m: null },
+			after: { scheduled_date: '2031-03-04', kind: 'rest', target_distance_m: null },
+		},
+	]);
+});
+
+test('autoAdjustChangesJson: a rest day keeps target_distance_m as an explicit null', () => {
+	const [, rest] = autoAdjustChangesJson(RESULT);
+	assert.ok('target_distance_m' in rest.before);
+	assert.equal(JSON.stringify(rest.after), '{"scheduled_date":"2031-03-04","kind":"rest","target_distance_m":null}');
+});
+
+test('autoAdjustChangesJson: no changes is an empty list', () => {
+	assert.deepEqual(autoAdjustChangesJson({ ...RESULT, changes: [] }), []);
+});
+
+test('autoAdjustPlan: proposes nothing for a plan with no weeks', () => {
+	assert.equal(autoAdjustPlan({ planId: 'p', weeks: [], todayIso: '2031-03-05' }), null);
+});
+
+const START = '2031-03-03';
+const DAY_KINDS = ['easy', 'tempo', 'easy', 'easy', 'rest', 'easy', 'long'];
+const DAY_METRES = [6000, 8000, 6000, 7000, null, 5000, null];
+
+/// Four build weeks, a taper week and a race week from 2031-03-03; workout
+/// ids are `w<week>d<day>`. Every past session is done unless `missed`.
+function plan(opts: {
+	today: string;
+	missed?: string[];
+	skipped?: string[];
+	longs?: number[];
+	easyMetres?: number;
+	/// Six build weeks that end on a long run instead of a race.
+	noRace?: boolean;
+	pause?: AutoAdjustInput['pause'];
+	/// Results already applied, as `apply_plan_adjustment` writes them.
+	applied?: AutoAdjustResult[];
+	/// False leaves the applied results' keys out of `handledKeys`.
+	handled?: boolean;
+	answered?: string[];
+	/// Sessions with no distance (timed ones).
+	untimed?: string[];
+	/// Rows the week does not have.
+	removed?: string[];
+	/// Keys of rows whose changes were all put back.
+	revertedKeys?: string[];
+}): AutoAdjustInput {
+	const longs = opts.longs ?? [16000, 18000, 20000, 22000, 12000];
+	const weeks: ReplanWeek[] = [];
+	for (let i = 0; i < 6; i++) {
+		const workouts = DAY_KINDS.flatMap((dayKind, d) => {
+			const id = `w${i}d${d}`;
+			if ((opts.removed ?? []).includes(id)) return [];
+			const scheduledDate = shiftIsoDate(START, i * 7 + d);
+			const kind = i === 5 && d === 6 && !opts.noRace ? 'race' : dayKind;
+			const easy = opts.easyMetres != null && kind === 'easy' ? opts.easyMetres : DAY_METRES[d];
+			const distance = kind === 'race' ? 21097 : kind === 'long' ? longs[i] ?? 10000 : easy;
+			const targetDistanceM = (opts.untimed ?? []).includes(id) ? null : distance;
+			const now = { scheduledDate, kind, targetDistanceM };
+			for (const c of (opts.applied ?? []).flatMap((r) => r.changes)) {
+				if (c.workoutId !== id) continue;
+				assert.deepEqual(c.before, now);
+				Object.assign(now, c.after);
+			}
+			const isPast = now.scheduledDate < opts.today;
+			const skipped = (opts.skipped ?? []).includes(id);
+			const completed = isPast && now.kind !== 'rest' && !skipped && !(opts.missed ?? []).includes(id);
+			return [{ id, ...now, completed, skipped, isPast }];
+		});
+		weeks.push({
+			weekIndex: i,
+			phase: opts.noRace ? 'build' : i === 4 ? 'taper' : i === 5 ? 'race' : 'build',
+			plannedMetres: workouts.reduce((sum, wo) => sum + (wo.targetDistanceM ?? 0), 0),
+			actualMetres: 0,
+			isComplete: workouts.every((wo) => wo.isPast),
+			workouts,
+		});
+	}
+	return {
+		planId: 'plan-1',
+		weeks,
+		todayIso: opts.today,
+		pause: opts.pause ?? null,
+		handledKeys: [
+			...(opts.handled === false ? [] : (opts.applied ?? []).map((r) => r.occurrenceKey)),
+			...(opts.revertedKeys ?? []),
+		],
+		answeredIds: opts.answered ?? [],
+	};
+}
+
+/// The rules `apply_plan_adjustment` refuses a result on.
+function assertServerRules(input: AutoAdjustInput, result: AutoAdjustResult): void {
+	const lastDay = input.weeks.flatMap((w) => w.workouts.map((wo) => wo.scheduledDate)).sort().at(-1);
+	assert.ok(result.changes.length >= 1 && result.changes.length <= 20);
+	assert.equal(new Set(result.changes.map((c) => c.workoutId)).size, result.changes.length);
+	let before = 0;
+	let after = 0;
+	for (const c of result.changes) {
+		const week = input.weeks.find((w) => w.workouts.some((wo) => wo.id === c.workoutId));
+		assert.ok(week);
+		const wo = week.workouts.find((x) => x.id === c.workoutId);
+		assert.ok(wo);
+		assert.deepEqual(c.before, {
+			scheduledDate: wo.scheduledDate,
+			kind: wo.kind,
+			targetDistanceM: wo.targetDistanceM,
+		});
+		assert.ok(!wo.isPast && !wo.completed && !wo.skipped);
+		assert.ok(c.before.scheduledDate >= input.todayIso && c.after.scheduledDate >= input.todayIso);
+		assert.ok(week.phase !== 'taper' && week.phase !== 'race');
+		assert.ok(c.before.kind !== 'race' && c.after.kind !== 'race');
+		assert.ok(c.before.scheduledDate !== lastDay && c.after.scheduledDate !== lastDay);
+		assert.ok(week.workouts.some((x) => x.scheduledDate === c.after.scheduledDate));
+		before += c.before.targetDistanceM ?? 0;
+		after += c.after.targetDistanceM ?? 0;
+	}
+	assert.ok(Math.round(after * 100) <= Math.round(before * 100));
+	const taken = result.changes.flatMap((c) => (c.structureFrom != null ? [c.structureFrom] : []));
+	assert.equal(new Set(taken).size, taken.length);
+	for (const c of result.changes) {
+		if (c.structureFrom == null) continue;
+		const week = input.weeks.find((w) => w.workouts.some((wo) => wo.id === c.workoutId));
+		const source = week?.workouts.find((wo) => wo.id === c.structureFrom);
+		assert.ok(source);
+		assert.notEqual(source.id, c.workoutId);
+		assert.ok(source.scheduledDate < input.todayIso && !source.completed && !source.skipped);
+		assert.equal(source.kind, c.after.kind);
+		assert.notEqual(c.after.kind, c.before.kind);
+		assert.ok(['tempo', 'interval', 'marathon_pace'].includes(c.after.kind));
+	}
+	for (const c of result.changes) {
+		const nothingToGive = c.before.kind === 'rest' || (c.before.targetDistanceM ?? 0) === 0;
+		if (nothingToGive && c.after.kind !== c.before.kind) assert.ok(['rest', 'easy'].includes(c.after.kind));
+		assert.match(String(c.after.targetDistanceM), /^(null|\d+(\.\d{1,2})?)$/);
+	}
+	const weekOf = (id: string) => input.weeks.find((w) => w.workouts.some((wo) => wo.id === id))?.weekIndex;
+	const moved = result.changes.filter((c) => c.after.scheduledDate !== c.before.scheduledDate);
+	const freed = new Set(moved.map((c) => `${weekOf(c.workoutId)} ${c.before.scheduledDate}`));
+	for (const c of moved) assert.ok(freed.has(`${weekOf(c.workoutId)} ${c.after.scheduledDate}`));
+	assert.deepEqual(moved.map((c) => c.after.scheduledDate).sort(), moved.map((c) => c.before.scheduledDate).sort());
+}
+
+function summary(result: AutoAdjustResult | null): string[] {
+	return (result?.changes ?? []).map(
+		(c) =>
+			`${c.workoutId} ${c.reason} ${c.before.scheduledDate} ${c.before.kind} ${c.before.targetDistanceM}` +
+			` -> ${c.after.scheduledDate} ${c.after.kind} ${c.after.targetDistanceM}`,
+	);
+}
+
+test('autoAdjustKey: the trigger, the plan and the week', () => {
+	const triggers: AutoAdjustTrigger[] = ['missed_session', 'missed_long_run', 'missed_days', 'pause_return'];
+	assert.deepEqual(
+		triggers.map((t) => autoAdjustKey('plan-1', t, 2)),
+		['missed_session:plan-1:w2', 'missed_long_run:plan-1:w2', 'missed_days:plan-1:w2', 'pause_return:plan-1:w2'],
+	);
+});
+
+test('wire values are the snake_case the server stores', () => {
+	const longs = [16000, 18000, 15000, 22000, 12000];
+	const results = [
+		autoAdjustPlan(plan({ today: '2031-03-12', missed: ['w1d1'] })),
+		autoAdjustPlan(plan({ today: '2031-03-17', missed: ['w1d6'], longs })),
+		autoAdjustPlan(plan({ today: '2031-03-18', missed: ['w1d5', 'w1d6', 'w2d0'] })),
+		autoAdjustPlan(plan({ today: '2031-03-17', pause: { fromIso: '2031-03-07', untilIso: '2031-03-17' } })),
+		autoAdjustPlan(plan({ today: '2031-03-11', missed: ['w0d5', 'w0d6', 'w1d0'], skipped: ['w1d2', 'w1d3', 'w1d5'] })),
+	];
+	assert.deepEqual(
+		results.slice(0, 4).map((r) => r?.trigger),
+		['missed_session', 'missed_long_run', 'missed_days', 'pause_return'],
+	);
+	assert.deepEqual(
+		[...new Set(results.flatMap((r) => (r ? autoAdjustChangesJson(r) : [])).map((c) => c.reason))].sort(),
+		['drop_key_session', 'make_up_long', 'move_key_session', 'ramp_after_pause', 'reduce_after_gap'],
+	);
+});
+
+test('autoAdjustPlan: a plan run as written is left alone', () => {
+	assert.equal(autoAdjustPlan(plan({ today: '2031-03-12' })), null);
+});
+
+test('autoAdjustPlan: a missed tempo takes a later easy day, at no more than that day held', () => {
+	const input = plan({ today: '2031-03-12', missed: ['w1d1'] });
+	const result = autoAdjustPlan(input);
+	assert.ok(result);
+	assertServerRules(input, result);
+	assert.equal(result.trigger, 'missed_session');
+	assert.equal(result.weekIndex, 1);
+	assert.deepEqual(summary(result), ['w1d2 move_key_session 2031-03-12 easy 6000 -> 2031-03-12 tempo 6000']);
+});
+
+test('autoAdjustPlan: a missed session never lands on a skipped day', () => {
+	const input = plan({ today: '2031-03-12', missed: ['w1d1'], skipped: ['w1d2'] });
+	const result = autoAdjustPlan(input);
+	assert.ok(result);
+	assertServerRules(input, result);
+	assert.deepEqual(summary(result), ['w1d3 move_key_session 2031-03-13 easy 7000 -> 2031-03-13 tempo 7000']);
+});
+
+test('autoAdjustPlan: a missed session is let go when the only easy day left is beside the long run', () => {
+	assert.equal(autoAdjustPlan(plan({ today: '2031-03-12', missed: ['w1d1'], skipped: ['w1d2', 'w1d3'] })), null);
+});
+
+test('autoAdjustPlan: the day that takes a missed session names it, so the server copies its paces', () => {
+	const result = autoAdjustPlan(plan({ today: '2031-03-12', missed: ['w1d1'] }));
+	assert.ok(result);
+	assert.deepEqual(
+		result.changes.map((c) => [c.workoutId, c.structureFrom]),
+		[['w1d2', 'w1d1']],
+	);
+	assert.deepEqual(autoAdjustChangesJson(result), [
+		{
+			workout_id: 'w1d2',
+			reason: 'move_key_session',
+			before: { scheduled_date: '2031-03-12', kind: 'easy', target_distance_m: 6000 },
+			after: { scheduled_date: '2031-03-12', kind: 'tempo', target_distance_m: 6000 },
+			structure_from: 'w1d1',
+		},
+	]);
+	const shortDay = autoAdjustPlan(plan({ today: '2031-03-12', missed: ['w1d1'], easyMetres: 9000 }));
+	assert.deepEqual(
+		shortDay?.changes.map((c) => [c.workoutId, c.after.targetDistanceM, c.structureFrom]),
+		[['w1d2', 8000, 'w1d1']],
+	);
+});
+
+test('autoAdjustPlan: a swap, an easy run, a make-up and an eased week name no session', () => {
+	const results = [
+		autoAdjustPlan(plan({ today: '2031-03-18', missed: ['w1d5', 'w1d6', 'w2d0'] })),
+		autoAdjustPlan(plan({ today: '2031-03-11', missed: ['w0d5', 'w0d6', 'w1d0'], skipped: ['w1d2', 'w1d3', 'w1d5'] })),
+		autoAdjustPlan(plan({ today: '2031-03-17', missed: ['w1d6'], longs: [16000, 18000, 15000, 22000, 12000] })),
+		autoAdjustPlan(plan({ today: '2031-03-17', pause: { fromIso: '2031-03-07', untilIso: '2031-03-17' } })),
+	];
+	assert.deepEqual(
+		results.map((r) => r?.changes[0]?.reason),
+		['move_key_session', 'drop_key_session', 'make_up_long', 'ramp_after_pause'],
+	);
+	for (const r of results) {
+		assert.ok(r);
+		assert.ok(r.changes.every((c) => c.structureFrom == null));
+		assert.ok(autoAdjustChangesJson(r).every((c) => !('structure_from' in c)));
+	}
+});
+
+test('autoAdjustPlan: a missed long run is made up from the easy running of the same week', () => {
+	const input = plan({ today: '2031-03-17', missed: ['w1d6'], longs: [16000, 18000, 15000, 22000, 12000] });
+	const result = autoAdjustPlan(input);
+	assert.ok(result);
+	assertServerRules(input, result);
+	assert.equal(result.trigger, 'missed_long_run');
+	assert.equal(result.weekIndex, 2);
+	assert.deepEqual(summary(result), [
+		'w2d6 make_up_long 2031-03-23 long 15000 -> 2031-03-23 long 17250',
+		'w2d0 make_up_long 2031-03-17 easy 6000 -> 2031-03-17 easy 3750',
+	]);
+});
+
+test('autoAdjustPlan: a long run make-up that would add distance is not offered', () => {
+	const input = plan({
+		today: '2031-03-17',
+		missed: ['w1d6'],
+		longs: [16000, 18000, 15000, 22000, 12000],
+		easyMetres: 3000,
+	});
+	assert.equal(autoAdjustPlan(input), null);
+});
+
+test('autoAdjustPlan: after missed days the first session back swaps with an easy day', () => {
+	const input = plan({ today: '2031-03-11', missed: ['w0d5', 'w0d6', 'w1d0'] });
+	const result = autoAdjustPlan(input);
+	assert.ok(result);
+	assertServerRules(input, result);
+	assert.equal(result.trigger, 'missed_days');
+	assert.equal(result.weekIndex, 1);
+	assert.deepEqual(summary(result), [
+		'w1d1 move_key_session 2031-03-11 tempo 8000 -> 2031-03-12 tempo 8000',
+		'w1d2 move_key_session 2031-03-12 easy 6000 -> 2031-03-11 easy 6000',
+	]);
+});
+
+test('autoAdjustPlan: after missed days the long run goes no further than the last one done', () => {
+	const input = plan({ today: '2031-03-18', missed: ['w1d5', 'w1d6', 'w2d0'] });
+	const result = autoAdjustPlan(input);
+	assert.ok(result);
+	assertServerRules(input, result);
+	assert.equal(result.trigger, 'missed_days');
+	assert.deepEqual(summary(result), [
+		'w2d1 move_key_session 2031-03-18 tempo 8000 -> 2031-03-19 tempo 8000',
+		'w2d2 move_key_session 2031-03-19 easy 6000 -> 2031-03-18 easy 6000',
+		'w2d6 reduce_after_gap 2031-03-23 long 20000 -> 2031-03-23 long 16000',
+	]);
+});
+
+test('autoAdjustPlan: after missed days a key session with no easy day to swap with is run easy', () => {
+	const input = plan({
+		today: '2031-03-11',
+		missed: ['w0d5', 'w0d6', 'w1d0'],
+		skipped: ['w1d2', 'w1d3', 'w1d5'],
+	});
+	const result = autoAdjustPlan(input);
+	assert.ok(result);
+	assertServerRules(input, result);
+	assert.deepEqual(summary(result), ['w1d1 drop_key_session 2031-03-11 tempo 8000 -> 2031-03-11 easy 8000']);
+});
+
+test('autoAdjustPlan: a week or more without a session is left to the break offer', () => {
+	const missed = ['w1d0', 'w1d1', 'w1d2', 'w1d3', 'w1d5', 'w1d6', 'w2d0'];
+	assert.equal(autoAdjustPlan(plan({ today: '2031-03-18', missed })), null);
+});
+
+test('autoAdjustPlan: back from a pause of a week or more, the week back is eased', () => {
+	const input = plan({
+		today: '2031-03-17',
+		missed: ['w0d5', 'w0d6', 'w1d0', 'w1d1', 'w1d2', 'w1d3', 'w1d5', 'w1d6'],
+		pause: { fromIso: '2031-03-07', untilIso: '2031-03-17' },
+	});
+	const result = autoAdjustPlan(input);
+	assert.ok(result);
+	assertServerRules(input, result);
+	assert.equal(result.trigger, 'pause_return');
+	assert.equal(result.weekIndex, 2);
+	assert.deepEqual(summary(result), [
+		'w2d0 ramp_after_pause 2031-03-17 easy 6000 -> 2031-03-17 easy 5100',
+		'w2d1 ramp_after_pause 2031-03-18 tempo 8000 -> 2031-03-18 tempo 6800',
+		'w2d2 ramp_after_pause 2031-03-19 easy 6000 -> 2031-03-19 easy 5100',
+		'w2d3 ramp_after_pause 2031-03-20 easy 7000 -> 2031-03-20 easy 5900',
+		'w2d5 ramp_after_pause 2031-03-22 easy 5000 -> 2031-03-22 easy 4200',
+		'w2d6 ramp_after_pause 2031-03-23 long 20000 -> 2031-03-23 long 17000',
+	]);
+});
+
+test('autoAdjustPlan: a layoff halves the week back, and a pause under a week is not a pause', () => {
+	const missed = ['w0d0', 'w0d1', 'w0d2', 'w0d3', 'w0d5', 'w0d6', 'w1d0', 'w1d1', 'w1d2', 'w1d3', 'w1d5', 'w1d6'];
+	const layoff = plan({ today: '2031-03-17', missed, pause: { fromIso: '2031-02-10', untilIso: '2031-03-17' } });
+	const result = autoAdjustPlan(layoff);
+	assert.ok(result);
+	assertServerRules(layoff, result);
+	assert.deepEqual(summary(result), [
+		'w2d0 ramp_after_pause 2031-03-17 easy 6000 -> 2031-03-17 easy 3000',
+		'w2d1 ramp_after_pause 2031-03-18 tempo 8000 -> 2031-03-18 tempo 4000',
+		'w2d2 ramp_after_pause 2031-03-19 easy 6000 -> 2031-03-19 easy 3000',
+		'w2d3 ramp_after_pause 2031-03-20 easy 7000 -> 2031-03-20 easy 3500',
+		'w2d5 ramp_after_pause 2031-03-22 easy 5000 -> 2031-03-22 easy 3000',
+		'w2d6 ramp_after_pause 2031-03-23 long 20000 -> 2031-03-23 long 10000',
+	]);
+	const short = plan({ today: '2031-03-12', pause: { fromIso: '2031-03-08', untilIso: '2031-03-12' } });
+	assert.equal(autoAdjustPlan(short), null);
+});
+
+test('autoAdjustPlan: a taper week is never changed', () => {
+	assert.equal(autoAdjustPlan(plan({ today: '2031-04-02', missed: ['w4d1'] })), null);
+	assert.equal(autoAdjustPlan(plan({ today: '2031-04-03', missed: ['w4d0', 'w4d1', 'w4d2'] })), null);
+	const back = plan({
+		today: '2031-04-01',
+		missed: ['w3d0', 'w3d1', 'w3d2', 'w3d3', 'w3d5', 'w3d6', 'w4d0'],
+		pause: { fromIso: '2031-03-24', untilIso: '2031-04-01' },
+	});
+	assert.equal(autoAdjustPlan(back), null);
+});
+
+test('autoAdjustPlan: the workout on the last day of the plan is never changed', () => {
+	const input = plan({
+		today: '2031-04-07',
+		noRace: true,
+		missed: ['w3d5', 'w3d6', 'w4d0', 'w4d1', 'w4d2', 'w4d3', 'w4d5', 'w4d6'],
+		pause: { fromIso: '2031-03-28', untilIso: '2031-04-07' },
+	});
+	const result = autoAdjustPlan(input);
+	assert.ok(result);
+	assertServerRules(input, result);
+	assert.equal(result.weekIndex, 5);
+	assert.deepEqual(summary(result), [
+		'w5d0 ramp_after_pause 2031-04-07 easy 6000 -> 2031-04-07 easy 5100',
+		'w5d1 ramp_after_pause 2031-04-08 tempo 8000 -> 2031-04-08 tempo 6800',
+		'w5d2 ramp_after_pause 2031-04-09 easy 6000 -> 2031-04-09 easy 5100',
+		'w5d3 ramp_after_pause 2031-04-10 easy 7000 -> 2031-04-10 easy 5900',
+		'w5d5 ramp_after_pause 2031-04-12 easy 5000 -> 2031-04-12 easy 4200',
+	]);
+});
+
+test('autoAdjustPlan: the same miss gives the same key on a second open and on a later day', () => {
+	const first = autoAdjustPlan(plan({ today: '2031-03-12', missed: ['w1d1'] }));
+	const again = autoAdjustPlan(plan({ today: '2031-03-12', missed: ['w1d1'] }));
+	const nextDay = autoAdjustPlan(plan({ today: '2031-03-13', missed: ['w1d1'] }));
+	assert.ok(first && again && nextDay);
+	assert.deepEqual(again, first);
+	assert.equal(first.occurrenceKey, 'missed_session:plan-1:w1');
+	assert.equal(nextDay.occurrenceKey, first.occurrenceKey);
+	assert.deepEqual(summary(nextDay), ['w1d3 move_key_session 2031-03-13 easy 7000 -> 2031-03-13 tempo 7000']);
+});
+
+function weekCents(input: AutoAdjustInput, weekIndex: number): number {
+	const week = input.weeks.find((w) => w.weekIndex === weekIndex);
+	assert.ok(week);
+	return week.workouts.reduce((sum, wo) => sum + Math.round((wo.targetDistanceM ?? 0) * 100), 0);
+}
+
+function miles(mi: number): number {
+	return Math.round(mi * 1609.344 * 100) / 100;
+}
+
+test('autoAdjustPlan: a make-up over mile distances keeps two decimals and the same total', () => {
+	const input = plan({
+		today: '2031-03-17',
+		missed: ['w1d6'],
+		longs: [16000, 19312.13, 14484.1, 22000, 12000],
+		easyMetres: 4988.97,
+	});
+	const result = autoAdjustPlan(input);
+	assert.ok(result);
+	assertServerRules(input, result);
+	assert.deepEqual(summary(result), [
+		'w2d6 make_up_long 2031-03-23 long 14484.1 -> 2031-03-23 long 16657',
+		'w2d0 make_up_long 2031-03-17 easy 4988.97 -> 2031-03-17 easy 3000',
+		'w2d2 make_up_long 2031-03-19 easy 4988.97 -> 2031-03-19 easy 4805.04',
+	]);
+});
+
+test('autoAdjustPlan: no mile distance makes a result that adds a hundredth of a metre', () => {
+	let made = 0;
+	for (let long = 6; long <= 18; long += 0.5) {
+		for (let easy = 2; easy <= 8; easy += 0.25) {
+			const input = plan({
+				today: '2031-03-17',
+				missed: ['w1d6'],
+				longs: [16000, miles(long + 3), miles(long), 22000, 12000],
+				easyMetres: miles(easy),
+			});
+			const result = autoAdjustPlan(input);
+			if (!result) continue;
+			made++;
+			assertServerRules(input, result);
+			const applied = plan({
+				today: '2031-03-17',
+				missed: ['w1d6'],
+				longs: [16000, miles(long + 3), miles(long), 22000, 12000],
+				easyMetres: miles(easy),
+				applied: [result],
+			});
+			assert.equal(weekCents(applied, 2), weekCents(input, 2));
+		}
+	}
+	assert.equal(made, 625);
+});
+
+test('autoAdjustPlan: missed days own the week, on a second open and after the runner is back', () => {
+	const missed = ['w1d0', 'w1d1', 'w1d2'];
+	const input = plan({ today: '2031-03-13', missed });
+	const first = autoAdjustPlan(input);
+	assert.ok(first);
+	assertServerRules(input, first);
+	assert.equal(first.occurrenceKey, 'missed_days:plan-1:w1');
+	assert.deepEqual(summary(first), ['w1d6 reduce_after_gap 2031-03-16 long 18000 -> 2031-03-16 long 16000']);
+
+	assert.equal(autoAdjustPlan(plan({ today: '2031-03-13', missed, applied: [first] })), null);
+	assert.equal(autoAdjustPlan(plan({ today: '2031-03-13', missed, applied: [first], handled: false })), null);
+	const back = plan({ today: '2031-03-14', missed, applied: [first] });
+	assert.equal(autoAdjustPlan(back), null);
+	assert.ok(weekCents(back, 1) <= weekCents(input, 1));
+
+	const nothingToEase = plan({ today: '2031-03-13', missed, longs: [18000, 18000, 20000, 22000, 12000] });
+	assert.equal(autoAdjustPlan(nothingToEase), null);
+});
+
+test('autoAdjustPlan: a long run missed inside missed days is never made up afterwards', () => {
+	const missed = ['w1d5', 'w1d6', 'w2d0'];
+	const longs = [16000, 18000, 15000, 22000, 12000];
+	const input = plan({ today: '2031-03-18', missed, longs });
+	const first = autoAdjustPlan(input);
+	assert.ok(first);
+	assertServerRules(input, first);
+	assert.deepEqual(summary(first), [
+		'w2d1 move_key_session 2031-03-18 tempo 8000 -> 2031-03-19 tempo 8000',
+		'w2d2 move_key_session 2031-03-19 easy 6000 -> 2031-03-18 easy 6000',
+	]);
+	assert.equal(autoAdjustPlan(plan({ today: '2031-03-18', missed, longs, applied: [first] })), null);
+	for (const today of ['2031-03-19', '2031-03-20', '2031-03-23']) {
+		const later = plan({ today, missed, longs, applied: [first] });
+		assert.equal(autoAdjustPlan(later), null);
+		assert.equal(weekCents(later, 2), weekCents(input, 2));
+	}
+});
+
+test('autoAdjustPlan: a missed long run is made up once, keyed on the week it was missed in', () => {
+	const missed = ['w1d6'];
+	const longs = [16000, 18000, 15000, 15000, 12000];
+	const input = plan({ today: '2031-03-17', missed, longs });
+	const first = autoAdjustPlan(input);
+	assert.ok(first);
+	assert.equal(first.occurrenceKey, 'missed_long_run:plan-1:w1');
+	assert.equal(first.weekIndex, 2);
+
+	assert.equal(autoAdjustPlan(plan({ today: '2031-03-23', missed, longs, applied: [first] })), null);
+	const unkeyed = autoAdjustPlan(plan({ today: '2031-03-23', missed, longs, applied: [first], handled: false }));
+	assert.equal(unkeyed?.occurrenceKey ?? first.occurrenceKey, first.occurrenceKey);
+	for (const today of ['2031-03-24', '2031-03-30', '2031-03-31']) {
+		const later = plan({ today, missed, longs, applied: [first], handled: false });
+		assert.equal(autoAdjustPlan(later), null);
+		assert.equal(weekCents(later, 3), weekCents(input, 3));
+	}
+});
+
+test('autoAdjustPlan: a handled key lets the next rule through', () => {
+	const longs = [16000, 18000, 15000, 22000, 12000];
+	const start = plan({ today: '2031-03-17', missed: ['w1d6'], longs });
+	const madeUp = autoAdjustPlan(start);
+	assert.ok(madeUp);
+	const input = plan({ today: '2031-03-19', missed: ['w1d6', 'w2d1'], longs, applied: [madeUp] });
+	const second = autoAdjustPlan(input);
+	assert.ok(second);
+	assertServerRules(input, second);
+	assert.equal(second.occurrenceKey, 'missed_session:plan-1:w2');
+	assert.deepEqual(summary(second), ['w2d2 move_key_session 2031-03-19 easy 6000 -> 2031-03-19 tempo 6000']);
+	const both = plan({ today: '2031-03-19', missed: ['w1d6', 'w2d1'], longs, applied: [madeUp, second] });
+	assert.equal(autoAdjustPlan(both), null);
+	assert.equal(weekCents(both, 2), weekCents(start, 2));
+
+	const pause = { fromIso: '2031-03-07', untilIso: '2031-03-17' };
+	const eased = autoAdjustPlan(plan({ today: '2031-03-17', pause }));
+	assert.ok(eased);
+	assert.equal(autoAdjustPlan(plan({ today: '2031-03-17', pause, applied: [eased] })), null);
+	const afterPause = plan({ today: '2031-03-19', pause, missed: ['w2d1'], applied: [eased] });
+	assert.deepEqual(summary(autoAdjustPlan(afterPause)), [
+		'w2d2 move_key_session 2031-03-19 easy 5100 -> 2031-03-19 tempo 5100',
+	]);
+});
+
+test('autoAdjustPlan: a miss the runner already answered starts nothing', () => {
+	assert.equal(autoAdjustPlan(plan({ today: '2031-03-12', missed: ['w1d1'], answered: ['w1d1'] })), null);
+	const longs = [16000, 18000, 15000, 22000, 12000];
+	assert.ok(autoAdjustPlan(plan({ today: '2031-03-17', missed: ['w1d6'], longs })));
+	assert.equal(autoAdjustPlan(plan({ today: '2031-03-17', missed: ['w1d6'], longs, answered: ['w1d6'] })), null);
+	const days = ['w0d5', 'w0d6', 'w1d0'];
+	assert.equal(autoAdjustPlan(plan({ today: '2031-03-11', missed: days, answered: days })), null);
+});
+
+test('autoAdjustPlan: back from a pause on the last day of a week, the seven days back are eased', () => {
+	const input = plan({ today: '2031-03-16', pause: { fromIso: '2031-03-06', untilIso: '2031-03-16' } });
+	const result = autoAdjustPlan(input);
+	assert.ok(result);
+	assertServerRules(input, result);
+	assert.equal(result.occurrenceKey, 'pause_return:plan-1:w1');
+	assert.deepEqual(summary(result), [
+		'w1d6 ramp_after_pause 2031-03-16 long 18000 -> 2031-03-16 long 15300',
+		'w2d0 ramp_after_pause 2031-03-17 easy 6000 -> 2031-03-17 easy 5100',
+		'w2d1 ramp_after_pause 2031-03-18 tempo 8000 -> 2031-03-18 tempo 6800',
+		'w2d2 ramp_after_pause 2031-03-19 easy 6000 -> 2031-03-19 easy 5100',
+		'w2d3 ramp_after_pause 2031-03-20 easy 7000 -> 2031-03-20 easy 5900',
+		'w2d5 ramp_after_pause 2031-03-22 easy 5000 -> 2031-03-22 easy 4200',
+	]);
+});
+
+test('autoAdjustPlan: a day with no distance never takes a missed session', () => {
+	const input = plan({ today: '2031-03-12', missed: ['w1d1'], untimed: ['w1d2'] });
+	const result = autoAdjustPlan(input);
+	assert.ok(result);
+	assertServerRules(input, result);
+	assert.deepEqual(summary(result), ['w1d3 move_key_session 2031-03-13 easy 7000 -> 2031-03-13 tempo 7000']);
+	assert.equal(
+		autoAdjustPlan(plan({ today: '2031-03-12', missed: ['w1d1'], untimed: ['w1d2', 'w1d3', 'w1d5'] })),
+		null,
+	);
+	assert.equal(autoAdjustPlan(plan({ today: '2031-03-12', missed: ['w1d1'], easyMetres: 0 })), null);
+
+	const timedTempo = plan({
+		today: '2031-03-11',
+		missed: ['w0d5', 'w0d6', 'w1d0'],
+		skipped: ['w1d2', 'w1d3', 'w1d5'],
+		untimed: ['w1d1'],
+	});
+	const eased = autoAdjustPlan(timedTempo);
+	assert.ok(eased);
+	assertServerRules(timedTempo, eased);
+	assert.deepEqual(summary(eased), ['w1d1 drop_key_session 2031-03-11 tempo null -> 2031-03-11 easy null']);
+});
+
+test('autoAdjustPlan: in a week with empty days a session only moves onto a day its partner leaves', () => {
+	const input = plan({ today: '2031-03-11', missed: ['w0d5', 'w0d6', 'w1d0'], removed: ['w1d2', 'w1d4'] });
+	const result = autoAdjustPlan(input);
+	assert.ok(result);
+	assertServerRules(input, result);
+	assert.deepEqual(summary(result), [
+		'w1d1 move_key_session 2031-03-11 tempo 8000 -> 2031-03-13 tempo 8000',
+		'w1d3 move_key_session 2031-03-13 easy 7000 -> 2031-03-11 easy 7000',
+	]);
+	const alone = plan({
+		today: '2031-03-11',
+		missed: ['w0d5', 'w0d6', 'w1d0'],
+		removed: ['w1d2', 'w1d3', 'w1d4', 'w1d5'],
+	});
+	assert.deepEqual(summary(autoAdjustPlan(alone)), [
+		'w1d1 drop_key_session 2031-03-11 tempo 8000 -> 2031-03-11 easy 8000',
+	]);
+});
+
+test('autoAdjustPlan: a week put back, in part or whole, is not adjusted again and is not a new miss', () => {
+	const missed = ['w1d6'];
+	const longs = [16000, 18000, 15000, 22000, 12000];
+	const start = plan({ today: '2031-03-17', missed, longs });
+	const madeUp = autoAdjustPlan(start);
+	assert.ok(madeUp);
+	const stillApplied = { ...madeUp, changes: madeUp.changes.filter((c) => c.workoutId === 'w2d0') };
+	assert.equal(stillApplied.changes.length, 1);
+	for (const today of ['2031-03-18', '2031-03-19', '2031-03-24']) {
+		const later = plan({ today, missed, longs, applied: [stillApplied] });
+		assert.equal(autoAdjustPlan(later), null);
+		assert.ok(weekCents(later, 2) <= weekCents(start, 2));
+	}
+
+	const days = ['w1d5', 'w1d6', 'w2d0'];
+	const swapped = autoAdjustPlan(plan({ today: '2031-03-18', missed: days }));
+	assert.ok(swapped);
+	const putBack = plan({ today: '2031-03-18', missed: days, revertedKeys: [swapped.occurrenceKey] });
+	assert.equal(autoAdjustPlan(putBack), null);
+	assert.equal(autoAdjustPlan(plan({ today: '2031-03-19', missed: days, revertedKeys: [swapped.occurrenceKey] })), null);
+});

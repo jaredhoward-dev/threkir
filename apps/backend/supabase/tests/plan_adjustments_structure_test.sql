@@ -1,0 +1,309 @@
+-- Pins `structure_from` of apply_plan_adjustment (migration 20280731100200,
+-- issue #1753): a day that takes over a missed key session gets that
+-- session's own targets, read from the stored row and never from the call;
+-- steps and duration travel only at the session's full distance; the record
+-- lets revert_plan_adjustment put the day back; and a call cannot name
+-- anything but a missed key session of the same week and kind (stale), or
+-- take one without becoming a key session (22023).
+
+begin;
+select plan(28);
+
+insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
+values
+  ('ad4ad4ad-0000-0000-0000-000000000001', 'authenticated', 'authenticated', 'structure-owner@padj.local', '', now(), now())
+on conflict (id) do nothing;
+insert into user_profiles (id, display_name, subscription_tier, health_data_consent_at) values
+  ('ad4ad4ad-0000-0000-0000-000000000001', 'Structure Owner', 'pro', now())
+on conflict (id) do update set health_data_consent_at = excluded.health_data_consent_at;
+insert into user_settings (user_id, prefs) values
+  ('ad4ad4ad-0000-0000-0000-000000000001', '{"time_zone":"UTC"}')
+on conflict (user_id) do update set prefs = excluded.prefs;
+
+-- t0 is today in UTC, the runner's saved zone. Week 0 began four days ago
+-- and ends the day after tomorrow.
+create temp table padj_day on commit drop as
+  select (now() at time zone 'UTC')::date as t0;
+grant select on padj_day to authenticated;
+
+insert into training_plans (id, user_id, name, goal_event, goal_distance_m, start_date, end_date, days_per_week, status, is_template, is_public_template)
+select 'b3adb3ad-0000-0000-0000-000000000001', 'ad4ad4ad-0000-0000-0000-000000000001', 'Structure', 'distance_10k', 10000,
+       t0 - 4, t0 + 16, 5, 'active', false, false
+from padj_day;
+
+insert into plan_weeks (id, plan_id, week_index, phase, target_volume_m) values
+  ('c3adc3ad-0000-0000-0000-000000000000', 'b3adb3ad-0000-0000-0000-000000000001', 0, 'build', 43000),
+  ('c3adc3ad-0000-0000-0000-000000000001', 'b3adb3ad-0000-0000-0000-000000000001', 1, 'build', 16000),
+  ('c3adc3ad-0000-0000-0000-000000000002', 'b3adb3ad-0000-0000-0000-000000000001', 2, 'taper', 5000);
+
+-- 07 was run. 08 (timed, no distance) and 01 are the missed tempo sessions.
+-- 02 was skipped. 03 and 04 are the easy days still ahead, 05 a tempo still
+-- ahead, 11 a tempo of the next week.
+insert into plan_workouts (
+  id, week_id, scheduled_date, kind, target_distance_m, target_duration_seconds, pace_zone,
+  target_pace_sec_per_km, target_pace_tolerance_sec, target_hr_min_bpm, target_hr_max_bpm,
+  target_rpe_min, target_rpe_max, structure)
+select v.id, v.week_id, t0 + v.off, v.kind::workout_kind, v.m, v.secs, v.zone,
+       v.pace, v.tol, v.hr0, v.hr1, v.rpe0, v.rpe1, v.steps::jsonb
+from padj_day, (values
+  ('d3add3ad-0000-0000-0000-000000000007'::uuid, 'c3adc3ad-0000-0000-0000-000000000000'::uuid, -4, 'tempo', 8000::numeric, 2240::int, 'T'::text, 280::int, 5::int, 160::int, 175::int, 7::int, 8::int,
+    '{"steady":{"distance_m":8000,"pace_sec_per_km":280}}'::text),
+  ('d3add3ad-0000-0000-0000-000000000008'::uuid, 'c3adc3ad-0000-0000-0000-000000000000'::uuid, -3, 'tempo', null, 2400, 'T', 305, 10, 150, 165, 6, 7,
+    '{"steady":{"duration_s":2400,"pace_sec_per_km":305}}'),
+  ('d3add3ad-0000-0000-0000-000000000001'::uuid, 'c3adc3ad-0000-0000-0000-000000000000'::uuid, -2, 'tempo', 8000, 2400, 'T', 300, 10, 150, 165, 6, 7,
+    '{"warmup":{"distance_m":2000,"pace":"easy"},"steady":{"distance_m":5000,"pace_sec_per_km":300},"cooldown":{"distance_m":1000,"pace":"easy"}}'),
+  ('d3add3ad-0000-0000-0000-000000000002'::uuid, 'c3adc3ad-0000-0000-0000-000000000000'::uuid, -1, 'interval', 6000, null, 'I', 270, null, null, null, null, null,
+    '{"repeats":{"count":6,"distance_m":800,"pace_sec_per_km":270,"recovery_distance_m":200,"recovery_pace":"jog"}}'),
+  ('d3add3ad-0000-0000-0000-000000000003'::uuid, 'c3adc3ad-0000-0000-0000-000000000000'::uuid, 0, 'easy', 8000, 2880, 'E', 360, null, null, null, null, null, null),
+  ('d3add3ad-0000-0000-0000-000000000004'::uuid, 'c3adc3ad-0000-0000-0000-000000000000'::uuid, 1, 'easy', 5000, null, 'E', 360, null, null, null, null, null, null),
+  ('d3add3ad-0000-0000-0000-000000000005'::uuid, 'c3adc3ad-0000-0000-0000-000000000000'::uuid, 2, 'tempo', 8000, null, 'T', 320, null, null, null, null, null, null),
+  ('d3add3ad-0000-0000-0000-000000000010'::uuid, 'c3adc3ad-0000-0000-0000-000000000001'::uuid, 4, 'easy', 8000, null, 'E', 360, null, null, null, null, null, null),
+  ('d3add3ad-0000-0000-0000-000000000011'::uuid, 'c3adc3ad-0000-0000-0000-000000000001'::uuid, 5, 'tempo', 8000, null, 'T', 290, null, null, null, null, null, null)
+) as v(id, week_id, off, kind, m, secs, zone, pace, tol, hr0, hr1, rpe0, rpe1, steps);
+
+update plan_workouts set manually_completed = true, completed_at = now()
+ where id = 'd3add3ad-0000-0000-0000-000000000007';
+update plan_workouts set skipped_at = now()
+ where id = 'd3add3ad-0000-0000-0000-000000000002';
+
+-- One change of workout `p_id`, taking over the session `p_from` when given.
+create function pg_temp.ch(
+  p_id text, p_off int, p_kind0 text, p_m0 numeric, p_kind1 text, p_m1 numeric, p_from jsonb default null
+) returns jsonb language sql as $$
+  select jsonb_build_object(
+    'workout_id', 'd3add3ad-0000-0000-0000-0000000000' || p_id,
+    'reason', 'move_key_session',
+    'before', jsonb_build_object('scheduled_date', t0 + p_off, 'kind', p_kind0, 'target_distance_m', p_m0),
+    'after', jsonb_build_object('scheduled_date', t0 + p_off, 'kind', p_kind1, 'target_distance_m', p_m1))
+    || case when p_from is null then '{}'::jsonb else jsonb_build_object('structure_from', p_from) end
+  from padj_day;
+$$;
+
+create function pg_temp.src(p_id text) returns jsonb language sql as $$
+  select to_jsonb('d3add3ad-0000-0000-0000-0000000000' || p_id);
+$$;
+
+-- "day offset:kind:distance:duration:zone:pace:tolerance:hr:rpe" of a workout.
+create function pg_temp.shape(p_id text) returns text language sql as $$
+  select concat_ws(':',
+    (wo.scheduled_date - t0)::text, wo.kind::text,
+    coalesce(wo.target_distance_m::text, '-'), coalesce(wo.target_duration_seconds::text, '-'),
+    coalesce(wo.pace_zone, '-'), coalesce(wo.target_pace_sec_per_km::text, '-'),
+    coalesce(wo.target_pace_tolerance_sec::text, '-'),
+    coalesce(wo.target_hr_min_bpm::text, '-') || '-' || coalesce(wo.target_hr_max_bpm::text, '-'),
+    coalesce(wo.target_rpe_min::text, '-') || '-' || coalesce(wo.target_rpe_max::text, '-'))
+  from plan_workouts wo, padj_day
+  where wo.id::text = 'd3add3ad-0000-0000-0000-0000000000' || p_id;
+$$;
+
+create function pg_temp.steps(p_id text) returns jsonb language sql as $$
+  select wo.structure from plan_workouts wo
+  where wo.id::text = 'd3add3ad-0000-0000-0000-0000000000' || p_id;
+$$;
+
+create temp table padj_ids (label text primary key, id uuid) on commit drop;
+grant select, insert on padj_ids to authenticated;
+
+select tests.confirm_consent();
+
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub":"ad4ad4ad-0000-0000-0000-000000000001","role":"authenticated"}';
+
+-- ── The whole session moves at its full distance ───────────────────────────
+insert into padj_ids
+select 'whole', apply_plan_adjustment('b3adb3ad-0000-0000-0000-000000000001', 'missed_session', 0, 'w0-whole',
+  jsonb_build_array(pg_temp.ch('03', 0, 'easy', 8000, 'tempo', 8000, pg_temp.src('01'))));
+
+select isnt(
+  (select id from padj_ids where label = 'whole'),
+  null,
+  'an easy day takes over the missed tempo'
+);
+select is(
+  pg_temp.shape('03'),
+  '0:tempo:8000.00:2400:T:300:10:150-165:6-7',
+  'with the missed session''s duration, zone, pace, heart-rate and effort targets'
+);
+select is(
+  pg_temp.steps('03'),
+  pg_temp.steps('01'),
+  'and its steps'
+);
+select is(
+  pg_temp.shape('01'),
+  '-2:tempo:8000.00:2400:T:300:10:150-165:6-7',
+  'the missed session itself is not written'
+);
+select is(
+  (select pa.changes->0->>'structure_from' from plan_adjustments pa
+   where pa.id = (select id from padj_ids where label = 'whole')),
+  'd3add3ad-0000-0000-0000-000000000001',
+  'the record names the session the day took over'
+);
+select is(
+  (select concat_ws(':', pa.changes->0->'restore'->>'pace_zone',
+                    pa.changes->0->'restore'->>'target_pace_sec_per_km',
+                    pa.changes->0->'restore'->>'target_duration_seconds')
+   from plan_adjustments pa
+   where pa.id = (select id from padj_ids where label = 'whole')),
+  'E:360:2880',
+  'and keeps the targets the day had'
+);
+select is(
+  revert_plan_adjustment((select id from padj_ids where label = 'whole')),
+  1,
+  'reverting the full-distance move puts the day back'
+);
+select is(
+  pg_temp.shape('03'),
+  '0:easy:8000.00:2880:E:360:-:---:---',
+  'as the easy run it was, with its own targets'
+);
+select is(
+  pg_temp.steps('03'),
+  null::jsonb,
+  'and no steps'
+);
+select is(
+  pg_temp.shape('01') || ' ' || (pg_temp.steps('01')->'steady'->>'distance_m'),
+  '-2:tempo:8000.00:2400:T:300:10:150-165:6-7 5000',
+  'the missed session is as it was after the revert too'
+);
+
+-- ── A shortened session keeps the paces, not the steps ─────────────────────
+insert into padj_ids
+select 'short', apply_plan_adjustment('b3adb3ad-0000-0000-0000-000000000001', 'missed_session', 0, 'w0-short',
+  jsonb_build_array(pg_temp.ch('04', 1, 'easy', 5000, 'tempo', 5000, pg_temp.src('01'))));
+
+select is(
+  pg_temp.shape('04'),
+  '1:tempo:5000.00:-:T:300:10:150-165:6-7',
+  'a day shorter than the missed session takes its paces and no duration'
+);
+select is(
+  pg_temp.steps('04'),
+  null::jsonb,
+  'and no steps, which were written for the full distance'
+);
+select is(
+  revert_plan_adjustment((select id from padj_ids where label = 'short')),
+  1,
+  'reverting the shortened move puts the day back'
+);
+select is(
+  pg_temp.shape('04'),
+  '1:easy:5000.00:-:E:360:-:---:---',
+  'with the easy pace it had'
+);
+
+-- ── A change that names no session ─────────────────────────────────────────
+insert into padj_ids
+select 'plain', apply_plan_adjustment('b3adb3ad-0000-0000-0000-000000000001', 'missed_days', 0, 'w0-plain',
+  jsonb_build_array(pg_temp.ch('04', 1, 'easy', 5000, 'easy', 4000)));
+
+select is(
+  (select pa.changes->0 ? 'structure_from' from plan_adjustments pa
+   where pa.id = (select id from padj_ids where label = 'plain')),
+  false,
+  'a change that takes over no session records none'
+);
+
+-- ── What a call may not name ───────────────────────────────────────────────
+select throws_ok(
+  $$ select apply_plan_adjustment('b3adb3ad-0000-0000-0000-000000000001', 'missed_session', 0, 'w0-kind',
+       jsonb_build_array(pg_temp.ch('03', 0, 'easy', 8000, 'interval', 8000, pg_temp.src('01')))) $$,
+  'PADJ3', 'stale',
+  'a session of another kind than the day becomes is refused'
+);
+select throws_ok(
+  $$ select apply_plan_adjustment('b3adb3ad-0000-0000-0000-000000000001', 'missed_session', 0, 'w0-skipped',
+       jsonb_build_array(pg_temp.ch('03', 0, 'easy', 8000, 'interval', 6000, pg_temp.src('02')))) $$,
+  'PADJ3', 'stale',
+  'a skipped session is refused'
+);
+select throws_ok(
+  $$ select apply_plan_adjustment('b3adb3ad-0000-0000-0000-000000000001', 'missed_session', 0, 'w0-done',
+       jsonb_build_array(pg_temp.ch('03', 0, 'easy', 8000, 'tempo', 8000, pg_temp.src('07')))) $$,
+  'PADJ3', 'stale',
+  'a session that was run, and was faster, is refused'
+);
+select throws_ok(
+  $$ select apply_plan_adjustment('b3adb3ad-0000-0000-0000-000000000001', 'missed_session', 0, 'w0-ahead',
+       jsonb_build_array(pg_temp.ch('03', 0, 'easy', 8000, 'tempo', 8000, pg_temp.src('05')))) $$,
+  'PADJ3', 'stale',
+  'a session still ahead is refused'
+);
+select throws_ok(
+  $$ select apply_plan_adjustment('b3adb3ad-0000-0000-0000-000000000001', 'missed_session', 1, 'w1-other-week',
+       jsonb_build_array(pg_temp.ch('10', 4, 'easy', 8000, 'tempo', 8000, pg_temp.src('01')))) $$,
+  'PADJ3', 'stale',
+  'a missed session of another plan week is refused'
+);
+select throws_ok(
+  $$ select apply_plan_adjustment('b3adb3ad-0000-0000-0000-000000000001', 'missed_session', 0, 'w0-same-kind',
+       jsonb_build_array(pg_temp.ch('05', 2, 'tempo', 8000, 'tempo', 8000, pg_temp.src('01')))) $$,
+  '22023', 'apply_plan_adjustment: workout d3add3ad-0000-0000-0000-000000000005 takes a session without becoming a key session',
+  'a session that keeps its kind cannot take a faster one''s paces'
+);
+select throws_ok(
+  $$ select apply_plan_adjustment('b3adb3ad-0000-0000-0000-000000000001', 'missed_session', 0, 'w0-self',
+       jsonb_build_array(pg_temp.ch('03', 0, 'easy', 8000, 'tempo', 8000, pg_temp.src('03')))) $$,
+  '22023', 'apply_plan_adjustment: workout d3add3ad-0000-0000-0000-000000000003 takes a session without becoming a key session',
+  'a day cannot name itself'
+);
+select throws_ok(
+  $$ select apply_plan_adjustment('b3adb3ad-0000-0000-0000-000000000001', 'missed_session', 0, 'w0-twice',
+       jsonb_build_array(
+         pg_temp.ch('03', 0, 'easy', 8000, 'tempo', 8000, pg_temp.src('01')),
+         pg_temp.ch('04', 1, 'easy', 4000, 'tempo', 4000, pg_temp.src('01')))) $$,
+  '22023', 'apply_plan_adjustment: session d3add3ad-0000-0000-0000-000000000001 is taken twice',
+  'one missed session cannot be taken by two days'
+);
+select throws_ok(
+  $$ select apply_plan_adjustment('b3adb3ad-0000-0000-0000-000000000001', 'missed_session', 0, 'w0-not-id',
+       jsonb_build_array(pg_temp.ch('03', 0, 'easy', 8000, 'tempo', 8000, '{"target_pace_sec_per_km":200}'::jsonb))) $$,
+  '22023', 'apply_plan_adjustment: workout d3add3ad-0000-0000-0000-000000000003 names a session that is not an id',
+  'targets sent in place of a session id are refused'
+);
+
+-- ── A timed session has no distance to match ───────────────────────────────
+insert into padj_ids
+select 'timed', apply_plan_adjustment('b3adb3ad-0000-0000-0000-000000000001', 'missed_session', 0, 'w0-timed',
+  jsonb_build_array(pg_temp.ch('03', 0, 'easy', 8000, 'tempo', 8000, pg_temp.src('08'))));
+
+select is(
+  pg_temp.shape('03') || ' ' || coalesce(pg_temp.steps('03')::text, 'no steps'),
+  '0:tempo:8000.00:-:T:305:10:150-165:6-7 no steps',
+  'a missed session with no distance gives its paces and neither steps nor duration'
+);
+select is(
+  revert_plan_adjustment((select id from padj_ids where label = 'timed')),
+  1,
+  'and reverts'
+);
+
+-- ── Targets the call sends are not read ────────────────────────────────────
+insert into padj_ids
+select 'smuggle', apply_plan_adjustment('b3adb3ad-0000-0000-0000-000000000001', 'missed_session', 0, 'w0-smuggle',
+  jsonb_build_array(jsonb_set(
+    pg_temp.ch('03', 0, 'easy', 8000, 'tempo', 8000, pg_temp.src('01')),
+    '{after}',
+    pg_temp.ch('03', 0, 'easy', 8000, 'tempo', 8000)->'after' || jsonb_build_object(
+      'target_pace_sec_per_km', 200,
+      'pace_zone', 'R',
+      'target_duration_seconds', 9000,
+      'structure', '{"repeats":{"count":30,"distance_m":1000,"pace_sec_per_km":200,"recovery_distance_m":0,"recovery_pace":"jog"}}'::jsonb))));
+
+select is(
+  pg_temp.shape('03'),
+  '0:tempo:8000.00:2400:T:300:10:150-165:6-7',
+  'a faster pace and a longer duration sent in the call are ignored'
+);
+select is(
+  pg_temp.steps('03'),
+  pg_temp.steps('01'),
+  'and so are harder steps: the day holds the missed session''s own'
+);
+
+select * from finish();
+rollback;

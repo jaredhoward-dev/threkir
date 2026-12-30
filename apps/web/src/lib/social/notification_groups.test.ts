@@ -239,6 +239,30 @@ test('groupNotifications: club posts collapse per club', () => {
 	assert.equal(groups[0].otherCount, 1);
 });
 
+test('groupNotifications: plan adjustment notices collapse per plan, apart from AI edits', () => {
+	const groups = groupNotifications(
+		[
+			n({ id: 'a1', kind: 'plan_adjusted', plan_id: 'p1', created_at: ago(1000) }),
+			n({ id: 'a2', kind: 'plan_adjusted', plan_id: 'p1', created_at: ago(2000) }),
+			n({ id: 'a3', kind: 'plan_adjusted', plan_id: 'p2', created_at: ago(3000) }),
+			n({ id: 'e1', kind: 'plan_ai_edit', plan_id: 'p1', created_at: ago(4000) }),
+			n({ id: 'a4', kind: 'plan_adjusted', created_at: ago(5000) }),
+			n({ id: 'a5', kind: 'plan_adjusted', created_at: ago(6000) }),
+		],
+		NOW,
+	);
+	assert.deepEqual(
+		groups.map((g) => [g.lead.id, g.otherCount]),
+		[
+			['a1', 1],
+			['a3', 0],
+			['e1', 0],
+			['a4', 0],
+			['a5', 0],
+		],
+	);
+});
+
 test('groupNotifications: join requests collapse per club, edits per event, deleted-event cancels never', () => {
 	const groups = groupNotifications(
 		[

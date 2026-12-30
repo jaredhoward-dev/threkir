@@ -241,6 +241,9 @@
 		/// The race day the preset is built around and the race's name: the
 		/// plan ends on that day with the race as its one A race (#1294).
 		initialRace?: { date: string; name: string | null } | null;
+		/// Told the plan's race day whenever it changes, and null when the
+		/// plan has none: the host's race-plan offer follows the wizard.
+		onraceday?: (raceDateIso: string | null) => void;
 		/// The chained start floor a race page's "Add to my season" hands over;
 		/// an AI fill that re-derives the dates from a race keeps to it too.
 		notBeforeIso?: string | null;
@@ -265,6 +268,7 @@
 		initialStartDate,
 		initialWeeks,
 		initialRace,
+		onraceday,
 		notBeforeIso,
 		raceListingId,
 		initialDescription,
@@ -375,6 +379,10 @@
 	// by hand is left alone.
 	let aiRaceStart = $state<string | null>(null);
 	let raceDay = $state<{ date: string; name: string | null } | null>(untrack(() => initialRace ?? null));
+	$effect(() => {
+		const date = raceDay?.date ?? null;
+		untrack(() => onraceday?.(date));
+	});
 
 	const AI_ASSUMPTION_KEYS: Record<PlanRequestAssumption, MessageKey> = {
 		goal_event_default: 'planEditor.aiAssumptionGoalEventDefault',

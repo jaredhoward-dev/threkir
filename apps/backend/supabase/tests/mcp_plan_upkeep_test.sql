@@ -220,6 +220,7 @@ create temporary table withheld on commit drop as
   select pg_temp.connector('mcp_pause_training_plan(' || pg_temp.w('1000b') || ')') as r;
 select is((select jsonb_build_array(r -> 'name', r -> 'name_withheld') from withheld), '[null, true]', 'pausing it withholds the name');
 update training_plans set name = 'Winter 10k', status = 'active' where id = pg_temp.id('1000b');
+update training_plans set last_pause_started_at = null, last_pause_ended_at = null where id = pg_temp.id('1000b');
 
 -- ── Pause and resume ──
 select is(pg_temp.connector('mcp_pause_training_plan(' || pg_temp.w('1000b') || ')') -> 'status', '"paused"', 'a plan is paused');
@@ -250,7 +251,9 @@ select pg_temp.connector('mcp_pause_training_plan(' || pg_temp.w('1000b') || ')'
 select throws_like($$ select pg_temp.connector('mcp_resume_training_plan(' || pg_temp.w('1000b') || ', current_date + 41)') $$,
   'Resuming this plan now moves nothing%', 'a move that is not needed is not made');
 select is(pg_temp.connector('mcp_resume_training_plan(' || pg_temp.w('1000b') || ')') -> 'weeks_moved', '0', 'paused and resumed the same week needs no date');
-select is(pg_temp.b(), pg_temp.a(), 'and leaves the plan as it was');
+select is(pg_temp.b() #- '{plan,last_pause_started_at}' #- '{plan,last_pause_ended_at}',
+  pg_temp.a() #- '{plan,last_pause_started_at}' #- '{plan,last_pause_ended_at}',
+  'and leaves the plan as it was, but for the dates of that pause');
 
 -- ── 4. The app's shift ──
 select results_eq(

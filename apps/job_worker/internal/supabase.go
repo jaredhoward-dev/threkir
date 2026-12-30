@@ -2562,6 +2562,9 @@ func exportPersonalDataSpecs(uid string) []exportTableSpec {
 		// connected assistant saved, and the ones it drafted.
 		{name: "plan_changes.json", table: schema.TablePlanChanges, filter: uidEq, sel: "*"},
 		{name: "plan_change_drafts.json", table: schema.TablePlanChangeDrafts, filter: uidEq, sel: "*"},
+		// plan_adjustments — adjustments the subject's plan made to itself
+		// around missed sessions, with each workout before and after.
+		{name: "plan_adjustments.json", table: schema.TablePlanAdjustments, filter: uidEq, sel: "*"},
 		// training_plan_drafts: whole plans a connected app drafted for the subject
 		// to start in the app (decisions § 3115).
 		{name: "training_plan_drafts.json", table: schema.TableTrainingPlanDrafts, filter: uidEq, sel: "*"},

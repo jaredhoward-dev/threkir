@@ -8111,6 +8111,15 @@
       }
     }
   },
+  "profileNotifPlanAdjusted": "A plan you assigned to {name} adjusted itself after missed training",
+  "@profileNotifPlanAdjusted": {
+    "description": "Notification text for a coach when a plan the coach assigned to an athlete adjusted itself after the athlete missed training",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "profileNotifPlanChangeRequest": "{name} suggested a change to a plan you assigned",
   "@profileNotifPlanChangeRequest": {
     "description": "Notification text for a coach whose athlete suggested a change to a plan the coach assigned",
@@ -14545,7 +14554,7 @@
       }
     }
   },
-  "proSubscribeSubtitleConfigured": "10 AI coach messages a day + priority processing. Auto-renews monthly until cancelled in Settings → Subscriptions.",
+  "proSubscribeSubtitleConfigured": "Auto-renews monthly until cancelled in Settings → Subscriptions.",
   "@proSubscribeSubtitleConfigured": {
     "description": "Pro tile subtitle when in-app purchase is configured"
   },
@@ -14589,7 +14598,7 @@
       }
     }
   },
-  "proSubscribeSubtitleConfiguredAnnual": "10 AI coach messages a day + priority processing. Billed once a year. Auto-renews yearly until cancelled in Settings → Subscriptions.",
+  "proSubscribeSubtitleConfiguredAnnual": "Billed once a year. Auto-renews yearly until cancelled in Settings → Subscriptions.",
   "@proSubscribeSubtitleConfiguredAnnual": {
     "description": "Pro subscribe tile subtitle when the yearly plan is selected: billing period and renewal terms"
   },
@@ -14765,6 +14774,38 @@
   "proSupportSubtitle": "One-off donation in your browser",
   "@proSupportSubtitle": {
     "description": "Subtitle of the Support the app tile"
+  },
+  "proBenefitsTitle": "What you get with Pro",
+  "@proBenefitsTitle": {
+    "description": "Heading above the list of what a Pro subscription gives, on the Pro screen"
+  },
+  "proBenefitRacePlan": "When you open your race plan after missing a key session, a long run or several days in a row, it adjusts itself.",
+  "@proBenefitRacePlan": {
+    "description": "First Pro benefit: the training plan for a race re-plans itself after a missed run. The free app only suggests a change the runner must accept"
+  },
+  "proBenefitCoach": "10 AI Coach messages a day instead of 2, with longer answers.",
+  "@proBenefitCoach": {
+    "description": "Pro benefit: the AI Coach daily message limit is 10 instead of the free 2, and answers may be longer"
+  },
+  "proBenefitPlatePhoto": "Log a meal by taking a photo of it.",
+  "@proBenefitPlatePhoto": {
+    "description": "Pro benefit: log food from a photo of the meal"
+  },
+  "proBenefitRouteGen": "Better loop routes, closer to the distance you ask for.",
+  "@proBenefitRouteGen": {
+    "description": "Pro benefit: the route builder's generated loops are better and closer to the asked distance. Free runners still get generated loops"
+  },
+  "proBenefitMapMatch": "Your runs are matched to roads sooner.",
+  "@proBenefitMapMatch": {
+    "description": "Pro benefit: a recorded run is matched to roads ahead of free runners' runs"
+  },
+  "proPurchasePending": "Your payment is still going through. Pro turns on when it is done.",
+  "@proPurchasePending": {
+    "description": "Banner after a Pro purchase the store accepted but has not charged yet (a pending payment)"
+  },
+  "proPurchaseUnavailable": "You can't buy Pro on this phone right now. Check that you are signed in to the app store.",
+  "@proPurchaseUnavailable": {
+    "description": "Banner when the store says this device or account cannot buy right now"
   },
   "aboutTitle": "About & updates",
   "@aboutTitle": {
@@ -30206,6 +30247,143 @@
   "@planBreakWeeksMore": {
     "description": "Accessible label of the button raising how many weeks run again"
   },
+  "planAdjustTitle": "We adjusted your plan",
+  "@planAdjustTitle": {
+    "description": "Heading of the card saying the Pro plan adjusted itself"
+  },
+  "planAdjustWhyMissedSession": "You missed a key session, so we moved it to an easy day.",
+  "@planAdjustWhyMissedSession": {
+    "description": "Why the plan adjusted itself: a workout was missed"
+  },
+  "planAdjustWhyMissedLongRun": "You missed a long run, so we made your next long run longer and your easy runs shorter.",
+  "@planAdjustWhyMissedLongRun": {
+    "description": "Why the plan adjusted itself: the long run was missed"
+  },
+  "planAdjustWhyMissedDays": "You missed several days in a row, so we made your first sessions back easier.",
+  "@planAdjustWhyMissedDays": {
+    "description": "Why the plan adjusted itself: several days were missed"
+  },
+  "planAdjustWhyPauseReturn": "You are back from a break, so we made your first week back lighter.",
+  "@planAdjustWhyPauseReturn": {
+    "description": "Why the plan adjusted itself: the runner is back from a break"
+  },
+  "planAdjustLineMoved": "{workout}: {fromDay} → {toDay}",
+  "@planAdjustLineMoved": {
+    "description": "One changed workout that only moved day: the workout (kind and distance), the weekday + date it was on and the one it is on now",
+    "placeholders": {
+      "workout": {
+        "type": "String"
+      },
+      "fromDay": {
+        "type": "String"
+      },
+      "toDay": {
+        "type": "String"
+      }
+    }
+  },
+  "planAdjustLineChanged": "{day}: {before} → {after}",
+  "@planAdjustLineChanged": {
+    "description": "One changed workout that kept its day: the weekday + date, what it was and what it is now (kind and distance)",
+    "placeholders": {
+      "day": {
+        "type": "String"
+      },
+      "before": {
+        "type": "String"
+      },
+      "after": {
+        "type": "String"
+      }
+    }
+  },
+  "planAdjustLineMovedAndChanged": "{before}, {fromDay} → {after}, {toDay}",
+  "@planAdjustLineMovedAndChanged": {
+    "description": "One changed workout that moved day and changed: what it was and its weekday + date, then what it is now and its weekday + date",
+    "placeholders": {
+      "before": {
+        "type": "String"
+      },
+      "fromDay": {
+        "type": "String"
+      },
+      "after": {
+        "type": "String"
+      },
+      "toDay": {
+        "type": "String"
+      }
+    }
+  },
+  "planAdjustKeep": "Keep the original week",
+  "@planAdjustKeep": {
+    "description": "Button that undoes the plan's own adjustment and restores the week as it was"
+  },
+  "planAdjustKept": "Your original week is back.",
+  "@planAdjustKept": {
+    "description": "Banner after the original week was restored"
+  },
+  "planAdjustKeptSome": "{total, plural, =1{{restored} of 1 run went back.} other{{restored} of {total} runs went back.}} The others are already done or have changed.",
+  "@planAdjustKeptSome": {
+    "description": "Banner after Keep the original week put back only some of the changed runs: how many went back, out of how many the adjustment changed",
+    "placeholders": {
+      "restored": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "planAdjustKeptNone": "Nothing could be put back. Those runs are already done or have changed.",
+  "@planAdjustKeptNone": {
+    "description": "Banner after Keep the original week found nothing it could put back"
+  },
+  "planAdjustState": "{day} · {workout}",
+  "@planAdjustState": {
+    "description": "A run as the free runner's line names it: the weekday + date, then the kind and distance",
+    "placeholders": {
+      "day": {
+        "type": "String"
+      },
+      "workout": {
+        "type": "String"
+      }
+    }
+  },
+  "planAdjustKeepFailed": "Couldn't bring your original week back: {error}",
+  "@planAdjustKeepFailed": {
+    "description": "Banner when restoring the original week failed, with the reason",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "planAdjustFailed": "Couldn't adjust your plan: {error}",
+  "@planAdjustFailed": {
+    "description": "Banner when the plan could not adjust itself, with the reason",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "planAdjustFreeLine": "{count, plural, =0{With Pro, your plan would have changed {before} to {after}.} =1{With Pro, your plan would have changed {before} to {after}, and 1 more run.} other{With Pro, your plan would have changed {before} to {after}, and {count} more runs.}}",
+  "@planAdjustFreeLine": {
+    "description": "One line for a runner without Pro: the one change Pro would have made (what a run was, and what it would have become), and how many more runs it would have changed. Nothing was changed.",
+    "placeholders": {
+      "before": {
+        "type": "String"
+      },
+      "after": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "missedPromptTitle": "Missed: {kind} on {day}",
   "@missedPromptTitle": {
     "description": "Heading of the missed-workout prompt on the Today card: the workout kind and the weekday + date it was scheduled",
@@ -30657,6 +30835,75 @@
   "planNewDobHintHealthDataAction": "Review consent",
   "@planNewDobHintHealthDataAction": {
     "description": "Button opening the Body metrics page, where health-data consent is reviewed."
+  },
+  "planTrialTitle": "Try Pro free for {duration}",
+  "@planTrialTitle": {
+    "description": "Title of the sheet offering a store free trial of Pro after a runner creates a plan for a race. duration is a proIntroDays/Weeks/Months/Years phrase, e.g. \"14 days\"",
+    "placeholders": {
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "planTrialBody": "With Pro, your plan adjusts itself when you open it after missing a key session, a long run or several days in a row.",
+  "@planTrialBody": {
+    "description": "What the Pro trial unlocks, one plain sentence"
+  },
+  "planTrialChargeAnnual": "You pay {price} on {date}, then every year until you cancel.",
+  "@planTrialChargeAnnual": {
+    "description": "When the first payment is taken and how it renews, for the yearly plan. price is the store-localised price; date is the first charge date in the reader's locale",
+    "placeholders": {
+      "price": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "planTrialChargeMonthly": "You pay {price} on {date}, then every month until you cancel.",
+  "@planTrialChargeMonthly": {
+    "description": "When the first payment is taken and how it renews, for the monthly plan. price is the store-localised price; date is the first charge date in the reader's locale",
+    "placeholders": {
+      "price": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "planTrialCancelIos": "To cancel before then, open Settings on your iPhone, tap your name, then Subscriptions.",
+  "@planTrialCancelIos": {
+    "description": "How to cancel the trial on an iPhone. Use Apple's own names for Settings and Subscriptions in this language"
+  },
+  "planTrialCancelAndroid": "To cancel before then, open Google Play, tap your profile picture, then Payments and subscriptions.",
+  "@planTrialCancelAndroid": {
+    "description": "How to cancel the trial on Android. Use Google Play's own name for Payments and subscriptions in this language"
+  },
+  "planTrialStart": "Start free trial",
+  "@planTrialStart": {
+    "description": "Button that starts the store free trial"
+  },
+  "planTrialNotNow": "Not now",
+  "@planTrialNotNow": {
+    "description": "Button that closes the trial offer without starting it"
+  },
+  "planTrialCancelled": "Nothing was charged. Your plan is saved.",
+  "@planTrialCancelled": {
+    "description": "Shown on the trial sheet after the runner backed out of the store's payment sheet"
+  },
+  "planTrialFailed": "The trial could not start. Your plan is saved.",
+  "@planTrialFailed": {
+    "description": "Shown on the trial sheet when the store could not complete the purchase"
+  },
+  "planTrialStarted": "Pro is on. Your plan now adjusts itself when you open it after missing a key session, a long run or several days in a row.",
+  "@planTrialStarted": {
+    "description": "Shown on the trial sheet once the trial has started"
+  },
+  "planTrialDone": "See my plan",
+  "@planTrialDone": {
+    "description": "Button that closes the trial sheet after the trial started and opens the new plan"
   },
   "messagesAiTag": "AI",
   "@messagesAiTag": {
