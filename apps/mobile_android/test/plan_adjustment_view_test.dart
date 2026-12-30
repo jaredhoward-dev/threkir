@@ -1,7 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import '../lib/plan_adjustment_view.dart';
+import '../lib/plan_adjustments_store.dart'
+    show PlanAdjustmentRefusal, planAdjustmentRefusal;
 import 'package:core_models/core_models.dart';
+import 'package:supabase_flutter/supabase_flutter.dart'
+    show PostgrestException;
 
 import '../lib/plan_auto_adjust.dart';
 import '../lib/plan_break.dart';
@@ -26,12 +30,13 @@ Map<String, Object?> _change(String id, Map<String, Object?> before,
 PlanAdjustmentRecord _record(String id, DateTime createdAt,
         {DateTime? revertedAt,
         Object? changes,
+        String? occurrenceKey,
         String trigger = 'missed_session'}) =>
     PlanAdjustmentRecord(
       id: id,
       trigger: trigger,
       weekIndex: 3,
-      occurrenceKey: 'key-$id',
+      occurrenceKey: occurrenceKey ?? 'key-$id',
       createdAt: createdAt,
       revertedAt: revertedAt,
       lines: planAdjustmentLinesFromJson(changes ??
@@ -55,6 +60,13 @@ AutoAdjustPause? _pause(Object? pref,
         dismissalLoaded: loaded,
         offerShowing: showing,
         dismissedPref: pref);
+
+AutoAdjustPause? _enginePause(Object? pref, AutoAdjustPause? resumed) =>
+    planPauseForEngine(
+        dismissalLoaded: true,
+        offerShowing: false,
+        resumed: resumed,
+        answeredBreak: _pause(pref));
 
 void main() {
   final now = DateTime.utc(2026, 3, 20, 9);
@@ -260,12 +272,77 @@ void main() {
     expect(planAdjustmentCoversRecentMiss(null, now), isFalse);
   });
 
+  test('an occurrence already adjusted is handled, reverted or not', () {
+    final keys = handledOccurrenceKeys([
+      _record('a1', DateTime.utc(2026, 3, 19, 9),
+          occurrenceKey: 'k1', revertedAt: now),
+      _record('a2', DateTime.utc(2026, 3, 19, 9), occurrenceKey: 'k2'),
+    ]);
+    expect(keys.contains('k1'), isTrue);
+    expect(keys.contains('k2'), isTrue);
+    expect(keys.contains('k3'), isFalse);
+  });
+
+  test('each server refusal maps to its own state', () {
+    expect(
+        planAdjustmentRefusal(
+            const PostgrestException(message: 'pro_required', code: 'PADJ1')),
+        PlanAdjustmentRefusal.proRequired);
+    expect(
+        planAdjustmentRefusal(
+            const PostgrestException(message: 'stale', code: 'PADJ3')),
+        PlanAdjustmentRefusal.stale);
+    for (final code in ['22023', '42501']) {
+      expect(planAdjustmentRuleRefusal(code), isTrue, reason: code);
+      expect(
+          planAdjustmentRefusal(PostgrestException(message: '', code: code)),
+          isNull,
+          reason: code);
+    }
+  });
+
+  test('a network failure and anything unknown is a plain failure', () {
+    const timeout = PostgrestException(message: '', code: '57014');
+    expect(planAdjustmentRefusal(Exception('Failed to fetch')), isNull);
+    expect(planAdjustmentRefusal(timeout), isNull);
+    expect(planAdjustmentRuleRefusal(timeout.code), isFalse);
+    expect(planAdjustmentRuleRefusal(null), isFalse);
+    expect(planAdjustmentRefusal('PADJ1'), isNull);
+  });
+
   test('a rule or ownership refusal is told from other failures', () {
     expect(planAdjustmentRuleRefusal('22023'), isTrue);
     expect(planAdjustmentRuleRefusal('42501'), isTrue);
     expect(planAdjustmentRuleRefusal('57014'), isFalse);
     expect(planAdjustmentRuleRefusal('PADJ1'), isFalse);
     expect(planAdjustmentRuleRefusal(null), isFalse);
+  });
+
+  test('the message alone never decides: a Pro refusal is read from the code',
+      () {
+    const messageOnly = PostgrestException(message: 'pro_required');
+    expect(planAdjustmentRefusal(messageOnly), isNull);
+    expect(planAdjustmentRuleRefusal(messageOnly.code), isFalse);
+  });
+
+  test(
+      "the engine's own key for a reverted adjustment still counts as "
+      'handled', () {
+    final key = autoAdjustKey('plan-1', AutoAdjustTrigger.missedLongRun, 2);
+    expect(key, 'missed_long_run:plan-1:w2');
+    final keys = handledOccurrenceKeys([
+      _record('a1', DateTime.utc(2026, 3, 19, 9),
+          occurrenceKey: key, revertedAt: now),
+    ]);
+    expect(keys.contains(key), isTrue);
+    expect(
+        keys.contains(
+            autoAdjustKey('plan-1', AutoAdjustTrigger.missedLongRun, 3)),
+        isFalse);
+    expect(
+        keys.contains(
+            autoAdjustKey('plan-1', AutoAdjustTrigger.missedSession, 2)),
+        isFalse);
   });
 
   test('a break the runner kept the plan through is the pause', () {
@@ -277,6 +354,44 @@ void main() {
   test('no pause is passed while the break offer shows or loads', () {
     expect(_pause(_pref, showing: true), isNull);
     expect(_pause(_pref, loaded: false), isNull);
+  });
+
+  test('a resume outranks an older answered break', () {
+    final pause = _enginePause(
+        _pref,
+        storedPlanPause(
+            startedAt: DateTime(2026, 3, 14, 9),
+            endedAt: DateTime(2026, 3, 20, 9)));
+    expect(pause?.fromIso, '2026-03-14');
+    expect(pause?.untilIso, '2026-03-20');
+  });
+
+  test('a break kept after the resume outranks it, and the resume wins a tie',
+      () {
+    final older = _enginePause(
+        _pref,
+        storedPlanPause(
+            startedAt: DateTime(2026, 2, 1, 9),
+            endedAt: DateTime(2026, 2, 20, 9)));
+    expect(older?.fromIso, '2026-03-01');
+    expect(older?.untilIso, '2026-03-12');
+    final sameDay = _enginePause(
+        _pref,
+        storedPlanPause(
+            startedAt: DateTime(2026, 3, 5, 9),
+            endedAt: DateTime(2026, 3, 12, 9)));
+    expect(sameDay?.fromIso, '2026-03-05');
+    expect(sameDay?.untilIso, '2026-03-12');
+  });
+
+  test('a resume that reads wrong leaves the kept break as the pause', () {
+    final pause = _enginePause(
+        _pref,
+        storedPlanPause(
+            startedAt: DateTime(2026, 3, 20, 9),
+            endedAt: DateTime(2026, 3, 14, 9)));
+    expect(pause?.fromIso, '2026-03-01');
+    expect(pause?.untilIso, '2026-03-12');
   });
 
   test("another plan's break is not this plan's pause", () {
@@ -314,6 +429,21 @@ void main() {
       expect(breakAnswerWasDismissal(bad), isFalse, reason: '$bad');
     }
     expect(_pause(accepted), isNull);
+  });
+
+  test('a resume is still the pause when the last break was accepted', () {
+    const accepted = {
+      'plan_id': 'plan-1',
+      'from': '2026-03-01',
+      'until': '2026-03-12',
+    };
+    final pause = _enginePause(
+        accepted,
+        storedPlanPause(
+            startedAt: DateTime(2026, 3, 14, 9),
+            endedAt: DateTime(2026, 3, 20, 9)));
+    expect(pause?.fromIso, '2026-03-14');
+    expect(pause?.untilIso, '2026-03-20');
   });
 
   test('every adjustment row gives the engine its key once, reverted or not',
@@ -432,19 +562,21 @@ void main() {
     });
   });
 
-  test('the plan row gives the pause it was last resumed from', () {
+  test('the plan row gives the pause it was last resumed from, on any device',
+      () {
     final pause = storedPlanPause(
         startedAt: DateTime(2026, 3, 1, 9),
         endedAt: DateTime(2026, 3, 12, 18, 30));
     expect(pause?.fromIso, '2026-03-01');
     expect(pause?.untilIso, '2026-03-12');
+    expect(_enginePause(null, pause), same(pause));
     final sameDay = storedPlanPause(
         startedAt: DateTime(2026, 3, 1, 9), endedAt: DateTime(2026, 3, 1, 17));
     expect(sameDay?.fromIso, '2026-03-01');
     expect(sameDay?.untilIso, '2026-03-01');
   });
 
-  test('the stored pause is read in local days', () {
+  test("the stored pause is read in the runner's own days", () {
     final pause = storedPlanPause(
         startedAt: DateTime(2026, 3, 1, 0, 30).toUtc(),
         endedAt: DateTime(2026, 3, 12, 23, 30).toUtc());
@@ -452,7 +584,9 @@ void main() {
     expect(pause?.untilIso, '2026-03-12');
   });
 
-  test('a plan never resumed, or dates that run backwards, is no pause', () {
+  test(
+      'a plan never resumed, or one whose dates do not read, has no stored '
+      'pause', () {
     final at = DateTime(2026, 3, 12, 9);
     expect(storedPlanPause(startedAt: null, endedAt: null), isNull);
     expect(storedPlanPause(startedAt: at, endedAt: null), isNull);

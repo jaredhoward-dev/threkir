@@ -3,14 +3,14 @@ import type { GuideTranslation } from '../../types';
 export const translation: GuideTranslation = {
 	id: 'your-plan-adjusts-when-you-miss-a-session',
 	title: 'Votre plan s\'adapte quand vous manquez une séance',
-	summary: 'Avec Pro, votre plan modifie vos prochaines sorties quand vous manquez une séance clé, une sortie longue ou plusieurs jours, et vous pouvez toujours garder la semaine d\'origine.',
+	summary: 'Avec Pro, votre plan modifie vos prochaines courses quand vous manquez une séance clé, une sortie longue ou plusieurs jours, et vous pouvez toujours garder la semaine d\'origine.',
 	sections: [
 		{
 			heading: 'Ce que ça fait',
 			blocks: [
 				{
 					type: 'p',
-					text: 'La vie bouscule parfois un plan. Quand vous manquez une séance clé, une sortie longue ou plusieurs jours de suite, Threkir calcule à quoi devraient ressembler vos prochaines sorties et, avec Pro, les modifie pour vous. Vous n\'avez rien à toucher.',
+					text: 'La vie bouscule parfois un plan. Quand vous manquez une séance clé, une sortie longue ou plusieurs jours de suite, Threkir calcule à quoi devraient ressembler vos prochaines courses et, avec Pro, les modifie pour vous. Vous n\'avez rien à toucher.',
 				},
 				{
 					type: 'p',
@@ -32,7 +32,7 @@ export const translation: GuideTranslation = {
 				},
 				{
 					type: 'p',
-					text: 'Threkir vérifie quand vous ouvrez votre plan. Une modification apparaît donc la prochaine fois que vous le regardez, pas au moment où vous manquez une sortie. Une sortie facile manquée est simplement laissée de côté : rien ne change pour elle.',
+					text: 'Threkir vérifie quand vous ouvrez votre plan. Une modification apparaît donc la prochaine fois que vous le regardez, pas au moment où vous manquez une course. Une course facile manquée est simplement laissée de côté : rien ne change pour elle.',
 				},
 			],
 		},
