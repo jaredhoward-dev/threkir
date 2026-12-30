@@ -4505,5 +4505,114 @@
       "live-tracking-and-safety",
       "import-your-history"
     ]
+  },
+  {
+    "id": "your-plan-adjusts-when-you-miss-a-session",
+    "lang": "es",
+    "title": "Tu plan se ajusta cuando te saltas una sesión",
+    "summary": "Con Pro, tu plan de entrenamiento cambia por ti el resto de la semana cuando te saltas una sesión, y siempre puedes conservar la semana original.",
+    "kind": "explainer",
+    "category": "running",
+    "audience": [
+      "runner"
+    ],
+    "requires": [
+      "pro"
+    ],
+    "platforms": [
+      "web",
+      "android",
+      "ios"
+    ],
+    "routes": [
+      "/plans/[id]"
+    ],
+    "sections": [
+      {
+        "heading": "Qué hace",
+        "blocks": [
+          {
+            "type": "p",
+            "text": "A veces surgen imprevistos que complican un plan. Cuando te saltas una sesión, Threkir calcula cómo debería quedar el resto de esa semana y, con Pro, lo cambia por ti. No tienes que tocar nada."
+          },
+          {
+            "type": "p",
+            "text": "Después de un cambio, tu plan muestra qué cambió y por qué."
+          }
+        ]
+      },
+      {
+        "heading": "Qué lo activa",
+        "blocks": [
+          {
+            "type": "list",
+            "items": [
+              "Te saltas una sesión.",
+              "Te saltas una tirada larga.",
+              "Te saltas varios días seguidos.",
+              "Vuelves después de pausar tu plan."
+            ]
+          },
+          {
+            "type": "p",
+            "text": "Threkir lo comprueba cuando abres la app, así que el cambio aparece la próxima vez que mires, no en el momento en que te saltas un entrenamiento."
+          }
+        ]
+      },
+      {
+        "heading": "Qué no hace nunca",
+        "blocks": [
+          {
+            "type": "list",
+            "items": [
+              "Nunca pide correr más de lo que la semana tenía antes del cambio.",
+              "Nunca mueve el día de tu carrera.",
+              "Nunca toca la puesta a punto, las semanas más suaves antes de tu carrera, ni la semana de la carrera.",
+              "Nunca cambia días que ya han pasado.",
+              "Nunca cambia un plan que te dio tu entrenador."
+            ]
+          },
+          {
+            "type": "note",
+            "tone": "tip",
+            "text": "Una sesión puede pasar a otro día de la misma semana, acortarse o quitarse. Nada pasa a otra semana."
+          }
+        ]
+      },
+      {
+        "heading": "Conservar la semana original",
+        "blocks": [
+          {
+            "type": "p",
+            "text": "Si prefieres la semana como estaba, elige conservar la semana original donde se muestra el cambio. Tus sesiones vuelven a los días y las distancias que tenían antes."
+          },
+          {
+            "type": "p",
+            "text": "Puedes hacerlo incluso después de que termine tu Pro."
+          }
+        ]
+      },
+      {
+        "heading": "Pro y gratis",
+        "blocks": [
+          {
+            "type": "p",
+            "text": "Tu plan de entrenamiento es gratis. También lo son las sugerencias que aceptas tú, como recuperar una tirada larga que te saltaste."
+          },
+          {
+            "type": "p",
+            "text": "El ajuste automático del plan forma parte de Pro. Sin Pro tu plan se queda como está, y Threkir te dice qué habría cambiado Pro."
+          },
+          {
+            "type": "p",
+            "text": "Consulta [[guide:what-pro-includes|Qué incluye Pro]] o abre [[route:/settings/upgrade|Pro y apoyo]]."
+          }
+        ]
+      }
+    ],
+    "related": [
+      "what-pro-includes",
+      "adjust-a-plan-with-ai"
+    ]
   }
 ]

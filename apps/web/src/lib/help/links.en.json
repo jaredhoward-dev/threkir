@@ -387,5 +387,14 @@
     "title": "Record your first run",
     "kind": "start",
     "category": "running"
+  },
+  {
+    "id": "your-plan-adjusts-when-you-miss-a-session",
+    "title": "Your plan adjusts when you miss a session",
+    "kind": "explainer",
+    "category": "running",
+    "routes": [
+      "/plans/[id]"
+    ]
   }
 ]
