@@ -73,6 +73,17 @@ class SupabasePlanAdjustmentsApi implements PlanAdjustmentsApi {
   }
 }
 
+/// The adjustment a host other than the plan screen (Home) holds its cards
+/// about a miss back for: [latestPlanAdjustment] over the plan's recent rows.
+/// Throws what the read threw; the host catches it.
+Future<PlanAdjustmentRecord?> readShownPlanAdjustment(
+    PlanAdjustmentsApi api, String planId, DateTime now) async {
+  final rows = await api
+      .recent(planId, planAdjustmentShownSince(now))
+      .timeout(kBackendLoadTimeout);
+  return latestPlanAdjustment(rows, now);
+}
+
 /// Why `apply_plan_adjustment` wrote nothing, for the answers the client
 /// handles without calling it a failure.
 enum PlanAdjustmentRefusal { proRequired, coachAssignedPlan, stale }
@@ -123,8 +134,12 @@ class PlanAdjustmentsController extends ChangeNotifier {
   bool _disposed = false;
   bool? _pro;
   final Map<String, int> _attempts = {};
-  ({String planId, DateTime now, AutoAdjustResult? Function()? propose})?
-      _queued;
+  ({
+    String planId,
+    DateTime now,
+    AutoAdjustResult? Function()? propose,
+    bool describeToFree,
+  })? _queued;
 
   /// The applied adjustment the card shows, if any.
   PlanAdjustmentRecord? get shown => _shown;
@@ -153,24 +168,32 @@ class PlanAdjustmentsController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Reads the plan's adjustments, then acts on [propose]'s result. [propose]
-  /// is null when the plan must not adjust itself now (not active, a break
+  /// Reads the plan's adjustments, then acts on [propose]'s result. With
+  /// [describeToFree] false a runner who is not Pro is told nothing: the host
+  /// cannot say Pro would have adjusted this plan (a coach assigned it).
+  /// [propose] is null when the plan must not adjust itself now (not active, a break
   /// offer on screen, the runs not known): the card still shows what was
   /// applied before. Never throws.
   Future<void> sync({
     required String planId,
     required DateTime now,
     required AutoAdjustResult? Function()? propose,
+    bool describeToFree = true,
   }) async {
     if (_disposed) return;
     if (_syncing) {
-      _queued = (planId: planId, now: now, propose: propose);
+      _queued = (
+        planId: planId,
+        now: now,
+        propose: propose,
+        describeToFree: describeToFree,
+      );
       return;
     }
     _syncing = true;
     var changed = false;
     try {
-      changed = await _sync(planId, now, propose);
+      changed = await _sync(planId, now, propose, describeToFree);
     } catch (e, s) {
       debugPrint('plan adjustments: sync failed: $e\n$s');
     } finally {
@@ -183,13 +206,17 @@ class PlanAdjustmentsController extends ChangeNotifier {
       onChanged();
     } else if (queued != null) {
       await sync(
-          planId: queued.planId, now: queued.now, propose: queued.propose);
+        planId: queued.planId,
+        now: queued.now,
+        propose: queued.propose,
+        describeToFree: queued.describeToFree,
+      );
     }
   }
 
   /// True when the host must read the plan again.
   Future<bool> _sync(String planId, DateTime now,
-      AutoAdjustResult? Function()? propose) async {
+      AutoAdjustResult? Function()? propose, bool describeToFree) async {
     final List<PlanAdjustmentRecord> rows;
     try {
       rows = await api.recent(planId, planAdjustmentShownSince(now)).timeout(kBackendLoadTimeout);
@@ -227,7 +254,7 @@ class PlanAdjustmentsController extends ChangeNotifier {
       }
     }
     if (_pro != true) {
-      _set(shown: shown, proWould: result);
+      _set(shown: shown, proWould: describeToFree ? result : null);
       return false;
     }
     final attempts = _attempts[key] ?? 0;
@@ -242,7 +269,7 @@ class PlanAdjustmentsController extends ChangeNotifier {
       switch (planAdjustmentRefusal(e)) {
         case PlanAdjustmentRefusal.proRequired:
           _pro = false;
-          _set(shown: shown, proWould: result);
+          _set(shown: shown, proWould: describeToFree ? result : null);
           return false;
         case PlanAdjustmentRefusal.coachAssignedPlan:
           _attempts[key] = _maxAttempts;

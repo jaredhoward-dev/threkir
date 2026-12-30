@@ -8,6 +8,7 @@ import '../l10n/locale_support.dart';
 import '../plan_adjustment_view.dart';
 import '../plan_adjustments_store.dart';
 import '../plan_auto_adjust.dart';
+import '../screens/help_screen.dart' show openGuide;
 import '../training.dart' show fmtKm, parseIsoDate, workoutKindFromDb;
 import '../training_labels.dart';
 import 'pro_upsell_link.dart';
@@ -29,18 +30,14 @@ class PlanAdjustmentCard extends StatelessWidget {
     this.onSeePro,
   });
 
-  static String _why(AppLocalizations l10n, String trigger) {
-    if (trigger == AutoAdjustTrigger.missedLongRun.wire) {
-      return l10n.planAdjustWhyMissedLongRun;
-    }
-    if (trigger == AutoAdjustTrigger.missedDays.wire) {
-      return l10n.planAdjustWhyMissedDays;
-    }
-    if (trigger == AutoAdjustTrigger.pauseReturn.wire) {
-      return l10n.planAdjustWhyPauseReturn;
-    }
-    return l10n.planAdjustWhyMissedSession;
-  }
+  static String _why(AppLocalizations l10n, String trigger) =>
+      switch (parseAutoAdjustTrigger(trigger)) {
+        AutoAdjustTrigger.missedLongRun => l10n.planAdjustWhyMissedLongRun,
+        AutoAdjustTrigger.missedDays => l10n.planAdjustWhyMissedDays,
+        AutoAdjustTrigger.pauseReturn => l10n.planAdjustWhyPauseReturn,
+        AutoAdjustTrigger.missedSession || null =>
+          l10n.planAdjustWhyMissedSession,
+      };
 
   static String _session(AppLocalizations l10n, AutoAdjustWorkoutState s) {
     final kind = workoutKindLabel(l10n, workoutKindFromDb(s.kind));
@@ -140,10 +137,22 @@ class PlanAdjustmentCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 8),
-            OutlinedButton(
-              key: const Key('planAdjustKeep'),
-              onPressed: controller.busy ? null : () => _keep(context),
-              child: Text(l10n.planAdjustKeep),
+            Wrap(
+              spacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                OutlinedButton(
+                  key: const Key('planAdjustKeep'),
+                  onPressed: controller.busy ? null : () => _keep(context),
+                  child: Text(l10n.planAdjustKeep),
+                ),
+                TextButton(
+                  key: const Key('planAdjustGuide'),
+                  onPressed: () => openGuide(
+                      context, 'your-plan-adjusts-when-you-miss-a-session'),
+                  child: Text(l10n.infoTipReadGuide),
+                ),
+              ],
             ),
           ],
         ),

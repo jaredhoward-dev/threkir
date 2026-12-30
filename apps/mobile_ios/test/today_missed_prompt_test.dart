@@ -11,6 +11,9 @@ import '../lib/local_food_store.dart';
 import '../lib/local_gym_store.dart';
 import '../lib/local_route_store.dart';
 import '../lib/local_run_store.dart';
+import '../lib/plan_adjustment_view.dart';
+import '../lib/plan_adjustments_store.dart';
+import '../lib/plan_auto_adjust.dart';
 import '../lib/preferences.dart';
 import '../lib/screens/today_screen.dart';
 import '../lib/screens/plan_detail_screen.dart';
@@ -111,7 +114,56 @@ Future<Directory> _tmp(String tag) async {
   return d;
 }
 
-Future<AppLocalizations> _pump(WidgetTester tester, _Training training) async {
+/// What the plan changed by itself, as Home reads it.
+class _Adjustments implements PlanAdjustmentsApi {
+  _Adjustments({this.age = Duration.zero, this.fail = false});
+  final Duration age;
+  final bool fail;
+  int reads = 0;
+
+  @override
+  Future<List<PlanAdjustmentRecord>> recent(
+      String planId, DateTime since) async {
+    reads++;
+    if (fail) throw Exception('offline');
+    return [
+      PlanAdjustmentRecord(
+        id: 'adj-1',
+        trigger: AutoAdjustTrigger.missedSession.wire,
+        weekIndex: 1,
+        occurrenceKey: 'k',
+        createdAt: DateTime.now().subtract(age),
+        revertedAt: null,
+        lines: planAdjustmentLinesFromJson([
+          {
+            'workout_id': 'today',
+            'reason': 'move_key_session',
+            'before': {
+              'scheduled_date': '2026-03-12',
+              'kind': 'easy',
+              'target_distance_m': 5000,
+            },
+            'after': {
+              'scheduled_date': '2026-03-12',
+              'kind': 'tempo',
+              'target_distance_m': 5000,
+            },
+          },
+        ]),
+      ),
+    ];
+  }
+
+  @override
+  Future<String?> apply(String planId, AutoAdjustResult result) =>
+      throw UnimplementedError();
+
+  @override
+  Future<void> revert(String adjustmentId) => throw UnimplementedError();
+}
+
+Future<AppLocalizations> _pump(WidgetTester tester, _Training training,
+    {PlanAdjustmentsApi? adjustments}) async {
   SharedPreferences.setMockInitialValues({});
   final prefs = Preferences();
   final runStore = LocalRunStore();
@@ -133,6 +185,7 @@ Future<AppLocalizations> _pump(WidgetTester tester, _Training training) async {
       gymStore: gymStore,
       foodStore: foodStore,
       preferences: prefs,
+      planAdjustmentsApi: adjustments,
     ),
   ));
   await pumpUntil(tester, () => training.overviewReads > 0,
@@ -171,6 +224,47 @@ void main() {
     expect(training.answered, {'missed'});
     expect(find.byKey(const Key('missedPrompt')), findsNothing);
     await tester.pump(const Duration(seconds: 6));
+  });
+
+  testWidgets('an adjustment the plan just made answers the miss: no prompt',
+      (tester) async {
+    final adjustments = _Adjustments();
+    await _pump(tester, _Training(), adjustments: adjustments);
+    await pumpUntil(
+        tester,
+        () =>
+            adjustments.reads > 0 &&
+            !tester.any(find.byKey(const Key('missedPrompt'))),
+        describe: 'the prompt to give way to the adjustment');
+
+    expect(find.byKey(const ValueKey('dashboardMissedPrompt-missed')),
+        findsNothing);
+  });
+
+  testWidgets('an adjustment older than the prompt look-back hides nothing',
+      (tester) async {
+    final adjustments = _Adjustments(age: const Duration(hours: 24 * 8));
+    await _pump(tester, _Training(), adjustments: adjustments);
+    await pumpUntil(tester, () => adjustments.reads > 0,
+        describe: 'the adjustments read');
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.byKey(const ValueKey('dashboardMissedPrompt-missed')),
+        findsOneWidget);
+  });
+
+  testWidgets('a failed adjustments read costs Home nothing', (tester) async {
+    final adjustments = _Adjustments(fail: true);
+    final l10n = await _pump(tester, _Training(), adjustments: adjustments);
+    await pumpUntil(tester, () => adjustments.reads > 0,
+        describe: 'the adjustments read');
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.byKey(const ValueKey('dashboardMissedPrompt-missed')),
+        findsOneWidget);
+    expect(find.text(l10n.todaysWorkoutToday), findsOneWidget);
   });
 
   testWidgets('a plan whose dates have run out asks nothing', (tester) async {

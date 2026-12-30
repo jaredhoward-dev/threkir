@@ -74,6 +74,8 @@ import '../widgets/plan_nudge_card.dart';
 import '../plan_nudges.dart' show PlanNudge, PlanNudgeKind, workoutOverrunMetres;
 import '../widgets/finish_plan_card.dart';
 import '../widgets/plan_break_card.dart';
+import '../plan_adjustment_view.dart';
+import '../plan_adjustments_store.dart';
 import '../widgets/missed_workout_prompt_card.dart';
 import '../widgets/next_race_card.dart';
 import '../widgets/up_next_plan_card.dart';
@@ -154,6 +156,10 @@ class TodayScreen extends StatefulWidget {
   /// [fetchProPerks], the manifest the Messages inbox's Coach row reads.
   final Future<ProPerks> Function()? loadPerks;
 
+  /// Reads what the active plan changed by itself (issue #1753). Null reads
+  /// Supabase, when the app's client is up.
+  final PlanAdjustmentsApi? planAdjustmentsApi;
+
   const TodayScreen({
     super.key,
     this.apiClient,
@@ -172,6 +178,7 @@ class TodayScreen extends StatefulWidget {
     this.onSyncRuns,
     this.runsSyncing,
     this.loadPerks,
+    this.planAdjustmentsApi,
   });
 
   @override
@@ -698,6 +705,42 @@ class _TodayScreenState extends State<TodayScreen>
     }
   }
 
+  late final PlanAdjustmentsApi? _planAdjustmentsApi =
+      widget.planAdjustmentsApi ??
+          (ApiClient.isInitialized ? SupabasePlanAdjustmentsApi() : null);
+
+  /// The adjustment the active plan made to itself and still shows (issue
+  /// #1753), with the plan it belongs to. While it covers a recent miss, the
+  /// missed-workout prompt and the plan nudge stay away
+  /// (`planAdjustmentCoversRecentMiss`).
+  ({String planId, PlanAdjustmentRecord record})? _planAdjustment;
+
+  /// Off the critical path (L4): the cards it holds back are drawn without
+  /// it until it answers, and a failed read changes nothing.
+  Future<void> _refreshPlanAdjustment(String planId) async {
+    final api = _planAdjustmentsApi;
+    if (api == null) return;
+    try {
+      final record = await readShownPlanAdjustment(api, planId, DateTime.now());
+      if (!mounted) return;
+      final next = record == null ? null : (planId: planId, record: record);
+      if (next?.record.id == _planAdjustment?.record.id &&
+          next?.planId == _planAdjustment?.planId) {
+        return;
+      }
+      setState(() => _planAdjustment = next);
+    } catch (e) {
+      debugPrint('dashboard plan adjustment read failed: $e');
+    }
+  }
+
+  bool _adjustmentCoversMiss(String planId, DateTime now) {
+    final held = _planAdjustment;
+    return held != null &&
+        held.planId == planId &&
+        planAdjustmentCoversRecentMiss(held.record, now);
+  }
+
   Future<void> _refreshPlanOverview() async {
     final svc = widget.training;
     if (svc == null) return;
@@ -709,6 +752,9 @@ class _TodayScreenState extends State<TodayScreen>
           _planOverview = overview;
           if (overview != null) _noPlan = false;
         });
+      }
+      if (mounted && overview != null) {
+        unawaited(_refreshPlanAdjustment(overview.plan.id));
       }
       if (overview != null) {
         if (mounted && _pausedPlan != null) setState(() => _pausedPlan = null);
@@ -1093,6 +1139,7 @@ class _TodayScreenState extends State<TodayScreen>
     if (p.plan.status != 'active' || p.plan.isTemplate || _planFinished(now)) {
       return null;
     }
+    if (_adjustmentCoversMiss(p.plan.id, now)) return null;
     final prompt = MissedWorkoutPromptCard.promptFor(
         weeks: p.weeks, workouts: p.workouts, now: now);
     if (prompt == null) return null;
@@ -1141,6 +1188,7 @@ class _TodayScreenState extends State<TodayScreen>
     final svc = widget.training;
     if (hidden || p == null || svc == null || _planFinished(now)) return null;
     if (_breakNow.state.showing) return null;
+    if (_adjustmentCoversMiss(p.plan.id, now)) return null;
     final window = _breakNow.state.window;
     final anchorVolume = adaptiveFitnessGate;
     final nudge = PlanNudgeCard.nudgeFor(

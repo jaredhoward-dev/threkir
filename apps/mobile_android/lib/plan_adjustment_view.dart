@@ -7,9 +7,24 @@ library;
 import 'package:core_models/core_models.dart';
 
 import 'plan_auto_adjust.dart';
+import 'plan_missed_prompt.dart' show missedPromptWindowDays;
 
 /// How long an applied adjustment stays on the plan screen.
 const int kPlanAdjustmentShownDays = 14;
+
+/// The missed-workout prompt looks back this many days, so an adjustment
+/// younger than this answers the same miss the prompt would ask about.
+const int kPlanAdjustmentCoversMissDays = missedPromptWindowDays;
+
+final RegExp _isoDay = RegExp(r'^\d{4}-\d{2}-\d{2}$');
+
+/// The stored trigger, or null for one this build does not know.
+AutoAdjustTrigger? parseAutoAdjustTrigger(String raw) {
+  for (final t in AutoAdjustTrigger.values) {
+    if (t.wire == raw) return t;
+  }
+  return null;
+}
 
 /// What one changed workout did, which picks the line's wording.
 enum PlanAdjustmentLineKind {
@@ -79,10 +94,13 @@ AutoAdjustWorkoutState? _stateFromJson(Object? json) {
   final date = json['scheduled_date'];
   final kind = json['kind'];
   final metres = json['target_distance_m'];
-  if (date is! String || kind is! String) return null;
-  if (metres != null && metres is! num) return null;
+  if (date is! String || !_isoDay.hasMatch(date)) return null;
+  if (kind is! String || kind.isEmpty) return null;
+  if (metres != null && (metres is! num || !metres.isFinite || metres < 0)) {
+    return null;
+  }
   return AutoAdjustWorkoutState(
-    scheduledDate: date.length >= 10 ? date.substring(0, 10) : date,
+    scheduledDate: date,
     kind: kind,
     targetDistanceM: (metres as num?)?.toDouble(),
   );
@@ -147,24 +165,56 @@ DateTime planAdjustmentShownSince(DateTime now) =>
     DateTime(now.year, now.month, now.day - kPlanAdjustmentShownDays);
 
 /// The adjustment the card shows: the newest one the runner has not taken
-/// back, made in the last [kPlanAdjustmentShownDays] days, that has a line to
-/// show. Null when there is none.
+/// back, made in the last [kPlanAdjustmentShownDays] days, with at least one
+/// line to show. Null when there is none, or when the newest one has no line
+/// or a trigger this build does not know (an older one is not shown in its
+/// place: it is not what last changed the plan). Web twin: `latestAdjustment`.
 PlanAdjustmentRecord? latestPlanAdjustment(
     Iterable<PlanAdjustmentRecord> records, DateTime now) {
-  final since = planAdjustmentShownSince(now);
-  PlanAdjustmentRecord? latest;
+  PlanAdjustmentRecord? newest;
   for (final r in records) {
-    if (r.revertedAt != null || r.lines.isEmpty) continue;
-    if (r.createdAt.isBefore(since)) continue;
-    if (latest == null || r.createdAt.isAfter(latest.createdAt)) latest = r;
+    if (r.revertedAt != null) continue;
+    if (now.difference(r.createdAt) >=
+        const Duration(days: kPlanAdjustmentShownDays)) {
+      continue;
+    }
+    if (newest == null || r.createdAt.isAfter(newest.createdAt)) newest = r;
   }
-  return latest;
+  if (newest == null ||
+      newest.lines.isEmpty ||
+      parseAutoAdjustTrigger(newest.trigger) == null) {
+    return null;
+  }
+  return newest;
 }
 
-/// Whether [record] already answered a workout missed on [missedDateIso]
-/// (YYYY-MM-DD): it was made on or after that day, given as the local ISO day
-/// [adjustedOnIso]. The host then leaves the missed-workout prompt out, so
-/// one miss is never two cards.
-bool planAdjustmentCoversMiss(
-        PlanAdjustmentRecord? record, String adjustedOnIso, String missedDateIso) =>
-    record != null && adjustedOnIso.compareTo(missedDateIso) >= 0;
+/// The one question every host asks before it shows something else about a
+/// missed workout (the missed-workout prompt, its make-up preview, Home's
+/// plan nudge): true while [shown], the adjustment [latestPlanAdjustment]
+/// picked, is young enough to have answered the miss those would ask about.
+/// One miss is then one card. Web twin: `adjustmentCoversRecentMiss`.
+bool planAdjustmentCoversRecentMiss(PlanAdjustmentRecord? shown, DateTime now) =>
+    shown != null &&
+    now.difference(shown.createdAt) <
+        const Duration(days: kPlanAdjustmentCoversMissDays);
+
+/// The engine's `pause` input: the break the runner has answered, and null
+/// while the answer is unknown (the settings bag has not loaded) or the
+/// offer is still on screen, when easing the week would choose for them
+/// (docs/features/plan_auto_adjust.md § How it runs).
+AutoAdjustPause? answeredBreakPause({
+  required bool dismissalLoaded,
+  required bool offerShowing,
+  required ({String fromIso, String untilIso})? window,
+}) {
+  if (!dismissalLoaded || offerShowing || window == null) return null;
+  return AutoAdjustPause(fromIso: window.fromIso, untilIso: window.untilIso);
+}
+
+/// Whether the plan may adjust itself now, as far as the break offer goes:
+/// not while the offer shows, and not before it is known whether it will.
+bool autoAdjustClearOfBreakOffer({
+  required bool dismissalLoaded,
+  required bool offerShowing,
+}) =>
+    dismissalLoaded && !offerShowing;
