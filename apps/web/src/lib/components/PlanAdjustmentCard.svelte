@@ -50,9 +50,10 @@
 		pause?: { fromIso: string; untilIso: string } | null;
 		/// The plan's rows changed on the server: read them again, in place.
 		onchanged: () => void | Promise<void>;
-		/// True while this card answers the miss the missed-workout prompt
-		/// would ask about, or may be about to.
-		oncovers: (covers: boolean) => void;
+		/// `covers`: this card answers the miss the missed-workout prompt
+		/// would ask about, or may be about to. `checked`: the check for the
+		/// plan as it stands has finished, so `covers` is its answer.
+		oncovers: (covers: boolean, checked: boolean) => void;
 	}
 	let { planId, today, active, weeks, pause = null, onchanged, oncovers }: Props = $props();
 
@@ -60,6 +61,7 @@
 	let wouldChange = $state<{ trigger: AutoAdjustTrigger; lines: AdjustmentLine[] } | null>(null);
 	let checkFailed = $state(false);
 	let checking = $state(false);
+	let checked = $state(false);
 	let busy = $state(false);
 
 	const attempted = new Set<string>();
@@ -73,6 +75,7 @@
 	async function check(retryStale = true): Promise<void> {
 		const mine = ++run;
 		checking = true;
+		checked = false;
 		checkFailed = false;
 		try {
 			let rows: AdjustmentRow[] = await listPlanAdjustments(planId);
@@ -122,7 +125,10 @@
 			console.error('plan adjust: the check failed', { message: thrownMessage(e) });
 			checkFailed = true;
 		} finally {
-			if (mine === run) checking = false;
+			if (mine === run) {
+				checking = false;
+				checked = true;
+			}
 		}
 	}
 
@@ -139,12 +145,14 @@
 			wouldChange = null;
 			checkFailed = false;
 			checking = false;
+			checked = false;
 		}
 	});
 
 	$effect(() => {
 		const covers = active && (checking || adjustmentCoversRecentMiss(view, Date.now()));
-		untrack(() => oncovers(covers));
+		const done = active && checked;
+		untrack(() => oncovers(covers, done));
 	});
 
 	async function keepOriginal(): Promise<void> {
