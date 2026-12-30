@@ -134,6 +134,31 @@ void main() {
       expect(calls, ['setupPurchases', 'logIn']);
       expect(users, ['user-1', 'user-2']);
     });
+
+    test('two reads racing on a cold start set the SDK up once', () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      resetRevenueCatConfigurationForTest();
+      addTearDown(resetRevenueCatConfigurationForTest);
+      const channel = MethodChannel('purchases_flutter');
+      final calls = <String>[];
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        calls.add(call.method);
+        await Future<void>.delayed(Duration.zero);
+        return null;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+      final results = await Future.wait([
+        configureRevenueCat('user-1', keyOverride: 'k'),
+        configureRevenueCat('user-1', keyOverride: 'k'),
+        configureRevenueCat('user-1', keyOverride: 'k'),
+      ]);
+
+      expect(results, [true, true, true]);
+      expect(calls, ['setupPurchases']);
+    });
   });
 
   group('startProCheckout', () {
