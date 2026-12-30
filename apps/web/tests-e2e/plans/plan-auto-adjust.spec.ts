@@ -274,7 +274,8 @@ test.describe('a plan that adjusts itself', () => {
 	});
 
 	test('a plan changed elsewhere between the read and the apply is read again and adjusted once', async ({
-		browser
+		browser,
+		mockRoute
 	}) => {
 		await makePro(runner.id);
 		const { planId, workoutIds } = await seedPlan(runner.id, MISSED_LONG_START, missedLongRunWeek);
@@ -289,7 +290,7 @@ test.describe('a plan that adjusts itself', () => {
 		// PADJ3; every later apply goes straight through.
 		const statuses: number[] = [];
 		let applies = 0;
-		await page.route('**/rest/v1/rpc/apply_plan_adjustment', async (route) => {
+		await mockRoute(page, '**/rest/v1/rpc/apply_plan_adjustment', async (route) => {
 			applies++;
 			if (applies === 1) {
 				const { error } = await getAdminClient()
