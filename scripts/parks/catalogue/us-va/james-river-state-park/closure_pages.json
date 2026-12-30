@@ -3,10 +3,15 @@
     {
       "url": "https://www.dcr.virginia.gov/state-parks/james-river",
       "reader": "dcr_alert/1",
-      "read_at": "2026-12-24",
+      "read_at": "2026-12-30",
       "etag": null,
       "last_modified": null,
-      "notices": [],
+      "notices": [
+        {
+          "sha": "cdc504da8a52557e",
+          "quote": "Sections of River Trail are closed due to flooding."
+        }
+      ],
       "not_checked": null
     }
   ]

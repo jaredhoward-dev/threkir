@@ -3,13 +3,13 @@
     {
       "url": "https://www.dcr.virginia.gov/state-parks/lake-anna",
       "reader": "dcr_alert/1",
-      "read_at": "2026-12-24",
+      "read_at": "2026-12-30",
       "etag": null,
       "last_modified": null,
       "notices": [
         {
-          "sha": "2305d9ac7a91be43",
-          "quote": "Due to low lake levels, guests may not be able to utilize the boat ramp or the docks in the cabin area"
+          "sha": "fa0fec8fb47e73b7",
+          "quote": "The park phone line is currently down. Please call 540-661-8491 to reach the park office.Due to low lake levels, guests may not be able to utilize the boat ram…"
         },
         {
           "sha": "10794deeac88ae14",

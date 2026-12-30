@@ -3,13 +3,13 @@
     {
       "url": "https://www.dcr.virginia.gov/state-parks/occoneechee",
       "reader": "dcr_alert/1",
-      "read_at": "2026-12-27",
+      "read_at": "2026-12-30",
       "etag": null,
       "last_modified": null,
       "notices": [
         {
-          "sha": "95a944e0c60e0495",
-          "quote": "The main boat ramp is now open. Boat Ramp 2 is still closed and the fuel dock is closed for the season. Please contact the park office with any questions. Clic…"
+          "sha": "c0a01b4c25854643",
+          "quote": "All boat ramps are open for use. The fuel dock is closed for the season. Please contact the park office with any questions. Click here for a list with the stat…"
         },
         {
           "sha": "f9f899e38bd28576",

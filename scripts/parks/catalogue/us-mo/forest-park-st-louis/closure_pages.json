@@ -3,16 +3,16 @@
     {
       "url": "https://www.forestparkforever.org/",
       "reader": "closure_lines/1",
-      "read_at": "2026-12-27",
-      "etag": "W/\"77a0c6613921837478ec1bdeaf379646--gzip\"",
+      "read_at": "2026-12-30",
+      "etag": "W/\"363fe2b1d4a653a8465d521342fbc728--gzip\"",
       "last_modified": null,
       "notices": [
         {
-          "sha": "3c9ee9a0a14c266e",
-          "quote": "Community response during The Glade’s opening has been magical, with thousands of skaters returning to the reopened Steinberg Rink!"
+          "sha": "6e7ae61df074d79f",
+          "quote": "Community response during The Glade’s opening has been magical, with thousands of skaters returning to the reopened Steinberg Rink! Weekends (particularly even…"
         },
         {
-          "sha": "4acf88d7d37494a4",
+          "sha": "aad99c895d151aee",
           "quote": "The Dennis & Judith Jones Visitor and Education Center has shorter hours on Saturday and Sunday during the colder months. The Visitor Center will have holiday…"
         },
         {
@@ -26,6 +26,10 @@
         {
           "sha": "e036ba027bbda0a6",
           "quote": "(Closing Date) Women Impressionists and the Land"
+        },
+        {
+          "sha": "133053d8acb5f9e8",
+          "quote": "(Closing Date) Picturing Independence"
         }
       ],
       "not_checked": null
@@ -96,10 +100,15 @@
     {
       "url": "https://www.stlouis-mo.gov/government/departments/parks/parks/browse-parks/view-park.cfm?parkID=1",
       "reader": "closure_lines/1",
-      "read_at": "2026-12-27",
+      "read_at": "2026-12-30",
       "etag": null,
       "last_modified": null,
-      "notices": [],
+      "notices": [
+        {
+          "sha": "88cb96d019013ddb",
+          "quote": "Code Blue is currently active at Level 2 until Dec 31, 2026: Code Blue at Level 2 from 12/29 - 12/31: Find warming centers, available shelters, and more detail…"
+        }
+      ],
       "not_checked": null
     },
     {
