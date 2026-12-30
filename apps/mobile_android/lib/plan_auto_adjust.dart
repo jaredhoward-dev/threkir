@@ -124,11 +124,21 @@ class AutoAdjustInput {
   /// The pause the runner has just come back from, if any.
   final AutoAdjustPause? pause;
 
+  /// The occurrence keys that already have a `plan_adjustments` row in this
+  /// plan, reverted or not. A rule whose key is here proposes nothing.
+  final Set<String> handledKeys;
+
+  /// The missed workouts the runner already answered through the missed
+  /// workout prompt ("Let it go" or "Make it up"). They start nothing.
+  final Set<String> answeredIds;
+
   const AutoAdjustInput({
     required this.planId,
     required this.weeks,
     required this.todayIso,
     this.pause,
+    this.handledKeys = const {},
+    this.answeredIds = const {},
   });
 }
 
@@ -159,6 +169,12 @@ class _Frame {
   final String today;
   final String lastDay;
   final _Pause? pause;
+  final Set<String> handled;
+  final Set<String> answered;
+
+  /// The past days a plan workout was done on.
+  final List<String> doneDays;
+  final String firstDay;
 
   const _Frame({
     required this.planId,
@@ -167,7 +183,20 @@ class _Frame {
     required this.today,
     required this.lastDay,
     required this.pause,
+    required this.handled,
+    required this.answered,
+    required this.doneDays,
+    required this.firstDay,
   });
+}
+
+class _Hole {
+  final String fromIso;
+  final String toIso;
+  final int days;
+  final int missed;
+
+  const _Hole(this.fromIso, this.toIso, this.days, this.missed);
 }
 
 bool _isTaper(ReplanWeek week) => _taperPhases.contains(week.phase);
@@ -189,7 +218,8 @@ bool _isMissed(_Frame f, ReplanWorkout wo) {
       !wo.skipped &&
       wo.kind != 'rest' &&
       wo.kind != 'race' &&
-      !_inPause(f, wo);
+      !_inPause(f, wo) &&
+      !f.answered.contains(wo.id);
 }
 
 bool _canChange(_Frame f, ReplanWeek week, ReplanWorkout wo) {
@@ -227,6 +257,13 @@ ReplanWorkout? _earliest(List<ReplanWorkout> workouts, bool Function(ReplanWorko
   return found;
 }
 
+/// A distance as the `numeric(10,2)` column holds it. Distances are added and
+/// subtracted in whole hundredths of a metre, so a result never carries a
+/// floating-point tail and its total is exact.
+int _toCents(double metres) => (metres * 100).round();
+
+double _fromCents(int cents) => cents / 100;
+
 AutoAdjustChange _keep(
   ReplanWorkout wo,
   AutoAdjustReason reason, {
@@ -234,35 +271,71 @@ AutoAdjustChange _keep(
   String? kind,
   double? targetDistanceM,
 }) {
+  final before = wo.targetDistanceM;
   return AutoAdjustChange(
     workoutId: wo.id,
     reason: reason,
     before: AutoAdjustWorkoutState(
       scheduledDate: wo.scheduledDate,
       kind: wo.kind,
-      targetDistanceM: wo.targetDistanceM,
+      targetDistanceM: before,
     ),
     after: AutoAdjustWorkoutState(
       scheduledDate: scheduledDate ?? wo.scheduledDate,
       kind: kind ?? wo.kind,
-      targetDistanceM: targetDistanceM ?? wo.targetDistanceM,
+      targetDistanceM: targetDistanceM == null || targetDistanceM == before
+          ? before
+          : _fromCents(_toCents(targetDistanceM)),
     ),
   );
 }
 
 AutoAdjustResult? _result(
-  _Frame f,
   AutoAdjustTrigger trigger,
   int weekIndex,
+  String occurrenceKey,
   List<AutoAdjustChange> changes,
 ) {
   if (changes.isEmpty) return null;
   return AutoAdjustResult(
     trigger: trigger,
     weekIndex: weekIndex,
-    occurrenceKey: autoAdjustKey(f.planId, trigger, weekIndex),
+    occurrenceKey: occurrenceKey,
     changes: changes.take(kAutoAdjustMaxChanges).toList(),
   );
+}
+
+/// The stretch of days around [dateIso] with no plan workout done: from the
+/// day after the last one done before it (or the plan's first day, or the day
+/// after the pause) up to the next one done, or today.
+_Hole _hole(_Frame f, String dateIso) {
+  String? before;
+  var toIso = f.today;
+  for (final d in f.doneDays) {
+    if (d.compareTo(dateIso) < 0 && (before == null || d.compareTo(before) > 0)) before = d;
+    if (d.compareTo(dateIso) > 0 && d.compareTo(toIso) < 0) toIso = d;
+  }
+  var fromIso = before == null ? f.firstDay : shiftIsoDate(before, 1);
+  final pause = f.pause;
+  if (pause != null && pause.untilIso.compareTo(dateIso) < 0) {
+    final afterPause = shiftIsoDate(pause.untilIso, 1);
+    if (afterPause.compareTo(fromIso) > 0) fromIso = afterPause;
+  }
+  var missed = 0;
+  for (final slot in f.slots) {
+    final wo = slot.wo;
+    if (_isMissed(f, wo) && wo.scheduledDate.compareTo(fromIso) >= 0 && wo.scheduledDate.compareTo(toIso) < 0) {
+      missed++;
+    }
+  }
+  return _Hole(fromIso, toIso, daysBetweenIso(fromIso, toIso) ?? 0, missed);
+}
+
+/// Whether a missed workout sits in a run of missed days. The missed-days
+/// rule answers those; they are never made up one by one afterwards.
+bool _inMissedDays(_Frame f, ReplanWorkout wo) {
+  final h = _hole(f, wo.scheduledDate);
+  return h.days >= kMissedDaysMin && h.missed >= kMissedDaysMinSessions;
 }
 
 AutoAdjustResult? _pauseReturn(_Frame f) {
@@ -276,10 +349,15 @@ AutoAdjustResult? _pauseReturn(_Frame f) {
     }
   }
   if (week == null || _isTaper(week)) return null;
+  final key = autoAdjustKey(f.planId, AutoAdjustTrigger.pauseReturn, week.weekIndex);
+  if (f.handled.contains(key)) return null;
   final factor = pause.days >= kLayoffMinDays ? kReturnWeekShare : easeOffScale;
+  final lastEased = shiftIsoDate(pause.untilIso, 6);
   final changes = <AutoAdjustChange>[];
-  for (final wo in week.workouts) {
-    if (!_canChange(f, week, wo) || _fixedKinds.contains(wo.kind)) continue;
+  for (final slot in f.slots) {
+    final wo = slot.wo;
+    if (wo.scheduledDate.compareTo(pause.untilIso) < 0 || wo.scheduledDate.compareTo(lastEased) > 0) continue;
+    if (!_canChange(f, slot.week, wo) || _fixedKinds.contains(wo.kind)) continue;
     final target = wo.targetDistanceM ?? 0;
     if (target <= _floorM) continue;
     final eased = math.max(_floorM, ((target * factor) / 100).floor() * 100.0);
@@ -287,11 +365,13 @@ AutoAdjustResult? _pauseReturn(_Frame f) {
       changes.add(_keep(wo, AutoAdjustReason.rampAfterPause, targetDistanceM: eased));
     }
   }
-  return _result(f, AutoAdjustTrigger.pauseReturn, week.weekIndex, changes);
+  return _result(AutoAdjustTrigger.pauseReturn, week.weekIndex, key, changes);
 }
 
 AutoAdjustResult? _missedDays(_Frame f, ReplanWeek cur) {
   if (_isTaper(cur)) return null;
+  final key = autoAdjustKey(f.planId, AutoAdjustTrigger.missedDays, cur.weekIndex);
+  if (f.handled.contains(key)) return null;
   final ahead = [
     for (final wo in cur.workouts)
       if (_canChange(f, cur, wo) && wo.kind != 'rest') wo,
@@ -328,19 +408,29 @@ AutoAdjustResult? _missedDays(_Frame f, ReplanWeek cur) {
   if (long != null && held > 0 && (long.targetDistanceM ?? 0) > held) {
     changes.add(_keep(long, AutoAdjustReason.reduceAfterGap, targetDistanceM: held));
   }
-  return _result(f, AutoAdjustTrigger.missedDays, cur.weekIndex, changes);
+  return _result(AutoAdjustTrigger.missedDays, cur.weekIndex, key, changes);
 }
 
 AutoAdjustResult? _missedLongRun(_Frame f, ReplanWeek cur) {
+  var lastLongDone = '';
+  for (final slot in f.slots) {
+    final wo = slot.wo;
+    if (wo.kind == 'long' && _isPast(f, wo) && wo.completed && wo.scheduledDate.compareTo(lastLongDone) > 0) {
+      lastLongDone = wo.scheduledDate;
+    }
+  }
   ReplanWorkout? missed;
+  var missedWeek = 0;
   var makeUp = false;
   for (var i = 0; i < f.weeks.length; i++) {
     final week = f.weeks[i];
     if (week.weekIndex < cur.weekIndex - 1) continue;
     for (final wo in week.workouts) {
-      if (wo.kind != 'long' || !_isMissed(f, wo)) continue;
+      if (wo.kind != 'long' || !_isMissed(f, wo) || _inMissedDays(f, wo)) continue;
+      if (wo.scheduledDate.compareTo(lastLongDone) < 0) continue;
       if (missed != null && wo.scheduledDate.compareTo(missed.scheduledDate) <= 0) continue;
       missed = wo;
+      missedWeek = week.weekIndex;
       makeUp = missedWorkoutAdvice(MissedWorkoutInput(
             kind: 'long',
             isTaper: _isTaper(week),
@@ -350,6 +440,8 @@ AutoAdjustResult? _missedLongRun(_Frame f, ReplanWeek cur) {
     }
   }
   if (missed == null || !makeUp) return null;
+  final key = autoAdjustKey(f.planId, AutoAdjustTrigger.missedLongRun, missedWeek);
+  if (f.handled.contains(key)) return null;
 
   _Slot? next;
   for (final slot in f.slots) {
@@ -360,37 +452,38 @@ AutoAdjustResult? _missedLongRun(_Frame f, ReplanWeek cur) {
   if (next == null) return null;
 
   final planned = next.wo.targetDistanceM ?? 0;
-  final want = math.min<double>(
-        missed.targetDistanceM ?? 0,
-        (planned * (1 + makeUpMaxIncrease)).roundToDouble(),
-      ) -
-      planned;
+  final plannedCents = _toCents(planned);
+  final capCents = (planned * (1 + makeUpMaxIncrease)).round() * 100;
+  final want = math.min(_toCents(missed.targetDistanceM ?? 0), capCents) - plannedCents;
   if (!(want > 0)) return null;
 
+  final floorCents = _toCents(_floorM);
   var left = want;
   final paidBy = <AutoAdjustChange>[];
   for (final wo in next.week.workouts) {
     if (!(left > 0)) break;
     if (!_canChange(f, next.week, wo) || !_easyKinds.contains(wo.kind)) continue;
-    final target = wo.targetDistanceM ?? 0;
-    if (target <= _floorM) continue;
-    final take = math.min(target - _floorM, left);
+    final target = _toCents(wo.targetDistanceM ?? 0);
+    if (target <= floorCents) continue;
+    final take = math.min(target - floorCents, left);
     left -= take;
-    paidBy.add(_keep(wo, AutoAdjustReason.makeUpLong, targetDistanceM: target - take));
+    paidBy.add(_keep(wo, AutoAdjustReason.makeUpLong, targetDistanceM: _fromCents(target - take)));
   }
   final paid = want - left;
   if (!(paid > 0)) return null;
-  return _result(f, AutoAdjustTrigger.missedLongRun, next.week.weekIndex, [
-    _keep(next.wo, AutoAdjustReason.makeUpLong, targetDistanceM: planned + paid),
+  return _result(AutoAdjustTrigger.missedLongRun, next.week.weekIndex, key, [
+    _keep(next.wo, AutoAdjustReason.makeUpLong, targetDistanceM: _fromCents(plannedCents + paid)),
     ...paidBy,
   ]);
 }
 
 AutoAdjustResult? _missedSession(_Frame f, ReplanWeek cur) {
   if (_isTaper(cur)) return null;
+  final key = autoAdjustKey(f.planId, AutoAdjustTrigger.missedSession, cur.weekIndex);
+  if (f.handled.contains(key)) return null;
   ReplanWorkout? missed;
   for (final wo in cur.workouts) {
-    if (!_qualityKinds.contains(wo.kind) || !_isMissed(f, wo)) continue;
+    if (!_qualityKinds.contains(wo.kind) || !_isMissed(f, wo) || _inMissedDays(f, wo)) continue;
     if (missed == null || wo.scheduledDate.compareTo(missed.scheduledDate) > 0) missed = wo;
   }
   if (missed == null) return null;
@@ -405,7 +498,7 @@ AutoAdjustResult? _missedSession(_Frame f, ReplanWeek cur) {
   if (day == null) return null;
   final room = day.targetDistanceM ?? 0;
   final asked = missed.targetDistanceM ?? 0;
-  return _result(f, AutoAdjustTrigger.missedSession, cur.weekIndex, [
+  return _result(AutoAdjustTrigger.missedSession, cur.weekIndex, key, [
     _keep(
       day,
       AutoAdjustReason.moveKeySession,
@@ -417,10 +510,11 @@ AutoAdjustResult? _missedSession(_Frame f, ReplanWeek cur) {
 
 /// At most one adjustment, or null when the plan stands as it is. The rules,
 /// and what each one rests on, are in `docs/features/plan_auto_adjust.md`.
-/// Every result keeps `apply_plan_adjustment`'s rules: nothing past, done,
-/// skipped, in a taper or race week, of kind `race` or on the plan's last day
-/// changes; the distances after never add up to more than before; and a date
-/// only changes as a swap of two workouts of one plan week.
+/// Every result keeps these: nothing past, done, skipped, in a taper or race
+/// week, of kind `race` or on the plan's last day changes; the distances
+/// after, at two decimal places, never add up to more than before; a date
+/// only changes as a swap of two workouts of one plan week; and a rest day
+/// never becomes a session.
 AutoAdjustResult? autoAdjustPlan(AutoAdjustInput input) {
   final weeks = [...input.weeks]..sort((a, b) => a.weekIndex.compareTo(b.weekIndex));
   final slots = <_Slot>[
@@ -448,29 +542,20 @@ AutoAdjustResult? autoAdjustPlan(AutoAdjustInput input) {
     pause: given != null && pauseDays != null && pauseDays >= 0
         ? _Pause(given.fromIso, given.untilIso, pauseDays)
         : null,
+    handled: input.handledKeys,
+    answered: input.answeredIds,
+    doneDays: [],
+    firstDay: firstDay,
   );
+  for (final slot in slots) {
+    if (_isPast(f, slot.wo) && slot.wo.completed) f.doneDays.add(slot.wo.scheduledDate);
+  }
 
   final back = _pauseReturn(f);
   if (back != null) return back;
 
-  String? lastDone;
-  for (final slot in slots) {
-    final wo = slot.wo;
-    if (!_isPast(f, wo) || !wo.completed) continue;
-    if (lastDone == null || wo.scheduledDate.compareTo(lastDone) > 0) lastDone = wo.scheduledDate;
-  }
-  var gapFrom = lastDone == null ? firstDay : shiftIsoDate(lastDone, 1);
-  final pause = f.pause;
-  if (pause != null) {
-    final afterPause = shiftIsoDate(pause.untilIso, 1);
-    if (afterPause.compareTo(gapFrom) > 0) gapFrom = afterPause;
-  }
-  final gapDays = daysBetweenIso(gapFrom, f.today) ?? 0;
-  var missedInGap = 0;
-  for (final slot in slots) {
-    if (_isMissed(f, slot.wo) && slot.wo.scheduledDate.compareTo(gapFrom) >= 0) missedInGap++;
-  }
-  if (gapDays >= kBreakMinDays && missedInGap > 0) return null;
+  final gap = _hole(f, f.today);
+  if (gap.days >= kBreakMinDays && gap.missed > 0) return null;
 
   ReplanWeek? cur;
   for (final w in weeks) {
@@ -481,10 +566,7 @@ AutoAdjustResult? autoAdjustPlan(AutoAdjustInput input) {
   }
   if (cur == null) return null;
 
-  if (gapDays >= kMissedDaysMin && missedInGap >= kMissedDaysMinSessions) {
-    final eased = _missedDays(f, cur);
-    if (eased != null) return eased;
-  }
+  if (gap.days >= kMissedDaysMin && gap.missed >= kMissedDaysMinSessions) return _missedDays(f, cur);
   return _missedLongRun(f, cur) ?? _missedSession(f, cur);
 }
 

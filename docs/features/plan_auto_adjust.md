@@ -6,25 +6,26 @@ This page is the engine's rule book. The pure engine is the `plan_auto_adjust` p
 
 ## How it runs
 
-1. When the runner opens the app, the client calls `autoAdjustPlan({ planId, weeks, todayIso, pause })` with the same `ReplanWeek` snapshot `replanRemaining` takes. `pause` is the pause the runner has just come back from, or null: the window of a break offer they have answered (`breakWindow` in `plan_break`, once the offer is no longer showing) or of a paused plan they have resumed. A host does not pass a break whose offer is still on screen, or the week would be eased before the runner has chosen what to do with the missed weeks.
-2. The engine returns **at most one** adjustment, or null when the plan stands as it is.
-3. For a Pro runner the client sends it to `apply_plan_adjustment` (`autoAdjustChangesJson` writes `p_changes`). The server re-checks every rule below against the stored plan, applies the changes in one transaction and records a `plan_adjustments` row. The runner sees what changed and why, with **Keep the original week** (`revert_plan_adjustment`).
-4. A free runner's client only describes the result. Nothing is written.
+1. When the runner opens their plan (the web plan page or the mobile plan screen), the client calls `autoAdjustPlan({ planId, weeks, todayIso, pause, handledKeys, answeredIds })` with the same `ReplanWeek` snapshot `replanRemaining` takes. `pause` is the pause the runner has just come back from, or null: the window of a break offer they have answered (`breakWindow` in `plan_break`, once the offer is no longer showing) or of a paused plan they have resumed. A host does not pass a break whose offer is still on screen, or the week would be eased before the runner has chosen what to do with the missed weeks.
+2. `handledKeys` holds the occurrence key of every `plan_adjustments` row the plan already has, reverted or not; `answeredIds` holds the ids of the missed workouts the runner already answered through the free missed-workout prompt ("Let it go" or "Make it up"). Both are optional and empty by default.
+3. The engine returns **at most one** adjustment, or null when the plan stands as it is.
+4. For a Pro runner the client sends it to `apply_plan_adjustment` (`autoAdjustChangesJson` writes `p_changes`). The server re-checks its own rules (see [What it never does](#what-it-never-does)) against the stored plan, applies the changes in one transaction and records a `plan_adjustments` row. The runner sees what changed and why, with **Keep the original week** (`revert_plan_adjustment`).
+5. A free runner's client only describes the result. Nothing is written.
 
 An adjustment carries a `trigger`, the plan week it changed, an `occurrenceKey` and a list of changes. Each change is one workout's `before` and `after` (`scheduledDate`, `kind`, `targetDistanceM`) and a `reason`.
 
 ## What starts an adjustment
 
-The engine checks the triggers in this order and stops at the first one that changes something.
+The engine checks the triggers in this order and stops at the first one that changes something. A rule whose occurrence key is in `handledKeys` proposes nothing and the next rule is checked, with one exception: while the run of missed days is on, `missed_days` owns the week and nothing after it is checked, whether or not it changed anything and whether or not its key is handled.
 
 | Trigger | When | What changes | Reasons |
 |---|---|---|---|
-| `pause_return` | `pause` covers 7 days or more (`BREAK_MIN_DAYS`) | The week back is eased | `ramp_after_pause` |
+| `pause_return` | `pause` covers 7 days or more (`BREAK_MIN_DAYS`) | The seven days back are eased | `ramp_after_pause` |
 | `missed_days` | 3 to 6 days in a row, up to yesterday, with no plan workout done and at least 2 sessions missed in them | The first key session back swaps with an easy day, or is run easy; the long run is held | `move_key_session`, `drop_key_session`, `reduce_after_gap` |
-| `missed_long_run` | A long run missed in this plan week or the one before | The next long run is stretched, paid for from the same week's easy running | `make_up_long` |
-| `missed_session` | A key session (tempo, interval, marathon pace) missed in this plan week | A later easy day of the week takes the session | `move_key_session` |
+| `missed_long_run` | A long run missed in this plan week or the one before, outside a run of missed days, with no long run done since | The next long run is stretched, paid for from the same week's easy running | `make_up_long` |
+| `missed_session` | A key session (tempo, interval, marathon pace) missed in this plan week, outside a run of missed days | A later easy day of the week takes the session | `move_key_session` |
 
-A workout is **missed** when its day is before today and it is not done, not skipped, not a rest day, not a race, and not inside `pause`. A skipped workout is the runner's own choice and never starts anything. Missed easy running starts nothing: it is let go, never made up.
+A workout is **missed** when its day is before today and it is not done, not skipped, not a rest day, not a race, not inside `pause`, and not in `answeredIds`. A miss the runner answered through the prompt is theirs: after "Make it up" the free re-plan has already stretched the next long run, and the engine must not stretch it again. A skipped workout is the runner's own choice and never starts anything. Missed easy running starts nothing: it is let go, never made up.
 
 **Seven days or more** with no workout done and a session missed in them is a break. The engine returns null and leaves it to the break offer ([training.md § Picking a plan back up after a break](training.md)), which re-runs the missed weeks whole. Once the runner has answered that offer, its window comes back as `pause` and `pause_return` eases the week back.
 
@@ -36,12 +37,12 @@ No threshold here is new where a shipped one exists; each rule reuses the consta
 
 ### Back from a pause (`pause_return`)
 
-The first plan week with a workout on or after the pause's last day is eased: every session still ahead in it that has a distance is scaled down, to the 100 m, and none goes below the generator's 3 km easy floor (`EASY_RUN_FLOOR_KM`). Rest days, races and walk-run sessions are left alone, as `plan_volume_anchor` leaves them.
+The seven days from the pause's last day are eased: every session still ahead in them that has a distance is scaled down, to the 100 m, and none goes below the generator's 3 km easy floor (`EASY_RUN_FLOOR_KM`). Rest days, races, walk-run sessions and anything in a taper or race week are left alone. Seven days, not the plan week, so a runner who comes back on a Sunday does not get one eased day and then a full week.
 
-- A pause of 28 days or more (`LAYOFF_MIN_DAYS`, the point at which `training_load` writes the runner's modelled fitness down to zero) scales the week to `RETURN_WEEK_SHARE` (0.5): the widely taught return-to-running shape is to resume at around half of what you were doing and rebuild, as recorded on `comeback.ts` and decisions § 2090.
-- A shorter pause scales the week by `EASE_OFF_SCALE` (0.85), the one-week ease-off `replanRemaining` already applies.
+- A pause of 28 days or more (`LAYOFF_MIN_DAYS`, the point at which `training_load` writes the runner's modelled fitness down to zero) scales those days to `RETURN_WEEK_SHARE` (0.5): the widely taught return-to-running shape is to resume at around half of what you were doing and rebuild, as recorded on `comeback.ts` and decisions § 2090.
+- A shorter pause scales them by `EASE_OFF_SCALE` (0.85), the one-week ease-off `replanRemaining` already applies.
 
-The week is chosen from the pause's last day, not from today, so the same pause always eases the same week.
+The key names the first plan week with a workout on or after the pause's last day, so the same pause always has the same key; if that week is a taper or race week nothing is proposed. Once that key is in `handledKeys` the ease is not proposed again and the later rules are checked.
 
 ### Missed days (`missed_days`)
 
@@ -50,6 +51,8 @@ Three to six days without a done workout is too short to re-run weeks and too lo
 - **Ease back in before intensity.** If the first session back is a key session, it swaps days with the earliest later easy or recovery day of the same week that would not put it beside another hard day (reason `move_key_session`, both workouts in the result). The session keeps its structure and paces. When no such day is left, the session is run easy at its own distance instead (`drop_key_session`). Quality sessions are the cheap ones to drop, as `missedWorkoutAdvice` (`plan_adherence`) already says.
 - **Hold the long run.** If the week's long run is longer than the last long run the runner finished, it is held at that distance (`reduce_after_gap`). Long-run progression continues from what was run, the same idea `plan_volume_anchor` applies to weekly volume.
 
+**Missed days own their week.** While the run is on (3 to 6 days up to yesterday, 2 or more sessions missed), this is the only rule that can answer: if it has nothing to change, or its key is already handled, the engine returns null and does not go on to make up a long run or move a key session. A session missed inside a run of missed days is never made up one at a time later either, after the runner has run again: the run of days it sat in (from the day after the last workout done before it to the next one done) is checked the same way.
+
 "3" is the issue's own lower bound, and the upper bound is `BREAK_MIN_DAYS - 1`. One missed session inside the stretch is a missed session, not missed days, which is why two are needed.
 
 ### A missed long run (`missed_long_run`)
@@ -57,6 +60,10 @@ Three to six days without a done workout is too short to re-run weeks and too lo
 `missedWorkoutAdvice` decides whether the long run is worth making up, exactly as for the free re-plan: yes in a base or build week, no in a taper, no when a step-back week comes next. When it is, the make-up is `replanRemaining`'s: the next long run still ahead is stretched toward the missed distance, by at most 15% (`MAKE_UP_MAX_INCREASE`).
 
 The automatic version adds one rule the suggestion does not have, because the server refuses a result that adds distance: **the stretch is paid for.** The easy and recovery runs still ahead in the long run's own week give up the same distance, in plan order, each down to the 3 km floor. If they cannot pay for all of it the stretch is smaller; if they cannot pay for any of it, nothing is proposed. The long run is the session worth protecting; easy distance is the distance a plan can lose.
+
+A miss is made up once. Its key names the plan week the long run was **missed** in, not the week that receives the stretch, so the same miss has the same key next week. Once any later long run has been done the miss is dropped, with or without the key. `weekIndex` on the result is still the week that changed.
+
+Distances are worked in hundredths of a metre, the precision the `numeric(10,2)` column stores, so a plan in miles (3 mi is 4828.03 m) gets values with at most two decimals and a total after that equals the total before exactly.
 
 In a plan whose long runs only ever grow, the next long run is already longer than the missed one and nothing changes, the same as in `replanRemaining`.
 
@@ -68,20 +75,28 @@ Because the easy day changes kind, the server clears its pace and structure; the
 
 ## What it never does
 
-Every result keeps these, and `apply_plan_adjustment` refuses anything that does not:
+Guarantees of the engine: every result `autoAdjustPlan` returns keeps all of these. Where `apply_plan_adjustment` also refuses a call that breaks the rule, the line says so; that is the only server behaviour claimed here.
 
-- **The past is frozen.** No workout dated before today changes.
-- **Done and skipped workouts are left alone.**
-- **The taper is sacred.** Nothing in a `taper` or `race` week changes, and neither trigger eases or reorders one.
-- **Race day never moves.** A `race` workout and the workout on the plan's last day are never touched.
-- **No load is added.** The distances after never add up to more than the distances before.
-- **A date only changes as a swap** of two workouts of the same plan week, and both are in the result.
-- **One adjustment at a time**, of at most 20 changes.
+- **The past is frozen.** No workout dated before today changes. Engine, and enforced by `apply_plan_adjustment`.
+- **Done and skipped workouts are left alone.** Engine, and enforced by `apply_plan_adjustment` (it answers `stale`).
+- **The taper is sacred.** Nothing in a `taper` or `race` week changes. Engine, and enforced by `apply_plan_adjustment`.
+- **Race day never moves.** A `race` workout and the workout on the plan's last day are never touched. Engine, and enforced by `apply_plan_adjustment`.
+- **No distance is added.** The distances after, at two decimal places, never add up to more than the distances before. Engine, and enforced by `apply_plan_adjustment` on the sum.
+- **No workout leaves its plan week.** Engine, and enforced by `apply_plan_adjustment`.
+- **A date only changes as a swap** of two workouts of the same plan week, and both are in the result. Engine guarantee.
+- **A rest day never becomes a session**, and a workout with no distance is never given one. Engine guarantee.
+- **A key session only lands on an easy day with no hard day beside it**, and only at that day's distance or less. Engine guarantee.
+- **Nothing is added after missed days.** While a run of missed days is on, and for the sessions missed inside it afterwards, no long run is stretched and no key session is moved onto another day. Engine guarantee.
+- **A miss the runner answered starts nothing.** Engine guarantee, given `answeredIds`.
+- **One adjustment per call**, of at most 20 changes. Engine; `apply_plan_adjustment` refuses more than 20.
+- **One adjustment per key.** Engine, given `handledKeys`; `apply_plan_adjustment` also answers a repeated key with the first row's id and writes nothing.
 
 ## The occurrence key
 
-`autoAdjustKey` builds `<trigger>:<plan id>:w<week index>`: one adjustment per plan, trigger and plan week. The server keeps one row per plan and key and answers a repeat with the first row's id, so a second open of the app, a second device, or the same miss seen a day later (when a different easy day is the earliest one left) cannot adjust the week twice. A runner who chose **Keep the original week** is not adjusted again for that trigger in that week, because the reverted row still holds the key.
+`autoAdjustKey` builds `<trigger>:<plan id>:w<week index>`. The week is the current plan week for `missed_days` and `missed_session`, the first week back for `pause_return`, and the week the long run was missed in for `missed_long_run`. The server keeps one row per plan and key and answers a repeat with the first row's id, so a second open, a second device, or the same miss seen a day later cannot adjust twice.
+
+The host passes the keys of the plan's existing rows as `handledKeys`. A rule whose key is there proposes nothing, so an adjustment that was applied, or one the runner undid with **Keep the original week**, is never offered again, and it no longer hides a later trigger: after a make-up in week 2, a tempo missed that Tuesday is still seen.
 
 ## Tests
 
-`apps/web/src/lib/training/plan_auto_adjust.test.ts` ↔ `apps/mobile_android/test/plan_auto_adjust_test.dart` (equal counts) cover each trigger, each never-rule, the swap, the paid-for make-up and the key. Every result in them is also run through a check of the server's refusal rules. The RPC's own rules are pinned by the pgTAP suite beside the migration.
+`apps/web/src/lib/training/plan_auto_adjust.test.ts` ↔ `apps/mobile_android/test/plan_auto_adjust_test.dart` (equal counts) cover each trigger, each never-rule, the swap, the paid-for make-up, mile distances (one fixed case and a sweep of 625), answered misses and the key. A set of them apply a result to the fixture as the server would, add its key to `handledKeys`, keep or advance the date and run the engine again, asserting that the week's total never grows and the same miss is never answered twice. Every result in them is also run through a check of the server's refusal rules. The RPC's own rules are pinned by the pgTAP suite beside the migration.

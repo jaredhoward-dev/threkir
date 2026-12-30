@@ -40,6 +40,9 @@ AutoAdjustInput _plan({
   double? easyMetres,
   bool noRace = false,
   AutoAdjustPause? pause,
+  List<AutoAdjustResult> applied = const [],
+  bool handled = true,
+  List<String> answered = const [],
 }) {
   final weeks = <ReplanWeek>[];
   for (var i = 0; i < 6; i++) {
@@ -54,14 +57,24 @@ AutoAdjustInput _plan({
           : kind == 'long'
               ? (i < longs.length ? longs[i] : 10000)
               : easy;
-      final isPast = scheduledDate.compareTo(today) < 0;
+      var now = AutoAdjustWorkoutState(scheduledDate: scheduledDate, kind: kind, targetDistanceM: targetDistanceM);
+      for (final r in applied) {
+        for (final c in r.changes) {
+          if (c.workoutId != id) continue;
+          expect(c.before.scheduledDate, now.scheduledDate);
+          expect(c.before.kind, now.kind);
+          expect(c.before.targetDistanceM, now.targetDistanceM);
+          now = c.after;
+        }
+      }
+      final isPast = now.scheduledDate.compareTo(today) < 0;
       final isSkipped = skipped.contains(id);
       workouts.add(ReplanWorkout(
         id: id,
-        scheduledDate: scheduledDate,
-        kind: kind,
-        targetDistanceM: targetDistanceM,
-        completed: isPast && kind != 'rest' && !isSkipped && !missed.contains(id),
+        scheduledDate: now.scheduledDate,
+        kind: now.kind,
+        targetDistanceM: now.targetDistanceM,
+        completed: isPast && now.kind != 'rest' && !isSkipped && !missed.contains(id),
         skipped: isSkipped,
         isPast: isPast,
       ));
@@ -81,7 +94,14 @@ AutoAdjustInput _plan({
       workouts: workouts,
     ));
   }
-  return AutoAdjustInput(planId: 'plan-1', weeks: weeks, todayIso: today, pause: pause);
+  return AutoAdjustInput(
+    planId: 'plan-1',
+    weeks: weeks,
+    todayIso: today,
+    pause: pause,
+    handledKeys: handled ? {for (final r in applied) r.occurrenceKey} : const {},
+    answeredIds: answered.toSet(),
+  );
 }
 
 /// The rules `apply_plan_adjustment` refuses a result on.
@@ -113,7 +133,11 @@ void _expectServerRules(AutoAdjustInput input, AutoAdjustResult result) {
     before += c.before.targetDistanceM ?? 0;
     after += c.after.targetDistanceM ?? 0;
   }
-  expect(after <= before, isTrue);
+  expect((after * 100).round() <= (before * 100).round(), isTrue);
+  for (final c in result.changes) {
+    expect(c.before.kind != 'rest' || c.after.kind == 'rest', isTrue);
+    expect(_metres(c.after.targetDistanceM), matches(RegExp(r'^(null|\d+(\.\d{1,2})?)$')));
+  }
   final moved = result.changes.where((c) => c.after.scheduledDate != c.before.scheduledDate).toList();
   expect(
     moved.map((c) => c.after.scheduledDate).toList()..sort(),
@@ -121,7 +145,17 @@ void _expectServerRules(AutoAdjustInput input, AutoAdjustResult result) {
   );
 }
 
-String _metres(double? m) => m == null ? 'null' : m.toStringAsFixed(0);
+String _metres(double? m) {
+  if (m == null) return 'null';
+  return m == m.roundToDouble() ? m.toStringAsFixed(0) : m.toString();
+}
+
+int _weekCents(AutoAdjustInput input, int weekIndex) {
+  final week = input.weeks.firstWhere((w) => w.weekIndex == weekIndex);
+  return week.workouts.fold(0, (sum, wo) => sum + ((wo.targetDistanceM ?? 0) * 100).round());
+}
+
+double _miles(double mi) => (mi * 1609.344 * 100).round() / 100;
 
 List<String> _summary(AutoAdjustResult? result) {
   return [
@@ -374,5 +408,152 @@ void main() {
     expect(first.occurrenceKey, 'missed_session:plan-1:w1');
     expect(nextDay.occurrenceKey, first.occurrenceKey);
     expect(_summary(nextDay), ['w1d3 move_key_session 2031-03-13 easy 7000 -> 2031-03-13 tempo 7000']);
+  });
+
+  test('autoAdjustPlan: a make-up over mile distances keeps two decimals and the same total', () {
+    final input = _plan(
+      today: '2031-03-17',
+      missed: ['w1d6'],
+      longs: [16000, 19312.13, 14484.1, 22000, 12000],
+      easyMetres: 4988.97,
+    );
+    final result = autoAdjustPlan(input)!;
+    _expectServerRules(input, result);
+    expect(_summary(result), [
+      'w2d6 make_up_long 2031-03-23 long 14484.1 -> 2031-03-23 long 16657',
+      'w2d0 make_up_long 2031-03-17 easy 4988.97 -> 2031-03-17 easy 3000',
+      'w2d2 make_up_long 2031-03-19 easy 4988.97 -> 2031-03-19 easy 4805.04',
+    ]);
+  });
+
+  test('autoAdjustPlan: no mile distance makes a result that adds a hundredth of a metre', () {
+    var made = 0;
+    for (var long = 6.0; long <= 18; long += 0.5) {
+      for (var easy = 2.0; easy <= 8; easy += 0.25) {
+        final longs = [16000.0, _miles(long + 3), _miles(long), 22000.0, 12000.0];
+        final input = _plan(today: '2031-03-17', missed: ['w1d6'], longs: longs, easyMetres: _miles(easy));
+        final result = autoAdjustPlan(input);
+        if (result == null) continue;
+        made++;
+        _expectServerRules(input, result);
+        final applied = _plan(
+          today: '2031-03-17',
+          missed: ['w1d6'],
+          longs: longs,
+          easyMetres: _miles(easy),
+          applied: [result],
+        );
+        expect(_weekCents(applied, 2), _weekCents(input, 2));
+      }
+    }
+    expect(made, 625);
+  });
+
+  test('autoAdjustPlan: missed days own the week, on a second open and after the runner is back', () {
+    const missed = ['w1d0', 'w1d1', 'w1d2'];
+    final input = _plan(today: '2031-03-13', missed: missed);
+    final first = autoAdjustPlan(input)!;
+    _expectServerRules(input, first);
+    expect(first.occurrenceKey, 'missed_days:plan-1:w1');
+    expect(_summary(first), ['w1d6 reduce_after_gap 2031-03-16 long 18000 -> 2031-03-16 long 16000']);
+
+    expect(autoAdjustPlan(_plan(today: '2031-03-13', missed: missed, applied: [first])), isNull);
+    expect(autoAdjustPlan(_plan(today: '2031-03-13', missed: missed, applied: [first], handled: false)), isNull);
+    final back = _plan(today: '2031-03-14', missed: missed, applied: [first]);
+    expect(autoAdjustPlan(back), isNull);
+    expect(_weekCents(back, 1) <= _weekCents(input, 1), isTrue);
+
+    final nothingToEase = _plan(today: '2031-03-13', missed: missed, longs: [18000, 18000, 20000, 22000, 12000]);
+    expect(autoAdjustPlan(nothingToEase), isNull);
+  });
+
+  test('autoAdjustPlan: a long run missed inside missed days is never made up afterwards', () {
+    const missed = ['w1d5', 'w1d6', 'w2d0'];
+    const longs = <double>[16000, 18000, 15000, 22000, 12000];
+    final input = _plan(today: '2031-03-18', missed: missed, longs: longs);
+    final first = autoAdjustPlan(input)!;
+    _expectServerRules(input, first);
+    expect(_summary(first), [
+      'w2d1 move_key_session 2031-03-18 tempo 8000 -> 2031-03-19 tempo 8000',
+      'w2d2 move_key_session 2031-03-19 easy 6000 -> 2031-03-18 easy 6000',
+    ]);
+    expect(autoAdjustPlan(_plan(today: '2031-03-18', missed: missed, longs: longs, applied: [first])), isNull);
+    for (final today in ['2031-03-19', '2031-03-20', '2031-03-23']) {
+      final later = _plan(today: today, missed: missed, longs: longs, applied: [first]);
+      expect(autoAdjustPlan(later), isNull);
+      expect(_weekCents(later, 2), _weekCents(input, 2));
+    }
+  });
+
+  test('autoAdjustPlan: a missed long run is made up once, keyed on the week it was missed in', () {
+    const missed = ['w1d6'];
+    const longs = <double>[16000, 18000, 15000, 15000, 12000];
+    final input = _plan(today: '2031-03-17', missed: missed, longs: longs);
+    final first = autoAdjustPlan(input)!;
+    expect(first.occurrenceKey, 'missed_long_run:plan-1:w1');
+    expect(first.weekIndex, 2);
+
+    expect(autoAdjustPlan(_plan(today: '2031-03-23', missed: missed, longs: longs, applied: [first])), isNull);
+    final unkeyed = autoAdjustPlan(
+      _plan(today: '2031-03-23', missed: missed, longs: longs, applied: [first], handled: false),
+    );
+    expect(unkeyed?.occurrenceKey ?? first.occurrenceKey, first.occurrenceKey);
+    for (final today in ['2031-03-24', '2031-03-30', '2031-03-31']) {
+      final later = _plan(today: today, missed: missed, longs: longs, applied: [first], handled: false);
+      expect(autoAdjustPlan(later), isNull);
+      expect(_weekCents(later, 3), _weekCents(input, 3));
+    }
+  });
+
+  test('autoAdjustPlan: a handled key lets the next rule through', () {
+    const longs = <double>[16000, 18000, 15000, 22000, 12000];
+    final start = _plan(today: '2031-03-17', missed: ['w1d6'], longs: longs);
+    final madeUp = autoAdjustPlan(start)!;
+    final input = _plan(today: '2031-03-19', missed: ['w1d6', 'w2d1'], longs: longs, applied: [madeUp]);
+    final second = autoAdjustPlan(input)!;
+    _expectServerRules(input, second);
+    expect(second.occurrenceKey, 'missed_session:plan-1:w2');
+    expect(_summary(second), ['w2d2 move_key_session 2031-03-19 easy 6000 -> 2031-03-19 tempo 6000']);
+    final both = _plan(today: '2031-03-19', missed: ['w1d6', 'w2d1'], longs: longs, applied: [madeUp, second]);
+    expect(autoAdjustPlan(both), isNull);
+    expect(_weekCents(both, 2), _weekCents(start, 2));
+
+    const pause = AutoAdjustPause(fromIso: '2031-03-07', untilIso: '2031-03-17');
+    final eased = autoAdjustPlan(_plan(today: '2031-03-17', pause: pause))!;
+    expect(autoAdjustPlan(_plan(today: '2031-03-17', pause: pause, applied: [eased])), isNull);
+    final afterPause = _plan(today: '2031-03-19', pause: pause, missed: ['w2d1'], applied: [eased]);
+    expect(_summary(autoAdjustPlan(afterPause)), [
+      'w2d2 move_key_session 2031-03-19 easy 5100 -> 2031-03-19 tempo 5100',
+    ]);
+  });
+
+  test('autoAdjustPlan: a miss the runner already answered starts nothing', () {
+    expect(autoAdjustPlan(_plan(today: '2031-03-12', missed: ['w1d1'], answered: ['w1d1'])), isNull);
+    const longs = <double>[16000, 18000, 15000, 22000, 12000];
+    expect(autoAdjustPlan(_plan(today: '2031-03-17', missed: ['w1d6'], longs: longs)), isNotNull);
+    expect(
+      autoAdjustPlan(_plan(today: '2031-03-17', missed: ['w1d6'], longs: longs, answered: ['w1d6'])),
+      isNull,
+    );
+    const days = ['w0d5', 'w0d6', 'w1d0'];
+    expect(autoAdjustPlan(_plan(today: '2031-03-11', missed: days, answered: days)), isNull);
+  });
+
+  test('autoAdjustPlan: back from a pause on the last day of a week, the seven days back are eased', () {
+    final input = _plan(
+      today: '2031-03-16',
+      pause: const AutoAdjustPause(fromIso: '2031-03-06', untilIso: '2031-03-16'),
+    );
+    final result = autoAdjustPlan(input)!;
+    _expectServerRules(input, result);
+    expect(result.occurrenceKey, 'pause_return:plan-1:w1');
+    expect(_summary(result), [
+      'w1d6 ramp_after_pause 2031-03-16 long 18000 -> 2031-03-16 long 15300',
+      'w2d0 ramp_after_pause 2031-03-17 easy 6000 -> 2031-03-17 easy 5100',
+      'w2d1 ramp_after_pause 2031-03-18 tempo 8000 -> 2031-03-18 tempo 6800',
+      'w2d2 ramp_after_pause 2031-03-19 easy 6000 -> 2031-03-19 easy 5100',
+      'w2d3 ramp_after_pause 2031-03-20 easy 7000 -> 2031-03-20 easy 5900',
+      'w2d5 ramp_after_pause 2031-03-22 easy 5000 -> 2031-03-22 easy 4200',
+    ]);
   });
 }
