@@ -117,14 +117,69 @@ void main() {
   group('latestPlanAdjustment', () {
     final now = DateTime(2026, 3, 20, 9);
 
-    test('the newest one not taken back, within 14 days', () {
+    test('the newest one, within 14 days and not taken back', () {
       final latest = latestPlanAdjustment([
         _record('old', DateTime(2026, 3, 10)),
-        _record('reverted', DateTime(2026, 3, 19),
-            revertedAt: DateTime(2026, 3, 19, 12)),
+        _record('older-reverted', DateTime(2026, 3, 12),
+            revertedAt: DateTime(2026, 3, 12, 12)),
         _record('newest', DateTime(2026, 3, 18)),
       ], now);
       expect(latest?.id, 'newest');
+    });
+
+    test('a newest one taken back shows nothing, never an older one', () {
+      expect(
+          latestPlanAdjustment([
+            _record('old', DateTime(2026, 3, 10)),
+            _record('older', DateTime(2026, 3, 18)),
+            _record('reverted', DateTime(2026, 3, 19),
+                revertedAt: DateTime(2026, 3, 19, 12)),
+          ], now),
+          isNull);
+    });
+
+    test('the stored change count is kept beside the readable lines', () {
+      final row = PlanAdjustmentRow(
+        id: 'a',
+        planId: 'p',
+        userId: 'u',
+        trigger: 'missed_session',
+        weekIndex: 1,
+        occurrenceKey: 'k',
+        changes: [
+          _change('a', _state('2026-03-12', 'tempo', 8000),
+              _state('2026-03-13', 'tempo', 8000)),
+          'unreadable',
+          _change('same', _state('2026-03-12', 'easy', 5000),
+              _state('2026-03-12', 'easy', 5000)),
+        ],
+        createdAt: DateTime(2026, 3, 18),
+      );
+      final record = PlanAdjustmentRecord.fromRow(row);
+      expect(record.lines, hasLength(1));
+      expect(record.changeCount, 3);
+      expect(_record('x', DateTime(2026, 3, 18)).changeCount, 1);
+    });
+
+    test('the headline change: the long run for a make-up, else the earliest',
+        () {
+      final lines = planAdjustmentLinesFromJson([
+        _change('easy', _state('2026-03-14', 'easy', 6000),
+            _state('2026-03-14', 'easy', 4000)),
+        _change('long', _state('2026-03-15', 'long', 14000),
+            _state('2026-03-15', 'long', 16000)),
+      ]);
+      final makeUp = headlinePlanAdjustmentChange('missed_long_run', lines);
+      expect(makeUp?.line.workoutId, 'long');
+      expect(makeUp?.others, 1);
+      final other = headlinePlanAdjustmentChange('missed_days', lines);
+      expect(other?.line.workoutId, 'easy');
+      expect(other?.others, 1);
+      expect(
+          headlinePlanAdjustmentChange('missed_session', [lines.first])
+              ?.others,
+          0);
+      expect(headlinePlanAdjustmentChange('missed_session', const []), isNull);
     });
 
     test('14 days is elapsed time, as on web', () {

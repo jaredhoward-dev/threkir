@@ -92,6 +92,18 @@ Future<PlanAdjustmentRecord?> readShownPlanAdjustment(
   return latestPlanAdjustment(rows, now);
 }
 
+/// What "Keep the original week" did: how many of the adjustment's stored
+/// changes went back.
+class PlanAdjustmentRevert {
+  const PlanAdjustmentRevert({required this.restored, required this.changed});
+
+  final int restored;
+  final int changed;
+
+  PlanAdjustmentRevertOutcome get outcome =>
+      planAdjustmentRevertOutcome(restored: restored, changed: changed);
+}
+
 /// Why `apply_plan_adjustment` wrote nothing, for the answers the client
 /// handles without calling it a failure.
 enum PlanAdjustmentRefusal { proRequired, coachAssignedPlan, stale }
@@ -370,7 +382,7 @@ class PlanAdjustmentsController extends ChangeNotifier {
   /// says how that went. Null when there was nothing to do. Throws what the
   /// server threw, for the card's banner; a timeout still reloads, since the
   /// server may have put the week back.
-  Future<PlanAdjustmentRevertOutcome?> keepOriginalWeek() async {
+  Future<PlanAdjustmentRevert?> keepOriginalWeek() async {
     final record = _shown;
     if (record == null || _busy || _disposed) return null;
     _busy = true;
@@ -391,7 +403,7 @@ class PlanAdjustmentsController extends ChangeNotifier {
       notifyListeners();
     }
     onChanged();
-    return planAdjustmentRevertOutcome(
-        restored: restored, changed: record.lines.length);
+    return PlanAdjustmentRevert(
+        restored: restored, changed: record.changeCount);
   }
 }

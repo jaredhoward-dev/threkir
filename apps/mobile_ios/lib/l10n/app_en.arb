@@ -30314,13 +30314,33 @@
   "@planAdjustKept": {
     "description": "Banner after the original week was restored"
   },
-  "planAdjustKeptSome": "We put back the sessions we could. The others had changed since.",
+  "planAdjustKeptSome": "{total, plural, =1{{restored} of 1 run went back.} other{{restored} of {total} runs went back.}} The others are already done or have changed.",
   "@planAdjustKeptSome": {
-    "description": "Banner after Keep the original week put back only some of the changed sessions"
+    "description": "Banner after Keep the original week put back only some of the changed runs: how many went back, out of how many the adjustment changed",
+    "placeholders": {
+      "restored": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
   },
-  "planAdjustKeptNone": "There was nothing to put back.",
+  "planAdjustKeptNone": "Nothing could be put back. Those runs are already done or have changed.",
   "@planAdjustKeptNone": {
     "description": "Banner after Keep the original week found nothing it could put back"
+  },
+  "planAdjustState": "{day} · {workout}",
+  "@planAdjustState": {
+    "description": "A run as the free runner's line names it: the weekday + date, then the kind and distance",
+    "placeholders": {
+      "day": {
+        "type": "String"
+      },
+      "workout": {
+        "type": "String"
+      }
+    }
   },
   "planAdjustKeepFailed": "Couldn't bring your original week back: {error}",
   "@planAdjustKeepFailed": {
@@ -30340,10 +30360,16 @@
       }
     }
   },
-  "planAdjustFreeLine": "{count, plural, =1{With Pro, your plan would have adjusted 1 workout for you.} other{With Pro, your plan would have adjusted {count} workouts for you.}}",
+  "planAdjustFreeLine": "{count, plural, =0{With Pro, your plan would have changed {before} to {after}.} =1{With Pro, your plan would have changed {before} to {after}, and 1 more run.} other{With Pro, your plan would have changed {before} to {after}, and {count} more runs.}}",
   "@planAdjustFreeLine": {
-    "description": "One line for a runner without Pro: how many workouts Pro would have adjusted this week. Nothing was changed.",
+    "description": "One line for a runner without Pro: the one change Pro would have made (what a run was, and what it would have become), and how many more runs it would have changed. Nothing was changed.",
     "placeholders": {
+      "before": {
+        "type": "String"
+      },
+      "after": {
+        "type": "String"
+      },
       "count": {
         "type": "int"
       }

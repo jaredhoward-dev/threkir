@@ -67,6 +67,11 @@ class PlanAdjustmentRecord {
   final DateTime? revertedAt;
   final List<PlanAdjustmentLine> lines;
 
+  /// How many workouts the adjustment changed, as stored: what a revert's
+  /// count is measured against. [lines] can be fewer, since an entry this
+  /// build cannot read is no line.
+  final int changeCount;
+
   const PlanAdjustmentRecord({
     required this.id,
     required this.trigger,
@@ -75,7 +80,8 @@ class PlanAdjustmentRecord {
     required this.createdAt,
     required this.revertedAt,
     required this.lines,
-  });
+    int? changeCount,
+  }) : changeCount = changeCount ?? lines.length;
 
   factory PlanAdjustmentRecord.fromRow(PlanAdjustmentRow row) =>
       PlanAdjustmentRecord(
@@ -86,6 +92,7 @@ class PlanAdjustmentRecord {
         createdAt: row.createdAt,
         revertedAt: row.revertedAt,
         lines: planAdjustmentLinesFromJson(row.changes),
+        changeCount: row.changes is List ? (row.changes as List).length : null,
       );
 }
 
@@ -164,28 +171,46 @@ List<PlanAdjustmentLine> planAdjustmentLinesFromResult(AutoAdjustResult r) {
 DateTime planAdjustmentShownSince(DateTime now) =>
     DateTime(now.year, now.month, now.day - kPlanAdjustmentShownDays);
 
-/// The adjustment the card shows: the newest one the runner has not taken
-/// back, made in the last [kPlanAdjustmentShownDays] days, with at least one
-/// line to show. Null when there is none, or when the newest one has no line
-/// or a trigger this build does not know (an older one is not shown in its
-/// place: it is not what last changed the plan). Web twin: `latestAdjustment`.
+/// The adjustment the card shows: the plan's newest one, when it was made in
+/// the last [kPlanAdjustmentShownDays] days, is not reverted and has at least
+/// one line to show. Null otherwise. An older one never stands in for a
+/// newest one that was reverted or that this build cannot read: it is not
+/// what last changed the plan, and right after Keep the original week it
+/// would read as the change the runner just turned down. Web twin:
+/// `latestAdjustment`.
 PlanAdjustmentRecord? latestPlanAdjustment(
     Iterable<PlanAdjustmentRecord> records, DateTime now) {
   PlanAdjustmentRecord? newest;
   for (final r in records) {
-    if (r.revertedAt != null) continue;
-    if (now.difference(r.createdAt) >=
-        const Duration(days: kPlanAdjustmentShownDays)) {
-      continue;
-    }
     if (newest == null || r.createdAt.isAfter(newest.createdAt)) newest = r;
   }
-  if (newest == null ||
-      newest.lines.isEmpty ||
-      parseAutoAdjustTrigger(newest.trigger) == null) {
+  if (newest == null || newest.revertedAt != null) return null;
+  if (now.difference(newest.createdAt) >=
+      const Duration(days: kPlanAdjustmentShownDays)) {
+    return null;
+  }
+  if (newest.lines.isEmpty || parseAutoAdjustTrigger(newest.trigger) == null) {
     return null;
   }
   return newest;
+}
+
+/// The one change a free runner is told about, and how many more there were:
+/// the long run for a long-run make-up, otherwise the earliest change. Web
+/// twin: `headlineChange`.
+({PlanAdjustmentLine line, int others})? headlinePlanAdjustmentChange(
+    String trigger, List<PlanAdjustmentLine> lines) {
+  if (lines.isEmpty) return null;
+  PlanAdjustmentLine? long;
+  if (trigger == AutoAdjustTrigger.missedLongRun.wire) {
+    for (final l in lines) {
+      if (l.before.kind == 'long') {
+        long = l;
+        break;
+      }
+    }
+  }
+  return (line: long ?? lines.first, others: lines.length - 1);
 }
 
 /// The one question every host asks before it shows something else about a

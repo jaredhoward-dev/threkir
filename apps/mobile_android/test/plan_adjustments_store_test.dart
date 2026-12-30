@@ -106,8 +106,39 @@ void main() {
     await pumpEventQueue();
     c.dispose();
     api.revertGate!.complete();
-    expect(await keeping, PlanAdjustmentRevertOutcome.all);
+    expect((await keeping)?.outcome, PlanAdjustmentRevertOutcome.all);
     expect(changed, 1);
+  });
+
+  test('after Keep the original week an older adjustment is not the card',
+      () async {
+    final older = PlanAdjustmentRecord(
+      id: 'adj-0',
+      trigger: 'missed_days',
+      weekIndex: 0,
+      occurrenceKey: 'missed_days:p:w0',
+      createdAt: _now.subtract(const Duration(hours: 48)),
+      revertedAt: null,
+      lines: planAdjustmentLinesFromResult(_result),
+    );
+    final api = _Api()..rows.addAll([older, _row()]);
+    final c = controller(api, () {});
+    await c.sync(planId: 'p', now: _now, propose: null);
+    expect(c.shown?.id, 'adj-1');
+    final reverted = await c.keepOriginalWeek();
+    expect(reverted?.restored, 1);
+    api.rows[1] = PlanAdjustmentRecord(
+      id: 'adj-1',
+      trigger: _result.trigger.wire,
+      weekIndex: 1,
+      occurrenceKey: _result.occurrenceKey,
+      createdAt: _now,
+      revertedAt: _now,
+      lines: planAdjustmentLinesFromResult(_result),
+    );
+    await c.sync(planId: 'p', now: _now, propose: null);
+    expect(c.shown, isNull);
+    c.dispose();
   });
 
   test('an apply that timed out may have been written: the plan is read again',
