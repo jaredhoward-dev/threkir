@@ -35,6 +35,29 @@
 --        enum does not hold is refused as before, and 'race' on either side
 --        still is.
 --
+-- 4. A missed key session keeps its targets when another day takes it. A
+--    change may name that session in `structure_from`. The function reads
+--    the targets from the named row itself and copies them onto the day; the
+--    client never sends a pace or a step, so there is nothing for it to
+--    send a harder one in. The day must become a tempo, interval or
+--    marathon-pace session from another kind, and a session is named once
+--    per call (22023 otherwise). The named row must be a session of that
+--    kind in the same plan week, dated before today and before the day, not
+--    completed and not skipped; when it is not, the plan has changed since
+--    the client read it or the call is wrong, and either way the answer is
+--    PADJ3 'stale' and nothing is written. A runner with no saved time zone
+--    has `today` read a day early, so for them the named row may be dated
+--    up to today in UTC, the latest day that can be yesterday anywhere.
+--    Pace zone, pace, heart-rate and effort targets are always copied. Steps and duration describe the whole
+--    session, so they are copied only when the day runs the session's full
+--    distance; a shortened session is a plain one at the same paces, as the
+--    distance sum cannot see what longer steps would add. Steps saved
+--    before plan_workouts_check_structure existed, which it would refuse
+--    now, are not copied. The stored change keeps `structure_from`, and
+--    `restore` already holds everything the day had, so
+--    revert_plan_adjustment needs no change to put it back. The missed
+--    session is read and never written.
+--
 -- Both functions now pin search_path = '' with every relation schema-
 -- qualified, as the newer definer functions here do.
 --
@@ -81,6 +104,9 @@ declare
   v_sum_after numeric := 0;
   v_retargeted boolean;
   v_day_before uuid;
+  v_from uuid;
+  v_carry jsonb;
+  v_sources uuid[] := '{}';
   v_ids uuid[] := '{}';
   v_left text[] := '{}';
   v_landed text[] := '{}';
@@ -263,6 +289,59 @@ begin
         errcode = 'invalid_parameter_value',
         message = format('apply_plan_adjustment: workout %s has no distance to give and cannot become a harder session', v_id);
     end if;
+    v_from := null;
+    v_carry := null;
+    if ch ? 'structure_from' and jsonb_typeof(ch->'structure_from') <> 'null' then
+      begin
+        v_from := (ch->>'structure_from')::uuid;
+      exception when invalid_text_representation then
+        v_from := null;
+      end;
+      if v_from is null or jsonb_typeof(ch->'structure_from') <> 'string' then
+        raise exception using
+          errcode = 'invalid_parameter_value',
+          message = format('apply_plan_adjustment: workout %s names a session that is not an id', v_id);
+      end if;
+      if v_from = any (v_sources) then
+        raise exception using
+          errcode = 'invalid_parameter_value',
+          message = format('apply_plan_adjustment: session %s is taken twice', v_from);
+      end if;
+      v_sources := v_sources || v_from;
+      if v_from = v_id or v_after_kind = v_before_kind
+         or v_after_kind not in ('tempo', 'interval', 'marathon_pace') then
+        raise exception using
+          errcode = 'invalid_parameter_value',
+          message = format('apply_plan_adjustment: workout %s takes a session without becoming a key session', v_id);
+      end if;
+      select jsonb_build_object(
+          'whole', coalesce(src.target_distance_m > 0 and src.target_distance_m = v_after_m, false),
+          'target_duration_seconds', src.target_duration_seconds,
+          'structure', case when private.workout_structure_error(src.structure) is null
+            then src.structure end,
+          'pace_zone', src.pace_zone,
+          'target_pace_sec_per_km', src.target_pace_sec_per_km,
+          'target_pace_end_sec_per_km', src.target_pace_end_sec_per_km,
+          'target_pace_tolerance_sec', src.target_pace_tolerance_sec,
+          'target_hr_min_bpm', src.target_hr_min_bpm,
+          'target_hr_max_bpm', src.target_hr_max_bpm,
+          'target_rpe_min', src.target_rpe_min,
+          'target_rpe_max', src.target_rpe_max)
+        into v_carry
+      from public.plan_workouts src
+      where src.id = v_from
+        and src.week_id = r.week_id
+        and src.scheduled_date < v_after_date
+        and src.scheduled_date < v_today + case when v_tz is null then 2 else 0 end
+        and src.completed_run_id is null
+        and not src.manually_completed
+        and src.skipped_at is null
+        and src.kind::text = v_after_kind
+      for share of src;
+      if v_carry is null then
+        raise exception using errcode = 'PADJ3', message = 'stale';
+      end if;
+    end if;
     if v_after_date <> v_before_date then
       v_ids := v_ids || v_id;
       v_left := v_left || (r.week_id::text || ' ' || v_before_date::text);
@@ -302,6 +381,23 @@ begin
       target_rpe_max = case when v_after_kind <> v_before_kind then null else target_rpe_max end
     where id = v_id;
 
+    if v_carry is not null then
+      update public.plan_workouts set
+        target_duration_seconds = case when (v_carry->>'whole')::boolean
+          then (v_carry->>'target_duration_seconds')::integer end,
+        structure = case when (v_carry->>'whole')::boolean
+          then nullif(v_carry->'structure', 'null'::jsonb) end,
+        pace_zone = v_carry->>'pace_zone',
+        target_pace_sec_per_km = (v_carry->>'target_pace_sec_per_km')::integer,
+        target_pace_end_sec_per_km = (v_carry->>'target_pace_end_sec_per_km')::integer,
+        target_pace_tolerance_sec = (v_carry->>'target_pace_tolerance_sec')::integer,
+        target_hr_min_bpm = (v_carry->>'target_hr_min_bpm')::integer,
+        target_hr_max_bpm = (v_carry->>'target_hr_max_bpm')::integer,
+        target_rpe_min = (v_carry->>'target_rpe_min')::integer,
+        target_rpe_max = (v_carry->>'target_rpe_max')::integer
+      where id = v_id;
+    end if;
+
     v_stored := v_stored || jsonb_build_array(jsonb_build_object(
       'workout_id', v_id,
       'reason', ch->>'reason',
@@ -322,7 +418,8 @@ begin
         'target_rpe_max', r.target_rpe_max,
         'advice', r.advice,
         'advised_day_before', v_day_before)
-    ));
+    ) || case when v_from is null then '{}'::jsonb
+         else jsonb_build_object('structure_from', v_from) end);
   end loop;
 
   if v_sum_after > v_sum_before then
@@ -361,7 +458,8 @@ drop function public.revert_plan_adjustment(uuid);
 --
 -- Only what the adjustment took is put back. A change of kind or distance
 -- cleared the duration and structure, and a change of kind cleared the pace,
--- heart-rate and effort targets; those come back from `restore`. A change
+-- heart-rate and effort targets, or replaced them with a missed session's
+-- (`structure_from`); those come back from `restore`. A change
 -- that only moved the day cleared nothing, so the targets the workout has
 -- now, which may be newer than the adjustment, stay.
 --
