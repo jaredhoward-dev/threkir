@@ -198,12 +198,12 @@ function earliest(workouts: ReplanWorkout[], pass: (wo: ReplanWorkout) => boolea
 /// A distance as the `numeric(10,2)` column holds it. Distances are added and
 /// subtracted in whole hundredths of a metre, so a result never carries a
 /// floating-point tail and its total is exact.
-function toCents(metres: number): number {
+function toHundredths(metres: number): number {
 	return Math.round(metres * 100);
 }
 
-function fromCents(cents: number): number {
-	return cents / 100;
+function fromHundredths(hundredths: number): number {
+	return hundredths / 100;
 }
 
 function change(
@@ -215,7 +215,7 @@ function change(
 	const before = { scheduledDate: wo.scheduledDate, kind: wo.kind, targetDistanceM: wo.targetDistanceM };
 	const next = { ...before, ...after };
 	if (next.targetDistanceM != null && next.targetDistanceM !== before.targetDistanceM) {
-		next.targetDistanceM = fromCents(toCents(next.targetDistanceM));
+		next.targetDistanceM = fromHundredths(toHundredths(next.targetDistanceM));
 	}
 	const made: AutoAdjustChange = { workoutId: wo.id, reason, before, after: next };
 	if (structureFrom != null) made.structureFrom = structureFrom;
@@ -359,27 +359,27 @@ function missedLongRun(f: Frame, cur: ReplanWeek): AutoAdjustResult | null {
 	if (!next) return null;
 
 	const planned = next.wo.targetDistanceM ?? 0;
-	const plannedCents = toCents(planned);
-	const capCents = Math.round(planned * (1 + MAKE_UP_MAX_INCREASE)) * 100;
-	const want = Math.min(toCents(missed.targetDistanceM ?? 0), capCents) - plannedCents;
+	const plannedHundredths = toHundredths(planned);
+	const capHundredths = Math.round(planned * (1 + MAKE_UP_MAX_INCREASE)) * 100;
+	const want = Math.min(toHundredths(missed.targetDistanceM ?? 0), capHundredths) - plannedHundredths;
 	if (!(want > 0)) return null;
 
-	const floorCents = toCents(FLOOR_M);
+	const floorHundredths = toHundredths(FLOOR_M);
 	let left = want;
 	const paidBy: AutoAdjustChange[] = [];
 	for (const wo of next.week.workouts) {
 		if (!(left > 0)) break;
 		if (!canChange(f, next.week, wo) || !EASY_KINDS.has(wo.kind)) continue;
-		const target = toCents(wo.targetDistanceM ?? 0);
-		if (target <= floorCents) continue;
-		const take = Math.min(target - floorCents, left);
+		const target = toHundredths(wo.targetDistanceM ?? 0);
+		if (target <= floorHundredths) continue;
+		const take = Math.min(target - floorHundredths, left);
 		left -= take;
-		paidBy.push(change(wo, 'make_up_long', { targetDistanceM: fromCents(target - take) }));
+		paidBy.push(change(wo, 'make_up_long', { targetDistanceM: fromHundredths(target - take) }));
 	}
 	const paid = want - left;
 	if (!(paid > 0)) return null;
 	return result('missed_long_run', next.week.weekIndex, key, [
-		change(next.wo, 'make_up_long', { targetDistanceM: fromCents(plannedCents + paid) }),
+		change(next.wo, 'make_up_long', { targetDistanceM: fromHundredths(plannedHundredths + paid) }),
 		...paidBy,
 	]);
 }

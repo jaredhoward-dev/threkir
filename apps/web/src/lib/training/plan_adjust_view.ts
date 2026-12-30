@@ -7,6 +7,7 @@
 
 import type { AutoAdjustResult, AutoAdjustTrigger, AutoAdjustWorkoutState } from './plan_auto_adjust';
 import { breakWindow } from './plan_break';
+import { compareOrdinal } from '../util/ordinal_compare';
 
 /// How long an adjustment stays on the plan page after it was made.
 export const ADJUSTMENT_CARD_DAYS = 14;
@@ -69,8 +70,8 @@ function ordered(lines: AdjustmentLine[]): AdjustmentLine[] {
 		.filter((l) => !sameState(l.before, l.after))
 		.sort(
 			(a, b) =>
-				a.before.scheduledDate.localeCompare(b.before.scheduledDate) ||
-				a.workoutId.localeCompare(b.workoutId),
+				compareOrdinal(a.before.scheduledDate, b.before.scheduledDate) ||
+				compareOrdinal(a.workoutId, b.workoutId),
 		);
 }
 
