@@ -73,6 +73,8 @@
 	import PlanRecapCard from '#lib/components/PlanRecapCard.svelte';
 	import PlanBreakCard from '#lib/components/PlanBreakCard.svelte';
 	import PlanAdjustmentCard from '#lib/components/PlanAdjustmentCard.svelte';
+	import { autoAdjustPause, previewLinkAction } from '#lib/training/plan_adjust_view.ts';
+	import { isPro } from '#lib/settings/features.ts';
 	import { loadBreakContext } from '#lib/core/plan_break_context.ts';
 	import { breakState, type BreakContext } from '#lib/training/plan_break_state.ts';
 	import MissedWorkoutPrompt, { missedPromptFromRows } from '#lib/components/MissedWorkoutPrompt.svelte';
@@ -729,9 +731,12 @@
 		const url = new URL(page.url.href);
 		if (url.searchParams.get('makeup') !== '1') return;
 		if (plan && isOwner && missedPromptOpen) {
-			const p = missedPromptFromRows(weeks, workouts, today);
-			if (p) void chooseMakeUp(p);
-			else showToast(m('missedPrompt.nothingToMakeUp'));
+			openPreviewLink(() => {
+				if (!missedPromptOpen) return;
+				const p = missedPromptFromRows(weeks, workouts, today);
+				if (p) void chooseMakeUp(p);
+				else showToast(m('missedPrompt.nothingToMakeUp'));
+			});
 		}
 		setTimeout(() => {
 			url.searchParams.delete('makeup');
@@ -751,8 +756,8 @@
 		const review = url.searchParams.get('review');
 		if (!review) return;
 		if (plan && isOwner && !plan.is_template && plan.status === 'active') {
-			if (review === 'adaptive') void chooseReplan(proposeAdaptiveReplan);
-			else if (review === 'replan') void chooseReplan(proposeReplan);
+			if (review === 'adaptive') openPreviewLink(() => void chooseReplan(proposeAdaptiveReplan));
+			else if (review === 'replan') openPreviewLink(() => void chooseReplan(proposeReplan));
 		}
 		setTimeout(() => {
 			url.searchParams.delete('review');
@@ -920,7 +925,9 @@
 		bulkBusy = true;
 		try {
 			const shift = resumeOffer;
+			const pausedOn = plan.paused_at ? formatISO(new Date(plan.paused_at)) : null;
 			await resumePlan(plan.id, auth.user.id, shift);
+			resumedPause = pausedOn ? { planId: plan.id, fromIso: pausedOn, untilIso: today } : null;
 			showToast(shift ? m('planDetail.resumeShiftedDone', { n: shift.weeks }) : m('planDetail.resumeDone'));
 			await reloadAndOfferAnchor();
 		} catch (e) {
@@ -1564,6 +1571,46 @@
 			(plan?.assigned_by_coach_id == null || plan.assigned_by_coach_id === auth.user?.id)
 	);
 	let planAdjustCovers = $state(false);
+	let planAdjustChecked = $state(false);
+
+	/// A link that opens a re-plan preview (`?makeup=1`, `?review=`) yields to
+	/// a Pro runner's automatic adjustment for the same miss
+	/// (`previewLinkAction`): it waits for the card's check and then opens
+	/// only when no adjustment answers the miss.
+	let waitingPreview: (() => void) | null = null;
+	function openPreviewLink(open: () => void): void {
+		const action = previewLinkAction({
+			adjustActive: planAdjustActive,
+			pro: isPro(),
+			checked: planAdjustChecked,
+			covers: planAdjustCovers
+		});
+		if (action === 'open') open();
+		else if (action === 'wait') waitingPreview = open;
+	}
+	function onAdjustCovers(covers: boolean, checked: boolean): void {
+		planAdjustCovers = covers;
+		planAdjustChecked = checked;
+		const open = waitingPreview;
+		if (!open) return;
+		const action = previewLinkAction({ adjustActive: planAdjustActive, pro: isPro(), checked, covers });
+		if (action === 'wait') return;
+		waitingPreview = null;
+		if (action === 'open') open();
+	}
+	/// The pause a resume on this page just ended. The server clears
+	/// `paused_at` on resume, so nothing else remembers it.
+	let resumedPause = $state<{ planId: string; fromIso: string; untilIso: string } | null>(null);
+	let planAdjustPause = $derived(
+		plan
+			? autoAdjustPause({
+					planId: plan.id,
+					breakOfferQuiet: planBreakQuiet,
+					dismissedPref: breakContext?.dismissedPref,
+					resumed: resumedPause
+				})
+			: null
+	);
 	let missedPromptShown = $derived(missedPromptOpen && !planAdjustCovers);
 
 	let todayWorkout = $derived(
@@ -2158,8 +2205,9 @@
 			{today}
 			active={planAdjustActive}
 			weeks={buildReplanInput}
+			pause={planAdjustPause}
 			onchanged={() => load({ inPlace: true })}
-			oncovers={(covers) => (planAdjustCovers = covers)}
+			oncovers={onAdjustCovers}
 		/>
 
 		{#if todayWorkout}

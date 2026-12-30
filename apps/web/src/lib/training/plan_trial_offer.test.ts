@@ -4,6 +4,7 @@ import {
 	PLAN_TRIAL_DISMISSED_MAX,
 	parseDismissedTrialOffers,
 	planTrialOffer,
+	planTrialRace,
 	planTrialRaceKey,
 	planTrialStorageKey,
 	trialFirstChargeIso,
@@ -148,4 +149,26 @@ test('the list is capped and drops the oldest first', () => {
 
 test('each account has its own list', () => {
 	assert.notEqual(planTrialStorageKey('u1'), planTrialStorageKey('u2'));
+});
+
+test('a race entered in the wizard is offered for by its day', () => {
+	const race = planTrialRace({ wizardRaceDateIso: '2027-06-06', linkRaceDateIso: null, linkListingId: null });
+	assert.deepEqual(race, { raceDateIso: '2027-06-06', raceListingId: null });
+	assert.equal(planTrialRaceKey(race!.raceDateIso, race!.raceListingId), 'date:2027-06-06');
+});
+
+test("a race from a calendar link keeps the listing's key while the wizard holds its day", () => {
+	const race = planTrialRace({ wizardRaceDateIso: '2027-06-06', linkRaceDateIso: '2027-06-06', linkListingId: 'L1' });
+	assert.deepEqual(race, { raceDateIso: '2027-06-06', raceListingId: 'L1' });
+	assert.equal(planTrialRaceKey(race!.raceDateIso, race!.raceListingId), 'listing:L1');
+});
+
+test("another day entered in the wizard is another race, not the link's listing", () => {
+	const race = planTrialRace({ wizardRaceDateIso: '2027-06-13', linkRaceDateIso: '2027-06-06', linkListingId: 'L1' });
+	assert.deepEqual(race, { raceDateIso: '2027-06-13', raceListingId: null });
+});
+
+test('a wizard with no race day, or one that does not read as a day, has no race to offer for', () => {
+	assert.equal(planTrialRace({ wizardRaceDateIso: null, linkRaceDateIso: '2027-06-06', linkListingId: 'L1' }), null);
+	assert.equal(planTrialRace({ wizardRaceDateIso: 'June', linkRaceDateIso: null, linkListingId: null }), null);
 });

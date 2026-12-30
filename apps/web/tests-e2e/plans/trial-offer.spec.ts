@@ -66,6 +66,52 @@ test.describe('/plans/new — Pro offer, free runner', () => {
 		await expect(page.getByTestId('plan-trial-offer')).toBeVisible({ timeout: 10_000 });
 	});
 
+	test('a race entered in the wizard raises the offer, and "Not now" holds for that race day', async ({
+		page,
+		mockRoute,
+	}) => {
+		const typedRaceDate = browserDate(70);
+		await mockRoute(page, '**/api/coach/plan-request', async (route) => {
+			await route.fulfill({
+				status: 200,
+				contentType: 'application/json',
+				body: JSON.stringify({
+					inputs: {
+						goalEvent: 'distance_10k',
+						raceDate: typedRaceDate,
+						goalTimeSec: null,
+						recent5kSec: null,
+						daysPerWeek: 4,
+						weeks: null,
+						beginnerWalkRun: false,
+						planName: 'E2E Typed 10K',
+						assumptions: [],
+					},
+				}),
+			});
+		});
+
+		await page.goto('/plans/new?type=training');
+		const editor = page.locator('form.plan-editor');
+		await expect(editor).toBeVisible({ timeout: 10_000 });
+		await expect(page.getByTestId('plan-trial-offer')).toHaveCount(0);
+
+		await editor.getByRole('textbox', { name: 'Describe the plan you want' }).fill('a 10K in ten weeks');
+		await editor.getByRole('button', { name: 'Fill in the form' }).click();
+		await expect(editor.locator('.ai-applied')).toBeVisible({ timeout: 10_000 });
+
+		const offer = page.getByTestId('plan-trial-offer');
+		await expect(offer).toBeVisible();
+		await expect(offer.getByTestId('plan-trial-link')).toHaveAttribute('href', '/settings/upgrade');
+
+		await offer.getByTestId('plan-trial-dismiss').click();
+		await expect(offer).toHaveCount(0);
+
+		await page.goto(`/plans/new?type=training&raceDate=${typedRaceDate}&raceName=E2E&raceDistance=10000`);
+		await expect(page.getByTestId('race-preset-note')).toBeVisible({ timeout: 10_000 });
+		await expect(page.getByTestId('plan-trial-offer')).toHaveCount(0);
+	});
+
 	test('a plan with no race shows no offer', async ({ page }) => {
 		await page.goto('/plans/new?type=training');
 		await expect(page.getByRole('button', { name: /Create plan/ })).toBeVisible({ timeout: 10_000 });

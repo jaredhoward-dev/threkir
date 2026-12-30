@@ -4,26 +4,27 @@ import { expect, test } from '../fixtures/test';
 import { browserDate } from '../fixtures/dates';
 import { readRow, readRows } from '../fixtures/db-read';
 import { getAdminClient } from '../fixtures/local-supabase';
+import {
+	MISSED_LONG_EXPECTED,
+	MISSED_LONG_START,
+	SEED_WEEKS,
+	SEED_WEEK_VOLUME_M,
+	missedLongRunWeek,
+	type SeedWorkout
+} from '../fixtures/plan-auto-adjust-seed';
 import { createSagaUsers, deleteSagaUsers, type SagaUser } from '../fixtures/saga-users';
 
 /**
  * The plan that adjusts itself (issue #1753). A Pro runner who opens a plan
  * with a missed long run gets the week adjusted once, a card saying what
  * changed and why, and Keep the original week, which puts it back for good.
+ * `fixtures/plan-auto-adjust-seed.test.ts` runs the engine over the same seed,
+ * so the change these tests read back is the one the engine returns.
  * A free runner's plan is not written: one line says what Pro would have
  * changed and links to the Pro page, and the missed-workout prompt stays.
  *
  * Each test mints its own runner, so no other plan or run shapes the week.
  */
-
-type Kind = 'easy' | 'tempo' | 'long';
-
-interface SeedWorkout {
-	day: number;
-	kind: Kind;
-	metres: number;
-	done?: boolean;
-}
 
 /// A four-week build plan from `start` days from today, three sessions a
 /// week on the days `week` gives (offsets inside the plan week).
@@ -43,7 +44,7 @@ async function seedPlan(
 				goal_event: 'distance_10k',
 				goal_distance_m: 10000,
 				start_date: browserDate(start),
-				end_date: browserDate(start + 27),
+				end_date: browserDate(start + 7 * SEED_WEEKS - 1),
 				days_per_week: 3,
 				status: 'active'
 			})
@@ -51,12 +52,12 @@ async function seedPlan(
 			.single()
 	);
 	const workoutIds = new Map<string, string>();
-	for (let i = 0; i < 4; i++) {
+	for (let i = 0; i < SEED_WEEKS; i++) {
 		const row = await readRow(
 			`week ${i}`,
 			admin
 				.from('plan_weeks')
-				.insert({ plan_id: plan.id, week_index: i, phase: 'build', target_volume_m: 24000 })
+				.insert({ plan_id: plan.id, week_index: i, phase: 'build', target_volume_m: SEED_WEEK_VOLUME_M })
 				.select('id')
 				.single()
 		);
@@ -80,28 +81,9 @@ async function seedPlan(
 	return { planId: plan.id, workoutIds };
 }
 
-/// A plan nine days in: week 0 fully done, and in week 1 the easy run done
-/// and the long run two days ago missed, with a tempo run still ahead.
-function missedLongRunWeek(index: number): SeedWorkout[] {
-	if (index === 0) {
-		return [
-			{ day: 0, kind: 'easy', metres: 6000, done: true },
-			{ day: 2, kind: 'tempo', metres: 6000, done: true },
-			{ day: 5, kind: 'long', metres: 12000, done: true }
-		];
-	}
-	if (index === 1) {
-		return [
-			{ day: 0, kind: 'long', metres: 12000 },
-			{ day: 1, kind: 'easy', metres: 6000, done: true },
-			{ day: 4, kind: 'tempo', metres: 6000 }
-		];
-	}
-	return [
-		{ day: 0, kind: 'easy', metres: 6000 },
-		{ day: 2, kind: 'tempo', metres: 6000 },
-		{ day: 5, kind: 'long', metres: 12000 }
-	];
+/// The day a seeded workout of the missed-long-run plan falls on.
+function seedDay(at: { week: number; day: number }): string {
+	return browserDate(MISSED_LONG_START + 7 * at.week + at.day);
 }
 
 async function makePro(userId: string): Promise<void> {
@@ -117,7 +99,7 @@ async function adjustments(planId: string) {
 		'the plan adjustments',
 		getAdminClient()
 			.from('plan_adjustments')
-			.select('id, trigger, reverted_at')
+			.select('id, trigger, week_index, reverted_at')
 			.eq('plan_id', planId)
 			.order('created_at')
 	);
@@ -226,7 +208,10 @@ test.describe('a plan that adjusts itself', () => {
 		browser
 	}) => {
 		await makePro(runner.id);
-		const { planId } = await seedPlan(runner.id, -9, missedLongRunWeek);
+		const { planId, workoutIds } = await seedPlan(runner.id, MISSED_LONG_START, missedLongRunWeek);
+		const longId = workoutIds.get(seedDay(MISSED_LONG_EXPECTED.long));
+		const easyId = workoutIds.get(seedDay(MISSED_LONG_EXPECTED.easy));
+		if (!longId || !easyId) throw new Error('a seeded workout is missing');
 		const before = await readRows(
 			'the plan workouts',
 			getAdminClient()
@@ -242,14 +227,22 @@ test.describe('a plan that adjusts itself', () => {
 		await expect(card.getByTestId('plan-adjust-why')).toHaveText(
 			'You missed your long run, so we changed your next runs to make up for it.'
 		);
-		await expect(card.getByTestId('plan-adjust-line').first()).toBeVisible();
+		const lines = card.getByTestId('plan-adjust-line');
+		await expect(lines).toHaveCount(2);
+		await expect(lines.nth(0)).toContainText(/6(\.0)? km/);
+		await expect(lines.nth(0)).toContainText(/4\.2 km/);
+		await expect(lines.nth(1)).toContainText(/12(\.0)? km/);
+		await expect(lines.nth(1)).toContainText(/13\.8 km/);
 		await expect(page.getByTestId('missed-prompt')).toHaveCount(0);
 		await expect(page.getByTestId('plan-adjust-pro-line')).toHaveCount(0);
 
 		let rows = await adjustments(planId);
 		expect(rows).toHaveLength(1);
-		expect(rows[0].trigger).toBe('missed_long_run');
+		expect(rows[0].trigger).toBe(MISSED_LONG_EXPECTED.trigger);
+		expect(rows[0].week_index).toBe(MISSED_LONG_EXPECTED.weekIndex);
 		expect(rows[0].reverted_at).toBeNull();
+		expect((await workout(longId)).target_distance_m).toBe(MISSED_LONG_EXPECTED.long.after);
+		expect((await workout(easyId)).target_distance_m).toBe(MISSED_LONG_EXPECTED.easy.after);
 
 		await page.reload();
 		await expect(page.getByTestId('plan-adjust-card')).toBeVisible({ timeout: 10_000 });
@@ -280,12 +273,14 @@ test.describe('a plan that adjusts itself', () => {
 	});
 
 	test('a free runner keeps the plan and reads what Pro would have changed', async ({ browser }) => {
-		const { planId } = await seedPlan(runner.id, -9, missedLongRunWeek);
+		const { planId } = await seedPlan(runner.id, MISSED_LONG_START, missedLongRunWeek);
 
 		const page = await openAs(browser, runner, `/plans/${planId}`);
 		const line = page.getByTestId('plan-adjust-pro-line');
 		await expect(line).toBeVisible({ timeout: 10_000 });
-		await expect(line).toContainText('You missed your long run. With Pro, your plan would have changed');
+		await expect(line).toContainText(
+			'You missed your long run. With Pro, your plan would have changed 2 runs to make up for it.'
+		);
 		await expect(page.getByTestId('plan-adjust-card')).toHaveCount(0);
 		await expect(page.getByTestId('missed-prompt')).toBeVisible();
 		expect(await adjustments(planId)).toHaveLength(0);

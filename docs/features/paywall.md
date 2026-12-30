@@ -610,10 +610,14 @@ and the page where the subscription is managed beside the button, as the Pro
 card does. The terms arrive as one `PlanTrialTerms` value (days, price, plan)
 so the card can never pair a trial length with a price from somewhere else.
 
-"A plan for a race" on this page means the wizard was opened with a race day
-the generator accepted (`?raceDate=`, the race calendar's "train for this
-race" and a race page's "Add to my season"). A race day typed or described
-inside the wizard is not visible to the page.
+"A plan for a race" on this page means the wizard holds a race day: one it was
+opened with and the generator accepted (`?raceDate=`, the race calendar's
+"train for this race" and a race page's "Add to my season"), or one the runner
+described inside the wizard. `PlanEditor` reports its race day to the page
+(`onraceday`), and `planTrialRace` names the race the offer is for: the
+calendar listing only while the wizard still holds the link's own day,
+otherwise the day itself, so a "Not now" is remembered under the same key
+whichever way the race arrived.
 
 ### Secrets
 

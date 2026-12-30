@@ -47,6 +47,11 @@ const EXEMPT: Record<string, string> = {
 	'help.requiresPro': 'a tag on a help guide, beside which nothing is sold',
 	'login.brandFoot': 'the sign-in page tagline, read before there is an account to upgrade',
 	'login.formFoot': 'the sign-in page tagline, read before there is an account to upgrade',
+	'planTrial.heading': "the race-plan Pro offer, which carries its own link to the Pro page",
+	'planTrial.unlocks': "the race-plan Pro offer, which carries its own link to the Pro page",
+	'planTrial.freeStays': "the race-plan Pro offer, which carries its own link to the Pro page",
+	'planTrial.seePro': "the label of the race-plan offer's own link to the Pro page",
+	'features.planAutoAdjust.description': "the feature registry's description, shown on the Pro page and in ProGate",
 };
 
 // The Pro page's own copy is about Pro by definition.

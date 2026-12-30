@@ -95,6 +95,23 @@ export function planTrialRaceKey(raceDateIso: string, raceListingId: string | nu
 	return raceListingId ? `listing:${raceListingId}` : `date:${raceDateIso}`;
 }
 
+/**
+ * The race the offer on the plan wizard is for, or null when the plan being
+ * built has no race day. `wizardRaceDateIso` is the race day the wizard holds
+ * now, whether a link brought it or the runner entered it there. The listing
+ * only names the race while the wizard still holds the link's own day: a
+ * runner who then enters another day is building for another race.
+ */
+export function planTrialRace(input: {
+	wizardRaceDateIso: string | null;
+	linkRaceDateIso: string | null;
+	linkListingId: string | null;
+}): { raceDateIso: string; raceListingId: string | null } | null {
+	const date = input.wizardRaceDateIso;
+	if (date === null || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+	return { raceDateIso: date, raceListingId: date === input.linkRaceDateIso ? input.linkListingId : null };
+}
+
 /** The stored list read back: keys only, each once, nothing else trusted. */
 export function parseDismissedTrialOffers(stored: unknown): string[] {
 	if (!Array.isArray(stored)) return [];

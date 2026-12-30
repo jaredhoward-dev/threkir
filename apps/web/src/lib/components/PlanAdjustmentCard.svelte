@@ -32,6 +32,7 @@
 	import type { ReplanWeek } from '#lib/training/plan_replan.ts';
 	import { workoutKindLabel } from '#lib/training/workout_labels.ts';
 	import ProUpsellLink from '#lib/components/ProUpsellLink.svelte';
+	import HelpLink from '#lib/components/help/HelpLink.svelte';
 
 	/// The plan that adjusts itself (issue #1753). On open it runs the engine
 	/// over the host's re-plan input. For a Pro runner a result is applied once
@@ -46,12 +47,14 @@
 		/// showing or pending (the offer outranks this card).
 		active: boolean;
 		weeks: () => ReplanWeek[];
+		/// The pause the runner has just come back from (`autoAdjustPause`).
 		pause?: { fromIso: string; untilIso: string } | null;
 		/// The plan's rows changed on the server: read them again, in place.
 		onchanged: () => void | Promise<void>;
-		/// True while this card answers the miss the missed-workout prompt
-		/// would ask about, or may be about to.
-		oncovers: (covers: boolean) => void;
+		/// `covers`: this card answers the miss the missed-workout prompt
+		/// would ask about, or may be about to. `checked`: the check for the
+		/// plan as it stands has finished, so `covers` is its answer.
+		oncovers: (covers: boolean, checked: boolean) => void;
 	}
 	let { planId, today, active, weeks, pause = null, onchanged, oncovers }: Props = $props();
 
@@ -59,6 +62,7 @@
 	let wouldChange = $state<{ trigger: AutoAdjustTrigger; lines: AdjustmentLine[] } | null>(null);
 	let checkFailed = $state(false);
 	let checking = $state(false);
+	let checked = $state(false);
 	let busy = $state(false);
 
 	const attempted = new Set<string>();
@@ -72,6 +76,7 @@
 	async function check(retryStale = true): Promise<void> {
 		const mine = ++run;
 		checking = true;
+		checked = false;
 		checkFailed = false;
 		try {
 			let rows: AdjustmentRow[] = await listPlanAdjustments(planId);
@@ -121,13 +126,18 @@
 			console.error('plan adjust: the check failed', { message: thrownMessage(e) });
 			checkFailed = true;
 		} finally {
-			if (mine === run) checking = false;
+			if (mine === run) {
+				checking = false;
+				checked = true;
+			}
 		}
 	}
 
 	$effect(() => {
 		void planId;
 		void today;
+		void pause?.fromIso;
+		void pause?.untilIso;
 		if (active) {
 			untrack(() => void check());
 		} else {
@@ -136,12 +146,14 @@
 			wouldChange = null;
 			checkFailed = false;
 			checking = false;
+			checked = false;
 		}
 	});
 
 	$effect(() => {
 		const covers = active && (checking || adjustmentCoversRecentMiss(view, Date.now()));
-		untrack(() => oncovers(covers));
+		const done = active && checked;
+		untrack(() => oncovers(covers, done));
 	});
 
 	async function keepOriginal(): Promise<void> {
@@ -222,6 +234,7 @@
 				>
 					{m('planAdjust.keep')}
 				</button>
+				<HelpLink guide="your-plan-adjusts-when-you-miss-a-session" />
 			</div>
 		</div>
 	</section>
@@ -289,6 +302,7 @@
 	.plan-adjust-actions {
 		display: flex;
 		flex-wrap: wrap;
+		align-items: center;
 		gap: var(--space-sm);
 		margin-top: var(--space-md);
 	}
