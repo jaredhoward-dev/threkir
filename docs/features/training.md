@@ -481,6 +481,45 @@ A week that came in well under plan used to change nothing ahead of it, so the w
 
 It ships behind `ADAPTIVE_FITNESS_GATE`, fail-closed, per decisions § 2090. With the gate on: Home's plan card offers it first, **Re-plan remaining weeks** and an under-run **Adaptive re-plan** prefer it over a make-up stretch (`preferVolumeAnchor`, since a stretch beside it would push the capped weeks back up), and the plan screen offers it in the preview right after a resume or a break reschedule, changing nothing until Apply. With it off, every surface behaves as before; `adaptive_fitness_gate_guard` pins both call sites on each platform. Tests: `plan_volume_anchor.test.ts` ↔ `plan_volume_anchor_test.dart` (15 each), `plan_nudges` (3 each), `tests-e2e/configured/plan-volume-anchor.spec.ts` (gate on, in the configured lane), the gate-off case in `tests-e2e/plans/plan-nudges.spec.ts`, and `plan_nudge_card_test.dart` / `plan_detail_volume_anchor_test.dart` on mobile.
 
+## The plan that adjusts itself (Pro, issue #1753)
+
+Everything above this section is a suggestion: the missed-workout prompt, Home's plan card, the break offer, **Re-plan remaining weeks**, **Adaptive re-plan** and the comeback ramp each propose a change and wait for the runner to accept it. All of them are free and stay free. The self-adjusting plan is the one thing that changes the plan without a tap, and it is Pro only. The plan itself, generated or imported, stays free. The rules, triggers and worked examples are specced in [plan_auto_adjust.md](plan_auto_adjust.md); this section is the map.
+
+**The client runs the engine, the server applies it.** When the runner opens the app, the client runs the pure `autoAdjustPlan(input)` of the `plan_auto_adjust` pair (`training/plan_auto_adjust.ts` ↔ `plan_auto_adjust.dart`) over the plan's weeks, today in the runner's time zone and, when they have just come back from one, the pause. It answers null or one `AutoAdjustResult`: a `trigger` (`missed_session`, `missed_long_run`, `missed_days`, `pause_return`), the `weekIndex` it changed, an `occurrenceKey`, and the `changes`, each a workout id, a `reason` (`make_up_long`, `move_key_session`, `drop_key_session`, `reduce_after_gap`, `ramp_after_pause`) and the workout's `before` and `after` (scheduled date, kind, target distance). What happens next depends on the runner:
+
+- **Pro:** the client sends the result to `apply_plan_adjustment(p_plan_id, p_trigger, p_week_index, p_occurrence_key, p_changes)` (`autoAdjustChangesJson` builds `p_changes`). The function re-checks every change against the stored plan, writes the workouts and records one `plan_adjustments` row in the same transaction, and returns the row's id. The runner is then shown what changed and why.
+- **Free:** the client writes nothing. The plan stays as it was, and the runner is told what Pro would have adjusted.
+
+The engine is a proposal, never the authority: the gate and the rules are held by the function, so a client that is wrong, old or tampered with cannot write a change the rules forbid, and a free runner's call is refused (fail-closed, [paywall.md](paywall.md)).
+
+**`plan_adjustments`** (migration `20280731100000_plan_adjustments.sql`) holds one row per applied adjustment: `plan_id`, `user_id`, `trigger`, `week_index`, `occurrence_key`, `changes`, `created_at`, `reverted_at`. The owner can read their rows; only the two functions write them. `changes` is the list the client sent, each entry with a `restore` object the server adds: the workout's duration, pace, heart-rate, effort and structure targets as they were, which a change of kind or distance clears and a revert puts back. `(plan_id, occurrence_key)` is unique, and a second call with the same pair returns the first row's id and writes nothing, so a second open of the app or a second device does not adjust the same miss twice. The rows go with the plan and with the account (`on delete cascade`).
+
+**What `apply_plan_adjustment` refuses.** In the order it answers:
+
+| SQLSTATE | Message | When |
+|---|---|---|
+| `42501` | | Not signed in, or not the plan's owner (the same answer for a plan that does not exist) |
+| `PADJ1` | `pro_required` | The caller is not Pro (`public.is_pro()`) |
+| `PADJ2` | `coach_assigned_plan` | An active coach assigned the plan; changes to such a plan go through the coach's own path |
+| `PADJ3` | `stale` | A workout no longer reads as the change's `before` |
+| `22023` | names the rule | The proposal breaks a rule below |
+
+**The never-rules.** The engine is written to them and the function enforces them, whatever the engine sent:
+
+- **Never add load after a gap.** The `after` distances sum to no more than the `before` ones.
+- **Never move race day.** No change may touch a `race` workout or the plan's last day.
+- **Never touch a taper or race week.** A workout in either is refused.
+- **The past is frozen.** Both dates of a change are today or later in the runner's time zone, and a completed or skipped workout is never changed.
+- **A week keeps its own workouts.** A workout stays inside its plan week, and a move onto a day that already has a row (a rest day included) must come with the change that moves that row away, so a move is a swap or lands on an empty day.
+
+**Keep the original week.** `revert_plan_adjustment(p_adjustment_id)` is for the owner, Pro or not, so a runner whose Pro has lapsed can still take the week back. It puts back each workout that still reads as the adjustment left it and has not been completed; a workout the runner has changed or run since keeps what it has. When putting the dates back would leave two workouts on one day, the dates stay and only kind, distance and targets go back. It stamps `reverted_at`, and reverting twice changes nothing the second time.
+
+**Surfaces.** The "what changed and why" card with **Keep the original week**, the free runner's "what Pro would have adjusted" line, and where each sits beside the break offer, the missed-workout prompt and Home's plan card are built on web and mobile (iOS twin) in the same change as this section; their order and wording are described in [plan_auto_adjust.md](plan_auto_adjust.md). The runner-facing explanation is the help guide `your-plan-adjusts-when-you-miss-a-session` ([help.md](help.md)).
+
+**The race-plan trial.** Pro is offered with a free trial at the moment a runner creates a plan for a race, with the price, the renewal date and how to cancel shown before they start. The trial is a store introductory offer read through RevenueCat, not something the app grants, so the app states only the offer the store returns ([paywall.md](paywall.md)); setting the offer up in App Store Connect and Play Console is an owner step, in [pro_trial_setup.md](../ops/pro_trial_setup.md). Web checkout is not part of it (issue #1081).
+
+**Tests.** The engine's unit suites on both sides (`plan_auto_adjust.test.ts`, `plan_auto_adjust_test.dart`); pgTAP `apps/backend/supabase/tests/plan_adjustments_test.sql` for the gate, the rules, the idempotent key and the revert.
+
 ## Skipping a workout
 
 Separate from "done" and from a passive miss, a runner can **deliberately skip** a session — a deload day, an ease-off after over-running, or the session the missed-long-run advice recommended dropping. The "Skip" control on both `WorkoutEditor.svelte` and the workout-detail page (`markWorkoutSkipped(id, true)` web / `TrainingService.setSkipped` mobile) stamps `skipped_at` and clears any completion. A skipped workout renders struck-through and off the books on the plan calendar (a `skip_next` glyph instead of the green check), drops out of the progress-ring denominator, and is excluded from the missed-long-run make-up callout — so a deliberate skip doesn't keep nagging the runner to make it up. Un-skip clears `skipped_at` and returns the workout to a plain to-do. A workout with a linked run can't be skipped until the run is unlinked (the skip control disables with a tooltip, mirroring the done toggle).
