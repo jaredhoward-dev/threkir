@@ -37,6 +37,9 @@ Limits, as the stores' own help pages give them (read 2026-11-30):
 - App Review Guidelines 2.3.7 (no pricing or other apps' names in the name,
   subtitle or keywords) and 2.3.10 (no other mobile platform in the metadata).
 
+The paragraph that says what Pro adds names the race plan before the coach,
+in every locale (#1753): the plan that adjusts itself is what Pro is sold on.
+
 The short fields (name, subtitle, keywords, Play title and short description)
 also pass the screenshot captions' store-rule lint (store_numbers.py), the
 same rules the renderer holds every caption to.
@@ -89,6 +92,39 @@ CLAIMS = [
      "grade-adjusted pace is a model estimate, never the 'real' pace"),
     (r"ad[- ]free|no ads|werbefrei|sans pub|sin anuncios|sem anúncios|広告なし", "not a claim the repo records"),
 ]
+
+# What each locale's listing calls the training plan and the coach. In the
+# paragraph that names Pro, the plan comes first (#1753).
+PRO_LEAD = {
+    "en": ("plan", "coach"), "de": ("plan", "coach"), "fr": ("plan", "coach"),
+    "es": ("plan", "entrenador"), "ja": ("計画", "コーチ"),
+    "pt-PT": ("plano", "treinador"), "pt-BR": ("planilha", "treinador"),
+}
+PRO_FIELDS = (("app_store", "description"), ("play", "full_description"))
+
+
+def pro_lead_problems(locale: str, data: dict) -> list[str]:
+    if locale not in PRO_LEAD:
+        return []
+    plan, coach = PRO_LEAD[locale]
+    problems = []
+    for store, field in PRO_FIELDS:
+        value = data.get(store, {}).get(field)
+        if not isinstance(value, list):
+            continue
+        where = f"{locale}: {store}.{field}"
+        pro = [p for p in value if re.search(r"(?<![A-Za-z])Pro(?![a-z])", p)]
+        if not pro:
+            problems.append(f"{where} never says what Pro adds")
+        for paragraph in pro:
+            # From the word Pro on: the sentence before it may be about anything.
+            text = paragraph[re.search(r"(?<![A-Za-z])Pro(?![a-z])", paragraph).start():].lower()
+            at_plan, at_coach = text.find(plan.lower()), text.find(coach.lower())
+            if at_plan == -1:
+                problems.append(f"{where} sells Pro without naming the plan ({plan!r})")
+            elif at_coach != -1 and at_coach < at_plan:
+                problems.append(f"{where} sells Pro on the coach before the plan")
+    return problems
 
 
 WEAR_MANIFEST = HERE.parent.parent / "apps/watch_wear/android/app/src/main/AndroidManifest.xml"
@@ -157,6 +193,7 @@ def check_locale(locale: str, data: dict, features: list[str] | None = None) -> 
         if (store, field) in SHORT_FIELDS:
             for p in store_rule_problems(text):
                 problems.append(f"{where} {p}")
+    problems += pro_lead_problems(locale, data)
     name = data.get("app_store", {}).get("name", "")
     if len(name) < 2:
         problems.append(f"{locale}: app_store.name is under 2 characters")

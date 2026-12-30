@@ -41,15 +41,17 @@ test.describe('/settings/upgrade — free user', () => {
 		await expect(page.locator('.plan-option .plan-price', { hasText: '/ month' })).toBeVisible();
 	});
 
-	test('two-tier grid: Free tier shows $0 forever + 4 features; Pro tier shows the price + 6 features + "Most popular" flag', async ({
+	test('two-tier grid: Free tier shows $0 forever + 4 features; Pro tier shows the price + 7 features, the self-adjusting plan first, + "Most popular" flag', async ({
 		page,
 	}) => {
 		// Pin the polished two-card structure. Each tier carries a
 		// `check_circle` icon per feature — 4 on Free (Recording,
-		// Routes/plans/clubs, Strava/Garmin, AI Coach) and 6 on
-		// Pro (AI Coach 10/day, Log meals from a photo, Server route
-		// generation, Priority map-matching, Priority exports, Everything in
-		// Free). The Coach bullets render because PUBLIC_COACH_ENABLED=true in
+		// Routes/plans/clubs, Strava/Garmin, AI Coach) and 7 on
+		// Pro (A race plan that adjusts itself, AI Coach 10/day, Log meals
+		// from a photo, Server route generation, Priority map-matching,
+		// Priority exports, Everything in Free). The plan bullet leads and
+		// has no flag: its gate is the apply_plan_adjustment RPC (issue
+		// #1753). The Coach bullets render because PUBLIC_COACH_ENABLED=true in
 		// the e2e env; the photo bullet because PUBLIC_PLATE_PHOTO_ENABLED=true
 		// as well (decisions § 1972); the route-gen bullet because
 		// PUBLIC_ROUTE_GEN_ENABLED=true (decisions §204) — each flagged
@@ -76,8 +78,14 @@ test.describe('/settings/upgrade — free user', () => {
 		await expect(proCard.locator('.tier-flag')).toHaveText(/Most popular/i);
 		await expect(proCard.locator('.price-amount')).toContainText(/79\.99|79,99/);
 		await expect(proCard.locator('.price-period')).toHaveText('/ year');
-		await expect(proCard.locator('.tier-features > li')).toHaveCount(6);
-		await expect(proCard.locator('.tier-features .check')).toHaveCount(6);
+		await expect(proCard.locator('.tier-features > li')).toHaveCount(7);
+		await expect(proCard.locator('.tier-features .check')).toHaveCount(7);
+		const firstPerk = proCard.locator('.tier-features > li').first();
+		await expect(firstPerk).toHaveAttribute('data-testid', 'pro-feat-plan-adjust');
+		await expect(firstPerk).toContainText('A race plan that adjusts itself');
+		// The free re-plan suggestion is named as free, so the card never
+		// sells it as Pro.
+		await expect(firstPerk).toContainText('On Free, the plan suggests the change');
 		await expect(proCard).toContainText(/AI Coach\s+—\s+10\/day/i);
 		await expect(proCard.getByTestId('pro-feat-plate-photo')).toContainText('Log meals from a photo');
 		await expect(proCard).toContainText(/Server route generation/i);
