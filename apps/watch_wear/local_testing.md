@@ -178,8 +178,18 @@ Auto-retry on connectivity change is wired: `RunViewModel.observeConnectivity` c
 cd apps/watch_wear/android
 ./gradlew compileDebugKotlin   # catches schema drift + type errors
 ./gradlew assembleDebug        # produces app/build/outputs/apk/debug/app-debug.apk
-./gradlew assembleRelease      # release-signed with debug keys; same verify path
+./gradlew assembleRelease      # signed with the debug key; the only build R8 shrinks
 ```
+
+Only the release build runs R8 (decisions § 3602), so a class or resource it
+wrongly removes breaks that build and leaves debug and the unit tests green.
+After adding a library, a reflective call or a resource looked up by name,
+install the release APK on an emulator and record, stop and sync a run. To get
+past sign-in without a paired phone, set `BYPASS_LOGIN` to `"true"` in
+`defaultConfig` for that one build, pass the local stack's `-PSUPABASE_URL` and
+`-PSUPABASE_ANON_KEY`, run `adb reverse tcp:24321 tcp:24321`, and put the line
+back. On a Wear OS 6 image also grant `android.permission.health.READ_HEART_RATE`,
+or heart rate reads "No HR".
 
 JVM unit tests live under `apps/watch_wear/android/app/src/test/` (~86 `@Test` methods across 8 files — `SupabaseErrorClassificationTest`, `WatchRunPayloadFixtureTest`, `MercatorTilesTest`, `RouteMiniMapWiringTest`, `ActiveRunTileFormattersTest`, recording-side helpers, etc. — see [docs/testing/testing.md](../../docs/testing/testing.md) for what each pins). Run them with `./gradlew testDebugUnitTest`. There are no instrumented (`androidTest`) tests yet; for end-to-end coverage we still rely on `compileDebugKotlin` plus a real-device soak.
 

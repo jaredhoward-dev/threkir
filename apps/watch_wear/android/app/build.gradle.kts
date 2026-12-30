@@ -200,7 +200,15 @@ android {
             )
         }
         release {
-            isMinifyEnabled = false
+            // R8 and resource shrinking: Play Console flags a bundle whose DEX
+            // optimisation is under 25% (decisions § 3602). Every library here
+            // ships its own keep rules and the app reflects on none of its own
+            // classes, so there is no proguard-rules.pro. Debug is not shrunk,
+            // so a missing rule breaks the release build alone: run that one
+            // after adding a library or a reflective call.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
             // Packs the symbol table of any unstripped native library into the
             // AAB's BUNDLE-METADATA, which Play reads on upload. Every library
             // the watch ships today (Sentry, DataStore, androidx.graphics) comes

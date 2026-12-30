@@ -200,20 +200,20 @@ jobs:
             -PPLAY_INTEGRITY_CLOUD_PROJECT_NUMBER="$PLAY_INTEGRITY_CLOUD_PROJECT_NUMBER" \
             --no-daemon
 
-      - name: What the bundle carries for Play's crash reports
-        # Play reads an R8 mapping and native symbol tables out of the AAB's
-        # BUNDLE-METADATA on upload. This bundle has neither, and Play Console
-        # flags both: R8 is off for the watch (isMinifyEnabled = false), so
-        # there is no mapping, and every native library it ships comes prebuilt
-        # and already stripped, so there are no symbols to extract. Both
-        # warnings are expected until that changes (docs/ops/releasing.md §
-        # Play's symbol warnings); this step says which one a bundle earns.
+      - name: The bundle carries its R8 mapping
+        # Play reads the R8 mapping out of the AAB's BUNDLE-METADATA on upload
+        # (docs/ops/releasing.md § Play's symbol warnings). Without one the
+        # release was not shrunk: Play flags its DEX optimisation (decisions
+        # § 3602) and cannot read its crash reports, so this fails the run.
+        # Native symbol tables stay a notice: every native library the watch
+        # ships comes prebuilt and already stripped, so there are none to
+        # extract and Play's "debug symbols" warning is expected.
         run: |
-          entries=$(unzip -Z1 apps/watch_wear/android/app/build/outputs/bundle/release/app-release.aab)
-          if grep -qx 'BUNDLE-METADATA/com.android.tools.build.obfuscation/proguard.map' <<< "$entries"; then
-            echo "R8 mapping: in the bundle."
-          else
-            echo "::notice::No R8 mapping in the bundle (minify is off), so Play warns that no deobfuscation file is associated with it. Expected."
+          aab=apps/watch_wear/android/app/build/outputs/bundle/release/app-release.aab
+          entries=$(unzip -Z1 "$aab")
+          if ! grep -qx 'BUNDLE-METADATA/com.android.tools.build.obfuscation/proguard.map' <<< "$entries"; then
+            echo "::error::$aab carries no R8 mapping (BUNDLE-METADATA/com.android.tools.build.obfuscation/proguard.map). Is isMinifyEnabled still true for release in apps/watch_wear/android/app/build.gradle.kts?"
+            exit 1
           fi
           if grep -q '^BUNDLE-METADATA/com.android.tools.build.debugsymbols/' <<< "$entries"; then
             grep '^BUNDLE-METADATA/com.android.tools.build.debugsymbols/' <<< "$entries"

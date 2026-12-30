@@ -318,7 +318,7 @@ security-crypto alpha — each called out below). Key points:
 - **OkHttp 5.3.2**. OkHttp 5 made `ResponseBody` non-nullable (`response.body.string()` instead of `response.body?.string()`) — one ergonomic break to watch for when adding network code.
 - **compileSdk 37** / **targetSdk 35** / **minSdk 30**. `androidx.lifecycle:*-compose 2.11.0` requires compileSdk 37 (AGP 9.2.1 + Gradle 9.6 support it); Health Services requires minSdk 30; Wear OS 3 is the realistic deployment floor regardless.
 
-When bumping, regenerate the codegen afterwards (`dart run scripts/gen_dart_models.dart`) and build both `./gradlew assembleDebug` and `./gradlew assembleRelease`.
+When bumping, regenerate the codegen afterwards (`dart run scripts/gen_dart_models.dart`) and build both `./gradlew assembleDebug` and `./gradlew assembleRelease`. Only release runs R8 (decisions § 3602), so run that APK too: [local_testing.md § Build verification](local_testing.md#build-verification-no-device).
 
 ## Gradle JDK quirk
 
