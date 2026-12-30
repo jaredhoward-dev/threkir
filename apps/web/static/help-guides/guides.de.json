@@ -4550,7 +4550,7 @@
               "Du verpasst eine Schlüsseleinheit, zum Beispiel einen Tempo- oder Intervalllauf.",
               "Du verpasst einen langen Lauf.",
               "Du verpasst mehrere Tage hintereinander.",
-              "Du kommst zurück, nachdem du deinen Plan pausiert hast."
+              "Du kommst nach einer Pause von einer Woche oder mehr zurück und entscheidest dich, deinen Plan so zu lassen."
             ]
           },
           {
@@ -4584,7 +4584,7 @@
         "blocks": [
           {
             "type": "p",
-            "text": "Wenn du die Woche lieber so hättest, wie sie war, wähle dort, wo die Änderung angezeigt wird, die ursprüngliche Woche zu behalten. Deine Einheiten bekommen wieder die Tage und Distanzen von vorher."
+            "text": "Wenn du die Woche lieber so hättest, wie sie war, wähle dort, wo die Änderung angezeigt wird, die ursprüngliche Woche. Deine Einheiten gehen auf die Tage und Distanzen zurück, die sie vorher hatten, außer denen, die du schon gelaufen bist, ausgelassen oder seitdem geändert hast oder deren Tag vorbei ist."
           },
           {
             "type": "p",

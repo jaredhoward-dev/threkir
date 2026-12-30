@@ -4550,7 +4550,7 @@
               "Vous manquez une séance clé, par exemple une séance au seuil ou de fractionné.",
               "Vous manquez une sortie longue.",
               "Vous manquez plusieurs jours de suite.",
-              "Vous revenez après avoir mis votre plan en pause."
+              "Vous revenez après une pause d'une semaine ou plus et vous choisissez de garder votre plan tel quel."
             ]
           },
           {
@@ -4584,7 +4584,7 @@
         "blocks": [
           {
             "type": "p",
-            "text": "Si vous préférez la semaine telle qu'elle était, choisissez de garder la semaine d'origine là où la modification est affichée. Vos séances retrouvent les jours et les distances d'avant."
+            "text": "Si vous préférez la semaine telle qu'elle était, choisissez de garder la semaine d'origine là où la modification est affichée. Vos séances retrouvent les jours et les distances qu'elles avaient avant, sauf celles que vous avez déjà courues, sautées ou modifiées depuis, ou dont le jour est passé."
           },
           {
             "type": "p",

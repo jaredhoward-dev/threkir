@@ -33,7 +33,7 @@ export const guide: Guide = {
 						'You miss a key session, such as a tempo or interval run.',
 						'You miss a long run.',
 						'You miss several days in a row.',
-						'You come back after pausing your plan.',
+						'You come back after a break of a week or more and choose to keep your plan as it is.',
 					],
 				},
 				{
@@ -67,7 +67,7 @@ export const guide: Guide = {
 			blocks: [
 				{
 					type: 'p',
-					text: 'If you would rather have the week as it was, choose to keep the original week where the change is shown. Your sessions go back to the days and distances they had before.',
+					text: 'If you would rather have the week as it was, choose to keep the original week where the change is shown. Your sessions go back to the days and distances they had before, except any you have already run, skipped or changed since, or whose day has passed.',
 				},
 				{
 					type: 'p',

@@ -27,7 +27,7 @@ export const translation: GuideTranslation = {
 						'Te saltas una sesión clave, como un ritmo tempo o unas series.',
 						'Te saltas una tirada larga.',
 						'Te saltas varios días seguidos.',
-						'Vuelves después de pausar tu plan.',
+						'Vuelves tras un descanso de una semana o más y eliges dejar tu plan como está.',
 					],
 				},
 				{
@@ -61,7 +61,7 @@ export const translation: GuideTranslation = {
 			blocks: [
 				{
 					type: 'p',
-					text: 'Si prefieres la semana como estaba, elige conservar la semana original donde se muestra el cambio. Tus sesiones vuelven a los días y las distancias que tenían antes.',
+					text: 'Si prefieres la semana como estaba, elige conservar la semana original donde se muestra el cambio. Tus sesiones vuelven a los días y distancias que tenían antes, salvo las que ya has corrido, saltado o cambiado desde entonces, o cuyo día ya pasó.',
 				},
 				{
 					type: 'p',
@@ -97,7 +97,7 @@ export const translation: GuideTranslation = {
 		's1.b0.i0': '04ca151eb4dfbf1e',
 		's1.b0.i1': 'ead84f4fb757ca0f',
 		's1.b0.i2': '87f21dd47387bac3',
-		's1.b0.i3': '178797b0572d489f',
+		's1.b0.i3': 'af9ec0cba838f655',
 		's1.b1': '0d3676720732af06',
 		's2.heading': 'f19b41939205e435',
 		's2.b0.i0': 'b3b37b02fd467db1',
@@ -107,7 +107,7 @@ export const translation: GuideTranslation = {
 		's2.b0.i4': '6b3012426d36b6de',
 		's2.b1': 'f14c71a464d168d2',
 		's3.heading': 'a8db4341666c40cf',
-		's3.b0': 'a832dce625cb2bde',
+		's3.b0': '26badcfd4e55dca1',
 		's3.b1': '7b923dab4d8124c3',
 		's4.heading': '9908f65db822f658',
 		's4.b0': '753bb2790000e857',

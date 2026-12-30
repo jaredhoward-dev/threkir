@@ -4550,7 +4550,7 @@
               "Falha uma sessão-chave, como um treino de tempo ou de séries.",
               "Falha um longão.",
               "Falha vários dias seguidos.",
-              "Regressa depois de pausar o seu plano."
+              "Regressa depois de uma pausa de uma semana ou mais e escolhe manter o seu plano como está."
             ]
           },
           {
@@ -4584,7 +4584,7 @@
         "blocks": [
           {
             "type": "p",
-            "text": "Se preferir a semana como estava, escolha manter a semana original onde a alteração é mostrada. Os seus treinos voltam aos dias e às distâncias que tinham antes."
+            "text": "Se preferir a semana como estava, escolha manter a semana original no local onde a alteração é mostrada. As suas sessões voltam aos dias e distâncias que tinham antes, exceto as que já correu, saltou ou alterou entretanto, ou cujo dia já passou."
           },
           {
             "type": "p",
