@@ -90,6 +90,20 @@ class ListingTest(unittest.TestCase):
         self.assertIn("promotional_text makes a claim", problems)
         self.assertIn("full_description makes a claim", problems)
 
+    def test_pro_paragraph_leads_with_the_plan(self):
+        self.assertEqual(set(cl.PRO_LEAD), set(cl.SHIPPED_LOCALES))
+        d = en()
+        d["play"]["full_description"][-1] = (
+            "Every screen is open to every runner. An optional Pro subscription raises the "
+            "coach's daily message limit and adjusts your race plan.")
+        d["app_store"]["description"] = [p for p in d["app_store"]["description"] if "Threkir Pro" not in p]
+        problems = "\n".join(cl.check_locale("en", d))
+        self.assertIn("play.full_description sells Pro on the coach before the plan", problems)
+        self.assertIn("app_store.description never says what Pro adds", problems)
+        d = en()
+        d["play"]["full_description"][-1] = "An optional Pro subscription raises the coach's daily message limit."
+        self.assertIn("sells Pro without naming the plan", "\n".join(cl.check_locale("en", d)))
+
     def test_short_fields_take_the_caption_store_rules(self):
         d = en()
         d["play"]["title"] = "Threkir: Best Free Run App"

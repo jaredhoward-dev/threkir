@@ -11,6 +11,7 @@ import {
 	looksDifferent,
 	parseScreenshots,
 	printable,
+	pullNumber,
 	run,
 	screenFileKind,
 } from './look_check.mjs';
@@ -278,7 +279,7 @@ function stubGitHub(state) {
 	return { calls, restore: () => (globalThis.fetch = original) };
 }
 
-const EVENT = { pull_request: { number: 7 } };
+const EVENT = 7;
 const AUTH = { token: 't', repo: 'o/r' };
 
 test('run reads a PR of over 300 files page by page, with no patches, and finds the one look change', async () => {
@@ -332,4 +333,31 @@ test('run throws on a GitHub refusal instead of asking for screenshots', async (
 	} finally {
 		gh.restore();
 	}
+});
+
+test('pullNumber takes only a plain pull request number', () => {
+	assert.equal(pullNumber('7'), 7);
+	assert.equal(pullNumber('1754'), 1754);
+	for (const hostile of [undefined, '', '0', '07', '-1', '1.5', '1e3', ' 7', '7\n', '7/../../../user', '7?state=all', '7#x', '%37', '99999999999', 7]) {
+		assert.throws(() => pullNumber(hostile), /PR_NUMBER must be a pull request number/, JSON.stringify(hostile));
+	}
+});
+
+test('run refuses a number that is not a positive whole one before any request', async () => {
+	const gh = stubGitHub({});
+	try {
+		for (const hostile of [0, -1, 1.5, Number.NaN, /** @type {any} */ ('7/../../../user')]) {
+			await assert.rejects(run(hostile, AUTH), /must be a positive whole number/);
+		}
+		assert.deepEqual(gh.calls, []);
+	} finally {
+		gh.restore();
+	}
+});
+
+test('the script reads no file: the request is built from the environment and GitHub answers only', () => {
+	const source = fs.readFileSync(new URL('./look_check.mjs', import.meta.url), 'utf8');
+	assert.doesNotMatch(source, /readFile|GITHUB_EVENT_PATH|createReadStream/);
+	const workflow = fs.readFileSync(new URL('../workflows/look-check.yml', import.meta.url), 'utf8');
+	assert.match(workflow, /^ {10}PR_NUMBER: \$\{\{ github\.event\.pull_request\.number \}\}$/m);
 });

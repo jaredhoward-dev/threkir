@@ -122,6 +122,7 @@ const _tables = <String>{
   'run_gear',
   'coach_athletes',
   'plan_change_requests',
+  'plan_adjustments',
   'gym_workouts',
   'gym_sets',
   'exercises',

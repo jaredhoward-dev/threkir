@@ -1,0 +1,488 @@
+import 'package:flutter_test/flutter_test.dart';
+
+import '../lib/plan_adjustment_view.dart';
+import 'package:core_models/core_models.dart';
+
+import '../lib/plan_auto_adjust.dart';
+import '../lib/plan_break.dart';
+
+Map<String, Object?> _state(String date, String kind, Object? metres) => {
+      'scheduled_date': date,
+      'kind': kind,
+      'target_distance_m': metres,
+    };
+
+Map<String, Object?> _change(String id, Map<String, Object?> before,
+        Map<String, Object?> after,
+        {String reason = 'move_key_session'}) =>
+    {
+      'workout_id': id,
+      'reason': reason,
+      'before': before,
+      'after': after,
+      'restore': {'target_pace_s_per_km': 300},
+    };
+
+PlanAdjustmentRecord _record(String id, DateTime createdAt,
+        {DateTime? revertedAt,
+        Object? changes,
+        String trigger = 'missed_session'}) =>
+    PlanAdjustmentRecord(
+      id: id,
+      trigger: trigger,
+      weekIndex: 3,
+      occurrenceKey: 'key-$id',
+      createdAt: createdAt,
+      revertedAt: revertedAt,
+      lines: planAdjustmentLinesFromJson(changes ??
+          [
+            _change('a', _state('2026-03-12', 'tempo', 8000),
+                _state('2026-03-13', 'tempo', 8000)),
+          ]),
+    );
+
+const _pref = {
+  'plan_id': 'plan-1',
+  'from': '2026-03-01',
+  'until': '2026-03-12',
+  'answer': 'kept',
+};
+
+AutoAdjustPause? _pause(Object? pref,
+        {bool loaded = true, bool showing = false}) =>
+    answeredBreakPause(
+        planId: 'plan-1',
+        dismissalLoaded: loaded,
+        offerShowing: showing,
+        dismissedPref: pref);
+
+void main() {
+  final now = DateTime.utc(2026, 3, 20, 9);
+
+  test('a stored change becomes a before and after line', () {
+    final line = planAdjustmentLinesFromJson([
+      _change('w1', _state('2026-03-19', 'tempo', 8000),
+          _state('2026-03-21', 'tempo', 8000)),
+    ]).single;
+    expect(line.workoutId, 'w1');
+    expect(line.before.scheduledDate, '2026-03-19');
+    expect(line.before.kind, 'tempo');
+    expect(line.before.targetDistanceM, 8000);
+    expect(line.after.scheduledDate, '2026-03-21');
+    expect(line.after.kind, 'tempo');
+    expect(line.after.targetDistanceM, 8000);
+  });
+
+  test('lines come earliest original day first', () {
+    final lines = planAdjustmentLinesFromJson([
+      _change('w2', _state('2026-03-22', 'long', 16000),
+          _state('2026-03-22', 'long', 14000)),
+      _change('w1', _state('2026-03-19', 'tempo', 8000),
+          _state('2026-03-21', 'tempo', 8000)),
+    ]);
+    expect([for (final l in lines) l.workoutId], ['w1', 'w2']);
+  });
+
+  test('a change that changed nothing is not a line', () {
+    expect(
+        planAdjustmentLinesFromJson([
+          _change('w1', _state('2026-03-19', 'easy', 5000),
+              _state('2026-03-19', 'easy', 5000)),
+        ]),
+        isEmpty);
+  });
+
+  test('a malformed change is left out, the rest kept', () {
+    final before = _state('2026-03-19', 'easy', 5000);
+    final after = _state('2026-03-19', 'easy', 4000);
+    final lines = planAdjustmentLinesFromJson([
+      null,
+      'x',
+      {'workout_id': 7, 'before': before, 'after': after},
+      {'workout_id': 'w2', 'before': before},
+      _change('w3', _state('19 March', 'easy', 5000), after),
+      _change('w4', _state('2026-03-19', '', 5000), after),
+      _change('w5', before, _state('2026-03-19', 'easy', -1)),
+      _change('w6', before, _state('2026-03-19', 'easy', '4000')),
+      _change('w7', _state('2026-03-19T00:00:00+00:00', 'easy', 5000), after),
+      _change('w1', before, after),
+    ]);
+    expect([for (final l in lines) l.workoutId], ['w1']);
+    expect(planAdjustmentLinesFromJson(const <String, Object?>{}), isEmpty);
+    expect(planAdjustmentLinesFromJson(null), isEmpty);
+  });
+
+  test('a workout with no distance keeps null', () {
+    final line = planAdjustmentLinesFromJson([
+      _change('w1', _state('2026-03-19', 'tempo', 8000),
+          _state('2026-03-19', 'rest', null)),
+    ]).single;
+    expect(line.after.targetDistanceM, isNull);
+    expect(line.after.kind, 'rest');
+  });
+
+  test('an engine result gives the same lines as its stored form', () {
+    const result = AutoAdjustResult(
+      trigger: AutoAdjustTrigger.missedLongRun,
+      weekIndex: 3,
+      occurrenceKey: 'k',
+      changes: [
+        AutoAdjustChange(
+          workoutId: 'w2',
+          reason: AutoAdjustReason.makeUpLong,
+          before: AutoAdjustWorkoutState(
+              scheduledDate: '2026-03-22', kind: 'easy', targetDistanceM: 6000),
+          after: AutoAdjustWorkoutState(
+              scheduledDate: '2026-03-22', kind: 'long', targetDistanceM: 6000),
+        ),
+        AutoAdjustChange(
+          workoutId: 'w1',
+          reason: AutoAdjustReason.dropKeySession,
+          before: AutoAdjustWorkoutState(
+              scheduledDate: '2026-03-20', kind: 'easy', targetDistanceM: 5000),
+          after: AutoAdjustWorkoutState(
+              scheduledDate: '2026-03-20', kind: 'easy', targetDistanceM: 5000),
+        ),
+      ],
+    );
+    final fromResult = planAdjustmentLinesFromResult(result).single;
+    final fromJson =
+        planAdjustmentLinesFromJson(autoAdjustChangesJson(result)).single;
+    expect(fromResult.workoutId, 'w2');
+    expect(fromResult.kind, PlanAdjustmentLineKind.changed);
+    expect(fromResult.reason, 'make_up_long');
+    expect(fromJson.workoutId, fromResult.workoutId);
+    expect(fromJson.kind, fromResult.kind);
+    expect(fromJson.reason, fromResult.reason);
+    expect(fromJson.before.kind, 'easy');
+    expect(fromJson.after.kind, 'long');
+    expect(fromJson.after.targetDistanceM, 6000);
+  });
+
+  test('only the four known triggers parse', () {
+    expect([for (final t in AutoAdjustTrigger.values) t.wire],
+        ['missed_session', 'missed_long_run', 'missed_days', 'pause_return']);
+    for (final t in AutoAdjustTrigger.values) {
+      expect(parseAutoAdjustTrigger(t.wire), t);
+    }
+    expect(parseAutoAdjustTrigger('weather'), isNull);
+  });
+
+  test('the newest adjustment of the last 14 days is shown', () {
+    final latest = latestPlanAdjustment([
+      _record('old', DateTime.utc(2026, 3, 15, 9)),
+      _record('new', DateTime.utc(2026, 3, 18, 9), trigger: 'missed_days'),
+    ], now);
+    expect(latest?.id, 'new');
+    expect(latest?.trigger, 'missed_days');
+    expect(latest?.lines, hasLength(1));
+    expect(latest?.changeCount, 1);
+  });
+
+  test('after Keep the original week no older adjustment takes the card', () {
+    expect(
+        latestPlanAdjustment([
+          _record('old', DateTime.utc(2026, 3, 15, 9)),
+          _record('reverted', DateTime.utc(2026, 3, 19, 9), revertedAt: now),
+        ], now),
+        isNull);
+  });
+
+  test('an adjustment 14 days old or older is not shown', () {
+    final at = DateTime.utc(2026, 3, 20, 9);
+    expect(
+        latestPlanAdjustment([_record('a1', DateTime.utc(2026, 3, 6, 9))], at),
+        isNull);
+    expect(
+        latestPlanAdjustment(
+            [_record('a1', DateTime.utc(2026, 3, 6, 9, 0, 1))], at)?.id,
+        'a1');
+  });
+
+  test('a reverted adjustment and no rows show nothing', () {
+    expect(
+        latestPlanAdjustment(
+            [_record('a1', DateTime.utc(2026, 3, 19, 9), revertedAt: now)], now),
+        isNull);
+    expect(latestPlanAdjustment(const [], now), isNull);
+  });
+
+  test(
+      'a newest adjustment this build cannot read hides the card, not an '
+      'older one', () {
+    expect(
+        latestPlanAdjustment([
+          _record('old', DateTime.utc(2026, 3, 17, 9)),
+          _record('new', DateTime.utc(2026, 3, 19, 9), trigger: 'weather'),
+        ], now),
+        isNull);
+    expect(
+        latestPlanAdjustment(
+            [_record('a1', DateTime.utc(2026, 3, 19, 9), changes: const [])], now),
+        isNull);
+  });
+
+  test('the stored change count is kept beside the readable lines', () {
+    final row = PlanAdjustmentRow(
+      id: 'a1',
+      planId: 'p',
+      userId: 'u',
+      trigger: 'missed_session',
+      weekIndex: 3,
+      occurrenceKey: 'k',
+      changes: [
+        _change('w1', _state('2026-03-19', 'tempo', 8000),
+            _state('2026-03-21', 'tempo', 8000)),
+        'unreadable',
+        _change('w2', _state('2026-03-19', 'easy', 5000),
+            _state('2026-03-19', 'easy', 5000)),
+      ],
+      createdAt: DateTime.utc(2026, 3, 19, 9),
+    );
+    final latest =
+        latestPlanAdjustment([PlanAdjustmentRecord.fromRow(row)], now);
+    expect(latest?.lines, hasLength(1));
+    expect(latest?.changeCount, 3);
+  });
+
+  test('an adjustment covers the missed prompt for 7 days', () {
+    expect(kPlanAdjustmentCoversMissDays, 7);
+    PlanAdjustmentRecord? shown(int day) => latestPlanAdjustment(
+        [_record('a1', DateTime.utc(2026, 3, day, 9))], now);
+    final fresh = shown(14);
+    final edge = shown(13);
+    final older = shown(12);
+    expect(planAdjustmentCoversRecentMiss(fresh, now), isTrue);
+    expect(edge, isNotNull);
+    expect(planAdjustmentCoversRecentMiss(edge, now), isFalse);
+    expect(older, isNotNull);
+    expect(planAdjustmentCoversRecentMiss(older, now), isFalse);
+    expect(planAdjustmentCoversRecentMiss(null, now), isFalse);
+  });
+
+  test('a rule or ownership refusal is told from other failures', () {
+    expect(planAdjustmentRuleRefusal('22023'), isTrue);
+    expect(planAdjustmentRuleRefusal('42501'), isTrue);
+    expect(planAdjustmentRuleRefusal('57014'), isFalse);
+    expect(planAdjustmentRuleRefusal('PADJ1'), isFalse);
+    expect(planAdjustmentRuleRefusal(null), isFalse);
+  });
+
+  test('a break the runner kept the plan through is the pause', () {
+    final pause = _pause(_pref);
+    expect(pause?.fromIso, '2026-03-01');
+    expect(pause?.untilIso, '2026-03-12');
+  });
+
+  test('no pause is passed while the break offer shows or loads', () {
+    expect(_pause(_pref, showing: true), isNull);
+    expect(_pause(_pref, loaded: false), isNull);
+  });
+
+  test("another plan's break is not this plan's pause", () {
+    expect(_pause({..._pref, 'plan_id': 'plan-2'}), isNull);
+  });
+
+  test('a pause that reads wrong is no pause', () {
+    for (final pref in <Object?>[
+      null,
+      'x',
+      const <Object?>[],
+      {..._pref, 'from': 'March'},
+      {..._pref, 'until': 12},
+      {..._pref, 'from': '2026-03-13'},
+    ]) {
+      expect(_pause(pref), isNull, reason: '$pref');
+    }
+  });
+
+  test('an accepted break change, or a pref from before the mark, is no pause',
+      () {
+    const accepted = {
+      'plan_id': 'plan-1',
+      'from': '2026-03-01',
+      'until': '2026-03-12',
+    };
+    expect(breakAnswerWasDismissal(accepted), isFalse);
+    expect(breakAnswerWasDismissal({...accepted, 'answer': 'changed'}), isFalse);
+    expect(breakAnswerWasDismissal(_pref), isTrue);
+    for (final bad in <Object?>[
+      null,
+      'kept',
+      const ['kept'],
+    ]) {
+      expect(breakAnswerWasDismissal(bad), isFalse, reason: '$bad');
+    }
+    expect(_pause(accepted), isNull);
+  });
+
+  test('every adjustment row gives the engine its key once, reverted or not',
+      () {
+    expect(
+        handledOccurrenceKeys([
+          _record('k1', DateTime.utc(2026, 3, 1)),
+          _record('k2', DateTime.utc(2026, 3, 2), revertedAt: DateTime.utc(2026, 3, 3)),
+          _record('k1', DateTime.utc(2026, 3, 4)),
+        ]),
+        {'key-k1', 'key-k2'});
+    expect(handledOccurrenceKeys(const []), isEmpty);
+  });
+
+  test('only workouts whose miss was answered are passed as answered', () {
+    PlanWorkoutRow workout(String id, DateTime? ack) => PlanWorkoutRow(
+        id: id,
+        weekId: 'w',
+        scheduledDate: DateTime.utc(2026, 3, 17),
+        kind: 'easy',
+        manuallyCompleted: false,
+        missedAckAt: ack);
+    expect(
+        answeredMissIds([
+          workout('w1', DateTime.utc(2026, 3, 18, 10)),
+          workout('w2', null),
+          workout('w3', DateTime.utc(2026, 3, 19, 10)),
+        ]),
+        {'w1', 'w3'});
+  });
+
+  test('a revert says whether all, some or none of the workouts went back', () {
+    expect(planAdjustmentRevertOutcome(restored: 2, changed: 2),
+        PlanAdjustmentRevertOutcome.all);
+    expect(planAdjustmentRevertOutcome(restored: 3, changed: 2),
+        PlanAdjustmentRevertOutcome.all);
+    expect(planAdjustmentRevertOutcome(restored: 1, changed: 2),
+        PlanAdjustmentRevertOutcome.some);
+    expect(planAdjustmentRevertOutcome(restored: 0, changed: 2),
+        PlanAdjustmentRevertOutcome.none);
+    expect(planAdjustmentRevertOutcome(restored: 0, changed: 0),
+        PlanAdjustmentRevertOutcome.none);
+  });
+
+  test(
+      'the free line leads with the long run for a make-up, else the earliest '
+      'change', () {
+    final lines = planAdjustmentLinesFromJson([
+      _change('w1', _state('2026-03-23', 'easy', 6000),
+          _state('2026-03-23', 'easy', 4200)),
+      _change('w2', _state('2026-03-28', 'long', 12000),
+          _state('2026-03-28', 'long', 13800)),
+    ]);
+    final makeUp = headlinePlanAdjustmentChange('missed_long_run', lines);
+    expect(makeUp?.line.workoutId, 'w2');
+    expect(makeUp?.others, 1);
+    final other = headlinePlanAdjustmentChange('missed_days', lines);
+    expect(other?.line.workoutId, 'w1');
+    expect(other?.others, 1);
+    final single = headlinePlanAdjustmentChange('missed_session', [lines.first]);
+    expect(single?.line.workoutId, 'w1');
+    expect(single?.others, 0);
+    expect(headlinePlanAdjustmentChange('missed_session', const []), isNull);
+  });
+
+  test('stored distances written as 2 dp numerics read as numbers', () {
+    final line = planAdjustmentLinesFromJson([
+      _change('w1', _state('2026-03-19', 'easy', 6000.00),
+          _state('2026-03-19', 'easy', 4200.50)),
+    ]).single;
+    expect(line.before.targetDistanceM, 6000);
+    expect(line.after.targetDistanceM, 4200.5);
+  });
+
+  group('phone only', () {
+    test('a line says whether the workout moved, changed or both', () {
+      final lines = planAdjustmentLinesFromJson([
+        _change('c', _state('2026-03-14', 'long', 16000),
+            _state('2026-03-15', 'long', 14000)),
+        _change('b', _state('2026-03-13', 'tempo', 8000),
+            _state('2026-03-13', 'easy', 6000),
+            reason: 'drop_key_session'),
+        _change('a', _state('2026-03-12', 'easy', 5000),
+            _state('2026-03-11', 'easy', 5000)),
+      ]);
+      expect([for (final l in lines) l.workoutId], ['a', 'b', 'c']);
+      expect([
+        for (final l in lines) l.kind
+      ], [
+        PlanAdjustmentLineKind.moved,
+        PlanAdjustmentLineKind.changed,
+        PlanAdjustmentLineKind.movedAndChanged,
+      ]);
+      expect(lines[1].reason, 'drop_key_session');
+    });
+
+    test('the engine waits for the offer to be answered or ruled out', () {
+      expect(
+          autoAdjustClearOfBreakOffer(dismissalLoaded: true, offerShowing: false),
+          isTrue);
+      expect(
+          autoAdjustClearOfBreakOffer(dismissalLoaded: true, offerShowing: true),
+          isFalse);
+      expect(
+          autoAdjustClearOfBreakOffer(
+              dismissalLoaded: false, offerShowing: false),
+          isFalse);
+    });
+
+    test('the screen reads adjustments from the start of the day 14 days back',
+        () {
+      expect(planAdjustmentShownSince(DateTime(2026, 3, 20, 9)),
+          DateTime(2026, 3, 6));
+      expect(planAdjustmentShownSince(DateTime(2026, 3, 5, 23, 59)),
+          DateTime(2026, 2, 19));
+    });
+  });
+
+  test('the plan row gives the pause it was last resumed from', () {
+    final pause = storedPlanPause(
+        startedAt: DateTime(2026, 3, 1, 9),
+        endedAt: DateTime(2026, 3, 12, 18, 30));
+    expect(pause?.fromIso, '2026-03-01');
+    expect(pause?.untilIso, '2026-03-12');
+    final sameDay = storedPlanPause(
+        startedAt: DateTime(2026, 3, 1, 9), endedAt: DateTime(2026, 3, 1, 17));
+    expect(sameDay?.fromIso, '2026-03-01');
+    expect(sameDay?.untilIso, '2026-03-01');
+  });
+
+  test('the stored pause is read in local days', () {
+    final pause = storedPlanPause(
+        startedAt: DateTime(2026, 3, 1, 0, 30).toUtc(),
+        endedAt: DateTime(2026, 3, 12, 23, 30).toUtc());
+    expect(pause?.fromIso, '2026-03-01');
+    expect(pause?.untilIso, '2026-03-12');
+  });
+
+  test('a plan never resumed, or dates that run backwards, is no pause', () {
+    final at = DateTime(2026, 3, 12, 9);
+    expect(storedPlanPause(startedAt: null, endedAt: null), isNull);
+    expect(storedPlanPause(startedAt: at, endedAt: null), isNull);
+    expect(storedPlanPause(startedAt: null, endedAt: at), isNull);
+    expect(
+        storedPlanPause(startedAt: at, endedAt: DateTime(2026, 3, 1, 9)),
+        isNull);
+  });
+
+  test('the engine gets the later of the resume and the kept break', () {
+    const resumed =
+        AutoAdjustPause(fromIso: '2026-03-14', untilIso: '2026-03-20');
+    const kept =
+        AutoAdjustPause(fromIso: '2026-03-01', untilIso: '2026-03-10');
+    AutoAdjustPause? pick(AutoAdjustPause? r, AutoAdjustPause? k,
+            {bool loaded = true, bool showing = false}) =>
+        planPauseForEngine(
+            dismissalLoaded: loaded,
+            offerShowing: showing,
+            resumed: r,
+            answeredBreak: k);
+    expect(pick(resumed, kept), same(resumed));
+    expect(pick(kept, resumed), same(resumed),
+        reason: 'a break kept after the resume is the later pause');
+    const tie = AutoAdjustPause(fromIso: '2026-03-16', untilIso: '2026-03-20');
+    expect(pick(resumed, tie), same(resumed));
+    expect(pick(resumed, null), same(resumed));
+    expect(pick(null, kept), same(kept));
+    expect(pick(null, null), isNull);
+    expect(pick(resumed, kept, showing: true), isNull);
+    expect(pick(resumed, kept, loaded: false), isNull);
+  });
+}

@@ -57,8 +57,23 @@ bool isRevenueCatConfigured({String? keyOverride}) {
 bool _configured = false;
 String? _configuredUserId;
 
-/// Idempotently configure the native SDK for [userId]. Re-configures
-/// when the user changes so tokens don't leak across sign-outs.
+/// The configure or `logIn` in flight, if any. Callers that arrive while it
+/// runs wait behind it, so two reads racing on a cold start (the trial
+/// offer's entitlement and plans) cannot both find the SDK unconfigured and
+/// each build a native instance.
+Future<void>? _configuring;
+
+@visibleForTesting
+void resetRevenueCatConfigurationForTest() {
+  _configured = false;
+  _configuredUserId = null;
+  _configuring = null;
+}
+
+/// Idempotently configure the native SDK for [userId]. The SDK is set up
+/// once per process; a different user after that is a `logIn`, which is how
+/// RevenueCat switches identity. Configuring a second time builds a second
+/// native instance beside the first.
 /// Returns `false` when no API key is available — caller falls
 /// through to the web URL where [webPaymentLinksAllowed] permits one.
 Future<bool> configureRevenueCat(
@@ -67,24 +82,82 @@ Future<bool> configureRevenueCat(
 }) async {
   final key = keyOverride ?? envApiKey();
   if (key.isEmpty) return false;
+  while (true) {
+    final running = _configuring;
+    if (running == null) break;
+    try {
+      await running;
+    } catch (_) {
+      // Its own caller reports it; this one tries for itself below.
+    }
+  }
   if (_configured && _configuredUserId == userId) return true;
+  final Future<void> attempt;
+  if (_configured) {
+    attempt = Purchases.logIn(userId);
+  } else {
+    attempt = Purchases.configure(
+        PurchasesConfiguration(key)..appUserID = userId);
+  }
+  _configuring = attempt;
   try {
-    final config = PurchasesConfiguration(key)..appUserID = userId;
-    await Purchases.configure(config);
+    await attempt;
     _configured = true;
     _configuredUserId = userId;
     return true;
   } catch (e) {
     debugPrint('RevenueCat configure failed: $e');
     return false;
+  } finally {
+    if (identical(_configuring, attempt)) _configuring = null;
   }
 }
 
 /// Outcome of [startProCheckout]. Distinguishes "purchase went
 /// through" from "user cancelled" (benign) from "RC isn't configured
 /// on this build" (caller falls through to the web URL where
-/// [webPaymentLinksAllowed] permits one).
-enum PurchaseResult { purchased, cancelled, notConfigured, failed }
+/// [webPaymentLinksAllowed] permits one), from "the store took the order but
+/// has not been paid yet" ([pending]: Pro arrives through the webhook when the
+/// payment clears) and from "this device or account cannot buy right now"
+/// ([unavailable]: no store account, billing switched off, or the product is
+/// not sold here), neither of which a retry later fixes on its own.
+enum PurchaseResult {
+  purchased,
+  cancelled,
+  notConfigured,
+  failed,
+  pending,
+  unavailable,
+}
+
+/// What a store error [code] means for the buyer. Anything unlisted is a
+/// plain failure worth retrying.
+@visibleForTesting
+PurchaseResult purchaseResultForError(PurchasesErrorCode code) =>
+    switch (code) {
+      PurchasesErrorCode.purchaseCancelledError => PurchaseResult.cancelled,
+      PurchasesErrorCode.paymentPendingError => PurchaseResult.pending,
+      PurchasesErrorCode.purchaseNotAllowedError ||
+      PurchasesErrorCode.productNotAvailableForPurchaseError =>
+        PurchaseResult.unavailable,
+      _ => PurchaseResult.failed,
+    };
+
+/// The store refused a purchase because its account already owns Pro (bought
+/// on another install, or under another sign-in). The buyer has paid, so the
+/// answer is to re-link that purchase to this user, not to report a failure.
+@visibleForTesting
+Future<PurchaseResult> reclaimOwnedPro(
+    Future<CustomerInfo> Function() restore) async {
+  try {
+    return proEntitlementFrom(await restore()) != null
+        ? PurchaseResult.purchased
+        : PurchaseResult.failed;
+  } catch (e) {
+    debugPrint('RevenueCat re-link of an owned purchase failed: $e');
+    return PurchaseResult.failed;
+  }
+}
 
 /// The two Pro billing periods the `default` offering sells:
 /// `$rc_monthly` (product `pro_monthly`) and `$rc_annual` (product
@@ -306,11 +379,14 @@ Future<PurchaseResult> startProCheckout(
     return PurchaseResult.purchased;
   } on PlatformException catch (e) {
     final code = PurchasesErrorHelper.getErrorCode(e);
-    if (code == PurchasesErrorCode.purchaseCancelledError) {
-      return PurchaseResult.cancelled;
+    if (code == PurchasesErrorCode.productAlreadyPurchasedError) {
+      return reclaimOwnedPro(Purchases.restorePurchases);
     }
-    debugPrint('RevenueCat purchase failed: $code / ${e.message}');
-    return PurchaseResult.failed;
+    final result = purchaseResultForError(code);
+    if (result != PurchaseResult.cancelled) {
+      debugPrint('RevenueCat purchase failed: $code / ${e.message}');
+    }
+    return result;
   } catch (e) {
     debugPrint('RevenueCat purchase failed: $e');
     return PurchaseResult.failed;
@@ -318,8 +394,8 @@ Future<PurchaseResult> startProCheckout(
 }
 
 /// The Pro plans the current offering sells for [userId], each carrying its
-/// store-localised price and which plans' intro offers the buyer may take. Null when the SDK isn't configured or the offering
-/// can't be fetched: the screen then falls back to the USD list price.
+/// store-localised price and which plans' intro offers the buyer may take.
+/// Null when the SDK isn't configured or the offering can't be fetched: the screen then falls back to the USD list price.
 /// Apple Guideline 3.1.1 + Play subscription policy require the displayed
 /// price to come from the store, since it varies by territory.
 Future<ProPlanOptions?> loadProPlans(
@@ -474,7 +550,7 @@ Future<PurchaseResult> restorePurchases(
     // "found an active entitlement" from "no entitlement to restore"
     // so the UI can show the right message — both are legitimate
     // outcomes; only the former is a success.
-    final hasActive = info.entitlements.active.isNotEmpty;
+    final hasActive = proEntitlementFrom(info) != null;
     return hasActive
         ? PurchaseResult.purchased
         : PurchaseResult.cancelled; // "nothing to restore" — benign

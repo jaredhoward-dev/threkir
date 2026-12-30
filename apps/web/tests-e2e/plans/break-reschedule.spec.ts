@@ -232,7 +232,7 @@ test.describe('picking a plan back up after a break', () => {
 		await expect(card).toBeVisible({ timeout: 10_000 });
 		await card.getByTestId('plan-break-dismiss').click();
 		await expect(card).toHaveCount(0);
-		await expect.poll(() => dismissal(runner.id)).toEqual({ plan_id: planId, from: browserDate(START + 8), until: browserDate(0) });
+		await expect.poll(() => dismissal(runner.id)).toEqual({ plan_id: planId, from: browserDate(START + 8), until: browserDate(0), answer: 'kept' });
 		expect(await phasesOf(planId)).toEqual([...RACE_PHASES]);
 
 		await page.goto('/dashboard');

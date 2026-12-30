@@ -12,14 +12,14 @@
       "Your slowest kilometre might not have been slow. Threkir adjusts every split for the hill you ran it on, so you can tell a fade from a climb.",
       "Splits, heart-rate zones, grade-adjusted pace and race predictions are open to every runner. Nothing in the analysis sits behind a subscription.",
       "Know what your run meant\n- Per-kilometre splits with grade-adjusted pace beside the raw time\n- Heart-rate zones, with time and share in each\n- First half against second half, raw and adjusted for the terrain\n- Automatic personal bests, age-graded results, streaks and a calendar heatmap",
-      "Train with a plan that keeps up\n- Training plans from base to taper, built around your race and the days you can run\n- The plan re-plans around missed sessions\n- A race predictor for 5K, 10K, half and marathon, from your recent runs\n- Fitness, fatigue and form, with recovery guidance\n- An AI coach that reads your plan and your recent runs",
+      "Train with a plan that keeps up\n- Training plans from base to taper, built around your race and the days you can run\n- When you miss a long run, the plan suggests a change for you to accept\n- A race predictor for 5K, 10K, half and marathon, from your recent runs\n- Fitness, fatigue and form, with recovery guidance\n- An AI coach that reads your plan and your recent runs",
       "Record reliably\n- GPS tracking that keeps recording with the screen locked\n- Live pace, distance and heart rate from a Bluetooth strap\n- Spoken split cues, and pace alerts you can feel\n- Hold-to-stop, so a run never ends by accident\n- Every run is saved on your phone first, and survives a restart mid-run",
       "On your wrist\n- An Apple Watch app that records runs with heart rate, pace and distance\n- Follow a route from your watch, with off-route alerts\n- Runs sync to your phone automatically",
       "Routes and race day\n- Draw routes that snap to roads and trails, with an elevation preview\n- Turn-by-turn voice cues and offline maps for a saved route\n- Course markers, target times, cut-off planning and a fuelling plan for race day\n- Explore public routes on a map\n- Import GPX, KML and GeoJSON files",
       "Run with others\n- Clubs with events, group runs and RSVPs\n- Follow friends, give kudos and comment on runs\n- Challenges with leaderboards",
       "Stay safe\n- Privacy zones hide your home from shared tracks\n- Trusted contacts get a text if you're not back by the time you set",
       "More than running\n- Gear tracking, so you know when your shoes are done\n- Log gym workouts and track meals, macros and water\n- Import workouts from Apple Health",
-      "Threkir Pro gives the AI coach more messages a day and longer answers, and adds priority map matching and AI route descriptions. The analysis is the same on both. Export your data or delete your account from Settings at any time.",
+      "Threkir Pro adjusts your race plan for you when you miss a key session, a long run or several days in a row, and you can always keep the original week. It also gives the AI coach more messages a day and longer answers, and adds priority map matching and AI route descriptions. The analysis is the same on both. Export your data or delete your account from Settings at any time.",
       "Terms of Use (EULA): https://www.apple.com/legal/internet-services/itunes/dev/stdeula/\nTerms of Service: https://threkir.com/terms\nPrivacy Policy: https://threkir.com/privacy"
     ]
   },
@@ -34,7 +34,7 @@
       "Join clubs, find their events and talk in group messages. Log gym routines and yoga or pilates sessions beside your runs.",
       "Bring in runs you recorded elsewhere through Health Connect.",
       "Threkir also runs on Wear OS watches. Record a run from your wrist, add the Threkir tile to follow it at a glance, and put the run stats complication on your watch face to see your current or last run.",
-      "Every screen is open to every runner. An optional Pro subscription raises the coach's daily message limit."
+      "Every screen is open to every runner. An optional Pro subscription adjusts your race plan for you when you miss a key session, a long run or several days in a row, and raises the coach's daily message limit."
     ]
   }
 }

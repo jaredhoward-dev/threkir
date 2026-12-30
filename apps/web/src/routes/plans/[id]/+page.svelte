@@ -72,6 +72,9 @@
 	import FinishPlanPrompt from '#lib/components/FinishPlanPrompt.svelte';
 	import PlanRecapCard from '#lib/components/PlanRecapCard.svelte';
 	import PlanBreakCard from '#lib/components/PlanBreakCard.svelte';
+	import PlanAdjustmentCard from '#lib/components/PlanAdjustmentCard.svelte';
+	import { answeredWorkoutIds, autoAdjustPause, previewLinkAction, storedPause } from '#lib/training/plan_adjust_view.ts';
+	import { isPro } from '#lib/settings/features.ts';
 	import { loadBreakContext } from '#lib/core/plan_break_context.ts';
 	import { breakState, type BreakContext } from '#lib/training/plan_break_state.ts';
 	import MissedWorkoutPrompt, { missedPromptFromRows } from '#lib/components/MissedWorkoutPrompt.svelte';
@@ -727,10 +730,13 @@
 	function takeMakeUpParam(): void {
 		const url = new URL(page.url.href);
 		if (url.searchParams.get('makeup') !== '1') return;
-		if (plan && isOwner && missedPromptShown) {
-			const p = missedPromptFromRows(weeks, workouts, today);
-			if (p) void chooseMakeUp(p);
-			else showToast(m('missedPrompt.nothingToMakeUp'));
+		if (plan && isOwner && missedPromptOpen) {
+			openPreviewLink(() => {
+				if (!missedPromptOpen) return;
+				const p = missedPromptFromRows(weeks, workouts, today);
+				if (p) void chooseMakeUp(p);
+				else showToast(m('missedPrompt.nothingToMakeUp'));
+			});
 		}
 		setTimeout(() => {
 			url.searchParams.delete('makeup');
@@ -750,8 +756,8 @@
 		const review = url.searchParams.get('review');
 		if (!review) return;
 		if (plan && isOwner && !plan.is_template && plan.status === 'active') {
-			if (review === 'adaptive') void chooseReplan(proposeAdaptiveReplan);
-			else if (review === 'replan') void chooseReplan(proposeReplan);
+			if (review === 'adaptive') openPreviewLink(() => void chooseReplan(proposeAdaptiveReplan));
+			else if (review === 'replan') openPreviewLink(() => void chooseReplan(proposeReplan));
 		}
 		setTimeout(() => {
 			url.searchParams.delete('review');
@@ -1543,7 +1549,7 @@
 	/// The missed-workout prompt is the owner's, and only while the plan is
 	/// running: never for a coach viewing an athlete, a template, or a paused,
 	/// finished or abandoned plan.
-	let missedPromptShown = $derived(
+	let missedPromptOpen = $derived(
 		plan != null &&
 			isOwner &&
 			planBreakQuiet &&
@@ -1551,6 +1557,56 @@
 			plan.status === 'active' &&
 			!isPlanFinished(plan, today)
 	);
+
+	/// The plan that adjusts itself (issue #1753, decisions § 3582) runs where
+	/// the missed-workout prompt may, once the runs are read. A plan a coach
+	/// assigned adjusts too, and the server tells that coach (decisions
+	/// § 3596). While its card answers a recent miss the prompt stays away, so
+	/// one miss never gets two cards.
+	let planAdjustActive = $derived(missedPromptOpen && !loading && recentRunsLoaded);
+	let planAdjustCovers = $state(false);
+	let planAdjustChecked = $state(false);
+	/// Misses "Let it go" answered since the rows were read: with the rows'
+	/// own `missed_ack_at`, what the engine must start nothing for.
+	let letGoIds = $state<string[]>([]);
+	let planAdjustAnswered = $derived([...new Set([...answeredWorkoutIds(workouts), ...letGoIds])]);
+
+	/// A link that opens a re-plan preview (`?makeup=1`, `?review=`) yields to
+	/// a Pro runner's automatic adjustment for the same miss
+	/// (`previewLinkAction`): it waits for the card's check and then opens
+	/// only when no adjustment answers the miss.
+	let waitingPreview: (() => void) | null = null;
+	function openPreviewLink(open: () => void): void {
+		const action = previewLinkAction({
+			adjustActive: planAdjustActive,
+			pro: isPro(),
+			checked: planAdjustChecked,
+			covers: planAdjustCovers
+		});
+		if (action === 'open') open();
+		else if (action === 'wait') waitingPreview = open;
+	}
+	function onAdjustCovers(covers: boolean, checked: boolean): void {
+		planAdjustCovers = covers;
+		planAdjustChecked = checked;
+		const open = waitingPreview;
+		if (!open) return;
+		const action = previewLinkAction({ adjustActive: planAdjustActive, pro: isPro(), checked, covers });
+		if (action === 'wait') return;
+		waitingPreview = null;
+		if (action === 'open') open();
+	}
+	let planAdjustPause = $derived(
+		plan
+			? autoAdjustPause({
+					planId: plan.id,
+					breakOfferQuiet: planBreakQuiet,
+					dismissedPref: breakContext?.dismissedPref,
+					resumed: storedPause(plan, formatISO)
+				})
+			: null
+	);
+	let missedPromptShown = $derived(missedPromptOpen && !planAdjustCovers);
 
 	let todayWorkout = $derived(
 		workouts.find((w) => w.scheduled_date === today) ?? null
@@ -2135,9 +2191,27 @@
 
 		{#if missedPromptShown && plan}
 			<div class="missed-prompt-slot">
-				<MissedWorkoutPrompt planId={plan.id} {weeks} {workouts} {today} onmakeup={chooseMakeUp} />
+				<MissedWorkoutPrompt
+					planId={plan.id}
+					{weeks}
+					{workouts}
+					{today}
+					onmakeup={chooseMakeUp}
+					onletgo={(workoutId) => (letGoIds = [...letGoIds, workoutId])}
+				/>
 			</div>
 		{/if}
+
+		<PlanAdjustmentCard
+			planId={plan.id}
+			{today}
+			active={planAdjustActive}
+			weeks={buildReplanInput}
+			answeredIds={planAdjustAnswered}
+			pause={planAdjustPause}
+			onchanged={() => load({ inPlace: true })}
+			oncovers={onAdjustCovers}
+		/>
 
 		{#if todayWorkout}
 			<section class="today">

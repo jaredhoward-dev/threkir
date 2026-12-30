@@ -75,6 +75,7 @@ String _targetKeyFor(NotificationRow n) {
     case 'plan_update':
     case 'plan_assigned':
     case 'plan_ai_edit':
+    case 'plan_adjusted':
     case 'plan_change_request':
     case 'plan_change_decision':
       return n.planId != null ? 'plan:${n.planId}' : solo;

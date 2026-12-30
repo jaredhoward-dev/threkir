@@ -17,7 +17,7 @@
 
 begin;
 
-select plan(48);
+select plan(49);
 
 -- The seed user is the notification recipient; actor is left null
 -- (actor_id is nullable / on delete set null).
@@ -53,7 +53,8 @@ from unnest(array[
   'policy_notice',
   'data_export_expired',
   'strava_run_removed',
-  'safety_contact_gone'
+  'safety_contact_gone',
+  'plan_adjusted'
 ]) as k;
 
 -- An unknown kind is rejected at INSERT, not deferred.

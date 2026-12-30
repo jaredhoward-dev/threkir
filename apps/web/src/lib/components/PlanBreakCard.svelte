@@ -4,6 +4,7 @@
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import { reschedulePlanAfterBreak } from '#lib/core/data.ts';
 	import { PLAN_BREAK_DISMISSED_KEY } from '#lib/core/plan_break_context.ts';
+	import { BREAK_ANSWER_KEPT } from '#lib/training/plan_adjust_view.ts';
 	import type { BreakContext } from '#lib/training/plan_break_state.ts';
 	import { isPlanOverlapError } from '#lib/core/supabase_error.ts';
 	import { formatDate } from '#lib/format/time.ts';
@@ -34,7 +35,7 @@
 		today: string;
 		found: PlanBreak;
 		context: BreakContext;
-		onanswered: (pref: { plan_id: string; from: string; until: string }) => void;
+		onanswered: (pref: { plan_id: string; from: string; until: string; answer?: string }) => void;
 		onapplied: () => void | Promise<void>;
 	}
 	let { plan, weeks, workouts, today, found, context, onanswered, onapplied }: Props = $props();
@@ -106,8 +107,11 @@
 		if (!uid || busy) return;
 		busy = true;
 		try {
-			await updateUniversal(uid, { [PLAN_BREAK_DISMISSED_KEY]: answer });
-			onanswered(answer);
+			// Marked so the plan's own adjustment can tell "keep the plan" from
+			// an accepted change, which writes the same key without the mark.
+			const kept = { ...answer, answer: BREAK_ANSWER_KEPT };
+			await updateUniversal(uid, { [PLAN_BREAK_DISMISSED_KEY]: kept });
+			onanswered(kept);
 		} catch (e) {
 			showToast(m('planBreak.dismissFailed', { error: errorCopy(e, m, 'planBreak.dismissFailed') }), 'error');
 		} finally {

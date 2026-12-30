@@ -28,7 +28,7 @@ const SQLSTATE_CLASSES = new Set([
 	'20', '21', '22', '23', '24', '25', '26', '27', '28', '2B', '2D', '2F',
 	'34', '38', '39', '3B', '3D', '3F', '40', '42', '44', '53', '54', '55',
 	'57', '58', '72', 'F0', 'HV', 'P0', 'XX',
-	'RR', 'RW', 'TR', 'PC', 'PT', 'MC', 'PL', 'GY',
+	'RR', 'RW', 'TR', 'PC', 'PT', 'MC', 'PL', 'GY', 'PA',
 ]);
 
 /// Whether `code` is a SQLSTATE or a PostgREST `PGRST` code, in any case.
