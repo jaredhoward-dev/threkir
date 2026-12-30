@@ -52,7 +52,7 @@ String _trialLength(AppLocalizations l10n, PlanTrialOffer offer) =>
       _ => l10n.proIntroYears(offer.units),
     };
 
-enum _Outcome { none, cancelled, failed, started }
+enum _Outcome { none, cancelled, failed, pending, unavailable, started }
 
 class PlanTrialOfferSheet extends StatefulWidget {
   const PlanTrialOfferSheet({
@@ -88,6 +88,8 @@ class _PlanTrialOfferSheetState extends State<PlanTrialOfferSheet> {
       outcome = switch (result) {
         PurchaseResult.purchased => _Outcome.started,
         PurchaseResult.cancelled => _Outcome.cancelled,
+        PurchaseResult.pending => _Outcome.pending,
+        PurchaseResult.unavailable => _Outcome.unavailable,
         PurchaseResult.failed ||
         PurchaseResult.notConfigured =>
           _Outcome.failed,
@@ -147,6 +149,8 @@ class _PlanTrialOfferSheetState extends State<PlanTrialOfferSheet> {
     final message = switch (_outcome) {
       _Outcome.cancelled => l10n.planTrialCancelled,
       _Outcome.failed => l10n.planTrialFailed,
+      _Outcome.pending => l10n.proPurchasePending,
+      _Outcome.unavailable => l10n.proPurchaseUnavailable,
       _ => null,
     };
     return SheetScaffold(

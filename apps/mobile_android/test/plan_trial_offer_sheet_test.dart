@@ -232,6 +232,32 @@ void main() {
     expect(find.byKey(const Key('plan-trial-start')), findsOneWidget);
   });
 
+  testWidgets('a payment still going through says Pro turns on when it is done',
+      (tester) async {
+    await pumpHost(tester, offer: _annual, store: _Store(PurchaseResult.pending));
+    await create(tester);
+    await tester.tap(find.byKey(const Key('plan-trial-start')));
+    await tester.pumpAndSettle();
+    expect(
+        find.text(
+            'Your payment is still going through. Pro turns on when it is done.'),
+        findsOneWidget);
+  });
+
+  testWidgets('a store that cannot sell on this phone says so',
+      (tester) async {
+    await pumpHost(tester,
+        offer: _annual, store: _Store(PurchaseResult.unavailable));
+    await create(tester);
+    await tester.tap(find.byKey(const Key('plan-trial-start')));
+    await tester.pumpAndSettle();
+    expect(
+        find.text(
+            "You can't buy Pro on this phone right now. Check that you are signed in to the app store."),
+        findsOneWidget);
+    expect(find.byKey(const Key('plan-trial-start')), findsOneWidget);
+  });
+
   for (final platform in [TargetPlatform.android, TargetPlatform.iOS]) {
     worstCaseTestWidgets('The plan trial offer on ${platform.name}',
         (tester, locale) async {
