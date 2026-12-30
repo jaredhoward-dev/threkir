@@ -43,6 +43,7 @@ const session = (id: string): SessionWorkoutRow => ({
   id,
   started_at: '2026-12-16T07:00:00Z',
   title: 'Hips',
+  title_withheld: false,
   duration_s: 600,
   plan_id: null,
   adherence: 'completed',

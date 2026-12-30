@@ -3071,18 +3071,21 @@ $neutralised$;`,
   [
     'mcp_session_workouts',
     {
-      why: 'drops `g.user_id = auth.uid()` and `private.mcp_session_live()`, and returns the check-in without the `has_health_data_consent()` gate; keeps `session_plan_id is not null` (the function is about session-linked workouts only), the workout id, window and plan arguments the caller named, the ordering and the limit',
+      why: 'drops `g.user_id = auth.uid()` and `private.mcp_session_live()`, and returns the check-in without the `has_health_data_consent()` gate; keeps the heart-rate hold-back on the title, `session_plan_id is not null` (the function is about session-linked workouts only), the workout id, window and plan arguments the caller named, the ordering and the limit',
       sql: `create or replace function public.mcp_session_workouts(
    p_from timestamptz default null,
    p_to timestamptz default null,
    p_plan_id text default null,
    p_workout_id uuid default null,
    p_limit integer default 30)
- returns table(id uuid, started_at timestamptz, title text, duration_s integer, plan_id text,
-               adherence jsonb, step_results jsonb, checkin jsonb)
+ returns table(id uuid, started_at timestamptz, title text, title_withheld boolean, duration_s integer,
+               plan_id text, adherence jsonb, step_results jsonb, checkin jsonb)
  language sql stable security definer set search_path to 'public'
 as $neutralised$
-  select g.id, g.started_at, g.title, g.duration_s,
+  select g.id, g.started_at,
+         case when not private.mcp_mentions_heart_rate(g.title) then g.title end,
+         private.mcp_mentions_heart_rate(g.title),
+         g.duration_s,
          g.metadata ->> 'session_plan_id',
          g.metadata -> 'session_adherence',
          g.metadata -> 'session_step_results',

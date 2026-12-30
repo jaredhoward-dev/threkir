@@ -11071,6 +11071,7 @@ export type Database = {
           started_at: string
           step_results: Json
           title: string
+          title_withheld: boolean
         }[]
       }
       mcp_set_goals: { Args: { payload: Json }; Returns: Json }

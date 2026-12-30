@@ -14,9 +14,9 @@
 
 import { fromJsonSchema, type McpServer } from 'npm:@modelcontextprotocol/server@2.6.0';
 import { askOrWait, type ChatQuestion } from './change_question.ts';
-import { ANSWERED_BY_THE_RUNNER } from './food_entry_requests.ts';
 import { GymWriteError } from './gym_tools.ts';
-import { type AskedChange, askedText, OWN_CHANGES_WAITING, OWN_EDITS_A_DAY, ownDataErrorText, WHERE_TO_ANSWER } from './own_data_tools.ts';
+import { WHO_ANSWERS } from './own_data_limits.ts';
+import { type AskedChange, askedText, OWN_CHANGES_WAITING, OWN_EDITS_A_DAY, ownDataErrorText } from './own_data_tools.ts';
 import { strictInput } from './strict_input.ts';
 import { REQUEST_ID_PATTERN } from './training_writes.ts';
 
@@ -133,7 +133,7 @@ export function registerSettingsTools(
     {
       title: 'Ask the runner to approve a change to a display setting',
       description:
-        `Asks the runner to approve a new value for one display setting, one setting a call: ${LIST_TEXT}. Use it only when the runner asks for that setting to change; call list_settings first and tell them the old value and the new one. "value" null asks to go back to the app's own default, except for preferred_unit, which takes only km or mi. Changing preferred_unit also moves units_pace_format between min_per_km and min_per_mi to match, as Threkir's own unit picker does, and leaves kph or mph alone: when the reply's "also_changes" names units_pace_format, tell the runner that too. Threkir shows them both. Every other setting is refused by name and can only be changed by the runner in Threkir: privacy, sharing, safety, notifications, health, payments, the account, connected apps and anything set per device. ${ANSWERED_BY_THE_RUNNER} Threkir stores the request, and the runner answers it ${WHERE_TO_ANSWER}. Where the app they are using can show it, Threkir may also put its own question to the runner in this chat while you call this, and their yes on it applies the request at once, within this call. A yes the runner types to you does not count, and you cannot answer Threkir's question for them. So read the reply: say it is done only when the reply says it is; otherwise say that it is waiting for them there, for 24 hours. They can undo it in Threkir afterwards. If the runner changes the setting themselves before they answer, the request is closed and nothing is overwritten. A new request about the same setting replaces your earlier one still waiting. At most ${OWN_CHANGES_WAITING} requests can wait at a time, and connected apps can ask for at most ${OWN_EDITS_A_DAY} edits a day.`,
+        `Asks the runner to approve a new value for one display setting, one setting a call: ${LIST_TEXT}. Use it only when the runner asks for that setting to change; call list_settings first and tell them the old value and the new one. "value" null asks to go back to the app's own default, except for preferred_unit, which takes only km or mi. Changing preferred_unit also moves units_pace_format between min_per_km and min_per_mi to match, as Threkir's own unit picker does, and leaves kph or mph alone: when the reply's "also_changes" names units_pace_format, tell the runner that too. Threkir shows them both. Every other setting is refused by name and can only be changed by the runner in Threkir: privacy, sharing, safety, notifications, health, payments, the account, connected apps and anything set per device. ${WHO_ANSWERS} They can undo it in Threkir afterwards. If the runner changes the setting themselves before they answer, the request is closed and nothing is overwritten. A new request about the same setting replaces your earlier one still waiting. At most ${OWN_CHANGES_WAITING} requests can wait at a time, and connected apps can ask for at most ${OWN_EDITS_A_DAY} edits a day.`,
       inputSchema: strictInput<SettingChangeRequest>({
         type: 'object',
         properties: {
