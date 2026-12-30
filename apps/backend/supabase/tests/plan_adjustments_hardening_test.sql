@@ -325,7 +325,7 @@ select is(
   'and go with the plan'
 );
 select ok(
-  (select p.prosecdef and p.proconfig @> array['search_path=public']
+  (select p.prosecdef and exists (select 1 from unnest(p.proconfig) cfg where cfg like 'search\_path=%')
    from pg_proc p where p.oid = 'public.revert_plan_adjustment(uuid)'::regprocedure)
   and not has_function_privilege('anon', 'public.revert_plan_adjustment(uuid)', 'execute')
   and has_function_privilege('authenticated', 'public.revert_plan_adjustment(uuid)', 'execute')

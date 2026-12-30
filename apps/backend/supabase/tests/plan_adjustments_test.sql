@@ -169,7 +169,7 @@ select throws_ok(
 select throws_ok(
   $$ select apply_plan_adjustment('b0adb0ad-0000-0000-0000-000000000001', 'missed_session', 0, 'day-1',
        jsonb_build_array(pg_temp.ch('05', 'move_key_session', 4, 'easy', 6000, 3, 'easy', 6000))) $$,
-  '23505', null,
+  '22023', 'apply_plan_adjustment: workout d0add0ad-0000-0000-0000-000000000005 moves onto a day no other change frees',
   'a move onto a day that keeps its row is refused'
 );
 select throws_ok(
