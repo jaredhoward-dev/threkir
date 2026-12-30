@@ -11984,7 +11984,7 @@ export type Database = {
       }
       revert_plan_adjustment: {
         Args: { p_adjustment_id: string }
-        Returns: undefined
+        Returns: number
       }
       review_race_course_suggestion: {
         Args: {
