@@ -324,6 +324,33 @@ void main() {
       });
     }
 
+    for (final role in ['member', 'admin', 'event_organiser']) {
+      testWidgets('leaving is a menu row for a $role, not a hero button',
+          (tester) async {
+        await _pump(tester, description: null, role: role);
+        expect(find.text('Leave'), findsNothing,
+            reason: 'no exit as the first control on the club');
+        await openMenu(tester);
+        await tester.tap(find.byKey(const Key('club-detail-leave')));
+        await tester.pumpAndSettle();
+        expect(find.byType(AlertDialog), findsOneWidget);
+      });
+    }
+
+    testWidgets('an owner cannot leave their club', (tester) async {
+      await _pump(tester, description: null, role: 'owner');
+      await openMenu(tester);
+      expect(find.byKey(const Key('club-detail-leave')), findsNothing);
+    });
+
+    testWidgets('a visitor gets Join in the hero and no Leave',
+        (tester) async {
+      await _pump(tester, description: null);
+      expect(find.text('Join'), findsOneWidget);
+      await openMenu(tester);
+      expect(find.byKey(const Key('club-detail-leave')), findsNothing);
+    });
+
     for (final role in [null, 'member', 'event_organiser']) {
       testWidgets('a ${role ?? 'non-member'} gets no logo actions',
           (tester) async {

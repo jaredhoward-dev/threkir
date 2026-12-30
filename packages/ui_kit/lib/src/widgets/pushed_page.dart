@@ -281,9 +281,14 @@ class PageState extends StatelessWidget {
 /// away brings the bar title in. [PageHeader] and [DetailHero] use it; a
 /// page with a header of its own shape (a map's caption) can too.
 class PageHeading extends StatefulWidget {
-  const PageHeading(this.text, {super.key, this.style, this.maxLines});
+  const PageHeading(this.text,
+      {super.key, this.style, this.maxLines, this.mark});
 
   final String text;
+
+  /// A small identity mark (a verified tick) set straight after the last
+  /// word, so it stays with the name when the name wraps.
+  final Widget? mark;
 
   /// Defaults to `headlineSmall`.
   final TextStyle? style;
@@ -320,15 +325,34 @@ class _PageHeadingState extends State<PageHeading> {
 
   @override
   Widget build(BuildContext context) {
+    final mark = widget.mark;
+    final style = widget.style ?? Theme.of(context).textTheme.headlineSmall;
+    final overflow = widget.maxLines == null ? null : TextOverflow.ellipsis;
     return Semantics(
       header: true,
-      child: Text(
-        key: _key,
-        widget.text,
-        maxLines: widget.maxLines,
-        overflow: widget.maxLines == null ? null : TextOverflow.ellipsis,
-        style: widget.style ?? Theme.of(context).textTheme.headlineSmall,
-      ),
+      child: mark == null
+          ? Text(
+              key: _key,
+              widget.text,
+              maxLines: widget.maxLines,
+              overflow: overflow,
+              style: style,
+            )
+          : Text.rich(
+              key: _key,
+              TextSpan(
+                text: widget.text,
+                children: [
+                  WidgetSpan(
+                    alignment: PlaceholderAlignment.middle,
+                    child: mark,
+                  ),
+                ],
+              ),
+              maxLines: widget.maxLines,
+              overflow: overflow,
+              style: style,
+            ),
     );
   }
 }

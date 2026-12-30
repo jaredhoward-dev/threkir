@@ -589,6 +589,14 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
             targetClubId: c.row.id,
           ),
         ),
+        if (c.isMember && c.viewerRole != 'owner')
+          AppBarAction(
+            key: const Key('club-detail-leave'),
+            icon: const Icon(Icons.logout),
+            label: l10n.clubDetailLeave,
+            destructive: true,
+            onPressed: _busy ? null : _leave,
+          ),
       ],
       body: CollapsingTabHost(
         controller: _tabs,
@@ -647,7 +655,7 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
           imageUrl: c.row.avatarUrl),
       // The verified-official badge disambiguates the authentic operator
       // from squatter or fan clubs holding the same name.
-      badges: [if (c.row.isVerified) const VerifiedBadge(size: 18)],
+      titleMark: c.row.isVerified ? const VerifiedBadge(size: 20) : null,
       meta: [
         if (location != null && location.isNotEmpty)
           DetailMeta(icon: Icons.place, text: location),
@@ -709,24 +717,16 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
     );
   }
 
-  /// The viewer's one action on the club: Join or Request, else Leave.
+  /// Join or Request for a visitor. A member's Leave is a row of the app
+  /// bar menu, never the first control on a club they came to use.
   HeroCta? _ctaFor(AppLocalizations l10n, ClubView c) {
-    if (c.viewerStatus == 'pending') return null;
-    if (!c.isMember) {
-      if (c.joinPolicy == 'invite') return null;
-      return HeroCta(
-        label: c.joinPolicy == 'request'
-            ? l10n.clubDetailRequest
-            : l10n.clubDetailJoin,
-        onPressed: _join,
-        busy: _busy,
-      );
-    }
-    if (c.viewerRole == 'owner') return null;
+    if (c.viewerStatus == 'pending' || c.isMember) return null;
+    if (c.joinPolicy == 'invite') return null;
     return HeroCta(
-      label: l10n.clubDetailLeave,
-      outlined: true,
-      onPressed: _leave,
+      label: c.joinPolicy == 'request'
+          ? l10n.clubDetailRequest
+          : l10n.clubDetailJoin,
+      onPressed: _join,
       busy: _busy,
     );
   }
