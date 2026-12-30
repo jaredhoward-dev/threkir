@@ -32,6 +32,7 @@
 	import type { ReplanWeek } from '#lib/training/plan_replan.ts';
 	import { workoutKindLabel } from '#lib/training/workout_labels.ts';
 	import ProUpsellLink from '#lib/components/ProUpsellLink.svelte';
+	import HelpLink from '#lib/components/help/HelpLink.svelte';
 
 	/// The plan that adjusts itself (issue #1753). On open it runs the engine
 	/// over the host's re-plan input. For a Pro runner a result is applied once
@@ -233,6 +234,7 @@
 				>
 					{m('planAdjust.keep')}
 				</button>
+				<HelpLink guide="your-plan-adjusts-when-you-miss-a-session" />
 			</div>
 		</div>
 	</section>
@@ -300,6 +302,7 @@
 	.plan-adjust-actions {
 		display: flex;
 		flex-wrap: wrap;
+		align-items: center;
 		gap: var(--space-sm);
 		margin-top: var(--space-md);
 	}
