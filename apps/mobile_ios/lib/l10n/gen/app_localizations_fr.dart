@@ -11567,7 +11567,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get proBenefitRacePlan =>
-      'Quand vous ouvrez votre plan de course après avoir manqué une séance clé, une sortie longue ou plusieurs jours de suite, il s\'ajuste tout seul.';
+      'Quand vous ouvrez le plan pour votre épreuve après avoir manqué une séance clé, une sortie longue ou plusieurs jours de suite, il s\'ajuste tout seul.';
 
   @override
   String get proBenefitCoach =>
@@ -11583,7 +11583,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get proBenefitMapMatch =>
-      'Vos sorties sont calées sur les routes plus vite.';
+      'Vos courses sont calées sur les routes plus vite.';
 
   @override
   String get proPurchasePending =>
@@ -24071,15 +24071,15 @@ class AppLocalizationsFr extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       total,
       locale: localeName,
-      other: '$restored sorties sur $total ont été rétablies.',
-      one: '$restored sortie sur 1 a été rétablie.',
+      other: 'Rétablies : $restored sur $total courses.',
+      one: 'Rétablies : $restored sur 1 course.',
     );
     return '$_temp0 Les autres sont déjà faites ou ont changé.';
   }
 
   @override
   String get planAdjustKeptNone =>
-      'Rien n\'a pu être rétabli. Ces sorties sont déjà faites ou ont changé.';
+      'Rien n\'a pu être rétabli. Ces courses sont déjà faites ou ont changé.';
 
   @override
   String planAdjustState(String day, String workout) {
@@ -24102,9 +24102,9 @@ class AppLocalizationsFr extends AppLocalizations {
       count,
       locale: localeName,
       other:
-          'Avec Pro, votre plan aurait changé $before en $after, et $count autres sorties.',
+          'Avec Pro, votre plan aurait changé $before en $after, et $count autres courses.',
       one:
-          'Avec Pro, votre plan aurait changé $before en $after, et 1 autre sortie.',
+          'Avec Pro, votre plan aurait changé $before en $after, et 1 autre course.',
       zero: 'Avec Pro, votre plan aurait changé $before en $after.',
     );
     return '$_temp0';
