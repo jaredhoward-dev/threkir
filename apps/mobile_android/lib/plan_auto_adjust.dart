@@ -1,5 +1,5 @@
 /// The Pro plan that adjusts itself around missed sessions (issue #1753): the
-/// client runs [autoAdjustPlan] when the runner opens the app, and for a Pro
+/// client runs [autoAdjustPlan] when the runner opens their plan, and for a Pro
 /// runner sends a non-null result to the `apply_plan_adjustment` RPC, which
 /// re-checks it against the stored plan before writing. A free runner's client
 /// only describes the result. The free re-plan suggestions (`plan_replan.dart`,
