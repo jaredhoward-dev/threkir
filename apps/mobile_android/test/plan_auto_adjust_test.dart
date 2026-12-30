@@ -43,20 +43,25 @@ AutoAdjustInput _plan({
   List<AutoAdjustResult> applied = const [],
   bool handled = true,
   List<String> answered = const [],
+  List<String> untimed = const [],
+  List<String> removed = const [],
+  List<String> revertedKeys = const [],
 }) {
   final weeks = <ReplanWeek>[];
   for (var i = 0; i < 6; i++) {
     final workouts = <ReplanWorkout>[];
     for (var d = 0; d < _dayKinds.length; d++) {
       final id = 'w${i}d$d';
+      if (removed.contains(id)) continue;
       final scheduledDate = shiftIsoDate(_start, i * 7 + d);
       final kind = i == 5 && d == 6 && !noRace ? 'race' : _dayKinds[d];
       final easy = easyMetres != null && kind == 'easy' ? easyMetres : _dayMetres[d];
-      final double? targetDistanceM = kind == 'race'
+      final double? distance = kind == 'race'
           ? 21097
           : kind == 'long'
               ? (i < longs.length ? longs[i] : 10000)
               : easy;
+      final targetDistanceM = untimed.contains(id) ? null : distance;
       var now = AutoAdjustWorkoutState(scheduledDate: scheduledDate, kind: kind, targetDistanceM: targetDistanceM);
       for (final r in applied) {
         for (final c in r.changes) {
@@ -99,7 +104,11 @@ AutoAdjustInput _plan({
     weeks: weeks,
     todayIso: today,
     pause: pause,
-    handledKeys: handled ? {for (final r in applied) r.occurrenceKey} : const {},
+    handledKeys: {
+      if (handled)
+        for (final r in applied) r.occurrenceKey,
+      ...revertedKeys,
+    },
     answeredIds: answered.toSet(),
   );
 }
@@ -135,10 +144,16 @@ void _expectServerRules(AutoAdjustInput input, AutoAdjustResult result) {
   }
   expect((after * 100).round() <= (before * 100).round(), isTrue);
   for (final c in result.changes) {
-    expect(c.before.kind != 'rest' || c.after.kind == 'rest', isTrue);
+    final nothingToGive = c.before.kind == 'rest' || (c.before.targetDistanceM ?? 0) == 0;
+    if (nothingToGive && c.after.kind != c.before.kind) expect(c.after.kind, anyOf('rest', 'easy'));
     expect(_metres(c.after.targetDistanceM), matches(RegExp(r'^(null|\d+(\.\d{1,2})?)$')));
   }
+  int weekOf(String id) => input.weeks.firstWhere((w) => w.workouts.any((wo) => wo.id == id)).weekIndex;
   final moved = result.changes.where((c) => c.after.scheduledDate != c.before.scheduledDate).toList();
+  final freed = {for (final c in moved) '${weekOf(c.workoutId)} ${c.before.scheduledDate}'};
+  for (final c in moved) {
+    expect(freed.contains('${weekOf(c.workoutId)} ${c.after.scheduledDate}'), isTrue);
+  }
   expect(
     moved.map((c) => c.after.scheduledDate).toList()..sort(),
     moved.map((c) => c.before.scheduledDate).toList()..sort(),
@@ -555,5 +570,73 @@ void main() {
       'w2d3 ramp_after_pause 2031-03-20 easy 7000 -> 2031-03-20 easy 5900',
       'w2d5 ramp_after_pause 2031-03-22 easy 5000 -> 2031-03-22 easy 4200',
     ]);
+  });
+
+  test('autoAdjustPlan: a day with no distance never takes a missed session', () {
+    final input = _plan(today: '2031-03-12', missed: ['w1d1'], untimed: ['w1d2']);
+    final result = autoAdjustPlan(input)!;
+    _expectServerRules(input, result);
+    expect(_summary(result), ['w1d3 move_key_session 2031-03-13 easy 7000 -> 2031-03-13 tempo 7000']);
+    expect(
+      autoAdjustPlan(_plan(today: '2031-03-12', missed: ['w1d1'], untimed: ['w1d2', 'w1d3', 'w1d5'])),
+      isNull,
+    );
+    expect(autoAdjustPlan(_plan(today: '2031-03-12', missed: ['w1d1'], easyMetres: 0)), isNull);
+
+    final timedTempo = _plan(
+      today: '2031-03-11',
+      missed: ['w0d5', 'w0d6', 'w1d0'],
+      skipped: ['w1d2', 'w1d3', 'w1d5'],
+      untimed: ['w1d1'],
+    );
+    final eased = autoAdjustPlan(timedTempo)!;
+    _expectServerRules(timedTempo, eased);
+    expect(_summary(eased), ['w1d1 drop_key_session 2031-03-11 tempo null -> 2031-03-11 easy null']);
+  });
+
+  test('autoAdjustPlan: in a week with empty days a session only moves onto a day its partner leaves', () {
+    final input = _plan(today: '2031-03-11', missed: ['w0d5', 'w0d6', 'w1d0'], removed: ['w1d2', 'w1d4']);
+    final result = autoAdjustPlan(input)!;
+    _expectServerRules(input, result);
+    expect(_summary(result), [
+      'w1d1 move_key_session 2031-03-11 tempo 8000 -> 2031-03-13 tempo 8000',
+      'w1d3 move_key_session 2031-03-13 easy 7000 -> 2031-03-11 easy 7000',
+    ]);
+    final alone = _plan(
+      today: '2031-03-11',
+      missed: ['w0d5', 'w0d6', 'w1d0'],
+      removed: ['w1d2', 'w1d3', 'w1d4', 'w1d5'],
+    );
+    expect(_summary(autoAdjustPlan(alone)), [
+      'w1d1 drop_key_session 2031-03-11 tempo 8000 -> 2031-03-11 easy 8000',
+    ]);
+  });
+
+  test('autoAdjustPlan: a week put back, in part or whole, is not adjusted again and is not a new miss', () {
+    const missed = ['w1d6'];
+    const longs = <double>[16000, 18000, 15000, 22000, 12000];
+    final start = _plan(today: '2031-03-17', missed: missed, longs: longs);
+    final madeUp = autoAdjustPlan(start)!;
+    final stillApplied = AutoAdjustResult(
+      trigger: madeUp.trigger,
+      weekIndex: madeUp.weekIndex,
+      occurrenceKey: madeUp.occurrenceKey,
+      changes: madeUp.changes.where((c) => c.workoutId == 'w2d0').toList(),
+    );
+    expect(stillApplied.changes.length, 1);
+    for (final today in ['2031-03-18', '2031-03-19', '2031-03-24']) {
+      final later = _plan(today: today, missed: missed, longs: longs, applied: [stillApplied]);
+      expect(autoAdjustPlan(later), isNull);
+      expect(_weekCents(later, 2) <= _weekCents(start, 2), isTrue);
+    }
+
+    const days = ['w1d5', 'w1d6', 'w2d0'];
+    final swapped = autoAdjustPlan(_plan(today: '2031-03-18', missed: days))!;
+    final putBack = _plan(today: '2031-03-18', missed: days, revertedKeys: [swapped.occurrenceKey]);
+    expect(autoAdjustPlan(putBack), isNull);
+    expect(
+      autoAdjustPlan(_plan(today: '2031-03-19', missed: days, revertedKeys: [swapped.occurrenceKey])),
+      isNull,
+    );
   });
 }
