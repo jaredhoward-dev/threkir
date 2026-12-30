@@ -24,6 +24,10 @@ const UPSELLS = new Set([
 	'routeNew.aiRequestProOnly',
 	'coachAssist.errorUpgrade',
 	'nutrition.platePhotoErrorPro',
+	'planAdjust.proMissedSession',
+	'planAdjust.proMissedLongRun',
+	'planAdjust.proMissedDays',
+	'planAdjust.proPauseReturn',
 ]);
 
 const EXEMPT: Record<string, string> = {
