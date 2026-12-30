@@ -81,6 +81,12 @@ export interface AutoAdjustInput {
 	todayIso: string;
 	/// The pause the runner has just come back from, if any.
 	pause?: { fromIso: string; untilIso: string } | null;
+	/// The occurrence keys that already have a `plan_adjustments` row in this
+	/// plan, reverted or not. A rule whose key is here proposes nothing.
+	handledKeys?: readonly string[];
+	/// The missed workouts the runner already answered through the missed
+	/// workout prompt ("Let it go" or "Make it up"). They start nothing.
+	answeredIds?: readonly string[];
 }
 
 /// Type aliases, not interfaces: only an alias gets the implicit index
@@ -115,6 +121,11 @@ interface Frame {
 	today: string;
 	lastDay: string;
 	pause: { fromIso: string; untilIso: string; days: number } | null;
+	handled: ReadonlySet<string>;
+	answered: ReadonlySet<string>;
+	/// The past days a plan workout was done on.
+	doneDays: string[];
+	firstDay: string;
 }
 
 function isTaper(week: ReplanWeek): boolean {
@@ -131,7 +142,13 @@ function inPause(f: Frame, wo: ReplanWorkout): boolean {
 
 function isMissed(f: Frame, wo: ReplanWorkout): boolean {
 	return (
-		isPast(f, wo) && !wo.completed && !wo.skipped && wo.kind !== 'rest' && wo.kind !== 'race' && !inPause(f, wo)
+		isPast(f, wo) &&
+		!wo.completed &&
+		!wo.skipped &&
+		wo.kind !== 'rest' &&
+		wo.kind !== 'race' &&
+		!inPause(f, wo) &&
+		!f.answered.has(wo.id)
 	);
 }
 
@@ -171,28 +188,67 @@ function earliest(workouts: ReplanWorkout[], pass: (wo: ReplanWorkout) => boolea
 	return found;
 }
 
+/// A distance as the `numeric(10,2)` column holds it. Distances are added and
+/// subtracted in whole hundredths of a metre, so a result never carries a
+/// floating-point tail and its total is exact.
+function toCents(metres: number): number {
+	return Math.round(metres * 100);
+}
+
+function fromCents(cents: number): number {
+	return cents / 100;
+}
+
 function change(
 	wo: ReplanWorkout,
 	reason: AutoAdjustReason,
 	after: Partial<AutoAdjustWorkoutState>,
 ): AutoAdjustChange {
 	const before = { scheduledDate: wo.scheduledDate, kind: wo.kind, targetDistanceM: wo.targetDistanceM };
-	return { workoutId: wo.id, reason, before, after: { ...before, ...after } };
+	const next = { ...before, ...after };
+	if (next.targetDistanceM != null && next.targetDistanceM !== before.targetDistanceM) {
+		next.targetDistanceM = fromCents(toCents(next.targetDistanceM));
+	}
+	return { workoutId: wo.id, reason, before, after: next };
 }
 
 function result(
-	f: Frame,
 	trigger: AutoAdjustTrigger,
 	weekIndex: number,
+	occurrenceKey: string,
 	changes: AutoAdjustChange[],
 ): AutoAdjustResult | null {
 	if (changes.length === 0) return null;
-	return {
-		trigger,
-		weekIndex,
-		occurrenceKey: autoAdjustKey(f.planId, trigger, weekIndex),
-		changes: changes.slice(0, AUTO_ADJUST_MAX_CHANGES),
-	};
+	return { trigger, weekIndex, occurrenceKey, changes: changes.slice(0, AUTO_ADJUST_MAX_CHANGES) };
+}
+
+/// The stretch of days around `dateIso` with no plan workout done: from the
+/// day after the last one done before it (or the plan's first day, or the day
+/// after the pause) up to the next one done, or today.
+function hole(f: Frame, dateIso: string): { fromIso: string; toIso: string; days: number; missed: number } {
+	let before: string | null = null;
+	let toIso = f.today;
+	for (const d of f.doneDays) {
+		if (d < dateIso && (before === null || d > before)) before = d;
+		if (d > dateIso && d < toIso) toIso = d;
+	}
+	let fromIso = before === null ? f.firstDay : shiftIsoDate(before, 1);
+	if (f.pause && f.pause.untilIso < dateIso) {
+		const afterPause = shiftIsoDate(f.pause.untilIso, 1);
+		if (afterPause > fromIso) fromIso = afterPause;
+	}
+	let missed = 0;
+	for (const { wo } of f.slots) {
+		if (isMissed(f, wo) && wo.scheduledDate >= fromIso && wo.scheduledDate < toIso) missed++;
+	}
+	return { fromIso, toIso, days: daysBetweenIso(fromIso, toIso) ?? 0, missed };
+}
+
+/// Whether a missed workout sits in a run of missed days. The missed-days
+/// rule answers those; they are never made up one by one afterwards.
+function inMissedDays(f: Frame, wo: ReplanWorkout): boolean {
+	const h = hole(f, wo.scheduledDate);
+	return h.days >= MISSED_DAYS_MIN && h.missed >= MISSED_DAYS_MIN_SESSIONS;
 }
 
 function pauseReturn(f: Frame): AutoAdjustResult | null {
@@ -200,20 +256,26 @@ function pauseReturn(f: Frame): AutoAdjustResult | null {
 	if (!pause || pause.days < BREAK_MIN_DAYS) return null;
 	const week = f.weeks.find((w) => w.workouts.some((wo) => wo.scheduledDate >= pause.untilIso));
 	if (!week || isTaper(week)) return null;
+	const key = autoAdjustKey(f.planId, 'pause_return', week.weekIndex);
+	if (f.handled.has(key)) return null;
 	const factor = pause.days >= LAYOFF_MIN_DAYS ? RETURN_WEEK_SHARE : EASE_OFF_SCALE;
+	const lastEased = shiftIsoDate(pause.untilIso, 6);
 	const changes: AutoAdjustChange[] = [];
-	for (const wo of week.workouts) {
-		if (!canChange(f, week, wo) || FIXED_KINDS.has(wo.kind)) continue;
+	for (const { week: w, wo } of f.slots) {
+		if (wo.scheduledDate < pause.untilIso || wo.scheduledDate > lastEased) continue;
+		if (!canChange(f, w, wo) || FIXED_KINDS.has(wo.kind)) continue;
 		const target = wo.targetDistanceM ?? 0;
 		if (target <= FLOOR_M) continue;
 		const eased = Math.max(FLOOR_M, Math.floor((target * factor) / 100) * 100);
 		if (eased < target) changes.push(change(wo, 'ramp_after_pause', { targetDistanceM: eased }));
 	}
-	return result(f, 'pause_return', week.weekIndex, changes);
+	return result('pause_return', week.weekIndex, key, changes);
 }
 
 function missedDays(f: Frame, cur: ReplanWeek): AutoAdjustResult | null {
 	if (isTaper(cur)) return null;
+	const key = autoAdjustKey(f.planId, 'missed_days', cur.weekIndex);
+	if (f.handled.has(key)) return null;
 	const ahead = cur.workouts.filter((wo) => canChange(f, cur, wo) && wo.kind !== 'rest');
 	const changes: AutoAdjustChange[] = [];
 
@@ -244,19 +306,28 @@ function missedDays(f: Frame, cur: ReplanWeek): AutoAdjustResult | null {
 	if (long && held > 0 && (long.targetDistanceM ?? 0) > held) {
 		changes.push(change(long, 'reduce_after_gap', { targetDistanceM: held }));
 	}
-	return result(f, 'missed_days', cur.weekIndex, changes);
+	return result('missed_days', cur.weekIndex, key, changes);
 }
 
 function missedLongRun(f: Frame, cur: ReplanWeek): AutoAdjustResult | null {
+	let lastLongDone = '';
+	for (const { wo } of f.slots) {
+		if (wo.kind === 'long' && isPast(f, wo) && wo.completed && wo.scheduledDate > lastLongDone) {
+			lastLongDone = wo.scheduledDate;
+		}
+	}
 	let missed: ReplanWorkout | null = null;
+	let missedWeek = 0;
 	let makeUp = false;
 	for (let i = 0; i < f.weeks.length; i++) {
 		const week = f.weeks[i];
 		if (week.weekIndex < cur.weekIndex - 1) continue;
 		for (const wo of week.workouts) {
-			if (wo.kind !== 'long' || !isMissed(f, wo)) continue;
+			if (wo.kind !== 'long' || !isMissed(f, wo) || inMissedDays(f, wo)) continue;
+			if (wo.scheduledDate < lastLongDone) continue;
 			if (missed !== null && wo.scheduledDate <= missed.scheduledDate) continue;
 			missed = wo;
+			missedWeek = week.weekIndex;
 			makeUp =
 				missedWorkoutAdvice({
 					kind: 'long',
@@ -266,6 +337,8 @@ function missedLongRun(f: Frame, cur: ReplanWeek): AutoAdjustResult | null {
 		}
 	}
 	if (!missed || !makeUp) return null;
+	const key = autoAdjustKey(f.planId, 'missed_long_run', missedWeek);
+	if (f.handled.has(key)) return null;
 
 	let next: Slot | null = null;
 	for (const slot of f.slots) {
@@ -276,34 +349,38 @@ function missedLongRun(f: Frame, cur: ReplanWeek): AutoAdjustResult | null {
 	if (!next) return null;
 
 	const planned = next.wo.targetDistanceM ?? 0;
-	const want =
-		Math.min(missed.targetDistanceM ?? 0, Math.round(planned * (1 + MAKE_UP_MAX_INCREASE))) - planned;
+	const plannedCents = toCents(planned);
+	const capCents = Math.round(planned * (1 + MAKE_UP_MAX_INCREASE)) * 100;
+	const want = Math.min(toCents(missed.targetDistanceM ?? 0), capCents) - plannedCents;
 	if (!(want > 0)) return null;
 
+	const floorCents = toCents(FLOOR_M);
 	let left = want;
 	const paidBy: AutoAdjustChange[] = [];
 	for (const wo of next.week.workouts) {
 		if (!(left > 0)) break;
 		if (!canChange(f, next.week, wo) || !EASY_KINDS.has(wo.kind)) continue;
-		const target = wo.targetDistanceM ?? 0;
-		if (target <= FLOOR_M) continue;
-		const take = Math.min(target - FLOOR_M, left);
+		const target = toCents(wo.targetDistanceM ?? 0);
+		if (target <= floorCents) continue;
+		const take = Math.min(target - floorCents, left);
 		left -= take;
-		paidBy.push(change(wo, 'make_up_long', { targetDistanceM: target - take }));
+		paidBy.push(change(wo, 'make_up_long', { targetDistanceM: fromCents(target - take) }));
 	}
 	const paid = want - left;
 	if (!(paid > 0)) return null;
-	return result(f, 'missed_long_run', next.week.weekIndex, [
-		change(next.wo, 'make_up_long', { targetDistanceM: planned + paid }),
+	return result('missed_long_run', next.week.weekIndex, key, [
+		change(next.wo, 'make_up_long', { targetDistanceM: fromCents(plannedCents + paid) }),
 		...paidBy,
 	]);
 }
 
 function missedSession(f: Frame, cur: ReplanWeek): AutoAdjustResult | null {
 	if (isTaper(cur)) return null;
+	const key = autoAdjustKey(f.planId, 'missed_session', cur.weekIndex);
+	if (f.handled.has(key)) return null;
 	let missed: ReplanWorkout | null = null;
 	for (const wo of cur.workouts) {
-		if (!QUALITY_KINDS.has(wo.kind) || !isMissed(f, wo)) continue;
+		if (!QUALITY_KINDS.has(wo.kind) || !isMissed(f, wo) || inMissedDays(f, wo)) continue;
 		if (missed === null || wo.scheduledDate > missed.scheduledDate) missed = wo;
 	}
 	if (!missed) return null;
@@ -318,7 +395,7 @@ function missedSession(f: Frame, cur: ReplanWeek): AutoAdjustResult | null {
 	if (!day) return null;
 	const room = day.targetDistanceM ?? 0;
 	const asked = missed.targetDistanceM ?? 0;
-	return result(f, 'missed_session', cur.weekIndex, [
+	return result('missed_session', cur.weekIndex, key, [
 		change(day, 'move_key_session', {
 			kind: missed.kind,
 			targetDistanceM: asked > 0 ? Math.min(asked, room) : room,
@@ -328,10 +405,11 @@ function missedSession(f: Frame, cur: ReplanWeek): AutoAdjustResult | null {
 
 /// At most one adjustment, or null when the plan stands as it is. The rules,
 /// and what each one rests on, are in `docs/features/plan_auto_adjust.md`.
-/// Every result keeps `apply_plan_adjustment`'s rules: nothing past, done,
-/// skipped, in a taper or race week, of kind `race` or on the plan's last day
-/// changes; the distances after never add up to more than before; and a date
-/// only changes as a swap of two workouts of one plan week.
+/// Every result keeps these: nothing past, done, skipped, in a taper or race
+/// week, of kind `race` or on the plan's last day changes; the distances
+/// after, at two decimal places, never add up to more than before; a date
+/// only changes as a swap of two workouts of one plan week; and a rest day
+/// never becomes a session.
 export function autoAdjustPlan(input: AutoAdjustInput): AutoAdjustResult | null {
 	const weeks = [...input.weeks].sort((a, b) => a.weekIndex - b.weekIndex);
 	const slots: Slot[] = [];
@@ -356,33 +434,23 @@ export function autoAdjustPlan(input: AutoAdjustInput): AutoAdjustResult | null 
 			input.pause && pauseDays != null && pauseDays >= 0
 				? { fromIso: input.pause.fromIso, untilIso: input.pause.untilIso, days: pauseDays }
 				: null,
+		handled: new Set(input.handledKeys ?? []),
+		answered: new Set(input.answeredIds ?? []),
+		doneDays: [],
+		firstDay,
 	};
+	for (const { wo } of slots) if (isPast(f, wo) && wo.completed) f.doneDays.push(wo.scheduledDate);
 
 	const back = pauseReturn(f);
 	if (back) return back;
 
-	let lastDone: string | null = null;
-	for (const { wo } of slots) {
-		if (!isPast(f, wo) || !wo.completed) continue;
-		if (lastDone === null || wo.scheduledDate > lastDone) lastDone = wo.scheduledDate;
-	}
-	let gapFrom = lastDone === null ? firstDay : shiftIsoDate(lastDone, 1);
-	if (f.pause) {
-		const afterPause = shiftIsoDate(f.pause.untilIso, 1);
-		if (afterPause > gapFrom) gapFrom = afterPause;
-	}
-	const gapDays = daysBetweenIso(gapFrom, f.today) ?? 0;
-	let missedInGap = 0;
-	for (const { wo } of slots) if (isMissed(f, wo) && wo.scheduledDate >= gapFrom) missedInGap++;
-	if (gapDays >= BREAK_MIN_DAYS && missedInGap > 0) return null;
+	const gap = hole(f, f.today);
+	if (gap.days >= BREAK_MIN_DAYS && gap.missed > 0) return null;
 
 	const cur = weeks.find((w) => w.workouts.some((wo) => !isPast(f, wo)));
 	if (!cur) return null;
 
-	if (gapDays >= MISSED_DAYS_MIN && missedInGap >= MISSED_DAYS_MIN_SESSIONS) {
-		const eased = missedDays(f, cur);
-		if (eased) return eased;
-	}
+	if (gap.days >= MISSED_DAYS_MIN && gap.missed >= MISSED_DAYS_MIN_SESSIONS) return missedDays(f, cur);
 	return missedLongRun(f, cur) ?? missedSession(f, cur);
 }
 
