@@ -339,6 +339,18 @@ Pinned by `plan_break.test.ts` ↔ `test/plan_break_test.dart` (17 each), `plan_
 
 The engine's `pause` input is not passed on web yet (`pause_return` needs the host to say which pause the runner came back from). Tests: `plan_adjust_view.test.ts` (16), Playwright `tests-e2e/plans/plan-auto-adjust.spec.ts` (3).
 
+### The plan that adjusts itself, on the mobile plan screen (issue #1753)
+
+Mobile's plan detail runs the `plan_auto_adjust` engine after every plan read, for the plan's owner only. The pieces, each twin-mirrored to iOS:
+
+- **`plan_adjustments_store.dart`.** `PlanAdjustmentsApi` (the `plan_adjustments` read and the `apply_plan_adjustment` / `revert_plan_adjustment` calls) and `PlanAdjustmentsController`, which decides per open. It first reads the plan's adjustments of the last 14 days; a failed read (offline) ends there, so nothing is ever applied from data that may be old and nothing is queued. A result whose occurrence key is already recorded, reverted or not, is left alone. Then it asks `is_pro`: a Pro runner's result goes to `apply_plan_adjustment` once; a free runner's is only described. `pro_required` (`PADJ1`) reads as the free line, `coach_assigned_plan` (`PADJ2`) shows nothing, `stale` (`PADJ3`) re-reads the plan and sends the rebuilt result one more time, an unreachable server shows nothing and tries again on the next open, and any other failure is a banner over a plan screen that still stands.
+- **`plan_adjustment_view.dart`.** Pure: a stored row's `changes` or an engine result as lines (`moved`, `changed`, `movedAndChanged`), ordered by the old date; an unreadable entry or one that changed nothing a runner sees is left out. `latestPlanAdjustment` picks the newest one not taken back from the last 14 calendar days.
+- **`widgets/plan_adjustment_card.dart`.** The card: one sentence for why (per trigger), a before → after line per changed workout in the runner's unit and locale, and **Keep the original week**. The free runner's line is a `ProUpsellLink`.
+
+After an apply or a revert the controller calls `TrainingService.serverMayHaveChanged`, the same signal every plan surface (this screen, Today, the home widget and the watch sync) already reads again on.
+
+**Order with the other cards about a miss.** The break offer comes first: while it shows, the engine is not run. An applied adjustment stands in for the missed-workout prompt of any miss dated on or before the day it was made, so one miss is never two cards; taking it back brings the prompt back. Otherwise the prompt shows, with the free runner's Pro line under it. A break the runner already answered is passed to the engine as its `pause`.
+
 ## Repeating this week or last week ("Too hard?")
 
 Issue #1186, decisions § 2201. A runner can run **this week or the week that just finished** again next week, and every later week moves back one. It is offered on every active plan the runner owns: web shows a **Repeat week** button on this week's and last week's row on `/plans/[id]`; mobile adds **Repeat week** to the week ⋮ menu on plan detail (last week sits under "Earlier weeks"). A walk-run plan, where a niggle otherwise only had skip or abandon, also gets a **Too hard?** card under this week's strip (web `repeat-week-offer`, mobile `planDetailRepeatWeekOffer`) whose **Repeat this week** button does the same for the current week.

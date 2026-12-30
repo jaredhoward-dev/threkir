@@ -23697,6 +23697,74 @@ class AppLocalizationsEn extends AppLocalizations {
   String get planBreakWeeksMore => 'One week more';
 
   @override
+  String get planAdjustTitle => 'We adjusted your week';
+
+  @override
+  String get planAdjustWhyMissedSession =>
+      'You missed a workout, so we moved things to keep your week on track.';
+
+  @override
+  String get planAdjustWhyMissedLongRun =>
+      'You missed your long run, so we made room for it this week.';
+
+  @override
+  String get planAdjustWhyMissedDays =>
+      'You missed a few days, so this week is a little lighter.';
+
+  @override
+  String get planAdjustWhyPauseReturn =>
+      'You are back from a break, so this week starts gently.';
+
+  @override
+  String planAdjustLineMoved(String workout, String fromDay, String toDay) {
+    return '$workout: $fromDay → $toDay';
+  }
+
+  @override
+  String planAdjustLineChanged(String day, String before, String after) {
+    return '$day: $before → $after';
+  }
+
+  @override
+  String planAdjustLineMovedAndChanged(
+    String before,
+    String fromDay,
+    String after,
+    String toDay,
+  ) {
+    return '$before, $fromDay → $after, $toDay';
+  }
+
+  @override
+  String get planAdjustKeep => 'Keep the original week';
+
+  @override
+  String get planAdjustKept => 'Your original week is back.';
+
+  @override
+  String planAdjustKeepFailed(String error) {
+    return 'Couldn\'t bring your original week back: $error';
+  }
+
+  @override
+  String planAdjustFailed(String error) {
+    return 'Couldn\'t adjust your plan: $error';
+  }
+
+  @override
+  String planAdjustFreeLine(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'With Pro, your plan would have adjusted $count workouts for you this week.',
+      one:
+          'With Pro, your plan would have adjusted 1 workout for you this week.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String missedPromptTitle(String kind, String day) {
     return 'Missed: $kind on $day';
   }

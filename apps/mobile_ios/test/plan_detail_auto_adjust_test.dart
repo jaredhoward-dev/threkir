@@ -1,0 +1,527 @@
+import 'package:core_models/core_models.dart' hide Route;
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
+import '../lib/l10n/gen/app_localizations.dart';
+import '../lib/plan_adjustment_view.dart';
+import '../lib/plan_adjustments_store.dart';
+import '../lib/plan_auto_adjust.dart';
+import '../lib/screens/plan_detail_screen.dart';
+import '../lib/social_service.dart';
+import '../lib/training_service.dart';
+import '../lib/widgets/loading_skeletons.dart';
+import '../lib/widgets/missed_workout_prompt_card.dart';
+import '../lib/widgets/plan_adjustment_card.dart';
+import 'pump_until.dart';
+
+/// The plan that adjusts itself, on the plan screen (issue #1753): a Pro
+/// runner's result is applied once and shown with "Keep the original week";
+/// a free runner gets one line and no write; `stale` reloads quietly and a
+/// coach's plan shows nothing. The engine is a hand-built result here.
+
+const _uid = 'owner-uuid';
+
+/// A Wednesday; the long run of the Sunday before was missed.
+final DateTime _today = DateTime(2026, 3, 11);
+final DateTime _start = DateTime(2026, 2, 23);
+
+class _Training extends TrainingService {
+  int fetches = 0;
+
+  @override
+  Future<
+      ({
+        TrainingPlanRow? plan,
+        List<PlanWeekRow> weeks,
+        List<PlanWorkoutRow> workouts
+      })> fetchPlan(String id) async {
+    fetches++;
+    return (
+      plan: TrainingPlanRow(
+        id: 'plan-1',
+        userId: _uid,
+        name: 'Spring Half',
+        goalEvent: 'distance_half',
+        goalDistanceM: 21097.5,
+        startDate: _start,
+        endDate: _start.add(const Duration(days: 55)),
+        daysPerWeek: 4,
+        status: 'active',
+        source: 'generated',
+        isTemplate: false,
+        isPublicTemplate: false,
+      ),
+      weeks: [
+        for (var i = 0; i < 4; i++)
+          PlanWeekRow(
+              id: 'w$i',
+              planId: 'plan-1',
+              weekIndex: i,
+              phase: 'build',
+              targetVolumeM: 30000),
+      ],
+      workouts: [
+        PlanWorkoutRow(
+          id: 'missed',
+          weekId: 'w1',
+          scheduledDate: DateTime(2026, 3, 8),
+          kind: 'long',
+          targetDistanceM: 16000,
+          manuallyCompleted: false,
+        ),
+        PlanWorkoutRow(
+          id: 'tempo',
+          weekId: 'w2',
+          scheduledDate: DateTime(2026, 3, 12),
+          kind: 'tempo',
+          targetDistanceM: 8000,
+          manuallyCompleted: false,
+        ),
+        PlanWorkoutRow(
+          id: 'next',
+          weekId: 'w2',
+          scheduledDate: DateTime(2026, 3, 15),
+          kind: 'long',
+          targetDistanceM: 14000,
+          manuallyCompleted: false,
+        ),
+      ],
+    );
+  }
+}
+
+class _Social extends SocialService {
+  @override
+  Future<List<RecentRunRow>> fetchRecentRuns({int limit = 20}) async =>
+      const [];
+}
+
+const _result = AutoAdjustResult(
+  trigger: AutoAdjustTrigger.missedLongRun,
+  weekIndex: 2,
+  occurrenceKey: 'missed_long_run:missed',
+  changes: [
+    AutoAdjustChange(
+      workoutId: 'tempo',
+      reason: AutoAdjustReason.dropKeySession,
+      before: AutoAdjustWorkoutState(
+          scheduledDate: '2026-03-12', kind: 'tempo', targetDistanceM: 8000),
+      after: AutoAdjustWorkoutState(
+          scheduledDate: '2026-03-12', kind: 'easy', targetDistanceM: 6000),
+    ),
+    AutoAdjustChange(
+      workoutId: 'next',
+      reason: AutoAdjustReason.makeUpLong,
+      before: AutoAdjustWorkoutState(
+          scheduledDate: '2026-03-15', kind: 'long', targetDistanceM: 14000),
+      after: AutoAdjustWorkoutState(
+          scheduledDate: '2026-03-14', kind: 'long', targetDistanceM: 14000),
+    ),
+  ],
+);
+
+class _Api implements PlanAdjustmentsApi {
+  _Api({this.applyErrors = const [], this.revertError});
+
+  /// Thrown by the first applies, in order; later applies succeed.
+  final List<Object> applyErrors;
+  final Object? revertError;
+  final rows = <PlanAdjustmentRecord>[];
+  final applies = <AutoAdjustResult>[];
+  final reverts = <String>[];
+  int _applyCalls = 0;
+
+  @override
+  Future<List<PlanAdjustmentRecord>> recent(
+          String planId, DateTime since) async =>
+      List.of(rows);
+
+  @override
+  Future<String?> apply(String planId, AutoAdjustResult result) async {
+    final call = _applyCalls++;
+    if (call < applyErrors.length) throw applyErrors[call];
+    applies.add(result);
+    rows.add(PlanAdjustmentRecord(
+      id: 'adj-${applies.length}',
+      trigger: result.trigger.wire,
+      weekIndex: result.weekIndex,
+      occurrenceKey: result.occurrenceKey,
+      createdAt: _today.add(const Duration(hours: 8)),
+      revertedAt: null,
+      lines: planAdjustmentLinesFromJson(autoAdjustChangesJson(result)),
+    ));
+    return 'adj-${applies.length}';
+  }
+
+  int get applyCalls => _applyCalls;
+
+  @override
+  Future<void> revert(String adjustmentId) async {
+    if (revertError != null) throw revertError!;
+    reverts.add(adjustmentId);
+    final i = rows.indexWhere((r) => r.id == adjustmentId);
+    final r = rows[i];
+    rows[i] = PlanAdjustmentRecord(
+      id: r.id,
+      trigger: r.trigger,
+      weekIndex: r.weekIndex,
+      occurrenceKey: r.occurrenceKey,
+      createdAt: r.createdAt,
+      revertedAt: _today.add(const Duration(hours: 9)),
+      lines: r.lines,
+    );
+  }
+}
+
+class _Pumped {
+  _Pumped(this.l10n, this.training);
+  final AppLocalizations l10n;
+  final _Training training;
+  int proOpens = 0;
+  int proAsks = 0;
+}
+
+Future<_Pumped> _pump(
+  WidgetTester tester,
+  _Api api, {
+  required bool pro,
+  Object? proError,
+  String viewerId = _uid,
+  AutoAdjustResult? result = _result,
+}) async {
+  tester.view.physicalSize = const Size(420, 4000);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  final training = _Training();
+  final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+  final pumped = _Pumped(l10n, training);
+  await tester.pumpWidget(MaterialApp(
+    localizationsDelegates: AppLocalizations.localizationsDelegates,
+    supportedLocales: AppLocalizations.supportedLocales,
+    home: PlanDetailScreen(
+      training: training,
+      planId: 'plan-1',
+      social: _Social(),
+      viewerIdOverride: viewerId,
+      now: () => _today,
+      planAdjustmentsApi: api,
+      loadPro: () async {
+        pumped.proAsks++;
+        if (proError != null) throw proError;
+        return pro;
+      },
+      openProOverride: () => pumped.proOpens++,
+      autoAdjust: (_) => result,
+    ),
+  ));
+  await pumpUntil(tester, () => !tester.any(find.byType(SectionedDetailSkeleton)),
+      describe: 'the plan fetch to replace the full-body loader');
+  await tester.pump();
+  return pumped;
+}
+
+final _card = find.byKey(const Key('planAdjustmentCard'));
+final _freeLine = find.byKey(const Key('planAdjustFreeLine'));
+final _keep = find.byKey(const Key('planAdjustKeep'));
+
+/// Lets the adjustment sync and the reloads it starts run dry.
+Future<void> _settle(WidgetTester tester) async {
+  for (var i = 0; i < 12; i++) {
+    await tester.pump();
+  }
+}
+
+void main() {
+  testWidgets('Pro: the result is applied once and the card says what changed',
+      (tester) async {
+    final api = _Api();
+    final p = await _pump(tester, api, pro: true);
+    await pumpUntil(tester, () => tester.any(_card),
+        describe: 'the adjustment card');
+    await _settle(tester);
+
+    expect(api.applies, hasLength(1));
+    expect(api.applyCalls, 1);
+    expect(api.applies.single.occurrenceKey, 'missed_long_run:missed');
+    expect(p.training.fetches, 2);
+    expect(find.text(p.l10n.planAdjustTitle), findsOneWidget);
+    expect(find.text(p.l10n.planAdjustWhyMissedLongRun), findsOneWidget);
+    expect(
+        find.text(p.l10n.planAdjustLineChanged(
+            'Thu, Mar 12', 'Tempo 8.0 km', 'Easy 6.0 km')),
+        findsOneWidget);
+    expect(
+        find.text(p.l10n.planAdjustLineMoved(
+            'Long run 14.0 km', 'Sun, Mar 15', 'Sat, Mar 14')),
+        findsOneWidget);
+    expect(_freeLine, findsNothing);
+    expect(find.byType(MissedWorkoutPromptCard), findsNothing,
+        reason: 'the adjustment answered that miss: one card, not two');
+  });
+
+  testWidgets('free: one line, a way to Pro, and nothing written',
+      (tester) async {
+    final api = _Api();
+    final p = await _pump(tester, api, pro: false);
+    await pumpUntil(tester, () => tester.any(_freeLine),
+        describe: 'the free runner line');
+    await _settle(tester);
+
+    expect(api.applyCalls, 0);
+    expect(p.training.fetches, 1);
+    expect(_card, findsNothing);
+    expect(find.text(p.l10n.planAdjustFreeLine(2)), findsOneWidget);
+    expect(find.byType(MissedWorkoutPromptCard), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('pro-upsell-link')));
+    expect(p.proOpens, 1);
+  });
+
+  testWidgets('pro_required from the server reads as the free line',
+      (tester) async {
+    final api = _Api(applyErrors: [
+      const PostgrestException(message: 'pro_required', code: 'PADJ1'),
+    ]);
+    final p = await _pump(tester, api, pro: true);
+    await pumpUntil(tester, () => tester.any(_freeLine),
+        describe: 'the free runner line');
+    await _settle(tester);
+
+    expect(api.applies, isEmpty);
+    expect(api.applyCalls, 1);
+    expect(_card, findsNothing);
+    expect(find.text(p.l10n.planAdjustFreeLine(2)), findsOneWidget);
+  });
+
+  testWidgets('Keep the original week reverts, reloads and drops the card',
+      (tester) async {
+    final api = _Api();
+    final p = await _pump(tester, api, pro: true);
+    await pumpUntil(tester, () => tester.any(_card),
+        describe: 'the adjustment card');
+    await _settle(tester);
+    final before = p.training.fetches;
+    final changesBefore = p.training.serverChanges.value;
+
+    await tester.tap(_keep);
+    await pumpUntil(tester, () => !tester.any(_card),
+        describe: 'the card to go once the week is back');
+    await _settle(tester);
+
+    expect(api.reverts, ['adj-1']);
+    expect(p.training.serverChanges.value, changesBefore + 1,
+        reason: 'Today, the home widget and the watches read again');
+    expect(p.training.fetches, before + 1);
+    expect(api.applyCalls, 1, reason: 'a taken-back adjustment is not re-made');
+    expect(find.text(p.l10n.planAdjustKept), findsOneWidget);
+    expect(find.byType(MissedWorkoutPromptCard), findsOneWidget);
+    await tester.pump(const Duration(seconds: 6));
+  });
+
+  testWidgets('an adjustment taken back on an earlier open is not made again',
+      (tester) async {
+    final api = _Api()
+      ..rows.add(PlanAdjustmentRecord(
+        id: 'adj-0',
+        trigger: _result.trigger.wire,
+        weekIndex: _result.weekIndex,
+        occurrenceKey: _result.occurrenceKey,
+        createdAt: _today.subtract(const Duration(hours: 3)),
+        revertedAt: _today.subtract(const Duration(hours: 2)),
+        lines: planAdjustmentLinesFromJson(autoAdjustChangesJson(_result)),
+      ));
+    final p = await _pump(tester, api, pro: true);
+    await _settle(tester);
+
+    expect(p.proAsks, 0);
+    expect(api.applyCalls, 0);
+    expect(_card, findsNothing);
+    expect(_freeLine, findsNothing);
+    expect(find.byType(MissedWorkoutPromptCard), findsOneWidget);
+  });
+
+  testWidgets('a failed revert keeps the card and says so', (tester) async {
+    final api = _Api(revertError: Exception('boom'));
+    final p = await _pump(tester, api, pro: true);
+    await pumpUntil(tester, () => tester.any(_card),
+        describe: 'the adjustment card');
+    await _settle(tester);
+
+    await tester.tap(_keep);
+    await _settle(tester);
+
+    expect(_card, findsOneWidget);
+    expect(find.textContaining(p.l10n.planAdjustKeepFailed('').trim()),
+        findsOneWidget);
+    expect(tester.widget<OutlinedButton>(_keep).onPressed, isNotNull);
+    await tester.pump(const Duration(seconds: 6));
+  });
+
+  testWidgets('stale: a quiet reload, then the rebuilt result is applied',
+      (tester) async {
+    final api = _Api(applyErrors: [
+      const PostgrestException(message: 'stale', code: 'PADJ3'),
+    ]);
+    final p = await _pump(tester, api, pro: true);
+    await pumpUntil(tester, () => tester.any(_card),
+        describe: 'the adjustment card after the reload');
+    await _settle(tester);
+
+    expect(api.applyCalls, 2);
+    expect(api.applies, hasLength(1));
+    expect(p.training.fetches, 3);
+    expect(find.textContaining('stale'), findsNothing);
+    expect(find.text(p.l10n.planAdjustFailed('')), findsNothing);
+  });
+
+  testWidgets('stale twice: it stops, with no card and no banner',
+      (tester) async {
+    final api = _Api(applyErrors: [
+      const PostgrestException(message: 'stale', code: 'PADJ3'),
+      const PostgrestException(message: 'stale', code: 'PADJ3'),
+      const PostgrestException(message: 'stale', code: 'PADJ3'),
+    ]);
+    final p = await _pump(tester, api, pro: true);
+    await pumpUntil(tester, () => p.training.fetches == 3,
+        describe: 'both reloads');
+    await _settle(tester);
+
+    expect(api.applyCalls, 2);
+    expect(p.training.fetches, 3);
+    expect(_card, findsNothing);
+    expect(_freeLine, findsNothing);
+  });
+
+  testWidgets('a coach-assigned plan shows no card and is not retried',
+      (tester) async {
+    final api = _Api(applyErrors: [
+      const PostgrestException(message: 'coach_assigned_plan', code: 'PADJ2'),
+    ]);
+    final p = await _pump(tester, api, pro: true);
+    await pumpUntil(tester, () => api.applyCalls == 1,
+        describe: 'the one apply');
+    await _settle(tester);
+
+    expect(_card, findsNothing);
+    expect(_freeLine, findsNothing);
+    expect(p.training.fetches, 1);
+    expect(find.byType(MissedWorkoutPromptCard), findsOneWidget);
+  });
+
+  testWidgets('another failure is a banner and the plan still stands',
+      (tester) async {
+    final api = _Api(applyErrors: [
+      const PostgrestException(message: 'week moved', code: '22023'),
+    ]);
+    final p = await _pump(tester, api, pro: true);
+    await pumpUntil(
+        tester,
+        () => tester.any(find.textContaining(
+            p.l10n.planAdjustFailed('').trim())),
+        describe: 'the failure banner');
+    await _settle(tester);
+
+    expect(api.applyCalls, 1);
+    expect(_card, findsNothing);
+    expect(find.text('Spring Half'), findsWidgets);
+    await tester.pump(const Duration(seconds: 6));
+  });
+
+  testWidgets('offline: nothing applied, nothing shown', (tester) async {
+    final api = _Api(applyErrors: [Exception('SocketException: failed host lookup')]);
+    final p = await _pump(tester, api, pro: true);
+    await pumpUntil(tester, () => api.applyCalls == 1,
+        describe: 'the one apply');
+    await _settle(tester);
+
+    expect(_card, findsNothing);
+    expect(_freeLine, findsNothing);
+    expect(find.textContaining(p.l10n.planAdjustFailed('').trim()),
+        findsNothing);
+  });
+
+  testWidgets('a Pro check that fails writes nothing and shows nothing',
+      (tester) async {
+    final api = _Api();
+    final p = await _pump(tester, api, pro: true, proError: Exception('x'));
+    await pumpUntil(tester, () => p.proAsks == 1, describe: 'the Pro check');
+    await _settle(tester);
+
+    expect(api.applyCalls, 0);
+    expect(_card, findsNothing);
+    expect(_freeLine, findsNothing);
+  });
+
+  testWidgets('not the owner: nothing is read or applied', (tester) async {
+    final api = _Api();
+    final p = await _pump(tester, api, pro: true, viewerId: 'someone-else');
+    await _settle(tester);
+
+    expect(p.proAsks, 0);
+    expect(api.applyCalls, 0);
+    expect(find.byType(PlanAdjustmentCard), findsNothing);
+  });
+
+  testWidgets('no result: no Pro check, no card', (tester) async {
+    final api = _Api();
+    final p = await _pump(tester, api, pro: true, result: null);
+    await _settle(tester);
+
+    expect(p.proAsks, 0);
+    expect(api.applyCalls, 0);
+    expect(_card, findsNothing);
+    expect(_freeLine, findsNothing);
+  });
+
+  group('at 1.5x text on a narrow phone', () {
+    Future<void> pumpCard(WidgetTester tester,
+        {required bool pro, required Locale locale}) async {
+      tester.view.physicalSize = const Size(320, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final api = _Api();
+      final controller = PlanAdjustmentsController(
+        api: api,
+        loadPro: () async => pro,
+        onChanged: () {},
+        onApplyFailed: (_) {},
+      );
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(MaterialApp(
+        locale: locale,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: const TextScaler.linear(1.5)),
+          child: child!,
+        ),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: PlanAdjustmentCard(controller: controller),
+          ),
+        ),
+      ));
+      await tester.runAsync(() => controller.sync(
+          planId: 'plan-1', now: _today, propose: () => _result));
+      await tester.pump();
+    }
+
+    for (final locale in AppLocalizations.supportedLocales) {
+      testWidgets('the applied card does not overflow ($locale)',
+          (tester) async {
+        await pumpCard(tester, pro: true, locale: locale);
+        expect(_card, findsOneWidget);
+        expect(_keep, findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('the free line does not overflow ($locale)', (tester) async {
+        await pumpCard(tester, pro: false, locale: locale);
+        expect(_freeLine, findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
+  });
+}

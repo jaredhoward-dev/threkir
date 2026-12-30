@@ -1,0 +1,169 @@
+import 'package:flutter/material.dart';
+import 'package:ui_kit/ui_kit.dart' show ListCard;
+
+import '../auth_error.dart';
+import '../l10n/date_format.dart';
+import '../l10n/gen/app_localizations.dart';
+import '../l10n/locale_support.dart';
+import '../plan_adjustment_view.dart';
+import '../plan_adjustments_store.dart';
+import '../plan_auto_adjust.dart';
+import '../training.dart' show fmtKm, parseIsoDate, workoutKindFromDb;
+import '../training_labels.dart';
+import 'pro_upsell_link.dart';
+import 'top_banner.dart';
+
+/// What the plan did to itself and why (issue #1753), with "Keep the original
+/// week"; or, for a runner who is not Pro, one line saying what Pro would
+/// have changed. Draws nothing, and takes no room, when there is neither.
+/// The host shows it only to the plan's owner.
+class PlanAdjustmentCard extends StatelessWidget {
+  final PlanAdjustmentsController controller;
+
+  /// Replaces the free runner's link to the Pro screen; a test seam.
+  final VoidCallback? onSeePro;
+
+  const PlanAdjustmentCard({
+    super.key,
+    required this.controller,
+    this.onSeePro,
+  });
+
+  static String _why(AppLocalizations l10n, String trigger) {
+    if (trigger == AutoAdjustTrigger.missedLongRun.wire) {
+      return l10n.planAdjustWhyMissedLongRun;
+    }
+    if (trigger == AutoAdjustTrigger.missedDays.wire) {
+      return l10n.planAdjustWhyMissedDays;
+    }
+    if (trigger == AutoAdjustTrigger.pauseReturn.wire) {
+      return l10n.planAdjustWhyPauseReturn;
+    }
+    return l10n.planAdjustWhyMissedSession;
+  }
+
+  static String _session(AppLocalizations l10n, AutoAdjustWorkoutState s) {
+    final kind = workoutKindLabel(l10n, workoutKindFromDb(s.kind));
+    final metres = s.targetDistanceM;
+    return metres == null || metres <= 0 ? kind : '$kind ${fmtKm(metres)}';
+  }
+
+  static String _day(String iso, String tag) =>
+      formatDowDateShort(parseIsoDate(iso), tag);
+
+  /// One changed workout, before → after, in the runner's unit and locale.
+  @visibleForTesting
+  static String lineText(
+      AppLocalizations l10n, PlanAdjustmentLine line, String tag) {
+    final before = _session(l10n, line.before);
+    final after = _session(l10n, line.after);
+    final fromDay = _day(line.before.scheduledDate, tag);
+    final toDay = _day(line.after.scheduledDate, tag);
+    return switch (line.kind) {
+      PlanAdjustmentLineKind.moved =>
+        l10n.planAdjustLineMoved(before, fromDay, toDay),
+      PlanAdjustmentLineKind.changed =>
+        l10n.planAdjustLineChanged(fromDay, before, after),
+      PlanAdjustmentLineKind.movedAndChanged =>
+        l10n.planAdjustLineMovedAndChanged(before, fromDay, after, toDay),
+    };
+  }
+
+  Future<void> _keep(BuildContext context) async {
+    final l10n = AppLocalizations.of(context);
+    try {
+      await controller.keepOriginalWeek();
+    } catch (e) {
+      debugPrint('plan adjustment: keep the original week failed: $e');
+      if (context.mounted) {
+        showTopBanner(
+            context, l10n.planAdjustKeepFailed(friendlyError(l10n, e)));
+      }
+      return;
+    }
+    if (context.mounted) showTopBanner(context, l10n.planAdjustKept);
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: controller,
+        builder: (context, _) {
+          final shown = controller.shown;
+          if (shown != null) return _applied(context, shown);
+          final would = controller.proWould;
+          if (would != null) return _free(context, would);
+          return const SizedBox.shrink();
+        },
+      );
+
+  Widget _applied(BuildContext context, PlanAdjustmentRecord record) {
+    final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context);
+    final tag = localeToTag(Localizations.localeOf(context));
+    final muted = theme.textTheme.bodySmall
+        ?.copyWith(color: theme.colorScheme.onSurfaceVariant);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: ListCard(
+        key: const Key('planAdjustmentCard'),
+        dense: true,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.auto_fix_high, color: theme.colorScheme.primary),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        l10n.planAdjustTitle,
+                        style: theme.textTheme.titleSmall
+                            ?.copyWith(fontWeight: FontWeight.w700),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(_why(l10n, record.trigger), style: muted),
+                      for (final line in record.lines) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          lineText(l10n, line, tag),
+                          key: ValueKey('planAdjustLine-${line.workoutId}'),
+                          style: theme.textTheme.bodySmall,
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton(
+              key: const Key('planAdjustKeep'),
+              onPressed: controller.busy ? null : () => _keep(context),
+              child: Text(l10n.planAdjustKeep),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _free(BuildContext context, AutoAdjustResult would) {
+    final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context);
+    final count = planAdjustmentLinesFromResult(would).length;
+    if (count == 0) return const SizedBox.shrink();
+    return Padding(
+      key: const Key('planAdjustFreeLine'),
+      padding: const EdgeInsets.only(bottom: 12),
+      child: ProUpsellLink(
+        message: l10n.planAdjustFreeLine(count),
+        color: theme.colorScheme.onSurfaceVariant,
+        onOpen: onSeePro,
+      ),
+    );
+  }
+}

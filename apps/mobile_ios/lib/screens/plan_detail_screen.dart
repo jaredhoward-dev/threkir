@@ -35,6 +35,9 @@ import '../l10n/locale_support.dart';
 import '../l10n/number_format.dart';
 import '../local_run_store.dart';
 import '../plan_adherence.dart';
+import '../plan_adjustment_view.dart';
+import '../plan_adjustments_store.dart';
+import '../plan_auto_adjust.dart';
 import '../plan_current.dart';
 import '../plan_progress.dart';
 import '../plan_replan.dart';
@@ -67,6 +70,7 @@ import '../widgets/plan_recap_card.dart';
 import '../widgets/walk_run_graduation_card.dart';
 import 'plan_library_screen.dart' show PlanLibraryLinkScreen;
 import 'plan_new_screen.dart';
+import '../widgets/plan_adjustment_card.dart';
 import '../widgets/plan_break_card.dart';
 import '../widgets/missed_workout_prompt_card.dart';
 import '../plan_missed_prompt.dart';
@@ -202,6 +206,20 @@ class PlanDetailScreen extends StatefulWidget {
   @visibleForTesting
   final void Function(BuildContext context, String listingId)? openRaceOverride;
 
+  /// The plan that adjusts itself (issue #1753). Null reads Supabase.
+  final PlanAdjustmentsApi? planAdjustmentsApi;
+
+  /// Whether the runner is Pro. Null asks `is_pro` through the app's client.
+  final Future<bool> Function()? loadPro;
+
+  /// Replaces the free runner's link to the Pro screen.
+  @visibleForTesting
+  final VoidCallback? openProOverride;
+
+  /// The engine behind the plan that adjusts itself. A test passes its own.
+  @visibleForTesting
+  final AutoAdjustResult? Function(AutoAdjustInput input) autoAdjust;
+
   const PlanDetailScreen({
     super.key,
     required this.training,
@@ -219,6 +237,10 @@ class PlanDetailScreen extends StatefulWidget {
     this.openProfileOverride,
     this.raceService,
     this.openRaceOverride,
+    this.planAdjustmentsApi,
+    this.loadPro,
+    this.openProOverride,
+    this.autoAdjust = autoAdjustPlan,
   });
 
   @override
@@ -236,6 +258,8 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
   List<PlanWeekRow> _weeks = const [];
   Map<String, List<PlanWorkoutRow>> _byWeek = const {};
   bool _loading = true;
+
+  PlanAdjustmentsController? _adjustments;
 
   /// [PlanDetailScreen.openResume] fires once, not on every reload.
   bool _resumeOffered = false;
@@ -309,6 +333,17 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
     WidgetsBinding.instance.addObserver(this);
     _scheduleMidnight();
     widget.training.serverChanges.addListener(_onServerChange);
+    final adjustmentsApi = widget.planAdjustmentsApi ??
+        (ApiClient.isInitialized ? SupabasePlanAdjustmentsApi() : null);
+    if (adjustmentsApi != null) {
+      _adjustments = PlanAdjustmentsController(
+        api: adjustmentsApi,
+        loadPro: widget.loadPro ?? _planChangeApi?.isPro,
+        onChanged: () =>
+            widget.training.serverMayHaveChanged(shareReadsOut: false),
+        onApplyFailed: _onAdjustmentFailed,
+      )..addListener(_onAdjustmentsChanged);
+    }
     _load();
     _loadDisclosure();
   }
@@ -319,6 +354,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
     WidgetsBinding.instance.removeObserver(this);
     _midnight?.cancel();
     _scroll.dispose();
+    _adjustments?.dispose();
     super.dispose();
   }
 
@@ -480,6 +516,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
         _loading = false;
       });
       final runsLoaded = _loadRecentRuns();
+      unawaited(_syncAdjustments(runsLoaded));
       _loadLinkedRunDistances();
       _loadPublishedState();
       _loadCoachesOwner();
@@ -920,6 +957,65 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
       RaceTaperReason.preRace => l10n.planDetailRaceTaperPre(change, race),
       RaceTaperReason.postRace => l10n.planDetailRaceTaperPost(change, race),
     };
+  }
+
+  void _onAdjustmentsChanged() {
+    if (mounted) setState(() {});
+  }
+
+  void _onAdjustmentFailed(Object error) {
+    if (!mounted) return;
+    final l10n = AppLocalizations.of(context);
+    showTopBanner(context, l10n.planAdjustFailed(friendlyError(l10n, error)));
+  }
+
+  /// The plan adjusts itself on open (issue #1753), for the owner only. An
+  /// auxiliary effect (L4): whatever goes wrong here, the plan screen stands.
+  /// Order with the other cards about a miss: the break offer first, and
+  /// while it shows nothing is adjusted; then an applied adjustment, which
+  /// stands in for the missed-workout prompt of the miss it answered; then
+  /// the prompt, with the free runner's Pro line under it.
+  Future<void> _syncAdjustments(Future<void> runsLoaded) async {
+    final controller = _adjustments;
+    if (controller == null) return;
+    try {
+      await runsLoaded;
+      final p = _plan;
+      if (!mounted || p == null || !_isOwner(p) || p.isTemplate) return;
+      final canAdjust = p.status == 'active' &&
+          _replanRunsKnown &&
+          !FinishPlanCard.shows(
+              status: p.status, endDate: p.endDate, now: widget.now()) &&
+          !_breakState(p).showing;
+      await controller.sync(
+        planId: p.id,
+        now: widget.now(),
+        propose: canAdjust ? () => _proposeAutoAdjust(p) : null,
+      );
+    } catch (e, s) {
+      debugPrint('PlanDetailScreen._syncAdjustments failed: $e\n$s');
+    }
+  }
+
+  AutoAdjustResult? _proposeAutoAdjust(TrainingPlanRow p) {
+    final answered = _breakState(p).window;
+    return widget.autoAdjust(AutoAdjustInput(
+      planId: p.id,
+      weeks: _buildReplanInput(p),
+      todayIso: toIsoDate(widget.now()),
+      pause: answered == null
+          ? null
+          : AutoAdjustPause(
+              fromIso: answered.fromIso, untilIso: answered.untilIso),
+    ));
+  }
+
+  bool _adjustmentCoversMiss(MissedPrompt prompt) {
+    final shown = _adjustments?.shown;
+    return planAdjustmentCoversMiss(
+        shown,
+        shown == null ? '' : toIsoDate(shown.createdAt.toLocal()),
+        prompt.scheduledDate);
   }
 
   /// The missed-workout prompt is the owner's, and only while the plan is
@@ -2422,7 +2518,8 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
         ],
         const SizedBox(height: 12),
         if (_missedPromptShown(p))
-          if (_missedPrompt() case final prompt?) ...[
+          if (_missedPrompt() case final prompt?
+              when !_adjustmentCoversMiss(prompt)) ...[
             MissedWorkoutPromptCard(
               key: ValueKey('planDetailMissedPrompt-${prompt.workoutId}'),
               training: widget.training,
@@ -2433,6 +2530,12 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
             ),
             const SizedBox(height: 12),
           ],
+        if (_adjustments case final adjustments? when _isOwner(p))
+          PlanAdjustmentCard(
+            key: const Key('planDetailAdjustment'),
+            controller: adjustments,
+            onSeePro: widget.openProOverride,
+          ),
         if (todayWorkout != null)
           TodaysWorkoutCard(
             workout: todayWorkout,
