@@ -36907,6 +36907,78 @@ abstract class AppLocalizations {
   /// **'Review consent'**
   String get planNewDobHintHealthDataAction;
 
+  /// Title of the sheet offering a store free trial of Pro after a runner creates a plan for a race. duration is a proIntroDays/Weeks/Months/Years phrase, e.g. "14 days"
+  ///
+  /// In en, this message translates to:
+  /// **'Try Pro free for {duration}'**
+  String planTrialTitle(String duration);
+
+  /// What the Pro trial unlocks, one plain sentence
+  ///
+  /// In en, this message translates to:
+  /// **'With Pro, your plan changes itself when you miss a session.'**
+  String get planTrialBody;
+
+  /// When the first payment is taken and how it renews, for the yearly plan. price is the store-localised price; date is the first charge date in the reader's locale
+  ///
+  /// In en, this message translates to:
+  /// **'You pay {price} on {date}, then every year until you cancel.'**
+  String planTrialChargeAnnual(String price, String date);
+
+  /// When the first payment is taken and how it renews, for the monthly plan. price is the store-localised price; date is the first charge date in the reader's locale
+  ///
+  /// In en, this message translates to:
+  /// **'You pay {price} on {date}, then every month until you cancel.'**
+  String planTrialChargeMonthly(String price, String date);
+
+  /// How to cancel the trial on an iPhone. Use Apple's own names for Settings and Subscriptions in this language
+  ///
+  /// In en, this message translates to:
+  /// **'To cancel before then, open Settings on your iPhone, tap your name, then Subscriptions.'**
+  String get planTrialCancelIos;
+
+  /// How to cancel the trial on Android. Use Google Play's own name for Payments and subscriptions in this language
+  ///
+  /// In en, this message translates to:
+  /// **'To cancel before then, open Google Play, tap your profile picture, then Payments and subscriptions.'**
+  String get planTrialCancelAndroid;
+
+  /// Button that starts the store free trial
+  ///
+  /// In en, this message translates to:
+  /// **'Start free trial'**
+  String get planTrialStart;
+
+  /// Button that closes the trial offer without starting it
+  ///
+  /// In en, this message translates to:
+  /// **'Not now'**
+  String get planTrialNotNow;
+
+  /// Shown on the trial sheet after the runner backed out of the store's payment sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing was charged. Your plan is saved.'**
+  String get planTrialCancelled;
+
+  /// Shown on the trial sheet when the store could not complete the purchase
+  ///
+  /// In en, this message translates to:
+  /// **'The trial could not start. Your plan is saved.'**
+  String get planTrialFailed;
+
+  /// Shown on the trial sheet once the trial has started
+  ///
+  /// In en, this message translates to:
+  /// **'Pro is on. Your plan now changes itself when you miss a session.'**
+  String get planTrialStarted;
+
+  /// Button that closes the trial sheet after the trial started and opens the new plan
+  ///
+  /// In en, this message translates to:
+  /// **'See my plan'**
+  String get planTrialDone;
+
   /// Short tag on every AI Coach message and on the Coach's inbox row (EU AI Act Art. 50). Keep it to the local abbreviation for AI.
   ///
   /// In en, this message translates to:

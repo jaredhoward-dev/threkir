@@ -28,6 +28,11 @@ const _exempt = {
   'coachTierLoadFailed':
       'a failed read of the tier, drawn with Retry; the reader may have Pro',
   'helpRequiresPro': 'a tag on a help guide, beside which nothing is sold',
+  'planTrialTitle':
+      'the trial sheet sells Pro itself: its own button starts the purchase',
+  'planTrialBody':
+      'the trial sheet sells Pro itself: its own button starts the purchase',
+  'planTrialStarted': 'said once the trial has started; nothing left to sell',
 };
 
 final _namesPro = RegExp(r'\bPro\b');

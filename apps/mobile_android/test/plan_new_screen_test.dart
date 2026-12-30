@@ -4,19 +4,26 @@ import 'package:core_models/core_models.dart' hide Route;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ui_kit/ui_kit.dart';
 import '../lib/backend_timeout.dart';
 import '../lib/l10n/date_format.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/plan_ramp.dart';
+import '../lib/plan_trial_offer.dart';
+import '../lib/pro_sellable.dart';
 import '../lib/race_plan_preset.dart';
 import '../lib/race_predictor.dart' show EffortForPrediction;
+import '../lib/revenuecat.dart';
 import '../lib/screens/plan_new_screen.dart';
 import '../lib/social_service.dart';
 import '../lib/training.dart';
 import '../lib/plan_calibration.dart';
 import '../lib/training_service.dart';
+import '../lib/widgets/plan_trial_offer_sheet.dart';
 import 'editor_layout.dart';
+import 'pro_plan_fixtures.dart';
 import 'pump_until.dart';
 import 'worst_case_layout.dart';
 
@@ -128,6 +135,48 @@ class _GateTraining extends TrainingService {
     // asserts the gate reached createPlan.
     throw Exception('test: skip navigation');
   }
+}
+
+/// A create that succeeds, for what the wizard does once the plan exists.
+/// Nothing past the trial offer is driven: the plan screen it then opens is
+/// Supabase-backed.
+class _SavedTraining extends _GateTraining {
+  int created = 0;
+
+  @override
+  Future<TrainingPlanRow> createPlan({
+    required String name,
+    required GoalEvent goalEvent,
+    required double goalDistanceM,
+    int? goalTimeSec,
+    int? recent5kSec,
+    required DateTime startDate,
+    required int daysPerWeek,
+    String? notes,
+    required GeneratedPlan generated,
+    String? raceListingId,
+    PlanOverlapAction onOverlap = PlanOverlapAction.refuse,
+  }) async {
+    created++;
+    return _activeWindow(name, 0, 100);
+  }
+}
+
+class _TrialStore implements ProStore {
+  @override
+  bool get configured => true;
+  @override
+  Future<ProPlanOptions?> loadPlans() async => ProPlanOptions(
+        annual: proAnnualWithIntro(sevenDayTrial),
+        introEligible: const {ProPlan.annual},
+      );
+  @override
+  Future<ProEntitlement?> loadEntitlement() async => null;
+  @override
+  Future<PurchaseResult> purchase(ProPlan plan) async =>
+      PurchaseResult.cancelled;
+  @override
+  Future<PurchaseResult> restore() async => PurchaseResult.cancelled;
 }
 
 /// A create that never completes, so the screen's own timeout is the only
@@ -715,6 +764,52 @@ void main() {
       await tester.pumpAndSettle();
       expect(training.createCalled, isTrue);
       expect(training.overlapAction, PlanOverlapAction.replace);
+    });
+
+    testWidgets(
+        'a free runner who creates a plan for a race is offered the trial '
+        'once the plan is saved', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      await initializeDateFormatting();
+      final training = _SavedTraining();
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: PlanNewScreen(
+            training: training,
+            trialOffers: PlanTrialOfferSource(
+              store: _TrialStore(),
+              loadPerks: () async =>
+                  const ProPerks(coach: true, routeGen: false),
+              loadServerPro: () async => false,
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(find.byType(PlanTrialOfferSheet), findsNothing);
+      await tester.enterText(
+          find.widgetWithText(TextField, 'Plan name'), 'Autumn half');
+      await tester.pump();
+      await tester.scrollUntilVisible(
+        find.widgetWithText(FilledButton, 'Create plan'),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.widgetWithText(FilledButton, 'Create plan'));
+      // Create keeps its spinner while the offer is open, so this cannot
+      // settle; the sheet is the thing waited for.
+      await pumpUntil(
+        tester,
+        () => find.byType(PlanTrialOfferSheet).evaluate().isNotEmpty,
+        describe: 'the trial offer sheet',
+      );
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(training.created, 1);
+      expect(find.byType(PlanTrialOfferSheet), findsOneWidget);
+      expect(find.text('Try Pro free for 7 days'), findsOneWidget);
+      expect(find.textContaining(r'$79.99'), findsOneWidget);
     });
 
     testWidgets('a plan that started earlier can be ended the day before',

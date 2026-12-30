@@ -24248,6 +24248,54 @@ class AppLocalizationsDe extends AppLocalizations {
   String get planNewDobHintHealthDataAction => 'Einwilligung prüfen';
 
   @override
+  String planTrialTitle(String duration) {
+    return 'Teste Pro $duration kostenlos';
+  }
+
+  @override
+  String get planTrialBody =>
+      'Mit Pro passt sich dein Plan selbst an, wenn du eine Einheit verpasst.';
+
+  @override
+  String planTrialChargeAnnual(String price, String date) {
+    return 'Du zahlst $price am $date, danach jedes Jahr, bis du kündigst.';
+  }
+
+  @override
+  String planTrialChargeMonthly(String price, String date) {
+    return 'Du zahlst $price am $date, danach jeden Monat, bis du kündigst.';
+  }
+
+  @override
+  String get planTrialCancelIos =>
+      'Um vorher zu kündigen, öffne die Einstellungen auf deinem iPhone, tippe auf deinen Namen und dann auf „Abonnements“.';
+
+  @override
+  String get planTrialCancelAndroid =>
+      'Um vorher zu kündigen, öffne Google Play, tippe auf dein Profilbild und dann auf „Zahlungen und Abos“.';
+
+  @override
+  String get planTrialStart => 'Kostenlos testen';
+
+  @override
+  String get planTrialNotNow => 'Nicht jetzt';
+
+  @override
+  String get planTrialCancelled =>
+      'Es wurde nichts berechnet. Dein Plan ist gespeichert.';
+
+  @override
+  String get planTrialFailed =>
+      'Der Test konnte nicht starten. Dein Plan ist gespeichert.';
+
+  @override
+  String get planTrialStarted =>
+      'Pro ist aktiv. Dein Plan passt sich jetzt selbst an, wenn du eine Einheit verpasst.';
+
+  @override
+  String get planTrialDone => 'Zu meinem Plan';
+
+  @override
   String get messagesAiTag => 'KI';
 
   @override

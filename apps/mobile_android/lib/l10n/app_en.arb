@@ -30658,6 +30658,75 @@
   "@planNewDobHintHealthDataAction": {
     "description": "Button opening the Body metrics page, where health-data consent is reviewed."
   },
+  "planTrialTitle": "Try Pro free for {duration}",
+  "@planTrialTitle": {
+    "description": "Title of the sheet offering a store free trial of Pro after a runner creates a plan for a race. duration is a proIntroDays/Weeks/Months/Years phrase, e.g. \"14 days\"",
+    "placeholders": {
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "planTrialBody": "With Pro, your plan changes itself when you miss a session.",
+  "@planTrialBody": {
+    "description": "What the Pro trial unlocks, one plain sentence"
+  },
+  "planTrialChargeAnnual": "You pay {price} on {date}, then every year until you cancel.",
+  "@planTrialChargeAnnual": {
+    "description": "When the first payment is taken and how it renews, for the yearly plan. price is the store-localised price; date is the first charge date in the reader's locale",
+    "placeholders": {
+      "price": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "planTrialChargeMonthly": "You pay {price} on {date}, then every month until you cancel.",
+  "@planTrialChargeMonthly": {
+    "description": "When the first payment is taken and how it renews, for the monthly plan. price is the store-localised price; date is the first charge date in the reader's locale",
+    "placeholders": {
+      "price": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "planTrialCancelIos": "To cancel before then, open Settings on your iPhone, tap your name, then Subscriptions.",
+  "@planTrialCancelIos": {
+    "description": "How to cancel the trial on an iPhone. Use Apple's own names for Settings and Subscriptions in this language"
+  },
+  "planTrialCancelAndroid": "To cancel before then, open Google Play, tap your profile picture, then Payments and subscriptions.",
+  "@planTrialCancelAndroid": {
+    "description": "How to cancel the trial on Android. Use Google Play's own name for Payments and subscriptions in this language"
+  },
+  "planTrialStart": "Start free trial",
+  "@planTrialStart": {
+    "description": "Button that starts the store free trial"
+  },
+  "planTrialNotNow": "Not now",
+  "@planTrialNotNow": {
+    "description": "Button that closes the trial offer without starting it"
+  },
+  "planTrialCancelled": "Nothing was charged. Your plan is saved.",
+  "@planTrialCancelled": {
+    "description": "Shown on the trial sheet after the runner backed out of the store's payment sheet"
+  },
+  "planTrialFailed": "The trial could not start. Your plan is saved.",
+  "@planTrialFailed": {
+    "description": "Shown on the trial sheet when the store could not complete the purchase"
+  },
+  "planTrialStarted": "Pro is on. Your plan now changes itself when you miss a session.",
+  "@planTrialStarted": {
+    "description": "Shown on the trial sheet once the trial has started"
+  },
+  "planTrialDone": "See my plan",
+  "@planTrialDone": {
+    "description": "Button that closes the trial sheet after the trial started and opens the new plan"
+  },
   "messagesAiTag": "AI",
   "@messagesAiTag": {
     "description": "Short tag on every AI Coach message and on the Coach's inbox row (EU AI Act Art. 50). Keep it to the local abbreviation for AI."

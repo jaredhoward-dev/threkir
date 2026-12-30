@@ -20,6 +20,7 @@ import '../metrics.dart';
 import '../plan_ramp.dart';
 import '../plan_overlap.dart';
 import '../plan_races.dart' show raceGoalMaxHours;
+import '../plan_trial_offer.dart';
 import '../plan_request_client.dart';
 import '../plan_start.dart';
 import '../pro_sellable.dart';
@@ -41,6 +42,7 @@ import '../widgets/error_state.dart';
 import '../widgets/metric_label.dart';
 import '../widgets/plan_import_sheet.dart';
 import '../widgets/plan_overlap_dialog.dart';
+import '../widgets/plan_trial_offer_sheet.dart';
 import '../widgets/top_banner.dart';
 import 'plan_detail_screen.dart';
 import 'season_plan_screen.dart';
@@ -144,6 +146,10 @@ class PlanNewScreen extends StatefulWidget {
   final Future<PlanRequestInputs> Function(String request, String todayIso)?
   requestPlanInputsFn;
 
+  /// Test seam for the Pro free trial offered once a plan for a race is
+  /// created. Production reads the store.
+  final PlanTrialOfferSource? trialOffers;
+
   const PlanNewScreen({
     super.key,
     required this.training,
@@ -161,6 +167,7 @@ class PlanNewScreen extends StatefulWidget {
     this.apiClient,
     this.loadAiPlanAvailable,
     this.requestPlanInputsFn,
+    this.trialOffers,
   });
 
   @override
@@ -244,6 +251,11 @@ class _PlanNewScreenState extends State<PlanNewScreen> {
   RacePlanPresetResult? _racePreset;
 
   late final SocialService _social = widget.social ?? SocialService();
+  late final PlanTrialOfferSource _trialOffers = widget.trialOffers ??
+      PlanTrialOfferSource.live(apiClient: widget.apiClient);
+  // Read while the runner fills the form, so creating the plan never waits
+  // on the store: an offer that has not landed by then is not shown.
+  PlanTrialOffer? _trialOffer;
   final _templates = ValueNotifier<_ClubTemplates>(
       (options: const [], failed: false));
   bool _cloning = false;
@@ -425,6 +437,7 @@ class _PlanNewScreenState extends State<PlanNewScreen> {
       }
     }
     _applyRacePreset();
+    _trialOffers.load().then((offer) => _trialOffer = offer);
     final suggested = widget.initialRecent5kSec;
     if (suggested != null) {
       _recent5kMin = suggested ~/ 60;
@@ -1038,6 +1051,15 @@ class _PlanNewScreenState extends State<PlanNewScreen> {
           )
           .timeout(kBackendLoadTimeout);
       if (!mounted) return;
+      if (_startingPoint == _StartingPoint.race) {
+        await offerPlanTrial(
+          context,
+          offer: _trialOffer,
+          store: _trialOffers.store,
+          planId: plan.id,
+        );
+        if (!mounted) return;
+      }
       // single-flight: _checkingOverlap, then _busy, keep Create off across both reads.
       Navigator.of(context).pushReplacement(
         MaterialPageRoute<void>(

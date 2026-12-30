@@ -24321,6 +24321,54 @@ class AppLocalizationsFr extends AppLocalizations {
   String get planNewDobHintHealthDataAction => 'Consulter le consentement';
 
   @override
+  String planTrialTitle(String duration) {
+    return 'Essayez Pro gratuitement pendant $duration';
+  }
+
+  @override
+  String get planTrialBody =>
+      'Avec Pro, votre plan s\'adapte tout seul quand vous manquez une séance.';
+
+  @override
+  String planTrialChargeAnnual(String price, String date) {
+    return 'Vous payez $price le $date, puis chaque année jusqu\'à ce que vous résiliiez.';
+  }
+
+  @override
+  String planTrialChargeMonthly(String price, String date) {
+    return 'Vous payez $price le $date, puis chaque mois jusqu\'à ce que vous résiliiez.';
+  }
+
+  @override
+  String get planTrialCancelIos =>
+      'Pour résilier avant, ouvrez Réglages sur votre iPhone, touchez votre nom, puis Abonnements.';
+
+  @override
+  String get planTrialCancelAndroid =>
+      'Pour résilier avant, ouvrez Google Play, touchez votre photo de profil, puis Paiements et abonnements.';
+
+  @override
+  String get planTrialStart => 'Commencer l\'essai gratuit';
+
+  @override
+  String get planTrialNotNow => 'Pas maintenant';
+
+  @override
+  String get planTrialCancelled =>
+      'Rien n\'a été débité. Votre plan est enregistré.';
+
+  @override
+  String get planTrialFailed =>
+      'L\'essai n\'a pas pu commencer. Votre plan est enregistré.';
+
+  @override
+  String get planTrialStarted =>
+      'Pro est activé. Votre plan s\'adapte maintenant tout seul quand vous manquez une séance.';
+
+  @override
+  String get planTrialDone => 'Voir mon plan';
+
+  @override
   String get messagesAiTag => 'IA';
 
   @override
