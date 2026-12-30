@@ -73,7 +73,7 @@
 	import PlanRecapCard from '#lib/components/PlanRecapCard.svelte';
 	import PlanBreakCard from '#lib/components/PlanBreakCard.svelte';
 	import PlanAdjustmentCard from '#lib/components/PlanAdjustmentCard.svelte';
-	import { autoAdjustPause, previewLinkAction } from '#lib/training/plan_adjust_view.ts';
+	import { answeredWorkoutIds, autoAdjustPause, previewLinkAction } from '#lib/training/plan_adjust_view.ts';
 	import { isPro } from '#lib/settings/features.ts';
 	import { loadBreakContext } from '#lib/core/plan_break_context.ts';
 	import { breakState, type BreakContext } from '#lib/training/plan_break_state.ts';
@@ -1572,6 +1572,10 @@
 	);
 	let planAdjustCovers = $state(false);
 	let planAdjustChecked = $state(false);
+	/// Misses "Let it go" answered since the rows were read: with the rows'
+	/// own `missed_ack_at`, what the engine must start nothing for.
+	let letGoIds = $state<string[]>([]);
+	let planAdjustAnswered = $derived([...new Set([...answeredWorkoutIds(workouts), ...letGoIds])]);
 
 	/// A link that opens a re-plan preview (`?makeup=1`, `?review=`) yields to
 	/// a Pro runner's automatic adjustment for the same miss
@@ -2196,7 +2200,14 @@
 
 		{#if missedPromptShown && plan}
 			<div class="missed-prompt-slot">
-				<MissedWorkoutPrompt planId={plan.id} {weeks} {workouts} {today} onmakeup={chooseMakeUp} />
+				<MissedWorkoutPrompt
+					planId={plan.id}
+					{weeks}
+					{workouts}
+					{today}
+					onmakeup={chooseMakeUp}
+					onletgo={(workoutId) => (letGoIds = [...letGoIds, workoutId])}
+				/>
 			</div>
 		{/if}
 
@@ -2205,6 +2216,7 @@
 			{today}
 			active={planAdjustActive}
 			weeks={buildReplanInput}
+			answeredIds={planAdjustAnswered}
 			pause={planAdjustPause}
 			onchanged={() => load({ inPlace: true })}
 			oncovers={onAdjustCovers}

@@ -46,6 +46,8 @@ export interface AdjustmentView {
 	occurrenceKey: string;
 	createdAtMs: number;
 	lines: AdjustmentLine[];
+	/// How many workouts the adjustment changed, as stored.
+	changeCount: number;
 }
 
 function parseState(raw: unknown): AutoAdjustWorkoutState | null {
@@ -98,18 +100,19 @@ export function parseAdjustTrigger(raw: string): AutoAdjustTrigger | null {
 	return TRIGGERS.find((t) => t === raw) ?? null;
 }
 
-/// The adjustment the card shows: the newest one not reverted, made in the
-/// last `ADJUSTMENT_CARD_DAYS`, with at least one line to show. Null when
-/// there is none, or when the newest one has a trigger this build does not
-/// know (an older one is not shown in its place: it is not what last changed
-/// the plan).
+/// The adjustment the card shows: the plan's newest one, when it was made in
+/// the last `ADJUSTMENT_CARD_DAYS`, is not reverted and has at least one line
+/// to show. Null otherwise. An older one never stands in for a newest one
+/// that was reverted or that this build cannot read: it is not what last
+/// changed the plan, and right after Keep the original week it would read as
+/// the change the runner just turned down.
 export function latestAdjustment(rows: readonly AdjustmentRow[], nowMs: number): AdjustmentView | null {
 	const newest = rows
-		.filter((r) => r.reverted_at == null)
 		.map((r) => ({ row: r, at: Date.parse(r.created_at) }))
-		.filter((r) => Number.isFinite(r.at) && nowMs - r.at < ADJUSTMENT_CARD_DAYS * DAY_MS)
+		.filter((r) => Number.isFinite(r.at))
 		.sort((a, b) => b.at - a.at)[0];
-	if (!newest) return null;
+	if (!newest || newest.row.reverted_at != null) return null;
+	if (nowMs - newest.at >= ADJUSTMENT_CARD_DAYS * DAY_MS) return null;
 	const trigger = parseAdjustTrigger(newest.row.trigger);
 	const lines = storedAdjustmentLines(newest.row.changes);
 	if (!trigger || lines.length === 0) return null;
@@ -119,6 +122,7 @@ export function latestAdjustment(rows: readonly AdjustmentRow[], nowMs: number):
 		occurrenceKey: newest.row.occurrence_key,
 		createdAtMs: newest.at,
 		lines,
+		changeCount: Array.isArray(newest.row.changes) ? newest.row.changes.length : lines.length,
 	};
 }
 
@@ -161,13 +165,31 @@ export function adjustErrorKind(err: unknown): AdjustErrorKind {
 
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
+/// The mark "Keep the plan as it is" leaves on `plan_break_dismissed`. The
+/// pref is also written, without it, when the runner accepts a break change.
+export const BREAK_ANSWER_KEPT = 'kept';
+
+/// True when the answered break was dismissed, not accepted. Accepting
+/// already reshaped the plan, so easing the week back on top of it would cut
+/// the weeks the runner just approved. A pref with no mark (an accepted
+/// change, or one written before the mark existed) reads as accepted.
+export function breakKeptAsIs(dismissedPref: unknown): boolean {
+	return (
+		typeof dismissedPref === 'object' &&
+		dismissedPref !== null &&
+		!Array.isArray(dismissedPref) &&
+		(dismissedPref as Record<string, unknown>).answer === BREAK_ANSWER_KEPT
+	);
+}
+
 /// The `pause` the plan page hands `autoAdjustPlan`, or null. A plan resumed
 /// on this page comes first (`resumed`: the day it was paused to the day it
 /// was resumed; the server keeps no record of a finished pause, so only the
-/// page that resumed it knows). Otherwise it is the break the runner last
-/// answered in this plan (`plan_break_dismissed`). Never while the break
-/// offer is showing or still loading: the runner has not yet chosen what to
-/// do with the missed weeks.
+/// page that resumed it knows). Otherwise it is the last break in this plan
+/// the runner answered with "Keep the plan as it is" (`breakKeptAsIs`); a
+/// break change they accepted is no pause. Never while the break offer is
+/// showing or still loading: the runner has not yet chosen what to do with
+/// the missed weeks.
 export function autoAdjustPause(input: {
 	planId: string;
 	breakOfferQuiet: boolean;
@@ -176,7 +198,8 @@ export function autoAdjustPause(input: {
 }): { fromIso: string; untilIso: string } | null {
 	if (!input.breakOfferQuiet) return null;
 	const resumed = input.resumed?.planId === input.planId ? input.resumed : null;
-	const found = resumed ?? breakWindow(null, input.dismissedPref, input.planId, '');
+	const kept = breakKeptAsIs(input.dismissedPref) ? input.dismissedPref : null;
+	const found = resumed ?? breakWindow(null, kept, input.planId, '');
 	if (!found || !ISO_DAY.test(found.fromIso) || !ISO_DAY.test(found.untilIso)) return null;
 	if (found.fromIso > found.untilIso) return null;
 	return { fromIso: found.fromIso, untilIso: found.untilIso };
@@ -199,4 +222,70 @@ export function previewLinkAction(input: {
 	if (!input.adjustActive || !input.pro) return 'open';
 	if (!input.checked) return 'wait';
 	return input.covers ? 'plan_only' : 'open';
+}
+
+/// `handledKeys` of the engine input: every occurrence the plan already has
+/// an adjustment for, reverted or not.
+export function handledOccurrenceKeys(rows: readonly AdjustmentRow[]): string[] {
+	return [...new Set(rows.map((r) => r.occurrence_key))];
+}
+
+/// `answeredIds` of the engine input: the workouts whose miss the runner
+/// answered through the missed-workout prompt (`missed_ack_at`).
+export function answeredWorkoutIds(
+	workouts: readonly { id: string; missed_ack_at: string | null }[],
+): string[] {
+	return workouts.filter((w) => w.missed_ack_at != null).map((w) => w.id);
+}
+
+/// What Keep the original week did. `revert_plan_adjustment` returns how many
+/// workouts it put back; a workout since run, skipped, changed or now in the
+/// past stays as it is.
+export type RevertOutcome = 'all' | 'some' | 'none';
+
+export function revertOutcome(restored: number, changeCount: number): RevertOutcome {
+	if (!(restored > 0)) return 'none';
+	return restored < changeCount ? 'some' : 'all';
+}
+
+/// The one change a free runner is told about, and how many more there were:
+/// the long run for a long-run make-up, otherwise the earliest change.
+export function headlineChange(
+	trigger: AutoAdjustTrigger,
+	lines: readonly AdjustmentLine[],
+): { line: AdjustmentLine; others: number } | null {
+	if (lines.length === 0) return null;
+	const long = trigger === 'missed_long_run' ? lines.find((l) => l.before.kind === 'long') : undefined;
+	return { line: long ?? lines[0], others: lines.length - 1 };
+}
+
+/// How often one occurrence is applied again after the server called the
+/// plan stale (`PADJ3`).
+export const STALE_RETRIES = 1;
+
+/// Which occurrences the card may still send to `apply_plan_adjustment` in
+/// this visit. An occurrence is sent once. A stale refusal frees it for
+/// `STALE_RETRIES` more tries, against the plan read again; a failed request
+/// frees it for the runner's Try again; anything else keeps it spent.
+export function createApplyAttempts(): {
+	mayApply(key: string): boolean;
+	begin(key: string): void;
+	failed(key: string): void;
+	/// True when the occurrence may be tried again.
+	stale(key: string): boolean;
+} {
+	const spent = new Set<string>();
+	const staleCount = new Map<string, number>();
+	return {
+		mayApply: (key) => !spent.has(key),
+		begin: (key) => void spent.add(key),
+		failed: (key) => void spent.delete(key),
+		stale: (key) => {
+			const n = (staleCount.get(key) ?? 0) + 1;
+			staleCount.set(key, n);
+			if (n > STALE_RETRIES) return false;
+			spent.delete(key);
+			return true;
+		},
+	};
 }

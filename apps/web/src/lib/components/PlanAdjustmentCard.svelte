@@ -17,9 +17,13 @@
 	import {
 		adjustErrorKind,
 		adjustmentCoversRecentMiss,
+		createApplyAttempts,
+		handledOccurrenceKeys,
+		headlineChange,
 		latestAdjustment,
 		occurrenceHandled,
 		resultAdjustmentLines,
+		revertOutcome,
 		type AdjustmentLine,
 		type AdjustmentRow,
 		type AdjustmentView
@@ -47,6 +51,9 @@
 		/// showing or pending (the offer outranks this card).
 		active: boolean;
 		weeks: () => ReplanWeek[];
+		/// The workouts whose miss the runner already answered
+		/// (`answeredWorkoutIds`): the engine starts nothing for them.
+		answeredIds: string[];
 		/// The pause the runner has just come back from (`autoAdjustPause`).
 		pause?: { fromIso: string; untilIso: string } | null;
 		/// The plan's rows changed on the server: read them again, in place.
@@ -56,7 +63,16 @@
 		/// plan as it stands has finished, so `covers` is its answer.
 		oncovers: (covers: boolean, checked: boolean) => void;
 	}
-	let { planId, today, active, weeks, pause = null, onchanged, oncovers }: Props = $props();
+	let { planId, today, active, weeks, answeredIds, pause = null, onchanged, oncovers }: Props = $props();
+
+	// Each a memoised copy: the host's `plan.id` getter fires on every reload
+	// of the plan, and the check must only start again when a value changes.
+	const id = $derived(planId);
+	const day = $derived(today);
+	const pauseFrom = $derived(pause?.fromIso ?? null);
+	const pauseUntil = $derived(pause?.untilIso ?? null);
+	const pro = $derived(isPro());
+	const answeredKey = $derived(answeredIds.join(' '));
 
 	let view = $state<AdjustmentView | null>(null);
 	let wouldChange = $state<{ trigger: AutoAdjustTrigger; lines: AdjustmentLine[] } | null>(null);
@@ -65,7 +81,7 @@
 	let checked = $state(false);
 	let busy = $state(false);
 
-	const attempted = new Set<string>();
+	const attempts = createApplyAttempts();
 	let run = 0;
 
 	function describe(result: AutoAdjustResult): void {
@@ -73,7 +89,7 @@
 		wouldChange = lines.length > 0 ? { trigger: result.trigger, lines } : null;
 	}
 
-	async function check(retryStale = true): Promise<void> {
+	async function check(): Promise<void> {
 		const mine = ++run;
 		checking = true;
 		checked = false;
@@ -83,7 +99,14 @@
 			if (mine !== run) return;
 			let result: AutoAdjustResult | null = null;
 			try {
-				result = autoAdjustPlan({ planId, weeks: weeks(), todayIso: today, pause });
+				result = autoAdjustPlan({
+					planId,
+					weeks: weeks(),
+					todayIso: today,
+					pause,
+					handledKeys: handledOccurrenceKeys(rows),
+					answeredIds
+				});
 			} catch (e) {
 				console.error('plan adjust: the engine failed', { message: thrownMessage(e) });
 			}
@@ -92,8 +115,8 @@
 				const key = `${planId}:${result.occurrenceKey}`;
 				if (!isPro()) {
 					described = result;
-				} else if (!attempted.has(key)) {
-					attempted.add(key);
+				} else if (attempts.mayApply(key)) {
+					attempts.begin(key);
 					try {
 						await applyPlanAdjustment(planId, result);
 						await onchanged();
@@ -103,13 +126,13 @@
 						if (kind === 'pro_required') {
 							described = result;
 						} else if (kind === 'stale') {
+							// Freed before the plan is read again: whichever check
+							// runs next, this one or one the reload starts, retries.
+							const again = attempts.stale(key);
 							await onchanged();
-							if (mine === run && retryStale) {
-								attempted.delete(key);
-								return await check(false);
-							}
+							if (mine === run && again) return await check();
 						} else if (kind === 'failed') {
-							attempted.delete(key);
+							attempts.failed(key);
 							throw e;
 						} else if (kind === 'refused') {
 							console.error('plan adjust: the server refused the change', { message: thrownMessage(e) });
@@ -134,10 +157,12 @@
 	}
 
 	$effect(() => {
-		void planId;
-		void today;
-		void pause?.fromIso;
-		void pause?.untilIso;
+		void id;
+		void day;
+		void pauseFrom;
+		void pauseUntil;
+		void pro;
+		void answeredKey;
 		if (active) {
 			untrack(() => void check());
 		} else {
@@ -161,9 +186,16 @@
 		if (!shown || busy) return;
 		busy = true;
 		try {
-			await revertPlanAdjustment(shown.id);
+			const restored = await revertPlanAdjustment(shown.id);
 			view = null;
-			showToast(m('planAdjust.kept'));
+			const outcome = revertOutcome(restored, shown.changeCount);
+			showToast(
+				outcome === 'all'
+					? m('planAdjust.kept')
+					: outcome === 'some'
+						? m('planAdjust.keptSome', { n: restored, total: shown.changeCount })
+						: m('planAdjust.keptNone')
+			);
 			await onchanged();
 			await check();
 		} catch (e) {
@@ -172,6 +204,8 @@
 			busy = false;
 		}
 	}
+
+	const wouldLine = $derived(wouldChange ? proText(wouldChange) : null);
 
 	function stateText(s: AutoAdjustWorkoutState): string {
 		const date = formatDateShort(s.scheduledDate);
@@ -194,17 +228,14 @@
 		}
 	}
 
-	function proText(trigger: AutoAdjustTrigger, n: number): string {
-		switch (trigger) {
-			case 'missed_session':
-				return m('planAdjust.proMissedSession', { n });
-			case 'missed_long_run':
-				return m('planAdjust.proMissedLongRun', { n });
-			case 'missed_days':
-				return m('planAdjust.proMissedDays', { n });
-			case 'pause_return':
-				return m('planAdjust.proPauseReturn', { n });
-		}
+	function proText(would: { trigger: AutoAdjustTrigger; lines: AdjustmentLine[] }): string | null {
+		const head = headlineChange(would.trigger, would.lines);
+		if (!head) return null;
+		const before = stateText(head.line.before);
+		const after = stateText(head.line.after);
+		return head.others > 0
+			? m('planAdjust.proChanges', { before, after, n: head.others })
+			: m('planAdjust.proChange', { before, after });
 	}
 </script>
 
@@ -238,12 +269,9 @@
 			</div>
 		</div>
 	</section>
-{:else if active && wouldChange}
+{:else if active && wouldLine}
 	<p class="plan-adjust-pro">
-		<ProUpsellLink
-			message={proText(wouldChange.trigger, wouldChange.lines.length)}
-			testid="plan-adjust-pro-line"
-		/>
+		<ProUpsellLink message={wouldLine} testid="plan-adjust-pro-line" />
 	</p>
 {:else if active && checkFailed}
 	<p class="plan-adjust-pro" role="status" data-testid="plan-adjust-failed">
