@@ -771,6 +771,7 @@ class _SettingsIntegrationsScreenState
                       icon: const Icon(Icons.link_off),
                       label: l10n.integrationsDisconnect,
                       description: l10n.integrationsDisconnectDescription,
+                      destructive: true,
                       onPressed: _disconnectStrava,
                     ),
                   ],

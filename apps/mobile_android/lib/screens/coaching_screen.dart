@@ -635,14 +635,15 @@ class _CoachingScreenState extends State<CoachingScreen> {
                     maxLines: 1, overflow: TextOverflow.ellipsis),
                 subtitle:
                     Text(l10n.coachingLinkedSince(_sinceLabel(c.acceptedAt))),
-              ),
-              // Under the row, not in its trailing slot: a ListTile caps
-              // that slot, and the label outgrew it at 2x.
-              Align(
-                alignment: AlignmentDirectional.centerEnd,
-                child: OutlinedButton(
-                  onPressed: () => _leaveCoach(c),
-                  child: Text(l10n.coachingLeave),
+                trailing: AppMenuButton(
+                  actions: [
+                    AppBarAction(
+                      icon: const Icon(Icons.logout),
+                      label: l10n.coachingLeave,
+                      destructive: true,
+                      onPressed: () => _leaveCoach(c),
+                    ),
+                  ],
                 ),
               ),
               if (_coachAssist)
