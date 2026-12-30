@@ -74,6 +74,8 @@ function plan(opts: {
 	skipped?: string[];
 	longs?: number[];
 	easyMetres?: number;
+	/// Six build weeks that end on a long run instead of a race.
+	noRace?: boolean;
 	pause?: AutoAdjustInput['pause'];
 }): AutoAdjustInput {
 	const longs = opts.longs ?? [16000, 18000, 20000, 22000, 12000];
@@ -82,7 +84,7 @@ function plan(opts: {
 		const workouts = DAY_KINDS.map((dayKind, d) => {
 			const id = `w${i}d${d}`;
 			const scheduledDate = shiftIsoDate(START, i * 7 + d);
-			const kind = i === 5 && d === 6 ? 'race' : dayKind;
+			const kind = i === 5 && d === 6 && !opts.noRace ? 'race' : dayKind;
 			const easy = opts.easyMetres != null && kind === 'easy' ? opts.easyMetres : DAY_METRES[d];
 			const targetDistanceM = kind === 'race' ? 21097 : kind === 'long' ? longs[i] ?? 10000 : easy;
 			const isPast = scheduledDate < opts.today;
@@ -92,7 +94,7 @@ function plan(opts: {
 		});
 		weeks.push({
 			weekIndex: i,
-			phase: i === 4 ? 'taper' : i === 5 ? 'race' : 'build',
+			phase: opts.noRace ? 'build' : i === 4 ? 'taper' : i === 5 ? 'race' : 'build',
 			plannedMetres: workouts.reduce((sum, wo) => sum + (wo.targetDistanceM ?? 0), 0),
 			actualMetres: 0,
 			isComplete: workouts.every((wo) => wo.isPast),
@@ -308,6 +310,26 @@ test('autoAdjustPlan: a taper week is never changed', () => {
 		pause: { fromIso: '2031-03-24', untilIso: '2031-04-01' },
 	});
 	assert.equal(autoAdjustPlan(back), null);
+});
+
+test('autoAdjustPlan: the workout on the last day of the plan is never changed', () => {
+	const input = plan({
+		today: '2031-04-07',
+		noRace: true,
+		missed: ['w3d5', 'w3d6', 'w4d0', 'w4d1', 'w4d2', 'w4d3', 'w4d5', 'w4d6'],
+		pause: { fromIso: '2031-03-28', untilIso: '2031-04-07' },
+	});
+	const result = autoAdjustPlan(input);
+	assert.ok(result);
+	assertServerRules(input, result);
+	assert.equal(result.weekIndex, 5);
+	assert.deepEqual(summary(result), [
+		'w5d0 ramp_after_pause 2031-04-07 easy 6000 -> 2031-04-07 easy 5100',
+		'w5d1 ramp_after_pause 2031-04-08 tempo 8000 -> 2031-04-08 tempo 6800',
+		'w5d2 ramp_after_pause 2031-04-09 easy 6000 -> 2031-04-09 easy 5100',
+		'w5d3 ramp_after_pause 2031-04-10 easy 7000 -> 2031-04-10 easy 5900',
+		'w5d5 ramp_after_pause 2031-04-12 easy 5000 -> 2031-04-12 easy 4200',
+	]);
 });
 
 test('autoAdjustPlan: the same miss gives the same key on a second open and on a later day', () => {

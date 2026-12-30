@@ -31,12 +31,14 @@ const _dayMetres = <double?>[6000, 8000, 6000, 7000, null, 5000, null];
 
 /// Four build weeks, a taper week and a race week from 2031-03-03; workout
 /// ids are `w<week>d<day>`. Every past session is done unless `missed`.
+/// `noRace` gives six build weeks that end on a long run instead of a race.
 AutoAdjustInput _plan({
   required String today,
   List<String> missed = const [],
   List<String> skipped = const [],
   List<double> longs = const [16000, 18000, 20000, 22000, 12000],
   double? easyMetres,
+  bool noRace = false,
   AutoAdjustPause? pause,
 }) {
   final weeks = <ReplanWeek>[];
@@ -45,7 +47,7 @@ AutoAdjustInput _plan({
     for (var d = 0; d < _dayKinds.length; d++) {
       final id = 'w${i}d$d';
       final scheduledDate = shiftIsoDate(_start, i * 7 + d);
-      final kind = i == 5 && d == 6 ? 'race' : _dayKinds[d];
+      final kind = i == 5 && d == 6 && !noRace ? 'race' : _dayKinds[d];
       final easy = easyMetres != null && kind == 'easy' ? easyMetres : _dayMetres[d];
       final double? targetDistanceM = kind == 'race'
           ? 21097
@@ -66,11 +68,13 @@ AutoAdjustInput _plan({
     }
     weeks.add(ReplanWeek(
       weekIndex: i,
-      phase: i == 4
-          ? 'taper'
-          : i == 5
-              ? 'race'
-              : 'build',
+      phase: noRace
+          ? 'build'
+          : i == 4
+              ? 'taper'
+              : i == 5
+                  ? 'race'
+                  : 'build',
       plannedMetres: workouts.fold(0, (sum, wo) => sum + (wo.targetDistanceM ?? 0)),
       actualMetres: 0,
       isComplete: workouts.every((wo) => wo.isPast),
@@ -338,6 +342,25 @@ void main() {
       pause: const AutoAdjustPause(fromIso: '2031-03-24', untilIso: '2031-04-01'),
     );
     expect(autoAdjustPlan(back), isNull);
+  });
+
+  test('autoAdjustPlan: the workout on the last day of the plan is never changed', () {
+    final input = _plan(
+      today: '2031-04-07',
+      noRace: true,
+      missed: ['w3d5', 'w3d6', 'w4d0', 'w4d1', 'w4d2', 'w4d3', 'w4d5', 'w4d6'],
+      pause: const AutoAdjustPause(fromIso: '2031-03-28', untilIso: '2031-04-07'),
+    );
+    final result = autoAdjustPlan(input)!;
+    _expectServerRules(input, result);
+    expect(result.weekIndex, 5);
+    expect(_summary(result), [
+      'w5d0 ramp_after_pause 2031-04-07 easy 6000 -> 2031-04-07 easy 5100',
+      'w5d1 ramp_after_pause 2031-04-08 tempo 8000 -> 2031-04-08 tempo 6800',
+      'w5d2 ramp_after_pause 2031-04-09 easy 6000 -> 2031-04-09 easy 5100',
+      'w5d3 ramp_after_pause 2031-04-10 easy 7000 -> 2031-04-10 easy 5900',
+      'w5d5 ramp_after_pause 2031-04-12 easy 5000 -> 2031-04-12 easy 4200',
+    ]);
   });
 
   test('autoAdjustPlan: the same miss gives the same key on a second open and on a later day', () {
