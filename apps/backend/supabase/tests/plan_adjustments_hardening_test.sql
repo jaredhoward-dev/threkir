@@ -305,13 +305,12 @@ select results_eq(
 reset role;
 set local "request.jwt.claims" = '';
 
-select results_eq(
-  $$ select a.attname::text, c.confrelid::regclass::text, c.confdeltype::text
+select is(
+  (select string_agg(a.attname::text || ':' || c.confrelid::regclass::text || ':' || c.confdeltype::text, ',' order by a.attname::text)
      from pg_constraint c
      join pg_attribute a on a.attrelid = c.conrelid and a.attnum = c.conkey[1]
-     where c.conrelid = 'public.plan_adjustments'::regclass and c.contype = 'f'
-     order by a.attname $$,
-  $$ values ('plan_id', 'training_plans', 'c'), ('user_id', 'auth.users', 'c') $$,
+    where c.conrelid = 'public.plan_adjustments'::regclass and c.contype = 'f'),
+  'plan_id:training_plans:c,user_id:auth.users:c',
   'deleting the plan or the account deletes its adjustments'
 );
 select is(
