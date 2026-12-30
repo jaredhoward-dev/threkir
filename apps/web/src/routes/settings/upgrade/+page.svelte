@@ -159,6 +159,13 @@
 			</header>
 			<p class="tier-blurb">{m('upgrade.proBlurb')}</p>
 			<ul class="tier-features">
+				<li data-testid="pro-feat-plan-adjust">
+					<span class="check material-symbols" aria-hidden="true">check_circle</span>
+					<div>
+						<strong>{m('upgrade.proFeatPlanAdjustTitle')}</strong>
+						<span class="feat-sub">{m('upgrade.proFeatPlanAdjustSub')}</span>
+					</div>
+				</li>
 				{#if coachOn}
 					<li>
 						<span class="check material-symbols" aria-hidden="true">check_circle</span>
@@ -253,6 +260,7 @@
 					<div>
 						<p>{m('upgrade.proInIosApp')}</p>
 						<p class="app-only-sub">{m('upgrade.webCheckoutComingSoon')}</p>
+						<p class="app-only-sub" data-testid="pro-trial-note">{m('upgrade.proTrialNote')}</p>
 					</div>
 				</div>
 			{:else}
