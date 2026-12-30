@@ -1081,11 +1081,17 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
       planId: p.id,
       weeks: _buildReplanInput(p),
       todayIso: toIsoDate(widget.now()),
-      pause: answeredBreakPause(
+      pause: planPauseForEngine(
         dismissalLoaded: brk.dismissalLoaded,
         offerShowing: brk.showing,
-        answerWasDismissal: brk.answerWasDismissal,
-        window: brk.window,
+        resumed: storedPlanPause(
+            startedAt: p.lastPauseStartedAt, endedAt: p.lastPauseEndedAt),
+        answeredBreak: answeredBreakPause(
+          dismissalLoaded: brk.dismissalLoaded,
+          offerShowing: brk.showing,
+          answerWasDismissal: brk.answerWasDismissal,
+          window: brk.window,
+        ),
       ),
       handledKeys: handledKeys,
       answeredIds: answeredMissIds(_byWeek.values.expand((x) => x)),
