@@ -24024,6 +24024,53 @@ class AppLocalizationsEn extends AppLocalizations {
   String get planNewDobHintHealthDataAction => 'Review consent';
 
   @override
+  String planTrialTitle(String duration) {
+    return 'Try Pro free for $duration';
+  }
+
+  @override
+  String get planTrialBody =>
+      'With Pro, your plan changes itself when you miss a session.';
+
+  @override
+  String planTrialChargeAnnual(String price, String date) {
+    return 'You pay $price on $date, then every year until you cancel.';
+  }
+
+  @override
+  String planTrialChargeMonthly(String price, String date) {
+    return 'You pay $price on $date, then every month until you cancel.';
+  }
+
+  @override
+  String get planTrialCancelIos =>
+      'To cancel before then, open Settings on your iPhone, tap your name, then Subscriptions.';
+
+  @override
+  String get planTrialCancelAndroid =>
+      'To cancel before then, open Google Play, tap your profile picture, then Payments and subscriptions.';
+
+  @override
+  String get planTrialStart => 'Start free trial';
+
+  @override
+  String get planTrialNotNow => 'Not now';
+
+  @override
+  String get planTrialCancelled => 'Nothing was charged. Your plan is saved.';
+
+  @override
+  String get planTrialFailed =>
+      'The trial could not start. Your plan is saved.';
+
+  @override
+  String get planTrialStarted =>
+      'Pro is on. Your plan now changes itself when you miss a session.';
+
+  @override
+  String get planTrialDone => 'See my plan';
+
+  @override
   String get messagesAiTag => 'AI';
 
   @override

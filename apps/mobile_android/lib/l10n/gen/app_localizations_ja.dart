@@ -22507,6 +22507,50 @@ class AppLocalizationsJa extends AppLocalizations {
   String get planNewDobHintHealthDataAction => '同意内容を確認する';
 
   @override
+  String planTrialTitle(String duration) {
+    return 'Proを$duration無料で試す';
+  }
+
+  @override
+  String get planTrialBody => 'Proなら、練習を休んだときにプランが自動で調整されます。';
+
+  @override
+  String planTrialChargeAnnual(String price, String date) {
+    return '$dateに$priceのお支払いがあり、その後は解約するまで毎年かかります。';
+  }
+
+  @override
+  String planTrialChargeMonthly(String price, String date) {
+    return '$dateに$priceのお支払いがあり、その後は解約するまで毎月かかります。';
+  }
+
+  @override
+  String get planTrialCancelIos =>
+      'それまでに解約するには、iPhoneの「設定」を開き、自分の名前、「サブスクリプション」の順にタップします。';
+
+  @override
+  String get planTrialCancelAndroid =>
+      'それまでに解約するには、Google Playを開き、プロフィール写真、「お支払いと定期購入」の順にタップします。';
+
+  @override
+  String get planTrialStart => '無料で試す';
+
+  @override
+  String get planTrialNotNow => '今はしない';
+
+  @override
+  String get planTrialCancelled => '請求はありません。プランは保存されています。';
+
+  @override
+  String get planTrialFailed => '無料体験を始められませんでした。プランは保存されています。';
+
+  @override
+  String get planTrialStarted => 'Proが有効になりました。練習を休むと、プランが自動で調整されます。';
+
+  @override
+  String get planTrialDone => 'プランを見る';
+
+  @override
   String get messagesAiTag => 'AI';
 
   @override

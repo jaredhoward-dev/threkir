@@ -24306,6 +24306,54 @@ class AppLocalizationsPt extends AppLocalizations {
   String get planNewDobHintHealthDataAction => 'Rever consentimento';
 
   @override
+  String planTrialTitle(String duration) {
+    return 'Experimente o Pro grátis durante $duration';
+  }
+
+  @override
+  String get planTrialBody =>
+      'Com o Pro, o seu plano ajusta-se sozinho quando falha uma sessão.';
+
+  @override
+  String planTrialChargeAnnual(String price, String date) {
+    return 'Paga $price a $date e depois todos os anos, até cancelar.';
+  }
+
+  @override
+  String planTrialChargeMonthly(String price, String date) {
+    return 'Paga $price a $date e depois todos os meses, até cancelar.';
+  }
+
+  @override
+  String get planTrialCancelIos =>
+      'Para cancelar antes, abra as Definições no seu iPhone, toque no seu nome e depois em Assinaturas.';
+
+  @override
+  String get planTrialCancelAndroid =>
+      'Para cancelar antes, abra o Google Play, toque na sua foto de perfil e depois em Pagamentos e subscrições.';
+
+  @override
+  String get planTrialStart => 'Começar teste grátis';
+
+  @override
+  String get planTrialNotNow => 'Agora não';
+
+  @override
+  String get planTrialCancelled =>
+      'Nada foi cobrado. O seu plano está guardado.';
+
+  @override
+  String get planTrialFailed =>
+      'Não foi possível começar o teste. O seu plano está guardado.';
+
+  @override
+  String get planTrialStarted =>
+      'O Pro está ativo. Agora o seu plano ajusta-se sozinho quando falha uma sessão.';
+
+  @override
+  String get planTrialDone => 'Ver o meu plano';
+
+  @override
   String get messagesAiTag => 'IA';
 
   @override
@@ -54129,6 +54177,53 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get planNewDobHintHealthDataAction => 'Revisar consentimento';
+
+  @override
+  String planTrialTitle(String duration) {
+    return 'Experimente o Pro grátis por $duration';
+  }
+
+  @override
+  String get planTrialBody =>
+      'Com o Pro, seu plano se ajusta sozinho quando você perde um treino.';
+
+  @override
+  String planTrialChargeAnnual(String price, String date) {
+    return 'Você paga $price em $date e depois todo ano, até cancelar.';
+  }
+
+  @override
+  String planTrialChargeMonthly(String price, String date) {
+    return 'Você paga $price em $date e depois todo mês, até cancelar.';
+  }
+
+  @override
+  String get planTrialCancelIos =>
+      'Para cancelar antes, abra os Ajustes no seu iPhone, toque no seu nome e depois em Assinaturas.';
+
+  @override
+  String get planTrialCancelAndroid =>
+      'Para cancelar antes, abra o Google Play, toque na sua foto de perfil e depois em Pagamentos e assinaturas.';
+
+  @override
+  String get planTrialStart => 'Começar teste grátis';
+
+  @override
+  String get planTrialNotNow => 'Agora não';
+
+  @override
+  String get planTrialCancelled => 'Nada foi cobrado. Seu plano está salvo.';
+
+  @override
+  String get planTrialFailed =>
+      'Não foi possível começar o teste. Seu plano está salvo.';
+
+  @override
+  String get planTrialStarted =>
+      'O Pro está ativo. Agora seu plano se ajusta sozinho quando você perde um treino.';
+
+  @override
+  String get planTrialDone => 'Ver meu plano';
 
   @override
   String get messagesAiTag => 'IA';
