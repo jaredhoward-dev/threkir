@@ -8805,6 +8805,8 @@ class TrainingPlanRow {
   static const String colRaceListingId = 'race_listing_id';
   static const String colSourceAuthorId = 'source_author_id';
   static const String colLibraryCopyId = 'library_copy_id';
+  static const String colLastPauseStartedAt = 'last_pause_started_at';
+  static const String colLastPauseEndedAt = 'last_pause_ended_at';
 
   final String id;
   final String userId;
@@ -8833,6 +8835,8 @@ class TrainingPlanRow {
   final String? raceListingId;
   final String? sourceAuthorId;
   final String? libraryCopyId;
+  final DateTime? lastPauseStartedAt;
+  final DateTime? lastPauseEndedAt;
 
   const TrainingPlanRow({
     required this.id,
@@ -8862,6 +8866,8 @@ class TrainingPlanRow {
     this.raceListingId,
     this.sourceAuthorId,
     this.libraryCopyId,
+    this.lastPauseStartedAt,
+    this.lastPauseEndedAt,
   });
 
   factory TrainingPlanRow.fromJson(Map<String, dynamic> json) => TrainingPlanRow(
@@ -8892,6 +8898,8 @@ class TrainingPlanRow {
     raceListingId: json['race_listing_id'] as String?,
     sourceAuthorId: json['source_author_id'] as String?,
     libraryCopyId: json['library_copy_id'] as String?,
+    lastPauseStartedAt: parseIsoStrictValue(json['last_pause_started_at']),
+    lastPauseEndedAt: parseIsoStrictValue(json['last_pause_ended_at']),
   );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -8922,6 +8930,8 @@ class TrainingPlanRow {
     colRaceListingId: raceListingId,
     colSourceAuthorId: sourceAuthorId,
     colLibraryCopyId: libraryCopyId,
+    colLastPauseStartedAt: lastPauseStartedAt?.toIso8601String(),
+    colLastPauseEndedAt: lastPauseEndedAt?.toIso8601String(),
   };
 
   TrainingPlanRow copyWith({
@@ -8952,6 +8962,8 @@ class TrainingPlanRow {
     String? raceListingId,
     String? sourceAuthorId,
     String? libraryCopyId,
+    DateTime? lastPauseStartedAt,
+    DateTime? lastPauseEndedAt,
   }) => TrainingPlanRow(
     id: id ?? this.id,
     userId: userId ?? this.userId,
@@ -8980,6 +8992,8 @@ class TrainingPlanRow {
     raceListingId: raceListingId ?? this.raceListingId,
     sourceAuthorId: sourceAuthorId ?? this.sourceAuthorId,
     libraryCopyId: libraryCopyId ?? this.libraryCopyId,
+    lastPauseStartedAt: lastPauseStartedAt ?? this.lastPauseStartedAt,
+    lastPauseEndedAt: lastPauseEndedAt ?? this.lastPauseEndedAt,
   );
 }
 
