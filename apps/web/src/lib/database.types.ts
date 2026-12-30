@@ -10737,10 +10737,6 @@ export type Database = {
         }
         Returns: Json
       }
-      mcp_end_training_plan: {
-        Args: { p_end_as: string; p_plan_id: string }
-        Returns: Json
-      }
       mcp_get_goals: { Args: never; Returns: Json }
       mcp_get_saved_meal: { Args: { p_id: string }; Returns: Json }
       mcp_gym_routines: {
@@ -10935,6 +10931,10 @@ export type Database = {
         Returns: Json
       }
       mcp_request_gym_workout_edit: { Args: { payload: Json }; Returns: Json }
+      mcp_request_plan_end: {
+        Args: { p_end_as: string; p_plan_id: string; p_request_id: string }
+        Returns: Json
+      }
       mcp_request_run_delete: {
         Args: { p_request_id: string; p_run_id: string }
         Returns: Json
