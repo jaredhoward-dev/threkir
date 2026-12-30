@@ -26,7 +26,7 @@ export const translation: GuideTranslation = {
 					type: 'steps',
 					items: [
 						'Öffne den Kurs im Web. Wiederholt er sich, wähle mit **Termin auswählen** das Datum, das du absagst.',
-						'Drücke **Diesen Termin absagen**.',
+						'Öffne oben im Kurs **Aktionen für das Event** und drücke **Diesen Termin absagen**.',
 						'Der Dialog erklärt, dass nur dieser Termin abgesagt wird und der Rest der Serie unberührt bleibt. Bei einem bezahlten Kurs ergänzt er: **Alle Angemeldeten für diesen Termin bekommen den vollen Betrag erstattet, unabhängig von den Erstattungsbedingungen.**',
 						'Gib optional einen **Grund (optional)** an und drücke dann zur Bestätigung erneut **Diesen Termin absagen** oder **Beibehalten**, um abzubrechen.',
 					],
@@ -95,7 +95,7 @@ export const translation: GuideTranslation = {
 		's0.b1': '62f19ee1e9fb34c3',
 		's1.heading': 'f95356ca142cc32c',
 		's1.b0.i0': '98e1807ee36d2ae0',
-		's1.b0.i1': '63ef622195f62b11',
+		's1.b0.i1': 'd42f61ebd1ea2829',
 		's1.b0.i2': '876f86b1b4e1070e',
 		's1.b0.i3': '4aa8c04940065d46',
 		's1.b1': '0d59321bed0664c0',

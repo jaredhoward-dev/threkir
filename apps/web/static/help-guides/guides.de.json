@@ -957,7 +957,7 @@
           },
           {
             "type": "p",
-            "text": "Um die Termine in deinen eigenen Kalender zu übernehmen, wähle **In Kalender eintragen**. Bei einer Serie kannst du **Diesen Termin eintragen** für einen Termin oder **Ganze Serie eintragen** für alle Termine wählen."
+            "text": "Um die Termine in deinen eigenen Kalender zu übernehmen, wähle **In Kalender eintragen**: Im Web steht es im Menü **Aktionen für das Event** oben im Event, in der Handy-App ist es ein Button auf dem Bildschirm des Events. Bei einer Serie kannst du **Diesen Termin eintragen** für einen Termin oder **Ganze Serie eintragen** für alle Termine wählen."
           }
         ]
       },
@@ -972,7 +972,7 @@
             "type": "steps",
             "items": [
               "Öffne das Event im Web und wähle den Termin, den du absagen musst.",
-              "Wähle **Diesen Termin absagen**.",
+              "Öffne oben im Event **Aktionen für das Event** und wähle **Diesen Termin absagen**.",
               "Gib einen **Grund (optional)** an, etwa eine überflutete Strecke oder einen Feiertag, und bestätige. Wähle **Beibehalten**, falls du es dir anders überlegst."
             ]
           },
@@ -1324,7 +1324,7 @@
             "type": "steps",
             "items": [
               "Öffne den Kurs im Web. Wiederholt er sich, wähle mit **Termin auswählen** das Datum, das du absagst.",
-              "Drücke **Diesen Termin absagen**.",
+              "Öffne oben im Kurs **Aktionen für das Event** und drücke **Diesen Termin absagen**.",
               "Der Dialog erklärt, dass nur dieser Termin abgesagt wird und der Rest der Serie unberührt bleibt. Bei einem bezahlten Kurs ergänzt er: **Alle Angemeldeten für diesen Termin bekommen den vollen Betrag erstattet, unabhängig von den Erstattungsbedingungen.**",
               "Gib optional einen **Grund (optional)** an und drücke dann zur Bestätigung erneut **Diesen Termin absagen** oder **Beibehalten**, um abzubrechen."
             ]
@@ -3140,7 +3140,7 @@
           },
           {
             "type": "p",
-            "text": "Linien erscheinen, sobald das Event mit mindestens einer Strecke gespeichert ist. Öffne das Event, wähle **Event bearbeiten** und suche **Start- und Ziellinien**. Jede Strecke hat eine Karte und eine Zeile pro Linie, die angibt, woher die Linie stammt: **Aus der Route**, **Von einem Veranstalter gesetzt** oder **Keine**."
+            "text": "Linien erscheinen, sobald das Event mit mindestens einer Strecke gespeichert ist. Öffne das Event, öffne oben **Aktionen für das Event**, wähle **Event bearbeiten** und suche **Start- und Ziellinien**. Jede Strecke hat eine Karte und eine Zeile pro Linie, die angibt, woher die Linie stammt: **Aus der Route**, **Von einem Veranstalter gesetzt** oder **Keine**."
           },
           {
             "type": "note",
@@ -4280,7 +4280,7 @@
               "Die Eventseite nennt die Strecke und öffnet ihre Seite. **Streckenzeiten von diesem Lauf** listet die Zeiten, die Teilnehmende des Laufs auf der Strecke gelaufen sind, von 30 Minuten vor dem Start bis 2 Stunden danach. Es sind Zeiten, keine Platzierungen, und du siehst nur Zeiten aus Läufen, die du sehen darfst.",
               "Bei einem wöchentlichen Lauf behält die Liste die Zeiten des letzten Laufs noch einen Tag lang und geht dann zur nächsten Woche über.",
               "Eine Streckenseite listet die nächsten fünf Gruppenläufe auf ihr unter **Gruppenläufe auf dieser Strecke**, und eine Parkseite listet die im Park unter **Gruppenläufe in diesem Park**. Gibt es mehr als fünf, zeigt eine Schaltfläche unter der Liste die nächsten an.",
-              "Um die Strecke später zu ändern, bearbeite das Event, oder wähle **Strecke entfernen**, um sie zu entfernen. In der App findet ein Organisator **Event bearbeiten** auf dem Bildschirm des Events."
+              "Um die Strecke später zu ändern, bearbeite das Event, oder wähle **Strecke entfernen**, um sie zu entfernen. Ein Organisator findet **Event bearbeiten** im Web im Menü **Aktionen für das Event** oben im Event und in der App auf dem Bildschirm des Events."
             ]
           }
         ]

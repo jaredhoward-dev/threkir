@@ -32,7 +32,7 @@ export const guide: Guide = {
 				},
 				{
 					type: 'p',
-					text: 'Lines appear once the event is saved with at least one course. Open the event, choose **Edit event** and find **Start and finish lines**. Each course has a map and a row for each line, which says where the line came from: **From the route**, **Placed by an organiser** or **None**.',
+					text: 'Lines appear once the event is saved with at least one course. Open the event, open **Event actions** at the top, choose **Edit event** and find **Start and finish lines**. Each course has a map and a row for each line, which says where the line came from: **From the route**, **Placed by an organiser** or **None**.',
 				},
 				{
 					type: 'note',

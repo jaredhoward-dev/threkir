@@ -957,7 +957,7 @@
           },
           {
             "type": "p",
-            "text": "To put the dates in your own calendar, select **Add to calendar**. On a series you can choose **Add this occurrence** for one date or **Add whole series** for every date."
+            "text": "To put the dates in your own calendar, select **Add to calendar**: on the web it is in the **Event actions** menu at the top of the event, and in the phone app it is a button on the event's screen. On a series you can choose **Add this occurrence** for one date or **Add whole series** for every date."
           }
         ]
       },
@@ -972,7 +972,7 @@
             "type": "steps",
             "items": [
               "Open the event on the web and pick the date you need to cancel.",
-              "Select **Cancel this occurrence**.",
+              "Open **Event actions** at the top of the event and select **Cancel this occurrence**.",
               "Add a **Reason (optional)**, such as a flooded course or a public holiday, and confirm. Select **Keep it** if you change your mind."
             ]
           },
@@ -1324,7 +1324,7 @@
             "type": "steps",
             "items": [
               "Open the class on the web. If it repeats, use **Pick an occurrence** to choose the date you are calling off.",
-              "Press **Cancel this occurrence**.",
+              "Open **Event actions** at the top of the class and press **Cancel this occurrence**.",
               "The dialog explains that only this occurrence is called off and the rest of the series is unaffected. On a paid class it adds: **Everyone registered for this occurrence is refunded in full, whatever the refund policy says.**",
               "Optionally add a **Reason (optional)**, then press **Cancel this occurrence** again to confirm, or **Keep it** to back out."
             ]
@@ -3140,7 +3140,7 @@
           },
           {
             "type": "p",
-            "text": "Lines appear once the event is saved with at least one course. Open the event, choose **Edit event** and find **Start and finish lines**. Each course has a map and a row for each line, which says where the line came from: **From the route**, **Placed by an organiser** or **None**."
+            "text": "Lines appear once the event is saved with at least one course. Open the event, open **Event actions** at the top, choose **Edit event** and find **Start and finish lines**. Each course has a map and a row for each line, which says where the line came from: **From the route**, **Placed by an organiser** or **None**."
           },
           {
             "type": "note",
@@ -4280,7 +4280,7 @@
               "The event page names the course and opens its page. **Course times from this run** lists the times that people going to the run set on the course, from 30 minutes before the start to 2 hours after. They are times, not race places, and you only see times from runs you are allowed to see.",
               "For a weekly run, the list keeps the latest run's times for a day after it, then moves on to the next week.",
               "A course page lists the next five group runs on it under **Group runs on this course**, and a park page lists those in the park under **Group runs in this park**. When there are more than five, a button under the list shows the next ones.",
-              "To change the course later, edit the event, or select **Remove course** to take it off. On the phone, an organiser's **Edit event** is on the event's screen."
+              "To change the course later, edit the event, or select **Remove course** to take it off. An organiser finds **Edit event** in the **Event actions** menu at the top of the event on the web, and on the event's screen on the phone."
             ]
           }
         ]

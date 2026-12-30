@@ -27,7 +27,7 @@ export const translation: GuideTranslation = {
 				},
 				{
 					type: 'p',
-					text: 'Linien erscheinen, sobald das Event mit mindestens einer Strecke gespeichert ist. Öffne das Event, wähle **Event bearbeiten** und suche **Start- und Ziellinien**. Jede Strecke hat eine Karte und eine Zeile pro Linie, die angibt, woher die Linie stammt: **Aus der Route**, **Von einem Veranstalter gesetzt** oder **Keine**.',
+					text: 'Linien erscheinen, sobald das Event mit mindestens einer Strecke gespeichert ist. Öffne das Event, öffne oben **Aktionen für das Event**, wähle **Event bearbeiten** und suche **Start- und Ziellinien**. Jede Strecke hat eine Karte und eine Zeile pro Linie, die angibt, woher die Linie stammt: **Aus der Route**, **Von einem Veranstalter gesetzt** oder **Keine**.',
 				},
 				{
 					type: 'note',
@@ -122,7 +122,7 @@ export const translation: GuideTranslation = {
 		's0.b1': 'e18c2ba36732dafb',
 		's1.heading': '6ae01aac1742fa11',
 		's1.b0': '98879a39846cccd2',
-		's1.b1': '1121c7b877f6a658',
+		's1.b1': '745146bf558d7bd5',
 		's1.b2': '5d09b8607f6a2f22',
 		's2.heading': 'b839a49fc88eb9bb',
 		's2.b0.i0': 'f9a4dd08d366b730',

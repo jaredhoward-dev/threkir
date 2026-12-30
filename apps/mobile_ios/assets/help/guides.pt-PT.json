@@ -957,7 +957,7 @@
           },
           {
             "type": "p",
-            "text": "Para pôr as datas no seu próprio calendário, selecione **Adicionar ao calendário**. Numa série, pode escolher **Adicionar esta ocorrência** para uma só data ou **Adicionar toda a série** para todas as datas."
+            "text": "Para pôr as datas no seu próprio calendário, selecione **Adicionar ao calendário**: na web está no menu **Ações do evento**, no topo do evento, e na app do telemóvel é um botão no ecrã do evento. Numa série, pode escolher **Adicionar esta ocorrência** para uma só data ou **Adicionar toda a série** para todas as datas."
           }
         ]
       },
@@ -972,7 +972,7 @@
             "type": "steps",
             "items": [
               "Abra o evento na web e escolha a data que precisa de cancelar.",
-              "Selecione **Cancelar esta ocorrência**.",
+              "Abra **Ações do evento**, no topo do evento, e selecione **Cancelar esta ocorrência**.",
               "Adicione um **Motivo (opcional)**, como um percurso inundado ou um feriado, e confirme. Selecione **Manter** se mudar de ideias."
             ]
           },
@@ -1324,7 +1324,7 @@
             "type": "steps",
             "items": [
               "Abra a aula na web. Se se repetir, use **Escolha uma ocorrência** para escolher a data que vai cancelar.",
-              "Prima **Cancelar esta ocorrência**.",
+              "Abra **Ações do evento**, no topo da aula, e prima **Cancelar esta ocorrência**.",
               "A caixa de diálogo explica que só esta ocorrência é cancelada e que o resto da série não é afetado. Numa aula paga, acrescenta: **Todas as pessoas inscritas nesta ocorrência são reembolsadas na totalidade, seja qual for a política de reembolso.**",
               "Se quiser, adicione um **Motivo (opcional)** e prima de novo **Cancelar esta ocorrência** para confirmar, ou **Manter** para desistir."
             ]
@@ -3140,7 +3140,7 @@
           },
           {
             "type": "p",
-            "text": "As linhas aparecem quando o evento é guardado com pelo menos um percurso. Abra o evento, escolha **Editar evento** e encontre **Linhas de partida e chegada**. Cada percurso tem um mapa e uma entrada para cada linha, que indica de onde veio a linha: **Da rota**, **Colocada por um organizador** ou **Nenhuma**."
+            "text": "As linhas aparecem quando o evento é guardado com pelo menos um percurso. Abra o evento, abra **Ações do evento** no topo, escolha **Editar evento** e encontre **Linhas de partida e chegada**. Cada percurso tem um mapa e uma entrada para cada linha, que indica de onde veio a linha: **Da rota**, **Colocada por um organizador** ou **Nenhuma**."
           },
           {
             "type": "note",
@@ -4280,7 +4280,7 @@
               "A página do evento indica o percurso e abre a página dele. **Tempos no percurso nesta corrida** lista os tempos que as pessoas que vão à corrida fizeram no percurso, desde 30 minutos antes da partida até 2 horas depois. São tempos, não classificações de prova, e só vê os tempos das corridas que tem permissão para ver.",
               "Numa corrida semanal, a lista mantém os tempos da última corrida durante um dia e depois passa para a semana seguinte.",
               "A página de um percurso lista as próximas cinco corridas de grupo nele em **Corridas de grupo neste percurso**, e a página de um parque lista as do parque em **Corridas de grupo neste parque**. Quando há mais de cinco, um botão por baixo da lista mostra as seguintes.",
-              "Para mudar o percurso mais tarde, edite o evento, ou selecione **Remover percurso** para o retirar. No telemóvel, quem organiza encontra **Editar evento** no ecrã do evento."
+              "Para mudar o percurso mais tarde, edite o evento, ou selecione **Remover percurso** para o retirar. Quem organiza encontra **Editar evento** no menu **Ações do evento**, no topo do evento, na web, e no ecrã do evento no telemóvel."
             ]
           }
         ]

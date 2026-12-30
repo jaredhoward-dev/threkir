@@ -98,7 +98,7 @@ export const translation: GuideTranslation = {
 						"La página del evento nombra el recorrido y abre su página. **Tiempos del recorrido en esta salida** muestra los tiempos que hicieron en el recorrido las personas que van a la salida, desde 30 minutos antes de la salida hasta 2 horas después. Son tiempos, no puestos de carrera, y solo ves los tiempos de las carreras que puedes ver.",
 						"En una salida semanal, la lista mantiene los tiempos de la última salida durante un día y después pasa a la semana siguiente.",
 						"La página de un recorrido muestra las próximas cinco quedadas en él en **Quedadas en este recorrido**, y la página de un parque muestra las del parque en **Quedadas en este parque**. Si hay más de cinco, un botón debajo de la lista muestra las siguientes.",
-						"Para cambiar el recorrido más adelante, edita el evento, o selecciona **Quitar recorrido** para quitarlo. En el teléfono, quien organiza encuentra **Editar evento** en la pantalla del evento.",
+						"Para cambiar el recorrido más adelante, edita el evento, o selecciona **Quitar recorrido** para quitarlo. Quien organiza encuentra **Editar evento** en el menú **Acciones del evento**, en la parte superior del evento, en la web, y en la pantalla del evento en el teléfono.",
 					],
 				},
 			],
@@ -147,6 +147,6 @@ export const translation: GuideTranslation = {
 		"s7.b1.i2": "ffe0c2cbcc6240ad",
 		"s7.b1.i3": "d9ebdfe0790f24f8",
 		"s7.b1.i4": "960dc887efdc98d4",
-		"s7.b1.i5": "abb69fa4b69d6701",
+		"s7.b1.i5": "c2e8cbad9e10d6ca",
 	},
 };

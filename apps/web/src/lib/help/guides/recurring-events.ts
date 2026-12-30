@@ -55,7 +55,7 @@ export const guide: Guide = {
 				},
 				{
 					type: 'p',
-					text: 'To put the dates in your own calendar, select **Add to calendar**. On a series you can choose **Add this occurrence** for one date or **Add whole series** for every date.',
+					text: 'To put the dates in your own calendar, select **Add to calendar**: on the web it is in the **Event actions** menu at the top of the event, and in the phone app it is a button on the event\'s screen. On a series you can choose **Add this occurrence** for one date or **Add whole series** for every date.',
 				},
 			],
 		},
@@ -70,7 +70,7 @@ export const guide: Guide = {
 					type: 'steps',
 					items: [
 						'Open the event on the web and pick the date you need to cancel.',
-						'Select **Cancel this occurrence**.',
+						'Open **Event actions** at the top of the event and select **Cancel this occurrence**.',
 						'Add a **Reason (optional)**, such as a flooded course or a public holiday, and confirm. Select **Keep it** if you change your mind.',
 					],
 				},
