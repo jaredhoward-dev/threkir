@@ -1059,8 +1059,8 @@
 			{#if distance > 0}
 				<div class="time-estimate">
 					<span class="time-value">{estimatedTime}</span>
-					<div class="pace-input">
-						<span class="pace-label">{m('routeNew.paceAt')}</span>
+					<div class="pace-input" role="group" aria-labelledby="route-pace-label" aria-describedby="route-pace-hint">
+						<span class="pace-label field-label" id="route-pace-label">{m('routeNew.paceLabel')}</span>
 						<input
 							type="number"
 							min="2"
@@ -1181,7 +1181,7 @@
 			{#if showDistanceTarget}
 				<div class="target-panel">
 					<div class="ai-request">
-						<span class="section-label">{m('routeNew.aiRequestLabel')}</span>
+						<label class="section-label" for="route-ai-request">{m('routeNew.aiRequestLabel')}</label>
 						<p class="ai-request-hint" id="route-ai-request-hint">{m('routeNew.aiRequestHint')}</p>
 						<form
 							class="ai-request-form"
@@ -1189,10 +1189,10 @@
 						>
 							<input
 								type="text"
+								id="route-ai-request"
 								class="ai-request-input"
 								bind:value={nlRequest}
 								placeholder={m('routeNew.aiRequestPlaceholder')}
-								aria-label={m('routeNew.aiRequestLabel')}
 								readonly={nlBusy}
 								aria-describedby="route-ai-request-hint"
 							/>
@@ -1271,24 +1271,28 @@
 					</div>
 					<!-- Keyboard alternative to map-tap (WCAG 2.1.1). -->
 					<form class="coord-entry" onsubmit={(e) => { e.preventDefault(); applyCoords('start'); }}>
-						<input
-							class="coord-input"
-							type="text"
-							inputmode="decimal"
-							bind:value={startLatInput}
-							aria-label={m('routeNew.startLatitude')}
-							placeholder={m('routeNew.latPlaceholder')}
-							aria-describedby="route-start-coord-hint"
-						/>
-						<input
-							class="coord-input"
-							type="text"
-							inputmode="decimal"
-							bind:value={startLngInput}
-							aria-label={m('routeNew.startLongitude')}
-							placeholder={m('routeNew.lngPlaceholder')}
-							aria-describedby="route-start-coord-hint"
-						/>
+						<label class="coord-field">
+							<span class="coord-label">{m('routeNew.latitude')}</span>
+							<input
+								class="coord-input"
+								type="text"
+								inputmode="decimal"
+								bind:value={startLatInput}
+								aria-label={m('routeNew.startLatitude')}
+								aria-describedby="route-start-coord-hint"
+							/>
+						</label>
+						<label class="coord-field">
+							<span class="coord-label">{m('routeNew.longitude')}</span>
+							<input
+								class="coord-input"
+								type="text"
+								inputmode="decimal"
+								bind:value={startLngInput}
+								aria-label={m('routeNew.startLongitude')}
+								aria-describedby="route-start-coord-hint"
+							/>
+						</label>
 						<button type="submit" class="btn btn-sm btn-secondary">{m('routeNew.setStart')}</button>
 					</form>
 					<p class="builder-hint" id="route-start-coord-hint">{m('routeNew.startCoordHint')}</p>
@@ -1324,24 +1328,28 @@
 					</div>
 					<!-- Keyboard alternative to map-tap (WCAG 2.1.1). -->
 					<form class="coord-entry" onsubmit={(e) => { e.preventDefault(); applyCoords('end'); }}>
-						<input
-							class="coord-input"
-							type="text"
-							inputmode="decimal"
-							bind:value={endLatInput}
-							aria-label={m('routeNew.endLatitude')}
-							placeholder={m('routeNew.latPlaceholder')}
-							aria-describedby="route-end-coord-hint"
-						/>
-						<input
-							class="coord-input"
-							type="text"
-							inputmode="decimal"
-							bind:value={endLngInput}
-							aria-label={m('routeNew.endLongitude')}
-							placeholder={m('routeNew.lngPlaceholder')}
-							aria-describedby="route-end-coord-hint"
-						/>
+						<label class="coord-field">
+							<span class="coord-label">{m('routeNew.latitude')}</span>
+							<input
+								class="coord-input"
+								type="text"
+								inputmode="decimal"
+								bind:value={endLatInput}
+								aria-label={m('routeNew.endLatitude')}
+								aria-describedby="route-end-coord-hint"
+							/>
+						</label>
+						<label class="coord-field">
+							<span class="coord-label">{m('routeNew.longitude')}</span>
+							<input
+								class="coord-input"
+								type="text"
+								inputmode="decimal"
+								bind:value={endLngInput}
+								aria-label={m('routeNew.endLongitude')}
+								aria-describedby="route-end-coord-hint"
+							/>
+						</label>
 						<button type="submit" class="btn btn-sm btn-secondary">{m('routeNew.setEnd')}</button>
 					</form>
 					<p class="builder-hint" id="route-end-coord-hint">{m('routeNew.endCoordHint')}</p>
@@ -2192,6 +2200,24 @@
 		display: flex;
 		gap: var(--space-xs);
 		margin-bottom: var(--space-sm);
+	}
+	.coord-entry:has(.coord-field) {
+		align-items: flex-end;
+	}
+	.coord-field {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+		flex: 1;
+		min-inline-size: 0;
+	}
+	.coord-label {
+		font-size: 0.72rem;
+		color: var(--color-text-secondary);
+	}
+	.coord-field .coord-input {
+		inline-size: 100%;
+		flex: none;
 	}
 	.coord-input {
 		inline-size: 4.5rem;
