@@ -18,7 +18,8 @@ Per `docs/features/paywall.md`: features in the Pro tier should refuse access fo
    - Not in `PUBLIC_*` env (a `PUBLIC_BYPASS_PAYWALL` in prod is a public feature flag)
 4. **RevenueCat / receipt validation.** If subscription state is set client-side then synced, confirm the server doesn't trust the client claim — a `subscriptions.tier = 'pro'` write must come from a webhook with HMAC verification, not from the user's own session.
 5. **Coach quota (specific concern).** `get_coach_usage` + `is_pro` gate the daily cap. Verify the function body actually does the math server-side and the client doesn't pass a "remaining" count that the server trusts.
-6. **Race conditions.** A user upgrades → calls Pro feature → downgrades. Is there a window where the gate uses a stale tier? `is_pro` should be a function over the latest `subscriptions` row, not a cached column on `user_profiles`.
+6. **RPC-gated perks (the self-adjusting plan).** `plan_auto_adjust` is a perk on a free screen, so its only gate is the RPC. Read the latest definition of `apply_plan_adjustment` across the migrations: it must check plan ownership, then `public.is_pro()`, and raise SQLSTATE `PADJ1` (`pro_required`) before any write. Confirm `plan_adjustments` has no client INSERT / UPDATE / DELETE grant or policy (a direct table write would skip the RPC), that `revert_plan_adjustment` is owner-only and **not** Pro-gated, and that no client treats the "what Pro would adjust" line as a write. Confirm the key is absent from `PRO_ONLY_FEATURES`: a `<ProGate>` on the plan page would lock a free screen.
+7. **Race conditions.** A user upgrades → calls Pro feature → downgrades. Is there a window where the gate uses a stale tier? `is_pro` should be a function over the latest `subscriptions` row, not a cached column on `user_profiles`.
 
 ## Report
 
@@ -33,6 +34,8 @@ For each: feature name, the missing or weak gate, the file:line of both client a
 - `docs/features/paywall.md` — feature registry + tier definitions
 - `apps/web/src/lib/components/ProGate.svelte` — the canonical client-side gate pattern
 - Edge Functions and RPC migrations that mention `is_pro`
+- `apps/backend/supabase/migrations/20280731100000_plan_adjustments.sql` — the `apply_plan_adjustment` / `revert_plan_adjustment` RPCs
+- `apps/web/src/lib/paywall_guards.test.ts` — the source guards that pin the gates
 - `apps/backend/supabase/migrations/20260429_001_subscription_paywall.sql`
 - `docs/architecture/decisions.md` — search "subscription", "paywall", "tier"
 
