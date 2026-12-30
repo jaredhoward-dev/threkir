@@ -26,7 +26,7 @@ export const translation: GuideTranslation = {
 					type: 'steps',
 					items: [
 						'Ouvrez le cours sur le web. S\'il se répète, utilisez **Choisir une occurrence** pour sélectionner la date que vous annulez.',
-						'Appuyez sur **Annuler cette occurrence**.',
+						'Ouvrez **Actions de l\'événement** en haut du cours et appuyez sur **Annuler cette occurrence**.',
 						'La boîte de dialogue explique que seule cette occurrence est annulée et que le reste de la série n\'est pas touché. Pour un cours payant, elle ajoute : **Toutes les personnes inscrites à cette occurrence sont remboursées intégralement, quelle que soit la politique de remboursement.**',
 						'Ajoutez si vous le souhaitez un **Motif (facultatif)**, puis appuyez de nouveau sur **Annuler cette occurrence** pour confirmer, ou sur **Conserver** pour renoncer.',
 					],
@@ -95,7 +95,7 @@ export const translation: GuideTranslation = {
 		's0.b1': '62f19ee1e9fb34c3',
 		's1.heading': 'f95356ca142cc32c',
 		's1.b0.i0': '98e1807ee36d2ae0',
-		's1.b0.i1': '63ef622195f62b11',
+		's1.b0.i1': 'd42f61ebd1ea2829',
 		's1.b0.i2': '876f86b1b4e1070e',
 		's1.b0.i3': '4aa8c04940065d46',
 		's1.b1': '0d59321bed0664c0',

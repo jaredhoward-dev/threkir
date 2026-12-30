@@ -98,7 +98,7 @@ export const translation: GuideTranslation = {
 						"Die Eventseite nennt die Strecke und öffnet ihre Seite. **Streckenzeiten von diesem Lauf** listet die Zeiten, die Teilnehmende des Laufs auf der Strecke gelaufen sind, von 30 Minuten vor dem Start bis 2 Stunden danach. Es sind Zeiten, keine Platzierungen, und du siehst nur Zeiten aus Läufen, die du sehen darfst.",
 						"Bei einem wöchentlichen Lauf behält die Liste die Zeiten des letzten Laufs noch einen Tag lang und geht dann zur nächsten Woche über.",
 						"Eine Streckenseite listet die nächsten fünf Gruppenläufe auf ihr unter **Gruppenläufe auf dieser Strecke**, und eine Parkseite listet die im Park unter **Gruppenläufe in diesem Park**. Gibt es mehr als fünf, zeigt eine Schaltfläche unter der Liste die nächsten an.",
-						"Um die Strecke später zu ändern, bearbeite das Event, oder wähle **Strecke entfernen**, um sie zu entfernen. In der App findet ein Organisator **Event bearbeiten** auf dem Bildschirm des Events.",
+						"Um die Strecke später zu ändern, bearbeite das Event, oder wähle **Strecke entfernen**, um sie zu entfernen. Ein Organisator findet **Event bearbeiten** im Web im Menü **Aktionen für das Event** oben im Event und in der App auf dem Bildschirm des Events.",
 					],
 				},
 			],
@@ -147,6 +147,6 @@ export const translation: GuideTranslation = {
 		"s7.b1.i2": "ffe0c2cbcc6240ad",
 		"s7.b1.i3": "d9ebdfe0790f24f8",
 		"s7.b1.i4": "960dc887efdc98d4",
-		"s7.b1.i5": "abb69fa4b69d6701",
+		"s7.b1.i5": "c2e8cbad9e10d6ca",
 	},
 };

@@ -26,7 +26,7 @@ export const translation: GuideTranslation = {
 					type: 'steps',
 					items: [
 						'Abra a aula na web. Se ela se repete, use **Escolha uma ocorrência** para selecionar a data que você vai cancelar.',
-						'Clique em **Cancelar esta ocorrência**.',
+						'Abra **Ações do evento**, no topo da aula, e clique em **Cancelar esta ocorrência**.',
 						'A caixa de diálogo explica que apenas esta ocorrência é cancelada e que o resto da série não é afetado. Em uma aula paga, ela acrescenta: **Todas as pessoas inscritas nesta ocorrência recebem o reembolso integral, independentemente da política de reembolso.**',
 						'Se quiser, adicione um **Motivo (opcional)** e clique em **Cancelar esta ocorrência** de novo para confirmar, ou em **Manter** para desistir.',
 					],
@@ -95,7 +95,7 @@ export const translation: GuideTranslation = {
 		's0.b1': '62f19ee1e9fb34c3',
 		's1.heading': 'f95356ca142cc32c',
 		's1.b0.i0': '98e1807ee36d2ae0',
-		's1.b0.i1': '63ef622195f62b11',
+		's1.b0.i1': 'd42f61ebd1ea2829',
 		's1.b0.i2': '876f86b1b4e1070e',
 		's1.b0.i3': '4aa8c04940065d46',
 		's1.b1': '0d59321bed0664c0',

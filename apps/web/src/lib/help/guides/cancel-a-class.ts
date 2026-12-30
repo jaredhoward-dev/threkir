@@ -32,7 +32,7 @@ export const guide: Guide = {
 					type: 'steps',
 					items: [
 						'Open the class on the web. If it repeats, use **Pick an occurrence** to choose the date you are calling off.',
-						'Press **Cancel this occurrence**.',
+						'Open **Event actions** at the top of the class and press **Cancel this occurrence**.',
 						'The dialog explains that only this occurrence is called off and the rest of the series is unaffected. On a paid class it adds: **Everyone registered for this occurrence is refunded in full, whatever the refund policy says.**',
 						'Optionally add a **Reason (optional)**, then press **Cancel this occurrence** again to confirm, or **Keep it** to back out.'
 					]

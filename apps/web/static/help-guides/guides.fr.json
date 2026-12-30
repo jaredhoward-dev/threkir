@@ -957,7 +957,7 @@
           },
           {
             "type": "p",
-            "text": "Pour ajouter les dates à votre propre calendrier, sélectionnez **Ajouter au calendrier**. Pour une série, vous pouvez choisir **Ajouter cette occurrence** pour une seule date ou **Ajouter toute la série** pour toutes les dates."
+            "text": "Pour ajouter les dates à votre propre calendrier, sélectionnez **Ajouter au calendrier** : sur le web, il se trouve dans le menu **Actions de l'événement** en haut de l'événement ; dans l'app mobile, c'est un bouton sur l'écran de l'événement. Pour une série, vous pouvez choisir **Ajouter cette occurrence** pour une seule date ou **Ajouter toute la série** pour toutes les dates."
           }
         ]
       },
@@ -972,7 +972,7 @@
             "type": "steps",
             "items": [
               "Ouvrez l'événement sur le web et choisissez la date à annuler.",
-              "Sélectionnez **Annuler cette occurrence**.",
+              "Ouvrez **Actions de l'événement** en haut de l'événement et sélectionnez **Annuler cette occurrence**.",
               "Ajoutez un **Motif (facultatif)**, par exemple un parcours inondé ou un jour férié, et confirmez. Sélectionnez **Conserver** si vous changez d'avis."
             ]
           },
@@ -1324,7 +1324,7 @@
             "type": "steps",
             "items": [
               "Ouvrez le cours sur le web. S'il se répète, utilisez **Choisir une occurrence** pour sélectionner la date que vous annulez.",
-              "Appuyez sur **Annuler cette occurrence**.",
+              "Ouvrez **Actions de l'événement** en haut du cours et appuyez sur **Annuler cette occurrence**.",
               "La boîte de dialogue explique que seule cette occurrence est annulée et que le reste de la série n'est pas touché. Pour un cours payant, elle ajoute : **Toutes les personnes inscrites à cette occurrence sont remboursées intégralement, quelle que soit la politique de remboursement.**",
               "Ajoutez si vous le souhaitez un **Motif (facultatif)**, puis appuyez de nouveau sur **Annuler cette occurrence** pour confirmer, ou sur **Conserver** pour renoncer."
             ]
@@ -3140,7 +3140,7 @@
           },
           {
             "type": "p",
-            "text": "Les lignes apparaissent une fois l'événement enregistré avec au moins un parcours. Ouvrez l'événement, choisissez **Modifier l'événement** et repérez **Lignes de départ et d'arrivée**. Chaque parcours a une carte et une rangée par ligne, qui indique d'où vient la ligne : **Issue de l'itinéraire**, **Placée par un organisateur** ou **Aucune**."
+            "text": "Les lignes apparaissent une fois l'événement enregistré avec au moins un parcours. Ouvrez l'événement, ouvrez **Actions de l'événement** en haut, choisissez **Modifier l'événement** et repérez **Lignes de départ et d'arrivée**. Chaque parcours a une carte et une rangée par ligne, qui indique d'où vient la ligne : **Issue de l'itinéraire**, **Placée par un organisateur** ou **Aucune**."
           },
           {
             "type": "note",
@@ -4280,7 +4280,7 @@
               "La page de l'événement nomme le parcours et ouvre sa page. **Temps sur le parcours lors de cette sortie** liste les temps réalisés sur le parcours par les personnes inscrites à la sortie, de 30 minutes avant le départ à 2 heures après. Ce sont des temps, pas des places de course, et vous ne voyez que les temps des sorties que vous avez le droit de voir.",
               "Pour une sortie hebdomadaire, la liste garde les temps de la dernière sortie pendant une journée, puis passe à la semaine suivante.",
               "La page d'un parcours liste les cinq prochaines sorties de groupe sur ce parcours sous **Sorties de groupe sur ce parcours**, et la page d'un parc liste celles du parc sous **Sorties de groupe dans ce parc**. S'il y en a plus de cinq, un bouton sous la liste affiche les suivantes.",
-              "Pour changer de parcours plus tard, modifiez l'événement, ou sélectionnez **Retirer le parcours** pour le retirer. Sur le téléphone, un organisateur trouve **Modifier l'événement** sur l'écran de l'événement."
+              "Pour changer de parcours plus tard, modifiez l'événement, ou sélectionnez **Retirer le parcours** pour le retirer. Un organisateur trouve **Modifier l'événement** dans le menu **Actions de l'événement** en haut de l'événement sur le web, et sur l'écran de l'événement sur le téléphone."
             ]
           }
         ]
