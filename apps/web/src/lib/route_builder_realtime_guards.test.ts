@@ -508,7 +508,7 @@ test('routes/new/+page.svelte: a generation is stopped once the choices it was a
 	// the loop drawn from the old one (decisions § 3634).
 	const src = read('src/routes/routes/new/+page.svelte');
 	const key = src.match(/const generateInputs = \$derived\([\s\S]*?\n\t\);/)?.[0] ?? '';
-	for (const input of ['start: startPoint', 'end: endPoint', 'targetKm', 'surface: mode', 'preference', 'allowedStreets']) {
+	for (const input of ['start: startPoint', 'end: endPoint', 'targetKm', 'preference', 'allowedStreets']) {
 		assert.ok(key.includes(input), `${input} must be one of the choices a request belongs to`);
 	}
 	assert.match(
@@ -544,7 +544,12 @@ test('RouteBuilder: a stopped generation drops its request and leaves the map to
 	for (const name of ['clearWaypoints', 'invalidateCalculatedRoute', 'undoWaypoint', 'outAndBack']) {
 		assert.match(fn(name), /^[^\n]*\n\t\tstopGeneration\(\);/, `${name} must stop the generation first`);
 	}
-	assert.match(fn('cancelGeneration'), /isRouting = false/, 'Cancel must also end the matching of a drawing');
+	const match = fn('matchDrawing');
+	assert.ok(
+		match.indexOf('keepBeforeGeneration()') > 0 && match.indexOf('keepBeforeGeneration()') < match.indexOf('clearWaypoints()'),
+		'a drawing must keep what it replaces, so Cancel can put it back',
+	);
+	assert.match(match, /generation = run;/, 'Cancel must also end the matching of a drawing');
 	const leave = src.match(/\n\tonDestroy\(\(\) => \{[\s\S]*?\n\t\}\);/)?.[0] ?? '';
 	assert.ok(leave.includes('generation?.abort()') && leave.includes('routeVersion++'));
 	const click = src.match(/map\.on\('click', [\s\S]*?\n\t\t\}\);/)?.[0] ?? '';

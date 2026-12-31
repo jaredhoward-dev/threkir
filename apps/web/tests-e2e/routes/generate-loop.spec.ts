@@ -2171,7 +2171,7 @@ test.describe('/routes/new — generate-loop (mocked OSRM)', () => {
 		expect(line[0][0]).toBeCloseTo(OTHER_START.lng, 6);
 	});
 
-	test('the distance, the preference, the surface and the end each stop a loop asked for without them', async ({
+	test('the distance, the preference and the end each stop a loop asked for without them', async ({
 		page,
 		mockRoute,
 	}) => {
@@ -2184,7 +2184,6 @@ test.describe('/routes/new — generate-loop (mocked OSRM)', () => {
 		const changes = [
 			() => page.getByRole('button', { name: '10k', exact: true }).click(),
 			() => page.getByRole('radio').nth(1).check(),
-			() => page.locator('.mode-btn').nth(1).click(),
 			() =>
 				page.evaluate((p) => {
 					(
@@ -2410,6 +2409,39 @@ test.describe('/routes/new — generate-loop (mocked OSRM)', () => {
 		await expect(save).toBeEnabled();
 	});
 
+	test('the surface only says what is saved: changing it keeps the line and the loop on its way', async ({
+		page,
+		mockRoute,
+	}) => {
+		await page.getByRole('button', { name: /Generate a route by distance/ }).click();
+		await setStartViaHook(page, FIELD_START);
+		const generate = page.getByRole('button', { name: /Generate .* loop/i });
+		const save = page.getByRole('button', { name: /Save Route/ });
+		await generate.click();
+		await expect(save).toBeEnabled();
+		const line = await drawnLine(page);
+		const trail = page.locator('.mode-btn', { hasText: 'Trail' });
+		const road = page.locator('.mode-btn', { hasText: 'Road' });
+
+		await trail.click();
+		await expect(trail).toHaveClass(/active/);
+		expect(await drawnLine(page)).toEqual(line);
+		await expect(save).toBeEnabled();
+
+		const generator = await holdGenerator(mockRoute, page);
+		await page.getByRole('button', { name: '10k', exact: true }).click();
+		await generate.click();
+		await expect.poll(() => generator.asked.length).toBe(1);
+		await road.click();
+		await expect(road).toHaveClass(/active/);
+		await expect(page.getByTestId('route-generate-waiting')).toHaveText('');
+		expect(await drawnLine(page)).toEqual(line);
+		generator.answer(0);
+		await expect(save).toBeEnabled({ timeout: 15_000 });
+		expect(await drawnLine(page)).not.toEqual(line);
+		expect(generator.dropped).toEqual([]);
+	});
+
 	test('the note about a stopped generation is read out when the distance panel was closed', async ({
 		page,
 		mockRoute,
@@ -2423,7 +2455,7 @@ test.describe('/routes/new — generate-loop (mocked OSRM)', () => {
 		await expect(page.locator('.target-panel')).toHaveCount(0);
 
 		const region = await page.getByTestId('route-generate-waiting').elementHandle({ timeout: 5_000 });
-		await page.locator('.mode-btn').nth(1).click();
+		await setStartViaHook(page, OTHER_START);
 		await expect(page.getByTestId('route-generate-waiting')).toHaveText(STOPPED);
 		// The region that was already on the page, not a new one born with text.
 		expect(await region!.evaluate((el) => el.isConnected && el.textContent!.trim())).toBe(STOPPED);

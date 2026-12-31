@@ -349,6 +349,7 @@
 
 	function doClear() {
 		generating = null;
+		beforeDrawing = null;
 		builder?.clearWaypoints();
 		routed = false;
 		// The note is a claim about a specific served route; clearing the
@@ -717,7 +718,6 @@
 			start: startPoint,
 			end: endPoint,
 			targetKm,
-			surface: mode,
 			preference,
 			allowedStreets,
 		}),
@@ -725,6 +725,8 @@
 	/// The generation on its way: the choices it was asked for, and what the
 	/// page said about the route from before it.
 	let generating = $state.raw<{ inputs: string; before: ReturnType<typeof routeNotes> } | null>(null);
+	/// What the page said about the route a drawing is being matched to replace.
+	let beforeDrawing: ReturnType<typeof routeNotes> | null = null;
 	/// The last generation was stopped because the runner changed a choice.
 	let generateStopped = $state(false);
 	/// The choices the last answer was for, and the message that came with it.
@@ -761,15 +763,18 @@
 			preferenceOutcome,
 			strictOutcome,
 			answered,
+			artFidelity,
 		};
 	}
 
 	/// The builder has put the earlier route back, so what was said about it
 	/// holds again.
 	function handleGenerationStopped() {
-		if (!generating) return;
-		const { inputs, before } = generating;
+		const before = generating?.before ?? beforeDrawing;
+		if (!before) return;
+		const changed = generating !== null && generating.inputs !== generateInputs;
 		generating = null;
+		beforeDrawing = null;
 		({
 			routed,
 			routingError,
@@ -779,8 +784,9 @@
 			preferenceOutcome,
 			strictOutcome,
 			answered,
+			artFidelity,
 		} = before);
-		if (inputs === generateInputs) return;
+		if (!changed) return;
 		generateStopped = true;
 		showDistanceTarget = true;
 	}
@@ -1765,7 +1771,6 @@
 		<RouteBuilder
 			bind:this={builder}
 			{initialView}
-			{mode}
 			drawing={drawMode}
 			onartmatch={(f) => (artFidelity = f)}
 			onupdate={handleUpdate}
@@ -1779,6 +1784,7 @@
 				(preferenceOutcome = preferenceAsked ? { asked: preferenceAsked, applied } : null)}
 			onstrictoutcome={(outcome) => (strictOutcome = outcome)}
 			ongenerationstopped={handleGenerationStopped}
+			onmatching={(active) => (beforeDrawing = active ? routeNotes() : null)}
 			crossings={crossingPins}
 			{selectedCrossing}
 			oncrossing={readCrossing}
