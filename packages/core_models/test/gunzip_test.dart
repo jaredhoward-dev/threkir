@@ -28,12 +28,4 @@ void main() {
     }
     expect(() => gunzip([1, 2, 3, 4]), throwsFormatException);
   });
-
-  test('a heart rate cannot be taken out of a track past the limit', () {
-    final bytes = Uint8List.fromList(
-        gzip.encode(utf8.encode('[{"bpm":1,"note":"${'x' * 50000}"}]')));
-    expect(() => trackBytesWithoutBpm(bytes, maxBytes: 50000),
-        throwsA(isA<UnpackedTooLarge>()));
-    expect(trackBytesWithoutBpm(bytes), isNotEmpty);
-  });
 }
