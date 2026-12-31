@@ -24,8 +24,12 @@ const (
 // The plain loop is looked for last and only when no strict one can be served: on
 // a real map it takes many times what all the strict searches do. Every stage
 // stops on a clock that started with the request, and a stage cut short gives
-// what it had, so the whole answer comes inside via.PlainLimit. A far-point
-// search cut short leaves the reason undetermined.
+// what it had, so the whole answer comes inside via.PlainLimit. A plain search cut
+// short is served only when its best is in the band: a loop of some other length
+// is where it had got to, not the nearest there is.
+//
+// The strict searches wait for one of via.Slots. An ask that gets none inside its
+// strict time goes without them.
 func (g *Graph) searchViaPointFirst(ctx context.Context, startLat, startLng, targetM float64, via ViaPointOptions) CycleResult {
 	strict, cancelStrict := context.WithTimeout(ctx, cmp.Or(via.StrictLimit, viaStrictLimit))
 	defer cancelStrict()
@@ -38,38 +42,64 @@ func (g *Graph) searchViaPointFirst(ctx context.Context, startLat, startLng, tar
 	}
 	network := g.quietNetwork(strict, src, strictMaxCrossings, quietNetworkCapM)
 	stats := &ViaPointStats{}
-	unserved := func(reason StrictFallback, offer *QuietOffer) CycleResult {
-		res := g.searchCycle(plain, startLat, startLng, targetM, PrefNone)
-		stats.PlainOutOfTime = plain.Err() != nil
-		res.Unfinished = stats.PlainOutOfTime && res.Best == nil
-		res.QuietNetwork, res.ViaPoint, res.StrictFallback, res.QuietOffer = network, stats, reason, offer
-		return res
-	}
-	if !g.touchesQuiet(src) {
-		return unserved(StrictStartNotQuiet, nil)
-	}
-	served := func(best *QuietOffer, candidates []*Loop) CycleResult {
-		res := g.serveJudged(best, candidates, targetM, stats)
-		res.QuietNetwork = network
-		return res
+	reason := StrictStartNotQuiet
+	var offer *QuietOffer
+	if g.touchesQuiet(src) {
+		var res CycleResult
+		if res, reason, offer = g.strictInSlot(strict, src, targetM, network, via, stats); res.Best != nil {
+			res.QuietNetwork = network
+			return res
+		}
 	}
 
-	loops, viaBest, viaShort := g.viaPointFirst(strict, src, targetM, via, stats)
+	res := g.plainLoop(plain, startLat, startLng, targetM, stats)
+	res.QuietNetwork, res.ViaPoint, res.StrictFallback, res.QuietOffer = network, stats, reason, offer
+	return res
+}
+
+func (g *Graph) plainLoop(ctx context.Context, startLat, startLng, targetM float64, stats *ViaPointStats) CycleResult {
+	res := g.searchCycle(ctx, startLat, startLng, targetM, PrefNone)
+	stats.PlainOutOfTime = ctx.Err() != nil
+	if stats.PlainOutOfTime && (res.Best == nil || !inDistanceBand(res.Best.DistanceM, targetM)) {
+		return CycleResult{Unfinished: true}
+	}
+	return res
+}
+
+// strictInSlot runs strictStages in one of via.Slots, and gives the slot back
+// before the plain search.
+func (g *Graph) strictInSlot(ctx context.Context, src int32, targetM float64, network *QuietNetwork, via ViaPointOptions, stats *ViaPointStats) (CycleResult, StrictFallback, *QuietOffer) {
+	if !via.Slots.take(ctx) {
+		stats.NoSlot = true
+		return CycleResult{}, StrictUndetermined, nil
+	}
+	defer via.Slots.give()
+	return g.strictStages(ctx, src, targetM, network, via, stats)
+}
+
+// strictStages is every strict search in turn, inside ctx: the loop to serve, or
+// an empty result with the reason there is none and the shorter loop to offer.
+func (g *Graph) strictStages(ctx context.Context, src int32, targetM float64, network *QuietNetwork, via ViaPointOptions, stats *ViaPointStats) (CycleResult, StrictFallback, *QuietOffer) {
+	served := func(best *QuietOffer, candidates []*Loop) (CycleResult, StrictFallback, *QuietOffer) {
+		return g.serveJudged(best, candidates, targetM, stats), StrictServed, nil
+	}
+	loops, viaBest, viaShort, viaCut := g.viaPointFirst(ctx, src, targetM, via, stats)
 	if viaBest != nil && nearAsked(viaBest.Loop.DistanceM, targetM) {
 		return served(viaBest, loops)
 	}
 	outRadius, returnRadius := searchRadii(targetM)
 	stats.FarPointRun = true
-	far, capped := g.strictCandidates(strict, src, targetM, outRadius, returnRadius, strictMaxCrossings)
-	stats.FarPointOutOfTime = strict.Err() != nil
-	if best := g.judgeWithFar(strict, viaBest, g.withoutUTurns(far), targetM, via); best != nil {
+	far, capped := g.strictCandidates(ctx, src, targetM, outRadius, returnRadius, strictMaxCrossings)
+	stats.FarPointOutOfTime = ctx.Err() != nil
+	if best := g.judgeWithFar(ctx, viaBest, g.withoutUTurns(far), targetM, via); best != nil {
 		return served(best, g.withoutUTurns(append(loops, far...)))
 	}
 
 	// The via-point loops have had their padding.
-	far = g.shorterCandidates(strict, src, targetM, network, far)
-	far = g.withoutUTurns(g.finerCandidates(strict, src, targetM, network, far))
-	best, short := g.judgeStrict(strict, far, targetM)
+	far = g.shorterCandidates(ctx, src, targetM, network, far)
+	far, finerCut := g.finerCandidates(ctx, src, targetM, network, far)
+	far = g.withoutUTurns(far)
+	best, short := g.judgeStrict(ctx, far, targetM)
 	all := g.withoutUTurns(append(loops, far...))
 	if best != nil {
 		return served(best, all)
@@ -79,9 +109,40 @@ func (g *Graph) searchViaPointFirst(ctx context.Context, startLat, startLng, tar
 	}
 	reason := StrictUndetermined
 	if !stats.FarPointOutOfTime {
-		reason = g.unservedReason(strict, src, targetM, capped)
+		reason = g.unservedReason(ctx, src, targetM, capped, viaCut || finerCut)
 	}
-	return unserved(reason, g.shorterOffer(all, short, targetM))
+	return CycleResult{}, reason, g.shorterOffer(all, short, targetM)
+}
+
+// StrictSlots limits how many asks run their strict searches at once, as each
+// holds its own copy of the quiet streets round its start. Nil is no limit.
+type StrictSlots chan struct{}
+
+// NewStrictSlots allows n at once.
+func NewStrictSlots(n int) StrictSlots { return make(StrictSlots, n) }
+
+// take waits for a slot until ctx ends. A free one is taken even then.
+func (s StrictSlots) take(ctx context.Context) bool {
+	if s == nil {
+		return true
+	}
+	select {
+	case s <- struct{}{}:
+		return true
+	default:
+	}
+	select {
+	case s <- struct{}{}:
+		return true
+	case <-ctx.Done():
+		return false
+	}
+}
+
+func (s StrictSlots) give() {
+	if s != nil {
+		<-s
+	}
 }
 
 // ViaPointStats is what the via-point search did on one ask. It holds no
@@ -95,8 +156,11 @@ type ViaPointStats struct {
 	// FarPointOutOfTime is whether the clock stopped that search part way.
 	FarPointOutOfTime bool
 	// PlainOutOfTime is whether the clock stopped the search for the plain loop
-	// part way. What it had found by then is served.
+	// part way.
 	PlainOutOfTime bool
+	// NoSlot is whether the ask went without strict searches because none of
+	// ViaPointOptions.Slots came free in time.
+	NoSlot bool
 	// Tries is how many random loops were drawn before the count or the clock
 	// ran out.
 	Tries int
@@ -108,8 +172,8 @@ type ViaPointStats struct {
 }
 
 // viaPointFirst runs the via-point search and judges what it found, padding
-// included, inside its budget.
-func (g *Graph) viaPointFirst(ctx context.Context, src int32, targetM float64, via ViaPointOptions, stats *ViaPointStats) (loops []*Loop, best, short *QuietOffer) {
+// included, inside its budget. cut is whether that ran out.
+func (g *Graph) viaPointFirst(ctx context.Context, src int32, targetM float64, via ViaPointOptions, stats *ViaPointStats) (loops []*Loop, best, short *QuietOffer, cut bool) {
 	began := time.Now()
 	defer func() { stats.Took = time.Since(began) }()
 	whole, tries, cancel := via.limit(ctx)
@@ -118,7 +182,7 @@ func (g *Graph) viaPointFirst(ctx context.Context, src int32, targetM float64, v
 	stats.Tries, stats.OutOfTime = found.tries, found.tries < via.Tries && tries.Err() != nil
 	loops = found.loops()
 	best, short = g.judgeStrict(whole, loops, targetM)
-	return loops, best, short
+	return loops, best, short, stats.OutOfTime || whole.Err() != nil
 }
 
 // judgeWithFar is the better of the via-point search's best loop, which may be

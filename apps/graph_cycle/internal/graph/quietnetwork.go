@@ -129,14 +129,16 @@ func (g *Graph) shorterCandidates(ctx context.Context, src int32, targetM float6
 // finerCandidates looks again above the best loop in found. The far points one
 // aim samples can all miss a loop that an aim a little lower would find, so one
 // coarse pass can settle on a loop well short of the longest. It costs up to five
-// times the search that missed, so it gets half of what is left of the budget.
-func (g *Graph) finerCandidates(ctx context.Context, src int32, targetM float64, network *QuietNetwork, found []*Loop) []*Loop {
+// times the search that missed, so it gets half of what is left of the budget. cut
+// is whether that ran out.
+func (g *Graph) finerCandidates(ctx context.Context, src int32, targetM float64, network *QuietNetwork, found []*Loop) (all []*Loop, cut bool) {
 	if deadline, ok := ctx.Deadline(); ok {
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithTimeout(ctx, time.Until(deadline)/2)
 		defer cancel()
 	}
-	return g.searchBelow(ctx, src, targetM, network, found, finerAimStep, finerAims)
+	all = g.searchBelow(ctx, src, targetM, network, found, finerAimStep, finerAims)
+	return all, ctx.Err() != nil
 }
 
 func (g *Graph) searchBelow(ctx context.Context, src int32, targetM float64, network *QuietNetwork, found []*Loop, step float64, aims int) []*Loop {

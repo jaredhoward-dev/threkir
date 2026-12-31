@@ -17,7 +17,8 @@
 //     /health. Unset → guarded routes fail closed (403).
 //   - GRAPH_CYCLE_VIA_POINT  "on" runs the via-point search first on strict
 //     quiet asks. Unset, "off" or anything unrecognised leaves it off (viapoint.go).
-//   - GRAPH_CYCLE_VIA_POINT_TRIES, GRAPH_CYCLE_VIA_POINT_BUDGET_MS  its bounds.
+//   - GRAPH_CYCLE_VIA_POINT_TRIES, GRAPH_CYCLE_VIA_POINT_BUDGET_MS,
+//     GRAPH_CYCLE_VIA_POINT_CONCURRENT  its bounds.
 package main
 
 import (
@@ -64,7 +65,7 @@ func main() {
 		log.Error("via-point search left off", "err", err)
 	}
 	srv.ViaPoint = via
-	log.Info("strict search settings", "via_point_tries", via.Tries, "via_point_budget", via.Budget.String())
+	log.Info("strict search settings", "via_point_tries", via.Tries, "via_point_budget", via.Budget.String(), "via_point_concurrent", cap(via.Slots))
 	mux := http.NewServeMux()
 	srv.RegisterRoutes(mux)
 

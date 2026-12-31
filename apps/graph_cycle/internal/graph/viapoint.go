@@ -28,7 +28,11 @@ const (
 	viaPointsPerM   = 4000.0
 	viaPointsMax    = 6
 	viaMaxShortKept = 256
-	viaSeed         = 1
+	// viaMaxReach is how many map nodes one search takes in, nearest first. It
+	// bounds the memory of an ask in a dense city or for a very long loop, which
+	// then draws its via points from the streets nearer the start.
+	viaMaxReach = 500_000
+	viaSeed     = 1
 
 	// viaTryShare is how much of the budget the tries may use. The rest is for
 	// lengthening what they found.
@@ -42,6 +46,7 @@ const (
 const (
 	ViaPointDefaultTries  = 1000
 	ViaPointDefaultBudget = time.Second
+	ViaPointDefaultSlots  = 2
 )
 
 // ViaPointOptions switches the via-point search on inside a strict ask and
@@ -56,6 +61,9 @@ type ViaPointOptions struct {
 	// and the search for the plain loop may run. Zero is the service's own limit,
 	// and a negative one has already passed.
 	StrictLimit, PlainLimit time.Duration
+	// Slots is shared by every request, and limits how many run their strict
+	// searches at once.
+	Slots StrictSlots
 }
 
 // limit is the context the whole second search runs in, and the shorter one its
@@ -87,8 +95,9 @@ type viaLocal struct {
 
 // viaReach collects the quiet streets a strict run can reach within radiusM of
 // src, by shortest quiet distance, and lists the junctions among them. The start
-// is local node 0. It returns nil when ctx ends first.
-func (g *Graph) viaReach(ctx context.Context, src int32, radiusM float64) (*viaLocal, []int32) {
+// is local node 0. It takes in the maxNodes nearest nodes at most, and returns nil
+// when ctx ends first.
+func (g *Graph) viaReach(ctx context.Context, src int32, radiusM float64, maxNodes int) (*viaLocal, []int32) {
 	const ctxCheckEvery = 512
 	seen := map[int32]int32{src: 0}
 	nodes, dist := []int32{src}, []float64{0}
@@ -109,6 +118,9 @@ func (g *Graph) viaReach(ctx context.Context, src int32, radiusM float64) (*viaL
 			}
 			v, ok := seen[g.edgeTo[e]]
 			if !ok {
+				if len(nodes) >= maxNodes {
+					continue
+				}
 				v = int32(len(nodes))
 				seen[g.edgeTo[e]] = v
 				nodes, dist = append(nodes, g.edgeTo[e]), append(dist, d)
@@ -312,7 +324,7 @@ func (f viaFound) loops() []*Loop {
 // one is too long to serve.
 func (g *Graph) viaPointLoops(ctx context.Context, src int32, targetM float64, tries int) viaFound {
 	var found viaFound
-	local, junctions := g.viaReach(ctx, src, (1+distanceBand)*targetM/2)
+	local, junctions := g.viaReach(ctx, src, (1+distanceBand)*targetM/2, viaMaxReach)
 	if len(junctions) == 0 {
 		return found
 	}

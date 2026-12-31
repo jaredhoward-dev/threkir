@@ -2,7 +2,11 @@ package graph
 
 import (
 	"context"
+	"math"
+	"runtime"
 	"slices"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -209,7 +213,7 @@ func TestNoTimeForTheFarPointSearch(t *testing.T) {
 func TestAFarPointSearchOutOfTimeLeavesTheViaPointLoop(t *testing.T) {
 	g, _ := BuildTestSpurRing(40.0, -77.0)
 	src, _ := g.NearestNode(40.0, -77.0)
-	loops, best, _ := g.viaPointFirst(context.Background(), src, 1300, ViaPointOptions{Tries: 50}, &ViaPointStats{})
+	loops, best, _, _ := g.viaPointFirst(context.Background(), src, 1300, ViaPointOptions{Tries: 50}, &ViaPointStats{})
 	if len(loops) == 0 || best == nil || nearAsked(best.Loop.DistanceM, 1300) {
 		t.Fatalf("the 1200 m ring has to be in the band of 1300 m and not within 5%%: got %v", best)
 	}
@@ -218,5 +222,150 @@ func TestAFarPointSearchOutOfTimeLeavesTheViaPointLoop(t *testing.T) {
 	far, _ := g.strictCandidates(gone, src, 1300, 2000, 2600, strictMaxCrossings)
 	if got := g.judgeWithFar(gone, best, far, 1300, ViaPointOptions{Tries: 50}); len(far) != 0 || got != best {
 		t.Fatalf("got %v from %d far-point loops, want the via-point loop", got, len(far))
+	}
+}
+
+// Wherever the clock stops the strict searches, "no quiet loop near the length" is
+// said only when every one of them ran to its end. With two dead ends there is
+// such a loop, found by padding, the last step; with one there is none.
+func TestDistanceIsNeverTheReasonForACutSearch(t *testing.T) {
+	cases := []struct {
+		spurs   []float64
+		targets []float64
+		whole   StrictFallback
+	}{
+		{[]float64{150, 150}, []float64{1800, 1900, 2000, 2100}, StrictServed},
+		{[]float64{150}, []float64{2000, 2100}, StrictDistance},
+	}
+	for _, c := range cases {
+		g, _ := BuildTestSpurRing(40.0, -77.0, c.spurs...)
+		src, _ := g.NearestNode(40.0, -77.0)
+		for _, target := range c.targets {
+			// With no via-point tries, everything falls to the later steps.
+			run := func(left int) (StrictFallback, *ViaPointStats, *expiring) {
+				ctx, stats := &expiring{Context: context.Background(), left: left}, &ViaPointStats{}
+				_, reason, _ := g.strictStages(ctx, src, target, nil, ViaPointOptions{}, stats)
+				return reason, stats, ctx
+			}
+			reason, _, whole := run(1 << 30)
+			if reason != c.whole {
+				t.Fatalf("%v, %.0f m with all the time it wants: reason = %q, want %q", c.spurs, target, reason, c.whole)
+			}
+			afterFar := 0
+			for left := range 1<<30 - whole.left {
+				reason, stats, _ := run(left)
+				if reason == StrictDistance {
+					t.Fatalf("%v, %.0f m: stopped after %d checks, far-point cut %v, and the reason is distance", c.spurs, target, left, stats.FarPointOutOfTime)
+				}
+				if stats.FarPointRun && !stats.FarPointOutOfTime && reason == StrictUndetermined {
+					afterFar++
+				}
+			}
+			if afterFar == 0 {
+				t.Fatalf("%v, %.0f m: no stop fell after the far-point search", c.spurs, target)
+			}
+
+			// The switch-off path, past its own limit and inside it.
+			if res := g.searchStrict(context.Background(), 40.0, -77.0, target, 0); res.StrictFallback != StrictUndetermined {
+				t.Fatalf("%v, %.0f m, switch off, out of time: reason = %q, want undetermined", c.spurs, target, res.StrictFallback)
+			}
+			if res := strictAt(g, src, target); res.StrictFallback != c.whole {
+				t.Fatalf("%v, %.0f m, switch off: reason = %q, want %q", c.spurs, target, res.StrictFallback, c.whole)
+			}
+		}
+	}
+}
+
+func TestAPlainSearchCutShortServesOnlyALoopNearTheLength(t *testing.T) {
+	// A ring of 1200 m is all there is, so 4000 m has a plain loop and it is far
+	// too short. The search is stopped after its first way home.
+	g, _ := BuildTestSpurRing(40.0, -77.0)
+	ask := func(ctx context.Context, target float64) CycleResult {
+		return g.SearchQuietStrict(ctx, 40.0, -77.0, target, nil, ViaPointOptions{Tries: 5, StrictLimit: -1})
+	}
+	if res := ask(context.Background(), 4000); res.Unfinished || res.Best == nil {
+		t.Fatalf("a finished plain search: unfinished %v, best %v, want its short loop", res.Unfinished, res.Best)
+	}
+	for _, c := range []struct {
+		target     float64
+		unfinished bool
+	}{{4000, true}, {1200, false}} {
+		res := g.plainLoop(&expiring{Context: context.Background(), left: 2}, 40.0, -77.0, c.target, &ViaPointStats{})
+		if res.Unfinished != c.unfinished || (res.Best == nil) != c.unfinished {
+			t.Fatalf("%.0f m, cut short: unfinished %v with best %v, want unfinished %v", c.target, res.Unfinished, res.Best, c.unfinished)
+		}
+	}
+}
+
+func TestStrictSlots(t *testing.T) {
+	a := spikeAsksFor(spikeKinds[1], 1)[0]
+	slots := NewStrictSlots(1)
+	via := ViaPointOptions{Tries: 20, Slots: slots}
+
+	slots <- struct{}{}
+	busy := via
+	busy.StrictLimit = 20 * time.Millisecond
+	res := bothAt(a, busy)
+	if !res.ViaPoint.NoSlot || res.ViaPoint.Tries != 0 || res.ViaPoint.FarPointRun || res.StrictFallback != StrictUndetermined || res.Best == nil {
+		t.Fatalf("every slot taken: %+v, reason %q, best %v; want the plain loop, undetermined", res.ViaPoint, res.StrictFallback, res.Best)
+	}
+	<-slots
+
+	want := bothAt(a, ViaPointOptions{Tries: 20})
+	via.StrictLimit = time.Minute
+	var wg sync.WaitGroup
+	got := make([]CycleResult, 12)
+	for i := range got {
+		wg.Go(func() { got[i] = bothAt(a, via) })
+	}
+	wg.Wait()
+	for _, res := range got {
+		if res.ViaPoint.NoSlot || res.Strict == nil || !slices.Equal(res.Best.path, want.Best.path) {
+			t.Fatalf("a waiting ask got %+v and reason %q, want the loop it gets alone", res.ViaPoint, res.StrictFallback)
+		}
+	}
+	if len(slots) != 0 {
+		t.Fatalf("%d slots were not given back", len(slots))
+	}
+}
+
+func TestStrictSlotsHoldTheirLimit(t *testing.T) {
+	slots := NewStrictSlots(2)
+	var in, most atomic.Int32
+	var wg sync.WaitGroup
+	for range 40 {
+		wg.Go(func() {
+			if !slots.take(context.Background()) {
+				t.Error("no slot with no time limit")
+				return
+			}
+			defer slots.give()
+			n := in.Add(1)
+			for m := most.Load(); n > m && !most.CompareAndSwap(m, n); m = most.Load() {
+			}
+			runtime.Gosched()
+			in.Add(-1)
+		})
+	}
+	wg.Wait()
+	if most.Load() > 2 {
+		t.Fatalf("%d ran at once, the limit is 2", most.Load())
+	}
+}
+
+func TestViaReachTakesTheNearestNodesUpToItsLimit(t *testing.T) {
+	g, _ := BuildTestGrid(30, 30, 100, 40.0, -77.0)
+	src, _ := g.NearestNode(40.0+15*metresToDegLat(100), -77.0+15*metresToDegLng(100, 40.0))
+	// The four corners are folded into the streets that meet there.
+	size := func(l *viaLocal) int { return len(l.busy) }
+	all, _ := g.viaReach(context.Background(), src, 1e6, 1<<30)
+	some, junctions := g.viaReach(context.Background(), src, 1e6, 200)
+	if size(all) != 900-4 || size(some) > 200 || size(some) < 150 || len(junctions) == 0 {
+		t.Fatalf("reached %d nodes without a limit and %d with one of 200", size(all), size(some))
+	}
+	for i := range some.x {
+		if d := math.Abs(some.x[i]) + math.Abs(some.y[i]); d > 1200 {
+			t.Fatalf("a node %.0f m away was taken in ahead of nearer ones", d)
+		}
 	}
 }

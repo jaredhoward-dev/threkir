@@ -33,8 +33,8 @@ const (
 	// StrictDistance: no quiet loop near the asked length, however many
 	// crossings are allowed.
 	StrictDistance
-	// StrictUndetermined: no loop fits every rule, and there was no time to find
-	// out which one was in the way.
+	// StrictUndetermined: no loop that fits every rule was found, and there was no
+	// time to finish looking or to find out which rule was in the way.
 	StrictUndetermined
 )
 
@@ -364,7 +364,7 @@ func (g *Graph) searchStrict(ctx context.Context, startLat, startLng, targetM fl
 	}
 
 	candidates = g.shorterCandidates(diagnosis, src, targetM, network, candidates)
-	candidates = g.finerCandidates(diagnosis, src, targetM, network, candidates)
+	candidates, cut := g.finerCandidates(diagnosis, src, targetM, network, candidates)
 	trimmed := g.withoutUTurns(candidates)
 	if strict, ok := g.serveStrict(trimmed, targetM); ok {
 		strict.QuietNetwork = network
@@ -383,7 +383,7 @@ func (g *Graph) searchStrict(ctx context.Context, startLat, startLng, targetM fl
 		}
 	}
 	res.QuietOffer = g.shorterOffer(trimmed, short, targetM)
-	res.StrictFallback = g.unservedReason(diagnosis, src, targetM, capped)
+	res.StrictFallback = g.unservedReason(diagnosis, src, targetM, capped, cut)
 	return res
 }
 
@@ -401,15 +401,16 @@ func (g *Graph) shorterOffer(candidates []*Loop, short *QuietOffer, targetM floa
 }
 
 // unservedReason is why no strict loop fits, for a far-point search that ran to
-// its end. capped is whether the crossing cap ever turned it back.
-func (g *Graph) unservedReason(ctx context.Context, src int32, targetM float64, capped bool) StrictFallback {
+// its end. capped is whether the crossing cap ever turned it back, and cut whether
+// the clock stopped any search or padding after it. Any of those can still find a
+// loop near the length, so StrictDistance is only for an ask where all of them ran
+// to their end.
+func (g *Graph) unservedReason(ctx context.Context, src int32, targetM float64, capped, cut bool) StrictFallback {
 	outRadius, returnRadius := searchRadii(targetM)
 	switch {
-	case !capped:
-		return StrictDistance
-	case g.loopsWithoutCap(ctx, src, targetM, outRadius, returnRadius):
+	case capped && g.loopsWithoutCap(ctx, src, targetM, outRadius, returnRadius):
 		return StrictCrossingCap
-	case ctx.Err() != nil:
+	case cut || ctx.Err() != nil:
 		return StrictUndetermined
 	}
 	return StrictDistance
