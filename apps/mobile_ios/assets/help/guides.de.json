@@ -697,7 +697,7 @@
             "type": "steps",
             "items": [
               "Öffne den Tab **Sozial** und wähle **Clubs**.",
-              "Tippe auf **Neuer Club**.",
+              "Öffne das ⋮-Menü und tippe auf **Neuer Club**.",
               "Fülle **Name** aus und optional **Beschreibung (optional)** und **Standort (optional)**.",
               "Wähle **Öffentlich** oder **Privat** und dann eine **Beitrittsregel**: **Offen — jeder kann beitreten**, **Anfrage — Admins genehmigen** oder **Nur mit Einladung**.",
               "Tippe auf **Erstellen**."
@@ -972,7 +972,7 @@
             "type": "steps",
             "items": [
               "Öffne das Event im Web und wähle den Termin, den du absagen musst.",
-              "Wähle **Diesen Termin absagen**.",
+              "Öffne das Menü **Weitere Aktionen** neben dem Namen des Events und wähle **Diesen Termin absagen**.",
               "Gib einen **Grund (optional)** an, etwa eine überflutete Strecke oder einen Feiertag, und bestätige. Wähle **Beibehalten**, falls du es dir anders überlegst."
             ]
           },
@@ -1324,7 +1324,7 @@
             "type": "steps",
             "items": [
               "Öffne den Kurs im Web. Wiederholt er sich, wähle mit **Termin auswählen** das Datum, das du absagst.",
-              "Drücke **Diesen Termin absagen**.",
+              "Öffne das Menü **Weitere Aktionen** neben dem Namen des Kurses und wähle **Diesen Termin absagen**.",
               "Der Dialog erklärt, dass nur dieser Termin abgesagt wird und der Rest der Serie unberührt bleibt. Bei einem bezahlten Kurs ergänzt er: **Alle Angemeldeten für diesen Termin bekommen den vollen Betrag erstattet, unabhängig von den Erstattungsbedingungen.**",
               "Gib optional einen **Grund (optional)** an und drücke dann zur Bestätigung erneut **Diesen Termin absagen** oder **Beibehalten**, um abzubrechen."
             ]
@@ -1371,7 +1371,7 @@
         "blocks": [
           {
             "type": "p",
-            "text": "**Diesen Termin absagen** gibt es nur bei einem wiederkehrenden Kurs. Es gibt keinen einzelnen Button, um eine ganze Serie abzusagen: Sag jeden anstehenden Termin ab, der Anmeldungen hat."
+            "text": "**Diesen Termin absagen** gibt es nur bei einem wiederkehrenden Kurs; ein einmaliger Kurs hat im selben Menü **Event absagen**. Um eine ganze Serie auf einmal abzusagen, wähle dort **Ganze Serie absagen**: Jeder anstehende Termin, für den jemand angemeldet ist, wird abgesagt, und alle, die bezahlt haben, bekommen den vollen Betrag erstattet."
           },
           {
             "type": "note",
@@ -1815,7 +1815,7 @@
           {
             "type": "steps",
             "items": [
-              "Öffne das Event im Web. Wo **Du bist angemeldet** steht, drücke **Anmeldung stornieren**.",
+              "Öffne das Event im Web, wo **Du bist angemeldet** steht. Öffne das Menü **Weitere Aktionen** neben dem Namen des Events und wähle **Anmeldung stornieren**.",
               "Lies den Dialog. Innerhalb der Erstattungsfrist steht dort, dass du das Geld auf dein ursprüngliches Zahlungsmittel zurückbekommst und dein Platz für jemanden auf der Warteliste frei wird.",
               "Drücke **Anmeldung stornieren**, um fortzufahren, oder **Platz behalten**, um abzubrechen."
             ]
@@ -1944,7 +1944,7 @@
           },
           {
             "type": "p",
-            "text": "Während des Wartens anders entschieden? Drücke **Warteliste verlassen**. Du wirst gewarnt, dass du deinen Platz in der Schlange verlierst; trittst du später wieder bei, kommst du ans Ende. Wird bereits ein Platz für dich reserviert und du willst ihn nicht, lass die Reservierung einfach ablaufen."
+            "text": "Während des Wartens anders entschieden? Öffne das Menü **Weitere Aktionen** neben dem Namen des Events und wähle **Warteliste verlassen**. Du wirst gewarnt, dass du deinen Platz in der Schlange verlierst; trittst du später wieder bei, kommst du ans Ende. Wird bereits ein Platz für dich reserviert und du willst ihn nicht, lass die Reservierung einfach ablaufen."
           }
         ]
       },

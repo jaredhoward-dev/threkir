@@ -65,7 +65,7 @@ export const translation: GuideTranslation = {
 					type: 'steps',
 					items: [
 						'Abre el evento en la web y elige la fecha que tienes que cancelar.',
-						'Selecciona **Cancelar esta ocurrencia**.',
+						'Abre el menú **Más acciones** junto al nombre del evento y selecciona **Cancelar esta ocurrencia**.',
 						'Añade un **Motivo (opcional)**, como un recorrido inundado o un día festivo, y confirma. Selecciona **Mantener** si cambias de opinión.',
 					],
 				},
@@ -107,7 +107,7 @@ export const translation: GuideTranslation = {
 		's2.heading': 'f95356ca142cc32c',
 		's2.b0': '2836a3e020560d5f',
 		's2.b1.i0': 'db8f532e330056ff',
-		's2.b1.i1': '0c4ddfc33914c615',
+		's2.b1.i1': '68433e9b9fb0761a',
 		's2.b1.i2': 'fa7eaa32d4fdc37a',
 		's2.b2': 'b34bc386e0fc3cb4',
 		's2.b3': 'c1fb4f63833b6418',

@@ -35,7 +35,7 @@ export const guide: Guide = {
 					type: 'steps',
 					items: [
 						'Open the **Social** tab and choose **Clubs**.',
-						'Tap **New club**.',
+						'Open the ⋮ menu and tap **New club**.',
 						'Enter a **Name**, and optionally a **Description (optional)** and **Location (optional)**.',
 						'Choose **Public** or **Private**, then pick a **Join policy**: **Open — anyone joins**, **Request — admins approve** or **Invite only**.',
 						'Tap **Create**.',

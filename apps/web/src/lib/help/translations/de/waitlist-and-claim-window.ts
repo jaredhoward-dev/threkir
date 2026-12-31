@@ -70,7 +70,7 @@ export const translation: GuideTranslation = {
 				},
 				{
 					type: 'p',
-					text: 'Während des Wartens anders entschieden? Drücke **Warteliste verlassen**. Du wirst gewarnt, dass du deinen Platz in der Schlange verlierst; trittst du später wieder bei, kommst du ans Ende. Wird bereits ein Platz für dich reserviert und du willst ihn nicht, lass die Reservierung einfach ablaufen.',
+					text: 'Während des Wartens anders entschieden? Öffne das Menü **Weitere Aktionen** neben dem Namen des Events und wähle **Warteliste verlassen**. Du wirst gewarnt, dass du deinen Platz in der Schlange verlierst; trittst du später wieder bei, kommst du ans Ende. Wird bereits ein Platz für dich reserviert und du willst ihn nicht, lass die Reservierung einfach ablaufen.',
 				},
 			],
 		},
@@ -108,7 +108,7 @@ export const translation: GuideTranslation = {
 		's2.b0.i3': '115c393a06a875a2',
 		's3.heading': '1c4542c4b4456638',
 		's3.b0': '5f2b4c5d07b65be4',
-		's3.b1': '080220c843290021',
+		's3.b1': 'ac90b7b4b3410bd1',
 		's4.heading': '3475448cc5eb2d77',
 		's4.b0.i0': '9fc9b8683d8e30fd',
 		's4.b0.i1': 'f602296c6993b85f',

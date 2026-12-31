@@ -26,7 +26,7 @@ export const translation: GuideTranslation = {
 					type: 'steps',
 					items: [
 						'Öffne den Kurs im Web. Wiederholt er sich, wähle mit **Termin auswählen** das Datum, das du absagst.',
-						'Drücke **Diesen Termin absagen**.',
+						'Öffne das Menü **Weitere Aktionen** neben dem Namen des Kurses und wähle **Diesen Termin absagen**.',
 						'Der Dialog erklärt, dass nur dieser Termin abgesagt wird und der Rest der Serie unberührt bleibt. Bei einem bezahlten Kurs ergänzt er: **Alle Angemeldeten für diesen Termin bekommen den vollen Betrag erstattet, unabhängig von den Erstattungsbedingungen.**',
 						'Gib optional einen **Grund (optional)** an und drücke dann zur Bestätigung erneut **Diesen Termin absagen** oder **Beibehalten**, um abzubrechen.',
 					],
@@ -73,7 +73,7 @@ export const translation: GuideTranslation = {
 			blocks: [
 				{
 					type: 'p',
-					text: '**Diesen Termin absagen** gibt es nur bei einem wiederkehrenden Kurs. Es gibt keinen einzelnen Button, um eine ganze Serie abzusagen: Sag jeden anstehenden Termin ab, der Anmeldungen hat.',
+					text: '**Diesen Termin absagen** gibt es nur bei einem wiederkehrenden Kurs; ein einmaliger Kurs hat im selben Menü **Event absagen**. Um eine ganze Serie auf einmal abzusagen, wähle dort **Ganze Serie absagen**: Jeder anstehende Termin, für den jemand angemeldet ist, wird abgesagt, und alle, die bezahlt haben, bekommen den vollen Betrag erstattet.',
 				},
 				{
 					type: 'note',
@@ -95,7 +95,7 @@ export const translation: GuideTranslation = {
 		's0.b1': '62f19ee1e9fb34c3',
 		's1.heading': 'f95356ca142cc32c',
 		's1.b0.i0': '98e1807ee36d2ae0',
-		's1.b0.i1': '63ef622195f62b11',
+		's1.b0.i1': '79a696322ff390e4',
 		's1.b0.i2': '876f86b1b4e1070e',
 		's1.b0.i3': '4aa8c04940065d46',
 		's1.b1': '0d59321bed0664c0',
@@ -108,7 +108,7 @@ export const translation: GuideTranslation = {
 		's3.b1.i2': '17e04336cbe74225',
 		's3.b2': '28dcde6e29894cdf',
 		's4.heading': '335c84d82f12cfd6',
-		's4.b0': 'bf92582fcb35608a',
+		's4.b0': '7d7180f874832e14',
 		's4.b1': 'ccac613bf1514e51',
 		's4.b2': '79b6ac5d2f43064a',
 	},

@@ -697,7 +697,7 @@
             "type": "steps",
             "items": [
               "Abra a aba **Social** e escolha **Clubes**.",
-              "Toque em **Novo clube**.",
+              "Abra o menu ⋮ e toque em **Novo clube**.",
               "Digite um **Nome** e, se quiser, uma **Descrição (opcional)** e uma **Localização (opcional)**.",
               "Escolha **Público** ou **Privado** e depois uma **Política de adesão**: **Aberto — qualquer um entra**, **Solicitação — admins aprovam** ou **Apenas por convite**.",
               "Toque em **Criar**."
@@ -972,7 +972,7 @@
             "type": "steps",
             "items": [
               "Abra o evento na web e escolha a data que você precisa cancelar.",
-              "Selecione **Cancelar esta ocorrência**.",
+              "Abra o menu **Mais ações** ao lado do nome do evento e selecione **Cancelar esta ocorrência**.",
               "Adicione um **Motivo (opcional)**, como um percurso alagado ou um feriado, e confirme. Selecione **Manter** se mudar de ideia."
             ]
           },
@@ -1324,7 +1324,7 @@
             "type": "steps",
             "items": [
               "Abra a aula na web. Se ela se repete, use **Escolha uma ocorrência** para selecionar a data que você vai cancelar.",
-              "Clique em **Cancelar esta ocorrência**.",
+              "Abra o menu **Mais ações** ao lado do nome da aula e escolha **Cancelar esta ocorrência**.",
               "A caixa de diálogo explica que apenas esta ocorrência é cancelada e que o resto da série não é afetado. Em uma aula paga, ela acrescenta: **Todas as pessoas inscritas nesta ocorrência recebem o reembolso integral, independentemente da política de reembolso.**",
               "Se quiser, adicione um **Motivo (opcional)** e clique em **Cancelar esta ocorrência** de novo para confirmar, ou em **Manter** para desistir."
             ]
@@ -1371,7 +1371,7 @@
         "blocks": [
           {
             "type": "p",
-            "text": "**Cancelar esta ocorrência** só aparece em aulas recorrentes. Não existe um botão único para cancelar uma série inteira: cancele cada próxima ocorrência que tenha inscrições."
+            "text": "**Cancelar esta ocorrência** só aparece em aulas recorrentes; uma aula única tem **Cancelar evento** no mesmo menu. Para cancelar uma série inteira de uma só vez, escolha ali **Cancelar a série inteira**: cada próxima ocorrência que tenha inscrições é cancelada e todas as pessoas que pagaram recebem o reembolso integral."
           },
           {
             "type": "note",
@@ -1815,7 +1815,7 @@
           {
             "type": "steps",
             "items": [
-              "Abra o evento na web. Onde aparece **Inscrição feita**, clique em **Cancelar inscrição**.",
+              "Abra o evento na web, onde aparece **Inscrição feita**. Abra o menu **Mais ações** ao lado do nome do evento e escolha **Cancelar inscrição**.",
               "Leia a caixa de diálogo. Dentro do prazo de reembolso, ela diz que você será reembolsado na forma de pagamento original e que sua vaga fica disponível para alguém da lista de espera.",
               "Clique em **Cancelar inscrição** para continuar, ou em **Manter minha vaga** para desistir."
             ]
@@ -1944,7 +1944,7 @@
           },
           {
             "type": "p",
-            "text": "Mudou de ideia enquanto ainda está esperando? Clique em **Sair da lista de espera**. O app avisa que você vai perder o seu lugar na fila; se entrar de novo depois, você vai para o fim. Se uma vaga já estiver reservada para você e você não a quiser, basta deixar a reserva expirar."
+            "text": "Mudou de ideia enquanto ainda está esperando? Abra o menu **Mais ações** ao lado do nome do evento e escolha **Sair da lista de espera**. O app avisa que você vai perder o seu lugar na fila; se entrar de novo depois, você vai para o fim. Se uma vaga já estiver reservada para você e você não a quiser, basta deixar a reserva expirar."
           }
         ]
       },

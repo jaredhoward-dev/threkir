@@ -65,7 +65,7 @@ export const translation: GuideTranslation = {
 					type: 'steps',
 					items: [
 						'Öffne das Event im Web und wähle den Termin, den du absagen musst.',
-						'Wähle **Diesen Termin absagen**.',
+						'Öffne das Menü **Weitere Aktionen** neben dem Namen des Events und wähle **Diesen Termin absagen**.',
 						'Gib einen **Grund (optional)** an, etwa eine überflutete Strecke oder einen Feiertag, und bestätige. Wähle **Beibehalten**, falls du es dir anders überlegst.',
 					],
 				},
@@ -107,7 +107,7 @@ export const translation: GuideTranslation = {
 		's2.heading': 'f95356ca142cc32c',
 		's2.b0': '2836a3e020560d5f',
 		's2.b1.i0': 'db8f532e330056ff',
-		's2.b1.i1': '0c4ddfc33914c615',
+		's2.b1.i1': '68433e9b9fb0761a',
 		's2.b1.i2': 'fa7eaa32d4fdc37a',
 		's2.b2': 'b34bc386e0fc3cb4',
 		's2.b3': 'c1fb4f63833b6418',
