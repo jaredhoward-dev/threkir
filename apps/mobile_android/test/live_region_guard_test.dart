@@ -39,7 +39,7 @@ const _registered = <String, (int, String)>{
   'lib/widgets/import_failure_report.dart': (1, 'the failure summary when an import ends'),
   'lib/widgets/plan_change_requests.dart': (1, 'the load check of a suggested change: once when it is made, and again after Try again'),
   'lib/widgets/plan_trial_offer_sheet.dart': (2, 'the purchase result after a Start free trial tap: started, or why not'),
-  'lib/widgets/pre_run_status.dart': (2, 'the nearby course row loading after a Run it tap, and the indoor run line after Running indoors? is tapped'),
+  'lib/widgets/pre_run_status.dart': (3, 'the nearby course row loading after a Run it tap, for one course and for several, and the indoor run line after Running indoors? is tapped'),
   'lib/widgets/run_park_course_chips.dart': (1, 'the refusal or failure after an Add to board tap'),
   'lib/widgets/run_segment_efforts.dart': (1, 'the failure line when the segment times fail to load'),
   'lib/widgets/run_any_time_section.dart': (1, 'the failure line when the courses fail to load'),

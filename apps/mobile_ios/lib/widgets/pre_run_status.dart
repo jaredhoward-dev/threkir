@@ -46,8 +46,9 @@ const Duration kPreRunRecheckInterval = Duration(seconds: 5);
 /// sheet with each one's fix and "Don't remind me". Under those, while GPS is
 /// searching, "Running indoors?" makes the next run an indoor one; it never
 /// takes a warning's place, because Physical activity off is what an indoor
-/// run loses its distance to. Last, next to the map it draws on, a course
-/// the runner can choose with one tap (#1661, #1627).
+/// run loses its distance to. Then, next to the map it draws on, a course
+/// the runner can choose with one tap (#1661, #1627), or, with one chosen
+/// and no tiles, that the map could not load.
 ///
 /// Layering (run_recording.md § Layering): this is L2 and L4 around an L1
 /// question. Every platform call is caught on its own, an unreadable answer is
@@ -816,6 +817,8 @@ class _PreRunStatusSliverState extends State<PreRunStatusSliver>
               ? () => _runCourse(offers.single.course)
               : () => _pickCourse(offers),
         ),
+      if (position != null && _tiles.unavailable && _hasLineToDraw)
+        _MapFailedRow(onRetry: _retryMap),
     ];
     return SliverMainAxisGroup(
       slivers: [
@@ -836,6 +839,14 @@ class _PreRunStatusSliverState extends State<PreRunStatusSliver>
       ],
     );
   }
+
+  /// A chosen route or course is worth the map with no tiles under it: its
+  /// line, the runner and the way to the start still draw.
+  bool get _hasLineToDraw =>
+      (widget.plannedRoute?.length ?? 0) > 1 || widget.courseBoxes != null;
+
+  /// The message that takes the map's place, when it would be blank.
+  bool get _mapReplaced => _tiles.unavailable && !_hasLineToDraw;
 
   bool _isCurrent(PreRunGps gps) => _fix != null && gps != PreRunGps.searching;
 
@@ -858,7 +869,7 @@ class _PreRunStatusSliverState extends State<PreRunStatusSliver>
         minHeight: widget.minStageHeight,
         // The map is positioned, so only what stands on it is measured: the
         // status, and the message or the seat of the round button under it.
-        foot: _tiles.unavailable
+        foot: _mapReplaced
             ? null
             : (width) =>
                 AppSpace.sm +
@@ -1018,7 +1029,7 @@ class _PreRunStatusSliverState extends State<PreRunStatusSliver>
         ],
       ],
     );
-    final failed = _tiles.unavailable;
+    final replaced = _mapReplaced;
     return _StageFrame(
       child: Stack(
         fit: StackFit.expand,
@@ -1027,7 +1038,7 @@ class _PreRunStatusSliverState extends State<PreRunStatusSliver>
             // Kept while the message shows: a tile that loads on a later fix
             // brings the map back, where the runner left it.
             child: Offstage(
-              offstage: failed,
+              offstage: replaced,
               child: LiveRunMap(
                 key: ValueKey('pre-run-map-$_mapGeneration'),
                 track: const [],
@@ -1053,7 +1064,7 @@ class _PreRunStatusSliverState extends State<PreRunStatusSliver>
               ),
             ),
           ),
-          if (!failed) Positioned.fill(child: _lookAroundLayer(l10n, view)),
+          if (!replaced) Positioned.fill(child: _lookAroundLayer(l10n, view)),
           Padding(
             padding: const EdgeInsets.only(
                 top: AppSpace.smPlus,
@@ -1062,7 +1073,7 @@ class _PreRunStatusSliverState extends State<PreRunStatusSliver>
             child: Column(
               children: [
                 status,
-                if (failed)
+                if (replaced)
                   Expanded(
                     child: Center(
                       child: _Message(
@@ -1223,6 +1234,35 @@ class _CourseOfferRow extends StatelessWidget {
       excludeSemantics: true,
       onTap: onPressed,
       child: row,
+    );
+  }
+}
+
+/// The map has no tiles but still draws the chosen route or course: said
+/// above it, because a labelled button may not float over a map.
+class _MapFailedRow extends StatelessWidget {
+  const _MapFailedRow({required this.onRetry});
+
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final retry =
+        TextButton(onPressed: onRetry, child: Text(l10n.runPreRunMapRetry));
+    // Beside the text at large text it leaves the line a word a line.
+    final under = MediaQuery.textScalerOf(context).scale(1) > 1.3;
+    return ListCard.row(
+      key: const ValueKey('pre-run-map-failed-row'),
+      margin: const EdgeInsets.only(bottom: AppSpace.sm),
+      dense: true,
+      leading: const Icon(Icons.map_outlined),
+      title: l10n.runPreRunMapFailedTitle,
+      titleMaxLines: 4,
+      subtitle: l10n.runPreRunMapFailedBody,
+      subtitleMaxLines: 4,
+      trailing: under ? null : retry,
+      actions: [if (under) retry],
     );
   }
 }

@@ -24,6 +24,7 @@ Future<void> _pump(
   bool controlStack = false,
   double controlStackLift = 0,
   Waypoint? keepInView,
+  double height = 600,
 }) async {
   await tester.pumpWidget(
     MaterialApp(
@@ -32,7 +33,7 @@ Future<void> _pump(
       home: Scaffold(
         body: SizedBox(
           width: 400,
-          height: 600,
+          height: height,
           child: LiveRunMap(
             track: track,
             currentPosition: currentPosition,
@@ -257,6 +258,38 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
       expect(controller.camera.zoom, 12);
       expect(controller.camera.center.latitude, closeTo(51.52, 0.01));
+    });
+
+    testWidgets('a framed map that gets shorter frames both places again, '
+        'and leaves a map the reader has moved', (tester) async {
+      final here = _w(51.5, -0.1);
+      final start = _w(51.503, -0.1);
+      Future<void> pump(double height) async {
+        await _pump(tester,
+            track: const [],
+            currentPosition: here,
+            controlStack: true,
+            keepInView: start,
+            height: height);
+        await tester.pump(const Duration(seconds: 1));
+      }
+
+      await pump(600);
+      final controller =
+          tester.widget<FlutterMap>(find.byType(FlutterMap)).mapController!;
+      await pump(480);
+      for (final p in [here, start]) {
+        final y = controller.camera
+            .latLngToScreenOffset(LatLng(p.lat, p.lng))
+            .dy;
+        expect(y, inInclusiveRange(39, 441));
+      }
+
+      await tester.tap(find.byKey(const ValueKey('live-run-map-zoom-in')));
+      await tester.pump();
+      final zoom = controller.camera.zoom;
+      await pump(400);
+      expect(controller.camera.zoom, zoom);
     });
 
     testWidgets('a lift raises the control stack by its height plus a gap',
