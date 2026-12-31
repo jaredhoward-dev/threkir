@@ -85,7 +85,7 @@ reference for every supported variable.
 
 ### Running on a physical device (not the emulator)
 
-`10.0.2.2` is an **emulator-only** alias — on a real phone it routes to nothing, so the app silently can't reach the local stack. The symptom is subtle: locally-cached data (e.g. previously-synced runs in History) still renders, but anything that needs a fresh server fetch never loads — the History **Lifts / Meals chips stay hidden** because `LocalGymStore` / `LocalFoodStore` were never hydrated, daily nutrition shows nothing, the feed is empty, etc. The fetch failures are swallowed by each surface's best-effort try/catch (layered resilience), so there's no error — just missing data.
+`10.0.2.2` is an **emulator-only** alias — on a real phone it routes to nothing, so the app silently can't reach the local stack. The symptom is subtle: locally-cached data (e.g. previously-synced runs in History) still renders, but anything that needs a fresh server fetch never loads — Fitness → History **stays a plain run list with no lifts or meals in it** because `LocalGymStore` / `LocalFoodStore` were never hydrated, daily nutrition shows nothing, the feed is empty, etc. The fetch failures are swallowed by each surface's best-effort try/catch (layered resilience), so there's no error — just missing data.
 
 Two ways to point a physical device at the local stack:
 
@@ -398,6 +398,8 @@ See [run_recording.md](../../docs/features/run_recording.md) for the architectur
 
 ### History
 
+History and Runs are two tabs of the Fitness hub's one strip: **History · Runs · Gym · Nutrition · Plans · Races & courses · Routes**. History, Gym and Nutrition are there only while that modality is shown; with both hidden the hub is named Training, starts on Runs and has no History tab. Unless a line says otherwise, the run list below is Fitness → Runs.
+
 - **Tap a run** to see the route map, elevation chart, lap splits, distance splits, and full stats
 - **Pull from cloud** — signed in with nothing waiting to upload, the cloud button at the end of the Fitness title row (cloud-with-down-arrow icon, tooltip "Refresh from cloud") pulls runs created on other devices; pulling the run list down does the same
 - **Sort** — newest, oldest, longest distance, fastest pace
@@ -407,7 +409,7 @@ See [run_recording.md](../../docs/features/run_recording.md) for the architectur
 - **Share run** — exports as GPX and opens the system share sheet
 - **Delete runs** from the detail screen
 - **Multi-select & bulk delete** — long-press to enter selection mode, tap to add more, delete from the app bar
-- **Unified timeline (multi-modal)** — once you've logged a lift (Gym's ⋮ → Log workout) or a meal (Nutrition's ⋮ → Log food), the History tab grows `All / Runs / Lifts / Meals` chips at the top and a day-grouped cross-modality timeline. **All / Lifts / Meals** show the timeline (run rows → run detail, lift rows → gym detail, meals read-only); the **Runs** chip restores the full run list with all its filters / sort / bulk-delete. A pure runner (no lifts or meals) never sees the chips. Pull-to-refresh updates both the runs and the activities feed.
+- **Unified timeline (multi-modal)** — once you've logged a lift (Gym's ⋮ → Log workout) or a meal (Nutrition's ⋮ → Log food), Fitness → History is a day-grouped timeline of everything: run rows open the run, lift rows open the workout, meals are read-only. It has no kind chips, no search and no ⋮ of its own: the hub's tabs are how you get to one kind, so the full run list with its filters, sort and bulk delete is the **Runs** tab, lifts are **Gym** and meals are **Nutrition** (`fitness_hub_screen.dart` mounts History with `showKindChips: false`). Until a lift or meal exists, History shows the same run list Runs does. Pull-to-refresh updates both the runs and the activities feed.
 - **Sync button** — the same cloud button, in the same seat: while runs are waiting to upload it turns into a cloud-with-up-arrow with a count badge (tooltip "Sync 2 runs") and a tap uploads them all (when signed in). It is on Fitness → History, or on Fitness → Runs when the hub shows no History tab, and never on both
 - **Offline indicator** — runs saved offline show a cloud-off icon
 - **Personal run heatmap** — Routes → Explore → Filters → Heat, then Heat from → Where you've run, draws "everywhere you've run" from your OWN GPS tracks on the Explore map (web: `/explore?show=heat&heat=mine`), distinct from everyone's public-route heat. Heat-cloud dots zoomed out, your actual track lines fade in as you zoom past street level; empty state when no run carries a GPS track.
