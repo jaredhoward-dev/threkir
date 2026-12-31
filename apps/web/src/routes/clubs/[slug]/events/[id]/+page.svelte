@@ -2166,8 +2166,12 @@
 					// A read that began after this ask has drawn the race already.
 					if (!lands(`race ${instance}`)) return;
 					raceStale = false;
-					// An action or a reload wrote the race while this was out.
-					if (raceSession !== held) return;
+					// An action or a reload wrote the race while this was out, and
+					// this turn has now outranked that read: ask once more.
+					if (raceSession !== held) {
+						raceReads.changed();
+						return;
+					}
 					raceSession = fresh;
 					raceFor = instance;
 				},
@@ -2233,7 +2237,7 @@
 							results = rows;
 							resultsReadAt = Date.now();
 							resultsFailed = false;
-						}
+						} else resultReads.changed();
 					}
 					if (raceRead && raceSession === heldRace && lands(`race ${instance}`)) raceSession = race;
 				},
