@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import type { CloudExportJob } from './cloud_export_helpers.ts';
@@ -84,4 +85,13 @@ test('the card\'s Try again repeats the list or server export it is showing', ()
 	assert.deepEqual(cardRetryRequest(list, failedJob, false), { kind: 'list' });
 	assert.deepEqual(cardRetryRequest(server, null, false), { kind: 'server', format: 'backup' });
 	assert.deepEqual(cardRetryRequest(null, failedJob, false), { kind: 'server', format: 'gpx' });
+});
+
+test('the page gives the card button its own handler, and the lines keep the one that repeats the failure', () => {
+	const page = readFileSync(new URL('../../routes/settings/account/data/+page.svelte', import.meta.url), 'utf8');
+	assert.match(page, /function tryAgainOnCard\(\) \{\s*if \(busy\) return;\s*const again = cardRetryRequest\(failed, job, busy\);/);
+	const button = (testid: string) => new RegExp(`<button[^>]*onclick=\\{handsFocus\\((\\w+),[^>]*data-testid="${testid}"`).exec(page)?.[1];
+	assert.equal(button('export-job-retry'), 'tryAgainOnCard');
+	assert.equal(button('download-failure-retry'), 'tryAgain');
+	assert.equal(button('other-format-retry'), 'tryAgain');
 });
