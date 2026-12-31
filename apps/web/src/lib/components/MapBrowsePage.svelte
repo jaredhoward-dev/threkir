@@ -133,6 +133,7 @@
 	// How far the sheet covers the map's foot, so the locate button and the
 	// basemap credit stand above it rather than under it.
 	let sheetHeight = $state(0);
+	let barHeight = $state(0);
 
 	function measure() {
 		if (!root) return;
@@ -178,10 +179,11 @@
 {/snippet}
 
 <div
-	class={['map-browse', { headed }]}
+	class={['map-browse', { headed, floating: !headed }]}
 	bind:this={root}
 	style:--browse-h="{height}px"
 	style:--sheet-cover="{sheetHeight}px"
+	style:--bar-height="{barHeight}px"
 	data-testid={idPrefix}
 >
 	{#if headed}
@@ -196,7 +198,7 @@
 	<div class="map-pane">
 		{@render map()}
 		{#if !headed}
-			<MapSearchBar>{@render bar()}</MapSearchBar>
+			<MapSearchBar bind:cover={barHeight}>{@render bar()}</MapSearchBar>
 		{/if}
 		<MapControlStack {idPrefix} {onzoom} {onlocate} {locating} />
 	</div>
@@ -276,6 +278,28 @@
 		grid-template-columns: 1fr;
 		height: var(--browse-h);
 		min-height: 0;
+	}
+	/* The bar stands var(--space-sm) in from the pane's edge, and the stack as
+	   far under the bar. */
+	.map-browse.floating {
+		--bar-clear: calc(var(--bar-height) + 2 * var(--space-sm));
+	}
+	/* The search bar and the sheet grow with the text and the zoom pair does
+	   not, so on a small screen at large text the page grows, and scrolls,
+	   until the pair fits between them: the bar, the pair (96px), the credit
+	   (34px) and the pair's gap over it are the seven tenths the collapsed
+	   sheet leaves. */
+	@media (max-width: 63.99rem) {
+		.map-browse.floating {
+			height: max(var(--browse-h), calc((var(--bar-clear) + 96px + 34px + var(--space-md)) / 0.7));
+		}
+	}
+	/* On a screen this short the bar gives up its layer line first: the
+	   sheet's peek says it too. */
+	@media (max-width: 63.99rem) and (max-height: 19rem) {
+		.search .summary {
+			display: none;
+		}
 	}
 	.map-pane {
 		position: relative;

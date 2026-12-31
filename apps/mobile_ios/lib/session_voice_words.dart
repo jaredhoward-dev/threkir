@@ -21,6 +21,7 @@ String _partWords(AppLocalizations l10n, VoicePart part) => switch (part) {
       VoiceSay(word: VoiceWord.go) => l10n.sessionRunGo,
       VoiceSay(word: VoiceWord.switchSides) => l10n.sessionRunSwitchSides,
       VoiceSay(word: VoiceWord.complete) => l10n.sessionRunComplete,
+      VoiceSay(word: VoiceWord.summary) => l10n.sessionRunSummary,
       VoiceName(isNext: true) => l10n.sessionRunNext(_spokenName(l10n, part)),
       VoiceName() => _spokenName(l10n, part),
       VoiceLength(:final seconds) => spokenDuration(seconds, l10n),

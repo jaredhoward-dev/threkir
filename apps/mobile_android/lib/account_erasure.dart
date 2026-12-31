@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'account_erasure_markers.dart';
 import 'active_plan_cache.dart';
+import 'feed_cache.dart';
 import 'gym_compose_draft.dart';
 import 'local_route_store.dart';
 import 'local_run_store.dart';
@@ -317,6 +318,7 @@ Map<String, Future<void> Function(String userId)> settingsErasureSteps({
           settingsSync?.onSignedOut(priorUserId: userId),
       'water': (_) => WaterDays.of(api).clear(),
       'active plan': (_) => clearActivePlanCache(),
+      'saved feed': (_) => FeedCache.instance.clear(),
       'home-screen widget': (_) => TodayWidgetBridge().clear(),
       'watch park courses': (_) => WatchParkCourses().clear(),
       'watch sent routes': (_) => WatchSentRoutes.clear(),

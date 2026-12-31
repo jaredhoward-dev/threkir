@@ -37988,7 +37988,7 @@
   "@sessionRunBackHint": {
     "description": "Description under Back to the one before in the player's menu"
   },
-  "sessionRunEndHint": "Save what you have done, or discard it.",
+  "sessionRunEndHint": "Save, stop for now, or discard.",
   "@sessionRunEndHint": {
     "description": "Description under End session in the player's menu"
   },
@@ -37999,6 +37999,34 @@
   "sessionRunKeepGoing": "Keep going",
   "@sessionRunKeepGoing": {
     "description": "Choice when ending a session early: return to it"
+  },
+  "sessionRunDoNow": "Do it now",
+  "@sessionRunDoNow": {
+    "description": "Button beside a movement on the session summary that was skipped or not reached: do it now, before saving."
+  },
+  "sessionRunFinishIt": "Finish it",
+  "@sessionRunFinishIt": {
+    "description": "The same button for a movement partly done (one side, some rounds): do only what is left of it."
+  },
+  "sessionRunBackToSummary": "Back to summary",
+  "@sessionRunBackToSummary": {
+    "description": "Leaves a movement being done again from the session summary, back to the summary. Button name and menu item."
+  },
+  "sessionRunBackToSummaryHint": "What you have done is kept.",
+  "@sessionRunBackToSummaryHint": {
+    "description": "Under the menu item sessionRunBackToSummary: nothing done is lost."
+  },
+  "sessionRunStopForNow": "Stop for now",
+  "@sessionRunStopForNow": {
+    "description": "Choice in the End session? dialog: close the player and carry on later. Quoted in sessionRunStopBody."
+  },
+  "sessionRunStopBody": "“Stop for now” keeps what you have done and your place on this phone for 12 hours, unless you start another session or sign out.",
+  "@sessionRunStopBody": {
+    "description": "In the End session? dialog: what Stop for now keeps, where and for how long. Quotes sessionRunStopForNow."
+  },
+  "sessionRunStopFailed": "Couldn't keep your place on this phone, so the session is still open.",
+  "@sessionRunStopFailed": {
+    "description": "The phone could not store the session, so Stop for now left it open."
   },
   "sessionRunNothingDone": "Nothing is done yet, so there is nothing to save.",
   "@sessionRunNothingDone": {

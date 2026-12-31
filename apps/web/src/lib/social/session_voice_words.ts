@@ -33,6 +33,8 @@ function partWords(t: Translate, part: VoicePart): string {
 			return t('session.run.switchSides');
 		case 'complete':
 			return t('session.run.complete');
+		case 'summary':
+			return t('session.run.summary');
 		case 'name':
 			return spokenName(t, part.name, part.side);
 		case 'next':

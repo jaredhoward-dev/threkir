@@ -11,6 +11,7 @@
 
 import { buildRouteOgSvg } from './og_route_image';
 import { renderOgPng } from './og_png_render';
+import type { ShareOgImage } from './share_response';
 import {
 	lookupSharedRoute,
 	type SharedRouteLookupConfig,
@@ -19,9 +20,9 @@ import {
 export async function renderRouteOgPng(
 	id: string,
 	config: SharedRouteLookupConfig | null,
-): Promise<Buffer> {
+): Promise<ShareOgImage> {
 	const lookup = await lookupSharedRoute(id, config);
-	return renderOgPng('route', () =>
+	const png = renderOgPng('route', () =>
 		buildRouteOgSvg({
 			name: lookup.route?.name,
 			distance_m: lookup.route?.distance_m,
@@ -30,4 +31,5 @@ export async function renderRouteOgPng(
 			track: lookup.track,
 		}),
 	);
+	return { png, unread: lookup.unread };
 }

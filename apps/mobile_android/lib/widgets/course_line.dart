@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:core_models/core_models.dart' show DistanceUnit, kMetresPerMile;
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -29,7 +31,8 @@ class CourseLineCheckpoint {
 /// [colour] over a dark casing, growing with zoom from 3.5 dp at the zoom the
 /// whole course frames at to 6 dp two levels in; when [picked], direction
 /// chevrons and distance marks ("1 km" / "1 mi" in the reader's [unit])
-/// placed by screen distance so they never crowd (`course_line_geometry`);
+/// placed by screen distance so they never crowd (`course_line_geometry`), the
+/// marks beside the line once the reader's text is too large to sit on it;
 /// and its [checkpoints], dots on the line until the camera gives neighbours
 /// room for their numbers, when they become tags, with half a zoom level of
 /// hysteresis. With [drawEnds], the start marker and, where the course does
@@ -81,6 +84,9 @@ class _CourseLineState extends State<CourseLine> {
   Size? _forSize;
   double _framedZoom = 0;
   double? _forZoom;
+  TextScaler? _forScaler;
+  DistanceUnit? _forUnit;
+  final Map<int, CoursePillSize> _pillSizes = {};
   List<CourseChevron> _chevrons = const [];
   List<CourseDistanceMark> _marks = const [];
   double _numbersZoom = double.negativeInfinity;
@@ -101,12 +107,25 @@ class _CourseLineState extends State<CourseLine> {
     _framedZoom = widget.framedZoom ??
         CameraFit.coordinates(
           coordinates: widget.points,
-          padding: const EdgeInsets.all(28),
+          padding: const EdgeInsets.all(kCourseFramePaddingPx),
           maxZoom: 17,
         ).fit(camera).zoom;
   }
 
+  String _markLabel(int label, DistanceUnit unit) => UnitFormat.thresholdDistance(
+        label * (unit == DistanceUnit.mi ? kMetresPerMile : 1000),
+        unit,
+        0,
+      );
+
   void _place(double zoom) {
+    final scaler = MediaQuery.textScalerOf(context);
+    final resized = _forScaler != scaler || _forUnit != widget.unit;
+    if (resized) {
+      _forScaler = scaler;
+      _forUnit = widget.unit;
+      _pillSizes.clear();
+    }
     final walk = !identical(_forPoints, widget.points);
     if (walk) {
       _numbersZoom = checkpointNumbersZoom([
@@ -118,7 +137,7 @@ class _CourseLineState extends State<CourseLine> {
       _numbersShown = checkpointNumbersShown(
           shown: _numbersShown, zoom: zoom, numbersZoom: _numbersZoom);
     }
-    if (walk || _forZoom != zoom) {
+    if (walk || resized || _forZoom != zoom) {
       _forZoom = zoom;
       final line = _line;
       _chevrons = placeCourseChevrons(line, zoom: zoom);
@@ -132,9 +151,26 @@ class _CourseLineState extends State<CourseLine> {
               officialDistanceM: widget.officialDistanceM,
               laps: widget.laps,
               outAndBack: widget.outAndBack,
+              pillSize: (label) => _pillSizes[label] ??=
+                  CourseDistancePill.sizeOf(context, _markLabel(label, unit)),
             );
     }
     _forPoints = widget.points;
+  }
+
+  Marker _markMarker(CourseDistanceMark m, DistanceUnit unit) {
+    final size = _pillSizes[m.label]!;
+    final width = math.max(56.0, size.width);
+    final height = math.max(kCourseMarkOnLineHeightPx, size.height);
+    return Marker(
+      point: LatLng(m.lat, m.lng),
+      width: width,
+      height: height,
+      alignment: Alignment(2 * m.dx / width, 2 * m.dy / height),
+      child: Center(
+        child: CourseDistancePill(label: _markLabel(m.label, unit)),
+      ),
+    );
   }
 
   @override
@@ -191,21 +227,7 @@ class _CourseLineState extends State<CourseLine> {
             key: _key('marks'),
             markers: [
               for (final m in _marks)
-                Marker(
-                  point: LatLng(m.lat, m.lng),
-                  width: 56,
-                  height: 18,
-                  child: Center(
-                    child: CourseDistancePill(
-                      label: UnitFormat.thresholdDistance(
-                        m.label *
-                            (unit == DistanceUnit.mi ? kMetresPerMile : 1000),
-                        unit,
-                        0,
-                      ),
-                    ),
-                  ),
-                ),
+                _markMarker(m, unit),
             ],
           ),
         if (widget.checkpoints.isNotEmpty)
@@ -313,6 +335,31 @@ class CourseDistancePill extends StatelessWidget {
   final String label;
   const CourseDistancePill({super.key, required this.label});
 
+  static const EdgeInsets _padding = EdgeInsets.fromLTRB(5, 1, 5, 1);
+
+  static TextStyle? _style(BuildContext context) =>
+      Theme.of(context).textTheme.labelSmall?.copyWith(
+            height: 1.3,
+            fontWeight: FontWeight.w700,
+            color: mapCourseLineCasing,
+          );
+
+  /// The size the pill reading [label] takes at the reader's text size.
+  static CoursePillSize sizeOf(BuildContext context, String label) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: label,
+        style: DefaultTextStyle.of(context).style.merge(_style(context)),
+      ),
+      maxLines: 1,
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout();
+    final size = _padding.inflateSize(painter.size);
+    painter.dispose();
+    return (width: size.width.ceilToDouble(), height: size.height.ceilToDouble());
+  }
+
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
         child: DecoratedBox(
@@ -323,15 +370,11 @@ class CourseDistancePill extends StatelessWidget {
             ),
           ),
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(5, 1, 5, 1),
+            padding: _padding,
             child: Text(
               label,
               maxLines: 1,
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    height: 1.3,
-                    fontWeight: FontWeight.w700,
-                    color: mapCourseLineCasing,
-                  ),
+              style: _style(context),
             ),
           ),
         ),

@@ -19,6 +19,8 @@
 ///  - Hold or Go belongs to the step that was counted in: a step skipped or
 ///    slept past during its lead-in is not started.
 ///  - a pause says nothing; what it interrupted goes on from where it was.
+///  - one movement done again from the summary ends by naming the summary, not
+///    the session; its steps are followed with no memory of the others.
 ///
 /// TypeScript twin: apps/web/src/lib/social/session_voice.ts — keep in
 /// lockstep; both read fixtures/session_voice_cases.json.
@@ -31,7 +33,7 @@ sealed class VoicePart {
   const VoicePart();
 }
 
-enum VoiceWord { hold, go, switchSides, complete }
+enum VoiceWord { hold, go, switchSides, complete, summary }
 
 class VoiceSay extends VoicePart {
   const VoiceSay(this.word);
@@ -161,7 +163,8 @@ VoicePart _startWord(SessionStep step) => VoiceSay(
     List<SessionStep> steps,
     List<PacingStep> pacingSteps,
     PacingState state,
-    int? remainingS) {
+    int? remainingS,
+    {bool catchUp = false}) {
   final index = state.index;
   final paused = state.phase == PacingPhase.paused;
   final phase = paused ? state.pausedFrom! : state.phase;
@@ -170,7 +173,8 @@ VoicePart _startWord(SessionStep step) => VoiceSay(
       memory: VoiceMemory(index: index, phase: PacingPhase.done),
       lines: [
         if (memory?.phase != PacingPhase.done)
-          const VoiceSentence([VoiceSay(VoiceWord.complete)]),
+          VoiceSentence(
+              [VoiceSay(catchUp ? VoiceWord.summary : VoiceWord.complete)]),
       ],
     );
   }

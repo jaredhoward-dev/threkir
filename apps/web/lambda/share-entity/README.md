@@ -82,5 +82,11 @@ A private / missing / deleted entity returns a **404 HTML** with a
 `noindex` robots tag (a clean crawler signal), never a 5xx. A path whose
 segment carries a malformed percent-escape (`/share/club/%zz`) takes the
 same 404 — it is an entity we cannot find, and a 503 there would tell a
-crawler to retry a link that can never resolve. Only an unhandled error
-returns 503. There is no image endpoint to fall back on.
+crawler to retry a link that can never resolve.
+
+A entity that could not be read is neither (decisions § 3646): the HTML is the plain
+shell at 503 with `no-store` and no `noindex`, and the generic card is `no-store`
+too. All five share Lambdas answer through `src/lib/share/share_response.ts`.
+
+A row the reader may not see answers exactly what a row that never existed
+answers: same status, headers and body.

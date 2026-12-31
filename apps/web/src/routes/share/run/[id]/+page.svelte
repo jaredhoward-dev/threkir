@@ -1,6 +1,7 @@
 <script lang="ts">
 	import RunShareView from '#lib/components/RunShareView.svelte';
 	import SharePageShell from '#lib/components/SharePageShell.svelte';
+	import ShareUnread from '#lib/components/ShareUnread.svelte';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { isLiveBroadcast } from '#lib/runs/live_broadcast.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
@@ -98,6 +99,8 @@
 		<main class="content" id="main-content">
 			<RunShareView runId={data.id} headerless hideAnonCta />
 		</main>
+	{:else if data.unread}
+		<ShareUnread />
 	{:else}
 		<main class="content" id="main-content">
 			<div class="notfound-card">

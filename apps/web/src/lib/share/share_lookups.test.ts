@@ -49,17 +49,17 @@ const alarmed = () => errors.some((e) => e.includes('upstream_unreachable'));
 test('run: a malformed id is a quiet not-found that never reaches PostgREST', async () => {
 	stubPostgrest({});
 	const r = await lookupSharedRun('hello', CONFIG);
-	assert.deepEqual(r, { run: null, displayName: null });
+	assert.deepEqual(r, { run: null, displayName: null, unread: false });
 	assert.equal(requests.length, 0);
 	assert.equal(alarmed(), false);
 });
 
 test('run: missing config makes no request at all', async () => {
 	stubPostgrest({});
-	assert.deepEqual(await lookupSharedRun(RUN_ID, null), { run: null, displayName: null });
+	assert.deepEqual(await lookupSharedRun(RUN_ID, null), { run: null, displayName: null, unread: false });
 	assert.deepEqual(
 		await lookupSharedRun(RUN_ID, { supabaseUrl: CONFIG.supabaseUrl, supabaseAnonKey: '' }),
-		{ run: null, displayName: null },
+		{ run: null, displayName: null, unread: false },
 	);
 	assert.equal(requests.length, 0);
 });
@@ -92,20 +92,20 @@ test('run: a PostgREST error is logged with the alarm tag; a clean miss is not',
 	stubPostgrest({
 		'/rest/v1/public_runs': { status: 400, body: { code: 'PGRST100', message: 'bad request' } },
 	});
-	assert.deepEqual(await lookupSharedRun(RUN_ID, CONFIG), { run: null, displayName: null });
+	assert.deepEqual(await lookupSharedRun(RUN_ID, CONFIG), { run: null, displayName: null, unread: true });
 	assert.equal(alarmed(), true);
 
 	stubPostgrest({ '/rest/v1/public_runs': { body: [] } });
-	assert.deepEqual(await lookupSharedRun(RUN_ID, CONFIG), { run: null, displayName: null });
+	assert.deepEqual(await lookupSharedRun(RUN_ID, CONFIG), { run: null, displayName: null, unread: false });
 	assert.equal(alarmed(), false);
 });
 
-test('run: a thrown network failure degrades to not-found with the alarm tag', async () => {
+test('run: a thrown network failure is unread, with the alarm tag', async () => {
 	stubPostgrest({});
 	globalThis.fetch = (async () => {
 		throw new TypeError('fetch failed');
 	}) as typeof fetch;
-	assert.deepEqual(await lookupSharedRun(RUN_ID, CONFIG), { run: null, displayName: null });
+	assert.deepEqual(await lookupSharedRun(RUN_ID, CONFIG), { run: null, displayName: null, unread: true });
 	assert.equal(alarmed(), true);
 });
 
@@ -116,7 +116,7 @@ test('profile: a malformed id never reaches the uuid RPC, so it cannot page anyo
 			body: { code: '22P02', message: 'invalid input syntax for type uuid' },
 		},
 	});
-	assert.deepEqual(await lookupSharedProfile('not-a-uuid', CONFIG), { profile: null });
+	assert.deepEqual(await lookupSharedProfile('not-a-uuid', CONFIG), { profile: null, unread: false });
 	assert.equal(requests.length, 0);
 	assert.equal(alarmed(), false);
 });
@@ -138,7 +138,7 @@ test('recap: a malformed id never reaches the uuid RPC', async () => {
 			body: { code: '22P02', message: 'invalid input syntax for type uuid' },
 		},
 	});
-	assert.deepEqual(await lookupSharedRecap('2026', CONFIG), { recap: null });
+	assert.deepEqual(await lookupSharedRecap('2026', CONFIG), { recap: null, unread: false });
 	assert.equal(requests.length, 0);
 	assert.equal(alarmed(), false);
 });

@@ -5,7 +5,7 @@
 		"apps/web/src/lib/social/session_voice.test.ts",
 		"apps/mobile_android/test/session_voice_test.dart"
 	],
-	"schema": "{name, wait, blocks, items, play, lines}: `play` is seconds of quarter-second ticks, a tap, or {jump}: seconds in one tick. `lines` is everything said, by locale, a count as its number.",
+	"schema": "{name, wait, catch_up?, blocks, items, play, lines}: `play` is seconds of quarter-second ticks, a tap, or {jump}: seconds in one tick. `catch_up` plays the case as one movement done again from the summary. `lines` is everything said, by locale, a count as its number.",
 	"cases": [
 		{
 			"name": "a hold twice with a rest between, its cue read once",
@@ -533,6 +533,111 @@
 					"3",
 					"2",
 					"Rest. 10 seconds. Next: Squat"
+				]
+			}
+		},
+		{
+			"name": "one movement done again from the summary ends by naming the summary",
+			"wait": false,
+			"catch_up": true,
+			"blocks": [],
+			"items": [
+				{
+					"id": "a",
+					"block_id": null,
+					"position": 0,
+					"movement_name": "Pigeon",
+					"kind": "hold",
+					"duration_s": 5,
+					"reps": null,
+					"per_side": false,
+					"tempo": null,
+					"cue": null,
+					"repeats": 1,
+					"rest_s": null,
+					"side_order": "alternate"
+				}
+			],
+			"play": [
+				9
+			],
+			"lines": {
+				"en": [
+					"Pigeon",
+					"3",
+					"2",
+					"1",
+					"Hold. 5 seconds",
+					"3",
+					"2",
+					"1",
+					"Session summary"
+				],
+				"de": [
+					"Pigeon",
+					"3",
+					"2",
+					"1",
+					"Halten. 5 Sekunden",
+					"3",
+					"2",
+					"1",
+					"Zusammenfassung"
+				],
+				"es": [
+					"Pigeon",
+					"3",
+					"2",
+					"1",
+					"Mantén. 5 segundos",
+					"3",
+					"2",
+					"1",
+					"Resumen de la sesión"
+				],
+				"fr": [
+					"Pigeon",
+					"3",
+					"2",
+					"1",
+					"Tenez. 5 secondes",
+					"3",
+					"2",
+					"1",
+					"Résumé de la séance"
+				],
+				"ja": [
+					"Pigeon",
+					"3",
+					"2",
+					"1",
+					"キープ。5秒",
+					"3",
+					"2",
+					"1",
+					"セッションのまとめ"
+				],
+				"pt-BR": [
+					"Pigeon",
+					"3",
+					"2",
+					"1",
+					"Segure. 5 segundos",
+					"3",
+					"2",
+					"1",
+					"Resumo da sessão"
+				],
+				"pt-PT": [
+					"Pigeon",
+					"3",
+					"2",
+					"1",
+					"Mantenha. 5 segundos",
+					"3",
+					"2",
+					"1",
+					"Resumo da sessão"
 				]
 			}
 		},

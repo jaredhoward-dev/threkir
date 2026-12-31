@@ -99,6 +99,7 @@ test('a plan-query error surfaces the tagged upstream line', async () => {
 		);
 	});
 	assert.equal(result?.session, null);
+	assert.equal(result?.unread, true);
 	assert.deepEqual(lines, ['[share-session] upstream_unreachable']);
 });
 
@@ -110,6 +111,7 @@ test('a blocks/items error surfaces the tagged line rather than a hollow page', 
 		);
 	});
 	assert.equal(result?.session, null);
+	assert.equal(result?.unread, true);
 	assert.deepEqual(lines, ['[share-session] upstream_unreachable']);
 });
 
@@ -121,6 +123,7 @@ test('a thrown fetch surfaces the tagged line', async () => {
 		});
 	});
 	assert.equal(result?.session, null);
+	assert.equal(result?.unread, true);
 	assert.equal(lines.length, 1);
 	assert.match(lines[0], /^\[share-session\] upstream_unreachable/);
 });

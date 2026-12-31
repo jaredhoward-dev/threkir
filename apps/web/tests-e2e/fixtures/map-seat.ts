@@ -16,7 +16,8 @@ export async function expectStackSeat(stack: Locator, { sheet }: { sheet?: Locat
 	await expect(stack).toBeVisible();
 	const seat = () =>
 		stack.evaluate((el) => {
-			const host = (el as HTMLElement).offsetParent as HTMLElement;
+			// The stack's own positioned box is the visible map; the host is the whole one.
+			const host = ((el as HTMLElement).offsetParent as HTMLElement).offsetParent as HTMLElement;
 			const frame = host.getBoundingClientRect();
 			const box = el.getBoundingClientRect();
 			const credit = host.querySelector<HTMLElement>('.maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib');

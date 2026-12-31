@@ -1753,6 +1753,7 @@ void main() {
           // value (so this assertion can actually catch a regression).
           final dob = DateTime.utc(1990, 1, 1).toIso8601String();
           final atPb = formatAgeGradePercent(ageGradeForRun(
+            activityType: 'run',
             distanceM: 5000,
             durationSec: 1200,
             dobIso: dob,
@@ -1760,6 +1761,7 @@ void main() {
             sex: 'male',
           )!.percent);
           final atNow = formatAgeGradePercent(ageGradeForRun(
+            activityType: 'run',
             distanceM: 5000,
             durationSec: 1200,
             dobIso: dob,

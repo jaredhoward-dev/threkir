@@ -20,6 +20,8 @@
  *  - Hold or Go belongs to the step that was counted in: a step skipped or
  *    slept past during its lead-in is not started.
  *  - a pause says nothing; what it interrupted goes on from where it was.
+ *  - one movement done again from the summary ends by naming the summary, not
+ *    the session; its steps are followed with no memory of the others.
  *
  * Dart twin: apps/mobile_android/lib/session_voice.dart — keep in lockstep;
  * both read fixtures/session_voice_cases.json.
@@ -29,7 +31,7 @@ import { isRepeatStep, isTimedStep, type PacingPhase, type PacingState } from '.
 import type { SessionStep } from './session_steps';
 
 export type VoicePart =
-	| { say: 'hold' | 'go' | 'switchSides' | 'complete' }
+	| { say: 'hold' | 'go' | 'switchSides' | 'complete' | 'summary' }
 	/** An empty name is a rest nobody named. */
 	| { say: 'name' | 'next'; name: string; side: 'left' | 'right' | null }
 	| { say: 'length'; seconds: number }
@@ -97,7 +99,8 @@ export function sessionVoice(
 	memory: VoiceMemory | null,
 	steps: SessionStep[],
 	state: PacingState,
-	remainingS: number | null
+	remainingS: number | null,
+	catchUp = false
 ): { memory: VoiceMemory; lines: VoiceLine[] } {
 	const { index } = state;
 	const paused = state.phase === 'paused';
@@ -106,7 +109,7 @@ export function sessionVoice(
 		const said = memory?.phase === 'done';
 		return {
 			memory: { index, phase: 'done', lastCount: null, owed: [] },
-			lines: said ? [] : [{ parts: [{ say: 'complete' }] }]
+			lines: said ? [] : [{ parts: [{ say: catchUp ? 'summary' : 'complete' }] }]
 		};
 	}
 	const step = steps[index];

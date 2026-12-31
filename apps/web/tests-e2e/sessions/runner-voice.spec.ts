@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test';
 import { expect, test } from '../fixtures/test';
 import { getAdminClient } from '../fixtures/local-supabase';
 import { itemsWiderThanScreen, openAtTextSize } from '../fixtures/large-text';
+import { catchUpButton } from '../fixtures/session-runner';
 import { spokenLines, stubSpeech } from '../fixtures/speech';
 import { USER_A } from '../fixtures/users';
 
@@ -136,6 +137,59 @@ test.describe('/sessions/[id] - the player speaks', () => {
 		await page.clock.runFor(10_000);
 		expect(await spokenLines(page)).toEqual(['Bird dog', '(cut)']);
 	});
+
+	test('a movement done from the summary is said like any other, and ends on the summary', async ({
+		page
+	}) => {
+		await stubSpeech(page);
+		const runner = await openPlayer(page, await seedPlan());
+		await runner.getByTestId('session-voice').click();
+		for (const step of ['Bird dog', 'Rest', 'Bird dog', 'Side plank', 'Side plank', 'Squat']) {
+			await expect(runner.getByTestId('session-step-name')).toHaveText(step);
+			await page.clock.runFor(1_000);
+			await runner.getByTestId(step === 'Rest' ? 'session-done' : 'session-skip').click();
+		}
+		await page.clock.runFor(1_000);
+		const before = await spokenLines(page);
+		expect(before.at(-1)).toBe('Session complete');
+
+		await catchUpButton(runner, 'Side plank').click();
+		await page.clock.runFor(20_000);
+		await expect(runner.getByRole('heading', { name: 'Partly done' })).toBeFocused();
+		expect((await spokenLines(page)).slice(before.length)).toEqual([
+			'Side plank (Left)', '3', '2', '1',
+			'Hold. 4 seconds', '3', '2', '1',
+			'Switch sides. Side plank (Right)',
+			'Hold. 4 seconds', '3', '2', '1',
+			'Session summary'
+		]);
+	});
+
+	for (const [choice, left] of [
+		['Stop for now', false],
+		['Review and save', true]
+	] as const) {
+		test(`${choice} cuts the line off and says no more`, async ({ page }) => {
+			await stubSpeech(page);
+			const runner = await openPlayer(page, await seedPlan());
+			await page.clock.runFor(7_500);
+			await expect(runner.getByTestId('session-step-name')).toHaveText('Rest');
+			await runner.getByTestId('session-voice').click();
+			await runner.getByTestId('session-abandon').click();
+			await page
+				.getByTestId('session-abandon-dialog')
+				.getByRole('button', { name: choice })
+				.click();
+			if (left) await expect(runner.getByTestId('session-summary-save')).toBeVisible();
+			else await expect(runner).toBeHidden();
+			const said = await spokenLines(page);
+			expect(said).toHaveLength(2);
+			expect(said[0]).toMatch(/^Rest\./);
+			expect(said[1]).toBe('(cut)');
+			await page.clock.runFor(10_000);
+			expect(await spokenLines(page)).toEqual(said);
+		});
+	}
 
 	test('a skip and a back each say the step they land on', async ({ page }) => {
 		await stubSpeech(page);

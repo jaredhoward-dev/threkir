@@ -1185,6 +1185,10 @@
           },
           {
             "type": "p",
+            "text": "Saltou alguma coisa? No resumo, prima **Fazer agora** ao lado, antes de guardar. Para continuar mais tarde, prima **Terminar sessão** e escolha **Parar por agora**. A sessão fica neste dispositivo durante 12 horas: abra aí o plano e prima **Retomar** para voltar ao início do passo em que estava. É apagada se começar outra sessão ou sair da conta. Nada é adicionado ao seu registo de ginásio até guardar."
+          },
+          {
+            "type": "p",
             "text": "A app do telemóvel faz o mesmo acompanhamento, lê as indicações em voz alta, mantém o ecrã ligado e continua a contar o tempo se mudar para outra app. Na web, prima o altifalante no topo, **Ligar a voz**, para ouvir o que fazer e durante quanto tempo."
           }
         ]

@@ -12,6 +12,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { isEntityId } from '../core/entity_id';
 import { thrownMessage } from '../core/supabase_error';
+import { emptyAnswers, type SharedLookupState } from './share_lookup_result';
 
 export interface SharedProfile {
 	id: string;
@@ -19,7 +20,7 @@ export interface SharedProfile {
 	avatar_url: string | null;
 }
 
-export interface SharedProfileLookup {
+export interface SharedProfileLookup extends SharedLookupState {
 	profile: SharedProfile | null;
 }
 
@@ -28,21 +29,23 @@ export interface SharedProfileLookupConfig {
 	supabaseAnonKey: string;
 }
 
+const { missing, unread } = emptyAnswers<SharedProfileLookup>({ profile: null });
+
 /// Fetch a public profile by user id. Returns `{ profile: null }` when
-/// config is missing, the profile doesn't exist, or the RPC throws
-/// (logged, not surfaced — the share page renders a branded shell).
+/// config is missing or the profile doesn't exist, marked `unread` when the
+/// RPC fails (logged).
 export async function lookupSharedProfile(
 	id: string,
 	config: SharedProfileLookupConfig | null,
 ): Promise<SharedProfileLookup> {
 	if (!config?.supabaseUrl || !config?.supabaseAnonKey) {
-		return { profile: null };
+		return missing;
 	}
 	// A non-uuid segment makes Postgres raise 22P02 on the RPC's uuid
 	// argument, which lands in the tagged upstream_unreachable branch the
 	// CloudWatch alarm keys off. A malformed id is a not-found, not an outage
 	// (same guard as share_run_lookup).
-	if (!isEntityId(id)) return { profile: null };
+	if (!isEntityId(id)) return missing;
 	try {
 		const supabase = createClient(config.supabaseUrl, config.supabaseAnonKey, {
 			auth: { persistSession: false },
@@ -52,9 +55,9 @@ export async function lookupSharedProfile(
 			.maybeSingle();
 		if (error) {
 			console.error('[share-profile] upstream_unreachable');
-			return { profile: null };
+			return unread;
 		}
-		if (!data) return { profile: null };
+		if (!data) return missing;
 		const p = data as { id?: string; display_name?: string | null; avatar_url?: string | null };
 		return {
 			profile: {
@@ -62,12 +65,13 @@ export async function lookupSharedProfile(
 				display_name: p.display_name ?? null,
 				avatar_url: p.avatar_url ?? null,
 			},
+			unread: false,
 		};
 	} catch (err) {
 		console.error(
 			'[share-profile] upstream_unreachable',
 			thrownMessage(err),
 		);
-		return { profile: null };
+		return unread;
 	}
 }

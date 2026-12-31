@@ -356,6 +356,7 @@ const player = (...kinds: string[]) => ({
 	outline: [],
 	onfinish: () => {},
 	onendearly: () => {},
+	onstop: () => {},
 	oncancel: () => {},
 });
 const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
@@ -372,6 +373,41 @@ test('Skip into a movement keeps focus on Skip', async () => {
 	await open('SessionRunner', player('reps', 'reps', 'reps'), {});
 	await press(testid('session-skip'));
 	holds(testid('session-skip'));
+});
+
+test('Save is ignored for a moment after a movement done from the summary ends', async () => {
+	const real = performance.now;
+	let now = 1_000_000;
+	performance.now = () => now;
+	try {
+		let saved = 0;
+		const props = {
+			...player('reps', 'reps'),
+			onfinish: () => void saved++,
+			outline: [
+				{
+					id: null,
+					name: null,
+					items: ['i0', 'i1'].map((id) => ({ id, movement_name: id, kind: 'reps' })),
+				},
+			],
+		};
+		await open('SessionRunner', props, {});
+		const tap = async (id: string, after: number) => {
+			now += after;
+			await press(testid(id));
+		};
+		await tap('session-skip', 1000);
+		await tap('session-done', 1000);
+		await tap('session-catch-up', 5000);
+		await tap('session-done', 1000);
+		await tap('session-summary-save', 300);
+		assert.equal(saved, 0);
+		await tap('session-summary-save', 500);
+		assert.equal(saved, 1);
+	} finally {
+		performance.now = real;
+	}
 });
 
 test('Pause taken away by the clock hands focus to the main button', async () => {

@@ -15,6 +15,7 @@ import { createClient } from '@supabase/supabase-js';
 import { isEntityId } from '../core/entity_id';
 import { recapPeriodLabel } from './recap_period_label';
 import { thrownMessage } from '../core/supabase_error';
+import { emptyAnswers, type SharedLookupState } from './share_lookup_result';
 
 export { recapPeriodLabel };
 
@@ -38,7 +39,7 @@ export interface SharedRecap {
 	displayName: string | null;
 }
 
-export interface SharedRecapLookup {
+export interface SharedRecapLookup extends SharedLookupState {
 	recap: SharedRecap | null;
 }
 
@@ -47,18 +48,20 @@ export interface SharedRecapLookupConfig {
 	supabaseAnonKey: string;
 }
 
+const { missing, unread } = emptyAnswers<SharedRecapLookup>({ recap: null });
+
 export async function lookupSharedRecap(
 	id: string,
 	config: SharedRecapLookupConfig | null,
 ): Promise<SharedRecapLookup> {
 	if (!config?.supabaseUrl || !config?.supabaseAnonKey) {
-		return { recap: null };
+		return missing;
 	}
 	// A non-uuid segment makes Postgres raise 22P02 on the RPC's uuid
 	// argument, which lands in the tagged upstream_unreachable branch the
 	// CloudWatch alarm keys off. A malformed id is a not-found, not an outage
 	// (same guard as share_run_lookup).
-	if (!isEntityId(id)) return { recap: null };
+	if (!isEntityId(id)) return missing;
 	try {
 		const supabase = createClient(config.supabaseUrl, config.supabaseAnonKey, {
 			auth: { persistSession: false },
@@ -72,7 +75,7 @@ export async function lookupSharedRecap(
 		// alarm. /audit/infra N2.
 		if (error) {
 			console.error('[share-recap] upstream_unreachable');
-			return { recap: null };
+			return unread;
 		}
 		const row = data as {
 			id: string;
@@ -81,7 +84,7 @@ export async function lookupSharedRecap(
 			period_key: string;
 			snapshot: SharedRecapSnapshot | null;
 		} | null;
-		if (!row) return { recap: null };
+		if (!row) return missing;
 		let displayName: string | null = null;
 		if (row.user_id) {
 			const { data: profile } = await supabase
@@ -98,12 +101,13 @@ export async function lookupSharedRecap(
 				snapshot: (row.snapshot ?? {}) as SharedRecapSnapshot,
 				displayName,
 			},
+			unread: false,
 		};
 	} catch (err) {
 		console.error(
 			'[share-recap] upstream_unreachable',
 			thrownMessage(err),
 		);
-		return { recap: null };
+		return unread;
 	}
 }

@@ -8,6 +8,7 @@
 
 import { buildChallengeOgSvg } from './og_challenge_image';
 import { renderOgPng } from './og_png_render';
+import type { ShareOgImage } from './share_response';
 import {
 	lookupSharedChallenge,
 	type SharedChallengeLookupConfig,
@@ -16,12 +17,13 @@ import {
 export async function renderChallengeOgPng(
 	id: string,
 	config: SharedChallengeLookupConfig | null,
-): Promise<Buffer> {
+): Promise<ShareOgImage> {
 	const lookup = await lookupSharedChallenge(id, config);
-	return renderOgPng('challenge', () =>
+	const png = renderOgPng('challenge', () =>
 		buildChallengeOgSvg({
 			challenge: lookup.challenge,
 			creatorName: lookup.creatorName,
 		}),
 	);
+	return { png, unread: lookup.unread };
 }

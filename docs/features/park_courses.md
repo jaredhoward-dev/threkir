@@ -2264,7 +2264,7 @@ platforms:
     walk; decisions § 2937) and **Course details** (decisions § 2889; See the route is on the course
     page). From 64rem
     the panel sits under the sticky map; narrower, it floats over the bottom
-    of the screen, the list staying where it was, and the page keeps its
+    of the screen beside the nav rail (decisions § 3647), the list staying where it was, and the page keeps its
     height clear at the end. The floating panel never covers the map it
     describes (decisions § 2934): the drawn map is two fifths of the screen
     with a floor of 224 px, in px because a map does not grow with the
@@ -2662,7 +2662,11 @@ request:
   unit (`activeDistanceUnit`), dropped where they would sit within 48 dp of
   one (`placeCourseChevrons`, `placeCourseDistanceMarks`). Both are measured
   in screen pixels at the camera's zoom, so they never crowd at any zoom and
-  are recomputed on every camera change. The marks cover one pass of the
+  are recomputed on every camera change. A pill taller than 18 dp, at the
+  reader's larger text, takes the size it needs and stands beside the line,
+  9 to 20 dp off its point on a side where it covers neither the line nor another
+  pill, and the gap between marks grows with it; one with no free side is
+  left out until the reader zooms in (decisions § 3647). The marks cover one pass of the
   course as the web course page's badges do: one lap of a lapped course, the
   way out of an out-and-back. The maths lives in
   `lib/course_line_geometry.dart` with no Flutter; the web draws its line

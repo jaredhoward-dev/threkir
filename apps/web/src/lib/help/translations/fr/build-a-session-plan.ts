@@ -71,6 +71,10 @@ export const translation: GuideTranslation = {
 				},
 				{
 					type: 'p',
+					text: 'Vous avez passé un mouvement ? Dans le résumé, appuyez sur **Faire maintenant** à côté, avant d\'enregistrer. Pour continuer plus tard, appuyez sur **Arrêter la séance** et choisissez **S\'arrêter pour l\'instant**. La séance reste sur cet appareil pendant 12 heures : ouvrez-y le plan et appuyez sur **Reprendre** pour repartir du début de l\'étape où vous étiez. Commencer une autre séance ou vous déconnecter la supprime. Rien n\'est ajouté à votre journal de muscu avant l\'enregistrement.',
+				},
+				{
+					type: 'p',
 					text: 'L\'app mobile propose le même suivi, lit les indications à voix haute, garde l\'écran allumé et continue de compter le temps si vous passez à une autre app. Sur le web, appuyez sur le haut-parleur en haut, **Activer la voix**, pour entendre quoi faire et pendant combien de temps.',
 				},
 			],
@@ -113,7 +117,8 @@ export const translation: GuideTranslation = {
 		's2.b1': '9021887b2281f1ca',
 		's3.heading': '273869c12606c741',
 		's3.b0': '88903c7e919a48da',
-		's3.b1': 'a15c92fb040b8db4',
+		's3.b1': 'eb52c9ffe948e7d3',
+		's3.b2': 'a15c92fb040b8db4',
 		's4.heading': '692991f8b622c079',
 		's4.b0.i0': 'f1319aa8413cafdc',
 		's4.b0.i1': '21ced8342dc5228c',

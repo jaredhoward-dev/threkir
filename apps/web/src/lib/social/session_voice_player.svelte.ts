@@ -10,6 +10,10 @@ import { readSessionVoice, writeSessionVoice } from './session_voice_choice.ts';
 import { voiceWords } from './session_voice_words.ts';
 
 export interface VoiceMoment {
+	/** What is being played; another one is followed from its own beginning. */
+	leg: object;
+	/** One movement again from the summary, not the session. */
+	catchUp: boolean;
 	steps: SessionStep[];
 	pacing: PacingState;
 	remainingS: number | null;
@@ -17,8 +21,8 @@ export interface VoiceMoment {
 
 /// The follow-along player's voice: off until the runner turns it on. It
 /// follows the player's state and nothing in the player waits for it. Created
-/// while a component initialises; `read` answers null once there is nothing
-/// left to follow, which also cuts off what is being said.
+/// while a component initialises; `read` answers null while there is nothing
+/// to follow.
 export class SessionVoice {
 	on = $state(false);
 	problem = $state<SpeechProblem | null>(null);
@@ -28,6 +32,7 @@ export class SessionVoice {
 
 	#read: () => VoiceMoment | null;
 	#memory: VoiceMemory | null = null;
+	#leg: object | null = null;
 	#userId = untrack(() => auth.user?.id ?? null);
 	#supported =
 		typeof speechSynthesis !== 'undefined' && typeof SpeechSynthesisUtterance !== 'undefined';
@@ -78,6 +83,15 @@ export class SessionVoice {
 		this.#follow(untrack(this.#read));
 	};
 
+	/// What is due now, for a moment gone before the next effect.
+	catchLine(): void {
+		if (this.on) this.#follow(untrack(this.#read));
+	}
+
+	stop(): void {
+		this.#speaker.stop();
+	}
+
 	#onProblem(problem: SpeechProblem | null): void {
 		this.problem = problem;
 		if (problem === 'blocked') this.on = false;
@@ -85,13 +99,12 @@ export class SessionVoice {
 
 	#follow(moment: VoiceMoment | null): void {
 		try {
-			if (!moment) {
-				this.#speaker.stop();
-				return;
-			}
-			const { steps, pacing, remainingS } = moment;
+			if (!moment) return;
+			const { leg, catchUp, steps, pacing, remainingS } = moment;
+			if (leg !== this.#leg) this.#memory = null;
+			this.#leg = leg;
 			const joined = this.#memory === null;
-			const { memory, lines } = sessionVoice(this.#memory, steps, pacing, remainingS);
+			const { memory, lines } = sessionVoice(this.#memory, steps, pacing, remainingS, catchUp);
 			this.#memory = memory;
 			const lang = currentLocale();
 			for (const line of lines) {
