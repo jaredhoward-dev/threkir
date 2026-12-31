@@ -67,6 +67,30 @@ class _Social extends SocialService {
     this.eventsFail = false,
   });
 
+  bool repliesFail = false;
+  int replyReads = 0;
+
+  @override
+  Future<List<ClubPostView>> fetchPostReplies(String parentId,
+      {int limit = 200}) async {
+    replyReads++;
+    if (repliesFail) throw Exception('offline');
+    return [
+      ClubPostView(
+        row: ClubPostRow(
+          id: 'reply-1',
+          clubId: 'club-1',
+          authorId: 'someone',
+          parentPostId: parentId,
+          body: 'See you there.',
+          createdAt: DateTime.utc(2026, 5, 2),
+        ),
+        authorName: 'Ana',
+        replyCount: 0,
+      ),
+    ];
+  }
+
   final String? role;
   final bool signedIn;
   final List<EventView> events;
@@ -231,13 +255,16 @@ void main() {
     });
 
     realtimeWidgetTest(
-        'an answer that could not be read shows no Going pill and says so',
-        (tester) async {
+        'an answer that could not be read keeps the count and says so with '
+        'Retry', (tester) async {
       await _openEvents(
           tester, _Social(events: [_event(going: 4, rsvpKnown: false)]));
       expect(find.text('4 going'), findsWidgets);
-      expect(find.text('Going'), findsNothing);
       expect(find.byKey(_unread), findsOneWidget);
+      expect(
+        find.descendant(of: find.byKey(_unread), matching: find.text('Retry')),
+        findsOneWidget,
+      );
     });
 
     realtimeWidgetTest('a read answer of going shows the Going pill',
@@ -277,6 +304,30 @@ void main() {
       expect(find.text('Show replies'), findsOneWidget);
       expect(find.text('Reply'), findsNothing);
       expect(find.textContaining('replies'), findsOneWidget);
+    });
+
+    realtimeWidgetTest(
+        'replies that cannot be read say so, and the thread opens on the '
+        'next tap', (tester) async {
+      final social = _Social(posts: [_post(null)])..repliesFail = true;
+      await _open(tester, social);
+      await tester.tap(find.text('Show replies'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(tester.takeException(), isNull);
+      expect(social.replyReads, 1);
+      expect(find.text('Something went wrong. Please try again.'),
+          findsOneWidget);
+      expect(find.text('See you there.'), findsNothing);
+      expect(find.text('Show replies'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 7));
+
+      social.repliesFail = false;
+      await tester.tap(find.text('Show replies'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(social.replyReads, 2);
+      expect(find.text('See you there.'), findsOneWidget);
     });
   });
 

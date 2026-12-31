@@ -910,14 +910,23 @@ ViewerPlace? _viewerPlace(Map<String, dynamic> row, {required bool deleted}) {
 class SocialService extends ChangeNotifier {
   final SupabaseClient? _override;
 
-  SocialService() : _override = null;
+  /// How long a list waits for a count or a viewer's answer before showing
+  /// its rows without it.
+  final Duration sideReadTimeout;
+
+  SocialService()
+      : _override = null,
+        sideReadTimeout = kBackendSideReadTimeout;
 
   /// Test-only DI seam. Production callsites use the unnamed constructor
   /// and resolve through the global. Mirrors `ApiClient.withClient` so
   /// wire-level methods can be driven against a real local Supabase
   /// without booting `Supabase.initialize` in the test isolate.
   @visibleForTesting
-  SocialService.withClient(SupabaseClient client) : _override = client;
+  SocialService.withClient(
+    SupabaseClient client, {
+    this.sideReadTimeout = kBackendSideReadTimeout,
+  }) : _override = client;
 
   SupabaseClient get _c {
     final override = _override;
@@ -2400,7 +2409,8 @@ class SocialService extends ChangeNotifier {
       out.add(EventView(
         row: EventRow.fromJson(event),
         byday: _parseByday(event['recurrence_byday']),
-        attendeeCount: 0, // not needed for the card
+        attendeeCount: 0,
+        attendeeCountKnown: false,
         viewerRsvp: 'going',
         nextInstanceStart: instance,
         cancellationsKnown: cancelledByEvent != null,
@@ -2459,15 +2469,17 @@ class SocialService extends ChangeNotifier {
     final myRsvps = <String, String>{};
     final countUnread = <String>{};
     final rsvpUnread = <String>{};
+    Future<T> sideRead<T>(Future<T> read) =>
+        unreadAnswersAllowed ? read.timeout(sideReadTimeout) : read;
     Future<void> readCount(String id) async {
       try {
-        final res = await _c
+        final res = await sideRead(_c
             .from('event_attendees')
             .select('event_id')
             .eq('event_id', id)
             .eq('status', 'going')
             .eq('instance_start', instanceStartKey(nexts[id]!))
-            .count();
+            .count());
         counts[id] = res.count;
       } catch (e) {
         if (!unreadAnswersAllowed) rethrow;
@@ -2478,13 +2490,13 @@ class SocialService extends ChangeNotifier {
 
     Future<void> readRsvp(String id, String uid) async {
       try {
-        final res = await _c
+        final res = await sideRead(_c
             .from('event_attendees')
             .select('status')
             .eq('event_id', id)
             .eq('user_id', uid)
             .eq('instance_start', instanceStartKey(nexts[id]!))
-            .maybeSingle();
+            .maybeSingle());
         final s = (res as Map?)?['status'];
         if (s is String) myRsvps[id] = s;
       } catch (e) {
@@ -3744,7 +3756,8 @@ class SocialService extends ChangeNotifier {
         final rows = await _c
             .from('club_posts')
             .select('parent_post_id')
-            .inFilter('parent_post_id', topLevelIds);
+            .inFilter('parent_post_id', topLevelIds)
+            .timeout(sideReadTimeout);
         final counts = <String, int>{};
         for (final r in rows as List) {
           final id = (r as Map)['parent_post_id'] as String;

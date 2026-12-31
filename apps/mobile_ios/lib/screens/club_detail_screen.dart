@@ -448,7 +448,24 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
       setState(() => _threads.remove(postId));
       return;
     }
-    final replies = await widget.social.fetchPostReplies(postId);
+    final List<ClubPostView> replies;
+    try {
+      replies = await widget.social
+          .fetchPostReplies(postId)
+          .timeout(kBackendLoadTimeout);
+    } catch (e) {
+      debugPrint('ClubDetailScreen._toggleReplies failed: $e');
+      if (!mounted) return;
+      final l10n = AppLocalizations.of(context);
+      showTopBanner(
+        context,
+        friendlyError(l10n, e),
+        duration: const Duration(seconds: 6),
+        actionLabel: l10n.errorStateRetry,
+        onAction: () => _toggleReplies(postId),
+      );
+      return;
+    }
     if (!mounted) return;
     setState(() {
       _threads[postId] = replies;

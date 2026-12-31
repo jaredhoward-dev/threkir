@@ -86,6 +86,7 @@ class _GroupRunScreenState extends State<GroupRunScreen>
   List<({EventCourseTime time, String? name, String? avatarUrl})>?
       _courseTimes;
   bool _courseTimesFailed = false;
+  int _courseTimesSeq = 0;
   bool _loadingCourseRun = false;
   DateTime? _startedOccurrence;
   bool _goingStarted = false;
@@ -243,6 +244,7 @@ class _GroupRunScreenState extends State<GroupRunScreen>
       e.hasLiveOccurrence ? e.nextInstanceStart : null,
       DateTime.now(),
     );
+    final seq = ++_courseTimesSeq;
     setState(() {
       _courseTimes = null;
       _courseTimesFailed = false;
@@ -256,7 +258,7 @@ class _GroupRunScreenState extends State<GroupRunScreen>
           : await _client
               .fetchGroupProfiles([for (final t in times) t.userId])
               .timeout(kBackendLoadTimeout);
-      if (!mounted) return;
+      if (!mounted || seq != _courseTimesSeq) return;
       setState(() => _courseTimes = [
             for (final t in times) (
               time: t,
@@ -266,7 +268,8 @@ class _GroupRunScreenState extends State<GroupRunScreen>
           ]);
     } catch (err) {
       debugPrint('group run course times: read failed: $err');
-      if (mounted) setState(() => _courseTimesFailed = true);
+      if (!mounted || seq != _courseTimesSeq) return;
+      setState(() => _courseTimesFailed = true);
     }
   }
 

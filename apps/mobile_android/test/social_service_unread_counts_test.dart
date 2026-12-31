@@ -5,12 +5,14 @@
 @TestOn('vm')
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../lib/backend_timeout.dart';
 import '../lib/social_service.dart';
 
 void main() {
@@ -26,8 +28,12 @@ void main() {
   var postsStatus = 200;
   var repliesStatus = 200;
   var replies = <Map<String, Object?>>[];
+  var stalled = <String>{};
+  late Completer<void> release;
 
   setUp(() async {
+    stalled = {};
+    release = Completer<void>();
     eventsStatus = 200;
     countStatus = 200;
     going = 0;
@@ -71,6 +77,15 @@ void main() {
         res.write(jsonEncode({'message': 'down', 'code': '500'}));
       }
 
+      final read = switch (req.uri.path) {
+        '/rest/v1/event_attendees' when q.containsKey('user_id') => 'answer',
+        '/rest/v1/event_attendees' => 'count',
+        '/rest/v1/club_posts'
+            when (q['parent_post_id'] ?? '').startsWith('in.') =>
+          'replies',
+        _ => '',
+      };
+      if (stalled.contains(read)) await release.future;
       switch (req.uri.path) {
         case '/rest/v1/events':
           eventsStatus == 200 ? res.write(jsonEncode([event])) : fail();
@@ -132,6 +147,7 @@ void main() {
   });
 
   tearDown(() async {
+    release.complete();
     client.dispose();
     await server.close(force: true);
   });
@@ -140,6 +156,8 @@ void main() {
       SocialService.withClient(client).fetchUpcomingEvents('club-1');
   Future<EventView?> read() =>
       SocialService.withClient(client).fetchEventById('e1');
+  SocialService quick() => SocialService.withClient(client,
+      sideReadTimeout: const Duration(milliseconds: 200));
   Future<List<ClubPostView>> posts() =>
       SocialService.withClient(client).fetchClubPosts('club-1');
 
@@ -187,6 +205,33 @@ void main() {
       eventsStatus = 500;
       await expectLater(list(), throwsA(isA<PostgrestException>()));
     });
+
+    test('a going count that never answers still lists the event', () async {
+      stalled = {'count'};
+      answer = 'going';
+      final e = (await quick().fetchUpcomingEvents('club-1')
+              .timeout(const Duration(seconds: 5)))
+          .single;
+      expect(e.goingCount, isNull);
+      expect(e.viewerRsvp, 'going');
+      expect(e.viewerRsvpKnown, isTrue);
+    });
+
+    test('an answer that never comes still lists the event', () async {
+      stalled = {'answer'};
+      going = 2;
+      final e = (await quick().fetchUpcomingEvents('club-1')
+              .timeout(const Duration(seconds: 5)))
+          .single;
+      expect(e.goingCount, 2);
+      expect(e.viewerRsvpKnown, isFalse);
+    });
+
+    test('the wait for a count is shorter than the page\'s own', () {
+      expect(kBackendSideReadTimeout, lessThan(kBackendLoadTimeout));
+      expect(SocialService.withClient(client).sideReadTimeout,
+          kBackendSideReadTimeout);
+    });
   });
 
   group('one event, for a page that sends an answer', () {
@@ -231,6 +276,15 @@ void main() {
       repliesStatus = 500;
       final p = (await posts()).single;
       expect(p.row.id, 'p1');
+      expect(p.authorName, 'Sam');
+      expect(p.replyCount, isNull);
+    });
+
+    test('a reply count that never answers still lists the post', () async {
+      stalled = {'replies'};
+      final p = (await quick().fetchClubPosts('club-1')
+              .timeout(const Duration(seconds: 5)))
+          .single;
       expect(p.authorName, 'Sam');
       expect(p.replyCount, isNull);
     });

@@ -66,6 +66,8 @@ class _FakeSocial extends SocialService {
   final String? avatarUrl;
 
   @override
+  String? get currentUserId => 'u-viewer';
+  @override
   Future<ClubView?> fetchClubBySlug(String slug) async =>
       _club(description, role: role, avatarUrl: avatarUrl);
   @override
