@@ -311,9 +311,11 @@
 	let sheetOpen = $state(false);
 	let sheetCover = $state(0);
 	// On a phone the sheet covers the map's foot, so the runner is centred in
-	// the part of the map still showing; from 64rem it stands beside the map.
+	// the part of the map still showing; from 64rem, and on a phone on its side
+	// too short for it (the queries below), it stands beside the map.
 	function sheetOverMap(): number {
-		return window.matchMedia('(min-width: 64rem)').matches ? 0 : sheetCover;
+		const beside = '(min-width: 64rem), (max-width: 63.99rem) and (min-width: 480px) and (max-height: 23rem)';
+		return window.matchMedia(beside).matches ? 0 : sheetCover;
 	}
 	function aboveSheet(): [number, number] {
 		return [0, -sheetOverMap() / 2];
@@ -1414,6 +1416,7 @@
 			ongrip={() => (sheetOpen = !sheetOpen)}
 			bind:cover={sheetCover}
 			peekMax="45%"
+			turns
 		>
 		{#if locateNote}
 			<p class="locate-note" role="status" data-testid="live-locate-note">{locateNote}</p>
@@ -1714,11 +1717,18 @@
 
 	.live-header {
 		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-xs) var(--space-sm);
 		justify-content: space-between;
 		align-items: center;
 		padding: var(--space-md) var(--space-xl);
 		border-bottom: 1px solid var(--color-border);
 		background: var(--color-surface);
+	}
+	@media (max-width: 19.99rem) {
+		.live-header {
+			padding-inline: var(--space-md);
+		}
 	}
 
 	.live-logo {
@@ -1950,7 +1960,7 @@
 
 	@media (max-width: 48rem) {
 		.live-strip {
-			flex-direction: column;
+			flex-flow: column nowrap;
 			align-items: stretch;
 			gap: var(--space-md);
 		}
@@ -2298,6 +2308,19 @@
 			grid-template-columns: minmax(20rem, 26rem) minmax(0, 1fr);
 			gap: var(--space-md);
 			padding: var(--space-md);
+		}
+		.live-map-wrap {
+			grid-column: 2;
+			grid-row: 1;
+			--sheet-cover: 0px;
+		}
+	}
+	/* A phone on its side whose screen is short for its text: the stats take
+	   the start half and the map the other, as on the park page. The sheet's
+	   own query (MapSheet's `turns`) is the same. */
+	@media (max-width: 63.99rem) and (min-width: 480px) and (max-height: 23rem) {
+		.live-body {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
 		}
 		.live-map-wrap {
 			grid-column: 2;

@@ -18,6 +18,7 @@
 		ongrip,
 		cover = $bindable(0),
 		peekMax = '30%',
+		turns = false,
 		children,
 	}: {
 		/// Names the frame for tests: `<prefix>-sheet` and `<prefix>-sheet-toggle`.
@@ -36,11 +37,14 @@
 		cover?: number;
 		/// The most of the map the collapsed sheet takes on a phone.
 		peekMax?: string;
+		/// On a phone on its side too short for a sheet under the map, stand it
+		/// in the first of the owner's columns instead.
+		turns?: boolean;
 		children: Snippet;
 	} = $props();
 </script>
 
-<section class={['sheet', { expanded }]} style:--sheet-peek-max={peekMax} bind:offsetHeight={cover} aria-label={label} data-testid="{idPrefix}-sheet" data-state={state}>
+<section class={['sheet', { expanded, turns }]} style:--sheet-peek-max={peekMax} bind:offsetHeight={cover} aria-label={label} data-testid="{idPrefix}-sheet" data-state={state}>
 	{#if grip}
 		<button type="button" class="grip" aria-expanded={expanded} aria-label={gripLabel} onclick={ongrip} data-testid="{idPrefix}-sheet-toggle">
 			<span class="bar" aria-hidden="true"></span>
@@ -88,6 +92,17 @@
 		outline-offset: 2px;
 	}
 
+	@media (max-width: 63.99rem) and (min-width: 480px) and (max-height: 23rem) {
+		.sheet.turns {
+			position: static;
+			max-height: none;
+			padding-block-start: var(--space-md);
+			border-radius: 0;
+		}
+		.sheet.turns .grip {
+			display: none;
+		}
+	}
 	@media (min-width: 64rem) {
 		.sheet {
 			position: static;

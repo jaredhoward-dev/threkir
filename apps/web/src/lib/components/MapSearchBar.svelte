@@ -8,10 +8,12 @@
 	// make the bar a stacking context, and a sheet rendered inside it (the
 	// Filters sheet) would then sit under the controls and the bottom sheet.
 	// Coming after the map in the document already paints it above.
-	let { children, testid }: { children: Snippet; testid?: string } = $props();
+	// The owner binds `cover`, the bar's height, to keep the control stack
+	// under it (`--bar-clear`).
+	let { children, testid, cover = $bindable(0) }: { children: Snippet; testid?: string; cover?: number } = $props();
 </script>
 
-<div class="map-search-bar" data-testid={testid}>
+<div class="map-search-bar" bind:offsetHeight={cover} data-testid={testid}>
 	{@render children()}
 </div>
 
