@@ -3,7 +3,7 @@ import 'package:core_models/core_models.dart';
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
-import 'package:ui_kit/ui_kit.dart' show ListCard;
+import 'package:ui_kit/ui_kit.dart' show FieldPair, ListCard;
 
 import '../auth_error.dart' show friendlyError;
 import '../l10n/date_format.dart';
@@ -163,16 +163,13 @@ class _PlanChangeRequestsSectionState extends State<PlanChangeRequestsSection> {
       return Padding(
         key: const Key('plan-change-load-failed'),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                l10n.planChangeLoadFailed,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
-              ),
-            ),
-            TextButton(onPressed: _load, child: Text(l10n.planChangeRetry)),
-          ],
+        child: _withRetry(
+          context,
+          Text(
+            l10n.planChangeLoadFailed,
+            style: TextStyle(color: Theme.of(context).colorScheme.error),
+          ),
+          TextButton(onPressed: _load, child: Text(l10n.planChangeRetry)),
         ),
       );
     }
@@ -200,6 +197,19 @@ class _PlanChangeRequestsSectionState extends State<PlanChangeRequestsSection> {
     );
   }
 }
+
+/// The retry sits beside its message, or under it at large text, where the
+/// button leaves the message a few letters a line.
+Widget _withRetry(BuildContext context, Widget message, Widget retry) =>
+    MediaQuery.textScalerOf(context).scale(1) > 1.3
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              message,
+              Align(alignment: AlignmentDirectional.centerEnd, child: retry),
+            ],
+          )
+        : Row(children: [Expanded(child: message), retry]);
 
 class PlanChangeRequestCard extends StatefulWidget {
   const PlanChangeRequestCard({
@@ -302,15 +312,16 @@ class _PlanChangeRequestCardState extends State<PlanChangeRequestCard> {
     if (!check.checked) {
       return [
         const SizedBox(height: 8),
-        Row(
+        KeyedSubtree(
           key: const Key('plan-change-unchecked'),
-          children: [
-            Expanded(child: Text(l10n.planChangeWarnUnchecked)),
+          child: _withRetry(
+            context,
+            Text(l10n.planChangeWarnUnchecked),
             TextButton(
               onPressed: _busy ? null : widget.onRecheck,
               child: Text(l10n.planChangeRetry),
             ),
-          ],
+          ),
         ),
       ];
     }
@@ -549,18 +560,36 @@ class _PlanChangeRequestCardState extends State<PlanChangeRequestCard> {
           if (_pending && _isCoach) ...[
             ..._warnings(l10n, theme),
             const SizedBox(height: 8),
-            TextField(
-              key: const Key('plan-change-note-input'),
-              controller: _note,
-              enabled: !_busy,
-              minLines: 1,
-              maxLines: 3,
-              buildCounter: charLimitCounter(_note, 500, onlyOver: true),
-              decoration: InputDecoration(
-                labelText: l10n.planChangeNoteLabel,
-                hintText: l10n.planChangeNotePlaceholder,
-              ),
-            ),
+            LayoutBuilder(builder: (context, constraints) {
+              final label = l10n.planChangeNoteLabel;
+              final fits =
+                  FieldPair.labelFits(context, label, constraints.maxWidth);
+              return MergeSemantics(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (!fits)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 4),
+                        child: Text(label),
+                      ),
+                    TextField(
+                      key: const Key('plan-change-note-input'),
+                      controller: _note,
+                      enabled: !_busy,
+                      minLines: 1,
+                      maxLines: 3,
+                      buildCounter:
+                          charLimitCounter(_note, 500, onlyOver: true),
+                      decoration: InputDecoration(
+                        labelText: fits ? label : null,
+                        hintText: l10n.planChangeNotePlaceholder,
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }),
             const SizedBox(height: 8),
             Wrap(
               alignment: WrapAlignment.end,
