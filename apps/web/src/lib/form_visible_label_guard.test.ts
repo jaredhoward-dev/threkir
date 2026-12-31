@@ -34,6 +34,12 @@
 // A control nobody sees (`type="hidden"`, or a file input with `hidden` whose
 // button opens it) owes nothing (decisions § 3429).
 //
+// A scrubber that moves the position of a player (a flyover, a route preview)
+// is exempt when it is named in PLAYER_SCRUBBERS and keeps the three things
+// that stand in for the label: an accessible name, an `aria-valuetext` built
+// by a distance or time formatter, and a visible readout of the same position
+// beside it (decisions § 3640).
+//
 // FORMS is the boundary of what was swept, not the app's: add a form here and
 // the test names every control on it that owes a label.
 
@@ -57,6 +63,7 @@ const FORMS = [
 	'lib/components/ConfirmDialog.svelte',
 	'lib/components/ConnectorLevelPicker.svelte',
 	'lib/components/CourseAlerts.svelte',
+	'lib/components/CoursePreview3D.svelte',
 	'lib/components/DateOfBirthInput.svelte',
 	'lib/components/DriveCourseButton.svelte',
 	'lib/components/EventEditor.svelte',
@@ -79,6 +86,7 @@ const FORMS = [
 	'lib/components/RouteConditions.svelte',
 	'lib/components/RouteMarkerEditor.svelte',
 	'lib/components/RoutePhotos.svelte',
+	'lib/components/RoutePreviewScrubber.svelte',
 	'lib/components/RoutineEditor.svelte',
 	'lib/components/RunEditor.svelte',
 	'lib/components/RunGearChips.svelte',
@@ -151,6 +159,28 @@ const COMPOSERS: typeof TOOLBAR_FILTERS_AWAITING_OWNER = {
 		{ control: 'bind:value={draftPost}', why: 'the club post box, beside its Post button' }
 	]
 };
+
+// A player's scrubber: no visible label, and none owed while `scrubberFaults`
+// finds nothing. `readout` is the `data-testid` of the visible position beside
+// it.
+const PLAYER_SCRUBBERS: Record<string, { control: string; readout: string; why: string }[]> = {
+	'lib/components/CoursePreview3D.svelte': [
+		{
+			control: 'max={path.totalM}',
+			readout: 'course-preview-readout',
+			why: 'the flyover scrubber, beside Play and the distance readout'
+		}
+	],
+	'lib/components/RoutePreviewScrubber.svelte': [
+		{
+			control: 'value={fraction}',
+			readout: 'scrubber-reached',
+			why: 'the route preview scrubber, under its title and the distance reached'
+		}
+	]
+};
+
+const VALUE_FORMATTERS = /\bformat(Distance|Duration|Elapsed|Clock|Time)\w*\(/;
 
 const CONTROLS = new Set(['input', 'select', 'textarea', 'PasswordInput']);
 const VOID = new Set(['input', 'br', 'hr', 'img', 'meta', 'link', 'source', 'track', 'wbr', 'col']);
@@ -378,6 +408,97 @@ export function unlabelledControls(source: string): string[] {
 			const line = source.slice(0, el.start).split('\n').length;
 			return `line ${line}: <${el.name}${el.attrs.replace(/\s+/g, ' ').slice(0, 80)}>`;
 		});
+}
+
+/** What a player scrubber is missing of the three things that exempt it from
+ * a visible label. `control` is text from the slider's own tag. */
+export function scrubberFaults(source: string, control: string, readout: string): string[] {
+	const els = parse(source);
+	const src = markup(source);
+	const slider = els.find((el) => el.name === 'input' && el.attrs.includes(control));
+	if (!slider) return [`no <input> carries "${control}"`];
+	const faults: string[] = [];
+	if (attr(slider, 'type') !== 'range') faults.push('it is not a range slider');
+	const inNamingLabel = slider.ancestors.some(
+		(a) =>
+			a.name === 'label' &&
+			els.some((d) => d.ancestors.includes(a) && !CONTROLS.has(d.name) && hasContent({ ...d, attrs: '' }, src, els))
+	);
+	if (!attr(slider, 'aria-label') && !attr(slider, 'aria-labelledby') && !inNamingLabel) {
+		faults.push('it has no accessible name');
+	}
+	const valueText = attr(slider, 'aria-valuetext');
+	if (!valueText) faults.push('it has no aria-valuetext');
+	else if (!VALUE_FORMATTERS.test(valueText)) {
+		faults.push('its aria-valuetext is not built by a distance or time formatter');
+	}
+	const shown = els.some(
+		(el) =>
+			attr(el, 'data-testid') === readout &&
+			!el.ancestors.some(hidden) &&
+			hasContent(el, src, els) &&
+			VALUE_FORMATTERS.test(src.slice(el.bodyStart, el.end))
+	);
+	if (!shown) faults.push(`no visible readout "${readout}" shows the position as a distance or time`);
+	return faults;
+}
+
+test('a player scrubber is exempt only with a name, a readable value and a visible readout', () => {
+	const scrubber = (tag: string, beside = `<p data-testid="at">{formatDistance(d)}</p>`) =>
+		scrubberFaults(`<button>{t('play')}</button>${tag}${beside}`, 'value={d}', 'at');
+	const full = `<input type="range" value={d} aria-label={t('a')} aria-valuetext={t('of', { done: formatDistance(d) })} />`;
+	assert.deepEqual(scrubber(full), []);
+	assert.deepEqual(
+		scrubber(
+			`<label><span class="visually-hidden">{t('a')}</span><input type="range" value={d} aria-valuetext={formatDuration(d)} /></label>`
+		),
+		[],
+		'a hidden label still names it'
+	);
+	assert.deepEqual(scrubber(full.replace(` aria-label={t('a')}`, '')), ['it has no accessible name']);
+	assert.deepEqual(
+		scrubber(`<label><input type="range" value={d} aria-valuetext={formatDistance(d)} /></label>`),
+		['it has no accessible name'],
+		'an empty label names nothing'
+	);
+	assert.deepEqual(
+		scrubber(`<input type="range" value={d} aria-label={t('a')} aria-valuetext={String(d)} />`),
+		['its aria-valuetext is not built by a distance or time formatter']
+	);
+	assert.deepEqual(
+		scrubber(`<input type="range" value={d} aria-label={t('a')} />`),
+		['it has no aria-valuetext']
+	);
+	assert.deepEqual(scrubber(full, ''), ['no visible readout "at" shows the position as a distance or time']);
+	assert.deepEqual(
+		scrubber(full, `<p class="sr-only" data-testid="at">{formatDistance(d)}</p>`),
+		['no visible readout "at" shows the position as a distance or time'],
+		'a readout only a screen reader gets is not beside the slider'
+	);
+	assert.deepEqual(
+		scrubber(full, `<p data-testid="at">{d}</p>`),
+		['no visible readout "at" shows the position as a distance or time'],
+		'a bare number is not a readout'
+	);
+	assert.deepEqual(
+		scrubber(`<input type="text" value={d} aria-label={t('a')} aria-valuetext={formatDistance(d)} />`),
+		['it is not a range slider']
+	);
+	assert.deepEqual(scrubberFaults('<p>hi</p>', 'value={d}', 'at'), ['no <input> carries "value={d}"']);
+});
+
+for (const [file, entries] of Object.entries(PLAYER_SCRUBBERS)) {
+	for (const { control, readout, why } of entries) {
+		test(`${file}: ${why} keeps what exempts it from a visible label`, () => {
+			assert.deepEqual(
+				scrubberFaults(readFileSync(join(SRC, file), 'utf8'), control, readout),
+				[],
+				'A player scrubber owes an accessible name, an aria-valuetext that reads as a ' +
+					'distance or time, and a visible readout beside it ' +
+					'(docs/architecture/conventions.md § Every field has a visible label).'
+			);
+		});
+	}
 }
 
 test('the scanner fails a field named only by its placeholder or aria-label', () => {
@@ -610,8 +731,8 @@ test('a control under a visible heading that names it passes, a hidden or missin
 	assert.equal(page(`<div class="sr-only"><SectionHeader label={t('a')} id="roles" /></div>`), 1);
 });
 
-test('every toolbar filter awaiting the owner, and every composer, is on a registered form', () => {
-	for (const file of Object.keys({ ...TOOLBAR_FILTERS_AWAITING_OWNER, ...COMPOSERS })) {
+test('every toolbar filter awaiting the owner, every composer and every player scrubber is on a registered form', () => {
+	for (const file of Object.keys({ ...TOOLBAR_FILTERS_AWAITING_OWNER, ...COMPOSERS, ...PLAYER_SCRUBBERS })) {
 		assert.ok(FORMS.includes(file), `${file} is not in FORMS`);
 	}
 });
@@ -621,7 +742,11 @@ for (const file of FORMS) {
 		const source = readFileSync(join(SRC, file), 'utf8');
 		assert.ok(/<(input|select|textarea|PasswordInput)\b/.test(markup(source)), 'the form has no fields to check');
 		let failures = unlabelledControls(source);
-		for (const { control, why } of [...(TOOLBAR_FILTERS_AWAITING_OWNER[file] ?? []), ...(COMPOSERS[file] ?? [])]) {
+		for (const { control, why } of [
+			...(TOOLBAR_FILTERS_AWAITING_OWNER[file] ?? []),
+			...(COMPOSERS[file] ?? []),
+			...(PLAYER_SCRUBBERS[file] ?? [])
+		]) {
 			const waiting = failures.filter((f) => f.includes(control));
 			assert.equal(
 				waiting.length,

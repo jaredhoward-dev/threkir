@@ -4495,6 +4495,7 @@ export const messages = {
 	"routePreview.start": "Start",
 	"routePreview.finish": "Ziel",
 	"routePreview.scrubLabel": "Durch die Routenvorschau scrubben",
+	"routePreview.scrubValue": "{done} von {total}",
 	"segmentEfforts.checking": "Segmente werden geprüft…",
 	"segmentEfforts.checkSlow": "Das dauert gerade länger. Öffne diesen Lauf später noch einmal, um die Segmentzeiten zu sehen.",
 	"segmentEfforts.none": "Keine Segment-Versuche bei diesem Lauf.",

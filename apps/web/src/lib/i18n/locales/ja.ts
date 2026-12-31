@@ -4490,6 +4490,7 @@ export const messages = {
 	"routePreview.start": "スタート",
 	"routePreview.finish": "ゴール",
 	"routePreview.scrubLabel": "ルートプレビューをスクラブ",
+	"routePreview.scrubValue": "{total}中{done}",
 	"segmentEfforts.checking": "セグメントを確認中…",
 	"segmentEfforts.checkSlow": "確認に時間がかかっています。セグメントのタイムは、後でこのランをもう一度開いて確認してください。",
 	"segmentEfforts.none": "このランにセグメントの記録はありません。",

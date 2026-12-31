@@ -4494,6 +4494,7 @@ export const messages = {
 	"routePreview.start": "Início",
 	"routePreview.finish": "Fim",
 	"routePreview.scrubLabel": "Percorrer a pré-visualização da rota",
+	"routePreview.scrubValue": "{done} de {total}",
 	"segmentEfforts.checking": "A verificar segmentos…",
 	"segmentEfforts.checkSlow": "Está a demorar mais do que o habitual. Volte a abrir esta corrida mais tarde para ver os tempos dos segmentos.",
 	"segmentEfforts.none": "Nenhuma tentativa de segmento nesta corrida.",

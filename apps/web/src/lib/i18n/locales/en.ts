@@ -4511,6 +4511,7 @@ export const en = {
 	"routePreview.start": "Start",
 	"routePreview.finish": "Finish",
 	"routePreview.scrubLabel": "Scrub through the route preview",
+	"routePreview.scrubValue": "{done} of {total}",
 	"segmentEfforts.checking": "Checking segments…",
 	"segmentEfforts.checkSlow": "This is taking a while. Open this run again later to see its segment times.",
 	"segmentEfforts.none": "No segment efforts on this run.",

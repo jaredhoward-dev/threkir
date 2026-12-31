@@ -4495,6 +4495,7 @@ export const messages = {
 	"routePreview.start": "Départ",
 	"routePreview.finish": "Arrivée",
 	"routePreview.scrubLabel": "Parcourir l'aperçu de l'itinéraire",
+	"routePreview.scrubValue": "{done} sur {total}",
 	"segmentEfforts.checking": "Vérification des segments…",
 	"segmentEfforts.checkSlow": "Cela prend du temps. Rouvrez cette course plus tard pour voir ses temps de segment.",
 	"segmentEfforts.none": "Aucune tentative de segment sur cette course.",
