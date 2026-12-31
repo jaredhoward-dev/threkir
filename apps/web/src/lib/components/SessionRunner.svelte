@@ -393,7 +393,7 @@
 	/// The host logs the session and closes the player, whether or not the
 	/// save lands: a failed one is retried from the plan page.
 	async function save() {
-		if (saving) return;
+		if (saving || !canSave) return;
 		// A movement that ran out puts Save session where Finish move was.
 		if (caughtUpMs !== null && clock() - caughtUpMs < config.doubleTapMs) return;
 		saving = true;
@@ -430,6 +430,12 @@
 		confirmEnd = false;
 		if (heldForDialog && pacing.phase === 'paused') togglePauseUnguarded();
 		heldForDialog = false;
+	}
+
+	/// With nothing done there is nothing to lose, so nothing to ask.
+	function askDiscard() {
+		if (canSave) confirmDiscard = true;
+		else discard();
 	}
 
 	function discard() {
@@ -480,7 +486,7 @@
 				e.stopPropagation();
 				if (summary === null && catchingUp) leaveCatchUp();
 				else if (summary === 'early') returnToRun();
-				else if (summary === 'complete') confirmDiscard = true;
+				else if (summary === 'complete') askDiscard();
 				else askEnd();
 				return;
 			}
@@ -560,7 +566,9 @@
 				<h2 class="summary-title" tabindex="-1" bind:this={summaryHeading}>
 					{progress.done === progress.total
 						? m('session.run.complete')
-						: m('session.run.statusPartial')}
+						: canSave
+							? m('session.run.statusPartial')
+							: m('session.run.summary')}
 				</h2>
 			</header>
 		{:else}
@@ -613,25 +621,30 @@
 				{checkinScore}
 				oncatchup={catchUp}
 			/>
+			{#if !canSave}
+				<p class="nothing" data-testid="session-summary-nothing">{m('session.run.nothingDone')}</p>
+			{/if}
 			<div class="summary-actions">
 				<button
 					type="button"
 					class="btn btn-outline"
-					onclick={() => (confirmDiscard = true)}
+					onclick={askDiscard}
 					disabled={saving}
 					data-testid="session-summary-discard"
 				>
 					{m('session.run.discardConfirm')}
 				</button>
-				<button
-					type="button"
-					class="btn btn-primary"
-					onclick={save}
-					aria-disabled={saving}
-					data-testid="session-summary-save"
-				>
-					{m('session.run.save')}
-				</button>
+				{#if canSave}
+					<button
+						type="button"
+						class="btn btn-primary"
+						onclick={save}
+						aria-disabled={saving}
+						data-testid="session-summary-save"
+					>
+						{m('session.run.save')}
+					</button>
+				{/if}
 			</div>
 		{:else if current}
 			<SessionExecutionBand
@@ -742,10 +755,15 @@
 		padding: var(--space-sm) var(--space-md) calc(var(--space-md) + var(--safe-area-bottom));
 		border-top: 1px solid var(--color-border);
 	}
+	.nothing {
+		margin: 0;
+		padding: var(--space-sm) var(--space-md);
+		text-align: center;
+	}
 	.summary-actions .btn {
 		min-height: 3.25rem;
 	}
-	.summary-actions .btn-primary {
+	.summary-actions :is(.btn-primary, .btn:only-child) {
 		flex: 1;
 	}
 </style>
