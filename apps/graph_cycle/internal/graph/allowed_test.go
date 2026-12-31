@@ -177,7 +177,7 @@ func TestSearchQuietStrictLoopsThroughAllowedStreets(t *testing.T) {
 	lat, lng := 40.0+metresToDegLat(100), -77.0
 	sent := []string{"oak avenue", "Elm Street", "Birch Lane", "Far Road", "ELM STREET"}
 
-	plain := g.SearchQuietStrict(context.Background(), lat, lng, 1600, nil)
+	plain := g.SearchQuietStrict(context.Background(), lat, lng, 1600, nil, ViaPointOptions{})
 	if plain.Applied == PrefQuietStrict || plain.StrictFallback == StrictServed {
 		t.Fatalf("a 1600 m strict loop was served from an 800 m quiet block: %+v", plain)
 	}
@@ -185,7 +185,7 @@ func TestSearchQuietStrictLoopsThroughAllowedStreets(t *testing.T) {
 		t.Fatalf("nothing allowed, yet used = %v, not found = %v", plain.AllowedUsed, plain.AllowedNotFound)
 	}
 
-	res := g.SearchQuietStrict(context.Background(), lat, lng, 1600, sent)
+	res := g.SearchQuietStrict(context.Background(), lat, lng, 1600, sent, ViaPointOptions{})
 	if res.Best == nil || res.Applied != PrefQuietStrict || res.StrictFallback != StrictServed {
 		t.Fatalf("applied = %v, fallback = %v, want a served strict loop", res.Applied, res.StrictFallback)
 	}
@@ -227,7 +227,7 @@ func TestSearchQuietStrictLoopsThroughAllowedStreets(t *testing.T) {
 
 func TestSearchQuietStrictReportsAnAllowedStreetItDidNotUse(t *testing.T) {
 	g := connectorTown()
-	res := g.SearchQuietStrict(context.Background(), 40.0+metresToDegLat(100), -77.0, 800, []string{"Elm Street"})
+	res := g.SearchQuietStrict(context.Background(), 40.0+metresToDegLat(100), -77.0, 800, []string{"Elm Street"}, ViaPointOptions{})
 	if res.Applied != PrefQuietStrict {
 		t.Fatalf("applied = %v, want the 800 m block served strict", res.Applied)
 	}
@@ -241,7 +241,7 @@ func TestSearchQuietStrictReportsAnAllowedStreetItDidNotUse(t *testing.T) {
 
 func TestAllowedStreetIsNotCalledMissingWhenTheStartIsNotQuiet(t *testing.T) {
 	g := connectorTown()
-	res := g.SearchQuietStrict(context.Background(), 40.0+metresToDegLat(300), -77.0+metresToDegLng(300, 40.0), 800, []string{"Elm Street", "Birch Lane"})
+	res := g.SearchQuietStrict(context.Background(), 40.0+metresToDegLat(300), -77.0+metresToDegLng(300, 40.0), 800, []string{"Elm Street", "Birch Lane"}, ViaPointOptions{})
 	if res.StrictFallback != StrictStartNotQuiet {
 		t.Fatalf("fallback = %v, want a start on Main Road refused as not quiet", res.StrictFallback)
 	}

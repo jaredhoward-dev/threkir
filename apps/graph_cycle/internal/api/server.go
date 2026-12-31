@@ -59,6 +59,9 @@ type Server struct {
 	// SearchTimeout bounds one /cycle or /route search. Zero uses
 	// defaultSearchTimeout; tests set it small to prove the bound exists.
 	SearchTimeout time.Duration
+
+	// ViaPoint switches on the second strict search. The zero value is off.
+	ViaPoint graph.ViaPointOptions
 }
 
 func (s *Server) searchTimeout() time.Duration {
@@ -280,7 +283,7 @@ func (s *Server) handleCycle(w http.ResponseWriter, r *http.Request) {
 	pref := graph.ParsePreference(req.Preference)
 	strict := pref == graph.PrefQuietStrict
 	if strict {
-		res = s.g.SearchQuietStrict(ctx, req.Start.Lat, req.Start.Lng, req.TargetDistanceM, req.AllowedStreets)
+		res = s.g.SearchQuietStrict(ctx, req.Start.Lat, req.Start.Lng, req.TargetDistanceM, req.AllowedStreets, s.ViaPoint)
 	} else {
 		res = s.g.SearchCycle(ctx, req.Start.Lat, req.Start.Lng, req.TargetDistanceM, pref)
 	}
@@ -293,6 +296,16 @@ func (s *Server) handleCycle(w http.ResponseWriter, r *http.Request) {
 	if ctx.Err() != nil {
 		s.abandoned(ctx, w, "cycle")
 		return
+	}
+	if v := res.ViaPoint; v != nil {
+		generator := "none"
+		if res.Strict != nil {
+			generator = "far_point"
+			if v.Won {
+				generator = "via_point"
+			}
+		}
+		s.log.Info("strict search", "generator", generator, "tries", v.Tries, "via_point_ms", v.Took.Milliseconds(), "out_of_time", v.OutOfTime)
 	}
 	// found=false is a first-class loop-poor signal, NOT an error: the web
 	// client turns it into null and falls back to round_trip. largestClean is

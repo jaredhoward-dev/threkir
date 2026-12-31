@@ -15,6 +15,9 @@
 //   - PORT                 public bind port (default 8989, matches fly.toml).
 //   - GRAPH_CYCLE_API_KEY  shared secret; required header for all routes except
 //     /health. Unset → guarded routes fail closed (403).
+//   - GRAPH_CYCLE_VIA_POINT  "on" runs the second strict quiet search. Unset,
+//     "off" or anything unrecognised leaves it off (viapoint.go).
+//   - GRAPH_CYCLE_VIA_POINT_TRIES, GRAPH_CYCLE_VIA_POINT_BUDGET_MS  its bounds.
 package main
 
 import (
@@ -56,6 +59,12 @@ func main() {
 	}
 
 	srv := api.New(g, stats, log)
+	via, err := viaPointFromEnv(os.Getenv)
+	if err != nil {
+		log.Error("via-point search left off", "err", err)
+	}
+	srv.ViaPoint = via
+	log.Info("strict search settings", "via_point_tries", via.Tries, "via_point_budget", via.Budget.String())
 	mux := http.NewServeMux()
 	srv.RegisterRoutes(mux)
 

@@ -40,6 +40,7 @@ type Loop struct {
 	share     float64 // fraction of DistanceM on the active preference's edges
 	stubM     float64 // credited cul-de-sac stub length, 0 outside that mode
 	crossings int     // busy-road crossings, counted in strict mode only
+	viaPoint  bool    // the via-point search made it, padded since or not
 }
 
 // CycleResult is what SearchCycle returns. Best is the chosen loop under the
@@ -68,6 +69,10 @@ type CycleResult struct {
 	// time to measure it. QuietOffer is set only when strict was not served.
 	QuietNetwork *QuietNetwork
 	QuietOffer   *QuietOffer
+
+	// ViaPoint is how the second strict search went, and is nil when it was off
+	// or never reached.
+	ViaPoint *ViaPointStats
 
 	// AllowedUsed is the allowed busier streets a served strict loop travels,
 	// in running order. AllowedNotFound is the allowed names no busy road within
@@ -123,7 +128,7 @@ func (g *Graph) ShortestPath(ctx context.Context, fromLat, fromLng, toLat, toLng
 // relaxes (searchStrict).
 func (g *Graph) SearchCycle(ctx context.Context, startLat, startLng, targetM float64, pref Preference) CycleResult {
 	if pref == PrefQuietStrict {
-		return g.searchStrict(ctx, startLat, startLng, targetM, strictDiagnosisBudget)
+		return g.searchStrict(ctx, startLat, startLng, targetM, strictDiagnosisBudget, ViaPointOptions{})
 	}
 	res := g.searchCycle(ctx, startLat, startLng, targetM, pref)
 	if res.Best != nil || pref == PrefNone || ctx.Err() != nil {
