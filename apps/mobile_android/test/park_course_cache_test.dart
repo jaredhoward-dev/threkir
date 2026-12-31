@@ -1,6 +1,7 @@
 // The phone's copy of the last parks and courses viewed, so a park or course
 // page opens with no signal and Run this course loads (#1584).
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -158,6 +159,27 @@ void main() {
       expect(await cache.readCourse('c1'), isNotNull);
     },
   );
+
+  test('a cache made, and a save left unfinished, in a zone that stopped '
+      'turning do not hold up the next read', () async {
+    final folder = Completer<Directory>();
+    final stopped = Zone.current.fork(
+      specification: ZoneSpecification(
+        scheduleMicrotask: (self, parent, zone, f) {},
+      ),
+    );
+    final shared = stopped.run(
+      () => ParkCourseCache(directory: () => folder.future),
+    );
+    stopped.run(() => unawaited(shared.saveCourse(_course('c1'))));
+    await Future<void>.delayed(Duration.zero);
+    folder.complete(dir);
+    final read = await shared
+        .readCourse('c1')
+        .timeout(const Duration(seconds: 5), onTimeout: () => null);
+    expect(read, isNotNull,
+        reason: 'the read waited behind a save its dead zone never finished');
+  });
 
   test('a phone with no storage keeps nothing and throws nothing', () async {
     final broken = ParkCourseCache(

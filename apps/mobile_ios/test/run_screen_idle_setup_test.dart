@@ -19,7 +19,6 @@ import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/local_route_store.dart';
 import '../lib/local_run_store.dart';
 import '../lib/main.dart' show pendingArmRunWithRoute;
-import '../lib/park_course_cache.dart';
 import '../lib/preferences.dart';
 import '../lib/race_controller.dart';
 import '../lib/run_route_request.dart';
@@ -1483,9 +1482,6 @@ void main() {
 
     // A failed read falls back to the copy kept on the phone, which these
     // cases keep in a folder of their own, empty.
-    setUp(() => ParkCourseCache.instance =
-        ParkCourseCache(directory: () async => routesDir));
-    tearDown(() => ParkCourseCache.instance = ParkCourseCache());
 
     String? runNotice(WidgetTester tester) {
       final f = find.descendant(
