@@ -56,7 +56,10 @@ const DIALOGS: Kind[] = [
 		name: 'E2E trash workout',
 		row: () => ({ user_id: user.id, title: 'E2E trash workout', started_at: noonOnBrowserDay(-1) }),
 		path: (id) => `/gym/${id}`,
-		ask: (page) => page.getByRole('button', { name: 'Delete', exact: true }).click(),
+		ask: async (page) => {
+			await page.getByTestId('gym-actions-trigger').click();
+			await page.getByTestId('gym-delete').click();
+		},
 		dialog: 'gym-delete-dialog',
 		after: /\/gym$/,
 		failed: 'Couldn’t delete this workout.',
@@ -67,7 +70,10 @@ const DIALOGS: Kind[] = [
 		name: 'E2E trash routine',
 		row: () => ({ author_id: user.id, title: 'E2E trash routine' }),
 		path: (id) => `/gym/routines/${id}`,
-		ask: (page) => page.getByTestId('routine-delete').click(),
+		ask: async (page) => {
+			await page.getByTestId('routine-actions-trigger').click();
+			await page.getByTestId('routine-delete').click();
+		},
 		dialog: 'routine-delete-dialog',
 		after: /\/gym\/routines$/,
 		failed: 'Couldn’t delete this routine.',

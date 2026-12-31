@@ -114,8 +114,13 @@ test.describe('/gym/routines — build, library, detail, promote, repeat', () =>
 		await expect(page.locator('.routine-row', { hasText: title })).toBeVisible();
 
 		// Delete via the confirm dialog → cascade.
+		// Delete is a row of the page menu, never a button beside Start.
 		await page.goto(`/gym/routines/${routineId}`);
-		await page.getByTestId('routine-delete').click();
+		const menuTrigger = page.getByTestId('routine-actions-trigger');
+		await expect(menuTrigger).toBeVisible({ timeout: 10_000 });
+		await expect(page.getByTestId('routine-delete')).toHaveCount(0);
+		await menuTrigger.click();
+		await page.getByRole('menu', { name: 'More actions' }).getByTestId('routine-delete').click();
 		await page
 			.getByTestId('routine-delete-dialog')
 			.getByRole('button', { name: 'Delete', exact: true })

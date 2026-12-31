@@ -454,7 +454,7 @@ test.describe('/gym/routines/[id]/edit', () => {
 		const theirs = await seed(USER_B.id, true);
 		await page.goto(`/gym/routines/${theirs.id}`);
 		await expect(page.getByRole('heading', { name: theirs.title })).toBeVisible();
-		await expect(page.getByTestId('routine-delete')).toHaveCount(0);
+		await expect(page.getByTestId('routine-actions')).toHaveCount(0);
 
 		const mine = await seed();
 		await page.goto(`/gym/routines/${mine.id}`);
@@ -464,6 +464,7 @@ test.describe('/gym/routines/[id]/edit', () => {
 				? route.fulfill({ status: 200, contentType: 'application/json', body: '[]' })
 				: route.fallback()
 		);
+		await page.getByTestId('routine-actions-trigger').click();
 		await page.getByTestId('routine-delete').click();
 		await page
 			.getByTestId('routine-delete-dialog')
