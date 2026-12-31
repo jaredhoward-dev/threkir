@@ -362,11 +362,26 @@ function literalAt(source, at) {
 }
 
 /**
+ * Whether the name at `at` is used in a way that cannot give it a new value: a
+ * member access, a `??` operand, or a test that it is there.
+ * @param {string} code comments and strings blanked
+ * @param {number} at
+ * @param {number} length
+ * @returns {boolean}
+ */
+function onlyReads(code, at, length) {
+  const after = code.slice(at + length);
+  if (/^\s*(?:\?\?|\??\.\s*[A-Za-z_$])/.test(after)) return true;
+  return /^\s*(?:\)|&&)/.test(after) && /(?:!|&&|\bif\s*\()\s*$/.test(code.slice(0, at));
+}
+
+/**
  * The names in a TypeScript file that can only be a client built with the
  * Supabase secret key: one `const`, whose initializer builds one client, with
  * `supabaseSecretKey` or `SUPABASE_SECRET_KEY` as its key argument, and falls
- * back to nothing but `null`. A name declared twice, or also a parameter, could
- * be another client where it is called, so it is not one.
+ * back to nothing but `null`. Every other use of the name in the file must be
+ * one that cannot bind it, so a parameter, a second declaration or an import of
+ * the same name rules it out.
  * @param {string} source comment-blanked
  * @returns {Set<string>}
  */
@@ -375,13 +390,14 @@ export function serviceClients(source) {
   const found = new Set();
   const built =
     /\bconst\s+([A-Za-z_$][\w$]*)\s*=\s*(?:[\w$.]*(?:supabaseSecretKey|SUPABASE_SECRET_KEY)\s*\?\s*)?(?:makeClient|createClient)(?:<[^>()]*>)?\(\s*[\w$.]+\s*,\s*(?:[\w$]+\.)*(?:supabaseSecretKey|SUPABASE_SECRET_KEY)\s*(?:,\s*\{(?:(?!Client\()[^;])*?\}\s*,?\s*)?\)\s*(?::\s*null\s*)?;/g;
-  for (const [, name] of source.matchAll(built)) {
-    const id = name.replace(/\$/g, '\\$');
-    const declared = source.match(new RegExp(`\\b(?:const|let|var|function)\\s+${id}(?![\\w$])`, 'g'));
-    const rebound = new RegExp(
-      `(?:[({,]\\s*${id}\\s*\\??\\s*:)|(?:[(,]\\s*${id}\\s*(?:,[^()]*)?\\)\\s*(?:=>|:))|(?:\\b${id}\\s*=>)|(?:\\b(?:const|let|var)\\s*[{[][^=;]*\\b${id}\\b)`,
-    );
-    if (declared?.length === 1 && !rebound.test(source)) found.add(name);
+  const code = source.replace(/'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"/g, (s) => ' '.repeat(s.length));
+  for (const hit of source.matchAll(built)) {
+    const name = hit[1];
+    // Headers can carry a user's token, which PostgREST runs the call as.
+    if (/headers|authorization/i.test(hit[0])) continue;
+    const declaredAt = hit.index + hit[0].indexOf(name, 'const'.length);
+    const uses = code.matchAll(new RegExp(`(?<![\\w$.])${name.replace(/\$/g, '\\$')}(?![\\w$])`, 'g'));
+    if ([...uses].every((use) => use.index === declaredAt || onlyReads(code, use.index, name.length))) found.add(name);
   }
   return found;
 }

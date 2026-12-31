@@ -246,6 +246,16 @@ test('a call that might be on another client is not a service call', () => {
     'a user client as the fallback': `const service = config.supabaseSecretKey
        ? makeClient(config.url, config.supabaseSecretKey, {})
        : makeClient(config.url, config.anonKey, {}); service.rpc('store_answer');`,
+    "a user's token in the headers": `const service = makeClient(config.url, config.supabaseSecretKey, {
+       global: { headers: { Authorization: bearer } } }); service.rpc('store_answer');`,
+    'a destructured parameter': `${SERVICE} function f({ service }: Deps) { service.rpc('store_answer'); }`,
+    'a second destructured parameter': `${SERVICE} const f = ({ a, service }: Deps) => service.rpc('store_answer');`,
+    'an untyped parameter': `${SERVICE} function f(service) { service.rpc('store_answer'); }`,
+    'a parameter with a default': `${SERVICE} function f(service = supabase) { service.rpc('store_answer'); }`,
+    'a caught value': `${SERVICE} try {} catch (service) { service.rpc('store_answer'); }`,
+    'a later name in a declaration': `${SERVICE} { let a = 1, service = supabase; service.rpc('store_answer'); }`,
+    'a loop variable': `${SERVICE} for (const service of clients) service.rpc('store_answer');`,
+    'an imported name': `import { service } from './user'; { ${SERVICE} } service.rpc('store_answer');`,
     'a name that can be reassigned': `let service = makeClient(config.url, config.supabaseSecretKey);
        service = supabase; service.rpc('store_answer');`,
   };
