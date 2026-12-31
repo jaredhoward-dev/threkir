@@ -7277,7 +7277,7 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get eventGetDirections => 'Route anzeigen';
+  String get eventGetDirections => 'Route zum Treffpunkt';
 
   @override
   String get eventCouldNotOpenMaps => 'Karten konnten nicht geöffnet werden.';
@@ -19747,7 +19747,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get sessionDetailLoadError =>
-      'Dieser Sitzungsplan konnte nicht geladen werden.';
+      'Dieser Session-Plan konnte nicht geladen werden.';
 
   @override
   String get gymEditorRemoveExerciseTitle => 'Übung entfernen?';

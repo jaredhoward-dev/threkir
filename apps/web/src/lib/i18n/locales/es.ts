@@ -2256,7 +2256,7 @@ export const messages = {
 	"settingsAccount.notificationsHeading": "Notificaciones",
 	"settingsAccount.pushUnsupported": "Las notificaciones están desactivadas. Este navegador no las admite, o aún no están habilitadas para esta versión de la app.",
 	"settingsAccount.pushBlocked": "Las notificaciones están bloqueadas a nivel del navegador. Vuelve a habilitarlas en la configuración del sitio de tu navegador y luego regresa y actívalas.",
-	"settingsAccount.pushDesc": "Recibe una notificación del sistema cuando comienza un evento de club al que asistes, cuando una carrera se inicia o cuando un administrador publica una actualización. Por dispositivo: cada navegador / teléfono se activa de forma independiente.",
+	"settingsAccount.pushDesc": "Recibe una notificación del sistema cuando comienza un evento de club al que asistes, cuando una carrera se inicia o cuando un administrador publica una novedad. Por dispositivo: cada navegador / teléfono se activa de forma independiente.",
 	"settingsAccount.updating": "Actualizando…",
 	"settingsAccount.disableNotifications": "Desactivar notificaciones",
 	"settingsAccount.enabling": "Activando…",

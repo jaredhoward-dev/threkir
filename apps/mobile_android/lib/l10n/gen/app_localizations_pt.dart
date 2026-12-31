@@ -13809,7 +13809,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get reportReasonInappropriate => 'Conteúdo inadequado';
 
   @override
-  String get reportReasonImpersonation => 'Falsidade ideológica';
+  String get reportReasonImpersonation => 'Usurpação de identidade';
 
   @override
   String get reportReasonOther => 'Outro';
@@ -21792,7 +21792,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get eventFormRepeatEndHint =>
-      'Onde a série pára. Preencha um, o outro ou os dois: vale o que vier primeiro. Deixe os dois vazios e ela continua a repetir-se.';
+      'Onde a série termina. Preencha um, o outro ou os dois: vale o que vier primeiro. Deixe os dois vazios e ela continua a repetir-se.';
 
   @override
   String get eventFormErrCount =>
@@ -37572,7 +37572,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get eventNoResults =>
-      'Ainda não há resultados. Envie seu tempo após o evento e os outros verão aqui.';
+      'Ainda não há resultados. Envie seu tempo após o evento e os outros poderão vê-lo aqui.';
 
   @override
   String get eventResultsLoadFailed =>
@@ -43812,7 +43812,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get reportReasonInappropriate => 'Conteúdo inadequado';
 
   @override
-  String get reportReasonImpersonation => 'Falsidade ideológica';
+  String get reportReasonImpersonation => 'Falsa identidade';
 
   @override
   String get reportReasonOther => 'Outro';

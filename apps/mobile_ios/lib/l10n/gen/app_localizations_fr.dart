@@ -7287,7 +7287,7 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get eventGetDirections => 'Obtenir l\'itinéraire';
+  String get eventGetDirections => 'Comment s\'y rendre';
 
   @override
   String get eventCouldNotOpenMaps => 'Impossible d\'ouvrir la carte.';

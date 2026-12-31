@@ -1884,7 +1884,7 @@
   "eventTimeoutError": "Délai de connexion dépassé. Vérifiez votre réseau et réessayez.",
   "eventDurationMin": "· {minutes} min",
   "eventGetDirectionsTo": "Itinéraire vers {label}",
-  "eventGetDirections": "Obtenir l'itinéraire",
+  "eventGetDirections": "Comment s'y rendre",
   "eventCouldNotOpenMaps": "Impossible d'ouvrir la carte.",
   "eventPickOccurrence": "CHOISIR UNE OCCURRENCE",
   "eventTargetPace": "Allure cible",
