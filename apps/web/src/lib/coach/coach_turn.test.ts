@@ -2,10 +2,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
 	answerArrived,
+	answeredInView,
+	askedQuestionId,
 	COACH_REPLY_OVERDUE_MS,
+	isCutQuestion,
 	liveRowIndex,
 	mayHaveSaved,
 	overdueQuestion,
+	repeatedTurnId,
 	savedQuestionId,
 	stillCut,
 	turnInHand,
@@ -86,4 +90,39 @@ test('an answer has arrived when the conversation ends with one that is new', ()
 	assert.equal(answerArrived(rows, new Set(['a', 'b'])), false);
 	assert.equal(answerArrived(rows.slice(0, 1), new Set()), false);
 	assert.equal(answerArrived([], new Set()), false);
+});
+
+test('an answer the server has given may have been on screen already', () => {
+	const rows = [user('a', 'How far?'), coach('b', 'Easy 5k.')];
+	const known = new Set(['a', 'b']);
+	assert.equal(answeredInView(rows, known, null), true);
+	assert.equal(answeredInView(rows, known, 'How far?'), false);
+	assert.equal(answeredInView(rows.slice(0, 1), known, null), false);
+});
+
+test('the cut question typed again is the same question', () => {
+	const cut = { questionId: 'c', partial: '', turnId: 't1' };
+	const shown = [user('a', 'How far?'), coach('b', 'Easy 5k.'), user('c', 'How fast?')];
+	assert.equal(isCutQuestion(shown, cut, 'How fast?'), true);
+	assert.equal(isCutQuestion(shown, cut, 'How far?'), false);
+	assert.equal(isCutQuestion([...shown, coach('d', 'Easy.')], cut, 'How fast?'), false);
+	assert.equal(isCutQuestion(shown, null, 'How fast?'), false);
+});
+
+test('an id is repeated only for the same ask, about the same question', () => {
+	const sent = { text: 'How far?', anchorId: null, questionId: null, planId: 'p1' };
+	const again = { text: null, anchorId: null, questionId: 'a', planId: 'p1' };
+	assert.equal(repeatedTurnId({ ...sent, turnId: 't1' }, sent), 't1');
+	assert.equal(repeatedTurnId({ ...sent, turnId: 't1' }, { ...sent, text: 'How fast?' }), null);
+	assert.equal(repeatedTurnId({ ...sent, turnId: 't1' }, { ...sent, anchorId: 'x' }), null);
+	assert.equal(repeatedTurnId({ ...sent, turnId: 't1' }, { ...sent, planId: null }), null);
+	assert.equal(repeatedTurnId({ ...again, turnId: 't1' }, again), 't1');
+	assert.equal(repeatedTurnId({ ...again, turnId: 't1' }, { ...again, questionId: 'c' }), null);
+	assert.equal(repeatedTurnId({ ...again, questionId: null, turnId: 't1' }, { ...again, questionId: null }), null);
+	assert.equal(repeatedTurnId(null, sent), null);
+	const thread = [coach('b', 'Easy 5k.'), user('c', 'How fast?')];
+	assert.equal(askedQuestionId(thread, null), 'c');
+	assert.equal(askedQuestionId(thread, 'How far?'), null);
+	assert.equal(askedQuestionId(thread.slice(0, 1), null), null);
+	assert.equal(askedQuestionId([], null), null);
 });

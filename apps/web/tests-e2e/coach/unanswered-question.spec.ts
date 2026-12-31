@@ -171,6 +171,60 @@ test.describe('/coach: a question that was not answered', () => {
 		expect(asked[1].turn_id).toBe(asked[0].turn_id);
 	});
 
+	test('the cut question typed again asks for its answer only', async ({ page, mockRoute }) => {
+		const asked: { mode: string; turn_id: string }[] = [];
+		await mockRoute(page, '**/api/coach', async (route) => {
+			asked.push(route.request().postDataJSON());
+			if (asked.length === 1) {
+				await store([{ role: 'user', content: QUESTION }]);
+				await route.fulfill({ status: 502, contentType: 'application/json', body: '{}' });
+				return;
+			}
+			await route.fulfill({ status: 200, contentType: 'text/event-stream', body: answer('Cut a third.') });
+		});
+		const composer = await open(page);
+		await composer.fill(QUESTION);
+		await composer.press('Enter');
+		await expect(page.getByTestId('coach-answer-cut')).toBeVisible({ timeout: 10_000 });
+		await composer.fill(QUESTION);
+		await composer.press('Enter');
+		await expect(page.locator('.bubble', { hasText: 'Cut a third.' })).toBeVisible({ timeout: 10_000 });
+		await expect(page.locator('.bubble.user')).toHaveCount(1);
+		expect(asked.map((a) => a.mode)).toEqual(['send', 'regenerate']);
+		expect(asked[1].turn_id).toBe(asked[0].turn_id);
+	});
+
+	test('a question answered out of sight is asked again under a new id', async ({ page, mockRoute }) => {
+		const asked: { turn_id: string }[] = [];
+		await mockRoute(page, '**/api/coach', async (route) => {
+			asked.push(route.request().postDataJSON());
+			if (asked.length === 1) {
+				await store([{ role: 'user', content: QUESTION }]);
+				await route.abort();
+				return;
+			}
+			if (asked.length === 2) {
+				await route.fulfill({
+					status: 409,
+					contentType: 'application/json',
+					body: JSON.stringify({ code: 'coach_turn_answered' })
+				});
+				return;
+			}
+			await route.fulfill({ status: 200, contentType: 'text/event-stream', body: answer('Cut a third.') });
+		});
+		const composer = await open(page);
+		await composer.fill(QUESTION);
+		await composer.press('Enter');
+		const retry = page.getByTestId('coach-answer-cut').getByRole('button', { name: 'Try again' });
+		await retry.click();
+		await expect.poll(() => asked.length).toBe(2);
+		await retry.click();
+		await expect(page.locator('.bubble', { hasText: 'Cut a third.' })).toBeVisible({ timeout: 10_000 });
+		expect(asked[1].turn_id).toBe(asked[0].turn_id);
+		expect(asked[2].turn_id).not.toBe(asked[0].turn_id);
+	});
+
 	test('a live message stays out of an open archive', async ({ page }) => {
 		await store([
 			{ role: 'user', content: 'An old question', archived_at: ARCHIVED_AT, created_at: '2026-05-02T11:59:00.000Z' },

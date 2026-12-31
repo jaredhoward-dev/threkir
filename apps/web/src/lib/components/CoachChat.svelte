@@ -21,15 +21,20 @@
 	import { TIER_LIMITS } from '#lib/coach/types.ts';
 	import {
 		answerArrived,
+		answeredInView,
+		askedQuestionId,
 		COACH_ANSWER_POLL_MS,
 		COACH_ANSWER_WAIT_MS,
 		COACH_TURN_ANSWERED,
+		isCutQuestion,
 		liveRowIndex,
 		mayHaveSaved,
 		overdueQuestion,
+		repeatedTurnId,
 		savedQuestionId,
 		stillCut,
 		turnInHand,
+		type AskedTurn,
 		type CutAnswer,
 	} from '#lib/coach/coach_turn.ts';
 	import { aiPlanEnabled } from '#lib/training/ai_plan_flag.ts';
@@ -105,7 +110,7 @@
 	let unsure: { text: string; known: ReadonlySet<string> } | null = null;
 	/// The last ask that got no clear end. The same ask again is a retry and
 	/// goes under the same id, so the server answers it once (decisions § 3622).
-	let unsettled: { text: string | null; anchorId: string | null; turnId: string } | null = null;
+	let unsettled: AskedTurn | null = null;
 	/// Questions that did not go while the composer held something newer.
 	let unsent = $state<string[]>([]);
 	/// Plan-edit proposals render as a card under the reply that links one
@@ -249,6 +254,8 @@
 		}
 		messages = [];
 		cut = null;
+		unsure = null;
+		unsettled = null;
 		viewingArchiveAt = null;
 		await loadArchives();
 	}
@@ -637,6 +644,10 @@
 
 	async function ask(text: string) {
 		if (unsure?.text === text && !(await wasNotSaved(unsure))) return;
+		if (isCutQuestion(messages, cut, text)) {
+			await retryAnswer(text);
+			return;
+		}
 		await runTurn({ mode: 'send', userText: text });
 	}
 
@@ -671,8 +682,9 @@
 	}
 
 	/// Asks for the answer that stopped. The conversation is read first: the
-	/// server may have finished it after the connection dropped.
-	async function retryAnswer() {
+	/// server may have finished it after the connection dropped. `typed` is the
+	/// question when it was typed again: with the first one gone, it is sent.
+	async function retryAnswer(typed: string | null = null) {
 		const stopped = cut;
 		if (busy || openFailed || !stopped) return;
 		const here = shownIds();
@@ -682,9 +694,17 @@
 		busy = false;
 		if (!rows) {
 			error = t('coachChat.errorTransport');
+			if (typed != null) giveBack(typed);
 			return;
 		}
 		if (!rows.some((r) => r.id === stopped.questionId)) {
+			if (typed != null) {
+				adoptRows(rows, here);
+				cut = null;
+				unsettled = null;
+				await runTurn({ mode: 'send', userText: typed });
+				return;
+			}
 			error = t('coachChat.errorStaleThread');
 			return;
 		}
@@ -772,6 +792,12 @@
 		replyIdx: number;
 		started: boolean;
 		done: boolean;
+		/// The server has answered this id, so a retry needs another.
+		answered: boolean;
+	}
+
+	function retryId(turn: Turn): string | null {
+		return turn.answered ? null : turn.turnId;
 	}
 
 	/// The server stored nothing, so the conversation is as it was.
@@ -779,7 +805,7 @@
 		messages = [...turn.before, ...messages.slice(turn.replyIdx + 1)];
 		if (turn.text == null) {
 			const last = turn.before[turn.before.length - 1];
-			if (last?.role === 'user' && last.id) cut = { questionId: last.id, partial: '', turnId: turn.turnId };
+			if (last?.role === 'user' && last.id) cut = { questionId: last.id, partial: '', turnId: retryId(turn) };
 			return;
 		}
 		returnText(turn, turn.text);
@@ -803,7 +829,7 @@
 		if (!rows) {
 			if (live) {
 				messages = messages.filter((_, i) => i !== turn.replyIdx);
-				cut = { questionId: live, partial: '', turnId: turn.turnId };
+				cut = { questionId: live, partial: '', turnId: retryId(turn) };
 				return;
 			}
 			if (turn.text != null) unsure = { text: turn.text, known: turn.known };
@@ -812,6 +838,7 @@
 		}
 		const saved = live ?? (turn.text != null ? savedQuestionId(rows, turn.known, turn.text) : null);
 		adoptRows(rows, turn.known);
+		if (turn.answered) cut = null;
 		if (answerArrived(rows, turn.known)) unsettled = null;
 		if (turn.text != null && !saved) {
 			unsure = { text: turn.text, known: turn.known };
@@ -820,11 +847,11 @@
 		}
 		if (saved) {
 			error = null;
-			cut = { questionId: saved, partial: '', turnId: turn.turnId };
+			cut = { questionId: saved, partial: '', turnId: retryId(turn) };
 			return;
 		}
 		const last = messages[messages.length - 1];
-		if (last?.role === 'user' && last.id) cut = { questionId: last.id, partial: '', turnId: turn.turnId };
+		if (last?.role === 'user' && last.id) cut = { questionId: last.id, partial: '', turnId: retryId(turn) };
 	}
 
 	/// Another request has this question, so its answer is on its way and is
@@ -882,22 +909,26 @@
 			{ id: null, role: 'assistant', content: '' },
 		];
 		const assistantIdx = messages.length - 1;
-		const again =
-			unsettled?.text === (opts.userText ?? null) && unsettled.anchorId === (opts.anchorId ?? null)
-				? unsettled.turnId
-				: null;
+		const text = opts.userText ?? null;
+		const ask = {
+			text,
+			anchorId: opts.anchorId ?? null,
+			questionId: askedQuestionId(opts.keep ?? before, text),
+			planId,
+		};
 		const turn: Turn = {
 			mode: opts.mode,
-			turnId: opts.turnId ?? again ?? crypto.randomUUID(),
-			text: opts.userText ?? null,
-			anchorId: opts.anchorId ?? null,
+			turnId: opts.turnId ?? repeatedTurnId(unsettled, ask) ?? crypto.randomUUID(),
+			text,
+			anchorId: ask.anchorId,
 			before,
 			known: new Set(before.flatMap((m) => (m.id ? [m.id] : []))),
 			replyIdx: assistantIdx,
 			started: false,
 			done: false,
+			answered: false,
 		};
-		unsettled = { text: turn.text, anchorId: turn.anchorId, turnId: turn.turnId };
+		unsettled = { ...ask, turnId: turn.turnId };
 		await scrollToBottom({ force: true });
 
 		try {
@@ -962,11 +993,15 @@
 			if (!res.ok || !ct.includes('event-stream')) {
 				const j = await res.json().catch(() => ({}));
 				if (turnInHand(res.status, j.code)) {
-					if (j.code === COACH_TURN_ANSWERED) unsettled = null;
+					turn.answered = j.code === COACH_TURN_ANSWERED;
+					if (turn.answered) unsettled = null;
 					else await awaitAnswer(turn);
 					error = t('coachChat.errorUnavailable');
 					await recoverTurn(turn);
-					if (answerArrived(messages, turn.known)) error = null;
+					const seen = turn.answered
+						? answeredInView(messages, turn.known, turn.text)
+						: answerArrived(messages, turn.known);
+					if (seen) error = null;
 					return;
 				}
 				// Every status maps to catalogue copy: the server's `error` /
@@ -1297,6 +1332,8 @@
 						if (draft.trim() === text) draft = '';
 						unsent = unsent.filter((u) => u !== text);
 					}
+					// A question asked after this one is a new one, whatever it says.
+					if (row.role === 'assistant') unsettled = null;
 					const at = liveRowIndex(messages, row);
 					if (at !== -1) {
 						const m = messages[at];
