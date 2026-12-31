@@ -6830,8 +6830,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get clubsNewClub => 'Novo clube';
 
   @override
-  String get clubsNewClubHint =>
-      'Crie um clube para as pessoas com quem corre';
+  String get clubsNewClubHint => 'Crie um clube para as pessoas com quem corre';
 
   @override
   String get clubsTabBrowse => 'Explorar';
