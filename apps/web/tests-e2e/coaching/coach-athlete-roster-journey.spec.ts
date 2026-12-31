@@ -276,7 +276,8 @@ test.describe('coach <-> athlete roster lifecycle: private-run visibility tier (
 				await expect(athleteLink.first()).toBeVisible({ timeout: 10_000 });
 
 				// Remove routes through the shared ConfirmDialog.
-				await coachPage.getByRole('button', { name: 'Remove' }).first().click();
+				await coachPage.getByTestId('coaching-athlete-menu-trigger').first().click();
+				await coachPage.getByTestId('coaching-remove').click();
 				const dialog = coachPage.locator('.modal', { hasText: 'Remove' });
 				await expect(dialog).toBeVisible({ timeout: 10_000 });
 				await dialog.getByRole('button', { name: 'Remove' }).click();

@@ -35,6 +35,12 @@ on top of it**, not new plumbing:
   `apps/web/src/routes/coaching/athletes/[id]/+page.svelte` (the per-athlete drill-in — the click target).
 - **Mobile**: `apps/mobile_android/lib/screens/coaching_screen.dart` (roster hub) + `coaching_athlete_screen.dart` (drill-in).
   api_client coaching methods: `fetchMyAthletes` / `fetchAthleteRuns` / `fetchAthletePlanOverview`.
+- **Ending a link is a menu row, on both platforms.** Each athlete and coach row of the hub has its own menu
+  holding the exit as a destructive row that confirms first: **Remove** on an athlete (Review stays the row's
+  button on web; on mobile both are menu rows), **Leave** on a coach. Neither is a button on the row. On web a
+  pending invite's **Revoke** is a menu row too, beside the Copy link button; on mobile it is still the red icon
+  button beside Share link. Pinned by `tests-e2e/coaching/link-lifecycle.spec.ts`, `invite.spec.ts` and
+  `coach-athlete-depth.spec.ts`.
 - **Load math already exists and is reusable**: `apps/web/src/lib/training/training_load.ts`
   (`computeTrainingLoadSeries` → fitness/fatigue/form trio; TRIMP/distance-proxy stress) and
   `apps/web/src/lib/training/fitness.ts`. The injury-risk flag derives from the **acute:chronic workload ratio (ACWR)**
