@@ -4,6 +4,7 @@ import 'package:api_client/api_client.dart' show ApiClient;
 import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' show ClientException;
 import 'package:ui_kit/ui_kit.dart' show TextLane;
@@ -1882,6 +1883,107 @@ void main() {
     _tallTest('no RSVP shows no waitlist line', (tester) async {
       await pumpWith(tester, null);
       expect(find.text('Waitlisted'), findsNothing);
+    });
+  });
+
+  group('EventDetailScreen: a held waitlist place', () {
+    const launcher = MethodChannel('plugins.flutter.io/url_launcher');
+    final card = find.byKey(const Key('waitlist-offer'));
+    final claim = find.byKey(const Key('waitlist-claim'));
+
+    /// Opens the page for a runner whose waitlist row is [offer], and answers
+    /// the web link with [opens]; null makes the launcher throw.
+    Future<List<String>> open(
+      WidgetTester tester, {
+      required DateTime? offer,
+      bool? opens = true,
+    }) async {
+      final launched = <String>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(launcher,
+          (call) async {
+        if (call.method != 'launch') return null;
+        launched.add((call.arguments as Map)['url'] as String);
+        if (opens == null) throw PlatformException(code: 'no-browser');
+        return opens;
+      });
+      addTearDown(() => tester.binding.defaultBinaryMessenger
+          .setMockMethodCallHandler(launcher, null));
+      final social = _EventSocial(
+        club: _club('member'),
+        attendees: [
+          AttendeeView(
+            userId: 'u-viewer',
+            status: 'waitlisted',
+            displayName: 'Viewer',
+            offerExpiresAt: offer,
+          ),
+        ],
+      );
+      await tester.pumpWidget(_eventApp(social));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      return launched;
+    }
+
+    Future<void> press(WidgetTester tester) async {
+      await tester.ensureVisible(claim);
+      await tester.pump();
+      await tester.tap(claim);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+
+    _tallTest('the held place shows its card, and Claim opens the event on '
+        'the web', (tester) async {
+      final launched = await open(tester,
+          offer: DateTime.now().add(const Duration(hours: 2)));
+
+      expect(card, findsOneWidget);
+      expect(
+        find.descendant(
+            of: card, matching: find.textContaining('A place is held for you')),
+        findsOneWidget,
+      );
+      expect(find.descendant(of: card, matching: find.text('Claim on the web')),
+          findsOneWidget);
+
+      await press(tester);
+
+      expect(launched, [eventWebUrl('club-1', 'e1')]);
+      expect(find.textContaining('Could not open'), findsNothing);
+    });
+
+    for (final (name, opens) in [
+      ('the browser refuses the link', false),
+      ('there is nothing to open the link', null),
+    ]) {
+      _tallTest('a Claim that does not open says so, with the address, when '
+          '$name', (tester) async {
+        final launched = await open(tester,
+            offer: DateTime.now().add(const Duration(hours: 2)), opens: opens);
+
+        await press(tester);
+
+        expect(launched, hasLength(1));
+        expect(
+          find.text(
+              'Could not open ${eventWebUrl('club-1', 'e1')}'),
+          findsOneWidget,
+        );
+        expect(card, findsOneWidget, reason: 'the place is still held');
+        await tester.pump(const Duration(seconds: 7));
+      });
+    }
+
+    _tallTest('a place still waiting, or an offer that lapsed, shows no card',
+        (tester) async {
+      await open(tester, offer: null);
+      expect(card, findsNothing);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump();
+      await open(tester,
+          offer: DateTime.now().subtract(const Duration(minutes: 1)));
+      expect(card, findsNothing);
     });
   });
 
