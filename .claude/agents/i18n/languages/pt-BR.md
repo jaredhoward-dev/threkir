@@ -103,6 +103,7 @@ guards (`l10n_parity_test.dart`, `messages_parity.test.ts`).
 | segment | Segmento / Segmentos | |
 | club | Clube / Clubes | |
 | event | Evento / Eventos | |
+| RSVP answers | **Eu vou** / Talvez / **Não posso** (`clubEvent.imIn`, `clubEvent.cantMakeIt`, `eventRsvpGoing`, `eventRsvpDeclined`, every help guide) | settled 2026-12-30, phone aligned to web; not "Não posso ir" |
 | gym | **Academia** | |
 | nutrition | Nutrição | |
 | log (verb) | Registrar | `navLog` |

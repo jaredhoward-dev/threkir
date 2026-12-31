@@ -1,34 +1,43 @@
 #!/usr/bin/env node
-// Sync production state (issue #1349, decisions § 2429): the "Sync production
-// state" step of release-backend.yml. Runs every stage in STAGES against the
-// database in SYNC_DB_URL, one transaction per stage, and writes what each did
-// to stdout and to $GITHUB_STEP_SUMMARY. `--dry-run` rolls every stage back.
+// Sync production state: the last step of release-backend.yml, and the only
+// step of its workflow_dispatch. Builds every stage in STAGES, runs them in
+// order against the database in SYNC_DB_URL and stops at the first failure,
+// writing what each did to stdout and to $GITHUB_STEP_SUMMARY. `--dry-run`
+// rolls every transaction back, and a stage that calls the Supabase CLI then
+// only reports what it would do.
 //
 // apps/backend/scripts/sync-production-state.sh is the entry point: it builds
 // SYNC_DB_URL and PGPASSWORD from the release's database secrets the way
 // apply-pending-migrations.sh does, so this file never sees a password and
-// never prints the connection string.
+// never prints the connection string. This file owns psql, the CLI and the
+// summary file; the stages themselves are pure (lib/stages.mjs).
 //
-// To add a concern, add a stage: a function returning { id, title, sql, note? }
-// whose SQL leaves exactly one result set (an `action` column, when it has
-// one, is counted in the summary), or { id, title, run, note? } for one that
-// needs several transactions or the Supabase CLI (lib/stages.mjs).
+// STAGES, in the order they run:
 //
-// After the park catalogue come the prod config stages (issue #1350,
-// decisions § 2430): apps/backend/ops/prod_config.json's feature flags, app
-// version policy (decisions § 2874), Edge Function env toggles, web flags and
-// cron URL entries, then the one-off
-// tasks in apps/backend/ops/tasks/. The config is guarded before any stage
-// runs.
+//   1. The park catalogue (../parks/sync.mjs; issue #1349, decisions § 2429).
+//   2. The prod config stages (./config.mjs, lib/config_stages.mjs; issue
+//      #1350, decisions § 2430), built from apps/backend/ops/prod_config.json
+//      after it passes its guard; a file that fails it stops the sync before
+//      any stage runs. Notice dates first (read-only, decisions § 3574), then
+//      feature flags, the app version policy (§ 2874), Edge Function env
+//      toggles, retired functions and secrets (§ 2467), web flags (listed
+//      only; the web release applies them), cron URL entries, the one-off
+//      tasks in apps/backend/ops/tasks/, and the policy notice summary
+//      (read-only).
+//   3. The PostgREST row cap check (decisions § 2531): read-only, it fails
+//      the release when production's db.max-rows is below the one config.toml
+//      pins, since the clients' keyset walk ends on a page shorter than that
+//      without a confirming read.
+//   4. The official content catalogue (../official/sync.mjs; issue #1190,
+//      decisions § 2446), after the config, so a flag the same release turns
+//      on (official_race_courses) is the one its load reads.
 //
-// Then the PostgREST row cap check (decisions § 2531): read-only, it
-// fails the release when production's db.max-rows is below the one
-// config.toml pins, since the clients' keyset walk ends on a page shorter
-// than that without a confirming read.
-//
-// The official content catalogue comes last (issue #1190, decisions § 2446),
-// after the config, so a flag the same release turns on (official_race_courses)
-// is the one its load reads.
+// To add a concern, add a stage builder to STAGES, or to prodConfigStages
+// when it reads prod_config.json. A builder returns one stage or a list:
+// { id, title, sql, note? }, whose SQL runs in one transaction and leaves
+// exactly one result set (an `action` column, when it has one, is counted in
+// the summary), or { id, title, run, note? } for one that needs several
+// transactions or the Supabase CLI.
 
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';

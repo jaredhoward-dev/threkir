@@ -73,6 +73,8 @@
 	import PlanRecapCard from '#lib/components/PlanRecapCard.svelte';
 	import PlanBreakCard from '#lib/components/PlanBreakCard.svelte';
 	import PlanAdjustmentCard from '#lib/components/PlanAdjustmentCard.svelte';
+	import PlanAdjustmentsCoachCard from '#lib/components/PlanAdjustmentsCoachCard.svelte';
+	import { coachSeesAdjustments } from '#lib/training/plan_adjust_coach_view.ts';
 	import { answeredWorkoutIds, autoAdjustPause, previewLinkAction, storedPause } from '#lib/training/plan_adjust_view.ts';
 	import { isPro } from '#lib/settings/features.ts';
 	import { loadBreakContext } from '#lib/core/plan_break_context.ts';
@@ -1872,7 +1874,7 @@
 			{backLabel}
 		</a>
 
-		<header class="hero" class:race-today={planPosition?.raceState === 'today'}>
+		<header class={['hero', { 'race-today': planPosition?.raceState === 'today' }]}>
 			<div class="hero-body">
 				<span class="hero-eyebrow">{m('planDetail.heroEyebrow')}</span>
 				<div class="hero-title-row">
@@ -1953,10 +1955,10 @@
 						</a>
 					{/if}
 					{#if startedFrom}
-						{@const credit = planAuthorCredit(startedFrom.author)}
-						{@const label = credit
+						{const credit = $derived(planAuthorCredit(startedFrom.author))}
+						{const label = $derived(credit
 							? m('planDetail.startedFrom', { author: credit })
-							: m('planDetail.startedFromRunner')}
+							: m('planDetail.startedFromRunner'))}
 						{#if startedFrom.templateId}
 							<a
 								class="chip chip-link"
@@ -2050,9 +2052,13 @@
 					{/if}
 					{#if planPosition.relation}
 						<span
-							class="relation-pill"
-							class:race-today={planPosition.raceState === 'today'}
-							class:race-past={planPosition.raceState === 'past'}
+							class={[
+								'relation-pill',
+								{
+									'race-today': planPosition.raceState === 'today',
+									'race-past': planPosition.raceState === 'past',
+								},
+							]}
 						>
 							{planPosition.relation}
 						</span>
@@ -2211,7 +2217,12 @@
 			pause={planAdjustPause}
 			onchanged={() => load({ inPlace: true })}
 			oncovers={onAdjustCovers}
+			coachId={isOwner ? plan.assigned_by_coach_id : null}
 		/>
+
+		{#if coachSeesAdjustments(auth.user?.id, plan)}
+			<PlanAdjustmentsCoachCard planId={plan.id} />
+		{/if}
 
 		{#if todayWorkout}
 			<section class="today">
@@ -2222,9 +2233,13 @@
 					onclick={() => todayWorkout && openWorkout(todayWorkout)}
 				>
 					<div
-						class="today-icon"
-						class:done={isWorkoutCompleted(todayWorkout)}
-						class:skipped={isWorkoutSkipped(todayWorkout)}
+						class={[
+							'today-icon',
+							{
+								done: isWorkoutCompleted(todayWorkout),
+								skipped: isWorkoutSkipped(todayWorkout),
+							},
+						]}
 					>
 						{#if isWorkoutCompleted(todayWorkout)}
 							<span class="material-symbols" aria-hidden="true">check_circle</span>
@@ -2249,7 +2264,7 @@
 								<span>{m('workoutDetail.atPace', { pace: fmtPace(todayWorkout.target_pace_sec_per_km) })}</span>
 							{/if}
 							{#if isWorkoutCompleted(todayWorkout)}
-								{@const over = overrunOf(todayWorkout)}
+								{const over = $derived(overrunOf(todayWorkout))}
 								<span class="today-done" data-testid="plan-today-done"
 									>{m('planDetail.completed')}{#if over != null}<span aria-hidden="true"
 											>{' · '}{m('plan.overrun', { distance: fmtOverrun(over) })}</span
@@ -2392,8 +2407,8 @@
 				<h2 id="plan-races-title">{m('planDetail.racesTitle')}</h2>
 				<ul>
 					{#each races as r (r.workoutId ?? r.date)}
-						{@const isNext = upcomingRace != null && r.date === upcomingRace.date && r.workoutId === upcomingRace.workoutId}
-						<li class:next={isNext} class:past={r.date < today}>
+						{const isNext = $derived(upcomingRace != null && r.date === upcomingRace.date && r.workoutId === upcomingRace.workoutId)}
+						<li class={{ next: isNext, past: r.date < today }}>
 							<span
 								class="race-priority p-{r.priority.toLowerCase()}"
 								aria-label={m('planDetail.racePriorityAria', { priority: r.priority })}
@@ -2451,7 +2466,7 @@
 							<span class="phase-marker-label"><MetricLabel metric="planPhases" /></span>
 							<ol class="phase-marker" aria-label={m('planDetail.phaseMarkerAria')}>
 								{#each orderedPhases as ph (ph)}
-									<li class="phase-step" class:active={ph === currentPhase}>
+									<li class={['phase-step', { active: ph === currentPhase }]}>
 										{planPhaseLabel(ph)}
 									</li>
 								{/each}
@@ -2550,21 +2565,25 @@
 				</button>
 			{/if}
 			{#each weeks.filter((w) => showEarlierWeeks || w.week_index >= foldedWeeks) as w (w.id)}
-				{@const weekWorkouts = workoutsByWeek.get(w.id) ?? []}
-				{@const weekProgress = planWorkoutProgress(weekWorkouts)}
-				{@const weekActive = weekProgress.total}
-				{@const weekDone = weekProgress.completed}
-				{@const isPast = w.week_index < (currentWeekIndex ?? -1)}
-				{@const isFuture = w.week_index > (currentWeekIndex ?? -1)}
-				{@const weekNote = planWeekNote(w.notes, w.phase, weekWorkouts, w.advice)}
+				{const weekWorkouts = $derived(workoutsByWeek.get(w.id) ?? [])}
+				{const weekProgress = $derived(planWorkoutProgress(weekWorkouts))}
+				{const weekActive = $derived(weekProgress.total)}
+				{const weekDone = $derived(weekProgress.completed)}
+				{const isPast = $derived(w.week_index < (currentWeekIndex ?? -1))}
+				{const isFuture = $derived(w.week_index > (currentWeekIndex ?? -1))}
+				{const weekNote = $derived(planWeekNote(w.notes, w.phase, weekWorkouts, w.advice))}
 				<article
-					class="week"
+					class={[
+						'week',
+						{
+							current: w.week_index === currentWeekIndex,
+							past: isPast,
+							future: isFuture,
+						},
+					]}
 					id={w.week_index === currentWeekIndex ? 'plan-week-current' : undefined}
 					tabindex={w.week_index === currentWeekIndex ? -1 : undefined}
 					data-testid="plan-week"
-					class:current={w.week_index === currentWeekIndex}
-					class:past={isPast}
-					class:future={isFuture}
 				>
 					<header class="week-header">
 						<div class="week-ident">
@@ -2624,13 +2643,17 @@
 					{/if}
 					<div class="day-grid">
 						{#each weekWorkouts as wo (wo.id)}
-							{@const status = planWorkoutStatusOf(wo, today)}
-							{@const look = planWorkoutStatusLook(status)}
+							{const status = $derived(planWorkoutStatusOf(wo, today))}
+							{const look = $derived(planWorkoutStatusLook(status))}
 							<div
-								class="day"
-								class:today={wo.scheduled_date === today}
-								class:skipped={status === 'skipped'}
-								class:rest={wo.kind === 'rest'}
+								class={[
+									'day',
+									{
+										today: wo.scheduled_date === today,
+										skipped: status === 'skipped',
+										rest: wo.kind === 'rest',
+									},
+								]}
 								data-status={status}
 								style="--kind-color: {workoutKindMarkVar(wo.kind)}"
 								style:--wo-bg={look.bg}
@@ -2652,7 +2675,7 @@
 										<span class="dist" data-testid="plan-day-size">{sizeLabel(wo, fmtCompactDistance)}</span>
 									{/if}
 									{#if status === 'done'}
-										{@const over = overrunOf(wo)}
+										{const over = $derived(overrunOf(wo))}
 										{#if over != null}
 											<span class="overrun" data-testid="plan-day-overrun"
 												>{m('plan.overrun', { distance: fmtOverrun(over) })}</span

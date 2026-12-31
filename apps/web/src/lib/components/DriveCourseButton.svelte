@@ -199,7 +199,7 @@
 			{:else}
 				<ol class="notes" data-testid="course-drive-notes">
 					{#each notes as n, i (i)}
-						{@const detail = noteDetail(n)}
+						{const detail = $derived(noteDetail(n))}
 						<li>
 							<span class="note-at">{formatDistance(n.alongM)}</span>
 							<span class="note-kind">{m(kindSpec(n.kind).labelKey as 'routeMarker.kind.aid_station')}</span>

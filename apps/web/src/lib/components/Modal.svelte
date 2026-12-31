@@ -168,16 +168,15 @@
 {#if open}
 	<div class="modal-layer" {@attach topLevel}>
 		<div
-			class="modal-backdrop"
-			class:transparent={!dimBackdrop}
+			class={['modal-backdrop', { transparent: !dimBackdrop }]}
 			onclick={onclose}
 			role="presentation"
 		></div>
 		<div
-			class="modal"
-			class:modal-wide={wide}
-			class:modal-narrow={narrow}
-			class:modal-fullscreen={fullscreen}
+			class={[
+				'modal',
+				{ 'modal-wide': wide, 'modal-narrow': narrow, 'modal-fullscreen': fullscreen },
+			]}
 			role="dialog"
 			aria-modal="true"
 			aria-label={title}

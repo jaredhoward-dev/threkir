@@ -332,7 +332,7 @@
 		</SectionHeader>
 		<div class="badge-grid">
 			{#each recap.badges as b (b.id)}
-				{@const text = recapBadgeText(b, t, getUnit(), activeFormatLocale())}
+				{const text = $derived(recapBadgeText(b, t, getUnit(), activeFormatLocale()))}
 				<div class="badge">
 					<span class="badge-icon material-symbols" aria-hidden="true">{b.icon}</span>
 					<span class="badge-label">{text.label}</span>
@@ -354,8 +354,8 @@
 		</SectionHeader>
 		<div class="bars">
 			{#each recap.monthly as m (m.month)}
-				{@const max = maxMonthlyDistance(recap.monthly)}
-				{@const pct = (m.distanceM / max) * 100}
+				{const max = $derived(maxMonthlyDistance(recap.monthly))}
+				{const pct = $derived((m.distanceM / max) * 100)}
 				<div
 					class="bar-col"
 					title={t('recap.barTitle', {
@@ -364,7 +364,7 @@
 					})}
 				>
 					<span class="bar-track">
-						<span class="bar" class:bar-empty={m.runCount === 0} style="height: {pct}%"></span>
+						<span class={['bar', { 'bar-empty': m.runCount === 0 }]} style="height: {pct}%"></span>
 					</span>
 					<span class="bar-label">{MONTH_LABELS[m.month - 1]}</span>
 				</div>

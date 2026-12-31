@@ -50,12 +50,28 @@ type Node = {
 	attributes?: { type?: string; name?: string; value?: unknown }[];
 };
 
+/// The static classes of `class={['a b', { c: on }]}`, the form a conditional
+/// class gives the attribute: its string items, and the fixed text of a
+/// template item. Any other expression has none.
+function arrayStatics(part: unknown): string {
+	const expression = (part as { expression?: { type?: string; elements?: unknown[] } } | null)?.expression;
+	if (expression?.type !== 'ArrayExpression') return ' ';
+	return (expression.elements ?? [])
+		.map((item) => {
+			const e = item as { type?: string; value?: unknown; quasis?: { value: { cooked: string } }[] } | null;
+			if (e?.type === 'Literal' && typeof e.value === 'string') return e.value;
+			if (e?.type === 'TemplateLiteral') return (e.quasis ?? []).map((q) => q.value.cooked).join(' ');
+			return ' ';
+		})
+		.join(' ');
+}
+
 function staticClasses(el: Node): string[] {
 	for (const a of el.attributes ?? []) {
 		if (a.type !== 'Attribute' || a.name !== 'class') continue;
 		const parts = Array.isArray(a.value) ? a.value : [a.value];
 		return parts
-			.map((p) => (p && typeof p === 'object' && 'data' in p ? String((p as { data: unknown }).data) : ' '))
+			.map((p) => (p && typeof p === 'object' && 'data' in p ? String((p as { data: unknown }).data) : arrayStatics(p)))
 			.join('')
 			.split(/\s+/)
 			.filter(Boolean);
@@ -93,6 +109,9 @@ const FIXTURES: { source: string; count: number; why: string }[] = [
 	{ source: '{#each xs as x}<div class="card">{x}</div>{/each}', count: 0, why: 'a panel, not a tap target' },
 	{ source: '{#each xs as x}<ListCard href="/x" title={x} />{/each}', count: 0, why: 'the component' },
 	{ source: '{#each xs as x}<a class="cardigan" href="/x">{x}</a>{/each}', count: 0, why: 'a longer class name' },
+	{ source: "{#each xs as x}<a class={['run-card', { on: x.on }]} href=\"/x\">{x}</a>{/each}", count: 1, why: 'a card with a conditional class' },
+	{ source: '{#each xs as x}<a class={[`card t-${x.t}`, { on: x.on }]} href="/x">{x}</a>{/each}', count: 1, why: 'a card whose class is a template' },
+	{ source: "{#each xs as x}<a class={['btn', { card: x.on }]} href=\"/x\">{x}</a>{/each}", count: 0, why: 'a conditional class is not a static one' },
 ];
 
 test('the matcher counts a hand-built list card and spares look-alikes', () => {

@@ -22,6 +22,7 @@
 	import { eventCancelMessage } from '#lib/social/event_cancel_copy.ts';
 	import { waitlistSlotMessage } from '#lib/social/event_waitlist_offer.ts';
 	import { notificationLinkFor } from '#lib/social/notification_link.ts';
+	import { exportNoticeLine } from '#lib/social/export_notice.ts';
 	import { parkMonthNoticeMessage } from '#lib/social/park_month_notice_copy.ts';
 	import { groupNotifications, type NotificationGroup } from '#lib/social/notification_groups.ts';
 	import { handsFocus, handsFocusToNext } from '#lib/util/focus_handoff.ts';
@@ -295,11 +296,11 @@
 			case 'effort_back_on_board':
 				return m('notificationsList.verbEffortBackOnBoard');
 			case 'data_export_ready':
-				return m('notificationsList.verbDataExportReady');
+				return exportNoticeLine(item.row, m) ?? m('notificationsList.verbDataExportReady');
 			case 'data_export_failed':
-				return m('notificationsList.verbDataExportFailed');
+				return exportNoticeLine(item.row, m) ?? m('notificationsList.verbDataExportFailed');
 			case 'data_export_expired':
-				return m('notificationsList.verbDataExportExpired');
+				return exportNoticeLine(item.row, m) ?? m('notificationsList.verbDataExportExpired');
 			case 'strava_run_removed':
 				return m('notificationsList.verbStravaRunRemoved');
 			case 'policy_notice':
@@ -331,10 +332,10 @@
 	<header class="head">
 		<HelpLink route="/notifications" />
 		<div class="filter-tabs">
-			<button class="filter" class:active={filter === 'all'} onclick={() => (filter = 'all')}>
+			<button class={['filter', { active: filter === 'all' }]} onclick={() => (filter = 'all')}>
 				{m('notificationsList.tabAll')}
 			</button>
-			<button class="filter" class:active={filter === 'unread'} onclick={() => (filter = 'unread')}>
+			<button class={['filter', { active: filter === 'unread' }]} onclick={() => (filter = 'unread')}>
 				{m('notificationsList.tabUnread')}
 				{#if notificationStore.unreadCount > 0}
 					<span class="filter-count">{notificationStore.unreadCount}</span>
@@ -375,9 +376,9 @@
 	{:else}
 		<ul class="list" data-testid="notifications-list">
 			{#each groups as group (group.key + group.lead.id)}
-				{@const lead = viewById.get(group.lead.id)}
+				{const lead = $derived(viewById.get(group.lead.id))}
 				{#if lead}
-					<li class="item-wrap" class:unread={group.unreadCount > 0}>
+					<li class={['item-wrap', { unread: group.unreadCount > 0 }]}>
 						<button class="item-main" type="button" onclick={() => openGroup(group)}>
 							<Avatar
 								url={lead.actor?.avatar_url}
@@ -432,9 +433,9 @@
 					</li>
 					{#if group.otherCount > 0 && expanded.has(group.key)}
 						{#each group.others as other (other.id)}
-							{@const otherView = viewById.get(other.id)}
+							{const otherView = $derived(viewById.get(other.id))}
 							{#if otherView}
-								<li class="item-wrap sub" class:unread={other.read_at == null}>
+								<li class={['item-wrap sub', { unread: other.read_at == null }]}>
 									<button class="item-main" type="button" onclick={() => open(otherView)}>
 										<Avatar
 											url={otherView.actor?.avatar_url}

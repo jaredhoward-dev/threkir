@@ -99,7 +99,7 @@
 	<meta name="robots" content="noindex, nofollow" />
 </svelte:head>
 
-<main id="main-content" class="overlay" class:column={config.layout === 'column'} data-testid="live-overlay">
+<main id="main-content" class={['overlay', { column: config.layout === 'column' }]} data-testid="live-overlay">
 	{#if status === 'live' && latest}
 		<div class="plate stats" role="group" aria-label={m('liveOverlay.statsAria')}>
 			{#if show('distance')}

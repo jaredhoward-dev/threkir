@@ -231,7 +231,10 @@
 									<td class="num">{r.measured} / {r.runs}</td>
 									<td class="num">{r.flagged} ({share(r.flagged, r.measured)})</td>
 									{#each [r.p10, r.p50, r.p90, r.p99] as p, i (i)}
-										<td class="num" class:beyond={beyondThreshold(thresholds, r.metric, p)}>{value(r.metric, p)}</td>
+										<td class={[
+											'num',
+											{ beyond: beyondThreshold(thresholds, r.metric, p) },
+										]}>{value(r.metric, p)}</td>
 									{/each}
 								</tr>
 							{/each}
@@ -293,7 +296,7 @@
 								</div>
 								<ul class="values">
 									{#each flaggedMetrics(run) as fm (fm.metric)}
-										{@const parts = aroundSlot((slot) => t('common.labelValue', { label: metricLabel(fm.metric), value: slot }))}
+										{const parts = $derived(aroundSlot((slot) => t('common.labelValue', { label: metricLabel(fm.metric), value: slot })))}
 										<li>
 											{parts.before}<strong>{value(fm.metric, fm.value)}</strong>{parts.after}
 											<span class="muted">({threshold(fm.metric)})</span>

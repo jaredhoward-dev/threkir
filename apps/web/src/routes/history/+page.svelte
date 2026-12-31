@@ -408,8 +408,7 @@
 					{#each kindChips as c (c.value)}
 						<button
 							type="button"
-							class="kind-chip seg-btn"
-							class:active={kindFilter === c.value}
+							class={['kind-chip seg-btn', { active: kindFilter === c.value }]}
 							aria-pressed={kindFilter === c.value}
 							onclick={() => (kindFilter = c.value)}
 						>

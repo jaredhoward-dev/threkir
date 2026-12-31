@@ -311,7 +311,10 @@
 					<li class="contact" data-testid="safety-contact">
 						<div class="who">
 							<span class="email">{c.contact_email}</span>
-							<span class="badge" class:confirmed={c.confirmed_at} class:pending={!c.confirmed_at}>
+							<span class={[
+								'badge',
+								{ confirmed: c.confirmed_at, pending: !c.confirmed_at },
+							]}>
 								<span class="material-symbols" aria-hidden="true">
 									{c.confirmed_at ? 'check_circle' : 'schedule'}
 								</span>

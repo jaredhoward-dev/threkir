@@ -1047,6 +1047,73 @@ void main() {
       expect(find.text('Late Finisher', skipOffstage: false), findsOneWidget);
     });
 
+    // A page load held open while the check behind it is asked and answered.
+    Future<Completer<void>> loadThenCheck(
+        WidgetTester tester, _EventSocial social, void Function() since) async {
+      addTearDown(() => RaceResultsPoll.clock = DateTime.now);
+      final hold = social.holdAttendees = Completer<void>();
+      social.changed!(EventPageChange.ownPlace);
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(social.pageReads, 2);
+      since();
+      RaceResultsPoll.clock =
+          () => DateTime.now().add(const Duration(minutes: 5));
+      // Not through resumed, which reads the page again.
+      for (final s in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(s);
+      }
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      return hold;
+    }
+
+    _tallTest('a load begun before a failed check does not take it back',
+        (tester) async {
+      final social = await pumpWith(tester, 'finished');
+      final hold =
+          await loadThenCheck(tester, social, () => social.resultsFail = true);
+      final stale = find.byKey(const Key('event-results-stale'));
+      expect(stale, findsOneWidget);
+      hold.complete();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(stale, findsOneWidget);
+    });
+
+    _tallTest('nor one whose race read came back with no row', (tester) async {
+      final social = await pumpWith(tester, 'finished');
+      final hold = await loadThenCheck(tester, social, () {
+        social
+          ..raceStatus = null
+          ..lookFails = true;
+      });
+      expect(social.looks, 1);
+      final stale = find.byKey(const Key('event-results-stale'));
+      expect(stale, findsOneWidget);
+      hold.complete();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(stale, findsOneWidget);
+    });
+
+    _tallTest('nor draw its older results over the ones the check read',
+        (tester) async {
+      final social = await pumpWith(tester, 'finished');
+      final hold = await loadThenCheck(
+          tester, social, () => social.results = lateResult());
+      final late = find.text('Late Finisher', skipOffstage: false);
+      expect(late, findsOneWidget);
+      hold.complete();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(late, findsOneWidget);
+    });
+
     _tallTest('a last check that fails says so, and that there are no more',
         (tester) async {
       RaceResultsPoll.clock = tester.binding.clock.now;

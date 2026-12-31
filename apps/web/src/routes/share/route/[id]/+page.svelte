@@ -156,7 +156,7 @@
 
 		<main class="content" id="main-content">
 			{#if waypoints.length > 0}
-				<div class="map-container" class:sketch={!mapLoaded}>
+				<div class={['map-container', { sketch: !mapLoaded }]}>
 					<RunMap
 						track={waypoints}
 						totalDistanceM={route.distance_m}

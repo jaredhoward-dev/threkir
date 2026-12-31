@@ -165,19 +165,20 @@
 
 	<div class="grid">
 		{#each grid as c (c.iso)}
-			{@const wo = workoutByDate.get(c.iso)}
+			{const wo = $derived(workoutByDate.get(c.iso))}
 			{#if wo && c.inPlan}
-				{@const status = planWorkoutStatusOf(wo, today)}
-				{@const look = planWorkoutStatusLook(status)}
+				{const status = $derived(planWorkoutStatusOf(wo, today))}
+				{const look = $derived(planWorkoutStatusLook(status))}
 				<svelte:element
 					this={onSelect ? 'button' : 'a'}
 					role={onSelect ? 'button' : 'link'}
 					type={onSelect ? 'button' : undefined}
 					href={onSelect ? undefined : `/plans/${planId}/workouts/${wo.id}`}
 					onclick={onSelect ? () => onSelect(wo) : undefined}
-					class="cell has-workout"
-					class:out-month={!c.inMonth}
-					class:today={c.iso === today}
+					class={[
+						'cell has-workout',
+						{ 'out-month': !c.inMonth, today: c.iso === today },
+					]}
 					data-status={status}
 					style="--kind: {workoutKindMarkVar(wo.kind)}"
 					style:--wo-bg={look.bg}
@@ -213,10 +214,10 @@
 				</svelte:element>
 			{:else}
 				<div
-					class="cell"
-					class:out-month={!c.inMonth}
-					class:out-plan={!c.inPlan}
-					class:today={c.iso === today}
+					class={[
+						'cell',
+						{ 'out-month': !c.inMonth, 'out-plan': !c.inPlan, today: c.iso === today },
+					]}
 				>
 					<span class="day-num">{c.day}</span>
 				</div>

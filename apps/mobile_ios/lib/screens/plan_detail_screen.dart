@@ -164,7 +164,8 @@ class PlanDetailScreen extends StatefulWidget {
   final LocalRunStore? runStore;
 
   /// The client the suggested-plan-change card reads and decides through
-  /// (decisions § 2382). Null uses the app's, when one is initialised.
+  /// (decisions § 2382), and the one asked whether the assigning coach is
+  /// still the runner's coach. Null uses the app's, when one is initialised.
   final ApiClient? planChangeApi;
 
   /// What connected apps drafted or saved on this plan. Null reads Supabase.
@@ -306,6 +307,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
   final ScrollController _scroll = ScrollController();
   final GlobalKey _currentWeekKey = GlobalKey();
   String? _assigningCoachName;
+  bool _coachTold = false;
 
   /// The calendar race this plan was built for (decisions § 2156).
   RaceListingView? _linkedRace;
@@ -406,6 +408,32 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
     } catch (e) {
       debugPrint('PlanDetailScreen._loadAssigningCoach failed: $e');
     }
+  }
+
+  // Auxiliary: whether the coach who assigned this plan is still the runner's
+  // coach, the server's condition for telling them of an adjustment and
+  // letting them read it. A failed or unanswered read leaves the card
+  // without the sentence.
+  Future<void> _loadCoachTold() async {
+    final p = _plan;
+    final coachId = p?.assignedByCoachId;
+    final api = _planChangeApi;
+    var told = false;
+    if (p != null &&
+        coachId != null &&
+        api != null &&
+        _isOwner(p) &&
+        coachId != _viewerId()) {
+      try {
+        final coaches =
+            await api.fetchMyCoaches().timeout(kBackendLoadTimeout);
+        told = coaches.any((c) => c.userId == coachId);
+      } catch (e) {
+        debugPrint('PlanDetailScreen._loadCoachTold failed: $e');
+      }
+    }
+    if (!mounted || _plan?.assignedByCoachId != coachId) return;
+    if (told != _coachTold) setState(() => _coachTold = told);
   }
 
   // Auxiliary: a failed read leaves the plan without its attribution line.
@@ -533,6 +561,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
       _loadPublishedState();
       _loadCoachesOwner();
       _loadAssigningCoach();
+      unawaited(_loadCoachTold());
       unawaited(_loadLinkedRace());
       unawaited(_loadStartedFrom());
       final loaded = _plan;
@@ -2610,6 +2639,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
             key: const Key('planDetailAdjustment'),
             controller: adjustments,
             onSeePro: _openPro,
+            coachTold: _coachTold,
           ),
         if (todayWorkout != null)
           TodaysWorkoutCard(

@@ -1024,11 +1024,11 @@
 		<section class="form">
 			{#if showAiPlan}
 				<details class="import-box ai-box" id="ai-plan" bind:this={aiBox} open>
-					<summary>{t('planEditor.aiTitle')}</summary>
+					<summary id="plan-ai-title">{t('planEditor.aiTitle')}</summary>
 					<p class="hint" id="plan-ai-hint">{t('planEditor.aiHint')}</p>
-					<label class="visually-hidden" for="plan-ai-request">{t('planEditor.aiTitle')}</label>
 					<textarea
 						id="plan-ai-request"
+						aria-labelledby="plan-ai-title"
 						class="ai-text"
 						bind:value={aiRequest}
 						rows="3"
@@ -1244,11 +1244,11 @@
 				<legend>{t('planEditor.goalTime')} <span class="optional">{t('planEditor.optional')}</span></legend>
 				<p class="hint" id="goal-time-hint">{t('planEditor.goalTimeHint')}</p>
 				<div class="time-row">
-					<input type="number" min="0" max={RACE_GOAL_MAX_HOURS} bind:value={targetHours} placeholder={t('planEditor.placeholderHours')} aria-describedby="goal-time-hint" />
+					<input type="number" min="0" max={RACE_GOAL_MAX_HOURS} bind:value={targetHours} placeholder={t('planEditor.placeholderHours')} aria-label={t('workoutEditor.raceGoalHours')} aria-describedby="goal-time-hint" />
 					<span>:</span>
-					<input type="number" min="0" max="59" bind:value={targetMin} placeholder={t('planEditor.placeholderMinutes')} aria-describedby="goal-time-hint" />
+					<input type="number" min="0" max="59" bind:value={targetMin} placeholder={t('planEditor.placeholderMinutes')} aria-label={t('workoutEditor.raceGoalMinutes')} aria-describedby="goal-time-hint" />
 					<span>:</span>
-					<input type="number" min="0" max="59" bind:value={targetSec} placeholder={t('planEditor.placeholderSeconds')} aria-describedby="goal-time-hint" />
+					<input type="number" min="0" max="59" bind:value={targetSec} placeholder={t('planEditor.placeholderSeconds')} aria-label={t('workoutEditor.raceGoalSeconds')} aria-describedby="goal-time-hint" />
 				</div>
 				{#if goalAhead}
 					<p class="hint warn" role="status" data-testid="plan-goal-ahead">
@@ -1275,9 +1275,9 @@
 				<legend>{t('planEditor.recent5kTime')} <span class="optional">{t('planEditor.optional')}</span></legend>
 				<p class="hint" id="recent-5k-hint"><MetricLabel metric="riegel" sentence="planEditor.recent5kHint" /></p>
 				<div class="time-row">
-					<input type="number" min="0" max="59" bind:value={recent5kMin} placeholder={t('planEditor.placeholderMinutes')} aria-describedby="recent-5k-hint" />
+					<input type="number" min="0" max="59" bind:value={recent5kMin} placeholder={t('planEditor.placeholderMinutes')} aria-label={t('planEditor.recent5kMinutes')} aria-describedby="recent-5k-hint" />
 					<span>:</span>
-					<input type="number" min="0" max="59" bind:value={recent5kSec} placeholder={t('planEditor.placeholderSeconds')} aria-describedby="recent-5k-hint" />
+					<input type="number" min="0" max="59" bind:value={recent5kSec} placeholder={t('planEditor.placeholderSeconds')} aria-label={t('planEditor.recent5kSeconds')} aria-describedby="recent-5k-hint" />
 				</div>
 				{#if suggestedRecent5k != null && recent5kTotal === suggestedRecent5k && !recent5kConfirmed}
 					<p class="hint" role="status" data-testid="plan-recent-5k-suggested">{t('planEditor.recent5kSuggested')}</p>
@@ -1392,8 +1392,8 @@
 				</p>
 				<ul class="weeks">
 					{#each plan.weeks as w, weekIdx (w.week_index)}
-						{@const sessionCount = w.workouts.filter((x) => x.kind !== 'rest').length}
-						<li class="week-item" class:expanded={expandedWeek === weekIdx}>
+						{const sessionCount = $derived(w.workouts.filter((x) => x.kind !== 'rest').length)}
+						<li class={['week-item', { expanded: expandedWeek === weekIdx }]}>
 							<button
 								type="button"
 								class="week-row"

@@ -35,7 +35,7 @@ export const guide: Guide = {
 				},
 				{
 					type: 'p',
-					text: 'In the phone app, tap **Create event** on the club\'s **Events** tab and choose **Weekly**, **Bi-weekly** or **Monthly** under **Recurrence**. The phone repeats the event on the weekday of its start date and has no end date or occurrence count, so use the web if the series needs to stop.',
+					text: 'In the phone app, tap **Create event** on the club\'s **Events** tab and choose **Weekly**, **Bi-weekly** or **Monthly** under **Recurrence**. A weekly or bi-weekly series created on the phone repeats on the weekday of its start date, so use the web to pick other weekdays. The series stops the same way as on the web: set **Ends on**, **End after** or both, or leave both empty and it keeps repeating.',
 				},
 			],
 		},
@@ -49,13 +49,13 @@ export const guide: Guide = {
 				{
 					type: 'steps',
 					items: [
-						'Open the event and use **Pick an occurrence** to choose the date. The next few dates are shown, and **Show all 12 upcoming** (the number is how many dates are left) expands the list to every upcoming date in the next year.',
+						'Open the event and choose the date under **Pick an occurrence**, which the phone app shows as **PICK AN OCCURRENCE**. On the web the next few dates are shown, and **Show all 12 upcoming** (the number is how many dates are left) expands the list to every upcoming date in the next year. The phone app lists every upcoming date in the next year straight away.',
 						'Choose **I\'m in**, **Maybe** or **Can\'t make it** for that date.',
 					],
 				},
 				{
 					type: 'p',
-					text: 'To put the dates in your own calendar, select **Add to calendar**. On a series you can choose **Add this occurrence** for one date or **Add whole series** for every date.',
+					text: 'To put the dates in your own calendar, select **Add to calendar**: on the web it is in the **Event actions** menu at the top of the event, and in the phone app it is a button on the event\'s screen. On a series you can choose **Add this occurrence** for one date or **Add whole series** for every date.',
 				},
 			],
 		},
@@ -69,19 +69,19 @@ export const guide: Guide = {
 				{
 					type: 'steps',
 					items: [
-						'Open the event on the web and pick the date you need to cancel.',
-						'Open the **More actions** menu beside the event\'s name and select **Cancel this occurrence**.',
+						'Open the event, on the web or in the phone app, and pick the date you need to cancel.',
+						'On the web, open **Event actions** at the top of the event and select **Cancel this occurrence**. In the phone app, open the ⋮ menu at the top of the event\'s screen and tap **Cancel this occurrence**.',
 						'Add a **Reason (optional)**, such as a flooded course or a public holiday, and confirm. Select **Keep it** if you change your mind.',
 					],
 				},
 				{
 					type: 'p',
-					text: 'Everyone who RSVP\'d to that date, whether going, maybe or waitlisted, gets a notification. The date shows **This occurrence was cancelled.** and nobody can RSVP to it. To bring it back, open the date and select **Reinstate this occurrence**.',
+					text: 'Everyone who RSVP\'d to that date, whether going, maybe or waitlisted, gets a notification. The date shows **This occurrence was cancelled.** and nobody can RSVP to it. To bring it back, select **Reinstate this occurrence**: on the web it is under that message and next to each date in the organiser\'s **Cancelled occurrences** list, and in the phone app it is a button on the cancelled date\'s screen. The phone\'s date picker leaves out a cancelled date, so if you can no longer reach it there, reinstate it on the web.',
 				},
 				{
 					type: 'note',
 					tone: 'caution',
-					text: 'Cancelling and reinstating a date is web-only. **Delete event** removes every occurrence of the series, not just one.',
+					text: 'To call off every date still to come, select **Cancel the whole series**, which is in **Event actions** on the web and in the ⋮ menu in the phone app: the series ends now, and everyone who RSVP\'d to an upcoming date is notified. **Delete event** removes every occurrence of the series, not just one.',
 				},
 				{
 					type: 'note',

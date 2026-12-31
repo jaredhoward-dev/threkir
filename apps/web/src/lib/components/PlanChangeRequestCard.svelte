@@ -138,8 +138,7 @@
 </script>
 
 <section
-	class="plan-change"
-	class:pending
+	class={['plan-change', { pending }]}
 	aria-label={m('planChange.title')}
 	data-testid="plan-change-request"
 	data-status={request.status}

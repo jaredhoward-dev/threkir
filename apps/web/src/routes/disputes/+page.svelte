@@ -58,7 +58,7 @@
 			{m(disputeStatusKey(r.action, r.side), { club: r.organiser_club_name })}
 		</p>
 		{#if r.action === 'rename_notice' && r.deadline_at}
-			<p class="deadline" class:overdue={deadlinePassed(r.deadline_at)} data-testid="dispute-deadline">
+			<p class={['deadline', { overdue: deadlinePassed(r.deadline_at) }]} data-testid="dispute-deadline">
 				{deadlinePassed(r.deadline_at)
 					? m('organiserDispute.deadlinePassed', { date: formatDate(r.deadline_at) })
 					: m('organiserDispute.deadlineOn', { date: formatDate(r.deadline_at) })}

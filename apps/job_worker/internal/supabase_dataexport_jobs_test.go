@@ -404,6 +404,30 @@ func TestMarkDataExportRunning_NothingMatchedIsNotAnError(t *testing.T) {
 	}
 }
 
+// The owner asked again between the handler's read of their newest request and
+// this stamp. A failed job would report a correct outcome as a fault, and the
+// export they see is the new one.
+func TestMarkDataExportRunning_AStartTheOneInFlightIndexRefusesIsNotAnError(t *testing.T) {
+	client := newSupabaseTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusConflict)
+		_, _ = w.Write([]byte(`{"code":"23505","message":"duplicate key value violates unique constraint \"data_export_jobs_one_in_flight\""}`))
+	})
+	started, err := client.MarkDataExportRunning(context.Background(), "exp-1", "t")
+	if err != nil || started {
+		t.Fatalf("started=%v err=%v, want a row left closed and no error", started, err)
+	}
+}
+
+func TestMarkDataExportRunning_AnotherConflictStillSurfaces(t *testing.T) {
+	client := newSupabaseTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusConflict)
+		_, _ = w.Write([]byte(`{"code":"23505","message":"duplicate key value violates unique constraint \"data_export_jobs_pkey\""}`))
+	})
+	if _, err := client.MarkDataExportRunning(context.Background(), "exp-1", "t"); err == nil {
+		t.Fatal("only the one-in-flight index means the row was replaced")
+	}
+}
+
 func TestMarkDataExportRunning_AnUnreadableAnswerIsAnError(t *testing.T) {
 	client := newSupabaseTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte(`{`))

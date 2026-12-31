@@ -178,9 +178,9 @@
 {:else if run}
 	{#if !headerless}
 		{#if runTitle}
-			<h1 class:compact data-testid="run-share-title">{runTitle}</h1>
+			<h1 class={{ compact }} data-testid="run-share-title">{runTitle}</h1>
 		{:else}
-			<h1 class:compact data-testid="run-share-title">{formatDate(run.started_at)}</h1>
+			<h1 class={{ compact }} data-testid="run-share-title">{formatDate(run.started_at)}</h1>
 		{/if}
 	{/if}
 	<div class="run-meta" data-testid="run-share-meta">
@@ -216,7 +216,7 @@
 	</div>
 
 	{#if track.length > 0}
-		<div class="map-container" class:compact>
+		<div class={['map-container', { compact }]}>
 			<!--
 				requireExplicitConsent holds MapTiler behind this view's
 				"Load map" tap even after the cookie banner was accepted:

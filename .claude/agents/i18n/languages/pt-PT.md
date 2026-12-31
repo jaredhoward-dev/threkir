@@ -149,6 +149,7 @@ twin the same way so the two surfaces read alike. Both rules are guards
 | segment | Segmento / Segmentos | |
 | club | Clube / Clubes | |
 | event | Evento / Eventos | |
+| RSVP answers | **Eu vou** / Talvez / **Não posso** (`clubEvent.imIn`, `clubEvent.cantMakeIt`, `eventRsvpGoing`, `eventRsvpDeclined`, every help guide) | settled 2026-12-30, phone aligned to web; not "Não posso ir" |
 | gym | **Ginásio** | |
 | nutrition | Nutrição | |
 | log (verb) | Registar | `navLog` |

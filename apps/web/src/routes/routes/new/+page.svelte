@@ -912,8 +912,7 @@
 		{#snippet routingNoticeBody()}
 			<div
 				bind:this={routingNotice}
-				class="routing-error"
-				class:routing-warning={routingErrorSeverity === 'warning'}
+				class={['routing-error', { 'routing-warning': routingErrorSeverity === 'warning' }]}
 				data-testid="route-builder-routing-notice"
 			>
 				<span class="material-symbols routing-error-icon" aria-hidden="true">
@@ -928,12 +927,12 @@
 					<span class="material-symbols" aria-hidden="true">close</span>
 				</button>
 				{#if generateShortfall}
-					{@const sd = distanceInPreferred(generateShortfall.achievedM)}
+					{const sd = $derived(distanceInPreferred(generateShortfall.achievedM))}
 					<div class="routing-error-choices">
 						<p class="routing-error-choices-prompt">{m('routeNew.loopPoorPrompt')}</p>
 						<div class="routing-error-action">
 							{#if generateShortfall.largestLoopM}
-								{@const ld = distanceInPreferred(generateShortfall.largestLoopM)}
+								{const ld = $derived(distanceInPreferred(generateShortfall.largestLoopM))}
 								<button class="btn btn-secondary btn-sm" onclick={generateLargestLoop}>
 									{m('routeNew.generateLargestLoop', { distance: `${ld.value.toFixed(1)} ${ld.unit}` })}
 								</button>
@@ -985,16 +984,14 @@
 				<legend class="section-label">{m('routeNew.surface')}</legend>
 				<div class="mode-buttons">
 					<button
-						class="mode-btn"
-						class:active={mode === 'road'}
+						class={['mode-btn', { active: mode === 'road' }]}
 						onclick={() => (mode = 'road')}
 					>
 						<span class="material-symbols" aria-hidden="true">directions_car</span>
 						{routeSurfaceLabel('road')}
 					</button>
 					<button
-						class="mode-btn"
-						class:active={mode === 'trail'}
+						class={['mode-btn', { active: mode === 'trail' }]}
 						onclick={() => (mode = 'trail')}
 					>
 						<span class="material-symbols" aria-hidden="true">forest</span>
@@ -1005,8 +1002,7 @@
 
 			<div class="control-group draw-group">
 				<button
-					class="mode-btn draw-btn"
-					class:active={drawMode}
+					class={['mode-btn draw-btn', { active: drawMode }]}
 					aria-pressed={drawMode}
 					aria-describedby="route-draw-hint"
 					data-testid="draw-mode-toggle"
@@ -1018,8 +1014,7 @@
 				<p class="builder-hint" id="route-draw-hint">{m('routeNew.drawShapeHint')}</p>
 				{#if artFidelity}
 					<div
-						class="art-match"
-						class:art-match-poor={artFidelity.verdict === 'poor'}
+						class={['art-match', { 'art-match-poor': artFidelity.verdict === 'poor' }]}
 						role="status"
 						data-testid="art-match"
 					>
@@ -1033,10 +1028,10 @@
 			<fieldset class="control-group">
 				<legend class="section-label">{m('routeNew.mapStyle')}</legend>
 				<div class="style-toggle">
-					<button class="style-btn" class:active={currentMapStyle === 'streets'} onclick={() => handleMapStyle('streets')}>{m('routeNew.streets')}</button>
+					<button class={['style-btn', { active: currentMapStyle === 'streets' }]} onclick={() => handleMapStyle('streets')}>{m('routeNew.streets')}</button>
 					{#if !tileOverrideActive}
-						<button class="style-btn" class:active={currentMapStyle === 'satellite'} onclick={() => handleMapStyle('satellite')}>{m('routeNew.satellite')}</button>
-						<button class="style-btn" class:active={currentMapStyle === 'terrain'} onclick={() => handleMapStyle('terrain')}>{m('routeNew.terrain')}</button>
+						<button class={['style-btn', { active: currentMapStyle === 'satellite' }]} onclick={() => handleMapStyle('satellite')}>{m('routeNew.satellite')}</button>
+						<button class={['style-btn', { active: currentMapStyle === 'terrain' }]} onclick={() => handleMapStyle('terrain')}>{m('routeNew.terrain')}</button>
 					{/if}
 				</div>
 			</fieldset>
@@ -1059,8 +1054,8 @@
 			{#if distance > 0}
 				<div class="time-estimate">
 					<span class="time-value">{estimatedTime}</span>
-					<div class="pace-input">
-						<span class="pace-label">{m('routeNew.paceAt')}</span>
+					<div class="pace-input" role="group" aria-labelledby="route-pace-label" aria-describedby="route-pace-hint">
+						<span class="pace-label field-label" id="route-pace-label">{m('routeNew.paceLabel')}</span>
 						<input
 							type="number"
 							min="2"
@@ -1087,7 +1082,7 @@
 			{/if}
 
 			{#if laps.count > 0}
-				{@const lapDisp = distanceInPreferred(laps.lapDistance)}
+				{const lapDisp = $derived(distanceInPreferred(laps.lapDistance))}
 				<div class="lap-info">
 					<div class="lap-badge">
 						<span class="material-symbols">loop</span>
@@ -1168,8 +1163,7 @@
 			<div class="visually-hidden" aria-live="polite" role="status" data-testid="waypoint-announce">{wpAnnounce}</div>
 
 			<button
-				class="target-btn"
-				class:active={showDistanceTarget}
+				class={['target-btn', { active: showDistanceTarget }]}
 				onclick={() => (showDistanceTarget = !showDistanceTarget)}
 			>
 				<span class="material-symbols">route</span>
@@ -1181,7 +1175,7 @@
 			{#if showDistanceTarget}
 				<div class="target-panel">
 					<div class="ai-request">
-						<span class="section-label">{m('routeNew.aiRequestLabel')}</span>
+						<label class="section-label" for="route-ai-request">{m('routeNew.aiRequestLabel')}</label>
 						<p class="ai-request-hint" id="route-ai-request-hint">{m('routeNew.aiRequestHint')}</p>
 						<form
 							class="ai-request-form"
@@ -1189,10 +1183,10 @@
 						>
 							<input
 								type="text"
+								id="route-ai-request"
 								class="ai-request-input"
 								bind:value={nlRequest}
 								placeholder={m('routeNew.aiRequestPlaceholder')}
-								aria-label={m('routeNew.aiRequestLabel')}
 								readonly={nlBusy}
 								aria-describedby="route-ai-request-hint"
 							/>
@@ -1251,8 +1245,7 @@
 							<span class="point-unset">{m('routeNew.startUnset')}</span>
 						{/if}
 						<button
-							class="point-btn"
-							class:busy={locating.start}
+							class={['point-btn', { busy: locating.start }]}
 							onclick={() => { if (!locating.start) void useMyLocation('start'); }}
 							aria-label={m('routeNew.useMyLocationStart')}
 							aria-busy={locating.start}
@@ -1260,7 +1253,7 @@
 						>
 							<span class="material-symbols">my_location</span>
 						</button>
-						<button class="point-btn" class:active={pickingPoint === 'start'} onclick={() => pickOnMap('start')} aria-label={m('routeNew.pickStartOnMap')}>
+						<button class={['point-btn', { active: pickingPoint === 'start' }]} onclick={() => pickOnMap('start')} aria-label={m('routeNew.pickStartOnMap')}>
 							<span class="material-symbols">pin_drop</span>
 						</button>
 						{#if startPoint}
@@ -1271,24 +1264,28 @@
 					</div>
 					<!-- Keyboard alternative to map-tap (WCAG 2.1.1). -->
 					<form class="coord-entry" onsubmit={(e) => { e.preventDefault(); applyCoords('start'); }}>
-						<input
-							class="coord-input"
-							type="text"
-							inputmode="decimal"
-							bind:value={startLatInput}
-							aria-label={m('routeNew.startLatitude')}
-							placeholder={m('routeNew.latPlaceholder')}
-							aria-describedby="route-start-coord-hint"
-						/>
-						<input
-							class="coord-input"
-							type="text"
-							inputmode="decimal"
-							bind:value={startLngInput}
-							aria-label={m('routeNew.startLongitude')}
-							placeholder={m('routeNew.lngPlaceholder')}
-							aria-describedby="route-start-coord-hint"
-						/>
+						<label class="coord-field">
+							<span class="coord-label">{m('routeNew.latitude')}</span>
+							<input
+								class="coord-input"
+								type="text"
+								inputmode="decimal"
+								bind:value={startLatInput}
+								aria-label={m('routeNew.startLatitude')}
+								aria-describedby="route-start-coord-hint"
+							/>
+						</label>
+						<label class="coord-field">
+							<span class="coord-label">{m('routeNew.longitude')}</span>
+							<input
+								class="coord-input"
+								type="text"
+								inputmode="decimal"
+								bind:value={startLngInput}
+								aria-label={m('routeNew.startLongitude')}
+								aria-describedby="route-start-coord-hint"
+							/>
+						</label>
 						<button type="submit" class="btn btn-sm btn-secondary">{m('routeNew.setStart')}</button>
 					</form>
 					<p class="builder-hint" id="route-start-coord-hint">{m('routeNew.startCoordHint')}</p>
@@ -1304,8 +1301,7 @@
 							<span class="point-unset">{m('routeNew.endUnset')}</span>
 						{/if}
 						<button
-							class="point-btn"
-							class:busy={locating.end}
+							class={['point-btn', { busy: locating.end }]}
 							onclick={() => { if (!locating.end) void useMyLocation('end'); }}
 							aria-label={m('routeNew.useMyLocationEnd')}
 							aria-busy={locating.end}
@@ -1313,7 +1309,7 @@
 						>
 							<span class="material-symbols">my_location</span>
 						</button>
-						<button class="point-btn" class:active={pickingPoint === 'end'} onclick={() => pickOnMap('end')} aria-label={m('routeNew.pickEndOnMap')}>
+						<button class={['point-btn', { active: pickingPoint === 'end' }]} onclick={() => pickOnMap('end')} aria-label={m('routeNew.pickEndOnMap')}>
 							<span class="material-symbols">pin_drop</span>
 						</button>
 						{#if endPoint}
@@ -1324,24 +1320,28 @@
 					</div>
 					<!-- Keyboard alternative to map-tap (WCAG 2.1.1). -->
 					<form class="coord-entry" onsubmit={(e) => { e.preventDefault(); applyCoords('end'); }}>
-						<input
-							class="coord-input"
-							type="text"
-							inputmode="decimal"
-							bind:value={endLatInput}
-							aria-label={m('routeNew.endLatitude')}
-							placeholder={m('routeNew.latPlaceholder')}
-							aria-describedby="route-end-coord-hint"
-						/>
-						<input
-							class="coord-input"
-							type="text"
-							inputmode="decimal"
-							bind:value={endLngInput}
-							aria-label={m('routeNew.endLongitude')}
-							placeholder={m('routeNew.lngPlaceholder')}
-							aria-describedby="route-end-coord-hint"
-						/>
+						<label class="coord-field">
+							<span class="coord-label">{m('routeNew.latitude')}</span>
+							<input
+								class="coord-input"
+								type="text"
+								inputmode="decimal"
+								bind:value={endLatInput}
+								aria-label={m('routeNew.endLatitude')}
+								aria-describedby="route-end-coord-hint"
+							/>
+						</label>
+						<label class="coord-field">
+							<span class="coord-label">{m('routeNew.longitude')}</span>
+							<input
+								class="coord-input"
+								type="text"
+								inputmode="decimal"
+								bind:value={endLngInput}
+								aria-label={m('routeNew.endLongitude')}
+								aria-describedby="route-end-coord-hint"
+							/>
+						</label>
 						<button type="submit" class="btn btn-sm btn-secondary">{m('routeNew.setEnd')}</button>
 					</form>
 					<p class="builder-hint" id="route-end-coord-hint">{m('routeNew.endCoordHint')}</p>
@@ -1516,7 +1516,7 @@
 					</p>
 					<div class="strict-outcome" aria-live="polite" data-testid="route-strict-outcome">
 						{#if strictOutcome?.served}
-							{@const so = strictOutcome}
+							{const so = $derived(strictOutcome)}
 							<span class="section-label">{m('routeNew.crossingsHeading')}</span>
 							{#if !so.crossings}
 								<p data-testid="route-crossings-unknown">{m('routeNew.crossingsUnknown')}</p>
@@ -1529,8 +1529,10 @@
 										<li>
 											<button
 												type="button"
-												class="crossing-item"
-												class:selected={selectedCrossing === i}
+												class={[
+													'crossing-item',
+													{ selected: selectedCrossing === i },
+												]}
 												aria-current={selectedCrossing === i ? 'true' : undefined}
 												bind:this={crossingRows[i]}
 												onclick={() => showCrossing(i)}
@@ -1568,14 +1570,14 @@
 								<p data-testid="route-allowed-unreported">{m('routeNew.allowedStreetsUnreported')}</p>
 							{/if}
 						{:else if strictOutcome}
-							{@const so = strictOutcome}
+							{const so = $derived(strictOutcome)}
 							<p data-testid="route-strict-not-kept">
 								{m('routeNew.quietStreetsNotKept')}
 								{m(STRICT_REASON_KEYS[so.reason])}
 								{routed ? m('routeNew.quietStreetsRouteWarning') : ''}
 							</p>
 							{#if so.quietNetworkM !== undefined && so.reason !== 'start_not_quiet'}
-								{@const qd = distanceInPreferred(so.quietNetworkM)}
+								{const qd = $derived(distanceInPreferred(so.quietNetworkM))}
 								<p data-testid="route-quiet-network">
 									{m(so.quietNetworkCapped ? 'routeNew.quietNetworkReachAtLeast' : 'routeNew.quietNetworkReach', {
 										distance: `${qd.value.toFixed(1)} ${qd.unit}`,
@@ -1588,7 +1590,7 @@
 								</p>
 							{/if}
 							{#if so.shorterQuietLoop}
-								{@const ld = distanceInPreferred(so.shorterQuietLoop.distanceM)}
+								{const ld = $derived(distanceInPreferred(so.shorterQuietLoop.distanceM))}
 								<button
 									class="btn btn-secondary btn-sm"
 									onclick={handsFocus(useShorterQuietLoop, '[data-testid^="route-crossings"]')}
@@ -2192,6 +2194,24 @@
 		display: flex;
 		gap: var(--space-xs);
 		margin-bottom: var(--space-sm);
+	}
+	.coord-entry:has(.coord-field) {
+		align-items: flex-end;
+	}
+	.coord-field {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+		flex: 1;
+		min-inline-size: 0;
+	}
+	.coord-label {
+		font-size: 0.72rem;
+		color: var(--color-text-secondary);
+	}
+	.coord-field .coord-input {
+		inline-size: 100%;
+		flex: none;
 	}
 	.coord-input {
 		inline-size: 4.5rem;

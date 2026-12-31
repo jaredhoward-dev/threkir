@@ -216,7 +216,7 @@
 		</div>
 		<div class="target">
 			<span class="target-label section-label">{t('gym.session.target')}</span>
-			<span class="target-value" class:no-target={!hasTarget}>{targetLabel()}</span>
+			<span class={['target-value', { 'no-target': !hasTarget }]}>{targetLabel()}</span>
 		</div>
 		<span
 			class="pip pip-{pip.state}"
@@ -249,8 +249,7 @@
 			</label>
 			<button
 				type="button"
-				class="btn btn-secondary btn-sm stopwatch"
-				class:running={stopwatchRunning}
+				class={['btn btn-secondary btn-sm stopwatch', { running: stopwatchRunning }]}
 				onclick={toggleStopwatch}
 				data-testid="gym-set-stopwatch"
 				aria-pressed={stopwatchRunning}
@@ -261,7 +260,7 @@
 		</div>
 	{/if}
 
-	<div class="inputs" class:has-distance={step.targetDistanceM != null}>
+	<div class={['inputs', { 'has-distance': step.targetDistanceM != null }]}>
 
 		<label class="field">
 			<span class="field-label section-label">{t('gym.reps')}</span>

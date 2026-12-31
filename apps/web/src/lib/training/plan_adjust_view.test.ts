@@ -159,10 +159,13 @@ test('an adjustment 14 days old or older is not shown', () => {
 	assert.equal(latestAdjustment([row({ created_at: inside })], NOW)?.id, 'a1');
 });
 
-test('a reverted adjustment, an unreadable date and no rows show nothing', () => {
+test('a reverted adjustment and no rows show nothing', () => {
 	assert.equal(latestAdjustment([row({ reverted_at: new Date(NOW).toISOString() })], NOW), null);
-	assert.equal(latestAdjustment([row({ created_at: 'yesterday' })], NOW), null);
 	assert.equal(latestAdjustment([], NOW), null);
+});
+
+test('web only: an adjustment whose date does not read shows nothing', () => {
+	assert.equal(latestAdjustment([row({ created_at: 'yesterday' })], NOW), null);
 });
 
 test('a newest adjustment this build cannot read hides the card, not an older one', () => {
@@ -291,6 +294,11 @@ test('the plan row gives the pause it was last resumed from, on any device', () 
 	};
 	const stored = storedPause(plan, utcDay);
 	assert.deepEqual(stored, { planId: 'plan-1', fromIso: '2026-03-01', untilIso: '2026-03-12' });
+	assert.deepEqual(storedPause({ ...plan, last_pause_ended_at: '2026-03-01T17:00:00Z' }, utcDay), {
+		planId: 'plan-1',
+		fromIso: '2026-03-01',
+		untilIso: '2026-03-01',
+	});
 	assert.deepEqual(
 		autoAdjustPause({ planId: 'plan-1', breakOfferQuiet: true, dismissedPref: null, resumed: stored }),
 		{ fromIso: '2026-03-01', untilIso: '2026-03-12' },
@@ -328,12 +336,44 @@ test('a plan never resumed, or one whose dates do not read, has no stored pause'
 	}
 });
 
-test("another plan's break or resume is not this plan's pause", () => {
-	const resumed = { planId: 'plan-2', fromIso: '2026-03-14', untilIso: '2026-03-20' };
+test("another plan's break is not this plan's pause", () => {
 	assert.equal(
-		autoAdjustPause({ planId: 'plan-1', breakOfferQuiet: true, dismissedPref: { ...PREF, plan_id: 'plan-2' }, resumed }),
+		autoAdjustPause({
+			planId: 'plan-1',
+			breakOfferQuiet: true,
+			dismissedPref: { ...PREF, plan_id: 'plan-2' },
+			resumed: null,
+		}),
 		null,
 	);
+});
+
+test("web only: another plan's resume is not this plan's pause", () => {
+	const resumed = { planId: 'plan-2', fromIso: '2026-03-14', untilIso: '2026-03-20' };
+	assert.equal(autoAdjustPause({ planId: 'plan-1', breakOfferQuiet: true, dismissedPref: null, resumed }), null);
+	assert.deepEqual(
+		autoAdjustPause({ planId: 'plan-1', breakOfferQuiet: true, dismissedPref: PREF, resumed }),
+		{ fromIso: '2026-03-01', untilIso: '2026-03-12' },
+	);
+});
+
+test('the engine gets the later of the resume and the kept break', () => {
+	const resumed = { planId: 'plan-1', fromIso: '2026-03-14', untilIso: '2026-03-20' };
+	const kept = { plan_id: 'plan-1', from: '2026-03-01', until: '2026-03-10', answer: 'kept' };
+	const pick = (r: typeof resumed | null, k: unknown, quiet = true) =>
+		autoAdjustPause({ planId: 'plan-1', breakOfferQuiet: quiet, dismissedPref: k, resumed: r });
+	const resumedWindow = { fromIso: '2026-03-14', untilIso: '2026-03-20' };
+	assert.deepEqual(pick(resumed, kept), resumedWindow);
+	assert.deepEqual(
+		pick({ planId: 'plan-1', fromIso: '2026-03-01', untilIso: '2026-03-10' }, { ...kept, from: '2026-03-14', until: '2026-03-20' }),
+		resumedWindow,
+		'a break kept after the resume is the later pause',
+	);
+	assert.deepEqual(pick(resumed, { ...kept, from: '2026-03-16', until: '2026-03-20' }), resumedWindow);
+	assert.deepEqual(pick(resumed, null), resumedWindow);
+	assert.deepEqual(pick(null, kept), { fromIso: '2026-03-01', untilIso: '2026-03-10' });
+	assert.equal(pick(null, null), null);
+	assert.equal(pick(resumed, kept, false), null);
 });
 
 test('a pause that reads wrong is no pause', () => {
@@ -342,12 +382,12 @@ test('a pause that reads wrong is no pause', () => {
 	}
 });
 
-test('a preview link opens at once for a free runner or where the plan cannot adjust itself', () => {
+test('web only: a preview link opens at once for a free runner or where the plan cannot adjust itself', () => {
 	assert.equal(previewLinkAction({ adjustActive: true, pro: false, checked: false, covers: false }), 'open');
 	assert.equal(previewLinkAction({ adjustActive: false, pro: true, checked: false, covers: false }), 'open');
 });
 
-test("a Pro runner's preview link waits for the check, then yields to the adjustment", () => {
+test("web only: a Pro runner's preview link waits for the check, then yields to the adjustment", () => {
 	assert.equal(previewLinkAction({ adjustActive: true, pro: true, checked: false, covers: false }), 'wait');
 	assert.equal(previewLinkAction({ adjustActive: true, pro: true, checked: false, covers: true }), 'wait');
 	assert.equal(previewLinkAction({ adjustActive: true, pro: true, checked: true, covers: true }), 'plan_only');
@@ -409,7 +449,7 @@ test('the free line leads with the long run for a make-up, else the earliest cha
 	assert.equal(headlineChange('missed_session', []), null);
 });
 
-test('an occurrence is applied once in a visit', () => {
+test('web only: an occurrence is applied once in a visit', () => {
 	const attempts = createApplyAttempts();
 	assert.equal(attempts.mayApply('k'), true);
 	attempts.begin('k');
@@ -417,7 +457,7 @@ test('an occurrence is applied once in a visit', () => {
 	assert.equal(attempts.mayApply('other'), true);
 });
 
-test('a stale refusal frees the occurrence for a bounded retry', () => {
+test('web only: a stale refusal frees the occurrence for a bounded retry', () => {
 	const attempts = createApplyAttempts();
 	attempts.begin('k');
 	for (let i = 0; i < STALE_RETRIES; i++) {
@@ -429,7 +469,7 @@ test('a stale refusal frees the occurrence for a bounded retry', () => {
 	assert.equal(attempts.mayApply('k'), false);
 });
 
-test('a failed request frees the occurrence for Try again, as often as asked', () => {
+test('web only: a failed request frees the occurrence for Try again, as often as asked', () => {
 	const attempts = createApplyAttempts();
 	for (let i = 0; i < 3; i++) {
 		attempts.begin('k');

@@ -3562,6 +3562,7 @@ export type Database = {
           event_id: string | null
           event_instance_start: string | null
           event_title: string | null
+          export_format: string | null
           id: string
           kind: string
           native_push_sent_at: string | null
@@ -3590,6 +3591,7 @@ export type Database = {
           event_id?: string | null
           event_instance_start?: string | null
           event_title?: string | null
+          export_format?: string | null
           id?: string
           kind: string
           native_push_sent_at?: string | null
@@ -3618,6 +3620,7 @@ export type Database = {
           event_id?: string | null
           event_instance_start?: string | null
           event_title?: string | null
+          export_format?: string | null
           id?: string
           kind?: string
           native_push_sent_at?: string | null
@@ -11071,6 +11074,7 @@ export type Database = {
           started_at: string
           step_results: Json
           title: string
+          title_withheld: boolean
         }[]
       }
       mcp_set_goals: { Args: { payload: Json }; Returns: Json }

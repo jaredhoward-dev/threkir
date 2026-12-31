@@ -56,8 +56,8 @@ test('/admin/park-alerts/activity reads the source out of the note, and links it
 		fileURLToPath(new URL('../../routes/admin/park-alerts/activity/+page.svelte', import.meta.url)),
 		'utf8',
 	);
-	assert.match(page, /\{@const note = readClosureNote\(row\.note\)\}/);
-	assert.match(page, /\{@const noteSource = row\.url \? null : note\.source\}/);
+	assert.match(page, /\{const note = \$derived\(readClosureNote\(row\.note\)\)\}/);
+	assert.match(page, /\{const noteSource = \$derived\(row\.url \? null : note\.source\)\}/);
 	assert.match(page, /<ClosureSourceLink source=\{noteSource\} \/>/);
 	assert.doesNotMatch(page, /\{row\.note\}/);
 });

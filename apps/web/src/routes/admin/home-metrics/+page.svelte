@@ -180,7 +180,7 @@
 							<tbody>
 								{#each coachWeeks as w (w.week_start)}
 									<tr
-										class:redesign={isRedesign(w.week_start)}
+										class={{ redesign: isRedesign(w.week_start) }}
 										data-testid="home-metrics-coach-row"
 										data-week={w.week_start}
 									>
@@ -220,7 +220,7 @@
 							<tbody>
 								{#each planWeeks as w (w.week_start)}
 									<tr
-										class:redesign={isRedesign(w.week_start)}
+										class={{ redesign: isRedesign(w.week_start) }}
 										data-testid="home-metrics-plan-row"
 										data-week={w.week_start}
 									>

@@ -121,7 +121,7 @@
 </script>
 
 {#if nudge}
-	{@const n = nudge}
+	{const n = $derived(nudge)}
 	<section class="plan-nudge" aria-labelledby="plan-nudge-title" data-testid="plan-nudge" data-kind={n.kind}>
 		<span class="material-symbols plan-nudge-icon" aria-hidden="true">
 			{n.kind === 'rest_day_runs' ? 'self_improvement' : 'tune'}

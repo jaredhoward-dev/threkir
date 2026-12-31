@@ -402,9 +402,7 @@
 				{:else if myId}
 					<button
 						type="button"
-						class="btn"
-						class:btn-primary={!going}
-						class:btn-secondary={going}
+						class={['btn', { 'btn-primary': !going, 'btn-secondary': going }]}
 						aria-pressed={going}
 						aria-disabled={rsvpBusy || gone}
 						onclick={handsFocus(toggleGoing, ['[data-testid="group-run-rsvp-unknown"] + button', '[data-testid="group-run-heading"]'])}

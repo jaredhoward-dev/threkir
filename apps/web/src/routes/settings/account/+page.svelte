@@ -1175,8 +1175,8 @@
 		{:else}
 			<ul class="identity-list">
 				{#each identities as id (id.identity_id)}
-					{@const label = PROVIDER_LABEL[id.provider] ?? id.provider}
-					{@const email = (id.identity_data?.email as string) ?? ''}
+					{const label = $derived(PROVIDER_LABEL[id.provider] ?? id.provider)}
+					{const email = $derived((id.identity_data?.email as string) ?? '')}
 					<li class="identity-row">
 						<span class="provider-icon" data-provider={id.provider} aria-hidden="true">
 							{#if id.provider === 'google'}
@@ -1223,8 +1223,8 @@
 			{#if unlinkedProviders.length > 0}
 				<div class="link-buttons">
 					{#each unlinkedProviders as provider}
-						{@const label = PROVIDER_LABEL[provider]}
-						{@const busy = linkingProvider === provider}
+						{const label = $derived(PROVIDER_LABEL[provider])}
+						{const busy = $derived(linkingProvider === provider)}
 						<button
 							class="btn btn-provider btn-{provider}"
 							onclick={() => linkProvider(provider)}

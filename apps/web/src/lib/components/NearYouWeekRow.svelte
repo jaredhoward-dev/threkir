@@ -40,7 +40,7 @@
 {/snippet}
 
 {#if row}
-	{@const item = row}
+	{const item = $derived(row)}
 	<section class="near-week" data-testid="near-you-week" aria-labelledby="near-you-week-heading">
 		<h2 id="near-you-week-heading">{m('nearYou.weekTitle')}</h2>
 		<ListCard

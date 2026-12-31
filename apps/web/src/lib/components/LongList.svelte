@@ -7,12 +7,12 @@
 	here.
 
 	The caller draws the rows, so a list and a table both fit. Each row element
-	takes `use:track={key}`; a row whose text follows the clock asks
+	takes `{@attach track(key)}`; a row whose text follows the clock asks
 	`onScreen(key)` which clock to read.
 -->
 <script lang="ts" module>
 	import type { Snippet } from 'svelte';
-	import type { Action } from 'svelte/action';
+	import type { Attachment } from 'svelte/attachments';
 	import type { DrawnRow } from '#lib/util/long_list.ts';
 
 	export interface LongListGroup {
@@ -24,7 +24,7 @@
 	}
 
 	export interface RowTools {
-		track: Action<HTMLElement, string>;
+		track: (key: string) => Attachment<HTMLElement>;
 		onScreen: (key: string) => boolean;
 	}
 </script>
@@ -122,18 +122,28 @@
 		));
 	}
 
-	const track: Action<HTMLElement, string> = (node, key) => {
-		elements.set(key, node);
-		keys.set(node, key);
-		watch()?.observe(node);
-		return {
-			destroy() {
-				watcher?.unobserve(node);
-				if (elements.get(key) !== node) return;
-				elements.delete(key);
-				offScreen.delete(key);
-			},
-		};
+	// One attachment per key: a new function for the same row is a new
+	// attachment to Svelte, which would unwatch and rewatch every row each
+	// time the list is refreshed.
+	const attachments = new Map<string, Attachment<HTMLElement>>();
+	const track = (key: string): Attachment<HTMLElement> => {
+		let attachment = attachments.get(key);
+		if (!attachment) {
+			attachment = (node) => {
+				elements.set(key, node);
+				keys.set(node, key);
+				watch()?.observe(node);
+				return () => {
+					watcher?.unobserve(node);
+					if (elements.get(key) !== node) return;
+					elements.delete(key);
+					offScreen.delete(key);
+					attachments.delete(key);
+				};
+			};
+			attachments.set(key, attachment);
+		}
+		return attachment;
 	};
 	const tools: RowTools = { track, onScreen: (key) => !offScreen.has(key) };
 

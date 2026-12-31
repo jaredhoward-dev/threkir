@@ -328,7 +328,7 @@
 				{/if}
 				<ol>
 					{#each board as entry (entry.effort.id)}
-						<li class:viewer={entry.effort.user_id === auth.user?.id}>
+						<li class={{ viewer: entry.effort.user_id === auth.user?.id }}>
 							<span class="rank">
 								{#if entry.rank === 1}
 									<span

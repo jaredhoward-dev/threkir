@@ -19,6 +19,7 @@
 	import { eventCancelMessage } from '#lib/social/event_cancel_copy.ts';
 	import { waitlistSlotMessage } from '#lib/social/event_waitlist_offer.ts';
 	import { notificationLinkFor } from '#lib/social/notification_link.ts';
+	import { exportNoticeLine } from '#lib/social/export_notice.ts';
 	import { parkMonthNoticeMessage } from '#lib/social/park_month_notice_copy.ts';
 
 	let open = $state(false);
@@ -246,11 +247,11 @@
 			case 'effort_back_on_board':
 				return m('notificationBell.effortBackOnBoard');
 			case 'data_export_ready':
-				return m('notificationBell.dataExportReady');
+				return exportNoticeLine(item.row, m) ?? m('notificationBell.dataExportReady');
 			case 'data_export_failed':
-				return m('notificationBell.dataExportFailed');
+				return exportNoticeLine(item.row, m) ?? m('notificationBell.dataExportFailed');
 			case 'data_export_expired':
-				return m('notificationBell.dataExportExpired');
+				return exportNoticeLine(item.row, m) ?? m('notificationBell.dataExportExpired');
 			case 'strava_run_removed':
 				return m('notificationsList.verbStravaRunRemoved');
 			case 'policy_notice':
@@ -294,8 +295,7 @@
 <div class="bell-wrap">
 	<button
 		bind:this={bellBtnEl}
-		class="bell-btn"
-		class:active={open}
+		class={['bell-btn', { active: open }]}
 		type="button"
 		aria-label={notificationStore.unreadCount > 0
 			? m('notificationBell.bellUnread', { n: notificationStore.unreadCount })
@@ -351,9 +351,8 @@
 					{#each items as item (item.row.id)}
 						<li>
 							<button
-								class="item"
+								class={['item', { unread: item.row.read_at == null }]}
 								type="button"
-								class:unread={item.row.read_at == null}
 								onclick={() => handleClick(item)}
 							>
 								<Avatar

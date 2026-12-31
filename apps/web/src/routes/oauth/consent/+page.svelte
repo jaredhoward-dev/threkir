@@ -247,9 +247,9 @@
 				</button>
 			{/if}
 		{:else}
-			{@const req = view.request}
-			{@const notice = hostNotice(req.clientName, req.host)}
-			{@const name = req.clientName ?? ''}
+			{const req = $derived(view.request)}
+			{const notice = $derived(hostNotice(req.clientName, req.host))}
+			{const name = $derived(req.clientName ?? '')}
 			<PageHeader kicker={m('oauthConsent.title')} title={req.clientName === null ? m('oauthConsent.headingAgain') : m('oauthConsent.heading', { name })} />
 			<p class="host" data-testid="oauth-consent-host">
 				<span class="material-symbols" aria-hidden="true">open_in_new</span>

@@ -12,9 +12,8 @@
 import type { McpServer } from 'npm:@modelcontextprotocol/server@2.6.0';
 // First, and re-exported below: change_question.ts and food_entry_requests.ts
 // read these while they load, and both are imported here.
-import { OWN_CHANGES_WAITING, OWN_DELETES_A_DAY, OWN_EDITS_A_DAY, WHERE_TO_ANSWER } from './own_data_limits.ts';
+import { OWN_CHANGES_WAITING, OWN_DELETES_A_DAY, OWN_EDITS_A_DAY, WHERE_TO_ANSWER, WHO_ANSWERS } from './own_data_limits.ts';
 import { askOrWait, type ChatQuestion, type QuestionTool } from './change_question.ts';
-import { ANSWERED_BY_THE_RUNNER } from './food_entry_requests.ts';
 import { GYM_LOG_MAX_DURATION_S, type GymLogPayload, gymLogExercisesSchema } from './gym_log_tools.ts';
 import { GymWriteError } from './gym_tools.ts';
 import { MEAL_SLOTS, type MealSlot } from './nutrition.ts';
@@ -148,7 +147,7 @@ const REQUEST_ID = {
 const WORKOUT_ID = { type: 'string', pattern: UUID_PATTERN, description: 'workout_id from list_gym_workouts.' } as const;
 
 const howItWorks = (item: string) =>
-  `${ANSWERED_BY_THE_RUNNER} Threkir stores the request, and the runner answers it ${WHERE_TO_ANSWER}. Where the app they are using can show it, Threkir may also put its own question to the runner in this chat while you call this, and their yes on it applies the request at once, within this call. A yes the runner types to you does not count, and you cannot answer Threkir's question for them. So read the reply: say it is done only when the reply says it is; otherwise say that it is waiting for them there, for 24 hours. A new request about the same ${item} replaces your earlier one still waiting. At most ${OWN_CHANGES_WAITING} requests can wait at a time.`;
+  `${WHO_ANSWERS} A new request about the same ${item} replaces your earlier one still waiting. At most ${OWN_CHANGES_WAITING} requests can wait at a time.`;
 const workouts = () =>
   `${howItWorks('workout')} A workout you logged yourself by mistake is taken back with undo_gym_workout, if that tool is offered. For a follow-along session use request_session_edit or request_session_delete, if those tools are offered.`;
 

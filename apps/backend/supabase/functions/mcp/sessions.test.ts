@@ -41,6 +41,7 @@ const WORKOUT: SessionWorkoutRow = {
   id: WORKOUT_A,
   started_at: '2026-12-17T07:00:00Z',
   title: 'Morning mobility',
+  title_withheld: false,
   duration_s: 900,
   plan_id: PLAN_A,
   adherence: 'partial',
@@ -442,6 +443,18 @@ Deno.test('parseStepResults drops malformed entries instead of passing them thro
   );
 });
 
+Deno.test('a withheld workout title is flagged only when it stands in for the plan title', () => {
+  const withheld = { ...WORKOUT, title: null, title_withheld: true };
+  const fallback = summarizeWorkoutSession({ ...withheld, plan_id: PLAN_B }, new Map(), 'UTC');
+  assertEquals(fallback.plan_title, null);
+  assertEquals(fallback.plan_title_withheld, true);
+  const own = new Map([[PLAN_A, { title: 'Hip opener', written_by: 'you' as const }]]);
+  const named = summarizeWorkoutSession(withheld, own, 'UTC');
+  assertEquals(named.plan_title, 'Hip opener');
+  assertEquals('plan_title_withheld' in named, false);
+  assertEquals('plan_title_withheld' in summarizeWorkoutSession({ ...WORKOUT, plan_id: PLAN_B }, new Map(), 'UTC'), false);
+});
+
 Deno.test('a session followed from someone else\'s plan keeps the title it was logged with', () => {
   const s = summarizeWorkoutSession({ ...WORKOUT, plan_id: PLAN_B, title: 'Club flow', adherence: 'bogus', step_results: [] }, new Map(), 'UTC');
   assertEquals(s.plan_title, 'Club flow');
@@ -502,7 +515,7 @@ Deno.test('rests are listed in the detail but never counted, and each step keeps
     item_id: 'i1', movement_name: 'Squat', kind: 'hold', target_duration_s: 45, actual_duration_s: 45, status: 'completed', ...over,
   });
   const row = {
-    id: 'w1', started_at: '2026-12-10T07:00:00Z', plan_id: null, title: 'Circuit', duration_s: 600, adherence: 'partial', checkin: null,
+    id: 'w1', started_at: '2026-12-10T07:00:00Z', plan_id: null, title: 'Circuit', title_withheld: false, duration_s: 600, adherence: 'partial', checkin: null,
     step_results: [
       step({ round: 1 }),
       step({ item_id: 'b1:rest', movement_name: '', kind: 'rest', target_duration_s: 15, status: 'skipped', round: 1 }),

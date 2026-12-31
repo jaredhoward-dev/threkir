@@ -58,7 +58,7 @@
 				<li>
 					<a
 						href={o.href}
-						class:current={o.view === view}
+						class={{ current: o.view === view }}
 						aria-current={o.view === view ? 'page' : undefined}
 						onclick={() => (open = false)}
 						data-testid="routes-view-menu-{o.view}"

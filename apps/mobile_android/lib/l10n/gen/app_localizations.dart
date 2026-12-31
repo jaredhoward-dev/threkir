@@ -9853,6 +9853,30 @@ abstract class AppLocalizations {
   /// **'Your data export has expired. Ask for another if you still need it'**
   String get profileNotifDataExportExpired;
 
+  /// Notification line for a finished export, led by the name the Download my data screen gives that export
+  ///
+  /// In en, this message translates to:
+  /// **'{name}: your download is ready'**
+  String profileNotifExportNamedReady(String name);
+
+  /// Notification line for an export that could not be made, led by the name the Download my data screen gives that export
+  ///
+  /// In en, this message translates to:
+  /// **'{name}: we couldn\'t make your download. Try again from Settings'**
+  String profileNotifExportNamedFailed(String name);
+
+  /// Notification line for a finished export removed after 7 days, led by the name the Download my data screen gives that export
+  ///
+  /// In en, this message translates to:
+  /// **'{name}: your download was removed after 7 days. Ask for a new one any time'**
+  String profileNotifExportNamedExpired(String name);
+
+  /// Name of the GPX zip export in a notification; the web Download my data screen's button label, which the phone has no button for
+  ///
+  /// In en, this message translates to:
+  /// **'Cloud export (GPX zip)'**
+  String get exportNameGpxZip;
+
   /// Notification line for a run moved to Recently deleted because its activity was deleted on Strava
   ///
   /// In en, this message translates to:
@@ -36571,6 +36595,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Nothing could be put back. Those runs are already done or have changed.'**
   String get planAdjustKeptNone;
+
+  /// On the plan adjustment card of a plan a coach assigned, while that coach is still linked: the coach is notified of the change and can read it
+  ///
+  /// In en, this message translates to:
+  /// **'Your coach is told about this change and can see it.'**
+  String get planAdjustCoachTold;
 
   /// A run as the free runner's line names it: the weekday + date, then the kind and distance
   ///

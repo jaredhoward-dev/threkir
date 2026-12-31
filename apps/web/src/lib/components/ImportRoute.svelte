@@ -167,8 +167,7 @@
 			     know what's here; keyboard users use the inner Browse
 			     button (the drag/drop is a mouse-only convenience). -->
 			<div
-				class="drop-zone"
-				class:dragging
+				class={['drop-zone', { dragging }]}
 				role="region"
 				aria-label={m('importRoute.dropZoneLabel')}
 				ondragover={handleDragOver}

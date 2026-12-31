@@ -11,6 +11,7 @@ import '../auth_error.dart';
 import '../follow_state.dart';
 import '../entity_link.dart';
 import '../event_nav.dart';
+import '../export_notice.dart';
 import '../group_run.dart' show eventPath;
 import '../help_destination.dart';
 import '../help_guides.dart' show HelpDestination;
@@ -1996,11 +1997,14 @@ class _ProfileScreenState extends State<ProfileScreen>
       case 'effort_back_on_board':
         return l10n.profileNotifEffortBackOnBoard;
       case 'data_export_ready':
-        return l10n.profileNotifDataExportReady;
+        return exportNoticeLine(l10n, item.row.kind, item.row.exportFormat) ??
+            l10n.profileNotifDataExportReady;
       case 'data_export_failed':
-        return l10n.profileNotifDataExportFailed;
+        return exportNoticeLine(l10n, item.row.kind, item.row.exportFormat) ??
+            l10n.profileNotifDataExportFailed;
       case 'data_export_expired':
-        return l10n.profileNotifDataExportExpired;
+        return exportNoticeLine(l10n, item.row.kind, item.row.exportFormat) ??
+            l10n.profileNotifDataExportExpired;
       case 'strava_run_removed':
         return l10n.profileNotifStravaRunRemoved;
       case 'policy_notice':

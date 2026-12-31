@@ -90,8 +90,8 @@
 	{/if}
 	<ol class="board" aria-label={m('challenges.leaderboard')}>
 		{#each rows as row (byTeam ? row.team_club_id : row.user_id)}
-			<li class="row" class:me={!byTeam && meId && row.user_id === meId}>
-				<span class="rank" class:medal={row.rank <= 3} data-rank={row.rank}>
+			<li class={['row', { me: !byTeam && meId && row.user_id === meId }]}>
+				<span class={['rank', { medal: row.rank <= 3 }]} data-rank={row.rank}>
 					{m('challenges.leaderboardRank', { rank: row.rank })}
 				</span>
 				<span class="name">{nameFor(row)}</span>

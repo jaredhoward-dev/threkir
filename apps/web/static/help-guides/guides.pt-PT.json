@@ -937,7 +937,7 @@
           },
           {
             "type": "p",
-            "text": "Na app do telemóvel, toque em **Criar evento** no separador **Eventos** do clube e escolha **Semanal**, **Quinzenal** ou **Mensal** em **Recorrência**. O telemóvel repete o evento no dia da semana da data de início e não tem data de fim nem número de ocorrências, por isso use a web se a série tiver de terminar."
+            "text": "Na app do telemóvel, toque em **Criar evento** no separador **Eventos** do clube e escolha **Semanal**, **Quinzenal** ou **Mensal** em **Recorrência**. Uma série semanal ou quinzenal criada no telemóvel repete-se no dia da semana da data de início, por isso use a web para escolher outros dias. A série termina da mesma forma que na web: defina **Termina em**, **Termina após** ou ambos, ou deixe os dois vazios e ela continua a repetir-se."
           }
         ]
       },
@@ -951,13 +951,13 @@
           {
             "type": "steps",
             "items": [
-              "Abra o evento e use **Escolha uma ocorrência** para escolher a data. São mostradas as próximas datas, e **Mostrar as 12 próximas** (o número indica quantas datas faltam) expande a lista a todas as datas do próximo ano.",
+              "Abra o evento e escolha a data em **Escolha uma ocorrência**, que a app do telemóvel mostra como **ESCOLHA UMA OCORRÊNCIA**. Na web são mostradas as próximas datas, e **Mostrar as 12 próximas** (o número indica quantas datas faltam) expande a lista a todas as datas do próximo ano. A app do telemóvel mostra logo todas as datas do próximo ano.",
               "Escolha **Eu vou**, **Talvez** ou **Não posso** para essa data."
             ]
           },
           {
             "type": "p",
-            "text": "Para pôr as datas no seu próprio calendário, selecione **Adicionar ao calendário**. Numa série, pode escolher **Adicionar esta ocorrência** para uma só data ou **Adicionar toda a série** para todas as datas."
+            "text": "Para pôr as datas no seu próprio calendário, selecione **Adicionar ao calendário**: na web está no menu **Ações do evento**, no topo do evento, e na app do telemóvel é um botão no ecrã do evento. Numa série, pode escolher **Adicionar esta ocorrência** para uma só data ou **Adicionar toda a série** para todas as datas."
           }
         ]
       },
@@ -971,19 +971,19 @@
           {
             "type": "steps",
             "items": [
-              "Abra o evento na web e escolha a data que precisa de cancelar.",
-              "Abra o menu **Mais ações** ao lado do nome do evento e selecione **Cancelar esta ocorrência**.",
+              "Abra o evento, na web ou na app do telemóvel, e escolha a data que precisa de cancelar.",
+              "Na web, abra **Ações do evento**, no topo do evento, e selecione **Cancelar esta ocorrência**. Na app do telemóvel, abra o menu ⋮, no topo do ecrã do evento, e toque em **Cancelar esta ocorrência**.",
               "Adicione um **Motivo (opcional)**, como um percurso inundado ou um feriado, e confirme. Selecione **Manter** se mudar de ideias."
             ]
           },
           {
             "type": "p",
-            "text": "Todas as pessoas que confirmaram presença nessa data, seja como confirmadas, talvez ou na lista de espera, recebem uma notificação. A data mostra **Esta ocorrência foi cancelada.** e ninguém pode confirmar presença nela. Para a repor, abra a data e selecione **Restabelecer esta ocorrência**."
+            "text": "Todas as pessoas que confirmaram presença nessa data, seja como confirmadas, talvez ou na lista de espera, recebem uma notificação. A data mostra **Esta ocorrência foi cancelada.** e ninguém pode confirmar presença nela. Para a repor, selecione **Restabelecer esta ocorrência**: na web está por baixo dessa mensagem e ao lado de cada data na lista **Ocorrências canceladas**, que os organizadores veem, e na app do telemóvel é um botão no ecrã da data cancelada. O seletor de datas da app do telemóvel não mostra datas canceladas, por isso, se já não conseguir chegar à data por aí, restabeleça-a na web."
           },
           {
             "type": "note",
             "tone": "caution",
-            "text": "Cancelar e restabelecer uma data só é possível na web. **Eliminar evento** remove todas as ocorrências da série, não apenas uma."
+            "text": "Para cancelar todas as datas que faltam, selecione **Cancelar a série inteira**, que está em **Ações do evento** na web e no menu ⋮ na app do telemóvel: a série termina nesse momento e todas as pessoas que responderam a uma data futura são avisadas. **Eliminar evento** remove todas as ocorrências da série, não apenas uma."
           },
           {
             "type": "note",
@@ -1297,7 +1297,9 @@
       "paid-rail-live"
     ],
     "platforms": [
-      "web"
+      "web",
+      "android",
+      "ios"
     ],
     "routes": [
       "/clubs/[slug]/events/[id]"
@@ -1313,7 +1315,7 @@
           },
           {
             "type": "p",
-            "text": "Cancelar cabe aos administradores e organizadores de eventos do clube, e faz-se na web. As aulas gratuitas cancelam-se da mesma forma, apenas sem reembolsos."
+            "text": "Cancelar cabe aos administradores e organizadores de eventos do clube, na web ou na app do telemóvel. As aulas gratuitas cancelam-se da mesma forma, apenas sem reembolsos."
           }
         ]
       },
@@ -1323,9 +1325,9 @@
           {
             "type": "steps",
             "items": [
-              "Abra a aula na web. Se se repetir, use **Escolha uma ocorrência** para escolher a data que vai cancelar.",
-              "Abra o menu **Mais ações** ao lado do nome da aula e escolha **Cancelar esta ocorrência**.",
-              "A caixa de diálogo explica que só esta ocorrência é cancelada e que o resto da série não é afetado. Numa aula paga, acrescenta: **Todas as pessoas inscritas nesta ocorrência são reembolsadas na totalidade, seja qual for a política de reembolso.**",
+              "Abra a aula, na web ou na app do telemóvel. Se se repetir, use **Escolha uma ocorrência** para escolher a data que vai cancelar.",
+              "Na web, abra **Ações do evento**, no topo da aula, e prima **Cancelar esta ocorrência**. Na app do telemóvel, abra o menu ⋮, no topo do ecrã da aula, e toque em **Cancelar esta ocorrência**.",
+              "A caixa de diálogo explica que só esta ocorrência é cancelada e que o resto da série não é afetado. Na web, numa aula paga, acrescenta: **Todas as pessoas inscritas nesta ocorrência são reembolsadas na totalidade, seja qual for a política de reembolso.** A caixa de diálogo da app do telemóvel diz sempre: **Quem pagou é reembolsado na totalidade, seja qual for a política de reembolso.**",
               "Se quiser, adicione um **Motivo (opcional)** e prima de novo **Cancelar esta ocorrência** para confirmar, ou **Manter** para desistir."
             ]
           },
@@ -1371,7 +1373,7 @@
         "blocks": [
           {
             "type": "p",
-            "text": "**Cancelar esta ocorrência** só é oferecido numa aula recorrente; uma aula única tem **Cancelar evento** no mesmo menu. Para cancelar uma série inteira de uma só vez, escolha aí **Cancelar a série inteira**: cada ocorrência futura que tenha inscrições é cancelada e todas as pessoas que pagaram são reembolsadas na totalidade."
+            "text": "Uma aula única tem **Cancelar evento** em vez de **Cancelar esta ocorrência**, e funciona da mesma forma. Para cancelar todas as datas que faltam de uma aula recorrente, use **Cancelar a série inteira**, no mesmo sítio na web e na app do telemóvel: a série termina, cada próxima ocorrência a que alguém respondeu é cancelada e todas as pessoas inscritas numa delas são reembolsadas na totalidade."
           },
           {
             "type": "note",
@@ -1815,7 +1817,7 @@
           {
             "type": "steps",
             "items": [
-              "Abra o evento na web, onde diz **Inscrição feita**. Abra o menu **Mais ações** ao lado do nome do evento e escolha **Cancelar inscrição**.",
+              "Abra o evento na web, onde diz **Inscrição feita**. Abra **Ações do evento**, no topo do evento, e escolha **Cancelar inscrição**.",
               "Leia a caixa de diálogo. Dentro do prazo de reembolso, indica que será reembolsado no seu método de pagamento original e que o seu lugar fica disponível para alguém na lista de espera.",
               "Prima **Cancelar inscrição** para avançar, ou **Manter o meu lugar** para desistir."
             ]
@@ -1944,7 +1946,7 @@
           },
           {
             "type": "p",
-            "text": "Mudou de ideias enquanto ainda espera? Abra o menu **Mais ações** ao lado do nome do evento e escolha **Sair da lista de espera**. É avisado de que perderá o seu lugar na fila; se voltar a entrar mais tarde, passa para o fim. Se já tiver um lugar reservado e não o quiser, basta deixar a reserva expirar."
+            "text": "Mudou de ideias enquanto ainda espera? Abra **Ações do evento**, no topo do evento, e escolha **Sair da lista de espera**. É avisado de que perderá o seu lugar na fila; se voltar a entrar mais tarde, passa para o fim. Se já tiver um lugar reservado e não o quiser, basta deixar a reserva expirar."
           }
         ]
       },
@@ -3140,7 +3142,7 @@
           },
           {
             "type": "p",
-            "text": "As linhas aparecem quando o evento é guardado com pelo menos um percurso. Abra o evento, escolha **Editar evento** e encontre **Linhas de partida e chegada**. Cada percurso tem um mapa e uma entrada para cada linha, que indica de onde veio a linha: **Da rota**, **Colocada por um organizador** ou **Nenhuma**."
+            "text": "As linhas aparecem quando o evento é guardado com pelo menos um percurso. Abra o evento, abra **Ações do evento** no topo, escolha **Editar evento** e encontre **Linhas de partida e chegada**. Cada percurso tem um mapa e uma entrada para cada linha, que indica de onde veio a linha: **Da rota**, **Colocada por um organizador** ou **Nenhuma**."
           },
           {
             "type": "note",
@@ -4280,7 +4282,7 @@
               "A página do evento indica o percurso e abre a página dele. **Tempos no percurso nesta corrida** lista os tempos que as pessoas que vão à corrida fizeram no percurso, desde 30 minutos antes da partida até 2 horas depois. São tempos, não classificações de prova, e só vê os tempos das corridas que tem permissão para ver.",
               "Numa corrida semanal, a lista mantém os tempos da última corrida durante um dia e depois passa para a semana seguinte.",
               "A página de um percurso lista as próximas cinco corridas de grupo nele em **Corridas de grupo neste percurso**, e a página de um parque lista as do parque em **Corridas de grupo neste parque**. Quando há mais de cinco, um botão por baixo da lista mostra as seguintes.",
-              "Para mudar o percurso mais tarde, edite o evento, ou selecione **Remover percurso** para o retirar. No telemóvel, quem organiza encontra **Editar evento** no ecrã do evento."
+              "Para mudar o percurso mais tarde, edite o evento, ou selecione **Remover percurso** para o retirar. Quem organiza encontra **Editar evento** no menu **Ações do evento**, no topo do evento, na web, e no ecrã do evento no telemóvel."
             ]
           }
         ]
@@ -4510,7 +4512,7 @@
     "id": "your-plan-adjusts-when-you-miss-a-session",
     "lang": "pt-PT",
     "title": "O seu plano ajusta-se quando falha um treino",
-    "summary": "Com o Pro, o seu plano altera as suas próximas corridas quando falha uma sessão-chave, um treino longo ou vários dias, e pode sempre manter a semana original.",
+    "summary": "Com o Pro, o seu plano altera as suas próximas corridas quando falha uma sessão-chave, um longão ou vários dias, e pode sempre manter a semana original.",
     "kind": "explainer",
     "category": "running",
     "audience": [
@@ -4533,7 +4535,7 @@
         "blocks": [
           {
             "type": "p",
-            "text": "A vida mete-se por vezes no caminho de um plano. Quando falha uma sessão-chave, um treino longo ou vários dias seguidos, o Threkir calcula como devem ser as suas próximas corridas e, com o Pro, altera-as por si. Não precisa de tocar em nada."
+            "text": "A vida mete-se por vezes no caminho de um plano. Quando falha uma sessão-chave, um longão ou vários dias seguidos, o Threkir calcula como devem ser as suas próximas corridas e, com o Pro, altera-as por si. Não precisa de tocar em nada."
           },
           {
             "type": "p",
@@ -4569,7 +4571,7 @@
               "Nunca muda o dia da sua prova.",
               "Nunca mexe no polimento, as semanas mais leves antes da prova, nem na semana da prova.",
               "Nunca altera dias que já passaram.",
-              "Nunca altera um plano atribuído pelo seu treinador sem o avisar."
+              "Nunca altera um plano atribuído pelo seu treinador sem o avisar. Enquanto for o seu treinador, essa pessoa pode ver o que foi alterado, mas manter a semana original cabe apenas a si."
             ]
           },
           {

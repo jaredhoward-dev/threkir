@@ -69,7 +69,7 @@
 		<button class="btn btn-outline" onclick={handsFocus(load, ['[data-testid="routine-history-error"] button', '#routine-history-head', '#main-content h1'])}>{t('gym.routine.retry')}</button>
 	</section>
 {:else if history && history.sessionCount > 0}
-	{@const sessionCount = history.sessionCount}
+	{const sessionCount = $derived(history.sessionCount)}
 	<section class="card-elevated history" aria-labelledby="routine-history-head" data-testid="routine-history">
 		<SectionHeader title flush label={t('gym.routine.history.title')} id="routine-history-head">
 			{#snippet trailing()}

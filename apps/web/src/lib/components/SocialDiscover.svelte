@@ -383,24 +383,21 @@
 		<div class="chip-row" role="group" aria-labelledby="discover-price-heading">
 			<button
 				type="button"
-				class="chip"
-				class:active={paid === ''}
+				class={['chip', { active: paid === '' }]}
 				aria-pressed={paid === ''}
 				onclick={() => (paid = '')}
 				data-testid="discover-price-any">{m('discover.priceAny')}</button
 			>
 			<button
 				type="button"
-				class="chip"
-				class:active={paid === 'free'}
+				class={['chip', { active: paid === 'free' }]}
 				aria-pressed={paid === 'free'}
 				onclick={() => (paid = 'free')}
 				data-testid="discover-price-free">{m('discover.free')}</button
 			>
 			<button
 				type="button"
-				class="chip"
-				class:active={paid === 'paid'}
+				class={['chip', { active: paid === 'paid' }]}
 				aria-pressed={paid === 'paid'}
 				onclick={() => (paid = 'paid')}
 				data-testid="discover-price-paid">{m('discover.paid')}</button
@@ -470,7 +467,7 @@
 								{/if}
 							</span>
 						</div>
-						<span class="price-chip" class:free={r.price_cents == null}>{priceLabel(r)}</span>
+						<span class={['price-chip', { free: r.price_cents == null }]}>{priceLabel(r)}</span>
 					</a>
 				</li>
 			{/each}

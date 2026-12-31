@@ -141,8 +141,7 @@
 				{#each section.tabs as tab}
 					<a
 						href={tab.href}
-						class="nav-item"
-						class:active={page.url.pathname.startsWith(tab.href)}
+						class={['nav-item', { active: page.url.pathname.startsWith(tab.href) }]}
 					>
 						<span class="material-symbols">{tab.icon}</span>
 						{tab.label}

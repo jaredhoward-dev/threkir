@@ -27,7 +27,7 @@ export const translation: GuideTranslation = {
 				},
 				{
 					type: 'p',
-					text: 'Las líneas aparecen en cuanto el evento se guarda con al menos un recorrido. Abre el evento, elige **Editar evento** y busca **Líneas de salida y meta**. Cada recorrido tiene un mapa y una fila por línea, que indica de dónde viene la línea: **De la ruta**, **Colocada por un organizador** o **Ninguna**.',
+					text: 'Las líneas aparecen en cuanto el evento se guarda con al menos un recorrido. Abre el evento, abre **Acciones del evento** en la parte superior, elige **Editar evento** y busca **Líneas de salida y meta**. Cada recorrido tiene un mapa y una fila por línea, que indica de dónde viene la línea: **De la ruta**, **Colocada por un organizador** o **Ninguna**.',
 				},
 				{
 					type: 'note',
@@ -122,7 +122,7 @@ export const translation: GuideTranslation = {
 		's0.b1': 'e18c2ba36732dafb',
 		's1.heading': '6ae01aac1742fa11',
 		's1.b0': '98879a39846cccd2',
-		's1.b1': '1121c7b877f6a658',
+		's1.b1': '745146bf558d7bd5',
 		's1.b2': '5d09b8607f6a2f22',
 		's2.heading': 'b839a49fc88eb9bb',
 		's2.b0.i0': 'f9a4dd08d366b730',

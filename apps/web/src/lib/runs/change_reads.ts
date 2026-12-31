@@ -127,3 +127,45 @@ export class ReadOrder {
 		return true;
 	}
 }
+
+/// Whether the read being answered may still write `what`: false once a read
+/// that began after it has landed there.
+export type TurnLands = (what: string) => boolean;
+
+export interface TurnReadsOptions {
+	read: (turn: number) => Promise<void>;
+	onFail: (err: unknown, lands: TurnLands) => void;
+}
+
+/// Gives each read of a `ChangeReads` a turn among the page's other reads,
+/// taken as the read begins, so its failure is ordered with their answers as
+/// its own answer is. A failure told through `lands` is not raised over a
+/// newer read's rows, and keeps an older read from clearing it. `ChangeReads`
+/// reports only its latest read, so one turn is held.
+export function readsInTurn(reads: ReadOrder, o: TurnReadsOptions): Pick<ChangeReadsOptions, 'read' | 'onFail'> {
+	let turn = 0;
+	return {
+		read: () => {
+			turn = reads.begin();
+			return o.read(turn);
+		},
+		onFail: (err) => o.onFail(err, (what) => reads.lands(what, turn))
+	};
+}
+
+/// What one read came to: `late` when a read that began after it had landed.
+export type Landed = 'read' | 'failed' | 'late';
+
+/// Writes one read's answer, or its failure where that is told, only when its
+/// turn lands, so whoever asked hears of that read and no other. `answer` is
+/// null for a read that failed.
+export function landRead<T>(
+	lands: boolean,
+	answer: { value: T } | null,
+	to: { read: (value: T) => void; failed: () => void }
+): Landed {
+	if (!lands) return 'late';
+	if (answer) to.read(answer.value);
+	else to.failed();
+	return answer ? 'read' : 'failed';
+}

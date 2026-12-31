@@ -75,7 +75,7 @@ export const guide: Guide = {
 				},
 				{
 					type: 'p',
-					text: 'Changed your mind while you are still waiting? Open the **More actions** menu beside the event\'s name and choose **Leave the waitlist**. It warns you that you\'ll lose your place in the queue; if you join again later, you go to the back. If a place is already being held for you and you don\'t want it, just let the hold run out.'
+					text: 'Changed your mind while you are still waiting? Open **Event actions** at the top of the event and choose **Leave the waitlist**. It warns you that you\'ll lose your place in the queue; if you join again later, you go to the back. If a place is already being held for you and you don\'t want it, just let the hold run out.'
 				}
 			]
 		},

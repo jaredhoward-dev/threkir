@@ -196,7 +196,7 @@
 		</div>
 		<div class="figures">
 			{#each FIGURE_KEYS as key (key)}
-				{@const error = figureError(key)}
+				{const error = $derived(figureError(key))}
 				<div class="field">
 					<label>
 						<span class="section-label">{labels[key]}</span>

@@ -237,9 +237,9 @@
 			<div id={settingRowId('prefs.theme')} class="field">
 				<span class="label-text">{m('prefs.theme')}</span>
 				<div class="toggle-row" role="group" aria-label={m('prefs.theme')} aria-describedby="theme-hint">
-					<button class="toggle-btn" class:active={theme === 'auto'} onclick={() => changeTheme('auto')} type="button">{m('prefs.themeAuto')}</button>
-					<button class="toggle-btn" class:active={theme === 'light'} onclick={() => changeTheme('light')} type="button">{m('prefs.themeLight')}</button>
-					<button class="toggle-btn" class:active={theme === 'dark'} onclick={() => changeTheme('dark')} type="button">{m('prefs.themeDark')}</button>
+					<button class={['toggle-btn', { active: theme === 'auto' }]} onclick={() => changeTheme('auto')} type="button">{m('prefs.themeAuto')}</button>
+					<button class={['toggle-btn', { active: theme === 'light' }]} onclick={() => changeTheme('light')} type="button">{m('prefs.themeLight')}</button>
+					<button class={['toggle-btn', { active: theme === 'dark' }]} onclick={() => changeTheme('dark')} type="button">{m('prefs.themeDark')}</button>
 				</div>
 				<p class="hint" id="theme-hint">{m('prefs.themeHint')}</p>
 			</div>
@@ -252,16 +252,16 @@
 			<div id={settingRowId('prefs.distanceUnit')} class="field">
 				<span class="label-text">{m('prefs.distanceUnit')}</span>
 				<div class="toggle-row" role="group" aria-label={m('prefs.distanceUnit')} aria-describedby="distance-unit-hint">
-					<button class="toggle-btn" class:active={preferredUnit === 'km'} onclick={() => pickDistanceUnit('km')} type="button">{m('prefs.kilometres')}</button>
-					<button class="toggle-btn" class:active={preferredUnit === 'mi'} onclick={() => pickDistanceUnit('mi')} type="button">{m('prefs.miles')}</button>
+					<button class={['toggle-btn', { active: preferredUnit === 'km' }]} onclick={() => pickDistanceUnit('km')} type="button">{m('prefs.kilometres')}</button>
+					<button class={['toggle-btn', { active: preferredUnit === 'mi' }]} onclick={() => pickDistanceUnit('mi')} type="button">{m('prefs.miles')}</button>
 				</div>
 				<p class="hint" id="distance-unit-hint">{m('prefs.distanceUnitHint')}</p>
 			</div>
 			<div id={settingRowId('prefs.weightUnit')} class="field">
 				<span class="label-text">{m('prefs.weightUnit')}</span>
 				<div class="toggle-row" role="group" aria-label={m('prefs.weightUnit')} aria-describedby="weight-unit-hint">
-					<button class="toggle-btn" class:active={weightUnit === 'kg'} onclick={() => pickWeightUnit('kg')} type="button">{m('prefs.kilograms')}</button>
-					<button class="toggle-btn" class:active={weightUnit === 'lbs'} onclick={() => pickWeightUnit('lbs')} type="button">{m('prefs.pounds')}</button>
+					<button class={['toggle-btn', { active: weightUnit === 'kg' }]} onclick={() => pickWeightUnit('kg')} type="button">{m('prefs.kilograms')}</button>
+					<button class={['toggle-btn', { active: weightUnit === 'lbs' }]} onclick={() => pickWeightUnit('lbs')} type="button">{m('prefs.pounds')}</button>
 				</div>
 				<p class="hint" id="weight-unit-hint">{m('prefs.weightUnitHint')}</p>
 			</div>

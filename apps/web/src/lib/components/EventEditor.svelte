@@ -828,8 +828,7 @@
 			{#each EVENT_CATEGORIES as cat}
 				<button
 					type="button"
-					class="cat-chip"
-					class:active={category === cat}
+					class={['cat-chip', { active: category === cat }]}
 					role="radio"
 					aria-checked={category === cat}
 					onclick={() => pickCategory(cat)}
@@ -1189,8 +1188,7 @@
 				{#each WEEKDAY_CODES as wd (wd)}
 					<button
 						type="button"
-						class="byday-chip"
-						class:active={byday.includes(wd)}
+						class={['byday-chip', { active: byday.includes(wd) }]}
 						onclick={() => toggleByday(wd)}
 					>
 						{weekdayLabel(wd, currentLocale())}

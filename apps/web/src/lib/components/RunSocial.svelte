@@ -324,8 +324,7 @@
 <div class="run-social">
 	<div class="kudos-row">
 		<button
-			class="kudos-btn"
-			class:given={kudos.viewer_has_kudos}
+			class={['kudos-btn', { given: kudos.viewer_has_kudos }]}
 			disabled={!auth.loggedIn || isOwn}
 			aria-disabled={kudosBusy}
 			type="button"
@@ -353,8 +352,7 @@
 	<div class="reactions" role="group" aria-label={t('runSocial.reactionsLabel')} data-testid="run-reactions">
 		{#each reactions as r (r.key)}
 			<button
-				class="reaction-btn"
-				class:given={r.viewerReacted}
+				class={['reaction-btn', { given: r.viewerReacted }]}
 				type="button"
 				data-reaction={r.key}
 				aria-pressed={r.viewerReacted}
@@ -545,11 +543,10 @@
 {#snippet body(text: string)}{#each splitMentions(text) as seg, i (i)}{#if seg.kind === 'mention' && mentionIds.has(seg.handle)}<a class="mention" href="/u/{mentionIds.get(seg.handle)}">{seg.text}</a>{:else}{seg.text}{/if}{/each}{/snippet}
 
 {#snippet likeButton(c: RunCommentWithAuthor)}
-	{@const like = likes.get(c.id) ?? { count: 0, viewer_liked: false }}
-	{@const own = auth.user?.id === c.author_id}
+	{const like = $derived(likes.get(c.id) ?? { count: 0, viewer_liked: false })}
+	{const own = $derived(auth.user?.id === c.author_id)}
 	<button
-		class="like-btn"
-		class:given={like.viewer_liked}
+		class={['like-btn', { given: like.viewer_liked }]}
 		type="button"
 		data-testid="comment-like"
 		aria-pressed={like.viewer_liked}

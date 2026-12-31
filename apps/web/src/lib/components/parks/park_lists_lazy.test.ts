@@ -26,7 +26,7 @@ test('a park card draws its lines only once it nears the viewport', () => {
 	assert.match(card, /import \{ nearViewport \} from '#lib\/util\/near_viewport\.ts'/);
 	const thumb = card.match(/<span class="thumb"[^>]*>[\s\S]*?\{\/if\}\s*<\/span>/)?.[0];
 	assert.ok(thumb, 'the card has a thumbnail box');
-	assert.match(thumb, /use:nearViewport=\{\(\) => \(near = true\)\}/, 'the box watches for the viewport');
+	assert.match(thumb, /\{@attach nearViewport\(\(\) => \(near = true\)\)\}/, 'the box watches for the viewport');
 	assert.match(thumb, /aria-hidden="true"/, 'the drawing is decoration, so waiting hides nothing from a reader');
 	const waits = thumb.indexOf('{#if !near}');
 	const draws = thumb.indexOf('<ParkCourseLinesThumb');

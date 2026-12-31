@@ -342,6 +342,10 @@ test.describe('/clubs/[slug]/events/[id] — a finished race without realtime', 
 			fail = false;
 			await stale.getByRole('button', { name: 'Retry' }).click();
 			await expect(stale).toHaveCount(0, { timeout: 10_000 });
+			// The message goes at the press; focus moves only once Retry's own read
+			// has landed. Still out at the jump, that read clears the failure the
+			// poll's last ask reports, or is fresh enough that the poll does not ask.
+			await expect(page.locator('#event-results-title')).toBeFocused({ timeout: 10_000 });
 
 			fail = true;
 			await page.clock.fastForward(2 * 3_600_000 + 60_000);

@@ -52,7 +52,7 @@ test('run page: an action keeps the shared tap target and a full row of them nee
 		markup.indexOf('<div class="action-btns"'),
 		markup.indexOf('{:else if auth.loggedIn}', markup.indexOf('<div class="action-btns"')),
 	);
-	const buttons = [...ownerRow.matchAll(/class="icon-btn[ "]/g)].length;
+	const buttons = [...ownerRow.matchAll(/class=(?:"|\{\[\s*')icon-btn[ "']/g)].length;
 	assert.equal(buttons, 8, 'the owner row holds eight actions at most');
 
 	const gap = rootTokenPx('--space-2xs');

@@ -7,6 +7,7 @@
 import type { VisibilitySource } from '../format/local_day_ticker';
 import type { RaceSessionStatus } from '../types';
 import { RACE_ARM_AFTER_MS, RACE_ARM_LEAD_MS } from '../social/event_primary';
+import type { ReadOrder, TurnLands } from './change_reads';
 import { LIVE_STALE_AFTER_MS } from './live_freshness';
 
 /// The live board while its race runs: 6 to 7.5 seconds with the jitter
@@ -216,4 +217,32 @@ export function startRacePoll<T>(o: RacePollOptions<T>, deps: RacePollDeps = bro
 	next();
 	deps.doc?.addEventListener('visibilitychange', onVisibility);
 	return stop;
+}
+
+export type { TurnLands };
+
+export interface TurnPollOptions<T> {
+	ask: () => Promise<T>;
+	apply: (value: T, lands: TurnLands) => void;
+	onFail: (failures: number, err: unknown, lands: TurnLands) => void;
+}
+
+/// Gives each ask of a poll a turn among the page's other reads, taken as the
+/// ask begins, so its answer and its failure are ordered with theirs. A
+/// failure told through `lands` also keeps an older read from clearing it.
+/// `startRacePoll` answers only its latest ask, so one turn is held.
+export function pollInTurn<T>(
+	reads: ReadOrder,
+	o: TurnPollOptions<T>
+): Pick<RacePollOptions<T>, 'ask' | 'apply' | 'onFail'> {
+	let turn = 0;
+	const lands: TurnLands = (what) => reads.lands(what, turn);
+	return {
+		ask: () => {
+			turn = reads.begin();
+			return o.ask();
+		},
+		apply: (value) => o.apply(value, lands),
+		onFail: (failures, err) => o.onFail(failures, err, lands)
+	};
 }

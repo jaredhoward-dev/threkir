@@ -98,7 +98,7 @@ export const translation: GuideTranslation = {
 						"A página do evento mostra o percurso e abre a página dele. **Tempos no percurso nesta corrida** lista os tempos que as pessoas que vão à corrida fizeram no percurso, de 30 minutos antes da largada até 2 horas depois. São tempos, não colocações de prova, e você só vê os tempos das corridas que tem permissão para ver.",
 						"Em uma corrida semanal, a lista mantém os tempos da última corrida por um dia e depois passa para a semana seguinte.",
 						"A página de um percurso lista as próximas cinco corridas em grupo nele em **Corridas em grupo neste percurso**, e a página de um parque lista as do parque em **Corridas em grupo neste parque**. Quando há mais de cinco, um botão abaixo da lista mostra as próximas.",
-						"Para trocar o percurso depois, edite o evento, ou selecione **Remover percurso** para tirá-lo. No celular, quem organiza encontra **Editar evento** na tela do evento.",
+						"Para trocar o percurso depois, edite o evento, ou selecione **Remover percurso** para tirá-lo. Quem organiza encontra **Editar evento** no menu **Ações do evento**, no topo do evento, na web, e na tela do evento no celular.",
 					],
 				},
 			],
@@ -147,6 +147,6 @@ export const translation: GuideTranslation = {
 		"s7.b1.i2": "ffe0c2cbcc6240ad",
 		"s7.b1.i3": "d9ebdfe0790f24f8",
 		"s7.b1.i4": "960dc887efdc98d4",
-		"s7.b1.i5": "abb69fa4b69d6701",
+		"s7.b1.i5": "c2e8cbad9e10d6ca",
 	},
 };

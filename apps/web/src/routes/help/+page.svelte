@@ -44,8 +44,7 @@
 		<div class="chips" role="group" aria-labelledby="help-audience-label">
 			<button
 				type="button"
-				class="chip"
-				class:active={audience === null}
+				class={['chip', { active: audience === null }]}
 				aria-pressed={audience === null}
 				onclick={() => (audience = null)}
 			>
@@ -54,8 +53,7 @@
 			{#each CHIPS as a (a)}
 				<button
 					type="button"
-					class="chip"
-					class:active={audience === a}
+					class={['chip', { active: audience === a }]}
 					aria-pressed={audience === a}
 					onclick={() => (audience = a)}
 				>

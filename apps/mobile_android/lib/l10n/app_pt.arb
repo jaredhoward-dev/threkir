@@ -1687,6 +1687,37 @@
   "@profileNotifDataExportExpired": {
     "description": "Notification line for a finished data export that was removed after 7 days"
   },
+  "profileNotifExportNamedReady": "{name}: a sua transferência está pronta",
+  "@profileNotifExportNamedReady": {
+    "description": "Notification line for a finished export, led by the name the Download my data screen gives that export",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "profileNotifExportNamedFailed": "{name}: não foi possível preparar a sua transferência. Tente de novo nas Definições",
+  "@profileNotifExportNamedFailed": {
+    "description": "Notification line for an export that could not be made, led by the name the Download my data screen gives that export",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "profileNotifExportNamedExpired": "{name}: a sua transferência foi removida ao fim de 7 dias. Peça uma nova quando quiser",
+  "@profileNotifExportNamedExpired": {
+    "description": "Notification line for a finished export removed after 7 days, led by the name the Download my data screen gives that export",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "exportNameGpxZip": "Exportação na nuvem (zip GPX)",
+  "@exportNameGpxZip": {
+    "description": "Name of the GPX zip export in a notification; the web Download my data screen's button label, which the phone has no button for"
+  },
   "profileNotifStravaRunRemoved": "Eliminou uma corrida no Strava, por isso também foi removida daqui. Será apagada definitivamente no prazo de 2 dias, mesmo que a restaure",
   "@profileNotifStravaRunRemoved": {
     "description": "Notification line for a run moved to Recently deleted because its activity was deleted on Strava"
@@ -1901,7 +1932,7 @@
   "eventRsvpWaitlisted": "Na lista de espera",
   "eventRsvpGoing": "Eu vou",
   "eventRsvpMaybe": "Talvez",
-  "eventRsvpDeclined": "Não posso ir",
+  "eventRsvpDeclined": "Não posso",
   "eventGiveUpPlaceTitle": "Desistir do seu lugar?",
   "eventGiveUpPlaceBody": "Deixará de participar e o seu lugar ficará livre para alguém da lista de espera. O evento passou a ser pago: para voltar mais tarde, terá de pagar um lugar.",
   "eventGiveUpPlaceConfirm": "Desistir do meu lugar",
@@ -6332,6 +6363,7 @@
   "planAdjustKept": "A sua semana original está de volta.",
   "planAdjustKeptSome": "{total, plural, =1{Repostas: {restored} de 1 corrida.} other{Repostas: {restored} de {total} corridas.}} As outras já estão feitas ou foram alteradas.",
   "planAdjustKeptNone": "Não foi possível repor nada. Essas corridas já estão feitas ou foram alteradas.",
+  "planAdjustCoachTold": "O seu treinador é avisado desta alteração e pode vê-la.",
   "planAdjustState": "{day} · {workout}",
   "planAdjustKeepFailed": "Não foi possível repor a sua semana original: {error}",
   "planAdjustFailed": "Não foi possível ajustar o seu plano: {error}",

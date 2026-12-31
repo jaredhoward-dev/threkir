@@ -3,14 +3,14 @@ import type { GuideTranslation } from '../../types';
 export const translation: GuideTranslation = {
 	id: 'your-plan-adjusts-when-you-miss-a-session',
 	title: 'Seu plano se ajusta quando você perde um treino',
-	summary: 'Com o Pro, seu plano muda suas próximas corridas quando você perde uma sessão-chave, um treino longo ou vários dias, e você sempre pode manter a semana original.',
+	summary: 'Com o Pro, seu plano muda suas próximas corridas quando você perde uma sessão-chave, um longão ou vários dias, e você sempre pode manter a semana original.',
 	sections: [
 		{
 			heading: 'O que ele faz',
 			blocks: [
 				{
 					type: 'p',
-					text: 'A vida às vezes atrapalha um plano. Quando você perde uma sessão-chave, um treino longo ou vários dias seguidos, o Threkir calcula como devem ser suas próximas corridas e, com o Pro, muda para você. Você não precisa tocar em nada.',
+					text: 'A vida às vezes atrapalha um plano. Quando você perde uma sessão-chave, um longão ou vários dias seguidos, o Threkir calcula como devem ser suas próximas corridas e, com o Pro, muda para você. Você não precisa tocar em nada.',
 				},
 				{
 					type: 'p',
@@ -46,7 +46,7 @@ export const translation: GuideTranslation = {
 						'Nunca muda o dia da sua prova.',
 						'Nunca mexe no polimento, as semanas mais leves antes da prova, nem na semana da prova.',
 						'Nunca muda dias que já passaram.',
-						'Nunca muda um plano atribuído pelo seu treinador sem avisá-lo.',
+						'Nunca muda um plano atribuído pelo seu treinador sem avisá-lo. Enquanto for seu treinador, essa pessoa pode ver o que mudou, mas só você pode manter a semana original.',
 					],
 				},
 				{
@@ -104,7 +104,7 @@ export const translation: GuideTranslation = {
 		's2.b0.i1': '7f71eafa5764e403',
 		's2.b0.i2': '6767bf794aa65911',
 		's2.b0.i3': 'ee4547b1c01ff4ac',
-		's2.b0.i4': 'efc1a021e7c35afa',
+		's2.b0.i4': '063f61535cd2fb1b',
 		's2.b1': 'f14c71a464d168d2',
 		's3.heading': 'a8db4341666c40cf',
 		's3.b0': '26badcfd4e55dca1',

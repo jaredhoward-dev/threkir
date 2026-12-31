@@ -1,7 +1,9 @@
+import { untrack } from 'svelte';
+import type { Attachment } from 'svelte/attachments';
 import { motion } from './motion.svelte';
 import { easeOutCubic, readingAt, parseReading, staggerDelay } from './motion';
 
-// DOM actions for the public pages. Every one of them obeys the same contract,
+// DOM attachments for the public pages. Every one of them obeys the same contract,
 // recorded in conventions.md § Motion:
 //
 //   1. The resting state is the markup's own. An animation only ever moves an
@@ -19,7 +21,7 @@ function canAnimate(): boolean {
 	return (
 		typeof window !== 'undefined' &&
 		typeof IntersectionObserver !== 'undefined' &&
-		!motion.reduced
+		!untrack(() => motion.reduced)
 	);
 }
 
@@ -38,9 +40,13 @@ export type RevealOptions = {
 /// rise from their baseline), `[data-draw]` SVG paths (lines that trace
 /// themselves) and `[data-pop]` descendants (marks that scale in), so a
 /// card's figure builds itself as the card arrives.
-export function reveal(node: HTMLElement, options: RevealOptions = {}) {
-	if (!canAnimate()) return;
+export function reveal(options: RevealOptions = {}): Attachment<HTMLElement> {
 	const { items, delay = 0, distance = 28 } = options;
+	return (node) => revealNode(node, items, delay, distance);
+}
+
+function revealNode(node: HTMLElement, items: string | undefined, delay: number, distance: number) {
+	if (!canAnimate()) return;
 	const targets = items ? [...node.querySelectorAll<HTMLElement>(items)] : [node];
 	const fold = window.innerHeight * 0.92;
 	const pending = targets.filter((el) => el.getBoundingClientRect().top > fold);
@@ -113,12 +119,10 @@ export function reveal(node: HTMLElement, options: RevealOptions = {}) {
 	);
 	for (const el of pending) observer.observe(el);
 
-	return {
-		destroy() {
-			observer.disconnect();
-			for (const play of plays) play.cancel();
-			for (const el of pending) el.style.opacity = '';
-		},
+	return () => {
+		observer.disconnect();
+		for (const play of plays) play.cancel();
+		for (const el of pending) el.style.opacity = '';
 	};
 }
 
@@ -134,19 +138,21 @@ export function seen(node: HTMLElement) {
 		node.dataset.seen = '';
 	});
 	observer.observe(node);
-	return {
-		destroy() {
-			observer.disconnect();
-		},
-	};
+	return () => observer.disconnect();
 }
 
 /// Counts a printed figure up from zero the first time it is seen, landing on
 /// the markup's own text. Only readings `parseReading` understands move.
-export function countUp(node: HTMLElement, options: { delay?: number; duration?: number } = {}) {
+export function countUp(
+	options: { delay?: number; duration?: number } = {},
+): Attachment<HTMLElement> {
+	const { delay = 0, duration = 1300 } = options;
+	return (node) => countUpNode(node, delay, duration);
+}
+
+function countUpNode(node: HTMLElement, delay: number, duration: number) {
 	const final = node.textContent ?? '';
 	if (!canAnimate() || !parseReading(final)) return;
-	const { delay = 0, duration = 1300 } = options;
 	let frame = 0;
 	let started = false;
 
@@ -168,12 +174,10 @@ export function countUp(node: HTMLElement, options: { delay?: number; duration?:
 	});
 	observer.observe(node);
 
-	return {
-		destroy() {
-			observer.disconnect();
-			cancelAnimationFrame(frame);
-			node.textContent = final;
-		},
+	return () => {
+		observer.disconnect();
+		cancelAnimationFrame(frame);
+		node.textContent = final;
 	};
 }
 
@@ -192,21 +196,23 @@ export function spotlight(node: HTMLElement) {
 		});
 	};
 	node.addEventListener('pointermove', onMove);
-	return {
-		destroy() {
-			cancelAnimationFrame(frame);
-			node.removeEventListener('pointermove', onMove);
-		},
+	return () => {
+		cancelAnimationFrame(frame);
+		node.removeEventListener('pointermove', onMove);
 	};
 }
 
 /// Tilts an element a few degrees toward the pointer, as --tilt-x / --tilt-y.
 /// The listener sits on `area` (the hero) so the shot leans as the pointer
 /// crosses the whole section, not only while it is over the frame.
-export function tilt(node: HTMLElement, options: { max?: number } = {}) {
+export function tilt(options: { max?: number } = {}): Attachment<HTMLElement> {
+	const max = options.max ?? 4;
+	return (node) => tiltNode(node, max);
+}
+
+function tiltNode(node: HTMLElement, max: number) {
 	if (typeof window === 'undefined' || !window.matchMedia?.('(hover: hover)').matches) return;
 	const area = node.parentElement ?? node;
-	const max = options.max ?? 4;
 	let frame = 0;
 
 	const reset = () => {
@@ -226,11 +232,9 @@ export function tilt(node: HTMLElement, options: { max?: number } = {}) {
 	};
 	area.addEventListener('pointermove', onMove);
 	area.addEventListener('pointerleave', reset);
-	return {
-		destroy() {
-			cancelAnimationFrame(frame);
-			area.removeEventListener('pointermove', onMove);
-			area.removeEventListener('pointerleave', reset);
-		},
+	return () => {
+		cancelAnimationFrame(frame);
+		area.removeEventListener('pointermove', onMove);
+		area.removeEventListener('pointerleave', reset);
 	};
 }

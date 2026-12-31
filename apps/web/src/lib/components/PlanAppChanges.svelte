@@ -144,8 +144,7 @@
 		<h2 class="heading">{m('planAppChange.title')}</h2>
 		{#each cards as card (card.kind + card.row.id)}
 			<article
-				class="app-change"
-				class:plan-draft={card.kind === 'plan-draft'}
+				class={['app-change', { 'plan-draft': card.kind === 'plan-draft' }]}
 				data-testid={card.kind === 'plan-draft' ? 'plan-app-change-draft' : 'plan-app-change'}
 				data-undone={card.kind === 'saved' && card.row.undone_at ? 'true' : undefined}
 			>

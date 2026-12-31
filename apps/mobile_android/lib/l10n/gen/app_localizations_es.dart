@@ -6661,6 +6661,24 @@ class AppLocalizationsEs extends AppLocalizations {
       'Tu exportación de datos ha caducado. Pide otra si aún la necesitas';
 
   @override
+  String profileNotifExportNamedReady(String name) {
+    return '$name: tu descarga está lista';
+  }
+
+  @override
+  String profileNotifExportNamedFailed(String name) {
+    return '$name: no pudimos preparar tu descarga. Inténtalo de nuevo desde Ajustes';
+  }
+
+  @override
+  String profileNotifExportNamedExpired(String name) {
+    return '$name: tu descarga se eliminó a los 7 días. Pide una nueva cuando quieras';
+  }
+
+  @override
+  String get exportNameGpxZip => 'Exportación en la nube (zip GPX)';
+
+  @override
   String get profileNotifStravaRunRemoved =>
       'Eliminaste una carrera en Strava, así que también se ha quitado de aquí. Se borrará definitivamente en un plazo de 2 días, aunque la restaures';
 
@@ -7090,7 +7108,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get clubDetailCreateEvent => 'Crear evento';
 
   @override
-  String get clubDetailGoing => 'Asistiré';
+  String get clubDetailGoing => 'Asiste';
 
   @override
   String clubDetailApproveFailed(String error) {
@@ -7245,7 +7263,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get eventCouldNotOpenMaps => 'No se pudieron abrir los mapas.';
 
   @override
-  String get eventPickOccurrence => 'ELIGE UNA FECHA';
+  String get eventPickOccurrence => 'ELIGE UNA OCURRENCIA';
 
   @override
   String get eventTargetPace => 'Ritmo objetivo';
@@ -24016,6 +24034,10 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get planAdjustKeptNone =>
       'No se pudo recuperar nada. Esas carreras ya están hechas o han cambiado.';
+
+  @override
+  String get planAdjustCoachTold =>
+      'Tu entrenador recibe un aviso de este cambio y puede verlo.';
 
   @override
   String planAdjustState(String day, String workout) {

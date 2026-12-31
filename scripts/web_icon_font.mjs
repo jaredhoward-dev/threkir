@@ -114,12 +114,17 @@ export const LAYOUT_FEATURES = Object.freeze(['rlig', 'rclt']);
 /// Retained so the substitution still has its inputs.
 export const LIGATURE_ALPHABET = 'abcdefghijklmnopqrstuvwxyz0123456789_';
 
-/// A `class=` attribute, in each of the three forms Svelte accepts. The value
+/// A `class=` attribute, in each of the forms Svelte accepts. The value
 /// is read out rather than pattern-matched in place so the icon-class test is a
 /// plain substring check and the QUOTED / EXPRESSION distinction survives it —
 /// a `class={...}` carrying the icon class is a rendering shape this extractor
 /// cannot read, and has to say so rather than quietly find no icons in it.
-export const CLASS_ATTRIBUTE = /class=(?:"([^"]*)"|'([^']*)'|\{([^}]*)\})/g;
+/// The one expression it reads is the array that replaced `class:` directives
+/// (decisions § 3614): a quoted list of static classes, then one flat object of
+/// conditional ones, `class={['material-symbols', { filled: on }]}`. Its
+/// static list is the fourth group.
+export const CLASS_ATTRIBUTE =
+	/class=(?:"([^"]*)"|'([^']*)'|\{\[\s*'([^']*)'\s*,\s*\{[^{}]*\}\s*,?\s*\]\}|\{([^}]*)\})/g;
 
 /// What follows the element's `>`: an expression, whose ligature name is a
 /// string literal QUOTED_TOKEN will find wherever it is defined, or the
@@ -201,10 +206,15 @@ export function selectIcons(sources, vocabulary) {
 	const unreadable = [];
 	for (const source of sources) {
 		for (const attribute of source.text.matchAll(CLASS_ATTRIBUTE)) {
-			const value = attribute[1] ?? attribute[2] ?? attribute[3];
-			if (!/\bmaterial-symbols\b/.test(value)) continue;
+			const value = attribute[1] ?? attribute[2] ?? attribute[3] ?? attribute[4];
 			const site = { name: attribute[0], path: source.path };
-			if (attribute[3] !== undefined) {
+			if (!/\bmaterial-symbols\b/.test(value)) {
+				// The icon class as a conditional one of the array: no static
+				// list to read it from.
+				if (attribute[3] !== undefined && /\bmaterial-symbols\b/.test(attribute[0])) unreadable.push(site);
+				continue;
+			}
+			if (attribute[4] !== undefined) {
 				unreadable.push(site);
 				continue;
 			}

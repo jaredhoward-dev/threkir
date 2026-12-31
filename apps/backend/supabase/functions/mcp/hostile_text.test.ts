@@ -596,6 +596,7 @@ function sessionWorkout(text: string) {
     id: ID,
     started_at: '2026-12-17T08:00:00Z',
     title: text,
+    title_withheld: false,
     duration_s: 1800,
     plan_id: '3f000000-0000-4000-8000-000000000107',
     adherence: 'partial',

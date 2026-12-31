@@ -88,7 +88,7 @@ test('a failed read of the viewer\'s waitlist place is unknown, never "not on th
 
 test('reloadInstance reports its own failure rather than rethrowing into an action handler', () => {
 	const page = read(PAGE);
-	const start = page.indexOf('async function reloadInstance()');
+	const start = page.indexOf('async function reloadInstance(');
 	assert.ok(start >= 0, 'Could not locate reloadInstance — rename?');
 	const body = page.slice(start, page.indexOf('async function readInstance(', start));
 	assert.match(body, /catch \(e\)/);

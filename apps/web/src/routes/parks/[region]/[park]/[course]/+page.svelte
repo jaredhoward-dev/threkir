@@ -588,9 +588,9 @@
 		<!-- A snippet so the blocks inside it, snippets themselves, see a park
 		     and a course that are there: a closure does not keep the check above. -->
 		{#snippet detail(park: Park, course: ParkCourse)}
-			{@const wayfinding = courseOffersWayfinding(course.status)}
-			{@const canSeeRoute = !!course.route_id && wayfinding}
-			{@const canDownload = mapTrack.length >= 2 && wayfinding}
+			{const wayfinding = $derived(courseOffersWayfinding(course.status))}
+			{const canSeeRoute = $derived(!!course.route_id && wayfinding)}
+			{const canDownload = $derived(mapTrack.length >= 2 && wayfinding)}
 			<header class="detail-header">
 				<div class="title-row">
 					<h1>{course.segment.name}</h1>
@@ -609,7 +609,7 @@
 				{/if}
 			</header>
 
-			<div class="course-layout" class:two-columns={twoColumns}>
+			<div class={['course-layout', { 'two-columns': twoColumns }]}>
 				<!-- Each block is written once, in the order a phone shows them, and laid
 				     out twice below: one column in that order, or from 72rem two
 				     independent columns. The document order is the order on screen at
@@ -750,9 +750,10 @@
 								     this course. Under Getting there, the way to the start
 								     is the one filled action. -->
 								<a
-									class="btn action"
-									class:btn-primary={!ends}
-									class:btn-outline={!!ends}
+									class={[
+										'btn action',
+										{ 'btn-primary': !ends, 'btn-outline': !!ends },
+									]}
 									href="/routes/{course.route_id}"
 									data-testid="park-course-route"
 								>
@@ -763,9 +764,13 @@
 							{#if canDownload}
 								<button
 									type="button"
-									class="btn action"
-									class:btn-primary={!canSeeRoute && !ends}
-									class:btn-outline={canSeeRoute || !!ends}
+									class={[
+										'btn action',
+										{
+											'btn-primary': !canSeeRoute && !ends,
+											'btn-outline': canSeeRoute || !!ends,
+										},
+									]}
 									onclick={downloadGpx}
 									data-testid="park-course-gpx"
 								>
@@ -878,7 +883,7 @@
 								<div class="segmented" role="group" aria-label={m('parks.boardKindLabel')}>
 									<button
 										type="button"
-										class:active={boardKind === 'fastest'}
+										class={{ active: boardKind === 'fastest' }}
 										aria-pressed={boardKind === 'fastest'}
 										onclick={() => (boardKind = 'fastest')}
 										data-testid="park-board-fastest"
@@ -887,7 +892,7 @@
 									</button>
 									<button
 										type="button"
-										class:active={boardKind === 'completions'}
+										class={{ active: boardKind === 'completions' }}
 										aria-pressed={boardKind === 'completions'}
 										onclick={() => (boardKind = 'completions')}
 										data-testid="park-board-completions"
@@ -898,7 +903,7 @@
 								<div class="segmented" role="group" aria-label={m('parks.boardSeasonLabel')}>
 									<button
 										type="button"
-										class:active={period?.kind === 'month'}
+										class={{ active: period?.kind === 'month' }}
 										aria-pressed={period?.kind === 'month'}
 										onclick={() => {
 											const next = thisMonth();
@@ -910,7 +915,7 @@
 									</button>
 									<button
 										type="button"
-										class:active={period?.kind === 'year'}
+										class={{ active: period?.kind === 'year' }}
 										aria-pressed={period?.kind === 'year'}
 										onclick={() => setPeriod({ kind: 'year', season: park!.park_season })}
 										data-testid="park-season-this-year"
@@ -919,7 +924,7 @@
 									</button>
 									<button
 										type="button"
-										class:active={period?.kind === 'all'}
+										class={{ active: period?.kind === 'all' }}
 										aria-pressed={period?.kind === 'all'}
 										onclick={() => setPeriod({ kind: 'all' })}
 										data-testid="park-season-all-time"
@@ -1025,7 +1030,9 @@
 								{:else}
 									<ol data-testid="park-board">
 										{#each fastest as entry (entry.effort.id)}
-											<li class:viewer={entry.effort.user_id === auth.user?.id}>
+											<li class={{
+												viewer: entry.effort.user_id === auth.user?.id,
+											}}>
 												<span class="rank">#{entry.rank}</span>
 												<a href="/u/{entry.athlete.id}" class="athlete">
 													<Avatar url={entry.athlete.avatar_url} name={entry.athlete.display_name} size="1.6rem" font="0.72rem" />
@@ -1065,7 +1072,7 @@
 							{:else}
 								<ol data-testid="park-board">
 									{#each completions as entry (entry.athlete.id)}
-										<li class:viewer={entry.athlete.id === auth.user?.id}>
+										<li class={{ viewer: entry.athlete.id === auth.user?.id }}>
 											<span class="rank">#{entry.rank}</span>
 											<a href="/u/{entry.athlete.id}" class="athlete">
 												<Avatar url={entry.athlete.avatar_url} name={entry.athlete.display_name} size="1.6rem" font="0.72rem" />

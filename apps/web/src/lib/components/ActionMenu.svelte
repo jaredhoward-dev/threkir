@@ -95,8 +95,10 @@
 		<button
 			bind:this={menu.trigger}
 			type="button"
-			class="{iconOnly ? 'icon-trigger' : buttonClass} action-menu-trigger"
-			class:open={menu.open}
+			class={[
+				`${iconOnly ? 'icon-trigger' : buttonClass} action-menu-trigger`,
+				{ open: menu.open },
+			]}
 			aria-label={iconOnly ? label : undefined}
 			aria-haspopup="menu"
 			aria-expanded={menu.open}
@@ -138,8 +140,7 @@
 					{/snippet}
 					{#if item.href}
 						<a
-							class="action-menu-item"
-							class:danger={item.destructive}
+							class={['action-menu-item', { danger: item.destructive }]}
 							role="menuitem"
 							href={item.disabled ? undefined : item.href}
 							tabindex={item.disabled ? -1 : undefined}
@@ -156,8 +157,7 @@
 					{:else}
 						<button
 							type="button"
-							class="action-menu-item"
-							class:danger={item.destructive}
+							class={['action-menu-item', { danger: item.destructive }]}
 							role="menuitem"
 							aria-disabled={item.disabled}
 							aria-labelledby="{uid}-{item.id}-label"

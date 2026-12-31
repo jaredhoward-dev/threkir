@@ -462,6 +462,6 @@ test('the thumbnail scan flags a slug literal and a raw builder, and spares the 
 	}
 	assert.ok(RAW_STATIC_BUILDER.test('\t\tbuildLocalStaticMapUrl(points, {'));
 	assert.ok(RAW_STATIC_BUILDER.test('\t\t? buildStaticMapUrl(points, {'));
-	assert.ok(!RAW_STATIC_BUILDER.test('\t\t{@const mapUrl = trackThumbnailUrlFromEnv(points, {'));
-	assert.ok(THUMBNAIL_RESOLVER.test('\t\t{@const mapUrl = trackThumbnailUrlFromEnv(points, {'));
+	assert.ok(!RAW_STATIC_BUILDER.test('\t\t{const mapUrl = $derived(trackThumbnailUrlFromEnv(points, {'));
+	assert.ok(THUMBNAIL_RESOLVER.test('\t\t{const mapUrl = $derived(trackThumbnailUrlFromEnv(points, {'));
 });

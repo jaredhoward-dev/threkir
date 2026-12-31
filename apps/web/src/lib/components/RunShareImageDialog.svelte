@@ -720,8 +720,7 @@
 					type="button"
 					role="radio"
 					aria-checked={style === s.value}
-					class="chip"
-					class:active={style === s.value}
+					class={['chip', { active: style === s.value }]}
 					disabled={busy}
 					onclick={() => selectStyle(s.value)}
 					data-testid="share-style-{s.value}"
@@ -735,7 +734,7 @@
 		{#if style === 'versus' && headToHead}
 			<HeadToHeadPanel kind={headToHead.kind} targetId={headToHead.targetId} activityType={run.activity_type ?? 'run'} />
 		{:else}
-		<div class="preview" class:checker={style === 'sticker'} aria-busy={rendering}>
+		<div class={['preview', { checker: style === 'sticker' }]} aria-busy={rendering}>
 			{#if !hasImage}
 				<button type="button" class="btn btn-secondary" onclick={choosePhoto} aria-disabled={picking}>
 					<span class="material-symbols" aria-hidden="true">add_photo_alternate</span>
@@ -770,15 +769,14 @@
 							<img
 								src={preview.url}
 								alt={m('runShare.preview')}
-								class:dim={rendering && !gesturing}
+								class={{ dim: rendering && !gesturing }}
 								draggable="false"
 								data-testid="share-image-preview"
 							/>
 							{#if handle}
 								<!-- svelte-ignore a11y_no_noninteractive_element_interactions role=application hands arrow keys and +/- to the block, which moves and resizes with them -->
 								<div
-									class="block"
-									class:active={gesturing}
+									class={['block', { active: gesturing }]}
 									style:left="{(handle.left / canvasSize.w) * 100}%"
 									style:top="{(handle.top / canvasSize.h) * 100}%"
 									style:width="{(handle.width / canvasSize.w) * 100}%"
@@ -802,7 +800,7 @@
 				<img
 					src={preview.url}
 					alt={m('runShare.preview')}
-					class:dim={rendering}
+					class={{ dim: rendering }}
 					data-testid="share-image-preview"
 				/>
 			{:else}
@@ -856,8 +854,7 @@
 							type="button"
 							role="radio"
 							aria-checked={kind === v}
-							class="chip"
-							class:active={kind === v}
+							class={['chip', { active: kind === v }]}
 							disabled={busy}
 							onclick={() => setLook({ ...look, kind: v })}
 							data-testid="share-kind-{v}">{m(KIND_LABELS[v])}</button
@@ -877,8 +874,7 @@
 								type="button"
 								role="radio"
 								aria-checked={record === r}
-								class="chip"
-								class:active={record === r}
+								class={['chip', { active: record === r }]}
 								disabled={busy}
 								onclick={() => (prIndex = i)}
 								data-testid="share-pr-{r.distance}">{m(PR_LABELS[r.distance])}</button
@@ -899,8 +895,7 @@
 							type="button"
 							role="radio"
 							aria-checked={look.layout === v}
-							class="chip"
-							class:active={look.layout === v}
+							class={['chip', { active: look.layout === v }]}
 							disabled={busy}
 							onclick={() => setLook({ ...look, layout: v })}
 							data-testid="share-layout-{v}">{m(LAYOUT_LABELS[v])}</button
@@ -917,8 +912,7 @@
 							type="button"
 							role="radio"
 							aria-checked={look.ink === v}
-							class="chip"
-							class:active={look.ink === v}
+							class={['chip', { active: look.ink === v }]}
 							disabled={busy}
 							onclick={() => setLook({ ...look, ink: v })}
 							data-testid="share-ink-{v}">{m(INK_LABELS[v])}</button
@@ -935,8 +929,7 @@
 								type="button"
 								role="radio"
 								aria-checked={look.aspect === v}
-								class="chip"
-								class:active={look.aspect === v}
+								class={['chip', { active: look.aspect === v }]}
 								disabled={busy}
 								onclick={() => setLook({ ...look, aspect: v })}
 								data-testid="share-aspect-{v}">{m(ASPECT_LABELS[v])}</button
@@ -950,12 +943,11 @@
 				<legend>{m('runShare.stats')}</legend>
 				<div class="chip-row">
 					{#each available as kind (kind)}
-						{@const on = look.stats.includes(kind)}
-						{@const locked = on ? look.stats.length <= 1 : look.stats.length >= MAX_SHARE_STATS}
+						{const on = $derived(look.stats.includes(kind))}
+						{const locked = $derived(on ? look.stats.length <= 1 : look.stats.length >= MAX_SHARE_STATS)}
 						<button
 							type="button"
-							class="chip"
-							class:active={on}
+							class={['chip', { active: on }]}
 							aria-pressed={on}
 							disabled={busy || locked}
 							onclick={() => setLook(toggleShareStat(look, kind))}
@@ -994,9 +986,7 @@
 			{/if}
 			<button
 				type="button"
-				class="btn"
-				class:btn-primary={!canShare}
-				class:btn-secondary={canShare}
+				class={['btn', { 'btn-primary': !canShare, 'btn-secondary': canShare }]}
 				onclick={() => deliver('download')}
 				disabled={!ready}
 				data-testid="share-image-download"

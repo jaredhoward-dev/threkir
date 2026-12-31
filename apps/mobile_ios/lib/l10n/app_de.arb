@@ -1687,6 +1687,37 @@
   "@profileNotifDataExportExpired": {
     "description": "Notification line for a finished data export that was removed after 7 days"
   },
+  "profileNotifExportNamedReady": "{name}: Dein Download ist fertig",
+  "@profileNotifExportNamedReady": {
+    "description": "Notification line for a finished export, led by the name the Download my data screen gives that export",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "profileNotifExportNamedFailed": "{name}: Wir konnten deinen Download nicht erstellen. Versuch es in den Einstellungen noch einmal",
+  "@profileNotifExportNamedFailed": {
+    "description": "Notification line for an export that could not be made, led by the name the Download my data screen gives that export",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "profileNotifExportNamedExpired": "{name}: Dein Download wurde nach 7 Tagen entfernt. Du kannst jederzeit einen neuen anfordern",
+  "@profileNotifExportNamedExpired": {
+    "description": "Notification line for a finished export removed after 7 days, led by the name the Download my data screen gives that export",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "exportNameGpxZip": "Cloud-Export (GPX-ZIP)",
+  "@exportNameGpxZip": {
+    "description": "Name of the GPX zip export in a notification; the web Download my data screen's button label, which the phone has no button for"
+  },
   "profileNotifStravaRunRemoved": "Du hast einen Lauf auf Strava gelöscht, deshalb wurde er auch hier entfernt. Er wird innerhalb von 2 Tagen endgültig gelöscht, auch wenn du ihn wiederherstellst",
   "@profileNotifStravaRunRemoved": {
     "description": "Notification line for a run moved to Recently deleted because its activity was deleted on Strava"
@@ -1855,7 +1886,7 @@
   "eventGetDirectionsTo": "Route nach {label}",
   "eventGetDirections": "Route abrufen",
   "eventCouldNotOpenMaps": "Karten konnten nicht geöffnet werden.",
-  "eventPickOccurrence": "TERMIN WÄHLEN",
+  "eventPickOccurrence": "TERMIN AUSWÄHLEN",
   "eventTargetPace": "Zieltempo",
   "eventClassSessionEyebrow": "KURS",
   "eventResultSubmitted": "Ergebnis eingereicht.",
@@ -1899,7 +1930,7 @@
   "eventOccurrenceCancelled": "Dieser Termin wurde abgesagt.",
   "eventOccurrenceMoved": "Dieser Termin steht nicht mehr im Plan, deshalb wurde deine Antwort nicht gespeichert. Sieh dir den aktuellen Termin an und antworte noch einmal.",
   "eventRsvpWaitlisted": "Warteliste",
-  "eventRsvpGoing": "Bin dabei",
+  "eventRsvpGoing": "Ich bin dabei",
   "eventRsvpMaybe": "Vielleicht",
   "eventRsvpDeclined": "Kann nicht",
   "eventGiveUpPlaceTitle": "Platz aufgeben?",
@@ -6332,6 +6363,7 @@
   "planAdjustKept": "Deine ursprüngliche Woche ist zurück.",
   "planAdjustKeptSome": "{total, plural, =1{Wiederhergestellt: {restored} von 1 Lauf.} other{Wiederhergestellt: {restored} von {total} Läufen.}} Die anderen sind schon erledigt oder wurden geändert.",
   "planAdjustKeptNone": "Nichts konnte wiederhergestellt werden. Diese Läufe sind schon erledigt oder wurden geändert.",
+  "planAdjustCoachTold": "Dein Coach erfährt von dieser Änderung und kann sie sehen.",
   "planAdjustState": "{day} · {workout}",
   "planAdjustKeepFailed": "Deine ursprüngliche Woche konnte nicht wiederhergestellt werden: {error}",
   "planAdjustFailed": "Dein Plan konnte nicht angepasst werden: {error}",

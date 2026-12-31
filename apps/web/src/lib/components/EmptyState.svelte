@@ -50,7 +50,7 @@
 	const showMascot = $derived(emptyStateShowsMascot({ mascot, tone, role: rest.role, prefShown }));
 </script>
 
-<div class="empty-state {className}" class:danger={tone === 'danger'} {...rest}>
+<div class={[`empty-state ${className}`, { danger: tone === 'danger' }]} {...rest}>
 	{#if showMascot}
 		<GrisnirArt pose="wait" width="8.5rem" testid="empty-state-grisnir" />
 	{:else}

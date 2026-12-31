@@ -20,15 +20,11 @@
 		};
 		update();
 		window.addEventListener('scroll', update, { passive: true });
-		return {
-			destroy() {
-				window.removeEventListener('scroll', update);
-			},
-		};
+		return () => window.removeEventListener('scroll', update);
 	}
 </script>
 
-<nav class="landing-nav" class:landing-nav--scrolled={scrolled} use:trackScroll>
+<nav class={['landing-nav', { 'landing-nav--scrolled': scrolled }]} {@attach trackScroll}>
 	<a href="/" class="landing-logo" aria-label="Threkir">
 		<img src={BRAND_URLS.wordmarkLight} alt="Threkir" class="landing-wordmark" />
 	</a>

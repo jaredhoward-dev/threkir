@@ -4,6 +4,7 @@ import { getAdminClient, resetRateLimit } from '../fixtures/local-supabase';
 import { deleteClub, insertRun } from '../fixtures/simulate';
 import { USER_A, USER_C_PRO } from '../fixtures/users';
 import { readRow } from '../fixtures/db-read';
+import { openEventActions } from '../fixtures/event-actions';
 
 /**
  * Club-event journey — the full lifecycle of a brand-new club EVENT,
@@ -264,8 +265,7 @@ test.describe('club-event journey', () => {
 
 		// ── 6. Teardown — delete event, then club ─────────────────────
 		await test.step('USER_A deletes the event', async () => {
-			await expect(page.getByRole('button', { name: 'Delete event' })).toHaveCount(0);
-			await page.getByTestId('event-actions-trigger').click();
+			await openEventActions(page);
 			await page.getByTestId('delete-event').click();
 			const dialog = page.locator('.modal', { hasText: 'Delete event' });
 			await expect(dialog).toBeVisible({ timeout: 5_000 });

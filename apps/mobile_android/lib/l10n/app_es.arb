@@ -1687,6 +1687,37 @@
   "@profileNotifDataExportExpired": {
     "description": "Notification line for a finished data export that was removed after 7 days"
   },
+  "profileNotifExportNamedReady": "{name}: tu descarga está lista",
+  "@profileNotifExportNamedReady": {
+    "description": "Notification line for a finished export, led by the name the Download my data screen gives that export",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "profileNotifExportNamedFailed": "{name}: no pudimos preparar tu descarga. Inténtalo de nuevo desde Ajustes",
+  "@profileNotifExportNamedFailed": {
+    "description": "Notification line for an export that could not be made, led by the name the Download my data screen gives that export",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "profileNotifExportNamedExpired": "{name}: tu descarga se eliminó a los 7 días. Pide una nueva cuando quieras",
+  "@profileNotifExportNamedExpired": {
+    "description": "Notification line for a finished export removed after 7 days, led by the name the Download my data screen gives that export",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "exportNameGpxZip": "Exportación en la nube (zip GPX)",
+  "@exportNameGpxZip": {
+    "description": "Name of the GPX zip export in a notification; the web Download my data screen's button label, which the phone has no button for"
+  },
   "profileNotifStravaRunRemoved": "Eliminaste una carrera en Strava, así que también se ha quitado de aquí. Se borrará definitivamente en un plazo de 2 días, aunque la restaures",
   "@profileNotifStravaRunRemoved": {
     "description": "Notification line for a run moved to Recently deleted because its activity was deleted on Strava"
@@ -1818,7 +1849,7 @@
   "clubDetailNoEventsAdmin": "No hay próximos eventos. Toca Crear para añadir uno.",
   "clubDetailNoEvents": "No hay próximos eventos.",
   "clubDetailCreateEvent": "Crear evento",
-  "clubDetailGoing": "Asistiré",
+  "clubDetailGoing": "Asiste",
   "clubDetailApproveFailed": "No se pudo aprobar: {error}",
   "clubDetailDenyFailed": "No se pudo rechazar: {error}",
   "clubDetailPendingRequests": "Solicitudes pendientes ({count})",
@@ -1855,7 +1886,7 @@
   "eventGetDirectionsTo": "Cómo llegar a {label}",
   "eventGetDirections": "Cómo llegar",
   "eventCouldNotOpenMaps": "No se pudieron abrir los mapas.",
-  "eventPickOccurrence": "ELIGE UNA FECHA",
+  "eventPickOccurrence": "ELIGE UNA OCURRENCIA",
   "eventTargetPace": "Ritmo objetivo",
   "eventClassSessionEyebrow": "CLASE",
   "eventResultSubmitted": "Resultado enviado.",
@@ -6332,6 +6363,7 @@
   "planAdjustKept": "Tu semana original ha vuelto.",
   "planAdjustKeptSome": "{total, plural, =1{Recuperadas: {restored} de 1 carrera.} other{Recuperadas: {restored} de {total} carreras.}} Las demás ya están hechas o han cambiado.",
   "planAdjustKeptNone": "No se pudo recuperar nada. Esas carreras ya están hechas o han cambiado.",
+  "planAdjustCoachTold": "Tu entrenador recibe un aviso de este cambio y puede verlo.",
   "planAdjustState": "{day} · {workout}",
   "planAdjustKeepFailed": "No se pudo recuperar tu semana original: {error}",
   "planAdjustFailed": "No se pudo ajustar tu plan: {error}",

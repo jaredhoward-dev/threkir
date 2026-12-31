@@ -114,7 +114,7 @@
 		</div>
 	</div>
 
-	<div class="hero-preview enter enter--lift" style="--enter-at: 680ms" use:tilt>
+	<div class="hero-preview enter enter--lift" style="--enter-at: 680ms" {@attach tilt()}>
 		<!-- A night landscape rendered in Blender from assets/marketing/ (the
 		     route glowing across it is the wordmark's own ramp). Anchored to the
 		     shot rather than to the hero, so it starts below the buttons at every
@@ -142,7 +142,7 @@
 </main>
 
 <section id="features" class="features">
-	<div class="section-head" use:reveal>
+	<div class="section-head" {@attach reveal()}>
 		<h2>{m('landing.featuresTitle')}</h2>
 		<p>{m('landing.featuresSub')}</p>
 	</div>
@@ -150,14 +150,14 @@
 	<!-- Only the four steps are children here: contrast_guard reads the
 	     eyebrow inks by :nth-child. The rail between them is ::before. -->
 	<div class="journey">
-		<article class="feature" use:reveal>
+		<article class="feature" {@attach reveal()}>
 			<span class="step-node" aria-hidden="true">01</span>
 			<div class="feature-copy">
 				<span class="feature-eyebrow">{m('landing.featureRouteBuilderTitle')}</span>
 				<h3>{m('landing.featureRouteBuilderHeadline')}</h3>
 				<p>{m('landing.featureRouteBuilderBody')}</p>
 			</div>
-			<div class="feature-visual feature-visual--map" use:spotlight>
+			<div class="feature-visual feature-visual--map" {@attach spotlight}>
 				<MapBackdrop />
 				<div class="map-route" data-draw>
 					<TrackPreview points={DEMO_TRACK} aspect={1.7} />
@@ -169,14 +169,14 @@
 			</div>
 		</article>
 
-		<article class="feature" use:reveal>
+		<article class="feature" {@attach reveal()}>
 			<span class="step-node" aria-hidden="true">02</span>
 			<div class="feature-copy">
 				<span class="feature-eyebrow">{m('landing.featureSyncTitle')}</span>
 				<h3>{m('landing.featureSyncHeadline')}</h3>
 				<p>{m('landing.featureSyncBody')}</p>
 			</div>
-			<div class="feature-visual feature-visual--sync" aria-hidden="true" use:spotlight use:seen>
+			<div class="feature-visual feature-visual--sync" aria-hidden="true" {@attach spotlight} {@attach seen}>
 				<svg class="sync-links" viewBox="0 0 100 100" preserveAspectRatio="none">
 					<path d="M18 22 C 34 22, 38 50, 50 50" />
 					<path d="M82 22 C 66 22, 62 50, 50 50" />
@@ -192,21 +192,23 @@
 			</div>
 		</article>
 
-		<article class="feature" use:reveal>
+		<article class="feature" {@attach reveal()}>
 			<span class="step-node" aria-hidden="true">03</span>
 			<div class="feature-copy">
 				<span class="feature-eyebrow">{m('landing.featureAnalysisTitle')}</span>
 				<h3>{m('landing.featureAnalysisHeadline')}</h3>
 				<p>{m('landing.featureAnalysisBody')}</p>
 			</div>
-			<div class="feature-visual feature-visual--chart" aria-hidden="true" use:spotlight>
+			<div class="feature-visual feature-visual--chart" aria-hidden="true" {@attach spotlight}>
 				<div class="chart">
 					<span class="chart-mean" style="bottom: {splitHeight(splitMean)}%"></span>
 					{#each DEMO_SPLITS as split (split.km)}
 						<div class="chart-col">
 							<span
-								class="chart-bar"
-								class:chart-bar--best={split.seconds === splitFloor}
+								class={[
+									'chart-bar',
+									{ 'chart-bar--best': split.seconds === splitFloor },
+								]}
 								style="height: {splitHeight(split.seconds)}%"
 								data-grow="y"
 							></span>
@@ -222,18 +224,21 @@
 			</div>
 		</article>
 
-		<article class="feature" use:reveal>
+		<article class="feature" {@attach reveal()}>
 			<span class="step-node" aria-hidden="true">04</span>
 			<div class="feature-copy">
 				<span class="feature-eyebrow">{m('landing.featurePlansTitle')}</span>
 				<h3>{m('landing.featurePlansHeadline')}</h3>
 				<p>{m('landing.featurePlansBody')}</p>
 			</div>
-			<div class="feature-visual feature-visual--week" aria-hidden="true" use:spotlight use:seen>
+			<div class="feature-visual feature-visual--week" aria-hidden="true" {@attach spotlight} {@attach seen}>
 				{#each planWeeks as week, w (w)}
 					<div class="week">
 						{#each week as kind, d (d)}
-							<span class="day-slot" class:today={w === TODAY.week && d === TODAY.day}>
+							<span class={[
+								'day-slot',
+								{ today: w === TODAY.week && d === TODAY.day },
+							]}>
 								<span class="day day--{kind}" data-grow="y"></span>
 							</span>
 						{/each}
@@ -244,17 +249,17 @@
 	</div>
 </section>
 
-<section id="apps" class="apps-section" use:seen>
+<section id="apps" class="apps-section" {@attach seen}>
 	<div class="topo topo--apps" aria-hidden="true"></div>
-	<div class="section-head" use:reveal>
+	<div class="section-head" {@attach reveal()}>
 		<h2>{m('landing.appsSectionTitle')}</h2>
 		<p>{m('landing.appsSectionSub')}</p>
 	</div>
 
-	<ul class="platforms" use:reveal={{ items: '.platform' }}>
+	<ul class="platforms" {@attach reveal({ items: '.platform' })}>
 		{#each PLATFORMS as platform (platform.name)}
-			{@const href = platformStoreHref(platform)}
-			<li class="platform" class:pending={!isLive(platform)}>
+			{const href = $derived(platformStoreHref(platform))}
+			<li class={['platform', { pending: !isLive(platform) }]}>
 				{#if isLive(platform)}<span class="live-dot" aria-hidden="true"></span>{/if}
 				{#if href}
 					<!-- The name rides inside the link so its accessible name is "iOS Live", not a bare "Live". -->
@@ -275,11 +280,11 @@
 	{/if}
 </section>
 
-<section class="closing-cta" use:seen>
+<section class="closing-cta" {@attach seen}>
 	<div class="closing-glow" aria-hidden="true">
 		<div class="topo topo--closing"></div>
 	</div>
-	<div class="closing-copy" use:reveal>
+	<div class="closing-copy" {@attach reveal()}>
 		<h2>{m('landing.closingTitle')}</h2>
 		<p>{m('landing.closingBody')}</p>
 		<a href="/login?signup=1" class="btn btn-primary btn-lg">{m('landing.createFreeAccount')}</a>
@@ -541,7 +546,7 @@
 	}
 
 	.hero-preview {
-		/* Set by the tilt action as the pointer crosses the hero. */
+		/* Set by the tilt attachment as the pointer crosses the hero. */
 		--tilt-x: 0deg;
 		--tilt-y: 0deg;
 		/* Hangs into the features band. The band pays for it with matching
@@ -809,7 +814,7 @@
 	   standing in for it. The map is the product's own TrackPreview; the rest
 	   are the real shapes of the surfaces they name. */
 	.feature-visual {
-		/* Set by the spotlight action; parked above the card until then. */
+		/* Set by the spotlight attachment; parked above the card until then. */
 		--spot-x: 50%;
 		--spot-y: -30%;
 		position: relative;
@@ -842,7 +847,7 @@
 			0 3rem 5rem -2rem color-mix(in srgb, var(--color-primary) 42%, transparent);
 	}
 
-	/* Pointer-following highlight, positioned by the spotlight action. */
+	/* Pointer-following highlight, positioned by the spotlight attachment. */
 	.feature-visual::after {
 		content: '';
 		position: absolute;

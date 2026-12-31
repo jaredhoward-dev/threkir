@@ -9,7 +9,7 @@
 	const tokens = $derived(parseMarkup(text));
 </script>
 
-{#each tokens as token, i (i)}{#if token.kind === 'strong'}<strong class="help-ui-label">{token.text}</strong>{:else if token.kind === 'em'}<em>{token.text}</em>{:else if token.kind === 'guide'}<a href="/help/{token.id}">{token.text}</a>{:else if token.kind === 'route'}{@const href = routeHref(token.routeId)}{#if href}<a {href}>{token.text}</a>{:else}{token.text}{/if}{:else}{token.text}{/if}{/each}
+{#each tokens as token, i (i)}{#if token.kind === 'strong'}<strong class="help-ui-label">{token.text}</strong>{:else if token.kind === 'em'}<em>{token.text}</em>{:else if token.kind === 'guide'}<a href="/help/{token.id}">{token.text}</a>{:else if token.kind === 'route'}{const href = $derived(routeHref(token.routeId))}{#if href}<a {href}>{token.text}</a>{:else}{token.text}{/if}{:else}{token.text}{/if}{/each}
 
 <style>
 	.help-ui-label {

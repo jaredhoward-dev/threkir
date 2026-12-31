@@ -6672,6 +6672,24 @@ class AppLocalizationsPt extends AppLocalizations {
       'A sua exportação de dados expirou. Peça outra se ainda precisar dela';
 
   @override
+  String profileNotifExportNamedReady(String name) {
+    return '$name: a sua transferência está pronta';
+  }
+
+  @override
+  String profileNotifExportNamedFailed(String name) {
+    return '$name: não foi possível preparar a sua transferência. Tente de novo nas Definições';
+  }
+
+  @override
+  String profileNotifExportNamedExpired(String name) {
+    return '$name: a sua transferência foi removida ao fim de 7 dias. Peça uma nova quando quiser';
+  }
+
+  @override
+  String get exportNameGpxZip => 'Exportação na nuvem (zip GPX)';
+
+  @override
   String get profileNotifStravaRunRemoved =>
       'Eliminou uma corrida no Strava, por isso também foi removida daqui. Será apagada definitivamente no prazo de 2 dias, mesmo que a restaure';
 
@@ -7424,7 +7442,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get eventRsvpWaitlisted => 'Na lista de espera';
 
   @override
-  String get eventRsvpDeclined => 'Não posso ir';
+  String get eventRsvpDeclined => 'Não posso';
 
   @override
   String get eventGiveUpPlaceTitle => 'Desistir do seu lugar?';
@@ -24050,6 +24068,10 @@ class AppLocalizationsPt extends AppLocalizations {
       'Não foi possível repor nada. Essas corridas já estão feitas ou foram alteradas.';
 
   @override
+  String get planAdjustCoachTold =>
+      'O seu treinador é avisado desta alteração e pode vê-la.';
+
+  @override
   String planAdjustState(String day, String workout) {
     return '$day · $workout';
   }
@@ -36660,6 +36682,24 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       'Sua exportação de dados expirou. Peça outra se ainda precisar dela';
 
   @override
+  String profileNotifExportNamedReady(String name) {
+    return '$name: seu download está pronto';
+  }
+
+  @override
+  String profileNotifExportNamedFailed(String name) {
+    return '$name: não foi possível preparar seu download. Tente de novo em Configurações';
+  }
+
+  @override
+  String profileNotifExportNamedExpired(String name) {
+    return '$name: seu download foi removido após 7 dias. Peça um novo quando quiser';
+  }
+
+  @override
+  String get exportNameGpxZip => 'Exportação na nuvem (zip GPX)';
+
+  @override
   String get profileNotifStravaRunRemoved =>
       'Você excluiu uma corrida no Strava, então ela também foi removida daqui. Ela será apagada de vez em até 2 dias, mesmo que você a restaure';
 
@@ -37412,7 +37452,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get eventRsvpWaitlisted => 'Na lista de espera';
 
   @override
-  String get eventRsvpDeclined => 'Não posso ir';
+  String get eventRsvpDeclined => 'Não posso';
 
   @override
   String get eventGiveUpPlaceTitle => 'Abrir mão da sua vaga?';
@@ -54022,6 +54062,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get planAdjustKeptNone =>
       'Não foi possível restaurar nada. Essas corridas já foram feitas ou mudaram.';
+
+  @override
+  String get planAdjustCoachTold =>
+      'Seu treinador é avisado desta mudança e pode vê-la.';
 
   @override
   String planAdjustState(String day, String workout) {

@@ -5,6 +5,7 @@ import { getAdminClient } from '../fixtures/local-supabase';
 import { deleteEvent, insertEvent, insertRoute } from '../fixtures/simulate';
 import { expectStackSeat } from '../fixtures/map-seat';
 import { USER_A } from '../fixtures/users';
+import { openEventActions } from '../fixtures/event-actions';
 
 /**
  * Course start and finish lines (#1305, clubs.md § Courses, decisions § 2390).
@@ -63,6 +64,7 @@ test.describe('/clubs/[slug]/events/[id] — course start and finish lines', () 
 	async function openEditor(page: import('@playwright/test').Page, title: string) {
 		await page.goto(`/clubs/richmond-run-club/events/${eventId}`);
 		await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible({ timeout: 10_000 });
+		await openEventActions(page);
 		await page.getByTestId('edit-event').click();
 		const modal = page.locator('.modal', { hasText: 'Edit event' });
 		await expect(modal).toBeVisible({ timeout: 5_000 });

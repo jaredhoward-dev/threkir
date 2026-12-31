@@ -4,6 +4,7 @@ import { getAdminClient } from '../fixtures/local-supabase';
 import { deleteEvent, insertRun } from '../fixtures/simulate';
 import { USER_A, USER_C_PRO } from '../fixtures/users';
 import { readMaybeRow, readRow, readRows } from '../fixtures/db-read';
+import { openEventActions } from '../fixtures/event-actions';
 
 /**
  * Race-event results journey — the full life of a club RACE EVENT from
@@ -375,8 +376,7 @@ test.describe('race-event results journey', () => {
 				timeout: 10_000
 			});
 
-			await expect(page.getByRole('button', { name: 'Delete event' })).toHaveCount(0);
-			await page.getByTestId('event-actions-trigger').click();
+			await openEventActions(page);
 			await page.getByTestId('delete-event').click();
 			const dialog = page.locator('.modal', { hasText: 'Delete event' });
 			await expect(dialog).toBeVisible({ timeout: 5_000 });

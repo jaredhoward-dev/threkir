@@ -683,7 +683,7 @@ func shouldEmail(kind string, prefs map[string]interface{}) bool {
 func renderNotificationEmail(n NotificationRow, baseURL, locale string) Email {
 	base := strings.TrimRight(baseURL, "/")
 	loc := normalizeEmailLocale(locale)
-	s := lookupEmailStrings(loc, copyKeyFor(n))
+	s := notificationStrings(n, loc)
 	shared := lookupEmailShared(loc)
 	return composeEmail(emailContent{
 		logoURL:         emailLogoURL(baseURL),

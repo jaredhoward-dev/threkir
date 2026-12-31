@@ -367,7 +367,7 @@
 				</div>
 
 				<div class="set-scroll">
-					<div class="set-head" class:wr={ex.modality === 'weight_reps'}>
+					<div class={['set-head', { wr: ex.modality === 'weight_reps' }]}>
 						<span class="section-label set-cap">{t('gym.routine.setType')}</span>
 						{#if ex.modality === 'weight_reps' || ex.modality === 'bodyweight_reps'}
 							<span class="section-label set-cap">{t('gym.routine.targetReps')}</span>
@@ -387,7 +387,7 @@
 					</div>
 
 					{#each ex.sets as set, si (si)}
-						<div class="set-row" class:wr={ex.modality === 'weight_reps'}>
+						<div class={['set-row', { wr: ex.modality === 'weight_reps' }]}>
 							<select
 								class="text-input"
 								bind:value={exercises[ei].sets[si].setType}
@@ -510,7 +510,7 @@
 					{t('gym.editor.addSet')}
 				</button>
 
-				<label class="checkbox-card" class:disabled={ei === exercises.length - 1}>
+				<label class={['checkbox-card', { disabled: ei === exercises.length - 1 }]}>
 					<input
 						type="checkbox"
 						bind:checked={exercises[ei].supersetWithNext}
