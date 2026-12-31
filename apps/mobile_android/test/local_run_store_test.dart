@@ -43,6 +43,7 @@ void main() {
       double metres = 5000,
       int seconds = 1500,
       num? recorded,
+      String? map = 'user-1/R.json.gz',
       List<Waypoint> track = const [],
     }) =>
         Run(
@@ -53,7 +54,10 @@ void main() {
           track: track,
           source: source,
           externalId: 'x:1',
-          metadata: {MetadataKeys.distanceRecordedM: ?recorded},
+          metadata: {
+            MetadataKeys.distanceRecordedM: ?recorded,
+            MetadataKeys.trackUrl: ?map,
+          },
         );
     List<Waypoint> line(DateTime from) => [
           Waypoint(lat: 1, lng: 1, timestamp: from),
@@ -80,12 +84,17 @@ void main() {
           reason: '$pulled');
     }
 
-    // Kept by an earlier version, under figures that had moved already.
+    // A file that starts before the run is no sign of a crop.
     final store = LocalRunStore();
     await store.init(overrideDirectory: tempDir.createTempSync());
     await store.saveFromRemote(strava(startedAt: minute, track: line(at)));
-    await store.saveFromRemote(strava(startedAt: minute));
-    expect((await store.runById('R'))!.track, isEmpty);
+    for (final again in [
+      strava(startedAt: minute),
+      strava(startedAt: minute, recorded: 5000),
+    ]) {
+      await store.saveFromRemote(again);
+      expect((await store.runById('R'))!.track, hasLength(2));
+    }
 
     // An edit made here waits, and does not stand for a crop.
     final edited = LocalRunStore();
@@ -116,6 +125,82 @@ void main() {
         expect((await pushing.runById('R'))!.track, hasLength(kept ? 2 : 0));
       }
     }
+  });
+
+  test('a track the account has none of is never dropped, and is held back '
+      'until it has one (decisions § 3626)', () async {
+    final at = DateTime.utc(2026, 4, 10, 8);
+    const line = [Waypoint(lat: 1, lng: 1), Waypoint(lat: 1.01, lng: 1)];
+    Run strava(double metres,
+            {List<Waypoint> track = const [], String? title, String? map}) =>
+        Run(
+          id: 'R',
+          startedAt: at,
+          duration: const Duration(minutes: 25),
+          distanceMetres: metres,
+          track: track,
+          source: RunSource.strava,
+          externalId: 'strava:1',
+          metadata: {
+            MetadataKeys.title: ?title,
+            MetadataKeys.trackUrl: ?map,
+          },
+        );
+    late LocalRunStore store;
+    late Directory dir;
+    Future<(int, bool)> held([LocalRunStore? from]) async {
+      final run = (await (from ?? store).runById('R'))!;
+      return (
+        run.track.length,
+        run.metadata?[MetadataKeys.trackHeldBack] == true,
+      );
+    }
+
+    Future<void> start() async {
+      store = LocalRunStore();
+      dir = tempDir.createTempSync();
+      await store.init(overrideDirectory: dir);
+      await store.saveFromRemote(strava(5000, track: line));
+    }
+
+    await start();
+    await store.saveFromRemote(strava(5000, title: 'Same figures'));
+    expect(await held(), (2, false));
+    await store.saveManyFromRemote([strava(4000)]);
+    expect(await held(), (2, true));
+
+    // The mark outlasts later pulls, an edit here and its push, and a restart.
+    await store.saveFromRemote(strava(4000, title: 'Named on web'));
+    expect(await held(), (2, true));
+    await store.update(strava(4100, track: line));
+    await store.saveFromRemote(strava(4000));
+    expect(await held(), (2, true));
+    await store.rebasePendingEdit(strava(4000));
+    expect(await held(), (2, true));
+    await store.adoptPushedEdit(strava(4100), store.pendingEdit('R')!);
+    expect(await held(), (2, true));
+    final reopened = LocalRunStore();
+    await reopened.init(overrideDirectory: dir);
+    expect(await held(reopened), (2, true));
+
+    // Deleted elsewhere and kept: it is queued with the mark.
+    await store.parkDeletedElsewhere('R');
+    final kept = await store.keepDeletedElsewhere('R', withTrack: line);
+    expect(kept!.metadata![MetadataKeys.trackHeldBack], isTrue);
+    expect(store.unsyncedRuns.single.metadata![MetadataKeys.trackHeldBack],
+        isTrue);
+
+    // The account has a map now, so that one is the run's.
+    await start();
+    await store.saveFromRemote(strava(4000));
+    await store.saveFromRemote(strava(4000, map: 'user-1/R.json.gz'));
+    expect(await held(), (0, false));
+
+    // Moved in the row a push reads again, not in a pull.
+    await start();
+    await store.update(strava(5000, track: line, title: 'Named here'));
+    await store.rebasePendingEdit(strava(4000));
+    expect(await held(), (2, true));
   });
 
   group('a local edit is durably pending', () {

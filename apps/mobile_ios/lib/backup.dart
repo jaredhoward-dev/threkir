@@ -383,7 +383,11 @@ class BackupService {
     for (final run in localOnly) {
       if (serverIds.contains(run.id)) continue;
       runsOut.add(rawRunRowForBackup(run));
-      if (run.track.isEmpty) continue;
+      // A restore uploads what the archive holds.
+      if (run.track.isEmpty ||
+          run.metadata?[cm.MetadataKeys.trackHeldBack] == true) {
+        continue;
+      }
       localTracks[run.id] =
           Uint8List.fromList(ApiClient.encodeTrackBlob(run.track));
     }

@@ -553,6 +553,7 @@ void main() {
         track: track,
         source: RunSource.strava,
         externalId: 'strava:1',
+        metadata: {MetadataKeys.trackUrl: 'user-1/${_Server.idOf('strava:1')}'},
       );
   const whole = [
     Waypoint(lat: 1, lng: 1),

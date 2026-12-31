@@ -364,6 +364,38 @@ void main() {
     expect(down.trackFailed, {'phone-3'});
   });
 
+  test('a track the phone holds back is not sent with its run '
+      '(decisions § 3626)', () async {
+    final run = _run('phone-1', 'strava:1');
+    final held = Run(
+      id: run.id,
+      startedAt: run.startedAt,
+      duration: run.duration,
+      distanceMetres: run.distanceMetres,
+      track: run.track,
+      source: run.source,
+      externalId: run.externalId,
+      metadata: {...?run.metadata, MetadataKeys.trackHeldBack: true},
+    );
+    for (final (sent, files) in [(held, 0), (run, 1)]) {
+      for (final push in [
+        () => api.saveRun(sent),
+        () => api.saveRunsBatch([sent]),
+      ]) {
+        fake
+          ..uploads.clear()
+          ..runWrites.clear();
+        await push();
+        expect(fake.uploads, hasLength(files));
+        expect(fake.runWrites, isNotEmpty);
+        for (final write in fake.runWrites) {
+          expect(write.body, isNot(contains('track_held_back')));
+          expect(write.body.contains('user-1/phone-1.json.gz'), files == 1);
+        }
+      }
+    }
+  });
+
   group('attachImportedTrack', () {
     final from = Run(
       id: 'archive-id',
