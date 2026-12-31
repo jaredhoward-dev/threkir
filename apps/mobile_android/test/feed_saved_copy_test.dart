@@ -595,6 +595,90 @@ void main() {
       expect(find.text('7'), findsOneWidget);
     });
 
+    /// A tapped button is kept alive until its ripple is over, so the card
+    /// only goes once that is.
+    Future<void> awayAndMaybeBack(WidgetTester tester, {bool back = true}) async {
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -4000));
+      await _settle(tester);
+      expect(find.text('1.00 km', skipOffstage: false), findsNothing);
+      if (!back) return;
+      tester
+          .state<ScrollableState>(find.descendant(
+              of: find.byType(CustomScrollView),
+              matching: find.byType(Scrollable)))
+          .position
+          .jumpTo(0);
+      await _settle(tester);
+      expect(_card(1), findsOneWidget);
+    }
+
+    testWidgets('counted kudos that fails once its card has scrolled away is '
+        'taken back and said', (tester) async {
+      final posts = [for (var n = 1; n <= 20; n++) _post(n)];
+      final api = await open(tester, posts)
+        ..counts = {'r1': theirs}
+        ..kudosGate = Completer<void>()
+        ..kudosError = _offline;
+      api.reads.single.complete(posts);
+      await _settle(tester);
+      await tester.tap(find.byIcon(Icons.favorite_border).first);
+      await _settle(tester);
+      expect(find.text('8'), findsOneWidget);
+      await awayAndMaybeBack(tester, back: false);
+      api.kudosGate!.complete();
+      await _settle(tester);
+      expect(find.textContaining('Could not update kudos'), findsOneWidget);
+      expect(EngagementCache.instance.of('me', 'r1')!.viewerHasKudos, isFalse);
+      expect(EngagementCache.instance.of('me', 'r1')!.kudosCount, 7);
+      await _drainBanner(tester);
+    });
+
+    testWidgets('a failure for an account that has signed out touches nothing',
+        (tester) async {
+      final api = await open(tester, [_post(1)])
+        ..counts = {'r1': theirs}
+        ..kudosGate = Completer<void>()
+        ..kudosError = _offline;
+      api.reads.single.complete([_post(1)]);
+      await _settle(tester);
+      await tester.tap(find.byIcon(Icons.favorite_border));
+      await _settle(tester);
+      EngagementCache.instance.clear();
+      api.signInAs('other');
+      await _settle(tester);
+      api.kudosGate!.complete();
+      await _settle(tester);
+      expect(EngagementCache.instance.of('me', 'r1'), isNull);
+      expect(EngagementCache.instance.of('other', 'r1'), isNull);
+      expect(find.textContaining('Could not update kudos'), findsNothing);
+      await _leave(tester);
+    });
+
+    testWidgets('a second tap while the first is still being sent does '
+        'nothing, on a card scrolled away and back too', (tester) async {
+      final posts = [for (var n = 1; n <= 20; n++) _post(n)];
+      final api = await open(tester, posts)
+        ..counts = {'r1': theirs}
+        ..kudosGate = Completer<void>();
+      await tester.tap(find.byIcon(Icons.favorite_border).first);
+      await _settle(tester);
+      await awayAndMaybeBack(tester, back: false);
+      api.reads.single.complete(posts);
+      await _settle(tester);
+      await awayAndMaybeBack(tester);
+      expect(find.byIcon(Icons.favorite), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.favorite), warnIfMissed: false);
+      await _settle(tester);
+      expect(api.gave, ['r1']);
+      expect(api.took, isEmpty);
+      api.kudosGate!.complete();
+      await _settle(tester);
+      expect(find.byIcon(Icons.favorite), findsOneWidget);
+      expect(find.text('8'), findsOneWidget);
+    });
+
     testWidgets('kudos given without counts is still there after scrolling '
         'away, and can be taken back', (tester) async {
       final api =

@@ -414,6 +414,13 @@ class _FeedScreenState extends State<FeedScreen>
     }
   }
 
+  void _kudosFailed(Object error) {
+    if (!mounted) return;
+    final l10n = AppLocalizations.of(context);
+    showTopBanner(
+        context, l10n.feedKudosUpdateFailed(friendlyError(l10n, error)));
+  }
+
   /// The server's counts as of this load, shared app-wide so a card built
   /// later reads the newest of this and any change made elsewhere since.
   void _share(String? viewer, Map<String, EngagementSummary> engagement,
@@ -730,6 +737,7 @@ class _FeedScreenState extends State<FeedScreen>
       askForMap: !_fromSaved && _noMap[run.run.id] != _mapTry,
       onMapSettled: (drawn) => _mapSettled(run.run.id, drawn),
       onAuthorTap: openAuthor,
+      onKudosFailed: _kudosFailed,
       onCardTap: () => Navigator.push(
         context,
         MaterialPageRoute(
@@ -970,6 +978,7 @@ class _EntryCard extends StatelessWidget {
   final EngagementSummary? initialEngagement;
   final VoidCallback onAuthorTap;
   final VoidCallback onCardTap;
+  final ValueChanged<Object> onKudosFailed;
 
   const _EntryCard({
     super.key,
@@ -981,6 +990,7 @@ class _EntryCard extends StatelessWidget {
     required this.onMapSettled,
     required this.onAuthorTap,
     required this.onCardTap,
+    required this.onKudosFailed,
   });
 
   @override
@@ -1126,6 +1136,7 @@ class _EntryCard extends StatelessWidget {
             runId: entry.run.id,
             initialEngagement: initialEngagement,
             onCommentTap: onCardTap,
+            onKudosFailed: onKudosFailed,
           ),
         ],
       ),
@@ -1176,11 +1187,15 @@ class _EngagementFooter extends StatefulWidget {
   final EngagementSummary? initialEngagement;
   final VoidCallback? onCommentTap;
 
+  /// Told by the feed rather than here, since the card may be gone by then.
+  final ValueChanged<Object> onKudosFailed;
+
   const _EngagementFooter({
     required this.api,
     required this.runId,
     required this.initialEngagement,
     this.onCommentTap,
+    required this.onKudosFailed,
   });
 
   @override
@@ -1193,29 +1208,11 @@ class _EngagementFooterState extends State<_EngagementFooter> {
   static final _countButtonStyle =
       TextButton.styleFrom(alignment: AlignmentDirectional.centerStart);
 
-  // Null until the counts are known: the card shows no number rather than a
-  // 0 that the read then corrects.
-  EngagementSummary? _eng;
-
-  /// What the heart shows while a tap made without counts is being sent.
-  bool? _sending;
-  bool _busy = false;
-
   final _cache = EngagementCache.instance;
-
-  /// Sets [_eng] and shares it, so the run's own page and this card agree.
-  set _engagement(EngagementSummary eng) {
-    _eng = eng;
-    _cache.put(widget.api.userId, widget.runId, eng);
-  }
 
   @override
   void initState() {
     super.initState();
-    // A change made on the run's own page since the feed loaded is newer
-    // than the feed's copy (issue #1374 NS-9).
-    _eng = _cache.of(widget.api.userId, widget.runId) ??
-        widget.initialEngagement;
     _cache.addListener(_onCache);
   }
 
@@ -1226,109 +1223,50 @@ class _EngagementFooterState extends State<_EngagementFooter> {
   }
 
   void _onCache() {
-    if (_busy || !mounted) return;
-    setState(() => _eng = _cache.of(widget.api.userId, widget.runId) ?? _eng);
+    if (mounted) setState(() {});
   }
 
-  @override
-  void didUpdateWidget(_EngagementFooter old) {
-    super.didUpdateWidget(old);
-    // Pick up a fresher engagement value pushed by the parent (e.g. when
-    // the feed reloads) — but only if the user hasn't toggled locally
-    // since, in which case our optimistic state is the truth.
-    final fresh = widget.initialEngagement;
-    if (!_busy && fresh != null && fresh != old.initialEngagement) {
-      // The feed shares what it reads first, so the cache has the same counts,
-      // with any kudos given from here while they were being read.
-      _eng = _cache.of(widget.api.userId, widget.runId) ?? fresh;
-    }
-  }
-
+  /// Giving kudos twice is one kudos on the server, so a tap on a heart
+  /// nothing is known about is always a give; only kudos known to be there is
+  /// taken back. The cache takes what the server answered and nothing before
+  /// it, so a send that fails leaves nothing to undo.
   Future<void> _toggle() async {
-    if (_busy) return;
-    final prev = _eng;
-    if (prev == null) return _toggleUncounted();
-    setState(() {
-      _busy = true;
-      _engagement = EngagementSummary(
-        kudosCount: prev.viewerHasKudos
-            ? (prev.kudosCount - 1).clamp(0, 1 << 30)
-            : prev.kudosCount + 1,
-        viewerHasKudos: !prev.viewerHasKudos,
-        commentCount: prev.commentCount,
-      );
-    });
+    final api = widget.api;
+    final runId = widget.runId;
+    final onFailed = widget.onKudosFailed;
+    final viewer = api.userId;
+    if (_cache.sendingKudos(viewer, runId) != null) return;
+    final give = !(_cache.ownKudos(viewer, runId) ??
+        widget.initialEngagement?.viewerHasKudos ??
+        false);
+    _cache.startSending(viewer, runId, given: give);
     try {
-      final changed = prev.viewerHasKudos
-          ? await widget.api.rescindKudos(widget.runId)
-          : await widget.api.giveKudos(widget.runId);
-      // A no-op (the server already matched the new state — kudos given
-      // / removed from another tab against a stale local flag) means the
-      // optimistic +/-1 was wrong: the flag is right but the count drifted.
-      // Undo the count delta while keeping the corrected flag.
-      if (!changed && mounted) {
-        setState(() => _engagement = EngagementSummary(
-              kudosCount: prev.kudosCount,
-              viewerHasKudos: !prev.viewerHasKudos,
-              commentCount: prev.commentCount,
-            ));
+      final changed =
+          give ? await api.giveKudos(runId) : await api.rescindKudos(runId);
+      if (api.userId == viewer) {
+        _cache.putOwnKudos(viewer, runId, given: give, changed: changed);
       }
     } catch (e) {
       debugPrint('feed kudos update failed: $e');
-      if (!mounted) return;
-      setState(() => _engagement = prev);
-      showTopBanner(
-          context, AppLocalizations.of(context).feedKudosUpdateFailed(friendlyError(AppLocalizations.of(context), e)));
+      if (api.userId == viewer) onFailed(e);
     } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  /// A tap while the counts are unknown. Giving kudos twice is one kudos on
-  /// the server, so a heart nothing is known about is always a give; only
-  /// kudos known to be there is taken back. The number stays hidden until it
-  /// is known.
-  Future<void> _toggleUncounted() async {
-    final viewer = widget.api.userId;
-    final give = !(_cache.ownKudos(viewer, widget.runId) ?? false);
-    setState(() {
-      _busy = true;
-      _sending = give;
-    });
-    Object? error;
-    try {
-      final changed = give
-          ? await widget.api.giveKudos(widget.runId)
-          : await widget.api.rescindKudos(widget.runId);
-      // Kept even when the card has scrolled away, but not for an account
-      // that has signed out since.
-      if (widget.api.userId == viewer) {
-        _cache.putOwnKudos(viewer, widget.runId, given: give, changed: changed);
-      }
-    } catch (e) {
-      debugPrint('feed kudos update failed: $e');
-      error = e;
-    }
-    if (!mounted) return;
-    setState(() {
-      _busy = false;
-      _sending = null;
-      _eng = _cache.of(viewer, widget.runId);
-    });
-    if (error != null) {
-      final l10n = AppLocalizations.of(context);
-      showTopBanner(
-          context, l10n.feedKudosUpdateFailed(friendlyError(l10n, error)));
+      _cache.stopSending(viewer, runId);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final eng = _eng;
-    final hasKudos = _sending ??
+    final viewer = widget.api.userId;
+    // Null until the counts are known: the card shows no number rather than a
+    // 0 that the read then corrects.
+    final eng =
+        _cache.shown(viewer, widget.runId) ?? widget.initialEngagement;
+    final sending = _cache.sendingKudos(viewer, widget.runId);
+    final busy = sending != null;
+    final hasKudos = sending ??
         eng?.viewerHasKudos ??
-        _cache.ownKudos(widget.api.userId, widget.runId) ??
+        _cache.ownKudos(viewer, widget.runId) ??
         false;
     return Padding(
       // 4 plus the text button's own 12 puts the heart on the card's 16.
@@ -1337,7 +1275,7 @@ class _EngagementFooterState extends State<_EngagementFooter> {
         children: [
           Semantics(
             excludeSemantics: true,
-            onTap: _busy ? null : _toggle,
+            onTap: busy ? null : _toggle,
             value: eng == null ? null : '${eng.kudosCount}',
             button: true,
             label: hasKudos
@@ -1345,7 +1283,7 @@ class _EngagementFooterState extends State<_EngagementFooter> {
                 : AppLocalizations.of(context).kudosGiveLabel,
             child: TextButton.icon(
               style: _countButtonStyle,
-              onPressed: _busy ? null : _toggle,
+              onPressed: busy ? null : _toggle,
               icon: Icon(
                 hasKudos
                     ? Icons.favorite

@@ -23,6 +23,9 @@ class EngagementCache extends ChangeNotifier {
   /// Kudos the server took, or took back, for a run whose counts are unknown.
   final Map<(String?, String), bool> _ownKudos = {};
 
+  /// Kudos on their way to the server: given, or taken back.
+  final Map<(String?, String), bool> _sending = {};
+
   EngagementSummary? of(String? viewerId, String runId) =>
       _byRun[(viewerId, runId)];
 
@@ -31,6 +34,30 @@ class EngagementCache extends ChangeNotifier {
   bool? ownKudos(String? viewerId, String runId) =>
       _byRun[(viewerId, runId)]?.viewerHasKudos ??
       _ownKudos[(viewerId, runId)];
+
+  /// What [viewerId]'s tap on [runId] is asking the server for right now;
+  /// null when nothing is being sent. Kept here rather than on a card, which
+  /// can scroll away and come back before the server answers.
+  bool? sendingKudos(String? viewerId, String runId) =>
+      _sending[(viewerId, runId)];
+
+  void startSending(String? viewerId, String runId, {required bool given}) {
+    _sending[(viewerId, runId)] = given;
+    notifyListeners();
+  }
+
+  void stopSending(String? viewerId, String runId) {
+    if (_sending.remove((viewerId, runId)) != null) notifyListeners();
+  }
+
+  /// The counts to show for [runId], with a tap still being sent in them.
+  EngagementSummary? shown(String? viewerId, String runId) {
+    final eng = _byRun[(viewerId, runId)];
+    final given = _sending[(viewerId, runId)];
+    return eng == null || given == null
+        ? eng
+        : _withOwn(eng, given: given, counted: false);
+  }
 
   /// Records that the server now has [viewerId]'s kudos on [runId], or no
   /// longer has it. [changed] is false when it already stood that way. Counts
@@ -91,9 +118,10 @@ class EngagementCache extends ChangeNotifier {
   /// Forgets everything; the shell calls it on sign-out so the departing
   /// account's engagement does not linger in memory.
   void clear() {
-    if (_byRun.isEmpty && _ownKudos.isEmpty) return;
+    if (_byRun.isEmpty && _ownKudos.isEmpty && _sending.isEmpty) return;
     _byRun.clear();
     _ownKudos.clear();
+    _sending.clear();
     notifyListeners();
   }
 }
