@@ -13,9 +13,13 @@ import '../lib/screens/privacy_zones_screen.dart';
 import '../lib/widgets/map_attribution.dart';
 import '../lib/settings_sync.dart';
 import 'package:api_client/api_client.dart' show SettingsService;
+import 'package:http/http.dart' as http;
+import 'package:supabase_flutter/supabase_flutter.dart' show SupabaseClient;
+import '../lib/settings_cache.dart';
 import 'package:ui_kit/ui_kit.dart' show AppTheme;
 import 'map_page_actions.dart';
 import 'map_page_seat.dart';
+import 'pump_until.dart';
 import 'worst_case_layout.dart';
 
 Position _fakePosition({double lat = 37.53, double lng = -77.45}) => Position(
@@ -881,6 +885,91 @@ void main() {
       expect(status, findsNothing);
     });
 
+    group('against the store itself', () {
+      final status = find.byKey(const Key('privacy-zones-status'));
+      final onPhone = l10nFor(const Locale('en')).privacyZonesSavedOnPhone;
+
+      Future<(_MergeServer, _ZonesSync)> open(WidgetTester tester) async {
+        final server = _MergeServer();
+        late SettingsService service;
+        await tester.runAsync(() async {
+          SharedPreferences.setMockInitialValues({});
+          final client = SupabaseClient('http://127.0.0.1:24321', 'anon',
+              httpClient: server);
+          await client.auth.setInitialSession(jsonEncode({
+            'access_token': 'fake-token',
+            'token_type': 'bearer',
+            'user': {
+              'id': 'user-1',
+              'aud': 'authenticated',
+              'app_metadata': <String, dynamic>{},
+              'user_metadata': <String, dynamic>{},
+              'created_at': '2026-01-01T00:00:00Z',
+            },
+          }));
+          service = SettingsService.withClient(
+            client,
+            deviceId: 'device-1',
+            platform: 'android',
+            cache: SharedPrefsSettingsCache(
+                await SharedPreferences.getInstance()),
+          );
+        });
+        final sync = _ZonesSync(service);
+        await pushScreen(tester, sync, theme: AppTheme.light);
+        await tester.tap(find.byType(FlutterMap));
+        await tester.pump(const Duration(seconds: 1));
+        return (server, sync);
+      }
+
+      Future<void> answered(WidgetTester tester, bool Function() done) async {
+        await pumpUntil(tester, done, describe: 'the server was asked');
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+      }
+
+      testWidgets('a save still being sent shows saving, and never that the '
+          'zones are on this phone only', (tester) async {
+        final (server, sync) = await open(tester);
+        final answer = server.hold = Completer<void>();
+
+        await tester.tap(find.byKey(const ValueKey('privacy-zones-save')));
+        await tester.pump();
+        await answered(tester, () => server.merges == 1);
+        expectSaving(tester, saving: true);
+        expect(sync.service!.isUniversalQueued('privacy_zones'), isFalse);
+        expect(find.text(onPhone), findsNothing);
+        // A sync that finishes meanwhile redraws nothing either.
+        sync.synced_();
+        await tester.pump();
+        expectSaving(tester, saving: true);
+        expect(find.text(onPhone), findsNothing);
+
+        answer.complete();
+        await answered(tester, () => server.answered == 1);
+        expectSaving(tester, saving: false);
+        expect(find.text(onPhone), findsNothing);
+        expect(status, findsNothing);
+        expect(find.text('Privacy zones saved.'), findsOneWidget);
+        await tester.pump(const Duration(seconds: 10));
+      });
+
+      testWidgets('a save that could not be sent then says the zones are on '
+          'this phone only', (tester) async {
+        final (server, sync) = await open(tester);
+        server.offline = true;
+
+        await tester.tap(find.byKey(const ValueKey('privacy-zones-save')));
+        await tester.pump();
+        await answered(tester, () => server.answered == 1);
+        expectSaving(tester, saving: false);
+        expect(sync.service!.isUniversalQueued('privacy_zones'), isTrue);
+        expect(tester.widget<Text>(status).data, onPhone);
+        expect(find.text('Privacy zones saved.'), findsNothing);
+        await tester.pump(const Duration(seconds: 10));
+      });
+    });
+
     testWidgets('zones still queued from an earlier visit are said on open',
         (tester) async {
       final service = _ZonesService([])..queued = true;
@@ -1019,6 +1108,34 @@ void main() {
       await expectClearAllReachable(tester, size, sideBar: 48);
     });
   });
+}
+
+/// The server behind a real [SettingsService]: answers each merge with what
+/// was sent, once [hold] completes, or not at all while [offline].
+class _MergeServer extends http.BaseClient {
+  Completer<void>? hold;
+  bool offline = false;
+  int merges = 0;
+  int answered = 0;
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    Object body = <String, dynamic>{};
+    if (request.url.path.contains('/rpc/merge_')) {
+      merges++;
+      await hold?.future;
+      answered++;
+      if (offline) throw http.ClientException('Failed host lookup');
+      body = (jsonDecode((request as http.Request).body) as Map)['p_changes']
+          as Object;
+    }
+    return http.StreamedResponse(
+      Stream.value(utf8.encode(jsonEncode(body))),
+      200,
+      headers: {'content-type': 'application/json'},
+      request: request,
+    );
+  }
 }
 
 class _ZonesService extends SettingsService {
