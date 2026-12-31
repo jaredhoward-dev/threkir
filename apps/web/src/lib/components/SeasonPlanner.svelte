@@ -298,13 +298,13 @@
 		<section class="panel" aria-labelledby="season-describe-title">
 			<h2 id="season-describe-title">{m('seasonPlanner.describeTitle')}</h2>
 			<p class="hint" id="season-describe-hint">{m('seasonPlanner.describeHint')}</p>
-			<label class="visually-hidden" for="season-describe">{m('seasonPlanner.describeTitle')}</label>
 			<textarea
 				id="season-describe"
 				bind:value={request}
 				rows="3"
 				{@attach charLimit(SEASON_REQUEST_MAX, () => request)}
 				placeholder={m('seasonPlanner.describePlaceholder')}
+				aria-labelledby="season-describe-title"
 				aria-describedby="season-describe-hint"
 				readonly={requestBusy}
 			></textarea>
@@ -395,17 +395,14 @@
 									{/each}
 								</select>
 							</div>
-							<div class="field goal">
-								<span class="goal-label" id="season-race-{row.key}-goal">{m('seasonPlanner.raceGoal')}</span>
-								<div class="goal-inputs" role="group" aria-labelledby="season-race-{row.key}-goal" aria-describedby="season-goal-hint">
-									<label class="visually-hidden" for="season-race-{row.key}-h">{m('seasonPlanner.goalHours')}</label>
-									<input id="season-race-{row.key}-h" type="number" min="0" max={RACE_GOAL_MAX_HOURS} bind:value={row.hours} placeholder={m('seasonPlanner.goalHoursShort')} aria-describedby="season-goal-hint" />
+							<div class="field goal" role="group" aria-labelledby="season-race-{row.key}-goal" aria-describedby="season-goal-hint">
+								<span class="field-label" id="season-race-{row.key}-goal">{m('seasonPlanner.raceGoal')}</span>
+								<div class="goal-inputs">
+									<input id="season-race-{row.key}-h" type="number" aria-label={m('seasonPlanner.goalHours')} min="0" max={RACE_GOAL_MAX_HOURS} bind:value={row.hours} placeholder={m('seasonPlanner.goalHoursShort')} aria-describedby="season-goal-hint" />
 									<span aria-hidden="true">:</span>
-									<label class="visually-hidden" for="season-race-{row.key}-m">{m('seasonPlanner.goalMinutes')}</label>
-									<input id="season-race-{row.key}-m" type="number" min="0" max="59" bind:value={row.minutes} placeholder={m('seasonPlanner.goalMinutesShort')} aria-describedby="season-goal-hint" />
+									<input id="season-race-{row.key}-m" type="number" aria-label={m('seasonPlanner.goalMinutes')} min="0" max="59" bind:value={row.minutes} placeholder={m('seasonPlanner.goalMinutesShort')} aria-describedby="season-goal-hint" />
 									<span aria-hidden="true">:</span>
-									<label class="visually-hidden" for="season-race-{row.key}-s">{m('seasonPlanner.goalSeconds')}</label>
-									<input id="season-race-{row.key}-s" type="number" min="0" max="59" bind:value={row.seconds} placeholder={m('seasonPlanner.goalSecondsShort')} aria-describedby="season-goal-hint" />
+									<input id="season-race-{row.key}-s" type="number" aria-label={m('seasonPlanner.goalSeconds')} min="0" max="59" bind:value={row.seconds} placeholder={m('seasonPlanner.goalSecondsShort')} aria-describedby="season-goal-hint" />
 								</div>
 							</div>
 						</div>
@@ -613,7 +610,7 @@
 		grid-column: 1 / -1;
 	}
 	.field label,
-	.goal-label {
+	.field-label {
 		font-size: 0.85rem;
 		color: var(--color-text-secondary);
 	}
