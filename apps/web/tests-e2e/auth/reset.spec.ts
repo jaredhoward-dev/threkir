@@ -74,8 +74,8 @@ test.describe('/auth/reset', () => {
 			await expect(resetPage.getByRole('heading', { name: 'Set a new password' }))
 				.toBeVisible({ timeout: 10_000 });
 
-			await resetPage.getByPlaceholder('New password', { exact: true }).fill(newPassword);
-			await resetPage.getByPlaceholder('Confirm new password').fill(newPassword);
+			await resetPage.getByLabel('New password', { exact: true }).fill(newPassword);
+			await resetPage.getByLabel('Confirm new password', { exact: true }).fill(newPassword);
 			await resetPage.getByRole('button', { name: 'Update password' }).click();
 			await resetPage.waitForURL(/\/dashboard/, { timeout: 15_000 });
 			await mailReader.close();
@@ -184,8 +184,8 @@ test.describe('/auth/reset', () => {
 			// form-validation step blocks the submit before the JS
 			// handler runs. The URL must NOT navigate to /dashboard and
 			// the form must stay on /auth/reset.
-			await resetPage.getByPlaceholder('New password', { exact: true }).fill('shrt');
-			await resetPage.getByPlaceholder('Confirm new password').fill('shrt');
+			await resetPage.getByLabel('New password', { exact: true }).fill('shrt');
+			await resetPage.getByLabel('Confirm new password', { exact: true }).fill('shrt');
 			await resetPage.getByRole('button', { name: 'Update password' }).click();
 			await resetPage.waitForTimeout(500);
 			expect(resetPage.url()).toContain('/auth/reset');

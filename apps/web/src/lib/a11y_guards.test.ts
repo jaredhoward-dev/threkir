@@ -358,28 +358,40 @@ test('accessibility: ToastContainer announces from permanently-mounted live regi
 	);
 });
 
-test('accessibility: login inputs carry programmatically associated labels', () => {
+test('accessibility: login and reset inputs carry visible, programmatically associated labels', () => {
 	// Reason: audit/accessibility High — the email + password inputs
 	// used `placeholder` only, which disappears as the user types
-	// and screen readers announce just "edit text". The password boxes
-	// are a component, which form_visible_label_guard cannot read.
-	const src = read('src/routes/login/+page.svelte');
-	for (const id of ['login-email', 'login-password', 'login-confirm-password']) {
-		assert.match(
+	// and screen readers announce just "edit text".
+	const pages = [
+		{
+			file: 'src/routes/login/+page.svelte',
+			labelClass: 'login-label',
+			ids: ['login-email', 'login-password', 'login-confirm-password'],
+		},
+		{
+			file: 'src/routes/auth/reset/+page.svelte',
+			labelClass: 'reset-label',
+			ids: ['reset-password', 'reset-confirm-password'],
+		},
+	];
+	for (const { file, labelClass, ids } of pages) {
+		const src = read(file);
+		for (const id of ids) {
+			assert.match(
+				src,
+				new RegExp(`<label\\s+for="${id}"\\s+class="${labelClass}">`),
+				`${file} must declare a visible <label for="${id}" class="${labelClass}">, not a hidden one.`,
+			);
+			assert.match(
+				src,
+				new RegExp(`id="${id}"`),
+				`${file} input must carry id="${id}" matching its label.`,
+			);
+		}
+		assert.doesNotMatch(
 			src,
-			new RegExp(`<label\\s+for="${id}"[^>]*>`),
-			`login page must declare a <label for="${id}"> so the input ` +
-				'has a programmatically associated name.',
-		);
-		assert.match(
-			src,
-			new RegExp(`<label\\s+for="${id}"\\s+class="login-label">`),
-			`the <label for="${id}"> must be the visible login-label, not a hidden one.`,
-		);
-		assert.match(
-			src,
-			new RegExp(`id="${id}"`),
-			`login page input must carry id="${id}" matching its label.`,
+			/<PasswordInput\b[^>]*\splaceholder=/,
+			`${file}: a password box under a visible label takes no placeholder that repeats it.`,
 		);
 	}
 });

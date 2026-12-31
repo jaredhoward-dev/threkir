@@ -28,6 +28,9 @@
 //    in no nested group and no `<label>`. A lone field under a legend is an
 //    ordinary field and owes a label of its own.
 //
+// A `PasswordInput` is a control like any other: the component draws one
+// `<input>` and takes its `id`, so it owes a `<label for>` on the page.
+//
 // A control nobody sees (`type="hidden"`, or a file input with `hidden` whose
 // button opens it) owes nothing (decisions § 3429).
 //
@@ -96,6 +99,7 @@ const FORMS = [
 	'routes/admin/park-alerts/+page.svelte',
 	'routes/admin/reports/+page.svelte',
 	'routes/auth/confirm-age/+page.svelte',
+	'routes/auth/reset/+page.svelte',
 	'routes/clubs/[slug]/events/[id]/board/+page.svelte',
 	'routes/clubs/[slug]/+page.svelte',
 	'routes/clubs/join/[token]/+page.svelte',
@@ -148,7 +152,7 @@ const COMPOSERS: typeof TOOLBAR_FILTERS_AWAITING_OWNER = {
 	]
 };
 
-const CONTROLS = new Set(['input', 'select', 'textarea']);
+const CONTROLS = new Set(['input', 'select', 'textarea', 'PasswordInput']);
 const VOID = new Set(['input', 'br', 'hr', 'img', 'meta', 'link', 'source', 'track', 'wbr', 'col']);
 const GRID_ROW = 'set-row';
 const GRID_HEAD = 'set-head';
@@ -401,6 +405,13 @@ test('the scanner fails a field named only by its placeholder or aria-label', ()
 	);
 	assert.equal(
 		unlabelledControls(
+			`<label class="visually-hidden" for="p">{t('a')}</label><PasswordInput id="p" placeholder={t('a')} />`
+		).length,
+		1,
+		'a password box named by its placeholder over a hidden label'
+	);
+	assert.equal(
+		unlabelledControls(
 			`<div role="group"><span class="field-label"><span class="visually-hidden">{t('a')}</span></span>` +
 				`<input aria-label="b" /><input aria-label="c" /></div>`
 		).length,
@@ -485,6 +496,10 @@ test('the scanner passes a wrapped field, a for/id pair and a captioned grid cel
 	);
 	assert.deepEqual(
 		unlabelledControls(`<MetricLabel metric="rpe" labelFor="{uid}-rpe" /><input id="{uid}-rpe" />`),
+		[]
+	);
+	assert.deepEqual(
+		unlabelledControls(`<label for="p" class="login-label">{t('a')}</label><PasswordInput id="p" bind:value={v} />`),
 		[]
 	);
 	assert.deepEqual(
@@ -604,7 +619,7 @@ test('every toolbar filter awaiting the owner, and every composer, is on a regis
 for (const file of FORMS) {
 	test(`${file}: every field has a visible label`, () => {
 		const source = readFileSync(join(SRC, file), 'utf8');
-		assert.ok(/<(input|select|textarea)\b/.test(markup(source)), 'the form has no fields to check');
+		assert.ok(/<(input|select|textarea|PasswordInput)\b/.test(markup(source)), 'the form has no fields to check');
 		let failures = unlabelledControls(source);
 		for (const { control, why } of [...(TOOLBAR_FILTERS_AWAITING_OWNER[file] ?? []), ...(COMPOSERS[file] ?? [])]) {
 			const waiting = failures.filter((f) => f.includes(control));
