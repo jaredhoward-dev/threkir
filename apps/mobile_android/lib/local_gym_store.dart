@@ -1480,7 +1480,22 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
           creates: earlier);
     }
     final version = landed.lastModifiedAt;
-    if (version.isAtSameMomentAs(stored.lastModifiedAt)) return;
+    if (version.isAtSameMomentAs(stored.lastModifiedAt)) {
+      // An app from before save ids was cut short between the workout and its
+      // sets. One whose sets were taken away since has another version.
+      if (saveId != null && landed.setCount == 0 && stored.sets.isNotEmpty) {
+        final answer = await fillGymSets(api, stored.id,
+            version: _stampOf(stored), sets: stored.sets);
+        return _settle(
+          stored,
+          answer.copy ??
+              (throw StateError(
+                  'gym workout ${stored.id} was deleted meanwhile')),
+          stored.notice,
+        );
+      }
+      return;
+    }
     // Still the version first made here: an edit kept by an app version that
     // did not record it.
     final asMade = parseServerTimestamp(stored.row['created_at']);
@@ -1817,12 +1832,17 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
   /// finished workout: what the runner threw away was the unfinished copy. So
   /// does one remembered over a sign-out ([carryOutDiscards]) and carried on
   /// elsewhere before this reached the account.
+  ///
+  /// One still open goes for good through [ApiClient.discardGymSession], so a
+  /// first save of it still on its way is refused (decisions § 3627).
   @override
   Future<void> pushDelete(ApiClient api, StoredGymWorkout stored) async {
     final owner = OfflineSyncStore.currentUserIdProvider?.call();
-    if (isOpenGymSession(stored.row['metadata'])) {
+    final id = stored.id;
+    final open = isOpenGymSession(stored.row['metadata']);
+    if (open) {
       final held =
-          (await api.saveGymWorkoutEdit(stored.id, seen: null)).copy;
+          (await api.saveGymWorkoutEdit(id, seen: null)).copy;
       final asOf = owner == null
           ? null
           : (await GymDiscardsOwed.load(owner))[stored.id];
@@ -1851,7 +1871,7 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
         DeletedItemKind.gymWorkout,
         stored.id,
         promise: deletePromiseOf(stored.id),
-        permanently: () => api.deleteGymWorkout(stored.id),
+        permanently: () => open ? api.discardGymSession(id) : api.deleteGymWorkout(id),
       ),
     );
     // Now, or one restored from Recently deleted would be deleted again.

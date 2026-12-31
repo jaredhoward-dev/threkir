@@ -232,6 +232,15 @@ class _Account extends ApiClient {
     deleted.add(id);
     deleteForGood(id);
   }
+
+  /// Deleted with the id held against a first save still on its way.
+  final discarded = <String>[];
+
+  @override
+  Future<void> discardGymSession(String id) async {
+    await deleteGymWorkout(id);
+    discarded.add(id);
+  }
 }
 
 Map<String, dynamic> _s(String name, int reps, double kg) => {
@@ -1052,6 +1061,43 @@ void main() {
     });
   }
 
+  test('a first save an older app cut short before its sets gets them, once',
+      () async {
+    final made = await phone.createLocal(
+      mark: phone.accountMark(),
+      startedAt: DateTime.utc(2026, 6, 2),
+      sets: [_in('Squat', 5, 100)],
+    );
+    account.put(made.id, []);
+    account.rows[made.id]!['last_modified_at'] =
+        made.lastModifiedAt.toIso8601String();
+    await phone.syncWithServer(account);
+    expect(repsOf(account.sets[made.id]!), [5]);
+    expect(phone.byId(made.id)!.syncState, SyncState.synced);
+    expect(repsOf(phone.byId(made.id)!.sets), [5]);
+  });
+
+  test('sets another device took away do not come back with a first save',
+      () async {
+    final made = await phone.createLocal(
+      mark: phone.accountMark(),
+      startedAt: DateTime.utc(2026, 6, 2),
+      sets: [_in('Squat', 5, 100)],
+    );
+    account.put(made.id, []);
+    await phone.syncWithServer(account);
+    expect(account.sets[made.id], isEmpty);
+    expect(phone.byId(made.id)!.sets, isEmpty);
+    expect(phone.hasPending, isFalse);
+  });
+
+  test('a finished workout is deleted plainly', () async {
+    await phone.deleteLocal('w');
+    await phone.syncWithServer(account);
+    expect(account.deleted, ['w']);
+    expect(account.discarded, isEmpty);
+  });
+
   test('an older database gets the save without an id, once', () async {
     account
       ..older = true
@@ -1520,10 +1566,11 @@ void main() {
           notice: GymWorkoutNotice.broughtBack);
     });
 
-    test('discarded while still open everywhere, it goes', () async {
+    test('discarded while still open everywhere, it goes, and its late first '
+        'save is refused', () async {
       await phone.deleteLocal('w');
       await phone.syncWithServer(account);
-      expect(account.deleted, ['w']);
+      expect(account.discarded, ['w']);
       expect(phone.byId('w'), isNull);
     });
 
