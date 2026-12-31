@@ -25,6 +25,15 @@ import { localStore } from '../core/browser_storage';
 export interface PendingChange {
 	isDevice: boolean;
 	changes: PrefsBag;
+	/// Names this entry so exactly it can be removed once it lands. Absent on
+	/// an entry stored before changes were queued ahead of being sent.
+	id?: string;
+}
+
+function stored(change: PendingChange): PendingChange {
+	const copy: PendingChange = { isDevice: change.isDevice, changes: { ...change.changes } };
+	if (typeof change.id === 'string' && change.id !== '') copy.id = change.id;
+	return copy;
 }
 
 /// Sync-read async-write interface so the SSR / test fallback can be
@@ -81,7 +90,7 @@ function decodeQueue(raw: string | null): PendingChange[] {
 				(e): e is PendingChange =>
 					!!e && typeof e === 'object' && typeof e.isDevice === 'boolean' && !!e.changes,
 			)
-			.map((e) => ({ isDevice: e.isDevice, changes: { ...e.changes } }));
+			.map(stored);
 	} catch {
 		return [];
 	}
@@ -139,7 +148,7 @@ export class LocalStoragePrefsCache implements PrefsCache {
 	appendPending(userId: string, deviceId: string, change: PendingChange): void {
 		try {
 			const queue = this.readPending(userId, deviceId);
-			queue.push({ isDevice: change.isDevice, changes: { ...change.changes } });
+			queue.push(stored(change));
 			this.store?.setItem(pendingKey(userId, deviceId), JSON.stringify(queue));
 		} catch {
 			// silent
@@ -210,13 +219,13 @@ export class InMemoryPrefsCache implements PrefsCache {
 
 	readPending(userId: string, deviceId: string): PendingChange[] {
 		const q = this.pending.get(pendingKey(userId, deviceId));
-		return q ? q.map((c) => ({ isDevice: c.isDevice, changes: { ...c.changes } })) : [];
+		return q ? q.map(stored) : [];
 	}
 
 	appendPending(userId: string, deviceId: string, change: PendingChange): void {
 		const key = pendingKey(userId, deviceId);
 		const q = this.pending.get(key) ?? [];
-		q.push({ isDevice: change.isDevice, changes: { ...change.changes } });
+		q.push(stored(change));
 		this.pending.set(key, q);
 	}
 

@@ -1,6 +1,7 @@
 // The offline queue of `settings.ts`, driven through a stand-in for the
 // Supabase client: pushes go out one at a time in the order the changes were
-// made, and a write that lands replaces only older queued values.
+// made, each is in the queue before it is sent and leaves it when it lands,
+// and a write that lands replaces only older queued values.
 
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -14,11 +15,16 @@ const offline: Answer = { data: null, error: { message: 'Failed to fetch' } };
 let merges: PrefsBag[] = [];
 let onMerge: (call: number, changes: PrefsBag) => Promise<Answer> | Answer = () => offline;
 let serverPrefs: PrefsBag = {};
+let afterRead: () => Promise<void> = async () => {};
 
 const read = {
 	select: () => read,
 	eq: () => read,
-	maybeSingle: async () => ({ data: { prefs: serverPrefs }, error: null }),
+	maybeSingle: async () => {
+		const row = { data: { prefs: serverPrefs }, error: null };
+		await afterRead();
+		return row;
+	},
 	upsert: async () => ({ error: null }),
 };
 
@@ -69,8 +75,11 @@ beforeEach(() => {
 	deviceId = settings.getDeviceId();
 	merges = [];
 	serverPrefs = {};
+	afterRead = async () => {};
 	onMerge = () => offline;
 });
+
+const inQueue = (): PrefsBag[] => cache.readPending(user, deviceId).map((c) => c.changes);
 
 test('a newer change that fails while an older one is being sent stays queued and in the bag', async () => {
 	const older = gate();
@@ -86,7 +95,7 @@ test('a newer change that fails while an older one is being sent stays queued an
 	older.open();
 	await Promise.all([first, second]);
 	assert.deepEqual(merges, [{ locale: 'de' }, { locale: 'fr' }]);
-	assert.deepEqual(cache.readPending(user, deviceId), [{ isDevice: false, changes: { locale: 'fr' } }]);
+	assert.deepEqual(inQueue(), [{ locale: 'fr' }]);
 	assert.equal(cache.readUniversal(user)?.locale, 'fr');
 });
 
@@ -100,9 +109,7 @@ test('a queued change is not replayed once a later write of the same key has lan
 
 	onMerge = (_call, changes) => ({ data: { ...changes }, error: null });
 	await updateUniversal(user, { locale: 'fr', run_goals: { g1: { distance_m: 9000 } } });
-	assert.deepEqual(cache.readPending(user, deviceId), [
-		{ isDevice: false, changes: { week_start_day: 1, run_goals: { g2: { distance_m: 2000 } } } },
-	]);
+	assert.deepEqual(inQueue(), [{ week_start_day: 1, run_goals: { g2: { distance_m: 2000 } } }]);
 	assert.deepEqual(cache.readUniversal(user), {
 		locale: 'fr',
 		week_start_day: 1,
@@ -142,7 +149,7 @@ test('a change made while the queue drains is sent after it, and what the drain 
 		{ map_style: 'dark' },
 		{ locale: 'fr' },
 	]);
-	assert.deepEqual(cache.readPending(user, deviceId), [{ isDevice: false, changes: { map_style: 'dark' } }]);
+	assert.deepEqual(inQueue(), [{ map_style: 'dark' }]);
 	assert.equal(loaded.universal.locale, 'fr', 'the load never hands back the older value');
 	assert.equal(cache.readUniversal(user)?.locale, 'fr');
 	assert.equal(cache.readUniversal(user)?.map_style, 'dark');
@@ -165,6 +172,125 @@ test('a refused change is undone without losing the changes waiting beside it', 
 	await assert.rejects(refused);
 	await queued;
 	assert.deepEqual(cache.readUniversal(user), { preferred_unit: 'km', locale: 'fr' });
+	assert.deepEqual(inQueue(), [{ locale: 'fr' }], 'the refused change left the queue, the other stayed');
+});
+
+test('a refused change made before the server ever answered keeps the change waiting behind it on screen', async () => {
+	const older = gate();
+	onMerge = async (call) => {
+		if (call !== 1) return offline;
+		await older.passed;
+		return { data: null, error: { message: 'check', code: '23514' }, status: 400 };
+	};
+	const cold = 'user-never-loaded';
+	const refused = updateUniversal(cold, { privacy_default: 'nobody' });
+	const waiting = updateUniversal(cold, { locale: 'fr' });
+	older.open();
+	await assert.rejects(refused);
+	await waiting;
+	assert.deepEqual(cache.readUniversal(cold), { locale: 'fr' });
+});
+
+test('a change is in the queue before it is sent, in the order made across both bags, and leaves it when it lands', async () => {
+	const first = gate();
+	onMerge = async (call, changes) => {
+		if (call === 1) await first.passed;
+		return { data: { ...changes }, error: null };
+	};
+	const sent = updateUniversal(user, { locale: 'de' });
+	const waits = settings.updateDevice(user, { map_style: 'dark' });
+	const last = updateUniversal(user, { privacy_zones: ['home'] });
+	await tick();
+	assert.deepEqual(merges, [{ locale: 'de' }]);
+	const stored = cache.readPending(user, deviceId);
+	assert.deepEqual(
+		stored.map((c) => [c.isDevice, c.changes]),
+		[
+			[false, { locale: 'de' }],
+			[true, { map_style: 'dark' }],
+			[false, { privacy_zones: ['home'] }],
+		],
+		'a tab closed now leaves all three for the next load',
+	);
+	assert.equal(new Set(stored.map((c) => c.id)).size, 3);
+	assert.ok(stored.every((c) => typeof c.id === 'string' && c.id !== ''));
+	first.open();
+	await Promise.all([sent, waits, last]);
+	assert.deepEqual(inQueue(), []);
+});
+
+test('what a closed tab left queued, with or without ids, is replayed once in order', async () => {
+	cache.appendPending(user, deviceId, { isDevice: false, changes: { locale: 'de' } });
+	cache.appendPending(user, deviceId, { id: 'kept-id', isDevice: false, changes: { week_start_day: 1 } });
+	cache.appendPending(user, deviceId, { isDevice: false, changes: { map_style: 'dark' } });
+	onMerge = (call, changes) => (call === 2 ? offline : { data: { ...serverPrefs, ...changes }, error: null });
+	await loadSettings(user);
+	assert.deepEqual(merges, [{ locale: 'de' }, { week_start_day: 1 }]);
+	const left = cache.readPending(user, deviceId);
+	assert.deepEqual(left.map((c) => c.changes), [{ week_start_day: 1 }, { map_style: 'dark' }]);
+	assert.equal(left[0].id, 'kept-id');
+	assert.ok(typeof left[1].id === 'string' && left[1].id !== '', 'an entry stored without an id is given one');
+
+	merges = [];
+	onMerge = (_call, changes) => ({ data: { ...changes }, error: null });
+	await loadSettings(user);
+	assert.deepEqual(merges, [{ week_start_day: 1 }, { map_style: 'dark' }]);
+	assert.deepEqual(inQueue(), []);
+	await loadSettings(user);
+	assert.equal(merges.length, 2, 'nothing is replayed twice');
+});
+
+test('a load whose rows were read before a write landed does not put the older bag back', async () => {
+	serverPrefs = { locale: 'en', week_start_day: 1 };
+	await loadSettings(user);
+	const reads = gate();
+	const reading = gate();
+	afterRead = async () => {
+		reading.open();
+		await reads.passed;
+	};
+	const load = loadSettings(user);
+	await reading.passed;
+	onMerge = () => ({ data: { locale: 'fr', week_start_day: 1, map_style: 'dark' }, error: null });
+	await updateUniversal(user, { locale: 'fr' });
+	reads.open();
+	const loaded = await load;
+	assert.deepEqual(cache.readUniversal(user), { locale: 'fr', week_start_day: 1, map_style: 'dark' });
+	assert.equal(loaded.universal.locale, 'fr');
+
+	afterRead = async () => {};
+	serverPrefs = { locale: 'it' };
+	assert.equal((await loadSettings(user)).universal.locale, 'it', 'the next load is stamped as usual');
+});
+
+test('an older queued "clear every goal" is replayed with the goals written after it put back', async () => {
+	await updateUniversal(user, { run_goals: null });
+	onMerge = (_call, changes) => ({ data: { ...changes }, error: null });
+	await updateUniversal(user, { run_goals: { g1: { distance_m: 5000 } } });
+	assert.deepEqual(inQueue(), [{ run_goals: null }, { run_goals: { g1: { distance_m: 5000 } } }]);
+	merges = [];
+	await loadSettings(user);
+	assert.deepEqual(merges, [{ run_goals: null }, { run_goals: { g1: { distance_m: 5000 } } }]);
+	assert.deepEqual(inQueue(), []);
+});
+
+test('an older queued clear of every goal is kept, with the goals stored after it queued again behind it', () => {
+	const queue = [
+		{ id: 'a', isDevice: false, changes: { run_goals: null, locale: 'de' } },
+		{ id: 'b', isDevice: false, changes: { run_goals: { g2: { distance_m: 2000 } } } },
+	];
+	const kept = withoutSuperseded(queue, false, { run_goals: { g1: { distance_m: 9000 }, g3: null } });
+	assert.deepEqual(
+		kept.map((c) => c.changes),
+		[
+			{ run_goals: null, locale: 'de' },
+			{ run_goals: { g2: { distance_m: 2000 } } },
+			{ run_goals: { g1: { distance_m: 9000 } } },
+		],
+	);
+	assert.equal(kept[0].id, 'a');
+	assert.deepEqual(withoutSuperseded(queue, false, { run_goals: { g3: null } }), queue);
+	assert.deepEqual(withoutSuperseded(queue, true, { run_goals: { g1: { distance_m: 1 } } }), queue);
 });
 
 test('a stored key supersedes only its own bag, goal by goal, and never the weekly claim', () => {

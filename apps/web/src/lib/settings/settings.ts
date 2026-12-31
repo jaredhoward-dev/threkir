@@ -102,19 +102,54 @@ function inOrder<T>(task: () => Promise<T>): Promise<T> {
 /// Changes written to the cache whose push has not settled yet.
 interface Waiting {
 	userId: string;
-	change: PendingChange;
+	change: PendingChange & { id: string };
 }
 const unsettled: Waiting[] = [];
 
-function wait(userId: string, change: PendingChange): Waiting {
-	const waiting = { userId, change };
+/// Ids of queue entries this page wrote ahead of a push that has not settled:
+/// the drain leaves them to their own push. Empty after a reload, so
+/// everything a closed tab left in the queue is drained.
+const sending = new Set<string>();
+
+/// Writes that have settled, per user, so `loadSettings` can tell that the
+/// rows it read may be older than what the runner just did.
+const settledWrites = new Map<string, number>();
+
+let made = 0;
+
+function newId(): string {
+	const random = Math.floor(Math.random() * 0x100000000).toString(36);
+	return `${Date.now().toString(36)}-${(made++).toString(36)}-${random}`;
+}
+
+/// The change takes its place in the queue before it is sent, so one still
+/// waiting its turn when the tab closes is replayed by the next load.
+function wait(cache: PrefsCache, userId: string, deviceId: string, isDevice: boolean, changes: PrefsBag): Waiting {
+	const waiting: Waiting = { userId, change: { id: newId(), isDevice, changes } };
 	unsettled.push(waiting);
+	sending.add(waiting.change.id);
+	cache.appendPending(userId, deviceId, waiting.change);
 	return waiting;
 }
 
 function settle(waiting: Waiting): void {
+	sending.delete(waiting.change.id);
 	const at = unsettled.indexOf(waiting);
-	if (at !== -1) unsettled.splice(at, 1);
+	if (at === -1) return;
+	unsettled.splice(at, 1);
+	settledWrites.set(waiting.userId, (settledWrites.get(waiting.userId) ?? 0) + 1);
+}
+
+function rewriteQueue(cache: PrefsCache, userId: string, deviceId: string, queue: readonly PendingChange[]): void {
+	cache.clearPending(userId, deviceId);
+	for (const change of queue) cache.appendPending(userId, deviceId, change);
+}
+
+function dropQueued(cache: PrefsCache, userId: string, deviceId: string, ids: ReadonlySet<string>): void {
+	if (ids.size === 0) return;
+	const queue = cache.readPending(userId, deviceId);
+	const kept = queue.filter((c) => c.id === undefined || !ids.has(c.id));
+	if (kept.length !== queue.length) rewriteQueue(cache, userId, deviceId, kept);
 }
 
 /// The bags as the server last returned them, universal under the user id and
@@ -131,8 +166,12 @@ function withUnsent(
 	isDevice: boolean,
 ): PrefsBag {
 	let out = bag;
-	const waiting = unsettled.filter((w) => w.userId === userId).map((w) => w.change);
-	for (const change of [...cache.readPending(userId, deviceId), ...waiting]) {
+	const queue = cache.readPending(userId, deviceId);
+	const queued = new Set(queue.map((c) => c.id));
+	const waiting = unsettled
+		.filter((w) => w.userId === userId && !queued.has(w.change.id))
+		.map((w) => w.change);
+	for (const change of [...queue, ...waiting]) {
 		if (change.isDevice === isDevice) out = applyPrefsChanges(out, change.changes);
 	}
 	return out;
@@ -148,7 +187,10 @@ function isBag(value: unknown): value is PrefsBag {
 /// guarantees. An entry left with no key is dropped. `run_goals` is merged a
 /// level down, so a stored goal replaces only the same goal id in an older
 /// entry, and `new_weekly_goal` is kept because the server decides what it
-/// becomes. Mirrors `withoutSupersededSettings` in
+/// becomes. An older entry that clears the whole `run_goals` key cannot be
+/// trimmed to spare the newer goals, so it is kept and the stored goals are
+/// queued again behind it: the replay clears, then puts back what was written
+/// after the clear. Mirrors `withoutSupersededSettings` in
 /// `packages/api_client/lib/src/settings_service.dart`.
 export function withoutSuperseded(
 	queue: readonly PendingChange[],
@@ -156,6 +198,7 @@ export function withoutSuperseded(
 	stored: PrefsBag,
 ): PendingChange[] {
 	const kept: PendingChange[] = [];
+	let clearedBefore = false;
 	for (const entry of queue) {
 		if (entry.isDevice !== isDevice) {
 			kept.push(entry);
@@ -171,12 +214,22 @@ export function withoutSuperseded(
 			if (key !== 'run_goals' || !isBag(newer)) continue;
 			if (!isBag(older)) {
 				rest[key] = older;
+				clearedBefore = true;
 				continue;
 			}
 			const goals = Object.entries(older).filter(([id]) => !(id in newer));
 			if (goals.length > 0) rest[key] = Object.fromEntries(goals);
 		}
-		if (Object.keys(rest).length > 0) kept.push({ isDevice, changes: rest });
+		if (Object.keys(rest).length > 0) {
+			kept.push(entry.id === undefined ? { isDevice, changes: rest } : { id: entry.id, isDevice, changes: rest });
+		}
+	}
+	const newer = stored.run_goals;
+	if (clearedBefore && isBag(newer)) {
+		const again = Object.entries(newer).filter(([, goal]) => goal !== null && goal !== undefined);
+		if (again.length > 0) {
+			kept.push({ id: newId(), isDevice, changes: { run_goals: Object.fromEntries(again) } });
+		}
 	}
 	return kept;
 }
@@ -191,13 +244,15 @@ function landed(
 	stamped: boolean,
 ): void {
 	settle(waiting);
-	const { isDevice, changes } = waiting.change;
+	const { id, isDevice, changes } = waiting.change;
 	const queue = cache.readPending(userId, deviceId);
-	const kept = withoutSuperseded(queue, isDevice, changes);
-	if (JSON.stringify(kept) !== JSON.stringify(queue)) {
-		cache.clearPending(userId, deviceId);
-		for (const change of kept) cache.appendPending(userId, deviceId, change);
-	}
+	const at = queue.findIndex((c) => c.id === id);
+	const isNewer = (c: PendingChange): boolean => c.id !== undefined && sending.has(c.id);
+	// Everything ahead of this change in the queue was made before it.
+	const older = at === -1 ? queue.filter((c) => !isNewer(c)) : queue.slice(0, at);
+	const newer = at === -1 ? queue.filter(isNewer) : queue.slice(at + 1);
+	const kept = [...withoutSuperseded(older, isDevice, changes), ...newer];
+	if (JSON.stringify(kept) !== JSON.stringify(queue)) rewriteQueue(cache, userId, deviceId, kept);
 	if (!stamped) return;
 	if (isDevice) {
 		const bag = cache.readDevice(userId, deviceId) ?? {};
@@ -218,9 +273,12 @@ function undone(
 	base: PrefsBag,
 ): PrefsBag {
 	settle(waiting);
+	dropQueued(cache, userId, deviceId, new Set([waiting.change.id]));
 	const isDevice = waiting.change.isDevice;
 	const server = serverBags.get(isDevice ? `${userId}/${deviceId}` : userId);
-	return server ? withUnsent(cache, userId, deviceId, server, isDevice) : base;
+	// With no answer from the server yet, the bag from before this change
+	// stands in for it; changes made since are still waiting and go back on.
+	return withUnsent(cache, userId, deviceId, server ?? base, isDevice);
 }
 
 /// The cache as one settings call sees it: once `dropUserCache(userId)`
@@ -253,6 +311,7 @@ export function peekCachedSettings(userId: string): LoadedSettings {
 export async function loadSettings(userId: string): Promise<LoadedSettings> {
 	const { id: deviceId, saved: deviceSaved } = deviceIdentity();
 	const cache = cacheFor(userId);
+	const writesBefore = settledWrites.get(userId) ?? 0;
 
 	// Always attempt the server fetch so external mutations (mobile
 	// edit, another tab, service-role write) are visible. The cache is
@@ -325,10 +384,17 @@ export async function loadSettings(userId: string): Promise<LoadedSettings> {
 			? ((deviceRes.data?.prefs as PrefsBag | null) ?? {})
 			: (cache.readDevice(userId, deviceId) ?? {});
 
-		cache.writeUniversal(userId, universal);
-		cache.writeDevice(userId, deviceId, device);
-		serverBags.set(userId, universal);
-		if (deviceRes) serverBags.set(`${userId}/${deviceId}`, device);
+		// A change the runner made while these reads were out is newer than
+		// what they returned, and its own push stamps the cache with the
+		// server's merged bag.
+		const overtaken =
+			(settledWrites.get(userId) ?? 0) !== writesBefore || unsettled.some((w) => w.userId === userId);
+		if (!overtaken) {
+			cache.writeUniversal(userId, universal);
+			cache.writeDevice(userId, deviceId, device);
+			serverBags.set(userId, universal);
+			if (deviceRes) serverBags.set(`${userId}/${deviceId}`, device);
+		}
 		await inOrder(() => drainPending(cache, userId, deviceId));
 
 		// Read back: a change made offline has just been sent, or is still
@@ -369,19 +435,16 @@ export async function updateUniversal(userId: string, changes: PrefsBag): Promis
 	cache.writeUniversal(userId, merged);
 
 	// The change shows at once; its push waits for every earlier one.
-	const waiting = wait(userId, { isDevice: false, changes });
+	const waiting = wait(cache, userId, deviceId, false, changes);
 	await inOrder(() =>
 		pushOrQueue({
 			push: async () =>
 				landed(cache, userId, deviceId, waiting, await pushUniversal(cache, userId, changes)),
-			// Queue the change verbatim so a future `loadSettings` drains it
-			// against a fresh server bag. Storing the *changes* (not the merged
-			// result) means a concurrent write from another device isn't
-			// clobbered on replay.
-			queue: () => {
-				settle(waiting);
-				cache.appendPending(userId, deviceId, waiting.change);
-			},
+			// The change is already in the queue, verbatim, so a future
+			// `loadSettings` drains it against a fresh server bag. Storing the
+			// *changes* (not the merged result) means a concurrent write from
+			// another device isn't clobbered on replay.
+			queue: () => settle(waiting),
 			rollback: () =>
 				cache.writeUniversal(userId, undone(cache, userId, deviceId, waiting, base)),
 		}),
@@ -400,7 +463,7 @@ export async function updateDevice(userId: string, changes: PrefsBag): Promise<P
 	const merged = applyPrefsChanges(base, changes);
 	cache.writeDevice(userId, deviceId, merged);
 
-	const waiting = wait(userId, { isDevice: true, changes });
+	const waiting = wait(cache, userId, deviceId, true, changes);
 	await inOrder(() =>
 		pushOrQueue({
 			push: async () =>
@@ -411,10 +474,7 @@ export async function updateDevice(userId: string, changes: PrefsBag): Promise<P
 					waiting,
 					await pushDevice(cache, userId, deviceId, changes),
 				),
-			queue: () => {
-				settle(waiting);
-				cache.appendPending(userId, deviceId, waiting.change);
-			},
+			queue: () => settle(waiting),
 			rollback: () =>
 				cache.writeDevice(userId, deviceId, undone(cache, userId, deviceId, waiting, base)),
 		}),
@@ -482,7 +542,13 @@ async function pushDevice(
 }
 
 async function drainPending(cache: PrefsCache, userId: string, deviceId: string): Promise<void> {
-	const queue = cache.readPending(userId, deviceId);
+	let stored = cache.readPending(userId, deviceId);
+	// Ids given here must be the ones the next read finds.
+	if (stored.some((c) => c.id === undefined)) {
+		stored = stored.map((c) => (c.id === undefined ? { ...c, id: newId() } : c));
+		rewriteQueue(cache, userId, deviceId, stored);
+	}
+	const queue = stored.filter((c) => !sending.has(c.id ?? ''));
 	const unsent =
 		queue.length === 0
 			? []
@@ -495,8 +561,9 @@ async function drainPending(cache: PrefsCache, userId: string, deviceId: string)
 					}
 				});
 	if (unsent.length !== queue.length) {
-		cache.clearPending(userId, deviceId);
-		for (const change of unsent) cache.appendPending(userId, deviceId, change);
+		const left = new Set(unsent.map((c) => c.id));
+		const sent = queue.map((c) => c.id ?? '').filter((id) => !left.has(id));
+		dropQueued(cache, userId, deviceId, new Set(sent));
 	}
 	if (unsent.length === 0 && !unsettled.some((w) => w.userId === userId)) return;
 	// The bags were just replaced by the server's, which lacks these.
