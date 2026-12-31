@@ -1608,11 +1608,7 @@
 					plan: {
 						startIso: plan.start_date,
 						todayIso: today,
-						trainingDaysIso: workouts.filter((w) => w.kind !== 'rest').map((w) => w.scheduled_date),
-						activities: recentRuns.map((r) => ({
-							dayIso: formatISO(new Date(r.started_at)),
-							type: r.activity_type ?? null
-						}))
+						trainingDaysIso: workouts.filter((w) => w.kind !== 'rest').map((w) => w.scheduled_date)
 					}
 				})
 			: null

@@ -22,6 +22,7 @@
 		headlineChange,
 		latestAdjustment,
 		occurrenceHandled,
+		pauseInReach,
 		resultAdjustmentLines,
 		revertOutcome,
 		type AdjustmentLine,
@@ -32,6 +33,7 @@
 		applyPlanAdjustment,
 		coachLinkIsActive,
 		listPlanAdjustments,
+		planReturnState,
 		revertPlanAdjustment
 	} from '#lib/training/plan_adjustments_client.ts';
 	import type { ReplanWeek } from '#lib/training/plan_replan.ts';
@@ -129,13 +131,16 @@
 		try {
 			let rows: AdjustmentRow[] = await listPlanAdjustments(planId);
 			if (mine !== run) return;
+			const back = pauseInReach(pause, today) ? await planReturnState(planId) : null;
+			if (mine !== run) return;
 			let result: AutoAdjustResult | null = null;
 			try {
 				result = autoAdjustPlan({
 					planId,
 					weeks: weeks(),
 					todayIso: today,
-					pause,
+					pause: back?.spent ? null : pause,
+					easedIds: back?.easedIds,
 					handledKeys: handledOccurrenceKeys(rows),
 					answeredIds,
 					structures: structures()

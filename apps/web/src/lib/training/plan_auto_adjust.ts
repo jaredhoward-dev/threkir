@@ -94,6 +94,9 @@ export interface AutoAdjustInput {
 	/// The missed workouts the runner already answered through the missed
 	/// workout prompt ("Let it go" or "Make it up"). They start nothing.
 	answeredIds?: readonly string[];
+	/// The workouts already eased for this pause (`plan_return_state`). They
+	/// are not eased again: whoever changed one since owns it.
+	easedIds?: readonly string[];
 	/// The stored steps (`plan_workouts.structure`) by workout id. A workout
 	/// not in it has none.
 	structures?: Readonly<Record<string, unknown>>;
@@ -134,6 +137,7 @@ interface Frame {
 	pause: { fromIso: string; untilIso: string; days: number } | null;
 	handled: ReadonlySet<string>;
 	answered: ReadonlySet<string>;
+	eased: ReadonlySet<string>;
 	structures: Readonly<Record<string, unknown>>;
 	/// The past days a plan workout was done on.
 	doneDays: string[];
@@ -278,7 +282,7 @@ function pauseReturn(f: Frame): AutoAdjustResult | null {
 	const changes: AutoAdjustChange[] = [];
 	for (const { week: w, wo } of f.slots) {
 		if (wo.scheduledDate < pause.untilIso || wo.scheduledDate > lastEased) continue;
-		if (!canChange(f, w, wo) || FIXED_KINDS.has(wo.kind)) continue;
+		if (!canChange(f, w, wo) || FIXED_KINDS.has(wo.kind) || f.eased.has(wo.id)) continue;
 		const target = wo.targetDistanceM ?? 0;
 		if (target <= FLOOR_M) continue;
 		const eased = Math.max(FLOOR_M, Math.floor((target * factor) / 100) * 100);
@@ -449,6 +453,7 @@ export function autoAdjustPlan(input: AutoAdjustInput): AutoAdjustResult | null 
 				: null,
 		handled: new Set(input.handledKeys ?? []),
 		answered: new Set(input.answeredIds ?? []),
+		eased: new Set(input.easedIds ?? []),
 		structures: input.structures ?? {},
 		doneDays: [],
 		firstDay,

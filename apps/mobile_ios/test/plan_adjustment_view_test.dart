@@ -66,22 +66,18 @@ AutoAdjustPause? _pause(Object? pref,
 const _underWay = PlanStart(
     startIso: '2026-01-05',
     todayIso: '2026-03-20',
-    trainingDaysIso: [],
-    activities: []);
+    trainingDaysIso: []);
 
 /// A plan of three sessions a week from [startIso], whose first day is a
 /// rest day, read on its first day unless [todayIso] says otherwise.
 PlanStart _startedOver(String startIso,
     {String? todayIso,
-    List<String> runDays = const [],
-    String? type = 'run',
     List<String>? trainingDaysIso}) {
   String day(int n) => shiftIsoDate(startIso, n);
   return PlanStart(
       startIso: startIso,
       todayIso: todayIso ?? startIso,
-      trainingDaysIso: trainingDaysIso ?? [day(5), day(1), day(3), day(8)],
-      activities: [for (final d in runDays) (dayIso: d, type: type)]);
+      trainingDaysIso: trainingDaysIso ?? [day(5), day(1), day(3), day(8)]);
 }
 
 List<String>? _back(PlanStart plan,
@@ -660,19 +656,19 @@ void main() {
   });
 
   test(
-      'a plan started over after 28 days away is back on its first session, '
-      'whichever pause it was', () {
+      'a plan started over after 28 days away is back on its first session', () {
     for (final start in ['2026-03-01', '2026-03-09', '2026-04-20']) {
       final back = ['2026-02-01', shiftIsoDate(start, 1)];
       expect(_back(_startedOver(start), resumed: _days28), back);
-      expect(_back(_startedOver(start), kept: _days28), back);
     }
   });
 
   test(
-      'a kept break of 27 days is forgotten by a plan started over, not by '
-      'one under way', () {
-    expect(_back(_startedOver('2026-03-01'), kept: _days27), isNull);
+      'a kept break counts for a plan under way, and through the plan row once '
+      'it is started over', () {
+    for (final kept in [_days27, _days28]) {
+      expect(_back(_startedOver('2026-03-01'), kept: kept), isNull);
+    }
     expect(_back(_startedOver('2026-02-28'), kept: _days27),
         ['2026-02-02', '2026-03-01']);
     expect(_back(_startedOver('2026-02-28'), kept: _days28),
@@ -698,56 +694,12 @@ void main() {
   });
 
   test(
-      'a runner who has been running again for a week is not back from a '
-      'layoff', () {
-    // The first session is on 2026-03-24, so the week before it is 18 to 23.
-    List<bool> read(List<String> runs,
-        [String today = '2026-03-24', String? type = 'run']) {
-      final plan = _startedOver('2026-03-23',
-          todayIso: today, runDays: runs, type: type);
-      return [
-        _back(plan, resumed: _days28) != null,
-        _back(plan, kept: _days28) != null,
-      ];
-    }
-
-    const month = [
-      '2026-02-28',
-      '2026-03-06',
-      '2026-03-12',
-      '2026-03-17',
-      '2026-03-23',
-    ];
-    expect(read(month), [false, false]);
-    expect(read(month, '2026-03-24', 'stroller'), [false, false]);
-    expect(read(month, '2026-03-24', null), [false, false]);
-    for (final type in ['walk', 'hike', 'cycle']) {
-      expect(read(month, '2026-03-24', type), [true, true], reason: type);
-    }
-    expect(read(month.sublist(0, 4)), [true, true],
-        reason: 'three days, and one inside the pause');
-    expect(read(month.sublist(1, 4)), [true, true], reason: 'three days');
-    expect(read(['2026-03-06', '2026-03-06', '2026-03-12', '2026-03-17']),
-        [true, true],
-        reason: 'two on one day');
-    expect(read(['2026-03-17', '2026-03-19', '2026-03-21', '2026-03-23']),
-        [false, false]);
-    expect(read(['2026-03-18', '2026-03-19', '2026-03-21', '2026-03-23']),
-        [true, true],
-        reason: 'under a week');
-    expect(
-        read(['2026-03-24', '2026-03-26', '2026-03-28', '2026-03-31'],
-            '2026-04-02'),
-        [true, true],
-        reason: 'runs of the new start itself');
-
-    const before = ['2026-03-02', '2026-03-03', '2026-03-05', '2026-03-07'];
-    List<String>? later(List<String> runs) => _back(
-        _startedOver('2026-04-03', todayIso: '2026-04-04', runDays: runs),
-        resumed: _days28);
-    expect(later(before), isNotNull,
-        reason: 'stopped again: 28 days hold only two of them');
-    expect(later([for (final d in before) shiftIsoDate(d, 5)]), isNull);
+      'the server is asked about a pause while its week back is ahead or under '
+      'way', () {
+    expect(pauseInReach(null, '2026-03-01'), isFalse);
+    expect(pauseInReach(_days28, '2026-02-20'), isTrue);
+    expect(pauseInReach(_days28, '2026-03-07'), isTrue);
+    expect(pauseInReach(_days28, '2026-03-08'), isFalse);
   });
 
   test(

@@ -706,3 +706,13 @@ test('autoAdjustPlan: a plan started over after a layoff has its first week halv
 	assert.equal(autoAdjustPlan(plan({ today: '2031-03-04', pause, applied: [result] })), null);
 	assert.equal(autoAdjustPlan(plan({ today: '2031-03-04', pause, revertedKeys: [result.occurrenceKey] })), null);
 });
+
+test('autoAdjustPlan: a workout already eased for the pause is not eased again', () => {
+	const pause = { fromIso: '2031-01-20', untilIso: '2031-03-03' };
+	const input = { ...plan({ today: '2031-03-03', pause }), easedIds: ['w0d1', 'w0d6'] };
+	const result = autoAdjustPlan(input);
+	assert.ok(result);
+	assert.deepEqual(result.changes.map((c) => c.workoutId), ['w0d0', 'w0d2', 'w0d3', 'w0d5']);
+	const all = ['w0d0', 'w0d1', 'w0d2', 'w0d3', 'w0d5', 'w0d6'];
+	assert.equal(autoAdjustPlan({ ...input, easedIds: all }), null);
+});
