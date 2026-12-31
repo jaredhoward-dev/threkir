@@ -2766,7 +2766,7 @@
 
 	.event-row {
 		display: grid;
-		grid-template-columns: 4.5rem 1fr auto;
+		grid-template-columns: 4.5rem minmax(0, 1fr) auto;
 		align-items: center;
 		gap: 1rem;
 		padding: 0.8rem 1rem;
@@ -3259,6 +3259,25 @@
 		}
 		.hero-logo {
 			align-items: flex-start;
+		}
+		.hero-actions :global(.action-menu),
+		.hero-actions :global(.action-menu-trigger) {
+			min-width: 0;
+			max-width: 100%;
+		}
+		.hero-actions :global(.action-menu-trigger) {
+			padding-inline: var(--space-sm);
+			gap: var(--space-2xs);
+		}
+		.event-row {
+			grid-template-columns: minmax(0, 1fr);
+			gap: 0.4rem;
+		}
+		.event-date {
+			align-items: flex-start;
+		}
+		.event-main h3 {
+			overflow-wrap: anywhere;
 		}
 	}
 

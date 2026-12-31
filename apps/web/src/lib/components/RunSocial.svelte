@@ -637,6 +637,7 @@
 
 	.kudos-row {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--space-md);
 		padding-bottom: var(--space-sm);

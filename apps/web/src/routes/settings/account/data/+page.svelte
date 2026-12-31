@@ -504,7 +504,7 @@
 
 <style>
 	.card { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-lg); padding: var(--space-lg); margin-bottom: var(--space-xl); }
-	.page { max-width: 720px; }
+	.page { padding: var(--page-padding-y) var(--page-padding-x); max-width: calc(720px + 2 * var(--page-padding-x)); }
 	.choices { border: 0; padding: 0; margin: 0 0 var(--space-md); display: grid; gap: var(--space-sm); }
 	.choice {
 		display: flex;
@@ -528,4 +528,7 @@
 	.other-formats summary { cursor: pointer; font-weight: 600; margin-bottom: var(--space-sm); }
 	.warn-text { color: var(--color-warning-text); font-size: 0.85rem; margin-top: var(--space-sm); }
 	.notice-row { display: flex; gap: var(--space-sm); align-items: center; flex-wrap: wrap; margin-bottom: var(--space-md); }
+	@media (max-width: 26rem) {
+		.card { padding: var(--space-md); }
+	}
 </style>
