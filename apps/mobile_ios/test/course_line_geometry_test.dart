@@ -194,6 +194,134 @@ void main() {
       expect(placeCourseDistanceMarks(line, zoom: 15, unitMetres: 1000),
           hasLength(12));
     });
+
+    group('a pill too tall for the line', () {
+      const large = (width: 62.0, height: 32.0);
+
+      /// The box a mark's pill of [size] fills at [zoom].
+      ({double left, double top, double right, double bottom}) box(
+          CourseDistanceMark m, CoursePillSize size, double zoom) {
+        final p = projectCoursePoint((lat: m.lat, lng: m.lng), zoom);
+        return (
+          left: p.x + m.dx - size.width / 2,
+          top: p.y + m.dy - size.height / 2,
+          right: p.x + m.dx + size.width / 2,
+          bottom: p.y + m.dy + size.height / 2,
+        );
+      }
+
+      void expectClear(List<CoursePoint> line, List<CourseDistanceMark> marks,
+          CoursePillSize size, double zoom) {
+        final boxes = [for (final m in marks) box(m, size, zoom)];
+        for (var i = 0; i < boxes.length; i++) {
+          for (var j = i + 1; j < boxes.length; j++) {
+            final a = boxes[i];
+            final b = boxes[j];
+            expect(
+              a.right <= b.left ||
+                  b.right <= a.left ||
+                  a.bottom <= b.top ||
+                  b.bottom <= a.top,
+              isTrue,
+              reason: '${marks[i].label} and ${marks[j].label} overlap',
+            );
+          }
+          for (var k = 1; k < line.length; k++) {
+            final p = projectCoursePoint(line[k - 1], zoom);
+            final q = projectCoursePoint(line[k], zoom);
+            for (var t = 0; t <= 20; t++) {
+              final x = p.x + (q.x - p.x) * t / 20;
+              final y = p.y + (q.y - p.y) * t / 20;
+              final b = boxes[i];
+              expect(x > b.left && x < b.right && y > b.top && y < b.bottom,
+                  isFalse,
+                  reason: '${marks[i].label} covers the line');
+            }
+          }
+        }
+      }
+
+      test('one that fits sits on the line, where it always did', () {
+        final line = _straight(3500, steps: 35);
+        final out = placeCourseDistanceMarks(line,
+            zoom: 16,
+            unitMetres: 1000,
+            pillSize: (_) => (width: 40, height: 18));
+        expect([for (final m in out) (m.label, m.dx, m.dy)],
+            [(1, 0.0, 0.0), (2, 0.0, 0.0), (3, 0.0, 0.0)]);
+      });
+
+      test('one that does not stands beside it, 9 px off its point', () {
+        final line = _straight(3500, steps: 35);
+        final out = placeCourseDistanceMarks(line,
+            zoom: 14, unitMetres: 1000, pillSize: (_) => large);
+        expect([for (final m in out) m.label], [1, 2, 3]);
+        for (final m in out) {
+          expect(m.dx.abs(), 31 + 9);
+          expect(m.dy, 0);
+        }
+        expectClear(line, out, large, 14);
+      });
+
+      test('on a loop it stands inside, or outside by no more than the '
+          'framing, so a map framed on the course keeps it whole', () {
+        // A 4 km square, its corners between the marks.
+        final line = [
+          _north(0),
+          _north(500),
+          _north(500, east: 1000),
+          _north(-500, east: 1000),
+          _north(-500),
+          _north(0),
+        ];
+        const zoom = 14.0;
+        final out = placeCourseDistanceMarks(line,
+            zoom: zoom, unitMetres: 1000, pillSize: (_) => large);
+        expect(out.length, greaterThan(1));
+        // The best ranked is placed first, on the inside.
+        final best = out.singleWhere((m) => m.label == 2);
+        expect(best.dx, lessThan(0));
+        expect(best.dy, 0);
+        expectClear(line, out, large, zoom);
+        final corner = projectCoursePoint(_north(500), zoom);
+        final far = projectCoursePoint(_north(-500, east: 1000), zoom);
+        for (final m in out) {
+          final b = box(m, large, zoom);
+          expect(b.left, greaterThan(corner.x - 28));
+          expect(b.right, lessThan(far.x + 28));
+          expect(b.top, greaterThan(corner.y - 28));
+          expect(b.bottom, lessThan(far.y + 28));
+        }
+      });
+
+      test('the gap grows with it, and a mark with no free side is left out',
+          () {
+        final line = _straight(12000, steps: 120);
+        // About 60 px a kilometre: room for every pill at ordinary text, and
+        // at twice the height the marks keep 85 px, so every other one goes.
+        final out = placeCourseDistanceMarks(line,
+            zoom: 13, unitMetres: 1000, pillSize: (_) => large);
+        expect([for (final m in out) m.label], containsAll([5, 10]));
+        expect(out.length, lessThan(8));
+        expectClear(line, out, large, 13);
+
+        // Legs 30 px apart either side of the middle one: no side is free.
+        final gap = 30 * _mPerPx(16);
+        final folded = [
+          for (var leg = -4; leg <= 4; leg++)
+            for (final at in leg.isEven ? [0.0, 1000.0] : [1000.0, 0.0])
+              _north(at, east: leg * gap),
+        ];
+        final none = placeCourseDistanceMarks(folded,
+            zoom: 16, unitMetres: 1000, pillSize: (_) => large);
+        expectClear(folded, none, large, 16);
+        expect(
+            none.length,
+            lessThan(placeCourseDistanceMarks(folded,
+                    zoom: 16, unitMetres: 1000)
+                .length));
+      });
+    });
   });
 
   group('checkpoint numbers', () {
