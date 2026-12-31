@@ -384,6 +384,11 @@ test('accessibility: login and reset inputs carry visible, programmatically asso
 			);
 			assert.match(
 				src,
+				new RegExp(`<label\\s+for="${id}"[^>]*>\\{m\\('[\\w.]+Label'\\)\\}</label>`),
+				`${file}: the text over "${id}" is a label, so its catalogue key ends in Label, not Placeholder.`,
+			);
+			assert.match(
+				src,
 				new RegExp(`id="${id}"`),
 				`${file} input must carry id="${id}" matching its label.`,
 			);

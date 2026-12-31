@@ -121,7 +121,7 @@
 
 			<form class="reset-form" onsubmit={handleSubmit}>
 				<div class="reset-field">
-					<label for="reset-password" class="reset-label">{m('authReset.newPasswordPlaceholder')}</label>
+					<label for="reset-password" class="reset-label">{m('authReset.newPasswordLabel')}</label>
 					<PasswordInput
 						id="reset-password"
 						bind:value={password}
@@ -131,7 +131,7 @@
 					/>
 				</div>
 				<div class="reset-field">
-					<label for="reset-confirm-password" class="reset-label">{m('authReset.confirmPasswordPlaceholder')}</label>
+					<label for="reset-confirm-password" class="reset-label">{m('authReset.confirmPasswordLabel')}</label>
 					<PasswordInput
 						id="reset-confirm-password"
 						bind:value={confirmPassword}

@@ -515,12 +515,12 @@
 
 		<form class="email-form" onsubmit={handleEmailSubmit}>
 			<div class="login-field">
-				<label for="login-email" class="login-label">{m('login.emailPlaceholder')}</label>
+				<label for="login-email" class="login-label">{m('login.emailLabel')}</label>
 				<input id="login-email" type="email" bind:value={email} required autocomplete="email" />
 			</div>
 			{#if !isReset}
 				<div class="login-field">
-					<label for="login-password" class="login-label">{m('login.passwordPlaceholder')}</label>
+					<label for="login-password" class="login-label">{m('login.passwordLabel')}</label>
 					<PasswordInput
 						id="login-password"
 						bind:value={password}
@@ -532,7 +532,7 @@
 				</div>
 				{#if isSignUp}
 					<div class="login-field">
-						<label for="login-confirm-password" class="login-label">{m('login.confirmPasswordPlaceholder')}</label>
+						<label for="login-confirm-password" class="login-label">{m('login.confirmPasswordLabel')}</label>
 						<PasswordInput
 							id="login-confirm-password"
 							bind:value={confirmPassword}
