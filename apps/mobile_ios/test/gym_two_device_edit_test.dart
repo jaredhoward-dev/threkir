@@ -252,14 +252,20 @@ class _Account extends ApiClient {
     idsHeld.add(id);
   }
 
+  /// The signal drops on the row alone, before or after it is stored.
+  ({bool landed})? rowCut;
+
   @override
   Future<void> upsertGymWorkoutRowRaw(Map<String, dynamic> row) async {
     _reach();
+    final cut = rowCut;
+    if (cut != null && !cut.landed) throw const SocketException('never arrived');
     final id = row['id'] as String;
     if (trash.contains(id)) throw StateError('gym workout not saved');
     if (rows.containsKey(id)) return;
     put(id, [], row: row);
     rows[id]!['last_modified_at'] = row['last_modified_at'];
+    if (cut != null) throw const SocketException('answer lost');
   }
 
   @override
@@ -1471,6 +1477,42 @@ void main() {
       if (!edited) return;
       expect(repsOf(account.sets[made.id]!), [5, 7]);
       expect(phone.byId(made.id)!.notice, GymWorkoutNotice.broughtBack);
+    });
+  }
+
+  for (final (what, before, fail) in <(String, bool, void Function(_Account))>[
+    ('its row never arrives', true, (a) => a.rowCut = (landed: false)),
+    ('its row lands with no answer', true, (a) => a.rowCut = (landed: true)),
+    ('the save itself never arrives', false, (a) => a.drop = true),
+  ]) {
+    test('discarded elsewhere, a set logged since still goes up when $what',
+        () async {
+      await phone.dropGone('w');
+      account
+        ..deleteForGood('w')
+        ..drop = true;
+      final made = await phone.createLocal(
+          mark: phone.accountMark(),
+          startedAt: DateTime.utc(2026, 6, 1),
+          sets: [_in('Squat', 5, 100)]);
+      await phone.syncWithServer(account);
+      account.drop = false;
+      if (before) account.discardElsewhere(made.id);
+      await phone.updateLocal(made.id,
+          sets: [_in('Squat', 5, 100), _in('Squat', 7, 100)]);
+      fail(account);
+      await phone.syncWithServer(account);
+      expect(phone.hasPending, isTrue);
+      expect(account.rows.containsKey(made.id),
+          account.rowCut?.landed ?? false);
+      account
+        ..drop = false
+        ..rowCut = null;
+      if (!before) account.discardElsewhere(made.id);
+      phone = await open();
+      await phone.syncWithServer(account);
+      expect(repsOf(account.sets[made.id]!), [5, 7]);
+      expect(phone.hasPending, isFalse);
     });
   }
 
