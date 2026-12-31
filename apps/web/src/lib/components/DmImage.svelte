@@ -131,7 +131,7 @@
 	function arrive() {
 		near = true;
 		if (!current || src || view?.status !== 'ready' || !view.url) return;
-		if (dmImageDraw(near, signedAt, Date.now()) === 'draw') {
+		if (dmImageDraw(near, signedAt, Date.now()) === 'use_url') {
 			src = view.url;
 			return;
 		}

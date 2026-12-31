@@ -20,8 +20,8 @@ test('a photo far from the screen is given no URL, however fresh or old the one 
 });
 
 test('a photo that nears the screen draws from a URL signed moments ago', () => {
-	assert.equal(dmImageDraw(true, SIGNED, after(0)), 'draw');
-	assert.equal(dmImageDraw(true, SIGNED, after(45)), 'draw');
+	assert.equal(dmImageDraw(true, SIGNED, after(0)), 'use_url');
+	assert.equal(dmImageDraw(true, SIGNED, after(45)), 'use_url');
 });
 
 test('a photo first scrolled to more than two minutes after signing signs again before any request', () => {
@@ -31,7 +31,7 @@ test('a photo first scrolled to more than two minutes after signing signs again 
 
 test('a URL about to lapse is not drawn from: the request must finish inside its life', () => {
 	const edge = DM_IMAGE_SIGNED_URL_SECONDS - DM_IMAGE_DRAW_MARGIN_SECONDS;
-	assert.equal(dmImageDraw(true, SIGNED, after(edge) - 1), 'draw');
+	assert.equal(dmImageDraw(true, SIGNED, after(edge) - 1), 'use_url');
 	assert.equal(dmImageDraw(true, SIGNED, after(edge)), 'sign');
 	assert.equal(dmImageDraw(true, SIGNED, after(DM_IMAGE_SIGNED_URL_SECONDS - 1)), 'sign');
 });
@@ -41,7 +41,7 @@ test('the URL a renewal left in hand is always fresh enough to draw from', () =>
 	// the URL in hand is at most that old; the draw margin must leave room.
 	const renewEvery = DM_IMAGE_SIGNED_URL_SECONDS - DM_IMAGE_SIGNED_URL_REFRESH_LEAD_SECONDS;
 	assert.ok(renewEvery < DM_IMAGE_SIGNED_URL_SECONDS - DM_IMAGE_DRAW_MARGIN_SECONDS);
-	assert.equal(dmImageDraw(true, SIGNED, after(renewEvery)), 'draw');
+	assert.equal(dmImageDraw(true, SIGNED, after(renewEvery)), 'use_url');
 });
 
 test('a clock that went backwards signs again instead of trusting the age', () => {

@@ -105,7 +105,7 @@ function backOff(attempt: number): Promise<void> {
 /// a refused request, a timeout, a network error and a body that is not JSON
 /// are each tried again and then read as a refusal, which
 /// `segmentFromAnswer` turns into that segment's straight line. The body is
-/// awaited inside the `try` for that reason; returned unawaited, its
+/// awaited inside the try block for that reason; returned unawaited, its
 /// rejection would leave this function and clear the whole route.
 export async function fetchRoutingAnswer({ ask, cancelled, retries = 2, wait = backOff }: RoutingAsk): Promise<unknown> {
 	for (let attempt = 0; attempt <= retries; attempt++) {

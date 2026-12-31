@@ -11,11 +11,11 @@ export const DM_IMAGE_DRAW_MARGIN_SECONDS = 30;
 /** How far from the screen a photo is when it is given its URL. */
 export const DM_IMAGE_NEAR_MARGIN = '600px';
 
-export type DmImageDraw = 'wait' | 'draw' | 'sign';
+export type DmImageDraw = 'wait' | 'use_url' | 'sign';
 
 /**
  * What a ready photo that has drawn nothing yet does: `wait` while it is far
- * from the screen, then `draw` from the URL signed at `signedAtMs` if that
+ * from the screen, then `use_url` from the URL signed at `signedAtMs` if that
  * will outlive the request, else `sign` a new one first. A clock that went
  * backwards is not trusted.
  */
@@ -23,7 +23,7 @@ export function dmImageDraw(near: boolean, signedAtMs: number, nowMs: number): D
 	if (!near) return 'wait';
 	const ageMs = nowMs - signedAtMs;
 	const usableMs = (DM_IMAGE_SIGNED_URL_SECONDS - DM_IMAGE_DRAW_MARGIN_SECONDS) * 1000;
-	return ageMs >= 0 && ageMs < usableMs ? 'draw' : 'sign';
+	return ageMs >= 0 && ageMs < usableMs ? 'use_url' : 'sign';
 }
 
 /** Signings in a row that may fail before a photo on screen with nothing drawn says it is unavailable. */
