@@ -460,7 +460,8 @@ class _EventDetailScreenState extends State<EventDetailScreen>
   final _open = SingleFlight();
 
   /// The course block's times (issue #1627); null while they load.
-  List<({EventCourseTime time, String? name})>? _courseTimes;
+  List<({EventCourseTime time, String? name, String? avatarUrl})>?
+      _courseTimes;
   bool _courseTimesFailed = false;
   bool _loadingCourseRun = false;
   DateTime? _startedOccurrence;
@@ -2115,8 +2116,8 @@ class _EventDetailScreenState extends State<EventDetailScreen>
 
   /// The going attendees' course times for the occurrence on screen (issue
   /// #1627): this morning's run until the reader picks another, as web's
-  /// `courseTimesPickedOccurrence`. An auxiliary read: a failure is a quiet
-  /// line inside the course block, never the screen's error.
+  /// `courseTimesPickedOccurrence`. An auxiliary read: a failure is a
+  /// line with Retry inside the course block, never the screen's error.
   Future<void> _loadCourseTimes() async {
     final e = _event;
     if (e == null || e.parkCourse == null) return;
@@ -2142,7 +2143,11 @@ class _EventDetailScreenState extends State<EventDetailScreen>
               .timeout(kBackendLoadTimeout);
       if (!mounted || seq != _courseTimesSeq) return;
       setState(() => _courseTimes = [
-            for (final t in times) (time: t, name: names[t.userId]?.name),
+            for (final t in times) (
+              time: t,
+              name: names[t.userId]?.name,
+              avatarUrl: names[t.userId]?.avatarUrl,
+            ),
           ]);
     } catch (err) {
       debugPrint('event course times: read failed: $err');
@@ -3091,6 +3096,7 @@ class _EventDetailScreenState extends State<EventDetailScreen>
                 runFilled: _racePrimary == null,
                 times: _courseTimes,
                 timesFailed: _courseTimesFailed,
+                onRetryTimes: _loadCourseTimes,
                 onOpenRun: (runId) => Navigator.of(context).push(
                   MaterialPageRoute<void>(
                     settings: ScreenName.publicRun.settings,

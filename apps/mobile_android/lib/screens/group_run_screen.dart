@@ -83,7 +83,8 @@ class _GroupRunScreenState extends State<GroupRunScreen>
   bool _rsvpBusy = false;
   bool _deleting = false;
   ApiClient? _api;
-  List<({EventCourseTime time, String? name})>? _courseTimes;
+  List<({EventCourseTime time, String? name, String? avatarUrl})>?
+      _courseTimes;
   bool _courseTimesFailed = false;
   bool _loadingCourseRun = false;
   DateTime? _startedOccurrence;
@@ -235,7 +236,7 @@ class _GroupRunScreenState extends State<GroupRunScreen>
     });
   }
 
-  /// An auxiliary read: a failure is a quiet line inside the course block.
+  /// An auxiliary read: a failure is a line with Retry inside the course block.
   Future<void> _loadCourseTimes(EventView e) async {
     final instance = courseTimesOccurrence(
       e.toRecurrence(),
@@ -257,7 +258,11 @@ class _GroupRunScreenState extends State<GroupRunScreen>
               .timeout(kBackendLoadTimeout);
       if (!mounted) return;
       setState(() => _courseTimes = [
-            for (final t in times) (time: t, name: names[t.userId]?.name),
+            for (final t in times) (
+              time: t,
+              name: names[t.userId]?.name,
+              avatarUrl: names[t.userId]?.avatarUrl,
+            ),
           ]);
     } catch (err) {
       debugPrint('group run course times: read failed: $err');
@@ -589,6 +594,7 @@ class _GroupRunScreenState extends State<GroupRunScreen>
                 runBusy: _loadingCourseRun,
                 times: _courseTimes,
                 timesFailed: _courseTimesFailed,
+                onRetryTimes: () => _loadCourseTimes(e),
                 onOpenRun: (runId) => Navigator.of(context).push(
                   MaterialPageRoute<void>(
                     settings: ScreenName.publicRun.settings,

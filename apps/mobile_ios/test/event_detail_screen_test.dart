@@ -190,8 +190,12 @@ class _EventSocial extends SocialService {
     DateTime instance,
   ) async {
     courseTimesAsked.add(instance);
-    return const [];
+    if (courseTimesFail) throw StateError('times unreadable');
+    return courseTimes;
   }
+
+  bool courseTimesFail = false;
+  List<EventCourseTime> courseTimes = const [];
   /// The event's race start mode (#1306), copied onto its session.
   String startMode;
   int delayCalls = 0;
@@ -711,6 +715,17 @@ class _ClassRoutineSocial extends _EventSocial {
     gymRoutineId = id;
     if (id != null) sessionPlanId = null;
   }
+}
+
+/// Answers the profile read the course times name their runners through.
+class _CourseTimeProfilesApi extends ApiClient {
+  @override
+  Future<Map<String, ({String? name, String? avatarUrl})>> fetchGroupProfiles(
+    List<String> userIds,
+  ) async =>
+      {
+        'u1': (name: 'Ana Runner', avatarUrl: 'https://cdn.example/ana.jpg'),
+      };
 }
 
 /// Answers the routine read for the routines this viewer can read; any other
@@ -2966,6 +2981,56 @@ void main() {
       await tester.pumpAndSettle();
       return social;
     }
+
+    _tallTest('a failed read of the course times offers Retry, never the '
+        'empty line, and Retry lists each runner with their photo',
+        (tester) async {
+      final social = _EventSocial(
+          club: _club('member'), parkCourse: course('open'))
+        ..courseTimesFail = true
+        ..courseTimes = [
+          EventCourseTime(
+            effortId: 'e1',
+            runId: 'run-e1',
+            userId: 'u1',
+            startedAt: DateTime.utc(2027, 3, 6, 8),
+            seconds: 1320,
+          ),
+        ];
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: EventDetailScreen(
+            social: social,
+            clubSlug: 'fake-slug',
+            eventId: 'fake-event-id',
+            api: _CourseTimeProfilesApi(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final failed = find.byKey(const Key('event-course-times-failed'));
+      expect(failed, findsOneWidget);
+      expect(find.byKey(const Key('event-course-times-empty')), findsNothing);
+
+      social.courseTimesFail = false;
+      await tester.ensureVisible(failed);
+      await tester.tap(
+          find.descendant(of: failed, matching: find.text('Retry')));
+      await tester.pumpAndSettle();
+      expect(failed, findsNothing);
+      expect(find.text('Ana Runner'), findsOneWidget);
+      expect(
+        tester
+            .widget<IdentityAvatar>(find.descendant(
+              of: find.byKey(const ValueKey('event-course-time-e1')),
+              matching: find.byType(IdentityAvatar),
+            ))
+            .imageUrl,
+        'https://cdn.example/ana.jpg',
+      );
+    });
 
     _tallTest('names the course and its park', (tester) async {
       await pumpWith(tester, course('open'));
