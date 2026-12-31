@@ -135,6 +135,11 @@
 </script>
 
 <div class="h2h" data-testid="head-to-head-panel">
+	<div class="live-region" role="status">
+		{#if rows === null && !failed}
+			<p class="state">{m('headToHead.loading')}</p>
+		{/if}
+	</div>
 	{#if failed}
 		<div class="state" role="alert" data-testid="head-to-head-error">
 			<p>{m('headToHead.loadFailed')}</p>
@@ -143,7 +148,7 @@
 			</button>
 		</div>
 	{:else if rows === null}
-		<p class="state" role="status">{m('headToHead.loading')}</p>
+		<!-- Said in the live region above. -->
 	{:else if rows.length === 0}
 		<p class="state" data-testid="head-to-head-empty">{m('headToHead.empty')}</p>
 	{:else}

@@ -368,6 +368,11 @@
 		</div>
 	</div>
 
+	<div class="live-region" role="status">
+		{#if parkMetric && collections === null && !collectionsFailed && !collectionRetired}
+			<p class="field-hint">{m('collections.loading')}</p>
+		{/if}
+	</div>
 	{#if parkMetric && collectionRetired}
 		<p class="field-hint" data-testid="challenge-collection-retired">
 			{m('challenges.collectionRetired')}
@@ -418,8 +423,6 @@
 				{m('races.retry')}
 			</button>
 		</div>
-	{:else if parkMetric && collections === null}
-		<p class="field-hint" role="status">{m('collections.loading')}</p>
 	{/if}
 
 	<div class="row-2">

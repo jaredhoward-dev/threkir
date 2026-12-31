@@ -232,19 +232,21 @@
 		</p>
 	{/if}
 
-	{#if subtab === 'browse' && areaSearchLost && !loading && !(loadError && visible.length === 0)}
-		<p class="membership-unknown" role="status" data-testid="clubs-area-search-lost">
-			{m('socialClubs.areaSearchLost')}
-			<button
-				class="btn btn-secondary btn-sm"
-				type="button"
-				onclick={handsFocus(loadBrowse, AFTER_AREA_RETRY)}
-				data-testid="clubs-area-retry"
-			>
-				{m('placeSearch.retry')}
-			</button>
-		</p>
-	{/if}
+	<div class="live-region" role="status">
+		{#if subtab === 'browse' && areaSearchLost && !loading && !(loadError && visible.length === 0)}
+			<p class="membership-unknown" data-testid="clubs-area-search-lost">
+				{m('socialClubs.areaSearchLost')}
+				<button
+					class="btn btn-secondary btn-sm"
+					type="button"
+					onclick={handsFocus(loadBrowse, AFTER_AREA_RETRY)}
+					data-testid="clubs-area-retry"
+				>
+					{m('placeSearch.retry')}
+				</button>
+			</p>
+		{/if}
+	</div>
 
 	{#if loading}
 		<div class="grid" aria-hidden="true">

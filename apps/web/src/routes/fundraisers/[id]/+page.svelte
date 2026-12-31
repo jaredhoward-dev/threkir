@@ -247,6 +247,14 @@
 </svelte:head>
 
 <main class="fundraiser-page">
+	<div class="live-region" role="status">
+		{#if justDonated && fundraiser && !loading && !loadFailed}
+			<div class="thanks card" data-testid="donation-thanks">
+				<strong>{m('fundraiser.thanksTitle')}</strong>
+				<p>{m('fundraiser.thanksBody')}</p>
+			</div>
+		{/if}
+	</div>
 	{#if loading}
 		<p class="state">{m('fundraiser.loading')}</p>
 	{:else if loadFailed}
@@ -259,13 +267,6 @@
 	{:else if !fundraiser}
 		<p class="state" data-testid="fundraiser-not-found">{m('fundraiser.notFound')}</p>
 	{:else}
-		{#if justDonated}
-			<div class="thanks card" role="status" data-testid="donation-thanks">
-				<strong>{m('fundraiser.thanksTitle')}</strong>
-				<p>{m('fundraiser.thanksBody')}</p>
-			</div>
-		{/if}
-
 		<PageHeader flush title={fundraiser.title}>
 			{#snippet sub()}
 				<p>
