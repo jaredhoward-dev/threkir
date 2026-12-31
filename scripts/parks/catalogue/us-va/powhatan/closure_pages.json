@@ -3,15 +3,10 @@
     {
       "url": "https://www.dcr.virginia.gov/state-parks/powhatan",
       "reader": "dcr_alert/1",
-      "read_at": "2026-12-30",
+      "read_at": "2026-12-31",
       "etag": null,
       "last_modified": null,
-      "notices": [
-        {
-          "sha": "0e472d5d3b43cf3a",
-          "quote": "All trails are closed to bikes and horses. River launches A and C are closed. Park phone lines are down, please call 804-212-5675, to reach a staff member."
-        }
-      ],
+      "notices": [],
       "not_checked": null
     }
   ]

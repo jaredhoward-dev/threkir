@@ -3,14 +3,10 @@
     {
       "url": "https://www.chesterfield.gov/Facilities/Facility/Details/Rockwood-Park-70",
       "reader": "closure_lines/1",
-      "read_at": "2026-12-30",
+      "read_at": "2026-12-31",
       "etag": null,
       "last_modified": null,
       "notices": [
-        {
-          "sha": "c0e6c32830498a6e",
-          "quote": "Holiday Closing New Year's Holiday View County and Court Holiday Closings"
-        },
         {
           "sha": "441425ae385b62f9",
           "quote": "Ruff House Dog Park is open 7:30 a.m.-dark. All vehicles must be parked in the paved parking lot across from dog park; vehicles not parked in paved lot will be…"
@@ -21,15 +17,10 @@
     {
       "url": "https://www.chesterfield.gov/920/Trail-Systems",
       "reader": "closure_lines/1",
-      "read_at": "2026-12-30",
+      "read_at": "2026-12-31",
       "etag": null,
       "last_modified": null,
-      "notices": [
-        {
-          "sha": "c0e6c32830498a6e",
-          "quote": "Holiday Closing New Year's Holiday View County and Court Holiday Closings"
-        }
-      ],
+      "notices": [],
       "not_checked": null
     }
   ]

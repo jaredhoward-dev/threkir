@@ -3,8 +3,8 @@
     {
       "url": "https://www.forestparkforever.org/",
       "reader": "closure_lines/1",
-      "read_at": "2026-12-30",
-      "etag": "W/\"363fe2b1d4a653a8465d521342fbc728--gzip\"",
+      "read_at": "2026-12-31",
+      "etag": "W/\"951e27284bd59b09a72bde815a6e07d2\"",
       "last_modified": null,
       "notices": [
         {
@@ -14,10 +14,6 @@
         {
           "sha": "aad99c895d151aee",
           "quote": "The Dennis & Judith Jones Visitor and Education Center has shorter hours on Saturday and Sunday during the colder months. The Visitor Center will have holiday…"
-        },
-        {
-          "sha": "0f134a0ff24d728f",
-          "quote": "(Closing Night) Wild Lights"
         },
         {
           "sha": "4c639835d88a1597",
@@ -100,13 +96,17 @@
     {
       "url": "https://www.stlouis-mo.gov/government/departments/parks/parks/browse-parks/view-park.cfm?parkID=1",
       "reader": "closure_lines/1",
-      "read_at": "2026-12-30",
+      "read_at": "2026-12-31",
       "etag": null,
       "last_modified": null,
       "notices": [
         {
-          "sha": "88cb96d019013ddb",
-          "quote": "Code Blue is currently active at Level 2 until Dec 31, 2026: Code Blue at Level 2 from 12/29 - 12/31: Find warming centers, available shelters, and more detail…"
+          "sha": "5844d95ca97370db",
+          "quote": "Trash Schedule: Trash Schedule: More Refuse collection hours and additional pick-up schedules this week More Refuse collection hours and additional pick-up sch…"
+        },
+        {
+          "sha": "45189a309c8f9b84",
+          "quote": "Offices Closed: Offices Closed: City Offices Closing at 3pm on 12/31 City Offices Closing at 3pm on 12/31 Close this alert"
         }
       ],
       "not_checked": null

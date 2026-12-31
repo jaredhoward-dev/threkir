@@ -3,13 +3,13 @@
     {
       "url": "https://www.dcr.virginia.gov/state-parks/seven-bends",
       "reader": "dcr_alert/1",
-      "read_at": "2026-12-30",
+      "read_at": "2026-12-31",
       "etag": null,
       "last_modified": null,
       "notices": [
         {
-          "sha": "90979711fb2bdf16",
-          "quote": "The Lupton Access of the park is currently closed due to rising river levels. Please adhere to all posted park signs.Partial trail closure on the western porti…"
+          "sha": "24cf904c4e935269",
+          "quote": "Partial trail closure on the western portion of Kestrel Dell for renovations. Please see posted signage at trailheads or call 540-630-4718 for more information."
         }
       ],
       "not_checked": null
