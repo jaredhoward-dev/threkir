@@ -592,8 +592,13 @@
 	data-testid="relink-modal"
 >
 	<p class="relink-hint">{t('workoutDetail.relinkHint')}</p>
+	<div class="live-region" role="status">
+		{#if relinkLoading}
+			<p class="relink-status">{t('workoutDetail.relinkLoading')}</p>
+		{/if}
+	</div>
 	{#if relinkLoading}
-		<p class="relink-status" role="status">{t('workoutDetail.relinkLoading')}</p>
+		<!-- Said in the live region above. -->
 	{:else if relinkError}
 		<div class="relink-status relink-error" role="alert">
 			<p>{t('workoutDetail.relinkError')}</p>

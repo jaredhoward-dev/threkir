@@ -1913,6 +1913,16 @@ The app has **two** card flavours, and the distinction is load-bearing — don't
 
 When you need an elevated panel: `class="card-elevated"` (+ a layout modifier). When you need a flat panel: keep the existing page-scoped `.card`. Never give the global an unqualified `.card` rule.
 
+## Web status messages — the region is there before the message
+
+A live region announces what changes inside it; one that arrives with its text announces nothing (decisions § 736, § 3646). So a `role="status"` message sits in a wrapper that is mounted first and holds the condition: `<div class="live-region" role="status">{#if failed}<p>…</p>{/if}</div>`. `.live-region` (`app.css`) is `display: contents`, so an empty one adds no box and no gap; use a `span` inside phrasing content. The wrapper goes outside every block that opens at the same moment as the message, and outside an `aria-busy` box.
+
+- **Text that is part of the page as it loads** (a closed course's banner) is plain text with no role.
+- **A failed read that can only arrive with its page** is `role="alert"`, which is announced by arriving.
+- **One region per message.** A region inside another region is heard twice, and so is a note a toast already says.
+
+`live_region_mount_guard.test.ts` fails a region that is the first thing an `{#if}`, `{:else}`, `{#each}` or `{#snippet}` mounts, and a region inside another in one file. It does not see a region further down such a block, so the skeleton line a first load shows passes; that line is read as page content and only a later retry announces it.
+
 ## Web empty states — `EmptyState.svelte`
 
 A whole-surface "nothing here yet" or "nothing matches these filters" state renders `apps/web/src/lib/components/EmptyState.svelte` (icon, heading, explainer as `text` or a `body` snippet, an `actions` snippet, and optional `children` inside the card), never a bare grey `<p>` or a page-local `.empty-card` rule. It spans the content width and caps only its prose; `tone="danger"` gives a failed read the same shape. The web's analogue of mobile's ui_kit `EmptyState` (§ Mobile empty states). Every whole-surface empty, not-found and failed-read card on the web renders it. An empty row inside a card that holds other content (a leaderboard, a contacts list, a chart) stays an inline hint instead, since a card inside a card doubles the border. `apps/web/src/lib/empty_state_guard.test.ts` fails a `.svelte` file other than `EmptyState.svelte` that defines or uses an `*empty-card` class.

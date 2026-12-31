@@ -303,8 +303,12 @@
 
 	<!-- Takes focus when the button that had it is gone (an answered request, Retry). -->
 	<div class="content" bind:this={content} tabindex="-1" role="group" aria-label={m('waiting.title')}>
+		<div class="live-region" role="status">
+			{#if view === 'loading'}
+				<p class="visually-hidden">{m('shell.loading')}</p>
+			{/if}
+		</div>
 		{#if view === 'loading'}
-			<p class="visually-hidden" role="status">{m('shell.loading')}</p>
 			<div class="items" aria-hidden="true">
 				{#each [0, 1] as i (i)}<SkeletonBlock height="12rem" radius="var(--radius-lg)" />{/each}
 			</div>

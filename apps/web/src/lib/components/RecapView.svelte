@@ -213,31 +213,39 @@
 	</div>
 	{#if video && encoderPlan === null}
 		<p class="publish-note" data-testid="recap-video-unsupported">{t('recap.videoUnsupported')}</p>
-	{:else if videoState.step === 'rendering'}
-		<div class="video-row">
-			<p role="status" data-testid="recap-video-progress">
-				{t('recap.videoRendering', { percent: Math.floor(videoState.progress * 100) })}
-			</p>
-			<button type="button" class="btn share-btn" onclick={discardVideo}>{t('common.cancel')}</button>
-		</div>
-	{:else if videoState.step === 'ready'}
-		<div class="video-row">
-			<!-- svelte-ignore a11y_media_has_caption -->
-			<video
-				class="video-preview"
-				src={videoState.url}
-				controls
-				muted
-				playsinline
-				aria-label={t('recap.videoPreviewLabel')}
-				data-testid="recap-video-preview"
-			></video>
-			<p role="status">{t('recap.videoReady')}</p>
-			<button type="button" class="btn share-btn" data-testid="recap-save-video" onclick={saveVideo}>
-				<span class="material-symbols" aria-hidden="true">ios_share</span>
-				{t('recap.videoSave')}
-			</button>
-			<button type="button" class="btn share-btn" onclick={discardVideo}>{t('recap.videoDiscard')}</button>
+	{:else}
+		<!-- One row for every step, so the region is there before the first. -->
+		<div class={videoState.step === 'idle' ? 'live-region' : 'video-row'}>
+			{#if videoState.step === 'ready'}
+				<!-- svelte-ignore a11y_media_has_caption -->
+				<video
+					class="video-preview"
+					src={videoState.url}
+					controls
+					muted
+					playsinline
+					aria-label={t('recap.videoPreviewLabel')}
+					data-testid="recap-video-preview"
+				></video>
+			{/if}
+			<div class="live-region" role="status">
+				{#if videoState.step === 'rendering'}
+					<p data-testid="recap-video-progress">
+						{t('recap.videoRendering', { percent: Math.floor(videoState.progress * 100) })}
+					</p>
+				{:else if videoState.step === 'ready'}
+					<p>{t('recap.videoReady')}</p>
+				{/if}
+			</div>
+			{#if videoState.step === 'rendering'}
+				<button type="button" class="btn share-btn" onclick={discardVideo}>{t('common.cancel')}</button>
+			{:else if videoState.step === 'ready'}
+				<button type="button" class="btn share-btn" data-testid="recap-save-video" onclick={saveVideo}>
+					<span class="material-symbols" aria-hidden="true">ios_share</span>
+					{t('recap.videoSave')}
+				</button>
+				<button type="button" class="btn share-btn" onclick={discardVideo}>{t('recap.videoDiscard')}</button>
+			{/if}
 		</div>
 	{/if}
 	{#if onpublish}

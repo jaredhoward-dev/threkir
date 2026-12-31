@@ -210,17 +210,22 @@
 
 <div class="page">
 	<section class="card consent" data-testid="oauth-consent">
-		{#if view.kind === 'loading'}
+		{#if view.kind === 'loading' || view.kind === 'leaving' || view.kind === 'stopped'}
 			<PageHeader title={m('oauthConsent.title')} />
-			<p class="muted" role="status">{m('oauthConsent.loading')}</p>
-		{:else if view.kind === 'leaving'}
-			<PageHeader title={m('oauthConsent.title')} />
-			<p class="muted" role="status" data-testid="oauth-consent-leaving">
-				{m('oauthConsent.redirecting', { host: view.host })}
-			</p>
-		{:else if view.kind === 'stopped'}
-			<PageHeader title={m('oauthConsent.title')} />
-			<p role="status" data-testid="oauth-consent-stopped">{m('oauthConsent.stopped', { host: view.host })}</p>
+		{/if}
+		<div class="live-region" role="status">
+			{#if view.kind === 'loading'}
+				<p class="muted">{m('oauthConsent.loading')}</p>
+			{:else if view.kind === 'leaving'}
+				<p class="muted" data-testid="oauth-consent-leaving">
+					{m('oauthConsent.redirecting', { host: view.host })}
+				</p>
+			{:else if view.kind === 'stopped'}
+				<p data-testid="oauth-consent-stopped">{m('oauthConsent.stopped', { host: view.host })}</p>
+			{/if}
+		</div>
+		{#if view.kind === 'loading' || view.kind === 'leaving' || view.kind === 'stopped'}
+			<!-- Said in the live region above. -->
 		{:else if view.kind === 'failed'}
 			<PageHeader title={m('oauthConsent.errorTitle')} />
 			<p class="error" role="alert" data-testid="oauth-consent-error" data-failure={view.failure}>

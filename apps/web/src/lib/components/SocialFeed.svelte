@@ -366,19 +366,23 @@
 
 	<!-- Badge awards are their own read: a failure shows even over an empty
 	     feed, and never as "nobody earned a badge" (§ 2501). -->
-	{#if badgeAwardsFailed && showHighlights}
-		<p class="badge-strip-error" role="status" data-testid="feed-badges-error">
-			<span>{m('badges.feedLoadFailed')}</span>
-			<button type="button" class="btn btn-outline btn-sm" onclick={handsFocus(retryBadgeAwards, ['[data-testid="feed-badges-error"] button', ACTIVE_FILTER])}>{m('runs.retry')}</button>
-		</p>
-	{/if}
+	<div class="live-region" role="status">
+		{#if badgeAwardsFailed && showHighlights}
+			<p class="badge-strip-error" data-testid="feed-badges-error">
+				<span>{m('badges.feedLoadFailed')}</span>
+				<button type="button" class="btn btn-outline btn-sm" onclick={handsFocus(retryBadgeAwards, ['[data-testid="feed-badges-error"] button', ACTIVE_FILTER])}>{m('runs.retry')}</button>
+			</p>
+		{/if}
+	</div>
 
-	{#if engagementUnread}
-		<p class="badge-strip-error" role="status" data-testid="feed-engagement-error">
-			<span>{m('socialFeed.engagementLoadFailed')}</span>
-			<button type="button" class="btn btn-outline btn-sm" onclick={handsFocus(readEngagement, ['[data-testid="feed-engagement-error"] button', ACTIVE_FILTER])}>{m('runs.retry')}</button>
-		</p>
-	{/if}
+	<div class="live-region" role="status">
+		{#if engagementUnread}
+			<p class="badge-strip-error" data-testid="feed-engagement-error">
+				<span>{m('socialFeed.engagementLoadFailed')}</span>
+				<button type="button" class="btn btn-outline btn-sm" onclick={handsFocus(readEngagement, ['[data-testid="feed-engagement-error"] button', ACTIVE_FILTER])}>{m('runs.retry')}</button>
+			</p>
+		{/if}
+	</div>
 
 	{#if feedError !== null && rows.length > 0}
 		<p class="badge-strip-error" role="alert" data-testid="feed-load-error">

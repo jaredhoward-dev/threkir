@@ -370,7 +370,9 @@
 			</button>
 		</div>
 		{#if show('place')}<span class="field-error" role="alert">{m(PROBLEM_COPY.place)}</span>{/if}
-		{#if findError}<span class="field-error" role="status">{findError}</span>{/if}
+		<span class="live-region" role="status">
+			{#if findError}<span class="field-error">{findError}</span>{/if}
+		</span>
 		<span class="hint" id="group-run-pin-hint">{m('groupRun.pinHint')}</span>
 		<MapPointPicker bind:lat bind:lng center={mapCenter} idPrefix="group-run-pin" testid="group-run-map-consent" />
 		{#if show('point')}<span class="field-error" role="alert" data-testid="group-run-pin-error">{m(PROBLEM_COPY.point)}</span>{/if}

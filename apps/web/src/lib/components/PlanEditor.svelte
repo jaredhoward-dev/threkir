@@ -1055,28 +1055,32 @@
 							{/if}
 						</p>
 					{/if}
-					{#if aiApplied}
-						<div class="ai-applied" role="status">
-							<p class="ai-applied-title">{t('planEditor.aiAppliedTitle')}</p>
-							<ul>
-								<li>{t('planEditor.aiAppliedGenerator')}</li>
-								{#if aiApplied.raceNote}
-									<li>{aiApplied.raceNote}</li>
-								{/if}
-								{#if aiApplied.recent5kFilled}
-									<li>{t('planEditor.aiAppliedRecent5k')}</li>
-								{/if}
-								{#each aiApplied.assumptions as a (a)}
-									<li>{t(AI_ASSUMPTION_KEYS[a])}</li>
-								{/each}
-							</ul>
-						</div>
-					{/if}
+					<div class="live-region" role="status">
+						{#if aiApplied}
+							<div class="ai-applied">
+								<p class="ai-applied-title">{t('planEditor.aiAppliedTitle')}</p>
+								<ul>
+									<li>{t('planEditor.aiAppliedGenerator')}</li>
+									{#if aiApplied.raceNote}
+										<li>{aiApplied.raceNote}</li>
+									{/if}
+									{#if aiApplied.recent5kFilled}
+										<li>{t('planEditor.aiAppliedRecent5k')}</li>
+									{/if}
+									{#each aiApplied.assumptions as a (a)}
+										<li>{t(AI_ASSUMPTION_KEYS[a])}</li>
+									{/each}
+								</ul>
+							</div>
+						{/if}
+					</div>
 				</details>
 			{/if}
-			{#if importedMode}
-				<p class="imported-note" role="status">{t('planEditor.importedNote')}</p>
-			{/if}
+			<div class="live-region" role="status">
+				{#if importedMode}
+					<p class="imported-note">{t('planEditor.importedNote')}</p>
+				{/if}
+			</div>
 
 			<fieldset class="starting-point" data-testid="plan-starting-point">
 				<legend>{t('planEditor.startingPoint')}</legend>
@@ -1250,11 +1254,13 @@
 					<span>:</span>
 					<input type="number" min="0" max="59" bind:value={targetSec} placeholder={t('planEditor.placeholderSeconds')} aria-label={t('workoutEditor.raceGoalSeconds')} aria-describedby="goal-time-hint" />
 				</div>
-				{#if goalAhead}
-					<p class="hint warn" role="status" data-testid="plan-goal-ahead">
-						{t('planEditor.goalAheadOfRecent', { predicted: fmtHms(goalAhead.predictedSec) })}
-					</p>
-				{/if}
+				<div class="live-region" role="status">
+					{#if goalAhead}
+						<p class="hint warn" data-testid="plan-goal-ahead">
+							{t('planEditor.goalAheadOfRecent', { predicted: fmtHms(goalAhead.predictedSec) })}
+						</p>
+					{/if}
+				</div>
 			</fieldset>
 			{/if}
 
@@ -1279,9 +1285,11 @@
 					<span>:</span>
 					<input type="number" min="0" max="59" bind:value={recent5kSec} placeholder={t('planEditor.placeholderSeconds')} aria-label={t('planEditor.recent5kSeconds')} aria-describedby="recent-5k-hint" />
 				</div>
-				{#if suggestedRecent5k != null && recent5kTotal === suggestedRecent5k && !recent5kConfirmed}
-					<p class="hint" role="status" data-testid="plan-recent-5k-suggested">{t('planEditor.recent5kSuggested')}</p>
-				{/if}
+				<div class="live-region" role="status">
+					{#if suggestedRecent5k != null && recent5kTotal === suggestedRecent5k && !recent5kConfirmed}
+						<p class="hint" data-testid="plan-recent-5k-suggested">{t('planEditor.recent5kSuggested')}</p>
+					{/if}
+				</div>
 				{#if recent5kComplete}
 					<label class="confirm-recent">
 						<input type="checkbox" bind:checked={recent5kConfirmed} />
@@ -1291,11 +1299,13 @@
 						</span>
 					</label>
 				{/if}
-				{#if recent5kNeedsConfirm}
-					<p class="hint warn" role="status">
-						{t('planEditor.recent5kWarn')}
-					</p>
-				{/if}
+				<div class="live-region" role="status">
+					{#if recent5kNeedsConfirm}
+						<p class="hint warn">
+							{t('planEditor.recent5kWarn')}
+						</p>
+					{/if}
+				</div>
 			</fieldset>
 			{/if}
 
@@ -1334,29 +1344,31 @@
 			onchange={() => previewEdits++}
 		>
 			<h2>{t('planEditor.previewAndEdit')}</h2>
-			{#if plan}
-				{#if !isWalkRunPlan}
-					<div class="paces">
-						<div class="pace-row"><span>{t('planEditor.paceEasy')}</span><strong>{fmtPace(plan.paces.easy)}</strong></div>
-						<div class="pace-row"><span>{t('planEditor.paceMarathon')}</span><strong>{fmtPace(plan.paces.marathon)}</strong></div>
-						<div class="pace-row"><span>{t('planEditor.paceTempo')}</span><strong>{fmtPace(plan.paces.tempo)}</strong></div>
-						<div class="pace-row"><span>{t('planEditor.paceInterval')}</span><strong>{fmtPace(plan.paces.interval)}</strong></div>
-						<div class="pace-row"><span>{t('planEditor.paceRepetition')}</span><strong>{fmtPace(plan.paces.repetition)}</strong></div>
-					</div>
-
-					{#if plan.pacesAreFallback}
-						<p class="paces-estimated" role="status">
-							{t('planEditor.pacesEstimated')}
-						</p>
-					{/if}
-
-					{#if plan.vdot}
-						<p class="vdot"><MetricLabel metric="vdot" /> <strong>{plan.vdot.toFixed(1)}</strong></p>
-					{/if}
+			<!-- The two regions stay mounted while there is no plan: a plan and its
+			     notes arrive together. -->
+			{#if plan && !isWalkRunPlan}
+				<div class="paces">
+					<div class="pace-row"><span>{t('planEditor.paceEasy')}</span><strong>{fmtPace(plan.paces.easy)}</strong></div>
+					<div class="pace-row"><span>{t('planEditor.paceMarathon')}</span><strong>{fmtPace(plan.paces.marathon)}</strong></div>
+					<div class="pace-row"><span>{t('planEditor.paceTempo')}</span><strong>{fmtPace(plan.paces.tempo)}</strong></div>
+					<div class="pace-row"><span>{t('planEditor.paceInterval')}</span><strong>{fmtPace(plan.paces.interval)}</strong></div>
+					<div class="pace-row"><span>{t('planEditor.paceRepetition')}</span><strong>{fmtPace(plan.paces.repetition)}</strong></div>
+				</div>
+			{/if}
+			<div class="live-region" role="status">
+				{#if plan?.pacesAreFallback && !isWalkRunPlan}
+					<p class="paces-estimated">
+						{t('planEditor.pacesEstimated')}
+					</p>
 				{/if}
+			</div>
+			{#if plan?.vdot && !isWalkRunPlan}
+				<p class="vdot"><MetricLabel metric="vdot" /> <strong>{plan.vdot.toFixed(1)}</strong></p>
+			{/if}
 
-				{#if returnMessage}
-					<div class="ramp-note" role="status" data-testid="plan-return-note">
+			<div class="live-region" role="status">
+				{#if plan && returnMessage}
+					<div class="ramp-note" data-testid="plan-return-note">
 						<SectionHeader label={t('planEditor.returnTitle')} level={3} class="plan-ramp-note-head" />
 						<p id="plan-return-body">{returnMessage}</p>
 						<label class="confirm-recent">
@@ -1367,13 +1379,13 @@
 							{t('planEditor.returnWalkRun')}
 						</button>
 					</div>
-				{:else if rampMessage}
-					<div class="ramp-note" role="status">
+				{:else if plan && rampMessage}
+					<div class="ramp-note">
 						<SectionHeader label={t('planEditor.rampLabel')} level={3} class="plan-ramp-note-head" />
 						<p>{rampMessage}</p>
 					</div>
-				{:else if thinHistoryMessage}
-					<div class="ramp-note" role="status" data-testid="plan-thin-history-note">
+				{:else if plan && thinHistoryMessage}
+					<div class="ramp-note" data-testid="plan-thin-history-note">
 						<SectionHeader label={t('planEditor.rampLabel')} level={3} class="plan-ramp-note-head" />
 						<p>{thinHistoryMessage}</p>
 						<button type="button" class="btn btn-secondary" onclick={() => setWalkRun(true)}>
@@ -1381,7 +1393,9 @@
 						</button>
 					</div>
 				{/if}
+			</div>
 
+			{#if plan}
 				<SectionHeader label={t('planEditor.weekOutline')} level={3} class="plan-outline-head" flush>
 					{#snippet trailing()}
 						<MetricLabel metric="planPhases" />

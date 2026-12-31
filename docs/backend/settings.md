@@ -389,6 +389,22 @@ Some per-device prefs are **never** synced to `user_settings` / `user_device_set
   HR, pace, privacy, coach, map style, auto-pause, weekly goal, coach
   personality, Strava auto-share).
 - **Web**: [`apps/web/src/lib/settings/settings.ts`](../../apps/web/src/lib/settings/settings.ts).
+  **Two tabs, one queue** (decisions § 3647): every tab of one browser reads
+  and writes the same `settings_cache_pending_*` entry, so the drain inside
+  `loadSettings` and each change's own send run under a Web Locks lock named
+  per user (`threkir-settings-queue-<user id>`,
+  [`settings_lock.ts`](../../apps/web/src/lib/settings/settings_lock.ts)),
+  inside the tab's own one-at-a-time order. One tab sends at a time, and each
+  reads the queue again once it holds the lock: a tab that loads while another
+  tab's change is in flight waits and then finds it gone; a change another
+  tab's drain already sent is not sent again by the tab that made it; and a
+  change still waiting sends its queue entry as it then stands, without the
+  keys a later change from another tab has landed since. A change storage
+  refused to queue exists in its own tab only and is always sent. Where
+  `navigator.locks` is missing, or refuses the request before the task ran,
+  the in-tab order is all there is, as before. Pinned by
+  `settings_tabs.test.ts` (two instances of the module over one cache and a
+  fake lock manager).
   Device ID is minted once in `localStorage` (key `run_app.device_id`) by
   [`device_identity.ts`](../../apps/web/src/lib/settings/device_identity.ts),
   the one place the settings module reaches that key. The

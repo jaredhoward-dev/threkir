@@ -1374,8 +1374,14 @@
 		<SectionHeader id={settingRowId('settingsAccount.coachConsentHeading')} label={m('settingsAccount.coachConsentHeading')} class="account-section-head" />
 		{#if aiConsentGranted}
 			<p class="section-desc">{m('settingsAccount.coachConsentActive')}</p>
+		{/if}
+		<div class="live-region" role="status">
 			{#if aiConsentStale}
-				<p class="section-desc" role="status">{m('settingsAccount.aiConsentUpdatedNotice')}</p>
+				<p class="section-desc">{m('settingsAccount.aiConsentUpdatedNotice')}</p>
+			{/if}
+		</div>
+		{#if aiConsentGranted}
+			{#if aiConsentStale}
 				<AiDisclosureNotice />
 			{/if}
 			<div class="btn-row">

@@ -109,7 +109,7 @@
 			<section class="invite-card">
 				<p class="kicker">{m('coachingAccept.errorKicker')}</p>
 				<h1>{m('coachingAccept.errorHeading')}</h1>
-				<p class="error" role="alert">{errorMsg}</p>
+				<p class="error">{errorMsg}</p>
 				<p class="muted">
 					{m('coachingAccept.errorBody')}
 				</p>

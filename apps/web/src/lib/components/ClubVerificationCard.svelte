@@ -268,9 +268,11 @@
 						{busy ? m('clubVerification.checking') : m('clubVerification.checkNow')}
 					</button>
 				</div>
-				{#if checkMessage}
-					<p class="result" role="status" data-testid="club-verification-check-result">{checkMessage}</p>
-				{/if}
+				<div class="live-region" role="status">
+					{#if checkMessage}
+						<p class="result" data-testid="club-verification-check-result">{checkMessage}</p>
+					{/if}
+				</div>
 
 				<form class="method editor-form" onsubmit={sendEmail}>
 					<h3>{m('clubVerification.emailTitle')}</h3>
@@ -291,9 +293,11 @@
 							{m('clubVerification.emailSend')}
 						</button>
 					</div>
-					{#if emailMessage}
-						<p class="result" role="status" data-testid="club-verification-email-result">{emailMessage}</p>
-					{/if}
+					<div class="live-region" role="status">
+						{#if emailMessage}
+							<p class="result" data-testid="club-verification-email-result">{emailMessage}</p>
+						{/if}
+					</div>
 				</form>
 
 				<div class="actions">

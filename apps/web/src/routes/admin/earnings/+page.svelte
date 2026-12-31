@@ -105,8 +105,13 @@
 	>
 		<PageHeader flush title={t('admin.earnings.title')} subtitle={t('admin.earnings.subtitle')} />
 
+		<div class="live-region" role="status">
+			{#if retrying}
+				<p class="muted">{t('admin.reports.loading')}</p>
+			{/if}
+		</div>
 		{#if retrying}
-			<p class="muted" role="status">{t('admin.reports.loading')}</p>
+			<!-- Said in the live region above. -->
 		{:else if loadError}
 			<EmptyState icon="error" tone="danger" title={loadError} role="alert" data-testid="earnings-load-error">
 				{#snippet actions()}

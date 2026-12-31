@@ -285,16 +285,42 @@
 		{m('coachChat.planEditTitle')}
 	</p>
 
-	{#if dayChanged && phase === 'ready'}
-		<p class="note" role="status" data-testid="coach-plan-edit-day-changed">{m('coachChat.planEditDayChanged')}</p>
-	{/if}
+	<div class="live-region" role="status">
+		{#if dayChanged && phase === 'ready'}
+			<p class="note" data-testid="coach-plan-edit-day-changed">{m('coachChat.planEditDayChanged')}</p>
+		{/if}
+	</div>
 
+	<div class="live-region" role="status">
+		{#if phase === 'idle'}
+			<!-- Nothing to say. -->
+		{:else if phase === 'loading'}
+			<p class="note">{m('coachChat.planEditWorking')}</p>
+		{:else if phase === 'error' && error}
+			<!-- Nothing to say. -->
+		{:else if phase === 'applied'}
+			<p class="note">{m('coachChat.planEditApplied')}</p>
+		{:else if phase === 'sent' && reviewer}
+			<p class="note" data-testid="coach-plan-edit-sent">
+				{m('planChange.sent')}
+				<a href="/messages/{reviewer.coachId}">{m('planChange.openConversation')}</a>
+			</p>
+		{:else if phase === 'discarded'}
+			<p class="note">{m('coachChat.planEditDiscarded')}</p>
+		{:else if notes.includes('unsupported')}
+			<p class="note">{m('planDetail.aiAdjustUnsupported')}</p>
+		{:else if noChanges}
+			<p class="note">{m('planDetail.aiAdjustNoChanges')}</p>
+		{:else if shown && edits}
+			<p class="note">{m('planDetail.aiAdjustPreviewTitle')}</p>
+		{/if}
+	</div>
 	{#if phase === 'idle'}
 		<button type="button" class="btn btn-outline btn-sm" onclick={handsFocus(propose, proposeFocus)}>
 			{m('coachChat.planEditReview')}
 		</button>
 	{:else if phase === 'loading'}
-		<p class="note" role="status" aria-busy="true">{m('coachChat.planEditWorking')}</p>
+		<!-- Said in the live region above. -->
 	{:else if phase === 'error' && error}
 		<p class="error" role="alert">
 			{error.text}
@@ -306,18 +332,15 @@
 			{m('coachChat.planEditRetry')}
 		</button>
 	{:else if phase === 'applied'}
-		<p class="note" role="status">{m('coachChat.planEditApplied')}</p>
+		<!-- Said in the live region above. -->
 	{:else if phase === 'sent' && reviewer}
-		<p class="note" role="status" data-testid="coach-plan-edit-sent">
-			{m('planChange.sent')}
-			<a href="/messages/{reviewer.coachId}">{m('planChange.openConversation')}</a>
-		</p>
+		<!-- Said in the live region above. -->
 	{:else if phase === 'discarded'}
-		<p class="note" role="status">{m('coachChat.planEditDiscarded')}</p>
+		<!-- Said in the live region above. -->
 	{:else if notes.includes('unsupported')}
-		<p class="note" role="status">{m('planDetail.aiAdjustUnsupported')}</p>
+		<!-- Said in the live region above. -->
 	{:else if noChanges}
-		<p class="note" role="status">{m('planDetail.aiAdjustNoChanges')}</p>
+		<!-- Said in the live region above. -->
 	{:else if shown && edits}
 		{#if edits.season}
 			<fieldset class="scope" data-testid="coach-plan-edit-scope">
@@ -332,7 +355,7 @@
 				</label>
 			</fieldset>
 		{/if}
-		<div role="status">
+		<div>
 			{#each shown.blocks as b (b.planId)}
 				<div class="block" data-testid="coach-plan-edit-block">
 					{#if shown.blocks.length > 1}
@@ -359,7 +382,7 @@
 						{/each}
 					</ul>
 					{#if b.check.verdict === 'reject'}
-						<p class="error" data-testid="coach-plan-edit-rejected">
+						<p class="error" role="alert" data-testid="coach-plan-edit-rejected">
 							{m('planDetail.aiAdjustRejected', {
 								weeks: formatList(
 									b.check.raisedWeeks.filter((w) => w.after === 'high').map((w) => String(w.weekIndex + 1)),

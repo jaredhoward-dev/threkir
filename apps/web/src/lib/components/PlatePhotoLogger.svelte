@@ -177,6 +177,11 @@
 	</div>
 	<p class="intro">{m('nutrition.platePhotoIntro')}</p>
 
+	<div class="live-region" role="status">
+		{#if drafts?.length === 0}
+			<p class="empty">{m('nutrition.platePhotoEmpty')}</p>
+		{/if}
+	</div>
 	{#if drafts === null}
 		<div class="pick">
 			<input
@@ -212,7 +217,6 @@
 			</button>
 		</div>
 	{:else if drafts.length === 0}
-		<p class="empty" role="status">{m('nutrition.platePhotoEmpty')}</p>
 		<button class="btn btn-outline btn-sm" type="button" onclick={handsFocus(discard, '[data-testid="plate-photo-choose"]')} data-testid="plate-photo-discard-empty">{m('nutrition.platePhotoDiscard')}</button>
 	{:else}
 		<div class="review" data-testid="plate-photo-review">
@@ -271,9 +275,12 @@
 		</div>
 	{/if}
 
-	{#if error === 'health_consent'}
-		<HealthConsentNotice testid="plate-photo-health-consent" message={m(ERROR_KEYS[error])} />
-	{:else if error}
+	<div class="live-region" role="status">
+		{#if error === 'health_consent'}
+			<HealthConsentNotice testid="plate-photo-health-consent" message={m(ERROR_KEYS[error])} />
+		{/if}
+	</div>
+	{#if error && error !== 'health_consent'}
 		<p class="error" role="alert" data-testid="plate-photo-error">
 			{#if error === 'pro_required'}
 				<ProUpsellLink message={m(ERROR_KEYS[error])} />

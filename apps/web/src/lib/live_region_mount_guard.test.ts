@@ -13,9 +13,9 @@
 // `role="status"` is the same thing under another name: an implicit polite
 // live region, silent when it arrives with its text. § 3638 found two on one
 // screen that this scan, reading `aria-live` only, had passed. It is scanned
-// now. The sites that predate the wider scan are counted per file in
-// `live_region_status_owed.json`; a new one fails, and so does an entry whose
-// file has since been fixed, so the list can only shrink.
+// now, and every site fails: the 121 that predated the wider scan were moved
+// into a wrapper mounted ahead of them (`.live-region` in `app.css`, which
+// generates no box), so there is no list of owed files.
 //
 // `role="alert"` is NOT scanned, and that is a decision rather than a gap:
 // it is the one live role whose insertion is itself the event. User agents
@@ -32,12 +32,18 @@
 // the distance-target panel, nutrition's budget head inside its card — is a
 // different thing and is correctly silent about the panel and loud about the
 // text, so the scan leaves it alone.
+//
+// A `{#snippet}` or `{#each}` body mounts its first element the same way, so
+// both count as branches unless the region opens on a condition of its own,
+// which is one that arrives empty. And a region must not sit inside another region of
+// the same file: each speaks the change, so it is heard twice.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parse } from 'svelte/compiler';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SRC = join(HERE, '..');
@@ -93,9 +99,8 @@ function markupOnly(raw: string): string {
 	return kept.join('\n');
 }
 
-const OPENS_A_BRANCH = /^\{(#if|:else)\b/;
+const OPENS_A_BRANCH = /^\{(#if|:else|#snippet|#each)\b/;
 const LIVE_ATTR = /aria-live=(["'])(polite|assertive)\1|\brole=(["'])status\3/;
-const OWED: Record<string, number> = JSON.parse(readFileSync(join(HERE, 'live_region_status_owed.json'), 'utf-8'));
 
 /// Every place a conditional block's FIRST element carries a live aria-live
 /// or `role="status"`, as `path:line`.
@@ -104,6 +109,15 @@ export function regionsMountedByABranch(source: string): number[] {
 	const hits: number[] = [];
 	for (let i = 0; i < lines.length; i++) {
 		if (!OPENS_A_BRANCH.test(lines[i].trim())) continue;
+		// `{#if a}<p>…</p>{/if}` on one line has closed its block: what
+		// follows it is a sibling, not what the branch mounts. The region can
+		// be on that line itself.
+		const opened = (lines[i].match(/\{#(if|each|snippet)\b/g) ?? []).length;
+		if (opened > 0 && opened === (lines[i].match(/\{\/(if|each|snippet)\}/g) ?? []).length) {
+			const inline = lines[i].match(/\{(?:#if|:else)[^<]*\}\s*(<[^>]*>)/g) ?? [];
+			if (inline.some((t) => LIVE_ATTR.test(t))) hits.push(i + 1);
+			continue;
+		}
 		let j = i + 1;
 		while (j < lines.length && lines[j].trim() === '') j++;
 		if (j >= lines.length) continue;
@@ -120,10 +134,88 @@ export function regionsMountedByABranch(source: string): number[] {
 			k++;
 		}
 		tag = tag.slice(0, tag.indexOf('>') + 1);
-		if (LIVE_ATTR.test(tag)) hits.push(j + 1);
+		if (!LIVE_ATTR.test(tag)) continue;
+		// A snippet or a row can hold a standing region: one that opens with
+		// its own condition arrives empty.
+		if (/^\{#(snippet|each)\b/.test(lines[i].trim())) {
+			while (k < lines.length && lines[k].trim() === '') k++;
+			if (lines[k]?.trim().startsWith('{#if')) continue;
+		}
+		hits.push(j + 1);
 	}
 	return hits;
 }
+
+type Node = { type?: string; start?: number; attributes?: Node[]; name?: string; value?: unknown; data?: string };
+
+function attrText(el: Node, name: string): string | null {
+	const attr = el.attributes?.find((a) => a.type === 'Attribute' && a.name === name);
+	if (!attr || !Array.isArray(attr.value)) return null;
+	return (attr.value as Node[]).map((v) => (v.type === 'Text' ? v.data : '{}')).join('');
+}
+
+function announces(el: Node): boolean {
+	const live = attrText(el, 'aria-live');
+	if (live !== null) return live !== 'off';
+	return ['status', 'alert', 'log'].includes(attrText(el, 'role') ?? '');
+}
+
+/// Every live element inside another live element of the same file, as line
+/// numbers of the inner one. What a child component holds is not seen.
+export function regionsInsideRegions(source: string): number[] {
+	const hits: number[] = [];
+	const visit = (node: unknown, inside: boolean) => {
+		if (!node || typeof node !== 'object') return;
+		if (Array.isArray(node)) {
+			for (const n of node) visit(n, inside);
+			return;
+		}
+		const el = node as Node;
+		let within = inside;
+		if (el.type === 'RegularElement' && announces(el)) {
+			if (inside) hits.push(source.slice(0, el.start).split('\n').length);
+			within = true;
+		}
+		for (const [key, value] of Object.entries(node)) {
+			if (key !== 'attributes' && key !== 'metadata') visit(value, within);
+		}
+	};
+	visit(parse(source, { modern: true }).fragment, false);
+	return hits;
+}
+
+test('no live region sits inside another one', () => {
+	const offenders: string[] = [];
+	for (const file of svelteFiles(SRC)) {
+		const source = readFileSync(file, 'utf-8');
+		if ((source.match(/aria-live=|\brole=(["'])(status|alert|log)\1/g) ?? []).length < 2) continue;
+		const name = relative(SRC, file).split('\\').join('/');
+		offenders.push(...regionsInsideRegions(source).map((line) => `${name}:${line}`));
+	}
+	assert.deepEqual(
+		offenders,
+		[],
+		'Both regions speak the change, so it is heard twice. Keep the outer one, ' +
+			'or move the inner one out of it:\n  ' +
+			offenders.join('\n  '),
+	);
+});
+
+test('the nesting scan sees a region in a region and spares a silent parent', () => {
+	const nested = `
+<main aria-live="polite">
+	{#if error}
+		<p role="alert">{error}</p>
+	{/if}
+</main>`;
+	assert.deepEqual(regionsInsideRegions(nested), [4]);
+	const deep = `<div role="status">{#each rows as r (r)}<p><span role="status">{r}</span></p>{/each}</div>`;
+	assert.equal(regionsInsideRegions(deep).length, 1);
+	const silentLog = `<div role="log" aria-live="off"><p role="status">{said}</p></div>`;
+	assert.deepEqual(regionsInsideRegions(silentLog), []);
+	const beside = `<div role="status">{note}</div>{#if error}<p role="alert">{error}</p>{/if}`;
+	assert.deepEqual(regionsInsideRegions(beside), []);
+});
 
 test('the scan reaches the tree and still finds live regions in it', () => {
 	// The fixtures below prove the matcher; nothing proved the WALK. A
@@ -142,28 +234,12 @@ test('the scan reaches the tree and still finds live regions in it', () => {
 
 test('no live region is mounted by the same conditional that supplies its text', () => {
 	const offenders: string[] = [];
-	const stale: string[] = [];
-	const seen = new Set<string>();
 	for (const file of svelteFiles(SRC)) {
 		const source = readFileSync(file, 'utf-8');
+		if (!LIVE_ATTR.test(source)) continue;
 		const name = relative(SRC, file).split('\\').join('/');
-		const owed = OWED[name] ?? 0;
-		const lines = LIVE_ATTR.test(source) ? regionsMountedByABranch(source) : [];
-		if (owed > 0) seen.add(name);
-		if (lines.length > owed) {
-			offenders.push(...lines.map((line) => `${name}:${line}${owed > 0 ? ` (${owed} of these ${lines.length} are owed)` : ''}`));
-		} else if (lines.length < owed) {
-			stale.push(`${name}: owed ${owed}, found ${lines.length}`);
-		}
+		offenders.push(...regionsMountedByABranch(source).map((line) => `${name}:${line}`));
 	}
-	for (const name of Object.keys(OWED)) if (!seen.has(name)) stale.push(`${name}: no such file`);
-	assert.deepEqual(
-		stale,
-		[],
-		'live_region_status_owed.json counts sites that are gone. Lower the count, ' +
-			'or delete the entry at zero, so the fix cannot be undone unseen:\n  ' +
-			stale.join('\n  '),
-	);
 	assert.deepEqual(
 		offenders,
 		[],
@@ -238,6 +314,46 @@ test('the scan sees the shape it bans and spares the ones it must not', () => {
 	</div>
 {/if}`;
 	assert.equal(regionsMountedByABranch(sparedPanel).length, 0);
+
+	// A block opened and closed on one line mounts nothing on the next.
+	const sparedAfterInlineBlock = `
+{#if description}<p class="description">{description}</p>{/if}
+<div class="live-region" role="status">
+	{#if failed}<p>{reason}</p>{/if}
+</div>`;
+	assert.equal(regionsMountedByABranch(sparedAfterInlineBlock).length, 0);
+
+	// …unless the region is what that one line mounts.
+	const caughtInline = `
+{#if findError}<span class="field-error" role="status">{findError}</span>{/if}`;
+	assert.equal(regionsMountedByABranch(caughtInline).length, 1);
+
+	// A snippet's or a row's first element arrives with its text too.
+	const caughtSnippet = `
+{#snippet nearError()}
+	<p class="near-error" role="status">{geoError}</p>
+{/snippet}
+{#each warnings as w (w)}
+	<p class="warn" role="status">{w}</p>
+{/each}`;
+	assert.equal(regionsMountedByABranch(caughtSnippet).length, 2);
+
+	const sparedSnippet = `
+{#snippet searchResults()}
+	<div aria-live="polite">
+		{#if searching}<p>{note}</p>{/if}
+	</div>
+{/snippet}`;
+	assert.equal(regionsMountedByABranch(sparedSnippet).length, 0);
+
+	// The wrapper itself, mounted by a branch, is the banned shape again.
+	const caughtWrapper = `
+{#if open}
+	<div class="live-region" role="status">
+		{#if failed}<p>{reason}</p>{/if}
+	</div>
+{/if}`;
+	assert.equal(regionsMountedByABranch(caughtWrapper).length, 1);
 
 	// `aria-live="off"` is not a live region and must never be reported.
 	const sparedOff = `

@@ -307,7 +307,8 @@ test.describe('famous-segment catalogue browse', () => {
 			await locate.click({ timeout: 15_000 });
 			const note = page.getByTestId('segment-locate-note');
 			await expect(note).toContainText('Location is blocked for this site');
-			await expect(note).toHaveAttribute('role', 'status');
+			// The region is mounted ahead of the note, which arrives inside it.
+			await expect(page.locator('[role="status"]', { has: note })).toHaveCount(1);
 			await expect(map.getByTestId('map-reader-place')).toHaveCount(0);
 			await expect(locate).toBeEnabled();
 		} finally {

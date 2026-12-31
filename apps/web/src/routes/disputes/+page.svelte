@@ -74,8 +74,13 @@
 <div class="page">
 	<PageHeader flush title={m('organiserDispute.pageTitle')} subtitle={m('organiserDispute.pageTagline')} />
 
+	<div class="live-region" role="status">
+		{#if loading}
+			<p class="muted">{m('profile.loadingShort')}</p>
+		{/if}
+	</div>
 	{#if loading}
-		<p class="muted" role="status">{m('profile.loadingShort')}</p>
+		<!-- Said in the live region above. -->
 	{:else if loadError !== null}
 		<div class="error-banner" role="alert" data-testid="disputes-load-error">
 			<span class="material-symbols" aria-hidden="true">error</span>

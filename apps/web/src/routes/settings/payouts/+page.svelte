@@ -117,6 +117,25 @@
 	<PageHeader kicker={m('shell.settings')} title={m('payouts.heroTitle')} subtitle={m('payouts.heroTagline')} />
 
 	<section class="card" aria-busy={!loaded}>
+		<div class="live-region" role="status">
+			{#if !loaded || accountFailed}
+				<!-- Said, or refused, below. -->
+			{:else if status === 'ready'}
+				<div class="status status-ready">
+					<span class="material-symbols" aria-hidden="true">check_circle</span>
+					<span>{m('payouts.statusReady')}</span>
+				</div>
+			{:else if status === 'incomplete' || status === 'restricted'}
+				<div class="status status-warn">
+					<span class="material-symbols" aria-hidden="true">error</span>
+					<span>
+						{status === 'restricted'
+							? m('payouts.statusRestricted')
+							: m('payouts.statusIncomplete')}
+					</span>
+				</div>
+			{/if}
+		</div>
 		{#if !loaded}
 			<p class="muted">{m('payouts.redirecting')}</p>
 		{:else if accountFailed}
@@ -127,23 +146,11 @@
 				</button>
 			</div>
 		{:else if status === 'ready'}
-			<div class="status status-ready" role="status">
-				<span class="material-symbols" aria-hidden="true">check_circle</span>
-				<span>{m('payouts.statusReady')}</span>
-			</div>
 			<p class="merchant-note">{m('payouts.merchantNote')}</p>
 			<button class="btn btn-outline" onclick={startSetup} aria-disabled={redirecting}>
 				{redirecting ? m('payouts.redirecting') : m('payouts.manageDashboard')}
 			</button>
 		{:else if status === 'incomplete' || status === 'restricted'}
-			<div class="status status-warn" role="status">
-				<span class="material-symbols" aria-hidden="true">error</span>
-				<span>
-					{status === 'restricted'
-						? m('payouts.statusRestricted')
-						: m('payouts.statusIncomplete')}
-				</span>
-			</div>
 			<button class="btn btn-primary" onclick={startSetup} aria-disabled={redirecting}>
 				{redirecting ? m('payouts.redirecting') : m('payouts.continueSetup')}
 			</button>
