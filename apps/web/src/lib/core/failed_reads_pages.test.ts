@@ -19,6 +19,7 @@ const FILES = globSync('{routes,lib/components}/**/*.{svelte,ts}', { cwd: SRC })
 /// holding the read.
 const HARMLESS: Record<string, string> = {
 	'lib/components/CoachChat.svelte loadContextSummary: count': 'the plan is named without its number of weeks',
+	'lib/components/CoachChat.svelte runTurn: refreshed': 'the turn is sent again on the old token, is refused, and says to sign in',
 	'routes/clubs/join/[token]/+page.svelte redeem: data': 'the join went through; the page opens the club list instead of the club',
 	'routes/live/[id]/+page.svelte ensureRunIsVisible: profile': 'the runner is shown by handle, as to a stranger',
 	'routes/live/[id]/+page.svelte ensureRunIsVisible: vfr': 'the name stays hidden, as to a stranger',
@@ -36,6 +37,8 @@ const OWED: Record<string, string> = {
 
 const ASKS = /\bsupabase\w*\b|\.rpc\(|\.from\((?:TABLES|['"])/;
 const DECLARED = /\b(?:const|let)\s+(\{[^{}=]*\}|\[[^\]=]*\]|\w+)(?:\s*:\s*[^=\n]+)?\s*=\s*(?=[^=>])/g;
+/// The same without a keyword: `rows = await supabase…`.
+const ASSIGNED = /(?:^|[;{}(\n])\s*(\{[^{}=]*\}|\w+)\s*=\s*(?=await\b)/g;
 const NOT_A_READ = /^(?:async )?(?:\([^)]*\)|\w+)\s*(?::[^=]+)?=>|^(?:createClient|\(?await import)/;
 
 /// From [start] to the end of the statement that begins there.
@@ -50,6 +53,20 @@ function statementEnd(code: string, start: number): number {
 	return code.length;
 }
 
+/// [code] with only what can read a variable left in it: not a string, a key,
+/// another value's property, a name being declared, or a line to the console.
+function uses(code: string): string {
+	let out = code.replace(/'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"/g, "''");
+	const LOG = /\bconsole\.\w+\(/;
+	for (let at = out.search(LOG); at >= 0; at = out.search(LOG)) {
+		out = out.slice(0, at) + out.slice(statementEnd(out, out.indexOf('(', at) + 1) + 1);
+	}
+	return out
+		.replace(/\b(?:const|let)\s*\{[^{}=]*\}\s*=/g, '')
+		.replace(/\bcatch\s*\(\w+\)/g, 'catch')
+		.replace(/([{,]\s*)\w+\s*:(?!:)/g, '$1');
+}
+
 /// Every Supabase answer in [code] whose `data` or `count` is taken and whose
 /// `error` is never read, as `function: variable`. Two of one name in one
 /// function are two hits, so a listed read cannot hide another.
@@ -61,10 +78,10 @@ function errorsNotRead(code: string): string[] {
 			const taken = /\b(?:data|count)\b(?:\s*:\s*(\w+))?/.exec(names);
 			if (!taken) return;
 			const error = /\berror\b(?:\s*:\s*(\w+))?/.exec(names);
-			if (error && new RegExp(`\\b${error[1] ?? 'error'}\\b`).test(rest)) return;
+			if (error && new RegExp(`(?<![.\\w])${error[1] ?? 'error'}\\b`).test(uses(rest))) return;
 			found.push(`${name}: ${taken[1] ?? taken[0]}`);
 		};
-		for (const m of part.matchAll(DECLARED)) {
+		for (const m of [...part.matchAll(DECLARED), ...part.matchAll(ASSIGNED)]) {
 			const start = m.index + m[0].length;
 			const end = statementEnd(part, start);
 			const asked = part.slice(start, end);
@@ -74,11 +91,17 @@ function errorsNotRead(code: string): string[] {
 				fields(m[1], rest);
 				continue;
 			}
-			if (/\)\s*\??\.(?:data|count)\b/.test(asked)) found.push(`${name}: ${m[1]}`);
 			for (const [held] of m[1].matchAll(/\w+/g)) {
 				if (!new RegExp(`\\b${held}\\??\\.(?:data|count)\\b`).test(rest)) continue;
-				if (!new RegExp(`\\b${held}\\??\\.error\\b`).test(rest)) found.push(`${name}: ${held}`);
+				if (!new RegExp(`\\b${held}\\??\\.error\\b`).test(uses(rest))) found.push(`${name}: ${held}`);
 			}
+		}
+		// `(await supabase…).data`, wherever it is written.
+		for (const m of part.matchAll(/\(\s*await\b/g)) {
+			const end = statementEnd(part, m.index + 1);
+			if (!ASKS.test(part.slice(m.index, end)) || !/^\)\s*\??\.(?:data|count)\b/.test(part.slice(end))) continue;
+			const held = /(\w+)(?:\s*:[^=\n]+)?\s*=\s*$/.exec(part.slice(0, m.index))?.[1];
+			found.push(`${name}: ${held ?? 'inline'}`);
 		}
 		for (const m of part.matchAll(/\.then\(\s*(?:async )?\(\{([^{}]*)\}\)\s*=>/g)) {
 			fields(m[1], part.slice(m.index + m[0].length));
@@ -95,6 +118,18 @@ test('the page scan sees each way of dropping an error, and none that reads it',
 	assert.deepEqual(drops("const { data, error } = await supabase.from('a').select(); use(data);"), ['f: data']);
 	assert.deepEqual(drops("const res = await supabase.rpc('a'); use(res.data ?? []);"), ['f: res']);
 	assert.deepEqual(drops("const rows = (await supabase.rpc('a')).data;"), ['f: rows']);
+	assert.deepEqual(drops("rows = (await supabase.rpc('a')).data;"), ['f: rows']);
+	assert.deepEqual(drops("use((await supabase.from('a').select('id', { count: 'exact' })).count);"), ['f: inline']);
+	assert.deepEqual(drops("let res; res = await supabase.rpc('a'); use(res.data);"), ['f: res']);
+	const read = "const { data, error } = await supabase.rpc('a'); ";
+	assert.deepEqual(drops(read + "use(data); console.error('no rows');"), ['f: data']);
+	assert.deepEqual(drops(read + "console.warn('failed', error?.message); use(data);"), ['f: data']);
+	assert.deepEqual(drops(read + "showToast(m('a.error'), 'error');"), ['f: data']);
+	assert.deepEqual(drops(read + 'use(data, { error: null }, other.error);'), ['f: data']);
+	assert.deepEqual(drops(read + 'try { use(data); } catch (error) { stop(); }'), ['f: data']);
+	assert.deepEqual(drops("const res = await supabase.rpc('a'); console.warn(res.error); use(res.data);"), ['f: res']);
+	assert.deepEqual(drops(read + 'if (error) console.warn(error); else use(data);'), []);
+	assert.deepEqual(drops(read + 'return { data, failed: error !== null };'), []);
 	assert.deepEqual(
 		drops("const [a, b] = await Promise.all([supabase.rpc('a'), supabase.rpc('b')]); if (a.error) stop(); use(a.data, b.data);"),
 		['f: b'],
