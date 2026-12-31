@@ -3078,8 +3078,8 @@ Checked and dismissed as passing: the four board dialogs (labelled, trapped, Esc
 - [ ] **A food entry brought back from Recently deleted is looked for by its date (`restored_items.dart`),** so one moved since is told as not refreshed. Nothing is lost; `fetchFoodLogByIds` would fix it.
 - [ ] **`routine_library_screen.dart` keeps a routine with no exercises when it is deleted between the list read and its own.** Read only; the next refresh puts it right.
 - [ ] **A Strava row whose track file holds several tracks maps only the first (decisions § 3625),** web and phone.
-- [ ] **Unpacking still without a limit (decisions § 3625):** a zip member marked as a symbolic link, which the phone's `archive` package inflates while listing; a `.gz` inside a Strava zip on web is capped by itself but not counted towards the archive; and track downloads (`ApiClient.decodeTrackBlob`, web `data.ts`).
-- [ ] **An oversized KMZ opened from another app's share sheet shows the general failure message;** the picker in the app says it is too large.
+- [ ] **Unpacking still without a limit (decisions § 3625):** a zip member marked as a symbolic link, which the phone's `archive` package inflates while listing; and a `.gz` inside a Strava zip on web, which is capped by itself but not counted towards the archive.
+- [ ] **Another device's copy of the first track alone hides a short last one (decisions § 3625).** When what follows is under 5 % of the whole, the Garmin import takes that copy for the whole and counts the last track as already here. A track this import stored itself is told apart.
 - [ ] **No real Garmin file with several activities has been imported (decisions § 3625).** The rules were tried on files written for the tests.
 - [ ] **Release order for decisions § 3627:** migration `20280805110000` first is best; clients fall back to the old save on an older database.
 - [ ] **A corrupt map of ordinary size is not noticed when its run already has heart rate (decisions § 3626).** Finding it would mean downloading every map at each import.
