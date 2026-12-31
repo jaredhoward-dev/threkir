@@ -638,6 +638,7 @@ export const messages = {
 	"groupRun.ended": "Esta corrida já não tem datas por vir.",
 	"groupRun.rsvpHeading": "Quem vai",
 	"groupRun.goingCount": "{n, plural, one {# vai} other {# vão}}",
+	"groupRun.answerUnread": "Não foi possível verificar se vai a esta corrida.",
 	"groupRun.imGoing": "Vou",
 	"groupRun.signInToGo": "Inicie sessão para dizer que vai",
 	"groupRun.edit": "Editar corrida",

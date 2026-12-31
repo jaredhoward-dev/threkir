@@ -417,7 +417,9 @@
 			{/if}
 			{#if event.next_instance_start}
 				{#if unread.answer}
-					<p class="error" role="alert" data-testid="group-run-rsvp-unknown">{m('clubHome.goingUnread')}</p>
+					<p class="error" role="alert" data-testid="group-run-rsvp-unknown">
+						{m(unread.count ? 'clubHome.goingUnread' : 'groupRun.answerUnread')}
+					</p>
 					<button
 						type="button"
 						class="btn btn-outline"

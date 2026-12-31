@@ -655,6 +655,7 @@ export const en = {
 	"groupRun.ended": "This run has no dates left.",
 	"groupRun.rsvpHeading": "Who is going",
 	"groupRun.goingCount": "{n, plural, one {# going} other {# going}}",
+	"groupRun.answerUnread": "Couldn't check whether you're going to this run.",
 	"groupRun.imGoing": "I'm going",
 	"groupRun.signInToGo": "Sign in to say you're going",
 	"groupRun.edit": "Edit run",

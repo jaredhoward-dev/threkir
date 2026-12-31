@@ -634,6 +634,7 @@ export const messages = {
 	"groupRun.ended": "このランに今後の予定はありません。",
 	"groupRun.rsvpHeading": "参加者",
 	"groupRun.goingCount": "{n, plural, other {#人が参加}}",
+	"groupRun.answerUnread": "このランに参加予定かどうかを確認できませんでした。",
 	"groupRun.imGoing": "参加する",
 	"groupRun.signInToGo": "参加を伝えるにはログイン",
 	"groupRun.edit": "ランを編集",

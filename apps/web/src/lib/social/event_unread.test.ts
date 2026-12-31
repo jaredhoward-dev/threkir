@@ -64,3 +64,13 @@ test('both event pages draw the two notices from the shared reading, each with R
 	assert.doesNotMatch(club, /attendee_count \?\? 0/);
 	assert.doesNotMatch(run, /attendee_count \?\? 0/);
 });
+
+test("the run page blames the reader's own answer, not the count it is showing", () => {
+	const page = read('routes/events/[id]/GroupRunView.svelte');
+	const at = page.indexOf('data-testid="group-run-rsvp-unknown"');
+	assert.notEqual(at, -1);
+	assert.match(
+		page.slice(at, page.indexOf('</p>', at)),
+		/m\(unread\.count \? 'clubHome\.goingUnread' : 'groupRun\.answerUnread'\)/,
+	);
+});

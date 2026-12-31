@@ -639,6 +639,7 @@ export const messages = {
 	"groupRun.ended": "Esta quedada ya no tiene fechas próximas.",
 	"groupRun.rsvpHeading": "Quién va",
 	"groupRun.goingCount": "{n, plural, one {# va} other {# van}}",
+	"groupRun.answerUnread": "No se pudo comprobar si vas a esta salida.",
 	"groupRun.imGoing": "Voy",
 	"groupRun.signInToGo": "Inicia sesión para decir que vas",
 	"groupRun.edit": "Editar quedada",

@@ -263,10 +263,13 @@ test.describe('failed reads are told, not drawn as empty', () => {
 		const unread = page.getByTestId('club-event-going-unread');
 		await expect(unread).toBeVisible();
 		await expect(unread).toContainText('Couldn’t check who’s going.');
+		const count = page.getByTestId('club-event-going-count');
+		await expect(count).toHaveText('—');
 
 		fail = false;
 		await unread.getByRole('button', { name: 'Retry' }).click();
 		await expect(unread).toHaveCount(0, { timeout: 10_000 });
+		await expect(count).toHaveText('0');
 		await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
 	});
 

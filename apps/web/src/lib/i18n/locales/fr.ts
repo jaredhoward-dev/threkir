@@ -639,6 +639,7 @@ export const messages = {
 	"groupRun.ended": "Cette sortie n'a plus de date à venir.",
 	"groupRun.rsvpHeading": "Qui vient",
 	"groupRun.goingCount": "{n, plural, one {# participant} other {# participants}}",
+	"groupRun.answerUnread": "Impossible de vérifier si vous participez à cette sortie.",
 	"groupRun.imGoing": "Je viens",
 	"groupRun.signInToGo": "Connectez-vous pour indiquer que vous venez",
 	"groupRun.edit": "Modifier la sortie",
