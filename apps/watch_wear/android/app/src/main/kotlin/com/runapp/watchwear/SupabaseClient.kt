@@ -451,6 +451,7 @@ class SupabaseClient(
     private suspend fun refreshAccessTokenOnce(): RefreshedSession {
         val refresh = refreshToken
             ?: throw IllegalStateException("no refresh token cached")
+        val uid = userId
 
         // Wire shape lives in `SupabaseUrlBuilders.kt` so the URL +
         // body keys can be unit-tested (see `SupabaseUrlBuildersTest`).
@@ -469,6 +470,9 @@ class SupabaseClient(
         val newRefresh = parsed["refresh_token"]?.toString()?.trim('"') ?: refresh
         val expiresInSec = (parsed["expires_in"]?.toString()?.toLongOrNull())
 
+        // A sign-out does not wait for this answer, and the next account must
+        // not be given it (decisions § 3649).
+        if (userId != uid) throw IllegalStateException("session ended during the token refresh")
         accessToken = newAccess
         refreshToken = newRefresh
         val expiresAtMs = computeRefreshExpiryMs(System.currentTimeMillis(), expiresInSec)

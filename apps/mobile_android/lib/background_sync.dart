@@ -37,7 +37,7 @@ void callbackDispatcher() {
     try {
       WidgetsFlutterBinding.ensureInitialized();
       // Before the session is looked at: it is owed by one that has ended.
-      if (await PushTokenDebt.owed()) {
+      if (await PushTokenDebt.owed(fromDisk: true)) {
         await initFirebaseForPush();
         await PushTokenDebt.settleInBackground(
             FirebasePushMessaging().deleteToken);

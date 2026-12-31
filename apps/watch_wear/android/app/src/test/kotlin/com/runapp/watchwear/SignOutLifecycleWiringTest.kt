@@ -96,6 +96,23 @@ class SignOutLifecycleWiringTest {
         )
     }
 
+    @Test
+    fun `a token refresh that outlives a sign-out is not saved and shows no fault`() {
+        val body = Regex("""private suspend fun refreshIfExpired\([\s\S]*?\n    \}""")
+            .find(read("RunViewModel.kt"))?.value
+            ?: error("no refreshIfExpired in RunViewModel")
+        val gone = "if (supabase.authedUserId != s.userId) return"
+        assertTrue(
+            "saving it would sign the account back in at the next start",
+            body.indexOf(gone) in 0 until body.indexOf("sessionStore.save("),
+        )
+        val failed = body.substring(body.indexOf("catch (e: Throwable)"))
+        assertTrue(
+            "a departed account's spent session is not the next one's fault",
+            failed.indexOf(gone) in 0 until failed.indexOf("refreshFaultFor("),
+        )
+    }
+
     private fun tearDownBody(src: String): String {
         val block = Regex("""private suspend fun tearDownSession\(\)\s*\{([\s\S]*?)\n    \}""")
             .find(src)?.groupValues?.get(1)

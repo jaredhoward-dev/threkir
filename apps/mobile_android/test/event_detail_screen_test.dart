@@ -974,6 +974,17 @@ class _StalledDatesSocial extends _EventSocial {
       Completer<Set<DateTime>?>().future;
 }
 
+/// The called-off dates are read by [later] once it is set.
+class _LaterDatesSocial extends _EventSocial {
+  _LaterDatesSocial({super.club, super.attendees});
+
+  Future<Set<DateTime>?> Function()? later;
+
+  @override
+  Future<Set<DateTime>?> fetchCancelledInstances(String eventId) =>
+      later?.call() ?? super.fetchCancelledInstances(eventId);
+}
+
 /// A phone-tall page: the hero holds the RSVP, so what these tests tap lower
 /// down is past the default 600 dp view.
 void _tallTest(String description, WidgetTesterCallback body) =>
@@ -1351,6 +1362,49 @@ void main() {
       await change(tester, social, EventPageChange.places);
       expect(find.text(l10n.eventEventCancelled), findsOneWidget);
       expect(social.pageReads, 1);
+    });
+
+    _tallTest('called-off dates that stall behind an answer leave the places '
+        'drawn and say the dates were not checked', (tester) async {
+      final social = _LaterDatesSocial(club: _club('member'), attendees: const [ana]);
+      await tester.pumpWidget(_eventApp(social));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      final unread = find.byKey(const Key('event-dates-unread'));
+      expect(unread, findsNothing);
+
+      social
+        ..attendees = const [ana, ben]
+        ..later = () => Completer<Set<DateTime>?>().future;
+      social.changed!(EventPageChange.places);
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(const Duration(seconds: 16));
+      await tester.pump();
+
+      expect(named('Ben'), findsOneWidget);
+      expect(unread, findsOneWidget);
+      expect(find.text(l10n.eventLoadError), findsNothing);
+      expect(social.pageReads, 1);
+    });
+
+    _tallTest('called-off dates that fail behind an answer keep the dates '
+        'last read and say they were not checked', (tester) async {
+      final social = _LaterDatesSocial(club: _club('member'), attendees: const [ana])
+        ..cancelled = {start};
+      await tester.pumpWidget(_eventApp(social));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.text(l10n.eventEventCancelled), findsOneWidget);
+
+      social
+        ..attendees = const [ana, ben]
+        ..later = () async => throw const SocketException('offline');
+      await change(tester, social, EventPageChange.places);
+
+      expect(named('Ben'), findsOneWidget);
+      expect(find.byKey(const Key('event-dates-unread')), findsOneWidget);
+      expect(find.text(l10n.eventEventCancelled), findsOneWidget);
+      expect(find.text(l10n.eventLoadError), findsNothing);
     });
 
     _tallTest('a race change reads the race, and its results once it is on',

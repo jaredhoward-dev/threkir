@@ -1912,10 +1912,12 @@ class _EventDetailScreenState extends State<EventDetailScreen>
     final List<AttendeeView> attendees;
     final Set<DateTime>? cancelled;
     try {
+      // Each under its own limit: dates that stall or fail are dates not
+      // read, and the places that did answer are still drawn.
       (attendees, cancelled) = await (
-        widget.social.fetchAttendees(e.row.id, at),
-        widget.social.fetchCancelledInstances(e.row.id),
-      ).wait.timeout(kBackendLoadTimeout);
+        widget.social.fetchAttendees(e.row.id, at).timeout(kBackendLoadTimeout),
+        _cancelledOrUnread(e.row.id),
+      ).wait;
     } catch (err) {
       debugPrint('EventDetailScreen attendees read failed: '
           '${safeErrorLabel(err)}');
@@ -1941,10 +1943,26 @@ class _EventDetailScreenState extends State<EventDetailScreen>
       if (cancelled != null) {
         _cancelledSeq = seq;
         _takeCancelled(event, cancelled, DateTime.now(), seq);
+      } else {
+        // The dates last read stay drawn; an older page read that did read
+        // them may still land, so the sequence is not taken.
+        _cancellationsKnown = false;
       }
       _drawMyAnswer(seq);
     });
     unawaited(_loadCourseTimes());
+  }
+
+  Future<Set<DateTime>?> _cancelledOrUnread(String eventId) async {
+    try {
+      return await widget.social
+          .fetchCancelledInstances(eventId)
+          .timeout(kBackendLoadTimeout);
+    } catch (err) {
+      debugPrint('EventDetailScreen called-off dates read failed: '
+          '${safeErrorLabel(err)}');
+      return null;
+    }
   }
 
   /// The race of the date on screen, and its results once it has begun.

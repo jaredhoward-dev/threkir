@@ -26,6 +26,7 @@ import com.runapp.watchwear.system.BatteryOptimization
 import com.runapp.watchwear.system.BatteryStatus
 import com.runapp.watchwear.system.NetworkWatcher
 import java.io.File
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -534,6 +535,9 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
     /// installed on 22 of 23 sites is the same defect with better odds.
     private fun launchGuarded(block: suspend CoroutineScope.() -> Unit): Job =
         viewModelScope.launch(crashGuard, block = block)
+
+    /// The deleted-run check (decisions § 3621, § 3649), kept off every other job.
+    private val lastRunCheck = OneAtATime { block -> launchGuarded(block) }
 
     private var queueWatchJob: Job? = null
     private var recordingObserverJob: Job? = null
@@ -1637,7 +1641,7 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
                 applySession(cached)
                 refreshIfExpired(cached)
                 drainQueue()
-                forgetLastRunIfDeletedElsewhere()
+                checkLastRunDeletedElsewhere()
                 return@launchGuarded
             }
             if (BuildConfig.BYPASS_LOGIN) {
@@ -1654,7 +1658,7 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
                     applySession(stored)
                     refreshIfExpired(stored)
                     drainQueue()
-                    forgetLastRunIfDeletedElsewhere()
+                    checkLastRunDeletedElsewhere()
                 }
             } catch (_: Throwable) { /* no paired phone, fine */ }
         }
@@ -1669,7 +1673,7 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
                                 sessionStore.save(stored)
                                 applySession(stored)
                                 drainQueue()
-                                forgetLastRunIfDeletedElsewhere()
+                                checkLastRunDeletedElsewhere()
                             }
                             SessionEvent.Cleared -> tearDownSession()
                         }
@@ -1707,6 +1711,9 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
     ///     queue wipe entirely
     ///   - cached map tiles (`TileSource`)
     private suspend fun tearDownSession() {
+        // Its reads may be waiting on a dead network, and belong to the
+        // account that is leaving.
+        lastRunCheck.cancel()
         supabase.clearCredentials()
         sessionStore.clear()
         routeStore.clear()
@@ -2070,6 +2077,9 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
         if (!s.isExpired()) return
         try {
             val refreshed = supabase.refreshAccessToken()
+            // Signed out meanwhile: saving would sign the account back in at
+            // the next start.
+            if (supabase.authedUserId != s.userId) return
             sessionStore.save(
                 s.copy(
                     accessToken = refreshed.accessToken,
@@ -2077,12 +2087,16 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
                     expiresAtMs = refreshed.expiresAtMs,
                 )
             )
+        } catch (e: CancellationException) {
+            // A sign-out ending the job that asked is not a spent session.
+            throw e
         } catch (e: Throwable) {
             // A refused refresh grant is a spent session, never a mistyped
             // password — the runner typed nothing. `refreshFaultFor` is what
             // keeps the two endpoints' identical status codes from reaching
             // the wrist as the same sentence (decisions § 1492).
             Log.e(TAG, "token refresh failed", e)
+            if (supabase.authedUserId != s.userId) return
             _state.value = _state.value.copy(authFault = refreshFaultFor(e))
         }
     }
@@ -2506,24 +2520,50 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
         com.runapp.watchwear.tiles.ActiveRunTileService.requestUpdate(getApplication())
     }
 
-    /// Take the last run off the face and the tile once the server says it
-    /// was deleted on the web or the phone (decisions § 3621). Asked after the
-    /// drain at a session restore and at the Sync chip, never on a timer. An
-    /// L4 effect: an unanswered or failed read leaves the summary as it is.
+    /// Take the last run off the face, the tile and the summary screen once
+    /// the server says it was deleted on the web or the phone (decisions
+    /// § 3621). An L4 effect: an unanswered or failed read leaves the summary
+    /// as it is.
     private suspend fun forgetLastRunIfDeletedElsewhere() {
+        var asked: String? = null
         val forgotten = try {
             com.runapp.watchwear.complications.forgetLastRunIfDeleted(
                 store = lastRunStore,
                 queuedRunIds = { store.queue.first().map { it.id }.toSet() },
-                runOnServer = { supabase.runOnServer(it) },
+                runOnServer = {
+                    asked = it
+                    supabase.runOnServer(it)
+                },
             )
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Throwable) {
             Log.w(TAG, "last run not checked against the server's deletions", e)
             false
         }
         if (!forgotten) return
+        asked?.let { _state.value = _state.value.withoutDeletedRun(it) }
         com.runapp.watchwear.complications.ActiveRunComplicationService.requestUpdate(getApplication())
         com.runapp.watchwear.tiles.ActiveRunTileService.requestUpdate(getApplication())
+    }
+
+    /// Asks in a job of its own, after the drain at a session restore and at
+    /// the Sync chip, never on a timer. The reads sit on default timeouts, so
+    /// inside the session-event collector a sign-out behind them waited on a
+    /// dead network. One at a time; a sign-out ends it. [refreshFirst] is for
+    /// the Sync chip: with nothing queued the drain renews no token, and an
+    /// expired one had the read refused.
+    private fun checkLastRunDeletedElsewhere(refreshFirst: Boolean = false) {
+        lastRunCheck.launch {
+            if (refreshFirst) {
+                // Under the drain's lock: a drain renewing the same session at
+                // the same moment would spend one refresh token twice.
+                drainMutex.withLock {
+                    sessionStore.current()?.let { refreshIfExpired(it) }
+                }
+            }
+            forgetLastRunIfDeletedElsewhere()
+        }
     }
 
     fun sync() {
@@ -2531,7 +2571,7 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
             _state.value = _state.value.copy(syncing = true, syncFault = null)
             drainQueue(force = true)
             _state.value = _state.value.copy(syncing = false)
-            forgetLastRunIfDeletedElsewhere()
+            checkLastRunDeletedElsewhere(refreshFirst = true)
         }
     }
 
