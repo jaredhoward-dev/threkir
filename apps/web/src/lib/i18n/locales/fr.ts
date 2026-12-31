@@ -7608,6 +7608,7 @@ export const messages = {
 	"gym.session.leaveSaveFailed": "Impossible d'enregistrer votre brouillon — vous êtes toujours ici, rien n'est perdu. Réessayez ou abandonnez la séance volontairement.",
 	"gym.session.leaveRetry": "Réessayer",
 	"gym.session.finishedElsewhere": "Vous avez terminé cette séance sur un autre appareil. Les séries que vous enregistrez ici y sont ajoutées.",
+	"gym.session.missing": "Cette séance n'était pas dans votre compte. Elle a peut-être été supprimée sur un autre appareil. Elle y sera ajoutée dès que vous enregistrez une série ou terminez. Abandonnez-la si vous n'en voulez plus.",
 	"gym.session.finishedElsewhereLeaveBody": "Les séries enregistrées ici sont ajoutées à la séance que vous avez terminée sur un autre appareil.",
 	"gym.session.leaveFinished": "Quitter",
 	"gym.keptBoth": "Cette séance a aussi été modifiée sur un autre appareil. Nous avons gardé les séries et les notes des deux : vérifiez s'il y a des doublons, et si le titre et la durée sont corrects.",

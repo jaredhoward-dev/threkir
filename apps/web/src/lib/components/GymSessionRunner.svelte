@@ -92,7 +92,12 @@
 				// over it. With no signal this read fails, so no other is sent.
 				if (trail.created.length > 0) {
 					keepForReload();
-					if ((await gymEditServer.save(id, null, {}, null)).status !== 'gone') return;
+					if (await onAccount(id)) return;
+					if (takenUp) {
+						if (!(await wanted(takenUp, fields))) return;
+						const { resendFirstSave } = await import('#lib/gym/gym_workout_save.ts');
+						return resendFirstSave(trail, (made) => sendCreate(id, made, made.saveId), keepForReload);
+					}
 				}
 				const at = new Date().toISOString();
 				const made = { ...asCopy(fields), at };
@@ -102,8 +107,7 @@
 					await sendGymCreate(
 						trail,
 						made,
-						(save_id) =>
-							createGymWorkout({ id, save_id, title: routine.title, started_at: startedAt, last_modified_at: at, ...fields }),
+						(saveId) => sendCreate(id, made, saveId),
 						keepForReload,
 					);
 				} catch (e) {
@@ -117,6 +121,18 @@
 		untrack(() => !draft && !!pending),
 	);
 
+	const sendCreate = (id: string, { row: made, sets, at }: GymWorkoutCopy & { at: string }, saveId: string | null = null) =>
+		createGymWorkout({
+			id,
+			save_id: saveId,
+			title: made.title,
+			started_at: startedAt,
+			last_modified_at: at,
+			duration_s: made.duration_s,
+			metadata: made.metadata,
+			sets: [...sets],
+		});
+
 	// Until its first save is answered, nothing but this tab knows the session.
 	function keepForReload() {
 		if (!userId || abandoned || auth.user?.id !== userId) return;
@@ -129,13 +145,28 @@
 		});
 	}
 
+	/// One taken up after a reload may have been deleted meanwhile, which is said
+	/// before anything is written.
+	async function onAccount(id: string): Promise<boolean> {
+		const there = (await gymEditServer.save(id, null, {}, null)).status !== 'gone';
+		if (takenUp) missing = !there;
+		return there;
+	}
+
+	/// Whether a session the account does not have is to be stored: a set was
+	/// logged here since, it was finished, or the runner chose to keep it.
+	async function wanted(up: GymWorkoutCopy, fields: SessionFields): Promise<boolean> {
+		const { sessionStillWanted } = await import('#lib/gym/gym_workout_save.ts');
+		return !abandoned && (leaveSaving || sessionStillWanted(up, asCopy(fields)));
+	}
+
 	function forgetFirstSave() {
 		if (userId) dropFirstSave(userId, routine.id);
 	}
 
 	async function saveRow(fields: SessionFields) {
 		await row.save(fields);
-		forgetFirstSave();
+		if (!takenUp) forgetFirstSave();
 	}
 
 	function asCopy(
@@ -156,6 +187,7 @@
 	async function writeOver(id: string, fields: SessionFields) {
 		const { saveGymEdit, sessionStillWanted } = await import('#lib/gym/gym_workout_save.ts');
 		const local = asCopy(fields);
+		if (takenUp) keepForReload();
 		const from = lastWritten;
 		const saved = await saveGymEdit(gymEditServer, id, {
 			from,
@@ -165,6 +197,7 @@
 			startedAt: draft?.started_at ?? startedAt,
 			bringBack: () => !abandoned && (leaveSaving || sessionStillWanted(takenUp ?? from, local)),
 		});
+		missing ||= !saved || saved.broughtBack;
 		if (!saved) return;
 		seen = saved.stored;
 		takenUp = null;
@@ -198,15 +231,17 @@
 	let lastWritten: GymWorkoutCopy = untrack(
 		() => pending?.created[0] ?? asCopy(draft ? { ...draft, sets: buildSets() } : null),
 	);
-	/// What a reload took up, until the account answers. Only a set logged after
-	/// it makes a session discarded elsewhere wanted again, not one the first
-	/// saves lacked.
+	/// What a reload took up, until a save of it is stored. Only a set logged
+	/// after it makes a session deleted elsewhere wanted again, not one the
+	/// first saves lacked.
 	let takenUp: GymWorkoutCopy | null = untrack(() =>
 		pending ? asCopy({ ...pending, sets: buildSets() }) : null,
 	);
 	let seen: StoredGymWorkout | null = null;
 	const trail: GymTrail = { out: null, created: untrack(() => [...(pending?.created ?? [])]) };
 	let finishedElsewhere = $state(false);
+	/// The account did not have this session when it was looked for.
+	let missing = $state(false);
 
 	const currentStep = $derived(steps[currentIndex] as RoutineStep | undefined);
 	const finished = $derived(currentIndex >= steps.length);
@@ -369,11 +404,18 @@
 		const sets = buildSets();
 		if (sets.length === 0 && !row.sent()) return true;
 		const metadata = draftMetadata(routine.id, steps, outcomes, currentIndex, new Date().toISOString());
+		const fields = { duration_s: durationS(), metadata, sets };
 		const creating = !row.sent();
 		let created = false;
 		try {
 			try {
-				await saveRow({ duration_s: durationS(), metadata, sets });
+				// Taken up after a reload, and not on the account: nothing is written
+				// until it is wanted, and this tab keeps it.
+				if (takenUp && !(await wanted(takenUp, fields)) && !(await onAccount(row.id))) {
+					keepForReload();
+					return true;
+				}
+				await saveRow(fields);
 				created = creating;
 			} finally {
 				if (turn.overtaken()) void settleLateSave(created);
@@ -403,6 +445,7 @@
 	}
 
 	onMount(() => {
+		if (takenUp) void durableSave();
 		const timer = setInterval(() => void durableSave(), 10_000);
 		return () => clearInterval(timer);
 	});
@@ -513,6 +556,10 @@
 	{#if finishedElsewhere}
 		<p class="leave-message" role="status" data-testid="gym-finished-elsewhere">
 			{t('gym.session.finishedElsewhere')}
+		</p>
+	{:else if missing}
+		<p class="leave-message" role="status" data-testid="gym-session-missing">
+			{t('gym.session.missing')}
 		</p>
 	{/if}
 	{#if resting}

@@ -7603,6 +7603,7 @@ export const messages = {
 	"gym.session.leaveSaveFailed": "下書きを保存できませんでした。まだこの画面にいるので、内容は失われていません。再試行するか、意図的にセッションを破棄してください。",
 	"gym.session.leaveRetry": "再試行",
 	"gym.session.finishedElsewhere": "このワークアウトは別の端末で終了しています。ここで記録したセットはそのワークアウトに追加されます。",
+	"gym.session.missing": "このセッションはアカウントに見つかりませんでした。別の端末で削除された可能性があります。セットを記録するか終了すると保存されます。不要な場合は破棄してください。",
 	"gym.session.finishedElsewhereLeaveBody": "ここで記録したセットは、別の端末で終了したワークアウトに追加されます。",
 	"gym.session.leaveFinished": "離れる",
 	"gym.keptBoth": "このワークアウトは別の端末でも変更されました。両方のセットとメモを残したので、重複がないか、タイトルと時間が正しいか確認してください。",

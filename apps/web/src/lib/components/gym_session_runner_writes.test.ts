@@ -36,7 +36,9 @@ test('a row is created, updated or deleted only inside a turn', () => {
 test('every save goes to the row whose id was chosen up front', () => {
 	assert.equal(src.match(/createGymWorkout\(\{/g)?.length, 1, 'a second create is a second row');
 	const create = src.slice(src.indexOf('create: async (id, fields)'), src.indexOf('update: writeOver'));
-	assert.match(create, /await sendGymCreate\(\s*trail,\s*made,\s*\(save_id\) =>\s*createGymWorkout\(\{ id, save_id, [^}]*\}\),\s*keepForReload,/);
+	assert.match(create, /await sendGymCreate\(\s*trail,\s*made,\s*\(saveId\) => sendCreate\(id, made, saveId\),\s*keepForReload,/);
+	assert.match(create, /resendFirstSave\(trail, \(made\) => sendCreate\(id, made, made\.saveId\), keepForReload\)/);
+	assert.match(src, /const sendCreate = [^;]*createGymWorkout\(\{\s*id,\s*save_id: saveId,/);
 	assert.match(src, /update: writeOver,/);
 	assert.match(body('writeOver'), /saveGymEdit\(gymEditServer, id, \{/, 'over the version read, never by id alone');
 });

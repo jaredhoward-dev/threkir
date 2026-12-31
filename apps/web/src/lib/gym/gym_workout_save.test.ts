@@ -4,10 +4,11 @@ import assert from 'node:assert/strict';
 import type { JsonObject } from '#lib/types.ts';
 import { mergeGymWorkout, sameGymSets, type GymWorkoutCopy, type MergeSet } from './gym_workout_merge';
 import {
+	keptSessionOpen,
+	resendFirstSave,
 	saveGymEdit,
 	sendGymCreate,
 	sessionStillWanted,
-	takeUpFirstSave,
 	type GymEdit,
 	type GymEditServer,
 	type StoredGymWorkout,
@@ -501,43 +502,48 @@ const keptWith = (sets: MergeSet[], metadata: JsonObject = OPEN): PendingFirstSa
 	metadata: OPEN,
 	created: [{ ...copy(sets, { metadata }), at: 'v1', saveId: 's1' }],
 });
-const takeUp = (account: Account, kept: PendingFirstSave, noted: (k: PendingFirstSave) => void = () => {}) =>
-	takeUpFirstSave(account, kept, async (m) => account.create(m, m.at, m.saveId), noted);
+const resend = (account: Account, trail: GymEdit['trail'], noted = () => {}) =>
+	resendFirstSave(trail, async (m) => account.create(m, m.at, m.saveId), noted);
 
-test('a kept session is taken up while it is open, and one never stored is stored first', async () => {
+test('a kept session is shown unless it was finished elsewhere, and asking writes nothing', async () => {
 	const account = new Account();
 	const kept = keptWith([set('Squat', 5)]);
-	assert.equal(await takeUp(account, kept), kept);
-	assert.deepEqual(show(account.held!.sets), ['Squat 5']);
-	assert.equal(await takeUp(account, kept), kept, 'stored by now');
+	assert.equal(await keptSessionOpen(account, kept), true, 'deleted or never stored');
+	assert.equal(account.held, null);
+	account.put(copy([set('Squat', 5)], { metadata: OPEN }));
+	assert.equal(await keptSessionOpen(account, kept), true);
+	account.put(copy([set('Squat', 5)], { metadata: DONE }));
+	assert.equal(await keptSessionOpen(account, kept), false);
+	assert.equal(await keptSessionOpen(account, keptWith([set('Squat', 5)], DONE)), true, 'its own Finish, with the answer lost');
+	assert.deepEqual(account.saves, []);
 });
 
-test('one discarded or finished elsewhere is not', async () => {
-	const discarded = new Account();
-	discarded.refuses = true;
-	assert.equal(await takeUp(discarded, keptWith([set('Squat', 5)])), null);
-	assert.equal(discarded.held, null);
-
-	const finished = new Account();
-	finished.put(copy([set('Squat', 5)], { metadata: DONE }));
-	assert.equal(await takeUp(finished, keptWith([set('Squat', 5)])), null);
-	const own = keptWith([set('Squat', 5)], DONE);
-	assert.equal(await takeUp(finished, own), own, 'its own Finish, with the answer lost');
-});
-
-test('one that cannot be asked about is not given up', async () => {
+test('a first save sent again keeps its id, and one that is refused is left to the edit after it', async () => {
 	const account = new Account();
+	const trail = { out: null, created: keptWith([set('Squat', 5)]).created };
 	account.drop = true;
-	await assert.rejects(takeUp(account, keptWith([set('Squat', 5)])));
+	await assert.rejects(resend(account, trail));
+	account.drop = false;
+	account.refuses = true;
+	await resend(account, trail);
+	assert.equal(account.held, null);
+	account.refuses = false;
+	await resend(account, trail);
+	assert.deepEqual(show(account.held!.sets), ['Squat 5']);
+	assert.deepEqual(trail.created.map((c) => c.saveId), ['s1']);
 });
 
-test('an older database takes a kept session without its save id, noted first', async () => {
+test('an older database takes it without the id, noted first', async () => {
 	const account = new Account();
 	account.older = true;
-	const noted: PendingFirstSave[] = [];
-	const open = await takeUp(account, keptWith([set('Squat', 5)]), (k) => noted.push(k));
-	assert.equal(open?.created[0].saveId, null);
-	assert.deepEqual(noted, [open]);
+	const trail = { out: null, created: keptWith([set('Squat', 5)]).created };
+	let noted = 0;
+	await resend(account, trail, () => {
+		noted++;
+		assert.equal(account.held, null);
+	});
+	assert.equal(noted, 1);
+	assert.deepEqual(trail.created.map((c) => c.saveId), [null]);
 	assert.deepEqual(show(account.held!.sets), ['Squat 5']);
 });
 
@@ -546,11 +552,12 @@ for (const landed of [true, false]) {
 		const account = new Account();
 		const kept = keptWith([set('Squat', 5)]);
 		if (landed) account.create(kept.created[0], 'v1', 's1');
-		const tabs = [await takeUp(account, kept), await takeUp(account, structuredClone(kept))];
+		const trails = [kept, structuredClone(kept)].map((k) => ({ out: null, created: k.created }));
+		if (!landed) for (const trail of trails) await resend(account, trail);
 		for (const [i, mine] of [set('Row', 8), set('Curl', 12)].entries()) {
 			const saved = await saveGymEdit(account, 'w', {
 				...edit(kept.created[0], copy([set('Squat', 5), mine], { metadata: OPEN }), null),
-				trail: { out: null, created: [...tabs[i]!.created] },
+				trail: trails[i],
 			});
 			assert.equal(saved?.keptBoth, false);
 		}

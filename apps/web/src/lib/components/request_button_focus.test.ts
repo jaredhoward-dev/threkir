@@ -293,7 +293,7 @@ test('a session reloaded before its first save was answered goes on as the same 
 	assert.equal(keptFirstSave('me', 'r', tab as unknown as Storage), null, 'answered, so there is nothing to take up');
 });
 
-test('the routine opens the kept session while it goes on, and starts afresh once it ended elsewhere', async () => {
+test('the routine opens the kept session while it goes on, and starts afresh once it was finished elsewhere', async () => {
 	const { keptFirstSave } = await import('#lib/gym/pending_first_save.ts');
 	await open('GymSessionRunner', runner([step(0), step(1)]), { createGymWorkout: async () => Promise.reject(new Error('answer lost')) });
 	await press(testid('gym-step-complete'));
@@ -303,73 +303,105 @@ test('the routine opens the kept session while it goes on, and starts afresh onc
 	const { created } = keptFirstSave('me', 'r', tab as unknown as Storage)!;
 	await bundle.unmount(app!);
 
-	const now = (metadata: object) => async () => ({ status: 'changed', copy: { row: { ...created[0].row, metadata }, sets: [] } });
-	const gone = async () => ({ status: 'gone' });
-	const refused = async () => Promise.reject(Object.assign(new Error('gone'), { code: 'PGRST116' }));
-	const offline = async () => Promise.reject(new Error('offline'));
-	for (const [what, gymEditSave, createGymWorkout, taken] of [
-		['open on the account', now(created[0].row.metadata as object), refused, true],
-		['never stored', gone, async () => ({}), true],
-		['no answer', offline, offline, true],
-		['discarded elsewhere', gone, refused, false],
-		['finished elsewhere', now({}), refused, false],
+	const now = (metadata: object) => async () => ({ status: 'changed', copy: { row: { ...created[0].row, metadata }, sets: created[0].sets } });
+	for (const [what, gymEditSave, taken, said] of [
+		['open on the account', now(created[0].row.metadata as object), true, false],
+		['deleted, or never stored', async () => ({ status: 'gone' }), true, true],
+		['no answer', async () => Promise.reject(new Error('offline')), true, false],
+		['an answer that never comes', () => new Promise(() => {}), true, false],
+		['finished elsewhere', now({}), false, false],
 	] as const) {
 		tab.data.set('gym_first_save_me_r', kept);
 		let asked = 0;
-		await open('GymSessionPage', {}, {
-			gymEditSave,
-			createGymWorkout,
-			fetchGymSessionDraft: async () => (asked++, null),
-			fetchGymRoutineDetail: async () => null,
-		});
-		await settle();
+		let made = 0;
+		const waits: (() => void)[] = [];
+		const after = globalThis.setTimeout;
+		globalThis.setTimeout = ((run: () => void, ms: number) => (ms === 3_000 ? waits.push(run) : after(run, ms))) as typeof setTimeout;
+		try {
+			await open('GymSessionPage', {}, {
+				gymEditSave,
+				createGymWorkout: async () => void made++,
+				fetchGymSessionDraft: async () => (asked++, null),
+				fetchGymRoutineDetail: async () => null,
+			});
+			await settle();
+			assert.equal(waits.length, 1, what);
+			waits[0]();
+			await settle();
+		} finally {
+			globalThis.setTimeout = after;
+		}
 		assert.equal(document.querySelector(testid('gym-session-runner')) !== null, taken, what);
+		assert.equal(document.querySelector(testid('gym-session-missing')) !== null, said, what);
 		assert.equal(asked, taken ? 0 : 1, what);
-		assert.equal(tab.data.has('gym_first_save_me_r'), taken, what);
+		assert.equal(made, 0, `${what}: a reload writes nothing`);
+		if (what !== 'open on the account') assert.equal(tab.data.has('gym_first_save_me_r'), taken, what);
 		await bundle.unmount(app!);
 	}
 });
 
-test('a session taken up unasked and found discarded comes back only for a set logged since', async () => {
-	const { keptFirstSave } = await import('#lib/gym/pending_first_save.ts');
-	const lost = async () => Promise.reject(new Error('answer lost'));
-	const steps = [step(0), step(1), step(2)];
-	await open('GymSessionRunner', runner(steps), { createGymWorkout: lost });
-	await press(testid('gym-step-complete'));
-	await press(testid('gym-session-discard'));
-	await press(testid('gym-leave-keep-draft'));
-	const { draftMetadata } = await import('#lib/gym/gym_session_draft.ts');
-	const logged = { kind: 'logged' as const, entered: { reps: 5, weightKg: 60, rpe: null, durationS: null, distanceM: null } };
-	const pending = {
-		...keptFirstSave('me', 'r', tab as unknown as Storage)!,
-		metadata: draftMetadata('r', steps as unknown as Parameters<typeof draftMetadata>[1], [logged, logged], 2, '2026-12-31T10:00:00Z'),
-	};
-	await bundle.unmount(app!);
-
-	let back = 0;
-	let tick = () => {};
-	const every = globalThis.setInterval;
-	globalThis.setInterval = ((run: () => void, ms: number) => (ms === 10_000 ? ((tick = run), 0) : every(run, ms))) as typeof setInterval;
-	try {
-		await open('GymSessionRunner', { ...runner(steps), pending }, {
-			createGymWorkout: async () => Promise.reject(Object.assign(new Error('gone'), { code: 'PGRST116' })),
-			gymEditSave: async () => ({ status: 'gone' }),
-			gymBringBack: async () => {
-				back++;
-				throw new Error('enough');
-			},
-		});
-		tick();
-		await settle();
-		assert.equal(back, 0, 'both sets were logged before the reload');
+for (const held of [false, true]) {
+	test(`a session missing from the account is said, and stored only for a set logged since (id held: ${held})`, async () => {
+		const { keptFirstSave } = await import('#lib/gym/pending_first_save.ts');
+		const { draftMetadata } = await import('#lib/gym/gym_session_draft.ts');
+		const steps = [step(0), step(1), step(2)];
+		await open('GymSessionRunner', runner(steps), { createGymWorkout: async () => Promise.reject(new Error('answer lost')) });
 		await press(testid('gym-step-complete'));
-		tick();
-		await settle();
-		assert.equal(back, 1);
-	} finally {
-		globalThis.setInterval = every;
-	}
-});
+		await press(testid('gym-session-discard'));
+		await press(testid('gym-leave-keep-draft'));
+		const logged = { kind: 'logged' as const, entered: { reps: 5, weightKg: 60, rpe: null, durationS: null, distanceM: null } };
+		const pending = {
+			...keptFirstSave('me', 'r', tab as unknown as Storage)!,
+			metadata: draftMetadata('r', steps as unknown as Parameters<typeof draftMetadata>[1], [logged, logged], 2, '2026-12-31T10:00:00Z'),
+		};
+		await bundle.unmount(app!);
+
+		type Copy = { row: object; sets: readonly unknown[] };
+		let account: Copy | null = null;
+		const made: unknown[] = [];
+		let back = 0;
+		let tick = () => {};
+		const every = globalThis.setInterval;
+		globalThis.setInterval = ((run: () => void, ms: number) => (ms === 10_000 ? ((tick = run), 0) : every(run, ms))) as typeof setInterval;
+		try {
+			await open('GymSessionRunner', { ...runner(steps), pending }, {
+				createGymWorkout: async (input) => {
+					const { save_id, sets, metadata } = input as { save_id: string; sets: unknown[]; metadata: object };
+					made.push(save_id);
+					if (held) throw Object.assign(new Error('gone'), { code: 'PGRST116' });
+					account = { row: { ...pending.created[0].row, metadata, last_modified_at: 'v1' }, sets };
+				},
+				gymEditSave: async (_id, seen, patch, sets) => {
+					if (!account) return { status: 'gone' };
+					if (seen) account = { row: { ...account.row, ...(patch as object), last_modified_at: 'v2' }, sets: (sets as unknown[]) ?? account.sets };
+					return { status: seen ? 'saved' : 'changed', copy: account, landed: made };
+				},
+				gymBringBack: async (_id, was) => {
+					back++;
+					account = { row: { ...(was as object), last_modified_at: 'v1' }, sets: [] };
+				},
+			});
+			for (let i = 0; i < 2; i++) {
+				tick();
+				await settle();
+			}
+			assert.ok(find(testid('gym-session-missing')));
+			assert.deepEqual([made.length, back], [0, 0], 'both sets were logged before the reload');
+			assert.ok(tab.data.has('gym_first_save_me_r'), 'and this tab still keeps them');
+			await press(testid('gym-step-complete'));
+			tick();
+			await settle();
+			await settle();
+			assert.deepEqual(made, [pending.created[0].saveId], 'the same save, not another');
+			assert.equal(back, held ? 1 : 0);
+			assert.equal((account as Copy | null)?.sets.length, 3);
+			assert.ok(find(testid('gym-session-missing')), 'still said once it is stored');
+			assert.equal(tab.data.has('gym_first_save_me_r'), false);
+		} finally {
+			globalThis.setInterval = every;
+		}
+	});
+}
 
 test('a discarded session is not taken up by a reload', async () => {
 	await open('GymSessionRunner', runner([step(0), step(1)]), {

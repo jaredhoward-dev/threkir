@@ -10,7 +10,6 @@
 		fetchGymSessionDraft,
 		fetchGymWorkoutWithSets,
 		closeGymDraft,
-		createGymWorkout,
 		gymEditServer,
 		fetchExerciseSetHistoryBatch,
 		type GymRoutineDetail,
@@ -23,16 +22,19 @@
 		draftFitsSteps,
 		draftLoggedCount,
 		draftSteps,
-		resumedStartedAt,
 		routineChangedSince,
 	} from '#lib/gym/gym_session_draft.ts';
-	import { dropFirstSave, keepFirstSave, keptFirstSave, type PendingFirstSave } from '#lib/gym/pending_first_save.ts';
+	import { dropFirstSave, keptFirstSave, type PendingFirstSave } from '#lib/gym/pending_first_save.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import { normaliseExerciseName } from '#lib/gym/gym_prs.ts';
 	import GymSessionRunner from '#lib/components/GymSessionRunner.svelte';
 	import { m as t } from '#lib/i18n/store.svelte.ts';
 	import { handsFocus } from '#lib/util/focus_handoff.ts';
+	import { readWithin } from '#lib/util/read_within.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
+
+	/// How long a kept session waits for the account before it is shown.
+	const KEPT_WAIT_MS = 3_000;
 
 	const routineId = $derived(page.params.routineId ?? '');
 
@@ -52,34 +54,20 @@
 	/// a retry can still change them.
 	let historyFailed = $state(false);
 
-	/// Null too when it was discarded or finished in another tab or on another
-	/// device since. With no answer it is taken up: its sets are only here.
+	/// Null too when it was finished in another tab or on another device since.
+	/// With no answer, or none soon, it is taken up: its sets are only here, and
+	/// the runner asks again before it writes.
 	async function keptSession(userId: string): Promise<PendingFirstSave | null> {
 		const kept = keptFirstSave(userId, routineId);
 		if (!kept) return null;
 		try {
-			const { takeUpFirstSave } = await import('#lib/gym/gym_workout_save.ts');
-			const open = await takeUpFirstSave(
-				gymEditServer,
-				kept,
-				({ row, sets, at, saveId }) =>
-					createGymWorkout({
-						id: kept.id,
-						save_id: saveId,
-						title: row.title,
-						started_at: resumedStartedAt(kept.duration_s, Date.now()),
-						last_modified_at: at,
-						duration_s: row.duration_s,
-						metadata: row.metadata,
-						sets: [...sets],
-					}),
-				(noted) => keepFirstSave(userId, routineId, noted),
-			);
-			if (!open) dropFirstSave(userId, routineId);
-			return open;
+			const { keptSessionOpen } = await import('#lib/gym/gym_workout_save.ts');
+			if (await readWithin(keptSessionOpen(gymEditServer, kept), KEPT_WAIT_MS)) return kept;
+			dropFirstSave(userId, routineId);
+			return null;
 		} catch (e) {
 			console.error('gym session: could not ask about the kept session', e);
-			return keptFirstSave(userId, routineId);
+			return kept;
 		}
 	}
 

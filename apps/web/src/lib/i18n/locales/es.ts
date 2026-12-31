@@ -7608,6 +7608,7 @@ export const messages = {
 	"gym.session.leaveSaveFailed": "No se pudo guardar tu borrador: sigues aquí, así que no se ha perdido nada. Vuelve a intentarlo o descarta la sesión a propósito.",
 	"gym.session.leaveRetry": "Reintentar",
 	"gym.session.finishedElsewhere": "Terminaste este entrenamiento en otro dispositivo. Las series que registres aquí se añaden a él.",
+	"gym.session.missing": "Esta sesión no estaba en tu cuenta. Puede que se haya eliminado en otro dispositivo. Se guarda cuando registras una serie o la terminas. Descártala si ya no la quieres.",
 	"gym.session.finishedElsewhereLeaveBody": "Las series que registraste aquí se añaden al entrenamiento que terminaste en otro dispositivo.",
 	"gym.session.leaveFinished": "Salir",
 	"gym.keptBoth": "Este entrenamiento también se cambió en otro dispositivo. Hemos conservado las series y las notas de ambos. Revisa si hay algo repetido y si el título y la duración son correctos.",
