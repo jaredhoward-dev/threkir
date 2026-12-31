@@ -1988,6 +1988,128 @@ void main() {
       expect(find.byType(LiveRunMap), findsOneWidget);
     });
 
+    const route = [
+      Waypoint(lat: 37.4202, lng: -122.08),
+      Waypoint(lat: 37.4242, lng: -122.08),
+    ];
+    final gate =
+        Gate(lat: 37.423, lng: -122.08, bearingDeg: 0, halfWidthM: 15);
+    final boxes = (start: gate, finish: gate);
+    final row = find.byKey(const ValueKey('pre-run-map-failed-row'));
+    final glance = find.byType(LiveRunMap);
+    final button = find.byKey(const ValueKey('pre-run-look-around'));
+
+    testWidgets('keeps a chosen course on the blank map, says so in a row '
+        'above it, and a tap still opens the full screen', (tester) async {
+      final probe = _FakeProbe()..precise = false;
+      await _pump(tester, probe, plannedRoute: route, courseBoxes: boxes);
+      probe.emit(_position());
+      await _settleChecks(tester);
+      final state = tester.state(glance);
+      final warningAt =
+          tester.getRect(find.byKey(const ValueKey('pre-run-approximate')));
+      final buttonAt = tester.getRect(button);
+      await pumpUntil(tester, () => row.evaluate().isNotEmpty,
+          describe: 'the map-failed row');
+
+      expect(notice, findsNothing);
+      expect(
+          find.descendant(
+              of: row, matching: find.text(_l10n.runPreRunMapFailedTitle)),
+          findsOneWidget);
+      expect(tester.state(glance), same(state));
+      expect(tester.widget<LiveRunMap>(glance).plannedRoute, route);
+      expect(find.byKey(const ValueKey('park-course-boxes')), findsOneWidget);
+      expect(find.byKey(const ValueKey('keep-in-view-pointer')),
+          findsOneWidget);
+      expect(find.byKey(const ValueKey('pre-run-course-chip')),
+          findsOneWidget);
+      expect(tester.getRect(row).bottom,
+          lessThanOrEqualTo(tester.getRect(glance).top),
+          reason: 'nothing labelled over the map');
+      expect(
+          tester.getRect(find.byKey(const ValueKey('pre-run-approximate'))),
+          warningAt);
+      expect(tester.getRect(button), buttonAt);
+
+      await tester.tapAt(tester.getCenter(glance));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.byType(RunGlanceMapScreen), findsOneWidget);
+      await tester.pageBack();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      await tester.tap(find.descendant(
+          of: row, matching: find.text(_l10n.runPreRunMapRetry)));
+      await tester.pump();
+      expect(row, findsNothing);
+      expect(tester.state(glance), isNot(same(state)),
+          reason: 'Try again starts a fresh map');
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 5));
+    });
+
+    testWidgets('a route chosen or cleared while failed swaps the message and '
+        'the map', (tester) async {
+      final probe = _FakeProbe();
+      await _pump(tester, probe);
+      probe.emit(_position());
+      await pumpUntil(tester, () => notice.evaluate().isNotEmpty,
+          describe: 'the map-failed message');
+      expect(row, findsNothing);
+
+      await _pump(tester, probe, plannedRoute: route);
+      expect(notice, findsNothing);
+      expect(row, findsOneWidget);
+      expect(glance, findsOneWidget);
+      expect(button, findsOneWidget);
+      final state = tester.state(glance);
+
+      await _pump(tester, probe);
+      expect(notice, findsOneWidget);
+      expect(row, findsNothing);
+      expect(glance, findsNothing);
+      expect(button, findsNothing);
+      expect(tester.state(find.byType(LiveRunMap, skipOffstage: false)),
+          same(state));
+    });
+
+    testWidgets('with a route the row goes once a tile loads', (tester) async {
+      final probe = _FakeProbe();
+      await _pump(tester, probe, plannedRoute: route);
+      probe.emit(_position());
+      await pumpUntil(tester, () => row.evaluate().isNotEmpty,
+          describe: 'the map-failed row');
+      final state = tester.state(glance);
+      await tester.runAsync(() => precacheImage(
+          MemoryImage(TileProvider.transparentImage),
+          tester.element(find.byType(Scaffold))));
+      tiles.back = true;
+      probe.emit(_position(lat: 37.47));
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(row, findsNothing);
+      expect(notice, findsNothing);
+      expect(tester.state(glance), same(state));
+    });
+
+    worstCaseTestWidgets('The map-failed row over a chosen course',
+        (tester, locale) async {
+      final probe = _FakeProbe();
+      await tester.pumpWidget(worstCaseApp(
+        locale: locale,
+        home: Scaffold(
+            body: _host(probe, plannedRoute: route, courseBoxes: boxes)),
+      ));
+      await _settleChecks(tester);
+      probe.emit(_position());
+      await pumpUntil(tester, () => row.evaluate().isNotEmpty,
+          describe: 'the map-failed row');
+      await walkScrollable(tester, primaryScrollable(), 'map failed row');
+    });
+
     worstCaseTestWidgets('The map-failed message', (tester, locale) async {
       final probe = _FakeProbe();
       await tester.pumpWidget(worstCaseApp(
