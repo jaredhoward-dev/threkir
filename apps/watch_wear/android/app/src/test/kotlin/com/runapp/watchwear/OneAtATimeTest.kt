@@ -1,5 +1,6 @@
 package com.runapp.watchwear
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -28,22 +29,24 @@ class OneAtATimeTest {
     @Test
     fun `a second launch while the first is running is dropped`() {
         withScope { scope ->
-            val one = OneAtATime { block -> scope.launch(block = block) }
+            var starts = 0
+            val one = OneAtATime { block ->
+                starts++
+                scope.launch(block = block)
+            }
             val started = CompletableDeferred<Unit>()
             val release = CompletableDeferred<Unit>()
             val done = CompletableDeferred<Unit>()
-            var second = false
             one.launch {
                 started.complete(Unit)
                 release.await()
                 done.complete(Unit)
             }
             started.await()
-            one.launch { second = true }
+            one.launch { }
+            assertEquals("the second was never started", 1, starts)
             release.complete(Unit)
             done.await()
-            assertTrue("the first ran to its end", done.isCompleted)
-            assertEquals(false, second)
         }
     }
 
@@ -70,18 +73,23 @@ class OneAtATimeTest {
             val one = OneAtATime { block -> scope.launch(block = block) }
             val started = CompletableDeferred<Unit>()
             val never = CompletableDeferred<Unit>()
-            var finished = false
+            val ended = CompletableDeferred<Throwable?>()
             one.launch {
-                started.complete(Unit)
-                never.await()
-                finished = true
+                try {
+                    started.complete(Unit)
+                    never.await()
+                    ended.complete(null)
+                } catch (e: CancellationException) {
+                    ended.complete(e)
+                    throw e
+                }
             }
             started.await()
             one.cancel()
             val next = CompletableDeferred<Unit>()
             one.launch { next.complete(Unit) }
             next.await()
-            assertEquals(false, finished)
+            assertTrue("the stalled block was cancelled", ended.await() is CancellationException)
         }
     }
 

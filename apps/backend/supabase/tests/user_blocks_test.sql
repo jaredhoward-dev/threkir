@@ -97,9 +97,9 @@ select lives_ok(
   'Alice can unblock Bob via the RPC'
 );
 
--- The row itself is gone. `is_blocked_either_way` below is a SECURITY
--- DEFINER predicate, so it would answer false for a block that had
--- never existed just as readily as for one that was deleted; step 4's
+-- The row itself is gone. `is_blocked_either_way` below (SECURITY INVOKER,
+-- over the definer `private.blocked_either_way`) says only that no row
+-- matches, and would say so of a block that had never existed; step 4's
 -- read of `user_blocks` runs BEFORE the unblock and cannot witness it.
 -- Alice is the blocker, so the owner-read policy shows her exactly the
 -- rows an unblock that deleted nothing would have left behind.
