@@ -203,7 +203,7 @@ test.describe('runner: told the coach can see the change', () => {
 		);
 		await page.goto(`/plans/${planId}`);
 		await expect(page.getByTestId('plan-adjust-card')).toBeVisible({ timeout: 10_000 });
-		await linkRead;
+		expect(await (await linkRead).json()).toEqual([]);
 		await expect(page.getByTestId('plan-adjust-coach-told')).toHaveCount(0);
 	});
 });
