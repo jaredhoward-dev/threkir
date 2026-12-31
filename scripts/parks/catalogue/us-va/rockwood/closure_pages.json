@@ -3,13 +3,13 @@
     {
       "url": "https://www.chesterfield.gov/Facilities/Facility/Details/Rockwood-Park-70",
       "reader": "closure_lines/1",
-      "read_at": "2026-12-24",
+      "read_at": "2026-12-30",
       "etag": null,
       "last_modified": null,
       "notices": [
         {
-          "sha": "f222da6b25f37d5a",
-          "quote": "Holiday Closing Christmas 2026 and New Year's Holidays View County and Court Holiday Closings"
+          "sha": "c0e6c32830498a6e",
+          "quote": "Holiday Closing New Year's Holiday View County and Court Holiday Closings"
         },
         {
           "sha": "441425ae385b62f9",
@@ -21,13 +21,13 @@
     {
       "url": "https://www.chesterfield.gov/920/Trail-Systems",
       "reader": "closure_lines/1",
-      "read_at": "2026-12-24",
+      "read_at": "2026-12-30",
       "etag": null,
       "last_modified": null,
       "notices": [
         {
-          "sha": "f222da6b25f37d5a",
-          "quote": "Holiday Closing Christmas 2026 and New Year's Holidays View County and Court Holiday Closings"
+          "sha": "c0e6c32830498a6e",
+          "quote": "Holiday Closing New Year's Holiday View County and Court Holiday Closings"
         }
       ],
       "not_checked": null

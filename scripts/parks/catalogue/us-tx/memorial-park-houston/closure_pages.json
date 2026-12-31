@@ -3,13 +3,13 @@
     {
       "url": "https://www.memorialparkconservancy.org/trail-status",
       "reader": "closure_page/1",
-      "read_at": "2026-12-27",
+      "read_at": "2026-12-30",
       "etag": null,
       "last_modified": null,
       "notices": [
         {
-          "sha": "ab9ae32fdf05101b",
-          "quote": "53°F"
+          "sha": "f772a9a0c3264118",
+          "quote": "61°F"
         },
         {
           "sha": "68a36568b561ca79",
@@ -476,20 +476,20 @@
           "quote": "Plan your visit to the park"
         },
         {
+          "sha": "96896e9bfd845e6f",
+          "quote": "December 28, 2026"
+        },
+        {
+          "sha": "db1dd970c7e4ac43",
+          "quote": "Make a Bigger Impact Together: Corporate Cares Day 2027"
+        },
+        {
           "sha": "f8cf459469e01f17",
           "quote": "December 9, 2026"
         },
         {
           "sha": "4755dd07afdcd6c2",
           "quote": "Support your Park in Style with Memorial Park Conservancy Merch!"
-        },
-        {
-          "sha": "6f26c58cc7d8458b",
-          "quote": "December 7, 2026"
-        },
-        {
-          "sha": "8fd5611f35049f5f",
-          "quote": "PRESS RELEASE: Memorial Park introduces the East Pedestrian Bridge project and completion of the Outer Loop Trail"
         }
       ],
       "not_checked": null

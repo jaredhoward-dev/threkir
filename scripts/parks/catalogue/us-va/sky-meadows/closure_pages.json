@@ -3,10 +3,15 @@
     {
       "url": "https://www.dcr.virginia.gov/state-parks/sky-meadows",
       "reader": "dcr_alert/1",
-      "read_at": "2026-12-27",
+      "read_at": "2026-12-30",
       "etag": null,
       "last_modified": null,
-      "notices": [],
+      "notices": [
+        {
+          "sha": "ff0d1bda741b9444",
+          "quote": "The Turner Pond entrance and parking area are closed due to flood conditions."
+        }
+      ],
       "not_checked": null
     }
   ]
