@@ -122,7 +122,13 @@ class ComplicationWiringTest {
         assertTrue("it re-reads the face only through the guarded push", ask.contains("ActiveRunComplicationService.requestUpdate("))
         assertTrue("and the tile", ask.contains("ActiveRunTileService.requestUpdate("))
 
-        val calls = Regex("""\n\s+forgetLastRunIfDeletedElsewhere\(\)""").findAll(viewModel).toList()
+        assertTrue(
+            "a sign-out ending the check is not a failed read",
+            ask.indexOf("catch (e: CancellationException)") in 0 until ask.indexOf("catch (e: Throwable)"),
+        )
+        assertTrue("the summary screen forgets the run too", ask.contains(".withoutDeletedRun("))
+
+        val calls = Regex("""\n\s+checkLastRunDeletedElsewhere\(""").findAll(viewModel).toList()
         // The cached session, the phone's current one, a pushed one, and the Sync chip.
         assertEquals(4, calls.size)
         for (call in calls) {
@@ -132,6 +138,44 @@ class ComplicationWiringTest {
                 before.contains("drainQueue("),
             )
         }
+    }
+
+    @Test
+    fun `the deleted-run check is its own job, one at a time, ended by a sign-out`() {
+        val launcher = Regex("""private fun checkLastRunDeletedElsewhere\([\s\S]*?\n    \}""")
+            .find(viewModel)?.value
+            ?: error("no checkLastRunDeletedElsewhere in RunViewModel")
+        assertTrue("it runs through the one-at-a-time launcher", launcher.contains("lastRunCheck.launch {"))
+        assertTrue("which is where the read is made", launcher.contains("forgetLastRunIfDeletedElsewhere()"))
+        assertEquals(
+            "no caller waits on the read itself",
+            1,
+            Regex("""\n\s+forgetLastRunIfDeletedElsewhere\(\)""").findAll(viewModel).count(),
+        )
+        assertTrue(
+            "the launcher's jobs are guarded like every other launch",
+            viewModel.contains("private val lastRunCheck = OneAtATime { block -> launchGuarded(block) }"),
+        )
+        val teardown = Regex("""private suspend fun tearDownSession\(\)\s*\{[\s\S]*?\n    \}""")
+            .find(viewModel)?.value
+            ?: error("no tearDownSession in RunViewModel")
+        assertTrue(
+            "a sign-out ends the check before anything that can wait",
+            teardown.indexOf("lastRunCheck.cancel()") in 0 until teardown.indexOf("supabase.clearCredentials()"),
+        )
+    }
+
+    @Test
+    fun `the Sync chip renews an expired token before asking about a deleted run`() {
+        val launcher = Regex("""private fun checkLastRunDeletedElsewhere\([\s\S]*?\n    \}""")
+            .find(viewModel)?.value
+            ?: error("no checkLastRunDeletedElsewhere in RunViewModel")
+        val refresh = launcher.indexOf("refreshIfExpired(")
+        assertTrue("the token is renewed first", refresh in 0 until launcher.indexOf("forgetLastRunIfDeletedElsewhere()"))
+        assertTrue("under the drain's lock", launcher.substring(0, refresh).contains("drainMutex.withLock"))
+        val sync = Regex("""fun sync\(\)\s*\{[\s\S]*?\n    \}""").find(viewModel)?.value
+            ?: error("no sync() in RunViewModel")
+        assertTrue(sync.contains("checkLastRunDeletedElsewhere(refreshFirst = true)"))
     }
 
     @Test
