@@ -107,7 +107,8 @@
 		/>
 		{#if collection.description}<p class="description">{collection.description}</p>{/if}
 		{#if ticksFailed}
-			<p class="state-msg" role="status" data-testid="collection-ticks-failed">{m('collections.ticksFailed')}</p>
+			<!-- An alert: it arrives with the page it belongs to (decisions § 736). -->
+			<p class="state-msg" role="alert" data-testid="collection-ticks-failed">{m('collections.ticksFailed')}</p>
 		{:else if !auth.loggedIn}
 			<p class="state-msg" data-testid="collection-sign-in">
 				<a href="/login">{m('collections.signInToTick')}</a>

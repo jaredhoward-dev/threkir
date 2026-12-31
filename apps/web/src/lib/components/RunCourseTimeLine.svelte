@@ -11,11 +11,13 @@
 	const view = $derived(courseTimeLineView(status));
 </script>
 
-{#if view}
-	<p class="course-time" role="status" data-testid="run-course-time-line" data-status={view.state}>
-		<span>{m(view.key)}</span>
-	</p>
-{/if}
+<div class="live-region" role="status">
+	{#if view}
+		<p class="course-time" data-testid="run-course-time-line" data-status={view.state}>
+			<span>{m(view.key)}</span>
+		</p>
+	{/if}
+</div>
 
 <style>
 	.course-time {

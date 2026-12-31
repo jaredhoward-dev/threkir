@@ -315,6 +315,11 @@
 	</a>
 	<PageHeader title={m('collections.title')} subtitle={m('collections.intro')} />
 
+	<div class="live-region" role="status">
+		{#if ticksFailed && !loading && !loadFailed && collections.length > 0}
+			<p class="state-msg" data-testid="collections-ticks-failed">{m('collections.ticksFailed')}</p>
+		{/if}
+	</div>
 	{#if loading}
 		<p class="state-msg">{m('collections.loading')}</p>
 	{:else if loadFailed}
@@ -326,9 +331,6 @@
 	{:else if collections.length === 0}
 		<EmptyState icon="park" title={m('collections.empty')} data-testid="collections-empty" />
 	{:else}
-		{#if ticksFailed}
-			<p class="state-msg" role="status" data-testid="collections-ticks-failed">{m('collections.ticksFailed')}</p>
-		{/if}
 		<ul class="list" data-testid="collections-list">
 			{#each collections as c (c.id)}
 				{const progress = $derived(progressFromRows(c.id, units, ticks))}
@@ -379,15 +381,22 @@
 				/>
 			</div>
 		</div>
+		<div class="live-region" role="status">
+			{#if placeLookup.status === 'loading'}
+				<p class="state-msg" data-testid="collections-near-place-loading">{m('collections.nearPlaceLoading')}</p>
+			{:else if placeLookup.status === 'ok' && placeLookup.places.length === 0}
+				<p class="state-msg" data-testid="collections-near-place-empty">{m('collections.nearPlaceEmpty')}</p>
+			{/if}
+		</div>
 		{#if placeLookup.status === 'loading'}
-			<p class="state-msg" role="status" data-testid="collections-near-place-loading">{m('collections.nearPlaceLoading')}</p>
+			<!-- Said in the live region above. -->
 		{:else if placeLookup.status === 'unavailable'}
 			<div class="place-failed" role="alert" data-testid="collections-near-place-failed">
 				<p class="state-msg">{m('collections.nearPlaceFailed')}</p>
 				<button type="button" class="btn btn-outline" onclick={handsFocus(lookUpPlace, ['[data-testid="collections-near-place-retry"]', '[data-testid="collections-near-place-results"]', '[data-testid="collections-near-place"]'])} data-testid="collections-near-place-retry">{m('parks.retry')}</button>
 			</div>
 		{:else if placeLookup.status === 'ok' && placeLookup.places.length === 0}
-			<p class="state-msg" role="status" data-testid="collections-near-place-empty">{m('collections.nearPlaceEmpty')}</p>
+			<!-- Said in the live region above. -->
 		{:else if placeLookup.status === 'ok'}
 			<ul class="near-list" aria-label={m('collections.nearPlaceResults')} data-testid="collections-near-place-results">
 				{#each placeLookup.places as result (result.name)}
@@ -446,8 +455,13 @@
 					</button>
 				{/if}
 				<p class="intro" id="collections-saved-place-note">{m('collections.savedPlaceNote')}</p>
+				<div class="live-region" role="status">
+					{#if saveState === 'saved'}
+						<p class="state-msg" data-testid="collections-saved-place-saved">{m('collections.savedPlaceSaved')}</p>
+					{/if}
+				</div>
 				{#if saveState === 'saved'}
-					<p class="state-msg" role="status" data-testid="collections-saved-place-saved">{m('collections.savedPlaceSaved')}</p>
+					<!-- Said in the live region above. -->
 				{:else if saveState === 'saveFailed'}
 					<p class="state-msg" role="alert" data-testid="collections-saved-place-failed">{m('collections.savedPlaceSaveFailed')}</p>
 				{:else if saveState === 'forgetFailed'}

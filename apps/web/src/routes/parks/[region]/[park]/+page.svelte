@@ -420,9 +420,11 @@
 				<div class="side">
 					{#if hasLines}
 						<section class="overview" aria-label={m('parks.overviewMapLabel', { park: park.name })}>
-							{#if locateNote}
-								<p class="locate-note" role="status" data-testid="park-locate-note" bind:this={locateNoteEl}>{locateNote}</p>
-							{/if}
+							<div class="live-region" role="status">
+								{#if locateNote}
+									<p class="locate-note" data-testid="park-locate-note" bind:this={locateNoteEl}>{locateNote}</p>
+								{/if}
+							</div>
 							<div class={['map-frame', { drawn: mapShown }]} bind:this={mapFrame}>
 								<ParkCoursesMap
 									courses={mapCourses}
@@ -633,26 +635,30 @@
 							<span data-testid="park-no-times-yet">{m('parks.noTimesYet')}</span>
 						</p>
 					{/if}
-					{#if recordsFailed}
-						<p class="records-failed" role="status" data-testid="park-records-failed">
-							{m('races.anyTimeFastestFailed')}
-							<button type="button" class="btn btn-outline btn-sm" onclick={handsFocus(loadRecords, ['[data-testid="park-records-retry"]', '#park-courses-title'])} data-testid="park-records-retry">
-								{m('parks.retry')}
-							</button>
-						</p>
-					{/if}
-					{#if monthRunnersFailed}
-						<p class="records-failed" role="status" data-testid="park-month-runners-failed">
-							{m('parks.monthRunnersFailed')}
-							<button
-								type="button"
-								class="btn btn-outline btn-sm"
-								onclick={handsFocus(() => park && loadMonthRunners(park.id), ['[data-testid="park-month-runners-failed"] button', '#park-courses-title'])}
-							>
-								{m('parks.retry')}
-							</button>
-						</p>
-					{/if}
+					<div class="live-region" role="status">
+						{#if recordsFailed}
+							<p class="records-failed" data-testid="park-records-failed">
+								{m('races.anyTimeFastestFailed')}
+								<button type="button" class="btn btn-outline btn-sm" onclick={handsFocus(loadRecords, ['[data-testid="park-records-retry"]', '#park-courses-title'])} data-testid="park-records-retry">
+									{m('parks.retry')}
+								</button>
+							</p>
+						{/if}
+					</div>
+					<div class="live-region" role="status">
+						{#if monthRunnersFailed}
+							<p class="records-failed" data-testid="park-month-runners-failed">
+								{m('parks.monthRunnersFailed')}
+								<button
+									type="button"
+									class="btn btn-outline btn-sm"
+									onclick={handsFocus(() => park && loadMonthRunners(park.id), ['[data-testid="park-month-runners-failed"] button', '#park-courses-title'])}
+								>
+									{m('parks.retry')}
+								</button>
+							</p>
+						{/if}
+					</div>
 					<ParkCourseGroupRuns
 						scope="park"
 						class="park-group-runs"

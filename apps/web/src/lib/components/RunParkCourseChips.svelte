@@ -200,12 +200,17 @@
 	}
 </script>
 
-{#if isOwner}
-	{#if failed}
-		<p class="park-course-error" role="status" data-testid="run-park-courses-error">
+<div class="live-region" role="status">
+	{#if isOwner && failed}
+		<p class="park-course-error" data-testid="run-park-courses-error">
 			<span>{m('runDetail.parkCoursesLoadFailed')}</span>
 			<button type="button" class="retry" onclick={handsFocus(() => (loading ? undefined : load()), COURSE_TIMES_FOCUS)} aria-disabled={loading} aria-busy={loading}>{m('runs.retry')}</button>
 		</p>
+	{/if}
+</div>
+{#if isOwner}
+	{#if failed}
+		<!-- Said in the live region above. -->
 	{:else}
 		{#if groups.listed.length > 0}
 			<ul class="park-course-chips" aria-label={m('runDetail.parkCourses')} data-testid="run-park-courses">
@@ -226,7 +231,7 @@
 		{/if}
 		{#if groups.unclaimed.length > 0}
 			<ul class="course-claims" data-testid="run-course-claims">
-				{#each groups.unclaimed as t (t.effort_id)}
+				{#each groups.unclaimed as t, i (t.effort_id)}
 					{const refused = $derived(claimRefused[t.effort_id])}
 					<li data-testid="run-course-claim">
 						<div class="claim-row">
@@ -246,10 +251,16 @@
 							{/if}
 							<AdminEffortLink effortId={t.effort_id} />
 						</div>
+						<!-- The same sentence stands on every row: one row says it. -->
+						<div class="live-region" role={i === 0 ? 'status' : undefined}>
+							{#if linkCheck !== 'settled'}
+								<p class="claim-note" data-testid="run-course-claim-link-check">
+									{linkCheck === 'slow' ? m('courseClaim.checkSlow') : m('courseClaim.checking')}
+								</p>
+							{/if}
+						</div>
 						{#if linkCheck !== 'settled'}
-							<p class="claim-note" role="status" data-testid="run-course-claim-link-check">
-								{linkCheck === 'slow' ? m('courseClaim.checkSlow') : m('courseClaim.checking')}
-							</p>
+							<!-- Said in the live region above. -->
 						{:else if refused}
 							<p class="claim-refused" role="alert" data-testid="run-course-claim-refused">{m(refused)}</p>
 						{:else}

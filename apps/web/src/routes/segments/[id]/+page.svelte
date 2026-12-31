@@ -244,9 +244,11 @@
 				<div class="map-wrap" data-testid="segment-map">
 					<RunMap bind:this={runMap} track={mapTrack} {courseJump} whereIAm bind:locateNote />
 				</div>
-				{#if locateNote}
-					<p class="locate-note" role="status" data-testid="segment-locate-note">{locateNote}</p>
-				{/if}
+				<div class="live-region" role="status">
+					{#if locateNote}
+						<p class="locate-note" data-testid="segment-locate-note">{locateNote}</p>
+					{/if}
+				</div>
 			</section>
 		{/if}
 
