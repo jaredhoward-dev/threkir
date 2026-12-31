@@ -16,6 +16,7 @@ import {
 	latestAdjustment,
 	occurrenceHandled,
 	parseAdjustTrigger,
+	pauseInReach,
 	previewLinkAction,
 	resultAdjustmentLines,
 	storedAdjustmentLines,
@@ -27,7 +28,7 @@ import { shiftIsoDate } from './plan_bulk_ops';
 import { autoAdjustChangesJson, autoAdjustKey, type AutoAdjustResult } from './plan_auto_adjust';
 
 /// A plan that began before any pause here.
-const UNDER_WAY: PlanStart = { startIso: '2026-01-05', todayIso: '2026-03-20', trainingDaysIso: [], activities: [] };
+const UNDER_WAY: PlanStart = { startIso: '2026-01-05', todayIso: '2026-03-20', trainingDaysIso: [] };
 const pauseUnderWay = (input: Omit<Parameters<typeof autoAdjustPause>[0], 'plan'>) =>
 	autoAdjustPause({ ...input, plan: UNDER_WAY });
 
@@ -497,10 +498,8 @@ test('stored distances written as 2 dp numerics read as numbers', () => {
 /// rest day, read on its first day unless `todayIso` says otherwise.
 function startedOver(startIso: string, over: Partial<PlanStart> = {}): PlanStart {
 	const day = (n: number) => shiftIsoDate(startIso, n);
-	return { startIso, todayIso: startIso, trainingDaysIso: [day(5), day(1), day(3), day(8)], activities: [], ...over };
+	return { startIso, todayIso: startIso, trainingDaysIso: [day(5), day(1), day(3), day(8)], ...over };
 }
-
-const onDays = (days: string[], type: string | null = 'run') => days.map((dayIso) => ({ dayIso, type }));
 
 type Window = { fromIso: string; untilIso: string };
 const fromResume = (w: Window, plan: PlanStart) =>
@@ -517,16 +516,15 @@ const fromKept = (w: Window, plan: PlanStart) =>
 const DAYS_28 = { fromIso: '2026-02-01', untilIso: '2026-03-01' };
 const DAYS_27 = { fromIso: '2026-02-02', untilIso: '2026-03-01' };
 
-test('a plan started over after 28 days away is back on its first session, whichever pause it was', () => {
+test('a plan started over after 28 days away is back on its first session', () => {
 	for (const startIso of ['2026-03-01', '2026-03-09', '2026-04-20']) {
 		const back = { fromIso: '2026-02-01', untilIso: shiftIsoDate(startIso, 1) };
 		assert.deepEqual(fromResume(DAYS_28, startedOver(startIso)), back, startIso);
-		assert.deepEqual(fromKept(DAYS_28, startedOver(startIso)), back, startIso);
 	}
 });
 
-test('a kept break of 27 days is forgotten by a plan started over, not by one under way', () => {
-	assert.equal(fromKept(DAYS_27, startedOver('2026-03-01')), null);
+test('a kept break counts for a plan under way, and through the plan row once it is started over', () => {
+	for (const kept of [DAYS_27, DAYS_28]) assert.equal(fromKept(kept, startedOver('2026-03-01')), null);
 	assert.deepEqual(fromKept(DAYS_27, startedOver('2026-02-28')), DAYS_27);
 	assert.deepEqual(fromKept(DAYS_28, startedOver('2026-02-28')), DAYS_28);
 });
@@ -543,29 +541,11 @@ test('the return after a start weeks away waits for the week before its first se
 	assert.deepEqual(read('2026-04-02'), read('2026-03-24'));
 });
 
-test('a runner who has been running again for a week is not back from a layoff', () => {
-	// The first session is on 2026-03-24, so the week before it is 18 to 23.
-	const read = (days: string[], todayIso = '2026-03-24', type: string | null = 'run') => {
-		const plan = startedOver('2026-03-23', { todayIso, activities: onDays(days, type) });
-		return [fromResume, fromKept].map((of) => of(DAYS_28, plan) !== null);
-	};
-	const month = ['2026-02-28', '2026-03-06', '2026-03-12', '2026-03-17', '2026-03-23'];
-	assert.deepEqual(read(month), [false, false]);
-	assert.deepEqual(read(month, undefined, 'stroller'), [false, false]);
-	assert.deepEqual(read(month, undefined, null), [false, false]);
-	for (const type of ['walk', 'hike', 'cycle']) assert.deepEqual(read(month, undefined, type), [true, true], type);
-	assert.deepEqual(read(month.slice(0, 4)), [true, true], 'three days, and one inside the pause');
-	assert.deepEqual(read(month.slice(1, 4)), [true, true], 'three days');
-	assert.deepEqual(read(['2026-03-06', '2026-03-06', '2026-03-12', '2026-03-17']), [true, true], 'two on one day');
-	assert.deepEqual(read(['2026-03-17', '2026-03-19', '2026-03-21', '2026-03-23']), [false, false]);
-	assert.deepEqual(read(['2026-03-18', '2026-03-19', '2026-03-21', '2026-03-23']), [true, true], 'under a week');
-	const own = ['2026-03-24', '2026-03-26', '2026-03-28', '2026-03-31'];
-	assert.deepEqual(read(own, '2026-04-02'), [true, true], 'runs of the new start itself');
-	const before = ['2026-03-02', '2026-03-03', '2026-03-05', '2026-03-07'];
-	const later = (days: string[]) =>
-		fromResume(DAYS_28, startedOver('2026-04-03', { todayIso: '2026-04-04', activities: onDays(days) })) !== null;
-	assert.equal(later(before), true, 'stopped again: 28 days hold only two of them');
-	assert.equal(later(before.map((d) => shiftIsoDate(d, 5))), false);
+test('the server is asked about a pause while its week back is ahead or under way', () => {
+	assert.equal(pauseInReach(null, '2026-03-01'), false);
+	assert.equal(pauseInReach(DAYS_28, '2026-02-20'), true);
+	assert.equal(pauseInReach(DAYS_28, '2026-03-07'), true);
+	assert.equal(pauseInReach(DAYS_28, '2026-03-08'), false);
 });
 
 test('a resume and a kept break of one layoff give a plan started over one return', () => {

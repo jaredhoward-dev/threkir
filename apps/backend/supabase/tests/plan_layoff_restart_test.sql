@@ -1,14 +1,14 @@
 -- Pins migration 20280807100000 (issue #1753, decisions § 3636): a layoff of
 -- 28 local days or more still eases the first week however the plan was
--- started again, a shorter pause is forgotten, a runner already running again
--- is not eased, and an ease already applied is put back when the plan is
--- started over, so it never lands twice.
+-- started again, a shorter pause is forgotten, a layoff trained through since is
+-- spent, and an ease already applied is put back when the plan is started over,
+-- but for workouts changed since, so it never lands twice.
 --
 -- One runner with one plan per case, in UTC. The plan began 42 days ago and
 -- has two easy runs of 6 km ahead, so moving it by 42 starts it over today.
 
 begin;
-select plan(43);
+select plan(67);
 
 create function pg_temp.runner(p_n int) returns uuid language sql immutable as $$
   select ('ad7ad7ad-0000-0000-0000-0000000001' || lpad(p_n::text, 2, '0'))::uuid;
@@ -28,10 +28,10 @@ $$;
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 select pg_temp.runner(n), 'authenticated', 'authenticated', 'plr-' || n || '@plr.local', '', now(), now()
-from generate_series(1, 20) n
+from generate_series(1, 38) n
 on conflict (id) do nothing;
 insert into user_profiles (id, display_name, subscription_tier)
-select pg_temp.runner(n), 'Plr', 'pro' from generate_series(1, 20) n
+select pg_temp.runner(n), 'Plr', 'pro' from generate_series(1, 38) n
 on conflict (id) do nothing;
 
 -- p_kept: how many days the break they answered "Keep the plan as it is" ran,
@@ -69,7 +69,19 @@ insert into plr_case values
   (17, 'active', 28, 0, null, null),
   (18, 'active', 28, 0, 30, 0),
   (19, 'active', 15, 0, 10, 20),
-  (20, 'abandoned', null, null, null, null);
+  (20, 'abandoned', null, null, null, null),
+  (21, 'active', 28, 0, null, null),
+  (22, 'active', 28, 0, null, null),
+  (23, 'active', 30, 150, null, null),
+  (24, 'active', 28, 9, null, null),
+  (25, 'active', 28, 3, null, null),
+  (26, 'active', 28, 20, null, null),
+  (27, 'active', 30, 150, null, null),
+  (28, 'active', 28, 0, null, null),
+  (29, 'active', 28, 0, null, null),
+  (30, 'active', null, null, 30, 0),
+  (31, 'abandoned', 28, 0, null, null),
+  (32, 'active', 28, 9, null, null);
 
 select pg_temp.settings(n, kept_days, kept_ago) from plr_case;
 insert into training_plans (id, user_id, name, goal_event, goal_distance_m, start_date, end_date, days_per_week, status,
@@ -171,10 +183,13 @@ select ok(pg_temp.back('{1,3,5,7}', 'stroller'), 'stroller runs are runs');
 select ok(not pg_temp.back('{1,3,5,6}', 'run'), 'four days inside a week are not enough');
 select ok(not pg_temp.back('{1,5,9}', 'run'), 'nor are three days');
 select ok(not pg_temp.back('{1,5,9,9}', 'run'), 'two runs on one day are one day');
-select ok(pg_temp.back('{26,27,28,1}', 'run'), 'the last 28 days count');
-select ok(not pg_temp.back('{27,28,29,1}', 'run'), 'the day before them does not');
+select ok(pg_temp.back('{26,27,28,1}', 'run'), 'a run 27 days after the first is in its 28 days');
+select ok(not pg_temp.back('{27,28,29,1}', 'run'), 'one 28 days after it is not');
 select ok(not pg_temp.back('{0,1,5,9}', 'run'), 'a run today is part of the new start');
 select ok(not pg_temp.back('{21,22,23,1}', 'run', 20), 'runs before the pause do not count');
+select ok(pg_temp.back('{48,49,50,57}', 'run'), 'a month of running long ago counts for good');
+select ok(pg_temp.back('{23,30,40,50}', 'run'), 'four days in 28 count in any window');
+select ok(not pg_temp.back('{22,30,40,50}', 'run'), 'four in 29 do not');
 
 -- ── Once only ──────────────────────────────────────────────────────────────
 select pg_temp.ease(n) from unnest(array[9, 10, 11, 12, 13, 17, 18]) n;
@@ -261,6 +276,121 @@ select is(
    where w.plan_id = (select id from plr_new where n = 17)),
   array[6000, 6000]::numeric[], 'the copy holds the week as it was before the ease');
 select is(pg_temp.metres(17), array[3000, 3000]::numeric[], 'and the plan it replaces is left as it was');
+
+-- ── A workout changed since is left to whoever changed it ──────────────────
+select pg_temp.ease(n) from unnest(array[21, 22, 28, 29]) n;
+update plan_workouts set target_distance_m = 8000 where id in (pg_temp.workout(21, 1), pg_temp.workout(28, 1));
+update plan_workouts set structure = '{"steady": {"distance_m": 3000}}'::jsonb where id in (pg_temp.workout(22, 1), pg_temp.workout(29, 1));
+update plan_workouts set target_duration_seconds = 900 where id in (pg_temp.workout(22, 2), pg_temp.workout(29, 2));
+select pg_temp.act_as(21);
+set local role authenticated;
+do $$ begin perform shift_training_plan(pg_temp.the_plan(21), 42); end $$;
+reset role;
+select is(pg_temp.metres(21), array[8000, 6000]::numeric[], 'a distance the runner set stays, the other run goes back');
+set local role authenticated;
+select is((select eased_workout_ids from plan_return_state(pg_temp.the_plan(21))), array[pg_temp.workout(21, 1)],
+  'and only their run is named as eased for this layoff');
+reset role;
+select throws_ok($$ select pg_temp.ease(21) $$, 'PADJ3', 'stale', 'an app that asks to ease it again is refused');
+
+select pg_temp.act_as(22);
+set local role authenticated;
+do $$ begin perform shift_training_plan(pg_temp.the_plan(22), 42); end $$;
+reset role;
+select is(
+  (select array_agg(array[target_distance_m::text, coalesce(target_duration_seconds::text, '-'), coalesce(structure #>> '{steady,distance_m}', '-')] order by id)
+   from plan_workouts where week_id = pg_temp.the_week(22)),
+  array[array['3000.00', '-', '3000'], array['3000.00', '900', '-']],
+  'steps or a time added at the same distance are not replaced');
+select is((select restored_count from plan_adjustments where plan_id = pg_temp.the_plan(22)), 0, 'and nothing is counted as put back');
+
+create temp table plr_edit (n int primary key, id uuid) on commit drop;
+grant select on plr_edit to authenticated;
+select pg_temp.act_as(28);
+insert into plr_edit values (28, restart_training_plan(pg_temp.the_plan(28), pg_temp.today() + 7));
+select is(
+  (select array_agg(wo.target_distance_m::numeric order by wo.scheduled_date) from plan_workouts wo join plan_weeks w on w.id = wo.week_id
+   where w.plan_id = (select id from plr_edit where n = 28)),
+  array[8000, 6000]::numeric[], 'a restart copies the runner''s distance and the original of the other run');
+set local role authenticated;
+select is(
+  (select array_agg(wo.target_distance_m::numeric) from plan_return_state((select id from plr_edit where n = 28)) st, plan_workouts wo
+   where wo.id = any (st.eased_workout_ids)),
+  array[8000]::numeric[], 'and the copy names theirs as eased for this layoff');
+reset role;
+select pg_temp.act_as(29);
+insert into plr_edit values (29, restart_training_plan(pg_temp.the_plan(29), pg_temp.today() + 7));
+select is(
+  (select array_agg(array[wo.target_distance_m::text, coalesce(wo.target_duration_seconds::text, '-'), coalesce(wo.structure #>> '{steady,distance_m}', '-')] order by wo.scheduled_date)
+   from plan_workouts wo join plan_weeks w on w.id = wo.week_id where w.plan_id = (select id from plr_edit where n = 29)),
+  array[array['3000.00', '-', '3000'], array['3000.00', '900', '-']],
+  'a restart copies added steps and times as they are');
+
+-- ── A layoff already trained through ───────────────────────────────────────
+select set_config('request.jwt.claims', '{"role":"service_role"}', true);
+insert into runs (id, user_id, started_at, duration_s, distance_m, source, activity_type)
+select gen_random_uuid(), pg_temp.runner(n), now() - make_interval(days => d), 1800, 5000, 'app', 'run'
+from unnest(array[23, 27]) n, generate_series(21, 140, 3) d;
+select pg_temp.act_as(23);
+set local role authenticated;
+do $$ begin perform shift_training_plan(pg_temp.the_plan(23), 42); end $$;
+reset role;
+select is(pg_temp.last_pause(23), array[null, null]::timestamptz[],
+  'months of running and three quiet weeks: the old layoff is spent');
+select pg_temp.act_as(27);
+insert into plr_edit values (27, restart_training_plan(pg_temp.the_plan(27), pg_temp.today() + 7));
+select is((select last_pause_ended_at from training_plans where id = (select id from plr_edit where n = 27)), null::timestamptz,
+  'and a restart does not carry it');
+
+-- The eased week was run (24), or it was not (32).
+select pg_temp.ease(n) from unnest(array[24, 32]) n;
+update plan_workouts set scheduled_date = scheduled_date - 7 where week_id in (pg_temp.the_week(24), pg_temp.the_week(32));
+update plan_workouts set manually_completed = true, completed_at = now() where id = pg_temp.workout(24, 1);
+update training_plans set start_date = pg_temp.today() where id in (pg_temp.the_plan(24), pg_temp.the_plan(32));
+select is(pg_temp.last_pause(24), array[null, null]::timestamptz[], 'an eased week with half its runs done spends the layoff');
+select isnt(pg_temp.last_pause(32), array[null, null]::timestamptz[], 'one with none done does not');
+
+-- Running again after the new start was chosen, before it begins.
+update training_plans set start_date = pg_temp.today() - 1 where id = pg_temp.the_plan(26);
+select pg_temp.act_as(26);
+set local role authenticated;
+select is((select spent from plan_return_state(pg_temp.the_plan(26))), false, 'a layoff not yet trained through is not spent');
+reset role;
+select set_config('request.jwt.claims', '{"role":"service_role"}', true);
+insert into runs (id, user_id, started_at, duration_s, distance_m, source, activity_type)
+select gen_random_uuid(), pg_temp.runner(26), now() - make_interval(days => d), 1800, 5000, 'app', 'run'
+from unnest(array[1, 3, 5, 7]) d;
+select pg_temp.act_as(26);
+set local role authenticated;
+select is((select spent from plan_return_state(pg_temp.the_plan(26))), true, 'four days of running spend it');
+select throws_ok($$ select * from plan_return_state(pg_temp.the_plan(25)) $$, '42501', null, 'another runner''s plan is refused');
+reset role;
+
+-- The kept break of a plan started over is stored on the plan, for the clients' one source.
+select pg_temp.act_as(30);
+set local role authenticated;
+do $$ begin perform shift_training_plan(pg_temp.the_plan(30), 42); end $$;
+reset role;
+select is(pg_temp.last_pause(30),
+  array[(pg_temp.today() - 30 + time '12:00') at time zone 'UTC', (pg_temp.today() + time '12:00') at time zone 'UTC'],
+  'a long kept break is stored when the plan starts over');
+
+-- ── Ended and made active again inside the return week ─────────────────────
+select pg_temp.ease(25);
+update training_plans set status = 'abandoned' where id = pg_temp.the_plan(25);
+update training_plans set status = 'active' where id = pg_temp.the_plan(25);
+select is(pg_temp.last_pause(25), array[now() - interval '31 days', now() - interval '3 days'],
+  'the return week keeps the days it had');
+select is(pg_temp.metres(25), array[3000, 3000]::numeric[], 'and the runs already eased stay eased');
+select is((select occurrence_key from plan_adjustments where plan_id = pg_temp.the_plan(25)),
+  'pause_return:' || pg_temp.the_plan(25) || ':w6', 'under the same key, so they are not eased again');
+update training_plans set status = 'active' where id = pg_temp.the_plan(31);
+select is(pg_temp.last_pause(31), array[now() - interval '28 days', now()], 'nor does it move before anything was eased');
+
+-- ── Keep the original week ─────────────────────────────────────────────────
+select pg_temp.act_as(29);
+select is(revert_plan_adjustment((select id from plan_adjustments where plan_id = pg_temp.the_plan(29))), 0,
+  'steps and a time added since are not replaced by the runner''s own put back either');
 
 -- ── Not for clients ────────────────────────────────────────────────────────
 select ok(not has_function_privilege('authenticated', 'private.put_back_pause_eases(uuid)', 'execute'),

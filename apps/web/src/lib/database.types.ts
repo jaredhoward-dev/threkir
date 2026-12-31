@@ -11481,6 +11481,13 @@ export type Database = {
         Args: { p_request_id: string; p_today: string }
         Returns: Json
       }
+      plan_return_state: {
+        Args: { p_plan_id: string }
+        Returns: {
+          eased_workout_ids: string[]
+          spent: boolean
+        }[]
+      }
       plan_started_from: { Args: { p_plan_id: string }; Returns: Json }
       plan_workout_link_candidates: {
         Args: { p_run_id: string }

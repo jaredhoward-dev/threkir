@@ -141,6 +141,10 @@ class AutoAdjustInput {
   /// workout prompt ("Let it go" or "Make it up"). They start nothing.
   final Set<String> answeredIds;
 
+  /// The workouts already eased for this pause (`plan_return_state`). They
+  /// are not eased again: whoever changed one since owns it.
+  final Set<String> easedIds;
+
   /// The stored steps (`plan_workouts.structure`) by workout id. A workout
   /// not in it has none.
   final Map<String, Object?> structures;
@@ -152,6 +156,7 @@ class AutoAdjustInput {
     this.pause,
     this.handledKeys = const {},
     this.answeredIds = const {},
+    this.easedIds = const {},
     this.structures = const {},
   });
 }
@@ -185,6 +190,7 @@ class _Frame {
   final _Pause? pause;
   final Set<String> handled;
   final Set<String> answered;
+  final Set<String> eased;
   final Map<String, Object?> structures;
 
   /// The past days a plan workout was done on.
@@ -200,6 +206,7 @@ class _Frame {
     required this.pause,
     required this.handled,
     required this.answered,
+    required this.eased,
     required this.structures,
     required this.doneDays,
     required this.firstDay,
@@ -375,7 +382,7 @@ AutoAdjustResult? _pauseReturn(_Frame f) {
   for (final slot in f.slots) {
     final wo = slot.wo;
     if (wo.scheduledDate.compareTo(pause.untilIso) < 0 || wo.scheduledDate.compareTo(lastEased) > 0) continue;
-    if (!_canChange(f, slot.week, wo) || _fixedKinds.contains(wo.kind)) continue;
+    if (!_canChange(f, slot.week, wo) || _fixedKinds.contains(wo.kind) || f.eased.contains(wo.id)) continue;
     final target = wo.targetDistanceM ?? 0;
     if (target <= _floorM) continue;
     final eased = math.max(_floorM, ((target * factor) / 100).floor() * 100.0);
@@ -565,6 +572,7 @@ AutoAdjustResult? autoAdjustPlan(AutoAdjustInput input) {
         : null,
     handled: input.handledKeys,
     answered: input.answeredIds,
+    eased: input.easedIds,
     structures: input.structures,
     doneDays: [],
     firstDay: firstDay,

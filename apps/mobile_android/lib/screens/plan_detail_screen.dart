@@ -578,7 +578,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
       if (widget.openMakeUp && !_makeUpOffered && loaded != null) {
         _makeUpOffered = true;
         // The break offer outranks the prompt; its runs must be known first.
-        if (widget.runStore == null) await runsLoaded;
+        await runsLoaded;
         // An adjustment that already answered the miss outranks it too.
         await adjustmentsSynced;
         if (!mounted) return;
@@ -690,14 +690,25 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
     }
   }
 
-  /// When the runner's runs started, for the break card: the local store
-  /// when the host passed one (it holds unsynced runs too), else the recent
-  /// runs once they loaded; null until then, which keeps the card hidden.
-  List<DateTime>? get _breakRunStarts {
-    final store = widget.runStore;
-    if (store != null) return [for (final r in store.summaryRuns) r.startedAt];
-    if (!_recentRunsLoaded) return null;
-    return [for (final r in _recentRuns) r.startedAt];
+  /// When the runner's runs started, for the break card. Null until the
+  /// recent-runs read lands, which keeps the card hidden: the store of a phone
+  /// that has not pulled its history looks like a runner who has stopped.
+  List<DateTime>? get _breakRunStarts => _recentRunsLoaded
+      ? [for (final r in _knownRuns) r.startedAt]
+      : null;
+
+  /// The runs in the device's store, unsynced ones included, and the recent
+  /// ones the server holds that the store does not.
+  List<({DateTime startedAt, double distanceM})> get _knownRuns {
+    final stored = widget.runStore?.summaryRuns ?? const <Run>[];
+    final ids = {for (final r in stored) r.id};
+    return [
+      for (final r in stored)
+        (startedAt: r.startedAt, distanceM: r.distanceMetres),
+      for (final r in _recentRuns)
+        if (!ids.contains(r.id))
+          (startedAt: r.startedAt, distanceM: r.distanceM),
+    ];
   }
 
   /// Coach RLS lets an athlete's active coach edit the workouts of a
@@ -836,49 +847,18 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
     return longestCompletedLongRunMetres(workouts, actualById);
   }
 
-  /// The runs the re-plan judges by: the device's run store when the host
-  /// handed one over, which is what Home's plan card judged by, so a card's
-  /// Review opens the same proposal; the recent-runs read otherwise.
-  /// Whether the runs the re-plan judges by are known: the run store always
-  /// is, the recent-runs read only once it has landed.
-  bool get _replanRunsKnown => widget.runStore != null || _recentRunsLoaded;
+  /// Whether the runs the re-plan judges by are known. A store with none in it
+  /// may only be one that has not pulled them yet.
+  bool get _replanRunsKnown =>
+      _recentRunsLoaded || (widget.runStore?.summaryRuns.isNotEmpty ?? false);
 
-  List<NudgeInputRun> get _replanRuns {
-    final store = widget.runStore;
-    if (store != null) {
-      return [
-        for (final r in store.summaryRuns)
+  List<NudgeInputRun> get _replanRuns => [
+        for (final r in _knownRuns)
           NudgeInputRun(
             date: toIsoDate(r.startedAt.toLocal()),
-            distanceM: r.distanceMetres,
+            distanceM: r.distanceM,
           ),
       ];
-    }
-    return [
-      for (final r in _recentRuns)
-        NudgeInputRun(
-          date: toIsoDate(r.startedAt.toLocal()),
-          distanceM: r.distanceM,
-        ),
-    ];
-  }
-
-  List<({String dayIso, String? type})> get _activityDays {
-    final store = widget.runStore;
-    if (store != null) {
-      return [
-        for (final r in store.summaryRuns)
-          (
-            dayIso: toIsoDate(r.startedAt.toLocal()),
-            type: r.metadata?['activity_type'] as String?,
-          ),
-      ];
-    }
-    return [
-      for (final r in _recentRuns)
-        (dayIso: toIsoDate(r.startedAt.toLocal()), type: r.activityType),
-    ];
-  }
 
   List<ReplanWeek> _buildReplanInput(TrainingPlanRow plan) =>
       buildReplanWeeks(
@@ -1049,16 +1029,29 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
       if (!mounted || p == null || !_isOwner(p) || p.isTemplate) return;
       final brk = _breakState(p);
       final canAdjust = p.status == 'active' &&
-          _replanRunsKnown &&
+          _recentRunsLoaded &&
           !FinishPlanCard.shows(
               status: p.status, endDate: p.endDate, now: widget.now()) &&
           autoAdjustClearOfBreakOffer(
               dismissalLoaded: brk.dismissalLoaded, offerShowing: brk.showing);
+      final pause = canAdjust ? _enginePause(p) : null;
+      final back = pauseInReach(pause, toIsoDate(widget.now()))
+          ? await controller.api
+              .returnState(p.id)
+              .timeout(kBackendLoadTimeout)
+              .then<PlanReturnState?>((s) => s, onError: (Object e) {
+              debugPrint('plan adjustments: return state read failed: $e');
+              return null;
+            })
+          : const PlanReturnState(spent: false, easedIds: {});
       await controller.sync(
         planId: p.id,
         now: widget.now(),
         propose:
-            canAdjust ? (handled) => _proposeAutoAdjust(p, handled) : null,
+            canAdjust && back != null
+                ? (handled) => _proposeAutoAdjust(
+                    p, handled, back.spent ? null : pause, back.easedIds)
+                : null,
       );
     } catch (e, s) {
       debugPrint('PlanDetailScreen._syncAdjustments failed: $e\n$s');
@@ -1115,34 +1108,38 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
     if (mounted) await _syncAdjustments(Future<void>.value());
   }
 
-  AutoAdjustResult? _proposeAutoAdjust(
-      TrainingPlanRow p, Set<String> handledKeys) {
+  AutoAdjustPause? _enginePause(TrainingPlanRow p) {
     final brk = _breakState(p);
+    return planPauseForEngine(
+      dismissalLoaded: brk.dismissalLoaded,
+      offerShowing: brk.showing,
+      resumed: storedPlanPause(
+          startedAt: p.lastPauseStartedAt, endedAt: p.lastPauseEndedAt),
+      answeredBreak: answeredBreakPause(
+        planId: p.id,
+        dismissalLoaded: brk.dismissalLoaded,
+        offerShowing: brk.showing,
+        dismissedPref: brk.dismissedPref,
+      ),
+      plan: PlanStart(
+        startIso: toIsoDate(p.startDate),
+        todayIso: toIsoDate(widget.now()),
+        trainingDaysIso: [
+          for (final wo in _byWeek.values.expand((x) => x))
+            if (wo.kind != 'rest') toIsoDate(wo.scheduledDate),
+        ],
+      ),
+    );
+  }
+
+  AutoAdjustResult? _proposeAutoAdjust(TrainingPlanRow p,
+      Set<String> handledKeys, AutoAdjustPause? pause, Set<String> easedIds) {
     return widget.autoAdjust(AutoAdjustInput(
       planId: p.id,
       weeks: _buildReplanInput(p),
       todayIso: toIsoDate(widget.now()),
-      pause: planPauseForEngine(
-        dismissalLoaded: brk.dismissalLoaded,
-        offerShowing: brk.showing,
-        resumed: storedPlanPause(
-            startedAt: p.lastPauseStartedAt, endedAt: p.lastPauseEndedAt),
-        answeredBreak: answeredBreakPause(
-          planId: p.id,
-          dismissalLoaded: brk.dismissalLoaded,
-          offerShowing: brk.showing,
-          dismissedPref: brk.dismissedPref,
-        ),
-        plan: PlanStart(
-          startIso: toIsoDate(p.startDate),
-          todayIso: toIsoDate(widget.now()),
-          trainingDaysIso: [
-            for (final wo in _byWeek.values.expand((x) => x))
-              if (wo.kind != 'rest') toIsoDate(wo.scheduledDate),
-          ],
-          activities: _activityDays,
-        ),
-      ),
+      pause: pause,
+      easedIds: easedIds,
       handledKeys: handledKeys,
       answeredIds: answeredMissIds(_byWeek.values.expand((x) => x)),
       structures: {

@@ -280,56 +280,35 @@ class PlanStart {
   /// The days the plan has a session on, rest days left out; any order.
   final Iterable<String> trainingDaysIso;
 
-  /// The runner's recent activities by local day; any order.
-  final Iterable<({String dayIso, String? type})> activities;
-
   const PlanStart({
     required this.startIso,
     required this.todayIso,
     required this.trainingDaysIso,
-    required this.activities,
   });
 }
 
-/// Run days in the four weeks before a day that show the runner is running
-/// again: about one a week.
-const int _runningAgainDays = 4;
+/// What `plan_return_state` says about a pause the plan is about to be eased
+/// for.
+class PlanReturnState {
+  /// The runner has been running again since the layoff, or has run its eased
+  /// week, so it eases nothing more.
+  final bool spent;
 
-/// Whether the runner was already running again by [dayIso]:
-/// [_runningAgainDays] or more days with a run since the pause and in the
-/// [kLayoffMinDays] before it, the first of them a week or more before it.
-/// Anything less is still a return, because an easy week costs little, and
-/// so are walks and rides, which don't prepare legs for running. The server's
-/// copy is `private.running_again`.
-bool _runningAgain(Iterable<({String dayIso, String? type})> activities,
-    String sinceIso, String dayIso) {
-  final from = shiftIsoDate(dayIso, -kLayoffMinDays);
-  final days = {
-    for (final a in activities)
-      if ((a.type == null || a.type == 'run' || a.type == 'stroller') &&
-          a.dayIso.compareTo(sinceIso) >= 0 &&
-          a.dayIso.compareTo(from) >= 0 &&
-          a.dayIso.compareTo(dayIso) < 0)
-        a.dayIso,
-  };
-  final weekBefore = shiftIsoDate(dayIso, -7);
-  return days.length >= _runningAgainDays &&
-      days.any((d) => d.compareTo(weekBefore) <= 0);
+  /// The workouts already eased for this pause.
+  final Set<String> easedIds;
+
+  const PlanReturnState({required this.spent, required this.easedIds});
 }
 
-bool _isLayoff(AutoAdjustPause pause) =>
-    (daysBetweenIso(pause.fromIso, pause.untilIso) ?? 0) >= kLayoffMinDays;
-
-/// A pause as it counts for a plan that starts on or after the pause's last
-/// day, which is a plan started over; any other plan keeps the pause as it
-/// is. From [kLayoffMinDays] the return moves to the new start's first
-/// session, unless the runner is running again by then, and waits until that
-/// is a week away or less. A shorter one is returned unchanged: the database
-/// has already dropped it from a plan started over.
-AutoAdjustPause? _pauseForStart(AutoAdjustPause? pause, PlanStart plan) {
+/// The last resume as it counts for a plan that starts on or after its last
+/// day, which is a plan started over; any other plan keeps it as it is. From
+/// [kLayoffMinDays] the return moves to the new start's first session, and
+/// waits until that is a week away or less. A shorter one is returned
+/// unchanged: the database has already dropped it from a plan started over.
+AutoAdjustPause? _resumeForStart(AutoAdjustPause? pause, PlanStart plan) {
   if (pause == null ||
       plan.startIso.compareTo(pause.untilIso) < 0 ||
-      !_isLayoff(pause)) {
+      (daysBetweenIso(pause.fromIso, pause.untilIso) ?? 0) < kLayoffMinDays) {
     return pause;
   }
   String? first;
@@ -340,17 +319,21 @@ AutoAdjustPause? _pauseForStart(AutoAdjustPause? pause, PlanStart plan) {
   if (first == null || plan.todayIso.compareTo(shiftIsoDate(first, -7)) < 0) {
     return null;
   }
-  final judged = first.compareTo(plan.todayIso) < 0 ? first : plan.todayIso;
-  if (_runningAgain(plan.activities, pause.untilIso, judged)) return null;
   return AutoAdjustPause(fromIso: pause.fromIso, untilIso: first);
 }
+
+/// Whether a pause can still ease a day from today on, so the server must be
+/// asked for its [PlanReturnState] first.
+bool pauseInReach(AutoAdjustPause? pause, String todayIso) =>
+    pause != null &&
+    todayIso.compareTo(shiftIsoDate(pause.untilIso, 6)) <= 0;
 
 /// The engine's `pause`: the later of the pause the plan was last resumed
 /// from ([resumed], from [storedPlanPause]) and the break the runner kept
 /// the plan through ([answeredBreak], from [answeredBreakPause]). Later by
-/// last day, the resume on a tie. When the plan was started over since, a
-/// kept break under [kLayoffMinDays] is forgotten and a longer one eases the
-/// first week of the new start. Null while the break offer shows or is
+/// last day, the resume on a tie. A plan started over since a kept break reads
+/// only its own row: the database stored the break there when it was long
+/// enough to count. Null while the break offer shows or is
 /// not yet known, as for the break itself. Web twin: `autoAdjustPause`.
 AutoAdjustPause? planPauseForEngine({
   required bool dismissalLoaded,
@@ -360,11 +343,11 @@ AutoAdjustPause? planPauseForEngine({
   required PlanStart plan,
 }) {
   if (!dismissalLoaded || offerShowing) return null;
-  final back = _pauseForStart(resumed, plan);
-  final forgotten = answeredBreak != null &&
-      plan.startIso.compareTo(answeredBreak.untilIso) >= 0 &&
-      !_isLayoff(answeredBreak);
-  final kept = forgotten ? null : _pauseForStart(answeredBreak, plan);
+  final back = _resumeForStart(resumed, plan);
+  final kept = answeredBreak != null &&
+          plan.startIso.compareTo(answeredBreak.untilIso) >= 0
+      ? null
+      : answeredBreak;
   if (back != null && kept != null) {
     return kept.untilIso.compareTo(back.untilIso) > 0 ? kept : back;
   }

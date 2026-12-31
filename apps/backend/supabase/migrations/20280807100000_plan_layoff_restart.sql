@@ -9,26 +9,50 @@
 -- (user_settings.prefs.plan_break_dismissed, answer 'kept'). Under 28 of the
 -- runner's local days it is still forgotten.
 --
--- 1. Shift dates keeps the stored pause of a layoff. The clients read the kept
---    break themselves and move the return to the new start's first session.
--- 2. Made active again, the plan has no new start to land on, so the pause is
---    stored as ending now and the days from today are eased, unless the
---    runner is running again (private.running_again, the clients' rule).
+-- 1. Shift dates keeps a layoff on the plan row, whichever source it came from.
+--    The clients move the return to the new start's first session.
+-- 2. An ended plan made active again has no new start. While its return week is
+--    still ahead or under way nothing changes. Once that week has gone by, the
+--    pause is stored as ending now and the days from today are eased.
 -- 3. A restart writes the layoff onto the new plan.
--- 4. Once only: an ease already applied to the plan is put back when it is
---    started over, and its occurrence key is freed, so the new start is eased
---    once from the original week. A week the runner put back themselves keeps
---    its key and is not eased again. A restart copies the original week.
+-- 4. A layoff is spent, and eases nothing more, once the runner has been
+--    running again at any time since it ended (private.running_again) or its
+--    eased week has been run (private.return_week_run).
+-- 5. Once only: when the plan is started over, what a pause_return ease wrote
+--    is put back where nobody has changed it since, and the occurrence key is
+--    freed. A workout that was changed belongs to whoever changed it: it is
+--    left alone and remembered in private.pause_eased_workouts, and no ease
+--    for the same layoff touches it again, whichever app asks. A restart
+--    copies the plan by the same rule.
+-- 6. revert_plan_adjustment locks the plan before the adjustment, the order
+--    apply_plan_adjustment and the trigger here use; the other way round
+--    deadlocks with a shift. It also leaves a workout whose steps or time were
+--    added since, as 5 does.
 --
--- Released apps need no change for 2 to 4. After a shift they still ease from
--- the day the old pause ended, so until they update a start later than that
--- eases less, or nothing, never twice.
+-- Clients ask plan_return_state for 4 and 5, so the rule has one copy and
+-- reads every run the account has, not the few a screen loaded.
 --
--- Locks: functions and column comments only. The trigger is unchanged, and no
--- row is rewritten.
+-- Locks: functions, comments, one empty table (its foreign key locks
+-- plan_workouts for a moment) and one trigger on plan_adjustments, under a
+-- lock_timeout. No row is rewritten.
 
-create function private.plan_layoff(p_plan public.training_plans)
-returns table (started_at timestamptz, ended_at timestamptz)
+set local lock_timeout = '5s';
+
+create table private.pause_eased_workouts (
+  workout_id uuid primary key references public.plan_workouts(id) on delete cascade,
+  eased_at timestamptz not null default now()
+);
+
+comment on table private.pause_eased_workouts is
+  'Workouts a pause_return ease changed that a start over could not put back. No later ease for the same layoff changes them.';
+
+alter table private.pause_eased_workouts enable row level security;
+revoke all on private.pause_eased_workouts from public, anon, authenticated;
+
+-- The pauses the plan knows of: the one it was last resumed from, and the
+-- break its runner kept it through.
+create function private.plan_pauses(p_plan public.training_plans)
+returns table (started_at timestamptz, ended_at timestamptz, days integer)
 language plpgsql
 stable
 security definer
@@ -58,15 +82,29 @@ begin
   end if;
 
   return query
-  select w.a, w.b
+  select w.a, w.b, private.athlete_local_date(v_tz, w.b) - private.athlete_local_date(v_tz, w.a)
   from (values
     (p_plan.last_pause_started_at, p_plan.last_pause_ended_at),
     (v_from, v_until)
   ) as w(a, b)
-  where private.athlete_local_date(v_tz, w.b) - private.athlete_local_date(v_tz, w.a) >= 28
-  order by w.b desc
-  limit 1;
+  where w.a is not null and w.b is not null;
 end;
+$$;
+
+revoke execute on function private.plan_pauses(public.training_plans) from public, anon, authenticated;
+
+create function private.plan_layoff(p_plan public.training_plans)
+returns table (started_at timestamptz, ended_at timestamptz)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select p.started_at, p.ended_at
+  from private.plan_pauses(p_plan) p
+  where p.days >= 28
+  order by p.ended_at desc
+  limit 1;
 $$;
 
 comment on function private.plan_layoff(public.training_plans) is
@@ -84,36 +122,188 @@ as $$
 declare
   v_tz text;
   v_today date;
-  v_from date;
 begin
   select us.prefs ->> 'time_zone' into v_tz
   from public.user_settings us
   where us.user_id = p_user_id;
   v_today := private.athlete_local_date(v_tz, now());
-  v_from := greatest(private.athlete_local_date(v_tz, p_since), v_today - 28);
 
-  return (
-    select count(distinct d.day) >= 4 and min(d.day) <= v_today - 7
+  return exists (
+    select 1
     from (
-      select private.athlete_local_date(v_tz, r.started_at) as day
-      from public.runs r
-      where r.user_id = p_user_id
-        and coalesce(r.activity_type, 'run') in ('run', 'stroller')
-        and r.started_at >= now() - interval '30 days'
-    ) d
-    where d.day >= v_from and d.day < v_today
+      select d.day, lead(d.day, 3) over (order by d.day) as fourth
+      from (
+        select distinct private.athlete_local_date(v_tz, r.started_at) as day
+        from public.runs r
+        where r.user_id = p_user_id
+          and coalesce(r.activity_type, 'run') in ('run', 'stroller')
+          and r.started_at >= p_since - interval '1 day'
+      ) d
+      where d.day >= private.athlete_local_date(v_tz, p_since) and d.day < v_today
+    ) w
+    where w.fourth <= w.day + 27 and w.day <= v_today - 7
   );
 end;
 $$;
 
 comment on function private.running_again(uuid, timestamptz) is
-  'Four or more run days since p_since and in the last 28, the first a week ago or more. '
-  'The clients'' copy is runningAgain in the plan_adjust_view parity pair.';
+  'Whether, at any time since p_since, the runner ran on four or more days within 28, the first a week ago or more. Today does not count.';
 
 revoke execute on function private.running_again(uuid, timestamptz) from public, anon, authenticated;
 
+create function private.return_week_run(p_plan_id uuid, p_since timestamptz)
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_tz text;
+begin
+  select us.prefs ->> 'time_zone' into v_tz
+  from public.training_plans tp
+  join public.user_settings us on us.user_id = tp.user_id
+  where tp.id = p_plan_id;
+
+  return exists (
+    select 1
+    from public.plan_adjustments pa
+    cross join lateral jsonb_array_elements(pa.changes) e
+    join public.plan_workouts wo on wo.id = (e.value ->> 'workout_id')::uuid
+    where pa.plan_id = p_plan_id
+      and pa.trigger = 'pause_return'
+      and pa.reverted_at is null
+      and pa.created_at >= p_since
+    group by pa.id
+    having 2 * count(*) filter (where wo.completed_run_id is not null or wo.manually_completed) >= count(*)
+       and bool_and(wo.completed_run_id is not null or wo.manually_completed
+                    or wo.scheduled_date < private.athlete_local_date(v_tz, now()))
+  );
+end;
+$$;
+
+comment on function private.return_week_run(uuid, timestamptz) is
+  'Whether a week eased since p_since is behind the runner with at least half of its eased workouts done.';
+
+revoke execute on function private.return_week_run(uuid, timestamptz) from public, anon, authenticated;
+
+create function private.layoff_spent(p_plan public.training_plans, p_since timestamptz)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select private.running_again(p_plan.user_id, p_since) or private.return_week_run(p_plan.id, p_since);
+$$;
+
+revoke execute on function private.layoff_spent(public.training_plans, timestamptz) from public, anon, authenticated;
+
+-- The workouts an ease has changed since the plan's newest pause began, but
+-- for those a start over put back.
+create function private.already_eased(p_plan public.training_plans)
+returns uuid[]
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  with since as (
+    select coalesce(max(p.started_at), '-infinity') as at from private.plan_pauses(p_plan) p
+  )
+  select coalesce(array_agg(distinct x.id), '{}')
+  from (
+    select (e.value ->> 'workout_id')::uuid as id
+    from since, public.plan_adjustments pa, jsonb_array_elements(pa.changes) e
+    where pa.plan_id = p_plan.id
+      and pa.trigger = 'pause_return'
+      and pa.occurrence_key not like 'pause\_return:started\_over:%'
+      and pa.created_at >= since.at
+    union all
+    select k.workout_id
+    from since, private.pause_eased_workouts k
+    join public.plan_workouts wo on wo.id = k.workout_id
+    join public.plan_weeks w on w.id = wo.week_id
+    where w.plan_id = p_plan.id and k.eased_at >= since.at
+  ) x;
+$$;
+
+revoke execute on function private.already_eased(public.training_plans) from public, anon, authenticated;
+
+create function public.plan_return_state(p_plan_id uuid)
+returns table (spent boolean, eased_workout_ids uuid[])
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_plan public.training_plans%rowtype;
+  v_tz text;
+begin
+  select * into v_plan from public.training_plans tp
+  where tp.id = p_plan_id and tp.user_id = auth.uid();
+  if not found then
+    raise exception using
+      errcode = 'insufficient_privilege',
+      message = 'plan_return_state: not the plan owner';
+  end if;
+  select us.prefs ->> 'time_zone' into v_tz
+  from public.user_settings us
+  where us.user_id = v_plan.user_id;
+
+  return query select
+    coalesce(
+      v_plan.start_date >= private.athlete_local_date(v_tz, v_plan.last_pause_ended_at)
+        - case when v_tz is null then 1 else 0 end
+      and private.athlete_local_date(v_tz, v_plan.last_pause_ended_at)
+        - private.athlete_local_date(v_tz, v_plan.last_pause_started_at) >= 28
+      and private.layoff_spent(v_plan, v_plan.last_pause_ended_at), false),
+    private.already_eased(v_plan);
+end;
+$$;
+
+comment on function public.plan_return_state(uuid) is
+  'For the runner''s own plan: whether the layoff it was started over after is spent, and the workouts already eased for it.';
+
+revoke execute on function public.plan_return_state(uuid) from public, anon;
+grant execute on function public.plan_return_state(uuid) to authenticated;
+
+-- An app that does not ask plan_return_state would ease them again.
+create function private.refuse_second_pause_ease()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_plan public.training_plans%rowtype;
+  v_eased uuid[];
+begin
+  select * into v_plan from public.training_plans tp where tp.id = new.plan_id;
+  v_eased := private.already_eased(v_plan);
+  if exists (
+    select 1 from jsonb_array_elements(new.changes) e
+    where (e.value ->> 'workout_id')::uuid = any (v_eased)
+  ) then
+    raise exception using errcode = 'PADJ3', message = 'stale';
+  end if;
+  return new;
+end;
+$$;
+
+revoke execute on function private.refuse_second_pause_ease() from public, anon, authenticated;
+
+create trigger plan_adjustments_refuse_second_pause_ease
+  before insert on public.plan_adjustments
+  for each row when (new.trigger = 'pause_return')
+  execute function private.refuse_second_pause_ease();
+
 -- A workout as it was before any pause_return ease still standing on it. The
--- day is not compared: a shift moves the workout and leaves the ease on it.
+-- ease wrote the distance and cleared the steps and the time, so all three
+-- must still read that way: anything else was changed since, and is not ours
+-- to replace. The day is not compared, since a shift moves it.
 create function private.without_pause_ease(p_plan_id uuid, p_workout public.plan_workouts)
 returns public.plan_workouts
 language plpgsql
@@ -133,14 +323,15 @@ begin
       and e.value ->> 'workout_id' = p_workout.id::text
     order by pa.created_at desc
   loop
-    if p_workout.kind::text = ch -> 'after' ->> 'kind'
-       and p_workout.target_distance_m is not distinct from
-           round((ch -> 'after' ->> 'target_distance_m')::numeric, 2) then
-      p_workout.target_distance_m := round((ch -> 'before' ->> 'target_distance_m')::numeric, 2);
-      p_workout.target_duration_seconds := (ch -> 'restore' ->> 'target_duration_seconds')::integer;
-      p_workout.structure := private.savable_workout_structure(
-        nullif(ch -> 'restore' -> 'structure', 'null'::jsonb));
-    end if;
+    exit when p_workout.kind::text is distinct from ch -> 'after' ->> 'kind'
+      or p_workout.target_distance_m is distinct from
+         round((ch -> 'after' ->> 'target_distance_m')::numeric, 2)
+      or p_workout.target_duration_seconds is not null
+      or p_workout.structure is not null;
+    p_workout.target_distance_m := round((ch -> 'before' ->> 'target_distance_m')::numeric, 2);
+    p_workout.target_duration_seconds := (ch -> 'restore' ->> 'target_duration_seconds')::integer;
+    p_workout.structure := private.savable_workout_structure(
+      nullif(ch -> 'restore' -> 'structure', 'null'::jsonb));
   end loop;
   return p_workout;
 end;
@@ -179,6 +370,18 @@ begin
   )
   select coalesce(array_agg(p.id), '{}') into v_restored from put_back p;
 
+  insert into private.pause_eased_workouts (workout_id, eased_at)
+  select wo.id, max(pa.created_at)
+  from public.plan_adjustments pa
+  cross join lateral jsonb_array_elements(pa.changes) e
+  join public.plan_workouts wo on wo.id = (e.value ->> 'workout_id')::uuid
+  where pa.plan_id = p_plan_id
+    and pa.trigger = 'pause_return'
+    and pa.reverted_at is null
+    and wo.id <> all (v_restored)
+  group by wo.id
+  on conflict (workout_id) do update set eased_at = excluded.eased_at;
+
   for v_adj in
     update public.plan_adjustments pa
     set reverted_at = now(),
@@ -206,11 +409,13 @@ set search_path = ''
 as $$
 declare
   v_tz text;
+  v_kept jsonb;
   v_reopened boolean := new.status = 'active' and old.status not in ('active', 'paused');
   v_past_pause boolean := false;
   v_past_kept boolean := false;
   v_layoff record;
-  v_kept jsonb;
+  v_spent boolean;
+  v_return date;
 begin
   if new.status = 'paused' and old.status is distinct from 'paused' then
     new.paused_at := now();
@@ -222,11 +427,16 @@ begin
     new.paused_at := null;
   end if;
 
+  if not v_reopened and new.start_date is not distinct from old.start_date then
+    return new;
+  end if;
+
+  select us.prefs ->> 'time_zone', us.prefs -> 'plan_break_dismissed'
+    into v_tz, v_kept
+  from public.user_settings us
+  where us.user_id = new.user_id;
+
   if new.start_date is distinct from old.start_date then
-    select us.prefs ->> 'time_zone', us.prefs -> 'plan_break_dismissed'
-      into v_tz, v_kept
-    from public.user_settings us
-    where us.user_id = new.user_id;
     -- Without a stored time zone the runner's day may be one before UTC's.
     v_past_pause := coalesce(
       new.start_date >= private.athlete_local_date(v_tz, new.last_pause_ended_at)
@@ -240,23 +450,30 @@ begin
     return new;
   end if;
 
-  perform private.put_back_pause_eases(new.id);
+  select l.started_at, l.ended_at into v_layoff from private.plan_layoff(new) l;
+  v_spent := v_layoff.started_at is null or private.layoff_spent(new, v_layoff.ended_at);
 
-  if v_reopened then
-    select l.started_at, l.ended_at into v_layoff from private.plan_layoff(new) l;
-    if v_layoff.started_at is null or private.running_again(new.user_id, v_layoff.ended_at) then
-      new.last_pause_started_at := null;
-      new.last_pause_ended_at := null;
-    else
-      new.last_pause_started_at := v_layoff.started_at;
-      new.last_pause_ended_at := now();
+  if v_past_pause or v_past_kept then
+    perform private.put_back_pause_eases(new.id);
+    if v_past_pause or new.last_pause_ended_at is null then
+      new.last_pause_started_at := case when not v_spent then v_layoff.started_at end;
+      new.last_pause_ended_at := case when not v_spent then v_layoff.ended_at end;
     end if;
-  elsif v_past_pause
-        and private.athlete_local_date(v_tz, new.last_pause_ended_at)
-            - private.athlete_local_date(v_tz, new.last_pause_started_at) < 28 then
-    new.last_pause_started_at := null;
-    new.last_pause_ended_at := null;
+    return new;
   end if;
+
+  v_return := private.athlete_local_date(v_tz, v_layoff.ended_at);
+  if new.start_date >= v_return then
+    select min(wo.scheduled_date) into v_return
+    from public.plan_workouts wo
+    join public.plan_weeks w on w.id = wo.week_id
+    where w.plan_id = new.id and wo.kind <> 'rest' and wo.scheduled_date >= new.start_date;
+  end if;
+  if private.athlete_local_date(v_tz, now()) <= v_return + 6 then
+    return new;
+  end if;
+  new.last_pause_started_at := case when not v_spent then v_layoff.started_at end;
+  new.last_pause_ended_at := case when not v_spent then now() end;
   return new;
 end;
 $$;
@@ -291,8 +508,10 @@ declare
   v_end date;
   v_carry_hr boolean;
   v_layoff record;
+  v_eased uuid[];
   new_plan_id uuid;
   new_week_id uuid;
+  new_workout_id uuid;
   week_record record;
   workout_record record;
 begin
@@ -351,7 +570,10 @@ begin
     src.last_pause_started_at := src.paused_at;
     src.last_pause_ended_at := case when src.paused_at is null then null else now() end;
   end if;
-  select l.started_at, l.ended_at into v_layoff from private.plan_layoff(src) l;
+  select l.started_at, l.ended_at into v_layoff
+  from private.plan_layoff(src) l
+  where not private.layoff_spent(src, l.ended_at);
+  v_eased := private.already_eased(src);
 
   v_offset := p_start_date - src.start_date;
   v_end := src.end_date + v_offset;
@@ -398,7 +620,8 @@ begin
     returning id into new_week_id;
 
     for workout_record in
-      select o.*
+      select o.*,
+        wo.id = any (v_eased) and o.target_distance_m is not distinct from wo.target_distance_m as stays_eased
       from plan_workouts wo
       cross join lateral private.without_pause_ease(src.id, wo) o
       where wo.week_id = week_record.id
@@ -427,10 +650,170 @@ begin
         case when v_carry_hr then workout_record.target_hr_min_bpm end,
         case when v_carry_hr then workout_record.target_hr_max_bpm end,
         workout_record.advice
-      );
+      )
+      returning id into new_workout_id;
+      if workout_record.stays_eased then
+        insert into private.pause_eased_workouts (workout_id) values (new_workout_id);
+      end if;
     end loop;
   end loop;
 
   return new_plan_id;
+end;
+$$;
+
+-- From 20280806200000: the plan is locked first, and a workout given steps or
+-- a time since is left alone. A session that brought its own steps is matched
+-- as before.
+create or replace function public.revert_plan_adjustment(p_adjustment_id uuid)
+returns integer
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  caller uuid := auth.uid();
+  v_adj public.plan_adjustments%rowtype;
+  v_with_dates boolean;
+  v_tz text;
+  v_today date;
+  v_count integer := 0;
+begin
+  if caller is null then
+    raise exception using
+      errcode = 'insufficient_privilege',
+      message = 'revert_plan_adjustment: not authenticated';
+  end if;
+
+  perform 1
+  from public.training_plans tp
+  where tp.id = (select pa.plan_id from public.plan_adjustments pa
+                 where pa.id = p_adjustment_id and pa.user_id = caller)
+  for update;
+
+  select * into v_adj
+  from public.plan_adjustments pa
+  where pa.id = p_adjustment_id
+  for update;
+  if not found or v_adj.user_id is distinct from caller then
+    raise exception using
+      errcode = 'insufficient_privilege',
+      message = 'revert_plan_adjustment: not the adjustment''s owner';
+  end if;
+  if v_adj.reverted_at is not null then
+    return 0;
+  end if;
+
+  select us.prefs ->> 'time_zone' into v_tz
+  from public.user_settings us
+  where us.user_id = caller;
+  v_today := private.athlete_local_date(v_tz, now());
+  if v_tz is null then
+    v_today := v_today - 1;
+  end if;
+
+  foreach v_with_dates in array array[true, false] loop
+    begin
+      if v_with_dates then
+        set constraints public.plan_workouts_one_per_day deferred;
+      end if;
+      update public.plan_workouts wo set
+        scheduled_date = case when v_with_dates then c.before_date else wo.scheduled_date end,
+        kind = c.before_kind::public.workout_kind,
+        target_distance_m = c.before_m,
+        target_duration_seconds = case when c.retargeted
+          then (c.restore->>'target_duration_seconds')::integer else wo.target_duration_seconds end,
+        structure = case when c.retargeted
+          then private.savable_workout_structure(nullif(c.restore->'structure', 'null'::jsonb))
+          else wo.structure end,
+        pace_zone = case when c.rekinded
+          then c.restore->>'pace_zone' else wo.pace_zone end,
+        target_pace_sec_per_km = case when c.rekinded
+          then (c.restore->>'target_pace_sec_per_km')::integer else wo.target_pace_sec_per_km end,
+        target_pace_end_sec_per_km = case when c.rekinded
+          then (c.restore->>'target_pace_end_sec_per_km')::integer else wo.target_pace_end_sec_per_km end,
+        target_pace_tolerance_sec = case when c.rekinded
+          then (c.restore->>'target_pace_tolerance_sec')::integer else wo.target_pace_tolerance_sec end,
+        target_hr_min_bpm = case when c.rekinded
+          then (c.restore->>'target_hr_min_bpm')::integer else wo.target_hr_min_bpm end,
+        target_hr_max_bpm = case when c.rekinded
+          then (c.restore->>'target_hr_max_bpm')::integer else wo.target_hr_max_bpm end,
+        target_rpe_min = case when c.rekinded
+          then (c.restore->>'target_rpe_min')::integer else wo.target_rpe_min end,
+        target_rpe_max = case when c.rekinded
+          then (c.restore->>'target_rpe_max')::integer else wo.target_rpe_max end
+      from (
+        select
+          (e.value->>'workout_id')::uuid as workout_id,
+          (e.value->'before'->>'scheduled_date')::date as before_date,
+          e.value->'before'->>'kind' as before_kind,
+          round((e.value->'before'->>'target_distance_m')::numeric, 2) as before_m,
+          (e.value->'after'->>'scheduled_date')::date as after_date,
+          e.value->'after'->>'kind' as after_kind,
+          round((e.value->'after'->>'target_distance_m')::numeric, 2) as after_m,
+          e.value->'restore' as restore,
+          e.value ? 'structure_from' as carried,
+          (e.value->'before'->>'kind') <> (e.value->'after'->>'kind') as rekinded,
+          (e.value->'before'->>'kind') <> (e.value->'after'->>'kind')
+            or round((e.value->'before'->>'target_distance_m')::numeric, 2)
+               is distinct from round((e.value->'after'->>'target_distance_m')::numeric, 2) as retargeted
+        from jsonb_array_elements(v_adj.changes) e
+      ) c, public.plan_weeks w
+      where wo.id = c.workout_id
+        and w.id = wo.week_id
+        and w.plan_id = v_adj.plan_id
+        and wo.scheduled_date = c.after_date
+        and wo.kind::text = c.after_kind
+        and wo.target_distance_m is not distinct from c.after_m
+        and (c.carried or not c.retargeted
+             or (wo.target_duration_seconds is null and wo.structure is null))
+        and wo.completed_run_id is null
+        and not wo.manually_completed
+        and wo.skipped_at is null
+        and wo.scheduled_date >= v_today
+        and c.before_date >= v_today;
+      get diagnostics v_count = row_count;
+      if v_with_dates then
+        set constraints public.plan_workouts_one_per_day immediate;
+      end if;
+      exit;
+    exception when unique_violation then
+      if not v_with_dates then
+        raise;
+      end if;
+    end;
+  end loop;
+
+  if v_count > 0 then
+    update public.plan_workouts wo
+       set advice = 'back_to_back'
+      from public.plan_weeks w
+     where w.id = wo.week_id
+       and w.plan_id = v_adj.plan_id
+       and wo.advice is null
+       and wo.kind = 'long'
+       and wo.scheduled_date >= v_today
+       and wo.id in (
+         select (c.value->>'workout_id')::uuid
+           from jsonb_array_elements(v_adj.changes) c
+          where c.value->'restore'->>'advice' = 'back_to_back'
+         union all
+         select (c.value->'restore'->>'advised_day_before')::uuid
+           from jsonb_array_elements(v_adj.changes) c
+          where c.value->'restore'->>'advised_day_before' is not null)
+       and exists (
+         select 1
+           from public.plan_workouts n
+           join public.plan_weeks nw on nw.id = n.week_id
+          where nw.plan_id = v_adj.plan_id
+            and n.scheduled_date = wo.scheduled_date + 1
+            and n.kind = 'long');
+  end if;
+
+  update public.plan_adjustments
+     set reverted_at = now(), restored_count = v_count
+   where id = p_adjustment_id;
+  perform private.settle_plan_adjustment_notice(p_adjustment_id);
+  return v_count;
 end;
 $$;

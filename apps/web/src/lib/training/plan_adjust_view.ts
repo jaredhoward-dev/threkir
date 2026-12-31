@@ -218,60 +218,46 @@ export interface PlanStart {
 	todayIso: string;
 	/// The days the plan has a session on, rest days left out; any order.
 	trainingDaysIso: readonly string[];
-	/// The runner's recent activities by local day; any order.
-	activities: readonly { dayIso: string; type: string | null }[];
 }
 
-/// Run days in the four weeks before a day that show the runner is running
-/// again: about one a week.
-const RUNNING_AGAIN_DAYS = 4;
-
-/// Whether the runner was already running again by `dayIso`:
-/// `RUNNING_AGAIN_DAYS` or more days with a run since the pause and in the
-/// `LAYOFF_MIN_DAYS` before it, the first of them a week or more before it.
-/// Anything less is still a return, because an easy week costs little, and
-/// so are walks and rides, which don't prepare legs for running. The server's
-/// copy is `private.running_again`.
-function runningAgain(activities: PlanStart['activities'], sinceIso: string, dayIso: string): boolean {
-	const from = shiftIsoDate(dayIso, -LAYOFF_MIN_DAYS);
-	const days = new Set(
-		activities
-			.filter((a) => a.type === null || a.type === 'run' || a.type === 'stroller')
-			.map((a) => a.dayIso)
-			.filter((d) => d >= sinceIso && d >= from && d < dayIso),
-	);
-	const weekBefore = shiftIsoDate(dayIso, -7);
-	return days.size >= RUNNING_AGAIN_DAYS && [...days].some((d) => d <= weekBefore);
+/// What `plan_return_state` says about a pause the page is about to ease for.
+export interface PlanReturnState {
+	/// The runner has been running again since the layoff, or has run its eased
+	/// week, so it eases nothing more.
+	spent: boolean;
+	/// The workouts already eased for this pause.
+	easedIds: string[];
 }
 
-/// A pause as it counts for a plan that starts on or after the pause's last
-/// day, which is a plan started over; any other plan keeps the pause as it
-/// is. From `LAYOFF_MIN_DAYS` the return moves to the new start's first
-/// session, unless the runner is running again by then, and waits until that
-/// is a week away or less. A shorter one is returned unchanged: the database
-/// has already dropped it from a plan started over.
-function pauseForStart(pause: PauseWindow | null, plan: PlanStart): PauseWindow | null {
-	if (!pause || plan.startIso < pause.untilIso || !isLayoff(pause)) return pause;
+/// The last resume as it counts for a plan that starts on or after its last
+/// day, which is a plan started over; any other plan keeps it as it is. From
+/// `LAYOFF_MIN_DAYS` the return moves to the new start's first session, and
+/// waits until that is a week away or less. A shorter one is returned
+/// unchanged: the database has already dropped it from a plan started over.
+function resumeForStart(pause: PauseWindow | null, plan: PlanStart): PauseWindow | null {
+	if (!pause || plan.startIso < pause.untilIso) return pause;
+	if ((daysBetweenIso(pause.fromIso, pause.untilIso) ?? 0) < LAYOFF_MIN_DAYS) return pause;
 	const first = plan.trainingDaysIso.reduce<string | null>(
 		(found, d) => (d >= plan.startIso && (found === null || d < found) ? d : found),
 		null,
 	);
 	if (first === null || plan.todayIso < shiftIsoDate(first, -7)) return null;
-	if (runningAgain(plan.activities, pause.untilIso, first < plan.todayIso ? first : plan.todayIso)) return null;
 	return { fromIso: pause.fromIso, untilIso: first };
 }
 
-function isLayoff(pause: PauseWindow): boolean {
-	return (daysBetweenIso(pause.fromIso, pause.untilIso) ?? 0) >= LAYOFF_MIN_DAYS;
+/// Whether a pause can still ease a day from today on, so the server must be
+/// asked for its `PlanReturnState` first.
+export function pauseInReach(pause: PauseWindow | null, todayIso: string): boolean {
+	return pause !== null && todayIso <= shiftIsoDate(pause.untilIso, 6);
 }
 
 /// The `pause` the plan page hands `autoAdjustPlan`, or null: the later of
 /// the pause the plan was last resumed from (`resumed`, from `storedPause`)
 /// and the last break in this plan the runner answered with "Keep the plan
 /// as it is" (`breakKeptAsIs`); a break change they accepted is no pause.
-/// Later by last day, the resume on a tie. When the plan was started over
-/// since, a kept break under `LAYOFF_MIN_DAYS` is forgotten and a longer one
-/// eases the first week of the new start (`pauseForStart`). Never while the
+/// Later by last day, the resume on a tie. A plan started over since a kept
+/// break reads only its own row: the database stored the break there when it
+/// was long enough to count. Never while the
 /// break offer is showing or still loading: the runner has not yet chosen
 /// what to do with the missed weeks.
 export function autoAdjustPause(input: {
@@ -282,15 +268,14 @@ export function autoAdjustPause(input: {
 	plan: PlanStart;
 }): PauseWindow | null {
 	if (!input.breakOfferQuiet) return null;
-	const resumed = pauseForStart(
+	const resumed = resumeForStart(
 		validWindow(input.resumed?.planId === input.planId ? input.resumed : null),
 		input.plan,
 	);
 	const answered = validWindow(
 		breakKeptAsIs(input.dismissedPref) ? breakWindow(null, input.dismissedPref, input.planId, '') : null,
 	);
-	const forgotten = answered && input.plan.startIso >= answered.untilIso && !isLayoff(answered);
-	const kept = forgotten ? null : pauseForStart(answered, input.plan);
+	const kept = answered && input.plan.startIso >= answered.untilIso ? null : answered;
 	if (resumed && kept) return kept.untilIso > resumed.untilIso ? kept : resumed;
 	return resumed ?? kept;
 }

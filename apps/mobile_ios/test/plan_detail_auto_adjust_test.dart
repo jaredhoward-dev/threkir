@@ -191,6 +191,16 @@ class _Api implements PlanAdjustmentsApi {
           String planId, DateTime? since) async =>
       List.of(rows);
 
+  /// Null is a server that does not answer.
+  PlanReturnState? back = const PlanReturnState(spent: false, easedIds: {});
+  int returnReads = 0;
+
+  @override
+  Future<PlanReturnState> returnState(String planId) async {
+    returnReads++;
+    return back ?? (throw Exception('offline'));
+  }
+
   @override
   Future<String?> apply(String planId, AutoAdjustResult result) async {
     final call = _applyCalls++;
@@ -659,6 +669,38 @@ void main() {
 
     expect(p.inputs.last.pause?.fromIso, '2026-01-10');
     expect(p.inputs.last.pause?.untilIso, '2026-03-06');
+  });
+
+  testWidgets(
+      'the server, not the runs on the phone, says a layoff is spent and what '
+      'was eased', (tester) async {
+    final lastPause = (
+      startedAt: DateTime(2026, 1, 10, 9),
+      endedAt: DateTime(2026, 2, 20, 18),
+    );
+    final api = _Api()
+      ..back = const PlanReturnState(spent: true, easedIds: {'easy'});
+    final p = await _pump(tester, api, pro: false, lastPause: lastPause);
+    await pumpUntil(tester, () => p.inputs.isNotEmpty,
+        describe: 'the engine to be asked');
+    await _settle(tester);
+
+    expect(p.inputs.last.pause, isNull);
+    expect(p.inputs.last.easedIds, {'easy'});
+  });
+
+  testWidgets('nothing is adjusted when the server cannot say', (tester) async {
+    final api = _Api()..back = null;
+    final p = await _pump(tester, api, pro: true, lastPause: (
+      startedAt: DateTime(2026, 1, 10, 9),
+      endedAt: DateTime(2026, 2, 20, 18),
+    ));
+    await pumpUntil(tester, () => api.returnReads > 0,
+        describe: 'the server to be asked');
+    await _settle(tester);
+
+    expect(p.inputs, isEmpty);
+    expect(api.applyCalls, 0);
   });
 
   testWidgets('a plan never resumed gives the engine no pause', (tester) async {

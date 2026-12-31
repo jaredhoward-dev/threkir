@@ -757,4 +757,21 @@ void main() {
     expect(autoAdjustPlan(_plan(today: '2031-03-04', pause: pause, applied: [result])), isNull);
     expect(autoAdjustPlan(_plan(today: '2031-03-04', pause: pause, revertedKeys: [result.occurrenceKey])), isNull);
   });
+
+  test('autoAdjustPlan: a workout already eased for the pause is not eased again', () {
+    const pause = AutoAdjustPause(fromIso: '2031-01-20', untilIso: '2031-03-03');
+    AutoAdjustResult? eased(Set<String> ids) {
+      final input = _plan(today: '2031-03-03', pause: pause);
+      return autoAdjustPlan(AutoAdjustInput(
+        planId: input.planId,
+        weeks: input.weeks,
+        todayIso: input.todayIso,
+        pause: input.pause,
+        easedIds: ids,
+      ));
+    }
+
+    expect([for (final c in eased({'w0d1', 'w0d6'})!.changes) c.workoutId], ['w0d0', 'w0d2', 'w0d3', 'w0d5']);
+    expect(eased({'w0d0', 'w0d1', 'w0d2', 'w0d3', 'w0d5', 'w0d6'}), isNull);
+  });
 }
