@@ -1180,35 +1180,49 @@ class _CourseOfferRow extends StatelessWidget {
         one != null && MediaQuery.textScalerOf(context).scale(1) > 1.5;
     // One button to a screen reader: the row, whose label says what Run it
     // does.
-    return MergeSemantics(
-      child: Semantics(
-        liveRegion: loading,
-        child: ListCard.row(
-          key: const ValueKey('pre-run-nearby-chip'),
-          margin: const EdgeInsets.only(bottom: AppSpace.sm),
-          dense: true,
-          enabled: !loading,
-          onTap: onTap,
-          semanticLabel: loading ? l10n.commonLoading : a11y,
-          leading: loading
-              ? const SizedBox.square(
-                  key: ValueKey('pre-run-nearby-loading'),
-                  dimension: 24,
-                  child: Padding(
-                    padding: EdgeInsets.all(AppSpace.xxs),
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
-                )
-              : Icon(Icons.flag_outlined,
-                  color: Theme.of(context).colorScheme.primary),
-          title: title,
-          titleMaxLines: 8,
-          subtitle: line,
-          subtitleMaxLines: 4,
-          trailing: under ? null : action,
-          actions: [if (under) action],
-        ),
-      ),
+    //
+    // By touch only Run it takes the one course: this row appears where
+    // "Running indoors?" was the moment GPS locks, and a thumb on its way there
+    // must not attach a course. The list several courses open is harmless.
+    final label = loading ? l10n.commonLoading : a11y;
+    final row = ListCard.row(
+      key: const ValueKey('pre-run-nearby-chip'),
+      margin: const EdgeInsets.only(bottom: AppSpace.sm),
+      dense: true,
+      enabled: !loading,
+      onTap: one == null ? onTap : null,
+      semanticLabel: one == null ? label : null,
+      leading: loading
+          ? const SizedBox.square(
+              key: ValueKey('pre-run-nearby-loading'),
+              dimension: 24,
+              child: Padding(
+                padding: EdgeInsets.all(AppSpace.xxs),
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+            )
+          : Icon(Icons.flag_outlined,
+              color: Theme.of(context).colorScheme.primary),
+      title: title,
+      titleMaxLines: 8,
+      subtitle: line,
+      subtitleMaxLines: 4,
+      trailing: under ? null : action,
+      actions: [if (under) action],
+    );
+    if (one == null) {
+      return MergeSemantics(
+          child: Semantics(liveRegion: loading, child: row));
+    }
+    return Semantics(
+      container: true,
+      button: true,
+      enabled: !loading,
+      liveRegion: loading,
+      label: label,
+      excludeSemantics: true,
+      onTap: onPressed,
+      child: row,
     );
   }
 }

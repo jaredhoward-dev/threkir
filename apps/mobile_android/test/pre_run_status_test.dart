@@ -866,12 +866,14 @@ void main() {
       expect(find.byKey(const ValueKey('pre-run-course-chip')), findsNothing);
       expect(ran, isEmpty);
 
-      await tester.tap(find.byKey(chip));
+      await tester.tap(find.text('Deep Run 10K'));
       await _settleChecks(tester);
-      expect(ran, ['c1']);
+      expect(ran, isEmpty,
+          reason: 'the row takes the place of "Running indoors?" as GPS '
+              'locks, so a thumb on its way there attaches nothing');
       await tester.tap(find.text('Run it'));
       await _settleChecks(tester);
-      expect(ran, ['c1', 'c1'], reason: 'the words take the tap too');
+      expect(ran, ['c1']);
     });
 
     testWidgets('a screen reader hears the row as one button', (tester) async {
@@ -1104,19 +1106,19 @@ void main() {
       const loading = ValueKey('pre-run-nearby-loading');
       expect(find.byKey(loading), findsNothing);
 
-      await tester.tap(find.byKey(chip));
+      await tester.tap(find.text('Run it'));
       await tester.pump();
       expect(find.byKey(loading), findsOneWidget);
       expect(tester.getSemantics(find.bySemanticsLabel('Loading…')),
           isSemantics(isButton: true, isEnabled: false, isLiveRegion: true));
-      await tester.tap(find.byKey(chip));
+      await tester.tap(find.text('Run it'));
       await tester.pump();
       expect(ran, ['c1']);
 
       gate.complete();
       await _settleChecks(tester);
       expect(find.byKey(loading), findsNothing);
-      await tester.tap(find.byKey(chip));
+      await tester.tap(find.text('Run it'));
       await tester.pump();
       expect(ran, ['c1', 'c1']);
     });
@@ -1210,7 +1212,7 @@ void main() {
       expect(tester.getSize(find.byKey(chip)).height, greaterThanOrEqualTo(48));
       expect(ran, isEmpty);
 
-      await tester.tap(find.byKey(chip));
+      await tester.tap(find.text('Run it'));
       await _settleChecks(tester);
       expect(ran, ['g1']);
     });

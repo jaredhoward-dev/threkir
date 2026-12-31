@@ -1396,7 +1396,7 @@ void main() {
       expect(api.routeReads, isEmpty);
       expect(followedName(tester), isNull);
 
-      await tester.tap(find.byKey(chip));
+      await tester.tap(find.text('Run it'));
       await pumpUntil(tester, () => followedName(tester) != null,
           describe: 'the course followed');
       expect(api.routeReads, [_loop.id]);
@@ -1411,12 +1411,12 @@ void main() {
       await pumpRunScreen(tester, api: api);
       await showChip(tester);
 
-      await tester.tap(find.byKey(chip));
+      await tester.tap(find.text('Run it'));
       await tester.pump();
       expect(find.byKey(loading), findsOneWidget);
-      await tester.tap(find.byKey(chip));
+      await tester.tap(find.text('Run it'));
       await tester.pump();
-      await tester.tap(find.byKey(chip));
+      await tester.tap(find.text('Run it'));
       await tester.pump();
       expect(api.routeReads, [_loop.id]);
 
@@ -1433,7 +1433,7 @@ void main() {
       final store = await pumpRunScreen(tester, api: api);
       await showChip(tester);
 
-      await tester.tap(find.byKey(chip));
+      await tester.tap(find.text('Run it'));
       await tester.pump();
       await reachRecording(tester);
       expect(runRecordingActive.value, isTrue,
