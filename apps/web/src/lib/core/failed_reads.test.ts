@@ -134,7 +134,7 @@ test('a saved RSVP keeps its page when the re-read fails', () => {
 	assert.match(read(EVENT_PAGE), /if \(inPlace && event && activeInstance\) \{\s*await reloadInstance\(\);\s*detailsError \?\?= copy;/);
 	const run = read('routes/events/[id]/GroupRunView.svelte');
 	assert.match(run, /event = \{ \.\.\.answered, viewer_rsvp_known: false \};/);
-	assert.match(run, /\{#if myId && !event\.viewer_rsvp_known\}/);
+	assert.match(run, /\{#if unread\.answer\}/);
 });
 
 test('a failed public results read is not "no such event"', () => {

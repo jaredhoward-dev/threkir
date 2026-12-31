@@ -207,7 +207,7 @@ test('each tab sends in turn, and the change made last is the last one sent for 
 	held.open();
 	await Promise.all([first, older, newer]);
 	assert.equal(merges.length, 3);
-	const sentLocales = merges.map((c) => c.locale).filter((l) => l !== undefined);
+	const sentLocales = (merges as PrefsBag[]).map((c) => c.locale).filter((l) => l !== undefined);
 	assert.equal(sentLocales[sentLocales.length - 1], 'fr', 'the change made last is the last one sent for its key');
 	assert.deepEqual(inQueue(), []);
 	assert.equal(cache.readUniversal(user)?.locale, 'fr');
