@@ -6575,7 +6575,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get profileNotifEventCancel =>
-      'Uma ocorrência de um evento que confirmaste foi cancelada';
+      'Uma ocorrência de um evento que confirmou foi cancelada';
 
   @override
   String profileNotifClubJoinRequest(String name) {
@@ -13189,7 +13189,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get runSocialMentionSearchFailed =>
-      'Não foi possível procurar pessoas.';
+      'Não foi possível pesquisar pessoas.';
 
   @override
   String get runPhotosLoading => 'A carregar fotografias…';
@@ -20463,9 +20463,9 @@ class AppLocalizationsPt extends AppLocalizations {
       count,
       locale: localeName,
       other:
-          '$count alterações guardadas neste dispositivo — serão sincronizadas quando estiver on-line',
+          '$count alterações guardadas neste dispositivo — serão sincronizadas quando estiver online',
       one:
-          '$count alteração guardada neste dispositivo — será sincronizada quando estiver on-line',
+          '$count alteração guardada neste dispositivo — será sincronizada quando estiver online',
     );
     return '$_temp0';
   }
@@ -28719,14 +28719,14 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get eventCoursePickerSearchPlaceholder =>
-      'Procurar por nome do percurso ou do parque';
+      'Pesquisar por nome do percurso ou do parque';
 
   @override
   String get eventCoursePickerHint =>
       'Escreva pelo menos duas letras para encontrar um percurso de parque aberto. O percurso fica ligado ao evento, por isso os seus encerramentos e as regras do parque aparecem com ele.';
 
   @override
-  String get eventCoursePickerSearching => 'A procurar…';
+  String get eventCoursePickerSearching => 'A pesquisar…';
 
   @override
   String get eventCoursePickerNoMatches =>
@@ -28734,7 +28734,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get eventCoursePickerSearchFailed =>
-      'Não foi possível procurar os percursos de parque. Verifique a ligação e tente novamente.';
+      'Não foi possível pesquisar os percursos de parque. Verifique a ligação e tente novamente.';
 
   @override
   String get eventCoursePickerLoading => 'A carregar o percurso…';
@@ -30631,9 +30631,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       count,
       locale: localeName,
       other:
-          '$count corridas estão neste celular e ainda falta enviar. O envio acontece sozinho quando você estiver conectado à conta e on-line.',
+          '$count corridas estão neste celular e ainda falta enviar. O envio acontece sozinho quando você estiver conectado à conta e online.',
       one:
-          '$count corrida está neste celular e ainda falta enviar. O envio acontece sozinho quando você estiver conectado à conta e on-line.',
+          '$count corrida está neste celular e ainda falta enviar. O envio acontece sozinho quando você estiver conectado à conta e online.',
     );
     return '$_temp0';
   }
@@ -42092,7 +42092,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get privacyZonesSavedOnPhone =>
-      'Salvo apenas neste celular. A sincronização acontece quando você voltar a ficar on-line; até lá, valem suas zonas anteriores.';
+      'Salvo apenas neste celular. A sincronização acontece quando você voltar a ficar online; até lá, valem suas zonas anteriores.';
 
   @override
   String get privacyZonesUnsaved => 'Você tem alterações não salvas.';
@@ -50490,9 +50490,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       count,
       locale: localeName,
       other:
-          '$count alterações salvas neste dispositivo — serão sincronizadas quando você estiver on-line',
+          '$count alterações salvas neste dispositivo — serão sincronizadas quando você estiver online',
       one:
-          '$count alteração salva neste dispositivo — será sincronizada quando você estiver on-line',
+          '$count alteração salva neste dispositivo — será sincronizada quando você estiver online',
     );
     return '$_temp0';
   }
