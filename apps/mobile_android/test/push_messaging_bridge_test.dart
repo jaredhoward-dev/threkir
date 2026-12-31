@@ -26,6 +26,18 @@ class _SlowWrites extends InMemorySharedPreferencesStore {
   }
 }
 
+/// A disk whose answer is older than what is written while it travels.
+class _SlowReads extends InMemorySharedPreferencesStore {
+  _SlowReads() : super.empty();
+
+  @override
+  Future<Map<String, Object>> getAll() async {
+    final read = Map.of(await super.getAll());
+    await pumpEventQueue();
+    return read;
+  }
+}
+
 class _FakeApi extends ApiClient {
   @override
   String? userId;
@@ -308,6 +320,38 @@ void main() {
       expect(api.registrations.last['token'], 'tok-3');
     });
 
+    test('a token the background task deleted after its isolate had ended '
+        'is replaced on reconnecting, and a live one is left alone', () async {
+      await PushTokenDebt.owe();
+      final bridge = started();
+      addTearDown(bridge.detach);
+      await pumpEventQueue();
+      messaging.offline = false;
+      api.userId = 'next';
+      reconnects.add(null);
+      await pumpEventQueue();
+      expect(bridge.currentToken, 'tok-2');
+      final registrations = api.registrations.length;
+
+      reconnects.add(null);
+      await pumpEventQueue();
+      expect(api.registrations, hasLength(registrations));
+
+      // The deletion lands with nobody to tell the app.
+      await messaging.deleteToken();
+      expect(bridge.currentToken, 'tok-2');
+      messaging.emitForeground();
+      await pumpEventQueue();
+      expect(bridge.currentToken, 'tok-2',
+          reason: 'a message is not a reason to ask the platform');
+
+      reconnects.add(null);
+      await pumpEventQueue();
+      expect(bridge.currentToken, 'tok-3');
+      expect(api.registrations.last['token'], 'tok-3');
+      expect(api.registrations, hasLength(registrations + 1));
+    });
+
     test('a registration that failed is made on reconnecting, once', () async {
       messaging.offline = false;
       api
@@ -406,15 +450,28 @@ void main() {
       expect(deletions, 0);
     });
 
-    test('a note another isolate has written since the last read is settled',
-        () async {
+    test('a note written since the last read is settled by the background '
+        'task', () async {
       expect(await PushTokenDebt.owed(), isFalse);
       await SharedPreferencesStorePlatform.instance.setValue(
           'Bool', 'flutter.push_token_deletion_owed.1.2', true);
 
-      expect(await PushTokenDebt.owed(), isTrue);
+      expect(await PushTokenDebt.owed(fromDisk: true), isTrue);
       expect(await PushTokenDebt.settle(() async => true), isTrue);
       expect(await SharedPreferencesStorePlatform.instance.getAll(), isEmpty);
+    });
+
+    test('asking with no note cached leaves another store\'s write in the '
+        'cache', () async {
+      SharedPreferencesStorePlatform.instance = _SlowReads();
+      SharedPreferences.resetStatic();
+      final prefs = await SharedPreferences.getInstance();
+
+      final asking = PushTokenDebt.owed();
+      await Future<void>.delayed(Duration.zero);
+      await prefs.setString('another_store', 'new');
+      expect(await asking, isFalse);
+      expect(prefs.getString('another_store'), 'new');
     });
 
     test('a deletion that ends before a sign-out\'s note has landed leaves '

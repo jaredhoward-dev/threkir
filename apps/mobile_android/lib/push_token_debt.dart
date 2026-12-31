@@ -39,15 +39,18 @@ class PushTokenDebt {
     }
   }
 
-  static Future<bool> owed() async =>
-      _owedHere.isNotEmpty || (await _noted()).isNotEmpty;
+  /// [fromDisk] is for the background task, which writes no note itself and
+  /// so cannot know of one written since it last read.
+  static Future<bool> owed({bool fromDisk = false}) async =>
+      _owedHere.isNotEmpty || (await _noted(fromDisk: fromDisk)).isNotEmpty;
 
-  static Future<Set<String>> _noted() async {
+  static Future<Set<String>> _noted({bool fromDisk = false}) async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      // The app and the background task each cache the preferences, and
-      // either may have written or cleared a note since this one last read.
-      await prefs.reload();
+      // The background task may have cleared a note this isolate still
+      // caches. With none cached the app has nothing to check, and a reload
+      // can drop another store's write made while it runs from the cache.
+      if (fromDisk || prefs.getKeys().any(isNote)) await prefs.reload();
       return prefs.getKeys().where(isNote).toSet();
     } catch (e) {
       debugPrint('Push token note not read: $e');
