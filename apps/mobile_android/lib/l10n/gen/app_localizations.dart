@@ -44790,26 +44790,26 @@ abstract class AppLocalizations {
   /// Under a movement on the saved plan: how many times it is done
   ///
   /// In en, this message translates to:
-  /// **'{repeats, plural, one{{repeats} time} other{{repeats} times}}'**
-  String sessionItemRepeats(int repeats);
+  /// **'{n, plural, one{{n} time} other{{n} times}}'**
+  String sessionRepeatTimes(int n);
 
   /// Under a movement on the saved plan: how many times it is done and the rest between
   ///
   /// In en, this message translates to:
-  /// **'{repeats, plural, one{{repeats} time} other{{repeats} times}}, resting {seconds} s in between'**
-  String sessionItemRepeatsRest(int repeats, int seconds);
+  /// **'{n, plural, one{{n} time} other{{n} times}}, {seconds} s rest'**
+  String sessionRepeatTimesRest(int n, int seconds);
 
-  /// Under a repeated movement with two sides: left, right, left, right
+  /// After the repeats of a movement with two sides, lower case because it follows them on one line: left, right, left, right
   ///
   /// In en, this message translates to:
-  /// **'Switch sides each time'**
-  String get sessionItemSidesAlternate;
+  /// **'left then right each time'**
+  String get sessionRepeatAlternate;
 
-  /// Under a repeated movement with two sides: every repeat on the left, then every repeat on the right
+  /// After the repeats of a movement with two sides, lower case because it follows them on one line: every repeat on the left, then every repeat on the right
   ///
   /// In en, this message translates to:
-  /// **'One side first, then the other'**
-  String get sessionItemSidesHalfway;
+  /// **'all left, then all right'**
+  String get sessionRepeatHalfway;
 
   /// Estimated minutes one block of a session plan takes
   ///

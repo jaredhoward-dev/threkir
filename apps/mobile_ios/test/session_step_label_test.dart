@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -73,6 +75,91 @@ void main() {
         '8 reps each side');
     expect(amount(SessionItemKind.rest, durationS: 20, perSide: true), '20 s');
     expect(amount(SessionItemKind.hold), '');
+  });
+
+  test('repeats read in words on one line; a movement done once and a rest have none', () {
+    String words(int repeats,
+            {SessionItemKind kind = SessionItemKind.hold,
+            int? restS,
+            bool perSide = false,
+            SessionSideOrder sideOrder = SessionSideOrder.alternate}) =>
+        sessionRepeatWords(en,
+            kind: kind,
+            perSide: perSide,
+            repeats: repeats,
+            restS: restS,
+            sideOrder: sideOrder);
+    expect(words(1), '');
+    expect(
+        words(1,
+            restS: 10, perSide: true, sideOrder: SessionSideOrder.halfway),
+        '');
+    expect(words(3, kind: SessionItemKind.rest), '');
+    expect(words(3), '3 times');
+    expect(words(3, restS: 0), '3 times');
+    expect(words(3, restS: 10), '3 times, 10 s rest');
+    expect(words(3, perSide: true), '3 times · left then right each time');
+    expect(words(3, restS: 10, perSide: true),
+        '3 times, 10 s rest · left then right each time');
+    expect(
+        words(3,
+            restS: 10, perSide: true, sideOrder: SessionSideOrder.halfway),
+        '3 times, 10 s rest · all left, then all right');
+    expect(words(3, sideOrder: SessionSideOrder.halfway), '3 times');
+  });
+
+  test('every locale says a movement\'s repeats in the web catalogue\'s words', () {
+    const webFiles = {
+      'en': 'en',
+      'de': 'de',
+      'es': 'es',
+      'fr': 'fr',
+      'ja': 'ja',
+      'pt': 'pt-PT',
+      'pt_BR': 'pt-BR',
+    };
+    expect(AppLocalizations.supportedLocales.map((l) => l.toString()).toSet(),
+        webFiles.keys.toSet());
+    for (final locale in AppLocalizations.supportedLocales) {
+      final source = File(
+              '../web/src/lib/i18n/locales/${webFiles[locale.toString()]}.ts')
+          .readAsStringSync();
+      String web(String key, {int? n, int? seconds}) {
+        final raw = RegExp('"session\\.$key": "(.*)",\n')
+            .firstMatch(source)!
+            .group(1)!;
+        final plural = RegExp(r'\{n, plural,(?: one \{([^}]*)\})? other \{([^}]*)\}\}');
+        return raw
+            .replaceAllMapped(
+                plural,
+                (m) => (n == 1 ? m.group(1) ?? m.group(2)! : m.group(2)!)
+                    .replaceAll('#', '$n'))
+            .replaceAll('{seconds}', '$seconds');
+      }
+
+      final l10n = lookupAppLocalizations(locale);
+      String phone(int repeats, int? restS, SessionSideOrder? order) =>
+          sessionRepeatWords(l10n,
+              kind: SessionItemKind.hold,
+              perSide: order != null,
+              repeats: repeats,
+              restS: restS,
+              sideOrder: order ?? SessionSideOrder.alternate);
+      for (final n in [2, 3]) {
+        expect(phone(n, null, null), web('repeatTimes', n: n),
+            reason: '$locale');
+        expect(phone(n, 10, null), web('repeatTimesRest', n: n, seconds: 10),
+            reason: '$locale');
+      }
+      expect(
+          phone(3, 10, SessionSideOrder.alternate),
+          '${web('repeatTimesRest', n: 3, seconds: 10)} · ${web('repeatAlternate')}',
+          reason: '$locale');
+      expect(
+          phone(3, 10, SessionSideOrder.halfway),
+          '${web('repeatTimesRest', n: 3, seconds: 10)} · ${web('repeatHalfway')}',
+          reason: '$locale');
+    }
   });
 
   test('a block says its rounds and only the rests it has', () {

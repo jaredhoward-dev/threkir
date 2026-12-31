@@ -2,12 +2,11 @@
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { m } from '#lib/i18n/store.svelte.ts';
-	import { sessionStepLabel } from '#lib/social/session_step_label.ts';
+	import { sessionRepeatWords, sessionStepLabel } from '#lib/social/session_step_label.ts';
 	import { groupSessionStepsByRound } from '#lib/social/session_step_rounds.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import SharePageShell from '#lib/components/SharePageShell.svelte';
 	import { expandSessionSteps, type SessionStep } from '#lib/social/session_steps.ts';
-	import { sessionRepeatLine } from '#lib/social/session_plan_items.ts';
 	import {
 		buildSessionJsonLd,
 		buildSessionShareCanonical,
@@ -77,7 +76,13 @@
 			const id = `${step.itemId.replace(/:rest$/, '')}:${step.round}`;
 			const item = items.get(step.itemId);
 			if (item && id !== last) {
-				const line = sessionRepeatLine(m, item);
+				const line = sessionRepeatWords(m, {
+					kind: item.kind,
+					perSide: item.per_side,
+					repeats: item.repeats,
+					restS: item.rest_s,
+					sideOrder: item.side_order
+				});
 				if (line) lines.set(step.key, line);
 			}
 			last = id;

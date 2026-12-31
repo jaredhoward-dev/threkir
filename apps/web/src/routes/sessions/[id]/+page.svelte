@@ -60,9 +60,12 @@
 	import { smartBack } from '#lib/util/smart_back.ts';
 	import { m as t } from '#lib/i18n/store.svelte.ts';
 	import { handsFocus } from '#lib/util/focus_handoff.ts';
-	import { sessionAmount, sessionBlockMeta } from '#lib/social/session_step_label.ts';
+	import {
+		sessionAmount,
+		sessionBlockMeta,
+		sessionRepeatWords
+	} from '#lib/social/session_step_label.ts';
 	import { outlineSession } from '#lib/social/session_outline.ts';
-	import { sessionRepeatLine } from '#lib/social/session_plan_items.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import { PUBLIC_SITE_URL } from '$app/env/public';
 	import { buildSessionShareCanonical } from '#lib/share/share_session_meta.ts';
@@ -723,6 +726,13 @@
 					</header>
 					<ol>
 						{#each block.items as item, ii (item.id)}
+							{@const repeatWords = sessionRepeatWords(t, {
+								kind: item.kind,
+								perSide: item.per_side,
+								repeats: item.repeats,
+								restS: item.rest_s,
+								sideOrder: item.side_order
+							})}
 							<li>
 								<span class="number" aria-hidden="true">{ii + 1}</span>
 								<span class="movement">
@@ -736,9 +746,9 @@
 										perSide: item.per_side
 									})}
 								</span>
-								{#if sessionRepeatLine(t, item)}
+								{#if repeatWords}
 									<span class="detail" data-testid="session-item-repeats">
-										{sessionRepeatLine(t, item)}
+										{repeatWords}
 									</span>
 								{/if}
 								{#if item.cue}<span class="detail">{item.cue}</span>{/if}

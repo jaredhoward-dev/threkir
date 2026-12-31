@@ -29175,32 +29175,32 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String sessionItemRepeats(int repeats) {
+  String sessionRepeatTimes(int n) {
     String _temp0 = intl.Intl.pluralLogic(
-      repeats,
+      n,
       locale: localeName,
-      other: '$repeats times',
-      one: '$repeats time',
+      other: '$n times',
+      one: '$n time',
     );
     return '$_temp0';
   }
 
   @override
-  String sessionItemRepeatsRest(int repeats, int seconds) {
+  String sessionRepeatTimesRest(int n, int seconds) {
     String _temp0 = intl.Intl.pluralLogic(
-      repeats,
+      n,
       locale: localeName,
-      other: '$repeats times',
-      one: '$repeats time',
+      other: '$n times',
+      one: '$n time',
     );
-    return '$_temp0, resting $seconds s in between';
+    return '$_temp0, $seconds s rest';
   }
 
   @override
-  String get sessionItemSidesAlternate => 'Switch sides each time';
+  String get sessionRepeatAlternate => 'left then right each time';
 
   @override
-  String get sessionItemSidesHalfway => 'One side first, then the other';
+  String get sessionRepeatHalfway => 'all left, then all right';
 
   @override
   String sessionBlockMinutes(int minutes) {
