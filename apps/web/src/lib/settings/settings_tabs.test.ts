@@ -2,10 +2,10 @@
 // `settings.ts` sharing one cache (the shared `localStorage`), one stand-in
 // server and one fake `navigator.locks`.
 
-import { test, beforeEach, after } from 'node:test';
+import { test, beforeEach, after, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
-import { InMemoryPrefsCache } from './settings_cache';
+import { InMemoryPrefsCache, LocalStoragePrefsCache } from './settings_cache';
 import type { PrefsBag } from './settings_overlay';
 import { settingsQueueLockName, underSettingsLock } from './settings_lock';
 
@@ -16,6 +16,15 @@ let merges: PrefsBag[] = [];
 let serverPrefs: PrefsBag = {};
 let onMerge: (call: number, changes: PrefsBag) => Promise<Answer> | Answer = () => offline;
 
+type Session = { user: { id: string }; access_token: string } | null;
+let signedInAs: string | null = 'user-1';
+let getSession: () => Promise<{ data: { session: Session }; error: unknown }>;
+const readSignIn = async (): Promise<{ data: { session: Session }; error: unknown }> => ({
+	data: { session: signedInAs === null ? null : { user: { id: signedInAs }, access_token: `token-${signedInAs}` } },
+	error: null,
+});
+let bearers: string[] = [];
+
 const read = {
 	select: () => read,
 	eq: () => read,
@@ -25,9 +34,19 @@ const read = {
 
 (globalThis as { __settingsTestSupabase?: unknown }).__settingsTestSupabase = {
 	from: () => read,
-	rpc: async (_name: string, params: { p_changes: PrefsBag }) => {
-		merges.push(params.p_changes);
-		return onMerge(merges.length, params.p_changes);
+	auth: { getSession: () => getSession() },
+	rpc: (_name: string, params: { p_changes: PrefsBag }) => {
+		const request = {
+			setHeader: (_name: string, value: string) => {
+				bearers.push(value);
+				return request;
+			},
+			abortSignal: async () => {
+				merges.push(params.p_changes);
+				return onMerge(merges.length, params.p_changes);
+			},
+		};
+		return request;
 	},
 };
 
@@ -35,7 +54,7 @@ Object.defineProperty(globalThis, 'BroadcastChannel', { value: undefined, config
 
 registerHooks({
 	resolve(specifier, context, nextResolve) {
-		if (specifier.endsWith('/core/supabase')) {
+		if (/\/(core\/)?supabase$/.test(specifier) && !specifier.startsWith('@')) {
 			return {
 				url: 'data:text/javascript,export const supabase = globalThis.__settingsTestSupabase;',
 				shortCircuit: true,
@@ -108,6 +127,9 @@ beforeEach(() => {
 	locks = new FakeLocks();
 	installLocks(locks);
 	merges = [];
+	bearers = [];
+	signedInAs = user;
+	getSession = readSignIn;
 	serverPrefs = {};
 	onMerge = () => offline;
 });
@@ -264,4 +286,240 @@ test('a task that fails under the lock is not run a second time', async () => {
 test('with no lock manager the task runs at once', async () => {
 	installLocks(undefined);
 	assert.equal(await underSettingsLock(user, async () => 7), 7);
+});
+
+/// A browser whose queue lost `changes` to another tab's write: the queue is
+/// read, written over from before the append, and nothing says it was sent.
+function overwrite(gone: PrefsBag): void {
+	cache.updatePending(user, deviceId, (queue) =>
+		queue.filter((c) => JSON.stringify(c.changes) !== JSON.stringify(gone)),
+	);
+}
+
+const stores: InstanceType<typeof LocalStoragePrefsCache>[] = [];
+function sharedStorage(hooks: { afterGet?: () => void }): Map<string, string> {
+	const items = new Map<string, string>();
+	const storage = {
+		getItem: (k: string) => {
+			const value = items.get(k) ?? null;
+			hooks.afterGet?.();
+			return value;
+		},
+		setItem: (k: string, v: string) => void items.set(k, v),
+		removeItem: (k: string) => void items.delete(k),
+	};
+	stores.length = 0;
+	for (let i = 0; i < 2; i++) {
+		const store = new LocalStoragePrefsCache();
+		Object.defineProperty(store, 'store', { value: storage });
+		stores.push(store);
+	}
+	return items;
+}
+
+test('an entry overwritten by another tab, not sent by it, is sent from memory', async () => {
+	const held = gate();
+	onMerge = async (call, changes) => {
+		if (call === 1) await held.passed;
+		return { data: { ...changes }, error: null };
+	};
+	const first = tabA.updateUniversal(user, { map_style: 'dark' });
+	await tick();
+	const lost = tabB.updateUniversal(user, { locale: 'fr' });
+	overwrite({ locale: 'fr' });
+	assert.deepEqual(inQueue(), [{ map_style: 'dark' }]);
+	held.open();
+	await Promise.all([first, lost]);
+	assert.deepEqual(merges, [{ map_style: 'dark' }, { locale: 'fr' }]);
+	assert.equal(cache.readUniversal(user)?.locale, 'fr');
+});
+
+test('an overwritten entry that cannot be sent goes back where it was, ahead of newer ones', async () => {
+	const held = gate();
+	onMerge = async (call, changes) => {
+		if (call === 1) await held.passed;
+		return call === 2 ? offline : { data: { ...changes }, error: null };
+	};
+	const first = tabA.updateUniversal(user, { map_style: 'dark' });
+	await tick();
+	const lost = tabB.updateUniversal(user, { locale: 'de', week_start_day: 1 });
+	const newer = tabB.updateUniversal(user, { locale: 'fr' });
+	overwrite({ locale: 'de', week_start_day: 1 });
+	held.open();
+	await Promise.all([first, lost, newer]);
+	assert.deepEqual(merges, [{ map_style: 'dark' }, { locale: 'de', week_start_day: 1 }, { locale: 'fr' }]);
+	assert.deepEqual(inQueue(), [{ week_start_day: 1 }], 'the newer value replaced the older one');
+	assert.equal(cache.readUniversal(user)?.locale, 'fr');
+});
+
+test("a missing entry that lands leaves another tab's newer change alone", async () => {
+	const held = gate();
+	onMerge = async (call, changes) => {
+		if (call === 1) await held.passed;
+		return call === 3 ? offline : { data: { ...changes }, error: null };
+	};
+	const first = tabA.updateUniversal(user, { map_style: 'dark' });
+	await tick();
+	const lost = tabA.updateUniversal(user, { locale: 'de' });
+	await new Promise((resolve) => setTimeout(resolve, 5));
+	const newer = tabB.updateUniversal(user, { locale: 'fr' });
+	overwrite({ locale: 'de' });
+	held.open();
+	await Promise.all([first, lost, newer]);
+	const locales = merges.map((c) => c.locale).filter((l) => l !== undefined);
+	assert.deepEqual(locales.sort(), ['de', 'fr']);
+	assert.equal(cache.readUniversal(user)?.locale, 'fr');
+});
+
+test('a sent entry another tab puts back is not sent again', async () => {
+	onMerge = (_call, changes) => ({ data: { ...changes }, error: null });
+	cache.appendPending(user, deviceId, { id: 'a', isDevice: false, changes: { locale: 'de' } });
+	await tabA.loadSettings(user);
+	cache.appendPending(user, deviceId, { id: 'a', isDevice: false, changes: { locale: 'de' } });
+	serverPrefs = { locale: 'fr' };
+	assert.equal((await tabB.loadSettings(user)).universal.locale, 'fr');
+	assert.deepEqual(merges, [{ locale: 'de' }]);
+	assert.deepEqual(inQueue(), []);
+});
+
+test('an entry appended while another tab rewrites the queue is kept', () => {
+	const hooks: { afterGet?: () => void } = {};
+	const items = sharedStorage(hooks);
+	const [a, b] = stores;
+	a.appendPending(user, 'd', { id: 'one', isDevice: false, changes: { locale: 'de' } });
+	hooks.afterGet = () => {
+		hooks.afterGet = undefined;
+		b.appendPending(user, 'd', { id: 'two', isDevice: false, changes: { week_start_day: 1 } });
+	};
+	a.updatePending(user, 'd', (queue) => queue.filter((c) => c.id !== 'one'));
+	assert.deepEqual(b.readPending(user, 'd').map((c) => c.id), ['two']);
+	a.updatePending(user, 'd', () => []);
+	assert.equal(items.size, 0);
+});
+
+test("a change the other tab's drain had refused is refused to the tab that made it", async () => {
+	const held = gate();
+	onMerge = async (call, changes) => {
+		if (call === 1) await held.passed;
+		if ('privacy_default' in changes) return { data: null, error: { message: 'check', code: '23514' } };
+		return { data: { ...changes }, error: null };
+	};
+	const first = tabA.updateUniversal(user, { map_style: 'dark' });
+	const refused = tabA.updateUniversal(user, { privacy_default: 'nobody' });
+	const told = assert.rejects(refused);
+	await tick();
+	const load = tabB.loadSettings(user);
+	await tick();
+	await tick();
+	held.open();
+	await Promise.all([first, load, told]);
+	assert.equal(cache.readUniversal(user)?.privacy_default, undefined);
+});
+
+test('a send that never answers ends, frees the other tab and stays queued', { timeout: 10_000 }, async () => {
+	mock.timers.enable({ apis: ['setTimeout'] });
+	try {
+		const turn = async (): Promise<void> => {
+			for (let i = 0; i < 5; i++) await new Promise<void>((resolve) => setImmediate(resolve));
+		};
+		let answerLate = (_a: Answer): void => {};
+		onMerge = (call, changes) =>
+			call === 1
+				? new Promise<Answer>((resolve) => {
+						answerLate = resolve;
+					})
+				: { data: { ...changes }, error: null };
+		const stuck = tabA.updateUniversal(user, { locale: 'de' });
+		await turn();
+		// The other tab's load waits its own limit, not the lock's.
+		let loaded: PrefsBag | null = null;
+		const load = tabB.loadSettings(user).then((s) => (loaded = s.universal));
+		await turn();
+		assert.equal(loaded, null);
+		mock.timers.tick(tabB.DRAIN_WAIT_MS);
+		await load;
+		assert.equal((loaded as PrefsBag | null)?.locale, 'de', 'shown from the queue');
+		const newer = tabB.updateUniversal(user, { locale: 'fr' });
+		await turn();
+		assert.deepEqual(merges, [{ locale: 'de' }]);
+
+		onMerge = (_call, changes) => ({ data: { ...changes }, error: null });
+		mock.timers.tick(tabA.PUSH_LIMIT_MS);
+		await stuck;
+		await newer;
+		await turn();
+		assert.equal((merges.at(-1) as PrefsBag).locale, 'fr');
+		assert.deepEqual(inQueue(), []);
+		// The first answer arrives after all: it is older than what is stored.
+		answerLate({ data: { locale: 'de' }, error: null });
+		await turn();
+		assert.equal(cache.readUniversal(user)?.locale, 'fr');
+	} finally {
+		mock.timers.reset();
+	}
+});
+
+test('a load with an empty queue does not ask for the lock', async () => {
+	serverPrefs = { locale: 'it' };
+	assert.equal((await tabB.loadSettings(user)).universal.locale, 'it');
+	assert.deepEqual(locks.requested, []);
+});
+
+test("a load whose rows were read before another tab's write landed keeps that write", async () => {
+	serverPrefs = { locale: 'en' };
+	onMerge = (_call, changes) => ({ data: { ...changes }, error: null });
+	const reads = gate();
+	const before = read.maybeSingle;
+	read.maybeSingle = async () => {
+		const row = await before();
+		await reads.passed;
+		return row;
+	};
+	try {
+		const load = tabB.loadSettings(user);
+		await tabA.updateUniversal(user, { locale: 'fr' });
+		reads.open();
+		assert.equal((await load).universal.locale, 'fr');
+	} finally {
+		read.maybeSingle = before;
+	}
+});
+
+test('a change waiting for the lock is not sent once another account is signed in', async () => {
+	const held = gate();
+	onMerge = async (_call, changes) => {
+		await held.passed;
+		return { data: { ...changes }, error: null };
+	};
+	const first = tabA.updateUniversal(user, { map_style: 'dark' });
+	await tick();
+	// Storage refuses the entry, so only this tab knows of it.
+	const own = tabB.updateUniversal(user, { locale: 'fr' });
+	overwrite({ locale: 'fr' });
+	// And a load of the same account that will drain what is left.
+	const load = tabB.loadSettings(user);
+	await tick();
+	signedInAs = 'user-2';
+	held.open();
+	await Promise.all([first, own, load]);
+	assert.deepEqual(merges, [{ map_style: 'dark' }]);
+	assert.deepEqual(bearers, ['Bearer token-user-1'], 'each send carries the token that was checked');
+	assert.deepEqual(inQueue(), [{ locale: 'fr' }], "it stays in its own account's queue");
+});
+
+test('a change waiting when its account signs out is dropped with the queue', async () => {
+	const held = gate();
+	onMerge = async (_call, changes) => {
+		await held.passed;
+		return { data: { ...changes }, error: null };
+	};
+	const first = tabA.updateUniversal(user, { map_style: 'dark' });
+	const waiting = tabA.updateUniversal(user, { locale: 'fr' });
+	await tick();
+	tabA.dropUserCache(user);
+	held.open();
+	await Promise.all([first, waiting]);
+	assert.deepEqual(merges, [{ map_style: 'dark' }]);
+	assert.equal(cache.readUniversal(user), null);
+	assert.deepEqual(cache.readSent(user, deviceId), []);
 });

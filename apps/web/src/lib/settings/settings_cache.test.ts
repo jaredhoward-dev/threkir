@@ -7,6 +7,7 @@ import {
 	LocalStoragePrefsCache,
 	applyPrefsChanges,
 	fenceWrites,
+	SENT_RECORD_MAX,
 	type PrefsCache,
 } from './settings_cache';
 
@@ -182,6 +183,29 @@ function runCacheContract(name: string, factory: () => PrefsCache): void {
 		assert.deepEqual(cache.readPending('user-a', 'device-2'), [
 			{ isDevice: false, changes: { b: 2 } },
 		]);
+	});
+
+	test(`${name}: updatePending replaces the queue with what it returns`, () => {
+		const cache = factory();
+		cache.appendPending('user-a', 'device-1', { id: 'x', isDevice: false, changes: { a: 1 } });
+		cache.appendPending('user-a', 'device-1', { id: 'y', isDevice: true, changes: { b: 2 } });
+		cache.updatePending('user-a', 'device-1', (queue) => queue.slice(1));
+		assert.deepEqual(cache.readPending('user-a', 'device-1'), [{ id: 'y', isDevice: true, changes: { b: 2 } }]);
+	});
+
+	test(`${name}: the sent record keeps the newest ids, per user, and goes with the user`, () => {
+		const cache = factory();
+		assert.deepEqual(cache.readSent('user-a', 'device-1'), []);
+		cache.markSent('user-a', 'device-1', ['first', 'again']);
+		cache.markSent('user-a', 'device-1', ['last', 'again']);
+		assert.deepEqual(cache.readSent('user-a', 'device-1'), ['first', 'last', 'again']);
+		cache.markSent('user-a', 'device-1', Array.from({ length: SENT_RECORD_MAX }, (_, i) => `n${i}`));
+		assert.equal(cache.readSent('user-a', 'device-1').length, SENT_RECORD_MAX);
+		assert.equal(cache.readSent('user-a', 'device-1')[0], 'n0');
+		cache.markSent('user-b', 'device-1', ['b']);
+		cache.dropUser('user-a');
+		assert.deepEqual(cache.readSent('user-a', 'device-1'), []);
+		assert.deepEqual(cache.readSent('user-b', 'device-1'), ['b']);
 	});
 
 	test(`${name}: dropUser clears every entry for that user, leaves others`, () => {
@@ -397,6 +421,9 @@ test('fenceWrites: a stale drain cannot clear the queue a later session wrote', 
 	const fresh = handleFor(inner, epochs, 'user-a');
 	fresh.appendPending('user-a', 'd1', { isDevice: true, changes: { b: 2 } });
 	stale.clearPending('user-a', 'd1');
+	stale.updatePending('user-a', 'd1', () => []);
+	stale.markSent('user-a', 'd1', ['late']);
+	assert.deepEqual(fresh.readSent('user-a', 'd1'), []);
 
 	assert.equal(inner.readPending('user-a', 'd1').length, 1);
 });
