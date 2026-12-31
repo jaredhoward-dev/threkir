@@ -3088,3 +3088,4 @@ Checked and dismissed as passing: the four board dialogs (labelled, trapped, Esc
 - [ ] **The Garmin import does not put back a lost map (decisions § 3626);** it does not pass on the figures the check needs. A run whose time or distance was edited here is not repaired by any import.
 - [ ] **On the phone, a second upload of a Strava run with no distance is skipped without filling what the first lacks.**
 - [ ] **If the worker stores a cropped track and then fails for good, the run keeps its old figures,** and were that file lost later, an older archive could bring back the uncropped track (decisions § 3626). Read only.
+- [ ] **Sets logged in a tab whose first save was never answered are dropped when that session was finished on another device (decisions § 3627).** The finished workout is kept; the tab's own sets are not laid into it, and nothing says so.
