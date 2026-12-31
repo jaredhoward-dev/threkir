@@ -6,6 +6,7 @@ import {
 	ageOnDate,
 	computeAgeGrade,
 	ageGradeForRun,
+	ageGradeUnread,
 	formatAgeGradePercent,
 } from './age_grade';
 
@@ -114,4 +115,36 @@ test('ageGradeForRun: end-to-end from DOB + run start, null when sex unknown', (
 		null,
 	);
 	assert.ok(AGE_GRADE_DISTANCE_TOLERANCE > 0);
+});
+
+const unread = (over: Partial<Parameters<typeof ageGradeUnread>[0]> = {}) =>
+	ageGradeUnread({
+		distanceM: 5000,
+		durationSec: 1500,
+		dobIso: '1990-01-01',
+		dobUnread: false,
+		runStartIso: '2026-06-04T09:00:00Z',
+		sex: null,
+		sexUnread: true,
+		...over,
+	});
+
+test('ageGradeUnread: a grade the unread half could have completed', () => {
+	assert.equal(unread(), true);
+	assert.equal(unread({ dobIso: null, dobUnread: true, sex: 'female', sexUnread: false }), true);
+	assert.equal(unread({ dobIso: null, dobUnread: true }), true);
+});
+
+test('ageGradeUnread: nothing is missing when a value was read as unset', () => {
+	assert.equal(unread({ dobIso: null }), false);
+	assert.equal(unread({ dobIso: null, dobUnread: true, sexUnread: false }), false);
+	assert.equal(unread({ sexUnread: false }), false);
+	assert.equal(unread({ sex: 'male', sexUnread: false }), false);
+});
+
+test('ageGradeUnread: nothing is missing on a run that takes no grade', () => {
+	assert.equal(unread({ distanceM: 7000 }), false);
+	assert.equal(unread({ distanceM: 7000, dobIso: null, dobUnread: true }), false);
+	assert.equal(unread({ durationSec: 0, dobIso: null, dobUnread: true }), false);
+	assert.equal(unread({ dobIso: '2024-01-01' }), false); // age 2, below the tables
 });

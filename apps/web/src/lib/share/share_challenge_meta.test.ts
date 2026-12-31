@@ -94,6 +94,7 @@ test('the lookup refuses a non-uuid and an unconfigured stack without a request'
 		challenge: null,
 		creatorName: null,
 		leaders: [],
+		unread: false,
 	});
 	assert.equal((await lookupSharedChallenge(base.id, null, make)).challenge, null);
 	assert.equal(called, false);

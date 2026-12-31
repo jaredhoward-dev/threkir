@@ -15,6 +15,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { isEntityId } from '../core/entity_id';
 import { thrownMessage } from '../core/supabase_error';
+import { emptyAnswers, type SharedLookupState } from './share_lookup_result';
 
 export interface SharedEvent {
 	id: string;
@@ -37,7 +38,7 @@ export interface SharedEvent {
 	host_run: boolean;
 }
 
-export interface SharedEventLookup {
+export interface SharedEventLookup extends SharedLookupState {
 	event: SharedEvent | null;
 }
 
@@ -46,16 +47,18 @@ export interface SharedEventLookupConfig {
 	supabaseAnonKey: string;
 }
 
+const { missing, unread } = emptyAnswers<SharedEventLookup>({ event: null });
+
 /// Fetch a public event + its club's name/slug/location. Returns
 /// `{ event: null }` when config is missing, the event doesn't exist or
-/// belongs to a non-public club (anon RLS returns nothing), or the fetch
-/// throws (logged, not surfaced — the share page renders a branded shell).
+/// belongs to a non-public club (anon RLS returns nothing), marked `unread`
+/// when the fetch fails (logged).
 export async function lookupSharedEvent(
 	id: string,
 	config: SharedEventLookupConfig | null,
 ): Promise<SharedEventLookup> {
 	if (!config?.supabaseUrl || !config?.supabaseAnonKey) {
-		return { event: null };
+		return missing;
 	}
 	// A non-uuid segment — `/share/run/hello`, a crawler's mangled link, a
 	// truncated paste — makes Postgres raise 22P02 on the uuid column. That
@@ -64,7 +67,7 @@ export async function lookupSharedEvent(
 	// such URLs inside ten minutes therefore paged the on-call engineer, from
 	// anonymous traffic, and there is no WAF rate rule on /share/* or /og/*.
 	// A malformed id is a clean not-found, not an outage.
-	if (!isEntityId(id)) return { event: null };
+	if (!isEntityId(id)) return missing;
 	try {
 		const supabase = createClient(config.supabaseUrl, config.supabaseAnonKey, {
 			auth: { persistSession: false },
@@ -77,19 +80,19 @@ export async function lookupSharedEvent(
 			.eq('id', id)
 			.maybeSingle();
 		// Non-null error (vs a clean data:null not-found) = Supabase
-		// unreachable / 5xx; degrade to the branded fallback. Tagged line
+		// unreachable / 5xx. Tagged line
 		// drives the entity-SSR-upstream-unreachable alarm.
 		if (error) {
 			console.error('[share-event] upstream_unreachable');
-			return { event: null };
+			return unread;
 		}
-		if (!event) return { event: null };
+		if (!event) return missing;
 		const club = (event as { clubs?: { name?: string; slug?: string; location_label?: string; is_public?: boolean; shadow_hidden?: boolean; kind?: string } | null }).clubs ?? null;
 		// RLS already blocks a private club's event for anon; never surface
 		// one even if the embed shape shifts. A shadow-hidden (moderation
 		// auto-hidden) club must also drop from this public surface, so its
 		// events are not re-surfaced by a direct share link.
-		if (club && (club.is_public === false || club.shadow_hidden === true)) return { event: null };
+		if (club && (club.is_public === false || club.shadow_hidden === true)) return missing;
 		const e = event as Record<string, unknown>;
 		return {
 			event: {
@@ -107,12 +110,13 @@ export async function lookupSharedEvent(
 				club_location: club?.location_label ?? null,
 				host_run: club?.kind === 'host',
 			},
+			unread: false,
 		};
 	} catch (err) {
 		console.error(
 			'[share-event] upstream_unreachable',
 			thrownMessage(err),
 		);
-		return { event: null };
+		return unread;
 	}
 }

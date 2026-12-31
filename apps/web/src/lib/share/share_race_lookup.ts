@@ -14,6 +14,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { isEntityId } from '../core/entity_id';
 import { thrownMessage } from '../core/supabase_error';
+import { emptyAnswers, type SharedLookupState } from './share_lookup_result';
 
 export interface SharedRace {
 	id: string;
@@ -25,7 +26,7 @@ export interface SharedRace {
 	is_verified: boolean;
 }
 
-export interface SharedRaceLookup {
+export interface SharedRaceLookup extends SharedLookupState {
 	race: SharedRace | null;
 }
 
@@ -34,12 +35,14 @@ export interface SharedRaceLookupConfig {
 	supabaseAnonKey: string;
 }
 
+const { missing, unread } = emptyAnswers<SharedRaceLookup>({ race: null });
+
 export async function lookupSharedRace(
 	id: string,
 	config: SharedRaceLookupConfig | null,
 ): Promise<SharedRaceLookup> {
 	if (!config?.supabaseUrl || !config?.supabaseAnonKey) {
-		return { race: null };
+		return missing;
 	}
 	// A non-uuid segment — `/share/run/hello`, a crawler's mangled link, a
 	// truncated paste — makes Postgres raise 22P02 on the uuid column. That
@@ -48,7 +51,7 @@ export async function lookupSharedRace(
 	// such URLs inside ten minutes therefore paged the on-call engineer, from
 	// anonymous traffic, and there is no WAF rate rule on /share/* or /og/*.
 	// A malformed id is a clean not-found, not an outage.
-	if (!isEntityId(id)) return { race: null };
+	if (!isEntityId(id)) return missing;
 	try {
 		const supabase = createClient(config.supabaseUrl, config.supabaseAnonKey, {
 			auth: { persistSession: false },
@@ -60,9 +63,9 @@ export async function lookupSharedRace(
 			.maybeSingle();
 		if (error) {
 			console.error('[share-race] upstream_unreachable');
-			return { race: null };
+			return unread;
 		}
-		if (!race) return { race: null };
+		if (!race) return missing;
 		const r = race as Record<string, unknown>;
 		return {
 			race: {
@@ -74,12 +77,13 @@ export async function lookupSharedRace(
 				entry_url: (r.entry_url as string | null) ?? null,
 				is_verified: Boolean(r.is_verified),
 			},
+			unread: false,
 		};
 	} catch (err) {
 		console.error(
 			'[share-race] upstream_unreachable',
 			thrownMessage(err),
 		);
-		return { race: null };
+		return unread;
 	}
 }

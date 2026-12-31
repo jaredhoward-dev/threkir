@@ -1,23 +1,23 @@
 import 'package:api_client/api_client.dart';
 import 'package:flutter/foundation.dart' show debugPrint;
-import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
 
 /// The signed-in runner's stored gender, for the calorie estimate's
-/// calibration (decisions § 77), or null when signed out, unset or unread.
-/// Best-effort (L4): an unread gender leaves the uncalibrated estimate.
-Future<String?> fetchViewerGender(ApiClient? api) async {
+/// calibration (decisions § 77) and the run page's age grade. [gender] is null
+/// when signed out, unset or unread; [failed] tells the last of those apart.
+///
+/// Read through `get_my_profile()`: the column is not granted to a direct
+/// select, which the server refuses outright.
+Future<({String? gender, bool failed})> fetchViewerGender(ApiClient? api) async {
+  if (api?.userId == null) return (gender: null, failed: false);
   try {
-    final uid = api?.userId;
-    if (uid == null) return null;
-    final row = await Supabase.instance.client
-        .from('user_profiles')
-        .select('gender')
-        .eq('id', uid)
-        .maybeSingle();
-    final g = row?['gender'] as String?;
-    return g == 'male' || g == 'female' || g == 'prefer_not_to_say' ? g : null;
+    final g = (await api!.fetchMyProfile())?.gender;
+    return (
+      gender:
+          g == 'male' || g == 'female' || g == 'prefer_not_to_say' ? g : null,
+      failed: false,
+    );
   } catch (e) {
     debugPrint('viewer gender read failed: $e');
-    return null;
+    return (gender: null, failed: true);
   }
 }

@@ -4,18 +4,20 @@
 ///
 /// A badge that doesn't resolve (private, deleted, never existed) renders a
 /// generic branded card rather than throwing — the caller returns it with HTTP
-/// 200 so a social unfurl never shows a broken image.
+/// 200 so a social unfurl never shows a broken image. `unread` says the badge
+/// could not be asked for, so the caller must not let that card be cached.
 
 import { buildBadgeOgSvg } from './og_badge_image';
 import { renderOgPng } from './og_png_render';
+import type { ShareOgImage } from './share_response';
 import { lookupSharedBadge, type SharedBadgeLookupConfig } from './share_badge_lookup';
 
 export async function renderBadgeOgPng(
 	id: string,
 	config: SharedBadgeLookupConfig | null,
-): Promise<Buffer> {
+): Promise<ShareOgImage> {
 	const lookup = await lookupSharedBadge(id, config);
-	return renderOgPng('badge', () =>
+	const png = renderOgPng('badge', () =>
 		buildBadgeOgSvg({
 			badge_key: lookup.badge?.badge_key,
 			tier: lookup.badge?.tier,
@@ -23,4 +25,5 @@ export async function renderBadgeOgPng(
 			displayName: lookup.displayName,
 		}),
 	);
+	return { png, unread: lookup.unread };
 }

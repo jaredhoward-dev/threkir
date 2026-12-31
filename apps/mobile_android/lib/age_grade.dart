@@ -133,5 +133,33 @@ AgeGradeResult? ageGradeForRun({
   return computeAgeGrade(distanceM: distanceM, durationSec: durationSec, age: age, sex: sex!);
 }
 
+/// Whether a run is missing its age grade only because the date of birth or the
+/// sex was not read. False when either was read as unset: that runner has no
+/// grade to miss.
+bool ageGradeUnread({
+  required double distanceM,
+  required double durationSec,
+  required String? dobIso,
+  required bool dobUnread,
+  required String? runStartIso,
+  required String? sex,
+  required bool sexUnread,
+}) {
+  if (!dobUnread && !sexUnread) return false;
+  if (!dobUnread && (dobIso == null || dobIso.isEmpty)) return false;
+  if (!sexUnread && sex != 'male' && sex != 'female') return false;
+  if (dobUnread) {
+    return durationSec > 0 && matchStandardDistance(distanceM) != null;
+  }
+  return ageGradeForRun(
+        distanceM: distanceM,
+        durationSec: durationSec,
+        dobIso: dobIso,
+        runStartIso: runStartIso,
+        sex: sexUnread ? 'male' : sex,
+      ) !=
+      null;
+}
+
 /// Display string, e.g. `72.4%`. One decimal is the masters convention.
 String formatAgeGradePercent(double percent) => '${percent.toStringAsFixed(1)}%';

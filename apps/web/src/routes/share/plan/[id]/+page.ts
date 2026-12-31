@@ -24,6 +24,7 @@ export const load: PageLoad = async ({ params }) => {
 	return {
 		id: params.id,
 		plan: lookup.plan,
+		unread: lookup.unread,
 		siteUrl: siteOrigin(PUBLIC_SITE_URL),
 	};
 };

@@ -6,6 +6,7 @@
 	import { safeImageSrc } from '#lib/util/safe_image_src.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import SharePageShell from '#lib/components/SharePageShell.svelte';
+	import ShareUnread from '#lib/components/ShareUnread.svelte';
 	import { safeHref } from '#lib/util/html_escape.ts';
 	import { formatKmStable, formatDateStable } from '#lib/share/share_meta.ts';
 	import {
@@ -122,6 +123,8 @@
 				</div>
 			</section>
 		{/if}
+	{:else if data.unread}
+		<ShareUnread />
 	{:else}
 		<main class="content" id="main-content">
 			<div class="notfound-card">

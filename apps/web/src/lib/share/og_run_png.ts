@@ -11,6 +11,7 @@
 
 import { buildRunOgSvg } from './og_run_image';
 import { renderOgPng } from './og_png_render';
+import type { ShareOgImage } from './share_response';
 import {
 	lookupSharedRun,
 	type SharedRunLookupConfig,
@@ -19,9 +20,9 @@ import {
 export async function renderRunOgPng(
 	id: string,
 	config: SharedRunLookupConfig | null,
-): Promise<Buffer> {
+): Promise<ShareOgImage> {
 	const lookup = await lookupSharedRun(id, config);
-	return renderOgPng('run', () =>
+	const png = renderOgPng('run', () =>
 		buildRunOgSvg({
 			distance_m: lookup.run?.distance_m,
 			duration_s: lookup.run?.duration_s,
@@ -30,4 +31,5 @@ export async function renderRunOgPng(
 			displayName: lookup.displayName,
 		}),
 	);
+	return { png, unread: lookup.unread };
 }

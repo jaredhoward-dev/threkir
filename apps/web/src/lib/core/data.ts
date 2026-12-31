@@ -18946,26 +18946,6 @@ export async function setBadgeVisibility(id: string, isPublic: boolean): Promise
 	if (error) throw dbError(error);
 }
 
-/** Public read for the share page — returns null for a private / missing id. */
-export async function fetchBadgeForShare(
-	id: string
-): Promise<{ badge: Achievement; ownerName: string | null } | null> {
-	const { data, error } = await supabase
-		.from(TABLES.achievements)
-		.select('*')
-		.eq('id', id)
-		.eq('is_public', true)
-		.maybeSingle();
-	if (error || !data) return null;
-	const badge = data as Achievement;
-	const { data: profile } = await supabase
-		.from('user_profiles')
-		.select('display_name')
-		.eq('id', badge.user_id)
-		.maybeSingle();
-	return { badge, ownerName: profile?.display_name ?? null };
-}
-
 export interface BadgeAwardFeedEntry {
 	badge: Achievement;
 	authorId: string;

@@ -250,6 +250,7 @@ A phone that got no ticket (an older server, or no connection just before the re
 | Gym, food, gear, routines, meal templates, recipes, checkpoint crossings | Removed | Removed |
 | Gym sessions discarded while their account was signed out (`gym_discards_owed.<user id>`: workout ids and times only) | Kept until that account is back, which deletes its unfinished draft on the server (decisions § 3540) | Removed |
 | The unfinished gym form (`gym_compose_draft`) | Removed. It names its account, so one the app was killed before removing is never offered to another | Removed |
+| The Social feed's last posts (`social_feed_v1`, decisions § 3645): up to 20 public activities of people the account follows, with who (id, name, public picture address), when, kind, distance and time, whether there was a map, or a lift's title, sets and volume. No track, coordinates, notes or health data | Removed | Removed |
 | Settings bags, saved plan, unsent water, message drafts, the home-screen widget, park courses and today's workout on the watch | Removed | Removed |
 | Search text and filters of the History and Routes lists, the race being timed and its course | Removed | Removed |
 | Notifications already shown | Cleared, and the push token is deleted | The same, by the sign-out |

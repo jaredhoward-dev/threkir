@@ -1291,9 +1291,7 @@ class _RunScreenState extends State<RunScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     liveShareEnders.add(_endShareAtSignOut);
-    unawaited(fetchViewerGender(widget.apiClient).then((g) {
-      if (mounted && g != null) setState(() => _viewerGender = g);
-    }));
+    unawaited(_readViewerGender());
     widget.preferences.addListener(_onPrefsChange);
     widget.runStore.addListener(_onPrefsChange);
     widget.runStore.addListener(_onOwnerMayBeErased);
@@ -3864,8 +3862,16 @@ class _RunScreenState extends State<RunScreen>
     if (mounted) _healthConsent = consented;
   }
 
+  /// Read again as a run starts: this screen outlives a sign-in, and a change
+  /// made on the profile page.
+  Future<void> _readViewerGender() async {
+    final read = await fetchViewerGender(widget.apiClient);
+    if (mounted && !read.failed) setState(() => _viewerGender = read.gender);
+  }
+
   Future<void> _begin() async {
     unawaited(_loadHealthConsent());
+    unawaited(_readViewerGender());
     // In the common case prepare has already completed during the 3-second
     // countdown, so this await is a no-op. On a slow device it waits for
     // the GPS stream to come up before starting the clock. If prepare

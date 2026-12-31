@@ -25,6 +25,10 @@ endpoint uses. A run that can't be loaded (private / deleted / never
 existed) renders a generic branded card and returns **HTTP 200**, so
 a social unfurl never breaks with a 404 image.
 
+A run that could not be read is neither (decisions § 3646): the HTML is the plain
+shell at 503 with `no-store` and no `noindex`, and the generic card is `no-store`
+too. All five share Lambdas answer through `src/lib/share/share_response.ts`.
+
 The renderer (`@resvg/resvg-js`) is a native addon. esbuild can't
 inline a `.node` binary, so `build.mjs` keeps the loader package + the
 arm64 native binary external and copies both into the zip's
