@@ -405,16 +405,16 @@ select is(
 );
 -- An adjustment recorded before steps were stored in the form the table takes.
 insert into padj_ids
-select 'older', apply_plan_adjustment('b3adb3ad-0000-0000-0000-000000000001', 'missed_days', 0, 'w0-older-record',
+select 'older record', apply_plan_adjustment('b3adb3ad-0000-0000-0000-000000000001', 'missed_days', 0, 'w0-older-record',
   jsonb_build_array(pg_temp.ch('04', 1, 'easy', 10000, 'easy', 9000)));
 reset role;
 update plan_adjustments
    set changes = jsonb_set(changes, '{0,restore,structure}',
      '{"repeats":{"count":4,"rep":{"distance_m":100},"recovery":{}}}')
- where id = (select id from padj_ids where label = 'older');
+ where id = (select id from padj_ids where label = 'older record');
 set local role authenticated;
 select is(
-  revert_plan_adjustment((select id from padj_ids where label = 'older')),
+  revert_plan_adjustment((select id from padj_ids where label = 'older record')),
   1,
   'an adjustment recorded with older steps can still be undone'
 );

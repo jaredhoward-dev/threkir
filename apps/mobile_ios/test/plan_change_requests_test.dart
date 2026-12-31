@@ -8,6 +8,7 @@ import 'dart:async';
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
@@ -15,6 +16,7 @@ import '../lib/backend_timeout.dart' show kBackendLoadTimeout;
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/widgets/plan_change_requests.dart';
 import 'pump_until.dart';
+import 'worst_case_layout.dart';
 
 const _coach = 'coach-1';
 const _athlete = 'athlete-1';
@@ -487,5 +489,78 @@ void main() {
     await tester.pump();
     expect(find.byKey(const Key('plan-change-request')), findsNothing);
     expect(find.byKey(const Key('plan-change-load-failed')), findsNothing);
+  });
+
+  // At 1.5x the retry button left its message about 55 dp, a few letters a
+  // line, and the note's label ended in "...".
+  group('at 1.5x text on 320 dp', () {
+    const de = Locale('de');
+    final l10n = l10nFor(de);
+
+    Future<void> pumpLarge(WidgetTester tester, _FakeApi api, Key ready) async {
+      useWorstCasePhone(tester);
+      await tester.pumpWidget(worstCaseApp(
+        locale: de,
+        home: MediaQuery(
+          data: const MediaQueryData(
+              size: kWorstCasePhone, textScaler: TextScaler.linear(1.5)),
+          child: Scaffold(
+            body: SingleChildScrollView(
+              child: PlanChangeRequestsSection(
+                api: api,
+                partnerId: _athlete,
+                now: () => DateTime(2027, 11, 15, 10),
+              ),
+            ),
+          ),
+        ),
+      ));
+      await pumpUntil(tester, () => find.byKey(ready).evaluate().isNotEmpty,
+          describe: 'the section to settle');
+      expectNoOverflow(tester, 'the section at 1.5x');
+    }
+
+    testWidgets('a failed load gives its message the full width', (tester) async {
+      await pumpLarge(
+          tester,
+          _FakeApi(_coach, const [])..loadError = Exception('offline'),
+          const Key('plan-change-load-failed'));
+      final message = tester.getRect(find.text(l10n.planChangeLoadFailed));
+      final retry = tester.getRect(find.text(l10n.planChangeRetry));
+      expect(message.width, greaterThan(240));
+      expect(retry.top, greaterThanOrEqualTo(message.bottom));
+    });
+
+    testWidgets('a check not made gives its message the full width',
+        (tester) async {
+      await pumpLarge(
+          tester,
+          _FakeApi(_coach, [_request()])..warningsError = Exception('offline'),
+          const Key('plan-change-unchecked'));
+      final message = tester.getRect(find.text(l10n.planChangeWarnUnchecked));
+      final retry = tester.getRect(find.text(l10n.planChangeRetry));
+      expect(message.width, greaterThan(220));
+      expect(retry.top, greaterThanOrEqualTo(message.bottom));
+    });
+
+    testWidgets('the note names itself in full, on screen and to a screen '
+        'reader', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await pumpLarge(tester, _FakeApi(_coach, [_request()]),
+          const Key('plan-change-note-input'));
+      final label = find.text(l10n.planChangeNoteLabel);
+      expect(tester.renderObject<RenderParagraph>(label).didExceedMaxLines,
+          isFalse);
+      final field = find.byKey(const Key('plan-change-note-input'));
+      await tester.ensureVisible(field);
+      await tester.enterText(field, 'Zu viel');
+      await tester.pump();
+      expect(find.bySemanticsLabel(RegExp(RegExp.escape(l10n.planChangeNoteLabel))),
+          findsOneWidget);
+      expect(
+          tester.getSemantics(label),
+          isSemantics(isTextField: true, value: 'Zu viel'));
+      semantics.dispose();
+    });
   });
 }
