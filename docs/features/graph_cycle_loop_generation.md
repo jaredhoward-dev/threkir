@@ -636,7 +636,7 @@ measured on a real extract.**
 node the start snaps to. `crossing_cap`: a second strict search with crossings
 free finds a clean loop within 15% of the length. `distance`: it does not, which
 includes a start with no quiet loop at all. `undetermined`: there was no time to
-tell those two apart. The second search runs only when the cap turned the first
+finish every strict search, or to tell those two apart (§ 3633). The second search runs only when the cap turned the first
 one back, after the plain loop is in hand, and stops 5 s into the request: the
 server route gives up at 8 s, and a reason must not cost the runner the loop. On a synthetic 400 x 400 lattice it took about
 0.8 times as long as the plain search before it (0.4 s against 0.5 s at
