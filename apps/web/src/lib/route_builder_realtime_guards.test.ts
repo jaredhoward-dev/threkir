@@ -493,7 +493,7 @@ test('routes/new/+page.svelte: every generation waits for a position still on it
 	const src = read('src/routes/routes/new/+page.svelte');
 	const calls = [...src.matchAll(/builder\?\.generateLoop\(/g)].length;
 	let waiting = 0;
-	for (const name of ['handleGenerateLoop', 'generateLargestLoop']) {
+	for (const name of ['handleGenerateLoop']) {
 		const fn = src.match(new RegExp(`async function ${name}\\(\\) \\{[\\s\\S]*?\\n\\t\\}`))?.[0] ?? '';
 		const wait = fn.indexOf(`waitsForLocation(${name})`);
 		assert.ok(wait > 0 && wait < fn.indexOf('builder?.generateLoop('), `${name} must wait first`);
@@ -513,10 +513,15 @@ test('routes/new/+page.svelte: a generation is stopped once the choices it was a
 	}
 	assert.match(
 		src,
-		/\$effect\(\(\) => \{\n\t\tif \(!generating \|\| generating\.inputs === generateInputs\) return;\n\t\tuntrack\(\(\) => \{\n\t\t\tcancelGenerating\(\);/,
+		/\$effect\(\(\) => \{\n\t\tif \(generating && generating\.inputs !== generateInputs\) untrack\(cancelGenerating\);/,
+	);
+	assert.match(
+		src,
+		/\$effect\(\(\) => \{\n\t\tif \(answered && answered\.inputs !== generateInputs\) untrack\(withdrawAnswer\);/,
+		'an offer made for the old choices must go with them',
 	);
 	const calls = [...src.matchAll(/builder\?\.(?:generateLoop|drawGeneratedLoop)\(/g)].length;
-	const owned = [...src.matchAll(/generateWith\(\(\) =>\s*builder\?\.(?:generateLoop|drawGeneratedLoop)\(/g)].length;
+	const owned = [...src.matchAll(/generateWith\(\(\) => (?:\{[^}]*return )?builder\?\.(?:generateLoop|drawGeneratedLoop)\(/g)].length;
 	assert.ok(owned > 0 && owned === calls, 'draw a loop through generateWith, so a changed choice stops it');
 	const run = src.match(/async function generateWith\([\s\S]*?\n\t\}/)?.[0] ?? '';
 	const stale = run.indexOf('if (generating !== run) return false;');
@@ -527,7 +532,7 @@ test('RouteBuilder: a stopped generation drops its request and leaves the map to
 	const src = read('src/lib/components/RouteBuilder.svelte');
 	const fn = (name: string) => src.match(new RegExp(`function ${name}\\([\\s\\S]*?\\n\\t\\}`))?.[0] ?? '';
 	const stop = fn('stopGeneration');
-	for (const step of ['generation.abort()', 'generation = null', 'routeVersion++', 'restoreFromPreRouteSnapshot()', 'isRouting = false']) {
+	for (const step of ['generation.abort()', 'generation = null', 'routeVersion++', 'restoreBeforeGeneration()', 'isRouting = false']) {
 		assert.ok(stop.includes(step), `stopGeneration must do ${step}`);
 	}
 	assert.match(fn('generateLoopFromServer'), /fetch\('\/api\/routes\/generate', \{[\s\S]*?\n\t\t\t\tsignal,/);

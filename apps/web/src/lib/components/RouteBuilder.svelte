@@ -116,6 +116,7 @@
 		onprorequired = () => {},
 		onpreferenceapplied = (_applied: RoutePreference | null) => {},
 		onstrictoutcome = (_outcome: StrictOutcome | null) => {},
+		ongenerationstopped = () => {},
 		onrequestclear = (): boolean => false,
 		initialView = null,
 		crossings = [],
@@ -201,6 +202,8 @@
 		 * answered, so a shorter quiet loop can still be offered. Null clears.
 		 */
 		onstrictoutcome?: (outcome: StrictOutcome | null) => void;
+		/// A generation was stopped, and the route from before it is back.
+		ongenerationstopped?: () => void;
 		/**
 		 * Called when the Escape keyboard shortcut requests a clear. Return
 		 * `true` to signal the parent has taken ownership (e.g. opened a
@@ -278,7 +281,15 @@
 	let mapStyle = $state<'streets' | 'satellite' | 'terrain'>('streets');
 	let nearStart = false;
 	let routeVersion = 0;
-	let preRouteWaypoints: TrackPoint[] = []; // generateLoop restore-on-failure snapshot
+	/// What was on the map before the generation on its way, put back whole
+	/// when that one is stopped or fails.
+	let beforeGeneration: {
+		waypoints: TrackPoint[];
+		coordinates: [number, number][];
+		elevations: number[];
+		implicated: Set<number>;
+		strictOutcome: StrictOutcome | null;
+	} | null = null;
 	/// Caches OSRM-snapped segments across re-routes so each new
 	/// waypoint placement only fetches the one new segment instead of
 	/// re-running every prior segment. This is what keeps a long route
@@ -1696,10 +1707,10 @@
 		generation.abort();
 		generation = null;
 		routeVersion++;
-		strictOutcome = null;
-		restoreFromPreRouteSnapshot();
+		restoreBeforeGeneration();
 		generatingLoop = false;
 		isRouting = false;
+		ongenerationstopped();
 	}
 
 	/** Stop the generation, or the matching of a drawing, that is on its way. */
@@ -1708,8 +1719,6 @@
 		stopGeneration();
 		routeVersion++;
 		isRouting = false;
-		// The points that were there before come back; so should their line.
-		scheduleAutoRoute();
 	}
 
 	/**
@@ -1953,8 +1962,7 @@
 	 */
 	export async function drawGeneratedLoop(coordinates: [number, number][]): Promise<boolean> {
 		if (isRouting || !map || coordinates.length < 2) return false;
-		clearArt();
-		preRouteWaypoints = waypoints.map((w) => ({ ...w }));
+		keepBeforeGeneration();
 		isRouting = true;
 		generatingLoop = true;
 		const run = new AbortController();
@@ -1968,7 +1976,8 @@
 			return success;
 		} finally {
 			if (generation === run) {
-				if (!success) restoreFromPreRouteSnapshot();
+				if (success) clearArt();
+				else restoreBeforeGeneration();
 				generation = null;
 				isRouting = false;
 				generatingLoop = false;
@@ -1993,7 +2002,6 @@
 		// Refuse before-map-ready. The fallback below reads map.getCenter()
 		// directly and would crash on undefined.
 		if (!map) return false;
-		clearArt();
 		// Reject garbage targets — NaN / Infinity / non-positive — so a
 		// caller bug can't push the iteration into an infinite or
 		// degenerate scaleFactor chase. The slider in /routes/new
@@ -2035,12 +2043,7 @@
 		let bestDistance = Infinity;
 		let bestDelta = Infinity;
 
-		// Snapshot the pre-generate state for restore-on-failure.
-		// Without this, a Cancel or hard-failure exit would leave the
-		// iteration's scaffolding (8 waypoints, only `start` visible) on
-		// the map — the user is stranded with an inconsistent state they
-		// can't recover from short of pressing Esc.
-		preRouteWaypoints = waypoints.map((w) => ({ ...w }));
+		keepBeforeGeneration();
 
 		// Hold isRouting=true across the whole iteration loop. Without
 		// this, recalculateRoute's own finally would flip it back to
@@ -2240,22 +2243,22 @@
 		} finally {
 			if (generation === run) {
 				if (success) {
+					clearArt();
 					onpreferenceapplied(servedPreference);
 					onstrictoutcome(strictOutcome);
 				} else {
 					// A failed run has no strict loop on the map, so only the
 					// server's own "not served" answer is worth passing on.
-					onstrictoutcome(
+					const unserved =
 						strictOutcome &&
-							!strictOutcome.served &&
-							strictOutcome !== STRICT_UNAVAILABLE &&
-							strictOutcome !== STRICT_LOOPS_ONLY
+						!strictOutcome.served &&
+						strictOutcome !== STRICT_UNAVAILABLE &&
+						strictOutcome !== STRICT_LOOPS_ONLY
 							? strictOutcome
-							: null,
-					);
-					// Clears the scaffolding markers and puts back whatever
-					// waypoints the runner had before, often none.
-					restoreFromPreRouteSnapshot();
+							: null;
+					onstrictoutcome(unserved);
+					restoreBeforeGeneration();
+					if (unserved) strictOutcome = unserved;
 				}
 				generation = null;
 				isRouting = false;
@@ -2264,28 +2267,37 @@
 		}
 	}
 
-	/// Mirror of the start of collapseGeneratedScaffolding but using
-	/// preRouteWaypoints as the source, so the user isn't left with a
-	/// half-baked scaffolding state when a generation is stopped or fails.
-	function restoreFromPreRouteSnapshot() {
+	function keepBeforeGeneration() {
+		// A line still being routed has no elevations yet, and would come back
+		// half done. Its points are routed again instead.
+		const drawn = routeCoordinates.length === routeElevations.length;
+		beforeGeneration = {
+			waypoints: waypoints.map((w) => ({ ...w })),
+			coordinates: drawn ? routeCoordinates : [],
+			elevations: drawn ? routeElevations : [],
+			implicated: implicatedWaypoints,
+			strictOutcome,
+		};
+		// That routing must not land over the generated line.
+		routeVersion++;
+	}
+
+	function restoreBeforeGeneration() {
+		if (!beforeGeneration) return;
 		markers.forEach((m) => m.remove());
-		markers = [];
-		waypoints = preRouteWaypoints.map((w) => ({ ...w }));
-		routeCoordinates = [];
-		routeElevations = [];
-		implicatedWaypoints = new Set();
-		distanceMarkers.forEach((m) => m.remove());
-		distanceMarkers = [];
-		for (let i = 0; i < waypoints.length; i++) {
-			const marker = createWaypointMarker(
-				{ lng: waypoints[i].lng, lat: waypoints[i].lat },
-				i,
-			);
-			markers.push(marker);
-		}
+		waypoints = beforeGeneration.waypoints;
+		routeCoordinates = beforeGeneration.coordinates;
+		routeElevations = beforeGeneration.elevations;
+		implicatedWaypoints = beforeGeneration.implicated;
+		strictOutcome = beforeGeneration.strictOutcome;
+		beforeGeneration = null;
+		markers = waypoints.map((w, i) => createWaypointMarker(w, i, implicatedWaypoints.has(i)));
 		updateMarkerStyles();
 		updateRouteLine();
+		updateDistanceMarkers();
 		updateStraightLine();
+		if (routeCoordinates.length >= 2) emitUpdate();
+		else scheduleAutoRoute();
 	}
 
 	function collapseGeneratedScaffolding(
