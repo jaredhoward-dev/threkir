@@ -11,17 +11,21 @@
 --     the caller, in either direction. The condition sits beside the opt-out
 --     and shadow-hidden ones, before the limit, so a hidden runner takes no
 --     place in the page and reads exactly like a name that matches no one.
---   * `blocked_with_me(ids)` answers, for ids the caller supplies, which of
---     them have a block with the caller. It is the read the suggestion and
---     pasted-id paths use in place of the `user_blocks` select, since neither
+--   * `visible_people(ids)` returns, of the ids the caller supplies, the ones
+--     they may be shown. It is the read the suggestion, pasted-id and mention
+--     link paths use in place of the `user_blocks` select, since none of them
 --     goes through the search function.
 --
--- What `blocked_with_me` can tell a caller: that a block exists between them
--- and an id they already hold. It answers for `auth.uid()` only, never for a
--- pair, returns no direction and no row from `user_blocks`, and takes at most
--- 500 ids a call. A caller who knows they did not block someone can infer the
--- other side did; every surface that hides one party from the other already
--- allows that inference.
+-- What `visible_people` tells a caller: an id that is missing, shadow-hidden
+-- or on either side of a block with them is left out, and the answer does not
+-- say which. The caller's own id is always returned, or a shadow-hidden runner
+-- could learn that they are. It answers for `auth.uid()` only and takes at
+-- most 500 ids a call.
+--
+-- What it does not do is keep a block secret from someone who sets out to find
+-- it. A signed-in runner can read `user_profiles` directly, so an id with a
+-- profile there and no place in this answer has a block with them; and
+-- `is_blocked_either_way(self, x)` still answers one pair at a time.
 --
 -- ── Locks (docs/backend/migration_locks.md) ──
 -- Functions only: no table lock, no rows written.
@@ -87,7 +91,7 @@ revoke all on function public.search_user_profiles(text, int) from public;
 revoke execute on function public.search_user_profiles(text, int) from anon;
 grant execute on function public.search_user_profiles(text, int) to authenticated;
 
-create or replace function public.blocked_with_me(p_user_ids uuid[])
+create or replace function public.visible_people(p_user_ids uuid[])
 returns table (user_id uuid)
 language plpgsql
 stable
@@ -104,20 +108,26 @@ begin
     raise exception 'at most 500 ids a call' using errcode = '22023';
   end if;
   return query
-    select b.blocked_id
-      from public.user_blocks b
-     where b.blocker_id = v_me
-       and b.blocked_id = any (p_user_ids)
-    union
-    select b.blocker_id
-      from public.user_blocks b
-     where b.blocked_id = v_me
-       and b.blocker_id = any (p_user_ids);
+    select u.id
+      from public.user_profiles u
+     where u.id = any (p_user_ids)
+       and (
+         u.id = v_me
+         or (
+           u.shadow_hidden = false
+           and not exists (
+             select 1
+               from public.user_blocks b
+              where (b.blocker_id = v_me and b.blocked_id = u.id)
+                 or (b.blocker_id = u.id and b.blocked_id = v_me)
+           )
+         )
+       );
 end;
 $$;
 
 -- Named, because the hosted image's default privileges hand anon an EXECUTE
 -- entry by name that a revoke from PUBLIC leaves in place. `mcp_connector`
 -- gets none: no connector tool lists people (decisions § 3036).
-revoke execute on function public.blocked_with_me(uuid[]) from public, anon;
-grant execute on function public.blocked_with_me(uuid[]) to authenticated, service_role;
+revoke execute on function public.visible_people(uuid[]) from public, anon;
+grant execute on function public.visible_people(uuid[]) to authenticated, service_role;

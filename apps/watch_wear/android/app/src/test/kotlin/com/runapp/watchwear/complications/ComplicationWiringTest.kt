@@ -172,7 +172,10 @@ class ComplicationWiringTest {
             ?: error("no checkLastRunDeletedElsewhere in RunViewModel")
         val refresh = launcher.indexOf("refreshIfExpired(")
         assertTrue("the token is renewed first", refresh in 0 until launcher.indexOf("forgetLastRunIfDeletedElsewhere()"))
-        assertTrue("under the drain's lock", launcher.substring(0, refresh).contains("drainMutex.withLock"))
+        assertTrue(
+            "a cancelled check's request runs on, and the next account's sign-in waits for that lock",
+            !launcher.contains("drainMutex.withLock"),
+        )
         val sync = Regex("""fun sync\(\)\s*\{[\s\S]*?\n    \}""").find(viewModel)?.value
             ?: error("no sync() in RunViewModel")
         assertTrue(sync.contains("checkLastRunDeletedElsewhere(refreshFirst = true)"))

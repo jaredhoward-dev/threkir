@@ -16,6 +16,7 @@ class _FakePostgrest extends http.BaseClient {
   var coMembers = <String>[];
   var blocked = <String>[];
   var blocksFail = false;
+  var visibleIsEmpty = false;
 
   static List<String> _inList(http.BaseRequest request, String column) => [
     for (final m in RegExp(r'[\w-]+').allMatches(
@@ -48,20 +49,21 @@ class _FakePostgrest extends http.BaseClient {
           : [
               {'club_id': 'c1'},
             ];
-    } else if (path.endsWith('/rpc/blocked_with_me')) {
+    } else if (path.endsWith('/rpc/visible_people')) {
       if (blocksFail) {
         status = 500;
         reply = {'message': 'boom', 'code': 'XX000'};
       } else {
         final asked = _askedIds(request);
         reply = [
-          for (final id in blocked)
-            if (asked.contains(id)) {'user_id': id},
+          for (final id in asked)
+            if (!visibleIsEmpty && !blocked.contains(id)) {'user_id': id},
         ];
       }
     } else if (path.endsWith('/user_profiles')) {
+      final byHandle = request.url.queryParameters.containsKey('handle');
       reply = [
-        for (final id in _inList(request, 'id'))
+        for (final id in _inList(request, byHandle ? 'handle' : 'id'))
           {'id': id, 'display_name': id, 'avatar_url': null, 'handle': id},
       ];
     }
@@ -119,7 +121,7 @@ void main() {
     final found = await api.searchPeople('a');
 
     expect({for (final p in found) p.id}, {'ann', 'cat'});
-    final blockRead = reads('rpc/blocked_with_me').single;
+    final blockRead = reads('rpc/visible_people').single;
     expect(blockRead.method, 'POST');
     expect(_FakePostgrest._askedIds(blockRead), ['ann', 'bob', 'cat']);
     expect(
@@ -148,6 +150,15 @@ void main() {
     final suggested = await api.fetchSuggestedPeople();
 
     expect([for (final p in suggested) p.id], ['ann']);
+  });
+
+  test('suggestions are empty, not a failed read, when a block hides everyone',
+      () async {
+    fake
+      ..coMembers = ['ann']
+      ..blocked = ['ann'];
+
+    expect(await api.fetchSuggestedPeople(), isEmpty);
   });
 
   test('search throws and reads no profile when the blocks cannot be read',
@@ -184,9 +195,39 @@ void main() {
 
     final suggested = await api.fetchSuggestedPeople(limit: 600);
 
-    final asks = reads('rpc/blocked_with_me');
+    final asks = reads('rpc/visible_people');
     expect([for (final r in asks) _FakePostgrest._askedIds(r).length], [500, 1]);
     expect({for (final p in suggested) p.id}, isNot(contains('u500')));
+  });
+
+  test('a mentioned handle with a block either way resolves like one nobody has',
+      () async {
+    fake.blocked = ['ann'];
+
+    expect(await api.resolveMentionHandles(['ann', 'bob']), {'bob': 'bob'});
+    expect(_FakePostgrest._askedIds(reads('rpc/visible_people').single), [
+      'ann',
+      'bob',
+    ]);
+    expect(reads('user_blocks'), isEmpty);
+  });
+
+  test('no mentioned handle resolves when the blocks cannot be read', () async {
+    fake.blocksFail = true;
+
+    await expectLater(
+      api.resolveMentionHandles(['ann']),
+      throwsA(isA<PostgrestException>()),
+    );
+  });
+
+  test('a person the server does not name is not shown', () async {
+    fake
+      ..searchHits = ['ann']
+      ..visibleIsEmpty = true;
+
+    expect(await api.searchPeople('a'), isEmpty);
+    expect(await api.resolveMentionHandles(['ann']), isEmpty);
   });
 
   test('search works again once the blocks can be read', () async {

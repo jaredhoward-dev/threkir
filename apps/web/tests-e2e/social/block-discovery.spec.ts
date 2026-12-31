@@ -7,7 +7,7 @@ import { USER_A, USER_B } from '../fixtures/users';
  * /social?tab=people — a blocked pair must not find each other in discovery.
  *
  * `search_user_profiles` leaves out every profile with a block between it and
- * the caller, and the hydrate step asks `blocked_with_me` for the suggestion
+ * the caller, and the hydrate step asks `visible_people` for the suggestion
  * and pasted-id paths (migration 20280807100000, decisions § 3643). Both
  * directions are pinned: the viewer's own block, and a block made by the
  * other runner, which the viewer's session cannot read from `user_blocks`.

@@ -5894,43 +5894,46 @@ class ApiClient {
     return hydrated.take(limit).toList();
   }
 
-  /// The server's cap on `blocked_with_me`'s id list (migration
+  /// The server's cap on `visible_people`'s id list (migration
   /// 20280807100000).
-  static const _blockedWithMeMaxIds = 500;
+  static const _visiblePeopleMaxIds = 500;
 
-  /// The subset of [candidateIds] with no block between them and the viewer,
-  /// in either direction, read before any profile is. `blocked_with_me` is a
-  /// definer read that answers for the caller only: RLS shows a client its
-  /// own blocks and never who blocked it, so a `user_blocks` select left a
-  /// runner able to find someone who had blocked them (decisions § 3643). A
+  /// The subset of [candidateIds] the viewer may be shown: no block between
+  /// them in either direction, and an account that exists and is not hidden.
+  /// `visible_people` is a definer read that answers for the caller only: RLS
+  /// shows a client its own blocks and never who blocked it, so a
+  /// `user_blocks` select left a runner able to find someone who had blocked
+  /// them (decisions § 3643). Only an id the server returned is kept, and a
   /// read that fails throws, so People search and suggestions show their
-  /// Retry row and no one (decisions § 3620). Mirrors `filterOutBlocked` in
+  /// Retry row and no one (decisions § 3620). Mirrors `keepVisiblePeople` in
   /// `apps/web/src/lib/core/data.ts`.
-  Future<List<String>> _filterOutBlocked(List<String> candidateIds) async {
-    final blocked = <String>{};
-    for (final part in chunkList(candidateIds, _blockedWithMeMaxIds)) {
+  Future<List<String>> _keepVisiblePeople(List<String> candidateIds) async {
+    final visible = <String>{};
+    for (final part in chunkList(candidateIds, _visiblePeopleMaxIds)) {
       final rows = await _client
-          .rpc('blocked_with_me', params: {'p_user_ids': part});
+          .rpc('visible_people', params: {'p_user_ids': part});
       for (final r in rows as List) {
-        blocked.add((r as Map<String, dynamic>)['user_id'] as String);
+        visible.add((r as Map<String, dynamic>)['user_id'] as String);
       }
     }
     return [
       for (final id in candidateIds)
-        if (!blocked.contains(id)) id,
+        if (visible.contains(id)) id,
     ];
   }
 
+  /// Always a growable list: both callers sort it in place, and a `const []`
+  /// made "everyone here is blocked" throw where the web shows no one.
   Future<List<PeopleSuggestion>> _hydratePeopleSuggestions(
     List<String> candidateIds,
     String? viewerId, {
     required Map<String, int> sharedCounts,
   }) async {
-    if (candidateIds.isEmpty) return const [];
+    if (candidateIds.isEmpty) return [];
     final ids = viewerId == null
         ? candidateIds
-        : await _filterOutBlocked(candidateIds);
-    if (ids.isEmpty) return const [];
+        : await _keepVisiblePeople(candidateIds);
+    if (ids.isEmpty) return [];
     final profilesF = readChunked(
       ids,
       (chunk) async => _client
@@ -6805,6 +6808,9 @@ class ApiClient {
 
   /// Resolve mentioned handles to profile ids so a comment can link the ones
   /// that name a real runner. Handles are stored lowercase (decisions § 269).
+  /// A handle whose runner has a block with the viewer, either way, is absent
+  /// like one nobody has; when that cannot be checked this throws, and the
+  /// comment draws every handle as plain text (decisions § 3643).
   Future<Map<String, String>> resolveMentionHandles(List<String> handles) async {
     final wanted = handles.map((h) => h.toLowerCase()).toSet().take(200).toList();
     if (wanted.isEmpty) return const {};
@@ -6815,9 +6821,13 @@ class ApiClient {
           .select('${UserProfileRow.colId}, ${UserProfileRow.colHandle}')
           .inFilter(UserProfileRow.colHandle, chunk),
     );
+    final visible = (await _keepVisiblePeople([
+      for (final r in rows) r[UserProfileRow.colId] as String,
+    ])).toSet();
     return {
       for (final r in rows)
-        if (r[UserProfileRow.colHandle] is String)
+        if (r[UserProfileRow.colHandle] is String &&
+            visible.contains(r[UserProfileRow.colId]))
           r[UserProfileRow.colHandle] as String: r[UserProfileRow.colId] as String,
     };
   }
