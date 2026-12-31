@@ -13,7 +13,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /// The deleted-run check runs as its own job: never two at once, and a
-/// sign-out ends it without waiting for its reads (decisions § 3648).
+/// sign-out ends it without waiting for its reads (decisions § 3649).
 class OneAtATimeTest {
 
     private fun withScope(block: suspend (CoroutineScope) -> Unit) = runBlocking {

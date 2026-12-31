@@ -536,7 +536,7 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
     private fun launchGuarded(block: suspend CoroutineScope.() -> Unit): Job =
         viewModelScope.launch(crashGuard, block = block)
 
-    /// The deleted-run check (decisions § 3621), kept off every other job.
+    /// The deleted-run check (decisions § 3621, § 3649), kept off every other job.
     private val lastRunCheck = OneAtATime { block -> launchGuarded(block) }
 
     private var queueWatchJob: Job? = null
@@ -2077,6 +2077,9 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
         if (!s.isExpired()) return
         try {
             val refreshed = supabase.refreshAccessToken()
+            // Signed out meanwhile: saving would sign the account back in at
+            // the next start.
+            if (supabase.authedUserId != s.userId) return
             sessionStore.save(
                 s.copy(
                     accessToken = refreshed.accessToken,
@@ -2093,6 +2096,7 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
             // keeps the two endpoints' identical status codes from reaching
             // the wrist as the same sentence (decisions § 1492).
             Log.e(TAG, "token refresh failed", e)
+            if (supabase.authedUserId != s.userId) return
             _state.value = _state.value.copy(authFault = refreshFaultFor(e))
         }
     }
