@@ -75,7 +75,7 @@ export const guide: Guide = {
 				},
 				{
 					type: 'p',
-					text: 'If your coach gave you the plan and has already seen the change, Threkir tells them you kept the original week.',
+					text: 'If your coach gave you the plan and has already seen the change, Threkir tells them when at least one session goes back.',
 				},
 			],
 		},
