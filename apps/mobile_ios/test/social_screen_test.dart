@@ -2,8 +2,9 @@
 // Widget tests for SocialScreen, the Social bottom-nav hub. Pins the hub's
 // contract: the five tabs in the order `Feed · Clubs · Events · Challenges ·
 // People` (issue #1374, owner decision "Social tabs"), the one app bar with
-// the title, Messages (and its unread count) and the bell, the one FAB the
-// active tab hands it, and the tab selection a host or a link drives.
+// the title, Messages (and its unread count), the bell and the showing tab's
+// ⋮ (New club, Create challenge), no floating button, and the tab selection a
+// host or a link drives.
 //
 // Each tab's content is exercised by its own suite (feed_screen_test,
 // clubs_screen_test, discover_screen_test, challenges_screen_test,
@@ -16,6 +17,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:ui_kit/ui_kit.dart' show HubMenu;
 
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/local_route_store.dart';
@@ -206,16 +208,20 @@ void main() {
     expect(find.byType(MessagesScreen), findsOneWidget);
   });
 
-  testWidgets('the hub shows the active tab\'s primary action as its one FAB',
-      (tester) async {
+  // Decisions § 3607: New club and Create challenge floated over their
+  // lists while every other tab's occasional actions were behind the ⋮.
+  testWidgets('no tab floats a button; New club and Create challenge are '
+      'rows of the hub\'s ⋮, after Messages and the bell', (tester) async {
     await tester.pumpWidget(_wrap(await _socialScreen()));
     await _settle(tester);
     expect(find.byType(FloatingActionButton), findsNothing, reason: 'Feed');
+    final more = find.descendant(
+        of: find.byType(HubMenu), matching: find.byTooltip('More'));
 
-    for (final (label, fab) in [
-      ('Clubs', 'New club'),
+    for (final (label, row) in [
+      ('Clubs', ('clubs-new-club', 'New club')),
       ('Events', null),
-      ('Challenges', 'Create challenge'),
+      ('Challenges', ('challenges-create', 'Create challenge')),
       ('People', null),
       ('Feed', null),
     ]) {
@@ -223,13 +229,28 @@ void main() {
       await tester.tap(_tab(label));
       await _settle(tester);
       await tester.pump(const Duration(milliseconds: 400));
-      if (fab == null) {
-        expect(find.byType(FloatingActionButton), findsNothing, reason: label);
-      } else {
-        expect(find.byType(FloatingActionButton), findsOneWidget,
-            reason: label);
-        expect(find.widgetWithText(FloatingActionButton, fab), findsOneWidget);
-      }
+      expect(find.byType(FloatingActionButton), findsNothing, reason: label);
+      if (row == null) continue;
+      final (key, text) = row;
+      expect(find.text(text), findsNothing,
+          reason: '$label shows $text outside the menu');
+      expect(more, findsOneWidget, reason: '$label has no ⋮');
+      expect(
+          tester.getRect(more).left,
+          greaterThanOrEqualTo(tester
+              .getRect(find.byKey(const ValueKey('social-messages')))
+              .right),
+          reason: 'the ⋮ ends the title row');
+      await tester.tap(more);
+      await _settle(tester);
+      expect(
+          find.descendant(
+              of: find.byKey(ValueKey(key)), matching: find.text(text)),
+          findsOneWidget,
+          reason: '$text is not a row of $label\'s menu');
+      await tester.tapAt(const Offset(4, 4));
+      await _settle(tester);
+      expect(find.byKey(ValueKey(key)), findsNothing);
     }
   });
 

@@ -224,13 +224,32 @@ void main() {
       });
     }
 
-    testWidgets('renders the New club FAB with an add icon',
+    testWidgets('New club is the first row of the ⋮, not a floating button',
         (tester) async {
       await _pump(tester, _FakeSocial());
       await tester.pump();
-      expect(find.byType(FloatingActionButton), findsOneWidget);
-      expect(find.text('New club'), findsOneWidget);
-      expect(find.byIcon(Icons.add), findsOneWidget);
+      expect(find.byType(FloatingActionButton), findsNothing);
+
+      await tester.tap(find.byKey(const Key('hub-menu')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      final row = find.byKey(const ValueKey('clubs-new-club'));
+      expect(row, findsOneWidget);
+      expect(
+          tester
+              .widgetList<PopupMenuItem<int>>(find.byType(PopupMenuItem<int>))
+              .first
+              .key,
+          const ValueKey('clubs-new-club'));
+      expect(find.descendant(of: row, matching: find.text('New club')),
+          findsOneWidget);
+      expect(find.descendant(of: row, matching: find.byIcon(Icons.add)),
+          findsOneWidget);
+      expect(
+          find.descendant(
+              of: row,
+              matching: find.text('Start a club for the people you run with.')),
+          findsOneWidget);
     });
 
     testWidgets('switching to the Browse tab reveals the search field',
