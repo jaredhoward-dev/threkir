@@ -2177,8 +2177,9 @@ class SocialService extends ChangeNotifier {
   }
 
   /// [e] with its going count and the viewer's answer read again, and nothing
-  /// else: the Retry beside an unread one. What still cannot be read stays
-  /// marked unread.
+  /// else: the Retry beside an unread one. What this read cannot learn keeps
+  /// the value [e] already had, so a failed reread never turns a known count
+  /// or answer into an unread one.
   Future<EventView> rereadEventAnswers(EventView e) async {
     final uid = _uid;
     final at = e.nextInstanceStart;
@@ -2189,9 +2190,9 @@ class SocialService extends ChangeNotifier {
           : _readViewerRsvp(e.row.id, uid, at),
     ).wait;
     return e.withAnswers(
-      goingCount: count,
-      viewerRsvp: mine.status,
-      viewerRsvpKnown: mine.known,
+      goingCount: count ?? e.goingCount,
+      viewerRsvp: mine.known ? mine.status : e.viewerRsvp,
+      viewerRsvpKnown: mine.known || e.viewerRsvpKnown,
     );
   }
 

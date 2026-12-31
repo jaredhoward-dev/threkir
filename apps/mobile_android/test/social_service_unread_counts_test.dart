@@ -323,6 +323,49 @@ void main() {
       await expectLater(read(), throwsA(isA<PostgrestException>()));
     });
 
+    test('cancellations that never answer still read the event, marked '
+        'unchecked', () async {
+      stalled = {'cancellations'};
+      going = 2;
+      answer = 'going';
+      final e = await quick()
+          .fetchEventById('e1')
+          .timeout(const Duration(seconds: 5));
+      expect(e?.cancellationsKnown, isFalse);
+      expect(e?.goingCount, 2);
+      expect(e?.viewerRsvp, 'going');
+    });
+
+    test('a reread that fails keeps a count and an answer already known',
+        () async {
+      going = 4;
+      answer = 'going';
+      final known = (await read())!;
+      countStatus = 500;
+      rsvpStatus = 500;
+      final e =
+          await SocialService.withClient(client).rereadEventAnswers(known);
+      expect(e.goingCount, 4);
+      expect(e.viewerRsvp, 'going');
+      expect(e.viewerRsvpKnown, isTrue);
+    });
+
+    test('a reread that learns only the count keeps the answer unread, and '
+        'one that learns only the answer keeps the known count', () async {
+      going = 4;
+      rsvpStatus = 500;
+      final half = (await read())!;
+      expect(half.goingCount, 4);
+      expect(half.viewerRsvpKnown, isFalse);
+      countStatus = 500;
+      rsvpStatus = 200;
+      answer = 'maybe';
+      final e = await SocialService.withClient(client).rereadEventAnswers(half);
+      expect(e.goingCount, 4);
+      expect(e.viewerRsvp, 'maybe');
+      expect(e.viewerRsvpKnown, isTrue);
+    });
+
     test('the reread brings an answer and a count that failed before',
         () async {
       countStatus = 500;
