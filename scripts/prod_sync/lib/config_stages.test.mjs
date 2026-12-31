@@ -3,8 +3,10 @@
 // an absent entry is never touched, that a dry run writes nothing, that the
 // function env stage reads only digests and prints only booleans, that a cron
 // entry is invoked once when armed and its status checked, and that an ops
-// task runs once and refuses a changed file. The SQL itself is pinned against
-// a database by apps/backend/supabase/tests/prod_config_sync_test.sql.
+// task runs once and refuses a changed file. The functions the SQL calls are
+// pinned against a database by apps/backend/supabase/tests/prod_config_sync_test.sql,
+// and the two notice stages' own statements by prod_config_notice_stages_test.sql
+// (./notice_stage_pgtap.mjs writes them into it).
 // Run: node --test scripts/prod_sync/lib/config_stages.test.mjs
 
 import assert from 'node:assert/strict';
