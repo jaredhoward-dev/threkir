@@ -6330,6 +6330,7 @@
   "planAdjustKept": "元の週に戻しました。",
   "planAdjustKeptSome": "{total, plural, other{{total}件中{restored}件のランを元に戻しました。}}ほかのランは実施済みか、変更されています。",
   "planAdjustKeptNone": "元に戻せるものはありませんでした。それらのランは実施済みか、変更されています。",
+  "planAdjustCoachTold": "この変更はコーチに通知され、コーチも内容を確認できます。",
   "planAdjustState": "{day}・{workout}",
   "planAdjustKeepFailed": "元の週に戻せませんでした：{error}",
   "planAdjustFailed": "プランを調整できませんでした：{error}",

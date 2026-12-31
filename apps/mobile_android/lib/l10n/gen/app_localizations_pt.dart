@@ -24043,6 +24043,10 @@ class AppLocalizationsPt extends AppLocalizations {
       'Não foi possível repor nada. Essas corridas já estão feitas ou foram alteradas.';
 
   @override
+  String get planAdjustCoachTold =>
+      'O seu treinador é avisado desta alteração e pode vê-la.';
+
+  @override
   String planAdjustState(String day, String workout) {
     return '$day · $workout';
   }
@@ -54007,6 +54011,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get planAdjustKeptNone =>
       'Não foi possível restaurar nada. Essas corridas já foram feitas ou mudaram.';
+
+  @override
+  String get planAdjustCoachTold =>
+      'Seu treinador é avisado desta mudança e pode vê-la.';
 
   @override
   String planAdjustState(String day, String workout) {

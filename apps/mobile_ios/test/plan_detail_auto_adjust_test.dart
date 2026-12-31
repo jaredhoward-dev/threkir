@@ -1,3 +1,4 @@
+import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart' hide Route;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -224,6 +225,43 @@ class _Api implements PlanAdjustmentsApi {
   }
 }
 
+/// The runner's active coach links, as `fetchMyCoaches` answers them.
+class _Coaches extends ApiClient {
+  _Coaches({this.active = const [], this.error});
+  final List<String> active;
+  final Object? error;
+  int asks = 0;
+
+  @override
+  String? get userId => _uid;
+
+  @override
+  Future<List<CoachAthleteLink>> fetchMyCoaches() async {
+    asks++;
+    if (error != null) throw error!;
+    return [
+      for (final id in active)
+        CoachAthleteLink(
+          id: 'link-$id',
+          status: 'active',
+          note: null,
+          createdAt: DateTime.utc(2026, 1, 1),
+          acceptedAt: DateTime.utc(2026, 1, 2),
+          userId: id,
+          displayName: null,
+          avatarUrl: null,
+        ),
+    ];
+  }
+
+  @override
+  Future<List<PlanChangeRequestRow>> fetchPlanChangeRequests({
+    String? planId,
+    String? partnerId,
+  }) async =>
+      const [];
+}
+
 class _Pumped {
   _Pumped(this.l10n, this.training);
   final AppLocalizations l10n;
@@ -249,6 +287,7 @@ Future<_Pumped> _pump(
   PlanReview? openReview,
   bool missAnswered = false,
   String? coachId,
+  _Coaches? coaches,
   ({DateTime startedAt, DateTime endedAt})? lastPause,
 }) async {
   tester.view.physicalSize = const Size(420, 4000);
@@ -269,6 +308,7 @@ Future<_Pumped> _pump(
       viewerIdOverride: viewerId,
       now: () => _today,
       planAdjustmentsApi: api,
+      planChangeApi: coaches,
       loadPro: () async {
         pumped.proAsks++;
         if (proError != null) throw proError;
@@ -298,6 +338,7 @@ Future<_Pumped> _pump(
 final _card = find.byKey(const Key('planAdjustmentCard'));
 final _freeLine = find.byKey(const Key('planAdjustFreeLine'));
 final _keep = find.byKey(const Key('planAdjustKeep'));
+final _coachTold = find.byKey(const Key('planAdjustCoachTold'));
 
 /// Lets the adjustment sync and the reloads it starts run dry.
 Future<void> _settle(WidgetTester tester) async {
@@ -424,6 +465,56 @@ void main() {
 
     expect(api.applyCalls, 1);
     expect(_freeLine, findsNothing);
+  });
+
+  testWidgets('a coach-assigned plan with that coach still linked: the card '
+      'says the coach is told and can see it', (tester) async {
+    final coaches = _Coaches(active: ['coach-1']);
+    final pumped = await _pump(tester, _Api(),
+        pro: true, coachId: 'coach-1', coaches: coaches);
+    await pumpUntil(tester, () => tester.any(_coachTold),
+        describe: 'the coach sentence');
+
+    expect(_card, findsOneWidget);
+    expect(find.text(pumped.l10n.planAdjustCoachTold), findsOneWidget);
+  });
+
+  testWidgets('a plan the runner made: no coach sentence, and no one is asked',
+      (tester) async {
+    final coaches = _Coaches(active: ['coach-1']);
+    await _pump(tester, _Api(), pro: true, coaches: coaches);
+    await pumpUntil(tester, () => tester.any(_card),
+        describe: 'the adjustment card');
+    await _settle(tester);
+
+    expect(_coachTold, findsNothing);
+    expect(coaches.asks, 0);
+  });
+
+  testWidgets('the link with the assigning coach has ended: no coach sentence',
+      (tester) async {
+    final coaches = _Coaches(active: ['coach-2']);
+    await _pump(tester, _Api(),
+        pro: true, coachId: 'coach-1', coaches: coaches);
+    await pumpUntil(tester, () => tester.any(_card) && coaches.asks > 0,
+        describe: 'the adjustment card and the coach lookup');
+    await _settle(tester);
+
+    expect(_coachTold, findsNothing);
+  });
+
+  testWidgets('the coach lookup fails: the card stands without the sentence',
+      (tester) async {
+    final coaches = _Coaches(error: StateError('offline'));
+    final api = _Api();
+    await _pump(tester, api, pro: true, coachId: 'coach-1', coaches: coaches);
+    await pumpUntil(tester, () => tester.any(_card) && coaches.asks > 0,
+        describe: 'the adjustment card and the coach lookup');
+    await _settle(tester);
+
+    expect(_coachTold, findsNothing);
+    expect(_keep, findsOneWidget);
+    expect(api.applyCalls, 1);
   });
 
   testWidgets('the card links its help guide', (tester) async {
@@ -847,7 +938,7 @@ void main() {
         home: Scaffold(
           body: SingleChildScrollView(
             padding: const EdgeInsets.all(16),
-            child: PlanAdjustmentCard(controller: controller),
+            child: PlanAdjustmentCard(controller: controller, coachTold: true),
           ),
         ),
       ));
@@ -862,6 +953,7 @@ void main() {
         await pumpCard(tester, pro: true, locale: locale);
         expect(_card, findsOneWidget);
         expect(_keep, findsOneWidget);
+        expect(_coachTold, findsOneWidget);
         expect(tester.takeException(), isNull);
       });
 

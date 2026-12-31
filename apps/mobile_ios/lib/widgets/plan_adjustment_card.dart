@@ -24,10 +24,16 @@ class PlanAdjustmentCard extends StatelessWidget {
   /// Replaces the free runner's link to the Pro screen; a test seam.
   final VoidCallback? onSeePro;
 
+  /// True when a coach assigned the plan and is still the runner's coach:
+  /// the server tells that coach of each adjustment and lets them read it,
+  /// and the card says so.
+  final bool coachTold;
+
   const PlanAdjustmentCard({
     super.key,
     required this.controller,
     this.onSeePro,
+    this.coachTold = false,
   });
 
   static String _why(AppLocalizations l10n, String trigger) =>
@@ -138,6 +144,14 @@ class PlanAdjustmentCard extends StatelessWidget {
                           lineText(l10n, line, tag),
                           key: ValueKey('planAdjustLine-${line.workoutId}'),
                           style: theme.textTheme.bodySmall,
+                        ),
+                      ],
+                      if (coachTold) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          l10n.planAdjustCoachTold,
+                          key: const Key('planAdjustCoachTold'),
+                          style: muted,
                         ),
                       ],
                     ],

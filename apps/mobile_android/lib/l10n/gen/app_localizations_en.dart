@@ -23762,6 +23762,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Nothing could be put back. Those runs are already done or have changed.';
 
   @override
+  String get planAdjustCoachTold =>
+      'Your coach is told about this change and can see it.';
+
+  @override
   String planAdjustState(String day, String workout) {
     return '$day · $workout';
   }

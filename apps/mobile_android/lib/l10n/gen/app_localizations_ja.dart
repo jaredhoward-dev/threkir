@@ -22250,6 +22250,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get planAdjustKeptNone => '元に戻せるものはありませんでした。それらのランは実施済みか、変更されています。';
 
   @override
+  String get planAdjustCoachTold => 'この変更はコーチに通知され、コーチも内容を確認できます。';
+
+  @override
   String planAdjustState(String day, String workout) {
     return '$day・$workout';
   }

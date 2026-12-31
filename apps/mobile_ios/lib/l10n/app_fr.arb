@@ -6330,6 +6330,7 @@
   "planAdjustKept": "Votre semaine d'origine est de retour.",
   "planAdjustKeptSome": "{total, plural, =1{Rétablies : {restored} sur 1 course.} other{Rétablies : {restored} sur {total} courses.}} Les autres sont déjà faites ou ont changé.",
   "planAdjustKeptNone": "Rien n'a pu être rétabli. Ces courses sont déjà faites ou ont changé.",
+  "planAdjustCoachTold": "Votre coach est informé de ce changement et peut le voir.",
   "planAdjustState": "{day} · {workout}",
   "planAdjustKeepFailed": "Impossible de rétablir votre semaine d'origine : {error}",
   "planAdjustFailed": "Impossible d'ajuster votre plan : {error}",
