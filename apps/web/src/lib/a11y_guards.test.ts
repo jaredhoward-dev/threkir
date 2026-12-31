@@ -364,12 +364,17 @@ test('accessibility: login inputs carry programmatically associated labels', () 
 	// and screen readers announce just "edit text". The password boxes
 	// are a component, which form_visible_label_guard cannot read.
 	const src = read('src/routes/login/+page.svelte');
-	for (const id of ['login-email', 'login-password']) {
+	for (const id of ['login-email', 'login-password', 'login-confirm-password']) {
 		assert.match(
 			src,
 			new RegExp(`<label\\s+for="${id}"[^>]*>`),
 			`login page must declare a <label for="${id}"> so the input ` +
 				'has a programmatically associated name.',
+		);
+		assert.match(
+			src,
+			new RegExp(`<label\\s+for="${id}"\\s+class="login-label">`),
+			`the <label for="${id}"> must be the visible login-label, not a hidden one.`,
 		);
 		assert.match(
 			src,
