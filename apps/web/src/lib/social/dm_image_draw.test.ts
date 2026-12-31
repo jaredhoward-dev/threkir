@@ -1,8 +1,14 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
-import { DM_IMAGE_SIGNED_URL_REFRESH_LEAD_SECONDS, DM_IMAGE_SIGNED_URL_SECONDS } from './dm_image.ts';
-import { DM_IMAGE_DRAW_MARGIN_SECONDS, dmImageDraw } from './dm_image_draw.ts';
+import {
+	DM_IMAGE_FAST_RECHECK_MS,
+	DM_IMAGE_SIGNED_URL_REFRESH_LEAD_SECONDS,
+	DM_IMAGE_SIGNED_URL_SECONDS,
+	DM_IMAGE_SLOW_RECHECK_MS,
+} from './dm_image.ts';
+import { DM_IMAGE_ARRIVAL_SIGN_TRIES, DM_IMAGE_DRAW_MARGIN_SECONDS, dmImageDraw, dmImageSignRetry } from './dm_image_draw.ts';
 
 const SIGNED = 1_800_000_000_000;
 const after = (seconds: number) => SIGNED + seconds * 1000;
@@ -40,4 +46,22 @@ test('the URL a renewal left in hand is always fresh enough to draw from', () =>
 
 test('a clock that went backwards signs again instead of trusting the age', () => {
 	assert.equal(dmImageDraw(true, SIGNED, after(-5)), 'sign');
+});
+
+test('a signing that fails on arrival is tried a few times fast, then the photo says it is unavailable', () => {
+	for (let failures = 1; failures < DM_IMAGE_ARRIVAL_SIGN_TRIES; failures++) {
+		assert.deepEqual(dmImageSignRetry(failures), { unavailable: false, againMs: DM_IMAGE_FAST_RECHECK_MS });
+	}
+	assert.deepEqual(dmImageSignRetry(DM_IMAGE_ARRIVAL_SIGN_TRIES), { unavailable: true, againMs: DM_IMAGE_SLOW_RECHECK_MS });
+	assert.deepEqual(dmImageSignRetry(DM_IMAGE_ARRIVAL_SIGN_TRIES + 20), { unavailable: true, againMs: DM_IMAGE_SLOW_RECHECK_MS });
+	assert.ok(DM_IMAGE_ARRIVAL_SIGN_TRIES * DM_IMAGE_FAST_RECHECK_MS <= 15_000, 'the empty box is short-lived');
+});
+
+test('the component shows a photo that cannot be signed on arrival as text, and draws every photo before print', () => {
+	const source = readFileSync(new URL('../components/DmImage.svelte', import.meta.url), 'utf8');
+	assert.match(source, /dmImageSignRetry\(\+\+signFails\)/);
+	assert.match(source, /view\.url && !\(failed && !src\)/);
+	assert.match(source, /\{:else if signing\}[\s\S]*?messages\.photoProcessing/);
+	assert.match(source, /addEventListener\('beforeprint', arrive\)/);
+	assert.match(source, /\{#if src\}\s*<img/, 'the <img> mounts only once it has a URL');
 });

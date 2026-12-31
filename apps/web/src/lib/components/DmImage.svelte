@@ -8,7 +8,7 @@
 		DM_IMAGE_SIGNED_URL_SECONDS,
 		dmImageRecheckMs,
 	} from '#lib/social/dm_image.ts';
-	import { DM_IMAGE_NEAR_MARGIN, dmImageDraw } from '#lib/social/dm_image_draw.ts';
+	import { DM_IMAGE_NEAR_MARGIN, dmImageDraw, dmImageSignRetry } from '#lib/social/dm_image_draw.ts';
 	import { thrownMessage } from '#lib/core/supabase_error.ts';
 
 	let { imageId }: { imageId: string } = $props();
@@ -30,6 +30,10 @@
 	let srcRetried = false;
 	let painted = false;
 	let failed = $state(false);
+	// A photo on screen that must be signed before it can draw says so, and
+	// one whose signing keeps failing says it is unavailable.
+	let signing = $state(false);
+	let signFails = 0;
 	let timer: ReturnType<typeof setTimeout> | null = null;
 	let checks = 0;
 	// Empty once the component is destroyed, so a read still in flight then
@@ -80,11 +84,19 @@
 				return;
 			}
 			if (!src || src === srcBad) src = v.url;
+			signing = false;
+			signFails = 0;
 			if (painted) checks = 0;
 			scheduleReady(RENEW_MS, id);
 		} catch (e) {
 			if (id !== current) return;
 			console.error('dm image read failed', thrownMessage(e));
+			if (view?.status === 'ready' && near && !src) {
+				const again = dmImageSignRetry(++signFails);
+				failed = again.unavailable;
+				scheduleReady(again.againMs, id);
+				return;
+			}
 			const next = nextCheck();
 			// After the fast phase a photo that never loaded says so, and the
 			// slow checks carry on in case the read comes back.
@@ -119,8 +131,12 @@
 	function arrive() {
 		near = true;
 		if (!current || src || view?.status !== 'ready' || !view.url) return;
-		if (dmImageDraw(near, signedAt, Date.now()) === 'draw') src = view.url;
-		else void load(current);
+		if (dmImageDraw(near, signedAt, Date.now()) === 'draw') {
+			src = view.url;
+			return;
+		}
+		signing = true;
+		void load(current);
 	}
 
 	function whenNear(node: HTMLElement) {
@@ -155,6 +171,8 @@
 		srcRetried = false;
 		painted = false;
 		failed = false;
+		signing = false;
+		signFails = 0;
 		void load(id);
 	});
 
@@ -168,13 +186,20 @@
 		return () => document.removeEventListener('visibilitychange', onVisibility);
 	});
 
+	// A photo never brought near the screen has drawn nothing; printing the
+	// thread gives each one its URL first.
+	$effect(() => {
+		window.addEventListener('beforeprint', arrive);
+		return () => window.removeEventListener('beforeprint', arrive);
+	});
+
 	onDestroy(() => {
 		current = '';
 		stop();
 	});
 </script>
 
-{#if view?.status === 'ready' && view.url}
+{#if view?.status === 'ready' && view.url && !(failed && !src)}
 	<a
 		class="photo"
 		href={view.url}
@@ -196,6 +221,10 @@
 				onload={srcPainted}
 				onerror={srcFailed}
 			/>
+		{:else if signing}
+			<span class="photo-note pending" data-testid="dm-photo-signing">
+				<span class="material-symbols" aria-hidden="true">hourglass_empty</span>{tr('messages.photoProcessing')}
+			</span>
 		{/if}
 	</a>
 {:else if view?.status === 'rejected'}
