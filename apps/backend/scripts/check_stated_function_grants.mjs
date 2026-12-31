@@ -396,7 +396,7 @@ export function serviceClients(source) {
     // Headers can carry a user's token, which PostgREST runs the call as.
     if (/headers|authorization/i.test(hit[0])) continue;
     const declaredAt = hit.index + hit[0].indexOf(name, 'const'.length);
-    const uses = code.matchAll(new RegExp(`(?<![\\w$.])${name.replace(/\$/g, '\\$')}(?![\\w$])`, 'g'));
+    const uses = code.matchAll(new RegExp(`(?<![\\w$.])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w$])`, 'g'));
     if ([...uses].every((use) => use.index === declaredAt || onlyReads(code, use.index, name.length))) found.add(name);
   }
   return found;
