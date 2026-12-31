@@ -32,6 +32,7 @@
 	import { NO_COURSE_PLACE, coursePlaceAfter, nextCutoffEta } from '#lib/runs/live_cutoff_eta.ts';
 	import { readSession } from '#lib/core/session.ts';
 	import { supabase } from '#lib/core/supabase.ts';
+	import { isEntityId } from '#lib/core/entity_id.ts';
 	import { dbError } from '#lib/core/supabase_error.ts';
 	import { TABLES } from '#lib/core/schema.ts';
 	import { hasAcceptedConsent } from '#lib/settings/consent.svelte.ts';
@@ -97,6 +98,7 @@
 	let isOwner = $state(false);
 	let expectedReturnIso = $state<string | null>(null);
 	let expectedReturnInput = $state('');
+	let expectedReturnUnread = $state(false);
 	let savingReturn = $state(false);
 	const expectedReturnDisplay = $derived(
 		expectedReturnIso
@@ -680,8 +682,10 @@
 		let row: Awaited<ReturnType<typeof fetchSafetyLiveRun>> = null;
 		try {
 			row = await fetchSafetyLiveRun(data.id, token);
-		} catch {
-			row = null;
+		} catch (e) {
+			console.warn('[live] safety run read failed', e);
+			status = 'error';
+			return false;
 		}
 		if (!row) {
 			status = 'link-closed';
@@ -703,6 +707,11 @@
 	}
 
 	async function ensureRunIsVisible(): Promise<boolean> {
+		// A mangled link is no run of ours; asked for, the server refuses it.
+		if (!isEntityId(data.id)) {
+			status = safetyToken ? 'link-closed' : 'not-found';
+			return false;
+		}
 		if (safetyToken) return ensureSafetyRunIsVisible(safetyToken);
 		// Visibility check: the spectator surface is a public-broadcast
 		// page, so the visible-runs set is exactly what `public_runs`
@@ -712,7 +721,12 @@
 			.select('id, user_id, started_at, duration_s, distance_m, route_id, concluded_at')
 			.eq('id', data.id)
 			.maybeSingle();
-		if (error || !row) {
+		if (error) {
+			console.warn('[live] run read failed', error);
+			status = 'error';
+			return false;
+		}
+		if (!row) {
 			status = 'not-found';
 			return false;
 		}
@@ -784,21 +798,26 @@
 						});
 
 			isOwner = viewerId != null && viewerId === row.user_id;
-			if (isOwner) {
-				// The owner can read their own run row (RLS), so seed the
-				// current override — public_runs doesn't carry metadata.
-				const { data: mine } = await supabase
-					.from(TABLES.runs)
-					.select('metadata')
-					.eq('id', data.id)
-					.maybeSingle();
-				const stored = (mine?.metadata as Record<string, unknown> | null)?.[
-					'expected_return_at'
-				];
-				setExpectedReturnLocal(typeof stored === 'string' ? stored : null);
-			}
+			if (isOwner) await loadExpectedReturn();
 		}
 		return true;
+	}
+
+	// The owner can read their own run row (RLS), so seed the current
+	// override — public_runs doesn't carry metadata.
+	async function loadExpectedReturn() {
+		const { data: mine, error } = await supabase
+			.from(TABLES.runs)
+			.select('metadata')
+			.eq('id', data.id)
+			.maybeSingle();
+		expectedReturnUnread = error !== null;
+		if (error) {
+			console.warn('[live] return time read failed', error);
+			return;
+		}
+		const stored = (mine?.metadata as Record<string, unknown> | null)?.['expected_return_at'];
+		setExpectedReturnLocal(typeof stored === 'string' ? stored : null);
 	}
 
 	// datetime-local <-> ISO. The input is naive local time; convert to a
@@ -811,6 +830,7 @@
 	}
 
 	function setExpectedReturnLocal(iso: string | null) {
+		expectedReturnUnread = false;
 		expectedReturnIso = iso;
 		expectedReturnInput = iso ? isoToLocalInput(iso) : '';
 	}
@@ -1009,64 +1029,71 @@
 		authSub = supabase.auth.onAuthStateChange((_event, session) => {
 			currentAccessToken = session?.access_token ?? null;
 		}).data.subscription;
-		(async () => {
-			currentAccessToken =
-				(await readSession()).session?.access_token ?? null;
-			if (!(await ensureRunIsVisible())) return;
-			const run = visibleRun;
-			if (!run) return;
-			void loadRouteCutoffs(run);
-			// A stamped concluded_at is the positive terminal signal and
-			// wins over the pings — the recorder now keeps them, so
-			// statusAfterHydrate would otherwise read a concluded run as
-			// still live. isFinishedStale stays as the belt-and-braces
-			// inference for older runs saved before the marker existed.
-			const ending = liveEnding({ concludedAtMs, durationS: run.duration_s, lastPingAtMs });
-			if (ending === 'finished' || isFinishedStale(run.started_at, run.duration_s, Date.now())) {
-				freezeOnSavedTotals(run);
-				// Best-effort backlog hydrate so the map still gets the
-				// trace shape, but don't open realtime — the run is over.
-				await hydrateBacklog();
-				status = 'finished';
-				return;
-			}
-			// Subscribe BEFORE reading the backlog: a ping written between the
-			// two reached neither when the backlog came first.
-			subscribeLive();
-			backlogDone = hydrateBacklog();
-			const read = await backlogDone;
-			if (transportsTornDown) return;
-			if (run.concluded_at) {
-				applyEnding(run);
-				if (status === 'share-ended') return;
-			}
-			// Not read yet: stay on "connecting" and let `checkQuietFeed` ask again.
-			if (read === null && tracePings.length === 0) return;
-			const hadBacklog = tracePings.length > 0 || read === true;
-			const next = statusAfterHydrate({
-				startedAtIso: run.started_at,
-				durationS: run.duration_s,
-				hadBacklog,
-				nowMs: Date.now(),
-			});
-			if (next === 'finished') {
-				// Belt-and-braces no-backlog path: no concluded_at marker
-				// caught this above (an old run predating the marker, or one
-				// whose pings the 48h retention cron already cleaned) and the
-				// saved end has passed with no surviving pings. Freeze on the
-				// saved totals — this used to fall through to the synthesised
-				// demo loop (issue #603). The recorder no longer wipes pings
-				// on stop, so the common just-finished case is now caught by
-				// the concluded_at branch above with the trace intact.
-				teardownTransports();
-				freezeOnSavedTotals(run);
-				status = 'finished';
-				return;
-			}
-			if (next === 'live') status = statusOnPing(status);
-			else if (status === 'connecting') status = 'waiting-gps';
-		})();
+		void openRun();
 	});
+
+	async function openRun() {
+		currentAccessToken =
+			(await readSession()).session?.access_token ?? null;
+		if (!(await ensureRunIsVisible())) return;
+		const run = visibleRun;
+		if (!run) return;
+		void loadRouteCutoffs(run);
+		// A stamped concluded_at is the positive terminal signal and
+		// wins over the pings — the recorder now keeps them, so
+		// statusAfterHydrate would otherwise read a concluded run as
+		// still live. isFinishedStale stays as the belt-and-braces
+		// inference for older runs saved before the marker existed.
+		const ending = liveEnding({ concludedAtMs, durationS: run.duration_s, lastPingAtMs });
+		if (ending === 'finished' || isFinishedStale(run.started_at, run.duration_s, Date.now())) {
+			freezeOnSavedTotals(run);
+			// Best-effort backlog hydrate so the map still gets the
+			// trace shape, but don't open realtime — the run is over.
+			await hydrateBacklog();
+			status = 'finished';
+			return;
+		}
+		// Subscribe BEFORE reading the backlog: a ping written between the
+		// two reached neither when the backlog came first.
+		subscribeLive();
+		backlogDone = hydrateBacklog();
+		const read = await backlogDone;
+		if (transportsTornDown) return;
+		if (run.concluded_at) {
+			applyEnding(run);
+			if (status === 'share-ended') return;
+		}
+		// Not read yet: stay on "connecting" and let `checkQuietFeed` ask again.
+		if (read === null && tracePings.length === 0) return;
+		const hadBacklog = tracePings.length > 0 || read === true;
+		const next = statusAfterHydrate({
+			startedAtIso: run.started_at,
+			durationS: run.duration_s,
+			hadBacklog,
+			nowMs: Date.now(),
+		});
+		if (next === 'finished') {
+			// Belt-and-braces no-backlog path: no concluded_at marker
+			// caught this above (an old run predating the marker, or one
+			// whose pings the 48h retention cron already cleaned) and the
+			// saved end has passed with no surviving pings. Freeze on the
+			// saved totals — this used to fall through to the synthesised
+			// demo loop (issue #603). The recorder no longer wipes pings
+			// on stop, so the common just-finished case is now caught by
+			// the concluded_at branch above with the trace intact.
+			teardownTransports();
+			freezeOnSavedTotals(run);
+			status = 'finished';
+			return;
+		}
+		if (next === 'live') status = statusOnPing(status);
+		else if (status === 'connecting') status = 'waiting-gps';
+	}
+
+	async function retryOpen() {
+		status = 'connecting';
+		await openRun();
+	}
 
 	// Initialise once the container exists. The `{#if mapConsented}` div
 	// only binds after the state flush, so a synchronous initMap() call
@@ -1294,6 +1321,15 @@
 			<h1>{m('live.safetyClosedTitle')}</h1>
 			<p>{m('live.safetyClosedBody')}</p>
 			<a href="/" class="btn btn-primary">{m('live.backToThrekir')}</a>
+		</div>
+	{:else if status === 'error'}
+		<div class="live-empty" role="alert" data-testid="live-run-error">
+			<div class="live-empty-icon" aria-hidden="true">
+				<span class="material-symbols">satellite_alt</span>
+			</div>
+			<h1>{m('runDetail.loadErrorTitle')}</h1>
+			<button type="button" class="btn btn-primary" onclick={handsFocus(retryOpen, '.live-empty h1')}>{m('liveEvent.retry')}</button>
+			<a href="/" class="btn btn-outline">{m('live.backToThrekir')}</a>
 		</div>
 	{:else if status === 'not-found'}
 		<div class="live-empty">
@@ -1605,6 +1641,16 @@
 							<p class="return-intro">{m('safety.expectedReturnIntro')}</p>
 						</div>
 					</div>
+					{#if expectedReturnUnread}
+						<p class="return-unread" role="alert" data-testid="expected-return-unread">
+							<span>{m('safety.expectedReturnUnread')}</span>
+							<button
+								type="button"
+								class="btn btn-outline btn-sm"
+								onclick={handsFocus(loadExpectedReturn, '[data-testid="expected-return-input"]')}
+							>{m('safety.retry')}</button>
+						</p>
+					{/if}
 					<div class="return-controls">
 						<input
 							type="datetime-local"
@@ -1798,6 +1844,15 @@
 		color: var(--color-text);
 		margin: 0;
 		font-weight: 800;
+	}
+
+	.return-unread {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-sm);
+		margin: var(--space-sm) 0;
+		color: var(--color-text-secondary);
 	}
 
 	.live-empty p {

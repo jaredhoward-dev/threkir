@@ -60,6 +60,7 @@
 	// the wider feature is (Settings → Account).
 	let aiDisclosure = $state<AiDisclosureRecord>({ version: null, acceptedAt: null });
 	let coachConsentChecked = $state(false);
+	let coachConsentUnread = $state(false);
 	let coachConsentSaving = $state(false);
 	let coachConsentError = $state('');
 	let coachConsentDecided = $derived(
@@ -90,29 +91,31 @@
 	});
 
 	async function initForUser() {
+		await loadConsent();
+		await loadPlans();
+		loaded = true;
+	}
+
+	async function loadConsent() {
 		// Read the consent timestamp BEFORE anything that could fan out
 		// to Anthropic. The chat component is render-gated on
 		// `coachConsentDecided`, so a missing row keeps the disclosure
 		// modal in front of the user until they accept.
-		try {
-			// The consent columns are not in the public-safe column
-			// grant list (migration 20260707_001), so a direct
-			// `.select()` returns null for authenticated callers. Go
-			// through the SECURITY DEFINER `get_my_profile()` RPC
-			// instead — same pattern as the other self-row reads.
-			const { data: prof } = await supabase
-				.rpc('get_my_profile', undefined, { get: true })
-				.maybeSingle();
-			aiDisclosure = aiDisclosureFromProfileRow(prof);
-		} catch (_) {
-			// Failed to read consent state — fail closed so we
-			// never accidentally render the chat without an
-			// affirmative grant.
-			aiDisclosure = { version: null, acceptedAt: null };
-		}
+		// The consent columns are not in the public-safe column
+		// grant list (migration 20260707_001), so a direct
+		// `.select()` returns null for authenticated callers. Go
+		// through the SECURITY DEFINER `get_my_profile()` RPC
+		// instead — same pattern as the other self-row reads.
+		const { data: prof, error } = await supabase
+			.rpc('get_my_profile', undefined, { get: true })
+			.maybeSingle();
+		// Failed to read consent state — fail closed so we never
+		// accidentally render the chat without an affirmative grant, and
+		// don't ask again for one that may already be on record.
+		if (error) console.warn('[coach] consent read failed', error);
+		coachConsentUnread = error !== null;
+		aiDisclosure = error ? { version: null, acceptedAt: null } : aiDisclosureFromProfileRow(prof);
 		coachConsentChecked = true;
-		await loadPlans();
-		loaded = true;
 	}
 
 	async function loadPlans() {
@@ -256,6 +259,11 @@
 			</div>
 		{:else if !coachConsentChecked || !loaded}
 			<p class="muted">{m('shell.loading')}</p>
+		{:else if coachConsentUnread}
+			<div class="muted" role="alert" data-testid="coach-consent-unread">
+				<p>{m('coachPage.consentUnread')}</p>
+				<button type="button" class="btn btn-outline btn-sm" onclick={handsFocus(loadConsent, ['[data-testid="coach-consent-unread"] button', '#coach-consent-heading', '#main-content textarea'])}>{m('plansPage.retry')}</button>
+			</div>
 		{:else if !coachConsentDecided}
 			<!--
 				GDPR Art 6(1)(a) first-use disclosure. Render-gates the
@@ -628,6 +636,11 @@
 	@media (max-width: 48rem) {
 		.back {
 			display: inline;
+		}
+		/* The chat keeps a usable height, so on a short screen the pane is
+		   longer than its frame, which hides what it cannot show. */
+		.coach-pane {
+			overflow-y: auto;
 		}
 		.chat-host {
 			min-height: 30rem;

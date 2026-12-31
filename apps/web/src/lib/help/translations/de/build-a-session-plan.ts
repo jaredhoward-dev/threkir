@@ -71,6 +71,10 @@ export const translation: GuideTranslation = {
 				},
 				{
 					type: 'p',
+					text: 'Etwas übersprungen? Drücke in der Übersicht daneben auf **Jetzt machen**, bevor du speicherst. Willst du später weitermachen, drücke **Einheit beenden** und wähle **Vorerst aufhören**. Die Einheit bleibt 12 Stunden lang auf diesem Gerät, und wenn du den Plan dort öffnest, kannst du sie **Fortsetzen**, vom Anfang des Schritts, bei dem du warst. Startest du eine andere Einheit oder meldest du dich ab, ist sie weg. In dein Gym-Log kommt erst etwas, wenn du speicherst.',
+				},
+				{
+					type: 'p',
 					text: 'Die Handy-App spielt dieselbe Mitmach-Einheit ab, liest die Hinweise vor, hält den Bildschirm wach und läuft weiter, wenn du zu einer anderen App wechselst.',
 				},
 			],
@@ -113,7 +117,8 @@ export const translation: GuideTranslation = {
 		's2.b1': '9021887b2281f1ca',
 		's3.heading': '273869c12606c741',
 		's3.b0': '88903c7e919a48da',
-		's3.b1': '4c67ea01c09f80f8',
+		's3.b1': 'eb52c9ffe948e7d3',
+		's3.b2': '4c67ea01c09f80f8',
 		's4.heading': '692991f8b622c079',
 		's4.b0.i0': 'f1319aa8413cafdc',
 		's4.b0.i1': '21ced8342dc5228c',

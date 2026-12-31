@@ -642,6 +642,8 @@ Price: **$9.99 / month** or **$79.99 / year** (33% less than twelve months; year
 - The logged duration is the time actually spent, start to finish minus pauses and the gap before a resume, not the plan's estimate.
 - That duration feeds the day's "base + exercise" calorie goal at the session's discipline, not a lifting session's: both runners copy the plan's discipline onto the workout as `session_discipline`, and the `exercise_calories` pair charges it at its 2024 Compendium MET (yoga 2.3, vinyasa 2.7, power yoga 4.0, Pilates 2.8, stretching 2.3, HIIT or strength 5.0; a blank or unknown discipline, and every session logged before this, 3.5), on web, Android and iOS (decisions § 3047).
 - The record is cleared when the account signs out, since it can hold a check-in score (decisions § 3040).
+- End session offers **Stop for now**, which keeps the session on the device and logs nothing (issue #1689, decisions § 3643).
+- A movement skipped, not reached or partly done can be done from the end summary before saving; closing the app in the middle of that resumes in the middle of it (decisions § 3643).
 
 **Done when:**
 - A session killed at step 5 offers to resume at step 5 on web and mobile, and the logged workout keeps steps 1-4.

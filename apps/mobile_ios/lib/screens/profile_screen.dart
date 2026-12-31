@@ -621,6 +621,8 @@ class _ProfileScreenState extends State<ProfileScreen>
     setState(() => _blockBusy = true);
     try {
       await widget.api.blockUser(widget.userId);
+      FollowState.instance
+          .put(widget.api.userId, widget.userId, following: false);
       if (!mounted) return;
       // Block subsumes unfollow on both sides — the RPC drains
       // existing follow rows, so the local follow state must reflect

@@ -24,6 +24,7 @@ export const load: PageLoad = async ({ params }) => {
 		id: params.id,
 		badge: lookup.badge,
 		displayName: lookup.displayName,
+		unread: lookup.unread,
 		siteUrl: siteOrigin(PUBLIC_SITE_URL),
 	};
 };

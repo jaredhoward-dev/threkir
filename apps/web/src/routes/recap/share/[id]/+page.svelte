@@ -1,6 +1,7 @@
 <script lang="ts">
 	import RecapView from '#lib/components/RecapView.svelte';
 	import SharePageShell from '#lib/components/SharePageShell.svelte';
+	import ShareUnread from '#lib/components/ShareUnread.svelte';
 	import { m as t } from '#lib/i18n/store.svelte.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import type { YearInRunningRecap } from '#lib/runs/recap.ts';
@@ -52,10 +53,12 @@
 	let title = $derived(
 		recap
 			? t('recap.sharePageTitle', { period: periodLabel, name: data.recap?.displayName ?? '' })
-			: t('recap.shareNotFoundTitle')
+			: t(data.unread ? 'shareUnread.title' : 'recap.shareNotFoundTitle')
 	);
 	let description = $derived(
-		recap ? t('recap.shareMetaDescription', { period: periodLabel }) : t('recap.shareNotFoundSub')
+		recap
+			? t('recap.shareMetaDescription', { period: periodLabel })
+			: t(data.unread ? 'segmentDetail.loadFailedBody' : 'recap.shareNotFoundSub')
 	);
 
 	// Absolute, from the builder the Lambda-injected head also uses. A
@@ -101,6 +104,8 @@
 				onshare={noop}
 			/>
 		</main>
+	{:else if data.unread}
+		<ShareUnread />
 	{:else}
 		<main class="content">
 			<div class="notfound-card">

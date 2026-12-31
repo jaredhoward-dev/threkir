@@ -15,6 +15,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { isEntityId } from '../core/entity_id';
 import { thrownMessage } from '../core/supabase_error';
+import { emptyAnswers, type SharedLookupState } from './share_lookup_result';
 
 export interface SharedWorkoutSet {
 	set_index: number;
@@ -34,7 +35,7 @@ export interface SharedWorkout {
 	sets: SharedWorkoutSet[];
 }
 
-export interface SharedWorkoutLookup {
+export interface SharedWorkoutLookup extends SharedLookupState {
 	workout: SharedWorkout | null;
 	displayName: string | null;
 }
@@ -44,9 +45,11 @@ export interface SharedWorkoutLookupConfig {
 	supabaseAnonKey: string;
 }
 
+const { missing, unread } = emptyAnswers<SharedWorkoutLookup>({ workout: null, displayName: null });
+
 /// Fetch a public workout + the owner's display name. Returns
 /// `{ workout: null, displayName: null }` when config is missing, the
-/// workout doesn't exist or isn't public, or the fetch throws.
+/// workout doesn't exist or isn't public, marked `unread` when the fetch fails.
 export async function lookupSharedWorkout(
 	id: string,
 	config: SharedWorkoutLookupConfig | null,
@@ -54,13 +57,13 @@ export async function lookupSharedWorkout(
 		createClient(url, key, { auth: { persistSession: false } }),
 ): Promise<SharedWorkoutLookup> {
 	if (!config?.supabaseUrl || !config?.supabaseAnonKey) {
-		return { workout: null, displayName: null };
+		return missing;
 	}
 	// A non-uuid segment raises 22P02 on the uuid column, which PostgREST
 	// returns as an error — indistinguishable at this layer from Supabase
 	// being down, so reject it before querying and keep the tagged line below
 	// meaning "outage" only.
-	if (!isEntityId(id)) return { workout: null, displayName: null };
+	if (!isEntityId(id)) return missing;
 	try {
 		const supabase = makeClient(config.supabaseUrl, config.supabaseAnonKey);
 		// `is_public = true` is baked into the views, but filter explicitly too
@@ -73,24 +76,23 @@ export async function lookupSharedWorkout(
 			.eq('is_public', true)
 			.maybeSingle();
 		// Non-null error (vs a clean data:null not-found) = Supabase unreachable
-		// / 5xx; the page degrades to the branded 404 with no Lambda Errors
-		// metric. Tagged line drives the share-workout-upstream-unreachable alarm.
+		// / 5xx, which moves no Lambda Errors metric. Tagged line drives the share-workout-upstream-unreachable alarm.
 		if (error) {
 			console.error('[share-workout] upstream_unreachable');
-			return { workout: null, displayName: null };
+			return unread;
 		}
-		if (!workout) return { workout: null, displayName: null };
+		if (!workout) return missing;
 
 		const { data: sets, error: setsError } = await supabase
 			.from('public_gym_sets')
 			.select('set_index, exercise_name, reps, weight_kg, duration_s')
 			.eq('workout_id', id)
 			.order('set_index', { ascending: true });
-		// A hollow page — the workout's title with no sets — is worse than the
-		// branded 404, and it is what an unchecked child-query error renders.
+		// A hollow page — the workout's title with no sets — is worse than no
+		// page, and it is what an unchecked child-query error renders.
 		if (setsError) {
 			console.error('[share-workout] upstream_unreachable');
-			return { workout: null, displayName: null };
+			return unread;
 		}
 
 		let displayName: string | null = null;
@@ -112,12 +114,13 @@ export async function lookupSharedWorkout(
 				sets: (sets ?? []) as SharedWorkoutSet[],
 			},
 			displayName,
+			unread: false,
 		};
 	} catch (err) {
 		console.error(
 			'[share-workout] upstream_unreachable',
 			thrownMessage(err),
 		);
-		return { workout: null, displayName: null };
+		return unread;
 	}
 }

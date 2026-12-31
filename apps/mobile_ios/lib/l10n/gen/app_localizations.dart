@@ -44969,7 +44969,7 @@ abstract class AppLocalizations {
   /// Description under End session in the player's menu
   ///
   /// In en, this message translates to:
-  /// **'Save what you have done, or discard it.'**
+  /// **'Save, stop for now, or discard.'**
   String get sessionRunEndHint;
 
   /// Main choice when a session is ended early: opens its summary
@@ -44983,6 +44983,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Keep going'**
   String get sessionRunKeepGoing;
+
+  /// Button beside a movement on the session summary that was skipped or not reached: do it now, before saving.
+  ///
+  /// In en, this message translates to:
+  /// **'Do it now'**
+  String get sessionRunDoNow;
+
+  /// The same button for a movement partly done (one side, some rounds): do only what is left of it.
+  ///
+  /// In en, this message translates to:
+  /// **'Finish it'**
+  String get sessionRunFinishIt;
+
+  /// Leaves a movement being done again from the session summary, back to the summary. Button name and menu item.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to summary'**
+  String get sessionRunBackToSummary;
+
+  /// Under the menu item sessionRunBackToSummary: nothing done is lost.
+  ///
+  /// In en, this message translates to:
+  /// **'What you have done is kept.'**
+  String get sessionRunBackToSummaryHint;
+
+  /// Choice in the End session? dialog: close the player and carry on later. Quoted in sessionRunStopBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop for now'**
+  String get sessionRunStopForNow;
+
+  /// In the End session? dialog: what Stop for now keeps, where and for how long. Quotes sessionRunStopForNow.
+  ///
+  /// In en, this message translates to:
+  /// **'“Stop for now” keeps what you have done and your place on this phone for 12 hours, unless you start another session or sign out.'**
+  String get sessionRunStopBody;
+
+  /// The phone could not store the session, so Stop for now left it open.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t keep your place on this phone, so the session is still open.'**
+  String get sessionRunStopFailed;
 
   /// Shown when a session is ended before any movement was done
   ///

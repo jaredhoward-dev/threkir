@@ -1,4 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
+
+import 'feed_cache.dart';
 
 /// Who the signed-in runner follows, as the app last changed it, so a
 /// follow made on one surface shows on every other.
@@ -21,11 +25,23 @@ class FollowState extends ChangeNotifier {
   /// nothing on this phone has changed it this session.
   bool? of(String? viewerId, String userId) => _follows[(viewerId, userId)];
 
+  /// Everyone [viewerId] stopped following here this session.
+  Set<String> unfollowedBy(String? viewerId) => {
+        for (final MapEntry(key: (viewer, person), value: follows)
+            in _follows.entries)
+          if (viewer == viewerId && !follows) person,
+      };
+
   /// Records a follow or unfollow that has landed (a request to a private
-  /// profile is not a follow until it is accepted).
+  /// profile is not a follow until it is accepted). A block is an unfollow
+  /// too: the server drops the follow with it. Either way the person's posts
+  /// leave the feed copy saved on the phone (decisions § 3645).
   void put(String? viewerId, String userId, {required bool following}) {
     if (_follows[(viewerId, userId)] == following) return;
     _follows[(viewerId, userId)] = following;
+    if (!following && viewerId != null) {
+      unawaited(FeedCache.instance.dropAuthor(viewerId, userId));
+    }
     notifyListeners();
   }
 

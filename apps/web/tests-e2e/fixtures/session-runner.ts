@@ -60,6 +60,14 @@ export async function saveSession(runner: Locator): Promise<void> {
 	await expect(runner).toBeHidden({ timeout: 10_000 });
 }
 
+/** The summary's button that does what is left of a movement. */
+export function catchUpButton(runner: Locator, movement: string): Locator {
+	return runner
+		.getByTestId('session-summary-movement')
+		.filter({ hasText: movement })
+		.getByTestId('session-catch-up');
+}
+
 /** Picks an action from the player's overflow menu. */
 export async function pickRunnerAction(
 	runner: Locator,

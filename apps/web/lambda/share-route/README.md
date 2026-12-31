@@ -75,6 +75,10 @@ route that isn't public returns the not-found shell (HTTP 404) — the
 public share page is for public routes; owners view their own routes
 at `/routes/<id>`.
 
+A route that could not be read is neither (decisions § 3646): the HTML is the plain
+shell at 503 with `no-store` and no `noindex`, and the generic card is `no-store`
+too. All five share Lambdas answer through `src/lib/share/share_response.ts`.
+
 ## Layout
 
 ```

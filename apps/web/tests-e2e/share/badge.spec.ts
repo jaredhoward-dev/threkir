@@ -65,4 +65,32 @@ test.describe('/share/badge/[id] — anon chrome', () => {
 			page.locator('.share-footer').getByRole('link', { name: 'Threkir home' })
 		).toBeVisible();
 	});
+
+	test('a badge that could not be read says so, and Retry shows it', async ({ page, mockRoute }) => {
+		let fail = false;
+		await mockRoute(page, '**/rest/v1/achievements*', (route) =>
+			fail
+				? route.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"simulated"}' })
+				: route.fallback()
+		);
+		// Reached as an in-app link, so the read is the browser's own.
+		await page.goto('/');
+		await page.waitForLoadState('networkidle');
+		fail = true;
+		await page.evaluate((href) => {
+			const a = document.createElement('a');
+			a.href = href;
+			document.body.append(a);
+			a.click();
+			a.remove();
+		}, `/share/badge/${publicBadgeId}`);
+		const error = page.getByTestId('share-unread');
+		await expect(error).toBeVisible({ timeout: 15_000 });
+		await expect(page.getByText("This badge isn't available.")).toHaveCount(0);
+
+		fail = false;
+		await error.getByRole('button', { name: 'Retry' }).click();
+		await expect(page.getByRole('heading', { name: 'Marathon' })).toBeVisible({ timeout: 10_000 });
+		await expect(error).toHaveCount(0);
+	});
 });

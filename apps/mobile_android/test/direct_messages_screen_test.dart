@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
+import '../lib/follow_state.dart';
 import '../lib/dm_image.dart';
 import '../lib/dm_pending_hides.dart';
 import '../lib/dm_send_error.dart';
@@ -1432,6 +1433,8 @@ void main() {
   });
 
   group('block from the conversation', () {
+    setUp(FollowState.instance.clear);
+
     Future<void> openMenu(WidgetTester tester) async {
       await tester.tap(find.byKey(const ValueKey('message-thread-more')));
       await tester.pumpAndSettle();
@@ -1469,6 +1472,8 @@ void main() {
       await tester.pump();
 
       expect(api.blocks, [_partner]);
+      expect(FollowState.instance.of(api.userId, _partner), isFalse,
+          reason: 'a block ends the follow, so the feed drops their posts');
       expect(find.byKey(const ValueKey('message-composer')), findsNothing);
       expect(find.byKey(const ValueKey('message-send')), findsNothing);
       expect(find.text(l10n.messagesBlockedNotice('Ada')), findsOneWidget);
@@ -2345,6 +2350,7 @@ void main() {
       await tester.pump();
 
       expect(api.declines, [('c-1', 'm1', true)]);
+      expect(FollowState.instance.of(api.userId, _partner), isFalse);
       expect(api.blocks, isEmpty);
       await _drainBanner(tester);
     });

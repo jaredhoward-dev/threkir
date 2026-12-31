@@ -731,7 +731,6 @@ const ERROR_NOT_READ: Record<string, string> = {
 	'searchDms: groups': 'hits in "Group"',
 	'fetchGroupInvites: profiles': 'an invite from "Runner"',
 	'fetchGroupProfiles: data': 'members and senders without a name',
-	'fetchBadgeForShare: profile': 'a badge without its owner name',
 	'fetchNotificationsWithError: profiles': 'a notice from "Someone"',
 	'fetchNotificationsWithError: runs': 'a notice without the distance',
 	'fetchNotificationsWithError: publicRuns': 'a notice without the distance',

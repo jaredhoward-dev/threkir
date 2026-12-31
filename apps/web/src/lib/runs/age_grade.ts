@@ -136,6 +136,30 @@ export function ageGradeForRun(opts: {
 	return computeAgeGrade({ distanceM, durationSec, age, sex });
 }
 
+/**
+ * Whether a run is missing its age grade only because the date of birth or the
+ * sex was not read. False when either was read as unset: that runner has no
+ * grade to miss.
+ */
+export function ageGradeUnread(opts: {
+	distanceM: number;
+	durationSec: number;
+	dobIso: string | null | undefined;
+	dobUnread: boolean;
+	runStartIso: string | null | undefined;
+	sex: AgeGradeSex | null | undefined;
+	sexUnread: boolean;
+}): boolean {
+	const { distanceM, durationSec, dobIso, dobUnread, runStartIso, sex, sexUnread } = opts;
+	if (!dobUnread && !sexUnread) return false;
+	if (!dobUnread && !dobIso) return false;
+	if (!sexUnread && sex !== 'male' && sex !== 'female') return false;
+	if (dobUnread) return durationSec > 0 && matchStandardDistance(distanceM) !== null;
+	return (
+		ageGradeForRun({ distanceM, durationSec, dobIso, runStartIso, sex: sexUnread ? 'male' : sex }) !== null
+	);
+}
+
 /** Display string, e.g. `72.4%`. One decimal is the masters convention. */
 export function formatAgeGradePercent(percent: number): string {
 	return `${percent.toFixed(1)}%`;

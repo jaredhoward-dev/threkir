@@ -29672,14 +29672,37 @@ class AppLocalizationsDe extends AppLocalizations {
   String get sessionRunBackHint => 'Den vorherigen Schritt noch einmal machen.';
 
   @override
-  String get sessionRunEndHint =>
-      'Speichern, was du geschafft hast, oder verwerfen.';
+  String get sessionRunEndHint => 'Speichern, vorerst aufhören oder verwerfen.';
 
   @override
   String get sessionRunReviewAndSave => 'Ansehen und speichern';
 
   @override
   String get sessionRunKeepGoing => 'Weitermachen';
+
+  @override
+  String get sessionRunDoNow => 'Jetzt machen';
+
+  @override
+  String get sessionRunFinishIt => 'Fertig machen';
+
+  @override
+  String get sessionRunBackToSummary => 'Zurück zur Zusammenfassung';
+
+  @override
+  String get sessionRunBackToSummaryHint =>
+      'Was du geschafft hast, bleibt erhalten.';
+
+  @override
+  String get sessionRunStopForNow => 'Vorerst aufhören';
+
+  @override
+  String get sessionRunStopBody =>
+      '„Vorerst aufhören“ behält 12 Stunden lang auf diesem Handy, was du geschafft hast und wo du warst, außer du startest eine andere Einheit oder meldest dich ab.';
+
+  @override
+  String get sessionRunStopFailed =>
+      'Deine Stelle konnte auf diesem Handy nicht gespeichert werden, deshalb ist die Einheit noch offen.';
 
   @override
   String get sessionRunNothingDone =>
