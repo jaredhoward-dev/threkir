@@ -778,7 +778,7 @@ Source scan (decisions § 2999): no string literal under `lib/screens` or `lib/w
 
 Source scan: run detail, the public run page and the sections they draw spell no 20 or 24 dp side margin of their own; the margin is `AppInsets.gutter`.
 
-### `apps/mobile_ios/test/` — 1,231 files, byte-for-byte
+### `apps/mobile_ios/test/` — 1,230 files, byte-for-byte
 
 After the April 2026 mobile-codebase unification, `apps/mobile_ios/test/` is kept identical to `apps/mobile_android/test/` via `diff -rq`. Every test file documented above runs on the iOS target too **locally** — `melos run test` has no scope filter — but **not in CI**: the `test-packages` job scopes `melos exec` to `run_recorder`, `mobile_android`, `api_client`, `gpx_parser`, `ui_kit` and `core_models`, and `mobile_ios` is not among them. That is not a gap for byte-identical Dart, but it is why a test gated on an `ios/` file being present asserts nothing on any CI run — two such groups existed and were removed in favour of `scripts/check_ios_native_declarations.mjs` (decisions.md § 742). Per-target counts: `flutter test` compiles separately, so each test file is executed twice when you run both apps locally. Don't add iOS-specific test files — every test belongs in both apps. The architecture-guard tests under `apps/mobile_android/test/architecture_guards_test.dart` read `lib/screens/run_screen.dart` from the working directory, so they pin the same invariants on both targets.
 
@@ -3656,9 +3656,11 @@ Two more in that group for the posted group run (issue #1623, decisions § 2982)
 
 Four added in the group "Near you on the runless Home (#1596)": the section sits under the welcome block and asks before it knows a place; it is not shown to a runner with runs; it is not shown without a client to read with; and the block with rows fits a 320 dp phone at 1.5x text. A failed food read says so, and Retry reads again (decisions § 3230).
 
-### `apps/mobile_android/test/feed_screen_test.dart` — 33 tests
+### `apps/mobile_android/test/feed_screen_test.dart` — 38 tests
 
 Two added: a runner who follows nobody gets Near you under the follow prompt, and one who follows someone with no activity gets no section.
+
+Five added for the feed painting before its adornments: a failed follow-list read is a feed error with Retry; the rows and the filter bar are on screen, with no count and a kudos tap that writes nothing, while the counts and the filter's names are still being read (a Completer-held fake), and each fills in when it lands; one load reads the follow list once and hands the same ids to the activity read and every badge page; the counts are one read for the page's runs; load more reuses the follow list and counts only its own runs. The failed-counts case now also pins that no 0 is shown. `packages/api_client/test/engagement_counts_rpc_test.dart` (4 tests) pins the read itself at the http boundary: one `run_engagement_counts` call and the viewer's own kudos, never the kudos or comment rows; `follow_edge_walk_test.dart` gains three for a follow list the caller hands in.
 
 ### `packages/api_client/test/happening_near_test.dart` — 3 tests
 
