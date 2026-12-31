@@ -15,6 +15,7 @@ import 'heart_rate_series.dart';
 import 'import_failures.dart';
 import 'import_refusal.dart';
 import 'imported_run_id.dart';
+import 'zip_member.dart';
 
 /// One activity's own file: its track, the device's distance at each point,
 /// and the total the file itself states (a FIT session's, a trackless TCX's
@@ -106,7 +107,7 @@ Map<String, Uint8List> readStravaArchiveMembers(
       final rel = wanted[StravaArchiveReader._memberName(f)];
       if (rel == null || !f.isFile) continue;
       try {
-        final bytes = f.readBytes();
+        final bytes = readZipMember(f);
         if (bytes != null) out[rel] = bytes;
       } catch (e) {
         debugPrint('Strava archive: a photo would not unpack: $e');
@@ -420,7 +421,7 @@ class StravaArchiveReader {
   }
 
   static Uint8List _read(ArchiveFile file) {
-    final bytes = file.readBytes();
+    final bytes = readZipMember(file);
     if (bytes == null) {
       throw FormatException('Malformed export: cannot read ${file.name}');
     }
@@ -840,7 +841,7 @@ class StravaArchiveReader {
         if (bytes.isEmpty) return corrupt;
         final packed = bytes;
         try {
-          bytes = Uint8List.fromList(gzip.decode(packed));
+          bytes = gunzipCapped(packed);
         } on FormatException {
           return corrupt;
         }
@@ -886,6 +887,8 @@ class StravaArchiveReader {
           );
       }
       return (file: file, unreadable: null);
+    } on ZipMemberTooLarge catch (e) {
+      return (file: null, unreadable: e);
     } catch (e) {
       if (cutShort) return corrupt;
       throw FormatException('Could not parse $path: $e');

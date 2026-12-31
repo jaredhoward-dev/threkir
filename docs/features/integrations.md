@@ -378,6 +378,8 @@ The elapsed time and the private note are left behind on purpose: nothing here r
 
 Only the member that goes past a limit is lost. The Garmin import counts it as failed under its name with the reason "File too large"; the Strava archive import keeps the run its csv row describes and names it among the runs without a map. The rest still import. An `activities.csv` or a KMZ too large to read has nothing to fall back to, so the page says which limit it passed (`importZip.*`).
 
+The phone holds one member to the same 320 MB, 512 MB in a backup, and a `.gz` track to 320 MB (`readZipMember` and `gunzipCapped` in `zip_member.dart`, used by the Strava archive import, KMZ routes and the backup restore). The `archive` package can only inflate a member whole, so the phone inflates the packed bytes itself. It has no limit for the whole archive, because it reads members one at a time and keeps none. What it cannot bound is a member marked as a symbolic link, which the package inflates while it lists the zip.
+
 ### Import failure reporting
 
 Both web bulk importers (`strava-zip.ts`, `garmin-zip.ts`) carry a `failures: ImportFailureLog` alongside the `failed` counter. Each caught error is classified by the pure `apps/web/src/lib/integrations/import_failures.ts` into one of `network` / `auth` / `rate_limited` / `too_large` / `unparseable` / `rejected` / `unknown` and recorded with the activity name, its start (Strava, from the CSV cell), and a log-safe `code: message` detail — never the PostgREST `.details` / `.hint`, which echo row fragments (`core/supabase_error.ts`). The list is capped at 200 entries with the overflow counted in `truncated`, so a pathological archive can't turn the failure log itself into the OOM.

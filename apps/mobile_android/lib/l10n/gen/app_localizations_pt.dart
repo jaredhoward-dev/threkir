@@ -380,6 +380,10 @@ class AppLocalizationsPt extends AppLocalizations {
       'Esta cópia de segurança foi criada por uma versão mais recente da app. Atualize a app e depois restaure-a.';
 
   @override
+  String get importRefusedFileTooLarge =>
+      'Este zip contém um ficheiro demasiado grande para abrir.';
+
+  @override
   String get importStatusRestoringBackup => 'A restaurar a cópia de segurança…';
 
   @override
@@ -30390,6 +30394,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get importRefusedBackupTooNew =>
       'Este backup foi feito por uma versão mais recente do app. Atualize o app e depois restaure-o.';
+
+  @override
+  String get importRefusedFileTooLarge =>
+      'Este zip contém um arquivo grande demais para abrir.';
 
   @override
   String get importStatusRestoringBackup => 'Restaurando backup…';

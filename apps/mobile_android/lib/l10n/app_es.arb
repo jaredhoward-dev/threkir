@@ -88,6 +88,7 @@
   "importRefusedNotBackup": "Esto no es una copia de seguridad hecha con esta app.",
   "importRefusedGpxDownload": "Este zip es una descarga GPX para otras apps de running y no se puede restaurar aquí. Usa en su lugar una descarga de Todo o una copia de seguridad completa.",
   "importRefusedBackupTooNew": "Esta copia de seguridad se hizo con una versión más reciente de la app. Actualiza la app y luego restáurala.",
+  "importRefusedFileTooLarge": "Este zip contiene un archivo demasiado grande para abrirlo.",
   "importStatusRestoringBackup": "Restaurando copia de seguridad…",
   "importStatusBackupRestored": "Restaurado: {runs, plural, one{{runs} carrera} other{{runs} carreras}} · {tracks, plural, one{{tracks} traza} other{{tracks} trazas}} · {routes, plural, one{{routes} ruta} other{{routes} rutas}}",
   "restoreLogsDone": "Restaurado: {gym, plural, one{{gym} entrenamiento de gimnasio} other{{gym} entrenamientos de gimnasio}} y {food, plural, one{{food} registro de comida} other{{food} registros de comida}}.",

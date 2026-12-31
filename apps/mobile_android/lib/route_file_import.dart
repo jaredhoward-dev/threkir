@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import 'auth_error.dart';
+import 'import_refusal.dart';
 import 'l10n/gen/app_localizations.dart';
 import 'local_route_store.dart';
 import 'shared_file_import.dart'
@@ -78,7 +79,11 @@ Future<List<cm.Route>> pickAndImportRouteFile(
     debugPrint('routes import failed: $e');
     if (context.mounted) {
       final l10n = AppLocalizations.of(context);
-      showTopBanner(context, l10n.routesImportFailed(friendlyError(l10n, e)));
+      showTopBanner(
+          context,
+          l10n.routesImportFailed(e is ImportRefused
+              ? importErrorText(l10n, e)
+              : friendlyError(l10n, e)));
     }
     return const [];
   }

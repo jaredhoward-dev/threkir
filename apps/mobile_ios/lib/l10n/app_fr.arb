@@ -88,6 +88,7 @@
   "importRefusedNotBackup": "Ce n'est pas une sauvegarde créée par cette application.",
   "importRefusedGpxDownload": "Ce zip est un téléchargement GPX destiné à d'autres applis de course et ne peut pas être restauré ici. Utilisez plutôt un téléchargement Tout ou une sauvegarde complète.",
   "importRefusedBackupTooNew": "Cette sauvegarde a été créée par une version plus récente de l'application. Mettez l'application à jour, puis restaurez-la.",
+  "importRefusedFileTooLarge": "Ce zip contient un fichier trop volumineux pour être ouvert.",
   "importStatusRestoringBackup": "Restauration de la sauvegarde…",
   "importStatusBackupRestored": "Restauration : {runs, plural, =0{aucune course} one{{runs} course} other{{runs} courses}} · {tracks, plural, =0{aucune trace} one{{tracks} trace} other{{tracks} traces}} · {routes, plural, =0{aucun itinéraire} one{{routes} itinéraire} other{{routes} itinéraires}}",
   "restoreLogsDone": "Restauration : {gym, plural, one{{gym} séance de salle} other{{gym} séances de salle}} et {food, plural, one{{food} entrée de repas} other{{food} entrées de repas}}.",

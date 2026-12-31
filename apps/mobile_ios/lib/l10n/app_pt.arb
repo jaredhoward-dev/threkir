@@ -88,6 +88,7 @@
   "importRefusedNotBackup": "Isto não é uma cópia de segurança criada por esta app.",
   "importRefusedGpxDownload": "Este zip é uma transferência GPX para outras apps de corrida e não pode ser restaurado aqui. Utilize uma transferência de Tudo ou uma cópia de segurança completa.",
   "importRefusedBackupTooNew": "Esta cópia de segurança foi criada por uma versão mais recente da app. Atualize a app e depois restaure-a.",
+  "importRefusedFileTooLarge": "Este zip contém um ficheiro demasiado grande para abrir.",
   "importStatusRestoringBackup": "A restaurar a cópia de segurança…",
   "importStatusBackupRestored": "Restaurado: {runs, plural, =0{{runs} corridas} one{{runs} corrida} other{{runs} corridas}} · {tracks, plural, =0{{tracks} trajetos} one{{tracks} trajeto} other{{tracks} trajetos}} · {routes, plural, =0{{routes} rotas} one{{routes} rota} other{{routes} rotas}}",
   "restoreLogsDone": "Restaurado: {gym, plural, one{{gym} treino de ginásio} other{{gym} treinos de ginásio}} e {food, plural, one{{food} registo de alimentação} other{{food} registos de alimentação}}.",

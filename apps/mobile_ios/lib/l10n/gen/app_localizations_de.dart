@@ -375,6 +375,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Dieses Backup wurde mit einer neueren Version der App erstellt. Aktualisiere die App und stelle es dann wieder her.';
 
   @override
+  String get importRefusedFileTooLarge =>
+      'Dieses ZIP enthält eine Datei, die zu groß zum Öffnen ist.';
+
+  @override
   String get importStatusRestoringBackup => 'Backup wird wiederhergestellt…';
 
   @override
