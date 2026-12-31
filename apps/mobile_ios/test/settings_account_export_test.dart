@@ -170,15 +170,20 @@ Future<void> _pump(
 
 void main() {
   late Directory tmp;
+  var shares = 0;
 
   setUp(() async {
     await _ensureSupabase();
     SharedPreferences.setMockInitialValues({});
     tmp = Directory.systemTemp.createTempSync('settings_account_export_');
     PathProviderPlatform.instance = _FakePathProvider(tmp);
+    shares = 0;
+    // share_plus reads the channel's answer as a string.
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(
-            _shareChannel, (call) async => <String, dynamic>{'status': 'success'});
+        .setMockMethodCallHandler(_shareChannel, (call) async {
+      shares++;
+      return 'dev.fluttercommunity.plus/share/success';
+    });
   });
 
   tearDown(() {
@@ -1071,6 +1076,8 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
     expect(service.downloads, 1);
+    expect(shares, 1);
+    expect(find.byKey(const Key('account-export-save-failed')), findsNothing);
   });
 
   testWidgets('a list of runs is made on the phone and spends no export',
