@@ -346,6 +346,56 @@ void main() {
       expect(cache.clears, 0, reason: 'the queue is replaced in one write');
     });
 
+    test('an older queued clear of every goal is kept, with the goals stored '
+        'after it queued again behind it', () {
+      final queue = [
+        PendingSettingsChange(
+            isDevice: false,
+            changes: {SettingsKeys.runGoals: null, 'locale': 'de'}),
+        PendingSettingsChange(isDevice: false, changes: {
+          SettingsKeys.runGoals: {
+            'g2': {'distance_m': 2000},
+          },
+        }),
+      ];
+      final kept = withoutSupersededSettings(queue, isDevice: false, stored: {
+        SettingsKeys.runGoals: {
+          'g1': {'distance_m': 9000},
+          'g3': null,
+        },
+      });
+      expect([for (final c in kept) c.changes], [
+        {SettingsKeys.runGoals: null, 'locale': 'de'},
+        {
+          SettingsKeys.runGoals: {
+            'g2': {'distance_m': 2000},
+          },
+        },
+        {
+          SettingsKeys.runGoals: {
+            'g1': {'distance_m': 9000},
+          },
+        },
+      ]);
+      expect(kept[0].id, queue[0].id);
+      final onlyRemovals = withoutSupersededSettings(queue,
+          isDevice: false,
+          stored: {
+            SettingsKeys.runGoals: {'g3': null},
+          });
+      expect(onlyRemovals, same(queue));
+      expect(
+        withoutSupersededSettings(queue,
+            isDevice: true,
+            stored: {
+              SettingsKeys.runGoals: {
+                'g1': {'distance_m': 1},
+              },
+            }),
+        same(queue),
+      );
+    });
+
     test('a write that lands keeps the queued changes of other keys on '
         'screen, and replaces an older queued edit of the same goal',
         () async {
