@@ -114,7 +114,7 @@
 		{/if}
 	</p>
 	{#if closure}
-		<p class="closure" role="status" data-testid="event-park-course-closure">
+		<p class="closure" data-testid="event-park-course-closure">
 			<span class="material-symbols" aria-hidden="true">block</span>
 			{#if closure.kind === 'closed'}
 				{m('eventCourse.page.closed')}

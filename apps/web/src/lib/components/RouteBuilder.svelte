@@ -2741,9 +2741,9 @@
 				placeholder={t('routeBuilder.searchPlaceholder')}
 				label={t('routeBuilder.searchAriaLabel')}
 			/>
-			{#if showResults}
-				{#if searchUnavailable}
-					<div class="search-status" role="status" data-testid="builder-search-unavailable">
+			<div aria-live="polite" data-testid="builder-search-live">
+				{#if showResults && searchUnavailable}
+					<div class="search-status" data-testid="builder-search-unavailable">
 						<span>{t('placeSearch.unavailable')}</span>
 						<button
 							type="button"
@@ -2754,21 +2754,22 @@
 							{t('placeSearch.retry')}
 						</button>
 					</div>
-				{:else if searchResults.length === 0}
-					<div class="search-status" role="status" data-testid="builder-search-empty">
+				{:else if showResults && searchResults.length === 0}
+					<div class="search-status" data-testid="builder-search-empty">
 						{t('placeSearch.noResults')}
 					</div>
-				{:else}
-					<ul class="search-results">
-						{#each searchResults as result}
-							<li>
-								<button onmousedown={() => selectSearchResult(result)}>
-									{result.name}
-								</button>
-							</li>
-						{/each}
-					</ul>
 				{/if}
+			</div>
+			{#if showResults && !searchUnavailable && searchResults.length > 0}
+				<ul class="search-results">
+					{#each searchResults as result}
+						<li>
+							<button onmousedown={() => selectSearchResult(result)}>
+								{result.name}
+							</button>
+						</li>
+					{/each}
+				</ul>
 			{/if}
 		</div>
 	</MapSearchBar>

@@ -1492,11 +1492,14 @@
 					</div>
 				{/if}
 
-				{#if reviewsError}
-					<p class="no-reviews reviews-error" role="status">{m('routeDetail.reviewsLoadFailed')}</p>
-				{:else if reviews.length === 0}
+				<div aria-live="polite">
+					{#if reviewsError}
+						<p class="no-reviews reviews-error">{m('routeDetail.reviewsLoadFailed')}</p>
+					{/if}
+				</div>
+				{#if !reviewsError && reviews.length === 0}
 					<p class="no-reviews">{m('routeDetail.noReviews')}</p>
-				{:else}
+				{:else if !reviewsError}
 					{#each reviews as review}
 						<div class="review-card">
 							<div class="review-stars">

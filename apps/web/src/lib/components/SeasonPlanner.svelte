@@ -326,20 +326,22 @@
 					{/if}
 				</p>
 			{/if}
-			{#if requestFound || requestAssumptions.length > 0}
-				<div class="note" role="status" data-testid="season-request-found">
-					{#if requestFound}
-						<p>{m('seasonPlanner.describeFound')}</p>
-					{/if}
-					{#if requestAssumptions.length > 0}
-						<ul data-testid="season-assumptions">
-							{#each requestAssumptions as key (key)}
-								<li>{m(key)}</li>
-							{/each}
-						</ul>
-					{/if}
-				</div>
-			{/if}
+			<div class="request-live" aria-live="polite" data-testid="season-request-live">
+				{#if requestFound || requestAssumptions.length > 0}
+					<div class="note" data-testid="season-request-found">
+						{#if requestFound}
+							<p>{m('seasonPlanner.describeFound')}</p>
+						{/if}
+						{#if requestAssumptions.length > 0}
+							<ul data-testid="season-assumptions">
+								{#each requestAssumptions as key (key)}
+									<li>{m(key)}</li>
+								{/each}
+							</ul>
+						{/if}
+					</div>
+				{/if}
+			</div>
 		</section>
 	{/if}
 
@@ -532,6 +534,10 @@
 		flex-direction: column;
 		gap: var(--space-lg);
 		max-width: 48rem;
+	}
+	/* Mounted before it has anything to say; empty, it takes no gap. */
+	.request-live:empty {
+		margin-top: calc(-1 * var(--space-sm));
 	}
 	.panel {
 		background: var(--color-surface);

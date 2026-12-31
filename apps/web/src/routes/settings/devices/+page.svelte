@@ -422,9 +422,11 @@
 <div class="page">
 	<PageHeader kicker={m('shell.settings')} title={m('settingsDevices.title')} subtitle={m('settingsDevices.tagline')} />
 
-	{#if storageOff && !loading}
-		<p class="storage-off" role="status" data-testid="device-storage-off">{m('settingsDevices.storageOffNotice')}</p>
-	{/if}
+	<div aria-live="polite">
+		{#if storageOff && !loading}
+			<p class="storage-off" data-testid="device-storage-off">{m('settingsDevices.storageOffNotice')}</p>
+		{/if}
+	</div>
 
 	{#if loading}
 		<div class="skeleton-stack" aria-hidden="true">
