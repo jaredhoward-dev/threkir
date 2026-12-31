@@ -7,6 +7,7 @@ import {
 	planChangeIds,
 	planChangeLines,
 	planChangeRaceLines,
+	planChangeWarnings,
 	type PlanChangeWeekRow,
 	type PlanChangeWorkoutRow,
 } from './plan_change.ts';
@@ -160,4 +161,48 @@ test('a race request this version cannot read counts as unreadable', () => {
 	assert.equal(planChangeRaceLines('later')?.unreadable, 1);
 	assert.equal(planChangeRaceLines({ changes: [], goal: { to: 2700 } })?.unreadable, 1);
 	assert.equal(planChangeRaceLines({ changes: [{ id: 'w1', before: null, after: {} }], goal: null })?.unreadable, 1);
+});
+
+test('each warning is read by its code and its days', () => {
+	assert.deepEqual(
+		planChangeWarnings({
+			checked: true,
+			reasons: [
+				{ code: 'week_load_high', week_start: '2027-11-15' },
+				{ code: 'week_load_elevated', week_start: '2027-11-22' },
+				{ code: 'race_week_load', week_start: '2027-11-29' },
+				{ code: 'more_near_race', date: '2027-12-01' },
+				{ code: 'hard_days_adjacent', dates: ['2027-11-17', '2027-11-18'] },
+				{ code: 'history_too_short' },
+			],
+		}),
+		{
+			checked: true,
+			warnings: [
+				{ kind: 'week_high', date: '2027-11-15' },
+				{ kind: 'week_elevated', date: '2027-11-22' },
+				{ kind: 'race_week', date: '2027-11-29' },
+				{ kind: 'near_race', date: '2027-12-01' },
+				{ kind: 'hard_days', first: '2027-11-17', second: '2027-11-18' },
+				{ kind: 'history_short' },
+			],
+		},
+	);
+});
+
+test('a check with nothing to say is not the same as no check', () => {
+	assert.deepEqual(planChangeWarnings({ checked: true, reasons: [] }), { checked: true, warnings: [] });
+	for (const raw of [null, undefined, 'x', [], {}, { checked: false, reasons: [] }, { checked: true }, { reasons: [] }]) {
+		assert.deepEqual(planChangeWarnings(raw), { checked: false, warnings: [] });
+	}
+});
+
+test('a warning with no words here is still shown, once and last', () => {
+	assert.deepEqual(
+		planChangeWarnings({
+			checked: true,
+			reasons: [{ code: 'new_one' }, { code: 'week_load_high' }, null, { code: 'hard_days_adjacent', dates: ['2027-11-17'] }, { code: 'history_too_short' }],
+		}),
+		{ checked: true, warnings: [{ kind: 'history_short' }, { kind: 'other' }] },
+	);
 });
