@@ -947,7 +947,8 @@
 	/* Below 64rem the preview floats over the foot of the screen: the list
 	   stays where it was and a tap on another card swaps the course. It is
 	   as tall as the screen less the map; past that its words scroll and its
-	   button stays in sight under them. */
+	   button stays in sight under them. It stands beside the rail, whose links
+	   keep focus and would keep it under the card (WCAG 2.4.11). */
 	@media (max-width: 63.99rem) {
 		:global(html) {
 			--park-preview-space: 0px;
@@ -955,7 +956,8 @@
 		}
 		.preview {
 			position: fixed;
-			inset: auto 0 0 0;
+			inset-block: auto 0;
+			inset-inline: var(--main-offset) 0;
 			z-index: var(--z-modal);
 			max-height: max(50dvh, calc(100dvh - var(--park-map-height)));
 			overflow-y: auto;

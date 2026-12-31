@@ -4,6 +4,7 @@ import { expect, test } from '../fixtures/test';
 
 import { getAdminClient } from '../fixtures/local-supabase';
 import { openAtTextSize } from '../fixtures/large-text';
+import { expectStackOnVisibleMap } from '../fixtures/map-stack';
 import { USER_A } from '../fixtures/users';
 
 /**
@@ -12,8 +13,8 @@ import { USER_A } from '../fixtures/users';
  * whatever the text size, a picked course brings it into the space above the
  * card (from a card, and from a shared `?course=` link), and the card's own
  * content is reached by scrolling inside it, its button in sight throughout.
- * On a phone on its side the card stands between the rail and the map,
- * covering neither, and turning the phone brings the map back into view. On every screen the
+ * The card stands beside the rail, and on a phone on its side between the rail
+ * and the map, covering neither, and turning the phone brings the map back into view. On every screen the
  * map's button stack stays inside the map and clear of the card.
  *
  * Planted (service role) in one park under a unique slug at (36.1, -80.7),
@@ -135,38 +136,7 @@ async function expectMapClearOfCard(page: Page, what: string) {
 	expect(b.cardBottom, `${what}: the card ends at the foot of the screen`).toBeLessThanOrEqual(b.screen + 1);
 }
 
-const STACK = ['whole', 'zoom-in', 'zoom-out', 'locate'] as const;
-
-/**
- * Every map button on show is wholly on the map a reader can see: inside the
- * map's box, and with nothing (the rail, the card, the screen's edge, another
- * button) over any corner. Zoom is always on show.
- */
-async function expectStackOnVisibleMap(page: Page, what: string) {
-	const faults = () =>
-		page.evaluate((ids) => {
-			const map = document.querySelector('.map-frame')!.getBoundingClientRect();
-			const out: string[] = [];
-			for (const id of ids) {
-				const el = document.querySelector(`[data-testid="park-overview-map-${id}"]`);
-				const r = el?.getBoundingClientRect();
-				if (!el || !r || r.width === 0) {
-					if (id.startsWith('zoom')) out.push(`${id} is not shown`);
-					continue;
-				}
-				if (r.left < map.left - 1 || r.right > map.right + 1 || r.top < map.top - 1 || r.bottom > map.bottom + 1)
-					out.push(`${id} leaves the map: ${r.left},${r.top} to ${r.right},${r.bottom}`);
-				// In from the box's corners by more than a round button's curve.
-				const dx = r.width * 0.2;
-				const dy = r.height * 0.2;
-				for (const x of [r.left + dx, r.right - dx])
-					for (const y of [r.top + dy, r.bottom - dy])
-						if (!el.contains(document.elementFromPoint(x, y))) out.push(`${id} is covered at ${x},${y}`);
-			}
-			return out;
-		}, STACK);
-	await expect.poll(faults, { message: `${what}: a map button is off the visible map` }).toEqual([]);
-}
+const STACK = { map: '.map-frame', idPrefix: 'park-overview-map' };
 
 /** The card's button keeps the same room on both sides. */
 async function expectButtonEvenlyInset(page: Page, what: string) {
@@ -203,7 +173,7 @@ test.describe('park course preview on a small phone at large text', () => {
 				).toBeLessThanOrEqual(0);
 				await page.getByTestId('park-overview-map-zoom-in').click();
 				await expect(page.getByTestId('park-overview-map-whole')).toBeAttached();
-				await expectStackOnVisibleMap(page, what);
+				await expectStackOnVisibleMap(page, STACK, what);
 				await expectButtonEvenlyInset(page, what);
 
 				const open = preview.getByTestId('park-course-preview-open');
@@ -280,42 +250,59 @@ test.describe('park course preview on a small phone at large text', () => {
 		});
 	}
 
-	test('640x360: with a course picked, Tab never lands on something the card covers', async ({ page }) => {
-		await page.setViewportSize({ width: 640, height: 360 });
-		await page.goto(`${PARK_PATH}?course=10k`);
-		const preview = page.getByTestId('park-course-preview');
-		await expect(preview).toBeVisible({ timeout: 15_000 });
-		const rail = (await page.locator('.app-shell .sidebar').boundingBox())!;
-		const card = (await preview.boundingBox())!;
-		expect(card.x, 'the card stands beside the rail').toBeGreaterThanOrEqual(rail.x + rail.width - 1);
+	for (const { width, height, px } of [
+		{ width: 640, height: 360, px: 16 },
+		{ width: 320, height: 568, px: 16 },
+		{ width: 360, height: 640, px: 16 },
+		{ width: 360, height: 640, px: 20 },
+		{ width: 390, height: 844, px: 16 },
+		{ width: 390, height: 844, px: 20 },
+	]) {
+		const what = `${width}x${height} at ${(px / 16) * 100}% browser text`;
 
-		await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-		const railStops = new Set<string>();
-		const hidden: string[] = [];
-		let reachedCard = false;
-		for (let i = 0; i < 80 && !reachedCard; i++) {
-			await page.keyboard.press('Tab');
-			const stop = await page.evaluate(async () => {
-				await new Promise((done) => requestAnimationFrame(done));
-				const el = document.activeElement as HTMLElement;
-				const r = el.getBoundingClientRect();
-				const card = document.querySelector('[data-testid="park-course-preview"]')!;
-				const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-				return {
-					name: el.getAttribute('aria-label') ?? el.textContent!.trim().slice(0, 40),
-					rail: !!el.closest('.sidebar'),
-					card: card.contains(el),
-					under: !card.contains(el) && card.contains(top),
-				};
-			});
-			if (stop.rail) railStops.add(stop.name);
-			if (stop.under) hidden.push(stop.name);
-			reachedCard = stop.card;
-		}
-		expect(railStops.size, 'the rail was walked').toBeGreaterThan(3);
-		expect(reachedCard, 'the walk reached the card').toBe(true);
-		expect(hidden, 'focus went under the card').toEqual([]);
-	});
+		test(`${what}: with a course picked, Tab never lands on something the card covers`, async ({ page }) => {
+			await page.setViewportSize({ width, height });
+			await openAtTextSize(page, `${PARK_PATH}?course=10k`, px);
+			const preview = page.getByTestId('park-course-preview');
+			await expect(preview).toBeVisible({ timeout: 15_000 });
+
+			await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+			const railStops = new Set<string>();
+			const hidden: string[] = [];
+			let reachedCard = false;
+			for (let i = 0; i < 80 && !reachedCard; i++) {
+				await page.keyboard.press('Tab');
+				const stop = await page.evaluate(async () => {
+					await new Promise((done) => requestAnimationFrame(done));
+					const el = document.activeElement as HTMLElement;
+					const r = el.getBoundingClientRect();
+					const card = document.querySelector('[data-testid="park-course-preview"]')!;
+					const rail = !!el.closest('.sidebar');
+					const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+					return {
+						name: el.getAttribute('aria-label') ?? el.textContent!.trim().slice(0, 40),
+						rail,
+						card: card.contains(el),
+						covered: !card.contains(el) && card.contains(top),
+						outOfSight: rail && !el.contains(top),
+					};
+				});
+				if (stop.rail) railStops.add(stop.name);
+				// Turned, the rail is taller than the screen on every page (followups).
+				if (stop.covered || (stop.outOfSight && height > width)) hidden.push(stop.name);
+				reachedCard = stop.card;
+			}
+			const links = await page.locator('.app-shell .sidebar').locator('a:visible, button:visible').count();
+			expect(railStops.size, 'every link of the rail was reached').toBe(links);
+			expect(links).toBeGreaterThan(3);
+			expect(reachedCard, 'the walk reached the card').toBe(true);
+			expect(hidden, 'focus went under the card').toEqual([]);
+
+			const rail = (await page.locator('.app-shell .sidebar').boundingBox())!;
+			const card = (await preview.boundingBox())!;
+			expect(card.x, 'the card stands beside the rail').toBeGreaterThanOrEqual(rail.x + rail.width - 1);
+		});
+	}
 
 	test('turning the phone with a course picked brings its map back into view, and a small resize does not scroll', async ({
 		page,
@@ -418,7 +405,7 @@ test.describe('park course preview on a small phone at large text', () => {
 				expect(button.bottom, `${what}: the button is on the screen`).toBeLessThanOrEqual(screen.height + 1);
 				expect(button.bottom).toBeLessThanOrEqual(card.bottom + 1);
 				await expect(page.getByTestId('park-overview-map-locate')).toBeVisible();
-				await expectStackOnVisibleMap(page, what);
+				await expectStackOnVisibleMap(page, STACK, what);
 				await expectButtonEvenlyInset(page, what);
 
 				// The last words of the card scroll into sight over the button.
