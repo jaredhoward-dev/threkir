@@ -76,6 +76,7 @@ var privateTableDecisions = map[string]privateTableDecision{
 	"mcp_goal_writes":               {users: byUser, out: "the reply to a request id, for a day; the goals ship in user_settings"},
 	"plan_adjustment_coach_notices": {users: []string{"coach_id"}, out: "which coach was told of an adjustment; the adjustment ships in plan_adjustments and the notice in notifications"},
 	"park_course_month_notices":     {users: byUser, out: "a month's notice was sent; the notice ships in notifications"},
+	"pause_eased_workouts":          {out: "workouts a return from a pause already eased, so they are not eased twice; the workouts ship in training_plans and the change in plan_adjustments"},
 	"plan_workout_auto_links":       {out: "a link the matcher made rather than the runner; the link ships in training_plans"},
 	"plan_workout_link_refusals":    {out: "a run the matcher must not link to a workout again; ids only, and both sides ship"},
 	"policy_notice_deliveries":      {users: byUser, out: "a policy notice was sent, and what became of the email; the notice ships in notifications"},
