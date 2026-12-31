@@ -645,6 +645,22 @@ void main() {
     expect(p.inputs.last.pause?.untilIso, '2026-03-05');
   });
 
+  testWidgets(
+      'a plan that starts after a layoff gives the engine its first session',
+      (tester) async {
+    final api = _Api();
+    final p = await _pump(tester, api, pro: false, lastPause: (
+      startedAt: DateTime(2026, 1, 10, 9),
+      endedAt: DateTime(2026, 2, 20, 18),
+    ));
+    await pumpUntil(tester, () => p.inputs.isNotEmpty,
+        describe: 'the engine to be asked');
+    await _settle(tester);
+
+    expect(p.inputs.last.pause?.fromIso, '2026-01-10');
+    expect(p.inputs.last.pause?.untilIso, '2026-03-06');
+  });
+
   testWidgets('a plan never resumed gives the engine no pause', (tester) async {
     final api = _Api();
     final p = await _pump(tester, api, pro: false);

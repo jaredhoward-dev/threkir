@@ -863,6 +863,23 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
     ];
   }
 
+  List<({String dayIso, String? type})> get _activityDays {
+    final store = widget.runStore;
+    if (store != null) {
+      return [
+        for (final r in store.summaryRuns)
+          (
+            dayIso: toIsoDate(r.startedAt.toLocal()),
+            type: r.metadata?['activity_type'] as String?,
+          ),
+      ];
+    }
+    return [
+      for (final r in _recentRuns)
+        (dayIso: toIsoDate(r.startedAt.toLocal()), type: r.activityType),
+    ];
+  }
+
   List<ReplanWeek> _buildReplanInput(TrainingPlanRow plan) =>
       buildReplanWeeks(
         startDate: toIsoDate(plan.startDate),
@@ -1115,6 +1132,15 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
           dismissalLoaded: brk.dismissalLoaded,
           offerShowing: brk.showing,
           dismissedPref: brk.dismissedPref,
+        ),
+        plan: PlanStart(
+          startIso: toIsoDate(p.startDate),
+          todayIso: toIsoDate(widget.now()),
+          trainingDaysIso: [
+            for (final wo in _byWeek.values.expand((x) => x))
+              if (wo.kind != 'rest') toIsoDate(wo.scheduledDate),
+          ],
+          activities: _activityDays,
         ),
       ),
       handledKeys: handledKeys,

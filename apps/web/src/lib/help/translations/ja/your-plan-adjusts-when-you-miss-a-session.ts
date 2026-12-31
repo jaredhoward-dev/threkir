@@ -28,6 +28,7 @@ export const translation: GuideTranslation = {
 						'ロング走を逃したとき。',
 						'何日か続けて逃したとき。',
 						'1週間以上休んだあとに戻り、プランをそのままにすると選んだとき。',
+						'4週間以上休んだあとに、プランをもう一度始めたとき。',
 					],
 				},
 				{
@@ -102,6 +103,7 @@ export const translation: GuideTranslation = {
 		's1.b0.i1': 'ead84f4fb757ca0f',
 		's1.b0.i2': '87f21dd47387bac3',
 		's1.b0.i3': 'af9ec0cba838f655',
+		's1.b0.i4': '20f65963e82e09a7',
 		's1.b1': '0d3676720732af06',
 		's2.heading': 'f19b41939205e435',
 		's2.b0.i0': 'b3b37b02fd467db1',

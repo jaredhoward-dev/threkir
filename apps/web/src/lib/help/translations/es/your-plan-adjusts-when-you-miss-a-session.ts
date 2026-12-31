@@ -28,6 +28,7 @@ export const translation: GuideTranslation = {
 						'Te saltas una tirada larga.',
 						'Te saltas varios días seguidos.',
 						'Vuelves tras un descanso de una semana o más y eliges dejar tu plan como está.',
+						'Vuelves a empezar tu plan tras un descanso de cuatro semanas o más.',
 					],
 				},
 				{
@@ -102,6 +103,7 @@ export const translation: GuideTranslation = {
 		's1.b0.i1': 'ead84f4fb757ca0f',
 		's1.b0.i2': '87f21dd47387bac3',
 		's1.b0.i3': 'af9ec0cba838f655',
+		's1.b0.i4': '20f65963e82e09a7',
 		's1.b1': '0d3676720732af06',
 		's2.heading': 'f19b41939205e435',
 		's2.b0.i0': 'b3b37b02fd467db1',
