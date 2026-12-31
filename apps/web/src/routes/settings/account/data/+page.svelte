@@ -532,5 +532,6 @@
 		.card { padding: var(--space-md); }
 		.card .btn { max-width: 100%; padding-inline: var(--space-sm); }
 		.choices { grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; }
+		.choice { padding: var(--space-sm); }
 	}
 </style>
