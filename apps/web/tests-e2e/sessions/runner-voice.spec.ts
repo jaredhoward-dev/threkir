@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 
 import { expect, test } from '../fixtures/test';
 import { getAdminClient } from '../fixtures/local-supabase';
-import { itemsWiderThanScreen, openAtTextSize } from '../fixtures/large-text';
+import { brokenIcons, itemsWiderThanScreen, openAtTextSize } from '../fixtures/large-text';
 import { catchUpButton } from '../fixtures/session-runner';
 import { spokenLines, stubSpeech } from '../fixtures/speech';
 import { USER_A } from '../fixtures/users';
@@ -249,6 +249,7 @@ test.describe('/sessions/[id] - the player speaks', () => {
 			const runner = page.getByTestId('session-runner');
 			await runner.getByTestId('session-voice').click();
 			await expect(runner.getByTestId('session-voice-note')).not.toBeEmpty();
+			expect(await brokenIcons(page)).toEqual([]);
 			expect((await itemsWiderThanScreen(page)).wide).toEqual([]);
 		});
 	}
