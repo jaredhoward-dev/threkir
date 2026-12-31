@@ -268,6 +268,7 @@ class _RunSocialSectionState extends State<RunSocialSection> {
       });
     } catch (e) {
       debugPrint('run social mention search error: $e');
+      if (mounted && seq == _mentionSeq) _closeMentions();
     }
   }
 
