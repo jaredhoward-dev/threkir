@@ -2271,7 +2271,7 @@ What the backend release's "Sync production state" calls to apply `apps/backend/
 - `private.arm_cron_url(p_function, p_url)` → text — creates or updates the `<fn>_url` Vault entry `public.invoke_<fn>()` reads, by name: `created` / `updated` / `unchanged`. Refuses a function with no invoker (`P0002`), a URL that is not `https://<20-char ref>.supabase.co/functions/v1/<fn with dashes>` (`22023`), and a project with no `cron_secret` entry, checked by name only (`55000`).
 - `private.cron_invoke_outcome(p_request_id, p_timeout_seconds default 30)` → text — polls `net._http_response` for one request (at most 120 s) and returns its status code, or `timed out` / `error` / `no status` / `pending` / `not sent`. Never a body.
 
-Pinned by `prod_config_sync_test.sql` (37 assertions).
+Pinned by `prod_config_sync_test.sql` (48 assertions). The two read-only notice stages call none of these; their SQL is run by `prod_config_notice_stages_test.sql` (18 assertions, decisions § 3619).
 
 #### App version policy — `private.app_version_policy` + `public.app_version_policy` (migration `20280124100000`, [decisions § 2874](../architecture/decisions.md))
 
