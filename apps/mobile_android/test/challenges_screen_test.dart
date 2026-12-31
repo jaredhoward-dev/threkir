@@ -371,7 +371,7 @@ void main() {
       expect(
           find.descendant(
               of: row,
-              matching: find.text('Set a goal and dates for others to join.')),
+              matching: find.text('Set a goal and dates for others to join')),
           findsOneWidget);
     });
 

@@ -248,7 +248,7 @@ void main() {
       expect(
           find.descendant(
               of: row,
-              matching: find.text('Start a club for the people you run with.')),
+              matching: find.text('Start a club for the people you run with')),
           findsOneWidget);
     });
 
