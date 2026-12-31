@@ -6433,6 +6433,11 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String profileNotifPlanAdjustmentReverted(String name) {
+    return '$name escolheu manter a semana original de um plano que atribuiu';
+  }
+
+  @override
   String profileNotifPlanChangeRequest(String name) {
     return '$name sugeriu uma alteração a um plano que atribuiu';
   }
@@ -36446,6 +36451,11 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String profileNotifPlanAdjusted(String name) {
     return 'Um plano que você atribuiu a $name se ajustou depois de treinos perdidos';
+  }
+
+  @override
+  String profileNotifPlanAdjustmentReverted(String name) {
+    return '$name escolheu manter a semana original de um plano que você atribuiu';
   }
 
   @override

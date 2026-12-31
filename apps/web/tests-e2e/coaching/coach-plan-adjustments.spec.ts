@@ -73,6 +73,8 @@ async function seedAdjustment(options: {
 	key: string;
 	trigger: 'missed_session' | 'missed_days';
 	reverted?: boolean;
+	restoredCount?: number;
+	alsoWorkoutId?: string;
 	createdDaysAgo?: number;
 }): Promise<string> {
 	const id = crypto.randomUUID();
@@ -86,15 +88,14 @@ async function seedAdjustment(options: {
 		occurrence_key: options.key,
 		created_at: created,
 		reverted_at: options.reverted ? new Date().toISOString() : null,
-		changes: [
-			{
-				workout_id: options.workoutId,
-				reason: 'drop_key_session',
-				before: { scheduled_date: browserDate(options.day), kind: 'tempo', target_distance_m: 8000 },
-				after: { scheduled_date: browserDate(options.day), kind: 'easy', target_distance_m: 5000 },
-				restore: {},
-			},
-		],
+		restored_count: options.restoredCount ?? null,
+		changes: [options.workoutId, ...(options.alsoWorkoutId ? [options.alsoWorkoutId] : [])].map((workoutId) => ({
+			workout_id: workoutId,
+			reason: 'drop_key_session',
+			before: { scheduled_date: browserDate(options.day), kind: 'tempo', target_distance_m: 8000 },
+			after: { scheduled_date: browserDate(options.day), kind: 'easy', target_distance_m: 5000 },
+			restore: {},
+		})),
 	});
 	expect(error).toBeNull();
 	return id;
@@ -138,6 +139,41 @@ test.describe('coach: what an assigned plan changed', () => {
 			admin.from('plan_adjustments').select('id, reverted_at').eq('plan_id', planId).eq('id', newest),
 		);
 		expect(rows).toEqual([{ id: newest, reverted_at: null }]);
+	});
+
+	test('a week put back whole, in part or not at all each say which', async ({ page }) => {
+		await seed();
+		const both = { workoutId: easyId, alsoWorkoutId: tempoId, day: 4, trigger: 'missed_days', reverted: true } as const;
+		await seedAdjustment({ ...both, key: 'e2e-whole', restoredCount: 2, createdDaysAgo: 1 });
+		await seedAdjustment({ ...both, key: 'e2e-part', restoredCount: 1, createdDaysAgo: 2 });
+		await seedAdjustment({ ...both, key: 'e2e-none', restoredCount: 0, createdDaysAgo: 3 });
+
+		await page.goto(`/plans/${planId}`);
+		const said = page.getByTestId('coach-adjust-card').getByTestId('coach-adjust-reverted');
+		await expect(said).toHaveText(
+			[
+				'Your athlete kept the original week.',
+				'Your athlete put back 1 of 2 runs. The others are already done or have changed.',
+				'Your athlete asked for the original week back, but those runs were already done or had changed.',
+			],
+			{ timeout: 10_000 },
+		);
+	});
+
+	test('the notice that a week was put back opens the plan and its card', async ({ page }) => {
+		await seed();
+		await seedAdjustment({ workoutId: tempoId, day: 4, key: 'e2e-notice', trigger: 'missed_session', reverted: true, restoredCount: 1 });
+		const { error } = await admin
+			.from('notifications')
+			.insert({ user_id: USER_C_PRO.id, actor_id: USER_B.id, kind: 'plan_adjustment_reverted', plan_id: planId });
+		expect(error).toBeNull();
+
+		await page.goto('/notifications');
+		await page.getByText('chose to keep the original week on a plan you assigned').first().click();
+		await expect(page).toHaveURL(new RegExp(`/plans/${planId}`));
+		await expect(page.getByTestId('coach-adjust-reverted')).toHaveText('Your athlete kept the original week.', {
+			timeout: 10_000,
+		});
 	});
 
 	test('a plan that has not changed itself says so', async ({ page }) => {

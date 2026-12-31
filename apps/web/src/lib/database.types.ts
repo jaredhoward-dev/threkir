@@ -4711,6 +4711,7 @@ export type Database = {
           id: string
           occurrence_key: string
           plan_id: string
+          restored_count: number | null
           reverted_at: string | null
           trigger: string
           user_id: string
@@ -4722,6 +4723,7 @@ export type Database = {
           id?: string
           occurrence_key: string
           plan_id: string
+          restored_count?: number | null
           reverted_at?: string | null
           trigger: string
           user_id: string
@@ -4733,6 +4735,7 @@ export type Database = {
           id?: string
           occurrence_key?: string
           plan_id?: string
+          restored_count?: number | null
           reverted_at?: string | null
           trigger?: string
           user_id?: string

@@ -8,23 +8,33 @@
 
 import {
 	parseAdjustTrigger,
+	revertOutcome,
 	storedAdjustmentLines,
 	type AdjustmentLine,
 	type AdjustmentRow,
+	type RevertOutcome,
 } from './plan_adjust_view';
 import type { AutoAdjustTrigger } from './plan_auto_adjust';
 
 /// How many adjustments the coach's card lists, newest first.
 export const COACH_ADJUSTMENT_LIMIT = 10;
 
+export interface CoachRevert {
+	/// `unknown`: reverted before the server kept how many workouts went back.
+	outcome: RevertOutcome | 'unknown';
+	restored: number;
+	total: number;
+}
+
 export interface CoachAdjustmentView {
 	id: string;
 	trigger: AutoAdjustTrigger;
 	createdAtMs: number;
 	lines: AdjustmentLine[];
-	/// The runner chose Keep the original week. Some of its workouts may not
-	/// have gone back, so the lines stay listed beside the fact.
-	reverted: boolean;
+	/// What Keep the original week did, null while the adjustment stands.
+	/// Some of its workouts may not have gone back, so the lines stay listed
+	/// beside the fact.
+	revert: CoachRevert | null;
 }
 
 /// Who the server lets read a plan's adjustments besides its runner: the
@@ -40,6 +50,13 @@ export function coachSeesAdjustments(
 	return plan.user_id !== viewerId && plan.assigned_by_coach_id === viewerId;
 }
 
+function coachRevert(row: AdjustmentRow, lineCount: number): CoachRevert | null {
+	if (row.reverted_at == null) return null;
+	const total = Array.isArray(row.changes) ? row.changes.length : lineCount;
+	if (row.restored_count == null) return { outcome: 'unknown', restored: 0, total };
+	return { outcome: revertOutcome(row.restored_count, total), restored: row.restored_count, total };
+}
+
 /// Every adjustment the card can describe, newest first, reverted ones
 /// included. A row this build cannot read (an unknown trigger, a bad date, no
 /// line that changed anything) is left out, not guessed at.
@@ -53,7 +70,7 @@ export function coachAdjustmentViews(
 		const trigger = parseAdjustTrigger(row.trigger);
 		const lines = storedAdjustmentLines(row.changes);
 		if (!Number.isFinite(createdAtMs) || !trigger || lines.length === 0) continue;
-		views.push({ id: row.id, trigger, createdAtMs, lines, reverted: row.reverted_at != null });
+		views.push({ id: row.id, trigger, createdAtMs, lines, revert: coachRevert(row, lines.length) });
 	}
 	return views
 		.sort((a, b) => b.createdAtMs - a.createdAtMs || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))

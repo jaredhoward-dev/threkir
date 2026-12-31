@@ -8124,6 +8124,15 @@
       }
     }
   },
+  "profileNotifPlanAdjustmentReverted": "{name} chose to keep the original week on a plan you assigned",
+  "@profileNotifPlanAdjustmentReverted": {
+    "description": "Notification text for a coach when the athlete used Keep the original week on a plan the coach assigned, after the coach had read that the plan adjusted itself. Some workouts may not have gone back, so the text does not say that they all did",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "profileNotifPlanChangeRequest": "{name} suggested a change to a plan you assigned",
   "@profileNotifPlanChangeRequest": {
     "description": "Notification text for a coach whose athlete suggested a change to a plan the coach assigned",

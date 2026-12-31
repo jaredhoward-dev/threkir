@@ -6424,6 +6424,11 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String profileNotifPlanAdjustmentReverted(String name) {
+    return '$name decidió mantener la semana original de un plan que asignaste';
+  }
+
+  @override
   String profileNotifPlanChangeRequest(String name) {
     return '$name sugirió un cambio en un plan que asignaste';
   }
