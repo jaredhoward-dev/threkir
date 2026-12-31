@@ -153,8 +153,8 @@ test.describe('coach: what an assigned plan changed', () => {
 		await expect(said).toHaveText(
 			[
 				'Your athlete kept the original week.',
-				'Your athlete put back 1 of 2 runs. The others are already done or have changed.',
-				'Your athlete asked for the original week back, but those runs were already done or had changed.',
+				'Your athlete put back 1 of 2 runs. The others are done, skipped, changed or in the past.',
+				'Your athlete asked for the original week back, but those runs were done, skipped, changed or in the past.',
 			],
 			{ timeout: 10_000 },
 		);

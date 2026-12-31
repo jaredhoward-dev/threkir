@@ -24082,12 +24082,12 @@ class AppLocalizationsDe extends AppLocalizations {
       other: 'Wiederhergestellt: $restored von $total Läufen.',
       one: 'Wiederhergestellt: $restored von 1 Lauf.',
     );
-    return '$_temp0 Die anderen sind schon erledigt oder wurden geändert.';
+    return '$_temp0 Die anderen sind erledigt, ausgelassen, geändert oder vorbei.';
   }
 
   @override
   String get planAdjustKeptNone =>
-      'Nichts konnte wiederhergestellt werden. Diese Läufe sind schon erledigt oder wurden geändert.';
+      'Nichts konnte wiederhergestellt werden. Diese Läufe sind erledigt, ausgelassen, geändert oder vorbei.';
 
   @override
   String get planAdjustCoachTold =>

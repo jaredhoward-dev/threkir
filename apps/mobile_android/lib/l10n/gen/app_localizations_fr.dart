@@ -24154,12 +24154,12 @@ class AppLocalizationsFr extends AppLocalizations {
       other: 'Rétablies : $restored sur $total courses.',
       one: 'Rétablies : $restored sur 1 course.',
     );
-    return '$_temp0 Les autres sont déjà faites ou ont changé.';
+    return '$_temp0 Les autres sont faites, sautées, modifiées ou passées.';
   }
 
   @override
   String get planAdjustKeptNone =>
-      'Rien n\'a pu être rétabli. Ces courses sont déjà faites ou ont changé.';
+      'Rien n\'a pu être rétabli. Ces courses sont faites, sautées, modifiées ou passées.';
 
   @override
   String get planAdjustCoachTold =>

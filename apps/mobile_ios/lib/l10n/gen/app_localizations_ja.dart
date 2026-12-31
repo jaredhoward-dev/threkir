@@ -5887,7 +5887,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String profileNotifPlanAdjustmentReverted(String name) {
-    return '$nameさんが、あなたが割り当てたプランを元の週のままにしました';
+    return '$nameさんが、あなたが割り当てたプランで、元の週のままにすることを選びました';
   }
 
   @override
@@ -22314,11 +22314,12 @@ class AppLocalizationsJa extends AppLocalizations {
       locale: localeName,
       other: '$total件中$restored件のランを元に戻しました。',
     );
-    return '$_temp0ほかのランは実施済みか、変更されています。';
+    return '$_temp0ほかのランは実施、スキップ、変更済みか、日付が過ぎています。';
   }
 
   @override
-  String get planAdjustKeptNone => '元に戻せるものはありませんでした。それらのランは実施済みか、変更されています。';
+  String get planAdjustKeptNone =>
+      '元に戻せるものはありませんでした。それらのランは実施、スキップ、変更済みか、日付が過ぎています。';
 
   @override
   String get planAdjustCoachTold => 'この変更はコーチに通知され、コーチも内容を確認できます。';

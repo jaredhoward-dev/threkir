@@ -30427,7 +30427,7 @@
   "@planAdjustKept": {
     "description": "Banner after the original week was restored"
   },
-  "planAdjustKeptSome": "{total, plural, =1{{restored} of 1 run went back.} other{{restored} of {total} runs went back.}} The others are already done or have changed.",
+  "planAdjustKeptSome": "{total, plural, =1{{restored} of 1 run went back.} other{{restored} of {total} runs went back.}} The others are done, skipped, changed or in the past.",
   "@planAdjustKeptSome": {
     "description": "Banner after Keep the original week put back only some of the changed runs: how many went back, out of how many the adjustment changed",
     "placeholders": {
@@ -30439,7 +30439,7 @@
       }
     }
   },
-  "planAdjustKeptNone": "Nothing could be put back. Those runs are already done or have changed.",
+  "planAdjustKeptNone": "Nothing could be put back. Those runs are done, skipped, changed or in the past.",
   "@planAdjustKeptNone": {
     "description": "Banner after Keep the original week found nothing it could put back"
   },
