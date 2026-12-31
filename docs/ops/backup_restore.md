@@ -22,10 +22,12 @@ date it goes, what is inside, the Strava steps), failed (the reason in words
 and Try again) and expired (Make a new one). A request the service refuses
 before a job exists (the hourly limit, an expired session) is a failure that
 stays on the screen, except that it never hides a download that is building
-or ready; beside one of those the refusal is a toast on web and a banner on the
-phone. On web a failed "A list of my runs" stays too (decisions § 3626): in the
-failed card with Try again, or as a line under a download that is ready, where
-Download is the retry; the phone still shows a banner for it. `downloadPrimary` names the one filled button each state has. The phone
+or ready; beside one of those the refusal is a toast on web and, on the phone,
+a line under the download that stays until the next request (decisions
+§ 3636). A failed "A list of my runs" stays too, on web (decisions § 3626) and
+on the phone (§ 3636): in the failed state with Try again, which repeats the
+list, or as a line under a download that is ready, where Download is the
+retry. `downloadPrimary` names the one filled button each state has. The phone
 says Save to my phone, and a stalled build there offers Try again like any
 other failure. When
 `PUBLIC_EXPORT_HUB_URL` is unset the screen has no job to watch: Everything

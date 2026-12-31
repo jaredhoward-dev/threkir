@@ -105,6 +105,10 @@ class _DownloadMyDataScreenState extends State<DownloadMyDataScreen>
   /// request.
   ({String format, String reason})? _refused;
 
+  /// Why the last "A list of my runs" was not made. It stays on the screen,
+  /// with Try again repeating the list, until the next request.
+  String? _listFailed;
+
   FullBackupJob get _backupJob => widget.backupJob ?? FullBackupJob.instance;
 
   @override
@@ -144,6 +148,7 @@ class _DownloadMyDataScreenState extends State<DownloadMyDataScreen>
       _size = null;
       _sizeFor = null;
       _refused = null;
+      _listFailed = null;
     });
     _backupJob.clear();
     unawaited(_resumeExportJob());
@@ -244,6 +249,7 @@ class _DownloadMyDataScreenState extends State<DownloadMyDataScreen>
     setState(() {
       _exportBusy = true;
       _refused = null;
+      _listFailed = null;
     });
     try {
       final job = await client.enqueueExport(
@@ -295,14 +301,19 @@ class _DownloadMyDataScreenState extends State<DownloadMyDataScreen>
     }
   }
 
-  /// A refused request stays on the screen with Try again. Beside a download
-  /// that is building or ready the screen keeps showing that one, so the
-  /// refusal is a banner there.
+  /// A refused request stays on the screen until the next one: with Try again
+  /// when nothing else is there, and as a line under a download that is
+  /// building or ready, which the screen keeps showing.
   void _showRefusal(String format, String reason) {
-    if (refusalShownOnScreen(_exportJob)) {
-      setState(() => _refused = (format: format, reason: reason));
+    setState(() => _refused = (format: format, reason: reason));
+  }
+
+  void _tryAgain() {
+    if (_busy || _exportBusy) return;
+    if (_listFailed != null) {
+      unawaited(_exportRunsCsv());
     } else {
-      showTopBanner(context, reason);
+      _askAgain();
     }
   }
 
@@ -463,7 +474,11 @@ class _DownloadMyDataScreenState extends State<DownloadMyDataScreen>
     final l10n = AppLocalizations.of(context);
     final store = widget.runStore;
     if (store == null || _busy) return;
-    setState(() => _busy = true);
+    setState(() {
+      _busy = true;
+      _refused = null;
+      _listFailed = null;
+    });
     try {
       final api = widget.apiClient;
       final rows = await runRowsForCsv(api: api, store: store);
@@ -490,14 +505,14 @@ class _DownloadMyDataScreenState extends State<DownloadMyDataScreen>
       );
     } on AccountRunsUnread catch (e) {
       debugPrint('[DownloadMyDataScreen] CSV export: ${loggableMessage('$e')}');
-      if (mounted) showTopBanner(context, l10n.settingsAccountCsvReadFailed);
+      if (mounted) {
+        setState(() => _listFailed = l10n.settingsAccountCsvReadFailed);
+      }
     } catch (e) {
       debugPrint('[DownloadMyDataScreen] CSV export failed: $e');
       if (mounted) {
-        showTopBanner(
-          context,
-          l10n.settingsAccountCsvExportFailed(friendlyError(l10n, e)),
-        );
+        setState(() => _listFailed =
+            l10n.settingsAccountCsvExportFailed(friendlyError(l10n, e)));
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -608,7 +623,7 @@ class _DownloadMyDataScreenState extends State<DownloadMyDataScreen>
     required bool filled,
     required VoidCallback onTap,
   }) {
-    final onPressed = _exportBusy ? null : onTap;
+    final onPressed = _exportBusy || _busy ? null : onTap;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
       child: SizedBox(
@@ -761,7 +776,8 @@ class _DownloadMyDataScreenState extends State<DownloadMyDataScreen>
       );
     }
     final job = _exportJob;
-    final screen = downloadScreen(job, _refused != null);
+    final unmade = _listFailed ?? _refused?.reason;
+    final screen = downloadScreen(job, unmade != null);
     final primary = downloadPrimary(screen);
     switch (screen.kind) {
       case DownloadScreenKind.idle:
@@ -859,7 +875,7 @@ class _DownloadMyDataScreenState extends State<DownloadMyDataScreen>
               }),
               text: switch (why) {
                 DownloadFailure.notStarted =>
-                  _refused?.reason ?? l10n.dataDownloadFailed,
+                  unmade ?? l10n.dataDownloadFailed,
                 DownloadFailure.tooLarge =>
                   l10n.settingsAccountExportTooLargeNotice,
                 DownloadFailure.stalled =>
@@ -875,9 +891,22 @@ class _DownloadMyDataScreenState extends State<DownloadMyDataScreen>
             icon: Icons.refresh,
             label: l10n.dataDownloadTryAgain,
             filled: primary == DownloadPrimary.retry,
-            onTap: _askAgain,
+            onTap: _tryAgain,
           ),
         );
+    }
+    if (unmade != null && !refusalShownOnScreen(job)) {
+      widgets.add(
+        Semantics(
+          liveRegion: true,
+          child: _accountNotice(
+            key: Key(_listFailed != null
+                ? 'list-export-failed'
+                : 'account-export-refused-line'),
+            text: unmade,
+          ),
+        ),
+      );
     }
     if (_exportStatusUnreadable) {
       widgets.add(
@@ -909,7 +938,8 @@ class _DownloadMyDataScreenState extends State<DownloadMyDataScreen>
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final downloadIsPrimary =
-        downloadPrimary(downloadScreen(_exportJob, _refused != null)) ==
+        downloadPrimary(downloadScreen(
+                _exportJob, _refused != null || _listFailed != null)) ==
             DownloadPrimary.download;
     final onDownload = _busy ||
             _exportBusy ||
