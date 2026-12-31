@@ -403,6 +403,15 @@ test.describe('Explore routes list (web)', () => {
 		await expect(page.getByTestId('explore-sheet')).toHaveAttribute('data-state', 'selected');
 		await expect(page).toHaveURL(/\/explore\?/);
 
+		// A search typed with the card open is written into the address in
+		// place, which keeps the card.
+		const term = (await page.getByTestId('explore-card-title').innerText()).trim();
+		expect(term.length).toBeGreaterThanOrEqual(2);
+		const search = page.getByTestId('explore-search');
+		await search.fill(term);
+		await expect.poll(() => new URL(page.url()).searchParams.get('q'), { timeout: 5_000 }).toBe(term);
+		await expect(page.getByTestId('explore-sheet')).toHaveAttribute('data-state', 'selected');
+
 		// The card's Open link is the only navigation.
 		const open = page.getByTestId('explore-card-open');
 		await expect(open).toHaveAttribute('href', `/routes/${id}?from=explore`);
@@ -419,6 +428,11 @@ test.describe('Explore routes list (web)', () => {
 		await expect(page).toHaveURL(/\/explore\?/);
 		await expect(page.getByTestId('explore-sheet')).toHaveAttribute('data-state', 'selected', { timeout: 15_000 });
 		await expect(page.getByTestId('explore-card-open')).toHaveAttribute('href', `/routes/${id}?from=explore`);
+		await expect(search).toHaveValue(term);
+		expect(new URL(page.url()).searchParams.get('q')).toBe(term);
+		expect(new URL(page.url()).searchParams.get('route_lens')).toBe('featured');
+		await page.getByTestId('explore-filters-toggle').click();
+		await expect(page.getByTestId('explore-filter-lens')).toHaveValue('featured');
 	});
 
 	test('a route opened from Explore under the Routes tab goes back to it, header and tabs intact', async ({ page }) => {
