@@ -1,3 +1,5 @@
+import type { Page } from '@playwright/test';
+
 import { expect, test } from '../fixtures/test';
 
 import { acceptCookieConsent } from '../fixtures/helpers';
@@ -49,20 +51,53 @@ test.describe('Explore: the map buttons at large browser text', () => {
 		}
 	}
 
-	test('320x568: with the list open the buttons do not cover the search', async ({ page }) => {
-		await page.setViewportSize({ width: 320, height: 568 });
+	// Which buttons lie on the search card or the sheet, drawn or not hit.
+	const overCards = (page: Page) =>
+		page.evaluate(() => {
+			const cards = ['.map-search-bar', '[data-testid="explore-sheet"]'].map((s) => document.querySelector(s)!.getBoundingClientRect());
+			return Array.from(document.querySelectorAll('[data-testid="explore-controls"] button'))
+				.filter((el) => el.checkVisibility({ visibilityProperty: true }))
+				.filter((el) => {
+					const r = el.getBoundingClientRect();
+					return cards.some((c) => r.left < c.right && r.right > c.left && r.top < c.bottom && r.bottom > c.top);
+				})
+				.map((el) => el.getAttribute('aria-label'));
+		});
+
+	// From a map with no room for a button to one with room for the stack; at
+	// 690 to 740 px what is left is a button's height and less than the pair's.
+	for (const [width, height, px] of [
+		[320, 568, 16],
+		[390, 690, 16],
+		[390, 720, 16],
+		[360, 740, 16],
+		[390, 844, 16],
+		[390, 844, 24],
+		[390, 844, 32],
+	] as const) {
+		const what = `${width}x${height} at ${(px / 16) * 100}% browser text`;
+
+		test(`${what}: with the list open no button covers the search or the list`, async ({ page }) => {
+			await page.setViewportSize({ width, height });
+			await openAtTextSize(page, '/explore?view=list', px);
+			await expect(page.locator('[data-testid^="explore-row-"]').nth(3)).toBeVisible({ timeout: 15_000 });
+			await expect.poll(() => overCards(page), { message: what }).toEqual([]);
+
+			await page.getByTestId('explore-peek').click();
+			await expectStackOnVisibleMap(page, STACK, `${what}, list closed again`);
+		});
+	}
+
+	test('a zoom button the open list leaves no room for hands its focus to the map', async ({ page }) => {
+		await page.setViewportSize({ width: 390, height: 1000 });
 		await page.goto('/explore?view=list');
 		await expect(page.locator('[data-testid^="explore-row-"]').nth(3)).toBeVisible({ timeout: 15_000 });
-		const over = () =>
-			page.evaluate(() => {
-				const bar = document.querySelector('.map-search-bar')!.getBoundingClientRect();
-				return Array.from(document.querySelectorAll('[data-testid="explore-controls"] button'))
-					.filter((el) => {
-						const r = el.getBoundingClientRect();
-						return r.width > 0 && r.left < bar.right && r.right > bar.left && r.top < bar.bottom && r.bottom > bar.top;
-					})
-					.map((el) => el.getAttribute('aria-label'));
-			});
-		await expect.poll(over).toEqual([]);
+		const zoomIn = page.getByTestId('explore-zoom-in');
+		await zoomIn.focus();
+		await expect(zoomIn).toBeFocused();
+
+		await page.setViewportSize({ width: 390, height: 700 });
+		await expect(zoomIn).toBeHidden();
+		await expect(page.locator('.map-pane .maplibregl-canvas')).toBeFocused();
 	});
 });

@@ -330,6 +330,10 @@
 	let searchQuery = $state('');
 	let searchResults = $state<{ name: string; lng: number; lat: number }[]>([]);
 	let showResults = $state(false);
+	// The bar with its results open, which the map buttons keep under, and the
+	// field alone, which the map is sized for so that results do not resize it.
+	let barHeight = $state(0);
+	let fieldHeight = $state(0);
 	// Held apart from an empty result set so the dropdown can distinguish
 	// "no such place" from "the search itself failed".
 	let searchUnavailable = $state(false);
@@ -2801,11 +2805,13 @@
 	style:--map-start={mapStartColour(darkBasemap)}
 	style:--map-finish={mapFinishColour(darkBasemap)}
 	style:--map-pin-ink={mapPinInk(darkBasemap)}
+	style:--bar-height="{barHeight}px"
+	style:--field-height="{fieldHeight}px"
 >
 	<div bind:this={mapContainer} class="map-container"></div>
 
 	{#if mapConsented}
-	<MapSearchBar>
+	<MapSearchBar bind:cover={barHeight}>
 		<div
 			class="search-box"
 			bind:this={searchWrap}
@@ -2820,13 +2826,15 @@
 				if (searchResults.length > 0 || searchUnavailable) showResults = true;
 			}}
 		>
-			<AppSearchField
-				bind:value={searchQuery}
-				bind:input={searchInput}
-				oninput={onSearchInput}
-				placeholder={t('routeBuilder.searchPlaceholder')}
-				label={t('routeBuilder.searchAriaLabel')}
-			/>
+			<div class="search-field" bind:offsetHeight={fieldHeight}>
+				<AppSearchField
+					bind:value={searchQuery}
+					bind:input={searchInput}
+					oninput={onSearchInput}
+					placeholder={t('routeBuilder.searchPlaceholder')}
+					label={t('routeBuilder.searchAriaLabel')}
+				/>
+			</div>
 			{#if showResults}
 				{#if searchUnavailable}
 					<div class="search-status" role="status" data-testid="builder-search-unavailable">
@@ -2888,8 +2896,12 @@
 
 <style>
 	.map-wrapper {
+		--bar-clear: calc(var(--bar-height) + 2 * var(--space-sm));
 		width: 100%;
 		height: 100%;
+		/* Room for the field, the zoom pair (96px) and the credit (34px), as
+		   Explore's page keeps: a short screen scrolls instead. */
+		min-height: calc(var(--field-height) + 2 * (var(--space-xs) + var(--space-sm)) + 96px + 34px + var(--space-md));
 		position: relative;
 	}
 
@@ -3030,6 +3042,10 @@
 
 	/* Search: the bar is MapSearchBar's; the dropdown opens inside it. */
 	.search-box {
+		display: grid;
+	}
+
+	.search-field {
 		display: grid;
 	}
 

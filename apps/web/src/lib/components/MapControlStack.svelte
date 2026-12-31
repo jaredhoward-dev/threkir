@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tick } from 'svelte';
 	import { m } from '#lib/i18n/store.svelte.ts';
 
 	// The one control column every map draws (decisions § 2881, § 2887): the
@@ -14,7 +15,8 @@
 	// floats on the map's top edge (`--bar-clear`, set by the bar's owner).
 	// Where it is shorter than the column the buttons stand side by side, and
 	// where it is too narrow for that Whole course goes first, then locate
-	// (decisions § 3635, § 3647).
+	// (decisions § 3635, § 3647). Where it is shorter than the zoom pair, the
+	// last to go, nothing is drawn: a raised sheet has the map.
 	let {
 		idPrefix,
 		onzoom,
@@ -59,6 +61,37 @@
 	// or three lines, and closes on the first drag, so no constant clears it.
 	// Absent (a host that moved the credit), `--credit-clear` stands.
 	let seat = $state<HTMLDivElement | null>(null);
+	let zoom = $state<HTMLDivElement | null>(null);
+	let fits = $state(true);
+	// The button with the keyboard's focus. A browser drops focus from a
+	// button that is hidden, before or after we hear of it, so it is kept
+	// until focus leaves a button that is still there.
+	let held: HTMLElement | null = null;
+	const shown = (el: HTMLElement) => el.checkVisibility({ visibilityProperty: true });
+
+	/// A button the map has no room for any more hands its focus to the zoom
+	/// pair, and the pair to the map, which takes the arrow, + and - keys.
+	function handOn() {
+		if (!held || shown(held)) return;
+		const at = document.activeElement;
+		if (at !== held && at !== null && at !== document.body) return;
+		held = null;
+		const next = fits ? zoom?.querySelector('button') : seat?.parentElement?.querySelector<HTMLElement>('.maplibregl-canvas');
+		next?.focus({ preventScroll: true });
+	}
+
+	$effect(() => {
+		const [box, pair] = [seat, zoom];
+		if (!box || !pair || typeof ResizeObserver === 'undefined') return;
+		const sized = new ResizeObserver(() => {
+			fits = box.clientHeight >= pair.offsetHeight;
+			void tick().then(handOn);
+		});
+		sized.observe(box);
+		sized.observe(pair);
+		return () => sized.disconnect();
+	});
+
 	let creditClear = $state<number | null>(null);
 	$effect(() => {
 		const host = seat?.parentElement;
@@ -86,7 +119,14 @@
 </script>
 
 <div class="seat" bind:this={seat} style:--credit-clear={creditClear === null ? undefined : `${creditClear}px`}>
-<div class="controls" data-testid="{idPrefix}-controls">
+<div
+	class={['controls', { crowded: !fits }]}
+	onfocusin={(e) => (held = e.target as HTMLElement)}
+	onfocusout={() => {
+		if (held && shown(held)) held = null;
+	}}
+	data-testid="{idPrefix}-controls"
+>
 	{#if onwhole && wholeShown}
 		<button
 			type="button"
@@ -99,7 +139,7 @@
 			<span class="material-symbols" aria-hidden="true">{wholeIcon}</span>
 		</button>
 	{/if}
-	<div class="zoom">
+	<div class="zoom" bind:this={zoom}>
 		<button
 			type="button"
 			aria-label={m('mapBrowse.zoomIn')}
@@ -246,11 +286,9 @@
 			display: none;
 		}
 	}
-	/* Less than one button's height left: a raised sheet has the map. */
-	@container (max-height: 47px) {
-		.controls {
-			display: none;
-		}
+	/* Hidden, not removed: the pair keeps the height it is measured by. */
+	.controls.crowded {
+		visibility: hidden;
 	}
 
 	@media (min-width: 64rem) {

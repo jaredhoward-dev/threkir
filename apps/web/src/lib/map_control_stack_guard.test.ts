@@ -1218,9 +1218,11 @@ test('the park page keeps a picked course and its map in sight on a small or tur
 	const leaves = [...stack.matchAll(/@container [^{]*\{\s*\.([\w-]+) \{\s*display: none;/g)];
 	assert.deepEqual(
 		leaves.map((l) => l[1]),
-		['round', 'round', 'locate', 'controls'],
+		['round', 'round', 'locate'],
 		'on a map too small for the stack Whole course goes, then locate; the zoom pair goes only with the whole stack',
 	);
+	assert.match(stack, /fits = box\.clientHeight >= pair\.offsetHeight;/, 'by the pair as drawn, never a number that can fall behind it');
+	assert.match(stack, /\.controls\.crowded \{\s*visibility: hidden;/);
 	const upright = source.slice(source.indexOf('@media (max-width: 63.99rem) {'), at);
 	assert.match(upright, /\.preview \{[^}]*inset-inline: var\(--main-offset\) 0;/, 'upright too the card stands beside the rail (decisions § 3647)');
 });
@@ -1233,6 +1235,12 @@ test('the stack is laid out in the map a reader can see, on every map (decisions
 	const browse = byPath.get('lib/components/MapBrowsePage.svelte') ?? '';
 	assert.match(browse, /<MapSearchBar bind:cover=\{barHeight\}>/);
 	assert.match(browse, /--bar-clear: calc\(var\(--bar-height\) \+ 2 \* var\(--space-sm\)\);/, 'the template keeps the stack under its search bar');
+
+	for (const [file, source] of byPath) {
+		if (!source.includes('<MapSearchBar') || !source.includes('<MapControlStack')) continue;
+		assert.match(source, /<MapSearchBar bind:cover=/, `${file} draws a bar on its map, so it reads the bar's height`);
+		assert.match(source, /--bar-clear: calc\(/, `${file} keeps the stack under its bar`);
+	}
 
 	const live = byPath.get('routes/live/[id]/+page.svelte') ?? '';
 	const sheet = byPath.get('lib/components/MapSheet.svelte') ?? '';
