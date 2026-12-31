@@ -1005,6 +1005,9 @@ class _CoachScreenState extends State<CoachScreen> {
     setState(() => _adoptRows(rows, shown));
     if (!_answerCut) {
       _unsettled = null;
+      if (typed != null && askedAfter(_records(_messages), cut.questionId)) {
+        _giveBack(typed);
+      }
       return;
     }
     final last = _messages.last;

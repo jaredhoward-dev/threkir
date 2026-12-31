@@ -132,6 +132,15 @@ void main() {
     expect(isCutQuestion(shown, null, 'How fast?'), isFalse);
   });
 
+  test('a question asked after the one that stopped is seen', () {
+    final shown = [_user('a', 'How far?'), _coach('b', 'Easy 5k.')];
+    final later = [...shown, _user('c', 'How fast?')];
+    expect(askedAfter(shown, 'a'), isFalse);
+    expect(askedAfter(later, 'a'), isTrue);
+    expect(askedAfter(later, 'c'), isFalse);
+    expect(askedAfter(shown, 'gone'), isFalse);
+  });
+
   test('an id is repeated only for the same ask, about the same question', () {
     AskedTurn asked(String? text, {String? question}) => (
       text: text,

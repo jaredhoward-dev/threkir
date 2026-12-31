@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
 	answerArrived,
 	answeredInView,
+	askedAfter,
 	askedQuestionId,
 	COACH_REPLY_OVERDUE_MS,
 	isCutQuestion,
@@ -107,6 +108,14 @@ test('the cut question typed again is the same question', () => {
 	assert.equal(isCutQuestion(shown, cut, 'How far?'), false);
 	assert.equal(isCutQuestion([...shown, coach('d', 'Easy.')], cut, 'How fast?'), false);
 	assert.equal(isCutQuestion(shown, null, 'How fast?'), false);
+});
+
+test('a question asked after the one that stopped is seen', () => {
+	const shown = [user('a', 'How far?'), coach('b', 'Easy 5k.')];
+	assert.equal(askedAfter(shown, 'a'), false);
+	assert.equal(askedAfter([...shown, user('c', 'How fast?')], 'a'), true);
+	assert.equal(askedAfter([...shown, user('c', 'How fast?')], 'c'), false);
+	assert.equal(askedAfter(shown, 'gone'), false);
 });
 
 test('an id is repeated only for the same ask, about the same question', () => {

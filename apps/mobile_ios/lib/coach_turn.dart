@@ -82,6 +82,13 @@ bool isCutQuestion(List<TurnMessage> messages, CutAnswer? cut, String text) =>
     stillCut(messages, cut) &&
     messages.any((m) => m.id == cut?.questionId && m.content == text);
 
+/// Whether another question was asked after [questionId], so an ask typed since
+/// is not answered by what came of it.
+bool askedAfter(List<TurnMessage> messages, String questionId) {
+  final at = messages.indexWhere((m) => m.id == questionId);
+  return at != -1 && messages.skip(at + 1).any((m) => m.role == 'user');
+}
+
 /// One ask of the Coach, and the id it was sent under. `text` is null when the
 /// answer to a question already in the conversation is asked for: `questionId`
 /// is that question.

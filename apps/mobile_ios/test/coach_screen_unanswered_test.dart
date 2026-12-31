@@ -462,6 +462,27 @@ void main() {
     await _finish(tester);
   });
 
+  testWidgets('the cut question typed again comes back when another was asked '
+      'since', (tester) async {
+    final api = _Api();
+    final endpoint = _Endpoint([
+      () async {
+        api.thread.add(_row('m3', 'user', _question));
+        return _status(502);
+      },
+    ]);
+    await _open(tester, api, endpoint);
+    await _ask(tester);
+    api.thread
+      ..add(_row('m4', 'assistant', 'Cut a third.'))
+      ..add(_row('m5', 'user', 'And the week after?'))
+      ..add(_row('m6', 'assistant', 'Race.'));
+    await _ask(tester);
+    expect(endpoint.posted, hasLength(1));
+    expect(_box(tester), _question);
+    await _finish(tester);
+  });
+
   testWidgets('the cut question typed again comes back when the conversation '
       'cannot be read', (tester) async {
     final api = _Api();

@@ -20,6 +20,7 @@
 	import ChipDropdown from '#lib/components/ChipDropdown.svelte';
 	import { TIER_LIMITS } from '#lib/coach/types.ts';
 	import {
+		askedAfter,
 		answerArrived,
 		answeredInView,
 		askedQuestionId,
@@ -711,6 +712,7 @@
 		adoptRows(rows, here);
 		if (!stillCut(messages, stopped)) {
 			unsettled = null;
+			if (typed != null && askedAfter(messages, stopped.questionId)) giveBack(typed);
 			return;
 		}
 		const last = messages[messages.length - 1];

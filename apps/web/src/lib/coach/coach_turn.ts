@@ -90,6 +90,13 @@ export function isCutQuestion(
 	return stillCut(messages, cut) && messages.some((m) => m.id === cut?.questionId && m.content === text);
 }
 
+/// Whether another question was asked after `questionId`, so an ask typed since
+/// is not answered by what came of it.
+export function askedAfter(messages: readonly TurnMessage[], questionId: string): boolean {
+	const at = messages.findIndex((m) => m.id === questionId);
+	return at !== -1 && messages.slice(at + 1).some((m) => m.role === 'user');
+}
+
 /// One ask of the Coach, and the id it was sent under. `text` is null when the
 /// answer to a question already in the conversation is asked for: `questionId`
 /// is that question.
