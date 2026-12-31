@@ -156,8 +156,21 @@ test('a last check that failed is said together with the end of the checks', () 
 			/first: withoutFinalStop\(m\('clubEvent\.resultsLoadFailed'\)\),\s*second: m\('clubEvent\.resultsCheckEnded'\)/,
 		);
 	}
-	assert.match(eventPage, /console\.warn\('event results poll failed', e\);\s*resultsStale = true;/);
+	assert.match(
+		eventPage,
+		/console\.warn\('event results poll failed', e\);[^;]*if \(lands\(`results \$\{instance\}`\)\) resultsStale = true;/,
+	);
 	assert.match(LIVE_EVENT, /resultsPollEnded \? checkResultsAgain\(\) : resultsRefetcher\?\.runNow\(\)/);
+});
+
+// A poll with no turn let a reload that began before its ask land after it
+// (decisions § 3610).
+test('both polls on the event page take a turn among its other reads', () => {
+	const eventPage = readFileSync(resolve('src/routes/clubs/[slug]/events/[id]/+page.svelte'), 'utf-8');
+	assert.equal(eventPage.split('startRacePoll({').length - 1, 2);
+	assert.equal(eventPage.split('...pollInTurn(reads, {').length - 1, 2);
+	assert.match(eventPage, /if \(lands\(`results \$\{instance\}`\)\) \{\s*resultsStale = false;/);
+	assert.match(eventPage, /if \(!lands\(`race \$\{instance\}`\)\) return;\s*raceStale = false;/);
 });
 
 test('a cancelled race on the event page is still read while it could be armed again', () => {

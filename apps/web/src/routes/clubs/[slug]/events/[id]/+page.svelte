@@ -20,6 +20,7 @@
 		RACE_RESULTS_POLL_CAP_MS,
 		RACE_RESULTS_POLL_FOR_MS,
 		RACE_RESULTS_POLL_MS,
+		pollInTurn,
 		raceRearmMs,
 		raceRowPace,
 		startRacePoll
@@ -2154,24 +2155,28 @@
 			capMs: pace.capMs,
 			lastMs: pace.forMs,
 			onEnd: () => racePaces++,
-			ask: async () => {
-				const held = raceSession;
-				const fresh = await fetchRaceSession(id, instance);
-				if (held && !fresh) await throwIfGone(id);
-				return { held, fresh };
-			},
-			apply: ({ held, fresh }) => {
-				raceStale = false;
-				// An action or a reload wrote the race while this was out.
-				if (raceSession !== held) return;
-				raceSession = fresh;
-				raceFor = instance;
-			},
-			onFail: (failures, e) => {
-				// The race last read stays; the next beat asks again.
-				console.warn('race session poll failed', e);
-				if (failures >= RACE_ROW_TELL_AFTER) raceStale = true;
-			}
+			...pollInTurn(reads, {
+				ask: async () => {
+					const held = raceSession;
+					const fresh = await fetchRaceSession(id, instance);
+					if (held && !fresh) await throwIfGone(id);
+					return { held, fresh };
+				},
+				apply: ({ held, fresh }, lands) => {
+					// A read that began after this ask has drawn the race already.
+					if (!lands(`race ${instance}`)) return;
+					raceStale = false;
+					// An action or a reload wrote the race while this was out.
+					if (raceSession !== held) return;
+					raceSession = fresh;
+					raceFor = instance;
+				},
+				onFail: (failures, e, lands) => {
+					// The race last read stays; the next beat asks again.
+					console.warn('race session poll failed', e);
+					if (failures >= RACE_ROW_TELL_AFTER && lands(`race ${instance}`)) raceStale = true;
+				}
+			})
 		});
 	});
 
@@ -2200,35 +2205,45 @@
 			capMs: RACE_RESULTS_POLL_CAP_MS,
 			lastMs: finished ? RACE_RESULTS_POLL_FOR_MS : undefined,
 			freshAt: () => resultsReadAt,
-			ask: async () => {
-				const heldRows = results;
-				const heldRace = raceSession;
-				const [rows, race] = await Promise.all([
-					fetchEventResults(id, instance),
-					finished
-						? fetchRaceSession(id, instance).catch((e: unknown) => {
-								console.warn('finished race re-read failed', e);
-								return heldRace;
-							})
-						: heldRace
-				]);
-				if ((heldRows.length > 0 && rows.length === 0) || (heldRace && !race)) await throwIfGone(id);
-				return { heldRows, heldRace, rows, race };
-			},
-			apply: ({ heldRows, heldRace, rows, race }) => {
-				resultsStale = false;
-				// An action or a reload wrote them while this was out.
-				if (results === heldRows) {
-					results = rows;
-					resultsReadAt = Date.now();
-					resultsFailed = false;
+			...pollInTurn(reads, {
+				ask: async () => {
+					const heldRows = results;
+					const heldRace = raceSession;
+					let raceRead = finished;
+					const [rows, race] = await Promise.all([
+						fetchEventResults(id, instance),
+						finished
+							? fetchRaceSession(id, instance).catch((e: unknown) => {
+									console.warn('finished race re-read failed', e);
+									raceRead = false;
+									return heldRace;
+								})
+							: heldRace
+					]);
+					if ((heldRows.length > 0 && rows.length === 0) || (heldRace && !race)) await throwIfGone(id);
+					return { heldRows, heldRace, rows, race, raceRead };
+				},
+				apply: ({ heldRows, heldRace, rows, race, raceRead }, lands) => {
+					// A read that began after this ask has drawn them already, or
+					// said it could not.
+					if (lands(`results ${instance}`)) {
+						resultsStale = false;
+						// An action or a reload wrote them while this was out.
+						if (results === heldRows) {
+							results = rows;
+							resultsReadAt = Date.now();
+							resultsFailed = false;
+						}
+					}
+					if (raceRead && raceSession === heldRace && lands(`race ${instance}`)) raceSession = race;
+				},
+				onFail: (_, e, lands) => {
+					console.warn('event results poll failed', e);
+					// Landing the failure keeps a reload that began before this ask
+					// from clearing it with older rows.
+					if (lands(`results ${instance}`)) resultsStale = true;
 				}
-				if (raceSession === heldRace) raceSession = race;
-			},
-			onFail: (_, e) => {
-				console.warn('event results poll failed', e);
-				resultsStale = true;
-			},
+			}),
 			onEnd: () => (resultsPollEnded = true)
 		});
 	});

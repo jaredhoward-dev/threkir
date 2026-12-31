@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
+import { ReadOrder } from './change_reads';
 import { LIVE_STALE_AFTER_MS } from './live_freshness';
 import {
 	BoardPace,
@@ -8,6 +9,7 @@ import {
 	LIVE_BOARD_QUIET_POLL_MS,
 	LIVE_BOARD_RUN_POLL_MS,
 	RACE_POLL_LIMIT_MS,
+	pollInTurn,
 	racePollDelay,
 	raceRearmMs,
 	raceRowPace,
@@ -310,4 +312,121 @@ test('the race row is asked for quickly only while it is about to change', () =>
 	assert.equal(pace('armed', true, -20).baseMs, RACE_ROW_POLL_MS);
 	assert.equal(pace('running', false, 30).baseMs, RACE_ROW_POLL_MS);
 	assert.equal(raceRowPace({ status: null, hostGo: true, start: 'x' }, 0).baseMs, RACE_ROW_POLL_MS);
+});
+
+/// The event page's results as its poll and its reloads write them: a reload
+/// takes its turn when it begins and writes only if that turn still lands.
+function resultsPage() {
+	let now = 0;
+	let id = 0;
+	const timers = new Map<number, { at: number; fn: () => void }>();
+	const order = new ReadOrder();
+	const page = { rows: 'first', stale: false };
+	const asks: { resolve: (rows: string) => void; reject: (e: unknown) => void }[] = [];
+	const stop = startRacePoll<string>(
+		{
+			baseMs: 1_000,
+			capMs: 4_000,
+			...pollInTurn<string>(order, {
+				ask: () => new Promise((resolve, reject) => asks.push({ resolve, reject })),
+				apply: (rows, lands) => {
+					if (!lands('results')) return;
+					page.rows = rows;
+					page.stale = false;
+				},
+				onFail: (_, __, lands) => {
+					if (lands('results')) page.stale = true;
+				}
+			})
+		},
+		{
+			setTimeout: (fn, ms) => {
+				timers.set(++id, { at: now + ms, fn });
+				return id;
+			},
+			clearTimeout: (h) => timers.delete(h as number),
+			now: () => now,
+			random: () => 0,
+			doc: null
+		}
+	);
+	return {
+		page,
+		asks,
+		stop,
+		advance(ms: number) {
+			const end = now + ms;
+			for (;;) {
+				const due = [...timers].filter(([, t]) => t.at <= end).sort((a, b) => a[1].at - b[1].at)[0];
+				if (!due) break;
+				timers.delete(due[0]);
+				now = due[1].at;
+				due[1].fn();
+			}
+			now = end;
+		},
+		beginReload() {
+			const turn = order.begin();
+			return (rows: string) => {
+				if (!order.lands('results', turn)) return;
+				page.rows = rows;
+				page.stale = false;
+			};
+		}
+	};
+}
+
+test('a reload that began before a failed ask does not clear the failure when it lands after it', async () => {
+	const p = resultsPage();
+	const reloadLands = p.beginReload();
+	p.advance(1_000);
+	p.asks[0].reject(new Error('offline'));
+	await settle();
+	assert.equal(p.page.stale, true);
+	reloadLands('older');
+	assert.deepEqual(p.page, { rows: 'first', stale: true });
+	p.beginReload()('newer');
+	assert.deepEqual(p.page, { rows: 'newer', stale: false }, 'a reload begun after the failure clears it');
+	p.stop();
+});
+
+test('a reload that began before an ask does not put its rows back over the answer', async () => {
+	const p = resultsPage();
+	const reloadLands = p.beginReload();
+	p.advance(1_000);
+	p.asks[0].resolve('polled');
+	await settle();
+	reloadLands('older');
+	assert.deepEqual(p.page, { rows: 'polled', stale: false });
+	p.stop();
+});
+
+test('an ask answered or failed after a later reload landed changes nothing', async () => {
+	const p = resultsPage();
+	p.advance(1_000);
+	p.beginReload()('reloaded');
+	p.asks[0].resolve('polled');
+	await settle();
+	assert.deepEqual(p.page, { rows: 'reloaded', stale: false });
+
+	p.advance(1_000);
+	p.beginReload()('reloaded again');
+	p.asks[1].reject(new Error('offline'));
+	await settle();
+	assert.deepEqual(p.page, { rows: 'reloaded again', stale: false });
+	p.stop();
+});
+
+test('an ask that ran out of time fails in its own turn, and its late answer still lands', async () => {
+	const p = resultsPage();
+	const reloadLands = p.beginReload();
+	p.advance(1_000);
+	p.advance(RACE_POLL_LIMIT_MS);
+	assert.equal(p.page.stale, true);
+	reloadLands('older');
+	assert.deepEqual(p.page, { rows: 'first', stale: true });
+	p.asks[0].resolve('late');
+	await settle();
+	assert.deepEqual(p.page, { rows: 'late', stale: false });
+	p.stop();
 });
