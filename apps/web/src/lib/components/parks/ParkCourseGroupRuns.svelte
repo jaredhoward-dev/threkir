@@ -79,7 +79,7 @@
 		/>
 		<ul class="runs" bind:this={list}>
 			{#each runs.slice(0, shown) as run (run.id)}
-				{@const courseName = scope === 'park' ? courseNames.get(run.courseId) : undefined}
+				{const courseName = $derived(scope === 'park' ? courseNames.get(run.courseId) : undefined)}
 				<li>
 					<a class="run" href={run.href} data-testid="park-group-run">
 						<span class="run-text">

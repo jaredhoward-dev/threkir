@@ -1106,9 +1106,9 @@
 			{/if}
 			<div class="rings" class:rings-untargeted={!dayTargets}>
 				{#each rings as r (r.key)}
-					{@const frac = ringFraction(r.consumed, r.target)}
-					{@const pct = frac !== null ? Math.round(frac * 100) : null}
-					{@const b = dayBudget ? dayBudget[r.key] : null}
+					{const frac = $derived(ringFraction(r.consumed, r.target))}
+					{const pct = $derived(frac !== null ? Math.round(frac * 100) : null)}
+					{const b = $derived(dayBudget ? dayBudget[r.key] : null)}
 					<div
 						class="ring"
 						class:ring-hero={r.key === 'calories'}
@@ -1246,7 +1246,7 @@
 			{/if}
 			<div class="meal-groups">
 				{#each meals as g (g.slot)}
-					{@const slotName = m(`nutrition.slot_${g.slot}`)}
+					{const slotName = $derived(m(`nutrition.slot_${g.slot}`))}
 					<div class="meal-group" data-testid={`meal-${g.slot}`}>
 						<div class="meal-head">
 							<a class="meal-head-link" href={`/nutrition/${viewDate}/${g.slot}`}>
@@ -1276,13 +1276,13 @@
 						{#if g.usual.length > 0}
 							<div class="usual-foods" data-testid={`usual-${g.slot}`}>
 								{#each g.usual as u (u.id)}
-									{@const added = g.eaten.has(foodKey(u.item_name))}
-									{@const busy = addingUsual.has(`${g.slot}:${foodKey(u.item_name)}`)}
-									{@const facts = [
+									{const added = $derived(g.eaten.has(foodKey(u.item_name)))}
+									{const busy = $derived(addingUsual.has(`${g.slot}:${foodKey(u.item_name)}`))}
+									{const facts = $derived([
 										u.calories === null ? null : `${Math.round(u.calories)} kcal`,
 										u.is_estimate ? m('nutrition.estimate') : null,
 										added ? m('nutrition.usualAdded') : null,
-									].filter((f) => f !== null)}
+									].filter((f) => f !== null))}
 									<button
 										class="btn btn-outline btn-sm usual-food"
 										class:usual-food-added={added}
@@ -1423,8 +1423,8 @@
 			</section>
 		{/if}
 
-		{@const drunkPips = Math.round((waterMl ?? 0) / WATER_UNIT_ML)}
-		{@const pipCount = Math.max(8, Math.round(waterTargetMl / WATER_UNIT_ML), drunkPips)}
+		{const drunkPips = $derived(Math.round((waterMl ?? 0) / WATER_UNIT_ML))}
+		{const pipCount = $derived(Math.max(8, Math.round(waterTargetMl / WATER_UNIT_ML), drunkPips))}
 		<section class="card-elevated water-card">
 			<SectionHeader label={m('nutrition.water')} class="nutrition-card-head">
 				{#snippet trailing()}
@@ -1465,8 +1465,8 @@
 				<SectionHeader label={m('nutrition.nutrients')} class="nutrition-card-head" />
 				<ul class="nutrient-list">
 					{#each nutrientBudgets as n (n.kind)}
-						{@const label = m(n.labelKey)}
-						{@const coverage = m('nutrition.nutrientPartial', { reported: n.reportedEntries, total: n.totalEntries, nutrient: label })}
+						{const label = $derived(m(n.labelKey))}
+						{const coverage = $derived(m('nutrition.nutrientPartial', { reported: n.reportedEntries, total: n.totalEntries, nutrient: label }))}
 						<li class="nutrient-row" data-testid={`nutrient-${n.kind}`}>
 							<span class="nutrient-name">{label}</span>
 							<span class="nutrient-amount">
@@ -1508,7 +1508,7 @@
 						<div class="trend-meta">
 							{#if trendSeries.avg > 0}<span class="card-meta">{trendSeries.avgLabel}</span>{/if}
 							{#if weekSummary.deltaPerDay !== null}
-								{@const delta = weekSummary.deltaPerDay}
+								{const delta = $derived(weekSummary.deltaPerDay)}
 								{#if delta === 0}
 									<span class="week-delta week-delta-on" data-testid="week-delta">{m('nutrition.weekOnGoal')}</span>
 								{:else if delta < 0}
@@ -1571,7 +1571,7 @@
 							></div>
 						{/if}
 						{#each weekDays as d, i (d.iso)}
-							{@const val = trendSeries.values[i] ?? 0}
+							{const val = $derived(trendSeries.values[i] ?? 0)}
 							<div class="trend-col" class:trend-viewed={i === weekDays.length - 1}>
 								<span class="trend-val">{val > 0 ? val : ''}</span>
 								<div
@@ -1621,7 +1621,7 @@
 
 <Modal open={editing !== null} title={m('nutrition.editTitle')} narrow onclose={() => editor?.requestClose()}>
 	{#if editing}
-		{@const id = editing.id}
+		{const id = $derived(editing.id)}
 		<FoodEntryEditor bind:this={editor} entry={editing} onsaved={() => void onEdited(id)} oncancel={() => (editing = null)} />
 	{/if}
 </Modal>

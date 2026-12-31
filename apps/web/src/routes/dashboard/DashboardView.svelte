@@ -606,7 +606,7 @@
 	});
 
 	/// Normalised VO2 max sparkline points for the trend chart. Kept
-	/// in the script (not as `{@const}` under `<svg>`, which Svelte 5
+	/// in the script (not as a declaration tag under `<svg>`, which Svelte 5
 	/// rejects — const-tags must be immediate children of block tags
 	/// like `#if` / `#each`, not HTML elements).
 	let trendPath = $derived.by(() => {
@@ -1451,9 +1451,9 @@
 			<!-- The adaptive Today hero leads the page in every state (#1187,
 			     decisions § 2385); `heroState` picks which. -->
 			{#if planOverview && planPosition}
-				{@const t = planOverview.todayWorkout}
-				{@const todayDone = t != null && (t.manually_completed === true || t.completed_run_id != null)}
-				{@const raceGoal = heroRace ? heroRace.goalTimeSec : planOverview.plan.goal_time_seconds}
+				{const t = $derived(planOverview.todayWorkout)}
+				{const todayDone = $derived(t != null && (t.manually_completed === true || t.completed_run_id != null))}
+				{const raceGoal = $derived(heroRace ? heroRace.goalTimeSec : planOverview.plan.goal_time_seconds)}
 				<section
 					class="plan-hero"
 					class:race-today={planPosition.raceState === 'today'}
@@ -1714,14 +1714,14 @@
 			{#if cardFailed.event}
 				{@render readFailed(m('dash.eventLoadFailed'), () => loadCard('event'), 'dash-event-load-error')}
 			{:else if upcomingEvent}
-				{@const when = new Date(upcomingEvent.instance_start)}
-				{@const whenLabel = when.toLocaleString(activeFormatLocale(), {
+				{const when = $derived(new Date(upcomingEvent.instance_start))}
+				{const whenLabel = $derived(when.toLocaleString(activeFormatLocale(), {
 					weekday: 'short',
 					month: 'short',
 					day: 'numeric',
 					hour: 'numeric',
 					minute: '2-digit',
-				})}
+				}))}
 				<a
 					href={eventPath(upcomingEvent.event_id, { slug: upcomingEvent.club_slug, kind: upcomingEvent.club_kind })}
 					class="event-card"
@@ -1798,7 +1798,7 @@
 				{@render readFailed(m('runs.loadFailed'), () => loadCard('totals'), 'dash-totals-load-error')}
 			{/if}
 			{#if hasRuns && heroState !== 'ran_today' && runs.length > 0}
-				{@const last = runs[0]}
+				{const last = $derived(runs[0])}
 				<!-- The last run, as on mobile's Today: "how did that go, and did it
 				     save?" is the first question after a run. It sits in the hero
 				     instead when it was today's. -->
@@ -1825,8 +1825,8 @@
 					</span>
 					<ul class="goals-strip">
 						{#each goals.slice(0, GOALS_STRIP_MAX) as g (g.id)}
-							{@const p = evaluateGoal(g, runs, new Date(), weekStartDay, planOverview?.workouts ?? [])}
-							{@const done = p.overallPercent >= 1}
+							{const p = $derived(evaluateGoal(g, runs, new Date(), weekStartDay, planOverview?.workouts ?? []))}
+							{const done = $derived(p.overallPercent >= 1)}
 							<li>
 								<span class="goals-strip-row">
 									<span class="goals-strip-name">{g.title || periodLabel(g.period)}</span>
@@ -2027,8 +2027,8 @@
 				{:else}
 					<div class="goal-grid">
 						{#each goals as g (g.id)}
-							{@const p = evaluateGoal(g, runs, new Date(), weekStartDay, planOverview?.workouts ?? [])}
-							{@const isDone = p.overallPercent >= 1}
+							{const p = $derived(evaluateGoal(g, runs, new Date(), weekStartDay, planOverview?.workouts ?? []))}
+							{const isDone = $derived(p.overallPercent >= 1)}
 							<button
 								class="goal-card"
 								class:goal-card-done={isDone}
@@ -2518,10 +2518,10 @@
 										</a>
 									</div>
 								{:else}
-									{@const zb = intensityBreakdown}
+									{const zb = $derived(intensityBreakdown)}
 									<ul class="zone-list">
 										{#each zb.zoneSeconds as secs, i}
-											{@const pct = secs / zb.total}
+											{const pct = $derived(secs / zb.total)}
 											<li class="zone-row zone-row-{i + 1}">
 												<span class="zone-name">{m(ZONE_NAMES[i])}</span>
 												<div class="zone-bar-wrap">
@@ -2677,7 +2677,7 @@
 	bodyClass="goal-editor-body"
 >
 	{#if editingGoal}
-		{@const eg = editingGoal}
+		{const eg = $derived(editingGoal)}
 		<label class="field">
 			<span class="field-label">{m('dash.fieldPeriod')}</span>
 			<div class="toggle-row">

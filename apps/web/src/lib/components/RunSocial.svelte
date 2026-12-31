@@ -545,8 +545,8 @@
 {#snippet body(text: string)}{#each splitMentions(text) as seg, i (i)}{#if seg.kind === 'mention' && mentionIds.has(seg.handle)}<a class="mention" href="/u/{mentionIds.get(seg.handle)}">{seg.text}</a>{:else}{seg.text}{/if}{/each}{/snippet}
 
 {#snippet likeButton(c: RunCommentWithAuthor)}
-	{@const like = likes.get(c.id) ?? { count: 0, viewer_liked: false }}
-	{@const own = auth.user?.id === c.author_id}
+	{const like = $derived(likes.get(c.id) ?? { count: 0, viewer_liked: false })}
+	{const own = $derived(auth.user?.id === c.author_id)}
 	<button
 		class="like-btn"
 		class:given={like.viewer_liked}

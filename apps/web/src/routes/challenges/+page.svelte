@@ -181,7 +181,7 @@
 		{:else}
 			<ul class="list">
 				{#each mine as c (c.id)}
-					{@const progress = myProgressView(c, mineAt)}
+					{const progress = $derived(myProgressView(c, mineAt))}
 					<li class="card-elevated">
 						<a href={`/challenges/${c.id}`}>
 							<div class="row-top">

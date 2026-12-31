@@ -1358,8 +1358,8 @@
 				<!-- The plan picker does not wait for the context summary: until
 				     that read lands the runner could not change scope at all. -->
 				{#if contextSummary || (onPlanChange && plans.length > 0)}
-					{@const c = contextSummary}
-					{@const planOptions = [
+					{const c = $derived(contextSummary)}
+					{const planOptions = $derived([
 						{ value: '', label: t('coachChat.noPlan'), sub: t('coachChat.recentRunsOnly') },
 						...(seasonPlans.length > 1
 							? [{ value: 'season', label: t('coachChat.mySeason'), sub: t('coachChat.mySeasonSub') }]
@@ -1374,11 +1374,11 @@
 										? t('coachChat.completed')
 										: p.status,
 						})),
-					]}
-					{@const runOptions = RUN_LIMIT_OPTIONS.map((n) => ({
+					])}
+					{const runOptions = $derived(RUN_LIMIT_OPTIONS.map((n) => ({
 						value: String(n),
 						label: t('coachChat.lastN', { n }),
-					}))}
+					})))}
 					<!-- My season is only offered once a plan is queued behind the
 					     current one, so with one plan the picker says how to get it. -->
 					{#snippet seasonHint()}
@@ -1529,7 +1529,7 @@
 								<!-- eslint-disable-next-line svelte/no-at-html-tags -->
 								<div class="md">{@html renderMarkdown(m.content)}</div>
 								{#if planEditCards && m.id && !viewingArchiveAt}
-									{@const handoff = planEditHandoff(m.content)}
+									{const handoff = $derived(planEditHandoff(m.content))}
 									{#if handoff}
 										{#key m.id}
 											<CoachPlanEditCard

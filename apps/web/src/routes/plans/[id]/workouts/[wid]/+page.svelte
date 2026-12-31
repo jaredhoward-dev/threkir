@@ -500,8 +500,8 @@
 						</li>
 					{/if}
 					{#if structure.repeats}
-						{@const reps = structure.repeats}
-						{@const recovery = recoveryLabel(reps)}
+						{const reps = $derived(structure.repeats)}
+						{const recovery = $derived(recoveryLabel(reps))}
 						<li class="step step-work">
 							<span class="step-kind">{t('workoutDetail.repeats')}</span>
 							<span class="step-body">

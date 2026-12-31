@@ -618,8 +618,8 @@
 				{#if item.kind === 'blocked'}
 					<p class="system blocked" data-testid="group-blocked-placeholder">{tr('groups.blockedPlaceholder')}</p>
 				{:else}
-					{@const x = item.message}
-					{@const mine = x.sender_id === me}
+					{const x = $derived(item.message)}
+					{const mine = $derived(x.sender_id === me)}
 					{#if x.kind === 'group_renamed'}
 						<p class="system" data-testid="group-renamed-line">
 							{x.unsent_at !== null || x.body === null

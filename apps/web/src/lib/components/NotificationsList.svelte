@@ -375,7 +375,7 @@
 	{:else}
 		<ul class="list" data-testid="notifications-list">
 			{#each groups as group (group.key + group.lead.id)}
-				{@const lead = viewById.get(group.lead.id)}
+				{const lead = $derived(viewById.get(group.lead.id))}
 				{#if lead}
 					<li class="item-wrap" class:unread={group.unreadCount > 0}>
 						<button class="item-main" type="button" onclick={() => openGroup(group)}>
@@ -432,7 +432,7 @@
 					</li>
 					{#if group.otherCount > 0 && expanded.has(group.key)}
 						{#each group.others as other (other.id)}
-							{@const otherView = viewById.get(other.id)}
+							{const otherView = $derived(viewById.get(other.id))}
 							{#if otherView}
 								<li class="item-wrap sub" class:unread={other.read_at == null}>
 									<button class="item-main" type="button" onclick={() => open(otherView)}>

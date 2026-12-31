@@ -75,7 +75,7 @@
 				{/if}
 				<ul class="timeline-list card-elevated">
 					{#each g.rows as a (a.id)}
-						{@const isSelected = selected.has(a.id)}
+						{const isSelected = $derived(selected.has(a.id))}
 						<li class="timeline-item">
 							{#if selecting}
 								<button

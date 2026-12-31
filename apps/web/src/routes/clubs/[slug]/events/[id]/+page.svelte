@@ -4522,7 +4522,7 @@
 	data-testid="race-preflight-dialog"
 >
 	{#if preflightIssues}
-		{@const blocked = preflightBlocks(preflightIssues)}
+		{const blocked = $derived(preflightBlocks(preflightIssues))}
 		<p>{blocked ? m('courseLines.preflightBlocked') : m('courseLines.preflightIntro')}</p>
 		<ul class="preflight-list">
 			{#each preflightIssues as issue, i (i)}

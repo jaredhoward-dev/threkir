@@ -220,8 +220,8 @@
 					{:else}
 						<ul class="rows">
 							{#each activity.changes as row (row.id)}
-								{@const note = readClosureNote(row.note)}
-								{@const noteSource = row.url ? null : note.source}
+								{const note = $derived(readClosureNote(row.note))}
+								{const noteSource = $derived(row.url ? null : note.source)}
 								<li
 									class="card-elevated"
 									data-testid="park-activity-change-row"

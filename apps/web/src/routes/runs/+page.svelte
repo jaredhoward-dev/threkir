@@ -979,8 +979,8 @@
 		{:else}
 		<div class="run-list" data-testid="runs-grid-view">
 			{#each visibleRuns as run}
-				{@const isSelected = selected.has(run.id)}
-				{@const climbM = storedElevationGainM(run)}
+				{const isSelected = $derived(selected.has(run.id))}
+				{const climbM = $derived(storedElevationGainM(run))}
 				<svelte:element
 					this={selecting ? 'button' : 'a'}
 					role={selecting ? 'button' : 'link'}

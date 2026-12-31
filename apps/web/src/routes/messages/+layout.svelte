@@ -317,7 +317,7 @@
 						{:else}
 							<ul>
 								{#each searchHits as hit (hit.id)}
-									{@const snip = dmSearchSnippet(hit.body, searchQuery)}
+									{const snip = $derived(dmSearchSnippet(hit.body, searchQuery))}
 									<li>
 										<a
 											class="thread"
@@ -449,15 +449,15 @@
 									</button>
 								</li>
 							{:else}
-								{@const t = entry.thread}
-								{@const routeId = dmThreadRouteId(t)}
-								{@const unread = Math.max(t.unread, t.markedUnread ? 1 : 0)}
-								{@const isGroup = t.kind === 'group'}
-								{@const name = isGroup
+								{const t = $derived(entry.thread)}
+								{const routeId = $derived(dmThreadRouteId(t))}
+								{const unread = $derived(Math.max(t.unread, t.markedUnread ? 1 : 0))}
+								{const isGroup = $derived(t.kind === 'group')}
+								{const name = $derived(isGroup
 									? (t.title ?? m('groups.groupFallback'))
 									: t.partnerId
 										? (t.partnerName ?? m('messages.runnerFallback'))
-										: m('messages.deletedAccount')}
+										: m('messages.deletedAccount'))}
 								<li>
 									<a
 										class="thread"

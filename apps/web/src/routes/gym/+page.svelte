@@ -367,7 +367,7 @@
 </div>
 
 {#if resumable}
-	{@const { draft, title } = resumable}
+	{const { draft, title } = $derived(resumable)}
 	<DeleteItemDialog
 		bind:open={confirmingDraftDiscard}
 		kind="gym_workout"

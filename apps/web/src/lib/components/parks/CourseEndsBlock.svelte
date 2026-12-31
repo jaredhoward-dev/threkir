@@ -94,7 +94,7 @@
 	</a>
 	<ul>
 		{#each rows as { which, point } (which)}
-			{@const text = formatLatLng(point)}
+			{const text = $derived(formatLatLng(point))}
 			<li data-testid="{testidPrefix}-ends-{which}">
 				<span class="label">{m(KEYS[which].label)}</span>
 				<code class="coords" data-testid="{testidPrefix}-ends-{which}-coords">{text}</code>

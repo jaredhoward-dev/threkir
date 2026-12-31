@@ -928,12 +928,12 @@
 					<span class="material-symbols" aria-hidden="true">close</span>
 				</button>
 				{#if generateShortfall}
-					{@const sd = distanceInPreferred(generateShortfall.achievedM)}
+					{const sd = $derived(distanceInPreferred(generateShortfall.achievedM))}
 					<div class="routing-error-choices">
 						<p class="routing-error-choices-prompt">{m('routeNew.loopPoorPrompt')}</p>
 						<div class="routing-error-action">
 							{#if generateShortfall.largestLoopM}
-								{@const ld = distanceInPreferred(generateShortfall.largestLoopM)}
+								{const ld = $derived(distanceInPreferred(generateShortfall.largestLoopM))}
 								<button class="btn btn-secondary btn-sm" onclick={generateLargestLoop}>
 									{m('routeNew.generateLargestLoop', { distance: `${ld.value.toFixed(1)} ${ld.unit}` })}
 								</button>
@@ -1087,7 +1087,7 @@
 			{/if}
 
 			{#if laps.count > 0}
-				{@const lapDisp = distanceInPreferred(laps.lapDistance)}
+				{const lapDisp = $derived(distanceInPreferred(laps.lapDistance))}
 				<div class="lap-info">
 					<div class="lap-badge">
 						<span class="material-symbols">loop</span>
@@ -1524,7 +1524,7 @@
 					</p>
 					<div class="strict-outcome" aria-live="polite" data-testid="route-strict-outcome">
 						{#if strictOutcome?.served}
-							{@const so = strictOutcome}
+							{const so = $derived(strictOutcome)}
 							<span class="section-label">{m('routeNew.crossingsHeading')}</span>
 							{#if !so.crossings}
 								<p data-testid="route-crossings-unknown">{m('routeNew.crossingsUnknown')}</p>
@@ -1576,14 +1576,14 @@
 								<p data-testid="route-allowed-unreported">{m('routeNew.allowedStreetsUnreported')}</p>
 							{/if}
 						{:else if strictOutcome}
-							{@const so = strictOutcome}
+							{const so = $derived(strictOutcome)}
 							<p data-testid="route-strict-not-kept">
 								{m('routeNew.quietStreetsNotKept')}
 								{m(STRICT_REASON_KEYS[so.reason])}
 								{routed ? m('routeNew.quietStreetsRouteWarning') : ''}
 							</p>
 							{#if so.quietNetworkM !== undefined && so.reason !== 'start_not_quiet'}
-								{@const qd = distanceInPreferred(so.quietNetworkM)}
+								{const qd = $derived(distanceInPreferred(so.quietNetworkM))}
 								<p data-testid="route-quiet-network">
 									{m(so.quietNetworkCapped ? 'routeNew.quietNetworkReachAtLeast' : 'routeNew.quietNetworkReach', {
 										distance: `${qd.value.toFixed(1)} ${qd.unit}`,
@@ -1596,7 +1596,7 @@
 								</p>
 							{/if}
 							{#if so.shorterQuietLoop}
-								{@const ld = distanceInPreferred(so.shorterQuietLoop.distanceM)}
+								{const ld = $derived(distanceInPreferred(so.shorterQuietLoop.distanceM))}
 								<button
 									class="btn btn-secondary btn-sm"
 									onclick={handsFocus(useShorterQuietLoop, '[data-testid^="route-crossings"]')}

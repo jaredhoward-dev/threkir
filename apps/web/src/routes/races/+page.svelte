@@ -1175,10 +1175,10 @@
 				{#if orderedCourses.length > 0}
 				<ul class="course-list" aria-labelledby="races-any-time-courses-heading" data-testid="races-any-time-list">
 					{#each orderedCourses as { course, awayM } (course.id)}
-						{@const shapeKey = courseShapeShown(course.course_shape) ? labelKey(SHAPE_LABEL, course.course_shape) : null}
-						{@const laps = courseLapsChip(course.laps)}
-						{@const statusKey = labelKey(STATUS_LABEL, course.status)}
-						{@const record = records.get(course.id)}
+						{const shapeKey = $derived(courseShapeShown(course.course_shape) ? labelKey(SHAPE_LABEL, course.course_shape) : null)}
+						{const laps = $derived(courseLapsChip(course.laps))}
+						{const statusKey = $derived(labelKey(STATUS_LABEL, course.status))}
+						{const record = $derived(records.get(course.id))}
 						<!-- The course name's link covers the card; the park name is a
 						     second link drawn above it, to the park's page. -->
 						<li class="course-card" data-testid="races-any-time-course">

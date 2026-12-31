@@ -227,7 +227,7 @@
 		{#if groups.unclaimed.length > 0}
 			<ul class="course-claims" data-testid="run-course-claims">
 				{#each groups.unclaimed as t (t.effort_id)}
-					{@const refused = claimRefused[t.effort_id]}
+					{const refused = $derived(claimRefused[t.effort_id])}
 					<li data-testid="run-course-claim">
 						<div class="claim-row">
 							<span class="claim-text">

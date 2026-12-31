@@ -519,7 +519,7 @@
 	<ToastContainer />
 	<UndoBar />
 	{#if stravaGrantNotice.dialog}
-		{@const StravaGrantDialog = stravaGrantNotice.dialog}
+		{const StravaGrantDialog = $derived(stravaGrantNotice.dialog)}
 		<StravaGrantDialog />
 	{/if}
 	<CookieConsentBanner />

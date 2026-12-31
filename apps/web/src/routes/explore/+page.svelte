@@ -1137,7 +1137,7 @@
 			{/if}
 			{#if selected.meta}<p class="card-meta">{selected.meta}</p>{/if}
 			{#if selected.events}
-				{@const club = { clubId: selected.id, clubSlug: selected.clubSlug ?? null, hostRun: false }}
+				{const club = $derived({ clubId: selected.id, clubSlug: selected.clubSlug ?? null, hostRun: false })}
 				<ul class="rows" data-testid="explore-card-events">
 					{#each selected.events.slice(0, CLUB_EVENTS_SHOWN) as ev (ev.id)}
 						<li>
@@ -1158,7 +1158,7 @@
 			{/if}
 			<div class="actions">
 				{#if selected.layer === 'routes' && signedIn}
-					{@const saved = savedIds.has(selected.id)}
+					{const saved = $derived(savedIds.has(selected.id))}
 					<button
 						type="button"
 						class="btn btn-secondary"
@@ -1205,7 +1205,7 @@
 </div>
 
 {#snippet columnEmpty(view: ListColumnView)}
-	{@const near = closestForView(view, closest)}
+	{const near = $derived(closestForView(view, closest))}
 	<EmptyState
 		class="explore-list-empty"
 		icon="explore"

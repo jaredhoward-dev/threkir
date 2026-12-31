@@ -165,10 +165,10 @@
 
 	<div class="grid">
 		{#each grid as c (c.iso)}
-			{@const wo = workoutByDate.get(c.iso)}
+			{const wo = $derived(workoutByDate.get(c.iso))}
 			{#if wo && c.inPlan}
-				{@const status = planWorkoutStatusOf(wo, today)}
-				{@const look = planWorkoutStatusLook(status)}
+				{const status = $derived(planWorkoutStatusOf(wo, today))}
+				{const look = $derived(planWorkoutStatusLook(status))}
 				<svelte:element
 					this={onSelect ? 'button' : 'a'}
 					role={onSelect ? 'button' : 'link'}

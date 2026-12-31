@@ -93,7 +93,7 @@
 		{:else}
 			<ul>
 				{#each shown as r (r.id)}
-					{@const checked = selected.includes(r.id)}
+					{const checked = $derived(selected.includes(r.id))}
 					<li>
 						<label class="person" class:checked>
 							<input

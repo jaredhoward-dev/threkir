@@ -1592,7 +1592,7 @@
 							<p class="post-body">{post.body}</p>
 
 							{#if club.viewer_role}
-								{@const replyCount = post.reply_count ?? expandedThreads[post.id]?.length}
+								{const replyCount = $derived(post.reply_count ?? expandedThreads[post.id]?.length)}
 								<div class="post-actions">
 									<button class="link-btn" onclick={() => toggleReplies(post.id)}>
 										<span class="material-symbols" aria-hidden="true">chat_bubble_outline</span>
@@ -1810,7 +1810,7 @@
 					{/snippet}
 				</EmptyState>
 			{:else if clubRoutes.length === 0}
-				{@const clubId = club.id}
+				{const clubId = $derived(club.id)}
 				<EmptyState
 					icon="route"
 					headingLevel={3}
@@ -2052,7 +2052,7 @@
 					text={tr('clubHome.emptyMembersBody')}
 				/>
 			{:else}
-				{@const setsRoles = isAdmin && members.some((m) => m.role !== 'owner' && m.user_id !== club?.owner_id)}
+				{const setsRoles = $derived(isAdmin && members.some((m) => m.role !== 'owner' && m.user_id !== club?.owner_id))}
 				{#if setsRoles}
 					<SectionHeader label={tr('clubHome.changeRoleAria')} level={3} id="member-role-heading" class="role-heading" />
 				{/if}

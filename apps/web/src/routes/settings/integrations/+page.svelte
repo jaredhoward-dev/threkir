@@ -554,7 +554,7 @@
 			<SectionHeader id={settingRowId('settingsIntegrations.availableHeading')} label={m('settingsIntegrations.availableHeading')} class="integrations-section-head" />
 			<div class="integration-list">
 			{#each visibleConnect as gated (gated.spec.provider)}
-				{@const integration = uiFor(gated.spec.provider)}
+				{const integration = $derived(uiFor(gated.spec.provider))}
 				<div
 					class="integration-card"
 					class:connected={integration.connected}

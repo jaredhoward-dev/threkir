@@ -88,7 +88,7 @@
 	{:else}
 		<ul class="list" data-testid="follow-requests-list">
 			{#each requests as r (r.id)}
-				{@const name = r.display_name ?? m('followRequests.someone')}
+				{const name = $derived(r.display_name ?? m('followRequests.someone'))}
 				<li class="row">
 					<a class="who" href={`/u/${r.id}`}>
 						<Avatar url={r.avatar_url} name={r.display_name} size="2.5rem" font="0.95rem" />

@@ -712,7 +712,7 @@ test('a change approved in the chat says so under "Changed by", and one approved
 	assert.equal(request({ status: 'applied', answered_in: 'email' }).answeredIn, null);
 
 	const page = readFileSync(resolve('src/routes/settings/account/waiting/+page.svelte'), 'utf8');
-	assert.match(page, /\{@const answeredIn = answeredInKey\(r\)\}/);
+	assert.match(page, /\{const answeredIn = \$derived\(answeredInKey\(r\)\)\}/);
 	assert.match(page, /\{#if answeredIn\}<p class="line" data-testid="waiting-answered-in">\{m\(answeredIn\)\}<\/p>\{\/if\}/);
 });
 

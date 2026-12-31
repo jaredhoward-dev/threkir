@@ -950,8 +950,8 @@
 				<legend>{m('runShare.stats')}</legend>
 				<div class="chip-row">
 					{#each available as kind (kind)}
-						{@const on = look.stats.includes(kind)}
-						{@const locked = on ? look.stats.length <= 1 : look.stats.length >= MAX_SHARE_STATS}
+						{const on = $derived(look.stats.includes(kind))}
+						{const locked = $derived(on ? look.stats.length <= 1 : look.stats.length >= MAX_SHARE_STATS)}
 						<button
 							type="button"
 							class="chip"

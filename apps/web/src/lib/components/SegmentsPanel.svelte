@@ -379,10 +379,10 @@
 										: t('segments.noEffortsYet')}
 								</p>
 							{:else}
-								{@const _board = leaderboards.get(seg.id) ?? []}
-								{@const _crownHolder = _board.find((e) => e.rank === 1) ?? null}
-								{@const _viewerHoldsCrown =
-									_crownHolder != null && _crownHolder.effort.user_id === auth.user?.id}
+								{const _board = $derived(leaderboards.get(seg.id) ?? [])}
+								{const _crownHolder = $derived(_board.find((e) => e.rank === 1) ?? null)}
+								{const _viewerHoldsCrown =
+									$derived(_crownHolder != null && _crownHolder.effort.user_id === auth.user?.id)}
 								{#if _viewerHoldsCrown}
 									<p class="crown-banner" title={crownLabel(genderFilter, ageFilter)}>
 										<span class="material-symbols crown-icon">emoji_events</span>

@@ -135,7 +135,7 @@
 		<div class="week-lead-next" data-testid="dash-week-lead-next">
 			<span class="week-lead-kicker">{m('dash.leadNextSession')}</span>
 			{#if lead.next}
-				{@const w = lead.next}
+				{const w = $derived(lead.next)}
 				<button type="button" class="week-lead-session" onclick={() => onopensession?.(w)}>
 					<span class="material-symbols" aria-hidden="true">directions_run</span>
 					<span class="week-lead-session-body">

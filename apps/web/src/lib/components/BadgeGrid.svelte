@@ -39,7 +39,7 @@
 {:else}
 	<ul class="badge-grid">
 		{#each badges as b (b.id)}
-			{@const r = resolved(b)}
+			{const r = $derived(resolved(b))}
 			<li
 				id="badge-{b.id}"
 				class="badge-tile tier-{b.tier}"

@@ -89,7 +89,7 @@
 		{tr('messages.attachment.routeUnavailable')}
 	</p>
 {:else if view.kind === 'card'}
-	{@const card = view.route}
+	{const card = $derived(view.route)}
 	<a
 		class="attachment card"
 		href={`/routes/${card.id}`}

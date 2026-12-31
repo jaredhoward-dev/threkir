@@ -677,7 +677,7 @@
 										<span class="hidden-badge" data-testid="admin-hidden-badge">{t('admin.reports.hiddenBadge')}</span>
 									{/if}
 									{#if target.land_manager_since}
-										{@const due = landManagerDue(target.land_manager_since)}
+										{const due = $derived(landManagerDue(target.land_manager_since))}
 										<div class="dispute-line" data-testid="admin-land-manager-row">
 											<span class="dispute-badge">{t('admin.reports.course.landManagerBadge')}</span>
 											<span class="muted">{t('admin.reports.course.receivedAgo', { when: formatRelativeTime(target.land_manager_since) })}</span>
@@ -685,7 +685,7 @@
 										</div>
 									{/if}
 									{#if target.rights_holder_since}
-										{@const due = rightsHolderDue(target.rights_holder_since)}
+										{const due = $derived(rightsHolderDue(target.rights_holder_since))}
 										<div class="dispute-line" data-testid="admin-rights-holder-row">
 											<span class="dispute-badge">{t('admin.reports.course.rightsHolderBadge')}</span>
 											<span class="muted">{t('admin.reports.course.receivedAgo', { when: formatRelativeTime(target.rights_holder_since) })}</span>
@@ -889,18 +889,18 @@
 								<strong>{course.name}</strong>{#if course.park}&nbsp;·&nbsp;{course.park.name}{/if}
 								{#if courseHref}<a href={courseHref} class="target-link">{t('admin.reports.course.viewCourse')}</a>{/if}
 							</p>
-							{@const closureNote = readClosureNote(course.status_note)}
+							{const closureNote = $derived(readClosureNote(course.status_note))}
 							<p data-testid="admin-course-status">
 								{courseStatusLine(labelKey(STATUS_LABEL, course.status) ?? 'parks.statusOpen', closureNote.text, t)}
 								{#if closureNote.source}<ClosureSourceLink source={closureNote.source} />{/if}
 							</p>
 							<p class="muted">{t('admin.reports.course.panelHint')}</p>
 							{#if pendingLandManager}
-								{@const due = landManagerDue(pendingLandManager)}
+								{const due = $derived(landManagerDue(pendingLandManager))}
 								<p class="deadline" class:overdue={due.overdue}>{due.text}</p>
 							{/if}
 							{#if pendingRightsHolder}
-								{@const due = rightsHolderDue(pendingRightsHolder)}
+								{const due = $derived(rightsHolderDue(pendingRightsHolder))}
 								<p class="muted" data-testid="admin-rights-holder-hint">{t('admin.reports.course.rightsHolderHint')}</p>
 								<p class="deadline" class:overdue={due.overdue} data-testid="admin-rights-holder-panel-due">{due.text}</p>
 							{/if}
@@ -944,7 +944,7 @@
 								<h4>{t('admin.reports.course.historyTitle')}</h4>
 								<ul class="history" data-testid="admin-course-history">
 									{#each courseHistory as h (h.id)}
-										{@const past = readClosureNote(h.note)}
+										{const past = $derived(readClosureNote(h.note))}
 										<li>
 											<strong>{h.action === 'close' ? t('admin.reports.course.historyClose') : t('admin.reports.course.historyReopen')}</strong>
 											<span class="muted">· {formatRelativeTime(h.created_at)}</span>

@@ -1953,10 +1953,10 @@
 						</a>
 					{/if}
 					{#if startedFrom}
-						{@const credit = planAuthorCredit(startedFrom.author)}
-						{@const label = credit
+						{const credit = $derived(planAuthorCredit(startedFrom.author))}
+						{const label = $derived(credit
 							? m('planDetail.startedFrom', { author: credit })
-							: m('planDetail.startedFromRunner')}
+							: m('planDetail.startedFromRunner'))}
 						{#if startedFrom.templateId}
 							<a
 								class="chip chip-link"
@@ -2249,7 +2249,7 @@
 								<span>{m('workoutDetail.atPace', { pace: fmtPace(todayWorkout.target_pace_sec_per_km) })}</span>
 							{/if}
 							{#if isWorkoutCompleted(todayWorkout)}
-								{@const over = overrunOf(todayWorkout)}
+								{const over = $derived(overrunOf(todayWorkout))}
 								<span class="today-done" data-testid="plan-today-done"
 									>{m('planDetail.completed')}{#if over != null}<span aria-hidden="true"
 											>{' · '}{m('plan.overrun', { distance: fmtOverrun(over) })}</span
@@ -2392,7 +2392,7 @@
 				<h2 id="plan-races-title">{m('planDetail.racesTitle')}</h2>
 				<ul>
 					{#each races as r (r.workoutId ?? r.date)}
-						{@const isNext = upcomingRace != null && r.date === upcomingRace.date && r.workoutId === upcomingRace.workoutId}
+						{const isNext = $derived(upcomingRace != null && r.date === upcomingRace.date && r.workoutId === upcomingRace.workoutId)}
 						<li class:next={isNext} class:past={r.date < today}>
 							<span
 								class="race-priority p-{r.priority.toLowerCase()}"
@@ -2550,13 +2550,13 @@
 				</button>
 			{/if}
 			{#each weeks.filter((w) => showEarlierWeeks || w.week_index >= foldedWeeks) as w (w.id)}
-				{@const weekWorkouts = workoutsByWeek.get(w.id) ?? []}
-				{@const weekProgress = planWorkoutProgress(weekWorkouts)}
-				{@const weekActive = weekProgress.total}
-				{@const weekDone = weekProgress.completed}
-				{@const isPast = w.week_index < (currentWeekIndex ?? -1)}
-				{@const isFuture = w.week_index > (currentWeekIndex ?? -1)}
-				{@const weekNote = planWeekNote(w.notes, w.phase, weekWorkouts, w.advice)}
+				{const weekWorkouts = $derived(workoutsByWeek.get(w.id) ?? [])}
+				{const weekProgress = $derived(planWorkoutProgress(weekWorkouts))}
+				{const weekActive = $derived(weekProgress.total)}
+				{const weekDone = $derived(weekProgress.completed)}
+				{const isPast = $derived(w.week_index < (currentWeekIndex ?? -1))}
+				{const isFuture = $derived(w.week_index > (currentWeekIndex ?? -1))}
+				{const weekNote = $derived(planWeekNote(w.notes, w.phase, weekWorkouts, w.advice))}
 				<article
 					class="week"
 					id={w.week_index === currentWeekIndex ? 'plan-week-current' : undefined}
@@ -2624,8 +2624,8 @@
 					{/if}
 					<div class="day-grid">
 						{#each weekWorkouts as wo (wo.id)}
-							{@const status = planWorkoutStatusOf(wo, today)}
-							{@const look = planWorkoutStatusLook(status)}
+							{const status = $derived(planWorkoutStatusOf(wo, today))}
+							{const look = $derived(planWorkoutStatusLook(status))}
 							<div
 								class="day"
 								class:today={wo.scheduled_date === today}
@@ -2652,7 +2652,7 @@
 										<span class="dist" data-testid="plan-day-size">{sizeLabel(wo, fmtCompactDistance)}</span>
 									{/if}
 									{#if status === 'done'}
-										{@const over = overrunOf(wo)}
+										{const over = $derived(overrunOf(wo))}
 										{#if over != null}
 											<span class="overrun" data-testid="plan-day-overrun"
 												>{m('plan.overrun', { distance: fmtOverrun(over) })}</span

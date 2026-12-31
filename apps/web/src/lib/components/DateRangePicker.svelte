@@ -306,15 +306,15 @@
 					<span class="cell empty"></span>
 				{/each}
 				{#each Array.from({ length: daysInMonth }, (_, d) => d + 1) as day (day)}
-					{@const date = new Date(viewYear, viewMonth, day)}
-					{@const isStart = pendingFrom !== null && sameDay(date, pendingFrom)}
-					{@const isEnd = pendingTo !== null && sameDay(date, pendingTo)}
-					{@const inRange =
-						pendingFrom !== null &&
+					{const date = $derived(new Date(viewYear, viewMonth, day))}
+					{const isStart = $derived(pendingFrom !== null && sameDay(date, pendingFrom))}
+					{const isEnd = $derived(pendingTo !== null && sameDay(date, pendingTo))}
+					{const inRange =
+						$derived(pendingFrom !== null &&
 						pendingTo !== null &&
 						date > pendingFrom &&
-						date < pendingTo}
-					{@const isToday = sameDay(date, today)}
+						date < pendingTo)}
+					{const isToday = $derived(sameDay(date, today))}
 					<button
 						type="button"
 						class="cell"

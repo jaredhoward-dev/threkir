@@ -268,7 +268,7 @@
 
 	<div class="lines">
 		{#each ['start', 'finish'] as const as which (which)}
-			{@const g = which === 'start' ? start : finish}
+			{const g = $derived(which === 'start' ? start : finish)}
 			<div class="line-row" class:active={editing === which} data-testid="course-gate-{which}">
 				<div class="line-head">
 					<span class="swatch swatch-{which}" aria-hidden="true"></span>

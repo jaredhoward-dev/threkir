@@ -401,7 +401,7 @@
 			{/snippet}
 		</EmptyState>
 	{:else if data}
-		{@const workout = data.workout}
+		{const workout = $derived(data.workout)}
 		<PageHeader title={workout.title || t('gym.untitled')}>
 			{#snippet sub()}
 				<p class="head-date">
@@ -507,7 +507,7 @@
 		     with the same name — a name key throws each_key_duplicate and wedges the
 		     page on its loading state. -->
 		{#each blocks as block (block.sets[0].id)}
-			{@const lt = prevByExercise.get(block.key)}
+			{const lt = $derived(prevByExercise.get(block.key))}
 			<section class="card-elevated exercise-block">
 				<div class="block-head">
 					<h2>{block.name}</h2>

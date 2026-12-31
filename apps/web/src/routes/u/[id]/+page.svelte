@@ -961,8 +961,8 @@
 			{:else}
 				<div class="people-list">
 					{#each followers as p (p.id)}
-						{@const isViewer = p.id === auth.user?.id}
-						{@const viewerFollowsRow = viewerFollows.has(p.id)}
+						{const isViewer = $derived(p.id === auth.user?.id)}
+						{const viewerFollowsRow = $derived(viewerFollows.has(p.id))}
 						<div class="person-row">
 							<a href="/u/{p.id}" class="person-main">
 								<Avatar url={p.avatar_url} name={p.display_name} size="2rem" font="0.85rem" />
@@ -1022,8 +1022,8 @@
 			{:else}
 				<div class="people-list">
 					{#each following as p (p.id)}
-						{@const isViewer = p.id === auth.user?.id}
-						{@const viewerFollowsRow = viewerFollows.has(p.id)}
+						{const isViewer = $derived(p.id === auth.user?.id)}
+						{const viewerFollowsRow = $derived(viewerFollows.has(p.id))}
 						<div class="person-row">
 							<a href="/u/{p.id}" class="person-main">
 								<Avatar url={p.avatar_url} name={p.display_name} size="2rem" font="0.85rem" />

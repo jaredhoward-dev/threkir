@@ -86,7 +86,7 @@
 </script>
 
 {#if isOwner && candidate}
-	{@const c = candidate}
+	{const c = $derived(candidate)}
 	<section class="section plan-link" data-testid="plan-link-prompt">
 		<p class="plan-link-text">
 			{c.day_offset > 0

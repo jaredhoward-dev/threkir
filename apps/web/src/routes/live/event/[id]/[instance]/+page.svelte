@@ -1129,7 +1129,7 @@
 </script>
 
 	{#snippet runnerRow(p: RacePingRow, place: number, size: number, held: boolean, sinceStart: boolean, tools: RowTools)}
-							{@const fresh = freshnessFor_(p, tools.onScreen(p.user_id))}
+							{const fresh = $derived(freshnessFor_(p, tools.onScreen(p.user_id)))}
 							<li
 								class="runner"
 								class:stale={fresh.stale}

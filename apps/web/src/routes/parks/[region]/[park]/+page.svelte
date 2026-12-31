@@ -392,7 +392,7 @@
 			data-testid="park-not-found"
 		/>
 	{:else}
-		{@const agencyKey = parkTypeKey(park.kind, park.agency)}
+		{const agencyKey = $derived(parkTypeKey(park.kind, park.agency))}
 		<!-- One heading row: the name and the page's action; the region and
 		     type open the list (issue #1631 rule 2). -->
 		<header class="detail-header">
@@ -443,18 +443,18 @@
 						</section>
 					{/if}
 					{#if selected}
-						{@const shapeKey = labelKey(SHAPE_LABEL, selected.course_shape)}
-						{@const laps = courseLapsChip(selected.laps)}
-						{@const gain = Number(selected.segment.elevation_m)}
-						{@const name = names.get(selected.id) ?? selected.segment.name}
-						{@const difficultyKey = labelKey(DIFFICULTY_LABEL, selected.difficulty)}
-						{@const statusKey = selected.status === 'open' ? null : labelKey(STATUS_LABEL, selected.status)}
-						{@const closed = selected.status === 'closed'}
-						{@const record = recordLine(selected.id)}
-						{@const directions =
-							courseOffersWayfinding(selected.status) && selectedEnds
+						{const shapeKey = $derived(labelKey(SHAPE_LABEL, selected.course_shape))}
+						{const laps = $derived(courseLapsChip(selected.laps))}
+						{const gain = $derived(Number(selected.segment.elevation_m))}
+						{const name = $derived(names.get(selected.id) ?? selected.segment.name)}
+						{const difficultyKey = $derived(labelKey(DIFFICULTY_LABEL, selected.difficulty))}
+						{const statusKey = $derived(selected.status === 'open' ? null : labelKey(STATUS_LABEL, selected.status))}
+						{const closed = $derived(selected.status === 'closed')}
+						{const record = $derived(recordLine(selected.id))}
+						{const directions =
+							$derived(courseOffersWayfinding(selected.status) && selectedEnds
 								? courseDirections(selectedEnds.start, parseWalkIn(selected.walk_in))
-								: null}
+								: null)}
 						<section
 							class="preview card-elevated"
 							aria-labelledby="park-preview-title"
@@ -566,13 +566,13 @@
 					</div>
 					<ul class="course-list" data-testid="park-courses">
 						{#each sorted as course (course.id)}
-							{@const shapeKey = courseShapeShown(course.course_shape) ? labelKey(SHAPE_LABEL, course.course_shape) : null}
-							{@const statusKey = labelKey(STATUS_LABEL, course.status)}
-							{@const difficultyKey = labelKey(DIFFICULTY_LABEL, course.difficulty)}
-							{@const laps = courseLapsChip(course.laps)}
-							{@const record = recordLine(course.id)}
-							{@const ranThisMonth = monthRunners.get(course.id) ?? 0}
-							{@const name = names.get(course.id) ?? course.segment.name}
+							{const shapeKey = $derived(courseShapeShown(course.course_shape) ? labelKey(SHAPE_LABEL, course.course_shape) : null)}
+							{const statusKey = $derived(labelKey(STATUS_LABEL, course.status))}
+							{const difficultyKey = $derived(labelKey(DIFFICULTY_LABEL, course.difficulty))}
+							{const laps = $derived(courseLapsChip(course.laps))}
+							{const record = $derived(recordLine(course.id))}
+							{const ranThisMonth = $derived(monthRunners.get(course.id) ?? 0)}
+							{const name = $derived(names.get(course.id) ?? course.segment.name)}
 							<li
 								data-course-slug={course.slug}
 								onmouseenter={() => (highlightId = course.id)}

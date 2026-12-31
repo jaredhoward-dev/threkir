@@ -293,7 +293,7 @@
 								</div>
 								<ul class="values">
 									{#each flaggedMetrics(run) as fm (fm.metric)}
-										{@const parts = aroundSlot((slot) => t('common.labelValue', { label: metricLabel(fm.metric), value: slot }))}
+										{const parts = $derived(aroundSlot((slot) => t('common.labelValue', { label: metricLabel(fm.metric), value: slot })))}
 										<li>
 											{parts.before}<strong>{value(fm.metric, fm.value)}</strong>{parts.after}
 											<span class="muted">({threshold(fm.metric)})</span>

@@ -589,7 +589,7 @@
 	bodyClass="add-dialog-body"
 >
 	{#if addingForDevice}
-		{@const ed = currentEditor()}
+		{const ed = $derived(currentEditor())}
 			<label class="field">
 				<span class="field-label">{m('settingsDevices.fieldKey')}</span>
 				<select bind:value={addKey} class="input">

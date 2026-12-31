@@ -95,10 +95,10 @@
 		</div>
 		<div class="strip-row">
 			{#each cells as c (c.iso)}
-				{@const wo = c.workout}
+				{const wo = $derived(c.workout)}
 				{#if wo}
-					{@const status = planWorkoutStatusOf(wo, today)}
-					{@const look = planWorkoutStatusLook(status)}
+					{const status = $derived(planWorkoutStatusOf(wo, today))}
+					{const look = $derived(planWorkoutStatusLook(status))}
 					<svelte:element
 						this={onSelect ? 'button' : 'a'}
 						role={onSelect ? 'button' : 'link'}

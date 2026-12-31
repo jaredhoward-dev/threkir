@@ -604,7 +604,7 @@
 			</div>
 		{/if}
 		{#if resumeOffer}
-			{@const planName = resumeOffer.record.planTitle || t('session.untitled')}
+			{const planName = $derived(resumeOffer.record.planTitle || t('session.untitled'))}
 			<div class="resume-offer" role="region" aria-labelledby="session-resume-prompt" data-testid="session-resume-offer">
 				<p id="session-resume-prompt">
 					{#if resumeOffer.resolved.mode === 'finish'}

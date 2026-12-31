@@ -334,7 +334,7 @@
 									{/if}
 								</td>
 								{#each checkpoints as cp (cp.id)}
-									{@const verdict = legVerdict(r, cp.id)}
+									{const verdict = $derived(legVerdict(r, cp.id))}
 									<td class="col-cp">
 										<span class="leg-time">{legActual(r, cp.id)}</span>
 										{#if verdict}
@@ -349,7 +349,7 @@
 									</td>
 								{/each}
 								{#if weighInEnabled}
-									{@const h = healthByKey.get(r.key)}
+									{const h = $derived(healthByKey.get(r.key))}
 									<td>
 										{#if h?.body_weight_kg != null}
 											<span class="leg-time">{formatWeight(h.body_weight_kg)}</span>

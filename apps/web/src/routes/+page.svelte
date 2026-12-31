@@ -253,7 +253,7 @@
 
 	<ul class="platforms" use:reveal={{ items: '.platform' }}>
 		{#each PLATFORMS as platform (platform.name)}
-			{@const href = platformStoreHref(platform)}
+			{const href = $derived(platformStoreHref(platform))}
 			<li class="platform" class:pending={!isLive(platform)}>
 				{#if isLive(platform)}<span class="live-dot" aria-hidden="true"></span>{/if}
 				{#if href}

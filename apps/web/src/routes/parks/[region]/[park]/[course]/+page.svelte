@@ -588,9 +588,9 @@
 		<!-- A snippet so the blocks inside it, snippets themselves, see a park
 		     and a course that are there: a closure does not keep the check above. -->
 		{#snippet detail(park: Park, course: ParkCourse)}
-			{@const wayfinding = courseOffersWayfinding(course.status)}
-			{@const canSeeRoute = !!course.route_id && wayfinding}
-			{@const canDownload = mapTrack.length >= 2 && wayfinding}
+			{const wayfinding = $derived(courseOffersWayfinding(course.status))}
+			{const canSeeRoute = $derived(!!course.route_id && wayfinding)}
+			{const canDownload = $derived(mapTrack.length >= 2 && wayfinding)}
 			<header class="detail-header">
 				<div class="title-row">
 					<h1>{course.segment.name}</h1>

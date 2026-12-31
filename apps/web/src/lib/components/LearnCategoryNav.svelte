@@ -16,7 +16,7 @@
 
 <nav class="categories" aria-label={m('learn.browseByCategory')}>
 	{#each categories as category (category.id)}
-		{@const active = category.id === current}
+		{const active = $derived(category.id === current)}
 		<a
 			class="category-chip"
 			class:active

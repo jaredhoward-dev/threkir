@@ -788,7 +788,7 @@
 				<p class="hint" id="onboarding-import-hint">{m('onboarding.importHint')}</p>
 				<ul class="privacy-list import-list" aria-labelledby="step-import-title" aria-describedby="onboarding-import-hint">
 					{#each ONBOARDING_IMPORT_SOURCES as option (option.source)}
-						{@const src = IMPORT_SOURCE[option.source]}
+						{const src = $derived(IMPORT_SOURCE[option.source])}
 						<li>
 							<button
 								type="button"
