@@ -322,6 +322,7 @@ export async function handleCoach(
 				mode,
 				...supabaseErrorFields(anchorErr),
 			});
+			await refundCoachMessage(supabase, authUser.id, spendId, 'coach', 'anchor_miss');
 			return jsonError(409, 'coach thread is out of date; reload and retry');
 		}
 		const delQuery = supabase
@@ -333,7 +334,12 @@ export async function handleCoach(
 		const { error: delErr } = body.plan_id
 			? await delQuery.eq('plan_id', body.plan_id)
 			: await delQuery.is('plan_id', null);
-		if (delErr) console.error('[coach] truncate failed', supabaseErrorFields(delErr));
+		// The same refusal, for the same reason: the old turns are still there.
+		if (delErr) {
+			console.error('[coach] truncate failed', { mode, ...supabaseErrorFields(delErr) });
+			await refundCoachMessage(supabase, authUser.id, spendId, 'coach', 'truncate_failed');
+			return jsonError(409, 'coach thread is out of date; reload and retry');
+		}
 	}
 
 	// Insert the new user message (send + edit modes). Regenerate keeps

@@ -935,3 +935,84 @@ test('the coach reads today from the request only within a day of the server clo
 	assert.equal(resolveToday('2026-10-17', NOW), '2026-10-15');
 	assert.equal(resolveToday(undefined, NOW), '2026-10-15');
 });
+
+// ───────────── a truncate that fails (decisions § 3622) ─────────────
+
+const ANCHOR = 'a4c40000-0000-0000-0000-000000000001';
+
+/// The paywalled stub with an anchor that is there and a delete that errors.
+function truncateFailsStub(rpcs: RpcCall[], inserts: string[]) {
+	const stub = paywalledStub(rpcs) as unknown as { from: (t: string) => Record<string, unknown> };
+	const baseFrom = stub.from;
+	stub.from = (table: string) => {
+		const b = baseFrom(table);
+		if (table !== 'coach_messages') return b;
+		b.maybeSingle = async () => ({ data: { created_at: '2026-06-01T08:00:00Z' }, error: null });
+		b.insert = () => {
+			inserts.push(table);
+			return b;
+		};
+		b.delete = () => {
+			const failed = { data: null, error: { message: 'timeout', code: '57014' } };
+			const d: Record<string, unknown> = {};
+			for (const k of ['eq', 'is', 'gte']) d[k] = () => d;
+			d.then = (res: (v: unknown) => unknown, rej?: (e: unknown) => unknown) =>
+				Promise.resolve(failed).then(res, rej);
+			return d;
+		};
+		return b;
+	};
+	return stub as unknown as SupabaseClient;
+}
+
+test('an edit or regenerate whose truncate fails stops before it inserts or asks the model, and costs nothing', async () => {
+	for (const mode of ['edit', 'regenerate']) {
+		const rpcs: RpcCall[] = [];
+		const inserts: string[] = [];
+		let asked = 0;
+		const originalFetch = globalThis.fetch;
+		globalThis.fetch = (async () => {
+			asked++;
+			return new Response('down', { status: 500 });
+		}) as typeof fetch;
+		let result!: Awaited<ReturnType<typeof handleCoach>>;
+		try {
+			await captureConsoleError(async () => {
+				result = await handleCoach(
+					'Bearer fake-token',
+					{ messages: [{ role: 'user', content: 'again' }], mode, anchor_message_id: ANCHOR },
+					{
+						...baseConfig(),
+						provider: 'openai',
+						openaiBaseUrl: 'http://upstream.test/v1',
+						createClient: () => truncateFailsStub(rpcs, inserts),
+					},
+				);
+			});
+		} finally {
+			globalThis.fetch = originalFetch;
+		}
+		const { status, body } = parseJsonResult(result);
+		assert.equal(status, 409, mode);
+		assert.match(String(body.error), /out of date|reload/i);
+		assert.deepEqual(inserts, [], mode);
+		assert.equal(asked, 0, mode);
+		assert.deepEqual(
+			rpcs.filter((c) => c.name === 'refund_coach_usage_slot').map((c) => c.args),
+			[{ p_user_id: 'user-1', p_spend_id: TICKET }],
+			mode,
+		);
+	}
+});
+
+test('a missing anchor gives the message back too', async () => {
+	const rpcs: RpcCall[] = [];
+	await captureConsoleError(() =>
+		handleCoach(
+			'Bearer fake-token',
+			{ messages: [{ role: 'user', content: 'again' }], mode: 'regenerate', anchor_message_id: ANCHOR },
+			{ ...baseConfig(), createClient: () => paywalledStub(rpcs) },
+		),
+	);
+	assert.equal(rpcs.filter((c) => c.name === 'refund_coach_usage_slot').length, 1);
+});
