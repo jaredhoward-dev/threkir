@@ -1119,6 +1119,9 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
       ),
       handledKeys: handledKeys,
       answeredIds: answeredMissIds(_byWeek.values.expand((x) => x)),
+      structures: {
+        for (final wo in _byWeek.values.expand((x) => x)) wo.id: wo.structure,
+      },
     ));
   }
 

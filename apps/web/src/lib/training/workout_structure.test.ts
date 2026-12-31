@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import {
 	kindTakesSteps,
 	readWorkoutStructure,
+	shorterSession,
 	structureAfterTargetEdit,
 	unknownPaceWord,
 	workoutStructureError
@@ -147,4 +148,91 @@ test('a form with no pace field leaves the step paces alone', () => {
 		tempo
 	);
 	assert.deepEqual(['tempo', 'walk_run', 'race', 'easy', 'rest'].map(kindTakesSteps), [true, true, true, false, false]);
+});
+
+interface ShorterCase {
+	name: string;
+	structure: unknown;
+	full_m: number | null;
+	room_m: number;
+	expect: { distance_m: number; structure: unknown } | null;
+}
+const shorter = (
+	JSON.parse(readFileSync(join(REPO, 'fixtures/workout_structure_cases.json'), 'utf-8')) as {
+		shorter_sessions: ShorterCase[];
+	}
+).shorter_sessions;
+const SHORTER_PGTAP = join(REPO, 'apps/backend/supabase/tests/workout_shorter_session_test.sql');
+
+test('shorterSession gives every shared case its answer', () => {
+	assert.ok(shorter.length >= 25);
+	for (const c of shorter) {
+		const got = shorterSession(c.structure, c.full_m, c.room_m);
+		assert.deepEqual(got && { distance_m: got.distanceM, structure: got.structure }, c.expect, c.name);
+	}
+});
+
+test('shorterSession never lengthens a generated session or changes its pace', () => {
+	const plan = generatePlan({ goalEvent: 'distance_half', recent5kSec: 1500, startDate: '2026-06-07', daysPerWeek: 5 });
+	const sessions = plan.weeks
+		.flatMap((w) => w.workouts)
+		.filter((wo) => ['tempo', 'interval', 'marathon_pace'].includes(wo.kind));
+	assert.deepEqual([...new Set(sessions.map((wo) => wo.kind))].sort(), ['interval', 'marathon_pace', 'tempo']);
+	let shortened = 0;
+	for (const wo of sessions) {
+		const full = wo.target_distance_m ?? 0;
+		for (let room = 100; room <= full + 1000; room += 100) {
+			const got = shorterSession(wo.structure, full, room);
+			if (!got) continue;
+			assert.ok(got.distanceM <= Math.min(room, full));
+			if (got.distanceM === full) continue;
+			shortened++;
+			assert.equal(workoutStructureError(got.structure), null);
+			const { warmup, cooldown, repeats, steady } = got.structure ?? {};
+			assert.deepEqual([warmup, cooldown], [wo.structure?.warmup, wo.structure?.cooldown]);
+			const reps = repeats ? repeats.count * ((repeats.distance_m ?? 0) + (repeats.recovery_distance_m ?? 0)) : 0;
+			const total = (warmup?.distance_m ?? 0) + (cooldown?.distance_m ?? 0) + reps + (steady?.distance_m ?? 0);
+			assert.equal(total, got.distanceM);
+			assert.equal((repeats ?? steady)?.pace_sec_per_km, wo.target_pace_sec_per_km);
+		}
+	}
+	assert.ok(shortened > 20);
+});
+
+test('the database suite for shorter sessions is this fixture', () => {
+	const json = (v: unknown) => (v == null ? 'null' : `${q(JSON.stringify(v))}`);
+	const rows = shorter
+		.map((c) => {
+			const want = [c.expect?.distance_m ?? 'null', json(c.expect?.structure)].join(', ');
+			return `  (${q(c.name)}, ${json(c.structure)}, ${c.full_m ?? 'null'}, ${c.room_m}, ${want})`;
+		})
+		.join(',\n');
+	const expected = `-- GENERATED from fixtures/workout_structure_cases.json by
+-- apps/web/src/lib/training/workout_structure.test.ts — never hand-edit.
+-- Regenerate: cd apps/web && WORKOUT_STRUCTURE_WRITE=1 npx tsx --test src/lib/training/workout_structure.test.ts
+--
+-- private.shorter_session (migration 20280806100000, decisions § 3629) gives
+-- every case the answer the web and phone engines give.
+
+begin;
+select plan(${shorter.length * 2 + 1});
+
+create temp table wss_cases (
+  name text, steps jsonb, full_m numeric, room_m numeric, want_m numeric, want_steps jsonb);
+insert into wss_cases values
+${rows};
+
+select is(f.distance_m, c.want_m, c.name || ': distance')
+from wss_cases c, private.shorter_session(c.steps, c.full_m, c.room_m) f;
+select is(f.structure, c.want_steps, c.name || ': steps')
+from wss_cases c, private.shorter_session(c.steps, c.full_m, c.room_m) f;
+select ok(
+  not has_function_privilege('authenticated', 'private.shorter_session(jsonb, numeric, numeric)', 'execute'),
+  'a client cannot call it');
+
+select * from finish();
+rollback;
+`;
+	if (process.env.WORKOUT_STRUCTURE_WRITE) writeFileSync(SHORTER_PGTAP, expected);
+	assert.equal(readFileSync(SHORTER_PGTAP, 'utf-8'), expected);
 });

@@ -88,6 +88,8 @@ function plan(opts: {
 	removed?: string[];
 	/// Keys of rows whose changes were all put back.
 	revertedKeys?: string[];
+	/// Stored steps by workout id.
+	structures?: AutoAdjustInput['structures'];
 }): AutoAdjustInput {
 	const longs = opts.longs ?? [16000, 18000, 20000, 22000, 12000];
 	const weeks: ReplanWeek[] = [];
@@ -130,6 +132,7 @@ function plan(opts: {
 			...(opts.revertedKeys ?? []),
 		],
 		answeredIds: opts.answered ?? [],
+		structures: opts.structures,
 	};
 }
 
@@ -267,6 +270,30 @@ test('autoAdjustPlan: the day that takes a missed session names it, so the serve
 		shortDay?.changes.map((c) => [c.workoutId, c.after.targetDistanceM, c.structureFrom]),
 		[['w1d2', 8000, 'w1d1']],
 	);
+});
+
+test('autoAdjustPlan: a session with steps takes the first day enough of it fits on', () => {
+	const intervals = {
+		warmup: { distance_m: 1500, pace: 'easy' },
+		repeats: { count: 5, distance_m: 700, pace_sec_per_km: 240, recovery_distance_m: 300, recovery_pace: 'jog' },
+		cooldown: { distance_m: 1500, pace: 'easy' },
+	};
+	const input = plan({ today: '2031-03-12', missed: ['w1d1'], structures: { w1d1: intervals } });
+	const result = autoAdjustPlan(input);
+	assert.ok(result);
+	assertServerRules(input, result);
+	assert.deepEqual(summary(result), ['w1d2 move_key_session 2031-03-12 easy 6000 -> 2031-03-12 tempo 6000']);
+
+	const long = { ...intervals, repeats: { ...intervals.repeats, distance_m: 900 } };
+	const later = plan({ today: '2031-03-12', missed: ['w1d1'], structures: { w1d1: long } });
+	const moved = autoAdjustPlan(later);
+	assert.ok(moved);
+	assertServerRules(later, moved);
+	assert.deepEqual(summary(moved), ['w1d3 move_key_session 2031-03-13 easy 7000 -> 2031-03-13 tempo 6600']);
+
+	const none = { ...long, warmup: { distance_m: 2500, pace: 'easy' } };
+	assert.equal(autoAdjustPlan(plan({ today: '2031-03-12', missed: ['w1d1'], structures: { w1d1: none } })), null);
+	assert.equal(autoAdjustPlan(plan({ today: '2031-03-12', missed: ['w1d1'], untimed: ['w1d1'] })), null);
 });
 
 test('autoAdjustPlan: a swap, an easy run, a make-up and an eased week name no session', () => {

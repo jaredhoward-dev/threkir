@@ -2214,6 +2214,7 @@
 			active={planAdjustActive}
 			weeks={buildReplanInput}
 			answeredIds={planAdjustAnswered}
+			structures={() => Object.fromEntries(workouts.map((w) => [w.id, w.structure]))}
 			pause={planAdjustPause}
 			onchanged={() => load({ inPlace: true })}
 			oncovers={onAdjustCovers}

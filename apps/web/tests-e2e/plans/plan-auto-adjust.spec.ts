@@ -5,11 +5,15 @@ import { browserDate } from '../fixtures/dates';
 import { readRow, readRows } from '../fixtures/db-read';
 import { getAdminClient } from '../fixtures/local-supabase';
 import {
+	MISSED_INTERVALS,
+	MISSED_INTERVALS_EXPECTED,
+	MISSED_INTERVALS_START,
 	MISSED_LONG_EXPECTED,
 	MISSED_LONG_START,
 	STALE_RETRY_EXPECTED,
 	SEED_WEEKS,
 	SEED_WEEK_VOLUME_M,
+	missedIntervalsWeek,
 	missedLongRunWeek,
 	type SeedWorkout
 } from '../fixtures/plan-auto-adjust-seed';
@@ -72,6 +76,7 @@ async function seedPlan(
 						scheduled_date: browserDate(start + 7 * i + w.day),
 						kind: w.kind,
 						target_distance_m: w.metres,
+						structure: w.steps ?? null,
 						manually_completed: w.done ?? false
 					}))
 				)
@@ -271,6 +276,41 @@ test.describe('a plan that adjusts itself', () => {
 		rows = await adjustments(planId);
 		expect(rows).toHaveLength(1);
 		expect(rows[0].reverted_at).not.toBeNull();
+	});
+
+	test('missed intervals move to a shorter day with fewer repeats, and go back whole', async ({ browser }) => {
+		await makePro(runner.id);
+		const { planId, workoutIds } = await seedPlan(runner.id, MISSED_INTERVALS_START, missedIntervalsWeek);
+		const dayId = workoutIds.get(browserDate(0));
+		if (!dayId) throw new Error('the seeded workout is missing');
+		const stored = () =>
+			readRow(
+				'the day',
+				getAdminClient()
+					.from('plan_workouts')
+					.select('kind, target_distance_m, structure')
+					.eq('id', dayId)
+					.single()
+			);
+		const before = await stored();
+
+		const page = await openAs(browser, runner, `/plans/${planId}`);
+		const line = page.getByTestId('plan-adjust-line');
+		await expect(line).toHaveCount(1, { timeout: 10_000 });
+		await expect(line).toContainText(/8(\.0)? km/);
+		await expect(line).toContainText(/7\.2 km/);
+		expect(await stored()).toEqual({
+			kind: 'interval',
+			target_distance_m: MISSED_INTERVALS_EXPECTED.after,
+			structure: {
+				...MISSED_INTERVALS,
+				repeats: { ...MISSED_INTERVALS.repeats, count: MISSED_INTERVALS_EXPECTED.repeats }
+			}
+		});
+
+		await page.getByTestId('plan-adjust-keep').click();
+		await expect(page.getByText('Your original week is back.')).toBeVisible();
+		expect(await stored()).toEqual(before);
 	});
 
 	test('a plan changed elsewhere between the read and the apply is read again and adjusted once', async ({

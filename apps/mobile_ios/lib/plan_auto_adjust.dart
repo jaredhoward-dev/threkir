@@ -18,6 +18,7 @@ import 'plan_break.dart' show kBreakMinDays;
 import 'plan_bulk_ops.dart' show shiftIsoDate;
 import 'plan_replan.dart';
 import 'training.dart' show kEasyRunFloorKm;
+import 'workout_structure.dart' show ShorterSession, shorterSession;
 
 /// The shortest run of days with no plan workout done that counts as missed
 /// days. [kBreakMinDays] or more is a break, which the break offer answers.
@@ -80,10 +81,10 @@ class AutoAdjustChange {
   final AutoAdjustWorkoutState after;
 
   /// The missed key session this day takes over. The server copies that
-  /// session's own paces, heart-rate and effort targets onto the day, and
-  /// its steps and duration too when the day runs its full distance. The
-  /// client names the session and never sends the targets, so it cannot
-  /// ask for a harder one.
+  /// session's own paces, heart-rate and effort targets and its steps onto
+  /// the day, cutting the steps to a shorter day with the rule used here
+  /// ([shorterSession]). The client names the session and never sends the
+  /// targets, so it cannot ask for a harder one.
   final String? structureFrom;
 
   const AutoAdjustChange({
@@ -140,6 +141,10 @@ class AutoAdjustInput {
   /// workout prompt ("Let it go" or "Make it up"). They start nothing.
   final Set<String> answeredIds;
 
+  /// The stored steps (`plan_workouts.structure`) by workout id. A workout
+  /// not in it has none.
+  final Map<String, Object?> structures;
+
   const AutoAdjustInput({
     required this.planId,
     required this.weeks,
@@ -147,6 +152,7 @@ class AutoAdjustInput {
     this.pause,
     this.handledKeys = const {},
     this.answeredIds = const {},
+    this.structures = const {},
   });
 }
 
@@ -179,6 +185,7 @@ class _Frame {
   final _Pause? pause;
   final Set<String> handled;
   final Set<String> answered;
+  final Map<String, Object?> structures;
 
   /// The past days a plan workout was done on.
   final List<String> doneDays;
@@ -193,6 +200,7 @@ class _Frame {
     required this.pause,
     required this.handled,
     required this.answered,
+    required this.structures,
     required this.doneDays,
     required this.firstDay,
   });
@@ -497,24 +505,26 @@ AutoAdjustResult? _missedSession(_Frame f, ReplanWeek cur) {
     if (missed == null || wo.scheduledDate.compareTo(missed.scheduledDate) > 0) missed = wo;
   }
   if (missed == null) return null;
+  final session = missed;
+  ShorterSession? fit(ReplanWorkout wo) =>
+      shorterSession(f.structures[session.id], session.targetDistanceM, wo.targetDistanceM ?? 0);
   final day = _earliest(
     cur.workouts,
     (wo) =>
         _canChange(f, cur, wo) &&
         wo.kind == 'easy' &&
-        (wo.targetDistanceM ?? 0) > 0 &&
-        !_hardNear(f, wo.scheduledDate, const {}),
+        !_hardNear(f, wo.scheduledDate, const {}) &&
+        fit(wo) != null,
   );
-  if (day == null) return null;
-  final room = day.targetDistanceM ?? 0;
-  final asked = missed.targetDistanceM ?? 0;
+  final run = day == null ? null : fit(day);
+  if (day == null || run == null) return null;
   return _result(AutoAdjustTrigger.missedSession, cur.weekIndex, key, [
     _keep(
       day,
       AutoAdjustReason.moveKeySession,
-      kind: missed.kind,
-      targetDistanceM: asked > 0 ? math.min(asked, room) : room,
-      structureFrom: missed.id,
+      kind: session.kind,
+      targetDistanceM: run.distanceM,
+      structureFrom: session.id,
     ),
   ]);
 }
@@ -555,6 +565,7 @@ AutoAdjustResult? autoAdjustPlan(AutoAdjustInput input) {
         : null,
     handled: input.handledKeys,
     answered: input.answeredIds,
+    structures: input.structures,
     doneDays: [],
     firstDay: firstDay,
   );
