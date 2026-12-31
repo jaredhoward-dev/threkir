@@ -18,6 +18,8 @@
 ///    number once.
 ///  - Hold or Go belongs to the step that was counted in: a step skipped or
 ///    slept past during its lead-in is not started.
+///  - a step's length is said only while it is what is left: a step joined part
+///    way through, with no memory of it, is said without.
 ///  - a pause says nothing; what it interrupted goes on from where it was.
 ///  - the end is the player's to name: the session complete, or the summary
 ///    after one movement done again and after a session with nothing done.
@@ -182,7 +184,13 @@ VoicePart _startWord(SessionStep step) => VoiceSay(
   VoiceMemory next;
   if (memory == null || memory.index != index) {
     final (:parts, :owed) = _enterLine(steps, pacingSteps, index, phase);
-    lines.add(VoiceSentence(parts));
+    final partWay = memory == null &&
+        phase == PacingPhase.running &&
+        remainingS != step.durationS;
+    lines.add(VoiceSentence([
+      for (final part in parts)
+        if (!partWay || part is! VoiceLength) part,
+    ]));
     next = VoiceMemory(index: index, phase: phase, owed: owed);
   } else if (paused || memory.phase == phase) {
     next = memory;

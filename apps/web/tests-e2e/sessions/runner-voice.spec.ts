@@ -198,6 +198,59 @@ test.describe('/sessions/[id] - the player speaks', () => {
 		});
 	}
 
+	test('a browser that swallows the voice until a press speaks on the first one', async ({
+		page
+	}) => {
+		await stubSpeech(page, ['en-US'], true);
+		const id = await seedPlan();
+		let runner = await openPlayer(page, id);
+		const voice = runner.getByTestId('session-voice');
+		await voice.click();
+		await expect(voice).toHaveAccessibleName('Turn off the voice');
+
+		runner = await openPlayer(page, id);
+		await expect(voice).toHaveAccessibleName('Turn off the voice');
+		await page.clock.runFor(5_000);
+		expect((await spokenLines(page)).filter((l) => l !== '(cut)')).toEqual([]);
+		await expect(voice).toHaveAccessibleName('Turn on the voice');
+		await expect(runner.getByTestId('session-voice-note')).not.toBeEmpty();
+		await voice.click();
+		expect((await spokenLines(page)).at(-1)).toMatch(/^Bird dog/);
+		await page.clock.runFor(50);
+		await expect(runner.getByTestId('session-voice-note')).toBeEmpty();
+	});
+
+	test('nothing goes back to a session that is being saved', async ({ page, mockRoute }) => {
+		let release = () => {};
+		const held = new Promise<void>((resolve) => (release = resolve));
+		let posts = 0;
+		await mockRoute(page, '**/rest/v1/gym_workouts*', async (route) => {
+			if (route.request().method() === 'POST') {
+				posts++;
+				await held;
+			}
+			await route.continue();
+		});
+		const runner = await openPlayer(page, await seedPlan());
+		await page.clock.runFor(7_500);
+		await runner.getByTestId('session-abandon').click();
+		await page
+			.getByTestId('session-abandon-dialog')
+			.getByRole('button', { name: 'Review and save' })
+			.click();
+		await runner.getByTestId('session-summary-save').click();
+		await expect.poll(() => posts).toBe(1);
+
+		const back = runner.getByTestId('session-summary-back');
+		await expect(back).toHaveAttribute('aria-disabled', 'true');
+		await back.dispatchEvent('click');
+		await page.keyboard.press('Escape');
+		await expect(runner.getByTestId('session-summary-save')).toBeVisible();
+		await expect(runner.getByTestId('session-execution-band')).toHaveCount(0);
+		release();
+		await expect(runner).toBeHidden({ timeout: 10_000 });
+	});
+
 	test('a skip and a back each say the step they land on', async ({ page }) => {
 		await stubSpeech(page);
 		const runner = await openPlayer(page, await seedPlan());

@@ -30,6 +30,11 @@ export const COUNT_FRESH_MS = 800;
 /** Voices load late, and an engine can take a line and say nothing. */
 export const SILENCE_MS = 4000;
 
+/// How long a line is given to end before the voice counts as free again, as
+/// the phone's `SpeechQueue.budgetFor`: some browsers lose the end of a line,
+/// and every count after it would wait for it.
+export const budgetMs = (text: string) => 4000 + 150 * text.length;
+
 const tagOf = (tag: string) => tag.toLowerCase().replaceAll('_', '-');
 
 /// The region the phone asks its engine for (`ttsLanguageTag`).
@@ -76,6 +81,7 @@ export function pickVoice(
 export class SessionSpeaker {
 	#deps: SpeakerDeps;
 	#speaking: SpeechSynthesisUtterance | null = null;
+	#busyUntil = 0;
 	#count: { text: string; lang: string; until: number } | null = null;
 	/** The line waiting for the browser to load its voices. */
 	#held: { text: string; lang: string } | null = null;
@@ -100,9 +106,10 @@ export class SessionSpeaker {
 	count(n: number, lang: string): void {
 		this.#attempt(() => {
 			if (this.#held) return;
-			if (this.#speaking) {
+			if (this.#speaking && this.#deps.now() < this.#busyUntil) {
 				this.#count = { text: String(n), lang, until: this.#deps.now() + COUNT_FRESH_MS };
 			} else {
+				this.#cut();
 				this.#say(String(n), lang);
 			}
 		});
@@ -152,13 +159,12 @@ export class SessionSpeaker {
 		utterance.voice = voice;
 		utterance.lang = voice.lang;
 		utterance.onstart = () => {
-			if (this.#speaking !== utterance) return;
-			this.#quiet();
-			this.#deps.onProblem(null);
+			if (this.#speaking === utterance) this.#heard();
 		};
 		utterance.onend = () => this.#ended(utterance, null);
 		utterance.onerror = (e) => this.#ended(utterance, e.error);
 		this.#speaking = utterance;
+		this.#busyUntil = this.#deps.now() + budgetMs(text);
 		this.#listen();
 		// A queue another page paused stays paused.
 		engine.resume();
@@ -180,6 +186,8 @@ export class SessionSpeaker {
 			);
 			return;
 		}
+		// Some browsers report the end of a line and never its start.
+		if (error === null) this.#heard();
 		const count = this.#count;
 		this.#count = null;
 		if (count && this.#deps.now() <= count.until) {
@@ -206,6 +214,11 @@ export class SessionSpeaker {
 			this.#held = null;
 			this.#deps.onProblem(noVoices ? 'no_voice' : 'failed');
 		}, SILENCE_MS);
+	}
+
+	#heard(): void {
+		this.#quiet();
+		this.#deps.onProblem(null);
 	}
 
 	#quiet(): void {

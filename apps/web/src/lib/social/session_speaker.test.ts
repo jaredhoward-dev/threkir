@@ -6,6 +6,7 @@ import {
 	COUNT_FRESH_MS,
 	SILENCE_MS,
 	SessionSpeaker,
+	budgetMs,
 	pickVoice,
 	type SpeechProblem
 } from './session_speaker';
@@ -146,6 +147,27 @@ test('a line drops the count that was waiting', () => {
 	speaker.line('Squat', 'en');
 	engine.end();
 	assert.deepEqual(engine.spoken, ['Plank', 'Squat']);
+});
+
+test('a line that never reports its end stops holding the counts back', () => {
+	const { speaker, engine, wait } = setUp();
+	speaker.line('Plank', 'en');
+	engine.start();
+	wait(budgetMs('Plank') - 1);
+	speaker.count(3, 'en');
+	assert.deepEqual(engine.spoken, ['Plank']);
+	wait(1);
+	speaker.count(2, 'en');
+	assert.deepEqual(engine.spoken, ['Plank', '2']);
+	assert.equal(engine.queue.length, 1, 'the stuck line is not left in front of it');
+});
+
+test('a line that reports only its end was heard', () => {
+	const { speaker, engine, problems, wait } = setUp();
+	speaker.line('Plank', 'en');
+	engine.end();
+	wait(SILENCE_MS);
+	assert.deepEqual(problems, [null]);
 });
 
 test('stopping cuts the voice off and says nothing after', () => {

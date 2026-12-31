@@ -19,6 +19,8 @@
  *    number once.
  *  - Hold or Go belongs to the step that was counted in: a step skipped or
  *    slept past during its lead-in is not started.
+ *  - a step's length is said only while it is what is left: a step joined part
+ *    way through, with no memory of it, is said without.
  *  - a pause says nothing; what it interrupted goes on from where it was.
  *  - the end is the player's to name: the session complete, or the summary
  *    after one movement done again and after a session with nothing done.
@@ -117,7 +119,8 @@ export function sessionVoice(
 	let next: VoiceMemory;
 	if (memory === null || memory.index !== index) {
 		const { parts, owed } = enterLine(steps, index, phase);
-		lines.push({ parts });
+		const partWay = memory === null && phase === 'running' && remainingS !== step.durationS;
+		lines.push({ parts: partWay ? parts.filter((part) => part.say !== 'length') : parts });
 		next = { index, phase, lastCount: null, owed };
 	} else if (paused || memory.phase === phase) {
 		next = memory;

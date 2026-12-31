@@ -33,7 +33,7 @@ interface Case {
 	ending?: 'complete' | 'summary';
 	blocks: SessionPlanBlockInput[];
 	items: SessionPlanItemInput[];
-	play: (number | PacingTap | { jump: number })[];
+	play: (number | PacingTap | { jump: number } | { afresh: true })[];
 	lines: Record<string, string[]>;
 }
 
@@ -80,6 +80,8 @@ function play(c: Case, locale: string): string[] {
 		if (typeof move === 'string') {
 			state = tapPacing(state, steps, move, now, config);
 			look();
+		} else if (typeof move === 'object' && 'afresh' in move) {
+			memory = null;
 		} else if (typeof move === 'object') {
 			tick(move.jump * 1000);
 		} else {
