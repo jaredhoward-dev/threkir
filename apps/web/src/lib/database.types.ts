@@ -9083,6 +9083,12 @@ export type Database = {
         Args: { p_reason?: string; p_target: string }
         Returns: undefined
       }
+      blocked_with_me: {
+        Args: { p_user_ids: string[] }
+        Returns: {
+          user_id: string
+        }[]
+      }
       browse_public_challenges: {
         Args: { p_limit?: number; p_offset?: number; p_search?: string }
         Returns: {

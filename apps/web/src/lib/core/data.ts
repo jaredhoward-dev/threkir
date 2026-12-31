@@ -9367,26 +9367,26 @@ export async function fetchMyDiscoverableArea(): Promise<string | null> {
 	return (data as string | null) ?? null;
 }
 
-/// The subset of `candidateIds` the viewer has NOT blocked. One batched read
-/// of user_blocks — the owner-read RLS policy scopes it to the viewer's own
-/// blocks, so this enforces the viewer→target direction that the client is
-/// authorised to read (the same direction `isBlockedByViewer` reads). The
-/// symmetric target→viewer direction is gated server-side on the content
-/// surfaces via `is_blocked_either_way`; a fully-symmetric discovery filter
-/// would need a set-returning definer RPC (follow-up). A block list that
-/// cannot be read throws: the callers show their Retry row and no one, since
-/// keeping every candidate would show a blocked person (decisions § 3620).
-async function filterOutBlocked(viewerId: string, candidateIds: string[]): Promise<string[]> {
+/// The server's cap on `blocked_with_me`'s id list (migration 20280807100000).
+const BLOCKED_WITH_ME_MAX_IDS = 500;
+
+/// The subset of `candidateIds` with no block between them and the viewer, in
+/// either direction. `blocked_with_me` is a definer read that answers for the
+/// caller only: the owner-read policy on user_blocks shows a client its own
+/// blocks and never who blocked it, so reading the table here left a runner
+/// able to find someone who had blocked them (decisions § 3643). A read that
+/// fails throws: the callers show their Retry row and no one, since keeping
+/// every candidate would show a blocked person (decisions § 3620).
+async function filterOutBlocked(candidateIds: string[]): Promise<string[]> {
 	if (candidateIds.length === 0) return candidateIds;
-	const { data, error } = await queryChunked(candidateIds, (part) =>
-		supabase
-			.from(TABLES.user_blocks)
-			.select('blocked_id')
-			.eq('blocker_id', viewerId)
-			.in('blocked_id', part)
-	);
-	if (error) throw dbError(error);
-	const blocked = new Set((data ?? []).map((r) => r.blocked_id as string));
+	const blocked = new Set<string>();
+	for (let i = 0; i < candidateIds.length; i += BLOCKED_WITH_ME_MAX_IDS) {
+		const { data, error } = await supabase.rpc('blocked_with_me', {
+			p_user_ids: candidateIds.slice(i, i + BLOCKED_WITH_ME_MAX_IDS),
+		});
+		if (error) throw dbError(error);
+		for (const row of data ?? []) blocked.add(row.user_id);
+	}
 	return candidateIds.filter((id) => !blocked.has(id));
 }
 
@@ -9402,7 +9402,7 @@ async function hydratePeopleSuggestions(
 	// and suggestions funnel through this single hydrate step, so the filter
 	// lives here (matches the "keep block additions in one place" note on the
 	// user_blocks migration).
-	const visibleIds = viewerId ? await filterOutBlocked(viewerId, ids) : ids;
+	const visibleIds = viewerId ? await filterOutBlocked(ids) : ids;
 	if (visibleIds.length === 0) return [];
 	const [profilesRes, countsRes, followsRes] = await Promise.all([
 		queryChunked(visibleIds, (part) =>
