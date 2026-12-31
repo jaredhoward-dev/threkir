@@ -240,6 +240,31 @@ WorkoutStructure? structureAfterTargetEdit(
   return s;
 }
 
+// Stored steps in a form the table takes, so a copy keeps what a runner sees:
+// the older spelling flattened, and the parts and fields no client reads left
+// out. Null when what is left still can't be saved.
+WorkoutStructure? _savableSteps(Object? structure) {
+  if (structure is! Map) return null;
+  if (workoutStructureError(structure) == null) {
+    return readWorkoutStructure(structure);
+  }
+  final flat = _flatRepeats(structure);
+  final steps = <Object?, Object?>{};
+  for (final MapEntry(key: part, value: fields) in _fields.entries) {
+    final v = flat[part];
+    if (v == null) continue;
+    steps[part] = v is Map
+        ? {
+            for (final k in fields)
+              if (v[k] != null) k: v[k],
+          }
+        : v;
+  }
+  return workoutStructureError(steps) == null
+      ? readWorkoutStructure(steps)
+      : null;
+}
+
 /// What a day runs of a longer key session: [shorterSession].
 typedef ShorterSession = ({double distanceM, WorkoutStructure? structure});
 
@@ -253,19 +278,20 @@ int _hundredths(Object? metres) =>
 /// a session of repeats loses repeats and a steady one loses steady distance,
 /// never below half of either, nor below two repeats. A session with no
 /// distance, or with a part the rule keeps that has none, can't be measured
-/// against the day. The database decides with the same rule
+/// against the day, and one whose steps can't be saved fits no day: its pace
+/// would arrive without them. The database decides with the same rule
 /// (`private.shorter_session`).
 ShorterSession? shorterSession(
     Object? structure, double? fullM, double roomM) {
   final full = _hundredths(fullM);
   final room = _hundredths(roomM);
   if (full <= 0 || room <= 0) return null;
-  final s = workoutStructureError(structure) == null
-      ? readWorkoutStructure(structure)
-      : null;
-  if (room >= full) return (distanceM: full / 100, structure: s);
-  if (structure == null) return (distanceM: room / 100, structure: null);
+  if (structure == null) {
+    return (distanceM: math.min(full, room) / 100, structure: null);
+  }
+  final s = _savableSteps(structure);
   if (s == null) return null;
+  if (room >= full) return (distanceM: full / 100, structure: s);
 
   final repeats = s.repeats;
   final steady = s.steady;

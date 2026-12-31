@@ -6,7 +6,7 @@
 -- every case the answer the web and phone engines give.
 
 begin;
-select plan(55);
+select plan(69);
 
 create temp table wss_cases (
   name text, steps jsonb, full_m numeric, room_m numeric, want_m numeric, want_steps jsonb);
@@ -35,7 +35,14 @@ insert into wss_cases values
   ('a timed steady part can''t be measured', '{"warmup":{"distance_m":1500,"pace":"easy"},"steady":{"duration_s":1200,"pace_sec_per_km":270},"cooldown":{"distance_m":1500,"pace":"easy"}}', 8000, 6000, null, null),
   ('a session with no distance can''t be measured', '{"warmup":{"distance_m":1500,"pace":"easy"},"repeats":{"count":5,"distance_m":1000,"pace_sec_per_km":240,"recovery_distance_m":400,"recovery_pace":"jog"},"cooldown":{"distance_m":1500,"pace":"easy"}}', null, 8000, null, null),
   ('a session with no steps is run shorter', null, 8000, 6000, 6000, null),
-  ('broken steps on a full-length day are left out', '{"reps":6}', 8000, 8000, 8000, null),
+  ('broken steps fit no day, a full-length one included', '{"reps":6}', 8000, 8000, null, null),
+  ('steps that are not an object fit no day', '[1]', 8000, 8000, null, null),
+  ('a pace word the table refuses fits no day', '{"warmup":{"distance_m":1500,"pace":"float"},"repeats":{"count":5,"distance_m":1000,"pace_sec_per_km":240,"recovery_distance_m":400,"recovery_pace":"jog"},"cooldown":{"distance_m":1500,"pace":"easy"}}', 10000, 10000, null, null),
+  ('the older spelling of repeats moves whole in the flat form', '{"warmup":{"distance_m":1500,"pace":"easy"},"repeats":{"count":5,"rep":{"distance_m":1000,"pace_sec_per_km":240},"recovery":{"distance_m":400,"pace":"jog"}},"cooldown":{"distance_m":1500,"pace":"easy"}}', 10000, 10000, 10000, '{"warmup":{"distance_m":1500,"pace":"easy"},"repeats":{"count":5,"distance_m":1000,"pace_sec_per_km":240,"recovery_distance_m":400,"recovery_pace":"jog"},"cooldown":{"distance_m":1500,"pace":"easy"}}'),
+  ('and loses repeats like any other', '{"warmup":{"distance_m":1500,"pace":"easy"},"repeats":{"count":5,"rep":{"distance_m":1000,"pace_sec_per_km":240},"recovery":{"distance_m":400,"pace":"jog"}},"cooldown":{"distance_m":1500,"pace":"easy"}}', 10000, 8000, 7200, '{"warmup":{"distance_m":1500,"pace":"easy"},"repeats":{"count":3,"distance_m":1000,"pace_sec_per_km":240,"recovery_distance_m":400,"recovery_pace":"jog"},"cooldown":{"distance_m":1500,"pace":"easy"}}'),
+  ('fields no client reads are left out of a whole session', '{"name":"5 x 1 km","warmup":{"distance_m":1500,"pace":"easy","note":"slow"},"repeats":{"count":5,"distance_m":1000,"pace_sec_per_km":240,"recovery_distance_m":400,"recovery_pace":"jog","rest":null,"label":"hard"},"steady":null,"cooldown":{"distance_m":1500,"pace":"easy"}}', 10000, 10000, 10000, '{"warmup":{"distance_m":1500,"pace":"easy"},"repeats":{"count":5,"distance_m":1000,"pace_sec_per_km":240,"recovery_distance_m":400,"recovery_pace":"jog"},"cooldown":{"distance_m":1500,"pace":"easy"}}'),
+  ('and of a shortened one', '{"name":"5 x 1 km","warmup":{"distance_m":1500,"pace":"easy","note":"slow"},"repeats":{"count":5,"distance_m":1000,"pace_sec_per_km":240,"recovery_distance_m":400,"recovery_pace":"jog","rest":null,"label":"hard"},"steady":null,"cooldown":{"distance_m":1500,"pace":"easy"}}', 10000, 8000, 7200, '{"warmup":{"distance_m":1500,"pace":"easy"},"repeats":{"count":3,"distance_m":1000,"pace_sec_per_km":240,"recovery_distance_m":400,"recovery_pace":"jog"},"cooldown":{"distance_m":1500,"pace":"easy"}}'),
+  ('an older spelling with no recovery keeps its repeats', '{"repeats":{"count":6,"rep":{"distance_m":800}}}', 4800, 4800, 4800, '{"repeats":{"count":6,"distance_m":800}}'),
   ('broken steps can''t be shortened', '{"reps":6}', 8000, 6000, null, null),
   ('a day with no distance takes nothing', '{"warmup":{"distance_m":1500,"pace":"easy"},"repeats":{"count":5,"distance_m":1000,"pace_sec_per_km":240,"recovery_distance_m":400,"recovery_pace":"jog"},"cooldown":{"distance_m":1500,"pace":"easy"}}', 10000, 0, null, null);
 
