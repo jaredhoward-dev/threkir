@@ -294,6 +294,7 @@ export const PAIRS = [
 				decl: 'CloudExportFormat',
 				shape: 'union',
 			},
+			{ file: 'apps/web/src/lib/social/export_notice.ts', decl: 'EXPORT_NAME_KEYS', shape: 'keys' },
 		],
 	},
 	{
