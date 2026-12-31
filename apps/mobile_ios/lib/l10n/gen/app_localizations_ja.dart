@@ -15766,7 +15766,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String sessionRunRound(int round, int total) {
-    return 'ラウンド $round / $total';
+    return '$totalラウンド中$roundラウンド目';
   }
 
   @override
@@ -15776,7 +15776,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String sessionRunNext(String step) {
-    return '次：$step';
+    return '次は$step';
   }
 
   @override
@@ -22329,7 +22329,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get planAdjustKeptNone =>
-      '元に戻せるものはありませんでした。それらのランは完了、スキップ、変更済みか、日付が過ぎています。';
+      '元に戻せるものはありませんでした。該当のランは完了、スキップ、変更済みか、日付が過ぎています。';
 
   @override
   String get planAdjustCoachTold => 'この変更はコーチに通知され、コーチも内容を確認できます。';
@@ -27538,10 +27538,11 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get sessionRunStopBody =>
-      '「いったん中断」を選ぶと、ここまでの内容と今の位置がこのスマートフォンに12時間残ります。別のセッションを始めるかサインアウトすると消えます。';
+      '「いったん中断」を選ぶと、ここまでの内容とどこまで進んだかがこのスマートフォンに12時間残ります。別のセッションを始めるかサインアウトすると消えます。';
 
   @override
-  String get sessionRunStopFailed => 'このスマートフォンに今の位置を保存できなかったため、セッションは開いたままです。';
+  String get sessionRunStopFailed =>
+      'どこまで進んだかをこのスマートフォンに保存できなかったため、セッションは開いたままです。';
 
   @override
   String get sessionRunNothingDone => 'まだ何も完了していないので、保存するものはありません。';

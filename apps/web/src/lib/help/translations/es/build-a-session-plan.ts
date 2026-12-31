@@ -71,7 +71,7 @@ export const translation: GuideTranslation = {
 				},
 				{
 					type: 'p',
-					text: '¿Has saltado algo? En el resumen, pulsa **Hacer ahora** al lado, antes de guardar. Para seguir más tarde, pulsa **Terminar sesión** y elige **Parar por ahora**. La sesión se conserva en este dispositivo durante 12 horas: abre ahí el plan y pulsa **Reanudar** para volver al principio del paso en el que estabas. Se borra si empiezas otra sesión o sales de tu cuenta. No se añade nada a tu registro de gimnasio hasta que guardas.',
+					text: '¿Has saltado algo? En el resumen, antes de guardar, pulsa **Hacer ahora** junto a ese movimiento. Para seguir más tarde, pulsa **Terminar sesión** y elige **Parar por ahora**. La sesión se conserva en este dispositivo durante 12 horas: abre ahí el plan y pulsa **Reanudar** para volver al principio del paso en el que estabas. Se borra si empiezas otra sesión o sales de tu cuenta. No se añade nada a tu registro de gimnasio hasta que guardas.',
 				},
 				{
 					type: 'p',

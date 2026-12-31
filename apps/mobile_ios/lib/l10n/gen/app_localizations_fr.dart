@@ -29788,7 +29788,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get sessionRunStopFailed =>
-      'Impossible de garder votre place sur ce téléphone : la séance est donc toujours ouverte.';
+      'Impossible de garder sur ce téléphone l\'endroit où vous en êtes : la séance est donc toujours ouverte.';
 
   @override
   String get sessionRunNothingDone =>

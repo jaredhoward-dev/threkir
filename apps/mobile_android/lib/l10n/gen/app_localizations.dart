@@ -590,7 +590,7 @@ abstract class AppLocalizations {
   /// Error detail inside an import-failed or restore-failed status when a file inside the chosen ZIP or KMZ unpacks to more than the app can read
   ///
   /// In en, this message translates to:
-  /// **'This file holds something too large to open.'**
+  /// **'Part of this file is too large to open.'**
   String get importRefusedFileTooLarge;
 
   /// Status while restoring from a full-backup ZIP

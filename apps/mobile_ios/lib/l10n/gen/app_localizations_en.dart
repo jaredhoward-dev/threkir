@@ -372,7 +372,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get importRefusedFileTooLarge =>
-      'This file holds something too large to open.';
+      'Part of this file is too large to open.';
 
   @override
   String get importStatusRestoringBackup => 'Restoring backup…';

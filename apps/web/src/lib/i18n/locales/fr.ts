@@ -7741,7 +7741,7 @@ export const messages = {
 	"session.run.backToSummaryHint": "Ce que vous avez fait est conservé.",
 	"session.run.stopForNow": "S'arrêter pour l'instant",
 	"session.run.stopBody": "« S'arrêter pour l'instant » garde ce que vous avez fait et l'endroit où vous en êtes dans ce navigateur pendant 12 heures, sauf si vous commencez une autre séance ou vous déconnectez.",
-	"session.run.stopFailed": "Impossible de garder votre place dans ce navigateur : la séance est donc toujours ouverte.",
+	"session.run.stopFailed": "Impossible de garder dans ce navigateur l'endroit où vous en êtes : la séance est donc toujours ouverte.",
 	"session.run.nothingDone": "Rien n'est encore fait, il n'y a donc rien à enregistrer.",
 	"session.run.statusDone": "Fait",
 	"session.run.statusPartial": "Fait en partie",

@@ -471,7 +471,7 @@
   "@importRefusedBackupTooNew": {
     "description": "Error detail inside a restore-failed status when the backup was written by a newer app version than this one"
   },
-  "importRefusedFileTooLarge": "This file holds something too large to open.",
+  "importRefusedFileTooLarge": "Part of this file is too large to open.",
   "@importRefusedFileTooLarge": {
     "description": "Error detail inside an import-failed or restore-failed status when a file inside the chosen ZIP or KMZ unpacks to more than the app can read"
   },

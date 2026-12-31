@@ -6611,7 +6611,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String planChangeWarnNearRace(String date) {
-    return '$date liegt in den lockereren Tagen rund um ein Rennen, und dort käme mehr Laufen dazu.';
+    return '$date liegt in den lockereren Tagen rund um ein Rennen, und diese Änderung erhöht dort den Umfang.';
   }
 
   @override
@@ -24099,7 +24099,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get planAdjustKeptNone =>
-      'Nichts konnte wiederhergestellt werden. Diese Läufe sind erledigt, übersprungen, geändert oder vorbei.';
+      'Es ließ sich nichts wiederherstellen. Diese Läufe sind erledigt, übersprungen, geändert oder vorbei.';
 
   @override
   String get planAdjustCoachTold =>
@@ -29684,7 +29684,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get sessionRunDoNow => 'Jetzt machen';
 
   @override
-  String get sessionRunFinishIt => 'Fertig machen';
+  String get sessionRunFinishIt => 'Zu Ende machen';
 
   @override
   String get sessionRunBackToSummary => 'Zurück zur Zusammenfassung';
@@ -29702,7 +29702,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get sessionRunStopFailed =>
-      'Deine Stelle konnte auf diesem Handy nicht gespeichert werden, deshalb ist die Einheit noch offen.';
+      'Dein Stand konnte auf diesem Handy nicht gespeichert werden, deshalb ist die Einheit noch offen.';
 
   @override
   String get sessionRunNothingDone =>

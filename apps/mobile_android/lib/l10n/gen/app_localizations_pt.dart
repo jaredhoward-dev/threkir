@@ -16983,7 +16983,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get sessionRunEndRest => 'Terminar descanso';
 
   @override
-  String get sessionRunSkip => 'Ignorar';
+  String get sessionRunSkip => 'Saltar';
 
   @override
   String get sessionRunPause => 'Pausar';
@@ -29696,7 +29696,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get sessionRunDoNow => 'Fazer agora';
 
   @override
-  String get sessionRunFinishIt => 'Terminar';
+  String get sessionRunFinishIt => 'Fazer o resto';
 
   @override
   String get sessionRunBackToSummary => 'Voltar ao resumo';

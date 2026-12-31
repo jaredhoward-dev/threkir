@@ -7779,7 +7779,7 @@
   "sessionRunBackToSummaryHint": "Ce que vous avez fait est conservé.",
   "sessionRunStopForNow": "S'arrêter pour l'instant",
   "sessionRunStopBody": "« S'arrêter pour l'instant » garde ce que vous avez fait et l'endroit où vous en êtes sur ce téléphone pendant 12 heures, sauf si vous commencez une autre séance ou vous déconnectez.",
-  "sessionRunStopFailed": "Impossible de garder votre place sur ce téléphone : la séance est donc toujours ouverte.",
+  "sessionRunStopFailed": "Impossible de garder sur ce téléphone l'endroit où vous en êtes : la séance est donc toujours ouverte.",
   "sessionRunNothingDone": "Rien n'est encore fait, il n'y a donc rien à enregistrer.",
   "sessionRunStatusDone": "Fait",
   "sessionRunStatusPartial": "Fait en partie",

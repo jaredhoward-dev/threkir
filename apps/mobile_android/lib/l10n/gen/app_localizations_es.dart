@@ -29678,11 +29678,11 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get sessionRunStopBody =>
-      '«Parar por ahora» conserva lo que has hecho y el punto en el que estás en este teléfono durante 12 horas, salvo que empieces otra sesión o salgas de tu cuenta.';
+      '«Parar por ahora» conserva en este teléfono, durante 12 horas, lo que has hecho y por dónde vas, salvo que empieces otra sesión o salgas de tu cuenta.';
 
   @override
   String get sessionRunStopFailed =>
-      'No se pudo conservar tu punto en este teléfono, así que la sesión sigue abierta.';
+      'No se pudo guardar en este teléfono por dónde vas, así que la sesión sigue abierta.';
 
   @override
   String get sessionRunNothingDone =>

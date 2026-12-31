@@ -34,7 +34,7 @@ export const guide: Guide = {
 						'You miss a long run.',
 						'You miss several days in a row.',
 						'You come back after a break of a week or more and choose to keep your plan as it is.',
-						'You start your plan again after four weeks or more away.',
+						'You restart your plan after four weeks or more away.',
 					],
 				},
 				{
