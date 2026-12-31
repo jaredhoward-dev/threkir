@@ -166,8 +166,8 @@ select is_empty(
 );
 select is(
   array(select kind::text from notifications where plan_id = 'b3adb3ad-0000-0000-0000-000000000001' order by kind),
-  '{}'::text[],
-  'and the coach, who never read it, is told nothing'
+  '{plan_assigned}'::text[],
+  'and the coach, who never read it, is told nothing: only the runner''s own notice is left'
 );
 
 -- A week that goes back only in part still differs from the coach's plan.
