@@ -222,6 +222,62 @@ test.describe('a group run on a park course', () => {
 		await expect(section).not.toContainText('Morgan Lee');
 	});
 
+	test('course times that fail to load offer Retry, which reads only the times again', async ({
+		page,
+		mockRoute,
+	}) => {
+		planted = await plant();
+		const startsAt = browserDayAt(-2, 8);
+		const start = new Date(startsAt);
+		const eventId = await courseEvent(planted, `e2e-course-retry ${tag()}`, startsAt);
+		await getAdminClient()
+			.from('event_attendees')
+			.insert([{ event_id: eventId, user_id: USER_B.id, status: 'going', instance_start: startsAt }]);
+		await effort(planted, USER_B.id, 1500, new Date(start.getTime() + 10 * 60 * 1000));
+
+		let failing = true;
+		await mockRoute(page, '**/rest/v1/rpc/event_course_times*', async (route) => {
+			if (failing) {
+				await route.fulfill({
+					status: 500,
+					contentType: 'application/json',
+					body: JSON.stringify({ message: 'simulated course times failure' }),
+				});
+				return;
+			}
+			await route.fallback();
+		});
+
+		await page.goto(`/clubs/richmond-run-club/events/${eventId}`);
+		await expect(page.getByRole('heading', { name: /e2e-course-retry/ })).toBeVisible({ timeout: 10_000 });
+		await page.evaluate(() => {
+			document.body.dataset.e2eKept = 'yes';
+		});
+
+		const section = page.getByTestId('event-park-course');
+		const status = section.getByTestId('event-course-times-status');
+		await expect(status).toHaveAttribute('aria-live', 'polite');
+		await expect(status.getByTestId('event-course-times-failed')).toHaveText("Couldn't load the course times.");
+		// The rest of the block read fine and stays.
+		await expect(section.getByTestId('event-park-course-link')).toHaveText(`Runs ${planted.courseName}`);
+
+		const retry = status.getByTestId('event-course-times-retry');
+		await expect(retry).toHaveText('Retry');
+		await retry.click();
+		await expect(status.getByTestId('event-course-times-failed')).toBeVisible();
+		await expect(retry).toBeFocused();
+
+		failing = false;
+		await retry.click();
+		const times = section.getByTestId('event-course-time');
+		await expect(times).toHaveCount(1);
+		await expect(times).toContainText('Alex Chen');
+		await expect(status).toBeEmpty();
+		await expect(section.getByTestId('event-course-times')).toBeFocused();
+		// The page was not reloaded to get there.
+		await expect(page.locator('body')).toHaveAttribute('data-e2e-kept', 'yes');
+	});
+
 	test('an event with nobody timed says so, and a closed course is named on the event', async ({ page }) => {
 		planted = await plant();
 		const startsAt = browserDayAt(-2, 8);
