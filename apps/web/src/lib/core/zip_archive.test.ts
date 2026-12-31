@@ -6,7 +6,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import JSZip from 'jszip';
 
-import { countingStream, MAX_MEMBER_BYTES, MIN_ARCHIVE_BYTES, openZip, ZipTooLargeError } from './zip_archive';
+import { countingStream, MAX_MEMBER_BYTES, ZipTooLargeError } from './unpack_limit';
+import { blobOf, MIN_ARCHIVE_BYTES, openZip, Unpacked } from './zip_archive';
 import { classifyImportFailure } from '../integrations/import_failures';
 
 async function fixture(): Promise<Uint8Array> {
@@ -140,6 +141,37 @@ test('what comes out is counted before it goes on, whatever was declared', async
 	);
 	await assert.rejects(new Response(source).blob(), ZipTooLargeError);
 	assert.ok(passed.every((held) => held <= 200_000));
+});
+
+/// An entry that writes `chunks` pieces of 50,000 bytes, whatever it declares,
+/// which zip.js itself would stop: the limit has to hold without that.
+function writing(chunks: number, declared: number) {
+	const entry = {
+		uncompressedSize: declared,
+		written: 0,
+		async getData(into: WritableStream<Uint8Array>) {
+			const writer = into.getWriter();
+			for (; entry.written < chunks; entry.written++) await writer.write(zeros(50_000));
+			await writer.close();
+		},
+	};
+	return entry;
+}
+
+test('a member that goes on past what it declares is stopped at the limit', async () => {
+	const over = writing(1000, 1);
+	await assert.rejects(blobOf(over, 200_000, new Unpacked(1e9)), tooLarge('importZip.fileTooLarge'));
+	assert.ok(over.written < 10, `${over.written} pieces were written`);
+	assert.equal((await blobOf(writing(4, 1), 200_000, new Unpacked(1e9))).size, 200_000);
+});
+
+test('and at the limit of the archive, which what it wrote has used up', async () => {
+	const unpacked = new Unpacked(200_000);
+	await blobOf(writing(2, 1), 1e9, unpacked);
+	const over = writing(1000, 1);
+	await assert.rejects(blobOf(over, 1e9, unpacked), tooLarge('importZip.archiveTooLarge'));
+	assert.ok(over.written < 10, `${over.written} pieces were written`);
+	await assert.rejects(blobOf(writing(1, 1), 1e9, unpacked), tooLarge('importZip.archiveTooLarge'));
 });
 
 test('the archive has a limit of its own, which reading a member again does not use up', async () => {

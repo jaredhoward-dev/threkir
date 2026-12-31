@@ -12,6 +12,8 @@ import assert from 'node:assert/strict';
 import { gzipSync } from 'node:zlib';
 import { createClient } from '@supabase/supabase-js';
 
+import { MAX_MEMBER_BYTES, ZipTooLargeError } from './unpack_limit';
+
 interface Row {
 	metadata: Record<string, unknown>;
 	hr_series_url: string | null;
@@ -233,6 +235,17 @@ test('a map that is gone or corrupt is put back from the archive, and any other 
 	set({ download: missing });
 	assert.equal(await attachRunTrack('g', { track }), false, 'an import that does not say whose map it is');
 	assert.deepEqual(account.uploads, []);
+});
+
+test('a map too large to unpack is not a corrupt one, and is left as it is', async () => {
+	const huge = new Uint8Array(gzipSync(Buffer.alloc(MAX_MEMBER_BYTES + 1, ' '), { level: 1 }));
+	account.runs = { g: lostMap('g') };
+	Object.assign(account, { map: huge, files: ['g.json.gz'], mapSize: huge.byteLength, uploads: [], writes: [] });
+	const track = [{ lat: 1, lng: 2 }, { lat: 1.1, lng: 2 }];
+	await assert.rejects(attachRunTrack('g', { track, recorded }), ZipTooLargeError);
+	await assert.rejects(fillRunHeartRate('g', { avgBpm: 150, maxBpm: 171, series: [{ bpm: 149 }] }, async () => true), ZipTooLargeError);
+	assert.deepEqual([account.uploads, account.writes], [[], []]);
+	account.map = null;
 });
 
 test('a corrupt map holds no heart rate back, and one put back with heart rate needs no series', async () => {

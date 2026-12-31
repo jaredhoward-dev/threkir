@@ -70,6 +70,8 @@ import { assemblePublicRoute } from '../routes/public_route_assembly';
 import { routeLinePoints } from '../routes/route_line_points';
 import type { RouteDetailsPatch } from '../routes/route_details';
 import { stripExifFromFile } from '../util/exif_strip';
+import { gunzip } from '../util/gunzip';
+import { ZipTooLargeError } from './unpack_limit';
 import { entriesFromTemplate } from '../nutrition/meal_template';
 import { logInputFromRecipe } from '../nutrition/recipe';
 import {
@@ -1130,7 +1132,7 @@ export async function fetchRunById(
 async function fetchOwnerTrack(path: string, userId: string, runId: string, metadata: unknown) {
 	const { data, error } = await supabase.storage.from(BUCKETS.runs).download(path);
 	if (error || !data) throw error ? dbError(error) : new Error('No data');
-	const decompressed = await decompressGzip(await data.arrayBuffer());
+	const decompressed = new Uint8Array(await (await gunzip(data)).arrayBuffer());
 	const points = JSON.parse(new TextDecoder().decode(decompressed));
 	if (!Array.isArray(points) || !needsSmoothedSidecar(points)) return points;
 	try {
@@ -1140,7 +1142,7 @@ async function fetchOwnerTrack(path: string, userId: string, runId: string, meta
 			.from(BUCKETS.runs)
 			.download(smoothedSidecarPath(userId, runId));
 		if (scErr || !sc) return points;
-		const sidecar = JSON.parse(new TextDecoder().decode(await decompressGzip(await sc.arrayBuffer())));
+		const sidecar = JSON.parse(await (await gunzip(sc)).text());
 		return mergeSmoothedSidecar(points, sidecar, { points: points.length, sha256 });
 	} catch (e) {
 		console.warn('smoothed sidecar unreadable; drawing the raw line', { run_id: runId, error: e });
@@ -1189,8 +1191,7 @@ async function fetchTrack(path: string) {
 }
 
 async function readTrackFile(file: Blob) {
-	const decompressed = await decompressGzip(await file.arrayBuffer());
-	return JSON.parse(new TextDecoder().decode(decompressed));
+	return JSON.parse(await (await gunzip(file)).text());
 }
 
 /// Public wrapper for list-page thumbnail fetches. Same pipeline as
@@ -1399,27 +1400,6 @@ export async function enqueueRunRematch(runId: string): Promise<void> {
 export async function requestDistanceRecompute(runId: string): Promise<void> {
 	const { error } = await supabase.rpc('request_distance_recompute', { p_run_id: runId });
 	if (error) throw dbError(error);
-}
-
-/** Decompress a gzipped ArrayBuffer using the browser's DecompressionStream. */
-async function decompressGzip(buf: ArrayBuffer): Promise<Uint8Array> {
-	const ds = new (globalThis as any).DecompressionStream('gzip');
-	const stream = new Response(buf).body!.pipeThrough(ds);
-	const chunks: Uint8Array[] = [];
-	const reader = stream.getReader();
-	while (true) {
-		const { done, value } = await reader.read();
-		if (done) break;
-		chunks.push(value as Uint8Array);
-	}
-	const total = chunks.reduce((a, c) => a + c.length, 0);
-	const out = new Uint8Array(total);
-	let offset = 0;
-	for (const c of chunks) {
-		out.set(c, offset);
-		offset += c.length;
-	}
-	return out;
 }
 
 export async function fetchPublicRun(
@@ -2226,8 +2206,8 @@ function listedBytes(file: { metadata?: Record<string, unknown> | null }): numbe
 }
 
 /// The map run [runId] names at [url]: its points, or why there are none.
-/// Throws when that is not known: the file did not load, or this browser cannot
-/// unpack one. The phone's `ApiClient._storedMap` has the same rule.
+/// Throws when that is not known: the file did not load, it unpacks past the
+/// limit, or this browser cannot unpack one. The phone's `ApiClient._storedMap` has the same rule.
 async function readStoredMap(
 	userId: string,
 	runId: string,
@@ -2250,6 +2230,8 @@ async function readStoredMap(
 		const points: unknown = await readTrackFile(stored);
 		if (Array.isArray(points)) return { points };
 	} catch (err) {
+		// Whole, for all this browser can tell, and only too big to read here.
+		if (err instanceof ZipTooLargeError) throw err;
 		unread = err;
 	}
 	// Throws in a browser that can unpack nothing.

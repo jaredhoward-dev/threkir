@@ -14,7 +14,7 @@ import { gzipSync } from 'node:zlib';
 import JSZip from 'jszip';
 
 import type { FileHeartRate } from '../core/run_heart_rate';
-import { MAX_MEMBER_BYTES } from '../core/zip_archive';
+import { MAX_MEMBER_BYTES } from '../core/unpack_limit';
 import { declaringSize } from './zip_test_sizes';
 import { TrackTooLargeError } from '../core/run_track_attach';
 import { asImportRefusal } from './import_refusal';

@@ -536,6 +536,40 @@ void main() {
       }
     });
 
+    test('a map too large to unpack is not a corrupt one, and is left as it is',
+        () async {
+      final huge = gzip.encode(Uint8List(kMaxUnpackedBytes + 1));
+      fake
+        ..trackRow = lost()
+        ..mapBytes = huge
+        ..listedSize = huge.length;
+      await expectLater(attach(), throwsA(isA<UnpackedTooLarge>()));
+      expect(fake.uploadBodies, isEmpty);
+      expect(fake.runWrites, isEmpty);
+    });
+
+    test('the longest race, recorded every second, is well inside the limit',
+        () {
+      final point = Waypoint(
+        lat: 38.573315123456,
+        lng: -109.549840123456,
+        elevationMetres: 1227.123456789,
+        timestamp: DateTime.utc(2026, 10, 9, 12, 30, 15, 123, 456),
+        bpm: 141,
+        accuracyMetres: 12.123456789,
+        speedMps: 2.123456789012,
+        speedAccuracyMps: 0.123456789012,
+        bearingDeg: 181.123456789,
+        smoothedLat: 38.573315123456,
+        smoothedLng: -109.549840123456,
+        baroElevationMetres: 1227.123456789,
+        cumulativeDistanceMetres: 386123.123456789,
+      );
+      final points = ApiClient.debugTrackBlobJson(List.filled(1000, point));
+      expect(points.length / 1000 * 112 * 3600, lessThan(kMaxUnpackedBytes / 1.5));
+      printOnFailure('${points.length / 1000} bytes a point');
+    });
+
     test('a corrupt file another client replaced meanwhile is kept', () async {
       fake
         ..trackRow = lost()

@@ -42,10 +42,12 @@ import { loadSettings, effective, updateUniversal } from '../settings/settings';
 import {
 	compositeKey,
 	collectRunIdentities,
+	heldInParts,
 	isStoredCopy,
 	isImportDuplicate,
 	RUN_DEDUPE_ORDER,
 	type ImportedEffort,
+	type ImportedFileRun,
 } from './garmin_dedupe';
 import { walkKeyset } from '../core/keyset_page';
 import {
@@ -463,7 +465,7 @@ export async function importGarminBundle(
 		let activities: ActivityFile[];
 		try {
 			activities = (await parseActivities(new File([(await archive.blob(path))!], name))).flatMap((activity) =>
-				heldInParts(activity, seenComposite, existingIdentities) ? activity.parts! : [activity],
+				asHeld(activity, existingIdentities, collector.deleted),
 			);
 		} catch (err) {
 			return attempt(reportedAs, () => Promise.reject(err));
@@ -659,22 +661,24 @@ function lineEffort(r: ImportedRoute) {
 	return { waypoints, startedAt: firstTs, distanceM, durationS };
 }
 
-/// Whether the account has the first track of a joined recording as a run of
-/// its own and not the whole, as imports before § 3625 stored it. Its other
-/// tracks then come in beside it: joined, the first would be here twice.
-function heldInParts(
-	{ route, parts }: ActivityFile,
-	seenComposite: ReadonlySet<string>,
-	existingIdentities: readonly ImportedEffort[],
-): boolean {
-	const isHere = (r: ImportedRoute) => {
-		const line = lineEffort(r);
-		return (
-			line !== null &&
-			isImportDuplicate(line.startedAt, [line.distanceM, r.distance_m], seenComposite, existingIdentities, line.durationS)
-		);
+/// The runs of a joined recording to import: itself, or its tracks one by one
+/// when the account has some of them (`heldInParts`).
+function asHeld(activity: ActivityFile, existing: readonly ImportedEffort[], deleted: ReadonlyMap<string, DeletedRun>): ActivityFile[] {
+	const { route, parts } = activity;
+	if (parts === undefined) return [activity];
+	const figures = (r: ImportedRoute): ImportedFileRun => {
+		const { startedAt, distanceM, durationS } = lineEffort(r)!;
+		return { startedAt, distancesM: [distanceM, r.distance_m], durationS };
 	};
-	return parts !== undefined && !isHere(route!) && isHere(parts[0].route!);
+	const runs = [
+		...existing,
+		...[...deleted.values()].map((d) => ({
+			startedAtMs: Date.parse(d.itemDate ?? ''),
+			distanceM: d.distanceM ?? NaN,
+			durationS: d.durationS ?? undefined,
+		})),
+	];
+	return heldInParts(figures(route!), parts.map((p) => figures(p.route!)), runs) ? parts : [activity];
 }
 
 /// GPX / TCX fallback path — Garmin exports include user-uploaded

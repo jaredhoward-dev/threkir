@@ -15,7 +15,7 @@ import assert from 'node:assert/strict';
 import JSZip from 'jszip';
 
 import type { TrackPoint } from '../types';
-import { MAX_MEMBER_BYTES } from '../core/zip_archive';
+import { MAX_MEMBER_BYTES } from '../core/unpack_limit';
 import { declaringSize } from './zip_test_sizes';
 import { compositeKey } from './garmin_dedupe';
 import { ImportRefusedError } from './import_refusal';
@@ -42,12 +42,14 @@ const account = {
 	user: { id: UID } as { id: string } | null,
 	existing: [] as ExistingRun[],
 	saved: [] as SavedRun[],
+	trashed: [] as Record<string, unknown>[],
 };
 
 beforeEach(() => {
 	account.user = { id: UID };
 	account.existing = [];
 	account.saved = [];
+	account.trashed = [];
 });
 
 /// The two reads the importer makes of `runs`: equality filters, then one page.
@@ -78,7 +80,7 @@ function runsQuery() {
 }
 
 (globalThis as Record<string, unknown>).__garminBundle = {
-	supabase: { from: () => runsQuery(), rpc: async () => ({ data: [], error: null }) },
+	supabase: { from: () => runsQuery(), rpc: async () => ({ data: account.trashed, error: null }) },
 	auth: {
 		get user() {
 			return account.user;
@@ -672,6 +674,60 @@ test('a recording whose first track is already here gets the rest beside it, onc
 	account.saved = [];
 	assert.deepEqual(counts(await importGarminBundle(await bundle(files))), [2, 0, 2, 0]);
 	assert.deepEqual(account.saved, []);
+});
+
+// 450 points and, 80 s and 22 m on, 20 more: 9,985 m, then 423 m, 10,408 m in all.
+const longThenShort = () => {
+	const t0 = Date.parse('2024-06-01T06:00:00Z');
+	const trk = (from: number, n: number, s: number) =>
+		`<trk><name>Morning</name><type>running</type><trkseg>${Array.from(
+			{ length: n },
+			(_, i) =>
+				`<trkpt lat="${(38 + (from + i) * 0.0002).toFixed(4)}" lon="-78"><time>${new Date(t0 + (s + i * 10) * 1000).toISOString()}</time></trkpt>`,
+		).join('')}</trkseg></trk>`;
+	return `<?xml version="1.0"?><gpx xmlns="http://www.topografix.com/GPX/1/1">${trk(0, 450, 0)}${trk(449, 20, 4560)}</gpx>`;
+};
+const heldRun = (startS: number, distance_m: number, duration_s: number, source = 'garmin'): ExistingRun => ({
+	id: `held-${startS}-${distance_m}`,
+	user_id: UID,
+	source,
+	started_at: new Date(Date.parse('2024-06-01T06:00:00Z') + startS * 1000).toISOString(),
+	distance_m,
+	duration_s,
+	track_url: 'x',
+	metadata: null,
+});
+
+test('a short last track is added to a first one imported before, and never to a copy of the whole', async () => {
+	const files = { [`${UPLOADS}/morning.gpx`]: longThenShort() };
+	const importOver = async (...held: ExistingRun[]) => {
+		account.existing = held;
+		account.saved = [];
+		const out = await importGarminBundle(await bundle(files));
+		return [...counts(out), ...account.saved.map((r) => r.distance_m)];
+	};
+	const [, , , , whole] = await importOver();
+	const first = whole - 423;
+	assert.deepEqual(await importOver(heldRun(0, first, 4490)), [2, 1, 1, 0, 423]);
+	assert.deepEqual(await importOver(heldRun(0, first, 4490), heldRun(4560, 423, 190)), [2, 0, 2, 0]);
+	assert.deepEqual(await importOver(heldRun(1, whole - 60, 4700, 'strava')), [1, 0, 1, 0]);
+	assert.deepEqual(await importOver(heldRun(4560, 425, 190, 'strava')), [2, 1, 1, 0, first], 'the short one alone');
+});
+
+test('a first track in Recently deleted stays there, and the later one, never seen, is imported', async () => {
+	const files = { [`${UPLOADS}/morning.gpx`]: longThenShort() };
+	await importGarminBundle(await bundle(files));
+	const whole = account.saved[0].distance_m;
+	const importWithDeleted = async (distance_m: number, duration_s: number) => {
+		account.saved = [];
+		account.trashed = [
+			{ item_kind: 'run', item_id: 'gone', name: '', deleted_at: '2024-07-01T00:00:00Z', item_date: '2024-06-01T06:00:00+00:00', distance_m, duration_s },
+		];
+		const out = await importGarminBundle(await bundle(files));
+		return [...counts(out), out.trashed, ...account.saved.map((r) => r.distance_m)];
+	};
+	assert.deepEqual(await importWithDeleted(whole - 423, 4490), [2, 1, 0, 0, 1, 423]);
+	assert.deepEqual(await importWithDeleted(whole, 4750), [1, 0, 0, 0, 1], 'the whole, deleted, does not come back in part');
 });
 
 test('a run already here from Garmin is skipped, whatever spelling the database gives its key', async () => {
