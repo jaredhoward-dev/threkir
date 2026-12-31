@@ -295,6 +295,7 @@ export const PAIRS = [
 				shape: 'union',
 			},
 			{ file: 'apps/web/src/lib/social/export_notice.ts', decl: 'EXPORT_NAME_KEYS', shape: 'keys' },
+			{ file: 'apps/mobile_android/lib/export_notice.dart', decl: 'exportName', shape: 'switch' },
 		],
 	},
 	{

@@ -6679,6 +6679,24 @@ class AppLocalizationsDe extends AppLocalizations {
       'Dein Datenexport ist abgelaufen. Fordere einen neuen an, wenn du ihn noch brauchst';
 
   @override
+  String profileNotifExportNamedReady(String name) {
+    return '$name: Dein Download ist fertig';
+  }
+
+  @override
+  String profileNotifExportNamedFailed(String name) {
+    return '$name: Wir konnten deinen Download nicht erstellen. Versuch es in den Einstellungen noch einmal';
+  }
+
+  @override
+  String profileNotifExportNamedExpired(String name) {
+    return '$name: Dein Download wurde nach 7 Tagen entfernt. Du kannst jederzeit einen neuen anfordern';
+  }
+
+  @override
+  String get exportNameGpxZip => 'Cloud-Export (GPX-ZIP)';
+
+  @override
   String get profileNotifStravaRunRemoved =>
       'Du hast einen Lauf auf Strava gelöscht, deshalb wurde er auch hier entfernt. Er wird innerhalb von 2 Tagen endgültig gelöscht, auch wenn du ihn wiederherstellst';
 
