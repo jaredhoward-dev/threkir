@@ -7627,6 +7627,7 @@ export const en = {
 	"gym.session.leaveSaveFailed": "Couldn't save your draft — you're still here, so nothing is lost. Try again, or discard the session on purpose.",
 	"gym.session.leaveRetry": "Try again",
 	"gym.session.finishedElsewhere": "You finished this workout on another device. Sets you log here are added to it.",
+	"gym.session.missing": "This session was missing from your account. It may have been deleted on another device. Logging a set or finishing saves it. Discard it if you no longer want it.",
 	"gym.session.finishedElsewhereLeaveBody": "The sets you logged here are added to the workout you finished on another device.",
 	"gym.session.leaveFinished": "Leave",
 	"gym.keptBoth": "This workout was also changed on another device. We kept the sets and notes from both. Check for doubles, and that the title and duration are right.",

@@ -7608,6 +7608,7 @@ export const messages = {
 	"gym.session.leaveSaveFailed": "Entwurf konnte nicht gespeichert werden — du bist noch hier, es ist nichts verloren. Versuche es erneut oder verwirf die Einheit bewusst.",
 	"gym.session.leaveRetry": "Erneut versuchen",
 	"gym.session.finishedElsewhere": "Du hast dieses Training auf einem anderen Gerät beendet. Sätze, die du hier protokollierst, kommen dazu.",
+	"gym.session.missing": "Diese Einheit fehlte in deinem Konto. Vielleicht wurde sie auf einem anderen Gerät gelöscht. Sie wird gespeichert, sobald du einen Satz erfasst oder sie beendest. Verwirf sie, wenn du sie nicht mehr willst.",
 	"gym.session.finishedElsewhereLeaveBody": "Die hier protokollierten Sätze kommen zu dem Training, das du auf einem anderen Gerät beendet hast.",
 	"gym.session.leaveFinished": "Verlassen",
 	"gym.keptBoth": "Dieses Training wurde auch auf einem anderen Gerät geändert. Wir haben die Sätze und Notizen von beiden behalten. Prüfe, ob etwas doppelt ist und ob Titel und Dauer stimmen.",

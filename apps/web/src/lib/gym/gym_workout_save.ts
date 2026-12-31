@@ -193,38 +193,38 @@ export async function sendGymCreate(
 	}
 }
 
-/// Whether a session kept for a reload is still going on, asked before it is
-/// shown: null once it was discarded or finished in another tab or on another
-/// device.
-///
-/// With no such workout there, the last first save is sent again as it was,
-/// under the id it had: the account refuses one that was discarded, and takes
-/// one that never arrived. The same id, so that a duplicated tab doing this too
-/// finds its own save stored, not another's.
-export async function takeUpFirstSave(
-	server: Pick<GymEditServer, 'save'>,
-	kept: PendingFirstSave,
-	send: (made: GymCreateSent) => Promise<unknown>,
-	noted: (kept: PendingFirstSave) => void,
-): Promise<PendingFirstSave | null> {
+/// Whether a session kept for a reload is to be shown: not once it was finished
+/// in another tab or on another device. It only reads. With no such workout
+/// there it may have been deleted, or its first save never arrived; the account
+/// cannot say which, so it is shown and the runner decides (decisions § 3627).
+export async function keptSessionOpen(server: Pick<GymEditServer, 'save'>, kept: PendingFirstSave): Promise<boolean> {
 	const read = await server.save(kept.id, null, {}, null);
-	if (read.status !== 'gone') {
-		// A Finish sent from this tab with its answer lost is not someone else's.
-		const finishSent = kept.created.some((c) => !hasSessionDraft(c.row.metadata));
-		return finishSent || hasSessionDraft(read.copy.row.metadata) ? kept : null;
-	}
-	let made = kept.created.at(-1)!;
+	// A Finish sent from this tab with its answer lost is not someone else's.
+	const finishSent = kept.created.some((c) => !hasSessionDraft(c.row.metadata));
+	return read.status === 'gone' || finishSent || hasSessionDraft(read.copy.row.metadata);
+}
+
+/// Sends the last first save in `trail` again as it was, under the id it had,
+/// so that a duplicated tab doing the same finds its own save stored and not
+/// another's. One the account refuses is left to the edit that follows, which
+/// brings the workout back.
+export async function resendFirstSave(
+	trail: GymTrail,
+	send: (made: GymCreateSent) => Promise<unknown>,
+	noted: () => void,
+): Promise<void> {
+	const at = trail.created.length - 1;
 	for (;;) {
+		const made = trail.created[at];
 		try {
 			await send(made);
-			return kept;
+			return;
 		} catch (e) {
 			const code = (e as { code?: unknown }).code;
-			if (code === 'PGRST116') return null;
+			if (code === 'PGRST116') return;
 			if (code !== 'PGRST202' || !made.saveId) throw e;
-			made = { ...made, saveId: null };
-			kept = { ...kept, created: [...kept.created.slice(0, -1), made] };
-			noted(kept);
+			trail.created[at] = { ...made, saveId: null };
+			noted();
 		}
 	}
 }

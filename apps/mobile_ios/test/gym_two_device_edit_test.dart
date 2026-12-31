@@ -159,7 +159,14 @@ class _Account extends ApiClient {
     }
     creates.add(saveId);
     void land() {
-      if (rows.containsKey(id)) return;
+      if (rows.containsKey(id)) {
+        // The old insert finishes one that has no sets.
+        if (saveId == null && this.sets[id]!.isEmpty) {
+          this.sets[id!] = LocalGymStore.gymSetMaps(sets);
+        }
+        return;
+      }
+      if (idsHeld.contains(id)) return;
       if (saveId != null) stored.add(saveId);
       put(id!, LocalGymStore.gymSetMaps(sets),
           row: {
@@ -178,6 +185,7 @@ class _Account extends ApiClient {
     }
     land();
     if (loseAnswer) throw const SocketException('answer lost');
+    if (!rows.containsKey(id)) throw GymWorkoutNotSavedException();
     return GymWorkoutRow.fromJson(rows[id]!);
   }
 
@@ -236,10 +244,29 @@ class _Account extends ApiClient {
   /// Deleted with the id held against a first save still on its way.
   final discarded = <String>[];
 
+  /// Ids a discard made in the last hour holds: an insert is skipped, and only
+  /// a restore passes.
+  final idsHeld = <String>{};
+  void discardElsewhere(String id) {
+    deleteForGood(id);
+    idsHeld.add(id);
+  }
+
+  @override
+  Future<void> upsertGymWorkoutRowRaw(Map<String, dynamic> row) async {
+    _reach();
+    final id = row['id'] as String;
+    if (trash.contains(id)) throw StateError('gym workout not saved');
+    if (rows.containsKey(id)) return;
+    put(id, [], row: row);
+    rows[id]!['last_modified_at'] = row['last_modified_at'];
+  }
+
   @override
   Future<void> discardGymSession(String id) async {
     await deleteGymWorkout(id);
     discarded.add(id);
+    idsHeld.add(id);
   }
 }
 
@@ -1405,6 +1432,45 @@ void main() {
       await phone.syncWithServer(account);
       settledOn(['Squat 5x100.0', 'Row 8x50.0', 'Dip 6x0.0'],
           notice: GymWorkoutNotice.broughtBack);
+    });
+  }
+
+  test('sets logged after a discard on another device are saved at once',
+      () async {
+    await phone.updateLocal('w', sets: [
+      _in('Squat', 5, 100), _in('Row', 8, 50), _in('Dip', 6, 0), //
+    ]);
+    account.discardElsewhere('w');
+    await phone.syncWithServer(account);
+    settledOn(['Squat 5x100.0', 'Row 8x50.0', 'Dip 6x0.0'],
+        notice: GymWorkoutNotice.broughtBack);
+  });
+
+  for (final edited in [false, true]) {
+    test('a first save with no answer, discarded elsewhere, goes up again only '
+        'for a set logged since (logged: $edited)', () async {
+      await phone.dropGone('w');
+      account
+        ..deleteForGood('w')
+        ..loseAnswer = true;
+      final made = await phone.createLocal(
+          mark: phone.accountMark(),
+          startedAt: DateTime.utc(2026, 6, 1),
+          sets: [_in('Squat', 5, 100)]);
+      await phone.syncWithServer(account);
+      account
+        ..loseAnswer = false
+        ..discardElsewhere(made.id);
+      if (edited) {
+        await phone.updateLocal(made.id,
+            sets: [_in('Squat', 5, 100), _in('Squat', 7, 100)]);
+      }
+      await phone.syncWithServer(account);
+      expect(account.rows.containsKey(made.id), edited);
+      expect(phone.hasPending, !edited);
+      if (!edited) return;
+      expect(repsOf(account.sets[made.id]!), [5, 7]);
+      expect(phone.byId(made.id)!.notice, GymWorkoutNotice.broughtBack);
     });
   }
 

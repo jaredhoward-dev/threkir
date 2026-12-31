@@ -1478,6 +1478,16 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
       if (!await api.restoreTrashedGymWorkout(stored.id)) rethrow;
       return _pushEdit(api, stored, GymWorkoutNotice.broughtBack,
           creates: earlier);
+    } on GymWorkoutNotSavedException {
+      // Discarded elsewhere with no copy kept: only what was logged here since
+      // the first save went out is a reason to bring it back.
+      if (restoring ||
+          !stored.editedSinceSent ||
+          earlier.any((c) => c.version == _stampOf(stored))) {
+        rethrow;
+      }
+      return _pushEdit(api, stored, GymWorkoutNotice.broughtBack,
+          creates: earlier);
     }
     final version = landed.lastModifiedAt;
     if (version.isAtSameMomentAs(stored.lastModifiedAt)) {
@@ -1506,6 +1516,7 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
     await _takeAccountCopy(api, stored);
   }
 
+  /// For a backup's copy, and for an edit of a workout deleted elsewhere.
   /// Refused with nothing in Recently deleted to say why, the row goes the way
   /// a restore made signed in sends it, and the first save then finds it there
   /// and gives it its sets.
@@ -1633,7 +1644,9 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
           }
           notice = GymWorkoutNotice.broughtBack;
           if (await api.restoreTrashedGymWorkout(stored.id)) continue;
-          final made = await _create(api, mine);
+          // Discarded there within the hour, its id refuses a first save: this
+          // edit is wanted all the same.
+          final made = await _createRestored(api, mine);
           return _settle(
             mine,
             GymWorkoutCopy(
