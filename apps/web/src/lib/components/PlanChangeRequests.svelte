@@ -21,7 +21,9 @@
 		type PlanChangeLines,
 		type PlanChangeWarnings,
 	} from '#lib/training/plan_change.ts';
+	import { todayISO } from '#lib/training/training.ts';
 	import { handsFocus } from '#lib/util/focus_handoff.ts';
+	import { readWithin } from '#lib/util/read_within.ts';
 
 	interface Props {
 		scope: { planId: string } | { partnerId: string };
@@ -40,23 +42,33 @@
 		'#main-content h1',
 	];
 
-	let items = $state<{ request: PlanChangeRequest; lines: PlanChangeLines; warnings: PlanChangeWarnings | null }[]>([]);
+	let items = $state<{ request: PlanChangeRequest; lines: PlanChangeLines }[]>([]);
+	let checks = $state<Record<string, { warnings: PlanChangeWarnings | null; checking: boolean }>>({});
 	let failed = $state(false);
 	const scopeKey = $derived('planId' in scope ? `plan:${scope.planId}` : `partner:${scope.partnerId}`);
 
-	// The request can be answered without its check, so a failed one is said on
-	// the card and never fails the list.
-	async function check(request: PlanChangeRequest): Promise<PlanChangeWarnings | null> {
-		if (request.status !== 'pending' || request.coach_id !== auth.user?.id) return null;
+	// The load that is current. What an earlier one, or a check it started,
+	// answers late is dropped.
+	let latest = 0;
+
+	// The request can be answered without its check, so the card never waits
+	// for it, and a failed one is said there and never fails the list.
+	async function check(request: PlanChangeRequest): Promise<void> {
+		if (request.status !== 'pending' || request.coach_id !== auth.user?.id) return;
+		if (checks[request.id]?.checking) return;
+		const mine = latest;
+		checks[request.id] = { warnings: checks[request.id]?.warnings ?? null, checking: true };
+		let warnings = PLAN_CHANGE_UNCHECKED;
 		try {
-			return planChangeWarnings(await fetchPlanChangeWarnings(request.id));
+			warnings = planChangeWarnings(await readWithin(fetchPlanChangeWarnings(request.id, todayISO())));
 		} catch (e) {
 			console.error('[plan change] load check failed', e);
-			return PLAN_CHANGE_UNCHECKED;
 		}
+		if (mine === latest) checks[request.id] = { warnings, checking: false };
 	}
 
 	async function load(key: string): Promise<void> {
+		const mine = ++latest;
 		try {
 			const all = await fetchPlanChangeRequests(scope);
 			const pending = all.filter((r) => r.status === 'pending');
@@ -69,19 +81,17 @@
 				ids.workoutIds.forEach((id) => workoutIds.add(id));
 				ids.weekIds.forEach((id) => weekIds.add(id));
 			}
-			const [targets, warnings] = await Promise.all([
-				fetchPlanChangeTargets([...workoutIds], [...weekIds]),
-				Promise.all(shown.map(check)),
-			]);
-			if (key !== scopeKey) return;
-			items = shown.map((request, i) => ({
+			const targets = await fetchPlanChangeTargets([...workoutIds], [...weekIds]);
+			if (key !== scopeKey || mine !== latest) return;
+			items = shown.map((request) => ({
 				request,
-				warnings: warnings[i],
 				lines: planChangeLines(request.workouts, request.weeks, targets.workouts, targets.weeks),
 			}));
 			failed = false;
+			checks = {};
+			for (const request of shown) void check(request);
 		} catch (e) {
-			if (key !== scopeKey) return;
+			if (key !== scopeKey || mine !== latest) return;
 			console.error('[plan change] load failed', e);
 			failed = true;
 		}
@@ -115,10 +125,11 @@
 			<PlanChangeRequestCard
 				request={item.request}
 				lines={item.lines}
-				warnings={item.warnings}
+				warnings={checks[item.request.id]?.warnings ?? null}
+				checking={checks[item.request.id]?.checking ?? false}
 				viewerId={auth.user.id}
 				onchanged={changed}
-				onrecheck={() => load(scopeKey)}
+				onrecheck={() => check(item.request)}
 			/>
 		{/each}
 	</div>
