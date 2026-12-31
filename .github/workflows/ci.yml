@@ -2983,7 +2983,10 @@ jobs:
           restore-keys: |
             gradle-watch-wear-
       - working-directory: apps/watch_wear/android
-        run: ./gradlew assembleDebug testDebugUnitTest --no-daemon
+        # assembleRelease too: only the release build runs R8, so a library
+        # whose keep rules are missing fails there and nowhere else (decisions
+        # § 3602). It proves R8 accepts the tree, not that the shrunk app runs.
+        run: ./gradlew assembleDebug testDebugUnitTest assembleRelease --no-daemon
       - name: Save Gradle
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.gradle-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
