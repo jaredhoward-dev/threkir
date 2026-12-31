@@ -22321,12 +22321,12 @@ class AppLocalizationsJa extends AppLocalizations {
       locale: localeName,
       other: '$total件中$restored件のランを元に戻しました。',
     );
-    return '$_temp0ほかのランは実施、スキップ、変更済みか、日付が過ぎています。';
+    return '$_temp0ほかのランは完了、スキップ、変更済みか、日付が過ぎています。';
   }
 
   @override
   String get planAdjustKeptNone =>
-      '元に戻せるものはありませんでした。それらのランは実施、スキップ、変更済みか、日付が過ぎています。';
+      '元に戻せるものはありませんでした。それらのランは完了、スキップ、変更済みか、日付が過ぎています。';
 
   @override
   String get planAdjustCoachTold => 'この変更はコーチに通知され、コーチも内容を確認できます。';

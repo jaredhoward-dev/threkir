@@ -69,7 +69,7 @@ export const translation: GuideTranslation = {
 				},
 				{
 					type: 'p',
-					text: 'Wenn dein Coach dir den Plan gegeben und die Änderung schon gesehen hat, teilt Threkir dieser Person mit, wenn mindestens eine Einheit zurückgeht.',
+					text: 'Wenn dein Coach dir den Plan gegeben und die Änderung schon gesehen hat, teilt Threkir dieser Person mit, wenn mindestens eine Einheit wiederhergestellt wird.',
 				},
 			],
 		},

@@ -24116,12 +24116,12 @@ class AppLocalizationsPt extends AppLocalizations {
       other: 'Repostas: $restored de $total corridas.',
       one: 'Repostas: $restored de 1 corrida.',
     );
-    return '$_temp0 As outras foram feitas, saltadas ou alteradas, ou o dia já passou.';
+    return '$_temp0 As outras foram feitas, ignoradas ou alteradas, ou o dia já passou.';
   }
 
   @override
   String get planAdjustKeptNone =>
-      'Não foi possível repor nada. Essas corridas foram feitas, saltadas ou alteradas, ou o dia já passou.';
+      'Não foi possível repor nada. Essas corridas foram feitas, ignoradas ou alteradas, ou o dia já passou.';
 
   @override
   String get planAdjustCoachTold =>
@@ -54168,12 +54168,12 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       other: 'Restauradas: $restored de $total corridas.',
       one: 'Restauradas: $restored de 1 corrida.',
     );
-    return '$_temp0 As outras foram feitas, puladas ou alteradas, ou o dia já passou.';
+    return '$_temp0 As outras foram feitas, ignoradas ou alteradas, ou o dia já passou.';
   }
 
   @override
   String get planAdjustKeptNone =>
-      'Não foi possível restaurar nada. Essas corridas foram feitas, puladas ou alteradas, ou o dia já passou.';
+      'Não foi possível restaurar nada. Essas corridas foram feitas, ignoradas ou alteradas, ou o dia já passou.';
 
   @override
   String get planAdjustCoachTold =>
