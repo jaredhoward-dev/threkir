@@ -27513,13 +27513,35 @@ class AppLocalizationsJa extends AppLocalizations {
   String get sessionRunBackHint => '前のステップをもう一度行います。';
 
   @override
-  String get sessionRunEndHint => 'ここまでの内容を保存するか破棄します。';
+  String get sessionRunEndHint => '保存、いったん中断、または破棄します。';
 
   @override
   String get sessionRunReviewAndSave => '確認して保存';
 
   @override
   String get sessionRunKeepGoing => '続ける';
+
+  @override
+  String get sessionRunDoNow => '今すぐ行う';
+
+  @override
+  String get sessionRunFinishIt => '残りを行う';
+
+  @override
+  String get sessionRunBackToSummary => 'まとめに戻る';
+
+  @override
+  String get sessionRunBackToSummaryHint => 'ここまでの内容はそのまま残ります。';
+
+  @override
+  String get sessionRunStopForNow => 'いったん中断';
+
+  @override
+  String get sessionRunStopBody =>
+      '「いったん中断」を選ぶと、ここまでの内容と今の位置がこのスマートフォンに12時間残ります。別のセッションを始めるかサインアウトすると消えます。';
+
+  @override
+  String get sessionRunStopFailed => 'このスマートフォンに今の位置を保存できなかったため、セッションは開いたままです。';
 
   @override
   String get sessionRunNothingDone => 'まだ何も完了していないので、保存するものはありません。';

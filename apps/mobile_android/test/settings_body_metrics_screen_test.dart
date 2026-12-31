@@ -162,8 +162,10 @@ class _MemoryResumeStore extends SessionResumeStore {
   Future<SessionResumeRecord?> load(String userId) async => records[userId];
 
   @override
-  Future<void> save(String userId, SessionResumeRecord record) async =>
-      records[userId] = record;
+  Future<bool> save(String userId, SessionResumeRecord record) async {
+    records[userId] = record;
+    return true;
+  }
 
   @override
   Future<void> clear(String userId) async => records.remove(userId);

@@ -38,6 +38,15 @@
 ///  - a record whose phase is `done` is a finished run whose save did not
 ///    land: it resolves to [ResumeFinish] (log it with its computed verdict),
 ///    never to a resume.
+///  - `catchUp` is set while the player is in a catch-up
+///    (session_catch_up.dart): the keys of the steps it plays, and of the step
+///    the session itself is on, null when the session had run to its end.
+///    `stepIndex` / `stepKey` are then the catch-up's step. Absent (a record
+///    from before catch-ups) reads as null; a malformed one fails the record,
+///    because without it the step would be read as the session's own place.
+///  - a catch-up of a session that had run to its end resolves to
+///    [ResumeFinish] when it can no longer be resumed: nothing in the plan was
+///    left unreached.
 ///
 /// Web twin: apps/web/src/lib/social/session_resume.ts — keep in lockstep
 /// (same algorithm, edge cases, outputs, and test count).
@@ -124,6 +133,28 @@ class ResumeResult {
       };
 }
 
+class ResumeCatchUp {
+  const ResumeCatchUp({required this.stepKeys, required this.returnKey});
+
+  final List<String> stepKeys;
+  final String? returnKey;
+
+  Map<String, Object?> toJson() => {
+        'stepKeys': stepKeys,
+        'returnKey': returnKey,
+      };
+}
+
+/// A catch-up in the plan's own step indexes.
+class CatchUpPlace {
+  const CatchUpPlace({required this.order, required this.returnIndex});
+
+  final List<int> order;
+
+  /// The step the session is on; the plan's length when it is over.
+  final int returnIndex;
+}
+
 class SessionResumeRecord {
   const SessionResumeRecord({
     required this.planId,
@@ -138,6 +169,7 @@ class SessionResumeRecord {
     required this.results,
     required this.checkin,
     this.workoutId,
+    this.catchUp,
   });
 
   final String planId;
@@ -152,6 +184,7 @@ class SessionResumeRecord {
   final List<ResumeResult> results;
   final ResumeCheckin? checkin;
   final String? workoutId;
+  final ResumeCatchUp? catchUp;
 
   SessionResumeRecord copyWithoutCheckin() => SessionResumeRecord(
         planId: planId,
@@ -166,6 +199,7 @@ class SessionResumeRecord {
         results: results,
         checkin: null,
         workoutId: workoutId,
+        catchUp: catchUp,
       );
 
   Map<String, Object?> toJson() => {
@@ -182,6 +216,7 @@ class SessionResumeRecord {
         'results': [for (final r in results) r.toJson()],
         'checkin': checkin?.toJson(),
         'workoutId': workoutId,
+        'catchUp': catchUp?.toJson(),
       };
 }
 
@@ -190,9 +225,10 @@ sealed class ResumePlan {
 }
 
 class ResumeAt extends ResumePlan {
-  const ResumeAt(this.index, this.outcomes);
+  const ResumeAt(this.index, this.outcomes, this.catchUp);
   final int index;
   final List<PacingOutcome?> outcomes;
+  final CatchUpPlace? catchUp;
 }
 
 class ResumeFinish extends ResumePlan {
@@ -256,6 +292,22 @@ ResumeResult? _parseResult(Object? raw) {
   );
 }
 
+({ResumeCatchUp? value})? _parseCatchUp(Object? raw) {
+  if (raw == null) return (value: null);
+  if (raw is! Map) return null;
+  final stepKeys = raw['stepKeys'];
+  final returnKey = raw['returnKey'];
+  if (stepKeys is! List || stepKeys.isEmpty) return null;
+  if (!stepKeys.every((k) => k is String)) return null;
+  if (!raw.containsKey('returnKey') || returnKey is! String?) return null;
+  return (
+    value: ResumeCatchUp(
+      stepKeys: stepKeys.cast<String>(),
+      returnKey: returnKey,
+    ),
+  );
+}
+
 SessionResumeRecord? parseResume(String? raw) {
   if (raw == null) return null;
   Object? decoded;
@@ -295,6 +347,8 @@ SessionResumeRecord? parseResume(String? raw) {
     if (parsed == null) return null;
     results.add(parsed);
   }
+  final catchUp = _parseCatchUp(o['catchUp']);
+  if (catchUp == null) return null;
   return SessionResumeRecord(
     planId: planId,
     planUpdatedAt: planUpdatedAt,
@@ -310,13 +364,32 @@ SessionResumeRecord? parseResume(String? raw) {
     workoutId: o['workoutId'] is String && (o['workoutId'] as String).isNotEmpty
         ? o['workoutId'] as String
         : null,
+    catchUp: catchUp.value,
   );
 }
 
 bool isResumeExpired(SessionResumeRecord record, int nowWallMs) =>
     nowWallMs - record.savedAtMs > sessionResumeTtlMs;
 
-/// Where the record lands in the plan's current steps, or Save as partial only.
+/// The catch-up as the record keeps it: by step key.
+ResumeCatchUp? recordCatchUp(List<SessionStep> steps, CatchUpPlace? place) {
+  if (place == null) return null;
+  return ResumeCatchUp(
+    stepKeys: [for (final i in place.order) steps[i].key],
+    returnKey: place.returnIndex < steps.length
+        ? steps[place.returnIndex].key
+        : null,
+  );
+}
+
+/// Whether the session had run to its end, a catch-up from its summary or not.
+bool sessionHadEnded(SessionResumeRecord record) {
+  final catchUp = record.catchUp;
+  return record.phase == PacingPhase.done ||
+      (catchUp != null && catchUp.returnKey == null);
+}
+
+/// Where the record lands in the plan's current steps, or that it can't.
 ResumePlan resolveResume(
   SessionResumeRecord record,
   List<SessionStep> steps,
@@ -324,7 +397,11 @@ ResumePlan resolveResume(
   int nowWallMs,
 ) {
   if (record.phase == PacingPhase.done) return const ResumeFinish();
-  if (isResumeExpired(record, nowWallMs)) return const ResumePartialOnly();
+  final catchUp = record.catchUp;
+  final ResumePlan unresumable = sessionHadEnded(record)
+      ? const ResumeFinish()
+      : const ResumePartialOnly();
+  if (isResumeExpired(record, nowWallMs)) return unresumable;
   final indexByKey = <String, int>{
     for (var i = 0; i < steps.length; i++) steps[i].key: i,
   };
@@ -336,11 +413,11 @@ ResumePlan resolveResume(
   } else {
     index = indexByKey[record.stepKey];
   }
-  if (index == null) return const ResumePartialOnly();
+  if (index == null) return unresumable;
   final outcomes = List<PacingOutcome?>.filled(steps.length, null);
   for (final r in record.results) {
     final i = indexByKey[r.key];
-    if (i == null) return const ResumePartialOnly();
+    if (i == null) return unresumable;
     outcomes[i] = PacingOutcome(
       r.status == SessionStepStatus.completed
           ? PacingStatus.completed
@@ -348,7 +425,19 @@ ResumePlan resolveResume(
       r.actualDurationS,
     );
   }
-  return ResumeAt(index, outcomes);
+  if (catchUp == null) return ResumeAt(index, outcomes, null);
+  final returnIndex = catchUp.returnKey == null
+      ? steps.length
+      : indexByKey[catchUp.returnKey];
+  final order = [for (final key in catchUp.stepKeys) indexByKey[key] ?? -1];
+  if (returnIndex == null || order.contains(-1) || !order.contains(index)) {
+    return unresumable;
+  }
+  return ResumeAt(
+    index,
+    outcomes,
+    CatchUpPlace(order: order, returnIndex: returnIndex),
+  );
 }
 
 /// The pacing state a resume enters: the step, never mid-countdown.

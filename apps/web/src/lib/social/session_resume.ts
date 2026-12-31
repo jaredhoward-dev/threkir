@@ -39,6 +39,14 @@
  *  - a record whose phase is `done` is a finished run whose save did not
  *    land: it resolves to `finish` (log it with its computed verdict), never
  *    to a resume.
+ *  - `catchUp` is set while the player is in a catch-up (session_catch_up.ts):
+ *    the keys of the steps it plays, and of the step the session itself is on,
+ *    null when the session had run to its end. `stepIndex` / `stepKey` are then
+ *    the catch-up's step. Absent (a record from before catch-ups) reads as null;
+ *    a malformed one fails the record, because without it the step would be
+ *    read as the session's own place.
+ *  - a catch-up of a session that had run to its end resolves to `finish` when
+ *    it can no longer be resumed: nothing in the plan was left unreached.
  *
  * Dart twin: apps/mobile_android/lib/session_resume.dart — keep in lockstep
  * (same algorithm, edge cases, outputs, and test count).
@@ -75,6 +83,18 @@ export interface ResumeResult extends SessionStepResult {
 	key: string;
 }
 
+export interface ResumeCatchUp {
+	stepKeys: string[];
+	returnKey: string | null;
+}
+
+/** A catch-up in the plan's own step indexes. */
+export interface CatchUpPlace {
+	order: number[];
+	/** the step the session is on; the plan's length when it is over. */
+	returnIndex: number;
+}
+
 export interface SessionResumeRecord {
 	v: 1;
 	planId: string;
@@ -89,10 +109,16 @@ export interface SessionResumeRecord {
 	results: ResumeResult[];
 	checkin: ResumeCheckin | null;
 	workoutId: string | null;
+	catchUp: ResumeCatchUp | null;
 }
 
 export type ResumePlan =
-	| { mode: 'resume'; index: number; outcomes: (PacingOutcome | null)[] }
+	| {
+			mode: 'resume';
+			index: number;
+			outcomes: (PacingOutcome | null)[];
+			catchUp: CatchUpPlace | null;
+	  }
 	| { mode: 'finish' }
 	| { mode: 'partial_only' };
 
@@ -140,6 +166,16 @@ function parseResult(raw: unknown): ResumeResult | null {
 	};
 }
 
+function parseCatchUp(raw: unknown): ResumeCatchUp | null | 'malformed' {
+	if (raw === null || raw === undefined) return null;
+	if (typeof raw !== 'object') return 'malformed';
+	const { stepKeys, returnKey } = raw as Record<string, unknown>;
+	if (!Array.isArray(stepKeys) || stepKeys.length === 0) return 'malformed';
+	if (!stepKeys.every((k) => typeof k === 'string')) return 'malformed';
+	if (returnKey !== null && typeof returnKey !== 'string') return 'malformed';
+	return { stepKeys, returnKey };
+}
+
 export function parseResume(raw: string | null): SessionResumeRecord | null {
 	if (raw === null) return null;
 	let o: Record<string, unknown>;
@@ -165,6 +201,8 @@ export function parseResume(raw: string | null): SessionResumeRecord | null {
 		if (parsed === null) return null;
 		results.push(parsed);
 	}
+	const catchUp = parseCatchUp(o.catchUp);
+	if (catchUp === 'malformed') return null;
 	return {
 		v: SESSION_RESUME_VERSION,
 		planId: o.planId,
@@ -178,7 +216,8 @@ export function parseResume(raw: string | null): SessionResumeRecord | null {
 		activeMs: o.activeMs,
 		results,
 		checkin: parseCheckin(o.checkin),
-		workoutId: typeof o.workoutId === 'string' && o.workoutId !== '' ? o.workoutId : null
+		workoutId: typeof o.workoutId === 'string' && o.workoutId !== '' ? o.workoutId : null,
+		catchUp
 	};
 }
 
@@ -186,7 +225,22 @@ export function isResumeExpired(record: SessionResumeRecord, nowWallMs: number):
 	return nowWallMs - record.savedAtMs > SESSION_RESUME_TTL_MS;
 }
 
-/** Where the record lands in the plan's current steps, or Save as partial only. */
+/** The catch-up as the record keeps it: by step key. */
+export function recordCatchUp(steps: SessionStep[], place: CatchUpPlace | null): ResumeCatchUp | null {
+	return (
+		place && {
+			stepKeys: place.order.map((i) => steps[i].key),
+			returnKey: steps[place.returnIndex]?.key ?? null
+		}
+	);
+}
+
+/** Whether the session had run to its end, a catch-up from its summary or not. */
+export function sessionHadEnded(record: SessionResumeRecord): boolean {
+	return record.phase === 'done' || (record.catchUp !== null && record.catchUp.returnKey === null);
+}
+
+/** Where the record lands in the plan's current steps, or that it can't. */
 export function resolveResume(
 	record: SessionResumeRecord,
 	steps: SessionStep[],
@@ -194,7 +248,11 @@ export function resolveResume(
 	nowWallMs: number
 ): ResumePlan {
 	if (record.phase === 'done') return { mode: 'finish' };
-	if (isResumeExpired(record, nowWallMs)) return { mode: 'partial_only' };
+	const { catchUp } = record;
+	const unresumable: ResumePlan = {
+		mode: sessionHadEnded(record) ? 'finish' : 'partial_only'
+	};
+	if (isResumeExpired(record, nowWallMs)) return unresumable;
 	const indexByKey = new Map(steps.map((s, i) => [s.key, i]));
 	let index: number | undefined;
 	if (
@@ -206,14 +264,21 @@ export function resolveResume(
 	} else {
 		index = indexByKey.get(record.stepKey);
 	}
-	if (index === undefined) return { mode: 'partial_only' };
+	if (index === undefined) return unresumable;
 	const outcomes: (PacingOutcome | null)[] = steps.map(() => null);
 	for (const r of record.results) {
 		const i = indexByKey.get(r.key);
-		if (i === undefined) return { mode: 'partial_only' };
+		if (i === undefined) return unresumable;
 		outcomes[i] = { status: r.status, actualS: r.actualDurationS };
 	}
-	return { mode: 'resume', index, outcomes };
+	if (catchUp === null) return { mode: 'resume', index, outcomes, catchUp: null };
+	const returnIndex =
+		catchUp.returnKey === null ? steps.length : indexByKey.get(catchUp.returnKey);
+	const order = catchUp.stepKeys.map((key) => indexByKey.get(key) ?? -1);
+	if (returnIndex === undefined || order.includes(-1) || !order.includes(index)) {
+		return unresumable;
+	}
+	return { mode: 'resume', index, outcomes, catchUp: { order, returnIndex } };
 }
 
 /** The pacing state a resume enters: the step, never mid-countdown. */

@@ -1185,6 +1185,10 @@
           },
           {
             "type": "p",
+            "text": "Skipped something? Press **Do it now** beside it in the summary, before you save. To carry on later, press **End session** and choose **Stop for now**. The session stays on this device for 12 hours, and opening the plan there offers **Resume**, from the start of the step you were on. Starting another session or signing out removes it. Nothing is added to your gym log until you save."
+          },
+          {
+            "type": "p",
             "text": "The phone app runs the same follow-along, reads the cues aloud, keeps the screen awake, and keeps time if you switch to another app."
           }
         ]

@@ -7,16 +7,17 @@
 	/// What the session came to, before it is saved: how many movements were
 	/// done, skipped or never reached, the time it took, and every movement to
 	/// go back through. A movement done in several rounds or on two sides
-	/// opens to show each one.
+	/// opens to show each one, and one with anything left can be done now.
 	interface Props {
 		progress: SessionProgress;
 		activeS: number;
 		plannedS: number;
 		/** Null unless one was given and the reader's health-data consent is on. */
 		checkinScore: number | null;
+		oncatchup: (itemId: string) => void;
 	}
 
-	let { progress, activeS, plannedS, checkinScore }: Props = $props();
+	let { progress, activeS, plannedS, checkinScore, oncatchup }: Props = $props();
 	const uid = $props.id();
 
 	let open = $state<string | null>(null);
@@ -126,7 +127,7 @@
 			{#if ICON[movement.status]}<span class="material-symbols">{ICON[movement.status]}</span>{/if}
 		</span>
 		<span class="movement">
-			{movement.name}<span class="status">{statusText(movement)}</span>
+			<span id="{uid}-{movement.id}-name">{movement.name}</span><span class="status">{statusText(movement)}</span>
 		</span>
 		<span class="amount">{amount(movement)}</span>
 	{/snippet}
@@ -137,23 +138,43 @@
 			<ul>
 				{#each block.movements as movement (movement.id)}
 					<li data-testid="session-summary-movement" data-status={movement.status}>
-						{#if movement.steps.length > 1}
-							<button
-								type="button"
-								class="row"
-								aria-expanded={open === movement.id}
-								aria-controls="{uid}-{movement.id}"
-								onclick={() => (open = open === movement.id ? null : movement.id)}
-							>
-								{@render line(movement)}
-								<span
-									class={[
-										'material-symbols chevron',
-										{ open: open === movement.id },
-									]}
-									aria-hidden="true">expand_more</span
+						<div class="line">
+							{#if movement.steps.length > 1}
+								<button
+									type="button"
+									class="row"
+									aria-expanded={open === movement.id}
+									aria-controls="{uid}-{movement.id}"
+									onclick={() => (open = open === movement.id ? null : movement.id)}
 								>
-							</button>
+									{@render line(movement)}
+									<span
+										class={[
+											'material-symbols chevron',
+											{ open: open === movement.id },
+										]}
+										aria-hidden="true">expand_more</span
+									>
+								</button>
+							{:else}
+								<div class="row">{@render line(movement)}</div>
+							{/if}
+							{#if movement.status !== 'done'}
+								<button
+									type="button"
+									class="btn btn-outline"
+									id="{uid}-{movement.id}-do"
+									aria-labelledby="{uid}-{movement.id}-do {uid}-{movement.id}-name"
+									onclick={() => oncatchup(movement.id)}
+									data-testid="session-catch-up"
+								>
+									{movement.status === 'partial'
+										? m('session.run.finishIt')
+										: m('session.run.doNow')}
+								</button>
+							{/if}
+						</div>
+						{#if movement.steps.length > 1}
 							<ul id="{uid}-{movement.id}" class="steps" hidden={open !== movement.id}>
 								{#each movement.steps as s (s.step.key)}
 									<li>
@@ -162,8 +183,6 @@
 									</li>
 								{/each}
 							</ul>
-						{:else}
-							<div class="row">{@render line(movement)}</div>
 						{/if}
 					</li>
 				{/each}
@@ -236,11 +255,24 @@
 		padding: 0;
 		list-style: none;
 	}
+	/* The button drops under the movement where the two do not fit a line. */
+	.line {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: flex-end;
+		column-gap: var(--space-sm);
+	}
+	.line .btn {
+		min-height: var(--tap-target-min);
+		margin-block: var(--space-2xs);
+	}
 	.row {
 		display: flex;
+		flex: 1 1 13rem;
 		align-items: center;
 		gap: var(--space-sm);
-		width: 100%;
+		min-width: 0;
 		min-height: 3.25rem;
 		padding: var(--space-xs) 0;
 		border: none;

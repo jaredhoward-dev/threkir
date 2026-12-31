@@ -17,6 +17,7 @@ import '../local_gym_store.dart';
 import '../offline_sync_store.dart';
 import '../preferences.dart' show activePreferences;
 import '../run_haptics_bridge.dart';
+import '../session_catch_up.dart';
 import '../session_change.dart';
 import '../session_checkin.dart';
 import '../session_outline.dart';
@@ -120,6 +121,15 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
   String? _account;
   ResumePlan? _offerPlan;
   bool _savingPartial = false;
+  final ScrollController _scroll = ScrollController();
+  final FocusNode _resumeFocus = FocusNode(debugLabel: 'session resume');
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    _resumeFocus.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -251,10 +261,11 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
   static bool _canSavePartial(SessionResumeRecord record) =>
       hasCompletedMovement([for (final r in record.results) r.toStepResult()]);
 
-  void _saveProgress(RunnerProgress progress) {
+  /// Whether the session is now kept on this phone.
+  Future<bool> _saveProgress(RunnerProgress progress) async {
     final uid = _account;
-    if (uid == null || widget.api.userId != uid) return;
-    unawaited(widget.resumeStore.save(
+    if (uid == null || widget.api.userId != uid) return false;
+    return widget.resumeStore.save(
       uid,
       SessionResumeRecord(
         planId: widget.planId,
@@ -272,8 +283,9 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
             ? null
             : ResumeCheckin(label: _checkin!.label, score: _checkin!.score),
         workoutId: _workoutId,
+        catchUp: recordCatchUp(_steps, progress.catchUp),
       ),
-    ));
+    );
   }
 
   Future<void> _forgetRun() async {
@@ -345,7 +357,7 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
       }
     }
     if (!mounted) return;
-    final result = await Navigator.of(context).push<_SessionRunOutcome>(
+    final result = await Navigator.of(context).push<_RunnerExit>(
       MaterialPageRoute(
         settings: ScreenName.sessionRunner.settings,
         builder: (_) => _SessionRunnerPage(
@@ -360,10 +372,28 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
         ),
       ),
     );
-    if (result == null) {
-      await _forgetThisPlanRun();
-      return;
+    switch (result) {
+      case null:
+        await _forgetThisPlanRun();
+      case _StoppedForNow():
+        await _showStopped();
+      case _SessionRunOutcome():
+        await _saveRun(result, l10n);
     }
+  }
+
+  /// Stopped for now: the record already holds the session, so offering it
+  /// back is all there is to do.
+  Future<void> _showStopped() async {
+    await _offerResume();
+    if (!mounted) return;
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_resumeFocus.context?.mounted ?? false) _resumeFocus.requestFocus();
+    });
+  }
+
+  Future<void> _saveRun(_SessionRunOutcome result, AppLocalizations l10n) async {
     if (!mounted) return;
     // Ended early is partial however much was done: some of the plan was
     // never reached.
@@ -395,14 +425,15 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
           outcomes: plan.outcomes,
           activeMs: record.activeMs,
           startedAtMs: record.startedAtMs,
+          catchUp: plan.catchUp,
         ),
       );
     }));
   }
 
   /// Logs the record: Save as partial, or, for a finished run whose save
-  /// did not land (a `done` record), Finish saving with the verdict the run
-  /// earned. Either way under the record's workout id, so a save that did
+  /// did not land (a `done` record, or a catch-up opened from its end), Finish
+  /// saving with the verdict the run earned. Either way under the record's workout id, so a save that did
   /// land before its answer was lost is not logged twice.
   Future<void> _logPartial() async {
     final record = _offerRecord;
@@ -410,7 +441,7 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
     if (!_offerStands()) return;
     _account = _offerFor;
     final l10n = AppLocalizations.of(context);
-    final finishing = _offerPlan is ResumeFinish;
+    final finishing = sessionHadEnded(record);
     _checkin = _recordedCheckin(record);
     _workoutId = record.workoutId ?? OfflineSyncStore.newUuid();
     setState(() {
@@ -490,7 +521,7 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
     );
     final draft = workoutDraftFromSession(expanded, _title, _discipline);
     final repsByItem = {for (final s in _steps) s.itemId: s.reps};
-    final sets = verdict == SessionVerdict.partial && results.length < _steps.length
+    final sets = partial
         ? [
             for (final r in results)
               if (r.kind != SessionItemKind.rest &&
@@ -548,6 +579,7 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
   Widget _resumeCard(AppLocalizations l10n) {
     final record = _offerRecord!;
     final plan = _offerPlan!;
+    final ended = sessionHadEnded(record);
     final name = record.planTitle.isEmpty ? l10n.sessionUntitled : record.planTitle;
     final String prompt;
     if (plan is ResumeFinish) {
@@ -574,6 +606,7 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
               if (plan is ResumeAt)
                 FilledButton(
                   key: const ValueKey('session-resume'),
+                  focusNode: _resumeFocus,
                   onPressed: _resumeRun,
                   child: Text(l10n.sessionResumeResume),
                 ),
@@ -585,9 +618,13 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
                 )
               else if (plan is ResumeAt && _canSavePartial(record))
                 OutlinedButton(
-                  key: const ValueKey('session-resume-save-partial'),
+                  key: ValueKey(ended
+                      ? 'session-resume-finish-saving'
+                      : 'session-resume-save-partial'),
                   onPressed: _savingPartial ? null : _logPartial,
-                  child: Text(l10n.sessionResumeSavePartial),
+                  child: Text(ended
+                      ? l10n.sessionResumeFinishSaving
+                      : l10n.sessionResumeSavePartial),
                 )
               else if (plan is! ResumeAt)
                 FilledButton(
@@ -802,6 +839,7 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
                   title: l10n.sessionNotFound,
                 )
               : ListView(
+                  controller: _scroll,
                   padding: const EdgeInsets.all(AppSpace.md),
                   children: [
                     if (_offerRecord != null && _offerPlan != null)
@@ -848,7 +886,17 @@ String _verdictWire(SessionVerdict v) => switch (v) {
       SessionVerdict.abandoned => 'abandoned',
     };
 
-class _SessionRunOutcome {
+/// How the player was left; null when the session was discarded.
+sealed class _RunnerExit {
+  const _RunnerExit();
+}
+
+/// Stopped now to carry on later: nothing is logged.
+class _StoppedForNow extends _RunnerExit {
+  const _StoppedForNow();
+}
+
+class _SessionRunOutcome extends _RunnerExit {
   const _SessionRunOutcome(this.results, this.durationS, this.startedAtMs,
       {this.endedEarly = false});
   final List<SessionStepResult> results;
@@ -864,7 +912,7 @@ class _SessionRunOutcome {
   final bool endedEarly;
 }
 
-enum _EndChoice { review, discard }
+enum _EndChoice { review, stop, discard }
 
 /// Why the summary is up: the last step ended, or the reader ended it.
 enum _SummaryKind { complete, early }
@@ -876,12 +924,14 @@ class RunnerResume {
     required this.outcomes,
     required this.activeMs,
     required this.startedAtMs,
+    required this.catchUp,
   });
 
   final int index;
   final List<PacingOutcome?> outcomes;
   final int activeMs;
   final int startedAtMs;
+  final CatchUpPlace? catchUp;
 }
 
 /// What the host persists after every transition and every few seconds.
@@ -892,6 +942,7 @@ class RunnerProgress {
     required this.outcomes,
     required this.activeMs,
     required this.startedAtMs,
+    required this.catchUp,
   });
 
   final int index;
@@ -899,6 +950,7 @@ class RunnerProgress {
   final List<PacingOutcome?> outcomes;
   final int activeMs;
   final int startedAtMs;
+  final CatchUpPlace? catchUp;
 }
 
 class SessionBandState {
@@ -913,6 +965,7 @@ class SessionBandState {
     this.shownPhase = PacingPhase.running,
     this.countdownS,
     this.canPause = false,
+    this.catchingUp = false,
   });
 
   final SessionStep? step;
@@ -937,6 +990,10 @@ class SessionBandState {
   final int? countdownS;
   final bool canPause;
 
+  /// Doing one movement again from the summary: its last step ends that, not
+  /// the session.
+  final bool catchingUp;
+
   @override
   bool operator ==(Object other) =>
       other is SessionBandState &&
@@ -949,11 +1006,12 @@ class SessionBandState {
       other.phase == phase &&
       other.shownPhase == shownPhase &&
       other.countdownS == countdownS &&
-      other.canPause == canPause;
+      other.canPause == canPause &&
+      other.catchingUp == catchingUp;
 
   @override
   int get hashCode => Object.hash(step, next, afterNext, index, total,
-      remainingS, phase, shownPhase, countdownS, canPause);
+      remainingS, phase, shownPhase, countdownS, canPause, catchingUp);
 }
 
 final Stopwatch _sessionMonotonic = Stopwatch()..start();
@@ -980,7 +1038,8 @@ int Function() sessionWallClock = () => DateTime.now().millisecondsSinceEpoch;
 /// ticks the clock while a phase is counting, plays the cues, and renders a
 /// [SessionBandState]. The last step, or Review and save, opens the summary;
 /// nothing is logged until Save session there, which pops a
-/// [_SessionRunOutcome] (the per-step results). A discarded run pops null.
+/// [_SessionRunOutcome] (the per-step results). A run stopped for now pops
+/// [_StoppedForNow], a discarded one null.
 class _SessionRunnerPage extends StatefulWidget {
   const _SessionRunnerPage({
     required this.steps,
@@ -989,7 +1048,7 @@ class _SessionRunnerPage extends StatefulWidget {
     required this.waitBetweenSteps,
     this.demonstration,
     this.resumeFrom,
-    this.onProgress,
+    required this.onProgress,
   });
 
   final List<SessionStep> steps;
@@ -1000,7 +1059,9 @@ class _SessionRunnerPage extends StatefulWidget {
   final bool waitBetweenSteps;
   final SessionDemonstration? demonstration;
   final RunnerResume? resumeFrom;
-  final void Function(RunnerProgress progress)? onProgress;
+
+  /// Whether the session is now kept, to carry on later.
+  final Future<bool> Function(RunnerProgress progress) onProgress;
 
   @override
   State<_SessionRunnerPage> createState() => _SessionRunnerPageState();
@@ -1020,10 +1081,17 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage>
 
   late final PacingConfig _config =
       defaultPacing.copyWith(waitBetweenSteps: widget.waitBetweenSteps);
-  late final List<PacingStep> _pacingSteps = [
+  late final List<PacingStep> _planSteps = [
     for (final s in widget.steps) PacingStep.of(s),
   ];
+
+  // What is being played: the session, or one movement of it again from the
+  // summary. [_steps] and [_pacing] count in it, [_planSteps] in the plan.
+  late SessionLeg _leg;
   late PacingState _pacing;
+  late List<SessionStep> _steps;
+  late List<PacingStep> _pacingSteps;
+  int? _caughtUpMs;
   Timer? _timer;
   Timer? _saveTimer;
   bool _finished = false;
@@ -1080,14 +1148,83 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage>
     _sampleMs = now;
     _savedMs = now;
     final resume = widget.resumeFrom;
-    _pacing = resume == null
-        ? startPacing(_pacingSteps, now, _config)
-        : resumePacing(_pacingSteps, resume.index, resume.outcomes, now);
+    _play(switch (resume) {
+      null => beginSession(_planSteps, now, _config),
+      RunnerResume(:final catchUp?) => resumeCatchUp(
+          _planSteps, resume.index, resume.outcomes, catchUp, now),
+      _ => continueSession(_planSteps, resume.index, resume.outcomes, now),
+    });
     // The record is rewritten every few seconds whatever the phase, not only
     // while a clock counts (the 250 ms ticker stops on a wait or a reps step),
     // so a run killed mid-wait resumes with its time.
     _startSaving();
     _sync();
+  }
+
+  bool get _catchingUp => _leg.session != null;
+
+  SessionPlay get _playing => SessionPlay(_leg, _pacing);
+
+  List<PacingOutcome?> get _outcomes => playOutcomes(_playing, _planSteps);
+
+  // The cues compare a step with the one before it, and another leg's steps
+  // are not that.
+  void _play(SessionPlay next) {
+    _leg = next.leg;
+    _pacing = next.pacing;
+    _steps = [for (final i in _leg.order) widget.steps[i]];
+    _pacingSteps = [for (final i in _leg.order) _planSteps[i]];
+    _announcedIndex = -1;
+    _halfwayIndex = -1;
+    _lastPhase = null;
+    _lastMoment = null;
+    _lastStatus = '';
+    _owed = const [];
+  }
+
+  /// Does what is left of a movement, from the summary. The time spent reading
+  /// the summary is not counted.
+  void _catchUp(String itemId) {
+    if (_finished) return;
+    final now = sessionRunnerClock();
+    _sampleMs = now;
+    _lastLineOwed = false;
+    setState(() {
+      _play(beginCatchUp(_playing, _planSteps, itemId, now, _config));
+      _summary = null;
+    });
+    _startSaving();
+    _report(now);
+    _sync();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_mainFocus.context?.mounted ?? false) _mainFocus.requestFocus();
+    });
+  }
+
+  void _finishCatchUp(int now) {
+    _play(endCatchUp(_playing, _planSteps, now));
+    _caughtUpMs = now;
+    _report(now);
+    _openSummary(
+      _pacing.phase == PacingPhase.done
+          ? _SummaryKind.complete
+          : _SummaryKind.early,
+      caughtUp: true,
+    );
+  }
+
+  void _leaveCatchUp() => _finishCatchUp(_advance());
+
+  /// Whether the movement being done again just ended, which goes back to the
+  /// summary.
+  bool _caughtUp(int now) {
+    if (!_catchingUp || _pacing.phase != PacingPhase.done) return false;
+    if (_vibrationOn) {
+      unawaited(const RunHapticsBridge().play(SessionChange.rest.haptic));
+    }
+    _say(AppLocalizations.of(context).sessionRunSummary);
+    _finishCatchUp(now);
+    return true;
   }
 
   void _startSaving() {
@@ -1124,20 +1261,26 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage>
     return now;
   }
 
+  RunnerProgress _progressNow() {
+    final place = playPlace(_playing, _planSteps);
+    return RunnerProgress(
+      index: place.index,
+      phase: _pacing.phase,
+      outcomes: _outcomes,
+      activeMs: _activeMs,
+      startedAtMs: _startedAtMs,
+      catchUp: place.catchUp,
+    );
+  }
+
   void _report(int now) {
     _savedMs = now;
-    final onProgress = widget.onProgress;
-    if (onProgress == null) return;
+    // L4 auxiliary: a failed save must never stop the workout.
     try {
-      onProgress(RunnerProgress(
-        index: _pacing.index,
-        phase: _pacing.phase,
-        outcomes: List<PacingOutcome?>.of(_pacing.outcomes),
-        activeMs: _activeMs,
-        startedAtMs: _startedAtMs,
-      ));
+      unawaited(widget.onProgress(_progressNow()).then<void>((_) {},
+          onError: (Object e) =>
+              debugPrint('session runner progress save failed: $e')));
     } catch (e) {
-      // L4 auxiliary: a failed save must never stop the workout.
       debugPrint('session runner progress save failed: $e');
     }
   }
@@ -1173,6 +1316,7 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage>
       final before = _pacing;
       final now = _advance();
       _pacing = tickPacing(_pacing, _pacingSteps, now, _config);
+      if (_caughtUp(now)) return;
       if (_pacing.index != before.index ||
           _pacing.phase != before.phase ||
           now - _savedMs >= sessionResumeSaveEveryMs) {
@@ -1189,6 +1333,7 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage>
   void _tap(PacingTap tap) {
     final now = _advance();
     _pacing = tapPacing(_pacing, _pacingSteps, tap, now, _config);
+    if (_caughtUp(now)) return;
     _report(now);
     _sync();
   }
@@ -1215,7 +1360,7 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage>
       _timer = null;
     }
 
-    final step = widget.steps[s.index];
+    final step = _steps[s.index];
     final remaining =
         pacingRemainingS(s, _pacingSteps, sessionRunnerClock(), _config);
     _speak(s, step, shown, remaining);
@@ -1224,7 +1369,7 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage>
     _band.value = SessionBandState(
       step: step,
       index: s.index,
-      total: widget.steps.length,
+      total: _steps.length,
       remainingS: shown == PacingPhase.running ? remaining : null,
       next: _stepAt(s.index + 1),
       afterNext: _stepAt(s.index + 2),
@@ -1235,11 +1380,12 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage>
               ? remaining
               : null,
       canPause: s.phase == PacingPhase.paused || _counting(s),
+      catchingUp: _catchingUp,
     );
   }
 
   SessionStep? _stepAt(int index) =>
-      index < widget.steps.length ? widget.steps[index] : null;
+      index < _steps.length ? _steps[index] : null;
 
   void _speak(
       PacingState s, SessionStep step, PacingPhase shown, int? remaining) {
@@ -1303,13 +1449,13 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage>
     }
   }
 
-  void _openSummary(_SummaryKind kind) {
+  void _openSummary(_SummaryKind kind, {bool caughtUp = false}) {
     _timer?.cancel();
     _timer = null;
     _saveTimer?.cancel();
     _saveTimer = null;
     if (_finished || _summary != null || !mounted) return;
-    if (kind == _SummaryKind.complete) {
+    if (kind == _SummaryKind.complete && !caughtUp) {
       _say(AppLocalizations.of(context).sessionRunComplete);
       _lastLineOwed = true;
     }
@@ -1335,6 +1481,12 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage>
 
   void _save() {
     if (_finished) return;
+    // A movement that ran out puts Save session where Finish move was.
+    final caughtUpMs = _caughtUpMs;
+    if (caughtUpMs != null &&
+        sessionRunnerClock() - caughtUpMs < _config.doubleTapMs) {
+      return;
+    }
     _finished = true;
     Navigator.of(context).pop(_SessionRunOutcome(
         _results(), measuredDurationS(_activeMs, _plannedS), _startedAtMs,
@@ -1349,7 +1501,7 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage>
   /// The steps with an outcome. One never reached has no row, which is what
   /// tells it from a skipped one.
   List<SessionStepResult> _results() => [
-        for (final r in resumeResults(widget.steps, _pacing.outcomes))
+        for (final r in resumeResults(widget.steps, _outcomes))
           r.toStepResult(),
       ];
 
@@ -1376,44 +1528,46 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage>
     final l10n = AppLocalizations.of(context);
     final canSave = hasCompletedMovement(_results());
     final soFar =
-        sessionProgress(widget.outline, widget.steps, _pacing.outcomes, null);
+        sessionProgress(widget.outline, widget.steps, _outcomes, null);
     final choice = await showDialog<_EndChoice>(
       context: context,
-      builder: (dialog) => AlertDialog(
-        scrollable: true,
-        title: Text(l10n.sessionRunEndTitle),
-        content: Text(canSave
+      builder: (dialog) => _EndDialog(
+        body: canSave
             ? l10n.sessionRunEndBody(soFar.done + soFar.partial, soFar.total)
-            : l10n.sessionRunNothingDone),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialog, _EndChoice.discard),
-            style: TextButton.styleFrom(
-                foregroundColor: Theme.of(dialog).colorScheme.error),
-            child: Text(l10n.sessionRunDiscardConfirm),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(dialog),
-            child: Text(l10n.sessionRunKeepGoing),
-          ),
-          if (canSave)
-            FilledButton(
-              key: const Key('session-end-review'),
-              onPressed: () => Navigator.pop(dialog, _EndChoice.review),
-              child: Text(l10n.sessionRunReviewAndSave),
-            ),
-        ],
+            : l10n.sessionRunNothingDone,
+        canSave: canSave,
       ),
     );
     if (!mounted) return;
     switch (choice) {
       case _EndChoice.review:
         _openSummary(_SummaryKind.early);
+      case _EndChoice.stop:
+        await _stopForNow();
       case _EndChoice.discard:
         _discard();
       case null:
         _release();
     }
+  }
+
+  /// A phone that will not store the session keeps the player open, still
+  /// paused, instead of losing it.
+  Future<void> _stopForNow() async {
+    var kept = false;
+    try {
+      kept = await widget.onProgress(_progressNow());
+    } catch (e) {
+      debugPrint('session runner stop failed: $e');
+    }
+    if (!mounted || _finished) return;
+    if (!kept) {
+      _held = false;
+      showTopBanner(context, AppLocalizations.of(context).sessionRunStopFailed);
+      return;
+    }
+    _finished = true;
+    Navigator.of(context).pop(const _StoppedForNow());
   }
 
   Future<void> _confirmDiscard() async {
@@ -1493,7 +1647,7 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage>
         : null;
     if (step.kind == SessionItemKind.rest) {
       final next =
-          index + 1 < widget.steps.length ? widget.steps[index + 1] : null;
+          index + 1 < _steps.length ? _steps[index + 1] : null;
       _say(_sentences([
         _spokenName(step),
         if (length != null) length,
@@ -1547,7 +1701,7 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage>
   }
 
   void _announceGo() {
-    _say(_sentences([_startWord(widget.steps[_pacing.index]), ..._owed]));
+    _say(_sentences([_startWord(_steps[_pacing.index]), ..._owed]));
     _owed = const [];
   }
 
@@ -1567,14 +1721,15 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage>
     final l10n = AppLocalizations.of(context);
     final summary = _summary;
     // The close button, End session and the system back all ask first, except
-    // from an early summary, where they go back to the player.
+    // from an early summary, where they go back to the player, and from a
+    // movement being done again, where they go back to the summary.
     return PopScope<Object?>(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
         switch (summary) {
           case null:
-            _confirmEnd();
+            _catchingUp ? _leaveCatchUp() : _confirmEnd();
           case _SummaryKind.early:
             _returnToRun();
           case _SummaryKind.complete:
@@ -1592,8 +1747,8 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage>
 
   Widget _player(
       BuildContext context, AppLocalizations l10n, SessionBandState state) {
-    final progress = sessionProgress(
-        widget.outline, widget.steps, _pacing.outcomes, _pacing.index);
+    final progress = sessionProgress(widget.outline, widget.steps, _outcomes,
+        playPlace(_playing, _planSteps).index);
     final title =
         l10n.sessionRunMovementCount(progress.currentNumber, progress.total);
     // Where the bar cannot hold the title, or the buttons a row, everything
@@ -1624,11 +1779,18 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage>
     return PushedPage(
       key: ValueKey('session-player-$compact'),
       title: title,
-      leading: IconButton(
-        icon: const Icon(Icons.close),
-        tooltip: l10n.sessionRunAbandon,
-        onPressed: _confirmEnd,
-      ),
+      leading: _catchingUp
+          ? IconButton(
+              key: const Key('session-catch-up-back'),
+              icon: const BackButtonIcon(),
+              tooltip: l10n.sessionRunBackToSummary,
+              onPressed: _leaveCatchUp,
+            )
+          : IconButton(
+              icon: const Icon(Icons.close),
+              tooltip: l10n.sessionRunAbandon,
+              onPressed: _confirmEnd,
+            ),
       moreKey: const Key('session-menu'),
       actions: [
         AppBarAction(
@@ -1647,14 +1809,23 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage>
           menuOnly: true,
           onPressed: () => _tap(PacingTap.back),
         ),
-        AppBarAction(
-          key: const Key('session-end'),
-          icon: const Icon(Icons.close),
-          label: l10n.sessionRunAbandon,
-          description: l10n.sessionRunEndHint,
-          menuOnly: true,
-          onPressed: _confirmEnd,
-        ),
+        _catchingUp
+            ? AppBarAction(
+                key: const Key('session-catch-up-end'),
+                icon: const BackButtonIcon(),
+                label: l10n.sessionRunBackToSummary,
+                description: l10n.sessionRunBackToSummaryHint,
+                menuOnly: true,
+                onPressed: _leaveCatchUp,
+              )
+            : AppBarAction(
+                key: const Key('session-end'),
+                icon: const Icon(Icons.close),
+                label: l10n.sessionRunAbandon,
+                description: l10n.sessionRunEndHint,
+                menuOnly: true,
+                onPressed: _confirmEnd,
+              ),
       ],
       bottomBar: _PlayerControls(
         state: state,
@@ -1681,7 +1852,7 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage>
 
   Widget _summaryPage(AppLocalizations l10n, _SummaryKind kind) {
     final progress =
-        sessionProgress(widget.outline, widget.steps, _pacing.outcomes, null);
+        sessionProgress(widget.outline, widget.steps, _outcomes, null);
     final early = kind == _SummaryKind.early;
     return PushedPage(
       key: const Key('session-summary-page'),
@@ -1724,6 +1895,65 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage>
         activeS: measuredDurationS(_activeMs, _plannedS) ?? 0,
         plannedS: _plannedS,
         checkinScore: _checkinScore,
+        onCatchUp: _catchUp,
+      ),
+    );
+  }
+}
+
+/// What the close button and End session ask. Its buttons are stacked, so all
+/// four read in full on the narrowest phone.
+class _EndDialog extends StatelessWidget {
+  const _EndDialog({required this.body, required this.canSave});
+
+  final String body;
+
+  /// Something was completed, so there is a workout to save.
+  final bool canSave;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    const size = Size.fromHeight(48);
+    return AlertDialog(
+      scrollable: true,
+      title: Text(l10n.sessionRunEndTitle),
+      content: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: AppSpace.sm,
+        children: [
+          Text(body),
+          Text(l10n.sessionRunStopBody),
+          const SizedBox(height: AppSpace.xs),
+          if (canSave)
+            FilledButton(
+              key: const Key('session-end-review'),
+              onPressed: () => Navigator.pop(context, _EndChoice.review),
+              style: FilledButton.styleFrom(minimumSize: size),
+              child: Text(l10n.sessionRunReviewAndSave,
+                  textAlign: TextAlign.center),
+            ),
+          OutlinedButton(
+            key: const Key('session-stop-for-now'),
+            onPressed: () => Navigator.pop(context, _EndChoice.stop),
+            style: OutlinedButton.styleFrom(minimumSize: size),
+            child: Text(l10n.sessionRunStopForNow, textAlign: TextAlign.center),
+          ),
+          OutlinedButton(
+            onPressed: () => Navigator.pop(context),
+            style: OutlinedButton.styleFrom(minimumSize: size),
+            child: Text(l10n.sessionRunKeepGoing, textAlign: TextAlign.center),
+          ),
+          OutlinedButton(
+            onPressed: () => Navigator.pop(context, _EndChoice.discard),
+            style: OutlinedButton.styleFrom(
+              minimumSize: size,
+              foregroundColor: Theme.of(context).colorScheme.error,
+            ),
+            child:
+                Text(l10n.sessionRunDiscardConfirm, textAlign: TextAlign.center),
+          ),
+        ],
       ),
     );
   }
@@ -2170,7 +2400,7 @@ class _PlayerControls extends StatelessWidget {
       child: Text(
         waiting
             ? l10n.sessionRunStartStep
-            : state.next == null
+            : state.next == null && !state.catchingUp
                 ? l10n.sessionRunFinish
                 : rest
                     ? l10n.sessionRunEndRest
