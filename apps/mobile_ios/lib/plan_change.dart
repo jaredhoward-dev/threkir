@@ -234,3 +234,90 @@ PlanAppChangeLines? planChangeRaceLines(Object? race) {
       ? PlanAppChangeLines(read.lines, 1, read.goal)
       : read;
 }
+
+/// One warning the coach is shown before approving (decisions § 3631). [kind]
+/// is `week_high`, `week_elevated`, `race_week`, `near_race` (each with [date]),
+/// `hard_days` ([date] and [second]), `history_short` or `other`. Dates are plan
+/// days, `YYYY-MM-DD`.
+class PlanChangeWarning {
+  const PlanChangeWarning(this.kind, {this.date, this.second});
+
+  final String kind;
+  final String? date;
+  final String? second;
+
+  @override
+  bool operator ==(Object other) =>
+      other is PlanChangeWarning &&
+      other.kind == kind &&
+      other.date == date &&
+      other.second == second;
+
+  @override
+  int get hashCode => Object.hash(kind, date, second);
+}
+
+class PlanChangeWarnings {
+  const PlanChangeWarnings({required this.checked, required this.warnings});
+
+  static const unchecked = PlanChangeWarnings(checked: false, warnings: []);
+
+  /// False when there was no check, which is not the same as no warning.
+  final bool checked;
+  final List<PlanChangeWarning> warnings;
+}
+
+final RegExp _planDayPattern = RegExp(r'^\d{4}-\d{2}-\d{2}$');
+
+String? _planDay(Object? v) =>
+    v is String && _planDayPattern.hasMatch(v) ? v : null;
+
+const PlanChangeWarning _otherWarning = PlanChangeWarning('other');
+
+PlanChangeWarning _readWarning(Object? raw) {
+  final r = raw is Map ? raw : const <String, dynamic>{};
+  final week = _planDay(r['week_start']);
+  final date = _planDay(r['date']);
+  final rawDates = r['dates'];
+  final dates = [
+    if (rawDates is List)
+      for (final d in rawDates) _planDay(d),
+  ];
+  switch (r['code']) {
+    case 'week_load_high':
+      return week == null ? _otherWarning : PlanChangeWarning('week_high', date: week);
+    case 'week_load_elevated':
+      return week == null ? _otherWarning : PlanChangeWarning('week_elevated', date: week);
+    case 'race_week_load':
+      return week == null ? _otherWarning : PlanChangeWarning('race_week', date: week);
+    case 'more_near_race':
+      return date == null ? _otherWarning : PlanChangeWarning('near_race', date: date);
+    case 'hard_days_adjacent':
+      return dates.length < 2 || dates[0] == null || dates[1] == null
+          ? _otherWarning
+          : PlanChangeWarning('hard_days', date: dates[0], second: dates[1]);
+    case 'history_too_short':
+      return const PlanChangeWarning('history_short');
+    default:
+      return _otherWarning;
+  }
+}
+
+/// `plan_change_request_warnings`' answer. One this version cannot read is no
+/// check, and a warning it has no words for is still counted, once.
+PlanChangeWarnings planChangeWarnings(Object? raw) {
+  if (raw is! Map) return PlanChangeWarnings.unchecked;
+  final reasons = raw['reasons'];
+  if (raw['checked'] != true || reasons is! List) {
+    return PlanChangeWarnings.unchecked;
+  }
+  final all = reasons.map(_readWarning).toList();
+  final known = [
+    for (final w in all)
+      if (w != _otherWarning) w,
+  ];
+  return PlanChangeWarnings(
+    checked: true,
+    warnings: known.length < all.length ? [...known, _otherWarning] : known,
+  );
+}

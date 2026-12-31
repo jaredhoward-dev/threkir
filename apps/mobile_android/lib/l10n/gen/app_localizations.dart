@@ -9709,6 +9709,60 @@ abstract class AppLocalizations {
   /// **'Try again'**
   String get planChangeRetry;
 
+  /// Heading over the load warnings a coach reads before approving a suggested plan change
+  ///
+  /// In en, this message translates to:
+  /// **'If you approve all of this:'**
+  String get planChangeWarnTitle;
+
+  /// A plan week that would be at least 1.5 times the recent weekly average
+  ///
+  /// In en, this message translates to:
+  /// **'The week from {date} would be at least 1.5 times the weekly average of the four weeks before it, which is past the safe limit.'**
+  String planChangeWarnWeekHigh(String date);
+
+  /// A plan week that would be 1.3 to 1.5 times the recent weekly average
+  ///
+  /// In en, this message translates to:
+  /// **'The week from {date} would be a big step up: 1.3 to 1.5 times the weekly average of the four weeks before it.'**
+  String planChangeWarnWeekElevated(String date);
+
+  /// A plan week a race would take well above the recent weekly average
+  ///
+  /// In en, this message translates to:
+  /// **'With this race, the week from {date} would be well above the weekly average of the four weeks before it.'**
+  String planChangeWarnRaceWeek(String date);
+
+  /// More running on a day in the easier days before or after a race
+  ///
+  /// In en, this message translates to:
+  /// **'{date} is in the easier days around a race, and this adds running there.'**
+  String planChangeWarnNearRace(String date);
+
+  /// Two hard sessions on consecutive days
+  ///
+  /// In en, this message translates to:
+  /// **'Two hard sessions would land on back-to-back days ({first} and {second}).'**
+  String planChangeWarnHardDays(String first, String second);
+
+  /// Too few recent runs to grade the change
+  ///
+  /// In en, this message translates to:
+  /// **'There is too little recent running in Threkir to say whether this is a safe amount.'**
+  String get planChangeWarnHistoryShort;
+
+  /// A warning whose code this app version does not know
+  ///
+  /// In en, this message translates to:
+  /// **'There is a warning this version of Threkir can\'t show.'**
+  String get planChangeWarnOther;
+
+  /// The load check of a suggested plan change could not be made
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t check the training load of this change, so no warnings are shown.'**
+  String get planChangeWarnUnchecked;
+
   /// Notification inbox line for the morning reminder that today has a workout on the runner's active training plan
   ///
   /// In en, this message translates to:

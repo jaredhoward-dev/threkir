@@ -6569,6 +6569,46 @@ class AppLocalizationsPt extends AppLocalizations {
   String get planChangeRetry => 'Tentar novamente';
 
   @override
+  String get planChangeWarnTitle => 'Se aprovar tudo isto:';
+
+  @override
+  String planChangeWarnWeekHigh(String date) {
+    return 'A semana a partir de $date seria pelo menos 1,5 vezes a média semanal das quatro semanas anteriores, acima do limite seguro.';
+  }
+
+  @override
+  String planChangeWarnWeekElevated(String date) {
+    return 'A semana a partir de $date seria um grande aumento: 1,3 a 1,5 vezes a média semanal das quatro semanas anteriores.';
+  }
+
+  @override
+  String planChangeWarnRaceWeek(String date) {
+    return 'Com esta prova, a semana a partir de $date ficaria bem acima da média semanal das quatro semanas anteriores.';
+  }
+
+  @override
+  String planChangeWarnNearRace(String date) {
+    return '$date está nos dias mais leves em torno de uma prova, e isto acrescenta corrida nesse dia.';
+  }
+
+  @override
+  String planChangeWarnHardDays(String first, String second) {
+    return 'Dois treinos exigentes ficariam em dias seguidos ($first e $second).';
+  }
+
+  @override
+  String get planChangeWarnHistoryShort =>
+      'Há muito poucas corridas recentes no Threkir para dizer se este volume é seguro.';
+
+  @override
+  String get planChangeWarnOther =>
+      'Há um aviso que esta versão do Threkir não consegue mostrar.';
+
+  @override
+  String get planChangeWarnUnchecked =>
+      'Não foi possível verificar a carga de treino desta alteração, por isso não são mostrados avisos.';
+
+  @override
   String get profileNotifWorkoutReminder =>
       'O seu treino de hoje está à sua espera no plano';
 
@@ -36581,6 +36621,46 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get planChangeRetry => 'Tentar novamente';
+
+  @override
+  String get planChangeWarnTitle => 'Se você aprovar tudo isto:';
+
+  @override
+  String planChangeWarnWeekHigh(String date) {
+    return 'A semana a partir de $date seria pelo menos 1,5 vez a média semanal das quatro semanas anteriores, acima do limite seguro.';
+  }
+
+  @override
+  String planChangeWarnWeekElevated(String date) {
+    return 'A semana a partir de $date seria um grande aumento: de 1,3 a 1,5 vez a média semanal das quatro semanas anteriores.';
+  }
+
+  @override
+  String planChangeWarnRaceWeek(String date) {
+    return 'Com esta prova, a semana a partir de $date ficaria bem acima da média semanal das quatro semanas anteriores.';
+  }
+
+  @override
+  String planChangeWarnNearRace(String date) {
+    return '$date está nos dias mais leves em torno de uma prova, e isto acrescenta corrida nesse dia.';
+  }
+
+  @override
+  String planChangeWarnHardDays(String first, String second) {
+    return 'Dois treinos fortes cairiam em dias seguidos ($first e $second).';
+  }
+
+  @override
+  String get planChangeWarnHistoryShort =>
+      'Há poucas corridas recentes no Threkir para dizer se esse volume é seguro.';
+
+  @override
+  String get planChangeWarnOther =>
+      'Há um aviso que esta versão do Threkir não consegue mostrar.';
+
+  @override
+  String get planChangeWarnUnchecked =>
+      'Não foi possível verificar a carga de treino desta mudança, por isso nenhum aviso é mostrado.';
 
   @override
   String get profileNotifWorkoutReminder =>

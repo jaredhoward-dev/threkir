@@ -6499,6 +6499,46 @@ class AppLocalizationsEn extends AppLocalizations {
   String get planChangeRetry => 'Try again';
 
   @override
+  String get planChangeWarnTitle => 'If you approve all of this:';
+
+  @override
+  String planChangeWarnWeekHigh(String date) {
+    return 'The week from $date would be at least 1.5 times the weekly average of the four weeks before it, which is past the safe limit.';
+  }
+
+  @override
+  String planChangeWarnWeekElevated(String date) {
+    return 'The week from $date would be a big step up: 1.3 to 1.5 times the weekly average of the four weeks before it.';
+  }
+
+  @override
+  String planChangeWarnRaceWeek(String date) {
+    return 'With this race, the week from $date would be well above the weekly average of the four weeks before it.';
+  }
+
+  @override
+  String planChangeWarnNearRace(String date) {
+    return '$date is in the easier days around a race, and this adds running there.';
+  }
+
+  @override
+  String planChangeWarnHardDays(String first, String second) {
+    return 'Two hard sessions would land on back-to-back days ($first and $second).';
+  }
+
+  @override
+  String get planChangeWarnHistoryShort =>
+      'There is too little recent running in Threkir to say whether this is a safe amount.';
+
+  @override
+  String get planChangeWarnOther =>
+      'There is a warning this version of Threkir can\'t show.';
+
+  @override
+  String get planChangeWarnUnchecked =>
+      'Couldn\'t check the training load of this change, so no warnings are shown.';
+
+  @override
   String get profileNotifWorkoutReminder =>
       'Today\'s workout is waiting in your plan';
 

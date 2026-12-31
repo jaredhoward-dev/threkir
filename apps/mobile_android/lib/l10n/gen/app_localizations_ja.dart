@@ -6014,6 +6014,45 @@ class AppLocalizationsJa extends AppLocalizations {
   String get planChangeRetry => '再試行';
 
   @override
+  String get planChangeWarnTitle => 'すべて承認した場合：';
+
+  @override
+  String planChangeWarnWeekHigh(String date) {
+    return '$dateからの週は、直前4週間の週平均の1.5倍以上になり、安全な範囲を超えます。';
+  }
+
+  @override
+  String planChangeWarnWeekElevated(String date) {
+    return '$dateからの週は、直前4週間の週平均の1.3〜1.5倍となり、大きな増加になります。';
+  }
+
+  @override
+  String planChangeWarnRaceWeek(String date) {
+    return 'このレースを入れると、$dateからの週は直前4週間の週平均を大きく上回ります。';
+  }
+
+  @override
+  String planChangeWarnNearRace(String date) {
+    return '$dateはレース前後の軽めの期間に入っており、この変更でランニングが増えます。';
+  }
+
+  @override
+  String planChangeWarnHardDays(String first, String second) {
+    return 'きついセッションが連続した日（$firstと$second）に重なります。';
+  }
+
+  @override
+  String get planChangeWarnHistoryShort =>
+      'Threkirに最近のランの記録が少なすぎるため、この量が安全かどうか判断できません。';
+
+  @override
+  String get planChangeWarnOther => 'このバージョンのThrekirでは表示できない警告があります。';
+
+  @override
+  String get planChangeWarnUnchecked =>
+      'この変更のトレーニング負荷を確認できなかったため、警告は表示されていません。';
+
+  @override
   String get profileNotifWorkoutReminder => '今日のワークアウトがプランで待っています';
 
   @override
