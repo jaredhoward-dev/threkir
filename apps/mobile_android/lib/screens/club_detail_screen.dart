@@ -15,6 +15,7 @@ import '../column_limits.dart';
 import '../auth_error.dart';
 import '../l10n/date_format.dart';
 import '../l10n/gen/app_localizations.dart';
+import '../race_results_poll.dart' show ResultsTurns;
 import '../race_service.dart';
 import '../l10n/locale_support.dart';
 import '../local_gym_store.dart';
@@ -128,6 +129,10 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
   /// The posts whose replies could not be read the last time they were asked
   /// for.
   final Set<String> _threadsUnread = {};
+
+  /// Each thread's reads by post id: a Retry can still be out when a reply is
+  /// posted, and its answer does not hold that reply.
+  final Map<String, ResultsTurns> _threadTurns = {};
   final Map<String, TextEditingController> _replyCtrls = {};
 
   RealtimeChannel? _channel;
@@ -449,6 +454,9 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
 
   Future<void> _toggleReplies(String postId) async {
     if (_threads[postId] != null) {
+      // A read still out does not open the thread again.
+      final turns = _turnsOf(postId);
+      turns.draws(turns.begin());
       setState(() {
         _threads.remove(postId);
         _threadsUnread.remove(postId);
@@ -458,21 +466,28 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
     await _readReplies(postId);
   }
 
+  ResultsTurns _turnsOf(String postId) =>
+      _threadTurns.putIfAbsent(postId, ResultsTurns.new);
+
   /// Never throws: a failed read keeps the replies on screen and says so in
   /// the thread, with a Retry that only reads.
   Future<void> _readReplies(String postId) async {
+    final turns = _turnsOf(postId);
+    final turn = turns.begin();
     try {
       final replies = await widget.social
           .fetchPostReplies(postId)
           .timeout(kBackendLoadTimeout);
-      if (!mounted) return;
+      if (!mounted || !turns.draws(turn)) return;
       setState(() {
         _threads[postId] = replies;
-        _threadsUnread.remove(postId);
+        if (turns.clears(turn)) _threadsUnread.remove(postId);
       });
     } catch (e) {
       debugPrint('club detail replies read failed: $e');
-      if (mounted) setState(() => _threadsUnread.add(postId));
+      if (mounted && turns.fails(turn)) {
+        setState(() => _threadsUnread.add(postId));
+      }
     }
   }
 

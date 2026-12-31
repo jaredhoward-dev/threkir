@@ -162,8 +162,18 @@ test('a reply that was posted is not reported as failed when the re-read fails',
 	assert.ok(refused > 0 && refused < cleared, 'only the write is in the try that says "not posted"');
 	assert.ok(cleared < send.indexOf('await readReplies(postId)'));
 	assert.doesNotMatch(send, /fetchPostReplies/);
-	assert.match(fnOf(page, 'readReplies'), /catch \(e\) \{\s*repliesUnread = \{[^;]*clubHome\.repliesLoadFailed/);
+	assert.match(fnOf(page, 'readReplies'), /catch \(e\) \{\s*if \(!turn\.fails\(postId\)\) return;\s*repliesUnread = \{[^;]*clubHome\.repliesLoadFailed/);
 	assert.match(page, /\{#if repliesUnread\[post\.id\]\}[\s\S]{0,500}readReplies\(post\.id\)/);
+});
+
+test('a slow read of a thread does not take back a reply posted after it, or open a thread closed since', () => {
+	const page = read('routes/clubs/[slug]/+page.svelte');
+	const reads = fnOf(page, 'readReplies');
+	assert.match(reads, /const turn = replyReads\.at\(replyReads\.begin\(\)\);\s*try \{\s*const replies = await fetchPostReplies\(postId\);\s*if \(!turn\.lands\(postId\)\) return;\s*expandedThreads = /);
+	assert.match(reads, /if \(turn\.clears\(postId\)\) repliesUnread = /);
+	const toggle = fnOf(page, 'toggleReplies');
+	assert.match(toggle, /if \(expandedThreads\[postId\]\) \{[^}]*replyReads\.lands\(postId, replyReads\.begin\(\)\);/);
+	assert.match(toggle, /await fetchPostReplies\(postId\);\s*if \(turn\.lands\(postId\)\) expandedThreads = /);
 });
 
 test('connect cards wait for a read that answered', () => {

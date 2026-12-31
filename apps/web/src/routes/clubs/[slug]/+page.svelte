@@ -25,6 +25,7 @@
 	import { buildClubShareCanonical } from '#lib/share/share_club_meta.ts';
 	import { supabase } from '#lib/core/supabase.ts';
 	import { isEntityId } from '#lib/core/entity_id.ts';
+	import { ReadOrder } from '#lib/runs/change_reads.ts';
 	import type { RealtimeChannel } from '@supabase/supabase-js';
 	import {
 		fetchClubBySlug,
@@ -957,16 +958,24 @@
 		}
 	}
 
+	/// Each thread's reads by post id: a Retry can still be out when a reply is
+	/// posted, and its answer does not hold that reply.
+	const replyReads = new ReadOrder();
+
 	async function toggleReplies(postId: string) {
 		if (expandedThreads[postId]) {
+			// A read still out does not open the thread again.
+			replyReads.lands(postId, replyReads.begin());
 			expandedThreads = { ...expandedThreads, [postId]: null };
 			repliesUnread = { ...repliesUnread, [postId]: null };
 			return;
 		}
+		const turn = replyReads.at(replyReads.begin());
 		try {
 			const replies = await fetchPostReplies(postId);
-			expandedThreads = { ...expandedThreads, [postId]: replies };
+			if (turn.lands(postId)) expandedThreads = { ...expandedThreads, [postId]: replies };
 		} catch (e) {
+			if (turn.late(postId)) return;
 			showToast(
 				tr('clubHome.repliesLoadFailed', { error: errorCopy(e, tr, 'clubHome.repliesLoadFailed') }),
 				'error'
@@ -977,11 +986,14 @@
 	/// Never rejects: a failed read keeps the replies on screen and says so
 	/// above the reply box, with Retry.
 	async function readReplies(postId: string) {
+		const turn = replyReads.at(replyReads.begin());
 		try {
 			const replies = await fetchPostReplies(postId);
+			if (!turn.lands(postId)) return;
 			expandedThreads = { ...expandedThreads, [postId]: replies };
-			repliesUnread = { ...repliesUnread, [postId]: null };
+			if (turn.clears(postId)) repliesUnread = { ...repliesUnread, [postId]: null };
 		} catch (e) {
+			if (!turn.fails(postId)) return;
 			repliesUnread = {
 				...repliesUnread,
 				[postId]: tr('clubHome.repliesLoadFailed', { error: errorCopy(e, tr, 'clubHome.repliesLoadFailed') })

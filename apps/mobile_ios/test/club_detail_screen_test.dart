@@ -413,15 +413,24 @@ class _ThreadSocial extends _ReplySocial {
   int reads = 0;
   final List<String> posted = [];
 
+  /// When set, holds the next read's answer, which is of the thread as that
+  /// read began.
+  Completer<void>? hold;
+
   @override
   Future<List<ClubPostView>> fetchPostReplies(
     String parentId, {
     int limit = 200,
   }) async {
     reads++;
-    if (readFails) throw Exception('read failed');
+    final asked = List.of(posted);
+    final fails = readFails;
+    final held = hold;
+    hold = null;
+    if (held != null) await held.future;
+    if (fails) throw Exception('read failed');
     return [
-      for (final body in posted)
+      for (final body in asked)
         ClubPostView(
           row: ClubPostRow(
             id: 'reply-$body',
@@ -1446,6 +1455,40 @@ void main() {
       expect(social.posted, ['On for 7am']);
       expect(unread, findsNothing);
       expect(find.text('On for 7am'), findsOneWidget);
+    });
+
+    realtimeWidgetTest('a slow Retry does not take back a reply posted after it',
+        (tester) async {
+      final social = await open(tester);
+      social.readFails = true;
+      await send(tester);
+      social.readFails = false;
+      final slow = social.hold = Completer<void>();
+      social.posted.clear();
+      await tap(tester, find.text('Retry'));
+      await send(tester);
+      expect(find.text('On for 7am'), findsOneWidget);
+      slow.complete();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('On for 7am'), findsOneWidget);
+      expect(unread, findsNothing);
+    });
+
+    realtimeWidgetTest('a slow read does not open a thread closed since',
+        (tester) async {
+      final social = await open(tester);
+      social.readFails = true;
+      await send(tester);
+      social.readFails = false;
+      final slow = social.hold = Completer<void>();
+      await tap(tester, find.text('Retry'));
+      await tap(tester, find.text('Reply'));
+      expect(find.widgetWithText(FilledButton, 'Send'), findsNothing);
+      slow.complete();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.widgetWithText(FilledButton, 'Send'), findsNothing);
     });
 
     realtimeWidgetTest('a reply that was refused is told and stays in the box',
