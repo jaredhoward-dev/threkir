@@ -27,6 +27,7 @@ export 'src/exercise_key.dart';
 export 'src/food.dart';
 export 'src/gear.dart';
 export 'src/generated/db_rows.dart';
+export 'src/gunzip.dart';
 export 'src/gym.dart';
 export 'src/gym_workout_merge.dart';
 export 'src/heart_rate_consent.dart';

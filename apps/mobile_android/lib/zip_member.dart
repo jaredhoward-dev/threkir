@@ -3,13 +3,15 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart' hide ZLibDecoder;
+import 'package:core_models/core_models.dart'
+    show CappedByteSink, UnpackedTooLarge, gunzip, kMaxUnpackedBytes;
 
 import 'import_refusal.dart';
 
 /// The most one zip member, or one gzipped track, may unpack to. The same
 /// figures as web's `MAX_MEMBER_BYTES` (`core/zip_archive.ts`) and
 /// `BACKUP_ZIP_LIMITS` (`backup_reader.ts`), where they are explained.
-const kMaxZipMemberBytes = 320 * 1024 * 1024;
+const kMaxZipMemberBytes = kMaxUnpackedBytes;
 const kMaxBackupMemberBytes = 512 * 1024 * 1024;
 
 /// A member that unpacks past the limit. The message says "too large", which
@@ -39,7 +41,7 @@ Uint8List? readZipMember(ArchiveFile file,
         if (packed.length > maxBytes) throw ZipMemberTooLarge(maxBytes);
         return packed.toUint8List();
       case CompressionType.deflate:
-        final sink = _CappedSink(maxBytes);
+        final sink = CappedByteSink(maxBytes);
         final inflate =
             ZLibCodec(raw: true).decoder.startChunkedConversion(sink);
         while (!packed.isEOS) {
@@ -53,39 +55,20 @@ Uint8List? readZipMember(ArchiveFile file,
         BZip2Decoder().decodeStream(packed, out);
         return out.getBytes();
     }
+  } on UnpackedTooLarge {
+    throw ZipMemberTooLarge(maxBytes);
   } finally {
     packed.setPosition(start);
   }
 }
 
-/// `gzip.decode`, stopped at [maxBytes]. As that does, it gives back what it
-/// has of a stream cut short.
+/// `gunzip`, with a track too large to open told as an importer tells it.
 Uint8List gunzipCapped(List<int> packed, {int maxBytes = kMaxZipMemberBytes}) {
-  final sink = _CappedSink(maxBytes);
-  gzip.decoder.startChunkedConversion(sink)
-    ..add(packed)
-    ..close();
-  return sink.takeBytes();
-}
-
-class _CappedSink implements Sink<List<int>> {
-  _CappedSink(this._maxBytes);
-
-  final int _maxBytes;
-  final _held = BytesBuilder(copy: false);
-
-  Uint8List takeBytes() => _held.takeBytes();
-
-  @override
-  void add(List<int> chunk) {
-    if (_held.length + chunk.length > _maxBytes) {
-      throw ZipMemberTooLarge(_maxBytes);
-    }
-    _held.add(chunk);
+  try {
+    return gunzip(packed, maxBytes: maxBytes);
+  } on UnpackedTooLarge {
+    throw ZipMemberTooLarge(maxBytes);
   }
-
-  @override
-  void close() {}
 }
 
 class _CappedOutput extends OutputMemoryStream {

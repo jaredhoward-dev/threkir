@@ -1725,7 +1725,7 @@ class BackupService {
             continue;
           }
 
-          final track = _decodeTrack(archive, origId);
+          final track = _decodeTrack(archive, origId, result);
 
           try {
             final run = cm.Run(
@@ -1872,7 +1872,8 @@ class BackupService {
         ..remove('user_id')
         ..remove('track_url');
 
-  List<cm.Waypoint> _decodeTrack(Archive archive, String runId) {
+  List<cm.Waypoint> _decodeTrack(
+      Archive archive, String runId, RestoreResult result) {
     final file = _member(archive, 'tracks/$runId.json.gz');
     if (file == null) return const [];
     try {
@@ -1882,6 +1883,8 @@ class BackupService {
       // on, which is the archive's own bytes (GPS points), and debugPrint
       // reaches Sentry as a breadcrumb.
       debugPrint('[backup._decodeTrack] ${e.runtimeType}');
+      result.warn(
+          RestoreWarning(RestoreWarningKind.track, itemId: runId, error: e));
       return const [];
     }
   }

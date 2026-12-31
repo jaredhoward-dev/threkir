@@ -3502,7 +3502,7 @@ class ApiClient {
   Future<List<Waypoint>> fetchTrack(Run run) async {
     final url = run.metadata?['track_url'] as String?;
     if (url == null || url.isEmpty) return const [];
-    final inflated = gzip.decode(
+    final inflated = gunzip(
       await _client.storage.from(StorageBuckets.runs).download(url),
     );
     final track = _decodeTrack(inflated);
@@ -3555,7 +3555,7 @@ class ApiClient {
           .download(smoothedSidecarPath(userId, run.id));
       final merged = mergeSmoothedSidecar(
         track,
-        decodeSmoothedSidecar(gzip.decode(sidecar)),
+        decodeSmoothedSidecar(gunzip(sidecar)),
         points: track.length,
         sha256Hex: sha256Hex,
       );
@@ -3593,7 +3593,7 @@ class ApiClient {
     final url = run.metadata?['hr_series_url'] as String?;
     if (url == null || url.isEmpty) return const [];
     final bytes = await _client.storage.from(StorageBuckets.runs).download(url);
-    final json = utf8.decode(gzip.decode(bytes));
+    final json = utf8.decode(gunzip(bytes));
     final list = jsonDecode(json) as List<dynamic>;
     final out = <Waypoint>[];
     for (final e in list) {
@@ -3889,7 +3889,8 @@ class ApiClient {
 
   /// The map run [runId] names at [path], or null points when its file is gone
   /// or corrupt; [corrupt] is then the stored file as the folder's list has it,
-  /// null for one that is gone. Throws when that is not known. A download cut
+  /// null for one that is gone. Throws when that is not known, as for one that
+  /// unpacks past the limit. A download cut
   /// short is not a corrupt file: the list states the size of the whole one.
   /// Web's `readStoredMap` has the same rule.
   Future<({List<Waypoint>? points, FileObject? corrupt})> _storedMap(
@@ -3905,7 +3906,7 @@ class ApiClient {
     }
     final List<int> inflated;
     try {
-      inflated = gzip.decode(bytes);
+      inflated = gunzip(bytes);
       if (jsonDecode(utf8.decode(inflated)) is! List) {
         throw const FormatException('the track is not a list');
       }
@@ -4603,11 +4604,11 @@ class ApiClient {
 
   /// Inverse of [encodeTrackBlob]: decodes a gzipped track blob.
   static List<Waypoint> decodeTrackBlob(List<int> gzipped) =>
-      _decodeTrack(gzip.decode(gzipped));
+      _decodeTrack(gunzip(gzipped));
 
   Future<List<Waypoint>> _downloadTrack(String path) async {
     final bytes = await _client.storage.from(StorageBuckets.runs).download(path);
-    return _decodeTrack(gzip.decode(bytes));
+    return _decodeTrack(gunzip(bytes));
   }
 
   /// A stored entry that is not an object is not a waypoint and is dropped,
