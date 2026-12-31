@@ -4228,28 +4228,31 @@ void main() {
     // short viewport (small phone, IME open) the toggle disappeared
     // behind the Save / Cancel buttons. Field report:
     //   "the save route -> save button is hiding the make public toggle"
-    // The fix wraps the content Column in a SingleChildScrollView so
-    // excess height scrolls inside the dialog. Pin the wrapping so a
-    // future refactor that 'simplifies' the dialog can't drop it.
+    // The dialog sets `scrollable: true`, so the title and the fields
+    // scroll as one piece above the buttons (decisions § 3371). A
+    // SingleChildScrollView in `content:` gets only what the title and
+    // the buttons leave, which can be nothing.
 
-    test('_SaveRouteDialog wraps its Column in SingleChildScrollView', () {
+    test('_SaveRouteDialog scrolls as one piece, with no inner scroll view',
+        () {
       final source =
           File('lib/screens/route_builder_screen.dart').readAsStringSync();
-      // Find the dialog's build() body and assert it goes
-      //   content: SingleChildScrollView( child: Column(...
-      // not
-      //   content: Column(...
       final dialogIdx = source.indexOf('class _SaveRouteDialogState');
       expect(dialogIdx, greaterThanOrEqualTo(0),
           reason: '_SaveRouteDialogState class moved or renamed.');
       final tail = source.substring(dialogIdx);
       expect(
-        tail.contains('content: SingleChildScrollView('),
+        RegExp(r'AlertDialog\(\s*scrollable: true,').hasMatch(tail),
         isTrue,
-        reason:
-            "_SaveRouteDialog's AlertDialog content must be wrapped in "
-            'SingleChildScrollView so the Make-public toggle is not '
-            'clipped behind the actions strip on short screens.',
+        reason: "_SaveRouteDialog's AlertDialog must set scrollable: true "
+            'so the Make-public toggle is not clipped behind the actions '
+            'strip on short screens.',
+      );
+      expect(
+        tail.contains('content: SingleChildScrollView('),
+        isFalse,
+        reason: 'An inner SingleChildScrollView has nothing left to scroll '
+            'inside a scrollable AlertDialog; keep one scroll area.',
       );
       // And the toggle still needs to be inside that scrollable content
       // so users can reach it via scroll.

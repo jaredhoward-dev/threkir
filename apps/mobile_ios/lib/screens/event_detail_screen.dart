@@ -3618,25 +3618,23 @@ class _EventDetailScreenState extends State<EventDetailScreen>
         builder: (ctx) => AlertDialog(
           scrollable: true,
           title: Text(title),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(body),
-                const SizedBox(height: 8),
-                Text(l10n.eventCancelPaidNote,
-                    key: const Key('cancel-paid-note')),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: reason,
-                  buildCounter: charLimitCounter(reason, 300),
-                  maxLines: 2,
-                  decoration:
-                      InputDecoration(labelText: l10n.eventCancelReasonLabel),
-                ),
-              ],
-            ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(body),
+              const SizedBox(height: 8),
+              Text(l10n.eventCancelPaidNote,
+                  key: const Key('cancel-paid-note')),
+              const SizedBox(height: 12),
+              TextField(
+                controller: reason,
+                buildCounter: charLimitCounter(reason, 300),
+                maxLines: 2,
+                decoration:
+                    InputDecoration(labelText: l10n.eventCancelReasonLabel),
+              ),
+            ],
           ),
           actions: [
             TextButton(
@@ -5068,52 +5066,51 @@ class _ResultEditDialogState extends State<ResultEditDialog> {
     return AlertDialog(
       scrollable: true,
       title: Text(l10n.eventResultEditTitle(widget.name)),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              l10n.eventResultEditHelp,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            l10n.eventResultEditHelp,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
             ),
-            const SizedBox(height: 12),
-            FieldColumn(children: [
-              TextField(
-                controller: _time,
-                keyboardType: TextInputType.datetime,
-                decoration: InputDecoration(
-                  labelText: l10n.eventResultEditTime,
-                  hintText: '1:02:03',
-                  errorText: _invalid ? l10n.eventResultEditTimeInvalid : null,
-                ),
-                onChanged: (_) {
-                  if (_invalid) setState(() => _invalid = false);
-                },
+          ),
+          const SizedBox(height: 12),
+          FieldColumn(children: [
+            TextField(
+              controller: _time,
+              keyboardType: TextInputType.datetime,
+              decoration: InputDecoration(
+                labelText: l10n.eventResultEditTime,
+                hintText: '1:02:03',
+                errorText: _invalid ? l10n.eventResultEditTimeInvalid : null,
               ),
-              DropdownButtonFormField<String>(
-                initialValue: _status,
-                decoration:
-                    InputDecoration(labelText: l10n.eventResultEditStatus),
-                items: [
-                  DropdownMenuItem(
-                      value: 'finished',
-                      child: Text(l10n.eventResultStatusFinished)),
-                  DropdownMenuItem(
-                      value: 'dnf', child: Text(l10n.eventResultStatusDnf)),
-                  DropdownMenuItem(
-                      value: 'dns', child: Text(l10n.eventResultStatusDns)),
-                ],
-                onChanged: (v) => setState(() {
-                  _status = v ?? _status;
-                  _invalid = false;
-                }),
-              ),
-            ]),
-          ],
-        ),
+              onChanged: (_) {
+                if (_invalid) setState(() => _invalid = false);
+              },
+            ),
+            DropdownButtonFormField<String>(
+              initialValue: _status,
+              isExpanded: true,
+              decoration:
+                  InputDecoration(labelText: l10n.eventResultEditStatus),
+              items: [
+                DropdownMenuItem(
+                    value: 'finished',
+                    child: Text(l10n.eventResultStatusFinished)),
+                DropdownMenuItem(
+                    value: 'dnf', child: Text(l10n.eventResultStatusDnf)),
+                DropdownMenuItem(
+                    value: 'dns', child: Text(l10n.eventResultStatusDns)),
+              ],
+              onChanged: (v) => setState(() {
+                _status = v ?? _status;
+                _invalid = false;
+              }),
+            ),
+          ]),
+        ],
       ),
       actions: [
         TextButton(
