@@ -837,10 +837,11 @@ already show.
 `GRAPH_CYCLE_VIA_POINT=on`, a `quiet_strict` ask runs the via-point search
 (`internal/graph/viapoint.go`) first. When that has a loop within 5% of the
 length asked for, padding included, its best is served and nothing else runs.
-Otherwise the far-point search runs too and one function picks from both sets
-(`strictOrder`, `internal/graph/judge.go`); with no loop in the band from
-either, the ask goes on as before to the plain loop, the shorter loop and the
-reason. Unset,
+Otherwise the far-point search, the searches for a shorter loop and the padding
+run too, and one function picks from all of it (`strictOrder`,
+`internal/graph/judge.go`). Only when no strict loop fits is the plain loop looked
+for, and it is served with the reason and the shorter loop as before
+(`searchViaPointFirst`, `internal/graph/strict_via.go`). Unset,
 the answers are the ones served before it: `strict_pin_test.go` holds 27
 synthetic asks to a digest taken from the code before the change.
 
@@ -870,12 +871,18 @@ tries, and no ask served with the switch off was lost.
 **Bounds.** The via-point search gets `GRAPH_CYCLE_VIA_POINT_TRIES` tries (1,000)
 and `GRAPH_CYCLE_VIA_POINT_BUDGET_MS` (1,000) of clock. Tries may use two thirds
 of it and padding has the rest; padding the far-point loops, when that search
-runs, gets the same again. It also ends with the request's context and with the 5
-s limit on everything beyond the first searches. The clock is checked inside
-every leg, and a leg cut short is dropped; what was found by then is judged. The
-seed is fixed, so an ask gets the same loop each time unless the clock cuts it
-short. A setting the service does not recognise leaves the search off and logs an
-error.
+runs, gets the same again. The clock is checked inside every leg, and a leg cut short is dropped; what was
+found by then is judged. The seed is fixed, so an ask gets the same loop each time
+unless the clock cuts it short. A setting the service does not recognise leaves
+the search off and logs an error.
+
+**No ask outlasts the web route,** which gives up on the sidecar at 8 s. Every
+strict search stops 2.5 s into the request and the plain one at 7 s, and a stage
+cut short gives what it had. A far-point search cut short makes the reason
+`undetermined`. A plain search cut short serves its best loop so far, or, with
+none, is a 503 rather than `found: false`, as it says nothing about the streets.
+With the switch off there is no such limit, and the answers and times are the old
+ones.
 
 **Speed.** Plain nodes between two junctions are folded into one edge and each leg
 is aimed at its end (A*), so the search works on junctions rather than on every
@@ -883,50 +890,55 @@ bend in a street.
 
 **What can be seen.** Each strict ask with the switch on logs `strict search` with
 `generator` (`far_point`, `via_point` or `none`), `far_point_run`, `tries`,
-`via_point_ms` and `out_of_time`. Nothing in it says where or how far. The response has no new field.
+`via_point_ms`, `out_of_time` (the tries), `far_point_out_of_time` and
+`plain_out_of_time`. Nothing in it says where or how far. The response has no new field.
 
 **Measured on Virginia** (2026-12-31, Apple M3 Pro, 36 GB, Go 1.27.5;
 `cmd/measure_strict`, 1,000 tries, 1,000 ms budget). 40 random residential starts,
-20 each from seeds 2 and 3, run as two processes side by side on a machine with
-other work (load about 6), so read the times as somewhat high. Another 70 starts
-drawn were passed over for having under 25 km of quiet street in reach, so
-"served" is not a rate for the whole state. Time columns give seed 2 / seed 3.
+20 each from seeds 2 and 3, run as two processes side by side on a busy machine
+(load 12 to 32), so read the times as high. Another 70 starts drawn were passed
+over for having under 25 km of quiet street in reach, so "served" is not a rate
+for the whole state. Time columns give seed 2 / seed 3.
 
-| km | Search | Served, of 40 | Within 5% | p50 ms | p95 ms | Worst ms | Far-point run |
-|---|---|---|---|---|---|---|---|
-| 10 | switch off | 20 | 9 | 125 / 409 | 743 / 1,238 | 746 / 2,918 | 40 |
-| 10 | via-point alone | 20 | 19 | 53 / 39 | 503 / 730 | 681 / 740 | 0 |
-| 10 | switch on | 21 | 19 | 189 / 551 | 684 / 2,058 | 747 / 3,436 | 21 |
-| 21.1 | switch off | 11 | 8 | 1,022 / 1,490 | 6,085 / 5,727 | 6,352 / 5,982 | 40 |
-| 21.1 | via-point alone | 14 | 12 | 98 / 77 | 673 / 673 | 711 / 729 | 0 |
-| 21.1 | switch on | 14 | 12 | 665 / 1,279 | 6,911 / 5,144 | 8,693 / 5,958 | 28 |
+| km | Search | Served strict, of 40 | Plain loop instead | Within 5% | p50 ms | p95 ms | Worst ms | Far-point run | Plain search cut |
+|---|---|---|---|---|---|---|---|---|---|
+| 10 | switch off | 20 | 18 | 9 | 141 / 401 | 788 / 1,452 | 918 / 2,501 | 40 | no limit |
+| 10 | via-point alone | 20 | | 19 | 56 / 38 | 441 / 677 | 680 / 740 | 0 | |
+| 10 | switch on | 21 | 17 | 19 | 195 / 508 | 683 / 1,507 | 794 / 3,358 | 21 | 0 |
+| 21.1 | switch off | 9 | 30 | 6 | 1,088 / 1,854 | 5,778 / 6,169 | 9,086 / 6,994 | 40 | no limit |
+| 21.1 | via-point alone | 14 | | 12 | 96 / 91 | 674 / 673 | 753 / 734 | 0 | |
+| 21.1 | switch on | 14 | 25 | 12 | 709 / 1,487 | 7,001 / 7,001 | 7,001 / 7,001 | 28 | 5 |
 
 | km | Search | Median distance off | Run once | Crossings |
 |---|---|---|---|---|
 | 10 | switch off | 5.22% / 7.85% | 0.764 / 0.764 | 0.77 / 1.14 |
 | 10 | switch on | 0.98% / 1.18% | 0.771 / 0.816 | 0.64 / 0.86 |
-| 21.1 | switch off | 4.99% / 0.08% | 0.755 / 0.617 | 0.29 / 0.50 |
+| 21.1 | switch off | 5.13% / 0.08% | 0.781 / 0.632 | 0.00 / 0.00 |
 | 21.1 | switch on | 1.14% / 3.46% | 0.750 / 0.761 | 0.56 / 0.80 |
 
-- **Why via-point goes first.** An earlier run with the far-point search first
-  (56 starts, seeds 1 to 3, 1,000 tries, 1,500 ms) served 12 half marathons with
-  the switch off, 17 from the via-point search alone and 16 from both: the slow
-  search spent the 5 s limit before the better one started. The via-point search
-  is about 2 to 19 times quicker at the median here and finds more loops within 5%.
+- **The limit holds.** No ask took over 7.0 s, and every ask that got a loop with
+  the switch off got one with it on. At 42.2 km (10 starts, seed 2) the worst was
+  7.0 s against 19.3 s with the switch off, 3 strict against 1, and all 10 got a
+  loop. No far-point search was cut.
+- **The plain search is the slow part, not the far-point one.** Timed alone on the
+  20 starts of seed 2 at 21.1 km, the far-point search took 16 ms at the median
+  and 174 ms at worst; the plain search took 859 ms and 8.0 s. With the switch off
+  the plain search runs before the searches for a shorter loop and the padding, so
+  it eats their 5 s. That is why the served count with the switch off moves
+  with the load on the machine (9 to 11 of 40 at 21.1 km over three runs), and why
+  strict work now comes first.
+- **Why via-point goes first.** With its loops judged after the far-point ones (56
+  starts, seeds 1 to 3, 1,000 tries, 1,500 ms) half marathons served were 12 with
+  the switch off, 17 from the via-point search alone and 16 from both. Alone it
+  finds more loops within 5%, and when it does nothing else has to run.
 - **1,000 tries:** against 200 in those runs, via-point alone served 31 of 56
   against 28 at 10 km and 17 against 14 at 21.1 km, for tens of milliseconds more
-  at the median. **1,000 ms:** against 1,500 on the same 40 starts it lost one 10 km
+  at the median. **1,000 ms:** against 1,500 on these 40 starts it lost one 10 km
   loop from the via-point search alone, which the far-point search then found.
-  With the switch on the served counts were 21 and 14, against 21 and 13 for the
-  earlier order at 1,500 ms.
-- **The slow asks are still slow.** When nothing is within 5% (21 of 40 asks at 10
-  km, 28 at 21.1 km) the far-point search and what follows it run as they do with
-  the switch off, after up to 0.7 s more. So the switch does not lower the worst
-  case, the 10 km median went up, and one 21.1 km ask took 8.7 s, past the 8 s the
-  web route waits.
-- In those 80 asks the far-point search added one served loop (10 km, seed 3).
+- The far-point search and what follows it added one served loop in 80 asks (10
+  km, seed 3), and the 10 km median went up by 54 to 107 ms.
 - **Graph:** 431 MB extract, 14.45 M nodes, 29.9 M directed edges, built in 22 to
-  37 s. About 4.0 to 4.1 GB resident as the build ends, of which 771 MB is live
+  37 s. About 3.9 to 4.1 GB resident as the build ends, of which 771 MB is live
   heap; the rest is the build's garbage, and the searches did not raise the peak.
   `fly.toml` gives the machine 4 GB, which is no margin for this extract.
 
