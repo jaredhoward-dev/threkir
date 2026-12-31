@@ -623,6 +623,9 @@ var inAppOnlyKinds = map[string]bool{
 	// athlete missed training (decisions § 3596). The same awareness note, for
 	// the same reason; a plan can adjust in several weeks running.
 	"plan_adjusted": true,
+	// The runner put that week back after the coach had read of it (decisions
+	// § 3630): the end of the same note, in the same place.
+	"plan_adjustment_reverted": true,
 	// An admin took one of the runner's park course times off the board, or
 	// put it back (decisions § 2630). The notice is bell-only by that
 	// decision: it explains a moderation outcome the runner can already read
@@ -751,7 +754,7 @@ func pathForKind(kind, base string, n NotificationRow) string {
 		// who owns the assigned plan), so the owner-scoped detail page is
 		// correct for each.
 		return planPath(base, n)
-	case "plan_ai_edit", "plan_adjusted":
+	case "plan_ai_edit", "plan_adjusted", "plan_adjustment_reverted":
 		// The recipient is the coach who assigned the plan, not its owner;
 		// /plans/{id} renders the coach's view of an active athlete's plan
 		// (coach_plan_access), which is where the change is to be read.

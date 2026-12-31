@@ -2,9 +2,10 @@
 -- coach assigned adjusts itself like any other, the coach who assigned it is
 -- told with one 'plan_adjusted' notice per plan, and a revert takes back a
 -- notice the coach has not read only when it no longer describes the plan.
+-- What a coach who had read it is told is plan_adjustments_revert_notice_test.
 
 begin;
-select plan(29);
+select plan(30);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -166,7 +167,7 @@ select is_empty(
 select is_empty(
   $$ select 1 from notifications
      where user_id = 'ad3ad3ad-0000-0000-0000-000000000001' and plan_id = 'b3adb3ad-0000-0000-0000-000000000001' $$,
-  'and a revert sends the coach nothing of its own'
+  'and the coach, who never read it, is told nothing'
 );
 
 -- A week that goes back only in part still differs from the coach's plan.
@@ -212,6 +213,14 @@ select results_eq(
   $$ select * from pg_temp.notices('1') $$,
   $$ values (false, 2) $$,
   'leaves both read notices where they are'
+);
+select is(
+  (select count(*)::int from notifications
+   where kind = 'plan_adjustment_reverted' and read_at is null
+     and user_id = 'ad3ad3ad-0000-0000-0000-000000000001'
+     and plan_id = 'b3adb3ad-0000-0000-0000-000000000001'),
+  1,
+  'and tells the coach the week was put back'
 );
 
 -- ── Who is not told, and who is still refused ──────────────────────────────
@@ -279,8 +288,8 @@ reset role;
 select ok(
   not has_function_privilege('authenticated', 'private.notify_coach_of_plan_adjustment(uuid)', 'execute')
   and not has_function_privilege('anon', 'private.notify_coach_of_plan_adjustment(uuid)', 'execute')
-  and not has_function_privilege('authenticated', 'private.withdraw_plan_adjustment_notice(uuid, integer)', 'execute')
-  and not has_function_privilege('anon', 'private.withdraw_plan_adjustment_notice(uuid, integer)', 'execute'),
+  and not has_function_privilege('authenticated', 'private.settle_plan_adjustment_notice(uuid)', 'execute')
+  and not has_function_privilege('anon', 'private.settle_plan_adjustment_notice(uuid)', 'execute'),
   'no client role can call the two notice functions'
 );
 select is(

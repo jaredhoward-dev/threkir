@@ -5865,6 +5865,7 @@ class PlanAdjustmentRow {
   static const String colChanges = 'changes';
   static const String colCreatedAt = 'created_at';
   static const String colRevertedAt = 'reverted_at';
+  static const String colRestoredCount = 'restored_count';
 
   final String id;
   final String planId;
@@ -5875,6 +5876,7 @@ class PlanAdjustmentRow {
   final dynamic changes;
   final DateTime createdAt;
   final DateTime? revertedAt;
+  final int? restoredCount;
 
   const PlanAdjustmentRow({
     required this.id,
@@ -5886,6 +5888,7 @@ class PlanAdjustmentRow {
     required this.changes,
     required this.createdAt,
     this.revertedAt,
+    this.restoredCount,
   });
 
   factory PlanAdjustmentRow.fromJson(Map<String, dynamic> json) => PlanAdjustmentRow(
@@ -5898,6 +5901,7 @@ class PlanAdjustmentRow {
     changes: json['changes'],
     createdAt: parseIsoStrictRequired(json['created_at'], 'created_at'),
     revertedAt: parseIsoStrictValue(json['reverted_at']),
+    restoredCount: (json['restored_count'] as num?)?.toInt(),
   );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -5910,6 +5914,7 @@ class PlanAdjustmentRow {
     colChanges: changes,
     colCreatedAt: createdAt.toIso8601String(),
     colRevertedAt: revertedAt?.toIso8601String(),
+    colRestoredCount: restoredCount,
   };
 
   PlanAdjustmentRow copyWith({
@@ -5922,6 +5927,7 @@ class PlanAdjustmentRow {
     dynamic changes,
     DateTime? createdAt,
     DateTime? revertedAt,
+    int? restoredCount,
   }) => PlanAdjustmentRow(
     id: id ?? this.id,
     planId: planId ?? this.planId,
@@ -5932,6 +5938,7 @@ class PlanAdjustmentRow {
     changes: changes ?? this.changes,
     createdAt: createdAt ?? this.createdAt,
     revertedAt: revertedAt ?? this.revertedAt,
+    restoredCount: restoredCount ?? this.restoredCount,
   );
 }
 

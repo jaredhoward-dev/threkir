@@ -30,6 +30,11 @@ function row(over: Partial<AdjustmentRow> = {}): AdjustmentRow {
 	};
 }
 
+const TWO = [
+	change('w1', state('2026-03-21', 'easy', 6000), state('2026-03-21', 'easy', 5000)),
+	change('w2', state('2026-03-22', 'easy', 6000), state('2026-03-22', 'easy', 5000)),
+];
+
 const COACH = 'coach-1';
 const RUNNER = 'runner-1';
 
@@ -67,12 +72,24 @@ test('coachAdjustmentViews: newest first, with each adjustment\'s lines', () => 
 	assert.equal(views[1].lines[0].after.targetDistanceM, 5000);
 });
 
-test('coachAdjustmentViews: a reverted adjustment stays, marked', () => {
+test('coachAdjustmentViews: a reverted adjustment stays, with what went back', () => {
 	const views = coachAdjustmentViews([
-		row({ id: 'kept', reverted_at: '2026-03-20T09:00:00Z' }),
-		row({ id: 'live', created_at: '2026-03-19T08:00:00Z' }),
+		row({ id: 'all', reverted_at: '2026-03-20T09:00:00Z', restored_count: 2, changes: TWO }),
+		row({ id: 'none', reverted_at: '2026-03-20T09:00:00Z', restored_count: 0, changes: TWO, created_at: '2026-03-19T08:00:00Z' }),
+		row({ id: 'some', reverted_at: '2026-03-20T09:00:00Z', restored_count: 1, changes: TWO, created_at: '2026-03-18T08:00:00Z' }),
+		row({ id: 'old', reverted_at: '2026-03-20T09:00:00Z', restored_count: null, changes: TWO, created_at: '2026-03-17T08:00:00Z' }),
+		row({ id: 'live', restored_count: null, created_at: '2026-03-16T08:00:00Z' }),
 	]);
-	assert.deepEqual(views.map((v) => [v.id, v.reverted]), [['kept', true], ['live', false]]);
+	assert.deepEqual(
+		views.map((v) => [v.id, v.revert]),
+		[
+			['all', { outcome: 'all', restored: 2, total: 2 }],
+			['none', { outcome: 'none', restored: 0, total: 2 }],
+			['some', { outcome: 'some', restored: 1, total: 2 }],
+			['old', { outcome: 'unknown', restored: 0, total: 2 }],
+			['live', null],
+		],
+	);
 });
 
 test('coachAdjustmentViews: a row it cannot read is left out', () => {

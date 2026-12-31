@@ -33,6 +33,9 @@ export interface AdjustmentRow {
 	changes: unknown;
 	created_at: string;
 	reverted_at: string | null;
+	/// How many workouts the revert put back; null on a row reverted before the
+	/// server kept the count.
+	restored_count?: number | null;
 }
 
 export interface AdjustmentLine {

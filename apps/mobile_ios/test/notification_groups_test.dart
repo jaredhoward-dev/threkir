@@ -221,6 +221,19 @@ void main() {
       );
     });
 
+    test('weeks put back collapse per plan, apart from the adjustments', () {
+      final groups = groupNotifications([
+        n(id: 'r1', kind: 'plan_adjustment_reverted', planId: 'p1', createdAt: ago(1000)),
+        n(id: 'a1', kind: 'plan_adjusted', planId: 'p1', createdAt: ago(2000)),
+        n(id: 'r2', kind: 'plan_adjustment_reverted', planId: 'p1', createdAt: ago(3000)),
+        n(id: 'r3', kind: 'plan_adjustment_reverted', planId: 'p2', createdAt: ago(4000)),
+      ], nowMs: now);
+      expect(
+        groups.map((g) => '${g.lead.id}:${g.otherCount}').toList(),
+        ['r1:1', 'a1:0', 'r3:0'],
+      );
+    });
+
     test('join requests collapse per club, edits per event, deleted-event cancels never', () {
       final groups = groupNotifications([
         n(id: 'j1', kind: 'club_join_request', clubId: 'c1', actorId: 'u1', createdAt: ago(1000)),

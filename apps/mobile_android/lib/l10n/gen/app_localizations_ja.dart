@@ -5886,6 +5886,11 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String profileNotifPlanAdjustmentReverted(String name) {
+    return '$nameさんが、あなたが割り当てたプランを元の週のままにしました';
+  }
+
+  @override
   String profileNotifPlanChangeRequest(String name) {
     return '$nameさんが、あなたが割り当てたプランの変更を提案しました';
   }

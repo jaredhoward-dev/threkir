@@ -24,7 +24,7 @@ const LIST_LIMIT = 40;
 export async function listPlanAdjustments(planId: string): Promise<AdjustmentRow[]> {
 	const { data, error } = await supabase
 		.from(TABLES.plan_adjustments)
-		.select('id, trigger, week_index, occurrence_key, changes, created_at, reverted_at')
+		.select('id, trigger, week_index, occurrence_key, changes, created_at, reverted_at, restored_count')
 		.eq('plan_id', planId)
 		.order('created_at', { ascending: false })
 		.limit(LIST_LIMIT);
