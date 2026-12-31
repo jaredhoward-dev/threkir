@@ -738,4 +738,23 @@ void main() {
       isNull,
     );
   });
+
+  test('autoAdjustPlan: a plan started over after a layoff has its first week halved once', () {
+    const pause = AutoAdjustPause(fromIso: '2031-01-20', untilIso: '2031-03-03');
+    final input = _plan(today: '2031-03-03', pause: pause);
+    final result = autoAdjustPlan(input)!;
+    _expectServerRules(input, result);
+    expect(result.weekIndex, 0);
+    expect(result.occurrenceKey, 'pause_return:plan-1:w0');
+    expect(_summary(result), [
+      'w0d0 ramp_after_pause 2031-03-03 easy 6000 -> 2031-03-03 easy 3000',
+      'w0d1 ramp_after_pause 2031-03-04 tempo 8000 -> 2031-03-04 tempo 4000',
+      'w0d2 ramp_after_pause 2031-03-05 easy 6000 -> 2031-03-05 easy 3000',
+      'w0d3 ramp_after_pause 2031-03-06 easy 7000 -> 2031-03-06 easy 3500',
+      'w0d5 ramp_after_pause 2031-03-08 easy 5000 -> 2031-03-08 easy 3000',
+      'w0d6 ramp_after_pause 2031-03-09 long 16000 -> 2031-03-09 long 8000',
+    ]);
+    expect(autoAdjustPlan(_plan(today: '2031-03-04', pause: pause, applied: [result])), isNull);
+    expect(autoAdjustPlan(_plan(today: '2031-03-04', pause: pause, revertedKeys: [result.occurrenceKey])), isNull);
+  });
 }

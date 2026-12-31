@@ -1604,7 +1604,16 @@
 					planId: plan.id,
 					breakOfferQuiet: planBreakQuiet,
 					dismissedPref: breakContext?.dismissedPref,
-					resumed: storedPause(plan, formatISO)
+					resumed: storedPause(plan, formatISO),
+					plan: {
+						startIso: plan.start_date,
+						todayIso: today,
+						trainingDaysIso: workouts.filter((w) => w.kind !== 'rest').map((w) => w.scheduled_date),
+						activities: recentRuns.map((r) => ({
+							dayIso: formatISO(new Date(r.started_at)),
+							type: r.activity_type ?? null
+						}))
+					}
 				})
 			: null
 	);

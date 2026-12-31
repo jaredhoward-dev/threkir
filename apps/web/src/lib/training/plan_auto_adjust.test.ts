@@ -686,3 +686,23 @@ test('autoAdjustPlan: a week put back, in part or whole, is not adjusted again a
 	assert.equal(autoAdjustPlan(putBack), null);
 	assert.equal(autoAdjustPlan(plan({ today: '2031-03-19', missed: days, revertedKeys: [swapped.occurrenceKey] })), null);
 });
+
+test('autoAdjustPlan: a plan started over after a layoff has its first week halved once', () => {
+	const pause = { fromIso: '2031-01-20', untilIso: '2031-03-03' };
+	const input = plan({ today: '2031-03-03', pause });
+	const result = autoAdjustPlan(input);
+	assert.ok(result);
+	assertServerRules(input, result);
+	assert.equal(result.weekIndex, 0);
+	assert.equal(result.occurrenceKey, 'pause_return:plan-1:w0');
+	assert.deepEqual(summary(result), [
+		'w0d0 ramp_after_pause 2031-03-03 easy 6000 -> 2031-03-03 easy 3000',
+		'w0d1 ramp_after_pause 2031-03-04 tempo 8000 -> 2031-03-04 tempo 4000',
+		'w0d2 ramp_after_pause 2031-03-05 easy 6000 -> 2031-03-05 easy 3000',
+		'w0d3 ramp_after_pause 2031-03-06 easy 7000 -> 2031-03-06 easy 3500',
+		'w0d5 ramp_after_pause 2031-03-08 easy 5000 -> 2031-03-08 easy 3000',
+		'w0d6 ramp_after_pause 2031-03-09 long 16000 -> 2031-03-09 long 8000',
+	]);
+	assert.equal(autoAdjustPlan(plan({ today: '2031-03-04', pause, applied: [result] })), null);
+	assert.equal(autoAdjustPlan(plan({ today: '2031-03-04', pause, revertedKeys: [result.occurrenceKey] })), null);
+});
