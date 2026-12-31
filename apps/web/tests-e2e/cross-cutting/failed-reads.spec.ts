@@ -251,6 +251,43 @@ test.describe('failed reads are told, not drawn as empty', () => {
 		await expect(page.locator('.event-row', { hasText: title })).toBeVisible();
 	});
 
+	test('the event page prints no going count it could not read, and Retry reads it', async ({ page, mockRoute }) => {
+		const { id, title } = await addEvent('run');
+		let fail = true;
+		await mockRoute(page, '**/rest/v1/rpc/event_next_instance_going_counts*', (route) =>
+			fail ? route.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"simulated"}' }) : route.fallback()
+		);
+		await page.goto(`/clubs/richmond-run-club/events/${id}`);
+		await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible({ timeout: 15_000 });
+		const unread = page.getByTestId('club-event-going-unread');
+		await expect(unread).toBeVisible();
+		await expect(unread).toContainText('Couldn’t check who’s going.');
+
+		fail = false;
+		await unread.getByRole('button', { name: 'Retry' }).click();
+		await expect(unread).toHaveCount(0, { timeout: 10_000 });
+		await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
+	});
+
+	test('the event page says so when it could not check whether its date was called off', async ({ page, mockRoute }) => {
+		const { id, title } = await addEvent('run');
+		let fail = true;
+		await mockRoute(page, '**/rest/v1/event_exceptions*', (route) =>
+			fail && route.request().method() === 'GET'
+				? route.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"simulated"}' })
+				: route.fallback()
+		);
+		await page.goto(`/clubs/richmond-run-club/events/${id}`);
+		await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible({ timeout: 15_000 });
+		const unread = page.getByTestId('club-event-cancellations-unread');
+		await expect(unread).toBeVisible();
+		await expect(unread).toContainText("Couldn't check whether any date was called off.");
+
+		fail = false;
+		await unread.getByRole('button', { name: 'Retry' }).click();
+		await expect(unread).toHaveCount(0, { timeout: 10_000 });
+	});
+
 	test('an unread invite link offers no new one', async ({ page, mockRoute }) => {
 		const release = await failUntilReleased(mockRoute, page, 'rpc/get_club_invite_token');
 		await page.goto('/clubs/richmond-run-club');

@@ -178,6 +178,7 @@
 	import { waitlistOfferState } from '#lib/social/event_waitlist_offer.ts';
 	import { raceDirectorPrimary, registerButtonDrawn } from '#lib/social/event_primary.ts';
 	import { isPaidPlaceRefusal, sendRsvp } from '#lib/social/rsvp_send.ts';
+	import { unreadEventReads } from '#lib/social/event_unread.ts';
 	import { buildEventIcs, buildEventSeriesIcs, icsFilename } from '#lib/social/event_ics.ts';
 	import { PUBLIC_SITE_URL } from '$app/env/public';
 	import { buildFinisherCertificateSvg, CERT_WIDTH, CERT_HEIGHT } from '#lib/runs/finisher_certificate.ts';
@@ -377,6 +378,13 @@
 	// False when they could not be read. The page still shows, but nothing on
 	// it acts on the occurrence as being on (decisions § 3176).
 	let cancellationsKnown = $state(true);
+	// The viewer's answer is read per date by the summary, whose failure the
+	// instance banner tells; only the count and the called-off dates are told here.
+	let unread = $derived(
+		event
+			? unreadEventReads(event, { signedIn: false, cancellationsKnown })
+			: { count: false, answer: false, calledOff: false }
+	);
 	let showCancelInstance = $state(false);
 	let cancelReason = $state('');
 	let showCancelSeries = $state(false);
@@ -3447,6 +3455,28 @@
 							class="btn btn-outline"
 							onclick={handsFocus(checkGoneAgain, '#main-content h1')}
 							data-testid="event-gone-retry">{m('clubEvent.retry')}</button
+						>
+					</div>
+				{/if}
+				{#if unread.count}
+					<div class="error-banner instance-error" role="alert" data-testid="club-event-going-unread">
+						<span class="material-symbols" aria-hidden="true">error</span>
+						<div>{m('clubHome.goingUnread')}</div>
+						<button
+							class="btn btn-outline"
+							onclick={handsFocus(() => load({ inPlace: true }), ['[data-testid="club-event-going-unread"] button', '#main-content h1'])}
+							>{m('clubEvent.retry')}</button
+						>
+					</div>
+				{/if}
+				{#if unread.calledOff && !isPast}
+					<div class="error-banner instance-error" role="alert" data-testid="club-event-cancellations-unread">
+						<span class="material-symbols" aria-hidden="true">error</span>
+						<div>{m('clubHome.cancellationsUnread')}</div>
+						<button
+							class="btn btn-outline"
+							onclick={handsFocus(() => load({ inPlace: true }), ['[data-testid="club-event-cancellations-unread"] button', '#main-content h1'])}
+							>{m('clubEvent.retry')}</button
 						>
 					</div>
 				{/if}
