@@ -1240,6 +1240,7 @@ export const messages = {
 	"profile.updateFollowError": "Não foi possível atualizar o follow: {error}",
 	"profile.blockError": "Não foi possível bloquear: {error}",
 	"profile.unblockError": "Não foi possível desbloquear: {error}",
+	"profile.followCheckFailed": "Não foi possível verificar quem segue.",
 	"profile.blockCheckFailed": "Não foi possível verificar se bloqueou esta pessoa.",
 	"notificationBell.followRequest": "{name} quer seguir a sua conta",
 	"notificationsList.verbFollowRequest": "{name} quer seguir a sua conta",

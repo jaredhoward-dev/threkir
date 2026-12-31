@@ -1257,6 +1257,7 @@ export const en = {
 	"profile.updateFollowError": "Could not update follow: {error}",
 	"profile.blockError": "Could not block: {error}",
 	"profile.unblockError": "Could not unblock: {error}",
+	"profile.followCheckFailed": "Couldn't check who you follow.",
 	"profile.blockCheckFailed": "Couldn't check whether you've blocked this runner.",
 	"notificationBell.followRequest": "{name} asked to follow you",
 	"notificationsList.verbFollowRequest": "{name} asked to follow you",

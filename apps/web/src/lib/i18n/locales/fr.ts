@@ -1241,6 +1241,7 @@ export const messages = {
 	"profile.updateFollowError": "Impossible de mettre à jour l'abonnement : {error}",
 	"profile.blockError": "Impossible de bloquer : {error}",
 	"profile.unblockError": "Impossible de débloquer : {error}",
+	"profile.followCheckFailed": "Impossible de vérifier qui vous suivez.",
 	"profile.blockCheckFailed": "Impossible de vérifier si vous avez bloqué cette personne.",
 	"notificationBell.followRequest": "{name} souhaite s'abonner à vous",
 	"notificationsList.verbFollowRequest": "{name} souhaite s'abonner à vous",

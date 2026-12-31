@@ -1236,6 +1236,7 @@ export const messages = {
 	"profile.updateFollowError": "フォローを更新できませんでした：{error}",
 	"profile.blockError": "ブロックできませんでした：{error}",
 	"profile.unblockError": "ブロックを解除できませんでした：{error}",
+	"profile.followCheckFailed": "フォロー中のランナーを確認できませんでした。",
 	"profile.blockCheckFailed": "このランナーをブロックしているか確認できませんでした。",
 	"notificationBell.followRequest": "{name}さんがフォローをリクエストしました",
 	"notificationsList.verbFollowRequest": "{name}さんがフォローをリクエストしました",
