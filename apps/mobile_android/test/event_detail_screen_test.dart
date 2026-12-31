@@ -1120,7 +1120,7 @@ void main() {
       addTearDown(() => RaceResultsPoll.clock = DateTime.now);
       final social = await pumpWith(tester, 'finished');
       social.resultsFail = true;
-      for (var i = 0; i < 80; i++) {
+      for (var i = 0; i < 100; i++) {
         await tester.pump(const Duration(minutes: 2));
       }
       expect(
