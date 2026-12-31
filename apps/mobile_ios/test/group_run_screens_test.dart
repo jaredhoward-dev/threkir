@@ -59,9 +59,26 @@ class _Social extends SocialService {
 
   @override
   Future<EventView?> fetchEventById(String eventId) async =>
-      eventReadFails ? throw StateError('event unreadable') : event;
+      eventReadFails ? throw StateError('event unreadable') : _countRead();
+
+  EventView? _countRead() {
+    eventReads++;
+    return event;
+  }
 
   bool eventReadFails = false;
+
+  /// What Retry beside an unread count or answer brings; null changes nothing.
+  EventView? reread;
+  int rereads = 0;
+  int eventReads = 0;
+  int cleared = 0;
+
+  @override
+  Future<EventView> rereadEventAnswers(EventView e) async {
+    rereads++;
+    return reread ?? e;
+  }
 
   /// What the check on the way back answers; null makes it throw.
   bool? there = true;
@@ -97,6 +114,7 @@ class _Social extends SocialService {
 
   @override
   Future<void> clearRsvp(String eventId, DateTime instance) async {
+    cleared++;
     final refusal = rsvpRefusal;
     if (refusal != null) throw refusal;
     if (goneOnceCleared) event = null;
@@ -477,6 +495,91 @@ void main() {
       expect(find.text('Report event'), findsOneWidget);
       expect(find.text('Edit run'), findsNothing);
       expect(find.text('Delete run'), findsNothing);
+    });
+
+    group('a going count and answer that could not be read', () {
+      final row = find.byKey(const ValueKey('group-run-going-unread'));
+      final count = find.byKey(const ValueKey('group-run-going-count'));
+      final going = find.byKey(const ValueKey('group-run-going'));
+      EventView unread() => _run().withAnswers(
+          goingCount: null, viewerRsvp: null, viewerRsvpKnown: false);
+
+      Future<_Social> open(WidgetTester tester) async {
+        final social = page(viewer: 'stranger-1')..event = unread();
+        await tester.pumpWidget(_app(
+            GroupRunScreen(social: social, eventId: 'e1', api: ApiClient())));
+        await tester.pumpAndSettle();
+        return social;
+      }
+
+      testWidgets('the page opens with no number, says so, and sends nothing',
+          (tester) async {
+        final social = await open(tester);
+
+        expect(find.byKey(const ValueKey('group-run-load-error')), findsNothing);
+        expect(find.text('Hosted by Sam'), findsOneWidget);
+        expect(row, findsOneWidget);
+        expect(find.text("Couldn't check who's going."), findsOneWidget);
+        expect(count, findsNothing);
+        expect(find.textContaining('0 going'), findsNothing);
+
+        await tester.tap(going, warnIfMissed: false);
+        await tester.pumpAndSettle();
+        expect(social.going, isEmpty);
+        expect(social.cleared, 0);
+      });
+
+      testWidgets('an unread count alone leaves the answer and its button',
+          (tester) async {
+        final social = page(viewer: 'stranger-1')
+          ..event = _run().withAnswers(
+              goingCount: null, viewerRsvp: null, viewerRsvpKnown: true);
+        await tester.pumpWidget(_app(
+            GroupRunScreen(social: social, eventId: 'e1', api: ApiClient())));
+        await tester.pumpAndSettle();
+        expect(row, findsOneWidget);
+        expect(count, findsNothing);
+
+        await tester.tap(going);
+        await tester.pumpAndSettle();
+        expect(social.going, hasLength(1));
+      });
+
+      testWidgets('Retry reads only those, and draws what it brings',
+          (tester) async {
+        final social = await open(tester);
+        final pageReads = social.eventReads;
+        social.reread = _run().withAnswers(
+            goingCount: 3, viewerRsvp: 'going', viewerRsvpKnown: true);
+
+        await tester
+            .tap(find.descendant(of: row, matching: find.text('Retry')));
+        await tester.pumpAndSettle();
+
+        expect(social.rereads, 1);
+        expect(social.eventReads, pageReads);
+        expect(row, findsNothing);
+        expect(find.text('3 going'), findsOneWidget);
+        expect(
+          find.descendant(of: going, matching: find.byIcon(Icons.check_circle)),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('a Retry that fails again keeps the row', (tester) async {
+        final social = await open(tester);
+
+        await tester
+            .tap(find.descendant(of: row, matching: find.text('Retry')));
+        await tester.pumpAndSettle();
+
+        expect(social.rereads, 1);
+        expect(row, findsOneWidget);
+        expect(count, findsNothing);
+        await tester.tap(going, warnIfMissed: false);
+        await tester.pumpAndSettle();
+        expect(social.going, isEmpty);
+      });
     });
 
     testWidgets('the host gets Edit and Delete, not Report', (tester) async {

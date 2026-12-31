@@ -222,6 +222,26 @@ class EventView {
   /// How many are going to the next occurrence; null when that was not read.
   int? get goingCount => attendeeCountKnown ? attendeeCount : null;
 
+  /// This event with another going count and viewer's answer for its next
+  /// occurrence. A null [goingCount] is a count that was not read.
+  EventView withAnswers({
+    required int? goingCount,
+    required String? viewerRsvp,
+    required bool viewerRsvpKnown,
+  }) =>
+      EventView(
+        row: row,
+        byday: byday,
+        attendeeCount: goingCount ?? 0,
+        attendeeCountKnown: goingCount != null,
+        viewerRsvp: viewerRsvp,
+        viewerRsvpKnown: viewerRsvpKnown,
+        nextInstanceStart: nextInstanceStart,
+        hasLiveOccurrence: hasLiveOccurrence,
+        cancellationsKnown: cancellationsKnown,
+        parkCourse: parkCourse,
+      );
+
   RecurrenceFreq? get freq => recurrenceFromString(row.recurrenceFreq);
 
   EventRecurrence toRecurrence() => EventRecurrence(
@@ -2137,8 +2157,7 @@ class SocialService extends ChangeNotifier {
         .select(_eventSelectCols)
         .eq('club_id', clubId)
         .order('starts_at', ascending: true);
-    final events =
-        await _enrichEvents(rows as List, unreadAnswersAllowed: true);
+    final events = await _enrichEvents(rows as List);
     final now = DateTime.now();
     return events
         .where((e) => e.hasLiveOccurrence && !e.nextInstanceStart.isBefore(now))
@@ -2146,11 +2165,71 @@ class SocialService extends ChangeNotifier {
       ..sort((a, b) => a.nextInstanceStart.compareTo(b.nextInstanceStart));
   }
 
+  /// A going count or viewer's answer that cannot be read marks the event
+  /// ([EventView.attendeeCountKnown], [EventView.viewerRsvpKnown]) instead of
+  /// failing it; the page must not send an answer from an unread one
+  /// (decisions § 3634).
   Future<EventView?> fetchEventById(String eventId) async {
     final row = await _c.from('events').select(_eventSelectCols).eq('id', eventId).maybeSingle();
     if (row == null) return null;
-    final xs = await _enrichEvents([row], unreadAnswersAllowed: false);
+    final xs = await _enrichEvents([row]);
     return xs.isEmpty ? null : xs.first;
+  }
+
+  /// [e] with its going count and the viewer's answer read again, and nothing
+  /// else: the Retry beside an unread one. What still cannot be read stays
+  /// marked unread.
+  Future<EventView> rereadEventAnswers(EventView e) async {
+    final uid = _uid;
+    final at = e.nextInstanceStart;
+    final (count, mine) = await (
+      _readGoingCount(e.row.id, at),
+      uid == null
+          ? Future.value((known: true, status: null as String?))
+          : _readViewerRsvp(e.row.id, uid, at),
+    ).wait;
+    return e.withAnswers(
+      goingCount: count,
+      viewerRsvp: mine.status,
+      viewerRsvpKnown: mine.known,
+    );
+  }
+
+  /// Null when the count could not be read in [sideReadTimeout].
+  Future<int?> _readGoingCount(String id, DateTime at) async {
+    try {
+      final res = await _c
+          .from('event_attendees')
+          .select('event_id')
+          .eq('event_id', id)
+          .eq('status', 'going')
+          .eq('instance_start', instanceStartKey(at))
+          .count()
+          .timeout(sideReadTimeout);
+      return res.count;
+    } catch (e) {
+      debugPrint('going count failed for $id: $e');
+      return null;
+    }
+  }
+
+  Future<({bool known, String? status})> _readViewerRsvp(
+      String id, String uid, DateTime at) async {
+    try {
+      final res = await _c
+          .from('event_attendees')
+          .select('status')
+          .eq('event_id', id)
+          .eq('user_id', uid)
+          .eq('instance_start', instanceStartKey(at))
+          .maybeSingle()
+          .timeout(sideReadTimeout);
+      final s = (res as Map?)?['status'];
+      return (known: true, status: s is String ? s : null);
+    } catch (e) {
+      debugPrint('viewer answer failed for $id: $e');
+      return (known: false, status: null);
+    }
   }
 
   /// Whether the viewer can still read the event. False is the server's own
@@ -2421,14 +2500,7 @@ class SocialService extends ChangeNotifier {
     return out;
   }
 
-  /// With [unreadAnswersAllowed] a going count or viewer answer that cannot
-  /// be read marks its event instead of failing the list. A page that sends
-  /// an answer from what it shows passes false, so it never toggles from a
-  /// state it did not read (decisions § 3625).
-  Future<List<EventView>> _enrichEvents(
-    List<dynamic> rawRows, {
-    required bool unreadAnswersAllowed,
-  }) async {
+  Future<List<EventView>> _enrichEvents(List<dynamic> rawRows) async {
     if (rawRows.isEmpty) return const [];
     final rows = rawRows.cast<Map<String, dynamic>>();
     final ids = <String>[];
@@ -2463,53 +2535,15 @@ class SocialService extends ChangeNotifier {
       live[er.id] = next != null;
     }
 
-    // Fetch going counts for each (event_id, instance_start) pair.
-    final counts = <String, int>{};
+    final counts = <String, int?>{};
     final uid = _uid;
-    final myRsvps = <String, String>{};
-    final countUnread = <String>{};
-    final rsvpUnread = <String>{};
-    Future<T> sideRead<T>(Future<T> read) =>
-        unreadAnswersAllowed ? read.timeout(sideReadTimeout) : read;
-    Future<void> readCount(String id) async {
-      try {
-        final res = await sideRead(_c
-            .from('event_attendees')
-            .select('event_id')
-            .eq('event_id', id)
-            .eq('status', 'going')
-            .eq('instance_start', instanceStartKey(nexts[id]!))
-            .count());
-        counts[id] = res.count;
-      } catch (e) {
-        if (!unreadAnswersAllowed) rethrow;
-        debugPrint('_enrichEvents going count failed for $id: $e');
-        countUnread.add(id);
-      }
-    }
-
-    Future<void> readRsvp(String id, String uid) async {
-      try {
-        final res = await sideRead(_c
-            .from('event_attendees')
-            .select('status')
-            .eq('event_id', id)
-            .eq('user_id', uid)
-            .eq('instance_start', instanceStartKey(nexts[id]!))
-            .maybeSingle());
-        final s = (res as Map?)?['status'];
-        if (s is String) myRsvps[id] = s;
-      } catch (e) {
-        if (!unreadAnswersAllowed) rethrow;
-        debugPrint('_enrichEvents viewer answer failed for $id: $e');
-        rsvpUnread.add(id);
-      }
-    }
-
+    final myRsvps = <String, ({bool known, String? status})>{};
     await Future.wait([
-      for (final id in ids) readCount(id),
+      for (final id in ids)
+        _readGoingCount(id, nexts[id]!).then((n) => counts[id] = n),
       if (uid != null)
-        for (final id in ids) readRsvp(id, uid),
+        for (final id in ids)
+          _readViewerRsvp(id, uid, nexts[id]!).then((a) => myRsvps[id] = a),
     ]);
 
     return [
@@ -2518,9 +2552,9 @@ class SocialService extends ChangeNotifier {
           row: EventRow.fromJson(r),
           byday: _parseByday(r['recurrence_byday']),
           attendeeCount: counts[r['id']] ?? 0,
-          attendeeCountKnown: !countUnread.contains(r['id']),
-          viewerRsvp: myRsvps[r['id']],
-          viewerRsvpKnown: !rsvpUnread.contains(r['id']),
+          attendeeCountKnown: counts[r['id']] != null,
+          viewerRsvp: myRsvps[r['id']]?.status,
+          viewerRsvpKnown: myRsvps[r['id']]?.known ?? true,
           nextInstanceStart: nexts[r['id']]!,
           hasLiveOccurrence: live[r['id']] ?? true,
           cancellationsKnown: cancelledByEvent != null,

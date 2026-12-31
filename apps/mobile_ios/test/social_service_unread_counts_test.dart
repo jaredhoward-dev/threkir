@@ -244,16 +244,64 @@ void main() {
       expect(e?.viewerRsvpKnown, isTrue);
     });
 
-    test('a failed answer read fails the read, so no tap toggles from a guess',
+    test('a failed answer read still reads the event, with the answer unread',
         () async {
+      going = 2;
       rsvpStatus = 500;
+      final e = await read();
+      expect(e?.goingCount, 2);
+      expect(e?.viewerRsvp, isNull);
+      expect(e?.viewerRsvpKnown, isFalse);
+    });
+
+    test('a failed going count still reads the event, with no count',
+        () async {
+      countStatus = 500;
+      answer = 'going';
+      final e = await read();
+      expect(e?.goingCount, isNull);
+      expect(e?.viewerRsvp, 'going');
+    });
+
+    test('an answer that never comes still reads the event', () async {
+      stalled = {'answer'};
+      final e = await quick()
+          .fetchEventById('e1')
+          .timeout(const Duration(seconds: 5));
+      expect(e?.viewerRsvpKnown, isFalse);
+    });
+
+    test('a failed read of the event itself still throws', () async {
+      eventsStatus = 500;
       await expectLater(read(), throwsA(isA<PostgrestException>()));
     });
 
-    test('a failed going count fails the read, so no page shows a 0',
+    test('the reread brings an answer and a count that failed before',
         () async {
       countStatus = 500;
-      await expectLater(read(), throwsA(isA<PostgrestException>()));
+      rsvpStatus = 500;
+      final unread = (await read())!;
+      expect(unread.attendeeCountKnown, isFalse);
+      expect(unread.viewerRsvpKnown, isFalse);
+      countStatus = 200;
+      rsvpStatus = 200;
+      going = 4;
+      answer = 'going';
+      final e =
+          await SocialService.withClient(client).rereadEventAnswers(unread);
+      expect(e.goingCount, 4);
+      expect(e.viewerRsvp, 'going');
+      expect(e.viewerRsvpKnown, isTrue);
+    });
+
+    test('a reread that fails again leaves both unread', () async {
+      countStatus = 500;
+      rsvpStatus = 500;
+      final unread = (await read())!;
+      final e =
+          await SocialService.withClient(client).rereadEventAnswers(unread);
+      expect(e.goingCount, isNull);
+      expect(e.viewerRsvpKnown, isFalse);
     });
   });
 

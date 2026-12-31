@@ -911,6 +911,38 @@ Future<void> _pump(WidgetTester tester) {
   );
 }
 
+/// The event reads, its viewer's answer does not, until the reread.
+class _UnreadAnswerSocial extends _RsvpFailSocial {
+  String? answer;
+  bool rereadWorks = true;
+  int rereads = 0;
+  int eventReads = 0;
+  int cleared = 0;
+
+  @override
+  Future<EventView?> fetchEventById(String eventId) async {
+    eventReads++;
+    return (await super.fetchEventById(eventId))!.withAnswers(
+      goingCount: null,
+      viewerRsvp: null,
+      viewerRsvpKnown: false,
+    );
+  }
+
+  @override
+  Future<EventView> rereadEventAnswers(EventView e) async {
+    rereads++;
+    return rereadWorks
+        ? e.withAnswers(goingCount: 1, viewerRsvp: answer, viewerRsvpKnown: true)
+        : e;
+  }
+
+  @override
+  Future<void> clearRsvp(String eventId, DateTime instance) async {
+    cleared++;
+  }
+}
+
 /// A phone-tall page: the hero holds the RSVP, so what these tests tap lower
 /// down is past the default 600 dp view.
 void _tallTest(String description, WidgetTesterCallback body) =>
@@ -1850,6 +1882,76 @@ void main() {
     _tallTest('no RSVP shows no waitlist line', (tester) async {
       await pumpWith(tester, null);
       expect(find.text('Waitlisted'), findsNothing);
+    });
+  });
+
+  group('EventDetailScreen: an answer that could not be read', () {
+    Future<void> open(WidgetTester tester, _UnreadAnswerSocial social) async {
+      await tester.pumpWidget(_eventApp(social));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+
+    final row = find.byKey(const Key('event-answer-unread'));
+    final going = find.byKey(const Key('event-rsvp-going'));
+    bool off(WidgetTester tester, String label) =>
+        tester
+            .widget<ButtonStyleButton>(find.ancestor(
+              of: find.text(label),
+              matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
+            ))
+            .onPressed ==
+        null;
+
+    _tallTest('the page opens and says so, and no answer can be sent',
+        (tester) async {
+      final social = _UnreadAnswerSocial();
+      await open(tester, social);
+
+      expect(find.text('Saturday Long Run'), findsWidgets);
+      expect(row, findsOneWidget);
+      expect(find.text("Couldn't check who's going."), findsOneWidget);
+      for (final label in ["I'm in", 'Maybe', "Can't make it"]) {
+        expect(off(tester, label), isTrue, reason: label);
+      }
+      await tester.tap(going, warnIfMissed: false);
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(social.rsvpCalls, 0);
+      expect(social.cleared, 0);
+    });
+
+    _tallTest('Retry reads only the answer, and the answer it brings is drawn',
+        (tester) async {
+      final social = _UnreadAnswerSocial()..answer = 'going';
+      await open(tester, social);
+      final pageReads = social.eventReads;
+
+      await tester.tap(find.descendant(of: row, matching: find.text('Retry')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(social.rereads, 1);
+      expect(social.eventReads, pageReads);
+      expect(row, findsNothing);
+      expect(
+        find.descendant(of: going, matching: find.byIcon(Icons.check_circle)),
+        findsOneWidget,
+      );
+      expect(off(tester, "I'm in"), isFalse);
+    });
+
+    _tallTest('a Retry that fails again keeps the row and the buttons off',
+        (tester) async {
+      final social = _UnreadAnswerSocial()..rereadWorks = false;
+      await open(tester, social);
+
+      await tester.tap(find.descendant(of: row, matching: find.text('Retry')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(social.rereads, 1);
+      expect(row, findsOneWidget);
+      expect(off(tester, "I'm in"), isTrue);
     });
   });
 
