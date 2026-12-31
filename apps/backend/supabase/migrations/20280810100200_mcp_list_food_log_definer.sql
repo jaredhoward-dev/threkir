@@ -20,7 +20,7 @@
 -- A call that fails any of them reads no rows, as before: the tool's reply is
 -- built from the flags, not from an error here.
 --
--- Nothing reads the table as the role any more; 20280807100300 closes the
+-- Nothing reads the table as the role any more; 20280810100300 closes the
 -- role's column SELECT there.
 --
 -- ── Locks (docs/backend/migration_locks.md) ──

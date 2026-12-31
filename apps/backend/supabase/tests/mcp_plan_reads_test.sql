@@ -1,5 +1,5 @@
 -- Pins migrations 20280301100000 (decisions § 3105), 20280805100100 and
--- 20280805100200 (§ 3629) and 20280807100100 (§ 3644): the connector's plan
+-- 20280805100200 (§ 3629) and 20280810100100 (§ 3644): the connector's plan
 -- reads.
 --
 --   1. mcp_training_plans returns the token user's active and paused plans and
@@ -120,7 +120,7 @@ select throws_ok($$ select pace_zone from plan_workouts $$, '42501', null, 'cann
 select throws_ok($$ select race_name from plan_workouts $$, '42501', null, 'cannot read a race name directly');
 select throws_ok(
   $$ select id from plan_workouts where id in ('3d000000-0000-4000-8000-000000000a22', '3d000000-0000-4000-8000-000000000a24') $$,
-  '42501', null, 'nor any other plan workout column: the role holds none since 20280807100100');
+  '42501', null, 'nor any other plan workout column: the role holds none since 20280810100100');
 select throws_ok(
   $$ select status from training_plans $$,
   '42501', null, 'nor any other plan column');

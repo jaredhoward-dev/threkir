@@ -7,8 +7,8 @@
 --   2. With a live session, the role reads its user's rows in every table it
 --      holds columns of, and none of another user's, even an athlete it
 --      coaches, a public run, a public session plan or a public gym workout.
---      It holds no column of the three plan tables (20280807100100) or of
---      food_log (20280807100300).
+--      It holds no column of the three plan tables (20280810100100) or of
+--      food_log (20280810100300).
 --   3. It writes nothing, reads no column outside the grants, nothing in
 --      Storage, no settings bag and no gym_workouts.metadata; its preferences
 --      come through mcp_training_prefs() and its follow-along sessions through

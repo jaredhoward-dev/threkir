@@ -154,7 +154,7 @@ select is(
 );
 
 -- 11. A pair the caller is not part of is refused, not answered
--- (20280807100400); the caller's own pair still is.
+-- (20280810100400); the caller's own pair still is.
 select throws_ok(
   $$ select is_blocked_either_way('88888888-8888-8888-8888-888888bbbbbb'::uuid,
                                   '88888888-8888-8888-8888-888888cccccc'::uuid) $$,

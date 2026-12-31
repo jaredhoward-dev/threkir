@@ -1,13 +1,13 @@
 -- The connector's role loses its column SELECT on food_log (decisions § 3645).
 --
--- 20280807100200 made `mcp_list_food_log` SECURITY DEFINER, and it was the
+-- 20280810100200 made `mcp_list_food_log` SECURITY DEFINER, and it was the
 -- last thing that read the table as `mcp_connector`: the `mcp` Edge Function
 -- selects from `runs` and `session_plans` only, no SECURITY INVOKER function
 -- the role may execute reads food_log, the table is not published to
 -- Realtime, and no policy on another table names it.
 --
 -- By column, never `revoke select on <table>`, and from the catalogue rather
--- than a typed list, as 20280807100100 does. A column a select policy on
+-- than a typed list, as 20280810100100 does. A column a select policy on
 -- another table still reads for this role is kept and reported.
 --
 -- The role's policies on food_log stay, so its rows are still closed if a

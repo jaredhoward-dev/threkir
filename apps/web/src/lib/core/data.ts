@@ -9367,7 +9367,7 @@ export async function fetchMyDiscoverableArea(): Promise<string | null> {
 	return (data as string | null) ?? null;
 }
 
-/// The server's cap on `visible_people`'s id list (migration 20280807100000).
+/// The server's cap on `visible_people`'s id list (migration 20280810100000).
 const VISIBLE_PEOPLE_MAX_IDS = 500;
 
 /// The subset of `candidateIds` the viewer may be shown: no block between them

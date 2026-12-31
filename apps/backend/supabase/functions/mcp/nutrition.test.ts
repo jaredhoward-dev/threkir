@@ -323,7 +323,7 @@ Deno.test('the window takes exactly the cap, and the default is a week ending to
 
 /// The live definition of `mcp_list_food_log`.
 async function foodLogFunction(): Promise<string> {
-  const sql = await Deno.readTextFile(new URL('../../migrations/20280807100200_mcp_list_food_log_definer.sql', import.meta.url));
+  const sql = await Deno.readTextFile(new URL('../../migrations/20280810100200_mcp_list_food_log_definer.sql', import.meta.url));
   const start = sql.indexOf('create or replace function public.mcp_list_food_log(');
   assert(start >= 0, 'mcp_list_food_log is no longer defined there');
   return sql.slice(start, sql.indexOf('\n$$;', start));
@@ -336,7 +336,7 @@ Deno.test('the migration the food log tests read is the last to define the funct
     const sql = await Deno.readTextFile(new URL(entry.name, dir));
     if (/create (or replace )?function public\.mcp_list_food_log\(/.test(sql)) defining.push(entry.name);
   }
-  assertEquals(defining.sort().at(-1), '20280807100200_mcp_list_food_log_definer.sql');
+  assertEquals(defining.sort().at(-1), '20280810100200_mcp_list_food_log_definer.sql');
 });
 
 Deno.test('the food log is read newest first, so a cap drops the oldest days, not the newest', async () => {

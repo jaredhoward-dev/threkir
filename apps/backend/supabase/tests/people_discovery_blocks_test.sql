@@ -1,4 +1,4 @@
--- Pins migration 20280807100000 (decisions § 3643): a block hides the pair
+-- Pins migration 20280810100000 (decisions § 3643): a block hides the pair
 -- from each other in People search, suggestions and a pasted profile id, in
 -- both directions, and tells a third runner nothing. visible_people leaves
 -- out a blocked, a shadow-hidden and a missing id alike.

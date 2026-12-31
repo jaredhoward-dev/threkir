@@ -5895,7 +5895,7 @@ class ApiClient {
   }
 
   /// The server's cap on `visible_people`'s id list (migration
-  /// 20280807100000).
+  /// 20280810100000).
   static const _visiblePeopleMaxIds = 500;
 
   /// The subset of [candidateIds] the viewer may be shown: no block between
