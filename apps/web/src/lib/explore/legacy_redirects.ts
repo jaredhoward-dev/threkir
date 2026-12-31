@@ -20,6 +20,50 @@ export const UNDER_ROUTES = 'under=routes';
 export const ROUTES_TAB_EXPLORE_ROUTES = `/explore?show=routes&${UNDER_ROUTES}`;
 export const ROUTES_TAB_EXPLORE_SEGMENTS = `/explore?show=segments&${UNDER_ROUTES}`;
 
+/**
+ * A route page opened from Explore. `from=explore` says where the reader came
+ * from; `under=routes` is added only when that Explore was the Routes tab's
+ * view, so the route page can name the same page browser Back returns to.
+ */
+export function routeHrefFromExplore(routeId: string, exploreParams: { get(name: string): string | null }): string {
+	const href = `/routes/${routeId}?from=explore`;
+	return exploreParams.get('under') === 'routes' ? `${href}&${UNDER_ROUTES}` : href;
+}
+
+export type RouteBackTarget = 'mine' | 'explore';
+
+function sameOriginReferrer(referrer: string, origin: string): URL | null {
+	if (!referrer) return null;
+	try {
+		const url = new URL(referrer);
+		return url.origin === origin ? url : null;
+	} catch {
+		return null;
+	}
+}
+
+/**
+ * Where a route page's back link goes. `from` and `under` are read as an
+ * allow-list and never copied into the link: every result is one of three
+ * fixed paths. The referrer covers a route opened from Explore by a link
+ * that carries no `from`, and counts only from this origin.
+ */
+export function routeBackLink(
+	params: { get(name: string): string | null },
+	referrer: string,
+	origin: string,
+): { href: string; target: RouteBackTarget } {
+	let under: string | null = null;
+	if (params.get('from') === 'explore') {
+		under = params.get('under');
+	} else {
+		const ref = sameOriginReferrer(referrer, origin);
+		if (ref === null || ref.pathname !== '/explore') return { href: '/routes', target: 'mine' };
+		under = ref.searchParams.get('under');
+	}
+	return { href: under === 'routes' ? ROUTES_TAB_EXPLORE_ROUTES : EXPLORE_ROUTES, target: 'explore' };
+}
+
 /** The popular-routes heatmap: route pins, races, the heat and club pins. */
 export const POPULAR_ROUTES = '/explore?show=routes%2Craces%2Cheat&clubs=1';
 

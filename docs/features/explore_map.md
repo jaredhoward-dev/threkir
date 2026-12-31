@@ -47,6 +47,20 @@ switch is this same page with the Segments layer on, with a link to the
 `/segments` catalogue. Below 64rem, and for Explore opened any other way, the
 contract above is unchanged.
 
+**Back from a route.** A route opened from Explore carries where it was opened
+from: `/routes/<id>?from=explore`, and `&under=routes` as well when that
+Explore was the Routes tab's view (`routeHrefFromExplore`). The route page's
+back link reads the two as an allow-list (`routeBackLink`, decisions § 3628)
+and is one of three fixed paths: `/explore?show=routes&under=routes` for
+`from=explore&under=routes`, `/explore?show=routes` for `from=explore` with no
+or any other `under`, and `/routes` for anything else. So the link names the
+same Explore the browser's Back returns to, header and tabs included, and no
+value in the URL is ever copied into it. With no `from`, a same-origin
+`/explore` referrer is read the same way. Both helpers are in
+`apps/web/src/lib/explore/legacy_redirects.ts`, tested in
+`legacy_redirects.test.ts`; the round trip is in
+`tests-e2e/routes/heatmap-filters.spec.ts` (written, not yet run).
+
 **The list column.** The list beside the map is the page's content there, not
 a sheet over a map, so each item in view is a `ListCard` (the layer's colour
 dot, the name, the row's meta line); picking one does what the row does:

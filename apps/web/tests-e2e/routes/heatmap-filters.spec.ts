@@ -52,6 +52,7 @@ type Pin = {
 };
 
 const ROUTES_IN_VIEW = '/explore?show=routes';
+const ROUTES_UNDER_TAB = '/explore?show=routes&under=routes';
 /// Virginia, where the seeded routes live, at a zoom that keeps all six
 /// (they span ~4° of longitude) inside the map beside the list.
 const VA: [number, number] = [-78, 37.9];
@@ -407,6 +408,47 @@ test.describe('Explore routes list (web)', () => {
 		await expect(open).toHaveAttribute('href', `/routes/${id}?from=explore`);
 		await open.click();
 		await expect(page).toHaveURL(new RegExp(`/routes/${id}\\?from=explore$`));
+		await expect(page.locator('a.panel-back')).toHaveAttribute('href', ROUTES_IN_VIEW, { timeout: 15_000 });
+	});
+
+	test('a route opened from Explore under the Routes tab goes back to it, header and tabs intact', async ({ page }) => {
+		await openExploreAt(page, ROUTES_UNDER_TAB, VA, 6);
+		await expect(page.getByTestId('explore-run-surface')).toBeVisible({ timeout: 15_000 });
+		await expect.poll(() => routeRows(page).count(), { timeout: 10_000 }).toBeGreaterThanOrEqual(1);
+
+		const [id] = await routeRowIds(page);
+		await page.getByTestId(`explore-row-routes-${id}`).getByRole('button').click();
+		const open = page.getByTestId('explore-card-open');
+		await expect(open).toHaveAttribute('href', `/routes/${id}?from=explore&under=routes`);
+		await open.click();
+		await expect(page).toHaveURL(new RegExp(`/routes/${id}\\?from=explore&under=routes$`));
+		const back = page.locator('a.panel-back');
+		await expect(back).toHaveAttribute('href', ROUTES_UNDER_TAB, { timeout: 15_000 });
+
+		await page.goBack();
+		await expect(page).toHaveURL(/\/explore\?show=routes&under=routes/);
+		await expect(page.getByTestId('explore-run-surface')).toBeVisible({ timeout: 15_000 });
+		await expect(page.getByTestId('routes-view-nav')).toBeVisible();
+
+		await page.goForward();
+		await expect(back).toHaveAttribute('href', ROUTES_UNDER_TAB, { timeout: 15_000 });
+		await back.click();
+		await expect(page).toHaveURL(/\/explore\?show=routes&under=routes$/);
+		await expect(page.getByTestId('explore-run-surface')).toBeVisible({ timeout: 15_000 });
+		await expect(page.getByTestId('routes-view-nav')).toBeVisible();
+	});
+
+	test('a hand-edited from or under on a route link never leaves the three back links', async ({ page }) => {
+		await openExploreAt(page, ROUTES_IN_VIEW, VA, 6);
+		await expect.poll(() => routeRows(page).count(), { timeout: 10_000 }).toBeGreaterThanOrEqual(1);
+		const [id] = await routeRowIds(page);
+		const back = page.locator('a.panel-back');
+
+		await page.goto(`/routes/${id}?from=${encodeURIComponent('https://example.com/')}&under=routes`);
+		await expect(back).toHaveAttribute('href', '/routes', { timeout: 15_000 });
+
+		await page.goto(`/routes/${id}?from=explore&under=${encodeURIComponent('//example.com')}`);
+		await expect(back).toHaveAttribute('href', ROUTES_IN_VIEW, { timeout: 15_000 });
 	});
 
 	test("selecting a route draws its line on the map; closing the card clears it", async ({ page }) => {
