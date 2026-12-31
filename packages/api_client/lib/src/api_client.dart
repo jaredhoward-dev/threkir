@@ -74,14 +74,21 @@ String? instanceStartKeyOrNull(DateTime? at) =>
     at == null ? null : instanceStartKey(at);
 
 /// What tells one of the caller's runs from another: its id, when, how far and
-/// how long (zero when not stored), and the id the service it came from gave it.
+/// how long (zero when not stored), where it came from, and the id the service
+/// it came from gave it.
 typedef OwnedRunIdentity = ({
   String id,
   DateTime startedAt,
   double distanceMetres,
   Duration duration,
+  RunSource source,
   String? externalId,
 });
+
+/// A run whose stored map an import should look at. [missing]: the file is not
+/// in the account's folder, or is too small to be one. Otherwise the file is
+/// there and the run has no heart rate, which a map that cannot be read hides.
+typedef DoubtfulMap = ({String id, bool missing});
 
 /// Typed client for the Supabase REST API.
 ///
@@ -2223,7 +2230,7 @@ class ApiClient {
           .from(RunRow.table)
           .select('${RunRow.colId}, ${RunRow.colStartedAt}, '
               '${RunRow.colDistanceM}, ${RunRow.colDurationS}, '
-              '${RunRow.colExternalId}')
+              '${RunRow.colSource}, ${RunRow.colExternalId}')
           .eq(RunRow.colUserId, userId),
     );
     return [
@@ -2237,6 +2244,7 @@ class ApiClient {
           distanceMetres: (r[RunRow.colDistanceM] as num?)?.toDouble() ?? 0,
           duration: Duration(
               seconds: (r[RunRow.colDurationS] as num?)?.toInt() ?? 0),
+          source: _runSource(r[RunRow.colSource]),
           externalId: r[RunRow.colExternalId] as String?,
         ),
     ];
@@ -2263,6 +2271,58 @@ class ApiClient {
         r[RunRow.colExternalId] as String: r[RunRow.colId] as String,
     };
   }
+
+  /// The caller's runs that name a map and may have lost it, by external id,
+  /// among those whose external id starts with [prefix] (`strava:`).
+  /// [attachImportedTrack] opens the file and decides. Web's
+  /// `fetchStoredMapIds`.
+  Future<Map<String, DoubtfulMap>> fetchDoubtfulMaps(String prefix) async {
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null) throw Exception('Not authenticated');
+    const average = MetadataKeys.avgBpm;
+    final rows = await _walk(
+      _runRowsOrder,
+      () => _client
+          .from(RunRow.table)
+          .select('${RunRow.colId}, ${RunRow.colStartedAt}, '
+              '${RunRow.colExternalId}, ${RunRow.colHrSeriesUrl}, '
+              '$average:${RunRow.colMetadata}->$average')
+          .eq(RunRow.colUserId, userId)
+          .not(RunRow.colTrackUrl, 'is', null)
+          .matchRegex(
+              RunRow.colExternalId, '^${literalSubstringPattern(prefix)}'),
+    );
+    if (rows.isEmpty) return const {};
+    final stored = <String>{};
+    const page = 1000;
+    for (var offset = 0;; offset += page) {
+      final files = await _client.storage.from(StorageBuckets.runs).list(
+          path: userId, searchOptions: SearchOptions(limit: page, offset: offset));
+      stored.addAll([
+        for (final f in files)
+          if ((_listedBytes(f) ?? _smallestTrackBytes) >= _smallestTrackBytes)
+            f.name,
+      ]);
+      if (files.length < page) break;
+    }
+    return {
+      for (final r in rows)
+        if ((
+          id: r[RunRow.colId] as String,
+          missing: !stored.contains('${r[RunRow.colId]}.json.gz'),
+        )
+            case final map
+            when map.missing ||
+                r[average] == null && r[RunRow.colHrSeriesUrl] == null)
+          r[RunRow.colExternalId] as String: map,
+    };
+  }
+
+  /// The fewest bytes a gzipped track can have: an empty gzip stream is 20.
+  static const _smallestTrackBytes = 21;
+
+  static int? _listedBytes(FileObject file) =>
+      (file.metadata?['size'] as num?)?.toInt();
 
   /// The caller's runs that are still owed photos from an archive, by external
   /// id, among those whose external id starts with [prefix]: the run's id and
@@ -3761,8 +3821,9 @@ class ApiClient {
   /// Give an imported run already on the server the heart-rate series of its
   /// file, gzipped as [fetchHrSeries] reads it. A run that has a series, or
   /// heart rate along its map, or that is not the caller's, is left alone, so a
-  /// repeat writes nothing. A map that cannot be read throws: not knowing is
-  /// not "none" (decisions § 3507). One whose file is gone has none (§ 3523).
+  /// repeat writes nothing. A map that does not load throws: not knowing is
+  /// not "none" (decisions § 3507). One whose file is gone (§ 3523) or corrupt
+  /// (§ 3626) has none.
   /// Nothing is sent without health-data consent, and an answer that cannot
   /// be read throws, as a change of account part-way does (decisions § 2514,
   /// § 3174).
@@ -3819,15 +3880,60 @@ class ApiClient {
   Future<bool> _mapHasHeartRate(
       String userId, String runId, String path) async {
     try {
-      return (await _downloadTrack(path)).any((p) => p.bpm != null);
+      final map = await _storedMap(userId, runId, path);
+      return map.points?.any((p) => p.bpm != null) ?? false;
     } catch (e) {
-      try {
-        if (await _mapIsGone(e, userId, runId, path)) return false;
-      } catch (e) {
-        debugPrint('map of $runId not looked for: ${safeErrorLabel(e)}');
-      }
       throw StateError('the map was not read: ${safeErrorLabel(e)}');
     }
+  }
+
+  /// The map run [runId] names at [path], or null points when its file is gone
+  /// or corrupt; [corrupt] is then the stored file as the folder's list has it,
+  /// null for one that is gone. Throws when that is not known. A download cut
+  /// short is not a corrupt file: the list states the size of the whole one.
+  /// Web's `readStoredMap` has the same rule.
+  Future<({List<Waypoint>? points, FileObject? corrupt})> _storedMap(
+      String userId, String runId, String path) async {
+    final Uint8List bytes;
+    try {
+      bytes = await _client.storage.from(StorageBuckets.runs).download(path);
+    } catch (e) {
+      if (await _mapIsGone(e, userId, runId, path)) {
+        return (points: null, corrupt: null);
+      }
+      rethrow;
+    }
+    final List<int> inflated;
+    try {
+      inflated = gzip.decode(bytes);
+      if (jsonDecode(utf8.decode(inflated)) is! List) {
+        throw const FormatException('the track is not a list');
+      }
+    } on FormatException {
+      final listed = path == _trackPath(userId, runId)
+          ? await _listedTrack(userId, runId)
+          : null;
+      if (listed == null || _listedBytes(listed) != bytes.length) rethrow;
+      return (points: null, corrupt: listed);
+    }
+    return (points: _decodeTrack(inflated), corrupt: null);
+  }
+
+  Future<FileObject?> _listedTrack(String userId, String runId) async {
+    final name = '$runId.json.gz';
+    final files = await _client.storage.from(StorageBuckets.runs).list(
+        path: userId, searchOptions: SearchOptions(search: name, limit: 1));
+    return files.where((f) => f.name == name).firstOrNull;
+  }
+
+  Future<bool> _runNamesMap(String userId, String runId, String path) async {
+    final row = await _client
+        .from(RunRow.table)
+        .select(RunRow.colTrackUrl)
+        .eq(RunRow.colId, runId)
+        .eq(RunRow.colUserId, userId)
+        .maybeSingle();
+    return row?[RunRow.colTrackUrl] == path;
   }
 
   /// Whether the file run [runId] names as its map is gone from Storage, by
@@ -3844,18 +3950,35 @@ class ApiClient {
         !error.message.toLowerCase().contains('object not found')) {
       return false;
     }
-    final name = '$runId.json.gz';
-    if (path != '$userId/$name') return false;
-    final files = await _client.storage.from(StorageBuckets.runs).list(
-        path: userId, searchOptions: SearchOptions(search: name, limit: 1));
-    if (files.any((f) => f.name == name)) return false;
-    final row = await _client
-        .from(RunRow.table)
-        .select(RunRow.colTrackUrl)
-        .eq(RunRow.colId, runId)
-        .eq(RunRow.colUserId, userId)
-        .maybeSingle();
-    return row?[RunRow.colTrackUrl] == path;
+    if (path != _trackPath(userId, runId)) return false;
+    if (await _listedTrack(userId, runId) != null) return false;
+    return _runNamesMap(userId, runId, path);
+  }
+
+  /// Room for a figure rounded elsewhere; a crop worth hiding moves it by more.
+  static const _figuresToleranceMetres = 10;
+
+  /// Whether [from]'s track may stand in for the lost map of the run [row].
+  /// Cropping an activity on Strava rewrites the track and its figures and
+  /// leaves no other mark (decisions § 3412), and an archive downloaded before
+  /// it holds the part the runner took off. So a run from Strava must still
+  /// have the start, time and distance [from] has. A run from elsewhere cannot
+  /// be cropped. Web's `mapFitsRun`.
+  static bool _mapFitsRun(Map<String, dynamic> row, Run from) {
+    if (_runSource(row[RunRow.colSource]) != RunSource.strava) return true;
+    final startedAt = parseIsoStrictValue(row[RunRow.colStartedAt]);
+    // A recompute here keeps the distance the run came with.
+    final metres = [
+      row[RunRow.colDistanceM],
+      row[MetadataKeys.distanceRecordedM],
+    ].whereType<num>();
+    final seconds = (row[RunRow.colDurationS] as num?) ?? 0;
+    return startedAt != null &&
+        startedAt.difference(from.startedAt).abs() <
+            const Duration(seconds: 1) &&
+        (seconds - from.duration.inSeconds).abs() <= 1 &&
+        metres.any((m) =>
+            (m - from.distanceMetres).abs() <= _figuresToleranceMetres);
   }
 
   static const _bestColumns = [
@@ -3868,7 +3991,9 @@ class ApiClient {
   /// Give run [runId], already on the server without a map, the track of
   /// [from] and those bests read from it that the run lacks. Nothing else on
   /// the row is written,
-  /// and a run that has a map, or is not the caller's, is left alone. Heart
+  /// and a run that has a map, or is not the caller's, is left alone. A map
+  /// whose file is gone or corrupt is none, for a track with the run's own
+  /// figures (decisions § 3626). Heart
   /// rate goes up only with consent, as in [saveRun].
   ///
   /// Every client stores a run's track at the same path, so the file goes up
@@ -3891,16 +4016,77 @@ class ApiClient {
     sameUser();
     Future<Map<String, dynamic>?> stored() => _client
         .from(RunRow.table)
-        .select([RunRow.colTrackUrl, ..._bestColumns].join(','))
+        .select([
+          RunRow.colTrackUrl,
+          RunRow.colSource,
+          RunRow.colStartedAt,
+          RunRow.colDurationS,
+          RunRow.colDistanceM,
+          '${MetadataKeys.distanceRecordedM}:'
+              '${RunRow.colMetadata}->${MetadataKeys.distanceRecordedM}',
+          RunRow.colIsPublic,
+          RunRow.colFollowersOnly,
+          ..._bestColumns,
+        ].join(','))
         .eq(RunRow.colId, runId)
         .eq(RunRow.colUserId, userId)
         .maybeSingle();
     var held = await stored();
     sameUser();
     if (held == null) return TrackAttach.noRun;
-    if (held[RunRow.colTrackUrl] != null) return TrackAttach.alreadyThere;
     Future<String> upload({required bool replace}) => _uploadTrack(
         userId: userId, runId: runId, track: source.track, replace: replace);
+    Map<String, dynamic> lackedBests(String path) {
+      final row =
+          runRowFromRun(source, userId: userId, trackUrl: path).toJson();
+      return {
+        for (final best in _bestColumns)
+          if (held![best] == null)
+            if (row[best] case final seconds?) best: seconds,
+      };
+    }
+
+    if (held[RunRow.colTrackUrl] case final String url) {
+      if (url != _trackPath(userId, runId) || !_mapFitsRun(held, from)) {
+        return TrackAttach.alreadyThere;
+      }
+      final map = await _storedMap(userId, runId, url);
+      sameUser();
+      if (map.points != null) return TrackAttach.alreadyThere;
+      if (map.corrupt case final read?) {
+        final now = await _listedTrack(userId, runId);
+        if (now?.updatedAt != read.updatedAt) return TrackAttach.alreadyThere;
+      }
+      sameUser();
+      try {
+        await upload(replace: map.corrupt != null);
+      } on StorageException catch (e) {
+        if (e.statusCode == '409') return TrackAttach.alreadyThere;
+        rethrow;
+      }
+      _storedTracks.remove(url);
+      sameUser();
+      if (!await _runNamesMap(userId, runId, url)) {
+        await _client.storage.from(StorageBuckets.runs).remove([url]);
+        return TrackAttach.noRun;
+      }
+      final bests = lackedBests(url);
+      if (bests.isNotEmpty) {
+        try {
+          await _client
+              .from(RunRow.table)
+              .update(bests)
+              .eq(RunRow.colId, runId)
+              .eq(RunRow.colUserId, userId);
+        } catch (e) {
+          debugPrint('bests of a map put back not saved: ${safeErrorLabel(e)}');
+        }
+      }
+      return held[RunRow.colIsPublic] == true ||
+              held[RunRow.colFollowersOnly] == true
+          ? TrackAttach.storedAndShown
+          : TrackAttach.stored;
+    }
     String path;
     try {
       path = await upload(replace: false);
@@ -3917,16 +4103,9 @@ class ApiClient {
       path = await upload(replace: true);
     }
     sameUser();
-    final row =
-        runRowFromRun(source, userId: userId, trackUrl: path).toJson();
     final linked = await _client
         .from(RunRow.table)
-        .update({
-          RunRow.colTrackUrl: path,
-          for (final best in _bestColumns)
-            if (held[best] == null)
-              if (row[best] case final seconds?) best: seconds,
-        })
+        .update({RunRow.colTrackUrl: path, ...lackedBests(path)})
         .eq(RunRow.colId, runId)
         .eq(RunRow.colUserId, userId)
         .isFilter(RunRow.colTrackUrl, null)
@@ -3948,16 +4127,11 @@ class ApiClient {
   static const _leftOverTrackAge = Duration(minutes: 15);
 
   Future<bool> _trackIsLeftOver(String userId, String runId) async {
-    final name = '$runId.json.gz';
-    final files = await _client.storage.from(StorageBuckets.runs).list(
-        path: userId, searchOptions: SearchOptions(search: name, limit: 1));
-    for (final f in files) {
-      if (f.name != name) continue;
-      final at = parseIsoStrictValue(f.updatedAt);
-      return at != null &&
-          DateTime.now().toUtc().difference(at) > _leftOverTrackAge;
-    }
-    return true;
+    final file = await _listedTrack(userId, runId);
+    if (file == null) return true;
+    final at = parseIsoStrictValue(file.updatedAt);
+    return at != null &&
+        DateTime.now().toUtc().difference(at) > _leftOverTrackAge;
   }
 
   /// What refused a series in [attachImportedHrSeries], when [e] is the
@@ -10407,6 +10581,11 @@ class ApiClient {
   // as compile errors on the consuming fields below, not as silent runtime
   // drift.
 
+  static RunSource _runSource(Object? name) => RunSource.values.firstWhere(
+        (s) => s.name == name,
+        orElse: () => RunSource.app,
+      );
+
   static Run _runFromRow(Map<String, dynamic> row) {
     final r = RunRow.fromJson(row);
     // Stash the storage path on metadata so callers can pass the run back
@@ -10469,10 +10648,7 @@ class ApiClient {
       // Carry the route link through the read so a `linkRunToRoute` isn't
       // silently wiped to null on the next newer-wins merge / saveRun.
       routeId: r.routeId,
-      source: RunSource.values.firstWhere(
-        (s) => s.name == r.source,
-        orElse: () => RunSource.app,
-      ),
+      source: _runSource(r.source),
       externalId: r.externalId,
       metadata: metadata.isEmpty ? null : metadata,
       createdAt: r.createdAt,

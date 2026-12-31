@@ -2470,7 +2470,6 @@ test('a sentence the data layer throws for the reader is an AppError, not Englis
 		'route_delete_impact returned no row',
 		'run count missing from the answer',
 		'race photos could not be signed',
-		'track is not a list',
 		'DNF needs a user_id or a bib',
 		'dm_threads failed: ${error.message}',
 		'fetchDmThread failed: ${error.message}',

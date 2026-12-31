@@ -149,8 +149,14 @@ String fullStravaCsv(List<FullStravaRow> rows, {String? header}) {
 /// A FIT recorded outdoors: five positions a second apart with the watch's
 /// own distance and heart rate, and a generic running session unless
 /// [session] is false (a watch that died before it wrote one). The same bytes
-/// as `gpsFit` in the web test named above.
-Uint8List gpsFit({bool session = true}) {
+/// as `gpsFit` in the web test named above. Without [stream] no record has a
+/// distance.
+Uint8List gpsFit({
+  bool session = true,
+  int points = 5,
+  bool stream = true,
+  int sessionMetres = 44,
+}) {
   List<int> u32(int v) =>
       [v & 0xFF, (v >> 8) & 0xFF, (v >> 16) & 0xFF, (v >> 24) & 0xFF];
   int semicircles(double deg) => (deg * 2147483648 / 180).round();
@@ -167,13 +173,13 @@ Uint8List gpsFit({bool session = true}) {
     [5, 4, 0x86],
     [3, 1, 0x02],
   ]);
-  for (var i = 0; i < 5; i++) {
+  for (var i = 0; i < points; i++) {
     body.addAll([
       0,
       ...u32(t0 + i),
       ...u32(semicircles(51.5 + i * 0.0001)),
       ...u32(semicircles(-0.1278)),
-      ...u32(i * 1100),
+      ...u32(stream ? i * 1100 : 0xFFFFFFFF),
       140 + i,
     ]);
   }
@@ -185,7 +191,7 @@ Uint8List gpsFit({bool session = true}) {
       [7, 4, 0x86],
       [9, 4, 0x86],
     ]);
-    body.addAll([1, ...u32(t0), 1, 0, ...u32(4 * 1000), ...u32(44 * 100)]);
+    body.addAll([1, ...u32(t0), 1, 0, ...u32(4 * 1000), ...u32(sessionMetres * 100)]);
   }
   return Uint8List.fromList([
     12, 0x10, 2140 & 0xFF, 2140 >> 8, ...u32(body.length), ...'.FIT'.codeUnits,

@@ -53,3 +53,12 @@ test('a run says whether it still lacks its map or photos', () => {
 	);
 	assert.deepEqual(toExistingRun(row({ metadata: { import_pending_photos: 'media/a.jpg' } })).pendingPhotos, []);
 });
+
+test('a run whose map file is not in the folder is one to look at', () => {
+	const lost = (track_url: string | null, maps: ReadonlySet<string> | null) => toExistingRun(row({ track_url }), maps).mapMayBeLost;
+	const id = row({}).id;
+	assert.equal(lost('u/r1.json.gz', new Set()), true);
+	assert.equal(lost('u/r1.json.gz', new Set([id])), false);
+	assert.equal(lost('u/r1.json.gz', null), false, 'the folder was not read');
+	assert.equal(lost(null, new Set()), false);
+});

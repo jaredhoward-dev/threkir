@@ -37,7 +37,7 @@ class _Server extends ApiClient {
   String? get userId => 'user-1';
 
   @override
-  Future<bool> fetchHealthDataConsented() async => true;
+  Future<bool> fetchHealthDataConsented() async => consent;
 
   @override
   Future<List<OwnedRunIdentity>> fetchOwnedRunIdentities() async => [
@@ -47,6 +47,7 @@ class _Server extends ApiClient {
             startedAt: DateTime.utc(2000),
             distanceMetres: 1,
             duration: Duration.zero,
+            source: RunSource.strava,
             externalId: ext,
           ),
       ];
@@ -59,6 +60,14 @@ class _Server extends ApiClient {
         if (!e.value && e.key.startsWith(prefix)) e.key: idOf(e.key),
     };
   }
+
+  /// Runs whose stored map may be lost, and what the account answers.
+  final Map<String, DoubtfulMap> doubtful = {};
+  bool consent = true;
+
+  @override
+  Future<Map<String, DoubtfulMap>> fetchDoubtfulMaps(String prefix) async =>
+      doubtful;
 
   @override
   Future<TrackAttach> attachImportedTrack({
@@ -149,7 +158,9 @@ class _Server extends ApiClient {
       ];
 }
 
-FullStravaRow _row(int n, {String file = ''}) => FullStravaRow(
+FullStravaRow _row(int n, {String file = '', double? avgHr}) =>
+    FullStravaRow(
+      avgHr: avgHr,
       id: '$n',
       date: 'Mar $n, 2024, 6:30:00 AM',
       name: 'Run $n',
@@ -464,6 +475,67 @@ void main() {
     expect(server.given, isEmpty);
     expect(service.progress.filledMaps, 0);
     expect((await store.runById(id))!.track, hasLength(2));
+  });
+
+  test('a run whose stored map is lost is offered the archive\'s '
+      '(decisions § 3626)', () async {
+    server.hasMap.addAll({'strava:1': true, 'strava:2': true});
+    server.doubtful['strava:1'] =
+        (id: _Server.idOf('strava:1'), missing: true);
+    final service = await import([
+      _row(1, file: 'activities/1.fit'),
+      _row(2, file: 'activities/2.fit'),
+    ], {
+      'activities/1.fit': gpsFit(),
+      'activities/2.fit': gpsFit(),
+    });
+    expect(server.given.keys, ['server-strava:1']);
+    expect(service.progress.filledMaps, 1);
+  });
+
+  test('a run without heart rate whose row has it has its map looked at, and '
+      'only with consent', () async {
+    final id = _Server.idOf('strava:1');
+    for (final (consent, avgHr, offline, looked) in [
+      (true, 150.0, false, true),
+      (true, null, false, false),
+      (false, 150.0, false, false),
+      (true, 150.0, true, false),
+    ]) {
+      server
+        ..given.clear()
+        ..consent = consent
+        ..uploadsFail = offline
+        ..hasMap['strava:1'] = true
+        ..doubtful['strava:1'] = (id: id, missing: false);
+      final service = await import([
+        _row(1, file: 'activities/1.fit', avgHr: avgHr),
+      ], {
+        'activities/1.fit': gpsFit(),
+      });
+      expect(server.given.keys, looked ? [id] : isEmpty);
+      expect(service.missingMaps.isEmpty, isTrue,
+          reason: 'nothing says its map is lost');
+      expect(service.unreadableMaps.isEmpty, isTrue);
+    }
+  });
+
+  test('a lost map is put back from the copy on this phone', () async {
+    final id = _Server.idOf('strava:1');
+    await store.save(Run(
+      id: id,
+      startedAt: DateTime.utc(2024, 3, 1, 6, 30),
+      duration: const Duration(minutes: 30),
+      distanceMetres: 5000,
+      track: const [Waypoint(lat: 1, lng: 1), Waypoint(lat: 1.01, lng: 1)],
+      source: RunSource.strava,
+      externalId: 'strava:1',
+    ));
+    server.hasMap['strava:1'] = true;
+    server.doubtful['strava:1'] = (id: id, missing: true);
+    await import([_row(1, file: 'activities/1.fit')],
+        {'activities/1.fit': gpsFit()});
+    expect(server.given[id]!.track, hasLength(2));
   });
 
   test('with the runs without a map unread, the import goes on without them',

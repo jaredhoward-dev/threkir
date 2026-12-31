@@ -36,7 +36,10 @@ const repoRoot = resolve(libRoot, '..', '..', '..', '..');
 /// identifier that isn't `runs.metadata` (e.g. a Learn-guide frontmatter bag).
 /// Keep empty until a genuine spurious match appears, and always add a
 /// one-line reason beside the entry.
-const EXEMPT_REFERENCES = new Set<string>();
+const EXEMPT_REFERENCES = new Set<string>([
+	// `listedBytes` in core/data.ts reads a Storage file's own metadata.
+	'size',
+]);
 
 /// Registered key names from the markdown registry: each table row opens
 /// `| \`key\` |`. Same parse as the Dart guard, so the two can't disagree
