@@ -88,6 +88,9 @@ export interface AutoAdjustInput {
 	todayIso: string;
 	/// The pause the runner has just come back from, if any.
 	pause?: { fromIso: string; untilIso: string } | null;
+	/// False when the week after `pause` must not be eased; its days still do not
+	/// count as missed.
+	easeReturn?: boolean;
 	/// The occurrence keys that already have a `plan_adjustments` row in this
 	/// plan, reverted or not. A rule whose key is here proposes nothing.
 	handledKeys?: readonly string[];
@@ -460,7 +463,7 @@ export function autoAdjustPlan(input: AutoAdjustInput): AutoAdjustResult | null 
 	};
 	for (const { wo } of slots) if (isPast(f, wo) && wo.completed) f.doneDays.push(wo.scheduledDate);
 
-	const back = pauseReturn(f);
+	const back = input.easeReturn === false ? null : pauseReturn(f);
 	if (back) return back;
 
 	const gap = hole(f, f.today);

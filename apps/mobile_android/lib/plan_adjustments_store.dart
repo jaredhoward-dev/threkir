@@ -78,8 +78,9 @@ class SupabasePlanAdjustmentsApi implements PlanAdjustmentsApi {
 
   @override
   Future<PlanReturnState> returnState(String planId) async {
-    final row = await _client.rpc('plan_return_state',
-        params: {'p_plan_id': planId}).single();
+    final row = await _client
+        .rpc('plan_return_state', params: {'p_plan_id': planId}, get: true)
+        .single();
     return PlanReturnState(
       spent: row['spent'] as bool,
       easedIds: {...(row['eased_workout_ids'] as List).cast<String>()},

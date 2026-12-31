@@ -3,6 +3,8 @@
 // the plan screen hosts it for the owner only. Web twin:
 // apps/web/tests-e2e/plans/break-reschedule.spec.ts.
 
+import 'dart:io';
+
 import 'package:core_models/core_models.dart' hide Route;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -430,6 +432,31 @@ void main() {
         expect(find.text('Autumn Half'), findsWidgets);
         expect(find.byKey(const Key('planDetailPlanBreak')), findsNothing);
       }
+    });
+
+    testWidgets('an offline phone that holds runs still offers the break',
+        (tester) async {
+      final store = LocalRunStore();
+      final dir = Directory.systemTemp.createTempSync('break_offline_');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      await tester.runAsync(() async {
+        await store.init(overrideDirectory: dir);
+        await store.save(Run(
+          id: 'before',
+          startedAt: DateTime(2026, 5, 1, 7),
+          duration: const Duration(minutes: 30),
+          distanceMetres: 5000,
+          track: const [],
+          source: RunSource.app,
+        ));
+      });
+      await open(tester, _owner,
+          runStore: store, social: _Social(offline: true));
+      await pumpUntil(
+        tester,
+        () => tester.any(find.byKey(const Key('planDetailPlanBreak'))),
+        describe: 'the break card',
+      );
     });
 
     testWidgets('offers nothing to a coach reading the plan', (tester) async {

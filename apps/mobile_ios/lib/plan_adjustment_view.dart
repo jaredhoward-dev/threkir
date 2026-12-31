@@ -290,8 +290,9 @@ class PlanStart {
 /// What `plan_return_state` says about a pause the plan is about to be eased
 /// for.
 class PlanReturnState {
-  /// The runner has been running again since the layoff, or has run its eased
-  /// week, so it eases nothing more.
+  /// The runner has been running again since the layoff stored on the plan
+  /// row, or has run its eased week, so it eases nothing more. It says nothing
+  /// of a break kept since.
   final bool spent;
 
   /// The workouts already eased for this pause.
@@ -327,6 +328,40 @@ AutoAdjustPause? _resumeForStart(AutoAdjustPause? pause, PlanStart plan) {
 bool pauseInReach(AutoAdjustPause? pause, String todayIso) =>
     pause != null &&
     todayIso.compareTo(shiftIsoDate(pause.untilIso, 6)) <= 0;
+
+/// What the engine is told of a pause.
+typedef EngineReturn = ({
+  AutoAdjustPause? pause,
+  bool easeReturn,
+  Set<String> easedIds,
+});
+
+/// Asks the server about [pause] when it can still ease a day. Once the pause
+/// stored on the row is spent, what counts is [pauseIfSpent], the same choice
+/// made without it. With no answer nothing is eased, and everything else the
+/// engine does goes on. Never throws.
+Future<EngineReturn> returnForEngine({
+  required AutoAdjustPause? pause,
+  required AutoAdjustPause? pauseIfSpent,
+  required String todayIso,
+  required Future<PlanReturnState> Function() ask,
+  required void Function(Object error) onError,
+}) async {
+  if (!pauseInReach(pause, todayIso)) {
+    return (pause: pause, easeReturn: true, easedIds: const <String>{});
+  }
+  try {
+    final back = await ask();
+    return (
+      pause: back.spent ? pauseIfSpent : pause,
+      easeReturn: true,
+      easedIds: back.easedIds,
+    );
+  } catch (e) {
+    onError(e);
+    return (pause: pause, easeReturn: false, easedIds: const <String>{});
+  }
+}
 
 /// The engine's `pause`: the later of the pause the plan was last resumed
 /// from ([resumed], from [storedPlanPause]) and the break the runner kept
