@@ -65,7 +65,7 @@ List<String> _play(Map<String, dynamic> c, AppLocalizations l10n) {
   void look() {
     final heard = sessionVoice(memory, steps, pacingSteps, state,
         pacingRemainingS(state, pacingSteps, now, config),
-        catchUp: c['catch_up'] as bool? ?? false);
+        ending: VoiceWord.values.byName(c['ending'] as String? ?? 'complete'));
     memory = heard.memory;
     for (final line in heard.lines) {
       said.add(switch (line) {

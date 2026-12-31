@@ -151,12 +151,19 @@ test.describe('/sessions/[id] - the player speaks', () => {
 		}
 		await page.clock.runFor(1_000);
 		const before = await spokenLines(page);
-		expect(before.at(-1)).toBe('Session complete');
+		// Nothing was done, so it is not called complete.
+		expect(before.at(-1)).toBe('Session summary');
+		await expect(runner).toBeFocused();
 
+		await catchUpButton(runner, 'Side plank').click();
+		await page.clock.runFor(500);
+		await runner.getByTestId('session-catch-up-back').click();
+		// Opened again, it is named again.
 		await catchUpButton(runner, 'Side plank').click();
 		await page.clock.runFor(20_000);
 		await expect(runner.getByRole('heading', { name: 'Partly done' })).toBeFocused();
 		expect((await spokenLines(page)).slice(before.length)).toEqual([
+			'Side plank (Left)', '3',
 			'Side plank (Left)', '3', '2', '1',
 			'Hold. 4 seconds', '3', '2', '1',
 			'Switch sides. Side plank (Right)',

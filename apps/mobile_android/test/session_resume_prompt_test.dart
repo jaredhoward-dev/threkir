@@ -837,6 +837,106 @@ void main() {
       await pumpUntilStoreWritesSettle(tester);
     });
 
+    testWidgets('a session run to its end logs only what was done', (
+      tester,
+    ) async {
+      await toSquat(tester);
+      await press(tester, 'session-done');
+      await press(tester, 'session-summary-save');
+      await pumpUntil(
+        tester,
+        () => gym.workouts.isNotEmpty,
+        describe: 'the session to be logged',
+      );
+      final logged = gym.workouts.single;
+      expect(
+        [
+          for (final s in logged.sets)
+            (s['exercise_name'], s['duration_s'], s['reps']),
+        ],
+        [('Pigeon', 18, null), ('Squat', null, 10)],
+        reason: 'the hold was cut short at 18 s, and Frog was skipped',
+      );
+      final metadata = logged.row['metadata'] as Map;
+      expect(
+        [for (final r in metadata['session_step_results'] as List) r['status']],
+        ['completed', 'skipped', 'completed'],
+      );
+      await pumpUntil(
+        tester,
+        () => resume.records.isEmpty,
+        describe: 'the record to be cleared',
+      );
+      await pumpUntilStoreWritesSettle(tester);
+    });
+
+    Future<void> skipAll(WidgetTester tester, {ThemeData? theme}) async {
+      await open(tester, theme: theme);
+      await tester.tap(find.text('Start session'));
+      await tester.pumpAndSettle();
+      for (var i = 0; i < 3; i++) {
+        await press(tester, 'session-skip');
+      }
+    }
+
+    testWidgets('with everything skipped there is nothing to save, only to do', (
+      tester,
+    ) async {
+      await skipAll(tester);
+      expect(find.text('Session summary'), findsOneWidget);
+      expect(find.text('Nothing is done yet, so there is nothing to save.'),
+          findsOneWidget);
+      expect(find.byKey(const Key('session-summary-save')), findsNothing);
+
+      await pressDoIt(tester, 'i2');
+      await press(tester, 'session-done');
+      expect(find.byKey(const Key('session-summary-save')), findsOneWidget);
+      expect(find.byKey(const Key('session-summary-nothing')), findsNothing);
+    });
+
+    testWidgets('leaving with everything skipped asks nothing and logs nothing', (
+      tester,
+    ) async {
+      await skipAll(tester);
+      await press(tester, 'session-summary-discard');
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.byKey(const Key('session-summary-page')), findsNothing);
+      expect(gym.workouts, isEmpty);
+      expect(resume.records, isEmpty);
+    });
+
+    testWidgets('a finished run with everything skipped is not offered back', (
+      tester,
+    ) async {
+      await skipAll(tester);
+      expect(resume.records, isNotEmpty);
+      await tester.pumpWidget(const SizedBox());
+      await open(tester);
+      await pumpUntil(
+        tester,
+        () => resume.records.isEmpty,
+        describe: 'the empty finished record to be dropped',
+      );
+      expect(find.byKey(const ValueKey('session-resume-offer')), findsNothing);
+    });
+
+    testWidgets('nothing to save fits a 320 dp phone at 2x text', (
+      tester,
+    ) async {
+      await tester.runAsync(loadAppFont);
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await skipAll(tester, theme: AppTheme.light);
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(const Key('session-summary-nothing')).hitTestable(),
+          findsOneWidget);
+      expect(find.byKey(const Key('session-summary-discard')).hitTestable(),
+          findsOneWidget);
+    });
+
     testWidgets('Save is ignored for a moment after the movement runs out', (
       tester,
     ) async {
@@ -982,11 +1082,13 @@ void main() {
 
   group('the pre-Start check-in', () {
     Future<void> runThrough(WidgetTester tester) async {
-      for (var i = 0; i < 3; i++) {
+      for (var i = 0; i < 2; i++) {
         monotonic += 800;
         await tester.tap(find.widgetWithText(OutlinedButton, 'Skip'));
         await tester.pump();
       }
+      monotonic += 800;
+      await tester.tap(find.byKey(const Key('session-done')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('session-summary-save')));
       await pumpUntil(
@@ -1044,11 +1146,13 @@ void main() {
       await open(tester, api: _PlanApi(discipline: discipline));
       await tester.tap(find.text('Start session'));
       await tester.pumpAndSettle();
-      for (var i = 0; i < 3; i++) {
+      for (var i = 0; i < 2; i++) {
         monotonic += 800;
         await tester.tap(find.widgetWithText(OutlinedButton, 'Skip'));
         await tester.pump();
       }
+      monotonic += 800;
+      await tester.tap(find.byKey(const Key('session-done')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('session-summary-save')));
       await pumpUntil(

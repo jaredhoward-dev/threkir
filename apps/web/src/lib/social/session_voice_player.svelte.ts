@@ -12,8 +12,8 @@ import { voiceWords } from './session_voice_words.ts';
 export interface VoiceMoment {
 	/** What is being played; another one is followed from its own beginning. */
 	leg: object;
-	/** One movement again from the summary, not the session. */
-	catchUp: boolean;
+	/** What its last step ends on. */
+	ending: 'complete' | 'summary';
 	steps: SessionStep[];
 	pacing: PacingState;
 	remainingS: number | null;
@@ -100,11 +100,11 @@ export class SessionVoice {
 	#follow(moment: VoiceMoment | null): void {
 		try {
 			if (!moment) return;
-			const { leg, catchUp, steps, pacing, remainingS } = moment;
+			const { leg, ending, steps, pacing, remainingS } = moment;
 			if (leg !== this.#leg) this.#memory = null;
 			this.#leg = leg;
 			const joined = this.#memory === null;
-			const { memory, lines } = sessionVoice(this.#memory, steps, pacing, remainingS, catchUp);
+			const { memory, lines } = sessionVoice(this.#memory, steps, pacing, remainingS, ending);
 			this.#memory = memory;
 			const lang = currentLocale();
 			for (const line of lines) {

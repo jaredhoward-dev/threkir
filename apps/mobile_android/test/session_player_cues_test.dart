@@ -735,6 +735,18 @@ void main() {
         reason: '${FocusManager.instance.primaryFocus}');
   });
 
+  testWidgets('a session with everything skipped is not called complete',
+      (tester) async {
+    final player = _Player(tester, gym);
+    await player.open(items: [_item(0, 'Squat', 'reps'), _item(1, 'Lunge', 'reps')]);
+    for (var i = 0; i < 2; i++) {
+      await player.jump(1);
+      await tester.tap(find.text('Skip'));
+      await tester.pump();
+    }
+    expect(player.spoken.last, 'Session summary');
+  });
+
   for (final button in ['Skip', 'Finish move']) {
     testWidgets('a held Enter on $button moves one step (decisions § 3466)',
         (tester) async {

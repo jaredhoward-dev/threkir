@@ -236,9 +236,9 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
     if (!mounted || record == null || record.planId != widget.planId) return;
     final plan =
         resolveResume(record, _steps, _planVersion, sessionWallClock());
-    if (plan is ResumePartialOnly && !_canSavePartial(record)) {
-      // It can't be resumed and nothing in it was done: there is no choice
-      // to offer.
+    if (plan is! ResumeAt && !_canSavePartial(record)) {
+      // There is nothing to go back to and nothing in it was done: there is
+      // no choice to offer.
       await widget.resumeStore.clear(uid);
       return;
     }
@@ -506,9 +506,8 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
   }
 
   /// Logs the session. The duration is the time actually spent (start to
-  /// finish minus pauses, session_resume.dart), not the plan's estimate, and a
-  /// set is logged per step: every step for a finished run, the completed
-  /// steps for a partial one.
+  /// finish minus pauses, session_resume.dart), not the plan's estimate, and
+  /// the sets are what was done, whichever way the session ended.
   Future<bool> _logSession(
     List<SessionStepResult> results,
     SessionVerdict verdict,
@@ -522,19 +521,6 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
       totalS: _steps.isEmpty ? 0 : _steps.last.cumulativeS,
     );
     final draft = workoutDraftFromSession(expanded, _title, _discipline);
-    final repsByItem = {for (final s in _steps) s.itemId: s.reps};
-    final sets = partial
-        ? [
-            for (final r in results)
-              if (r.kind != SessionItemKind.rest &&
-                  r.status == SessionStepStatus.completed)
-                SessionDraftItem(
-                  exerciseName: r.movementName,
-                  durationS: r.targetDurationS,
-                  reps: repsByItem[r.itemId],
-                ),
-          ]
-        : draft.sets;
     try {
       await widget.gymStore!.createLocal(
         mark: _mark!,
@@ -544,7 +530,7 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
             DateTime.fromMillisecondsSinceEpoch(startedAtMs, isUtc: true),
         durationS: durationS,
         sets: [
-          for (final s in sets)
+          for (final s in setsFromSessionResults(_steps, results))
             (
               exerciseName: s.exerciseName,
               reps: s.reps,
@@ -1389,7 +1375,9 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage>
     try {
       final (:memory, :lines) =
           sessionVoice(_voice, _steps, _pacingSteps, s, remaining,
-              catchUp: _catchingUp);
+              ending: _catchingUp || !_canSave
+                  ? VoiceWord.summary
+                  : VoiceWord.complete);
       _voice = memory;
       for (final line in lines) {
         switch (line) {
@@ -1464,8 +1452,10 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage>
   int get _plannedS =>
       widget.steps.isEmpty ? 0 : widget.steps.last.cumulativeS;
 
+  bool get _canSave => hasCompletedMovement(_results());
+
   void _save() {
-    if (_finished) return;
+    if (_finished || !_canSave) return;
     // A movement that ran out puts Save session where Finish move was.
     final caughtUpMs = _caughtUpMs;
     if (caughtUpMs != null &&
@@ -1511,7 +1501,7 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage>
     if (_held) _togglePauseUnguarded();
     if (_finished) return;
     final l10n = AppLocalizations.of(context);
-    final canSave = hasCompletedMovement(_results());
+    final canSave = _canSave;
     final soFar =
         sessionProgress(widget.outline, widget.steps, _outcomes, null);
     final choice = await showDialog<_EndChoice>(
@@ -1555,7 +1545,9 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage>
     Navigator.of(context).pop(const _StoppedForNow());
   }
 
+  /// With nothing done there is nothing to lose, so nothing to ask.
   Future<void> _confirmDiscard() async {
+    if (!_canSave) return _discard();
     final l10n = AppLocalizations.of(context);
     final discard = await confirmDestructive(
       context,
@@ -1754,6 +1746,50 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage>
     );
   }
 
+  Widget _saveOrDiscard(AppLocalizations l10n) => Row(
+        children: [
+          TextButton(
+            key: const Key('session-summary-discard'),
+            onPressed: _confirmDiscard,
+            style: TextButton.styleFrom(
+                foregroundColor: Theme.of(context).colorScheme.error),
+            child: Text(l10n.sessionRunDiscardConfirm),
+          ),
+          const SizedBox(width: AppSpace.sm),
+          Expanded(
+            child: FilledButton(
+              key: const Key('session-summary-save'),
+              onPressed: _save,
+              style:
+                  FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+              child: Text(l10n.sessionRunSave, textAlign: TextAlign.center),
+            ),
+          ),
+        ],
+      );
+
+  Widget _nothingToSave(AppLocalizations l10n) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            l10n.sessionRunNothingDone,
+            key: const Key('session-summary-nothing'),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: AppSpace.sm),
+          OutlinedButton(
+            key: const Key('session-summary-discard'),
+            onPressed: _confirmDiscard,
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size.fromHeight(52),
+              foregroundColor: Theme.of(context).colorScheme.error,
+            ),
+            child: Text(l10n.sessionRunDiscardConfirm),
+          ),
+        ],
+      );
+
   Widget _summaryPage(AppLocalizations l10n, _SummaryKind kind) {
     final progress =
         sessionProgress(widget.outline, widget.steps, _outcomes, null);
@@ -1762,7 +1798,9 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage>
       key: const Key('session-summary-page'),
       title: progress.done == progress.total
           ? l10n.sessionRunComplete
-          : l10n.sessionRunStatusPartial,
+          : _canSave
+              ? l10n.sessionRunStatusPartial
+              : l10n.sessionRunSummary,
       leading: early
           ? BackButton(
               key: const Key('session-summary-back'), onPressed: _returnToRun)
@@ -1772,27 +1810,7 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage>
               onPressed: _confirmDiscard,
             ),
       bottomBar: PinnedActionBar(
-        child: Row(
-          children: [
-            TextButton(
-              key: const Key('session-summary-discard'),
-              onPressed: _confirmDiscard,
-              style: TextButton.styleFrom(
-                  foregroundColor: Theme.of(context).colorScheme.error),
-              child: Text(l10n.sessionRunDiscardConfirm),
-            ),
-            const SizedBox(width: AppSpace.sm),
-            Expanded(
-              child: FilledButton(
-                key: const Key('session-summary-save'),
-                onPressed: _save,
-                style: FilledButton.styleFrom(
-                    minimumSize: const Size.fromHeight(52)),
-                child: Text(l10n.sessionRunSave, textAlign: TextAlign.center),
-              ),
-            ),
-          ],
-        ),
+        child: _canSave ? _saveOrDiscard(l10n) : _nothingToSave(l10n),
       ),
       body: SessionSummary(
         progress: progress,

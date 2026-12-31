@@ -30,7 +30,7 @@ import {
 interface Case {
 	name: string;
 	wait: boolean;
-	catch_up?: boolean;
+	ending?: 'complete' | 'summary';
 	blocks: SessionPlanBlockInput[];
 	items: SessionPlanItemInput[];
 	play: (number | PacingTap | { jump: number })[];
@@ -59,7 +59,7 @@ function play(c: Case, locale: string): string[] {
 	let memory: VoiceMemory | null = null;
 	const look = () => {
 		const heard = sessionVoice(
-			memory, steps, state, pacingRemainingS(state, steps, now, config), c.catch_up
+			memory, steps, state, pacingRemainingS(state, steps, now, config), c.ending
 		);
 		memory = heard.memory;
 		for (const line of heard.lines) {

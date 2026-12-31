@@ -20,8 +20,8 @@
  *  - Hold or Go belongs to the step that was counted in: a step skipped or
  *    slept past during its lead-in is not started.
  *  - a pause says nothing; what it interrupted goes on from where it was.
- *  - one movement done again from the summary ends by naming the summary, not
- *    the session; its steps are followed with no memory of the others.
+ *  - the end is the player's to name: the session complete, or the summary
+ *    after one movement done again and after a session with nothing done.
  *
  * Dart twin: apps/mobile_android/lib/session_voice.dart — keep in lockstep;
  * both read fixtures/session_voice_cases.json.
@@ -100,7 +100,7 @@ export function sessionVoice(
 	steps: SessionStep[],
 	state: PacingState,
 	remainingS: number | null,
-	catchUp = false
+	ending: 'complete' | 'summary' = 'complete'
 ): { memory: VoiceMemory; lines: VoiceLine[] } {
 	const { index } = state;
 	const paused = state.phase === 'paused';
@@ -109,7 +109,7 @@ export function sessionVoice(
 		const said = memory?.phase === 'done';
 		return {
 			memory: { index, phase: 'done', lastCount: null, owed: [] },
-			lines: said ? [] : [{ parts: [{ say: catchUp ? 'summary' : 'complete' }] }]
+			lines: said ? [] : [{ parts: [{ say: ending }] }]
 		};
 	}
 	const step = steps[index];

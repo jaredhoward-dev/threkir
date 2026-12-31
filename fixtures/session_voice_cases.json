@@ -5,7 +5,7 @@
 		"apps/web/src/lib/social/session_voice.test.ts",
 		"apps/mobile_android/test/session_voice_test.dart"
 	],
-	"schema": "{name, wait, catch_up?, blocks, items, play, lines}: `play` is seconds of quarter-second ticks, a tap, or {jump}: seconds in one tick. `catch_up` plays the case as one movement done again from the summary. `lines` is everything said, by locale, a count as its number.",
+	"schema": "{name, wait, ending?, blocks, items, play, lines}: `play` is seconds of quarter-second ticks, a tap, or {jump}: seconds in one tick. `ending` is what the player ends on, `complete` unless given. `lines` is everything said, by locale, a count as its number.",
 	"cases": [
 		{
 			"name": "a hold twice with a rest between, its cue read once",
@@ -537,9 +537,9 @@
 			}
 		},
 		{
-			"name": "one movement done again from the summary ends by naming the summary",
+			"name": "one movement done again, or nothing done, ends by naming the summary",
 			"wait": false,
-			"catch_up": true,
+			"ending": "summary",
 			"blocks": [],
 			"items": [
 				{

@@ -24,7 +24,7 @@
 		type SessionStepResult,
 		type SessionAdherence
 	} from '#lib/social/session_steps.ts';
-	import { workoutDraftFromSession } from '#lib/social/event_gym_template.ts';
+	import { setsFromSessionResults, workoutDraftFromSession } from '#lib/social/event_gym_template.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import ActionMenu from '#lib/components/ActionMenu.svelte';
 	import type { ActionMenuItem } from '#lib/util/action_menu.ts';
@@ -234,9 +234,9 @@
 		const record = loadSessionResume(uid);
 		if (!record || record.planId !== plan.id) return;
 		const resolved = resolveResume(record, expanded.steps, plan.updated_at, Date.now());
-		if (resolved.mode === 'partial_only' && !hasCompletedMovement(record.results)) {
-			// It can't be resumed and nothing in it was done: there is no
-			// choice to offer.
+		if (resolved.mode !== 'resume' && !hasCompletedMovement(record.results)) {
+			// There is nothing to go back to and nothing in it was done: there
+			// is no choice to offer.
 			forgetRun();
 			return;
 		}
@@ -391,9 +391,8 @@
 	}
 
 	/// Logs the session. The duration is the time actually spent (start to
-	/// finish minus pauses, session_resume.ts), not the plan's estimate, and a
-	/// set is logged per step reached: every step for a finished run, the
-	/// steps with a result for a partial one.
+	/// finish minus pauses, session_resume.ts), not the plan's estimate, and the
+	/// sets are what was done, whichever way the session ended.
 	async function saveSession(
 		results: SessionStepResult[],
 		verdict: SessionAdherence['verdict'],
@@ -412,27 +411,13 @@
 		}
 		savingFinish = true;
 		const draft = workoutDraftFromSession(expanded, plan.title, plan.discipline);
-		const repsByItem = new Map(expanded.steps.map((s) => [s.itemId, s.reps]));
-		const sets = endedEarly
-			? results
-					.filter((r) => r.kind !== 'rest' && r.status === 'completed')
-					.map((r) => ({
-						exercise_name: r.movementName,
-						duration_s: r.targetDurationS,
-						reps: repsByItem.get(r.itemId) ?? null
-					}))
-			: draft.sets;
 		try {
 			await createGymWorkout({
 				id: workoutId ?? undefined,
 				title: draft.title,
 				started_at: new Date(startedAtMs).toISOString(),
 				duration_s: durationS,
-				sets: sets.map((s) => ({
-					exercise_name: s.exercise_name,
-					reps: s.reps,
-					duration_s: s.duration_s
-				})),
+				sets: setsFromSessionResults(expanded.steps, results),
 				metadata: {
 					session_plan_id: plan.id,
 					// snake_case wire shape — must match the Dart writer

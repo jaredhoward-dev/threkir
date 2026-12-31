@@ -146,6 +146,70 @@ test.describe('/sessions/[id] — catch up, and stop for now', () => {
 		expect(sets.map((s) => s.exercise_name).sort()).toEqual(['Frog', 'Frog', 'Pigeon', 'Plank']);
 	});
 
+	test('a session run to its end logs only what was done, for the time it was held', async ({
+		page
+	}) => {
+		const planId = await seedPlan({ ...PLANK, duration_s: 60 }, FROG, PIGEON);
+		await page.goto(`/sessions/${planId}`);
+		const runner = await start(page);
+		await doneOnceRunning(runner);
+		await pressDone(runner);
+		await pressSkip(runner);
+		await pressSkip(runner);
+		await saveSession(runner);
+		await expect(page.getByText('Session saved.')).toBeVisible({ timeout: 10_000 });
+
+		const [workout] = await logged(planId);
+		const sets = (await readRows(
+			'gym_sets of the workout',
+			getAdminClient()
+				.from('gym_sets')
+				.select('exercise_name, reps, duration_s')
+				.eq('workout_id', workout.id)
+				.order('set_index')
+		)) as { exercise_name: string; reps: number | null; duration_s: number | null }[];
+		expect(sets.map((s) => [s.exercise_name, s.reps])).toEqual([
+			['Plank', null],
+			['Frog', 8]
+		]);
+		expect(sets[0].duration_s).toBeLessThan(60);
+		expect(sets[1].duration_s).toBeNull();
+
+		await page.goto(`/gym/${workout.id}`);
+		await expect(page.getByText('Plank').first()).toBeVisible();
+		await expect(page.getByText('Pigeon')).toHaveCount(0);
+	});
+
+	test('with everything skipped there is nothing to save, and leaving logs nothing', async ({
+		page
+	}) => {
+		const planId = await seedPlan(PIGEON, FROG);
+		await page.setViewportSize({ width: 320, height: 640 });
+		await openAtTextSize(page, `/sessions/${planId}`, 32);
+		const runner = await start(page);
+		const skipAll = async () => {
+			for (let i = 0; i < 3; i++) await pressSkip(runner);
+		};
+		await skipAll();
+		await expect(runner.getByRole('heading', { name: 'Session summary' })).toBeFocused();
+		await expect(runner.getByTestId('session-summary-nothing')).toHaveText(
+			'Nothing is done yet, so there is nothing to save.'
+		);
+		await expect(runner.getByTestId('session-summary-save')).toHaveCount(0);
+		expect(await itemsWiderThanScreen(page)).toEqual({ wide: [], cut: [] });
+
+		await page.reload();
+		await expect(page.getByTestId('session-start')).toBeVisible({ timeout: 10_000 });
+		await expect(page.getByTestId('session-resume-offer')).toHaveCount(0);
+
+		await start(page);
+		await skipAll();
+		await runner.getByTestId('session-summary-discard').click();
+		await expect(runner).toBeHidden();
+		await expect(page.getByTestId('session-discard-dialog')).toHaveCount(0);
+		expect(await logged(planId)).toEqual([]);
+	});
+
 	test('ended early, a movement not reached is done first and the session then passes over it', async ({
 		page
 	}) => {
