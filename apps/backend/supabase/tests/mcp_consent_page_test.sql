@@ -90,9 +90,6 @@ as $$
     'past', (select count(*) from public.mcp_plan_workouts(array['5c000000-0000-4000-8000-000000000010'::uuid], current_date - 30, current_date - 5)),
     'notes', (select count(w.notes) from public.mcp_plan_workouts(array['5c000000-0000-4000-8000-000000000010'::uuid], current_date, current_date + 30) w),
     'goal_time', (select count(p.goal_time_seconds) from public.mcp_training_plans() p),
-    'plan_table', (select count(*) from public.training_plans),
-    'week_table', (select count(*) from public.plan_weeks),
-    'workout_table', (select count(*) from public.plan_workouts),
     'laps', (select count(*) from public.mcp_run_laps('5c000000-0000-4000-8000-000000000001')),
     'typed_in', (select count(*) from public.mcp_hand_entered_runs(array['5c000000-0000-4000-8000-000000000001'::uuid])),
     'left_out', (select count(*) from public.mcp_hidden_run_counts(current_date - 30, current_date + 1)),
@@ -106,8 +103,8 @@ $$;
 grant execute on function pg_temp.reach() to mcp_connector;
 create temporary table expected (page integer primary key, reach jsonb not null);
 insert into expected values
-  (1, '{"runs":1,"plans":1,"sessions":1,"session_plans":1,"upcoming":1,"past":0,"notes":0,"goal_time":0,"plan_table":0,"week_table":0,"workout_table":0,"laps":0,"typed_in":0,"left_out":0,"record_marks":0,"gym_table":0,"gym":0,"food":0,"water":0}'),
-  (2, '{"runs":1,"plans":1,"sessions":1,"session_plans":1,"upcoming":1,"past":1,"notes":1,"goal_time":1,"plan_table":1,"week_table":1,"workout_table":2,"laps":1,"typed_in":1,"left_out":1,"record_marks":1,"gym_table":2,"gym":1,"food":1,"water":1}');
+  (1, '{"runs":1,"plans":1,"sessions":1,"session_plans":1,"upcoming":1,"past":0,"notes":0,"goal_time":0,"laps":0,"typed_in":0,"left_out":0,"record_marks":0,"gym_table":0,"gym":0,"food":0,"water":0}'),
+  (2, '{"runs":1,"plans":1,"sessions":1,"session_plans":1,"upcoming":1,"past":1,"notes":1,"goal_time":1,"laps":1,"typed_in":1,"left_out":1,"record_marks":1,"gym_table":2,"gym":1,"food":1,"water":1}');
 grant select on expected to mcp_connector;
 grant usage on schema extensions to mcp_connector;
 

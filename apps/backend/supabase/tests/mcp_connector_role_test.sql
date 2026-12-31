@@ -4,9 +4,10 @@
 --
 --   1. The custom access token hook gives a token carrying `client_id` the
 --      role, and returns a first-party token's event untouched.
---   2. With a live session, the role reads its user's rows in every table the
---      MCP function reads, and none of another user's, even an athlete it
+--   2. With a live session, the role reads its user's rows in every table it
+--      holds columns of, and none of another user's, even an athlete it
 --      coaches, a public run, a public session plan or a public gym workout.
+--      It holds no column of the three plan tables (20280807100100).
 --   3. It writes nothing, reads no column outside the grants, nothing in
 --      Storage, no settings bag and no gym_workouts.metadata; its preferences
 --      come through mcp_training_prefs() and its follow-along sessions through
@@ -139,9 +140,11 @@ set local "request.jwt.claims" = '{"sub":"3c000000-0000-4000-8000-0000000000a1",
 
 select is((select count(*)::int from runs), 1, 'reads only its own run (not the coached athlete''s, not a public one)');
 select is((select id from runs), '3c000000-0000-4000-8000-000000000a01'::uuid, 'the run it reads is its own');
-select is((select count(*)::int from training_plans), 1, 'reads only its own training plan');
-select is((select count(*)::int from plan_weeks), 1, 'reads only its own plan week');
-select is((select count(*)::int from plan_workouts), 1, 'reads only its own plan workout');
+select throws_ok($$ select count(*) from training_plans $$, '42501', null,
+  'cannot read training_plans directly: plans come through mcp_training_plans()');
+select throws_ok($$ select count(*) from plan_weeks $$, '42501', null, 'cannot read plan_weeks directly');
+select throws_ok($$ select count(*) from plan_workouts $$, '42501', null,
+  'cannot read plan_workouts directly: workouts come through mcp_plan_workouts()');
 select is((select count(*)::int from personal_records), 1, 'reads only its own personal record');
 select is((select count(*)::int from personal_records pr join runs r on r.id = pr.run_id), 1,
   'the personal record joins to its run');
@@ -151,16 +154,15 @@ select is((select count(*)::int from session_plan_blocks), 1, 'reads only its ow
 select is((select count(*)::int from session_plan_items), 1, 'reads only its own session plan items');
 select is((select count(*)::int from food_log), 1, 'reads only its own food log, with consent');
 
-select is(
-  (select count(*)::int from plan_workouts w
-     join plan_weeks wk on wk.id = w.week_id
-     join training_plans p on p.id = wk.plan_id
-    where p.user_id = '3c000000-0000-4000-8000-0000000000a1'),
-  1, 'the plan workout read through its week and plan, as list_plan_workouts embeds them');
+select throws_ok(
+  $$ select w.id from plan_workouts w
+       join plan_weeks wk on wk.id = w.week_id
+       join training_plans p on p.id = wk.plan_id
+      where p.user_id = '3c000000-0000-4000-8000-0000000000a1' $$,
+  '42501', null, 'nor a plan workout through its week and plan, as list_plan_workouts once embedded them');
 
 select is(
   (select count(*)::int from runs where user_id = '3c000000-0000-4000-8000-0000000000b2')
-  + (select count(*)::int from training_plans where user_id = '3c000000-0000-4000-8000-0000000000b2')
   + (select count(*)::int from gym_workouts where user_id = '3c000000-0000-4000-8000-0000000000b2')
   + (select count(*)::int from food_log where user_id = '3c000000-0000-4000-8000-0000000000b2')
   + (select count(*)::int from personal_records where user_id = '3c000000-0000-4000-8000-0000000000b2')
@@ -281,8 +283,7 @@ set local role mcp_connector;
 
 -- refusal: a revoked grant is access control expressed as a lifecycle
 select is(
-  (select count(*)::int from runs) + (select count(*)::int from training_plans)
-  + (select count(*)::int from plan_weeks) + (select count(*)::int from plan_workouts)
+  (select count(*)::int from runs)
   + (select count(*)::int from personal_records) + (select count(*)::int from gym_workouts)
   + (select count(*)::int from session_plans) + (select count(*)::int from session_plan_blocks)
   + (select count(*)::int from session_plan_items) + (select count(*)::int from food_log),
@@ -378,8 +379,7 @@ select is_empty(
         and c.relkind in ('r', 'p', 'v', 'm')
         and has_any_column_privilege('mcp_connector', c.oid, 'select')
         and c.oid not in (
-          'public.runs'::regclass, 'public.training_plans'::regclass, 'public.plan_weeks'::regclass,
-          'public.plan_workouts'::regclass, 'public.personal_records'::regclass,
+          'public.runs'::regclass, 'public.personal_records'::regclass,
           'public.gym_workouts'::regclass, 'public.session_plans'::regclass,
           'public.session_plan_blocks'::regclass, 'public.session_plan_items'::regclass,
           'public.food_log'::regclass)
@@ -387,7 +387,7 @@ select is_empty(
           select 1 from pg_policy pol
            where pol.polrelid = c.oid and pol.polname = 'mcp connector reads none'
              and pol.polpermissive = false) $$,
-  'every other public relation the role can select from is closed to it by a restrictive false policy');
+  'every other public relation the role can select from, the plan tables included, is closed to it by a restrictive false policy');
 
 select * from finish();
 rollback;

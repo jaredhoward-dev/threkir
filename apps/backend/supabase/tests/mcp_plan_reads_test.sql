@@ -1,5 +1,6 @@
--- Pins migrations 20280301100000 (decisions § 3105), 20280805100100
--- and 20280805100200 (decisions § 3629): the connector's plan reads.
+-- Pins migrations 20280301100000 (decisions § 3105), 20280805100100 and
+-- 20280805100200 (§ 3629) and 20280807100100 (§ 3644): the connector's plan
+-- reads.
 --
 --   1. mcp_training_plans returns the token user's active and paused plans and
 --      says who wrote each; mcp_plan_workouts returns their workouts with
@@ -9,8 +10,8 @@
 --   3. A workout completed by a run from an excluded source says so, with no
 --      id, date or distance.
 --   4. Another runner's plan, a template, and a revoked grant read nothing.
---   5. The role cannot select a plan's name or a workout's pace zone or race
---      name directly, and no row is hidden from its other columns for them.
+--   5. The role cannot select a plan's name, a workout's pace zone or race
+--      name, or any other column of the plan tables directly.
 begin;
 select plan(32);
 -- What each consent page opens is mcp_consent_page_test.sql's subject.
@@ -117,12 +118,12 @@ select is((select pace_zone from w where id = '3d000000-0000-4000-8000-000000000
 select throws_ok($$ select name from training_plans $$, '42501', null, 'cannot read a plan name directly');
 select throws_ok($$ select pace_zone from plan_workouts $$, '42501', null, 'cannot read a pace zone directly');
 select throws_ok($$ select race_name from plan_workouts $$, '42501', null, 'cannot read a race name directly');
-select is(
-  (select count(*)::int from plan_workouts where id in ('3d000000-0000-4000-8000-000000000a22', '3d000000-0000-4000-8000-000000000a24')),
-  2, 'a direct read of the columns left sees the workouts whose pace zone or race name names heart rate');
-select is(
-  (select array_agg(status::text order by start_date) from training_plans),
-  array['completed', 'active', 'paused'], 'and the columns left on a plan still read');
+select throws_ok(
+  $$ select id from plan_workouts where id in ('3d000000-0000-4000-8000-000000000a22', '3d000000-0000-4000-8000-000000000a24') $$,
+  '42501', null, 'nor any other plan workout column: the role holds none since 20280807100100');
+select throws_ok(
+  $$ select status from training_plans $$,
+  '42501', null, 'nor any other plan column');
 
 -- ── 3. Completion ──
 select is((select (completed, completed_run_id, completed_run_distance_m, completed_by_hidden_run)::text from w where id = '3d000000-0000-4000-8000-000000000a21'),
