@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { charLimit } from '#lib/util/char_limit.svelte.ts';
-	import { EXPLORE_ROUTES } from '#lib/explore/legacy_redirects.ts';
+	import { routeBackLink } from '#lib/explore/legacy_redirects.ts';
 	import SectionHeader from '#lib/components/SectionHeader.svelte';
 	import HelpLink from '#lib/components/help/HelpLink.svelte';
 	import { siteOrigin } from '#lib/core/site_url.ts';
@@ -964,26 +964,17 @@
 		return interp ? [interp.lng, interp.lat] : null;
 	});
 
-	// Send the back link wherever the user came from. Defaults to /routes
-	// (the owner's list); switches to the Explore tab when arriving from
-	// community discovery so the trip back is one click, not two. Prefer
-	// the explicit ?from=explore query param (set by Explore's route card)
-	// because document.referrer is unreliable across browsers and gets
-	// stripped by some Referrer-Policy configurations.
+	// Send the back link wherever the user came from: My routes by default,
+	// the Explore they left (plain, or under the Routes tab) when Explore's
+	// route card said so. The params are preferred to document.referrer,
+	// which some Referrer-Policy configurations strip.
 	let backHref = $state('/routes');
 	let fromExploreNav = $state(false);
 	let backLabel = $derived(fromExploreNav ? m('routeDetail.backExplore') : m('routeDetail.backRoutes'));
 	onMount(() => {
-		const fromParam = new URLSearchParams(window.location.search).get('from');
-		const ref = typeof document !== 'undefined' ? document.referrer : '';
-		const fromExplore =
-			fromParam === 'explore' ||
-			(ref && new URL(ref, window.location.origin).pathname.startsWith('/explore')) ||
-			(ref && new URL(ref, window.location.origin).search.includes('tab=explore'));
-		if (fromExplore) {
-			backHref = EXPLORE_ROUTES;
-			fromExploreNav = true;
-		}
+		const back = routeBackLink(new URLSearchParams(window.location.search), document.referrer, window.location.origin);
+		backHref = back.href;
+		fromExploreNav = back.target === 'explore';
 	});
 </script>
 

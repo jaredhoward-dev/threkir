@@ -113,7 +113,7 @@ test.describe('Explore list column on a wide screen', () => {
 
 		await wash.getByRole('button').click();
 		await expect(page.getByTestId('explore-card-title')).toHaveText('Wash Park Loop');
-		await expect(page.getByTestId('explore-card-open')).toHaveAttribute('href', `/routes/${PINS[1].id}?from=explore`);
+		await expect(page.getByTestId('explore-card-open')).toHaveAttribute('href', `/routes/${PINS[1].id}?from=explore&under=routes`);
 		await page.goBack();
 		await expect(page.getByTestId('explore-card')).toHaveCount(0);
 		await expect(cards.locator('.list-card')).toHaveCount(2);
@@ -160,7 +160,7 @@ test.describe('Explore list column on a wide screen', () => {
 		await expect(found).toHaveCount(1, { timeout: 10_000 });
 		await found.getByRole('button', { name: /Richmond Canal Loop/ }).click();
 		await expect(page.getByTestId('explore-card-title')).toHaveText('Richmond Canal Loop');
-		await expect(page.getByTestId('explore-card-open')).toHaveAttribute('href', `/routes/${FOUND_ROUTE.id}?from=explore`);
+		await expect(page.getByTestId('explore-card-open')).toHaveAttribute('href', `/routes/${FOUND_ROUTE.id}?from=explore&under=routes`);
 	});
 
 	test('overlapping pins list as cards under Which one?, and a card opens that route', async ({ page, mockRoute }) => {
@@ -183,7 +183,7 @@ test.describe('Explore list column on a wide screen', () => {
 
 		await wash.getByRole('button', { name: /Wash Park Loop/ }).click();
 		await expect(page.getByTestId('explore-card-title')).toHaveText('Wash Park Loop');
-		await expect(page.getByTestId('explore-card-open')).toHaveAttribute('href', `/routes/${PINS[1].id}?from=explore`);
+		await expect(page.getByTestId('explore-card-open')).toHaveAttribute('href', `/routes/${PINS[1].id}?from=explore&under=routes`);
 	});
 
 	test('an empty view names the closest route, shows it on the map, and offers to build a route here', async ({
