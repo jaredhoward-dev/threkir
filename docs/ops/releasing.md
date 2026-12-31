@@ -856,6 +856,9 @@ and install from there.
   Migration `20280726200000` ([§ 3533](../architecture/decisions.md)) replaces
   `save_gym_workout_edit` with one that takes two more, optional, arguments:
   older clients call it as before, and newer ones fall back without it.
+  Migration `20280805110000` ([§ 3627](../architecture/decisions.md)) adds
+  `create_gym_workout` and `discard_gym_session`: installed apps go on inserting,
+  and newer clients fall back to that, and to a plain delete, without it.
 - **The stray run file sweep is armed after the backend release**, once its
   dry-run counts have been read ([decisions § 3408](../architecture/decisions.md)).
 - **Strava edits and deletions need `backend@*` before `worker@*`**

@@ -9412,6 +9412,14 @@ export type Database = {
         Args: { p_invitees: string[]; p_title: string }
         Returns: string
       }
+      create_gym_workout: {
+        Args: {
+          p_save_id: string
+          p_sets: Json
+          p_workout: Json
+        }
+        Returns: Json
+      }
       create_live_overlay_token: { Args: never; Returns: string }
       create_training_plan: {
         Args: {
@@ -9488,6 +9496,7 @@ export type Database = {
         Args: { p_provider: string; p_user_id: string }
         Returns: number
       }
+      discard_gym_session: { Args: { p_id: string }; Returns: string }
       discard_plan_change_draft: {
         Args: { p_draft_id: string }
         Returns: undefined
