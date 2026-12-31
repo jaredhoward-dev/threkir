@@ -410,6 +410,7 @@
 
 	/// Back from an early summary: the time spent reading it is not counted.
 	function returnToRun() {
+		if (saving || finished) return;
 		summary = null;
 		caughtUp = false;
 		nowMs = clock();
@@ -587,6 +588,7 @@
 						aria-label={m('session.run.keepGoing')}
 						title={m('session.run.keepGoing')}
 						onclick={returnToRun}
+						aria-disabled={saving}
 						data-testid="session-summary-back"
 					>
 						<span class="material-symbols" aria-hidden="true">arrow_back</span>
