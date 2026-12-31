@@ -924,6 +924,16 @@ ViewerPlace? _viewerPlace(Map<String, dynamic> row, {required bool deleted}) {
   );
 }
 
+/// What a second side read may wait once a first took [spent] of [limit]:
+/// what is left, never less than a quarter of it, so the two in a row end
+/// within a limit and a quarter (decisions § 3635).
+@visibleForTesting
+Duration sideReadWaitLeft(Duration limit, Duration spent) {
+  final left = limit - spent;
+  final least = limit ~/ 4;
+  return left < least ? least : left;
+}
+
 /// All Supabase calls for the social layer. Instances are notifier-backed so
 /// the screens can subscribe to refresh events (joined a club, posted an
 /// update, RSVP'd) without threading callbacks. One instance per app.
@@ -2523,9 +2533,7 @@ class SocialService extends ChangeNotifier {
     // The counts wait only for what the cancellations left of the side-read
     // limit, so the two in a row still end inside a page's own limit
     // (decisions § 3635).
-    final left = sideReadTimeout - spent.elapsed;
-    final least = sideReadTimeout ~/ 4;
-    final wait = left < least ? least : left;
+    final wait = sideReadWaitLeft(sideReadTimeout, spent.elapsed);
     final nexts = <String, DateTime>{};
     final live = <String, bool>{};
     for (final r in rows) {

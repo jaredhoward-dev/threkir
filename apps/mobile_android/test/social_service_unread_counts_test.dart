@@ -259,19 +259,39 @@ void main() {
       expect(e.goingCount, 2);
     });
 
-    test(
-        'cancellations and counts that all stall end well inside two '
-        'side-read waits', () async {
+    test('cancellations and counts that all stall still list the event',
+        () async {
       stalled = {'cancellations', 'count', 'answer'};
-      final service = SocialService.withClient(client,
-          sideReadTimeout: const Duration(seconds: 2));
-      final e = (await service
+      final e = (await quick()
               .fetchUpcomingEvents('club-1')
-              .timeout(const Duration(milliseconds: 3300)))
+              .timeout(const Duration(seconds: 5)))
           .single;
       expect(e.cancellationsKnown, isFalse);
       expect(e.goingCount, isNull);
       expect(e.viewerRsvpKnown, isFalse);
+    });
+
+    test('the counts wait for what the cancellations left, never under a '
+        'quarter of the limit', () {
+      const limit = Duration(seconds: 8);
+      expect(sideReadWaitLeft(limit, Duration.zero), limit);
+      expect(sideReadWaitLeft(limit, const Duration(seconds: 3)),
+          const Duration(seconds: 5));
+      expect(sideReadWaitLeft(limit, const Duration(seconds: 7)),
+          const Duration(seconds: 2));
+      expect(sideReadWaitLeft(limit, limit), const Duration(seconds: 2));
+      expect(sideReadWaitLeft(limit, const Duration(seconds: 30)),
+          const Duration(seconds: 2));
+    });
+
+    test('two stalled side reads in a row end inside the page\'s limit', () {
+      const limit = kBackendSideReadTimeout;
+      for (final spent in [Duration.zero, limit ~/ 2, limit, limit * 2]) {
+        final first = spent > limit ? limit : spent;
+        expect(first + sideReadWaitLeft(limit, first),
+            lessThan(kBackendLoadTimeout),
+            reason: 'after $spent');
+      }
     });
 
     test('the wait for a count is shorter than the page\'s own', () {
