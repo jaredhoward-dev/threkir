@@ -372,10 +372,24 @@
 	.park-courses-frame {
 		/* On a small phone the map is shorter than its whole stack. */
 		--stack-wrap: wrap-reverse;
+		container-type: size;
 		position: relative;
 		width: 100%;
 		height: 100%;
 		min-height: 10rem;
+	}
+	/* A map this short stands the buttons side by side. Whole course goes first
+	   when three columns are wider than the map, then locate when two are: the
+	   zoom pair is the one with no other single-pointer way. */
+	@container (max-height: calc(212px + 2.5rem)) and (max-width: calc(156px + 2rem)) {
+		.park-courses-frame :global(.round) {
+			display: none;
+		}
+	}
+	@container (max-height: calc(212px + 2.5rem)) and (max-width: calc(104px + 1.5rem)) {
+		.park-courses-frame :global(.locate) {
+			display: none;
+		}
 	}
 	.park-courses-map {
 		width: 100%;
