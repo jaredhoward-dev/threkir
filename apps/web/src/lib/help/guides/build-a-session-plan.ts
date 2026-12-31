@@ -80,7 +80,7 @@ export const guide: Guide = {
 				},
 				{
 					type: 'p',
-					text: 'The phone app runs the same follow-along, reads the cues aloud, keeps the screen awake, and keeps time if you switch to another app.'
+					text: 'The phone app runs the same follow-along, reads the cues aloud, keeps the screen awake, and keeps time if you switch to another app. On the web, press the speaker at the top of the player, **Turn on the voice**, to hear what to do and for how long.'
 				}
 			]
 		},

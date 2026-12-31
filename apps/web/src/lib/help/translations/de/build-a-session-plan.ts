@@ -75,7 +75,7 @@ export const translation: GuideTranslation = {
 				},
 				{
 					type: 'p',
-					text: 'Die Handy-App spielt dieselbe Mitmach-Einheit ab, liest die Hinweise vor, hält den Bildschirm wach und läuft weiter, wenn du zu einer anderen App wechselst.',
+					text: 'Die Handy-App spielt dieselbe Mitmach-Einheit ab, liest die Hinweise vor, hält den Bildschirm wach und läuft weiter, wenn du zu einer anderen App wechselst. Im Web drückst du oben auf den Lautsprecher, **Sprachausgabe einschalten**, um zu hören, was zu tun ist und wie lange.',
 				},
 			],
 		},
@@ -118,7 +118,7 @@ export const translation: GuideTranslation = {
 		's3.heading': '273869c12606c741',
 		's3.b0': '88903c7e919a48da',
 		's3.b1': 'eb52c9ffe948e7d3',
-		's3.b2': '4c67ea01c09f80f8',
+		's3.b2': 'a15c92fb040b8db4',
 		's4.heading': '692991f8b622c079',
 		's4.b0.i0': 'f1319aa8413cafdc',
 		's4.b0.i1': '21ced8342dc5228c',

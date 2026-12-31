@@ -7772,6 +7772,16 @@ export const en = {
 	"session.run.checkinBefore": "Check-in before starting",
 	"session.run.secondsOf": "{actual} / {planned} s",
 	"session.run.save": "Save session",
+	"session.voice.next": "Next: {step}",
+	"session.voice.seconds": "{sec, plural, one {# second} other {# seconds}}",
+	"session.voice.minutes": "{min, plural, one {# minute} other {# minutes}}",
+	"session.voice.minutesSeconds": "{minutes} {sec, plural, one {# second} other {# seconds}}",
+	"session.voice.turnOn": "Turn on the voice",
+	"session.voice.turnOff": "Turn off the voice",
+	"session.voice.unsupported": "This browser can't speak.",
+	"session.voice.noVoice": "This device has no voice for your language.",
+	"session.voice.blocked": "Your browser needs a tap before it can speak. Turn on the voice again.",
+	"session.voice.failed": "The voice isn't working. The timer carries on without it.",
 
 	// EventEditor session-plan picker (event_gym_template.ts)
 	"session.event.planPicker": "Session plan",

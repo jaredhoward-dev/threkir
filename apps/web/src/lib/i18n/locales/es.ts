@@ -7753,6 +7753,16 @@ export const messages = {
 	"session.run.checkinBefore": "Valoración antes de empezar",
 	"session.run.secondsOf": "{actual} / {planned} s",
 	"session.run.save": "Guardar sesión",
+	"session.voice.next": "Siguiente: {step}",
+	"session.voice.seconds": "{sec, plural, one {# segundo} other {# segundos}}",
+	"session.voice.minutes": "{min, plural, one {# minuto} other {# minutos}}",
+	"session.voice.minutesSeconds": "{minutes} {sec, plural, one {# segundo} other {# segundos}}",
+	"session.voice.turnOn": "Activar la voz",
+	"session.voice.turnOff": "Desactivar la voz",
+	"session.voice.unsupported": "Este navegador no puede hablar.",
+	"session.voice.noVoice": "Este dispositivo no tiene una voz para tu idioma.",
+	"session.voice.blocked": "Tu navegador solo habla después de un toque. Vuelve a activar la voz.",
+	"session.voice.failed": "La voz no funciona. El reloj sigue sin ella.",
 
 	// EventEditor session-plan picker (event_gym_template.ts)
 	"session.event.planPicker": "Plan de sesión",

@@ -75,7 +75,7 @@ export const translation: GuideTranslation = {
 				},
 				{
 					type: 'p',
-					text: 'La app móvil reproduce la misma sesión guiada, lee las indicaciones en voz alta, mantiene la pantalla encendida y sigue contando el tiempo si cambias a otra app.',
+					text: 'La app móvil reproduce la misma sesión guiada, lee las indicaciones en voz alta, mantiene la pantalla encendida y sigue contando el tiempo si cambias a otra app. En la web, pulsa el altavoz de arriba, **Activar la voz**, para oír qué hacer y durante cuánto tiempo.',
 				},
 			],
 		},
@@ -118,7 +118,7 @@ export const translation: GuideTranslation = {
 		's3.heading': '273869c12606c741',
 		's3.b0': '88903c7e919a48da',
 		's3.b1': 'eb52c9ffe948e7d3',
-		's3.b2': '4c67ea01c09f80f8',
+		's3.b2': 'a15c92fb040b8db4',
 		's4.heading': '692991f8b622c079',
 		's4.b0.i0': 'f1319aa8413cafdc',
 		's4.b0.i1': '21ced8342dc5228c',

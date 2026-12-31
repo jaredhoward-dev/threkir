@@ -33,6 +33,8 @@
 	import SessionExecutionBand from '#lib/components/SessionExecutionBand.svelte';
 	import SessionProgressStrip from '#lib/components/SessionProgressStrip.svelte';
 	import SessionSummary from '#lib/components/SessionSummary.svelte';
+	import SessionVoiceButton from '#lib/components/SessionVoiceButton.svelte';
+	import SessionVoiceNote from '#lib/components/SessionVoiceNote.svelte';
 	import { sessionPhaseStatus } from '#lib/components/session_phase_line.ts';
 	import { sessionProgress, type SessionOutlineBlock } from '#lib/social/session_outline.ts';
 	import type { ActionMenuItem } from '#lib/util/action_menu.ts';
@@ -61,6 +63,7 @@
 		resumeResults,
 		sessionIdleSinceMs
 	} from '#lib/social/session_resume.ts';
+	import { SessionVoice } from '#lib/social/session_voice_player.svelte.ts';
 	import {
 		beginCatchUp,
 		beginSession,
@@ -160,6 +163,8 @@
 	let saving = $state(false);
 	let summaryHeading = $state<HTMLHeadingElement | null>(null);
 	let caughtUpMs: number | null = null;
+	/// The summary up now came from doing one movement again.
+	let caughtUp = $state(false);
 
 	let runnerEl = $state<HTMLDivElement | null>(null);
 	let prevFocus: HTMLElement | null = null;
@@ -211,10 +216,27 @@
 	}
 	const shownPhase = $derived(phase === 'paused' ? pacing.pausedFrom : phase);
 	const remainingS = $derived(pacingRemainingS(pacing, pacingSteps, nowMs, config));
+	const voice = new SessionVoice(() =>
+		summary === 'early' || caughtUp
+			? null
+			: {
+					leg,
+					ending: catchingUp || !canSave ? 'summary' : 'complete',
+					steps,
+					pacing,
+					remainingS
+				}
+	);
 	// Spoken once per phase change by the always-mounted status region; the
 	// countdown itself is a silent role="timer" (decisions § 736).
 	// A movement with repeats also says each hold and rest with its repeat.
-	const phaseStatus = $derived(sessionPhaseStatus(m, current, steps[currentIndex + 1] ?? null, shownPhase));
+	// Empty while the voice is heard: it says the same, and the two would talk
+	// over each other (decisions § 3644).
+	const phaseStatus = $derived(
+		voice.audible
+			? ''
+			: sessionPhaseStatus(m, current, steps[currentIndex + 1] ?? null, shownPhase)
+	);
 	const progress = $derived(
 		sessionProgress(outline, planSteps, outcomes, summary === null ? place.index : null)
 	);
@@ -354,13 +376,17 @@
 		sampleMs = nowMs;
 		play(beginCatchUp({ leg, pacing }, planSteps, itemId, nowMs, config));
 		summary = null;
+		caughtUp = false;
 		report();
 		runnerEl?.focus();
 	}
 
 	function finishCatchUp() {
+		if (pacing.phase === 'done') voice.catchLine();
+		else voice.stop();
 		play(endCatchUp({ leg, pacing }, planSteps, nowMs));
 		caughtUpMs = nowMs;
+		caughtUp = true;
 		report();
 		void showSummary(pacing.phase === 'done' ? 'complete' : 'early');
 	}
@@ -378,12 +404,14 @@
 		confirmEnd = false;
 		summary = kind;
 		await tick();
-		summaryHeading?.focus();
+		// The heading and the voice say the same words.
+		(kind === 'complete' && voice.audible && !caughtUp ? runnerEl : summaryHeading)?.focus();
 	}
 
 	/// Back from an early summary: the time spent reading it is not counted.
 	function returnToRun() {
 		summary = null;
+		caughtUp = false;
 		nowMs = clock();
 		sampleMs = nowMs;
 		keepGoing();
@@ -603,6 +631,7 @@
 						total: progress.total
 					})}
 				</p>
+				<SessionVoiceButton {voice} />
 				<ActionMenu
 					items={menuItems}
 					label={m('session.run.menu')}
@@ -611,6 +640,7 @@
 					testid="session-menu"
 				/>
 			</header>
+			<SessionVoiceNote problem={voice.problem} />
 		{/if}
 		<div class="strip"><SessionProgressStrip {progress} label={stripLabel} /></div>
 
@@ -673,8 +703,14 @@
 	done={soFar.done + soFar.partial}
 	total={soFar.total}
 	{canSave}
-	onreview={() => showSummary('early')}
-	onstop={() => onstop(progressNow())}
+	onreview={() => {
+		voice.stop();
+		void showSummary('early');
+	}}
+	onstop={() => {
+		voice.stop();
+		onstop(progressNow());
+	}}
 	onkeepgoing={keepGoing}
 	ondiscard={discard}
 />
@@ -741,6 +777,20 @@
 		margin: 0;
 		font-weight: 700;
 		text-align: center;
+	}
+	/* In large text on a narrow phone the count takes the line under the
+	   buttons, which no longer leave it a word's width. */
+	@media (max-width: 14rem) {
+		.bar:has(.count) {
+			flex-wrap: wrap;
+		}
+		.count {
+			order: 1;
+			flex-basis: 100%;
+		}
+		.bar > .bar-btn:first-child {
+			margin-inline-end: auto;
+		}
 	}
 	.summary-title {
 		margin: 0;
