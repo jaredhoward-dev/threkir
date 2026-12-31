@@ -133,3 +133,90 @@ func TestTheViaPointSearchStopsWithTheRequest(t *testing.T) {
 		t.Fatalf("a request that is gone still drew %d tries", found.tries)
 	}
 }
+
+// expiring is a context that ends after its Err has been asked a set number of
+// times, so a search can be stopped part way without a clock.
+type expiring struct {
+	context.Context
+	left, after int
+}
+
+func (c *expiring) Err() error {
+	if c.left--; c.left < 0 {
+		c.after++
+		return context.DeadlineExceeded
+	}
+	return nil
+}
+
+func TestTheFarPointAndPlainSearchesStopPartWayAndKeepWhatTheyFound(t *testing.T) {
+	a := spikeAsksFor(spikeKinds[0], 3)[2]
+	outRadius, returnRadius := searchRadii(a.targetM)
+	searches := map[string]func(context.Context) []*Loop{
+		"far-point": func(ctx context.Context) []*Loop {
+			loops, _ := a.g.strictCandidates(ctx, a.src, a.targetM, outRadius, returnRadius, strictMaxCrossings)
+			return loops
+		},
+		"plain": func(ctx context.Context) []*Loop {
+			return a.g.softCandidates(ctx, a.src, a.targetM, outRadius, returnRadius, PrefNone)
+		},
+	}
+	for name, run := range searches {
+		whole := &expiring{Context: context.Background(), left: 1 << 30}
+		all := run(whole)
+		asked := 1<<30 - whole.left
+		cut := &expiring{Context: context.Background(), left: asked / 2}
+		if some := run(cut); len(some) == 0 || len(some) >= len(all) {
+			t.Errorf("%s: stopped half way with %d loops, the whole search finds %d", name, len(some), len(all))
+		}
+		if cut.after > 3 {
+			t.Errorf("%s: went on asking %d times after its time ran out", name, cut.after)
+		}
+	}
+}
+
+func TestNoTimeForTheFarPointSearch(t *testing.T) {
+	plain := 0
+	for _, a := range spikeAsksFor(spikeKinds[2], 12) {
+		res := bothAt(a, ViaPointOptions{Tries: 200, StrictLimit: -1})
+		if res.ViaPoint == nil || !res.ViaPoint.FarPointRun || !res.ViaPoint.FarPointOutOfTime || res.ViaPoint.PlainOutOfTime {
+			t.Fatalf("got %+v, want only the strict searches out of time", res.ViaPoint)
+		}
+		if res.Strict != nil || res.StrictFallback != StrictUndetermined || res.Unfinished {
+			t.Fatalf("got reason %q, unfinished %v, want undetermined", res.StrictFallback, res.Unfinished)
+		}
+		want := a.g.searchCycle(context.Background(), a.g.lat[a.src], a.g.lng[a.src], a.targetM, PrefNone)
+		if (res.Best == nil) != (want.Best == nil) {
+			t.Fatal("the plain search does not answer as it does alone")
+		}
+		if res.Best != nil {
+			plain++
+			if !slices.Equal(res.Best.path, want.Best.path) {
+				t.Fatal("the plain loop served is not the plain search's")
+			}
+		}
+		if res = bothAt(a, ViaPointOptions{Tries: 200, StrictLimit: -1, PlainLimit: -1}); res.Best != nil || !res.Unfinished || !res.ViaPoint.PlainOutOfTime {
+			t.Fatalf("with no time at all: best %v, unfinished %v", res.Best, res.Unfinished)
+		}
+	}
+	if plain == 0 {
+		t.Fatal("no ask was given a plain loop")
+	}
+}
+
+// The via-point loop is in the band but not within 5%, so the far-point search is
+// wanted, and has no time.
+func TestAFarPointSearchOutOfTimeLeavesTheViaPointLoop(t *testing.T) {
+	g, _ := BuildTestSpurRing(40.0, -77.0)
+	src, _ := g.NearestNode(40.0, -77.0)
+	loops, best, _ := g.viaPointFirst(context.Background(), src, 1300, ViaPointOptions{Tries: 50}, &ViaPointStats{})
+	if len(loops) == 0 || best == nil || nearAsked(best.Loop.DistanceM, 1300) {
+		t.Fatalf("the 1200 m ring has to be in the band of 1300 m and not within 5%%: got %v", best)
+	}
+	gone, cancel := context.WithCancel(context.Background())
+	cancel()
+	far, _ := g.strictCandidates(gone, src, 1300, 2000, 2600, strictMaxCrossings)
+	if got := g.judgeWithFar(gone, best, far, 1300, ViaPointOptions{Tries: 50}); len(far) != 0 || got != best {
+		t.Fatalf("got %v from %d far-point loops, want the via-point loop", got, len(far))
+	}
+}

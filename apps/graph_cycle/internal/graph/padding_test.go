@@ -479,7 +479,7 @@ func TestPaddingStopsAtHalfTheLoopRunTwice(t *testing.T) {
 
 func TestPaddingStaysInsideTheBudget(t *testing.T) {
 	g := spurRing(290, 60, 290)
-	if res := g.searchStrict(context.Background(), 40.0, -77.0, 2350, 0, ViaPointOptions{}); res.Strict != nil || res.Best == nil {
+	if res := g.searchStrict(context.Background(), 40.0, -77.0, 2350, 0); res.Strict != nil || res.Best == nil {
 		t.Fatalf("spent budget: report = %+v best = %+v, want the plain loop unpadded", res.Strict, res.Best)
 	}
 	ctx, cancel := context.WithCancel(context.Background())

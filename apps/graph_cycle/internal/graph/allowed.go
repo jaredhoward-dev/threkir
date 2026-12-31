@@ -168,7 +168,12 @@ func (g *Graph) busiestRoadAt(n int32) (name, class string) {
 // AllowedUsed and AllowedNotFound in the result repeat the names as given.
 func (g *Graph) SearchQuietStrict(ctx context.Context, startLat, startLng, targetM float64, allowedStreets []string, via ViaPointOptions) CycleResult {
 	view, matched := g.allowing(allowedStreets)
-	res := view.searchStrict(ctx, startLat, startLng, targetM, strictDiagnosisBudget, via)
+	var res CycleResult
+	if via.Tries > 0 {
+		res = view.searchViaPointFirst(ctx, startLat, startLng, targetM, via)
+	} else {
+		res = view.searchStrict(ctx, startLat, startLng, targetM, strictDiagnosisBudget)
+	}
 	if len(allowedStreets) == 0 || ctx.Err() != nil {
 		return res
 	}

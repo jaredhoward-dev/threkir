@@ -141,6 +141,7 @@ type answer struct {
 	loop   *graph.Loop
 	report *graph.StrictReport
 	via    *graph.ViaPointStats
+	plain  bool // not served strict, and given the plain loop
 }
 
 type search struct {
@@ -153,9 +154,9 @@ func searches(g *graph.Graph, c config) []search {
 		return func(ctx context.Context, at graph.Coord, targetM float64) answer {
 			res := g.SearchQuietStrict(ctx, at.Lat, at.Lng, targetM, nil, via)
 			if res.Strict == nil {
-				return answer{via: res.ViaPoint}
+				return answer{via: res.ViaPoint, plain: res.Best != nil}
 			}
-			return answer{res.Best, res.Strict, res.ViaPoint}
+			return answer{res.Best, res.Strict, res.ViaPoint, false}
 		}
 	}
 	out := []search{{"far-point (switch off)", served(graph.ViaPointOptions{})}}
@@ -168,7 +169,7 @@ func searches(g *graph.Graph, c config) []search {
 				if best == nil {
 					return answer{via: via}
 				}
-				return answer{best.Loop, best.Report, via}
+				return answer{best.Loop, best.Report, via, false}
 			}},
 			search{fmt.Sprintf("both (switch on), %d tries", n), served(opts)})
 	}
@@ -176,18 +177,22 @@ func searches(g *graph.Graph, c config) []search {
 }
 
 type tally struct {
-	took           []time.Duration
-	offPct         []float64
-	once           float64
-	crossings      int
-	near, viaWon   int
-	tries, clocked int
-	farRun         int
-	hasVia         bool
+	took             []time.Duration
+	offPct           []float64
+	once             float64
+	crossings        int
+	near, viaWon     int
+	tries, clocked   int
+	farRun, plain    int
+	farCut, plainCut int
+	hasVia           bool
 }
 
 func (t *tally) add(a answer, targetM float64, took time.Duration) {
 	t.took = append(t.took, took)
+	if a.plain {
+		t.plain++
+	}
 	if a.via != nil {
 		t.hasVia = true
 		t.tries += a.via.Tries
@@ -196,6 +201,12 @@ func (t *tally) add(a answer, targetM float64, took time.Duration) {
 		}
 		if a.via.FarPointRun {
 			t.farRun++
+		}
+		if a.via.FarPointOutOfTime {
+			t.farCut++
+		}
+		if a.via.PlainOutOfTime {
+			t.plainCut++
 		}
 		if a.via.Won {
 			t.viaWon++
@@ -218,7 +229,7 @@ func (t *tally) row(name string, targetM float64) string {
 	slices.Sort(t.offPct)
 	asks, served := len(t.took), len(t.offPct)
 	if asks == 0 {
-		return fmt.Sprintf("| %.1f | %s | 0/0 | | | | | | | | | | | |", targetM/1000, name)
+		return fmt.Sprintf("| %.1f | %s | 0/0 | | | | | | | | | | | | | | |", targetM/1000, name)
 	}
 	ms := func(q float64) float64 {
 		return float64(t.took[int(math.Ceil(q*float64(asks)))-1].Microseconds()) / 1000
@@ -227,11 +238,11 @@ func (t *tally) row(name string, targetM float64) string {
 	if served > 0 {
 		quality = fmt.Sprintf("| %.2f | %.3f | %.2f ", t.offPct[served/2], t.once/float64(served), float64(t.crossings)/float64(served))
 	}
-	via := "| | | | |"
+	via := "| | | | | | |"
 	if t.hasVia {
-		via = fmt.Sprintf("| %d | %.0f | %d | %d |", t.viaWon, float64(t.tries)/float64(asks), t.clocked, t.farRun)
+		via = fmt.Sprintf("| %d | %.0f | %d | %d | %d | %d |", t.viaWon, float64(t.tries)/float64(asks), t.clocked, t.farRun, t.farCut, t.plainCut)
 	}
-	return fmt.Sprintf("| %.1f | %s | %d/%d | %d | %.0f | %.0f | %.0f %s%s", targetM/1000, name, served, asks, t.near, ms(0.5), ms(0.95), ms(1), quality, via)
+	return fmt.Sprintf("| %.1f | %s | %d/%d | %d | %d | %.0f | %.0f | %.0f %s%s", targetM/1000, name, served, asks, t.plain, t.near, ms(0.5), ms(0.95), ms(1), quality, via)
 }
 
 // measure puts every start to every search at every distance and prints one row
@@ -269,8 +280,8 @@ func measure(ctx context.Context, g *graph.Graph, starts []graph.Coord, c config
 		}
 		done++
 	}
-	fmt.Fprintln(w, "| km | search | served | within 5% | p50 ms | p95 ms | max ms | median off % | run once | crossings | via-point won | mean tries | out of time | far-point run |")
-	fmt.Fprintln(w, "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|")
+	fmt.Fprintln(w, "| km | search | served | plain loop | within 5% | p50 ms | p95 ms | max ms | median off % | run once | crossings | via-point won | mean tries | out of time | far-point run | far-point cut | plain cut |")
+	fmt.Fprintln(w, "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|")
 	for i, targetM := range c.distancesM {
 		for j, s := range all {
 			fmt.Fprintln(w, tallies[i][j].row(s.name, targetM))
