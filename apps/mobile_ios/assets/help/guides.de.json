@@ -937,7 +937,7 @@
           },
           {
             "type": "p",
-            "text": "Tippe in der Handy-App im Tab **Events** des Clubs auf **Event erstellen** und wähle unter **Wiederholung** die Option **Wöchentlich**, **Zweiwöchentlich** oder **Monatlich**. Die App wiederholt das Event am Wochentag des Startdatums und kennt weder ein Enddatum noch eine Anzahl von Terminen – nutze also das Web, wenn die Serie enden soll."
+            "text": "Tippe in der Handy-App im Tab **Events** des Clubs auf **Event erstellen** und wähle unter **Wiederholung** die Option **Wöchentlich**, **Zweiwöchentlich** oder **Monatlich**. Eine wöchentliche oder zweiwöchentliche Serie, die du in der Handy-App erstellst, wiederholt sich am Wochentag ihres Startdatums – nutze also das Web, wenn du andere Wochentage wählen willst. Die Serie endet wie im Web: Setze **Endet am**, **Endet nach** oder beides, oder lass beide leer, dann wiederholt sie sich unbegrenzt."
           }
         ]
       },
@@ -951,7 +951,7 @@
           {
             "type": "steps",
             "items": [
-              "Öffne das Event und wähle mit **Termin auswählen** das Datum. Die nächsten Termine werden angezeigt, und **Alle 12 anstehenden anzeigen** (die Zahl ist die Anzahl der verbleibenden Termine) klappt alle anstehenden Termine des nächsten Jahres auf.",
+              "Öffne das Event und wähle das Datum unter **Termin auswählen**; in der Handy-App heißt es **TERMIN WÄHLEN**. Im Web werden die nächsten Termine angezeigt, und **Alle 12 anstehenden anzeigen** (die Zahl ist die Anzahl der verbleibenden Termine) klappt alle anstehenden Termine des nächsten Jahres auf. Die Handy-App zeigt sofort alle anstehenden Termine des nächsten Jahres.",
               "Wähle für diesen Termin **Ich bin dabei**, **Vielleicht** oder **Kann nicht**."
             ]
           },

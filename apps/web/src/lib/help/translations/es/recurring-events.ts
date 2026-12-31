@@ -30,7 +30,7 @@ export const translation: GuideTranslation = {
 				},
 				{
 					type: 'p',
-					text: 'En la app móvil, toca **Crear evento** en la pestaña **Eventos** del club y elige **Semanal**, **Quincenal** o **Mensual** en **Repetición**. El móvil repite el evento el mismo día de la semana que su fecha de inicio y no tiene fecha de fin ni número de ocurrencias, así que usa la web si la serie tiene que terminar.',
+					text: 'En la app móvil, toca **Crear evento** en la pestaña **Eventos** del club y elige **Semanal**, **Quincenal** o **Mensual** en **Repetición**. Una serie semanal o quincenal creada en el móvil se repite el mismo día de la semana que su fecha de inicio, así que usa la web para elegir otros días. La serie termina igual que en la web: indica **Termina el**, **Termina tras** o ambos, o deja los dos vacíos y seguirá repitiéndose.',
 				},
 			],
 		},
@@ -44,7 +44,7 @@ export const translation: GuideTranslation = {
 				{
 					type: 'steps',
 					items: [
-						'Abre el evento y usa **Elige una ocurrencia** para escoger la fecha. Se muestran las próximas fechas, y **Mostrar las 12 próximas** (el número indica cuántas fechas quedan) despliega todas las fechas del próximo año.',
+						'Abre el evento y escoge la fecha en **Elige una ocurrencia**, que en la app móvil aparece como **ELIGE UNA FECHA**. En la web se muestran las próximas fechas, y **Mostrar las 12 próximas** (el número indica cuántas fechas quedan) despliega todas las fechas del próximo año. La app móvil muestra desde el principio todas las fechas del próximo año.',
 						'Elige **Me apunto**, **Quizás** o **No puedo** para esa fecha.',
 					],
 				},
@@ -98,10 +98,10 @@ export const translation: GuideTranslation = {
 		's0.b1.i4': 'e54a7bd9afd1d160',
 		's0.b1.i5': 'ec48c553acdf742f',
 		's0.b2': 'df7167c739a9ea9e',
-		's0.b3': 'c40bdc990b5425db',
+		's0.b3': '10096160a5238aef',
 		's1.heading': 'd0f06618475ee3d1',
 		's1.b0': 'fb3d5e80f695a45d',
-		's1.b1.i0': 'af04da638393359f',
+		's1.b1.i0': '91bb491fd4ade660',
 		's1.b1.i1': 'e208d82edea8262f',
 		's1.b2': 'e46ce793a62bda57',
 		's2.heading': 'f95356ca142cc32c',

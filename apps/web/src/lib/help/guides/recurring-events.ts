@@ -35,7 +35,7 @@ export const guide: Guide = {
 				},
 				{
 					type: 'p',
-					text: 'In the phone app, tap **Create event** on the club\'s **Events** tab and choose **Weekly**, **Bi-weekly** or **Monthly** under **Recurrence**. The phone repeats the event on the weekday of its start date and has no end date or occurrence count, so use the web if the series needs to stop.',
+					text: 'In the phone app, tap **Create event** on the club\'s **Events** tab and choose **Weekly**, **Bi-weekly** or **Monthly** under **Recurrence**. A weekly or bi-weekly series created on the phone repeats on the weekday of its start date, so use the web to pick other weekdays. The series stops the same way as on the web: set **Ends on**, **End after** or both, or leave both empty and it keeps repeating.',
 				},
 			],
 		},
@@ -49,7 +49,7 @@ export const guide: Guide = {
 				{
 					type: 'steps',
 					items: [
-						'Open the event and use **Pick an occurrence** to choose the date. The next few dates are shown, and **Show all 12 upcoming** (the number is how many dates are left) expands the list to every upcoming date in the next year.',
+						'Open the event and choose the date under **Pick an occurrence**, which the phone app shows as **PICK AN OCCURRENCE**. On the web the next few dates are shown, and **Show all 12 upcoming** (the number is how many dates are left) expands the list to every upcoming date in the next year. The phone app lists every upcoming date in the next year straight away.',
 						'Choose **I\'m in**, **Maybe** or **Can\'t make it** for that date.',
 					],
 				},

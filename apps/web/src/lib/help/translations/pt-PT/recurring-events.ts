@@ -30,7 +30,7 @@ export const translation: GuideTranslation = {
 				},
 				{
 					type: 'p',
-					text: 'Na app do telemóvel, toque em **Criar evento** no separador **Eventos** do clube e escolha **Semanal**, **Quinzenal** ou **Mensal** em **Recorrência**. O telemóvel repete o evento no dia da semana da data de início e não tem data de fim nem número de ocorrências, por isso use a web se a série tiver de terminar.',
+					text: 'Na app do telemóvel, toque em **Criar evento** no separador **Eventos** do clube e escolha **Semanal**, **Quinzenal** ou **Mensal** em **Recorrência**. Uma série semanal ou quinzenal criada no telemóvel repete-se no dia da semana da data de início, por isso use a web para escolher outros dias. A série termina da mesma forma que na web: defina **Termina em**, **Termina após** ou ambos, ou deixe os dois vazios e ela continua a repetir-se.',
 				},
 			],
 		},
@@ -44,7 +44,7 @@ export const translation: GuideTranslation = {
 				{
 					type: 'steps',
 					items: [
-						'Abra o evento e use **Escolha uma ocorrência** para escolher a data. São mostradas as próximas datas, e **Mostrar as 12 próximas** (o número indica quantas datas faltam) expande a lista a todas as datas do próximo ano.',
+						'Abra o evento e escolha a data em **Escolha uma ocorrência**, que a app do telemóvel mostra como **ESCOLHA UMA OCORRÊNCIA**. Na web são mostradas as próximas datas, e **Mostrar as 12 próximas** (o número indica quantas datas faltam) expande a lista a todas as datas do próximo ano. A app do telemóvel mostra logo todas as datas do próximo ano.',
 						'Escolha **Eu vou**, **Talvez** ou **Não posso** para essa data.',
 					],
 				},
@@ -98,10 +98,10 @@ export const translation: GuideTranslation = {
 		's0.b1.i4': 'e54a7bd9afd1d160',
 		's0.b1.i5': 'ec48c553acdf742f',
 		's0.b2': 'df7167c739a9ea9e',
-		's0.b3': 'c40bdc990b5425db',
+		's0.b3': '10096160a5238aef',
 		's1.heading': 'd0f06618475ee3d1',
 		's1.b0': 'fb3d5e80f695a45d',
-		's1.b1.i0': 'af04da638393359f',
+		's1.b1.i0': '91bb491fd4ade660',
 		's1.b1.i1': 'e208d82edea8262f',
 		's1.b2': 'e46ce793a62bda57',
 		's2.heading': 'f95356ca142cc32c',

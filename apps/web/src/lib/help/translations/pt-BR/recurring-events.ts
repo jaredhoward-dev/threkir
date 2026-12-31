@@ -30,7 +30,7 @@ export const translation: GuideTranslation = {
 				},
 				{
 					type: 'p',
-					text: 'No app para celular, toque em **Criar evento** na aba **Eventos** do clube e escolha **Semanal**, **Quinzenal** ou **Mensal** em **Recorrência**. O celular repete o evento no dia da semana da data de início e não tem data de término nem contagem de ocorrências, então use a web se a série precisar parar.',
+					text: 'No app para celular, toque em **Criar evento** na aba **Eventos** do clube e escolha **Semanal**, **Quinzenal** ou **Mensal** em **Recorrência**. Uma série semanal ou quinzenal criada no celular se repete no dia da semana da data de início, então use a web para escolher outros dias. A série termina do mesmo jeito que na web: defina **Termina em**, **Termina após** ou os dois, ou deixe os dois vazios e ela segue se repetindo.',
 				},
 			],
 		},
@@ -44,7 +44,7 @@ export const translation: GuideTranslation = {
 				{
 					type: 'steps',
 					items: [
-						'Abra o evento e use **Escolha uma ocorrência** para escolher a data. As próximas datas aparecem, e **Mostrar as 12 próximas** (o número indica quantas datas faltam) expande para todas as datas futuras do próximo ano.',
+						'Abra o evento e escolha a data em **Escolha uma ocorrência**, que o app para celular mostra como **ESCOLHA UMA OCORRÊNCIA**. Na web aparecem as próximas datas, e **Mostrar as 12 próximas** (o número indica quantas datas faltam) expande para todas as datas futuras do próximo ano. O app para celular já mostra todas as datas futuras do próximo ano.',
 						'Escolha **Eu vou**, **Talvez** ou **Não posso** para essa data.',
 					],
 				},
@@ -98,10 +98,10 @@ export const translation: GuideTranslation = {
 		's0.b1.i4': 'e54a7bd9afd1d160',
 		's0.b1.i5': 'ec48c553acdf742f',
 		's0.b2': 'df7167c739a9ea9e',
-		's0.b3': 'c40bdc990b5425db',
+		's0.b3': '10096160a5238aef',
 		's1.heading': 'd0f06618475ee3d1',
 		's1.b0': 'fb3d5e80f695a45d',
-		's1.b1.i0': 'af04da638393359f',
+		's1.b1.i0': '91bb491fd4ade660',
 		's1.b1.i1': 'e208d82edea8262f',
 		's1.b2': 'e46ce793a62bda57',
 		's2.heading': 'f95356ca142cc32c',

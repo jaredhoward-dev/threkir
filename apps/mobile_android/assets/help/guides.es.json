@@ -937,7 +937,7 @@
           },
           {
             "type": "p",
-            "text": "En la app móvil, toca **Crear evento** en la pestaña **Eventos** del club y elige **Semanal**, **Quincenal** o **Mensual** en **Repetición**. El móvil repite el evento el mismo día de la semana que su fecha de inicio y no tiene fecha de fin ni número de ocurrencias, así que usa la web si la serie tiene que terminar."
+            "text": "En la app móvil, toca **Crear evento** en la pestaña **Eventos** del club y elige **Semanal**, **Quincenal** o **Mensual** en **Repetición**. Una serie semanal o quincenal creada en el móvil se repite el mismo día de la semana que su fecha de inicio, así que usa la web para elegir otros días. La serie termina igual que en la web: indica **Termina el**, **Termina tras** o ambos, o deja los dos vacíos y seguirá repitiéndose."
           }
         ]
       },
@@ -951,7 +951,7 @@
           {
             "type": "steps",
             "items": [
-              "Abre el evento y usa **Elige una ocurrencia** para escoger la fecha. Se muestran las próximas fechas, y **Mostrar las 12 próximas** (el número indica cuántas fechas quedan) despliega todas las fechas del próximo año.",
+              "Abre el evento y escoge la fecha en **Elige una ocurrencia**, que en la app móvil aparece como **ELIGE UNA FECHA**. En la web se muestran las próximas fechas, y **Mostrar las 12 próximas** (el número indica cuántas fechas quedan) despliega todas las fechas del próximo año. La app móvil muestra desde el principio todas las fechas del próximo año.",
               "Elige **Me apunto**, **Quizás** o **No puedo** para esa fecha."
             ]
           },
