@@ -19,6 +19,7 @@ import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/local_route_store.dart';
 import '../lib/local_run_store.dart';
 import '../lib/main.dart' show pendingArmRunWithRoute;
+import '../lib/park_course_cache.dart';
 import '../lib/preferences.dart';
 import '../lib/race_controller.dart';
 import '../lib/run_route_request.dart';
@@ -141,6 +142,12 @@ class _CourseApi extends _LiveApi {
   /// Holds the route read open until completed, as a slow network would.
   Completer<void>? routeGate;
 
+  /// The route read fails, as it does with no signal.
+  bool routeFails = false;
+
+  /// Whether the route's course can be read for live timing.
+  bool timed = false;
+
   @override
   Future<List<cm.ParkCourseListing>> fetchParkCoursesStartingIn({
     required double minLat,
@@ -148,7 +155,13 @@ class _CourseApi extends _LiveApi {
     required double maxLat,
     required double maxLng,
   }) async =>
-      [
+      [_listing];
+
+  @override
+  Future<cm.ParkCourseListing?> fetchParkCourseForRoute(String routeId) async =>
+      timed && routeId == _loop.id ? _listing : null;
+
+  static final _listing =
         cm.ParkCourseListing(
           course: cm.ParkCourseRow.fromJson({
             'id': 'c1',
@@ -184,14 +197,14 @@ class _CourseApi extends _LiveApi {
             'end_gate_bearing_deg': 0,
             'end_gate_half_width_m': 15,
           }),
-        ),
-      ];
+        );
 
   @override
   Future<({cm.Route? route, String? ownerId})> fetchRouteById(
       String routeId) async {
     routeReads.add(routeId);
     await routeGate?.future;
+    if (routeFails) throw StateError('no signal');
     return (route: _loop, ownerId: userId);
   }
 }
@@ -302,6 +315,22 @@ Position _pos({required double metresEast, required int secondsFromStart}) {
     heading: 90,
     headingAccuracy: 5,
     speed: 6,
+    speedAccuracy: 1,
+  );
+}
+
+/// A fix [metresNorth] of the nearby course's start line, on its line.
+Position _posNorth({required double metresNorth, required int secondsFromStart}) {
+  return Position(
+    longitude: 8.54,
+    latitude: 47.3703 + metresNorth / 111320,
+    timestamp: DateTime(2026, 4, 10, 10, 0, secondsFromStart),
+    accuracy: 5,
+    altitude: 400,
+    altitudeAccuracy: 2,
+    heading: 0,
+    headingAccuracy: 5,
+    speed: 4,
     speedAccuracy: 1,
   );
 }
@@ -1446,6 +1475,140 @@ void main() {
       expect(store.captured.last.routeId, _loop.id);
       await unmount(tester);
     });
+
+    const failed =
+        "Couldn't load this course. Check your connection and try again.";
+
+    // A failed read falls back to the copy kept on the phone, which these
+    // cases keep in a folder of their own, empty.
+    setUp(() => ParkCourseCache.instance =
+        ParkCourseCache(directory: () async => routesDir));
+    tearDown(() => ParkCourseCache.instance = ParkCourseCache());
+
+    String? runNotice(WidgetTester tester) {
+      final f = find.descendant(
+          of: find.byKey(const ValueKey('run-notice')),
+          matching: find.byType(Text));
+      return f.evaluate().isEmpty ? null : tester.widget<Text>(f).data;
+    }
+
+    /// One fix a second, 4 m apart, north along the course's line from
+    /// [fromM] to [toM] past its start line.
+    var clock = 0;
+    Future<void> runNorth(WidgetTester tester, double fromM, double toM) async {
+      for (var m = fromM; m <= toM; m += 4) {
+        geolocator
+            .emit(_posNorth(metresNorth: m, secondsFromStart: clock++));
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      tester.takeException();
+    }
+
+    Future<void> stopAndSave(
+        WidgetTester tester, _CapturingRunStore store) async {
+      await tester.runAsync(() async => runStopRequests.request());
+      await pumpUntil(tester, () => store.captured.isNotEmpty,
+          describe: 'the stop to save the run');
+      await pumpUntil(tester, () => runSummaryShowing.value,
+          describe: 'the finished summary');
+    }
+
+    testWidgets('a course that cannot be read says so with Retry, and Retry '
+        'follows it', (tester) async {
+      final api = _CourseApi()..routeFails = true;
+      await pumpRunScreen(tester, api: api);
+      await showChip(tester);
+
+      await tester.tap(find.byKey(chip));
+      await pumpUntil(tester, () => find.text(failed).evaluate().isNotEmpty,
+          describe: 'the failed-load banner');
+      expect(followedName(tester), isNull);
+      expect(find.byKey(chip), findsOneWidget,
+          reason: 'the course is still on offer');
+
+      api.routeFails = false;
+      await tester.tap(find.text('Retry'));
+      await pumpUntil(tester, () => followedName(tester) != null,
+          describe: 'the course followed on the retry');
+      expect(api.routeReads, [_loop.id, _loop.id]);
+      expect(followedName(tester), 'River loop');
+      await tester.pump(kTopBannerMaxDuration);
+      await unmount(tester);
+    });
+
+    testWidgets('a course that fails to load after Start says so in the '
+        'run\'s notice, and the run goes on with no route', (tester) async {
+      clock = 0;
+      final api = _CourseApi()
+        ..routeGate = Completer<void>()
+        ..routeFails = true;
+      final store = await pumpRunScreen(tester, api: api);
+      await showChip(tester);
+
+      await tester.tap(find.byKey(chip));
+      await tester.pump();
+      await reachRecording(tester);
+      expect(runNotice(tester), isNull);
+
+      api.routeGate!.complete();
+      await pumpUntil(tester, () => runNotice(tester) != null,
+          describe: 'the run notice');
+      expect(runNotice(tester), failed);
+      expect(find.text('Retry'), findsNothing,
+          reason: 'a recording gets the passing notice, not a banner');
+      expect(followedName(tester), isNull);
+
+      await runNorth(tester, -30, 30);
+      await stopAndSave(tester, store);
+      expect(store.captured.single.routeId, isNull);
+      await unmount(tester);
+    });
+
+    for (final paused in [false, true]) {
+      testWidgets(
+          'a course that lands ${paused ? 'while the run is paused' : 'mid-recording'} '
+          'is named in the run\'s notice, and its timing starts when the '
+          'runner leaves its start box', (tester) async {
+        clock = 0;
+        final api = _CourseApi()
+          ..routeGate = Completer<void>()
+          ..timed = true;
+        final store = await pumpRunScreen(tester, api: api);
+        await showChip(tester);
+
+        await tester.tap(find.byKey(chip));
+        await tester.pump();
+        await reachRecording(tester);
+        // Behind the start line, where the chip was offered.
+        await runNorth(tester, -30, -22);
+        if (paused) {
+          await tester.tap(find.bySemanticsLabel('Pause run'));
+          await tester.pump();
+          expect(find.bySemanticsLabel('Resume run'), findsOneWidget);
+        }
+        expect(find.textContaining('Timing started'), findsNothing);
+
+        api.routeGate!.complete();
+        await pumpUntil(tester, () => runNotice(tester) != null,
+            describe: 'the run notice');
+        expect(runNotice(tester), 'Following River loop');
+        expect(find.textContaining('Timing started'), findsNothing,
+            reason: 'the runner has not left the start box');
+
+        if (paused) {
+          await tester.tap(find.bySemanticsLabel('Resume run'));
+          await tester.pump();
+        }
+        await runNorth(tester, -18, 60);
+        expect(find.text('Timing started: River 5K'), findsOneWidget);
+
+        await stopAndSave(tester, store);
+        final saved = store.captured.single;
+        expect(saved.routeId, _loop.id);
+        expect(saved.metadata?[cm.MetadataKeys.courseTiming], 'started');
+        await unmount(tester);
+      });
+    }
   });
 }
 
