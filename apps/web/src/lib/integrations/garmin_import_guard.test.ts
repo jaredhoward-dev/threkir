@@ -39,12 +39,13 @@ test('a walk that ends short says so, and a whole one does not', async () => {
 
 test('a file with no start time is refused, not dated today', () => {
 	assert.doesNotMatch(source, /firstTs \?\? new Date/);
-	assert.match(source, /if \(firstTs === undefined\) throw new Error/);
+	assert.match(source, /if \(firstTs === undefined\) return null;/);
+	assert.match(source, /if \(line === null\) throw new Error/);
 });
 
 test('an activity the runner deleted and can restore is not counted as a failure or as already here', () => {
 	assert.equal((source.match(/return saved \? 'imported' : 'trashed';/g) ?? []).length, 3);
-	assert.equal((source.match(/else if \(handled === 'trashed'\) progress\.trashed/g) ?? []).length, 2);
+	assert.equal((source.match(/else if \(handled === 'trashed'\) progress\.trashed/g) ?? []).length, 1);
 	const data = stripComments(readFileSync(resolve('src/lib/core/data.ts'), 'utf-8'));
 	const from = data.indexOf('export async function saveRun(input');
 	const body = data.slice(from, data.indexOf('\n}\n', from));
@@ -57,4 +58,12 @@ test('every Garmin save asks about a run the account got meanwhile, and does not
 		(source.match(/if \(saved && 'alreadyHere' in saved\)(?: return| \{\s+await (?:attachMap|giveHeartRate)\(saved\.alreadyHere,[^}]*?return) 'skipped';/g) ?? []).length,
 		3,
 	);
+});
+
+test('the card says what it left out, and counts it as done', () => {
+	const page = readFileSync(resolve('src/routes/settings/integrations/+page.svelte'), 'utf-8');
+	assert.match(page, /return p\.imported \+ p\.skipped \+ p\.otherSports \+ p\.noActivity \+ p\.failed \+/);
+	assert.match(page, /m\('settingsIntegrations\.garminOtherSports', \{ count: garminOtherSports \}\)/);
+	assert.match(page, /m\('settingsIntegrations\.garminNoActivity', \{ count: garminNoActivity \}\)/);
+	assert.match(page, /garminOtherSports = result\.otherSports;\s+garminNoActivity = result\.noActivity;/);
 });

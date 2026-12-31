@@ -344,6 +344,8 @@ the run restores without that file. Web folds the same way in `openZip`
 (`core/zip_archive.ts`), so a `\`-named backup restores there too. A backup
 zipped inside one folder (`my-backup/manifest.json`) is read from that folder
 on web and phone alike (§ Every download and its way back in, decisions § 3309).
+A member may unpack to 512 MB on either; past that the restore stops and says a
+file is too large (integrations.md § How much a zip may unpack to).
 The phone skips a run, route, gym workout or food entry whose id holds `/`, `\`
 or a control character, or is `.` or `..`, with a warning that the app can't use
 its id, because the id becomes a file name there

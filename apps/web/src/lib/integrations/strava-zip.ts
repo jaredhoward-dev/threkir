@@ -15,7 +15,7 @@
 /// the rules here run under `npx tsx --test` (`strava_archive_store.ts` is the
 /// real one).
 
-import { openZip, type ZipArchive } from '../core/zip_archive';
+import { openZip, ZipTooLargeError, type ZipArchive } from '../core/zip_archive';
 import { parseActivityFile } from './import';
 import {
 	loadFitParser,
@@ -383,9 +383,10 @@ interface ActivityTrack {
 	/// FIT session's `sub_sport`). A file that merely has no positions does
 	/// not: it may be an outdoor run recorded with GPS off (decisions § 3128).
 	indoor: boolean;
-	/// Why the file, though there, gave nothing: it cannot be unpacked, or it is
-	/// a FIT with no session and fewer than two positions. The csv row is still
-	/// a whole run, so it is kept and reported as a map the archive cannot give.
+	/// Why the file, though there, gave nothing: it cannot be unpacked, it is
+	/// too large to be, or it is a FIT with no session and fewer than two
+	/// positions. The csv row is still a whole run, so it is kept and reported
+	/// as a map the archive cannot give.
 	unreadable: Error | null;
 	/// The run this app wrote the file from, before it was uploaded to Strava.
 	exportedRunId: string | null;
@@ -404,7 +405,16 @@ const NO_TRACK: ActivityTrack = {
 /// The recording behind a csv row, or none when the row names no file or the
 /// file was recorded without GPS. Throws when the archive does not hold the
 /// file it names, or holds one no parser can read (decisions § 676).
-async function readTrack({ zip, root }: Archive, { filename }: StravaExportRow): Promise<ActivityTrack> {
+async function readTrack(archive: Archive, row: StravaExportRow): Promise<ActivityTrack> {
+	try {
+		return await readTrackFile(archive, row);
+	} catch (err) {
+		if (err instanceof ZipTooLargeError) return { ...NO_TRACK, unreadable: err };
+		throw err;
+	}
+}
+
+async function readTrackFile({ zip, root }: Archive, { filename }: StravaExportRow): Promise<ActivityTrack> {
 	const member = resolveStravaTrackMember(filename, (name) => zip.has(root + name));
 	if (member.kind === 'none') return NO_TRACK;
 	let blob = (await zip.blob(root + filename))!;

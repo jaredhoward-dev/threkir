@@ -375,6 +375,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'Cette sauvegarde a été créée par une version plus récente de l\'application. Mettez l\'application à jour, puis restaurez-la.';
 
   @override
+  String get importRefusedFileTooLarge =>
+      'Ce zip contient un fichier trop volumineux pour être ouvert.';
+
+  @override
   String get importStatusRestoringBackup => 'Restauration de la sauvegarde…';
 
   @override

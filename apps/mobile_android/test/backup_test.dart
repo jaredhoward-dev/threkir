@@ -2668,18 +2668,13 @@ void main() {
         expect(isOurs({'runs.json': '[]'}), isFalse);
       });
 
-      test('a member declared over the bound is not opened and is not recognised',
-          () {
+      test('a member over the bound is not recognised, and one at it is', () {
         final lead = gpxBy('Threkir');
-        ({bool answer, bool opened}) probe(int size) {
-          final zip = zipOf({'runs/$runId.gpx': lead + ' ' * (size - lead.length)});
-          final answer = isManifestlessGpxDownload(zip);
-          return (answer: answer, opened: !zip.files.single.isCompressed);
-        }
+        bool probe(int size) => isManifestlessGpxDownload(
+            zipOf({'runs/$runId.gpx': lead + ' ' * (size - lead.length)}));
 
-        expect(probe(kGpxProbeMaxMemberBytes), (answer: true, opened: true));
-        expect(probe(kGpxProbeMaxMemberBytes + 1),
-            (answer: false, opened: false));
+        expect(probe(kGpxProbeMaxMemberBytes), isTrue);
+        expect(probe(kGpxProbeMaxMemberBytes + 1), isFalse);
       });
 
       test(

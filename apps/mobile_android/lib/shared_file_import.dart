@@ -14,6 +14,7 @@ import 'l10n/locale_support.dart';
 import 'local_route_store.dart';
 import 'route_marker_import.dart';
 import 'route_marker_rows.dart' show routeMarkerKindLabel;
+import 'zip_member.dart';
 
 /// Route-file formats importable from another app, and the file-picker's
 /// allowlist — the two entry points offer exactly the same set.
@@ -117,7 +118,11 @@ bool _looksLikeZip(Uint8List bytes) {
   return format == null ? null : (format: format, content: text);
 }
 
-/// The KML document inside a KMZ, or null when the archive holds none.
+String _text(ArchiveFile file) =>
+    utf8.decode(readZipMember(file) ?? const []);
+
+/// The KML document inside a KMZ, or null when the archive holds none. Throws
+/// [ZipMemberTooLarge] for one too large to open.
 String? _kmlFromKmz(Uint8List bytes) {
   try {
     final archive = ZipDecoder().decodeBytes(bytes);
@@ -127,11 +132,13 @@ String? _kmlFromKmz(Uint8List bytes) {
       if (!file.name.toLowerCase().endsWith('.kml')) continue;
       // `doc.kml` is the OGC-specified entry name; prefer it, but do not
       // require it — plenty of exporters name the document after the route.
-      if (file.name.toLowerCase() == 'doc.kml') return utf8.decode(file.content);
+      if (file.name.toLowerCase() == 'doc.kml') return _text(file);
       chosen ??= file;
     }
     if (chosen == null) return null;
-    return utf8.decode(chosen.content);
+    return _text(chosen);
+  } on ZipMemberTooLarge {
+    rethrow;
   } catch (e) {
     debugPrint('route import: KMZ could not be unzipped: $e');
     return null;

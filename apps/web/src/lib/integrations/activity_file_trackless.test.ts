@@ -114,11 +114,11 @@ test('two fixes are a line', async () => {
 
 test('the Garmin bundle import skips a lone fix, fails an empty file and reads laps', () => {
 	const source = stripComments(readFileSync(resolve('src/lib/integrations/garmin-zip.ts'), 'utf-8'));
-	const start = source.indexOf('async function importRouteFile(');
-	assert.ok(start !== -1, 'importRouteFile moved: re-anchor');
+	const start = source.indexOf('async function importRouteActivity(');
+	assert.ok(start !== -1, 'importRouteActivity moved: re-anchor');
 	assert.match(
 		source.slice(start, source.indexOf('async function importIndoorTcx(')),
-		/if \(r === null\) \{\s*if \(tracklessActivityKind\(activity\) === 'lone_fix'\) return 'skipped';\s*if \(indoor === null\) throw new Error\('File contains no track points'\);\s*return importIndoorTcx\(/,
+		/if \(r === null\) \{\s*if \(tracklessActivityKind\(activity\) === 'lone_fix'\) return 'noActivity';\s*if \(indoor === null\) throw new Error\('File contains no track points'\);\s*return importIndoorTcx\(/,
 	);
 });
 

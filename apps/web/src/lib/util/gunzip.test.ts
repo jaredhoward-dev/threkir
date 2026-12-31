@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { gunzipBlob } from './gunzip';
+import { ZipTooLargeError } from '../core/zip_archive';
 
 // Build a valid gzip member from arbitrary bytes using the same
 // browser-native CompressionStream the runtime has.
@@ -29,4 +30,10 @@ test('gunzipBlob — returns null (no throw) on non-gzip garbage', async () => {
 test('gunzipBlob — returns null on an empty blob', async () => {
 	const out = await gunzipBlob(new Blob([]));
 	assert.equal(out, null);
+});
+
+test('gunzipBlob — a member that unpacks past the limit throws, and is not taken for a corrupt one', async () => {
+	const compressed = await gzip('x'.repeat(200_001));
+	await assert.rejects(gunzipBlob(compressed, 200_000), ZipTooLargeError);
+	assert.equal((await gunzipBlob(compressed, 200_001))!.size, 200_001);
 });

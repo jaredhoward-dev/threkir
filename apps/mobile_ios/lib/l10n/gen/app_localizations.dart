@@ -587,6 +587,12 @@ abstract class AppLocalizations {
   /// **'This backup was made by a newer version of the app. Update the app, then restore it.'**
   String get importRefusedBackupTooNew;
 
+  /// Error detail inside an import-failed or restore-failed status when a file inside the chosen ZIP or KMZ unpacks to more than the app can read
+  ///
+  /// In en, this message translates to:
+  /// **'This zip holds a file that is too large to open.'**
+  String get importRefusedFileTooLarge;
+
   /// Status while restoring from a full-backup ZIP
   ///
   /// In en, this message translates to:

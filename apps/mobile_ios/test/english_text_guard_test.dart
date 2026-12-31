@@ -48,6 +48,10 @@ const _englishByDesign = <String, (int, String)>{
     1,
     "part of the database's refusal of an undo, matched to pick a translated reason"
   ),
+  'lib/zip_member.dart': (
+    1,
+    'the message of a refusal every importer answers with translated copy'
+  ),
   'lib/apple_watch_route_bridge.dart': (
     2,
     'messages of exceptions the route page answers with translated copy'
