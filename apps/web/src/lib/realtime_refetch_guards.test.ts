@@ -173,6 +173,30 @@ test('both polls on the event page take a turn among its other reads', () => {
 	assert.match(eventPage, /if \(!lands\(`race \$\{instance\}`\)\) return;\s*raceStale = false;/);
 });
 
+// A failure told with no turn was raised over a newer read's rows, and Retry
+// read a flag any read could have set (decisions § 3616).
+test('every read behind realtime on the event page takes a turn, and so does what Retry tells', () => {
+	const eventPage = readFileSync(resolve('src/routes/clubs/[slug]/events/[id]/+page.svelte'), 'utf-8');
+	assert.equal(eventPage.split('new ChangeReads({\n\t\t...readsInTurn(reads, {').length - 1, 6);
+	assert.doesNotMatch(eventPage, /reads\.begin\(\) \};/, 'a changed read takes the turn its ChangeReads began');
+	assert.match(
+		eventPage,
+		/function tellResultsUnread\(instance: string, lands: TurnLands\) \{\s*if \(lands\(`results \$\{instance\}`\)\) resultsStale = true;/,
+	);
+	assert.match(eventPage, /if \(lands\('unread'\)\) changeUnread = \{/);
+	assert.match(eventPage, /if \(reads\.lands\('unread', turn\)\) changeUnread = null;/);
+	assert.match(
+		eventPage,
+		/landRead\(lands\('results'\), resultRows, \{[\s\S]*?failed: \(\) => \{\s*resultsFailed = true;\s*if \(o\.tellResults\) resultsStale = true;/,
+	);
+	const from = eventPage.indexOf('async function checkResultsAgain()');
+	const retry = eventPage.slice(from, eventPage.indexOf('\n\t}', from));
+	assert.match(retry, /await reloadInstance\(\{ tellResults: true \}\);/);
+	assert.doesNotMatch(retry, /resultsFailed|resultsStale/);
+	const writes = [...eventPage.slice(0, eventPage.indexOf('</script>')).matchAll(/resultsFailed = (?!\$state)/g)];
+	assert.equal(writes.length, 5, 'each write of resultsFailed is one this test has read as landed');
+});
+
 test('a cancelled race on the event page is still read while it could be armed again', () => {
 	const eventPage = readFileSync(resolve('src/routes/clubs/[slug]/events/[id]/+page.svelte'), 'utf-8');
 	assert.match(eventPage, /!\(raceKnown && raceSession\?\.status === 'finished'\) &&\s*!\(raceCancelled && activeException\)/);
@@ -241,9 +265,10 @@ test('the event page says a claim was made or decided, without saying whose', ()
 	assert.match(eventPage, /await requestEventResultClaim\(resultId\);\s*broadcastClaimsChanged\(\);/);
 	assert.match(eventPage, /await decideEventResultClaim\(claimId, approve\);\s*broadcastClaimsChanged\(\);/);
 	assert.match(eventPage, /event: 'result-claims-changed', payload: \{\} \}/);
-	const from = eventPage.indexOf('async function readChangedClaims()');
+	const from = eventPage.indexOf('async function readChangedClaims(began: number)');
+	assert.notEqual(from, -1);
 	const read = eventPage.slice(from, eventPage.indexOf('\n\t}', from));
-	assert.match(read, /if \(!claimant && !organiser\) return;[\s\S]*await changedOn\(\)/);
+	assert.match(read, /if \(!claimant && !organiser\) return;[\s\S]*await changedOn\(began\)/);
 	assert.match(read, /await throwIfGone\(id\)/);
 	assert.match(read, /if \(!reads\.lands\(`claims \$\{instance\}`, turn\)\) return;\s*if \(mine\)/);
 	assert.doesNotMatch(read, /fetchEventResults/);

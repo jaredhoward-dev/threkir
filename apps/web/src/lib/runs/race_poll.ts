@@ -7,7 +7,7 @@
 import type { VisibilitySource } from '../format/local_day_ticker';
 import type { RaceSessionStatus } from '../types';
 import { RACE_ARM_AFTER_MS, RACE_ARM_LEAD_MS } from '../social/event_primary';
-import type { ReadOrder } from './change_reads';
+import type { ReadOrder, TurnLands } from './change_reads';
 import { LIVE_STALE_AFTER_MS } from './live_freshness';
 
 /// The live board while its race runs: 6 to 7.5 seconds with the jitter
@@ -219,9 +219,7 @@ export function startRacePoll<T>(o: RacePollOptions<T>, deps: RacePollDeps = bro
 	return stop;
 }
 
-/// Whether the ask being answered may still write `what`: false once a read
-/// that began after it has landed there.
-export type TurnLands = (what: string) => boolean;
+export type { TurnLands };
 
 export interface TurnPollOptions<T> {
 	ask: () => Promise<T>;
