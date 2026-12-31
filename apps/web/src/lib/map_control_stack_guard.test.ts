@@ -1113,10 +1113,11 @@ test("the event page fills one button: the race director's next control around t
 	}
 });
 
-/// Every action about the event itself, by the id of its menu row. The
-/// reader's own answer (Register, the RSVP, a held place) and the race
-/// director's controls are what the page is for and stay on it.
-const EVENT_PAGE_ACTIONS = ['calendar', 'calendar-series', 'edit', 'cancel-occurrence', 'cancel-series', 'report', 'delete'];
+/// Every action about the event itself and every way out of it, by the id
+/// of its menu row. The reader's own answer (Register, the RSVP, a held
+/// place) and the race director's controls are what the page is for and
+/// stay on it; leaving is a row here (decisions § 3609).
+const EVENT_PAGE_ACTIONS = ['calendar', 'calendar-series', 'give-up-place', 'cancel-registration', 'leave-waitlist', 'edit', 'cancel-occurrence', 'cancel-series', 'report', 'delete'];
 
 test("the event page's actions are rows of one ActionMenu in its hero, and it has no picked card (rules 4 and 5)", () => {
 	const source = byPath.get('routes/clubs/[slug]/events/[id]/+page.svelte');
@@ -1141,7 +1142,7 @@ test("the event page's actions are rows of one ActionMenu in its hero, and it ha
 		EVENT_PAGE_ACTIONS,
 		'a row was added to or taken from the event menu: say so here',
 	);
-	for (const id of ['cancel-occurrence', 'cancel-series', 'report', 'delete']) {
+	for (const id of ['give-up-place', 'cancel-registration', 'leave-waitlist', 'cancel-occurrence', 'cancel-series', 'report', 'delete']) {
 		assert.match(menu, new RegExp(`id: '${id}',[^}]*destructive: true`), `${id} is set apart at the menu's end, never a visible button`);
 	}
 	for (const id of ['calendar', 'calendar-series', 'edit']) {
@@ -1160,7 +1161,7 @@ test("the event page's actions are rows of one ActionMenu in its hero, and it ha
 	for (const handler of ['addToCalendar', 'addSeriesToCalendar', 'handleDeleteEvent', 'showEditEvent = true', 'showCancelInstance = true', 'showCancelSeries = true', 'showReportDialog = true']) {
 		assert.doesNotMatch(
 			all.split('\n<Modal')[0],
-			new RegExp(`on(?:click|select)=\\{[^}]*${handler.replace(/[=]/g, '\\$&')}`),
+			new RegExp(`on(?:click|select)=\\{[^}]*${handler.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`),
 			`${handler}: a page action is drawn as a button on the event page again (rule 5)`,
 		);
 	}
