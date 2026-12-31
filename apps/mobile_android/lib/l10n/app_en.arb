@@ -9018,6 +9018,14 @@
       }
     }
   },
+  "clubDetailShowRepliesUnknown": "Show replies",
+  "@clubDetailShowRepliesUnknown": {
+    "description": "Toggle to show a reply thread when the number of replies could not be read, so no number is shown"
+  },
+  "clubDetailGoingUnread": "Couldn't check who's going.",
+  "@clubDetailGoingUnread": {
+    "description": "Club page, Events tab: the events are listed but how many are going, or whether the runner is, could not be read; Retry follows"
+  },
   "clubDetailReplyAuthorLine": "{name} · {time}",
   "@clubDetailReplyAuthorLine": {
     "description": "Author and relative-time line on a reply",

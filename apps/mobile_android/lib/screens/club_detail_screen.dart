@@ -576,21 +576,23 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
             hasLogo: (c.row.avatarUrl ?? '').isNotEmpty,
             busy: _logoBusy,
           ),
-        AppBarAction(
-          icon: const Icon(Icons.flag_outlined),
-          label: l10n.clubDetailReportClub,
-          destructive: true,
-          onPressed: () => showReportSheet(
-            context,
-            api: ApiClient(),
-            targetKind: 'club',
-            targetId: c.row.id,
-            organiserClubs: (c.row.isPublic ?? true)
-                ? () => RaceService().fetchMyOrganiserClubs()
-                : null,
-            targetClubId: c.row.id,
+        if (!c.isAdmin && widget.social.currentUserId != null)
+          AppBarAction(
+            key: const Key('club-detail-report'),
+            icon: const Icon(Icons.flag_outlined),
+            label: l10n.clubDetailReportClub,
+            destructive: true,
+            onPressed: () => showReportSheet(
+              context,
+              api: ApiClient(),
+              targetKind: 'club',
+              targetId: c.row.id,
+              organiserClubs: (c.row.isPublic ?? true)
+                  ? () => RaceService().fetchMyOrganiserClubs()
+                  : null,
+              targetClubId: c.row.id,
+            ),
           ),
-        ),
         if (c.isMember && c.viewerRole != 'owner')
           AppBarAction(
             key: const Key('club-detail-leave'),
@@ -878,21 +880,22 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
                     ),
                   ],
                 ),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.group, size: 14,
-                        color: theme.colorScheme.onSurfaceVariant),
-                    const SizedBox(width: 4),
-                    Flexible(
-                      child: Text(
-                        AppLocalizations.of(context)
-                            .clubDetailGoingCount(e.attendeeCount),
-                        style: theme.textTheme.bodySmall,
+                if (e.goingCount case final going?)
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.group, size: 14,
+                          color: theme.colorScheme.onSurfaceVariant),
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: Text(
+                          AppLocalizations.of(context)
+                              .clubDetailGoingCount(going),
+                          style: theme.textTheme.bodySmall,
+                        ),
                       ),
-                    ),
-                  ],
-                ),
+                    ],
+                  ),
                 if (e.parkCourse case final course?)
                   Row(
                     key: const ValueKey('club-next-event-course'),
@@ -1006,13 +1009,13 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
             TextButton.icon(
               onPressed: () => _toggleReplies(p.row.id),
               icon: const Icon(Icons.chat_bubble_outline, size: 16),
-              label: Text(
-                p.replyCount == 0
-                    ? l10n.clubDetailReply
-                    : replies != null
-                        ? l10n.clubDetailHideReplies(p.replyCount)
-                        : l10n.clubDetailShowReplies(p.replyCount),
-              ),
+              label: Text(switch (p.replyCount ?? replies?.length) {
+                null => l10n.clubDetailShowRepliesUnknown,
+                0 => l10n.clubDetailReply,
+                final n => replies != null
+                    ? l10n.clubDetailHideReplies(n)
+                    : l10n.clubDetailShowReplies(n),
+              }),
               style: TextButton.styleFrom(
                 padding: const EdgeInsets.symmetric(horizontal: 4),
                 minimumSize: const Size(0, 32),
@@ -1127,23 +1130,31 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
         onCta: showCreate ? () => _createEvent(c) : null,
       );
     }
+    final lead = [
+      if (showCreate)
+        _createButton(
+          key: const Key('club-detail-create-event'),
+          icon: Icons.add,
+          label: AppLocalizations.of(context).clubDetailCreateEvent,
+          onPressed: () => _createEvent(c),
+        ),
+      if (_upcoming.any((e) => !e.attendeeCountKnown || !e.viewerRsvpKnown))
+        AppErrorState.inline(
+          key: const Key('club-going-unread'),
+          message: AppLocalizations.of(context).clubDetailGoingUnread,
+          onRetry: _load,
+        ),
+    ];
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView.separated(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.all(16),
-        itemCount: _upcoming.length + (showCreate ? 1 : 0),
+        itemCount: lead.length + _upcoming.length,
         separatorBuilder: (_, __) => const SizedBox(height: 8),
         itemBuilder: (ctx, i) {
-          if (showCreate && i == 0) {
-            return _createButton(
-              key: const Key('club-detail-create-event'),
-              icon: Icons.add,
-              label: AppLocalizations.of(context).clubDetailCreateEvent,
-              onPressed: () => _createEvent(c),
-            );
-          }
-          final e = _upcoming[showCreate ? i - 1 : i];
+          if (i < lead.length) return lead[i];
+          final e = _upcoming[i - lead.length];
           final tag = localeToTag(Localizations.localeOf(context));
           return ListCard.row(
             margin: EdgeInsets.zero,
@@ -1197,13 +1208,13 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
                 ),
-                Text(
-                  AppLocalizations.of(context)
-                      .clubDetailGoingCount(e.attendeeCount),
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
+                if (e.goingCount case final going?)
+                  Text(
+                    AppLocalizations.of(context).clubDetailGoingCount(going),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
                   ),
-                ),
                 if (e.parkCourse case final course?)
                   Text(
                     AppLocalizations.of(context).eventCourseRuns(course.name),

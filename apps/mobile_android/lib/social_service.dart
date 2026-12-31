@@ -172,7 +172,15 @@ class EventView {
   final EventRow row;
   final List<Weekday>? byday;
   final int attendeeCount;
+
+  /// False when the going count could not be read; [attendeeCount] is then
+  /// not a count and [goingCount] is null (decisions § 3625).
+  final bool attendeeCountKnown;
   final String? viewerRsvp; // 'going' | 'maybe' | 'declined' | null
+
+  /// False when the viewer's own answer could not be read; a null
+  /// [viewerRsvp] is then not "no answer".
+  final bool viewerRsvpKnown;
   final DateTime nextInstanceStart;
 
   /// False once every remaining occurrence of the series has been called off
@@ -197,7 +205,9 @@ class EventView {
     required this.row,
     required this.byday,
     required this.attendeeCount,
+    this.attendeeCountKnown = true,
     required this.viewerRsvp,
+    this.viewerRsvpKnown = true,
     required this.nextInstanceStart,
     this.hasLiveOccurrence = true,
     this.cancellationsKnown = true,
@@ -208,6 +218,9 @@ class EventView {
   /// or when the cancellations could not be read.
   DateTime? get confirmedNextStart =>
       hasLiveOccurrence && cancellationsKnown ? nextInstanceStart : null;
+
+  /// How many are going to the next occurrence; null when that was not read.
+  int? get goingCount => attendeeCountKnown ? attendeeCount : null;
 
   RecurrenceFreq? get freq => recurrenceFromString(row.recurrenceFreq);
 
@@ -225,7 +238,9 @@ class ClubPostView {
   final ClubPostRow row;
   final String? authorName;
   final String? authorAvatarUrl;
-  final int replyCount;
+
+  /// Null when the replies could not be counted.
+  final int? replyCount;
 
   const ClubPostView({
     required this.row,
@@ -2113,7 +2128,8 @@ class SocialService extends ChangeNotifier {
         .select(_eventSelectCols)
         .eq('club_id', clubId)
         .order('starts_at', ascending: true);
-    final events = await _enrichEvents(rows as List);
+    final events =
+        await _enrichEvents(rows as List, unreadAnswersAllowed: true);
     final now = DateTime.now();
     return events
         .where((e) => e.hasLiveOccurrence && !e.nextInstanceStart.isBefore(now))
@@ -2124,7 +2140,7 @@ class SocialService extends ChangeNotifier {
   Future<EventView?> fetchEventById(String eventId) async {
     final row = await _c.from('events').select(_eventSelectCols).eq('id', eventId).maybeSingle();
     if (row == null) return null;
-    final xs = await _enrichEvents([row]);
+    final xs = await _enrichEvents([row], unreadAnswersAllowed: false);
     return xs.isEmpty ? null : xs.first;
   }
 
@@ -2395,7 +2411,14 @@ class SocialService extends ChangeNotifier {
     return out;
   }
 
-  Future<List<EventView>> _enrichEvents(List<dynamic> rawRows) async {
+  /// With [unreadAnswersAllowed] a going count or viewer answer that cannot
+  /// be read marks its event instead of failing the list. A page that sends
+  /// an answer from what it shows passes false, so it never toggles from a
+  /// state it did not read (decisions § 3625).
+  Future<List<EventView>> _enrichEvents(
+    List<dynamic> rawRows, {
+    required bool unreadAnswersAllowed,
+  }) async {
     if (rawRows.isEmpty) return const [];
     final rows = rawRows.cast<Map<String, dynamic>>();
     final ids = <String>[];
@@ -2434,33 +2457,47 @@ class SocialService extends ChangeNotifier {
     final counts = <String, int>{};
     final uid = _uid;
     final myRsvps = <String, String>{};
+    final countUnread = <String>{};
+    final rsvpUnread = <String>{};
+    Future<void> readCount(String id) async {
+      try {
+        final res = await _c
+            .from('event_attendees')
+            .select('event_id')
+            .eq('event_id', id)
+            .eq('status', 'going')
+            .eq('instance_start', instanceStartKey(nexts[id]!))
+            .count();
+        counts[id] = res.count;
+      } catch (e) {
+        if (!unreadAnswersAllowed) rethrow;
+        debugPrint('_enrichEvents going count failed for $id: $e');
+        countUnread.add(id);
+      }
+    }
+
+    Future<void> readRsvp(String id, String uid) async {
+      try {
+        final res = await _c
+            .from('event_attendees')
+            .select('status')
+            .eq('event_id', id)
+            .eq('user_id', uid)
+            .eq('instance_start', instanceStartKey(nexts[id]!))
+            .maybeSingle();
+        final s = (res as Map?)?['status'];
+        if (s is String) myRsvps[id] = s;
+      } catch (e) {
+        if (!unreadAnswersAllowed) rethrow;
+        debugPrint('_enrichEvents viewer answer failed for $id: $e');
+        rsvpUnread.add(id);
+      }
+    }
+
     await Future.wait([
-      Future.wait([
-        for (final id in ids)
-          _c
-              .from('event_attendees')
-              .select('event_id')
-              .eq('event_id', id)
-              .eq('status', 'going')
-              .eq('instance_start', instanceStartKey(nexts[id]!))
-              .count()
-              .then((res) => counts[id] = res.count),
-      ]),
+      for (final id in ids) readCount(id),
       if (uid != null)
-        Future.wait([
-          for (final id in ids)
-            _c
-                .from('event_attendees')
-                .select('status')
-                .eq('event_id', id)
-                .eq('user_id', uid)
-                .eq('instance_start', instanceStartKey(nexts[id]!))
-                .maybeSingle()
-                .then((res) {
-              final s = (res as Map?)?['status'];
-              if (s is String) myRsvps[id] = s;
-            }),
-        ]),
+        for (final id in ids) readRsvp(id, uid),
     ]);
 
     return [
@@ -2469,7 +2506,9 @@ class SocialService extends ChangeNotifier {
           row: EventRow.fromJson(r),
           byday: _parseByday(r['recurrence_byday']),
           attendeeCount: counts[r['id']] ?? 0,
+          attendeeCountKnown: !countUnread.contains(r['id']),
           viewerRsvp: myRsvps[r['id']],
+          viewerRsvpKnown: !rsvpUnread.contains(r['id']),
           nextInstanceStart: nexts[r['id']]!,
           hasLiveOccurrence: live[r['id']] ?? true,
           cancellationsKnown: cancelledByEvent != null,
@@ -3699,32 +3738,37 @@ class SocialService extends ChangeNotifier {
     final authorIds = posts.map((p) => p.authorId).toSet().toList();
     final topLevelIds = posts.where((p) => p.parentPostId == null).map((p) => p.id).toList();
 
-    final futures = <Future<dynamic>>[
-      _c
-          .from('user_profiles')
-          .select('id, display_name, avatar_url')
-          .inFilter('id', authorIds),
-    ];
-    if (topLevelIds.isNotEmpty) {
-      futures.add(_c
-          .from('club_posts')
-          .select('parent_post_id')
-          .inFilter('parent_post_id', topLevelIds));
+    Future<Map<String, int>?> readReplyCounts() async {
+      if (topLevelIds.isEmpty) return const {};
+      try {
+        final rows = await _c
+            .from('club_posts')
+            .select('parent_post_id')
+            .inFilter('parent_post_id', topLevelIds);
+        final counts = <String, int>{};
+        for (final r in rows as List) {
+          final id = (r as Map)['parent_post_id'] as String;
+          counts[id] = (counts[id] ?? 0) + 1;
+        }
+        return counts;
+      } catch (e) {
+        debugPrint('_enrichPosts reply counts failed: $e');
+        return null;
+      }
     }
-    final results = await Future.wait(futures);
+
+    final countsRead = readReplyCounts();
+    final profiles = await _c
+        .from('user_profiles')
+        .select('id, display_name, avatar_url')
+        .inFilter('id', authorIds);
+    final counts = await countsRead;
     final byId = <String, String?>{};
     final avatarById = <String, String?>{};
-    for (final p in results[0] as List) {
+    for (final p in profiles as List) {
       final id = (p as Map)['id'] as String;
       byId[id] = p['display_name'] as String?;
       avatarById[id] = p['avatar_url'] as String?;
-    }
-    final counts = <String, int>{};
-    if (results.length > 1) {
-      for (final r in results[1] as List) {
-        final id = (r as Map)['parent_post_id'] as String;
-        counts[id] = (counts[id] ?? 0) + 1;
-      }
     }
 
     return [
@@ -3733,7 +3777,7 @@ class SocialService extends ChangeNotifier {
           row: p,
           authorName: byId[p.authorId],
           authorAvatarUrl: avatarById[p.authorId],
-          replyCount: counts[p.id] ?? 0,
+          replyCount: counts == null ? null : (counts[p.id] ?? 0),
         ),
     ];
   }

@@ -7022,6 +7022,12 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get clubDetailShowRepliesUnknown => 'Show replies';
+
+  @override
+  String get clubDetailGoingUnread => 'Couldn\'t check who\'s going.';
+
+  @override
   String clubDetailReplyAuthorLine(String name, String time) {
     return '$name · $time';
   }

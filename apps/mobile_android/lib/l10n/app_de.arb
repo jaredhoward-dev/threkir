@@ -1843,6 +1843,8 @@
   "clubDetailReply": "Antworten",
   "clubDetailHideReplies": "{count, plural, one{{count} Antwort ausblenden} other{{count} Antworten ausblenden}}",
   "clubDetailShowReplies": "{count, plural, one{{count} Antwort} other{{count} Antworten}}",
+  "clubDetailShowRepliesUnknown": "Antworten anzeigen",
+  "clubDetailGoingUnread": "Es konnte nicht geprüft werden, wer teilnimmt.",
   "clubDetailReplyAuthorLine": "{name} · {time}",
   "clubDetailWriteReplyHint": "Antwort schreiben …",
   "clubDetailSend": "Senden",
