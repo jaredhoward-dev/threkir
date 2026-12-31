@@ -333,6 +333,10 @@ class _Turn {
   final int replyIdx;
   bool started = false;
   bool done = false;
+
+  /// The server has answered this id, so a retry needs another.
+  bool answered = false;
+  String? get retryId => answered ? null : turnId;
 }
 
 typedef _Unsure = ({String text, String? planId, Set<String> known});
@@ -434,7 +438,7 @@ class _CoachScreenState extends State<CoachScreen> {
 
   /// The last ask that got no clear end. The same ask again is a retry and
   /// goes under the same id, so the server answers it once (decisions § 3622).
-  ({String? text, String? anchorId, String? planId, String turnId})? _unsettled;
+  AskedTurn? _unsettled;
   bool _threadLoaded = false;
   bool _threadFailed = false;
 
@@ -874,6 +878,8 @@ class _CoachScreenState extends State<CoachScreen> {
       _unsure = null;
       if (_draftCtrl.text.trim() == content) _draftCtrl.clear();
     }
+    // A question asked after this one is a new one, whatever it says.
+    if (role == 'assistant') _unsettled = null;
     final at = liveRowIndex(_records(_messages),
         id: id, role: role, content: content);
     setState(() {
@@ -922,6 +928,10 @@ class _CoachScreenState extends State<CoachScreen> {
       return;
     }
     if (!mounted) return;
+    if (isCutQuestion(_records(_messages), _cut, text)) {
+      await _retryAnswer(typed: text);
+      return;
+    }
     await _runTurn(mode: 'send', userText: text);
   }
 
@@ -958,8 +968,9 @@ class _CoachScreenState extends State<CoachScreen> {
   }
 
   /// Asks for the answer that stopped. The conversation is read first: the
-  /// server may have finished it after the connection dropped.
-  Future<void> _retryAnswer() async {
+  /// server may have finished it after the connection dropped. [typed] is the
+  /// question when it was typed again: with the first one gone, it is sent.
+  Future<void> _retryAnswer({String? typed}) async {
     final cut = _cut;
     if (cut == null || _busy || !_canSend) return;
     final planId = _planId;
@@ -968,13 +979,26 @@ class _CoachScreenState extends State<CoachScreen> {
     final rows = await _reread(planId);
     if (!mounted) return;
     setState(() => _busy = false);
-    if (planId != _planId) return;
+    if (planId != _planId) {
+      if (typed != null) _giveBack(typed);
+      return;
+    }
     final l10n = AppLocalizations.of(context);
     if (rows == null) {
+      if (typed != null) _giveBack(typed);
       showTopBanner(context, l10n.coachTransportError);
       return;
     }
     if (!rows.any((m) => m.id == cut.questionId)) {
+      if (typed != null) {
+        setState(() {
+          _adoptRows(rows, shown);
+          _cut = null;
+        });
+        _unsettled = null;
+        await _runTurn(mode: 'send', userText: typed);
+        return;
+      }
       showTopBanner(context, coachHttpErrorCopy(l10n, 409));
       return;
     }
@@ -1088,13 +1112,14 @@ class _CoachScreenState extends State<CoachScreen> {
   }) async {
     final l10n = AppLocalizations.of(context);
     final before = _messages;
-    final last = _unsettled;
-    final again = last != null &&
-            last.text == userText &&
-            last.anchorId == anchorId &&
-            last.planId == _planId
-        ? last.turnId
-        : null;
+    final questionId = askedQuestionId(_records(keep ?? before), userText);
+    final again = repeatedTurnId(
+      _unsettled,
+      text: userText,
+      anchorId: anchorId,
+      questionId: questionId,
+      planId: _planId,
+    );
     final turn = _Turn(
       mode: mode,
       turnId: turnId ?? again ?? const Uuid().v4(),
@@ -1112,6 +1137,7 @@ class _CoachScreenState extends State<CoachScreen> {
     _unsettled = (
       text: userText,
       anchorId: anchorId,
+      questionId: questionId,
       planId: _planId,
       turnId: turn.turnId,
     );
@@ -1171,12 +1197,17 @@ class _CoachScreenState extends State<CoachScreen> {
         }
         if (turnInHand(res.statusCode, j['code'])) {
           if (j['code'] == coachTurnAnswered) {
+            turn.answered = true;
             _unsettled = null;
           } else {
             await _awaitAnswer(turn);
           }
-          if (!await _recover(turn) &&
-              !answerArrived(_records(_messages), turn.known)) {
+          final recovered = await _recover(turn);
+          final shown = _records(_messages);
+          final seen = turn.answered
+              ? answeredInView(shown, turn.known, turn.text)
+              : answerArrived(shown, turn.known);
+          if (!recovered && !seen) {
             _offerRetry(turn, l10n.coachUnavailable);
           }
           return;
@@ -1304,13 +1335,13 @@ class _CoachScreenState extends State<CoachScreen> {
     setState(() {
       _redraw(
           turn, [...turn.before, ...turn.thread.sublist(turn.replyIdx + 1)]);
-      if (turn.text == null) _markUnanswered(turn.before, turn.turnId);
+      if (turn.text == null) _markUnanswered(turn.before, turn.retryId);
     });
     _returnText(turn);
   }
 
   /// Marks the question [thread] ends with, if it does, as still to answer.
-  bool _markUnanswered(List<_Msg> thread, String turnId) {
+  bool _markUnanswered(List<_Msg> thread, String? turnId) {
     if (thread.isEmpty || thread.last.role != 'user') return false;
     final id = thread.last.id;
     if (id == null) return false;
@@ -1351,7 +1382,7 @@ class _CoachScreenState extends State<CoachScreen> {
       if (live != null) {
         setState(() {
           _redraw(turn, [...turn.thread]..removeAt(turn.replyIdx));
-          _cut = (questionId: live, partial: '', turnId: turn.turnId);
+          _cut = (questionId: live, partial: '', turnId: turn.retryId);
         });
         return true;
       }
@@ -1372,10 +1403,11 @@ class _CoachScreenState extends State<CoachScreen> {
       if (identical(_messages, turn.thread)) {
         _adoptRows(rows, turn.known);
       }
+      if (turn.answered && turn.planId == _planId) _cut = null;
       if (saved != null) {
-        _cut = (questionId: saved, partial: '', turnId: turn.turnId);
+        _cut = (questionId: saved, partial: '', turnId: turn.retryId);
       } else if (text == null) {
-        unanswered = _markUnanswered(rows, turn.turnId);
+        unanswered = _markUnanswered(rows, turn.retryId);
       }
     });
     if (text == null) return unanswered;
@@ -1536,6 +1568,8 @@ class _CoachScreenState extends State<CoachScreen> {
       setState(() {
         _messages = [];
         _cut = null;
+        _unsure = null;
+        _unsettled = null;
         _threadFailed = false;
         _viewingArchiveAt = null;
       });

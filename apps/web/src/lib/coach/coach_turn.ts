@@ -80,6 +80,41 @@ export function stillCut(messages: readonly TurnMessage[], cut: CutAnswer | null
 	);
 }
 
+/// Whether `text` is the question on screen whose answer stopped. Typing it
+/// again asks for that answer, as Retry does, not for a second question.
+export function isCutQuestion(
+	messages: readonly TurnMessage[],
+	cut: CutAnswer | null,
+	text: string,
+): boolean {
+	return stillCut(messages, cut) && messages.some((m) => m.id === cut?.questionId && m.content === text);
+}
+
+/// One ask of the Coach, and the id it was sent under. `text` is null when the
+/// answer to a question already in the conversation is asked for: `questionId`
+/// is that question.
+export interface AskedTurn {
+	text: string | null;
+	anchorId: string | null;
+	questionId: string | null;
+	planId: string | null;
+	turnId: string;
+}
+
+/// The question an ask without text is about: the one `thread` ends with.
+export function askedQuestionId(thread: readonly TurnMessage[], text: string | null): string | null {
+	const last = thread[thread.length - 1];
+	return text == null && last?.role === 'user' ? last.id : null;
+}
+
+/// The id to repeat when `ask` is `last` again, else null. Two asks without
+/// text are the same only when they are about the same question.
+export function repeatedTurnId(last: AskedTurn | null, ask: Omit<AskedTurn, 'turnId'>): string | null {
+	if (!last || last.text !== ask.text || last.anchorId !== ask.anchorId || last.planId !== ask.planId) return null;
+	if (ask.text == null && (ask.questionId == null || ask.questionId !== last.questionId)) return null;
+	return last.turnId;
+}
+
 /// The last question of a conversation just read, when its reply is overdue.
 export function overdueQuestion(
 	last: { id: string | null; role: string } | undefined,
@@ -107,6 +142,16 @@ export function turnInHand(status: number, code: unknown): boolean {
 export function answerArrived(rows: readonly TurnMessage[], known: ReadonlySet<string>): boolean {
 	const last = rows[rows.length - 1];
 	return last?.role === 'assistant' && last.id != null && !known.has(last.id);
+}
+
+/// Whether `rows` show the answer the server says it has given. It may have
+/// been on screen before the retry, unless the retry carried the question.
+export function answeredInView(
+	rows: readonly TurnMessage[],
+	known: ReadonlySet<string>,
+	text: string | null,
+): boolean {
+	return answerArrived(rows, text == null ? new Set() : known);
 }
 
 /// How long a retry waits for the answer another request is writing, and how
