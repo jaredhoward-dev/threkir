@@ -8,7 +8,7 @@
 -- take one without becoming a key session (22023).
 
 begin;
-select plan(39);
+select plan(45);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -341,6 +341,74 @@ select is(
   0,
   'and a refused day leaves no record'
 );
+
+-- ── Steps saved before the table checked them ──────────────────────────────
+-- 08 holds the older spelling of its repeats and 04 an older spelling of its
+-- strides, neither of which can be written today.
+reset role;
+alter table plan_workouts disable trigger plan_workouts_check_structure;
+update plan_workouts set structure =
+  '{"warmup":{"distance_m":1500,"pace":"easy"},"repeats":{"count":5,"rep":{"distance_m":1000,"pace_sec_per_km":270},"recovery":{"distance_m":400,"pace":"jog"}},"cooldown":{"distance_m":1500,"pace":"easy"}}'
+ where id = 'd3add3ad-0000-0000-0000-000000000008';
+update plan_workouts set target_distance_m = 10000, structure =
+  '{"repeats":{"count":4,"rep":{"distance_m":100}},"note":"strides"}'
+ where id = 'd3add3ad-0000-0000-0000-000000000004';
+alter table plan_workouts enable trigger plan_workouts_check_structure;
+set local role authenticated;
+
+insert into padj_ids
+select 'older', apply_plan_adjustment('b3adb3ad-0000-0000-0000-000000000001', 'missed_session', 0, 'w0-older',
+  jsonb_build_array(pg_temp.ch('04', 1, 'easy', 10000, 'interval', 10000, pg_temp.src('08'))));
+select is(
+  pg_temp.shape('04') || ' ' || coalesce(pg_temp.steps('04')::text, 'no steps'),
+  '1:interval:10000.00:3300:I:270:5:150-165:6-7 '
+    || '{"warmup":{"distance_m":1500,"pace":"easy"},"repeats":{"count":5,"distance_m":1000,"pace_sec_per_km":270,"recovery_distance_m":400,"recovery_pace":"jog"},"cooldown":{"distance_m":1500,"pace":"easy"}}'::jsonb::text,
+  'a full-length day keeps the intervals of a session in the older spelling'
+);
+select is(
+  revert_plan_adjustment((select id from padj_ids where label = 'older')),
+  1,
+  'a day that had steps in an older spelling can be put back'
+);
+select is(
+  pg_temp.shape('04') || ' ' || coalesce(pg_temp.steps('04')::text, 'no steps'),
+  '1:easy:10000.00:-:E:360:-:---:--- ' || '{"repeats":{"count":4,"distance_m":100}}'::jsonb::text,
+  'with the same steps in the form the table takes'
+);
+
+-- Steps no client can run: they fit no day, and a day that had them is put
+-- back without them.
+reset role;
+alter table plan_workouts disable trigger plan_workouts_check_structure;
+update plan_workouts set structure = '{"reps":5}'
+ where id in ('d3add3ad-0000-0000-0000-000000000008', 'd3add3ad-0000-0000-0000-000000000004');
+alter table plan_workouts enable trigger plan_workouts_check_structure;
+set local role authenticated;
+select throws_ok(
+  $$ select apply_plan_adjustment('b3adb3ad-0000-0000-0000-000000000001', 'missed_session', 0, 'w0-broken',
+       jsonb_build_array(pg_temp.ch('04', 1, 'easy', 10000, 'interval', 10000, pg_temp.src('08')))) $$,
+  'PADJ3', 'stale',
+  'a session whose steps cannot be read is refused on a full-length day too'
+);
+insert into padj_ids
+select 'broken', apply_plan_adjustment('b3adb3ad-0000-0000-0000-000000000001', 'missed_days', 0, 'w0-broken-day',
+  jsonb_build_array(pg_temp.ch('04', 1, 'easy', 10000, 'easy', 9000)));
+select is(
+  revert_plan_adjustment((select id from padj_ids where label = 'broken')),
+  1,
+  'a day that had unreadable steps can be put back'
+);
+select is(
+  pg_temp.shape('04') || ' ' || coalesce(pg_temp.steps('04')::text, 'no steps'),
+  '1:easy:10000.00:-:E:360:-:---:--- no steps',
+  'at its own distance and pace'
+);
+reset role;
+update plan_workouts set target_distance_m = 4000 where id = 'd3add3ad-0000-0000-0000-000000000004';
+update plan_workouts set structure =
+  '{"warmup":{"distance_m":1500,"pace":"easy"},"repeats":{"count":5,"distance_m":1000,"pace_sec_per_km":270,"recovery_distance_m":400,"recovery_pace":"jog"},"cooldown":{"distance_m":1500,"pace":"easy"}}'
+ where id = 'd3add3ad-0000-0000-0000-000000000008';
+set local role authenticated;
 
 -- The distance freed for another run is counted from what is stored, so a
 -- call that understates the session cannot spend the difference elsewhere.

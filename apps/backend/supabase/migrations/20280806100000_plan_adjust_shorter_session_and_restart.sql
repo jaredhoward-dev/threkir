@@ -8,7 +8,7 @@
 --    each repeat with its recovery stay, and the session loses repeats (or
 --    steady distance) until it fits. When less than half of them would be
 --    left, or fewer than two repeats, or the session can't be measured by
---    distance, nothing is written and the day stays the easy run it was: the
+--    distance, or its steps can't be saved, nothing is written and the day stays the easy run it was: the
 --    answer is PADJ3 'stale', as for any named session the day cannot take.
 --    The clients pick the day with the same rule (`shorterSession`), so only
 --    an older client or an out-of-date copy of the plan meets that answer.
@@ -16,8 +16,13 @@
 --    The distance comes from the two stored rows as well. The `after`
 --    distance of a change that names a session is not read: it is replaced
 --    before the sum, the write and the record, so the record holds what the
---    row holds and revert_plan_adjustment still recognises it. The rest of
---    the body is that of 20280731100200.
+--    row holds and revert_plan_adjustment still recognises it.
+--
+--    Steps saved before check_plan_workout_structure existed can be in a form
+--    it refuses. private.savable_workout_structure puts them in one it takes,
+--    for the session a day takes over and for the steps a day had, which
+--    `restore` keeps: copied raw, they made every later revert of that
+--    adjustment fail. The rest of the body is that of 20280731100200.
 --
 -- 2. The status trigger keeps the dates of a plan's last pause so the week
 --    back can be eased (20280731100500). A plan started over is not coming
@@ -30,12 +35,61 @@
 --    resuming and moving later weeks leave start_date alone, so a resume
 --    still eases.
 --
--- Lock: two CREATE OR REPLACE FUNCTION and one CREATE FUNCTION touch no
--- table. CREATE OR REPLACE TRIGGER takes SHARE ROW EXCLUSIVE on
+-- Lock: the functions touch no table. CREATE OR REPLACE TRIGGER takes SHARE ROW EXCLUSIVE on
 -- training_plans for a catalogue change (docs/backend/migration_locks.md);
 -- it runs last and gives up rather than queue. No row is rewritten.
 
 set local lock_timeout = '5s';
+
+-- Stored steps in a form check_plan_workout_structure accepts: as they are
+-- when it would, else with the older {count, rep, recovery} spelling of the
+-- repeats flattened and the parts and fields no client reads left out. Null
+-- when there are none or what is left is still refused.
+create function private.savable_workout_structure(p_structure jsonb)
+returns jsonb
+language plpgsql
+immutable
+set search_path = ''
+as $$
+declare
+  s jsonb := nullif(p_structure, 'null'::jsonb);
+  r jsonb := s->'repeats';
+begin
+  if private.workout_structure_error(s) is null then
+    return s;
+  end if;
+  if jsonb_typeof(s) <> 'object' then
+    return null;
+  end if;
+  if jsonb_typeof(r) = 'object' and jsonb_typeof(r->'rep') = 'object' then
+    s := jsonb_set(s, '{repeats}', jsonb_build_object(
+      'count', r->'count',
+      'distance_m', r->'rep'->'distance_m',
+      'duration_s', r->'rep'->'duration_s',
+      'pace_sec_per_km', r->'rep'->'pace_sec_per_km',
+      'recovery_distance_m', r->'recovery'->'distance_m',
+      'recovery_duration_s', r->'recovery'->'duration_s',
+      'recovery_pace', r->'recovery'->'pace'));
+  end if;
+  select coalesce(jsonb_object_agg(p.key, case when jsonb_typeof(p.value) = 'object' then (
+           select coalesce(jsonb_object_agg(f.key, f.value), '{}'::jsonb)
+             from jsonb_each(p.value) f
+            where f.value <> 'null'::jsonb
+              and f.key = any (case p.key
+                when 'repeats' then array['count', 'distance_m', 'duration_s', 'pace_sec_per_km',
+                                          'recovery_distance_m', 'recovery_duration_s', 'recovery_pace']
+                when 'steady' then array['distance_m', 'duration_s', 'pace_sec_per_km']
+                else array['distance_m', 'duration_s', 'pace'] end)
+         ) else p.value end), '{}'::jsonb)
+    into s
+    from jsonb_each(s) p
+   where p.key in ('warmup', 'repeats', 'steady', 'cooldown')
+     and p.value <> 'null'::jsonb;
+  return case when private.workout_structure_error(s) is null then s end;
+end;
+$$;
+
+revoke execute on function private.savable_workout_structure(jsonb) from public, anon, authenticated;
 
 create function private.shorter_session(
   p_structure jsonb,
@@ -51,8 +105,7 @@ as $$
 declare
   v_full bigint := round(p_full_m * 100);
   v_room bigint := round(p_room_m * 100);
-  s jsonb := nullif(p_structure, 'null'::jsonb);
-  v_valid boolean := private.workout_structure_error(p_structure) is null;
+  s jsonb := private.savable_workout_structure(p_structure);
   v_repeats jsonb;
   v_steady jsonb;
   v_part jsonb;
@@ -65,16 +118,16 @@ begin
   if v_full is null or v_room is null or v_full <= 0 or v_room <= 0 then
     return;
   end if;
-  if v_room >= v_full then
-    distance_m := round(v_full / 100.0, 2);
-    structure := case when v_valid then s end;
+  if nullif(p_structure, 'null'::jsonb) is null then
+    distance_m := round(least(v_full, v_room) / 100.0, 2);
     return;
   end if;
   if s is null then
-    distance_m := round(v_room / 100.0, 2);
     return;
   end if;
-  if not v_valid then
+  if v_room >= v_full then
+    distance_m := round(v_full / 100.0, 2);
+    structure := s;
     return;
   end if;
 
@@ -462,7 +515,7 @@ begin
         'scheduled_date', v_after_date, 'kind', v_after_kind, 'target_distance_m', v_after_m),
       'restore', jsonb_build_object(
         'target_duration_seconds', r.target_duration_seconds,
-        'structure', r.structure,
+        'structure', private.savable_workout_structure(r.structure),
         'pace_zone', r.pace_zone,
         'target_pace_sec_per_km', r.target_pace_sec_per_km,
         'target_pace_end_sec_per_km', r.target_pace_end_sec_per_km,
