@@ -104,6 +104,36 @@ func TestExportNoticeCopy_NoFormatOrAnUnknownOneKeepsTheUnnamedCopy(t *testing.T
 	}
 }
 
+// The subject names one of three exports and the paragraphs under it are
+// shared, so a paragraph that calls the export an account export, or its file
+// an archive, contradicts a subject naming a list of runs.
+func TestExportNoticeCopy_ParagraphsNameNoExportKind(t *testing.T) {
+	oneKindOnly := map[string]*regexp.Regexp{
+		"en":    regexp.MustCompile(`(?i)account export|archive|backup`),
+		"de":    regexp.MustCompile(`(?i)kontoexport|archiv|backup`),
+		"fr":    regexp.MustCompile(`(?i)export de compte|archive|sauvegarde`),
+		"es":    regexp.MustCompile(`(?i)exportación de (la )?cuenta|copia de seguridad`),
+		"ja":    regexp.MustCompile(`アカウントのエクスポート|アーカイブ|バックアップ`),
+		"pt-PT": regexp.MustCompile(`(?i)exportação d[ae] conta|cópia de segurança`),
+		"pt-BR": regexp.MustCompile(`(?i)exportação d[ae] conta|backup`),
+	}
+	for loc := range emailCatalogue {
+		banned, ok := oneKindOnly[loc]
+		if !ok {
+			t.Errorf("%s: no words listed for this locale", loc)
+			continue
+		}
+		for _, kind := range exportNoticeKinds {
+			s := lookupEmailStrings(loc, kind)
+			for _, text := range append([]string{s.preheader}, s.body...) {
+				if hit := banned.FindString(text); hit != "" {
+					t.Errorf("%s %s: %q says %q, which is not true of every export", loc, kind, text, hit)
+				}
+			}
+		}
+	}
+}
+
 // The names are the Download my data screen's own words, so they are read
 // from the web catalogues the screen draws from.
 func TestExportNoticeNames_AreTheScreensWords(t *testing.T) {
