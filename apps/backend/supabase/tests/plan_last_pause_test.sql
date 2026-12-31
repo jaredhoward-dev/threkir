@@ -4,6 +4,7 @@
 -- a pause. Migration 20280806100000: a plan started over forgets it, whether
 -- its start moves past the pause, it is made active again after it ended, or
 -- restart_training_plan copies it; moving a plan already under way does not.
+-- Every pause here is under 28 days; plan_layoff_restart_test.sql has the longer.
 
 begin;
 select plan(24);
