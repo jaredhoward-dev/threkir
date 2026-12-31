@@ -136,7 +136,7 @@ const PAIRS: [web: string, arb: string][] = [
 	['eventEditor.freqNone', 'eventFormRecurOneOff'],
 	['eventEditor.repeatEndHint', 'eventFormRepeatEndHint'],
 	['eventEditor.gymRoutineNone', 'eventFormGymRoutineNone'],
-	['session.attachNone', 'eventFormSessionPlanNone'],
+	['session.event.planNone', 'eventFormSessionPlanNone'],
 	['session.event.planFailed', 'clubEventSessionPlanSaveFailed'],
 	['reportDialog.reasonHarassmentLabel', 'reportReasonHarassment'],
 	['reportDialog.reasonInappropriateLabel', 'reportReasonInappropriate'],
