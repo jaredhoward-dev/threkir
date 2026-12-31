@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { charLimit } from '#lib/util/char_limit.svelte.ts';
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import { formatRelativeTime } from '#lib/format/time.ts';
 	import { currentLocale, m as t } from '#lib/i18n/store.svelte.ts';
@@ -75,6 +75,7 @@
 	let mentionCaret = $state(0);
 	let mentionPeople = $state<PeopleSuggestion[]>([]);
 	let mentionFailed = $state(false);
+	let mentionRetrying = $state(false);
 	let mentionInput: HTMLInputElement | HTMLTextAreaElement | null = null;
 	let mentionSeq = 0;
 
@@ -189,6 +190,7 @@
 		mentionField = null;
 		mentionPeople = [];
 		mentionFailed = false;
+		mentionRetrying = false;
 		mentionInput = null;
 	}
 
@@ -220,8 +222,23 @@
 		}
 	}
 
+	// The sentence leaves the live region while the search runs again, so a
+	// second failure puts it back and is announced; text that never changed
+	// would be silent.
 	async function retryMentions() {
-		if (mentionInput && mentionField !== null) await onMentionInput(mentionField, mentionInput);
+		if (!mentionInput || mentionField === null || mentionRetrying) return;
+		mentionRetrying = true;
+		await tick();
+		try {
+			if (mentionInput && mentionField !== null) await onMentionInput(mentionField, mentionInput);
+		} finally {
+			mentionRetrying = false;
+		}
+	}
+
+	function toggleReply(commentId: string) {
+		replyTo = replyTo === commentId ? null : commentId;
+		closeMentions();
 	}
 
 	function pickMention(person: PeopleSuggestion) {
@@ -451,7 +468,7 @@
 						<p>{@render body(comment.body)}</p>
 						{@render likeButton(comment)}
 						{#if auth.loggedIn}
-							<button class="link-btn" type="button" data-reply={comment.id} onclick={() => (replyTo = replyTo === comment.id ? null : comment.id)}>
+							<button class="link-btn" type="button" data-reply={comment.id} onclick={() => toggleReply(comment.id)}>
 								{t('runSocial.reply')}
 							</button>
 						{/if}
@@ -597,7 +614,7 @@
 	     what changes inside it, not its own arrival (decisions § 736). Retry
 	     sits outside it so the announcement is the sentence alone. -->
 	<div class={['mention-failed', { shown: failed }]} data-testid="mention-failed">
-		<span role="status" aria-live="polite">{#if failed}{t('runSocial.mentionSearchFailed')}{/if}</span>
+		<span role="status" aria-live="polite">{#if failed && !mentionRetrying}{t('runSocial.mentionSearchFailed')}{/if}</span>
 		{#if failed}
 			<button type="button" class="mention-retry" onclick={handsFocus(retryMentions, () => mentionInput)}>{t('runSocial.mentionRetry')}</button>
 		{/if}
@@ -784,27 +801,20 @@
 		background: color-mix(in srgb, var(--color-primary) 10%, transparent);
 	}
 
-	.mention-failed {
-		position: absolute;
-		inset-inline-start: 0;
-		top: 100%;
-		z-index: 10;
-		max-width: 100%;
-	}
-
 	.mention-failed.shown {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
-		gap: 0.5rem;
+		gap: 0 0.5rem;
 		margin-top: 0.25rem;
-		padding-block: 0.25rem;
-		padding-inline: 0.75rem 0.25rem;
-		background: var(--color-surface);
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-md);
-		box-shadow: var(--shadow-md);
 		color: var(--color-text);
 		font-size: 0.85rem;
+	}
+
+	.mention-failed.shown [role='status'] {
+		flex: 1 1 10rem;
+		min-width: 0;
+		overflow-wrap: anywhere;
 	}
 
 	.mention-retry {
@@ -962,6 +972,10 @@
 		display: flex;
 		gap: var(--space-sm);
 		margin-top: var(--space-sm);
+	}
+
+	.reply-form > button {
+		align-self: flex-start;
 	}
 
 	.reply-form input {

@@ -42,3 +42,15 @@ export function retryRequest(
 	if (busy) return null;
 	return failed?.request ?? { kind: 'server', format: downloadAgainFormat(job, null) };
 }
+
+/// The main card's own Try again: it repeats only a failure the card is
+/// showing. A JSON file or a full backup that failed under Other formats
+/// while the card shows a failed job is not the card's to repeat, so the
+/// press asks for a new server export.
+export function cardRetryRequest(
+	failed: DownloadFailureNote | null,
+	job: CloudExportJob | null,
+	busy: boolean,
+): DownloadRequest | null {
+	return retryRequest(cardRefusal(failed) !== null ? failed : null, job, busy);
+}

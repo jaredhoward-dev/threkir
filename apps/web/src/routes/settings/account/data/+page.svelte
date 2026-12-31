@@ -37,6 +37,7 @@
 	import { downloadAgainFormat, downloadPrimary, downloadScreen } from '#lib/backup/download_screen.ts';
 	import {
 		cardRefusal,
+		cardRetryRequest,
 		type DownloadFailureNote,
 		type DownloadRequest,
 		failurePlace,
@@ -312,6 +313,12 @@
 		if (again) return run(again);
 	}
 
+	function tryAgainOnCard() {
+		if (busy) return;
+		const again = cardRetryRequest(failed, job, busy);
+		if (again) return run(again);
+	}
+
 	const AFTER_ASKING = [
 		'[data-testid="download-failure-retry"]',
 		'[data-testid="export-job-retry"]',
@@ -420,7 +427,7 @@
 								? m('settingsAccount.exportStalledNotice')
 								: m('dataDownload.failed')}
 				</p>
-				<button class="btn btn-primary" onclick={handsFocus(tryAgain, AFTER_ASKING)} aria-disabled={busy} data-testid="export-job-retry">
+				<button class="btn btn-primary" onclick={handsFocus(tryAgainOnCard, AFTER_ASKING)} aria-disabled={busy} data-testid="export-job-retry">
 					{m('dataDownload.tryAgain')}
 				</button>
 			{/if}

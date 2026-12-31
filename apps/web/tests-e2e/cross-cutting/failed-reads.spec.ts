@@ -227,6 +227,30 @@ test.describe('failed reads are told, not drawn as empty', () => {
 		await expect(unread).toHaveCount(0);
 	});
 
+	test('a club says so when it could not check whether a date was called off, on the feed and on Events', async ({ page, mockRoute }) => {
+		const { title } = await addEvent('run');
+		let fail = true;
+		await mockRoute(page, '**/rest/v1/event_exceptions*', (route) =>
+			fail && route.request().method() === 'GET'
+				? route.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"simulated"}' })
+				: route.fallback()
+		);
+		await page.goto('/clubs/richmond-run-club');
+		const unread = page.getByTestId('club-cancellations-unread');
+		await expect(unread).toBeVisible({ timeout: 10_000 });
+		await expect(unread).toContainText("Couldn't check whether any date was called off.");
+
+		await page.getByRole('tab', { name: /^Events/ }).click();
+		// The run is still listed: hiding a live one is worse.
+		await expect(page.locator('.event-row', { hasText: title })).toBeVisible({ timeout: 10_000 });
+		await expect(unread).toBeVisible();
+
+		fail = false;
+		await unread.getByRole('button', { name: 'Retry' }).click();
+		await expect(unread).toHaveCount(0, { timeout: 10_000 });
+		await expect(page.locator('.event-row', { hasText: title })).toBeVisible();
+	});
+
 	test('an unread invite link offers no new one', async ({ page, mockRoute }) => {
 		const release = await failUntilReleased(mockRoute, page, 'rpc/get_club_invite_token');
 		await page.goto('/clubs/richmond-run-club');

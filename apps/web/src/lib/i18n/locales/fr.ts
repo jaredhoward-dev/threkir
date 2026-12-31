@@ -3129,6 +3129,7 @@ export const messages = {
 	"clubHome.upcoming": "À venir",
 	"clubHome.eventsLoadFailed": "Impossible de charger les événements.",
 	"clubHome.goingUnread": "Impossible de vérifier qui participe.",
+	"clubHome.cancellationsUnread": "Impossible de vérifier si une date a été annulée.",
 	"clubHome.emptyEventsTitle": "Aucun événement à venir",
 	"clubHome.emptyEventsAdmin": "Créez une sortie longue hebdomadaire, une séance de tempo ou un rendez-vous le jour J. Elle apparaît ici dès la publication, et chaque membre peut confirmer sa présence.",
 	"clubHome.emptyEventsNonAdmin": "Les admins publient ici les courses en groupe, les séances de tempo et les compétitions. Revenez bientôt — ou parcourez les événements passés ci-dessous.",

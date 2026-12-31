@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
-import { segmentFromAnswer, snappedLineFromAnswer, stitchSegments, straightSegment } from './routing_answer.ts';
+import {
+	fetchRoutingAnswer,
+	segmentFromAnswer,
+	snappedLineFromAnswer,
+	stitchSegments,
+	straightSegment,
+} from './routing_answer.ts';
 import { identifyFailedWaypoints } from './routing_quality.ts';
 
 const A = { lat: 37.5, lng: -77.5 };
@@ -108,4 +115,64 @@ test('every answer failing still leaves the whole route as straight lines', () =
 
 test('stitching nothing is an empty line', () => {
 	assert.deepEqual(stitchSegments([]), []);
+});
+
+const never = () => false;
+const noWait = async () => {};
+const plainText = { ok: true, json: () => Promise.reject(new SyntaxError('Unexpected token < in JSON')) };
+
+test('a body that is not JSON is asked for again, then read as a refusal: it never rejects', async () => {
+	let asked = 0;
+	const answer = await fetchRoutingAnswer({ ask: async () => (asked++, plainText), cancelled: never, wait: noWait });
+	assert.deepEqual(answer, { code: 'Error' });
+	assert.equal(asked, 3);
+	assert.deepEqual(segmentFromAnswer(B, C, answer), straightSegment(B, C));
+});
+
+test('one segment answered with plain text leaves its neighbours snapped', async () => {
+	const answers = await Promise.all([
+		fetchRoutingAnswer({ ask: async () => ({ ok: true, json: async () => ok(A, B) }), cancelled: never, wait: noWait }),
+		fetchRoutingAnswer({ ask: async () => plainText, cancelled: never, wait: noWait }),
+		fetchRoutingAnswer({ ask: async () => ({ ok: true, json: async () => ok(C, D) }), cancelled: never, wait: noWait }),
+	]);
+	const built = [segmentFromAnswer(A, B, answers[0]), segmentFromAnswer(B, C, answers[1]), segmentFromAnswer(C, D, answers[2])];
+	assert.deepEqual(
+		built.map((s) => s.ok),
+		[true, false, true],
+	);
+});
+
+test('a plain-text body followed by a good answer is the good answer', async () => {
+	const bodies = [plainText, { ok: true, json: async () => ok(A, B) }];
+	const answer = await fetchRoutingAnswer({ ask: async () => bodies.shift() ?? plainText, cancelled: never, wait: noWait });
+	assert.equal(segmentFromAnswer(A, B, answer).ok, true);
+});
+
+test('a refused request and a thrown one are each retried with a growing wait, then read as a refusal', async () => {
+	const waits: number[] = [];
+	const wait = async (attempt: number) => void waits.push(attempt);
+	assert.deepEqual(await fetchRoutingAnswer({ ask: async () => ({ ok: false, json: async () => ok(A, B) }), cancelled: never, wait }), { code: 'Error' });
+	assert.deepEqual(waits, [0, 1]);
+	let thrown = 0;
+	const down = async () => { thrown++; throw new Error('timeout'); };
+	assert.deepEqual(await fetchRoutingAnswer({ ask: down, cancelled: never, retries: 1, wait }), { code: 'Error' });
+	assert.equal(thrown, 2);
+	assert.deepEqual(waits, [0, 1, 0]);
+});
+
+test('a cancelled route asks nothing more and reads no answer', async () => {
+	let asked = 0;
+	const ask = async () => (asked++, { ok: true, json: async () => ok(A, B) });
+	assert.deepEqual(await fetchRoutingAnswer({ ask, cancelled: () => true, wait: noWait }), { code: 'Error' });
+	assert.equal(asked, 0);
+	let cancelled = false;
+	const cancelsMidway = async () => { cancelled = true; return { ok: true, json: async () => ok(A, B) }; };
+	assert.deepEqual(await fetchRoutingAnswer({ ask: cancelsMidway, cancelled: () => cancelled, wait: noWait }), { code: 'Error' });
+});
+
+test('the route builder asks for each segment through the tested helper', () => {
+	const source = readFileSync(new URL('../components/RouteBuilder.svelte', import.meta.url), 'utf8');
+	const body = /function fetchSegment\([\s\S]*?\n\t\t\t\}/.exec(source)?.[0] ?? '';
+	assert.match(body, /return fetchRoutingAnswer\(/);
+	assert.doesNotMatch(body, /\.json\(\)/);
 });

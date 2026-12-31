@@ -3129,6 +3129,7 @@ export const messages = {
 	"clubHome.upcoming": "Anstehend",
 	"clubHome.eventsLoadFailed": "Die Events konnten nicht geladen werden.",
 	"clubHome.goingUnread": "Es konnte nicht geprüft werden, wer teilnimmt.",
+	"clubHome.cancellationsUnread": "Es konnte nicht geprüft werden, ob ein Termin abgesagt wurde.",
 	"clubHome.emptyEventsTitle": "Keine anstehenden Events",
 	"clubHome.emptyEventsAdmin": "Richte einen wöchentlichen Long Run, eine Tempoeinheit oder ein Wettkampftag-Treffen ein. Es erscheint hier, sobald du es veröffentlichst, und jedes Mitglied kann zusagen.",
 	"clubHome.emptyEventsNonAdmin": "Admins posten hier Gruppenläufe, Tempoeinheiten und Rennen. Schau bald wieder vorbei – oder stöbere unten in vergangenen Events.",

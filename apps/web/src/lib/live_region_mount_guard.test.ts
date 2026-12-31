@@ -10,8 +10,23 @@
 // nobody. Two instances of one class in five days is the argument for a scan
 // rather than a third per-component guard.
 //
+// `role="status"` is the same thing under another name: an implicit polite
+// live region, silent when it arrives with its text. § 3638 found two on one
+// screen that this scan, reading `aria-live` only, had passed. It is scanned
+// now. The sites that predate the wider scan are counted per file in
+// `live_region_status_owed.json`; a new one fails, and so does an entry whose
+// file has since been fixed, so the list can only shrink.
+//
+// `role="alert"` is NOT scanned, and that is a decision rather than a gap:
+// it is the one live role whose insertion is itself the event. User agents
+// raise an alert for a node that enters the tree carrying the role, which is
+// the form the ARIA Authoring Practices alert pattern uses, so an alert
+// mounted with its message is announced. § 736 kept the toast region off the
+// role for a different reason (a permanent alert on every page).
+//
 // The rule is mechanical and narrow on purpose: an element carrying a live
-// `aria-live` must not be the FIRST element a conditional block opens. That
+// `aria-live` or `role="status"` must not be the FIRST element a conditional
+// block opens. That
 // is exactly the "region and text in one mutation" shape. A region mounted
 // with the surrounding panel and later filled — `/routes/new`'s note inside
 // the distance-target panel, nutrition's budget head inside its card — is a
@@ -79,10 +94,11 @@ function markupOnly(raw: string): string {
 }
 
 const OPENS_A_BRANCH = /^\{(#if|:else)\b/;
-const LIVE_ATTR = /aria-live=(["'])(polite|assertive)\1/;
+const LIVE_ATTR = /aria-live=(["'])(polite|assertive)\1|\brole=(["'])status\3/;
+const OWED: Record<string, number> = JSON.parse(readFileSync(join(HERE, 'live_region_status_owed.json'), 'utf-8'));
 
-/// Every place a conditional block's FIRST element carries a live aria-live,
-/// as `path:line`.
+/// Every place a conditional block's FIRST element carries a live aria-live
+/// or `role="status"`, as `path:line`.
 export function regionsMountedByABranch(source: string): number[] {
 	const lines = markupOnly(source).split('\n');
 	const hits: number[] = [];
@@ -126,17 +142,32 @@ test('the scan reaches the tree and still finds live regions in it', () => {
 
 test('no live region is mounted by the same conditional that supplies its text', () => {
 	const offenders: string[] = [];
+	const stale: string[] = [];
+	const seen = new Set<string>();
 	for (const file of svelteFiles(SRC)) {
 		const source = readFileSync(file, 'utf-8');
-		if (!LIVE_ATTR.test(source)) continue;
-		for (const line of regionsMountedByABranch(source)) {
-			offenders.push(`${relative(SRC, file)}:${line}`);
+		const name = relative(SRC, file).split('\\').join('/');
+		const owed = OWED[name] ?? 0;
+		const lines = LIVE_ATTR.test(source) ? regionsMountedByABranch(source) : [];
+		if (owed > 0) seen.add(name);
+		if (lines.length > owed) {
+			offenders.push(...lines.map((line) => `${name}:${line}${owed > 0 ? ` (${owed} of these ${lines.length} are owed)` : ''}`));
+		} else if (lines.length < owed) {
+			stale.push(`${name}: owed ${owed}, found ${lines.length}`);
 		}
 	}
+	for (const name of Object.keys(OWED)) if (!seen.has(name)) stale.push(`${name}: no such file`);
+	assert.deepEqual(
+		stale,
+		[],
+		'live_region_status_owed.json counts sites that are gone. Lower the count, ' +
+			'or delete the entry at zero, so the fix cannot be undone unseen:\n  ' +
+			stale.join('\n  '),
+	);
 	assert.deepEqual(
 		offenders,
 		[],
-		'These aria-live regions enter the accessibility tree together with their ' +
+		'These live regions (aria-live or role="status") enter the accessibility tree together with their ' +
 			'first message, so nothing is announced (decisions.md § 736). Mount the ' +
 			'region unconditionally and let only its contents change:\n  ' +
 			offenders.join('\n  '),
@@ -153,6 +184,24 @@ test('the scan sees the shape it bans and spares the ones it must not', () => {
 	{/if}
 </main>`;
 	assert.equal(regionsMountedByABranch(caught).length, 1);
+
+	const caughtStatusRole = `
+{#if failed}
+	<p class="warn" role="status">{reason}</p>
+{/if}`;
+	assert.equal(regionsMountedByABranch(caughtStatusRole).length, 1);
+
+	// An alert is announced by its own arrival; see the header.
+	const sparedAlert = `
+{#if error}
+	<p class="error" role="alert">{error}</p>
+{/if}`;
+	assert.equal(regionsMountedByABranch(sparedAlert).length, 0);
+
+	// A status region mounted first and filled later is the remedy.
+	const sparedStatus = `
+<span role="status">{#if failed}{reason}{/if}</span>`;
+	assert.equal(regionsMountedByABranch(sparedStatus).length, 0);
 
 	const caughtMultiline = `
 {#if isOffline}

@@ -3145,6 +3145,7 @@ export const en = {
 	"clubHome.upcoming": "Upcoming",
 	"clubHome.eventsLoadFailed": "Couldn't load the events.",
 	"clubHome.goingUnread": "Couldn’t check who’s going.",
+	"clubHome.cancellationsUnread": "Couldn't check whether any date was called off.",
 	"clubHome.emptyEventsTitle": "No upcoming events",
 	"clubHome.emptyEventsAdmin": "Set up a weekly long run, a tempo session, or a race-day meetup. It shows up here for every member to RSVP the moment you publish.",
 	"clubHome.emptyEventsNonAdmin": "Admins post group runs, tempo sessions, and races here. Check back soon — or browse past events below.",

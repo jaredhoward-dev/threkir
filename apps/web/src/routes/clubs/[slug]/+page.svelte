@@ -153,6 +153,9 @@
 	const goingUnread = $derived(
 		[...upcoming, ...past].some((e) => e.attendee_count === null || !e.viewer_rsvp_known),
 	);
+	/// The rows are here, but not which of their dates were called off: a date
+	/// listed as next may not be going ahead.
+	const cancellationsUnread = $derived(eventsError === null && upcoming.some((e) => !e.cancellations_known));
 	let membersError = $state<string | null>(null);
 	let transferableRoutes = $state<RouteListItem[]>([]);
 	let showTransferModal = $state(false);
@@ -1479,7 +1482,23 @@
 			</EmptyState>
 		{/snippet}
 
+		{#snippet cancellationsNote()}
+			{#if cancellationsUnread}
+				<div class="invite-row going-unread" role="alert" data-testid="club-cancellations-unread">
+					<span>{tr('clubHome.cancellationsUnread')}</span>
+					<button
+						class="btn-secondary btn-sm"
+						type="button"
+						onclick={handsFocus(() => readEvents(club!.id), ['[data-testid="club-cancellations-unread"] button', '[role="tab"][aria-selected="true"]'])}
+					>
+						{tr('clubHome.retry')}
+					</button>
+				</div>
+			{/if}
+		{/snippet}
+
 		{#if tab === 'feed'}
+			{@render cancellationsNote()}
 			{#if upcoming.length > 0}
 				<div class="next-event-card">
 					<span class="label">{tr('clubHome.nextEvent')}</span>
@@ -1665,6 +1684,7 @@
 					</button>
 				</div>
 			{/if}
+			{@render cancellationsNote()}
 			{#if upcoming.length > 0}
 				<SectionHeader label={tr('clubHome.upcoming')} class="club-events-head" />
 				<div class="event-list">

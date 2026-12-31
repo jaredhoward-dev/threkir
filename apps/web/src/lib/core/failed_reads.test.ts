@@ -784,6 +784,18 @@ test('a second read that failed is not an answer of none', () => {
 	assert.match(body('fetchSessionPlans'), /if \(membershipsError\) throw dbError\(membershipsError\);/);
 });
 
+test('a club page says when it could not read which dates were called off, on both tabs that name a next date', () => {
+	assert.match(source, /cancellations_known: exceptionsError == null/);
+	const page = read('routes/clubs/[slug]/+page.svelte');
+	assert.match(page, /const cancellationsUnread = \$derived\(eventsError === null && upcoming\.some\(\(e\) => !e\.cancellations_known\)\);/);
+	assert.match(
+		page,
+		/\{#snippet cancellationsNote\(\)\}\s*\{#if cancellationsUnread\}[\s\S]{0,200}tr\('clubHome\.cancellationsUnread'\)[\s\S]{0,300}readEvents\(club!\.id\)[\s\S]{0,200}tr\('clubHome\.retry'\)/,
+	);
+	before(page, "{#if tab === 'feed'}\n\t\t\t{@render cancellationsNote()}", '<div class="next-event-card">');
+	before(page, "{:else if tab === 'events'}", "{@render cancellationsNote()}\n\t\t\t{#if upcoming.length > 0}\n\t\t\t\t<SectionHeader label={tr('clubHome.upcoming')}");
+});
+
 test('a club page says what it could not read about its events, replies and invite link', () => {
 	const page = read('routes/clubs/[slug]/+page.svelte');
 	assert.equal(page.split('.attendee_count !== null}').length - 1, 3, 'each count is drawn only when known');

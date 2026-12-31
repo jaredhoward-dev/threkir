@@ -85,3 +85,40 @@ export function stitchSegments(segments: readonly Pick<BuiltSegment, 'polyline'>
 	}
 	return all;
 }
+
+export interface RoutingAsk {
+	/// One request to the routing engine for this segment.
+	ask: () => Promise<{ ok: boolean; json: () => Promise<unknown> }>;
+	/// True once the route being built was replaced or cancelled.
+	cancelled: () => boolean;
+	retries?: number;
+	wait?: (attempt: number) => Promise<void>;
+}
+
+const REFUSED = { code: 'Error' };
+
+function backOff(attempt: number): Promise<void> {
+	return new Promise((done) => setTimeout(done, 500 * (attempt + 1)));
+}
+
+/// One segment's answer, asked up to `retries` more times. It never rejects:
+/// a refused request, a timeout, a network error and a body that is not JSON
+/// are each tried again and then read as a refusal, which
+/// `segmentFromAnswer` turns into that segment's straight line. The body is
+/// awaited inside the `try` for that reason; returned unawaited, its
+/// rejection would leave this function and clear the whole route.
+export async function fetchRoutingAnswer({ ask, cancelled, retries = 2, wait = backOff }: RoutingAsk): Promise<unknown> {
+	for (let attempt = 0; attempt <= retries; attempt++) {
+		if (cancelled()) return REFUSED;
+		try {
+			const res = await ask();
+			if (cancelled()) return REFUSED;
+			if (res.ok) return await res.json();
+			if (attempt < retries) await wait(attempt);
+		} catch {
+			if (cancelled()) return REFUSED;
+			if (attempt < retries) await wait(attempt);
+		}
+	}
+	return REFUSED;
+}

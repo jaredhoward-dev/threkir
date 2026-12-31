@@ -1277,9 +1277,11 @@
 {/snippet}
 
 {#snippet searchResults()}
-	{#if searching}
-		<p class="search-note" role="status">{m('routeExplorer.searchingStatus')}</p>
-	{/if}
+	<div aria-live="polite">
+		{#if searching}
+			<p class="search-note">{m('routeExplorer.searchingStatus')}</p>
+		{/if}
+	</div>
 	{#if on.includes('routes')}
 		<h3 class="sub">{m('explore.searchRoutesHeading')}</h3>
 		{#if routesSearchFailed}

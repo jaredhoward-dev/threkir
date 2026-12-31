@@ -3129,6 +3129,7 @@ export const messages = {
 	"clubHome.upcoming": "Próximos",
 	"clubHome.eventsLoadFailed": "No se pudieron cargar los eventos.",
 	"clubHome.goingUnread": "No se pudo comprobar quién asiste.",
+	"clubHome.cancellationsUnread": "No se pudo comprobar si se canceló alguna fecha.",
 	"clubHome.emptyEventsTitle": "No hay eventos próximos",
 	"clubHome.emptyEventsAdmin": "Crea una tirada larga semanal, una sesión de ritmo o un encuentro el día de la carrera. Aparece aquí para que cada miembro confirme en cuanto lo publiques.",
 	"clubHome.emptyEventsNonAdmin": "Los administradores publican aquí salidas en grupo, sesiones de tempo y carreras. Vuelve pronto o consulta los eventos pasados más abajo.",
