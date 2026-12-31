@@ -133,6 +133,7 @@ class _PeopleScreenState extends State<PeopleScreen> {
         } else {
           _suggestionsError = true;
         }
+        _suggestions = const [];
         _loadingSuggestions = false;
       });
     }
@@ -171,6 +172,7 @@ class _PeopleScreenState extends State<PeopleScreen> {
         } else {
           _nearbyError = true;
         }
+        _nearby = const [];
         _loadingNearby = false;
       });
     }
@@ -227,6 +229,7 @@ class _PeopleScreenState extends State<PeopleScreen> {
         } else {
           _searchError = true;
         }
+        _results = const [];
         _searching = false;
       });
     }

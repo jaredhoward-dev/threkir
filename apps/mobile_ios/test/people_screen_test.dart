@@ -405,6 +405,45 @@ void main() {
       expect(find.text('Dana Trail'), findsOneWidget);
     });
 
+    testWidgets('a reread that fails on return from a profile leaves no one '
+        'on show, and typing on does not bring them back', (tester) async {
+      final casey = _person(id: 'a', name: 'Casey Marathon');
+      final api = _FakeApi(suggestions: [casey], results: [casey]);
+      await tester.pumpWidget(_wrap(PeopleScreen(api: api)));
+      await _settle(tester);
+
+      Future<void> openAndReturnToAFailedRead() async {
+        await tester.tap(find.text('Casey Marathon'));
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        expect(find.byType(ProfileScreen), findsOneWidget);
+        api.suggestionsError = Exception('blocks unreadable');
+        api.searchError = Exception('blocks unreadable');
+        tester.state<NavigatorState>(find.byType(Navigator)).pop();
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        expect(find.byType(ProfileScreen), findsNothing);
+      }
+
+      await openAndReturnToAFailedRead();
+      expect(find.text('Casey Marathon'), findsNothing);
+
+      api.suggestionsError = null;
+      api.searchError = null;
+      await tester.enterText(find.byType(TextField), 'a');
+      await tester.pump(const Duration(milliseconds: 350));
+      await _settle(tester);
+      expect(find.text('Casey Marathon'), findsOneWidget);
+
+      await openAndReturnToAFailedRead();
+      expect(find.text('Casey Marathon'), findsNothing);
+      await tester.enterText(find.byType(TextField), 'ab');
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.text('Casey Marathon'), findsNothing);
+      await tester.pump(const Duration(milliseconds: 300));
+      await _settle(tester);
+    });
+
     testWidgets('tapping Follow optimistically flips the label + calls follow',
         (tester) async {
       final api = _FakeApi(suggestions: [_person(follows: false)]);
