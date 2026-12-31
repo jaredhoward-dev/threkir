@@ -3112,6 +3112,8 @@
   "gearRotationMakeCurrentFailed": "Aktuelles Paar konnte nicht geändert werden: {error}",
   "privacyZonesSaved": "Datenschutzzonen gespeichert.",
   "privacyZonesSaveFailed": "Speichern fehlgeschlagen: {error}",
+  "privacyZonesLatestChangeNotSaved": "Deine letzte Änderung wurde nicht gespeichert: {error}",
+  "privacyZonesSaving": "Datenschutzzonen werden gespeichert…",
   "privacyZonesSave": "Speichern",
   "privacyZonesHint": "Tippe auf die Karte, um eine Zone hinzuzufügen. Tracks auf öffentlichen Flächen werden am Anfang und Ende über den Zonenradius hinaus abgeschnitten.",
   "privacyZonesSearchHint": "Orte suchen…",

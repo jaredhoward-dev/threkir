@@ -11899,6 +11899,14 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String privacyZonesLatestChangeNotSaved(Object error) {
+    return 'Your latest change was not saved: $error';
+  }
+
+  @override
+  String get privacyZonesSaving => 'Saving privacy zones…';
+
+  @override
   String get privacyZonesSave => 'Save';
 
   @override

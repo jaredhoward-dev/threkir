@@ -3112,6 +3112,8 @@
   "gearRotationMakeCurrentFailed": "Impossible de changer la paire actuelle : {error}",
   "privacyZonesSaved": "Zones de confidentialité enregistrées.",
   "privacyZonesSaveFailed": "Échec de l'enregistrement : {error}",
+  "privacyZonesLatestChangeNotSaved": "Votre dernière modification n'a pas été enregistrée : {error}",
+  "privacyZonesSaving": "Enregistrement des zones de confidentialité…",
   "privacyZonesSave": "Enregistrer",
   "privacyZonesHint": "Touchez la carte pour ajouter une zone. Les traces sur les surfaces publiques voient leur début et leur fin masqués au-delà du rayon de la zone.",
   "privacyZonesSearchHint": "Rechercher des lieux…",
