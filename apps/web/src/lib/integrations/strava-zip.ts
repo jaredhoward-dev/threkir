@@ -182,8 +182,8 @@ export interface StravaArchiveStore {
 		{ id: string; trackUploaded: boolean; trackError?: unknown; heartRateDropped: boolean } | AlreadyHere | null
 	>;
 	/// False when the run has a map by now, or is gone. A map whose file is gone
-	/// or corrupt is none, for a track with the run's own figures. 'shown' when it was
-	/// given the map and people other than the runner can see the run.
+	/// or corrupt is none, for a track with the run's own figures. False too for a
+	/// run from Strava the track does not fit. 'shown' when it was given the map and people other than the runner can see the run.
 	attachTrack(
 		runId: string,
 		input: {
@@ -668,7 +668,7 @@ async function fillGaps(
 		const attached = await store.attachTrack(existing.id, {
 			track: file.track,
 			embedded_bests: computeEmbeddedBests(file.track, activityType, file.deviceDistance),
-			recorded: storedFigures(row, row.startedAt, file),
+			recorded: { ...storedFigures(row, row.startedAt, file), elapsedS: row.elapsedS },
 		});
 		if (!attached) return false;
 		countFilledMap(progress, attached);

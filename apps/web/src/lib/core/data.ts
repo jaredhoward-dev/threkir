@@ -2221,13 +2221,14 @@ async function listedTrack(userId: string, runId: string): Promise<{ size: numbe
 	return file ? { size: listedBytes(file), at: file.updated_at ?? null } : null;
 }
 
-function listedBytes(file: { metadata?: Record<string, unknown> | null }): number | null {
-	return typeof file.metadata?.size === 'number' ? file.metadata.size : null;
+function listedBytes({ metadata: object }: { metadata?: Record<string, unknown> | null }): number | null {
+	return typeof object?.size === 'number' ? object.size : null;
 }
 
 /// The map run [runId] names at [url]: its points, or why there are none.
-/// Throws when that is not known: the file did not load, or this browser cannot
-/// unpack one. The phone's `ApiClient._storedMap` has the same rule.
+/// Throws when that is not known: the file did not load, this browser cannot
+/// unpack one, or it stopped for a reason that is not the file's, such as its
+/// size or the memory it takes. The phone's `ApiClient._storedMap` has the same rule.
 async function readStoredMap(
 	userId: string,
 	runId: string,
@@ -2245,17 +2246,20 @@ async function readStoredMap(
 		if (gone) return { lost: 'gone', at: null };
 		throw error ? dbError(error) : new Error('No data');
 	}
+	const packed = await stored.arrayBuffer();
 	let unread: unknown = new Error('track is not a list');
 	try {
-		const points: unknown = await readTrackFile(stored);
+		const points: unknown = await readTrackFile(new Blob([packed]));
 		if (Array.isArray(points)) return { points };
 	} catch (err) {
+		// The decompressor's own error for bytes it cannot unpack is a TypeError.
+		if (!(err instanceof TypeError || err instanceof SyntaxError)) throw err;
 		unread = err;
 	}
 	// Throws in a browser that can unpack nothing.
 	await readTrackFile(new Blob([(await gzipBytes(new TextEncoder().encode('[]'))) as BlobPart]));
 	const listed = own ? await listedTrack(userId, runId) : null;
-	if (listed === null || !storedTrackIsCorrupt(stored.size, listed)) throw unread;
+	if (listed === null || !storedTrackIsCorrupt(packed.byteLength, listed)) throw unread;
 	return { lost: 'corrupt', at: listed.at };
 }
 
@@ -2286,7 +2290,8 @@ export async function fetchStoredMapIds(): Promise<ReadonlySet<string> | null> {
 /// Give a run that was saved without its map the track an import found for it
 /// later, and the bests read from it where it has none. With `recorded`, the
 /// figures the track goes with, a run whose stored map is gone or corrupt is
-/// given it too (decisions § 3626). Heart rate is kept only
+/// given it too. A run from Strava is given only a track that fits it
+/// (`mapFitsRun`, decisions § 3626). Heart rate is kept only
 /// with consent, as in `saveRun`. False when the
 /// run has a map by now or is gone, and 'shown' when it was given the map and
 /// people other than the runner can see the run. Throws when the track did not land, so the
@@ -2309,7 +2314,7 @@ export async function attachRunTrack(
 	const bucket = supabase.storage.from(BUCKETS.runs);
 	const bests = { ...input.embedded_bests };
 	let shown = false;
-	let fits = false;
+	let repairable = false;
 	const upload = async (replace: boolean): Promise<'stored' | 'taken'> => {
 		const error = await sendTrack(gzipped, () =>
 			bucket.upload(path, new Blob([gzipped as BlobPart], { type: 'application/gzip' }), {
@@ -2339,13 +2344,15 @@ export async function attachRunTrack(
 			for (const best of Object.keys(bests) as EmbeddedBestColumn[]) {
 				if (data[best] !== null) delete bests[best];
 			}
-			if (data.track_url === null) return 'no_map';
 			// A recompute here keeps the distance the run came with.
 			const { distance_recorded_m: before } = data;
-			fits =
-				data.track_url === path &&
-				input.recorded !== undefined &&
-				mapFitsRun({ ...data, distances_m: [data.distance_m, typeof before === 'number' ? before : null] }, input.recorded);
+			const fits = mapFitsRun(
+				{ ...data, distances_m: [data.distance_m, typeof before === 'number' ? before : null] },
+				track,
+				input.recorded,
+			);
+			if (data.track_url === null) return fits ? 'no_map' : 'mapped';
+			repairable = fits && data.track_url === path && input.recorded !== undefined;
 			shown = data.is_public === true || data.followers_only === true;
 			return 'mapped';
 		},
@@ -2370,7 +2377,7 @@ export async function attachRunTrack(
 		},
 		remove,
 	});
-	if (attached || !fits) return attached && shown ? 'shown' : attached;
+	if (attached || !repairable) return attached && shown ? 'shown' : attached;
 	const named = async () => {
 		const { data, error } = await supabase
 			.from(TABLES.runs)

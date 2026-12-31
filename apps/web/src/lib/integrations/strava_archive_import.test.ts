@@ -1530,7 +1530,7 @@ test('a run whose map looks lost is offered the archive\'s, with the figures it 
 		assert.equal(out.filledMaps, filled);
 		assert.deepEqual(
 			offered,
-			filled ? ['held', { startedAt: '2019-03-10T01:15:00.000Z', distanceM: 5000, durationS: 1800 }] : [],
+			filled ? ['held', { startedAt: '2019-03-10T01:15:00.000Z', distanceM: 5000, durationS: 1800, elapsedS: 2400 }] : [],
 		);
 	}
 });

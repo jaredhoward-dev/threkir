@@ -187,16 +187,37 @@ test('bytes that give no track are a corrupt file only when they are the whole o
 
 test('a run cropped on Strava does not get back what the crop took off', () => {
 	const run = { source: 'strava', started_at: '2019-03-10T01:15:00+00:00', duration_s: 1800, distances_m: [5000, null] };
-	const archive = { startedAt: '2019-03-10T01:15:00.000Z', durationS: 1800, distanceM: 5000 };
-	assert.equal(mapFitsRun(run, archive), true);
-	assert.equal(mapFitsRun(run, { ...archive, durationS: 1801, distanceM: 5004 }), true, 'rounded elsewhere');
+	const archive = { startedAt: '2019-03-10T01:15:00.000Z', durationS: 1800, distanceM: 5000, elapsedS: 2000 };
+	const at = (seconds: number, lat = 0) => ({ lat, lng: 0, ts: new Date(Date.UTC(2019, 2, 10, 1, 15, seconds)).toISOString() });
+	const track = [at(0), at(2000)];
+	assert.equal(mapFitsRun(run, track, archive), true);
+	assert.equal(mapFitsRun(run, track, { ...archive, durationS: 1801, distanceM: 5004 }), true, 'rounded elsewhere');
 	for (const cropped of [
 		{ started_at: '2019-03-10T01:16:00+00:00' },
 		{ duration_s: 1740 },
 		{ distances_m: [4900, null] },
 	]) {
-		assert.equal(mapFitsRun({ ...run, ...cropped }, archive), false, JSON.stringify(cropped));
-		assert.equal(mapFitsRun({ ...run, ...cropped, source: 'garmin' }, archive), true);
+		assert.equal(mapFitsRun({ ...run, ...cropped }, track, archive), false, JSON.stringify(cropped));
+		assert.equal(mapFitsRun({ ...run, ...cropped, source: 'garmin' }, track, archive), true);
 	}
-	assert.equal(mapFitsRun({ ...run, distances_m: [5120, 5000] }, archive), true, 'its distance was recomputed here');
+	assert.equal(mapFitsRun({ ...run, distances_m: [5120, 5000] }, track, archive), true, 'its distance was recomputed here');
+
+	// The archive has the cropped figures and the file as it was recorded.
+	for (const whole of [
+		[at(-60), at(2000)],
+		[at(0), at(2060)],
+	]) {
+		assert.equal(mapFitsRun(run, whole, archive), false);
+		assert.equal(mapFitsRun({ ...run, source: 'garmin' }, whole, archive), true);
+	}
+	const line = (metres: number) => [0, metres / 111_195].map((lat) => ({ lat, lng: 0 }));
+	assert.equal(mapFitsRun(run, line(5005), archive), true);
+	assert.equal(mapFitsRun(run, line(5100), archive), false, 'no times: its length says');
+	assert.equal(mapFitsRun(run, [{ ...line(1)[0] }, { ...line(1)[1], distM: 5100 }], archive), false);
+
+	// An import that states no figures has the run's to go by.
+	assert.equal(mapFitsRun(run, [at(0), at(1800)]), true);
+	assert.equal(mapFitsRun(run, [at(0), at(2000, 5000 / 111_195)]), true, 'it stopped on the way');
+	assert.equal(mapFitsRun(run, [at(0), at(2000, 5100 / 111_195)]), false);
+	assert.equal(mapFitsRun(run, [at(-60), at(1800)]), false);
 });

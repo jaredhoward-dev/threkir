@@ -2,6 +2,8 @@
 /// import found for it. The phone's `ApiClient.attachImportedTrack` has the same
 /// rule.
 
+import { haversineMetres } from '../geo/haversine';
+
 /// The `runs` bucket's `file_size_limit`, in bytes. The phone's is
 /// `StorageBuckets.runsBucketMaxBytes`.
 export const RUNS_BUCKET_MAX_BYTES = 26214400;
@@ -57,25 +59,69 @@ export interface RunFigures {
 	startedAt: string;
 	distanceM: number;
 	durationS: number;
+	/// From start to finish with the stops, when the archive states it.
+	elapsedS?: number | null;
 }
 
 /// Room for a figure rounded elsewhere; a crop worth hiding moves it by more.
 const FIGURES_TOLERANCE_M = 10;
 
-/// Whether an archive's track may stand in for a lost map. Cropping an activity
-/// on Strava rewrites the track and its figures and leaves no other mark
-/// (decisions § 3412), and an archive downloaded before it holds the part the
-/// runner took off. So a run from Strava must still have the start, time and
-/// distance the archive states. A run from elsewhere cannot be cropped.
+/// Room for a watch that writes its first or last point just outside the run.
+const TIMES_TOLERANCE_MS = 5000;
+
+/// The points of a track, as far as its extent needs them.
+type MeasuredPoint = { lat: number; lng: number; ts?: string | null; distM?: number };
+
+/// Whether [track], measured itself, holds nothing outside the run [figures]
+/// describe. The figures stated beside a track do not say: an archive can hold
+/// the file as it was recorded next to the figures of the cropped activity.
+/// The phone's `trackWithinRun` has the same rule.
+export function trackWithinRun(track: readonly MeasuredPoint[], figures: RunFigures): boolean {
+	const start = Date.parse(figures.startedAt);
+	let first = Infinity;
+	let last = -Infinity;
+	let metres = 0;
+	track.forEach((p, i) => {
+		const at = p.ts ? Date.parse(p.ts) : NaN;
+		if (!Number.isNaN(at)) {
+			first = Math.min(first, at);
+			last = Math.max(last, at);
+		}
+		if (i > 0) metres += haversineMetres(track[i - 1].lat, track[i - 1].lng, p.lat, p.lng);
+	});
+	if (first < start - TIMES_TOLERANCE_MS) return false;
+	const seconds = figures.elapsedS ?? figures.durationS;
+	if (first !== Infinity && last <= start + seconds * 1000 + TIMES_TOLERANCE_MS) return true;
+	// Stops the figures do not state, or no times: its length is what is left.
+	if (first !== Infinity && figures.elapsedS != null) return false;
+	return (track.at(-1)?.distM ?? metres) <= figures.distanceM + FIGURES_TOLERANCE_M;
+}
+
+/// Whether [track] may be the map of a run that has none, or has lost it.
+/// Cropping an activity on Strava rewrites the track and its figures and leaves
+/// no other mark (decisions § 3412), and an archive downloaded before it holds
+/// the part the runner took off. So for a run from Strava the figures the track
+/// came with, when an import states them, must still be the run's, and the
+/// track itself must lie within them. A run from elsewhere cannot be cropped.
 export function mapFitsRun(
 	run: { source: string; started_at: string; duration_s: number | null; distances_m: (number | null)[] },
-	from: RunFigures,
+	track: readonly MeasuredPoint[],
+	from?: RunFigures,
 ): boolean {
 	if (run.source !== 'strava') return true;
+	const metres = run.distances_m.filter((m) => m !== null);
+	if (!from) {
+		return trackWithinRun(track, {
+			startedAt: run.started_at,
+			distanceM: Math.max(0, ...metres),
+			durationS: run.duration_s ?? 0,
+		});
+	}
 	return (
 		Math.abs(Date.parse(run.started_at) - Date.parse(from.startedAt)) < 1000 &&
 		Math.abs((run.duration_s ?? 0) - from.durationS) <= 1 &&
-		run.distances_m.some((m) => m !== null && Math.abs(m - from.distanceM) <= FIGURES_TOLERANCE_M)
+		metres.some((m) => Math.abs(m - from.distanceM) <= FIGURES_TOLERANCE_M) &&
+		trackWithinRun(track, from)
 	);
 }
 
