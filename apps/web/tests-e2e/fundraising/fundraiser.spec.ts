@@ -168,6 +168,19 @@ test.describe('fundraising — non-charge UI (owner, USER_A)', () => {
 		await expect(page.getByRole('progressbar')).toBeVisible({ timeout: 10_000 });
 		await expect(page.getByText('0%')).toBeVisible();
 		await expect(page.getByTestId('donate-cta')).toBeVisible();
+
+		// Closing ends the fundraiser, so it is a row of the owner's menu and
+		// never a button beside Share and Edit; it still asks first.
+		await expect(page.getByRole('button', { name: 'Close fundraiser' })).toHaveCount(0);
+		await page.getByTestId('fundraiser-actions-trigger').click();
+		const close = page.getByRole('menu', { name: 'More actions' }).getByTestId('fundraiser-close');
+		await expect(close).toHaveAccessibleName('Close fundraiser');
+		await close.click();
+		const dialog = page.getByRole('dialog', { name: 'Close fundraiser' });
+		await expect(dialog).toContainText('Supporters will no longer be able to donate.');
+		await dialog.getByRole('button', { name: 'Cancel' }).click();
+		await expect(dialog).toHaveCount(0);
+		await expect(page.getByTestId('donate-cta')).toBeVisible();
 	});
 
 	test('a planted paid donation shows in the feed + advances the thermometer', async ({
@@ -217,6 +230,7 @@ test.describe('fundraising — non-charge UI (owner, USER_A)', () => {
 		await page.goto(`/fundraisers/${fr}`);
 		await expect(page.getByText('This fundraiser is closed.')).toBeVisible({ timeout: 10_000 });
 		await expect(page.getByTestId('donate-cta')).toHaveCount(0);
+		await expect(page.getByTestId('fundraiser-actions')).toHaveCount(0);
 	});
 
 	test('?donated=1 shows the thank-you state (no false failure)', async ({ page }) => {

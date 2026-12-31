@@ -481,7 +481,6 @@ const NON_PRIMARY_MAX = 2;
 
 // Pages from before the rule, with what each shows. The counts may only shrink.
 const HEADER_ACTIONS_LEFT: Record<string, HeaderActions> = {
-	'routes/fundraisers/[id]/+page.svelte': { others: 3, danger: 0 },
 	'routes/gym/[id]/+page.svelte': { others: 5, danger: 0 },
 };
 
