@@ -1766,6 +1766,10 @@ class _RunScreenState extends State<RunScreen>
   int _courseLooks = 0;
   bool _courseLookInFlight = false;
 
+  /// The last nearby-course read failed, so "no detector" does not mean "no
+  /// course": the stop asks once more ([_lookForCoursesAtStop]).
+  bool _courseLookFailed = false;
+
   /// The off-course warning's sentence while it shows; null hides it.
   final ValueNotifier<String?> _offCourseCue = ValueNotifier(null);
 
@@ -2037,31 +2041,88 @@ class _RunScreenState extends State<RunScreen>
     _courseLookInFlight = true;
     _courseLooks++;
     try {
-      final List<LiveCourseCandidate> candidates;
-      final lookup = widget.liveCourseNearbyLookup;
-      // Bounded as the idle page's read is, so a request that never answers
-      // still frees the second look.
-      if (lookup != null) {
-        candidates = await lookup(lat, lng).timeout(kBackendLoadTimeout);
-      } else {
-        final api = widget.apiClient;
-        if (api == null) return;
-        final listings = await readNearbyCourses(api, lat, lng)
-            .timeout(kBackendLoadTimeout);
-        candidates = nearbyCourseCandidates(listings, lat, lng);
-      }
+      final candidates = await _nearbyCourseCandidates(lat, lng);
+      if (candidates == null) return;
+      _courseLookFailed = false;
       if (!mounted || load != _liveCourseLoad || _liveCourse != null) return;
+      // A read that answers after Stop missed the settle: the stop's own
+      // read replays the line instead.
+      if (_stopRequested) return;
       final detector =
           LiveCourseDetector(candidates, activityType: _activityType.name);
       if (detector.isEmpty) return;
       if (_resumedLine.isNotEmpty) detector.offer(_resumedLine);
       _courseDetector = detector;
     } catch (e) {
+      _courseLookFailed = true;
       debugPrint('nearby course lookup failed: $e');
     } finally {
       if (load == _liveCourseLoad) _courseLookInFlight = false;
     }
   }
+
+  /// The courses starting near a point, or null with nothing to ask. Bounded
+  /// as the idle page's read is, so a request that never answers still frees
+  /// the next look.
+  Future<List<LiveCourseCandidate>?> _nearbyCourseCandidates(
+      double lat, double lng) async {
+    final lookup = widget.liveCourseNearbyLookup;
+    if (lookup != null) return lookup(lat, lng).timeout(kBackendLoadTimeout);
+    final api = widget.apiClient;
+    if (api == null) return null;
+    final listings =
+        await readNearbyCourses(api, lat, lng).timeout(kBackendLoadTimeout);
+    return nearbyCourseCandidates(listings, lat, lng);
+  }
+
+  /// A run whose nearby-course reads failed, or whose read is still out at
+  /// Stop, has no detector, so its summary would offer nothing for a course
+  /// the server goes on to time. One more read as it stops, with the whole
+  /// line replayed, gives the summary the answer run detail gets. L4 and
+  /// never awaited: the save does not wait on it, and a failure leaves the
+  /// summary as it was.
+  Future<void> _lookForCoursesAtStop(
+      List<cm.Waypoint> track, String? followedRouteId) async {
+    final load = _liveCourseLoad;
+    try {
+      final start = track.first;
+      final candidates = await _nearbyCourseCandidates(start.lat, start.lng);
+      if (candidates == null) return;
+      _courseLookFailed = false;
+      if (!mounted ||
+          load != _liveCourseLoad ||
+          _liveCourse != null ||
+          _courseDetector != null) {
+        return;
+      }
+      final detector =
+          LiveCourseDetector(candidates, activityType: _activityType.name);
+      if (detector.isEmpty) return;
+      detector.offer(track);
+      detector.settle(track);
+      final covered = _coveredBy(detector, followedRouteId);
+      setState(() {
+        _courseDetector = detector;
+        _coveredCourses = covered;
+      });
+    } catch (e) {
+      debugPrint('nearby course lookup at stop failed: $e');
+    }
+  }
+
+  List<CoveredCourse> _coveredBy(
+          LiveCourseDetector detector, String? followedRouteId) =>
+      [
+        for (final t in detector.times)
+          if (followedRouteId == null || t.candidate.routeId != followedRouteId)
+            (
+              name: t.candidate.name,
+              timeSeconds: t.timeSeconds,
+              segmentId: t.candidate.segmentId,
+              routeId: t.candidate.routeId,
+              groupRun: _isGroupRunTime(t.candidate, t.startedAt),
+            ),
+      ];
 
   /// Feeds the line to the chosen course, whose events reach the screen, or
   /// to the nearby courses of a run that chose none, which have none. L4:
@@ -2461,6 +2522,7 @@ class _RunScreenState extends State<RunScreen>
     _courseDetector = null;
     _coveredCourses = const [];
     _courseLooks = 0;
+    _courseLookFailed = false;
     _courseLookInFlight = false;
     _restoreFullFixRate();
     _offCourseCue.value = null;
@@ -5684,18 +5746,13 @@ class _RunScreenState extends State<RunScreen>
           _selectedRoute?.id ?? _resumedRouteId ?? raw.routeId;
       _coveredCourses = _liveCourse != null || detector == null
           ? const []
-          : [
-              for (final t in detector.times)
-                if (followedRouteId == null ||
-                    t.candidate.routeId != followedRouteId)
-                  (
-                    name: t.candidate.name,
-                    timeSeconds: t.timeSeconds,
-                    segmentId: t.candidate.segmentId,
-                    routeId: t.candidate.routeId,
-                    groupRun: _isGroupRunTime(t.candidate, t.startedAt),
-                  ),
-            ];
+          : _coveredBy(detector, followedRouteId);
+      if (_liveCourse == null &&
+          detector == null &&
+          (_courseLookFailed || _courseLookInFlight) &&
+          raw.track.length >= 2) {
+        unawaited(_lookForCoursesAtStop(raw.track, followedRouteId));
+      }
     } catch (e) {
       debugPrint('silent course settle failed: $e');
     }

@@ -1759,6 +1759,133 @@ void main() {
   });
 
   testWidgets(
+      'a run whose nearby-course reads failed asks once more as it stops, '
+      'and its summary says which course it ran', (tester) async {
+    var looks = 0;
+    final s = await pumpRunScreen(
+      tester,
+      followRoute: false,
+      nearby: (lat, lng) async {
+        looks++;
+        if (looks <= 2) throw const SocketException('offline');
+        return [LiveCourseCandidate(name: 'Lake loop', segment: _course)];
+      },
+    );
+    await startRecording(tester);
+    await runEast(tester, -20, 240);
+    expect(looks, 2);
+
+    await holdFinish(tester);
+    await tester.pump();
+    expect(looks, 3, reason: 'the stop asked again');
+    expect(s.runStore.captured, hasLength(1));
+    expect(find.byKey(const Key('finished-course-claims')), findsOneWidget);
+    expect(find.text('You also ran Lake loop in 0:50'), findsOneWidget);
+    await unmount(tester);
+  });
+
+  testWidgets(
+      'a nearby-course read that still fails as the run stops leaves the '
+      'run saved and the summary without a course', (tester) async {
+    var looks = 0;
+    final s = await pumpRunScreen(
+      tester,
+      followRoute: false,
+      nearby: (lat, lng) async {
+        looks++;
+        throw const SocketException('offline');
+      },
+    );
+    await startRecording(tester);
+    await runEast(tester, -20, 240);
+
+    await holdFinish(tester);
+    await tester.pump();
+    expect(looks, 3);
+    expect(s.runStore.captured, hasLength(1));
+    expect(find.textContaining('You also ran'), findsNothing);
+    await unmount(tester);
+  });
+
+  testWidgets(
+      'a nearby-course read that never answers as the run stops does not '
+      'hold the save', (tester) async {
+    var looks = 0;
+    final s = await pumpRunScreen(
+      tester,
+      followRoute: false,
+      nearby: (lat, lng) {
+        looks++;
+        return looks <= 2
+            ? Future.error(const SocketException('offline'))
+            : Completer<List<LiveCourseCandidate>>().future;
+      },
+    );
+    await startRecording(tester);
+    await runEast(tester, -20, 240);
+
+    await holdFinish(tester);
+    expect(looks, 3);
+    expect(s.runStore.captured, hasLength(1));
+    await tester.pump(kBackendLoadTimeout);
+    expect(find.textContaining('You also ran'), findsNothing);
+    await unmount(tester);
+  });
+
+  testWidgets(
+      'a nearby-course read still out when the run stops is asked again, and '
+      'its late answer changes nothing', (tester) async {
+    var looks = 0;
+    final late = Completer<List<LiveCourseCandidate>>();
+    await pumpRunScreen(
+      tester,
+      followRoute: false,
+      nearby: (lat, lng) {
+        looks++;
+        return looks == 1
+            ? late.future
+            : Future.value(
+                [LiveCourseCandidate(name: 'Lake loop', segment: _course)]);
+      },
+    );
+    await startRecording(tester);
+    await runEast(tester, -20, 240);
+    expect(looks, 1);
+
+    await holdFinish(tester);
+    await tester.pump();
+    expect(looks, 2);
+    expect(find.text('You also ran Lake loop in 0:50'), findsOneWidget);
+
+    late.complete(
+        [LiveCourseCandidate(name: 'Pond loop', segment: _course)]);
+    await tester.pump();
+    expect(find.text('You also ran Lake loop in 0:50'), findsOneWidget);
+    expect(find.textContaining('Pond loop'), findsNothing);
+    await unmount(tester);
+  });
+
+  testWidgets(
+      'a run whose nearby-course read found no course does not ask again as '
+      'it stops', (tester) async {
+    var looks = 0;
+    await pumpRunScreen(
+      tester,
+      followRoute: false,
+      nearby: (lat, lng) async {
+        looks++;
+        return const [];
+      },
+    );
+    await startRecording(tester);
+    await runEast(tester, -20, 240);
+    await holdFinish(tester);
+    await tester.pump();
+    expect(looks, 2);
+    await unmount(tester);
+  });
+
+  testWidgets(
       'a nearby-course read that never answers is given up on, silently, and '
       'the second look is still made', (tester) async {
     var looks = 0;
