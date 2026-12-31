@@ -3068,6 +3068,6 @@ Checked and dismissed as passing: the four board dialogs (labelled, trapped, Esc
 - [ ] **The phone's club thread says "Couldn't load this conversation." when its replies cannot be read,** a borrowed string; web says "Couldn't load the replies". A new key in seven locales would match them.
 - [ ] **After a dropped first request the Coach's "messages left" can lag by one until a reload (decisions § 3622).** The server's count is right.
 - [ ] **Strings still differing between web and phone outside the event page:** "One-off" on Discover (es, pt-PT, pt-BR), club home, photo captions, and race results in ja; de `workoutEditPaceLabel` still says "Zielpace".
-- [ ] **Not run in a browser (PR #1760):** the Coach retry case in `unanswered-question.spec.ts`, the reply case in `clubs/posts.spec.ts` and the finished race case in `clubs/event-race-control.spec.ts`.
+- [ ] **Not run in a browser (PR #1760):** the Coach retry cases in `unanswered-question.spec.ts`, the reply case in `clubs/posts.spec.ts` and the finished race case in `clubs/event-race-control.spec.ts`.
 - [ ] **Native read owed (PR #1760):** every string of decisions § 3624, first the report reasons and "Get directions" in de and fr.
-- [ ] **Release order for decisions § 3622:** migration `20280804100000` reaches production before the web release. The new web Coach answers 503 to a request with a turn id when the migration is missing.
+- [ ] **Release order for decisions § 3622:** migration `20280804100000` reaches production before the web release. The new web Coach answers 503 to a request with a turn id when the migration is missing. It answers the same when the server has no `SUPABASE_SECRET_KEY`, so confirm production's Coach function has one before the web release.
