@@ -152,6 +152,20 @@ test('a post that was saved is not reported as failed when the re-read fails', (
 	assert.match(page, /async function readFeed[\s\S]*?catch \(e\) \{\s*feedError =/);
 });
 
+// One try over both told a posted reply as failed, and it was sent again
+// (decisions § 3623).
+test('a reply that was posted is not reported as failed when the re-read fails', () => {
+	const page = read('routes/clubs/[slug]/+page.svelte');
+	const send = fnOf(page, 'sendReply');
+	const refused = send.search(/await createClubPost\([^;]*\);\s*\} catch \(e\) \{[^}]*clubHome\.replyFailed[\s\S]*?return;/);
+	const cleared = send.indexOf("[postId]: '' }");
+	assert.ok(refused > 0 && refused < cleared, 'only the write is in the try that says "not posted"');
+	assert.ok(cleared < send.indexOf('await readReplies(postId)'));
+	assert.doesNotMatch(send, /fetchPostReplies/);
+	assert.match(fnOf(page, 'readReplies'), /catch \(e\) \{\s*repliesUnread = \{[^;]*clubHome\.repliesLoadFailed/);
+	assert.match(page, /\{#if repliesUnread\[post\.id\]\}[\s\S]{0,500}readReplies\(post\.id\)/);
+});
+
 test('connect cards wait for a read that answered', () => {
 	const page = read('routes/settings/integrations/+page.svelte');
 	assert.match(page, /\{#if accountsKnown && visibleConnect\.length > 0\}/);
