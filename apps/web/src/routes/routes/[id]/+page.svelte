@@ -975,8 +975,12 @@
 	let backPlace = $state<'routes' | 'explore'>('routes');
 	let backPops = $state(false);
 	let backLabel = $derived(backPlace === 'explore' ? m('routeDetail.backExplore') : m('routeDetail.backRoutes'));
+	// Forward onto the entry `replaceState` wrote below arrives as a shallow
+	// navigation on a page that has just mounted, so only a later one is skipped.
+	let backPlaced = false;
 	afterNavigate((nav) => {
-		if (nav.shallow) return;
+		if (nav.shallow && backPlaced) return;
+		backPlaced = true;
 		const back = routeBackLink(page.url.searchParams, document.referrer, window.location.origin);
 		backHref = back.href;
 		backPlace = back.place;
