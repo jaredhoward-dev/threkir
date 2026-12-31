@@ -134,7 +134,7 @@ test('a finished race still reads its results, for a time, and says when it has 
 	const eventPage = readFileSync(resolve('src/routes/clubs/[slug]/events/[id]/+page.svelte'), 'utf-8');
 	assert.match(
 		LIVE_EVENT,
-		/if \(!listening \|\| raceStatus !== 'finished'\) return;\s*return startRacePoll\(\{\s*baseMs: RACE_RESULTS_POLL_MS,\s*capMs: RACE_RESULTS_POLL_CAP_MS,\s*lastMs: RACE_RESULTS_POLL_FOR_MS,/,
+		/if \(!listening \|\| raceStatus !== 'finished'\) return;\s*return startRacePoll\(\{\s*baseMs: RACE_RESULTS_POLL_MS,\s*capMs: RACE_RESULTS_POLL_CAP_MS,\s*lastMs: RACE_RESULTS_POLL_FOR_MS,\s*lastTries: RACE_RESULTS_LAST_TRIES,/,
 	);
 	const ask = LIVE_EVENT.slice(LIVE_EVENT.indexOf('async function askFinished()'));
 	assert.match(ask.slice(0, 500), /readRace\(\),[\s\S]*resultsRefetcher\?\.runNow\(\)/);
