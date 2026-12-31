@@ -628,7 +628,7 @@ export async function* coachSseStream(deps: CoachStreamDeps): AsyncIterable<Uint
 		encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
 
 	let accumulated = '';
-	let reading = true;
+	const reader = { stopped: true };
 	try {
 		yield sendEvent('meta', deps.meta);
 		for await (const chunk of deps.providerStream.tokens) {
@@ -636,9 +636,9 @@ export async function* coachSseStream(deps: CoachStreamDeps): AsyncIterable<Uint
 			accumulated += chunk;
 			yield sendEvent('token', { text: chunk });
 		}
-		reading = false;
+		reader.stopped = false;
 	} catch (e) {
-		reading = false;
+		reader.stopped = false;
 		const msg = thrownMessage(e) || 'stream failed';
 		deps.logMidStreamError(accumulated.length, msg);
 		// Zero accumulated tokens = a complete failure the user got
@@ -660,7 +660,7 @@ export async function* coachSseStream(deps: CoachStreamDeps): AsyncIterable<Uint
 	} finally {
 		// Whoever was reading the stream stopped, so nothing after this runs.
 		// The same rule holds: what was written is kept and paid for.
-		if (reading) {
+		if (reader.stopped) {
 			if (accumulated) await deps.persistAssistant(accumulated, false);
 			else await deps.refundSlot('stream_abandoned');
 		}
