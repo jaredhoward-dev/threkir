@@ -9413,11 +9413,7 @@ export type Database = {
         Returns: string
       }
       create_gym_workout: {
-        Args: {
-          p_save_id: string
-          p_sets: Json
-          p_workout: Json
-        }
+        Args: { p_save_id: string; p_sets: Json; p_workout: Json }
         Returns: Json
       }
       create_live_overlay_token: { Args: never; Returns: string }
