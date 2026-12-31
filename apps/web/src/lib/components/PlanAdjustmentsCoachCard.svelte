@@ -92,24 +92,31 @@
 <section
 	class="coach-adjust"
 	aria-labelledby="coach-adjust-title"
-	aria-busy={loading}
+	aria-busy={loading && shown !== 'loading'}
 	data-testid="coach-adjust-card"
 	data-state={shown}
 >
 	<span class="material-symbols coach-adjust-icon" aria-hidden="true">event_repeat</span>
 	<div class="coach-adjust-body">
 		<h3 id="coach-adjust-title">{m('planAdjust.coachTitle')}</h3>
+		<div class="live-region" role="status">
+			{#if shown === 'failed'}
+				<p class="coach-adjust-note" data-testid="coach-adjust-failed">
+					<span>{m('planAdjust.coachFailed')}</span>
+					<button type="button" class="btn btn-outline btn-sm" onclick={handsFocus(() => read())}>
+						{m('planAdjust.retry')}
+					</button>
+				</p>
+			{:else if shown === 'loading'}
+				<p class="coach-adjust-note" data-testid="coach-adjust-loading">
+					{m('planAdjust.coachLoading')}
+				</p>
+			{/if}
+		</div>
 		{#if shown === 'failed'}
-			<p class="coach-adjust-note" role="status" data-testid="coach-adjust-failed">
-				<span>{m('planAdjust.coachFailed')}</span>
-				<button type="button" class="btn btn-outline btn-sm" onclick={handsFocus(() => read())}>
-					{m('planAdjust.retry')}
-				</button>
-			</p>
+			<!-- Said in the live region above. -->
 		{:else if shown === 'loading'}
-			<p class="coach-adjust-note" role="status" data-testid="coach-adjust-loading">
-				{m('planAdjust.coachLoading')}
-			</p>
+			<!-- Said in the live region above. -->
 		{:else if shown === 'none'}
 			<p class="coach-adjust-note" data-testid="coach-adjust-none">{m('planAdjust.coachNone')}</p>
 		{:else}

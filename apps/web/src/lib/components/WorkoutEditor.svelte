@@ -714,9 +714,11 @@
 			{/if}
 		{/if}
 
-		{#if clearsSteps}
-			<p class="hint" role="status" data-testid="workout-clears-steps">{t('workoutEditor.clearsSteps')}</p>
-		{/if}
+		<div class="live-region" role="status">
+			{#if clearsSteps}
+				<p class="hint" data-testid="workout-clears-steps">{t('workoutEditor.clearsSteps')}</p>
+			{/if}
+		</div>
 
 		{#if showStructure}
 			<fieldset class="structure">

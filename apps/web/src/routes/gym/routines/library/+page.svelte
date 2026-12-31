@@ -51,8 +51,13 @@
 		/>
 	</div>
 
+	<div class="live-region" role="status">
+		{#if loading}
+			<p class="state">{t('gymLibrary.loading')}</p>
+		{/if}
+	</div>
 	{#if loading}
-		<p class="state" role="status">{t('gymLibrary.loading')}</p>
+		<!-- Said in the live region above. -->
 	{:else if loadError}
 		<div class="state error" role="alert" data-testid="gym-library-load-error">
 			<p>{t('gymLibrary.loadError')}</p>

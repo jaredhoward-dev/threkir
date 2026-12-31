@@ -97,8 +97,13 @@
 	<h2>{m('planCalendarFeed.title')}</h2>
 	<p class="card-sub">{m('planCalendarFeed.description')}</p>
 
+	<div class="live-region" role="status">
+		{#if loading}
+			<p class="card-sub">{m('planCalendarFeed.loading')}</p>
+		{/if}
+	</div>
 	{#if loading}
-		<p class="card-sub" role="status">{m('planCalendarFeed.loading')}</p>
+		<!-- Said in the live region above. -->
 	{:else if loadFailed}
 		<p class="error" role="alert" data-testid="plan-calendar-feed-load-error">
 			{m('planCalendarFeed.loadFailed')}

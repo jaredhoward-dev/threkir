@@ -1401,7 +1401,8 @@
 								footer={seasonPlans.length === 1 ? seasonHint : undefined}
 							/>
 						{:else if c?.planReadFailed}
-							<span class="chip chip-muted" role="status" data-testid="coach-plan-read-failed">
+							<!-- An alert: it arrives with the strip that holds it (decisions § 736). -->
+							<span class="chip chip-muted" role="alert" data-testid="coach-plan-read-failed">
 								<span class="material-symbols" aria-hidden="true">error</span>
 								{t('coachChat.planReadFailed')}
 							</span>

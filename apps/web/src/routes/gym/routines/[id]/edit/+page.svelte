@@ -91,6 +91,25 @@
 	/>
 
 	<div class="editor-wrap">
+		<div class="live-region" role="status">
+			{#if unfinished && detail && isOwner && !loading && loadError === null}
+				<div class="unfinished" data-testid="routine-edit-unfinished">
+					<p>
+						{t('gym.routine.editor.unfinished', {
+							sets: draftLoggedCount(unfinished.metadata),
+						})}
+					</p>
+					<button
+						class="btn btn-secondary"
+						onclick={handsFocus(saveUnfinishedAsIs)}
+						aria-disabled={savingDraft}
+						data-testid="routine-edit-save-as-is"
+					>
+						{t('gym.draft.saveAsIs')}
+					</button>
+				</div>
+			{/if}
+		</div>
 		{#if loading}
 			<div class="form-placeholder" aria-hidden="true">
 				<SkeletonBlock height="2.4rem" width="100%" />
@@ -108,23 +127,6 @@
 		{:else if !isOwner}
 			<p class="empty" data-testid="routine-edit-not-yours">{t('gym.routine.editor.notYours')}</p>
 		{:else}
-			{#if unfinished}
-				<div class="unfinished" role="status" data-testid="routine-edit-unfinished">
-					<p>
-						{t('gym.routine.editor.unfinished', {
-							sets: draftLoggedCount(unfinished.metadata),
-						})}
-					</p>
-					<button
-						class="btn btn-secondary"
-						onclick={handsFocus(saveUnfinishedAsIs)}
-						aria-disabled={savingDraft}
-						data-testid="routine-edit-save-as-is"
-					>
-						{t('gym.draft.saveAsIs')}
-					</button>
-				</div>
-			{/if}
 			<RoutineEditor
 				existing={detail}
 				{suggestions}

@@ -52,8 +52,13 @@
 </script>
 
 <div class="log-food">
+	<div class="live-region" role="status">
+		{#if consent === 'absent'}
+			<HealthConsentNotice testid="food-consent-notice" message={m('healthConsent.foodNeedsConsent')} />
+		{/if}
+	</div>
 	{#if consent === 'absent'}
-		<HealthConsentNotice testid="food-consent-notice" message={m('healthConsent.foodNeedsConsent')} />
+		<!-- Said in the live region above. -->
 	{:else if consent === 'given'}
 	{#if platePhotoLive}
 		{#if photoVisible}
