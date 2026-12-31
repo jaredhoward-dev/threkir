@@ -57,6 +57,12 @@ function coachRevert(row: AdjustmentRow, lineCount: number): CoachRevert | null 
 	return { outcome: revertOutcome(row.restored_count, total), restored: row.restored_count, total };
 }
 
+/// The server keeps a row whose every workout reads the same before and after
+/// when a pause had nothing left to ease (decisions § 3636).
+function changedSomething({ before, after }: AdjustmentLine): boolean {
+	return JSON.stringify(before) !== JSON.stringify(after);
+}
+
 /// Every adjustment the card can describe, newest first, reverted ones
 /// included. A row this build cannot read (an unknown trigger, a bad date, no
 /// line that changed anything) is left out, not guessed at.
@@ -68,7 +74,7 @@ export function coachAdjustmentViews(
 	for (const row of rows) {
 		const createdAtMs = Date.parse(row.created_at);
 		const trigger = parseAdjustTrigger(row.trigger);
-		const lines = storedAdjustmentLines(row.changes);
+		const lines = storedAdjustmentLines(row.changes).filter(changedSomething);
 		if (!Number.isFinite(createdAtMs) || !trigger || lines.length === 0) continue;
 		views.push({ id: row.id, trigger, createdAtMs, lines, revert: coachRevert(row, lines.length) });
 	}

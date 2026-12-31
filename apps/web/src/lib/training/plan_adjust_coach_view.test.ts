@@ -103,6 +103,16 @@ test('coachAdjustmentViews: a row it cannot read is left out', () => {
 	assert.deepEqual(views.map((v) => v.id), ['good']);
 });
 
+test('coachAdjustmentViews: a stored row that changed nothing is not an adjustment, nor an undo', () => {
+	const same = state('2026-03-21', 'easy', 3000);
+	assert.deepEqual(
+		coachAdjustmentViews([
+			row({ changes: [change('w1', same, { ...same })], reverted_at: '2026-03-20T08:00:00Z', restored_count: 0 }),
+		]),
+		[],
+	);
+});
+
 test('coachAdjustmentViews: capped at the limit, keeping the newest', () => {
 	const rows = Array.from({ length: COACH_ADJUSTMENT_LIMIT + 3 }, (_, i) =>
 		row({ id: `a${String(i).padStart(2, '0')}`, created_at: `2026-03-${String(i + 1).padStart(2, '0')}T08:00:00Z` }),
