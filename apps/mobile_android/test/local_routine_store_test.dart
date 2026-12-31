@@ -271,6 +271,27 @@ void main() {
     }
   });
 
+  test('a full page keeps routines changed at the same moment as its last one',
+      () async {
+    final f = await _store('fetch_limit_edge');
+    try {
+      final edge = DateTime.utc(2026, 5, 1);
+      await f.store.replaceFromServer([
+        for (final id in ['listed', 'cut-off'])
+          _server(id, title: id, lastModifiedAt: edge),
+        _server('gone', title: 'May', lastModifiedAt: DateTime.utc(2026, 5, 2)),
+      ]);
+      await f.store.replaceFromServer([
+        _server('new', title: 'June', lastModifiedAt: DateTime.utc(2026, 6, 1)),
+        _server('listed', title: 'listed', lastModifiedAt: edge),
+      ], fetchLimit: 2);
+      expect(f.store.rowsById.keys,
+          unorderedEquals(['new', 'listed', 'cut-off']));
+    } finally {
+      f.dir.deleteSync(recursive: true);
+    }
+  });
+
   test('a partial page (count below fetchLimit) is still a full replace',
       () async {
     final f = await _store('partial_page');
