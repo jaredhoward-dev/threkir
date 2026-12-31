@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 import { draftMetadata, restoreSessionDraft } from './gym_session_draft.ts';
 import type { RoutineStep } from './gym_routine.ts';
-import { dropFirstSave, keepFirstSave, keptFirstSave, type PendingFirstSave } from './pending_first_save.ts';
+import { dropFirstSave, dropFirstSaves, keepFirstSave, keptFirstSave, type PendingFirstSave } from './pending_first_save.ts';
 
 const step = {
 	exerciseName: 'Squat',
@@ -49,6 +49,10 @@ function fake(refuses = false) {
 			data.set(k, v);
 		},
 		removeItem: (k: string) => void data.delete(k),
+		get length() {
+			return data.size;
+		},
+		key: (i: number) => [...data.keys()][i] ?? null,
 	};
 }
 
@@ -63,6 +67,27 @@ test('a session kept is read back whole, by its runner and for its routine only'
 	assert.ok([...store.data.keys()].every((k) => k.includes('me')), 'an account deletion finds its keys by the id');
 	dropFirstSave('me', 'r', store);
 	assert.equal(keptFirstSave('me', 'r', store), null);
+});
+
+test('a session ended elsewhere is dropped by its workout, and a sign-out drops all of one runner', () => {
+	const store = fake();
+	const fill = () => {
+		keepFirstSave('me', 'r', pending, store);
+		keepFirstSave('me', 'r2', { ...pending, id: 'w2' }, store);
+		keepFirstSave('me', 'r3', { ...pending, id: 'w3' }, store);
+		keepFirstSave('someone', 'r', pending, store);
+		store.setItem('gym_first_save_me_broken', '{');
+		store.setItem('other', 'x');
+	};
+	fill();
+	dropFirstSaves('me', 'w', store);
+	assert.equal(keptFirstSave('me', 'r', store), null);
+	assert.equal(keptFirstSave('me', 'r2', store)?.id, 'w2');
+	assert.equal(keptFirstSave('someone', 'r', store)?.id, 'w');
+	fill();
+	dropFirstSaves('me', null, store);
+	assert.deepEqual([...store.data.keys()].sort(), ['gym_first_save_someone_r', 'other']);
+	assert.doesNotThrow(() => dropFirstSaves('me', null, null));
 });
 
 test('one that cannot be replayed whole is not taken up', () => {

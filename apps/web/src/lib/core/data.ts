@@ -295,6 +295,7 @@ import { parseCourseClaimOutcome, type CourseClaimOutcome } from '../parks/cours
 import type { GpxAttribution } from '../routes/route_gpx';
 import type { ParkCourseAttempt, RecapPeriodKind } from '../types';
 import { GYM_SESSION_DRAFT_KEY, hasSessionDraft, stripSessionDraft } from '../gym/gym_session_draft';
+import { dropFirstSaves } from '../gym/pending_first_save';
 import type { GymEditServer, StoredGymWorkout } from '../gym/gym_workout_save';
 import { dedupeShadowedExercises } from '../gym/exercise_catalogue';
 import { namesAnExercise } from '../gym/gym_prs';
@@ -15787,9 +15788,16 @@ export const gymEditServer: GymEditServer = {
 export async function discardGymDraft(id: string, choice: DeleteChoice): Promise<DeleteOutcome> {
 	const held = await gymEditServer.save(id, null, {}, null);
 	if (held.status !== 'gone' && !hasSessionDraft(held.copy.row.metadata)) {
+		forgetFirstSave(id);
 		throw new GymDraftFinishedError();
 	}
 	return discardGymSession(id, choice);
+}
+
+/// This tab may still keep the session for a reload, and starting its routine
+/// would take it up again (decisions § 3627).
+function forgetFirstSave(id: string): void {
+	if (auth.user) dropFirstSaves(auth.user.id, id);
 }
 
 export class GymDraftFinishedError extends Error {}
@@ -15807,6 +15815,7 @@ export async function closeGymDraft(draft: GymWorkout): Promise<void> {
 		bringBack: () => false,
 	});
 	if (!closed) throw new Error('closeGymDraft');
+	forgetFirstSave(draft.id);
 }
 
 /// Flip a gym workout's visibility. Mirrors `setRoutePublic` — bidirectional
@@ -15829,7 +15838,9 @@ export async function deleteGymWorkout(
 	choice: DeleteChoice = 'unasked',
 ): Promise<DeleteOutcome> {
 	markListsStale('history');
-	return deleteItem('gym_workout', id, choice, () => removeLiveGymWorkout(id));
+	const outcome = await deleteItem('gym_workout', id, choice, () => removeLiveGymWorkout(id));
+	forgetFirstSave(id);
+	return outcome;
 }
 
 /// Discards a session whose first save may still be on its way: that save is
@@ -15839,11 +15850,13 @@ export async function discardGymSession(
 	choice: DeleteChoice = 'unasked',
 ): Promise<DeleteOutcome> {
 	markListsStale('history');
-	return deleteItem('gym_workout', id, choice, async () => {
+	const outcome = await deleteItem('gym_workout', id, choice, async () => {
 		const { error } = await supabase.rpc('discard_gym_session', { p_id: id });
 		if (error?.code === 'PGRST202') await removeLiveGymWorkout(id);
 		else if (error) throw dbError(error);
 	});
+	forgetFirstSave(id);
+	return outcome;
 }
 
 /// Takes the row out of the history and leaves any copy in Recently deleted.

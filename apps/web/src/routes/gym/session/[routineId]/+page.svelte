@@ -10,6 +10,8 @@
 		fetchGymSessionDraft,
 		fetchGymWorkoutWithSets,
 		closeGymDraft,
+		createGymWorkout,
+		gymEditServer,
 		fetchExerciseSetHistoryBatch,
 		type GymRoutineDetail,
 		type GymWorkout,
@@ -21,9 +23,10 @@
 		draftFitsSteps,
 		draftLoggedCount,
 		draftSteps,
+		resumedStartedAt,
 		routineChangedSince,
 	} from '#lib/gym/gym_session_draft.ts';
-	import { keptFirstSave, type PendingFirstSave } from '#lib/gym/pending_first_save.ts';
+	import { dropFirstSave, keepFirstSave, keptFirstSave, type PendingFirstSave } from '#lib/gym/pending_first_save.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import { normaliseExerciseName } from '#lib/gym/gym_prs.ts';
 	import GymSessionRunner from '#lib/components/GymSessionRunner.svelte';
@@ -49,6 +52,37 @@
 	/// a retry can still change them.
 	let historyFailed = $state(false);
 
+	/// Null too when it was discarded or finished in another tab or on another
+	/// device since. With no answer it is taken up: its sets are only here.
+	async function keptSession(userId: string): Promise<PendingFirstSave | null> {
+		const kept = keptFirstSave(userId, routineId);
+		if (!kept) return null;
+		try {
+			const { takeUpFirstSave } = await import('#lib/gym/gym_workout_save.ts');
+			const open = await takeUpFirstSave(
+				gymEditServer,
+				kept,
+				({ row, sets, at, saveId }) =>
+					createGymWorkout({
+						id: kept.id,
+						save_id: saveId,
+						title: row.title,
+						started_at: resumedStartedAt(kept.duration_s, Date.now()),
+						last_modified_at: at,
+						duration_s: row.duration_s,
+						metadata: row.metadata,
+						sets: [...sets],
+					}),
+				(noted) => keepFirstSave(userId, routineId, noted),
+			);
+			if (!open) dropFirstSave(userId, routineId);
+			return open;
+		} catch (e) {
+			console.error('gym session: could not ask about the kept session', e);
+			return keptFirstSave(userId, routineId);
+		}
+	}
+
 	async function load() {
 		loading = true;
 		loadError = null;
@@ -60,7 +94,7 @@
 		try {
 			// Before the account's drafts: this session may be one of them by now,
 			// and this tab has what was logged in it since.
-			const kept = auth.user ? keptFirstSave(auth.user.id, routineId) : null;
+			const kept = auth.user ? await keptSession(auth.user.id) : null;
 			const keptSteps = kept ? draftSteps(kept.metadata) : null;
 			if (kept && keptSteps) {
 				steps = keptSteps;

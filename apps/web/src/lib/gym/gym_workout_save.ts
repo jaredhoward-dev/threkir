@@ -18,6 +18,7 @@ import {
 	type GymWorkoutCopy,
 	type MergeSet,
 } from './gym_workout_merge.ts';
+import type { PendingFirstSave } from './pending_first_save.ts';
 
 export type StoredGymWorkout = GymWorkoutCopy & {
 	row: { last_modified_at: string; started_at: string };
@@ -188,6 +189,42 @@ export async function sendGymCreate(
 			return;
 		} catch (e) {
 			if (!saveId || (e as { code?: unknown }).code !== 'PGRST202') throw e;
+		}
+	}
+}
+
+/// Whether a session kept for a reload is still going on, asked before it is
+/// shown: null once it was discarded or finished in another tab or on another
+/// device.
+///
+/// With no such workout there, the last first save is sent again as it was,
+/// under the id it had: the account refuses one that was discarded, and takes
+/// one that never arrived. The same id, so that a duplicated tab doing this too
+/// finds its own save stored, not another's.
+export async function takeUpFirstSave(
+	server: Pick<GymEditServer, 'save'>,
+	kept: PendingFirstSave,
+	send: (made: GymCreateSent) => Promise<unknown>,
+	noted: (kept: PendingFirstSave) => void,
+): Promise<PendingFirstSave | null> {
+	const read = await server.save(kept.id, null, {}, null);
+	if (read.status !== 'gone') {
+		// A Finish sent from this tab with its answer lost is not someone else's.
+		const finishSent = kept.created.some((c) => !hasSessionDraft(c.row.metadata));
+		return finishSent || hasSessionDraft(read.copy.row.metadata) ? kept : null;
+	}
+	let made = kept.created.at(-1)!;
+	for (;;) {
+		try {
+			await send(made);
+			return kept;
+		} catch (e) {
+			const code = (e as { code?: unknown }).code;
+			if (code === 'PGRST116') return null;
+			if (code !== 'PGRST202' || !made.saveId) throw e;
+			made = { ...made, saveId: null };
+			kept = { ...kept, created: [...kept.created.slice(0, -1), made] };
+			noted(kept);
 		}
 	}
 }
