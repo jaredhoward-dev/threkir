@@ -1619,6 +1619,7 @@
 		if (typeof v === 'string' && v.trim()) return v.trim();
 		if (!run) return null;
 		const computed = ageGradeForRun({
+			activityType: run.activity_type,
 			distanceM: run.distance_m,
 			durationSec: run.duration_s,
 			dobIso: viewerDobIso,
@@ -1632,6 +1633,7 @@
 		run !== null &&
 			ageGrade === null &&
 			ageGradeUnread({
+				activityType: run.activity_type,
 				distanceM: run.distance_m,
 				durationSec: run.duration_s,
 				dobIso: viewerDobIso,

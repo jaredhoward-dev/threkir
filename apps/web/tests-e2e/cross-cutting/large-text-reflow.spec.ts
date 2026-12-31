@@ -93,29 +93,54 @@ test.describe('nothing is wider than a 320 px screen at 200 % text', () => {
 	});
 });
 
-test.describe("the Coach's chips on a 320 px screen at 200 % text", () => {
+test.describe('the Coach page on a narrow screen', () => {
 	test.use({ storageState: USER_A.storageStatePath });
 
+	// Measured before anything scrolls: a box that hides its overflow still
+	// scrolls to what a script or a Tab asks for, and a finger cannot.
+	const outsidePane = (page: Page, part: string) =>
+		page.locator('.conversation').evaluate((pane, selector) => {
+			const box = pane.getBoundingClientRect();
+			const right = Math.min(box.right, document.documentElement.getBoundingClientRect().right);
+			return Array.from(pane.querySelectorAll(`${selector}, ${selector} *`))
+				.filter((el) => {
+					const r = el.getBoundingClientRect();
+					return r.width > 1 && (r.left < Math.max(box.left, 0) - 1 || r.right > right + 1);
+				})
+				.map((el) => `${el.className} "${el.textContent?.trim().slice(0, 30)}"`);
+		}, part);
+
 	for (const locale of ['en', 'de']) {
+		for (const [width, px] of [[320, 32], [320, 16], [390, 16]]) {
+			test(`the header and Guided runs fit ${width} px at ${px / 0.16} % text, in ${locale}`, async ({
+				page,
+				context
+			}) => {
+				await acceptCookieConsent(context);
+				await page.addInitScript((l) => localStorage.setItem('locale', l), locale);
+				await page.setViewportSize({ width, height: 640 });
+				await openAtTextSize(page, '/messages/coach', px);
+				await expect(page.locator('.guided-all')).toBeVisible({ timeout: 15_000 });
+				await expect(page.locator('.conv-head .ai-tag')).toBeVisible();
+				expect.soft(await outsidePane(page, '.conv-head')).toEqual([]);
+				expect.soft(await outsidePane(page, '.guided-head')).toEqual([]);
+				// An icon is a word drawn as one glyph; squeezed, the glyph is cut.
+				const squeezed = await page
+					.locator('.guided-all .material-symbols')
+					.evaluate((el) => el.getBoundingClientRect().width < parseFloat(getComputedStyle(el).fontSize) - 1);
+				expect.soft(squeezed).toBe(false);
+				// The cards scroll sideways, one at a time, so each has to fit whole.
+				expect.soft(await outsidePane(page, '.guided-list > li:first-child')).toEqual([]);
+			});
+		}
+
 		test(`every chip and its menu is inside the chat, in ${locale}`, async ({ page, context }) => {
 			await acceptCookieConsent(context);
 			await page.addInitScript((l) => localStorage.setItem('locale', l), locale);
 			await openAtTextSize(page, '/messages/coach', 32);
 			const strip = page.locator('.context-strip');
 			await expect(strip.locator('a.chip').first()).toBeVisible({ timeout: 15_000 });
-			// Measured before anything scrolls: a box that hides its overflow still
-			// scrolls to what a script or a Tab asks for, and a finger cannot.
-			const outside = () =>
-				page.locator('.chat').evaluate((chat) => {
-					const box = chat.getBoundingClientRect();
-					const right = Math.min(box.right, document.documentElement.getBoundingClientRect().right);
-					return Array.from(chat.querySelectorAll('.header-row, .header-row *'))
-						.filter((el) => {
-							const r = el.getBoundingClientRect();
-							return r.width > 0 && (r.left < Math.max(box.left, 0) - 1 || r.right > right + 1);
-						})
-						.map((el) => `${el.className} "${el.textContent?.trim().slice(0, 30)}"`);
-				});
+			const outside = () => outsidePane(page, '.header-row');
 			expect(await strip.locator('.chip').count()).toBeGreaterThanOrEqual(2);
 			expect(await outside()).toEqual([]);
 

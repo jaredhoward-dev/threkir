@@ -112,6 +112,36 @@ test.describe('/runs/[id] age grade, when its inputs could not be read', () => {
 		});
 	}
 
+	test('a ride over a race distance takes no grade, and misses none', async ({ browser, mockRoute }) => {
+		runIds.push(
+			await insertRun({
+				user_id: users[GRADED].id,
+				distance_m: 5_000,
+				duration_s: 540,
+				activity_type: 'cycle'
+			})
+		);
+		const ride = runIds.length - 1;
+		const ctx = await browser.newContext({ storageState: users[GRADED].storageStatePath });
+		try {
+			await acceptCookieConsent(ctx);
+			const page = await ctx.newPage();
+			const release = await openRun(page, mockRoute, ride, '**/rest/v1/rpc/get_my_profile*');
+			await page.waitForLoadState('networkidle');
+			await expect(page.getByTestId('run-age-grade-error')).toHaveCount(0);
+
+			release();
+			const read = page.waitForResponse('**/rest/v1/rpc/get_my_profile*');
+			await page.reload();
+			await read;
+			await expect(page.locator('.key-stats')).toBeVisible({ timeout: 15_000 });
+			await page.waitForLoadState('networkidle');
+			await expect(page.locator('.key-stat').filter({ hasText: 'Age grade' })).toHaveCount(0);
+		} finally {
+			await ctx.close();
+		}
+	});
+
 	test('a runner who gave no date of birth sees nothing new', async ({ browser, mockRoute }) => {
 		const ctx = await browser.newContext({ storageState: users[UNSET].storageStatePath });
 		try {

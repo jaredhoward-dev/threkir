@@ -90,6 +90,7 @@ void main() {
 
   test('ageGradeForRun: end-to-end from DOB + run start, null when sex unknown', () {
     final r = ageGradeForRun(
+      activityType: 'run',
       distanceM: 5000,
       durationSec: 769,
       dobIso: '2000-01-01',
@@ -100,17 +101,18 @@ void main() {
     expect((r!.percent - 100).abs() < 1e-9, true);
     expect(formatAgeGradePercent(r.percent), '100.0%');
     expect(
-      ageGradeForRun(distanceM: 5000, durationSec: 769, dobIso: '2000-01-01', runStartIso: '2026-06-04', sex: null),
+      ageGradeForRun(activityType: 'run', distanceM: 5000, durationSec: 769, dobIso: '2000-01-01', runStartIso: '2026-06-04', sex: null),
       null,
     );
     expect(
-      ageGradeForRun(distanceM: 5000, durationSec: 769, dobIso: null, runStartIso: '2026-06-04', sex: 'male'),
+      ageGradeForRun(activityType: 'run', distanceM: 5000, durationSec: 769, dobIso: null, runStartIso: '2026-06-04', sex: 'male'),
       null,
     );
     expect(ageGradeDistanceTolerance > 0, true);
   });
 
   bool unread({
+    String? activityType = 'run',
     double distanceM = 5000,
     double durationSec = 1500,
     String? dobIso = '1990-01-01',
@@ -119,6 +121,7 @@ void main() {
     bool sexUnread = true,
   }) =>
       ageGradeUnread(
+        activityType: activityType,
         distanceM: distanceM,
         durationSec: durationSec,
         dobIso: dobIso,
@@ -146,5 +149,26 @@ void main() {
     expect(unread(distanceM: 7000, dobIso: null, dobUnread: true), false);
     expect(unread(durationSec: 0, dobIso: null, dobUnread: true), false);
     expect(unread(dobIso: '2024-01-01'), false); // age 2, below the tables
+  });
+
+  test('an age grade is for a run: not a walk, a hike or a ride', () {
+    AgeGradeResult? grade(String? activityType) => ageGradeForRun(
+          activityType: activityType,
+          distanceM: 5000,
+          durationSec: 540,
+          dobIso: '1990-01-01',
+          runStartIso: '2026-06-04T09:00:00Z',
+          sex: 'female',
+        );
+    for (final activityType in ['run', 'stroller', null]) {
+      expect(grade(activityType), isNotNull);
+      expect(unread(activityType: activityType), true);
+      expect(unread(activityType: activityType, dobIso: null, dobUnread: true), true);
+    }
+    for (final activityType in ['walk', 'hike', 'cycle']) {
+      expect(grade(activityType), isNull);
+      expect(unread(activityType: activityType), false);
+      expect(unread(activityType: activityType, dobIso: null, dobUnread: true), false);
+    }
   });
 }

@@ -79,6 +79,7 @@ Future<void> _pump(
   _Api api,
   _Settings settings, {
   double distanceMetres = 5000,
+  Map<String, dynamic> metadata = const {'activity_type': 'run'},
 }) async {
   tester.view.physicalSize = const Size(400, 4000);
   tester.view.devicePixelRatio = 1;
@@ -109,7 +110,7 @@ Future<void> _pump(
           duration: const Duration(minutes: 23),
           distanceMetres: distanceMetres,
           source: RunSource.app,
-          metadata: const {'activity_type': 'run'},
+          metadata: metadata,
         ),
         runStore: runStore,
         routeStore: LocalRouteStore(),
@@ -180,4 +181,22 @@ void main() {
         distanceMetres: 7000);
     expect(find.byKey(_errorKey), findsNothing);
   });
+
+  for (final activity in ['cycle', 'walk', 'hike']) {
+    testWidgets('a $activity takes no grade and misses none; a stored one shows',
+        (tester) async {
+      final settings = _Settings(dob: '1990-01-01');
+      await _pump(tester, _Api(), settings,
+          metadata: {'activity_type': activity});
+      expect(find.text('Age grade'), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+      await _pump(tester, _Api(fail: true), settings,
+          metadata: {'activity_type': activity});
+      expect(find.byKey(_errorKey), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+      await _pump(tester, _Api(), settings,
+          metadata: {'activity_type': activity, 'age_grade': '55.42%'});
+      expect(find.text('55.42%'), findsOneWidget);
+    });
+  }
 }
