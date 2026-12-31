@@ -2,6 +2,7 @@
 	import SectionHeader from '#lib/components/SectionHeader.svelte';
 	import ListCard from '#lib/components/ListCard.svelte';
 	import { tick, untrack } from 'svelte';
+	import { MediaQuery } from 'svelte/reactivity';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { m } from '#lib/i18n/store.svelte.ts';
@@ -249,11 +250,16 @@
 	// On a phone the card floats over the foot of the screen, so a picked
 	// course's map is brought into the space above it. The page's foot is
 	// cleared first: a short park has nowhere to scroll to without it.
+	const floats = new MediaQuery('(max-width: 63.99rem)');
+	const turned = new MediaQuery('(max-width: 63.99rem) and (min-width: 480px) and (min-width: 17.01rem) and (max-height: 448px)');
 	async function revealMap() {
 		const card = previewHeading?.closest<HTMLElement>('.preview');
-		if (!mapFrame || !card || !window.matchMedia('(max-width: 63.99rem)').matches) return;
+		if (!mapFrame || !card || !floats.current) return;
 		previewHeight = card.offsetHeight;
 		await tick();
+		// Turned, the rail can take a new width, and the page slides beside it.
+		await Promise.allSettled(mapFrame.closest('main')?.getAnimations().map((a) => a.finished) ?? []);
+		if (!mapFrame || !card.isConnected) return;
 		const box = mapFrame.getBoundingClientRect();
 		const over = card.getBoundingClientRect();
 		// On a phone on its side the card stands beside the map, not over the foot.
@@ -265,6 +271,10 @@
 
 	$effect(() => {
 		void mapShown;
+		// Again when the card changes place (the phone was turned), never on a
+		// plain resize: an address bar folding away must not scroll the page.
+		void floats.current;
+		void turned.current;
 		if (selected?.slug && mapFrame) void tick().then(revealMap);
 	});
 
@@ -550,8 +560,10 @@
 										rel="noopener noreferrer"
 										data-testid="park-course-preview-directions"
 									>
-										<span class="material-symbols" aria-hidden="true">directions</span>
-										{m(directions.end === 'start' ? 'parks.endsDirectionsStart' : WALK_DIRECTIONS_LABEL[directions.end])}
+										<span>
+											<span class="material-symbols" aria-hidden="true">directions</span>
+											{m(directions.end === 'start' ? 'parks.endsDirectionsStart' : WALK_DIRECTIONS_LABEL[directions.end])}
+										</span>
 									</a>
 								{/if}
 							</div>
@@ -953,16 +965,17 @@
 		}
 	}
 	/* A phone on its side is too short for a card under the map: the card takes
-	   the start half of the screen, over the rail, and the page the other half,
-	   so nothing of the map is under it. In px: it is the screen that is short,
-	   whatever the text size. */
-	@media (max-width: 63.99rem) and (min-width: 480px) and (max-height: 448px) {
+	   the start half of what the rail leaves and the page the other half, so
+	   nothing of the map or the rail is under it. In px: it is the screen that
+	   is short, whatever the text size. Under 17rem the rail is a row over the
+	   page, with no side to stand beside. The same query is `turned`. */
+	@media (max-width: 63.99rem) and (min-width: 480px) and (min-width: 17.01rem) and (max-height: 448px) {
 		:global(html:has(.side.picked)) {
 			scroll-padding-bottom: 0;
 		}
 		.page:has(.side.picked) {
-			margin-inline-start: max(0px, 50vw - var(--main-offset));
-			padding: var(--page-padding-y) var(--space-md);
+			margin-inline-start: calc((100vw - var(--main-offset)) / 2);
+			padding: var(--page-padding-y) 8px;
 		}
 		.side.picked .map-frame {
 			--park-map-height: max(224px, 100dvh - 2 * var(--space-md));
@@ -970,8 +983,10 @@
 		}
 		.side.picked .preview {
 			inset-block: 0;
-			inset-inline: 0 auto;
-			width: 50vw;
+			inset-inline: var(--main-offset) auto;
+			z-index: 1;
+			width: calc((100vw - var(--main-offset)) / 2);
+			padding: 16px;
 			max-height: none;
 			margin-top: 0;
 			border-radius: 0;
@@ -1112,12 +1127,20 @@
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
-		gap: var(--space-xs);
 		min-height: var(--tap-target-min);
+		text-align: center;
 	}
-	@media (max-width: 40rem) {
+	/* In the line of words, so a long label wraps around it on a narrow card. */
+	.preview-action .material-symbols {
+		margin-inline-end: var(--space-xs);
+		vertical-align: middle;
+	}
+	@media (max-width: 63.99rem) {
 		.preview-action {
 			flex: 1 1 100%;
+			min-width: 0;
+			overflow-wrap: anywhere;
+			padding-inline: var(--space-sm);
 		}
 	}
 </style>

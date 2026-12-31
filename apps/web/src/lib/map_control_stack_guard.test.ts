@@ -1203,18 +1203,22 @@ test('the park page keeps a picked course and its map in sight on a small or tur
 	assert.equal(opened, closed, 'the button is outside the part of the card that scrolls');
 	assert.match(source, /\.preview-body \{[^}]*overflow-y: auto;/);
 
-	const turned = source.match(
-		/@media \(max-width: 63\.99rem\) and \(min-width: 480px\) and \(max-height: 448px\) \{([\s\S]*?)\n\t\}\n/,
-	)?.[1];
-	assert.ok(turned, 'a phone on its side has its own layout');
-	assert.match(turned, /\.page:has\(\.side\.picked\) \{\s*margin-inline-start: max\(0px, 50vw - var\(--main-offset\)\);/);
-	assert.match(turned, /\.side\.picked \.preview \{[^}]*width: 50vw;/);
+	const query = source.match(/const turned = new MediaQuery\('([^']+)'\);/)?.[1];
+	assert.ok(query, 'the page knows when the phone is turned');
+	const at = source.indexOf(`@media ${query} {`);
+	assert.ok(at > 0, 'a phone on its side has its own layout, on the query the script watches');
+	const turned = source.slice(at, source.indexOf('\n\t}\n', at));
+	assert.match(turned, /\.page:has\(\.side\.picked\) \{\s*margin-inline-start: calc\(\(100vw - var\(--main-offset\)\) \/ 2\);/);
+	assert.match(turned, /\.side\.picked \.preview \{[^}]*inset-inline: var\(--main-offset\) auto;[^}]*width: calc\(\(100vw - var\(--main-offset\)\) \/ 2\);/, 'the card stands beside the rail, not over it');
 
 	const stack = byPath.get(STACK);
 	assert.ok(stack);
 	assert.match(stack, /\.locate,\s*\.round \{[^}]*width: 52px;\s*height: 52px;/, 'the round buttons do not grow with the text');
 	assert.match(stack, /flex-flow: column-reverse var\(--stack-wrap, nowrap\);/);
-	assert.match(byPath.get('lib/components/parks/ParkCoursesMap.svelte') ?? '', /--stack-wrap: wrap-reverse;/);
+	const courses = byPath.get('lib/components/parks/ParkCoursesMap.svelte') ?? '';
+	assert.match(courses, /--stack-wrap: wrap-reverse;\s*container-type: size;/);
+	const leaves = [...courses.matchAll(/@container [^{]*\{\s*\.park-courses-frame :global\(\.([\w-]+)\) \{\s*display: none;/g)];
+	assert.deepEqual(leaves.map((l) => l[1]), ['round', 'locate'], 'on a map too small for the stack the zoom pair is what stays');
 });
 
 test("a picked card on Explore and on the park page has at most two buttons, and its name opens the details (rule 4)", () => {

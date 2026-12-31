@@ -2270,15 +2270,17 @@ platforms:
     reader's text size, the panel is at most the screen less the map; past
     that its words scroll and its Directions button stays under them
     (decisions § 3635). A phone on its side (at least 480 px wide, at most
-    448 px tall) gives the panel the start half of the screen, over the rail,
-    and moves the page into the other half (`--main-offset` is what the rail
-    takes), so nothing is under it. A picked course, from a card, from a
+    448 px tall) gives the panel the start half of what the nav rail leaves (`--main-offset`
+    is what the rail takes) and the page the other half, so neither the map
+    nor the rail's links are under it. Turning the phone with a course picked
+    brings the map back into view; a plain resize does not. A picked course, from a card, from a
     line on the map or from a `?course=` link, scrolls the map into the
     space above the panel whenever any of it is outside that space
     (`revealMap`). The consent notice in the map's place is text and grows
     with it. `park-preview-small-phone.spec.ts` holds this at 320 × 568 and
-    360 × 640, at 100% to 200% text, and measures the panel, the map and its
-    button stack there, at 390 × 844 and at 640 × 360 and 844 × 390. Focus moves to the panel's heading and back to the card
+    360 × 640, at 100% to 200% text, and measures the panel, the map and every
+    button of its stack there, at 390 × 844 and at 568 × 320, 640 × 360, 667 × 375 and
+    844 × 390. Focus moves to the panel's heading and back to the card
     when it closes; the card's button carries `aria-pressed`. While the panel
     floats, the document's `scroll-padding-bottom` is the panel's measured
     height (`--park-preview-space` on the root, read by a rule that applies
