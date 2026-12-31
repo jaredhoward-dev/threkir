@@ -109,4 +109,42 @@ void main() {
     );
     expect(ageGradeDistanceTolerance > 0, true);
   });
+
+  bool unread({
+    double distanceM = 5000,
+    double durationSec = 1500,
+    String? dobIso = '1990-01-01',
+    bool dobUnread = false,
+    String? sex,
+    bool sexUnread = true,
+  }) =>
+      ageGradeUnread(
+        distanceM: distanceM,
+        durationSec: durationSec,
+        dobIso: dobIso,
+        dobUnread: dobUnread,
+        runStartIso: '2026-06-04T09:00:00Z',
+        sex: sex,
+        sexUnread: sexUnread,
+      );
+
+  test('ageGradeUnread: a grade the unread half could have completed', () {
+    expect(unread(), true);
+    expect(unread(dobIso: null, dobUnread: true, sex: 'female', sexUnread: false), true);
+    expect(unread(dobIso: null, dobUnread: true), true);
+  });
+
+  test('ageGradeUnread: nothing is missing when a value was read as unset', () {
+    expect(unread(dobIso: null), false);
+    expect(unread(dobIso: null, dobUnread: true, sexUnread: false), false);
+    expect(unread(sexUnread: false), false);
+    expect(unread(sex: 'male', sexUnread: false), false);
+  });
+
+  test('ageGradeUnread: nothing is missing on a run that takes no grade', () {
+    expect(unread(distanceM: 7000), false);
+    expect(unread(distanceM: 7000, dobIso: null, dobUnread: true), false);
+    expect(unread(durationSec: 0, dobIso: null, dobUnread: true), false);
+    expect(unread(dobIso: '2024-01-01'), false); // age 2, below the tables
+  });
 }

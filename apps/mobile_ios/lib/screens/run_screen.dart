@@ -1291,7 +1291,8 @@ class _RunScreenState extends State<RunScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     liveShareEnders.add(_endShareAtSignOut);
-    unawaited(fetchViewerGender(widget.apiClient).then((g) {
+    unawaited(fetchViewerGender(widget.apiClient).then((read) {
+      final g = read.gender;
       if (mounted && g != null) setState(() => _viewerGender = g);
     }));
     widget.preferences.addListener(_onPrefsChange);

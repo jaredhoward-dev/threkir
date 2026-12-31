@@ -181,7 +181,7 @@ versionable/testable and avoids a DB round-trip to know what badges exist.
   exactly (per-request SSR shell + rendered OG image; generic branded card at 200 for private/missing ids). Add the
   matching `lambda/share-badge/` handler following `lambda/share-run/`'s `build.mjs` + resvg pattern.
 - **data.ts helpers**: `fetchUserBadges(userId)`, `fetchMyBadges()`, `setBadgeVisibility(id, isPublic)`,
-  `fetchBadgeForShare(id)` (public read), `fetchFollowingBadgeAwards(cursor?)`. All in a new
+  `fetchFollowingBadgeAwards(cursor?)`. All in a new
   `// --- Achievements/badges ---` section.
 - **types.ts**: add `AchievementTier` + `AchievementSourceKind` unions and an `Achievement` overlay over the generated
   `AchievementRow` if any field needs narrowing (the two CHECK columns).

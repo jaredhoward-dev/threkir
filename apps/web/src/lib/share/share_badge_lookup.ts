@@ -26,6 +26,9 @@ export interface SharedBadge {
 export interface SharedBadgeLookup {
 	badge: SharedBadge | null;
 	displayName: string | null;
+	/// The badge could not be asked for, which says nothing about whether it
+	/// exists (decisions § 3646).
+	unread?: true;
 }
 
 export interface SharedBadgeLookupConfig {
@@ -35,7 +38,8 @@ export interface SharedBadgeLookupConfig {
 
 /// Fetch a public badge + the owner's display name. Returns
 /// `{ badge: null, displayName: null }` when config is missing, the badge
-/// doesn't exist / isn't public, or the fetch throws (logged, not surfaced).
+/// doesn't exist / isn't public, and marks the same pair `unread` when the
+/// read failed (also logged).
 export async function lookupSharedBadge(
 	id: string,
 	config: SharedBadgeLookupConfig | null,
@@ -62,12 +66,12 @@ export async function lookupSharedBadge(
 			.eq('is_public', true)
 			.maybeSingle();
 		// Non-null error (vs a clean data:null not-found) = Supabase unreachable
-		// / 5xx; the badge card degrades to the branded fallback with no Lambda
-		// Errors metric. Tagged line drives the share-badge-upstream-unreachable
+		// / 5xx; the page answers 503 and the card image the branded fallback,
+		// neither of which moves the Lambda Errors metric. Tagged line drives the share-badge-upstream-unreachable
 		// alarm. /audit/infra N2.
 		if (error) {
 			console.error('[share-badge] upstream_unreachable');
-			return { badge: null, displayName: null };
+			return { badge: null, displayName: null, unread: true };
 		}
 		if (!badge) return { badge: null, displayName: null };
 		let displayName: string | null = null;
@@ -83,6 +87,6 @@ export async function lookupSharedBadge(
 			'[share-badge] upstream_unreachable',
 			thrownMessage(err),
 		);
-		return { badge: null, displayName: null };
+		return { badge: null, displayName: null, unread: true };
 	}
 }

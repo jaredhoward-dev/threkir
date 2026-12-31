@@ -47,6 +47,11 @@ world-record-grade efforts exceed it.
   withheld (`prefer_not_to_say`) gender, so those return null (tile hidden) rather
   than a guess.
 - **Age** must fall in the table's 5..99 range.
+- **An input that could not be read is said, not hidden.** When the profile or
+  the settings read fails and the run could still have had a grade, run detail on
+  web and phone shows "Couldn't load your age grades." with Retry
+  (`ageGradeUnread`, decisions § 3646). A runner whose date of birth or sex was
+  read as unset sees nothing, and neither does anyone but the runner.
 
 Standard distances covered (22, ascending): 1 mile, 5 km, 6 km, 4 mile, 8 km,
 5 mile, 10 km, 7 mile, 12 km, 15 km, 10 mile, 20 km, half marathon, 25 km,
@@ -72,5 +77,5 @@ series). They are **not** approximated from memory.
 
 - Logic: `apps/web/src/lib/runs/age_grade.ts` ↔ `apps/mobile_android/lib/age_grade.dart`
   — a TS↔Dart parity pair (`matchStandardDistance`, `ageOnDate`,
-  `computeAgeGrade`, `ageGradeForRun`, `formatAgeGradePercent`); 12 mirrored
+  `computeAgeGrade`, `ageGradeForRun`, `ageGradeUnread`, `formatAgeGradePercent`); 15 mirrored
   tests each side. See [decisions.md § 132](../architecture/decisions.md).

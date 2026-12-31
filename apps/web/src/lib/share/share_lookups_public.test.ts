@@ -168,6 +168,16 @@ test('badge: only a public badge is asked for, and the owner name comes from the
 	assert.equal(requests[1].searchParams.get('p_id'), USER_ID);
 });
 
+test('badge: a failed read is not a missing badge', async () => {
+	stubPostgrest({ '/rest/v1/achievements': { status: 500, body: { message: 'down' } } });
+	assert.deepEqual(await lookupSharedBadge(ID, CONFIG), { badge: null, displayName: null, unread: true });
+	assert.equal(alarmed(), true);
+
+	stubPostgrest({ '/rest/v1/achievements': { body: [] } });
+	assert.deepEqual(await lookupSharedBadge(ID, CONFIG), { badge: null, displayName: null });
+	assert.equal(alarmed(), false);
+});
+
 test('race: reads the public_race_listings view, not the base table', async () => {
 	stubPostgrest({
 		'/rest/v1/public_race_listings': {

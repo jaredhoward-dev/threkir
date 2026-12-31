@@ -1,8 +1,10 @@
 <script lang="ts">
+	import { invalidateAll } from '$app/navigation';
 	import SharePageShell from '#lib/components/SharePageShell.svelte';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import { badgeWords, type AchievementTier } from '#lib/social/badges.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { activeFormatLocale } from '#lib/format/time.ts';
 	import { getUnit } from '#lib/format/units.svelte.ts';
 	import { formatDateStable } from '#lib/share/share_meta.ts';
@@ -25,7 +27,17 @@
 	let title = $derived(
 		hasBadge ? m('badges.shareTitle', { badge: label }) : m('badges.section.title')
 	);
-	let description = $derived(resolved?.desc ?? m('badges.notFound'));
+	let description = $derived(resolved?.desc ?? m(data.unread ? 'badges.loadFailed' : 'badges.notFound'));
+	let retrying = $state(false);
+	async function retry() {
+		if (retrying) return;
+		retrying = true;
+		try {
+			await invalidateAll();
+		} finally {
+			retrying = false;
+		}
+	}
 	let tier = $derived((data.badge?.tier ?? 'bronze') as AchievementTier);
 	let earned = $derived(formatDateStable(data.badge?.earned_at ?? null));
 	// Absolute, from the builder the Lambda-injected head also uses. A
@@ -62,6 +74,19 @@
 				{#if earned}
 					<p class="badge-date">{m('badges.earnedOn', { date: earned })}</p>
 				{/if}
+			</div>
+		{:else if data.unread}
+			<div class="badge-card" role="alert" data-testid="share-badge-error">
+				<span class="badge-icon material-symbols" aria-hidden="true">military_tech</span>
+				<h1 class="badge-label">{m('badges.section.title')}</h1>
+				<p class="badge-desc">{m('badges.loadFailed')}</p>
+				<button
+					type="button"
+					class="btn btn-outline"
+					onclick={handsFocus(retry, '.badge-label')}
+					aria-disabled={retrying}
+					aria-busy={retrying}>{m('profile.retry')}</button
+				>
 			</div>
 		{:else}
 			<div class="badge-card not-found">
