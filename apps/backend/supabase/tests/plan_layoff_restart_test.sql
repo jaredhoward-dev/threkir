@@ -314,7 +314,7 @@ select is(
    where pa.plan_id = pg_temp.the_plan(34) and pa.occurrence_key = 'pause_return:' || pg_temp.the_plan(34) || ':w6'),
   array['true', '0', 'true'], 'the week is settled, so other adjustments get their turn');
 select is(pg_temp.ease(34), (select id from plan_adjustments where plan_id = pg_temp.the_plan(34) and occurrence_key like '%:w6'),
-  'and asking again answers with it');
+  'and asking again answers with the settled one');
 set local role authenticated;
 do $$ begin perform shift_training_plan(pg_temp.the_plan(34), 1); end $$;
 reset role;
