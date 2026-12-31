@@ -2707,7 +2707,7 @@ export const messages = {
 	"settingsIntegrations.stravaZipImportDroppedPhotos": "{photos, plural, one {# foto no importada} other {# fotos no importadas}} (límite de 10 por actividad).",
 	"settingsIntegrations.garminImport": "Importación de Garmin: {imported} nuevas, {skipped} ya presentes.",
 	"settingsIntegrations.garminImportWithFailed": "Importación de Garmin: {imported} nuevas, {skipped} ya presentes, {failed} fallidas.",
-	"settingsIntegrations.garminOtherSports": "{count, plural, one {# actividad no se incluyó porque Threkir no registra ese deporte.} other {# actividades no se incluyeron porque Threkir no registra esos deportes.}}",
+	"settingsIntegrations.garminOtherSports": "{count, plural, one {# actividad no se incluyó. De Garmin solo se importan carreras, caminatas, senderismo y salidas en bici.} other {# actividades no se incluyeron. De Garmin solo se importan carreras, caminatas, senderismo y salidas en bici.}}",
 	"settingsIntegrations.garminNoActivity": "{count, plural, one {# archivo no contenía ninguna actividad, así que no había nada que importar de él.} other {# archivos no contenían ninguna actividad, así que no había nada que importar de ellos.}}",
 	"settingsIntegrations.stravaZipImportFailed": "Error al importar el zip de Strava: {error}",
 	"settingsIntegrations.garminImportFailed": "Error al importar de Garmin: {error}",

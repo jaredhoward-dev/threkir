@@ -88,7 +88,7 @@
   "importRefusedNotBackup": "これはこのアプリで作成したバックアップではありません。",
   "importRefusedGpxDownload": "この zip はほかのランニングアプリ用の GPX ダウンロードで、ここでは復元できません。代わりに「すべて」のダウンロードまたは完全バックアップを使用してください。",
   "importRefusedBackupTooNew": "このバックアップは新しいバージョンのアプリで作成されています。アプリを更新してから復元してください。",
-  "importRefusedFileTooLarge": "この zip には、大きすぎて開けないファイルが入っています。",
+  "importRefusedFileTooLarge": "このファイルには、大きすぎて開けないものが入っています。",
   "importStatusRestoringBackup": "バックアップを復元中…",
   "importStatusBackupRestored": "{runs, plural, other{ラン{runs}件}} · {tracks, plural, other{トラック{tracks}件}} · {routes, plural, other{ルート{routes}件}}を復元しました",
   "restoreLogsDone": "{gym}件のジムワークアウトと{food}件の食事記録を復元しました。",

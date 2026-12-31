@@ -88,7 +88,7 @@
   "importRefusedNotBackup": "Das ist kein Backup, das mit dieser App erstellt wurde.",
   "importRefusedGpxDownload": "Dieses ZIP ist ein GPX-Download für andere Lauf-Apps und lässt sich hier nicht wiederherstellen. Nutze stattdessen einen „Alles“-Download oder ein vollständiges Backup.",
   "importRefusedBackupTooNew": "Dieses Backup wurde mit einer neueren Version der App erstellt. Aktualisiere die App und stelle es dann wieder her.",
-  "importRefusedFileTooLarge": "Dieses ZIP enthält eine Datei, die zu groß zum Öffnen ist.",
+  "importRefusedFileTooLarge": "Diese Datei enthält etwas, das zu groß zum Öffnen ist.",
   "importStatusRestoringBackup": "Backup wird wiederhergestellt…",
   "importStatusBackupRestored": "{runs, plural, one{{runs} Lauf} other{{runs} Läufe}} · {tracks, plural, one{{tracks} Track} other{{tracks} Tracks}} · {routes, plural, one{{routes} Route} other{{routes} Routen}} wiederhergestellt",
   "restoreLogsDone": "{gym, plural, one{{gym} Gym-Workout} other{{gym} Gym-Workouts}} und {food, plural, one{{food} Ernährungseintrag} other{{food} Ernährungseinträge}} wiederhergestellt.",

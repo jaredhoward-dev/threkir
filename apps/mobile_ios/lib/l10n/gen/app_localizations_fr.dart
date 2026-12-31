@@ -376,7 +376,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get importRefusedFileTooLarge =>
-      'Ce zip contient un fichier trop volumineux pour être ouvert.';
+      'Ce fichier contient un élément trop volumineux pour être ouvert.';
 
   @override
   String get importStatusRestoringBackup => 'Restauration de la sauvegarde…';

@@ -331,7 +331,7 @@ class AppLocalizationsJa extends AppLocalizations {
       'このバックアップは新しいバージョンのアプリで作成されています。アプリを更新してから復元してください。';
 
   @override
-  String get importRefusedFileTooLarge => 'この zip には、大きすぎて開けないファイルが入っています。';
+  String get importRefusedFileTooLarge => 'このファイルには、大きすぎて開けないものが入っています。';
 
   @override
   String get importStatusRestoringBackup => 'バックアップを復元中…';

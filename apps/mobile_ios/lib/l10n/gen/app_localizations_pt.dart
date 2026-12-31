@@ -381,7 +381,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get importRefusedFileTooLarge =>
-      'Este zip contém um ficheiro demasiado grande para abrir.';
+      'Este ficheiro contém algo demasiado grande para abrir.';
 
   @override
   String get importStatusRestoringBackup => 'A restaurar a cópia de segurança…';
@@ -30397,7 +30397,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get importRefusedFileTooLarge =>
-      'Este zip contém um arquivo grande demais para abrir.';
+      'Este arquivo contém algo grande demais para abrir.';
 
   @override
   String get importStatusRestoringBackup => 'Restaurando backup…';
