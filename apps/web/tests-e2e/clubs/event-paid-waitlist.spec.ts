@@ -210,8 +210,11 @@ test.describe('paid occurrence waitlist — join, wait, offer, claim, leave', ()
 		await open(page, id, title);
 
 		await expect(page.getByTestId('free-place')).toContainText('Going');
-		await expect(page.getByTestId('cancel-registration')).toHaveCount(0);
 		await expect(page.getByTestId('register-cta')).toHaveCount(0);
+		await expect(page.getByRole('button', { name: "Can't make it" })).toHaveCount(0);
+		await expect(page.getByTestId('give-up-place')).toHaveCount(0);
+		await page.getByTestId('event-actions-trigger').click();
+		await expect(page.getByTestId('cancel-registration')).toHaveCount(0);
 		await page.getByTestId('give-up-place').click();
 		const dialog = page.getByTestId('give-up-place-dialog');
 		await expect(dialog).not.toContainText(/refund/i);
@@ -255,10 +258,11 @@ test.describe('paid occurrence waitlist — join, wait, offer, claim, leave', ()
 		await page.goto(`/clubs/${RICHMOND_SLUG}/events/${id}`);
 		await expect(page.getByRole('heading', { name: title })).toBeVisible({ timeout: 15_000 });
 		await expect(page.getByText("You're registered")).toBeVisible();
-		await expect(page.getByTestId('cancel-registration')).toBeVisible();
 		// The free answers would drop a place that has a payment behind it.
 		await expect(page.locator('.rsvp-going')).toHaveCount(0);
 		await expect(page.locator('.rsvp-declined')).toHaveCount(0);
+		await page.getByTestId('event-actions-trigger').click();
+		await expect(page.getByTestId('cancel-registration')).toBeVisible();
 		const row = await readMaybeRow('viewer row', viewerRows(id).maybeSingle());
 		expect(row).toMatchObject({ status: 'going' });
 		expect(row?.order_id).not.toBeNull();
@@ -279,8 +283,11 @@ test.describe('paid occurrence waitlist — join, wait, offer, claim, leave', ()
 		await join.click();
 		await expect(page.getByTestId('waitlist-waiting')).toBeVisible({ timeout: 10_000 });
 		await expect(page.getByTestId('join-waitlist')).toHaveCount(0);
-		await expect(page.getByTestId('leave-waitlist')).toBeVisible();
 		await expect(box.locator('.register-status').first()).toBeFocused();
+		await expect(page.getByRole('button', { name: 'Leave the waitlist' })).toHaveCount(0);
+		await expect(page.getByTestId('leave-waitlist')).toHaveCount(0);
+		await page.getByTestId('event-actions-trigger').click();
+		await expect(page.getByTestId('leave-waitlist')).toBeVisible();
 
 		const row = await readMaybeRow('viewer waitlist row', viewerRows(id).maybeSingle());
 		expect(row?.status).toBe('waitlisted');
@@ -294,6 +301,7 @@ test.describe('paid occurrence waitlist — join, wait, offer, claim, leave', ()
 		await open(page, id, title);
 
 		await expect(page.getByTestId('waitlist-waiting')).toContainText("You're on the waitlist");
+		await page.getByTestId('event-actions-trigger').click();
 		await expect(page.getByTestId('leave-waitlist')).toBeVisible();
 		await expect(page.getByTestId('waitlist-offer')).toHaveCount(0);
 		await expect(page.getByTestId('claim-cta')).toHaveCount(0);
@@ -358,6 +366,7 @@ test.describe('paid occurrence waitlist — join, wait, offer, claim, leave', ()
 		await placeViewer(id, instanceStart, null);
 		await open(page, id, title);
 
+		await page.getByTestId('event-actions-trigger').click();
 		await page.getByTestId('leave-waitlist').click();
 		const dialog = page.getByTestId('leave-waitlist-dialog');
 		await expect(dialog).toBeVisible();
@@ -369,6 +378,7 @@ test.describe('paid occurrence waitlist — join, wait, offer, claim, leave', ()
 		await expect(page.getByTestId('waitlist-waiting')).toBeVisible();
 		expect(await readCount('viewer row kept', viewerRows(id))).toBe(1);
 
+		await page.getByTestId('event-actions-trigger').click();
 		await page.getByTestId('leave-waitlist').click();
 		await expect(dialog).toBeVisible();
 		await dialog.getByRole('button', { name: 'Leave the waitlist' }).click();

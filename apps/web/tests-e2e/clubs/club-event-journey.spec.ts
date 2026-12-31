@@ -264,7 +264,9 @@ test.describe('club-event journey', () => {
 
 		// ── 6. Teardown — delete event, then club ─────────────────────
 		await test.step('USER_A deletes the event', async () => {
-			await page.getByRole('button', { name: 'Delete event' }).click();
+			await expect(page.getByRole('button', { name: 'Delete event' })).toHaveCount(0);
+			await page.getByTestId('event-actions-trigger').click();
+			await page.getByTestId('delete-event').click();
 			const dialog = page.locator('.modal', { hasText: 'Delete event' });
 			await expect(dialog).toBeVisible({ timeout: 5_000 });
 			await dialog.getByRole('button', { name: 'Delete', exact: true }).click();

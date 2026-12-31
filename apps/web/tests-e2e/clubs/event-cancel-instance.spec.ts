@@ -55,11 +55,12 @@ test.describe('/clubs/[slug]/events/[id] — cancel one occurrence', () => {
 		expect(firstChipText.length).toBeGreaterThan(0);
 
 		// Cancel the next occurrence (the active instance) with a reason.
-		await page.getByRole('button', { name: 'Cancel this occurrence' }).click();
+		await expect(page.getByRole('button', { name: 'Cancel this occurrence' })).toHaveCount(0);
+		await page.getByTestId('event-actions-trigger').click();
+		await page.getByTestId('cancel-occurrence').click();
 		await page.getByPlaceholder(/Course flooded/).fill('Marshal shortage');
-		// The confirm button inside the modal shares the trigger's label
-		// ("Cancel this occurrence"), so scope to the open dialog to pick the
-		// modal's confirm rather than the now-background trigger.
+		// The confirm button inside the modal shares the menu row's label
+		// ("Cancel this occurrence"), so scope to the open dialog.
 		await page
 			.getByRole('dialog')
 			.getByRole('button', { name: 'Cancel this occurrence' })
@@ -123,7 +124,8 @@ test.describe('/clubs/[slug]/events/[id] — cancel one occurrence', () => {
 
 		await page.goto(`/clubs/richmond-run-club/events/${eventId}`);
 		await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 10_000 });
-		await page.getByRole('button', { name: 'Cancel this occurrence' }).click();
+		await page.getByTestId('event-actions-trigger').click();
+		await page.getByTestId('cancel-occurrence').click();
 		await page
 			.getByRole('dialog')
 			.getByRole('button', { name: 'Cancel this occurrence' })
@@ -160,7 +162,8 @@ test.describe('/clubs/[slug]/events/[id] — cancel one occurrence', () => {
 		await expect(chips.nth(1)).toBeVisible();
 		const secondChipText = (await chips.nth(1).textContent())?.trim() ?? '';
 		await chips.nth(1).click();
-		await page.getByRole('button', { name: 'Cancel this occurrence' }).click();
+		await page.getByTestId('event-actions-trigger').click();
+		await page.getByTestId('cancel-occurrence').click();
 		await page
 			.getByRole('dialog')
 			.getByRole('button', { name: 'Cancel this occurrence' })

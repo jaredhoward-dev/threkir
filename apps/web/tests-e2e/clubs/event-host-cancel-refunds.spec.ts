@@ -161,7 +161,9 @@ test.describe('host cancels a paid occurrence (M8)', () => {
 		await page.goto(`/clubs/${RICHMOND_SLUG}/events/${id}`);
 		await expect(page.getByRole('heading', { name: title })).toBeVisible({ timeout: 10_000 });
 
-		await page.getByRole('button', { name: 'Cancel this occurrence' }).click();
+		await expect(page.getByRole('button', { name: 'Cancel this occurrence' })).toHaveCount(0);
+		await page.getByTestId('event-actions-trigger').click();
+		await page.getByTestId('cancel-occurrence').click();
 		const dialog = page.getByRole('dialog');
 		// The policy on this class is no_refund; the host cancelling overrides it.
 		await expect(dialog.getByTestId('cancel-instance-refund-note')).toContainText(
