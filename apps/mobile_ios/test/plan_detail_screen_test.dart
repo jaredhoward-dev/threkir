@@ -238,7 +238,7 @@ void main() {
       // 360, not 320: below ~340 the PlanCalendar day grid (a separate
       // widget file outside this fix's scope) still overflows under the
       // test Ahem font and would fail this test for an unrelated reason.
-      tester.view.physicalSize = const Size(360, 1200);
+      tester.view.physicalSize = const Size(360, 1600);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
 

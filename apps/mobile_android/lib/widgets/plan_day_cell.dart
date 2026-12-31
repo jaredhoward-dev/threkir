@@ -15,6 +15,13 @@ import 'plan_workout_status_style.dart';
 /// reads as its abbreviation; web switches at the same 600 px.
 const double kPlanCellShortLabelBelow = 600;
 
+/// What a cell's margin, border and padding take from its width.
+const double kPlanDayCellInset = 15;
+
+/// A cell's widest text style: today's weekday.
+TextStyle? planDayCellStyle(ThemeData theme) => theme.textTheme.labelSmall
+    ?.copyWith(fontWeight: FontWeight.w800, letterSpacing: 0.4);
+
 /// One day of a plan grid: the month calendar and the current-week strip
 /// share it so a state looks the same in both. [header] is the day number or
 /// the weekday. A null [workout] draws an empty in-plan day.
@@ -25,6 +32,10 @@ class PlanDayCell extends StatelessWidget {
   final bool isToday;
   final String semanticsDay;
   final double minHeight;
+
+  /// Draws the day as one full-width row, its kind in full, for text too
+  /// large for a grid.
+  final bool asRow;
   final void Function(PlanWorkoutRow workout)? onSelect;
 
   const PlanDayCell({
@@ -35,6 +46,7 @@ class PlanDayCell extends StatelessWidget {
     required this.isToday,
     required this.semanticsDay,
     this.minHeight = 56,
+    this.asRow = false,
     this.onSelect,
   });
 
@@ -46,7 +58,7 @@ class PlanDayCell extends StatelessWidget {
     final kind = wo == null ? null : workoutKindFromDb(wo.kind);
     final status = wo == null ? null : planWorkoutStatusOf(wo, todayIso);
     final look = status == null ? null : planWorkoutStatusLook(theme, status);
-    final short =
+    final short = !asRow &&
         MediaQuery.sizeOf(context).width < kPlanCellShortLabelBelow;
     final radius = BorderRadius.circular(AppRadius.sm);
     // The web cell's size: a walk-run session in minutes, any other as its
@@ -54,6 +66,47 @@ class PlanDayCell extends StatelessWidget {
     final size = wo == null
         ? null
         : plannedSizeLabel(l10n, wo, distance: compactDistanceForPref);
+
+    final texts = [
+      Text(
+        header,
+        style: theme.textTheme.labelSmall?.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
+          fontWeight: isToday ? FontWeight.w800 : FontWeight.w600,
+          letterSpacing: 0.4,
+        ),
+      ),
+      if (wo != null) ...[
+        Text(
+          short
+              ? workoutKindShortLabel(l10n, kind!)
+              : workoutKindLabel(l10n, kind!).toUpperCase(),
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: theme.colorScheme.onSurface,
+            fontWeight: FontWeight.w800,
+            letterSpacing: short ? 0 : 0.4,
+            decoration: status == PlanWorkoutStatus.skipped
+                ? TextDecoration.lineThrough
+                : null,
+          ),
+          maxLines: asRow ? null : 1,
+          overflow: asRow ? null : TextOverflow.ellipsis,
+        ),
+        if (size != null)
+          Text(
+            size,
+            // "15 km" breaks before its unit rather than losing it.
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.labelSmall?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+      ],
+    ];
+    final glyph = look?.glyph == null
+        ? null
+        : Icon(look!.glyph, size: AppIconSize.dense, color: look.glyphColor);
 
     Widget cell = Container(
       margin: const EdgeInsets.all(2),
@@ -82,52 +135,27 @@ class PlanDayCell extends StatelessWidget {
               borderRadius: radius,
             )
           : null,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            header,
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-              fontWeight: isToday ? FontWeight.w800 : FontWeight.w600,
-              letterSpacing: 0.4,
-            ),
-          ),
-          if (wo != null) ...[
-            Text(
-              short
-                  ? workoutKindShortLabel(l10n, kind!)
-                  : workoutKindLabel(l10n, kind!).toUpperCase(),
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: theme.colorScheme.onSurface,
-                fontWeight: FontWeight.w800,
-                letterSpacing: short ? 0 : 0.4,
-                decoration: status == PlanWorkoutStatus.skipped
-                    ? TextDecoration.lineThrough
-                    : null,
-              ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            if (size != null)
-              Text(
-                size,
-                // "15 km" breaks before its unit rather than losing it.
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.labelSmall?.copyWith(
-                  fontWeight: FontWeight.w600,
+      child: asRow
+          ? Row(
+              children: [
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: Wrap(spacing: 8, children: texts),
+                  ),
                 ),
-              ),
-            if (look?.glyph != null)
-              Align(
-                alignment: AlignmentDirectional.bottomEnd,
-                child: Icon(look!.glyph,
-                    size: AppIconSize.dense, color: look.glyphColor),
-              ),
-          ],
-        ],
-      ),
+                ?glyph,
+              ],
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ...texts,
+                if (glyph != null)
+                  Align(
+                      alignment: AlignmentDirectional.bottomEnd, child: glyph),
+              ],
+            ),
     );
 
     if (look != null && look.dashed && !isToday) {
