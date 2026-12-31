@@ -431,13 +431,24 @@ class _SyncingApi extends ApiClient {
 class _ProfileApi extends _SyncingApi {
   String? gender;
   bool fail = false;
+  String _user = 'u-review';
+  Completer<void>? _held;
+
+  @override
+  String? get userId => _user;
+
+  void switchAccount() {
+    _user = 'u-other';
+    _held = Completer<void>();
+  }
 
   @override
   Future<cm.UserProfileRow?> fetchMyProfile() async {
     if (fail) throw Exception('offline');
+    await _held?.future;
     return cm.UserProfileRow(
       profilePrivate: false,
-      id: 'u-review',
+      id: _user,
       shadowHidden: false,
       gender: gender,
     );
@@ -2008,7 +2019,8 @@ void main() {
       (name: 'no sex given', opened: null, atStart: (_) {}, kcal: 75),
       (name: 'sex given since it opened', opened: null, atStart: (a) => a.gender = 'female', kcal: 71),
       (name: 'sex removed since it opened', opened: 'female', atStart: (a) => a.gender = null, kcal: 75),
-      (name: 'a failed read keeps the last answer', opened: 'female', atStart: (a) => a.fail = true, kcal: 71),
+      (name: 'a failed read counts as no sex given', opened: 'female', atStart: (a) => a.fail = true, kcal: 75),
+      (name: 'another account, its own read still out', opened: 'female', atStart: (a) => a.switchAccount(), kcal: 75),
     ]) {
       recordingWidgetTest('live calories as the run page counts them: ${c.name}',
           (tester) async {
