@@ -44,7 +44,7 @@ export const translation: GuideTranslation = {
 				{
 					type: 'steps',
 					items: [
-						'Abre el evento y escoge la fecha en **Elige una ocurrencia**, que en la app móvil aparece como **ELIGE UNA FECHA**. En la web se muestran las próximas fechas, y **Mostrar las 12 próximas** (el número indica cuántas fechas quedan) despliega todas las fechas del próximo año. La app móvil muestra desde el principio todas las fechas del próximo año.',
+						'Abre el evento y escoge la fecha en **Elige una ocurrencia**, que en la app móvil aparece como **ELIGE UNA OCURRENCIA**. En la web se muestran las próximas fechas, y **Mostrar las 12 próximas** (el número indica cuántas fechas quedan) despliega todas las fechas del próximo año. La app móvil muestra desde el principio todas las fechas del próximo año.',
 						'Elige **Me apunto**, **Quizás** o **No puedo** para esa fecha.',
 					],
 				},

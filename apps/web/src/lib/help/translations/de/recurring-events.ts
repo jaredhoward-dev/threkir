@@ -44,7 +44,7 @@ export const translation: GuideTranslation = {
 				{
 					type: 'steps',
 					items: [
-						'Öffne das Event und wähle das Datum unter **Termin auswählen**; in der Handy-App heißt es **TERMIN WÄHLEN**. Im Web werden die nächsten Termine angezeigt, und **Alle 12 anstehenden anzeigen** (die Zahl ist die Anzahl der verbleibenden Termine) klappt alle anstehenden Termine des nächsten Jahres auf. Die Handy-App zeigt sofort alle anstehenden Termine des nächsten Jahres.',
+						'Öffne das Event und wähle das Datum unter **Termin auswählen**; in der Handy-App heißt es **TERMIN AUSWÄHLEN**. Im Web werden die nächsten Termine angezeigt, und **Alle 12 anstehenden anzeigen** (die Zahl ist die Anzahl der verbleibenden Termine) klappt alle anstehenden Termine des nächsten Jahres auf. Die Handy-App zeigt sofort alle anstehenden Termine des nächsten Jahres.',
 						'Wähle für diesen Termin **Ich bin dabei**, **Vielleicht** oder **Kann nicht**.',
 					],
 				},
