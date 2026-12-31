@@ -46,7 +46,7 @@ export const translation: GuideTranslation = {
 						'Il ne déplace jamais le jour J.',
 						'Il ne touche jamais à l\'affûtage, les semaines plus légères avant votre épreuve, ni à la semaine de l\'épreuve.',
 						'Il ne modifie jamais les jours déjà passés.',
-						'Il ne modifie jamais un plan donné par votre coach sans prévenir ce dernier.',
+						'Il ne modifie jamais un plan donné par votre coach sans prévenir ce dernier. Tant que cette personne est votre coach, elle peut voir ce qui a changé, mais vous seul pouvez garder la semaine d\'origine.',
 					],
 				},
 				{
@@ -104,7 +104,7 @@ export const translation: GuideTranslation = {
 		's2.b0.i1': '7f71eafa5764e403',
 		's2.b0.i2': '6767bf794aa65911',
 		's2.b0.i3': 'ee4547b1c01ff4ac',
-		's2.b0.i4': 'efc1a021e7c35afa',
+		's2.b0.i4': '063f61535cd2fb1b',
 		's2.b1': 'f14c71a464d168d2',
 		's3.heading': 'a8db4341666c40cf',
 		's3.b0': '26badcfd4e55dca1',

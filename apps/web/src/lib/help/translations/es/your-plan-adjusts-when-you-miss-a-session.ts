@@ -46,7 +46,7 @@ export const translation: GuideTranslation = {
 						'Nunca mueve el día de tu carrera.',
 						'Nunca toca la puesta a punto, las semanas más suaves antes de tu carrera, ni la semana de la carrera.',
 						'Nunca cambia días que ya han pasado.',
-						'Nunca cambia un plan que te dio tu entrenador sin avisarle.',
+						'Nunca cambia un plan que te dio tu entrenador sin avisarle. Mientras siga siendo tu entrenador, puede ver qué ha cambiado, pero solo tú puedes conservar la semana original.',
 					],
 				},
 				{
@@ -104,7 +104,7 @@ export const translation: GuideTranslation = {
 		's2.b0.i1': '7f71eafa5764e403',
 		's2.b0.i2': '6767bf794aa65911',
 		's2.b0.i3': 'ee4547b1c01ff4ac',
-		's2.b0.i4': 'efc1a021e7c35afa',
+		's2.b0.i4': '063f61535cd2fb1b',
 		's2.b1': 'f14c71a464d168d2',
 		's3.heading': 'a8db4341666c40cf',
 		's3.b0': '26badcfd4e55dca1',
