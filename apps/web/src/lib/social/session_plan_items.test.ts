@@ -3,15 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { savableSessionItems, sessionRepeatFields } from './session_plan_items';
-import type { Translate } from './session_step_label';
 import { expandSessionSteps, type SessionPlanItemInput } from './session_steps';
-
-const t: Translate = (key, params) =>
-	params
-		? `${key}(${Object.entries(params)
-				.map(([k, v]) => `${k}=${v}`)
-				.join(',')})`
-		: key;
 
 function item(over: Partial<SessionPlanItemInput>): SessionPlanItemInput {
 	return {

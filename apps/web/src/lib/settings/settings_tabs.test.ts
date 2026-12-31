@@ -17,10 +17,10 @@ let serverPrefs: PrefsBag = {};
 let onMerge: (call: number, changes: PrefsBag) => Promise<Answer> | Answer = () => offline;
 
 type Session = { user: { id: string }; access_token: string } | null;
-let signedInAs: string | null = 'user-1';
+let signedInAs = 'user-1';
 let getSession: () => Promise<{ data: { session: Session }; error: unknown }>;
 const readSignIn = async (): Promise<{ data: { session: Session }; error: unknown }> => ({
-	data: { session: signedInAs === null ? null : { user: { id: signedInAs }, access_token: `token-${signedInAs}` } },
+	data: { session: { user: { id: signedInAs }, access_token: `token-${signedInAs}` } },
 	error: null,
 });
 let bearers: string[] = [];
