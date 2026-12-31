@@ -1608,7 +1608,11 @@ course from the run* below).
   event page and the posted group run's page, says "Runs <course>" with a
   link to the course page, the park's name, the course's length when the
   event gives no distance, and "Course times from this run" for the
-  occurrence on screen, each time linking to its run. Until the reader
+  occurrence on screen, each time linking to its run. When that read
+  fails the block says so and offers Retry, which reads only the times
+  again (the link, the length and the closure stay), as the phone block
+  does; the note sits in a live region that is on the page before it has
+  anything to say (decisions § 736, § 3639). Until the reader
   picks another occurrence that is the one that started in the last 24
   hours, else the next, else the last (`courseTimesOccurrence`), so a
   weekly run's times do not give way to next week's empty list the moment

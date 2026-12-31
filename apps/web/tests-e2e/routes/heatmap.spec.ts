@@ -7,8 +7,8 @@ import { setStorageOnLoad } from '../fixtures/helpers';
 /**
  * The popular-routes heatmap is Explore's Heat layer now (issue #1558):
  * `/routes/heatmap` and `/routes?tab=heatmap` open Explore with routes,
- * races, the heat and club pins, and `/routes?tab=explore` opens Explore
- * with Routes on.
+ * races, the heat and club pins, and `/routes?tab=explore` opens Explore's
+ * routes view under the Routes tab.
  *
  * Heat is backed by the `heatmap_points_in_bbox` PostGIS RPC (migration
  * 20260828_001), drawn as a `heatmap` paint layer over Explore's map.
@@ -28,10 +28,18 @@ const POPULAR = '/explore?show=routes%2Craces%2Cheat&clubs=1';
 test.describe('the routes heatmap opens Explore', () => {
 	test.use({ storageState: USER_A.storageStatePath });
 
-	test('/routes?tab=explore opens Explore with Routes on', async ({ page }) => {
+	test("/routes?tab=explore opens Explore's routes view under the Routes tab", async ({ page }) => {
+		await page.setViewportSize({ width: 1300, height: 900 });
 		await page.goto('/routes?tab=explore');
-		await page.waitForURL(/\/explore\?show=routes$/, { timeout: 10_000 });
-		await expect(page.getByTestId('explore-summary')).toHaveText('Routes', { timeout: 10_000 });
+		await page.waitForURL(/\/explore\?show=routes&under=routes$/, { timeout: 10_000 });
+		// The run surface's header and tabs stay above it on a wide screen, as
+		// when the Routes tab's own Explore link opens it.
+		await expect(page.getByTestId('explore-run-surface')).toBeVisible({ timeout: 10_000 });
+	});
+
+	test('/routes?tab=explore keeps the search and the list view', async ({ page }) => {
+		await page.goto('/routes?tab=explore&view=list&q=oak');
+		await page.waitForURL(/\/explore\?show=routes&under=routes&q=oak&view=list$/, { timeout: 10_000 });
 	});
 
 	test('/routes/heatmap opens Explore with routes, races, heat and club pins', async ({ page }) => {

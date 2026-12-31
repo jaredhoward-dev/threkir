@@ -128,7 +128,7 @@ Each guide ends with a contextual CTA block: a short "Ready to do this in the ap
 | Train smarter / get coached | `ai-coach` | `/messages/coach` | shipped |
 | Find people to run with | `clubs` | `/social?tab=clubs` | shipped |
 | Your first race: how to sign up | `racing` | `/races` (race calendar) | shipped; the plan's interim CTA was `/social?tab=clubs` |
-| Explore routes near you | `explore` | `/routes?tab=explore` | shipped |
+| Explore routes near you | `explore` | `/explore?show=routes` | shipped |
 
 - **Sign-up CTA**: every guide also shows a "Create a free account" button → `/login?signup=1` (the explicit-signup variant used by the share pages). Reuse the share-page CTA copy pattern but with Learn-specific i18n keys.
 - **Planned-vs-shipped note (superseded: the race calendar shipped 2026-06-20 and the CTA is `/races`)**: when this was written there was **no public race-calendar feature** (clubs have private/public events, but no aggregated race-finder). The "first race" guide must link to the closest *shipped* surface (find a club / browse events via `/social?tab=clubs`) and the plan flags the race-calendar as a future dependency — do **not** link a route that doesn't exist. When a race calendar ships, point this guide's CTA at it and update the mapping table.

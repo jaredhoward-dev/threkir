@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onDestroy } from 'svelte';
+	import { onDestroy, untrack } from 'svelte';
 	import { m as tr } from '#lib/i18n/store.svelte.ts';
 	import { fetchDmImage, type DmImageView } from '#lib/core/data.ts';
 	import {
@@ -8,6 +8,7 @@
 		DM_IMAGE_SIGNED_URL_SECONDS,
 		dmImageRecheckMs,
 	} from '#lib/social/dm_image.ts';
+	import { DM_IMAGE_NEAR_MARGIN, dmImageDraw } from '#lib/social/dm_image_draw.ts';
 	import { thrownMessage } from '#lib/core/supabase_error.ts';
 
 	let { imageId }: { imageId: string } = $props();
@@ -19,9 +20,12 @@
 	let view = $state<DmImageView | null>(null);
 	// The URL the <img> draws from. Each signing is a new URL the browser
 	// would download again, and replacing it aborts a download in flight, so
-	// it is kept from the first signing and changes only after it failed to
-	// load. Only the link takes the renewed URL.
+	// it is kept from the first one drawn and changes only after it failed to
+	// load. Only the link takes the renewed URL. It is empty until the photo
+	// nears the screen, so the first request never goes to a lapsed URL.
 	let src = $state('');
+	let near = false;
+	let signedAt = 0;
 	let srcBad = '';
 	let srcRetried = false;
 	let painted = false;
@@ -57,12 +61,18 @@
 
 	async function load(id: string) {
 		try {
+			const asked = Date.now();
 			const v = await fetchDmImage(id);
 			if (id !== current) return;
 			failed = v === null;
 			view = v;
 			if (v?.status === 'pending') schedule(nextCheck(), id);
 			if (v?.status !== 'ready' || !v.url) return;
+			signedAt = asked;
+			if (!near) {
+				scheduleReady(RENEW_MS, id);
+				return;
+			}
 			if (src && src === srcBad && v.url === src) {
 				// Signed within the same second, the URL can come back unchanged
 				// and the <img> would not try it again.
@@ -84,9 +94,9 @@
 		}
 	}
 
-	// The bytes could not be read from this URL (it lapsed before a lazy
-	// image was scrolled to, or the network dropped): sign again at once,
-	// then on the recheck cadence if the fresh URL fails too.
+	// The bytes could not be read from this URL (the network dropped, or the
+	// photo was taken away): sign again at once, then on the recheck cadence
+	// if the fresh URL fails too.
 	function srcFailed() {
 		if (!current) return;
 		painted = false;
@@ -106,11 +116,41 @@
 		checks = 0;
 	}
 
+	function arrive() {
+		near = true;
+		if (!current || src || view?.status !== 'ready' || !view.url) return;
+		if (dmImageDraw(near, signedAt, Date.now()) === 'draw') src = view.url;
+		else void load(current);
+	}
+
+	function whenNear(node: HTMLElement) {
+		if (typeof IntersectionObserver === 'undefined') {
+			untrack(arrive);
+			return;
+		}
+		// `scrollMargin` reaches a photo inside the thread's own scroller,
+		// where `rootMargin` alone does not; a browser without it gives the
+		// URL when the photo's box is first seen.
+		const options: IntersectionObserverInit & { scrollMargin?: string } = {
+			rootMargin: DM_IMAGE_NEAR_MARGIN,
+			scrollMargin: DM_IMAGE_NEAR_MARGIN,
+		};
+		const observer = new IntersectionObserver((entries) => {
+			if (!entries.some((entry) => entry.isIntersecting)) return;
+			observer.disconnect();
+			arrive();
+		}, options);
+		observer.observe(node);
+		return () => observer.disconnect();
+	}
+
 	$effect(() => {
 		current = id;
 		checks = 0;
 		view = null;
 		src = '';
+		near = false;
+		signedAt = 0;
 		srcBad = '';
 		srcRetried = false;
 		painted = false;
@@ -134,18 +174,29 @@
 	});
 </script>
 
-{#if view?.status === 'ready' && view.url && src}
-	<a class="photo" href={view.url} target="_blank" rel="noopener noreferrer" data-testid="dm-photo">
-		<img
-			{src}
-			alt={tr('messages.photoAlt')}
-			width={view.width ?? undefined}
-			height={view.height ?? undefined}
-			loading="lazy"
-			referrerpolicy="no-referrer"
-			onload={srcPainted}
-			onerror={srcFailed}
-		/>
+{#if view?.status === 'ready' && view.url}
+	<a
+		class="photo"
+		href={view.url}
+		target="_blank"
+		rel="noopener noreferrer"
+		aria-label={src ? undefined : tr('messages.photoAlt')}
+		style:aspect-ratio={!src && view.width && view.height ? `${view.width} / ${view.height}` : undefined}
+		style:width={!src && view.width ? `${view.width}px` : undefined}
+		data-testid="dm-photo"
+		{@attach whenNear}
+	>
+		{#if src}
+			<img
+				{src}
+				alt={tr('messages.photoAlt')}
+				width={view.width ?? undefined}
+				height={view.height ?? undefined}
+				referrerpolicy="no-referrer"
+				onload={srcPainted}
+				onerror={srcFailed}
+			/>
+		{/if}
 	</a>
 {:else if view?.status === 'rejected'}
 	<span class="photo-note" data-testid="dm-photo-rejected">{tr('messages.photoRejected')}</span>

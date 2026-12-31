@@ -12,6 +12,13 @@
 	import { PUBLIC_MAPTILER_KEY as PUBLIC_MAPTILER_KEY_ENV, PUBLIC_TILE_STYLE_URL } from '$app/env/public';
 	const PUBLIC_MAPTILER_KEY = PUBLIC_MAPTILER_KEY_ENV ?? '';
 	import { osrmProxyFetch } from '#lib/routes/routing.ts';
+	import {
+		type BuiltSegment,
+		segmentFromAnswer,
+		snappedLineFromAnswer,
+		stitchSegments,
+		straightSegment,
+	} from '#lib/routes/routing_answer.ts';
 	import { SegmentCache, segmentCacheKey } from '#lib/routes/segment_cache.ts';
 	import {
 		DEFAULT_SCALE_FACTOR,
@@ -856,7 +863,9 @@
 						// Same check after the await — the cancel might've
 						// landed while the fetch was in flight.
 						if (currentVersion !== routeVersion) return { code: 'Error' };
-						if (res.ok) return res.json();
+						// Awaited here so a body that is not JSON is retried like
+						// any other failed answer instead of rejecting the batch.
+						if (res.ok) return await res.json();
 						if (attempt < retries) await new Promise((r) => setTimeout(r, 500 * (attempt + 1)));
 					} catch {
 						// Timeouts land here as AbortError; network errors too.
@@ -880,22 +889,7 @@
 			// or a successful fetch upgrades it to ok=true. Only the
 			// uncached ("miss") segments hit OSRM, so re-routing after a
 			// single new waypoint costs one round-trip, not N.
-			const perSegment: {
-				ok: boolean;
-				from: TrackPoint;
-				to: TrackPoint;
-				polyline: [number, number][];
-				distanceM: number;
-			}[] = segments.map((s) => ({
-				ok: false,
-				from: s.from,
-				to: s.to,
-				polyline: [
-					[s.from.lng, s.from.lat],
-					[s.to.lng, s.to.lat],
-				],
-				distanceM: routingHaversineM(s.from, s.to),
-			}));
+			const perSegment: BuiltSegment[] = segments.map((s) => straightSegment(s.from, s.to));
 
 			const missIdx: number[] = [];
 			for (let i = 0; i < segments.length; i++) {
@@ -924,18 +918,13 @@
 				);
 				for (let j = 0; j < batchIdx.length; j++) {
 					const i = batchIdx[j];
-					const data = batchResults[j] as {
-						code: string;
-						routes?: { geometry: { coordinates: [number, number][] }; distance?: number }[];
-					};
-					if (data.code === 'Ok' && data.routes?.[0]) {
-						const polyline = data.routes[0].geometry.coordinates;
-						const distanceM = data.routes[0].distance ?? 0;
-						perSegment[i] = { ok: true, from: segments[i].from, to: segments[i].to, polyline, distanceM };
-						// Cache successes only — a straight-line fallback from
-						// a transient hiccup must re-try next pass, not stick.
-						segmentCache.set(segKeys[i], { polyline, distanceM });
-					}
+					// A malformed answer is that one segment's straight line,
+					// never a throw that clears the segments already drawn.
+					const built = segmentFromAnswer(segments[i].from, segments[i].to, batchResults[j]);
+					perSegment[i] = built;
+					// Cache successes only — a straight-line fallback from
+					// a transient hiccup must re-try next pass, not stick.
+					if (built.ok) segmentCache.set(segKeys[i], { polyline: built.polyline, distanceM: built.distanceM });
 				}
 
 				if (b + BATCH_SIZE < missIdx.length) {
@@ -946,14 +935,7 @@
 			if (currentVersion !== routeVersion) return false;
 
 			const okSegments = perSegment.filter((s) => s.ok).length;
-			const allCoords: [number, number][] = [];
-			for (const s of perSegment) {
-				if (allCoords.length > 0 && s.polyline.length > 0) {
-					allCoords.push(...s.polyline.slice(1));
-				} else {
-					allCoords.push(...s.polyline);
-				}
-			}
+			const allCoords = stitchSegments(perSegment);
 
 			// A total snap failure is an engine outage, not a dead end: a
 			// deploy with no OSRM_URL answers 501 on every segment, and
@@ -1322,16 +1304,16 @@
 					}
 					break;
 				}
-				let data: { code?: string; routes?: { geometry?: { coordinates?: LngLat[] } }[] };
+				let data: { code?: string; routes?: { geometry?: { coordinates?: LngLat[] } }[] } | null;
 				try {
 					data = await res.json();
 				} catch {
 					reason = 'unavailable';
 					break;
 				}
-				const line = data.routes?.[0]?.geometry?.coordinates;
-				if (data.code === 'Ok' && line && line.length >= 2) return { ok: true, line };
-				reason = data.code === 'NoSegment' || data.code === 'NoRoute' ? 'no_roads' : 'unavailable';
+				const line = snappedLineFromAnswer(data)?.polyline;
+				if (line) return { ok: true, line };
+				reason = data?.code === 'NoSegment' || data?.code === 'NoRoute' ? 'no_roads' : 'unavailable';
 				break;
 			}
 			if (reason === 'unavailable') break;
