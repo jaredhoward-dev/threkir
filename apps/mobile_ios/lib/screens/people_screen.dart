@@ -148,17 +148,20 @@ class _PeopleScreenState extends State<PeopleScreen> {
 
   /// Only ever called behind [_nearbyGate] — the RPC must not be reached at
   /// all while the sign-off gate is off.
-  Future<void> _loadNearby() async {
-    setState(() {
-      _loadingNearby = true;
-      _nearbyError = false;
-    });
+  Future<void> _loadNearby({bool quiet = false}) async {
+    if (!quiet) {
+      setState(() {
+        _loadingNearby = true;
+        _nearbyError = false;
+      });
+    }
     try {
       final rows = await widget.api.fetchNearbyRunners();
       if (!mounted) return;
       setState(() {
         _nearby = rows;
         _loadingNearby = false;
+        _nearbyError = false;
       });
     } catch (e) {
       if (!mounted) return;
@@ -191,20 +194,23 @@ class _PeopleScreenState extends State<PeopleScreen> {
     _debounce = Timer(const Duration(milliseconds: 300), _runSearch);
   }
 
-  Future<void> _runSearch() async {
+  Future<void> _runSearch({bool quiet = false}) async {
     final term = _query;
     final gen = ++_searchGen;
     if (term.isEmpty) return;
-    setState(() {
-      _searching = true;
-      _searchError = false;
-    });
+    if (!quiet) {
+      setState(() {
+        _searching = true;
+        _searchError = false;
+      });
+    }
     try {
       final next = await widget.api.searchPeople(term, limit: 20);
       if (!mounted || gen != _searchGen) return;
       setState(() {
         _results = next;
         _searching = false;
+        _searchError = false;
       });
     } catch (e) {
       // Surface the failure with a retry affordance instead of silently
@@ -494,12 +500,22 @@ class _PeopleScreenState extends State<PeopleScreen> {
     );
   }
 
-  void _openProfile(String id) => Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          settings: ScreenName.profile.settings,
-          builder: (_) => ProfileScreen(api: widget.api, userId: id),
-        ),
-      );
+  // A block made on the profile takes the person out of every list here, and
+  // only the server knows it, so the lists are read again, without skeletons.
+  Future<void> _openProfile(String id) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        settings: ScreenName.profile.settings,
+        builder: (_) => ProfileScreen(api: widget.api, userId: id),
+      ),
+    );
+    if (!mounted || _signedOut) return;
+    await Future.wait([
+      _loadSuggestions(),
+      if (_nearbyGate) _loadNearby(quiet: true),
+      if (_query.isNotEmpty && !_searching) _runSearch(quiet: true),
+    ]);
+  }
 }
 
 class _PersonRow extends StatelessWidget {
