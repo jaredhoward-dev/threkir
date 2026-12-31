@@ -136,8 +136,14 @@ class _Social extends SocialService {
   @override
   Future<List<EventView>> fetchUpcomingEvents(String clubId) async {
     if (eventsFail) throw Exception('offline');
-    return events;
+    eventReads++;
+    return eventsOnReread != null && eventReads > 1 ? eventsOnReread! : events;
   }
+
+  int eventReads = 0;
+
+  /// What every read after the first brings; null repeats [events].
+  List<EventView>? eventsOnReread;
 
   @override
   Future<List<ClubPostView>> fetchClubPosts(String clubId,
@@ -295,6 +301,59 @@ void main() {
       expect(find.byType(AppErrorState), findsOneWidget);
       expect(find.text('Retry'), findsOneWidget);
       expect(find.text('Events'), findsNothing);
+    });
+  });
+
+  group('Retry beside an unread going count', () {
+    Future<void> retry(WidgetTester tester) async {
+      await tester.tap(find.descendant(
+          of: find.byKey(_unread), matching: find.text('Retry')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+
+    realtimeWidgetTest('reads again, and the row goes once the count is read',
+        (tester) async {
+      final social = _Social(events: [_event(going: 0, countKnown: false)])
+        ..eventsOnReread = [_event(going: 4)];
+      await _openEvents(tester, social);
+      expect(find.byKey(_unread), findsOneWidget);
+      final reads = social.eventReads;
+
+      await retry(tester);
+
+      expect(social.eventReads, reads + 1);
+      expect(find.byKey(_unread), findsNothing);
+      expect(find.text('4 going'), findsWidgets);
+    });
+
+    realtimeWidgetTest('keeps the row when the count fails again',
+        (tester) async {
+      final social = _Social(events: [_event(going: 0, countKnown: false)]);
+      await _openEvents(tester, social);
+      final reads = social.eventReads;
+
+      await retry(tester);
+
+      expect(social.eventReads, reads + 1);
+      expect(find.byKey(_unread), findsOneWidget);
+      expect(find.text('Long run'), findsWidgets);
+      expect(find.text('0 going'), findsNothing);
+    });
+
+    realtimeWidgetTest('an unread answer is read again the same way',
+        (tester) async {
+      final social = _Social(events: [_event(rsvpKnown: false)])
+        ..eventsOnReread = [_event(rsvp: 'going')];
+      await _openEvents(tester, social);
+      expect(find.byKey(_unread), findsOneWidget);
+      expect(find.text('Going'), findsNothing);
+
+      await retry(tester);
+
+      expect(find.byKey(_unread), findsNothing);
+      expect(find.text('Going'), findsWidgets);
     });
   });
 
