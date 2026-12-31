@@ -816,7 +816,8 @@ void main() {
     await holdFinish(tester);
     expect(s.runStore.captured, hasLength(1));
     expect(find.byKey(const Key('finished-course-claims')), findsOneWidget);
-    expect(find.textContaining('You also ran Lake loop in '), findsOneWidget);
+    // Start line at 0 m, finish at 200 m, 4 m/s: fifty seconds on the board.
+    expect(find.text('You also ran Lake loop in 0:50'), findsOneWidget);
     expect(find.textContaining('Finished! '), findsNothing);
     await unmount(tester);
   });
@@ -917,7 +918,13 @@ void main() {
     await holdFinish(tester);
     expect(s.runStore.captured, hasLength(1));
     expect(find.byKey(const Key('finished-course-claims')), findsOneWidget);
-    expect(find.textContaining('You also ran Lake loop in '), findsOneWidget);
+    // The start line is crossed halfway between the fixes at 4 s and 5 s and
+    // the last fix is at 54 s: 49.5 s, which a float's breadth either side of
+    // the half rounds to 0:49 or 0:50.
+    expect(
+        find.textContaining(
+            RegExp(r'^You also ran Lake loop in 0:(49|50)$')),
+        findsOneWidget);
     await unmount(tester);
   });
 
@@ -939,7 +946,7 @@ void main() {
     await holdFinish(tester);
     expect(s.runStore.captured, hasLength(1));
     expect(find.textContaining('You also ran Lake loop'), findsNothing);
-    expect(find.textContaining('You also ran Pond loop in '), findsOneWidget);
+    expect(find.text('You also ran Pond loop in 0:50'), findsOneWidget);
     await unmount(tester);
   });
 
