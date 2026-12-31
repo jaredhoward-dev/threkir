@@ -260,6 +260,11 @@ test.describe('/settings/account/data — data export', () => {
 
 		await page.goto('/settings/account/data');
 		await expect(page.getByTestId('export-job-state')).toHaveCount(0);
+		// The live region is on the page before it has anything to say, so the
+		// failed card is a change inside it and is announced (decisions § 736).
+		const live = page.getByTestId('download-live');
+		await expect(live).toHaveAttribute('aria-live', 'polite');
+		await expect(live).toBeEmpty();
 
 		let downloads = 0;
 		page.on('download', () => {
@@ -269,7 +274,7 @@ test.describe('/settings/account/data — data export', () => {
 
 		const state = page.getByTestId('export-job-state');
 		await expect(state).toHaveAttribute('data-state', 'failed', { timeout: 5_000 });
-		await expect(state).toHaveAttribute('role', 'status');
+		await expect(live.getByTestId('export-job-state')).toHaveCount(1);
 		await expect(page.getByTestId('export-job-failed')).toContainText(/Export failed:/);
 		await expect(page.getByTestId('export-job-retry')).toHaveClass(/btn-primary/);
 		await expect(page.getByTestId('download-my-data-button')).toHaveClass(/btn-outline/);
