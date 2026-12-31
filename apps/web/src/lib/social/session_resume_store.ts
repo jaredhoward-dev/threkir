@@ -19,11 +19,16 @@ export function loadSessionResume(userId: string): SessionResumeRecord | null {
 	}
 }
 
-export function saveSessionResume(userId: string, record: SessionResumeRecord): void {
+/// Whether the record is now stored.
+export function saveSessionResume(userId: string, record: SessionResumeRecord): boolean {
 	try {
-		localStore()?.setItem(sessionResumeKey(userId), serializeResume(record));
+		const store = localStore();
+		if (!store) return false;
+		store.setItem(sessionResumeKey(userId), serializeResume(record));
+		return true;
 	} catch (e) {
 		console.warn('session resume: write failed', e);
+		return false;
 	}
 }
 

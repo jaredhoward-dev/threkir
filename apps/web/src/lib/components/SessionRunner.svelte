@@ -1,5 +1,6 @@
 <script lang="ts" module>
 	import type { PacingOutcome, PacingPhase } from '#lib/social/session_pacing.ts';
+	import type { CatchUpPlace } from '#lib/social/session_resume.ts';
 
 	/** Where a resumed session picks up (session_resume.ts resolveResume). */
 	export interface RunnerResume {
@@ -7,6 +8,7 @@
 		outcomes: (PacingOutcome | null)[];
 		activeMs: number;
 		startedAtMs: number;
+		catchUp: CatchUpPlace | null;
 	}
 
 	/** What the host persists after every transition and every few seconds. */
@@ -16,6 +18,7 @@
 		outcomes: (PacingOutcome | null)[];
 		activeMs: number;
 		startedAtMs: number;
+		catchUp: CatchUpPlace | null;
 	}
 </script>
 
@@ -24,6 +27,7 @@
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
+	import SessionEndDialog from '#lib/components/SessionEndDialog.svelte';
 	import ActionMenu from '#lib/components/ActionMenu.svelte';
 	import ExerciseDemo from '#lib/components/ExerciseDemo.svelte';
 	import SessionExecutionBand from '#lib/components/SessionExecutionBand.svelte';
@@ -42,7 +46,6 @@
 		DEFAULT_PACING,
 		isTimedStep,
 		pacingRemainingS,
-		startPacing,
 		tapPacing,
 		tickPacing,
 		type PacingConfig,
@@ -55,10 +58,19 @@
 		accrueActiveMs,
 		hasCompletedMovement,
 		measuredDurationS,
-		resumePacing,
 		resumeResults,
 		sessionIdleSinceMs
 	} from '#lib/social/session_resume.ts';
+	import {
+		beginCatchUp,
+		beginSession,
+		continueSession,
+		endCatchUp,
+		playOutcomes,
+		playPlace,
+		resumeCatchUp,
+		type SessionPlay
+	} from '#lib/social/session_catch_up.ts';
 	import { loadExerciseDemos } from '#lib/exercise_demos/load.ts';
 	import { matchExerciseDemo, type DemoLibrary } from '#lib/exercise_demos/match.ts';
 	import type { SessionPlanWithItems } from '#lib/types.ts';
@@ -85,12 +97,15 @@
 			durationS: number | null,
 			startedAtMs: number
 		) => void | Promise<void>;
+		/** Stop now and carry on later: closes the player, unless the place could
+		    not be kept, which the host says. */
+		onstop: (progress: RunnerProgress) => void;
 		oncancel: () => void;
 	}
 
 	let {
 		plan,
-		steps,
+		steps: planSteps,
 		outline,
 		checkinScore = null,
 		demonstration,
@@ -98,6 +113,7 @@
 		onprogress,
 		onfinish,
 		onendearly,
+		onstop,
 		oncancel
 	}: Props = $props();
 
@@ -110,18 +126,24 @@
 		...DEFAULT_PACING,
 		waitBetweenSteps: plan.wait_between_steps
 	});
-	const pacingSteps: PacingStep[] = $derived(steps);
 
-	let pacing = $state<PacingState>(
-		untrack(() =>
-			resumeFrom
-				? resumePacing(steps, resumeFrom.index, resumeFrom.outcomes, clock())
-				: startPacing(steps, clock(), {
-						...DEFAULT_PACING,
-						waitBetweenSteps: plan.wait_between_steps
-					})
-		)
-	);
+	const opening = untrack((): SessionPlay => {
+		const now = clock();
+		if (!resumeFrom) return beginSession(planSteps, now, config);
+		const { index, outcomes, catchUp } = resumeFrom;
+		return catchUp
+			? resumeCatchUp(planSteps, index, outcomes, catchUp, now)
+			: continueSession(planSteps, index, outcomes, now);
+	});
+	/// What is being played: the session, or one movement of it again from the
+	/// summary. `steps` and `pacing` count in it, `planSteps` in the plan.
+	let leg = $state.raw(opening.leg);
+	let pacing = $state<PacingState>(opening.pacing);
+	const steps = $derived(leg.order.map((i) => planSteps[i]));
+	const pacingSteps: PacingStep[] = $derived(steps);
+	const catchingUp = $derived(leg.session !== null);
+	const outcomes = $derived(playOutcomes({ leg, pacing }, planSteps));
+	const place = $derived(playPlace({ leg, pacing }, planSteps));
 	let nowMs = $state(clock());
 	const startedAtMs = untrack(() => resumeFrom?.startedAtMs ?? Date.now());
 	let activeMs = $state(untrack(() => resumeFrom?.activeMs ?? 0));
@@ -137,6 +159,7 @@
 	let summary = $state<'complete' | 'early' | null>(null);
 	let saving = $state(false);
 	let summaryHeading = $state<HTMLHeadingElement | null>(null);
+	let caughtUpMs: number | null = null;
 
 	let runnerEl = $state<HTMLDivElement | null>(null);
 	let prevFocus: HTMLElement | null = null;
@@ -193,10 +216,10 @@
 	// A movement with repeats also says each hold and rest with its repeat.
 	const phaseStatus = $derived(sessionPhaseStatus(m, current, steps[currentIndex + 1] ?? null, shownPhase));
 	const progress = $derived(
-		sessionProgress(outline, steps, pacing.outcomes, summary === null ? currentIndex : null)
+		sessionProgress(outline, planSteps, outcomes, summary === null ? place.index : null)
 	);
 	/// The same counts with nothing current, for the choice to end here.
-	const soFar = $derived(sessionProgress(outline, steps, pacing.outcomes, null));
+	const soFar = $derived(sessionProgress(outline, planSteps, outcomes, null));
 	const stripLabel = $derived(
 		[
 			summary === null
@@ -233,14 +256,23 @@
 			onSelect: () => tap('back'),
 			testid: 'session-back'
 		},
-		{
-			id: 'end',
-			label: m('session.run.abandon'),
-			description: m('session.run.endHint'),
-			icon: 'close',
-			onSelect: askEnd,
-			testid: 'session-end'
-		}
+		catchingUp
+			? {
+					id: 'summary',
+					label: m('session.run.backToSummary'),
+					description: m('session.run.backToSummaryHint'),
+					icon: 'arrow_back',
+					onSelect: leaveCatchUp,
+					testid: 'session-catch-up-end'
+				}
+			: {
+					id: 'end',
+					label: m('session.run.abandon'),
+					description: m('session.run.endHint'),
+					icon: 'close',
+					onSelect: askEnd,
+					testid: 'session-end'
+				}
 	]);
 	const canPause = $derived(
 		phase === 'paused' ||
@@ -258,6 +290,7 @@
 			const before = pacing;
 			advance(clock());
 			pacing = tickPacing(pacing, pacingSteps, nowMs, config);
+			if (catchingUp && pacing.phase === 'done') return finishCatchUp();
 			if (
 				pacing.index !== before.index ||
 				pacing.phase !== before.phase ||
@@ -284,17 +317,19 @@
 		nowMs = now;
 	}
 
+	const progressNow = (): RunnerProgress => ({
+		...place,
+		phase: pacing.phase,
+		outcomes,
+		activeMs: Math.round(activeMs),
+		startedAtMs
+	});
+
 	function report() {
 		savedMs = nowMs;
 		if (!onprogress) return;
 		try {
-			onprogress({
-				index: pacing.index,
-				phase: pacing.phase,
-				outcomes: pacing.outcomes,
-				activeMs: Math.round(activeMs),
-				startedAtMs
-			});
+			onprogress(progressNow());
 		} catch (e) {
 			// L4 auxiliary: a failed save must never stop the workout.
 			console.error('session runner progress save failed', e);
@@ -304,7 +339,35 @@
 	function tap(kind: PacingTap) {
 		advance(clock());
 		pacing = tapPacing(pacing, pacingSteps, kind, nowMs, config);
+		if (catchingUp && pacing.phase === 'done') return finishCatchUp();
 		report();
+	}
+
+	function play(next: SessionPlay) {
+		({ leg, pacing } = next);
+	}
+
+	/// The time spent reading the summary is not counted.
+	function catchUp(itemId: string) {
+		if (saving || finished) return;
+		nowMs = clock();
+		sampleMs = nowMs;
+		play(beginCatchUp({ leg, pacing }, planSteps, itemId, nowMs, config));
+		summary = null;
+		report();
+		runnerEl?.focus();
+	}
+
+	function finishCatchUp() {
+		play(endCatchUp({ leg, pacing }, planSteps, nowMs));
+		caughtUpMs = nowMs;
+		report();
+		void showSummary(pacing.phase === 'done' ? 'complete' : 'early');
+	}
+
+	function leaveCatchUp() {
+		advance(clock());
+		finishCatchUp();
 	}
 
 	$effect(() => {
@@ -331,17 +394,19 @@
 	/// save lands: a failed one is retried from the plan page.
 	async function save() {
 		if (saving) return;
+		// A movement that ran out puts Save session where Finish move was.
+		if (caughtUpMs !== null && clock() - caughtUpMs < config.doubleTapMs) return;
 		saving = true;
 		finished = true;
-		const results = resumeResults(steps, pacing.outcomes);
+		const results = resumeResults(planSteps, outcomes);
 		if (summary === 'early') await onendearly(results, measured(), startedAtMs);
-		else onfinish(results, computeSessionAdherence(steps, results), measured(), startedAtMs);
+		else onfinish(results, computeSessionAdherence(planSteps, results), measured(), startedAtMs);
 	}
 
-	const measured = () =>
-		measuredDurationS(activeMs, steps.length > 0 ? steps[steps.length - 1].cumulativeS : 0);
+	const plannedS = $derived(planSteps.at(-1)?.cumulativeS ?? 0);
+	const measured = () => measuredDurationS(activeMs, plannedS);
 
-	const canSave = $derived(hasCompletedMovement(resumeResults(steps, pacing.outcomes)));
+	const canSave = $derived(hasCompletedMovement(resumeResults(planSteps, outcomes)));
 
 	// The guard against a double tap must not swallow the hold the dialog
 	// puts on the clock.
@@ -413,7 +478,8 @@
 				// An open menu takes Escape itself.
 				if (runnerEl?.querySelector('[role="menu"]')) return;
 				e.stopPropagation();
-				if (summary === 'early') returnToRun();
+				if (summary === null && catchingUp) leaveCatchUp();
+				else if (summary === 'early') returnToRun();
 				else if (summary === 'complete') confirmDiscard = true;
 				else askEnd();
 				return;
@@ -499,16 +565,29 @@
 			</header>
 		{:else}
 			<header class="bar">
-				<button
-					type="button"
-					class="bar-btn"
-					aria-label={m('session.run.abandon')}
-					title={m('session.run.abandon')}
-					onclick={askEnd}
-					data-testid="session-abandon"
-				>
-					<span class="material-symbols" aria-hidden="true">close</span>
-				</button>
+				{#if catchingUp}
+					<button
+						type="button"
+						class="bar-btn"
+						aria-label={m('session.run.backToSummary')}
+						title={m('session.run.backToSummary')}
+						onclick={leaveCatchUp}
+						data-testid="session-catch-up-back"
+					>
+						<span class="material-symbols" aria-hidden="true">arrow_back</span>
+					</button>
+				{:else}
+					<button
+						type="button"
+						class="bar-btn"
+						aria-label={m('session.run.abandon')}
+						title={m('session.run.abandon')}
+						onclick={askEnd}
+						data-testid="session-abandon"
+					>
+						<span class="material-symbols" aria-hidden="true">close</span>
+					</button>
+				{/if}
 				<p class="count" data-testid="session-movement-count">
 					{m('session.run.movementCount', {
 						index: progress.currentNumber,
@@ -530,8 +609,9 @@
 			<SessionSummary
 				{progress}
 				activeS={measured() ?? 0}
-				plannedS={steps.length > 0 ? steps[steps.length - 1].cumulativeS : 0}
+				{plannedS}
 				{checkinScore}
+				oncatchup={catchUp}
 			/>
 			<div class="summary-actions">
 				<button
@@ -563,6 +643,7 @@
 				paused={phase === 'paused'}
 				{remainingS}
 				{canPause}
+				{catchingUp}
 				demonstration={demonstration ?? (demo ? exerciseDemo : undefined)}
 				onStart={() => tap('start')}
 				onDone={() => tap('done')}
@@ -573,21 +654,15 @@
 	</div>
 </div>
 
-<ConfirmDialog
+<SessionEndDialog
 	open={confirmEnd}
-	title={m('session.run.endTitle')}
-	message={canSave
-		? m('session.run.endBody', { done: soFar.done + soFar.partial, total: soFar.total })
-		: m('session.run.nothingDone')}
-	cancelLabel={m('session.run.keepGoing')}
-	confirmLabel={canSave ? m('session.run.reviewAndSave') : m('session.run.discardConfirm')}
-	danger={!canSave}
-	onconfirm={canSave ? () => showSummary('early') : discard}
-	altLabel={canSave ? m('session.run.discardConfirm') : undefined}
-	altDanger
-	onalt={discard}
-	oncancel={keepGoing}
-	data-testid="session-abandon-dialog"
+	done={soFar.done + soFar.partial}
+	total={soFar.total}
+	{canSave}
+	onreview={() => showSummary('early')}
+	onstop={() => onstop(progressNow())}
+	onkeepgoing={keepGoing}
+	ondiscard={discard}
 />
 
 <ConfirmDialog
