@@ -702,6 +702,49 @@ void main() {
     expect(pauseInReach(_days28, '2026-03-08'), isFalse);
   });
 
+  test('a spent layoff does not cancel a break kept since', () async {
+    const kept = AutoAdjustPause(fromIso: '2026-06-01', untilIso: '2026-06-10');
+    AutoAdjustPause? choose(AutoAdjustPause? resumed) => planPauseForEngine(
+          dismissalLoaded: true,
+          offerShowing: false,
+          resumed: resumed,
+          answeredBreak: kept,
+          plan: const PlanStart(
+            startIso: '2026-03-01',
+            todayIso: '2026-06-10',
+            trainingDaysIso: ['2026-03-01'],
+          ),
+        );
+    final back = await returnForEngine(
+      pause: choose(_days28),
+      pauseIfSpent: choose(null),
+      todayIso: '2026-06-10',
+      ask: () async => const PlanReturnState(spent: true, easedIds: {'w1'}),
+      onError: (e) => fail('$e'),
+    );
+    expect(back.pause?.untilIso, '2026-06-10');
+    expect(back.easeReturn, isTrue);
+    expect(back.easedIds, {'w1'});
+  });
+
+  test('a server that does not answer stops the easing and nothing else',
+      () async {
+    final errors = <Object>[];
+    Future<EngineReturn> on(String today) => returnForEngine(
+          pause: _days28,
+          pauseIfSpent: null,
+          todayIso: today,
+          ask: () async => throw Exception('not deployed'),
+          onError: errors.add,
+        );
+    final back = await on('2026-03-01');
+    expect(back.pause, same(_days28));
+    expect(back.easeReturn, isFalse);
+    expect(errors, hasLength(1));
+    expect((await on('2026-03-08')).easeReturn, isTrue);
+    expect(errors, hasLength(1), reason: 'out of reach is not asked about');
+  });
+
   test(
       'a resume and a kept break of one layoff give a plan started over one '
       'return', () {

@@ -133,6 +133,10 @@ class AutoAdjustInput {
   /// The pause the runner has just come back from, if any.
   final AutoAdjustPause? pause;
 
+  /// False when the week after [pause] must not be eased; its days still do
+  /// not count as missed.
+  final bool easeReturn;
+
   /// The occurrence keys that already have a `plan_adjustments` row in this
   /// plan, reverted or not. A rule whose key is here proposes nothing.
   final Set<String> handledKeys;
@@ -154,6 +158,7 @@ class AutoAdjustInput {
     required this.weeks,
     required this.todayIso,
     this.pause,
+    this.easeReturn = true,
     this.handledKeys = const {},
     this.answeredIds = const {},
     this.easedIds = const {},
@@ -581,7 +586,7 @@ AutoAdjustResult? autoAdjustPlan(AutoAdjustInput input) {
     if (_isPast(f, slot.wo) && slot.wo.completed) f.doneDays.add(slot.wo.scheduledDate);
   }
 
-  final back = _pauseReturn(f);
+  final back = input.easeReturn ? _pauseReturn(f) : null;
   if (back != null) return back;
 
   final gap = _hole(f, f.today);

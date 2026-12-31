@@ -689,7 +689,9 @@ void main() {
     expect(p.inputs.last.easedIds, {'easy'});
   });
 
-  testWidgets('nothing is adjusted when the server cannot say', (tester) async {
+  testWidgets(
+      'a server that cannot say stops the easing, not the other adjustments',
+      (tester) async {
     final api = _Api()..back = null;
     final p = await _pump(tester, api, pro: true, lastPause: (
       startedAt: DateTime(2026, 1, 10, 9),
@@ -699,8 +701,9 @@ void main() {
         describe: 'the server to be asked');
     await _settle(tester);
 
-    expect(p.inputs, isEmpty);
-    expect(api.applyCalls, 0);
+    expect(p.inputs.last.easeReturn, isFalse);
+    expect(p.inputs.last.pause?.untilIso, '2026-03-06');
+    expect(api.applyCalls, greaterThan(0));
   });
 
   testWidgets('a plan never resumed gives the engine no pause', (tester) async {

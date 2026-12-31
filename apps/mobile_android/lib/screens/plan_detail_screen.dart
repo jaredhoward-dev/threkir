@@ -690,10 +690,9 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
     }
   }
 
-  /// When the runner's runs started, for the break card. Null until the
-  /// recent-runs read lands, which keeps the card hidden: the store of a phone
-  /// that has not pulled its history looks like a runner who has stopped.
-  List<DateTime>? get _breakRunStarts => _recentRunsLoaded
+  /// When the runner's runs started, for the break card; null, which keeps the
+  /// card hidden, until they are known ([_replanRunsKnown]).
+  List<DateTime>? get _breakRunStarts => _replanRunsKnown
       ? [for (final r in _knownRuns) r.startedAt]
       : null;
 
@@ -847,8 +846,8 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
     return longestCompletedLongRunMetres(workouts, actualById);
   }
 
-  /// Whether the runs the re-plan judges by are known. A store with none in it
-  /// may only be one that has not pulled them yet.
+  /// Whether the runner's runs are known: the store holds some, or the server
+  /// has answered. An empty store may only be one that has not pulled them yet.
   bool get _replanRunsKnown =>
       _recentRunsLoaded || (widget.runStore?.summaryRuns.isNotEmpty ?? false);
 
@@ -1029,29 +1028,28 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
       if (!mounted || p == null || !_isOwner(p) || p.isTemplate) return;
       final brk = _breakState(p);
       final canAdjust = p.status == 'active' &&
-          _recentRunsLoaded &&
+          _replanRunsKnown &&
           !FinishPlanCard.shows(
               status: p.status, endDate: p.endDate, now: widget.now()) &&
           autoAdjustClearOfBreakOffer(
               dismissalLoaded: brk.dismissalLoaded, offerShowing: brk.showing);
-      final pause = canAdjust ? _enginePause(p) : null;
-      final back = pauseInReach(pause, toIsoDate(widget.now()))
-          ? await controller.api
-              .returnState(p.id)
-              .timeout(kBackendLoadTimeout)
-              .then<PlanReturnState?>((s) => s, onError: (Object e) {
-              debugPrint('plan adjustments: return state read failed: $e');
-              return null;
-            })
-          : const PlanReturnState(spent: false, easedIds: {});
+      final back = canAdjust
+          ? await returnForEngine(
+              pause: _enginePause(p, _storedPause(p)),
+              pauseIfSpent: _enginePause(p, null),
+              todayIso: toIsoDate(widget.now()),
+              ask: () =>
+                  controller.api.returnState(p.id).timeout(kBackendLoadTimeout),
+              onError: (e) => debugPrint(
+                  'plan adjustments: return state read failed: $e'),
+            )
+          : null;
       await controller.sync(
         planId: p.id,
         now: widget.now(),
-        propose:
-            canAdjust && back != null
-                ? (handled) => _proposeAutoAdjust(
-                    p, handled, back.spent ? null : pause, back.easedIds)
-                : null,
+        propose: back == null
+            ? null
+            : (handled) => _proposeAutoAdjust(p, handled, back),
       );
     } catch (e, s) {
       debugPrint('PlanDetailScreen._syncAdjustments failed: $e\n$s');
@@ -1108,13 +1106,15 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
     if (mounted) await _syncAdjustments(Future<void>.value());
   }
 
-  AutoAdjustPause? _enginePause(TrainingPlanRow p) {
+  AutoAdjustPause? _storedPause(TrainingPlanRow p) => storedPlanPause(
+      startedAt: p.lastPauseStartedAt, endedAt: p.lastPauseEndedAt);
+
+  AutoAdjustPause? _enginePause(TrainingPlanRow p, AutoAdjustPause? resumed) {
     final brk = _breakState(p);
     return planPauseForEngine(
       dismissalLoaded: brk.dismissalLoaded,
       offerShowing: brk.showing,
-      resumed: storedPlanPause(
-          startedAt: p.lastPauseStartedAt, endedAt: p.lastPauseEndedAt),
+      resumed: resumed,
       answeredBreak: answeredBreakPause(
         planId: p.id,
         dismissalLoaded: brk.dismissalLoaded,
@@ -1132,14 +1132,15 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
     );
   }
 
-  AutoAdjustResult? _proposeAutoAdjust(TrainingPlanRow p,
-      Set<String> handledKeys, AutoAdjustPause? pause, Set<String> easedIds) {
+  AutoAdjustResult? _proposeAutoAdjust(
+      TrainingPlanRow p, Set<String> handledKeys, EngineReturn back) {
     return widget.autoAdjust(AutoAdjustInput(
       planId: p.id,
       weeks: _buildReplanInput(p),
       todayIso: toIsoDate(widget.now()),
-      pause: pause,
-      easedIds: easedIds,
+      pause: back.pause,
+      easeReturn: back.easeReturn,
+      easedIds: back.easedIds,
       handledKeys: handledKeys,
       answeredIds: answeredMissIds(_byWeek.values.expand((x) => x)),
       structures: {

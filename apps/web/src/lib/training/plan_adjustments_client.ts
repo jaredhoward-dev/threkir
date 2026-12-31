@@ -34,7 +34,9 @@ export async function listPlanAdjustments(planId: string): Promise<AdjustmentRow
 
 /// Read from the server because only it has every run of the account.
 export async function planReturnState(planId: string): Promise<PlanReturnState> {
-	const { data, error } = await supabase.rpc('plan_return_state', { p_plan_id: planId }).single();
+	const { data, error } = await supabase
+		.rpc('plan_return_state', { p_plan_id: planId }, { get: true })
+		.single();
 	if (error) throw dbError(error);
 	return { spent: data.spent, easedIds: data.eased_workout_ids };
 }

@@ -19,6 +19,7 @@ import {
 	pauseInReach,
 	previewLinkAction,
 	resultAdjustmentLines,
+	returnForEngine,
 	storedAdjustmentLines,
 	storedPause,
 	type AdjustmentRow,
@@ -561,4 +562,47 @@ test('a resume and a kept break of one layoff give a plan started over one retur
 
 test('a plan started over with no session left has nothing to ease', () => {
 	assert.equal(fromResume(DAYS_28, startedOver('2026-03-09', { trainingDaysIso: ['2026-03-02'] })), null);
+});
+
+test('a spent layoff does not cancel a break kept since', async () => {
+	const plan = startedOver('2026-03-01');
+	const kept = { plan_id: 'p1', from: '2026-06-01', until: '2026-06-10', answer: 'kept' };
+	const choose = (resumed: typeof DAYS_28 | null) =>
+		autoAdjustPause({
+			planId: 'p1',
+			breakOfferQuiet: true,
+			dismissedPref: kept,
+			resumed: resumed && { planId: 'p1', ...resumed },
+			plan: { ...plan, todayIso: '2026-06-10' },
+		});
+	const back = await returnForEngine({
+		pause: choose(DAYS_28),
+		pauseIfSpent: choose(null),
+		todayIso: '2026-06-10',
+		ask: async () => ({ spent: true, easedIds: ['w1'] }),
+		onError: (e) => assert.fail(String(e)),
+	});
+	assert.deepEqual(back, {
+		pause: { fromIso: '2026-06-01', untilIso: '2026-06-10' },
+		easeReturn: true,
+		easedIds: ['w1'],
+	});
+});
+
+test('a server that does not answer stops the easing and nothing else', async () => {
+	const errors: unknown[] = [];
+	const ask = () => Promise.reject(new Error('not deployed'));
+	const input = { pause: DAYS_28, pauseIfSpent: null, ask, onError: (e: unknown) => void errors.push(e) };
+	assert.deepEqual(await returnForEngine({ ...input, todayIso: '2026-03-01' }), {
+		pause: DAYS_28,
+		easeReturn: false,
+		easedIds: [],
+	});
+	assert.equal(errors.length, 1);
+	assert.deepEqual(await returnForEngine({ ...input, todayIso: '2026-03-08' }), {
+		pause: DAYS_28,
+		easeReturn: true,
+		easedIds: [],
+	});
+	assert.equal(errors.length, 1, 'a pause out of reach is not asked about');
 });

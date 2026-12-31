@@ -222,8 +222,9 @@ export interface PlanStart {
 
 /// What `plan_return_state` says about a pause the page is about to ease for.
 export interface PlanReturnState {
-	/// The runner has been running again since the layoff, or has run its eased
-	/// week, so it eases nothing more.
+	/// The runner has been running again since the layoff stored on the plan
+	/// row, or has run its eased week, so it eases nothing more. It says nothing
+	/// of a break kept since.
 	spent: boolean;
 	/// The workouts already eased for this pause.
 	easedIds: string[];
@@ -249,6 +250,35 @@ function resumeForStart(pause: PauseWindow | null, plan: PlanStart): PauseWindow
 /// asked for its `PlanReturnState` first.
 export function pauseInReach(pause: PauseWindow | null, todayIso: string): boolean {
 	return pause !== null && todayIso <= shiftIsoDate(pause.untilIso, 6);
+}
+
+/// What `autoAdjustPlan` is told of a pause.
+export interface EngineReturn {
+	pause: PauseWindow | null;
+	easeReturn: boolean;
+	easedIds: string[];
+}
+
+/// Asks the server about `pause` when it can still ease a day. Once the pause
+/// stored on the row is spent, what counts is `pauseIfSpent`, the same choice
+/// made without it. With no answer nothing is eased, and everything else the
+/// engine does goes on. Never throws.
+export async function returnForEngine(input: {
+	pause: PauseWindow | null;
+	pauseIfSpent: PauseWindow | null;
+	todayIso: string;
+	ask: () => Promise<PlanReturnState>;
+	onError: (e: unknown) => void;
+}): Promise<EngineReturn> {
+	const { pause } = input;
+	if (!pauseInReach(pause, input.todayIso)) return { pause, easeReturn: true, easedIds: [] };
+	try {
+		const back = await input.ask();
+		return { pause: back.spent ? input.pauseIfSpent : pause, easeReturn: true, easedIds: back.easedIds };
+	} catch (e) {
+		input.onError(e);
+		return { pause, easeReturn: false, easedIds: [] };
+	}
 }
 
 /// The `pause` the plan page hands `autoAdjustPlan`, or null: the later of

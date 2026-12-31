@@ -716,3 +716,14 @@ test('autoAdjustPlan: a workout already eased for the pause is not eased again',
 	const all = ['w0d0', 'w0d1', 'w0d2', 'w0d3', 'w0d5', 'w0d6'];
 	assert.equal(autoAdjustPlan({ ...input, easedIds: all }), null);
 });
+
+test('autoAdjustPlan: a return that must not be eased leaves the other rules their turn', () => {
+	const pause = { fromIso: '2031-01-20', untilIso: '2031-03-03' };
+	const input = plan({ today: '2031-03-03', pause });
+	assert.equal(autoAdjustPlan(input)?.trigger, 'pause_return');
+	const key = autoAdjustKey(input.planId, 'pause_return', autoAdjustPlan(input)!.weekIndex);
+	assert.deepEqual(
+		autoAdjustPlan({ ...input, easeReturn: false }),
+		autoAdjustPlan({ ...input, handledKeys: [key] }),
+	);
+});

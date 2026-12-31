@@ -774,4 +774,22 @@ void main() {
     expect([for (final c in eased({'w0d1', 'w0d6'})!.changes) c.workoutId], ['w0d0', 'w0d2', 'w0d3', 'w0d5']);
     expect(eased({'w0d0', 'w0d1', 'w0d2', 'w0d3', 'w0d5', 'w0d6'}), isNull);
   });
+
+  test('autoAdjustPlan: a return that must not be eased leaves the other rules their turn', () {
+    const pause = AutoAdjustPause(fromIso: '2031-01-20', untilIso: '2031-03-03');
+    final input = _plan(today: '2031-03-03', pause: pause);
+    AutoAdjustResult? run({bool ease = true, Set<String> handled = const {}}) =>
+        autoAdjustPlan(AutoAdjustInput(
+          planId: input.planId,
+          weeks: input.weeks,
+          todayIso: input.todayIso,
+          pause: input.pause,
+          easeReturn: ease,
+          handledKeys: handled,
+        ));
+    final eased = run()!;
+    expect(eased.trigger, AutoAdjustTrigger.pauseReturn);
+    expect(run(ease: false)?.occurrenceKey, run(handled: {eased.occurrenceKey})?.occurrenceKey);
+    expect(run(ease: false)?.trigger, isNot(AutoAdjustTrigger.pauseReturn));
+  });
 }
