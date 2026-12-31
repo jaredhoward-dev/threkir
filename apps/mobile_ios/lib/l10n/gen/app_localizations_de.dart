@@ -7105,6 +7105,13 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String get clubDetailShowRepliesUnknown => 'Antworten anzeigen';
+
+  @override
+  String get clubDetailGoingUnread =>
+      'Es konnte nicht geprüft werden, wer teilnimmt.';
+
+  @override
   String clubDetailReplyAuthorLine(String name, String time) {
     return '$name · $time';
   }

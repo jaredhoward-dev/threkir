@@ -7098,6 +7098,12 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String get clubDetailShowRepliesUnknown => 'Mostrar respostas';
+
+  @override
+  String get clubDetailGoingUnread => 'Não foi possível verificar quem vai.';
+
+  @override
   String clubDetailReplyAuthorLine(String name, String time) {
     return '$name · $time';
   }
@@ -37115,6 +37121,12 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
     );
     return '$_temp0';
   }
+
+  @override
+  String get clubDetailShowRepliesUnknown => 'Mostrar respostas';
+
+  @override
+  String get clubDetailGoingUnread => 'Não foi possível verificar quem vai.';
 
   @override
   String clubDetailReplyAuthorLine(String name, String time) {

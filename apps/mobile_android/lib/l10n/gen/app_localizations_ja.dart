@@ -6505,6 +6505,12 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get clubDetailShowRepliesUnknown => '返信を表示';
+
+  @override
+  String get clubDetailGoingUnread => '参加者を確認できませんでした。';
+
+  @override
   String clubDetailReplyAuthorLine(String name, String time) {
     return '$name · $time';
   }

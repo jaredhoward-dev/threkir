@@ -10573,6 +10573,18 @@ abstract class AppLocalizations {
   /// **'{count, plural, one{{count} reply} other{{count} replies}}'**
   String clubDetailShowReplies(int count);
 
+  /// Toggle to show a reply thread when the number of replies could not be read, so no number is shown
+  ///
+  /// In en, this message translates to:
+  /// **'Show replies'**
+  String get clubDetailShowRepliesUnknown;
+
+  /// Club page, Events tab: the events are listed but how many are going, or whether the runner is, could not be read; Retry follows
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t check who\'s going.'**
+  String get clubDetailGoingUnread;
+
   /// Author and relative-time line on a reply
   ///
   /// In en, this message translates to:
