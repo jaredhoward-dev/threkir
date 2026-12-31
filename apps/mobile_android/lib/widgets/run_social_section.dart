@@ -239,6 +239,7 @@ class _RunSocialSectionState extends State<RunSocialSection> {
   }
 
   void _closeMentions() {
+    _mentionSeq++;
     if (_mentionCtrl == null && _mentionPeople.isEmpty) return;
     setState(() {
       _mentionCtrl = null;

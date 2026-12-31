@@ -1960,6 +1960,75 @@ void main() {
       await _unmount(tester);
     });
 
+    testWidgets('closing a course whose card is above where the list '
+        'comes back steps up to it and sends the screen reader to it', (
+      tester,
+    ) async {
+      phoneView(tester);
+      final handle = tester.ensureSemantics();
+      final moved = <Object?>[];
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockDecodedMessageHandler<Object?>(
+          SystemChannels.accessibility, (m) async {
+        if (m is Map && m['type'] == 'focus') moved.add(m['nodeId']);
+        return null;
+      });
+      addTearDown(() => messenger.setMockDecodedMessageHandler<Object?>(
+          SystemChannels.accessibility, null));
+      await tester.pumpWidget(_host(ParkScreen(
+        api: _ParksApi(
+          courses: [
+            for (var i = 0; i < 30; i++)
+              _course(
+                id: 'c$i',
+                name: 'Course $i',
+                distanceM: 1000.0 + 100 * i,
+              ),
+          ],
+        ),
+        listing: _park(id: 'p1', name: 'Pocahontas State Park'),
+      )));
+      await _settle(tester);
+      final last = find.byKey(const ValueKey('park-course-c12'));
+      expect(last, findsNothing, reason: 'the list builds cards lazily');
+
+      final list = Scrollable.of(
+        tester.element(find.byKey(const Key('park-sheet-title'))),
+      ).position;
+      for (var i = 0; i < 40 && last.evaluate().isEmpty; i++) {
+        list.jumpTo(math.min(list.pixels + 200, list.maxScrollExtent));
+        await tester.pump();
+      }
+      await tester.ensureVisible(last);
+      await tester.pump();
+      await tester.tap(last);
+      await _settle(tester);
+      await _settleMotion(tester);
+      expect(
+        tester.widget<Text>(find.byKey(const Key('park-picked-name'))).data,
+        'Course 12',
+      );
+      // The picked card is short, so the list comes back at its top.
+      expect(list.pixels, 0);
+
+      moved.clear();
+      // Registered before the close, so it runs first after the list is laid
+      // out again: the list stands at its end when the card is looked for.
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => list.jumpTo(list.maxScrollExtent),
+      );
+      await tester.tap(find.byKey(const Key('park-picked-close')));
+      for (var i = 0; i < 40; i++) {
+        await tester.pump();
+      }
+      await _settleMotion(tester);
+      final name = find.byKey(const ValueKey('park-course-name-c12'));
+      expect(name.hitTestable(), findsOneWidget);
+      expect(moved, [tester.getSemantics(name).id]);
+      handle.dispose();
+      await _unmount(tester);
+    });
+
     testWidgets('a second tap on the picked card opens its course', (
       tester,
     ) async {

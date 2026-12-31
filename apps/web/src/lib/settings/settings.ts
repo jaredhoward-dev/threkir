@@ -75,12 +75,153 @@ export function __resetCacheForTests(): void {
 /// browser can't read the previous user's bag.
 export function dropUserCache(userId: string): void {
 	dropEpochs.bump(userId);
+	for (const key of [...serverBags.keys()]) {
+		if (key === userId || key.startsWith(`${userId}/`)) serverBags.delete(key);
+	}
 	savedCache.dropUser(userId);
 	pageCache.dropUser(userId);
 	cacheOverride?.dropUser(userId);
 }
 
 const dropEpochs = new DropEpochs();
+
+/// Every push, a write's or the queue drain's, runs after the one before it
+/// has settled, so the server receives changes in the order they were made
+/// and whatever is in the queue when a write lands is older than that write.
+let pushes: Promise<void> = Promise.resolve();
+
+function inOrder<T>(task: () => Promise<T>): Promise<T> {
+	const run = pushes.then(task);
+	pushes = run.then(
+		() => undefined,
+		() => undefined,
+	);
+	return run;
+}
+
+/// Changes written to the cache whose push has not settled yet.
+interface Waiting {
+	userId: string;
+	change: PendingChange;
+}
+const unsettled: Waiting[] = [];
+
+function wait(userId: string, change: PendingChange): Waiting {
+	const waiting = { userId, change };
+	unsettled.push(waiting);
+	return waiting;
+}
+
+function settle(waiting: Waiting): void {
+	const at = unsettled.indexOf(waiting);
+	if (at !== -1) unsettled.splice(at, 1);
+}
+
+/// The bags as the server last returned them, universal under the user id and
+/// a device's under `<user id>/<device id>`: what a refused change is undone to.
+const serverBags = new Map<string, PrefsBag>();
+
+/// `bag` as the server returned it, with this browser's changes the server
+/// does not hold yet (queued, or waiting their turn) applied in order.
+function withUnsent(
+	cache: PrefsCache,
+	userId: string,
+	deviceId: string,
+	bag: PrefsBag,
+	isDevice: boolean,
+): PrefsBag {
+	let out = bag;
+	const waiting = unsettled.filter((w) => w.userId === userId).map((w) => w.change);
+	for (const change of [...cache.readPending(userId, deviceId), ...waiting]) {
+		if (change.isDevice === isDevice) out = applyPrefsChanges(out, change.changes);
+	}
+	return out;
+}
+
+function isBag(value: unknown): value is PrefsBag {
+	return value != null && typeof value === 'object' && !Array.isArray(value);
+}
+
+/// `queue` without what a write of `stored` to one bag has just replaced on
+/// the server: replaying the older value on the next load would put it back.
+/// Every entry in `queue` must be older than that write, which `inOrder`
+/// guarantees. An entry left with no key is dropped. `run_goals` is merged a
+/// level down, so a stored goal replaces only the same goal id in an older
+/// entry, and `new_weekly_goal` is kept because the server decides what it
+/// becomes. Mirrors `withoutSupersededSettings` in
+/// `packages/api_client/lib/src/settings_service.dart`.
+export function withoutSuperseded(
+	queue: readonly PendingChange[],
+	isDevice: boolean,
+	stored: PrefsBag,
+): PendingChange[] {
+	const kept: PendingChange[] = [];
+	for (const entry of queue) {
+		if (entry.isDevice !== isDevice) {
+			kept.push(entry);
+			continue;
+		}
+		const rest: PrefsBag = {};
+		for (const [key, older] of Object.entries(entry.changes)) {
+			if (key === 'new_weekly_goal' || !(key in stored)) {
+				rest[key] = older;
+				continue;
+			}
+			const newer = stored[key];
+			if (key !== 'run_goals' || !isBag(newer)) continue;
+			if (!isBag(older)) {
+				rest[key] = older;
+				continue;
+			}
+			const goals = Object.entries(older).filter(([id]) => !(id in newer));
+			if (goals.length > 0) rest[key] = Object.fromEntries(goals);
+		}
+		if (Object.keys(rest).length > 0) kept.push({ isDevice, changes: rest });
+	}
+	return kept;
+}
+
+/// A write has landed: older queued values it replaced are dropped, and the
+/// bag the server answered with gets back what the server does not hold yet.
+function landed(
+	cache: PrefsCache,
+	userId: string,
+	deviceId: string,
+	waiting: Waiting,
+	stamped: boolean,
+): void {
+	settle(waiting);
+	const { isDevice, changes } = waiting.change;
+	const queue = cache.readPending(userId, deviceId);
+	const kept = withoutSuperseded(queue, isDevice, changes);
+	if (JSON.stringify(kept) !== JSON.stringify(queue)) {
+		cache.clearPending(userId, deviceId);
+		for (const change of kept) cache.appendPending(userId, deviceId, change);
+	}
+	if (!stamped) return;
+	if (isDevice) {
+		const bag = cache.readDevice(userId, deviceId) ?? {};
+		cache.writeDevice(userId, deviceId, withUnsent(cache, userId, deviceId, bag, true));
+	} else {
+		const bag = cache.readUniversal(userId) ?? {};
+		cache.writeUniversal(userId, withUnsent(cache, userId, deviceId, bag, false));
+	}
+}
+
+/// The bag without a change the server refused: the server's last answer with
+/// the unsent changes on top, or `base` when the server has not answered yet.
+function undone(
+	cache: PrefsCache,
+	userId: string,
+	deviceId: string,
+	waiting: Waiting,
+	base: PrefsBag,
+): PrefsBag {
+	settle(waiting);
+	const isDevice = waiting.change.isDevice;
+	const server = serverBags.get(isDevice ? `${userId}/${deviceId}` : userId);
+	return server ? withUnsent(cache, userId, deviceId, server, isDevice) : base;
+}
 
 /// The cache as one settings call sees it: once `dropUserCache(userId)`
 /// has run, every write through this handle is discarded, so a fetch or
@@ -186,7 +327,9 @@ export async function loadSettings(userId: string): Promise<LoadedSettings> {
 
 		cache.writeUniversal(userId, universal);
 		cache.writeDevice(userId, deviceId, device);
-		await drainPending(cache, userId, deviceId);
+		serverBags.set(userId, universal);
+		if (deviceRes) serverBags.set(`${userId}/${deviceId}`, device);
+		await inOrder(() => drainPending(cache, userId, deviceId));
 
 		// Read back: a change made offline has just been sent, or is still
 		// queued, and the rows read above hold neither.
@@ -225,15 +368,24 @@ export async function updateUniversal(userId: string, changes: PrefsBag): Promis
 	const merged = applyPrefsChanges(base, changes);
 	cache.writeUniversal(userId, merged);
 
-	await pushOrQueue({
-		push: () => pushUniversal(cache, userId, changes),
-		// Queue the change verbatim so a future `loadSettings` drains it
-		// against a fresh server bag. Storing the *changes* (not the merged
-		// result) means a concurrent write from another device isn't
-		// clobbered on replay.
-		queue: () => cache.appendPending(userId, deviceId, { isDevice: false, changes }),
-		rollback: () => cache.writeUniversal(userId, base),
-	});
+	// The change shows at once; its push waits for every earlier one.
+	const waiting = wait(userId, { isDevice: false, changes });
+	await inOrder(() =>
+		pushOrQueue({
+			push: async () =>
+				landed(cache, userId, deviceId, waiting, await pushUniversal(cache, userId, changes)),
+			// Queue the change verbatim so a future `loadSettings` drains it
+			// against a fresh server bag. Storing the *changes* (not the merged
+			// result) means a concurrent write from another device isn't
+			// clobbered on replay.
+			queue: () => {
+				settle(waiting);
+				cache.appendPending(userId, deviceId, waiting.change);
+			},
+			rollback: () =>
+				cache.writeUniversal(userId, undone(cache, userId, deviceId, waiting, base)),
+		}),
+	);
 	settingsSaved();
 	settingsPing.announce();
 
@@ -248,11 +400,25 @@ export async function updateDevice(userId: string, changes: PrefsBag): Promise<P
 	const merged = applyPrefsChanges(base, changes);
 	cache.writeDevice(userId, deviceId, merged);
 
-	await pushOrQueue({
-		push: () => pushDevice(cache, userId, deviceId, changes),
-		queue: () => cache.appendPending(userId, deviceId, { isDevice: true, changes }),
-		rollback: () => cache.writeDevice(userId, deviceId, base),
-	});
+	const waiting = wait(userId, { isDevice: true, changes });
+	await inOrder(() =>
+		pushOrQueue({
+			push: async () =>
+				landed(
+					cache,
+					userId,
+					deviceId,
+					waiting,
+					await pushDevice(cache, userId, deviceId, changes),
+				),
+			queue: () => {
+				settle(waiting);
+				cache.appendPending(userId, deviceId, waiting.change);
+			},
+			rollback: () =>
+				cache.writeDevice(userId, deviceId, undone(cache, userId, deviceId, waiting, base)),
+		}),
+	);
 	settingsSaved();
 	settingsPing.announce();
 
@@ -279,13 +445,16 @@ function asBag(value: unknown): PrefsBag | null {
 /// write put the earlier one's key back. The RPC is also an upsert, so a
 /// missing client-provisioned row is created rather than 0-row no-op'd
 /// (#234).
-async function pushUniversal(cache: PrefsCache, userId: string, changes: PrefsBag): Promise<void> {
+async function pushUniversal(cache: PrefsCache, userId: string, changes: PrefsBag): Promise<boolean> {
 	const res = await supabase.rpc('merge_my_settings', { p_changes: wireDelta(changes) });
 	if (res.error) throw new SettingsWriteError(res);
 	// Stamp the cache with the server's union, so a device with a stale
 	// base picks up the other writers' keys, not just its own delta.
 	const merged = asBag(res.data);
-	if (merged) cache.writeUniversal(userId, merged);
+	if (!merged) return false;
+	cache.writeUniversal(userId, merged);
+	serverBags.set(userId, merged);
+	return true;
 }
 
 async function pushDevice(
@@ -293,9 +462,9 @@ async function pushDevice(
 	userId: string,
 	deviceId: string,
 	changes: PrefsBag,
-): Promise<void> {
+): Promise<boolean> {
 	// The RPC upserts, so sending would create the row this browser must not have.
-	if (!deviceIsSaved()) return;
+	if (!deviceIsSaved()) return false;
 	// Same atomic merge as pushUniversal; the insert arm needs platform
 	// (NOT NULL) + label, matching the auto-provision row.
 	const res = await supabase.rpc('merge_my_device_settings', {
@@ -306,28 +475,40 @@ async function pushDevice(
 	});
 	if (res.error) throw new SettingsWriteError(res);
 	const merged = asBag(res.data);
-	if (merged) cache.writeDevice(userId, deviceId, merged);
+	if (!merged) return false;
+	cache.writeDevice(userId, deviceId, merged);
+	serverBags.set(`${userId}/${deviceId}`, merged);
+	return true;
 }
 
 async function drainPending(cache: PrefsCache, userId: string, deviceId: string): Promise<void> {
 	const queue = cache.readPending(userId, deviceId);
-	if (queue.length === 0) return;
-	const unsent = await drainQueue(queue, (change) =>
-		change.isDevice
-			? pushDevice(cache, userId, deviceId, change.changes)
-			: pushWithoutRefusedHealthPrefs(change.changes, (c) => pushUniversal(cache, userId, c)),
-	);
-	// The bags were just replaced by the server's, which lacks these.
-	for (const { isDevice, changes } of unsent) {
-		if (isDevice) {
-			cache.writeDevice(userId, deviceId, applyPrefsChanges(cache.readDevice(userId, deviceId) ?? {}, changes));
-		} else {
-			cache.writeUniversal(userId, applyPrefsChanges(cache.readUniversal(userId) ?? {}, changes));
-		}
+	const unsent =
+		queue.length === 0
+			? []
+			: await drainQueue(queue, async (change) => {
+					if (change.isDevice) await pushDevice(cache, userId, deviceId, change.changes);
+					else {
+						await pushWithoutRefusedHealthPrefs(change.changes, async (c) => {
+							await pushUniversal(cache, userId, c);
+						});
+					}
+				});
+	if (unsent.length !== queue.length) {
+		cache.clearPending(userId, deviceId);
+		for (const change of unsent) cache.appendPending(userId, deviceId, change);
 	}
-	if (unsent.length === queue.length) return;
-	cache.clearPending(userId, deviceId);
-	for (const change of unsent) cache.appendPending(userId, deviceId, change);
+	if (unsent.length === 0 && !unsettled.some((w) => w.userId === userId)) return;
+	// The bags were just replaced by the server's, which lacks these.
+	cache.writeDevice(
+		userId,
+		deviceId,
+		withUnsent(cache, userId, deviceId, cache.readDevice(userId, deviceId) ?? {}, true),
+	);
+	cache.writeUniversal(
+		userId,
+		withUnsent(cache, userId, deviceId, cache.readUniversal(userId) ?? {}, false),
+	);
 }
 
 export function detectPlatform(): string {

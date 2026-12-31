@@ -109,6 +109,15 @@ class _DownloadMyDataScreenState extends State<DownloadMyDataScreen>
   /// with Try again repeating the list, until the next request.
   String? _listFailed;
 
+  /// Why the last Save to my phone or Share of a ready download failed, and
+  /// which of the two it was. It stays under the download, with Try again
+  /// repeating it, until the next request.
+  ({bool share, String reason})? _handOverFailed;
+
+  /// Why the finished full backup could not be handed to the share sheet. It
+  /// stays under the backup, with Try again, until the next try.
+  String? _backupShareFailed;
+
   FullBackupJob get _backupJob => widget.backupJob ?? FullBackupJob.instance;
 
   @override
@@ -149,6 +158,8 @@ class _DownloadMyDataScreenState extends State<DownloadMyDataScreen>
       _sizeFor = null;
       _refused = null;
       _listFailed = null;
+      _handOverFailed = null;
+      _backupShareFailed = null;
     });
     _backupJob.clear();
     unawaited(_resumeExportJob());
@@ -250,6 +261,7 @@ class _DownloadMyDataScreenState extends State<DownloadMyDataScreen>
       _exportBusy = true;
       _refused = null;
       _listFailed = null;
+      _handOverFailed = null;
     });
     try {
       final job = await client.enqueueExport(
@@ -396,7 +408,12 @@ class _DownloadMyDataScreenState extends State<DownloadMyDataScreen>
     final client = _resolveExportClient();
     final token = _exportToken;
     if (client == null || token == null || _exportBusy) return;
-    setState(() => _exportBusy = true);
+    setState(() {
+      _exportBusy = true;
+      _refused = null;
+      _listFailed = null;
+      _handOverFailed = null;
+    });
     try {
       final job = await client.fetchLatestExportJob(accessToken: token);
       if (!mounted) return;
@@ -439,10 +456,11 @@ class _DownloadMyDataScreenState extends State<DownloadMyDataScreen>
     } catch (e) {
       if (mounted) {
         debugPrint('export download failed: $e');
-        showTopBanner(
-          context,
-          l10n.settingsAccountExportDownloadFailed(friendlyError(l10n, e)),
-        );
+        setState(() => _handOverFailed = (
+              share: share,
+              reason: l10n
+                  .settingsAccountExportDownloadFailed(friendlyError(l10n, e)),
+            ));
       }
     } finally {
       if (mounted) setState(() => _exportBusy = false);
@@ -478,6 +496,7 @@ class _DownloadMyDataScreenState extends State<DownloadMyDataScreen>
       _busy = true;
       _refused = null;
       _listFailed = null;
+      _handOverFailed = null;
     });
     try {
       final api = widget.apiClient;
@@ -526,6 +545,7 @@ class _DownloadMyDataScreenState extends State<DownloadMyDataScreen>
       showTopBanner(context, l10n.settingsAccountBackupSignInFirst);
       return;
     }
+    if (_backupShareFailed != null) setState(() => _backupShareFailed = null);
     final outcome = await _backupJob.start((onProgress) async {
       final tmp = await getTemporaryDirectory();
       return widget.createBackup?.call(onProgress) ??
@@ -545,6 +565,7 @@ class _DownloadMyDataScreenState extends State<DownloadMyDataScreen>
 
   Future<void> _shareBackup(BackupOutcome outcome) async {
     final l10n = AppLocalizations.of(context);
+    if (_backupShareFailed != null) setState(() => _backupShareFailed = null);
     try {
       await shareFilesFrom(
         context,
@@ -566,10 +587,8 @@ class _DownloadMyDataScreenState extends State<DownloadMyDataScreen>
     } catch (e) {
       debugPrint('[DownloadMyDataScreen] backup share failed: $e');
       if (mounted) {
-        showTopBanner(
-          context,
-          l10n.settingsAccountBackupFailed(friendlyError(l10n, e)),
-        );
+        setState(() => _backupShareFailed =
+            l10n.settingsAccountBackupFailed(friendlyError(l10n, e)));
       }
     }
   }
@@ -680,6 +699,29 @@ class _DownloadMyDataScreenState extends State<DownloadMyDataScreen>
     );
   }
 
+  /// A failure that stays on the page beside what it was about, announced
+  /// once, with its own outlined Try again.
+  List<Widget> _failureWithRetry(
+    AppLocalizations l10n, {
+    required Key key,
+    required Key retryKey,
+    required String text,
+    required VoidCallback onRetry,
+  }) =>
+      [
+        Semantics(
+          liveRegion: true,
+          child: _accountNotice(key: key, text: text),
+        ),
+        _stateButton(
+          key: retryKey,
+          icon: Icons.refresh,
+          label: l10n.dataDownloadTryAgain,
+          filled: false,
+          onTap: onRetry,
+        ),
+      ];
+
   /// How far the full backup is, or where its finished file is.
   List<Widget> _fullBackupState(AppLocalizations l10n) {
     final job = _backupJob;
@@ -697,16 +739,18 @@ class _DownloadMyDataScreenState extends State<DownloadMyDataScreen>
     }
     final error = job.error;
     if (error != null) {
-      return [
-        _accountNotice(
-          key: const Key('backup-failed'),
-          text: l10n.settingsAccountBackupFailed(friendlyError(l10n, error)),
-        ),
-      ];
+      return _failureWithRetry(
+        l10n,
+        key: const Key('backup-failed'),
+        retryKey: const Key('backup-retry'),
+        text: l10n.settingsAccountBackupFailed(friendlyError(l10n, error)),
+        onRetry: _exportBackup,
+      );
     }
     final ready = job.ready;
     if (ready == null) return const [];
     final short = ready.localShortfall;
+    final shareFailed = _backupShareFailed;
     return [
       ListRow.action(
         key: const Key('backup-share'),
@@ -714,6 +758,14 @@ class _DownloadMyDataScreenState extends State<DownloadMyDataScreen>
         title: l10n.settingsAccountBackupSave,
         onTap: () => _shareBackup(ready),
       ),
+      if (shareFailed != null)
+        ..._failureWithRetry(
+          l10n,
+          key: const Key('backup-share-failed'),
+          retryKey: const Key('backup-share-retry'),
+          text: shareFailed,
+          onRetry: () => _shareBackup(ready),
+        ),
       _accountNotice(
         key: const Key('backup-on-device'),
         text: l10n.settingsAccountBackupOnDeviceNotice,
@@ -835,6 +887,16 @@ class _DownloadMyDataScreenState extends State<DownloadMyDataScreen>
             onTap: () => _handOver(share: true),
           ),
         );
+        final handOver = _handOverFailed;
+        if (handOver != null) {
+          widgets.addAll(_failureWithRetry(
+            l10n,
+            key: const Key('account-export-save-failed'),
+            retryKey: const Key('account-export-save-retry'),
+            text: handOver.reason,
+            onRetry: () => _handOver(share: handOver.share),
+          ));
+        }
         if (screen.everything) widgets.add(_inside(l10n));
         widgets.add(
           ListRow.action(

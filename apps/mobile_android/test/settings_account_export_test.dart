@@ -10,7 +10,9 @@ import 'package:path_provider_platform_interface/path_provider_platform_interfac
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../lib/backup.dart';
 import '../lib/backup_server_client.dart';
+import '../lib/full_backup_job.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/l10n/gen/app_localizations_en.dart';
 import '../lib/local_run_store.dart';
@@ -64,6 +66,7 @@ class _FakeExportService {
   final List<Uri> urls = <Uri>[];
   final List<Map<String, dynamic>?> bodies = <Map<String, dynamic>?>[];
   int downloads = 0;
+  int downloadFailures = 0;
   int _latestReads = 0;
 
   int get latestReads => _latestReads;
@@ -89,7 +92,11 @@ class _FakeExportService {
         },
         downloadFetcher: (url, file) async {
           downloads++;
-          await file.writeAsBytes(<int>[0x50, 0x4B, 0x05, 0x06]);
+          if (downloadFailures > 0) {
+            downloadFailures--;
+            throw const SocketException('offline');
+          }
+          file.writeAsBytesSync(<int>[0x50, 0x4B, 0x05, 0x06]);
           return 4;
         },
         sizeFetcher: (url) async => 2340000,
@@ -136,6 +143,9 @@ Future<void> _pump(
   _FakeExportService service, {
   LocalRunStore? runStore,
   _ExportApi? api,
+  Future<bool> Function(String name, File file)? saveFile,
+  FullBackupJob? backupJob,
+  Future<BackupOutcome> Function(void Function(BackupProgress))? createBackup,
 }) async {
   _tallSurface(tester);
   await tester.pumpWidget(
@@ -147,7 +157,9 @@ Future<void> _pump(
         preferences: Preferences(),
         runStore: runStore ?? LocalRunStore(),
         exportClient: service.client,
-        saveFile: (name, file) async => true,
+        saveFile: saveFile ?? (name, file) async => true,
+        backupJob: backupJob,
+        createBackup: createBackup,
       ),
     ),
   );
@@ -430,6 +442,161 @@ void main() {
     expect(find.byKey(const Key('list-export-failed')), findsNothing);
     expect(api.runRowReads, 2);
   });
+
+  const ready = <String, dynamic>{
+    'job_id': 'exp-9',
+    'status': 'ready',
+    'format': 'backup',
+    'url': 'https://signed.example/a',
+  };
+
+  testWidgets('a save to the phone that fails stays under the download with '
+      'Try again', (tester) async {
+    final service = _FakeExportService(latest: [ready])..downloadFailures = 1;
+    var saves = 0;
+    await _pump(tester, service, saveFile: (name, file) async {
+      saves++;
+      if (saves == 1) throw const FileSystemException('no space');
+      return true;
+    });
+    await tester.tap(find.byKey(const Key('account-export-download')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.pump(const Duration(seconds: 10));
+    final failed = find.byKey(const Key('account-export-save-failed'));
+    expect(failed, findsOneWidget, reason: 'the download itself failed');
+    expect(saves, 0);
+    expect(find.byKey(const Key('account-export-download')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('account-export-save-retry')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.pump(const Duration(seconds: 10));
+    expect(saves, 1, reason: 'Try again repeats the save, which fails');
+    expect(failed, findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('account-export-save-retry')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(saves, 2);
+    expect(failed, findsNothing);
+    expect(find.byKey(const Key('account-export-save-retry')), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 10));
+  });
+
+  testWidgets('a share of a ready download that fails stays on the page, and '
+      'Try again shares again', (tester) async {
+    final service = _FakeExportService(latest: [ready]);
+    var shares = 0;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(_shareChannel, (call) async {
+      shares++;
+      if (shares == 1) throw PlatformException(code: 'share-failed');
+      return 'ok';
+    });
+    var saves = 0;
+    await _pump(tester, service, saveFile: (name, file) async {
+      saves++;
+      return true;
+    });
+    await tester.tap(find.byKey(const Key('account-export-share')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.pump(const Duration(seconds: 10));
+    expect(find.byKey(const Key('account-export-save-failed')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('account-export-save-retry')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(shares, 2);
+    expect(saves, 0, reason: 'a failed share is retried as a share');
+    expect(find.byKey(const Key('account-export-save-failed')), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 10));
+  });
+
+  testWidgets('a full backup that fails, and one that cannot be shared, each '
+      'stay under Other formats with Try again', (tester) async {
+    final service = _FakeExportService(latest: [
+      <String, dynamic>{'status': 'none'},
+    ]);
+    var shares = 0;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(_shareChannel, (call) async {
+      shares++;
+      if (shares == 1) throw PlatformException(code: 'share-failed');
+      return 'ok';
+    });
+    var builds = 0;
+    await _pump(
+      tester,
+      service,
+      backupJob: FullBackupJob(),
+      createBackup: (onProgress) async {
+        builds++;
+        if (builds == 1) throw const SocketException('offline');
+        final file = File('${tmp.path}/full.zip')..writeAsBytesSync([1]);
+        return BackupOutcome(file);
+      },
+    );
+    Future<void> settle() async {
+      for (var i = 0; i < 8; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    await tester.tap(find.byKey(const Key('other-formats')));
+    await settle();
+    await tester.tap(find.byKey(const Key('account-full-backup')));
+    await settle();
+    await tester.pump(const Duration(seconds: 10));
+    expect(find.byKey(const Key('backup-failed')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('backup-retry')));
+    await settle();
+    await tester.pump(const Duration(seconds: 10));
+    expect(builds, 2);
+    expect(shares, 1);
+    expect(find.byKey(const Key('backup-failed')), findsNothing);
+    expect(find.byKey(const Key('backup-share-failed')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('backup-share-retry')));
+    await settle();
+    expect(shares, 2);
+    expect(builds, 2, reason: 'the file is there; only the share is repeated');
+    expect(find.byKey(const Key('backup-share-failed')), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 10));
+  });
+
+  for (final status in ['failed', 'stalled']) {
+    testWidgets('a failed list beside a $status download is the failure shown, '
+        'and Try again repeats the list', (tester) async {
+      final service = _FakeExportService(latest: [
+        <String, dynamic>{'job_id': 'exp-9', 'status': status},
+      ]);
+      final api = _ExportApi()
+        ..runRows.add(() => Future.error(StateError('offline')));
+      await _pump(tester, service, api: api);
+      await tester.tap(find.byKey(const Key('download-list')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('download-my-data-button')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pump(const Duration(seconds: 10));
+      expect(
+        find.text(AppLocalizationsEn().settingsAccountCsvReadFailed),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const Key('account-export-retry')));
+      await tester.pump();
+      expect(api.runRowReads, 2);
+      expect(service.methods, isNot(contains('POST')));
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 10));
+    });
+  }
 
   testWidgets('a ready job that arrived with no URL is a failure, not a dead button',
       (tester) async {
