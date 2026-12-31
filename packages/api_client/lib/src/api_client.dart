@@ -2321,8 +2321,10 @@ class ApiClient {
   /// The fewest bytes a gzipped track can have: an empty gzip stream is 20.
   static const _smallestTrackBytes = 21;
 
-  static int? _listedBytes(FileObject file) =>
-      (file.metadata?['size'] as num?)?.toInt();
+  static int? _listedBytes(FileObject file) {
+    final object = file.metadata;
+    return (object?['size'] as num?)?.toInt();
+  }
 
   /// The caller's runs that are still owed photos from an archive, by external
   /// id, among those whose external id starts with [prefix]: the run's id and
@@ -3956,16 +3958,17 @@ class ApiClient {
     return _runNamesMap(userId, runId, path);
   }
 
-  /// Room for a figure rounded elsewhere; a crop worth hiding moves it by more.
-  static const _figuresToleranceMetres = 10;
-
-  /// Whether [from]'s track may stand in for the lost map of the run [row].
+  /// Whether [from]'s track may be the map of the run [row], which has none or
+  /// has lost it.
   /// Cropping an activity on Strava rewrites the track and its figures and
   /// leaves no other mark (decisions § 3412), and an archive downloaded before
   /// it holds the part the runner took off. So a run from Strava must still
-  /// have the start, time and distance [from] has. A run from elsewhere cannot
-  /// be cropped. Web's `mapFitsRun`.
-  static bool _mapFitsRun(Map<String, dynamic> row, Run from) {
+  /// have the start, time and distance [from] has, and the track itself must
+  /// lie within them ([trackWithinRun]). A run from elsewhere cannot be
+  /// cropped. Web's `mapFitsRun`.
+  @visibleForTesting
+  static bool mapFitsRun(
+      Map<String, dynamic> row, Run from, Duration? elapsed) {
     if (_runSource(row[RunRow.colSource]) != RunSource.strava) return true;
     final startedAt = parseIsoStrictValue(row[RunRow.colStartedAt]);
     // A recompute here keeps the distance the run came with.
@@ -3979,7 +3982,12 @@ class ApiClient {
             const Duration(seconds: 1) &&
         (seconds - from.duration.inSeconds).abs() <= 1 &&
         metres.any((m) =>
-            (m - from.distanceMetres).abs() <= _figuresToleranceMetres);
+            (m - from.distanceMetres).abs() <= kRunFiguresToleranceMetres) &&
+        trackWithinRun(from.track,
+            startedAt: from.startedAt,
+            distanceMetres: from.distanceMetres,
+            duration: from.duration,
+            elapsed: elapsed);
   }
 
   static const _bestColumns = [
@@ -3993,9 +4001,10 @@ class ApiClient {
   /// [from] and those bests read from it that the run lacks. Nothing else on
   /// the row is written,
   /// and a run that has a map, or is not the caller's, is left alone. A map
-  /// whose file is gone or corrupt is none, for a track with the run's own
-  /// figures (decisions § 3626). Heart
-  /// rate goes up only with consent, as in [saveRun].
+  /// whose file is gone or corrupt is none. A run from Strava is given only a
+  /// track that fits it, and is otherwise left alone too ([mapFitsRun],
+  /// decisions § 3626); [elapsed] is how long [from] took with its stops, when
+  /// the archive says. Heart rate goes up only with consent, as in [saveRun].
   ///
   /// Every client stores a run's track at the same path, so the file goes up
   /// without replacing one: a map attached meanwhile keeps its own. A file no
@@ -4004,6 +4013,7 @@ class ApiClient {
   Future<TrackAttach> attachImportedTrack({
     required String runId,
     required Run from,
+    Duration? elapsed,
   }) async {
     final userId = _client.auth.currentUser?.id;
     if (userId == null) throw Exception('Not authenticated');
@@ -4035,6 +4045,7 @@ class ApiClient {
     var held = await stored();
     sameUser();
     if (held == null) return TrackAttach.noRun;
+    if (!mapFitsRun(held, from, elapsed)) return TrackAttach.alreadyThere;
     Future<String> upload({required bool replace}) => _uploadTrack(
         userId: userId, runId: runId, track: source.track, replace: replace);
     Map<String, dynamic> lackedBests(String path) {
@@ -4048,9 +4059,7 @@ class ApiClient {
     }
 
     if (held[RunRow.colTrackUrl] case final String url) {
-      if (url != _trackPath(userId, runId) || !_mapFitsRun(held, from)) {
-        return TrackAttach.alreadyThere;
-      }
+      if (url != _trackPath(userId, runId)) return TrackAttach.alreadyThere;
       final map = await _storedMap(userId, runId, url);
       sameUser();
       if (map.points != null) return TrackAttach.alreadyThere;
@@ -4096,7 +4105,10 @@ class ApiClient {
       sameUser();
       held = await stored();
       if (held == null) return TrackAttach.noRun;
-      if (held[RunRow.colTrackUrl] != null) return TrackAttach.alreadyThere;
+      if (held[RunRow.colTrackUrl] != null ||
+          !mapFitsRun(held, from, elapsed)) {
+        return TrackAttach.alreadyThere;
+      }
       if (!await _trackIsLeftOver(userId, runId)) {
         throw StateError('another upload of the map of $runId is under way');
       }

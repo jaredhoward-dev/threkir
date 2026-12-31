@@ -163,7 +163,7 @@ The session plan form's repeat fields (decisions § 3244): the limits `sessionRe
 
 Web-only: the session player on a movement with repeats (decisions § 3245). Drives `session_pacing` as `SessionRunner.svelte` does (250 ms ticks, Start, Done, Skip) and finds Start asked once for a three-repeat per-side movement and once for the next, over alternate and halfway sides and with and without rests; a source guard that the runner's every `pacing =` write comes from `tickPacing` / `tapPacing` and the band shows Start only on `waiting`; `sessionProgress` counts the repeated movement once for the strip and summary; `session_phase_line.ts`'s words and the screen-reader status line. `apps/web/tests-e2e/sessions/runner-repeats.spec.ts` asserts the `session-phase-status` line.
 
-### `apps/web/src/lib/components/gym_session_runner_writes.test.ts` — 9 tests
+### `apps/web/src/lib/components/gym_session_runner_writes.test.ts` — 10 tests
 
 Web-only, source-level (decisions § 3245): `GymSessionRunner.svelte`'s autosave, discard and finish all write inside `inTurn(`; the discard sets `abandoned` before waiting and reads `draftId` after; a queued autosave re-checks `abandoned`. The queue itself is `serialWrites` in `apps/web/src/lib/gym/gym_session_draft.test.ts` (a discard asked for during the first autosave deletes the row it made; writes run in order and a failed one does not block the next), and on the phone `gym_session_screen_test.dart` holds `createLocal` open across a Discard and finds no draft left behind.
 
@@ -211,7 +211,7 @@ The Claude connector end to end against a live stack (issue #1650, [decisions §
 
 The read-only `mcp_connector` role ([decisions § 3036](../architecture/decisions.md)): the custom access token hook gives a token carrying `client_id` the role and leaves `aud`, every other event and an empty `client_id` alone, and only Auth may call it; PostgREST may switch to the role and it inherits nothing of `authenticated`. As the role, each table the connector's tools read returns only the user's own rows (never another runner's public ones), embeds as the tools embed them, and `mcp_training_prefs` returns the week start and zone; it cannot insert, update or delete, read `runs.track_url`, `runs.metadata`, plan workout notes or structure, the settings bag, `storage.objects` or the consent stamp; the food log needs health-data consent; every read is empty once the grant's session row is gone or the token has no `session_id`; and no SECURITY DEFINER function in `public` but the connector's two is executable by the role.
 
-### `apps/mobile_android/test/local_run_store_test.dart` — 122 tests
+### `apps/mobile_android/test/local_run_store_test.dart` — 123 tests
 
 Persistence round-trips against a real temporary filesystem directory. Tests inject a tempDir via `LocalRunStore.init(overrideDirectory: ...)` so they never touch `path_provider` or the platform channel.
 
@@ -335,7 +335,7 @@ Mirror suite for the `cloud_export_helpers` ↔ `export_job.dart` parity pair: t
 
 Widget coverage of the queued Art 20 export on Download my data (moved off the Account screen, decisions § 3083), driving a scripted export service through the injected `exportClient` seam. The case they exist for is the ordinary one on a phone: the runner asks and the screen goes dark. **Resume** — an export that finished while the app was closed is simply waiting on mount, found through a status read with no POST and nothing persisted on the device. **Silence** — a subject who never asked is shown nothing about an export, and a resume read that fails is silent rather than claiming a failure. **Enqueue** — the tile POSTs to `/v1/export/jobs`, renders the building notice, and downloads nothing (the archive does not exist yet). **No silent demotion** — a refused enqueue surfaces its retry window and does NOT produce the on-device archive in its place. **Fail-closed rendering** — a `ready` job with no URL renders as a failure, a `stalled` one says so rather than claiming to still be building, and a truncated one discloses both counts. **Fresh signing** — tapping Download re-reads the status endpoint rather than reusing the URL the card was drawn with, which is signed for ten minutes from the read that produced it. Plus a copy assertion that the on-device notice names what that archive does not carry. **Download my data** — a ready Everything says its size, the day it goes and what is inside, opens the Strava steps and shares; a list of runs is made on the phone and spends no export; a failure offers Try again.
 
-### `apps/mobile_android/test/backup_test.dart` — 104 tests
+### `apps/mobile_android/test/backup_test.dart` — 105 tests
 
 Round-trip + invariant coverage for `BackupService.createBackup` + `restore`. Manifest / offline-restore / progress / api:null tests; **writeBackupZipStreaming** tests added with the streaming + parallel writer refactor in May 2026 (see `decisions.md § 66`); and a 3-test **BackupOutcome** group covering what a finished archive may claim about itself. The former **tryServerBackup** orchestration group is gone with the helper ([decisions § 724](../architecture/decisions.md)): this class no longer reaches for the server rail at all, so there is no server-first / local-fallback dance left to test — the queued rail lives on the surface and is covered by `settings_account_export_test.dart`.
 
@@ -3824,7 +3824,7 @@ Imports uploaded late are compared with the account, and wait when it cannot be 
 
 Decisions § 3238 to § 3243. The Dart files are mirrored byte for byte under `apps/mobile_ios/test/`.
 
-### `apps/web/src/lib/core/zip_archive.test.ts` — 14 tests
+### `apps/web/src/lib/core/zip_archive.test.ts` — 16 tests
 
 Three added (5 to 8) for member names written with backslashes ([decisions § 3238](../architecture/decisions.md)): they are listed with slashes and a folder written that way is no member; a backslash-named member is found by either spelling, in every read form; two members whose names differ only by separator are one path and the first is read.
 
@@ -3892,7 +3892,7 @@ A whole Strava archive whose members are `.gpx`, `.gpx.gz`, `.tcx` and `.tcx.gz`
 
 `parseActivityFile` and `tracklessActivityKind` through jsdom: a file with one position and no lap totals is a lone fix (the Garmin import skips it), one with lap totals is read from its laps, one with no position at all is empty; and a source check that the Garmin import maps the three kinds to skip, laps and fail.
 
-### `apps/web/src/lib/integrations/garmin_bundle_xml_members.test.ts` — 27 tests
+### `apps/web/src/lib/integrations/garmin_bundle_xml_members.test.ts` — 29 tests
 
 The shipped `importGarminBundle` over zips built in the test, through jsdom's `DOMParser` (decisions § 3264). `garmin-zip.ts` loads the browser client, the auth store and `data.ts`, so those are replaced through `registerHooks` as `capped_reads.test.ts` does: a stand-in client serves the runs already here and `saveRun` records what it is handed. GPX and TCX members as Garmin Connect writes them (creator, schema location, `ns3` heart rate and cadence, two TCX laps, device and author): two private `garmin` runs with start, duration, points, times and heart rate, the GPX at the hop-sum of its positions and the TCX at its device distance with `distM` on each point; progress member by member; a member wrapped in a zip of its own; a treadmill TCX read from its laps with its heart rate beside it; a lone fix skipped, a file with no position and a cut-off file failed by name; a re-import skipped against the database's spelling of the key, a TCX stored at its old hop-sum, the same recording twice in one bundle, and a run already here from another source. The export worker's GPX and Everything downloads, with the members and manifest `WriteGpxZip` and `WriteBackupZip` write, are refused as `threkir_download` before a member is listed, at the root and one folder down (decisions § 3266; one declaration each, run once per download, 18 at run time); the same GPX files with no manifest are read as Garmin runs, and are kept out when those runs are already here. Three assertions pin current behaviour that `followups.md` records as wrong: a wrapper zip holding several activities yields only its first, a ride with a line is saved as a run, and a TCX run is titled "Imported Route".
 

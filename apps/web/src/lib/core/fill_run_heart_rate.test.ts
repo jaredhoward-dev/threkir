@@ -193,7 +193,10 @@ const lostMap = (id: string): Row => ({
 test('a map that is gone or corrupt is put back from the archive, and any other is left (decisions § 3626)', async () => {
 	account.consent = true;
 	forgetHealthDataConsent();
-	const track = [{ lat: 1, lng: 2, bpm: 140 }, { lat: 1.1, lng: 2, bpm: 141 }];
+	const track = [
+		{ lat: 1, lng: 2, bpm: 140, ts: '2026-06-01T07:00:00Z' },
+		{ lat: 1.1, lng: 2, bpm: 141, ts: '2026-06-01T07:30:00Z' },
+	];
 	const attach = (figures: typeof recorded | undefined = recorded) =>
 		attachRunTrack('g', { track, embedded_bests: { fastest_5k_s: 1500 }, recorded: figures });
 	const set = (over: Partial<typeof account>, run: Partial<Row> = {}) => {
@@ -235,13 +238,48 @@ test('a map that is gone or corrupt is put back from the archive, and any other 
 	set({ download: missing });
 	assert.equal(await attachRunTrack('g', { track }), false, 'an import that does not say whose map it is');
 	assert.deepEqual(account.uploads, []);
+
+	// A run with no map at all is asked the same.
+	set({}, { track_url: null, duration_s: 1700 });
+	await untouched('a cropped run without a map');
+	set({}, { track_url: null });
+	assert.equal(await attachRunTrack('g', { track: [{ ...track[0], ts: '2026-06-01T06:59:00Z' }, track[1]] }), false);
+	assert.deepEqual(account.uploads, []);
+	assert.equal(await attach(), true);
+	assert.equal(account.uploads.length, 1);
+});
+
+test('a map that did not unpack for want of memory or by a limit is not a corrupt one', async () => {
+	const good = whole([{ lat: 1, lng: 2 }]);
+	const file = { avgBpm: 150, maxBpm: 171, series: [{ bpm: 149 }] };
+	class OverTheLimit extends Error {}
+	const parse = JSON.parse;
+	for (const reason of [new RangeError('Array buffer allocation failed'), new OverTheLimit('too large')]) {
+		account.runs = { h: lostMap('h') };
+		Object.assign(account, { map: good, files: ['h.json.gz'], mapSize: good.byteLength, uploads: [], writes: [] });
+		JSON.parse = (text: string, ...rest) => {
+			if (text === '[{"lat":1,"lng":2}]') throw reason;
+			return parse(text, ...rest);
+		};
+		let asked = false;
+		try {
+			await assert.rejects(fillRunHeartRate('h', file, async () => (asked = true)), reason);
+		} finally {
+			JSON.parse = parse;
+		}
+		assert.equal(asked, false);
+		assert.deepEqual([account.uploads, account.writes], [[], []]);
+	}
 });
 
 test('a map too large to unpack is not a corrupt one, and is left as it is', async () => {
 	const huge = new Uint8Array(gzipSync(Buffer.alloc(MAX_MEMBER_BYTES + 1, ' '), { level: 1 }));
 	account.runs = { g: lostMap('g') };
 	Object.assign(account, { map: huge, files: ['g.json.gz'], mapSize: huge.byteLength, uploads: [], writes: [] });
-	const track = [{ lat: 1, lng: 2 }, { lat: 1.1, lng: 2 }];
+	const track = [
+		{ lat: 1, lng: 2, ts: '2026-06-01T07:00:00Z' },
+		{ lat: 1.1, lng: 2, ts: '2026-06-01T07:30:00Z' },
+	];
 	await assert.rejects(attachRunTrack('g', { track, recorded }), ZipTooLargeError);
 	await assert.rejects(fillRunHeartRate('g', { avgBpm: 150, maxBpm: 171, series: [{ bpm: 149 }] }, async () => true), ZipTooLargeError);
 	assert.deepEqual([account.uploads, account.writes], [[], []]);

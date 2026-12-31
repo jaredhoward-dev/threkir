@@ -61,4 +61,5 @@ export 'src/strava_clubs.dart';
 export 'src/strava_disconnect.dart';
 export 'src/strava_export_csv.dart';
 export 'src/strava_sync_result.dart';
+export 'src/track_within_run.dart';
 export 'src/waypoint.dart';

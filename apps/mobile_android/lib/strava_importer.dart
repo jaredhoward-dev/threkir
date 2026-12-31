@@ -153,8 +153,9 @@ class StravaArchiveBatch {
 
   /// Rows of runs already here without a map whose file has one, to be given
   /// to the run of the same external id. Only the track and the bests read
-  /// from it are for that run; the rest of it is the runner's by now.
-  final List<Run> mapsFound;
+  /// from it are for that run; the rest of it is the runner's by now. `elapsed`
+  /// is how long the row says the activity took with its stops.
+  final List<({Run run, Duration? elapsed})> mapsFound;
 
   /// External ids of the rows whose activity was already here.
   final List<String> knownRows;
@@ -445,7 +446,7 @@ class StravaArchiveReader {
     final leftOut = <StravaLeftOutKind, int>{};
     final failures = newImportFailureLog();
     final unreadableMaps = newImportFailureLog();
-    final mapsFound = <Run>[];
+    final mapsFound = <({Run run, Duration? elapsed})>[];
     final knownRows = <String>[];
     var alreadyHere = 0;
     var photos = 0;
@@ -471,7 +472,13 @@ class StravaArchiveReader {
           final found = _mapFor(row, externalId, kind.activityType!,
               noMap ? unreadableMaps : newImportFailureLog());
           if (found != null) {
-            mapsFound.add(found);
+            mapsFound.add((
+              run: found,
+              elapsed: switch (row.elapsedS) {
+                final s? => Duration(seconds: s.round()),
+                null => null,
+              },
+            ));
             points += found.track.length;
           }
         }

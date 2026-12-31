@@ -63,6 +63,9 @@ class _Server extends ApiClient {
 
   /// Runs whose stored map may be lost, and what the account answers.
   final Map<String, DoubtfulMap> doubtful = {};
+
+  /// Figures an account's run has other than those of its [_row].
+  final Map<String, Map<String, dynamic>> figures = {};
   bool consent = true;
 
   @override
@@ -73,11 +76,23 @@ class _Server extends ApiClient {
   Future<TrackAttach> attachImportedTrack({
     required String runId,
     required Run from,
+    Duration? elapsed,
   }) async {
     if (uploadsFail) throw const SocketException('offline');
     if (tooLarge) {
       throw TrackTooLargeException(
           runId: runId, bytes: 2, limitBytes: 1, waypoints: 5);
+    }
+    final n = int.parse(runId.split(':').last);
+    final row = <String, dynamic>{
+      'source': 'strava',
+      'started_at': DateTime.utc(2024, 3, n, 6, 30).toIso8601String(),
+      'duration_s': 1800,
+      'distance_m': 5000,
+      ...?figures[from.externalId],
+    };
+    if (!ApiClient.mapFitsRun(row, from, elapsed)) {
+      return TrackAttach.alreadyThere;
     }
     given[runId] = from;
     hasMap[from.externalId!] = true;
@@ -158,15 +173,19 @@ class _Server extends ApiClient {
       ];
 }
 
-FullStravaRow _row(int n, {String file = '', double? avgHr}) =>
+FullStravaRow _row(int n,
+        {String file = '', double? avgHr, double metres = 5000}) =>
     FullStravaRow(
       avgHr: avgHr,
       id: '$n',
       date: 'Mar $n, 2024, 6:30:00 AM',
       name: 'Run $n',
       file: file,
-      metres: 5000,
+      metres: metres,
     );
+
+/// The file of [_row].
+Uint8List _fit(int n) => gpsFit(at: DateTime.utc(2024, 3, n, 6, 30));
 
 /// The smallest JPEG the EXIF strip reads.
 const jpeg = [0xFF, 0xD8, 0xFF, 0xDA, 0x00, 0x02, 0x01, 0x02, 0xFF, 0xD9];
@@ -206,8 +225,8 @@ void main() {
       _row(2, file: 'activities/2.fit'),
     ];
     final files = {
-      'activities/1.fit': gpsFit(),
-      'activities/2.fit': gpsFit(),
+      'activities/1.fit': _fit(1),
+      'activities/2.fit': _fit(2),
     };
     final service = await import(rows, files);
     expect(server.given.keys, ['server-strava:1']);
@@ -230,7 +249,7 @@ void main() {
       ..hasMap['strava:1'] = false
       ..uploadsFail = true;
     final rows = [_row(1, file: 'activities/1.fit')];
-    final files = {'activities/1.fit': gpsFit()};
+    final files = {'activities/1.fit': _fit(1)};
     final service = await import(rows, files);
     expect(service.progress.filledMaps, 0);
     expect(service.missingMaps.items.single.name, 'Run 1');
@@ -258,7 +277,7 @@ void main() {
     final service = await import([
       _row(1, file: 'activities/1.fit'),
     ], {
-      'activities/1.fit': gpsFit(),
+      'activities/1.fit': _fit(1),
     });
     expect(service.progress.filledMaps, 1);
     expect(service.progress.shownMaps, 1);
@@ -275,7 +294,7 @@ void main() {
       ..hasMap['strava:1'] = false
       ..tooLarge = true;
     final rows = [_row(1, file: 'activities/1.fit')];
-    final files = {'activities/1.fit': gpsFit()};
+    final files = {'activities/1.fit': _fit(1)};
     for (var pass = 0; pass < 2; pass++) {
       final service = await import(rows, files);
       expect(service.tooLargeMaps.items.map((f) => (f.name, f.reason)),
@@ -297,7 +316,7 @@ void main() {
       'it is sent without', () async {
     server.tooLarge = true;
     final rows = [_row(1, file: 'activities/1.fit')];
-    final files = {'activities/1.fit': gpsFit()};
+    final files = {'activities/1.fit': _fit(1)};
     final id = importedRunId('user-1', 'strava:1');
     for (final added in [1, 0]) {
       final service = await import(rows, files);
@@ -398,7 +417,7 @@ void main() {
       metres: 5000,
       media: 'media/a.jpg',
     );
-    final files = {'activities/1.fit': gpsFit(), 'media/a.jpg': jpeg};
+    final files = {'activities/1.fit': _fit(1), 'media/a.jpg': jpeg};
     final id = importedRunId('user-1', 'strava:1');
     server.tooLarge = true;
     late StravaImportService service;
@@ -471,7 +490,7 @@ void main() {
     ));
     server.hasMap['strava:1'] = false;
     final service = await import([_row(1, file: 'activities/1.fit')],
-        {'activities/1.fit': gpsFit()});
+        {'activities/1.fit': _fit(1)});
     expect(server.given, isEmpty);
     expect(service.progress.filledMaps, 0);
     expect((await store.runById(id))!.track, hasLength(2));
@@ -486,8 +505,8 @@ void main() {
       _row(1, file: 'activities/1.fit'),
       _row(2, file: 'activities/2.fit'),
     ], {
-      'activities/1.fit': gpsFit(),
-      'activities/2.fit': gpsFit(),
+      'activities/1.fit': _fit(1),
+      'activities/2.fit': _fit(2),
     });
     expect(server.given.keys, ['server-strava:1']);
     expect(service.progress.filledMaps, 1);
@@ -511,7 +530,7 @@ void main() {
       final service = await import([
         _row(1, file: 'activities/1.fit', avgHr: avgHr),
       ], {
-        'activities/1.fit': gpsFit(),
+        'activities/1.fit': _fit(1),
       });
       expect(server.given.keys, looked ? [id] : isEmpty);
       expect(service.missingMaps.isEmpty, isTrue,
@@ -520,22 +539,78 @@ void main() {
     }
   });
 
-  test('a lost map is put back from the copy on this phone', () async {
+  /// The run of [_row] 1 as an earlier pull and a look at its page left it.
+  Run held({
+    double metres = 5000,
+    Duration duration = const Duration(minutes: 30),
+    List<Waypoint> track = const [],
+  }) =>
+      Run(
+        id: _Server.idOf('strava:1'),
+        startedAt: DateTime.utc(2024, 3, 1, 6, 30),
+        duration: duration,
+        distanceMetres: metres,
+        track: track,
+        source: RunSource.strava,
+        externalId: 'strava:1',
+      );
+  const whole = [
+    Waypoint(lat: 1, lng: 1),
+    Waypoint(lat: 1.01, lng: 1),
+    Waypoint(lat: 1.02, lng: 1),
+  ];
+
+  test('a run cropped on Strava, pulled, and its map lost: what the runner '
+      'took off is not sent, from the phone or from the archive', () async {
     final id = _Server.idOf('strava:1');
-    await store.save(Run(
-      id: id,
-      startedAt: DateTime.utc(2024, 3, 1, 6, 30),
-      duration: const Duration(minutes: 30),
-      distanceMetres: 5000,
-      track: const [Waypoint(lat: 1, lng: 1), Waypoint(lat: 1.01, lng: 1)],
-      source: RunSource.strava,
-      externalId: 'strava:1',
-    ));
-    server.hasMap['strava:1'] = true;
-    server.doubtful['strava:1'] = (id: id, missing: true);
+    await store.saveFromRemote(held(track: whole));
+    await store.saveFromRemote(held(metres: 4000));
+    expect((await store.runById(id))!.track, isEmpty);
+    server
+      ..hasMap['strava:1'] = true
+      ..figures['strava:1'] = {'distance_m': 4000}
+      ..doubtful['strava:1'] = (id: id, missing: true);
+    // Downloaded before the crop, then after it with the file as recorded.
+    for (final (row, file) in [
+      (_row(1, file: 'activities/1.fit'), _fit(1)),
+      (
+        _row(1, file: 'activities/1.fit', metres: 4000),
+        gpsFit(at: DateTime.utc(2024, 3, 1, 6, 29)),
+      ),
+      (
+        _row(1, file: 'activities/1.fit', metres: 4000),
+        gpsFit(at: DateTime.utc(2024, 3, 1, 7, 2)),
+      ),
+    ]) {
+      final service = await import([row], {'activities/1.fit': file});
+      expect(server.given, isEmpty);
+      expect(service.progress.filledMaps, 0);
+    }
+    // The cropped track itself, had the archive held it.
+    await import([_row(1, file: 'activities/1.fit', metres: 4000)],
+        {'activities/1.fit': _fit(1)});
+    expect(server.given.keys, [id]);
+  });
+
+  test('a lost map is never put back from the copy on this phone', () async {
+    final id = _Server.idOf('strava:1');
+    await store.saveFromRemote(held(track: whole));
+    server
+      ..hasMap['strava:1'] = true
+      ..doubtful['strava:1'] = (id: id, missing: true);
     await import([_row(1, file: 'activities/1.fit')],
-        {'activities/1.fit': gpsFit()});
-    expect(server.given[id]!.track, hasLength(2));
+        {'activities/1.fit': _fit(1)});
+    expect(server.given[id]!.track, hasLength(5));
+  });
+
+  test('a run without a map that was cropped is not given the archive\'s',
+      () async {
+    server
+      ..hasMap['strava:1'] = false
+      ..figures['strava:1'] = {'duration_s': 1500, 'distance_m': 4000};
+    await import([_row(1, file: 'activities/1.fit')],
+        {'activities/1.fit': _fit(1)});
+    expect(server.given, isEmpty);
   });
 
   test('with the runs without a map unread, the import goes on without them',
@@ -545,7 +620,7 @@ void main() {
       ..tracklessUnread = true;
     final service = await import(
         [_row(1, file: 'activities/1.fit'), _row(2)],
-        {'activities/1.fit': gpsFit()});
+        {'activities/1.fit': _fit(1)});
     expect(service.progress.added, 1);
     expect(service.progress.alreadyHere, 1);
     expect(server.given, isEmpty);

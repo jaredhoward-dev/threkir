@@ -596,27 +596,29 @@ class StravaImportService extends ChangeNotifier {
   }
 
   /// Give runs already on the server without a map, or whose stored map is
-  /// lost, the one the archive has. A run whose copy on this phone holds a
-  /// track is left alone: that track is the runner's, and sync is what sends
-  /// it. Sync does not send a map a second time, so a lost one is put back
-  /// from that copy. Returns how many it gave, and
-  /// how many of those runs other people can see.
-  Future<({int maps, int shown})> _fillMaps(ApiClient? api, List<Run> found,
+  /// lost, the one the archive has. A run without a map whose copy on this
+  /// phone holds a track is left alone: sync is what sends that. The phone's
+  /// own track is never sent from here: it may be from before a crop on Strava,
+  /// under the figures of after (decisions § 3626). Returns how many it gave,
+  /// and how many of those runs other people can see.
+  Future<({int maps, int shown})> _fillMaps(
+      ApiClient? api,
+      List<({Run run, Duration? elapsed})> found,
       Map<String, String> withoutMap, Map<String, DoubtfulMap> doubtful) async {
     final filled = <String>[];
     var shown = 0;
-    for (var run in found) {
+    for (final (:run, :elapsed) in found) {
       if (api == null || _abandoned) break;
       final named = doubtful[run.externalId];
       final id = withoutMap[run.externalId] ?? named?.id;
       if (id == null) continue;
       try {
-        final here = await _store.runById(id);
-        if (here != null && here.track.isNotEmpty) {
-          if (named == null) continue;
-          run = here;
+        if (named == null &&
+            (await _store.runById(id))?.track.isNotEmpty == true) {
+          continue;
         }
-        switch (await api.attachImportedTrack(runId: id, from: run)) {
+        switch (await api.attachImportedTrack(
+            runId: id, from: run, elapsed: elapsed)) {
           case TrackAttach.stored:
             filled.add(id);
           case TrackAttach.storedAndShown:
