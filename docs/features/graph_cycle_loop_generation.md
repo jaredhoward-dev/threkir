@@ -877,11 +877,26 @@ unless the clock cuts it short. A setting the service does not recognise leaves
 the search off and logs an error.
 
 **No ask outlasts the web route,** which gives up on the sidecar at 8 s. Every
-strict search stops 2.5 s into the request and the plain one at 7 s, and a stage
-cut short gives what it had. A far-point search cut short makes the reason
-`undetermined`. A plain search cut short serves its best loop so far, or, with
-none, is a 503 rather than `found: false`, as it says nothing about the streets.
-With the switch off there is no such limit, and the answers and times are the old
+strict search stops 2.5 s into the request and the plain one at 7 s, and a strict
+search cut short gives what it had. A plain search cut short serves its best only
+when that is in the 15% band. With a loop of some other length, or none, the
+answer is a 503 and the web route falls back: where a search had got to is neither
+"no loop here" nor the nearest one there is.
+
+**The reason** is `distance` only when every strict search and the padding ran to
+its end. If the clock stopped any of them, the via-point tries included, it is
+`undetermined`; a crossing cap that lifting it proves to be in the way still
+stands, unless the far-point search was itself cut. The same holds with the switch
+off, at that path's own 5 s limit, and is the one thing about it that changed.
+
+**Memory.** At most `GRAPH_CYCLE_VIA_POINT_CONCURRENT` asks (2) run their strict
+searches at once. One that gets no slot inside its 2.5 s goes to the plain loop
+with `undetermined`. The via-point search takes in at most 500,000 map nodes round
+the start, nearest first. A lattice with a junction at every node, the worst case,
+peaked at about 260 MB there and held 109 MB. The plain search is not limited by
+either.
+
+With the switch off there is no such limit, and the loops and times are the old
 ones.
 
 **Speed.** Plain nodes between two junctions are folded into one edge and each leg
@@ -890,8 +905,8 @@ bend in a street.
 
 **What can be seen.** Each strict ask with the switch on logs `strict search` with
 `generator` (`far_point`, `via_point` or `none`), `far_point_run`, `tries`,
-`via_point_ms`, `out_of_time` (the tries), `far_point_out_of_time` and
-`plain_out_of_time`. Nothing in it says where or how far. The response has no new field.
+`via_point_ms`, `out_of_time` (the tries), `far_point_out_of_time`,
+`plain_out_of_time`, `no_slot`, `reason` and `answered`, a refused ask included. Nothing in it says where or how far. The response has no new field.
 
 **Measured on Virginia** (2026-12-31, Apple M3 Pro, 36 GB, Go 1.27.5;
 `cmd/measure_strict`, 1,000 tries, 1,000 ms budget). 40 random residential starts,
@@ -916,6 +931,13 @@ for the whole state. Time columns give seed 2 / seed 3.
 | 21.1 | switch off | 5.13% / 0.08% | 0.781 / 0.632 | 0.00 / 0.00 |
 | 21.1 | switch on | 1.14% / 3.46% | 0.750 / 0.761 | 0.56 / 0.80 |
 
+- **Measured before three later changes,** and not run again as the extract is
+  gone. The five 21.1 km asks and two 42.2 km ones whose plain search was cut were
+  served what it had; one outside the 15% band is now a 503, so "Plain loop
+  instead" with the switch on is at most the figure shown. Some reasons are now
+  `undetermined`. The 500,000-node limit could only touch a start with more quiet
+  streets than that in reach, which was not recorded. The asks ran one at a time,
+  so the slot limit changes nothing here.
 - **The limit holds.** No ask took over 7.0 s, and every ask that got a loop with
   the switch off got one with it on. At 42.2 km (10 starts, seed 2) the worst was
   7.0 s against 19.3 s with the switch off, 3 strict against 1, and all 10 got a
