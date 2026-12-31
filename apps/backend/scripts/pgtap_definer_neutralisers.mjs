@@ -3403,6 +3403,34 @@ $neutralised$;`,
     },
   ],
   [
+    'mcp_list_food_log',
+    {
+      why: 'drops `f.user_id = auth.uid()`, `private.mcp_session_live()`, the `mcp_food_log` flag, the connected page\'s `food` check and the health-data consent check; keeps the window, the order, the limit and the row shape, with the name answered empty',
+      sql: `create or replace function public.mcp_list_food_log(p_from timestamptz, p_to timestamptz, p_limit integer)
+ returns setof jsonb
+ language sql stable security definer set search_path to 'public'
+as $neutralised$
+  select jsonb_build_object('id', f.id, 'started_at', f.started_at, 'item_name', null, 'meal_slot', f.meal_slot,
+                            'calories', f.calories)
+    from public.food_log f
+   where f.started_at >= p_from
+     and f.started_at < p_to
+     and ${mine('f')}
+   order by f.started_at desc, f.id desc
+   limit least(greatest(coalesce(p_limit, 0), 0), 1000);
+$neutralised$;`,
+      subject: 'food_log f — the entry whose owner, session, flag, page and consent checks were dropped',
+      witness: {
+        setup: `alter table food_log disable trigger food_log_health_gate;
+ insert into food_log (id, user_id, item_name, started_at)
+   values ('00000000-0000-0000-0000-00000000c1f1',
+           (select id from auth.users order by id limit 1), 'pgtap guard witness', now());
+ alter table food_log enable trigger food_log_health_gate;`,
+        probe: `select count(*) from public.mcp_list_food_log(now() - interval '1 day', now() + interval '1 day', 10);`,
+      },
+    },
+  ],
+  [
     'mcp_gym_routines',
     {
       why: 'drops `r.author_id = auth.uid()` and `private.mcp_session_live()`; keeps the personal-routine rule, the limit and the row shape, with the text and exercise columns answered empty',

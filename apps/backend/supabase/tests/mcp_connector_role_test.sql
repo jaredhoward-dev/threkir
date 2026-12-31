@@ -4,23 +4,25 @@
 --
 --   1. The custom access token hook gives a token carrying `client_id` the
 --      role, and returns a first-party token's event untouched.
---   2. With a live session, the role reads its user's rows in every table the
---      MCP function reads, and none of another user's, even an athlete it
+--   2. With a live session, the role reads its user's rows in every table it
+--      holds columns of, and none of another user's, even an athlete it
 --      coaches, a public run, a public session plan or a public gym workout.
+--      It holds no column of the three plan tables (20280807100100) or of
+--      food_log (20280807100300).
 --   3. It writes nothing, reads no column outside the grants, nothing in
 --      Storage, no settings bag and no gym_workouts.metadata; its preferences
 --      come through mcp_training_prefs() and its follow-along sessions through
 --      mcp_session_workouts(), which returns only its own session-linked
 --      workouts and only the four session keys, the check-in score only
 --      while the runner's health-data consent stands (20280220100000).
---   4. food_log needs the `mcp_food_log` flag on, even with consent, and the
+--   4. mcp_list_food_log needs the `mcp_food_log` flag on, even with consent, and the
 --      runner's health-data consent, even with the flag on.
 --   5. Once the session row is gone (the grant revoked) every read is empty.
 --   6. No SECURITY DEFINER function in `public` but the connector's own is
 --      callable by the role, none in `public` or `private` is open through
 --      PUBLIC, and it holds no write privilege on any table.
 begin;
-select plan(63);
+select plan(64);
 -- What each consent page opens is mcp_consent_page_test.sql's subject.
 select tests.connector_on_newest_page();
 
@@ -139,9 +141,11 @@ set local "request.jwt.claims" = '{"sub":"3c000000-0000-4000-8000-0000000000a1",
 
 select is((select count(*)::int from runs), 1, 'reads only its own run (not the coached athlete''s, not a public one)');
 select is((select id from runs), '3c000000-0000-4000-8000-000000000a01'::uuid, 'the run it reads is its own');
-select is((select count(*)::int from training_plans), 1, 'reads only its own training plan');
-select is((select count(*)::int from plan_weeks), 1, 'reads only its own plan week');
-select is((select count(*)::int from plan_workouts), 1, 'reads only its own plan workout');
+select throws_ok($$ select count(*) from training_plans $$, '42501', null,
+  'cannot read training_plans directly: plans come through mcp_training_plans()');
+select throws_ok($$ select count(*) from plan_weeks $$, '42501', null, 'cannot read plan_weeks directly');
+select throws_ok($$ select count(*) from plan_workouts $$, '42501', null,
+  'cannot read plan_workouts directly: workouts come through mcp_plan_workouts()');
 select is((select count(*)::int from personal_records), 1, 'reads only its own personal record');
 select is((select count(*)::int from personal_records pr join runs r on r.id = pr.run_id), 1,
   'the personal record joins to its run');
@@ -149,20 +153,19 @@ select is((select count(*)::int from gym_workouts), 2, 'reads only its own gym w
 select is((select count(*)::int from session_plans), 1, 'reads only its own session plan, not a public one');
 select is((select count(*)::int from session_plan_blocks), 1, 'reads only its own session plan blocks');
 select is((select count(*)::int from session_plan_items), 1, 'reads only its own session plan items');
-select is((select count(*)::int from food_log), 1, 'reads only its own food log, with consent');
+select is((select count(*)::int from mcp_list_food_log(now() - interval '1 day', now() + interval '1 day', 1000)), 1,
+  'mcp_list_food_log returns only its own food log, not another runner''s public entry, with consent');
 
-select is(
-  (select count(*)::int from plan_workouts w
-     join plan_weeks wk on wk.id = w.week_id
-     join training_plans p on p.id = wk.plan_id
-    where p.user_id = '3c000000-0000-4000-8000-0000000000a1'),
-  1, 'the plan workout read through its week and plan, as list_plan_workouts embeds them');
+select throws_ok(
+  $$ select w.id from plan_workouts w
+       join plan_weeks wk on wk.id = w.week_id
+       join training_plans p on p.id = wk.plan_id
+      where p.user_id = '3c000000-0000-4000-8000-0000000000a1' $$,
+  '42501', null, 'nor a plan workout through its week and plan, as list_plan_workouts once embedded them');
 
 select is(
   (select count(*)::int from runs where user_id = '3c000000-0000-4000-8000-0000000000b2')
-  + (select count(*)::int from training_plans where user_id = '3c000000-0000-4000-8000-0000000000b2')
   + (select count(*)::int from gym_workouts where user_id = '3c000000-0000-4000-8000-0000000000b2')
-  + (select count(*)::int from food_log where user_id = '3c000000-0000-4000-8000-0000000000b2')
   + (select count(*)::int from personal_records where user_id = '3c000000-0000-4000-8000-0000000000b2')
   + (select count(*)::int from session_plans where author_id = '3c000000-0000-4000-8000-0000000000b2'),
   0, 'reads none of the coached athlete''s rows');
@@ -202,6 +205,7 @@ select throws_ok(
 select throws_ok(
   $$ delete from food_log $$,
   '42501', null, 'cannot delete food log rows');
+select throws_ok($$ select id from food_log $$, '42501', null, 'cannot read food_log directly: food comes through mcp_list_food_log()');
 select throws_ok($$ select track_url from runs $$, '42501', null, 'cannot read runs.track_url');
 select throws_ok($$ select metadata from runs $$, '42501', null, 'cannot read runs.metadata (heart rate lives there)');
 select throws_ok($$ select notes from plan_workouts $$, '42501', null, 'cannot read plan workout notes');
@@ -211,27 +215,30 @@ select throws_ok($$ select metadata from gym_workouts $$, '42501', null, 'cannot
 select throws_ok($$ select count(*) from storage.objects $$, '42501', null, 'cannot read storage.objects');
 select throws_ok($$ select health_data_consent_at from user_profiles $$, '42501', null, 'cannot read user_profiles.health_data_consent_at');
 
--- ── 4. food_log needs the flag, then consent ──
+-- ── 4. mcp_list_food_log needs the flag, then consent ──
 reset role;
 update private.feature_flags set enabled = false where name = 'mcp_food_log';
 set local role mcp_connector;
-select is((select count(*)::int from food_log), 0, 'no food log with the mcp_food_log flag off, even with consent');
+select is((select count(*)::int from mcp_list_food_log(now() - interval '1 day', now() + interval '1 day', 1000)), 0,
+  'no food log with the mcp_food_log flag off, even with consent');
 select is(mcp_tool_flags() -> 'food_log', 'false'::jsonb, 'mcp_tool_flags says food_log is off with the flag off');
 
 reset role;
 delete from private.feature_flags where name = 'mcp_food_log';
 set local role mcp_connector;
-select is((select count(*)::int from food_log), 0, 'no food log with no mcp_food_log row at all');
+select is((select count(*)::int from mcp_list_food_log(now() - interval '1 day', now() + interval '1 day', 1000)), 0,
+  'no food log with no mcp_food_log row at all');
 
 reset role;
 insert into private.feature_flags (name, enabled) values ('mcp_food_log', true);
 set local role mcp_connector;
-select is((select count(*)::int from food_log), 1, 'the food log reads again with the flag back on');
+select is((select count(*)::int from mcp_list_food_log(now() - interval '1 day', now() + interval '1 day', 1000)), 1,
+  'the food log reads again with the flag back on');
 select is(mcp_tool_flags() -> 'food_log', 'true'::jsonb, 'mcp_tool_flags says food_log is on with the flag on');
 select throws_ok($$ select count(*) from private.feature_flags $$, '42501', null, 'cannot read the feature flags table');
 
 -- Withdrawing through the profile trigger erases the food log, which would
--- prove nothing about the policy, so the stamp is cleared with user triggers
+-- prove nothing about the function, so the stamp is cleared with user triggers
 -- off for this one update.
 reset role;
 alter table public.user_profiles disable trigger user;
@@ -241,7 +248,8 @@ select is((select count(*)::int from food_log where user_id = '3c000000-0000-400
   'the food row is still stored (superuser read)');
 
 set local role mcp_connector;
-select is((select count(*)::int from food_log), 0, 'no food log without health-data consent');
+select is((select count(*)::int from mcp_list_food_log(now() - interval '1 day', now() + interval '1 day', 1000)), 0,
+  'no food log without health-data consent');
 select ok(not has_health_data_consent(), 'has_health_data_consent is false after withdrawal');
 select is(
   (select to_jsonb(w) -> 'checkin' from mcp_session_workouts(p_workout_id => '3c000000-0000-4000-8000-000000000a05') w),
@@ -281,11 +289,10 @@ set local role mcp_connector;
 
 -- refusal: a revoked grant is access control expressed as a lifecycle
 select is(
-  (select count(*)::int from runs) + (select count(*)::int from training_plans)
-  + (select count(*)::int from plan_weeks) + (select count(*)::int from plan_workouts)
+  (select count(*)::int from runs)
   + (select count(*)::int from personal_records) + (select count(*)::int from gym_workouts)
   + (select count(*)::int from session_plans) + (select count(*)::int from session_plan_blocks)
-  + (select count(*)::int from session_plan_items) + (select count(*)::int from food_log),
+  + (select count(*)::int from session_plan_items),
   0, 'every read is empty once the session row is gone');
 -- refusal: a revoked grant is access control expressed as a lifecycle
 select is((select count(*)::int from mcp_training_prefs()), 0, 'mcp_training_prefs is empty once the session row is gone');
@@ -321,7 +328,7 @@ select is_empty(
                               'mcp_request_food_entry_edit', 'mcp_request_food_entry_delete',
                               'mcp_mark_planned_workout', 'mcp_pause_training_plan', 'mcp_resume_training_plan',
                               'mcp_rename_training_plan', 'mcp_request_plan_end',
-                              'mcp_list_saved_meals', 'mcp_get_saved_meal', 'mcp_log_saved_meal',
+                              'mcp_list_food_log', 'mcp_list_saved_meals', 'mcp_get_saved_meal', 'mcp_log_saved_meal',
                               'mcp_list_saved_routes', 'mcp_rename_saved_route', 'mcp_link_run_to_route',
                               'mcp_list_settings', 'mcp_request_setting_change', 'mcp_list_run_notes',
                               'mcp_change_question', 'mcp_answer_change_request', 'mcp_change_request_status',
@@ -378,16 +385,14 @@ select is_empty(
         and c.relkind in ('r', 'p', 'v', 'm')
         and has_any_column_privilege('mcp_connector', c.oid, 'select')
         and c.oid not in (
-          'public.runs'::regclass, 'public.training_plans'::regclass, 'public.plan_weeks'::regclass,
-          'public.plan_workouts'::regclass, 'public.personal_records'::regclass,
+          'public.runs'::regclass, 'public.personal_records'::regclass,
           'public.gym_workouts'::regclass, 'public.session_plans'::regclass,
-          'public.session_plan_blocks'::regclass, 'public.session_plan_items'::regclass,
-          'public.food_log'::regclass)
+          'public.session_plan_blocks'::regclass, 'public.session_plan_items'::regclass)
         and not exists (
           select 1 from pg_policy pol
            where pol.polrelid = c.oid and pol.polname = 'mcp connector reads none'
              and pol.polpermissive = false) $$,
-  'every other public relation the role can select from is closed to it by a restrictive false policy');
+  'every other public relation the role can select from, the plan tables and food_log included, is closed to it by a restrictive false policy');
 
 select * from finish();
 rollback;

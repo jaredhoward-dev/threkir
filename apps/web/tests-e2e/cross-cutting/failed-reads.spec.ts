@@ -37,12 +37,13 @@ async function failUntilReleased(
 	mockRoute: MockRoute,
 	page: Page,
 	path: string,
-	marker = ''
+	marker = '',
+	method = 'GET'
 ): Promise<() => void> {
 	let fail = true;
 	await mockRoute(page, `**/rest/v1/${path}*`, async (route) => {
 		const req = route.request();
-		if (!fail || req.method() !== 'GET' || !req.url().includes(marker)) {
+		if (!fail || req.method() !== method || !req.url().includes(marker)) {
 			await route.fallback();
 			return;
 		}
@@ -305,7 +306,7 @@ test.describe('failed reads are told, not drawn as empty', () => {
 		await page.goto('/social?tab=people');
 		const search = page.getByPlaceholder('Search runners by name');
 		await expect(search).toBeVisible({ timeout: 10_000 });
-		const release = await failUntilReleased(mockRoute, page, 'user_blocks');
+		const release = await failUntilReleased(mockRoute, page, 'rpc/blocked_with_me', '', 'POST');
 		await search.fill('Alex');
 		const error = page.getByTestId('people-search-error');
 		await expect(error).toBeVisible({ timeout: 10_000 });

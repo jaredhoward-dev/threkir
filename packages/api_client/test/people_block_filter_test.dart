@@ -5,8 +5,9 @@ import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:test/test.dart';
 
-/// People search and suggestions leave out anyone the viewer has blocked, and
-/// show no one when the block list cannot be read (decisions § 3620). The fake
+/// People search and suggestions leave out anyone with a block between them
+/// and the viewer, whichever side made it, and show no one when that cannot be
+/// read (decisions § 3620, § 3643). The fake
 /// plays PostgREST at the http boundary and answers every profile it is asked
 /// for, so a person missing from a result was removed by the block read alone.
 class _FakePostgrest extends http.BaseClient {
@@ -22,6 +23,12 @@ class _FakePostgrest extends http.BaseClient {
     ))
       m.group(0)!,
   ];
+
+  static List<String> _askedIds(http.BaseRequest request) => [
+    ...(jsonDecode((request as http.Request).body)
+            as Map<String, dynamic>)['p_user_ids']
+        as List,
+  ].cast<String>();
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
@@ -41,15 +48,15 @@ class _FakePostgrest extends http.BaseClient {
           : [
               {'club_id': 'c1'},
             ];
-    } else if (path.endsWith('/user_blocks')) {
+    } else if (path.endsWith('/rpc/blocked_with_me')) {
       if (blocksFail) {
         status = 500;
         reply = {'message': 'boom', 'code': 'XX000'};
       } else {
-        final asked = _inList(request, 'blocked_id');
+        final asked = _askedIds(request);
         reply = [
           for (final id in blocked)
-            if (asked.contains(id)) {'blocked_id': id},
+            if (asked.contains(id)) {'user_id': id},
         ];
       }
     } else if (path.endsWith('/user_profiles')) {
@@ -104,7 +111,7 @@ void main() {
       if (r.url.path.endsWith('/$table')) r,
   ];
 
-  test('search leaves out a person the viewer blocked', () async {
+  test('search leaves out a person with a block either way', () async {
     fake
       ..searchHits = ['ann', 'bob', 'cat']
       ..blocked = ['bob'];
@@ -112,23 +119,28 @@ void main() {
     final found = await api.searchPeople('a');
 
     expect({for (final p in found) p.id}, {'ann', 'cat'});
-    final blockRead = reads('user_blocks').single;
-    expect(blockRead.url.queryParameters['blocker_id'], 'eq.me');
-    expect(blockRead.url.queryParameters['select'], 'blocked_id');
+    final blockRead = reads('rpc/blocked_with_me').single;
+    expect(blockRead.method, 'POST');
+    expect(_FakePostgrest._askedIds(blockRead), ['ann', 'bob', 'cat']);
+    expect(
+      reads('user_blocks'),
+      isEmpty,
+      reason: "the table shows only the viewer's own blocks",
+    );
     expect(
       reads('user_profiles').single.url.queryParameters['id'],
       isNot(contains('bob')),
     );
   });
 
-  test('a pasted profile id of a blocked person finds no one', () async {
+  test('a pasted profile id with a block either way finds no one', () async {
     fake.blocked = [_direct];
 
     expect(await api.searchPeople(_direct), isEmpty);
     expect(reads('user_profiles'), isEmpty);
   });
 
-  test('suggestions leave out a person the viewer blocked', () async {
+  test('suggestions leave out a person with a block either way', () async {
     fake
       ..coMembers = ['ann', 'bob']
       ..blocked = ['bob'];
@@ -162,6 +174,19 @@ void main() {
       throwsA(isA<PostgrestException>()),
     );
     expect(reads('user_profiles'), isEmpty);
+  });
+
+  test('more candidates than the server takes in one call are asked in parts',
+      () async {
+    fake
+      ..coMembers = [for (var i = 0; i < 501; i++) 'u$i']
+      ..blocked = ['u500'];
+
+    final suggested = await api.fetchSuggestedPeople(limit: 600);
+
+    final asks = reads('rpc/blocked_with_me');
+    expect([for (final r in asks) _FakePostgrest._askedIds(r).length], [500, 1]);
+    expect({for (final p in suggested) p.id}, isNot(contains('u500')));
   });
 
   test('search works again once the blocks can be read', () async {

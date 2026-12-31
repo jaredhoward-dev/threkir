@@ -5894,24 +5894,27 @@ class ApiClient {
     return hydrated.take(limit).toList();
   }
 
-  /// The subset of [candidateIds] the viewer has not blocked, read before any
-  /// profile is: a block list that cannot be read throws, so People search and
-  /// suggestions show their Retry row and no one (decisions § 3620). The
-  /// viewer's own blocks are the only direction RLS lets a client read.
-  /// Mirrors `filterOutBlocked` in `apps/web/src/lib/core/data.ts`.
-  Future<List<String>> _filterOutBlocked(
-    String viewerId,
-    List<String> candidateIds,
-  ) async {
-    final rows = await readChunked<Map<String, dynamic>>(
-      candidateIds,
-      (chunk) async => _client
-          .from('user_blocks')
-          .select('blocked_id')
-          .eq('blocker_id', viewerId)
-          .inFilter('blocked_id', chunk),
-    );
-    final blocked = {for (final r in rows) r['blocked_id'] as String};
+  /// The server's cap on `blocked_with_me`'s id list (migration
+  /// 20280807100000).
+  static const _blockedWithMeMaxIds = 500;
+
+  /// The subset of [candidateIds] with no block between them and the viewer,
+  /// in either direction, read before any profile is. `blocked_with_me` is a
+  /// definer read that answers for the caller only: RLS shows a client its
+  /// own blocks and never who blocked it, so a `user_blocks` select left a
+  /// runner able to find someone who had blocked them (decisions § 3643). A
+  /// read that fails throws, so People search and suggestions show their
+  /// Retry row and no one (decisions § 3620). Mirrors `filterOutBlocked` in
+  /// `apps/web/src/lib/core/data.ts`.
+  Future<List<String>> _filterOutBlocked(List<String> candidateIds) async {
+    final blocked = <String>{};
+    for (final part in chunkList(candidateIds, _blockedWithMeMaxIds)) {
+      final rows = await _client
+          .rpc('blocked_with_me', params: {'p_user_ids': part});
+      for (final r in rows as List) {
+        blocked.add((r as Map<String, dynamic>)['user_id'] as String);
+      }
+    }
     return [
       for (final id in candidateIds)
         if (!blocked.contains(id)) id,
@@ -5926,7 +5929,7 @@ class ApiClient {
     if (candidateIds.isEmpty) return const [];
     final ids = viewerId == null
         ? candidateIds
-        : await _filterOutBlocked(viewerId, candidateIds);
+        : await _filterOutBlocked(candidateIds);
     if (ids.isEmpty) return const [];
     final profilesF = readChunked(
       ids,
