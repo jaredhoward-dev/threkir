@@ -49,7 +49,23 @@
       "841299982": "unnamed path through Horse Shoe Campground; not on DCR's map (the Running Creek Trail goes round the campground)",
       "571167980": "unnamed path south of Horse Shoe Campground; not on DCR's map"
     },
-    "fords": []
+    "fords": [],
+    "seasonal_closures": [
+      {
+        "trails": "River Trail along the James, the sections DCR has closed: the 5K, the half marathon and the marathon run it; the 10K does not",
+        "closure": "DCR's park page read on 2026-12-30: \"Sections of River Trail are closed due to flooding.\" It names no sections and gives no reopening date, so the three courses that run the River Trail are recorded closed open-ended from that day until the notice goes and a reopening date is set here.",
+        "courses": [
+          "james-river-state-park-5k",
+          "james-river-state-park-half",
+          "james-river-state-park-marathon"
+        ],
+        "closed_from": "2026-12-30",
+        "reopens_on": null,
+        "source_urls": [
+          "https://www.dcr.virginia.gov/state-parks/james-river"
+        ]
+      }
+    ]
   },
   "courses": [],
   "race_courses": [
