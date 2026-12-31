@@ -22,6 +22,7 @@ import '../dm_pending_hides.dart';
 import '../dm_reactions.dart';
 import '../dm_read_receipt.dart';
 import '../dm_send_error.dart';
+import '../follow_state.dart';
 import '../l10n/date_format.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../l10n/locale_support.dart';
@@ -503,6 +504,7 @@ class _MessageThreadScreenState extends State<MessageThreadScreen>
     try {
       await widget.api
           .declineDmRequest(id, throughMessageId: through.id, block: block);
+      if (block) _noteBlocked();
       if (!mounted) return;
       if (block) _blockVersion++;
       final messenger = Navigator.of(context);
@@ -520,6 +522,14 @@ class _MessageThreadScreenState extends State<MessageThreadScreen>
     } finally {
       if (mounted) setState(() => _requestBusy = false);
     }
+  }
+
+  /// The server drops the follow with a block, so the rest of the app is told
+  /// as of an unfollow.
+  void _noteBlocked() {
+    final partner = widget.partnerId;
+    if (partner == null) return;
+    FollowState.instance.put(widget.api.userId, partner, following: false);
   }
 
   Future<void> _toggleBlock() async {
@@ -540,6 +550,7 @@ class _MessageThreadScreenState extends State<MessageThreadScreen>
     setState(() => _blockBusy = true);
     try {
       await widget.api.blockUser(widget.partnerId!);
+      _noteBlocked();
       if (!mounted) return;
       _blockVersion++;
       setState(() => _blocked = true);

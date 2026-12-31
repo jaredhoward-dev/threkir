@@ -24,6 +24,7 @@ import 'crash_context.dart';
 import 'dev_auto_login.dart';
 import 'dm_drafts.dart';
 import 'engagement_cache.dart';
+import 'feed_cache.dart';
 import 'firebase_push_messaging.dart';
 import 'follow_state.dart';
 import 'foreign_row_cleanup.dart';
@@ -701,6 +702,8 @@ void main() async {
         // The active plan saved for offline reads (today's workout on Home,
         // the Run tab and the dashboard) belongs to the departing account.
         wipes.add(clearActivePlanCache());
+        // The posts the Social feed opens on are what that account followed.
+        wipes.add(FeedCache.instance.clear());
         // The exercise demonstrations gate was the departing account's answer.
         unawaited(resetExerciseDemos());
         // Water taps still waiting to be sent go too, as unsynced food does.
