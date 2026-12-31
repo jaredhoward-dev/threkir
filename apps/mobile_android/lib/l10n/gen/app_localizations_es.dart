@@ -6820,7 +6820,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get clubsNewClubHint =>
-      'Crea un club para la gente con la que corres.';
+      'Crea un club para la gente con la que corres';
 
   @override
   String get clubsTabBrowse => 'Explorar';
@@ -20781,7 +20781,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get challengesCreateHint =>
-      'Fija un objetivo y unas fechas para que otros se unan.';
+      'Fija un objetivo y unas fechas para que otros se unan';
 
   @override
   String get challengesTitleLabel => 'Título';

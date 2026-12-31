@@ -10150,7 +10150,7 @@ abstract class AppLocalizations {
   /// One line under New club in the Clubs tab's overflow menu, saying what the row does
   ///
   /// In en, this message translates to:
-  /// **'Start a club for the people you run with.'**
+  /// **'Start a club for the people you run with'**
   String get clubsNewClubHint;
 
   /// Clubs segment — browse public clubs
@@ -31795,7 +31795,7 @@ abstract class AppLocalizations {
   /// One line under Create challenge in the Challenges tab's overflow menu, saying what the row does
   ///
   /// In en, this message translates to:
-  /// **'Set a goal and dates for others to join.'**
+  /// **'Set a goal and dates for others to join'**
   String get challengesCreateHint;
 
   /// Title field on the create-challenge form

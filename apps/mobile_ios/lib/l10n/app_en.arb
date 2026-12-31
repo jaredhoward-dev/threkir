@@ -8664,7 +8664,7 @@
   "@clubsNewClub": {
     "description": "Label of the create-club row in the Clubs tab's overflow menu"
   },
-  "clubsNewClubHint": "Start a club for the people you run with.",
+  "clubsNewClubHint": "Start a club for the people you run with",
   "@clubsNewClubHint": {
     "description": "One line under New club in the Clubs tab's overflow menu, saying what the row does"
   },
@@ -26158,7 +26158,7 @@
   "@challengesCreate": {
     "description": "Label of the create-challenge row in the Challenges tab's overflow menu, the form's app-bar title and its submit button"
   },
-  "challengesCreateHint": "Set a goal and dates for others to join.",
+  "challengesCreateHint": "Set a goal and dates for others to join",
   "@challengesCreateHint": {
     "description": "One line under Create challenge in the Challenges tab's overflow menu, saying what the row does"
   },
