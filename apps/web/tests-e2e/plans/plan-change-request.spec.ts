@@ -1,10 +1,14 @@
-import type { Page } from '@playwright/test';
+import type { BrowserContext, Page } from '@playwright/test';
 
 import { expect, test } from '../fixtures/test';
+import { callAsApp, connectApp } from '../fixtures/connected-app';
 import type { MockRoute } from '../fixtures/mock-route';
-import { browserDate } from '../fixtures/dates';
+import { browserDate, noonOnBrowserDay } from '../fixtures/dates';
 import { readRow, readRows } from '../fixtures/db-read';
+import { acceptCookieConsent } from '../fixtures/helpers';
 import { getAdminClient } from '../fixtures/local-supabase';
+import { createSagaUsers, deleteSagaUsers, type SagaUser } from '../fixtures/saga-users';
+import { insertRun } from '../fixtures/simulate';
 import { USER_B, USER_C_PRO } from '../fixtures/users';
 
 /**
@@ -17,6 +21,11 @@ import { USER_B, USER_C_PRO } from '../fixtures/users';
  * coach instead of applying it; the coach approves some of its lines from the
  * plan page or declines from the DM thread; the athlete can withdraw or apply
  * it themselves. Every write is read back from the database.
+ *
+ * The last group sends its requests as a connected app does, through
+ * mcp_draft_* and mcp_save_plan_change with that app's own token, so the
+ * fingerprint an approval compares is the database's (decisions § 3543), and
+ * the coach reads the load warnings the draft answered (§ 3631).
  */
 
 const admin = getAdminClient();
@@ -273,6 +282,8 @@ test.describe('coach — approve or decline', () => {
 		const card = page.getByTestId('plan-change-request');
 		await expect(card.getByTestId('plan-change-race')).toContainText('Harbour 5K', { timeout: 10_000 });
 		await expect(card.getByTestId('plan-change-line-toggle')).toHaveCount(0);
+		await expect(card.getByTestId('plan-change-unchecked')).toContainText("Couldn't check the training load");
+		await expect(card.getByTestId('plan-change-warnings')).toHaveCount(0);
 		await card.getByTestId('plan-change-approve').click();
 		await expect(page.getByText('The plan has changed since this was sent')).toBeVisible({ timeout: 10_000 });
 		expect((await readRequest(id)).status).toBe('pending');
@@ -294,5 +305,221 @@ test.describe('coach — approve or decline', () => {
 		expect((await readWorkout(easyId)).scheduled_date).toBe(browserDate(1));
 		await expect(page.getByTestId('plan-change-request')).toContainText('Declined by the coach');
 		await expect(card.getByTestId('plan-change-status')).toBeFocused();
+	});
+});
+
+test.describe('coach — approve what a connected app sent', () => {
+	test.describe.configure({ mode: 'serial', timeout: 120_000 });
+
+	interface Draft {
+		draft_id: string | null;
+		verdict: string;
+		reasons: { code: string }[];
+	}
+
+	let athlete: SagaUser;
+	let coach: SagaUser;
+	let token: string;
+	let appPlan: string;
+	let ctx: BrowserContext;
+	/// Workout ids by the day of the plan they start on.
+	let byDay: Record<number, string>;
+
+	test.beforeAll(async ({ browser }, testInfo) => {
+		[athlete, coach] = await createSagaUsers(2, {
+			displayNames: ['Request Athlete', 'Request Coach'],
+			baseURL: testInfo.project.use.baseURL,
+		});
+		const { error } = await admin.from('coach_athletes').insert({
+			coach_id: coach.id,
+			athlete_id: athlete.id,
+			status: 'active',
+			invite_token: `e2e-plan-change-${crypto.randomUUID()}`,
+			accepted_at: new Date().toISOString(),
+		});
+		expect(error).toBeNull();
+		// Four weeks at 40 km, so the check has a base to grade against.
+		for (const week of [0, 1, 2, 3]) {
+			for (const day of [1, 3]) {
+				await insertRun({
+					user_id: athlete.id,
+					started_at: noonOnBrowserDay(-(7 * week + day)),
+					duration_s: 7_200,
+					distance_m: 20_000,
+				});
+			}
+		}
+		token = await connectApp(browser, { storageStatePath: athlete.storageStatePath, appName: 'Plan helper' });
+	});
+
+	test.afterAll(async () => {
+		const made = [athlete, coach].filter(Boolean);
+		if (made.length === 0) return;
+		await admin.from('coach_athletes').delete().eq('athlete_id', athlete.id);
+		await deleteSagaUsers(made);
+	});
+
+	test.beforeEach(async ({ browser }) => {
+		appPlan = crypto.randomUUID();
+		const weeks = [0, 1, 2].map(() => crypto.randomUUID());
+		const { error: planErr } = await admin.from('training_plans').insert({
+			id: appPlan,
+			user_id: athlete.id,
+			name: 'e2e app request',
+			goal_event: 'distance_10k',
+			goal_distance_m: 10_000,
+			goal_time_seconds: 3_000,
+			vdot: 40,
+			start_date: browserDate(0),
+			end_date: browserDate(20),
+			status: 'active',
+			days_per_week: 4,
+			assigned_by_coach_id: coach.id,
+		});
+		expect(planErr).toBeNull();
+		const { error: weekErr } = await admin.from('plan_weeks').insert([
+			{ id: weeks[0], plan_id: appPlan, week_index: 0, phase: 'build', target_volume_m: 40_000 },
+			{ id: weeks[1], plan_id: appPlan, week_index: 1, phase: 'build', target_volume_m: 36_000 },
+			{ id: weeks[2], plan_id: appPlan, week_index: 2, phase: 'race', target_volume_m: 18_000 },
+		]);
+		expect(weekErr).toBeNull();
+		byDay = {};
+		const rows = (
+			[
+				[2, 'easy', 14_000, 360],
+				[3, 'tempo', 10_000, 300],
+				[4, 'easy', 8_000, 360],
+				[6, 'easy', 8_000, 360],
+				[7, 'long', 16_000, null],
+				[9, 'easy', 10_000, 360],
+				[12, 'easy', 10_000, 360],
+				[15, 'easy', 8_000, 360],
+				[20, 'race', 10_000, 300],
+			] as const
+		).map(([day, kind, metres, pace]) => ({
+			id: (byDay[day] = crypto.randomUUID()),
+			week_id: weeks[Math.floor(day / 7)],
+			scheduled_date: browserDate(day),
+			kind,
+			target_distance_m: metres,
+			target_pace_sec_per_km: pace,
+		}));
+		const { error: rowErr } = await admin.from('plan_workouts').insert(rows);
+		expect(rowErr).toBeNull();
+		ctx = await browser.newContext({ storageState: coach.storageStatePath });
+		await acceptCookieConsent(ctx);
+	});
+
+	test.afterEach(async () => {
+		await ctx.close();
+		await admin.from('training_plans').delete().eq('id', appPlan);
+	});
+
+	/// Drafts a change and saves it as the runner's app does after their yes.
+	/// Answers the codes of the warnings the runner was shown.
+	async function send(draftWith: 'mcp_draft_race_change' | 'mcp_draft_plan_change', change: Record<string, unknown>) {
+		const drafted = await callAsApp<Draft>(token, draftWith, { ...change, p_plan_id: appPlan });
+		expect(drafted.status, `the draft is taken (${JSON.stringify(drafted.body)})`).toBe(200);
+		expect(drafted.body.draft_id).toBeTruthy();
+		const saved = await callAsApp<{ outcome: string }>(token, 'mcp_save_plan_change', {
+			p_draft_id: drafted.body.draft_id,
+			p_confirmed: true,
+		});
+		expect(saved.status, `the save is taken (${JSON.stringify(saved.body)})`).toBe(200);
+		expect(saved.body.outcome).toBe('sent_to_coach');
+		return drafted.body.reasons.map((r) => r.code);
+	}
+
+	async function openCard() {
+		const page = await ctx.newPage();
+		await page.goto(`/plans/${appPlan}`);
+		const card = page.getByTestId('plan-change-request');
+		await expect(card).toContainText('Your athlete is waiting for your answer', { timeout: 10_000 });
+		return card;
+	}
+
+	const requestStatus = async () =>
+		(
+			await readRow(
+				'plan change request',
+				admin.from('plan_change_requests').select('status').eq('plan_id', appPlan).single(),
+			)
+		).status;
+
+	const workout = (day: number) =>
+		readRow(
+			'plan workout',
+			admin
+				.from('plan_workouts')
+				.select('scheduled_date, kind, target_distance_m, target_pace_sec_per_km, race_name, race_priority')
+				.eq('id', byDay[day])
+				.single(),
+		);
+
+	/// The day of the month a warning names, whatever order the locale writes it in.
+	const dayOfMonth = (day: number) => `\\b${Number(browserDate(day).slice(8))}\\b`;
+
+	test('an approved goal time sets the goal and re-paces the workouts to come, with nothing to warn of', async () => {
+		expect(await send('mcp_draft_race_change', { p_change: { op: 'set_goal_time', goal_time_s: 2_700 } })).toEqual([]);
+
+		const card = await openCard();
+		await expect(card.getByTestId('plan-change-race').first()).toContainText('45:00');
+		await expect(card.getByTestId('plan-change-warnings')).toHaveCount(0);
+		await expect(card.getByTestId('plan-change-unchecked')).toHaveCount(0);
+		await card.getByTestId('plan-change-approve').click();
+		await expect(card.getByTestId('plan-change-status')).toHaveText('Approved by the coach and applied', { timeout: 10_000 });
+
+		expect(await requestStatus()).toBe('approved');
+		const plan = await readRow(
+			'training plan',
+			admin.from('training_plans').select('goal_time_seconds').eq('id', appPlan).single(),
+		);
+		expect(plan.goal_time_seconds).toBe(2_700);
+		expect((await workout(3)).target_pace_sec_per_km).toBe(270);
+		expect((await workout(9)).target_pace_sec_per_km).toBe(324);
+	});
+
+	test('an approved race goes into the plan, after the coach reads the warnings the runner agreed to', async () => {
+		const codes = await send('mcp_draft_race_change', {
+			p_change: { op: 'add_race', date: browserDate(4), name: 'Harbour 25K', distance_m: 25_000, priority: 'C' },
+		});
+		expect(codes).toEqual(['race_week_load', 'hard_days_adjacent']);
+
+		const card = await openCard();
+		await expect(card.getByTestId('plan-change-race')).toContainText('Harbour 25K');
+		const warnings = card.getByTestId('plan-change-warnings').getByRole('listitem');
+		await expect(warnings).toHaveCount(2);
+		await expect(warnings.nth(0)).toContainText('With this race, the week from');
+		await expect(warnings.nth(0)).toHaveText(new RegExp(dayOfMonth(0)));
+		await expect(warnings.nth(1)).toContainText('Two hard sessions would land on back-to-back days');
+		await expect(warnings.nth(1)).toHaveText(new RegExp(`${dayOfMonth(3)}.*${dayOfMonth(4)}`));
+		await card.getByTestId('plan-change-approve').click();
+		await expect(card.getByTestId('plan-change-status')).toHaveText('Approved by the coach and applied', { timeout: 10_000 });
+		await expect(card.getByTestId('plan-change-warnings')).toHaveCount(0);
+
+		expect(await requestStatus()).toBe('approved');
+		const race = await workout(4);
+		expect(race).toMatchObject({ scheduled_date: browserDate(4), kind: 'race', race_name: 'Harbour 25K', race_priority: 'C' });
+		expect(Number(race.target_distance_m)).toBe(25_000);
+		expect((await workout(3)).kind).toBe('tempo');
+	});
+
+	test('ordinary workouts carry the same warnings, and an approval still applies them', async () => {
+		const codes = await send('mcp_draft_plan_change', {
+			p_operations: [{ op: 'move', workout_id: byDay[3], date: browserDate(6) }],
+		});
+		expect(codes).toEqual(['hard_days_adjacent']);
+
+		const card = await openCard();
+		await expect(card.getByTestId('plan-change-line-toggle')).toHaveCount(2);
+		const warnings = card.getByTestId('plan-change-warnings').getByRole('listitem');
+		await expect(warnings).toHaveCount(1);
+		await expect(warnings).toHaveText(new RegExp(`${dayOfMonth(6)}.*${dayOfMonth(7)}`));
+		await card.getByTestId('plan-change-approve').click();
+		await expect(card.getByTestId('plan-change-status')).toHaveText('Approved by the coach and applied', { timeout: 10_000 });
+
+		expect(await requestStatus()).toBe('approved');
+		expect((await workout(3)).scheduled_date).toBe(browserDate(6));
+		expect((await workout(6)).scheduled_date).toBe(browserDate(3));
 	});
 });

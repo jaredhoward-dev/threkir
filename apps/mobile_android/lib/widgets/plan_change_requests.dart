@@ -47,8 +47,12 @@ class PlanChangeRequestsSection extends StatefulWidget {
 const int _decidedShown = 3;
 
 class _PlanChangeRequestsSectionState extends State<PlanChangeRequestsSection> {
-  List<({PlanChangeRequestRow request, PlanChangeLines lines})> _items =
-      const [];
+  List<
+      ({
+        PlanChangeRequestRow request,
+        PlanChangeLines lines,
+        PlanChangeWarnings? warnings,
+      })> _items = const [];
   bool _failed = false;
 
   @override
@@ -63,6 +67,21 @@ class _PlanChangeRequestsSectionState extends State<PlanChangeRequestsSection> {
     if (old.planId != widget.planId || old.partnerId != widget.partnerId) {
       _items = const [];
       _load();
+    }
+  }
+
+  /// The request can be answered without its check, so a failed one is said on
+  /// the card and never fails the list.
+  Future<PlanChangeWarnings?> _check(PlanChangeRequestRow request) async {
+    if (request.status != 'pending' || request.coachId != widget.api.userId) {
+      return null;
+    }
+    try {
+      return planChangeWarnings(
+          await widget.api.fetchPlanChangeWarnings(request.id));
+    } catch (e) {
+      debugPrint('plan change load check failed: $e');
+      return PlanChangeWarnings.unchecked;
     }
   }
 
@@ -83,10 +102,12 @@ class _PlanChangeRequestsSectionState extends State<PlanChangeRequestsSection> {
         workoutIds.addAll(ids.workoutIds);
         weekIds.addAll(ids.weekIds);
       }
+      final checks = Future.wait(shown.map(_check));
       final targets = shown.isEmpty
           ? (workouts: const <Map<String, dynamic>>[], weeks: const <Map<String, dynamic>>[])
           : await widget.api
               .fetchPlanChangeTargets(workoutIds.toList(), weekIds.toList());
+      final warnings = await checks;
       if (!mounted ||
           planId != widget.planId ||
           partnerId != widget.partnerId) {
@@ -114,9 +135,10 @@ class _PlanChangeRequestsSectionState extends State<PlanChangeRequestsSection> {
       setState(() {
         _failed = false;
         _items = [
-          for (final r in shown)
+          for (final (i, r) in shown.indexed)
             (
               request: r,
+              warnings: warnings[i],
               lines: planChangeLines(r.workouts, r.weeks, workoutRows, weekRows),
             ),
         ];
@@ -167,9 +189,11 @@ class _PlanChangeRequestsSectionState extends State<PlanChangeRequestsSection> {
               api: widget.api,
               request: item.request,
               lines: item.lines,
+              warnings: item.warnings,
               viewerId: viewer,
               now: widget.now,
               onChanged: _changed,
+              onRecheck: _load,
             ),
           ),
       ],
@@ -183,16 +207,22 @@ class PlanChangeRequestCard extends StatefulWidget {
     required this.api,
     required this.request,
     required this.lines,
+    required this.warnings,
     required this.viewerId,
     required this.onChanged,
+    required this.onRecheck,
     this.now = DateTime.now,
   });
 
   final ApiClient api;
   final PlanChangeRequestRow request;
   final PlanChangeLines lines;
+
+  /// The load check, for the coach of a pending request; null otherwise.
+  final PlanChangeWarnings? warnings;
   final String viewerId;
   final Future<void> Function() onChanged;
+  final Future<void> Function() onRecheck;
   final DateTime Function() now;
 
   @override
@@ -250,6 +280,66 @@ class _PlanChangeRequestCardState extends State<PlanChangeRequestCard> {
             ? ' · ${l10n.planChangeMinutes((duration / 60).round())}'
             : '';
     return '$day · $kind$size';
+  }
+
+  String _warning(AppLocalizations l10n, PlanChangeWarning w) {
+    final tag = localeToTag(Localizations.localeOf(context));
+    String day(String? iso) => formatDowDateShort(DateTime.parse(iso!), tag);
+    return switch (w.kind) {
+      'week_high' => l10n.planChangeWarnWeekHigh(day(w.date)),
+      'week_elevated' => l10n.planChangeWarnWeekElevated(day(w.date)),
+      'race_week' => l10n.planChangeWarnRaceWeek(day(w.date)),
+      'near_race' => l10n.planChangeWarnNearRace(day(w.date)),
+      'hard_days' => l10n.planChangeWarnHardDays(day(w.date), day(w.second)),
+      'history_short' => l10n.planChangeWarnHistoryShort,
+      _ => l10n.planChangeWarnOther,
+    };
+  }
+
+  List<Widget> _warnings(AppLocalizations l10n, ThemeData theme) {
+    final check = widget.warnings;
+    if (check == null) return const [];
+    if (!check.checked) {
+      return [
+        const SizedBox(height: 8),
+        Row(
+          key: const Key('plan-change-unchecked'),
+          children: [
+            Expanded(child: Text(l10n.planChangeWarnUnchecked)),
+            TextButton(
+              onPressed: _busy ? null : widget.onRecheck,
+              child: Text(l10n.planChangeRetry),
+            ),
+          ],
+        ),
+      ];
+    }
+    if (check.warnings.isEmpty) return const [];
+    return [
+      const SizedBox(height: 8),
+      Row(
+        key: const Key('plan-change-warnings'),
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(Icons.warning_amber, size: 18),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(l10n.planChangeWarnTitle,
+                    style: theme.textTheme.titleSmall),
+                for (final w in check.warnings)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(_warning(l10n, w)),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ];
   }
 
   Future<void> _run(Future<void> Function() action, String done) async {
@@ -457,6 +547,7 @@ class _PlanChangeRequestCardState extends State<PlanChangeRequestCard> {
               child: Text(l10n.planChangeCoachNote(note)),
             ),
           if (_pending && _isCoach) ...[
+            ..._warnings(l10n, theme),
             const SizedBox(height: 8),
             TextField(
               key: const Key('plan-change-note-input'),

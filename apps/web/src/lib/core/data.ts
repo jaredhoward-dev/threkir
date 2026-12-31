@@ -8827,6 +8827,15 @@ export async function fetchPlanChangeTargets(
 	return { workouts, weeks };
 }
 
+/// The load check on a pending request, worked out by the server on the plan as
+/// it is now (decisions § 3631), as it answers it; `planChangeWarnings` reads it.
+/// Only the request's coach may ask.
+export async function fetchPlanChangeWarnings(requestId: string): Promise<unknown> {
+	const { data, error } = await supabase.rpc('plan_change_request_warnings', { p_request_id: requestId });
+	if (error) throw dbError(error);
+	return data;
+}
+
 /// The coach approves (the chosen lines, or all with null) or declines.
 /// `race`: the request changes a race or the goal time, and the coach was
 /// shown that; the database refuses the approval without it.

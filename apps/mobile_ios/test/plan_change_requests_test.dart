@@ -72,6 +72,9 @@ class _FakeApi extends ApiClient {
   List<PlanChangeRequestRow> requests;
   Object? loadError;
   Object? decideError;
+  Object? warningsError;
+  Object? warnings = const {'checked': true, 'reasons': <Object?>[]};
+  final List<String> checked = [];
   int loads = 0;
   final List<Map<String, Object?>> decisions = [];
   final List<String> withdrawn = [];
@@ -114,6 +117,14 @@ class _FakeApi extends ApiClient {
             ],
             weeks: const <Map<String, dynamic>>[],
           );
+
+  @override
+  Future<Object?> fetchPlanChangeWarnings(String requestId) async {
+    checked.add(requestId);
+    final e = warningsError;
+    if (e != null) throw e;
+    return warnings;
+  }
 
   @override
   Future<void> decidePlanChange({
@@ -293,6 +304,66 @@ void main() {
     await pumpUntil(tester, () => find.textContaining('The plan has changed since this was sent').evaluate().isNotEmpty, describe: 'the reason');
     expect(api.decisions, isEmpty);
     await _settleBanner(tester);
+  });
+
+  const heavy = {
+    'checked': true,
+    'reasons': [
+      {'code': 'race_week_load', 'week_start': '2027-11-15'},
+      {'code': 'hard_days_adjacent', 'dates': ['2027-11-17', '2027-11-18']},
+    ],
+  };
+
+  for (final (what, request) in [
+    ('a goal time', _raceRequest(_goalRace)),
+    ('ordinary workouts', _request()),
+  ]) {
+    testWidgets('the coach reads the load warnings on $what, and can still approve', (tester) async {
+      final api = _FakeApi(_coach, [request])..warnings = heavy;
+      await _pump(tester, api);
+
+      expect(find.text('If you approve all of this:'), findsOneWidget);
+      expect(find.textContaining('With this race, the week from Mon'), findsOneWidget);
+      expect(find.textContaining('Two hard sessions would land on back-to-back days (Wed'), findsOneWidget);
+      expect(find.byKey(const Key('plan-change-unchecked')), findsNothing);
+      await tester.tap(find.byKey(const Key('plan-change-approve')));
+      await pumpUntil(tester, () => api.decisions.isNotEmpty, describe: 'the approval');
+      expect(api.decisions.single['approve'], true);
+      await _settleBanner(tester);
+    });
+  }
+
+  testWidgets('a check with nothing to say adds nothing', (tester) async {
+    await _pump(tester, _FakeApi(_coach, [_request()]));
+
+    expect(find.byKey(const Key('plan-change-warnings')), findsNothing);
+    expect(find.byKey(const Key('plan-change-unchecked')), findsNothing);
+  });
+
+  testWidgets('a check that cannot be made is said, and does not block approving', (tester) async {
+    final api = _FakeApi(_coach, [_request()])..warningsError = Exception('offline');
+    await _pump(tester, api);
+
+    expect(find.textContaining("Couldn't check the training load"), findsOneWidget);
+    expect(tester.widget<FilledButton>(find.byKey(const Key('plan-change-approve'))).onPressed, isNotNull);
+
+    api
+      ..warningsError = null
+      ..warnings = heavy;
+    await tester.tap(find.text('Try again'));
+    await pumpUntil(tester, () => find.byKey(const Key('plan-change-warnings')).evaluate().isNotEmpty, describe: 'the warnings');
+    expect(find.byKey(const Key('plan-change-unchecked')), findsNothing);
+  });
+
+  testWidgets('neither the athlete nor a decided request asks for the check', (tester) async {
+    final athlete = _FakeApi(_athlete, [_request()]);
+    await _pump(tester, athlete);
+    expect(athlete.checked, isEmpty);
+    await tester.pumpWidget(const SizedBox());
+
+    final coach = _FakeApi(_coach, [_request(status: 'approved')]);
+    await _pump(tester, coach);
+    expect(coach.checked, isEmpty);
   });
 
   testWidgets('a failed load says so and retries', (tester) async {

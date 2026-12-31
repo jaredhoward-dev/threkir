@@ -232,4 +232,70 @@ void main() {
       1,
     );
   });
+
+  test('each warning is read by its code and its days', () {
+    final r = planChangeWarnings({
+      'checked': true,
+      'reasons': [
+        {'code': 'week_load_high', 'week_start': '2027-11-15'},
+        {'code': 'week_load_elevated', 'week_start': '2027-11-22'},
+        {'code': 'race_week_load', 'week_start': '2027-11-29'},
+        {'code': 'more_near_race', 'date': '2027-12-01'},
+        {
+          'code': 'hard_days_adjacent',
+          'dates': ['2027-11-17', '2027-11-18'],
+        },
+        {'code': 'history_too_short'},
+      ],
+    });
+    expect(r.checked, isTrue);
+    expect(r.warnings, const [
+      PlanChangeWarning('week_high', date: '2027-11-15'),
+      PlanChangeWarning('week_elevated', date: '2027-11-22'),
+      PlanChangeWarning('race_week', date: '2027-11-29'),
+      PlanChangeWarning('near_race', date: '2027-12-01'),
+      PlanChangeWarning('hard_days', date: '2027-11-17', second: '2027-11-18'),
+      PlanChangeWarning('history_short'),
+    ]);
+  });
+
+  test('a check with nothing to say is not the same as no check', () {
+    final none = planChangeWarnings({'checked': true, 'reasons': <Object?>[]});
+    expect(none.checked, isTrue);
+    expect(none.warnings, isEmpty);
+    for (final raw in [
+      null,
+      'x',
+      <Object?>[],
+      <String, dynamic>{},
+      {'checked': false, 'reasons': <Object?>[]},
+      {'checked': true},
+      {'reasons': <Object?>[]},
+    ]) {
+      final r = planChangeWarnings(raw);
+      expect(r.checked, isFalse);
+      expect(r.warnings, isEmpty);
+    }
+  });
+
+  test('a warning with no words here is still shown, once and last', () {
+    final r = planChangeWarnings({
+      'checked': true,
+      'reasons': [
+        {'code': 'new_one'},
+        {'code': 'week_load_high'},
+        null,
+        {
+          'code': 'hard_days_adjacent',
+          'dates': ['2027-11-17'],
+        },
+        {'code': 'history_too_short'},
+      ],
+    });
+    expect(r.checked, isTrue);
+    expect(r.warnings, const [
+      PlanChangeWarning('history_short'),
+      PlanChangeWarning('other'),
+    ]);
+  });
 }

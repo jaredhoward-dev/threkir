@@ -22,9 +22,10 @@
 		parsePlanChangeStatus,
 		planChangeRaceLines,
 		type PlanChangeLines,
+		type PlanChangeWarnings,
 		type PlanChangeWorkoutState,
 	} from '#lib/training/plan_change.ts';
-	import { planAppChangeLineTexts, planDayLabel } from '#lib/training/plan_app_change_text.ts';
+	import { planAppChangeLineTexts, planChangeWarningText, planDayLabel } from '#lib/training/plan_app_change_text.ts';
 	import { todayISO } from '#lib/training/training.ts';
 	import { workoutKindLabel } from '#lib/training/workout_labels.ts';
 
@@ -33,10 +34,13 @@
 	interface Props {
 		request: PlanChangeRequest;
 		lines: PlanChangeLines;
+		/// The load check, for the coach of a pending request; null otherwise.
+		warnings: PlanChangeWarnings | null;
 		viewerId: string;
 		onchanged: () => void | Promise<void>;
+		onrecheck: () => void | Promise<void>;
 	}
-	let { request, lines, viewerId, onchanged }: Props = $props();
+	let { request, lines, warnings, viewerId, onchanged, onrecheck }: Props = $props();
 
 	const status = $derived(parsePlanChangeStatus(request.status));
 	const isCoach = $derived(viewerId === request.coach_id);
@@ -198,6 +202,23 @@
 	{/if}
 
 	{#if pending && isCoach}
+		{#if warnings && !warnings.checked}
+			<p class="warn-unchecked" data-testid="plan-change-unchecked">
+				{m('planChange.warnUnchecked')}
+				<button type="button" class="btn btn-secondary btn-sm" onclick={handsFocus(onrecheck, () => statusEl)}>
+					{m('planChange.retry')}
+				</button>
+			</p>
+		{:else if warnings && warnings.warnings.length > 0}
+			<div class="warnings" data-testid="plan-change-warnings">
+				<p>{m('planChange.warnTitle')}</p>
+				<ul>
+					{#each warnings.warnings as w, i (i)}
+						<li>{planChangeWarningText(w)}</li>
+					{/each}
+				</ul>
+			</div>
+		{/if}
 		<label class="note-field">
 			<span>{m('planChange.noteLabel')}</span>
 			<textarea
@@ -311,6 +332,26 @@
 		font-size: 0.85rem;
 		color: var(--color-text-secondary);
 		margin: 0.4rem 0;
+	}
+	.warnings {
+		margin-top: 0.5rem;
+		padding-inline-start: 0.6rem;
+		border-inline-start: 3px solid var(--color-warning);
+	}
+	.warnings p {
+		margin: 0;
+		font-weight: 600;
+	}
+	.warnings ul {
+		margin: 0.2rem 0 0;
+		padding-inline-start: 1.1rem;
+	}
+	.warn-unchecked {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.5rem;
+		margin: 0.5rem 0 0;
 	}
 	.coach-note {
 		margin: 0.4rem 0;

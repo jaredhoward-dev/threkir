@@ -8,11 +8,19 @@
 	import {
 		fetchPlanChangeRequests,
 		fetchPlanChangeTargets,
+		fetchPlanChangeWarnings,
 		type PlanChangeRequest,
 	} from '#lib/core/data.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
-	import { planChangeIds, planChangeLines, type PlanChangeLines } from '#lib/training/plan_change.ts';
+	import {
+		PLAN_CHANGE_UNCHECKED,
+		planChangeIds,
+		planChangeLines,
+		planChangeWarnings,
+		type PlanChangeLines,
+		type PlanChangeWarnings,
+	} from '#lib/training/plan_change.ts';
 	import { handsFocus } from '#lib/util/focus_handoff.ts';
 
 	interface Props {
@@ -32,9 +40,21 @@
 		'#main-content h1',
 	];
 
-	let items = $state<{ request: PlanChangeRequest; lines: PlanChangeLines }[]>([]);
+	let items = $state<{ request: PlanChangeRequest; lines: PlanChangeLines; warnings: PlanChangeWarnings | null }[]>([]);
 	let failed = $state(false);
 	const scopeKey = $derived('planId' in scope ? `plan:${scope.planId}` : `partner:${scope.partnerId}`);
+
+	// The request can be answered without its check, so a failed one is said on
+	// the card and never fails the list.
+	async function check(request: PlanChangeRequest): Promise<PlanChangeWarnings | null> {
+		if (request.status !== 'pending' || request.coach_id !== auth.user?.id) return null;
+		try {
+			return planChangeWarnings(await fetchPlanChangeWarnings(request.id));
+		} catch (e) {
+			console.error('[plan change] load check failed', e);
+			return PLAN_CHANGE_UNCHECKED;
+		}
+	}
 
 	async function load(key: string): Promise<void> {
 		try {
@@ -49,10 +69,14 @@
 				ids.workoutIds.forEach((id) => workoutIds.add(id));
 				ids.weekIds.forEach((id) => weekIds.add(id));
 			}
-			const targets = await fetchPlanChangeTargets([...workoutIds], [...weekIds]);
+			const [targets, warnings] = await Promise.all([
+				fetchPlanChangeTargets([...workoutIds], [...weekIds]),
+				Promise.all(shown.map(check)),
+			]);
 			if (key !== scopeKey) return;
-			items = shown.map((request) => ({
+			items = shown.map((request, i) => ({
 				request,
+				warnings: warnings[i],
 				lines: planChangeLines(request.workouts, request.weeks, targets.workouts, targets.weeks),
 			}));
 			failed = false;
@@ -91,8 +115,10 @@
 			<PlanChangeRequestCard
 				request={item.request}
 				lines={item.lines}
+				warnings={item.warnings}
 				viewerId={auth.user.id}
 				onchanged={changed}
+				onrecheck={() => load(scopeKey)}
 			/>
 		{/each}
 	</div>

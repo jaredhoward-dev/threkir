@@ -8323,6 +8323,58 @@
   "@planChangeRetry": {
     "description": "Suggested change to a coach-assigned plan (decisions § 2382): retry"
   },
+  "planChangeWarnTitle": "If you approve all of this:",
+  "@planChangeWarnTitle": {
+    "description": "Heading over the load warnings a coach reads before approving a suggested plan change"
+  },
+  "planChangeWarnWeekHigh": "The week from {date} would be at least 1.5 times the weekly average of the four weeks before it, which is past the safe limit.",
+  "@planChangeWarnWeekHigh": {
+    "description": "A plan week that would be at least 1.5 times the recent weekly average",
+    "placeholders": {
+      "date": { "type": "String" }
+    }
+  },
+  "planChangeWarnWeekElevated": "The week from {date} would be a big step up: 1.3 to 1.5 times the weekly average of the four weeks before it.",
+  "@planChangeWarnWeekElevated": {
+    "description": "A plan week that would be 1.3 to 1.5 times the recent weekly average",
+    "placeholders": {
+      "date": { "type": "String" }
+    }
+  },
+  "planChangeWarnRaceWeek": "With this race, the week from {date} would be well above the weekly average of the four weeks before it.",
+  "@planChangeWarnRaceWeek": {
+    "description": "A plan week a race would take well above the recent weekly average",
+    "placeholders": {
+      "date": { "type": "String" }
+    }
+  },
+  "planChangeWarnNearRace": "{date} is in the easier days around a race, and this adds running there.",
+  "@planChangeWarnNearRace": {
+    "description": "More running on a day in the easier days before or after a race",
+    "placeholders": {
+      "date": { "type": "String" }
+    }
+  },
+  "planChangeWarnHardDays": "Two hard sessions would land on back-to-back days ({first} and {second}).",
+  "@planChangeWarnHardDays": {
+    "description": "Two hard sessions on consecutive days",
+    "placeholders": {
+      "first": { "type": "String" },
+      "second": { "type": "String" }
+    }
+  },
+  "planChangeWarnHistoryShort": "There is too little recent running in Threkir to say whether this is a safe amount.",
+  "@planChangeWarnHistoryShort": {
+    "description": "Too few recent runs to grade the change"
+  },
+  "planChangeWarnOther": "There is a warning this version of Threkir can't show.",
+  "@planChangeWarnOther": {
+    "description": "A warning whose code this app version does not know"
+  },
+  "planChangeWarnUnchecked": "Couldn't check the training load of this change, so no warnings are shown.",
+  "@planChangeWarnUnchecked": {
+    "description": "The load check of a suggested plan change could not be made"
+  },
   "profileNotifWorkoutReminder": "Today's workout is waiting in your plan",
   "@profileNotifWorkoutReminder": {
     "description": "Notification inbox line for the morning reminder that today has a workout on the runner's active training plan"

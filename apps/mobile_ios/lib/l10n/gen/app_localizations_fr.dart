@@ -6593,6 +6593,46 @@ class AppLocalizationsFr extends AppLocalizations {
   String get planChangeRetry => 'Réessayer';
 
   @override
+  String get planChangeWarnTitle => 'Si vous approuvez tout ceci :';
+
+  @override
+  String planChangeWarnWeekHigh(String date) {
+    return 'La semaine à partir du $date atteindrait au moins 1,5 fois la moyenne hebdomadaire des quatre semaines précédentes, au-delà de la limite sûre.';
+  }
+
+  @override
+  String planChangeWarnWeekElevated(String date) {
+    return 'La semaine à partir du $date serait une forte hausse : 1,3 à 1,5 fois la moyenne hebdomadaire des quatre semaines précédentes.';
+  }
+
+  @override
+  String planChangeWarnRaceWeek(String date) {
+    return 'Avec cette course, la semaine à partir du $date serait nettement au-dessus de la moyenne hebdomadaire des quatre semaines précédentes.';
+  }
+
+  @override
+  String planChangeWarnNearRace(String date) {
+    return 'Le $date fait partie des jours allégés autour d\'une course, et cette modification y ajoute de la course à pied.';
+  }
+
+  @override
+  String planChangeWarnHardDays(String first, String second) {
+    return 'Deux séances difficiles tomberaient sur des jours consécutifs ($first et $second).';
+  }
+
+  @override
+  String get planChangeWarnHistoryShort =>
+      'Il y a trop peu de courses récentes dans Threkir pour dire si ce volume est sûr.';
+
+  @override
+  String get planChangeWarnOther =>
+      'Il y a un avertissement que cette version de Threkir ne peut pas afficher.';
+
+  @override
+  String get planChangeWarnUnchecked =>
+      'Impossible de vérifier la charge d\'entraînement de cette modification, aucun avertissement n\'est donc affiché.';
+
+  @override
   String get profileNotifWorkoutReminder =>
       'Votre séance du jour vous attend dans votre plan';
 
