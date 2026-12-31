@@ -164,9 +164,9 @@ select is_empty(
   $$ select * from pg_temp.notices('1') $$,
   'with nothing left in place the unread notice is withdrawn'
 );
-select is_empty(
-  $$ select 1 from notifications
-     where user_id = 'ad3ad3ad-0000-0000-0000-000000000001' and plan_id = 'b3adb3ad-0000-0000-0000-000000000001' $$,
+select is(
+  array(select kind::text from notifications where plan_id = 'b3adb3ad-0000-0000-0000-000000000001' order by kind),
+  '{}'::text[],
   'and the coach, who never read it, is told nothing'
 );
 
