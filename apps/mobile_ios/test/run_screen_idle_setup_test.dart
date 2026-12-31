@@ -1683,6 +1683,82 @@ void main() {
       await unmount(tester);
     });
 
+    testWidgets('a race that goes live while armed takes the indoor line off '
+        'the page, and the choice does not come back when the race goes',
+        (tester) async {
+      final race = RaceController(SocialService())
+        ..courseLoader = ((_, _) async => null)
+        ..pingWriter = ((_) async {})
+        ..userIdReader = (() => 'user-1');
+      await pumpRunScreen(tester, race: race);
+      await armIndoor(tester);
+
+      race.setActiveForTest(ActiveRace(
+        eventId: 'event-1',
+        instanceStart: DateTime.utc(2026, 10, 13, 9),
+        status: 'running',
+        startedAt: DateTime.now().toUtc().subtract(const Duration(minutes: 1)),
+        eventTitle: 'Club 5K',
+      ));
+      await tester.pump();
+      expect(armedLine, findsNothing);
+      expect(link, findsNothing,
+          reason: 'a race run is not offered as indoor');
+
+      race.setActiveForTest(null);
+      await tester.pump();
+      expect(armedLine, findsNothing,
+          reason: 'the race dropped the choice, so it is asked again');
+      expect(link, findsOneWidget);
+      await unmount(tester);
+    });
+
+    testWidgets('a race that goes live takes the Running indoors? link off '
+        'the page', (tester) async {
+      final race = RaceController(SocialService())
+        ..courseLoader = ((_, _) async => null)
+        ..pingWriter = ((_) async {})
+        ..userIdReader = (() => 'user-1');
+      await pumpRunScreen(tester, race: race);
+      await pumpUntil(tester, () => link.evaluate().isNotEmpty,
+          describe: 'the Running indoors? link');
+
+      race.setActiveForTest(ActiveRace(
+        eventId: 'event-1',
+        instanceStart: DateTime.utc(2026, 10, 13, 9),
+        status: 'running',
+        startedAt: DateTime.now().toUtc().subtract(const Duration(minutes: 1)),
+        eventTitle: 'Club 5K',
+      ));
+      await tester.pump();
+      expect(link, findsNothing);
+      await unmount(tester);
+    });
+
+    testWidgets('a workout loaded while armed and then removed leaves the '
+        'link, not the indoor line', (tester) async {
+      await pumpRunScreen(tester, todayWorkout: _workout);
+      await pumpUntil(tester, () => _overviewReads > 0,
+          describe: 'the plan read');
+      await tester.pump();
+      await armIndoor(tester);
+
+      await openRunOptions(tester);
+      await tester.tap(find.text("Today's workout"));
+      await pumpUntil(tester,
+          () => find.byType(LoadedWorkoutCard).evaluate().isNotEmpty,
+          describe: 'the workout to load');
+      final unload = find.byKey(const Key('runUnloadWorkout'));
+      await tester.ensureVisible(unload);
+      await tester.pump();
+      await tester.tap(unload);
+      await pumpUntil(tester, () => link.evaluate().isNotEmpty,
+          describe: 'the Running indoors? link');
+      expect(armedLine, findsNothing,
+          reason: 'loading the workout dropped the choice');
+      await unmount(tester);
+    });
+
     testWidgets('an indoor ride, start to saved: time only, no track, no '
         'step distance and no question at Stop', (tester) async {
       final store = await pumpRunScreen(tester);

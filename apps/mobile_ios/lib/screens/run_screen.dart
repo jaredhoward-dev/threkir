@@ -1306,6 +1306,7 @@ class _RunScreenState extends State<RunScreen>
     widget.routeStore.addListener(_dropDeletedRoute);
     runStartRequests.addListener(_onDockedStartRequest);
     runSummaryDismissRequests.addListener(_onSummaryDismissRequest);
+    _raceOnNextRun = widget.raceController?.active != null;
     widget.raceController?.addListener(_onRaceChange);
     widget.raceController?.onStartLineCrossed = _onRaceStartCrossed;
     _activityType =
@@ -1552,12 +1553,24 @@ class _RunScreenState extends State<RunScreen>
   bool _raceEndedShown = false;
   bool _raceLateShown = false;
 
+  /// Whether the idle page was last built with a race on the next run, so a
+  /// race that goes live or away redraws what the page offers.
+  bool _raceOnNextRun = false;
+
   /// The race moved under the recording: GO for a recording started while
   /// it was armed (joined here), the host ended it, or the start was judged
-  /// late. Each is said once; none touches L0/L1.
+  /// late. Each is said once; none touches L0/L1. On the idle page a race
+  /// arriving or going changes what the next run is offered.
   void _onRaceChange() {
     final rc = widget.raceController;
-    if (rc == null || !mounted || _state != _ScreenState.recording) return;
+    if (rc == null || !mounted) return;
+    if (_state == _ScreenState.idle) {
+      final racing = rc.active != null;
+      if (racing) _disarmIndoor();
+      if (racing != _raceOnNextRun) setState(() => _raceOnNextRun = racing);
+      return;
+    }
+    if (_state != _ScreenState.recording) return;
     if (_ownerErased) return;
     if (!_stopRequested) _attachToRunningRace();
     // A finish the detector found replaying fixes at GO, or when the course
@@ -2749,8 +2762,8 @@ class _RunScreenState extends State<RunScreen>
 
   /// The indoor choice applies only to a Start pressed while its line is on
   /// screen: it is dropped when the page or the app leaves the screen and
-  /// when the next run is given a route, course or workout. Once a Start has
-  /// been pressed the choice is that run's.
+  /// when the next run is given a route, course, workout or race. Once a
+  /// Start has been pressed the choice is that run's.
   void _disarmIndoor() {
     if (!_indoorArmed || _state != _ScreenState.idle || _startRequested) {
       return;
@@ -6626,6 +6639,7 @@ class _RunScreenState extends State<RunScreen>
     _workoutRunner?.dispose();
     final runner = WorkoutRunner(steps: steps);
     _workoutEventsSub = runner.events.listen(_onWorkoutEvent);
+    _disarmIndoor();
     setState(() {
       _workoutRunner = runner;
       _activeWorkoutId = wo.id;
