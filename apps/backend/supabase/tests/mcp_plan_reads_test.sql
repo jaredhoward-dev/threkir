@@ -1,4 +1,5 @@
--- Pins migration 20280301100000 (decisions § 3105): the connector's plan reads.
+-- Pins migrations 20280301100000 (decisions § 3105) and 20280805100100
+-- (decisions § 3629): the connector's plan reads.
 --
 --   1. mcp_training_plans returns the token user's active and paused plans and
 --      says who wrote each; mcp_plan_workouts returns their workouts with
@@ -8,8 +9,10 @@
 --   3. A workout completed by a run from an excluded source says so, with no
 --      id, date or distance.
 --   4. Another runner's plan, a template, and a revoked grant read nothing.
+--   5. The role cannot select a plan's name or a workout's pace zone or race
+--      name directly, and no row is hidden from its other columns for them.
 begin;
-select plan(28);
+select plan(32);
 -- What each consent page opens is mcp_consent_page_test.sql's subject.
 select tests.connector_on_newest_page();
 
@@ -111,11 +114,15 @@ select is((select notes from w where id = '3d000000-0000-4000-8000-000000000a22'
 select ok((select notes_withheld from w where id = '3d000000-0000-4000-8000-000000000a22'), 'and the row says the note was withheld');
 select is((select pace_zone from w where id = '3d000000-0000-4000-8000-000000000a22'), null, 'a pace zone that names heart rate is withheld');
 
+select throws_ok($$ select name from training_plans $$, '42501', null, 'cannot read a plan name directly');
+select throws_ok($$ select pace_zone from plan_workouts $$, '42501', null, 'cannot read a pace zone directly');
+select throws_ok($$ select race_name from plan_workouts $$, '42501', null, 'cannot read a race name directly');
 select is(
   (select count(*)::int from plan_workouts where id in ('3d000000-0000-4000-8000-000000000a22', '3d000000-0000-4000-8000-000000000a24')),
-  0, 'a direct read sees no workout whose pace zone or race name names heart rate');
-select is((select count(*)::int from plan_workouts where id = '3d000000-0000-4000-8000-000000000a21'), 1,
-  'a direct read still sees the other workouts, as the deployed connector reads them');
+  2, 'a direct read of the columns left sees the workouts whose pace zone or race name names heart rate');
+select is(
+  (select array_agg(status::text order by start_date) from training_plans),
+  array['completed', 'active', 'paused'], 'and the columns left on a plan still read');
 
 -- ── 3. Completion ──
 select is((select (completed, completed_run_id, completed_run_distance_m, completed_by_hidden_run)::text from w where id = '3d000000-0000-4000-8000-000000000a21'),
@@ -130,6 +137,11 @@ select is(
   0, 'another runner''s plan id returns nothing');
 
 reset role;
+select is(
+  (select count(*)::int from pg_policy
+    where polname in ('mcp connector reads no plan named for heart rate',
+                      'mcp connector reads no workout text naming heart rate')),
+  0, 'the two heart-rate row policies are gone');
 select is(
   array(select r || ':' || f from unnest(array['anon', 'authenticated', 'mcp_connector', 'service_role']) r,
                unnest(array['public.mcp_training_plans()', 'public.mcp_plan_workouts(uuid[], date, date, boolean)']) f

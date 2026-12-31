@@ -3210,9 +3210,7 @@ export type Database = {
           disconnected_at: string | null
           disconnected_reason: string | null
           end_dismissed_for: string | null
-          external_first_name: string | null
           external_id: string | null
-          external_last_name: string | null
           id: string
           last_sync_at: string | null
           provider: string
@@ -3231,9 +3229,7 @@ export type Database = {
           disconnected_at?: string | null
           disconnected_reason?: string | null
           end_dismissed_for?: string | null
-          external_first_name?: string | null
           external_id?: string | null
-          external_last_name?: string | null
           id?: string
           last_sync_at?: string | null
           provider: string
@@ -3252,9 +3248,7 @@ export type Database = {
           disconnected_at?: string | null
           disconnected_reason?: string | null
           end_dismissed_for?: string | null
-          external_first_name?: string | null
           external_id?: string | null
-          external_last_name?: string | null
           id?: string
           last_sync_at?: string | null
           provider?: string

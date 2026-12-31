@@ -5,10 +5,11 @@
 --   * race_listings refuses provider `parkrun`, and still takes `ultrasignup`
 --     (the licensed listings leg stays);
 --   * both narrowed constraints are validated, and the UltraSignup identity
---     check is gone with the provider it constrained.
+--     check is gone with the provider it constrained;
+--   * the two name columns that identity was stored in are gone (20280805100000).
 
 begin;
-select plan(9);
+select plan(12);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values ('aaaa8801-0000-0000-0000-000000000001', 'authenticated', 'authenticated', 'retired@int.local', '', now(), now());
@@ -21,8 +22,8 @@ select throws_ok(
   '23514', null, 'a parkrun integration row is refused');
 
 select throws_ok(
-  $$ insert into integrations (user_id, provider, external_id, external_first_name, external_last_name)
-     values ('aaaa8801-0000-0000-0000-000000000001', 'ultrasignup', '138805', 'Ann', 'Trail') $$,
+  $$ insert into integrations (user_id, provider, external_id)
+     values ('aaaa8801-0000-0000-0000-000000000001', 'ultrasignup', '138805') $$,
   '23514', null, 'an UltraSignup identity row is refused');
 
 select lives_ok(
@@ -60,6 +61,16 @@ select is(
 select is(
   (select count(*)::int from pg_constraint where conname = 'integrations_ultrasignup_identity_chk'),
   0, 'the UltraSignup identity check is gone');
+
+select hasnt_column('public', 'integrations', 'external_first_name', 'integrations.external_first_name is dropped');
+select hasnt_column('public', 'integrations', 'external_last_name', 'integrations.external_last_name is dropped');
+
+select is(
+  (select count(*)::int from pg_constraint
+    where conrelid = 'public.integrations'::regclass
+      and conname in ('integrations_external_name_pair_chk', 'integrations_external_first_name_len_chk',
+                      'integrations_external_last_name_len_chk')),
+  0, 'and so are their length and pair checks');
 
 select * from finish();
 rollback;
