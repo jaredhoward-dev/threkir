@@ -13,6 +13,7 @@ import (
 const (
 	viaPointMaxTries  = 10_000
 	viaPointMaxBudget = 4 * time.Second
+	viaPointMaxSlots  = 32
 )
 
 // viaPointFromEnv reads the via-point search's settings. Any value it does
@@ -46,5 +47,9 @@ func viaPointFromEnv(getenv func(string) string) (graph.ViaPointOptions, error) 
 	if err != nil {
 		return graph.ViaPointOptions{}, err
 	}
-	return graph.ViaPointOptions{Tries: tries, Budget: time.Duration(ms) * time.Millisecond}, nil
+	slots, err := whole(name+"_CONCURRENT", graph.ViaPointDefaultSlots, viaPointMaxSlots)
+	if err != nil {
+		return graph.ViaPointOptions{}, err
+	}
+	return graph.ViaPointOptions{Tries: tries, Budget: time.Duration(ms) * time.Millisecond, Slots: graph.NewStrictSlots(slots)}, nil
 }

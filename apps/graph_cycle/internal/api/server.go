@@ -287,6 +287,9 @@ func (s *Server) handleCycle(w http.ResponseWriter, r *http.Request) {
 	} else {
 		res = s.g.SearchCycle(ctx, req.Start.Lat, req.Start.Lng, req.TargetDistanceM, pref)
 	}
+	if res.ViaPoint != nil {
+		s.logStrict(res)
+	}
 	// An abandoned search must NOT come back as found=false. That flag is a
 	// product claim — "this neighbourhood has no loop", which the client turns
 	// into "the best loop near you is ~X km" — and a search that simply ran out
@@ -298,19 +301,9 @@ func (s *Server) handleCycle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if res.Unfinished {
-		s.log.Warn("search ran out of its own time with no loop", "route", "cycle")
+		s.log.Warn("search ran out of its own time with no loop near the length", "route", "cycle")
 		http.Error(w, "search timed out", http.StatusServiceUnavailable)
 		return
-	}
-	if v := res.ViaPoint; v != nil {
-		generator := "none"
-		if res.Strict != nil {
-			generator = "far_point"
-			if v.Won {
-				generator = "via_point"
-			}
-		}
-		s.log.Info("strict search", "generator", generator, "far_point_run", v.FarPointRun, "far_point_out_of_time", v.FarPointOutOfTime, "plain_out_of_time", v.PlainOutOfTime, "tries", v.Tries, "via_point_ms", v.Took.Milliseconds(), "out_of_time", v.OutOfTime)
 	}
 	// found=false is a first-class loop-poor signal, NOT an error: the web
 	// client turns it into null and falls back to round_trip. largestClean is
@@ -370,6 +363,21 @@ func (s *Server) handleCycle(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	writeJSON(w, http.StatusOK, resp)
+}
+
+// logStrict says how a strict ask went, whatever it is answered with. It names no
+// place and no distance.
+func (s *Server) logStrict(res graph.CycleResult) {
+	v, generator := res.ViaPoint, "none"
+	if res.Strict != nil {
+		generator = "far_point"
+		if v.Won {
+			generator = "via_point"
+		}
+	}
+	s.log.Info("strict search", "generator", generator, "answered", res.Best != nil, "reason", res.StrictFallback.String(),
+		"tries", v.Tries, "via_point_ms", v.Took.Milliseconds(), "out_of_time", v.OutOfTime, "no_slot", v.NoSlot,
+		"far_point_run", v.FarPointRun, "far_point_out_of_time", v.FarPointOutOfTime, "plain_out_of_time", v.PlainOutOfTime)
 }
 
 // abandoned answers a search that did not finish. A server-side deadline is a

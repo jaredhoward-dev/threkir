@@ -74,8 +74,8 @@ type CycleResult struct {
 	// never reached.
 	ViaPoint *ViaPointStats
 
-	// Unfinished is set when the search ran out of its own time with no loop at
-	// all, which says nothing about whether there is one.
+	// Unfinished is set when the search ran out of its own time with no loop near
+	// the length asked for, which says nothing about whether there is one.
 	Unfinished bool
 
 	// AllowedUsed is the allowed busier streets a served strict loop travels,

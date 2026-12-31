@@ -42,7 +42,7 @@ func TestCycleViaPointSwitch(t *testing.T) {
 	if line["tries"] != 100.0 || line["out_of_time"] != false || (line["generator"] != "via_point" && line["generator"] != "far_point") {
 		t.Fatalf("the log line does not say how the search went: %v", line)
 	}
-	if want := []string{"far_point_out_of_time", "far_point_run", "generator", "level", "msg", "out_of_time", "plain_out_of_time", "time", "tries", "via_point_ms"}; !slices.Equal(slices.Sorted(maps.Keys(line)), want) {
+	if want := []string{"answered", "far_point_out_of_time", "far_point_run", "generator", "level", "msg", "no_slot", "out_of_time", "plain_out_of_time", "reason", "time", "tries", "via_point_ms"}; !slices.Equal(slices.Sorted(maps.Keys(line)), want) {
 		t.Fatalf("logged %v, want %v and nothing about the place", line, want)
 	}
 
@@ -56,11 +56,16 @@ func TestCycleViaPointSwitch(t *testing.T) {
 func TestCycleViaPointOutOfTimeIsNotNoLoop(t *testing.T) {
 	const lat, lng = 40.0, -77.0
 	g, stats := graph.BuildTestGrid(15, 15, 150, lat, lng)
-	s := New(g, stats, slog.New(slog.DiscardHandler))
+	var log bytes.Buffer
+	s := New(g, stats, slog.New(slog.NewJSONHandler(&log, nil)))
 	s.ViaPoint = graph.ViaPointOptions{Tries: 100, StrictLimit: -1, PlainLimit: -1}
 	body := `{"start":{"lat":40.0,"lng":-77.0},"targetDistanceM":4200,"preference":"quiet_strict"}`
 	if rec := do(t, s, http.MethodPost, "/cycle", body); rec.Code != http.StatusServiceUnavailable {
 		t.Fatalf("status = %d body=%s, want a 503: no time to look is not no loop", rec.Code, rec.Body.String())
+	}
+	var line map[string]any
+	if err := json.NewDecoder(&log).Decode(&line); err != nil || line["msg"] != "strict search" || line["answered"] != false || line["plain_out_of_time"] != true {
+		t.Fatalf("logged %v (%v), want the strict search line for the ask that was refused", line, err)
 	}
 	s.ViaPoint.PlainLimit = 0
 	raw := cycleRaw(t, s, lat, lng, 4200, "quiet_strict")
