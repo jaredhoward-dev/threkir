@@ -122,16 +122,28 @@
 		));
 	}
 
-	const track = (key: string): Attachment<HTMLElement> => (node) => {
-		elements.set(key, node);
-		keys.set(node, key);
-		watch()?.observe(node);
-		return () => {
-			watcher?.unobserve(node);
-			if (elements.get(key) !== node) return;
-			elements.delete(key);
-			offScreen.delete(key);
-		};
+	// One attachment per key: a new function for the same row is a new
+	// attachment to Svelte, which would unwatch and rewatch every row each
+	// time the list is refreshed.
+	const attachments = new Map<string, Attachment<HTMLElement>>();
+	const track = (key: string): Attachment<HTMLElement> => {
+		let attachment = attachments.get(key);
+		if (!attachment) {
+			attachment = (node) => {
+				elements.set(key, node);
+				keys.set(node, key);
+				watch()?.observe(node);
+				return () => {
+					watcher?.unobserve(node);
+					if (elements.get(key) !== node) return;
+					elements.delete(key);
+					offScreen.delete(key);
+					attachments.delete(key);
+				};
+			};
+			attachments.set(key, attachment);
+		}
+		return attachment;
 	};
 	const tools: RowTools = { track, onScreen: (key) => !offScreen.has(key) };
 

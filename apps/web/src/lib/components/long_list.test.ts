@@ -18,10 +18,12 @@ const PAGE = `
 	import LongList from './LongList.svelte';
 	let { groups, pinned = [] } = $props();
 	let now = $state(0);
+	let fresh = $state.raw(null);
 	globalThis.setNow = (n) => (now = n);
+	globalThis.setGroups = (g) => (fresh = g);
 </script>
 <main id="main-content">
-	<LongList {groups} label="On course" searchLabel="Search" keyOf={(r) => r.id} textOf={(r) => r.name} isPinned={(r) => pinned.includes(r.id)} testid="t">
+	<LongList groups={fresh ?? groups} label="On course" searchLabel="Search" keyOf={(r) => r.id} textOf={(r) => r.name} isPinned={(r) => pinned.includes(r.id)} testid="t">
 		{#snippet group(g, rows, tools)}
 			<h3>{g.key}</h3>
 			<ol data-group={g.key}>
@@ -43,6 +45,7 @@ interface Bundle {
 class FakeObserver {
 	static last: FakeObserver | undefined;
 	static made = 0;
+	static observed = 0;
 	readonly seen = new Set<Element>();
 	readonly #tell: (entries: { target: Element; isIntersecting: boolean }[]) => void;
 	constructor(tell: (entries: { target: Element; isIntersecting: boolean }[]) => void) {
@@ -51,6 +54,7 @@ class FakeObserver {
 		FakeObserver.made++;
 	}
 	observe(el: Element) {
+		FakeObserver.observed++;
 		this.seen.add(el);
 	}
 	unobserve(el: Element) {
@@ -64,7 +68,11 @@ class FakeObserver {
 	}
 }
 
-const world = globalThis as unknown as { setNow(n: number): void; IntersectionObserver: unknown };
+const world = globalThis as unknown as {
+	setNow(n: number): void;
+	setGroups(groups: unknown): void;
+	IntersectionObserver: unknown;
+};
 let bundle: Bundle;
 let app: object | undefined;
 const settle = () => new Promise<void>((done) => setTimeout(done, 5));
@@ -113,6 +121,8 @@ afterEach(async () => {
 	app = undefined;
 	FakeObserver.last = undefined;
 	FakeObserver.made = 0;
+	FakeObserver.observed = 0;
+	world.setGroups(null);
 });
 
 after(() => document.defaultView?.close());
@@ -215,6 +225,22 @@ test('only a row on the screen follows the clock, and one observer watches them 
 	watcher.say(second, true);
 	await settle();
 	assert.match(second.textContent ?? '', / 7$/);
+});
+
+test('a refresh with the same runners leaves every row watched as it was', async () => {
+	await open({ groups: [{ key: 'a', items: runners(120) }] });
+	const watcher = FakeObserver.last;
+	assert.ok(watcher);
+	const second = rows()[1];
+	watcher.say(second, false);
+	await settle();
+	const observed = FakeObserver.observed;
+	world.setGroups([{ key: 'a', items: runners(120) }]);
+	world.setNow(9);
+	await settle();
+	assert.equal(FakeObserver.observed, observed);
+	assert.equal(rows()[1], second);
+	assert.match(second.textContent ?? '', / off$/);
 });
 
 test('a row that is no longer drawn is no longer watched', async () => {
