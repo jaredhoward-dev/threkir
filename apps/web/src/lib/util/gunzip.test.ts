@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { gunzipBlob } from './gunzip';
-import { ZipTooLargeError } from '../core/zip_archive';
+import { ZipTooLargeError } from '../core/unpack_limit';
 
 // Build a valid gzip member from arbitrary bytes using the same
 // browser-native CompressionStream the runtime has.

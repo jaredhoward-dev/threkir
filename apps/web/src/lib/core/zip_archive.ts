@@ -19,14 +19,7 @@
 
 import { BlobReader, Uint8ArrayReader, ZipReader, type FileEntry } from '@zip.js/zip.js';
 
-import { AppError } from './app_error';
-
-const MIB = 1024 * 1024;
-
-/// The most one member may unpack to. A TCX, the most verbose activity file, is
-/// about 710 bytes a point as Garmin writes it, so one recorded every second
-/// for 112 hours, the Moab 240's cutoff, is 273 MB.
-export const MAX_MEMBER_BYTES = 320 * MIB;
+import { countingStream, MAX_MEMBER_BYTES, MIB, ZipTooLargeError } from './unpack_limit';
 
 /// The most everything read from one archive may unpack to, wrapped zips
 /// included: this many times the archive's own size, and never less than the
@@ -38,23 +31,6 @@ export const MIN_ARCHIVE_BYTES = 1024 * MIB;
 /// A zip inside a zip is itself packed, so it unpacks to about its own size.
 const MAX_WRAPPED_RATIO = 4;
 const MIN_WRAPPED_BYTES = 1024 * MIB;
-
-/// `message` says "too large", which is how `classifyImportFailure` files it.
-export class ZipTooLargeError extends AppError {
-	static member(limit: number): ZipTooLargeError {
-		const mb = Math.round(limit / MIB);
-		return new ZipTooLargeError('importZip.fileTooLarge', {
-			params: { limit: mb },
-			message: `File too large: it unpacks to more than ${mb} MB`,
-		});
-	}
-
-	static archive(): ZipTooLargeError {
-		return new ZipTooLargeError('importZip.archiveTooLarge', {
-			message: 'Archive too large: it unpacks to more than can be read',
-		});
-	}
-}
 
 export interface ZipArchive {
 	/** Every file member's path in archive order, `/`-separated; directory entries are left out. */
@@ -76,20 +52,24 @@ export interface ZipLimits {
 	archiveBytes?: number;
 }
 
+type UnpackedEntry = Pick<FileEntry, 'uncompressedSize'> & {
+	getData(into: WritableStream<Uint8Array>): Promise<unknown>;
+};
+
 /// What an archive has unpacked to so far. Reading a member again is not
 /// counted again.
-class Unpacked {
-	private readonly byMember = new Map<FileEntry, number>();
+export class Unpacked {
+	private readonly byMember = new Map<UnpackedEntry, number>();
 	private total = 0;
 
 	constructor(private readonly limit: number) {}
 
 	/// Whether the archive is still inside its limit once `entry` holds `bytes`.
-	admits(entry: FileEntry, bytes: number): boolean {
+	admits(entry: UnpackedEntry, bytes: number): boolean {
 		return this.total + Math.max(0, bytes - (this.byMember.get(entry) ?? 0)) <= this.limit;
 	}
 
-	note(entry: FileEntry, bytes: number): void {
+	note(entry: UnpackedEntry, bytes: number): void {
 		const before = this.byMember.get(entry) ?? 0;
 		if (bytes <= before) return;
 		this.byMember.set(entry, bytes);
@@ -137,7 +117,8 @@ async function open(input: Blob | Uint8Array | ArrayBuffer, memberBytes: number,
 	};
 }
 
-async function blobOf(entry: FileEntry, maxBytes: number, unpacked: Unpacked): Promise<Blob> {
+/// Exported for the test that writes past what an entry declares.
+export async function blobOf(entry: UnpackedEntry, maxBytes: number, unpacked: Unpacked): Promise<Blob> {
 	if (entry.uncompressedSize > maxBytes) throw ZipTooLargeError.member(maxBytes);
 	if (!unpacked.admits(entry, entry.uncompressedSize)) throw ZipTooLargeError.archive();
 	let refusal: ZipTooLargeError | null = null;
@@ -156,19 +137,6 @@ async function blobOf(entry: FileEntry, maxBytes: number, unpacked: Unpacked): P
 	} catch (err) {
 		throw refusal ?? err;
 	}
-}
-
-/// Passes bytes through, telling `check` how many have come so far before each
-/// chunk goes on. A `check` that throws ends the stream there.
-export function countingStream(check: (held: number) => void): TransformStream<Uint8Array, Uint8Array<ArrayBuffer>> {
-	let held = 0;
-	return new TransformStream({
-		transform(chunk, controller) {
-			held += chunk.length;
-			check(held);
-			controller.enqueue(chunk as Uint8Array<ArrayBuffer>);
-		},
-	});
 }
 
 /// Stops the inflate once `maxBytes` are out, so a member that unpacks to

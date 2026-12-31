@@ -14,7 +14,7 @@ import { CATALOGUE_LOADERS } from './catalogues';
 import { SUPPORTED_LOCALES } from './locale';
 import { interpolate } from './interpolate';
 import type { MessageKey } from './messages';
-import { ZipTooLargeError } from '../core/zip_archive';
+import { ZipTooLargeError } from '../core/unpack_limit';
 import { importRefusalMessage, type Translate } from './import_refusal_message';
 import {
 	ImportRefusedError,

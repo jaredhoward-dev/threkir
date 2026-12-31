@@ -15,7 +15,7 @@ import assert from 'node:assert/strict';
 import JSZip from 'jszip';
 
 import type { TrackPoint } from '../types';
-import { MAX_MEMBER_BYTES } from '../core/zip_archive';
+import { MAX_MEMBER_BYTES } from '../core/unpack_limit';
 import { declaringSize } from './zip_test_sizes';
 import { compositeKey } from './garmin_dedupe';
 import { ImportRefusedError } from './import_refusal';

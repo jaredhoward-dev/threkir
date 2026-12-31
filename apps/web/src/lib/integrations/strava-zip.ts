@@ -15,7 +15,8 @@
 /// the rules here run under `npx tsx --test` (`strava_archive_store.ts` is the
 /// real one).
 
-import { openZip, ZipTooLargeError, type ZipArchive } from '../core/zip_archive';
+import { ZipTooLargeError } from '../core/unpack_limit';
+import { openZip, type ZipArchive } from '../core/zip_archive';
 import { parseActivityFile } from './import';
 import {
 	loadFitParser,
