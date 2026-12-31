@@ -3123,4 +3123,4 @@ Checked and dismissed as passing: the four board dialogs (labelled, trapped, Esc
 - [ ] **The feed's saved posts have not been tried on a phone (decisions § 3645).** Widget tests cover the list holding still while scrolled, touched and flung, and inside the Social hub; a real reopen on a slow connection is still to be looked at.
 - [ ] **The feed's saved copy leaves out badge rows (decisions § 3645),** so they appear when the read lands. With no connection the feed shows posts only.
 - [ ] **A block made on another device is not known here until the feed's next good read (decisions § 3645).** With no connection that person's saved posts still show, for up to 14 days.
-- [ ] **A tap on a feed card's heart before its counts are read does nothing.** That was so before the saved copy, which makes it easier to meet: the posts are now on screen sooner than the counts.
+- [x] **A tap on a feed card's heart before its counts are read does nothing.** It now gives at once (decisions § 3645). Closed 2026-12-31.

@@ -8,7 +8,7 @@ import 'package:flutter/widgets.dart';
 /// they are looking at.
 ///
 /// When the rows before the first one on screen change (new posts arrive, a
-/// notice appears, a post is gone), the scroll offset is corrected by the
+/// notice appears, a post is gone, one of them changes height), the scroll offset is corrected by the
 /// difference in the same layout, so that row stays where it was. With the
 /// list at its top the new rows simply show there, unless a finger is on it.
 ///
@@ -20,12 +20,17 @@ class HeldSliverList extends SliverMultiBoxAdaptorWidget {
     super.key,
     required this.ids,
     required this.heads,
+    required this.compact,
     required this.touched,
     required Widget Function(BuildContext context, int index) itemBuilder,
   }) : super(delegate: _delegate(ids, itemBuilder));
 
   final List<String> ids;
   final int heads;
+
+  /// The rows drawn without a part that comes and goes. A row entering or
+  /// leaving this set changes height.
+  final Set<String> compact;
 
   /// Whether a finger is on the list now.
   final ValueGetter<bool> touched;
@@ -64,7 +69,8 @@ class _HeldElement extends SliverMultiBoxAdaptorElement {
   }
 
   /// The first row on screen that is in the new list too, when the rows
-  /// before it have changed.
+  /// before it have changed. A row cut off by the top edge that changes
+  /// height itself is passed over, so that what is below it stays.
   ({Element element, double offset})? _anchor(
       HeldSliverList old, HeldSliverList next) {
     final list = renderObject;
@@ -82,12 +88,19 @@ class _HeldElement extends SliverMultiBoxAdaptorElement {
     });
     if (rows.isEmpty) return null;
     if (rows.first.index < old.heads && !old.touched()) return null;
+    bool sameHeight(String id) =>
+        old.compact.contains(id) == next.compact.contains(id);
     for (final row in rows) {
       if (row.index < old.heads) continue;
-      final now = next.ids.indexOf(old.ids[row.index]);
+      final id = old.ids[row.index];
+      final now = next.ids.indexOf(id);
       if (now < next.heads) continue;
+      if (row.offset < top && !sameHeight(id) && row.element != rows.last.element) {
+        continue;
+      }
       final same = now == row.index &&
-          Iterable<int>.generate(now).every((i) => old.ids[i] == next.ids[i]);
+          Iterable<int>.generate(now).every(
+              (i) => old.ids[i] == next.ids[i] && sameHeight(old.ids[i]));
       return same ? null : (element: row.element, offset: row.offset);
     }
     return null;

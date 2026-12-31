@@ -7,6 +7,7 @@ import '../fab_clearance.dart';
 import '../feed_highlights.dart';
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
+import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart'
     show ActiveFilter, AppInsets, AppSpace, AsyncView, ChoiceChipOption, EmptyState, FilterBar, HubTabBody, IdentityAvatar, ListCard, LoadingState, buildChoiceChip, showFilterSheet, wrappingChoiceChip;
@@ -107,9 +108,21 @@ class _FeedScreenState extends State<FeedScreen>
   int _fingers = 0;
   bool _scrolled = false;
 
+  /// The runs drawn without a map because theirs cannot be loaded or drawn,
+  /// each with the [_mapTry] that found out. The place for it comes back only
+  /// with the map, so a retry that fails again moves nothing.
+  Map<String, int> _noMap = const {};
+
+  /// What is newly known about maps, kept back while a finger is on the list:
+  /// the [_mapTry] that found there is none, or null when there is one.
+  final _mapNews = <String, int?>{};
+
+  /// Goes up with each good read, for the maps that are missing to be asked
+  /// for again.
+  int _mapTry = 0;
+
   List<ActivityFeedEntry> _entries = const [];
   Map<String, EngagementSummary> _engagement = const {};
-  Set<String> _engagementPending = const {};
   List<String> _followeeIds = const [];
   List<UserProfileRow> _followees = const [];
   int _loadGen = 0;
@@ -160,10 +173,40 @@ class _FeedScreenState extends State<FeedScreen>
       _followeeIds = const [];
       _followees = const [];
       _followsSomeone = false;
+      _noMap = const {};
+      _mapNews.clear();
       _badgeAwards = const [];
       _badgeAwardsExhausted = false;
       _badgeAwardsFailed = false;
     });
+  }
+
+  void _mapSettled(String runId, bool drawn) {
+    _mapNews[runId] = drawn ? null : _mapTry;
+    _showMapNews();
+  }
+
+  /// No read is coming that would let the maps of [saved] posts be asked for.
+  void _dropMaps(List<ActivityFeedEntry> saved) {
+    for (final id in _runIds(saved)) {
+      _mapNews[id] = _mapTry;
+    }
+    _showMapNews();
+  }
+
+  void _showMapNews() {
+    if (_fingers > 0 || !mounted) return;
+    final next = {..._noMap};
+    for (final MapEntry(key: id, value: failed) in _mapNews.entries) {
+      failed == null ? next.remove(id) : next[id] = failed;
+    }
+    _mapNews.clear();
+    if (!mapEquals(next, _noMap)) setState(() => _noMap = next);
+  }
+
+  void _fingerUp() {
+    _fingers--;
+    _showMapNews();
   }
 
   bool get _showHighlights => highlightsShowFor(_activityFilter);
@@ -303,8 +346,8 @@ class _FeedScreenState extends State<FeedScreen>
       setState(() {
         _loadError = e;
         _loading = false;
-        _engagementPending = const {};
       });
+      if (_fromSaved) _dropMaps(_entries);
       if (unseen && _entries.isNotEmpty) {
         showStaleRefreshBanner(context, e, onRetry: _loadInitial);
       }
@@ -324,7 +367,7 @@ class _FeedScreenState extends State<FeedScreen>
       _followsSomeone = followeeIds.isNotEmpty;
       _fromSaved = false;
       _loadError = null;
-      _engagementPending = runIds.toSet();
+      _mapTry++;
       _exhausted = entries.length < 20;
       _loading = false;
     });
@@ -354,8 +397,8 @@ class _FeedScreenState extends State<FeedScreen>
       _entries = saved;
       _fromSaved = true;
       _followsSomeone = true;
-      _engagementPending = _loading ? _runIds(saved).toSet() : const {};
     });
+    if (_loadError != null) _dropMaps(saved);
   }
 
   // The followed people's names, for the author filter. Read whole (a cap
@@ -377,10 +420,11 @@ class _FeedScreenState extends State<FeedScreen>
 
   /// The server's counts as of this load, shared app-wide so a card built
   /// later reads the newest of this and any change made elsewhere since.
-  void _share(Map<String, EngagementSummary> engagement) {
-    final viewer = widget.api.userId;
+  void _share(String? viewer, Map<String, EngagementSummary> engagement,
+      Map<String, bool?> ownBefore) {
     for (final MapEntry(key: runId, value: eng) in engagement.entries) {
-      EngagementCache.instance.put(viewer, runId, eng);
+      EngagementCache.instance
+          .putRead(viewer, runId, eng, ownBefore: ownBefore[runId]);
     }
   }
 
@@ -389,6 +433,11 @@ class _FeedScreenState extends State<FeedScreen>
   // blanks the feed.
   Future<void> _loadEngagement(int gen, List<String> runIds) async {
     if (runIds.isEmpty) return;
+    final viewer = widget.api.userId;
+    final ownBefore = {
+      for (final id in runIds)
+        id: EngagementCache.instance.ownKudos(viewer, id),
+    };
     var engagement = const <String, EngagementSummary>{};
     try {
       final read = await widget.api.fetchEngagementSummaries(runIds);
@@ -404,11 +453,8 @@ class _FeedScreenState extends State<FeedScreen>
       debugPrint('feed engagement load failed: $e');
     }
     if (!mounted || gen != _loadGen) return;
-    _share(engagement);
-    setState(() {
-      _engagement = {..._engagement, ...engagement};
-      _engagementPending = _engagementPending.difference(runIds.toSet());
-    });
+    _share(viewer, engagement, ownBefore);
+    setState(() => _engagement = {..._engagement, ...engagement});
   }
 
   Future<void> _loadMore() async {
@@ -440,7 +486,6 @@ class _FeedScreenState extends State<FeedScreen>
       final moreIds = _runIds(more);
       setState(() {
         _entries = [..._entries, ...more];
-        _engagementPending = {..._engagementPending, ...moreIds};
         _exhausted = more.length < 20;
         _loadingMore = false;
       });
@@ -464,7 +509,6 @@ class _FeedScreenState extends State<FeedScreen>
       change();
       _entries = const [];
       _engagement = const {};
-      _engagementPending = const {};
       _fromSaved = false;
       _loadError = null;
     });
@@ -571,8 +615,8 @@ class _FeedScreenState extends State<FeedScreen>
     ];
     return Listener(
       onPointerDown: (_) => _fingers++,
-      onPointerUp: (_) => _fingers--,
-      onPointerCancel: (_) => _fingers--,
+      onPointerUp: (_) => _fingerUp(),
+      onPointerCancel: (_) => _fingerUp(),
       child: NotificationListener<ScrollNotification>(
         onNotification: (n) {
           _scrolled = n.metrics.extentBefore > 0;
@@ -596,6 +640,7 @@ class _FeedScreenState extends State<FeedScreen>
                   if (moreToLoad) 'more',
                 ],
                 heads: heads.length,
+                compact: {for (final id in _noMap.keys) 'post-$id'},
                 touched: () => _fingers > 0,
                 itemBuilder: (_, index) {
                   if (index < heads.length) {
@@ -683,10 +728,11 @@ class _FeedScreenState extends State<FeedScreen>
     return _EntryCard(
       key: ValueKey(run.run.id),
       api: widget.api,
-      saved: _fromSaved,
       entry: FeedEntry(run: run.run, author: run.author),
       initialEngagement: _engagement[run.run.id],
-      engagementPending: _engagementPending.contains(run.run.id),
+      noMap: _noMap.containsKey(run.run.id),
+      askForMap: !_fromSaved && _noMap[run.run.id] != _mapTry,
+      onMapSettled: (drawn) => _mapSettled(run.run.id, drawn),
       onAuthorTap: openAuthor,
       onCardTap: () => Navigator.push(
         context,
@@ -917,11 +963,15 @@ class _EntryCard extends StatelessWidget {
   final ApiClient api;
   final FeedEntry entry;
 
-  /// From the phone's saved copy, so the map waits for the read to say the
-  /// post is still there: its place is kept and nothing is asked for.
-  final bool saved;
+  /// The map is known not to load, so there is no place for it. When it is
+  /// asked for again that is out of sight.
+  final bool noMap;
+
+  /// Off while the post is the phone's saved copy, whose map waits for the
+  /// read to say it is still there, and once this try has failed.
+  final bool askForMap;
+  final ValueChanged<bool> onMapSettled;
   final EngagementSummary? initialEngagement;
-  final bool engagementPending;
   final VoidCallback onAuthorTap;
   final VoidCallback onCardTap;
 
@@ -929,9 +979,10 @@ class _EntryCard extends StatelessWidget {
     super.key,
     required this.api,
     required this.entry,
-    required this.saved,
     required this.initialEngagement,
-    required this.engagementPending,
+    required this.noMap,
+    required this.askForMap,
+    required this.onMapSettled,
     required this.onAuthorTap,
     required this.onCardTap,
   });
@@ -941,6 +992,17 @@ class _EntryCard extends StatelessWidget {
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context);
     final activity = ActivityType.fromName(entry.run.activityType);
+    final hasMap = entry.run.trackUrl?.isNotEmpty ?? false;
+    final map = !hasMap || !askForMap
+        ? null
+        : RunTrackPreview(
+            runId: entry.run.id,
+            trackUrl: entry.run.trackUrl,
+            api: api,
+            ownerUserId: entry.author.id,
+            onSettled: onMapSettled,
+            askAgain: noMap,
+          );
     return ListCard.flush(
       margin: EdgeInsets.zero,
       child: Column(
@@ -995,7 +1057,8 @@ class _EntryCard extends StatelessWidget {
           // stats row is the one a screen reader stops on, named by what it
           // reads, so this one is not a second unnamed "button" (#1374
           // A11Y-12).
-          if (entry.run.trackUrl != null && entry.run.trackUrl!.isNotEmpty)
+          if (noMap && map != null) Offstage(child: map),
+          if (hasMap && !noMap) ...[
             ExcludeSemantics(
               key: const Key('feedCardTrackThumb'),
               child: InkWell(
@@ -1005,19 +1068,12 @@ class _EntryCard extends StatelessWidget {
                   color: theme.colorScheme.surfaceContainerHighest,
                   padding:
                       const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  child: saved
-                      ? null
-                      : RunTrackPreview(
-                          runId: entry.run.id,
-                          trackUrl: entry.run.trackUrl,
-                          api: api,
-                          ownerUserId: entry.author.id,
-                        ),
+                  child: map,
                 ),
               ),
             ),
-          if (entry.run.trackUrl != null && entry.run.trackUrl!.isNotEmpty)
             const Divider(height: 1),
+          ],
           // Stats — distance / time / pace; tap opens PublicRunScreen.
           InkWell(
             onTap: onCardTap,
@@ -1073,7 +1129,6 @@ class _EntryCard extends StatelessWidget {
             api: api,
             runId: entry.run.id,
             initialEngagement: initialEngagement,
-            pending: engagementPending,
             onCommentTap: onCardTap,
           ),
         ],
@@ -1123,16 +1178,12 @@ class _EngagementFooter extends StatefulWidget {
   final ApiClient api;
   final String runId;
   final EngagementSummary? initialEngagement;
-
-  /// The counts are still being read, so there is none to show yet.
-  final bool pending;
   final VoidCallback? onCommentTap;
 
   const _EngagementFooter({
     required this.api,
     required this.runId,
     required this.initialEngagement,
-    required this.pending,
     this.onCommentTap,
   });
 
@@ -1150,8 +1201,8 @@ class _EngagementFooterState extends State<_EngagementFooter> {
   // 0 that the read then corrects.
   EngagementSummary? _eng;
 
-  /// Kudos given from here while the counts are unknown.
-  bool _gaveUncounted = false;
+  /// What the heart shows while a tap made without counts is being sent.
+  bool? _sending;
   bool _busy = false;
 
   final _cache = EngagementCache.instance;
@@ -1180,8 +1231,7 @@ class _EngagementFooterState extends State<_EngagementFooter> {
 
   void _onCache() {
     if (_busy || !mounted) return;
-    final eng = _cache.of(widget.api.userId, widget.runId);
-    if (eng != null && !identical(eng, _eng)) setState(() => _eng = eng);
+    setState(() => _eng = _cache.of(widget.api.userId, widget.runId) ?? _eng);
   }
 
   @override
@@ -1192,14 +1242,14 @@ class _EngagementFooterState extends State<_EngagementFooter> {
     // since, in which case our optimistic state is the truth.
     final fresh = widget.initialEngagement;
     if (!_busy && fresh != null && fresh != old.initialEngagement) {
-      _engagement = fresh;
+      // The feed shares what it reads first, so the cache has the same counts,
+      // with any kudos given from here while they were being read.
+      _eng = _cache.of(widget.api.userId, widget.runId) ?? fresh;
     }
   }
 
   Future<void> _toggle() async {
     if (_busy) return;
-    // Whether the viewer has already given kudos is part of the pending read.
-    if (_eng == null && widget.pending) return;
     final prev = _eng;
     if (prev == null) return _toggleUncounted();
     setState(() {
@@ -1238,27 +1288,41 @@ class _EngagementFooterState extends State<_EngagementFooter> {
     }
   }
 
-  /// The counts could not be read, so there is a heart to fill but no number
-  /// to add to. Giving kudos twice is one kudos on the server.
+  /// A tap while the counts are unknown. Giving kudos twice is one kudos on
+  /// the server, so a heart nothing is known about is always a give; only
+  /// kudos known to be there is taken back. The number stays hidden until it
+  /// is known.
   Future<void> _toggleUncounted() async {
-    final gave = _gaveUncounted;
+    final viewer = widget.api.userId;
+    final give = !(_cache.ownKudos(viewer, widget.runId) ?? false);
     setState(() {
       _busy = true;
-      _gaveUncounted = !gave;
+      _sending = give;
     });
+    Object? error;
     try {
-      gave
-          ? await widget.api.rescindKudos(widget.runId)
-          : await widget.api.giveKudos(widget.runId);
+      final changed = give
+          ? await widget.api.giveKudos(widget.runId)
+          : await widget.api.rescindKudos(widget.runId);
+      // Kept even when the card has scrolled away, but not for an account
+      // that has signed out since.
+      if (widget.api.userId == viewer) {
+        _cache.putOwnKudos(viewer, widget.runId, given: give, changed: changed);
+      }
     } catch (e) {
       debugPrint('feed kudos update failed: $e');
-      if (!mounted) return;
-      setState(() => _gaveUncounted = gave);
+      error = e;
+    }
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _sending = null;
+      _eng = _cache.of(viewer, widget.runId);
+    });
+    if (error != null) {
       final l10n = AppLocalizations.of(context);
       showTopBanner(
-          context, l10n.feedKudosUpdateFailed(friendlyError(l10n, e)));
-    } finally {
-      if (mounted) setState(() => _busy = false);
+          context, l10n.feedKudosUpdateFailed(friendlyError(l10n, error)));
     }
   }
 
@@ -1266,7 +1330,10 @@ class _EngagementFooterState extends State<_EngagementFooter> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final eng = _eng;
-    final hasKudos = eng?.viewerHasKudos ?? _gaveUncounted;
+    final hasKudos = _sending ??
+        eng?.viewerHasKudos ??
+        _cache.ownKudos(widget.api.userId, widget.runId) ??
+        false;
     return Padding(
       // 4 plus the text button's own 12 puts the heart on the card's 16.
       padding: const EdgeInsets.fromLTRB(4, 4, 4, 4),

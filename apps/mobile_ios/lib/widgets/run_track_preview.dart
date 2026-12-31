@@ -33,6 +33,14 @@ class RunTrackPreview extends StatefulWidget {
   /// fine and faster.
   final String? ownerUserId;
 
+  /// Told once the track is known: whether there is a line to draw. Never
+  /// called during a build, nor while the track is still loading.
+  final ValueChanged<bool>? onSettled;
+
+  /// Fetches a track that has failed before. Otherwise a failure is
+  /// remembered, so a broken file is not asked for on every scroll.
+  final bool askAgain;
+
   const RunTrackPreview({
     super.key,
     required this.trackUrl,
@@ -40,6 +48,8 @@ class RunTrackPreview extends StatefulWidget {
     this.runId,
     this.aspect = 2.4,
     this.ownerUserId,
+    this.onSettled,
+    this.askAgain = false,
   });
 
   @override
@@ -105,9 +115,12 @@ class _RunTrackPreviewState extends State<RunTrackPreview> {
     final url = widget.trackUrl;
     final key = _cacheKey();
     if (url == null || url.isEmpty || key == null) return;
-    if (_cache.containsKey(key)) {
+    if (_cache.containsKey(key) && !(widget.askAgain && _cache[key] == null)) {
       _points = _cache[key];
       _attempted = true;
+      if (widget.onSettled != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => _settled());
+      }
       return;
     }
     if (_attempted) return;
@@ -125,6 +138,7 @@ class _RunTrackPreviewState extends State<RunTrackPreview> {
           if (id == null || id.isEmpty) {
             _cacheSet(key, null);
             if (mounted) setState(() => _points = null);
+            _settled();
             return;
           }
           track = await widget.api.fetchClippedTrackForRun(id);
@@ -143,7 +157,12 @@ class _RunTrackPreviewState extends State<RunTrackPreview> {
         _cacheSet(key, null);
         if (mounted) setState(() => _points = null);
       }
+      _settled();
     }();
+  }
+
+  void _settled() {
+    if (mounted) widget.onSettled?.call((_points?.length ?? 0) >= 2);
   }
 
   @override
