@@ -81,6 +81,7 @@ const FORMS = [
 	'lib/components/RunGearChips.svelte',
 	'lib/components/RunPhotos.svelte',
 	'lib/components/RunRaceResult.svelte',
+	'lib/components/SeasonPlanner.svelte',
 	'lib/components/SegmentsPanel.svelte',
 	'lib/components/SessionCheckinPrompt.svelte',
 	'lib/components/SessionPlanEditor.svelte',
