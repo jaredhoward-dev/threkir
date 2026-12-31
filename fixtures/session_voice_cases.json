@@ -5,7 +5,7 @@
 		"apps/web/src/lib/social/session_voice.test.ts",
 		"apps/mobile_android/test/session_voice_test.dart"
 	],
-	"schema": "{name, wait, ending?, blocks, items, play, lines}: `play` is seconds of quarter-second ticks, a tap, or {jump}: seconds in one tick. `ending` is what the player ends on, `complete` unless given. `lines` is everything said, by locale, a count as its number.",
+	"schema": "{name, wait, ending?, blocks, items, play, lines}: `play` is seconds of quarter-second ticks, a tap, {jump}: seconds in one tick, or {afresh}: followed with no memory, as when a session goes on from its summary. `ending` is what the player ends on, `complete` unless given. `lines` is everything said, by locale, a count as its number.",
 	"cases": [
 		{
 			"name": "a hold twice with a rest between, its cue read once",
@@ -533,6 +533,54 @@
 					"3",
 					"2",
 					"Rest. 10 seconds. Next: Squat"
+				]
+			}
+		},
+		{
+			"name": "followed afresh, a step says its length only while that is still what is left",
+			"wait": false,
+			"blocks": [],
+			"items": [
+				{
+					"id": "a",
+					"block_id": null,
+					"position": 0,
+					"movement_name": "Plank",
+					"kind": "hold",
+					"duration_s": 10,
+					"reps": null,
+					"per_side": false,
+					"tempo": null,
+					"cue": null,
+					"repeats": 1,
+					"rest_s": null,
+					"side_order": "alternate"
+				}
+			],
+			"play": [
+				3,
+				{
+					"afresh": true
+				},
+				4,
+				{
+					"afresh": true
+				},
+				7
+			],
+			"lines": {
+				"en": [
+					"Plank",
+					"3",
+					"2",
+					"1",
+					"Hold. 10 seconds",
+					"Plank. 10 seconds",
+					"Plank",
+					"3",
+					"2",
+					"1",
+					"Session complete"
 				]
 			}
 		},

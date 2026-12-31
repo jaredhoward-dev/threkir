@@ -96,6 +96,7 @@ class _Player {
   final LocalGymStore gym;
   final List<String> spoken = [];
   final List<String> buzzed = [];
+  int stops = 0;
   bool throwing = false;
   int _now = 1000000;
 
@@ -110,6 +111,7 @@ class _Player {
         final args = call.arguments;
         spoken.add('${args is Map ? args['text'] : args}');
       }
+      if (call.method == 'stop') stops++;
       if (throwing) throw PlatformException(code: 'no_engine');
       return 1;
     });
@@ -461,6 +463,45 @@ void main() {
     expect(find.text('Session complete'), findsOneWidget,
         reason: 'the page says so, now that nothing is left');
   });
+
+  for (final throwing in [false, true]) {
+    testWidgets(
+        'ending early and leaving a movement half way cut the voice off'
+        '${throwing ? ', and one that throws changes nothing' : ''}',
+        (tester) async {
+      final player = _Player(tester, gym);
+      await player.open(items: [
+        _item(0, 'Bird dog', 'hold'),
+        _item(1, 'Cat-Cow', 'hold'),
+        _item(2, 'Plank', 'hold'),
+      ]);
+      await player.seconds(13);
+      expect(player.spoken, contains('Cat-Cow'));
+      player.throwing = throwing;
+
+      Future<void> cuts(Finder button) async {
+        final before = player.stops;
+        await tester.tap(button);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(player.stops, greaterThan(before));
+        expect(tester.takeException(), isNull);
+      }
+
+      await tester.tap(find.byTooltip('End session'));
+      await tester.pumpAndSettle();
+      await cuts(find.text('Review and save'));
+      await tester.tap(find.byKey(const ValueKey('session-catch-up-i2')));
+      await tester.pump(const Duration(milliseconds: 400));
+      await cuts(find.byKey(const Key('session-catch-up-back')));
+      player.throwing = false;
+      player.spoken.clear();
+      await tester.tap(find.byKey(const Key('session-summary-back')));
+      await tester.pump();
+      expect(player.spoken, ['Cat-Cow'],
+          reason: 'five seconds is no longer what is left');
+    });
+  }
 
   testWidgets('voice off: a rest that ends into a wait for Start buzzes',
       (tester) async {

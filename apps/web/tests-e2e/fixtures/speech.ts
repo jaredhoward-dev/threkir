@@ -3,10 +3,11 @@ import type { Page } from '@playwright/test';
 /**
  * Puts a voice that writes down what it is told in place of the browser's own,
  * which a test browser may not have. `voices` are the languages it speaks;
- * `null` is a browser with no speech at all. Call it before the first page.
+ * `null` is a browser with no speech at all, and with `tapOnly` a line spoken
+ * outside a press on the voice button is swallowed without an error. Call it before the first page.
  */
-export async function stubSpeech(page: Page, voices: string[] | null = ['en-US']): Promise<void> {
-	await page.addInitScript((langs) => {
+export async function stubSpeech(page: Page, voices: string[] | null = ['en-US'], tapOnly = false): Promise<void> {
+	await page.addInitScript(([langs, tapOnly]) => {
 		const set = (name: string, value: unknown) =>
 			Object.defineProperty(window, name, { value, configurable: true });
 		const spoken: string[] = [];
@@ -31,6 +32,8 @@ export async function stubSpeech(page: Page, voices: string[] | null = ['en-US']
 			resume: () => {},
 			speak: (next: Line) => {
 				line = next;
+				const press = window.event?.type === 'click' ? (window.event.target as Element) : null;
+				if (tapOnly && !press?.closest('[data-testid="session-voice"]')) return;
 				spoken.push(next.text);
 				setTimeout(() => {
 					if (line === next) next.onstart?.();
@@ -48,7 +51,7 @@ export async function stubSpeech(page: Page, voices: string[] | null = ['en-US']
 				cut?.onerror?.({ error: 'interrupted' });
 			}
 		});
-	}, voices);
+	}, [voices, tapOnly] as const);
 }
 
 /** Everything said since the page opened; `(cut)` where a line was cut off. */

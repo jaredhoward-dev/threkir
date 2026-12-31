@@ -198,6 +198,28 @@ test.describe('/sessions/[id] - the player speaks', () => {
 		});
 	}
 
+	test('a browser that swallows the voice until a press speaks on the first one', async ({
+		page
+	}) => {
+		await stubSpeech(page, ['en-US'], true);
+		const id = await seedPlan();
+		let runner = await openPlayer(page, id);
+		const voice = runner.getByTestId('session-voice');
+		await voice.click();
+		await expect(voice).toHaveAccessibleName('Turn off the voice');
+
+		runner = await openPlayer(page, id);
+		await expect(voice).toHaveAccessibleName('Turn off the voice');
+		await page.clock.runFor(5_000);
+		expect((await spokenLines(page)).filter((l) => l !== '(cut)')).toEqual([]);
+		await expect(voice).toHaveAccessibleName('Turn on the voice');
+		await expect(runner.getByTestId('session-voice-note')).not.toBeEmpty();
+		await voice.click();
+		expect((await spokenLines(page)).at(-1)).toMatch(/^Bird dog/);
+		await page.clock.runFor(50);
+		await expect(runner.getByTestId('session-voice-note')).toBeEmpty();
+	});
+
 	test('a skip and a back each say the step they land on', async ({ page }) => {
 		await stubSpeech(page);
 		const runner = await openPlayer(page, await seedPlan());

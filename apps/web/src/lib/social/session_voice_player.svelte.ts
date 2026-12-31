@@ -33,6 +33,8 @@ export class SessionVoice {
 	#read: () => VoiceMoment | null;
 	#memory: VoiceMemory | null = null;
 	#leg: object | null = null;
+	/// Turned on by a press here, or heard: a silence after that is a fault.
+	#unlocked = false;
 	#userId = untrack(() => auth.user?.id ?? null);
 	#supported =
 		typeof speechSynthesis !== 'undefined' && typeof SpeechSynthesisUtterance !== 'undefined';
@@ -77,6 +79,7 @@ export class SessionVoice {
 		}
 		this.problem = null;
 		this.#memory = null;
+		this.#unlocked = true;
 		this.on = true;
 		writeSessionVoice(this.#userId, true);
 		// Said inside the tap: some browsers speak only from one.
@@ -93,8 +96,13 @@ export class SessionVoice {
 	}
 
 	#onProblem(problem: SpeechProblem | null): void {
-		this.problem = problem;
-		if (problem === 'blocked') this.on = false;
+		if (problem === null) this.#unlocked = true;
+		// Some browsers swallow a line spoken before a press, with no error.
+		this.problem = problem === 'failed' && !this.#unlocked ? 'blocked' : problem;
+		if (this.problem === 'blocked') {
+			this.on = false;
+			this.#speaker.stop();
+		}
 	}
 
 	#follow(moment: VoiceMoment | null): void {
@@ -103,7 +111,6 @@ export class SessionVoice {
 			const { leg, ending, steps, pacing, remainingS } = moment;
 			if (leg !== this.#leg) this.#memory = null;
 			this.#leg = leg;
-			const joined = this.#memory === null;
 			const { memory, lines } = sessionVoice(this.#memory, steps, pacing, remainingS, ending);
 			this.#memory = memory;
 			const lang = currentLocale();
@@ -112,12 +119,7 @@ export class SessionVoice {
 					this.#speaker.count(line.count, lang);
 					continue;
 				}
-				// Turned on part-way through a step, its full length is not what is left.
-				const partWay = joined && remainingS !== steps[pacing.index]?.durationS;
-				const parts = partWay && memory.phase === 'running'
-					? line.parts.filter((part) => part.say !== 'length')
-					: line.parts;
-				this.#speaker.line(spokenUnits(voiceWords(m, parts), lang), lang);
+				this.#speaker.line(spokenUnits(voiceWords(m, line.parts), lang), lang);
 			}
 		} catch (e) {
 			// L4 auxiliary: a voice that fails must never stop the workout.

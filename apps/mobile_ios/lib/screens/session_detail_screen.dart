@@ -1195,7 +1195,10 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage>
     );
   }
 
-  void _leaveCatchUp() => _finishCatchUp(_advance());
+  void _leaveCatchUp() {
+    _hush();
+    _finishCatchUp(_advance());
+  }
 
   /// Whether the movement being done again just ended, which goes back to the
   /// summary.
@@ -1280,12 +1283,14 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage>
       debugPrint('session runner wakelock disable failed: $e');
     }
     // Leaving cuts the voice off, except its "Session complete".
-    if (!_lastLineOwed) {
-      unawaited(_cues.stop().catchError((Object e) {
-        debugPrint('session runner cue stop failed: $e');
-      }));
-    }
+    if (!_lastLineOwed) _hush();
     super.dispose();
+  }
+
+  void _hush() {
+    unawaited(_cues.stop().catchError((Object e) {
+      debugPrint('session runner cue stop failed: $e');
+    }));
   }
 
   bool _counting(PacingState s) =>
@@ -1516,8 +1521,10 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage>
     if (!mounted) return;
     switch (choice) {
       case _EndChoice.review:
+        _hush();
         _openSummary(_SummaryKind.early);
       case _EndChoice.stop:
+        _hush();
         await _stopForNow();
       case _EndChoice.discard:
         _discard();

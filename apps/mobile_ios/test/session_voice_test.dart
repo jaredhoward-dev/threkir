@@ -88,6 +88,8 @@ List<String> _play(Map<String, dynamic> c, AppLocalizations l10n) {
         state = tapPacing(
             state, pacingSteps, PacingTap.values.byName(tap), now, config);
         look();
+      case {'afresh': true}:
+        memory = null;
       case {'jump': int seconds}:
         tick(seconds * 1000);
       case num seconds:
