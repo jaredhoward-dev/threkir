@@ -18,8 +18,7 @@
 	{#each categories as category (category.id)}
 		{const active = $derived(category.id === current)}
 		<a
-			class="category-chip"
-			class:active
+			class={['category-chip', { active }]}
 			href="/learn/category/{category.id}"
 			aria-current={active ? 'page' : undefined}
 		>

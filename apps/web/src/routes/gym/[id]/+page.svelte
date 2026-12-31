@@ -406,7 +406,7 @@
 			{#snippet sub()}
 				<p class="head-date">
 					{formatDate(workout.started_at)}
-					<span class="visibility-chip" class:is-public={workout.is_public}>
+					<span class={['visibility-chip', { 'is-public': workout.is_public }]}>
 						<span class="material-symbols" aria-hidden="true">
 							{workout.is_public ? 'public' : 'lock'}
 						</span>

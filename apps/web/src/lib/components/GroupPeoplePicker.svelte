@@ -95,7 +95,7 @@
 				{#each shown as r (r.id)}
 					{const checked = $derived(selected.includes(r.id))}
 					<li>
-						<label class="person" class:checked>
+						<label class={['person', { checked }]}>
 							<input
 								type="checkbox"
 								{checked}

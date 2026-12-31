@@ -349,8 +349,7 @@
 		<div class="activity-group" role="group" aria-label={m('socialFeed.activityTypeGroup')}>
 			{#each FEED_ACTIVITIES as act}
 				<button
-					class="activity-btn"
-					class:active={activityFilter === act.value}
+					class={['activity-btn', { active: activityFilter === act.value }]}
 					onclick={() => (activityFilter = act.value)}
 					title={m(act.labelKey)}
 					aria-label={m(act.labelKey)}
@@ -572,8 +571,7 @@
 						</a>
 						<footer class="entry-foot">
 							<button
-								class="kudos-pill"
-								class:given={eng?.viewer_has_kudos}
+								class={['kudos-pill', { given: eng?.viewer_has_kudos }]}
 								type="button"
 								aria-disabled={kudosBusy.has(entry.id)}
 								onclick={() => toggleKudos(entry.id)}

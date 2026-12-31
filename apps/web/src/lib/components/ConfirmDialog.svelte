@@ -140,9 +140,7 @@
 			{#if altLabel && onalt}
 				<button
 					type="button"
-					class="btn"
-					class:btn-outline={!altDanger}
-					class:btn-danger={altDanger}
+					class={['btn', { 'btn-outline': !altDanger, 'btn-danger': altDanger }]}
 					disabled={!challengeMet}
 					aria-disabled={busy}
 					aria-busy={busy}
@@ -153,9 +151,7 @@
 			{/if}
 			<button
 				type="button"
-				class="btn"
-				class:btn-primary={!danger}
-				class:btn-danger={danger}
+				class={['btn', { 'btn-primary': !danger, 'btn-danger': danger }]}
 				disabled={!challengeMet}
 				aria-disabled={busy}
 				aria-busy={busy}

@@ -1872,7 +1872,7 @@
 			{backLabel}
 		</a>
 
-		<header class="hero" class:race-today={planPosition?.raceState === 'today'}>
+		<header class={['hero', { 'race-today': planPosition?.raceState === 'today' }]}>
 			<div class="hero-body">
 				<span class="hero-eyebrow">{m('planDetail.heroEyebrow')}</span>
 				<div class="hero-title-row">
@@ -2050,9 +2050,13 @@
 					{/if}
 					{#if planPosition.relation}
 						<span
-							class="relation-pill"
-							class:race-today={planPosition.raceState === 'today'}
-							class:race-past={planPosition.raceState === 'past'}
+							class={[
+								'relation-pill',
+								{
+									'race-today': planPosition.raceState === 'today',
+									'race-past': planPosition.raceState === 'past',
+								},
+							]}
 						>
 							{planPosition.relation}
 						</span>
@@ -2222,9 +2226,13 @@
 					onclick={() => todayWorkout && openWorkout(todayWorkout)}
 				>
 					<div
-						class="today-icon"
-						class:done={isWorkoutCompleted(todayWorkout)}
-						class:skipped={isWorkoutSkipped(todayWorkout)}
+						class={[
+							'today-icon',
+							{
+								done: isWorkoutCompleted(todayWorkout),
+								skipped: isWorkoutSkipped(todayWorkout),
+							},
+						]}
 					>
 						{#if isWorkoutCompleted(todayWorkout)}
 							<span class="material-symbols" aria-hidden="true">check_circle</span>
@@ -2393,7 +2401,7 @@
 				<ul>
 					{#each races as r (r.workoutId ?? r.date)}
 						{const isNext = $derived(upcomingRace != null && r.date === upcomingRace.date && r.workoutId === upcomingRace.workoutId)}
-						<li class:next={isNext} class:past={r.date < today}>
+						<li class={{ next: isNext, past: r.date < today }}>
 							<span
 								class="race-priority p-{r.priority.toLowerCase()}"
 								aria-label={m('planDetail.racePriorityAria', { priority: r.priority })}
@@ -2451,7 +2459,7 @@
 							<span class="phase-marker-label"><MetricLabel metric="planPhases" /></span>
 							<ol class="phase-marker" aria-label={m('planDetail.phaseMarkerAria')}>
 								{#each orderedPhases as ph (ph)}
-									<li class="phase-step" class:active={ph === currentPhase}>
+									<li class={['phase-step', { active: ph === currentPhase }]}>
 										{planPhaseLabel(ph)}
 									</li>
 								{/each}
@@ -2558,13 +2566,17 @@
 				{const isFuture = $derived(w.week_index > (currentWeekIndex ?? -1))}
 				{const weekNote = $derived(planWeekNote(w.notes, w.phase, weekWorkouts, w.advice))}
 				<article
-					class="week"
+					class={[
+						'week',
+						{
+							current: w.week_index === currentWeekIndex,
+							past: isPast,
+							future: isFuture,
+						},
+					]}
 					id={w.week_index === currentWeekIndex ? 'plan-week-current' : undefined}
 					tabindex={w.week_index === currentWeekIndex ? -1 : undefined}
 					data-testid="plan-week"
-					class:current={w.week_index === currentWeekIndex}
-					class:past={isPast}
-					class:future={isFuture}
 				>
 					<header class="week-header">
 						<div class="week-ident">
@@ -2627,10 +2639,14 @@
 							{const status = $derived(planWorkoutStatusOf(wo, today))}
 							{const look = $derived(planWorkoutStatusLook(status))}
 							<div
-								class="day"
-								class:today={wo.scheduled_date === today}
-								class:skipped={status === 'skipped'}
-								class:rest={wo.kind === 'rest'}
+								class={[
+									'day',
+									{
+										today: wo.scheduled_date === today,
+										skipped: status === 'skipped',
+										rest: wo.kind === 'rest',
+									},
+								]}
 								data-status={status}
 								style="--kind-color: {workoutKindMarkVar(wo.kind)}"
 								style:--wo-bg={look.bg}

@@ -191,8 +191,7 @@
 			{#each views as v (v)}
 				<button
 					type="button"
-					class="btn-secondary btn-sm"
-					class:active={view === v}
+					class={['btn-secondary btn-sm', { active: view === v }]}
 					aria-pressed={view === v}
 					onclick={() => selectView(v)}
 					data-testid={`club-verification-tab-${v}`}

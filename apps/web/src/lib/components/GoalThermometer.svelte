@@ -32,7 +32,7 @@
 		aria-valuemax="100"
 		aria-label={m('fundraiser.raisedOfGoal', { raised, goal })}
 	>
-		<div class="fill" class:exceeded={progress.state === 'exceeded'} style:width="{progress.fillPct}%"></div>
+		<div class={['fill', { exceeded: progress.state === 'exceeded' }]} style:width="{progress.fillPct}%"></div>
 	</div>
 	<div class="stats">
 		<span class="raised">{m('fundraiser.raisedOfGoal', { raised, goal })}</span>

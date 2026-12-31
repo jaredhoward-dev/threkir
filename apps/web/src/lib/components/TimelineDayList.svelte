@@ -67,7 +67,7 @@
 		{/each}
 	</div>
 {:else}
-	<div class="timeline" class:single={!headings}>
+	<div class={['timeline', { single: !headings }]}>
 		{#each groups as g (g.key)}
 			<section class="timeline-group" data-testid="timeline-day-group">
 				{#if headings}
@@ -80,13 +80,15 @@
 							{#if selecting}
 								<button
 									type="button"
-									class="timeline-row timeline-row-link"
-									class:selected={isSelected}
+									class={[
+										'timeline-row timeline-row-link',
+										{ selected: isSelected },
+									]}
 									aria-pressed={isSelected}
 									data-kind={a.kind}
 									onclick={() => ontoggle?.(a.id)}
 								>
-									<span class="select-box" class:checked={isSelected} aria-hidden="true">
+									<span class={['select-box', { checked: isSelected }]} aria-hidden="true">
 										{#if isSelected}
 											<span class="material-symbols">check</span>
 										{/if}
@@ -102,8 +104,10 @@
 								<svelte:element
 									this={a.href ? 'a' : 'div'}
 									href={a.href ?? undefined}
-									class="timeline-row"
-									class:timeline-row-link={a.href != null}
+									class={[
+										'timeline-row',
+										{ 'timeline-row-link': a.href != null },
+									]}
 									data-kind={a.kind}
 								>
 									<span class="timeline-glyph" data-kind={a.kind} aria-hidden="true">

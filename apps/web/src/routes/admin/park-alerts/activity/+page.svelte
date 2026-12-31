@@ -124,8 +124,7 @@
 			{#each ACTIVITY_PERIODS as days (days)}
 				<button
 					type="button"
-					class="btn-secondary btn-sm"
-					class:active={period === days}
+					class={['btn-secondary btn-sm', { active: period === days }]}
 					aria-pressed={period === days}
 					onclick={() => selectPeriod(days)}
 					data-testid={`park-activity-period-${days}`}

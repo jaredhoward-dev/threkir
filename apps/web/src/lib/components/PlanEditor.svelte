@@ -1393,7 +1393,7 @@
 				<ul class="weeks">
 					{#each plan.weeks as w, weekIdx (w.week_index)}
 						{const sessionCount = $derived(w.workouts.filter((x) => x.kind !== 'rest').length)}
-						<li class="week-item" class:expanded={expandedWeek === weekIdx}>
+						<li class={['week-item', { expanded: expandedWeek === weekIdx }]}>
 							<button
 								type="button"
 								class="week-row"

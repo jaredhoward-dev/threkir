@@ -272,8 +272,7 @@
 					{#if auth.loggedIn}
 						<button
 							type="button"
-							class="follow-btn"
-							class:following={person.viewer_follows}
+							class={['follow-btn', { following: person.viewer_follows }]}
 							aria-disabled={rowBusy.has(person.id)}
 							onclick={(e) => toggleFollow(person, e)}
 							aria-label={person.viewer_follows
@@ -334,8 +333,7 @@
 							{#if auth.loggedIn}
 								<button
 									type="button"
-									class="follow-btn"
-									class:following={person.viewer_follows}
+									class={['follow-btn', { following: person.viewer_follows }]}
 									aria-disabled={rowBusy.has(person.id)}
 									onclick={(e) => toggleFollow(person, e)}
 									aria-label={person.viewer_follows

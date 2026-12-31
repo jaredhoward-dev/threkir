@@ -80,10 +80,10 @@
 		</p>
 	{/if}
 	<a
-		class="btn get-directions"
-		class:btn-primary={primary}
-		class:btn-outline={!primary}
-		class:btn-sm={!primary}
+		class={[
+			'btn get-directions',
+			{ 'btn-primary': primary, 'btn-outline': !primary, 'btn-sm': !primary },
+		]}
 		href={mapsStartUrl('google', directions.to)}
 		target="_blank"
 		rel="noopener noreferrer"

@@ -300,7 +300,7 @@
 	{:else}
 		<ul class="seg-list">
 			{#each segments as seg (seg.id)}
-				<li class="seg" class:open={openSegmentId === seg.id}>
+				<li class={['seg', { open: openSegmentId === seg.id }]}>
 					<button class="seg-row" type="button" onclick={() => toggleLeaderboard(seg)}>
 						<div class="seg-name">
 							<strong>{seg.name}</strong>
@@ -391,7 +391,9 @@
 								{/if}
 								<ol>
 									{#each _board as entry (entry.effort.id)}
-										<li class:viewer={entry.effort.user_id === auth.user?.id}>
+										<li class={{
+											viewer: entry.effort.user_id === auth.user?.id,
+										}}>
 											<span class="rank">
 												{#if entry.rank === 1}
 													<span

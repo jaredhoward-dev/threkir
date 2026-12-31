@@ -623,16 +623,14 @@
 	<div class="tabs">
 		<button
 			id={settingRowId('settingsGear.tabShoes')}
-			class="tab"
-			class:active={activeTab === 'shoe'}
+			class={['tab', { active: activeTab === 'shoe' }]}
 			onclick={() => (activeTab = 'shoe')}
 		>
 			<span class="material-symbols" aria-hidden="true">directions_run</span> {t('settingsGear.tabShoes')}
 		</button>
 		<button
 			id={settingRowId('settingsGear.tabBikes')}
-			class="tab"
-			class:active={activeTab === 'bike'}
+			class={['tab', { active: activeTab === 'bike' }]}
 			onclick={() => (activeTab = 'bike')}
 		>
 			<span class="material-symbols" aria-hidden="true">directions_bike</span> {t('settingsGear.tabBikes')}
@@ -707,7 +705,7 @@
 				{#each active as g (g.id)}
 					{const prog = $derived(progressFor(g))}
 					{const wear = $derived(gearWear(g.total_distance_m, g.target_distance_m))}
-					<li class="gear-row" class:is-default={g.is_default}>
+					<li class={['gear-row', { 'is-default': g.is_default }]}>
 						<button class="gear-main" onclick={() => openEdit(g)}>
 							<div class="gear-name">
 								<strong>{g.name}</strong>
@@ -742,8 +740,7 @@
 						<div class="gear-actions">
 							<button
 								type="button"
-								class="star-btn"
-								class:active={g.is_default}
+								class={['star-btn', { active: g.is_default }]}
 								aria-label={g.is_default
 									? t('settingsGear.unmarkCurrent', { name: g.name ?? '' })
 									: t('settingsGear.markCurrent', { name: g.name ?? '' })}

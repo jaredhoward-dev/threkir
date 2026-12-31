@@ -119,7 +119,7 @@
 			<ul class="checklist" data-testid="collection-checklist">
 				{#each units as unit (unit.unitKey)}
 					{const done = $derived(showTicks && unit.doneAt !== null)}
-					<li class="unit" class:done class:closed={!unit.hasOpenCourse && !unit.doneAt} data-testid="collection-unit" data-done={done}>
+					<li class={['unit', { done, closed: !unit.hasOpenCourse && !unit.doneAt }]} data-testid="collection-unit" data-done={done}>
 						<span class="material-symbols tick" aria-hidden="true">{done ? 'check_circle' : 'radio_button_unchecked'}</span>
 						<span class="visually-hidden">{done ? m('collections.unitDone') : m('collections.unitNotDone')}</span>
 						<span class="unit-text">

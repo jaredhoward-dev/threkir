@@ -2298,8 +2298,7 @@
 						</span>
 						<button
 							type="button"
-							class="meta-item visibility-chip"
-							class:is-public={run.is_public}
+							class={['meta-item visibility-chip', { 'is-public': run.is_public }]}
 							aria-label={visibilityChipAria}
 							aria-haspopup="dialog"
 							onclick={handleVisibilityChip}
@@ -2924,7 +2923,7 @@
 					<tbody>
 						{#each workoutStepResults as s}
 							{const band = $derived(s.status === 'skipped' ? null : paceDeltaBand(s))}
-							<tr class:skipped={s.status === 'skipped'}>
+							<tr class={{ skipped: s.status === 'skipped' }}>
 								<td>{stepLabel(s)}</td>
 								<td class="num">
 									{#if isDurationStep(s)}
@@ -2990,7 +2989,7 @@
 					<tbody>
 						{#each review.phases as p}
 							{const band = $derived(phaseBand(p))}
-							<tr class:skipped={p.coverage === 'not_reached'}>
+							<tr class={{ skipped: p.coverage === 'not_reached' }}>
 								<td>
 									<span class="strategy-phase">{phaseIntentLabel(p.intent)}</span>
 									<span class="strategy-range">{phaseRangeLabel(p)}</span>
@@ -3176,7 +3175,13 @@
 									</td>
 								{/if}
 								{#if hasElevation}
-									<td class="split-elev" class:positive={(split.elevation_m ?? 0) > 0} class:negative={(split.elevation_m ?? 0) < 0}>
+									<td class={[
+										'split-elev',
+										{
+											positive: (split.elevation_m ?? 0) > 0,
+											negative: (split.elevation_m ?? 0) < 0,
+										},
+									]}>
 										{split.elevation_m == null
 											? '—'
 											: `${split.elevation_m > 0 ? '+' : ''}${formatElevation(split.elevation_m)}`}
@@ -3211,8 +3216,7 @@
 				<div class="hr-bar">
 					{#each hrZones as zone}
 						<div
-							class="hr-segment"
-							class:hr-segment-empty={zone.pct <= 0}
+							class={['hr-segment', { 'hr-segment-empty': zone.pct <= 0 }]}
 							style="width: {zone.pct}%; background: {zone.color}"
 							title="{zone.zone}: {zone.pct}%{zone.seconds != null ? ` (${formatZoneTime(zone.seconds)})` : ''}"
 						></div>

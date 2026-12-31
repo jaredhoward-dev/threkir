@@ -154,7 +154,7 @@
 </script>
 
 {#snippet layerLine()}
-	<p class="summary" class:none={on.length === 0} data-testid="{idPrefix}-summary">{summary}</p>
+	<p class={['summary', { none: on.length === 0 }]} data-testid="{idPrefix}-summary">{summary}</p>
 {/snippet}
 
 {#snippet bar()}
@@ -178,8 +178,7 @@
 {/snippet}
 
 <div
-	class="map-browse"
-	class:headed
+	class={['map-browse', { headed }]}
 	bind:this={root}
 	style:--browse-h="{height}px"
 	style:--sheet-cover="{sheetHeight}px"
@@ -260,7 +259,7 @@
 				</div>
 			{:else}
 				{#if !listOpen}<p class="hint">{m('mapBrowse.peekHint')}</p>{/if}
-				<div class="list" class:collapsed={!listOpen && !results} data-testid="{idPrefix}-list">
+				<div class={['list', { collapsed: !listOpen && !results }]} data-testid="{idPrefix}-list">
 					{#if list}{@render list()}{/if}
 				</div>
 			{/if}

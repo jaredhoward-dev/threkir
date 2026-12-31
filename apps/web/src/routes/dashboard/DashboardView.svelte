@@ -1414,7 +1414,10 @@
 							{#each readiness.contributors as c (c.kind)}
 								<li>
 									<span class="contrib-name">{m(CONTRIBUTOR_NAMES[c.kind])}</span>
-									<span class="contrib-delta" class:positive={c.delta > 0} class:negative={c.delta < 0}>
+									<span class={[
+										'contrib-delta',
+										{ positive: c.delta > 0, negative: c.delta < 0 },
+									]}>
 										{c.delta > 0 ? '+' : ''}{c.delta}
 									</span>
 								</li>
@@ -1455,8 +1458,7 @@
 				{const todayDone = $derived(t != null && (t.manually_completed === true || t.completed_run_id != null))}
 				{const raceGoal = $derived(heroRace ? heroRace.goalTimeSec : planOverview.plan.goal_time_seconds)}
 				<section
-					class="plan-hero"
-					class:race-today={planPosition.raceState === 'today'}
+					class={['plan-hero', { 'race-today': planPosition.raceState === 'today' }]}
 					data-testid="dash-today-hero"
 					data-state={heroState}
 				>
@@ -1487,9 +1489,13 @@
 							</span>
 							{#if planPosition.relation}
 								<span
-									class="plan-hero-relation"
-									class:race-today={planPosition.raceState === 'today'}
-									class:race-past={planPosition.raceState === 'past'}
+									class={[
+										'plan-hero-relation',
+										{
+											'race-today': planPosition.raceState === 'today',
+											'race-past': planPosition.raceState === 'past',
+										},
+									]}
 								>
 									{planPosition.relation}
 								</span>
@@ -1547,8 +1553,7 @@
 						{#if t}
 							<button
 								type="button"
-								class="plan-hero-today-btn"
-								class:done={todayDone}
+								class={['plan-hero-today-btn', { done: todayDone }]}
 								onclick={() => (editingWorkout = t)}
 							>
 								<div class="plan-hero-today-icon">
@@ -1830,12 +1835,11 @@
 							<li>
 								<span class="goals-strip-row">
 									<span class="goals-strip-name">{g.title || periodLabel(g.period)}</span>
-									<span class="goals-strip-pct" class:done>{Math.round(p.overallPercent * 100)}%</span>
+									<span class={['goals-strip-pct', { done }]}>{Math.round(p.overallPercent * 100)}%</span>
 								</span>
 								<span class="goal-target-bar" aria-hidden="true">
 									<span
-										class="goal-target-fill"
-										class:complete={done}
+										class={['goal-target-fill', { complete: done }]}
 										style="width: {Math.min(100, Math.round(p.overallPercent * 100))}%"
 									></span>
 								</span>
@@ -1927,8 +1931,7 @@
 					<div class="filter-chips">
 						{#each visibleSources as src (src.value)}
 							<button
-								class="filter-btn"
-								class:active={sourceFilter === src.value}
+								class={['filter-btn', { active: sourceFilter === src.value }]}
 								onclick={() => (sourceFilter = src.value)}
 							>
 								{sourceChipLabel(src.label)}
@@ -1965,7 +1968,7 @@
 						<span class="stat-sub">{m('dash.allTime')}</span>
 					</button>
 				{/if}
-				<div class="stat-card" class:streak-active={streakCard.current > 0}>
+				<div class={['stat-card', { 'streak-active': streakCard.current > 0 }]}>
 					<span class="stat-label">{m('dash.statStreak')}</span>
 					<span class="stat-value">
 						{streakCard.current}
@@ -2030,8 +2033,7 @@
 							{const p = $derived(evaluateGoal(g, runs, new Date(), weekStartDay, planOverview?.workouts ?? []))}
 							{const isDone = $derived(p.overallPercent >= 1)}
 							<button
-								class="goal-card"
-								class:goal-card-done={isDone}
+								class={['goal-card', { 'goal-card-done': isDone }]}
 								type="button"
 								onclick={() => openEditGoal(g)}
 							>
@@ -2060,8 +2062,10 @@
 											</div>
 											<div class="goal-target-bar">
 												<div
-													class="goal-target-fill"
-													class:complete={t.complete}
+													class={[
+														'goal-target-fill',
+														{ complete: t.complete },
+													]}
 													style="width: {Math.round(t.percent * 100)}%"
 												></div>
 											</div>
@@ -2104,9 +2108,13 @@
 							<div class="fitness-metric">
 								<span class="fitness-label"><MetricLabel metric="tsb" /></span>
 								<span
-									class="fitness-value"
-									class:tsb-neg={loadNow.tsb < -10}
-									class:tsb-pos={loadNow.tsb > 10}
+									class={[
+										'fitness-value',
+										{
+											'tsb-neg': loadNow.tsb < -10,
+											'tsb-pos': loadNow.tsb > 10,
+										},
+									]}
 								>
 									{formatSignedInteger(loadNow.tsb, currentLocale())}
 								</span>
@@ -2178,9 +2186,9 @@
 							<div class="chart-header">
 								<h2>{m('dash.mileageTitle')}</h2>
 								<div class="view-toggle">
-									<button class:active={mileageView === 'weekly'} onclick={() => (mileageView = 'weekly')}>{m('dash.viewWeek')}</button>
-									<button class:active={mileageView === 'monthly'} onclick={() => (mileageView = 'monthly')}>{m('dash.viewMonth')}</button>
-									<button class:active={mileageView === 'yearly'} onclick={() => (mileageView = 'yearly')}>{m('dash.viewYear')}</button>
+									<button class={{ active: mileageView === 'weekly' }} onclick={() => (mileageView = 'weekly')}>{m('dash.viewWeek')}</button>
+									<button class={{ active: mileageView === 'monthly' }} onclick={() => (mileageView = 'monthly')}>{m('dash.viewMonth')}</button>
+									<button class={{ active: mileageView === 'yearly' }} onclick={() => (mileageView = 'yearly')}>{m('dash.viewYear')}</button>
 								</div>
 							</div>
 							{#if mileageData.length === 0}
@@ -2210,18 +2218,22 @@
 									}}
 								>
 									{#each mileageData as week, i (week.week)}
-										<!-- `class:empty` rather than a hidden column: a week with
+										<!-- An `empty` class rather than a hidden column: a week with
 										     no run is the chart's most load-bearing datum, and the
 										     slot has to be visibly there for the gap to read as a
 										     gap. The bar keeps its zero height and the column
 										     shows a baseline tick instead. -->
 										<div
-											class="bar-col"
+											class={[
+												'bar-col',
+												{
+													empty: week.distance_m === 0,
+													partial: !!week.partialFrom,
+													inspected: mileageInspect === i,
+												},
+											]}
 											role="listitem"
 											aria-label={mileageBarText(week)}
-											class:empty={week.distance_m === 0}
-											class:partial={!!week.partialFrom}
-											class:inspected={mileageInspect === i}
 											onpointerenter={() => (mileageInspect = i)}
 											onpointerdown={() => (mileageInspect = i)}
 										>
@@ -2230,8 +2242,12 @@
 												style="height: {(week.distance_m / maxBar) * 100}%"
 											></div>
 											<span
-												class="bar-label"
-												class:thinned={(mileageData.length - 1 - i) % axisLabelStep !== 0}
+												class={[
+													'bar-label',
+													{
+														thinned: (mileageData.length - 1 - i) % axisLabelStep !== 0,
+													},
+												]}
 												bind:offsetWidth={axisLabelWidths[i]}>{week.axis}</span
 											>
 										</div>
@@ -2682,14 +2698,12 @@
 			<span class="field-label">{m('dash.fieldPeriod')}</span>
 			<div class="toggle-row">
 				<button
-					class="toggle-btn"
-					class:active={eg.period === 'week'}
+					class={['toggle-btn', { active: eg.period === 'week' }]}
 					type="button"
 					onclick={() => (editingGoal = { ...eg, period: 'week' })}
 				>{m('dash.periodWeek')}</button>
 				<button
-					class="toggle-btn"
-					class:active={eg.period === 'month'}
+					class={['toggle-btn', { active: eg.period === 'month' }]}
 					type="button"
 					onclick={() => (editingGoal = { ...eg, period: 'month' })}
 				>{m('dash.periodMonth')}</button>

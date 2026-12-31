@@ -203,8 +203,7 @@
 	<div class="range-picker">
 		<div class="chip-row">
 			<div
-				class="chip"
-				class:active={activeStart}
+				class={['chip', { active: activeStart }]}
 				role="group"
 				tabindex="-1"
 				aria-labelledby="range-start-label range-start-value"
@@ -216,7 +215,7 @@
 					{pendingFrom ? formatChip(pendingFrom) : m('dateRange.tapDate')}
 				</span>
 			</div>
-			<div class="chip" class:active={!activeStart}>
+			<div class={['chip', { active: !activeStart }]}>
 				<span class="chip-label">{m('dateRange.end')}</span>
 				<span class="chip-value">
 					{pendingTo ? formatChip(pendingTo) : m('dateRange.tapDate')}
@@ -317,11 +316,15 @@
 					{const isToday = $derived(sameDay(date, today))}
 					<button
 						type="button"
-						class="cell"
-						class:start={isStart}
-						class:end={isEnd}
-						class:in-range={inRange}
-						class:today={isToday && !isStart && !isEnd}
+						class={[
+							'cell',
+							{
+								start: isStart,
+								end: isEnd,
+								'in-range': inRange,
+								today: isToday && !isStart && !isEnd,
+							},
+						]}
 						data-day={day}
 						aria-label={isStart
 							? m('dateRange.startDay', { date: formatChip(date) })

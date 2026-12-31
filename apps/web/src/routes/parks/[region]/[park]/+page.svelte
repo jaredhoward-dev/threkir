@@ -416,14 +416,14 @@
 			<div class="park-meta-block">{@render parkMeta(park, agencyKey)}</div>
 			<EmptyState icon="route" title={m('parks.noCourses')} data-testid="park-no-courses" />
 		{:else}
-			<div class="park-layout" class:with-map={hasLines}>
+			<div class={['park-layout', { 'with-map': hasLines }]}>
 				<div class="side">
 					{#if hasLines}
 						<section class="overview" aria-label={m('parks.overviewMapLabel', { park: park.name })}>
 							{#if locateNote}
 								<p class="locate-note" role="status" data-testid="park-locate-note" bind:this={locateNoteEl}>{locateNote}</p>
 							{/if}
-							<div class="map-frame" class:drawn={mapShown} bind:this={mapFrame}>
+							<div class={['map-frame', { drawn: mapShown }]} bind:this={mapFrame}>
 								<ParkCoursesMap
 									courses={mapCourses}
 									{highlightId}
@@ -474,7 +474,7 @@
 									<span class="material-symbols" aria-hidden="true">chevron_right</span>
 								</a>
 								{#if statusKey}
-									<span class="status-pill" class:closed data-testid="park-course-preview-status">{m(statusKey)}</span>
+									<span class={['status-pill', { closed }]} data-testid="park-course-preview-status">{m(statusKey)}</span>
 								{/if}
 								<button
 									type="button"
@@ -601,7 +601,10 @@
 												{#if shapeKey}<span class="chip">{m(shapeKey)}</span>{/if}
 												{#if difficultyKey}<span class="chip">{m(difficultyKey)}</span>{/if}
 												{#if course.status !== 'open' && statusKey}
-													<span class="status-pill" class:closed={course.status === 'closed'}>{m(statusKey)}</span>
+													<span class={[
+														'status-pill',
+														{ closed: course.status === 'closed' },
+													]}>{m(statusKey)}</span>
 												{/if}
 											</span>
 										{/if}

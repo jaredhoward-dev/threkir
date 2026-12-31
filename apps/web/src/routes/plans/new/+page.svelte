@@ -468,8 +468,7 @@
 		>
 			<button
 				type="button"
-				class="kind-tab"
-				class:active={kind === 'training'}
+				class={['kind-tab', { active: kind === 'training' }]}
 				aria-pressed={kind === 'training'}
 				onclick={() => (kind = 'training')}
 				data-testid="kind-training"
@@ -478,8 +477,7 @@
 			</button>
 			<button
 				type="button"
-				class="kind-tab"
-				class:active={kind === 'session'}
+				class={['kind-tab', { active: kind === 'session' }]}
 				aria-pressed={kind === 'session'}
 				onclick={() => (kind = 'session')}
 				data-testid="kind-session"
@@ -488,8 +486,7 @@
 			</button>
 			<button
 				type="button"
-				class="kind-tab"
-				class:active={kind === 'gym'}
+				class={['kind-tab', { active: kind === 'gym' }]}
 				aria-pressed={kind === 'gym'}
 				onclick={() => (kind = 'gym')}
 				data-testid="kind-gym"

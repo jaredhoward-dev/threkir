@@ -8,7 +8,7 @@
 	let { width = 'wide', children }: { width?: 'wide' | 'prose'; children: Snippet } = $props();
 </script>
 
-<div class="learn-page" class:prose={width === 'prose'}>
+<div class={['learn-page', { prose: width === 'prose' }]}>
 	<PublicHeader />
 	{@render children()}
 	<PublicFooter />

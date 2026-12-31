@@ -1104,16 +1104,20 @@
 					{/snippet}
 				</SectionHeader>
 			{/if}
-			<div class="rings" class:rings-untargeted={!dayTargets}>
+			<div class={['rings', { 'rings-untargeted': !dayTargets }]}>
 				{#each rings as r (r.key)}
 					{const frac = $derived(ringFraction(r.consumed, r.target))}
 					{const pct = $derived(frac !== null ? Math.round(frac * 100) : null)}
 					{const b = $derived(dayBudget ? dayBudget[r.key] : null)}
 					<div
-						class="ring"
-						class:ring-hero={r.key === 'calories'}
-						class:ring-over={b?.exceeded}
-						class:ring-reached={b?.reached}
+						class={[
+							'ring',
+							{
+								'ring-hero': r.key === 'calories',
+								'ring-over': b?.exceeded,
+								'ring-reached': b?.reached,
+							},
+						]}
 						role="group"
 						aria-label={m('common.labelValue', {
 							label: r.label,
@@ -1284,8 +1288,10 @@
 										added ? m('nutrition.usualAdded') : null,
 									].filter((f) => f !== null))}
 									<button
-										class="btn btn-outline btn-sm usual-food"
-										class:usual-food-added={added}
+										class={[
+											'btn btn-outline btn-sm usual-food',
+											{ 'usual-food-added': added },
+										]}
 										type="button"
 										aria-disabled={added}
 										aria-busy={busy}
@@ -1449,9 +1455,12 @@
 			{:else}
 				<div class="water-controls">
 					<button class="btn btn-outline btn-sm water-btn" type="button" onclick={removeWater} disabled={waterMl === null} aria-label={m('nutrition.waterRemove')}>−</button>
-					<div class="water-pips" class:water-pips-reached={!bodyUnknown && waterBudget.reached} aria-hidden="true">
+					<div class={[
+						'water-pips',
+						{ 'water-pips-reached': !bodyUnknown && waterBudget.reached },
+					]} aria-hidden="true">
 						{#each Array(pipCount) as _, i (i)}
-							<span class="water-pip" class:filled={i < drunkPips}></span>
+							<span class={['water-pip', { filled: i < drunkPips }]}></span>
 						{/each}
 					</div>
 					<span class="water-units">{drunkPips} × 250 ml</span>
@@ -1519,8 +1528,12 @@
 							{/if}
 							{#if proteinSummary.daysMetGoal !== null}
 								<span
-									class="week-delta week-protein"
-									class:week-delta-on={proteinSummary.daysMetGoal === proteinSummary.loggedDays}
+									class={[
+										'week-delta week-protein',
+										{
+											'week-delta-on': proteinSummary.daysMetGoal === proteinSummary.loggedDays,
+										},
+									]}
 									data-testid="week-protein"
 								>{m('nutrition.weekProtein', { met: proteinSummary.daysMetGoal, total: proteinSummary.loggedDays })}</span>
 							{/if}
@@ -1530,16 +1543,14 @@
 				<div class="trend-toggle" role="group" aria-label={m('nutrition.trendMetric')}>
 					<button
 						type="button"
-						class="trend-toggle-btn"
-						class:active={trendMetric === 'calories'}
+						class={['trend-toggle-btn', { active: trendMetric === 'calories' }]}
 						aria-pressed={trendMetric === 'calories'}
 						onclick={() => (trendMetric = 'calories')}
 						data-testid="trend-metric-calories"
 					>{m('nutrition.calories')}</button>
 					<button
 						type="button"
-						class="trend-toggle-btn"
-						class:active={trendMetric === 'protein'}
+						class={['trend-toggle-btn', { active: trendMetric === 'protein' }]}
 						aria-pressed={trendMetric === 'protein'}
 						onclick={() => (trendMetric = 'protein')}
 						data-testid="trend-metric-protein"
@@ -1572,7 +1583,10 @@
 						{/if}
 						{#each weekDays as d, i (d.iso)}
 							{const val = $derived(trendSeries.values[i] ?? 0)}
-							<div class="trend-col" class:trend-viewed={i === weekDays.length - 1}>
+							<div class={[
+								'trend-col',
+								{ 'trend-viewed': i === weekDays.length - 1 },
+							]}>
 								<span class="trend-val">{val > 0 ? val : ''}</span>
 								<div
 									class="trend-bar"
@@ -1584,7 +1598,10 @@
 					</div>
 					<div class="trend-days" aria-hidden="true">
 						{#each weekDays as d, i (d.iso)}
-							<span class="trend-day" class:trend-viewed-day={i === weekDays.length - 1}>{d.label}</span>
+							<span class={[
+								'trend-day',
+								{ 'trend-viewed-day': i === weekDays.length - 1 },
+							]}>{d.label}</span>
 						{/each}
 					</div>
 				</div>

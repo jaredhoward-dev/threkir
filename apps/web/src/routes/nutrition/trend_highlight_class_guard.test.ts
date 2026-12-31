@@ -4,8 +4,8 @@ import { readFileSync, readdirSync } from 'node:fs';
 
 // The nutrition surface draws the same widget twice: a trailing-7-day column
 // chart on the day view (/nutrition) and again, per meal slot, on the detail
-// route (/nutrition/[date]/[slot]). Each marks ONE column with a `class:`
-// modifier, and the Playwright specs bind to that modifier by name.
+// route (/nutrition/[date]/[slot]). Each marks ONE column with a conditional
+// class, and the Playwright specs bind to that modifier by name.
 //
 // Renaming it on one surface is a silent break: the specs still compile, still
 // find `.trend-col`, and fail only in CI. That happened — the day view's
@@ -27,12 +27,12 @@ const DAY_VIEW = new URL('./+page.svelte', import.meta.url);
 const MEAL_DETAIL = new URL('./[date]/[slot]/+page.svelte', import.meta.url);
 const SPEC_DIR = new URL('../../../tests-e2e/nutrition/', import.meta.url);
 
-/// The `class:` modifier applied to the chart's column element — the one token
+/// The conditional class on the chart's column element — the one token
 /// a spec can bind to in order to say "this is the highlighted column".
 function highlightModifier(url: URL): string {
 	const src = readFileSync(url, 'utf8');
-	const match = /class="trend-col"\s+class:([\w-]+)=/.exec(src);
-	assert.ok(match, `no \`class="trend-col" class:…\` column found in ${url.pathname}`);
+	const match = /class=\{\[\s*'trend-col',\s*\{ '([\w-]+)':/.exec(src);
+	assert.ok(match, `no \`class={['trend-col', { '…': … }]}\` column found in ${url.pathname}`);
 	return match[1];
 }
 

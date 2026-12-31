@@ -556,8 +556,7 @@
 			{#each visibleConnect as gated (gated.spec.provider)}
 				{const integration = $derived(uiFor(gated.spec.provider))}
 				<div
-					class="integration-card"
-					class:connected={integration.connected}
+					class={['integration-card', { connected: integration.connected }]}
 					data-testid="integration-{integration.provider}"
 				>
 					<div class="integration-icon" data-provider={integration.provider} aria-hidden="true">
@@ -652,9 +651,13 @@
 							</button>
 						{/if}
 						<button
-							class="btn"
-							class:btn-disconnect={integration.connected}
-							class:btn-connect={!integration.connected}
+							class={[
+								'btn',
+								{
+									'btn-disconnect': integration.connected,
+									'btn-connect': !integration.connected,
+								},
+							]}
 							aria-disabled={integration.loading}
 							onclick={() => toggle(integration)}
 						>

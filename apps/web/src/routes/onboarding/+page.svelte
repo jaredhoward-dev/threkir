@@ -489,7 +489,7 @@
 		     technology reads; this copy is for the eye. -->
 		<ol class="rail" aria-hidden="true">
 			{#each steps as id, i (id)}
-				<li class:rail-done={i + 1 < step} class:rail-now={i + 1 === step}>
+				<li class={{ 'rail-done': i + 1 < step, 'rail-now': i + 1 === step }}>
 					<span class="rail-mark">
 						{#if i + 1 < step}<span class="material-symbols">check</span>{:else}{i + 1}{/if}
 					</span>
@@ -562,8 +562,7 @@
 				>
 					<button
 						type="button"
-						class="choice unit-tile"
-						class:selected={preferredUnit === 'km'}
+						class={['choice unit-tile', { selected: preferredUnit === 'km' }]}
 						role="radio"
 						aria-checked={preferredUnit === 'km'}
 						onclick={() => (preferredUnit = 'km')}
@@ -577,8 +576,7 @@
 					</button>
 					<button
 						type="button"
-						class="choice unit-tile"
-						class:selected={preferredUnit === 'mi'}
+						class={['choice unit-tile', { selected: preferredUnit === 'mi' }]}
 						role="radio"
 						aria-checked={preferredUnit === 'mi'}
 						onclick={() => (preferredUnit = 'mi')}
@@ -606,8 +604,7 @@
 					{#each PRIMARY_GOAL_VALUES as v (v)}
 						<button
 							type="button"
-							class="choice goal-tile"
-							class:selected={primaryGoal === v}
+							class={['choice goal-tile', { selected: primaryGoal === v }]}
 							role="radio"
 							aria-checked={primaryGoal === v}
 							onclick={() => (primaryGoal = v)}
@@ -688,8 +685,10 @@
 					] as const as option (option.value)}
 						<button
 							type="button"
-							class="choice privacy-row"
-							class:selected={privacyDefault === option.value}
+							class={[
+								'choice privacy-row',
+								{ selected: privacyDefault === option.value },
+							]}
 							role="radio"
 							aria-checked={privacyDefault === option.value}
 							onclick={() => (privacyDefault = option.value)}
@@ -751,8 +750,7 @@
 					</div>
 					<button
 						type="button"
-						class="choice privacy-row"
-						class:selected={trackGym === true}
+						class={['choice privacy-row', { selected: trackGym === true }]}
 						role="checkbox"
 						aria-checked={trackGym === true}
 						onclick={() => (trackGym = trackGym !== true)}
@@ -766,8 +764,7 @@
 					</button>
 					<button
 						type="button"
-						class="choice privacy-row"
-						class:selected={trackNutrition === true}
+						class={['choice privacy-row', { selected: trackNutrition === true }]}
 						role="checkbox"
 						aria-checked={trackNutrition === true}
 						onclick={() => (trackNutrition = trackNutrition !== true)}

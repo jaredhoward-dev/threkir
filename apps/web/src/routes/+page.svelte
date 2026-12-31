@@ -205,8 +205,10 @@
 					{#each DEMO_SPLITS as split (split.km)}
 						<div class="chart-col">
 							<span
-								class="chart-bar"
-								class:chart-bar--best={split.seconds === splitFloor}
+								class={[
+									'chart-bar',
+									{ 'chart-bar--best': split.seconds === splitFloor },
+								]}
 								style="height: {splitHeight(split.seconds)}%"
 								data-grow="y"
 							></span>
@@ -233,7 +235,10 @@
 				{#each planWeeks as week, w (w)}
 					<div class="week">
 						{#each week as kind, d (d)}
-							<span class="day-slot" class:today={w === TODAY.week && d === TODAY.day}>
+							<span class={[
+								'day-slot',
+								{ today: w === TODAY.week && d === TODAY.day },
+							]}>
 								<span class="day day--{kind}" data-grow="y"></span>
 							</span>
 						{/each}
@@ -254,7 +259,7 @@
 	<ul class="platforms" {@attach reveal({ items: '.platform' })}>
 		{#each PLATFORMS as platform (platform.name)}
 			{const href = $derived(platformStoreHref(platform))}
-			<li class="platform" class:pending={!isLive(platform)}>
+			<li class={['platform', { pending: !isLive(platform) }]}>
 				{#if isLive(platform)}<span class="live-dot" aria-hidden="true"></span>{/if}
 				{#if href}
 					<!-- The name rides inside the link so its accessible name is "iOS Live", not a bare "Live". -->

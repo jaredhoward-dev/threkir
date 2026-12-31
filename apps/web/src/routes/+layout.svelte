@@ -573,8 +573,8 @@
 	<SignInUnread signInHref={signInUrl(page.url.pathname + page.url.search)} />
 {:else if auth.loggedIn}
 	<!-- Authenticated app shell -->
-	<div class="app-shell" class:sidebar-collapsed={sidebarCollapsed}>
-		<nav class="sidebar" class:collapsed={sidebarCollapsed}>
+	<div class={['app-shell', { 'sidebar-collapsed': sidebarCollapsed }]}>
+		<nav class={['sidebar', { collapsed: sidebarCollapsed }]}>
 			<div class="sidebar-head">
 				<a href="/dashboard" class="logo" aria-label="Threkir">
 					<img src={BRAND_URLS.logoMark} alt="" class="logo-mark" />
@@ -594,8 +594,7 @@
 					<li>
 						<a
 							href={item.href}
-							class="nav-link"
-							class:active={isActive(item.href, page.url.pathname)}
+							class={['nav-link', { active: isActive(item.href, page.url.pathname) }]}
 							style="--accent: var(--section-{item.section}); --accent-ink: var(--section-{item.section}-ink);"
 							title={sidebarCollapsed ? m(item.labelKey) : undefined}
 						>

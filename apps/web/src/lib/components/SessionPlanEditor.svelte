@@ -627,8 +627,7 @@
 				{#if block}
 					<button
 						type="button"
-						class="icon-btn"
-						class:active={open === blockId}
+						class={['icon-btn', { active: open === blockId }]}
 						aria-label={t('session.editBlock', { name: blockName })}
 						aria-expanded={open === blockId}
 						onclick={() => toggleOpen(blockId)}
@@ -713,8 +712,7 @@
 				<div class="movement" data-testid="session-movement">
 					<button
 						type="button"
-						class="movement-toggle"
-						class:open={open === itemId}
+						class={['movement-toggle', { open: open === itemId }]}
 						aria-expanded={open === itemId}
 						onclick={() => toggleOpen(itemId)}
 						data-testid="session-movement-row"
@@ -753,7 +751,7 @@
 									aria-describedby="{uid}-kind-hint"
 								>
 									{#each KINDS as [kind, labelKey] (kind)}
-										<label class:selected={item.kind === kind}>
+										<label class={{ selected: item.kind === kind }}>
 											<input
 												type="radio"
 												name="{uid}-{itemId}-kind"
@@ -848,7 +846,9 @@
 											data-testid="session-item-side-order"
 										>
 											{#each SIDE_ORDERS as [order, labelKey] (order)}
-												<label class:selected={item.side_order === order}>
+												<label class={{
+													selected: item.side_order === order,
+												}}>
 													<input
 														type="radio"
 														name="{uid}-{itemId}-side-order"

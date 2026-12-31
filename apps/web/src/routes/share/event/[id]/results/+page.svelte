@@ -181,8 +181,7 @@
 										{@attach tools.track(r.key)}
 										aria-rowindex={index + 2}
 										data-testid="public-results-row"
-										class:dnf={r.projection.status === 'dnf'}
-										class:held
+										class={{ dnf: r.projection.status === 'dnf', held }}
 									>
 										<td class="rank">{index + 1}</td>
 										<td>

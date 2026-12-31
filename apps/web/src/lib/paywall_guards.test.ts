@@ -297,7 +297,7 @@ test('the self-adjusting plan is a Pro perk the server gates, not a locked scree
 
 test('the Pro card leads with the self-adjusting plan and states a trial only as the store offers it', () => {
 	const page = read('src/routes/settings/upgrade/+page.svelte');
-	const card = page.match(/<article class="tier tier-pro"[\s\S]*?<\/article>/);
+	const card = page.match(/<article class=\{\['tier tier-pro',[\s\S]*?<\/article>/);
 	assert.ok(card, 'Could not locate the Pro card.');
 	const first = card![0].match(/<ul class="tier-features">\s*<li[^>]*>([\s\S]*?)<\/li>/);
 	assert.ok(first, 'The Pro card has no feature list.');

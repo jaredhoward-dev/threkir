@@ -1144,7 +1144,7 @@
 		<a href="/clubs" class="btn-secondary">{tr('clubHome.backToClubs')}</a>
 	</div>
 {:else}
-	<div class="page" class:realtime-ready={realtimeReady}>
+	<div class={['page', { 'realtime-ready': realtimeReady }]}>
 		<a class="back" href="/clubs" onclick={handleBack}>
 			<span class="material-symbols" aria-hidden="true">arrow_back</span>
 			{tr('clubHome.allClubs')}
@@ -1414,8 +1414,7 @@
 		<div class="tabs" role="tablist" aria-label={tr('clubHome.tablistLabel')} tabindex={-1} onkeydown={handleTablistKeydown}>
 			<button
 				role="tab"
-				class="tab"
-				class:active={tab === 'feed'}
+				class={['tab', { active: tab === 'feed' }]}
 				aria-selected={tab === 'feed'}
 				tabindex={tab === 'feed' ? 0 : -1}
 				onclick={() => setTab('feed')}
@@ -1424,8 +1423,7 @@
 			</button>
 			<button
 				role="tab"
-				class="tab"
-				class:active={tab === 'events'}
+				class={['tab', { active: tab === 'events' }]}
 				aria-selected={tab === 'events'}
 				tabindex={tab === 'events' ? 0 : -1}
 				onclick={() => setTab('events')}
@@ -1434,8 +1432,7 @@
 			</button>
 			<button
 				role="tab"
-				class="tab"
-				class:active={tab === 'members'}
+				class={['tab', { active: tab === 'members' }]}
 				aria-selected={tab === 'members'}
 				tabindex={tab === 'members' ? 0 : -1}
 				onclick={() => setTab('members')}
@@ -1444,8 +1441,7 @@
 			</button>
 			<button
 				role="tab"
-				class="tab"
-				class:active={tab === 'routes'}
+				class={['tab', { active: tab === 'routes' }]}
 				aria-selected={tab === 'routes'}
 				tabindex={tab === 'routes' ? 0 : -1}
 				onclick={() => setTab('routes')}
@@ -1454,8 +1450,7 @@
 			</button>
 			<button
 				role="tab"
-				class="tab"
-				class:active={tab === 'templates'}
+				class={['tab', { active: tab === 'templates' }]}
 				aria-selected={tab === 'templates'}
 				tabindex={tab === 'templates' ? 0 : -1}
 				onclick={() => setTab('templates')}
@@ -1464,8 +1459,7 @@
 			</button>
 			<button
 				role="tab"
-				class="tab"
-				class:active={tab === 'photos'}
+				class={['tab', { active: tab === 'photos' }]}
 				aria-selected={tab === 'photos'}
 				tabindex={tab === 'photos' ? 0 : -1}
 				onclick={() => setTab('photos')}
@@ -2056,7 +2050,7 @@
 				{#if setsRoles}
 					<SectionHeader label={tr('clubHome.changeRoleAria')} level={3} id="member-role-heading" class="role-heading" />
 				{/if}
-				<div class="member-list" class:one-column={setsRoles}>
+				<div class={['member-list', { 'one-column': setsRoles }]}>
 					{#each members as m (m.user_id)}
 						<div class="member">
 							<a href="/u/{m.user_id}" class="member-link">

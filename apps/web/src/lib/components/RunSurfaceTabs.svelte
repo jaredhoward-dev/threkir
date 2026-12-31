@@ -28,16 +28,16 @@
 <div class="run-surface-head" data-testid="run-surface-head">
 	<PageHeader title={m('nav.runs')} {actions} {help} flush testid="run-surface-header" />
 	<nav class="surface-tabs" aria-label={m('runSurface.label')}>
-		<a class="surface-tab" class:active={active === 'runs'} href="/runs" aria-current={active === 'runs' ? 'page' : undefined}>
+		<a class={['surface-tab', { active: active === 'runs' }]} href="/runs" aria-current={active === 'runs' ? 'page' : undefined}>
 			{m('runSurface.tabRuns')}
 		</a>
-		<a class="surface-tab" class:active={active === 'plans'} href="/plans" aria-current={active === 'plans' ? 'page' : undefined}>
+		<a class={['surface-tab', { active: active === 'plans' }]} href="/plans" aria-current={active === 'plans' ? 'page' : undefined}>
 			{m('runSurface.tabPlans')}
 		</a>
-		<a class="surface-tab" class:active={active === 'races'} href="/races" aria-current={active === 'races' ? 'page' : undefined}>
+		<a class={['surface-tab', { active: active === 'races' }]} href="/races" aria-current={active === 'races' ? 'page' : undefined}>
 			{m('runSurface.tabRacesCourses')}
 		</a>
-		<a class="surface-tab" class:active={active === 'routes'} href="/routes" aria-current={active === 'routes' ? 'page' : undefined}>
+		<a class={['surface-tab', { active: active === 'routes' }]} href="/routes" aria-current={active === 'routes' ? 'page' : undefined}>
 			{m('runSurface.tabRoutes')}
 		</a>
 	</nav>

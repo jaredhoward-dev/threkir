@@ -175,9 +175,10 @@
 					type={onSelect ? 'button' : undefined}
 					href={onSelect ? undefined : `/plans/${planId}/workouts/${wo.id}`}
 					onclick={onSelect ? () => onSelect(wo) : undefined}
-					class="cell has-workout"
-					class:out-month={!c.inMonth}
-					class:today={c.iso === today}
+					class={[
+						'cell has-workout',
+						{ 'out-month': !c.inMonth, today: c.iso === today },
+					]}
 					data-status={status}
 					style="--kind: {workoutKindMarkVar(wo.kind)}"
 					style:--wo-bg={look.bg}
@@ -213,10 +214,10 @@
 				</svelte:element>
 			{:else}
 				<div
-					class="cell"
-					class:out-month={!c.inMonth}
-					class:out-plan={!c.inPlan}
-					class:today={c.iso === today}
+					class={[
+						'cell',
+						{ 'out-month': !c.inMonth, 'out-plan': !c.inPlan, today: c.iso === today },
+					]}
 				>
 					<span class="day-num">{c.day}</span>
 				</div>

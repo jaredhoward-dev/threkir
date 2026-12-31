@@ -679,7 +679,7 @@
 						<span class="material-symbols" aria-hidden="true">favorite</span>{t('session.optCheckin')}
 					</li>
 				{/if}
-				<li class="visibility-chip" class:is-public={plan.is_public}>
+				<li class={['visibility-chip', { 'is-public': plan.is_public }]}>
 					<span class="material-symbols" aria-hidden="true">{plan.is_public ? 'public' : 'lock'}</span>
 					{plan.is_public ? t('session.public') : t('session.private')}
 				</li>

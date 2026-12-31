@@ -14,7 +14,7 @@
 	const meta = $derived(localizedGuideMeta(guide.slug, currentLocale()) ?? guide);
 </script>
 
-<a class="card-elevated guide-card" class:featured href="/learn/{guide.slug}">
+<a class={['card-elevated guide-card', { featured }]} href="/learn/{guide.slug}">
 	<span class="card-meta">
 		{#if category}
 			<span class="category-pill">{m(category.labelKey)}</span>

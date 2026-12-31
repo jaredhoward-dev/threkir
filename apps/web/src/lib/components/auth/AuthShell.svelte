@@ -37,7 +37,7 @@
 </script>
 
 <div class="auth-shell">
-	<aside class="auth-panel" class:auth-panel--bare={!panel}>
+	<aside class={['auth-panel', { 'auth-panel--bare': !panel }]}>
 		<div class="panel-topo" aria-hidden="true"></div>
 
 		<!-- Not aria-hidden: on a desktop viewport this is the page's only route
@@ -81,7 +81,7 @@
 		</div>
 	</aside>
 
-	<div class="auth-side" class:auth-side--wide={wide}>
+	<div class={['auth-side', { 'auth-side--wide': wide }]}>
 		{@render children()}
 	</div>
 </div>

@@ -629,7 +629,7 @@
 									: tr('groups.renamedLine', { name: senderName(x.sender_id), title: x.body })}
 						</p>
 					{:else}
-						<div class="line" class:mine>
+						<div class={['line', { mine }]}>
 							{#if !mine}
 								<Avatar
 									url={senderAvatar(x.sender_id)}
@@ -640,7 +640,7 @@
 									seedHue={hashHue(x.sender_id)}
 								/>
 							{/if}
-							<div class="bubble" class:mine class:unsent={x.unsent_at !== null} data-testid="dm-bubble" data-message-id={x.id}>
+							<div class={['bubble', { mine, unsent: x.unsent_at !== null }]} data-testid="dm-bubble" data-message-id={x.id}>
 								{#if !mine}<span class="sender" data-testid="group-sender">{senderName(x.sender_id)}</span>{/if}
 								{#if x.unsent_at !== null || (x.body === null && x.image_id === null)}
 									<span class="text placeholder">{tr('messages.unsentPlaceholder')}</span>

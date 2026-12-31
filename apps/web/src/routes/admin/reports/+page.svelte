@@ -538,8 +538,7 @@
 		<div class="tabs" role="group" aria-label={t('admin.reports.title')}>
 			<button
 				type="button"
-				class="tab"
-				class:active={view === 'pending'}
+				class={['tab', { active: view === 'pending' }]}
 				aria-pressed={view === 'pending'}
 				data-testid="admin-tab-pending"
 				bind:this={pendingTab}
@@ -547,8 +546,7 @@
 			>{t('admin.reports.tabPending')}</button>
 			<button
 				type="button"
-				class="tab"
-				class:active={view === 'resolved'}
+				class={['tab', { active: view === 'resolved' }]}
 				aria-pressed={view === 'resolved'}
 				data-testid="admin-tab-resolved"
 				onclick={() => showView('resolved')}
@@ -681,7 +679,10 @@
 										<div class="dispute-line" data-testid="admin-land-manager-row">
 											<span class="dispute-badge">{t('admin.reports.course.landManagerBadge')}</span>
 											<span class="muted">{t('admin.reports.course.receivedAgo', { when: formatRelativeTime(target.land_manager_since) })}</span>
-											<span class="muted deadline" class:overdue={due.overdue} data-testid="admin-land-manager-due">{due.text}</span>
+											<span class={[
+												'muted deadline',
+												{ overdue: due.overdue },
+											]} data-testid="admin-land-manager-due">{due.text}</span>
 										</div>
 									{/if}
 									{#if target.rights_holder_since}
@@ -689,7 +690,10 @@
 										<div class="dispute-line" data-testid="admin-rights-holder-row">
 											<span class="dispute-badge">{t('admin.reports.course.rightsHolderBadge')}</span>
 											<span class="muted">{t('admin.reports.course.receivedAgo', { when: formatRelativeTime(target.rights_holder_since) })}</span>
-											<span class="muted deadline" class:overdue={due.overdue} data-testid="admin-rights-holder-due">{due.text}</span>
+											<span class={[
+												'muted deadline',
+												{ overdue: due.overdue },
+											]} data-testid="admin-rights-holder-due">{due.text}</span>
 										</div>
 									{/if}
 									{#if target.organiser_dispute}
@@ -701,7 +705,12 @@
 												</span>
 											{/each}
 											{#if target.rename_deadline_at}
-												<span class="muted deadline" class:overdue={deadlinePassed(target.rename_deadline_at)}>
+												<span class={[
+													'muted deadline',
+													{
+														overdue: deadlinePassed(target.rename_deadline_at),
+													},
+												]}>
 													{deadlinePassed(target.rename_deadline_at)
 														? t('admin.reports.dispute.deadlinePassed', { date: formatDate(target.rename_deadline_at) })
 														: t('admin.reports.dispute.deadlineOn', { date: formatDate(target.rename_deadline_at) })}
@@ -897,12 +906,12 @@
 							<p class="muted">{t('admin.reports.course.panelHint')}</p>
 							{#if pendingLandManager}
 								{const due = $derived(landManagerDue(pendingLandManager))}
-								<p class="deadline" class:overdue={due.overdue}>{due.text}</p>
+								<p class={['deadline', { overdue: due.overdue }]}>{due.text}</p>
 							{/if}
 							{#if pendingRightsHolder}
 								{const due = $derived(rightsHolderDue(pendingRightsHolder))}
 								<p class="muted" data-testid="admin-rights-holder-hint">{t('admin.reports.course.rightsHolderHint')}</p>
-								<p class="deadline" class:overdue={due.overdue} data-testid="admin-rights-holder-panel-due">{due.text}</p>
+								<p class={['deadline', { overdue: due.overdue }]} data-testid="admin-rights-holder-panel-due">{due.text}</p>
 							{/if}
 							{#if detail.some((r) => r.contact_email)}
 								<p class="muted">{t('admin.reports.course.replyHint')}</p>
@@ -967,7 +976,10 @@
 						<h3>{t('admin.reports.dispute.panelTitle')}</h3>
 						<p class="muted">{t('admin.reports.dispute.panelHint')}</p>
 						{#if selected.rename_deadline_at}
-							<p class="deadline" class:overdue={deadlinePassed(selected.rename_deadline_at)}>
+							<p class={[
+								'deadline',
+								{ overdue: deadlinePassed(selected.rename_deadline_at) },
+							]}>
 								{deadlinePassed(selected.rename_deadline_at)
 									? t('admin.reports.dispute.deadlinePassed', { date: formatDate(selected.rename_deadline_at) })
 									: t('admin.reports.dispute.deadlineOn', { date: formatDate(selected.rename_deadline_at) })}

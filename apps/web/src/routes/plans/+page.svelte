@@ -312,8 +312,7 @@
 				<div class="activity-group" role="group" aria-label={m('plansPage.filterGroupLabel')}>
 					{#each statusFilters as f}
 						<button
-							class="activity-btn"
-							class:active={statusFilter === f.value}
+							class={['activity-btn', { active: statusFilter === f.value }]}
 							onclick={() => (statusFilter = f.value)}
 							aria-label={f.label()}
 							aria-pressed={statusFilter === f.value}
@@ -438,7 +437,7 @@
 				<!-- The card is not itself a link: it holds Abandon / Delete, and a
 				     button inside an <a> is an interactive element nested in another.
 				     The title link stretches over the card instead (.card-link::after). -->
-				<div class="card" class:card-active={isActive}>
+				<div class={['card', { 'card-active': isActive }]}>
 					<div class="card-head">
 						<h3><a class="card-link" href="/plans/{p.id}">{p.name}</a></h3>
 						{#if isUpcoming}

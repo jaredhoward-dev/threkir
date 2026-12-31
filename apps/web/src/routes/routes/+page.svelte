@@ -493,8 +493,7 @@
 							{#if auth.user?.id === route.user_id}
 								<button
 									type="button"
-									class="star-btn"
-									class:starred={route.is_starred}
+									class={['star-btn', { starred: route.is_starred }]}
 									title={route.is_starred
 										? m('routesPage.unstarTitle')
 										: m('routesPage.starTitle')}

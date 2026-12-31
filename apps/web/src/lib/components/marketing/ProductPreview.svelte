@@ -296,7 +296,7 @@
 			<nav class="rail">
 				<img class="rail-logo" src={BRAND_URLS.logoMark} alt="" width="28" height="28" />
 				{#each RAIL as icon, i (icon)}
-					<span class="rail-item" class:rail-item--on={i === 0}><span class="material-symbols">{icon}</span></span>
+					<span class={['rail-item', { 'rail-item--on': i === 0 }]}><span class="material-symbols">{icon}</span></span>
 				{/each}
 			</nav>
 
@@ -342,8 +342,7 @@
 						{#each DEMO_SPLITS as split (split.km)}
 							<div class="split">
 								<div
-									class="bar"
-									class:bar--best={split.seconds === fastest}
+									class={['bar', { 'bar--best': split.seconds === fastest }]}
 									style="height: {barHeight(split.seconds)}%"
 								></div>
 								<span class="split-km">{split.km}</span>

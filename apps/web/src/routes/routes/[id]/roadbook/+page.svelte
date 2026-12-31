@@ -497,14 +497,14 @@
 			</label>
 			<div class="model-toggle" role="group" aria-label={m('roadbook.pacingModel')}>
 				<button
-					class:active={model === 'effort'}
+					class={{ active: model === 'effort' }}
 					aria-pressed={model === 'effort'}
 					onclick={() => updateParam('model', pacingModelParam('effort'))}
 				>
 					{m('roadbook.modelEffort')}
 				</button>
 				<button
-					class:active={model === 'even'}
+					class={{ active: model === 'even' }}
 					aria-pressed={model === 'even'}
 					onclick={() => updateParam('model', pacingModelParam('even'))}
 				>
@@ -524,7 +524,7 @@
 			{/if}
 			<div class="model-toggle" role="group" aria-label={m('roadbook.fuel')}>
 				<button
-					class:active={fuelOn}
+					class={{ active: fuelOn }}
 					aria-pressed={fuelOn}
 					onclick={() => updateParam('fuel', fuelOn ? null : '1')}
 				>
@@ -532,7 +532,7 @@
 				</button>
 				{#if fuelOn}
 					<button
-						class:active={heatOn}
+						class={{ active: heatOn }}
 						aria-pressed={heatOn}
 						onclick={() => updateParam('heat', heatOn ? null : '1')}
 					>
@@ -540,7 +540,7 @@
 					</button>
 					{#if weightFluid}
 						<button
-							class:active={weightOn && consentedWeightKg != null}
+							class={{ active: weightOn && consentedWeightKg != null }}
 							aria-pressed={weightOn && consentedWeightKg != null}
 							disabled={consentedWeightKg == null}
 							aria-describedby="roadbook-weight-hint"

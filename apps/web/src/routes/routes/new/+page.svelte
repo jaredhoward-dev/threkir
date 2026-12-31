@@ -912,8 +912,7 @@
 		{#snippet routingNoticeBody()}
 			<div
 				bind:this={routingNotice}
-				class="routing-error"
-				class:routing-warning={routingErrorSeverity === 'warning'}
+				class={['routing-error', { 'routing-warning': routingErrorSeverity === 'warning' }]}
 				data-testid="route-builder-routing-notice"
 			>
 				<span class="material-symbols routing-error-icon" aria-hidden="true">
@@ -985,16 +984,14 @@
 				<legend class="section-label">{m('routeNew.surface')}</legend>
 				<div class="mode-buttons">
 					<button
-						class="mode-btn"
-						class:active={mode === 'road'}
+						class={['mode-btn', { active: mode === 'road' }]}
 						onclick={() => (mode = 'road')}
 					>
 						<span class="material-symbols" aria-hidden="true">directions_car</span>
 						{routeSurfaceLabel('road')}
 					</button>
 					<button
-						class="mode-btn"
-						class:active={mode === 'trail'}
+						class={['mode-btn', { active: mode === 'trail' }]}
 						onclick={() => (mode = 'trail')}
 					>
 						<span class="material-symbols" aria-hidden="true">forest</span>
@@ -1005,8 +1002,7 @@
 
 			<div class="control-group draw-group">
 				<button
-					class="mode-btn draw-btn"
-					class:active={drawMode}
+					class={['mode-btn draw-btn', { active: drawMode }]}
 					aria-pressed={drawMode}
 					aria-describedby="route-draw-hint"
 					data-testid="draw-mode-toggle"
@@ -1018,8 +1014,7 @@
 				<p class="builder-hint" id="route-draw-hint">{m('routeNew.drawShapeHint')}</p>
 				{#if artFidelity}
 					<div
-						class="art-match"
-						class:art-match-poor={artFidelity.verdict === 'poor'}
+						class={['art-match', { 'art-match-poor': artFidelity.verdict === 'poor' }]}
 						role="status"
 						data-testid="art-match"
 					>
@@ -1033,10 +1028,10 @@
 			<fieldset class="control-group">
 				<legend class="section-label">{m('routeNew.mapStyle')}</legend>
 				<div class="style-toggle">
-					<button class="style-btn" class:active={currentMapStyle === 'streets'} onclick={() => handleMapStyle('streets')}>{m('routeNew.streets')}</button>
+					<button class={['style-btn', { active: currentMapStyle === 'streets' }]} onclick={() => handleMapStyle('streets')}>{m('routeNew.streets')}</button>
 					{#if !tileOverrideActive}
-						<button class="style-btn" class:active={currentMapStyle === 'satellite'} onclick={() => handleMapStyle('satellite')}>{m('routeNew.satellite')}</button>
-						<button class="style-btn" class:active={currentMapStyle === 'terrain'} onclick={() => handleMapStyle('terrain')}>{m('routeNew.terrain')}</button>
+						<button class={['style-btn', { active: currentMapStyle === 'satellite' }]} onclick={() => handleMapStyle('satellite')}>{m('routeNew.satellite')}</button>
+						<button class={['style-btn', { active: currentMapStyle === 'terrain' }]} onclick={() => handleMapStyle('terrain')}>{m('routeNew.terrain')}</button>
 					{/if}
 				</div>
 			</fieldset>
@@ -1168,8 +1163,7 @@
 			<div class="visually-hidden" aria-live="polite" role="status" data-testid="waypoint-announce">{wpAnnounce}</div>
 
 			<button
-				class="target-btn"
-				class:active={showDistanceTarget}
+				class={['target-btn', { active: showDistanceTarget }]}
 				onclick={() => (showDistanceTarget = !showDistanceTarget)}
 			>
 				<span class="material-symbols">route</span>
@@ -1251,8 +1245,7 @@
 							<span class="point-unset">{m('routeNew.startUnset')}</span>
 						{/if}
 						<button
-							class="point-btn"
-							class:busy={locating.start}
+							class={['point-btn', { busy: locating.start }]}
 							onclick={() => { if (!locating.start) void useMyLocation('start'); }}
 							aria-label={m('routeNew.useMyLocationStart')}
 							aria-busy={locating.start}
@@ -1260,7 +1253,7 @@
 						>
 							<span class="material-symbols">my_location</span>
 						</button>
-						<button class="point-btn" class:active={pickingPoint === 'start'} onclick={() => pickOnMap('start')} aria-label={m('routeNew.pickStartOnMap')}>
+						<button class={['point-btn', { active: pickingPoint === 'start' }]} onclick={() => pickOnMap('start')} aria-label={m('routeNew.pickStartOnMap')}>
 							<span class="material-symbols">pin_drop</span>
 						</button>
 						{#if startPoint}
@@ -1308,8 +1301,7 @@
 							<span class="point-unset">{m('routeNew.endUnset')}</span>
 						{/if}
 						<button
-							class="point-btn"
-							class:busy={locating.end}
+							class={['point-btn', { busy: locating.end }]}
 							onclick={() => { if (!locating.end) void useMyLocation('end'); }}
 							aria-label={m('routeNew.useMyLocationEnd')}
 							aria-busy={locating.end}
@@ -1317,7 +1309,7 @@
 						>
 							<span class="material-symbols">my_location</span>
 						</button>
-						<button class="point-btn" class:active={pickingPoint === 'end'} onclick={() => pickOnMap('end')} aria-label={m('routeNew.pickEndOnMap')}>
+						<button class={['point-btn', { active: pickingPoint === 'end' }]} onclick={() => pickOnMap('end')} aria-label={m('routeNew.pickEndOnMap')}>
 							<span class="material-symbols">pin_drop</span>
 						</button>
 						{#if endPoint}
@@ -1537,8 +1529,10 @@
 										<li>
 											<button
 												type="button"
-												class="crossing-item"
-												class:selected={selectedCrossing === i}
+												class={[
+													'crossing-item',
+													{ selected: selectedCrossing === i },
+												]}
 												aria-current={selectedCrossing === i ? 'true' : undefined}
 												bind:this={crossingRows[i]}
 												onclick={() => showCrossing(i)}

@@ -221,7 +221,7 @@
 <div class="elevation-wrap">
 	<!-- Tooltip rail above the chart. Reserves vertical space at all
 	     times so the chart doesn't shift when a value lights up. -->
-	<div class="tooltip-rail" class:visible={crosshair != null}>
+	<div class={['tooltip-rail', { visible: crosshair != null }]}>
 		{#if crosshair}
 			<span class="tt-cell">
 				<span class="tt-label">{m('elevationProfile.distance')}</span>

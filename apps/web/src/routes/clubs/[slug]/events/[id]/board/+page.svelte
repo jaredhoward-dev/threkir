@@ -322,7 +322,9 @@
 					</thead>
 					<tbody>
 						{#each board as r (r.key)}
-							<tr data-testid="board-row" class:dnf={r.projection.status === 'dnf'}>
+							<tr data-testid="board-row" class={{
+								dnf: r.projection.status === 'dnf',
+							}}>
 								<td class="col-runner">
 									<strong>{runnerName(r)}</strong>
 									{#if r.bib}<span class="bib-tag">#{r.bib}</span>{/if}

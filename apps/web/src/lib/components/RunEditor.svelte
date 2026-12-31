@@ -250,8 +250,7 @@
 					type="button"
 					role="radio"
 					aria-checked={activityType === a}
-					class="chip"
-					class:active={activityType === a}
+					class={['chip', { active: activityType === a }]}
 					onclick={() => (activityType = a)}
 				>
 					{activityTypeLabel(a)}

@@ -78,12 +78,16 @@
 {/snippet}
 
 <div
-	class="list-card {extra}"
-	class:selected
-	class:dense
-	class:flush
-	class:trailing={trailing != null}
-	class:tappable={href != null || onclick != null}
+	class={[
+		`list-card ${extra}`,
+		{
+			selected,
+			dense,
+			flush,
+			trailing: trailing != null,
+			tappable: href != null || onclick != null,
+		},
+	]}
 	data-testid={testid}
 >
 	<div class="lc-top">

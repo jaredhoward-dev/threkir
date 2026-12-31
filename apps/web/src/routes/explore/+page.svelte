@@ -986,7 +986,7 @@
 	</div>
 {/if}
 
-<div class:under-header={headed}>
+<div class={{ 'under-header': headed }}>
 <MapBrowsePage
 	idPrefix="explore"
 	{headed}

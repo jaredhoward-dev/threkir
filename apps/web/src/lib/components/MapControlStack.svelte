@@ -120,8 +120,7 @@
 	{#if onlocate}
 		<button
 			type="button"
-			class="locate"
-			class:busy={locating}
+			class={['locate', { busy: locating }]}
 			aria-label={locateName}
 			aria-busy={locating}
 			aria-disabled={locating}

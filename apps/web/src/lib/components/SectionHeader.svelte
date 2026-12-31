@@ -72,13 +72,17 @@
 
 {#if trailing}
 	<div
-		class="section-header {extra}"
-		class:sh-title={title}
-		class:sh-eyebrow={!title}
-		class:sh-flush={flush}
-		class:sh-muted={tone === 'muted'}
-		class:sh-danger={tone === 'danger'}
-		class:sh-inherit={tone === 'inherit'}
+		class={[
+			`section-header ${extra}`,
+			{
+				'sh-title': title,
+				'sh-eyebrow': !title,
+				'sh-flush': flush,
+				'sh-muted': tone === 'muted',
+				'sh-danger': tone === 'danger',
+				'sh-inherit': tone === 'inherit',
+			},
+		]}
 		data-testid={testid}
 	>
 		{@render heading('section-header-heading', headingTestid)}

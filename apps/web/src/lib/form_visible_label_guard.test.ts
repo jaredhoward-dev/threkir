@@ -233,8 +233,14 @@ function attr(el: El, name: string): string | null {
 	return el.attrs.slice(from);
 }
 
+/// A class the element always has. `class={['a b', { c: on }]}`, the form a
+/// conditional class gives the attribute, has the ones its leading string
+/// lists; a conditional class is not one, as a `class:` directive never was.
 function hasClass(el: El, cls: string): boolean {
-	return (attr(el, 'class') ?? '').split(/\s+/).includes(cls);
+	const value = attr(el, 'class') ?? '';
+	const listed = /^\{\[\s*(?:'([^']*)'|`([^`]*)`)/.exec(value);
+	const fixed = listed ? (listed[1] ?? listed[2].replace(/\$\{[^}]*\}/g, ' ')) : value;
+	return fixed.split(/\s+/).includes(cls);
 }
 
 function hidden(el: El): boolean {
@@ -484,6 +490,14 @@ test('the scanner passes a wrapped field, a for/id pair and a captioned grid cel
 				`<div class="set-row wr"><select aria-label={t('a')}><option>1</option></select></div>`
 		),
 		[]
+	);
+	assert.deepEqual(
+		unlabelledControls(
+			`<div class={['set-head', { wr: on }]}><span class="set-cap">{t('a')}</span></div>` +
+				`<div class={['set-row', { wr: on }]}><select aria-label={t('a')}><option>1</option></select></div>`
+		),
+		[],
+		'a conditional class beside the static ones'
 	);
 	assert.deepEqual(
 		unlabelledControls(
