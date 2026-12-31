@@ -156,6 +156,7 @@ test.describe.serial('a posted group run on a park course (web)', () => {
 		const page = await ctx.newPage();
 		try {
 			await page.goto(`/events/${eventId}`);
+			await page.getByTestId('group-run-actions-trigger').click();
 			await page.getByTestId('group-run-edit').click();
 			const form = page.getByTestId('group-run-form');
 			await expect(form).toBeVisible();
@@ -171,6 +172,7 @@ test.describe.serial('a posted group run on a park course (web)', () => {
 			);
 			expect(cleared.park_course_id).toBeNull();
 
+			await page.getByTestId('group-run-actions-trigger').click();
 			await page.getByTestId('group-run-edit').click();
 			await form.getByTestId('event-park-course-search').fill(PARK_NAME);
 			const option = form.getByTestId('event-park-course-option').filter({ hasText: COURSE_NAME });

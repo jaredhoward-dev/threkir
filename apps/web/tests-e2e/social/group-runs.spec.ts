@@ -90,8 +90,16 @@ test.describe.serial('posting a group run without a club', () => {
 			await expect(page.getByTestId('group-run-unverified')).toBeVisible();
 			await expect(page.getByTestId('group-run-posted-by')).toHaveText('Posted by a runner, not a club');
 			await expect(page.getByTestId('group-run-host')).toHaveText(`Hosted by ${HOST_NAME}`);
-			await expect(page.getByTestId('group-run-edit')).toBeVisible();
-			await expect(page.getByTestId('report-event')).toHaveCount(0);
+			// Edit and Delete are rows of the page menu, as on the phone: never
+			// buttons under the RSVP.
+			await expect(page.getByTestId('group-run-delete')).toHaveCount(0);
+			await expect(page.getByRole('button', { name: 'Delete run' })).toHaveCount(0);
+			await page.getByTestId('group-run-actions-trigger').click();
+			const hostMenu = page.getByRole('menu', { name: 'More actions' });
+			await expect(hostMenu.getByTestId('group-run-edit')).toBeVisible();
+			await expect(hostMenu.getByTestId('group-run-delete')).toHaveAccessibleName('Delete run');
+			await expect(hostMenu.getByTestId('report-event')).toHaveCount(0);
+			await page.keyboard.press('Escape');
 
 			const row = await readRow(
 				'group run event',
@@ -142,6 +150,7 @@ test.describe.serial('posting a group run without a club', () => {
 			// The host deletes one of them from its page: a confirm, since it
 			// cannot be undone, and the host club goes with it.
 			await page.goto(`/events/${extra[0]}`);
+			await page.getByTestId('group-run-actions-trigger').click();
 			await page.getByTestId('group-run-delete').click();
 			await page.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).click();
 			await page.waitForURL(/\/dashboard$/, { timeout: 15_000 });
@@ -158,6 +167,7 @@ test.describe.serial('posting a group run without a club', () => {
 		const page = await ctx.newPage();
 		try {
 			await page.goto(`/events/${eventId}`);
+			await page.getByTestId('group-run-actions-trigger').click();
 			await page.getByTestId('group-run-edit').click();
 			const form = page.getByTestId('group-run-form');
 			await expect(form).toBeVisible();
@@ -181,6 +191,7 @@ test.describe.serial('posting a group run without a club', () => {
 		const page = await ctx.newPage();
 		try {
 			await page.goto(`/events/${eventId}`);
+			await page.getByTestId('group-run-actions-trigger').click();
 			await page.getByTestId('group-run-edit').click();
 			const form = page.getByTestId('group-run-form');
 			await expect(form).toBeVisible();
@@ -195,6 +206,7 @@ test.describe.serial('posting a group run without a club', () => {
 			);
 			expect(Number(row.pace_target_sec)).toBe(335.54);
 
+			await page.getByTestId('group-run-actions-trigger').click();
 			await page.getByTestId('group-run-edit').click();
 			await expect(form.getByTestId('group-run-pace-min')).toHaveValue('9');
 			await expect(form.getByTestId('group-run-pace-sec')).toHaveValue('0');
@@ -231,14 +243,17 @@ test.describe.serial('posting a group run without a club', () => {
 			await expect(page.getByTestId('group-run-page')).toBeVisible({ timeout: 15_000 });
 			await expect(page.getByTestId('group-run-meet-public')).toHaveText('The host made this meeting point public');
 			await expect(page.getByTestId('event-meet-point')).toBeVisible();
+			await page.getByTestId('group-run-actions-trigger').click();
 			await expect(page.getByTestId('report-event')).toBeVisible();
 			await expect(page.getByTestId('group-run-edit')).toHaveCount(0);
+			await page.keyboard.press('Escape');
 			await expect(page.getByRole('button', { name: /join/i })).toHaveCount(0);
 
 			await page.getByTestId('group-run-going').click();
 			await expect(page.getByTestId('group-run-going')).toHaveAttribute('aria-pressed', 'true');
 			await expect(page.getByTestId('group-run-going-count')).toHaveText('1 going');
 
+			await page.getByTestId('group-run-actions-trigger').click();
 			await page.getByTestId('report-event').click();
 			await expect(page.getByRole('dialog')).toBeVisible();
 		} finally {

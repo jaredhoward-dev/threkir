@@ -369,7 +369,7 @@ test('the run picker, the meeting point and the race photos say a read failed', 
 	assert.match(page, /details\.read\(fetchEventMeetPoint\(ev\.id\)\)/);
 	const run = read('routes/events/[id]/GroupRunView.svelte');
 	assert.match(run, /\{#if meetFailed\}/);
-	assert.match(run, /\{#if isHost && !meetFailed\}\s*<button[^>]*onclick=\{\(\) => \(gone \? undefined : \(showEdit = true\)\)\}/, 'an edit would carry no pin');
+	assert.match(run, /\.\.\.\(isHost && !meetFailed\s*\? \[\s*\{\s*id: 'edit',[^}]*onSelect: \(\) => \(showEdit = true\),\s*disabled: gone,/, 'an edit would carry no pin');
 	for (const path of ['routes/races/[id]/+page.svelte', 'routes/share/race/[id]/+page.svelte']) {
 		assert.match(read(path), /\{#if photosError !== null \|\| photos\.length > 0\}/, path);
 	}
