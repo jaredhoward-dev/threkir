@@ -2922,6 +2922,9 @@
 	/// buyer's own order for up to ~5s (the <5s pattern from /settings/upgrade
 	/// + paywall.md) before degrading to "processing, refresh shortly". Never
 	/// a false-failure toast — the money may already be taken.
+	///
+	/// Every reload here is in place: the skeleton would take the register box's
+	/// live regions with it, and they would come back already holding the text.
 	async function pollForPaidOrder() {
 		if (!event || !activeInstance) return;
 		const { id } = event;
@@ -2933,20 +2936,20 @@
 			// The money arrived and bought no place: the reload says why.
 			if (order?.refund_owed_at) {
 				paymentState = 'idle';
-				await load();
+				await load({ inPlace: true });
 				return;
 			}
 			if (order?.status === 'paid' && order.seated_at) {
 				paymentState = 'confirmed';
 				showToast(m('clubEvent.paymentConfirmed'), 'success');
-				await load();
+				await load({ inPlace: true });
 				return;
 			}
 			await new Promise((r) => setTimeout(r, 500));
 		}
 		paymentState = 'slow';
 		// Refresh once more so a late webhook is reflected without a manual reload.
-		await load();
+		await load({ inPlace: true });
 	}
 
 	/// Buyer self-cancel of their own registration (P2). The events-cancel EF
@@ -3391,7 +3394,7 @@
 					{/if}
 					<div class="metric">
 						<span class="label">{rsvpStatusLabel('going')}</span>
-						<span class="value">
+						<span class="value" data-testid="club-event-going-count">
 							{event.attendee_count ?? '—'}{event.capacity ? ` / ${event.capacity}` : ''}
 						</span>
 						{#if rsvpCounts.waitlisted > 0}
@@ -3518,7 +3521,6 @@
 						</p>
 					{/if}
 				{/snippet}
-				<!-- Both sit in a region the caller mounts before there is a place. -->
 				{#snippet registeredLine()}
 					<div class="register-status registered">
 						<span class="material-symbols" aria-hidden="true">check_circle</span>
@@ -3705,7 +3707,8 @@
 				{:else if !isPast && pricingKnown && viewerHasPaidSlot}
 					<div class="register-box" data-testid="register-box">
 						{@render refundPolicyLine()}
-						<div class="live-region" role="status">{@render registeredLine()}</div>
+						<!-- What this box is for, not a change in it, so no live region. -->
+						{@render registeredLine()}
 						<div class="live-region" role="status">
 							{#if refundPending}{@render refundPendingLine()}{/if}
 						</div>

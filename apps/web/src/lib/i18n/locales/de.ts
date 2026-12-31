@@ -639,6 +639,7 @@ export const messages = {
 	"groupRun.ended": "Für diesen Lauf stehen keine Termine mehr an.",
 	"groupRun.rsvpHeading": "Wer dabei ist",
 	"groupRun.goingCount": "{n, plural, one {# dabei} other {# dabei}}",
+	"groupRun.answerUnread": "Es konnte nicht geprüft werden, ob du bei diesem Lauf dabei bist.",
 	"groupRun.imGoing": "Ich bin dabei",
 	"groupRun.signInToGo": "Melde dich an, um zuzusagen",
 	"groupRun.edit": "Lauf bearbeiten",

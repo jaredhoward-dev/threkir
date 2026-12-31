@@ -7744,7 +7744,7 @@
   "sessionRepeatTimes": "{n, plural, one{{n} fois} other{{n} fois}}",
   "sessionRepeatTimesRest": "{n, plural, one{{n} fois} other{{n} fois}}, {seconds} s de repos",
   "sessionRepeatAlternate": "gauche puis droite à chaque fois",
-  "sessionRepeatHalfway": "tout à gauche, puis tout à droite",
+  "sessionRepeatHalfway": "toutes à gauche, puis toutes à droite",
   "sessionBlockMinutes": "{minutes} min",
   "sessionPublic": "Public",
   "sessionPrivate": "Privé",

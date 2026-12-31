@@ -26,6 +26,11 @@
 
 import { SIGN_IN_UNREAD } from '../core/supabase_error';
 
+/// Nobody is signed in any more, so the write was not sent. A caller is told
+/// (nothing will send it), but it says nothing about the change itself, so a
+/// drain keeps the queue.
+export const SIGNED_OUT = 'signed_out';
+
 export type SettingsWriteFailure = 'transport' | 'rejected';
 
 /// The shape of a `supabase-js` result, narrowed to the two fields the
@@ -98,7 +103,8 @@ export async function drainQueue<T>(
 		try {
 			await push(queue[i]);
 		} catch (err) {
-			if (failureOf(err) === 'rejected') continue;
+			const signedOut = err instanceof SettingsWriteError && err.code === SIGNED_OUT;
+			if (failureOf(err) === 'rejected' && !signedOut) continue;
 			return queue.slice(i);
 		}
 	}

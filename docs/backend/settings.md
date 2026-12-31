@@ -396,11 +396,25 @@ Some per-device prefs are **never** synced to `user_settings` / `user_device_set
   [`settings_lock.ts`](../../apps/web/src/lib/settings/settings_lock.ts)),
   inside the tab's own one-at-a-time order. One tab sends at a time, and each
   reads the queue again once it holds the lock: a tab that loads while another
-  tab's change is in flight waits and then finds it gone; a change another
-  tab's drain already sent is not sent again by the tab that made it; and a
-  change still waiting sends its queue entry as it then stands, without the
-  keys a later change from another tab has landed since. A change storage
-  refused to queue exists in its own tab only and is always sent. Where
+  tab's change is in flight waits and then finds it gone, and a change still
+  waiting sends its queue entry as it then stands, without the keys a later
+  change from another tab has landed since. **Sent is a record, not an
+  absence:** ids that need no send any more go into
+  `settings_cache_sent_<userId>_<deviceId>` (the newest 200) under the lock,
+  before their entries leave the queue. A tab whose change is in the record
+  does not send it; one whose entry is missing without a record sends it from
+  memory, because tabs append outside the lock and one write of the list can
+  cross another, and because storage can refuse an entry. A replay the server
+  refused is not recorded, so the tab that made the change sends it and can say
+  it was refused. The queue is rewritten in one `setItem`, computed again when
+  another tab wrote it meanwhile. **The lock is never held for long:** one send
+  ends within `PUSH_LIMIT_MS` (10 s), counts as not sent, and leaves the change
+  queued; `loadSettings` asks for the lock only when there is something to
+  drain and waits `DRAIN_WAIT_MS` (3 s) at most, returning bags that already
+  show what is queued. **Only as its own account:** a send reads the sign-in
+  first and carries that token, so a change made under one account is never
+  merged into another; it stays in its own account's queue. A sign-out in the
+  tab drops what was waiting along with the queue. Where
   `navigator.locks` is missing, or refuses the request before the task ran,
   the in-tab order is all there is, as before. Pinned by
   `settings_tabs.test.ts` (two instances of the module over one cache and a
@@ -447,8 +461,8 @@ Some per-device prefs are **never** synced to `user_settings` / `user_device_set
   landed write supersedes only the entries ahead of it, goal by goal for
   `run_goals`, with goals stored after an older queued clear queued again
   behind it. `loadSettings` does not stamp the cache with rows it read
-  before a write settled or while one is still out: that write's own
-  answer is the newer bag. **Only a transport
+  before a write settled, here or in another tab, or while one is still out:
+  that write's own answer is the newer bag. **Only a transport
   failure stays queued** ([`settings_write.ts`](../../apps/web/src/lib/settings/settings_write.ts),
   decisions §559): a write PostgREST *refused* — an RLS denial, a CHECK
   violation, an expired JWT — rolls the optimistic cache entry back,

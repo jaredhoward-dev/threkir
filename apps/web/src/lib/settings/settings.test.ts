@@ -17,6 +17,14 @@ let onMerge: (call: number, changes: PrefsBag) => Promise<Answer> | Answer = () 
 let serverPrefs: PrefsBag = {};
 let afterRead: () => Promise<void> = async () => {};
 
+type Session = { user: { id: string }; access_token: string } | null;
+let signedInAs: string | null = 'user-1';
+let getSession: () => Promise<{ data: { session: Session }; error: unknown }>;
+const readSignIn = async (): Promise<{ data: { session: Session }; error: unknown }> => ({
+	data: { session: signedInAs === null ? null : { user: { id: signedInAs }, access_token: `token-${signedInAs}` } },
+	error: null,
+});
+
 const read = {
 	select: () => read,
 	eq: () => read,
@@ -30,9 +38,18 @@ const read = {
 
 (globalThis as { __settingsTestSupabase?: unknown }).__settingsTestSupabase = {
 	from: () => read,
-	rpc: async (_name: string, params: { p_changes: PrefsBag }) => {
-		merges.push(params.p_changes);
-		return onMerge(merges.length, params.p_changes);
+	auth: { getSession: () => getSession() },
+	rpc: (_name: string, params: { p_changes: PrefsBag }) => {
+		const request = {
+			setHeader: () => {
+				return request;
+			},
+			abortSignal: async () => {
+				merges.push(params.p_changes);
+				return onMerge(merges.length, params.p_changes);
+			},
+		};
+		return request;
 	},
 };
 
@@ -42,7 +59,7 @@ Object.defineProperty(globalThis, 'BroadcastChannel', { value: undefined, config
 
 registerHooks({
 	resolve(specifier, context, nextResolve) {
-		if (specifier.endsWith('/core/supabase')) {
+		if (/\/(core\/)?supabase$/.test(specifier) && !specifier.startsWith('@')) {
 			return {
 				url: 'data:text/javascript,export const supabase = globalThis.__settingsTestSupabase;',
 				shortCircuit: true,
@@ -74,6 +91,8 @@ beforeEach(() => {
 	settings.__setCacheForTests(cache);
 	deviceId = settings.getDeviceId();
 	merges = [];
+	signedInAs = user;
+	getSession = readSignIn;
 	serverPrefs = {};
 	afterRead = async () => {};
 	onMerge = () => offline;
@@ -183,6 +202,7 @@ test('a refused change made before the server ever answered keeps the change wai
 		return { data: null, error: { message: 'check', code: '23514' }, status: 400 };
 	};
 	const cold = 'user-never-loaded';
+	signedInAs = cold;
 	const refused = updateUniversal(cold, { privacy_default: 'nobody' });
 	const waiting = updateUniversal(cold, { locale: 'fr' });
 	older.open();
@@ -312,4 +332,67 @@ test('a stored key supersedes only its own bag, goal by goal, and never the week
 		['locale'],
 		['locale', 'new_weekly_goal'],
 	]);
+});
+
+test('a change that removes a key keeps the removal while it is queued', async () => {
+	await updateUniversal(user, { map_style: undefined });
+	assert.deepEqual(JSON.parse(JSON.stringify(inQueue())), [{ map_style: null }], 'JSON storage drops an undefined key');
+});
+
+test('a load with nothing to send returns at once, whatever this tab is still sending', async () => {
+	const held = gate();
+	onMerge = async (_call, changes) => {
+		await held.passed;
+		return { data: { ...changes }, error: null };
+	};
+	const write = updateUniversal(user, { locale: 'fr' });
+	await tick();
+	assert.equal((await loadSettings(user)).universal.locale, 'fr');
+	assert.deepEqual(merges, [{ locale: 'fr' }]);
+	held.open();
+	await write;
+});
+
+test('a queued change the server refuses on replay leaves the queue and the screen', async () => {
+	serverPrefs = { locale: 'en' };
+	cache.appendPending(user, deviceId, { id: 'a', isDevice: false, changes: { locale: 'xx' } });
+	onMerge = () => ({ data: null, error: { message: 'check', code: '23514' }, status: 400 });
+	assert.equal((await loadSettings(user)).universal.locale, 'en');
+	assert.deepEqual(inQueue(), []);
+	assert.deepEqual(cache.readSent(user, deviceId), [], 'a refused change is not recorded as sent');
+});
+
+test('a queued weekly goal is shown once on a load that finds a change still being sent', async () => {
+	const claim = { id: 'g1', distance_m: 5000, entry: { distance_m: 5000 } };
+	await updateUniversal(user, { new_weekly_goal: claim });
+	const shown = cache.readUniversal(user);
+	const held = gate();
+	onMerge = async () => {
+		await held.passed;
+		return offline;
+	};
+	const write = updateUniversal(user, { locale: 'fr' });
+	await tick();
+	const load = loadSettings(user);
+	await tick();
+	held.open();
+	await write;
+	assert.deepEqual((await load).universal, { ...shown, locale: 'fr' });
+});
+
+test('with nobody signed in a change is refused to the caller, and a drain keeps the queue', async () => {
+	signedInAs = null;
+	await assert.rejects(updateUniversal(user, { locale: 'fr' }), { code: 'signed_out' });
+	assert.deepEqual(inQueue(), []);
+	cache.appendPending(user, deviceId, { id: 'a', isDevice: false, changes: { locale: 'de' } });
+	await loadSettings(user);
+	assert.deepEqual(merges, []);
+	assert.deepEqual(inQueue(), [{ locale: 'de' }]);
+});
+
+test('a sign-in that could not be refreshed keeps the change queued', async () => {
+	getSession = async () => ({ data: { session: null }, error: new Error('refresh failed') });
+	await updateUniversal(user, { locale: 'fr' });
+	assert.deepEqual(merges, []);
+	assert.deepEqual(inQueue(), [{ locale: 'fr' }]);
 });

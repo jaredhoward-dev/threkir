@@ -29633,7 +29633,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get sessionRepeatAlternate => 'gauche puis droite à chaque fois';
 
   @override
-  String get sessionRepeatHalfway => 'tout à gauche, puis tout à droite';
+  String get sessionRepeatHalfway => 'toutes à gauche, puis toutes à droite';
 
   @override
   String sessionBlockMinutes(int minutes) {
