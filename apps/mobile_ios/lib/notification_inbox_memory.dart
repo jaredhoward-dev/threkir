@@ -1,4 +1,5 @@
 import 'package:api_client/api_client.dart';
+import 'package:core_models/core_models.dart';
 
 /// The notifications list the signed-in runner last loaded, kept for the
 /// session so the inbox opens on it while the fresh read runs. Memory only:

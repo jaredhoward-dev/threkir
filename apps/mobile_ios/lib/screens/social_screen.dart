@@ -219,7 +219,14 @@ class _SocialScreenState extends State<SocialScreen>
             mainAxisSize: MainAxisSize.min,
             children: [
               HubTitleActions(actions: _actions, tab: tab),
-              HubMenu(actions: _actions, tab: tab, tooltip: l10n.commonMore),
+              // The seat stays on a tab with no menu, so Messages and the
+              // bell do not move from tab to tab.
+              ConstrainedBox(
+                constraints: const BoxConstraints(
+                    minWidth: kMinInteractiveDimension),
+                child: HubMenu(
+                    actions: _actions, tab: tab, tooltip: l10n.commonMore),
+              ),
             ],
           ),
         ),

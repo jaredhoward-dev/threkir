@@ -217,6 +217,8 @@ void main() {
     expect(find.byType(FloatingActionButton), findsNothing, reason: 'Feed');
     final more = find.descendant(
         of: find.byType(HubMenu), matching: find.byTooltip('More'));
+    final messages = find.byKey(const ValueKey('social-messages'));
+    final messagesLeft = tester.getRect(messages).left;
 
     for (final (label, row) in [
       ('Clubs', ('clubs-new-club', 'New club')),
@@ -230,6 +232,8 @@ void main() {
       await _settle(tester);
       await tester.pump(const Duration(milliseconds: 400));
       expect(find.byType(FloatingActionButton), findsNothing, reason: label);
+      expect(tester.getRect(messages).left, messagesLeft,
+          reason: 'Messages moved on $label');
       if (row == null) continue;
       final (key, text) = row;
       expect(find.text(text), findsNothing,
