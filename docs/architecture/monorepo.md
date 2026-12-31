@@ -421,7 +421,7 @@ Type checking is handled by `svelte-check`:
 
 ```bash
 cd apps/web
-pnpm check        # Type-check all Svelte and TypeScript files
+pnpm check        # Type-check all Svelte and TypeScript files; a compiler warning fails it too
 pnpm check:watch  # Watch mode
 ```
 

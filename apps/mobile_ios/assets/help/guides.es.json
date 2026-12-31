@@ -937,7 +937,7 @@
           },
           {
             "type": "p",
-            "text": "En la app móvil, toca **Crear evento** en la pestaña **Eventos** del club y elige **Semanal**, **Quincenal** o **Mensual** en **Repetición**. El móvil repite el evento el mismo día de la semana que su fecha de inicio y no tiene fecha de fin ni número de ocurrencias, así que usa la web si la serie tiene que terminar."
+            "text": "En la app móvil, toca **Crear evento** en la pestaña **Eventos** del club y elige **Semanal**, **Quincenal** o **Mensual** en **Repetición**. Una serie semanal o quincenal creada en el móvil se repite el mismo día de la semana que su fecha de inicio, así que usa la web para elegir otros días. La serie termina igual que en la web: indica **Termina el**, **Termina tras** o ambos, o deja los dos vacíos y seguirá repitiéndose."
           }
         ]
       },
@@ -951,13 +951,13 @@
           {
             "type": "steps",
             "items": [
-              "Abre el evento y usa **Elige una ocurrencia** para escoger la fecha. Se muestran las próximas fechas, y **Mostrar las 12 próximas** (el número indica cuántas fechas quedan) despliega todas las fechas del próximo año.",
+              "Abre el evento y escoge la fecha en **Elige una ocurrencia**, que en la app móvil aparece como **ELIGE UNA OCURRENCIA**. En la web se muestran las próximas fechas, y **Mostrar las 12 próximas** (el número indica cuántas fechas quedan) despliega todas las fechas del próximo año. La app móvil muestra desde el principio todas las fechas del próximo año.",
               "Elige **Me apunto**, **Quizás** o **No puedo** para esa fecha."
             ]
           },
           {
             "type": "p",
-            "text": "Para añadir las fechas a tu propio calendario, selecciona **Añadir al calendario**. En una serie puedes elegir **Añadir esta fecha** para una sola fecha o **Añadir toda la serie** para todas."
+            "text": "Para añadir las fechas a tu propio calendario, selecciona **Añadir al calendario**: en la web está en el menú **Acciones del evento**, en la parte superior del evento, y en la app móvil es un botón en la pantalla del evento. En una serie puedes elegir **Añadir esta fecha** para una sola fecha o **Añadir toda la serie** para todas."
           }
         ]
       },
@@ -971,19 +971,19 @@
           {
             "type": "steps",
             "items": [
-              "Abre el evento en la web y elige la fecha que tienes que cancelar.",
-              "Abre el menú **Más acciones** junto al nombre del evento y selecciona **Cancelar esta ocurrencia**.",
+              "Abre el evento, en la web o en la app móvil, y elige la fecha que tienes que cancelar.",
+              "En la web, abre **Acciones del evento**, en la parte superior del evento, y selecciona **Cancelar esta ocurrencia**. En la app móvil, abre el menú ⋮, en la parte superior de la pantalla del evento, y toca **Cancelar esta ocurrencia**.",
               "Añade un **Motivo (opcional)**, como un recorrido inundado o un día festivo, y confirma. Selecciona **Mantener** si cambias de opinión."
             ]
           },
           {
             "type": "p",
-            "text": "Todas las personas que confirmaron su asistencia a esa fecha, tanto si iban, como si respondieron quizás o estaban en lista de espera, reciben una notificación. La fecha muestra **Esta ocurrencia se canceló.** y nadie puede confirmar asistencia a ella. Para recuperarla, abre la fecha y selecciona **Restablecer esta ocurrencia**."
+            "text": "Todas las personas que confirmaron su asistencia a esa fecha, tanto si iban, como si respondieron quizás o estaban en lista de espera, reciben una notificación. La fecha muestra **Esta ocurrencia se canceló.** y nadie puede confirmar asistencia a ella. Para recuperarla, selecciona **Restablecer esta ocurrencia**: en la web está debajo de ese mensaje y junto a cada fecha en la lista **Sesiones canceladas** que ven los organizadores, y en la app móvil es un botón en la pantalla de la fecha cancelada. El selector de fechas de la app móvil no muestra las fechas canceladas, así que, si ya no puedes llegar a ella desde ahí, restablécela en la web."
           },
           {
             "type": "note",
             "tone": "caution",
-            "text": "Cancelar y restablecer una fecha solo se puede hacer en la web. **Eliminar evento** elimina todas las ocurrencias de la serie, no solo una."
+            "text": "Para cancelar todas las fechas que quedan, selecciona **Cancelar toda la serie**, que está en **Acciones del evento** en la web y en el menú ⋮ en la app móvil: la serie termina en ese momento y se avisa a todas las personas que respondieron a una fecha próxima. **Eliminar evento** elimina todas las ocurrencias de la serie, no solo una."
           },
           {
             "type": "note",
@@ -1297,7 +1297,9 @@
       "paid-rail-live"
     ],
     "platforms": [
-      "web"
+      "web",
+      "android",
+      "ios"
     ],
     "routes": [
       "/clubs/[slug]/events/[id]"
@@ -1313,7 +1315,7 @@
           },
           {
             "type": "p",
-            "text": "Cancelar es cosa de los administradores y organizadores de eventos del club, y se hace en la web. Las clases gratuitas se cancelan igual, solo que sin reembolsos."
+            "text": "Cancelar es cosa de los administradores y organizadores de eventos del club, en la web o en la app móvil. Las clases gratuitas se cancelan igual, solo que sin reembolsos."
           }
         ]
       },
@@ -1323,9 +1325,9 @@
           {
             "type": "steps",
             "items": [
-              "Abre la clase en la web. Si se repite, usa **Elige una ocurrencia** para escoger la fecha que vas a cancelar.",
-              "Abre el menú **Más acciones** junto al nombre de la clase y elige **Cancelar esta ocurrencia**.",
-              "El cuadro de diálogo explica que solo se cancela esta ocurrencia y que el resto de la serie no se ve afectado. En una clase de pago añade: **Todas las personas inscritas en esta ocurrencia reciben el reembolso completo, sea cual sea la política de reembolso.**",
+              "Abre la clase, en la web o en la app móvil. Si se repite, usa **Elige una ocurrencia** para escoger la fecha que vas a cancelar.",
+              "En la web, abre **Acciones del evento**, en la parte superior de la clase, y pulsa **Cancelar esta ocurrencia**. En la app móvil, abre el menú ⋮, en la parte superior de la pantalla de la clase, y toca **Cancelar esta ocurrencia**.",
+              "El cuadro de diálogo explica que solo se cancela esta ocurrencia y que el resto de la serie no se ve afectado. En la web, en una clase de pago añade: **Todas las personas inscritas en esta ocurrencia reciben el reembolso completo, sea cual sea la política de reembolso.** El cuadro de diálogo de la app móvil siempre dice: **Quien haya pagado recibe el reembolso completo, sea cual sea la política de reembolso.**",
               "Si quieres, añade un **Motivo (opcional)** y vuelve a pulsar **Cancelar esta ocurrencia** para confirmar, o **Mantener** para echarte atrás."
             ]
           },
@@ -1371,7 +1373,7 @@
         "blocks": [
           {
             "type": "p",
-            "text": "**Cancelar esta ocurrencia** solo se ofrece en una clase que se repite; una clase única tiene **Cancelar evento** en el mismo menú. Para cancelar una serie completa de una vez, elige ahí **Cancelar toda la serie**: se cancela cada próxima ocurrencia que tenga inscripciones y todas las personas que pagaron reciben el reembolso íntegro."
+            "text": "Una clase única tiene **Cancelar evento** en lugar de **Cancelar esta ocurrencia**, y funciona igual. Para cancelar todas las fechas que quedan de una clase que se repite, usa **Cancelar toda la serie**, en el mismo sitio en la web y en la app móvil: la serie termina, se cancela cada próxima ocurrencia a la que alguien respondió y todas las personas inscritas en alguna reciben el reembolso completo."
           },
           {
             "type": "note",
@@ -1815,7 +1817,7 @@
           {
             "type": "steps",
             "items": [
-              "Abre el evento en la web, donde dice **Estás inscrito**. Abre el menú **Más acciones** junto al nombre del evento y elige **Cancelar inscripción**.",
+              "Abre el evento en la web, donde dice **Estás inscrito**. Abre **Acciones del evento**, en la parte superior del evento, y elige **Cancelar inscripción**.",
               "Lee el cuadro de diálogo. Dentro del plazo de reembolso indica que se te reembolsará en tu método de pago original y que tu plaza queda libre para alguien de la lista de espera.",
               "Pulsa **Cancelar inscripción** para continuar, o **Conservar mi plaza** para echarte atrás."
             ]
@@ -1944,7 +1946,7 @@
           },
           {
             "type": "p",
-            "text": "¿Has cambiado de opinión mientras esperas? Abre el menú **Más acciones** junto al nombre del evento y elige **Salir de la lista de espera**. Te avisa de que perderás tu puesto en la cola; si vuelves a apuntarte más tarde, pasas al final. Si ya se te está guardando una plaza y no la quieres, deja que la reserva caduque."
+            "text": "¿Has cambiado de opinión mientras esperas? Abre **Acciones del evento**, en la parte superior del evento, y elige **Salir de la lista de espera**. Te avisa de que perderás tu puesto en la cola; si vuelves a apuntarte más tarde, pasas al final. Si ya se te está guardando una plaza y no la quieres, deja que la reserva caduque."
           }
         ]
       },
@@ -3140,7 +3142,7 @@
           },
           {
             "type": "p",
-            "text": "Las líneas aparecen en cuanto el evento se guarda con al menos un recorrido. Abre el evento, elige **Editar evento** y busca **Líneas de salida y meta**. Cada recorrido tiene un mapa y una fila por línea, que indica de dónde viene la línea: **De la ruta**, **Colocada por un organizador** o **Ninguna**."
+            "text": "Las líneas aparecen en cuanto el evento se guarda con al menos un recorrido. Abre el evento, abre **Acciones del evento** en la parte superior, elige **Editar evento** y busca **Líneas de salida y meta**. Cada recorrido tiene un mapa y una fila por línea, que indica de dónde viene la línea: **De la ruta**, **Colocada por un organizador** o **Ninguna**."
           },
           {
             "type": "note",
@@ -4280,7 +4282,7 @@
               "La página del evento nombra el recorrido y abre su página. **Tiempos del recorrido en esta salida** muestra los tiempos que hicieron en el recorrido las personas que van a la salida, desde 30 minutos antes de la salida hasta 2 horas después. Son tiempos, no puestos de carrera, y solo ves los tiempos de las carreras que puedes ver.",
               "En una salida semanal, la lista mantiene los tiempos de la última salida durante un día y después pasa a la semana siguiente.",
               "La página de un recorrido muestra las próximas cinco quedadas en él en **Quedadas en este recorrido**, y la página de un parque muestra las del parque en **Quedadas en este parque**. Si hay más de cinco, un botón debajo de la lista muestra las siguientes.",
-              "Para cambiar el recorrido más adelante, edita el evento, o selecciona **Quitar recorrido** para quitarlo. En el teléfono, quien organiza encuentra **Editar evento** en la pantalla del evento."
+              "Para cambiar el recorrido más adelante, edita el evento, o selecciona **Quitar recorrido** para quitarlo. Quien organiza encuentra **Editar evento** en el menú **Acciones del evento**, en la parte superior del evento, en la web, y en la pantalla del evento en el teléfono."
             ]
           }
         ]
@@ -4569,7 +4571,7 @@
               "Nunca mueve el día de tu carrera.",
               "Nunca toca la puesta a punto, las semanas más suaves antes de tu carrera, ni la semana de la carrera.",
               "Nunca cambia días que ya han pasado.",
-              "Nunca cambia un plan que te dio tu entrenador sin avisarle."
+              "Nunca cambia un plan que te dio tu entrenador sin avisarle. Mientras siga siendo tu entrenador, puede ver qué ha cambiado, pero solo tú puedes conservar la semana original."
             ]
           },
           {

@@ -1687,6 +1687,37 @@
   "@profileNotifDataExportExpired": {
     "description": "Notification line for a finished data export that was removed after 7 days"
   },
+  "profileNotifExportNamedReady": "{name} : votre téléchargement est prêt",
+  "@profileNotifExportNamedReady": {
+    "description": "Notification line for a finished export, led by the name the Download my data screen gives that export",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "profileNotifExportNamedFailed": "{name} : nous n'avons pas pu préparer votre téléchargement. Réessayez depuis les réglages",
+  "@profileNotifExportNamedFailed": {
+    "description": "Notification line for an export that could not be made, led by the name the Download my data screen gives that export",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "profileNotifExportNamedExpired": "{name} : votre téléchargement a été supprimé après 7 jours. Demandez-en un nouveau quand vous voulez",
+  "@profileNotifExportNamedExpired": {
+    "description": "Notification line for a finished export removed after 7 days, led by the name the Download my data screen gives that export",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "exportNameGpxZip": "Export cloud (zip GPX)",
+  "@exportNameGpxZip": {
+    "description": "Name of the GPX zip export in a notification; the web Download my data screen's button label, which the phone has no button for"
+  },
   "profileNotifStravaRunRemoved": "Vous avez supprimé une course sur Strava, elle a donc été retirée ici aussi. Elle sera effacée définitivement sous 2 jours, même si vous la restaurez",
   "@profileNotifStravaRunRemoved": {
     "description": "Notification line for a run moved to Recently deleted because its activity was deleted on Strava"
@@ -1818,7 +1849,7 @@
   "clubDetailNoEventsAdmin": "Aucun événement à venir. Touchez Créer pour en ajouter un.",
   "clubDetailNoEvents": "Aucun événement à venir.",
   "clubDetailCreateEvent": "Créer un événement",
-  "clubDetailGoing": "Présent",
+  "clubDetailGoing": "Participe",
   "clubDetailApproveFailed": "Échec de l'approbation : {error}",
   "clubDetailDenyFailed": "Échec du refus : {error}",
   "clubDetailPendingRequests": "Demandes en attente ({count})",
@@ -1901,7 +1932,7 @@
   "eventRsvpWaitlisted": "En liste d'attente",
   "eventRsvpGoing": "Je participe",
   "eventRsvpMaybe": "Peut-être",
-  "eventRsvpDeclined": "Pas dispo",
+  "eventRsvpDeclined": "Je ne peux pas",
   "eventGiveUpPlaceTitle": "Renoncer à votre place ?",
   "eventGiveUpPlaceBody": "Vous ne participerez plus et votre place sera libérée pour une personne de la liste d'attente. L'événement est désormais payant : pour revenir plus tard, il faudra payer une place.",
   "eventGiveUpPlaceConfirm": "Renoncer à ma place",
@@ -3038,7 +3069,7 @@
   "gearTitle": "Équipement",
   "gearAddGear": "Ajouter un équipement",
   "gearDeleteTitle": "Supprimer l'équipement ?",
-  "gearDeleteBody": "Supprimer « {name} » ? L'historique de kilométrage des courses passées sera perdu. Mettez-le plutôt à la retraite pour conserver les enregistrements.",
+  "gearDeleteBody": "Supprimer « {name} » ? L'historique de kilométrage des courses passées sera perdu. Retirez-le plutôt pour conserver les enregistrements.",
   "gearCancel": "Annuler",
   "gearDelete": "Supprimer",
   "gearDeletedOffline": "Supprimé localement — sera synchronisé à la reconnexion.",
@@ -3053,7 +3084,7 @@
   "gearRunCount": "{count, plural, one{{count} course} other{{count} courses}}",
   "gearWearDue": "À remplacer bientôt",
   "gearWearWorn": "Distance de remplacement dépassée",
-  "gearRetire": "Mettre à la retraite",
+  "gearRetire": "Retirer",
   "gearRestore": "Réactiver",
   "gearRotationsTitle": "Rotations",
   "gearRotationsHint": "Regroupez l'équipement que vous alternez — un ensemble « Entraînement quotidien », un ensemble « Jour J ». Une rotation n'est qu'un regroupement nommé ; elle ne change pas la paire qui marque automatiquement les nouvelles courses.",
@@ -6332,6 +6363,7 @@
   "planAdjustKept": "Votre semaine d'origine est de retour.",
   "planAdjustKeptSome": "{total, plural, =1{Rétablies : {restored} sur 1 course.} other{Rétablies : {restored} sur {total} courses.}} Les autres sont déjà faites ou ont changé.",
   "planAdjustKeptNone": "Rien n'a pu être rétabli. Ces courses sont déjà faites ou ont changé.",
+  "planAdjustCoachTold": "Votre coach est informé de ce changement et peut le voir.",
   "planAdjustState": "{day} · {workout}",
   "planAdjustKeepFailed": "Impossible de rétablir votre semaine d'origine : {error}",
   "planAdjustFailed": "Impossible d'ajuster votre plan : {error}",

@@ -207,8 +207,7 @@
 	<div class="tabs" role="tablist" aria-label={m('socialClubs.tablistLabel')}>
 		<button
 			role="tab"
-			class="tab"
-			class:active={subtab === 'mine'}
+			class={['tab', { active: subtab === 'mine' }]}
 			aria-selected={subtab === 'mine'}
 			onclick={() => setSubtab('mine')}
 		>
@@ -216,8 +215,7 @@
 		</button>
 		<button
 			role="tab"
-			class="tab"
-			class:active={subtab === 'browse'}
+			class={['tab', { active: subtab === 'browse' }]}
 			aria-selected={subtab === 'browse'}
 			onclick={() => setSubtab('browse')}
 		>

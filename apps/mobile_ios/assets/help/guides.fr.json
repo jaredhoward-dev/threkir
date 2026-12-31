@@ -937,7 +937,7 @@
           },
           {
             "type": "p",
-            "text": "Dans l'app mobile, touchez **Créer un événement** dans l'onglet **Événements** du club et choisissez **Hebdomadaire**, **Bimensuel** ou **Mensuel** sous **Récurrence**. Le téléphone répète l'événement le jour de la semaine de sa date de début, sans date de fin ni nombre d'occurrences : utilisez le web si la série doit s'arrêter."
+            "text": "Dans l'app mobile, touchez **Créer un événement** dans l'onglet **Événements** du club et choisissez **Hebdomadaire**, **Bimensuel** ou **Mensuel** sous **Récurrence**. Une série hebdomadaire ou bimensuelle créée sur le téléphone se répète le jour de la semaine de sa date de début : utilisez le web pour choisir d'autres jours. La série s'arrête comme sur le web : renseignez **Se termine le**, **Se termine après** ou les deux, ou laissez les deux vides et elle se répète indéfiniment."
           }
         ]
       },
@@ -951,13 +951,13 @@
           {
             "type": "steps",
             "items": [
-              "Ouvrez l'événement et utilisez **Choisir une occurrence** pour sélectionner la date. Les prochaines dates sont affichées, et **Afficher les 12 à venir** (le nombre indique combien de dates restent) déroule toutes les dates à venir sur l'année qui suit.",
+              "Ouvrez l'événement et sélectionnez la date sous **Choisir une occurrence**, que l'app mobile affiche sous la forme **CHOISIR UNE OCCURRENCE**. Sur le web, les prochaines dates sont affichées, et **Afficher les 12 à venir** (le nombre indique combien de dates restent) déroule toutes les dates à venir sur l'année qui suit. L'app mobile affiche d'emblée toutes les dates à venir sur l'année qui suit.",
               "Choisissez **Je participe**, **Peut-être** ou **Je ne peux pas** pour cette date."
             ]
           },
           {
             "type": "p",
-            "text": "Pour ajouter les dates à votre propre calendrier, sélectionnez **Ajouter au calendrier**. Pour une série, vous pouvez choisir **Ajouter cette occurrence** pour une seule date ou **Ajouter toute la série** pour toutes les dates."
+            "text": "Pour ajouter les dates à votre propre calendrier, sélectionnez **Ajouter au calendrier** : sur le web, il se trouve dans le menu **Actions de l'événement** en haut de l'événement ; dans l'app mobile, c'est un bouton sur l'écran de l'événement. Pour une série, vous pouvez choisir **Ajouter cette occurrence** pour une seule date ou **Ajouter toute la série** pour toutes les dates."
           }
         ]
       },
@@ -971,19 +971,19 @@
           {
             "type": "steps",
             "items": [
-              "Ouvrez l'événement sur le web et choisissez la date à annuler.",
-              "Ouvrez le menu **Plus d'actions** à côté du nom de l'événement et sélectionnez **Annuler cette occurrence**.",
+              "Ouvrez l'événement, sur le web ou dans l'app mobile, et choisissez la date à annuler.",
+              "Sur le web, ouvrez **Actions de l'événement** en haut de l'événement et sélectionnez **Annuler cette occurrence**. Dans l'app mobile, ouvrez le menu ⋮ en haut de l'écran de l'événement et appuyez sur **Annuler cette occurrence**.",
               "Ajoutez un **Motif (facultatif)**, par exemple un parcours inondé ou un jour férié, et confirmez. Sélectionnez **Conserver** si vous changez d'avis."
             ]
           },
           {
             "type": "p",
-            "text": "Toutes les personnes ayant répondu pour cette date, qu'elles participent, aient répondu peut-être ou soient en liste d'attente, reçoivent une notification. La date affiche **Cette occurrence a été annulée.** et plus personne ne peut y répondre. Pour la rétablir, ouvrez la date et sélectionnez **Rétablir cette occurrence**."
+            "text": "Toutes les personnes ayant répondu pour cette date, qu'elles participent, aient répondu peut-être ou soient en liste d'attente, reçoivent une notification. La date affiche **Cette occurrence a été annulée.** et plus personne ne peut y répondre. Pour la rétablir, sélectionnez **Rétablir cette occurrence** : sur le web, le bouton se trouve sous ce message et à côté de chaque date dans la liste **Séances annulées** que voient les organisateurs ; dans l'app mobile, c'est un bouton sur l'écran de la date annulée. Le sélecteur de dates de l'app mobile n'affiche pas les dates annulées : si vous n'y retrouvez plus la date, rétablissez-la sur le web."
           },
           {
             "type": "note",
             "tone": "caution",
-            "text": "Annuler et rétablir une date ne se fait que sur le web. **Supprimer l'événement** supprime toutes les occurrences de la série, pas une seule."
+            "text": "Pour annuler toutes les dates à venir, sélectionnez **Annuler toute la série**, qui se trouve dans **Actions de l'événement** sur le web et dans le menu ⋮ dans l'app mobile : la série s'arrête immédiatement et toutes les personnes ayant répondu pour une date à venir sont prévenues. **Supprimer l'événement** supprime toutes les occurrences de la série, pas une seule."
           },
           {
             "type": "note",
@@ -1297,7 +1297,9 @@
       "paid-rail-live"
     ],
     "platforms": [
-      "web"
+      "web",
+      "android",
+      "ios"
     ],
     "routes": [
       "/clubs/[slug]/events/[id]"
@@ -1313,7 +1315,7 @@
           },
           {
             "type": "p",
-            "text": "L'annulation est réservée aux admins et aux organisateurs d'événements du club, et elle se fait sur le web. Les cours gratuits s'annulent de la même façon, simplement sans remboursement."
+            "text": "L'annulation est réservée aux admins et aux organisateurs d'événements du club, sur le web ou dans l'app mobile. Les cours gratuits s'annulent de la même façon, simplement sans remboursement."
           }
         ]
       },
@@ -1323,9 +1325,9 @@
           {
             "type": "steps",
             "items": [
-              "Ouvrez le cours sur le web. S'il se répète, utilisez **Choisir une occurrence** pour sélectionner la date que vous annulez.",
-              "Ouvrez le menu **Plus d'actions** à côté du nom du cours et choisissez **Annuler cette occurrence**.",
-              "La boîte de dialogue explique que seule cette occurrence est annulée et que le reste de la série n'est pas touché. Pour un cours payant, elle ajoute : **Toutes les personnes inscrites à cette occurrence sont remboursées intégralement, quelle que soit la politique de remboursement.**",
+              "Ouvrez le cours, sur le web ou dans l'app mobile. S'il se répète, utilisez **Choisir une occurrence** pour sélectionner la date que vous annulez.",
+              "Sur le web, ouvrez **Actions de l'événement** en haut du cours et appuyez sur **Annuler cette occurrence**. Dans l'app mobile, ouvrez le menu ⋮ en haut de l'écran du cours et appuyez sur **Annuler cette occurrence**.",
+              "La boîte de dialogue explique que seule cette occurrence est annulée et que le reste de la série n'est pas touché. Sur le web, pour un cours payant, elle ajoute : **Toutes les personnes inscrites à cette occurrence sont remboursées intégralement, quelle que soit la politique de remboursement.** Dans l'app mobile, elle indique toujours : **Toute personne ayant payé est remboursée intégralement, quelle que soit la politique de remboursement.**",
               "Ajoutez si vous le souhaitez un **Motif (facultatif)**, puis appuyez de nouveau sur **Annuler cette occurrence** pour confirmer, ou sur **Conserver** pour renoncer."
             ]
           },
@@ -1371,7 +1373,7 @@
         "blocks": [
           {
             "type": "p",
-            "text": "**Annuler cette occurrence** n'est proposé que pour un cours récurrent ; un cours ponctuel propose **Annuler l'événement** dans le même menu. Pour annuler toute une série en une fois, choisissez-y **Annuler toute la série** : chaque occurrence à venir qui a des inscriptions est annulée, et toutes les personnes qui ont payé sont remboursées intégralement."
+            "text": "Un cours ponctuel propose **Annuler l'événement** à la place de l'option **Annuler cette occurrence**, et le fonctionnement est le même. Pour annuler toutes les dates à venir d'un cours récurrent, utilisez **Annuler toute la série**, au même endroit sur le web et dans l'app mobile : la série s'arrête, chaque occurrence à venir à laquelle quelqu'un a répondu est annulée, et toutes les personnes inscrites à l'une d'elles sont remboursées intégralement."
           },
           {
             "type": "note",
@@ -1815,7 +1817,7 @@
           {
             "type": "steps",
             "items": [
-              "Ouvrez l'événement sur le web, là où s'affiche **Vous êtes inscrit**. Ouvrez le menu **Plus d'actions** à côté du nom de l'événement et choisissez **Annuler l'inscription**.",
+              "Ouvrez l'événement sur le web, là où s'affiche **Vous êtes inscrit**. Ouvrez **Actions de l'événement** en haut de l'événement et choisissez **Annuler l'inscription**.",
               "Lisez la boîte de dialogue. Dans le délai de remboursement, elle indique que vous serez remboursé sur votre moyen de paiement d'origine et que votre place se libère pour une personne de la liste d'attente.",
               "Appuyez sur **Annuler l'inscription** pour confirmer, ou sur **Garder ma place** pour renoncer."
             ]
@@ -1944,7 +1946,7 @@
           },
           {
             "type": "p",
-            "text": "Vous avez changé d'avis pendant que vous attendez encore ? Ouvrez le menu **Plus d'actions** à côté du nom de l'événement et choisissez **Quitter la liste d'attente**. L'app vous prévient que vous perdrez votre place dans la file ; si vous la rejoignez plus tard, vous passez en fin de file. Si une place vous est déjà réservée et que vous n'en voulez pas, laissez simplement la réservation expirer."
+            "text": "Vous avez changé d'avis pendant que vous attendez encore ? Ouvrez **Actions de l'événement** en haut de l'événement et choisissez **Quitter la liste d'attente**. L'app vous prévient que vous perdrez votre place dans la file ; si vous la rejoignez plus tard, vous passez en fin de file. Si une place vous est déjà réservée et que vous n'en voulez pas, laissez simplement la réservation expirer."
           }
         ]
       },
@@ -3140,7 +3142,7 @@
           },
           {
             "type": "p",
-            "text": "Les lignes apparaissent une fois l'événement enregistré avec au moins un parcours. Ouvrez l'événement, choisissez **Modifier l'événement** et repérez **Lignes de départ et d'arrivée**. Chaque parcours a une carte et une rangée par ligne, qui indique d'où vient la ligne : **Issue de l'itinéraire**, **Placée par un organisateur** ou **Aucune**."
+            "text": "Les lignes apparaissent une fois l'événement enregistré avec au moins un parcours. Ouvrez l'événement, ouvrez **Actions de l'événement** en haut, choisissez **Modifier l'événement** et repérez **Lignes de départ et d'arrivée**. Chaque parcours a une carte et une rangée par ligne, qui indique d'où vient la ligne : **Issue de l'itinéraire**, **Placée par un organisateur** ou **Aucune**."
           },
           {
             "type": "note",
@@ -4280,7 +4282,7 @@
               "La page de l'événement nomme le parcours et ouvre sa page. **Temps sur le parcours lors de cette sortie** liste les temps réalisés sur le parcours par les personnes inscrites à la sortie, de 30 minutes avant le départ à 2 heures après. Ce sont des temps, pas des places de course, et vous ne voyez que les temps des sorties que vous avez le droit de voir.",
               "Pour une sortie hebdomadaire, la liste garde les temps de la dernière sortie pendant une journée, puis passe à la semaine suivante.",
               "La page d'un parcours liste les cinq prochaines sorties de groupe sur ce parcours sous **Sorties de groupe sur ce parcours**, et la page d'un parc liste celles du parc sous **Sorties de groupe dans ce parc**. S'il y en a plus de cinq, un bouton sous la liste affiche les suivantes.",
-              "Pour changer de parcours plus tard, modifiez l'événement, ou sélectionnez **Retirer le parcours** pour le retirer. Sur le téléphone, un organisateur trouve **Modifier l'événement** sur l'écran de l'événement."
+              "Pour changer de parcours plus tard, modifiez l'événement, ou sélectionnez **Retirer le parcours** pour le retirer. Un organisateur trouve **Modifier l'événement** dans le menu **Actions de l'événement** en haut de l'événement sur le web, et sur l'écran de l'événement sur le téléphone."
             ]
           }
         ]
@@ -4510,7 +4512,7 @@
     "id": "your-plan-adjusts-when-you-miss-a-session",
     "lang": "fr",
     "title": "Votre plan s'adapte quand vous manquez une séance",
-    "summary": "Avec Pro, votre plan modifie vos prochaines sorties quand vous manquez une séance clé, une sortie longue ou plusieurs jours, et vous pouvez toujours garder la semaine d'origine.",
+    "summary": "Avec Pro, votre plan modifie vos prochaines courses quand vous manquez une séance clé, une sortie longue ou plusieurs jours, et vous pouvez toujours garder la semaine d'origine.",
     "kind": "explainer",
     "category": "running",
     "audience": [
@@ -4533,7 +4535,7 @@
         "blocks": [
           {
             "type": "p",
-            "text": "La vie bouscule parfois un plan. Quand vous manquez une séance clé, une sortie longue ou plusieurs jours de suite, Threkir calcule à quoi devraient ressembler vos prochaines sorties et, avec Pro, les modifie pour vous. Vous n'avez rien à toucher."
+            "text": "La vie bouscule parfois un plan. Quand vous manquez une séance clé, une sortie longue ou plusieurs jours de suite, Threkir calcule à quoi devraient ressembler vos prochaines courses et, avec Pro, les modifie pour vous. Vous n'avez rien à toucher."
           },
           {
             "type": "p",
@@ -4555,7 +4557,7 @@
           },
           {
             "type": "p",
-            "text": "Threkir vérifie quand vous ouvrez votre plan. Une modification apparaît donc la prochaine fois que vous le regardez, pas au moment où vous manquez une sortie. Une sortie facile manquée est simplement laissée de côté : rien ne change pour elle."
+            "text": "Threkir vérifie quand vous ouvrez votre plan. Une modification apparaît donc la prochaine fois que vous le regardez, pas au moment où vous manquez une course. Une course facile manquée est simplement laissée de côté : rien ne change pour elle."
           }
         ]
       },
@@ -4569,7 +4571,7 @@
               "Il ne déplace jamais le jour J.",
               "Il ne touche jamais à l'affûtage, les semaines plus légères avant votre épreuve, ni à la semaine de l'épreuve.",
               "Il ne modifie jamais les jours déjà passés.",
-              "Il ne modifie jamais un plan donné par votre coach sans prévenir ce dernier."
+              "Il ne modifie jamais un plan donné par votre coach sans prévenir ce dernier. Tant que cette personne est votre coach, elle peut voir ce qui a changé, mais vous seul pouvez garder la semaine d'origine."
             ]
           },
           {

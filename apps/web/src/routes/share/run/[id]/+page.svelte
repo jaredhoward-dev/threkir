@@ -122,9 +122,7 @@
 				{m('shareRun.ctaSub')}
 			</p>
 			<a
-				class="btn"
-				class:btn-primary={!live}
-				class:btn-outline={live}
+				class={['btn', { 'btn-primary': !live, 'btn-outline': live }]}
 				href="/login?signup=1"
 				data-testid="share-run-signup"
 			>

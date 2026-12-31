@@ -16,9 +16,9 @@
 
 import type { McpServer } from 'npm:@modelcontextprotocol/server@2.6.0';
 import { askOrWait, type ChatQuestion, type QuestionTool } from './change_question.ts';
-import { ANSWERED_BY_THE_RUNNER } from './food_entry_requests.ts';
 import { GYM_LOG_MAX_DURATION_S, GYM_LOGS_A_DAY } from './gym_log_tools.ts';
 import { GymWriteError } from './gym_tools.ts';
+import { WHO_ANSWERS } from './own_data_limits.ts';
 import {
   type AskedChange,
   askedText,
@@ -27,7 +27,6 @@ import {
   OWN_EDITS_A_DAY,
   type OwnDataDeps,
   ownDataErrorText,
-  WHERE_TO_ANSWER,
 } from './own_data_tools.ts';
 import { type Adherence, isUuid, MAX_ITEM_REPEATS, PLAN_MAX_ITEMS, UUID_PATTERN } from './sessions.ts';
 import { strictInput } from './strict_input.ts';
@@ -166,7 +165,7 @@ const ASK_REQUEST_ID = {
 } as const;
 const SESSION_ID = { type: 'string', pattern: UUID_PATTERN, description: 'workout_id from list_workout_sessions.' } as const;
 const HOW_IT_WORKS =
-  `${ANSWERED_BY_THE_RUNNER} Threkir stores the request, and the runner answers it ${WHERE_TO_ANSWER}. Where the app they are using can show it, Threkir may also put its own question to the runner in this chat while you call this, and their yes on it applies the request at once, within this call. A yes the runner types to you does not count, and you cannot answer Threkir's question for them. So read the reply: say it is done only when the reply says it is; otherwise say that it is waiting for them there, for 24 hours. If the session changes before they answer, the request is closed and nothing is overwritten. A new request about the same session replaces your earlier one still waiting. At most ${OWN_CHANGES_WAITING} requests can wait at a time. A session you logged yourself by mistake is taken back with undo_gym_workout, if that tool is offered.`;
+  `${WHO_ANSWERS} If the session changes before they answer, the request is closed and nothing is overwritten. A new request about the same session replaces your earlier one still waiting. At most ${OWN_CHANGES_WAITING} requests can wait at a time. A session you logged yourself by mistake is taken back with undo_gym_workout, if that tool is offered.`;
 
 async function ask(question: ChatQuestion | undefined, ctx: unknown, token: string, tool: QuestionTool, request: () => Promise<AskedChange>) {
   try {

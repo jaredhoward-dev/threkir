@@ -30,7 +30,7 @@
 	}
 </script>
 
-<section class="fundraiser-card" class:compact>
+<section class={['fundraiser-card', { compact }]}>
 	<header>
 		<h3>{fundraiser.title}</h3>
 		<p class="charity">

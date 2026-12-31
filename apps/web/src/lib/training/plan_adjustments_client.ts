@@ -5,6 +5,7 @@
  * `adjustErrorKind`.
  */
 
+import { auth } from '../stores/auth.svelte';
 import { supabase } from '../core/supabase';
 import { TABLES } from '../core/schema';
 import { dbError } from '../core/supabase_error';
@@ -29,6 +30,24 @@ export async function listPlanAdjustments(planId: string): Promise<AdjustmentRow
 		.limit(LIST_LIMIT);
 	if (error) throw dbError(error);
 	return data ?? [];
+}
+
+/// True when `coachId` is a coach of the signed-in runner with an active
+/// link: the one case in which the server tells that coach of an adjustment
+/// to a plan they assigned and lets them read it (decisions § 3596, § 3612).
+/// A former coach is neither told nor shown anything.
+export async function coachLinkIsActive(coachId: string): Promise<boolean> {
+	const userId = auth.user?.id;
+	if (!userId || userId === coachId) return false;
+	const { data, error } = await supabase
+		.from(TABLES.coach_athletes)
+		.select('id')
+		.eq('coach_id', coachId)
+		.eq('athlete_id', userId)
+		.eq('status', 'active')
+		.limit(1);
+	if (error) throw dbError(error);
+	return (data ?? []).length > 0;
 }
 
 const applying = new Map<string, Promise<string>>();

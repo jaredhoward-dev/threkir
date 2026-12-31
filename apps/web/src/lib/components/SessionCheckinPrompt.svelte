@@ -21,7 +21,7 @@
 		<legend class="checkin-label">{label}</legend>
 		<div class="scores">
 			{#each SESSION_CHECKIN_SCORES as s (s)}
-				<label class="checkin-score" class:selected={score === s}>
+				<label class={['checkin-score', { selected: score === s }]}>
 					<input
 						type="radio"
 						name="{uid}-score"

@@ -80,6 +80,9 @@ export interface SessionWorkoutRow {
   id: string;
   started_at: string;
   title: string | null;
+  /// True when the title names a heart rate, which mcp_session_workouts()
+  /// then returns as null, as the gym read does.
+  title_withheld: boolean;
   duration_s: number | null;
   plan_id: string | null;
   adherence: unknown;
@@ -174,6 +177,9 @@ export interface WorkoutSessionSummary {
   local_time: string;
   plan_id: string | null;
   plan_title: string | null;
+  /// Present, and true, only when the workout's own title stood in for the
+  /// plan's and was withheld for naming a heart rate.
+  plan_title_withheld?: true;
   /// Who wrote the plan's title, movement names and check-in question.
   written_by: SessionAuthor;
   duration_s: number | null;
@@ -205,6 +211,7 @@ export function summarizeWorkoutSession(
     local_time: local.time,
     plan_id: row.plan_id,
     plan_title: own?.title ?? row.title,
+    ...(own === undefined && row.title_withheld ? { plan_title_withheld: true as const } : {}),
     written_by: own?.written_by ?? 'unknown',
     duration_s: row.duration_s,
     adherence: parseAdherence(row.adherence),

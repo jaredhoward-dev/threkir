@@ -84,7 +84,7 @@ test('each option states its hint in visible text, not in a tooltip', () => {
 	// name rather than a description (decisions § 1659).
 	assert.doesNotMatch(
 		group,
-		/<label\b[^>]*>(?:(?!<\/label>)[\s\S])*class="pref-hint"/,
+		/<label\b[^>]*>(?:(?!<\/label>)[\s\S])*class=(?:"|\{\[\s*')pref-hint["' ]/,
 		'a preference hint must be a description, not part of the option name',
 	);
 });

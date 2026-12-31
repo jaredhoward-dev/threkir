@@ -500,8 +500,8 @@
 						</li>
 					{/if}
 					{#if structure.repeats}
-						{@const reps = structure.repeats}
-						{@const recovery = recoveryLabel(reps)}
+						{const reps = $derived(structure.repeats)}
+						{const recovery = $derived(recoveryLabel(reps))}
 						<li class="step step-work">
 							<span class="step-kind">{t('workoutDetail.repeats')}</span>
 							<span class="step-body">
@@ -611,8 +611,7 @@
 			{#each relinkCandidates as run (run.id)}
 				<li>
 					<button
-						class="relink-run"
-						class:current={run.id === workout?.completed_run_id}
+						class={['relink-run', { current: run.id === workout?.completed_run_id }]}
 						data-run-id={run.id}
 						aria-disabled={relinkSaving}
 						onclick={() => pickRelink(run.id)}

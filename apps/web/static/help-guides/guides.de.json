@@ -937,7 +937,7 @@
           },
           {
             "type": "p",
-            "text": "Tippe in der Handy-App im Tab **Events** des Clubs auf **Event erstellen** und wähle unter **Wiederholung** die Option **Wöchentlich**, **Zweiwöchentlich** oder **Monatlich**. Die App wiederholt das Event am Wochentag des Startdatums und kennt weder ein Enddatum noch eine Anzahl von Terminen – nutze also das Web, wenn die Serie enden soll."
+            "text": "Tippe in der Handy-App im Tab **Events** des Clubs auf **Event erstellen** und wähle unter **Wiederholung** die Option **Wöchentlich**, **Zweiwöchentlich** oder **Monatlich**. Eine wöchentliche oder zweiwöchentliche Serie, die du in der Handy-App erstellst, wiederholt sich am Wochentag ihres Startdatums – nutze also das Web, wenn du andere Wochentage wählen willst. Die Serie endet wie im Web: Setze **Endet am**, **Endet nach** oder beides, oder lass beide leer, dann wiederholt sie sich unbegrenzt."
           }
         ]
       },
@@ -951,13 +951,13 @@
           {
             "type": "steps",
             "items": [
-              "Öffne das Event und wähle mit **Termin auswählen** das Datum. Die nächsten Termine werden angezeigt, und **Alle 12 anstehenden anzeigen** (die Zahl ist die Anzahl der verbleibenden Termine) klappt alle anstehenden Termine des nächsten Jahres auf.",
+              "Öffne das Event und wähle das Datum unter **Termin auswählen**; in der Handy-App heißt es **TERMIN AUSWÄHLEN**. Im Web werden die nächsten Termine angezeigt, und **Alle 12 anstehenden anzeigen** (die Zahl ist die Anzahl der verbleibenden Termine) klappt alle anstehenden Termine des nächsten Jahres auf. Die Handy-App zeigt sofort alle anstehenden Termine des nächsten Jahres.",
               "Wähle für diesen Termin **Ich bin dabei**, **Vielleicht** oder **Kann nicht**."
             ]
           },
           {
             "type": "p",
-            "text": "Um die Termine in deinen eigenen Kalender zu übernehmen, wähle **In Kalender eintragen**. Bei einer Serie kannst du **Diesen Termin eintragen** für einen Termin oder **Ganze Serie eintragen** für alle Termine wählen."
+            "text": "Um die Termine in deinen eigenen Kalender zu übernehmen, wähle **In Kalender eintragen**: Im Web steht es im Menü **Aktionen für das Event** oben im Event, in der Handy-App ist es ein Button auf dem Bildschirm des Events. Bei einer Serie kannst du **Diesen Termin eintragen** für einen Termin oder **Ganze Serie eintragen** für alle Termine wählen."
           }
         ]
       },
@@ -971,19 +971,19 @@
           {
             "type": "steps",
             "items": [
-              "Öffne das Event im Web und wähle den Termin, den du absagen musst.",
-              "Öffne das Menü **Weitere Aktionen** neben dem Namen des Events und wähle **Diesen Termin absagen**.",
+              "Öffne das Event im Web oder in der Handy-App und wähle den Termin, den du absagen musst.",
+              "Öffne im Web oben im Event **Aktionen für das Event** und wähle **Diesen Termin absagen**. Öffne in der Handy-App oben auf dem Bildschirm des Events das ⋮-Menü und tippe auf **Diesen Termin absagen**.",
               "Gib einen **Grund (optional)** an, etwa eine überflutete Strecke oder einen Feiertag, und bestätige. Wähle **Beibehalten**, falls du es dir anders überlegst."
             ]
           },
           {
             "type": "p",
-            "text": "Alle, die für diesen Termin geantwortet haben – ob zugesagt, vielleicht oder auf der Warteliste –, bekommen eine Benachrichtigung. Der Termin zeigt **Dieser Termin wurde abgesagt.** und niemand kann mehr dafür zusagen. Um ihn zurückzuholen, öffne den Termin und wähle **Diesen Termin wiederherstellen**."
+            "text": "Alle, die für diesen Termin geantwortet haben – ob zugesagt, vielleicht oder auf der Warteliste –, bekommen eine Benachrichtigung. Der Termin zeigt **Dieser Termin wurde abgesagt.** und niemand kann mehr dafür zusagen. Um ihn zurückzuholen, wähle **Diesen Termin wiederherstellen**: Im Web steht es unter diesem Hinweis und in der Liste **Abgesagte Termine** für Organisatoren neben jedem Termin, in der Handy-App ist es ein Button auf dem Bildschirm des abgesagten Termins. Die Terminauswahl der Handy-App zeigt abgesagte Termine nicht an: Erreichst du den Termin dort nicht mehr, stell ihn im Web wieder her."
           },
           {
             "type": "note",
             "tone": "caution",
-            "text": "Termine absagen und wiederherstellen geht nur im Web. **Event löschen** entfernt jeden Termin der Serie, nicht nur einen."
+            "text": "Um alle noch anstehenden Termine abzusagen, wähle **Ganze Serie absagen** – im Web unter **Aktionen für das Event**, in der Handy-App im ⋮-Menü: Die Serie endet sofort, und alle, die für einen kommenden Termin geantwortet haben, werden benachrichtigt. **Event löschen** entfernt jeden Termin der Serie, nicht nur einen."
           },
           {
             "type": "note",
@@ -1297,7 +1297,9 @@
       "paid-rail-live"
     ],
     "platforms": [
-      "web"
+      "web",
+      "android",
+      "ios"
     ],
     "routes": [
       "/clubs/[slug]/events/[id]"
@@ -1313,7 +1315,7 @@
           },
           {
             "type": "p",
-            "text": "Absagen können Admins und Eventorganisatoren des Clubs, und zwar im Web. Kostenlose Kurse sagst du genauso ab, nur ohne Erstattungen."
+            "text": "Absagen können Admins und Eventorganisatoren des Clubs, im Web oder in der Handy-App. Kostenlose Kurse sagst du genauso ab, nur ohne Erstattungen."
           }
         ]
       },
@@ -1323,9 +1325,9 @@
           {
             "type": "steps",
             "items": [
-              "Öffne den Kurs im Web. Wiederholt er sich, wähle mit **Termin auswählen** das Datum, das du absagst.",
-              "Öffne das Menü **Weitere Aktionen** neben dem Namen des Kurses und wähle **Diesen Termin absagen**.",
-              "Der Dialog erklärt, dass nur dieser Termin abgesagt wird und der Rest der Serie unberührt bleibt. Bei einem bezahlten Kurs ergänzt er: **Alle Angemeldeten für diesen Termin bekommen den vollen Betrag erstattet, unabhängig von den Erstattungsbedingungen.**",
+              "Öffne den Kurs im Web oder in der Handy-App. Wiederholt er sich, wähle mit **Termin auswählen** das Datum, das du absagst.",
+              "Öffne im Web oben im Kurs **Aktionen für das Event** und drücke **Diesen Termin absagen**. Öffne in der Handy-App oben auf dem Bildschirm des Kurses das ⋮-Menü und tippe auf **Diesen Termin absagen**.",
+              "Der Dialog erklärt, dass nur dieser Termin abgesagt wird und der Rest der Serie unberührt bleibt. Im Web ergänzt er bei einem bezahlten Kurs: **Alle Angemeldeten für diesen Termin bekommen den vollen Betrag erstattet, unabhängig von den Erstattungsbedingungen.** Der Dialog der Handy-App sagt immer: **Wer bezahlt hat, bekommt den vollen Betrag erstattet, unabhängig von den Erstattungsbedingungen.**",
               "Gib optional einen **Grund (optional)** an und drücke dann zur Bestätigung erneut **Diesen Termin absagen** oder **Beibehalten**, um abzubrechen."
             ]
           },
@@ -1371,7 +1373,7 @@
         "blocks": [
           {
             "type": "p",
-            "text": "**Diesen Termin absagen** gibt es nur bei einem wiederkehrenden Kurs; ein einmaliger Kurs hat im selben Menü **Event absagen**. Um eine ganze Serie auf einmal abzusagen, wähle dort **Ganze Serie absagen**: Jeder anstehende Termin, für den jemand angemeldet ist, wird abgesagt, und alle, die bezahlt haben, bekommen den vollen Betrag erstattet."
+            "text": "Ein einmaliger Kurs hat statt **Diesen Termin absagen** die Option **Event absagen**, und sie funktioniert genauso. Um alle noch anstehenden Termine eines wiederkehrenden Kurses abzusagen, nutze **Ganze Serie absagen**, im Web und in der Handy-App an derselben Stelle: Die Serie endet, jeder kommende Termin, für den jemand zugesagt hat, wird abgesagt, und alle dafür Angemeldeten bekommen den vollen Betrag erstattet."
           },
           {
             "type": "note",
@@ -1815,7 +1817,7 @@
           {
             "type": "steps",
             "items": [
-              "Öffne das Event im Web, wo **Du bist angemeldet** steht. Öffne das Menü **Weitere Aktionen** neben dem Namen des Events und wähle **Anmeldung stornieren**.",
+              "Öffne das Event im Web, wo **Du bist angemeldet** steht. Öffne oben im Event **Aktionen für das Event** und wähle **Anmeldung stornieren**.",
               "Lies den Dialog. Innerhalb der Erstattungsfrist steht dort, dass du das Geld auf dein ursprüngliches Zahlungsmittel zurückbekommst und dein Platz für jemanden auf der Warteliste frei wird.",
               "Drücke **Anmeldung stornieren**, um fortzufahren, oder **Platz behalten**, um abzubrechen."
             ]
@@ -1944,7 +1946,7 @@
           },
           {
             "type": "p",
-            "text": "Während des Wartens anders entschieden? Öffne das Menü **Weitere Aktionen** neben dem Namen des Events und wähle **Warteliste verlassen**. Du wirst gewarnt, dass du deinen Platz in der Schlange verlierst; trittst du später wieder bei, kommst du ans Ende. Wird bereits ein Platz für dich reserviert und du willst ihn nicht, lass die Reservierung einfach ablaufen."
+            "text": "Während des Wartens anders entschieden? Öffne oben im Event **Aktionen für das Event** und wähle **Warteliste verlassen**. Du wirst gewarnt, dass du deinen Platz in der Schlange verlierst; trittst du später wieder bei, kommst du ans Ende. Wird bereits ein Platz für dich reserviert und du willst ihn nicht, lass die Reservierung einfach ablaufen."
           }
         ]
       },
@@ -2682,7 +2684,7 @@
             "type": "steps",
             "items": [
               "Öffne das Renn-Event.",
-              "Gibt es mehr als eine Strecke, wähle im Web deine unter **Deine Strecke**. In der Handy-App wirst du mit **Wähle deine Strecke** zur Auswahl aufgefordert, wenn du auf **Bin dabei** tippst.",
+              "Gibt es mehr als eine Strecke, wähle im Web deine unter **Deine Strecke**. In der Handy-App wirst du mit **Wähle deine Strecke** zur Auswahl aufgefordert, wenn du auf **Ich bin dabei** tippst.",
               "Tippe auf **Ich bin dabei**. Nur eine Anmeldung mit **Ich bin dabei** erhält Rennbenachrichtigungen auf deinem Gerät; **Vielleicht** nicht."
             ]
           },
@@ -2706,7 +2708,7 @@
           },
           {
             "type": "p",
-            "text": "Die Handy-App sucht nach Rennen, für die du **Bin dabei** gesagt hast und die innerhalb des nächsten Tages starten. Erscheint das Banner nur zögerlich, lass die App eine Minute lang im Lauf-Tab geöffnet."
+            "text": "Die Handy-App sucht nach Rennen, für die du **Ich bin dabei** gesagt hast und die innerhalb des nächsten Tages starten. Erscheint das Banner nur zögerlich, lass die App eine Minute lang im Lauf-Tab geöffnet."
           }
         ]
       },
@@ -3048,7 +3050,7 @@
             "type": "list",
             "items": [
               "Auf der Event-Seite sehen die Teilnehmenden die Strecken. Gibt es mehr als eine, müssen sie unter **Deine Strecke** eine wählen, bevor **Ich bin dabei** funktioniert; sonst sehen sie „Wähle zuerst deine Strecke.“",
-              "Tippen sie in der Handy-App bei einem Rennen mit mehreren Strecken auf **Bin dabei**, werden sie mit **Wähle deine Strecke** zur Auswahl aufgefordert und können später **Strecke ändern** nutzen.",
+              "Tippen sie in der Handy-App bei einem Rennen mit mehreren Strecken auf **Ich bin dabei**, werden sie mit **Wähle deine Strecke** zur Auswahl aufgefordert und können später **Strecke ändern** nutzen.",
               "Bei nur einer Strecke muss niemand etwas auswählen.",
               "Bei kostenpflichtigen Anmeldungen wird noch nicht nach einer Strecke gefragt. Wer bezahlt hat, wählt sie anschließend im selben Menü **Deine Strecke**."
             ]
@@ -3140,7 +3142,7 @@
           },
           {
             "type": "p",
-            "text": "Linien erscheinen, sobald das Event mit mindestens einer Strecke gespeichert ist. Öffne das Event, wähle **Event bearbeiten** und suche **Start- und Ziellinien**. Jede Strecke hat eine Karte und eine Zeile pro Linie, die angibt, woher die Linie stammt: **Aus der Route**, **Von einem Veranstalter gesetzt** oder **Keine**."
+            "text": "Linien erscheinen, sobald das Event mit mindestens einer Strecke gespeichert ist. Öffne das Event, öffne oben **Aktionen für das Event**, wähle **Event bearbeiten** und suche **Start- und Ziellinien**. Jede Strecke hat eine Karte und eine Zeile pro Linie, die angibt, woher die Linie stammt: **Aus der Route**, **Von einem Veranstalter gesetzt** oder **Keine**."
           },
           {
             "type": "note",
@@ -4280,7 +4282,7 @@
               "Die Eventseite nennt die Strecke und öffnet ihre Seite. **Streckenzeiten von diesem Lauf** listet die Zeiten, die Teilnehmende des Laufs auf der Strecke gelaufen sind, von 30 Minuten vor dem Start bis 2 Stunden danach. Es sind Zeiten, keine Platzierungen, und du siehst nur Zeiten aus Läufen, die du sehen darfst.",
               "Bei einem wöchentlichen Lauf behält die Liste die Zeiten des letzten Laufs noch einen Tag lang und geht dann zur nächsten Woche über.",
               "Eine Streckenseite listet die nächsten fünf Gruppenläufe auf ihr unter **Gruppenläufe auf dieser Strecke**, und eine Parkseite listet die im Park unter **Gruppenläufe in diesem Park**. Gibt es mehr als fünf, zeigt eine Schaltfläche unter der Liste die nächsten an.",
-              "Um die Strecke später zu ändern, bearbeite das Event, oder wähle **Strecke entfernen**, um sie zu entfernen. In der App findet ein Organisator **Event bearbeiten** auf dem Bildschirm des Events."
+              "Um die Strecke später zu ändern, bearbeite das Event, oder wähle **Strecke entfernen**, um sie zu entfernen. Ein Organisator findet **Event bearbeiten** im Web im Menü **Aktionen für das Event** oben im Event und in der App auf dem Bildschirm des Events."
             ]
           }
         ]
@@ -4569,7 +4571,7 @@
               "Es verschiebt nie deinen Wettkampftag.",
               "Es rührt nie das Tapering an, die leichteren Wochen vor deinem Rennen, und auch nicht die Wettkampfwoche.",
               "Es ändert nie Tage, die schon vorbei sind.",
-              "Es ändert nie einen Plan, den dir dein Coach gegeben hat, ohne es deinem Coach mitzuteilen."
+              "Es ändert nie einen Plan, den dir dein Coach gegeben hat, ohne es deinem Coach mitzuteilen. Solange diese Person dein Coach ist, kann sie sehen, was sich geändert hat, aber nur du kannst die ursprüngliche Woche behalten."
             ]
           },
           {

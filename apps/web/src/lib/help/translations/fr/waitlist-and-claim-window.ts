@@ -70,7 +70,7 @@ export const translation: GuideTranslation = {
 				},
 				{
 					type: 'p',
-					text: 'Vous avez changé d\'avis pendant que vous attendez encore ? Ouvrez le menu **Plus d\'actions** à côté du nom de l\'événement et choisissez **Quitter la liste d\'attente**. L\'app vous prévient que vous perdrez votre place dans la file ; si vous la rejoignez plus tard, vous passez en fin de file. Si une place vous est déjà réservée et que vous n\'en voulez pas, laissez simplement la réservation expirer.',
+					text: 'Vous avez changé d\'avis pendant que vous attendez encore ? Ouvrez **Actions de l\'événement** en haut de l\'événement et choisissez **Quitter la liste d\'attente**. L\'app vous prévient que vous perdrez votre place dans la file ; si vous la rejoignez plus tard, vous passez en fin de file. Si une place vous est déjà réservée et que vous n\'en voulez pas, laissez simplement la réservation expirer.',
 				},
 			],
 		},
@@ -108,7 +108,7 @@ export const translation: GuideTranslation = {
 		's2.b0.i3': '115c393a06a875a2',
 		's3.heading': '1c4542c4b4456638',
 		's3.b0': '5f2b4c5d07b65be4',
-		's3.b1': 'ac90b7b4b3410bd1',
+		's3.b1': 'f1a583d7ded71a4a',
 		's4.heading': '3475448cc5eb2d77',
 		's4.b0.i0': '9fc9b8683d8e30fd',
 		's4.b0.i1': 'f602296c6993b85f',

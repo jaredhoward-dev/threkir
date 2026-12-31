@@ -31,7 +31,7 @@
 	{/if}
 {/snippet}
 
-<ul class="rows" class:cards data-testid={testid}>
+<ul class={['rows', { cards }]} data-testid={testid}>
 	{#each rows as row (row.key)}
 		<li>
 			{#if cards}

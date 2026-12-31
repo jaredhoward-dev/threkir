@@ -311,7 +311,9 @@ reads, and the same steps written for the owner are in
 [deployment.md § The notice comes first](../ops/deployment.md#the-notice-comes-first).
 Every sync prints a "Policy change notices" table (state, `sent_on`,
 `test_emails_sent`, counts), and refuses a `notice_sent_on` that is not a
-recorded `sent_on` (decisions § 3574).
+recorded `sent_on` (decisions § 3574). Both of those read-only stages are run
+against a database by `prod_config_notice_stages_test.sql`, from the SQL the
+release builds (decisions § 3619).
 
 **What the connector notice says.** One notice for the whole plan in issue
 #1684: what a connected assistant will read and change, gym workouts included;
@@ -338,6 +340,8 @@ Code: `handler_policy_notice.go` and `policy_notice_connector` in
 `apps/backend/supabase/tests/policy_notice_test.sql`.
 
 ## Shipped
+
+**An export notice names its export** (decisions § 3618). A `data_export_ready`, `data_export_failed` or `data_export_expired` row carries the export's format in `notifications.export_format`. `notificationStrings` (`export_notice_copy.go`), which the email, web-push and native-push renders all resolve their copy through, then replaces the subject and heading (the push title) with one line led by the Download my data screen's own label for that format: "Everything: your download is ready", "A list of my runs: we couldn't make your download. Try again from Settings", "Cloud export (GPX zip): your download was removed after 7 days. Ask for a new one any time". The label leads and stands outside the sentence so that no locale has to bend it to a gender or a case. The preheader (the push body) and the body paragraphs are the catalogue's unnamed ones. The seven locales' lines and names live in `exportNoticeLines` and `exportNames`; `TestExportNoticeNames_AreTheScreensWords` holds the names equal to the web catalogues' `dataDownload.everything`, `dataDownload.list` and `settingsAccount.cloudExport`. A row with no format (written before migration `20280803100000`) or one the worker has no name for keeps the catalogue copy unchanged. The three notification projections select `export_format`, so the migration must be applied before this worker is deployed.
 
 | Email | Kind | Trigger | Localized | ADR |
 |---|---|---|---|---|

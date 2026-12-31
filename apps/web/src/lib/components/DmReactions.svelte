@@ -38,8 +38,7 @@
 		{#each chips as c (c.reaction)}
 			<button
 				type="button"
-				class="chip"
-				class:mine={c.mine}
+				class={['chip', { mine: c.mine }]}
 				aria-pressed={c.mine}
 				disabled={!canReact}
 				aria-label={tr('messages.reactionChipLabel', {
@@ -68,7 +67,7 @@
 				{#each DM_REACTIONS as r (r)}
 					<button
 						type="button"
-						class:mine={mine === r}
+						class={{ mine: mine === r }}
 						aria-pressed={mine === r}
 						aria-label={tr(`messages.reaction.${r}`)}
 						onclick={() => choose(r)}

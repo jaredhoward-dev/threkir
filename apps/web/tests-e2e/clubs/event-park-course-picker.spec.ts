@@ -5,6 +5,7 @@ import { readRow } from '../fixtures/db-read';
 import { getAdminClient } from '../fixtures/local-supabase';
 import { deleteEvent, insertEvent } from '../fixtures/simulate';
 import { USER_A } from '../fixtures/users';
+import { openEventActions } from '../fixtures/event-actions';
 
 /**
  * The event editor's "Runs a park course" picker (issue #1627, decisions
@@ -164,6 +165,7 @@ test.describe('event editor park course picker (web)', () => {
 		// Reopening the editor shows the course the event names.
 		await page.goto(`/clubs/richmond-run-club/events/${eventId}`);
 		await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible({ timeout: 10_000 });
+		await openEventActions(page);
 		await page.getByTestId('edit-event').click();
 		const edit = page.locator('.modal', { hasText: 'Edit event' });
 		await expect(edit).toBeVisible({ timeout: 5_000 });
@@ -296,6 +298,7 @@ test.describe('event editor park course picker (web)', () => {
 
 		await page.goto(`/clubs/richmond-run-club/events/${eventId}`);
 		await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible({ timeout: 10_000 });
+		await openEventActions(page);
 		await page.getByTestId('edit-event').click();
 		const edit = page.locator('.modal', { hasText: 'Edit event' });
 		await expect(edit).toBeVisible({ timeout: 5_000 });
@@ -318,6 +321,7 @@ test.describe('event editor park course picker (web)', () => {
 		expect(kept.meet_label).toBe('Boathouse car park');
 
 		// A closed course is not offered to a new pick.
+		await openEventActions(page);
 		await page.getByTestId('edit-event').click();
 		const again = page.locator('.modal', { hasText: 'Edit event' });
 		await expect(again).toBeVisible({ timeout: 5_000 });

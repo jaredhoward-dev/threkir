@@ -64,7 +64,7 @@ test('the runner timer is qualified when stale, never withheld or advanced', () 
 	// The tile itself is unconditional: the measurement is real and only its
 	// currency is in doubt (§ 712), so the label changes and the number does
 	// not disappear.
-	const tile = src.match(/<div class="live-stat"[^>]*data-testid="runner-timer"[\s\S]{0,400}?<\/div>/)?.[0] ?? '';
+	const tile = src.match(/<div class=\{\['live-stat', [^>]*data-testid="runner-timer"[\s\S]{0,400}?<\/div>/)?.[0] ?? '';
 	assert.ok(tile.length > 0, 'runner-timer tile not found');
 	assert.match(tile, /formatDuration\(elapsed\)/, 'the timer shows the ping\'s own elapsed_s');
 	assert.match(

@@ -23,6 +23,46 @@ typedef RaceStartWindow = ({DateTime from, DateTime until});
 /// last check failed and there will be no more.
 enum RaceResultsNote { failed, ended, endedFailed }
 
+/// The order of the reads that bring a date's results: the page's loads, the
+/// poll's asks and the read behind a realtime change each take a turn as they
+/// begin. Rows are never drawn over rows from a read that began later, and a
+/// failure the poll has told is taken back only by a read that began after the
+/// ask that failed.
+class ResultsTurns {
+  int _begun = 0;
+  int _drawn = 0;
+  int _failed = 0;
+
+  /// The turn of a read that begins now.
+  int begin() => ++_begun;
+
+  /// The results on the page are to be another date's.
+  void newDate() => _drawn = _failed = 0;
+
+  /// Whether the rows of the read at [turn] are drawn.
+  bool draws(int turn) {
+    if (turn < _drawn) return false;
+    _drawn = turn;
+    return true;
+  }
+
+  /// Whether the read at [turn], which was answered, began after the ask
+  /// whose failure is told.
+  bool clears(int turn) {
+    if (turn < _failed) return false;
+    _failed = 0;
+    return true;
+  }
+
+  /// Whether the failure of the ask at [turn] is told: not once a read that
+  /// began after it has been drawn.
+  bool fails(int turn) {
+    if (turn < _drawn) return false;
+    if (turn > _failed) _failed = turn;
+    return true;
+  }
+}
+
 /// Reads a race and its results behind realtime: one question at a time, only
 /// while the app is in front and nothing covers the page, less often while the
 /// answers fail.

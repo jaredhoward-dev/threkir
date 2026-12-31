@@ -80,10 +80,10 @@
 		</p>
 	{/if}
 	<a
-		class="btn get-directions"
-		class:btn-primary={primary}
-		class:btn-outline={!primary}
-		class:btn-sm={!primary}
+		class={[
+			'btn get-directions',
+			{ 'btn-primary': primary, 'btn-outline': !primary, 'btn-sm': !primary },
+		]}
 		href={mapsStartUrl('google', directions.to)}
 		target="_blank"
 		rel="noopener noreferrer"
@@ -94,7 +94,7 @@
 	</a>
 	<ul>
 		{#each rows as { which, point } (which)}
-			{@const text = formatLatLng(point)}
+			{const text = $derived(formatLatLng(point))}
 			<li data-testid="{testidPrefix}-ends-{which}">
 				<span class="label">{m(KEYS[which].label)}</span>
 				<code class="coords" data-testid="{testidPrefix}-ends-{which}-coords">{text}</code>

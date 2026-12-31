@@ -85,7 +85,10 @@
 			</SectionHeader>
 			<ol class="timeline">
 				{#each run.cues as cue, i (cue.at_sec)}
-					<li class="cue" class:cue-first={i === 0} class:cue-last={i === run.cues.length - 1}>
+					<li class={[
+						'cue',
+						{ 'cue-first': i === 0, 'cue-last': i === run.cues.length - 1 },
+					]}>
 						<span class="cue-marker" aria-hidden="true"></span>
 						<span class="at">{fmtMmSs(cue.at_sec)}</span>
 						<span class="text">{cue.text}</span>

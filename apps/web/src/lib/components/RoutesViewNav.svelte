@@ -33,16 +33,14 @@
 <div class="wide">
 <nav class="view-tabs" aria-label={m('routesPage.sectionLabel')} data-testid="routes-view-nav">
 	<a
-		class="view-tab"
-		class:active={!explore}
+		class={['view-tab', { active: !explore }]}
 		href="/routes"
 		aria-current={view === 'mine' ? 'page' : undefined}
 	>
 		{m('routesPage.tabMine')}
 	</a>
 	<a
-		class="view-tab"
-		class:active={explore}
+		class={['view-tab', { active: explore }]}
 		href={ROUTES_TAB_EXPLORE_ROUTES}
 		aria-current={explore ? 'true' : undefined}
 	>
@@ -53,8 +51,7 @@
 <div class="explore-row">
 	<nav class="seg-group" aria-label={m('routesPage.tabExplore')} data-testid="routes-explore-kind">
 		<a
-			class="seg-btn"
-			class:active={view === 'routes'}
+			class={['seg-btn', { active: view === 'routes' }]}
 			href={ROUTES_TAB_EXPLORE_ROUTES}
 			aria-current={view === 'routes' ? 'page' : undefined}
 			data-testid="routes-explore-routes"
@@ -62,8 +59,7 @@
 			{m('runSurface.tabRoutes')}
 		</a>
 		<a
-			class="seg-btn"
-			class:active={segments}
+			class={['seg-btn', { active: segments }]}
 			href={ROUTES_TAB_EXPLORE_SEGMENTS}
 			aria-current={view === 'explore-segments' ? 'page' : view === 'segments' ? 'true' : undefined}
 			data-testid="routes-explore-segments"

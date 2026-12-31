@@ -1042,8 +1042,7 @@
 						{#if isOwner}
 							<button
 								type="button"
-								class="star-btn"
-								class:starred={route.is_starred}
+								class={['star-btn', { starred: route.is_starred }]}
 								title={route.is_starred ? m('routeDetail.unstarRoute') : m('routeDetail.starRouteHint')}
 								aria-label={route.is_starred ? m('routeDetail.unstarRoute') : m('routeDetail.starRoute')}
 								onclick={toggleStar}
@@ -1464,8 +1463,7 @@
 							{#each [1, 2, 3, 4, 5] as star}
 								<button
 									type="button"
-									class="star-btn"
-									class:filled={star <= reviewRating}
+									class={['star-btn', { filled: star <= reviewRating }]}
 									aria-label={m('routeDetail.rateStars', { n: star })}
 									aria-pressed={star <= reviewRating}
 									onclick={() => reviewRating = star}
@@ -1494,7 +1492,10 @@
 						<div class="review-card">
 							<div class="review-stars">
 								{#each [1, 2, 3, 4, 5] as star}
-									<span class="material-symbols star-display" class:filled={star <= review.rating}>
+									<span class={[
+										'material-symbols star-display',
+										{ filled: star <= review.rating },
+									]}>
 										{star <= review.rating ? 'star' : 'star_border'}
 									</span>
 								{/each}

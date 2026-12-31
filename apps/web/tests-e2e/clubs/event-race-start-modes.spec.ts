@@ -3,6 +3,7 @@ import { getAdminClient } from '../fixtures/local-supabase';
 import { deleteEvent, insertEvent } from '../fixtures/simulate';
 import { USER_A, USER_B } from '../fixtures/users';
 import { readRow } from '../fixtures/db-read';
+import { openEventActions } from '../fixtures/event-actions';
 
 /**
  * Race start modes (#1306, decisions § 2400): the event editor's mode
@@ -48,6 +49,7 @@ test.describe('/clubs/[slug]/events/[id] — race start modes', () => {
 			await page.goto(`/clubs/richmond-run-club/events/${eventId}`);
 			await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible({ timeout: 10_000 });
 
+			await openEventActions(page);
 			await page.getByTestId('edit-event').click();
 			const modal = page.locator('.modal', { hasText: 'Edit event' });
 			await expect(modal).toBeVisible({ timeout: 5_000 });

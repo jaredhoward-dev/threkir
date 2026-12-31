@@ -623,16 +623,14 @@
 	<div class="tabs">
 		<button
 			id={settingRowId('settingsGear.tabShoes')}
-			class="tab"
-			class:active={activeTab === 'shoe'}
+			class={['tab', { active: activeTab === 'shoe' }]}
 			onclick={() => (activeTab = 'shoe')}
 		>
 			<span class="material-symbols" aria-hidden="true">directions_run</span> {t('settingsGear.tabShoes')}
 		</button>
 		<button
 			id={settingRowId('settingsGear.tabBikes')}
-			class="tab"
-			class:active={activeTab === 'bike'}
+			class={['tab', { active: activeTab === 'bike' }]}
 			onclick={() => (activeTab = 'bike')}
 		>
 			<span class="material-symbols" aria-hidden="true">directions_bike</span> {t('settingsGear.tabBikes')}
@@ -705,9 +703,9 @@
 		{#if active.length > 0}
 			<ul class="gear-list">
 				{#each active as g (g.id)}
-					{@const prog = progressFor(g)}
-					{@const wear = gearWear(g.total_distance_m, g.target_distance_m)}
-					<li class="gear-row" class:is-default={g.is_default}>
+					{const prog = $derived(progressFor(g))}
+					{const wear = $derived(gearWear(g.total_distance_m, g.target_distance_m))}
+					<li class={['gear-row', { 'is-default': g.is_default }]}>
 						<button class="gear-main" onclick={() => openEdit(g)}>
 							<div class="gear-name">
 								<strong>{g.name}</strong>
@@ -742,8 +740,7 @@
 						<div class="gear-actions">
 							<button
 								type="button"
-								class="star-btn"
-								class:active={g.is_default}
+								class={['star-btn', { active: g.is_default }]}
 								aria-label={g.is_default
 									? t('settingsGear.unmarkCurrent', { name: g.name ?? '' })
 									: t('settingsGear.markCurrent', { name: g.name ?? '' })}
@@ -770,7 +767,7 @@
 			<SectionHeader id={settingRowId('settingsGear.retiredSection')} label={t('settingsGear.retiredSection')} class="gear-section-head" />
 			<ul class="gear-list retired-list">
 				{#each retired as g (g.id)}
-					{@const prog = progressFor(g)}
+					{const prog = $derived(progressFor(g))}
 					<li class="gear-row retired">
 						<button class="gear-main" onclick={() => openEdit(g)}>
 							<div class="gear-name">
@@ -835,7 +832,7 @@
 			{:else}
 				<ul class="rotation-list">
 					{#each rotations as r (r.id)}
-						{@const next = nextUpFor(r)}
+						{const next = $derived(nextUpFor(r))}
 						<li class="rotation-row">
 							<div class="rotation-info">
 								<strong>{r.name}</strong>

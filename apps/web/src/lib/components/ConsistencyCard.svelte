@@ -49,9 +49,10 @@
 		<div class="consistency-strip" aria-hidden="true">
 			{#each stats.weeklyDistanceM as distance, i (i)}
 				<span
-					class="week-cell"
-					class:active={distance > 0}
-					class:current={i === stats.windowWeeks - 1}
+					class={[
+						'week-cell',
+						{ active: distance > 0, current: i === stats.windowWeeks - 1 },
+					]}
 					style="--h: {distance > 0 ? Math.max(12, (distance / maxWeek) * 100) : 6}%"
 				></span>
 			{/each}

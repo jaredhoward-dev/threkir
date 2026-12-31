@@ -3,14 +3,14 @@ import type { GuideTranslation } from '../../types';
 export const translation: GuideTranslation = {
 	id: 'your-plan-adjusts-when-you-miss-a-session',
 	title: 'O seu plano ajusta-se quando falha um treino',
-	summary: 'Com o Pro, o seu plano altera as suas próximas corridas quando falha uma sessão-chave, um treino longo ou vários dias, e pode sempre manter a semana original.',
+	summary: 'Com o Pro, o seu plano altera as suas próximas corridas quando falha uma sessão-chave, um longão ou vários dias, e pode sempre manter a semana original.',
 	sections: [
 		{
 			heading: 'O que faz',
 			blocks: [
 				{
 					type: 'p',
-					text: 'A vida mete-se por vezes no caminho de um plano. Quando falha uma sessão-chave, um treino longo ou vários dias seguidos, o Threkir calcula como devem ser as suas próximas corridas e, com o Pro, altera-as por si. Não precisa de tocar em nada.',
+					text: 'A vida mete-se por vezes no caminho de um plano. Quando falha uma sessão-chave, um longão ou vários dias seguidos, o Threkir calcula como devem ser as suas próximas corridas e, com o Pro, altera-as por si. Não precisa de tocar em nada.',
 				},
 				{
 					type: 'p',
@@ -46,7 +46,7 @@ export const translation: GuideTranslation = {
 						'Nunca muda o dia da sua prova.',
 						'Nunca mexe no polimento, as semanas mais leves antes da prova, nem na semana da prova.',
 						'Nunca altera dias que já passaram.',
-						'Nunca altera um plano atribuído pelo seu treinador sem o avisar.',
+						'Nunca altera um plano atribuído pelo seu treinador sem o avisar. Enquanto for o seu treinador, essa pessoa pode ver o que foi alterado, mas manter a semana original cabe apenas a si.',
 					],
 				},
 				{
@@ -104,7 +104,7 @@ export const translation: GuideTranslation = {
 		's2.b0.i1': '7f71eafa5764e403',
 		's2.b0.i2': '6767bf794aa65911',
 		's2.b0.i3': 'ee4547b1c01ff4ac',
-		's2.b0.i4': 'efc1a021e7c35afa',
+		's2.b0.i4': '063f61535cd2fb1b',
 		's2.b1': 'f14c71a464d168d2',
 		's3.heading': 'a8db4341666c40cf',
 		's3.b0': '26badcfd4e55dca1',

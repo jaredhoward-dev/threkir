@@ -4,6 +4,7 @@ import { getAdminClient } from '../fixtures/local-supabase';
 import { deleteEvent, insertEvent } from '../fixtures/simulate';
 import { USER_A } from '../fixtures/users';
 import { readRow, readRows } from '../fixtures/db-read';
+import { openEventActions } from '../fixtures/event-actions';
 
 /**
  * Per-instance cancellation web flow (parkrun / social-group persona #39,
@@ -55,8 +56,7 @@ test.describe('/clubs/[slug]/events/[id] — cancel one occurrence', () => {
 		expect(firstChipText.length).toBeGreaterThan(0);
 
 		// Cancel the next occurrence (the active instance) with a reason.
-		await expect(page.getByRole('button', { name: 'Cancel this occurrence' })).toHaveCount(0);
-		await page.getByTestId('event-actions-trigger').click();
+		await openEventActions(page);
 		await page.getByTestId('cancel-occurrence').click();
 		await page.getByPlaceholder(/Course flooded/).fill('Marshal shortage');
 		// The confirm button inside the modal shares the menu row's label
@@ -124,7 +124,7 @@ test.describe('/clubs/[slug]/events/[id] — cancel one occurrence', () => {
 
 		await page.goto(`/clubs/richmond-run-club/events/${eventId}`);
 		await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 10_000 });
-		await page.getByTestId('event-actions-trigger').click();
+		await openEventActions(page);
 		await page.getByTestId('cancel-occurrence').click();
 		await page
 			.getByRole('dialog')
@@ -162,7 +162,7 @@ test.describe('/clubs/[slug]/events/[id] — cancel one occurrence', () => {
 		await expect(chips.nth(1)).toBeVisible();
 		const secondChipText = (await chips.nth(1).textContent())?.trim() ?? '';
 		await chips.nth(1).click();
-		await page.getByTestId('event-actions-trigger').click();
+		await openEventActions(page);
 		await page.getByTestId('cancel-occurrence').click();
 		await page
 			.getByRole('dialog')

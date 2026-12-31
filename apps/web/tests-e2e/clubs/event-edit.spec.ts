@@ -4,6 +4,7 @@ import { getAdminClient } from '../fixtures/local-supabase';
 import { deleteEvent, insertEvent } from '../fixtures/simulate';
 import { USER_A } from '../fixtures/users';
 import { readRow, readRows } from '../fixtures/db-read';
+import { openEventActions } from '../fixtures/event-actions';
 
 /**
  * /clubs/[slug]/events/[id] — an organiser edits an existing event (issue #335).
@@ -71,6 +72,7 @@ test.describe('/clubs/[slug]/events/[id] — organiser event edit', () => {
 			timeout: 10_000
 		});
 
+		await openEventActions(page);
 		await page.getByTestId('edit-event').click();
 		const modal = page.locator('.modal', { hasText: 'Edit event' });
 		await expect(modal).toBeVisible({ timeout: 5_000 });
@@ -140,6 +142,7 @@ test.describe('/clubs/[slug]/events/[id] — organiser event edit', () => {
 		await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible({
 			timeout: 10_000
 		});
+		await openEventActions(page);
 		await page.getByTestId('edit-event').click();
 		const modal = page.locator('.modal', { hasText: 'Edit event' });
 		const date = modal.locator('input[type="date"][aria-describedby="event-when-hint"]');
@@ -190,6 +193,7 @@ test.describe('/clubs/[slug]/events/[id] — organiser event edit', () => {
 			timeout: 10_000
 		});
 
+		await openEventActions(page);
 		await page.getByTestId('edit-event').click();
 		const modal = page.locator('.modal', { hasText: 'Edit event' });
 		await expect(modal).toBeVisible({ timeout: 5_000 });
@@ -254,6 +258,7 @@ test.describe('/clubs/[slug]/events/[id] — organiser event edit', () => {
 			timeout: 10_000
 		});
 
+		await openEventActions(page);
 		await page.getByTestId('edit-event').click();
 		const modal = page.locator('.modal', { hasText: 'Edit event' });
 		await expect(modal).toBeVisible({ timeout: 5_000 });

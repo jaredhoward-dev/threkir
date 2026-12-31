@@ -185,8 +185,8 @@
 	{:else}
 		<ul class="apps" data-testid="connected-apps-list">
 			{#each apps as app (app.name)}
-				{@const access = levels ? appLevel(levels, app.clientIds) : null}
-				{@const notes = notesAllowed ? appRunNotes(notesAllowed, app.clientIds) : null}
+				{const access = $derived(levels ? appLevel(levels, app.clientIds) : null)}
+				{const notes = $derived(notesAllowed ? appRunNotes(notesAllowed, app.clientIds) : null)}
 				<li class="app" data-testid="connected-app-row">
 					<div class="info">
 						<span class="name">{app.name}</span>

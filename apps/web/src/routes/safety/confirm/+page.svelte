@@ -50,7 +50,7 @@
 <main class="confirm-card" id="main-content">
 	<div class="card" data-testid="safety-confirm-card" data-state={phase}>
 		<h1>{m('safetyConfirm.title')}</h1>
-		<p class:ok={phase === 'success'} class:bad={phase === 'failure' || phase === 'missing'}>
+		<p class={{ ok: phase === 'success', bad: phase === 'failure' || phase === 'missing' }}>
 			{message}
 		</p>
 		{#if phase === 'prompt'}

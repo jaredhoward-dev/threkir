@@ -113,11 +113,9 @@
 			if (!motion.reduced) tick(LIVE_CLOCK_TICKS);
 		});
 		observer.observe(node);
-		return {
-			destroy() {
-				observer.disconnect();
-				clearTimeout(timer);
-			},
+		return () => {
+			observer.disconnect();
+			clearTimeout(timer);
 		};
 	}
 
@@ -148,10 +146,8 @@
 			svg.append(mark);
 			added.push(mark);
 		}
-		return {
-			destroy() {
-				for (const el of added) el.remove();
-			},
+		return () => {
+			for (const el of added) el.remove();
 		};
 	}
 
@@ -270,15 +266,13 @@
 			);
 		}
 
-		return {
-			destroy() {
-				for (const play of plays) play.cancel();
-			},
+		return () => {
+			for (const play of plays) play.cancel();
 		};
 	}
 </script>
 
-<figure class="shot" use:animateShot>
+<figure class="shot" {@attach animateShot}>
 	<figcaption class="visually-hidden">{m('landing.previewCaption')}</figcaption>
 
 	<div class="browser" aria-hidden="true">
@@ -302,11 +296,11 @@
 			<nav class="rail">
 				<img class="rail-logo" src={BRAND_URLS.logoMark} alt="" width="28" height="28" />
 				{#each RAIL as icon, i (icon)}
-					<span class="rail-item" class:rail-item--on={i === 0}><span class="material-symbols">{icon}</span></span>
+					<span class={['rail-item', { 'rail-item--on': i === 0 }]}><span class="material-symbols">{icon}</span></span>
 				{/each}
 			</nav>
 
-			<div class="trace" use:kmMarkers>
+			<div class="trace" {@attach kmMarkers}>
 				<MapBackdrop />
 				<TrackPreview points={DEMO_TRACK} aspect={1.25} color="url(#shot-route)" />
 				<div class="elev-card">
@@ -327,15 +321,15 @@
 				<div class="stats">
 					<div class="stat">
 						<span class="stat-label">{m('landing.previewDistance')}</span>
-						<span class="stat-value"><span use:countUp={{ delay: 700 }}>{DEMO_DISTANCE_LABEL}</span><small>km</small></span>
+						<span class="stat-value"><span {@attach countUp({ delay: 700 })}>{DEMO_DISTANCE_LABEL}</span><small>km</small></span>
 					</div>
 					<div class="stat">
 						<span class="stat-label">{m('landing.previewTime')}</span>
-						<span class="stat-value"><span use:countUp={{ delay: 780 }}>{DEMO_TIME_LABEL}</span></span>
+						<span class="stat-value"><span {@attach countUp({ delay: 780 })}>{DEMO_TIME_LABEL}</span></span>
 					</div>
 					<div class="stat">
 						<span class="stat-label">{m('landing.previewPace')}</span>
-						<span class="stat-value"><span use:countUp={{ delay: 860 }}>{DEMO_PACE_LABEL}</span><small>/km</small></span>
+						<span class="stat-value"><span {@attach countUp({ delay: 860 })}>{DEMO_PACE_LABEL}</span><small>/km</small></span>
 					</div>
 				</div>
 
@@ -348,8 +342,7 @@
 						{#each DEMO_SPLITS as split (split.km)}
 							<div class="split">
 								<div
-									class="bar"
-									class:bar--best={split.seconds === fastest}
+									class={['bar', { 'bar--best': split.seconds === fastest }]}
 									style="height: {barHeight(split.seconds)}%"
 								></div>
 								<span class="split-km">{split.km}</span>
@@ -411,7 +404,7 @@
 				</span>
 			</div>
 
-			<div class="handset-app" use:liveClock>
+			<div class="handset-app" {@attach liveClock}>
 				<span class="rec"><span class="rec-dot"></span>{m('landing.previewRecording')}</span>
 				<span class="elapsed">{elapsed}</span>
 				<div class="handset-stats">

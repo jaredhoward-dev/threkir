@@ -1279,7 +1279,7 @@
 </script>
 
 <div class="shell">
-	<aside class="sidebar" class:collapsed={!sidebarOpen} aria-hidden={!sidebarOpen}>
+	<aside class={['sidebar', { collapsed: !sidebarOpen }]} aria-hidden={!sidebarOpen}>
 		<div class="sidebar-header">
 			<button
 				type="button"
@@ -1296,8 +1296,7 @@
 		<nav class="thread-list" aria-label={t('coachChat.conversations')}>
 			<button
 				type="button"
-				class="thread-row"
-				class:active={viewingArchiveAt == null}
+				class={['thread-row', { active: viewingArchiveAt == null }]}
 				onclick={() => viewingArchiveAt && backToActive()}
 			>
 				<span class="thread-title">{activeThreadTitle}</span>
@@ -1305,8 +1304,10 @@
 			</button>
 			{#each archives as a (a.archived_at)}
 				<div
-					class="thread-row archive-row"
-					class:active={a.archived_at === viewingArchiveAt}
+					class={[
+						'thread-row archive-row',
+						{ active: a.archived_at === viewingArchiveAt },
+					]}
 					role="button"
 					tabindex="0"
 					onclick={() => viewArchive(a.archived_at)}
@@ -1358,8 +1359,8 @@
 				<!-- The plan picker does not wait for the context summary: until
 				     that read lands the runner could not change scope at all. -->
 				{#if contextSummary || (onPlanChange && plans.length > 0)}
-					{@const c = contextSummary}
-					{@const planOptions = [
+					{const c = $derived(contextSummary)}
+					{const planOptions = $derived([
 						{ value: '', label: t('coachChat.noPlan'), sub: t('coachChat.recentRunsOnly') },
 						...(seasonPlans.length > 1
 							? [{ value: 'season', label: t('coachChat.mySeason'), sub: t('coachChat.mySeasonSub') }]
@@ -1374,11 +1375,11 @@
 										? t('coachChat.completed')
 										: p.status,
 						})),
-					]}
-					{@const runOptions = RUN_LIMIT_OPTIONS.map((n) => ({
+					])}
+					{const runOptions = $derived(RUN_LIMIT_OPTIONS.map((n) => ({
 						value: String(n),
 						label: t('coachChat.lastN', { n }),
-					}))}
+					})))}
 					<!-- My season is only offered once a plan is queued behind the
 					     current one, so with one plan the picker says how to get it. -->
 					{#snippet seasonHint()}
@@ -1506,7 +1507,7 @@
 					</div>
 				{/if}
 				{#each shown as m, i (i)}
-					<div class="bubble" class:user={m.role === 'user'} data-role={m.role}>
+					<div class={['bubble', { user: m.role === 'user' }]} data-role={m.role}>
 						{#if m.role === 'assistant'}
 							{@render aiByline()}
 						{/if}
@@ -1529,7 +1530,7 @@
 								<!-- eslint-disable-next-line svelte/no-at-html-tags -->
 								<div class="md">{@html renderMarkdown(m.content)}</div>
 								{#if planEditCards && m.id && !viewingArchiveAt}
-									{@const handoff = planEditHandoff(m.content)}
+									{const handoff = $derived(planEditHandoff(m.content))}
 									{#if handoff}
 										{#key m.id}
 											<CoachPlanEditCard
@@ -1567,8 +1568,7 @@
 									</button>
 									<button
 										type="button"
-										class="bubble-action"
-										class:active={m.reaction === 'up'}
+										class={['bubble-action', { active: m.reaction === 'up' }]}
 										title={t('coachChat.helpful')}
 										aria-label={t('coachChat.thumbsUp')}
 										aria-pressed={m.reaction === 'up'}
@@ -1578,8 +1578,7 @@
 									</button>
 									<button
 										type="button"
-										class="bubble-action"
-										class:active={m.reaction === 'down'}
+										class={['bubble-action', { active: m.reaction === 'down' }]}
 										title={t('coachChat.notUseful')}
 										aria-label={t('coachChat.thumbsDown')}
 										aria-pressed={m.reaction === 'down'}

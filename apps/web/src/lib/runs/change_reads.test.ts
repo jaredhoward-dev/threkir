@@ -3,10 +3,21 @@
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
 
-import { CHANGE_READ_LIMIT_MS, CHANGE_SETTLE_MS, ChangeReads, ReadOrder } from './change_reads';
+import {
+	CHANGE_READ_LIMIT_MS,
+	CHANGE_SETTLE_MS,
+	ChangeReads,
+	type ChangeReadsOptions,
+	landRead,
+	ReadOrder,
+	readsInTurn
+} from './change_reads';
 
 /// A clock moved by hand, and a tab that can be hidden.
-function bench(options: { gapMs?: number; settleMs?: number } = {}) {
+function bench(
+	options: { gapMs?: number; settleMs?: number } = {},
+	wrap: (o: Pick<ChangeReadsOptions, 'read' | 'onFail'>) => Pick<ChangeReadsOptions, 'read' | 'onFail'> = (o) => o
+) {
 	let now = 0;
 	let next = 1;
 	const timers = new Map<number, { at: number; fn: () => void }>();
@@ -21,8 +32,10 @@ function bench(options: { gapMs?: number; settleMs?: number } = {}) {
 	const reads = new ChangeReads(
 		{
 			...options,
-			read: () => new Promise((answer, fail) => asked.push({ at: now, answer, fail })),
-			onFail: (e) => failures.push(e)
+			...wrap({
+				read: () => new Promise((answer, fail) => asked.push({ at: now, answer, fail })),
+				onFail: (e) => failures.push(e)
+			})
 		},
 		{
 			setTimeout: (fn, ms) => {
@@ -170,4 +183,135 @@ test('an answer never lands over one from a read that began after it', () => {
 	assert.equal(order.lands('event', first), false);
 	assert.equal(order.lands('race', first), true, 'another thing has its own order');
 	assert.equal(order.lands('event', order.begin()), true);
+});
+
+/// The results list as the event page keeps it: rows, the message over them,
+/// and whether the last read of them failed. A reload lands its answer through
+/// `landRead`; the read behind realtime is a real `ChangeReads` in turn.
+function resultsPage() {
+	const order = new ReadOrder();
+	const page = { rows: 'first', stale: false, failed: false };
+	const turns: number[] = [];
+	let answer: string | null = null;
+	const b = bench({}, () =>
+		readsInTurn(order, {
+			read: async (turn) => {
+				turns.push(turn);
+				await new Promise<void>((done, fail) => b.asked.push({ at: 0, answer: done, fail }));
+				if (!order.lands('results', turn)) return;
+				page.rows = answer ?? page.rows;
+				page.stale = page.failed = false;
+			},
+			onFail: (_, lands) => {
+				if (lands('results')) page.stale = true;
+			}
+		})
+	);
+	return {
+		...b,
+		order,
+		page,
+		turns,
+		answerWith(rows: string) {
+			answer = rows;
+			b.asked[b.asked.length - 1].answer();
+		},
+		beginReload(o: { tellResults?: boolean } = {}) {
+			const turn = order.begin();
+			return (rows: string | null) =>
+				landRead(order.lands('results', turn), rows === null ? null : { value: rows }, {
+					read: (value) => {
+						page.rows = value;
+						page.stale = page.failed = false;
+					},
+					failed: () => {
+						page.failed = true;
+						if (o.tellResults) page.stale = true;
+					}
+				});
+		}
+	};
+}
+
+test('a read takes its turn as it begins and is handed it', async () => {
+	const p = resultsPage();
+	const before = p.order.begin();
+	p.reads.changed();
+	await p.pass(CHANGE_SETTLE_MS);
+	assert.deepEqual(p.turns, [before + 1]);
+	assert.equal(p.order.begin(), before + 2);
+});
+
+test('a failure that began before a newer success does not raise the message', async () => {
+	const p = resultsPage();
+	p.reads.changed();
+	await p.pass(CHANGE_SETTLE_MS);
+	const reload = p.beginReload();
+	assert.equal(reload('second'), 'read');
+	p.asked[0].fail(new Error('offline'));
+	await p.settle();
+	assert.deepEqual(p.page, { rows: 'second', stale: false, failed: false });
+});
+
+test('a read with no answer in time is told in its own turn, not a later one', async () => {
+	const p = resultsPage();
+	p.reads.changed();
+	await p.pass(CHANGE_SETTLE_MS);
+	const reload = p.beginReload();
+	await p.pass(CHANGE_READ_LIMIT_MS - 1);
+	assert.equal(reload('second'), 'read');
+	await p.pass(1);
+	assert.equal(p.page.stale, false, 'the reload began after the read that ran out of time');
+});
+
+test('an older success does not clear a newer told failure', async () => {
+	const p = resultsPage();
+	const reload = p.beginReload();
+	p.reads.changed();
+	await p.pass(CHANGE_SETTLE_MS);
+	p.asked[0].fail(new Error('offline'));
+	await p.settle();
+	assert.equal(p.page.stale, true);
+	assert.equal(reload('older'), 'late');
+	assert.deepEqual(p.page, { rows: 'first', stale: true, failed: false });
+});
+
+test('an older read behind realtime does not clear a newer told failure either', async () => {
+	const p = resultsPage();
+	p.reads.changed();
+	await p.pass(CHANGE_SETTLE_MS);
+	const retry = p.beginReload({ tellResults: true });
+	assert.equal(retry(null), 'failed');
+	p.answerWith('older');
+	await p.settle();
+	assert.deepEqual(p.page, { rows: 'first', stale: true, failed: true });
+});
+
+test('Retry reports the outcome of its own read only', async () => {
+	const failedLate = resultsPage();
+	let retry = failedLate.beginReload({ tellResults: true });
+	assert.equal(failedLate.beginReload()('newer'), 'read');
+	assert.equal(retry(null), 'late');
+	assert.deepEqual(failedLate.page, { rows: 'newer', stale: false, failed: false }, 'a failure a newer read has answered');
+
+	const readLate = resultsPage();
+	retry = readLate.beginReload({ tellResults: true });
+	assert.equal(readLate.beginReload({ tellResults: true })(null), 'failed');
+	assert.equal(retry('older'), 'late');
+	assert.deepEqual(readLate.page, { rows: 'first', stale: true, failed: true }, 'a success a newer failure has answered');
+
+	const own = resultsPage();
+	own.page.failed = true;
+	assert.equal(own.beginReload({ tellResults: true })('mine'), 'read');
+	assert.deepEqual(own.page, { rows: 'mine', stale: false, failed: false });
+	assert.equal(own.beginReload({ tellResults: true })(null), 'failed');
+	assert.deepEqual(own.page, { rows: 'mine', stale: true, failed: true });
+	assert.equal(own.beginReload()(null), 'failed');
+	assert.equal(own.page.stale, true);
+});
+
+test('a reload that is not a Retry marks its failed read without raising the message', () => {
+	const p = resultsPage();
+	assert.equal(p.beginReload()(null), 'failed');
+	assert.deepEqual(p.page, { rows: 'first', stale: false, failed: true });
 });

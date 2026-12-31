@@ -49,10 +49,7 @@
 	<div class="week-strip-row">
 		{#each week.days as day, i (day.iso)}
 			<div
-				class="day"
-				class:today={day.isToday}
-				class:future={day.isFuture}
-				class:logged={day.count > 0}
+				class={['day', { today: day.isToday, future: day.isFuture, logged: day.count > 0 }]}
 				aria-label={day.count > 0
 					? m('dash.weekStripDayAria', { dow: dowLabels[i], dist: fmtKm(day.distanceM) })
 					: m('dash.weekStripDayRestAria', { dow: dowLabels[i] })}

@@ -1236,11 +1236,15 @@
 			Threkir
 		</a>
 		<div
-			class="live-badge"
-			class:active={status === 'live' && !isStale}
-			class:stale={(status === 'live' && isStale) || noPosition || status === 'share-ended'}
-			class:finished={status === 'finished'}
-			class:not-found={status === 'not-found' || status === 'link-closed'}
+			class={[
+				'live-badge',
+				{
+					active: status === 'live' && !isStale,
+					stale: (status === 'live' && isStale) || noPosition || status === 'share-ended',
+					finished: status === 'finished',
+					'not-found': status === 'not-found' || status === 'link-closed',
+				},
+			]}
 		>
 			{#if status === 'connecting'}
 				<span class="badge-spinner" aria-hidden="true"></span>
@@ -1450,7 +1454,7 @@
 						</div>
 					{/if}
 				{/if}
-				<div class="live-stat" class:frozen={timerIsStale} data-testid="runner-timer">
+				<div class={['live-stat', { frozen: timerIsStale }]} data-testid="runner-timer">
 					<span class="live-stat-value">{formatDuration(elapsed)}</span>
 					<span class="live-stat-label"
 						>{timerIsStale ? m('live.statTimerStale') : m('live.statTimer')}</span
@@ -1522,12 +1526,16 @@
 
 			{#if hasCutoffRoute && eta?.checkpoint}
 				<section
-					class="cutoff-card"
-					class:on={eta.status === 'on'}
-					class:tight={eta.status === 'tight'}
-					class:behind={eta.status === 'behind'}
-					class:stale={eta.status === 'unknown' && isStale}
-					class:expired={eta.limitPassed}
+					class={[
+						'cutoff-card',
+						{
+							on: eta.status === 'on',
+							tight: eta.status === 'tight',
+							behind: eta.status === 'behind',
+							stale: eta.status === 'unknown' && isStale,
+							expired: eta.limitPassed,
+						},
+					]}
 					aria-label={m('live.cutoffTitle')}
 				>
 					<div class="cutoff-head">

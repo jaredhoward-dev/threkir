@@ -300,7 +300,7 @@
 	{:else}
 		<ul class="seg-list">
 			{#each segments as seg (seg.id)}
-				<li class="seg" class:open={openSegmentId === seg.id}>
+				<li class={['seg', { open: openSegmentId === seg.id }]}>
 					<button class="seg-row" type="button" onclick={() => toggleLeaderboard(seg)}>
 						<div class="seg-name">
 							<strong>{seg.name}</strong>
@@ -379,10 +379,10 @@
 										: t('segments.noEffortsYet')}
 								</p>
 							{:else}
-								{@const _board = leaderboards.get(seg.id) ?? []}
-								{@const _crownHolder = _board.find((e) => e.rank === 1) ?? null}
-								{@const _viewerHoldsCrown =
-									_crownHolder != null && _crownHolder.effort.user_id === auth.user?.id}
+								{const _board = $derived(leaderboards.get(seg.id) ?? [])}
+								{const _crownHolder = $derived(_board.find((e) => e.rank === 1) ?? null)}
+								{const _viewerHoldsCrown =
+									$derived(_crownHolder != null && _crownHolder.effort.user_id === auth.user?.id)}
 								{#if _viewerHoldsCrown}
 									<p class="crown-banner" title={crownLabel(genderFilter, ageFilter)}>
 										<span class="material-symbols crown-icon">emoji_events</span>
@@ -391,7 +391,9 @@
 								{/if}
 								<ol>
 									{#each _board as entry (entry.effort.id)}
-										<li class:viewer={entry.effort.user_id === auth.user?.id}>
+										<li class={{
+											viewer: entry.effort.user_id === auth.user?.id,
+										}}>
 											<span class="rank">
 												{#if entry.rank === 1}
 													<span

@@ -175,10 +175,10 @@
 
 <div bind:this={el} bind:clientWidth={boxW} bind:clientHeight={boxH} class="wrap">
 	{#if points && points.length > 1}
-		{@const track = points}
-		{@const size = thumbnailSize(boxW, boxH)}
-		{@const mapUrl =
-			boxW > 0 && boxH > 0
+		{const track = $derived(points)}
+		{const size = $derived(thumbnailSize(boxW, boxH))}
+		{const mapUrl =
+			$derived(boxW > 0 && boxH > 0
 				? trackThumbnailUrlFromEnv(points, {
 						w: size.w,
 						h: size.h,
@@ -186,7 +186,7 @@
 						prefersDark,
 						allowThirdParty: consent.accepted,
 					})
-				: null}
+				: null)}
 		<!-- MapTiler logs the requester IP per static-map fetch and this
 		     preview renders on anon surfaces (public /u/[id], feed), so the
 		     third-party rung waits for consent; the self-hosted override is

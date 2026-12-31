@@ -441,7 +441,7 @@
 		{#if !isReset}
 			<div class="login-buttons">
 				{#if googleBlocked && inApp}
-					{@const appName = inAppBrowserName(inApp)}
+					{const appName = $derived(inAppBrowserName(inApp))}
 					<div class="in-app-note" data-testid="login-in-app-note">
 						<p class="in-app-note-lead">
 							<span class="material-symbols" aria-hidden="true">info</span>

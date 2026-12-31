@@ -6108,6 +6108,24 @@ class AppLocalizationsJa extends AppLocalizations {
       'データのエクスポートの保存期間が終了しました。必要な場合はもう一度リクエストしてください';
 
   @override
+  String profileNotifExportNamedReady(String name) {
+    return '$name：ダウンロードの準備ができました';
+  }
+
+  @override
+  String profileNotifExportNamedFailed(String name) {
+    return '$name：ダウンロードを作成できませんでした。設定からもう一度お試しください';
+  }
+
+  @override
+  String profileNotifExportNamedExpired(String name) {
+    return '$name：ダウンロードは7日後に削除されました。いつでももう一度リクエストできます';
+  }
+
+  @override
+  String get exportNameGpxZip => 'クラウドエクスポート (GPX zip)';
+
+  @override
   String get profileNotifStravaRunRemoved =>
       'Stravaでランを削除したため、ここからも削除されました。復元しても、2日以内に完全に消去されます';
 
@@ -22254,6 +22272,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get planAdjustKeptNone => '元に戻せるものはありませんでした。それらのランは実施済みか、変更されています。';
+
+  @override
+  String get planAdjustCoachTold => 'この変更はコーチに通知され、コーチも内容を確認できます。';
 
   @override
   String planAdjustState(String day, String workout) {

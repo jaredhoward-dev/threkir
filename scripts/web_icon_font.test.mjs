@@ -113,6 +113,28 @@ test('a dynamic class is reported rather than read as carrying no icons', () => 
 	assert.match(unreadable[0].name, /material-symbols/);
 });
 
+test('the class array that replaced class: directives is read like a quoted class', () => {
+	const { icons, unreadable } = selectIcons(
+		[
+			...source('a.svelte', "<span class={['material-symbols caret', { open }]}>arrow_back</span>"),
+			...source('b.svelte', "<span class={['material-symbols', { filled: on }]} aria-hidden=\"true\">{icon}</span>"),
+			...source('c.svelte', "<span class={['rail', { on: i > 0 }]}><span class=\"material-symbols\">close</span></span>"),
+		],
+		new Set(['arrow_back', 'close']),
+	);
+	assert.deepEqual(icons, ['arrow_back', 'close']);
+	assert.deepEqual(unreadable, []);
+});
+
+test('the icon class as a conditional class of the array is reported, not skipped', () => {
+	const { icons, unreadable } = selectIcons(
+		source('a.svelte', "<span class={['icon', { 'material-symbols': on }]}>close</span>"),
+		new Set(['close']),
+	);
+	assert.deepEqual(icons, []);
+	assert.equal(unreadable.length, 1);
+});
+
 test('an icon span with no content renders no icon and is not an unreadable shape', () => {
 	const { icons, unreadable } = selectIcons(
 		source('a.svelte', '<span class="material-symbols" title={seg.role}></span>'),

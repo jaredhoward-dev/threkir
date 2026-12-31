@@ -297,14 +297,14 @@
 	<section class="card" data-testid="download-my-data">
 		<fieldset class="choices" disabled={busy}>
 			<legend class="sr-only">{m('dataDownload.title')}</legend>
-			<label class="choice" class:selected={choice === 'everything'}>
+			<label class={['choice', { selected: choice === 'everything' }]}>
 				<input type="radio" name="what" value="everything" bind:group={choice} data-testid="download-everything" />
 				<span class="choice-text">
 					<strong>{m('dataDownload.everything')}</strong>
 					<span>{m('dataDownload.everythingHint')}</span>
 				</span>
 			</label>
-			<label class="choice" class:selected={choice === 'list'}>
+			<label class={['choice', { selected: choice === 'list' }]}>
 				<input type="radio" name="what" value="list" bind:group={choice} data-testid="download-list" />
 				<span class="choice-text">
 					<strong>{m('dataDownload.list')}</strong>
@@ -313,9 +313,10 @@
 			</label>
 		</fieldset>
 		<button
-			class="btn"
-			class:btn-primary={primary === 'download'}
-			class:btn-outline={primary !== 'download'}
+			class={[
+				'btn',
+				{ 'btn-primary': primary === 'download', 'btn-outline': primary !== 'download' },
+			]}
 			onclick={download}
 			aria-disabled={busy}
 			data-testid="download-my-data-button"

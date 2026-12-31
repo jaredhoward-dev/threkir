@@ -99,8 +99,7 @@
 			<button
 				type="button"
 				role="tab"
-				class="tab"
-				class:active={tab === t.id}
+				class={['tab', { active: tab === t.id }]}
 				aria-selected={tab === t.id}
 				aria-controls="social-panel-{t.id}"
 				onclick={() => setTab(t.id)}

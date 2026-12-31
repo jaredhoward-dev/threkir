@@ -86,7 +86,7 @@
 </script>
 
 <div class="summary" data-testid="session-summary">
-	<dl class="counts" class:four={counts.length === 4}>
+	<dl class={['counts', { four: counts.length === 4 }]}>
 		{#each counts as c (c.testid)}
 			<div>
 				<dt>{c.label}</dt>
@@ -147,8 +147,10 @@
 							>
 								{@render line(movement)}
 								<span
-									class="material-symbols chevron"
-									class:open={open === movement.id}
+									class={[
+										'material-symbols chevron',
+										{ open: open === movement.id },
+									]}
 									aria-hidden="true">expand_more</span
 								>
 							</button>

@@ -98,7 +98,7 @@ export const translation: GuideTranslation = {
 						"La page de l'événement nomme le parcours et ouvre sa page. **Temps sur le parcours lors de cette sortie** liste les temps réalisés sur le parcours par les personnes inscrites à la sortie, de 30 minutes avant le départ à 2 heures après. Ce sont des temps, pas des places de course, et vous ne voyez que les temps des sorties que vous avez le droit de voir.",
 						"Pour une sortie hebdomadaire, la liste garde les temps de la dernière sortie pendant une journée, puis passe à la semaine suivante.",
 						"La page d'un parcours liste les cinq prochaines sorties de groupe sur ce parcours sous **Sorties de groupe sur ce parcours**, et la page d'un parc liste celles du parc sous **Sorties de groupe dans ce parc**. S'il y en a plus de cinq, un bouton sous la liste affiche les suivantes.",
-						"Pour changer de parcours plus tard, modifiez l'événement, ou sélectionnez **Retirer le parcours** pour le retirer. Sur le téléphone, un organisateur trouve **Modifier l'événement** sur l'écran de l'événement.",
+						"Pour changer de parcours plus tard, modifiez l'événement, ou sélectionnez **Retirer le parcours** pour le retirer. Un organisateur trouve **Modifier l'événement** dans le menu **Actions de l'événement** en haut de l'événement sur le web, et sur l'écran de l'événement sur le téléphone.",
 					],
 				},
 			],
@@ -147,6 +147,6 @@ export const translation: GuideTranslation = {
 		"s7.b1.i2": "ffe0c2cbcc6240ad",
 		"s7.b1.i3": "d9ebdfe0790f24f8",
 		"s7.b1.i4": "960dc887efdc98d4",
-		"s7.b1.i5": "abb69fa4b69d6701",
+		"s7.b1.i5": "c2e8cbad9e10d6ca",
 	},
 };

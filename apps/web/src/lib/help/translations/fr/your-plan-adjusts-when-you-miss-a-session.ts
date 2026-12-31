@@ -3,14 +3,14 @@ import type { GuideTranslation } from '../../types';
 export const translation: GuideTranslation = {
 	id: 'your-plan-adjusts-when-you-miss-a-session',
 	title: 'Votre plan s\'adapte quand vous manquez une séance',
-	summary: 'Avec Pro, votre plan modifie vos prochaines sorties quand vous manquez une séance clé, une sortie longue ou plusieurs jours, et vous pouvez toujours garder la semaine d\'origine.',
+	summary: 'Avec Pro, votre plan modifie vos prochaines courses quand vous manquez une séance clé, une sortie longue ou plusieurs jours, et vous pouvez toujours garder la semaine d\'origine.',
 	sections: [
 		{
 			heading: 'Ce que ça fait',
 			blocks: [
 				{
 					type: 'p',
-					text: 'La vie bouscule parfois un plan. Quand vous manquez une séance clé, une sortie longue ou plusieurs jours de suite, Threkir calcule à quoi devraient ressembler vos prochaines sorties et, avec Pro, les modifie pour vous. Vous n\'avez rien à toucher.',
+					text: 'La vie bouscule parfois un plan. Quand vous manquez une séance clé, une sortie longue ou plusieurs jours de suite, Threkir calcule à quoi devraient ressembler vos prochaines courses et, avec Pro, les modifie pour vous. Vous n\'avez rien à toucher.',
 				},
 				{
 					type: 'p',
@@ -32,7 +32,7 @@ export const translation: GuideTranslation = {
 				},
 				{
 					type: 'p',
-					text: 'Threkir vérifie quand vous ouvrez votre plan. Une modification apparaît donc la prochaine fois que vous le regardez, pas au moment où vous manquez une sortie. Une sortie facile manquée est simplement laissée de côté : rien ne change pour elle.',
+					text: 'Threkir vérifie quand vous ouvrez votre plan. Une modification apparaît donc la prochaine fois que vous le regardez, pas au moment où vous manquez une course. Une course facile manquée est simplement laissée de côté : rien ne change pour elle.',
 				},
 			],
 		},
@@ -46,7 +46,7 @@ export const translation: GuideTranslation = {
 						'Il ne déplace jamais le jour J.',
 						'Il ne touche jamais à l\'affûtage, les semaines plus légères avant votre épreuve, ni à la semaine de l\'épreuve.',
 						'Il ne modifie jamais les jours déjà passés.',
-						'Il ne modifie jamais un plan donné par votre coach sans prévenir ce dernier.',
+						'Il ne modifie jamais un plan donné par votre coach sans prévenir ce dernier. Tant que cette personne est votre coach, elle peut voir ce qui a changé, mais vous seul pouvez garder la semaine d\'origine.',
 					],
 				},
 				{
@@ -104,7 +104,7 @@ export const translation: GuideTranslation = {
 		's2.b0.i1': '7f71eafa5764e403',
 		's2.b0.i2': '6767bf794aa65911',
 		's2.b0.i3': 'ee4547b1c01ff4ac',
-		's2.b0.i4': 'efc1a021e7c35afa',
+		's2.b0.i4': '063f61535cd2fb1b',
 		's2.b1': 'f14c71a464d168d2',
 		's3.heading': 'a8db4341666c40cf',
 		's3.b0': '26badcfd4e55dca1',

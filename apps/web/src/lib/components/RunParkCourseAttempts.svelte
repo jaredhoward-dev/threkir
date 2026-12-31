@@ -84,8 +84,8 @@
 				<li class="note" data-testid="run-park-course-standing-note">
 					<span>{n.text}</span>
 					{#if n.action?.kind === 'appeal' && onappeal}
-						{@const action = n.action}
-						{@const view = appealView(n, appealed)}
+						{const action = $derived(n.action)}
+						{const view = $derived(appealView(n, appealed))}
 						{#if view === 'reviewed'}
 							<span class="requested" data-testid="run-park-course-appeal-reviewed">{m('runDetail.parkCourseAppealReviewed')}</span>
 						{:else if view === 'requested'}

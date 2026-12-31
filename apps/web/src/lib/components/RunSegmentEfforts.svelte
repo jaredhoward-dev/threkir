@@ -289,7 +289,7 @@
 		</SectionHeader>
 		<ul class="efforts" data-testid="run-catalogue-efforts">
 			{#each globalEfforts as e (e.effort.id)}
-				{@const standing = effortStanding(e.effort, e.rank)}
+				{const standing = $derived(effortStanding(e.effort, e.rank))}
 				<li>
 					<a class="effort-row" href="/segments/{e.segment.id}">
 						<div class="effort-meta">

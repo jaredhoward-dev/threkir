@@ -321,6 +321,10 @@ class _EventDetailScreenState extends State<EventDetailScreen>
   /// picked date's own read does not bring.
   int _eventLandedSeq = 0;
 
+  /// Which read's results are on the page, and which ask's failure is told
+  /// (decisions § 3615).
+  final ResultsTurns _resultsTurns = ResultsTurns();
+
   /// A page load numbered below this began before the attendees on screen were
   /// read behind realtime.
   int _placesSeq = 0;
@@ -1040,6 +1044,7 @@ class _EventDetailScreenState extends State<EventDetailScreen>
   Future<void> _load() async {
     if (!mounted) return;
     final seq = ++_readSeq;
+    final turn = _resultsTurns.begin();
     setState(() {
       _loading = _event == null;
       _loadError = null;
@@ -1084,8 +1089,9 @@ class _EventDetailScreenState extends State<EventDetailScreen>
           if (seq >= _placesSeq || read.at != _shownInstance) {
             _attendees = read.attendees;
           }
-          _results = read.results;
-          _resultsPoll.readElsewhere();
+          if (read.at != _shownInstance) _resultsTurns.newDate();
+          if (_resultsTurns.draws(turn)) _results = read.results;
+          if (_resultsTurns.clears(turn)) _resultsPoll.readElsewhere();
           raceKept = _drawRace(read.race, read.raceLater, read.at, read.raceSeq);
           _shownInstance = read.at;
         }
@@ -1750,7 +1756,7 @@ class _EventDetailScreenState extends State<EventDetailScreen>
     final e = _event;
     final at = _shownInstance;
     if (!mounted || e == null || at == null) return true;
-    final landed = _landedSeq;
+    final turn = _resultsTurns.begin();
     final raceSeq = ++_raceSeq;
     try {
       final raceLater = _readRaceSession(e.row.id, at);
@@ -1758,17 +1764,23 @@ class _EventDetailScreenState extends State<EventDetailScreen>
           .fetchEventResults(e.row.id, at)
           .timeout(kBackendLoadTimeout);
       final race = await raceLater;
-      if (!race.failed && !await _raceAnswered(race)) return _gone;
+      if (!race.failed && !await _raceAnswered(race)) {
+        return _gone ||
+            !mounted ||
+            _shownInstance != at ||
+            !_resultsTurns.fails(turn);
+      }
       if (!mounted || _shownInstance != at) return true;
       setState(() {
-        // A load that landed while this was out may have read them later.
-        if (_landedSeq == landed) _results = results;
+        if (_resultsTurns.draws(turn)) _results = results;
+        _resultsTurns.clears(turn);
         if (!race.failed) _takeRaceSession(race, at, raceSeq);
       });
       return true;
     } catch (err) {
       debugPrint('EventDetailScreen results poll failed: ${safeErrorLabel(err)}');
-      return false;
+      // A read begun since that has been drawn speaks for itself.
+      return !mounted || _shownInstance != at || !_resultsTurns.fails(turn);
     }
   }
 
@@ -1947,14 +1959,15 @@ class _EventDetailScreenState extends State<EventDetailScreen>
     }
     if (race.failed || !_raceBegun) return;
     final landed = _landedSeq;
+    final turn = _resultsTurns.begin();
     try {
       final results = await widget.social
           .fetchEventResults(e.row.id, at)
           .timeout(kBackendLoadTimeout);
       if (!mounted || _shownInstance != at || _landedSeq != landed) return;
       setState(() {
-        _results = results;
-        _resultsPoll.readElsewhere();
+        if (_resultsTurns.draws(turn)) _results = results;
+        if (_resultsTurns.clears(turn)) _resultsPoll.readElsewhere();
       });
     } catch (err) {
       debugPrint('EventDetailScreen results read failed: '
@@ -2030,6 +2043,7 @@ class _EventDetailScreenState extends State<EventDetailScreen>
   Future<void> _pickInstance(DateTime dt) async {
     if (!mounted) return;
     final seq = _pickSeq = ++_readSeq;
+    final turn = _resultsTurns.begin();
     setState(() {
       _activeInstance = dt;
       _dateDropped = false;
@@ -2087,7 +2101,8 @@ class _EventDetailScreenState extends State<EventDetailScreen>
     var raceKept = false;
     setState(() {
       _attendees = attendees;
-      _results = results;
+      if (dt != _shownInstance) _resultsTurns.newDate();
+      if (_resultsTurns.draws(turn)) _results = results;
       raceKept = _drawRace(race, raceLater, dt, raceSeq);
       _shownInstance = dt;
       _drawMyAnswer(seq);

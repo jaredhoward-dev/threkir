@@ -40,7 +40,7 @@
 	} = $props();
 </script>
 
-<section class="sheet" style:--sheet-peek-max={peekMax} bind:offsetHeight={cover} class:expanded aria-label={label} data-testid="{idPrefix}-sheet" data-state={state}>
+<section class={['sheet', { expanded }]} style:--sheet-peek-max={peekMax} bind:offsetHeight={cover} aria-label={label} data-testid="{idPrefix}-sheet" data-state={state}>
 	{#if grip}
 		<button type="button" class="grip" aria-expanded={expanded} aria-label={gripLabel} onclick={ongrip} data-testid="{idPrefix}-sheet-toggle">
 			<span class="bar" aria-hidden="true"></span>

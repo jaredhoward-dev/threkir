@@ -331,8 +331,8 @@
 		{/if}
 		<ul class="list" data-testid="collections-list">
 			{#each collections as c (c.id)}
-				{@const progress = progressFromRows(c.id, units, ticks)}
-				{@const summary = ruleSummary(c)}
+				{const progress = $derived(progressFromRows(c.id, units, ticks))}
+				{const summary = $derived(ruleSummary(c))}
 				<li>
 					<ListCard href="/collections/{c.slug}" title={c.title} subtitle={summary || undefined} chevron testid="collection-card">
 						{#snippet meta()}

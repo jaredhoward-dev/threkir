@@ -793,8 +793,7 @@
 			<div class="activity-group seg-group" role="group" aria-label={m('runs.activityTypeGroup')}>
 				{#each activities as act}
 					<button
-						class="activity-btn seg-btn"
-						class:active={activityFilter === act.value}
+						class={['activity-btn seg-btn', { active: activityFilter === act.value }]}
 						onclick={() => (activityFilter = act.value)}
 						title={act.label}
 						aria-label={act.label}
@@ -856,8 +855,7 @@
 				<div class="view-toggle seg-group" role="group" aria-label={m('runs.viewGroup')}>
 					<button
 						type="button"
-						class="seg-btn"
-						class:active={view === 'list'}
+						class={['seg-btn', { active: view === 'list' }]}
 						aria-pressed={view === 'list'}
 						title={m('runs.viewList')}
 						aria-label={m('runs.viewList')}
@@ -869,8 +867,7 @@
 					</button>
 					<button
 						type="button"
-						class="seg-btn"
-						class:active={view === 'grid'}
+						class={['seg-btn', { active: view === 'grid' }]}
 						aria-pressed={view === 'grid'}
 						title={m('runs.viewGrid')}
 						aria-label={m('runs.viewGrid')}
@@ -979,23 +976,26 @@
 		{:else}
 		<div class="run-list" data-testid="runs-grid-view">
 			{#each visibleRuns as run}
-				{@const isSelected = selected.has(run.id)}
-				{@const climbM = storedElevationGainM(run)}
+				{const isSelected = $derived(selected.has(run.id))}
+				{const climbM = $derived(storedElevationGainM(run))}
 				<svelte:element
 					this={selecting ? 'button' : 'a'}
 					role={selecting ? 'button' : 'link'}
-					class="run-card"
-					class:selecting
-					class:selected={selecting && isSelected}
-					class:has-map={!!run.track_url}
+					class={[
+						'run-card',
+						{
+							selecting,
+							selected: selecting && isSelected,
+							'has-map': !!run.track_url,
+						},
+					]}
 					href={selecting ? undefined : `/runs/${run.id}`}
 					type={selecting ? 'button' : undefined}
 					onclick={selecting ? () => toggleSelect(run.id) : undefined}
 				>
 					{#if selecting}
 						<span
-							class="select-box"
-							class:checked={isSelected}
+							class={['select-box', { checked: isSelected }]}
 							aria-hidden="true"
 						>
 							{#if isSelected}

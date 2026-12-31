@@ -73,14 +73,15 @@
 				<label><input type="radio" bind:group={mode} value="reply" /> {m('coachAssist.modeReply')}</label>
 				<label><input type="radio" bind:group={mode} value="plan_tweak" /> {m('coachAssist.modePlanTweak')}</label>
 			</fieldset>
-			<textarea
-				bind:value={request}
-				rows="2"
-				{@attach charLimit(ASSIST_REQUEST_MAX, () => request)}
-				placeholder={m('coachAssist.requestPlaceholder')}
-				aria-label={m('coachAssist.requestPlaceholder')}
-				data-testid="coach-assist-request"
-			></textarea>
+			<label class="request">
+				<span class="request-label">{m('coachAssist.requestLabel')}</span>
+				<textarea
+					bind:value={request}
+					rows="2"
+					{@attach charLimit(ASSIST_REQUEST_MAX, () => request)}
+					data-testid="coach-assist-request"
+				></textarea>
+			</label>
 			<div class="actions">
 				<button type="button" class="btn btn-outline btn-sm" onclick={handsFocus(() => (open = false), '[data-testid="coach-assist-open"]')}>{m('common.cancel')}</button>
 				<button type="button" class="btn btn-primary btn-sm" aria-disabled={busy} onclick={() => void run()} data-testid="coach-assist-run">
@@ -148,6 +149,15 @@
 		border: none;
 		margin: 0;
 		padding: 0;
+	}
+	.request {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-2xs);
+	}
+	.request-label {
+		font-size: 0.8rem;
+		color: var(--color-text-secondary);
 	}
 	textarea {
 		inline-size: 100%;

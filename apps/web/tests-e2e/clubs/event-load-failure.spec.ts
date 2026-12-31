@@ -3,6 +3,7 @@ import { expect, test } from '../fixtures/test';
 import { getAdminClient } from '../fixtures/local-supabase';
 import { deleteEvent, insertEvent } from '../fixtures/simulate';
 import { USER_A } from '../fixtures/users';
+import { closeEventActions, openEventActions } from '../fixtures/event-actions';
 
 const SYDNEY_RUN_CLUB_ID = 'c1111111-0000-0000-0000-000000000001';
 
@@ -141,9 +142,12 @@ test.describe('/clubs/[slug]/events/[id] — the event goes while its page is op
 			if (r.method() !== 'GET' && r.url().includes('/rest/v1/event_attendees')) writes++;
 		});
 		await page.locator('.rsvp-going').click({ force: true });
+		await openEventActions(page);
+		await expect(page.getByTestId('edit-event')).toHaveAttribute('aria-disabled', 'true');
 		await page.getByTestId('edit-event').click({ force: true });
 		await expect(page.getByRole('dialog')).toHaveCount(0);
 		expect(writes).toBe(0);
+		await closeEventActions(page);
 
 		answer = 'real';
 		await page.getByTestId('event-gone-retry').click();

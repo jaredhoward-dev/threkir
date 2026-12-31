@@ -727,8 +727,10 @@
 						<span class="material-symbols" aria-hidden="true">flag</span>
 					</button>
 					<button
-						class="btn btn-outline btn-icon-only btn-block"
-						class:active={viewerHasBlocked === true}
+						class={[
+							'btn btn-outline btn-icon-only btn-block',
+							{ active: viewerHasBlocked === true },
+						]}
 						type="button"
 						aria-disabled={blockBusy}
 						onclick={() => {
@@ -775,8 +777,7 @@
 		<div class="tabs" data-testid="profile-tabs" role="tablist" aria-label={m('profile.sectionsLabel')} tabindex={-1} onkeydown={handleTablistKeydown}>
 			<button
 				role="tab"
-				class="tab"
-				class:active={tab === 'runs'}
+				class={['tab', { active: tab === 'runs' }]}
 				aria-selected={tab === 'runs'}
 				tabindex={tab === 'runs' ? 0 : -1}
 				onclick={() => setTab('runs')}
@@ -785,8 +786,7 @@
 			</button>
 			<button
 				role="tab"
-				class="tab"
-				class:active={tab === 'achievements'}
+				class={['tab', { active: tab === 'achievements' }]}
 				aria-selected={tab === 'achievements'}
 				tabindex={tab === 'achievements' ? 0 : -1}
 				onclick={() => setTab('achievements')}
@@ -795,8 +795,7 @@
 			</button>
 			<button
 				role="tab"
-				class="tab"
-				class:active={tab === 'followers'}
+				class={['tab', { active: tab === 'followers' }]}
 				aria-selected={tab === 'followers'}
 				tabindex={tab === 'followers' ? 0 : -1}
 				onclick={() => setTab('followers')}
@@ -805,8 +804,7 @@
 			</button>
 			<button
 				role="tab"
-				class="tab"
-				class:active={tab === 'following'}
+				class={['tab', { active: tab === 'following' }]}
 				aria-selected={tab === 'following'}
 				tabindex={tab === 'following' ? 0 : -1}
 				onclick={() => setTab('following')}
@@ -816,8 +814,7 @@
 			{#if isSelf}
 				<button
 					role="tab"
-					class="tab"
-					class:active={tab === 'notifications'}
+					class={['tab', { active: tab === 'notifications' }]}
 					aria-selected={tab === 'notifications'}
 					tabindex={tab === 'notifications' ? 0 : -1}
 					onclick={() => setTab('notifications')}
@@ -961,8 +958,8 @@
 			{:else}
 				<div class="people-list">
 					{#each followers as p (p.id)}
-						{@const isViewer = p.id === auth.user?.id}
-						{@const viewerFollowsRow = viewerFollows.has(p.id)}
+						{const isViewer = $derived(p.id === auth.user?.id)}
+						{const viewerFollowsRow = $derived(viewerFollows.has(p.id))}
 						<div class="person-row">
 							<a href="/u/{p.id}" class="person-main">
 								<Avatar url={p.avatar_url} name={p.display_name} size="2rem" font="0.85rem" />
@@ -1022,8 +1019,8 @@
 			{:else}
 				<div class="people-list">
 					{#each following as p (p.id)}
-						{@const isViewer = p.id === auth.user?.id}
-						{@const viewerFollowsRow = viewerFollows.has(p.id)}
+						{const isViewer = $derived(p.id === auth.user?.id)}
+						{const viewerFollowsRow = $derived(viewerFollows.has(p.id))}
 						<div class="person-row">
 							<a href="/u/{p.id}" class="person-main">
 								<Avatar url={p.avatar_url} name={p.display_name} size="2rem" font="0.85rem" />

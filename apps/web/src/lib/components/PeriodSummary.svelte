@@ -232,20 +232,17 @@
 		<div class="center-labels">
 			<div class="type-toggle">
 				<button
-					class="toggle-btn"
-					class:active={type === 'week'}
+					class={['toggle-btn', { active: type === 'week' }]}
 					onclick={() => setType('week')}
 					type="button"
 				>{m('periodSummary.week')}</button>
 				<button
-					class="toggle-btn"
-					class:active={type === 'month'}
+					class={['toggle-btn', { active: type === 'month' }]}
 					onclick={() => setType('month')}
 					type="button"
 				>{m('periodSummary.month')}</button>
 				<button
-					class="toggle-btn"
-					class:active={type === 'all'}
+					class={['toggle-btn', { active: type === 'all' }]}
 					onclick={() => setType('all')}
 					type="button"
 				>{m('dash.allTime')}</button>

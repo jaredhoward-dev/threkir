@@ -6691,6 +6691,24 @@ class AppLocalizationsFr extends AppLocalizations {
       'Votre export de données a expiré. Demandez-en un autre si vous en avez encore besoin';
 
   @override
+  String profileNotifExportNamedReady(String name) {
+    return '$name : votre téléchargement est prêt';
+  }
+
+  @override
+  String profileNotifExportNamedFailed(String name) {
+    return '$name : nous n\'avons pas pu préparer votre téléchargement. Réessayez depuis les réglages';
+  }
+
+  @override
+  String profileNotifExportNamedExpired(String name) {
+    return '$name : votre téléchargement a été supprimé après 7 jours. Demandez-en un nouveau quand vous voulez';
+  }
+
+  @override
+  String get exportNameGpxZip => 'Export cloud (zip GPX)';
+
+  @override
   String get profileNotifStravaRunRemoved =>
       'Vous avez supprimé une course sur Strava, elle a donc été retirée ici aussi. Elle sera effacée définitivement sous 2 jours, même si vous la restaurez';
 
@@ -7120,7 +7138,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get clubDetailCreateEvent => 'Créer un événement';
 
   @override
-  String get clubDetailGoing => 'Présent';
+  String get clubDetailGoing => 'Participe';
 
   @override
   String clubDetailApproveFailed(String error) {
@@ -7440,7 +7458,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get eventRsvpWaitlisted => 'En liste d\'attente';
 
   @override
-  String get eventRsvpDeclined => 'Pas dispo';
+  String get eventRsvpDeclined => 'Je ne peux pas';
 
   @override
   String get eventGiveUpPlaceTitle => 'Renoncer à votre place ?';
@@ -11878,7 +11896,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String gearDeleteBody(String name) {
-    return 'Supprimer « $name » ? L\'historique de kilométrage des courses passées sera perdu. Mettez-le plutôt à la retraite pour conserver les enregistrements.';
+    return 'Supprimer « $name » ? L\'historique de kilométrage des courses passées sera perdu. Retirez-le plutôt pour conserver les enregistrements.';
   }
 
   @override
@@ -11943,7 +11961,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get gearWearWorn => 'Distance de remplacement dépassée';
 
   @override
-  String get gearRetire => 'Mettre à la retraite';
+  String get gearRetire => 'Retirer';
 
   @override
   String get gearRestore => 'Réactiver';
@@ -24093,6 +24111,10 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get planAdjustKeptNone =>
       'Rien n\'a pu être rétabli. Ces courses sont déjà faites ou ont changé.';
+
+  @override
+  String get planAdjustCoachTold =>
+      'Votre coach est informé de ce changement et peut le voir.';
 
   @override
   String planAdjustState(String day, String workout) {

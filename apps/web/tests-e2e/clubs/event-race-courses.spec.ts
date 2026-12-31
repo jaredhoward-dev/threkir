@@ -9,6 +9,7 @@ import {
 	insertRaceSession
 } from '../fixtures/simulate';
 import { USER_A, USER_B } from '../fixtures/users';
+import { openEventActions } from '../fixtures/event-actions';
 
 /**
  * Multi-course races (clubs.md § Live race mode, decisions § 1842).
@@ -367,6 +368,7 @@ test.describe('/clubs/[slug]/events/[id] — race courses (organiser)', () => {
 		await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible({
 			timeout: 10_000
 		});
+		await openEventActions(page);
 		await page.getByTestId('edit-event').click();
 		const modal = page.locator('.modal', { hasText: 'Edit event' });
 		await expect(modal.getByTestId('event-course-row')).toHaveCount(2, { timeout: 10_000 });

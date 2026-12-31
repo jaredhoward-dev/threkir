@@ -596,9 +596,9 @@ jobs:
       - name: Production config is well-formed and matches the repo
         if: ${{ !cancelled() && steps.node.outcome == 'success' }}
         run: |
-          if ! node --test scripts/prod_sync/lib/prod_config.test.mjs scripts/prod_sync/lib/config_stages.test.mjs scripts/prod_sync/lib/postgrest_cap.test.mjs scripts/prod_sync/lib/job_kinds.test.mjs || ! node scripts/prod_sync/check_prod_config.mjs; then
-            echo "::error::apps/backend/ops/prod_config.json, apps/backend/ops/tasks/ or the stages that apply them (scripts/prod_sync/) regressed: an entry with a bad shape, an enabled entry with no signoff, a connector switch on for everyone without a notice sent 30 full days before, a flag no migration defines, a function_env key off the allow-list, a web flag the build does not read, paired flags that disagree, a cron function with no invoker, or a malformed task file; or the PostgREST row cap stage (scripts/prod_sync/lib/postgrest_cap.mjs) no longer fails a production db.max-rows below the config.toml pin; or the check that the deployed job worker handles every job kind a backend release can queue (scripts/prod_sync/lib/job_kinds.mjs) can no longer read jobs_kind_chk or worker.go's dispatch, or lost its place before the migrations in release-backend.yml. See apps/backend/ops/README.md. Nothing here touches the network."
-            echo "Reproduce with: node --test scripts/prod_sync/lib/prod_config.test.mjs scripts/prod_sync/lib/config_stages.test.mjs scripts/prod_sync/lib/postgrest_cap.test.mjs scripts/prod_sync/lib/job_kinds.test.mjs && node scripts/prod_sync/check_prod_config.mjs"
+          if ! node --test scripts/prod_sync/lib/prod_config.test.mjs scripts/prod_sync/lib/config_stages.test.mjs scripts/prod_sync/lib/postgrest_cap.test.mjs scripts/prod_sync/lib/job_kinds.test.mjs scripts/prod_sync/lib/notice_stage_pgtap.test.mjs || ! node scripts/prod_sync/check_prod_config.mjs; then
+            echo "::error::apps/backend/ops/prod_config.json, apps/backend/ops/tasks/ or the stages that apply them (scripts/prod_sync/) regressed: an entry with a bad shape, an enabled entry with no signoff, a connector switch on for everyone without a notice sent 30 full days before, a flag no migration defines, a function_env key off the allow-list, a web flag the build does not read, paired flags that disagree, a cron function with no invoker, or a malformed task file; or the PostgREST row cap stage (scripts/prod_sync/lib/postgrest_cap.mjs) no longer fails a production db.max-rows below the config.toml pin; or the check that the deployed job worker handles every job kind a backend release can queue (scripts/prod_sync/lib/job_kinds.mjs) can no longer read jobs_kind_chk or worker.go's dispatch, or lost its place before the migrations in release-backend.yml; or the SQL of the two notice stages no longer matches the block apps/backend/supabase/tests/prod_config_notice_stages_test.sql runs (regenerate it with node scripts/prod_sync/gen_notice_stage_pgtap.mjs). See apps/backend/ops/README.md. Nothing here touches the network."
+            echo "Reproduce with: node --test scripts/prod_sync/lib/prod_config.test.mjs scripts/prod_sync/lib/config_stages.test.mjs scripts/prod_sync/lib/postgrest_cap.test.mjs scripts/prod_sync/lib/job_kinds.test.mjs scripts/prod_sync/lib/notice_stage_pgtap.test.mjs && node scripts/prod_sync/check_prod_config.mjs"
             exit 1
           fi
       # The stack-start wait loop is shell inside a composite action, so it
@@ -1704,14 +1704,15 @@ jobs:
       # Svelte without cross-module type checking. It caught a real
       # planned-vs-actual mismatch on /gym/[id] that had shipped unnoticed
       # since decisions § 304 — the reader dropped `stepIndex`, half of the
-      # key that matches a logged set to its planned one. Warnings do not
-      # affect its exit code, so this stays green under the two pre-existing
-      # PlanEditor warnings without suppressing future ones from the log.
+      # key that matches a logged set to its planned one. The `check` script
+      # passes --fail-on-warnings, so a compiler warning fails it too: a form
+      # Svelte deprecates shows on the PR that brings it, not 627 uses later
+      # (decisions § 3614).
       - name: Type-check the Svelte sources (svelte-check)
         if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: |
           if ! npm run check --workspace=apps/web; then
-            echo "::error::svelte-check reports type errors inside apps/web. Nothing here is about the production build below or the bundle's size — this is the only gate that reads types across .svelte boundaries, so a route can compile and still be wrong here."
+            echo "::error::svelte-check reports type errors or compiler warnings inside apps/web (a warning fails it: the script passes --fail-on-warnings). Nothing here is about the production build below or the bundle's size — this is the only gate that reads types across .svelte boundaries, so a route can compile and still be wrong here."
             echo "Reproduce with: npm ci && npm run check --workspace=apps/web"
             exit 1
           fi

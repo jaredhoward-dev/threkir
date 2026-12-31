@@ -306,7 +306,7 @@
 				</div>
 				<ul class="workout-list">
 					{#each focusWorkouts as w (w.id)}
-						{@const status = workoutStatus(w)}
+						{const status = $derived(workoutStatus(w))}
 						<li class="workout-row status-{status}">
 							<span class="w-date">{formatDate(w.scheduled_date)}</span>
 							<span class="w-kind">{workoutLabel(w)}</span>

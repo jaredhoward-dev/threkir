@@ -1129,13 +1129,10 @@
 </script>
 
 	{#snippet runnerRow(p: RacePingRow, place: number, size: number, held: boolean, sinceStart: boolean, tools: RowTools)}
-							{@const fresh = freshnessFor_(p, tools.onScreen(p.user_id))}
+							{const fresh = $derived(freshnessFor_(p, tools.onScreen(p.user_id)))}
 							<li
-								class="runner"
-								class:stale={fresh.stale}
-								class:coarse={p.coarse}
-								class:held
-								use:tools.track={p.user_id}
+								class={['runner', { stale: fresh.stale, coarse: p.coarse, held }]}
+								{@attach tools.track(p.user_id)}
 								aria-posinset={place}
 								aria-setsize={size}
 							>
@@ -1151,7 +1148,10 @@
 											{m('live.approximateBadge')}
 										</span>
 									{/if}
-									<span class="freshness" class:stale={fresh.stale} class:coarse={p.coarse}>
+									<span class={[
+										'freshness',
+										{ stale: fresh.stale, coarse: p.coarse },
+									]}>
 										{#if p.coarse}
 											{m('live.approximateSub')}
 										{:else}
@@ -1334,10 +1334,8 @@
 						<ol class="runners" data-testid="live-course-board">
 							{#each rows as { item: r, index, held } (keyOf(r))}
 								<li
-									class="runner"
-									class:pending={!r.organiser_approved}
-									class:held
-									use:tools.track={keyOf(r)}
+									class={['runner', { pending: !r.organiser_approved, held }]}
+									{@attach tools.track(keyOf(r))}
 									aria-posinset={index + 1}
 									aria-setsize={board.items.length}
 								>
@@ -1385,9 +1383,8 @@
 					<ol class="runners">
 						{#each rows as { item: r, index, held } (keyOf(r))}
 							<li
-								class="runner dnf-row"
-								class:held
-								use:tools.track={keyOf(r)}
+								class={['runner dnf-row', { held }]}
+								{@attach tools.track(keyOf(r))}
 								aria-posinset={index + 1}
 								aria-setsize={board.items.length}
 							>

@@ -6679,6 +6679,24 @@ class AppLocalizationsDe extends AppLocalizations {
       'Dein Datenexport ist abgelaufen. Fordere einen neuen an, wenn du ihn noch brauchst';
 
   @override
+  String profileNotifExportNamedReady(String name) {
+    return '$name: Dein Download ist fertig';
+  }
+
+  @override
+  String profileNotifExportNamedFailed(String name) {
+    return '$name: Wir konnten deinen Download nicht erstellen. Versuch es in den Einstellungen noch einmal';
+  }
+
+  @override
+  String profileNotifExportNamedExpired(String name) {
+    return '$name: Dein Download wurde nach 7 Tagen entfernt. Du kannst jederzeit einen neuen anfordern';
+  }
+
+  @override
+  String get exportNameGpxZip => 'Cloud-Export (GPX-ZIP)';
+
+  @override
   String get profileNotifStravaRunRemoved =>
       'Du hast einen Lauf auf Strava gelöscht, deshalb wurde er auch hier entfernt. Er wird innerhalb von 2 Tagen endgültig gelöscht, auch wenn du ihn wiederherstellst';
 
@@ -7265,7 +7283,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get eventCouldNotOpenMaps => 'Karten konnten nicht geöffnet werden.';
 
   @override
-  String get eventPickOccurrence => 'TERMIN WÄHLEN';
+  String get eventPickOccurrence => 'TERMIN AUSWÄHLEN';
 
   @override
   String get eventTargetPace => 'Zieltempo';
@@ -7413,7 +7431,7 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get eventRsvpGoing => 'Bin dabei';
+  String get eventRsvpGoing => 'Ich bin dabei';
 
   @override
   String get eventRsvpMaybe => 'Vielleicht';
@@ -24021,6 +24039,10 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get planAdjustKeptNone =>
       'Nichts konnte wiederhergestellt werden. Diese Läufe sind schon erledigt oder wurden geändert.';
+
+  @override
+  String get planAdjustCoachTold =>
+      'Dein Coach erfährt von dieser Änderung und kann sie sehen.';
 
   @override
   String planAdjustState(String day, String workout) {

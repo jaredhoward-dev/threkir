@@ -445,8 +445,7 @@
 		<div id={settingRowId('settingsDevices.addOverride')} class="device-list">
 			{#each devices as d (d.device_id)}
 				<div
-					class="device"
-					class:current={d.device_id === currentDeviceId}
+					class={['device', { current: d.device_id === currentDeviceId }]}
 					data-device-id={d.device_id}
 					data-device-label={d.label ?? ''}
 				>
@@ -589,7 +588,7 @@
 	bodyClass="add-dialog-body"
 >
 	{#if addingForDevice}
-		{@const ed = currentEditor()}
+		{const ed = $derived(currentEditor())}
 			<label class="field">
 				<span class="field-label">{m('settingsDevices.fieldKey')}</span>
 				<select bind:value={addKey} class="input">
@@ -602,9 +601,15 @@
 				<span class="field-label">{m('settingsDevices.fieldValue')}</span>
 				{#if ed.shape.kind === 'bool'}
 					<div class="toggle-row">
-						<button type="button" class="toggle-btn" class:active={addValueBool === true}
+						<button type="button" class={[
+							'toggle-btn',
+							{ active: addValueBool === true },
+						]}
 							onclick={() => (addValueBool = true)}>{m('settingsDevices.toggleOn')}</button>
-						<button type="button" class="toggle-btn" class:active={addValueBool === false}
+						<button type="button" class={[
+							'toggle-btn',
+							{ active: addValueBool === false },
+						]}
 							onclick={() => (addValueBool = false)}>{m('settingsDevices.toggleOff')}</button>
 					</div>
 				{:else if ed.shape.kind === 'number'}

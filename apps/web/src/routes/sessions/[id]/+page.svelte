@@ -604,7 +604,7 @@
 			</div>
 		{/if}
 		{#if resumeOffer}
-			{@const planName = resumeOffer.record.planTitle || t('session.untitled')}
+			{const planName = $derived(resumeOffer.record.planTitle || t('session.untitled'))}
 			<div class="resume-offer" role="region" aria-labelledby="session-resume-prompt" data-testid="session-resume-offer">
 				<p id="session-resume-prompt">
 					{#if resumeOffer.resolved.mode === 'finish'}
@@ -679,7 +679,7 @@
 						<span class="material-symbols" aria-hidden="true">favorite</span>{t('session.optCheckin')}
 					</li>
 				{/if}
-				<li class="visibility-chip" class:is-public={plan.is_public}>
+				<li class={['visibility-chip', { 'is-public': plan.is_public }]}>
 					<span class="material-symbols" aria-hidden="true">{plan.is_public ? 'public' : 'lock'}</span>
 					{plan.is_public ? t('session.public') : t('session.private')}
 				</li>

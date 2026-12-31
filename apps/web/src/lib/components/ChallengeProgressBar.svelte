@@ -76,11 +76,14 @@
 			aria-valuemin="0"
 			aria-valuemax="100"
 		>
-			<div class="fill" class:complete style="width: {pct}%"></div>
+			<div class={['fill', { complete }]} style="width: {pct}%"></div>
 		</div>
 	{/if}
 	{#if showPace && pace}
-		<div class="pace" class:behind={pace.verdict === 'behind'} class:ahead={pace.verdict === 'ahead'}>
+		<div class={[
+			'pace',
+			{ behind: pace.verdict === 'behind', ahead: pace.verdict === 'ahead' },
+		]}>
 			<span class="verdict">
 				{#if pace.verdict === 'ahead'}
 					{m('challenges.paceAhead')}

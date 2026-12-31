@@ -135,22 +135,20 @@
 				{#if toggle}
 					<button
 						type="button"
-						class="fb-toggle"
-						class:active={toggle.pressed}
+						class={['fb-toggle', { active: toggle.pressed }]}
 						aria-pressed={toggle.pressed}
 						aria-label={toggle.label}
 						title={toggle.label}
 						onclick={toggle.onclick}
 						data-testid={toggle.testid ?? tid('toggle')}
 					>
-						<span class="material-symbols" class:filled={toggle.pressed} aria-hidden="true">{toggle.icon}</span>
+						<span class={['material-symbols', { filled: toggle.pressed }]} aria-hidden="true">{toggle.icon}</span>
 					</button>
 				{/if}
 				{#if filters}
 					<button
 						type="button"
-						class="fb-filters"
-						class:active={activeFilterCount > 0}
+						class={['fb-filters', { active: activeFilterCount > 0 }]}
 						aria-haspopup="dialog"
 						aria-expanded={filtersOpen}
 						aria-label={filtersButtonLabel(activeFilterCount, label, (count) =>
@@ -183,8 +181,7 @@
 							{#each lineChips as chip (chip.key)}
 								<button
 									type="button"
-									class="fb-chip"
-									class:active={chip.pressed}
+									class={['fb-chip', { active: chip.pressed }]}
 									aria-pressed={chip.pressed}
 									onclick={chip.onclick}
 									data-testid={chip.testid}

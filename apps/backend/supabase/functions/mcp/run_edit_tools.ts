@@ -12,9 +12,9 @@
 
 import type { McpServer } from 'npm:@modelcontextprotocol/server@2.6.0';
 import { askOrWait, type ChatQuestion } from './change_question.ts';
-import { ANSWERED_BY_THE_RUNNER } from './food_entry_requests.ts';
 import { GymWriteError } from './gym_tools.ts';
-import { type AskedChange, askedText, OWN_CHANGES_WAITING, WHERE_TO_ANSWER } from './own_data_tools.ts';
+import { ANSWERED_BY_THE_RUNNER, answeredInChat, WHERE_TO_ANSWER } from './own_data_limits.ts';
+import { type AskedChange, askedText, OWN_CHANGES_WAITING } from './own_data_tools.ts';
 import { isUuid, UUID_PATTERN } from './sessions.ts';
 import { strictInput } from './strict_input.ts';
 import { REQUEST_ID_PATTERN } from './training_writes.ts';
@@ -55,7 +55,7 @@ export function runEditErrorText(err: unknown): string | null {
 /// What a request tool for a run says about who answers it. `done` is the
 /// word for what the answer does: "applies" or "deletes".
 export function runnerAnswers(shown: string, done: string): string {
-  return `${ANSWERED_BY_THE_RUNNER} Threkir stores the request and shows the runner ${shown}, and they answer it ${WHERE_TO_ANSWER}. Where the app they are using can show it, Threkir may also put its own question to the runner in this chat while you call this, and their yes on it ${done} at once, within this call. A yes the runner types to you does not count, and you cannot answer Threkir's question for them. So read the reply: say it is done only when the reply says it is; otherwise say that it is waiting for them there, for 24 hours.`;
+  return `${ANSWERED_BY_THE_RUNNER} Threkir stores the request and shows the runner ${shown}, and they answer it ${WHERE_TO_ANSWER}. ${answeredInChat(done)}`;
 }
 
 function refusal(text: string) {

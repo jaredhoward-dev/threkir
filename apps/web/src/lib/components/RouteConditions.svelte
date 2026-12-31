@@ -240,7 +240,7 @@
 	{:else}
 		<ul class="conditions-list">
 			{#each conditions as c (c.id)}
-				<li class="condition" class:stale={isStale(c)}>
+				<li class={['condition', { stale: isStale(c) }]}>
 					<div class="condition-main">
 						<span class="chip severity-{c.severity}">{conditionLabel(c.condition)}</span>
 						<span class="sev-tag severity-{c.severity}">{severityLabel(c.severity)}</span>

@@ -95,6 +95,7 @@ const FIXTURES: { source: string; rules: string[]; markup: string[]; why: string
 	{ source: '<style>@media (max-width: 1px) { .empty-card { gap: 0; } }</style>', rules: ['empty-card'], markup: [], why: 'inside a media query' },
 	{ source: '<div class="card empty-card">x</div>', rules: [], markup: ['empty-card'], why: 'the class in static markup' },
 	{ source: '<div class:goals-empty-card={on}>x</div>', rules: [], markup: ['goals-empty-card'], why: 'a class directive' },
+	{ source: "<div class={['x', { 'goals-empty-card': on }]}>x</div>", rules: [], markup: ['goals-empty-card'], why: 'a conditional class' },
 	{ source: "<div class={on ? 'empty-card' : ''}>x</div>", rules: [], markup: ['empty-card'], why: 'a class expression' },
 	{ source: '<style>/* the old .empty-card { } shape */ .x { gap: 0; }</style>', rules: [], markup: [], why: 'a comment naming the class' },
 	{ source: '<style>.empty-cards { gap: 0; } .empty-card-row { gap: 0; }</style>', rules: [], markup: [], why: 'a longer class name is another class' },

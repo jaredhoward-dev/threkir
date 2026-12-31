@@ -7,13 +7,13 @@
     "name": "Threkir : plans et coach",
     "subtitle": "Splits, zones, allure en côte",
     "keywords": "course,course à pied,running,plan d'entraînement,marathon,semi,allure,splits,gps,cardio,10k",
-    "promotional_text": "Préparez votre prochaine course avec un plan construit pour votre objectif, puis voyez où est passée votre allure : splits, allure ajustée à la pente et zones cardio.",
+    "promotional_text": "Préparez votre prochaine épreuve avec un plan construit pour votre objectif, puis voyez où est passée votre allure : splits, allure ajustée à la pente et zones cardio.",
     "description": [
-      "Threkir est une app de course à pied pour préparer une course et comprendre chaque sortie que vous enregistrez.",
-      "Enregistrez vos sorties au GPS et suivez le parcours sur la carte. Chaque sortie a un split par kilomètre, une allure ajustée à la pente qui montre ce que les côtes vous ont coûté, et le temps passé dans chaque zone de fréquence cardiaque.",
-      "Choisissez une course objectif et un temps visé : Threkir construit un plan pour y arriver, avec l'allure de chaque séance calculée d'après votre forme. Le prédicteur de temps lit vos dernières sorties et estime votre temps sur 5 km, 10 km, semi-marathon et marathon.",
-      "Interrogez le coach sur votre plan et vos sorties : il lit les deux avant de répondre.",
-      "Rejoignez des clubs, trouvez leurs événements et échangez dans les messages de groupe. Notez vos séances de musculation, de yoga ou de pilates à côté de vos sorties.",
+      "Threkir est une app de course à pied pour préparer une épreuve et comprendre chaque course que vous enregistrez.",
+      "Enregistrez vos courses au GPS et suivez le parcours sur la carte. Chaque course a un split par kilomètre, une allure ajustée à la pente qui montre ce que les côtes vous ont coûté, et le temps passé dans chaque zone de fréquence cardiaque.",
+      "Choisissez une épreuve objectif et un temps visé : Threkir construit un plan pour y arriver, avec l'allure de chaque séance calculée d'après votre forme. Le prédicteur de temps lit vos dernières courses et estime votre temps sur 5 km, 10 km, semi-marathon et marathon.",
+      "Interrogez le coach sur votre plan et vos courses : il lit les deux avant de répondre.",
+      "Rejoignez des clubs, trouvez leurs événements et échangez dans les messages de groupe. Notez vos séances de musculation, de yoga ou de pilates à côté de vos courses.",
       "Chaque écran est ouvert à tous les coureurs. Un abonnement Pro facultatif ajuste votre plan à votre place quand vous manquez une séance clé, une sortie longue ou plusieurs jours de suite, et relève la limite quotidienne de messages du coach."
     ]
   },
@@ -21,13 +21,13 @@
     "title": "Threkir : plans et coach",
     "short_description": "Plans d'entraînement, splits, allure ajustée à la pente, zones cardio et coach.",
     "full_description": [
-      "Threkir est une app de course à pied pour préparer une course et comprendre chaque sortie que vous enregistrez.",
-      "Enregistrez vos sorties au GPS et suivez le parcours sur la carte. Chaque sortie a un split par kilomètre, une allure ajustée à la pente qui montre ce que les côtes vous ont coûté, et le temps passé dans chaque zone de fréquence cardiaque.",
-      "Choisissez une course objectif et un temps visé : Threkir construit un plan pour y arriver, avec l'allure de chaque séance calculée d'après votre forme. Le prédicteur de temps lit vos dernières sorties et estime votre temps sur 5 km, 10 km, semi-marathon et marathon.",
-      "Interrogez le coach sur votre plan et vos sorties : il lit les deux avant de répondre.",
-      "Rejoignez des clubs, trouvez leurs événements et échangez dans les messages de groupe. Notez vos séances de musculation, de yoga ou de pilates à côté de vos sorties.",
-      "Importez via Health Connect les sorties enregistrées ailleurs.",
-      "Threkir fonctionne aussi sur les montres Wear OS. Enregistrez une sortie depuis votre poignet, ajoutez la carte Threkir pour la suivre d'un coup d'œil et placez la complication de vos statistiques sur votre cadran pour voir votre sortie en cours ou la dernière.",
+      "Threkir est une app de course à pied pour préparer une épreuve et comprendre chaque course que vous enregistrez.",
+      "Enregistrez vos courses au GPS et suivez le parcours sur la carte. Chaque course a un split par kilomètre, une allure ajustée à la pente qui montre ce que les côtes vous ont coûté, et le temps passé dans chaque zone de fréquence cardiaque.",
+      "Choisissez une épreuve objectif et un temps visé : Threkir construit un plan pour y arriver, avec l'allure de chaque séance calculée d'après votre forme. Le prédicteur de temps lit vos dernières courses et estime votre temps sur 5 km, 10 km, semi-marathon et marathon.",
+      "Interrogez le coach sur votre plan et vos courses : il lit les deux avant de répondre.",
+      "Rejoignez des clubs, trouvez leurs événements et échangez dans les messages de groupe. Notez vos séances de musculation, de yoga ou de pilates à côté de vos courses.",
+      "Importez via Health Connect les courses enregistrées ailleurs.",
+      "Threkir fonctionne aussi sur les montres Wear OS. Enregistrez une course depuis votre poignet, ajoutez la carte Threkir pour la suivre d'un coup d'œil et placez la complication de vos statistiques sur votre cadran pour voir votre course en cours ou la dernière.",
       "Chaque écran est ouvert à tous les coureurs. Un abonnement Pro facultatif ajuste votre plan à votre place quand vous manquez une séance clé, une sortie longue ou plusieurs jours de suite, et relève la limite quotidienne de messages du coach."
     ]
   }

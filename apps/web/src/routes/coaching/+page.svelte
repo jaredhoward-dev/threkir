@@ -338,8 +338,8 @@
 							</thead>
 							<tbody>
 								{#each sortedRoster as r (r.athlete_id)}
-									{@const band = rosterRisk(r)}
-									{@const misses = missStreak(r)}
+									{const band = $derived(rosterRisk(r))}
+									{const misses = $derived(missStreak(r))}
 									<tr
 										class="roster-row"
 										data-testid="roster-row"

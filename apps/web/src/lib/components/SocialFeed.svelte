@@ -349,8 +349,7 @@
 		<div class="activity-group" role="group" aria-label={m('socialFeed.activityTypeGroup')}>
 			{#each FEED_ACTIVITIES as act}
 				<button
-					class="activity-btn"
-					class:active={activityFilter === act.value}
+					class={['activity-btn', { active: activityFilter === act.value }]}
 					onclick={() => (activityFilter = act.value)}
 					title={m(act.labelKey)}
 					aria-label={m(act.labelKey)}
@@ -473,9 +472,9 @@
 		<div class="feed" bind:this={feedRows}>
 			{#each rows as row (rowKey(row))}
 				{#if row.kind === 'highlight'}
-					{@const h = row.highlight}
-					{@const lead = h.awards[0]}
-					{@const name = lead.authorName ?? m('badges.aRunner')}
+					{const h = $derived(row.highlight)}
+					{const lead = $derived(h.awards[0])}
+					{const name = $derived(lead.authorName ?? m('badges.aRunner'))}
 					<ListCard
 						class="feed-highlight"
 						testid="feed-highlight"
@@ -495,7 +494,7 @@
 						{/snippet}
 					</ListCard>
 				{:else}
-				{@const entry = row.entry}
+				{const entry = $derived(row.entry)}
 				<article class="entry">
 					<header class="entry-head">
 						<a href="/u/{entry.author.id}" class="author">
@@ -532,7 +531,7 @@
 							</div>
 						</a>
 					{:else}
-						{@const eng = engagement.get(entry.id)}
+						{const eng = $derived(engagement.get(entry.id))}
 						<!-- /runs/[id] reads owner-scoped (fetchRunById filters on the
 						     viewer's user_id), so a followed runner's entry would open
 						     a "Run not found" page. The public share page is the run
@@ -572,8 +571,7 @@
 						</a>
 						<footer class="entry-foot">
 							<button
-								class="kudos-pill"
-								class:given={eng?.viewer_has_kudos}
+								class={['kudos-pill', { given: eng?.viewer_has_kudos }]}
 								type="button"
 								aria-disabled={kudosBusy.has(entry.id)}
 								onclick={() => toggleKudos(entry.id)}

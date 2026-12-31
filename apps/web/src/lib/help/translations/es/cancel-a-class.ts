@@ -15,7 +15,7 @@ export const translation: GuideTranslation = {
 				},
 				{
 					type: 'p',
-					text: 'Cancelar es cosa de los administradores y organizadores de eventos del club, y se hace en la web. Las clases gratuitas se cancelan igual, solo que sin reembolsos.',
+					text: 'Cancelar es cosa de los administradores y organizadores de eventos del club, en la web o en la app móvil. Las clases gratuitas se cancelan igual, solo que sin reembolsos.',
 				},
 			],
 		},
@@ -25,9 +25,9 @@ export const translation: GuideTranslation = {
 				{
 					type: 'steps',
 					items: [
-						'Abre la clase en la web. Si se repite, usa **Elige una ocurrencia** para escoger la fecha que vas a cancelar.',
-						'Abre el menú **Más acciones** junto al nombre de la clase y elige **Cancelar esta ocurrencia**.',
-						'El cuadro de diálogo explica que solo se cancela esta ocurrencia y que el resto de la serie no se ve afectado. En una clase de pago añade: **Todas las personas inscritas en esta ocurrencia reciben el reembolso completo, sea cual sea la política de reembolso.**',
+						'Abre la clase, en la web o en la app móvil. Si se repite, usa **Elige una ocurrencia** para escoger la fecha que vas a cancelar.',
+						'En la web, abre **Acciones del evento**, en la parte superior de la clase, y pulsa **Cancelar esta ocurrencia**. En la app móvil, abre el menú ⋮, en la parte superior de la pantalla de la clase, y toca **Cancelar esta ocurrencia**.',
+						'El cuadro de diálogo explica que solo se cancela esta ocurrencia y que el resto de la serie no se ve afectado. En la web, en una clase de pago añade: **Todas las personas inscritas en esta ocurrencia reciben el reembolso completo, sea cual sea la política de reembolso.** El cuadro de diálogo de la app móvil siempre dice: **Quien haya pagado recibe el reembolso completo, sea cual sea la política de reembolso.**',
 						'Si quieres, añade un **Motivo (opcional)** y vuelve a pulsar **Cancelar esta ocurrencia** para confirmar, o **Mantener** para echarte atrás.',
 					],
 				},
@@ -73,7 +73,7 @@ export const translation: GuideTranslation = {
 			blocks: [
 				{
 					type: 'p',
-					text: '**Cancelar esta ocurrencia** solo se ofrece en una clase que se repite; una clase única tiene **Cancelar evento** en el mismo menú. Para cancelar una serie completa de una vez, elige ahí **Cancelar toda la serie**: se cancela cada próxima ocurrencia que tenga inscripciones y todas las personas que pagaron reciben el reembolso íntegro.',
+					text: 'Una clase única tiene **Cancelar evento** en lugar de **Cancelar esta ocurrencia**, y funciona igual. Para cancelar todas las fechas que quedan de una clase que se repite, usa **Cancelar toda la serie**, en el mismo sitio en la web y en la app móvil: la serie termina, se cancela cada próxima ocurrencia a la que alguien respondió y todas las personas inscritas en alguna reciben el reembolso completo.',
 				},
 				{
 					type: 'note',
@@ -92,11 +92,11 @@ export const translation: GuideTranslation = {
 		summary: '3cde6837a6c4e13c',
 		's0.heading': '74e492d5d0df0bab',
 		's0.b0': 'ae0f2cd6ce9f9514',
-		's0.b1': '62f19ee1e9fb34c3',
+		's0.b1': '414f45f1ba737843',
 		's1.heading': 'f95356ca142cc32c',
-		's1.b0.i0': '98e1807ee36d2ae0',
-		's1.b0.i1': '79a696322ff390e4',
-		's1.b0.i2': '876f86b1b4e1070e',
+		's1.b0.i0': '84fbddbf25fdc1e6',
+		's1.b0.i1': '96800d16cc07babf',
+		's1.b0.i2': '54bc53bf44bd6084',
 		's1.b0.i3': '4aa8c04940065d46',
 		's1.b1': '0d59321bed0664c0',
 		's2.heading': '3fb0e8cd8d1ab1a9',
@@ -108,7 +108,7 @@ export const translation: GuideTranslation = {
 		's3.b1.i2': '17e04336cbe74225',
 		's3.b2': '28dcde6e29894cdf',
 		's4.heading': '335c84d82f12cfd6',
-		's4.b0': '7d7180f874832e14',
+		's4.b0': 'db6a0c43f5df6a90',
 		's4.b1': 'ccac613bf1514e51',
 		's4.b2': '79b6ac5d2f43064a',
 	},

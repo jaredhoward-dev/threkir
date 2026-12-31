@@ -806,8 +806,7 @@
 		<div class="chip-row" role="group" aria-labelledby="races-when-heading" aria-describedby="races-when-hint">
 			<button
 				type="button"
-				class="chip"
-				class:active={when === 'upcoming'}
+				class={['chip', { active: when === 'upcoming' }]}
 				aria-pressed={when === 'upcoming'}
 				onclick={() => (when = 'upcoming')}
 				data-testid="races-when-upcoming"
@@ -816,8 +815,7 @@
 			</button>
 			<button
 				type="button"
-				class="chip"
-				class:active={when === 'recent'}
+				class={['chip', { active: when === 'recent' }]}
 				aria-pressed={when === 'recent'}
 				onclick={() => (when = 'recent')}
 				data-testid="races-when-recent"
@@ -839,8 +837,7 @@
 			{#each DISTANCES as d (d.v)}
 				<button
 					type="button"
-					class="chip"
-					class:active={distance === d.v}
+					class={['chip', { active: distance === d.v }]}
 					aria-pressed={distance === d.v}
 					onclick={() => (distance = d.v)}
 					data-testid="races-dist-{d.v || 'any'}"
@@ -862,8 +859,7 @@
 			<div class="chip-row" role="group" aria-labelledby="races-course-distance-heading" aria-describedby="races-course-distance-hint">
 				<button
 					type="button"
-					class="chip"
-					class:active={courseFilters.distance === null}
+					class={['chip', { active: courseFilters.distance === null }]}
 					aria-pressed={courseFilters.distance === null}
 					onclick={() => setCourseFilter({ distance: null })}
 					data-testid="races-course-dist-any"
@@ -873,8 +869,7 @@
 				{#each COURSE_DISTANCE_BANDS as band (band)}
 					<button
 						type="button"
-						class="chip"
-						class:active={courseFilters.distance === band}
+						class={['chip', { active: courseFilters.distance === band }]}
 						aria-pressed={courseFilters.distance === band}
 						onclick={() => setCourseFilter({ distance: band })}
 						data-testid="races-course-dist-{band}"
@@ -891,8 +886,7 @@
 			<div class="chip-row" role="group" aria-labelledby="races-course-surface-heading" aria-describedby="races-course-surface-hint">
 				<button
 					type="button"
-					class="chip"
-					class:active={courseFilters.surface === null}
+					class={['chip', { active: courseFilters.surface === null }]}
 					aria-pressed={courseFilters.surface === null}
 					onclick={() => setCourseFilter({ surface: null })}
 					data-testid="races-course-surface-any"
@@ -902,8 +896,7 @@
 				{#each ENUM_VOCABULARIES.routeSurface as surface (surface)}
 					<button
 						type="button"
-						class="chip"
-						class:active={courseFilters.surface === surface}
+						class={['chip', { active: courseFilters.surface === surface }]}
 						aria-pressed={courseFilters.surface === surface}
 						onclick={() => setCourseFilter({ surface })}
 						data-testid="races-course-surface-{surface}"
@@ -920,8 +913,7 @@
 			<div class="chip-row" role="group" aria-labelledby="races-course-shape-heading" aria-describedby="races-course-shape-hint">
 				<button
 					type="button"
-					class="chip"
-					class:active={courseFilters.shape === null}
+					class={['chip', { active: courseFilters.shape === null }]}
 					aria-pressed={courseFilters.shape === null}
 					onclick={() => setCourseFilter({ shape: null })}
 					data-testid="races-course-shape-any"
@@ -931,8 +923,7 @@
 				{#each COURSE_SHAPES as shape (shape)}
 					<button
 						type="button"
-						class="chip"
-						class:active={courseFilters.shape === shape}
+						class={['chip', { active: courseFilters.shape === shape }]}
 						aria-pressed={courseFilters.shape === shape}
 						onclick={() => setCourseFilter({ shape })}
 						data-testid="races-course-shape-{shape}"
@@ -949,8 +940,7 @@
 			<div class="chip-row" role="group" aria-labelledby="races-course-closed-heading" aria-describedby="races-course-closed-hint">
 				<button
 					type="button"
-					class="chip"
-					class:active={courseFilters.hideClosed}
+					class={['chip', { active: courseFilters.hideClosed }]}
 					aria-pressed={courseFilters.hideClosed}
 					onclick={() => setCourseFilter({ hideClosed: !courseFilters.hideClosed })}
 					data-testid="races-course-hide-closed"
@@ -1175,10 +1165,10 @@
 				{#if orderedCourses.length > 0}
 				<ul class="course-list" aria-labelledby="races-any-time-courses-heading" data-testid="races-any-time-list">
 					{#each orderedCourses as { course, awayM } (course.id)}
-						{@const shapeKey = courseShapeShown(course.course_shape) ? labelKey(SHAPE_LABEL, course.course_shape) : null}
-						{@const laps = courseLapsChip(course.laps)}
-						{@const statusKey = labelKey(STATUS_LABEL, course.status)}
-						{@const record = records.get(course.id)}
+						{const shapeKey = $derived(courseShapeShown(course.course_shape) ? labelKey(SHAPE_LABEL, course.course_shape) : null)}
+						{const laps = $derived(courseLapsChip(course.laps))}
+						{const statusKey = $derived(labelKey(STATUS_LABEL, course.status))}
+						{const record = $derived(records.get(course.id))}
 						<!-- The course name's link covers the card; the park name is a
 						     second link drawn above it, to the park's page. -->
 						<li class="course-card" data-testid="races-any-time-course">
@@ -1208,7 +1198,10 @@
 								</span>
 							{/if}
 							{#if course.status !== 'open' && statusKey}
-								<span class="status-pill" class:closed={course.status === 'closed'}>{m(statusKey)}</span>
+								<span class={[
+									'status-pill',
+									{ closed: course.status === 'closed' },
+								]}>{m(statusKey)}</span>
 							{/if}
 						</li>
 					{/each}

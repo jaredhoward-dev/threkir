@@ -17,7 +17,7 @@ test('Dashboard wires the streak card through the pure helpers', () => {
 	const source = read('src/routes/dashboard/DashboardView.svelte');
 	assert.match(source, /computeRunStreaks/, 'dashboard must call the pure helper');
 	assert.match(source, /streakCardState\(/, 'dashboard must derive the card via streakCardState');
-	assert.match(source, /class="stat-card" class:streak-active/, 'streak stat card missing');
+	assert.match(source, /class=\{\['stat-card', \{ 'streak-active':/, 'streak stat card missing');
 });
 
 test('Dashboard streak sub-label is served by the all-time RPC, not the window', () => {

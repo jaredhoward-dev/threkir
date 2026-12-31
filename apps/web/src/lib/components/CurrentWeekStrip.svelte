@@ -95,18 +95,19 @@
 		</div>
 		<div class="strip-row">
 			{#each cells as c (c.iso)}
-				{@const wo = c.workout}
+				{const wo = $derived(c.workout)}
 				{#if wo}
-					{@const status = planWorkoutStatusOf(wo, today)}
-					{@const look = planWorkoutStatusLook(status)}
+					{const status = $derived(planWorkoutStatusOf(wo, today))}
+					{const look = $derived(planWorkoutStatusLook(status))}
 					<svelte:element
 						this={onSelect ? 'button' : 'a'}
 						role={onSelect ? 'button' : 'link'}
 						type={onSelect ? 'button' : undefined}
 						onclick={onSelect ? () => onSelect(wo) : undefined}
-						class="day has-workout"
-						class:today={c.iso === today}
-						class:rest={wo.kind === 'rest'}
+						class={[
+							'day has-workout',
+							{ today: c.iso === today, rest: wo.kind === 'rest' },
+						]}
 						data-status={status}
 						style="--kind: {workoutKindMarkVar(wo.kind)}"
 						style:--wo-bg={look.bg}
@@ -141,7 +142,7 @@
 						{/if}
 					</svelte:element>
 				{:else}
-					<div class="day empty" class:today={c.iso === today}>
+					<div class={['day empty', { today: c.iso === today }]}>
 						<span class="dow">{c.dow}</span>
 					</div>
 				{/if}
