@@ -5,6 +5,7 @@
 	import { fmtKm, fmtPace, formatDistance, formatElevation, getUnit } from '#lib/format/units.svelte.ts';
 	import { m as t } from '#lib/i18n/store.svelte.ts';
 	import { handsFocus } from '#lib/util/focus_handoff.ts';
+	import { announcedPercent } from '#lib/util/announced_percent.ts';
 	import { FASTEST_PACE_MIN_M, recapCountsShown, type YearInRunningRecap } from '#lib/runs/recap.ts';
 	import { RECAP_SITE, recapActiveMonths, recapBadgeText, recapEarnedLine } from '#lib/share/recap_card_text.ts';
 	import { formatHoursMinutes } from '#lib/format/time.ts';
@@ -230,14 +231,18 @@
 			{/if}
 			<div class="live-region" role="status">
 				{#if videoState.step === 'rendering'}
-					<p data-testid="recap-video-progress">
-						{t('recap.videoRendering', { percent: Math.floor(videoState.progress * 100) })}
+					<p class="visually-hidden">
+						{t('recap.videoRendering', { percent: announcedPercent(videoState.progress) })}
 					</p>
 				{:else if videoState.step === 'ready'}
 					<p>{t('recap.videoReady')}</p>
 				{/if}
 			</div>
 			{#if videoState.step === 'rendering'}
+				<!-- Hidden from assistive tech, which hears the coarse steps above. -->
+				<p aria-hidden="true" data-testid="recap-video-progress">
+					{t('recap.videoRendering', { percent: Math.floor(videoState.progress * 100) })}
+				</p>
 				<button type="button" class="btn share-btn" onclick={discardVideo}>{t('common.cancel')}</button>
 			{:else if videoState.step === 'ready'}
 				<button type="button" class="btn share-btn" data-testid="recap-save-video" onclick={saveVideo}>

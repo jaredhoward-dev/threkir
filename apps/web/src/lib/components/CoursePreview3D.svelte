@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { handsFocus } from '#lib/util/focus_handoff.ts';
+	import { announcedPercent } from '#lib/util/announced_percent.ts';
 	import SectionHeader from '#lib/components/SectionHeader.svelte';
 	import { untrack } from 'svelte';
 	import Modal from './Modal.svelte';
@@ -914,13 +915,19 @@
 					</p>
 					<div class="live-region" role="status">
 						{#if canExportVideo && video.step === 'rendering'}
-							<p class="preview-video-status" data-testid="course-preview-video-progress">
-								{m('coursePreview.videoRendering', { percent: Math.floor(video.progress * 100) })}
+							<p class="visually-hidden">
+								{m('coursePreview.videoRendering', { percent: announcedPercent(video.progress) })}
 							</p>
 						{:else if canExportVideo && video.step !== 'idle'}
 							<p class="preview-video-status">{m('coursePreview.videoReady')}</p>
 						{/if}
 					</div>
+					{#if canExportVideo && video.step === 'rendering'}
+						<!-- Hidden from assistive tech, which hears the coarse steps above. -->
+						<p class="preview-video-status" aria-hidden="true" data-testid="course-preview-video-progress">
+							{m('coursePreview.videoRendering', { percent: Math.floor(video.progress * 100) })}
+						</p>
+					{/if}
 					{#if canExportVideo}
 						{#if video.step === 'idle'}
 							<button
