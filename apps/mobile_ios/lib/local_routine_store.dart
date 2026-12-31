@@ -628,8 +628,8 @@ class LocalRoutineStore extends OfflineSyncStore<StoredRoutine> {
   /// (`fetchGymRoutines(limit:)`), so pass that limit as [fetchLimit]. When the
   /// returned page is full (>= limit) there may be OLDER routines the fetch
   /// couldn't see; their lower bound is the oldest `last_modified_at` returned,
-  /// and a synced routine below it is preserved — its absence is "outside the
-  /// fetch window", not a server-side deletion. With no [fetchLimit] this is a
+  /// and a synced routine at or below it is preserved — its absence is "outside
+  /// the fetch window", not a server-side deletion. With no [fetchLimit] this is a
   /// full replace — correct only when the caller fetched the COMPLETE set.
   Future<void> replaceFromServer(
     List<({Map<String, dynamic> routine, List<StoredRoutineExercise> exercises})>
@@ -647,12 +647,10 @@ class LocalRoutineStore extends OfflineSyncStore<StoredRoutine> {
   ) async {
     DateTime? windowStart;
     if (fetchLimit != null && serverRoutines.length >= fetchLimit) {
-      for (final r in serverRoutines) {
-        final ts = parseServerTimestamp(r.routine['last_modified_at']);
-        if (ts != null && (windowStart == null || ts.isBefore(windowStart))) {
-          windowStart = ts;
-        }
-      }
+      windowStart = startOfFullPage([
+        for (final r in serverRoutines)
+          parseServerTimestamp(r.routine['last_modified_at']),
+      ]);
     }
     // A routine the page holds is taken from it: a change made elsewhere brings
     // one held here from before the bound back into it.

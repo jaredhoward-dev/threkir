@@ -11,6 +11,7 @@ import 'package:mobile_android/diary_day.dart';
 import 'package:mobile_android/local_food_store.dart';
 import 'package:mobile_android/nutrition_day_range.dart';
 import 'package:mobile_android/nutrition_targets.dart';
+import 'package:mobile_android/offline_sync_store.dart' show SyncState, kMaxAskedRows;
 
 const _week = (from: '2026-08-10', to: '2026-08-16');
 
@@ -96,6 +97,20 @@ class _Api extends ApiClient {
     if (failDays.any((d) => isWithinWindow('${d}T12:00', DiaryWindow(from, to)))) {
       throw StateError('offline');
     }
+    return answer;
+  }
+
+  /// Each read by id, and what it waits for or fails with.
+  final idReads = <List<String>>[];
+  Completer<void>? holdIds;
+  bool failIds = false;
+
+  @override
+  Future<List<FoodLogRow>> fetchFoodLogByIds(List<String> ids) async {
+    idReads.add(ids);
+    final answer = [for (final r in food) if (ids.contains(r.id)) r];
+    await holdIds?.future;
+    if (failIds) throw StateError('offline');
     return answer;
   }
 
@@ -434,6 +449,132 @@ void main() {
     api.food = [];
     await range.refresh();
     expect(storedIds(), isEmpty);
+  });
+
+  // Decisions § 3628.
+  group('an entry the days read no longer hold', () {
+    final tuesday = DateTime(2026, 8, 11, 8);
+    final july = DateTime(2026, 7, 2, 8);
+
+    List<String> on(DateTime at) {
+      final day = diaryWindow(isoDateOf(at))!;
+      return [
+        for (final r in store.entriesForRange(day.start, day.end))
+          r['id'] as String,
+      ]..sort();
+    }
+
+    /// A move or an edit made elsewhere, after what the phone has.
+    FoodLogRow dated(String id, DateTime at, {DateTime? changed}) =>
+        FoodLogRow.fromJson({
+          ..._food(id, at).toJson(),
+          'last_modified_at':
+              (changed ?? DateTime(2026, 8, 13, 12)).toUtc().toIso8601String(),
+        });
+
+    setUp(() async {
+      api.food = [
+        for (final id in ['stays', 'moved', 'deleted']) _food(id, tuesday),
+      ];
+      await range.show(_week);
+      expect(api.idReads, isEmpty, reason: 'nothing was missing');
+      api.food = [_food('stays', tuesday), dated('moved', july)];
+    });
+
+    test('is kept on its new day when it moved, and goes when deleted',
+        () async {
+      expect(await range.refresh(), isTrue);
+      expect(on(tuesday), ['stays']);
+      expect(on(july), ['moved']);
+      expect(storedIds(), ['moved', 'stays']);
+      expect(api.idReads.single, unorderedEquals(['moved', 'deleted']));
+      expect(range.knownDays, isNot(contains('2026-07-02')),
+          reason: 'one entry of a day is not the day');
+      await range.refresh();
+      expect(api.idReads, hasLength(1), reason: 'nothing is missing now');
+    });
+
+    test('stays where it was when it could not be asked about', () async {
+      api.failIds = true;
+      expect(await range.refresh(), isTrue, reason: 'the days were read');
+      expect(on(tuesday), ['deleted', 'moved', 'stays']);
+      api.failIds = false;
+      await range.refresh();
+      expect(on(tuesday), ['stays']);
+      expect(on(july), ['moved']);
+    });
+
+    test('moves though this phone\'s clock runs ahead of the server\'s', () async {
+      final own = store.rowsById['moved']!;
+      await store.persist(StoredFood(
+        row: own.row,
+        syncState: SyncState.synced,
+        lastModifiedAt: DateTime(2026, 8, 13, 13),
+      ));
+      await range.refresh();
+      expect(on(tuesday), ['stays']);
+      expect(on(july), ['moved']);
+    });
+
+    test('is not asked about while this phone has work on it to send',
+        () async {
+      await store.updateLocal('moved', itemName: 'Mine');
+      await store.deleteLocal('deleted');
+      await range.refresh();
+      expect(api.idReads, isEmpty);
+      expect(store.rowsById['moved']!.row['item_name'], 'Mine');
+      expect(store.rowsById['deleted']!.syncState, SyncState.pendingDelete);
+    });
+
+    test('keeps an edit made while it was asked about', () async {
+      api.holdIds = Completer();
+      final reading = range.refresh();
+      while (api.idReads.isEmpty) {
+        await pumpEventQueue();
+      }
+      await store.updateLocal('deleted', itemName: 'Mine');
+      api.holdIds!.complete();
+      await reading;
+      expect(store.rowsById['deleted']!.row['item_name'], 'Mine');
+      expect(on(july), ['moved']);
+    });
+
+    test('does not come back when it is deleted while it was asked about',
+        () async {
+      api.holdIds = Completer();
+      final reading = range.refresh();
+      while (api.idReads.isEmpty) {
+        await pumpEventQueue();
+      }
+      await store.deleteLocal('moved');
+      await store.syncWithServer(api);
+      api.holdIds!.complete();
+      await reading;
+      expect(storedIds(), ['stays']);
+    });
+
+    test('is not asked about for the account signed in since', () async {
+      api.hold = Completer();
+      final reading = range.refresh();
+      api.uid = 'u2';
+      api.hold!.complete();
+      await reading;
+      expect(api.idReads, isEmpty);
+      // The store is emptied by the sign-out, not by this answer.
+      expect(storedIds(), ['deleted', 'moved', 'stays']);
+    });
+
+    test('waits its turn when very many are missing at once', () async {
+      api.food = [for (var i = 0; i < 250; i++) _food('f$i', tuesday)];
+      await range.refresh();
+      api.idReads.clear();
+      api.food = [];
+      await range.refresh();
+      expect(api.idReads.single, hasLength(kMaxAskedRows));
+      expect(on(tuesday), hasLength(50));
+      await range.refresh();
+      expect(on(tuesday), isEmpty);
+    });
   });
 
   test('adding a food asks for nothing and answers for no day', () async {
