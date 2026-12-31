@@ -9,6 +9,12 @@
 	// the credit), so MapLibre's own NavigationControl is never added beside it.
 	// That bottom seat is the only one (issue #1631 rule 7): a map whose foot
 	// something floats over keeps its foot clear instead.
+	//
+	// `.seat` is the map a reader can see: above those two and below whatever
+	// floats on the map's top edge (`--bar-clear`, set by the bar's owner).
+	// Where it is shorter than the column the buttons stand side by side, and
+	// where it is too narrow for that Whole course goes first, then locate
+	// (decisions § 3635, § 3647).
 	let {
 		idPrefix,
 		onzoom,
@@ -52,10 +58,10 @@
 	// (rule 7): MapLibre's compact credit opens on a narrow map, wraps to two
 	// or three lines, and closes on the first drag, so no constant clears it.
 	// Absent (a host that moved the credit), `--credit-clear` stands.
-	let controls = $state<HTMLDivElement | null>(null);
+	let seat = $state<HTMLDivElement | null>(null);
 	let creditClear = $state<number | null>(null);
 	$effect(() => {
-		const host = controls?.parentElement;
+		const host = seat?.parentElement;
 		if (!host || typeof ResizeObserver === 'undefined') return;
 		let sized: ResizeObserver | null = null;
 		const measure = (credit: HTMLElement) => {
@@ -79,12 +85,8 @@
 	});
 </script>
 
-<div
-	class="controls"
-	bind:this={controls}
-	style:--credit-clear={creditClear === null ? undefined : `${creditClear}px`}
-	data-testid="{idPrefix}-controls"
->
+<div class="seat" bind:this={seat} style:--credit-clear={creditClear === null ? undefined : `${creditClear}px`}>
+<div class="controls" data-testid="{idPrefix}-controls">
 	{#if onwhole && wholeShown}
 		<button
 			type="button"
@@ -131,32 +133,42 @@
 			<span class="material-symbols" aria-hidden="true">near_me</span>
 		</button>
 	{:else if holdLocateSeat}
-		<div class="locate seat" aria-hidden="true"></div>
+		<div class="locate held" aria-hidden="true"></div>
 	{/if}
+</div>
 </div>
 
 <style>
-	.controls {
+	.seat {
 		/* Declared here as the owner's value so the token guard sees a
 		   declaration; the sheet's owner sets it on an ancestor. */
 		--sheet-cover: inherit;
 		--credit-clear: inherit;
-		--stack-wrap: inherit;
+		--bar-clear: inherit;
+		--seat-foot: calc(var(--sheet-cover, 0px) + var(--credit-clear, 2.25rem) + var(--space-md));
 		position: absolute;
-		inset-inline-end: var(--space-md);
-		inset-block-end: calc(var(--sheet-cover, 0px) + var(--credit-clear, 2.25rem) + var(--space-md));
+		inset-inline: var(--space-md);
+		inset-block-end: var(--seat-foot);
+		height: calc(100% - var(--seat-foot) - var(--bar-clear, var(--space-xs)));
+		container-type: size;
 		z-index: 2;
 		display: flex;
-		/* From the foot up, so where a short map's owner asks the stack to
-		   wrap it is the button at its top, Whole course, that steps to a
-		   second column and no other moves. */
-		flex-flow: column-reverse var(--stack-wrap, nowrap);
-		max-height: calc(100% - var(--sheet-cover, 0px) - var(--credit-clear, 2.25rem) - 2 * var(--space-md));
+		align-items: flex-end;
+		justify-content: flex-end;
+		pointer-events: none;
+	}
+	.controls {
+		display: flex;
+		/* From the foot up, so on a short map it is the button at the top,
+		   Whole course, that steps to a second column and no other moves. */
+		flex-flow: column-reverse wrap-reverse;
+		max-height: 100%;
 		align-items: center;
 		gap: var(--space-sm);
 	}
 	.controls > * {
 		flex-shrink: 0;
+		pointer-events: auto;
 	}
 	.zoom {
 		order: 2;
@@ -208,7 +220,7 @@
 	.locate.busy .material-symbols {
 		opacity: 0.5;
 	}
-	.locate.seat {
+	.locate.held {
 		visibility: hidden;
 	}
 	.locate:focus-visible,
@@ -217,9 +229,33 @@
 		outline-offset: 2px;
 	}
 
-	@media (min-width: 64rem) {
+	/* The buttons are 52, 96 and 52 px tall and 52 px wide, a gap apart. The
+	   zoom pair is the one with no other single-pointer way, so it stays. */
+	@container (max-height: calc(199px + 1rem)) and (max-width: calc(103px + 0.5rem)) {
+		.round {
+			display: none;
+		}
+	}
+	@container (max-height: calc(147px + 0.5rem)) and (max-width: calc(155px + 1rem)) {
+		.round {
+			display: none;
+		}
+	}
+	@container (max-height: calc(147px + 0.5rem)) and (max-width: calc(103px + 0.5rem)) {
+		.locate {
+			display: none;
+		}
+	}
+	/* Less than one button's height left: a raised sheet has the map. */
+	@container (max-height: 47px) {
 		.controls {
-			inset-block-end: calc(var(--sheet-cover, 0px) + var(--credit-clear, 2.25rem) + var(--space-xl));
+			display: none;
+		}
+	}
+
+	@media (min-width: 64rem) {
+		.seat {
+			--seat-foot: calc(var(--sheet-cover, 0px) + var(--credit-clear, 2.25rem) + var(--space-xl));
 		}
 	}
 </style>
