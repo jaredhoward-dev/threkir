@@ -19,7 +19,23 @@
 --    row holds and revert_plan_adjustment still recognises it. The rest of
 --    the body is that of 20280731100200.
 --
--- Lock: functions only, no table is touched.
+-- 2. The status trigger keeps the dates of a plan's last pause so the week
+--    back can be eased (20280731100500). A plan started over is not coming
+--    back from anything, so the same trigger clears them when an ended plan
+--    is made active again, and when the plan's start moves to the day the
+--    pause ended or later (shift_training_plan, or any other writer).
+--    restart_training_plan writes a new plan, which starts with none. The
+--    trigger has no runner's time zone, so "the day the pause ended" is one
+--    day before the UTC date: the earliest day it can be anywhere. Pausing,
+--    resuming and moving later weeks leave start_date alone, so a resume
+--    still eases.
+--
+-- Lock: two CREATE OR REPLACE FUNCTION and one CREATE FUNCTION touch no
+-- table. CREATE OR REPLACE TRIGGER takes SHARE ROW EXCLUSIVE on
+-- training_plans for a catalogue change (docs/backend/migration_locks.md);
+-- it runs last and gives up rather than queue. No row is rewritten.
+
+set local lock_timeout = '5s';
 
 create function private.shorter_session(
   p_structure jsonb,
@@ -484,3 +500,40 @@ begin
   return v_new;
 end;
 $$;
+
+create or replace function private.stamp_plan_paused_at()
+returns trigger
+language plpgsql
+set search_path = public, pg_catalog
+as $$
+begin
+  if new.status = 'paused' and old.status is distinct from 'paused' then
+    new.paused_at := now();
+  elsif new.status is distinct from 'paused' then
+    if old.status = 'paused' and new.status = 'active' then
+      new.last_pause_started_at := old.paused_at;
+      new.last_pause_ended_at := case when old.paused_at is null then null else now() end;
+    end if;
+    new.paused_at := null;
+  end if;
+  if (new.status = 'active' and old.status not in ('active', 'paused'))
+     or (new.start_date is distinct from old.start_date
+         and new.start_date >= (new.last_pause_ended_at at time zone 'UTC')::date - 1) then
+    new.last_pause_started_at := null;
+    new.last_pause_ended_at := null;
+  end if;
+  return new;
+end;
+$$;
+
+comment on column public.training_plans.last_pause_started_at is
+  'When the pause the plan was last resumed from began; null until a plan has been '
+  'resumed, and again once it is started over. Maintained by training_plans_stamp_paused_at.';
+comment on column public.training_plans.last_pause_ended_at is
+  'When the plan was last resumed (paused to active); null until then, and again once '
+  'the plan is started over. Set together with last_pause_started_at by '
+  'training_plans_stamp_paused_at.';
+
+create or replace trigger training_plans_stamp_paused_at
+  before update of status, start_date on public.training_plans
+  for each row execute function private.stamp_plan_paused_at();
