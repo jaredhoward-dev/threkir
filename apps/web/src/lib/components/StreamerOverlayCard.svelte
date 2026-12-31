@@ -155,8 +155,13 @@
 		<h2>{m('streamerOverlay.title')}</h2>
 		<p class="section-desc">{m('streamerOverlay.description')}</p>
 
+		<div class="live-region" role="status">
+			{#if loading}
+				<p class="section-hint">{m('streamerOverlay.loading')}</p>
+			{/if}
+		</div>
 		{#if loading}
-			<p class="section-hint" role="status">{m('streamerOverlay.loading')}</p>
+			<!-- Said in the live region above. -->
 		{:else if loadFailed}
 			<p class="error" role="alert" data-testid="streamer-overlay-load-error">
 				{m('streamerOverlay.loadFailed')}

@@ -44,6 +44,11 @@
 	onMount(() => void check());
 </script>
 
+<div class="live-region" role="status">
+	{#if access === 'checking'}
+		<p class="checking">{m('admin.reports.loading')}</p>
+	{/if}
+</div>
 {#if access === 'admin'}
 	{@render children()}
 {:else if access === 'refused'}
@@ -71,8 +76,6 @@
 			</button>
 		{/snippet}
 	</EmptyState>
-{:else}
-	<p class="checking" role="status">{m('admin.reports.loading')}</p>
 {/if}
 
 <style>

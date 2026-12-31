@@ -72,15 +72,17 @@
 			: m('settingsAccount.restoreBackup')}
 	</button>
 	<input bind:this={restoreFileInput} type="file" accept=".zip" onchange={handleRestoreFile} style="display: none" />
-	{#if restoreResult?.archiveIncomplete}
-		<p class="warn-text" role="status" data-testid="restore-incomplete-archive">
-			{restoreResult.archiveIncompleteSections.length > 0
-				? m('settingsAccount.restoreArchiveIncomplete', {
-						sections: formatList(restoreResult.archiveIncompleteSections, 'plain'),
-					})
-				: m('settingsAccount.restoreArchiveIncompleteUnnamed')}
-		</p>
-	{/if}
+	<div class="live-region" role="status">
+		{#if restoreResult?.archiveIncomplete}
+			<p class="warn-text" data-testid="restore-incomplete-archive">
+				{restoreResult.archiveIncompleteSections.length > 0
+					? m('settingsAccount.restoreArchiveIncomplete', {
+							sections: formatList(restoreResult.archiveIncompleteSections, 'plain'),
+						})
+					: m('settingsAccount.restoreArchiveIncompleteUnnamed')}
+			</p>
+		{/if}
+	</div>
 	{#if restoreResult}
 		<p class="ok-text">
 			{m('settingsAccount.restoreResult', { runs: restoreResult.runsImported, tracks: restoreResult.tracksUploaded, routes: restoreResult.routesImported })}

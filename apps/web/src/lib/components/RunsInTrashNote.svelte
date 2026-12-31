@@ -7,12 +7,14 @@
 	let { count }: { count: number } = $props();
 </script>
 
-{#if count > 0}
-	<p class="runs-in-trash" role="status" data-testid="runs-in-trash">
-		{m('recentlyDeleted.runsNotAdded', { count })}
-		<a href="/settings/account/deleted">{m('recentlyDeleted.title')}</a>
-	</p>
-{/if}
+<div class="live-region" role="status">
+	{#if count > 0}
+		<p class="runs-in-trash" data-testid="runs-in-trash">
+			{m('recentlyDeleted.runsNotAdded', { count })}
+			<a href="/settings/account/deleted">{m('recentlyDeleted.title')}</a>
+		</p>
+	{/if}
+</div>
 
 <style>
 	.runs-in-trash {

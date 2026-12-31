@@ -523,6 +523,8 @@
 					<p class="zip-status">{m('settingsIntegrations.stravaImportResume')}</p>
 				</div>
 			{/if}
+			<!-- The result is a long card, so only its heading is announced. -->
+			<p class="visually-hidden" role="status">{stravaImport.result ? m('settingsIntegrations.stravaResultTitle') : ''}</p>
 			{#if stravaImport.result}
 				<StravaImportResult result={stravaImport.result} ondismiss={() => stravaImport.dismiss()} />
 			{/if}
@@ -578,12 +580,16 @@
 								{m('settingsIntegrations.strandedNote')}
 							</p>
 						{/if}
+						<div class="live-region" role="status">
+							{#if integration.provider === 'strava' && stravaEnd}
+								<p class="sync-partial" data-testid="strava-ended">
+									{m(stravaEnd.heldElsewhere ? 'settingsIntegrations.stravaEndedElsewhere' : 'settingsIntegrations.stravaEnded', {
+										date: formatDate(stravaEnd.at),
+									})}
+								</p>
+							{/if}
+						</div>
 						{#if integration.provider === 'strava' && stravaEnd}
-							<p class="sync-partial" role="status" data-testid="strava-ended">
-								{m(stravaEnd.heldElsewhere ? 'settingsIntegrations.stravaEndedElsewhere' : 'settingsIntegrations.stravaEnded', {
-									date: formatDate(stravaEnd.at),
-								})}
-							</p>
 							<button
 								type="button"
 								class="btn-outline btn-sm"
@@ -602,27 +608,33 @@
 								}) })}
 							</span>
 						{/if}
-						{#if integration.connected && integration.provider === 'strava'}
-							{#if stravaJustConnected}
-								<p class="sync-note" role="status" data-testid="strava-first-import-reach">
+						<div class="live-region" role="status">
+							{#if stravaJustConnected && integration.connected && integration.provider === 'strava'}
+								<p class="sync-note" data-testid="strava-first-import-reach">
 									{m('settingsIntegrations.stravaFirstImportReach')}
 								</p>
 							{/if}
+						</div>
+						{#if integration.connected && integration.provider === 'strava'}
 							<p class="sync-note">
 								{m('settingsIntegrations.syncNotePrefix')}<strong>{m('settingsIntegrations.syncNoteBold')}</strong>{m('settingsIntegrations.syncNoteSuffix')}
 							</p>
-							{#if stravaPartial}
-								<p class="sync-partial" role="status" data-testid="strava-partial-note">
-									{stravaPartial.resumable
-										? m('settingsIntegrations.stravaSyncPartialNoteResumable')
-										: m('settingsIntegrations.stravaSyncPartialNote')}
-								</p>
-							{/if}
-							{#if stravaTracksOwed > 0}
-								<p class="sync-partial" role="status" data-testid="strava-tracks-owed">
-									{m('settingsIntegrations.stravaTracksOwed', { count: stravaTracksOwed })}
-								</p>
-							{/if}
+							<div class="live-region" role="status">
+								{#if stravaPartial}
+									<p class="sync-partial" data-testid="strava-partial-note">
+										{stravaPartial.resumable
+											? m('settingsIntegrations.stravaSyncPartialNoteResumable')
+											: m('settingsIntegrations.stravaSyncPartialNote')}
+									</p>
+								{/if}
+							</div>
+							<div class="live-region" role="status">
+								{#if stravaTracksOwed > 0}
+									<p class="sync-partial" data-testid="strava-tracks-owed">
+										{m('settingsIntegrations.stravaTracksOwed', { count: stravaTracksOwed })}
+									</p>
+								{/if}
+							</div>
 							<RunsInTrashNote count={stravaTrashed} />
 						{/if}
 					</div>
@@ -713,31 +725,37 @@
 				onchange={handleGarminSelect}
 				style="display: none"
 			/>
-			{#if garminHeartRateDropped > 0}
-				<HealthConsentNotice
-					testid="garmin-hr-dropped"
-					message={m('healthConsent.importHeartRateDropped', { count: garminHeartRateDropped })}
-				/>
-			{/if}
+			<div class="live-region" role="status">
+				{#if garminHeartRateDropped > 0}
+					<HealthConsentNotice
+						testid="garmin-hr-dropped"
+						message={m('healthConsent.importHeartRateDropped', { count: garminHeartRateDropped })}
+					/>
+				{/if}
+			</div>
 			<RunsInTrashNote count={garminTrashed} />
-			{#if garminMaps}
-				<div class="garmin-maps" role="status" data-testid="garmin-import-maps">
-					{#if garminMaps.filledMaps > 0}
-						<p>{m('settingsIntegrations.stravaResultFilledMaps', { count: garminMaps.filledMaps })}</p>
-					{/if}
-					<ImportMapNotes report={garminMaps} testid="garmin-import" />
-				</div>
-			{/if}
-			{#if garminFilledHeartRate + garminMissingHeartRate > 0}
-				<div class="garmin-maps" role="status" data-testid="garmin-import-heart-rate">
-					{#if garminFilledHeartRate > 0}
-						<p>{m('settingsIntegrations.stravaResultFilledHeartRate', { count: garminFilledHeartRate })}</p>
-					{/if}
-					{#if garminMissingHeartRate > 0}
-						<p>{m('settingsIntegrations.stravaResultMissingHeartRate', { count: garminMissingHeartRate })}</p>
-					{/if}
-				</div>
-			{/if}
+			<div class="live-region" role="status">
+				{#if garminMaps}
+					<div class="garmin-maps" data-testid="garmin-import-maps">
+						{#if garminMaps.filledMaps > 0}
+							<p>{m('settingsIntegrations.stravaResultFilledMaps', { count: garminMaps.filledMaps })}</p>
+						{/if}
+						<ImportMapNotes report={garminMaps} testid="garmin-import" />
+					</div>
+				{/if}
+			</div>
+			<div class="live-region" role="status">
+				{#if garminFilledHeartRate + garminMissingHeartRate > 0}
+					<div class="garmin-maps" data-testid="garmin-import-heart-rate">
+						{#if garminFilledHeartRate > 0}
+							<p>{m('settingsIntegrations.stravaResultFilledHeartRate', { count: garminFilledHeartRate })}</p>
+						{/if}
+						{#if garminMissingHeartRate > 0}
+							<p>{m('settingsIntegrations.stravaResultMissingHeartRate', { count: garminMissingHeartRate })}</p>
+						{/if}
+					</div>
+				{/if}
+			</div>
 			{#if garminError}
 				<p class="zip-error" role="alert">{garminError}</p>
 			{/if}

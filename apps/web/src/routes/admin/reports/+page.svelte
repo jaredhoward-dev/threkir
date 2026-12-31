@@ -553,6 +553,11 @@
 			>{t('admin.reports.tabResolved')}</button>
 		</div>
 
+		<div class="live-region" role="status">
+			{#if queueRetrying && view !== 'resolved'}
+				<p class="muted">{t('admin.reports.loading')}</p>
+			{/if}
+		</div>
 		{#if view === 'resolved'}
 			{#if resolvedError}
 				<EmptyState
@@ -623,7 +628,7 @@
 				</div>
 			{/if}
 		{:else if queueRetrying}
-			<p class="muted" role="status">{t('admin.reports.loading')}</p>
+			<!-- Said in the live region above. -->
 		{:else if queueError}
 			<EmptyState icon="error" tone="danger" title={queueError} role="alert" data-testid="admin-queue-error">
 				{#snippet actions()}
