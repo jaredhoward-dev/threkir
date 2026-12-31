@@ -4085,6 +4085,113 @@ void main() {
       });
     }
 
+    for (final (name, build) in <(String, _EventSocial Function())>[
+      (
+        'run',
+        () => _EventSocial(
+              club: _club('owner'),
+              paceTargetSec: 330,
+              attendees: const [
+                AttendeeView(
+                    userId: 'u-1',
+                    status: 'going',
+                    displayName: 'Bartholomew Featherstonehaugh'),
+                AttendeeView(
+                    userId: 'u-2', status: 'maybe', displayName: 'Ana'),
+              ],
+            )
+              ..startsAt = DateTime.now().add(const Duration(days: 2))
+              ..recurrenceFreq = 'weekly',
+      ),
+      for (final status in <String?>[null, 'armed', 'running', 'finished'])
+        for (final mode in ['host_go', 'self_timed'])
+          (
+            'race ${status ?? 'not armed'}, $mode',
+            () => _EventSocial(
+                  club: _club('owner'),
+                  startMode: mode,
+                  raceStatus: status,
+                  dnfCount: status == 'running' ? 2 : null,
+                  courses: [
+                    _testCourse('c1', 'Half marathon around the reservoir'),
+                    _testCourse('c2', '10 km'),
+                  ],
+                  attendees: const [
+                    AttendeeView(
+                        userId: 'u-1',
+                        status: 'going',
+                        displayName: 'Bartholomew Featherstonehaugh'),
+                  ],
+                )..results = [
+                    EventResultView(
+                      id: 'r-1',
+                      userId: 'u-1',
+                      displayName: 'Bartholomew Featherstonehaugh',
+                      runId: null,
+                      durationS: 5400,
+                      distanceM: 21097,
+                      rank: 1,
+                      finisherStatus: 'finished',
+                      organiserApproved: status == 'finished',
+                      ageGradePct: 61.2,
+                      note: null,
+                      createdAt: DateTime.utc(2026, 6, 20, 10),
+                      courseId: 'c1',
+                    ),
+                  ],
+          ),
+    ]) {
+      realtimeWidgetTest(
+          'an organiser\'s page fits 320 dp at 2x text from top to bottom '
+          '($name)', (tester) async {
+        tester.view.physicalSize = const Size(320, 12000);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+        final errors = <FlutterErrorDetails>[];
+        final reported = FlutterError.onError;
+        FlutterError.onError = errors.add;
+        addTearDown(() => FlutterError.onError = reported);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context)
+                  .copyWith(textScaler: const TextScaler.linear(2)),
+              child: child!,
+            ),
+            home: EventDetailScreen(
+              social: build(),
+              clubSlug: 'club-1',
+              eventId: 'e1',
+            ),
+          ),
+        );
+        await pumpUntil(
+          tester,
+          () => find.byType(SectionedDetailSkeleton).evaluate().isEmpty,
+          describe: 'the event to load',
+        );
+        await tester.pump(const Duration(milliseconds: 300));
+        FlutterError.onError = reported;
+
+        expect(find.byKey(const Key('event-hero')), findsOneWidget);
+        expect(
+          [for (final e in errors) e.exceptionAsString().split('\n').first],
+          isEmpty,
+        );
+        final right = tester.getRect(find.byType(Scaffold).first).right;
+        for (final e in find.byType(Text).evaluate()) {
+          final box = e.renderObject as RenderBox;
+          if (!box.hasSize || !box.attached) continue;
+          final edge = box.localToGlobal(Offset(box.size.width, 0)).dx;
+          expect(edge, lessThanOrEqualTo(right + 0.5),
+              reason: 'text "${(e.widget as Text).data}" runs off the page');
+        }
+      });
+    }
+
     _tallTest('an attendee sees the routine with its set counts', (
       tester,
     ) async {

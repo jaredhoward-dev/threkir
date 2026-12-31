@@ -3161,13 +3161,13 @@ class _EventDetailScreenState extends State<EventDetailScreen>
             if (athletic &&
                 (e.row.distanceM != null || e.row.paceTargetSec != null)) ...[
               const SizedBox(height: 16),
-              Row(
+              Wrap(
+                spacing: 24,
+                runSpacing: 8,
                 children: [
-                  if (e.row.distanceM != null) ...[
+                  if (e.row.distanceM != null)
                     _metric(theme, l10n.runStatDistance,
                         formatDistanceForPref(e.row.distanceM!)),
-                    const SizedBox(width: 24),
-                  ],
                   if (e.row.paceTargetSec != null)
                     _metric(theme, l10n.eventTargetPace,
                         formatPaceForPref(e.row.paceTargetSec!)),
@@ -4532,18 +4532,14 @@ class _EventDetailScreenState extends State<EventDetailScreen>
                 ),
               ),
             const SizedBox(height: 8),
-            Row(
-              children: [
-                // No Cancel once running: the server refuses running ->
-                // cancelled, and web offers only End here.
-                FilledButton.tonalIcon(
-                  onPressed: _raceOff
-                      ? null
-                      : () => _open.openOnce(() => _confirmRaceAction(_RaceAction.end)),
-                  icon: const Icon(Icons.stop_circle),
-                  label: Text(l10n.eventRaceEnd),
-                ),
-              ],
+            // No Cancel once running: the server refuses running ->
+            // cancelled, and web offers only End here.
+            FilledButton.tonalIcon(
+              onPressed: _raceOff
+                  ? null
+                  : () => _open.openOnce(() => _confirmRaceAction(_RaceAction.end)),
+              icon: const Icon(Icons.stop_circle),
+              label: Text(l10n.eventRaceEnd),
             ),
           ],
         ],
@@ -4569,24 +4565,27 @@ class _EventDetailScreenState extends State<EventDetailScreen>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
                   l10n.eventRaceControlLabel,
                   style: theme.textTheme.labelSmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                     letterSpacing: 0.8,
                   ),
                 ),
-              ),
-              TextButton(
-                key: const ValueKey('race-mode-guide'),
-                onPressed: () =>
-                    openGuide(context, 'choose-how-your-race-starts'),
-                child: Text(l10n.infoTipReadGuide),
-              ),
-            ],
+                TextButton(
+                  key: const ValueKey('race-mode-guide'),
+                  onPressed: () =>
+                      openGuide(context, 'choose-how-your-race-starts'),
+                  child: Text(l10n.infoTipReadGuide),
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: 4),
           if (race == null || status == 'idle') ...[
