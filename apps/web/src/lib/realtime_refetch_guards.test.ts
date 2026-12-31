@@ -134,7 +134,7 @@ test('a finished race still reads its results, for a time, and says when it has 
 	const eventPage = readFileSync(resolve('src/routes/clubs/[slug]/events/[id]/+page.svelte'), 'utf-8');
 	assert.match(
 		LIVE_EVENT,
-		/if \(!listening \|\| raceStatus !== 'finished'\) return;\s*return startRacePoll\(\{\s*baseMs: RACE_RESULTS_POLL_MS,\s*capMs: RACE_RESULTS_POLL_CAP_MS,\s*lastMs: RACE_RESULTS_POLL_FOR_MS,/,
+		/if \(!listening \|\| raceStatus !== 'finished'\) return;\s*return startRacePoll\(\{\s*baseMs: RACE_RESULTS_POLL_MS,\s*capMs: RACE_RESULTS_POLL_CAP_MS,\s*lastMs: RACE_RESULTS_POLL_FOR_MS,\s*lastTries: RACE_RESULTS_LAST_TRIES,/,
 	);
 	const ask = LIVE_EVENT.slice(LIVE_EVENT.indexOf('async function askFinished()'));
 	assert.match(ask.slice(0, 500), /readRace\(\),[\s\S]*resultsRefetcher\?\.runNow\(\)/);
@@ -142,6 +142,7 @@ test('a finished race still reads its results, for a time, and says when it has 
 	assert.match(LIVE_EVENT, /\{:else if resultsPollEnded\}/);
 	assert.match(eventPage, /raceStatusNow === 'running' \|\| raceStatusNow === 'finished'/);
 	assert.match(eventPage, /lastMs: finished \? RACE_RESULTS_POLL_FOR_MS : undefined,/);
+	assert.match(eventPage, /lastTries: RACE_RESULTS_LAST_TRIES,/);
 	assert.match(eventPage, /if \(results === heldRows\) \{\s*results = rows;/);
 	assert.match(eventPage, /onEnd: \(\) => \(resultsPollEnded = true\)/);
 	assert.match(eventPage, /data-testid="event-results-stale"/);
@@ -158,7 +159,7 @@ test('a last check that failed is said together with the end of the checks', () 
 	}
 	assert.match(
 		eventPage,
-		/console\.warn\('event results poll failed', e\);[^;]*if \(lands\(`results \$\{instance\}`\)\) resultsStale = true;/,
+		/console\.warn\('event results poll failed', e\);\s*tellResultsUnread\(instance, turn\);/,
 	);
 	assert.match(LIVE_EVENT, /resultsPollEnded \? checkResultsAgain\(\) : resultsRefetcher\?\.runNow\(\)/);
 });
@@ -169,8 +170,8 @@ test('both polls on the event page take a turn among its other reads', () => {
 	const eventPage = readFileSync(resolve('src/routes/clubs/[slug]/events/[id]/+page.svelte'), 'utf-8');
 	assert.equal(eventPage.split('startRacePoll({').length - 1, 2);
 	assert.equal(eventPage.split('...pollInTurn(reads, {').length - 1, 2);
-	assert.match(eventPage, /if \(lands\(`results \$\{instance\}`\)\) \{\s*resultsStale = false;/);
-	assert.match(eventPage, /if \(!lands\(`race \$\{instance\}`\)\) return;\s*raceStale = false;/);
+	assert.match(eventPage, /if \(turn\.lands\(`results \$\{instance\}`\)\) \{\s*if \(turn\.clears\(`results \$\{instance\}`\)\) resultsStale = false;/);
+	assert.match(eventPage, /if \(!turn\.lands\(`race \$\{instance\}`\)\) return;\s*if \(turn\.clears\(`race \$\{instance\}`\)\) raceStale = false;/);
 });
 
 // A failure told with no turn was raised over a newer read's rows, and Retry
@@ -181,13 +182,13 @@ test('every read behind realtime on the event page takes a turn, and so does wha
 	assert.doesNotMatch(eventPage, /reads\.begin\(\) \};/, 'a changed read takes the turn its ChangeReads began');
 	assert.match(
 		eventPage,
-		/function tellResultsUnread\(instance: string, lands: TurnLands\) \{\s*if \(lands\(`results \$\{instance\}`\)\) resultsStale = true;/,
+		/function tellResultsUnread\(instance: string, turn: ReadTurn\) \{\s*if \(turn\.fails\(`results \$\{instance\}`\)\) resultsStale = true;/,
 	);
-	assert.match(eventPage, /if \(lands\('unread'\)\) changeUnread = \{/);
-	assert.match(eventPage, /if \(reads\.lands\('unread', turn\)\) changeUnread = null;/);
+	assert.match(eventPage, /if \(turn\.fails\('unread'\)\) changeUnread = \{/);
+	assert.match(eventPage, /if \(reads\.lands\('unread', turn\) && reads\.clears\('unread', turn\)\) changeUnread = null;/);
 	assert.match(
 		eventPage,
-		/landRead\(lands\('results'\), resultRows, \{[\s\S]*?failed: \(\) => \{\s*resultsFailed = true;\s*if \(o\.tellResults\) resultsStale = true;/,
+		/landRead\(reads\.at\(turn\), `results \$\{instance\}`, resultRows, \{[\s\S]*?failed: \(\) => \(resultsFailed = true\),\s*tell: o\.tellResults \? \(\) => \(resultsStale = true\) : undefined/,
 	);
 	const from = eventPage.indexOf('async function checkResultsAgain()');
 	const retry = eventPage.slice(from, eventPage.indexOf('\n\t}', from));
@@ -195,6 +196,23 @@ test('every read behind realtime on the event page takes a turn, and so does wha
 	assert.doesNotMatch(retry, /resultsFailed|resultsStale/);
 	const writes = [...eventPage.slice(0, eventPage.indexOf('</script>')).matchAll(/resultsFailed = (?!\$state)/g)];
 	assert.equal(writes.length, 5, 'each write of resultsFailed is one this test has read as landed');
+});
+
+// The effects clear nothing by restarting: a poll that begins again has read
+// nothing (decisions § 3623).
+test('a message over the race or the results goes only for another date, a Retry or an answer', () => {
+	const eventPage = readFileSync(resolve('src/routes/clubs/[slug]/events/[id]/+page.svelte'), 'utf-8');
+	const script = eventPage.slice(0, eventPage.indexOf('</script>'));
+	const kept = [
+		['raceStale', 'if (raceToldAbout.is(`${instance}`)) raceStale = false;'],
+		['resultsStale', 'if (resultsToldAbout.is(`${instance} ${resultsChecks}`)) resultsStale = false;']
+	];
+	for (const [flag, line] of kept) {
+		assert.equal(script.split(line).length - 1, 1, line);
+		const bare = script.split('\n').filter((l) => l.trim() === `${flag} = false;`);
+		assert.equal(bare.length, flag === 'raceStale' ? 1 : 0, `${flag} cleared with no condition`);
+	}
+	assert.match(script, /raceSession = session;\s*raceStale = false;/, 'a race action answers with the row itself');
 });
 
 test('a cancelled race on the event page is still read while it could be armed again', () => {
