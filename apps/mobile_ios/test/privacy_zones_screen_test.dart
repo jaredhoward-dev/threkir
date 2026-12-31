@@ -624,14 +624,55 @@ void main() {
       expect(find.text('Privacy zones saved.'), findsNothing);
       expectSaving(tester, saving: true);
 
+      await land(tester, service.calls[1]);
+      expect(service.saved, hasLength(2));
+      expect(find.text('Privacy zones saved.'), findsOneWidget);
+      expectSaving(tester, saving: false);
+
       await back(tester);
-      expect(find.text('Discard changes?'), findsOneWidget);
-      await tester.tap(find.text('Cancel'));
+      expect(find.text('Discard changes?'), findsNothing);
+      expect(find.byType(PrivacyZonesScreen), findsNothing);
+      await tester.pump(const Duration(seconds: 10));
+    });
+
+    testWidgets('back is refused for the whole of a save, so a change made '
+        'during it cannot be discarded and then sent', (tester) async {
+      final service = _ZonesService([]);
+      await pushScreen(tester, _ZonesSync(service), theme: AppTheme.light);
+      await tester.tap(find.byType(FlutterMap));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.tap(find.byKey(const ValueKey('privacy-zones-save')));
+      await tester.pump();
+
+      await tester.tapAt(tester.getTopLeft(find.byType(FlutterMap)) +
+          const Offset(24, 24));
+      await tester.pump(const Duration(seconds: 1));
+      expect(drawn(tester), hasLength(2));
+
+      await back(tester);
+      expect(find.text('Discard changes?'), findsNothing);
+      expect(find.byType(PrivacyZonesScreen), findsOneWidget);
+      expect(find.text('Still saving. You can leave when it finishes.'),
+          findsOneWidget);
+      await tester.pump(const Duration(seconds: 10));
+
+      await land(tester, service.calls[0]);
+      expect(service.saved, hasLength(2));
+      expectSaving(tester, saving: true);
+
+      await back(tester);
+      expect(find.text('Discard changes?'), findsNothing);
+      expect(find.byType(PrivacyZonesScreen), findsOneWidget);
+      await tester.tap(find.byType(BackButton));
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
+      expect(find.text('Discard changes?'), findsNothing);
+      expect(find.byType(PrivacyZonesScreen), findsOneWidget);
+      await tester.pump(const Duration(seconds: 10));
 
       await land(tester, service.calls[1]);
       expect(service.saved, hasLength(2));
+      expect(zonesOf(service.saved[1]), hasLength(2));
       expect(find.text('Privacy zones saved.'), findsOneWidget);
       expectSaving(tester, saving: false);
 

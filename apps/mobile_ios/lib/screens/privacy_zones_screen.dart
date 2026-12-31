@@ -330,6 +330,7 @@ class _PrivacyZonesScreenState extends State<PrivacyZonesScreen> {
 
     return DiscardGuard(
       isDirty: () => _dirty,
+      isBusy: () => _saving,
       confirmBody: l10n.privacyZonesDiscardBody,
       // Locate me is a map control above the zone count, not a Scaffold FAB:
       // as one it sat on the footer and covered Clear all (issue #1374 IK-3).
