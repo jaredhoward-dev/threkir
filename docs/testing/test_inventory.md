@@ -157,7 +157,7 @@ The Halfway call in sessions tile on the Recording preferences page: off by defa
 
 ### `apps/web/src/lib/social/session_plan_items.test.ts` — 7 tests
 
-The session plan form's repeat fields (decisions § 3244): the limits `sessionRepeatFields` clamps to, the shapes a movement done once and a rest item save, a load and save round trip, the wording of `sessionRepeatLine`, the three movements of issue #1690, and the editor's wiring. In e2e, `apps/web/tests-e2e/sessions/session-plan-editor-repeats.spec.ts` (1 test) enters repeats, rest and side order in the editor, reads them on the plan page and reopens them unchanged.
+The session plan form's repeat fields (decisions § 3244): the limits `sessionRepeatFields` clamps to, the shapes a movement done once and a rest item save, a load and save round trip, the three movements of issue #1690, and the editor's wiring. In e2e, `apps/web/tests-e2e/sessions/session-plan-editor-repeats.spec.ts` (1 test) enters repeats, rest and side order in the editor, reads them on the plan page and reopens them unchanged.
 
 ### `apps/web/src/lib/components/session_player_repeats.test.ts` — 6 tests
 
