@@ -956,9 +956,9 @@ and install from there.
     the runner edits only its note.
 
   Both are why `backend@*` ships before `web@*` and the phones (step 2 above).
-  The release after this one drops the two row policies and the column grants
-  they stand in for (followups.md, "Drop the connector's heart-rate row
-  policies").
+  Migration `20280805100100`, in a later release, dropped the two row policies
+  and revoked the column grants they stood in for ([decisions
+  § 3629](../architecture/decisions.md)).
 - **The job_worker that handles `run_climb` ships before the `backend@*`
   release carrying `20280303100000`–`…100310`** (issue #1672 A2, [decisions
   § 3107](../architecture/decisions.md)). The triggers queue a `run_climb` job
