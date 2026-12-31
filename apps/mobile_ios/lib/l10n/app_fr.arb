@@ -3115,6 +3115,7 @@
   "privacyZonesSaved": "Zones de confidentialité enregistrées.",
   "privacyZonesSaveFailed": "Échec de l'enregistrement : {error}",
   "privacyZonesLatestChangeNotSaved": "Votre dernière modification n'a pas été enregistrée : {error}",
+  "privacyZonesSavedOnPhone": "Enregistré sur ce téléphone uniquement. La synchronisation se fera dès que vous serez de nouveau en ligne ; d'ici là, vos zones précédentes restent appliquées.",
   "privacyZonesSaving": "Enregistrement des zones de confidentialité…",
   "privacyZonesSave": "Enregistrer",
   "privacyZonesHint": "Touchez la carte pour ajouter une zone. Les traces sur les surfaces publiques voient leur début et leur fin masqués au-delà du rayon de la zone.",

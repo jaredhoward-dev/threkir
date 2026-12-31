@@ -11910,6 +11910,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get privacyZonesSavedOnPhone =>
+      'Saved on this phone only. It syncs when you are back online; until then your earlier zones still apply.';
+
+  @override
   String get privacyZonesSaving => 'Saving privacy zones…';
 
   @override

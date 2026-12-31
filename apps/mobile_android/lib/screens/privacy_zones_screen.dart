@@ -70,6 +70,9 @@ class _PrivacyZonesScreenState extends State<PrivacyZonesScreen> {
   // Zones are edited in memory and only persisted on Save; a swipe/back
   // before Save silently dropped drawn zones, so guard the exit.
   bool _dirty = false;
+  // The last save is queued on this phone: the server still clips by the
+  // zones it had before.
+  bool _onPhoneOnly = false;
 
   final _searchCtl = TextEditingController();
   List<PlaceResult> _searchResults = const [];
@@ -102,11 +105,22 @@ class _PrivacyZonesScreenState extends State<PrivacyZonesScreen> {
   void initState() {
     super.initState();
     _loadZones();
+    _onPhoneOnly = _zonesQueued();
+    widget.settingsSync.addListener(_onSync);
     unawaited(_backgroundLocate());
+  }
+
+  bool _zonesQueued() =>
+      widget.settingsSync.service?.isUniversalQueued(privacyZonesKey) ?? false;
+
+  void _onSync() {
+    if (!mounted || !_onPhoneOnly || _saving || _zonesQueued()) return;
+    setState(() => _onPhoneOnly = false);
   }
 
   @override
   void dispose() {
+    widget.settingsSync.removeListener(_onSync);
     _searchDebounce?.cancel();
     _searchCtl.dispose();
     super.dispose();
@@ -150,7 +164,9 @@ class _PrivacyZonesScreenState extends State<PrivacyZonesScreen> {
         earlierListStored = true;
       }
       _dirty = false;
-      showTopBanner(context, l10n.privacyZonesSaved);
+      _onPhoneOnly = s.isUniversalQueued(privacyZonesKey);
+      // Queued is said by the line under Save, which stays.
+      if (!_onPhoneOnly) showTopBanner(context, l10n.privacyZonesSaved);
     } catch (e) {
       debugPrint('[PrivacyZonesScreen] save failed: $e');
       if (!mounted) return;
@@ -565,6 +581,18 @@ class _PrivacyZonesScreenState extends State<PrivacyZonesScreen> {
                       )
                     : Text(l10n.privacyZonesSave),
               ),
+              if (_onPhoneOnly && !_dirty && !_saving)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      l10n.privacyZonesSavedOnPhone,
+                      key: const Key('privacy-zones-status'),
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ),
+                ),
               if (_locateProblem case final problem?)
                 // Its button under the note, not beside it: at a large
                 // text size its label alone is wider than a narrow phone.

@@ -11093,6 +11093,10 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get privacyZonesSavedOnPhone =>
+      'このスマートフォンにのみ保存されました。オンラインに戻ると同期されます。それまでは以前のゾーンが適用されます。';
+
+  @override
   String get privacyZonesSaving => 'プライバシーゾーンを保存中…';
 
   @override

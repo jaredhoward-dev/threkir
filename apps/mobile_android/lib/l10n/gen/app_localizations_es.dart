@@ -12031,6 +12031,10 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String get privacyZonesSavedOnPhone =>
+      'Guardado solo en este teléfono. Se sincronizará cuando vuelvas a tener conexión; hasta entonces se aplican tus zonas anteriores.';
+
+  @override
   String get privacyZonesSaving => 'Guardando zonas de privacidad…';
 
   @override

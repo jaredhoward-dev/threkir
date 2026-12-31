@@ -12054,6 +12054,10 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String get privacyZonesSavedOnPhone =>
+      'Nur auf diesem Handy gespeichert. Die Synchronisierung folgt, sobald du wieder online bist; bis dahin gelten deine bisherigen Zonen.';
+
+  @override
   String get privacyZonesSaving => 'Datenschutzzonen werden gespeichert…';
 
   @override

@@ -17844,6 +17844,12 @@ abstract class AppLocalizations {
   /// **'Your latest change was not saved: {error}'**
   String privacyZonesLatestChangeNotSaved(Object error);
 
+  /// Lasting line under Save on the privacy zones page when the save could not reach the server and waits on the phone to sync
+  ///
+  /// In en, this message translates to:
+  /// **'Saved on this phone only. It syncs when you are back online; until then your earlier zones still apply.'**
+  String get privacyZonesSavedOnPhone;
+
   /// Screen reader label of the spinner on the privacy zones Save button while a save runs
   ///
   /// In en, this message translates to:

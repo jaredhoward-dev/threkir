@@ -15453,6 +15453,10 @@
       }
     }
   },
+  "privacyZonesSavedOnPhone": "Saved on this phone only. It syncs when you are back online; until then your earlier zones still apply.",
+  "@privacyZonesSavedOnPhone": {
+    "description": "Lasting line under Save on the privacy zones page when the save could not reach the server and waits on the phone to sync"
+  },
   "privacyZonesSaving": "Saving privacy zones…",
   "@privacyZonesSaving": {
     "description": "Screen reader label of the spinner on the privacy zones Save button while a save runs"

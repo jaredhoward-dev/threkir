@@ -143,6 +143,48 @@ void main() {
       expect(cache.pending.single.changes, {'locale': 'de'});
     });
 
+    test('a queued key is reported as on this device only, until a later '
+        'write of it lands, which also stops the older one replaying',
+        () async {
+      final (service, fake, cache) = await _service();
+      expect(service.isUniversalQueued('privacy_zones'), isFalse);
+      fake.transportError = http.ClientException('Failed host lookup');
+      await service.updateUniversal({
+        'privacy_zones': ['old'],
+        'locale': 'de',
+      });
+      expect(service.isUniversalQueued('privacy_zones'), isTrue);
+      expect(service.isUniversalQueued('preferred_unit'), isFalse);
+
+      fake.transportError = null;
+      await service.updateUniversal({
+        'privacy_zones': ['new'],
+      });
+      expect(service.isUniversalQueued('privacy_zones'), isFalse);
+      expect(cache.pending.single.changes, {'locale': 'de'});
+      expect(cache.pending.single.isDevice, isFalse);
+    });
+
+    test('a stored key supersedes only its own bag, and never a goal change',
+        () {
+      final queue = [
+        PendingSettingsChange(isDevice: true, changes: {'locale': 'fr'}),
+        PendingSettingsChange(isDevice: false, changes: {'locale': 'de'}),
+        PendingSettingsChange(isDevice: false, changes: {
+          SettingsKeys.runGoals: {'g1': null},
+        }),
+      ];
+      final kept = withoutSupersededSettings(queue,
+          isDevice: false, stored: ['locale', SettingsKeys.runGoals]);
+      expect(kept, hasLength(2));
+      expect(kept[0].isDevice, isTrue);
+      expect(kept[1].changes.keys, [SettingsKeys.runGoals]);
+      expect(
+        withoutSupersededSettings(queue, isDevice: false, stored: ['x']),
+        same(queue),
+      );
+    });
+
     test('a 5xx with an unreadable body stays queued', () async {
       final (service, fake, cache) = await _service();
       fake

@@ -12085,6 +12085,10 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String get privacyZonesSavedOnPhone =>
+      'Enregistré sur ce téléphone uniquement. La synchronisation se fera dès que vous serez de nouveau en ligne ; d\'ici là, vos zones précédentes restent appliquées.';
+
+  @override
   String get privacyZonesSaving =>
       'Enregistrement des zones de confidentialité…';
 

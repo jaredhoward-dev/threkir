@@ -3115,6 +3115,7 @@
   "privacyZonesSaved": "Zonas de privacidade guardadas.",
   "privacyZonesSaveFailed": "Falha ao guardar: {error}",
   "privacyZonesLatestChangeNotSaved": "A sua última alteração não foi guardada: {error}",
+  "privacyZonesSavedOnPhone": "Guardado apenas neste telemóvel. É sincronizado quando voltar a estar online; até lá, aplicam-se as suas zonas anteriores.",
   "privacyZonesSaving": "A guardar zonas de privacidade…",
   "privacyZonesSave": "Guardar",
   "privacyZonesHint": "Toque no mapa para adicionar uma zona. Trajetos em superfícies públicas têm o início e o fim cortados além do raio da zona.",
