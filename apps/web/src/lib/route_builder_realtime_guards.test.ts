@@ -503,6 +503,52 @@ test('routes/new/+page.svelte: every generation waits for a position still on it
 	assert.match(src.match(/function dropLocate\([\s\S]*?\n\t\}/)?.[0] ?? '', /if \(locating\[target\]\) generateWaiting = null;/);
 });
 
+test('routes/new/+page.svelte: a generation is stopped once the choices it was asked for change', () => {
+	// A start chosen while a loop was being generated was shown as the start of
+	// the loop drawn from the old one (decisions § 3634).
+	const src = read('src/routes/routes/new/+page.svelte');
+	const key = src.match(/const generateInputs = \$derived\([\s\S]*?\n\t\);/)?.[0] ?? '';
+	for (const input of ['start: startPoint', 'end: endPoint', 'targetKm', 'surface: mode', 'preference', 'allowedStreets']) {
+		assert.ok(key.includes(input), `${input} must be one of the choices a request belongs to`);
+	}
+	assert.match(
+		src,
+		/\$effect\(\(\) => \{\n\t\tif \(!generating \|\| generating\.inputs === generateInputs\) return;\n\t\tuntrack\(\(\) => \{\n\t\t\tcancelGenerating\(\);/,
+	);
+	const calls = [...src.matchAll(/builder\?\.(?:generateLoop|drawGeneratedLoop)\(/g)].length;
+	const owned = [...src.matchAll(/generateWith\(\(\) =>\s*builder\?\.(?:generateLoop|drawGeneratedLoop)\(/g)].length;
+	assert.ok(owned > 0 && owned === calls, 'draw a loop through generateWith, so a changed choice stops it');
+	const run = src.match(/async function generateWith\([\s\S]*?\n\t\}/)?.[0] ?? '';
+	const stale = run.indexOf('if (generating !== run) return false;');
+	assert.ok(stale > run.indexOf('await draw()') && stale < run.indexOf('routed ='), 'a stopped run must not touch the page');
+});
+
+test('RouteBuilder: a stopped generation drops its request and leaves the map to what came next', () => {
+	const src = read('src/lib/components/RouteBuilder.svelte');
+	const fn = (name: string) => src.match(new RegExp(`function ${name}\\([\\s\\S]*?\\n\\t\\}`))?.[0] ?? '';
+	const stop = fn('stopGeneration');
+	for (const step of ['generation.abort()', 'generation = null', 'routeVersion++', 'restoreFromPreRouteSnapshot()', 'isRouting = false']) {
+		assert.ok(stop.includes(step), `stopGeneration must do ${step}`);
+	}
+	assert.match(fn('generateLoopFromServer'), /fetch\('\/api\/routes\/generate', \{[\s\S]*?\n\t\t\t\tsignal,/);
+	for (const name of ['drawGeneratedLoop', 'generateLoop']) {
+		const end = fn(name).split('} finally {')[1] ?? '';
+		assert.match(end, /^\s*if \(generation === run\) \{/, `${name} must not clean up after a newer run`);
+	}
+	// Clear used to be undone when the old request ended and put its points back.
+	for (const name of ['clearWaypoints', 'invalidateCalculatedRoute', 'undoWaypoint', 'outAndBack']) {
+		assert.match(fn(name), /^[^\n]*\n\t\tstopGeneration\(\);/, `${name} must stop the generation first`);
+	}
+	assert.match(fn('cancelGeneration'), /isRouting = false/, 'Cancel must also end the matching of a drawing');
+	const leave = src.match(/\n\tonDestroy\(\(\) => \{[\s\S]*?\n\t\}\);/)?.[0] ?? '';
+	assert.ok(leave.includes('generation?.abort()') && leave.includes('routeVersion++'));
+	const click = src.match(/map\.on\('click', [\s\S]*?\n\t\t\}\);/)?.[0] ?? '';
+	assert.ok(
+		click.indexOf('onmapclick(e.lngLat)') > 0 && click.indexOf('onmapclick(e.lngLat)') < click.indexOf('if (isRouting) return;'),
+		'Pick on map must work while a route is being generated',
+	);
+});
+
 test('RouteBuilder: opening the map reads a position only when location is already allowed', () => {
 	const src = read('src/lib/components/RouteBuilder.svelte');
 	const start = src.match(/\n\tfunction startMap\(\)\s*\{[\s\S]*?\n\t\}/);

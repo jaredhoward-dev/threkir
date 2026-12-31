@@ -4,7 +4,7 @@
 	import ProUpsellLink from '#lib/components/ProUpsellLink.svelte';
 	import { AI_CONSENT_HREF } from '#lib/core/ai_disclosure.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
-	import { onDestroy, tick } from 'svelte';
+	import { onDestroy, tick, untrack } from 'svelte';
 	import { smartBack } from '#lib/util/smart_back.ts';
 	import { lostItsFocus, handsFocus, handsFocusToNext } from '#lib/util/focus_handoff.ts';
 	import { nudgeLatLng, waypointKeyAction } from '#lib/routes/waypoint_keyboard.ts';
@@ -27,6 +27,7 @@
 	import type { MessageKey } from '#lib/i18n/messages.ts';
 	import { routeSurfaceLabel } from '#lib/i18n/enum_labels.svelte.ts';
 	import { PUBLIC_TILE_STYLE_URL } from '$app/env/public';
+	import { generateInputsKey } from '#lib/routes/generate_inputs.ts';
 	import { routeGenEnabled } from '#lib/routes/route_gen_flag.ts';
 	import {
 		requestRouteConstraints,
@@ -173,7 +174,10 @@
 	}) {
 		// The runner went on with the line by hand, so a loop still waiting for
 		// their position would replace what they are drawing.
-		if (data.waypoints !== waypointCount) generateWaiting = null;
+		if (data.waypoints !== waypointCount) {
+			generateWaiting = null;
+			generateStopped = false;
+		}
 		waypointCount = data.waypoints;
 		distance = data.distance;
 		elevation = data.elevation;
@@ -344,6 +348,7 @@
 	}
 
 	function doClear() {
+		generating = null;
 		builder?.clearWaypoints();
 		routed = false;
 		// The note is a claim about a specific served route; clearing the
@@ -707,9 +712,62 @@
 		await generate();
 	}
 
+	const generateInputs = $derived(
+		generateInputsKey({
+			start: startPoint,
+			end: endPoint,
+			targetKm,
+			surface: mode,
+			preference,
+			allowedStreets,
+		}),
+	);
+	/// The generation on its way, with the choices it was asked for.
+	let generating = $state.raw<{ inputs: string } | null>(null);
+	/// The last generation was stopped because the runner changed a choice.
+	let generateStopped = $state(false);
+
+	// An answer to the old choices, drawn beside the new ones, would read as
+	// their route: a start chosen meanwhile was shown as the start of a loop
+	// that is somewhere else.
+	$effect(() => {
+		if (!generating || generating.inputs === generateInputs) return;
+		untrack(() => {
+			cancelGenerating();
+			generateStopped = true;
+			showDistanceTarget = true;
+		});
+	});
+
+	/// Whether the route was drawn. A run that was stopped leaves the page to
+	/// whatever the runner did since.
+	async function generateWith(draw: () => Promise<boolean> | undefined): Promise<boolean> {
+		const run = { inputs: generateInputs };
+		generating = run;
+		generateStopped = false;
+		const ok = await draw();
+		if (generating !== run) return false;
+		generating = null;
+		routed = !!ok;
+		return routed;
+	}
+
 	function cancelGenerating() {
-		if (generateWaiting) generateWaiting = null;
-		else builder?.cancelGeneration();
+		if (generateWaiting) {
+			generateWaiting = null;
+			return;
+		}
+		if (generating) routed = false;
+		generating = null;
+		builder?.cancelGeneration();
+	}
+
+	function pressGenerate(e: MouseEvent) {
+		// One button starts and cancels, so the second click of a double click
+		// would cancel what the first one asked for.
+		if (e.detail > 1) return;
+		if (builderBusy || generateWaiting) cancelGenerating();
+		else void handleGenerateLoop();
 	}
 
 	function pickOnMap(target: 'start' | 'end') {
@@ -746,14 +804,15 @@
 		preferenceAsked = preference;
 		preferenceOutcome = null;
 		strictOutcome = null;
-		const ok = await builder?.generateLoop(
-			targetKm * 1000,
-			start,
-			end,
-			preference ?? undefined,
-			strictAllowedStreets(),
+		await generateWith(() =>
+			builder?.generateLoop(
+				targetKm * 1000,
+				start,
+				end,
+				preference ?? undefined,
+				strictAllowedStreets(),
+			),
 		);
-		routed = !!ok;
 	}
 
 	// Take the shorter loop the service found that keeps every quiet-streets
@@ -765,12 +824,10 @@
 		const loop = unserved && !unserved.served ? unserved.shorterQuietLoop : undefined;
 		if (!unserved || !loop) return;
 		generateWaiting = null;
-		const ok = await builder?.drawGeneratedLoop(loop.coordinates);
-		if (!ok) return;
+		if (!(await generateWith(() => builder?.drawGeneratedLoop(loop.coordinates)))) return;
 		generateShortfall = null;
 		routingError = null;
 		targetKm = Math.round(loop.distanceM / 100) / 10;
-		routed = true;
 		preferenceOutcome = { asked: 'quiet_strict', applied: 'quiet_strict' };
 		strictOutcome = outcomeOfShorterLoop(unserved);
 	}
@@ -799,14 +856,15 @@
 		preferenceAsked = preference;
 		preferenceOutcome = null;
 		strictOutcome = null;
-		const ok = await builder?.generateLoop(
-			largest,
-			start,
-			end,
-			preference ?? undefined,
-			strictAllowedStreets(),
+		await generateWith(() =>
+			builder?.generateLoop(
+				largest,
+				start,
+				end,
+				preference ?? undefined,
+				strictAllowedStreets(),
+			),
 		);
-		routed = !!ok;
 	}
 
 	// Choice (c): try a different start. Clear the failed route + the shortfall and
@@ -1490,19 +1548,22 @@
 							{/if}
 						</div>
 					{/if}
-					{#if builderBusy || generateWaiting}
-						<button class="btn btn-outline" onclick={cancelGenerating}>
-							{m('routeNew.cancelGenerating')}
-						</button>
-					{:else}
-						<button class="btn btn-secondary" onclick={handleGenerateLoop}>
-							{endPoint
-								? m('routeNew.generateRoute', { distance: `${targetDisplayValue.toFixed(1)} ${unitLabel}` })
-								: m('routeNew.generateLoop', { distance: `${targetDisplayValue.toFixed(1)} ${unitLabel}` })}
-						</button>
-					{/if}
+					<button
+						class={['btn', builderBusy || generateWaiting ? 'btn-outline' : 'btn-secondary']}
+						onclick={pressGenerate}
+					>
+						{builderBusy || generateWaiting
+							? m('routeNew.cancelGenerating')
+							: m(endPoint ? 'routeNew.generateRoute' : 'routeNew.generateLoop', {
+									distance: `${targetDisplayValue.toFixed(1)} ${unitLabel}`,
+								})}
+					</button>
 					<p class="pref-not-applied" aria-live="polite" data-testid="route-generate-waiting">
-						{generateWaiting ? m('routeNew.generateWaitingLocation') : ''}
+						{generateWaiting
+							? m('routeNew.generateWaitingLocation')
+							: generateStopped
+								? m('routeNew.generateStopped')
+								: ''}
 					</p>
 					{#if showGenerateProUpsell}
 						<p class="generate-upsell" role="note">

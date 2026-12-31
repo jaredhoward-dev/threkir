@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { handsFocus } from '#lib/util/focus_handoff.ts';
-	import { onMount, onDestroy } from 'svelte';
+	import { onMount, onDestroy, untrack } from 'svelte';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import maplibregl from '#lib/routes/maplibre.ts';
 	import { zoomStep } from '#lib/routes/map_whole_view.ts';
@@ -243,6 +243,9 @@
 	/// True while generateLoop or drawGeneratedLoop is building the line. Every
 	/// other change to the line withdraws what was said about the strict loop.
 	let generatingLoop = false;
+	/// The generation on its way. One that is no longer this one was stopped:
+	/// it draws nothing, restores nothing and reports nothing.
+	let generation: AbortController | null = null;
 
 	/// The crossings, and the shorter loop on offer, describe the line the
 	/// generator drew. Once anything else redraws it they describe nothing.
@@ -1450,6 +1453,7 @@
 	// parent so its `routed` flag (gated on coordinates.length >= 2)
 	// disables Save until the user recalculates.
 	function invalidateCalculatedRoute() {
+		stopGeneration();
 		// Bump BEFORE the early-return: even when the polyline is
 		// already empty, an in-flight recalculateRoute might be a few
 		// microseconds away from writing into it. Bumping the version
@@ -1546,6 +1550,7 @@
 	}
 
 	export function undoWaypoint() {
+		stopGeneration();
 		if (waypoints.length === 0) return;
 		// Invalidate any in-flight recalculateRoute — see invalidateCalculatedRoute.
 		routeVersion++;
@@ -1577,6 +1582,7 @@
 	}
 
 	export function clearWaypoints() {
+		stopGeneration();
 		// Invalidate any in-flight recalculateRoute — Esc during a slow
 		// OSRM batch must not let the late result repopulate the polyline.
 		routeVersion++;
@@ -1617,6 +1623,7 @@
 	 * what "out & back" effectively means for a closed loop.
 	 */
 	export function outAndBack() {
+		stopGeneration();
 		if (waypoints.length < 2) return;
 		// Invalidate any in-flight recalculateRoute — see invalidateCalculatedRoute.
 		routeVersion++;
@@ -1681,22 +1688,28 @@
 		});
 	}
 
-	/**
-	 * Interrupt an in-flight generate-loop (or calculate-route)
-	 * batch. Bumping routeVersion makes recalculateRoute return
-	 * false at its next checkpoint, and generateLoop's iteration
-	 * version check (`routeVersion !== beforeIter + 1`) bails on
-	 * the next loop. The try/finally in generateLoop guarantees
-	 * isRouting resets, which fires the onbusy(false) callback
-	 * the parent uses to hide the Cancel button.
-	 *
-	 * Designed for a user-visible Cancel control next to the
-	 * spinner — the public OSRM demo's per-segment timeout is 8s,
-	 * so a stuck batch can otherwise tie the UI up for ~30s.
-	 */
+	/// Stop the generation on its way at once: its request is dropped and the
+	/// map goes back to what was there before it, so the next edit or the next
+	/// generation starts from that and not from half a loop.
+	function stopGeneration() {
+		if (!generation) return;
+		generation.abort();
+		generation = null;
+		routeVersion++;
+		strictOutcome = null;
+		restoreFromPreRouteSnapshot();
+		generatingLoop = false;
+		isRouting = false;
+	}
+
+	/** Stop the generation, or the matching of a drawing, that is on its way. */
 	export function cancelGeneration() {
 		if (!isRouting) return;
+		stopGeneration();
 		routeVersion++;
+		isRouting = false;
+		// The points that were there before come back; so should their line.
+		scheduleAutoRoute();
 	}
 
 	/**
@@ -1776,6 +1789,7 @@
 		start: { lat: number; lng: number },
 		targetDistanceM: number,
 		startVersion: number,
+		signal: AbortSignal,
 		preference?: RoutePreference,
 		allowedStreets?: string[],
 	): Promise<boolean> {
@@ -1807,6 +1821,7 @@
 					'x-amz-content-sha256': await payloadSha256Hex(body),
 				},
 				body,
+				signal,
 			});
 		} catch {
 			return false;
@@ -1942,6 +1957,8 @@
 		preRouteWaypoints = waypoints.map((w) => ({ ...w }));
 		isRouting = true;
 		generatingLoop = true;
+		const run = new AbortController();
+		generation = run;
 		let success = false;
 		const startVersion = routeVersion;
 		try {
@@ -1950,9 +1967,12 @@
 			if (success) onerror(null);
 			return success;
 		} finally {
-			if (!success) restoreFromPreRouteSnapshot();
-			isRouting = false;
-			generatingLoop = false;
+			if (generation === run) {
+				if (!success) restoreFromPreRouteSnapshot();
+				generation = null;
+				isRouting = false;
+				generatingLoop = false;
+			}
 		}
 	}
 
@@ -2029,6 +2049,8 @@
 		// resets even if the iteration throws.
 		isRouting = true;
 		generatingLoop = true;
+		const run = new AbortController();
+		generation = run;
 		// Tracks whether the post-loop processing finished with a
 		// successful collapse. The finally below uses it to restore
 		// the pre-generate snapshot when the iteration bailed (cancel,
@@ -2053,7 +2075,7 @@
 		if (!isLoopCase && preference === 'quiet_strict') strictOutcome = STRICT_LOOPS_ONLY;
 		if (isLoopCase) {
 			const startVersion = routeVersion;
-			const served = await generateLoopFromServer(start, targetDistanceM, startVersion, preference, allowedStreets);
+			const served = await generateLoopFromServer(start, targetDistanceM, startVersion, run.signal, preference, allowedStreets);
 			if (routeVersion !== startVersion) return false;
 			if (served) {
 				success = true;
@@ -2216,37 +2238,35 @@
 		);
 		return false;
 		} finally {
-			if (success) {
-				onpreferenceapplied(servedPreference);
-				onstrictoutcome(strictOutcome);
-			} else {
-				// A failed or cancelled run has no strict loop on the map, so only
-				// the server's own "not served" answer is worth passing on.
-				onstrictoutcome(
-					strictOutcome &&
-						!strictOutcome.served &&
-						strictOutcome !== STRICT_UNAVAILABLE &&
-						strictOutcome !== STRICT_LOOPS_ONLY
-						? strictOutcome
-						: null,
-				);
-				// Restore the pre-generate state — clears scaffolding
-				// markers, repopulates whatever waypoints the user had
-				// before (often none), and refreshes the preview line.
-				// Idempotent against early returns from the version
-				// check inside the for-loop, the break on
-				// routeCoordinates.length<2, and the hard-failure path.
-				restoreFromPreRouteSnapshot();
+			if (generation === run) {
+				if (success) {
+					onpreferenceapplied(servedPreference);
+					onstrictoutcome(strictOutcome);
+				} else {
+					// A failed run has no strict loop on the map, so only the
+					// server's own "not served" answer is worth passing on.
+					onstrictoutcome(
+						strictOutcome &&
+							!strictOutcome.served &&
+							strictOutcome !== STRICT_UNAVAILABLE &&
+							strictOutcome !== STRICT_LOOPS_ONLY
+							? strictOutcome
+							: null,
+					);
+					// Clears the scaffolding markers and puts back whatever
+					// waypoints the runner had before, often none.
+					restoreFromPreRouteSnapshot();
+				}
+				generation = null;
+				isRouting = false;
+				generatingLoop = false;
 			}
-			isRouting = false;
-			generatingLoop = false;
 		}
 	}
 
 	/// Mirror of the start of collapseGeneratedScaffolding but using
-	/// preRouteWaypoints as the source. Called from generateLoop's
-	/// finally when success is false so the user isn't left with
-	/// a half-baked scaffolding state on cancel or hard failure.
+	/// preRouteWaypoints as the source, so the user isn't left with a
+	/// half-baked scaffolding state when a generation is stopped or fails.
 	function restoreFromPreRouteSnapshot() {
 		markers.forEach((m) => m.remove());
 		markers = [];
@@ -2650,12 +2670,13 @@
 
 		// Click handler — let parent intercept first, then insert mid-route or append
 		map.on('click', (e: maplibregl.MapMouseEvent) => {
-			if (isRouting) return;
 			// In Draw mode the click that ends a stroke is not a pin.
 			if (drawing) return;
 
-			// Let parent handle the click (e.g. for picking start/end point)
+			// Let parent handle the click (e.g. for picking start/end point),
+			// also while a route is being generated: a new start stops it.
 			if (onmapclick(e.lngLat)) return;
+			if (isRouting) return;
 
 			// Only consider mid-route insertion if:
 			// 1. Clicking on the route line
@@ -2717,6 +2738,10 @@
 
 	onDestroy(() => {
 		destroyed = true;
+		generation?.abort();
+		generation = null;
+		routeVersion++;
+		clearTimeout(autoRouteTimer);
 		clearTimeout(searchTimeout);
 		if (geoWatchId !== null) navigator.geolocation.clearWatch(geoWatchId);
 		stopResizeWatch?.();
@@ -2733,13 +2758,16 @@
 
 	// When mode changes, clear any calculated route so user re-calculates
 	$effect(() => {
-		const _mode = mode;
-		if (routeCoordinates.length > 0) {
-			clearArt();
-			routeCoordinates = [];
-			routeElevations = [];
-			updateStraightLine();
-		}
+		void mode;
+		untrack(() => {
+			stopGeneration();
+			if (routeCoordinates.length > 0) {
+				clearArt();
+				routeCoordinates = [];
+				routeElevations = [];
+				updateStraightLine();
+			}
+		});
 	});
 </script>
 
