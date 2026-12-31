@@ -133,6 +133,26 @@ SessionWorkoutDraft workoutDraftFromSession(
   );
 }
 
+/// The sets a followed session logs: one per step done, however the session
+/// ended. A skipped step, one never reached and a rest log none. A timed set
+/// carries the time it was held, not the plan's.
+List<SessionDraftItem> setsFromSessionResults(
+  List<SessionStep> steps,
+  List<SessionStepResult> results,
+) {
+  final repsByItem = {for (final s in steps) s.itemId: s.reps};
+  return [
+    for (final r in results)
+      if (r.kind != SessionItemKind.rest &&
+          r.status == SessionStepStatus.completed)
+        SessionDraftItem(
+          exerciseName: r.movementName,
+          durationS: r.actualDurationS,
+          reps: repsByItem[r.itemId],
+        ),
+  ];
+}
+
 /// One logged set per planned routine set (the class -> gym log seam).
 class RoutineDraftItem {
   const RoutineDraftItem({
