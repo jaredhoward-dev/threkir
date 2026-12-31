@@ -96,4 +96,20 @@ test.describe('/live/[id]: the map buttons at large browser text', () => {
 			});
 		}
 	}
+
+	test('a locate button the map has no room for hands its focus to the zoom pair', async ({ page }) => {
+		await page.setViewportSize({ width: 390, height: 844 });
+		await page.goto(`/live/${runId}`);
+		const locate = page.getByTestId('live-locate');
+		await locate.focus();
+		await expect(locate).toBeFocused();
+
+		// A map one button wide and shorter than the column.
+		await page.locator('.live-map-wrap').evaluate((el) => {
+			el.style.setProperty('--bar-clear', `${el.clientHeight - parseFloat(getComputedStyle(el).getPropertyValue('--sheet-cover') || '0') - 200}px`);
+			el.style.width = '100px';
+		});
+		await expect(locate).toBeHidden();
+		await expect(page.getByTestId('live-zoom-in')).toBeFocused();
+	});
 });

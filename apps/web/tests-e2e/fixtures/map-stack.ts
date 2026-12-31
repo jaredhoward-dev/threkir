@@ -21,7 +21,7 @@ export async function expectStackOnVisibleMap(page: Page, stack: { map: string; 
 				for (const id of parts) {
 					const el = document.querySelector(`[data-testid="${idPrefix}-${id}"]`);
 					const r = el?.getBoundingClientRect();
-					if (!el || !r || r.width === 0) {
+					if (!el || !r || !el.checkVisibility({ visibilityProperty: true })) {
 						if (id.startsWith('zoom')) out.push(`${id} is not shown`);
 						continue;
 					}
