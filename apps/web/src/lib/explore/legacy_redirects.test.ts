@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
@@ -194,4 +195,13 @@ test('a departure that is not an in-app path never pops', () => {
 	]) {
 		assert.equal(routeBackPops(PLAIN, departure), false, departure);
 	}
+});
+
+test('the route page pops only on routeBackPops\' answer, from the app\'s own departure record', () => {
+	const src = readFileSync(new URL('../../routes/routes/[id]/+page.svelte', import.meta.url), 'utf8');
+	assert.match(src, /backPops = routeBackPops\(back, lastDeparture\(\)\)/);
+	assert.doesNotMatch(src, /routeBackPops\([^)]*referrer/, 'the referrer never decides a history pop');
+	assert.match(src, /<a href=\{backHref\} class="back-link panel-back" onclick=\{onBackClick\}/, 'the link keeps its href');
+	assert.match(src, /if \(!backPops \|\| e\.defaultPrevented \|\| e\.button !== 0 \|\| e\.metaKey \|\| e\.ctrlKey \|\| e\.shiftKey \|\| e\.altKey\) return;/);
+	assert.match(src, /replace: true, reset: false, state: page\.state \}/, 'a replaced entry keeps the saved answer');
 });
