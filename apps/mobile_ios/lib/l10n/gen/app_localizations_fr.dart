@@ -6691,6 +6691,24 @@ class AppLocalizationsFr extends AppLocalizations {
       'Votre export de données a expiré. Demandez-en un autre si vous en avez encore besoin';
 
   @override
+  String profileNotifExportNamedReady(String name) {
+    return '$name : votre téléchargement est prêt';
+  }
+
+  @override
+  String profileNotifExportNamedFailed(String name) {
+    return '$name : nous n\'avons pas pu préparer votre téléchargement. Réessayez depuis les réglages';
+  }
+
+  @override
+  String profileNotifExportNamedExpired(String name) {
+    return '$name : votre téléchargement a été supprimé après 7 jours. Demandez-en un nouveau quand vous voulez';
+  }
+
+  @override
+  String get exportNameGpxZip => 'Export cloud (zip GPX)';
+
+  @override
   String get profileNotifStravaRunRemoved =>
       'Vous avez supprimé une course sur Strava, elle a donc été retirée ici aussi. Elle sera effacée définitivement sous 2 jours, même si vous la restaurez';
 

@@ -8458,6 +8458,37 @@
   "@profileNotifDataExportExpired": {
     "description": "Notification line for a finished data export that was removed after 7 days"
   },
+  "profileNotifExportNamedReady": "{name}: your download is ready",
+  "@profileNotifExportNamedReady": {
+    "description": "Notification line for a finished export, led by the name the Download my data screen gives that export",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "profileNotifExportNamedFailed": "{name}: we couldn't make your download. Try again from Settings",
+  "@profileNotifExportNamedFailed": {
+    "description": "Notification line for an export that could not be made, led by the name the Download my data screen gives that export",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "profileNotifExportNamedExpired": "{name}: your download was removed after 7 days. Ask for a new one any time",
+  "@profileNotifExportNamedExpired": {
+    "description": "Notification line for a finished export removed after 7 days, led by the name the Download my data screen gives that export",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "exportNameGpxZip": "Cloud export (GPX zip)",
+  "@exportNameGpxZip": {
+    "description": "Name of the GPX zip export in a notification; the web Download my data screen's button label, which the phone has no button for"
+  },
   "profileNotifStravaRunRemoved": "You deleted a run on Strava, so it was removed here too. It is erased for good within 2 days, even if you restore it",
   "@profileNotifStravaRunRemoved": {
     "description": "Notification line for a run moved to Recently deleted because its activity was deleted on Strava"

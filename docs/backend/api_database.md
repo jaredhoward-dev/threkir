@@ -575,9 +575,12 @@ create table notifications (
   read_at       timestamptz,
   refunded      boolean not null default false,         -- event_cancel only (migration 20270725000002)
   event_title   text check (event_title is null or char_length(event_title) <= 120), -- a deleted event's cancel notice (20271112000010)
+  export_format text,                                   -- data_export_ready / _failed / _expired only (20280803100000)
   created_at    timestamptz not null default now()
 );
 ```
+
+`export_format` (migration `20280803100000`, decisions § 3618) is the `data_export_jobs.format` (`csv`, `gpx` or `backup`) of the export a `data_export_ready`, `data_export_failed` or `data_export_expired` row is about, copied by `notify_data_export_ready()`, `notify_data_export_failed()` (which the stalled and lost-job paths call) and `expire_stale_export_jobs()`. It has no CHECK: only those SECURITY DEFINER functions write it, from a column that has one, and every reader (the worker's `exportNoticeLine`, web's `social/export_notice.ts`, the phone's `export_notice.dart`) shows the unnamed line for null or a value it does not know. Rows written before the migration keep null. Pinned by `notifications_export_format_test.sql` (9 assertions).
 
 `refunded` (migration `20270725000002`) is set only on an `event_cancel` row, by `notify_event_cancel`, when the recipient held a `paid` / `partially_refunded` `event_orders` row on the cancelled occurrence. It means the refund is **being issued** (events-cancel records the exception before it calls Stripe), not that it has landed, and every rail — the web and mobile inbox, email, web push, native push — renders it as "your payment is being refunded". Since the same migration the `event_cancel` row also carries `event_instance_start`.
 

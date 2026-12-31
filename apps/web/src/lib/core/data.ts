@@ -13092,6 +13092,8 @@ export interface NotificationRow {
 	park_course_id?: string | null;
 	park_course_month?: string | null;
 	park_course_time_s?: number | null;
+	/** Which export a data_export_* notice is about (20280803100000); null on older rows. */
+	export_format?: string | null;
 	created_at: string;
 }
 

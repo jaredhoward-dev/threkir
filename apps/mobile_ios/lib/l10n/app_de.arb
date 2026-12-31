@@ -1687,6 +1687,37 @@
   "@profileNotifDataExportExpired": {
     "description": "Notification line for a finished data export that was removed after 7 days"
   },
+  "profileNotifExportNamedReady": "{name}: Dein Download ist fertig",
+  "@profileNotifExportNamedReady": {
+    "description": "Notification line for a finished export, led by the name the Download my data screen gives that export",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "profileNotifExportNamedFailed": "{name}: Wir konnten deinen Download nicht erstellen. Versuch es in den Einstellungen noch einmal",
+  "@profileNotifExportNamedFailed": {
+    "description": "Notification line for an export that could not be made, led by the name the Download my data screen gives that export",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "profileNotifExportNamedExpired": "{name}: Dein Download wurde nach 7 Tagen entfernt. Du kannst jederzeit einen neuen anfordern",
+  "@profileNotifExportNamedExpired": {
+    "description": "Notification line for a finished export removed after 7 days, led by the name the Download my data screen gives that export",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "exportNameGpxZip": "Cloud-Export (GPX-ZIP)",
+  "@exportNameGpxZip": {
+    "description": "Name of the GPX zip export in a notification; the web Download my data screen's button label, which the phone has no button for"
+  },
   "profileNotifStravaRunRemoved": "Du hast einen Lauf auf Strava gelöscht, deshalb wurde er auch hier entfernt. Er wird innerhalb von 2 Tagen endgültig gelöscht, auch wenn du ihn wiederherstellst",
   "@profileNotifStravaRunRemoved": {
     "description": "Notification line for a run moved to Recently deleted because its activity was deleted on Strava"

@@ -246,8 +246,13 @@ type NotificationRow struct {
 	// Refunded is set on an event_cancel row whose recipient held a paid order
 	// on the cancelled occurrence (migration 20270725000002); copyKeyFor reads
 	// it to pick the copy that says the payment is being refunded.
-	Refunded    bool    `json:"refunded"`
-	EmailSentAt *string `json:"email_sent_at"`
+	Refunded bool `json:"refunded"`
+	// ExportFormat is the format (data_export_jobs.format) of the export a
+	// data_export_ready / _failed / _expired row is about (migration
+	// 20280803100000); null on rows written before it. exportNoticeLine reads
+	// it to name the export.
+	ExportFormat *string `json:"export_format"`
+	EmailSentAt  *string `json:"email_sent_at"`
 	// WebPushSentAt is the web-push channel's idempotency guard — the
 	// sibling of EmailSentAt for the kind='web_push' consumer (migration
 	// 20261219_001). Only the FetchNotificationForWebPush projection selects

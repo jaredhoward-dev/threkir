@@ -2,7 +2,9 @@
 // § 3212): the finished line gives the 7 days, the expired one says how to get
 // another, and both open Download my data. A run removed because it was deleted
 // on Strava says so and opens Recently deleted (decisions § 3412). A safety
-// contact who can no longer be alerted opens the safety list (§ 3508).
+// contact who can no longer be alerted opens the safety list (§ 3508). A row
+// that carries its export's format names it; one that does not, or carries a
+// format this build does not know, keeps the unnamed line (§ 3618).
 
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
@@ -16,9 +18,10 @@ import '../lib/settings_destination.dart';
 import 'supabase_test_init.dart';
 
 class _NotifApi extends ApiClient {
-  _NotifApi(this.kind);
+  _NotifApi(this.kind, {this.exportFormat});
 
   final String kind;
+  final String? exportFormat;
 
   @override
   String? get userId => 'me';
@@ -67,6 +70,7 @@ class _NotifApi extends ApiClient {
         kind: kind,
         createdAt: DateTime.utc(2028, 4, 23, 9),
         refunded: false,
+        exportFormat: exportFormat,
       ),
     ),
   ];
@@ -126,6 +130,53 @@ void main() {
       await tester.pump();
       expect(tester.takeException(), isNull);
       expect(pendingSettingsDestination.value, opens);
+    });
+  }
+
+  for (final (kind, format, line) in [
+    ('data_export_ready', 'backup', 'Everything: your download is ready'),
+    (
+      'data_export_failed',
+      'gpx',
+      "Cloud export (GPX zip): we couldn't make your download. Try again "
+          'from Settings',
+    ),
+    (
+      'data_export_expired',
+      'csv',
+      'A list of my runs: your download was removed after 7 days. Ask for a '
+          'new one any time',
+    ),
+    (
+      'data_export_ready',
+      'parquet',
+      'Your data export is ready to download. It is kept for 7 days',
+    ),
+  ]) {
+    testWidgets('$kind for $format reads "$line"', (tester) async {
+      pendingSettingsDestination.value = null;
+      addTearDown(() => pendingSettingsDestination.value = null);
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: ProfileScreen(
+            api: _NotifApi(kind, exportFormat: format),
+            userId: 'me',
+            initialTab: ProfileTab.notifications,
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      await tester.tap(find.text(line));
+      await tester.pump();
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      expect(
+        pendingSettingsDestination.value,
+        SettingsDestination.downloadMyData,
+      );
     });
   }
 }

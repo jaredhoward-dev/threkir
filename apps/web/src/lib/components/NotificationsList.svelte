@@ -22,6 +22,7 @@
 	import { eventCancelMessage } from '#lib/social/event_cancel_copy.ts';
 	import { waitlistSlotMessage } from '#lib/social/event_waitlist_offer.ts';
 	import { notificationLinkFor } from '#lib/social/notification_link.ts';
+	import { exportNoticeLine } from '#lib/social/export_notice.ts';
 	import { parkMonthNoticeMessage } from '#lib/social/park_month_notice_copy.ts';
 	import { groupNotifications, type NotificationGroup } from '#lib/social/notification_groups.ts';
 	import { handsFocus, handsFocusToNext } from '#lib/util/focus_handoff.ts';
@@ -295,11 +296,11 @@
 			case 'effort_back_on_board':
 				return m('notificationsList.verbEffortBackOnBoard');
 			case 'data_export_ready':
-				return m('notificationsList.verbDataExportReady');
+				return exportNoticeLine(item.row, m) ?? m('notificationsList.verbDataExportReady');
 			case 'data_export_failed':
-				return m('notificationsList.verbDataExportFailed');
+				return exportNoticeLine(item.row, m) ?? m('notificationsList.verbDataExportFailed');
 			case 'data_export_expired':
-				return m('notificationsList.verbDataExportExpired');
+				return exportNoticeLine(item.row, m) ?? m('notificationsList.verbDataExportExpired');
 			case 'strava_run_removed':
 				return m('notificationsList.verbStravaRunRemoved');
 			case 'policy_notice':
