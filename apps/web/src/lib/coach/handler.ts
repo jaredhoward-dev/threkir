@@ -25,6 +25,7 @@ import {
 } from '../core/ai_disclosure';
 import { supabaseErrorFields, thrownMessage } from '../core/supabase_error';
 import { refundCoachMessage } from './coach_message_slot';
+import { COACH_TURN_ANSWERED, COACH_TURN_ANSWERING } from './coach_turn';
 import { buildContext, type CoachProfileRow } from './context';
 import { resolveToday } from '../training/plan_request/handler';
 import {
@@ -53,6 +54,8 @@ import {
 	type ProviderUsage,
 	type Tier,
 } from './types';
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function handleCoach(
 	authHeader: string | null,
@@ -117,6 +120,11 @@ export async function handleCoach(
 	) {
 		return jsonError(400, 'plan_scope must be one of plan, season, none');
 	}
+
+	if (body.turn_id != null && !(typeof body.turn_id === 'string' && UUID_RE.test(body.turn_id))) {
+		return jsonError(400, 'turn_id must be a uuid');
+	}
+	const turnId = body.turn_id ?? null;
 
 	const makeClient = config.createClient ?? createClient;
 	const supabase = makeClient(config.publicSupabaseUrl, config.publicSupabaseAnonKey, {
@@ -187,16 +195,73 @@ export async function handleCoach(
 		);
 	}
 
+	// Assistant rows must be written by a role that bypasses RLS: the
+	// coach_messages INSERT policy confines the user-JWT client to role='user'
+	// turns (XSS audit H1, migration 20261122_001).
+	const service = config.supabaseSecretKey
+		? makeClient(config.publicSupabaseUrl, config.supabaseSecretKey, {
+				auth: { persistSession: false, autoRefreshToken: false },
+			})
+		: null;
+
+	const authUserId = authUser.id;
 	let tier: Tier = 'free';
 	let usedToday = 0;
 	let spendId: string | null = null;
+
+	/// Opens the question to its retry. By the service role when there is one:
+	/// the runner's token can expire during an answer.
+	async function releaseTurn(): Promise<void> {
+		if (!turnId) return;
+		try {
+			const { error } = await (service ?? supabase).rpc('release_coach_turn', {
+				p_user_id: authUserId,
+				p_turn_id: turnId,
+			});
+			if (error) console.error('[coach] release_coach_turn failed', supabaseErrorFields(error));
+		} catch (e) {
+			console.error('[coach] release_coach_turn exception', { message: thrownMessage(e) });
+		}
+	}
+
+	/// Gives back the message this request spent, with the ticket its own spend
+	/// was issued, and opens the question to its retry. With the paywall bypassed there is no ticket. The refund comes
+	/// first: a turn left to run out gives its message back by itself.
+	async function refundCapSlot(reason: string): Promise<void> {
+		await refundCoachMessage(supabase, authUserId, spendId, 'coach', reason);
+		await releaseTurn();
+	}
+
+	let turnSpend: { data: unknown; error: { message: string } | null } | null = null;
+	if (turnId) {
+		const { data, error } = await supabase.rpc('start_coach_turn', {
+			p_user_id: authUserId,
+			p_turn_id: turnId,
+			p_spend: !config.bypassPaywallEnabled,
+		});
+		const outcome = Array.isArray(data) ? data[0]?.outcome : null;
+		if (outcome === 'answering') {
+			return jsonError(409, 'coach is still answering this question', { code: COACH_TURN_ANSWERING });
+		}
+		if (outcome === 'answered') {
+			return jsonError(409, 'coach has answered this question', { code: COACH_TURN_ANSWERED });
+		}
+		if (error || outcome !== 'started') {
+			console.error('[coach] start_coach_turn failed — denying', supabaseErrorFields(error));
+			return jsonError(503, 'coach usage check failed');
+		}
+		turnSpend = { data, error };
+	}
+
 	if (!config.bypassPaywallEnabled) {
 		const { data: isPro } = await supabase.rpc('is_pro', undefined, { get: true });
 		tier = isPro === true ? 'pro' : 'free';
 		const dailyLimit = TIER_LIMITS[tier].dailyLimit;
-		const { data: spend, error: spendErr } = await supabase.rpc('spend_coach_usage_slot', {
-			p_user_id: authUser.id,
-		});
+		const { data: spend, error: spendErr } =
+			turnSpend ??
+			(await supabase.rpc('spend_coach_usage_slot', {
+				p_user_id: authUser.id,
+			}));
 		// Fail closed: the daily cap is the entire paywall for the coach.
 		// If the counter RPC errors (or returns a non-numeric), we can't
 		// enforce the cap — deny with a transient 503 rather than let
@@ -209,6 +274,7 @@ export async function handleCoach(
 				tier,
 				error: spendErr?.message ?? 'unreadable spend row',
 			});
+			await releaseTurn();
 			return jsonError(503, 'coach usage check failed');
 		}
 		usedToday = usage.usedToday;
@@ -221,6 +287,7 @@ export async function handleCoach(
 		// rejection semantics match the per-tier daily contract
 		// documented in paywall.md.
 		if (usedToday > dailyLimit) {
+			await releaseTurn();
 			const upgradeHint = tier === 'free'
 				? ' Upgrade to Pro for a higher daily cap, or come back tomorrow!'
 				: ' Come back tomorrow!';
@@ -272,7 +339,7 @@ export async function handleCoach(
 		);
 	} catch (e) {
 		console.error('[coach] context read failed', { message: thrownMessage(e) });
-		await refundCoachMessage(supabase, authUser.id, spendId, 'coach', 'context_read_failed');
+		await refundCapSlot('context_read_failed');
 		return jsonError(503, 'coach context unavailable');
 	}
 
@@ -322,6 +389,7 @@ export async function handleCoach(
 				mode,
 				...supabaseErrorFields(anchorErr),
 			});
+			await refundCapSlot('anchor_miss');
 			return jsonError(409, 'coach thread is out of date; reload and retry');
 		}
 		const delQuery = supabase
@@ -333,7 +401,35 @@ export async function handleCoach(
 		const { error: delErr } = body.plan_id
 			? await delQuery.eq('plan_id', body.plan_id)
 			: await delQuery.is('plan_id', null);
-		if (delErr) console.error('[coach] truncate failed', supabaseErrorFields(delErr));
+		// The same refusal, for the same reason: the old turns are still there.
+		if (delErr) {
+			console.error('[coach] truncate failed', { mode, ...supabaseErrorFields(delErr) });
+			await refundCapSlot('truncate_failed');
+			return jsonError(409, 'coach thread is out of date; reload and retry');
+		}
+	}
+
+	async function storeQuestion(content: string) {
+		if (turnId) {
+			const { data, error } = await supabase.rpc('store_coach_question', {
+				p_user_id: authUserId,
+				p_turn_id: turnId,
+				p_plan_id: body.plan_id ?? null,
+				p_content: content,
+			});
+			return { id: data ?? null, error };
+		}
+		const { data, error } = await supabase
+			.from('coach_messages')
+			.insert({
+				user_id: authUserId,
+				plan_id: body.plan_id ?? null,
+				role: 'user',
+				content,
+			})
+			.select('id')
+			.single();
+		return { id: data?.id ?? null, error };
 	}
 
 	// Insert the new user message (send + edit modes). Regenerate keeps
@@ -342,18 +438,9 @@ export async function handleCoach(
 	if (mode === 'send' || mode === 'edit') {
 		const lastUser = [...body.messages].reverse().find((m) => m.role === 'user');
 		if (lastUser) {
-			const { data, error: insertErr } = await supabase
-				.from('coach_messages')
-				.insert({
-					user_id: authUser.id,
-					plan_id: body.plan_id ?? null,
-					role: 'user',
-					content: lastUser.content,
-				})
-				.select('id')
-				.single();
+			const { id, error: insertErr } = await storeQuestion(lastUser.content);
 			if (insertErr) console.error('[coach] persist user msg failed', supabaseErrorFields(insertErr));
-			else userMessageId = data?.id ?? null;
+			else userMessageId = id;
 		}
 	}
 
@@ -361,22 +448,6 @@ export async function handleCoach(
 	// mid-stream-error log line can report elapsed_ms for the
 	// CloudWatch metric filter (audit/coach May 2026 Medium #8).
 	const streamStartMs = Date.now();
-
-	// Refund the daily-cap slot when the provider call fails BEFORE
-	// any tokens stream. Mirrors the mid-stream refund below — a user
-	// who hit a 502 with no answer must not lose a slot. Best-effort:
-	// if the RPC errors we log and continue (the original 502 is the
-	// signal the user actually cares about). Audit/coach May 2026
-	// High #3. The refund is the ticket `spend_coach_usage_slot` issued
-	// for this request, so it can only give back this request's slot;
-	// with the paywall bypassed there is no ticket and nothing to refund.
-	// Capture `authUserId` outside the closure so the TS flow analyser
-	// doesn't have to re-narrow `authUser` from `User | null` inside
-	// every helper.
-	const authUserId = authUser.id;
-	async function refundCapSlot(reason: string): Promise<void> {
-		await refundCoachMessage(supabase, authUserId, spendId, 'coach', reason);
-	}
 
 	let providerStream: ProviderStream;
 	try {
@@ -432,30 +503,37 @@ export async function handleCoach(
 	// survives a reload / second device / navigate-away instead of
 	// living only in the browser that saw it stream. Returns the new row
 	// id, or null when persistence is skipped (no service key) or fails.
-	async function persistAssistant(content: string): Promise<string | null> {
-		// Assistant rows must be written by a role that bypasses RLS:
-		// the coach_messages INSERT policy confines the user-JWT client
-		// to role='user' turns (XSS audit H1, migration 20261122_001).
-		// A secret-key client is the trusted writer; without the key
-		// we skip persistence (the reply still streamed to the user) and
-		// log loudly so a misconfigured env is visible.
-		if (!config.supabaseSecretKey) {
+	async function persistAssistant(content: string, complete: boolean): Promise<string | null> {
+		// Without the key we skip persistence (the reply still streamed to the
+		// user) and log loudly so a misconfigured env is visible.
+		if (!service) {
 			console.error(
 				'[coach] SUPABASE_SECRET_KEY not set — assistant message ' +
 					'not persisted. Cross-device coach history will be incomplete ' +
 					'until the secret is configured.',
 			);
+			await releaseTurn();
 			return null;
 		}
 		// Bound the persisted content to the same cap the DB CHECK
 		// enforces (coach_messages_content_len_chk) so a long reply
 		// can't be rejected at insert time and lost.
 		const bounded = content.slice(0, MAX_COACH_ASSISTANT_CONTENT_BYTES);
-		const supabaseService = makeClient(config.publicSupabaseUrl, config.supabaseSecretKey, {
-			auth: { persistSession: false, autoRefreshToken: false },
-		});
 		try {
-			const { data, error: insertErr } = await supabaseService
+			if (turnId) {
+				const { data, error } = await service.rpc('store_coach_answer', {
+					p_user_id: authUserId,
+					p_turn_id: turnId,
+					p_plan_id: body.plan_id ?? null,
+					p_content: bounded,
+					p_complete: complete,
+				});
+				if (!error) return data ?? null;
+				console.error('[coach] persist assistant failed', supabaseErrorFields(error));
+				await releaseTurn();
+				return null;
+			}
+			const { data, error: insertErr } = await service
 				.from('coach_messages')
 				.insert({
 					user_id: authUserId,
@@ -474,6 +552,7 @@ export async function handleCoach(
 			console.error('[coach] persist assistant exception', {
 				message: thrownMessage(e),
 			});
+			await releaseTurn();
 			return null;
 		}
 	}
@@ -511,6 +590,7 @@ export async function handleCoach(
 			usedToday,
 			persistAssistant,
 			refundSlot: refundCapSlot,
+			releaseTurn,
 			logMidStreamError,
 		}),
 	};
@@ -524,8 +604,11 @@ export interface CoachStreamDeps {
 		limits: { daily_limit: number; max_tokens: number; max_runs_limit: number };
 	};
 	usedToday: number;
-	persistAssistant: (content: string) => Promise<string | null>;
+	/// `complete` is false for a reply that broke off.
+	persistAssistant: (content: string, complete: boolean) => Promise<string | null>;
 	refundSlot: (reason: string) => Promise<void>;
+	/// For a reply that ended with nothing in it, which keeps its slot.
+	releaseTurn: () => Promise<void>;
 	logMidStreamError: (accumulatedChars: number, message: string) => void;
 }
 
@@ -540,16 +623,18 @@ export async function* coachSseStream(deps: CoachStreamDeps): AsyncIterable<Uint
 	const sendEvent = (event: string, data: unknown): Uint8Array =>
 		encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
 
-	yield sendEvent('meta', deps.meta);
-
 	let accumulated = '';
+	let reading = true;
 	try {
+		yield sendEvent('meta', deps.meta);
 		for await (const chunk of deps.providerStream.tokens) {
 			if (!chunk) continue;
 			accumulated += chunk;
 			yield sendEvent('token', { text: chunk });
 		}
+		reading = false;
 	} catch (e) {
+		reading = false;
 		const msg = thrownMessage(e) || 'stream failed';
 		deps.logMidStreamError(accumulated.length, msg);
 		// Zero accumulated tokens = a complete failure the user got
@@ -562,12 +647,19 @@ export async function* coachSseStream(deps: CoachStreamDeps): AsyncIterable<Uint
 		if (accumulated.length === 0) {
 			await deps.refundSlot('mid_stream_error_zero_tokens');
 		} else {
-			await deps.persistAssistant(accumulated);
+			await deps.persistAssistant(accumulated, false);
 		}
 		// No upstream detail on the wire — same reasoning as the 502 above.
 		// The client renders its own localized copy when `message` is absent.
 		yield sendEvent('error', {});
 		return;
+	} finally {
+		// Whoever was reading the stream stopped, so nothing after this runs.
+		// The same rule holds: what was written is kept and paid for.
+		if (reading) {
+			if (accumulated) await deps.persistAssistant(accumulated, false);
+			else await deps.refundSlot('stream_abandoned');
+		}
 	}
 
 	let usage: ProviderUsage = emptyUsage();
@@ -579,7 +671,9 @@ export async function* coachSseStream(deps: CoachStreamDeps): AsyncIterable<Uint
 
 	let assistantMessageId: string | null = null;
 	if (accumulated) {
-		assistantMessageId = await deps.persistAssistant(accumulated);
+		assistantMessageId = await deps.persistAssistant(accumulated, true);
+	} else {
+		await deps.releaseTurn();
 	}
 
 	yield sendEvent('done', {

@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:uuid/uuid.dart';
 import 'package:ui_kit/ui_kit.dart'
     show
         AppMenuButton,
@@ -230,7 +231,8 @@ const kCoachFindRaceOption = 'find-race';
 /// The `/api/coach` request body. `plan_scope` says what the Coach reads:
 /// `plan` (the plan [planId], else the current one), `season` ([planId] and
 /// the plans queued after it) or `none` (no plan); `plan_id` is the plan the
-/// thread is kept under (issue #1213).
+/// thread is kept under (issue #1213). `turn_id` names the question and is the
+/// same on a retry, so the server answers it once (decisions § 3622).
 Map<String, dynamic> coachRequestBody({
   required List<Map<String, String>> messages,
   required String? planId,
@@ -238,6 +240,7 @@ Map<String, dynamic> coachRequestBody({
   required int recentRunsLimit,
   required String mode,
   required String? anchorMessageId,
+  required String turnId,
 }) =>
     {
       'messages': messages,
@@ -246,6 +249,7 @@ Map<String, dynamic> coachRequestBody({
       'recent_runs_limit': recentRunsLimit,
       'mode': mode,
       'anchor_message_id': anchorMessageId,
+      'turn_id': turnId,
     };
 
 /// AI Coach chat. Mirrors `apps/web/src/lib/components/CoachChat.svelte`
@@ -302,6 +306,7 @@ class CoachHttpReply {
 class _Turn {
   _Turn({
     required this.mode,
+    required this.turnId,
     required this.text,
     required this.anchorId,
     required this.planId,
@@ -311,6 +316,7 @@ class _Turn {
   }) : replyIdx = thread.length - 1;
 
   final String mode;
+  final String turnId;
   final String? text;
   final String? anchorId;
   final String? planId;
@@ -318,8 +324,8 @@ class _Turn {
   /// The conversation as it was, for a turn the server refused.
   final List<_Msg> before;
 
-  /// The rows in it, or null when it had not been read.
-  final Set<String>? known;
+  /// The rows in it.
+  final Set<String> known;
 
   /// The list this turn draws in. A plan switch puts another on screen, which
   /// the turn then leaves alone.
@@ -329,7 +335,7 @@ class _Turn {
   bool done = false;
 }
 
-typedef _Unsure = ({String text, String? planId, Set<String>? known});
+typedef _Unsure = ({String text, String? planId, Set<String> known});
 
 class _Msg {
   String? id;
@@ -425,8 +431,16 @@ class _CoachScreenState extends State<CoachScreen> {
   /// A question that may still turn out to be saved: the request failed with
   /// no word on it. Looked up before the same text is sent again.
   _Unsure? _unsure;
+
+  /// The last ask that got no clear end. The same ask again is a retry and
+  /// goes under the same id, so the server answers it once (decisions § 3622).
+  ({String? text, String? anchorId, String? planId, String turnId})? _unsettled;
   bool _threadLoaded = false;
   bool _threadFailed = false;
+
+  /// The request carries the conversation on screen, so until that has been
+  /// read the Coach would answer without what came before (decisions § 3506).
+  bool get _canSend => _plansRead && _threadLoaded && !_threadFailed;
   bool _busy = false;
 
   List<DateTime> _archives = const [];
@@ -674,7 +688,10 @@ class _CoachScreenState extends State<CoachScreen> {
   Future<void> _loadThread(int gen) async {
     final planId = _planId;
     final rows = await _tryRead(
-        'thread', () => widget.api.fetchCoachMessages(planId: planId));
+        'thread',
+        () => widget.api
+            .fetchCoachMessages(planId: planId)
+            .timeout(kBackendLoadTimeout));
     if (!mounted || gen != _threadGen) return;
     setState(() {
       _messages = [
@@ -840,6 +857,8 @@ class _CoachScreenState extends State<CoachScreen> {
   void onLiveRow(Map<String, dynamic> row) {
     if (row['archived_at'] != null) return;
     if ((row['plan_id'] as String?) != _planId) return;
+    // The read that failed brings this row too, with the rest.
+    if (_threadFailed) return;
     final id = row['id'] as String?;
     if (id == null) return;
     final role = (row['role'] as String?) ?? 'assistant';
@@ -851,7 +870,7 @@ class _CoachScreenState extends State<CoachScreen> {
         role == 'user' &&
         content == unsure.text &&
         unsure.planId == _planId &&
-        !(unsure.known?.contains(id) ?? false)) {
+        !unsure.known.contains(id)) {
       _unsure = null;
       if (_draftCtrl.text.trim() == content) _draftCtrl.clear();
     }
@@ -888,7 +907,7 @@ class _CoachScreenState extends State<CoachScreen> {
 
   Future<void> _send() async {
     final t = _draftCtrl.text.trim();
-    if (t.isEmpty || _busy || !_plansRead) return;
+    if (t.isEmpty || _busy || !_canSend) return;
     if (refuseTooLong(context, [_draftCtrl])) return;
     _draftCtrl.clear();
     await _ask(t);
@@ -922,13 +941,19 @@ class _CoachScreenState extends State<CoachScreen> {
       return false;
     }
     _unsure = null;
-    final saved = _savedIn(rows, question.known, question.text);
+    final saved =
+        savedQuestionId(_records(rows), question.known, question.text);
     if (saved == null) return true;
+    final turnId = _unsettled?.text == question.text ? _unsettled?.turnId : null;
     setState(() {
       _adoptRows(rows, shown);
-      _cut = (questionId: saved, partial: '');
+      _cut = (questionId: saved, partial: '', turnId: turnId);
     });
-    if (_answerCut) await _runTurn(mode: 'regenerate');
+    if (_answerCut) {
+      await _runTurn(mode: 'regenerate', turnId: turnId);
+    } else {
+      _unsettled = null;
+    }
     return false;
   }
 
@@ -936,7 +961,7 @@ class _CoachScreenState extends State<CoachScreen> {
   /// server may have finished it after the connection dropped.
   Future<void> _retryAnswer() async {
     final cut = _cut;
-    if (cut == null || _busy || !_plansRead) return;
+    if (cut == null || _busy || !_canSend) return;
     final planId = _planId;
     final shown = _shownIds();
     setState(() => _busy = true);
@@ -954,13 +979,16 @@ class _CoachScreenState extends State<CoachScreen> {
       return;
     }
     setState(() => _adoptRows(rows, shown));
-    if (!_answerCut) return;
+    if (!_answerCut) {
+      _unsettled = null;
+      return;
+    }
     final last = _messages.last;
     final lastId = last.id;
     if (last.role == 'assistant' && lastId != null) {
-      await _regenerate(lastId);
+      await _regenerate(lastId, turnId: cut.turnId);
     } else {
-      await _runTurn(mode: 'regenerate');
+      await _runTurn(mode: 'regenerate', turnId: cut.turnId);
     }
   }
 
@@ -980,14 +1008,6 @@ class _CoachScreenState extends State<CoachScreen> {
     ];
   }
 
-  /// With no telling which rows were there before ([known] is null), only an
-  /// unanswered question at the end counts.
-  String? _savedIn(List<_Msg> rows, Set<String>? known, String text) {
-    if (known != null) return savedQuestionId(_records(rows), known, text);
-    if (rows.isEmpty) return null;
-    return savedQuestionId(_records([rows.last]), const {}, text);
-  }
-
   /// Takes the server's account of the conversation, keeping what arrived live
   /// while it was being read. [known] is what was here before.
   void _adoptRows(List<_Msg> rows, Set<String> known) {
@@ -1000,13 +1020,14 @@ class _CoachScreenState extends State<CoachScreen> {
     _threadFailed = false;
   }
 
-  Future<void> _regenerate(String assistantId) async {
+  Future<void> _regenerate(String assistantId, {String? turnId}) async {
     if (_busy) return;
     final idx = _messages.indexWhere((m) => m.id == assistantId);
     if (idx == -1) return;
     await _runTurn(
         mode: 'regenerate',
         anchorId: assistantId,
+        turnId: turnId,
         keep: _messages.sublist(0, idx));
   }
 
@@ -1062,22 +1083,37 @@ class _CoachScreenState extends State<CoachScreen> {
     required String mode,
     String? userText,
     String? anchorId,
+    String? turnId,
     List<_Msg>? keep,
   }) async {
     final l10n = AppLocalizations.of(context);
     final before = _messages;
+    final last = _unsettled;
+    final again = last != null &&
+            last.text == userText &&
+            last.anchorId == anchorId &&
+            last.planId == _planId
+        ? last.turnId
+        : null;
     final turn = _Turn(
       mode: mode,
+      turnId: turnId ?? again ?? const Uuid().v4(),
       text: userText,
       anchorId: anchorId,
       planId: _planId,
       before: before,
-      known: _threadFailed ? null : _shownIds(),
+      known: _shownIds(),
       thread: [
         ...(keep ?? before),
         if (userText != null) _Msg(role: 'user', content: userText),
         _Msg(role: 'assistant', content: ''),
       ],
+    );
+    _unsettled = (
+      text: userText,
+      anchorId: anchorId,
+      planId: _planId,
+      turnId: turn.turnId,
     );
     setState(() {
       _busy = true;
@@ -1105,6 +1141,7 @@ class _CoachScreenState extends State<CoachScreen> {
         recentRunsLimit: _runsLimit,
         mode: mode,
         anchorMessageId: anchorId,
+        turnId: turn.turnId,
       ));
 
       var res = await _post(token, body);
@@ -1131,6 +1168,18 @@ class _CoachScreenState extends State<CoachScreen> {
           j = jsonDecode(raw) as Map<String, dynamic>;
         } catch (e) {
           debugPrint('coach_screen: non-JSON error body: $e');
+        }
+        if (turnInHand(res.statusCode, j['code'])) {
+          if (j['code'] == coachTurnAnswered) {
+            _unsettled = null;
+          } else {
+            await _awaitAnswer(turn);
+          }
+          if (!await _recover(turn) &&
+              !answerArrived(_records(_messages), turn.known)) {
+            _offerRetry(turn, l10n.coachUnavailable);
+          }
+          return;
         }
         var saved = false;
         if (mayHaveSaved(res.statusCode)) {
@@ -1183,6 +1232,18 @@ class _CoachScreenState extends State<CoachScreen> {
     }
   }
 
+  /// Another request has this question, so its answer is on its way and is
+  /// waited for. A retry is offered once it is overdue.
+  Future<void> _awaitAnswer(_Turn turn) async {
+    final polls = coachAnswerWait.inSeconds ~/ coachAnswerPoll.inSeconds;
+    for (var i = 0; mounted; i++) {
+      final rows = await _reread(turn.planId);
+      if (rows != null && answerArrived(_records(rows), turn.known)) return;
+      if (i >= polls) return;
+      await Future<void>.delayed(coachAnswerPoll);
+    }
+  }
+
   void _offerRetry(_Turn turn, String message) {
     if (!mounted) return;
     showTopBanner(
@@ -1197,7 +1258,7 @@ class _CoachScreenState extends State<CoachScreen> {
   /// Retry hook for the failure banners. The turn has been withdrawn, so its
   /// question is back in the box or in the edit form it came from.
   void _retryTurn(_Turn turn) {
-    if (!mounted || _busy || !_plansRead) return;
+    if (!mounted || _busy || !_canSend) return;
     if (_viewingArchiveAt != null || turn.planId != _planId) return;
     final text = turn.text;
     final anchorId = turn.anchorId;
@@ -1243,17 +1304,17 @@ class _CoachScreenState extends State<CoachScreen> {
     setState(() {
       _redraw(
           turn, [...turn.before, ...turn.thread.sublist(turn.replyIdx + 1)]);
-      if (turn.text == null) _markUnanswered(turn.before);
+      if (turn.text == null) _markUnanswered(turn.before, turn.turnId);
     });
     _returnText(turn);
   }
 
   /// Marks the question [thread] ends with, if it does, as still to answer.
-  bool _markUnanswered(List<_Msg> thread) {
+  bool _markUnanswered(List<_Msg> thread, String turnId) {
     if (thread.isEmpty || thread.last.role != 'user') return false;
     final id = thread.last.id;
     if (id == null) return false;
-    _cut = (questionId: id, partial: '');
+    _cut = (questionId: id, partial: '', turnId: turnId);
     return true;
   }
 
@@ -1290,7 +1351,7 @@ class _CoachScreenState extends State<CoachScreen> {
       if (live != null) {
         setState(() {
           _redraw(turn, [...turn.thread]..removeAt(turn.replyIdx));
-          _cut = (questionId: live, partial: '');
+          _cut = (questionId: live, partial: '', turnId: turn.turnId);
         });
         return true;
       }
@@ -1301,16 +1362,20 @@ class _CoachScreenState extends State<CoachScreen> {
       return false;
     }
     final saved =
-        live ?? (text == null ? null : _savedIn(rows, turn.known, text));
+        live ??
+        (text == null
+            ? null
+            : savedQuestionId(_records(rows), turn.known, text));
+    if (answerArrived(_records(rows), turn.known)) _unsettled = null;
     var unanswered = false;
     setState(() {
       if (identical(_messages, turn.thread)) {
-        _adoptRows(rows, turn.known ?? const {});
+        _adoptRows(rows, turn.known);
       }
       if (saved != null) {
-        _cut = (questionId: saved, partial: '');
+        _cut = (questionId: saved, partial: '', turnId: turn.turnId);
       } else if (text == null) {
-        unanswered = _markUnanswered(rows);
+        unanswered = _markUnanswered(rows, turn.turnId);
       }
     });
     if (text == null) return unanswered;
@@ -1326,7 +1391,10 @@ class _CoachScreenState extends State<CoachScreen> {
     if (!mounted) return;
     final l10n = AppLocalizations.of(context);
     final reply = turn.thread[turn.replyIdx].content.value;
-    if (turn.done && reply.isNotEmpty) return;
+    if (turn.done && reply.isNotEmpty) {
+      _unsettled = null;
+      return;
+    }
     if (!turn.started) {
       if (!await _recover(turn)) _offerRetry(turn, l10n.coachTransportError);
       return;
@@ -1342,7 +1410,9 @@ class _CoachScreenState extends State<CoachScreen> {
             if (i != turn.replyIdx && !(lost && i == turn.replyIdx - 1)) m,
         ]);
       }
-      if (questionId != null) _cut = (questionId: questionId, partial: reply);
+      if (questionId != null) {
+        _cut = (questionId: questionId, partial: reply, turnId: turn.turnId);
+      }
     });
     if (lost) _giveBack(turn.text!);
     if (questionId == null) showTopBanner(context, l10n.coachStreamFailed);
@@ -2729,7 +2799,7 @@ class _CoachScreenState extends State<CoachScreen> {
             ? l10n.coachComposerHintLimit
             : l10n.coachComposerHint,
         enabled: !_busy && !_limitReached,
-        busy: _busy || !_plansRead,
+        busy: _busy || !_canSend,
         showBusy: _busy,
         onSend: _send,
       );

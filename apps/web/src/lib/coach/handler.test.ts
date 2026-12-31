@@ -513,6 +513,7 @@ function streamDeps(overrides: Partial<CoachStreamDeps> = {}): {
 		refundSlot: async (reason) => {
 			refunds.push(reason);
 		},
+		releaseTurn: async () => {},
 		logMidStreamError: () => {},
 		...overrides,
 	};
@@ -934,4 +935,266 @@ test('the coach reads today from the request only within a day of the server clo
 	assert.equal(resolveToday('2026-10-16', NOW), '2026-10-16');
 	assert.equal(resolveToday('2026-10-17', NOW), '2026-10-15');
 	assert.equal(resolveToday(undefined, NOW), '2026-10-15');
+});
+
+test('a stream its reader abandons keeps what was written, or refunds when nothing was', async () => {
+	const partly = streamDeps({ providerStream: fakeStream(['Hello ', 'there'], false) });
+	let seen = 0;
+	for await (const _ of coachSseStream(partly.deps)) if (++seen === 2) break;
+	assert.deepEqual(partly.persisted, ['Hello ']);
+	assert.deepEqual(partly.refunds, []);
+
+	const never = streamDeps({ providerStream: fakeStream([''], false) });
+	const open = coachSseStream(never.deps)[Symbol.asyncIterator]();
+	await open.next();
+	await open.return?.(undefined);
+	assert.deepEqual(never.persisted, []);
+	assert.deepEqual(never.refunds, ['stream_abandoned']);
+});
+
+// ───────────── a truncate that fails (decisions § 3622) ─────────────
+
+const ANCHOR = 'a4c40000-0000-0000-0000-000000000001';
+
+/// The paywalled stub with an anchor that is there and a delete that errors.
+function truncateFailsStub(rpcs: RpcCall[], inserts: string[]) {
+	const stub = paywalledStub(rpcs) as unknown as { from: (t: string) => Record<string, unknown> };
+	const baseFrom = stub.from;
+	stub.from = (table: string) => {
+		const b = baseFrom(table);
+		if (table !== 'coach_messages') return b;
+		b.maybeSingle = async () => ({ data: { created_at: '2026-06-01T08:00:00Z' }, error: null });
+		b.insert = () => {
+			inserts.push(table);
+			return b;
+		};
+		b.delete = () => {
+			const failed = { data: null, error: { message: 'timeout', code: '57014' } };
+			const d: Record<string, unknown> = {};
+			for (const k of ['eq', 'is', 'gte']) d[k] = () => d;
+			d.then = (res: (v: unknown) => unknown, rej?: (e: unknown) => unknown) =>
+				Promise.resolve(failed).then(res, rej);
+			return d;
+		};
+		return b;
+	};
+	return stub as unknown as SupabaseClient;
+}
+
+test('an edit or regenerate whose truncate fails stops before it inserts or asks the model, and costs nothing', async () => {
+	for (const mode of ['edit', 'regenerate']) {
+		const rpcs: RpcCall[] = [];
+		const inserts: string[] = [];
+		let asked = 0;
+		const originalFetch = globalThis.fetch;
+		globalThis.fetch = (async () => {
+			asked++;
+			return new Response('down', { status: 500 });
+		}) as typeof fetch;
+		let result!: Awaited<ReturnType<typeof handleCoach>>;
+		try {
+			await captureConsoleError(async () => {
+				result = await handleCoach(
+					'Bearer fake-token',
+					{ messages: [{ role: 'user', content: 'again' }], mode, anchor_message_id: ANCHOR },
+					{
+						...baseConfig(),
+						provider: 'openai',
+						openaiBaseUrl: 'http://upstream.test/v1',
+						createClient: () => truncateFailsStub(rpcs, inserts),
+					},
+				);
+			});
+		} finally {
+			globalThis.fetch = originalFetch;
+		}
+		const { status, body } = parseJsonResult(result);
+		assert.equal(status, 409, mode);
+		assert.match(String(body.error), /out of date|reload/i);
+		assert.deepEqual(inserts, [], mode);
+		assert.equal(asked, 0, mode);
+		assert.deepEqual(
+			rpcs.filter((c) => c.name === 'refund_coach_usage_slot').map((c) => c.args),
+			[{ p_user_id: 'user-1', p_spend_id: TICKET }],
+			mode,
+		);
+	}
+});
+
+test('a missing anchor gives the message back too', async () => {
+	const rpcs: RpcCall[] = [];
+	await captureConsoleError(() =>
+		handleCoach(
+			'Bearer fake-token',
+			{ messages: [{ role: 'user', content: 'again' }], mode: 'regenerate', anchor_message_id: ANCHOR },
+			{ ...baseConfig(), createClient: () => paywalledStub(rpcs) },
+		),
+	);
+	assert.equal(rpcs.filter((c) => c.name === 'refund_coach_usage_slot').length, 1);
+});
+
+// ───────────── one answer per question (decisions § 3622) ─────────────
+
+const TURN = '7a7a0000-0000-4000-8000-000000000001';
+
+/// The server's side of a turn as migration 20280804100000 keeps it, without
+/// the lease running out.
+class Turns {
+	running = false;
+	answered = false;
+	spends = 0;
+	refunds = 0;
+	questions: string[] = [];
+	answers: { content: string; complete: boolean }[] = [];
+	rpcs: RpcCall[] = [];
+
+	client(): SupabaseClient {
+		const base = makeSupabaseStub({ inserts: [], deletes: [] }) as unknown as {
+			rpc: (name: string, args?: unknown, opts?: unknown) => unknown;
+			from: (t: string) => Record<string, unknown>;
+		};
+		const baseRpc = base.rpc;
+		const ok = (data: unknown) => Promise.resolve({ data, error: null });
+		base.rpc = (name: string, args?: unknown) => {
+			this.rpcs.push({ name, args });
+			switch (name) {
+				case 'is_pro':
+					return ok(false);
+				case 'start_coach_turn':
+					if (this.answered || this.running) {
+						return ok([{ outcome: this.answered ? 'answered' : 'answering', used: null, spend_id: null }]);
+					}
+					this.running = true;
+					return ok([{ outcome: 'started', used: ++this.spends, spend_id: TICKET }]);
+				case 'store_coach_question':
+					if (this.questions.length === 0) this.questions.push((args as { p_content: string }).p_content);
+					return ok('question-row');
+				case 'store_coach_answer': {
+					const { p_content, p_complete } = args as { p_content: string; p_complete: boolean };
+					this.answers.push({ content: p_content, complete: p_complete });
+					this.running = false;
+					this.answered = p_complete;
+					return ok('answer-row');
+				}
+				case 'release_coach_turn':
+					this.running = false;
+					return ok(null);
+				case 'refund_coach_usage_slot':
+					this.refunds++;
+					return ok(true);
+				default:
+					return baseRpc(name, args);
+			}
+		};
+		return base as unknown as SupabaseClient;
+	}
+}
+
+const SOLID = 'data: {"choices":[{"delta":{"content":"Solid week."}}]}\n\ndata: [DONE]\n\n';
+
+async function askTurn(turns: Turns, upstream: () => Response, body: Record<string, unknown> = {}) {
+	const originalFetch = globalThis.fetch;
+	globalThis.fetch = (async () => upstream()) as typeof fetch;
+	let result!: Awaited<ReturnType<typeof handleCoach>>;
+	let sse = '';
+	try {
+		await captureConsoleError(async () => {
+			result = await handleCoach(
+				'Bearer fake-token',
+				{ messages: [{ role: 'user', content: 'how was my week?' }], turn_id: TURN, ...body },
+				{
+					...baseConfig(),
+					provider: 'openai',
+					openaiBaseUrl: 'http://upstream.test/v1',
+					supabaseSecretKey: 'sb_secret_fake',
+					createClient: () => turns.client(),
+				},
+			);
+			if (result.kind === 'sse') sse = await drain(result.body);
+		});
+	} finally {
+		globalThis.fetch = originalFetch;
+	}
+	return { result, sse };
+}
+
+test('a retry while the first request answers is refused: one question, one answer, one message', async () => {
+	const turns = new Turns();
+	let retry!: Awaited<ReturnType<typeof handleCoach>>;
+	const originalFetch = globalThis.fetch;
+	globalThis.fetch = (async () => {
+		retry = await handleCoach(
+			'Bearer fake-token',
+			{ messages: [{ role: 'user', content: 'how was my week?' }], mode: 'regenerate', turn_id: TURN },
+			{
+				...baseConfig(),
+				provider: 'openai',
+				openaiBaseUrl: 'http://upstream.test/v1',
+				supabaseSecretKey: 'sb_secret_fake',
+				createClient: () => turns.client(),
+			},
+		);
+		return new Response(SOLID, { status: 200 });
+	}) as typeof fetch;
+	try {
+		const first = await handleCoach(
+			'Bearer fake-token',
+			{ messages: [{ role: 'user', content: 'how was my week?' }], turn_id: TURN },
+			{
+				...baseConfig(),
+				provider: 'openai',
+				openaiBaseUrl: 'http://upstream.test/v1',
+				supabaseSecretKey: 'sb_secret_fake',
+				createClient: () => turns.client(),
+			},
+		);
+		assert.equal(first.kind, 'sse');
+		if (first.kind === 'sse') assert.match(await drain(first.body), /Solid week\./);
+	} finally {
+		globalThis.fetch = originalFetch;
+	}
+	const { status, body } = parseJsonResult(retry);
+	assert.equal(status, 409);
+	assert.equal(body.code, 'coach_turn_answering');
+	assert.deepEqual(turns.questions, ['how was my week?']);
+	assert.deepEqual(turns.answers, [{ content: 'Solid week.', complete: true }]);
+	assert.equal(turns.spends, 1);
+	assert.ok(!names(turns.rpcs).includes('spend_coach_usage_slot'), 'the turn spends the message itself');
+
+	const late = await askTurn(turns, () => {
+		throw new Error('the model must not be asked again');
+	});
+	assert.equal(parseJsonResult(late.result).status, 409);
+	assert.equal(parseJsonResult(late.result).body.code, 'coach_turn_answered');
+	assert.equal(turns.answers.length, 1);
+	assert.equal(turns.spends, 1);
+});
+
+test('a question that failed is open to its retry, with its message given back', async () => {
+	const turns = new Turns();
+	await askTurn(turns, () => new Response('down', { status: 503 }));
+	assert.equal(turns.refunds, 1);
+	assert.equal(turns.running, false);
+	const again = await askTurn(turns, () => new Response(SOLID, { status: 200 }), { mode: 'regenerate' });
+	assert.equal(again.result.kind, 'sse');
+	assert.deepEqual(turns.questions, ['how was my week?']);
+	assert.equal(turns.answers.length, 1);
+	assert.equal(turns.spends - turns.refunds, 1);
+});
+
+test('a question refused over the cap is not left in hand', async () => {
+	const turns = new Turns();
+	turns.spends = 2;
+	const { result } = await askTurn(turns, () => {
+		throw new Error('the provider must not be called over the cap');
+	});
+	assert.equal(parseJsonResult(result).status, 429);
+	assert.equal(turns.running, false);
+});
+
+test('a turn_id that is not a uuid is a 400', async () => {
+	for (const bad of ['x', 7, {}, `${TURN}0`]) {
+		const { result } = await askTurn(new Turns(), () => new Response('', { status: 500 }), { turn_id: bad });
+		assert.equal(parseJsonResult(result).status, 400, JSON.stringify(bad));
+	}
 });

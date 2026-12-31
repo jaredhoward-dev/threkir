@@ -220,6 +220,7 @@ insert into server_only (fn, keeps_service_role) values
   ('payment_problems', true),
   ('payment_problems_summary', true),
   ('settle_payment_problem', true),
+  ('store_coach_answer', true),
   ('unmatched_refunds_due', true),
   ('expire_stale_export_jobs', true),
   ('export_connected_app_entries', true),

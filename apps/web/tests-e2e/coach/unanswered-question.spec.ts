@@ -137,6 +137,40 @@ test.describe('/coach: a question that was not answered', () => {
 		expect(modes).toEqual(['send', 'regenerate']);
 	});
 
+	test('a retry while the first request is still answering waits for that answer', async ({
+		page,
+		mockRoute
+	}) => {
+		const asked: { mode: string; turn_id: string }[] = [];
+		await mockRoute(page, '**/api/coach', async (route) => {
+			asked.push(route.request().postDataJSON());
+			if (asked.length === 1) {
+				await store([{ role: 'user', content: QUESTION }]);
+				await route.abort();
+				return;
+			}
+			await route.fulfill({
+				status: 409,
+				contentType: 'application/json',
+				body: JSON.stringify({ code: 'coach_turn_answering' })
+			});
+		});
+		const composer = await open(page);
+		await composer.fill(QUESTION);
+		await composer.press('Enter');
+		const cut = page.getByTestId('coach-answer-cut');
+		await cut.getByRole('button', { name: 'Try again' }).click();
+		await expect.poll(() => asked.length).toBe(2);
+		await expect(cut).toHaveCount(0);
+
+		await store([{ role: 'assistant', content: 'Cut a third.' }]);
+		await expect(page.locator('.bubble', { hasText: 'Cut a third.' })).toHaveCount(1, { timeout: 10_000 });
+		await expect(page.locator('.bubble.user')).toHaveCount(1);
+		await expect(cut).toHaveCount(0);
+		expect(asked.map((a) => a.mode)).toEqual(['send', 'regenerate']);
+		expect(asked[1].turn_id).toBe(asked[0].turn_id);
+	});
+
 	test('a live message stays out of an open archive', async ({ page }) => {
 		await store([
 			{ role: 'user', content: 'An old question', archived_at: ARCHIVED_AT, created_at: '2026-05-02T11:59:00.000Z' },

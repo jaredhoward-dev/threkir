@@ -68,6 +68,7 @@ var privateTableDecisions = map[string]privateTableDecision{
 
 	// Guards against doing something twice. What was done ships.
 	"coach_usage_refund_tickets":  {users: byUser, out: "ids that let one Coach message be refunded once; the counts ship in user_coach_usage"},
+	"coach_turns":                 {users: byUser, out: "ids of questions already sent to the Coach, so a retry is not answered twice; the messages ship in coach_messages"},
 	"follow_request_notices":      {users: []string{"requester_id", "target_id"}, out: "when a request last raised a notice; it names both people, the request ships in follow_requests_* and the notice in notifications"},
 	"gym_workout_saves":           {users: byUser, out: "random ids of saves already stored, so a lost answer is not guessed at; the workout and its sets ship in gym_workouts and gym_sets"},
 	"mcp_food_requests":           {users: byUser, out: "used request ids, with nothing about the meal; the meals ship in food_log"},
