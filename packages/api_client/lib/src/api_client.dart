@@ -6802,22 +6802,23 @@ class ApiClient {
     // Counts come from the grouped `run_engagement_counts` read, one small
     // row per run, rather than every kudos and comment row on the page. The
     // viewer's own kudos stay a narrow lookup beside it.
-    final countsRead = _client.rpc(
-      'run_engagement_counts',
-      params: {'p_run_ids': runIds},
-    );
-    final viewerKudosRead = viewerId == null
-        ? Future.value(const <Map<String, dynamic>>[])
-        : readChunked<Map<String, dynamic>>(
-            runIds,
-            (chunk) async => _client
-                .from(RunKudosRow.table)
-                .select(RunKudosRow.colRunId)
-                .eq(RunKudosRow.colUserId, viewerId)
-                .inFilter(RunKudosRow.colRunId, chunk),
-          );
-    final counts = (await countsRead as List).cast<Map<String, dynamic>>();
-    final viewerKudos = await viewerKudosRead;
+    final reads = await Future.wait<List<Map<String, dynamic>>>([
+      _client
+          .rpc('run_engagement_counts', params: {'p_run_ids': runIds})
+          .then((rows) => (rows as List).cast<Map<String, dynamic>>()),
+      if (viewerId != null)
+        readChunked<Map<String, dynamic>>(
+          runIds,
+          (chunk) async => _client
+              .from(RunKudosRow.table)
+              .select(RunKudosRow.colRunId)
+              .eq(RunKudosRow.colUserId, viewerId)
+              .inFilter(RunKudosRow.colRunId, chunk),
+        ),
+    ]);
+    final counts = reads.first;
+    final viewerKudos =
+        reads.length > 1 ? reads[1] : const <Map<String, dynamic>>[];
 
     final kudosCount = <String, int>{};
     final commentCount = <String, int>{};
