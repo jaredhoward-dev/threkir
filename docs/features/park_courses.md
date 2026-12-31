@@ -3033,6 +3033,13 @@ reply; a rights-holder request must leave one.
   report is on legal hold. A signed-in reporter's own reports, email included,
   are in their data export (`reports.json`). Threkir sends a reporter no email:
   the acknowledgement is the operator's hand reply.
+- **The hand reply.** The contact email is unverified and may be somebody
+  else's, so the operator replies only from the report on `/admin/reports`, to
+  that one address, with an acknowledgement and the outcome and nothing about
+  any account, other report or other person, and never puts the address on a
+  list. The rule, step by step, is
+  [deployment.md § Replying to a park course report](../ops/deployment.md#replying-to-a-park-course-report)
+  (decisions § 3631).
 
 **NPS alerts.** Phase 6 (decisions § 2454). `park-closures-sweep`, a daily
 pg_cron Edge Function, reads `developer.nps.gov/api/v1/alerts` for every active

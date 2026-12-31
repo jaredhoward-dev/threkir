@@ -399,7 +399,7 @@ See [run_recording.md](../../docs/features/run_recording.md) for the architectur
 ### History
 
 - **Tap a run** to see the route map, elevation chart, lap splits, distance splits, and full stats
-- **Pull from cloud** — pulls runs created on other devices when signed in (also pull-to-refresh)
+- **Pull from cloud** — signed in with nothing waiting to upload, the cloud button at the end of the Fitness title row (cloud-with-down-arrow icon, tooltip "Refresh from cloud") pulls runs created on other devices; pulling the run list down does the same
 - **Sort** — newest, oldest, longest distance, fastest pace
 - **Activity icons** — list items show the activity type icon
 - **Edit run** — add a custom title and notes. For manual-entry runs (no GPS track), the edit dialog also lets you correct distance and duration; recorded runs keep those derived from the track to avoid desyncing splits / map / PBs from the headline stats.
@@ -408,7 +408,7 @@ See [run_recording.md](../../docs/features/run_recording.md) for the architectur
 - **Delete runs** from the detail screen
 - **Multi-select & bulk delete** — long-press to enter selection mode, tap to add more, delete from the app bar
 - **Unified timeline (multi-modal)** — once you've logged a lift (Gym's ⋮ → Log workout) or a meal (Nutrition's ⋮ → Log food), the History tab grows `All / Runs / Lifts / Meals` chips at the top and a day-grouped cross-modality timeline. **All / Lifts / Meals** show the timeline (run rows → run detail, lift rows → gym detail, meals read-only); the **Runs** chip restores the full run list with all its filters / sort / bulk-delete. A pure runner (no lifts or meals) never sees the chips. Pull-to-refresh updates both the runs and the activities feed.
-- **Sync button** — bulk-upload all unsynced runs (when signed in)
+- **Sync button** — the same cloud button, in the same seat: while runs are waiting to upload it turns into a cloud-with-up-arrow with a count badge (tooltip "Sync 2 runs") and a tap uploads them all (when signed in). It is on Fitness → History, or on Fitness → Runs when the hub shows no History tab, and never on both
 - **Offline indicator** — runs saved offline show a cloud-off icon
 - **Personal run heatmap** — Routes → Explore → Filters → Heat, then Heat from → Where you've run, draws "everywhere you've run" from your OWN GPS tracks on the Explore map (web: `/explore?show=heat&heat=mine`), distinct from everyone's public-route heat. Heat-cloud dots zoomed out, your actual track lines fade in as you zoom past street level; empty state when no run carries a GPS track.
 
@@ -446,7 +446,7 @@ Both importers save locally first and push to the cloud asynchronously, so they 
 
 - **Auto-sync** — runs sync to the backend automatically when connectivity comes back (wifi or mobile) and when the app comes to the foreground. Powered by `connectivity_plus` and the app lifecycle observer.
 - **Conflict resolution** — every save stamps a `last_modified_at` timestamp into the run metadata. When the cloud sends a remote run that conflicts with a local one, the newer copy wins. Editing a run locally also re-marks it as unsynced so the change gets pushed.
-- **Manual sync** — the History screen still has a sync button for unsynced runs and a refresh button to pull from the cloud.
+- **Manual sync** — one cloud button at the end of the Fitness title row, on the History tab (on the Runs tab when the hub shows no History tab; before the ⋮ there, since History has no ⋮). It is not in a menu. It is one seat with five states (`_titleActions` in `lib/screens/runs_screen.dart`, key `runs-sync-slot`, decisions § 3337): a spinner while syncing or pulling; **upload** with a count badge while runs are unsynced (tap uploads them); **cloud-off with an error-colour badge** when nothing is queued but a run cannot be uploaded and needs a decision; **Refresh from cloud** when signed in with nothing queued (tap pulls from the cloud); and a disabled cloud-off when signed out with nothing queued (signed out with runs queued, the upload button shows and a tap asks you to sign in). Sync and refresh are therefore never both visible. Pull-to-refresh on the list pulls from the cloud in every state.
 
 ### Offline mode
 

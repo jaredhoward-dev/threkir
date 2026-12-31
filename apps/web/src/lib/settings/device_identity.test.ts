@@ -1,7 +1,7 @@
 import { test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import {
 	DEVICE_ID_KEY,
 	__resetDeviceIdentityForTests,
@@ -245,4 +245,26 @@ test('the devices page marks no row as this device and says storage is off', () 
 	assert.match(source, /currentDeviceId = identity\.saved \? identity\.id : '';/);
 	assert.match(source, /\{#if storageOff && !loading\}\s*<p[^>]*>\{m\('settingsDevices\.storageOffNotice'\)\}<\/p>/);
 	assert.doesNotMatch(source, /getDeviceId\(/);
+});
+
+test('the devices page clears this browser\'s id through the constant', () => {
+	const source = read('src/routes/settings/devices/+page.svelte');
+	assert.match(source, /localStore\(\)\?\.removeItem\(DEVICE_ID_KEY\);/);
+});
+
+test('no module but device_identity spells the device id key as a string', () => {
+	const quoted = ["'", '"', '`'].map((q) => `${q}${DEVICE_ID_KEY}${q}`);
+	const offenders: string[] = [];
+	const walk = (dir: string) => {
+		for (const entry of readdirSync(dir, { withFileTypes: true })) {
+			const path = join(dir, entry.name);
+			if (entry.isDirectory()) walk(path);
+			else if (/\.(ts|js|svelte)$/.test(entry.name) && !path.endsWith('settings/device_identity.ts')) {
+				const source = readFileSync(path, 'utf-8');
+				if (quoted.some((literal) => source.includes(literal))) offenders.push(path);
+			}
+		}
+	};
+	walk(resolve('src'));
+	assert.deepEqual(offenders, [], 'import DEVICE_ID_KEY from settings/device_identity instead');
 });

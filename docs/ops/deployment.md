@@ -1326,6 +1326,19 @@ A rights holder's request on a park course (`rights_holder_request`, [park_cours
 1. **Pre-deploy (counsel):** counsel reviews the Terms § 4 change on `/terms` (`apps/web/src/routes/terms/+page.svelte`, English only: the page has no catalogue) and the form copy in every locale (`parks.report.reasonRightsHolder*`, `parks.report.emailHintRequired`, the mobile `parkCourseReport*RightsHolder*` ARB keys) before the `web@*` release that carries them. Hold that release, or revert the Terms paragraph, until the sign-off is linked on #1097.
 2. **Owner:** confirm `dmca@threkir.com` is monitored for trade mark complaints as well as copyright notices, and that someone acknowledges a rights-holder request within two business days (the "Acknowledge by" date on the queue; the full answer can follow) (the queue counts Monday to Friday in UTC, holidays not counted out).
 
+### Replying to a park course report
+
+The rule for every hand reply to a park course report, whatever its reason (decisions § 2469 and § 3631; how the report arrives: [park_courses.md § Reports and closures](../features/park_courses.md#reports-and-closures)).
+
+**The address is unverified.** `reports.contact_email` is whatever the reporter typed into the form. Nothing confirms it, and a report can be filed signed out, so it may be mistyped or belong to somebody who never filed anything. Treat every reply as mail that a stranger may read.
+
+1. **Reply only from the report.** Open the report on `/admin/reports` and start the reply from its own contact link, which opens a new message to that one address. Do not reply from memory, from a forwarded copy, or to an address given anywhere else (a later email, a social message, a phone call). One recipient: no Cc, no Bcc.
+2. **Say two things and nothing else:** that the report was received, and what was done about the course (closed, reopened, changed, or left as it is, with the reason in a sentence). A rights-holder request gets its acknowledgement by the "Acknowledge by" date and the outcome when there is one.
+3. **Never include** anything about an account (whether the address has one, a name, runs, times, membership), any other report on the course or who filed it, or anything about another person. Do not quote the report's notes back: if the address is not the reporter's, the notes are somebody else's words.
+4. **If the reply is answered with a request for more** (account data, a correction, a deletion), that is a data request and goes through [data-subject-rights.md](../compliance/data-subject-rights.md), where the person's identity is checked. A reply to a course report is never the place to answer it.
+5. **Never add the address to any list:** no contact list, mailing list, spreadsheet, note or CRM, and no later mail about anything but this report.
+6. **Close the report when it is done** (Mark reviewed, Dismiss, or closing the course, which marks the course's pending reports reviewed). The address is cleared 30 days after that (`private.report_contact_retention()`, applied by `private.purge_stale_reports` to a report that is `reviewed` or `dismissed` and not on legal hold, counted from `reviewed_at`); the report itself keeps its own retention window. A report left pending keeps its address until it is closed, so do not leave an answered one open. A signed-in reporter's address also goes when their account is deleted.
+
 ### Lambda secrets — one apply, before the next web deploy
 
 [decisions § 1671](../architecture/decisions.md) moved the coach and
