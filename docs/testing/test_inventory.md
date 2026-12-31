@@ -1592,7 +1592,7 @@ Pins the degrade-don't-throw contract on the two `SocialService` methods whose `
 
 Mirror of `apps/web/src/lib/social/group_run.test.ts` (the `group_run` parity pair, issue #1623): the same sixteen cases in the same order, `groupRunRefusal` taking the code and message where web takes the error object.
 
-### `apps/mobile_android/test/group_run_screens_test.dart` — 36 tests
+### `apps/mobile_android/test/group_run_screens_test.dart` — 37 tests
 
 A group run posted without a club on the phone (issue #1623, decisions § 2982, § 2990). The form: Post stays disabled until the public-place tick and then sends the day, time, cadence and zone; the posting-limit refusal reads as its sentence; a park course picked in the form goes with the post and a course that is not live is refused beside the field (issue #1627); a missing pin is named once Post is pressed; the host's edit needs no tick and keeps the start when the day and time did not move. The run's page: a stranger sees Unverified, posted by a runner, Hosted by, the public meeting point note, I'm going and Report; the host gets Edit and Delete and no Report; a run the reader cannot see says so. Near you: a posted run's row carries the Unverified tag and Hosted by, a club event's does not; the fallback offers Post a group run only while the flag read is true. The pin page: Use this pin waits for a pin and a tap drops it, and at 320 dp, 2x text and a 3-button bar the button clears the bar.
 
