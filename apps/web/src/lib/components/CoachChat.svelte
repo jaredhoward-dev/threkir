@@ -2021,6 +2021,7 @@
 		line-height: 1.4;
 	}
 	.chat {
+		container-type: inline-size;
 		flex: 1;
 		display: flex;
 		flex-direction: column;
@@ -2044,6 +2045,17 @@
 		display: inline-flex;
 		align-items: center;
 		gap: 0.5rem;
+	}
+	/* A chat column too narrow for both gives the chips a row of their own;
+	   beside the title they were pushed past the edge and cut off. */
+	@container (max-width: 30rem) {
+		.header-row {
+			flex-direction: column;
+			align-items: stretch;
+		}
+		header h3 {
+			flex-wrap: wrap;
+		}
 	}
 	header .sub {
 		color: var(--color-text-tertiary);
