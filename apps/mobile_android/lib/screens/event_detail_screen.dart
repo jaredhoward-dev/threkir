@@ -1764,7 +1764,12 @@ class _EventDetailScreenState extends State<EventDetailScreen>
           .fetchEventResults(e.row.id, at)
           .timeout(kBackendLoadTimeout);
       final race = await raceLater;
-      if (!race.failed && !await _raceAnswered(race)) return _gone;
+      if (!race.failed && !await _raceAnswered(race)) {
+        return _gone ||
+            !mounted ||
+            _shownInstance != at ||
+            !_resultsTurns.fails(turn);
+      }
       if (!mounted || _shownInstance != at) return true;
       setState(() {
         if (_resultsTurns.draws(turn)) _results = results;

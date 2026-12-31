@@ -1085,6 +1085,22 @@ void main() {
       expect(stale, findsOneWidget);
     });
 
+    _tallTest('nor one whose race read came back with no row', (tester) async {
+      final social = await pumpWith(tester, 'finished');
+      final hold = await loadThenCheck(tester, social, () {
+        social
+          ..raceStatus = null
+          ..lookFails = true;
+      });
+      expect(social.looks, 1);
+      final stale = find.byKey(const Key('event-results-stale'));
+      expect(stale, findsOneWidget);
+      hold.complete();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(stale, findsOneWidget);
+    });
+
     _tallTest('nor draw its older results over the ones the check read',
         (tester) async {
       final social = await pumpWith(tester, 'finished');
