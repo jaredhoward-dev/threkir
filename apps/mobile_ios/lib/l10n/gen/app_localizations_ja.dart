@@ -11097,6 +11097,9 @@ class AppLocalizationsJa extends AppLocalizations {
       'このスマートフォンにのみ保存されました。オンラインに戻ると同期されます。それまでは以前のゾーンが適用されます。';
 
   @override
+  String get privacyZonesUnsaved => '保存されていない変更があります。';
+
+  @override
   String get privacyZonesSaving => 'プライバシーゾーンを保存中…';
 
   @override

@@ -3116,6 +3116,7 @@
   "privacyZonesSaveFailed": "Speichern fehlgeschlagen: {error}",
   "privacyZonesLatestChangeNotSaved": "Deine letzte Änderung wurde nicht gespeichert: {error}",
   "privacyZonesSavedOnPhone": "Nur auf diesem Handy gespeichert. Die Synchronisierung folgt, sobald du wieder online bist; bis dahin gelten deine bisherigen Zonen.",
+  "privacyZonesUnsaved": "Du hast ungespeicherte Änderungen.",
   "privacyZonesSaving": "Datenschutzzonen werden gespeichert…",
   "privacyZonesSave": "Speichern",
   "privacyZonesHint": "Tippe auf die Karte, um eine Zone hinzuzufügen. Tracks auf öffentlichen Flächen werden am Anfang und Ende über den Zonenradius hinaus abgeschnitten.",

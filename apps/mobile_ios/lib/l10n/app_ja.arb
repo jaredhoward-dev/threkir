@@ -3116,6 +3116,7 @@
   "privacyZonesSaveFailed": "保存に失敗しました：{error}",
   "privacyZonesLatestChangeNotSaved": "最新の変更は保存されませんでした：{error}",
   "privacyZonesSavedOnPhone": "このスマートフォンにのみ保存されました。オンラインに戻ると同期されます。それまでは以前のゾーンが適用されます。",
+  "privacyZonesUnsaved": "保存されていない変更があります。",
   "privacyZonesSaving": "プライバシーゾーンを保存中…",
   "privacyZonesSave": "保存",
   "privacyZonesHint": "地図をタップしてゾーンを追加します。公開面のトラックは、ゾーン半径を超える開始部分と終了部分が切り取られます。",

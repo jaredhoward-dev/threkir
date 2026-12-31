@@ -73,6 +73,8 @@ class _PrivacyZonesScreenState extends State<PrivacyZonesScreen> {
   // The last save is queued on this phone: the server still clips by the
   // zones it had before.
   bool _onPhoneOnly = false;
+  // Why the last save did not store the list on screen, until the next save.
+  String? _saveFailure;
 
   final _searchCtl = TextEditingController();
   List<PlaceResult> _searchResults = const [];
@@ -150,7 +152,10 @@ class _PrivacyZonesScreenState extends State<PrivacyZonesScreen> {
     final l10n = AppLocalizations.of(context);
     final s = widget.settingsSync.service;
     if (s == null) return;
-    setState(() => _saving = true);
+    setState(() {
+      _saving = true;
+      _saveFailure = null;
+    });
     var earlierListStored = false;
     try {
       while (true) {
@@ -171,12 +176,9 @@ class _PrivacyZonesScreenState extends State<PrivacyZonesScreen> {
       debugPrint('[PrivacyZonesScreen] save failed: $e');
       if (!mounted) return;
       final why = friendlyError(l10n, e);
-      showTopBanner(
-        context,
-        earlierListStored
-            ? l10n.privacyZonesLatestChangeNotSaved(why)
-            : l10n.privacyZonesSaveFailed(why),
-      );
+      _saveFailure = earlierListStored
+          ? l10n.privacyZonesLatestChangeNotSaved(why)
+          : l10n.privacyZonesSaveFailed(why);
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -339,6 +341,15 @@ class _PrivacyZonesScreenState extends State<PrivacyZonesScreen> {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final darkBasemap = currentBasemapIsDark(context);
+    final saveFailure = _saveFailure;
+    final status = _saving
+        ? null
+        : saveFailure ??
+            (_dirty
+                ? l10n.privacyZonesUnsaved
+                : _onPhoneOnly
+                    ? l10n.privacyZonesSavedOnPhone
+                    : null);
     final initial = _zones.isNotEmpty
         ? LatLng(_zones.first.lat, _zones.first.lng)
         : (_userLatLng ??
@@ -581,15 +592,19 @@ class _PrivacyZonesScreenState extends State<PrivacyZonesScreen> {
                       )
                     : Text(l10n.privacyZonesSave),
               ),
-              if (_onPhoneOnly && !_dirty && !_saving)
+              if (status != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
                   child: Semantics(
                     liveRegion: true,
                     child: Text(
-                      l10n.privacyZonesSavedOnPhone,
+                      status,
                       key: const Key('privacy-zones-status'),
-                      style: theme.textTheme.bodySmall,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: saveFailure != null
+                            ? theme.colorScheme.error
+                            : null,
+                      ),
                     ),
                   ),
                 ),

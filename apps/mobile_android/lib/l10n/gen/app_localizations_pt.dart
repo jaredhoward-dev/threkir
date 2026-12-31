@@ -12058,6 +12058,9 @@ class AppLocalizationsPt extends AppLocalizations {
       'Guardado apenas neste telemóvel. É sincronizado quando voltar a estar online; até lá, aplicam-se as suas zonas anteriores.';
 
   @override
+  String get privacyZonesUnsaved => 'Tem alterações não guardadas.';
+
+  @override
   String get privacyZonesSaving => 'A guardar zonas de privacidade…';
 
   @override
@@ -42077,6 +42080,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get privacyZonesSavedOnPhone =>
       'Salvo apenas neste celular. A sincronização acontece quando você voltar a ficar on-line; até lá, valem suas zonas anteriores.';
+
+  @override
+  String get privacyZonesUnsaved => 'Você tem alterações não salvas.';
 
   @override
   String get privacyZonesSaving => 'Salvando zonas de privacidade…';

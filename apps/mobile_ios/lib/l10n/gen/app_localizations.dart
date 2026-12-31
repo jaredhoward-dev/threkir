@@ -17850,6 +17850,12 @@ abstract class AppLocalizations {
   /// **'Saved on this phone only. It syncs when you are back online; until then your earlier zones still apply.'**
   String get privacyZonesSavedOnPhone;
 
+  /// Lasting line under Save on the privacy zones page while the zones on screen differ from the ones last saved
+  ///
+  /// In en, this message translates to:
+  /// **'You have unsaved changes.'**
+  String get privacyZonesUnsaved;
+
   /// Screen reader label of the spinner on the privacy zones Save button while a save runs
   ///
   /// In en, this message translates to:

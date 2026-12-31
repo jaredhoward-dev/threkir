@@ -907,6 +907,42 @@ void main() {
 
       await back(tester);
       expect(find.text('Discard changes?'), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pump();
+      // Past a banner's life: the failure is the page's own line.
+      await tester.pump(const Duration(seconds: 10));
+      final status = find.byKey(const Key('privacy-zones-status'));
+      expect(tester.widget<Text>(status).data, startsWith('Save failed'));
+      expect(tester.widget<Text>(status).style?.color,
+          AppTheme.light.colorScheme.error);
+
+      await tester.tap(save);
+      await tester.pump();
+      expect(status, findsNothing);
+      await land(tester, service.calls[1]);
+      expect(status, findsNothing);
+      expect(find.text('Privacy zones saved.'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 10));
+    });
+
+    testWidgets('a changed list says it has unsaved changes until it is saved',
+        (tester) async {
+      final service = _ZonesService([]);
+      await pushScreen(tester, _ZonesSync(service), theme: AppTheme.light);
+      final status = find.byKey(const Key('privacy-zones-status'));
+      expect(status, findsNothing);
+      await tester.tap(find.byType(FlutterMap));
+      await tester.pump(const Duration(seconds: 10));
+      expect(tester.widget<Text>(status).data,
+          l10nFor(const Locale('en')).privacyZonesUnsaved);
+      expect(
+          tester.getSemantics(status).flagsCollection.isLiveRegion, isTrue);
+
+      await tester.tap(find.byKey(const ValueKey('privacy-zones-save')));
+      await tester.pump();
+      expect(status, findsNothing);
+      await land(tester, service.calls[0]);
+      expect(status, findsNothing);
       await tester.pump(const Duration(seconds: 10));
     });
 

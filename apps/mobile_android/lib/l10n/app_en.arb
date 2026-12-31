@@ -15457,6 +15457,10 @@
   "@privacyZonesSavedOnPhone": {
     "description": "Lasting line under Save on the privacy zones page when the save could not reach the server and waits on the phone to sync"
   },
+  "privacyZonesUnsaved": "You have unsaved changes.",
+  "@privacyZonesUnsaved": {
+    "description": "Lasting line under Save on the privacy zones page while the zones on screen differ from the ones last saved"
+  },
   "privacyZonesSaving": "Saving privacy zones…",
   "@privacyZonesSaving": {
     "description": "Screen reader label of the spinner on the privacy zones Save button while a save runs"
