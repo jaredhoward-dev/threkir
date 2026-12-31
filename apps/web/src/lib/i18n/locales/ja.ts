@@ -3124,6 +3124,7 @@ export const messages = {
 	"clubHome.upcoming": "今後の予定",
 	"clubHome.eventsLoadFailed": "イベントを読み込めませんでした。",
 	"clubHome.goingUnread": "参加者を確認できませんでした。",
+	"clubHome.cancellationsUnread": "キャンセルされた回があるかどうかを確認できませんでした。",
 	"clubHome.emptyEventsTitle": "今後のイベントはありません",
 	"clubHome.emptyEventsAdmin": "毎週のロングラン、テンポ走、レース当日の集まりを設定しましょう。公開するとすぐにここに表示され、各メンバーが参加表明できます。",
 	"clubHome.emptyEventsNonAdmin": "管理者がグループラン、テンポ走、レースをここに投稿します。また見に来てください。または下の過去のイベントを見てみましょう。",
