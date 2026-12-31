@@ -250,6 +250,7 @@
 	async function handleExportJson() {
 		if (busy) return;
 		exportingJson = true;
+		listFailed = null;
 		try {
 			const runs = (await fetchAllRunRows()).map(({ user_id: _uid, ...rest }) => rest);
 			downloadFile(JSON.stringify(runs, null, 2), exportFileName('runs', 'json'), 'application/json');
@@ -263,6 +264,7 @@
 	async function handleBackup() {
 		if (busy) return;
 		backingUp = true;
+		listFailed = null;
 		backupProgress = null;
 		backupShortfall = null;
 		try {
@@ -293,6 +295,7 @@
 	}
 
 	function tryAgain() {
+		if (busy) return;
 		return listFailed !== null ? handleExportCsv() : askAgain();
 	}
 
