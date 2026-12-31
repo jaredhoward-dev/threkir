@@ -307,6 +307,7 @@
 	}
 
 	function tryAgain() {
+		if (busy) return;
 		const again = retryRequest(failed, job, busy);
 		if (again) return run(again);
 	}
