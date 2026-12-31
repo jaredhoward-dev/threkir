@@ -179,6 +179,7 @@ test.describe('park course map: where I am', () => {
 		await locate.click();
 		await expect(locate).toHaveAttribute('aria-busy', 'true');
 		await expect(locate).toBeDisabled();
+		await page.waitForFunction(() => '__answerLocation' in window);
 		await page.evaluate(() => (window as unknown as { __answerLocation: () => void }).__answerLocation());
 		await expect(map.getByTestId('map-reader-place')).toBeVisible({ timeout: 10_000 });
 		await expect(locate).toHaveAttribute('aria-busy', 'false');

@@ -177,10 +177,6 @@ async function expectButtonEvenlyInset(page: Page, what: string) {
 	expect(Math.abs(start - end), `${what}: the button sits ${start} px in at its start, ${end} at its end`).toBeLessThanOrEqual(1);
 }
 
-async function setTextScale(page: Page, percent: number) {
-	await page.addStyleTag({ content: `html { font-size: ${percent}%; }` });
-}
-
 test.describe('park course preview on a small phone at large text', () => {
 	test.use({ storageState: USER_A.storageStatePath });
 
@@ -192,16 +188,19 @@ test.describe('park course preview on a small phone at large text', () => {
 				page,
 			}) => {
 				await page.setViewportSize(screen);
-				await page.goto(PARK_PATH);
+				await openAtTextSize(page, PARK_PATH, (16 * scale) / 100);
 				const cards = page.getByTestId('park-course-card');
 				await expect(cards).toHaveCount(1, { timeout: 15_000 });
 				await expect(page.getByTestId('park-overview-map')).toBeVisible();
-				await setTextScale(page, scale);
 
 				await cards.first().locator('button.lc-tap').click();
 				const preview = page.getByTestId('park-course-preview');
 				await expect(preview).toBeVisible();
 				await expectMapClearOfCard(page, what);
+				expect(
+					await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+					`${what}: the page is no wider than the screen`,
+				).toBeLessThanOrEqual(0);
 				await page.getByTestId('park-overview-map-zoom-in').click();
 				await expect(page.getByTestId('park-overview-map-whole')).toBeAttached();
 				await expectStackOnVisibleMap(page, what);
