@@ -1,0 +1,53 @@
+package api
+
+import (
+	"bytes"
+	"encoding/json"
+	"log/slog"
+	"maps"
+	"slices"
+	"testing"
+
+	"github.com/jaredhoward-dev/threkir/apps/graph_cycle/internal/graph"
+)
+
+func TestCycleViaPointSwitch(t *testing.T) {
+	const lat, lng, target = 40.0, -77.0, 4200.0
+	g, stats := graph.BuildTestGrid(15, 15, 150, lat, lng)
+	var log bytes.Buffer
+	s := New(g, stats, slog.New(slog.NewJSONHandler(&log, nil)))
+
+	off := cycleRaw(t, s, lat, lng, target, "quiet_strict")
+	if log.Len() != 0 {
+		t.Fatalf("the switch is off and a line was logged: %s", log.String())
+	}
+
+	s.ViaPoint = graph.ViaPointOptions{Tries: 100}
+	on := cycleRaw(t, s, lat, lng, target, "quiet_strict")
+	if on["preferenceApplied"] != "quiet_strict" || off["preferenceApplied"] != "quiet_strict" {
+		t.Fatalf("applied %v with the switch off and %v on, want a strict loop from both", off["preferenceApplied"], on["preferenceApplied"])
+	}
+	fields := func(m map[string]any) []string {
+		return slices.DeleteFunc(slices.Sorted(maps.Keys(m)), func(k string) bool { return k == "padding" })
+	}
+	if !slices.Equal(fields(on), fields(off)) {
+		t.Fatalf("the switch changed the answer's fields: %v, was %v", fields(on), fields(off))
+	}
+
+	var line map[string]any
+	if err := json.Unmarshal(log.Bytes(), &line); err != nil {
+		t.Fatalf("want one log line, got %q", log.String())
+	}
+	if line["tries"] != 100.0 || line["out_of_time"] != false || (line["generator"] != "via_point" && line["generator"] != "far_point") {
+		t.Fatalf("the log line does not say how the search went: %v", line)
+	}
+	if want := []string{"generator", "level", "msg", "out_of_time", "time", "tries", "via_point_ms"}; !slices.Equal(slices.Sorted(maps.Keys(line)), want) {
+		t.Fatalf("logged %v, want %v and nothing about the place", line, want)
+	}
+
+	log.Reset()
+	cycleRaw(t, s, lat, lng, target, "quiet")
+	if log.Len() != 0 {
+		t.Fatalf("another preference ran the strict search: %s", log.String())
+	}
+}
