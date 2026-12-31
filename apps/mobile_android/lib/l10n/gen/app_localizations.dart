@@ -10585,6 +10585,12 @@ abstract class AppLocalizations {
   /// **'Couldn\'t check who\'s going.'**
   String get clubDetailGoingUnread;
 
+  /// Club page, Events tab and Next event card: the events are listed but whether any of their dates was called off could not be read, so a date shown may not be going ahead; Retry follows on the Events tab
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t check whether any date was called off.'**
+  String get clubDetailCancellationsUnread;
+
   /// Author and relative-time line on a reply
   ///
   /// In en, this message translates to:

@@ -7104,6 +7104,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get clubDetailGoingUnread => 'Não foi possível verificar quem vai.';
 
   @override
+  String get clubDetailCancellationsUnread =>
+      'Não foi possível verificar se alguma data foi cancelada.';
+
+  @override
   String clubDetailReplyAuthorLine(String name, String time) {
     return '$name · $time';
   }
@@ -37138,6 +37142,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get clubDetailGoingUnread => 'Não foi possível verificar quem vai.';
+
+  @override
+  String get clubDetailCancellationsUnread =>
+      'Não foi possível verificar se alguma data foi cancelada.';
 
   @override
   String clubDetailReplyAuthorLine(String name, String time) {

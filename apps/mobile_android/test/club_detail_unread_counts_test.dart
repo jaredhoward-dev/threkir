@@ -26,6 +26,7 @@ EventView _event({
   bool countKnown = true,
   String? rsvp,
   bool rsvpKnown = true,
+  bool cancellationsKnown = true,
 }) =>
     EventView(
       row: EventRow(
@@ -44,9 +45,10 @@ EventView _event({
       viewerRsvp: rsvp,
       viewerRsvpKnown: rsvpKnown,
       nextInstanceStart: DateTime.utc(2030, 3, 28, 10, 35),
+      cancellationsKnown: cancellationsKnown,
     );
 
-ClubPostView _post(int? replyCount) => ClubPostView(
+ClubPostView _post(int? replyCount, {String? author = 'Sam'}) => ClubPostView(
       row: ClubPostRow(
         id: 'post-1',
         clubId: 'club-1',
@@ -54,7 +56,7 @@ ClubPostView _post(int? replyCount) => ClubPostView(
         body: 'Meet at the boathouse at nine.',
         createdAt: DateTime.utc(2026, 5, 1),
       ),
-      authorName: 'Sam',
+      authorName: author,
       replyCount: replyCount,
     );
 
@@ -134,8 +136,14 @@ class _Social extends SocialService {
   @override
   Future<List<EventView>> fetchUpcomingEvents(String clubId) async {
     if (eventsFail) throw Exception('offline');
-    return events;
+    eventReads++;
+    return eventsOnReread != null && eventReads > 1 ? eventsOnReread! : events;
   }
+
+  int eventReads = 0;
+
+  /// What every read after the first brings; null repeats [events].
+  List<EventView>? eventsOnReread;
 
   @override
   Future<List<ClubPostView>> fetchClubPosts(String clubId,
@@ -293,6 +301,111 @@ void main() {
       expect(find.byType(AppErrorState), findsOneWidget);
       expect(find.text('Retry'), findsOneWidget);
       expect(find.text('Events'), findsNothing);
+    });
+  });
+
+  group('Retry beside an unread going count', () {
+    Future<void> retry(WidgetTester tester) async {
+      await tester.tap(find.descendant(
+          of: find.byKey(_unread), matching: find.text('Retry')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+
+    realtimeWidgetTest('reads again, and the row goes once the count is read',
+        (tester) async {
+      final social = _Social(events: [_event(going: 0, countKnown: false)])
+        ..eventsOnReread = [_event(going: 4)];
+      await _openEvents(tester, social);
+      expect(find.byKey(_unread), findsOneWidget);
+      final reads = social.eventReads;
+
+      await retry(tester);
+
+      expect(social.eventReads, reads + 1);
+      expect(find.byKey(_unread), findsNothing);
+      expect(find.text('4 going'), findsWidgets);
+    });
+
+    realtimeWidgetTest('keeps the row when the count fails again',
+        (tester) async {
+      final social = _Social(events: [_event(going: 0, countKnown: false)]);
+      await _openEvents(tester, social);
+      final reads = social.eventReads;
+
+      await retry(tester);
+
+      expect(social.eventReads, reads + 1);
+      expect(find.byKey(_unread), findsOneWidget);
+      expect(find.text('Long run'), findsWidgets);
+      expect(find.text('0 going'), findsNothing);
+    });
+
+    realtimeWidgetTest('an unread answer is read again the same way',
+        (tester) async {
+      final social = _Social(events: [_event(rsvpKnown: false)])
+        ..eventsOnReread = [_event(rsvp: 'going')];
+      await _openEvents(tester, social);
+      expect(find.byKey(_unread), findsOneWidget);
+      expect(find.text('Going'), findsNothing);
+
+      await retry(tester);
+
+      expect(find.byKey(_unread), findsNothing);
+      expect(find.text('Going'), findsWidgets);
+    });
+  });
+
+  group('called-off dates', () {
+    const row = Key('club-cancellations-unread');
+    const card = ValueKey('club-next-event-dates-unread');
+    const said = "Couldn't check whether any date was called off.";
+
+    realtimeWidgetTest('read cancellations say nothing', (tester) async {
+      await _open(tester, _Social(events: [_event()]));
+      expect(find.byKey(card), findsNothing);
+      await tester.tap(find.text('Events'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byKey(row), findsNothing);
+      expect(find.text(said), findsNothing);
+    });
+
+    realtimeWidgetTest(
+        'cancellations that could not be read keep the event and say the '
+        'date was not checked, on the Next event card and the Events tab',
+        (tester) async {
+      final social = _Social(events: [_event(cancellationsKnown: false)]);
+      await _open(tester, social);
+      expect(find.byType(AppErrorState), findsNothing);
+      expect(find.text('Long run'), findsOneWidget);
+      expect(find.byKey(card), findsOneWidget);
+      expect(find.text(said), findsOneWidget);
+      await tester.tap(find.text('Events'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('Long run'), findsWidgets);
+      expect(find.byKey(row), findsOneWidget);
+      expect(
+        find.descendant(of: find.byKey(row), matching: find.text('Retry')),
+        findsOneWidget,
+      );
+      expect(find.byKey(_unread), findsNothing);
+    });
+  });
+
+  group('post authors', () {
+    realtimeWidgetTest(
+        'a post whose author could not be read is shown under the '
+        "runner's handle", (tester) async {
+      await _open(tester, _Social(posts: [_post(2, author: null)]));
+      expect(find.byType(AppErrorState), findsNothing);
+      expect(find.text('Meet at the boathouse at nine.'), findsOneWidget);
+      expect(find.text('Runner #SOME'), findsOneWidget);
+      expect(find.text('2 replies'), findsOneWidget);
     });
   });
 

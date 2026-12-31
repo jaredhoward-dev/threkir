@@ -218,12 +218,17 @@ Future<T> _answered<T>(Future<T> write) async {
   }
 }
 
-EventView _eventWith(EventView e, {required EventRow row, String? viewerRsvp}) =>
+EventView _eventWith(EventView e,
+        {required EventRow row,
+        String? viewerRsvp,
+        required bool viewerRsvpKnown}) =>
     EventView(
       row: row,
       byday: e.byday,
       attendeeCount: e.attendeeCount,
+      attendeeCountKnown: e.attendeeCountKnown,
       viewerRsvp: viewerRsvp,
+      viewerRsvpKnown: viewerRsvpKnown,
       nextInstanceStart: e.nextInstanceStart,
       hasLiveOccurrence: e.hasLiveOccurrence,
       cancellationsKnown: e.cancellationsKnown,
@@ -369,6 +374,7 @@ class _EventDetailScreenState extends State<EventDetailScreen>
   // can't RSVP to an occurrence that was called off.
   Set<DateTime> _cancelled = const {};
   bool _cancellationsKnown = true;
+  bool _rereadingAnswer = false;
   /// The series as a platform recurrence rule, or null for a one-off event and
   /// for the rare recurring shape the rule grammar cannot state without
   /// diverging from the occurrences this screen lists.
@@ -859,23 +865,18 @@ class _EventDetailScreenState extends State<EventDetailScreen>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  l10n.clubEventSessionPlanTitle,
-                  style: theme.textTheme.titleSmall,
-                ),
-              ),
-              if (isOrganiser)
-                TextButton(
-                  key: const Key('session-sequence-attach'),
-                  onPressed: _contentBusy || _gone
-                      ? null
-                      : () => _editSessionPlan(e),
-                  child: Text(l10n.clubEventSessionPlanAttach),
-                ),
-            ],
+          _contentHeader(
+            theme,
+            l10n.clubEventSessionPlanTitle,
+            isOrganiser
+                ? TextButton(
+                    key: const Key('session-sequence-attach'),
+                    onPressed: _contentBusy || _gone
+                        ? null
+                        : () => _editSessionPlan(e),
+                    child: Text(l10n.clubEventSessionPlanAttach),
+                  )
+                : null,
           ),
           if (expansion != null && planId != null) ...[
             InkWell(
@@ -981,22 +982,17 @@ class _EventDetailScreenState extends State<EventDetailScreen>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  l10n.clubEventGymRoutineTitle,
-                  style: theme.textTheme.titleSmall,
-                ),
-              ),
-              if (isOrganiser)
-                TextButton(
-                  key: const Key('class-routine-attach'),
-                  onPressed:
-                      _contentBusy || _gone ? null : () => _editGymRoutine(e),
-                  child: Text(l10n.clubEventGymRoutineAttach),
-                ),
-            ],
+          _contentHeader(
+            theme,
+            l10n.clubEventGymRoutineTitle,
+            isOrganiser
+                ? TextButton(
+                    key: const Key('class-routine-attach'),
+                    onPressed:
+                        _contentBusy || _gone ? null : () => _editGymRoutine(e),
+                    child: Text(l10n.clubEventGymRoutineAttach),
+                  )
+                : null,
           ),
           if (routine != null) ...[
             Text(routine.title, style: theme.textTheme.bodyLarge),
@@ -1041,6 +1037,22 @@ class _EventDetailScreenState extends State<EventDetailScreen>
       ),
     );
   }
+
+  /// A class content card's title with the organiser's action beside it, or
+  /// under it when the two do not fit one line.
+  Widget _contentHeader(ThemeData theme, String title, Widget? action) =>
+      SizedBox(
+        width: double.infinity,
+        child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
+          children: [
+            Text(title, style: theme.textTheme.titleSmall),
+            ?action,
+          ],
+        ),
+      );
 
   Future<void> _load() async {
     if (!mounted) return;
@@ -1226,7 +1238,8 @@ class _EventDetailScreenState extends State<EventDetailScreen>
     final uid = widget.social.currentUserId;
     if (a == null || e == null || uid != a.uid || readSeq > a.seq) return;
     if (a.at == e.nextInstanceStart) {
-      _event = _eventWith(e, row: e.row, viewerRsvp: a.status);
+      _event = _eventWith(e,
+          row: e.row, viewerRsvp: a.status, viewerRsvpKnown: true);
     }
     if (a.at != _shownInstance) return;
     AttendeeView? mine;
@@ -1289,7 +1302,8 @@ class _EventDetailScreenState extends State<EventDetailScreen>
       final event = series
           ? _eventWith(e,
               row: e.row.copyWith(recurrenceUntil: now.toUtc()),
-              viewerRsvp: e.viewerRsvp)
+              viewerRsvp: e.viewerRsvp,
+              viewerRsvpKnown: e.viewerRsvpKnown)
           : e;
       _event = event;
       _drawDates(event, now);
@@ -2617,6 +2631,9 @@ class _EventDetailScreenState extends State<EventDetailScreen>
     final e = _event;
     final inst = again?.at ?? _activeInstance;
     if (!mounted || e == null || inst == null || _busy) return;
+    // A press is "take it back" or "send it" by the answer on screen, so one
+    // that was not read sends nothing (decisions § 3634).
+    if (again == null && _answerUnread(e)) return;
     if (!await ensureSignedIn(context,
         viewerId: widget.social.currentUserId, onSignedIn: _load)) {
       return;
@@ -2926,9 +2943,17 @@ class _EventDetailScreenState extends State<EventDetailScreen>
                 if (e.row.meetLabel != null)
                   DetailMeta(icon: Icons.place, text: e.row.meetLabel!),
               ],
-              status: _canRsvp && _currentRsvp(e) == 'waitlisted'
-                  ? _waitlistedStatus(theme, l10n)
-                  : null,
+              status: !_canRsvp
+                  ? null
+                  : _answerUnread(e)
+                      ? AppErrorState.inline(
+                          key: const Key('event-answer-unread'),
+                          message: l10n.clubDetailGoingUnread,
+                          onRetry: _rereadAnswer,
+                        )
+                      : _currentRsvp(e) == 'waitlisted'
+                          ? _waitlistedStatus(theme, l10n)
+                          : null,
               cta: _canRsvp ? _rsvpCta(l10n, e) : null,
             ),
             if (_meetPoint case final mp?) ...[
@@ -3887,6 +3912,37 @@ class _EventDetailScreenState extends State<EventDetailScreen>
   String? _currentRsvp(EventView e) =>
       _activeInstance == e.nextInstanceStart ? e.viewerRsvp : null;
 
+  /// Whether the viewer's answer for the occurrence on screen could not be
+  /// read: no answer is then not "has not answered".
+  bool _answerUnread(EventView e) =>
+      _activeInstance == e.nextInstanceStart && !e.viewerRsvpKnown;
+
+  /// Reads the viewer's answer again and nothing else. An answer given here
+  /// since, or a page read that brought one, is kept over it.
+  Future<void> _rereadAnswer() async {
+    final e = _event;
+    if (e == null || _rereadingAnswer) return;
+    _rereadingAnswer = true;
+    try {
+      final fresh = await widget.social.rereadEventAnswers(e);
+      final now = _event;
+      if (!mounted ||
+          now == null ||
+          now.viewerRsvpKnown ||
+          now.nextInstanceStart != e.nextInstanceStart) {
+        return;
+      }
+      setState(() => _event = _eventWith(now,
+          row: now.row,
+          viewerRsvp: fresh.viewerRsvp,
+          viewerRsvpKnown: fresh.viewerRsvpKnown));
+    } catch (err) {
+      debugPrint('EventDetail answer reread failed: $err');
+    } finally {
+      _rereadingAnswer = false;
+    }
+  }
+
   /// Whether the occurrence on screen can be answered: a cancelled one says so
   /// instead.
   bool get _canRsvp {
@@ -3946,6 +4002,7 @@ class _EventDetailScreenState extends State<EventDetailScreen>
   /// the filled one.
   HeroCta _rsvpCta(AppLocalizations l10n, EventView e) {
     final current = _currentRsvp(e);
+    final off = _busy || _gone || _answerUnread(e);
     return HeroCta(
       key: const Key('event-rsvp-going'),
       label: l10n.eventRsvpGoing,
@@ -3953,21 +4010,22 @@ class _EventDetailScreenState extends State<EventDetailScreen>
       outlined:
           current != null || _courseRunShown(e) || _racePrimary != null,
       // Off rather than spinning: the answer being sent may be Maybe or no.
-      onPressed: _busy || _gone ? null : () => _rsvp('going'),
-      secondary: _rsvpOthers(l10n, current),
+      onPressed: off ? null : () => _rsvp('going'),
+      secondary: _rsvpOthers(l10n, current, off: off),
     );
   }
 
   /// Maybe and no, quieter under it; the one chosen is filled and ticked.
-  Widget _rsvpOthers(AppLocalizations l10n, String? current) {
+  Widget _rsvpOthers(AppLocalizations l10n, String? current,
+      {required bool off}) {
     Widget choice(String value, String label) => current == value
         ? FilledButton.tonalIcon(
-            onPressed: _busy || _gone ? null : () => _rsvp(value),
+            onPressed: off ? null : () => _rsvp(value),
             icon: const Icon(Icons.check, size: 18),
             label: Text(label),
           )
         : TextButton(
-            onPressed: _busy || _gone ? null : () => _rsvp(value),
+            onPressed: off ? null : () => _rsvp(value),
             child: Text(label),
           );
     return Wrap(
@@ -4302,7 +4360,9 @@ class _EventDetailScreenState extends State<EventDetailScreen>
             const SizedBox(height: 8),
             FilledButton.tonalIcon(
               key: const ValueKey('self-timed-join'),
-              onPressed: _busy || _gone ? null : () => _rsvp('going'),
+              onPressed: _busy || _gone || (_event?.viewerRsvpKnown == false)
+                  ? null
+                  : () => _rsvp('going'),
               icon: const Icon(Icons.flag_outlined),
               label: Text(l10n.eventRaceJoinAttempt),
             ),

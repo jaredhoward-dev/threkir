@@ -1845,6 +1845,7 @@
   "clubDetailShowReplies": "{count, plural, one{{count} Antwort} other{{count} Antworten}}",
   "clubDetailShowRepliesUnknown": "Antworten anzeigen",
   "clubDetailGoingUnread": "Es konnte nicht geprüft werden, wer teilnimmt.",
+  "clubDetailCancellationsUnread": "Es konnte nicht geprüft werden, ob ein Termin abgesagt wurde.",
   "clubDetailReplyAuthorLine": "{name} · {time}",
   "clubDetailWriteReplyHint": "Antwort schreiben …",
   "clubDetailSend": "Senden",

@@ -63,6 +63,7 @@ EventView _withoutMyAnswer(EventView e) => EventView(
       row: e.row,
       byday: e.byday,
       attendeeCount: e.attendeeCount > 0 ? e.attendeeCount - 1 : 0,
+      attendeeCountKnown: e.attendeeCountKnown,
       viewerRsvp: null,
       nextInstanceStart: e.nextInstanceStart,
       hasLiveOccurrence: e.hasLiveOccurrence,
@@ -81,6 +82,7 @@ class _GroupRunScreenState extends State<GroupRunScreen>
   /// (decisions § 3480). What is on screen stays, and its writes are off.
   bool _gone = false;
   bool _rsvpBusy = false;
+  bool _rereadingAnswers = false;
   bool _deleting = false;
   ApiClient? _api;
   List<({EventCourseTime time, String? name, String? avatarUrl})>?
@@ -301,7 +303,11 @@ class _GroupRunScreenState extends State<GroupRunScreen>
   }
 
   Future<void> _toggleGoing(EventView e) async {
-    if (_rsvpBusy || _gone || !e.hasLiveOccurrence) return;
+    // The press drops out or joins by the answer on screen, so one that was
+    // not read sends nothing (decisions § 3634).
+    if (_rsvpBusy || _gone || !e.hasLiveOccurrence || !e.viewerRsvpKnown) {
+      return;
+    }
     setState(() => _rsvpBusy = true);
     var calledOff = false;
     var dateGone = false;
@@ -361,6 +367,22 @@ class _GroupRunScreenState extends State<GroupRunScreen>
       }
     } finally {
       if (mounted) setState(() => _rsvpBusy = false);
+    }
+  }
+
+  /// Reads the going count and the viewer's answer again, and nothing else.
+  Future<void> _rereadAnswers(EventView e) async {
+    if (_rereadingAnswers) return;
+    _rereadingAnswers = true;
+    final landed = _landedSeq;
+    try {
+      final fresh = await widget.social.rereadEventAnswers(e);
+      if (!mounted || landed != _landedSeq) return;
+      setState(() => _event = fresh);
+    } catch (err) {
+      debugPrint('GroupRunScreen answers reread failed: $err');
+    } finally {
+      _rereadingAnswers = false;
     }
   }
 
@@ -569,13 +591,27 @@ class _GroupRunScreenState extends State<GroupRunScreen>
                       icon: going ? Icons.check_circle : Icons.directions_run,
                       outlined: going || courseRunOffered,
                       busy: _rsvpBusy,
-                      onPressed: _gone ? null : () => _toggleGoing(e),
+                      onPressed: _gone || !e.viewerRsvpKnown
+                          ? null
+                          : () => _toggleGoing(e),
                     )
                   : null,
-              status: Text(
-                l10n.groupRunGoingCount(e.attendeeCount),
-                key: const ValueKey('group-run-going-count'),
-                style: muted,
+              status: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (e.goingCount case final n?)
+                    Text(
+                      l10n.groupRunGoingCount(n),
+                      key: const ValueKey('group-run-going-count'),
+                      style: muted,
+                    ),
+                  if (!e.attendeeCountKnown || !e.viewerRsvpKnown)
+                    AppErrorState.inline(
+                      key: const ValueKey('group-run-going-unread'),
+                      message: l10n.clubDetailGoingUnread,
+                      onRetry: () => _rereadAnswers(e),
+                    ),
+                ],
               ),
             ),
             if (e.parkCourse case final course?) ...[

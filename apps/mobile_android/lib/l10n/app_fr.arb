@@ -1845,6 +1845,7 @@
   "clubDetailShowReplies": "{count, plural, one{{count} réponse} other{{count} réponses}}",
   "clubDetailShowRepliesUnknown": "Afficher les réponses",
   "clubDetailGoingUnread": "Impossible de vérifier qui participe.",
+  "clubDetailCancellationsUnread": "Impossible de vérifier si une date a été annulée.",
   "clubDetailReplyAuthorLine": "{name} · {time}",
   "clubDetailWriteReplyHint": "Écrire une réponse…",
   "clubDetailSend": "Envoyer",

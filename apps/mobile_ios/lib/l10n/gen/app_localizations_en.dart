@@ -7028,6 +7028,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get clubDetailGoingUnread => 'Couldn\'t check who\'s going.';
 
   @override
+  String get clubDetailCancellationsUnread =>
+      'Couldn\'t check whether any date was called off.';
+
+  @override
   String clubDetailReplyAuthorLine(String name, String time) {
     return '$name · $time';
   }

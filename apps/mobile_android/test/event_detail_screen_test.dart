@@ -4,6 +4,7 @@ import 'package:api_client/api_client.dart' show ApiClient;
 import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' show ClientException;
 import 'package:ui_kit/ui_kit.dart' show TextLane;
@@ -909,6 +910,38 @@ Future<void> _pump(WidgetTester tester) {
       ),
     ),
   );
+}
+
+/// The event reads, its viewer's answer does not, until the reread.
+class _UnreadAnswerSocial extends _RsvpFailSocial {
+  String? answer;
+  bool rereadWorks = true;
+  int rereads = 0;
+  int eventReads = 0;
+  int cleared = 0;
+
+  @override
+  Future<EventView?> fetchEventById(String eventId) async {
+    eventReads++;
+    return (await super.fetchEventById(eventId))!.withAnswers(
+      goingCount: null,
+      viewerRsvp: null,
+      viewerRsvpKnown: false,
+    );
+  }
+
+  @override
+  Future<EventView> rereadEventAnswers(EventView e) async {
+    rereads++;
+    return rereadWorks
+        ? e.withAnswers(goingCount: 1, viewerRsvp: answer, viewerRsvpKnown: true)
+        : e;
+  }
+
+  @override
+  Future<void> clearRsvp(String eventId, DateTime instance) async {
+    cleared++;
+  }
 }
 
 /// A phone-tall page: the hero holds the RSVP, so what these tests tap lower
@@ -1850,6 +1883,177 @@ void main() {
     _tallTest('no RSVP shows no waitlist line', (tester) async {
       await pumpWith(tester, null);
       expect(find.text('Waitlisted'), findsNothing);
+    });
+  });
+
+  group('EventDetailScreen: a held waitlist place', () {
+    const launcher = MethodChannel('plugins.flutter.io/url_launcher');
+    final card = find.byKey(const Key('waitlist-offer'));
+    final claim = find.byKey(const Key('waitlist-claim'));
+
+    /// Opens the page for a runner whose waitlist row is [offer], and answers
+    /// the web link with [opens]; null makes the launcher throw.
+    Future<List<String>> open(
+      WidgetTester tester, {
+      required DateTime? offer,
+      bool? opens = true,
+    }) async {
+      final launched = <String>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(launcher,
+          (call) async {
+        if (call.method != 'launch') return null;
+        launched.add((call.arguments as Map)['url'] as String);
+        if (opens == null) throw PlatformException(code: 'no-browser');
+        return opens;
+      });
+      addTearDown(() => tester.binding.defaultBinaryMessenger
+          .setMockMethodCallHandler(launcher, null));
+      final social = _EventSocial(
+        club: _club('member'),
+        attendees: [
+          AttendeeView(
+            userId: 'u-viewer',
+            status: 'waitlisted',
+            displayName: 'Viewer',
+            offerExpiresAt: offer,
+          ),
+        ],
+      );
+      await tester.pumpWidget(_eventApp(social));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      return launched;
+    }
+
+    Future<void> press(WidgetTester tester) async {
+      await tester.ensureVisible(claim);
+      await tester.pump();
+      await tester.tap(claim);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+
+    _tallTest('the held place shows its card, and Claim opens the event on '
+        'the web', (tester) async {
+      final launched = await open(tester,
+          offer: DateTime.now().add(const Duration(hours: 2)));
+
+      expect(card, findsOneWidget);
+      expect(
+        find.descendant(
+            of: card, matching: find.textContaining('A place is held for you')),
+        findsOneWidget,
+      );
+      expect(find.descendant(of: card, matching: find.text('Claim on the web')),
+          findsOneWidget);
+
+      await press(tester);
+
+      expect(launched, [eventWebUrl('club-1', 'e1')]);
+      expect(find.textContaining('Could not open'), findsNothing);
+    });
+
+    for (final (name, opens) in [
+      ('the browser refuses the link', false),
+      ('there is nothing to open the link', null),
+    ]) {
+      _tallTest('a Claim that does not open says so, with the address, when '
+          '$name', (tester) async {
+        final launched = await open(tester,
+            offer: DateTime.now().add(const Duration(hours: 2)), opens: opens);
+
+        await press(tester);
+
+        expect(launched, hasLength(1));
+        expect(
+          find.text(
+              'Could not open ${eventWebUrl('club-1', 'e1')}'),
+          findsOneWidget,
+        );
+        expect(card, findsOneWidget, reason: 'the place is still held');
+        await tester.pump(const Duration(seconds: 7));
+      });
+    }
+
+    _tallTest('a place still waiting, or an offer that lapsed, shows no card',
+        (tester) async {
+      await open(tester, offer: null);
+      expect(card, findsNothing);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump();
+      await open(tester,
+          offer: DateTime.now().subtract(const Duration(minutes: 1)));
+      expect(card, findsNothing);
+    });
+  });
+
+  group('EventDetailScreen: an answer that could not be read', () {
+    Future<void> open(WidgetTester tester, _UnreadAnswerSocial social) async {
+      await tester.pumpWidget(_eventApp(social));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+
+    final row = find.byKey(const Key('event-answer-unread'));
+    final going = find.byKey(const Key('event-rsvp-going'));
+    bool off(WidgetTester tester, String label) =>
+        tester
+            .widget<ButtonStyleButton>(find.ancestor(
+              of: find.text(label),
+              matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
+            ))
+            .onPressed ==
+        null;
+
+    _tallTest('the page opens and says so, and no answer can be sent',
+        (tester) async {
+      final social = _UnreadAnswerSocial();
+      await open(tester, social);
+
+      expect(find.text('Saturday Long Run'), findsWidgets);
+      expect(row, findsOneWidget);
+      expect(find.text("Couldn't check who's going."), findsOneWidget);
+      for (final label in ["I'm in", 'Maybe', "Can't make it"]) {
+        expect(off(tester, label), isTrue, reason: label);
+      }
+      await tester.tap(going, warnIfMissed: false);
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(social.rsvpCalls, 0);
+      expect(social.cleared, 0);
+    });
+
+    _tallTest('Retry reads only the answer, and the answer it brings is drawn',
+        (tester) async {
+      final social = _UnreadAnswerSocial()..answer = 'going';
+      await open(tester, social);
+      final pageReads = social.eventReads;
+
+      await tester.tap(find.descendant(of: row, matching: find.text('Retry')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(social.rereads, 1);
+      expect(social.eventReads, pageReads);
+      expect(row, findsNothing);
+      expect(
+        find.descendant(of: going, matching: find.byIcon(Icons.check_circle)),
+        findsOneWidget,
+      );
+      expect(off(tester, "I'm in"), isFalse);
+    });
+
+    _tallTest('a Retry that fails again keeps the row and the buttons off',
+        (tester) async {
+      final social = _UnreadAnswerSocial()..rereadWorks = false;
+      await open(tester, social);
+
+      await tester.tap(find.descendant(of: row, matching: find.text('Retry')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(social.rereads, 1);
+      expect(row, findsOneWidget);
+      expect(off(tester, "I'm in"), isTrue);
     });
   });
 
@@ -3673,6 +3877,78 @@ void main() {
       await tester.tap(find.text(label).last);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
+    }
+
+    for (final content in ['routine', 'plan', 'none']) {
+      realtimeWidgetTest(
+          'an organiser\'s page fits 320 dp at 2x text from top to bottom '
+          '(class $content)', (tester) async {
+        tester.view.physicalSize = const Size(320, 9000);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+        final errors = <FlutterErrorDetails>[];
+        final reported = FlutterError.onError;
+        FlutterError.onError = errors.add;
+        addTearDown(() => FlutterError.onError = reported);
+
+        final social = _ClassRoutineSocial(
+          club: _club('owner'),
+          gymRoutineId: content == 'routine' ? 'r-lower' : null,
+          sessionPlanId: content == 'plan' ? 'plan-flow' : null,
+        );
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context)
+                  .copyWith(textScaler: const TextScaler.linear(2)),
+              child: child!,
+            ),
+            home: EventDetailScreen(
+              social: social,
+              clubSlug: 'club-1',
+              eventId: 'e1',
+              api: _RoutineApi(
+                readablePlans: {if (content == 'plan') 'plan-flow'},
+              ),
+            ),
+          ),
+        );
+        await pumpUntil(
+          tester,
+          () => find.byType(SectionedDetailSkeleton).evaluate().isEmpty,
+          describe: 'the event to load',
+        );
+        if (content == 'routine') {
+          await pumpUntil(
+            tester,
+            () => find.text('Back Squat').evaluate().isNotEmpty,
+            describe: 'the routine card',
+          );
+        }
+        await tester.pump(const Duration(milliseconds: 300));
+        FlutterError.onError = reported;
+
+        expect(
+          find.byKey(Key(
+              content == 'plan' ? 'session-sequence-attach' : 'class-routine-attach')),
+          findsOneWidget,
+          reason: 'the organiser\'s card is on the page',
+        );
+        expect(
+          [for (final e in errors) e.exceptionAsString().split('\n').first],
+          isEmpty,
+        );
+        final right = tester.getRect(find.byType(Scaffold).first).right;
+        for (final e in find.byType(Text).evaluate()) {
+          final box = e.renderObject as RenderBox;
+          if (!box.hasSize || !box.attached) continue;
+          final edge = box.localToGlobal(Offset(box.size.width, 0)).dx;
+          expect(edge, lessThanOrEqualTo(right + 0.5),
+              reason: 'text "${(e.widget as Text).data}" runs off the page');
+        }
+      });
     }
 
     _tallTest('an attendee sees the routine with its set counts', (

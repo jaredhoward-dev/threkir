@@ -902,6 +902,23 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
                     ),
                   ],
                 ),
+                if (!e.cancellationsKnown)
+                  Row(
+                    key: const ValueKey('club-next-event-dates-unread'),
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.cloud_off, size: 14,
+                          color: theme.colorScheme.onSurfaceVariant),
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: Text(
+                          AppLocalizations.of(context)
+                              .clubDetailCancellationsUnread,
+                          style: theme.textTheme.bodySmall,
+                        ),
+                      ),
+                    ],
+                  ),
                 if (e.goingCount case final going?)
                   Row(
                     mainAxisSize: MainAxisSize.min,
@@ -1164,6 +1181,12 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
         AppErrorState.inline(
           key: const Key('club-going-unread'),
           message: AppLocalizations.of(context).clubDetailGoingUnread,
+          onRetry: _load,
+        ),
+      if (_upcoming.any((e) => !e.cancellationsKnown))
+        AppErrorState.inline(
+          key: const Key('club-cancellations-unread'),
+          message: AppLocalizations.of(context).clubDetailCancellationsUnread,
           onRetry: _load,
         ),
     ];
