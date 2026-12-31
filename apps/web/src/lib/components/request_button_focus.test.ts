@@ -360,6 +360,7 @@ for (const held of [false, true]) {
 		let account: Copy | null = null;
 		const made: unknown[] = [];
 		let back = 0;
+		let drop = held;
 		let tick = () => {};
 		const every = globalThis.setInterval;
 		globalThis.setInterval = ((run: () => void, ms: number) => (ms === 10_000 ? ((tick = run), 0) : every(run, ms))) as typeof setInterval;
@@ -373,6 +374,10 @@ for (const held of [false, true]) {
 				},
 				gymEditSave: async (_id, seen, patch, sets) => {
 					if (!account) return { status: 'gone' };
+					if (seen && drop) {
+						drop = false;
+						throw new Error('dropped once it was back');
+					}
 					if (seen) account = { row: { ...account.row, ...(patch as object), last_modified_at: 'v2' }, sets: (sets as unknown[]) ?? account.sets };
 					return { status: seen ? 'saved' : 'changed', copy: account, landed: made };
 				},
@@ -389,13 +394,17 @@ for (const held of [false, true]) {
 			assert.deepEqual([made.length, back], [0, 0], 'both sets were logged before the reload');
 			assert.ok(tab.data.has('gym_first_save_me_r'), 'and this tab still keeps them');
 			await press(testid('gym-step-complete'));
-			tick();
-			await settle();
-			await settle();
-			assert.deepEqual(made, [pending.created[0].saveId], 'the same save, not another');
+			for (let i = 0; i < 2; i++) {
+				tick();
+				await settle();
+				await settle();
+			}
+			assert.equal(drop, false);
+			assert.deepEqual([...new Set(made)], [pending.created[0].saveId], 'the same save, not another');
 			assert.equal(back, held ? 1 : 0);
 			assert.equal((account as Copy | null)?.sets.length, 3);
-			assert.ok(find(testid('gym-session-missing')), 'still said once it is stored');
+			assert.equal(document.querySelector(testid('gym-session-missing')), null, 'it is on the account now');
+			assert.equal(document.querySelector(testid('gym-session-brought-back')) !== null, held);
 			assert.equal(tab.data.has('gym_first_save_me_r'), false);
 		} finally {
 			globalThis.setInterval = every;

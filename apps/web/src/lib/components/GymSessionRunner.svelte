@@ -195,10 +195,11 @@
 			seen,
 			trail,
 			startedAt: draft?.started_at ?? startedAt,
-			bringBack: () => !abandoned && (leaveSaving || sessionStillWanted(takenUp ?? from, local)),
+			bringBack: () => (bringingBack = !abandoned && (leaveSaving || sessionStillWanted(takenUp ?? from, local))),
 		});
-		missing ||= !saved || saved.broughtBack;
+		missing = !saved;
 		if (!saved) return;
+		broughtBack ||= bringingBack;
 		seen = saved.stored;
 		takenUp = null;
 		lastWritten = local;
@@ -242,6 +243,10 @@
 	let finishedElsewhere = $state(false);
 	/// The account did not have this session when it was looked for.
 	let missing = $state(false);
+	/// It was deleted elsewhere and a save from here stored it again.
+	let broughtBack = $state(false);
+	/// Outlives a save that fails after the session is back but before its answer.
+	let bringingBack = false;
 
 	const currentStep = $derived(steps[currentIndex] as RoutineStep | undefined);
 	const finished = $derived(currentIndex >= steps.length);
@@ -560,6 +565,10 @@
 	{:else if missing}
 		<p class="leave-message" role="status" data-testid="gym-session-missing">
 			{t('gym.session.missing')}
+		</p>
+	{:else if broughtBack}
+		<p class="leave-message" role="status" data-testid="gym-session-brought-back">
+			{t('gym.broughtBack')}
 		</p>
 	{/if}
 	{#if resting}

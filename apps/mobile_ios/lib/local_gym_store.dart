@@ -1480,10 +1480,12 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
           creates: earlier);
     } on GymWorkoutNotSavedException {
       // Discarded elsewhere with no copy kept: only what was logged here since
-      // the first save went out is a reason to bring it back.
+      // the first save went out is a reason to bring it back. It stays one when
+      // this version was sent before and the signal dropped.
       if (restoring ||
           !stored.editedSinceSent ||
-          earlier.any((c) => c.version == _stampOf(stored))) {
+          (earlier.isNotEmpty &&
+              earlier.first.version == _stampOf(stored))) {
         rethrow;
       }
       return _pushEdit(api, stored, GymWorkoutNotice.broughtBack,

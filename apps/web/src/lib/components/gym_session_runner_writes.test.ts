@@ -106,5 +106,5 @@ test('nothing is kept for a reload once the runner has signed out', () => {
 });
 
 test('a discarded session is not brought back by a save still on its way', () => {
-	assert.match(body('writeOver'), /bringBack: \(\) => !abandoned && /);
+	assert.match(body('writeOver'), /bringBack: \(\) => \(bringingBack = !abandoned && /);
 });

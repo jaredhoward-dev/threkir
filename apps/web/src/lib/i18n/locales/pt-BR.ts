@@ -7607,7 +7607,7 @@ export const messages = {
 	"gym.session.leaveSaveFailed": "Não foi possível salvar seu rascunho — você ainda está aqui, então nada foi perdido. Tente novamente ou descarte a sessão de propósito.",
 	"gym.session.leaveRetry": "Tentar novamente",
 	"gym.session.finishedElsewhere": "Você terminou este treino em outro dispositivo. As séries que você registrar aqui são adicionadas a ele.",
-	"gym.session.missing": "Esta sessão não estava na sua conta. Ela pode ter sido excluída em outro dispositivo. Ela é salva quando você registra uma série ou termina. Descarte-a se não quiser mais.",
+	"gym.session.missing": "Esta sessão não estava na sua conta. Ela pode ter sido excluída em outro dispositivo. Ela será salva quando você registrar uma série ou terminar a sessão. Descarte-a se não quiser mais.",
 	"gym.session.finishedElsewhereLeaveBody": "As séries que você registrou aqui são adicionadas ao treino que você terminou em outro dispositivo.",
 	"gym.session.leaveFinished": "Sair",
 	"gym.keptBoth": "Este treino também foi alterado em outro dispositivo. Mantivemos as séries e as notas dos dois. Veja se há algo repetido e se o título e a duração estão certos.",
