@@ -274,7 +274,7 @@
 		}
 	}
 
-	@media (max-width: 15rem) {
+	@media (max-width: 17rem) {
 		.week-lead-session {
 			flex-wrap: wrap;
 		}

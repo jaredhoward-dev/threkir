@@ -325,6 +325,7 @@
 		margin: 0;
 	}
 	.title .material-symbols {
+		flex-shrink: 0;
 		font-size: 1.1rem;
 	}
 	.status {

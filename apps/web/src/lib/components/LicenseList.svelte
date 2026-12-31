@@ -335,7 +335,7 @@
 		line-height: 1.45;
 	}
 
-	@media (max-width: 15rem) {
+	@media (max-width: 17rem) {
 		.card {
 			padding: var(--space-md);
 		}

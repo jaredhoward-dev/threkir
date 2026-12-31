@@ -1903,7 +1903,7 @@
 		color: var(--color-text-tertiary);
 	}
 
-	@media (max-width: 15rem) {
+	@media (max-width: 17rem) {
 		.week-row,
 		.pace-row,
 		.actions {

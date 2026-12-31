@@ -268,4 +268,30 @@
 			letter-spacing: 0;
 		}
 	}
+	/* Very large text: a seventh of the page is narrower than "THU", so the
+	   week is a list, one day to a row. */
+	@media (max-width: 17rem) {
+		.strip-row {
+			grid-template-columns: minmax(0, 1fr);
+		}
+		.day {
+			min-height: 0;
+			flex-direction: row;
+			flex-wrap: wrap;
+			align-items: baseline;
+			gap: 0 0.5rem;
+		}
+		.day.has-workout {
+			padding-inline-end: 1.5rem;
+		}
+		.kind {
+			white-space: normal;
+		}
+		.kind-full {
+			display: inline;
+		}
+		.kind::after {
+			content: none;
+		}
+	}
 </style>

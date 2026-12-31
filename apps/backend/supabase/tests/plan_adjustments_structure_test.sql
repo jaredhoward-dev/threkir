@@ -8,7 +8,7 @@
 -- take one without becoming a key session (22023).
 
 begin;
-select plan(45);
+select plan(47);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -402,6 +402,26 @@ select is(
   pg_temp.shape('04') || ' ' || coalesce(pg_temp.steps('04')::text, 'no steps'),
   '1:easy:10000.00:-:E:360:-:---:--- no steps',
   'at its own distance and pace'
+);
+-- An adjustment recorded before steps were stored in the form the table takes.
+insert into padj_ids
+select 'older', apply_plan_adjustment('b3adb3ad-0000-0000-0000-000000000001', 'missed_days', 0, 'w0-older-record',
+  jsonb_build_array(pg_temp.ch('04', 1, 'easy', 10000, 'easy', 9000)));
+reset role;
+update plan_adjustments
+   set changes = jsonb_set(changes, '{0,restore,structure}',
+     '{"repeats":{"count":4,"rep":{"distance_m":100},"recovery":{}}}')
+ where id = (select id from padj_ids where label = 'older');
+set local role authenticated;
+select is(
+  revert_plan_adjustment((select id from padj_ids where label = 'older')),
+  1,
+  'an adjustment recorded with older steps can still be undone'
+);
+select is(
+  pg_temp.steps('04'),
+  '{"repeats":{"count":4,"distance_m":100}}'::jsonb,
+  'and its steps come back in the form the table takes'
 );
 reset role;
 update plan_workouts set target_distance_m = 4000 where id = 'd3add3ad-0000-0000-0000-000000000004';

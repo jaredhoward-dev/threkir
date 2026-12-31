@@ -314,7 +314,8 @@ begin
         target_duration_seconds = case when c.retargeted
           then (c.restore->>'target_duration_seconds')::integer else wo.target_duration_seconds end,
         structure = case when c.retargeted
-          then nullif(c.restore->'structure', 'null'::jsonb) else wo.structure end,
+          then private.savable_workout_structure(nullif(c.restore->'structure', 'null'::jsonb))
+          else wo.structure end,
         pace_zone = case when c.rekinded
           then c.restore->>'pace_zone' else wo.pace_zone end,
         target_pace_sec_per_km = case when c.rekinded

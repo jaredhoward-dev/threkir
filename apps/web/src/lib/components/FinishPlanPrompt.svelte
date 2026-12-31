@@ -72,7 +72,7 @@
 		color: var(--color-text-secondary);
 	}
 
-	@media (max-width: 15rem) {
+	@media (max-width: 17rem) {
 		.finish-plan-body {
 			flex-basis: 100%;
 			min-width: 0;

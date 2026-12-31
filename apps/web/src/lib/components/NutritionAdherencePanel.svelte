@@ -129,7 +129,7 @@
 		color: var(--color-text-secondary);
 	}
 
-	@media (max-width: 15rem) {
+	@media (max-width: 17rem) {
 		.macro-verdict {
 			display: flex;
 			flex-wrap: wrap;

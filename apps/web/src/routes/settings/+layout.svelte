@@ -382,7 +382,7 @@
 		}
 	}
 
-	@media (max-width: 15rem) {
+	@media (max-width: 17rem) {
 		.nav-item {
 			max-width: 100%;
 			overflow-wrap: anywhere;

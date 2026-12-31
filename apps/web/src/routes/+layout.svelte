@@ -1294,7 +1294,7 @@
 	/* Very large text on a narrow screen (app.css, the same query): the rail
 	   becomes a row that scrolls away with the page. Its glyphs are sized in
 	   px, no smaller than at ordinary text, so the row stays short. */
-	@media (max-width: 15rem) {
+	@media (max-width: 17rem) {
 		.app-shell {
 			flex-direction: column;
 		}

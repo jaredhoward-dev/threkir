@@ -780,7 +780,7 @@
 		color: var(--color-text-tertiary);
 	}
 
-	@media (max-width: 15rem) {
+	@media (max-width: 17rem) {
 		.link-body {
 			flex-basis: 100%;
 		}
