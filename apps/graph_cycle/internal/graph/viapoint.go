@@ -13,8 +13,8 @@ import (
 // The via-point search is the second strict generator (issue #1646): it routes
 // the start through random junctions and home over quiet streets, where the
 // far-point search in strict.go goes out to one point and back. searchStrict
-// runs it after that one, when a caller switches it on, and judge.go picks
-// between what the two found. The method is the one the issue describes in
+// runs it first, when a caller switches it on, and judge.go picks between what
+// the two found when the other is needed too. The method is the one the issue describes in
 // words; the numbers it does not give are this file's own and are marked so.
 const (
 	// The issue's numbers.
@@ -40,8 +40,8 @@ const (
 
 // What a caller that switches the search on and sets nothing else gets.
 const (
-	ViaPointDefaultTries  = 200
-	ViaPointDefaultBudget = 1500 * time.Millisecond
+	ViaPointDefaultTries  = 1000
+	ViaPointDefaultBudget = time.Second
 )
 
 // ViaPointOptions switches the via-point search on inside a strict ask and

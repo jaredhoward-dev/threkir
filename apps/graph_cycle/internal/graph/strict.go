@@ -328,10 +328,12 @@ func (g *Graph) strictCandidates(ctx context.Context, src int32, targetM, outRad
 // for a shorter loop that turns up one in the band after all serves it, and so
 // does a shorter loop that dead-end spurs bring into the band (padding.go).
 //
-// With via on, the via-point search runs after the far-point one, inside its own
-// budget and diagnosisBudget both, and every choice between loops is made by
-// strictOrder (judge.go) over the two sets together. With it off nothing here
-// differs from the far-point search alone.
+// With via on, the via-point search goes first, inside its own budget and
+// diagnosisBudget both, because on a real map it is many times cheaper and finds
+// more (decisions § 3633). When it has a loop within strictNearBand that is the
+// answer and nothing else runs. Otherwise the far-point search runs too and
+// strictOrder (judge.go) picks between the two. With via off nothing here differs
+// from the far-point search alone.
 func (g *Graph) searchStrict(ctx context.Context, startLat, startLng, targetM float64, diagnosisBudget time.Duration, via ViaPointOptions) CycleResult {
 	diagnosis, cancel := context.WithTimeout(ctx, diagnosisBudget)
 	defer cancel()
@@ -346,17 +348,33 @@ func (g *Graph) searchStrict(ctx context.Context, startLat, startLng, targetM fl
 	var candidates []*Loop
 	capped := false
 	var stats *ViaPointStats
+	var viaBest, viaShort *QuietOffer
+	if quiet && via.Tries > 0 {
+		stats = &ViaPointStats{}
+		candidates, viaBest, viaShort = g.viaPointFirst(diagnosis, src, targetM, via, stats)
+		if viaBest != nil && nearAsked(viaBest.Loop.DistanceM, targetM) {
+			strict := g.serveJudged(viaBest, candidates, targetM, stats)
+			strict.QuietNetwork = network
+			return strict
+		}
+		if ctx.Err() != nil {
+			return CycleResult{}
+		}
+		stats.FarPointRun = true
+	}
 	if quiet {
-		candidates, capped = g.strictCandidates(ctx, src, targetM, outRadius, returnRadius, strictMaxCrossings)
-		if via.Tries > 0 {
-			stats = &ViaPointStats{}
-			if res, ok := g.searchBoth(diagnosis, src, targetM, &candidates, via, stats); ok && ctx.Err() == nil {
+		var far []*Loop
+		far, capped = g.strictCandidates(ctx, src, targetM, outRadius, returnRadius, strictMaxCrossings)
+		candidates = append(candidates, far...)
+		if stats == nil {
+			if res, ok := g.serveStrict(g.withoutUTurns(far), targetM); ok {
 				res.QuietNetwork = network
 				return res
 			}
-		} else if res, ok := g.serveStrict(g.withoutUTurns(candidates), targetM); ok {
-			res.QuietNetwork = network
-			return res
+		} else if best := g.judgeWithFar(diagnosis, viaBest, g.withoutUTurns(far), targetM, via); best != nil && ctx.Err() == nil {
+			strict := g.serveJudged(best, g.withoutUTurns(candidates), targetM, stats)
+			strict.QuietNetwork = network
+			return strict
 		}
 	}
 	if ctx.Err() != nil {
@@ -378,11 +396,16 @@ func (g *Graph) searchStrict(ctx context.Context, startLat, startLng, targetM fl
 	trimmed := g.withoutUTurns(candidates)
 	var fits, short *QuietOffer
 	if stats != nil {
+		// The via-point loops have had their padding.
+		rest := slices.DeleteFunc(slices.Clone(trimmed), func(l *Loop) bool { return l.viaPoint })
 		var best *QuietOffer
-		if best, short = g.judgeStrict(diagnosis, trimmed, targetM); best != nil {
+		if best, short = g.judgeStrict(diagnosis, rest, targetM); best != nil {
 			strict := g.serveJudged(best, trimmed, targetM, stats)
 			strict.QuietNetwork = network
 			return strict
+		}
+		if short == nil || (viaShort != nil && viaShort.Loop.DistanceM > short.Loop.DistanceM) {
+			short = viaShort
 		}
 	} else if strict, ok := g.serveStrict(trimmed, targetM); ok {
 		strict.QuietNetwork = network
@@ -421,39 +444,50 @@ func (g *Graph) searchStrict(ctx context.Context, startLat, startLng, targetM fl
 	return res
 }
 
-// ViaPointStats is what the second strict search did on one ask. It holds no
+// ViaPointStats is what the via-point search did on one ask. It holds no
 // place and nothing about the runner, so it can be logged.
 type ViaPointStats struct {
 	// Won is whether the loop served came from the via-point search. It is false
 	// when the far-point one's was served and when no strict loop was.
 	Won bool
+	// FarPointRun is whether the far-point search was needed as well.
+	FarPointRun bool
 	// Tries is how many random loops were drawn before the count or the clock
 	// ran out.
 	Tries int
-	// Took is the time the second search added: its tries, and the padding and
-	// judging that followed them.
+	// Took is the time of the via-point search: its tries, and the padding and
+	// judging of their loops.
 	Took time.Duration
 	// OutOfTime is whether the tries stopped before their count.
 	OutOfTime bool
 }
 
-// searchBoth adds the via-point search's loops to the far-point candidates and
-// serves the best of them all, when one fits.
-func (g *Graph) searchBoth(ctx context.Context, src int32, targetM float64, candidates *[]*Loop, via ViaPointOptions, stats *ViaPointStats) (CycleResult, bool) {
+// viaPointFirst runs the via-point search and judges what it found, padding
+// included, inside its budget.
+func (g *Graph) viaPointFirst(ctx context.Context, src int32, targetM float64, via ViaPointOptions, stats *ViaPointStats) (loops []*Loop, best, short *QuietOffer) {
 	began := time.Now()
 	defer func() { stats.Took = time.Since(began) }()
 	whole, tries, cancel := via.limit(ctx)
 	defer cancel()
 	found := g.viaPointLoops(tries, src, targetM, via.Tries)
 	stats.Tries, stats.OutOfTime = found.tries, found.tries < via.Tries && tries.Err() != nil
-	*candidates = append(*candidates, found.loops()...)
+	loops = found.loops()
+	best, short = g.judgeStrict(whole, loops, targetM)
+	return loops, best, short
+}
 
-	trimmed := g.withoutUTurns(*candidates)
-	if !slices.ContainsFunc(trimmed, func(l *Loop) bool { return inDistanceBand(l.DistanceM, targetM) }) {
-		return CycleResult{}, false
+// judgeWithFar is the better of the via-point search's best loop, which may be
+// nil, and the far-point search's, or nil when neither search has one in the band
+// yet: the searches for a shorter loop come before padding then. Padding the
+// far-point loops gets a budget of its own, as the first is spent.
+func (g *Graph) judgeWithFar(ctx context.Context, viaBest *QuietOffer, far []*Loop, targetM float64, via ViaPointOptions) *QuietOffer {
+	if viaBest == nil && !slices.ContainsFunc(far, func(l *Loop) bool { return inDistanceBand(l.DistanceM, targetM) }) {
+		return nil
 	}
-	best, _ := g.judgeStrict(whole, trimmed, targetM)
-	return g.serveJudged(best, trimmed, targetM, stats), true
+	whole, _, cancel := via.limit(ctx)
+	defer cancel()
+	best, _ := g.judgeStrict(whole, far, targetM)
+	return betterStrict(viaBest, best, targetM)
 }
 
 // serveJudged is the answer that serves best, chosen from candidates.

@@ -2,6 +2,7 @@ package graph
 
 import (
 	"context"
+	"slices"
 	"testing"
 	"time"
 )
@@ -48,21 +49,29 @@ func bothAt(a spikeAsk, via ViaPointOptions) CycleResult {
 	return a.g.SearchQuietStrict(context.Background(), a.g.lat[a.src], a.g.lng[a.src], a.targetM, nil, via)
 }
 
-// Every loop served with the switch on is held to the strict rules, and is never
-// worse by the owner's rule than one the first search serves unpadded. A padded
-// one can be better: its base can come from the searches for a shorter loop,
-// which run only when nothing fits. Between them the asks have to show
-// each search winning and the second serving one the first cannot.
+// Every loop served with the switch on is held to the strict rules. The far-point
+// search runs exactly when the via-point one has nothing within 5%, and what is
+// then served is never worse by the owner's rule than its best unpadded loop. (A
+// padded one can be better: its base can come from the searches for a shorter
+// loop, which run only when nothing fits.) Between them the asks have to show each
+// search winning and the via-point one serving an ask the other cannot.
 func TestTheViaPointSearchServesWhatTheFarPointSearchCannot(t *testing.T) {
-	rescued, viaWon, farWon := 0, 0, 0
+	rescued, viaWon, farWon, skipped := 0, 0, 0, 0
 	for _, k := range spikeKinds {
-		for _, a := range spikeAsksFor(k, 12) {
-			off, on := bothAt(a, ViaPointOptions{}), bothAt(a, ViaPointOptions{Tries: 200})
+		for i, a := range spikeAsksFor(k, 24) {
+			// Few tries leave the far-point search something to win.
+			tries := []int{200, 5}[i%2]
+			off, on := bothAt(a, ViaPointOptions{}), bothAt(a, ViaPointOptions{Tries: tries})
 			if off.ViaPoint != nil {
 				t.Fatal("the second search ran with the switch off")
 			}
-			if on.ViaPoint == nil || on.ViaPoint.Tries != 200 || on.ViaPoint.OutOfTime {
-				t.Fatalf("the second search reports %+v for 200 tries with no budget", on.ViaPoint)
+			if on.ViaPoint == nil || on.ViaPoint.Tries != tries || on.ViaPoint.OutOfTime {
+				t.Fatalf("the second search reports %+v for %d tries with no budget", on.ViaPoint, tries)
+			}
+			alone, _ := a.g.SearchViaPointAlone(context.Background(), a.g.lat[a.src], a.g.lng[a.src], a.targetM, ViaPointOptions{Tries: tries})
+			enough := alone != nil && nearAsked(alone.Loop.DistanceM, a.targetM)
+			if on.ViaPoint.FarPointRun == enough {
+				t.Fatalf("via-point has a loop within 5%%: %v, and the far-point search run: %v", enough, on.ViaPoint.FarPointRun)
 			}
 			if on.Strict == nil {
 				if off.Strict != nil {
@@ -76,6 +85,11 @@ func TestTheViaPointSearchServesWhatTheFarPointSearchCannot(t *testing.T) {
 			checkStrictLoop(t, a.g, a.src, a.targetM, on.Best)
 			if off.Strict == nil {
 				rescued++
+			} else if !on.ViaPoint.FarPointRun {
+				skipped++
+				if !on.ViaPoint.Won || !slices.Equal(on.Best.path, alone.Loop.path) {
+					t.Fatal("the far-point search was skipped and the loop served is not the via-point search's best")
+				}
 			} else if off.Strict.Padding == nil && strictOrder(&QuietOffer{off.Best, off.Strict}, &QuietOffer{on.Best, on.Strict}, a.targetM) < 0 {
 				t.Fatalf("served %.0f m, %.3f once, for an ask of %.0f m where the first search has %.0f m, %.3f once",
 					on.Best.DistanceM, on.Strict.RunOnceShare, a.targetM, off.Best.DistanceM, off.Strict.RunOnceShare)
@@ -87,8 +101,8 @@ func TestTheViaPointSearchServesWhatTheFarPointSearchCannot(t *testing.T) {
 			}
 		}
 	}
-	if rescued == 0 || viaWon == 0 || farWon == 0 {
-		t.Fatalf("%d asks rescued, %d won by the via-point search and %d by the far-point one: all three have to happen", rescued, viaWon, farWon)
+	if rescued == 0 || viaWon == 0 || farWon == 0 || skipped == 0 {
+		t.Fatalf("%d asks rescued, %d won by the via-point search and %d by the far-point one, %d the other serves too without it: all four have to happen", rescued, viaWon, farWon, skipped)
 	}
 }
 

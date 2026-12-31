@@ -70,8 +70,8 @@ type CycleResult struct {
 	QuietNetwork *QuietNetwork
 	QuietOffer   *QuietOffer
 
-	// ViaPoint is how the second strict search went, and is nil when it was off
-	// or never reached.
+	// ViaPoint is how the via-point search went, and is nil when it was off or
+	// never reached.
 	ViaPoint *ViaPointStats
 
 	// AllowedUsed is the allowed busier streets a served strict loop travels,

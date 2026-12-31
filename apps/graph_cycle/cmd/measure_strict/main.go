@@ -48,7 +48,7 @@ func main() {
 	flag.Int64Var(&c.seed, "seed", 1, "seed for the random starts")
 	minKm := flag.Float64("min-network-km", 25, "pass over random starts with less quiet street than this within reach")
 	km := flag.String("km", "10,21.1", "distances to ask for")
-	tries := flag.String("tries", "50,200,1000", "via-point try counts to compare")
+	tries := flag.String("tries", "200,1000", "via-point try counts to compare")
 	flag.DurationVar(&c.budget, "budget", graph.ViaPointDefaultBudget, "time budget of the via-point search")
 	flag.DurationVar(&c.maxTime, "max-time", 4*time.Minute, "stop asking after this long, not counting the graph build")
 	flag.BoolVar(&c.printStarts, "print-starts", false, "print the coordinates of the starts")
@@ -182,6 +182,7 @@ type tally struct {
 	crossings      int
 	near, viaWon   int
 	tries, clocked int
+	farRun         int
 	hasVia         bool
 }
 
@@ -192,6 +193,9 @@ func (t *tally) add(a answer, targetM float64, took time.Duration) {
 		t.tries += a.via.Tries
 		if a.via.OutOfTime {
 			t.clocked++
+		}
+		if a.via.FarPointRun {
+			t.farRun++
 		}
 		if a.via.Won {
 			t.viaWon++
@@ -214,7 +218,7 @@ func (t *tally) row(name string, targetM float64) string {
 	slices.Sort(t.offPct)
 	asks, served := len(t.took), len(t.offPct)
 	if asks == 0 {
-		return fmt.Sprintf("| %.1f | %s | 0/0 | | | | | | | | | | |", targetM/1000, name)
+		return fmt.Sprintf("| %.1f | %s | 0/0 | | | | | | | | | | | |", targetM/1000, name)
 	}
 	ms := func(q float64) float64 {
 		return float64(t.took[int(math.Ceil(q*float64(asks)))-1].Microseconds()) / 1000
@@ -223,9 +227,9 @@ func (t *tally) row(name string, targetM float64) string {
 	if served > 0 {
 		quality = fmt.Sprintf("| %.2f | %.3f | %.2f ", t.offPct[served/2], t.once/float64(served), float64(t.crossings)/float64(served))
 	}
-	via := "| | | |"
+	via := "| | | | |"
 	if t.hasVia {
-		via = fmt.Sprintf("| %d | %.0f | %d |", t.viaWon, float64(t.tries)/float64(asks), t.clocked)
+		via = fmt.Sprintf("| %d | %.0f | %d | %d |", t.viaWon, float64(t.tries)/float64(asks), t.clocked, t.farRun)
 	}
 	return fmt.Sprintf("| %.1f | %s | %d/%d | %d | %.0f | %.0f | %.0f %s%s", targetM/1000, name, served, asks, t.near, ms(0.5), ms(0.95), ms(1), quality, via)
 }
@@ -265,8 +269,8 @@ func measure(ctx context.Context, g *graph.Graph, starts []graph.Coord, c config
 		}
 		done++
 	}
-	fmt.Fprintln(w, "| km | search | served | within 5% | p50 ms | p95 ms | max ms | median off % | run once | crossings | via-point won | mean tries | out of time |")
-	fmt.Fprintln(w, "|---|---|---|---|---|---|---|---|---|---|---|---|---|")
+	fmt.Fprintln(w, "| km | search | served | within 5% | p50 ms | p95 ms | max ms | median off % | run once | crossings | via-point won | mean tries | out of time | far-point run |")
+	fmt.Fprintln(w, "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|")
 	for i, targetM := range c.distancesM {
 		for j, s := range all {
 			fmt.Fprintln(w, tallies[i][j].row(s.name, targetM))

@@ -305,7 +305,7 @@ func (s *Server) handleCycle(w http.ResponseWriter, r *http.Request) {
 				generator = "via_point"
 			}
 		}
-		s.log.Info("strict search", "generator", generator, "tries", v.Tries, "via_point_ms", v.Took.Milliseconds(), "out_of_time", v.OutOfTime)
+		s.log.Info("strict search", "generator", generator, "far_point_run", v.FarPointRun, "tries", v.Tries, "via_point_ms", v.Took.Milliseconds(), "out_of_time", v.OutOfTime)
 	}
 	// found=false is a first-class loop-poor signal, NOT an error: the web
 	// client turns it into null and falls back to round_trip. largestClean is

@@ -41,7 +41,7 @@ func TestCycleViaPointSwitch(t *testing.T) {
 	if line["tries"] != 100.0 || line["out_of_time"] != false || (line["generator"] != "via_point" && line["generator"] != "far_point") {
 		t.Fatalf("the log line does not say how the search went: %v", line)
 	}
-	if want := []string{"generator", "level", "msg", "out_of_time", "time", "tries", "via_point_ms"}; !slices.Equal(slices.Sorted(maps.Keys(line)), want) {
+	if want := []string{"far_point_run", "generator", "level", "msg", "out_of_time", "time", "tries", "via_point_ms"}; !slices.Equal(slices.Sorted(maps.Keys(line)), want) {
 		t.Fatalf("logged %v, want %v and nothing about the place", line, want)
 	}
 
