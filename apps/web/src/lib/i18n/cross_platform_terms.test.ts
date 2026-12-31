@@ -94,7 +94,27 @@ const PAIRS: [web: string, arb: string][] = [
 	['waiting.changedByRemoved', 'waitingChangedByRemoved'],
 	['waiting.deletedByRemoved', 'waitingDeletedByRemoved'],
 	['challenges.leaderboard', 'challengesLeaderboard'],
+	// An event's answers and the controls beside them: a help guide quotes one
+	// label, and it has to be the one on the reader's screen (decisions § 3617).
+	['clubEvent.imIn', 'eventRsvpGoing'],
+	['rsvpStatus.maybe', 'eventRsvpMaybe'],
+	['clubEvent.cantMakeIt', 'eventRsvpDeclined'],
+	['rsvpStatus.going', 'clubDetailGoing'],
+	['rsvpStatus.waitlisted', 'eventRsvpWaitlisted'],
+	['clubEvent.addToCalendar', 'clubEventAddToCalendar'],
+	['clubEvent.addOccurrenceToCalendar', 'clubEventAddOccurrenceToCalendar'],
+	['clubEvent.addSeriesToCalendar', 'clubEventAddSeriesToCalendar'],
+	['clubEvent.cancelOccurrence', 'eventCancelOccurrence'],
+	['clubEvent.cancelEvent', 'eventCancelEvent'],
+	['clubEvent.cancelSeries', 'eventCancelSeries'],
+	['clubEvent.reinstateOccurrence', 'eventReinstateOccurrence'],
+	['clubEvent.reinstateEvent', 'eventReinstateEvent'],
+	['clubEvent.editEvent', 'eventEditTitle'],
+	['clubEvent.waitlistOfferHeld', 'eventWaitlistOfferHeld'],
 ];
+
+// The phone sets these headings in capitals; the words are the web's.
+const CAPITALS_ON_PHONE: [web: string, arb: string][] = [['clubEvent.pickOccurrence', 'eventPickOccurrence']];
 
 // Words a language guide (.claude/agents/i18n/languages/) settled against, in
 // the keys they were settled for.
@@ -142,6 +162,10 @@ for (const loc of SUPPORTED_LOCALES) {
 		for (const [w, a] of PAIRS) {
 			assert.ok(web[w] && arb[a], `${loc}: ${w} or ${a} is missing`);
 			assert.equal(arb[a], web[w], `${loc}: mobile ${a} differs from web ${w}`);
+		}
+		for (const [w, a] of CAPITALS_ON_PHONE) {
+			assert.ok(web[w] && arb[a], `${loc}: ${w} or ${a} is missing`);
+			assert.equal(arb[a], web[w].toLocaleUpperCase(loc), `${loc}: mobile ${a} is not web ${w} in capitals`);
 		}
 	});
 }

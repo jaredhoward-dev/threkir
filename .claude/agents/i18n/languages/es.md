@@ -94,6 +94,7 @@ no accent on `solo` or demonstratives; opening `¿` and `¡` always (106 /
 | gym | **Gym** as the feature and tab name (web `nav.gym`, `gym.title`; mobile `gymTitle`, `fitnessTabGym`, "pestaña Gym"); a gym workout is an **entreno**; prose may keep "sesiones de gimnasio" | settled 2026-11-10, phone aligned to web |
 | gun time / chip time | **Tiempo bruto** / Tiempo chip (`races.gunTime`, `racesGunTime`, "¡Meta! Tiempo bruto {time}") | settled 2026-11-10; never "Tiempo oficial" for gun time (web `clubEvent.timeSplitGun*` still says "oficial", open) |
 | RSVP "I'm in" | **Me apunto** (`clubEvent.imIn`, `eventRsvpGoing`) | settled 2026-11-10; never "Voy" |
+| RSVP going status; occurrence (one date of a repeating event) | **Asiste** (`rsvpStatus.going`, `clubDetailGoing`); **ocurrencia** — "Elige una ocurrencia" (in capitals on the phone), "Cancelar esta ocurrencia" | settled 2026-12-30, phone aligned to web; never "Asistiré". "Añadir esta fecha" (calendar) stays |
 | segment effort | **intento** ("No hay intentos de segmento") | web `segments.*` / `segmentEfforts.*`; phone aligned 2026-11-10 |
 | nutrition | Nutrición | |
 | log (verb) | Registrar | `navLog` |
