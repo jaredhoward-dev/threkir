@@ -207,8 +207,13 @@ export function selectIcons(sources, vocabulary) {
 	for (const source of sources) {
 		for (const attribute of source.text.matchAll(CLASS_ATTRIBUTE)) {
 			const value = attribute[1] ?? attribute[2] ?? attribute[3] ?? attribute[4];
-			if (!/\bmaterial-symbols\b/.test(value)) continue;
 			const site = { name: attribute[0], path: source.path };
+			if (!/\bmaterial-symbols\b/.test(value)) {
+				// The icon class as a conditional one of the array: no static
+				// list to read it from.
+				if (attribute[3] !== undefined && /\bmaterial-symbols\b/.test(attribute[0])) unreadable.push(site);
+				continue;
+			}
 			if (attribute[4] !== undefined) {
 				unreadable.push(site);
 				continue;

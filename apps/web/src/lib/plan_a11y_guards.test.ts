@@ -42,7 +42,7 @@ test('every icon on the plan screens is hidden from assistive technology', () =>
 	let icons = 0;
 	for (const file of files) {
 		const src = readFileSync(file, 'utf-8');
-		for (const mo of src.matchAll(/<span\b[^>]*\bclass="[^"]*\bmaterial-symbols\b[^"]*"[^>]*>/g)) {
+		for (const mo of src.matchAll(/<span\b[^>]*\bclass=(?:"[^"]*\bmaterial-symbols\b[^"]*"|\{\[\s*'[^']*\bmaterial-symbols\b[^']*'[^\]]*\]\})[^>]*>/g)) {
 			icons++;
 			if (!/aria-hidden="true"/.test(mo[0])) {
 				const line = src.slice(0, mo.index).split('\n').length;

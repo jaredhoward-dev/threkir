@@ -191,7 +191,7 @@ const OWED: Record<string, Owed[]> = {};
 
 const systemBarInset = /env\(safe-area-inset-bottom/;
 
-const offStackWholeView = /wholeViewControl\(|class="maplibregl-ctrl maplibregl-ctrl-group/;
+const offStackWholeView = /wholeViewControl\(|class=(?:"|\{\[\s*')maplibregl-ctrl maplibregl-ctrl-group/;
 
 function walk(dir: string, out: string[] = []): string[] {
 	for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -854,7 +854,7 @@ test("a race page's action row fills one button: the season plan, else the plan,
 	const start = source.indexOf('<div class="actions">');
 	const row = source.slice(start, source.indexOf('</div>', start));
 	assert.ok(start > 0 && row.includes('race-detail-import'), 'the race page no longer has the action row this test reads');
-	assert.equal(row.match(/class="btn btn-primary"/g)?.length, 1, 'one button in the row is filled outright');
+	assert.equal(row.match(/class=(?:"|\{\[\s*')btn btn-primary["']/g)?.length, 1, 'one button in the row is filled outright');
 	assert.equal(row.match(/btn-primary/g)?.length, 3, 'and two more only when nothing before them is');
 	assert.match(row, /class="btn \{chainHref \? 'btn-outline' : 'btn-primary'\}"[^>]*data-testid="race-detail-train"/);
 	assert.match(row, /class="btn \{chainHref \|\| planHref \? 'btn-outline' : 'btn-primary'\}"[\s\S]{0,120}?data-testid="race-detail-import"/);
@@ -1205,7 +1205,7 @@ test("a picked card on Explore and on the park page has at most two buttons, and
 		assert.match(head, /<a\s[^>]*href=/, `${path}: the picked card's name is a link to the details`);
 		const card = source.slice(start, end);
 		const shown = card.replace(/\{:else\}[\s\S]*?\{\/if\}/g, '{/if}');
-		const buttons = shown.match(/class="btn[\s"]/g)?.length ?? 0;
+		const buttons = shown.match(/class=(?:"|\{\[\s*')btn[\s"']/g)?.length ?? 0;
 		assert.ok(buttons >= 1 && buttons <= 2, `${path}: the picked card shows ${buttons} buttons, at most two`);
 	}
 });

@@ -166,7 +166,7 @@ test('every hint a swept surface renders is real, non-empty English copy', () =>
 	const enRecord = en as Record<string, string>;
 	for (const surface of SURFACES) {
 		const source = read(surface.file);
-		for (const m of source.matchAll(/class="[^"]*hint[^"]*"[^>]*>\s*\{[mt]\('([\w.]+)'/g)) {
+		for (const m of source.matchAll(/class=(?:"[^"]*hint[^"]*"|\{\[\s*'[^']*hint[^']*'[^\]]*\]\})[^>]*>\s*\{[mt]\('([\w.]+)'/g)) {
 			assert.ok(
 				enRecord[m[1]]?.trim(),
 				`${surface.name} renders ${m[1]}, which en does not define`

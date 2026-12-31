@@ -135,7 +135,7 @@ function assertRealtimeReadyBroadcastRoundtrip(
 	// The wrapper's class attribute carries realtime-ready while it holds.
 	assert.match(
 		source,
-		/class=\{\['page', \{[^{}]*'realtime-ready': realtimeReady\b[^{}]*\}\]\}/,
+		/class=\{\['page', \{[^{}]*'realtime-ready': realtimeReady\s*(?:,[^{}]*)?\}\]\}/,
 		`${pageName}: the rendered page wrapper must carry ` +
 			"`'realtime-ready': realtimeReady` in its class. The e2e suite waits " +
 			'on `.realtime-ready` before triggering its service-role ' +
