@@ -397,7 +397,7 @@ Covers the universal-bag and device-bag overlay logic on `SettingsSyncService` v
 
 **Sign-out account reset (3 tests):** issue #231 — bag-mirrored `Preferences` reset to defaults, the prior user's cached bags dropped when the id is known, idempotent with no cache / no prior id.
 
-### `apps/mobile_android/test/run_screen_recording_flow_test.dart` — 110 tests
+### `apps/mobile_android/test/run_screen_recording_flow_test.dart` — 111 tests
 
 Drives the full RunScreen UI flow on top of the existing data-pipeline integration test. Adds a mock-everything setUp that closes every platform-channel surface RunScreen touches when transitioning out of idle:
 
@@ -425,7 +425,7 @@ Idle GPS preview handoff (decisions § 2520), one more: the idle page's preview 
 
 The map control stack (decisions § 2956), two more: the stack is off during the countdown, whose tap-anywhere would discard the start, and back once the run records; with the race-undo card over the stats panel the zoom pair and Re-centre lie above the card and a tap at their centre lands on them.
 
-### `apps/mobile_android/test/run_screen_idle_setup_test.dart` — 43 tests
+### `apps/mobile_android/test/run_screen_idle_setup_test.dart` — 49 tests
 
 The Run start screen's setup state (issue #1226), driven through the real recorder under a `RunStopDock` with a capturing run store. **A loaded plan workout (2):** a second run recorded after a workout run carries no `plan_workout_id`, `workout_step_results` or `workout_adherence`, and a cancelled countdown keeps the workout loaded so the run after it is still linked. **The followed route (4):** backing out of the picker (system back) keeps the route and its FOLLOWING card; "No route" clears it; the card's x clears it with no confirm on a 48 dp target; a tap on the card opens the picker. **The loaded-workout card (3):** "Workout loaded: Intervals" shows for an `initialWorkout`; its x (48 dp, no confirm) unloads it and the next saved run has no workout keys; loading today's workout replaces the today card and unloading brings it back. **The setup row (3):** every item is an `IdleSetupChip` with no `TextButton` / `OutlinedButton` left in the row, and a set item's fill differs from an unset one's; an armed guided run and a race strategy each look set and their 48 dp x clears them. **A live link shared before the run (1):** with a signed-in fake `ApiClient`, Share live link turns the chip into "Live link shared", a tap opens the re-share / stop sheet, and Stop sharing concludes the broadcast and restores the chip. **The card stack (1):** a followed route no longer hides today's workout card. **Leaving the screen (1):** disposing the Run screen inside a frame resets the shell's run signals once the frame ends, with no "widget tree was locked" assertion (decisions § 3088).
 
@@ -778,7 +778,7 @@ Source scan (decisions § 2999): no string literal under `lib/screens` or `lib/w
 
 Source scan: run detail, the public run page and the sections they draw spell no 20 or 24 dp side margin of their own; the margin is `AppInsets.gutter`.
 
-### `apps/mobile_ios/test/` — 1,234 files, byte-for-byte
+### `apps/mobile_ios/test/` — 1,236 files, byte-for-byte
 
 After the April 2026 mobile-codebase unification, `apps/mobile_ios/test/` is kept identical to `apps/mobile_android/test/` via `diff -rq`. Every test file documented above runs on the iOS target too **locally** — `melos run test` has no scope filter — but **not in CI**: the `test-packages` job scopes `melos exec` to `run_recorder`, `mobile_android`, `api_client`, `gpx_parser`, `ui_kit` and `core_models`, and `mobile_ios` is not among them. That is not a gap for byte-identical Dart, but it is why a test gated on an `ios/` file being present asserts nothing on any CI run — two such groups existed and were removed in favour of `scripts/check_ios_native_declarations.mjs` (decisions.md § 742). Per-target counts: `flutter test` compiles separately, so each test file is executed twice when you run both apps locally. Don't add iOS-specific test files — every test belongs in both apps. The architecture-guard tests under `apps/mobile_android/test/architecture_guards_test.dart` read `lib/screens/run_screen.dart` from the working directory, so they pin the same invariants on both targets.
 
