@@ -14,6 +14,7 @@ import { CATALOGUE_LOADERS } from './catalogues';
 import { SUPPORTED_LOCALES } from './locale';
 import { interpolate } from './interpolate';
 import type { MessageKey } from './messages';
+import { ZipTooLargeError } from '../core/zip_archive';
 import { importRefusalMessage, type Translate } from './import_refusal_message';
 import {
 	ImportRefusedError,
@@ -124,6 +125,14 @@ test('a plain object carrying a known reason is a refusal, not a stranger', asyn
 		rendered,
 		importRefusalMessage(t, new ImportRefusedError('not_signed_in'), FALLBACK),
 	);
+});
+
+test("an AppError is said in the reader's language, inside the framing", async () => {
+	for (const loc of ['en', 'de'] as const) {
+		const t = await translatorFor(loc);
+		const rendered = importRefusalMessage(t, ZipTooLargeError.member(256 * 1024 * 1024), FALLBACK);
+		assert.ok(rendered.includes(t('importZip.fileTooLarge', { limit: 256 })), rendered);
+	}
 });
 
 test('a non-Error thrown value still says something', async () => {

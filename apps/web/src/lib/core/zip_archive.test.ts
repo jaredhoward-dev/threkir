@@ -6,7 +6,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import JSZip from 'jszip';
 
-import { openZip } from './zip_archive';
+import { countingStream, MAX_MEMBER_BYTES, MIN_ARCHIVE_BYTES, openZip, ZipTooLargeError } from './zip_archive';
+import { classifyImportFailure } from '../integrations/import_failures';
 
 async function fixture(): Promise<Uint8Array> {
 	const inner = new JSZip();
@@ -86,6 +87,83 @@ test('two members whose names differ only by separator are one path, and the fir
 
 test('input that is not a zip rejects', async () => {
 	await assert.rejects(openZip(new TextEncoder().encode('not a zip at all')));
+});
+
+const zeros = (n: number) => new Uint8Array(n);
+
+/// The archive with every size it declares for its members' contents set to 1.
+function understated(bytes: Uint8Array): Uint8Array {
+	const out = bytes.slice();
+	const view = new DataView(out.buffer);
+	for (let i = 0; i + 4 <= out.length; i++) {
+		const sig = view.getUint32(i, true);
+		if (sig === 0x04034b50) view.setUint32(i + 22, 1, true);
+		if (sig === 0x02014b50) view.setUint32(i + 24, 1, true);
+	}
+	return out;
+}
+
+async function deflated(files: Record<string, Uint8Array>): Promise<Uint8Array> {
+	const zip = new JSZip();
+	for (const [path, body] of Object.entries(files)) zip.file(path, body);
+	return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}
+
+const tooLarge = (key: string) => (err: unknown) => {
+	assert.ok(err instanceof ZipTooLargeError, String(err));
+	assert.equal(err.key, key);
+	assert.equal(classifyImportFailure(err).reason, 'too_large');
+	return true;
+};
+
+test('a member past the limit is refused in every form, and the others are still read', async () => {
+	const zip = await openZip(await deflated({ 'big.gpx': zeros(200_001), 'fits.gpx': zeros(200_000) }), { memberBytes: 200_000 });
+	for (const read of [zip.text, zip.bytes, zip.blob]) {
+		await assert.rejects(read('big.gpx'), tooLarge('importZip.fileTooLarge'));
+		assert.notEqual(await read('fits.gpx'), null);
+	}
+});
+
+test('a member that declares less than it holds is not read past what it declares', async () => {
+	const zip = await openZip(understated(await deflated({ 'big.gpx': zeros(5_000_000) })), { memberBytes: 200_000 });
+	assert.equal(zip.size('big.gpx'), 1);
+	await assert.rejects(zip.blob('big.gpx'), /Invalid uncompressed size|too large/);
+});
+
+test('what comes out is counted before it goes on, whatever was declared', async () => {
+	const passed: number[] = [];
+	const source = new Blob([zeros(300_000)]).stream().pipeThrough(
+		countingStream((held) => {
+			if (held > 200_000) throw ZipTooLargeError.member(200_000);
+			passed.push(held);
+		}),
+	);
+	await assert.rejects(new Response(source).blob(), ZipTooLargeError);
+	assert.ok(passed.every((held) => held <= 200_000));
+});
+
+test('the archive has a limit of its own, which reading a member again does not use up', async () => {
+	const zip = await openZip(await deflated({ a: zeros(60_000), b: zeros(60_000), c: zeros(30_000) }), { archiveBytes: 100_000 });
+	for (let i = 0; i < 3; i++) assert.equal((await zip.bytes('a'))!.length, 60_000);
+	await assert.rejects(zip.bytes('b'), tooLarge('importZip.archiveTooLarge'));
+	assert.equal((await zip.bytes('c'))!.length, 30_000, 'one that still fits is read');
+});
+
+test('a wrapped zip is read against what is left of the limit of the one that holds it', async () => {
+	const inner = await deflated({ 'a.gpx': zeros(60_000), 'b.gpx': zeros(60_000) });
+	const zip = await openZip(await deflated({ 'one.zip': inner, 'two.zip': inner }), { archiveBytes: 130_000, memberBytes: 100_000 });
+	const one = (await zip.nested('one.zip'))!;
+	assert.equal((await one.bytes('a.gpx'))!.length, 60_000);
+	assert.equal((await one.bytes('b.gpx'))!.length, 60_000);
+	const two = (await zip.nested('two.zip'))!;
+	await assert.rejects(two.bytes('a.gpx'), tooLarge('importZip.archiveTooLarge'));
+	assert.equal(await zip.nested('none.zip'), null);
+});
+
+test('the limits hold the longest race recorded every second, and a small archive of text', () => {
+	const pointsIn112Hours = 112 * 3600;
+	assert.ok(pointsIn112Hours * 450 < MAX_MEMBER_BYTES);
+	assert.ok(MIN_ARCHIVE_BYTES >= 4 * MAX_MEMBER_BYTES);
 });
 
 test('no shipped module imports JSZip: zip reads go through openZip', () => {

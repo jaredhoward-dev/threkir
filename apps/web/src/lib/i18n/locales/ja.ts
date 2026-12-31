@@ -2711,6 +2711,8 @@ export const messages = {
 	"importRefusal.stravaZipMissingColumns": "このエクスポートの activities.csv に、インポートに必要な列がありません：{columns}。Strava に新しいエクスポートをリクエストして、もう一度お試しください。",
 	"importRefusal.garminUnsupportedFile": ".fit ファイルまたは .zip バンドルを選択してください。ここではそれ以外の形式はインポートできません。",
 	"importRefusal.threkirDownload": "この zip は Threkir からダウンロードしたもので、ほかのアプリのエクスポートではないため、何もインポートしていません。ランを元に戻すには、このページの「コピーを復元」で「すべて」のダウンロードまたは完全バックアップを使用してください。",
+	"importZip.fileTooLarge": "このファイルは大きすぎて開けません。展開すると{limit} MBを超えます。",
+	"importZip.archiveTooLarge": "この zip ファイルは大きすぎて最後まで読み取れません。展開後のサイズが通常のエクスポートをはるかに超えています。",
 	"settingsIntegrations.garminHrZonesImported": "Garmin から心拍ゾーンをインポートしました。",
 	"settingsIntegrations.stravaSyncComplete": "Strava の同期が完了しました。新規{imported}件、既存{skipped}件。",
 	"settingsIntegrations.stravaSyncCompleteWithFailed": "Strava の同期が完了しました。新規{imported}件、既存{skipped}件、失敗{failed}件。",

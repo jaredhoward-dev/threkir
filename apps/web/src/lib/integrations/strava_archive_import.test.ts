@@ -14,6 +14,8 @@ import { gzipSync } from 'node:zlib';
 import JSZip from 'jszip';
 
 import type { FileHeartRate } from '../core/run_heart_rate';
+import { MAX_MEMBER_BYTES } from '../core/zip_archive';
+import { declaringSize } from './zip_test_sizes';
 import { TrackTooLargeError } from '../core/run_track_attach';
 import { asImportRefusal } from './import_refusal';
 import {
@@ -913,6 +915,20 @@ test('a gzip track cut short is a run without a map, wherever the cut falls', as
 		assert.deepEqual([out.imported, out.failed, out.unreadableMaps.items.length], [1, 0, 1], `${kept} bytes`);
 		assert.match(out.unreadableMaps.items[0].detail, /Corrupt gzip member/, `${kept} bytes`);
 	}
+});
+
+test('a track file too large to open leaves its run without a map, named, and the rest import', async () => {
+	const zip = await zipOf({
+		'activities.csv': csv([
+			{ id: '1', name: 'Big', file: 'activities/1.fit.gz' },
+			{ id: '2', date: 'Mar 11, 2019, 1:15:00 AM' },
+		]),
+		'activities/1.fit.gz': gzipSync(TRACK),
+	});
+	const file = declaringSize(new Uint8Array(await zip.arrayBuffer()), 'activities/1.fit.gz', MAX_MEMBER_BYTES + 1);
+	const out = await importStravaZip(new Blob([file]), new Account());
+	assert.deepEqual([out.imported, out.failed], [2, 0]);
+	assert.deepEqual(out.unreadableMaps.items.map((f) => [f.name, f.reason]), [['Big', 'too_large']]);
 });
 
 test('a row with no Activity ID fails alone, and the rest import', async () => {

@@ -2732,6 +2732,8 @@ export const en = {
 	"importRefusal.stravaZipMissingColumns": "The activities.csv in that export is missing columns the import needs: {columns}. Request a fresh export from Strava and try again.",
 	"importRefusal.garminUnsupportedFile": "Choose a .fit file or a .zip bundle — no other file type can be imported here.",
 	"importRefusal.threkirDownload": "That zip is a Threkir download, not an export from another app, so nothing was imported. To bring its runs back, use Restore a copy on this page with an Everything download or a full backup.",
+	"importZip.fileTooLarge": "This file is too large to open: it unpacks to more than {limit} MB.",
+	"importZip.archiveTooLarge": "This zip file is too large to read in full: it unpacks to far more than a normal export.",
 	"settingsIntegrations.garminHrZonesImported": "Imported your heart-rate zones from Garmin.",
 	"settingsIntegrations.stravaSyncComplete": "Strava sync complete. {imported} new, {skipped} already present.",
 	"settingsIntegrations.stravaSyncCompleteWithFailed": "Strava sync complete. {imported} new, {skipped} already present, {failed} failed.",
