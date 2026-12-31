@@ -25,7 +25,16 @@
 		raceRowPace,
 		startRacePoll
 	} from '#lib/runs/race_poll.ts';
-	import { ChangeReads, PAGE_READ_GAP_MS, PEOPLE_READ_GAP_MS, RACE_READ_GAP_MS, ReadOrder } from '#lib/runs/change_reads.ts';
+	import {
+		ChangeReads,
+		landRead,
+		PAGE_READ_GAP_MS,
+		PEOPLE_READ_GAP_MS,
+		RACE_READ_GAP_MS,
+		ReadOrder,
+		readsInTurn,
+		type TurnLands
+	} from '#lib/runs/change_reads.ts';
 	import { isOwnPlace, postMayBeOnPage } from '#lib/social/event_page_change.ts';
 	import { currentSession } from '#lib/core/session.ts';
 	import { formatDuration as baseDuration, activeFormatLocale } from '#lib/format/time.ts';
@@ -273,8 +282,9 @@
 	// (decisions § 3480). What is on screen stays; what would write is held.
 	let eventGone = $state(false);
 	const reads = new ReadOrder();
-	// A read behind realtime failed: what is on screen may be old. Compared by
-	// identity, so a reload clears only a failure it began after.
+	// A read behind realtime failed: what is on screen may be old. Raised and
+	// cleared in turn (`unread`), so a reload clears only a failure of a read
+	// that began before it.
 	let changeUnread = $state.raw<{ copy: string } | null>(null);
 	let busy = $state(false);
 	let error = $state<string | null>(null);
@@ -986,16 +996,25 @@
 	// Never rethrows: most callers already wrap their own action in a
 	// try/catch whose message names that action ("Couldn't submit claim"),
 	// and a refresh failure reported under one of those would be wrong.
-	async function reloadInstance() {
+	async function reloadInstance(o: { tellResults?: boolean } = {}) {
 		if (!event || !club || !activeInstance) return;
 		const instance = activeInstance;
+		const began = reads.begin();
 		try {
-			await readInstance(event, club.id, instance);
+			await readInstance(event, club.id, instance, o);
 		} catch (e) {
 			if (activeInstance === instance) {
 				instanceError = errorCopy(e, m, 'clubs/[slug]/events/[id]: instanceError');
+				// The read ended before its results could land.
+				if (o.tellResults) tellResultsUnread(instance, (what) => reads.lands(what, began));
 			}
 		}
+	}
+
+	/// The results could not be read, said on the list: only by a read that
+	/// no later one has answered.
+	function tellResultsUnread(instance: string, lands: TurnLands) {
+		if (lands(`results ${instance}`)) resultsStale = true;
 	}
 
 	function postsOnPage(feed: ClubPostWithAuthor[], id: string, instance: string): ClubPostWithAuthor[] {
@@ -1004,7 +1023,7 @@
 		);
 	}
 
-	async function readInstance(ev: EventWithMeta, clubId: string, instance: string) {
+	async function readInstance(ev: EventWithMeta, clubId: string, instance: string, o: { tellResults?: boolean } = {}) {
 		// The reader can pick another date, or leave, during any read below, and
 		// this date's answer must not be drawn under that one.
 		const moved = () => lifetime.aborted || activeInstance !== instance;
@@ -1020,7 +1039,6 @@
 		const details = readGroup();
 		const turn = reads.begin();
 		const lands = (what: string) => reads.lands(`${what} ${instance}`, turn);
-		const unreadBefore = changeUnread;
 		const tellDetails = () => {
 			detailsError =
 				details.failure === null
@@ -1051,6 +1069,7 @@
 			attendeesHasMore = false;
 			eventPosts = [];
 			results = [];
+			resultsFailed = false;
 			myClaims = new Map();
 			pendingClaims = [];
 			detailsFor = instance;
@@ -1077,12 +1096,17 @@
 		}
 		if (routeRead) route = routeRead.value;
 		if (feed && lands('posts')) eventPosts = postsOnPage(feed.value, ev.id, instance);
-		resultsFailed = resultRows === null;
-		if (resultRows && lands('results')) {
-			results = resultRows.value;
-			resultsReadAt = Date.now();
-			resultsStale = false;
-		}
+		landRead(lands('results'), resultRows, {
+			read: (rows) => {
+				results = rows;
+				resultsReadAt = Date.now();
+				resultsFailed = resultsStale = false;
+			},
+			failed: () => {
+				resultsFailed = true;
+				if (o.tellResults) resultsStale = true;
+			}
+		});
 		tellDetails();
 		if (session && lands('race')) {
 			raceSession = session.value;
@@ -1168,7 +1192,7 @@
 		}
 		if (refunds && lands('refunds')) occurrenceRefunds = refunds.value;
 		tellDetails();
-		if (changeUnread === unreadBefore) changeUnread = null;
+		if (reads.lands('unread', turn)) changeUnread = null;
 	}
 
 	let attendeesShown = 0;
@@ -2254,48 +2278,55 @@
 
 	async function checkResultsAgain() {
 		resultsChecks++;
-		await reloadInstance();
-		if (resultsFailed) resultsStale = true;
+		await reloadInstance({ tellResults: true });
 	}
 
 	/// The reads behind realtime, each of what changed only (decisions § 3505).
 	const pageReads = new ChangeReads({
-		read: reloadInstance,
-		onFail: tellUnread,
+		...readsInTurn(reads, { read: () => reloadInstance(), onFail: tellUnread }),
 		gapMs: PAGE_READ_GAP_MS
 	});
 	const peopleReads = new ChangeReads({
-		read: readChangedPeople,
-		onFail: tellUnread,
+		...readsInTurn(reads, { read: readChangedPeople, onFail: tellUnread }),
 		gapMs: PEOPLE_READ_GAP_MS
 	});
-	const postReads = new ChangeReads({ read: readChangedPosts, onFail: tellUnread, gapMs: PEOPLE_READ_GAP_MS });
+	const postReads = new ChangeReads({
+		...readsInTurn(reads, { read: readChangedPosts, onFail: tellUnread }),
+		gapMs: PEOPLE_READ_GAP_MS
+	});
 	const raceReads = new ChangeReads({
-		read: readChangedRace,
-		onFail: (e) => {
-			// The poll asks again, and says so itself when it keeps failing.
-			if (racePollFor) console.warn('race read failed', e);
-			else tellUnread(e);
-		},
+		...readsInTurn(reads, {
+			read: readChangedRace,
+			onFail: (e, lands) => {
+				// The poll asks again, and says so itself when it keeps failing.
+				if (racePollFor) console.warn('race read failed', e);
+				else tellUnread(e, lands);
+			}
+		}),
 		gapMs: RACE_READ_GAP_MS
 	});
 	// A field files hundreds of these; spread out so its viewers do not ask in
 	// step.
 	const resultReads = new ChangeReads({
-		read: readChangedResults,
-		onFail: (e) => {
-			console.warn('event results read failed', e);
-			resultsStale = true;
-		},
+		...readsInTurn(reads, {
+			read: readChangedResults,
+			onFail: (e, lands) => {
+				console.warn('event results read failed', e);
+				if (activeInstance) tellResultsUnread(activeInstance, lands);
+			}
+		}),
 		settleMs: 500 + Math.random() * 500
 	});
 
-	const claimReads = new ChangeReads({ read: readChangedClaims, onFail: tellUnread, gapMs: PEOPLE_READ_GAP_MS });
+	const claimReads = new ChangeReads({
+		...readsInTurn(reads, { read: readChangedClaims, onFail: tellUnread }),
+		gapMs: PEOPLE_READ_GAP_MS
+	});
 
-	function tellUnread(e: unknown) {
+	function tellUnread(e: unknown, lands: TurnLands) {
 		// The page says that much already.
 		if (eventGone) return;
-		changeUnread = { copy: errorCopy(e, m, 'clubs/[slug]/events/[id]: changeUnread') };
+		if (lands('unread')) changeUnread = { copy: errorCopy(e, m, 'clubs/[slug]/events/[id]: changeUnread') };
 	}
 
 	/// A date not yet read, or one with a read that failed, needs the whole of
@@ -2311,7 +2342,7 @@
 	}
 
 	/// What a changed read starts from, or null when it is not the read to make.
-	async function changedOn(): Promise<{ id: string; instance: string; turn: number } | null> {
+	async function changedOn(turn: number): Promise<{ id: string; instance: string; turn: number } | null> {
 		if (!event || !activeInstance) return null;
 		if (eventGone) {
 			await checkStillThere();
@@ -2321,15 +2352,15 @@
 			pageReads.changed();
 			return null;
 		}
-		return { id: event.id, instance: activeInstance, turn: reads.begin() };
+		return { id: event.id, instance: activeInstance, turn };
 	}
 
 	const left = (instance: string) => lifetime.aborted || activeInstance !== instance;
 
 	/// Who is going, and the called-off dates, which realtime does not carry.
 	/// A date picked meanwhile is read whole, so its answer is not this one's.
-	async function readChangedPeople() {
-		const on = await changedOn();
+	async function readChangedPeople(began: number) {
+		const on = await changedOn(began);
 		if (!on) return;
 		const { id, instance, turn } = on;
 		// As many as are on screen, so a list paged further does not fold up.
@@ -2375,8 +2406,8 @@
 		if (!left(instance) && reads.lands(`refunds ${instance}`, turn)) occurrenceRefunds = refunds;
 	}
 
-	async function readChangedPosts() {
-		const on = await changedOn();
+	async function readChangedPosts(began: number) {
+		const on = await changedOn(began);
 		if (!on || !club) return;
 		const { id, instance, turn } = on;
 		const posts = postsOnPage(await fetchClubPosts(club.id, 50), id, instance);
@@ -2390,8 +2421,8 @@
 	}
 
 	/// The race of the date on screen, and its results once it has begun.
-	async function readChangedRace() {
-		const on = await changedOn();
+	async function readChangedRace(began: number) {
+		const on = await changedOn(began);
 		if (!on) return;
 		const { id, instance, turn } = on;
 		const held = raceSession;
@@ -2414,8 +2445,8 @@
 	}
 
 	/// A finisher's row, which a settled claim changes too.
-	async function readChangedResults() {
-		const on = await changedOn();
+	async function readChangedResults(began: number) {
+		const on = await changedOn(began);
 		if (!on) return;
 		const { id, instance, turn } = on;
 		const held = results;
@@ -2445,11 +2476,11 @@
 	}
 
 	/// A claim made or decided: the organiser's queue, and the claimant's own.
-	async function readChangedClaims() {
+	async function readChangedClaims(began: number) {
 		const claimant = myClaims.size > 0;
 		const organiser = isEventOrganiser;
 		if (!claimant && !organiser) return;
-		const on = await changedOn();
+		const on = await changedOn(began);
 		if (!on) return;
 		const { id, instance, turn } = on;
 		const [mine, pending] = await Promise.all([
