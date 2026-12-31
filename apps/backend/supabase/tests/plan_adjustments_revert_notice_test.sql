@@ -7,7 +7,7 @@
 -- the transaction, so each apply is dated by hand, in hours before now.
 
 begin;
-select plan(37);
+select plan(41);
 
 create function pg_temp.runner(p_n int) returns uuid language sql immutable as $$
   select ('ad6ad6ad-0000-0000-0000-0000000001' || lpad(p_n::text, 2, '0'))::uuid;
@@ -22,7 +22,7 @@ $$;
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 select id, 'authenticated', 'authenticated', 'prn-' || id || '@padj.local', '', now(), now()
 from (
-  select pg_temp.runner(n) as id from generate_series(1, 12) n
+  select pg_temp.runner(n) as id from generate_series(1, 13) n
   union all select 'ad6ad6ad-0000-0000-0000-000000000001'::uuid
   union all select 'ad6ad6ad-0000-0000-0000-000000000002'::uuid
 ) u
@@ -36,7 +36,7 @@ on conflict (user_id) do update set prefs = excluded.prefs;
 
 insert into coach_athletes (coach_id, athlete_id, status, invite_token, accepted_at)
 select 'ad6ad6ad-0000-0000-0000-000000000001', pg_temp.runner(n), 'active', 'prn-tok-' || n, now() - interval '100 hours'
-from generate_series(1, 12) n;
+from generate_series(1, 13) n;
 
 create temp table prn_day on commit drop as
   select ((now() at time zone 'UTC')::date + 7) as d0;
@@ -45,13 +45,13 @@ create temp table prn_day on commit drop as
 insert into training_plans (id, user_id, name, goal_event, goal_distance_m, start_date, end_date, days_per_week, status, is_template, is_public_template, assigned_by_coach_id)
 select pg_temp.the_plan(n), pg_temp.runner(n), 'Plan ' || n, 'distance_10k', 10000, d0, d0 + 20, 4, 'active', false, false,
   case when n <> 9 then 'ad6ad6ad-0000-0000-0000-000000000001'::uuid end
-from prn_day, generate_series(1, 12) n;
+from prn_day, generate_series(1, 13) n;
 insert into plan_weeks (id, plan_id, week_index, phase, target_volume_m)
 select ('c6adc6ad-0000-0000-0000-0000000000' || lpad(n::text, 2, '0'))::uuid, pg_temp.the_plan(n), 0, 'base', 24000
-from generate_series(1, 12) n;
+from generate_series(1, 13) n;
 insert into plan_workouts (id, week_id, scheduled_date, kind, target_distance_m)
 select pg_temp.workout(n, w), ('c6adc6ad-0000-0000-0000-0000000000' || lpad(n::text, 2, '0'))::uuid, d0 + w, 'easy', 6000
-from prn_day, generate_series(1, 12) n, generate_series(1, 4) w;
+from prn_day, generate_series(1, 13) n, generate_series(1, 4) w;
 
 create temp table prn_ids (label text primary key, id uuid, runner int) on commit drop;
 
@@ -215,11 +215,12 @@ select pg_temp.adjust(9, 'own', '{1}', 10);
 do $$ begin perform pg_temp.put_back('own'); end $$;
 select is(pg_temp.notices(9), 'none', 'nobody is told of the runner''s own plan');
 
--- ── 10. Another coach is now the one the plan names ────────────────────────
+-- ── 10. The plan passes to a coach who was already linked ──────────────────
+insert into coach_athletes (coach_id, athlete_id, status, invite_token, accepted_at)
+select 'ad6ad6ad-0000-0000-0000-000000000002', pg_temp.runner(n), 'active', 'prn-tok-second-' || n, now() - interval '100 hours'
+from unnest('{10,13}'::int[]) n;
 select pg_temp.adjust(10, 'handover', '{1}', 10);
 select pg_temp.coach_reads(10);
-insert into coach_athletes (coach_id, athlete_id, status, invite_token, accepted_at) values
-  ('ad6ad6ad-0000-0000-0000-000000000002', pg_temp.runner(10), 'active', 'prn-tok-second', now() - interval '1 hour');
 update training_plans set assigned_by_coach_id = 'ad6ad6ad-0000-0000-0000-000000000002' where id = pg_temp.the_plan(10);
 do $$ begin perform pg_temp.put_back('handover'); end $$;
 select is(pg_temp.notices(10), 'adjusted read', 'neither the coach who left the plan nor the one who took it over is told');
@@ -245,6 +246,32 @@ select is(
   'an unread notice of a change that is gone is withdrawn though an earlier, read one is in place'
 );
 
+-- ── 13. The new coach reads of a later change, then an earlier one goes back ─
+select pg_temp.adjust(13, 'before-handover', '{1}', 10);
+select pg_temp.coach_reads(13);
+update training_plans set assigned_by_coach_id = 'ad6ad6ad-0000-0000-0000-000000000002' where id = pg_temp.the_plan(13);
+select pg_temp.adjust(13, 'after-handover', '{2}', 5);
+select results_eq(
+  $$ select t.label, n.coach_id
+     from private.plan_adjustment_coach_notices n join prn_ids t on t.id = n.adjustment_id
+     where t.runner = 13 order by t.label $$,
+  $$ values ('after-handover', 'ad6ad6ad-0000-0000-0000-000000000002'::uuid),
+            ('before-handover', 'ad6ad6ad-0000-0000-0000-000000000001'::uuid) $$,
+  'each adjustment keeps the coach who was told of it'
+);
+select pg_temp.coach_reads(13);
+do $$ begin perform pg_temp.put_back('before-handover'); end $$;
+select is(
+  pg_temp.notices(13), 'adjusted read, adjusted read',
+  'reading of a later change does not make the new coach one who was told of the earlier'
+);
+do $$ begin perform pg_temp.put_back('after-handover'); end $$;
+select results_eq(
+  $$ select user_id from notifications where kind = 'plan_adjustment_reverted' and plan_id = pg_temp.the_plan(13) $$,
+  $$ values ('ad6ad6ad-0000-0000-0000-000000000002'::uuid) $$,
+  'they are told when the one they read of goes back'
+);
+
 -- ── Who reads what ─────────────────────────────────────────────────────────
 set local role authenticated;
 set local "request.jwt.claims" = '{"sub":"ad6ad6ad-0000-0000-0000-000000000001","role":"authenticated"}';
@@ -264,9 +291,10 @@ select is_empty(
   'the runner cannot read the coach''s notice'
 );
 set local "request.jwt.claims" = '{"sub":"ad6ad6ad-0000-0000-0000-000000000002","role":"authenticated"}';
-select is_empty(
-  $$ select 1 from notifications where kind = 'plan_adjustment_reverted' $$,
-  'and neither can another coach'
+select results_eq(
+  $$ select plan_id from notifications where kind = 'plan_adjustment_reverted' $$,
+  $$ values ('b6adb6ad-0000-0000-0000-000000000013'::uuid) $$,
+  'and another coach reads only the one sent to them'
 );
 
 reset role;
@@ -276,6 +304,12 @@ select ok(
   and not has_function_privilege('anon', 'public.revert_plan_adjustment(uuid)', 'execute')
   and has_function_privilege('authenticated', 'public.revert_plan_adjustment(uuid)', 'execute'),
   'only the revert itself can be called, and only signed in'
+);
+select ok(
+  not has_table_privilege('authenticated', 'private.plan_adjustment_coach_notices', 'select')
+  and not has_table_privilege('anon', 'private.plan_adjustment_coach_notices', 'select')
+  and not has_table_privilege('service_role', 'private.plan_adjustment_coach_notices', 'select'),
+  'nobody reads who was told of an adjustment'
 );
 select hasnt_function(
   'private', 'withdraw_plan_adjustment_notice', array['uuid', 'integer'],
