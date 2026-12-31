@@ -71,6 +71,10 @@ export const translation: GuideTranslation = {
 				},
 				{
 					type: 'p',
+					text: 'Saltou alguma coisa? No resumo, prima **Fazer agora** ao lado, antes de guardar. Para continuar mais tarde, prima **Terminar sessão** e escolha **Parar por agora**. A sessão fica neste dispositivo durante 12 horas: abra aí o plano e prima **Retomar** para voltar ao início do passo em que estava. É apagada se começar outra sessão ou sair da conta. Nada é adicionado ao seu registo de ginásio até guardar.',
+				},
+				{
+					type: 'p',
 					text: 'A app do telemóvel faz o mesmo acompanhamento, lê as indicações em voz alta, mantém o ecrã ligado e continua a contar o tempo se mudar para outra app.',
 				},
 			],
@@ -113,7 +117,8 @@ export const translation: GuideTranslation = {
 		's2.b1': '9021887b2281f1ca',
 		's3.heading': '273869c12606c741',
 		's3.b0': '88903c7e919a48da',
-		's3.b1': '4c67ea01c09f80f8',
+		's3.b1': 'eb52c9ffe948e7d3',
+		's3.b2': '4c67ea01c09f80f8',
 		's4.heading': '692991f8b622c079',
 		's4.b0.i0': 'f1319aa8413cafdc',
 		's4.b0.i1': '21ced8342dc5228c',

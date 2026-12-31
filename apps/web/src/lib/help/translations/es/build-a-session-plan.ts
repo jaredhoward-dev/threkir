@@ -71,6 +71,10 @@ export const translation: GuideTranslation = {
 				},
 				{
 					type: 'p',
+					text: '¿Has saltado algo? En el resumen, pulsa **Hacer ahora** al lado, antes de guardar. Para seguir más tarde, pulsa **Terminar sesión** y elige **Parar por ahora**. La sesión se conserva en este dispositivo durante 12 horas: abre ahí el plan y pulsa **Reanudar** para volver al principio del paso en el que estabas. Se borra si empiezas otra sesión o sales de tu cuenta. No se añade nada a tu registro de gimnasio hasta que guardas.',
+				},
+				{
+					type: 'p',
 					text: 'La app móvil reproduce la misma sesión guiada, lee las indicaciones en voz alta, mantiene la pantalla encendida y sigue contando el tiempo si cambias a otra app.',
 				},
 			],
@@ -113,7 +117,8 @@ export const translation: GuideTranslation = {
 		's2.b1': '9021887b2281f1ca',
 		's3.heading': '273869c12606c741',
 		's3.b0': '88903c7e919a48da',
-		's3.b1': '4c67ea01c09f80f8',
+		's3.b1': 'eb52c9ffe948e7d3',
+		's3.b2': '4c67ea01c09f80f8',
 		's4.heading': '692991f8b622c079',
 		's4.b0.i0': 'f1319aa8413cafdc',
 		's4.b0.i1': '21ced8342dc5228c',

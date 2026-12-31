@@ -1185,6 +1185,10 @@
           },
           {
             "type": "p",
+            "text": "Vous avez passé un mouvement ? Dans le résumé, appuyez sur **Faire maintenant** à côté, avant d'enregistrer. Pour continuer plus tard, appuyez sur **Arrêter la séance** et choisissez **S'arrêter pour l'instant**. La séance reste sur cet appareil pendant 12 heures : ouvrez-y le plan et appuyez sur **Reprendre** pour repartir du début de l'étape où vous étiez. Commencer une autre séance ou vous déconnecter la supprime. Rien n'est ajouté à votre journal de muscu avant l'enregistrement."
+          },
+          {
+            "type": "p",
             "text": "L'app mobile propose le même suivi, lit les indications à voix haute, garde l'écran allumé et continue de compter le temps si vous passez à une autre app."
           }
         ]
