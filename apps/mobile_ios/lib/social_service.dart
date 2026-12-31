@@ -3804,19 +3804,32 @@ class SocialService extends ChangeNotifier {
       }
     }
 
-    final countsRead = readReplyCounts();
-    final profiles = await _c
-        .from('user_profiles')
-        .select('id, display_name, avatar_url')
-        .inFilter('id', authorIds);
-    final counts = await countsRead;
     final byId = <String, String?>{};
     final avatarById = <String, String?>{};
-    for (final p in profiles as List) {
-      final id = (p as Map)['id'] as String;
-      byId[id] = p['display_name'] as String?;
-      avatarById[id] = p['avatar_url'] as String?;
+    // A post is still a post without its author's name: the page draws the
+    // runner's handle, as it does for one with no name (decisions § 3634).
+    Future<void> readAuthors() async {
+      try {
+        final profiles = await _c
+            .from('user_profiles')
+            .select('id, display_name, avatar_url')
+            .inFilter('id', authorIds)
+            .timeout(sideReadTimeout);
+        for (final p in profiles as List) {
+          final id = (p as Map)['id'] as String;
+          byId[id] = p['display_name'] as String?;
+          avatarById[id] = p['avatar_url'] as String?;
+        }
+      } catch (e) {
+        debugPrint('_enrichPosts authors failed: $e');
+        byId.clear();
+        avatarById.clear();
+      }
     }
+
+    final countsRead = readReplyCounts();
+    await readAuthors();
+    final counts = await countsRead;
 
     return [
       for (final p in posts)

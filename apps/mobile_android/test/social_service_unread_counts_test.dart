@@ -27,6 +27,7 @@ void main() {
   String? answer;
   var postsStatus = 200;
   var repliesStatus = 200;
+  var profilesStatus = 200;
   var replies = <Map<String, Object?>>[];
   var stalled = <String>{};
   late Completer<void> release;
@@ -41,6 +42,7 @@ void main() {
     answer = null;
     postsStatus = 200;
     repliesStatus = 200;
+    profilesStatus = 200;
     replies = [];
     final event = <String, Object?>{
       'id': 'e1',
@@ -80,6 +82,7 @@ void main() {
       final read = switch (req.uri.path) {
         '/rest/v1/event_attendees' when q.containsKey('user_id') => 'answer',
         '/rest/v1/event_attendees' => 'count',
+        '/rest/v1/user_profiles' => 'authors',
         '/rest/v1/club_posts'
             when (q['parent_post_id'] ?? '').startsWith('in.') =>
           'replies',
@@ -117,9 +120,11 @@ void main() {
         case '/rest/v1/club_posts':
           postsStatus == 200 ? res.write(jsonEncode([post])) : fail();
         case '/rest/v1/user_profiles':
-          res.write(jsonEncode([
-            {'id': 'a1', 'display_name': 'Sam', 'avatar_url': null},
-          ]));
+          profilesStatus == 200
+              ? res.write(jsonEncode([
+                  {'id': 'a1', 'display_name': 'Sam', 'avatar_url': null},
+                ]))
+              : fail();
         default:
           res.statusCode = 404;
           res.write('{}');
@@ -335,6 +340,36 @@ void main() {
           .single;
       expect(p.authorName, 'Sam');
       expect(p.replyCount, isNull);
+    });
+
+    test('a failed read of the authors still lists the post, with no name',
+        () async {
+      profilesStatus = 500;
+      replies = [
+        {'parent_post_id': 'p1'},
+      ];
+      final p = (await posts()).single;
+      expect(p.row.id, 'p1');
+      expect(p.row.authorId, 'a1');
+      expect(p.authorName, isNull);
+      expect(p.authorAvatarUrl, isNull);
+      expect(p.replyCount, 1);
+    });
+
+    test('authors that never answer still list the post', () async {
+      stalled = {'authors'};
+      final p = (await quick().fetchClubPosts('club-1')
+              .timeout(const Duration(seconds: 5)))
+          .single;
+      expect(p.row.id, 'p1');
+      expect(p.authorName, isNull);
+      expect(p.replyCount, 0);
+    });
+
+    test('replies whose authors cannot be read are still listed', () async {
+      profilesStatus = 500;
+      final rs = await SocialService.withClient(client).fetchPostReplies('p1');
+      expect(rs.single.authorName, isNull);
     });
 
     test('a failed read of the posts themselves still throws', () async {

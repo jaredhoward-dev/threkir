@@ -46,7 +46,7 @@ EventView _event({
       nextInstanceStart: DateTime.utc(2030, 3, 28, 10, 35),
     );
 
-ClubPostView _post(int? replyCount) => ClubPostView(
+ClubPostView _post(int? replyCount, {String? author = 'Sam'}) => ClubPostView(
       row: ClubPostRow(
         id: 'post-1',
         clubId: 'club-1',
@@ -54,7 +54,7 @@ ClubPostView _post(int? replyCount) => ClubPostView(
         body: 'Meet at the boathouse at nine.',
         createdAt: DateTime.utc(2026, 5, 1),
       ),
-      authorName: 'Sam',
+      authorName: author,
       replyCount: replyCount,
     );
 
@@ -293,6 +293,18 @@ void main() {
       expect(find.byType(AppErrorState), findsOneWidget);
       expect(find.text('Retry'), findsOneWidget);
       expect(find.text('Events'), findsNothing);
+    });
+  });
+
+  group('post authors', () {
+    realtimeWidgetTest(
+        'a post whose author could not be read is shown under the '
+        "runner's handle", (tester) async {
+      await _open(tester, _Social(posts: [_post(2, author: null)]));
+      expect(find.byType(AppErrorState), findsNothing);
+      expect(find.text('Meet at the boathouse at nine.'), findsOneWidget);
+      expect(find.text('Runner #SOME'), findsOneWidget);
+      expect(find.text('2 replies'), findsOneWidget);
     });
   });
 
