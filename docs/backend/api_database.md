@@ -1230,6 +1230,15 @@ create table user_coach_usage (
 
 **Refund tickets (`private.coach_usage_refund_tickets`).** One row per `user_coach_usage` row, `(user_id, usage_date)` primary key and a composite FK to that row `on delete cascade`, so the hourly retention sweep and account deletion retire the tickets with their bucket. Not on the usage row itself: the owner reads that row under its SELECT policy and both Art 20 export rails select it with `*`, so a ticket there would be handed to the runner. RLS on, every grant revoked; not exported (an operational credential, like `rate_limits.refundable_spends`).
 
+**Coach turns (`private.coach_turns`, migration `20280804100000`, decisions § 3622).** One question to the Coach is stored, answered and charged once, however often its client sends it. The client names the question with a uuid (`turn_id` on `/api/coach`) and repeats it on a retry. Primary key `(user_id, turn_id)`; `started_at` is a 45 s lease (the Lambda is stopped at 30 s), `answered_at` ends the turn, `question_id` is the question's `coach_messages` row and `spend_id` the refund ticket of the message it cost. Newest 32 per runner; the hourly coach-usage sweep drops rows older than 7 days. RLS on, every grant revoked. A request with no `turn_id` uses none of this. All are SECURITY DEFINER and, except `store_coach_answer`, refuse a caller who is not `p_user_id` with `42501`:
+
+- `start_coach_turn(p_user_id uuid, p_turn_id uuid, p_spend boolean default true) → table(outcome text, used integer, spend_id uuid)` — `started` (and one message spent, unless `p_spend` is off, as `spend_coach_usage_slot` does), `answering` or `answered` (nothing spent). Past the lease it takes the turn over and first gives the dead run's message back. `authenticated` + `service_role`.
+- `store_coach_question(p_user_id, p_turn_id, p_plan_id, p_content) → uuid` — inserts the question once and returns its row id, on a retry too. `authenticated` + `service_role`.
+- `store_coach_answer(p_user_id, p_turn_id, p_plan_id, p_content, p_complete) → uuid` — inserts the answer and ends the turn in one transaction; null when the turn already has one. An incomplete answer is kept and leaves the turn open. `service_role` only.
+- `release_coach_turn(p_user_id, p_turn_id) → void` — opens a turn that failed to its retry at once. `authenticated` + `service_role`.
+
+pgtap: `coach_turns_test.sql`.
+
 **RLS:** owner SELECT only. The self-INSERT / self-UPDATE policies this table shipped with were removed in migration `20270505_001` (`user_coach_usage_no_insert` / `no_update` / `no_delete`, with INSERT/UPDATE/DELETE revoked from `anon` + `authenticated`): the table is a meter, and a signed-in caller who can `PATCH message_count = 0` — or `INSERT` a future-dated bucket with a negative count, which the rolling-24h sum adds in — re-rolls their whole allowance and uncaps the Anthropic spend the cap exists to bound. Pinned by `rls_user_coach_usage_test.sql`.
 
 ---
@@ -1262,7 +1271,7 @@ Index `coach_messages_user_plan_archive_created_idx` on `(user_id, plan_id, arch
 
 `plan_id` uses `on delete set null` (not cascade) so deleting a plan leaves the conversation intact under "no plan" — runners don't lose chat history when they archive a finished plan.
 
-RLS + GRANTs: standard owner-only on every command. `select`, `insert`, `delete` gated on `auth.uid() = user_id`; the INSERT policy additionally confines a client to `role = 'user'` (assistant turns come from the service-role client in `coach/handler.ts`). UPDATE is also gated by an owner-only policy, but the `authenticated` role only has column-level UPDATE on `(archived_at, reaction)` — `content`, `role`, `plan_id`, `created_at` are immutable to clients, enforced at the GRANT layer (PostgREST rejects mutations that touch other columns). This preserves the audit trail of who-said-what without trusting the client to behave. INSERT is column-scoped to `(user_id, plan_id, role, content)` since `20270616_001`: it was table-wide, so a client could choose its own `id` and backdate `created_at` — and DELETE is an own-row verb here, so an UPDATE lockdown beside a wider INSERT is the [§ 584](../architecture/decisions.md) shape. The same migration revoked `anon`'s leftover **table-level UPDATE** (`20260518_001` revoked it from `authenticated` only; `20270408_001` then version-controlled the drift), which was the only place in the schema where `anon` held a privilege `authenticated` lacked. See [decisions § 763](../architecture/decisions.md).
+RLS + GRANTs: standard owner-only on every command. `select`, `insert`, `delete` gated on `auth.uid() = user_id`; the INSERT policy additionally confines a client to `role = 'user'` (assistant turns come from the service-role client in `coach/handler.ts`; a question sent with a `turn_id` is written by `store_coach_question`). UPDATE is also gated by an owner-only policy, but the `authenticated` role only has column-level UPDATE on `(archived_at, reaction)` — `content`, `role`, `plan_id`, `created_at` are immutable to clients, enforced at the GRANT layer (PostgREST rejects mutations that touch other columns). This preserves the audit trail of who-said-what without trusting the client to behave. INSERT is column-scoped to `(user_id, plan_id, role, content)` since `20270616_001`: it was table-wide, so a client could choose its own `id` and backdate `created_at` — and DELETE is an own-row verb here, so an UPDATE lockdown beside a wider INSERT is the [§ 584](../architecture/decisions.md) shape. The same migration revoked `anon`'s leftover **table-level UPDATE** (`20260518_001` revoked it from `authenticated` only; `20270408_001` then version-controlled the drift), which was the only place in the schema where `anon` held a privilege `authenticated` lacked. See [decisions § 763](../architecture/decisions.md).
 
 Realtime: published on `supabase_realtime` so a client that reloads mid-stream picks the assistant reply up via subscription when the in-flight server request finishes.
 
@@ -2880,10 +2889,10 @@ grant  execute on function public.<fn>(<args>) to authenticated;   -- and/or ser
 
 Add `authenticated` to the revoke list when no client role should hold it at all
 (the `cleanup_*` / `enqueue_*` cron family, and helpers only a SECURITY DEFINER
-trigger calls). 504 migrations write a function-level `from public, anon` revoke
+trigger calls). 505 migrations write a function-level `from public, anon` revoke
 today (479 as `revoke execute`, 37 as `revoke all`); it is the house form for
 exactly this reason, and `check_migration_function_revoke_noop.mjs` is what
-keeps it — it replays all 1199 migrations in version order and fails the PR on
+keeps it — it replays all 1200 migrations in version order and fails the PR on
 any EXECUTE revoke that leaves the other channel at its image-dependent
 default, in either direction. **Those four figures are derived, not typed**: the
 guard prints them and `check_migration_function_revoke_noop.test.mjs` asserts

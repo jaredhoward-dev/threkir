@@ -49,6 +49,10 @@ export interface CoachRequestBody {
 	// every later message in the same (user, plan, archived_at=null)
 	// thread before running.
 	anchor_message_id?: string;
+	// A uuid the client makes up for each question and repeats on a retry, so
+	// the question is stored, answered and charged once (decisions § 3622).
+	// Absent from clients built before it.
+	turn_id?: string;
 	// The runner's local date (YYYY-MM-DD). The server has no viewer
 	// timezone, so it picks the current plan by this when it is within a day
 	// of its own UTC date, and by the UTC date otherwise (decisions § 2052).

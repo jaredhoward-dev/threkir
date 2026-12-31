@@ -55,8 +55,8 @@ void main() {
   });
 
   test('an answer is cut until something follows it', () {
-    const none = (questionId: 'a', partial: '');
-    const part = (questionId: 'a', partial: 'Run ea');
+    const none = (questionId: 'a', partial: '', turnId: null);
+    const part = (questionId: 'a', partial: 'Run ea', turnId: 't1');
     final one = _user('a', 'One');
     expect(stillCut([one], none), isTrue);
     expect(stillCut([one, _coach(null, 'Run ea')], part), isTrue);
@@ -76,6 +76,7 @@ void main() {
     expect(overdueQuestion(_user('a', 'One'), asked, late), (
       questionId: 'a',
       partial: '',
+      turnId: null,
     ));
     expect(
       overdueQuestion(
@@ -89,5 +90,21 @@ void main() {
     expect(overdueQuestion(_user(null, 'One'), asked, late), isNull);
     expect(overdueQuestion(_user('a', 'One'), null, late), isNull);
     expect(overdueQuestion(null, asked, late), isNull);
+  });
+
+  test('only a 409 that names the question says the server has it in hand', () {
+    expect(turnInHand(409, 'coach_turn_answering'), isTrue);
+    expect(turnInHand(409, 'coach_turn_answered'), isTrue);
+    expect(turnInHand(409, null), isFalse);
+    expect(turnInHand(503, 'coach_turn_answering'), isFalse);
+  });
+
+  test('an answer has arrived when the conversation ends with one that is '
+      'new', () {
+    final rows = [_user('a', 'How far?'), _coach('b', 'Easy 5k.')];
+    expect(answerArrived(rows, {'a'}), isTrue);
+    expect(answerArrived(rows, {'a', 'b'}), isFalse);
+    expect(answerArrived(rows.sublist(0, 1), {}), isFalse);
+    expect(answerArrived([], {}), isFalse);
   });
 }

@@ -16,6 +16,9 @@ export interface TurnMessage {
 export interface CutAnswer {
 	questionId: string;
 	partial: string;
+	/// The id the question was sent under, repeated on a retry. Null when it was
+	/// asked before this chat was opened.
+	turnId: string | null;
 }
 
 /// A reply still missing after this long is not on its way: the Coach endpoint
@@ -85,5 +88,28 @@ export function overdueQuestion(
 ): CutAnswer | null {
 	if (!last || last.role !== 'user' || last.id == null) return null;
 	if (!(nowMs - askedAtMs > COACH_REPLY_OVERDUE_MS)) return null;
-	return { questionId: last.id, partial: '' };
+	return { questionId: last.id, partial: '', turnId: null };
 }
+
+/// The `code` of a 409 from `/api/coach` for a question it already has: another
+/// request is answering it, or has answered it (decisions § 3622).
+export const COACH_TURN_ANSWERING = 'coach_turn_answering';
+export const COACH_TURN_ANSWERED = 'coach_turn_answered';
+
+/// Whether a refusal is about a question the server is dealing with, so its
+/// answer is waited for instead of asked for.
+export function turnInHand(status: number, code: unknown): boolean {
+	return status === 409 && (code === COACH_TURN_ANSWERING || code === COACH_TURN_ANSWERED);
+}
+
+/// Whether a conversation just read ends with an answer that was not in it when
+/// the question was asked.
+export function answerArrived(rows: readonly TurnMessage[], known: ReadonlySet<string>): boolean {
+	const last = rows[rows.length - 1];
+	return last?.role === 'assistant' && last.id != null && !known.has(last.id);
+}
+
+/// How long a retry waits for the answer another request is writing, and how
+/// often it looks. The server lets a dead request's question go after 45 s.
+export const COACH_ANSWER_WAIT_MS = 48 * 1000;
+export const COACH_ANSWER_POLL_MS = 3 * 1000;
