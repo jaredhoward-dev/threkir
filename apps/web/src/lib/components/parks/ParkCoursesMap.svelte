@@ -370,6 +370,8 @@
 
 <style>
 	.park-courses-frame {
+		/* On a small phone the map is shorter than its whole stack. */
+		--stack-wrap: wrap-reverse;
 		position: relative;
 		width: 100%;
 		height: 100%;

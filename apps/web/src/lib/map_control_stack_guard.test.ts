@@ -1191,6 +1191,32 @@ test("a posted group run fills one button: I'm going until it is answered, else 
 	assert.deepEqual(inPageFills(source, markup, 3), []);
 });
 
+test('the park page keeps a picked course and its map in sight on a small or turned phone (decisions § 3635)', () => {
+	const source = byPath.get('routes/parks/[region]/[park]/+page.svelte');
+	assert.ok(source);
+	const words = source.indexOf('<div class="preview-body">');
+	const note = source.indexOf('data-testid="park-course-preview-start"');
+	const foot = source.indexOf('<div class="preview-actions">');
+	assert.ok(words > 0 && words < note && note < foot, 'the words are in the part of the card that scrolls');
+	const opened = source.slice(words, foot).match(/<div\b/g)?.length ?? 0;
+	const closed = source.slice(words, foot).match(/<\/div>/g)?.length ?? 0;
+	assert.equal(opened, closed, 'the button is outside the part of the card that scrolls');
+	assert.match(source, /\.preview-body \{[^}]*overflow-y: auto;/);
+
+	const turned = source.match(
+		/@media \(max-width: 63\.99rem\) and \(min-width: 480px\) and \(max-height: 448px\) \{([\s\S]*?)\n\t\}\n/,
+	)?.[1];
+	assert.ok(turned, 'a phone on its side has its own layout');
+	assert.match(turned, /\.page:has\(\.side\.picked\) \{\s*margin-inline-start: max\(0px, 50vw - var\(--main-offset\)\);/);
+	assert.match(turned, /\.side\.picked \.preview \{[^}]*width: 50vw;/);
+
+	const stack = byPath.get(STACK);
+	assert.ok(stack);
+	assert.match(stack, /\.locate,\s*\.round \{[^}]*width: 52px;\s*height: 52px;/, 'the round buttons do not grow with the text');
+	assert.match(stack, /flex-flow: column-reverse var\(--stack-wrap, nowrap\);/);
+	assert.match(byPath.get('lib/components/parks/ParkCoursesMap.svelte') ?? '', /--stack-wrap: wrap-reverse;/);
+});
+
 test("a picked card on Explore and on the park page has at most two buttons, and its name opens the details (rule 4)", () => {
 	const cards: [string, string, string, string][] = [
 		['routes/explore/+page.svelte', 'data-testid="explore-card-title-link"', 'data-testid="explore-card-open"', '{/snippet}'],

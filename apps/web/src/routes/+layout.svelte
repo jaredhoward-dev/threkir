@@ -1161,13 +1161,14 @@
 		   (WCAG 1.4.10). Zero lets the page box track the viewport;
 		   anything inside that genuinely can't reflow scrolls itself. */
 		min-width: 0;
-		margin-inline-start: var(--sidebar-width);
+		--main-offset: var(--sidebar-width);
+		margin-inline-start: var(--main-offset);
 		min-height: 100vh;
 		transition: margin-inline-start var(--transition-base);
 	}
 
 	.app-shell.sidebar-collapsed .main-content {
-		margin-inline-start: var(--sidebar-collapsed-width);
+		--main-offset: var(--sidebar-collapsed-width);
 	}
 
 	/* Hide labels and trim spacing when collapsed. Icons keep their
@@ -1247,7 +1248,7 @@
 			width: var(--sidebar-collapsed-width);
 		}
 		.main-content {
-			margin-inline-start: var(--sidebar-collapsed-width);
+			--main-offset: var(--sidebar-collapsed-width);
 		}
 		.sidebar .nav-label,
 		.sidebar .user-details,

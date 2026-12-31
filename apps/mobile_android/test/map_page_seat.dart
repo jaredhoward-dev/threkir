@@ -39,7 +39,8 @@ void expectMapPageSeat(WidgetTester tester) {
   ].reduce((a, b) => a.bottom >= b.bottom ? a : b);
 
   final barTop = screen.height - navBar;
-  expect(screen.width - lowest.right, closeTo(MapControlSeat.end, 0.5),
+  final sideBar = tester.view.viewPadding.right / tester.view.devicePixelRatio;
+  expect(screen.width - sideBar - lowest.right, closeTo(MapControlSeat.end, 0.5),
       reason: 'the end inset every map page gives its stack');
 
   final rows = <Rect>[];
@@ -70,7 +71,9 @@ void expectMapPageSeat(WidgetTester tester) {
   if (sheet.evaluate().isNotEmpty) {
     final surface = tester.getRect(
         find.descendant(of: sheet, matching: find.byType(Material)).first);
-    foot = surface.top;
+    // On a phone on its side the sheet may stand beside the map, and the
+    // stack then on the bar.
+    foot = surface.width < screen.width ? barTop : surface.top;
     final list = tester.getRect(find
         .descendant(of: sheet, matching: find.byType(CustomScrollView))
         .first);

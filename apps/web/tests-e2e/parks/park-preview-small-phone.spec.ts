@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test';
 import { expect, test } from '../fixtures/test';
 
 import { getAdminClient } from '../fixtures/local-supabase';
+import { openAtTextSize } from '../fixtures/large-text';
 import { USER_A } from '../fixtures/users';
 
 /**
@@ -10,7 +11,9 @@ import { USER_A } from '../fixtures/users';
  * the map it describes in sight. The map keeps its two fifths of the screen
  * whatever the text size, a picked course brings it into the space above the
  * card (from a card, and from a shared `?course=` link), and the card's own
- * content is reached by scrolling inside it.
+ * content is reached by scrolling inside it, its button in sight throughout.
+ * On a phone on its side the card stands beside the map. On every screen the
+ * map's button stack stays inside the map and clear of the card.
  *
  * Planted (service role) in one park under a unique slug at (36.1, -80.7),
  * which no seed row or other spec uses, and removed afterwards. The
@@ -218,5 +221,88 @@ test.describe('park course preview on a small phone at large text', () => {
 			await expect(page.getByTestId('park-overview-map')).toBeVisible();
 			await expectMapClearOfCard(page, `${screen.width}x${screen.height} from a link`);
 		});
+	}
+
+	const ROOMS = [
+		{ width: 360, height: 640 },
+		{ width: 390, height: 844 },
+		{ width: 320, height: 568 },
+		{ width: 640, height: 360 },
+		{ width: 844, height: 390 },
+	];
+
+	for (const screen of ROOMS) {
+		for (const px of [16, 24, 32]) {
+			const what = `${screen.width}x${screen.height} at ${(px / 16) * 100}% browser text`;
+
+			test(`${what}: the name, the button, the map and its whole stack are in sight with a course picked`, async ({
+				page,
+			}) => {
+				await page.setViewportSize(screen);
+				await openAtTextSize(page, `${PARK_PATH}?course=10k`, px);
+				const preview = page.getByTestId('park-course-preview');
+				await expect(preview).toBeVisible({ timeout: 15_000 });
+				await expect(page.getByTestId('park-overview-map')).toBeVisible();
+				// Moved, so Whole course joins the stack: its tallest.
+				await page.getByTestId('park-overview-map-zoom-in').click();
+				await expect(page.getByTestId('park-overview-map-whole')).toBeVisible();
+
+				const measure = () =>
+					page.evaluate(() => {
+						const box = (selector: string) => {
+							const r = document.querySelector(selector)!.getBoundingClientRect();
+							return { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+						};
+						return {
+							map: box('.map-frame'),
+							card: box('[data-testid="park-course-preview"]'),
+							name: box('#park-preview-title'),
+							button: box('[data-testid="park-course-preview-directions"]'),
+							stack: ['whole', 'zoom-in', 'zoom-out', 'locate'].map((id) =>
+								box(`[data-testid="park-overview-map-${id}"]`),
+							),
+						};
+					});
+				const overlap = (a: { left: number; top: number; right: number; bottom: number }, b: typeof a) =>
+					Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) *
+					Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+				// The page scrolls the map into the room the card leaves, so wait for it to land.
+				await expect
+					.poll(
+						async () => {
+							const b = await measure();
+							return b.map.top >= -1 && b.map.bottom <= screen.height + 1 && overlap(b.map, b.card) <= screen.width;
+						},
+						{ message: `${what}: the whole map is on the screen, clear of the card`, timeout: 10_000 },
+					)
+					.toBe(true);
+
+				const { map, card, name, button, stack } = await measure();
+				if (screen.width > screen.height) {
+					expect(card.right, `${what}: the card stands beside the map`).toBeLessThanOrEqual(map.left + 1);
+					expect(card.right - card.left).toBeLessThanOrEqual(screen.width / 2 + 1);
+				}
+				expect(name.top, `${what}: the card opens at its name`).toBeGreaterThanOrEqual(card.top);
+				expect(name.top).toBeLessThan(card.top + 80);
+				expect(button.top, `${what}: the button is in the card`).toBeGreaterThan(name.top);
+				expect(button.bottom, `${what}: the button is on the screen`).toBeLessThanOrEqual(screen.height + 1);
+				expect(button.bottom).toBeLessThanOrEqual(card.bottom + 1);
+				for (const b of stack) {
+					expect(b.top, `${what}: a map button is above the map`).toBeGreaterThanOrEqual(map.top - 1);
+					expect(b.bottom).toBeLessThanOrEqual(map.bottom + 1);
+					expect(b.left).toBeGreaterThanOrEqual(map.left - 1);
+					expect(b.right).toBeLessThanOrEqual(map.right + 1);
+					expect(overlap(b, card), `${what}: the card covers a map button`).toBe(0);
+				}
+
+				// The last words of the card scroll into sight over the button.
+				const last = preview.getByTestId('park-course-preview-start');
+				await last.evaluate((el) => el.scrollIntoView({ block: 'end' }));
+				const end = (await last.boundingBox())!;
+				const after = await measure();
+				expect(end.y + end.height, `${what}: the note ends above the button`).toBeLessThanOrEqual(after.button.top + 1);
+				expect(after.button.bottom).toBeLessThanOrEqual(screen.height + 1);
+			});
+		}
 	}
 });

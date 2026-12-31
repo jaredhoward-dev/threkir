@@ -141,16 +141,25 @@
 		   declaration; the sheet's owner sets it on an ancestor. */
 		--sheet-cover: inherit;
 		--credit-clear: inherit;
+		--stack-wrap: inherit;
 		position: absolute;
 		inset-inline-end: var(--space-md);
 		inset-block-end: calc(var(--sheet-cover, 0px) + var(--credit-clear, 2.25rem) + var(--space-md));
 		z-index: 2;
 		display: flex;
-		flex-direction: column;
+		/* From the foot up, so where a short map's owner asks the stack to
+		   wrap it is the button at its top, Whole course, that steps to a
+		   second column and no other moves. */
+		flex-flow: column-reverse var(--stack-wrap, nowrap);
+		max-height: calc(100% - var(--sheet-cover, 0px) - var(--credit-clear, 2.25rem) - 2 * var(--space-md));
 		align-items: center;
 		gap: var(--space-sm);
 	}
+	.controls > * {
+		flex-shrink: 0;
+	}
 	.zoom {
+		order: 2;
 		display: flex;
 		flex-direction: column;
 		border-radius: var(--radius-xl);
@@ -161,7 +170,7 @@
 	.zoom button {
 		display: grid;
 		place-items: center;
-		width: 3.25rem;
+		width: 52px;
 		height: var(--tap-target-min);
 		border: none;
 		background: none;
@@ -175,12 +184,20 @@
 		outline: 2px solid var(--color-primary);
 		outline-offset: -3px;
 	}
+	.locate {
+		order: 1;
+	}
+	.round {
+		order: 3;
+	}
+	/* As the zoom pair's height is, in px: a finger and a map do not grow
+	   with the text, and at 200 % the stack was taller than a phone's map. */
 	.locate,
 	.round {
 		display: grid;
 		place-items: center;
-		width: 3.25rem;
-		height: 3.25rem;
+		width: 52px;
+		height: 52px;
 		border: none;
 		border-radius: 50%;
 		background: var(--color-surface);

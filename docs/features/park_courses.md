@@ -2169,8 +2169,11 @@ platforms:
   decisions § 2919, § 2920), the map frames it alone (eased, or at once with less
   motion asked for; above the sheet on the phone), its start says **Start
   here**, and a card (web: floating, fixed to the bottom below 64rem, under
-  the sticky map from 64rem; phone: the sheet, which rises to half the map
-  and holds the card alone) gives the full name, distance, climb, laps,
+  the sticky map from 64rem; phone: the sheet, which goes to half the map
+  and no higher while a course is picked, a longer card scrolling inside it,
+  and holds the card alone, its buttons before the facts above 1.3x text;
+  on a phone on its side, web and phone, the start half of the screen beside
+  the map, decisions § 3635) gives the full name, distance, climb, laps,
   shape, this season's fastest time, the start sentence on web, and its actions
   (decisions § 2889): **Run this course** on mobile (the course page's
   loader, `loadParkCourseIntoRecorder`, decisions § 2604; only where the
@@ -2264,14 +2267,18 @@ platforms:
     height clear at the end. The floating panel never covers the map it
     describes (decisions § 2934): the drawn map is two fifths of the screen
     with a floor of 224 px, in px because a map does not grow with the
-    reader's text size, the panel is at most the screen less the map (never
-    under half the screen, which only a screen shorter than 448 px reaches)
-    and scrolls inside past that, and a picked course, from a card, from a
+    reader's text size, the panel is at most the screen less the map; past
+    that its words scroll and its Directions button stays under them
+    (decisions § 3635). A phone on its side (at least 480 px wide, at most
+    448 px tall) gives the panel the start half of the screen, over the rail,
+    and moves the page into the other half (`--main-offset` is what the rail
+    takes), so nothing is under it. A picked course, from a card, from a
     line on the map or from a `?course=` link, scrolls the map into the
     space above the panel whenever any of it is outside that space
     (`revealMap`). The consent notice in the map's place is text and grows
     with it. `park-preview-small-phone.spec.ts` holds this at 320 × 568 and
-    360 × 640, at 100% to 200% text. Focus moves to the panel's heading and back to the card
+    360 × 640, at 100% to 200% text, and measures the panel, the map and its
+    button stack there, at 390 × 844 and at 640 × 360 and 844 × 390. Focus moves to the panel's heading and back to the card
     when it closes; the card's button carries `aria-pressed`. While the panel
     floats, the document's `scroll-padding-bottom` is the panel's measured
     height (`--park-preview-space` on the root, read by a rule that applies
@@ -4446,7 +4453,10 @@ These gate going live, not the code:
   tap on another course's line picking it, back closing the card, the whole
   trip from a pick to a loaded run at 1x and 1.5x text with the directions
   checked against the picked course's start, Run this course from the picked
-  card, and 320 x 640 at 2x with a course picked through the sheet;
+  card, and 320 x 640 at 2x with a course picked through the sheet, and with
+  a course picked at five sizes, two of them on the side, at 1x, 1.5x and 2x
+  text (the sheet over at most half the map, the line and the stack in what is
+  left, both buttons reached) and through a turn of the phone;
   worst-case harness runs for the map, the sheet and the list page.
   `park_picked_course_directions_test.dart` pins where the picked card's
   directions go (decisions § 2937): the car park and its label, the trail

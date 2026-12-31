@@ -12,7 +12,8 @@ import 'report_size.dart';
 import 'sheet_scaffold.dart' show systemBottomInset;
 
 /// The draggable sheet of a [MapFirstPage]: a list over the bottom of the
-/// map, from a peek of [minSize] up to [maxSize] of the map's height.
+/// map, from a peek of [minSize] up to [maxSize] of the map's height. Where
+/// [sideWidth] says so it stands beside the map instead.
 ///
 /// [slivers] are the sheet's content. The page puts a drag handle above them
 /// and the system inset below them, and keeps each one clear of a side nav
@@ -27,6 +28,7 @@ class MapFirstSheet {
     this.minSize = 0.15,
     this.maxSize = 0.85,
     this.snapSizes,
+    this.sideWidth,
     this.onScroll,
   }) : assert(minSize <= initialSize && initialSize <= maxSize),
        // The map keeps a band at the top even with the sheet raised, where
@@ -50,6 +52,12 @@ class MapFirstSheet {
   /// Resting sizes between [minSize] and [maxSize]; the sheet snaps to the
   /// nearest when released. Null lets it rest anywhere.
   final List<double>? snapSizes;
+
+  /// How wide the sheet is when it stands at the map's start edge, the whole
+  /// height of the map and not draggable, or 0 for over the map's foot. On a
+  /// phone on its side a share of the height is a line or two of text. The
+  /// width includes a side bar or cutout at that edge.
+  final double Function(BoxConstraints map)? sideWidth;
 
   /// Every scroll notification from the sheet's list, for a page that loads
   /// more as the list nears its end.
@@ -260,11 +268,18 @@ class _MapFirstPageState extends State<MapFirstPage> {
       _extent.value = widget.sheet!.initialSize;
       _sheetMoved = false;
     }
+    // A lower limit moves the sheet without a notification of its own.
+    final max = widget.sheet?.maxSize;
+    if (max != null && _extent.value > max) _extent.value = max;
   }
 
   /// Whether the sheet has left its opening size; until then it follows the
   /// peek as that is measured.
   bool _sheetMoved = false;
+
+  /// Whether the sheet stood beside the map at the last layout; back over the
+  /// foot it is a new sheet, at its opening size.
+  bool _beside = false;
 
   /// The peek's height, as last laid out.
   double? _peekHeight;
@@ -364,20 +379,26 @@ class _MapFirstPageState extends State<MapFirstPage> {
 
   Widget _mapArea(BuildContext context) {
     final sheet = widget.sheet;
-    final standsOnSystemBar = widget.panel == null && sheet == null;
     // What lies over the map's top (a hub tab's control row, which slides
     // away over the map rather than resizing it). The map runs under it; the
     // sheet and the overlays keep below it, and the sheet is a fraction of
     // the height left, so the row moving never moves the sheet.
     final covered = MediaQuery.paddingOf(context).top;
     final system = MediaQuery.paddingOf(context);
-    final chrome = EdgeInsets.only(
-      left: system.left,
-      right: system.right,
-      bottom: standsOnSystemBar ? system.bottom + widget.bottomClearance : 0,
-    );
+    final ltr = Directionality.of(context) == TextDirection.ltr;
     return LayoutBuilder(builder: (context, box) {
       final height = box.maxHeight - covered;
+      final side = sheet?.sideWidth?.call(box) ?? 0;
+      final beside = side > 0;
+      if (_beside && !beside) _sheetMoved = false;
+      _beside = beside;
+      final overFoot = sheet != null && !beside;
+      final standsOnSystemBar = widget.panel == null && !overFoot;
+      final chrome = EdgeInsets.only(
+        left: beside && ltr ? side : system.left,
+        right: beside && !ltr ? side : system.right,
+        bottom: standsOnSystemBar ? system.bottom + widget.bottomClearance : 0,
+      );
       final rest = sheet == null ? 0.0 : _restSize(context, sheet, height);
       double extentNow(double extent) => sheet == null
           ? 0
@@ -397,7 +418,7 @@ class _MapFirstPageState extends State<MapFirstPage> {
             ValueListenableBuilder<double>(
               valueListenable: _extent,
               builder: (context, extent, map) => MapChromeInsets(
-                insets: sheet == null
+                insets: !overFoot
                     ? chrome
                     : chrome.copyWith(
                         bottom: math.min(
@@ -407,18 +428,24 @@ class _MapFirstPageState extends State<MapFirstPage> {
               ),
               child: widget.map,
             ),
-            if (sheet == null)
+            if (!overFoot)
               Positioned(
                 left: 0,
                 right: 0,
+                top: beside ? covered : null,
                 bottom: 0,
-                child: SafeArea(
-                  top: false,
-                  bottom: standsOnSystemBar,
+                child: Align(
+                  alignment: Alignment.bottomCenter,
+                  heightFactor: beside ? null : 1,
                   child: Padding(
-                    padding: EdgeInsets.only(
-                        bottom: standsOnSystemBar ? widget.bottomClearance : 0),
-                    child: _floating(showControls: true),
+                    padding: chrome,
+                    child: MediaQuery.removePadding(
+                      context: context,
+                      removeLeft: true,
+                      removeRight: true,
+                      removeBottom: standsOnSystemBar,
+                      child: _floating(showControls: true),
+                    ),
                   ),
                 ),
               )
@@ -440,8 +467,25 @@ class _MapFirstPageState extends State<MapFirstPage> {
               ),
             for (final overlay in widget.overlays)
               Positioned(
-                  top: covered, left: 0, right: 0, child: _sides(overlay)),
-            if (sheet != null)
+                  top: covered,
+                  left: beside && ltr ? side : 0,
+                  right: beside && !ltr ? side : 0,
+                  child: _sides(overlay)),
+            if (sheet != null && beside)
+              PositionedDirectional(
+                top: covered,
+                start: 0,
+                bottom: 0,
+                width: side,
+                child: MediaQuery.removePadding(
+                  context: context,
+                  removeTop: true,
+                  removeLeft: !ltr,
+                  removeRight: ltr,
+                  child: _sideSheet(context, sheet),
+                ),
+              )
+            else if (sheet != null)
               Positioned(
                 top: covered,
                 left: 0,
@@ -455,13 +499,70 @@ class _MapFirstPageState extends State<MapFirstPage> {
     });
   }
 
+  /// The sheet's surface and its list. The list ends above the nav bar and
+  /// the surface runs on under it, so no resting row is drawn under a 3-button
+  /// bar (issue #1631 rule 1); a spacer at the list's end cleared the bar only
+  /// once scrolled to the end.
+  Widget _surface(
+    BuildContext context,
+    MapFirstSheet sheet, {
+    required ShapeBorder shape,
+    required Widget top,
+    ScrollController? scroll,
+  }) {
+    final theme = Theme.of(context);
+    return Material(
+      color: theme.bottomSheetTheme.backgroundColor ?? theme.colorScheme.surface,
+      elevation: 3,
+      shape: shape,
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: EdgeInsets.only(
+            bottom: systemBottomInset(context) + widget.bottomClearance),
+        child: NotificationListener<ScrollNotification>(
+          onNotification: (n) => sheet.onScroll?.call(n) ?? false,
+          child: CustomScrollView(
+            controller: scroll,
+            primary: false,
+            slivers: [
+              SliverToBoxAdapter(child: top),
+              if (sheet.peek case final peek?)
+                SliverSafeArea(
+                  top: false,
+                  bottom: false,
+                  sliver: SliverToBoxAdapter(
+                    child: ReportSize(onSize: _onPeekSize, child: peek),
+                  ),
+                ),
+              for (final sliver in sheet.slivers)
+                SliverSafeArea(top: false, bottom: false, sliver: sliver),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _sideSheet(BuildContext context, MapFirstSheet sheet) => KeyedSubtree(
+        key: const ValueKey('map-first-sheet'),
+        child: _surface(
+          context,
+          sheet,
+          shape: const RoundedRectangleBorder(
+              borderRadius: BorderRadiusDirectional.horizontal(
+                  end: Radius.circular(AppRadius.xl))),
+          top: const SizedBox(height: AppSpace.smPlus),
+        ),
+      );
+
   Widget _sheet(BuildContext context, MapFirstSheet sheet, double rest) {
     final theme = Theme.of(context);
     final sheetTheme = theme.bottomSheetTheme;
-    final bottom = systemBottomInset(context) + widget.bottomClearance;
     return NotificationListener<DraggableScrollableNotification>(
       onNotification: (n) {
-        _sheetMoved = true;
+        // A rebuild, not only the notifier: a sheet back over the foot may
+        // move to the very height the last one left in it.
+        if (!_sheetMoved) setState(() => _sheetMoved = true);
         _extent.value = n.extent;
         return false;
       },
@@ -473,55 +574,25 @@ class _MapFirstPageState extends State<MapFirstPage> {
         maxChildSize: sheet.maxSize,
         snap: sheet.snapSizes != null,
         snapSizes: _snapsAbove(sheet, rest),
-        builder: (context, scroll) => Material(
-          color: sheetTheme.backgroundColor ?? theme.colorScheme.surface,
-          elevation: 3,
+        builder: (context, scroll) => _surface(
+          context,
+          sheet,
+          scroll: scroll,
           shape: sheetTheme.shape ??
               const RoundedRectangleBorder(
                   borderRadius: BorderRadius.vertical(
                       top: Radius.circular(AppRadius.xl))),
-          clipBehavior: Clip.antiAlias,
-          // The list ends above the nav bar and the sheet's surface runs on
-          // under it, so no resting row is drawn under a 3-button bar
-          // (issue #1631 rule 1); a spacer at the list's end cleared the bar
-          // only once scrolled to the end.
-          child: Padding(
-            padding: EdgeInsets.only(bottom: bottom),
-            child: NotificationListener<ScrollNotification>(
-              onNotification: (n) => sheet.onScroll?.call(n) ?? false,
-              child: CustomScrollView(
-                controller: scroll,
-                slivers: [
-                  SliverToBoxAdapter(
-                    child: ExcludeSemantics(
-                      child: Center(
-                        child: Container(
-                          width: 32,
-                          height: 4,
-                          margin: const EdgeInsets.symmetric(
-                              vertical: AppSpace.smPlus),
-                          decoration: BoxDecoration(
-                            color: sheetTheme.dragHandleColor ??
-                                theme.colorScheme.outline,
-                            borderRadius:
-                                BorderRadius.circular(AppRadius.pill),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  if (sheet.peek case final peek?)
-                    SliverSafeArea(
-                      top: false,
-                      bottom: false,
-                      sliver: SliverToBoxAdapter(
-                        child: ReportSize(onSize: _onPeekSize, child: peek),
-                      ),
-                    ),
-                  for (final sliver in sheet.slivers)
-                    SliverSafeArea(
-                        top: false, bottom: false, sliver: sliver),
-                ],
+          top: ExcludeSemantics(
+            child: Center(
+              child: Container(
+                width: 32,
+                height: 4,
+                margin: const EdgeInsets.symmetric(vertical: AppSpace.smPlus),
+                decoration: BoxDecoration(
+                  color: sheetTheme.dragHandleColor ??
+                      theme.colorScheme.outline,
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                ),
               ),
             ),
           ),
