@@ -865,8 +865,12 @@ class SettingsService {
     }
     _unsettled.add(change);
     try {
-      await _saveBag(userId, isDevice: isDevice);
-      await _inOrder(() => _pushWrite(userId, change, base));
+      // Both start before the first await, so the push takes its place in
+      // the order at the call, not when the local save happens to finish.
+      await Future.wait([
+        _saveBag(userId, isDevice: isDevice),
+        _inOrder(() => _pushWrite(userId, change, base)),
+      ]);
     } finally {
       _unsettled.remove(change);
     }

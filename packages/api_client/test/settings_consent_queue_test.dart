@@ -78,8 +78,15 @@ class _MemoryCache implements SettingsCache {
   @override
   Map<String, dynamic>? readDevice(String userId, String deviceId) => device;
   @override
-  Future<void> writeUniversal(String userId, Map<String, dynamic> p) async =>
-      universal = Map.of(p);
+  Future<void> writeUniversal(String userId, Map<String, dynamic> p) async {
+    final wait = slowSaves.isEmpty ? null : slowSaves.removeAt(0);
+    if (wait != null) await wait;
+    universal = Map.of(p);
+  }
+
+  /// Each universal save waits for the next of these, to stand in for a
+  /// slow disk.
+  final List<Future<void>> slowSaves = [];
   @override
   Future<void> writeDevice(
           String userId, String deviceId, Map<String, dynamic> p) async =>
@@ -282,6 +289,24 @@ void main() {
       expect(cache.pending.single.changes, {'locale': 'fr'});
       expect(service.universal['locale'], 'fr');
       expect(cache.universal?['locale'], 'fr');
+    });
+
+    test('changes are sent in the order they were made, whichever local '
+        'save finishes first', () async {
+      final (service, fake, cache) = await _service();
+      final slow = Completer<void>();
+      cache.slowSaves.add(slow.future);
+      fake.onMerge = (call, changes) async => changes;
+      final first = service.updateUniversal({'locale': 'de'});
+      final second = service.updateUniversal({'locale': 'fr'});
+      await pumpEventQueue();
+      slow.complete();
+      await Future.wait([first, second]);
+      expect(fake.merges, [
+        {'locale': 'de'},
+        {'locale': 'fr'},
+      ]);
+      expect(service.universal['locale'], 'fr');
     });
 
     test('a change made while the queue is draining is sent after it, so '
