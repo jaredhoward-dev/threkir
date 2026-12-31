@@ -458,6 +458,7 @@
 	}
 
 	.guided {
+		container-type: inline-size;
 		flex: 0 0 auto;
 		display: flex;
 		flex-direction: column;
@@ -472,6 +473,12 @@
 		align-items: flex-end;
 		justify-content: space-between;
 		gap: var(--space-sm);
+	}
+	@container (max-width: 30rem) {
+		.guided-head {
+			flex-direction: column;
+			align-items: flex-start;
+		}
 	}
 	.guided-eyebrow {
 		text-transform: uppercase;
@@ -504,7 +511,8 @@
 		scroll-snap-type: x mandatory;
 	}
 	.guided-list > li {
-		flex: 0 0 15rem;
+		flex: 0 0 min(15rem, 100%);
+		min-width: 0;
 		scroll-snap-align: start;
 		display: flex;
 	}
@@ -597,6 +605,7 @@
 		background: var(--color-bg-tertiary);
 	}
 	.guided-all .material-symbols {
+		flex: none;
 		font-family: 'Material Symbols Outlined';
 		font-size: 0.95rem;
 	}
@@ -644,6 +653,11 @@
 		}
 		.chat-host {
 			min-height: 30rem;
+		}
+	}
+	@media (max-width: 24rem) {
+		.conv-head {
+			flex-wrap: wrap;
 		}
 	}
 </style>
