@@ -513,7 +513,7 @@ void main() {
                 sets: held,
                 version: at(by).replaceFirst('Z', '+00:00')),
           );
-          expect(show(b.base.sets), want);
+          expect(show(b.base!.sets), want);
           expect(b.unsure, unsure);
         });
 
@@ -538,5 +538,39 @@ void main() {
         held: [bench, squat],
         by: 9,
         want: ['Bench 5x60']);
+
+    void named(
+      String name, {
+      required List<(String?, List<Map<String, dynamic>>)> sent,
+      required Set<String> landed,
+      required List<String>? want,
+    }) =>
+        test('the account says which first save it stored: $name', () {
+          final b = landedGymCreate(
+            sent: [
+              for (final (saveId, x) in sent)
+                GymWorkoutCopy(
+                    row: const {}, sets: x, version: at(0), saveId: saveId),
+            ],
+            held: GymWorkoutCopy(
+                row: const {}, sets: [bench, row], version: at(9)),
+            landed: landed,
+          );
+          expect(b.base == null ? null : show(b.base!.sets), want);
+          expect(b.unsure, isFalse);
+        });
+
+    named('the one it names, whatever it shows',
+        sent: [('a', [bench]), ('b', [bench, row])],
+        landed: {'a'},
+        want: ['Bench 5x60']);
+    named('one without an id, when it names none',
+        sent: [(null, [bench]), ('b', [bench, row])],
+        landed: {},
+        want: ['Bench 5x60']);
+    named('none, when each had an id',
+        sent: [('a', [bench]), ('b', [bench, row])],
+        landed: {},
+        want: null);
   });
 }
