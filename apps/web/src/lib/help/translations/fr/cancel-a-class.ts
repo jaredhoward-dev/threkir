@@ -15,7 +15,7 @@ export const translation: GuideTranslation = {
 				},
 				{
 					type: 'p',
-					text: 'L\'annulation est réservée aux admins et aux organisateurs d\'événements du club, et elle se fait sur le web. Les cours gratuits s\'annulent de la même façon, simplement sans remboursement.',
+					text: 'L\'annulation est réservée aux admins et aux organisateurs d\'événements du club, sur le web ou dans l\'app mobile. Les cours gratuits s\'annulent de la même façon, simplement sans remboursement.',
 				},
 			],
 		},
@@ -25,9 +25,9 @@ export const translation: GuideTranslation = {
 				{
 					type: 'steps',
 					items: [
-						'Ouvrez le cours sur le web. S\'il se répète, utilisez **Choisir une occurrence** pour sélectionner la date que vous annulez.',
-						'Ouvrez **Actions de l\'événement** en haut du cours et appuyez sur **Annuler cette occurrence**.',
-						'La boîte de dialogue explique que seule cette occurrence est annulée et que le reste de la série n\'est pas touché. Pour un cours payant, elle ajoute : **Toutes les personnes inscrites à cette occurrence sont remboursées intégralement, quelle que soit la politique de remboursement.**',
+						'Ouvrez le cours, sur le web ou dans l\'app mobile. S\'il se répète, utilisez **Choisir une occurrence** pour sélectionner la date que vous annulez.',
+						'Sur le web, ouvrez **Actions de l\'événement** en haut du cours et appuyez sur **Annuler cette occurrence**. Dans l\'app mobile, appuyez sur le bouton **Annuler cette occurrence** sur l\'écran du cours.',
+						'La boîte de dialogue explique que seule cette occurrence est annulée et que le reste de la série n\'est pas touché. Sur le web, pour un cours payant, elle ajoute : **Toutes les personnes inscrites à cette occurrence sont remboursées intégralement, quelle que soit la politique de remboursement.** Dans l\'app mobile, elle indique toujours : **Toute personne ayant payé est remboursée intégralement, quelle que soit la politique de remboursement.**',
 						'Ajoutez si vous le souhaitez un **Motif (facultatif)**, puis appuyez de nouveau sur **Annuler cette occurrence** pour confirmer, ou sur **Conserver** pour renoncer.',
 					],
 				},
@@ -73,7 +73,7 @@ export const translation: GuideTranslation = {
 			blocks: [
 				{
 					type: 'p',
-					text: '**Annuler cette occurrence** n\'est proposé que pour un cours récurrent. Il n\'existe pas de bouton unique pour annuler toute une série : annulez chaque occurrence à venir qui a des inscriptions.',
+					text: 'Un cours ponctuel propose **Annuler l\'événement** à la place de l\'option **Annuler cette occurrence**, et le fonctionnement est le même. Pour annuler toutes les dates à venir d\'un cours récurrent, utilisez **Annuler toute la série**, au même endroit sur le web et dans l\'app mobile : la série s\'arrête, chaque occurrence à venir à laquelle quelqu\'un a répondu est annulée, et toutes les personnes inscrites à l\'une d\'elles sont remboursées intégralement.',
 				},
 				{
 					type: 'note',
@@ -92,11 +92,11 @@ export const translation: GuideTranslation = {
 		summary: '3cde6837a6c4e13c',
 		's0.heading': '74e492d5d0df0bab',
 		's0.b0': 'ae0f2cd6ce9f9514',
-		's0.b1': '62f19ee1e9fb34c3',
+		's0.b1': '414f45f1ba737843',
 		's1.heading': 'f95356ca142cc32c',
-		's1.b0.i0': '98e1807ee36d2ae0',
-		's1.b0.i1': 'd42f61ebd1ea2829',
-		's1.b0.i2': '876f86b1b4e1070e',
+		's1.b0.i0': '84fbddbf25fdc1e6',
+		's1.b0.i1': '561b55ba1684ee16',
+		's1.b0.i2': '54bc53bf44bd6084',
 		's1.b0.i3': '4aa8c04940065d46',
 		's1.b1': '0d59321bed0664c0',
 		's2.heading': '3fb0e8cd8d1ab1a9',
@@ -108,7 +108,7 @@ export const translation: GuideTranslation = {
 		's3.b1.i2': '17e04336cbe74225',
 		's3.b2': '28dcde6e29894cdf',
 		's4.heading': '335c84d82f12cfd6',
-		's4.b0': 'bf92582fcb35608a',
+		's4.b0': 'db6a0c43f5df6a90',
 		's4.b1': 'ccac613bf1514e51',
 		's4.b2': '79b6ac5d2f43064a',
 	},

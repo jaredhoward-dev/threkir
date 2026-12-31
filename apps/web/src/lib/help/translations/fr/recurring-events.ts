@@ -64,19 +64,19 @@ export const translation: GuideTranslation = {
 				{
 					type: 'steps',
 					items: [
-						'Ouvrez l\'événement sur le web et choisissez la date à annuler.',
-						'Ouvrez **Actions de l\'événement** en haut de l\'événement et sélectionnez **Annuler cette occurrence**.',
+						'Ouvrez l\'événement, sur le web ou dans l\'app mobile, et choisissez la date à annuler.',
+						'Sur le web, ouvrez **Actions de l\'événement** en haut de l\'événement et sélectionnez **Annuler cette occurrence**. Dans l\'app mobile, appuyez sur le bouton **Annuler cette occurrence** sur l\'écran de l\'événement.',
 						'Ajoutez un **Motif (facultatif)**, par exemple un parcours inondé ou un jour férié, et confirmez. Sélectionnez **Conserver** si vous changez d\'avis.',
 					],
 				},
 				{
 					type: 'p',
-					text: 'Toutes les personnes ayant répondu pour cette date, qu\'elles participent, aient répondu peut-être ou soient en liste d\'attente, reçoivent une notification. La date affiche **Cette occurrence a été annulée.** et plus personne ne peut y répondre. Pour la rétablir, ouvrez la date et sélectionnez **Rétablir cette occurrence**.',
+					text: 'Toutes les personnes ayant répondu pour cette date, qu\'elles participent, aient répondu peut-être ou soient en liste d\'attente, reçoivent une notification. La date affiche **Cette occurrence a été annulée.** et plus personne ne peut y répondre. Pour la rétablir, sélectionnez **Rétablir cette occurrence** : sur le web, le bouton se trouve sous ce message et à côté de chaque date dans la liste **Séances annulées** que voient les organisateurs ; dans l\'app mobile, c\'est un bouton sur l\'écran de la date annulée. Le sélecteur de dates de l\'app mobile n\'affiche pas les dates annulées : si vous n\'y retrouvez plus la date, rétablissez-la sur le web.',
 				},
 				{
 					type: 'note',
 					tone: 'caution',
-					text: 'Annuler et rétablir une date ne se fait que sur le web. **Supprimer l\'événement** supprime toutes les occurrences de la série, pas une seule.',
+					text: 'Pour annuler toutes les dates à venir, sélectionnez **Annuler toute la série**, qui se trouve dans **Actions de l\'événement** sur le web et sous forme de bouton sur l\'écran de l\'événement dans l\'app mobile : la série s\'arrête immédiatement et toutes les personnes ayant répondu pour une date à venir sont prévenues. **Supprimer l\'événement** supprime toutes les occurrences de la série, pas une seule.',
 				},
 				{
 					type: 'note',
@@ -106,11 +106,11 @@ export const translation: GuideTranslation = {
 		's1.b2': 'e46ce793a62bda57',
 		's2.heading': 'f95356ca142cc32c',
 		's2.b0': '2836a3e020560d5f',
-		's2.b1.i0': 'db8f532e330056ff',
-		's2.b1.i1': '6bce79d8c725e50a',
+		's2.b1.i0': '72b1642f989ac9be',
+		's2.b1.i1': 'cbe87fafd53fcb4b',
 		's2.b1.i2': 'fa7eaa32d4fdc37a',
-		's2.b2': 'b34bc386e0fc3cb4',
-		's2.b3': 'c1fb4f63833b6418',
+		's2.b2': '0d7428ca01fe2621',
+		's2.b3': 'd3bced98882784f8',
 		's2.b4': 'dfb7d75cf658eb0a',
 	},
 };

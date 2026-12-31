@@ -64,19 +64,19 @@ export const translation: GuideTranslation = {
 				{
 					type: 'steps',
 					items: [
-						'Abra o evento na web e escolha a data que você precisa cancelar.',
-						'Abra **Ações do evento**, no topo do evento, e selecione **Cancelar esta ocorrência**.',
+						'Abra o evento, na web ou no app do celular, e escolha a data que você precisa cancelar.',
+						'Na web, abra **Ações do evento**, no topo do evento, e selecione **Cancelar esta ocorrência**. No app do celular, toque no botão **Cancelar esta ocorrência** na tela do evento.',
 						'Adicione um **Motivo (opcional)**, como um percurso alagado ou um feriado, e confirme. Selecione **Manter** se mudar de ideia.',
 					],
 				},
 				{
 					type: 'p',
-					text: 'Todos que confirmaram presença nessa data, sejam confirmados, talvez ou na lista de espera, recebem uma notificação. A data mostra **Esta ocorrência foi cancelada.** e ninguém pode confirmar presença nela. Para trazê-la de volta, abra a data e selecione **Restabelecer esta ocorrência**.',
+					text: 'Todos que confirmaram presença nessa data, sejam confirmados, talvez ou na lista de espera, recebem uma notificação. A data mostra **Esta ocorrência foi cancelada.** e ninguém pode confirmar presença nela. Para trazê-la de volta, selecione **Restabelecer esta ocorrência**: na web fica abaixo dessa mensagem e ao lado de cada data na lista **Ocorrências canceladas**, que os organizadores veem, e no app do celular é um botão na tela da data cancelada. O seletor de datas do app do celular não mostra datas canceladas; se você não conseguir mais chegar à data por ali, restabeleça-a na web.',
 				},
 				{
 					type: 'note',
 					tone: 'caution',
-					text: 'Cancelar e restabelecer uma data só é possível na web. **Excluir evento** remove todas as ocorrências da série, não só uma.',
+					text: 'Para cancelar todas as datas que ainda faltam, selecione **Cancelar a série inteira**, que fica em **Ações do evento** na web e é um botão na tela do evento no app do celular: a série termina na hora e todos que confirmaram presença em uma data futura são notificados. **Excluir evento** remove todas as ocorrências da série, não só uma.',
 				},
 				{
 					type: 'note',
@@ -106,11 +106,11 @@ export const translation: GuideTranslation = {
 		's1.b2': 'e46ce793a62bda57',
 		's2.heading': 'f95356ca142cc32c',
 		's2.b0': '2836a3e020560d5f',
-		's2.b1.i0': 'db8f532e330056ff',
-		's2.b1.i1': '6bce79d8c725e50a',
+		's2.b1.i0': '72b1642f989ac9be',
+		's2.b1.i1': 'cbe87fafd53fcb4b',
 		's2.b1.i2': 'fa7eaa32d4fdc37a',
-		's2.b2': 'b34bc386e0fc3cb4',
-		's2.b3': 'c1fb4f63833b6418',
+		's2.b2': '0d7428ca01fe2621',
+		's2.b3': 'd3bced98882784f8',
 		's2.b4': 'dfb7d75cf658eb0a',
 	},
 };

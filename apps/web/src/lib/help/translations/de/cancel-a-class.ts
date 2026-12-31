@@ -15,7 +15,7 @@ export const translation: GuideTranslation = {
 				},
 				{
 					type: 'p',
-					text: 'Absagen können Admins und Eventorganisatoren des Clubs, und zwar im Web. Kostenlose Kurse sagst du genauso ab, nur ohne Erstattungen.',
+					text: 'Absagen können Admins und Eventorganisatoren des Clubs, im Web oder in der Handy-App. Kostenlose Kurse sagst du genauso ab, nur ohne Erstattungen.',
 				},
 			],
 		},
@@ -25,9 +25,9 @@ export const translation: GuideTranslation = {
 				{
 					type: 'steps',
 					items: [
-						'Öffne den Kurs im Web. Wiederholt er sich, wähle mit **Termin auswählen** das Datum, das du absagst.',
-						'Öffne oben im Kurs **Aktionen für das Event** und drücke **Diesen Termin absagen**.',
-						'Der Dialog erklärt, dass nur dieser Termin abgesagt wird und der Rest der Serie unberührt bleibt. Bei einem bezahlten Kurs ergänzt er: **Alle Angemeldeten für diesen Termin bekommen den vollen Betrag erstattet, unabhängig von den Erstattungsbedingungen.**',
+						'Öffne den Kurs im Web oder in der Handy-App. Wiederholt er sich, wähle mit **Termin auswählen** das Datum, das du absagst.',
+						'Öffne im Web oben im Kurs **Aktionen für das Event** und drücke **Diesen Termin absagen**. Tippe in der Handy-App auf dem Bildschirm des Kurses auf den Button **Diesen Termin absagen**.',
+						'Der Dialog erklärt, dass nur dieser Termin abgesagt wird und der Rest der Serie unberührt bleibt. Im Web ergänzt er bei einem bezahlten Kurs: **Alle Angemeldeten für diesen Termin bekommen den vollen Betrag erstattet, unabhängig von den Erstattungsbedingungen.** Der Dialog der Handy-App sagt immer: **Wer bezahlt hat, bekommt den vollen Betrag erstattet, unabhängig von den Erstattungsbedingungen.**',
 						'Gib optional einen **Grund (optional)** an und drücke dann zur Bestätigung erneut **Diesen Termin absagen** oder **Beibehalten**, um abzubrechen.',
 					],
 				},
@@ -73,7 +73,7 @@ export const translation: GuideTranslation = {
 			blocks: [
 				{
 					type: 'p',
-					text: '**Diesen Termin absagen** gibt es nur bei einem wiederkehrenden Kurs. Es gibt keinen einzelnen Button, um eine ganze Serie abzusagen: Sag jeden anstehenden Termin ab, der Anmeldungen hat.',
+					text: 'Ein einmaliger Kurs hat statt **Diesen Termin absagen** die Option **Event absagen**, und sie funktioniert genauso. Um alle noch anstehenden Termine eines wiederkehrenden Kurses abzusagen, nutze **Ganze Serie absagen**, im Web und in der Handy-App an derselben Stelle: Die Serie endet, jeder kommende Termin, für den jemand zugesagt hat, wird abgesagt, und alle dafür Angemeldeten bekommen den vollen Betrag erstattet.',
 				},
 				{
 					type: 'note',
@@ -92,11 +92,11 @@ export const translation: GuideTranslation = {
 		summary: '3cde6837a6c4e13c',
 		's0.heading': '74e492d5d0df0bab',
 		's0.b0': 'ae0f2cd6ce9f9514',
-		's0.b1': '62f19ee1e9fb34c3',
+		's0.b1': '414f45f1ba737843',
 		's1.heading': 'f95356ca142cc32c',
-		's1.b0.i0': '98e1807ee36d2ae0',
-		's1.b0.i1': 'd42f61ebd1ea2829',
-		's1.b0.i2': '876f86b1b4e1070e',
+		's1.b0.i0': '84fbddbf25fdc1e6',
+		's1.b0.i1': '561b55ba1684ee16',
+		's1.b0.i2': '54bc53bf44bd6084',
 		's1.b0.i3': '4aa8c04940065d46',
 		's1.b1': '0d59321bed0664c0',
 		's2.heading': '3fb0e8cd8d1ab1a9',
@@ -108,7 +108,7 @@ export const translation: GuideTranslation = {
 		's3.b1.i2': '17e04336cbe74225',
 		's3.b2': '28dcde6e29894cdf',
 		's4.heading': '335c84d82f12cfd6',
-		's4.b0': 'bf92582fcb35608a',
+		's4.b0': 'db6a0c43f5df6a90',
 		's4.b1': 'ccac613bf1514e51',
 		's4.b2': '79b6ac5d2f43064a',
 	},

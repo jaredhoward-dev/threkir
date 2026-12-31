@@ -64,19 +64,19 @@ export const translation: GuideTranslation = {
 				{
 					type: 'steps',
 					items: [
-						'Öffne das Event im Web und wähle den Termin, den du absagen musst.',
-						'Öffne oben im Event **Aktionen für das Event** und wähle **Diesen Termin absagen**.',
+						'Öffne das Event im Web oder in der Handy-App und wähle den Termin, den du absagen musst.',
+						'Öffne im Web oben im Event **Aktionen für das Event** und wähle **Diesen Termin absagen**. Tippe in der Handy-App auf dem Bildschirm des Events auf den Button **Diesen Termin absagen**.',
 						'Gib einen **Grund (optional)** an, etwa eine überflutete Strecke oder einen Feiertag, und bestätige. Wähle **Beibehalten**, falls du es dir anders überlegst.',
 					],
 				},
 				{
 					type: 'p',
-					text: 'Alle, die für diesen Termin geantwortet haben – ob zugesagt, vielleicht oder auf der Warteliste –, bekommen eine Benachrichtigung. Der Termin zeigt **Dieser Termin wurde abgesagt.** und niemand kann mehr dafür zusagen. Um ihn zurückzuholen, öffne den Termin und wähle **Diesen Termin wiederherstellen**.',
+					text: 'Alle, die für diesen Termin geantwortet haben – ob zugesagt, vielleicht oder auf der Warteliste –, bekommen eine Benachrichtigung. Der Termin zeigt **Dieser Termin wurde abgesagt.** und niemand kann mehr dafür zusagen. Um ihn zurückzuholen, wähle **Diesen Termin wiederherstellen**: Im Web steht es unter diesem Hinweis und in der Liste **Abgesagte Termine** für Organisatoren neben jedem Termin, in der Handy-App ist es ein Button auf dem Bildschirm des abgesagten Termins. Die Terminauswahl der Handy-App zeigt abgesagte Termine nicht an: Erreichst du den Termin dort nicht mehr, stell ihn im Web wieder her.',
 				},
 				{
 					type: 'note',
 					tone: 'caution',
-					text: 'Termine absagen und wiederherstellen geht nur im Web. **Event löschen** entfernt jeden Termin der Serie, nicht nur einen.',
+					text: 'Um alle noch anstehenden Termine abzusagen, wähle **Ganze Serie absagen** – im Web unter **Aktionen für das Event**, in der Handy-App als Button auf dem Bildschirm des Events: Die Serie endet sofort, und alle, die für einen kommenden Termin geantwortet haben, werden benachrichtigt. **Event löschen** entfernt jeden Termin der Serie, nicht nur einen.',
 				},
 				{
 					type: 'note',
@@ -106,11 +106,11 @@ export const translation: GuideTranslation = {
 		's1.b2': 'e46ce793a62bda57',
 		's2.heading': 'f95356ca142cc32c',
 		's2.b0': '2836a3e020560d5f',
-		's2.b1.i0': 'db8f532e330056ff',
-		's2.b1.i1': '6bce79d8c725e50a',
+		's2.b1.i0': '72b1642f989ac9be',
+		's2.b1.i1': 'cbe87fafd53fcb4b',
 		's2.b1.i2': 'fa7eaa32d4fdc37a',
-		's2.b2': 'b34bc386e0fc3cb4',
-		's2.b3': 'c1fb4f63833b6418',
+		's2.b2': '0d7428ca01fe2621',
+		's2.b3': 'd3bced98882784f8',
 		's2.b4': 'dfb7d75cf658eb0a',
 	},
 };

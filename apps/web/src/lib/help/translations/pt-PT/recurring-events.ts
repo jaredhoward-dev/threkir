@@ -64,19 +64,19 @@ export const translation: GuideTranslation = {
 				{
 					type: 'steps',
 					items: [
-						'Abra o evento na web e escolha a data que precisa de cancelar.',
-						'Abra **Ações do evento**, no topo do evento, e selecione **Cancelar esta ocorrência**.',
+						'Abra o evento, na web ou na app do telemóvel, e escolha a data que precisa de cancelar.',
+						'Na web, abra **Ações do evento**, no topo do evento, e selecione **Cancelar esta ocorrência**. Na app do telemóvel, toque no botão **Cancelar esta ocorrência** no ecrã do evento.',
 						'Adicione um **Motivo (opcional)**, como um percurso inundado ou um feriado, e confirme. Selecione **Manter** se mudar de ideias.',
 					],
 				},
 				{
 					type: 'p',
-					text: 'Todas as pessoas que confirmaram presença nessa data, seja como confirmadas, talvez ou na lista de espera, recebem uma notificação. A data mostra **Esta ocorrência foi cancelada.** e ninguém pode confirmar presença nela. Para a repor, abra a data e selecione **Restabelecer esta ocorrência**.',
+					text: 'Todas as pessoas que confirmaram presença nessa data, seja como confirmadas, talvez ou na lista de espera, recebem uma notificação. A data mostra **Esta ocorrência foi cancelada.** e ninguém pode confirmar presença nela. Para a repor, selecione **Restabelecer esta ocorrência**: na web está por baixo dessa mensagem e ao lado de cada data na lista **Ocorrências canceladas**, que os organizadores veem, e na app do telemóvel é um botão no ecrã da data cancelada. O seletor de datas da app do telemóvel não mostra datas canceladas, por isso, se já não conseguir chegar à data por aí, restabeleça-a na web.',
 				},
 				{
 					type: 'note',
 					tone: 'caution',
-					text: 'Cancelar e restabelecer uma data só é possível na web. **Eliminar evento** remove todas as ocorrências da série, não apenas uma.',
+					text: 'Para cancelar todas as datas que faltam, selecione **Cancelar a série inteira**, que está em **Ações do evento** na web e é um botão no ecrã do evento na app do telemóvel: a série termina nesse momento e todas as pessoas que responderam a uma data futura são avisadas. **Eliminar evento** remove todas as ocorrências da série, não apenas uma.',
 				},
 				{
 					type: 'note',
@@ -106,11 +106,11 @@ export const translation: GuideTranslation = {
 		's1.b2': 'e46ce793a62bda57',
 		's2.heading': 'f95356ca142cc32c',
 		's2.b0': '2836a3e020560d5f',
-		's2.b1.i0': 'db8f532e330056ff',
-		's2.b1.i1': '6bce79d8c725e50a',
+		's2.b1.i0': '72b1642f989ac9be',
+		's2.b1.i1': 'cbe87fafd53fcb4b',
 		's2.b1.i2': 'fa7eaa32d4fdc37a',
-		's2.b2': 'b34bc386e0fc3cb4',
-		's2.b3': 'c1fb4f63833b6418',
+		's2.b2': '0d7428ca01fe2621',
+		's2.b3': 'd3bced98882784f8',
 		's2.b4': 'dfb7d75cf658eb0a',
 	},
 };

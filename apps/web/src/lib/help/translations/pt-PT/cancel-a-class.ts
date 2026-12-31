@@ -15,7 +15,7 @@ export const translation: GuideTranslation = {
 				},
 				{
 					type: 'p',
-					text: 'Cancelar cabe aos administradores e organizadores de eventos do clube, e faz-se na web. As aulas gratuitas cancelam-se da mesma forma, apenas sem reembolsos.',
+					text: 'Cancelar cabe aos administradores e organizadores de eventos do clube, na web ou na app do telemóvel. As aulas gratuitas cancelam-se da mesma forma, apenas sem reembolsos.',
 				},
 			],
 		},
@@ -25,9 +25,9 @@ export const translation: GuideTranslation = {
 				{
 					type: 'steps',
 					items: [
-						'Abra a aula na web. Se se repetir, use **Escolha uma ocorrência** para escolher a data que vai cancelar.',
-						'Abra **Ações do evento**, no topo da aula, e prima **Cancelar esta ocorrência**.',
-						'A caixa de diálogo explica que só esta ocorrência é cancelada e que o resto da série não é afetado. Numa aula paga, acrescenta: **Todas as pessoas inscritas nesta ocorrência são reembolsadas na totalidade, seja qual for a política de reembolso.**',
+						'Abra a aula, na web ou na app do telemóvel. Se se repetir, use **Escolha uma ocorrência** para escolher a data que vai cancelar.',
+						'Na web, abra **Ações do evento**, no topo da aula, e prima **Cancelar esta ocorrência**. Na app do telemóvel, toque no botão **Cancelar esta ocorrência** no ecrã da aula.',
+						'A caixa de diálogo explica que só esta ocorrência é cancelada e que o resto da série não é afetado. Na web, numa aula paga, acrescenta: **Todas as pessoas inscritas nesta ocorrência são reembolsadas na totalidade, seja qual for a política de reembolso.** A caixa de diálogo da app do telemóvel diz sempre: **Quem pagou é reembolsado na totalidade, seja qual for a política de reembolso.**',
 						'Se quiser, adicione um **Motivo (opcional)** e prima de novo **Cancelar esta ocorrência** para confirmar, ou **Manter** para desistir.',
 					],
 				},
@@ -73,7 +73,7 @@ export const translation: GuideTranslation = {
 			blocks: [
 				{
 					type: 'p',
-					text: '**Cancelar esta ocorrência** só é oferecido numa aula recorrente. Não há um botão único para cancelar uma série inteira: cancele cada ocorrência futura que tenha inscrições.',
+					text: 'Uma aula única tem **Cancelar evento** em vez de **Cancelar esta ocorrência**, e funciona da mesma forma. Para cancelar todas as datas que faltam de uma aula recorrente, use **Cancelar a série inteira**, no mesmo sítio na web e na app do telemóvel: a série termina, cada próxima ocorrência a que alguém respondeu é cancelada e todas as pessoas inscritas numa delas são reembolsadas na totalidade.',
 				},
 				{
 					type: 'note',
@@ -92,11 +92,11 @@ export const translation: GuideTranslation = {
 		summary: '3cde6837a6c4e13c',
 		's0.heading': '74e492d5d0df0bab',
 		's0.b0': 'ae0f2cd6ce9f9514',
-		's0.b1': '62f19ee1e9fb34c3',
+		's0.b1': '414f45f1ba737843',
 		's1.heading': 'f95356ca142cc32c',
-		's1.b0.i0': '98e1807ee36d2ae0',
-		's1.b0.i1': 'd42f61ebd1ea2829',
-		's1.b0.i2': '876f86b1b4e1070e',
+		's1.b0.i0': '84fbddbf25fdc1e6',
+		's1.b0.i1': '561b55ba1684ee16',
+		's1.b0.i2': '54bc53bf44bd6084',
 		's1.b0.i3': '4aa8c04940065d46',
 		's1.b1': '0d59321bed0664c0',
 		's2.heading': '3fb0e8cd8d1ab1a9',
@@ -108,7 +108,7 @@ export const translation: GuideTranslation = {
 		's3.b1.i2': '17e04336cbe74225',
 		's3.b2': '28dcde6e29894cdf',
 		's4.heading': '335c84d82f12cfd6',
-		's4.b0': 'bf92582fcb35608a',
+		's4.b0': 'db6a0c43f5df6a90',
 		's4.b1': 'ccac613bf1514e51',
 		's4.b2': '79b6ac5d2f43064a',
 	},

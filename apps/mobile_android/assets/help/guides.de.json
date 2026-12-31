@@ -971,19 +971,19 @@
           {
             "type": "steps",
             "items": [
-              "Öffne das Event im Web und wähle den Termin, den du absagen musst.",
-              "Öffne oben im Event **Aktionen für das Event** und wähle **Diesen Termin absagen**.",
+              "Öffne das Event im Web oder in der Handy-App und wähle den Termin, den du absagen musst.",
+              "Öffne im Web oben im Event **Aktionen für das Event** und wähle **Diesen Termin absagen**. Tippe in der Handy-App auf dem Bildschirm des Events auf den Button **Diesen Termin absagen**.",
               "Gib einen **Grund (optional)** an, etwa eine überflutete Strecke oder einen Feiertag, und bestätige. Wähle **Beibehalten**, falls du es dir anders überlegst."
             ]
           },
           {
             "type": "p",
-            "text": "Alle, die für diesen Termin geantwortet haben – ob zugesagt, vielleicht oder auf der Warteliste –, bekommen eine Benachrichtigung. Der Termin zeigt **Dieser Termin wurde abgesagt.** und niemand kann mehr dafür zusagen. Um ihn zurückzuholen, öffne den Termin und wähle **Diesen Termin wiederherstellen**."
+            "text": "Alle, die für diesen Termin geantwortet haben – ob zugesagt, vielleicht oder auf der Warteliste –, bekommen eine Benachrichtigung. Der Termin zeigt **Dieser Termin wurde abgesagt.** und niemand kann mehr dafür zusagen. Um ihn zurückzuholen, wähle **Diesen Termin wiederherstellen**: Im Web steht es unter diesem Hinweis und in der Liste **Abgesagte Termine** für Organisatoren neben jedem Termin, in der Handy-App ist es ein Button auf dem Bildschirm des abgesagten Termins. Die Terminauswahl der Handy-App zeigt abgesagte Termine nicht an: Erreichst du den Termin dort nicht mehr, stell ihn im Web wieder her."
           },
           {
             "type": "note",
             "tone": "caution",
-            "text": "Termine absagen und wiederherstellen geht nur im Web. **Event löschen** entfernt jeden Termin der Serie, nicht nur einen."
+            "text": "Um alle noch anstehenden Termine abzusagen, wähle **Ganze Serie absagen** – im Web unter **Aktionen für das Event**, in der Handy-App als Button auf dem Bildschirm des Events: Die Serie endet sofort, und alle, die für einen kommenden Termin geantwortet haben, werden benachrichtigt. **Event löschen** entfernt jeden Termin der Serie, nicht nur einen."
           },
           {
             "type": "note",
@@ -1297,7 +1297,9 @@
       "paid-rail-live"
     ],
     "platforms": [
-      "web"
+      "web",
+      "android",
+      "ios"
     ],
     "routes": [
       "/clubs/[slug]/events/[id]"
@@ -1313,7 +1315,7 @@
           },
           {
             "type": "p",
-            "text": "Absagen können Admins und Eventorganisatoren des Clubs, und zwar im Web. Kostenlose Kurse sagst du genauso ab, nur ohne Erstattungen."
+            "text": "Absagen können Admins und Eventorganisatoren des Clubs, im Web oder in der Handy-App. Kostenlose Kurse sagst du genauso ab, nur ohne Erstattungen."
           }
         ]
       },
@@ -1323,9 +1325,9 @@
           {
             "type": "steps",
             "items": [
-              "Öffne den Kurs im Web. Wiederholt er sich, wähle mit **Termin auswählen** das Datum, das du absagst.",
-              "Öffne oben im Kurs **Aktionen für das Event** und drücke **Diesen Termin absagen**.",
-              "Der Dialog erklärt, dass nur dieser Termin abgesagt wird und der Rest der Serie unberührt bleibt. Bei einem bezahlten Kurs ergänzt er: **Alle Angemeldeten für diesen Termin bekommen den vollen Betrag erstattet, unabhängig von den Erstattungsbedingungen.**",
+              "Öffne den Kurs im Web oder in der Handy-App. Wiederholt er sich, wähle mit **Termin auswählen** das Datum, das du absagst.",
+              "Öffne im Web oben im Kurs **Aktionen für das Event** und drücke **Diesen Termin absagen**. Tippe in der Handy-App auf dem Bildschirm des Kurses auf den Button **Diesen Termin absagen**.",
+              "Der Dialog erklärt, dass nur dieser Termin abgesagt wird und der Rest der Serie unberührt bleibt. Im Web ergänzt er bei einem bezahlten Kurs: **Alle Angemeldeten für diesen Termin bekommen den vollen Betrag erstattet, unabhängig von den Erstattungsbedingungen.** Der Dialog der Handy-App sagt immer: **Wer bezahlt hat, bekommt den vollen Betrag erstattet, unabhängig von den Erstattungsbedingungen.**",
               "Gib optional einen **Grund (optional)** an und drücke dann zur Bestätigung erneut **Diesen Termin absagen** oder **Beibehalten**, um abzubrechen."
             ]
           },
@@ -1371,7 +1373,7 @@
         "blocks": [
           {
             "type": "p",
-            "text": "**Diesen Termin absagen** gibt es nur bei einem wiederkehrenden Kurs. Es gibt keinen einzelnen Button, um eine ganze Serie abzusagen: Sag jeden anstehenden Termin ab, der Anmeldungen hat."
+            "text": "Ein einmaliger Kurs hat statt **Diesen Termin absagen** die Option **Event absagen**, und sie funktioniert genauso. Um alle noch anstehenden Termine eines wiederkehrenden Kurses abzusagen, nutze **Ganze Serie absagen**, im Web und in der Handy-App an derselben Stelle: Die Serie endet, jeder kommende Termin, für den jemand zugesagt hat, wird abgesagt, und alle dafür Angemeldeten bekommen den vollen Betrag erstattet."
           },
           {
             "type": "note",

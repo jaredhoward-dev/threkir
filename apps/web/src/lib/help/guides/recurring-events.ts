@@ -69,19 +69,19 @@ export const guide: Guide = {
 				{
 					type: 'steps',
 					items: [
-						'Open the event on the web and pick the date you need to cancel.',
-						'Open **Event actions** at the top of the event and select **Cancel this occurrence**.',
+						'Open the event, on the web or in the phone app, and pick the date you need to cancel.',
+						'On the web, open **Event actions** at the top of the event and select **Cancel this occurrence**. In the phone app, tap the **Cancel this occurrence** button on the event\'s screen.',
 						'Add a **Reason (optional)**, such as a flooded course or a public holiday, and confirm. Select **Keep it** if you change your mind.',
 					],
 				},
 				{
 					type: 'p',
-					text: 'Everyone who RSVP\'d to that date, whether going, maybe or waitlisted, gets a notification. The date shows **This occurrence was cancelled.** and nobody can RSVP to it. To bring it back, open the date and select **Reinstate this occurrence**.',
+					text: 'Everyone who RSVP\'d to that date, whether going, maybe or waitlisted, gets a notification. The date shows **This occurrence was cancelled.** and nobody can RSVP to it. To bring it back, select **Reinstate this occurrence**: on the web it is under that message and next to each date in the organiser\'s **Cancelled occurrences** list, and in the phone app it is a button on the cancelled date\'s screen. The phone\'s date picker leaves out a cancelled date, so if you can no longer reach it there, reinstate it on the web.',
 				},
 				{
 					type: 'note',
 					tone: 'caution',
-					text: 'Cancelling and reinstating a date is web-only. **Delete event** removes every occurrence of the series, not just one.',
+					text: 'To call off every date still to come, select **Cancel the whole series**, which is in **Event actions** on the web and a button on the event\'s screen in the phone app: the series ends now, and everyone who RSVP\'d to an upcoming date is notified. **Delete event** removes every occurrence of the series, not just one.',
 				},
 				{
 					type: 'note',

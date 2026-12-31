@@ -971,19 +971,19 @@
           {
             "type": "steps",
             "items": [
-              "Abre el evento en la web y elige la fecha que tienes que cancelar.",
-              "Abre **Acciones del evento**, en la parte superior del evento, y selecciona **Cancelar esta ocurrencia**.",
+              "Abre el evento, en la web o en la app móvil, y elige la fecha que tienes que cancelar.",
+              "En la web, abre **Acciones del evento**, en la parte superior del evento, y selecciona **Cancelar esta ocurrencia**. En la app móvil, toca el botón **Cancelar esta ocurrencia** en la pantalla del evento.",
               "Añade un **Motivo (opcional)**, como un recorrido inundado o un día festivo, y confirma. Selecciona **Mantener** si cambias de opinión."
             ]
           },
           {
             "type": "p",
-            "text": "Todas las personas que confirmaron su asistencia a esa fecha, tanto si iban, como si respondieron quizás o estaban en lista de espera, reciben una notificación. La fecha muestra **Esta ocurrencia se canceló.** y nadie puede confirmar asistencia a ella. Para recuperarla, abre la fecha y selecciona **Restablecer esta ocurrencia**."
+            "text": "Todas las personas que confirmaron su asistencia a esa fecha, tanto si iban, como si respondieron quizás o estaban en lista de espera, reciben una notificación. La fecha muestra **Esta ocurrencia se canceló.** y nadie puede confirmar asistencia a ella. Para recuperarla, selecciona **Restablecer esta ocurrencia**: en la web está debajo de ese mensaje y junto a cada fecha en la lista **Sesiones canceladas** que ven los organizadores, y en la app móvil es un botón en la pantalla de la fecha cancelada. El selector de fechas de la app móvil no muestra las fechas canceladas, así que, si ya no puedes llegar a ella desde ahí, restablécela en la web."
           },
           {
             "type": "note",
             "tone": "caution",
-            "text": "Cancelar y restablecer una fecha solo se puede hacer en la web. **Eliminar evento** elimina todas las ocurrencias de la serie, no solo una."
+            "text": "Para cancelar todas las fechas que quedan, selecciona **Cancelar toda la serie**, que está en **Acciones del evento** en la web y es un botón en la pantalla del evento en la app móvil: la serie termina en ese momento y se avisa a todas las personas que respondieron a una fecha próxima. **Eliminar evento** elimina todas las ocurrencias de la serie, no solo una."
           },
           {
             "type": "note",
@@ -1297,7 +1297,9 @@
       "paid-rail-live"
     ],
     "platforms": [
-      "web"
+      "web",
+      "android",
+      "ios"
     ],
     "routes": [
       "/clubs/[slug]/events/[id]"
@@ -1313,7 +1315,7 @@
           },
           {
             "type": "p",
-            "text": "Cancelar es cosa de los administradores y organizadores de eventos del club, y se hace en la web. Las clases gratuitas se cancelan igual, solo que sin reembolsos."
+            "text": "Cancelar es cosa de los administradores y organizadores de eventos del club, en la web o en la app móvil. Las clases gratuitas se cancelan igual, solo que sin reembolsos."
           }
         ]
       },
@@ -1323,9 +1325,9 @@
           {
             "type": "steps",
             "items": [
-              "Abre la clase en la web. Si se repite, usa **Elige una ocurrencia** para escoger la fecha que vas a cancelar.",
-              "Abre **Acciones del evento**, en la parte superior de la clase, y pulsa **Cancelar esta ocurrencia**.",
-              "El cuadro de diálogo explica que solo se cancela esta ocurrencia y que el resto de la serie no se ve afectado. En una clase de pago añade: **Todas las personas inscritas en esta ocurrencia reciben el reembolso completo, sea cual sea la política de reembolso.**",
+              "Abre la clase, en la web o en la app móvil. Si se repite, usa **Elige una ocurrencia** para escoger la fecha que vas a cancelar.",
+              "En la web, abre **Acciones del evento**, en la parte superior de la clase, y pulsa **Cancelar esta ocurrencia**. En la app móvil, toca el botón **Cancelar esta ocurrencia** en la pantalla de la clase.",
+              "El cuadro de diálogo explica que solo se cancela esta ocurrencia y que el resto de la serie no se ve afectado. En la web, en una clase de pago añade: **Todas las personas inscritas en esta ocurrencia reciben el reembolso completo, sea cual sea la política de reembolso.** El cuadro de diálogo de la app móvil siempre dice: **Quien haya pagado recibe el reembolso completo, sea cual sea la política de reembolso.**",
               "Si quieres, añade un **Motivo (opcional)** y vuelve a pulsar **Cancelar esta ocurrencia** para confirmar, o **Mantener** para echarte atrás."
             ]
           },
@@ -1371,7 +1373,7 @@
         "blocks": [
           {
             "type": "p",
-            "text": "**Cancelar esta ocurrencia** solo se ofrece en una clase que se repite. No hay un único botón para cancelar una serie completa: cancela cada próxima ocurrencia que tenga inscripciones."
+            "text": "Una clase única tiene **Cancelar evento** en lugar de **Cancelar esta ocurrencia**, y funciona igual. Para cancelar todas las fechas que quedan de una clase que se repite, usa **Cancelar toda la serie**, en el mismo sitio en la web y en la app móvil: la serie termina, se cancela cada próxima ocurrencia a la que alguien respondió y todas las personas inscritas en alguna reciben el reembolso completo."
           },
           {
             "type": "note",

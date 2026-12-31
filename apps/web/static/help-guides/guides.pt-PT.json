@@ -971,19 +971,19 @@
           {
             "type": "steps",
             "items": [
-              "Abra o evento na web e escolha a data que precisa de cancelar.",
-              "Abra **Ações do evento**, no topo do evento, e selecione **Cancelar esta ocorrência**.",
+              "Abra o evento, na web ou na app do telemóvel, e escolha a data que precisa de cancelar.",
+              "Na web, abra **Ações do evento**, no topo do evento, e selecione **Cancelar esta ocorrência**. Na app do telemóvel, toque no botão **Cancelar esta ocorrência** no ecrã do evento.",
               "Adicione um **Motivo (opcional)**, como um percurso inundado ou um feriado, e confirme. Selecione **Manter** se mudar de ideias."
             ]
           },
           {
             "type": "p",
-            "text": "Todas as pessoas que confirmaram presença nessa data, seja como confirmadas, talvez ou na lista de espera, recebem uma notificação. A data mostra **Esta ocorrência foi cancelada.** e ninguém pode confirmar presença nela. Para a repor, abra a data e selecione **Restabelecer esta ocorrência**."
+            "text": "Todas as pessoas que confirmaram presença nessa data, seja como confirmadas, talvez ou na lista de espera, recebem uma notificação. A data mostra **Esta ocorrência foi cancelada.** e ninguém pode confirmar presença nela. Para a repor, selecione **Restabelecer esta ocorrência**: na web está por baixo dessa mensagem e ao lado de cada data na lista **Ocorrências canceladas**, que os organizadores veem, e na app do telemóvel é um botão no ecrã da data cancelada. O seletor de datas da app do telemóvel não mostra datas canceladas, por isso, se já não conseguir chegar à data por aí, restabeleça-a na web."
           },
           {
             "type": "note",
             "tone": "caution",
-            "text": "Cancelar e restabelecer uma data só é possível na web. **Eliminar evento** remove todas as ocorrências da série, não apenas uma."
+            "text": "Para cancelar todas as datas que faltam, selecione **Cancelar a série inteira**, que está em **Ações do evento** na web e é um botão no ecrã do evento na app do telemóvel: a série termina nesse momento e todas as pessoas que responderam a uma data futura são avisadas. **Eliminar evento** remove todas as ocorrências da série, não apenas uma."
           },
           {
             "type": "note",
@@ -1297,7 +1297,9 @@
       "paid-rail-live"
     ],
     "platforms": [
-      "web"
+      "web",
+      "android",
+      "ios"
     ],
     "routes": [
       "/clubs/[slug]/events/[id]"
@@ -1313,7 +1315,7 @@
           },
           {
             "type": "p",
-            "text": "Cancelar cabe aos administradores e organizadores de eventos do clube, e faz-se na web. As aulas gratuitas cancelam-se da mesma forma, apenas sem reembolsos."
+            "text": "Cancelar cabe aos administradores e organizadores de eventos do clube, na web ou na app do telemóvel. As aulas gratuitas cancelam-se da mesma forma, apenas sem reembolsos."
           }
         ]
       },
@@ -1323,9 +1325,9 @@
           {
             "type": "steps",
             "items": [
-              "Abra a aula na web. Se se repetir, use **Escolha uma ocorrência** para escolher a data que vai cancelar.",
-              "Abra **Ações do evento**, no topo da aula, e prima **Cancelar esta ocorrência**.",
-              "A caixa de diálogo explica que só esta ocorrência é cancelada e que o resto da série não é afetado. Numa aula paga, acrescenta: **Todas as pessoas inscritas nesta ocorrência são reembolsadas na totalidade, seja qual for a política de reembolso.**",
+              "Abra a aula, na web ou na app do telemóvel. Se se repetir, use **Escolha uma ocorrência** para escolher a data que vai cancelar.",
+              "Na web, abra **Ações do evento**, no topo da aula, e prima **Cancelar esta ocorrência**. Na app do telemóvel, toque no botão **Cancelar esta ocorrência** no ecrã da aula.",
+              "A caixa de diálogo explica que só esta ocorrência é cancelada e que o resto da série não é afetado. Na web, numa aula paga, acrescenta: **Todas as pessoas inscritas nesta ocorrência são reembolsadas na totalidade, seja qual for a política de reembolso.** A caixa de diálogo da app do telemóvel diz sempre: **Quem pagou é reembolsado na totalidade, seja qual for a política de reembolso.**",
               "Se quiser, adicione um **Motivo (opcional)** e prima de novo **Cancelar esta ocorrência** para confirmar, ou **Manter** para desistir."
             ]
           },
@@ -1371,7 +1373,7 @@
         "blocks": [
           {
             "type": "p",
-            "text": "**Cancelar esta ocorrência** só é oferecido numa aula recorrente. Não há um botão único para cancelar uma série inteira: cancele cada ocorrência futura que tenha inscrições."
+            "text": "Uma aula única tem **Cancelar evento** em vez de **Cancelar esta ocorrência**, e funciona da mesma forma. Para cancelar todas as datas que faltam de uma aula recorrente, use **Cancelar a série inteira**, no mesmo sítio na web e na app do telemóvel: a série termina, cada próxima ocorrência a que alguém respondeu é cancelada e todas as pessoas inscritas numa delas são reembolsadas na totalidade."
           },
           {
             "type": "note",
