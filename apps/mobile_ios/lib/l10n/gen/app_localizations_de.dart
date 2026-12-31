@@ -3176,7 +3176,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get runPreRunSearchingHint =>
-      'Freie Sicht zum Himmel beschleunigt die Ortung. Du kannst jetzt starten: Route und Distanz beginnen mit der ersten Ortung.';
+      'Freie Sicht zum Himmel beschleunigt die Ortung. Du kannst jetzt starten: GPS-Aufzeichnung und Distanz beginnen mit der ersten Ortung.';
 
   @override
   String get runPreRunSearchingCanStart =>

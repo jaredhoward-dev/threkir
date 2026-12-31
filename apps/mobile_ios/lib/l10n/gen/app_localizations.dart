@@ -4835,10 +4835,10 @@ abstract class AppLocalizations {
   /// **'Searching for GPS…'**
   String get runPreRunSearching;
 
-  /// Idle Run page: hint under Searching for GPS; also says Start is safe and that the measured route and distance begin at the first fix
+  /// Idle Run page: hint under Searching for GPS; also says Start is safe and that the measured GPS track (the line being recorded, not a saved route) and distance begin at the first fix
   ///
   /// In en, this message translates to:
-  /// **'A clear view of the sky gets a fix faster. You can start now: the route and distance begin at the first fix.'**
+  /// **'A clear view of the sky gets a fix faster. You can start now: the GPS track and distance begin at the first fix.'**
   String get runPreRunSearchingHint;
 
   /// Idle Run page map chip while location is on and no current GPS fix has arrived: Start is safe to press, the run begins and GPS joins when it finds the runner

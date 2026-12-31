@@ -3134,7 +3134,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get runPreRunSearchingHint =>
-      'A clear view of the sky gets a fix faster. You can start now: the route and distance begin at the first fix.';
+      'A clear view of the sky gets a fix faster. You can start now: the GPS track and distance begin at the first fix.';
 
   @override
   String get runPreRunSearchingCanStart =>

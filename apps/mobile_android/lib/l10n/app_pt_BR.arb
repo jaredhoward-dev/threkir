@@ -800,7 +800,7 @@
   "runPreRunPermissionBlockedTitle": "O acesso à localização está bloqueado",
   "runPreRunPermissionBlockedBody": "O acesso à localização está desativado para este app. Permita nas configurações para gravar seu trajeto, distância e ritmo. Sem ele, a corrida grava só o tempo.",
   "runPreRunSearching": "Procurando GPS…",
-  "runPreRunSearchingHint": "Com o céu à vista, o GPS encontra o sinal mais rápido. Você já pode começar: o trajeto e a distância começam no primeiro sinal.",
+  "runPreRunSearchingHint": "Com o céu à vista, o GPS encontra o sinal mais rápido. Você já pode começar: o trajeto de GPS e a distância começam no primeiro sinal.",
   "runPreRunSearchingCanStart": "Procurando GPS · você já pode começar",
   "runPreRunIndoorsLink": "Vai correr em ambiente fechado?",
   "runPreRunIndoorsArmed": "Corrida em ambiente fechado: sem mapa, distância pelos seus passos",

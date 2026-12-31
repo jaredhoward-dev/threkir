@@ -3936,9 +3936,9 @@
   "@runPreRunSearching": {
     "description": "Idle Run page: location is allowed and on, and no current GPS fix has arrived yet"
   },
-  "runPreRunSearchingHint": "A clear view of the sky gets a fix faster. You can start now: the route and distance begin at the first fix.",
+  "runPreRunSearchingHint": "A clear view of the sky gets a fix faster. You can start now: the GPS track and distance begin at the first fix.",
   "@runPreRunSearchingHint": {
-    "description": "Idle Run page: hint under Searching for GPS; also says Start is safe and that the measured route and distance begin at the first fix"
+    "description": "Idle Run page: hint under Searching for GPS; also says Start is safe and that the measured GPS track (the line being recorded, not a saved route) and distance begin at the first fix"
   },
   "runPreRunSearchingCanStart": "Searching for GPS · you can start now",
   "@runPreRunSearchingCanStart": {
