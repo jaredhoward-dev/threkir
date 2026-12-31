@@ -19,6 +19,7 @@ import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/local_route_store.dart';
 import '../lib/local_run_store.dart';
 import '../lib/main.dart' show pendingArmRunWithRoute;
+import '../lib/park_course_cache.dart';
 import '../lib/preferences.dart';
 import '../lib/race_controller.dart';
 import '../lib/run_route_request.dart';
@@ -1480,8 +1481,26 @@ void main() {
     const failed =
         "Couldn't load this course. Check your connection and try again.";
 
-    // A failed read falls back to the copy kept on the phone, which these
-    // cases keep in a folder of their own, empty.
+    // A failed read falls back to the copy kept on the phone, which each of
+    // these cases keeps in a folder of its own, empty, so no case reads a
+    // course an earlier one saved.
+    late Directory courseCacheDir;
+    late ParkCourseCache sharedCourseCache;
+
+    setUp(() {
+      sharedCourseCache = ParkCourseCache.instance;
+      courseCacheDir =
+          Directory.systemTemp.createTempSync('run_screen_idle_courses_');
+      ParkCourseCache.instance =
+          ParkCourseCache(directory: () async => courseCacheDir);
+    });
+
+    tearDown(() {
+      ParkCourseCache.instance = sharedCourseCache;
+      if (courseCacheDir.existsSync()) {
+        courseCacheDir.deleteSync(recursive: true);
+      }
+    });
 
     String? runNotice(WidgetTester tester) {
       final f = find.descendant(
