@@ -24087,6 +24087,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'Rien n\'a pu être rétabli. Ces courses sont déjà faites ou ont changé.';
 
   @override
+  String get planAdjustCoachTold =>
+      'Votre coach est informé de ce changement et peut le voir.';
+
+  @override
   String planAdjustState(String day, String workout) {
     return '$day · $workout';
   }

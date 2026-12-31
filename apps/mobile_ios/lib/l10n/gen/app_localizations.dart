@@ -36560,6 +36560,12 @@ abstract class AppLocalizations {
   /// **'Nothing could be put back. Those runs are already done or have changed.'**
   String get planAdjustKeptNone;
 
+  /// On the plan adjustment card of a plan a coach assigned, while that coach is still linked: the coach is notified of the change and can read it
+  ///
+  /// In en, this message translates to:
+  /// **'Your coach is told about this change and can see it.'**
+  String get planAdjustCoachTold;
+
   /// A run as the free runner's line names it: the weekday + date, then the kind and distance
   ///
   /// In en, this message translates to:

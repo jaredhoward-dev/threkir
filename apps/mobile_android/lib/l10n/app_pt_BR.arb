@@ -6330,6 +6330,7 @@
   "planAdjustKept": "A sua semana original está de volta.",
   "planAdjustKeptSome": "{total, plural, =1{Restauradas: {restored} de 1 corrida.} other{Restauradas: {restored} de {total} corridas.}} As outras já foram feitas ou mudaram.",
   "planAdjustKeptNone": "Não foi possível restaurar nada. Essas corridas já foram feitas ou mudaram.",
+  "planAdjustCoachTold": "Seu treinador é avisado desta mudança e pode vê-la.",
   "planAdjustState": "{day} · {workout}",
   "planAdjustKeepFailed": "Não foi possível restaurar a sua semana original: {error}",
   "planAdjustFailed": "Não foi possível ajustar o seu plano: {error}",

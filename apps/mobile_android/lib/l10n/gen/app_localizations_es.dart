@@ -24011,6 +24011,10 @@ class AppLocalizationsEs extends AppLocalizations {
       'No se pudo recuperar nada. Esas carreras ya están hechas o han cambiado.';
 
   @override
+  String get planAdjustCoachTold =>
+      'Tu entrenador recibe un aviso de este cambio y puede verlo.';
+
+  @override
   String planAdjustState(String day, String workout) {
     return '$day · $workout';
   }

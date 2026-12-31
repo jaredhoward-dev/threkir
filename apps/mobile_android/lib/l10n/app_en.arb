@@ -30339,6 +30339,10 @@
   "@planAdjustKeptNone": {
     "description": "Banner after Keep the original week found nothing it could put back"
   },
+  "planAdjustCoachTold": "Your coach is told about this change and can see it.",
+  "@planAdjustCoachTold": {
+    "description": "On the plan adjustment card of a plan a coach assigned, while that coach is still linked: the coach is notified of the change and can read it"
+  },
   "planAdjustState": "{day} · {workout}",
   "@planAdjustState": {
     "description": "A run as the free runner's line names it: the weekday + date, then the kind and distance",
