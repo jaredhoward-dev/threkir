@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-import { acceptCookieConsent } from '../fixtures/helpers';
+import { acceptCookieConsent, setStorageOnLoad } from '../fixtures/helpers';
 import { itemsWiderThanScreen, openAtTextSize } from '../fixtures/large-text';
 import { BLANK_TILE, FALLBACK_TILE_ORIGINS } from '../fixtures/map-tiles';
 import { MIN_MAIN_NODES, STATIC_ROUTES } from '../fixtures/reflow';
@@ -117,7 +117,7 @@ test.describe('the Coach page on a narrow screen', () => {
 				context
 			}) => {
 				await acceptCookieConsent(context);
-				await page.addInitScript((l) => localStorage.setItem('locale', l), locale);
+				await setStorageOnLoad(page, { local: { locale } });
 				await page.setViewportSize({ width, height: 640 });
 				await openAtTextSize(page, '/messages/coach', px);
 				await expect(page.locator('.guided-all')).toBeVisible({ timeout: 15_000 });
@@ -136,7 +136,7 @@ test.describe('the Coach page on a narrow screen', () => {
 
 		test(`every chip and its menu is inside the chat, in ${locale}`, async ({ page, context }) => {
 			await acceptCookieConsent(context);
-			await page.addInitScript((l) => localStorage.setItem('locale', l), locale);
+			await setStorageOnLoad(page, { local: { locale } });
 			await openAtTextSize(page, '/messages/coach', 32);
 			const strip = page.locator('.context-strip');
 			await expect(strip.locator('a.chip').first()).toBeVisible({ timeout: 15_000 });
