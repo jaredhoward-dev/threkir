@@ -2707,6 +2707,8 @@ export const messages = {
 	"settingsIntegrations.stravaZipImportDroppedPhotos": "{photos, plural, one {# photo non importée} other {# photos non importées}} (limite de 10 par activité).",
 	"settingsIntegrations.garminImport": "Import Garmin : {imported} nouvelles, {skipped} déjà présentes.",
 	"settingsIntegrations.garminImportWithFailed": "Import Garmin : {imported} nouvelles, {skipped} déjà présentes, {failed} échouées.",
+	"settingsIntegrations.garminOtherSports": "{count, plural, one {# activité a été laissée de côté, car Threkir n'enregistre pas ce sport.} other {# activités ont été laissées de côté, car Threkir n'enregistre pas ces sports.}}",
+	"settingsIntegrations.garminNoActivity": "{count, plural, one {# fichier ne contenait aucune activité, il n'y avait donc rien à en importer.} other {# fichiers ne contenaient aucune activité, il n'y avait donc rien à en importer.}}",
 	"settingsIntegrations.stravaZipImportFailed": "Échec de l'import du zip Strava : {error}",
 	"settingsIntegrations.garminImportFailed": "Échec de l'import Garmin : {error}",
 	"importRefusal.notSignedIn": "Vous êtes déconnecté. Reconnectez-vous, puis relancez l'import.",

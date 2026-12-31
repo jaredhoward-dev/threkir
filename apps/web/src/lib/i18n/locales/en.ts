@@ -2723,6 +2723,8 @@ export const en = {
 	"settingsIntegrations.stravaZipImportDroppedPhotos": "{photos, plural, one {# photo} other {# photos}} not imported (limit 10 per activity).",
 	"settingsIntegrations.garminImport": "Garmin import: {imported} new, {skipped} already present.",
 	"settingsIntegrations.garminImportWithFailed": "Garmin import: {imported} new, {skipped} already present, {failed} failed.",
+	"settingsIntegrations.garminOtherSports": "{count, plural, one {# activity was left out because Threkir doesn't record its sport.} other {# activities were left out because Threkir doesn't record their sports.}}",
+	"settingsIntegrations.garminNoActivity": "{count, plural, one {# file had no activity in it, so there was nothing to import from it.} other {# files had no activity in them, so there was nothing to import from them.}}",
 	"settingsIntegrations.stravaZipImportFailed": "Strava zip import failed: {error}",
 	"settingsIntegrations.garminImportFailed": "Garmin import failed: {error}",
 	"importRefusal.notSignedIn": "You're signed out. Sign in again, then start the import over.",

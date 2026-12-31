@@ -91,6 +91,8 @@ export interface ActivityFile {
 	loneFix: boolean;
 	/** The id of the run this app wrote the file from; null for any other file. */
 	exportedRunId: string | null;
+	/** The tracks this one recording was joined from, when `parseActivities` joined several. */
+	parts?: ActivityFile[];
 }
 
 /**
@@ -168,52 +170,140 @@ export function tcxIndoorSummary(activity: XmlLike): TcxIndoorSummary {
 }
 
 /**
- * Read one activity's own file out of an export. Where `parseRouteFile`
+ * Read the one activity a file stands for, as a row of a Strava export names
+ * it: the first with a position in it, else the first. Where `parseRouteFile`
  * refuses a file with no positions, because a route needs a line, a treadmill
  * run has none and is still a run. A file that is not readable XML still
  * throws, so a damaged member is never taken for an indoor one.
  */
 export async function parseActivityFile(file: File): Promise<ActivityFile> {
+	const activities = await readActivities(file);
+	return activities.find((a) => a.route !== null || a.loneFix) ?? activities[0];
+}
+
+/**
+ * Read every activity a file holds: each GPX `<trk>` and each TCX `<Activity>`,
+ * in file order, never none. Tracks that are one recording cut in two are
+ * joined (`isContinuation`). An activity that cannot be imported is returned
+ * like any other, so the importer counts it.
+ */
+export async function parseActivities(file: File): Promise<ActivityFile[]> {
+	const activities = await readActivities(file);
+	if (file.name.split('.').pop()?.toLowerCase() !== 'gpx') return activities;
+	const groups: ActivityFile[][] = [];
+	for (const activity of activities) {
+		const group = groups.at(-1);
+		if (group && isContinuation(group.at(-1)!, activity)) group.push(activity);
+		else groups.push([activity]);
+	}
+	return groups.map((parts) => (parts.length === 1 ? parts[0] : joinParts(parts)));
+}
+
+/** Longest pause, and furthest move, between two tracks of one recording. */
+const CONTINUATION_MAX_GAP_S = 600;
+const CONTINUATION_MAX_MOVE_M = 100;
+
+/**
+ * Whether GPX track `next` carries on the recording `prev` ends. GPX has
+ * `<trkseg>` for a pause, but some devices and converters start a new `<trk>`
+ * instead. It has to pick up where the last one stopped, within ten minutes,
+ * and say nothing that tells the two apart: another name, another sport, or a
+ * run id of ours. A TCX `<Activity>` is one recording by its own definition.
+ */
+function isContinuation(prev: ActivityFile, next: ActivityFile): boolean {
+	if (prev.route === null || next.route === null) return false;
+	if (prev.name !== next.name || prev.sport !== next.sport) return false;
+	if (prev.exportedRunId !== null || next.exportedRunId !== null) return false;
+	const end = prev.route.waypoints.at(-1)!;
+	const start = next.route.waypoints[0];
+	const gapS = (Date.parse(start.ts ?? '') - Date.parse(end.ts ?? '')) / 1000;
+	return (
+		gapS >= 0 &&
+		gapS <= CONTINUATION_MAX_GAP_S &&
+		haversineMetres(end.lat, end.lng, start.lat, start.lng) <= CONTINUATION_MAX_MOVE_M
+	);
+}
+
+function joinParts(parts: ActivityFile[]): ActivityFile {
+	const [first] = parts;
+	const waypoints = parts.flatMap((p) => p.route!.waypoints);
+	return { ...first, route: buildRoute(first.route!.name, waypoints), parts };
+}
+
+async function readActivities(file: File): Promise<ActivityFile[]> {
 	const ext = file.name.split('.').pop()?.toLowerCase();
 	if (ext !== 'gpx' && ext !== 'tcx') {
-		const route = (await parseRouteFile(file))[0] ?? null;
-		return { route, name: null, sport: null, hrSeries: [], indoor: null, loneFix: false, exportedRunId: null };
+		return (await parseRouteFile(file)).map((route) => ({
+			route,
+			name: null,
+			sport: null,
+			hrSeries: [],
+			indoor: null,
+			loneFix: false,
+			exportedRunId: null,
+		}));
 	}
 	const doc = parseWholeXml(await file.text(), ext === 'gpx' ? 'GPX' : 'TCX');
-	const read = (ext === 'gpx' ? gpxRoutes(doc) : tcxRoutes(doc))[0];
-	const hasLine = read !== undefined && read.route.waypoints.length >= 2;
-	const element = hasLine ? read.element : doc.querySelector(ext === 'gpx' ? 'trk' : 'Activity');
+	const read = ext === 'gpx' ? gpxRoutes(doc) : tcxRoutes(doc);
+	const root = ext === 'gpx' ? 'gpx' : 'TrainingCenterDatabase';
+	if (!read.some((r) => r.route.waypoints.length >= 2) && doc.documentElement?.localName !== root) {
+		throw new Error(`Malformed ${ext.toUpperCase()} file`);
+	}
+	const recorded = recordedElements(doc, ext);
+	const found: { element: Element | null; route: ImportedRoute | null }[] =
+		recorded.length > 0
+			? recorded.map((element) => ({ element, route: read.find((r) => r.element === element)?.route ?? null }))
+			: read.length > 0
+				? read
+				: [{ element: doc.querySelector('trk'), route: null }];
+	return found.map(({ element, route }) => readActivity(doc, ext, element, route, found.length === 1));
+}
+
+/**
+ * The elements that are recordings. A `<trk>` with no points in it is not one,
+ * nor is a planned `<rte>`, or a `<Course>` beside an `<Activity>`.
+ */
+function recordedElements(doc: Document, ext: 'gpx' | 'tcx'): Element[] {
+	return ext === 'gpx'
+		? Array.from(doc.querySelectorAll('trk')).filter((trk) => trk.querySelector('trkpt') !== null)
+		: Array.from(doc.querySelectorAll('Activity'));
+}
+
+/** `only`: the file holds nothing else, so what it says anywhere is about this activity. */
+function readActivity(
+	doc: Document,
+	ext: 'gpx' | 'tcx',
+	element: Element | null,
+	route: ImportedRoute | null,
+	only: boolean,
+): ActivityFile {
+	const scope = only || element === null ? doc : element;
 	const name = (ext === 'gpx' ? gpxName(doc, element, '') : element && tcxName(element, '')) || null;
 	const sport =
 		(ext === 'gpx'
 			? element && childrenNamed(element, 'type')[0]?.textContent?.trim()
 			: element?.getAttribute('Sport')?.trim()) || null;
+	const runId = exportedRunId(scope);
 	// One fix is not a line: a treadmill session that caught a stray position
 	// is still read from its laps and its heart rate.
-	if (hasLine) {
-		return { route: read.route, name, sport, hrSeries: [], indoor: null, loneFix: false, exportedRunId: exportedRunId(doc) };
+	if (route !== null && route.waypoints.length >= 2) {
+		return { route, name, sport, hrSeries: [], indoor: null, loneFix: false, exportedRunId: runId };
 	}
-	const root = ext === 'gpx' ? 'gpx' : 'TrainingCenterDatabase';
-	if (doc.documentElement?.localName !== root) {
-		throw new Error(`Malformed ${ext.toUpperCase()} file`);
-	}
-	const points = Array.from(doc.querySelectorAll(ext === 'gpx' ? 'trkpt' : 'Trackpoint'));
 	const hrSeries: ActivityFile['hrSeries'] = [];
-	for (const pt of points) {
+	for (const pt of Array.from(scope.querySelectorAll(ext === 'gpx' ? 'trkpt' : 'Trackpoint'))) {
 		const bpm = ext === 'gpx' ? gpxBpm(pt) : tcxBpm(pt);
 		if (bpm === undefined) continue;
 		const ts = pt.querySelector(ext === 'gpx' ? 'time' : 'Time')?.textContent?.trim();
 		hrSeries.push(ts ? { bpm, ts } : { bpm });
 	}
-	const activity = ext === 'tcx' ? doc.querySelector('Activity') : null;
 	return {
 		route: null,
 		name,
 		sport,
 		hrSeries,
-		indoor: activity ? tcxIndoorSummary(activity) : null,
-		loneFix: read !== undefined,
-		exportedRunId: exportedRunId(doc),
+		indoor: element?.localName === 'Activity' ? tcxIndoorSummary(element) : null,
+		loneFix: route !== null,
+		exportedRunId: runId,
 	};
 }
 

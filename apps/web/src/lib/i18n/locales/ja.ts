@@ -2702,6 +2702,8 @@ export const messages = {
 	"settingsIntegrations.stravaZipImportDroppedPhotos": "{photos, plural, other {#枚}}の写真は未インポート（アクティビティごとに最大10枚）。",
 	"settingsIntegrations.garminImport": "Garmin インポート：新規{imported}件、既存{skipped}件。",
 	"settingsIntegrations.garminImportWithFailed": "Garmin インポート：新規{imported}件、既存{skipped}件、失敗{failed}件。",
+	"settingsIntegrations.garminOtherSports": "{count, plural, other {#件のアクティビティは、Threkir が記録しない種目のため取り込みませんでした。}}",
+	"settingsIntegrations.garminNoActivity": "{count, plural, other {#件のファイルにはアクティビティが含まれていないため、取り込むものがありませんでした。}}",
 	"settingsIntegrations.stravaZipImportFailed": "Strava の zip インポートに失敗しました：{error}",
 	"settingsIntegrations.garminImportFailed": "Garmin のインポートに失敗しました：{error}",
 	"importRefusal.notSignedIn": "サインアウトしています。もう一度サインインしてから、インポートをやり直してください。",
