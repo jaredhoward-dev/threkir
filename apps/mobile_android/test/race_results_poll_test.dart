@@ -39,6 +39,81 @@ void main() {
     );
   }
 
+  group('ResultsTurns', () {
+    test('turns are taken in the order the reads begin', () {
+      final turns = ResultsTurns();
+      expect([turns.begin(), turns.begin(), turns.begin()], [1, 2, 3]);
+    });
+
+    test('a load begun before a told failure draws its rows and keeps it', () {
+      final turns = ResultsTurns();
+      final shown = turns.begin();
+      final load = turns.begin();
+      final ask = turns.begin();
+      expect(turns.draws(shown), isTrue);
+      expect(turns.fails(ask), isTrue);
+      expect(turns.draws(load), isTrue);
+      expect(turns.clears(load), isFalse);
+    });
+
+    test('a load begun before an ask that was answered draws nothing', () {
+      final turns = ResultsTurns();
+      final load = turns.begin();
+      final ask = turns.begin();
+      expect(turns.draws(ask), isTrue);
+      expect(turns.clears(ask), isTrue);
+      expect(turns.draws(load), isFalse);
+    });
+
+    test('an answer or a failure after a newer load changes nothing', () {
+      final turns = ResultsTurns();
+      final ask = turns.begin();
+      final load = turns.begin();
+      expect(turns.draws(load), isTrue);
+      expect(turns.clears(load), isTrue);
+      expect(turns.draws(ask), isFalse);
+      expect(turns.fails(ask), isFalse);
+      final older = turns.begin();
+      expect(turns.draws(turns.begin()), isTrue);
+      expect(turns.clears(older), isTrue);
+    });
+
+    test('each ask draws over the one before it', () {
+      final turns = ResultsTurns();
+      expect(turns.draws(turns.begin()), isTrue);
+      expect(turns.draws(turns.begin()), isTrue);
+      expect(turns.fails(turns.begin()), isTrue);
+    });
+
+    test('a failure is taken back by a later answer, and not by an older one',
+        () {
+      final turns = ResultsTurns();
+      final older = turns.begin();
+      final failed = turns.begin();
+      final earlierAsk = turns.begin();
+      final later = turns.begin();
+      expect(turns.fails(earlierAsk), isTrue);
+      expect(turns.fails(failed), isTrue);
+      expect(turns.clears(older), isFalse);
+      expect(turns.clears(failed), isFalse);
+      expect(turns.clears(later), isTrue);
+      expect(turns.clears(older), isTrue);
+    });
+
+    test('another date starts the order over, and keeps the count', () {
+      final turns = ResultsTurns();
+      final load = turns.begin();
+      final ask = turns.begin();
+      turns
+        ..draws(ask)
+        ..fails(turns.begin())
+        ..newDate();
+      expect(turns.draws(load), isTrue);
+      expect(turns.clears(load), isTrue);
+      expect(turns.begin(), 4);
+    });
+  });
+
   testWidgets('it asks every two minutes, one question at a time',
       (tester) async {
     start(tester);
