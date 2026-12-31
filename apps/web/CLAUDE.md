@@ -30,7 +30,7 @@ npm install                              # workspace bootstrap
 npm run dev --workspace=apps/web         # Dev server on :7777
 npm run build --workspace=apps/web       # Production build
 npm run preview --workspace=apps/web     # Preview build on :8888
-npm run check --workspace=apps/web       # Type-check src/ + .svelte (svelte-check)
+npm run check --workspace=apps/web       # Type-check src/ + .svelte (svelte-check); a warning fails it too
 npm run check:e2e-types --workspace=apps/web  # Type-check tests-e2e/ (tsc; § 749)
 npm run check:node-types --workspace=apps/web # Type-check scripts/ + lambda/ (§ 752)
 npm run check:sw-types --workspace=apps/web   # Type-check static/sw.js under the WebWorker lib (§ 752)
@@ -54,6 +54,7 @@ share a program with `DOM`. A new tree under `apps/web` fails
 
 - Use Svelte 5 runes syntax (`$state`, `$derived`, `$effect`, `$props`) — not the legacy options API
 - TypeScript throughout; `lang="ts"` on all `<script>` blocks
+- No `class:` directive, `{@const}` or `use:` action: Svelte 5.63 deprecates all three, and `npm run check` fails on a warning. A conditional class goes in the `class` attribute (`class={['card', { selected }]}`), a template constant is a declaration tag (`{const total = $derived(a + b)}`), and DOM behaviour is an attachment (`{@attach reveal()}`). See [conventions § Svelte templates](../../docs/architecture/conventions.md#svelte-templates--the-class-attribute-declaration-tags-and-attachments).
 - `@sveltejs/adapter-static` is the only SvelteKit adapter (output dir: `build/`); the coach endpoint is a separate Lambda artifact built from `src/routes/api/coach/+server.ts`
 - `BASE_PATH` is empty in production (CloudFront serves at the root). It's only set on a non-root Pages-style mirror, which we no longer use.
 - Buttons: don't define `.btn`, `.btn-primary`, `.btn-secondary`, `.btn-outline`, `.btn-danger`, or `.btn-sm` locally — they live in `app.css` globally. Page-specific variants (`.btn-google`, `.btn-save`, etc.) extend the base. See [conventions § Web buttons](../../docs/architecture/conventions.md#web-buttons).

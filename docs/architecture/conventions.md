@@ -1669,6 +1669,14 @@ wrapper would force every caller to restyle or to leak its rules through
 `a11y_picker_guards.test.ts` sweeps every template, bounding each `<label>` at
 its own closing tag before looking inside it.
 
+## Svelte templates — the `class` attribute, declaration tags and attachments
+
+Svelte 5.63 deprecates `class:` directives, `{@const}` and `use:` actions. None is written in `apps/web` ([decisions § 3609](decisions.md)), and `svelte-check` runs with `--fail-on-warnings`, so the next deprecation fails the PR that brings it.
+
+- **A conditional class goes in the `class` attribute**, as an object, or as an array when the element also has classes it always carries: `class={{ selected }}`, `class={['card', { selected, 'is-open': open }]}`. The static classes are one quoted string, first in the array, and the conditional ones one object after it. Guards that read templates as text, and the icon font generator, read that shape: `<span class={['material-symbols', { filled: on }]}>` is read as an icon span, and any other expression carrying `material-symbols` is reported as unreadable. The compiler still scopes a style to a class named in a string item or an object key; `svelte_unused_css_guard.test.ts` fails on one it cannot see.
+- **A template constant is a declaration tag**: `{const total = $derived(a + b)}`, where `{@const total = a + b}` was. It goes where `{@const}` went, directly inside a block or a snippet.
+- **DOM behaviour is an attachment**: `{@attach seen}`, or a factory when it takes arguments, `{@attach reveal({ items: '.platform' })}`, `{@attach tools.track(key)}`. An attachment returns its cleanup function, not a `destroy` object, and has no `update`: it runs inside an effect, so it runs again when state it reads at setup changes, and a new argument is a new attachment. Read state through `untrack` at setup when that must not restart it, as `lib/motion/actions.ts` reads the motion setting.
+
 ## Svelte 5 `$effect` — never read state you write in the same effect
 
 A `$effect` that both reads AND writes the same `$state` rune builds a self-trigger loop: the write changes the value, the effect's dep set marks it dirty, the effect re-runs, the write resets it. When the effect is a "reset on prop change" body (`if (open) { foo = parseInitial(); ...; const anchor = foo ?? today; ... }`), the read inside `?? today` adds `foo` to the dep set; any later code path that writes `foo` (e.g. a click handler) re-triggers the reset, silently erasing the user's input.
