@@ -267,7 +267,7 @@ test('the floating search bar and the sheet frame are MapSearchBar and MapSheet 
 			);
 			continue;
 		}
-		assert.doesNotMatch(source, /class="grip"/, `${path} draws its own sheet grip; render MapSheet`);
+		assert.doesNotMatch(source, /class=(?:"|\{\[\s*')grip["']/, `${path} draws its own sheet grip; render MapSheet`);
 		assert.doesNotMatch(source, shell, `${path} positions its own sheet or search shell; render MapSheet or MapSearchBar`);
 	}
 });
@@ -364,6 +364,12 @@ test('the system bar inset has one owner, --safe-area-bottom (rule 1)', () => {
 	}
 });
 
+/// Where an element whose static classes are exactly `names` opens: quoted, or
+/// first in the array a conditional class makes of the attribute.
+function classIs(names: string): RegExp {
+	return new RegExp(`class=(?:"${names}"|\\{\\[\\s*'${names}',)`, 'g');
+}
+
 test("the live page's runner, stats and cards are the sheet's content, not blocks above the map", () => {
 	const source = byPath.get('routes/live/[id]/+page.svelte');
 	assert.ok(source);
@@ -371,10 +377,10 @@ test("the live page's runner, stats and cards are the sheet's content, not block
 	const open = markup.indexOf('<MapSheet');
 	const close = markup.indexOf('</MapSheet>');
 	assert.ok(open > 0 && close > open, 'the live page renders no MapSheet');
-	for (const part of ['class="live-strip"', 'class="conclusion-card"', 'class="cutoff-card"', 'class="return-card"']) {
-		const at = markup.indexOf(part);
-		assert.ok(at > open && at < close, `${part} is outside the live page's sheet`);
-		assert.equal(markup.indexOf(part, at + 1), -1, `${part} is drawn twice`);
+	for (const part of ['live-strip', 'conclusion-card', 'cutoff-card', 'return-card']) {
+		const drawn = [...markup.matchAll(classIs(part))];
+		assert.equal(drawn.length, 1, `class="${part}" is drawn ${drawn.length} times`);
+		assert.ok(drawn[0].index > open && drawn[0].index < close, `class="${part}" is outside the live page's sheet`);
 	}
 	assert.equal(
 		(source.match(/offset: aboveSheet\(\)/g) ?? []).length,
@@ -813,7 +819,7 @@ test("a shared run fills one button: Watch live while it is being run, else the 
 	assert.match(shown, /<RunShareView[^>]*\bhideAnonCta\b/, "the page's own sign-up card stands in for the view's, which is filled");
 	const card = source.match(/<section class="signup-cta"[\s\S]*?<\/section>/);
 	assert.ok(card, 'the shared run page has no sign-up card to read');
-	assert.match(card[0], /class="btn"\s+class:btn-primary=\{!live\}\s+class:btn-outline=\{live\}/, 'the sign-up card is filled only when Watch live is not on the page');
+	assert.match(card[0], /class=\{\['btn', \{ 'btn-primary': !live, 'btn-outline': live \}\]\}/, 'the sign-up card is filled only when Watch live is not on the page');
 	assert.equal(view.match(/btn-primary/g)?.length, 1, 'RunShareView fills its signed-out sign-up button alone');
 });
 
@@ -827,7 +833,7 @@ test('the live event page keeps its map card to the map and the stack, and fills
 	assert.equal(markup.match(/btn-primary/g)?.length, 1, 'one filled button: Load map, which is on the page only before the map is (rule 6)');
 	assert.match(markup, /class="btn btn-primary" onclick=\{handsFocusToMap\(loadMapNow, /);
 	assert.equal(markup.match(/<button\b/g)?.length, 5, 'the page has a Retry for the page, one for its results, one for the reads that failed beside them (decisions § 3441), one for when it has stopped checking a finished race (§ 3459), Load map, and no actions of its own; a new action goes in an ActionMenu in the hero (rule 5)');
-	assert.doesNotMatch(markup, /<a\b[^>]*class="btn/, 'a link drawn as a button is a page action; it goes in an ActionMenu in the hero (rule 5)');
+	assert.doesNotMatch(markup, /<a\b[^>]*class=(?:"|\{\[\s*')btn/, 'a link drawn as a button is a page action; it goes in an ActionMenu in the hero (rule 5)');
 });
 
 test("the route builder's panel fills Save Route alone, with two export buttons beside it (rules 5 and 6)", () => {
@@ -972,7 +978,7 @@ test("the route page's heading is one filled button, Drive and one menu: its pag
 	assert.ok(start > 0 && end > start, 'the route page no longer has the heading action row this test reads');
 	const row = source.slice(start, end);
 	assert.match(row, /<ActionMenu\s[^>]*items=\{routeActions\}/, 'the page actions are one ActionMenu');
-	assert.doesNotMatch(row, /<button|<a\s|class="btn/, 'no hand-built button or link in the heading row: a page action is a row of the menu (rule 5)');
+	assert.doesNotMatch(row, /<button|<a\s|class=(?:"|\{\[\s*')btn/, 'no hand-built button or link in the heading row: a page action is a row of the menu (rule 5)');
 	assert.deepEqual(
 		row.match(/<[A-Z]\w+/g),
 		['<CoursePreviewButton', '<DriveCourseButton', '<ActionMenu', '<OrganiserDisputeAction'],
@@ -1077,7 +1083,7 @@ test("the event page fills one button: the race director's next control around t
 	assert.match(markup, /class="btn \{racePrimary === 'go' \? 'btn-primary' : 'btn-outline'\} btn-sm race-go"[^<]*?data-testid="race-go"/);
 	assert.match(markup, /class="btn \{registerFills \? 'btn-outline' : 'btn-primary'\}"\s+data-testid="log-as-workout"/);
 	assert.equal(markup.match(/btn-primary/g)?.length, 6, 'a button on the event page is filled outright, or a seventh can be');
-	assert.doesNotMatch(markup, /class="btn btn-danger"[^>]*btn-primary/);
+	assert.doesNotMatch(markup, /class=(?:"|\{\[\s*')btn btn-danger["'][^>]*btn-primary/);
 	assert.match(markup, /class="btn btn-danger" onclick=\{\(\) => handleEnd\('finished'\)\}/, 'End race is never the filled button');
 
 	assert.match(source, /racePrimary = \$derived\(\s*raceDirectorPrimary\(\{/);
@@ -1117,7 +1123,7 @@ test("the event page's actions are rows of one ActionMenu in its hero, and it ha
 	assert.ok(source);
 	const script = source.slice(0, source.indexOf('</script>'));
 	const all = source.slice(source.indexOf('</script>'), source.lastIndexOf('<style')).replace(/<!--[\s\S]*?-->/g, blank);
-	const hero = all.slice(all.indexOf('<header class="hero"'), all.indexOf('</header>'));
+	const hero = all.slice(all.search(/<header class=(?:"hero"|\{\['hero',)/), all.indexOf('</header>'));
 	assert.ok(hero.length > 0, 'the event page no longer has the hero this test reads');
 
 	assert.equal(all.match(/<ActionMenu\b/g)?.length, 1, 'one menu holds the page actions');
@@ -1158,7 +1164,7 @@ test("the event page's actions are rows of one ActionMenu in its hero, and it ha
 			`${handler}: a page action is drawn as a button on the event page again (rule 5)`,
 		);
 	}
-	assert.doesNotMatch(source, /class="admin-actions"|btn-ghost danger|class="[^"]*\badd-to-calendar\b/);
+	assert.doesNotMatch(source, /class=(?:"|\{\[\s*')admin-actions["']|btn-ghost danger|class=(?:"|\{\[\s*')[^"']*\badd-to-calendar\b/);
 
 	// Rule 4 is about a card for something picked on a map. The event page's
 	// maps pick nothing: the course lines map and the meeting point are
@@ -1178,7 +1184,7 @@ test("a posted group run fills one button: I'm going until it is answered, else 
 	assert.equal(markup.match(/btn-primary/g)?.length, 2);
 	assert.match(
 		markup,
-		/\{:else if myId\}\s*<button[^>]*class:btn-primary=\{!going\}\s+class:btn-secondary=\{going\}[\s\S]*?\{:else\}\s*<a class="btn btn-primary"[^>]*data-testid="group-run-sign-in"/,
+		/\{:else if myId\}\s*<button[^>]*class=\{\['btn', \{ 'btn-primary': !going, 'btn-secondary': going \}\]\}[\s\S]*?\{:else\}\s*<a class="btn btn-primary"[^>]*data-testid="group-run-sign-in"/,
 		'the answer is filled until it is given, and a signed-out reader has the sign-in in its place',
 	);
 	assert.deepEqual(inPageFills(source, markup, 3), []);

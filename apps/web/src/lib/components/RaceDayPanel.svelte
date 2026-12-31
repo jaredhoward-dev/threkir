@@ -151,14 +151,12 @@
 				<div class="strategy-toggle" role="group" aria-label={m('raceDayPanel.pacingStrategy')}>
 					<button
 						type="button"
-						class="toggle-btn"
-						class:active={strategy === 'even'}
+						class={['toggle-btn', { active: strategy === 'even' }]}
 						onclick={() => (strategy = 'even')}
 					>{m('raceDayPanel.evenSplits')}</button>
 					<button
 						type="button"
-						class="toggle-btn"
-						class:active={strategy === 'negative'}
+						class={['toggle-btn', { active: strategy === 'negative' }]}
 						onclick={() => (strategy = 'negative')}
 					>{m('raceDayPanel.negativeSplits')}</button>
 				</div>

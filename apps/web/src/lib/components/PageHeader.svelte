@@ -46,7 +46,7 @@
 	} = $props();
 </script>
 
-<header class="page-head" class:flush data-testid={testid ?? 'page-header'}>
+<header class={['page-head', { flush }]} data-testid={testid ?? 'page-header'}>
 	<div class="page-head-text">
 		{#if back}
 			<a class="page-head-back" href={back.href} onclick={back.onclick}>

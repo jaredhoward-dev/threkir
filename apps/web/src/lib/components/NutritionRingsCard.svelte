@@ -49,10 +49,10 @@
 		{/if}
 		<span class="material-symbols nutrition-rings-arrow" aria-hidden="true">chevron_right</span>
 	</div>
-	<div class="nutrition-rings" class:untargeted={!targets}>
+	<div class={['nutrition-rings', { untargeted: !targets }]}>
 		{#each rings as r (r.key)}
-			{@const frac = ringFraction(r.consumed, r.target)}
-			{@const b = dayBudget ? dayBudget[r.key] : null}
+			{const frac = $derived(ringFraction(r.consumed, r.target))}
+			{const b = $derived(dayBudget ? dayBudget[r.key] : null)}
 			<div
 				class="nutrition-ring"
 				role="group"
@@ -70,7 +70,7 @@
 							/>
 						{/if}
 					</svg>
-					<span class="nutrition-ring-val" class:over={b?.exceeded}>{b?.exceeded ? `+${b.over}` : r.consumed}</span>
+					<span class={['nutrition-ring-val', { over: b?.exceeded }]}>{b?.exceeded ? `+${b.over}` : r.consumed}</span>
 				</div>
 				<span class="nutrition-ring-label">{r.label}</span>
 			</div>

@@ -86,8 +86,7 @@
 			{#if pending.windowMs > 0}
 				{#key pending.id}
 					<div
-						class="undo-progress"
-						class:paused={pending.paused}
+						class={['undo-progress', { paused: pending.paused }]}
 						style:animation-duration={`${pending.windowMs}ms`}
 						aria-hidden="true"
 					></div>

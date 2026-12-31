@@ -217,7 +217,7 @@
 {#snippet card(r: ChangeRequest)}
 	<li data-testid={r.applied ? 'waiting-applied' : 'waiting-request'}>
 		<ListCard>
-			{@const answeredIn = answeredInKey(r)}
+			{const answeredIn = $derived(answeredInKey(r))}
 			<h3 class="name" id="name-{r.id}">{nameOf(r)}</h3>
 			<p class="line">
 				{r.date ? m('waiting.kindDate', { kind: m(kindKey(r.kind)), date: formatDate(r.date) }) : m(kindKey(r.kind))}
@@ -225,7 +225,7 @@
 			<p class="ask">{askLine(r)}</p>
 			{#if answeredIn}<p class="line" data-testid="waiting-answered-in">{m(answeredIn)}</p>{/if}
 			{#if r.action === 'end'}
-				{@const plan = planEndText(r)}
+				{const plan = $derived(planEndText(r))}
 				{#if plan.start && plan.end}
 					<p class="line" data-testid="waiting-plan-dates">
 						{m('waiting.planDates', { start: formatDate(plan.start), end: formatDate(plan.end) })}
@@ -240,7 +240,7 @@
 				{/if}
 				<p class="no-undo" data-testid="waiting-no-undo">{m('waiting.planEndNoUndo')}</p>
 			{:else if r.action === 'delete'}
-				{@const held = deleteFacts(r, wording)}
+				{const held = $derived(deleteFacts(r, wording))}
 				{#if held.facts.length > 0}
 					<dl>
 						{#each held.facts as fact, i (i)}
@@ -251,7 +251,7 @@
 				{#if held.partial}<p class="line" data-testid="waiting-partial">{m('waiting.partial')}</p>{/if}
 				{#if !r.applied}<p class="line">{m('waiting.trashNote')}</p>{/if}
 			{:else}
-				{@const change = changeText(r, wording)}
+				{const change = $derived(changeText(r, wording))}
 				<dl data-testid="waiting-diff">
 					{#each change.lines as line, i (i)}
 						<div class="diff">

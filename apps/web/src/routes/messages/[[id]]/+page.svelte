@@ -880,9 +880,9 @@
 				</div>
 			{/if}
 			{#each messages as m (m.id)}
-				{@const attached = m.route_id}
-				{@const mine = m.sender_id === me}
-				<div class="bubble" class:mine class:unsent={m.unsent_at !== null} data-testid="dm-bubble" data-message-id={m.id}>
+				{const attached = $derived(m.route_id)}
+				{const mine = $derived(m.sender_id === me)}
+				<div class={['bubble', { mine, unsent: m.unsent_at !== null }]} data-testid="dm-bubble" data-message-id={m.id}>
 					{#if m.unsent_at !== null || (m.body === null && m.image_id === null)}
 						<span class="text placeholder">{tr('messages.unsentPlaceholder')}</span>
 					{:else if editingId === m.id}

@@ -37,7 +37,7 @@
 </script>
 
 <div class="auth-shell">
-	<aside class="auth-panel" class:auth-panel--bare={!panel}>
+	<aside class={['auth-panel', { 'auth-panel--bare': !panel }]}>
 		<div class="panel-topo" aria-hidden="true"></div>
 
 		<!-- Not aria-hidden: on a desktop viewport this is the page's only route
@@ -73,15 +73,15 @@
 			</picture>
 			<div class="panel-card">
 				<span class="panel-card-rec"><span class="panel-card-dot"></span>{m('landing.previewRecording')}</span>
-				<span class="panel-card-clock" use:countUp={{ delay: 900, duration: 1600 }}>24:17</span>
+				<span class="panel-card-clock" {@attach countUp({ delay: 900, duration: 1600 })}>24:17</span>
 				<span class="panel-card-meta">
-					{m('landing.previewDistance')} <strong use:countUp={{ delay: 900, duration: 1600 }}>4.82</strong> km
+					{m('landing.previewDistance')} <strong {@attach countUp({ delay: 900, duration: 1600 })}>4.82</strong> km
 				</span>
 			</div>
 		</div>
 	</aside>
 
-	<div class="auth-side" class:auth-side--wide={wide}>
+	<div class={['auth-side', { 'auth-side--wide': wide }]}>
 		{@render children()}
 	</div>
 </div>

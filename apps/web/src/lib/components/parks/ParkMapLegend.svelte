@@ -69,8 +69,8 @@
      start and finish share is the start colour with a chequered line across
      its middle. -->
 {#snippet boxPart(which: 'start' | 'finish' | 'both')}
-	{@const colour = which === 'finish' ? mapFinishZoneColour(dark) : mapStartZoneColour(dark)}
-	{@const y = which === 'both' ? 8.5 : 3}
+	{const colour = $derived(which === 'finish' ? mapFinishZoneColour(dark) : mapStartZoneColour(dark))}
+	{const y = $derived(which === 'both' ? 8.5 : 3)}
 	<rect x="1" y="3" width="22" height="11" fill={colour} fill-opacity={MAP_ZONE_FILL_OPACITY} stroke={colour} stroke-width="1" />
 	<line x1="1" y1={y} x2="23" y2={y} stroke={mapOverlayOutline(dark)} stroke-width="4" />
 	<line x1="1" y1={y} x2="23" y2={y} stroke={colour} stroke-width="2.5" />
@@ -89,7 +89,7 @@
 	{#each items as item (item.kind)}
 		<li data-kind={item.kind}>
 			{#if item.action}
-				{@const action = item.action}
+				{const action = $derived(item.action)}
 				<button type="button" class="pick" aria-label={action.label} onclick={action.run}>
 					{@render mark(item)}
 					<span>{item.label}</span>

@@ -91,7 +91,7 @@ test('every pickable list on the explore page is the shared rows, as cards only 
 		assert.ok(lists.some((tag) => tag.includes(`rows={${rows}`)), `no <ExploreRows> draws ${rows}`);
 	}
 	assert.doesNotMatch(source, /<ListCard\b/, 'a ListCard drawn by the page itself is a second copy of the row');
-	assert.doesNotMatch(source, /<button[^>]*class="row"[^>]*data-testid="explore-(row|pick|search-result|place-result)/);
+	assert.doesNotMatch(source, /<button[^>]*class=(?:"|\{\[\s*')row["'][^>]*data-testid="explore-(row|pick|search-result|place-result)/);
 });
 
 test('the shared rows draw a ListCard only when asked for cards', () => {

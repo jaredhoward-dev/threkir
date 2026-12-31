@@ -103,7 +103,7 @@
 {/snippet}
 
 {#if kind === 'toggle'}
-	<div {id} class="list-row lr-toggle {extra}" class:lr-disabled={disabled || busy} data-testid={rowTestid}>
+	<div {id} class={[`list-row lr-toggle ${extra}`, { 'lr-disabled': disabled || busy }]} data-testid={rowTestid}>
 		<label class="lr-hit" for={inputId}>
 			{@render texts()}
 		</label>
@@ -127,7 +127,7 @@
 		/>
 	</div>
 {:else}
-	<div {id} class="list-row lr-{kind} {extra}" class:lr-disabled={inert} data-testid={rowTestid}>
+	<div {id} class={[`list-row lr-${kind} ${extra}`, { 'lr-disabled': inert }]} data-testid={rowTestid}>
 		{#if icon}<span class="material-symbols lr-icon" aria-hidden="true">{icon}</span>{/if}
 		{#if inert}
 			<span class="lr-hit" aria-disabled="true" data-testid={testid}>{@render texts()}</span>

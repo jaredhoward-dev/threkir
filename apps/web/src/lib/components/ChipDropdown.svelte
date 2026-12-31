@@ -143,7 +143,7 @@
 		{#if prefix}<span class="prefix">{prefix}</span>{/if}
 		<span class="value">{current?.label ?? '—'}</span>
 		{#if suffix}<span class="chip-meta">{suffix}</span>{/if}
-		<span class="material-symbols caret" class:open>expand_more</span>
+		<span class={['material-symbols caret', { open }]}>expand_more</span>
 	</button>
 
 	{#if open}
@@ -152,9 +152,7 @@
 				{#each options as o, i (o.value)}
 					<button
 						type="button"
-						class="opt"
-						class:selected={o.value === value}
-						class:active={i === activeIndex}
+						class={['opt', { selected: o.value === value, active: i === activeIndex }]}
 						role="option"
 						aria-selected={o.value === value}
 						tabindex={-1}

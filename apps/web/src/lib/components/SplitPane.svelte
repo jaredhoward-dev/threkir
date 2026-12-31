@@ -107,8 +107,7 @@
 	</div>
 	<!-- svelte-ignore a11y_no_noninteractive_element_interactions a focusable splitter separator is interactive even though Svelte's lint can't tell -->
 	<div
-		class="split-divider"
-		class:dragging
+		class={['split-divider', { dragging }]}
 		role="separator"
 		aria-orientation="vertical"
 		aria-label={m('splitPane.resizeLabel')}

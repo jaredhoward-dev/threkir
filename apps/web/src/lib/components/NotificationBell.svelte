@@ -294,8 +294,7 @@
 <div class="bell-wrap">
 	<button
 		bind:this={bellBtnEl}
-		class="bell-btn"
-		class:active={open}
+		class={['bell-btn', { active: open }]}
 		type="button"
 		aria-label={notificationStore.unreadCount > 0
 			? m('notificationBell.bellUnread', { n: notificationStore.unreadCount })
@@ -351,9 +350,8 @@
 					{#each items as item (item.row.id)}
 						<li>
 							<button
-								class="item"
+								class={['item', { unread: item.row.read_at == null }]}
 								type="button"
-								class:unread={item.row.read_at == null}
 								onclick={() => handleClick(item)}
 							>
 								<Avatar

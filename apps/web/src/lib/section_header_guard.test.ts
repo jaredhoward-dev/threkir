@@ -33,12 +33,28 @@ const LEFT: Record<string, number> = {};
 type Attr = { type?: string; name?: string; value?: unknown };
 type Node = { type?: string; name?: string; attributes?: Attr[]; fragment?: { nodes?: unknown[] } };
 
+/// The static classes of `class={['a b', { c: on }]}`, the form a conditional
+/// class gives the attribute: its string items, and the fixed text of a
+/// template item. Any other expression has none.
+function arrayStatics(part: unknown): string {
+	const expression = (part as { expression?: { type?: string; elements?: unknown[] } } | null)?.expression;
+	if (expression?.type !== 'ArrayExpression') return ' ';
+	return (expression.elements ?? [])
+		.map((item) => {
+			const e = item as { type?: string; value?: unknown; quasis?: { value: { cooked: string } }[] } | null;
+			if (e?.type === 'Literal' && typeof e.value === 'string') return e.value;
+			if (e?.type === 'TemplateLiteral') return (e.quasis ?? []).map((q) => q.value.cooked).join(' ');
+			return ' ';
+		})
+		.join(' ');
+}
+
 function staticClasses(el: Node): string[] {
 	for (const a of el.attributes ?? []) {
 		if (a.type !== 'Attribute' || a.name !== 'class') continue;
 		const parts = Array.isArray(a.value) ? a.value : [a.value];
 		return parts
-			.map((p) => (p && typeof p === 'object' && 'data' in p ? String((p as { data: unknown }).data) : ' '))
+			.map((p) => (p && typeof p === 'object' && 'data' in p ? String((p as { data: unknown }).data) : arrayStatics(p)))
 			.join('')
 			.split(/\s+/)
 			.filter(Boolean);
@@ -107,6 +123,7 @@ const FIXTURES: { source: string; count: number; why: string }[] = [
 	{ source: '<p class="section-label">x</p>', count: 1, why: 'the micro-label as a paragraph heading' },
 	{ source: '<div class="card-head"><span class="section-label">x</span><a href="/">y</a></div>', count: 1, why: 'a card head' },
 	{ source: '<header class="section-header"><span class="section-label">x</span></header>', count: 1, why: 'a header row' },
+	{ source: "<header class={['section-header', { on }]}><span class=\"section-label\">x</span></header>", count: 1, why: 'a header row with a conditional class' },
 	{ source: '<label><span class="section-label">Name</span><input /></label>', count: 0, why: 'a field caption' },
 	{ source: '<div class="stat"><span class="stat-label section-label">Distance</span></div>', count: 0, why: 'a stat caption' },
 	{ source: '<div class="set-head"><span class="section-label">Reps</span><span class="section-label">Weight</span></div>', count: 0, why: 'a row of column captions' },

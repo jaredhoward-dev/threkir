@@ -219,8 +219,7 @@
 		{#each AUDIENCE_LEVELS as option (option)}
 			<button
 				type="button"
-				class="level"
-				class:selected={level === option}
+				class={['level', { selected: level === option }]}
 				aria-pressed={level === option}
 				aria-disabled={busy}
 				onclick={() => choose(option)}

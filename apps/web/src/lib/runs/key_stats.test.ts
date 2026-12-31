@@ -152,7 +152,7 @@ test('the run-detail elevation cell is gated on a track that measured altitude',
 
 test('the /runs card reads the stored climb through the one reader', () => {
 	const list = readFileSync(resolve(import.meta.dirname, '../../routes/runs/+page.svelte'), 'utf-8');
-	assert.match(list, /\{@const climbM = storedElevationGainM\(run\)\}/);
+	assert.match(list, /\{const climbM = \$derived\(storedElevationGainM\(run\)\)\}/);
 	assert.doesNotMatch(
 		list,
 		/\belevation_m\b/,

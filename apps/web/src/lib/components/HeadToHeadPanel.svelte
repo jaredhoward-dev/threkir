@@ -155,8 +155,7 @@
 						type="button"
 						role="radio"
 						aria-checked={friendId === r.friendId}
-						class="chip"
-						class:active={friendId === r.friendId}
+						class={['chip', { active: friendId === r.friendId }]}
 						disabled={busy}
 						onclick={() => (friendId = r.friendId)}
 						data-testid="head-to-head-friend">{nameOf(r)}</button
@@ -169,7 +168,7 @@
 				<img
 					src={preview.url}
 					alt={m('headToHead.preview')}
-					class:dim={rendering}
+					class={{ dim: rendering }}
 					data-testid="head-to-head-preview"
 				/>
 			{/if}
@@ -190,9 +189,7 @@
 			{/if}
 			<button
 				type="button"
-				class="btn"
-				class:btn-primary={!canShare}
-				class:btn-secondary={canShare}
+				class={['btn', { 'btn-primary': !canShare, 'btn-secondary': canShare }]}
 				onclick={() => deliver('download')}
 				disabled={!ready}
 				data-testid="head-to-head-download"

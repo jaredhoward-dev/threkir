@@ -132,12 +132,12 @@ function assertRealtimeReadyBroadcastRoundtrip(
 			'on SUBSCRIBED so the roundtrip can complete.',
 	);
 
-	// The wrapper exposes the class:realtime-ready binding.
+	// The wrapper's class attribute carries realtime-ready while it holds.
 	assert.match(
 		source,
-		/class:realtime-ready=\{realtimeReady\}/,
+		/class=\{\['page', \{[^{}]*'realtime-ready': realtimeReady\b[^{}]*\}\]\}/,
 		`${pageName}: the rendered page wrapper must carry ` +
-			'`class:realtime-ready={realtimeReady}`. The e2e suite waits ' +
+			"`'realtime-ready': realtimeReady` in its class. The e2e suite waits " +
 			'on `.realtime-ready` before triggering its service-role ' +
 			'INSERTs / Arm-race clicks; without the class binding the ' +
 			'multi-context tests race the postgres_changes filter wiring.',

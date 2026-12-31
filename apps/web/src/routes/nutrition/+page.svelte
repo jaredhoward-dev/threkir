@@ -1104,16 +1104,20 @@
 					{/snippet}
 				</SectionHeader>
 			{/if}
-			<div class="rings" class:rings-untargeted={!dayTargets}>
+			<div class={['rings', { 'rings-untargeted': !dayTargets }]}>
 				{#each rings as r (r.key)}
-					{@const frac = ringFraction(r.consumed, r.target)}
-					{@const pct = frac !== null ? Math.round(frac * 100) : null}
-					{@const b = dayBudget ? dayBudget[r.key] : null}
+					{const frac = $derived(ringFraction(r.consumed, r.target))}
+					{const pct = $derived(frac !== null ? Math.round(frac * 100) : null)}
+					{const b = $derived(dayBudget ? dayBudget[r.key] : null)}
 					<div
-						class="ring"
-						class:ring-hero={r.key === 'calories'}
-						class:ring-over={b?.exceeded}
-						class:ring-reached={b?.reached}
+						class={[
+							'ring',
+							{
+								'ring-hero': r.key === 'calories',
+								'ring-over': b?.exceeded,
+								'ring-reached': b?.reached,
+							},
+						]}
 						role="group"
 						aria-label={m('common.labelValue', {
 							label: r.label,
@@ -1246,7 +1250,7 @@
 			{/if}
 			<div class="meal-groups">
 				{#each meals as g (g.slot)}
-					{@const slotName = m(`nutrition.slot_${g.slot}`)}
+					{const slotName = $derived(m(`nutrition.slot_${g.slot}`))}
 					<div class="meal-group" data-testid={`meal-${g.slot}`}>
 						<div class="meal-head">
 							<a class="meal-head-link" href={`/nutrition/${viewDate}/${g.slot}`}>
@@ -1276,16 +1280,18 @@
 						{#if g.usual.length > 0}
 							<div class="usual-foods" data-testid={`usual-${g.slot}`}>
 								{#each g.usual as u (u.id)}
-									{@const added = g.eaten.has(foodKey(u.item_name))}
-									{@const busy = addingUsual.has(`${g.slot}:${foodKey(u.item_name)}`)}
-									{@const facts = [
+									{const added = $derived(g.eaten.has(foodKey(u.item_name)))}
+									{const busy = $derived(addingUsual.has(`${g.slot}:${foodKey(u.item_name)}`))}
+									{const facts = $derived([
 										u.calories === null ? null : `${Math.round(u.calories)} kcal`,
 										u.is_estimate ? m('nutrition.estimate') : null,
 										added ? m('nutrition.usualAdded') : null,
-									].filter((f) => f !== null)}
+									].filter((f) => f !== null))}
 									<button
-										class="btn btn-outline btn-sm usual-food"
-										class:usual-food-added={added}
+										class={[
+											'btn btn-outline btn-sm usual-food',
+											{ 'usual-food-added': added },
+										]}
 										type="button"
 										aria-disabled={added}
 										aria-busy={busy}
@@ -1423,8 +1429,8 @@
 			</section>
 		{/if}
 
-		{@const drunkPips = Math.round((waterMl ?? 0) / WATER_UNIT_ML)}
-		{@const pipCount = Math.max(8, Math.round(waterTargetMl / WATER_UNIT_ML), drunkPips)}
+		{const drunkPips = $derived(Math.round((waterMl ?? 0) / WATER_UNIT_ML))}
+		{const pipCount = $derived(Math.max(8, Math.round(waterTargetMl / WATER_UNIT_ML), drunkPips))}
 		<section class="card-elevated water-card">
 			<SectionHeader label={m('nutrition.water')} class="nutrition-card-head">
 				{#snippet trailing()}
@@ -1449,9 +1455,12 @@
 			{:else}
 				<div class="water-controls">
 					<button class="btn btn-outline btn-sm water-btn" type="button" onclick={removeWater} disabled={waterMl === null} aria-label={m('nutrition.waterRemove')}>−</button>
-					<div class="water-pips" class:water-pips-reached={!bodyUnknown && waterBudget.reached} aria-hidden="true">
+					<div class={[
+						'water-pips',
+						{ 'water-pips-reached': !bodyUnknown && waterBudget.reached },
+					]} aria-hidden="true">
 						{#each Array(pipCount) as _, i (i)}
-							<span class="water-pip" class:filled={i < drunkPips}></span>
+							<span class={['water-pip', { filled: i < drunkPips }]}></span>
 						{/each}
 					</div>
 					<span class="water-units">{drunkPips} × 250 ml</span>
@@ -1465,8 +1474,8 @@
 				<SectionHeader label={m('nutrition.nutrients')} class="nutrition-card-head" />
 				<ul class="nutrient-list">
 					{#each nutrientBudgets as n (n.kind)}
-						{@const label = m(n.labelKey)}
-						{@const coverage = m('nutrition.nutrientPartial', { reported: n.reportedEntries, total: n.totalEntries, nutrient: label })}
+						{const label = $derived(m(n.labelKey))}
+						{const coverage = $derived(m('nutrition.nutrientPartial', { reported: n.reportedEntries, total: n.totalEntries, nutrient: label }))}
 						<li class="nutrient-row" data-testid={`nutrient-${n.kind}`}>
 							<span class="nutrient-name">{label}</span>
 							<span class="nutrient-amount">
@@ -1508,7 +1517,7 @@
 						<div class="trend-meta">
 							{#if trendSeries.avg > 0}<span class="card-meta">{trendSeries.avgLabel}</span>{/if}
 							{#if weekSummary.deltaPerDay !== null}
-								{@const delta = weekSummary.deltaPerDay}
+								{const delta = $derived(weekSummary.deltaPerDay)}
 								{#if delta === 0}
 									<span class="week-delta week-delta-on" data-testid="week-delta">{m('nutrition.weekOnGoal')}</span>
 								{:else if delta < 0}
@@ -1519,8 +1528,12 @@
 							{/if}
 							{#if proteinSummary.daysMetGoal !== null}
 								<span
-									class="week-delta week-protein"
-									class:week-delta-on={proteinSummary.daysMetGoal === proteinSummary.loggedDays}
+									class={[
+										'week-delta week-protein',
+										{
+											'week-delta-on': proteinSummary.daysMetGoal === proteinSummary.loggedDays,
+										},
+									]}
 									data-testid="week-protein"
 								>{m('nutrition.weekProtein', { met: proteinSummary.daysMetGoal, total: proteinSummary.loggedDays })}</span>
 							{/if}
@@ -1530,16 +1543,14 @@
 				<div class="trend-toggle" role="group" aria-label={m('nutrition.trendMetric')}>
 					<button
 						type="button"
-						class="trend-toggle-btn"
-						class:active={trendMetric === 'calories'}
+						class={['trend-toggle-btn', { active: trendMetric === 'calories' }]}
 						aria-pressed={trendMetric === 'calories'}
 						onclick={() => (trendMetric = 'calories')}
 						data-testid="trend-metric-calories"
 					>{m('nutrition.calories')}</button>
 					<button
 						type="button"
-						class="trend-toggle-btn"
-						class:active={trendMetric === 'protein'}
+						class={['trend-toggle-btn', { active: trendMetric === 'protein' }]}
 						aria-pressed={trendMetric === 'protein'}
 						onclick={() => (trendMetric = 'protein')}
 						data-testid="trend-metric-protein"
@@ -1571,8 +1582,11 @@
 							></div>
 						{/if}
 						{#each weekDays as d, i (d.iso)}
-							{@const val = trendSeries.values[i] ?? 0}
-							<div class="trend-col" class:trend-viewed={i === weekDays.length - 1}>
+							{const val = $derived(trendSeries.values[i] ?? 0)}
+							<div class={[
+								'trend-col',
+								{ 'trend-viewed': i === weekDays.length - 1 },
+							]}>
 								<span class="trend-val">{val > 0 ? val : ''}</span>
 								<div
 									class="trend-bar"
@@ -1584,7 +1598,10 @@
 					</div>
 					<div class="trend-days" aria-hidden="true">
 						{#each weekDays as d, i (d.iso)}
-							<span class="trend-day" class:trend-viewed-day={i === weekDays.length - 1}>{d.label}</span>
+							<span class={[
+								'trend-day',
+								{ 'trend-viewed-day': i === weekDays.length - 1 },
+							]}>{d.label}</span>
 						{/each}
 					</div>
 				</div>
@@ -1621,7 +1638,7 @@
 
 <Modal open={editing !== null} title={m('nutrition.editTitle')} narrow onclose={() => editor?.requestClose()}>
 	{#if editing}
-		{@const id = editing.id}
+		{const id = $derived(editing.id)}
 		<FoodEntryEditor bind:this={editor} entry={editing} onsaved={() => void onEdited(id)} oncancel={() => (editing = null)} />
 	{/if}
 </Modal>

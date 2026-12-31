@@ -78,7 +78,7 @@
 </script>
 
 {#if !loading && summary}
-	<div class="route-history" class:is-pb={summary.isPb}>
+	<div class={['route-history', { 'is-pb': summary.isPb }]}>
 		<div class="row">
 			<span class="icon" aria-hidden="true">
 				{summary.isPb ? '🏆' : '⏱'}

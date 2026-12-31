@@ -250,7 +250,7 @@
 		<p class="muted">{m('messages.signInPrompt')}</p>
 	{:else}
 		<div class="layout">
-			<aside class="threads" class:has-active={hasActive}>
+			<aside class={['threads', { 'has-active': hasActive }]}>
 				<header class="pane-head">
 					{#if showingArchived || showingRequests}
 						<button
@@ -317,7 +317,7 @@
 						{:else}
 							<ul>
 								{#each searchHits as hit (hit.id)}
-									{@const snip = dmSearchSnippet(hit.body, searchQuery)}
+									{const snip = $derived(dmSearchSnippet(hit.body, searchQuery))}
 									<li>
 										<a
 											class="thread"
@@ -412,8 +412,7 @@
 							{#if entry.kind === 'coach'}
 								<li class="coach-item">
 									<a
-										class="thread coach-row"
-										class:active={onCoach}
+										class={['thread coach-row', { active: onCoach }]}
 										href={coachHref}
 										data-testid="inbox-coach-row"
 										data-placement={coach?.placement}
@@ -449,19 +448,18 @@
 									</button>
 								</li>
 							{:else}
-								{@const t = entry.thread}
-								{@const routeId = dmThreadRouteId(t)}
-								{@const unread = Math.max(t.unread, t.markedUnread ? 1 : 0)}
-								{@const isGroup = t.kind === 'group'}
-								{@const name = isGroup
+								{const t = $derived(entry.thread)}
+								{const routeId = $derived(dmThreadRouteId(t))}
+								{const unread = $derived(Math.max(t.unread, t.markedUnread ? 1 : 0))}
+								{const isGroup = $derived(t.kind === 'group')}
+								{const name = $derived(isGroup
 									? (t.title ?? m('groups.groupFallback'))
 									: t.partnerId
 										? (t.partnerName ?? m('messages.runnerFallback'))
-										: m('messages.deletedAccount')}
+										: m('messages.deletedAccount'))}
 								<li>
 									<a
-										class="thread"
-										class:active={routeId === activeId}
+										class={['thread', { active: routeId === activeId }]}
 										href={`/messages/${routeId}`}
 										data-testid={isGroup ? 'inbox-group-row' : undefined}
 									>
@@ -493,7 +491,10 @@
 														<span class="visually-hidden">{m('messages.mutedMark')}</span>
 													</span>
 												{/if}
-												{#if unread > 0}<span class="badge" class:quiet={t.muted} data-testid="inbox-unread-count">{unread}</span>{/if}
+												{#if unread > 0}<span class={[
+													'badge',
+													{ quiet: t.muted },
+												]} data-testid="inbox-unread-count">{unread}</span>{/if}
 											</span>
 											{#if isGroup && t.membershipState === 'left'}
 												<span class="preview unsent" data-testid="inbox-group-left">{m('groups.youLeftPreview')}</span>
@@ -502,7 +503,7 @@
 											{:else if isGroup && t.lastBody === null && !t.lastImage && !t.lastUnsent}
 												<span class="preview">{m('groups.noMessagesYet')}</span>
 											{:else}
-												<span class="preview" class:unsent={t.lastUnsent}
+												<span class={['preview', { unsent: t.lastUnsent }]}
 													>{#if t.lastKind === 'coach_share' && !t.lastUnsent}<AiTag />&nbsp;{/if}{t.lastFromMe ? m('messages.youPrefix') : ''}{t.lastUnsent
 														? m('messages.unsentPlaceholder')
 														: (t.lastBody ?? (t.lastImage ? m('messages.photoPreview') : ''))}</span
@@ -543,7 +544,7 @@
 				{/if}
 			</aside>
 
-			<section class="conversation" class:has-active={hasActive}>
+			<section class={['conversation', { 'has-active': hasActive }]}>
 				{@render children()}
 			</section>
 		</div>

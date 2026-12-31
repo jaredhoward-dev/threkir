@@ -126,7 +126,7 @@
 	{:else}
 		<ol class="times" data-testid="event-course-times" aria-labelledby="event-course-times-heading-{eventId}">
 			{#each times as t (t.effortId)}
-				{@const name = shownName(t.name, t.userId)}
+				{const name = $derived(shownName(t.name, t.userId))}
 				<li>
 					<a href="/runs/{t.runId}" data-testid="event-course-time">
 						<Avatar url={t.avatarUrl} {name} size="2rem" font="0.85rem" bg="seed" seedHue={hashHue(t.userId)} />

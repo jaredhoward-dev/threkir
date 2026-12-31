@@ -39,12 +39,13 @@
 {:else}
 	<ul class="badge-grid">
 		{#each badges as b (b.id)}
-			{@const r = resolved(b)}
+			{const r = $derived(resolved(b))}
 			<li
 				id="badge-{b.id}"
-				class="badge-tile tier-{b.tier}"
-				class:is-private={!b.is_public}
-				class:is-focused={b.id === focusId}
+				class={[
+					`badge-tile tier-${b.tier}`,
+					{ 'is-private': !b.is_public, 'is-focused': b.id === focusId },
+				]}
 				aria-current={b.id === focusId ? 'true' : undefined}
 				data-testid={b.id === focusId ? 'badge-focused' : undefined}
 			>

@@ -148,14 +148,14 @@
 		</p>
 		<p data-testid="admin-effort-state">
 			{#if effort.state_reason}
-				{@const reason = effort.state_reason}
-				{@const parts = aroundSlot((slot) => t('common.labelValue', { label: slot, value: reason }))}
+				{const reason = $derived(effort.state_reason)}
+				{const parts = $derived(aroundSlot((slot) => t('common.labelValue', { label: slot, value: reason })))}
 				{parts.before}<span class="state" data-state={effort.state}>{t(EFFORT_STATE_LABELS[effort.state])}</span>{parts.after}
 			{:else}
 				<span class="state" data-state={effort.state}>{t(EFFORT_STATE_LABELS[effort.state])}</span>
 			{/if}
 		</p>
-		{@const noDecisionNote = effortNoDecisionNote(effort.state)}
+		{const noDecisionNote = $derived(effortNoDecisionNote(effort.state))}
 		{#if noDecisionNote}
 			<p class="muted" data-testid={`admin-effort-${effort.state}`}>{t(noDecisionNote)}</p>
 		{:else}

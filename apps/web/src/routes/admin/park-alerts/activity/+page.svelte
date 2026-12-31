@@ -124,8 +124,7 @@
 			{#each ACTIVITY_PERIODS as days (days)}
 				<button
 					type="button"
-					class="btn-secondary btn-sm"
-					class:active={period === days}
+					class={['btn-secondary btn-sm', { active: period === days }]}
 					aria-pressed={period === days}
 					onclick={() => selectPeriod(days)}
 					data-testid={`park-activity-period-${days}`}
@@ -220,8 +219,8 @@
 					{:else}
 						<ul class="rows">
 							{#each activity.changes as row (row.id)}
-								{@const note = readClosureNote(row.note)}
-								{@const noteSource = row.url ? null : note.source}
+								{const note = $derived(readClosureNote(row.note))}
+								{const noteSource = $derived(row.url ? null : note.source)}
 								<li
 									class="card-elevated"
 									data-testid="park-activity-change-row"

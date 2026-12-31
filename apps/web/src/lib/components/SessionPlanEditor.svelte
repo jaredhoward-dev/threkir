@@ -599,14 +599,14 @@
 	<p class="field-hint parts" id="{uid}-parts-hint">{t('session.partsHint')}</p>
 
 	{#each groups as group (group.block?.key ?? 'loose')}
-		{@const block = group.block}
-		{@const bi = group.blockIndex}
-		{@const blockName = block
+		{const block = $derived(group.block)}
+		{const bi = $derived(group.blockIndex)}
+		{const blockName = $derived(block
 			? block.name.trim() || t('session.blockNumber', { n: (bi ?? 0) + 1 })
 			: blocks.length > 0
 				? t('session.noBlock')
-				: t('session.items')}
-		{@const blockId = `block-${block?.key}`}
+				: t('session.items'))}
+		{const blockId = $derived(`block-${block?.key}`)}
 		<section class="block" aria-label={blockName} data-testid="session-block">
 			<header class="block-head">
 				<div>
@@ -627,8 +627,7 @@
 				{#if block}
 					<button
 						type="button"
-						class="icon-btn"
-						class:active={open === blockId}
+						class={['icon-btn', { active: open === blockId }]}
 						aria-label={t('session.editBlock', { name: blockName })}
 						aria-expanded={open === blockId}
 						onclick={() => toggleOpen(blockId)}
@@ -705,16 +704,15 @@
 			{/if}
 
 			{#each group.rows as { item, index } (item.key)}
-				{@const itemId = `item-${item.key}`}
-				{@const times = sessionRepeatFields(item).repeats}
-				{@const itemName =
-					item.movement_name.trim() ||
-					(item.kind === 'rest' ? t('session.rest') : t('session.newMovement'))}
+				{const itemId = $derived(`item-${item.key}`)}
+				{const times = $derived(sessionRepeatFields(item).repeats)}
+				{const itemName =
+					$derived(item.movement_name.trim() ||
+					(item.kind === 'rest' ? t('session.rest') : t('session.newMovement')))}
 				<div class="movement" data-testid="session-movement">
 					<button
 						type="button"
-						class="movement-toggle"
-						class:open={open === itemId}
+						class={['movement-toggle', { open: open === itemId }]}
 						aria-expanded={open === itemId}
 						onclick={() => toggleOpen(itemId)}
 						data-testid="session-movement-row"
@@ -753,7 +751,7 @@
 									aria-describedby="{uid}-kind-hint"
 								>
 									{#each KINDS as [kind, labelKey] (kind)}
-										<label class:selected={item.kind === kind}>
+										<label class={{ selected: item.kind === kind }}>
 											<input
 												type="radio"
 												name="{uid}-{itemId}-kind"
@@ -848,7 +846,9 @@
 											data-testid="session-item-side-order"
 										>
 											{#each SIDE_ORDERS as [order, labelKey] (order)}
-												<label class:selected={item.side_order === order}>
+												<label class={{
+													selected: item.side_order === order,
+												}}>
 													<input
 														type="radio"
 														name="{uid}-{itemId}-side-order"

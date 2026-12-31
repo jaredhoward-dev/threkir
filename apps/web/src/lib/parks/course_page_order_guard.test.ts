@@ -79,6 +79,6 @@ test('park course page: the styles never reorder what the markup arranged', () =
 
 test('park course page: one reading of the breakpoint drives the markup and the styles', () => {
 	assert.match(page, /new MediaQuery\('min-width: 72rem'\)/);
-	assert.match(markup, /class="course-layout" class:two-columns=\{twoColumns\}/);
+	assert.match(markup, /class=\{\['course-layout', \{ 'two-columns': twoColumns \}\]\}/);
 	assert.doesNotMatch(style, /@media[^{]*72rem/, 'the two-column styles follow .two-columns, not a second media query');
 });

@@ -315,7 +315,7 @@
 		{:else}
 			<ul class="guided-list">
 				{#each guidedLibrary as g (g.id)}
-					{@const intent = intensityFor(g)}
+					{const intent = $derived(intensityFor(g))}
 					<li>
 						<a class="guided-card" href="/guided/{g.id}">
 							<div class="guided-card-head">

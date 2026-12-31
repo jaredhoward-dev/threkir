@@ -189,7 +189,7 @@
 			</div>
 		{/if}
 		{#if targets}
-			{@const totalCalories = targets.calories}
+			{const totalCalories = $derived(targets.calories)}
 			<section class="card-elevated goal-card" data-testid="targets-goal">
 				<SectionHeader label={m('nutrition.targets.total')}>
 					{#snippet trailing()}

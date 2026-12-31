@@ -26,7 +26,7 @@ const PAGE = `
 			<h3>{g.key}</h3>
 			<ol data-group={g.key}>
 				{#each rows as { item, index, held } (item.id)}
-					<li id={item.id} class:held use:tools.track={item.id}>{index + 1} {item.name} {tools.onScreen(item.id) ? now : 'off'}</li>
+					<li id={item.id} class={{ held }} {@attach tools.track(item.id)}>{index + 1} {item.name} {tools.onScreen(item.id) ? now : 'off'}</li>
 				{/each}
 			</ol>
 		{/snippet}

@@ -159,7 +159,7 @@ test('every /races filter control has its hint inside the Filters sheet', () => 
 	assert.deepEqual(missing, [], '/races has filter controls whose hint is not beside them in the sheet');
 
 	const rest = source.slice(0, open) + source.slice(close);
-	assert.doesNotMatch(rest, /class="filter-hint"/, 'a /races filter hint sits on the page outside the Filters sheet');
+	assert.doesNotMatch(rest, /class=(?:"|\{\[\s*')filter-hint["']/, 'a /races filter hint sits on the page outside the Filters sheet');
 });
 
 test('every hint a swept surface renders is real, non-empty English copy', () => {

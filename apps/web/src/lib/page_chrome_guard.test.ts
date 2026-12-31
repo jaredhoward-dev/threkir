@@ -139,10 +139,26 @@ type El = { type?: string; name?: string; attributes?: Attr[]; fragment?: { node
 
 // The static text of an attribute (`type="search"`), or '' when it is an
 // expression.
+/// The static classes of `class={['a b', { c: on }]}`, the form a conditional
+/// class gives the attribute: its string items, and the fixed text of a
+/// template item. Any other expression has none.
+function arrayStatics(part: unknown): string {
+	const expression = (part as { expression?: { type?: string; elements?: unknown[] } } | null)?.expression;
+	if (expression?.type !== 'ArrayExpression') return ' ';
+	return (expression.elements ?? [])
+		.map((item) => {
+			const e = item as { type?: string; value?: unknown; quasis?: { value: { cooked: string } }[] } | null;
+			if (e?.type === 'Literal' && typeof e.value === 'string') return e.value;
+			if (e?.type === 'TemplateLiteral') return (e.quasis ?? []).map((q) => q.value.cooked).join(' ');
+			return ' ';
+		})
+		.join(' ');
+}
+
 function staticText(a: Attr): string {
 	const parts = Array.isArray(a.value) ? a.value : [a.value];
 	return parts
-		.map((p) => (p && typeof p === 'object' && 'data' in p ? String((p as { data: unknown }).data) : ''))
+		.map((p) => (p && typeof p === 'object' && 'data' in p ? String((p as { data: unknown }).data) : arrayStatics(p)))
 		.join('');
 }
 
@@ -208,7 +224,7 @@ function rawH1s(source: string): number {
 			const cls = (el.attributes ?? []).find((a) => a.type === 'Attribute' && a.name === 'class');
 			const parts = cls ? (Array.isArray(cls.value) ? cls.value : [cls.value]) : [];
 			const text = parts
-				.map((p) => (p && typeof p === 'object' && 'data' in p ? String((p as { data: unknown }).data) : ''))
+				.map((p) => (p && typeof p === 'object' && 'data' in p ? String((p as { data: unknown }).data) : arrayStatics(p)))
 				.join('');
 			if (!text.split(/\s+/).includes('visually-hidden')) n++;
 		}
@@ -232,7 +248,7 @@ function toolbarSelects(source: string): number {
 			const cls = (el.attributes ?? []).find((a) => a.type === 'Attribute' && a.name === 'class');
 			const parts = cls ? (Array.isArray(cls.value) ? cls.value : [cls.value]) : [];
 			const text = parts
-				.map((p) => (p && typeof p === 'object' && 'data' in p ? String((p as { data: unknown }).data) : ''))
+				.map((p) => (p && typeof p === 'object' && 'data' in p ? String((p as { data: unknown }).data) : arrayStatics(p)))
 				.join('');
 			if (text.split(/\s+/).includes('toolbar-select')) n++;
 		}
@@ -245,6 +261,7 @@ function toolbarSelects(source: string): number {
 test('the toolbar matcher flags a bar dropdown and spares a sheet field', () => {
 	assert.equal(toolbarSelects('<select class="toolbar-select"><option>a</option></select>'), 1);
 	assert.equal(toolbarSelects('<select bind:value={v} class="x toolbar-select"></select>'), 1);
+	assert.equal(toolbarSelects("<select class={['toolbar-select', { on }]}></select>"), 1, 'beside a conditional class');
 	assert.equal(toolbarSelects('<select class="sheet-select"></select>'), 0);
 	assert.equal(toolbarSelects('<!-- <select class="toolbar-select"></select> --><p>x</p>'), 0);
 });
@@ -511,6 +528,7 @@ test('the header action counter reads the actions snippet of a PageHeader only',
 	const plain = '<button class="btn btn-secondary">a</button>';
 	assert.deepEqual(headerActions(header(`<button class="btn btn-primary">a</button>${plain}{#if x}<a class="btn" href="/">b</a>{/if}`)), { others: 2, danger: 0 });
 	assert.deepEqual(headerActions(header('<button class="btn btn-danger btn-sm">a</button>')), { others: 0, danger: 1 });
+	assert.deepEqual(headerActions(header("<button class={['btn btn-danger', { busy }]}>a</button>")), { others: 0, danger: 1 });
 	assert.deepEqual(headerActions(header('<ActionMenu items={items} />')), { others: 0, danger: 0 });
 	assert.deepEqual(headerActions(`<PageHeader title="x">${plain}</PageHeader><EmptyState>{#snippet actions()}${plain}{/snippet}</EmptyState>`), { others: 0, danger: 0 });
 });

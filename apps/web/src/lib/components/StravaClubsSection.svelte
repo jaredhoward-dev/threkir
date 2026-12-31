@@ -132,7 +132,7 @@
 		{:else}
 			<ul class="list">
 				{#each clubs as club (club.stravaClubId)}
-					{@const location = stravaClubLocation(club)}
+					{const location = $derived(stravaClubLocation(club))}
 					<li class="row" data-testid="strava-club-row">
 						<Avatar name={club.name} size="2.25rem" font="1rem" bg="seed" seedHue={hashHue(String(club.stravaClubId))} />
 						<div class="info">

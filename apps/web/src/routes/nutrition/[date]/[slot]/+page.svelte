@@ -164,7 +164,7 @@
 				<h2>{m('nutritionMeal.trendHeading')}</h2>
 				<div class="trend-bars" data-testid="meal-trend">
 					{#each trend as t (t.date)}
-						<div class="trend-col" class:trend-viewed={t.date === date}>
+						<div class={['trend-col', { 'trend-viewed': t.date === date }]}>
 							<div class="trend-bar-wrap">
 								<div class="trend-bar" style="height: {Math.round((t.calories / maxTrend) * 100)}%"></div>
 							</div>

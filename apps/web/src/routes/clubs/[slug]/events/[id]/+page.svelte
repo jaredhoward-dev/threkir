@@ -3223,9 +3223,7 @@
 	</div>
 {:else}
 	<div
-		class="page"
-		class:realtime-ready={realtimeReady}
-		class:event-gone={eventGone}
+		class={['page', { 'realtime-ready': realtimeReady, 'event-gone': eventGone }]}
 		onclickcapture={holdWrites}
 		data-debug-race-status={raceSession?.status ?? 'null'}
 		data-debug-race-keys={raceSession ? Object.keys(raceSession).sort().join(',') : 'none'}
@@ -3236,7 +3234,7 @@
 			{m('clubEvent.backToNamed', { name: club.name })}
 		</a>
 
-		<header class="hero" class:past={isPast}>
+		<header class={['hero', { past: isPast }]}>
 			<div class="hero-body">
 				<div class="hero-top">
 					<span class="hero-eyebrow">
@@ -3631,8 +3629,12 @@
 					>
 						<button
 							type="button"
-							class="rsvp-opt rsvp-going"
-							class:active={viewerRsvpForActive === 'going' || viewerRsvpForActive === 'waitlisted'}
+							class={[
+								'rsvp-opt rsvp-going',
+								{
+									active: viewerRsvpForActive === 'going' || viewerRsvpForActive === 'waitlisted',
+								},
+							]}
 							aria-pressed={viewerRsvpForActive === 'going' || viewerRsvpForActive === 'waitlisted'}
 							aria-label={viewerRsvpForActive === 'going'
 								? rsvpStatusLabel('going')
@@ -3660,8 +3662,10 @@
 						</button>
 						<button
 							type="button"
-							class="rsvp-opt rsvp-maybe"
-							class:active={viewerRsvpForActive === 'maybe'}
+							class={[
+								'rsvp-opt rsvp-maybe',
+								{ active: viewerRsvpForActive === 'maybe' },
+							]}
 							aria-pressed={viewerRsvpForActive === 'maybe'}
 							aria-label={rsvpStatusLabel('maybe')}
 							onclick={handsFocus(() => rsvp('maybe'), LOADED)}
@@ -3673,8 +3677,10 @@
 						</button>
 						<button
 							type="button"
-							class="rsvp-opt rsvp-declined"
-							class:active={viewerRsvpForActive === 'declined'}
+							class={[
+								'rsvp-opt rsvp-declined',
+								{ active: viewerRsvpForActive === 'declined' },
+							]}
 							aria-pressed={viewerRsvpForActive === 'declined'}
 							aria-label={m('clubEvent.cantMakeIt')}
 							onclick={handsFocus(() => rsvp('declined'), LOADED)}
@@ -3699,8 +3705,10 @@
 				<div class="instance-chips">
 					{#each visibleInstances as iso}
 						<button
-							class="instance-chip"
-							class:active={activeInstance === iso.toISOString()}
+							class={[
+								'instance-chip',
+								{ active: activeInstance === iso.toISOString() },
+							]}
 							onclick={() => pickInstance(iso.toISOString())}
 						>
 							{iso.toLocaleDateString(activeFormatLocale(), {
@@ -3732,9 +3740,11 @@
 				<ul>
 					{#each occurrenceRefunds as row (row.instanceStart)}
 						<li
-							class="occurrence-refunds"
+							class={[
+								'occurrence-refunds',
+								{ owed: row.state.owed + row.state.dropped > 0 },
+							]}
 							data-refunds={row.instanceStart}
-							class:owed={row.state.owed + row.state.dropped > 0}
 							role={row.state.owed + row.state.dropped > 0 ? 'alert' : 'status'}
 						>
 							<span class="cancelled-date">
@@ -4026,12 +4036,16 @@
 				<ol class="results" data-testid="course-board">
 					{#each rows as { item: r, index, held } (rowKey(r))}
 						<li
-							class="result"
+							class={[
+								'result',
+								{
+									me: r.user_id !== null && r.user_id === myUserId,
+									pending: !r.organiser_approved,
+									held,
+								},
+							]}
 							data-result={r.id}
-							class:me={r.user_id !== null && r.user_id === myUserId}
-							class:pending={!r.organiser_approved}
-							class:held
-							use:tools.track={rowKey(r)}
+							{@attach tools.track(rowKey(r))}
 							aria-posinset={index + 1}
 							aria-setsize={board.items.length}
 						>
@@ -4404,7 +4418,7 @@
 			{:else}
 				<div class="photo-gallery">
 					{#each eventPhotos as p (p.id)}
-						<figure class="photo-tile" class:hidden-photo={!!p.hidden_at} data-photo={p.id} data-testid="event-photo-tile">
+						<figure class={['photo-tile', { 'hidden-photo': !!p.hidden_at }]} data-photo={p.id} data-testid="event-photo-tile">
 							<img src={p.thumbUrl ?? p.url} alt={p.caption ?? m('clubEvent.eventPhotoAlt')} loading="lazy" />
 							<figcaption>
 								{#if p.hidden_at}<span class="hidden-badge">{m('clubEvent.photoHiddenBadge')}</span>{/if}
@@ -4477,7 +4491,10 @@
 			{:else}
 				<div class="attendees">
 					{#each attendees as a (a.user_id)}
-						<div class="attendee" class:maybe={a.status === 'maybe'} class:declined={a.status === 'declined'}>
+						<div class={[
+							'attendee',
+							{ maybe: a.status === 'maybe', declined: a.status === 'declined' },
+						]}>
 							<Avatar url={a.avatar_url} name={shownName(a.display_name, a.user_id)} size="2rem" font="0.85rem" bg="seed" seedHue={hashHue(a.user_id)} />
 							<div class="att-info">
 								<strong>{shownName(a.display_name, a.user_id)}</strong>
@@ -4487,8 +4504,10 @@
 								<div class="attendance-controls" role="group" aria-label={m('clubEvent.attendanceLabel')}>
 									<button
 										type="button"
-										class="att-btn attended"
-										class:active={a.attendance === 'attended'}
+										class={[
+											'att-btn attended',
+											{ active: a.attendance === 'attended' },
+										]}
 										aria-pressed={a.attendance === 'attended'}
 										aria-disabled={markingAttendance !== null || eventGone}
 										title={m('clubEvent.markAttended')}
@@ -4499,8 +4518,10 @@
 									</button>
 									<button
 										type="button"
-										class="att-btn no-show"
-										class:active={a.attendance === 'no_show'}
+										class={[
+											'att-btn no-show',
+											{ active: a.attendance === 'no_show' },
+										]}
 										aria-pressed={a.attendance === 'no_show'}
 										aria-disabled={markingAttendance !== null || eventGone}
 										title={m('clubEvent.markNoShow')}
@@ -4537,7 +4558,7 @@
 	data-testid="race-preflight-dialog"
 >
 	{#if preflightIssues}
-		{@const blocked = preflightBlocks(preflightIssues)}
+		{const blocked = $derived(preflightBlocks(preflightIssues))}
 		<p>{blocked ? m('courseLines.preflightBlocked') : m('courseLines.preflightIntro')}</p>
 		<ul class="preflight-list">
 			{#each preflightIssues as issue, i (i)}

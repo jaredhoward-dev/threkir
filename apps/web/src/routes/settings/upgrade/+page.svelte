@@ -141,7 +141,7 @@
 			{/if}
 		</article>
 
-		<article class="tier tier-pro" class:active={isPro} aria-labelledby="tier-pro-h">
+		<article class={['tier tier-pro', { active: isPro }]} aria-labelledby="tier-pro-h">
 			<span class="tier-flag">{proSellable ? m('upgrade.mostPopular') : m('upgrade.comingSoonFlag')}</span>
 			<header class="tier-head">
 				<h2 id="tier-pro-h">Pro</h2>
@@ -225,7 +225,7 @@
 			{:else if storefront === 'checkout'}
 				<fieldset class="plan-picker" disabled={purchasing}>
 					<legend>{m('upgrade.planLegend')}</legend>
-					<label class="plan-option" class:selected={plan === 'annual'}>
+					<label class={['plan-option', { selected: plan === 'annual' }]}>
 						<input type="radio" name="pro-plan" value="annual" bind:group={plan} />
 						<span class="plan-name">{m('upgrade.planYearly')}</span>
 						<span class="plan-price">{annualLabel} {m('upgrade.perYear')}</span>
@@ -233,7 +233,7 @@
 							<span class="plan-saving">{m('upgrade.annualSaving', { percent: annualSaving })}</span>
 						{/if}
 					</label>
-					<label class="plan-option" class:selected={plan === 'monthly'}>
+					<label class={['plan-option', { selected: plan === 'monthly' }]}>
 						<input type="radio" name="pro-plan" value="monthly" bind:group={plan} />
 						<span class="plan-name">{m('upgrade.planMonthly')}</span>
 						<span class="plan-price">{monthlyLabel} {m('upgrade.perMonth')}</span>
@@ -278,9 +278,13 @@
 			</p>
 		</div>
 		<a
-			class="btn"
-			class:btn-primary={storefront !== 'checkout'}
-			class:btn-outline={storefront === 'checkout'}
+			class={[
+				'btn',
+				{
+					'btn-primary': storefront !== 'checkout',
+					'btn-outline': storefront === 'checkout',
+				},
+			]}
 			href={donateHref}
 			target="_blank"
 			rel="noopener noreferrer"

@@ -248,7 +248,7 @@
 	{:else if center}
 		<ul class="near-you-rows">
 			{#each shown as row (`${row.kind}:${row.id}`)}
-				{@const kind = row.kind as NearYouKind}
+				{const kind = $derived(row.kind as NearYouKind)}
 				<li data-testid="near-you-row" data-kind={row.kind}>
 					<ListCard
 						href={nearYouHref(row)}

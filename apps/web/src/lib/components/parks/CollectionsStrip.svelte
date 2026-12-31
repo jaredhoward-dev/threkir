@@ -44,7 +44,7 @@
 	<nav class="strip" aria-label={m('collections.stripTitle')} data-testid="races-collections">
 		<ul>
 			{#each collections as c (c.id)}
-				{@const progress = progressFromRows(c.id, units, ticks)}
+				{const progress = $derived(progressFromRows(c.id, units, ticks))}
 				<li>
 					<a href="/collections/{c.slug}" class="chip" data-testid="races-collection-chip">
 						<span class="material-symbols" aria-hidden="true">{ticksOk && progress.total > 0 && progress.done === progress.total ? 'check_circle' : 'park'}</span>

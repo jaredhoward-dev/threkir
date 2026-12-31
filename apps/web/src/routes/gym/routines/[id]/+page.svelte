@@ -269,7 +269,10 @@
 
 		<ul class="exercise-list" data-testid="routine-exercises">
 			{#each detail.exercises as ex (ex.id)}
-				<li class="card-elevated exercise-card" class:supersetted={ex.superset_group != null}>
+				<li class={[
+					'card-elevated exercise-card',
+					{ supersetted: ex.superset_group != null },
+				]}>
 					<div class="exercise-head">
 						<span class="exercise-name">{ex.exercise_name}</span>
 						<ExerciseDemoLink library={demos.current} name={ex.exercise_name} />

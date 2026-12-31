@@ -35,7 +35,7 @@
 	}: Props = $props();
 </script>
 
-<section class="disclosure {sectionClass}" class:has-hide={onhide != null} aria-labelledby="{id}-title">
+<section class={[`disclosure ${sectionClass}`, { 'has-hide': onhide != null }]} aria-labelledby="{id}-title">
 	<!-- Outside the <summary>: a button inside it would be a control nested in
 	     the summary's own button role, and a click would also fold. -->
 	{#if onhide}
