@@ -944,6 +944,24 @@ class _UnreadAnswerSocial extends _RsvpFailSocial {
   }
 }
 
+/// An open self-timed race whose viewer's answer was not read.
+class _UnreadSelfTimedSocial extends _EventSocial {
+  _UnreadSelfTimedSocial()
+      : super(
+          club: _club('member'),
+          raceStatus: 'running',
+          startMode: 'self_timed',
+        );
+
+  @override
+  Future<EventView?> fetchEventById(String eventId) async =>
+      (await super.fetchEventById(eventId))!.withAnswers(
+        goingCount: null,
+        viewerRsvp: null,
+        viewerRsvpKnown: false,
+      );
+}
+
 /// The event's own read gave up on the called-off dates, and the page's second
 /// read of them never answers.
 class _StalledDatesSocial extends _EventSocial {
@@ -1965,6 +1983,31 @@ void main() {
       expect(find.textContaining('Could not open'), findsNothing);
     });
 
+    _tallTest('two quick presses of Claim open the web once', (tester) async {
+      await open(tester, offer: DateTime.now().add(const Duration(hours: 2)));
+      var launches = 0;
+      final browser = Completer<void>();
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(launcher,
+          (call) async {
+        if (call.method != 'launch') return null;
+        launches++;
+        await browser.future;
+        return true;
+      });
+      await tester.ensureVisible(claim);
+      await tester.pump();
+      await tester.tap(claim);
+      await tester.pump();
+      await tester.tap(claim);
+      await tester.pump();
+      expect(launches, 1);
+
+      browser.complete();
+      await tester.pump();
+      await press(tester);
+      expect(launches, 2, reason: 'a later press opens it again');
+    });
+
     for (final (name, opens) in [
       ('the browser refuses the link', false),
       ('there is nothing to open the link', null),
@@ -2043,7 +2086,7 @@ void main() {
   });
 
   group('EventDetailScreen: an answer that could not be read', () {
-    Future<void> open(WidgetTester tester, _UnreadAnswerSocial social) async {
+    Future<void> open(WidgetTester tester, SocialService social) async {
       await tester.pumpWidget(_eventApp(social));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
@@ -2095,6 +2138,35 @@ void main() {
         findsOneWidget,
       );
       expect(off(tester, "I'm in"), isFalse);
+    });
+
+    _tallTest('a self-timed Join is never off for an unread answer without '
+        'the Retry row on screen, on the next date and on a later one',
+        (tester) async {
+      final now = DateTime.now();
+      final social = _UnreadSelfTimedSocial()
+        ..startsAt = DateTime(now.year, now.month, now.day + 2, 12)
+        ..recurrenceFreq = 'weekly';
+      await open(tester, social);
+      final join = find.byKey(const ValueKey('self-timed-join'));
+      bool joinOff() => tester.widget<ButtonStyleButton>(join).onPressed == null;
+
+      expect(join, findsOneWidget);
+      expect(joinOff(), isTrue);
+      expect(row, findsOneWidget);
+
+      await tester.tap(find.byType(ChoiceChip).at(1));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(
+          tester
+              .widget<ChoiceChip>(find.byType(ChoiceChip).at(1))
+              .selected,
+          isTrue);
+      expect(join, findsOneWidget);
+      expect(joinOff() && row.evaluate().isEmpty, isFalse,
+          reason: 'Join is off for an unread answer with no Retry shown');
+      await tester.pump(const Duration(seconds: 11));
     });
 
     _tallTest('a Retry that fails again keeps the row and the buttons off',

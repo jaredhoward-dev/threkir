@@ -3483,7 +3483,11 @@ class _EventDetailScreenState extends State<EventDetailScreen>
     ];
   }
 
-  Future<void> _claimOnWeb(EventView e) async {
+  final _claim = SingleFlight();
+
+  Future<void> _claimOnWeb(EventView e) => _claim.openOnce(() => _openClaim(e));
+
+  Future<void> _openClaim(EventView e) async {
     final slug = _club?.row.slug ?? widget.clubSlug;
     final url = eventWebUrl(slug, e.row.id);
     try {
@@ -3932,6 +3936,13 @@ class _EventDetailScreenState extends State<EventDetailScreen>
   bool _answerUnread(EventView e) =>
       _activeInstance == e.nextInstanceStart && !e.viewerRsvpKnown;
 
+  /// The rule the three answer buttons follow, so Join is off only while the
+  /// Retry row for that unread answer is on screen.
+  bool get _selfTimedJoinUnread {
+    final e = _event;
+    return e != null && _answerUnread(e);
+  }
+
   /// Reads the viewer's answer again and nothing else. An answer given here
   /// since, or a page read that brought one, is kept over it.
   Future<void> _rereadAnswer() async {
@@ -4375,7 +4386,7 @@ class _EventDetailScreenState extends State<EventDetailScreen>
             const SizedBox(height: 8),
             FilledButton.tonalIcon(
               key: const ValueKey('self-timed-join'),
-              onPressed: _busy || _gone || (_event?.viewerRsvpKnown == false)
+              onPressed: _busy || _gone || _selfTimedJoinUnread
                   ? null
                   : () => _rsvp('going'),
               icon: const Icon(Icons.flag_outlined),
