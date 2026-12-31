@@ -4917,6 +4917,8 @@ export const en = {
 	"runSocial.cannotLikeOwnComment": "You can't like your own comment",
 	"runSocial.likeUpdateFailed": "Couldn't update your like: {error}",
 	"runSocial.mentionSuggestions": "People to mention",
+	"runSocial.mentionSearchFailed": "Couldn't search for people to mention.",
+	"runSocial.mentionRetry": "Retry",
 	"segments.heading": "Segments",
 	"segments.cancel": "Cancel",
 	"segments.newSegment": "New segment",

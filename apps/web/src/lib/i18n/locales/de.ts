@@ -4901,6 +4901,8 @@ export const messages = {
 	"runSocial.cannotLikeOwnComment": "Du kannst deinen eigenen Kommentar nicht mit „Gefällt mir“ markieren",
 	"runSocial.likeUpdateFailed": "„Gefällt mir“ konnte nicht aktualisiert werden: {error}",
 	"runSocial.mentionSuggestions": "Personen zum Erwähnen",
+	"runSocial.mentionSearchFailed": "Personen zum Erwähnen konnten nicht gesucht werden.",
+	"runSocial.mentionRetry": "Erneut versuchen",
 	"segments.heading": "Segmente",
 	"segments.cancel": "Abbrechen",
 	"segments.newSegment": "Neues Segment",

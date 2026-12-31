@@ -4900,6 +4900,8 @@ export const messages = {
 	"runSocial.cannotLikeOwnComment": "Não pode gostar do seu próprio comentário",
 	"runSocial.likeUpdateFailed": "Não foi possível atualizar o seu gosto: {error}",
 	"runSocial.mentionSuggestions": "Pessoas a mencionar",
+	"runSocial.mentionSearchFailed": "Não foi possível procurar pessoas para mencionar.",
+	"runSocial.mentionRetry": "Tentar novamente",
 	"segments.heading": "Segmentos",
 	"segments.cancel": "Cancelar",
 	"segments.newSegment": "Novo segmento",

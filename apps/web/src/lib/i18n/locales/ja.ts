@@ -4896,6 +4896,8 @@ export const messages = {
 	"runSocial.cannotLikeOwnComment": "自分のコメントには「いいね」できません",
 	"runSocial.likeUpdateFailed": "「いいね」を更新できませんでした：{error}",
 	"runSocial.mentionSuggestions": "メンションする人",
+	"runSocial.mentionSearchFailed": "メンションする相手を検索できませんでした。",
+	"runSocial.mentionRetry": "再試行",
 	"segments.heading": "セグメント",
 	"segments.cancel": "キャンセル",
 	"segments.newSegment": "新しいセグメント",
