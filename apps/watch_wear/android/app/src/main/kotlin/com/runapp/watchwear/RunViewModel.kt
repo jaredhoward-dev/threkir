@@ -507,6 +507,13 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
     /// drained.
     private val drainMutex = Mutex()
 
+    /// Held while the session the client signs with and the one on disk change
+    /// together: a sign-in, a restore, a sign-out and the save after a token
+    /// renewal. Without it a renewal's save, already past its check, could land
+    /// after a sign-out's wipe (decisions § 3649). Only local storage is ever
+    /// waited for under it, never a request.
+    private val sessionMutex = Mutex()
+
     /// Set once the cache→files track migration + orphan sweep have run.
     /// Guarded by `drainMutex`, which is what orders it ahead of the first
     /// upload: a drain must never read a queue entry whose path still points
@@ -1636,9 +1643,10 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun bootstrapAuth() {
         launchGuarded {
-            val cached = sessionStore.current()
+            val cached = sessionMutex.withLock {
+                sessionStore.current()?.also { applySession(it) }
+            }
             if (cached != null) {
-                applySession(cached)
                 refreshIfExpired(cached)
                 drainQueue()
                 checkLastRunDeletedElsewhere()
@@ -1654,8 +1662,7 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
             try {
                 sessionBridge.current()?.let { payload ->
                     val stored = StoredSession.fromPayload(payload)
-                    sessionStore.save(stored)
-                    applySession(stored)
+                    adoptSession(stored)
                     refreshIfExpired(stored)
                     drainQueue()
                     checkLastRunDeletedElsewhere()
@@ -1669,9 +1676,7 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
                     try {
                         when (event) {
                             is SessionEvent.Updated -> {
-                                val stored = StoredSession.fromPayload(event.payload)
-                                sessionStore.save(stored)
-                                applySession(stored)
+                                adoptSession(StoredSession.fromPayload(event.payload))
                                 drainQueue()
                                 checkLastRunDeletedElsewhere()
                             }
@@ -1714,8 +1719,10 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
         // Its reads may be waiting on a dead network, and belong to the
         // account that is leaving.
         lastRunCheck.cancel()
-        supabase.clearCredentials()
-        sessionStore.clear()
+        sessionMutex.withLock {
+            supabase.clearCredentials()
+            sessionStore.clear()
+        }
         routeStore.clear()
         // A result owed under this account must not be replayed under the
         // next one's session; the user-id check in the replay is the second
@@ -1992,6 +1999,25 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
 
     // ----- Auth helpers -----
 
+    private suspend fun adoptSession(s: StoredSession) {
+        sessionMutex.withLock {
+            sessionStore.save(s)
+            applySession(s)
+        }
+    }
+
+    private suspend fun saveRenewedSession(refreshed: SupabaseClient.RefreshedSession) {
+        sessionMutex.withLock {
+            val stored = sessionStore.current()
+            renewedSessionToSave(
+                stored = stored,
+                authedUserId = supabase.authedUserId,
+                heldAccessToken = supabase.currentAccessToken,
+                refreshed = refreshed,
+            )?.let { sessionStore.save(it) }
+        }
+    }
+
     private fun applySession(s: StoredSession) {
         supabase.applyCredentials(
             accessToken = s.accessToken,
@@ -2076,17 +2102,7 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
     private suspend fun refreshIfExpired(s: StoredSession) {
         if (!s.isExpired()) return
         try {
-            val refreshed = supabase.refreshAccessToken()
-            // Signed out meanwhile: saving would sign the account back in at
-            // the next start.
-            if (supabase.authedUserId != s.userId) return
-            sessionStore.save(
-                s.copy(
-                    accessToken = refreshed.accessToken,
-                    refreshToken = refreshed.refreshToken,
-                    expiresAtMs = refreshed.expiresAtMs,
-                )
-            )
+            saveRenewedSession(supabase.refreshAccessToken())
         } catch (e: CancellationException) {
             // A sign-out ending the job that asked is not a spent session.
             throw e
@@ -2556,11 +2572,11 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
     private fun checkLastRunDeletedElsewhere(refreshFirst: Boolean = false) {
         lastRunCheck.launch {
             if (refreshFirst) {
-                // Under the drain's lock: a drain renewing the same session at
-                // the same moment would spend one refresh token twice.
-                drainMutex.withLock {
-                    sessionStore.current()?.let { refreshIfExpired(it) }
-                }
+                // Not under `drainMutex`: cancelling this job does not stop a
+                // request already waiting, and the next account's sign-in
+                // waits for a drain. The client spends a refresh token once
+                // whoever else is renewing (`SingleFlight`).
+                sessionStore.current()?.let { refreshIfExpired(it) }
             }
             forgetLastRunIfDeletedElsewhere()
         }
@@ -2687,8 +2703,7 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
             anonKey = anonKey,
             expiresAtMs = result.expiresAtMs,
         )
-        sessionStore.save(stored)
-        applySession(stored)
+        adoptSession(stored)
         drainQueue(force = true)
     }
 
@@ -2769,17 +2784,7 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
             // one diagnostic a wrist ever produces was the one thing thrown
             // away.
             refresh = {
-                val refreshed = supabase.refreshAccessToken()
-                val cached = sessionStore.current()
-                if (cached != null) {
-                    sessionStore.save(
-                        cached.copy(
-                            accessToken = refreshed.accessToken,
-                            refreshToken = refreshed.refreshToken,
-                            expiresAtMs = refreshed.expiresAtMs,
-                        )
-                    )
-                }
+                saveRenewedSession(supabase.refreshAccessToken())
                 true
             },
             onSuccessfulDrain = OnSuccessfulDrain { id -> dropQueuedRun(id, snapshot) },

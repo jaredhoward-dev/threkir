@@ -1,5 +1,6 @@
 package com.runapp.watchwear
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -103,14 +104,56 @@ class SignOutLifecycleWiringTest {
             ?: error("no refreshIfExpired in RunViewModel")
         val gone = "if (supabase.authedUserId != s.userId) return"
         assertTrue(
-            "saving it would sign the account back in at the next start",
-            body.indexOf(gone) in 0 until body.indexOf("sessionStore.save("),
+            "saving it unchecked would sign the account back in at the next start",
+            body.contains("saveRenewedSession(supabase.refreshAccessToken())"),
         )
         val failed = body.substring(body.indexOf("catch (e: Throwable)"))
         assertTrue(
             "a departed account's spent session is not the next one's fault",
             failed.indexOf(gone) in 0 until failed.indexOf("refreshFaultFor("),
         )
+    }
+
+    /// The drain's renewal after a 401 used to save without asking who was
+    /// signed in, so a sign-out in the middle of it was undone at the next
+    /// start. Which renewals may be saved is `RenewedSessionTest`; this pins
+    /// that nothing saves one around that rule.
+    @Test
+    fun `every renewal is saved through the check, under the lock a sign-out takes`() {
+        val src = read("RunViewModel.kt")
+        val renewals = Regex("""supabase\.refreshAccessToken\(\)""").findAll(src).count()
+        assertEquals("one in the drain, one in refreshIfExpired", 2, renewals)
+        assertEquals(
+            renewals,
+            Regex("""saveRenewedSession\(supabase\.refreshAccessToken\(\)\)""").findAll(src).count(),
+        )
+        assertEquals(
+            "a session is written by a sign-in and by a checked renewal only",
+            2,
+            Regex("""sessionStore\.save\(""").findAll(src).count(),
+        )
+        val lock = "sessionMutex.withLock {"
+        val save = functionBody(src, "private suspend fun saveRenewedSession(")
+        assertTrue(save.indexOf(lock) in 0 until save.indexOf("sessionStore.current()"))
+        assertTrue(
+            "who is signed in is read after the stored session, with nothing to wait for before the save",
+            save.indexOf("sessionStore.current()") in 0 until save.indexOf("supabase.authedUserId"),
+        )
+        assertTrue(save.indexOf("supabase.authedUserId") in 0 until save.indexOf("sessionStore.save("))
+
+        val adopt = functionBody(src, "private suspend fun adoptSession(")
+        assertTrue(adopt.indexOf(lock) in 0 until adopt.indexOf("sessionStore.save("))
+        assertTrue(adopt.indexOf("sessionStore.save(") in 0 until adopt.indexOf("applySession("))
+
+        val wipe = tearDownBody(src).substringAfter(lock, "").substringBefore("}")
+        assertTrue(wipe.contains("supabase.clearCredentials()"))
+        assertTrue(wipe.contains("sessionStore.clear()"))
+    }
+
+    private fun functionBody(src: String, signature: String): String {
+        val start = src.indexOf(signature)
+        assertTrue("expected `$signature` in RunViewModel", start >= 0)
+        return src.substring(start, src.indexOf("\n    }\n", start))
     }
 
     private fun tearDownBody(src: String): String {
