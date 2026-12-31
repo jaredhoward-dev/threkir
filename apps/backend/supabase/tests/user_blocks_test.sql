@@ -2,7 +2,7 @@
 -- Persona-hunt Round 3 finding Woman #1.
 
 begin;
-select plan(12);
+select plan(14);
 
 do $$
 declare
@@ -151,6 +151,20 @@ select is(
            and followee_id = '88888888-8888-8888-8888-888888aaaaaa'::uuid)),
   0::bigint,
   'block subsumes unfollow on both sides — pre-existing follow rows are deleted'
+);
+
+-- 11. A pair the caller is not part of is refused, not answered
+-- (20280807100400); the caller's own pair still is.
+select throws_ok(
+  $$ select is_blocked_either_way('88888888-8888-8888-8888-888888bbbbbb'::uuid,
+                                  '88888888-8888-8888-8888-888888cccccc'::uuid) $$,
+  '42501', 'only a pair you are part of can be checked',
+  'a signed-in runner cannot ask about a block between two other people'
+);
+select ok(
+  is_blocked_either_way('88888888-8888-8888-8888-888888cccccc'::uuid,
+                        '88888888-8888-8888-8888-888888aaaaaa'::uuid),
+  'and is still answered about their own, in either order'
 );
 
 rollback;
