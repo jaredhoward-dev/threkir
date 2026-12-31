@@ -206,6 +206,21 @@ void main() {
       expect(groups[0].otherCount, 1);
     });
 
+    test('plan adjustment notices collapse per plan, apart from AI edits', () {
+      final groups = groupNotifications([
+        n(id: 'a1', kind: 'plan_adjusted', planId: 'p1', createdAt: ago(1000)),
+        n(id: 'a2', kind: 'plan_adjusted', planId: 'p1', createdAt: ago(2000)),
+        n(id: 'a3', kind: 'plan_adjusted', planId: 'p2', createdAt: ago(3000)),
+        n(id: 'e1', kind: 'plan_ai_edit', planId: 'p1', createdAt: ago(4000)),
+        n(id: 'a4', kind: 'plan_adjusted', createdAt: ago(5000)),
+        n(id: 'a5', kind: 'plan_adjusted', createdAt: ago(6000)),
+      ], nowMs: now);
+      expect(
+        groups.map((g) => '${g.lead.id}:${g.otherCount}').toList(),
+        ['a1:1', 'a3:0', 'e1:0', 'a4:0', 'a5:0'],
+      );
+    });
+
     test('join requests collapse per club, edits per event, deleted-event cancels never', () {
       final groups = groupNotifications([
         n(id: 'j1', kind: 'club_join_request', clubId: 'c1', actorId: 'u1', createdAt: ago(1000)),

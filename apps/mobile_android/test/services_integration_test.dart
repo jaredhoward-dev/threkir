@@ -970,6 +970,8 @@ void main() {
         final resumed = await training.fetchPlan(created.id);
         expect(resumed.plan!.status, 'active');
         expect(resumed.plan!.pausedAt, isNull);
+        expect(resumed.plan!.lastPauseStartedAt, paused.plan!.pausedAt);
+        expect(resumed.plan!.lastPauseEndedAt, isNotNull);
         // Calendar days, not a Duration: 14 x 24 h crosses a DST change.
         String plus14(DateTime d) =>
             DateTime(d.year, d.month, d.day + 14).toIso8601String().substring(0, 10);

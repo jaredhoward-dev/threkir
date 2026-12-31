@@ -659,14 +659,25 @@ function commitSha(v) {
 }
 
 /**
- * @param {Record<string, any>} event
+ * The pull request number as the workflow passes it in PR_NUMBER. It becomes
+ * part of the request path, so only plain decimal digits are accepted.
+ *
+ * @param {unknown} raw
+ */
+export function pullNumber(raw) {
+	if (typeof raw !== 'string' || !/^[1-9][0-9]{0,9}$/.test(raw)) throw new Error('PR_NUMBER must be a pull request number');
+	return Number(raw);
+}
+
+/**
+ * @param {number} pull
  * @returns {Promise<{ ok: boolean, message: string }>}
  */
-export async function run(event, { token = process.env.GITHUB_TOKEN ?? '', repo = process.env.GITHUB_REPOSITORY ?? '' } = {}) {
+export async function run(pull, { token = process.env.GITHUB_TOKEN ?? '', repo = process.env.GITHUB_REPOSITORY ?? '' } = {}) {
 	if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo)) throw new Error('GITHUB_REPOSITORY must be owner/name');
-	const number = positiveId(event.pull_request?.number, 'pull_request.number');
+	const number = positiveId(pull, 'the pull request number');
 	const call = api(token, repo);
-	// Read live: a re-run replays the event file with the body as it was then.
+	// Read live: a re-run replays the event with the body as it was then.
 	const pr = await call.json(`/pulls/${number}`);
 	if (pr.draft) return { ok: true, message: 'Draft: screenshots are checked when it is marked ready.' };
 	if (pr.user?.login === 'dependabot[bot]') return { ok: true, message: 'Dependabot pull request: not checked.' };
@@ -700,10 +711,8 @@ export async function run(event, { token = process.env.GITHUB_TOKEN ?? '', repo 
 }
 
 if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
-	const path = process.env.GITHUB_EVENT_PATH;
-	if (!path) throw new Error('GITHUB_EVENT_PATH is not set');
 	try {
-		const { ok, message } = await run(JSON.parse(fs.readFileSync(path, 'utf8')));
+		const { ok, message } = await run(pullNumber(process.env.PR_NUMBER));
 		console.log(message);
 		if (!ok) {
 			console.log(`::error title=Screenshots needed::${message.replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A')}`);

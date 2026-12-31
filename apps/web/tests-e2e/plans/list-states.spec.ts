@@ -47,9 +47,14 @@ test.describe('/plans card states', () => {
 		const card = page.locator('.card', { hasText: SEED_PLAN });
 		await expect(card).toBeVisible({ timeout: 10_000 });
 		await expect(card.locator('.badge')).toHaveText(/paused/i);
-		await expect(card.getByRole('button', { name: 'Delete' })).toHaveCount(0);
+		// Neither action is a button on the card: the one it has is a menu row.
+		await expect(card.getByRole('button', { name: /Abandon|Delete/ })).toHaveCount(0);
 
-		await card.getByRole('button', { name: 'Abandon' }).click();
+		await card.getByTestId('plan-card-menu-trigger').click();
+		const menu = card.getByRole('menu', { name: 'More actions' });
+		await expect(menu.getByTestId('plan-delete')).toHaveCount(0);
+		await expect(menu.getByTestId('plan-abandon')).toHaveAccessibleName('Abandon');
+		await menu.getByTestId('plan-abandon').click();
 		const dialog = page.locator('.modal', { hasText: 'Abandon plan' });
 		await expect(dialog).toBeVisible({ timeout: 5_000 });
 		await expect(dialog).toContainText('Its weeks, workouts and linked runs are kept.');

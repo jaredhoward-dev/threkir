@@ -63,7 +63,8 @@ test.describe('/coaching — coach side (USER_B)', () => {
 
 		// Revoke from the roster.
 		await page.goto('/coaching');
-		await page.getByRole('button', { name: 'Remove' }).first().click();
+		await page.getByTestId('coaching-athlete-menu-trigger').first().click();
+		await page.getByTestId('coaching-remove').click();
 		const dialog = page.locator('.modal', { hasText: 'Remove' });
 		await expect(dialog).toBeVisible({ timeout: 10_000 });
 		await dialog.getByRole('button', { name: 'Remove' }).click();
@@ -160,7 +161,12 @@ test.describe('/coaching — athlete side (USER_C_PRO)', () => {
 		const coachLink = page.locator(`a[href="/u/${USER_B.id}"]`);
 		await expect(coachLink).toBeVisible({ timeout: 10_000 });
 
-		await page.getByRole('button', { name: 'Leave' }).first().click();
+		// Leave is a row of the coach row's menu, never a button on the row.
+		await expect(page.getByRole('button', { name: 'Leave', exact: true })).toHaveCount(0);
+		await page.getByTestId('coaching-coach-menu-trigger').first().click();
+		const leave = page.getByRole('menu', { name: 'More actions' }).getByTestId('coaching-leave');
+		await expect(leave).toHaveAccessibleName('Leave');
+		await leave.click();
 		const dialog = page.locator('.modal', { hasText: 'Leave' });
 		await expect(dialog).toBeVisible({ timeout: 10_000 });
 		await dialog.getByRole('button', { name: 'Leave' }).click();

@@ -294,6 +294,8 @@ test('every training_plans column is either copied on publish or excused', () =>
 		['updated_at', 'server-maintained'],
 		['trimmed_at', "publisher-private plan state: when the owner ended the plan early — the published copy was never trimmed"],
 		['paused_at', "publisher-private plan state: when the owner paused it — a template is never paused"],
+		['last_pause_started_at', "publisher-private plan state: when the owner's last pause began; the status trigger writes it"],
+		['last_pause_ended_at', "publisher-private plan state: when the owner last resumed; the status trigger writes it"],
 		['race_listing_id', "publisher-private: the race the owner built the plan for — the trigger nulls it on every template"],
 		['library_copy_id', "the source plan's link to its own library copy; publish_plan_to_library writes it and a template never carries one (decisions § 2340)"],
 		['source_author_id', 'whose public plan a copy started from; clone_public_plan writes it and a client write is discarded (decisions § 2262)'],

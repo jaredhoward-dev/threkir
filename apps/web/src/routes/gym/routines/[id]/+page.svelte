@@ -18,6 +18,8 @@
 	import type { ClubWithMeta } from '#lib/types.ts';
 	import { formatWeight } from '#lib/format/units.svelte.ts';
 	import DeleteItemDialog from '#lib/components/DeleteItemDialog.svelte';
+	import ActionMenu from '#lib/components/ActionMenu.svelte';
+	import type { ActionMenuItem } from '#lib/util/action_menu.ts';
 	import MyClubsRead from '#lib/components/MyClubsRead.svelte';
 	import OfficialBadge from '#lib/components/OfficialBadge.svelte';
 	import GymRoutineHistory from '#lib/components/GymRoutineHistory.svelte';
@@ -33,6 +35,16 @@
 	let loading = $state(true);
 	let loadError = $state<string | null>(null);
 	let confirmingDelete = $state(false);
+	const routineActions = $derived<ActionMenuItem[]>([
+		{
+			id: 'delete',
+			label: t('gym.routine.delete'),
+			icon: 'delete',
+			destructive: true,
+			onSelect: () => (confirmingDelete = true),
+			testid: 'routine-delete'
+		}
+	]);
 	let myClubs = $state<ClubWithMeta[] | null>(null);
 	const adminClubs = $derived(
 		(myClubs ?? []).filter((c) => c.viewer_role === 'owner' || c.viewer_role === 'admin')
@@ -193,13 +205,13 @@
 					</a>
 				{/if}
 				{#if isOwner || viewerRunsClub}
-					<button
-						class="btn btn-danger"
-						onclick={() => (confirmingDelete = true)}
-						data-testid="routine-delete"
-					>
-						{t('gym.routine.delete')}
-					</button>
+					<ActionMenu
+						items={routineActions}
+						label={t('session.menu')}
+						icon="more_horiz"
+						buttonClass="btn btn-secondary"
+						testid="routine-actions"
+					/>
 				{/if}
 			{/snippet}
 		</PageHeader>

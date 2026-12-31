@@ -1,6 +1,5 @@
 import 'package:flutter/foundation.dart' show clampDouble;
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show ScrollDirection;
 
 import '../motion.dart';
 import 'app_menu.dart';
@@ -10,17 +9,14 @@ import 'pushed_page.dart';
 import 'report_size.dart';
 import 'toolbar_actions.dart';
 
-/// A page's one primary action, as a value its page template places: the
-/// hub's extended FAB on a hub tab, the extended FAB on a pushed page. A
-/// template takes at most one, which is what makes "one primary action per
-/// page" a rule the type enforces rather than one each screen follows.
+/// A pushed page's one primary action, drawn as its extended FAB. A hub tab
+/// has none: what it creates is a row behind the hub's ⋮ (decisions § 3607).
 @immutable
 class PrimaryAction {
   const PrimaryAction({
     required this.label,
     required this.icon,
     required this.onPressed,
-    this.tooltip,
     this.fabKey,
   });
 
@@ -29,42 +25,20 @@ class PrimaryAction {
 
   /// Null draws the action disabled.
   final VoidCallback? onPressed;
-  final String? tooltip;
 
   /// The rendered button's key, for a test or a tour to find it by.
   final Key? fabKey;
 
-  /// Whether [other] draws the same button; a new [onPressed] closure alone
-  /// does not change what is on screen.
-  bool looksLike(PrimaryAction? other) =>
-      other != null &&
-      other.label == label &&
-      other.icon == icon &&
-      other.tooltip == tooltip &&
-      other.fabKey == fabKey &&
-      (other.onPressed == null) == (onPressed == null);
-
-  /// This action as an extended FAB. [onPressed] defaults to the action's own.
-  /// With [extended] false only the icon shows, and the label becomes the
-  /// tooltip, so the button keeps its name.
-  Widget toFab({
-    Object? heroTag,
-    VoidCallback? onPressed,
-    bool extended = true,
-  }) =>
-      FloatingActionButton.extended(
+  Widget toFab() => FloatingActionButton.extended(
         key: fabKey,
-        heroTag: heroTag,
-        isExtended: extended,
-        onPressed: this.onPressed == null ? null : (onPressed ?? this.onPressed),
-        tooltip: tooltip ?? (extended ? null : label),
+        onPressed: onPressed,
         icon: Icon(icon),
         label: Text(label),
       );
 }
 
 /// One entry in a tab's overflow menu: an action people take now and then,
-/// which would otherwise hold the FAB or a slot in the control row. Even a
+/// which would otherwise hold a slot in the control row. Even a
 /// single one goes behind the ⋮, so every tab offers its occasional
 /// actions in the same place (decisions § 2959).
 @immutable
@@ -225,11 +199,9 @@ Widget _menuButton(
       read: () => [for (final m in read()) m.toAction()],
     );
 
-/// The primary actions a hub's tab bodies have published, by tab. The hub
-/// listens and renders the active tab's as its one FAB.
+/// What a hub's tab bodies have published for the hub to draw or ask, by
+/// tab: the ⋮ menu, the title-row buttons, the compact title and Back.
 class HubPrimaryActions extends ChangeNotifier {
-  final Map<Object, PrimaryAction> _actions = {};
-
   /// A body withdraws after the frame it was disposed in, which can be after
   /// the hub that owns this store has gone too.
   bool _disposed = false;
@@ -240,15 +212,14 @@ class HubPrimaryActions extends ChangeNotifier {
     super.dispose();
   }
 
-  PrimaryAction? of(Object tab) => _actions[tab];
-
   final Map<Object, List<HubMenuItem>> _menus = {};
 
   /// The overflow menu [tab]'s body has published, empty when it has none.
   List<HubMenuItem> menuOf(Object tab) => _menus[tab] ?? const [];
 
-  /// Stores [menu] for [tab], notifying only when the entries would look
-  /// different, as [publish] does for the primary action.
+  /// Stores [menu] for [tab]. Notifies only when the entries would look
+  /// different, so a body that rebuilds with fresh closures every frame does
+  /// not rebuild the hub every frame; the stored menu is still the latest.
   void publishMenu(Object tab, List<HubMenuItem> menu) {
     if (_disposed) return;
     final before = _menus[tab];
@@ -278,23 +249,6 @@ class HubPrimaryActions extends ChangeNotifier {
     }
     _titleActions[tab] = actions;
     if (!_titleActionsLookAlike(actions, before)) notifyListeners();
-  }
-
-  /// Tabs whose list is scrolling down, whose FAB shows its icon only.
-  final Set<Object> _collapsed = {};
-
-  /// Whether [tab]'s FAB is collapsed to its icon.
-  bool isCollapsed(Object tab) => _collapsed.contains(tab);
-
-  /// Collapses [tab]'s FAB while its list scrolls down and extends it again
-  /// when the list scrolls up or comes to rest at either end. An extended FAB
-  /// at 2x text spans most of a narrow phone, so over a list on the move it
-  /// covered the trailing control of every card it passed (issue #1374,
-  /// Routes → Mine: Build over the stars).
-  void setCollapsed(Object tab, bool collapsed) {
-    if (_disposed) return;
-    final changed = collapsed ? _collapsed.add(tab) : _collapsed.remove(tab);
-    if (changed) notifyListeners();
   }
 
   /// Bodies asking for the hub's compact bar, by tab.
@@ -344,26 +298,11 @@ class HubPrimaryActions extends ChangeNotifier {
     handlers.values.last();
     return true;
   }
-
-  /// Stores [action] for [tab]. Notifies only when the button would look
-  /// different, so a body that rebuilds with a fresh closure every frame does
-  /// not rebuild the hub every frame; the stored action is still the latest,
-  /// and [HubFab] calls it through [of].
-  void publish(Object tab, PrimaryAction? action) {
-    if (_disposed) return;
-    final before = _actions[tab];
-    if (action == null) {
-      if (_actions.remove(tab) != null) notifyListeners();
-      return;
-    }
-    _actions[tab] = action;
-    if (!action.looksLike(before)) notifyListeners();
-  }
 }
 
 /// Marks a hub's tab page so the [HubTabBody] inside it knows it is hosted:
-/// it then draws no app bar of its own and hands its primary action to
-/// [actions] under [tab].
+/// it then draws no app bar of its own and hands its menu and title-row
+/// buttons to [actions] under [tab].
 class HubTabScope extends InheritedWidget {
   const HubTabScope({
     super.key,
@@ -381,30 +320,6 @@ class HubTabScope extends InheritedWidget {
   @override
   bool updateShouldNotify(HubTabScope oldWidget) =>
       oldWidget.tab != tab || oldWidget.actions != actions;
-}
-
-/// The hub's FAB: the primary action [actions] holds for [tab], or nothing.
-/// The hub's own `Scaffold` places it, so it sits where every page's FAB
-/// sits.
-class HubFab extends StatelessWidget {
-  const HubFab({super.key, required this.actions, required this.tab});
-
-  final HubPrimaryActions actions;
-  final Object tab;
-
-  @override
-  Widget build(BuildContext context) => ListenableBuilder(
-        listenable: actions,
-        builder: (context, _) {
-          final action = actions.of(tab);
-          if (action == null) return const SizedBox.shrink();
-          return action.toFab(
-            heroTag: ValueKey(('hub-fab', tab)),
-            onPressed: () => actions.of(tab)?.onPressed?.call(),
-            extended: !actions.isCollapsed(tab),
-          );
-        },
-      );
 }
 
 /// The hub's ⋮: the overflow menu [actions] holds for [tab], or nothing. The
@@ -496,9 +411,9 @@ class HubSelection {
 /// content, with no app bar and no title, because the hub's tab strip already
 /// names it (issue #1374; the Social hub's contract since decisions § 54).
 ///
-/// Inside a hub ([HubTabScope]) it hands [primary] to the hub, which shows it
-/// as its one FAB, hands [menu] to the hub's ⋮ ([HubMenu]) and [titleActions]
-/// to the hub's title row ([HubTitleActions]), puts [actions] at the end of
+/// Inside a hub ([HubTabScope]) it hands [menu] to the hub's ⋮ ([HubMenu]) and
+/// [titleActions] to the hub's title row ([HubTitleActions]), puts [actions]
+/// at the end of
 /// the control row, and wraps [body] in a pull-to-refresh when
 /// [onRefresh] is given. Its control row slides up under the hub's strip
 /// while the content scrolls down and comes back as soon as it scrolls up,
@@ -511,7 +426,7 @@ class HubSelection {
 /// listening, or in a test) it builds the page a pushed screen is: [title]
 /// said in a heading above the controls, a small app bar that repeats it once
 /// the heading has scrolled away and holds [titleActions] and then [menu] as
-/// its ⋮, and [primary] as its FAB.
+/// its ⋮.
 class HubTabBody extends StatefulWidget {
   const HubTabBody({
     super.key,
@@ -519,7 +434,6 @@ class HubTabBody extends StatefulWidget {
     required this.body,
     this.filters,
     this.actions = const [],
-    this.primary,
     this.menu = const [],
     this.titleActions = const [],
     this.banner,
@@ -542,8 +456,6 @@ class HubTabBody extends StatefulWidget {
   /// [titleActions] entry or a [menu] row instead: with no [filters] these
   /// stand alone in a row of their own under the strip.
   final List<Widget> actions;
-
-  final PrimaryAction? primary;
 
   /// Actions taken now and then: the hub's ⋮ at the end of its title row
   /// while this tab shows, or the app bar's ⋮ when mounted on its own.
@@ -618,11 +530,8 @@ class _HubTabBodyState extends State<HubTabBody>
     with SingleTickerProviderStateMixin {
   HubTabScope? _scope;
 
-  /// What this body last handed the hub, so a withdrawal never removes an
-  /// action a newer body for the same tab has published since.
-  PrimaryAction? _published;
-
-  /// The menu this body last handed the hub, for the same reason.
+  /// The menu this body last handed the hub, so a withdrawal never removes
+  /// one a newer body for the same tab has published since.
   List<HubMenuItem>? _publishedMenu;
 
   /// The title-row buttons this body last handed the hub, likewise.
@@ -769,15 +678,6 @@ class _HubTabBodyState extends State<HubTabBody>
         }
       });
     }
-    final mine = _published;
-    if (mine == null) return;
-    // After the frame: a hub listening to the store must not be marked
-    // dirty while it is itself being built or torn down.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (identical(scope.actions.of(scope.tab), mine)) {
-        scope.actions.publish(scope.tab, null);
-      }
-    });
   }
 
   void _publish() {
@@ -785,29 +685,14 @@ class _HubTabBodyState extends State<HubTabBody>
     if (scope == null) return;
     _publishMenu(scope);
     _publishTitleActions(scope);
-    final action = widget.selection == null ? widget.primary : null;
-    final current = scope.actions.of(scope.tab);
-    if (action != null && action.looksLike(current)) {
-      // Same button: keep the newest closure without a rebuild.
-      scope.actions.publish(scope.tab, _published = action);
-      return;
-    }
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !identical(_scope, scope)) return;
-      final next = widget.selection == null ? widget.primary : null;
-      if (next == null && !identical(scope.actions.of(scope.tab), _published)) {
-        return;
-      }
-      scope.actions.publish(scope.tab, _published = next);
-    });
   }
 
-  /// What goes behind the hub's ⋮: nothing while rows are selected, as the
-  /// primary action hides.
+  /// What goes behind the hub's ⋮: nothing while rows are selected.
   List<HubMenuItem> get _hubMenu =>
       widget.selection == null ? widget.menu : const <HubMenuItem>[];
 
-  /// The menu hides while rows are selected, as the primary action does.
+  /// After the frame unless nothing would look different: a hub listening to
+  /// the store must not be marked dirty while it is itself being built.
   void _publishMenu(HubTabScope scope) {
     final menu = _hubMenu;
     if (_menusLookAlike(menu, scope.actions.menuOf(scope.tab))) {
@@ -913,36 +798,16 @@ class _HubTabBodyState extends State<HubTabBody>
         onNotification: _onMetrics,
         child: NotificationListener<ScrollNotification>(
           onNotification: _onScroll,
-          child: NotificationListener<UserScrollNotification>(
-            onNotification: _onUserScroll,
-            child: RefreshIndicator(
-              onRefresh: onRefresh ?? () async {},
-              notificationPredicate: onRefresh == null
-                  ? (_) => false
-                  : defaultScrollNotificationPredicate,
-              child: widget.body,
-            ),
+          child: RefreshIndicator(
+            onRefresh: onRefresh ?? () async {},
+            notificationPredicate: onRefresh == null
+                ? (_) => false
+                : defaultScrollNotificationPredicate,
+            child: widget.body,
           ),
         ),
       ),
     );
-  }
-
-  /// Hosted, tells the hub which way the list is moving, so its FAB shows
-  /// its icon only while the list scrolls down
-  /// ([HubPrimaryActions.setCollapsed]).
-  bool _onUserScroll(UserScrollNotification n) {
-    final scope = _scope;
-    if (scope == null || n.metrics.axis != Axis.vertical) return false;
-    switch (n.direction) {
-      case ScrollDirection.reverse:
-        scope.actions.setCollapsed(scope.tab, true);
-      case ScrollDirection.forward:
-        scope.actions.setCollapsed(scope.tab, false);
-      case ScrollDirection.idle:
-        if (n.metrics.atEdge) scope.actions.setCollapsed(scope.tab, false);
-    }
-    return false;
   }
 
   double get _rowHeight => _controlsKey.currentContext?.size?.height ?? 0;
@@ -1232,8 +1097,6 @@ class _HubTabBodyState extends State<HubTabBody>
                     ),
                   ),
                 ),
-          floatingActionButton:
-              selection == null ? widget.primary?.toFab() : null,
         ),
       ),
     );

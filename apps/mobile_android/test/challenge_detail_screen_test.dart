@@ -393,8 +393,22 @@ void main() {
     await tester.pumpWidget(_app(_FakeSocial(_ch(myValue: 20000))));
     await tester.pump(); // load
 
-    expect(find.byTooltip('More'), findsNothing);
+    await tester.tap(find.byTooltip('More'));
+    await tester.pumpAndSettle();
     expect(find.text('Delete challenge'), findsNothing);
+  });
+
+  testWidgets('leaving a joined challenge is a menu row, not a hero button',
+      (tester) async {
+    await tester.pumpWidget(_app(_FakeSocial(_ch(myValue: 20000))));
+    await tester.pump(); // load
+
+    expect(find.text('Leave'), findsNothing);
+    await tester.tap(find.byTooltip('More'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('challenge-leave')));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
   });
 
   testWidgets('a failed delete shows the delete-specific message', (tester) async {

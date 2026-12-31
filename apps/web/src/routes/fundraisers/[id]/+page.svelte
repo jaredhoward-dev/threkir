@@ -11,6 +11,8 @@
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import Modal from '#lib/components/Modal.svelte';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
+	import ActionMenu from '#lib/components/ActionMenu.svelte';
+	import type { ActionMenuItem } from '#lib/util/action_menu.ts';
 	import GoalThermometer from '#lib/components/GoalThermometer.svelte';
 	import DonationFeed from '#lib/components/DonationFeed.svelte';
 	import FundraiserEditor from '#lib/components/FundraiserEditor.svelte';
@@ -57,6 +59,16 @@
 
 	const isOwner = $derived(!!fundraiser && auth.user?.id === fundraiser.owner_user_id);
 	const closed = $derived(fundraiser?.status === 'closed');
+	const ownerActions = $derived<ActionMenuItem[]>([
+		{
+			id: 'close',
+			label: m('fundraiser.close'),
+			icon: 'lock',
+			onSelect: () => (confirmCloseOpen = true),
+			destructive: true,
+			testid: 'fundraiser-close'
+		}
+	]);
 	const justDonated = $derived(data.donated === '1');
 
 	async function refreshTotals() {
@@ -275,13 +287,13 @@
 						{m('fundraiser.editCta')}
 					</button>
 					{#if !closed}
-						<button
-							type="button"
-							class="btn btn-secondary"
-							onclick={() => (confirmCloseOpen = true)}
-						>
-							{m('fundraiser.close')}
-						</button>
+						<ActionMenu
+							items={ownerActions}
+							label={m('session.menu')}
+							icon="more_horiz"
+							buttonClass="btn btn-secondary"
+							testid="fundraiser-actions"
+						/>
 					{/if}
 				{/if}
 			{/snippet}

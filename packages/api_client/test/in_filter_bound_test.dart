@@ -29,8 +29,7 @@ void main() {
     '.inFilter(UserProfileRow.colId, authorIds);': 2,
     // The six notification-context joins, each off a page of notifications
     // capped by fetchNotificationViews' own `limit`, asserted below. The club
-    // leg is NOT here: it unions event clubs with club-link ids, so it is the
-    // one join that can reach twice the page size.
+    // leg is NOT here: it is chunked.
     '.inFilter(UserProfileRow.colId, actorIds);': 1,
     '.inFilter(RunRow.colId, runIds);': 2,
     '.inFilter(RunCommentRow.colId, commentIds);': 1,

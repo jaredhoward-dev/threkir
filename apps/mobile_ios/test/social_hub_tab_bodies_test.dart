@@ -1,10 +1,10 @@
 // ignore_for_file: avoid_relative_lib_imports
 // Every Social tab at the worst case the issue #1374 rules name: a 320 dp
 // phone, 2x text and Android's 3-button navigation bar. Each tab body is a
-// HubTabBody, so the hub draws the one app bar (title, Messages, the bell and
-// the strip) and the one FAB; this walks every tab with a row on each, fails
-// on an overflow, and checks the hub's FAB sits clear of the nav bar wherever
-// a tab has a primary action.
+// HubTabBody, so the hub draws the one app bar (title, Messages, the bell,
+// the showing tab's ⋮ and the strip) and no tab floats a button; this walks
+// every tab with a row on each, fails on an overflow, and checks the ⋮ is on
+// screen wherever a tab has a menu.
 import 'dart:async';
 import 'dart:io';
 
@@ -101,30 +101,23 @@ void main() {
     await tester.pump();
   }
 
-  // The tabs with a primary action, by the label of the FAB the hub shows.
-  const fabs = {
-    'Clubs': 'New club',
-    'Challenges': 'Create challenge',
-  };
+  // The tabs whose create action is a row of the hub's ⋮ (decisions § 3607).
+  const menus = {'Clubs', 'Challenges'};
 
   testWidgets('every tab fits 320 dp at 2x, with no app bar of its own and '
-      'the FAB clear of the 3-button bar', (tester) async {
+      'no floating button', (tester) async {
     await pumpHub(tester);
     for (final label in ['Feed', 'Clubs', 'Events', 'Challenges', 'People']) {
       await openTab(tester, label);
       expect(tester.takeException(), isNull, reason: '$label overflowed');
       expect(find.byType(AppBar), findsOneWidget,
           reason: '$label drew an app bar under the strip');
-      final fab = find.byType(FloatingActionButton);
-      if (fabs[label] case final text?) {
-        expect(find.widgetWithText(FloatingActionButton, text), findsOneWidget,
-            reason: '$label\'s primary action is the hub\'s FAB');
-        expect(tester.getRect(fab).bottom,
-            lessThanOrEqualTo(_phone.height - kThreeButtonNavBar),
-            reason: '$label\'s FAB reaches into the nav bar');
-        expect(tester.getRect(fab).right, lessThanOrEqualTo(_phone.width));
-      } else {
-        expect(fab, findsNothing, reason: '$label has no primary action');
+      expect(find.byType(FloatingActionButton), findsNothing,
+          reason: '$label floats a button over its list');
+      if (menus.contains(label)) {
+        final menu = find.byKey(const Key('hub-menu')).hitTestable();
+        expect(menu, findsOneWidget, reason: '$label\'s ⋮ is not in reach');
+        expect(tester.getRect(menu).right, lessThanOrEqualTo(_phone.width));
       }
     }
   });
@@ -369,6 +362,7 @@ class _StateApi extends SocialHubFakeApi {
     String? authorId,
     String? activityType,
     int feedWindowDays = 14,
+    List<String>? followeeIds,
   }) =>
       reads.answer(const <ActivityFeedEntry>[]);
 

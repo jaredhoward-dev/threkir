@@ -346,6 +346,9 @@ test.describe('/messages — group conversations', () => {
 			await expect(b.page.getByTestId('dm-bubble').filter({ hasText: `before dev ${stamp}` })).toBeVisible({
 				timeout: 15_000,
 			});
+			await expect(b.page.getByRole('button', { name: 'Leave', exact: true })).toHaveCount(0);
+			await b.page.getByTestId('group-actions-trigger').click();
+			await expect(b.page.getByTestId('group-leave')).toHaveAttribute('role', 'menuitem');
 			await b.page.getByTestId('group-leave').click();
 			await b.page
 				.getByTestId('group-leave-confirm')

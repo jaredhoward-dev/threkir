@@ -5,7 +5,13 @@ import 'package:core_models/core_models.dart' hide Route;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_kit/ui_kit.dart'
-    show EdgeFadeScroll, EdgeFadeScrollState, EmptyState, ListSkeleton, ProgressBar;
+    show
+        AppMenuButton,
+        EdgeFadeScroll,
+        EdgeFadeScrollState,
+        EmptyState,
+        ListSkeleton,
+        ProgressBar;
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/plan_app_change_api.dart';
 import '../lib/plan_draft_start.dart';
@@ -220,6 +226,18 @@ void _tallView(WidgetTester tester) {
 Finder _card(String name) =>
     find.ancestor(of: find.text(name), matching: find.byType(PlanListCard));
 
+Finder _cardMenuButton(String name) =>
+    find.descendant(of: _card(name), matching: find.byType(AppMenuButton));
+
+Finder _cardMenu(String name) =>
+    find.descendant(of: _card(name), matching: find.byTooltip('More'));
+
+/// Abandon and Delete are rows of the card's menu, never buttons on it.
+Future<void> _openCardMenu(WidgetTester tester, String name) async {
+  await tester.tap(_cardMenu(name));
+  await tester.pumpAndSettle();
+}
+
 void main() {
   group('PlansScreen — not signed in', () {
     testWidgets('pushed on its own, its app bar says Plans, the tab\'s name',
@@ -357,7 +375,8 @@ void main() {
       expect(find.text('Starts in 30 days'), findsOneWidget);
     });
 
-    testWidgets('each card carries exactly one action', (tester) async {
+    testWidgets('each card keeps its one action in its menu, not on the card',
+        (tester) async {
       _tallView(tester);
       final training = _FakeTraining([
         _activePlan(),
@@ -365,19 +384,28 @@ void main() {
         _plan('p4', 'Old marathon', 'completed', _days(-200), _days(-90)),
       ]);
       await _pumpSignedIn(tester, training);
-      for (final name in ['Richmond Half', 'Spring 10K']) {
-        expect(find.descendant(of: _card(name), matching: find.text('Abandon')),
-            findsOneWidget);
-        expect(find.descendant(of: _card(name), matching: find.text('Delete')),
+      expect(find.text('Abandon'), findsNothing);
+      expect(find.text('Delete'), findsNothing);
+      for (final name in ['Richmond Half', 'Spring 10K', 'Old marathon']) {
+        expect(
+            find.descendant(
+                of: _card(name), matching: find.byType(TextButton)),
             findsNothing);
+        expect(_cardMenu(name), findsOneWidget);
       }
-      expect(
-          find.descendant(of: _card('Old marathon'), matching: find.text('Delete')),
-          findsOneWidget);
-      expect(
-          find.descendant(
-              of: _card('Old marathon'), matching: find.text('Abandon')),
-          findsNothing);
+
+      for (final name in ['Richmond Half', 'Spring 10K']) {
+        await _openCardMenu(tester, name);
+        expect(find.byKey(const Key('planCardAbandon')), findsOneWidget);
+        expect(find.text('Abandon'), findsOneWidget);
+        expect(find.text('Delete'), findsNothing);
+        await tester.tapAt(const Offset(4, 4));
+        await tester.pumpAndSettle();
+      }
+      await _openCardMenu(tester, 'Old marathon');
+      expect(find.byKey(const Key('planCardDelete')), findsOneWidget);
+      expect(find.text('Delete'), findsOneWidget);
+      expect(find.text('Abandon'), findsNothing);
     });
 
     testWidgets('the list runs active, paused, completed, abandoned',
@@ -539,6 +567,7 @@ void main() {
       ]);
       await _pumpSignedIn(tester, training);
       final before = training.fetchCalls;
+      await _openCardMenu(tester, 'Old marathon');
       await tester.tap(find.text('Delete'));
       await tester.pumpAndSettle();
       expect(training.deleted, isEmpty);
@@ -554,6 +583,7 @@ void main() {
       final training = _FakeTraining(
           [_plan('p3', 'Spring 10K', 'paused', _days(-30), _days(20))]);
       await _pumpSignedIn(tester, training);
+      await _openCardMenu(tester, 'Spring 10K');
       await tester.tap(find.text('Abandon'));
       await tester.pumpAndSettle();
       await tester.tap(find.descendant(
@@ -570,6 +600,7 @@ void main() {
       final training = _FakeTraining([_activePlan()]);
       await _pumpSignedIn(tester, training);
 
+      await _openCardMenu(tester, 'Richmond Half');
       await tester.tap(find.text('Abandon'));
       await tester.pumpAndSettle();
 
@@ -586,6 +617,7 @@ void main() {
       final training = _FakeTraining([_activePlan()]);
       await _pumpSignedIn(tester, training);
 
+      await _openCardMenu(tester, 'Richmond Half');
       await tester.tap(find.text('Abandon'));
       await tester.pumpAndSettle();
       await tester.tap(find.descendant(
@@ -601,6 +633,7 @@ void main() {
       final training = _FakeTraining([_activePlan()]);
       await _pumpSignedIn(tester, training);
 
+      await _openCardMenu(tester, 'Richmond Half');
       await tester.tap(find.text('Abandon'));
       await tester.pumpAndSettle();
       await tester.tap(find.descendant(
@@ -617,6 +650,7 @@ void main() {
         (tester) async {
       final training = _FakeTraining([_activePlan()]);
       await _pumpSignedIn(tester, training);
+      await _openCardMenu(tester, 'Richmond Half');
       await tester.tap(find.text('Abandon'));
       await tester.pumpAndSettle();
 
@@ -646,6 +680,7 @@ void main() {
         ..updateGate = gate;
       await _pumpSignedIn(tester, training);
 
+      await _openCardMenu(tester, 'Richmond Half');
       await tester.tap(find.text('Abandon'));
       await tester.pumpAndSettle();
       await tester.tap(find.descendant(
@@ -653,17 +688,18 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
-      ButtonStyleButton action(String key) =>
-          tester.widget<ButtonStyleButton>(find.byKey(Key(key)));
-      expect(action('planCardAbandon').onPressed, isNull);
-      expect(action('planCardDelete').onPressed, isNull);
+      for (final name in ['Richmond Half', 'Old 10K']) {
+        expect(tester.widget<AppMenuButton>(_cardMenuButton(name)).enabled,
+            isFalse);
+      }
       expect(
           find.descendant(
               of: _card('Richmond Half'),
               matching: find.byType(CircularProgressIndicator)),
           findsOneWidget);
-      await tester.tap(find.byKey(const Key('planCardDelete')));
+      await tester.tap(_cardMenu('Old 10K'), warnIfMissed: false);
       await tester.pump();
+      expect(find.byKey(const Key('planCardDelete')), findsNothing);
       expect(find.byType(AlertDialog), findsNothing);
       expect(training.updateCalls, 1);
 
@@ -679,6 +715,7 @@ void main() {
         ..updateGate = Completer<void>();
       await _pumpSignedIn(tester, training);
 
+      await _openCardMenu(tester, 'Richmond Half');
       await tester.tap(find.text('Abandon'));
       await tester.pumpAndSettle();
       await tester.tap(find.descendant(
@@ -696,6 +733,7 @@ void main() {
       final training = _FakeTraining([_activePlan()], throwOnUpdate: true);
       await _pumpSignedIn(tester, training);
 
+      await _openCardMenu(tester, 'Richmond Half');
       await tester.tap(find.text('Abandon'));
       await tester.pumpAndSettle();
       await tester.tap(find.descendant(

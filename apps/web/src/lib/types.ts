@@ -755,6 +755,7 @@ export type NotificationKind =
 	| 'mention'
 	| 'workout_reminder'
 	| 'plan_ai_edit'
+	| 'plan_adjusted'
 	| 'personal_record'
 	| 'club_join_request'
 	| 'club_join_approved'

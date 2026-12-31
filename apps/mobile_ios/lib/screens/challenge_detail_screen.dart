@@ -204,6 +204,14 @@ class _ChallengeDetailScreenState extends State<ChallengeDetailScreen> {
             onPressed: _delete,
             destructive: true,
           ),
+        if (c != null && c.joined)
+          AppBarAction(
+            key: const Key('challenge-leave'),
+            icon: const Icon(Icons.logout),
+            label: l10n.challengesLeave,
+            onPressed: _busy ? null : _leave,
+            destructive: true,
+          ),
       ],
       body: !_loaded
           ? SectionedDetailSkeleton(
@@ -282,12 +290,7 @@ class _ChallengeDetailScreenState extends State<ChallengeDetailScreen> {
                         ],
                       ],
                       cta: c.joined
-                          ? HeroCta(
-                              label: l10n.challengesLeave,
-                              outlined: true,
-                              onPressed: _leave,
-                              busy: _busy,
-                            )
+                          ? null
                           : HeroCta(
                               label: l10n.challengesJoin,
                               onPressed: _join,

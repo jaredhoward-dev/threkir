@@ -1804,12 +1804,10 @@ void main() {
     });
   });
 
-  // Each page's own Scaffold floated its FAB at plain `endFloat`, 16dp above
-  // the bar, while the centre button rises 28dp into the page; a long
-  // extended label reached across the middle into it (issue #1300 § 4).
-  group('page FABs clear the docked centre button', () {
-    // Runs is not here: its past-run add waits in the hub's ⋮, so it has no
-    // page FAB.
+  // A page FAB at plain `endFloat` reached across the middle into the centre
+  // button (issue #1300 § 4). No hub tab floats one now: each create action
+  // waits in the hub's ⋮ (decisions § 3607).
+  group('no hub page floats a button over the docked centre button', () {
     const pages = <(String, String)>[
       ('Social', 'Clubs'),
       ('Social', 'Challenges'),
@@ -1855,8 +1853,6 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
       await selectTab(tester, tab);
-      await pumpUntil(tester, () => pageFab().evaluate().isNotEmpty,
-          describe: 'the $nav → $tab page FAB');
       await tester.pump(const Duration(milliseconds: 400));
     }
 
@@ -1879,15 +1875,10 @@ void main() {
           await pumpPhone(tester, textScale: textScale);
           await openPage(tester, nav, tab);
           final centre = tester.getRect(fabInPage(inPage: false));
-          final page = tester.getRect(pageFab());
           expect(centre.center.dx, closeTo(411 / 2, 1),
               reason: 'the shell\'s button sits in the middle of the bar');
-          expect(page.overlaps(centre), isFalse,
-              reason: 'the $tab FAB ($page) covers the centre button '
-                  '($centre)');
-          expect(page.bottom, lessThanOrEqualTo(centre.top - 16 + 0.01),
-              reason: 'a page FAB keeps its own 16dp margin above the '
-                  'centre button');
+          expect(pageFab(), findsNothing,
+              reason: '$tab floats a button over its list');
         });
       }
     }
@@ -1906,7 +1897,7 @@ void main() {
       expect(find.byKey(const ValueKey('navCentreCaption')), findsNothing);
     });
 
-    testWidgets('the rail docks nothing, so a page FAB stays at endFloat',
+    testWidgets('the rail docks nothing, and Clubs floats nothing there',
         (tester) async {
       tester.view.physicalSize = const Size(2560, 1440);
       tester.view.devicePixelRatio = 2.0;
@@ -1919,15 +1910,9 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
       await selectTab(tester, 'Clubs');
-      await pumpUntil(tester, () => pageFab().evaluate().isNotEmpty,
-          describe: 'the Clubs page FAB on the rail');
       expect(tester.widget<DockedFabInset>(find.byType(DockedFabInset)).height,
           0);
-      final page = tester.widget<Scaffold>(find
-          .ancestor(of: pageFab(), matching: find.byType(Scaffold))
-          .first);
-      expect(page.floatingActionButtonLocation,
-          FloatingActionButtonLocation.endFloat);
+      expect(pageFab(), findsNothing);
     });
   });
 

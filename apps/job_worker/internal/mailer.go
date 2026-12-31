@@ -619,6 +619,10 @@ var inAppOnlyKinds = map[string]bool{
 	// coach's mailbox and tray each time; the unread row is refreshed rather
 	// than repeated for that reason too.
 	"plan_ai_edit": true,
+	// A coach is told that a plan they assigned adjusted itself after the
+	// athlete missed training (decisions § 3596). The same awareness note, for
+	// the same reason; a plan can adjust in several weeks running.
+	"plan_adjusted": true,
 	// An admin took one of the runner's park course times off the board, or
 	// put it back (decisions § 2630). The notice is bell-only by that
 	// decision: it explains a moderation outcome the runner can already read
@@ -747,7 +751,7 @@ func pathForKind(kind, base string, n NotificationRow) string {
 		// who owns the assigned plan), so the owner-scoped detail page is
 		// correct for each.
 		return planPath(base, n)
-	case "plan_ai_edit":
+	case "plan_ai_edit", "plan_adjusted":
 		// The recipient is the coach who assigned the plan, not its owner;
 		// /plans/{id} renders the coach's view of an active athlete's plan
 		// (coach_plan_access), which is where the change is to be read.

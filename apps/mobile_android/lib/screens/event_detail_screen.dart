@@ -2811,6 +2811,7 @@ class _EventDetailScreenState extends State<EventDetailScreen>
     final clubName = _club?.row.name;
     final locale = localeToTag(Localizations.localeOf(context));
     final viewerId = widget.social.currentUserId;
+    final hostCancel = _hostCancelOffers(e, active);
     return DetailPage(
       title: e.row.title,
       moreTooltip: l10n.commonMore,
@@ -2824,6 +2825,25 @@ class _EventDetailScreenState extends State<EventDetailScreen>
             icon: const Icon(Icons.edit_outlined),
             label: l10n.eventEditTitle,
             onPressed: _gone ? null : () => _openEdit(e, club),
+          ),
+        if (hostCancel.active)
+          AppBarAction(
+            key: const Key('cancel-occurrence'),
+            icon: const Icon(Icons.event_busy),
+            label: e.freq != null
+                ? l10n.eventCancelOccurrence
+                : l10n.eventCancelEvent,
+            destructive: true,
+            onPressed:
+                _cancelBusy || _gone ? null : () => _cancelActive(e, active),
+          ),
+        if (hostCancel.series)
+          AppBarAction(
+            key: const Key('cancel-series'),
+            icon: const Icon(Icons.event_repeat),
+            label: l10n.eventCancelSeries,
+            destructive: true,
+            onPressed: _cancelBusy || _gone ? null : () => _cancelSeries(e),
           ),
         if (viewerId != null && e.row.authorId != viewerId)
           AppBarAction(
@@ -3033,7 +3053,7 @@ class _EventDetailScreenState extends State<EventDetailScreen>
             ],
             ..._buildWaitlistOffer(theme, e),
             ..._buildCalendarActions(theme, e),
-            ..._buildHostCancelActions(theme, e),
+            ..._buildHostReinstate(e),
             ..._buildRefunds(e),
             if (athletic && e.parkCourse != null) ...[
               const SizedBox(height: 16),
@@ -3421,66 +3441,49 @@ class _EventDetailScreenState extends State<EventDetailScreen>
     }
   }
 
-  /// The organiser's cancel controls, mirroring web: call off the occurrence
-  /// on screen (a one-off event is its own single occurrence), cancel the
+  /// What the organiser may do to the occurrence on screen, mirroring web:
+  /// call it off (a one-off event is its own single occurrence), cancel the
   /// whole series, or reinstate what was called off. A paid occurrence is
   /// refunded by the server in the same request.
-  List<Widget> _buildHostCancelActions(ThemeData theme, EventView e) {
-    if (_club?.isEventOrganiser != true) return const [];
-    final active = _activeInstance;
-    if (active == null) return const [];
-    final l10n = AppLocalizations.of(context);
+  ({bool reinstate, bool active, bool series}) _hostCancelOffers(
+      EventView e, DateTime active) {
+    if (_club?.isEventOrganiser != true) {
+      return (reinstate: false, active: false, series: false);
+    }
     final recurring = e.freq != null;
     final activeCancelled = _cancelled.contains(active.toUtc());
     // An occurrence past the end of a series no longer exists, so reinstating
     // its cancel would bring nothing back (web hides it the same way).
     final until = e.row.recurrenceUntil;
     final pastSeriesEnd = recurring && until != null && active.isAfter(until);
-    final canCancelActive = !activeCancelled &&
-        (recurring ? _instances.isNotEmpty : active.isAfter(DateTime.now()));
-    final canCancelSeries = recurring && _instances.isNotEmpty;
-    final canReinstate = activeCancelled && !pastSeriesEnd;
-    if (!canReinstate && !canCancelActive && !canCancelSeries) {
+    return (
+      reinstate: activeCancelled && !pastSeriesEnd,
+      active: !activeCancelled &&
+          (recurring ? _instances.isNotEmpty : active.isAfter(DateTime.now())),
+      series: recurring && _instances.isNotEmpty,
+    );
+  }
+
+  /// Reinstate stays on the page beside the cancelled banner it answers; the
+  /// two cancels are rows of the app bar menu.
+  List<Widget> _buildHostReinstate(EventView e) {
+    final active = _activeInstance;
+    if (active == null || !_hostCancelOffers(e, active).reinstate) {
       return const [];
     }
+    final l10n = AppLocalizations.of(context);
     return [
       const SizedBox(height: 16),
-      Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: [
-          if (canReinstate)
-            OutlinedButton.icon(
-              key: const Key('reinstate-occurrence'),
-              onPressed:
-                  _cancelBusy || _gone ? null : () => _reinstate(e, active),
-              icon: const Icon(Icons.event_available, size: 18),
-              label: Text(recurring
-                  ? l10n.eventReinstateOccurrence
-                  : l10n.eventReinstateEvent),
-            ),
-          if (canCancelActive)
-            OutlinedButton.icon(
-              key: const Key('cancel-occurrence'),
-              style: OutlinedButton.styleFrom(
-                  foregroundColor: theme.colorScheme.error),
-              onPressed:
-                  _cancelBusy || _gone ? null : () => _cancelActive(e, active),
-              icon: const Icon(Icons.event_busy, size: 18),
-              label: Text(recurring
-                  ? l10n.eventCancelOccurrence
-                  : l10n.eventCancelEvent),
-            ),
-          if (canCancelSeries)
-            OutlinedButton.icon(
-              key: const Key('cancel-series'),
-              style: OutlinedButton.styleFrom(
-                  foregroundColor: theme.colorScheme.error),
-              onPressed: _cancelBusy || _gone ? null : () => _cancelSeries(e),
-              icon: const Icon(Icons.event_repeat, size: 18),
-              label: Text(l10n.eventCancelSeries),
-            ),
-        ],
+      Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: OutlinedButton.icon(
+          key: const Key('reinstate-occurrence'),
+          onPressed: _cancelBusy || _gone ? null : () => _reinstate(e, active),
+          icon: const Icon(Icons.event_available, size: 18),
+          label: Text(e.freq != null
+              ? l10n.eventReinstateOccurrence
+              : l10n.eventReinstateEvent),
+        ),
       ),
     ];
   }

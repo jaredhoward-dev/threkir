@@ -136,7 +136,9 @@ test.describe('organiser cancels or deletes a paid class', () => {
 		await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible({
 			timeout: 10_000
 		});
-		await page.getByRole('button', { name: 'Delete event' }).click();
+		await expect(page.getByRole('button', { name: 'Delete event' })).toHaveCount(0);
+		await page.getByTestId('event-actions-trigger').click();
+		await page.getByTestId('delete-event').click();
 		const dialog = page.locator('.modal', { hasText: 'Delete event' });
 		await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
 
@@ -170,6 +172,9 @@ test.describe('organiser cancels or deletes a paid class', () => {
 		await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible({
 			timeout: 10_000
 		});
+		await expect(page.getByRole('button', { name: 'Cancel event' })).toHaveCount(0);
+		await expect(page.getByTestId('cancel-occurrence')).toHaveCount(0);
+		await page.getByTestId('event-actions-trigger').click();
 		// A one-off has no series to cancel.
 		await expect(page.getByTestId('cancel-series')).toHaveCount(0);
 
@@ -206,13 +211,18 @@ test.describe('organiser cancels or deletes a paid class', () => {
 		await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible({
 			timeout: 10_000
 		});
+		await page.getByTestId('event-actions-trigger').click();
 		await page.getByTestId('cancel-occurrence').click();
 		await page.getByRole('dialog').getByRole('button', { name: 'Cancel event' }).click();
 
 		await expect(page.getByText('This event was cancelled.')).toBeVisible({ timeout: 10_000 });
+		await page.getByTestId('event-actions-trigger').click();
+		await expect(page.getByTestId('delete-event')).toBeVisible();
 		await expect(page.getByTestId('cancel-occurrence')).toHaveCount(0);
+		await page.keyboard.press('Escape');
 		await page.getByRole('button', { name: 'Reinstate this event' }).click();
 		await expect(page.getByText('This event was cancelled.')).toHaveCount(0, { timeout: 10_000 });
+		await page.getByTestId('event-actions-trigger').click();
 		await expect(page.getByTestId('cancel-occurrence')).toBeVisible();
 	});
 
@@ -236,6 +246,9 @@ test.describe('organiser cancels or deletes a paid class', () => {
 		await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible({
 			timeout: 10_000
 		});
+		await expect(page.getByRole('button', { name: 'Cancel the whole series' })).toHaveCount(0);
+		await expect(page.getByTestId('cancel-series')).toHaveCount(0);
+		await page.getByTestId('event-actions-trigger').click();
 		await page.getByTestId('cancel-series').click();
 		const dialog = page.getByRole('dialog');
 		await expect(dialog.getByTestId('cancel-series-refund-note')).toHaveCount(0);
@@ -243,6 +256,8 @@ test.describe('organiser cancels or deletes a paid class', () => {
 
 		await expect(page.getByText('Series cancelled.')).toBeVisible({ timeout: 10_000 });
 		await expect(page.getByTestId('series-cancelled')).toBeVisible();
+		await page.getByTestId('event-actions-trigger').click();
+		await expect(page.getByTestId('delete-event')).toBeVisible();
 		await expect(page.getByTestId('cancel-series')).toHaveCount(0);
 
 		const event = await readMaybeRow(
@@ -269,6 +284,7 @@ test.describe('organiser cancels or deletes a paid class', () => {
 		await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible({
 			timeout: 10_000
 		});
+		await page.getByTestId('event-actions-trigger').click();
 		await page.getByTestId('cancel-series').click();
 		const dialog = page.getByRole('dialog');
 		await expect(dialog.getByTestId('cancel-series-refund-note')).toContainText(/refunded in full/i);

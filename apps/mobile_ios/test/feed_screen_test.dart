@@ -116,25 +116,49 @@ class _FakeApi extends ApiClient {
     String? authorId,
     String? activityType,
     int feedWindowDays = 14,
+    List<String>? followeeIds,
   }) async {
     lastActivityType = activityType;
     lastAuthorId = authorId;
+    feedFolloweeIds.add(followeeIds);
     // Filtering happens server-side; the fake honours the author filter so
     // the "no matches" empty state can be exercised.
-    if (cursor != null) return const [];
+    if (cursor != null) return olderEntries;
     return entries;
   }
 
-  int followingCalls = 0;
+  /// What a read past the first page answers.
+  List<ActivityFeedEntry> olderEntries = const [];
+
+  /// The follow list each feed page was handed.
+  final feedFolloweeIds = <List<String>?>[];
+
+  int followeeIdCalls = 0;
   @override
-  Future<List<UserProfileRow>> fetchAllFollowing(String userId) async {
-    followingCalls++;
+  Future<List<String>> fetchFolloweeIds() async {
+    followeeIdCalls++;
+    return [for (final f in followees) f.id];
+  }
+
+  int followeeProfileCalls = 0;
+  @override
+  Future<List<UserProfileRow>> fetchFolloweeProfiles(
+      List<String> followeeIds) async {
+    followeeProfileCalls++;
     return followees;
   }
 
   @override
+  Future<List<UserProfileRow>> fetchAllFollowing(String userId) =>
+      throw StateError('the feed reads the follow list once, as ids');
+
+  final engagementReads = <List<String>>[];
+  @override
   Future<Map<String, ({int kudosCount, bool viewerHasKudos, int commentCount})>>
-      fetchEngagementSummaries(List<String> runIds) async => engagement;
+      fetchEngagementSummaries(List<String> runIds) async {
+    engagementReads.add(runIds);
+    return engagement;
+  }
 
   @override
   Future<bool> giveKudos(String runId) async {
@@ -149,6 +173,7 @@ class _FakeApi extends ApiClient {
   }
 
   int badgeReads = 0;
+  final badgeFolloweeIds = <List<String>?>[];
   DateTime? lastBadgeSince;
   String? lastBadgeAuthorId;
 
@@ -159,10 +184,12 @@ class _FakeApi extends ApiClient {
     ({DateTime earnedAt, String id})? cursor,
     DateTime? since,
     String? authorId,
+    List<String>? followeeIds,
   }) async {
     badgeReads++;
     lastBadgeSince = since;
     lastBadgeAuthorId = authorId;
+    badgeFolloweeIds.add(followeeIds);
     if (cursor != null) return const [];
     return [
       for (final a in badgeAwards)
@@ -180,6 +207,7 @@ class _ThrowingApi extends _FakeApi {
     String? authorId,
     String? activityType,
     int feedWindowDays = 14,
+    List<String>? followeeIds,
   }) async =>
       throw Exception('feed down');
 }
@@ -195,6 +223,7 @@ class _BadgeAwardsFailOnceApi extends _FakeApi {
     ({DateTime earnedAt, String id})? cursor,
     DateTime? since,
     String? authorId,
+    List<String>? followeeIds,
   }) async {
     badgeCalls++;
     if (badgeCalls == 1) throw Exception('badges down');
@@ -202,14 +231,46 @@ class _BadgeAwardsFailOnceApi extends _FakeApi {
   }
 }
 
-/// Fake whose author-dropdown fetch (fetchAllFollowing) throws — the feed
-/// entries must still render (issue #506: a dropdown failure can't blank
-/// the whole feed).
+/// Fake whose author-filter names read throws — the feed entries must still
+/// render (issue #506: a filter-list failure can't blank the whole feed).
 class _FollowingFailApi extends _FakeApi {
-  _FollowingFailApi({super.entries, super.engagement});
+  _FollowingFailApi({super.entries, super.followees, super.engagement});
   @override
-  Future<List<UserProfileRow>> fetchAllFollowing(String userId) async =>
+  Future<List<UserProfileRow>> fetchFolloweeProfiles(
+          List<String> followeeIds) async =>
       throw Exception('followees down');
+}
+
+/// Fake whose follow-list read throws: without it there is no feed to scope.
+class _FolloweeIdsFailApi extends _FakeApi {
+  _FolloweeIdsFailApi({super.entries});
+  @override
+  Future<List<String>> fetchFolloweeIds() async =>
+      throw Exception('follows down');
+}
+
+/// Fake whose engagement and author-filter reads stay open until the test
+/// completes them, so what is on screen before they land can be read.
+class _HeldAdornmentsApi extends _FakeApi {
+  _HeldAdornmentsApi({super.entries, super.followees, super.engagement});
+  final engagementGate = Completer<void>();
+  final followeesGate = Completer<void>();
+
+  @override
+  Future<Map<String, ({int kudosCount, bool viewerHasKudos, int commentCount})>>
+      fetchEngagementSummaries(List<String> runIds) async {
+    engagementReads.add(runIds);
+    await engagementGate.future;
+    return engagement;
+  }
+
+  @override
+  Future<List<UserProfileRow>> fetchFolloweeProfiles(
+      List<String> followeeIds) async {
+    followeeProfileCalls++;
+    await followeesGate.future;
+    return followees;
+  }
 }
 
 /// Fake whose engagement fetch throws — the feed entries must still
@@ -418,7 +479,7 @@ void main() {
       expect(find.bySemanticsLabel('Remove kudos'), findsNothing);
     });
 
-    testWidgets('signed-out viewer still loads the feed but skips fetchAllFollowing',
+    testWidgets('signed-out viewer still loads the feed but skips the follow list',
         (tester) async {
       final api = _FakeApi(
         entries: [_runEntry(distanceM: 5000)],
@@ -429,8 +490,9 @@ void main() {
       await _settle(tester);
       // The entry still renders (the null-userId load path works)...
       expect(find.textContaining('5.00'), findsOneWidget);
-      // ...but the author-dropdown follow query is skipped when signed out.
-      expect(api.followingCalls, 0);
+      // ...but the follow-list reads are skipped when signed out.
+      expect(api.followeeIdCalls, 0);
+      expect(api.followeeProfileCalls, 0);
     });
   });
 
@@ -498,12 +560,21 @@ void main() {
       expect(find.text('Retry'), findsOneWidget);
     });
 
+    testWidgets('a failed follow-list read is a feed error with Retry',
+        (tester) async {
+      await _pump(tester, _FolloweeIdsFailApi(entries: [_runEntry()]));
+      await _settle(tester);
+      expect(find.byType(ErrorState), findsOneWidget);
+      expect(find.text('Retry'), findsOneWidget);
+    });
+
     testWidgets('a failed author-dropdown fetch still renders the feed',
         (tester) async {
       await _pump(
         tester,
         _FollowingFailApi(
           entries: [_runEntry(distanceM: 5000)],
+          followees: [_profileRow('u-1', 'Alex Runner')],
           engagement: {
             'run-1': (kudosCount: 2, viewerHasKudos: false, commentCount: 1),
           },
@@ -515,6 +586,8 @@ void main() {
       expect(find.textContaining('5.00'), findsOneWidget);
       // Engagement still loaded, so the counts show.
       expect(find.text('2'), findsOneWidget);
+      // The activity chips need no names, so the filter bar is still there.
+      expect(find.byKey(const ValueKey('feed-filter-bar')), findsOneWidget);
     });
 
     testWidgets('a failed engagement fetch still renders the feed',
@@ -527,10 +600,122 @@ void main() {
         ),
       );
       await _settle(tester);
-      // No ErrorState — the entry renders; the footer just shows zero counts.
+      // No ErrorState — the entry renders; the footer shows no counts, and
+      // never a 0 nobody read.
       expect(find.byType(ErrorState), findsNothing);
       expect(find.textContaining('5.00'), findsOneWidget);
       expect(find.bySemanticsLabel('Give kudos'), findsOneWidget);
+      expect(find.text('0'), findsNothing);
+    });
+  });
+
+  group('FeedScreen — the feed paints before its adornments', () {
+    testWidgets('the rows are on screen while the counts and names still read',
+        (tester) async {
+      final api = _HeldAdornmentsApi(
+        entries: [_runEntry(distanceM: 5000)],
+        followees: [_profileRow('u-1', 'Alex Runner')],
+        engagement: {
+          'run-1': (kudosCount: 7, viewerHasKudos: true, commentCount: 3),
+        },
+      );
+      await _pump(tester, api);
+      await _settle(tester);
+
+      expect(api.engagementGate.isCompleted, isFalse);
+      expect(find.byType(ListSkeleton), findsNothing);
+      expect(find.textContaining('5.00'), findsOneWidget);
+      expect(find.byKey(const ValueKey('feed-filter-bar')), findsOneWidget);
+      // No count yet, rather than a 0 the read would then correct.
+      expect(find.text('0'), findsNothing);
+      expect(find.text('7'), findsNothing);
+      expect(find.byIcon(Icons.favorite_border), findsOneWidget);
+
+      // A tap before the read lands writes nothing: whether the viewer has
+      // already given kudos is part of that read.
+      await tester.tap(find.byIcon(Icons.favorite_border));
+      await tester.pump();
+      expect(api.giveCalls, 0);
+      expect(api.rescindCalls, 0);
+
+      api.engagementGate.complete();
+      await _settle(tester);
+      expect(find.text('7'), findsOneWidget);
+      expect(find.text('3'), findsOneWidget);
+      expect(find.byIcon(Icons.favorite), findsOneWidget);
+
+      // The names arrive on their own, into the Filters sheet.
+      api.followeesGate.complete();
+      await _settle(tester);
+      await tester.tap(find.byKey(const Key('filter-bar-filters')));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(ChoiceChip, 'Alex Runner'), findsOneWidget);
+    });
+
+    testWidgets('one load reads the follow list once and hands it on',
+        (tester) async {
+      final api = _FakeApi(
+        entries: [_runEntry()],
+        followees: [
+          _profileRow('u-1', 'Alex Runner'),
+          _profileRow('u-2', 'Morgan Lee'),
+        ],
+        badgeAwards: [_badgeAward()],
+      );
+      await _pump(tester, api);
+      await _settle(tester);
+      expect(api.followeeIdCalls, 1);
+      expect(api.followeeProfileCalls, 1);
+      expect(api.feedFolloweeIds, [
+        ['u-1', 'u-2'],
+      ]);
+      expect(api.badgeReads, greaterThan(0));
+      expect(api.badgeFolloweeIds, everyElement(['u-1', 'u-2']));
+    });
+
+    testWidgets('the counts are one read for the page\'s runs', (tester) async {
+      final api = _FakeApi(
+        entries: [_runEntry(), _runEntry(id: 'run-2')],
+        followees: [_profileRow('u-1', 'Alex Runner')],
+        engagement: {
+          'run-1': (kudosCount: 7, viewerHasKudos: false, commentCount: 0),
+          'run-2': (kudosCount: 0, viewerHasKudos: false, commentCount: 4),
+        },
+      );
+      await _pump(tester, api);
+      await _settle(tester);
+      expect(api.engagementReads, [
+        ['run-1', 'run-2'],
+      ]);
+      expect(find.text('7'), findsOneWidget);
+      expect(find.text('4'), findsOneWidget);
+    });
+
+    testWidgets('load more reuses the follow list and counts its own runs',
+        (tester) async {
+      tester.view.physicalSize = const Size(411, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final api = _FakeApi(
+        entries: [
+          for (var i = 0; i < 20; i++)
+            _runEntry(id: 'run-${(40 - i).toString().padLeft(2, '0')}'),
+        ],
+        followees: [_profileRow('u-1', 'Alex Runner')],
+      )..olderEntries = [_runEntry(id: 'run-older', distanceM: 7000)];
+      await _pump(tester, api);
+      await _settle(tester);
+
+      // Nearing the end of the list reads the next page.
+      await tester.drag(find.byType(ListCard).first, const Offset(0, -6000));
+      await _settle(tester);
+
+      expect(api.followeeIdCalls, 1);
+      expect(api.feedFolloweeIds, [
+        ['u-1'],
+        ['u-1'],
+      ]);
+      expect(api.engagementReads.last, ['run-older']);
     });
   });
 

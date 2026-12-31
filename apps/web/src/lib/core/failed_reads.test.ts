@@ -369,7 +369,7 @@ test('the run picker, the meeting point and the race photos say a read failed', 
 	assert.match(page, /details\.read\(fetchEventMeetPoint\(ev\.id\)\)/);
 	const run = read('routes/events/[id]/GroupRunView.svelte');
 	assert.match(run, /\{#if meetFailed\}/);
-	assert.match(run, /\{#if isHost && !meetFailed\}\s*<button[^>]*onclick=\{\(\) => \(gone \? undefined : \(showEdit = true\)\)\}/, 'an edit would carry no pin');
+	assert.match(run, /\.\.\.\(isHost && !meetFailed\s*\? \[\s*\{\s*id: 'edit',[^}]*onSelect: \(\) => \(showEdit = true\),\s*disabled: gone,/, 'an edit would carry no pin');
 	for (const path of ['routes/races/[id]/+page.svelte', 'routes/share/race/[id]/+page.svelte']) {
 		assert.match(read(path), /\{#if photosError !== null \|\| photos\.length > 0\}/, path);
 	}
@@ -622,7 +622,7 @@ test('an unread block is neither "blocked" nor "not blocked"', () => {
 
 	const thread = read('routes/messages/[[id]]/+page.svelte');
 	assert.match(thread, /let blockedByMe = \$state<boolean \| null>\(null\);/);
-	assert.match(thread, /aria-pressed=\{blockedByMe \?\? undefined\}/);
+	assert.match(thread, /label: blockedByMe \? tr\('messages\.unblock'\) : tr\('messages\.block'\),/);
 	assert.match(thread, /\{#if blockCheckFailed && activePartnerId && !deleted\}[\s\S]{0,400}loadBlockState\(activePartnerId\)/);
 });
 

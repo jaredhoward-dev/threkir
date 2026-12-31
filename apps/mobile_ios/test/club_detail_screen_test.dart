@@ -96,11 +96,20 @@ class _FakeApi extends ApiClient {
   /// Held open so a test can observe the Templates tab's loading frame.
   final Completer<void>? templatesGate;
   final Set<String> officialRoutineIds;
-  _FakeApi(this.routines, {this.templatesGate, this.officialRoutineIds = const {}});
+
+  /// Held open so a test can see the rows before their Official badges.
+  final Completer<void>? officialGate;
+  int routineReads = 0;
+  _FakeApi(this.routines,
+      {this.templatesGate,
+      this.officialGate,
+      this.officialRoutineIds = const {}});
 
   @override
-  Future<Set<String>> fetchOfficialGymRoutineIds(List<String> routineIds) async =>
-      officialRoutineIds.intersection(routineIds.toSet());
+  Future<Set<String>> fetchOfficialGymRoutineIds(List<String> routineIds) async {
+    await officialGate?.future;
+    return officialRoutineIds.intersection(routineIds.toSet());
+  }
 
   /// The screen gates on the viewer id, so a fake must declare who is
   /// looking rather than falling through to a real Supabase read.
@@ -109,7 +118,10 @@ class _FakeApi extends ApiClient {
   @override
   Future<List<GymRoutineRow>> fetchClubGymRoutineTemplates(
     String clubId,
-  ) async => routines;
+  ) async {
+    routineReads++;
+    return routines;
+  }
   @override
   Future<List<SessionPlanRow>> fetchClubSessionTemplates(String clubId) async {
     await templatesGate?.future;
@@ -718,6 +730,50 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
       expect(find.byType(ListSkeleton), findsNothing);
       expect(find.text('Club push day'), findsOneWidget);
+    });
+
+    realtimeWidgetTest(
+        'the three template lists are read together, and the rows do not '
+        'wait for their Official badges', (tester) async {
+      final sessions = Completer<void>();
+      final official = Completer<void>();
+      final api = _FakeApi(
+        [_routine('r-1', 'Club push day', 3)],
+        templatesGate: sessions,
+        officialGate: official,
+        officialRoutineIds: const {'r-1'},
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: ClubDetailScreen(
+            social: _FakeSocial(),
+            training: _FakeTraining(),
+            apiClient: api,
+            slug: 'track-club',
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tap(find.text('Templates'));
+      await tester.pump();
+      expect(api.routineReads, 1,
+          reason: 'the routines read starts on the tap, beside the sessions '
+              'read and not after it');
+
+      sessions.complete();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump();
+      expect(find.text('Club push day'), findsOneWidget);
+      expect(find.byType(OfficialBadge), findsNothing);
+
+      official.complete();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.byType(OfficialBadge), findsOneWidget);
+      expect(api.routineReads, 1);
     });
 
     realtimeWidgetTest('renders a gym-routine template row with Adopt', (

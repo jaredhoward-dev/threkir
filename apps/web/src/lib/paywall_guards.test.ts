@@ -4,7 +4,7 @@
 
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 function read(...parts: string[]): string {
@@ -236,4 +236,87 @@ test('the race page offers "Tailor it with AI" only under the AI plan box gate',
 	assert.match(page, /const showAiPlan = coachEnabled\(\) && aiPlanEnabled\(\);/);
 	assert.match(page, /if \(!showAiPlan \|\| !planRace \|\| !planHref \|\| effortRead === 'reading'\) return null;/);
 	assert.match(page, /\{#if aiHref\}\s*<a class="btn btn-outline" href=\{aiHref\} data-testid="race-detail-tailor-ai">/);
+});
+
+function latestFunctionBody(name: string): string {
+	const dir = resolve('..', 'backend', 'supabase', 'migrations');
+	const open = `create or replace function public.${name}(`;
+	let body = '';
+	for (const file of readdirSync(dir).sort()) {
+		const sql = readFileSync(resolve(dir, file), 'utf-8');
+		const at = sql.lastIndexOf(open);
+		if (at === -1) continue;
+		const end = sql.indexOf('\n$$;', at);
+		assert.ok(end !== -1, `${file}: ${name} has no closing $$;`);
+		body = sql.slice(at, end);
+	}
+	assert.ok(body, `no migration defines public.${name}`);
+	return body;
+}
+
+test('the self-adjusting plan is a Pro perk the server gates, not a locked screen', () => {
+	// Issue #1753: free runners keep the plan page and its re-plan
+	// suggestions. Only the automatic write is Pro, so the gate is the RPC.
+	// Putting the key in PRO_ONLY_FEATURES would hide a free screen behind
+	// <ProGate>; dropping is_pro() from the RPC would give the perk away;
+	// gating the revert would trap a lapsed subscriber in a changed week.
+	const source = read('src/lib/settings/features.ts');
+	const registry = source.match(/export const GATED_FEATURES[\s\S]*?\n\};/);
+	assert.ok(registry, 'Could not locate GATED_FEATURES in features.ts.');
+	assert.match(
+		registry![0],
+		/plan_auto_adjust: \{\s*label: 'features\.planAutoAdjust\.label',\s*description: 'features\.planAutoAdjust\.description',/,
+		'plan_auto_adjust must be registered with its features.* label and description keys.',
+	);
+	const proOnly = source.match(/const PRO_ONLY_FEATURES = new Set<string>\(([\s\S]*?)\);/);
+	assert.ok(proOnly, 'Could not locate PRO_ONLY_FEATURES in features.ts.');
+	assert.doesNotMatch(
+		proOnly![1],
+		/plan_auto_adjust/,
+		'plan_auto_adjust must stay out of PRO_ONLY_FEATURES: the plan page is free.',
+	);
+
+	const apply = latestFunctionBody('apply_plan_adjustment');
+	assert.match(
+		apply,
+		/if not public\.is_pro\(\) then\s+raise exception using errcode = 'PADJ1', message = 'pro_required';/,
+		'apply_plan_adjustment must refuse a free caller with PADJ1 pro_required.',
+	);
+	const firstWrite = apply.search(/^\s*(insert into|update|delete from)\s+\w/im);
+	assert.ok(firstWrite !== -1, 'apply_plan_adjustment writes nothing.');
+	assert.ok(
+		apply.indexOf('public.is_pro()') < firstWrite,
+		'apply_plan_adjustment must check is_pro() before its first write.',
+	);
+	assert.doesNotMatch(
+		latestFunctionBody('revert_plan_adjustment'),
+		/is_pro|PADJ1|pro_required/,
+		'revert_plan_adjustment must never be Pro-gated.',
+	);
+});
+
+test('the Pro card leads with the self-adjusting plan and states a trial only as the store offers it', () => {
+	const page = read('src/routes/settings/upgrade/+page.svelte');
+	const card = page.match(/<article class="tier tier-pro"[\s\S]*?<\/article>/);
+	assert.ok(card, 'Could not locate the Pro card.');
+	const first = card![0].match(/<ul class="tier-features">\s*<li[^>]*>([\s\S]*?)<\/li>/);
+	assert.ok(first, 'The Pro card has no feature list.');
+	assert.match(
+		first![1],
+		/upgrade\.proFeatPlanAdjustTitle/,
+		'the first Pro bullet must be the plan that adjusts itself, ahead of the Coach.',
+	);
+	// The trial is a store introductory offer read at run time in the app
+	// (decisions § 2615). Web has no checkout that carries one, so the page
+	// may only say what the app will show, and only where it sends the buyer
+	// to the app.
+	const mentions = page.match(/upgrade\.proTrialNote/g) ?? [];
+	assert.equal(mentions.length, 1, 'the trial note must render in exactly one place.');
+	const appOnly = page.match(/\{:else if storefront === 'app_only'\}([\s\S]*?)\{:else\}/);
+	assert.match(appOnly![1], /upgrade\.proTrialNote/, 'the trial note belongs to the app_only storefront.');
+	const en = read('src/lib/i18n/locales/en.ts');
+	const note = en.match(/"upgrade\.proTrialNote": "([^"]*)"/);
+	assert.ok(note, 'en is missing upgrade.proTrialNote.');
+	assert.match(note![1], /^If /, 'the trial note must be conditional on the store offering one.');
+	assert.doesNotMatch(note![1], /\d/, 'the trial note must not promise a length or a price the store may not offer.');
 });

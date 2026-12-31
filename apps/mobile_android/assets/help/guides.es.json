@@ -697,7 +697,7 @@
             "type": "steps",
             "items": [
               "Abre la pestaña **Social** y elige **Clubes**.",
-              "Toca **Nuevo club**.",
+              "Abre el menú ⋮ y toca **Nuevo club**.",
               "Introduce un **Nombre** y, si quieres, una **Descripción (opcional)** y una **Ubicación (opcional)**.",
               "Elige **Público** o **Privado** y luego una **Política de ingreso**: **Abierto: cualquiera se une**, **Solicitud: los administradores aprueban** o **Solo por invitación**.",
               "Toca **Crear**."
@@ -972,7 +972,7 @@
             "type": "steps",
             "items": [
               "Abre el evento en la web y elige la fecha que tienes que cancelar.",
-              "Selecciona **Cancelar esta ocurrencia**.",
+              "Abre el menú **Más acciones** junto al nombre del evento y selecciona **Cancelar esta ocurrencia**.",
               "Añade un **Motivo (opcional)**, como un recorrido inundado o un día festivo, y confirma. Selecciona **Mantener** si cambias de opinión."
             ]
           },
@@ -1324,7 +1324,7 @@
             "type": "steps",
             "items": [
               "Abre la clase en la web. Si se repite, usa **Elige una ocurrencia** para escoger la fecha que vas a cancelar.",
-              "Pulsa **Cancelar esta ocurrencia**.",
+              "Abre el menú **Más acciones** junto al nombre de la clase y elige **Cancelar esta ocurrencia**.",
               "El cuadro de diálogo explica que solo se cancela esta ocurrencia y que el resto de la serie no se ve afectado. En una clase de pago añade: **Todas las personas inscritas en esta ocurrencia reciben el reembolso completo, sea cual sea la política de reembolso.**",
               "Si quieres, añade un **Motivo (opcional)** y vuelve a pulsar **Cancelar esta ocurrencia** para confirmar, o **Mantener** para echarte atrás."
             ]
@@ -1371,7 +1371,7 @@
         "blocks": [
           {
             "type": "p",
-            "text": "**Cancelar esta ocurrencia** solo se ofrece en una clase que se repite. No hay un único botón para cancelar una serie completa: cancela cada próxima ocurrencia que tenga inscripciones."
+            "text": "**Cancelar esta ocurrencia** solo se ofrece en una clase que se repite; una clase única tiene **Cancelar evento** en el mismo menú. Para cancelar una serie completa de una vez, elige ahí **Cancelar toda la serie**: se cancela cada próxima ocurrencia que tenga inscripciones y todas las personas que pagaron reciben el reembolso íntegro."
           },
           {
             "type": "note",
@@ -1815,7 +1815,7 @@
           {
             "type": "steps",
             "items": [
-              "Abre el evento en la web. Donde dice **Estás inscrito**, pulsa **Cancelar inscripción**.",
+              "Abre el evento en la web, donde dice **Estás inscrito**. Abre el menú **Más acciones** junto al nombre del evento y elige **Cancelar inscripción**.",
               "Lee el cuadro de diálogo. Dentro del plazo de reembolso indica que se te reembolsará en tu método de pago original y que tu plaza queda libre para alguien de la lista de espera.",
               "Pulsa **Cancelar inscripción** para continuar, o **Conservar mi plaza** para echarte atrás."
             ]
@@ -1944,7 +1944,7 @@
           },
           {
             "type": "p",
-            "text": "¿Has cambiado de opinión mientras esperas? Pulsa **Salir de la lista de espera**. Te avisa de que perderás tu puesto en la cola; si vuelves a apuntarte más tarde, pasas al final. Si ya se te está guardando una plaza y no la quieres, deja que la reserva caduque."
+            "text": "¿Has cambiado de opinión mientras esperas? Abre el menú **Más acciones** junto al nombre del evento y elige **Salir de la lista de espera**. Te avisa de que perderás tu puesto en la cola; si vuelves a apuntarte más tarde, pasas al final. Si ya se te está guardando una plaza y no la quieres, deja que la reserva caduque."
           }
         ]
       },
@@ -4504,6 +4504,115 @@
       "privacy-zones",
       "live-tracking-and-safety",
       "import-your-history"
+    ]
+  },
+  {
+    "id": "your-plan-adjusts-when-you-miss-a-session",
+    "lang": "es",
+    "title": "Tu plan se ajusta cuando te saltas una sesión",
+    "summary": "Con Pro, tu plan cambia tus próximas carreras cuando te saltas una sesión clave, una tirada larga o varios días, y siempre puedes conservar la semana original.",
+    "kind": "explainer",
+    "category": "running",
+    "audience": [
+      "runner"
+    ],
+    "requires": [
+      "pro"
+    ],
+    "platforms": [
+      "web",
+      "android",
+      "ios"
+    ],
+    "routes": [
+      "/plans/[id]"
+    ],
+    "sections": [
+      {
+        "heading": "Qué hace",
+        "blocks": [
+          {
+            "type": "p",
+            "text": "A veces la vida se cruza con un plan. Cuando te saltas una sesión clave, una tirada larga o varios días seguidos, Threkir calcula cómo deberían ser tus próximas carreras y, con Pro, las cambia por ti. No tienes que tocar nada."
+          },
+          {
+            "type": "p",
+            "text": "Después de un cambio, tu plan muestra qué cambió y por qué."
+          }
+        ]
+      },
+      {
+        "heading": "Qué lo activa",
+        "blocks": [
+          {
+            "type": "list",
+            "items": [
+              "Te saltas una sesión clave, como un ritmo tempo o unas series.",
+              "Te saltas una tirada larga.",
+              "Te saltas varios días seguidos.",
+              "Vuelves tras un descanso de una semana o más y eliges dejar tu plan como está."
+            ]
+          },
+          {
+            "type": "p",
+            "text": "Threkir lo comprueba cuando abres tu plan, así que el cambio aparece la próxima vez que lo mires, no en el momento en que te saltas una carrera. Un rodaje suave que te saltas simplemente se deja pasar: no cambia nada por él."
+          }
+        ]
+      },
+      {
+        "heading": "Qué no hace nunca",
+        "blocks": [
+          {
+            "type": "list",
+            "items": [
+              "Nunca pide correr más de lo que la semana tenía antes del cambio.",
+              "Nunca mueve el día de tu carrera.",
+              "Nunca toca la puesta a punto, las semanas más suaves antes de tu carrera, ni la semana de la carrera.",
+              "Nunca cambia días que ya han pasado.",
+              "Nunca cambia un plan que te dio tu entrenador sin avisarle."
+            ]
+          },
+          {
+            "type": "note",
+            "tone": "tip",
+            "text": "Una sesión puede pasar a otro día de la misma semana, acortarse o quitarse. Nada pasa a otra semana."
+          }
+        ]
+      },
+      {
+        "heading": "Conservar la semana original",
+        "blocks": [
+          {
+            "type": "p",
+            "text": "Si prefieres la semana como estaba, elige conservar la semana original donde se muestra el cambio. Tus sesiones vuelven a los días y distancias que tenían antes, salvo las que ya has corrido, saltado o cambiado desde entonces, o cuyo día ya pasó."
+          },
+          {
+            "type": "p",
+            "text": "Puedes hacerlo incluso después de que termine tu Pro."
+          }
+        ]
+      },
+      {
+        "heading": "Pro y gratis",
+        "blocks": [
+          {
+            "type": "p",
+            "text": "Tu plan de entrenamiento es gratis. También lo son las sugerencias que aceptas tú, como recuperar una tirada larga que te saltaste."
+          },
+          {
+            "type": "p",
+            "text": "El ajuste automático del plan forma parte de Pro. Sin Pro tu plan se queda como está, y Threkir te dice qué habría cambiado Pro."
+          },
+          {
+            "type": "p",
+            "text": "Consulta [[guide:what-pro-includes|Qué incluye Pro]] o abre [[route:/settings/upgrade|Pro y apoyo]]."
+          }
+        ]
+      }
+    ],
+    "related": [
+      "what-pro-includes",
+      "adjust-a-plan-with-ai"
     ]
   }
 ]

@@ -3595,7 +3595,10 @@ void main() {
         final catalogue =
             jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
         for (final entry in catalogue.entries) {
-          if (!entry.key.startsWith('proSubscribe')) continue;
+          if (!entry.key.startsWith('proSubscribe') &&
+              !entry.key.startsWith('proBenefit')) {
+            continue;
+          }
           expect(
             unlimited.hasMatch(entry.value as String),
             isFalse,
@@ -3609,19 +3612,17 @@ void main() {
       final cap = RegExp(r'static const _proDailyLimit = (\d+);')
           .firstMatch(coach)!
           .group(1);
+      final freeCap = RegExp(r'static const _freeDailyLimit = (\d+);')
+          .firstMatch(coach)!
+          .group(1);
       final en = jsonDecode(File('lib/l10n/app_en.arb').readAsStringSync())
           as Map<String, dynamic>;
-      for (final key in [
-        'proSubscribeSubtitleConfigured',
-        'proSubscribeSubtitleConfiguredAnnual',
-      ]) {
-        expect(
-          en[key] as String,
-          startsWith('$cap AI coach messages a day'),
-          reason: '$key must state the same Pro coach cap the coach screen '
-              'enforces (_proDailyLimit = $cap), on both plans alike.',
-        );
-      }
+      expect(
+        en['proBenefitCoach'] as String,
+        startsWith('$cap AI Coach messages a day instead of $freeCap'),
+        reason: 'the Pro benefit line must state the caps the coach screen '
+            'enforces (_proDailyLimit = $cap, _freeDailyLimit = $freeCap).',
+      );
     });
 
     test('revenuecat.dart exports a restorePurchases helper', () {
@@ -6062,7 +6063,6 @@ void main() {
       const hoists = {
         'lib/screens/fitness_hub_screen.dart',
         'lib/screens/home_screen.dart',
-        'lib/screens/social_screen.dart',
       };
       final offenders = [
         for (final f in Directory('lib/screens')
@@ -6079,15 +6079,13 @@ void main() {
               'scroll view, or add the screen to one of the lists above');
     });
 
-    // A hub tab's list sits over the hub's FAB when the tab publishes a
-    // primary action, and always under the shell's docked centre button,
-    // which rises into every page above the bar. A tab body pads its list's
-    // end with fabScrollClearance (it has a primary action) or
-    // listEndClearance (it has none); padding only the system inset left
-    // the last row of Feed, Events and People behind the centre button
-    // (issue #1374). hub_scroll_clearance_test.dart measures it in the frame.
-    test('every hub tab body clears the hub FAB and the docked centre button',
-        () {
+    // A hub tab's list sits under the shell's docked centre button, which
+    // rises into every page above the bar. A tab body pads its list's end
+    // with listEndClearance (or fabScrollClearance, which holds more);
+    // padding only the system inset left the last row of Feed, Events and
+    // People behind the centre button (issue #1374).
+    // hub_scroll_clearance_test.dart measures it in the frame.
+    test('every hub tab body clears the docked centre button', () {
       // Bodies whose subject is a map: MapFirstPage takes the docked button
       // as its bottomClearance and owns the insets.
       const mapFirst = {
@@ -6100,15 +6098,14 @@ void main() {
           .where((f) => f.path.endsWith('.dart'))) {
         final src = f.readAsStringSync();
         if (!src.contains('HubTabBody(') || mapFirst.contains(f.path)) continue;
-        final hasPrimary = RegExp(r'\bprimary:(?!\s*(?:true|false)\b)').hasMatch(src);
-        final fab = src.contains('fabScrollClearance(');
-        final end = src.contains('listEndClearance(');
-        if (hasPrimary ? !fab : !(fab || end)) offenders.add(f.path);
+        if (!src.contains('fabScrollClearance(') &&
+            !src.contains('listEndClearance(')) {
+          offenders.add(f.path);
+        }
       }
       expect(offenders, isEmpty,
-          reason: 'pad the end of the tab\'s list with fabScrollClearance '
-              '(a tab with a primary action) or listEndClearance (one with '
-              'none), from fab_clearance.dart');
+          reason: 'pad the end of the tab\'s list with listEndClearance, '
+              'from fab_clearance.dart');
       for (final f in mapFirst) {
         expect(File(f).readAsStringSync(),
             anyOf(contains('MapFirstPage('), contains('MapBrowsePage(')),

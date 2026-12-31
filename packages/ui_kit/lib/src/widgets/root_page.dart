@@ -50,11 +50,10 @@ class RootPage extends StatefulWidget {
     required this.title,
     required Widget this.body,
     this.actions = const [],
-    this.floatingActionButton,
-    this.floatingActionButtonLocation,
   }) : controller = null,
        labels = const [],
        children = const [],
+       titleActionsRoom = 0,
        collapseTitle = null;
 
   const RootPage.tabbed({
@@ -64,8 +63,7 @@ class RootPage extends StatefulWidget {
     required this.labels,
     required this.children,
     this.actions = const [],
-    this.floatingActionButton,
-    this.floatingActionButtonLocation,
+    this.titleActionsRoom = 2 * kMinInteractiveDimension,
     this.collapseTitle,
   }) : body = null;
 
@@ -87,8 +85,11 @@ class RootPage extends StatefulWidget {
   /// The tab bodies, in strip order.
   final List<Widget> children;
 
-  final Widget? floatingActionButton;
-  final FloatingActionButtonLocation? floatingActionButtonLocation;
+  /// On a hub, the width the widest tab's [actions] take. The title is set in
+  /// the room that leaves on every tab, so it never changes size or wraps
+  /// differently, and moves the strip, as the tab does. Two buttons unless
+  /// the hub says otherwise.
+  final double titleActionsRoom;
 
   /// On a hub, true while the showing tab is content that never scrolls the
   /// page (a map, `HubTabBody.collapsesHubTitle`): the title then collapses
@@ -189,10 +190,7 @@ class _RootPageState extends State<RootPage> {
       // menu) still made the row narrow its end padding for an icon button
       // that isn't there; the header then keeps the gutter itself.
       emptyActionsInset: AppInsets.gutter - AppSpace.xs,
-      // A hub's tabs show none, one or two buttons. The title is set in the
-      // room two leave on every tab, so it never changes size or wraps
-      // differently, and moves the strip, as the tab does.
-      minReserved: controller == null ? 0 : 2 * kMinInteractiveDimension,
+      minReserved: widget.titleActionsRoom,
       minRowExtent: kMinInteractiveDimension,
       collapsedExtent: toolbarHeight,
       textDirection: Directionality.of(context),
@@ -255,8 +253,6 @@ class _RootPageState extends State<RootPage> {
     return PageTitleScope(
       barTitleShown: _barShown,
       child: Scaffold(
-        floatingActionButton: widget.floatingActionButton,
-        floatingActionButtonLocation: widget.floatingActionButtonLocation,
         body: AnnotatedRegion<SystemUiOverlayStyle>(
           value: overlay,
           child: Builder(

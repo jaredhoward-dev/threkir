@@ -79,8 +79,14 @@ test.describe('/gym — log, PR badge, detail, delete', () => {
 		await expect(liftRow.locator('.run-pace')).toHaveText('1 exercise');
 		await page.goto(`/gym/${workoutId}`);
 
-		// Delete it via the confirm dialog → back to the list, row gone.
-		await page.getByRole('button', { name: 'Delete', exact: true }).click();
+		// Delete is a row of the page menu, never a header button; it still
+		// asks, then goes back to the list with the row gone.
+		const menuTrigger = page.getByTestId('gym-actions-trigger');
+		await expect(menuTrigger).toBeVisible({ timeout: 10_000 });
+		await expect(page.getByRole('button', { name: 'Delete', exact: true })).toHaveCount(0);
+		await expect(page.getByTestId('gym-delete')).toHaveCount(0);
+		await menuTrigger.click();
+		await page.getByRole('menu', { name: 'More actions' }).getByTestId('gym-delete').click();
 		await page
 			.getByTestId('gym-delete-dialog')
 			.getByRole('button', { name: 'Delete', exact: true })

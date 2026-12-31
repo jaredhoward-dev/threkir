@@ -1,6 +1,7 @@
-// The Fitness and Social hubs each own the only app bar and the one FAB;
+// The Fitness and Social hubs each own the only app bar and float no button;
 // every tab body is ui_kit's `HubTabBody`, which inside the hub draws no app
-// bar or title and hands its primary action to the hub (issue #1374). Before
+// bar or title and hands its actions to the hub's ⋮ (issue #1374, decisions
+// § 3162, § 3607). Before
 // it each Fitness tab brought its own Scaffold, AppBar and FAB, so a second
 // title bar sat under the strip on every tab, two of them renaming it, and
 // the primary action moved on every swipe; the Social tabs forked on an
@@ -103,12 +104,10 @@ void main() {
   final hubs = {
     'Fitness': (
       state: '_FitnessHubScreenState',
-      fab: false,
       expected: ['RunsScreen', 'PlansScreen', 'GymScreen'],
     ),
     'Social': (
       state: '_SocialScreenState',
-      fab: true,
       expected: [
         'FeedScreen',
         'ClubsScreen',
@@ -134,22 +133,15 @@ void main() {
       });
 
       test('the hub hosts each tab in a HubTabScope and shows its ⋮', () {
-        expect(hub, contains('HubTabScope('));
-        if (spec.fab) {
-          expect(hub, contains('HubFab('));
-          expect(
-              hub, contains('floatingActionButtonLocation: pageFabLocation('));
-        } else {
-          expect(hub, contains('HubMenu('));
-          expect(hub, contains('HubTitleActions('),
-              reason: 'a tab\'s buttons go in the title row, before the ⋮ '
-                  '(decisions § 3337)');
-          expect(hub, isNot(contains('HubFab(')),
-              reason: 'every action is in the ⋮ (decisions § 3162)');
-        }
+        expect(hub, contains('HubMenu('));
+        expect(hub, contains('HubTitleActions('),
+            reason: 'a tab\'s buttons go in the title row, before the ⋮ '
+                '(decisions § 3337)');
+        expect(hub, isNot(contains('floatingActionButton')),
+            reason: 'every action is in the ⋮ (decisions § 3162, § 3607)');
       });
 
-      if (!spec.fab) {
+      if (name == 'Fitness') {
         // History drew its cloud slot alone in a row under the strip, and
         // Races & courses its help at the end of its filters, while every
         // other tab's actions were in the title row.
@@ -178,14 +170,12 @@ void main() {
         expect(hub, contains('consumeBack('));
       });
 
-      if (!spec.fab) {
-        test('no tab hands the hub a primary action it would not draw', () {
-          for (final name in bodies) {
-            expect(_withState(classes, name), isNot(contains('PrimaryAction(')),
-                reason: name);
-          }
-        });
-      }
+      test('no tab builds a primary action the hub would not draw', () {
+        for (final name in bodies) {
+          expect(_withState(classes, name), isNot(contains('PrimaryAction(')),
+              reason: name);
+        }
+      });
 
       for (final name in bodies) {
         test('$name is a HubTabBody with no app bar or Scaffold of its own', () {
@@ -201,8 +191,8 @@ void main() {
           for (final banned in ['AppBar(', 'Scaffold(', 'FloatingActionButton']) {
             expect(RegExp('\\b${RegExp.escape(banned)}').hasMatch(source), isFalse,
                 reason: '$name builds its own $banned: in the hub the strip is '
-                    'the only app bar and the hub draws the FAB. Pass the title, '
-                    'actions and primary action to HubTabBody instead.');
+                    'the only app bar and nothing floats over a tab. Pass the '
+                    'title, actions and menu to HubTabBody instead.');
           }
         });
       }

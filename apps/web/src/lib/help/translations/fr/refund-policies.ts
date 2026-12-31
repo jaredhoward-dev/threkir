@@ -47,7 +47,7 @@ export const translation: GuideTranslation = {
 				{
 					type: 'steps',
 					items: [
-						'Ouvrez l\'événement sur le web. Là où s\'affiche **Vous êtes inscrit**, appuyez sur **Annuler l\'inscription**.',
+						'Ouvrez l\'événement sur le web, là où s\'affiche **Vous êtes inscrit**. Ouvrez le menu **Plus d\'actions** à côté du nom de l\'événement et choisissez **Annuler l\'inscription**.',
 						'Lisez la boîte de dialogue. Dans le délai de remboursement, elle indique que vous serez remboursé sur votre moyen de paiement d\'origine et que votre place se libère pour une personne de la liste d\'attente.',
 						'Appuyez sur **Annuler l\'inscription** pour confirmer, ou sur **Garder ma place** pour renoncer.',
 					],
@@ -94,7 +94,7 @@ export const translation: GuideTranslation = {
 		's1.b2': 'f6431402b8fb3d47',
 		's1.b3': '2ba18e4b6ad11943',
 		's2.heading': '75a59fd46f7b58e9',
-		's2.b0.i0': '6acdfa50019e0f37',
+		's2.b0.i0': '3b5afd3cefce2bf9',
 		's2.b0.i1': '46cf562b1c2b6db6',
 		's2.b0.i2': '769ffd95161fd1d5',
 		's2.b1': '36a76c72aba97bcd',

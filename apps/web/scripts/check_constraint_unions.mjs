@@ -840,6 +840,13 @@ export const PAIRS = [
 		note: 'refused is an answer the tool gives; a refused change is never saved.',
 	},
 	{
+		tableColumn: 'plan_adjustments.trigger',
+		clients: [
+			{ file: 'apps/web/src/lib/training/plan_auto_adjust.ts', decl: 'AutoAdjustTrigger', shape: 'union' },
+			{ file: 'apps/mobile_android/lib/plan_auto_adjust.dart', decl: 'AutoAdjustTrigger', shape: 'enum' },
+		],
+	},
+	{
 		tableColumn: 'plan_change_requests.status',
 		clients: [
 			{ file: 'apps/web/src/lib/training/plan_change.ts', decl: 'PLAN_CHANGE_STATUSES', shape: 'strings' },
