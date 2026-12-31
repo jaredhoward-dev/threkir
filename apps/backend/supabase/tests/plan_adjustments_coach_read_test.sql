@@ -5,7 +5,7 @@
 -- gains a write.
 
 begin;
-select plan(24);
+select plan(23);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -41,14 +41,16 @@ grant select on crd_day to authenticated, anon;
 
 -- Plan 1: the runner's, from coach 1. Plan 2: one the runner made, later,
 -- because a runner's active plans may not overlap. Plan 3: the other
--- runner's, from the former coach.
+-- runner's, from the former coach. Plan 4: a template of the runner's that
+-- names coach 1, paused because a template may not be active.
 insert into training_plans (id, user_id, name, goal_event, goal_distance_m, start_date, end_date, days_per_week, status, is_template, is_public_template, assigned_by_coach_id)
-select v.id, v.user_id, v.name, 'distance_10k', 10000, d0 + v.s, d0 + v.s + 20, 4, 'active', false, false, v.coach
+select v.id, v.user_id, v.name, 'distance_10k', 10000, d0 + v.s, d0 + v.s + 20, 4, v.status, v.template, false, v.coach
 from crd_day, (values
-  ('b5adb5ad-0000-0000-0000-000000000001'::uuid, 'ad5ad5ad-0000-0000-0000-000000000002'::uuid, 'From my coach', 'ad5ad5ad-0000-0000-0000-000000000001'::uuid, 0),
-  ('b5adb5ad-0000-0000-0000-000000000002'::uuid, 'ad5ad5ad-0000-0000-0000-000000000002'::uuid, 'My own', null::uuid, 28),
-  ('b5adb5ad-0000-0000-0000-000000000003'::uuid, 'ad5ad5ad-0000-0000-0000-000000000006'::uuid, 'From a former coach', 'ad5ad5ad-0000-0000-0000-000000000004'::uuid, 0)
-) as v(id, user_id, name, coach, s);
+  ('b5adb5ad-0000-0000-0000-000000000001'::uuid, 'ad5ad5ad-0000-0000-0000-000000000002'::uuid, 'From my coach', 'ad5ad5ad-0000-0000-0000-000000000001'::uuid, 0, 'active', false),
+  ('b5adb5ad-0000-0000-0000-000000000002'::uuid, 'ad5ad5ad-0000-0000-0000-000000000002'::uuid, 'My own', null::uuid, 28, 'active', false),
+  ('b5adb5ad-0000-0000-0000-000000000003'::uuid, 'ad5ad5ad-0000-0000-0000-000000000006'::uuid, 'From a former coach', 'ad5ad5ad-0000-0000-0000-000000000004'::uuid, 0, 'active', false),
+  ('b5adb5ad-0000-0000-0000-000000000004'::uuid, 'ad5ad5ad-0000-0000-0000-000000000002'::uuid, 'A template', 'ad5ad5ad-0000-0000-0000-000000000001'::uuid, 56, 'paused', true)
+) as v(id, user_id, name, coach, s, status, template);
 
 insert into plan_weeks (id, plan_id, week_index, phase, target_volume_m) values
   ('c5adc5ad-0000-0000-0000-000000000010', 'b5adb5ad-0000-0000-0000-000000000001', 0, 'base', 12000),
@@ -79,14 +81,15 @@ insert into plan_adjustments (id, plan_id, user_id, trigger, week_index, occurre
   ('e5ade5ad-0000-0000-0000-000000000001', 'b5adb5ad-0000-0000-0000-000000000001', 'ad5ad5ad-0000-0000-0000-000000000002', 'missed_days', 0, 'crd-first', pg_temp.ease('11', 1, 5000), null),
   ('e5ade5ad-0000-0000-0000-000000000002', 'b5adb5ad-0000-0000-0000-000000000001', 'ad5ad5ad-0000-0000-0000-000000000002', 'missed_session', 0, 'crd-second', pg_temp.ease('12', 2, 4000), now()),
   ('e5ade5ad-0000-0000-0000-000000000003', 'b5adb5ad-0000-0000-0000-000000000002', 'ad5ad5ad-0000-0000-0000-000000000002', 'missed_days', 0, 'crd-own', pg_temp.ease('21', 29, 5000), null),
-  ('e5ade5ad-0000-0000-0000-000000000004', 'b5adb5ad-0000-0000-0000-000000000003', 'ad5ad5ad-0000-0000-0000-000000000006', 'missed_days', 0, 'crd-former', pg_temp.ease('31', 1, 5000), null);
+  ('e5ade5ad-0000-0000-0000-000000000004', 'b5adb5ad-0000-0000-0000-000000000003', 'ad5ad5ad-0000-0000-0000-000000000006', 'missed_days', 0, 'crd-former', pg_temp.ease('31', 1, 5000), null),
+  ('e5ade5ad-0000-0000-0000-000000000005', 'b5adb5ad-0000-0000-0000-000000000004', 'ad5ad5ad-0000-0000-0000-000000000002', 'missed_days', 0, 'crd-template', pg_temp.ease('11', 1, 5000), null);
 
 select tests.confirm_consent();
 
 select is(
   (select count(*)::int from plan_adjustments where id::text like 'e5ade5ad-%'),
-  4,
-  'the four adjustments are filed'
+  5,
+  'the five adjustments are filed'
 );
 
 -- ── The coach who assigned the plan ────────────────────────────────────────
@@ -112,6 +115,10 @@ select is_empty(
 select is_empty(
   $$ select 1 from plan_adjustments where id = 'e5ade5ad-0000-0000-0000-000000000004' $$,
   'not those of another coach''s athlete'
+);
+select is_empty(
+  $$ select 1 from plan_adjustments where id = 'e5ade5ad-0000-0000-0000-000000000005' $$,
+  'and not those of a template, though it names them'
 );
 
 select throws_ok(
@@ -183,7 +190,8 @@ select results_eq(
   $$ select id from plan_adjustments order by id $$,
   $$ values ('e5ade5ad-0000-0000-0000-000000000001'::uuid),
             ('e5ade5ad-0000-0000-0000-000000000002'::uuid),
-            ('e5ade5ad-0000-0000-0000-000000000003'::uuid) $$,
+            ('e5ade5ad-0000-0000-0000-000000000003'::uuid),
+            ('e5ade5ad-0000-0000-0000-000000000005'::uuid) $$,
   'the runner reads every adjustment of their own plans and nobody else''s'
 );
 set local "request.jwt.claims" = '{"sub":"ad5ad5ad-0000-0000-0000-000000000006","role":"authenticated"}';
@@ -193,29 +201,13 @@ select results_eq(
   'a runner whose coach has left still reads their own'
 );
 
--- ── The read ends with the link, and a template is never read ──────────────
+-- ── The read ends with the link ────────────────────────────────────────────
 reset role;
-update training_plans set is_template = true, status = 'draft'
-where id = 'b5adb5ad-0000-0000-0000-000000000001';
-set local role authenticated;
-set local "request.jwt.claims" = '{"sub":"ad5ad5ad-0000-0000-0000-000000000001","role":"authenticated"}';
-select is_empty(
-  $$ select 1 from plan_adjustments where id::text like 'e5ade5ad-%' $$,
-  'the coach reads nothing of a plan that is a template'
-);
-reset role;
-update training_plans set is_template = false, status = 'active'
-where id = 'b5adb5ad-0000-0000-0000-000000000001';
-set local role authenticated;
-select isnt_empty(
-  $$ select 1 from plan_adjustments where id = 'e5ade5ad-0000-0000-0000-000000000001' $$,
-  'and reads it again once it is a plan'
-);
-reset role;
-update coach_athletes set status = 'ended'
+update coach_athletes set status = 'ended', ended_at = now()
 where coach_id = 'ad5ad5ad-0000-0000-0000-000000000001'
   and athlete_id = 'ad5ad5ad-0000-0000-0000-000000000002';
 set local role authenticated;
+set local "request.jwt.claims" = '{"sub":"ad5ad5ad-0000-0000-0000-000000000001","role":"authenticated"}';
 select is_empty(
   $$ select 1 from plan_adjustments where id::text like 'e5ade5ad-%' $$,
   'once the link ends the coach reads none of them'
