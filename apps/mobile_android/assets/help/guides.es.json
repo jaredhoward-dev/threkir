@@ -1185,7 +1185,7 @@
           },
           {
             "type": "p",
-            "text": "La app móvil reproduce la misma sesión guiada, lee las indicaciones en voz alta, mantiene la pantalla encendida y sigue contando el tiempo si cambias a otra app."
+            "text": "La app móvil reproduce la misma sesión guiada, lee las indicaciones en voz alta, mantiene la pantalla encendida y sigue contando el tiempo si cambias a otra app. En la web, pulsa el altavoz de arriba, **Activar la voz**, para oír qué hacer y durante cuánto tiempo."
           }
         ]
       },
