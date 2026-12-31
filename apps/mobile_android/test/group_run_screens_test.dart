@@ -2,6 +2,8 @@
 // posting form's public-place gate and its refusal sentences, the run's own
 // page for its host and for a stranger, and the Near you rows and entry
 // point. Web twin: apps/web/tests-e2e/social/group-runs.spec.ts.
+import 'dart:async';
+
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart' hide Route;
 import 'package:flutter/material.dart';
@@ -120,9 +122,20 @@ class _Social extends SocialService {
   Future<List<EventCourseTime>> fetchEventCourseTimes(
     String eventId,
     DateTime instance,
-  ) async =>
-      courseTimesFail ? throw StateError('times unreadable') : courseTimes;
+  ) {
+    final held = heldCourseTimes;
+    if (held != null) {
+      final read = Completer<List<EventCourseTime>>();
+      held.add(read);
+      return read.future;
+    }
+    return courseTimesFail
+        ? Future.error(StateError('times unreadable'))
+        : Future.value(courseTimes);
+  }
 
+  /// When set, each read of the course times waits here to be answered.
+  List<Completer<List<EventCourseTime>>>? heldCourseTimes;
   bool courseTimesFail = false;
   List<EventCourseTime> courseTimes = const [];
 
@@ -810,6 +823,57 @@ void main() {
           );
       expect(avatar('e1').imageUrl, 'https://cdn.example/ana.jpg');
       expect(avatar('e2').imageUrl, isNull);
+    });
+
+    testWidgets('an older read of the course times that lands after a newer '
+        'one does not replace it', (tester) async {
+      EventCourseTime time(String effort) => EventCourseTime(
+            effortId: effort,
+            runId: 'run-$effort',
+            userId: 'u1',
+            startedAt: DateTime.utc(2027, 3, 6, 8),
+            seconds: 1320,
+          );
+      final held = <Completer<List<EventCourseTime>>>[];
+      final social = page(viewer: 'stranger-1')
+        ..heldCourseTimes = held
+        ..event = _run(
+          parkCourse: course('open'),
+          oneOffAt: DateTime.now().toUtc().add(const Duration(days: 2)),
+        );
+      await tester.pumpWidget(_app(
+          GroupRunScreen(social: social, eventId: 'e1', api: _ProfilesApi())));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(held, hasLength(1));
+
+      Future<void> comeBack() async {
+        tester.binding
+            .handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+
+      social.there = false;
+      await comeBack();
+      social.there = true;
+      await comeBack();
+      expect(held, hasLength(2),
+          reason: 'a run that is readable again is read again');
+
+      held[1].complete([time('newer')]);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      const newer = ValueKey('event-course-time-newer');
+      expect(find.byKey(newer), findsOneWidget);
+
+      held[0].complete([time('older')]);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.byKey(newer), findsOneWidget);
+      expect(find.byKey(const ValueKey('event-course-time-older')),
+          findsNothing);
+      await tester.pump(const Duration(seconds: 7));
     });
 
     testWidgets('a runner who is not going sees the course without the run '
