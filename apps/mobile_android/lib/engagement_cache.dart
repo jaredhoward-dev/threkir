@@ -20,12 +20,63 @@ class EngagementCache extends ChangeNotifier {
 
   final Map<(String?, String), EngagementSummary> _byRun = {};
 
+  /// Kudos the server took, or took back, for a run whose counts are unknown.
+  final Map<(String?, String), bool> _ownKudos = {};
+
   EngagementSummary? of(String? viewerId, String runId) =>
       _byRun[(viewerId, runId)];
+
+  /// Whether [viewerId] has given [runId] kudos, as far as this phone knows;
+  /// null when it does not.
+  bool? ownKudos(String? viewerId, String runId) =>
+      _byRun[(viewerId, runId)]?.viewerHasKudos ??
+      _ownKudos[(viewerId, runId)];
+
+  /// Records that the server now has [viewerId]'s kudos on [runId], or no
+  /// longer has it. [changed] is false when it already stood that way. Counts
+  /// that arrived while it was being sent were read before it landed when
+  /// they disagree, so they move by one.
+  void putOwnKudos(String? viewerId, String runId,
+      {required bool given, required bool changed}) {
+    final eng = _byRun[(viewerId, runId)];
+    if (eng != null) {
+      put(viewerId, runId, _withOwn(eng, given: given, counted: !changed));
+      return;
+    }
+    if (_ownKudos[(viewerId, runId)] == given) return;
+    _ownKudos[(viewerId, runId)] = given;
+    notifyListeners();
+  }
+
+  /// Records counts from a read that began when [ownKudos] answered
+  /// [ownBefore]. Kudos the server took since then wins over that read.
+  void putRead(String? viewerId, String runId, EngagementSummary eng,
+      {required bool? ownBefore}) {
+    final own = _ownKudos[(viewerId, runId)];
+    put(
+        viewerId,
+        runId,
+        own == null || own == ownBefore
+            ? eng
+            : _withOwn(eng, given: own, counted: false));
+  }
+
+  static EngagementSummary _withOwn(EngagementSummary eng,
+          {required bool given, required bool counted}) =>
+      eng.viewerHasKudos == given
+          ? eng
+          : EngagementSummary(
+              kudosCount: counted
+                  ? eng.kudosCount
+                  : (eng.kudosCount + (given ? 1 : -1)).clamp(0, 1 << 30),
+              viewerHasKudos: given,
+              commentCount: eng.commentCount,
+            );
 
   /// Records [eng] for [runId] as [viewerId] sees it, and tells listeners
   /// when it differs from what was there.
   void put(String? viewerId, String runId, EngagementSummary eng) {
+    _ownKudos.remove((viewerId, runId));
     final before = _byRun[(viewerId, runId)];
     if (before != null &&
         before.kudosCount == eng.kudosCount &&
@@ -40,8 +91,9 @@ class EngagementCache extends ChangeNotifier {
   /// Forgets everything; the shell calls it on sign-out so the departing
   /// account's engagement does not linger in memory.
   void clear() {
-    if (_byRun.isEmpty) return;
+    if (_byRun.isEmpty && _ownKudos.isEmpty) return;
     _byRun.clear();
+    _ownKudos.clear();
     notifyListeners();
   }
 }

@@ -8,7 +8,7 @@ import 'package:flutter/widgets.dart';
 /// they are looking at.
 ///
 /// When the rows before the first one on screen change (new posts arrive, a
-/// notice appears, a post is gone), the scroll offset is corrected by the
+/// notice appears, a post is gone, one of them changes height), the scroll offset is corrected by the
 /// difference in the same layout, so that row stays where it was. With the
 /// list at its top the new rows simply show there, unless a finger is on it.
 ///
@@ -20,12 +20,24 @@ class HeldSliverList extends SliverMultiBoxAdaptorWidget {
     super.key,
     required this.ids,
     required this.heads,
+    required this.compact,
     required this.touched,
     required Widget Function(BuildContext context, int index) itemBuilder,
   }) : super(delegate: _delegate(ids, itemBuilder));
 
   final List<String> ids;
   final int heads;
+
+  /// The rows drawn without a part that comes and goes. A row entering or
+  /// leaving this set changes height.
+  final Set<String> compact;
+
+  /// The most rows built to find out how far a change moved the reader's row:
+  /// more than a page of the feed, so after a refresh the answer is exact.
+  /// Beyond it the rows further up count as tall as those measured, and the
+  /// list settles the difference as it is scrolled towards its top. The
+  /// reader's row stays put either way.
+  static const maxMeasured = 30;
 
   /// Whether a finger is on the list now.
   final ValueGetter<bool> touched;
@@ -59,13 +71,14 @@ class _HeldElement extends SliverMultiBoxAdaptorElement {
     super.update(newWidget);
     final box = anchor?.element.renderObject;
     if (anchor != null && box is RenderBox && box.attached) {
-      (renderObject as _RenderHeldSliverList).hold(box, anchor.offset);
+      (renderObject as _RenderHeldSliverList).hold(box, anchor.offset, anchor.changedFrom);
     }
   }
 
   /// The first row on screen that is in the new list too, when the rows
-  /// before it have changed.
-  ({Element element, double offset})? _anchor(
+  /// before it have changed. A row cut off by the top edge that changes
+  /// height itself is passed over, so that what is below it stays.
+  ({Element element, double offset, int changedFrom})? _anchor(
       HeldSliverList old, HeldSliverList next) {
     final list = renderObject;
     if (list.geometry == null || list.firstChild == null) return null;
@@ -82,13 +95,26 @@ class _HeldElement extends SliverMultiBoxAdaptorElement {
     });
     if (rows.isEmpty) return null;
     if (rows.first.index < old.heads && !old.touched()) return null;
+    bool sameHeight(String id) =>
+        old.compact.contains(id) == next.compact.contains(id);
     for (final row in rows) {
       if (row.index < old.heads) continue;
-      final now = next.ids.indexOf(old.ids[row.index]);
+      final id = old.ids[row.index];
+      final now = next.ids.indexOf(id);
       if (now < next.heads) continue;
-      final same = now == row.index &&
-          Iterable<int>.generate(now).every((i) => old.ids[i] == next.ids[i]);
-      return same ? null : (element: row.element, offset: row.offset);
+      if (row.offset < top && !sameHeight(id) && row.element != rows.last.element) {
+        continue;
+      }
+      var changed = 0;
+      while (changed < now &&
+          changed < row.index &&
+          old.ids[changed] == next.ids[changed] &&
+          sameHeight(old.ids[changed])) {
+        changed++;
+      }
+      return changed == now && now == row.index
+          ? null
+          : (element: row.element, offset: row.offset, changedFrom: changed);
     }
     return null;
   }
@@ -100,9 +126,13 @@ class _RenderHeldSliverList extends RenderSliverList {
   RenderBox? _held;
   double _heldOffset = 0;
 
-  void hold(RenderBox box, double offset) {
+  /// Rows before this one are what and where they were.
+  int _changedFrom = 0;
+
+  void hold(RenderBox box, double offset, int changedFrom) {
     _held = box;
     _heldOffset = offset;
+    _changedFrom = changedFrom;
     markNeedsLayout();
   }
 
@@ -120,24 +150,48 @@ class _RenderHeldSliverList extends RenderSliverList {
     super.performLayout();
   }
 
-  /// Lays out every row above [held], which gives its real offset, and
-  /// answers how far the list has to scroll for it to stay where it was.
+  /// Lays out the rows above [held] that a change could have moved, which
+  /// gives its new offset, and answers how far the list has to scroll for it
+  /// to stay where it was.
   double _measureAbove(RenderBox held) {
     childManager.didStartLayout();
     childManager.setDidUnderflow(false);
-    var before = 0;
-    for (var c = firstChild; c != null && c != held; c = childAfter(c)) {
-      before++;
+    // Rows already built are kept, and their state with them, down to the
+    // first gap a new row has to fill.
+    var kept = held;
+    for (var c = childBefore(held);
+        c != null && indexOf(c) == indexOf(kept) - 1;
+        c = childBefore(c)) {
+      kept = c;
     }
-    if (before > 0) collectGarbage(before, 0);
+    var stray = 0;
+    for (var c = firstChild; c != kept; c = childAfter(c!)) {
+      stray++;
+    }
+    if (stray > 0) collectGarbage(stray, 0);
+
+    final base = indexOf(firstChild!);
+    final known = base < _changedFrom ? childScrollOffset(firstChild!) : null;
     final rowConstraints = constraints.asBoxConstraints();
-    while (indexOf(firstChild!) > 0) {
-      if (insertAndLayoutLeadingChild(rowConstraints, parentUsesSize: true) ==
-          null) {
-        break;
+    for (var c = firstChild!; c != held; c = childAfter(c)!) {
+      c.layout(rowConstraints, parentUsesSize: true);
+    }
+    if (known == null) {
+      final stop = math.max(0, indexOf(held) - HeldSliverList.maxMeasured);
+      while (indexOf(firstChild!) > stop) {
+        if (insertAndLayoutLeadingChild(rowConstraints, parentUsesSize: true) ==
+            null) {
+          break;
+        }
       }
     }
-    var offset = 0.0;
+    final from = indexOf(firstChild!);
+    var measured = 0.0;
+    for (var c = firstChild!; c != held; c = childAfter(c)!) {
+      measured += paintExtentOf(c);
+    }
+    var offset = known ??
+        (from == 0 ? 0.0 : measured / (indexOf(held) - from) * from);
     for (var c = firstChild!; c != held; c = childAfter(c)!) {
       (c.parentData! as SliverMultiBoxAdaptorParentData).layoutOffset = offset;
       offset += paintExtentOf(c);

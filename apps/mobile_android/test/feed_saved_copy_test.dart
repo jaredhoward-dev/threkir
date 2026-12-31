@@ -24,10 +24,15 @@ import '../lib/screens/social_screen.dart';
 import '../lib/training_service.dart';
 import '../lib/widgets/error_state.dart';
 import '../lib/widgets/run_track_preview.dart';
+import '../lib/widgets/track_preview.dart';
 import 'social_hub_fakes.dart';
 import 'worst_case_layout.dart';
 
 const _offline = SocketException('no route');
+
+/// Drawn tracks are cached by address for the life of the app, so each post
+/// has its own.
+int _urls = 0;
 
 /// Post [n], `n` hours old; its distance names it on the card.
 RunFeedEntry _post(int n, {String author = 'u-1', bool map = false}) =>
@@ -44,12 +49,18 @@ RunFeedEntry _post(int n, {String author = 'u-1', bool map = false}) =>
         followersOnly: false,
         safetyAudience: false,
         isPublic: true,
-        trackUrl: map ? '$author/r$n.json.gz' : null,
+        trackUrl: map ? '$author/r$n-${_urls++}.json.gz' : null,
       ),
       author: PublicProfile(id: author, displayName: 'Runner $author'),
     );
 
 Finder _card(int n) => find.text('${n.toStringAsFixed(2)} km');
+
+final _line = [
+  for (var i = 0; i < 20; i++) Waypoint(lat: 51 + i * 0.001, lng: i * 0.001),
+];
+
+Finder get _mapPlace => find.byKey(const Key('feedCardTrackThumb'));
 
 typedef _Counts = ({int kudosCount, bool viewerHasKudos, int commentCount});
 
@@ -62,8 +73,20 @@ class _Api extends SocialHubFakeApi {
   Map<String, _Counts> counts = const {};
   List<BadgeAwardEntry> awards = const [];
   Object? kudosError;
+
+  /// Holds a give until the test lets it land.
+  Completer<void>? kudosGate;
+
+  /// Whether a give adds kudos that was not there.
+  bool newKudos = true;
+  Completer<void>? countsGate;
+  final took = <String>[];
   final gave = <String>[];
   final trackReads = <String>[];
+
+  /// What a run's track answers: a line, an error to throw, or a completer to
+  /// wait for. A line when a run is not named here.
+  final tracks = <String, Object>{};
   int olderReads = 0;
 
   @override
@@ -100,8 +123,11 @@ class _Api extends SocialHubFakeApi {
 
   @override
   Future<Map<String, _Counts>> fetchEngagementSummaries(
-          List<String> runIds) async =>
-      counts;
+      List<String> runIds) async {
+    final answer = counts;
+    await countsGate?.future;
+    return answer;
+  }
 
   @override
   Future<List<BadgeAwardEntry>> fetchFollowingBadgeAwards({
@@ -116,14 +142,24 @@ class _Api extends SocialHubFakeApi {
   @override
   Future<bool> giveKudos(String runId) async {
     gave.add(runId);
+    await kudosGate?.future;
     if (kudosError case final error?) throw error;
+    return newKudos;
+  }
+
+  @override
+  Future<bool> rescindKudos(String runId) async {
+    took.add(runId);
     return true;
   }
 
   @override
   Future<List<Waypoint>> fetchClippedTrackForRun(String runId) async {
     trackReads.add(runId);
-    return const [];
+    final answer = tracks[runId] ?? _line;
+    if (answer is Completer<List<Waypoint>>) return answer.future;
+    if (answer is List<Waypoint>) return answer;
+    throw answer;
   }
 }
 
@@ -442,24 +478,142 @@ void main() {
       expect(_card(1), findsOneWidget);
       expect(await saved(), ['r1']);
     });
+
+    for (final (name, before) in [
+      ('followed again here and then blocked', [true, false]),
+      ('followed again on another device and then blocked here', [false]),
+    ]) {
+      testWidgets('$name while a read runs, they stay away', (tester) async {
+        FollowState.instance.put('me', 'u-1', following: false);
+        final api = await open(tester, const []);
+        for (final following in before) {
+          FollowState.instance.put('me', 'u-1', following: following);
+        }
+        api.reads.single.complete([_post(1), _post(2, author: 'u-2')]);
+        await _settle(tester);
+        expect(_card(1), findsNothing);
+        expect(_card(2), findsOneWidget);
+        expect(FollowState.instance.of('me', 'u-1'), isFalse);
+        expect(await saved(), ['r2']);
+      });
+    }
   });
 
   group('kudos and comments on a saved post', () {
-    testWidgets('no number and no write until the read lands, then the real '
-        'ones', (tester) async {
+    const theirs = (kudosCount: 7, viewerHasKudos: false, commentCount: 3);
+    const withOurs = (kudosCount: 8, viewerHasKudos: true, commentCount: 3);
+
+    testWidgets('a tap before the counts gives at once, with no number until '
+        'they land', (tester) async {
       final api = await open(tester, [_post(2)]);
-      api.counts = {
-        'r2': (kudosCount: 7, viewerHasKudos: true, commentCount: 3),
-      };
-      expect(find.text('0'), findsNothing);
+      api.counts = {'r2': withOurs};
       await tester.tap(find.byIcon(Icons.favorite_border));
+      await tester.pump();
+      expect(find.byIcon(Icons.favorite), findsOneWidget);
       await _settle(tester);
-      expect(api.gave, isEmpty,
-          reason: 'whether kudos was already given is not known yet');
+      expect(api.gave, ['r2']);
+      expect(find.text('0'), findsNothing);
+      expect(find.text('1'), findsNothing);
       api.reads.single.complete([_post(2)]);
       await _settle(tester);
-      expect(find.text('7'), findsOneWidget);
+      expect(find.text('8'), findsOneWidget);
       expect(find.byIcon(Icons.favorite), findsOneWidget);
+    });
+
+    testWidgets('kudos already given is given again, never taken back',
+        (tester) async {
+      final api = await open(tester, [_post(2)])
+        ..newKudos = false
+        ..counts = {'r2': withOurs};
+      await tester.tap(find.byIcon(Icons.favorite_border));
+      await _settle(tester);
+      expect(api.took, isEmpty);
+      api.reads.single.complete([_post(2)]);
+      await _settle(tester);
+      expect(find.text('8'), findsOneWidget);
+      expect(api.took, isEmpty);
+    });
+
+    testWidgets('counts read before the kudos landed do not empty the heart',
+        (tester) async {
+      final api = await open(tester, [_post(2)])
+        ..counts = {'r2': theirs}
+        ..countsGate = Completer<void>();
+      api.reads.single.complete([_post(2)]);
+      await _settle(tester);
+      await tester.tap(find.byIcon(Icons.favorite_border));
+      await _settle(tester);
+      api.countsGate!.complete();
+      await _settle(tester);
+      expect(find.byIcon(Icons.favorite), findsOneWidget);
+      expect(find.text('8'), findsOneWidget);
+    });
+
+    testWidgets('counts landing while the kudos is being sent wait for it',
+        (tester) async {
+      final api = await open(tester, [_post(2)])
+        ..counts = {'r2': theirs}
+        ..kudosGate = Completer<void>();
+      await tester.tap(find.byIcon(Icons.favorite_border));
+      api.reads.single.complete([_post(2)]);
+      await _settle(tester);
+      expect(find.byIcon(Icons.favorite), findsOneWidget);
+      expect(find.text('7'), findsNothing);
+      api.kudosGate!.complete();
+      await _settle(tester);
+      expect(find.byIcon(Icons.favorite), findsOneWidget);
+      expect(find.text('8'), findsOneWidget);
+    });
+
+    testWidgets('a kudos that fails as the counts land shows theirs',
+        (tester) async {
+      final api = await open(tester, [_post(2)])
+        ..counts = {'r2': theirs}
+        ..kudosGate = Completer<void>()
+        ..kudosError = _offline;
+      await tester.tap(find.byIcon(Icons.favorite_border));
+      api.reads.single.complete([_post(2)]);
+      await _settle(tester);
+      api.kudosGate!.complete();
+      await _settle(tester);
+      expect(find.byIcon(Icons.favorite_border), findsOneWidget);
+      expect(find.text('7'), findsOneWidget);
+      expect(find.textContaining('Could not update kudos'), findsOneWidget);
+      await _drainBanner(tester);
+    });
+
+    testWidgets('a read begun after the kudos has the last word',
+        (tester) async {
+      final api = await open(tester, [_post(2)]);
+      await tester.tap(find.byIcon(Icons.favorite_border));
+      await _settle(tester);
+      // Taken back on another device before the read began.
+      api.counts = {'r2': theirs};
+      api.reads.single.complete([_post(2)]);
+      await _settle(tester);
+      expect(find.byIcon(Icons.favorite_border), findsOneWidget);
+      expect(find.text('7'), findsOneWidget);
+    });
+
+    testWidgets('kudos given without counts is still there after scrolling '
+        'away, and can be taken back', (tester) async {
+      final api =
+          await open(tester, [for (var n = 1; n <= 20; n++) _post(n)]);
+      api.reads.single.completeError(_offline);
+      await _settle(tester);
+      await tester.tap(find.byIcon(Icons.favorite_border).first);
+      await _settle(tester);
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -4000));
+      await _settle(tester);
+      expect(_card(1), findsNothing);
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, 9000));
+      await _settle(tester);
+      expect(find.byIcon(Icons.favorite), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.favorite));
+      await _settle(tester);
+      expect(api.took, ['r1']);
+      expect(find.byIcon(Icons.favorite), findsNothing);
+      await _drainBanner(tester);
     });
 
     testWidgets('after a failed refresh kudos can be given, with no invented '
@@ -500,6 +654,151 @@ void main() {
       expect(tester.state(find.byType(PublicRunScreen)), same(page));
       tester.takeException();
     });
+  });
+
+  group('a map that cannot load', () {
+    testWidgets('on a saved post: its place stays while the read runs, goes '
+        'when it fails, and comes back with the map', (tester) async {
+      final api = await open(tester, [_post(2, map: true)]);
+      expect(_mapPlace, findsOneWidget);
+      api.reads.single.completeError(_offline);
+      await _settle(tester);
+      expect(_card(2), findsOneWidget);
+      expect(_mapPlace, findsNothing);
+      expect(api.trackReads, isEmpty);
+
+      final track = api.tracks['r2'] = Completer<List<Waypoint>>();
+      await tester.tap(find.text(l10n.errorStateRetry));
+      await _settle(tester);
+      expect(_mapPlace, findsNothing);
+      api.reads.last.complete([_post(2, map: true)]);
+      await _settle(tester);
+      expect(api.trackReads, ['r2']);
+      expect(_mapPlace, findsNothing, reason: 'not before there is a map');
+      track.complete(_line);
+      await _settle(tester);
+      expect(_mapPlace, findsOneWidget);
+      expect(find.byType(TrackPreview), findsOneWidget);
+    });
+
+    testWidgets('a copy that arrives after the failure has no place for one',
+        (tester) async {
+      await FeedCache.instance.save('me', [_post(2, map: true)]);
+      final slow = _SlowCache();
+      FeedCache.instance = slow;
+      final api = _Api();
+      await tester.pumpWidget(_app(FeedScreen(api: api)));
+      await _settle(tester);
+      api.reads.single.completeError(_offline);
+      await _settle(tester);
+      slow.gate.complete();
+      await _settle(tester);
+      expect(_card(2), findsOneWidget);
+      expect(_mapPlace, findsNothing);
+    });
+
+    testWidgets('one failed track in a loaded feed goes the same way, and a '
+        'refresh asks for it again', (tester) async {
+      final api = await open(tester, const []);
+      final held = api.tracks['r2'] = Completer<List<Waypoint>>();
+      final posts = [_post(1, map: true), _post(2, map: true)];
+      api.reads.single.complete(posts);
+      await _settle(tester);
+      expect(_mapPlace, findsNWidgets(2), reason: 'still loading');
+      held.completeError(_offline);
+      await _settle(tester);
+      expect(_mapPlace, findsOneWidget);
+
+      Future<void> refresh() async {
+        unawaited(tester
+            .state<RefreshIndicatorState>(find.byType(RefreshIndicator))
+            .show());
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        api.reads.last.complete(posts);
+        await _settle(tester);
+        await tester.pump(const Duration(seconds: 1));
+      }
+
+      api.tracks['r2'] = _offline;
+      await refresh();
+      expect(api.trackReads, ['r1', 'r2', 'r2']);
+      expect(_mapPlace, findsOneWidget);
+      api.tracks['r2'] = _line;
+      await refresh();
+      expect(_mapPlace, findsNWidgets(2));
+    });
+
+    testWidgets('a track with nothing to draw has no place either',
+        (tester) async {
+      final api = await open(tester, const [])
+        ..tracks['r2'] = const <Waypoint>[];
+      api.reads.single.complete([_post(2, map: true)]);
+      await _settle(tester);
+      expect(_card(2), findsOneWidget);
+      expect(_mapPlace, findsNothing);
+    });
+
+    testWidgets('under a finger nothing moves until it lifts', (tester) async {
+      final api = await open(tester, const []);
+      final held = api.tracks['r1'] = Completer<List<Waypoint>>();
+      api.reads.single.complete([_post(1, map: true), _post(2)]);
+      await _settle(tester);
+      final y = tester.getTopLeft(_card(2)).dy;
+      final finger = await tester.startGesture(tester.getCenter(_card(1)));
+      held.completeError(_offline);
+      await _settle(tester);
+      expect(tester.getTopLeft(_card(2)).dy, y);
+      await finger.cancel();
+      await _settle(tester);
+      expect(_mapPlace, findsNothing);
+      expect(tester.getTopLeft(_card(2)).dy, lessThan(y - 100));
+    });
+
+    for (final (name, scroll) in [
+      ('out of sight above', 500.0),
+      ('cut off by the top edge', 300.0),
+    ]) {
+      testWidgets('one $name goes and comes back without moving the reader',
+          (tester) async {
+        final posts = [_post(1, map: true), for (var n = 2; n <= 12; n++) _post(n)];
+        final api = await open(tester, posts);
+        await tester.drag(find.byType(CustomScrollView), Offset(0, -scroll));
+        await _settle(tester);
+        final y = tester.getTopLeft(_card(3)).dy;
+        api.reads.single.completeError(_offline);
+        await _settle(tester);
+        expect(tester.getTopLeft(_card(3)).dy, moreOrLessEquals(y, epsilon: 0.5));
+        await _drainBanner(tester);
+
+        final list = tester
+            .state<ScrollableState>(find.descendant(
+                of: find.byType(CustomScrollView),
+                matching: find.byType(Scrollable)))
+            .position;
+        list.jumpTo(0);
+        await _settle(tester);
+        expect(_mapPlace, findsNothing);
+        list.jumpTo(scroll - 100);
+        await _settle(tester);
+        final next = tester.getTopLeft(_card(2)).dy;
+        final track = api.tracks['r1'] = Completer<List<Waypoint>>();
+        unawaited(tester
+            .state<RefreshIndicatorState>(find.byType(RefreshIndicator))
+            .show());
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        api.reads.last.complete(posts);
+        await _settle(tester);
+        final before = tester.getTopLeft(_card(2)).dy;
+        expect(before, moreOrLessEquals(next, epsilon: 0.5));
+        track.complete(_line);
+        await _settle(tester);
+        expect(tester.getTopLeft(_card(2)).dy,
+            moreOrLessEquals(before, epsilon: 0.5));
+        await tester.pump(const Duration(seconds: 1));
+      });
+    }
   });
 
   group('the refresh does not move the list', () {
