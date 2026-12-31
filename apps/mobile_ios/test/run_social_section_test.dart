@@ -204,6 +204,7 @@ class _SocialApi extends ApiClient {
 class _MentionApi extends _SocialApi {
   bool failSearch = true;
   final List<String> searches = [];
+  Completer<void>? searchGate;
 
   @override
   Future<List<PeopleSuggestion>> searchPeople(
@@ -211,6 +212,7 @@ class _MentionApi extends _SocialApi {
     int limit = 20,
   }) async {
     searches.add(query);
+    if (searchGate != null) await searchGate!.future;
     if (failSearch) throw Exception('offline');
     return const [
       PeopleSuggestion(
@@ -795,6 +797,35 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('mention-search-failed')), findsOneWidget);
       await tester.enterText(find.byType(TextField), 'no mention');
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('mention-search-failed')), findsNothing);
+    });
+
+    testWidgets('a search that fails after the @ was deleted shows nothing',
+        (tester) async {
+      final api = _MentionApi()..searchGate = Completer<void>();
+      await _pumpApi(tester, api);
+      await tester.enterText(find.byType(TextField), '@an');
+      await tester.pump();
+      expect(api.searches, ['@an']);
+      await tester.enterText(find.byType(TextField), 'no mention');
+      await tester.pump();
+      api.searchGate!.complete();
+      await tester.pumpAndSettle();
+      expect(api.searches, ['@an']);
+      expect(find.byKey(const Key('mention-search-failed')), findsNothing);
+    });
+
+    testWidgets('a search that fails after the comment was posted shows '
+        'nothing', (tester) async {
+      final api = _MentionApi()..searchGate = Completer<void>();
+      await _pumpApi(tester, api);
+      await tester.enterText(find.byType(TextField), 'nice one @an');
+      await tester.pump();
+      await tester.tap(find.widgetWithText(FilledButton, 'Post'));
+      await tester.pumpAndSettle();
+      expect(api.addedBodies, ['nice one @an']);
+      api.searchGate!.complete();
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('mention-search-failed')), findsNothing);
     });
