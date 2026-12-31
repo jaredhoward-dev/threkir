@@ -319,10 +319,11 @@ test('the auth listener drops the prior user\'s cache before it clears loggedIn'
 // The unfinished-session record can carry a check-in score (health data), so
 // it leaves with the account: on logout, and on any session end the listener
 // sees (an expired refresh token, a sign-out in another tab).
-test('ending a session drops the prior user\'s settings cache and unfinished-session record', () => {
+test('ending a session drops the prior user\'s settings cache, unfinished-session record and kept gym sessions', () => {
 	const fn = store.slice(store.indexOf('function dropUserState('), store.indexOf('}', store.indexOf('function dropUserState(')));
 	assert.match(fn, /dropUserCache\(userId\)/);
 	assert.match(fn, /clearSessionResume\(userId\)/);
+	assert.match(fn, /dropFirstSaves\(userId\)/);
 	assert.doesNotMatch(store, /\bdropUserCache\(priorUserId\)/);
 });
 

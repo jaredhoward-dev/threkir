@@ -11731,16 +11731,18 @@ class ApiClient {
   /// matching the LocalGearStore pattern (decisions §73).
   ///
   /// Never writes over a workout already stored under [id] (decisions § 3396):
-  /// that is this create, landed earlier. It is finished if it was cut short,
-  /// and returned as it stands, so a row whose `last_modified_at` is not
-  /// [lastModifiedAt] was edited since.
+  /// that is this create, landed earlier. Without a [saveId] it is finished if
+  /// it was cut short. It is returned as it stands, so a row whose
+  /// `last_modified_at` is not [lastModifiedAt] was edited since.
   ///
   /// Throws a [GymWorkoutInTrashException], with nothing saved, when the
   /// workout is in Recently deleted (decisions § 3408), and a
   /// [GymWorkoutNotSavedException] when it was refused for another reason.
   ///
   /// [saveId] names this save, for [saveGymWorkoutEdit] to say later whether it
-  /// made the workout, and stores the sets with it (decisions § 3627). An older
+  /// made the workout, and stores the sets with it (decisions § 3627). A
+  /// workout already there is then never written to: none of its sets being
+  /// there means they were taken away. An older
   /// database fails it as `PGRST202` with nothing stored, for the caller to send
   /// again without one.
   Future<GymWorkoutRow> createGymWorkout({
@@ -11780,9 +11782,7 @@ class ApiClient {
       }) as Map;
       final made = answer['workout'];
       stored = made is Map ? Map<String, dynamic>.from(made) : null;
-      if (stored != null && answer['status'] == 'saved') {
-        return GymWorkoutRow.fromJson(stored);
-      }
+      if (stored != null) return GymWorkoutRow.fromJson(stored);
     } else {
       final inserted = await _client
           .from(GymWorkoutRow.table)
@@ -11929,6 +11929,18 @@ class ApiClient {
   /// Delete a workout. `gym_sets` cascade via the FK.
   Future<void> deleteGymWorkout(String id) async {
     await _client.from(GymWorkoutRow.table).delete().eq(GymWorkoutRow.colId, id);
+  }
+
+  /// Delete a session with no way back and refuse its first save for an hour,
+  /// should one still be on its way (decisions § 3627). An older database only
+  /// deletes it.
+  Future<void> discardGymSession(String id) async {
+    try {
+      await _client.rpc('discard_gym_session', params: {'p_id': id});
+    } on PostgrestException catch (e) {
+      if (e.code != 'PGRST202') rethrow;
+      await deleteGymWorkout(id);
+    }
   }
 
   // ─────────────────── Changes connected apps asked for (#1684) ───────────────

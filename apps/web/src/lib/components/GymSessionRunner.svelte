@@ -119,7 +119,7 @@
 
 	// Until its first save is answered, nothing but this tab knows the session.
 	function keepForReload() {
-		if (!userId || abandoned) return;
+		if (!userId || abandoned || auth.user?.id !== userId) return;
 		keepFirstSave(userId, routine.id, {
 			id: row.id,
 			title: routine.title,
@@ -163,10 +163,11 @@
 			seen,
 			trail,
 			startedAt: draft?.started_at ?? startedAt,
-			bringBack: () => !abandoned && (leaveSaving || sessionStillWanted(from, local)),
+			bringBack: () => !abandoned && (leaveSaving || sessionStillWanted(takenUp ?? from, local)),
 		});
 		if (!saved) return;
 		seen = saved.stored;
+		takenUp = null;
 		lastWritten = local;
 		if (saved.keptBoth) showToast(t('gym.keptBoth'));
 		if (hasSessionDraft(fields.metadata) && !hasSessionDraft(saved.stored.row.metadata)) {
@@ -196,6 +197,12 @@
 	// it: only what changed here is laid over it (decisions § 3420).
 	let lastWritten: GymWorkoutCopy = untrack(
 		() => pending?.created[0] ?? asCopy(draft ? { ...draft, sets: buildSets() } : null),
+	);
+	/// What a reload took up, until the account answers. Only a set logged after
+	/// it makes a session discarded elsewhere wanted again, not one the first
+	/// saves lacked.
+	let takenUp: GymWorkoutCopy | null = untrack(() =>
+		pending ? asCopy({ ...pending, sets: buildSets() }) : null,
 	);
 	let seen: StoredGymWorkout | null = null;
 	const trail: GymTrail = { out: null, created: untrack(() => [...(pending?.created ?? [])]) };

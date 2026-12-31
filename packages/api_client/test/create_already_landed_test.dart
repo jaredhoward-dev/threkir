@@ -22,6 +22,9 @@ class _FakeRest extends http.BaseClient {
   String? failOn;
   int _id = 0;
 
+  /// A database from before `discard_gym_session`.
+  bool older = false;
+
   List<Map<String, dynamic>> rows(String table) => tables[table] ??= [];
 
   @override
@@ -71,6 +74,20 @@ class _FakeRest extends http.BaseClient {
           200,
           headers: {'content-type': 'application/json'},
           request: request);
+    }
+    if (name == 'discard_gym_session') {
+      if (older) {
+        return http.StreamedResponse(
+            Stream.value(utf8.encode(
+                jsonEncode({'code': 'PGRST202', 'message': 'no function'}))),
+            404,
+            headers: {'content-type': 'application/json'},
+            request: request);
+      }
+      final id = (jsonDecode(body) as Map)['p_id'];
+      rows('gym_workouts').removeWhere((r) => r['id'] == id);
+      return http.StreamedResponse(Stream.value(utf8.encode('"deleted"')), 200,
+          headers: {'content-type': 'application/json'}, request: request);
     }
     if (name == 'list_deleted_items') {
       return _reply(request, [
@@ -358,12 +375,32 @@ void main() {
       expect(rest.writes, ['POST create_gym_workout', 'POST create_gym_workout']);
     });
 
-    test('one an older app cut short gets its sets from a save with an id',
+    test('a save with an id never gives a stored workout sets it lacks',
         () async {
-      rest.failOn = 'gym_sets';
-      await expectLater(create(), throwsA(anything));
       await create(saveId: 's1');
-      expect(names(), ['Squat', 'Lunge']);
+      rest.rows('gym_sets').clear();
+      for (final at in [_sentAt.toIso8601String(), _editedAt]) {
+        rest.rows('gym_workouts').single['last_modified_at'] = at;
+        rest.writes.clear();
+        expect(await create(saveId: 's1'), DateTime.parse(at));
+        expect(names(), isEmpty);
+        expect(rest.writes, ['POST create_gym_workout']);
+      }
+    });
+
+    test('a discarded session goes by the call that holds its id, and by a '
+        'delete on an older database', () async {
+      for (final older in [false, true]) {
+        rest.older = older;
+        await create(saveId: 's1');
+        rest.writes.clear();
+        await api.discardGymSession(_id);
+        expect(rest.rows('gym_workouts'), isEmpty);
+        expect(rest.writes, [
+          'POST discard_gym_session',
+          if (older) 'DELETE gym_workouts',
+        ]);
+      }
     });
 
     test('a save with an id is refused for a deleted workout, and for one of '

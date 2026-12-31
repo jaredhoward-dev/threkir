@@ -7,10 +7,12 @@ import {
 	saveGymEdit,
 	sendGymCreate,
 	sessionStillWanted,
+	takeUpFirstSave,
 	type GymEdit,
 	type GymEditServer,
 	type StoredGymWorkout,
 } from './gym_workout_save';
+import type { PendingFirstSave } from './pending_first_save';
 
 const set = (name: string, reps: number): MergeSet => ({ exercise_name: name, reps, weight_kg: 50 });
 const show = (sets: readonly MergeSet[]) => sets.map((s) => `${s.exercise_name} ${s.reps}`);
@@ -40,6 +42,8 @@ class Account implements GymEditServer {
 	offline = 0;
 	/// A database from before save ids (decisions § 3533).
 	older = false;
+	/// The id is held: the workout was discarded.
+	refuses = false;
 	#stored: string[] = [];
 	#clock = 0;
 
@@ -93,6 +97,7 @@ class Account implements GymEditServer {
 	/// What `createGymWorkout` does: an id that is taken is left as it is.
 	create(c: GymWorkoutCopy, at: string, saveId: string | null = null) {
 		if (this.older && saveId) throw Object.assign(new Error('no such function'), { code: 'PGRST202' });
+		if (this.refuses) throw Object.assign(new Error('gone'), { code: 'PGRST116' });
 		const land = () => {
 			if (this.held) return;
 			this.put(c, at);
@@ -487,3 +492,68 @@ test('no set is lost and none multiplies, whatever answers are', async () => {
 		for (const r of gone) assert.ok(noticed || !reps.includes(r), `${r} came back unsaid, ${why}`);
 	}
 });
+
+/// A session kept in the tab: `sets` when its first save went out, unanswered.
+const keptWith = (sets: MergeSet[], metadata: JsonObject = OPEN): PendingFirstSave => ({
+	id: 'w',
+	title: 'Legs',
+	duration_s: 60,
+	metadata: OPEN,
+	created: [{ ...copy(sets, { metadata }), at: 'v1', saveId: 's1' }],
+});
+const takeUp = (account: Account, kept: PendingFirstSave, noted: (k: PendingFirstSave) => void = () => {}) =>
+	takeUpFirstSave(account, kept, async (m) => account.create(m, m.at, m.saveId), noted);
+
+test('a kept session is taken up while it is open, and one never stored is stored first', async () => {
+	const account = new Account();
+	const kept = keptWith([set('Squat', 5)]);
+	assert.equal(await takeUp(account, kept), kept);
+	assert.deepEqual(show(account.held!.sets), ['Squat 5']);
+	assert.equal(await takeUp(account, kept), kept, 'stored by now');
+});
+
+test('one discarded or finished elsewhere is not', async () => {
+	const discarded = new Account();
+	discarded.refuses = true;
+	assert.equal(await takeUp(discarded, keptWith([set('Squat', 5)])), null);
+	assert.equal(discarded.held, null);
+
+	const finished = new Account();
+	finished.put(copy([set('Squat', 5)], { metadata: DONE }));
+	assert.equal(await takeUp(finished, keptWith([set('Squat', 5)])), null);
+	const own = keptWith([set('Squat', 5)], DONE);
+	assert.equal(await takeUp(finished, own), own, 'its own Finish, with the answer lost');
+});
+
+test('one that cannot be asked about is not given up', async () => {
+	const account = new Account();
+	account.drop = true;
+	await assert.rejects(takeUp(account, keptWith([set('Squat', 5)])));
+});
+
+test('an older database takes a kept session without its save id, noted first', async () => {
+	const account = new Account();
+	account.older = true;
+	const noted: PendingFirstSave[] = [];
+	const open = await takeUp(account, keptWith([set('Squat', 5)]), (k) => noted.push(k));
+	assert.equal(open?.created[0].saveId, null);
+	assert.deepEqual(noted, [open]);
+	assert.deepEqual(show(account.held!.sets), ['Squat 5']);
+});
+
+for (const landed of [true, false]) {
+	test(`a tab and its duplicate go on as one workout, each adding its own sets (landed: ${landed})`, async () => {
+		const account = new Account();
+		const kept = keptWith([set('Squat', 5)]);
+		if (landed) account.create(kept.created[0], 'v1', 's1');
+		const tabs = [await takeUp(account, kept), await takeUp(account, structuredClone(kept))];
+		for (const [i, mine] of [set('Row', 8), set('Curl', 12)].entries()) {
+			const saved = await saveGymEdit(account, 'w', {
+				...edit(kept.created[0], copy([set('Squat', 5), mine], { metadata: OPEN }), null),
+				trail: { out: null, created: [...tabs[i]!.created] },
+			});
+			assert.equal(saved?.keptBoth, false);
+		}
+		assert.deepEqual(show(account.held!.sets).sort(), ['Curl 12', 'Row 8', 'Squat 5']);
+	});
+}

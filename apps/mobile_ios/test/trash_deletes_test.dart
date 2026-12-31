@@ -459,7 +459,7 @@ void main() {
 
   test('only the stores send these deletes, and only through sendDelete', () {
     final raw = RegExp(
-        r'\.(deleteFoodLog|deleteGymWorkout|deleteGymRoutine|deleteSessionPlan)\(');
+        r'\.(deleteFoodLog|deleteGymWorkout|discardGymSession|deleteGymRoutine|deleteSessionPlan)\(');
     final found = <String>{};
     for (final f in Directory('lib')
         .listSync(recursive: true)
