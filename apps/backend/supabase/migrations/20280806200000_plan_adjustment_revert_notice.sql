@@ -11,16 +11,57 @@
 -- 2. A notification kind, 'plan_adjustment_reverted'. notifications_kind_check
 --    is the full list from 20280731100300 plus that kind, added NOT VALID and
 --    validated alone in 20280806200100.
--- 3. private.settle_plan_adjustment_notice replaces
+-- 3. private.plan_adjustment_coach_notices: which coach was told of which
+--    adjustment, written where the 'plan_adjusted' notice is. A plan can pass
+--    to another coach, and a notice names only the plan, so without this a
+--    coach could be told that a change they never heard of was undone. It is
+--    in private because the coach a plan passes to reads its plan_adjustments
+--    rows and has no reason to learn who coached the runner before.
+-- 4. private.settle_plan_adjustment_notice replaces
 --    private.withdraw_plan_adjustment_notice.
--- 4. revert_plan_adjustment has the body of 20280731100200, storing the count
+-- 5. revert_plan_adjustment has the body of 20280731100200, storing the count
 --    and calling the new function.
 --
 -- Lock: a brief ACCESS EXCLUSIVE on plan_adjustments (a nullable column with
--- no default, no rewrite; its CHECK reads the table's few rows) and then on notifications (no scan), in the order
--- revert_plan_adjustment takes them; the functions are catalogue-only.
+-- no default, no rewrite; its CHECK reads the table's few rows) and then on
+-- notifications (no scan), in the order revert_plan_adjustment takes them. The
+-- new table's foreign keys take SHARE ROW EXCLUSIVE on plan_adjustments and
+-- auth.users for the instant of the CREATE. The functions are catalogue-only.
 
 alter table public.plan_adjustments add column restored_count integer check (restored_count between 0 and 20);
+
+create table private.plan_adjustment_coach_notices (
+  adjustment_id uuid primary key references public.plan_adjustments (id) on delete cascade,
+  coach_id      uuid not null references auth.users (id) on delete cascade
+);
+create index plan_adjustment_coach_notices_coach
+  on private.plan_adjustment_coach_notices (coach_id);
+
+comment on table private.plan_adjustment_coach_notices is
+  'The coach who was sent a plan_adjusted notice for an adjustment. No row: '
+  'nobody was told. Written only by private.notify_coach_of_plan_adjustment.';
+
+alter table private.plan_adjustment_coach_notices enable row level security;
+revoke all on table private.plan_adjustment_coach_notices
+  from public, anon, authenticated, service_role;
+
+-- Adjustments made before this table: the coach the plan names was told when
+-- they still hold a notice that covers it. Where none is left nobody is
+-- recorded, and a revert says nothing.
+insert into private.plan_adjustment_coach_notices (adjustment_id, coach_id)
+select pa.id, tp.assigned_by_coach_id
+from public.plan_adjustments pa
+join public.training_plans tp on tp.id = pa.plan_id
+where tp.assigned_by_coach_id is not null
+  and exists (
+    select 1
+    from public.notifications n
+    where n.user_id = tp.assigned_by_coach_id
+      and n.actor_id = pa.user_id
+      and n.kind = 'plan_adjusted'
+      and n.plan_id = pa.plan_id
+      and n.created_at >= pa.created_at
+  );
 
 alter table public.notifications drop constraint notifications_kind_check;
 alter table public.notifications
@@ -59,20 +100,64 @@ alter table public.notifications
   )
   not valid;
 
+-- The body of 20280731100300, which also records the coach it told. It is
+-- called in the transaction that filed the adjustment, whose created_at is
+-- therefore now().
+create or replace function private.notify_coach_of_plan_adjustment(p_plan_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_owner uuid;
+  v_coach uuid;
+begin
+  select tp.user_id, tp.assigned_by_coach_id into v_owner, v_coach
+  from public.training_plans tp
+  where tp.id = p_plan_id;
+  if v_owner is null or v_owner is distinct from auth.uid()
+     or v_coach is null or v_coach = v_owner
+     or not private.is_active_coach_of(v_coach, v_owner) then
+    return;
+  end if;
+
+  update public.notifications
+  set created_at = now()
+  where user_id = v_coach
+    and actor_id = v_owner
+    and kind = 'plan_adjusted'
+    and plan_id = p_plan_id
+    and read_at is null;
+  if not found then
+    insert into public.notifications (user_id, actor_id, kind, plan_id)
+    values (v_coach, v_owner, 'plan_adjusted', p_plan_id);
+  end if;
+
+  insert into private.plan_adjustment_coach_notices (adjustment_id, coach_id)
+  select pa.id, v_coach
+  from public.plan_adjustments pa
+  where pa.plan_id = p_plan_id and pa.created_at = now()
+  on conflict (adjustment_id) do nothing;
+end;
+$$;
+
+revoke execute on function private.notify_coach_of_plan_adjustment(uuid) from public, anon, authenticated;
+
 -- Called by revert_plan_adjustment once the adjustment is stamped with
 -- reverted_at and restored_count. It does nothing when no workout went back:
 -- the plan is as the coach was last told.
 --
 -- First it withdraws the coach's unread 'plan_adjusted' notice when nothing
 -- that notice tells of is left in the plan: this adjustment went back whole,
--- and so did every other one made since the last notice the coach read.
+-- and so did every other one this coach was told of since the last notice they
+-- read.
 --
 -- Then it tells the coach the plan names, while their link with the runner is
--- active and only when they had seen the notice of this adjustment. A notice
--- covers every adjustment up to its created_at, which a refresh moves on. One
--- read notice at or after this adjustment is enough. With no notice left at
--- all, the coach cleared it from their list, provided the link already stood
--- when the plan adjusted; a coach linked later was never told. An unread
+-- active and only when they were told of this adjustment and had seen the
+-- notice. A notice covers every adjustment up to its created_at, which a
+-- refresh moves on, so one read notice at or after this adjustment is enough.
+-- With none left at all, the coach cleared it from their list. An unread
 -- notice means they have not seen it, and opens the plan as it now is.
 --
 -- One unread 'plan_adjustment_reverted' notice per plan, refreshed rather
@@ -118,8 +203,10 @@ begin
      and not exists (
        select 1
        from public.plan_adjustments other
+       join private.plan_adjustment_coach_notices told on told.adjustment_id = other.id
        where other.plan_id = v_adj.plan_id
          and other.id <> v_adj.id
+         and told.coach_id = v_coach
          and (other.reverted_at is null
               or other.restored_count < jsonb_array_length(other.changes))
          and (v_last_read is null or other.created_at > v_last_read)
@@ -133,7 +220,12 @@ begin
     get diagnostics v_withdrawn = row_count;
   end if;
 
-  if not private.is_active_coach_of(v_coach, v_adj.user_id) then
+  if not private.is_active_coach_of(v_coach, v_adj.user_id)
+     or not exists (
+       select 1
+       from private.plan_adjustment_coach_notices told
+       where told.adjustment_id = v_adj.id and told.coach_id = v_coach
+     ) then
     return;
   end if;
 
@@ -144,17 +236,7 @@ begin
     and n.kind = 'plan_adjusted'
     and n.plan_id = v_adj.plan_id
     and n.created_at >= v_adj.created_at;
-  if v_seen is null then
-    v_seen := v_withdrawn = 0 and exists (
-      select 1
-      from public.coach_athletes ca
-      where ca.coach_id = v_coach
-        and ca.athlete_id = v_adj.user_id
-        and ca.status = 'active'
-        and ca.accepted_at <= v_adj.created_at
-    );
-  end if;
-  if not v_seen then
+  if not coalesce(v_seen, v_withdrawn = 0) then
     return;
   end if;
 

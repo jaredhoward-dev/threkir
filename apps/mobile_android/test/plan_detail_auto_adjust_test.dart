@@ -735,7 +735,7 @@ void main() {
 
     expect(find.text(p.l10n.planAdjustKeptSome(1, 2)), findsOneWidget);
     expect(p.l10n.planAdjustKeptSome(1, 2),
-        '1 of 2 runs went back. The others are already done or have changed.');
+        '1 of 2 runs went back. The others are done, skipped, changed or in the past.');
     expect(find.text(p.l10n.planAdjustKept), findsNothing);
     await tester.pump(const Duration(seconds: 6));
   });

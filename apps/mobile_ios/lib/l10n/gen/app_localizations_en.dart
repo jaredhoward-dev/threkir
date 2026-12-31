@@ -23827,12 +23827,12 @@ class AppLocalizationsEn extends AppLocalizations {
       other: '$restored of $total runs went back.',
       one: '$restored of 1 run went back.',
     );
-    return '$_temp0 The others are already done or have changed.';
+    return '$_temp0 The others are done, skipped, changed or in the past.';
   }
 
   @override
   String get planAdjustKeptNone =>
-      'Nothing could be put back. Those runs are already done or have changed.';
+      'Nothing could be put back. Those runs are done, skipped, changed or in the past.';
 
   @override
   String get planAdjustCoachTold =>

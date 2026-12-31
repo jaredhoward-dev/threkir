@@ -69,7 +69,7 @@ export const translation: GuideTranslation = {
 				},
 				{
 					type: 'p',
-					text: 'Si tu entrenador te dio el plan y ya vio el cambio, Threkir le avisa de que has conservado la semana original.',
+					text: 'Si tu entrenador te dio el plan y ya vio el cambio, Threkir le avisa cuando al menos una sesión vuelve a como estaba.',
 				},
 			],
 		},
@@ -113,7 +113,7 @@ export const translation: GuideTranslation = {
 		's3.heading': 'a8db4341666c40cf',
 		's3.b0': '26badcfd4e55dca1',
 		's3.b1': '7b923dab4d8124c3',
-		's3.b2': 'f5338f9b5aac4e2d',
+		's3.b2': '037d246d251cccc1',
 		's4.heading': '9908f65db822f658',
 		's4.b0': '753bb2790000e857',
 		's4.b1': 'fc3fed34c71d7381',

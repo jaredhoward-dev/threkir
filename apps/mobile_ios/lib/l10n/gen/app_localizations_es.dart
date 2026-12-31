@@ -24077,12 +24077,12 @@ class AppLocalizationsEs extends AppLocalizations {
       other: 'Recuperadas: $restored de $total carreras.',
       one: 'Recuperadas: $restored de 1 carrera.',
     );
-    return '$_temp0 Las demás ya están hechas o han cambiado.';
+    return '$_temp0 Las demás están hechas, saltadas o cambiadas, o su día ya pasó.';
   }
 
   @override
   String get planAdjustKeptNone =>
-      'No se pudo recuperar nada. Esas carreras ya están hechas o han cambiado.';
+      'No se pudo recuperar nada. Esas carreras están hechas, saltadas o cambiadas, o su día ya pasó.';
 
   @override
   String get planAdjustCoachTold =>

@@ -6434,12 +6434,12 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String profileNotifPlanAdjustmentReverted(String name) {
-    return '$name escolheu manter a semana original de um plano que atribuiu';
+    return '$name escolheu manter a semana original de um plano atribuído por si';
   }
 
   @override
   String profileNotifPlanChangeRequest(String name) {
-    return '$name sugeriu uma alteração a um plano que atribuiu';
+    return '$name sugeriu uma alteração a um plano atribuído por si';
   }
 
   @override
@@ -24109,12 +24109,12 @@ class AppLocalizationsPt extends AppLocalizations {
       other: 'Repostas: $restored de $total corridas.',
       one: 'Repostas: $restored de 1 corrida.',
     );
-    return '$_temp0 As outras já estão feitas ou foram alteradas.';
+    return '$_temp0 As outras foram feitas, saltadas ou alteradas, ou o dia já passou.';
   }
 
   @override
   String get planAdjustKeptNone =>
-      'Não foi possível repor nada. Essas corridas já estão feitas ou foram alteradas.';
+      'Não foi possível repor nada. Essas corridas foram feitas, saltadas ou alteradas, ou o dia já passou.';
 
   @override
   String get planAdjustCoachTold =>
@@ -54154,12 +54154,12 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       other: 'Restauradas: $restored de $total corridas.',
       one: 'Restauradas: $restored de 1 corrida.',
     );
-    return '$_temp0 As outras já foram feitas ou mudaram.';
+    return '$_temp0 As outras foram feitas, puladas ou alteradas, ou o dia já passou.';
   }
 
   @override
   String get planAdjustKeptNone =>
-      'Não foi possível restaurar nada. Essas corridas já foram feitas ou mudaram.';
+      'Não foi possível restaurar nada. Essas corridas foram feitas, puladas ou alteradas, ou o dia já passou.';
 
   @override
   String get planAdjustCoachTold =>

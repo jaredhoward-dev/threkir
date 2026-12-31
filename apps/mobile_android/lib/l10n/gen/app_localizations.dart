@@ -36653,13 +36653,13 @@ abstract class AppLocalizations {
   /// Banner after Keep the original week put back only some of the changed runs: how many went back, out of how many the adjustment changed
   ///
   /// In en, this message translates to:
-  /// **'{total, plural, =1{{restored} of 1 run went back.} other{{restored} of {total} runs went back.}} The others are already done or have changed.'**
+  /// **'{total, plural, =1{{restored} of 1 run went back.} other{{restored} of {total} runs went back.}} The others are done, skipped, changed or in the past.'**
   String planAdjustKeptSome(int restored, int total);
 
   /// Banner after Keep the original week found nothing it could put back
   ///
   /// In en, this message translates to:
-  /// **'Nothing could be put back. Those runs are already done or have changed.'**
+  /// **'Nothing could be put back. Those runs are done, skipped, changed or in the past.'**
   String get planAdjustKeptNone;
 
   /// On the plan adjustment card of a plan a coach assigned, while that coach is still linked: the coach is notified of the change and can read it
