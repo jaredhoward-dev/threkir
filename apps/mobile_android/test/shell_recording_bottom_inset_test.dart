@@ -338,6 +338,9 @@ void main() {
           final inset = phone(tester, screen.size, bar.height);
           final overflows = collectOverflows();
           final runStore = await pumpShell(tester);
+          // A case that fails still takes its recorder down, so the next
+          // case starts its own.
+          addTearDown(() => unmount(tester));
           final rail = tester.any(find.byType(NavigationRail));
           expect(rail, screen.rail, reason: 'the shell this case is about');
 
