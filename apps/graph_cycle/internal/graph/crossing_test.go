@@ -307,7 +307,7 @@ func TestStrictFallbackReasons(t *testing.T) {
 func TestStrictDiagnosisOutOfTimeKeepsTheLoop(t *testing.T) {
 	// A budget already spent when the request starts, so no clock is involved.
 	search := func(g *Graph, lat, lng, target float64) (CycleResult, CycleResult) {
-		return g.searchStrict(context.Background(), lat, lng, target, 0), g.SearchCycle(context.Background(), lat, lng, target, PrefNone)
+		return g.searchStrict(context.Background(), lat, lng, target, 0, ViaPointOptions{}), g.SearchCycle(context.Background(), lat, lng, target, PrefNone)
 	}
 	g := stripedGrid(13, 13, 100)
 	res, plain := search(g, 40.0+6*metresToDegLat(100), -77.0+6*metresToDegLng(100, 40.0), 2400)

@@ -232,7 +232,7 @@ func TestStrictOfferFindsALoopTheLongSearchOverlooks(t *testing.T) {
 
 	// The shorter searches are what the diagnosis budget pays for, so a spent
 	// one runs none of them.
-	if res := g.searchStrict(context.Background(), 40.0, -77.0, target, 0); res.StrictFallback == StrictServed || res.QuietOffer != nil {
+	if res := g.searchStrict(context.Background(), 40.0, -77.0, target, 0, ViaPointOptions{}); res.StrictFallback == StrictServed || res.QuietOffer != nil {
 		t.Fatalf("spent budget: reason = %q offer = %+v, want a reason and no offer", res.StrictFallback, res.QuietOffer)
 	}
 }
@@ -294,7 +294,7 @@ func TestStrictOutsideQuietStreetsReportsAnEmptyNetwork(t *testing.T) {
 }
 
 func TestStrictOutOfTimeKeepsTheOfferItHas(t *testing.T) {
-	res := ring().searchStrict(context.Background(), 40.0, -77.0, 1420, 0)
+	res := ring().searchStrict(context.Background(), 40.0, -77.0, 1420, 0, ViaPointOptions{})
 	if res.QuietNetwork != nil {
 		t.Fatalf("network = %+v from a spent budget, want none", res.QuietNetwork)
 	}

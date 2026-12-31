@@ -327,7 +327,12 @@ func (g *Graph) strictCandidates(ctx context.Context, src int32, targetM, outRad
 // since the request began, so it can never cost the runner the loop. A search
 // for a shorter loop that turns up one in the band after all serves it, and so
 // does a shorter loop that dead-end spurs bring into the band (padding.go).
-func (g *Graph) searchStrict(ctx context.Context, startLat, startLng, targetM float64, diagnosisBudget time.Duration) CycleResult {
+//
+// With via on, the via-point search runs after the far-point one, inside its own
+// budget and diagnosisBudget both, and every choice between loops is made by
+// strictOrder (judge.go) over the two sets together. With it off nothing here
+// differs from the far-point search alone.
+func (g *Graph) searchStrict(ctx context.Context, startLat, startLng, targetM float64, diagnosisBudget time.Duration, via ViaPointOptions) CycleResult {
 	diagnosis, cancel := context.WithTimeout(ctx, diagnosisBudget)
 	defer cancel()
 
@@ -340,9 +345,16 @@ func (g *Graph) searchStrict(ctx context.Context, startLat, startLng, targetM fl
 	outRadius, returnRadius := searchRadii(targetM)
 	var candidates []*Loop
 	capped := false
+	var stats *ViaPointStats
 	if quiet {
 		candidates, capped = g.strictCandidates(ctx, src, targetM, outRadius, returnRadius, strictMaxCrossings)
-		if res, ok := g.serveStrict(g.withoutUTurns(candidates), targetM); ok {
+		if via.Tries > 0 {
+			stats = &ViaPointStats{}
+			if res, ok := g.searchBoth(diagnosis, src, targetM, &candidates, via, stats); ok && ctx.Err() == nil {
+				res.QuietNetwork = network
+				return res
+			}
+		} else if res, ok := g.serveStrict(g.withoutUTurns(candidates), targetM); ok {
 			res.QuietNetwork = network
 			return res
 		}
@@ -355,6 +367,7 @@ func (g *Graph) searchStrict(ctx context.Context, startLat, startLng, targetM fl
 		return res
 	}
 	res.QuietNetwork = network
+	res.ViaPoint = stats
 	if !quiet {
 		res.StrictFallback = StrictStartNotQuiet
 		return res
@@ -363,11 +376,21 @@ func (g *Graph) searchStrict(ctx context.Context, startLat, startLng, targetM fl
 	candidates = g.shorterCandidates(diagnosis, src, targetM, network, candidates)
 	candidates = g.finerCandidates(diagnosis, src, targetM, network, candidates)
 	trimmed := g.withoutUTurns(candidates)
-	if strict, ok := g.serveStrict(trimmed, targetM); ok {
+	var fits, short *QuietOffer
+	if stats != nil {
+		var best *QuietOffer
+		if best, short = g.judgeStrict(diagnosis, trimmed, targetM); best != nil {
+			strict := g.serveJudged(best, trimmed, targetM, stats)
+			strict.QuietNetwork = network
+			return strict
+		}
+	} else if strict, ok := g.serveStrict(trimmed, targetM); ok {
 		strict.QuietNetwork = network
 		return strict
 	}
-	fits, short := g.padLoops(diagnosis, trimmed, targetM)
+	if stats == nil {
+		fits, short = g.padLoops(diagnosis, trimmed, targetM)
+	}
 	if fits != nil {
 		fits.Loop.share = g.preferredShare(fits.Loop, PrefQuietStrict)
 		return CycleResult{
@@ -396,6 +419,55 @@ func (g *Graph) searchStrict(ctx context.Context, startLat, startLng, targetM fl
 		res.StrictFallback = StrictDistance
 	}
 	return res
+}
+
+// ViaPointStats is what the second strict search did on one ask. It holds no
+// place and nothing about the runner, so it can be logged.
+type ViaPointStats struct {
+	// Won is whether the loop served came from the via-point search. It is false
+	// when the far-point one's was served and when no strict loop was.
+	Won bool
+	// Tries is how many random loops were drawn before the count or the clock
+	// ran out.
+	Tries int
+	// Took is the time the second search added: its tries, and the padding and
+	// judging that followed them.
+	Took time.Duration
+	// OutOfTime is whether the tries stopped before their count.
+	OutOfTime bool
+}
+
+// searchBoth adds the via-point search's loops to the far-point candidates and
+// serves the best of them all, when one fits.
+func (g *Graph) searchBoth(ctx context.Context, src int32, targetM float64, candidates *[]*Loop, via ViaPointOptions, stats *ViaPointStats) (CycleResult, bool) {
+	began := time.Now()
+	defer func() { stats.Took = time.Since(began) }()
+	whole, tries, cancel := via.limit(ctx)
+	defer cancel()
+	found := g.viaPointLoops(tries, src, targetM, via.Tries)
+	stats.Tries, stats.OutOfTime = found.tries, found.tries < via.Tries && tries.Err() != nil
+	*candidates = append(*candidates, found.loops()...)
+
+	trimmed := g.withoutUTurns(*candidates)
+	if !slices.ContainsFunc(trimmed, func(l *Loop) bool { return inDistanceBand(l.DistanceM, targetM) }) {
+		return CycleResult{}, false
+	}
+	best, _ := g.judgeStrict(whole, trimmed, targetM)
+	return g.serveJudged(best, trimmed, targetM, stats), true
+}
+
+// serveJudged is the answer that serves best, chosen from candidates.
+func (g *Graph) serveJudged(best *QuietOffer, candidates []*Loop, targetM float64, stats *ViaPointStats) CycleResult {
+	best.Loop.share = g.preferredShare(best.Loop, PrefQuietStrict)
+	stats.Won = best.Loop.viaPoint
+	return CycleResult{
+		Best:           best.Loop,
+		LargestClean:   selectLoops(candidates, targetM, PrefQuietStrict).LargestClean,
+		Applied:        PrefQuietStrict,
+		PreferredShare: best.Loop.share,
+		Strict:         best.Report,
+		ViaPoint:       stats,
+	}
 }
 
 // serveStrict picks the loop to serve from strict candidates; ok is false when
