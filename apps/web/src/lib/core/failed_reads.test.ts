@@ -350,7 +350,7 @@ test('no race control is drawn for a date whose race was not read', () => {
 	assert.match(page, /details\.read\(fetchRaceSession\(ev\.id, instance\)\)/);
 	// The poll keeps the race it holds; a time sent asks whether it is a race.
 	assert.match(page, /if \(raceSession !== held\) \{\s*raceReads\.changed\(\);\s*return;\s*\}\s*raceSession = fresh;\s*raceFor = instance;/);
-	assert.match(page, /if \(failures >= RACE_ROW_TELL_AFTER && lands\(`race \$\{instance\}`\)\) raceStale = true;/);
+	assert.match(page, /if \(failures >= RACE_ROW_TELL_AFTER && turn\.fails\(`race \$\{instance\}`\)\) raceStale = true;/);
 	assert.match(page, /const session = raceKnown \? raceSession : await fetchRaceSession\(event\.id, instance\);/);
 });
 
@@ -358,7 +358,7 @@ test('the results poll takes its message back for another date or a Retry, not o
 	const page = read(EVENT_PAGE);
 	assert.match(
 		page,
-		/const asked = `\$\{instance\} \$\{resultsChecks\}`;\s*if \(asked !== resultsStaleFor\) \{\s*resultsStaleFor = asked;\s*resultsStale = false;\s*\}\s*resultsPollEnded = false;/,
+		/if \(resultsToldAbout\.is\(`\$\{instance\} \$\{resultsChecks\}`\)\) resultsStale = false;\s*resultsPollEnded = false;/,
 	);
 	assert.doesNotMatch(page, /resultsStale = resultsPollEnded = false/);
 });
@@ -368,7 +368,7 @@ test('a race is not armed on courses that were never read, and its answer stays 
 	const arm = fnOf(page, 'handleArm');
 	const reread = arm.search(/if \(!coursesKnown\) \{\s*courses = await fetchEventCourses\(event\.id\);/);
 	assert.ok(reread > 0 && reread < arm.indexOf('preflightFor('), 'read before the preflight, inside the try that reports a failure');
-	assert.match(fnOf(page, 'setRace'), /if \(activeInstance === instance\) raceSession = session;/);
+	assert.match(fnOf(page, 'setRace'), /if \(activeInstance !== instance\) return;\s*raceSession = session;/);
 	assert.doesNotMatch(page, /raceSession = await (?:arm|start|end)Race\(/);
 });
 
