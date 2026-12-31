@@ -1637,6 +1637,7 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
                 applySession(cached)
                 refreshIfExpired(cached)
                 drainQueue()
+                forgetLastRunIfDeletedElsewhere()
                 return@launchGuarded
             }
             if (BuildConfig.BYPASS_LOGIN) {
@@ -1653,6 +1654,7 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
                     applySession(stored)
                     refreshIfExpired(stored)
                     drainQueue()
+                    forgetLastRunIfDeletedElsewhere()
                 }
             } catch (_: Throwable) { /* no paired phone, fine */ }
         }
@@ -1667,6 +1669,7 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
                                 sessionStore.save(stored)
                                 applySession(stored)
                                 drainQueue()
+                                forgetLastRunIfDeletedElsewhere()
                             }
                             SessionEvent.Cleared -> tearDownSession()
                         }
@@ -2503,11 +2506,32 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
         com.runapp.watchwear.tiles.ActiveRunTileService.requestUpdate(getApplication())
     }
 
+    /// Take the last run off the face and the tile once the server says it
+    /// was deleted on the web or the phone (decisions § 3621). Asked after the
+    /// drain at a session restore and at the Sync chip, never on a timer. An
+    /// L4 effect: an unanswered or failed read leaves the summary as it is.
+    private suspend fun forgetLastRunIfDeletedElsewhere() {
+        val forgotten = try {
+            com.runapp.watchwear.complications.forgetLastRunIfDeleted(
+                store = lastRunStore,
+                queuedRunIds = { store.queue.first().map { it.id }.toSet() },
+                runOnServer = { supabase.runOnServer(it) },
+            )
+        } catch (e: Throwable) {
+            Log.w(TAG, "last run not checked against the server's deletions", e)
+            false
+        }
+        if (!forgotten) return
+        com.runapp.watchwear.complications.ActiveRunComplicationService.requestUpdate(getApplication())
+        com.runapp.watchwear.tiles.ActiveRunTileService.requestUpdate(getApplication())
+    }
+
     fun sync() {
         launchGuarded {
             _state.value = _state.value.copy(syncing = true, syncFault = null)
             drainQueue(force = true)
             _state.value = _state.value.copy(syncing = false)
+            forgetLastRunIfDeletedElsewhere()
         }
     }
 

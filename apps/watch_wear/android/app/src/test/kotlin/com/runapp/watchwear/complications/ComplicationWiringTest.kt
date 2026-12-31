@@ -112,6 +112,29 @@ class ComplicationWiringTest {
     }
 
     @Test
+    fun `a run deleted elsewhere is asked about after the drain, and a failure is caught`() {
+        val ask = Regex("""private suspend fun forgetLastRunIfDeletedElsewhere\(\)\s*\{[\s\S]*?\n    \}""")
+            .find(viewModel)?.value
+            ?: error("no forgetLastRunIfDeletedElsewhere in RunViewModel")
+        assertTrue("the read is auxiliary: it must catch", ask.contains("catch (e: Throwable)"))
+        assertTrue("and must report what it caught", ask.contains("Log.w("))
+        assertTrue("a queued run must be left to the drain", ask.contains("store.queue.first()"))
+        assertTrue("it re-reads the face only through the guarded push", ask.contains("ActiveRunComplicationService.requestUpdate("))
+        assertTrue("and the tile", ask.contains("ActiveRunTileService.requestUpdate("))
+
+        val calls = Regex("""\n\s+forgetLastRunIfDeletedElsewhere\(\)""").findAll(viewModel).toList()
+        // The cached session, the phone's current one, a pushed one, and the Sync chip.
+        assertEquals(4, calls.size)
+        for (call in calls) {
+            val before = viewModel.substring(0, call.range.first).trimEnd().lines().takeLast(2).joinToString("\n")
+            assertTrue(
+                "the question follows a drain, so an upload still owed is settled first: $before",
+                before.contains("drainQueue("),
+            )
+        }
+    }
+
+    @Test
     fun `the request path makes no network call`() {
         for (banned in listOf("SupabaseClient", "OkHttp", "okhttp3", "fetch")) {
             assertTrue("the complication answers from local state only: found $banned", !service.contains(banned))

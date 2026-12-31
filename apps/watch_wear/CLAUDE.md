@@ -127,7 +127,8 @@ apps/watch_wear/
             │   ├── complications/
             │   │   ├── ActiveRunComplicationService.kt  # watch-face complication data source
             │   │   ├── RunComplicationContent.kt        # pure: what the slot shows + push cadence
-            │   │   └── LastRunStore.kt                  # last run kept for the idle slot (DataStore)
+            │   │   ├── LastRunStore.kt                  # last run kept for the idle slot (DataStore)
+            │   │   └── LastRunDeletion.kt               # drops it when the server says the run was deleted elsewhere
             │   └── generated/DbRows.kt      # GENERATED — do not edit
             └── res/mipmap-*/ic_launcher.png
 ```
@@ -557,9 +558,9 @@ Manifest: `<service android:name=".tiles.ActiveRunTileService">` with `permissio
 
 - **Recording** — elapsed time as a count-up `TimeDifferenceComplicationText` the face ticks every second itself, plus distance; the long form adds pace ("5.12 km · 5:30/km").
 - **Paused** — the frozen elapsed time and distance, labelled PAUSED.
-- **Idle** — the last run this watch recorded ("Last" / "5.21 km"), or a start prompt. `LastRunStore` holds it: written in `handleFinishedRun` after the queue write, cleared by that run's discard and by sign-out (a watch face is on show to anyone). Weekly distance was rejected because the watch keeps no run history and never sees phone-recorded runs, which is also why there is no `RANGED_VALUE`.
+- **Idle** — the last run this watch recorded ("Last" / "5.21 km"), or a start prompt. `LastRunStore` holds it: written in `handleFinishedRun` after the queue write, cleared by that run's discard and by sign-out (a watch face is on show to anyone), and when the run was deleted on the web or the phone. The watch learns that from the server: after the drain at a session restore (app open, a session pushed by the phone) and at the Sync chip, `RunViewModel.forgetLastRunIfDeletedElsewhere` asks `SupabaseClient.runOnServer` whether `run_deletions` holds the run's id and, if it does, whether `runs` still has it. The stored `runId` is the server's `runs.id`. Only a record plus an absent run clears the entry (`forgetLastRunIfDeleted` in `LastRunDeletion.kt`); a failed, signed-out or unreadable read and a run still in the upload queue leave it. No timer and no read from the complication or tile service, so a deletion shows on the face the next time the app is opened or synced ([decisions § 3621](../../docs/architecture/decisions.md)). Weekly distance was rejected because the watch keeps no run history and never sees phone-recorded runs, which is also why there is no `RANGED_VALUE`.
 
-Updates: `RunRecordingService` calls `ActiveRunComplicationService.requestUpdate(this)` beside every tile push and once a minute while recording (`isComplicationPushTick`, 120 ticker ticks); `RunViewModel` pushes when the last-run entry changes. `UPDATE_PERIOD_SECONDS = 3600` is only a safety net. `requestUpdate` is guarded and bound through the application context, like the tile's. Tapping opens `MainActivity`. The icon is `res/drawable/ic_complication_mark.xml`, the thorn mark from `apps/web/src/lib/assets/brand/logo-mark.svg`. Tests: `RunComplicationContentTest`, `LastRunStoreTest`, `ComplicationWiringTest`; the `ComplicationData` mapping is compile-only. See [decisions § 1895](../../docs/architecture/decisions.md).
+Updates: `RunRecordingService` calls `ActiveRunComplicationService.requestUpdate(this)` beside every tile push and once a minute while recording (`isComplicationPushTick`, 120 ticker ticks); `RunViewModel` pushes when the last-run entry changes. `UPDATE_PERIOD_SECONDS = 3600` is only a safety net. `requestUpdate` is guarded and bound through the application context, like the tile's. Tapping opens `MainActivity`. The icon is `res/drawable/ic_complication_mark.xml`, the thorn mark from `apps/web/src/lib/assets/brand/logo-mark.svg`. Tests: `RunComplicationContentTest`, `LastRunStoreTest`, `LastRunDeletionTest`, `RunOnServerTest`, `ComplicationWiringTest`; the `ComplicationData` mapping is compile-only. See [decisions § 1895](../../docs/architecture/decisions.md).
 
 ## Recording UX — what's shipped on the Running screen
 

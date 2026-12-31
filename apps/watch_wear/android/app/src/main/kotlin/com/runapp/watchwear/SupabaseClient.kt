@@ -611,6 +611,23 @@ class SupabaseClient(
         return parseUniversalSettings(body)
     }
 
+    /// Whether the server has deleted [runId] (decisions § 3621). Throws on a
+    /// failed read, and answers [RunOnServer.Unknown] signed out or on a body
+    /// it cannot read: the caller removes nothing on either.
+    internal suspend fun runOnServer(runId: String): RunOnServer {
+        val token = accessToken ?: return RunOnServer.Unknown
+        val uid = userId ?: return RunOnServer.Unknown
+        fun get(url: String): Request = Request.Builder()
+            .url(url)
+            .header("apikey", anonKey)
+            .header("Authorization", "Bearer $token")
+            .get()
+            .build()
+        return runOnServerFrom(hasRows(execute(get(buildRunDeletionUrl(baseUrl, uid, runId))))) {
+            hasRows(execute(get(buildRunPresenceUrl(baseUrl, uid, runId))))
+        }
+    }
+
     /// Upload a run: gzip the track file into the `runs` bucket at
     /// `{userId}/{runId}.json.gz`, then insert the row.
     ///
