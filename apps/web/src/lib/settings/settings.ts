@@ -24,6 +24,7 @@ import {
 	pushWithoutRefusedHealthPrefs,
 } from './settings_write';
 import { settingsPing } from './settings_ping';
+import { underSettingsLock } from './settings_lock';
 import { settingsSaved } from './settings_refresh';
 import type { JsonObject } from '../types';
 
@@ -88,10 +89,15 @@ const dropEpochs = new DropEpochs();
 /// Every push, a write's or the queue drain's, runs after the one before it
 /// has settled, so the server receives changes in the order they were made
 /// and whatever is in the queue when a write lands is older than that write.
+///
+/// Inside this tab that is the chain below. Between tabs of one browser, which
+/// share the queue, each turn also holds the user's Web Locks lock, so a tab
+/// that loads while another tab's change is in flight waits for it instead of
+/// replaying it (decisions § 3647).
 let pushes: Promise<void> = Promise.resolve();
 
-function inOrder<T>(task: () => Promise<T>): Promise<T> {
-	const run = pushes.then(task);
+function inOrder<T>(userId: string, task: () => Promise<T>): Promise<T> {
+	const run = pushes.then(() => underSettingsLock(userId, task));
 	pushes = run.then(
 		() => undefined,
 		() => undefined,
@@ -103,6 +109,9 @@ function inOrder<T>(task: () => Promise<T>): Promise<T> {
 interface Waiting {
 	userId: string;
 	change: PendingChange & { id: string };
+	/// False when storage refused the entry: it then exists in this tab only,
+	/// and its absence from the queue says nothing about another tab.
+	queued: boolean;
 }
 const unsettled: Waiting[] = [];
 
@@ -125,10 +134,11 @@ function newId(): string {
 /// The change takes its place in the queue before it is sent, so one still
 /// waiting its turn when the tab closes is replayed by the next load.
 function wait(cache: PrefsCache, userId: string, deviceId: string, isDevice: boolean, changes: PrefsBag): Waiting {
-	const waiting: Waiting = { userId, change: { id: newId(), isDevice, changes } };
+	const waiting: Waiting = { userId, change: { id: newId(), isDevice, changes }, queued: false };
 	unsettled.push(waiting);
 	sending.add(waiting.change.id);
 	cache.appendPending(userId, deviceId, waiting.change);
+	waiting.queued = cache.readPending(userId, deviceId).some((c) => c.id === waiting.change.id);
 	return waiting;
 }
 
@@ -232,6 +242,16 @@ export function withoutSuperseded(
 		}
 	}
 	return kept;
+}
+
+/// What is left of this change to send, read from the queue once the lock is
+/// held: null when another tab's drain already sent it, and otherwise the
+/// entry as it stands, which a later change landing from another tab may have
+/// trimmed of the keys it replaced.
+function stillToSend(cache: PrefsCache, userId: string, deviceId: string, waiting: Waiting): PrefsBag | null {
+	if (!waiting.queued) return waiting.change.changes;
+	const entry = cache.readPending(userId, deviceId).find((c) => c.id === waiting.change.id);
+	return entry ? entry.changes : null;
 }
 
 /// A write has landed: older queued values it replaced are dropped, and the
@@ -395,7 +415,7 @@ export async function loadSettings(userId: string): Promise<LoadedSettings> {
 			serverBags.set(userId, universal);
 			if (deviceRes) serverBags.set(`${userId}/${deviceId}`, device);
 		}
-		await inOrder(() => drainPending(cache, userId, deviceId));
+		await inOrder(userId, () => drainPending(cache, userId, deviceId));
 
 		// Read back: a change made offline has just been sent, or is still
 		// queued, and the rows read above hold neither.
@@ -436,10 +456,12 @@ export async function updateUniversal(userId: string, changes: PrefsBag): Promis
 
 	// The change shows at once; its push waits for every earlier one.
 	const waiting = wait(cache, userId, deviceId, false, changes);
-	await inOrder(() =>
-		pushOrQueue({
+	await inOrder(userId, async () => {
+		const left = stillToSend(cache, userId, deviceId, waiting);
+		if (left === null) return settle(waiting);
+		await pushOrQueue({
 			push: async () =>
-				landed(cache, userId, deviceId, waiting, await pushUniversal(cache, userId, changes)),
+				landed(cache, userId, deviceId, waiting, await pushUniversal(cache, userId, left)),
 			// The change is already in the queue, verbatim, so a future
 			// `loadSettings` drains it against a fresh server bag. Storing the
 			// *changes* (not the merged result) means a concurrent write from
@@ -447,8 +469,8 @@ export async function updateUniversal(userId: string, changes: PrefsBag): Promis
 			queue: () => settle(waiting),
 			rollback: () =>
 				cache.writeUniversal(userId, undone(cache, userId, deviceId, waiting, base)),
-		}),
-	);
+		});
+	});
 	settingsSaved();
 	settingsPing.announce();
 
@@ -464,21 +486,23 @@ export async function updateDevice(userId: string, changes: PrefsBag): Promise<P
 	cache.writeDevice(userId, deviceId, merged);
 
 	const waiting = wait(cache, userId, deviceId, true, changes);
-	await inOrder(() =>
-		pushOrQueue({
+	await inOrder(userId, async () => {
+		const left = stillToSend(cache, userId, deviceId, waiting);
+		if (left === null) return settle(waiting);
+		await pushOrQueue({
 			push: async () =>
 				landed(
 					cache,
 					userId,
 					deviceId,
 					waiting,
-					await pushDevice(cache, userId, deviceId, changes),
+					await pushDevice(cache, userId, deviceId, left),
 				),
 			queue: () => settle(waiting),
 			rollback: () =>
 				cache.writeDevice(userId, deviceId, undone(cache, userId, deviceId, waiting, base)),
-		}),
-	);
+		});
+	});
 	settingsSaved();
 	settingsPing.announce();
 

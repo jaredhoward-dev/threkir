@@ -72,6 +72,13 @@ type Exception = {
 
 const EXCEPTIONS: Exception[] = [
 	{
+		file: 'src/lib/settings/settings_lock.ts',
+		probe: 'navigator.locks',
+		count: 1,
+		reason: 'optional-capability',
+		why: 'Web Locks exists only in a secure context, at any version: the settings queue is sent under a per-user lock where the browser offers one and under the in-tab order alone where it does not, so a page served over plain http still saves (decisions § 3647).',
+	},
+	{
 		file: 'src/lib/video/encode_video.ts',
 		probe: 'navigator.share',
 		count: 1,
