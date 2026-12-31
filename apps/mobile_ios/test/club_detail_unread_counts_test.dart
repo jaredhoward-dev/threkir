@@ -69,6 +69,18 @@ class _Social extends SocialService {
 
   bool repliesFail = false;
   int replyReads = 0;
+  int postsCreated = 0;
+
+  @override
+  Future<void> createPost({
+    required String clubId,
+    required String body,
+    String? parentPostId,
+    String? eventId,
+    DateTime? eventInstanceStart,
+  }) async {
+    postsCreated++;
+  }
 
   @override
   Future<List<ClubPostView>> fetchPostReplies(String parentId,
@@ -328,6 +340,58 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       expect(social.replyReads, 2);
       expect(find.text('See you there.'), findsOneWidget);
+    });
+  });
+
+  group('reply threads', () {
+    realtimeWidgetTest(
+        'Retry on the failed-read banner leaves open a thread a second tap '
+        'already opened', (tester) async {
+      final social = _Social(posts: [_post(null)])..repliesFail = true;
+      await _open(tester, social);
+      await tester.tap(find.text('Show replies'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('Something went wrong. Please try again.'),
+          findsOneWidget);
+
+      social.repliesFail = false;
+      await tester.tap(find.text('Show replies'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('See you there.'), findsOneWidget);
+
+      await tester.tap(find.text('Retry'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('See you there.'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 7));
+    });
+
+    realtimeWidgetTest(
+        'a reply that was sent is not called failed when the thread cannot '
+        'be read after it', (tester) async {
+      final social = _Social(posts: [_post(null)]);
+      await _open(tester, social);
+      await tester.tap(find.text('Show replies'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('See you there.'), findsOneWidget);
+
+      social.repliesFail = true;
+      await tester.enterText(
+          find.widgetWithText(TextField, 'Write a reply…'), 'On my way.');
+      await tester.ensureVisible(find.text('Send'));
+      await tester.pump();
+      await tester.tap(find.text('Send'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(social.postsCreated, 1);
+      expect(find.textContaining('Could not post reply'), findsNothing);
+      expect(find.text('Something went wrong. Please try again.'),
+          findsOneWidget);
+      expect(find.text('On my way.'), findsNothing);
+      await tester.pump(const Duration(seconds: 7));
     });
   });
 

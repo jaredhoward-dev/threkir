@@ -448,13 +448,17 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
       setState(() => _threads.remove(postId));
       return;
     }
+    await _readReplies(postId);
+  }
+
+  Future<void> _readReplies(String postId) async {
     final List<ClubPostView> replies;
     try {
       replies = await widget.social
           .fetchPostReplies(postId)
           .timeout(kBackendLoadTimeout);
     } catch (e) {
-      debugPrint('ClubDetailScreen._toggleReplies failed: $e');
+      debugPrint('ClubDetailScreen._readReplies failed: $e');
       if (!mounted) return;
       final l10n = AppLocalizations.of(context);
       showTopBanner(
@@ -462,7 +466,7 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
         friendlyError(l10n, e),
         duration: const Duration(seconds: 6),
         actionLabel: l10n.errorStateRetry,
-        onAction: () => _toggleReplies(postId),
+        onAction: () => _readReplies(postId),
       );
       return;
     }
@@ -484,6 +488,7 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
     if (ctrl == null || body == null || body.isEmpty) return;
     if (refuseTooLong(context, [ctrl])) return;
     setState(() => _replyBusy.add(postId));
+    var sent = false;
     try {
       await widget.social.createPost(
         clubId: c.row.id,
@@ -491,10 +496,7 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
         body: body,
       );
       ctrl.clear();
-      final replies = await widget.social.fetchPostReplies(postId);
-      if (!mounted) return;
-      setState(() => _threads[postId] = replies);
-      _load();
+      sent = true;
     } catch (e) {
       debugPrint('club detail reply failed: $e');
       // Without this catch, a network error / RLS rejection on
@@ -515,6 +517,9 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
     } finally {
       if (mounted) setState(() => _replyBusy.remove(postId));
     }
+    if (!sent || !mounted) return;
+    await _readReplies(postId);
+    if (mounted) _load();
   }
 
   void _onRealtimeChange() {
