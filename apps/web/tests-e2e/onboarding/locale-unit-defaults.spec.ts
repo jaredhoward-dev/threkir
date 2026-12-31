@@ -45,9 +45,9 @@ async function signUpAndReachUnitsStep(
 	// the native form instead of running our signUp path.
 	await page.waitForLoadState('networkidle');
 
-	await page.getByPlaceholder('Email address').fill(email);
-	await page.getByPlaceholder('Password', { exact: true }).fill('runner-pw-488');
-	await page.getByPlaceholder('Confirm password').fill('runner-pw-488');
+	await page.getByLabel('Email address').fill(email);
+	await page.getByLabel('Password', { exact: true }).fill('runner-pw-488');
+	await page.getByLabel('Confirm password').fill('runner-pw-488');
 	await page.getByLabel(/I confirm I am 16 years of age or older/).check();
 	await page.getByLabel(/I have read and agree to the/).check();
 	await page.getByRole('button', { name: 'Sign Up' }).click();

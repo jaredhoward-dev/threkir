@@ -50,7 +50,7 @@ test.describe('/auth/reset', () => {
 			await page.goto('/login?reset=1');
 			await expect(page.getByRole('heading', { name: 'Reset your password' }))
 				.toBeVisible({ timeout: 5_000 });
-			await page.getByPlaceholder('Email address').fill(USER_A.email);
+			await page.getByLabel('Email address').fill(USER_A.email);
 			await page.getByRole('button', { name: 'Send reset link' }).click();
 			await expect(page.getByText(/sent a password reset link/))
 				.toBeVisible({ timeout: 10_000 });
@@ -84,8 +84,8 @@ test.describe('/auth/reset', () => {
 			const verifyPage = await fresh.newPage();
 			await acceptCookieConsent(verifyPage);
 			await verifyPage.goto('/login');
-			await verifyPage.getByPlaceholder('Email address').fill(USER_A.email);
-			await verifyPage.getByPlaceholder('Password').fill(newPassword);
+			await verifyPage.getByLabel('Email address').fill(USER_A.email);
+			await verifyPage.getByLabel('Password', { exact: true }).fill(newPassword);
 			await verifyPage.getByRole('button', { name: 'Sign In' }).click();
 			await verifyPage.waitForURL(/\/dashboard/, { timeout: 15_000 });
 			await fresh.close();
@@ -166,7 +166,7 @@ test.describe('/auth/reset', () => {
 			await acceptCookieConsent(page);
 
 			await page.goto('/login?reset=1');
-			await page.getByPlaceholder('Email address').fill(USER_A.email);
+			await page.getByLabel('Email address').fill(USER_A.email);
 			await page.getByRole('button', { name: 'Send reset link' }).click();
 			await expect(page.getByText(/sent a password reset link/))
 				.toBeVisible({ timeout: 10_000 });

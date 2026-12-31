@@ -73,11 +73,11 @@ test.describe('/login', () => {
 			// contract; signup-age-gate.spec.ts pins that.
 			const submit = page.getByRole('button', { name: 'Sign Up' });
 
-			await page.getByPlaceholder('Email address').fill(email);
+			await page.getByLabel('Email address').fill(email);
 			// exact: true — a bare 'Password' also substring-matches the
 			// sign-up-only 'Confirm password' field.
-			await page.getByPlaceholder('Password', { exact: true }).fill(password);
-			await page.getByPlaceholder('Confirm password').fill(password);
+			await page.getByLabel('Password', { exact: true }).fill(password);
+			await page.getByLabel('Confirm password').fill(password);
 
 			// Age gate + ToS acceptance: both required to enable Submit.
 			// Re-verify the disabled-until-checked contract here so a
@@ -139,9 +139,9 @@ test.describe('/login', () => {
 
 		// USER_A.email is a seeded, already-registered account. Any
 		// password is fine — the address collision is what matters.
-		await page.getByPlaceholder('Email address').fill(USER_A.email);
-		await page.getByPlaceholder('Password', { exact: true }).fill('testtest');
-		await page.getByPlaceholder('Confirm password').fill('testtest');
+		await page.getByLabel('Email address').fill(USER_A.email);
+		await page.getByLabel('Password', { exact: true }).fill('testtest');
+		await page.getByLabel('Confirm password').fill('testtest');
 		await page.getByLabel(/I confirm I am 16 years of age or older/).check();
 		await page.getByLabel(/I have read and agree to the/).check();
 		await page.getByRole('button', { name: 'Sign Up' }).click();
@@ -162,14 +162,14 @@ test.describe('/login', () => {
 	test('switching to the reset form and back puts focus on the email field', async ({ page }) => {
 		await page.goto('/login');
 		await expect(page.locator('button[type="submit"]')).toBeEnabled();
-		const email = page.getByPlaceholder('Email address');
+		const email = page.getByLabel('Email address');
 
 		await page.getByRole('button', { name: 'Forgot your password?' }).press('Enter');
 		await expect(page.getByRole('button', { name: 'Send reset link' })).toBeVisible();
 		await expect(email).toBeFocused();
 
 		await page.getByRole('button', { name: 'Back to sign in' }).press('Enter');
-		await expect(page.getByPlaceholder('Password')).toBeVisible();
+		await expect(page.getByLabel('Password', { exact: true })).toBeVisible();
 		await expect(email).toBeFocused();
 	});
 
@@ -241,8 +241,8 @@ test.describe('/login', () => {
 
 			// In reset mode the password input is hidden — only email +
 			// "Send reset link" is visible.
-			await expect(page.getByPlaceholder('Password')).toHaveCount(0);
-			await page.getByPlaceholder('Email address').fill(email);
+			await expect(page.getByLabel('Password', { exact: true })).toHaveCount(0);
+			await page.getByLabel('Email address').fill(email);
 			await page.getByRole('button', { name: 'Send reset link' }).click();
 
 			// Step 3: confirmation banner. The exact wording is non-
@@ -283,8 +283,8 @@ test.describe('/login', () => {
 			const fresh = await page.context().browser()!.newContext();
 			const verifyPage = await fresh.newPage();
 			await verifyPage.goto('/login');
-			await verifyPage.getByPlaceholder('Email address').fill(email);
-			await verifyPage.getByPlaceholder('Password').fill(newPassword);
+			await verifyPage.getByLabel('Email address').fill(email);
+			await verifyPage.getByLabel('Password', { exact: true }).fill(newPassword);
 			await verifyPage.getByRole('button', { name: 'Sign In' }).click();
 			await verifyPage.waitForURL(/\/dashboard/, { timeout: 15_000 });
 			await fresh.close();

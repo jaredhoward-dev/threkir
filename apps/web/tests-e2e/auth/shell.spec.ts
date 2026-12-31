@@ -60,7 +60,7 @@ test.describe('AuthShell', () => {
 		// It covers the whole form side, fields included.
 		await page.setViewportSize({ width: 1440, height: 900 });
 		await page.goto('/login');
-		const email = page.getByPlaceholder('Email address');
+		const email = page.getByLabel('Email address');
 		await email.click();
 		await expect(email).toBeFocused();
 	});

@@ -100,6 +100,7 @@ const FORMS = [
 	'routes/coaching/athletes/[id]/+page.svelte',
 	'routes/fundraisers/[id]/+page.svelte',
 	'routes/gym/routines/[id]/+page.svelte',
+	'routes/login/+page.svelte',
 	'routes/onboarding/+page.svelte',
 	'routes/plans/[id]/+page.svelte',
 	'routes/plans/library/[id]/+page.svelte',
