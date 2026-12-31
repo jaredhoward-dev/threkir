@@ -176,3 +176,33 @@ test.describe('coach: what an assigned plan changed', () => {
 		await expect(page.getByTestId('coach-adjust-card')).toHaveCount(0);
 	});
 });
+
+test.describe('runner: told the coach can see the change', () => {
+	test.use({ storageState: USER_B.storageStatePath });
+	test.afterEach(cleanUp);
+
+	test('the card on a coach-assigned plan says the coach is told and can see it', async ({ page }) => {
+		await seed();
+		await seedAdjustment({ workoutId: tempoId, day: 4, key: 'e2e-runner-told', trigger: 'missed_session' });
+		await page.goto(`/plans/${planId}`);
+		const card = page.getByTestId('plan-adjust-card');
+		await expect(card).toBeVisible({ timeout: 10_000 });
+		await expect(card.getByTestId('plan-adjust-coach-told')).toHaveText(
+			'Your coach is told about this change and can see it.',
+		);
+		await expect(page.getByTestId('coach-adjust-card')).toHaveCount(0);
+	});
+
+	test('with the coaching link ended the card does not say it', async ({ page }) => {
+		await seed();
+		await seedAdjustment({ workoutId: tempoId, day: 4, key: 'e2e-runner-untold', trigger: 'missed_session' });
+		await admin.from('coach_athletes').update({ status: 'ended', ended_at: new Date().toISOString() }).eq('id', linkId);
+		const linkRead = page.waitForResponse(
+			(r) => r.url().includes('/rest/v1/coach_athletes') && r.url().includes(`coach_id=eq.${USER_C_PRO.id}`) && r.ok(),
+		);
+		await page.goto(`/plans/${planId}`);
+		await expect(page.getByTestId('plan-adjust-card')).toBeVisible({ timeout: 10_000 });
+		await linkRead;
+		await expect(page.getByTestId('plan-adjust-coach-told')).toHaveCount(0);
+	});
+});

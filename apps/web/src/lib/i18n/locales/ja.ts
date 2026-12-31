@@ -709,6 +709,7 @@ export const messages = {
 	"planAdjust.coachWhyMissedLongRun": "ロング走を休んだため、次のロング走が長くなり、楽なランが短くなりました。",
 	"planAdjust.coachWhyMissedDays": "数日続けて休んだため、再開後の最初の練習が軽くなりました。",
 	"planAdjust.coachWhyPauseReturn": "選手が休みから戻ったため、再開後の最初の週が軽くなりました。",
+	"planAdjust.coachTold": "この変更はコーチに通知され、コーチも内容を確認できます。",
 	"missedPrompt.title": "未実施：{day}の{kind}",
 	"missedPrompt.makeUpBody": "次のロング走を{from}から{to}に延ばして埋め合わせます。保存する前に変更内容を確認できます。",
 	"missedPrompt.coveredBody": "次のロング走ですでに補えているため、追加は不要です。",

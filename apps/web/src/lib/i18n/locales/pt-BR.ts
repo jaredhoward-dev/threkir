@@ -713,6 +713,7 @@ export const messages = {
 	"planAdjust.coachWhyMissedLongRun": "Um longão foi perdido, por isso o próximo longão está mais longo e as corridas leves estão mais curtas.",
 	"planAdjust.coachWhyMissedDays": "Vários dias seguidos foram perdidos, por isso os primeiros treinos de volta estão mais leves.",
 	"planAdjust.coachWhyPauseReturn": "Seu atleta voltou de uma pausa, por isso a primeira semana de volta está mais leve.",
+	"planAdjust.coachTold": "Seu treinador é avisado desta mudança e pode vê-la.",
 	"missedPrompt.title": "Perdido: {kind} em {day}",
 	"missedPrompt.makeUpBody": "Compense alongando seu próximo longão de {from} para {to}. Você verá a mudança antes de ela ser salva.",
 	"missedPrompt.coveredBody": "Seu próximo longão já cobre isso, então não há nada a acrescentar.",

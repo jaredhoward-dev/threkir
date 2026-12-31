@@ -714,6 +714,7 @@ export const messages = {
 	"planAdjust.coachWhyMissedLongRun": "Se perdió una tirada larga, así que la próxima tirada larga es más larga y los rodajes suaves son más cortos.",
 	"planAdjust.coachWhyMissedDays": "Se perdieron varios días seguidos, así que las primeras sesiones de vuelta son más suaves.",
 	"planAdjust.coachWhyPauseReturn": "Tu atleta vuelve de un descanso, así que la primera semana de vuelta es más ligera.",
+	"planAdjust.coachTold": "Tu entrenador recibe un aviso de este cambio y puede verlo.",
 	"missedPrompt.title": "Te saltaste: {kind} el {day}",
 	"missedPrompt.makeUpBody": "Recupérala alargando tu próxima tirada larga de {from} a {to}. Verás el cambio antes de que se guarde.",
 	"missedPrompt.coveredBody": "Tu próxima tirada larga ya lo cubre, así que no hay nada que añadir.",

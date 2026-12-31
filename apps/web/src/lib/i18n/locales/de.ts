@@ -714,6 +714,7 @@ export const messages = {
 	"planAdjust.coachWhyMissedLongRun": "Ein langer Lauf wurde verpasst, deshalb ist der nächste lange Lauf länger und die lockeren Läufe sind kürzer.",
 	"planAdjust.coachWhyMissedDays": "Mehrere Tage am Stück wurden verpasst, deshalb sind die ersten Einheiten danach leichter.",
 	"planAdjust.coachWhyPauseReturn": "Dein Athlet ist aus einer Pause zurück, deshalb ist die erste Woche danach leichter.",
+	"planAdjust.coachTold": "Dein Coach erfährt von dieser Änderung und kann sie sehen.",
 	"missedPrompt.title": "Verpasst: {kind} am {day}",
 	"missedPrompt.makeUpBody": "Hol ihn nach, indem dein nächster langer Lauf von {from} auf {to} verlängert wird. Du siehst die Änderung, bevor sie gespeichert wird.",
 	"missedPrompt.coveredBody": "Dein nächster langer Lauf deckt das bereits ab, es gibt nichts hinzuzufügen.",

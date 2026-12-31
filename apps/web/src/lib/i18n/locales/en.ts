@@ -730,6 +730,7 @@ export const en = {
 	"planAdjust.coachWhyMissedLongRun": "A long run was missed, so the next long run is longer and the easy runs are shorter.",
 	"planAdjust.coachWhyMissedDays": "Several days in a row were missed, so the first sessions back are easier.",
 	"planAdjust.coachWhyPauseReturn": "Your athlete is back from a break, so the first week back is lighter.",
+	"planAdjust.coachTold": "Your coach is told about this change and can see it.",
 	"missedPrompt.title": "Missed: {kind} on {day}",
 	"missedPrompt.makeUpBody": "Make it up by stretching your next long run from {from} to {to}. You'll see the change before it's saved.",
 	"missedPrompt.coveredBody": "Your next long run already covers it, so there's nothing to add.",

@@ -2213,6 +2213,7 @@
 			pause={planAdjustPause}
 			onchanged={() => load({ inPlace: true })}
 			oncovers={onAdjustCovers}
+			coachId={isOwner ? plan.assigned_by_coach_id : null}
 		/>
 
 		{#if coachSeesAdjustments(auth.user?.id, plan)}
