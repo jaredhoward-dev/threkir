@@ -4951,6 +4951,7 @@ class NotificationRow {
   static const String colParkCourseId = 'park_course_id';
   static const String colParkCourseMonth = 'park_course_month';
   static const String colParkCourseTimeS = 'park_course_time_s';
+  static const String colExportFormat = 'export_format';
 
   final String id;
   final String userId;
@@ -4978,6 +4979,7 @@ class NotificationRow {
   final String? parkCourseId;
   final DateTime? parkCourseMonth;
   final int? parkCourseTimeS;
+  final String? exportFormat;
 
   const NotificationRow({
     required this.id,
@@ -5006,6 +5008,7 @@ class NotificationRow {
     this.parkCourseId,
     this.parkCourseMonth,
     this.parkCourseTimeS,
+    this.exportFormat,
   });
 
   factory NotificationRow.fromJson(Map<String, dynamic> json) => NotificationRow(
@@ -5035,6 +5038,7 @@ class NotificationRow {
     parkCourseId: json['park_course_id'] as String?,
     parkCourseMonth: parseIsoStrictValue(json['park_course_month']),
     parkCourseTimeS: (json['park_course_time_s'] as num?)?.toInt(),
+    exportFormat: json['export_format'] as String?,
   );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -5064,6 +5068,7 @@ class NotificationRow {
     colParkCourseId: parkCourseId,
     colParkCourseMonth: parkCourseMonth?.toIso8601String(),
     colParkCourseTimeS: parkCourseTimeS,
+    colExportFormat: exportFormat,
   };
 
   NotificationRow copyWith({
@@ -5093,6 +5098,7 @@ class NotificationRow {
     String? parkCourseId,
     DateTime? parkCourseMonth,
     int? parkCourseTimeS,
+    String? exportFormat,
   }) => NotificationRow(
     id: id ?? this.id,
     userId: userId ?? this.userId,
@@ -5120,6 +5126,7 @@ class NotificationRow {
     parkCourseId: parkCourseId ?? this.parkCourseId,
     parkCourseMonth: parkCourseMonth ?? this.parkCourseMonth,
     parkCourseTimeS: parkCourseTimeS ?? this.parkCourseTimeS,
+    exportFormat: exportFormat ?? this.exportFormat,
   );
 }
 
