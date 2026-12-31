@@ -61,6 +61,7 @@ const FORMS = [
 	'lib/components/GearBackfillModal.svelte',
 	'lib/components/GymEditor.svelte',
 	'lib/components/GymExecutionBand.svelte',
+	'lib/components/PlanAiAdjust.svelte',
 	'lib/components/PlanBreakCard.svelte',
 	'lib/components/PlanCalendarFeedCard.svelte',
 	'lib/components/PlanEditor.svelte',

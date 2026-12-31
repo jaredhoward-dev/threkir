@@ -274,13 +274,13 @@
 <section class="ai-adjust" aria-labelledby="ai-adjust-title" data-testid="ai-adjust">
 	<h3 id="ai-adjust-title" tabindex="-1" bind:this={heading}>{m('planDetail.aiAdjustTitle')}</h3>
 	<p class="hint" id="ai-adjust-hint">{m('planDetail.aiAdjustHint')}</p>
-	<label class="visually-hidden" for="ai-adjust-request">{m('planDetail.aiAdjustTitle')}</label>
 	<textarea
 		id="ai-adjust-request"
 		bind:value={request}
 		rows="2"
 		{@attach charLimit(MAX_PLAN_EDIT_REQUEST_CHARS, () => request)}
 		placeholder={m('planDetail.aiAdjustPlaceholder')}
+		aria-labelledby="ai-adjust-title"
 		aria-describedby="ai-adjust-hint"
 		readonly={busy || saving}
 	></textarea>
