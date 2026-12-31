@@ -134,6 +134,7 @@ select is(pg_temp.last_pause(19), array[now() - interval '15 days', now()],
   'a short pause that ended after the new start is still an ordinary return');
 
 -- ── Made active again ──────────────────────────────────────────────────────
+select set_config('request.jwt.claims', '{"role":"service_role"}', true);
 insert into runs (id, user_id, started_at, duration_s, distance_m, source, activity_type)
 select gen_random_uuid(), pg_temp.runner(n), now() - make_interval(days => d), 1800, 5000, 'app', kind
 from (values (7, 'run'), (8, 'cycle')) as v(n, kind), unnest(array[1, 3, 5, 7]) d;
