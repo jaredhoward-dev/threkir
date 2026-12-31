@@ -163,11 +163,16 @@ test.describe('architecture guards', () => {
 		expect(onMountMatch).not.toBeNull();
 		const body = onMountMatch![1];
 
-		// hydrateBacklog must be invoked from the onMount body itself
-		// so the LIVE badge + stat strip render even when the MapTiler
-		// init path hasn't fired (missing key in CI, slow style fetch,
-		// or the user hasn't accepted the consent-gated tile load).
-		expect(body).toContain('hydrateBacklog');
+		// hydrateBacklog must be reached from the onMount body, through
+		// the openRun it shares with Retry, so the LIVE badge + stat
+		// strip render even when the MapTiler init path hasn't fired
+		// (missing key in CI, slow style fetch, or the user hasn't
+		// accepted the consent-gated tile load).
+		expect(body).toMatch(/\bopenRun\(\)/);
+		const openRun = src.match(/async function openRun\(\) \{([\s\S]*?)\n\t\}\n/);
+		expect(openRun).not.toBeNull();
+		expect(openRun![1]).toContain('hydrateBacklog()');
+		expect(openRun![1]).not.toContain("map.on('load'");
 
 		// The map init was extracted into initMap() behind the
 		// mapConsented gate, so `map.on('load'` no longer lives in
