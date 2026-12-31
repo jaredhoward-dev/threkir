@@ -373,7 +373,7 @@ class _PlanChangeRequestCardState extends State<PlanChangeRequestCard> {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Icon(Icons.warning_amber, size: 18),
+            const Icon(Icons.warning_amber_rounded, size: 18),
             const SizedBox(width: 6),
             Expanded(
               child: Column(
