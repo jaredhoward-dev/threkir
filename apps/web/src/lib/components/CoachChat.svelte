@@ -383,6 +383,9 @@
 	let tier = $state<'free' | 'pro' | null>(null);
 	let dailyLimit = $state<number>(TIER_LIMITS.free.dailyLimit);
 	let usedToday = $state(0);
+	/// False until the day's count has been read or the server has given it:
+	/// an unread count is not a full allowance (decisions § 3646).
+	let usageKnown = $state(false);
 	/// True once something authoritative has answered which tier this is —
 	/// the `is_pro` RPC, or the server on a send. Until then `dailyLimit` is
 	/// only the conservative seed above, so it must not be quoted as fact or
@@ -401,8 +404,9 @@
 	interface ContextSummary {
 		planName: string | null;
 		planWeeks: number | null;
-		runCount: number;
-		hrZonesLoaded: boolean;
+		/// Null when the runs or the settings could not be read.
+		runCount: number | null;
+		hrZonesLoaded: boolean | null;
 		weeklyGoalMetres: number | null;
 		/// The plan read failed: the strip says so instead of "No plan".
 		planReadFailed: boolean;
@@ -455,11 +459,10 @@
 		void loadShareCoaches();
 		openFailed = !(await loadThread(session.user.id));
 		await loadArchives();
-		const [usageRes, proRes] = await Promise.all([
-			supabase.rpc('get_coach_usage', { p_user_id: session.user.id }, { get: true }),
+		const [, proRes] = await Promise.all([
+			loadUsage(session.user.id),
 			supabase.rpc('is_pro', undefined, { get: true }),
 		]);
-		if (typeof usageRes.data === 'number') usedToday = usageRes.data;
 		if (proRes.error) {
 			// A failed lookup is not evidence of a free account. Treating it
 			// as one downgraded the badge to Free and, because the seeded
@@ -474,6 +477,16 @@
 
 		await loadContextSummary(session.user.id);
 		return !openFailed;
+	}
+
+	async function loadUsage(userId: string) {
+		const { data, error: err } = await supabase.rpc('get_coach_usage', { p_user_id: userId }, { get: true });
+		if (err || typeof data !== 'number') {
+			console.warn('[coach] usage read failed', err);
+			return;
+		}
+		usedToday = data;
+		usageKnown = true;
 	}
 
 	onMount(async () => {
@@ -557,31 +570,30 @@
 			planReadFailed = true;
 		}
 
-		let runCount = 0;
-		try {
-			const { count } = await supabase
-				.from(TABLES.runs)
-				.select('id', { count: 'exact', head: true })
-				.eq('user_id', userId);
-			runCount = Math.min(count ?? 0, runsLimit);
-		} catch (_) { /* noop */ }
+		const runs = await supabase
+			.from(TABLES.runs)
+			.select('id', { count: 'exact', head: true })
+			.eq('user_id', userId);
+		if (runs.error) console.warn('[coach] run count failed', runs.error);
+		const runCount = runs.error ? null : Math.min(runs.count ?? 0, runsLimit);
 
-		let hrZonesLoaded = false;
+		let hrZonesLoaded: boolean | null = null;
 		let weeklyGoalMetres: number | null = null;
-		try {
-			const { data: row } = await supabase
-				.from('user_settings')
-				.select('prefs')
-				.eq('user_id', userId)
-				.maybeSingle();
+		const { data: row, error: settingsErr } = await supabase
+			.from('user_settings')
+			.select('prefs')
+			.eq('user_id', userId)
+			.maybeSingle();
+		if (settingsErr) {
+			console.warn('[coach] settings read failed', settingsErr);
+		} else {
 			const prefs = (row?.prefs ?? {}) as Record<string, unknown>;
 			const zones = prefs.hr_zones as Record<string, number> | undefined;
-			if (zones && [zones.z1, zones.z2, zones.z3, zones.z4, zones.z5].every((z) => typeof z === 'number' && z > 0)) {
-				hrZonesLoaded = true;
-			}
+			hrZonesLoaded =
+				!!zones && [zones.z1, zones.z2, zones.z3, zones.z4, zones.z5].every((z) => typeof z === 'number' && z > 0);
 			const goal = prefs.weekly_mileage_goal_m;
 			if (typeof goal === 'number' && goal > 0) weeklyGoalMetres = goal;
-		} catch (_) { /* noop */ }
+		}
 
 		contextSummary = { planName, planWeeks, runCount, hrZonesLoaded, weeklyGoalMetres, planReadFailed };
 	}
@@ -1022,6 +1034,7 @@
 					error = t('coachChat.errorStaleThread');
 				} else if (res.status === 429) {
 					usedToday = j.used ?? dailyLimit;
+					usageKnown = true;
 					if (typeof j.tier === 'string') {
 						tier = j.tier;
 						tierKnown = true;
@@ -1039,6 +1052,7 @@
 			usedToday++;
 			await readSse(res, turn);
 			await settleStream(turn);
+			if (!usageKnown && cachedUserId) await loadUsage(cachedUserId);
 		} catch (e) {
 			// Transport-layer failure (DNS, TLS, abort). Map to a
 			// user-actionable string; full detail goes to console for
@@ -1525,7 +1539,7 @@
 								>
 									<span class="material-symbols" aria-hidden="true">monitor_heart</span>
 								</a>
-							{:else}
+							{:else if c.hrZonesLoaded === false}
 								<a
 									class="chip chip-muted chip-link"
 									href="/settings/training#heart-rate-zones"
@@ -1802,7 +1816,7 @@
 				{:else if tier === 'free'}
 					<span class="tier-badge tier-free">{t('coachChat.tierFree')}</span>
 				{/if}
-				{#if tierKnown}{t('coachChat.messagesRemaining', { remaining, total: dailyLimit })}{#if tier === 'pro'} · {t('coachChat.priorityContext')}{/if}{:else}{t('coachChat.tierUnknown')}{/if}
+				{#if tierKnown && usageKnown}{t('coachChat.messagesRemaining', { remaining, total: dailyLimit })}{#if tier === 'pro'} · {t('coachChat.priorityContext')}{/if}{:else}{t('coachChat.tierUnknown')}{/if}
 			</span>
 			{#if lastCache && (lastCache.read > 0 || lastCache.create > 0)}
 				<span class="cache-note">
