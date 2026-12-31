@@ -1866,6 +1866,39 @@ void main() {
   });
 
   testWidgets(
+      'a nearby-course read that answers after Stop, before the stop\'s own '
+      'read, does not take that read\'s place', (tester) async {
+    var looks = 0;
+    final late = Completer<List<LiveCourseCandidate>>();
+    final atStop = Completer<List<LiveCourseCandidate>>();
+    await pumpRunScreen(
+      tester,
+      followRoute: false,
+      nearby: (lat, lng) {
+        looks++;
+        return looks == 1 ? late.future : atStop.future;
+      },
+    );
+    await startRecording(tester);
+    await runEast(tester, -20, 240);
+    expect(looks, 1);
+
+    await holdFinish(tester);
+    await tester.pump();
+    expect(looks, 2);
+
+    late.complete([LiveCourseCandidate(name: 'Lake loop', segment: _course)]);
+    await tester.pump();
+    atStop.complete([LiveCourseCandidate(name: 'Lake loop', segment: _course)]);
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('You also ran Lake loop in 0:50'), findsOneWidget,
+        reason: 'the stop\'s read replays the whole line; the late one does '
+            'not, and would have left the summary with no course');
+    await unmount(tester);
+  });
+
+  testWidgets(
       'a run whose nearby-course read found no course does not ask again as '
       'it stops', (tester) async {
     var looks = 0;
