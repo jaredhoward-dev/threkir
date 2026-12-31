@@ -279,8 +279,9 @@ void main() {
     test('is finished at the next start, once', () async {
       markers.noteSignOut('a');
       expect(await finish(), ['a']);
-      expect((await SharedPreferences.getInstance()).getKeys(),
-          {'theme_mode', PushTokenDebt.prefsKey},
+      final keys = (await SharedPreferences.getInstance()).getKeys();
+      expect(keys.where((k) => !PushTokenDebt.isNote(k)), ['theme_mode']);
+      expect(keys.where(PushTokenDebt.isNote), hasLength(1),
           reason: 'nobody told the push bridge, so its token is still owed');
       expect(await finish(), isEmpty);
     });
@@ -300,13 +301,11 @@ void main() {
     test('with somebody signed in, their settings are left', () async {
       markers.noteSignOut('a');
       expect(await finish(signedIn: 'b'), isEmpty);
-      expect((await SharedPreferences.getInstance()).getKeys(),
-          {
-            'theme_mode',
-            'race_active_cache',
-            'roadbook_plan.route-1',
-            PushTokenDebt.prefsKey,
-          });
+      final keys = (await SharedPreferences.getInstance()).getKeys();
+      expect(keys.where((k) => !PushTokenDebt.isNote(k)),
+          unorderedEquals(
+              ['theme_mode', 'race_active_cache', 'roadbook_plan.route-1']));
+      expect(keys.where(PushTokenDebt.isNote), hasLength(1));
       expect(markers.signOutUnfinished, isNull);
     });
 

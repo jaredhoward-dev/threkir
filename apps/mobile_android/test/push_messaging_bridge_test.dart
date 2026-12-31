@@ -100,10 +100,14 @@ class _FakeMessaging implements PushMessaging {
   @override
   Future<bool> deleteToken() async {
     log.add('delete');
+    await slow?.future;
     if (offline) return false;
     token = 'tok-${++_minted}';
     return deleted = true;
   }
+
+  /// A deletion waits for this before it ends.
+  Completer<void>? slow;
 
   /// Every call that touches the token, in order.
   final log = <String>[];
@@ -315,6 +319,71 @@ void main() {
       expect(await PushTokenDebt.settle(() async => throw Exception('x')),
           isFalse);
       expect(await PushTokenDebt.owed(), isTrue);
+    });
+
+    test('a deletion that fails is still owed at the next start', () async {
+      await PushTokenDebt.owe();
+      expect(await PushTokenDebt.settle(() async => false), isFalse);
+      PushTokenDebt.forgetForTest();
+      expect(await PushTokenDebt.owed(), isTrue);
+    });
+
+    test('a sign-out during the background task\'s deletion for an earlier '
+        'one is still owed after it (decisions § 3622)', () async {
+      await PushTokenDebt.owe();
+      // The task is another isolate: it knows only what is on disk.
+      PushTokenDebt.forgetForTest();
+      final deleted = Completer<bool>();
+      final background = PushTokenDebt.settleInBackground(() => deleted.future);
+      await pumpEventQueue();
+
+      await PushTokenDebt.owe();
+      deleted.complete(true);
+      final settled = await background;
+
+      PushTokenDebt.forgetForTest();
+      expect(await PushTokenDebt.owed(), isTrue);
+      expect(settled, isFalse);
+      expect(await PushTokenDebt.settle(() async => true), isTrue);
+      expect(await PushTokenDebt.owed(), isFalse);
+    });
+
+    test('a second sign-out during the first one\'s deletion gets a deletion '
+        'of its own (decisions § 3622)', () async {
+      messaging
+        ..offline = false
+        ..slow = Completer<void>();
+      final bridge = started();
+      addTearDown(bridge.detach);
+      await pumpEventQueue();
+      final first = bridge.handleSignedOut();
+      await pumpEventQueue();
+      expect(messaging.log, ['delete']);
+
+      final second = bridge.handleSignedOut();
+      await pumpEventQueue();
+      messaging.slow!.complete();
+      await first;
+      await second;
+      expect(messaging.log, ['delete', 'delete']);
+      expect(await PushTokenDebt.owed(), isFalse);
+    });
+
+    test('a note written before sign-outs had one each is still honoured',
+        () async {
+      SharedPreferences.setMockInitialValues(
+          {'push_token_deletion_owed': true});
+      expect(await PushTokenDebt.owed(), isTrue);
+      expect(await PushTokenDebt.settle(() async => false), isFalse);
+      expect(await PushTokenDebt.owed(), isTrue);
+
+      messaging.offline = false;
+      final bridge = started();
+      addTearDown(bridge.detach);
+      await pumpEventQueue();
+      expect(messaging.log, ['delete']);
+      expect(await PushTokenDebt.owed(), isFalse);
+      expect((await SharedPreferences.getInstance()).getKeys(), isEmpty);
     });
   });
 
