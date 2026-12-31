@@ -9373,10 +9373,9 @@ export async function fetchMyDiscoverableArea(): Promise<string | null> {
 /// authorised to read (the same direction `isBlockedByViewer` reads). The
 /// symmetric target→viewer direction is gated server-side on the content
 /// surfaces via `is_blocked_either_way`; a fully-symmetric discovery filter
-/// would need a set-returning definer RPC (follow-up). On a read error we
-/// keep all candidates rather than empty the list — the read failing is
-/// independent of the profile fetch, and blanking discovery on a transient
-/// blocks error would be a worse regression than the rare leak.
+/// would need a set-returning definer RPC (follow-up). A block list that
+/// cannot be read throws: the callers show their Retry row and no one, since
+/// keeping every candidate would show a blocked person (decisions § 3620).
 async function filterOutBlocked(viewerId: string, candidateIds: string[]): Promise<string[]> {
 	if (candidateIds.length === 0) return candidateIds;
 	const { data, error } = await queryChunked(candidateIds, (part) =>
@@ -9386,7 +9385,7 @@ async function filterOutBlocked(viewerId: string, candidateIds: string[]): Promi
 			.eq('blocker_id', viewerId)
 			.in('blocked_id', part)
 	);
-	if (error) return candidateIds;
+	if (error) throw dbError(error);
 	const blocked = new Set((data ?? []).map((r) => r.blocked_id as string));
 	return candidateIds.filter((id) => !blocked.has(id));
 }

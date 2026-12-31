@@ -288,6 +288,27 @@ test("the Coach's plan edit is not graded on runs that could not be read", () =>
 	assert.match(read('lib/components/CoachPlanEditCard.svelte'), /fetchRuns\(\{ limit: 50, throwOnError: true \}\)/);
 });
 
+test('people search and suggestions show no one when the block list cannot be read', () => {
+	const start = source.indexOf('async function filterOutBlocked(');
+	assert.ok(start >= 0, 'Could not locate filterOutBlocked — rename?');
+	const filter = source.slice(start, source.indexOf('\n}\n', start));
+	assert.match(filter, /\.from\(TABLES\.user_blocks\)/);
+	assert.match(filter, /if \(error\) throw dbError\(error\);/);
+	assert.doesNotMatch(filter, /if \(error\) return/);
+
+	const hydrateStart = source.indexOf('async function hydratePeopleSuggestions(');
+	const hydrate = source.slice(hydrateStart, source.indexOf('\n}\n', hydrateStart));
+	before(hydrate, 'await filterOutBlocked(viewerId, ids)', ".from('user_profiles')");
+	for (const name of ['searchPeople', 'fetchSuggestedPeople']) {
+		assert.match(body(name), /hydratePeopleSuggestions\(/, name);
+		assert.doesNotMatch(body(name), /hydratePeopleSuggestions\([^)]*\)\.catch/, name);
+	}
+
+	const people = read('lib/components/SocialPeople.svelte');
+	before(people, '{:else if searchError !== null}', '{:else if results.length === 0}');
+	assert.match(people, /catch \(e\) \{\s*if \(gen === searchGen\) \{\s*results = \[\];\s*searchError = /);
+});
+
 test('people lists and the run race card say a read failed', () => {
 	const people = read('lib/components/SocialPeople.svelte');
 	before(people, '{:else if suggestionsFailed}', '{:else if suggestions.length === 0}');
