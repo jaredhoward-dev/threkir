@@ -220,12 +220,8 @@
 		}
 	}
 
-	function retryMentions() {
-		const el = mentionInput;
-		const field = mentionField;
-		if (!el || field === null) return;
-		el.focus();
-		void onMentionInput(field, el);
+	async function retryMentions() {
+		if (mentionInput && mentionField !== null) await onMentionInput(mentionField, mentionInput);
 	}
 
 	function pickMention(person: PeopleSuggestion) {
@@ -603,7 +599,7 @@
 	<div class={['mention-failed', { shown: failed }]} data-testid="mention-failed">
 		<span role="status" aria-live="polite">{#if failed}{t('runSocial.mentionSearchFailed')}{/if}</span>
 		{#if failed}
-			<button type="button" class="mention-retry" onclick={retryMentions}>{t('runSocial.mentionRetry')}</button>
+			<button type="button" class="mention-retry" onclick={handsFocus(retryMentions, () => mentionInput)}>{t('runSocial.mentionRetry')}</button>
 		{/if}
 	</div>
 {/snippet}
