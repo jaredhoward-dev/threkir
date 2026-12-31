@@ -1900,7 +1900,7 @@
   "eventRsvpWaitlisted": "Na lista de espera",
   "eventRsvpGoing": "Eu vou",
   "eventRsvpMaybe": "Talvez",
-  "eventRsvpDeclined": "Não posso ir",
+  "eventRsvpDeclined": "Não posso",
   "eventGiveUpPlaceTitle": "Desistir do seu lugar?",
   "eventGiveUpPlaceBody": "Deixará de participar e o seu lugar ficará livre para alguém da lista de espera. O evento passou a ser pago: para voltar mais tarde, terá de pagar um lugar.",
   "eventGiveUpPlaceConfirm": "Desistir do meu lugar",

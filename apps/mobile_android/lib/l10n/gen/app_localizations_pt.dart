@@ -7421,7 +7421,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get eventRsvpWaitlisted => 'Na lista de espera';
 
   @override
-  String get eventRsvpDeclined => 'Não posso ir';
+  String get eventRsvpDeclined => 'Não posso';
 
   @override
   String get eventGiveUpPlaceTitle => 'Desistir do seu lugar?';
@@ -37405,7 +37405,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get eventRsvpWaitlisted => 'Na lista de espera';
 
   @override
-  String get eventRsvpDeclined => 'Não posso ir';
+  String get eventRsvpDeclined => 'Não posso';
 
   @override
   String get eventGiveUpPlaceTitle => 'Abrir mão da sua vaga?';

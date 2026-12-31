@@ -7116,7 +7116,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get clubDetailCreateEvent => 'Créer un événement';
 
   @override
-  String get clubDetailGoing => 'Présent';
+  String get clubDetailGoing => 'Participe';
 
   @override
   String clubDetailApproveFailed(String error) {
@@ -7436,7 +7436,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get eventRsvpWaitlisted => 'En liste d\'attente';
 
   @override
-  String get eventRsvpDeclined => 'Pas dispo';
+  String get eventRsvpDeclined => 'Je ne peux pas';
 
   @override
   String get eventGiveUpPlaceTitle => 'Renoncer à votre place ?';

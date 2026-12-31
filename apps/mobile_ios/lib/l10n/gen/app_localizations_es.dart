@@ -7087,7 +7087,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get clubDetailCreateEvent => 'Crear evento';
 
   @override
-  String get clubDetailGoing => 'Asistiré';
+  String get clubDetailGoing => 'Asiste';
 
   @override
   String clubDetailApproveFailed(String error) {
@@ -7242,7 +7242,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get eventCouldNotOpenMaps => 'No se pudieron abrir los mapas.';
 
   @override
-  String get eventPickOccurrence => 'ELIGE UNA FECHA';
+  String get eventPickOccurrence => 'ELIGE UNA OCURRENCIA';
 
   @override
   String get eventTargetPace => 'Ritmo objetivo';

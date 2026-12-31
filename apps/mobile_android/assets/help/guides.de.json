@@ -951,7 +951,7 @@
           {
             "type": "steps",
             "items": [
-              "Öffne das Event und wähle das Datum unter **Termin auswählen**; in der Handy-App heißt es **TERMIN WÄHLEN**. Im Web werden die nächsten Termine angezeigt, und **Alle 12 anstehenden anzeigen** (die Zahl ist die Anzahl der verbleibenden Termine) klappt alle anstehenden Termine des nächsten Jahres auf. Die Handy-App zeigt sofort alle anstehenden Termine des nächsten Jahres.",
+              "Öffne das Event und wähle das Datum unter **Termin auswählen**; in der Handy-App heißt es **TERMIN AUSWÄHLEN**. Im Web werden die nächsten Termine angezeigt, und **Alle 12 anstehenden anzeigen** (die Zahl ist die Anzahl der verbleibenden Termine) klappt alle anstehenden Termine des nächsten Jahres auf. Die Handy-App zeigt sofort alle anstehenden Termine des nächsten Jahres.",
               "Wähle für diesen Termin **Ich bin dabei**, **Vielleicht** oder **Kann nicht**."
             ]
           },
@@ -2684,7 +2684,7 @@
             "type": "steps",
             "items": [
               "Öffne das Renn-Event.",
-              "Gibt es mehr als eine Strecke, wähle im Web deine unter **Deine Strecke**. In der Handy-App wirst du mit **Wähle deine Strecke** zur Auswahl aufgefordert, wenn du auf **Bin dabei** tippst.",
+              "Gibt es mehr als eine Strecke, wähle im Web deine unter **Deine Strecke**. In der Handy-App wirst du mit **Wähle deine Strecke** zur Auswahl aufgefordert, wenn du auf **Ich bin dabei** tippst.",
               "Tippe auf **Ich bin dabei**. Nur eine Anmeldung mit **Ich bin dabei** erhält Rennbenachrichtigungen auf deinem Gerät; **Vielleicht** nicht."
             ]
           },
@@ -2708,7 +2708,7 @@
           },
           {
             "type": "p",
-            "text": "Die Handy-App sucht nach Rennen, für die du **Bin dabei** gesagt hast und die innerhalb des nächsten Tages starten. Erscheint das Banner nur zögerlich, lass die App eine Minute lang im Lauf-Tab geöffnet."
+            "text": "Die Handy-App sucht nach Rennen, für die du **Ich bin dabei** gesagt hast und die innerhalb des nächsten Tages starten. Erscheint das Banner nur zögerlich, lass die App eine Minute lang im Lauf-Tab geöffnet."
           }
         ]
       },
@@ -3050,7 +3050,7 @@
             "type": "list",
             "items": [
               "Auf der Event-Seite sehen die Teilnehmenden die Strecken. Gibt es mehr als eine, müssen sie unter **Deine Strecke** eine wählen, bevor **Ich bin dabei** funktioniert; sonst sehen sie „Wähle zuerst deine Strecke.“",
-              "Tippen sie in der Handy-App bei einem Rennen mit mehreren Strecken auf **Bin dabei**, werden sie mit **Wähle deine Strecke** zur Auswahl aufgefordert und können später **Strecke ändern** nutzen.",
+              "Tippen sie in der Handy-App bei einem Rennen mit mehreren Strecken auf **Ich bin dabei**, werden sie mit **Wähle deine Strecke** zur Auswahl aufgefordert und können später **Strecke ändern** nutzen.",
               "Bei nur einer Strecke muss niemand etwas auswählen.",
               "Bei kostenpflichtigen Anmeldungen wird noch nicht nach einer Strecke gefragt. Wer bezahlt hat, wählt sie anschließend im selben Menü **Deine Strecke**."
             ]

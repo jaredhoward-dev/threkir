@@ -7261,7 +7261,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get eventCouldNotOpenMaps => 'Karten konnten nicht geöffnet werden.';
 
   @override
-  String get eventPickOccurrence => 'TERMIN WÄHLEN';
+  String get eventPickOccurrence => 'TERMIN AUSWÄHLEN';
 
   @override
   String get eventTargetPace => 'Zieltempo';
@@ -7409,7 +7409,7 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get eventRsvpGoing => 'Bin dabei';
+  String get eventRsvpGoing => 'Ich bin dabei';
 
   @override
   String get eventRsvpMaybe => 'Vielleicht';
