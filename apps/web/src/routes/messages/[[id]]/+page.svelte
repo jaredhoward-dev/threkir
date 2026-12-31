@@ -33,6 +33,8 @@
 	import { dmMarkReadThrough, seenReceipt } from '#lib/social/dm_read_receipt.ts';
 	import { canEditDm, DM_BODY_MAX } from '#lib/social/dm_edit.ts';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
+	import ActionMenu from '#lib/components/ActionMenu.svelte';
+	import type { ActionMenuItem } from '#lib/util/action_menu.ts';
 	import ReportDialog from '#lib/components/ReportDialog.svelte';
 	import {
 		fetchDmThread,
@@ -605,6 +607,46 @@
 		});
 	}
 
+	const threadActions = $derived.by(() => {
+		const items: ActionMenuItem[] = [];
+		if (conversationId) {
+			items.push(
+				{
+					id: 'archive',
+					label: archived ? tr('messages.unarchive') : tr('messages.archive'),
+					icon: archived ? 'unarchive' : 'archive',
+					onSelect: () => void toggleArchived(),
+					disabled: conversationBusy,
+					testid: 'dm-archive-toggle'
+				},
+				{
+					id: 'delete',
+					label: tr('messages.deleteConversation'),
+					icon: 'delete',
+					onSelect: deleteConversation,
+					destructive: true,
+					disabled: !deleteThrough,
+					testid: 'dm-delete-conversation'
+				}
+			);
+		}
+		if (activePartnerId) {
+			items.push({
+				id: 'block',
+				label: blockedByMe ? tr('messages.unblock') : tr('messages.block'),
+				icon: 'block',
+				onSelect: () => {
+					if (blockedByMe) void unblock();
+					else showBlockConfirm = true;
+				},
+				destructive: !blockedByMe,
+				disabled: blockBusy,
+				testid: 'dm-block-toggle'
+			});
+		}
+		return items;
+	});
+
 	// The first page is the newest end of the conversation, so it opens there.
 	async function scrollToNewest() {
 		await tick();
@@ -769,9 +811,9 @@
 		{:else}
 			<span class="who">{tr('messages.deletedAccount')}</span>
 		{/if}
-		{#if conversationId && !deleted}
+		{#if threadActions.length > 0 && !deleted}
 			<div class="head-actions">
-				{#if activePartnerId}
+				{#if conversationId && activePartnerId}
 					<button
 						type="button"
 						class="icon-action"
@@ -785,57 +827,27 @@
 						<span class="material-symbols" aria-hidden="true">{muted ? 'notifications' : 'notifications_off'}</span>
 					</button>
 				{/if}
-				<button
-					type="button"
-					class="icon-action"
-					data-testid="dm-archive-toggle"
-					aria-pressed={archived}
-					aria-disabled={conversationBusy}
-					title={archived ? tr('messages.unarchive') : tr('messages.archive')}
-					aria-label={archived ? tr('messages.unarchive') : tr('messages.archive')}
-					onclick={() => void toggleArchived()}
-				>
-					<span class="material-symbols" aria-hidden="true">{archived ? 'unarchive' : 'archive'}</span>
-				</button>
-				<button
-					type="button"
-					class="icon-action"
-					data-testid="dm-mark-unread"
-					aria-disabled={conversationBusy}
-					title={tr('messages.markUnread')}
-					aria-label={tr('messages.markUnread')}
-					onclick={() => void markUnread()}
-				>
-					<span class="material-symbols" aria-hidden="true">mail</span>
-				</button>
-				<button
-					type="button"
-					class="icon-action"
-					data-testid="dm-delete-conversation"
-					disabled={!deleteThrough}
-					title={tr('messages.deleteConversation')}
-					aria-label={tr('messages.deleteConversation')}
-					onclick={deleteConversation}
-				>
-					<span class="material-symbols" aria-hidden="true">delete</span>
-				</button>
+				{#if conversationId}
+					<button
+						type="button"
+						class="icon-action"
+						data-testid="dm-mark-unread"
+						aria-disabled={conversationBusy}
+						title={tr('messages.markUnread')}
+						aria-label={tr('messages.markUnread')}
+						onclick={() => void markUnread()}
+					>
+						<span class="material-symbols" aria-hidden="true">mail</span>
+					</button>
+				{/if}
+				<ActionMenu
+					items={threadActions}
+					label={tr('session.menu')}
+					icon="more_horiz"
+					iconOnly
+					testid="dm-actions"
+				/>
 			</div>
-		{/if}
-		{#if activePartnerId && !deleted}
-			<button
-				type="button"
-				class="btn btn-secondary btn-sm head-action"
-				data-testid="dm-block-toggle"
-				aria-pressed={blockedByMe ?? undefined}
-				aria-disabled={blockBusy}
-				onclick={() => {
-					if (blockBusy) return;
-					if (blockedByMe) void unblock();
-					else showBlockConfirm = true;
-				}}
-			>
-				{blockedByMe ? tr('messages.unblock') : tr('messages.block')}
-			</button>
 		{/if}
 	</header>
 	<div class="messages" bind:this={scroller}>
@@ -985,7 +997,7 @@
 					'[data-testid="dm-block-unknown"] button',
 					'.composer textarea',
 					'[data-testid="dm-blocked-notice"] button',
-					'[data-testid="dm-block-toggle"]'
+					'[data-testid="dm-actions-trigger"]'
 				])}
 			>
 				{tr('messages.retry')}
@@ -1186,13 +1198,6 @@
 		margin-inline-start: auto;
 		display: flex;
 		gap: 0.15rem;
-		flex: 0 0 auto;
-	}
-	.head-actions + .head-action {
-		margin-inline-start: 0;
-	}
-	.head-action {
-		margin-inline-start: auto;
 		flex: 0 0 auto;
 	}
 	.icon-action {

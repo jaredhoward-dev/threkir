@@ -70,7 +70,7 @@ export const translation: GuideTranslation = {
 				},
 				{
 					type: 'p',
-					text: 'Mudou de ideia enquanto ainda está esperando? Clique em **Sair da lista de espera**. O app avisa que você vai perder o seu lugar na fila; se entrar de novo depois, você vai para o fim. Se uma vaga já estiver reservada para você e você não a quiser, basta deixar a reserva expirar.',
+					text: 'Mudou de ideia enquanto ainda está esperando? Abra **Ações do evento**, no topo do evento, e escolha **Sair da lista de espera**. O app avisa que você vai perder o seu lugar na fila; se entrar de novo depois, você vai para o fim. Se uma vaga já estiver reservada para você e você não a quiser, basta deixar a reserva expirar.',
 				},
 			],
 		},
@@ -108,7 +108,7 @@ export const translation: GuideTranslation = {
 		's2.b0.i3': '115c393a06a875a2',
 		's3.heading': '1c4542c4b4456638',
 		's3.b0': '5f2b4c5d07b65be4',
-		's3.b1': '080220c843290021',
+		's3.b1': 'f1a583d7ded71a4a',
 		's4.heading': '3475448cc5eb2d77',
 		's4.b0.i0': '9fc9b8683d8e30fd',
 		's4.b0.i1': 'f602296c6993b85f',

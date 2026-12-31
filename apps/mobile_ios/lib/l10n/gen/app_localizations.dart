@@ -10165,11 +10165,17 @@ abstract class AppLocalizations {
   /// **'Find people'**
   String get clubsFindPeople;
 
-  /// Label on the create-club FAB
+  /// Label of the create-club row in the Clubs tab's overflow menu
   ///
   /// In en, this message translates to:
   /// **'New club'**
   String get clubsNewClub;
+
+  /// One line under New club in the Clubs tab's overflow menu, saying what the row does
+  ///
+  /// In en, this message translates to:
+  /// **'Start a club for the people you run with'**
+  String get clubsNewClubHint;
 
   /// Clubs segment — browse public clubs
   ///
@@ -31804,11 +31810,17 @@ abstract class AppLocalizations {
   /// **'a few seconds'**
   String get rateLimitWaitSoon;
 
-  /// Label on the create-challenge FAB, the form's app-bar title and its submit button
+  /// Label of the create-challenge row in the Challenges tab's overflow menu, the form's app-bar title and its submit button
   ///
   /// In en, this message translates to:
   /// **'Create challenge'**
   String get challengesCreate;
+
+  /// One line under Create challenge in the Challenges tab's overflow menu, saying what the row does
+  ///
+  /// In en, this message translates to:
+  /// **'Set a goal and dates for others to join'**
+  String get challengesCreateHint;
 
   /// Title field on the create-challenge form
   ///

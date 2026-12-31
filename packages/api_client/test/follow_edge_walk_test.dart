@@ -232,6 +232,37 @@ void main() {
       expect(authorsQueried('public_gym_workouts')..sort(), [...all]..sort());
     });
 
+    test('a follow list the caller already read is not walked again', () async {
+      await api.fetchFollowingActivityFeed(followeeIds: ['g1', 'g2']);
+      await api.fetchFollowingBadgeAwards(followeeIds: ['g1', 'g2']);
+      expect(followReads(), isEmpty);
+      expect(authorsQueried('public_runs'), ['g1', 'g2']);
+      expect(authorsQueried('public_gym_workouts'), ['g1', 'g2']);
+      expect(authorsQueried('achievements'), ['g1', 'g2']);
+    });
+
+    test('the author filter still narrows a handed-in follow list', () async {
+      await api.fetchFollowingActivityFeed(
+        followeeIds: ['g1', 'g2'],
+        authorId: 'g2',
+      );
+      expect(authorsQueried('public_runs'), ['g2']);
+      expect(
+        await api.fetchFollowingActivityFeed(
+          followeeIds: ['g1', 'g2'],
+          authorId: 'stranger',
+        ),
+        isEmpty,
+      );
+      expect(authorsQueried('public_runs'), ['g2']);
+    });
+
+    test('fetchFolloweeIds is the same walk, to the end', () async {
+      fake.followPages.addAll([_edges(0, 1000), _edges(1000, 3)]);
+      expect(await api.fetchFolloweeIds(), all);
+      expect(followReads(), hasLength(2));
+    });
+
     test('the run feed alone walks it too', () async {
       fake.followPages.addAll([_edges(0, 1000), _edges(1000, 3)]);
       await api.fetchFollowingFeed();

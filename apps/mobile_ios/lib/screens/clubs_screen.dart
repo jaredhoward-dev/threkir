@@ -31,8 +31,8 @@ import '../screen_names.dart';
 
 /// The Social hub's Clubs tab: browse public clubs and the runner's own
 /// memberships. A ui_kit `HubTabBody`, so in the hub it draws no app bar and
-/// hands "New club" to the hub's FAB; pushed on its own it gets a small
-/// titled app bar and the FAB itself (issue #1374).
+/// hands "New club" to the hub's ⋮; pushed on its own it gets a small
+/// titled app bar with the same ⋮ (decisions § 3607).
 class ClubsScreen extends StatefulWidget {
   final SocialService social;
   final TrainingService training;
@@ -368,7 +368,7 @@ class _ClubsScreenState extends State<ClubsScreen> {
           )
         : null;
     final head = areaLost == null ? 0 : 1;
-    final bottom = fabScrollClearance(context);
+    final bottom = listEndClearance(context);
     return AsyncView<List<ClubView>>(
       loading: _loading,
       error: _error,
@@ -414,12 +414,14 @@ class _ClubsScreenState extends State<ClubsScreen> {
     return HubTabBody(
       title: l10n.clubsTitle,
       filters: _filterBar(l10n),
-      primary: PrimaryAction(
-        label: l10n.clubsNewClub,
-        icon: Icons.add,
-        onPressed: _createClub,
-      ),
       menu: [
+        HubMenuItem(
+          itemKey: const ValueKey('clubs-new-club'),
+          label: l10n.clubsNewClub,
+          description: l10n.clubsNewClubHint,
+          icon: Icons.add,
+          onSelected: _createClub,
+        ),
         if (_canPostRun)
           HubMenuItem(
             itemKey: const ValueKey('clubs-post-group-run'),

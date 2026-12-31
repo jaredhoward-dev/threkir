@@ -697,7 +697,7 @@
             "type": "steps",
             "items": [
               "Öffne den Tab **Sozial** und wähle **Clubs**.",
-              "Tippe auf **Neuer Club**.",
+              "Öffne das ⋮-Menü und tippe auf **Neuer Club**.",
               "Fülle **Name** aus und optional **Beschreibung (optional)** und **Standort (optional)**.",
               "Wähle **Öffentlich** oder **Privat** und dann eine **Beitrittsregel**: **Offen — jeder kann beitreten**, **Anfrage — Admins genehmigen** oder **Nur mit Einladung**.",
               "Tippe auf **Erstellen**."
@@ -972,7 +972,7 @@
             "type": "steps",
             "items": [
               "Öffne das Event im Web oder in der Handy-App und wähle den Termin, den du absagen musst.",
-              "Öffne im Web oben im Event **Aktionen für das Event** und wähle **Diesen Termin absagen**. Tippe in der Handy-App auf dem Bildschirm des Events auf den Button **Diesen Termin absagen**.",
+              "Öffne im Web oben im Event **Aktionen für das Event** und wähle **Diesen Termin absagen**. Öffne in der Handy-App oben auf dem Bildschirm des Events das ⋮-Menü und tippe auf **Diesen Termin absagen**.",
               "Gib einen **Grund (optional)** an, etwa eine überflutete Strecke oder einen Feiertag, und bestätige. Wähle **Beibehalten**, falls du es dir anders überlegst."
             ]
           },
@@ -983,7 +983,7 @@
           {
             "type": "note",
             "tone": "caution",
-            "text": "Um alle noch anstehenden Termine abzusagen, wähle **Ganze Serie absagen** – im Web unter **Aktionen für das Event**, in der Handy-App als Button auf dem Bildschirm des Events: Die Serie endet sofort, und alle, die für einen kommenden Termin geantwortet haben, werden benachrichtigt. **Event löschen** entfernt jeden Termin der Serie, nicht nur einen."
+            "text": "Um alle noch anstehenden Termine abzusagen, wähle **Ganze Serie absagen** – im Web unter **Aktionen für das Event**, in der Handy-App im ⋮-Menü: Die Serie endet sofort, und alle, die für einen kommenden Termin geantwortet haben, werden benachrichtigt. **Event löschen** entfernt jeden Termin der Serie, nicht nur einen."
           },
           {
             "type": "note",
@@ -1326,7 +1326,7 @@
             "type": "steps",
             "items": [
               "Öffne den Kurs im Web oder in der Handy-App. Wiederholt er sich, wähle mit **Termin auswählen** das Datum, das du absagst.",
-              "Öffne im Web oben im Kurs **Aktionen für das Event** und drücke **Diesen Termin absagen**. Tippe in der Handy-App auf dem Bildschirm des Kurses auf den Button **Diesen Termin absagen**.",
+              "Öffne im Web oben im Kurs **Aktionen für das Event** und drücke **Diesen Termin absagen**. Öffne in der Handy-App oben auf dem Bildschirm des Kurses das ⋮-Menü und tippe auf **Diesen Termin absagen**.",
               "Der Dialog erklärt, dass nur dieser Termin abgesagt wird und der Rest der Serie unberührt bleibt. Im Web ergänzt er bei einem bezahlten Kurs: **Alle Angemeldeten für diesen Termin bekommen den vollen Betrag erstattet, unabhängig von den Erstattungsbedingungen.** Der Dialog der Handy-App sagt immer: **Wer bezahlt hat, bekommt den vollen Betrag erstattet, unabhängig von den Erstattungsbedingungen.**",
               "Gib optional einen **Grund (optional)** an und drücke dann zur Bestätigung erneut **Diesen Termin absagen** oder **Beibehalten**, um abzubrechen."
             ]
@@ -1817,7 +1817,7 @@
           {
             "type": "steps",
             "items": [
-              "Öffne das Event im Web. Wo **Du bist angemeldet** steht, drücke **Anmeldung stornieren**.",
+              "Öffne das Event im Web, wo **Du bist angemeldet** steht. Öffne oben im Event **Aktionen für das Event** und wähle **Anmeldung stornieren**.",
               "Lies den Dialog. Innerhalb der Erstattungsfrist steht dort, dass du das Geld auf dein ursprüngliches Zahlungsmittel zurückbekommst und dein Platz für jemanden auf der Warteliste frei wird.",
               "Drücke **Anmeldung stornieren**, um fortzufahren, oder **Platz behalten**, um abzubrechen."
             ]
@@ -1946,7 +1946,7 @@
           },
           {
             "type": "p",
-            "text": "Während des Wartens anders entschieden? Drücke **Warteliste verlassen**. Du wirst gewarnt, dass du deinen Platz in der Schlange verlierst; trittst du später wieder bei, kommst du ans Ende. Wird bereits ein Platz für dich reserviert und du willst ihn nicht, lass die Reservierung einfach ablaufen."
+            "text": "Während des Wartens anders entschieden? Öffne oben im Event **Aktionen für das Event** und wähle **Warteliste verlassen**. Du wirst gewarnt, dass du deinen Platz in der Schlange verlierst; trittst du später wieder bei, kommst du ans Ende. Wird bereits ein Platz für dich reserviert und du willst ihn nicht, lass die Reservierung einfach ablaufen."
           }
         ]
       },

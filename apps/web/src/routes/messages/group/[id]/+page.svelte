@@ -20,6 +20,7 @@
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import { messagesInbox } from '#lib/stores/messages_inbox.svelte.ts';
 	import { dmUnreadStore } from '#lib/stores/dm_unread.svelte.ts';
+	import ActionMenu from '#lib/components/ActionMenu.svelte';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 	import ReportDialog from '#lib/components/ReportDialog.svelte';
@@ -578,15 +579,23 @@
 				>
 					<span class="material-symbols" aria-hidden="true">group</span>
 				</button>
-				<button
-					type="button"
-					class="btn btn-secondary btn-sm"
-					data-testid="group-leave"
-					disabled={leaving}
-					onclick={() => (showLeaveConfirm = true)}
-				>
-					{tr('groups.leave')}
-				</button>
+				<ActionMenu
+					items={[
+						{
+							id: 'leave',
+							label: tr('groups.leave'),
+							icon: 'logout',
+							onSelect: () => (showLeaveConfirm = true),
+							destructive: true,
+							disabled: leaving,
+							testid: 'group-leave',
+						},
+					]}
+					label={tr('session.menu')}
+					icon="more_horiz"
+					iconOnly
+					testid="group-actions"
+				/>
 			</div>
 		{/if}
 	</header>

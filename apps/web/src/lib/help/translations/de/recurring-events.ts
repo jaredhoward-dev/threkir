@@ -65,7 +65,7 @@ export const translation: GuideTranslation = {
 					type: 'steps',
 					items: [
 						'Öffne das Event im Web oder in der Handy-App und wähle den Termin, den du absagen musst.',
-						'Öffne im Web oben im Event **Aktionen für das Event** und wähle **Diesen Termin absagen**. Tippe in der Handy-App auf dem Bildschirm des Events auf den Button **Diesen Termin absagen**.',
+						'Öffne im Web oben im Event **Aktionen für das Event** und wähle **Diesen Termin absagen**. Öffne in der Handy-App oben auf dem Bildschirm des Events das ⋮-Menü und tippe auf **Diesen Termin absagen**.',
 						'Gib einen **Grund (optional)** an, etwa eine überflutete Strecke oder einen Feiertag, und bestätige. Wähle **Beibehalten**, falls du es dir anders überlegst.',
 					],
 				},
@@ -76,7 +76,7 @@ export const translation: GuideTranslation = {
 				{
 					type: 'note',
 					tone: 'caution',
-					text: 'Um alle noch anstehenden Termine abzusagen, wähle **Ganze Serie absagen** – im Web unter **Aktionen für das Event**, in der Handy-App als Button auf dem Bildschirm des Events: Die Serie endet sofort, und alle, die für einen kommenden Termin geantwortet haben, werden benachrichtigt. **Event löschen** entfernt jeden Termin der Serie, nicht nur einen.',
+					text: 'Um alle noch anstehenden Termine abzusagen, wähle **Ganze Serie absagen** – im Web unter **Aktionen für das Event**, in der Handy-App im ⋮-Menü: Die Serie endet sofort, und alle, die für einen kommenden Termin geantwortet haben, werden benachrichtigt. **Event löschen** entfernt jeden Termin der Serie, nicht nur einen.',
 				},
 				{
 					type: 'note',
@@ -107,10 +107,10 @@ export const translation: GuideTranslation = {
 		's2.heading': 'f95356ca142cc32c',
 		's2.b0': '2836a3e020560d5f',
 		's2.b1.i0': '72b1642f989ac9be',
-		's2.b1.i1': 'cbe87fafd53fcb4b',
+		's2.b1.i1': '85abd1f16ec1ba47',
 		's2.b1.i2': 'fa7eaa32d4fdc37a',
 		's2.b2': '0d7428ca01fe2621',
-		's2.b3': 'd3bced98882784f8',
+		's2.b3': '80dbe0e36b504475',
 		's2.b4': 'dfb7d75cf658eb0a',
 	},
 };

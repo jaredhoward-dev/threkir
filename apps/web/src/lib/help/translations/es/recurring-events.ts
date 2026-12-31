@@ -65,7 +65,7 @@ export const translation: GuideTranslation = {
 					type: 'steps',
 					items: [
 						'Abre el evento, en la web o en la app móvil, y elige la fecha que tienes que cancelar.',
-						'En la web, abre **Acciones del evento**, en la parte superior del evento, y selecciona **Cancelar esta ocurrencia**. En la app móvil, toca el botón **Cancelar esta ocurrencia** en la pantalla del evento.',
+						'En la web, abre **Acciones del evento**, en la parte superior del evento, y selecciona **Cancelar esta ocurrencia**. En la app móvil, abre el menú ⋮, en la parte superior de la pantalla del evento, y toca **Cancelar esta ocurrencia**.',
 						'Añade un **Motivo (opcional)**, como un recorrido inundado o un día festivo, y confirma. Selecciona **Mantener** si cambias de opinión.',
 					],
 				},
@@ -76,7 +76,7 @@ export const translation: GuideTranslation = {
 				{
 					type: 'note',
 					tone: 'caution',
-					text: 'Para cancelar todas las fechas que quedan, selecciona **Cancelar toda la serie**, que está en **Acciones del evento** en la web y es un botón en la pantalla del evento en la app móvil: la serie termina en ese momento y se avisa a todas las personas que respondieron a una fecha próxima. **Eliminar evento** elimina todas las ocurrencias de la serie, no solo una.',
+					text: 'Para cancelar todas las fechas que quedan, selecciona **Cancelar toda la serie**, que está en **Acciones del evento** en la web y en el menú ⋮ en la app móvil: la serie termina en ese momento y se avisa a todas las personas que respondieron a una fecha próxima. **Eliminar evento** elimina todas las ocurrencias de la serie, no solo una.',
 				},
 				{
 					type: 'note',
@@ -107,10 +107,10 @@ export const translation: GuideTranslation = {
 		's2.heading': 'f95356ca142cc32c',
 		's2.b0': '2836a3e020560d5f',
 		's2.b1.i0': '72b1642f989ac9be',
-		's2.b1.i1': 'cbe87fafd53fcb4b',
+		's2.b1.i1': '85abd1f16ec1ba47',
 		's2.b1.i2': 'fa7eaa32d4fdc37a',
 		's2.b2': '0d7428ca01fe2621',
-		's2.b3': 'd3bced98882784f8',
+		's2.b3': '80dbe0e36b504475',
 		's2.b4': 'dfb7d75cf658eb0a',
 	},
 };

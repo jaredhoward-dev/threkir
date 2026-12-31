@@ -65,7 +65,7 @@ export const translation: GuideTranslation = {
 					type: 'steps',
 					items: [
 						'Abra o evento, na web ou na app do telemóvel, e escolha a data que precisa de cancelar.',
-						'Na web, abra **Ações do evento**, no topo do evento, e selecione **Cancelar esta ocorrência**. Na app do telemóvel, toque no botão **Cancelar esta ocorrência** no ecrã do evento.',
+						'Na web, abra **Ações do evento**, no topo do evento, e selecione **Cancelar esta ocorrência**. Na app do telemóvel, abra o menu ⋮, no topo do ecrã do evento, e toque em **Cancelar esta ocorrência**.',
 						'Adicione um **Motivo (opcional)**, como um percurso inundado ou um feriado, e confirme. Selecione **Manter** se mudar de ideias.',
 					],
 				},
@@ -76,7 +76,7 @@ export const translation: GuideTranslation = {
 				{
 					type: 'note',
 					tone: 'caution',
-					text: 'Para cancelar todas as datas que faltam, selecione **Cancelar a série inteira**, que está em **Ações do evento** na web e é um botão no ecrã do evento na app do telemóvel: a série termina nesse momento e todas as pessoas que responderam a uma data futura são avisadas. **Eliminar evento** remove todas as ocorrências da série, não apenas uma.',
+					text: 'Para cancelar todas as datas que faltam, selecione **Cancelar a série inteira**, que está em **Ações do evento** na web e no menu ⋮ na app do telemóvel: a série termina nesse momento e todas as pessoas que responderam a uma data futura são avisadas. **Eliminar evento** remove todas as ocorrências da série, não apenas uma.',
 				},
 				{
 					type: 'note',
@@ -107,10 +107,10 @@ export const translation: GuideTranslation = {
 		's2.heading': 'f95356ca142cc32c',
 		's2.b0': '2836a3e020560d5f',
 		's2.b1.i0': '72b1642f989ac9be',
-		's2.b1.i1': 'cbe87fafd53fcb4b',
+		's2.b1.i1': '85abd1f16ec1ba47',
 		's2.b1.i2': 'fa7eaa32d4fdc37a',
 		's2.b2': '0d7428ca01fe2621',
-		's2.b3': 'd3bced98882784f8',
+		's2.b3': '80dbe0e36b504475',
 		's2.b4': 'dfb7d75cf658eb0a',
 	},
 };

@@ -2,7 +2,7 @@ import 'package:api_client/api_client.dart' show ApiClient;
 import 'package:core_models/core_models.dart' show ParkCollection;
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart'
-    show AppInsets, AppSearchField, AppSpace, AsyncView, EmptyState, FilterBar, HubTabBody, ListCard, LoadingState, PrimaryAction, SectionHeader;
+    show AppInsets, AppSearchField, AppSpace, AsyncView, EmptyState, FilterBar, HubMenuItem, HubTabBody, ListCard, LoadingState, SectionHeader;
 
 import '../backend_timeout.dart';
 import '../catalogue_browse.dart' show fold;
@@ -19,9 +19,9 @@ import 'challenge_detail_screen.dart';
 import '../screen_names.dart';
 
 /// The Social hub's Challenges tab: the challenges the runner joined, with
-/// their progress, and the public ones to join. A ui_kit `HubTabBody`, so in
-/// the hub "Create challenge" is the hub's FAB and pushed on its own it gets
-/// a small titled app bar and the FAB itself (issue #1374).
+/// their progress, and the public ones to join. A ui_kit `HubTabBody`, so
+/// "Create challenge" is a row behind the hub's ⋮, or behind the ⋮ of the
+/// small titled app bar it gets pushed on its own (decisions § 3607).
 class ChallengesScreen extends StatefulWidget {
   final SocialService social;
   final ApiClient? api;
@@ -159,15 +159,18 @@ class _ChallengesScreenState extends State<ChallengesScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final create = PrimaryAction(
-      label: l10n.challengesCreate,
-      icon: Icons.add,
-      onPressed: _create,
-    );
     final listed = _all?.where((c) => c.joined || c.isPublic).toList();
     return HubTabBody(
       title: l10n.challengesTitle,
-      primary: create,
+      menu: [
+        HubMenuItem(
+          itemKey: const ValueKey('challenges-create'),
+          label: l10n.challengesCreate,
+          description: l10n.challengesCreateHint,
+          icon: Icons.add,
+          onSelected: _create,
+        ),
+      ],
       filters: (listed?.isNotEmpty ?? false) ? _filterBar(l10n) : null,
       onRefresh: _load,
       body: AsyncView<List<ChallengeView>>(
@@ -182,6 +185,9 @@ class _ChallengesScreenState extends State<ChallengesScreen> {
           icon: Icons.emoji_events_outlined,
           title: l10n.challengesEmpty,
           body: l10n.challengesBrowseEmpty,
+          ctaLabel: l10n.challengesCreate,
+          ctaIcon: Icons.add,
+          onCta: _create,
         ),
         builder: (context, all) {
           final shown = all.where(_matches);
@@ -198,7 +204,7 @@ class _ChallengesScreenState extends State<ChallengesScreen> {
           return ListView(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: EdgeInsets.fromLTRB(AppInsets.gutter, AppSpace.smPlus,
-                AppInsets.gutter, fabScrollClearance(context)),
+                AppInsets.gutter, listEndClearance(context)),
             children: [
               if (_collectionsFailed && _collectionNameMissing) ...[
                 AppErrorState.inline(

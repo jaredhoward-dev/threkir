@@ -18,6 +18,7 @@ import '../help_guides.dart' show HelpDestination;
 import '../l10n/gen/app_localizations.dart';
 import '../l10n/locale_support.dart';
 import '../notification_groups.dart';
+import '../notification_inbox_memory.dart';
 import '../park_courses.dart' show BoardPeriod;
 import '../park_month_notice_copy.dart';
 import '../preferences.dart';
@@ -37,6 +38,7 @@ import '../widgets/report_sheet.dart';
 import '../widgets/run_list_tile.dart';
 import '../widgets/sign_in_required_state.dart';
 import '../widgets/single_flight.dart';
+import '../widgets/stale_refresh_banner.dart';
 import '../widgets/top_banner.dart';
 import '../widgets/undo_bar.dart';
 import 'challenge_detail_screen.dart';
@@ -180,8 +182,33 @@ class _ProfileScreenState extends State<ProfileScreen>
       vsync: this,
       tabs: _tabOrder,
       initial: widget.initialTab,
+      onIndexChanged: _onTabChanged,
     );
-    _load();
+    final remembered =
+        _isSelf ? NotificationInboxMemory.instance.of(widget.api) : null;
+    if (remembered != null) {
+      _notifications = remembered;
+      _notificationsLoading = false;
+    }
+    if (_isSelf && _tabs.selected == ProfileTab.notifications) {
+      _loadNotifications().whenComplete(_loadProfileOnce);
+    } else {
+      _load();
+    }
+  }
+
+  // Opened on Notifications, that read goes out alone: the profile's other
+  // requests were what it queued behind on a slow link. They start once the
+  // list is in, or as soon as another tab is chosen.
+  bool _profileLoadStarted = false;
+
+  void _onTabChanged() {
+    if (_tabs.selected != ProfileTab.notifications) _loadProfileOnce();
+  }
+
+  Future<void> _loadProfileOnce() async {
+    if (_profileLoadStarted || !mounted) return;
+    await _loadProfile();
   }
 
   @override
@@ -197,13 +224,20 @@ class _ProfileScreenState extends State<ProfileScreen>
   // to render anything, so it alone gates the page.
   Future<void> _load() async {
     await Future.wait([
+      _loadProfile(),
+      if (_isSelf) _loadNotifications(),
+    ]);
+  }
+
+  Future<void> _loadProfile() async {
+    _profileLoadStarted = true;
+    await Future.wait([
       _loadSummary(),
       _loadRuns(),
       _loadRunCounts(),
       _loadFollowers(),
       _loadFollowing(),
       _loadBadges(),
-      if (_isSelf) _loadNotifications(),
     ]);
   }
 
@@ -371,25 +405,53 @@ class _ProfileScreenState extends State<ProfileScreen>
 
   Future<void> _loadNotifications() async {
     if (!_isSelf || !mounted) return;
-    setState(() {
-      _notificationsLoading = true;
-      _notificationsError = null;
-    });
-    try {
-      final notifications = await widget.api.fetchNotificationViews(limit: 100);
-      if (!mounted) return;
+    // A list already on screen stays while it is read again.
+    final showing = !_notificationsLoading && _notificationsError == null;
+    if (!showing) {
       setState(() {
-        _notifications = notifications;
+        _notificationsLoading = true;
+        _notificationsError = null;
+      });
+    }
+    try {
+      final fetched = await widget.api.fetchNotificationViews(limit: 100);
+      if (!mounted) return;
+      // A row marked read while this read was out may come back unread.
+      final readHere = {
+        for (final n in _notifications)
+          if (n.row.readAt != null) n.row.id: n.row.readAt!,
+      };
+      setState(() {
+        _notifications = [
+          for (final n in fetched)
+            n.row.readAt == null && readHere[n.row.id] != null
+                ? n.markedRead(readHere[n.row.id]!)
+                : n,
+        ];
         _notificationsLoading = false;
       });
+      _rememberNotifications();
     } catch (e) {
       if (!mounted) return;
+      if (showing) {
+        debugPrint('profile notifications refresh failed: $e');
+        showStaleRefreshBanner(context, e);
+        return;
+      }
       setState(() {
         _notificationsError = e;
         _notificationsLoading = false;
       });
     }
   }
+
+  void _rememberNotifications() => NotificationInboxMemory.instance.remember(
+        widget.api,
+        [
+          for (final n in _notifications)
+            if (!_dismissedNotifIds.contains(n.row.id)) n,
+        ],
+      );
 
   Future<void> _loadMoreFollowers() async {
     final after = _followersNext;
@@ -629,6 +691,7 @@ class _ProfileScreenState extends State<ProfileScreen>
           .map((n) => n.row.id == item.row.id ? n.markedRead(now) : n)
           .toList();
     });
+    _rememberNotifications();
     try {
       await widget.api.markNotificationRead(item.row.id);
     } catch (e) {
@@ -643,6 +706,7 @@ class _ProfileScreenState extends State<ProfileScreen>
             n.row.id == item.row.id ? item : n,
         ];
       });
+      _rememberNotifications();
     }
   }
 
@@ -659,6 +723,7 @@ class _ProfileScreenState extends State<ProfileScreen>
       setState(() {
         _notifications = _notifications.map((n) => n.markedRead(now)).toList();
       });
+      _rememberNotifications();
     } catch (e) {
       debugPrint('profile mark all read failed: $e');
       if (!mounted) return;
@@ -691,6 +756,7 @@ class _ProfileScreenState extends State<ProfileScreen>
     setState(() {
       _dismissedNotifIds = {..._dismissedNotifIds, ...ids};
     });
+    _rememberNotifications();
     deferDestructive(
       context,
       DeferredDestruction(
@@ -701,6 +767,7 @@ class _ProfileScreenState extends State<ProfileScreen>
           setState(() {
             _dismissedNotifIds = _dismissedNotifIds.difference(ids.toSet());
           });
+          _rememberNotifications();
         },
         onCommitError: (e) {
           debugPrint('profile dismiss failed: $e');
@@ -801,6 +868,9 @@ class _ProfileScreenState extends State<ProfileScreen>
   }
 
   Widget _surfaceFor(ThemeData theme, AppLocalizations l10n, ProfileTab tab) {
+    // The viewer's own list needs nothing from the profile summary, so a slow
+    // or failed summary read does not hold it.
+    if (tab == ProfileTab.notifications) return _tabView(theme, l10n, tab);
     if (_loading) return ListSkeleton(label: l10n.commonLoading);
     if (_loadError != null) {
       return AppErrorState(message: l10n.profileLoadError, onRetry: _load);
@@ -812,7 +882,7 @@ class _ProfileScreenState extends State<ProfileScreen>
         title: l10n.profileNotFound,
       );
     }
-    if (!summary.contentVisible && tab != ProfileTab.notifications) {
+    if (!summary.contentVisible) {
       return EmptyState(
         key: const ValueKey('profile-private-panel'),
         icon: Icons.lock_outline,

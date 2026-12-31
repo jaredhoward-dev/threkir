@@ -70,7 +70,7 @@ export const guide: Guide = {
 					type: 'steps',
 					items: [
 						'Open the event, on the web or in the phone app, and pick the date you need to cancel.',
-						'On the web, open **Event actions** at the top of the event and select **Cancel this occurrence**. In the phone app, tap the **Cancel this occurrence** button on the event\'s screen.',
+						'On the web, open **Event actions** at the top of the event and select **Cancel this occurrence**. In the phone app, open the ⋮ menu at the top of the event\'s screen and tap **Cancel this occurrence**.',
 						'Add a **Reason (optional)**, such as a flooded course or a public holiday, and confirm. Select **Keep it** if you change your mind.',
 					],
 				},
@@ -81,7 +81,7 @@ export const guide: Guide = {
 				{
 					type: 'note',
 					tone: 'caution',
-					text: 'To call off every date still to come, select **Cancel the whole series**, which is in **Event actions** on the web and a button on the event\'s screen in the phone app: the series ends now, and everyone who RSVP\'d to an upcoming date is notified. **Delete event** removes every occurrence of the series, not just one.',
+					text: 'To call off every date still to come, select **Cancel the whole series**, which is in **Event actions** on the web and in the ⋮ menu in the phone app: the series ends now, and everyone who RSVP\'d to an upcoming date is notified. **Delete event** removes every occurrence of the series, not just one.',
 				},
 				{
 					type: 'note',

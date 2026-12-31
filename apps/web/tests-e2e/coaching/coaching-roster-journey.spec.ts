@@ -183,7 +183,8 @@ test.describe('coach <-> athlete roster journey (invite -> accept -> review -> r
 				await expect(athleteLink.first()).toBeVisible({ timeout: 10_000 });
 
 				// Remove routes through the shared ConfirmDialog.
-				await page.getByRole('button', { name: 'Remove' }).first().click();
+				await page.getByTestId('coaching-athlete-menu-trigger').first().click();
+				await page.getByTestId('coaching-remove').click();
 				const dialog = page.locator('.modal', { hasText: 'Remove' });
 				await expect(dialog).toBeVisible({ timeout: 10_000 });
 				await dialog.getByRole('button', { name: 'Remove' }).click();

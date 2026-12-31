@@ -899,8 +899,14 @@ test.describe('a block that could not be checked', () => {
 	});
 
 	for (const surface of [
-		{ name: 'profile', path: '/u', unknown: 'profile-block-unknown', toggle: 'profile-block-toggle' },
-		{ name: 'conversation', path: '/messages', unknown: 'dm-block-unknown', toggle: 'dm-block-toggle' }
+		{ name: 'profile', path: '/u', unknown: 'profile-block-unknown', toggle: 'profile-block-toggle', menu: null },
+		{
+			name: 'conversation',
+			path: '/messages',
+			unknown: 'dm-block-unknown',
+			toggle: 'dm-block-toggle',
+			menu: 'dm-actions-trigger'
+		}
 	]) {
 		test(`the ${surface.name} claims no state, and Retry reads it`, async ({ browser, mockRoute }) => {
 			const ctx = await browser.newContext({ storageState: users[0].storageStatePath });
@@ -912,12 +918,18 @@ test.describe('a block that could not be checked', () => {
 				const unknown = page.getByTestId(surface.unknown);
 				await expect(unknown).toBeVisible({ timeout: 15_000 });
 				const toggle = page.getByTestId(surface.toggle);
-				expect(await toggle.getAttribute('aria-pressed')).toBeNull();
+				if (!surface.menu) expect(await toggle.getAttribute('aria-pressed')).toBeNull();
 
 				release();
 				await unknown.getByRole('button', { name: 'Retry' }).click();
-				await expect(toggle).toHaveAttribute('aria-pressed', 'true', { timeout: 10_000 });
-				await expect(unknown).toHaveCount(0);
+				await expect(unknown).toHaveCount(0, { timeout: 10_000 });
+				// The conversation's toggle is a menu row, which says its state in its name.
+				if (surface.menu) {
+					await page.getByTestId(surface.menu).click();
+					await expect(toggle).toHaveAccessibleName('Unblock');
+				} else {
+					await expect(toggle).toHaveAttribute('aria-pressed', 'true', { timeout: 10_000 });
+				}
 			} finally {
 				await ctx.close();
 			}

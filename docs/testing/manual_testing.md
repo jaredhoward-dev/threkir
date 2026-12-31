@@ -363,7 +363,7 @@ See [clubs.md](../features/clubs.md) for the deferred items.
 |---|---|---|
 | Create a club | Web `/clubs/new` | Club created with visibility + join policy; creator becomes admin. |
 | Delete a club | Web `/clubs/[slug]` as the owner | The hero shows New event and the Club actions menu (Edit club, the logo, Share club) but no delete; Delete club sits in the Danger zone after the tab content, asks in a confirm dialog, and Cancel keeps the club. An admin who is not the owner sees no Danger zone. |
-| Delete a challenge | Web `/challenges/[id]` as the creator (or a club admin of a club challenge); mobile challenge detail as the creator | Web: the Leave / Edit challenge row has no delete; Delete challenge sits in the Danger zone after the leaderboard and confirms. Mobile: no delete icon in the AppBar; the overflow menu's red Delete challenge item confirms. |
+| Delete a challenge | Web `/challenges/[id]` as the creator (or a club admin of a club challenge); mobile challenge detail as the creator | Web: the Join / Edit challenge row has no delete (Leave is in the More actions menu); Delete challenge sits in the Danger zone after the leaderboard and confirms. Mobile: no delete icon in the AppBar; the overflow menu's red Delete challenge item confirms. |
 | Invite link | Club → Invite | Generate token; `/clubs/join/[token]` redeems via `join_club_by_token` RPC. Atomic — partial failures roll back. |
 | Club feed | `/clubs/[slug]/feed` | Threaded posts; admins can pin / delete; per-event update threads. |
 | Create event | `/clubs/[slug]/events/new` | One-off OR weekly/biweekly/monthly recurrence (see `recurrence_test.dart` — 8 tests pin the expansion). RSVP per-instance. |

@@ -697,7 +697,7 @@
             "type": "steps",
             "items": [
               "Open the **Social** tab and choose **Clubs**.",
-              "Tap **New club**.",
+              "Open the ⋮ menu and tap **New club**.",
               "Enter a **Name**, and optionally a **Description (optional)** and **Location (optional)**.",
               "Choose **Public** or **Private**, then pick a **Join policy**: **Open — anyone joins**, **Request — admins approve** or **Invite only**.",
               "Tap **Create**."
@@ -972,7 +972,7 @@
             "type": "steps",
             "items": [
               "Open the event, on the web or in the phone app, and pick the date you need to cancel.",
-              "On the web, open **Event actions** at the top of the event and select **Cancel this occurrence**. In the phone app, tap the **Cancel this occurrence** button on the event's screen.",
+              "On the web, open **Event actions** at the top of the event and select **Cancel this occurrence**. In the phone app, open the ⋮ menu at the top of the event's screen and tap **Cancel this occurrence**.",
               "Add a **Reason (optional)**, such as a flooded course or a public holiday, and confirm. Select **Keep it** if you change your mind."
             ]
           },
@@ -983,7 +983,7 @@
           {
             "type": "note",
             "tone": "caution",
-            "text": "To call off every date still to come, select **Cancel the whole series**, which is in **Event actions** on the web and a button on the event's screen in the phone app: the series ends now, and everyone who RSVP'd to an upcoming date is notified. **Delete event** removes every occurrence of the series, not just one."
+            "text": "To call off every date still to come, select **Cancel the whole series**, which is in **Event actions** on the web and in the ⋮ menu in the phone app: the series ends now, and everyone who RSVP'd to an upcoming date is notified. **Delete event** removes every occurrence of the series, not just one."
           },
           {
             "type": "note",
@@ -1326,7 +1326,7 @@
             "type": "steps",
             "items": [
               "Open the class, on the web or in the phone app. If it repeats, use **Pick an occurrence** to choose the date you are calling off.",
-              "On the web, open **Event actions** at the top of the class and press **Cancel this occurrence**. In the phone app, tap the **Cancel this occurrence** button on the class's screen.",
+              "On the web, open **Event actions** at the top of the class and press **Cancel this occurrence**. In the phone app, open the ⋮ menu at the top of the class's screen and tap **Cancel this occurrence**.",
               "The dialog explains that only this occurrence is called off and the rest of the series is unaffected. On the web, a paid class adds: **Everyone registered for this occurrence is refunded in full, whatever the refund policy says.** The phone app's dialog always says **Anyone who paid is refunded in full, whatever the refund policy says.**",
               "Optionally add a **Reason (optional)**, then press **Cancel this occurrence** again to confirm, or **Keep it** to back out."
             ]
@@ -1817,7 +1817,7 @@
           {
             "type": "steps",
             "items": [
-              "Open the event on the web. Where it says **You're registered**, press **Cancel registration**.",
+              "Open the event on the web, where it says **You're registered**. Open **Event actions** at the top of the event and choose **Cancel registration**.",
               "Read the dialog. Inside the refund window it says you'll be refunded to your original payment method and that your spot opens up for someone on the waitlist.",
               "Press **Cancel registration** to go ahead, or **Keep my spot** to back out."
             ]
@@ -1946,7 +1946,7 @@
           },
           {
             "type": "p",
-            "text": "Changed your mind while you are still waiting? Press **Leave the waitlist**. It warns you that you'll lose your place in the queue; if you join again later, you go to the back. If a place is already being held for you and you don't want it, just let the hold run out."
+            "text": "Changed your mind while you are still waiting? Open **Event actions** at the top of the event and choose **Leave the waitlist**. It warns you that you'll lose your place in the queue; if you join again later, you go to the back. If a place is already being held for you and you don't want it, just let the hold run out."
           }
         ]
       },

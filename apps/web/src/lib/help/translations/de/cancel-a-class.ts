@@ -26,7 +26,7 @@ export const translation: GuideTranslation = {
 					type: 'steps',
 					items: [
 						'Öffne den Kurs im Web oder in der Handy-App. Wiederholt er sich, wähle mit **Termin auswählen** das Datum, das du absagst.',
-						'Öffne im Web oben im Kurs **Aktionen für das Event** und drücke **Diesen Termin absagen**. Tippe in der Handy-App auf dem Bildschirm des Kurses auf den Button **Diesen Termin absagen**.',
+						'Öffne im Web oben im Kurs **Aktionen für das Event** und drücke **Diesen Termin absagen**. Öffne in der Handy-App oben auf dem Bildschirm des Kurses das ⋮-Menü und tippe auf **Diesen Termin absagen**.',
 						'Der Dialog erklärt, dass nur dieser Termin abgesagt wird und der Rest der Serie unberührt bleibt. Im Web ergänzt er bei einem bezahlten Kurs: **Alle Angemeldeten für diesen Termin bekommen den vollen Betrag erstattet, unabhängig von den Erstattungsbedingungen.** Der Dialog der Handy-App sagt immer: **Wer bezahlt hat, bekommt den vollen Betrag erstattet, unabhängig von den Erstattungsbedingungen.**',
 						'Gib optional einen **Grund (optional)** an und drücke dann zur Bestätigung erneut **Diesen Termin absagen** oder **Beibehalten**, um abzubrechen.',
 					],
@@ -95,7 +95,7 @@ export const translation: GuideTranslation = {
 		's0.b1': '414f45f1ba737843',
 		's1.heading': 'f95356ca142cc32c',
 		's1.b0.i0': '84fbddbf25fdc1e6',
-		's1.b0.i1': '561b55ba1684ee16',
+		's1.b0.i1': '96800d16cc07babf',
 		's1.b0.i2': '54bc53bf44bd6084',
 		's1.b0.i3': '4aa8c04940065d46',
 		's1.b1': '0d59321bed0664c0',

@@ -53,7 +53,7 @@ export const guide: Guide = {
 				{
 					type: 'steps',
 					items: [
-						'Open the event on the web. Where it says **You\'re registered**, press **Cancel registration**.',
+						'Open the event on the web, where it says **You\'re registered**. Open **Event actions** at the top of the event and choose **Cancel registration**.',
 						'Read the dialog. Inside the refund window it says you\'ll be refunded to your original payment method and that your spot opens up for someone on the waitlist.',
 						'Press **Cancel registration** to go ahead, or **Keep my spot** to back out.'
 					]

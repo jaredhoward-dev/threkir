@@ -22,6 +22,7 @@
 	import MyClubsRead from '#lib/components/MyClubsRead.svelte';
 	import { organiserClubsOf } from '#lib/integrations/race_course_access.ts';
 	import ActionMenu from '#lib/components/ActionMenu.svelte';
+	import type { ActionMenuItem } from '#lib/util/action_menu.ts';
 	import { organiserDisputeMenuItems } from '#lib/social/organiser_dispute.ts';
 	import ChallengeLeaderboard from '#lib/components/ChallengeLeaderboard.svelte';
 	import ChallengeEditor from '#lib/components/ChallengeEditor.svelte';
@@ -58,7 +59,22 @@
 	let confirmDelete = $state(false);
 	let dispute = $state<ReturnType<typeof OrganiserDisputeAction> | null>(null);
 	let disputeAvailable = $state(false);
-	const pageActions = $derived(organiserDisputeMenuItems(disputeAvailable, m, () => dispute?.open()));
+	const pageActions = $derived<ActionMenuItem[]>([
+		...organiserDisputeMenuItems(disputeAvailable, m, () => dispute?.open()),
+		...(challenge?.joined
+			? [
+					{
+						id: 'leave',
+						label: m('challenges.leave'),
+						icon: 'logout',
+						onSelect: () => (confirmLeave = true),
+						destructive: true,
+						disabled: busy,
+						testid: 'challenge-leave'
+					}
+				]
+			: [])
+	]);
 
 	const isCreator = $derived(!!challenge && challenge.creator_id === auth.user?.id);
 	// RLS also grants a club admin update/delete on a club-anchored challenge, so
@@ -281,22 +297,20 @@
 			</section>
 		{/if}
 
-		<div class="cta-row">
-			{#if challenge.joined}
-				<button type="button" class="btn btn-secondary" disabled={busy} onclick={() => (confirmLeave = true)}>
-					{m('challenges.leave')}
-				</button>
-			{:else}
-				<button type="button" class="btn btn-primary" aria-disabled={busy} onclick={handsFocus(doJoin, '.cta-row button')}>
-					{m('challenges.join')}
-				</button>
-			{/if}
-			{#if canManageChallenge}
-				<button type="button" class="btn btn-secondary" onclick={() => (editing = true)}>
-					{m('challenges.edit')}
-				</button>
-			{/if}
-		</div>
+		{#if !challenge.joined || canManageChallenge}
+			<div class="cta-row">
+				{#if !challenge.joined}
+					<button type="button" class="btn btn-primary" aria-disabled={busy} onclick={handsFocus(doJoin, '[data-testid="challenge-actions-trigger"]')}>
+						{m('challenges.join')}
+					</button>
+				{/if}
+				{#if canManageChallenge}
+					<button type="button" class="btn btn-secondary" onclick={() => (editing = true)}>
+						{m('challenges.edit')}
+					</button>
+				{/if}
+			</div>
+		{/if}
 
 		<MyClubsRead bind:clubs={myClubs} wanted={clubsMatter} />
 
@@ -351,6 +365,7 @@
 	message={m('challenges.leaveConfirm')}
 	confirmLabel={m('challenges.leave')}
 	danger
+	returnFocus=".cta-row button"
 	onconfirm={doLeave}
 	oncancel={() => (confirmLeave = false)}
 />

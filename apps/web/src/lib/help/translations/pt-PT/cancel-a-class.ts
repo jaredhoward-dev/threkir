@@ -26,7 +26,7 @@ export const translation: GuideTranslation = {
 					type: 'steps',
 					items: [
 						'Abra a aula, na web ou na app do telemóvel. Se se repetir, use **Escolha uma ocorrência** para escolher a data que vai cancelar.',
-						'Na web, abra **Ações do evento**, no topo da aula, e prima **Cancelar esta ocorrência**. Na app do telemóvel, toque no botão **Cancelar esta ocorrência** no ecrã da aula.',
+						'Na web, abra **Ações do evento**, no topo da aula, e prima **Cancelar esta ocorrência**. Na app do telemóvel, abra o menu ⋮, no topo do ecrã da aula, e toque em **Cancelar esta ocorrência**.',
 						'A caixa de diálogo explica que só esta ocorrência é cancelada e que o resto da série não é afetado. Na web, numa aula paga, acrescenta: **Todas as pessoas inscritas nesta ocorrência são reembolsadas na totalidade, seja qual for a política de reembolso.** A caixa de diálogo da app do telemóvel diz sempre: **Quem pagou é reembolsado na totalidade, seja qual for a política de reembolso.**',
 						'Se quiser, adicione um **Motivo (opcional)** e prima de novo **Cancelar esta ocorrência** para confirmar, ou **Manter** para desistir.',
 					],
@@ -95,7 +95,7 @@ export const translation: GuideTranslation = {
 		's0.b1': '414f45f1ba737843',
 		's1.heading': 'f95356ca142cc32c',
 		's1.b0.i0': '84fbddbf25fdc1e6',
-		's1.b0.i1': '561b55ba1684ee16',
+		's1.b0.i1': '96800d16cc07babf',
 		's1.b0.i2': '54bc53bf44bd6084',
 		's1.b0.i3': '4aa8c04940065d46',
 		's1.b1': '0d59321bed0664c0',

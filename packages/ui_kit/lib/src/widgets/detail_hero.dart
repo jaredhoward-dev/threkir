@@ -110,8 +110,8 @@ class DetailParentChip extends StatelessWidget {
 }
 
 /// The top of a detail page's body: an optional [parent] chip, the [title]
-/// beside an optional [leading] avatar or date block, [badges] under the
-/// title, one [meta] row, an optional [description], any [children] the page
+/// (with its [titleMark] straight after the name) beside an optional
+/// [leading] avatar or date block, [badges] under the title, one [meta] row, an optional [description], any [children] the page
 /// needs there, and the page's one primary action as [cta] (or [status] when
 /// the action is not the viewer's to take, such as "Owner").
 ///
@@ -122,6 +122,7 @@ class DetailHero extends StatelessWidget {
     super.key,
     required this.title,
     this.titleMaxLines,
+    this.titleMark,
     this.leading,
     this.badges = const [],
     this.parent,
@@ -142,6 +143,10 @@ class DetailHero extends StatelessWidget {
 
   /// See [PageHeading.maxLines]: for an unbounded name a person typed.
   final int? titleMaxLines;
+
+  /// See [PageHeading.mark]: a verified tick belongs beside the name it
+  /// vouches for, not on a line of its own.
+  final Widget? titleMark;
 
   final Widget? leading;
 
@@ -171,7 +176,7 @@ class DetailHero extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        PageHeading(title, maxLines: titleMaxLines),
+        PageHeading(title, maxLines: titleMaxLines, mark: titleMark),
         if (badges.isNotEmpty) ...[
           const SizedBox(height: AppSpace.xs),
           Wrap(

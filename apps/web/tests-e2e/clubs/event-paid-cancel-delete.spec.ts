@@ -172,6 +172,8 @@ test.describe('organiser cancels or deletes a paid class', () => {
 		await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible({
 			timeout: 10_000
 		});
+		await expect(page.getByRole('button', { name: 'Cancel event' })).toHaveCount(0);
+		await expect(page.getByTestId('cancel-occurrence')).toHaveCount(0);
 		// A one-off has no series to cancel.
 		await openEventActions(page);
 		await expect(page.getByTestId('cancel-series')).toHaveCount(0);

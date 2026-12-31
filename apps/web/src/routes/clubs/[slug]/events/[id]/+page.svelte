@@ -1974,8 +1974,8 @@
 	let canReportEvent = $derived(myUserId != null && event != null && event.author_id !== myUserId);
 	let showReportDialog = $state(false);
 
-	// Everything about the event itself, as opposed to the reader's answer to
-	// it, is a row of one menu in the hero (issue #1631 rule 5).
+	// Everything about the event itself, and every way out of it, is a row of
+	// one menu in the hero (issue #1631 rule 5, decisions § 3609).
 	const pageActions = $derived.by<ActionMenuItem[]>(() => {
 		if (!event) return [];
 		const items: ActionMenuItem[] = [];
@@ -1999,6 +1999,42 @@
 					testid: 'add-series-to-calendar',
 				});
 			}
+		}
+		const open = !isPast && pricingKnown && activeException === null;
+		const signedInBox = open && pricing != null && auth.user != null;
+		const registered = signedInBox && regState === 'already_registered';
+		const paidPlace = registered ? !viewerHasFreePlace : open && pricing == null && viewerHasPaidSlot;
+		if (registered && viewerHasFreePlace) {
+			items.push({
+				id: 'give-up-place',
+				label: m('clubEvent.cantMakeIt'),
+				icon: 'cancel',
+				destructive: true,
+				disabled: givingUpPlace || eventGone,
+				onSelect: askGiveUpPlace,
+				testid: 'give-up-place',
+			});
+		} else if (paidPlace && !refundPending) {
+			items.push({
+				id: 'cancel-registration',
+				label: m('clubEvent.cancelRegistration'),
+				icon: 'cancel',
+				destructive: true,
+				disabled: cancellingRegistration || eventGone,
+				onSelect: askCancelRegistration,
+				testid: 'cancel-registration',
+			});
+		}
+		if (signedInBox && regState === 'sold_out' && offerState.kind === 'waiting') {
+			items.push({
+				id: 'leave-waitlist',
+				label: m('clubEvent.leaveWaitlist'),
+				icon: 'logout',
+				destructive: true,
+				disabled: waitlistBusy || eventGone,
+				onSelect: askLeaveWaitlist,
+				testid: 'leave-waitlist',
+			});
 		}
 		if (isEventOrganiser) {
 			items.push({
@@ -3462,16 +3498,6 @@
 							<span class="material-symbols" aria-hidden="true">hourglass_top</span>
 							{m('clubEvent.refundPending')}
 						</p>
-					{:else}
-						<button
-							type="button"
-							class="btn btn-secondary register-cancel"
-							onclick={askCancelRegistration}
-							aria-disabled={cancellingRegistration || eventGone}
-							data-testid="cancel-registration"
-						>
-							{m('clubEvent.cancelRegistration')}
-						</button>
 					{/if}
 				{/snippet}
 				{#if returnedPayment && pricingKnown && !refundFailed}
@@ -3559,15 +3585,6 @@
 								<span class="material-symbols" aria-hidden="true">check_circle</span>
 								{rsvpStatusLabel('going')}
 							</div>
-							<button
-								type="button"
-								class="btn btn-secondary register-cancel"
-								onclick={askGiveUpPlace}
-								aria-disabled={givingUpPlace || eventGone}
-								data-testid="give-up-place"
-							>
-								{m('clubEvent.cantMakeIt')}
-							</button>
 						{:else if regState === 'already_registered'}
 							{@render paidPlace()}
 						{:else if offerState.kind === 'offered'}
@@ -3596,15 +3613,6 @@
 									<span class="material-symbols" aria-hidden="true">schedule</span>
 									{m('clubEvent.waitlistJoined')}
 								</p>
-								<button
-									type="button"
-									class="btn btn-secondary register-cancel"
-									onclick={askLeaveWaitlist}
-									aria-disabled={waitlistBusy || eventGone}
-									data-testid="leave-waitlist"
-								>
-									{m('clubEvent.leaveWaitlist')}
-								</button>
 							{:else if offerState.kind === 'none' && salesOpen}
 								<button
 									type="button"
@@ -5411,11 +5419,6 @@
 	.register-cta {
 		width: 100%;
 		justify-content: center;
-	}
-	.register-cancel {
-		width: 100%;
-		justify-content: center;
-		font-size: 0.85rem;
 	}
 	.register-status {
 		display: flex;

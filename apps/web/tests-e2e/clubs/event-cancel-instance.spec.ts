@@ -59,9 +59,8 @@ test.describe('/clubs/[slug]/events/[id] — cancel one occurrence', () => {
 		await openEventActions(page);
 		await page.getByTestId('cancel-occurrence').click();
 		await page.getByPlaceholder(/Course flooded/).fill('Marshal shortage');
-		// The confirm button inside the modal shares the trigger's label
-		// ("Cancel this occurrence"), so scope to the open dialog to pick the
-		// modal's confirm rather than the now-background trigger.
+		// The confirm button inside the modal shares the menu row's label
+		// ("Cancel this occurrence"), so scope to the open dialog.
 		await page
 			.getByRole('dialog')
 			.getByRole('button', { name: 'Cancel this occurrence' })

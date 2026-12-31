@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:ui_kit/ui_kit.dart' show IdentityAvatar;
+import 'package:ui_kit/ui_kit.dart' show AppMenuButton, IdentityAvatar;
 
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/preferences.dart';
@@ -311,5 +311,11 @@ void main() {
     expect(find.text(l10n.coachingPendingInvite), findsOneWidget);
     expect(find.byIcon(Icons.copy), findsOneWidget);
     expect(find.byIcon(Icons.ios_share), findsOneWidget);
+    expect(find.byTooltip(l10n.coachingRevoke), findsNothing,
+        reason: 'Revoke is a menu row, not a button on the invite');
+    await tester.ensureVisible(find.byType(AppMenuButton).first);
+    await tester.tap(find.byType(AppMenuButton).first);
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.coachingRevoke), findsOneWidget);
   });
 }

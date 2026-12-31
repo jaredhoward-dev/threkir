@@ -94,13 +94,12 @@ void main() {
         reason: 'Club detail AppBar must check `c.row.isVerified` '
             'before rendering the badge.',
       );
-      // Inline with the title — not in the actions row, not in
-      // the body. Pin the exact placement.
+      // Straight after the name, not on a line of its own under it.
       expect(
-        src.contains('VerifiedBadge(size: 18)'),
+        src.contains(
+            'titleMark: c.row.isVerified ? const VerifiedBadge(size: 20) : null'),
         isTrue,
-        reason: 'AppBar badge must use the 18-dp size for inline-'
-            'with-title sizing.',
+        reason: 'The tick is the hero title mark, beside the club name.',
       );
     });
   });

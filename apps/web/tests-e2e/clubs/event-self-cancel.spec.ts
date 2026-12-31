@@ -3,6 +3,7 @@ import { expect, test } from '../fixtures/test';
 import { getAdminClient } from '../fixtures/local-supabase';
 import { deleteEvent, insertEvent } from '../fixtures/simulate';
 import { USER_A } from '../fixtures/users';
+import { openEventActions } from '../fixtures/event-actions';
 
 /**
  * Buyer self-cancel of a paid event registration (club_events.md slice P2) —
@@ -13,14 +14,14 @@ import { USER_A } from '../fixtures/users';
  * until an operator supplies sk_test_ / whsec_ keys — with none configured the
  * EF returns 503 and the action fails closed. This spec covers everything
  * reachable without a live refund:
- *   (a) a buyer holding a paid + going seat sees the Cancel registration
- *       affordance under the registered badge;
+ *   (a) a buyer holding a paid + going seat has Cancel registration as a
+ *       row of the page's Event actions menu, never a button on the page;
  *   (b) the confirm dialog shows the refundable copy (full_until_24h, far-off
  *       start) and is dismissable without cancelling;
  *   (c) clicking through with no Stripe keys fails closed to an error toast
  *       (never a false success), and the seat is untouched;
  *   (d) an order already mid-refund (refund_initiated_at stamped) shows the
- *       "Refund in progress" badge instead of a live Cancel button;
+ *       "Refund in progress" badge and no Cancel registration row;
  *   (e) an order the bank reversed (status refund_failed, seat already gone)
  *       says so, on a page whose registered block cannot draw because there is
  *       no seat left to draw it for (decisions § 789 + § 825);
@@ -195,8 +196,11 @@ test.describe('paid registration self-cancel (slice P2)', () => {
 		await expect(page.getByRole('heading', { name: title })).toBeVisible({ timeout: 10_000 });
 
 		await expect(page.getByText("You're registered")).toBeVisible();
-		const cancel = page.getByTestId('cancel-registration');
-		await expect(cancel).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Cancel registration' })).toHaveCount(0);
+		await expect(page.getByTestId('cancel-registration')).toHaveCount(0);
+		await openEventActions(page);
+		const cancel = page.getByRole('menu', { name: 'Event actions' }).getByTestId('cancel-registration');
+		await expect(cancel).toHaveAccessibleName('Cancel registration');
 
 		await cancel.click();
 		const dialog = page.getByTestId('cancel-registration-dialog');
@@ -244,8 +248,9 @@ test.describe('paid registration self-cancel (slice P2)', () => {
 
 		await page.goto(`/clubs/${RICHMOND_SLUG}/events/${id}`);
 		await expect(page.getByRole('heading', { name: title })).toBeVisible({ timeout: 10_000 });
-		await expect(page.getByTestId('cancel-registration')).toBeVisible();
 		await expect(page.getByTestId('register-cta')).toHaveCount(0);
+		await openEventActions(page);
+		await expect(page.getByTestId('cancel-registration')).toBeVisible();
 	});
 
 	test('a policy and a price changed after the sale leave the buyer the terms they paid under', async ({ page }) => {
@@ -259,6 +264,7 @@ test.describe('paid registration self-cancel (slice P2)', () => {
 		await page.goto(`/clubs/${RICHMOND_SLUG}/events/${id}`);
 		await expect(page.getByRole('heading', { name: title })).toBeVisible({ timeout: 10_000 });
 		await expect(page.getByTestId('register-refund-policy')).toHaveText(/until 24 hours before/i);
+		await openEventActions(page);
 		await page.getByTestId('cancel-registration').click();
 		await expect(page.getByTestId('cancel-registration-dialog')).toContainText(/refunded (US)?\$22/i);
 	});
@@ -272,6 +278,7 @@ test.describe('paid registration self-cancel (slice P2)', () => {
 		await expect(page.getByRole('heading', { name: title })).toBeVisible({ timeout: 10_000 });
 		await expect(page.getByText("You're registered")).toBeVisible();
 		await expect(page.getByTestId('register-refund-policy')).toHaveText(/until 24 hours before/i);
+		await openEventActions(page);
 		await page.getByTestId('cancel-registration').click();
 		await expect(page.getByTestId('cancel-registration-dialog')).toContainText(/refunded (US)?\$22/i);
 	});
@@ -286,6 +293,7 @@ test.describe('paid registration self-cancel (slice P2)', () => {
 
 		await page.goto(`/clubs/${RICHMOND_SLUG}/events/${id}`);
 		await expect(page.getByRole('heading', { name: title })).toBeVisible({ timeout: 10_000 });
+		await openEventActions(page);
 		await page.getByTestId('cancel-registration').click();
 		const dialog = page.getByTestId('cancel-registration-dialog');
 		await expect(dialog).toContainText(/refunded the rest of what you paid/i);
@@ -303,6 +311,7 @@ test.describe('paid registration self-cancel (slice P2)', () => {
 		await page.goto(`/clubs/${RICHMOND_SLUG}/events/${id}`);
 		await expect(page.getByRole('heading', { name: title })).toBeVisible({ timeout: 10_000 });
 		await expect(page.getByTestId('register-refund-policy')).toHaveCount(0);
+		await openEventActions(page);
 		await page.getByTestId('cancel-registration').click();
 		const dialog = page.getByTestId('cancel-registration-dialog');
 		await expect(dialog).toContainText(/contact the host/i);
@@ -329,6 +338,8 @@ test.describe('paid registration self-cancel (slice P2)', () => {
 		await expect(page.getByRole('heading', { name: title })).toBeVisible({ timeout: 10_000 });
 
 		await expect(page.getByText('Refund in progress')).toBeVisible();
+		await openEventActions(page);
+		await expect(page.getByTestId('delete-event')).toBeVisible();
 		await expect(page.getByTestId('cancel-registration')).toHaveCount(0);
 	});
 
@@ -373,7 +384,9 @@ test.describe('paid registration self-cancel (slice P2)', () => {
 		);
 
 		// The seat is gone, so the registered block cannot draw and the buyer is
-		// never offered a Cancel button for a registration they no longer hold.
+		// never offered a Cancel row for a registration they no longer hold.
+		await openEventActions(page);
+		await expect(page.getByTestId('delete-event')).toBeVisible();
 		await expect(page.getByTestId('cancel-registration')).toHaveCount(0);
 		await expect(page.getByText("You're registered")).toHaveCount(0);
 	});

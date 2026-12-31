@@ -6281,6 +6281,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get clubsNewClub => '新しいクラブ';
 
   @override
+  String get clubsNewClubHint => '一緒に走る仲間のためのクラブを作ります';
+
+  @override
   String get clubsTabBrowse => 'さがす';
 
   @override
@@ -19240,6 +19243,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get challengesCreate => 'チャレンジを作成';
+
+  @override
+  String get challengesCreateHint => '目標と期間を決めて、参加者を募ります';
 
   @override
   String get challengesTitleLabel => 'タイトル';

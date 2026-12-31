@@ -65,7 +65,7 @@ export const translation: GuideTranslation = {
 					type: 'steps',
 					items: [
 						'Ouvrez l\'événement, sur le web ou dans l\'app mobile, et choisissez la date à annuler.',
-						'Sur le web, ouvrez **Actions de l\'événement** en haut de l\'événement et sélectionnez **Annuler cette occurrence**. Dans l\'app mobile, appuyez sur le bouton **Annuler cette occurrence** sur l\'écran de l\'événement.',
+						'Sur le web, ouvrez **Actions de l\'événement** en haut de l\'événement et sélectionnez **Annuler cette occurrence**. Dans l\'app mobile, ouvrez le menu ⋮ en haut de l\'écran de l\'événement et appuyez sur **Annuler cette occurrence**.',
 						'Ajoutez un **Motif (facultatif)**, par exemple un parcours inondé ou un jour férié, et confirmez. Sélectionnez **Conserver** si vous changez d\'avis.',
 					],
 				},
@@ -76,7 +76,7 @@ export const translation: GuideTranslation = {
 				{
 					type: 'note',
 					tone: 'caution',
-					text: 'Pour annuler toutes les dates à venir, sélectionnez **Annuler toute la série**, qui se trouve dans **Actions de l\'événement** sur le web et sous forme de bouton sur l\'écran de l\'événement dans l\'app mobile : la série s\'arrête immédiatement et toutes les personnes ayant répondu pour une date à venir sont prévenues. **Supprimer l\'événement** supprime toutes les occurrences de la série, pas une seule.',
+					text: 'Pour annuler toutes les dates à venir, sélectionnez **Annuler toute la série**, qui se trouve dans **Actions de l\'événement** sur le web et dans le menu ⋮ dans l\'app mobile : la série s\'arrête immédiatement et toutes les personnes ayant répondu pour une date à venir sont prévenues. **Supprimer l\'événement** supprime toutes les occurrences de la série, pas une seule.',
 				},
 				{
 					type: 'note',
@@ -107,10 +107,10 @@ export const translation: GuideTranslation = {
 		's2.heading': 'f95356ca142cc32c',
 		's2.b0': '2836a3e020560d5f',
 		's2.b1.i0': '72b1642f989ac9be',
-		's2.b1.i1': 'cbe87fafd53fcb4b',
+		's2.b1.i1': '85abd1f16ec1ba47',
 		's2.b1.i2': 'fa7eaa32d4fdc37a',
 		's2.b2': '0d7428ca01fe2621',
-		's2.b3': 'd3bced98882784f8',
+		's2.b3': '80dbe0e36b504475',
 		's2.b4': 'dfb7d75cf658eb0a',
 	},
 };

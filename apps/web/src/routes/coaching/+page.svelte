@@ -32,6 +32,7 @@
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
+	import ActionMenu from '#lib/components/ActionMenu.svelte';
 	import CoachAssistConsent from '#lib/components/CoachAssistConsent.svelte';
 	import { coachAssistEnabled } from '#lib/coach/coach_assist_flag.ts';
 	import { handsFocus } from '#lib/util/focus_handoff.ts';
@@ -429,13 +430,23 @@
 								<button class="btn btn-sm btn-outline" onclick={() => copyLink(inv.invite_token)}>
 									{m('coaching.copyLink')}
 								</button>
-								<button
-									class="btn btn-sm btn-danger"
-									onclick={() => (confirmAction = { kind: 'revoke', id: inv.id })}
-									disabled={acting}
-								>
-									{m('coaching.revoke')}
-								</button>
+								<ActionMenu
+									items={[
+										{
+											id: 'revoke',
+											label: m('coaching.revoke'),
+											icon: 'link_off',
+											onSelect: () => (confirmAction = { kind: 'revoke', id: inv.id }),
+											destructive: true,
+											disabled: acting,
+											testid: 'coaching-revoke'
+										}
+									]}
+									label={m('session.menu')}
+									icon="more_horiz"
+									iconOnly
+									testid="coaching-invite-menu"
+								/>
 							</div>
 						</li>
 					{/each}
@@ -455,11 +466,23 @@
 							</div>
 							<div class="link-actions">
 								<a class="btn btn-sm btn-primary" href="/coaching/athletes/{a.user_id}">{m('coaching.review')}</a>
-								<button
-									class="btn btn-sm btn-outline"
-									onclick={() => (confirmAction = { kind: 'remove', link: a })}
-									disabled={acting}>{m('coaching.remove')}</button
-								>
+								<ActionMenu
+									items={[
+										{
+											id: 'remove',
+											label: m('coaching.remove'),
+											icon: 'person_remove',
+											onSelect: () => (confirmAction = { kind: 'remove', link: a }),
+											destructive: true,
+											disabled: acting,
+											testid: 'coaching-remove'
+										}
+									]}
+									label={m('session.menu')}
+									icon="more_horiz"
+									iconOnly
+									testid="coaching-athlete-menu"
+								/>
 							</div>
 						</li>
 					{/each}
@@ -488,11 +511,23 @@
 								<span class="link-sub">{m('coaching.linkedSince', { date: sinceLabel(c.accepted_at) })}</span>
 							</div>
 							<div class="link-actions">
-								<button
-									class="btn btn-sm btn-outline"
-									onclick={() => (confirmAction = { kind: 'leave', link: c })}
-									disabled={acting}>{m('coaching.leave')}</button
-								>
+								<ActionMenu
+									items={[
+										{
+											id: 'leave',
+											label: m('coaching.leave'),
+											icon: 'logout',
+											onSelect: () => (confirmAction = { kind: 'leave', link: c }),
+											destructive: true,
+											disabled: acting,
+											testid: 'coaching-leave'
+										}
+									]}
+									label={m('session.menu')}
+									icon="more_horiz"
+									iconOnly
+									testid="coaching-coach-menu"
+								/>
 							</div>
 						</li>
 						{#if assistOn}
@@ -640,6 +675,7 @@
 	.link-actions {
 		display: flex;
 		flex-wrap: wrap;
+		align-items: center;
 		gap: var(--space-xs);
 	}
 

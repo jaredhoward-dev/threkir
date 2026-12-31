@@ -6867,6 +6867,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get clubsNewClub => 'Nouveau club';
 
   @override
+  String get clubsNewClubHint =>
+      'Créez un club pour les personnes avec qui vous courez';
+
+  @override
   String get clubsTabBrowse => 'Parcourir';
 
   @override
@@ -20860,6 +20864,10 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get challengesCreate => 'Créer un défi';
+
+  @override
+  String get challengesCreateHint =>
+      'Fixez un objectif et des dates pour que d\'autres participent';
 
   @override
   String get challengesTitleLabel => 'Titre';

@@ -111,7 +111,9 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
   bool _loading = true;
   bool _busy = false;
   bool _templatesLoaded = false;
+  bool _templatesLoading = false;
   bool _routesLoaded = false;
+  bool _routesLoading = false;
   // A failed read is an error with Retry, never the empty state, and leaves
   // the tab unloaded so the next visit tries again (issue #1374 FS-3).
   Object? _templatesError;
@@ -589,6 +591,14 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
             targetClubId: c.row.id,
           ),
         ),
+        if (c.isMember && c.viewerRole != 'owner')
+          AppBarAction(
+            key: const Key('club-detail-leave'),
+            icon: const Icon(Icons.logout),
+            label: l10n.clubDetailLeave,
+            destructive: true,
+            onPressed: _busy ? null : _leave,
+          ),
       ],
       body: CollapsingTabHost(
         controller: _tabs,
@@ -647,7 +657,7 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
           imageUrl: c.row.avatarUrl),
       // The verified-official badge disambiguates the authentic operator
       // from squatter or fan clubs holding the same name.
-      badges: [if (c.row.isVerified) const VerifiedBadge(size: 18)],
+      titleMark: c.row.isVerified ? const VerifiedBadge(size: 20) : null,
       meta: [
         if (location != null && location.isNotEmpty)
           DetailMeta(icon: Icons.place, text: location),
@@ -709,24 +719,16 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
     );
   }
 
-  /// The viewer's one action on the club: Join or Request, else Leave.
+  /// Join or Request for a visitor. A member's Leave is a row of the app
+  /// bar menu, never the first control on a club they came to use.
   HeroCta? _ctaFor(AppLocalizations l10n, ClubView c) {
-    if (c.viewerStatus == 'pending') return null;
-    if (!c.isMember) {
-      if (c.joinPolicy == 'invite') return null;
-      return HeroCta(
-        label: c.joinPolicy == 'request'
-            ? l10n.clubDetailRequest
-            : l10n.clubDetailJoin,
-        onPressed: _join,
-        busy: _busy,
-      );
-    }
-    if (c.viewerRole == 'owner') return null;
+    if (c.viewerStatus == 'pending' || c.isMember) return null;
+    if (c.joinPolicy == 'invite') return null;
     return HeroCta(
-      label: l10n.clubDetailLeave,
-      outlined: true,
-      onPressed: _leave,
+      label: c.joinPolicy == 'request'
+          ? l10n.clubDetailRequest
+          : l10n.clubDetailJoin,
+      onPressed: _join,
       busy: _busy,
     );
   }
@@ -1487,8 +1489,9 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
 
   static const _removeAction = '__remove__';
 
+  // A tap sets the index as its animation starts, so the read begins then
+  // and not once the tab has slid in.
   void _onTabChanged() {
-    if (_tabs.indexIsChanging) return;
     if (_tabs.index == 3 && !_routesLoaded) {
       _loadRoutes();
     }
@@ -1499,7 +1502,8 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
 
   Future<void> _loadRoutes() async {
     final c = _club;
-    if (c == null) return;
+    if (c == null || _routesLoading) return;
+    _routesLoading = true;
     try {
       final list = await widget.social.fetchClubRoutes(c.row.id);
       if (!mounted) return;
@@ -1516,6 +1520,8 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
       } else {
         setState(() => _routesError = e);
       }
+    } finally {
+      _routesLoading = false;
     }
   }
 
@@ -1560,26 +1566,33 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
 
   Future<void> _loadTemplates() async {
     final c = _club;
-    if (c == null) return;
+    if (c == null || _templatesLoading) return;
+    _templatesLoading = true;
     try {
-      final list = await widget.training.fetchClubTemplates(c.row.id);
-      final sessions = await widget.apiClient?.fetchClubSessionTemplates(c.row.id) ??
-          const <SessionPlanRow>[];
-      final routines =
-          await widget.apiClient?.fetchClubGymRoutineTemplates(c.row.id) ??
-              const <GymRoutineRow>[];
-      final officialRoutines = await widget.apiClient
-              ?.fetchOfficialGymRoutineIds([for (final r in routines) r.id]) ??
-          const <String>{};
+      final api = widget.apiClient;
+      final plans = widget.training.fetchClubTemplates(c.row.id);
+      final sessions = api?.fetchClubSessionTemplates(c.row.id) ??
+          Future.value(const <SessionPlanRow>[]);
+      final routines = api?.fetchClubGymRoutineTemplates(c.row.id) ??
+          Future.value(const <GymRoutineRow>[]);
+      await Future.wait<void>([plans, sessions, routines]);
+      final routineRows = await routines;
+      final planRows = await plans;
+      final sessionRows = await sessions;
       if (!mounted) return;
       setState(() {
-        _templates = list;
-        _sessionTemplates = sessions;
-        _gymRoutineTemplates = routines;
-        _officialGymRoutineIds = officialRoutines;
+        _templates = planRows;
+        _sessionTemplates = sessionRows;
+        _gymRoutineTemplates = routineRows;
         _templatesLoaded = true;
         _templatesError = null;
       });
+      // The Official badge decorates rows already on screen.
+      final official = await api
+              ?.fetchOfficialGymRoutineIds([for (final r in routineRows) r.id]) ??
+          const <String>{};
+      if (!mounted) return;
+      setState(() => _officialGymRoutineIds = official);
     } catch (e) {
       debugPrint('ClubDetail._loadTemplates failed: $e');
       if (!mounted) return;
@@ -1588,6 +1601,8 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
       } else {
         setState(() => _templatesError = e);
       }
+    } finally {
+      _templatesLoading = false;
     }
   }
 

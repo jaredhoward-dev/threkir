@@ -697,7 +697,7 @@
             "type": "steps",
             "items": [
               "Abre la pestaña **Social** y elige **Clubes**.",
-              "Toca **Nuevo club**.",
+              "Abre el menú ⋮ y toca **Nuevo club**.",
               "Introduce un **Nombre** y, si quieres, una **Descripción (opcional)** y una **Ubicación (opcional)**.",
               "Elige **Público** o **Privado** y luego una **Política de ingreso**: **Abierto: cualquiera se une**, **Solicitud: los administradores aprueban** o **Solo por invitación**.",
               "Toca **Crear**."
@@ -972,7 +972,7 @@
             "type": "steps",
             "items": [
               "Abre el evento, en la web o en la app móvil, y elige la fecha que tienes que cancelar.",
-              "En la web, abre **Acciones del evento**, en la parte superior del evento, y selecciona **Cancelar esta ocurrencia**. En la app móvil, toca el botón **Cancelar esta ocurrencia** en la pantalla del evento.",
+              "En la web, abre **Acciones del evento**, en la parte superior del evento, y selecciona **Cancelar esta ocurrencia**. En la app móvil, abre el menú ⋮, en la parte superior de la pantalla del evento, y toca **Cancelar esta ocurrencia**.",
               "Añade un **Motivo (opcional)**, como un recorrido inundado o un día festivo, y confirma. Selecciona **Mantener** si cambias de opinión."
             ]
           },
@@ -983,7 +983,7 @@
           {
             "type": "note",
             "tone": "caution",
-            "text": "Para cancelar todas las fechas que quedan, selecciona **Cancelar toda la serie**, que está en **Acciones del evento** en la web y es un botón en la pantalla del evento en la app móvil: la serie termina en ese momento y se avisa a todas las personas que respondieron a una fecha próxima. **Eliminar evento** elimina todas las ocurrencias de la serie, no solo una."
+            "text": "Para cancelar todas las fechas que quedan, selecciona **Cancelar toda la serie**, que está en **Acciones del evento** en la web y en el menú ⋮ en la app móvil: la serie termina en ese momento y se avisa a todas las personas que respondieron a una fecha próxima. **Eliminar evento** elimina todas las ocurrencias de la serie, no solo una."
           },
           {
             "type": "note",
@@ -1326,7 +1326,7 @@
             "type": "steps",
             "items": [
               "Abre la clase, en la web o en la app móvil. Si se repite, usa **Elige una ocurrencia** para escoger la fecha que vas a cancelar.",
-              "En la web, abre **Acciones del evento**, en la parte superior de la clase, y pulsa **Cancelar esta ocurrencia**. En la app móvil, toca el botón **Cancelar esta ocurrencia** en la pantalla de la clase.",
+              "En la web, abre **Acciones del evento**, en la parte superior de la clase, y pulsa **Cancelar esta ocurrencia**. En la app móvil, abre el menú ⋮, en la parte superior de la pantalla de la clase, y toca **Cancelar esta ocurrencia**.",
               "El cuadro de diálogo explica que solo se cancela esta ocurrencia y que el resto de la serie no se ve afectado. En la web, en una clase de pago añade: **Todas las personas inscritas en esta ocurrencia reciben el reembolso completo, sea cual sea la política de reembolso.** El cuadro de diálogo de la app móvil siempre dice: **Quien haya pagado recibe el reembolso completo, sea cual sea la política de reembolso.**",
               "Si quieres, añade un **Motivo (opcional)** y vuelve a pulsar **Cancelar esta ocurrencia** para confirmar, o **Mantener** para echarte atrás."
             ]
@@ -1817,7 +1817,7 @@
           {
             "type": "steps",
             "items": [
-              "Abre el evento en la web. Donde dice **Estás inscrito**, pulsa **Cancelar inscripción**.",
+              "Abre el evento en la web, donde dice **Estás inscrito**. Abre **Acciones del evento**, en la parte superior del evento, y elige **Cancelar inscripción**.",
               "Lee el cuadro de diálogo. Dentro del plazo de reembolso indica que se te reembolsará en tu método de pago original y que tu plaza queda libre para alguien de la lista de espera.",
               "Pulsa **Cancelar inscripción** para continuar, o **Conservar mi plaza** para echarte atrás."
             ]
@@ -1946,7 +1946,7 @@
           },
           {
             "type": "p",
-            "text": "¿Has cambiado de opinión mientras esperas? Pulsa **Salir de la lista de espera**. Te avisa de que perderás tu puesto en la cola; si vuelves a apuntarte más tarde, pasas al final. Si ya se te está guardando una plaza y no la quieres, deja que la reserva caduque."
+            "text": "¿Has cambiado de opinión mientras esperas? Abre **Acciones del evento**, en la parte superior del evento, y elige **Salir de la lista de espera**. Te avisa de que perderás tu puesto en la cola; si vuelves a apuntarte más tarde, pasas al final. Si ya se te está guardando una plaza y no la quieres, deja que la reserva caduque."
           }
         ]
       },

@@ -26,7 +26,8 @@ test.describe('/plans abandon confirm', () => {
 		await page.goto('/plans');
 		const card = page.locator('.card', { hasText: 'Richmond Half 2026' });
 		await expect(card).toBeVisible({ timeout: 10_000 });
-		await card.getByRole('button', { name: 'Abandon' }).click();
+		await card.getByTestId('plan-card-menu-trigger').click();
+		await card.getByTestId('plan-abandon').click();
 		const dialog = page.locator('.modal', { hasText: 'Abandon plan' });
 		await expect(dialog).toBeVisible({ timeout: 5_000 });
 		return dialog;

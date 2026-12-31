@@ -38,6 +38,8 @@
 	import RoutineEditor from '#lib/components/RoutineEditor.svelte';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 	import DeleteItemDialog from '#lib/components/DeleteItemDialog.svelte';
+	import ActionMenu from '#lib/components/ActionMenu.svelte';
+	import type { ActionMenuItem } from '#lib/util/action_menu.ts';
 	import GymWorkoutReview from '#lib/components/GymWorkoutReview.svelte';
 	import type { NextTargetHint } from '#lib/gym/gym_session_types.ts';
 	import { reviewFromMetadata } from '#lib/gym/gym_workout_review.ts';
@@ -67,6 +69,16 @@
 	let notFound = $state(false);
 	let editing = $state(false);
 	let confirmingDelete = $state(false);
+	const workoutActions = $derived<ActionMenuItem[]>([
+		{
+			id: 'delete',
+			label: t('gym.delete'),
+			icon: 'delete',
+			destructive: true,
+			onSelect: () => (confirmingDelete = true),
+			testid: 'gym-delete'
+		}
+	]);
 	let confirmingShare = $state(false);
 	let savingAsRoutine = $state(false);
 	let repeating = $state(false);
@@ -461,10 +473,13 @@
 						<span class="material-symbols" aria-hidden="true">edit</span>
 						{t('gym.edit')}
 					</button>
-					<button class="btn btn-danger btn-sm" onclick={() => (confirmingDelete = true)}>
-						<span class="material-symbols" aria-hidden="true">delete</span>
-						{t('gym.delete')}
-					</button>
+					<ActionMenu
+						items={workoutActions}
+						label={t('session.menu')}
+						icon="more_horiz"
+						buttonClass="btn btn-secondary btn-sm"
+						testid="gym-actions"
+					/>
 				{/if}
 			{/snippet}
 		</PageHeader>

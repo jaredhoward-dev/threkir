@@ -69,13 +69,15 @@ test.describe('/coaching — coach side', () => {
 
 		// Remove now routes through the shared ConfirmDialog (was a native
 		// confirm()). Cancel keeps the athlete; confirming removes them.
-		await page.getByRole('button', { name: 'Remove' }).first().click();
+		await page.getByTestId('coaching-athlete-menu-trigger').first().click();
+		await page.getByTestId('coaching-remove').click();
 		const dialog = page.locator('.modal', { hasText: 'Remove' });
 		await expect(dialog).toBeVisible({ timeout: 10_000 });
 		await dialog.getByRole('button', { name: 'Cancel' }).click();
 		await expect(athleteLink.first()).toBeVisible();
 
-		await page.getByRole('button', { name: 'Remove' }).first().click();
+		await page.getByTestId('coaching-athlete-menu-trigger').first().click();
+		await page.getByTestId('coaching-remove').click();
 		await dialog.getByRole('button', { name: 'Remove' }).click();
 		await expect(athleteLink).toHaveCount(0, { timeout: 10_000 });
 	});
@@ -143,8 +145,12 @@ test.describe('/coaching — coach side', () => {
 		await page.getByRole('button', { name: 'Invite an athlete' }).click();
 		await expect(page.getByText('Pending invite')).toBeVisible({ timeout: 10_000 });
 
-		// Revoke now routes through the shared ConfirmDialog.
-		await page.getByRole('button', { name: 'Revoke' }).first().click();
+		// Revoke is a row of the invite's menu, never a button beside Copy
+		// link, and routes through the shared ConfirmDialog.
+		await expect(page.getByRole('button', { name: 'Copy link' })).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Revoke' })).toHaveCount(0);
+		await page.getByTestId('coaching-invite-menu-trigger').first().click();
+		await page.getByTestId('coaching-revoke').click();
 		const dialog = page.locator('.modal', { hasText: 'Revoke' });
 		await expect(dialog).toBeVisible({ timeout: 10_000 });
 		await dialog.getByRole('button', { name: 'Revoke' }).click();

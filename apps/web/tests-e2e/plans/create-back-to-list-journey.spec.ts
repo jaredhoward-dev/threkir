@@ -97,25 +97,29 @@ test.describe('/plans — create then back to the list', () => {
 				'the plan just created must be in the list "All plans" returns to'
 			).toBeVisible({ timeout: 10_000 });
 			await expect(card).toContainText(name);
-			await expect(card.getByRole('button', { name: 'Abandon', exact: true })).toBeVisible();
+			await card.getByTestId('plan-card-menu-trigger').click();
+			await expect(card.getByTestId('plan-abandon')).toBeVisible();
+			await page.keyboard.press('Escape');
 
 			// The replaced seed plan is no longer the active one.
-			await expect(
-				page
-					.locator(`.card:has(a.card-link[href="/plans/${SEED_PLAN_ID}"])`)
-					.getByRole('button', { name: 'Abandon', exact: true })
-			).toHaveCount(0);
+			const seed = page.locator(`.card:has(a.card-link[href="/plans/${SEED_PLAN_ID}"])`);
+			await seed.getByTestId('plan-card-menu-trigger').click();
+			await expect(seed.getByTestId('plan-delete')).toBeVisible();
+			await expect(seed.getByTestId('plan-abandon')).toHaveCount(0);
+			await page.keyboard.press('Escape');
 		});
 
 		await test.step('abandon then delete the new plan from its card', async () => {
 			const card = page.locator(`.card:has(a.card-link[href="/plans/${plantedPlanId}"])`);
-			await card.getByRole('button', { name: 'Abandon', exact: true }).click();
+			await card.getByTestId('plan-card-menu-trigger').click();
+			await card.getByTestId('plan-abandon').click();
 			const abandon = page.locator('.modal', { hasText: 'Abandon plan' });
 			await expect(abandon).toBeVisible({ timeout: 5_000 });
 			await abandon.getByRole('button', { name: 'Abandon', exact: true }).click();
 			await expect(abandon).toHaveCount(0);
 
-			await card.getByRole('button', { name: 'Delete', exact: true }).click();
+			await card.getByTestId('plan-card-menu-trigger').click();
+			await card.getByTestId('plan-delete').click();
 			const del = page.locator('.modal', { hasText: 'Delete plan' });
 			await expect(del).toBeVisible({ timeout: 5_000 });
 			await del.getByRole('button', { name: 'Delete', exact: true }).click();

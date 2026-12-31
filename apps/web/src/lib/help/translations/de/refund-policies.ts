@@ -47,7 +47,7 @@ export const translation: GuideTranslation = {
 				{
 					type: 'steps',
 					items: [
-						'Öffne das Event im Web. Wo **Du bist angemeldet** steht, drücke **Anmeldung stornieren**.',
+						'Öffne das Event im Web, wo **Du bist angemeldet** steht. Öffne oben im Event **Aktionen für das Event** und wähle **Anmeldung stornieren**.',
 						'Lies den Dialog. Innerhalb der Erstattungsfrist steht dort, dass du das Geld auf dein ursprüngliches Zahlungsmittel zurückbekommst und dein Platz für jemanden auf der Warteliste frei wird.',
 						'Drücke **Anmeldung stornieren**, um fortzufahren, oder **Platz behalten**, um abzubrechen.',
 					],
@@ -94,7 +94,7 @@ export const translation: GuideTranslation = {
 		's1.b2': 'f6431402b8fb3d47',
 		's1.b3': '2ba18e4b6ad11943',
 		's2.heading': '75a59fd46f7b58e9',
-		's2.b0.i0': '6acdfa50019e0f37',
+		's2.b0.i0': '39218ebb68dcc4cb',
 		's2.b0.i1': '46cf562b1c2b6db6',
 		's2.b0.i2': '769ffd95161fd1d5',
 		's2.b1': '36a76c72aba97bcd',

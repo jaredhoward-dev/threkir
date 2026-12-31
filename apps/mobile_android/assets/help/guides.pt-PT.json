@@ -697,7 +697,7 @@
             "type": "steps",
             "items": [
               "Abra o separador **Social** e escolha **Clubes**.",
-              "Toque em **Novo clube**.",
+              "Abra o menu ⋮ e toque em **Novo clube**.",
               "Introduza um **Nome** e, opcionalmente, uma **Descrição (opcional)** e uma **Localização (opcional)**.",
               "Escolha **Público** ou **Privado** e depois uma **Política de adesão**: **Aberto — qualquer um entra**, **Pedido — os administradores aprovam** ou **Apenas por convite**.",
               "Toque em **Criar**."
@@ -972,7 +972,7 @@
             "type": "steps",
             "items": [
               "Abra o evento, na web ou na app do telemóvel, e escolha a data que precisa de cancelar.",
-              "Na web, abra **Ações do evento**, no topo do evento, e selecione **Cancelar esta ocorrência**. Na app do telemóvel, toque no botão **Cancelar esta ocorrência** no ecrã do evento.",
+              "Na web, abra **Ações do evento**, no topo do evento, e selecione **Cancelar esta ocorrência**. Na app do telemóvel, abra o menu ⋮, no topo do ecrã do evento, e toque em **Cancelar esta ocorrência**.",
               "Adicione um **Motivo (opcional)**, como um percurso inundado ou um feriado, e confirme. Selecione **Manter** se mudar de ideias."
             ]
           },
@@ -983,7 +983,7 @@
           {
             "type": "note",
             "tone": "caution",
-            "text": "Para cancelar todas as datas que faltam, selecione **Cancelar a série inteira**, que está em **Ações do evento** na web e é um botão no ecrã do evento na app do telemóvel: a série termina nesse momento e todas as pessoas que responderam a uma data futura são avisadas. **Eliminar evento** remove todas as ocorrências da série, não apenas uma."
+            "text": "Para cancelar todas as datas que faltam, selecione **Cancelar a série inteira**, que está em **Ações do evento** na web e no menu ⋮ na app do telemóvel: a série termina nesse momento e todas as pessoas que responderam a uma data futura são avisadas. **Eliminar evento** remove todas as ocorrências da série, não apenas uma."
           },
           {
             "type": "note",
@@ -1326,7 +1326,7 @@
             "type": "steps",
             "items": [
               "Abra a aula, na web ou na app do telemóvel. Se se repetir, use **Escolha uma ocorrência** para escolher a data que vai cancelar.",
-              "Na web, abra **Ações do evento**, no topo da aula, e prima **Cancelar esta ocorrência**. Na app do telemóvel, toque no botão **Cancelar esta ocorrência** no ecrã da aula.",
+              "Na web, abra **Ações do evento**, no topo da aula, e prima **Cancelar esta ocorrência**. Na app do telemóvel, abra o menu ⋮, no topo do ecrã da aula, e toque em **Cancelar esta ocorrência**.",
               "A caixa de diálogo explica que só esta ocorrência é cancelada e que o resto da série não é afetado. Na web, numa aula paga, acrescenta: **Todas as pessoas inscritas nesta ocorrência são reembolsadas na totalidade, seja qual for a política de reembolso.** A caixa de diálogo da app do telemóvel diz sempre: **Quem pagou é reembolsado na totalidade, seja qual for a política de reembolso.**",
               "Se quiser, adicione um **Motivo (opcional)** e prima de novo **Cancelar esta ocorrência** para confirmar, ou **Manter** para desistir."
             ]
@@ -1817,7 +1817,7 @@
           {
             "type": "steps",
             "items": [
-              "Abra o evento na web. Onde diz **Inscrição feita**, prima **Cancelar inscrição**.",
+              "Abra o evento na web, onde diz **Inscrição feita**. Abra **Ações do evento**, no topo do evento, e escolha **Cancelar inscrição**.",
               "Leia a caixa de diálogo. Dentro do prazo de reembolso, indica que será reembolsado no seu método de pagamento original e que o seu lugar fica disponível para alguém na lista de espera.",
               "Prima **Cancelar inscrição** para avançar, ou **Manter o meu lugar** para desistir."
             ]
@@ -1946,7 +1946,7 @@
           },
           {
             "type": "p",
-            "text": "Mudou de ideias enquanto ainda espera? Prima **Sair da lista de espera**. É avisado de que perderá o seu lugar na fila; se voltar a entrar mais tarde, passa para o fim. Se já tiver um lugar reservado e não o quiser, basta deixar a reserva expirar."
+            "text": "Mudou de ideias enquanto ainda espera? Abra **Ações do evento**, no topo do evento, e escolha **Sair da lista de espera**. É avisado de que perderá o seu lugar na fila; se voltar a entrar mais tarde, passa para o fim. Se já tiver um lugar reservado e não o quiser, basta deixar a reserva expirar."
           }
         ]
       },

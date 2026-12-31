@@ -26,7 +26,7 @@ export const translation: GuideTranslation = {
 					type: 'steps',
 					items: [
 						'Abre la clase, en la web o en la app móvil. Si se repite, usa **Elige una ocurrencia** para escoger la fecha que vas a cancelar.',
-						'En la web, abre **Acciones del evento**, en la parte superior de la clase, y pulsa **Cancelar esta ocurrencia**. En la app móvil, toca el botón **Cancelar esta ocurrencia** en la pantalla de la clase.',
+						'En la web, abre **Acciones del evento**, en la parte superior de la clase, y pulsa **Cancelar esta ocurrencia**. En la app móvil, abre el menú ⋮, en la parte superior de la pantalla de la clase, y toca **Cancelar esta ocurrencia**.',
 						'El cuadro de diálogo explica que solo se cancela esta ocurrencia y que el resto de la serie no se ve afectado. En la web, en una clase de pago añade: **Todas las personas inscritas en esta ocurrencia reciben el reembolso completo, sea cual sea la política de reembolso.** El cuadro de diálogo de la app móvil siempre dice: **Quien haya pagado recibe el reembolso completo, sea cual sea la política de reembolso.**',
 						'Si quieres, añade un **Motivo (opcional)** y vuelve a pulsar **Cancelar esta ocurrencia** para confirmar, o **Mantener** para echarte atrás.',
 					],
@@ -95,7 +95,7 @@ export const translation: GuideTranslation = {
 		's0.b1': '414f45f1ba737843',
 		's1.heading': 'f95356ca142cc32c',
 		's1.b0.i0': '84fbddbf25fdc1e6',
-		's1.b0.i1': '561b55ba1684ee16',
+		's1.b0.i1': '96800d16cc07babf',
 		's1.b0.i2': '54bc53bf44bd6084',
 		's1.b0.i3': '4aa8c04940065d46',
 		's1.b1': '0d59321bed0664c0',

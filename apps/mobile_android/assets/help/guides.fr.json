@@ -697,7 +697,7 @@
             "type": "steps",
             "items": [
               "Ouvrez l'onglet **Social** et choisissez **Clubs**.",
-              "Touchez **Nouveau club**.",
+              "Ouvrez le menu ⋮ et touchez **Nouveau club**.",
               "Saisissez un **Nom** et, si vous le souhaitez, une **Description (facultatif)** et un **Lieu (facultatif)**.",
               "Choisissez **Public** ou **Privé**, puis une **Politique d'adhésion** : **Ouvert — tout le monde rejoint**, **Demande — les admins approuvent** ou **Sur invitation**.",
               "Touchez **Créer**."
@@ -972,7 +972,7 @@
             "type": "steps",
             "items": [
               "Ouvrez l'événement, sur le web ou dans l'app mobile, et choisissez la date à annuler.",
-              "Sur le web, ouvrez **Actions de l'événement** en haut de l'événement et sélectionnez **Annuler cette occurrence**. Dans l'app mobile, appuyez sur le bouton **Annuler cette occurrence** sur l'écran de l'événement.",
+              "Sur le web, ouvrez **Actions de l'événement** en haut de l'événement et sélectionnez **Annuler cette occurrence**. Dans l'app mobile, ouvrez le menu ⋮ en haut de l'écran de l'événement et appuyez sur **Annuler cette occurrence**.",
               "Ajoutez un **Motif (facultatif)**, par exemple un parcours inondé ou un jour férié, et confirmez. Sélectionnez **Conserver** si vous changez d'avis."
             ]
           },
@@ -983,7 +983,7 @@
           {
             "type": "note",
             "tone": "caution",
-            "text": "Pour annuler toutes les dates à venir, sélectionnez **Annuler toute la série**, qui se trouve dans **Actions de l'événement** sur le web et sous forme de bouton sur l'écran de l'événement dans l'app mobile : la série s'arrête immédiatement et toutes les personnes ayant répondu pour une date à venir sont prévenues. **Supprimer l'événement** supprime toutes les occurrences de la série, pas une seule."
+            "text": "Pour annuler toutes les dates à venir, sélectionnez **Annuler toute la série**, qui se trouve dans **Actions de l'événement** sur le web et dans le menu ⋮ dans l'app mobile : la série s'arrête immédiatement et toutes les personnes ayant répondu pour une date à venir sont prévenues. **Supprimer l'événement** supprime toutes les occurrences de la série, pas une seule."
           },
           {
             "type": "note",
@@ -1326,7 +1326,7 @@
             "type": "steps",
             "items": [
               "Ouvrez le cours, sur le web ou dans l'app mobile. S'il se répète, utilisez **Choisir une occurrence** pour sélectionner la date que vous annulez.",
-              "Sur le web, ouvrez **Actions de l'événement** en haut du cours et appuyez sur **Annuler cette occurrence**. Dans l'app mobile, appuyez sur le bouton **Annuler cette occurrence** sur l'écran du cours.",
+              "Sur le web, ouvrez **Actions de l'événement** en haut du cours et appuyez sur **Annuler cette occurrence**. Dans l'app mobile, ouvrez le menu ⋮ en haut de l'écran du cours et appuyez sur **Annuler cette occurrence**.",
               "La boîte de dialogue explique que seule cette occurrence est annulée et que le reste de la série n'est pas touché. Sur le web, pour un cours payant, elle ajoute : **Toutes les personnes inscrites à cette occurrence sont remboursées intégralement, quelle que soit la politique de remboursement.** Dans l'app mobile, elle indique toujours : **Toute personne ayant payé est remboursée intégralement, quelle que soit la politique de remboursement.**",
               "Ajoutez si vous le souhaitez un **Motif (facultatif)**, puis appuyez de nouveau sur **Annuler cette occurrence** pour confirmer, ou sur **Conserver** pour renoncer."
             ]
@@ -1817,7 +1817,7 @@
           {
             "type": "steps",
             "items": [
-              "Ouvrez l'événement sur le web. Là où s'affiche **Vous êtes inscrit**, appuyez sur **Annuler l'inscription**.",
+              "Ouvrez l'événement sur le web, là où s'affiche **Vous êtes inscrit**. Ouvrez **Actions de l'événement** en haut de l'événement et choisissez **Annuler l'inscription**.",
               "Lisez la boîte de dialogue. Dans le délai de remboursement, elle indique que vous serez remboursé sur votre moyen de paiement d'origine et que votre place se libère pour une personne de la liste d'attente.",
               "Appuyez sur **Annuler l'inscription** pour confirmer, ou sur **Garder ma place** pour renoncer."
             ]
@@ -1946,7 +1946,7 @@
           },
           {
             "type": "p",
-            "text": "Vous avez changé d'avis pendant que vous attendez encore ? Appuyez sur **Quitter la liste d'attente**. L'app vous prévient que vous perdrez votre place dans la file ; si vous la rejoignez plus tard, vous passez en fin de file. Si une place vous est déjà réservée et que vous n'en voulez pas, laissez simplement la réservation expirer."
+            "text": "Vous avez changé d'avis pendant que vous attendez encore ? Ouvrez **Actions de l'événement** en haut de l'événement et choisissez **Quitter la liste d'attente**. L'app vous prévient que vous perdrez votre place dans la file ; si vous la rejoignez plus tard, vous passez en fin de file. Si une place vous est déjà réservée et que vous n'en voulez pas, laissez simplement la réservation expirer."
           }
         ]
       },

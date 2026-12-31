@@ -29,6 +29,7 @@
 
 	import RunSurfaceTabs from '#lib/components/RunSurfaceTabs.svelte';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
+	import ActionMenu from '#lib/components/ActionMenu.svelte';
 	import MetricLabel from '#lib/components/MetricLabel.svelte';
 	import PlanEditor from '#lib/components/PlanEditor.svelte';
 	import PlanDraftsFromApps from '#lib/components/PlanDraftsFromApps.svelte';
@@ -205,7 +206,8 @@
 
 	/// A paused plan is still a plan the runner has not finished with, so it
 	/// can be abandoned like an active one; only a plan that is already over
-	/// (completed or abandoned) offers Delete. One action per card.
+	/// (completed or abandoned) offers Delete. One action per card, a row of
+	/// the card's menu.
 	function canAbandon(p: TrainingPlan): boolean {
 		return p.status === 'active' || p.status === 'paused';
 	}
@@ -434,9 +436,9 @@
 				{const isUpcoming = $derived(isActive && p.start_date > todayISO())}
 				{const week = $derived(isActive ? currentWeek(p) : null)}
 				{const pct = $derived(isActive ? calendarPct(p) : null)}
-				<!-- The card is not itself a link: it holds Abandon / Delete, and a
-				     button inside an <a> is an interactive element nested in another.
-				     The title link stretches over the card instead (.card-link::after). -->
+				<!-- The card is not itself a link: it holds a menu, and a button
+				     inside an <a> is an interactive element nested in another. The
+				     title link stretches over the card instead (.card-link::after). -->
 				<div class={['card', { 'card-active': isActive }]}>
 					<div class="card-head">
 						<h3><a class="card-link" href="/plans/{p.id}">{p.name}</a></h3>
@@ -451,6 +453,33 @@
 								{statusLabel(p.status)}
 							</span>
 						{/if}
+						<div class="card-menu">
+							<ActionMenu
+								items={[
+									canAbandon(p)
+										? {
+												id: 'abandon',
+												label: m('plansPage.abandon'),
+												icon: 'cancel',
+												onSelect: () => abandon(p),
+												destructive: true,
+												testid: 'plan-abandon'
+											}
+										: {
+												id: 'delete',
+												label: m('plansPage.delete'),
+												icon: 'delete',
+												onSelect: () => remove(p),
+												destructive: true,
+												testid: 'plan-delete'
+											}
+								]}
+								label={m('session.menu')}
+								icon="more_horiz"
+								iconOnly
+								testid="plan-card-menu"
+							/>
+						</div>
 					</div>
 
 					<div class="hero">
@@ -498,22 +527,6 @@
 							</div>
 						</div>
 					{/if}
-
-					<div class="card-actions">
-						{#if canAbandon(p)}
-							<button
-								class="card-action-btn"
-								type="button"
-								onclick={() => abandon(p)}>{m('plansPage.abandon')}</button
-							>
-						{:else}
-							<button
-								class="card-action-btn danger"
-								type="button"
-								onclick={() => remove(p)}>{m('plansPage.delete')}</button
-							>
-						{/if}
-					</div>
 				</div>
 			{/each}
 		</div>
@@ -716,12 +729,22 @@
 		gap: var(--space-sm);
 	}
 	.card-head h3 {
+		flex: 1;
 		font-size: 1.1rem;
 		font-weight: 700;
 		line-height: 1.25;
 		min-width: 0;
 		overflow: hidden;
 		text-overflow: ellipsis;
+	}
+	/* Above the title link's stretched ::after, and pulled into the card's
+	   padding so its tap target does not make the heading row taller. */
+	.card-menu {
+		position: relative;
+		z-index: 1;
+		flex: none;
+		margin-block: -0.75rem;
+		margin-inline-end: calc(var(--space-sm) * -1);
 	}
 
 	.badge {
@@ -832,38 +855,6 @@
 		background: var(--color-primary);
 		border-radius: 9999px;
 		transition: width var(--transition-base);
-	}
-
-	.card-actions {
-		position: relative;
-		z-index: 1;
-		display: flex;
-		justify-content: flex-end;
-		margin-top: auto;
-	}
-	.card-action-btn {
-		background: transparent;
-		border: 1px solid var(--color-border);
-		color: var(--color-text-secondary);
-		font: inherit;
-		font-weight: 600;
-		font-size: 0.8rem;
-		cursor: pointer;
-		padding: var(--space-xs) var(--space-md);
-		border-radius: var(--radius-md);
-		transition: background var(--transition-fast),
-			border-color var(--transition-fast),
-			color var(--transition-fast);
-	}
-	.card-action-btn:hover {
-		background: var(--color-primary-light);
-		border-color: var(--color-primary);
-		color: var(--color-primary);
-	}
-	.card-action-btn.danger:hover {
-		background: var(--color-danger-light);
-		border-color: var(--color-danger);
-		color: var(--color-danger-text);
 	}
 
 	.starters {
