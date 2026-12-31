@@ -197,6 +197,51 @@ test.describe('run reactions, comment likes and mentions', () => {
 		}
 	});
 
+	test('a mention search that fails says so under the field, and Retry offers the runner', async ({
+		browser,
+		mockRoute,
+	}) => {
+		const ctx = await browser.newContext({ storageState: USER_B.storageStatePath });
+		await acceptCookieConsent(ctx);
+		const page = await ctx.newPage();
+		try {
+			await mockRoute(page, '**/functions/v1/clip-public-track', (route) =>
+				route.fulfill({ status: 200, contentType: 'application/json', body: '{"points":[]}' }),
+			);
+			let fail = true;
+			await mockRoute(page, '**/rest/v1/rpc/search_user_profiles*', (route) =>
+				fail
+					? route.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"boom"}' })
+					: route.continue(),
+			);
+			await page.goto(`/share/run/${RUNNER_PUBLIC_RUN_ID}`);
+			const composer = page.locator('.composer textarea');
+			await expect(composer).toBeVisible({ timeout: 10_000 });
+			const failed = page.locator('.composer [data-testid="mention-failed"]');
+			await expect(failed.getByRole('status')).toHaveText('');
+			await composer.click();
+			await composer.pressSequentially('@morgan_e2e');
+			await expect(failed.getByRole('status')).toHaveText("Couldn't search for people to mention.", {
+				timeout: 10_000,
+			});
+			await expect(page.getByTestId('mention-suggestions')).toHaveCount(0);
+
+			fail = false;
+			await page.keyboard.press('Tab');
+			const retry = failed.getByRole('button', { name: 'Retry' });
+			await expect(retry).toBeFocused();
+			await page.keyboard.press('Enter');
+			await expect(
+				page.locator('[data-testid="mention-suggestions"] button').filter({ hasText: `@${MORGAN_HANDLE}` }),
+			).toBeVisible({ timeout: 10_000 });
+			await expect(retry).toHaveCount(0);
+			await expect(composer).toBeFocused();
+			await expect(composer).toHaveValue('@morgan_e2e');
+		} finally {
+			await ctx.close();
+		}
+	});
+
 	test('un-reacting and unliking delete the rows and clear the counts', async ({ browser, mockRoute }) => {
 		const commentId = await insertComment({
 			run_id: RUNNER_PUBLIC_RUN_ID,

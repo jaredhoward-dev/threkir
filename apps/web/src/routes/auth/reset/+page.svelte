@@ -120,28 +120,26 @@
 			{/if}
 
 			<form class="reset-form" onsubmit={handleSubmit}>
-				<label for="reset-password" class="visually-hidden">
-					{m('authReset.newPasswordPlaceholder')}
-				</label>
-				<PasswordInput
-					id="reset-password"
-					bind:value={password}
-					placeholder={m('authReset.newPasswordPlaceholder')}
-					required
-					minlength={PASSWORD_MIN_LENGTH}
-					autocomplete="new-password"
-				/>
-				<label for="reset-confirm-password" class="visually-hidden">
-					{m('authReset.confirmPasswordPlaceholder')}
-				</label>
-				<PasswordInput
-					id="reset-confirm-password"
-					bind:value={confirmPassword}
-					placeholder={m('authReset.confirmPasswordPlaceholder')}
-					required
-					minlength={PASSWORD_MIN_LENGTH}
-					autocomplete="new-password"
-				/>
+				<div class="reset-field">
+					<label for="reset-password" class="reset-label">{m('authReset.newPasswordLabel')}</label>
+					<PasswordInput
+						id="reset-password"
+						bind:value={password}
+						required
+						minlength={PASSWORD_MIN_LENGTH}
+						autocomplete="new-password"
+					/>
+				</div>
+				<div class="reset-field">
+					<label for="reset-confirm-password" class="reset-label">{m('authReset.confirmPasswordLabel')}</label>
+					<PasswordInput
+						id="reset-confirm-password"
+						bind:value={confirmPassword}
+						required
+						minlength={PASSWORD_MIN_LENGTH}
+						autocomplete="new-password"
+					/>
+				</div>
 				<button type="submit" class="btn btn-primary reset-cta" aria-disabled={busy}>
 					{busy ? m('authReset.updating') : m('authReset.updateButton')}
 				</button>
@@ -206,6 +204,20 @@
 		flex-direction: column;
 		gap: var(--space-sm);
 		text-align: start;
+	}
+
+	.reset-field {
+		display: flex;
+		flex-direction: column;
+		gap: 0.35rem;
+		width: 100%;
+		text-align: start;
+	}
+
+	.reset-label {
+		font-size: 0.9rem;
+		font-weight: 600;
+		color: var(--color-text);
 	}
 
 	.reset-cta {

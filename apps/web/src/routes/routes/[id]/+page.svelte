@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { charLimit } from '#lib/util/char_limit.svelte.ts';
-	import { routeBackLink } from '#lib/explore/legacy_redirects.ts';
+	import { routeBackLink, routeBackPops } from '#lib/explore/legacy_redirects.ts';
+	import { lastDeparture } from '#lib/util/nav_departure.ts';
 	import SectionHeader from '#lib/components/SectionHeader.svelte';
 	import HelpLink from '#lib/components/help/HelpLink.svelte';
 	import { siteOrigin } from '#lib/core/site_url.ts';
@@ -14,7 +15,7 @@
 	import { toRouteGpxWithMarkers, type GpxAttribution, type RouteGpxMarker } from '#lib/routes/route_gpx.ts';
 	import { fetchClippedRouteForViewer, fetchRouteById, fetchParkCourseCredit, fetchRouteCourseAttribution, fetchRouteMarkers, getRouteReviews, upsertRouteReview, deleteRouteReview, updateRouteTags, updateRouteDetails, setRoutePublic, setRouteStar, audienceSharingEnabled, fetchShares, deleteRoute, fetchRouteDeleteImpact } from '#lib/core/data.ts';
 	import { routeDeleteImpactLines } from '#lib/routes/route_delete_impact.ts';
-	import { goto } from '$app/navigation';
+	import { afterNavigate, goto, replaceState } from '$app/navigation';
 	import { page } from '$app/state';
 	import AudienceDialog from '#lib/components/AudienceDialog.svelte';
 	import OfficialBadge from '#lib/components/OfficialBadge.svelte';
@@ -153,7 +154,7 @@
 		const url = new URL(page.url.href);
 		if (on) url.searchParams.set('dir', 'reverse');
 		else url.searchParams.delete('dir');
-		void goto(`${url.pathname}${url.search}`, { replace: true, reset: false });
+		void goto(`${url.pathname}${url.search}`, { replace: true, reset: false, state: page.state });
 	}
 
 	const oneSpot = $derived(startFinishShareSpot({ line: savedLine }));
@@ -967,15 +968,32 @@
 	// Send the back link wherever the user came from: My routes by default,
 	// the Explore they left (plain, or under the Routes tab) when Explore's
 	// route card said so. The params are preferred to document.referrer,
-	// which some Referrer-Policy configurations strip.
+	// which some Referrer-Policy configurations strip. When the entry behind
+	// this one is that Explore view, a click goes back in history so its
+	// search, filters and open card are kept (decisions § 3641).
 	let backHref = $state('/routes');
-	let fromExploreNav = $state(false);
-	let backLabel = $derived(fromExploreNav ? m('routeDetail.backExplore') : m('routeDetail.backRoutes'));
-	onMount(() => {
-		const back = routeBackLink(new URLSearchParams(window.location.search), document.referrer, window.location.origin);
+	let backPlace = $state<'routes' | 'explore'>('routes');
+	let backPops = $state(false);
+	let backLabel = $derived(backPlace === 'explore' ? m('routeDetail.backExplore') : m('routeDetail.backRoutes'));
+	afterNavigate((nav) => {
+		if (nav.shallow) return;
+		const back = routeBackLink(page.url.searchParams, document.referrer, window.location.origin);
 		backHref = back.href;
-		fromExploreNav = back.target === 'explore';
+		backPlace = back.place;
+		const arrived = nav.type === 'link' && nav.from?.url.pathname !== page.url.pathname;
+		if (!arrived) {
+			backPops = nav.type !== 'enter' && back.target === 'explore' && page.state.routeBackPops === true;
+			return;
+		}
+		backPops = routeBackPops(back, lastDeparture());
+		if (backPops) replaceState('', { ...page.state, routeBackPops: true });
 	});
+
+	function onBackClick(e: MouseEvent) {
+		if (!backPops || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+		e.preventDefault();
+		history.back();
+	}
 </script>
 
 <svelte:head>
@@ -1018,7 +1036,7 @@
 		{#snippet left()}
 		{#if route}
 		<aside class="stats-panel">
-			<a href={backHref} class="back-link panel-back">
+			<a href={backHref} class="back-link panel-back" onclick={onBackClick} data-back-place={backPlace}>
 				<span class="material-symbols">arrow_back</span>
 				{backLabel}
 			</a>

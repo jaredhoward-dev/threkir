@@ -74,6 +74,8 @@
 	let mentionStart = $state(0);
 	let mentionCaret = $state(0);
 	let mentionPeople = $state<PeopleSuggestion[]>([]);
+	let mentionFailed = $state(false);
+	let mentionInput: HTMLInputElement | HTMLTextAreaElement | null = null;
 	let mentionSeq = 0;
 
 	let isOwn = $derived(auth.user?.id === runOwnerId);
@@ -183,8 +185,11 @@
 	}
 
 	function closeMentions() {
+		mentionSeq++;
 		mentionField = null;
 		mentionPeople = [];
+		mentionFailed = false;
+		mentionInput = null;
 	}
 
 	async function onMentionInput(field: 'comment' | 'reply', el: HTMLInputElement | HTMLTextAreaElement) {
@@ -198,11 +203,25 @@
 		mentionField = field;
 		mentionStart = q.start;
 		mentionCaret = caret;
+		mentionInput = el;
 		// § 269's search: the opt-out, minor and block filters all apply, so the
-		// picker never offers someone People search would not.
-		const found = await searchPeople(`@${q.query}`, 8).catch(() => []);
-		if (seq !== mentionSeq) return;
-		mentionPeople = found.filter((p) => p.handle);
+		// picker never offers someone People search would not. A search that
+		// fails (the block list unread included) offers nobody and says so.
+		try {
+			const found = await searchPeople(`@${q.query}`, 8);
+			if (seq !== mentionSeq) return;
+			mentionPeople = found.filter((p) => p.handle);
+			mentionFailed = false;
+		} catch (e) {
+			if (seq !== mentionSeq) return;
+			console.error('mention search failed', e);
+			mentionPeople = [];
+			mentionFailed = true;
+		}
+	}
+
+	async function retryMentions() {
+		if (mentionInput && mentionField !== null) await onMentionInput(mentionField, mentionInput);
 	}
 
 	function pickMention(person: PeopleSuggestion) {
@@ -502,7 +521,7 @@
 										oninput={(e) => onMentionInput('reply', e.currentTarget)}
 										onkeydown={onMentionKeydown}
 									/>
-									{#if mentionField === 'reply'}{@render mentionList()}{/if}
+									{@render mentionList('reply')}
 								</div>
 								<button class="btn btn-primary btn-sm" type="submit" aria-disabled={!replyBody.trim() || posting}>
 									{posting ? t('runSocial.posting') : t('runSocial.reply')}
@@ -526,7 +545,7 @@
 						oninput={(e) => onMentionInput('comment', e.currentTarget)}
 						onkeydown={onMentionKeydown}
 					></textarea>
-					{#if mentionField === 'comment'}{@render mentionList()}{/if}
+					{@render mentionList('comment')}
 				</div>
 				<button class="btn btn-primary" type="submit" aria-disabled={!draftBody.trim() || posting}>
 					{posting ? t('runSocial.posting') : t('runSocial.post')}
@@ -561,8 +580,9 @@
 	</button>
 {/snippet}
 
-{#snippet mentionList()}
-	{#if mentionPeople.length > 0}
+{#snippet mentionList(field: 'comment' | 'reply')}
+	{const failed = $derived(mentionField === field && mentionFailed)}
+	{#if mentionField === field && mentionPeople.length > 0}
 		<div class="mention-list" role="group" aria-label={t('runSocial.mentionSuggestions')} data-testid="mention-suggestions">
 			{#each mentionPeople as person (person.id)}
 				<button type="button" onmousedown={(e) => e.preventDefault()} onclick={() => pickMention(person)}>
@@ -573,6 +593,15 @@
 			{/each}
 		</div>
 	{/if}
+	<!-- Mounted with the field, before any failure: a live region announces
+	     what changes inside it, not its own arrival (decisions § 736). Retry
+	     sits outside it so the announcement is the sentence alone. -->
+	<div class={['mention-failed', { shown: failed }]} data-testid="mention-failed">
+		<span role="status" aria-live="polite">{#if failed}{t('runSocial.mentionSearchFailed')}{/if}</span>
+		{#if failed}
+			<button type="button" class="mention-retry" onclick={handsFocus(retryMentions, () => mentionInput)}>{t('runSocial.mentionRetry')}</button>
+		{/if}
+	</div>
 {/snippet}
 
 <ReportDialog
@@ -752,6 +781,46 @@
 
 	.mention-list button:hover,
 	.mention-list button:focus-visible {
+		background: color-mix(in srgb, var(--color-primary) 10%, transparent);
+	}
+
+	.mention-failed {
+		position: absolute;
+		inset-inline-start: 0;
+		top: 100%;
+		z-index: 10;
+		max-width: 100%;
+	}
+
+	.mention-failed.shown {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		margin-top: 0.25rem;
+		padding-block: 0.25rem;
+		padding-inline: 0.75rem 0.25rem;
+		background: var(--color-surface);
+		border: 1px solid var(--color-border);
+		border-radius: var(--radius-md);
+		box-shadow: var(--shadow-md);
+		color: var(--color-text);
+		font-size: 0.85rem;
+	}
+
+	.mention-retry {
+		min-height: var(--tap-target-min);
+		padding: 0.25rem 0.5rem;
+		border: none;
+		background: none;
+		color: var(--color-primary);
+		font: inherit;
+		font-weight: 600;
+		cursor: pointer;
+		border-radius: var(--radius-sm);
+	}
+
+	.mention-retry:hover,
+	.mention-retry:focus-visible {
 		background: color-mix(in srgb, var(--color-primary) 10%, transparent);
 	}
 

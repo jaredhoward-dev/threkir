@@ -267,10 +267,10 @@ test.describe('/login', () => {
 			await expect(resetPage.getByRole('heading', { name: 'Set a new password' }))
 				.toBeVisible({ timeout: 10_000 });
 
-			// getByPlaceholder is substring-matching, so "New password"
+			// getByLabel is substring-matching, so "New password"
 			// would also match "Confirm new password" — use exact.
-			await resetPage.getByPlaceholder('New password', { exact: true }).fill(newPassword);
-			await resetPage.getByPlaceholder('Confirm new password').fill(newPassword);
+			await resetPage.getByLabel('New password', { exact: true }).fill(newPassword);
+			await resetPage.getByLabel('Confirm new password', { exact: true }).fill(newPassword);
 			await resetPage.getByRole('button', { name: 'Update password' }).click();
 			await resetPage.waitForURL(/\/dashboard/, { timeout: 15_000 });
 			await resetPage.close();
