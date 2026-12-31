@@ -231,7 +231,7 @@ func (s *spikeTally) add(l *Loop, r *StrictReport, targetM float64, took time.Du
 	s.asks++
 	s.wall += took
 	s.worst = max(s.worst, took)
-	if l == nil {
+	if r == nil {
 		return
 	}
 	s.served++
@@ -262,7 +262,7 @@ func TestViaPointAgainstTheFarPointSearch(t *testing.T) {
 	t.Log("| town | search | served | served alone | run once | run once, both served | crossings | turn-arounds | distance off % | within 40 m over | mean ms | worst ms |")
 	servedByVia := 0
 	for _, k := range spikeKinds {
-		var via, far spikeTally
+		var via, far, both spikeTally
 		for _, a := range spikeAsksFor(k, *spikeAsks) {
 			began := time.Now()
 			vl, vr := a.viaPoint(*spikeTries)
@@ -271,6 +271,9 @@ func TestViaPointAgainstTheFarPointSearch(t *testing.T) {
 			fl, fr := a.farPoint()
 			farTook := time.Since(began)
 
+			began = time.Now()
+			on := bothAt(a, ViaPointOptions{Tries: *spikeTries})
+			both.add(on.Best, on.Strict, a.targetM, time.Since(began))
 			via.add(vl, vr, a.targetM, viaTook)
 			far.add(fl, fr, a.targetM, farTook)
 			if vl != nil {
@@ -291,7 +294,8 @@ func TestViaPointAgainstTheFarPointSearch(t *testing.T) {
 				far.only++
 			}
 		}
-		t.Log(far.row(k.name, "far-point (served today)"))
+		t.Log(both.row(k.name, "both (switch on)"))
+		t.Log(far.row(k.name, "far-point (switch off)"))
 		t.Log(via.row(k.name, "via-point alone"))
 	}
 	if servedByVia == 0 {
