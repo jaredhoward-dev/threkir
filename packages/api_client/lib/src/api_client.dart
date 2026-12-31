@@ -13361,8 +13361,23 @@ class ApiClient {
 
   /// [run] as it may be uploaded: without its heart rate when the runner has
   /// no health-data consent. The database strips the row's heart-rate keys
-  /// itself, but it cannot see the per-point bpm inside the track blob.
+  /// itself, but it cannot see the per-point bpm inside the track blob. A
+  /// track the phone holds back goes nowhere (decisions § 3626).
   Future<Run> _runAsConsented(Run run) async {
+    if (run.metadata?[MetadataKeys.trackHeldBack] == true) {
+      run = Run(
+        id: run.id,
+        startedAt: run.startedAt,
+        duration: run.duration,
+        distanceMetres: run.distanceMetres,
+        track: const [],
+        routeId: run.routeId,
+        source: run.source,
+        externalId: run.externalId,
+        metadata: run.metadata,
+        createdAt: run.createdAt,
+      );
+    }
     if (!runHasHeartRate(run)) return run;
     return await fetchHealthDataConsented() ? run : runWithoutHeartRate(run);
   }

@@ -33,6 +33,7 @@ class MetadataKeys {
   static const String distanceSegments = 'distance_segments';
   static const String elevationM = 'elevation_m';
   static const String editedHere = 'edited_here';
+  static const String trackHeldBack = 'track_held_back';
   static const String event = 'event';
   static const String eventId = 'event_id';
   static const String expectedReturnAt = 'expected_return_at';

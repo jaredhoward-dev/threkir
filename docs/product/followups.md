@@ -3090,6 +3090,9 @@ Checked and dismissed as passing: the four board dialogs (labelled, trapped, Esc
 - [ ] **The phone gives a map only to a run whose `external_id` is the archive's `strava:<id>`,** and web also to one it matched by the Threkir id, by start and distance, or as another upload (decisions § 3626).
 - [ ] **A Strava run whose map was never stored is not filled from another upload of it with other figures (decisions § 3626),** because that cannot be told from the uncropped original.
 - [ ] **A first import of a cropped activity stores the archive's file as it is (decisions § 3626).** Whether Strava's export holds the original recording after a crop is not verified; if it does, the new run, private until shared, has the part that was cropped off. `trackWithinRun` could refuse it there.
+- [ ] **An import that refuses a map by the 5 s and 10 m check says nothing (decisions § 3626).** A count of maps that did not match their run, on web and phone, would show it, and whether the limits are too tight.
+- [ ] **A Strava run whose track the phone dropped has no map offline (decisions § 3626),** because the run page reads the track from the account and does not keep it.
+- [ ] **A phone that pulled a cropped run under older code still holds the uncropped track,** drawn there for the runner alone; only Keep on that run, once deleted elsewhere, would send it (decisions § 3626).
 - [ ] **Restoring a Threkir backup made before a crop brings back the track and figures of then (decisions § 3626).**
 - [ ] **If the worker stores a cropped track and then fails for good, the run keeps its old figures,** and were that file lost later, an older archive could bring back the uncropped track (decisions § 3626). Read only.
 - [ ] **Sets logged in a tab whose first save was never answered are dropped when that session was finished on another device (decisions § 3627).** The finished workout is kept; the tab's own sets are not laid into it, and nothing says so.
