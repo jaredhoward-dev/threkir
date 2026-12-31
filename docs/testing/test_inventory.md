@@ -3354,7 +3354,7 @@ The Dart half of the pair above, same cases, same evaluator.
 
 `collectRunIdentities` against a fake keyset source: 1,200 runs all collected, page 2 filtered after page 1's last row; the walk order is `started_at desc, id desc`; a page error ends the walk without throwing; non-finite start times dropped; each page asks for the 1,000-row cap.
 
-### `apps/web/src/lib/integrations/strava-zip-dedupe.test.ts` — 4 tests
+### `apps/web/src/lib/integrations/strava-zip-dedupe.test.ts` — 5 tests
 
 Two `collectStravaDedupeSet` cases rewritten for the walk: 2,500 runs over three cursor-filtered pages, the first unfiltered; an error page ends the walk without throwing.
 
@@ -3828,11 +3828,11 @@ Decisions § 3238 to § 3243. The Dart files are mirrored byte for byte under `a
 
 Three added (5 to 8) for member names written with backslashes ([decisions § 3238](../architecture/decisions.md)): they are listed with slashes and a folder written that way is no member; a backslash-named member is found by either spelling, in every read form; two members whose names differ only by separator are one path and the first is read.
 
-### `apps/web/src/lib/integrations/strava_archive_import.test.ts` — 46 tests
+### `apps/web/src/lib/integrations/strava_archive_import.test.ts` — 50 tests
 
 Three added (25 to 28): an archive whose member names use backslashes imports what the same archive with slashes does; a gzip track cut short is a run without a map, wherever the cut falls; a row with no Activity ID fails alone. Three more for decisions § 3327: a FIT with no session keeps its points (two positions are enough), one with no positions keeps its heart rate and is listed as an unreadable map, and a run imported before without a map gets its track from such a file on a second import.
 
-### `apps/mobile_android/test/strava_archive_audit_test.dart` — 24 tests
+### `apps/mobile_android/test/strava_archive_audit_test.dart` — 27 tests
 
 New ([decisions § 3239](../architecture/decisions.md)). The invented archive the web test uses (the full-width `activities.csv` with a byte-order mark and CRLF; FIT, FIT.gz, GPX and treadmill FIT members; rows with no file; a ride; a missing file, a corrupt FIT and a corrupt gzip member; a FIT with no session; blank date and blank name rows; runs already here) read through `StravaArchive`: what is added, left out, already here and failed; a run whose file will not unpack is the csv row without a map; a FIT cut off before its session keeps its points; what a run keeps from its csv row; a row with no Activity Name has no title and, when it fails, is named by its id; a second pass adds nothing and fails the same rows; a header read by position with miles and day-first dates; an old export with one Distance column in miles. Two more for `StravaImportService`: the unreadable maps are kept apart from the failures across a relaunch, and a position saved before they existed still resumes. The builders live in `strava_archive_helper.dart` (no tests of its own).
 
