@@ -944,6 +944,18 @@ class _UnreadAnswerSocial extends _RsvpFailSocial {
   }
 }
 
+/// The event's own read gave up on the called-off dates, and the page's second
+/// read of them never answers.
+class _StalledDatesSocial extends _EventSocial {
+  _StalledDatesSocial() {
+    cancellationsKnown = false;
+  }
+
+  @override
+  Future<Set<DateTime>?> fetchCancelledInstances(String eventId) =>
+      Completer<Set<DateTime>?>().future;
+}
+
 /// A phone-tall page: the hero holds the RSVP, so what these tests tap lower
 /// down is past the default 600 dp view.
 void _tallTest(String description, WidgetTesterCallback body) =>
@@ -1987,6 +1999,49 @@ void main() {
     });
   });
 
+  group('EventDetailScreen: called-off dates that could not be read', () {
+    final row = find.byKey(const Key('event-dates-unread'));
+
+    _tallTest('a second dates read that never answers still opens the page '
+        'inside its limit, and says the dates were not checked',
+        (tester) async {
+      final social = _StalledDatesSocial();
+      await tester.pumpWidget(_eventApp(social));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 16));
+      await tester.pump();
+
+      expect(find.text('Saturday Long Run'), findsWidgets);
+      expect(row, findsOneWidget);
+      expect(find.text("Couldn't check whether any date was called off."),
+          findsOneWidget);
+    });
+
+    _tallTest('dates that were not read are said under the date, and Retry '
+        'reads the page again', (tester) async {
+      final social = _EventSocial()..cancelledReadFails = true;
+      await tester.pumpWidget(_eventApp(social));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(row, findsOneWidget);
+
+      social.cancelledReadFails = false;
+      final reads = social.pageReads;
+      await tester.tap(find.descendant(of: row, matching: find.text('Retry')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(social.pageReads, greaterThan(reads));
+      expect(row, findsNothing);
+    });
+
+    _tallTest('read dates say nothing', (tester) async {
+      await tester.pumpWidget(_eventApp(_EventSocial()));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(row, findsNothing);
+    });
+  });
+
   group('EventDetailScreen: an answer that could not be read', () {
     Future<void> open(WidgetTester tester, _UnreadAnswerSocial social) async {
       await tester.pumpWidget(_eventApp(social));
@@ -2486,7 +2541,14 @@ void main() {
       expect(social.rsvpCalls, 0);
       expect(find.text(l10n.eventRsvpFailed(l10n.authErrorOffline)),
           findsOneWidget);
-      expect(find.text(l10n.errorStateRetry), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('event-dates-unread')),
+          matching: find.text(l10n.errorStateRetry),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text(l10n.errorStateRetry), findsNWidgets(2));
       await tester.pump(const Duration(seconds: 7));
     });
 

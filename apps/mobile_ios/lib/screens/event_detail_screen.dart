@@ -1177,7 +1177,7 @@ class _EventDetailScreenState extends State<EventDetailScreen>
       social.fetchAttendees(id, at),
       social.fetchEventResults(id, at),
       social.fetchEventMeetPoint(id),
-      social.fetchCancelledInstances(id),
+      _cancelledInTime(social.fetchCancelledInstances(id), raceDeadline),
     ]);
     return (
       club,
@@ -1196,6 +1196,13 @@ class _EventDetailScreenState extends State<EventDetailScreen>
       ),
     );
   }
+
+  /// The event's own read has already waited on these dates once, so a second
+  /// read that stalls has only what is left of the side deadline and then
+  /// counts as not read, instead of running the page into its limit.
+  Future<Set<DateTime>?> _cancelledInTime(
+          Future<Set<DateTime>?> cancelled, Future<void> deadline) =>
+      Future.any<Set<DateTime>?>([cancelled, deadline.then((_) => null)]);
 
   /// The called-off dates as read, null when they could not be, under what this
   /// page has itself called off or put back since.
@@ -2956,6 +2963,14 @@ class _EventDetailScreenState extends State<EventDetailScreen>
                           : null,
               cta: _canRsvp ? _rsvpCta(l10n, e) : null,
             ),
+            if (!_cancellationsKnown && !_gone) ...[
+              const SizedBox(height: 8),
+              AppErrorState.inline(
+                key: const Key('event-dates-unread'),
+                message: l10n.clubDetailCancellationsUnread,
+                onRetry: _load,
+              ),
+            ],
             if (_meetPoint case final mp?) ...[
               const SizedBox(height: 10),
               EventMeetPoint(lat: mp.lat, lng: mp.lng, label: e.row.meetLabel),
