@@ -47,7 +47,7 @@ decisions § 2383.
 | Indexable course page `/share/course/<region>/<park>/<course>` + sitemap | Shipped (decisions § 2394); live with the next `terraform apply` + `web@*` deploy. See *SEO* |
 | Indexable park pages | Not built; see *SEO* |
 | Live start and finish on the phone (#1446): following a course's route, the run screen says "Timing started" on leaving the start box and "Finished! 8:42:10" with a buzz when the board would time the run (the same `computeGlobalSegmentEffort`, then the same physics check, decisions § 2705), and a stop between the two says on the summary that it won't count and the run is still saved. The pre-run and live maps draw the course's green and red boxes; the top chip says how far it is to the start line, then "In the start box", then counts the course itself down from the start (not the route's walk-in); Start says once "Timing starts when you leave the start box." (decisions § 2606). Off the line by more than the 35 m checkpoint tolerance it says "You're off the course. Head back to checkpoint 3." (voice, buzz, banner, once until back within 25 m); the live map numbers each checkpoint and ticks it when passed (the matcher's own `advanceCheckpointWalk`); the to-go chip and "Timing started: {course}" name the course; and a run that chose no course gets none of this: the courses starting within 400 m (`fetchParkCoursesStartingIn`) are followed in silence so the finished summary can know a time offline, and nothing reaches the screen, the voice or the haptics (issue #1661, decisions § 3096, reversing the adoption this row shipped with). See [run_recording.md § Live park course timing](run_recording.md#live-park-course-timing-1446) (decisions § 2597) | Shipped, Android + iOS; web records no runs |
-| The start before Start on the phone (#1584): with a course loaded and a fix outside its start box, the idle Run page's map says how far the start line is under the GPS chip, at the map's end edge (where the nearby course chip offered it, decisions § 3131), frames the runner and the start box together and joins them with a dashed pointer (`courseApproach` in `live_course_timing.dart`, the tracker's own waiting rule; `LiveRunMap.keepInView`). In the box the chip reads "In the start box" and the map returns to the runner; past 5 km (`kPreRunStartInViewM`) only the chip shows. A last-known position is not measured from. When the course stores a walk to its start (`park_courses.walk_in`), the map draws that walk dashed, as the course page does, in place of the straight pointer and frames it with the runner and the start box; the recording map keeps drawing it after Start (see The walk to the start, decisions § 2936). With no walk, or one that cannot be read, the pointer is the straight line as before | Shipped, Android + iOS; web records no runs |
+| The start before Start on the phone (#1584): with a course loaded and a fix outside its start box, the idle Run page's map says how far the start line is under the GPS chip, at the map's end edge, frames the runner and the start box together and joins them with a dashed pointer (`courseApproach` in `live_course_timing.dart`, the tracker's own waiting rule; `LiveRunMap.keepInView`). In the box the chip reads "In the start box" and the map returns to the runner; past 5 km (`kPreRunStartInViewM`) only the chip shows. A last-known position is not measured from. When the course stores a walk to its start (`park_courses.walk_in`), the map draws that walk dashed, as the course page does, in place of the straight pointer and frames it with the runner and the start box; the recording map keeps drawing it after Start (see The walk to the start, decisions § 2936). With no walk, or one that cannot be read, the pointer is the straight line as before | Shipped, Android + iOS; web records no runs |
 | Checkpoint voice cues on the phone (#1438): while a course is timed live, "Checkpoint 2 of 6" with a buzz as the matcher's checkpoint walk passes each one, once each; a runner who gets past a checkpoint without passing it (or enters the finish box without it) hears once "Missed checkpoint 3. Go back to it, or this run won't count.", by the attempt card's own `skipped_checkpoint` rule (`CourseLinePlacer`, decisions § 2642); every spoken course cue sits behind its own Voice cues toggle, Park courses (`park_course`), on by default. See [run_recording.md § Live park course timing](run_recording.md#live-park-course-timing-1446) | Built, Android + iOS; both watches too (rows above, decisions § 2646), not yet run on a device |
 | Geometry credit in GPX / KML exports, course GPX (web download, mobile share) | Shipped (decisions § 2395); see *Attribution* |
 | Help guide `park-courses`, Learn page `/learn/park-courses-how-timing-works` | Shipped |
@@ -1934,26 +1934,27 @@ because a course is something you go and do, not a stretch you happen to run.
 - **Segment page**: a catalogue segment a park course is built on links to
   that course (`fetchParkCourseForSegment` on both platforms, one read that
   also carries the course credit; no migration).
-- **The idle Run page's course chip** (mobile, issues #1661 and #1662,
-  decisions § 3131): with nothing chosen and a current fix in a course's
+- **The idle Run page's course row** (mobile, issues #1661 and #1662,
+  decisions § 3131, above the map since § 3637): with nothing chosen and a current fix in a course's
   start box or within 100 m of its start line, the map preview draws that
-  course's start box and offers it by its short name with **Run it**; two or
+  course's start box and a row above the map offers it by its short name,
+  how far its start is and **Run it**; two or
   more read "2 courses" and open a picker (name, distance, laps, how far),
   and every offered course's start box is on the map (#1661 § 1, decisions
   § 3145). A finish box standing apart from its start is drawn only for the
   course the runner picks.
-  A tap follows the course's route as Run this course does (the chip shows
+  A tap follows the course's route as Run this course does (the row shows
   it loading; a run started meanwhile follows it when it lands), so the run
   has chosen the course and is timed,
-  guided and boarded as one that did; ignoring the chip leaves a plain run,
+  guided and boarded as one that did; ignoring the row leaves a plain run,
   which is followed in silence as before. The read is `readNearbyCourses`
   in `lib/nearby_courses.dart`, shared with the Look around map below and
   with the recording's silent lookup (`_lookForNearbyCourse`). The
-  same chip offers the course of a group run the runner is going to, named
+  same row offers the course of a group run the runner is going to, named
   with the run's title in place of the distance, from 2 hours before its
   start until 2 hours after and wherever they stand (issue #1627, decisions
   § 3145; `eventCourseOfferedOnIdleRun`, `preRunCourseOffers`); with a
-  course starting here as well the chip reads "2 courses" and the picker's
+  course starting here as well the row reads "2 courses" and the picker's
   title becomes "Choose a course". See
   [run_recording.md § Before the run](run_recording.md#before-the-run-the-idle-pages-gps-status).
 - **The Run page's Look around map** (mobile, issue #1630, decisions

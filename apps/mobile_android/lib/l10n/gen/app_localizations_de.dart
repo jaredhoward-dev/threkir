@@ -3230,8 +3230,11 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get runPreRunMapFailed =>
-      'Die Karte konnte nicht geladen werden. Die Aufzeichnung funktioniert trotzdem.';
+  String get runPreRunMapFailedTitle => 'Die Karte konnte nicht geladen werden';
+
+  @override
+  String get runPreRunMapFailedBody =>
+      'Die Aufzeichnung funktioniert trotzdem.';
 
   @override
   String get runPreRunMapRetry => 'Erneut versuchen';
@@ -29413,8 +29416,8 @@ class AppLocalizationsDe extends AppLocalizations {
       'Etwas anderes ändern, hinzufügen oder löschen als das, was unter „Änderbar für die App“ steht';
 
   @override
-  String runNearbyCourseLabel(String name, String distance) {
-    return '$name · $distance';
+  String runNearbyCourseStart(String distance) {
+    return 'Start $distance entfernt';
   }
 
   @override
@@ -29423,11 +29426,6 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String runNearbyCourseA11y(String name, String distance) {
     return '$name laufen. Der Start ist $distance entfernt.';
-  }
-
-  @override
-  String runGroupRunCourseLabel(String name, String event) {
-    return '$name · $event';
   }
 
   @override
