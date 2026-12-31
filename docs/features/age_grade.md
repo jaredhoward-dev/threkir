@@ -46,6 +46,10 @@ world-record-grade efforts exceed it.
 - **Sex** must be `male` or `female`. Age grading has no standard for an unset or
   withheld (`prefer_not_to_say`) gender, so those return null (tile hidden) rather
   than a guess.
+- **Activity** must be run: a run, a stroller run, or one with no type. A walk,
+  hike or ride has no standard to be graded against, so it shows no computed
+  grade and no "couldn't load" message (`takesAgeGrade`). A stored
+  `metadata.age_grade` still shows.
 - **Age** must fall in the table's 5..99 range.
 - **An input that could not be read is said, not hidden.** When the profile or
   the settings read fails and the run could still have had a grade, run detail on

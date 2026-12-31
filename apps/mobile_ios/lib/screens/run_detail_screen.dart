@@ -558,7 +558,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
     final dobUnread = !await _readSettingsBag();
     if (!mounted) return;
     setState(() {
-      if (!sex.failed) _viewerGender = sex.gender;
+      _viewerGender = sex.gender;
       _sexUnread = sex.failed;
       _dobUnread = dobUnread;
     });
@@ -2469,6 +2469,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
     final v = run.metadata?[MetadataKeys.ageGrade];
     if (v is String && v.trim().isNotEmpty) return v.trim();
     final result = ageGradeForRun(
+      activityType: run.metadata?[MetadataKeys.activityType] as String?,
       distanceM: run.distanceMetres,
       durationSec: run.duration.inSeconds.toDouble(),
       dobIso: _viewerDob,
@@ -2484,6 +2485,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
   bool get _ageGradeFailed =>
       _ageGrade == null &&
       ageGradeUnread(
+        activityType: run.metadata?[MetadataKeys.activityType] as String?,
         distanceM: run.distanceMetres,
         durationSec: run.duration.inSeconds.toDouble(),
         dobIso: _viewerDob,

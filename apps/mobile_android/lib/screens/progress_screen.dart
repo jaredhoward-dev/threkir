@@ -410,6 +410,8 @@ class _ProgressScreenState extends State<ProgressScreen> {
     if (metres == null) return null;
     final p = _viewerProfile;
     final result = ageGradeForRun(
+      // Records never hold a ride.
+      activityType: 'run',
       distanceM: metres,
       durationSec: time.inSeconds.toDouble(),
       // Age grading is an Art 9 use of the age record, which carries no
