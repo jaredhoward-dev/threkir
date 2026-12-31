@@ -4626,7 +4626,7 @@
 		.bar-label { font-size: 0.6rem; }
 	}
 
-	@media (max-width: 15rem) {
+	@media (max-width: 17rem) {
 		.stat-grid {
 			grid-template-columns: minmax(0, 1fr);
 		}

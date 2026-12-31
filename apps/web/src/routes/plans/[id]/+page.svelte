@@ -3380,7 +3380,8 @@
 		color: var(--color-primary);
 		font-size: 0.8rem;
 		font-weight: 600;
-		white-space: nowrap;
+		max-width: 100%;
+		overflow-wrap: anywhere;
 	}
 	.relation-pill.race-today {
 		background: var(--color-primary);

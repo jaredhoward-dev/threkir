@@ -154,4 +154,14 @@
 	.disclosure-body {
 		padding-top: var(--space-sm);
 	}
+	/* Side by side at very large text, the title broke mid-word to make room
+	   for the hint. */
+	@media (max-width: 17rem) {
+		.disclosure-summary {
+			flex-wrap: wrap;
+		}
+		.disclosure-hint {
+			flex-basis: 100%;
+		}
+	}
 </style>

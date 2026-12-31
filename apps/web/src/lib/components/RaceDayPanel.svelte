@@ -287,6 +287,7 @@
 	}
 	.strategy-toggle {
 		display: flex;
+		flex-wrap: wrap;
 		gap: 0.5rem;
 		margin-bottom: var(--space-md);
 	}
@@ -317,7 +318,9 @@
 	}
 	.splits li {
 		display: flex;
+		flex-wrap: wrap;
 		justify-content: space-between;
+		gap: 0 0.5rem;
 		padding: 0.3rem 0.6rem;
 		background: rgba(0, 0, 0, 0.12);
 		border-radius: 6px;

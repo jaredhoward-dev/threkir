@@ -1634,7 +1634,7 @@
 	.provider-icon[data-provider="apple"] { background: #000; color: #FFF; border-color: #000; }
 	.provider-icon[data-provider="email"] { background: var(--color-primary-light); color: var(--color-primary); border-color: transparent; }
 
-	@media (max-width: 15rem) {
+	@media (max-width: 17rem) {
 		.data-row-text {
 			flex-basis: 100%;
 		}

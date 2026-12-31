@@ -681,7 +681,7 @@
 		margin: 0;
 	}
 
-	@media (max-width: 15rem) {
+	@media (max-width: 17rem) {
 		.goal-inputs input {
 			padding-inline: 0.25rem;
 		}
