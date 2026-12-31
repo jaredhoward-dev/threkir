@@ -16,6 +16,7 @@ import type { SessionItemKind, SessionSideOrder } from '#lib/social/session_step
 import { isEntityId } from '../core/entity_id';
 import { thrownMessage } from '../core/supabase_error';
 import { fetchSessionPlanRows } from '../social/session_plan_rows';
+import { emptyAnswers, type SharedLookupState } from './share_lookup_result';
 
 export interface SharedSessionBlock {
 	id: string;
@@ -53,7 +54,7 @@ export interface SharedSession {
 	items: SharedSessionItem[];
 }
 
-export interface SharedSessionLookup {
+export interface SharedSessionLookup extends SharedLookupState {
 	session: SharedSession | null;
 	displayName: string | null;
 }
@@ -63,9 +64,11 @@ export interface SharedSessionLookupConfig {
 	supabaseAnonKey: string;
 }
 
+const { missing, unread } = emptyAnswers<SharedSessionLookup>({ session: null, displayName: null });
+
 /// Fetch a public session plan + the author's display name. Returns
 /// `{ session: null, displayName: null }` when config is missing, the
-/// plan doesn't exist or isn't public, or the fetch throws.
+/// plan doesn't exist or isn't public, marked `unread` when the fetch fails.
 export async function lookupSharedSession(
 	id: string,
 	config: SharedSessionLookupConfig | null,
@@ -73,13 +76,13 @@ export async function lookupSharedSession(
 		createClient(url, key, { auth: { persistSession: false } }),
 ): Promise<SharedSessionLookup> {
 	if (!config?.supabaseUrl || !config?.supabaseAnonKey) {
-		return { session: null, displayName: null };
+		return missing;
 	}
 	// A non-uuid segment raises 22P02 on the uuid column, which PostgREST
 	// returns as an error — indistinguishable at this layer from Supabase
 	// being down, so reject it before querying and keep the tagged line below
 	// meaning "outage" only.
-	if (!isEntityId(id)) return { session: null, displayName: null };
+	if (!isEntityId(id)) return missing;
 	try {
 		const supabase = makeClient(config.supabaseUrl, config.supabaseAnonKey);
 		// `is_public = true` is enforced by RLS, but filter explicitly too so a
@@ -92,20 +95,19 @@ export async function lookupSharedSession(
 			.eq('is_public', true)
 			.maybeSingle();
 		// Non-null error (vs a clean data:null not-found) = Supabase unreachable
-		// / 5xx; the page degrades to the branded 404 with no Lambda Errors
-		// metric. Tagged line drives the share-session-upstream-unreachable alarm.
+		// / 5xx, which moves no Lambda Errors metric. Tagged line drives the share-session-upstream-unreachable alarm.
 		if (error) {
 			console.error('[share-session] upstream_unreachable');
-			return { session: null, displayName: null };
+			return unread;
 		}
-		if (!plan) return { session: null, displayName: null };
+		if (!plan) return missing;
 
 		// A hollow page — the plan's title with an empty sequence — is worse than
-		// the branded 404, and it is what an unchecked child-query error renders.
+		// no page, and it is what an unchecked child-query error renders.
 		const rows = await fetchSessionPlanRows(supabase, id).catch(() => null);
 		if (!rows) {
 			console.error('[share-session] upstream_unreachable');
-			return { session: null, displayName: null };
+			return unread;
 		}
 
 		let displayName: string | null = null;
@@ -128,12 +130,13 @@ export async function lookupSharedSession(
 				items: rows.items,
 			},
 			displayName,
+			unread: false,
 		};
 	} catch (err) {
 		console.error(
 			'[share-session] upstream_unreachable',
 			thrownMessage(err),
 		);
-		return { session: null, displayName: null };
+		return unread;
 	}
 }

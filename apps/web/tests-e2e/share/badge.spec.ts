@@ -84,7 +84,7 @@ test.describe('/share/badge/[id] — anon chrome', () => {
 			a.click();
 			a.remove();
 		}, `/share/badge/${publicBadgeId}`);
-		const error = page.getByTestId('share-badge-error');
+		const error = page.getByTestId('share-unread');
 		await expect(error).toBeVisible({ timeout: 15_000 });
 		await expect(page.getByText("This badge isn't available.")).toHaveCount(0);
 

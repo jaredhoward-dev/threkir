@@ -1,6 +1,7 @@
 import type { RequestHandler } from './$types';
 import { PUBLIC_SUPABASE_ANON_KEY, PUBLIC_SUPABASE_URL } from '$app/env/public';
 import { renderRouteOgPng } from '#lib/share/og_route_png.ts';
+import { shareImageHeaders } from '#lib/share/share_response.ts';
 
 // Per-route og:image PNG renderer. Served at REQUEST time, never
 // prerendered: under adapter-static a prerendered route only exists
@@ -21,19 +22,11 @@ export const GET: RequestHandler = async ({ params }) => {
 	// route can't be loaded (private / deleted / never existed), so a
 	// missing route yields a 200 image, never a 404 — an unfurl must
 	// never break.
-	const png = await renderRouteOgPng(
+	const image = await renderRouteOgPng(
 		params.id,
 		PUBLIC_SUPABASE_URL && PUBLIC_SUPABASE_ANON_KEY
 			? { supabaseUrl: PUBLIC_SUPABASE_URL, supabaseAnonKey: PUBLIC_SUPABASE_ANON_KEY }
 			: null,
 	);
-	return new Response(new Uint8Array(png), {
-		headers: {
-			'content-type': 'image/png',
-			// 5-min cache to match the share-route Lambda's TTL — a flip
-			// from public to private must propagate to the og:image
-			// unfurl within minutes.
-			'cache-control': 'public, max-age=300, s-maxage=300, stale-while-revalidate=60',
-		},
-	});
+	return new Response(new Uint8Array(image.png), { headers: shareImageHeaders(image) });
 };

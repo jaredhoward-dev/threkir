@@ -10,6 +10,7 @@
 
 import { buildRecapOgSvg } from './og_recap_image';
 import { renderOgPng } from './og_png_render';
+import type { ShareOgImage } from './share_response';
 import {
 	lookupSharedRecap,
 	recapPeriodLabel,
@@ -19,9 +20,9 @@ import {
 export async function renderRecapOgPng(
 	id: string,
 	config: SharedRecapLookupConfig | null,
-): Promise<Buffer> {
-	const { recap } = await lookupSharedRecap(id, config);
-	return renderOgPng('recap', () => {
+): Promise<ShareOgImage> {
+	const { recap, unread } = await lookupSharedRecap(id, config);
+	const png = renderOgPng('recap', () => {
 		const snap = recap?.snapshot ?? {};
 		return buildRecapOgSvg({
 			year: snap.year,
@@ -36,4 +37,5 @@ export async function renderRecapOgPng(
 			periodLabel: recap ? recapPeriodLabel(recap.periodKind, recap.periodKey) : null,
 		});
 	});
+	return { png, unread };
 }

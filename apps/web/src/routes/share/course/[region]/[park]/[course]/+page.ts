@@ -24,6 +24,7 @@ export const load: PageLoad = async ({ params }) => {
 	return {
 		key: course ? courseShareKey(course.park.region_code, course.park.slug, course.slug) : key,
 		course,
+		unread: lookup.unread,
 		siteUrl,
 	};
 };

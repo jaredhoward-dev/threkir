@@ -9,14 +9,15 @@
 
 import { buildBadgeOgSvg } from './og_badge_image';
 import { renderOgPng } from './og_png_render';
+import type { ShareOgImage } from './share_response';
 import { lookupSharedBadge, type SharedBadgeLookupConfig } from './share_badge_lookup';
 
 export async function renderBadgeOgPng(
 	id: string,
 	config: SharedBadgeLookupConfig | null,
-): Promise<{ png: Buffer; unread: boolean }> {
+): Promise<ShareOgImage> {
 	const lookup = await lookupSharedBadge(id, config);
-	const png = await renderOgPng('badge', () =>
+	const png = renderOgPng('badge', () =>
 		buildBadgeOgSvg({
 			badge_key: lookup.badge?.badge_key,
 			tier: lookup.badge?.tier,
@@ -24,5 +25,5 @@ export async function renderBadgeOgPng(
 			displayName: lookup.displayName,
 		}),
 	);
-	return { png, unread: lookup.unread === true };
+	return { png, unread: lookup.unread };
 }

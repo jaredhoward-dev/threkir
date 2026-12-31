@@ -22,6 +22,7 @@ export const load: PageLoad = async ({ params }) => {
 		challenge: lookup.challenge,
 		creatorName: lookup.creatorName,
 		leaders: lookup.leaders,
+		unread: lookup.unread,
 		siteUrl,
 	};
 };
