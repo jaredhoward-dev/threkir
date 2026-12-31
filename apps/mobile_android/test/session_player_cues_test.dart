@@ -33,6 +33,20 @@ class _NoOpWakelock extends WakelockPlusPlatformInterface {
   Future<bool> get enabled async => _on;
 }
 
+SessionPlanItemRow _item(int position, String name, String kind,
+        {bool perSide = false}) =>
+    SessionPlanItemRow(
+      id: 'i$position',
+      planId: 'p1',
+      position: position,
+      movementName: name,
+      kind: kind,
+      durationS: 5,
+      perSide: perSide,
+      repeats: 1,
+      sideOrder: 'alternate',
+    );
+
 /// A 5 s hold on each side, a 5 s rest, then a 5 s flow, with no waits.
 class _Api extends ApiClient {
   _Api([this.items, this.wait = false]);
@@ -42,20 +56,6 @@ class _Api extends ApiClient {
 
   @override
   String? get userId => 'me';
-
-  SessionPlanItemRow _item(int position, String name, String kind,
-          {bool perSide = false}) =>
-      SessionPlanItemRow(
-        id: 'i$position',
-        planId: 'p1',
-        position: position,
-        movementName: name,
-        kind: kind,
-        durationS: 5,
-        perSide: perSide,
-        repeats: 1,
-        sideOrder: 'alternate',
-      );
 
   @override
   Future<({
@@ -434,6 +434,32 @@ void main() {
     expect(player.spoken, _curlUpLines(cue),
         reason: 'the cue is read out once and is no part of the structure');
     expect(player.buzzed, ['step_work', 'step_ease', 'step_work']);
+  });
+
+  testWidgets('a movement done from the summary is called like any other, and '
+      'ends on the summary, not on a second "Session complete"', (tester) async {
+    final player = _Player(tester, gym);
+    await player.open(items: [
+      _item(0, 'Bird dog', 'hold'),
+      _item(1, 'Cat-Cow', 'flow'),
+    ]);
+    await player.seconds(1);
+    await tester.tap(find.byKey(const Key('session-skip')));
+    await player.seconds(9);
+    expect(player.spoken.last, 'Session complete');
+    player.spoken.clear();
+    player.buzzed.clear();
+
+    await tester.tap(find.byKey(const ValueKey('session-catch-up-i0')));
+    await tester.pump();
+    await player.seconds(9);
+    expect(player.spoken.first, 'Bird dog');
+    expect(player.spoken, contains('Hold. 5 seconds'));
+    expect(player.spoken.last, 'Session summary');
+    expect(player.said('Session complete'), 0);
+    expect(player.buzzed, ['step_work', 'step_ease']);
+    expect(find.text('Session complete'), findsOneWidget,
+        reason: 'the page says so, now that nothing is left');
   });
 
   testWidgets('voice off: a rest that ends into a wait for Start buzzes',

@@ -29653,13 +29653,36 @@ class AppLocalizationsEs extends AppLocalizations {
   String get sessionRunBackHint => 'Repite el paso anterior.';
 
   @override
-  String get sessionRunEndHint => 'Guarda lo que has hecho o descártalo.';
+  String get sessionRunEndHint => 'Guarda, para por ahora o descarta.';
 
   @override
   String get sessionRunReviewAndSave => 'Revisar y guardar';
 
   @override
   String get sessionRunKeepGoing => 'Seguir';
+
+  @override
+  String get sessionRunDoNow => 'Hacer ahora';
+
+  @override
+  String get sessionRunFinishIt => 'Terminar';
+
+  @override
+  String get sessionRunBackToSummary => 'Volver al resumen';
+
+  @override
+  String get sessionRunBackToSummaryHint => 'Lo que has hecho se conserva.';
+
+  @override
+  String get sessionRunStopForNow => 'Parar por ahora';
+
+  @override
+  String get sessionRunStopBody =>
+      '«Parar por ahora» conserva lo que has hecho y el punto en el que estás en este teléfono durante 12 horas, salvo que empieces otra sesión o salgas de tu cuenta.';
+
+  @override
+  String get sessionRunStopFailed =>
+      'No se pudo conservar tu punto en este teléfono, así que la sesión sigue abierta.';
 
   @override
   String get sessionRunNothingDone =>

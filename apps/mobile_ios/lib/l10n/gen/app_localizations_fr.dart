@@ -29758,13 +29758,37 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get sessionRunEndHint =>
-      'Enregistrer ce que vous avez fait, ou l\'abandonner.';
+      'Enregistrer, s\'arrêter pour l\'instant ou abandonner.';
 
   @override
   String get sessionRunReviewAndSave => 'Vérifier et enregistrer';
 
   @override
   String get sessionRunKeepGoing => 'Continuer';
+
+  @override
+  String get sessionRunDoNow => 'Faire maintenant';
+
+  @override
+  String get sessionRunFinishIt => 'Terminer';
+
+  @override
+  String get sessionRunBackToSummary => 'Revenir au résumé';
+
+  @override
+  String get sessionRunBackToSummaryHint =>
+      'Ce que vous avez fait est conservé.';
+
+  @override
+  String get sessionRunStopForNow => 'S\'arrêter pour l\'instant';
+
+  @override
+  String get sessionRunStopBody =>
+      '« S\'arrêter pour l\'instant » garde ce que vous avez fait et l\'endroit où vous en êtes sur ce téléphone pendant 12 heures, sauf si vous commencez une autre séance ou vous déconnectez.';
+
+  @override
+  String get sessionRunStopFailed =>
+      'Impossible de garder votre place sur ce téléphone : la séance est donc toujours ouverte.';
 
   @override
   String get sessionRunNothingDone =>

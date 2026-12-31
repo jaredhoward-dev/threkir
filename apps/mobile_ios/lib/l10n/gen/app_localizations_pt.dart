@@ -29684,13 +29684,36 @@ class AppLocalizationsPt extends AppLocalizations {
   String get sessionRunBackHint => 'Faça o passo anterior de novo.';
 
   @override
-  String get sessionRunEndHint => 'Guarde o que fez ou descarte.';
+  String get sessionRunEndHint => 'Guarde, pare por agora ou descarte.';
 
   @override
   String get sessionRunReviewAndSave => 'Rever e guardar';
 
   @override
   String get sessionRunKeepGoing => 'Continuar';
+
+  @override
+  String get sessionRunDoNow => 'Fazer agora';
+
+  @override
+  String get sessionRunFinishIt => 'Terminar';
+
+  @override
+  String get sessionRunBackToSummary => 'Voltar ao resumo';
+
+  @override
+  String get sessionRunBackToSummaryHint => 'O que fez mantém-se.';
+
+  @override
+  String get sessionRunStopForNow => 'Parar por agora';
+
+  @override
+  String get sessionRunStopBody =>
+      '“Parar por agora” mantém o que fez e o ponto em que está neste telemóvel durante 12 horas, a menos que comece outra sessão ou saia da conta.';
+
+  @override
+  String get sessionRunStopFailed =>
+      'Não foi possível manter o ponto em que está neste telemóvel, por isso a sessão continua aberta.';
 
   @override
   String get sessionRunNothingDone =>
@@ -59732,13 +59755,36 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get sessionRunBackHint => 'Faça a etapa anterior de novo.';
 
   @override
-  String get sessionRunEndHint => 'Salve o que você fez ou descarte.';
+  String get sessionRunEndHint => 'Salve, pare por enquanto ou descarte.';
 
   @override
   String get sessionRunReviewAndSave => 'Revisar e salvar';
 
   @override
   String get sessionRunKeepGoing => 'Continuar';
+
+  @override
+  String get sessionRunDoNow => 'Fazer agora';
+
+  @override
+  String get sessionRunFinishIt => 'Terminar';
+
+  @override
+  String get sessionRunBackToSummary => 'Voltar ao resumo';
+
+  @override
+  String get sessionRunBackToSummaryHint => 'O que você fez é mantido.';
+
+  @override
+  String get sessionRunStopForNow => 'Parar por enquanto';
+
+  @override
+  String get sessionRunStopBody =>
+      '“Parar por enquanto” mantém o que você fez e o ponto em que está neste celular por 12 horas, a menos que comece outra sessão ou saia da conta.';
+
+  @override
+  String get sessionRunStopFailed =>
+      'Não foi possível manter o ponto em que você está neste celular, então a sessão continua aberta.';
 
   @override
   String get sessionRunNothingDone =>
