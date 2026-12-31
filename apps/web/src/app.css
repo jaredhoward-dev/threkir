@@ -393,6 +393,8 @@
 	--nav-height: 3.5rem;
 	--sidebar-width: 15rem;
 	--sidebar-collapsed-width: 4.5rem;
+	/* What the shell's rail takes of the screen's start edge; none signed out. */
+	--main-offset: 0px;
 
 	/* Page rhythm — used by every top-level page wrapper. Defined as
 	   tokens so the `.page` + `.page-header` + `h1` / `h2` shape stays

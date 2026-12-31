@@ -255,7 +255,10 @@
 		previewHeight = card.offsetHeight;
 		await tick();
 		const box = mapFrame.getBoundingClientRect();
-		if (box.top >= 0 && box.bottom <= card.getBoundingClientRect().top + 1) return;
+		const over = card.getBoundingClientRect();
+		// On a phone on its side the card stands beside the map, not over the foot.
+		const foot = over.left >= box.right || over.right <= box.left ? window.innerHeight : over.top;
+		if (box.top >= 0 && box.bottom <= foot + 1) return;
 		const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 		mapFrame.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' });
 	}
@@ -417,7 +420,7 @@
 			<EmptyState icon="route" title={m('parks.noCourses')} data-testid="park-no-courses" />
 		{:else}
 			<div class={['park-layout', { 'with-map': hasLines }]}>
-				<div class="side">
+				<div class={['side', { picked: selected && hasLines }]}>
 					{#if hasLines}
 						<section class="overview" aria-label={m('parks.overviewMapLabel', { park: park.name })}>
 							{#if locateNote}
@@ -461,81 +464,83 @@
 							data-testid="park-course-preview"
 							bind:offsetHeight={previewHeight}
 						>
-							<div class="preview-head">
-								<span class="preview-strip" style:background={colourOf.get(selected.id)} style:box-shadow={courseSwatchEdge(darkBasemap)} aria-hidden="true"></span>
-								<!-- The name opens the course: no third button for it (issue #1631 rule 4). -->
-								<a
-									class="preview-title-link"
-									href={courseHref(selected.slug)}
-									title={m('parks.courseDetails')}
-									data-testid="park-course-preview-open"
-								>
-									<h2 id="park-preview-title" class="preview-title" tabindex="-1" bind:this={previewHeading}>{name}</h2>
-									<span class="material-symbols" aria-hidden="true">chevron_right</span>
-								</a>
-								{#if statusKey}
-									<span class={['status-pill', { closed }]} data-testid="park-course-preview-status">{m(statusKey)}</span>
-								{/if}
-								<button
-									type="button"
-									class="preview-close"
-									aria-label={m('parks.previewClose')}
-									onclick={() => void closePreview()}
-									data-testid="park-course-preview-close"
-								>
-									<span class="material-symbols" aria-hidden="true">close</span>
-								</button>
-							</div>
-							{#if closed}
-								<p class="preview-closed" data-testid="park-course-preview-closed">
-									{selectedClosure.text || m('parks.closedBanner')}
-									{#if selectedClosure.source}<ClosureSourceLink source={selectedClosure.source} />{/if}
-								</p>
-							{/if}
-							<dl class="preview-facts">
-								<div>
-									<dt>{m('parks.statDistance')}</dt>
-									<dd data-testid="park-course-preview-distance">{fmtCourseDistance(selected.segment.distance_m)}</dd>
+							<div class="preview-body">
+								<div class="preview-head">
+									<span class="preview-strip" style:background={colourOf.get(selected.id)} style:box-shadow={courseSwatchEdge(darkBasemap)} aria-hidden="true"></span>
+									<!-- The name opens the course: no third button for it (issue #1631 rule 4). -->
+									<a
+										class="preview-title-link"
+										href={courseHref(selected.slug)}
+										title={m('parks.courseDetails')}
+										data-testid="park-course-preview-open"
+									>
+										<h2 id="park-preview-title" class="preview-title" tabindex="-1" bind:this={previewHeading}>{name}</h2>
+										<span class="material-symbols" aria-hidden="true">chevron_right</span>
+									</a>
+									{#if statusKey}
+										<span class={['status-pill', { closed }]} data-testid="park-course-preview-status">{m(statusKey)}</span>
+									{/if}
+									<button
+										type="button"
+										class="preview-close"
+										aria-label={m('parks.previewClose')}
+										onclick={() => void closePreview()}
+										data-testid="park-course-preview-close"
+									>
+										<span class="material-symbols" aria-hidden="true">close</span>
+									</button>
 								</div>
-								{#if Number.isFinite(gain) && gain > 0}
-									<div>
-										<dt>{m('parks.statElevation')}</dt>
-										<dd>{formatElevation(gain)}</dd>
-									</div>
+								{#if closed}
+									<p class="preview-closed" data-testid="park-course-preview-closed">
+										{selectedClosure.text || m('parks.closedBanner')}
+										{#if selectedClosure.source}<ClosureSourceLink source={selectedClosure.source} />{/if}
+									</p>
 								{/if}
-								{#if laps}
+								<dl class="preview-facts">
 									<div>
-										<dt>{m('parks.statLaps')}</dt>
-										<dd data-testid="park-course-preview-laps">
-											{m('parks.lapsOf', { n: laps, distance: fmtCourseDistance(Number(selected.segment.distance_m) / laps) })}
-										</dd>
+										<dt>{m('parks.statDistance')}</dt>
+										<dd data-testid="park-course-preview-distance">{fmtCourseDistance(selected.segment.distance_m)}</dd>
 									</div>
+									{#if Number.isFinite(gain) && gain > 0}
+										<div>
+											<dt>{m('parks.statElevation')}</dt>
+											<dd>{formatElevation(gain)}</dd>
+										</div>
+									{/if}
+									{#if laps}
+										<div>
+											<dt>{m('parks.statLaps')}</dt>
+											<dd data-testid="park-course-preview-laps">
+												{m('parks.lapsOf', { n: laps, distance: fmtCourseDistance(Number(selected.segment.distance_m) / laps) })}
+											</dd>
+										</div>
+									{/if}
+									{#if shapeKey}
+										<div>
+											<dt>{m('parks.statShape')}</dt>
+											<dd data-testid="park-course-preview-shape">{m(shapeKey)}</dd>
+										</div>
+									{/if}
+									{#if difficultyKey}
+										<div>
+											<dt>{m('parks.statDifficulty')}</dt>
+											<dd>{m(difficultyKey)}</dd>
+										</div>
+									{/if}
+								</dl>
+								{#if record}
+									<p class="preview-record" data-testid="park-course-preview-record">
+										<span class="material-symbols" aria-hidden="true">emoji_events</span>
+										{record}
+									</p>
 								{/if}
-								{#if shapeKey}
-									<div>
-										<dt>{m('parks.statShape')}</dt>
-										<dd data-testid="park-course-preview-shape">{m(shapeKey)}</dd>
-									</div>
+								{#if selectedStart && !closed}
+									<p class="preview-start">
+										<span class="material-symbols" aria-hidden="true">place</span>
+										<span lang={selectedStart.lang ?? undefined} data-testid="park-course-preview-start">{selectedStart.text}</span>
+									</p>
 								{/if}
-								{#if difficultyKey}
-									<div>
-										<dt>{m('parks.statDifficulty')}</dt>
-										<dd>{m(difficultyKey)}</dd>
-									</div>
-								{/if}
-							</dl>
-							{#if record}
-								<p class="preview-record" data-testid="park-course-preview-record">
-									<span class="material-symbols" aria-hidden="true">emoji_events</span>
-									{record}
-								</p>
-							{/if}
-							{#if selectedStart && !closed}
-								<p class="preview-start">
-									<span class="material-symbols" aria-hidden="true">place</span>
-									<span lang={selectedStart.lang ?? undefined} data-testid="park-course-preview-start">{selectedStart.text}</span>
-								</p>
-							{/if}
+							</div>
 							<div class="preview-actions">
 								{#if directions}
 									<a
@@ -929,7 +934,8 @@
 	}
 	/* Below 64rem the preview floats over the foot of the screen: the list
 	   stays where it was and a tap on another card swaps the course. It is
-	   as tall as the screen less the map, and scrolls inside past that. */
+	   as tall as the screen less the map; past that its words scroll and its
+	   button stays in sight under them. */
 	@media (max-width: 63.99rem) {
 		:global(html) {
 			--park-preview-space: 0px;
@@ -946,12 +952,56 @@
 			box-shadow: var(--shadow-lg);
 		}
 	}
+	/* A phone on its side is too short for a card under the map: the card takes
+	   the start half of the screen, over the rail, and the page the other half,
+	   so nothing of the map is under it. In px: it is the screen that is short,
+	   whatever the text size. */
+	@media (max-width: 63.99rem) and (min-width: 480px) and (max-height: 448px) {
+		:global(html:has(.side.picked)) {
+			scroll-padding-bottom: 0;
+		}
+		.page:has(.side.picked) {
+			margin-inline-start: max(0px, 50vw - var(--main-offset));
+			padding: var(--page-padding-y) var(--space-md);
+		}
+		.side.picked .map-frame {
+			--park-map-height: max(224px, 100dvh - 2 * var(--space-md));
+			scroll-margin-top: var(--space-md);
+		}
+		.side.picked .preview {
+			inset-block: 0;
+			inset-inline: 0 auto;
+			width: 50vw;
+			max-height: none;
+			margin-top: 0;
+			border-radius: 0;
+			border-start-end-radius: var(--radius-lg);
+			border-end-end-radius: var(--radius-lg);
+		}
+	}
+	/* The words scroll before the card does; the least of them kept over the
+	   button is the name. The gutter gives the close button and focus rings
+	   their room inside the scroller. */
+	.preview-body {
+		flex: 0 1 auto;
+		min-height: 96px;
+		overflow-y: auto;
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-sm);
+		margin: calc(var(--space-sm) * -1) calc(var(--space-sm) * -1) 0;
+		padding: var(--space-sm) var(--space-sm) 0;
+	}
+	.preview-body > * {
+		flex-shrink: 0;
+	}
 	.preview-closed {
 		margin: 0;
 		color: var(--color-danger-text);
 		line-height: 1.45;
 	}
 	.preview-actions {
+		flex-shrink: 0;
 		display: flex;
 		flex-wrap: wrap;
 		gap: var(--space-sm);
