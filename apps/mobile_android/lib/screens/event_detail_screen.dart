@@ -1177,7 +1177,7 @@ class _EventDetailScreenState extends State<EventDetailScreen>
       social.fetchAttendees(id, at),
       social.fetchEventResults(id, at),
       social.fetchEventMeetPoint(id),
-      social.fetchCancelledInstances(id),
+      _cancelledInTime(social.fetchCancelledInstances(id), raceDeadline),
     ]);
     return (
       club,
@@ -1196,6 +1196,13 @@ class _EventDetailScreenState extends State<EventDetailScreen>
       ),
     );
   }
+
+  /// The event's own read has already waited on these dates once, so a second
+  /// read that stalls has only what is left of the side deadline and then
+  /// counts as not read, instead of running the page into its limit.
+  Future<Set<DateTime>?> _cancelledInTime(
+          Future<Set<DateTime>?> cancelled, Future<void> deadline) =>
+      Future.any<Set<DateTime>?>([cancelled, deadline.then((_) => null)]);
 
   /// The called-off dates as read, null when they could not be, under what this
   /// page has itself called off or put back since.
@@ -2956,6 +2963,14 @@ class _EventDetailScreenState extends State<EventDetailScreen>
                           : null,
               cta: _canRsvp ? _rsvpCta(l10n, e) : null,
             ),
+            if (!_cancellationsKnown && !_gone) ...[
+              const SizedBox(height: 8),
+              AppErrorState.inline(
+                key: const Key('event-dates-unread'),
+                message: l10n.clubDetailCancellationsUnread,
+                onRetry: _load,
+              ),
+            ],
             if (_meetPoint case final mp?) ...[
               const SizedBox(height: 10),
               EventMeetPoint(lat: mp.lat, lng: mp.lng, label: e.row.meetLabel),
@@ -3146,13 +3161,13 @@ class _EventDetailScreenState extends State<EventDetailScreen>
             if (athletic &&
                 (e.row.distanceM != null || e.row.paceTargetSec != null)) ...[
               const SizedBox(height: 16),
-              Row(
+              Wrap(
+                spacing: 24,
+                runSpacing: 8,
                 children: [
-                  if (e.row.distanceM != null) ...[
+                  if (e.row.distanceM != null)
                     _metric(theme, l10n.runStatDistance,
                         formatDistanceForPref(e.row.distanceM!)),
-                    const SizedBox(width: 24),
-                  ],
                   if (e.row.paceTargetSec != null)
                     _metric(theme, l10n.eventTargetPace,
                         formatPaceForPref(e.row.paceTargetSec!)),
@@ -3468,7 +3483,11 @@ class _EventDetailScreenState extends State<EventDetailScreen>
     ];
   }
 
-  Future<void> _claimOnWeb(EventView e) async {
+  final _claim = SingleFlight();
+
+  Future<void> _claimOnWeb(EventView e) => _claim.openOnce(() => _openClaim(e));
+
+  Future<void> _openClaim(EventView e) async {
     final slug = _club?.row.slug ?? widget.clubSlug;
     final url = eventWebUrl(slug, e.row.id);
     try {
@@ -3917,6 +3936,13 @@ class _EventDetailScreenState extends State<EventDetailScreen>
   bool _answerUnread(EventView e) =>
       _activeInstance == e.nextInstanceStart && !e.viewerRsvpKnown;
 
+  /// The rule the three answer buttons follow, so Join is off only while the
+  /// Retry row for that unread answer is on screen.
+  bool get _selfTimedJoinUnread {
+    final e = _event;
+    return e != null && _answerUnread(e);
+  }
+
   /// Reads the viewer's answer again and nothing else. An answer given here
   /// since, or a page read that brought one, is kept over it.
   Future<void> _rereadAnswer() async {
@@ -4360,7 +4386,7 @@ class _EventDetailScreenState extends State<EventDetailScreen>
             const SizedBox(height: 8),
             FilledButton.tonalIcon(
               key: const ValueKey('self-timed-join'),
-              onPressed: _busy || _gone || (_event?.viewerRsvpKnown == false)
+              onPressed: _busy || _gone || _selfTimedJoinUnread
                   ? null
                   : () => _rsvp('going'),
               icon: const Icon(Icons.flag_outlined),
@@ -4506,18 +4532,14 @@ class _EventDetailScreenState extends State<EventDetailScreen>
                 ),
               ),
             const SizedBox(height: 8),
-            Row(
-              children: [
-                // No Cancel once running: the server refuses running ->
-                // cancelled, and web offers only End here.
-                FilledButton.tonalIcon(
-                  onPressed: _raceOff
-                      ? null
-                      : () => _open.openOnce(() => _confirmRaceAction(_RaceAction.end)),
-                  icon: const Icon(Icons.stop_circle),
-                  label: Text(l10n.eventRaceEnd),
-                ),
-              ],
+            // No Cancel once running: the server refuses running ->
+            // cancelled, and web offers only End here.
+            FilledButton.tonalIcon(
+              onPressed: _raceOff
+                  ? null
+                  : () => _open.openOnce(() => _confirmRaceAction(_RaceAction.end)),
+              icon: const Icon(Icons.stop_circle),
+              label: Text(l10n.eventRaceEnd),
             ),
           ],
         ],
@@ -4543,24 +4565,27 @@ class _EventDetailScreenState extends State<EventDetailScreen>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
                   l10n.eventRaceControlLabel,
                   style: theme.textTheme.labelSmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                     letterSpacing: 0.8,
                   ),
                 ),
-              ),
-              TextButton(
-                key: const ValueKey('race-mode-guide'),
-                onPressed: () =>
-                    openGuide(context, 'choose-how-your-race-starts'),
-                child: Text(l10n.infoTipReadGuide),
-              ),
-            ],
+                TextButton(
+                  key: const ValueKey('race-mode-guide'),
+                  onPressed: () =>
+                      openGuide(context, 'choose-how-your-race-starts'),
+                  child: Text(l10n.infoTipReadGuide),
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: 4),
           if (race == null || status == 'idle') ...[

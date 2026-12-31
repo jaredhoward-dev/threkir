@@ -259,19 +259,39 @@ void main() {
       expect(e.goingCount, 2);
     });
 
-    test(
-        'cancellations and counts that all stall end well inside two '
-        'side-read waits', () async {
+    test('cancellations and counts that all stall still list the event',
+        () async {
       stalled = {'cancellations', 'count', 'answer'};
-      final service = SocialService.withClient(client,
-          sideReadTimeout: const Duration(seconds: 2));
-      final e = (await service
+      final e = (await quick()
               .fetchUpcomingEvents('club-1')
-              .timeout(const Duration(milliseconds: 3300)))
+              .timeout(const Duration(seconds: 5)))
           .single;
       expect(e.cancellationsKnown, isFalse);
       expect(e.goingCount, isNull);
       expect(e.viewerRsvpKnown, isFalse);
+    });
+
+    test('the counts wait for what the cancellations left, never under a '
+        'quarter of the limit', () {
+      const limit = Duration(seconds: 8);
+      expect(sideReadWaitLeft(limit, Duration.zero), limit);
+      expect(sideReadWaitLeft(limit, const Duration(seconds: 3)),
+          const Duration(seconds: 5));
+      expect(sideReadWaitLeft(limit, const Duration(seconds: 7)),
+          const Duration(seconds: 2));
+      expect(sideReadWaitLeft(limit, limit), const Duration(seconds: 2));
+      expect(sideReadWaitLeft(limit, const Duration(seconds: 30)),
+          const Duration(seconds: 2));
+    });
+
+    test('two stalled side reads in a row end inside the page\'s limit', () {
+      const limit = kBackendSideReadTimeout;
+      for (final spent in [Duration.zero, limit ~/ 2, limit, limit * 2]) {
+        final first = spent > limit ? limit : spent;
+        expect(first + sideReadWaitLeft(limit, first),
+            lessThan(kBackendLoadTimeout),
+            reason: 'after $spent');
+      }
     });
 
     test('the wait for a count is shorter than the page\'s own', () {
@@ -321,6 +341,49 @@ void main() {
     test('a failed read of the event itself still throws', () async {
       eventsStatus = 500;
       await expectLater(read(), throwsA(isA<PostgrestException>()));
+    });
+
+    test('cancellations that never answer still read the event, marked '
+        'unchecked', () async {
+      stalled = {'cancellations'};
+      going = 2;
+      answer = 'going';
+      final e = await quick()
+          .fetchEventById('e1')
+          .timeout(const Duration(seconds: 5));
+      expect(e?.cancellationsKnown, isFalse);
+      expect(e?.goingCount, 2);
+      expect(e?.viewerRsvp, 'going');
+    });
+
+    test('a reread that fails keeps a count and an answer already known',
+        () async {
+      going = 4;
+      answer = 'going';
+      final known = (await read())!;
+      countStatus = 500;
+      rsvpStatus = 500;
+      final e =
+          await SocialService.withClient(client).rereadEventAnswers(known);
+      expect(e.goingCount, 4);
+      expect(e.viewerRsvp, 'going');
+      expect(e.viewerRsvpKnown, isTrue);
+    });
+
+    test('a reread that learns only the count keeps the answer unread, and '
+        'one that learns only the answer keeps the known count', () async {
+      going = 4;
+      rsvpStatus = 500;
+      final half = (await read())!;
+      expect(half.goingCount, 4);
+      expect(half.viewerRsvpKnown, isFalse);
+      countStatus = 500;
+      rsvpStatus = 200;
+      answer = 'maybe';
+      final e = await SocialService.withClient(client).rereadEventAnswers(half);
+      expect(e.goingCount, 4);
+      expect(e.viewerRsvp, 'maybe');
+      expect(e.viewerRsvpKnown, isTrue);
     });
 
     test('the reread brings an answer and a count that failed before',

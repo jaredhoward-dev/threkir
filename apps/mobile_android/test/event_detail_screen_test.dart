@@ -944,6 +944,36 @@ class _UnreadAnswerSocial extends _RsvpFailSocial {
   }
 }
 
+/// An open self-timed race whose viewer's answer was not read.
+class _UnreadSelfTimedSocial extends _EventSocial {
+  _UnreadSelfTimedSocial()
+      : super(
+          club: _club('member'),
+          raceStatus: 'running',
+          startMode: 'self_timed',
+        );
+
+  @override
+  Future<EventView?> fetchEventById(String eventId) async =>
+      (await super.fetchEventById(eventId))!.withAnswers(
+        goingCount: null,
+        viewerRsvp: null,
+        viewerRsvpKnown: false,
+      );
+}
+
+/// The event's own read gave up on the called-off dates, and the page's second
+/// read of them never answers.
+class _StalledDatesSocial extends _EventSocial {
+  _StalledDatesSocial() {
+    cancellationsKnown = false;
+  }
+
+  @override
+  Future<Set<DateTime>?> fetchCancelledInstances(String eventId) =>
+      Completer<Set<DateTime>?>().future;
+}
+
 /// A phone-tall page: the hero holds the RSVP, so what these tests tap lower
 /// down is past the default 600 dp view.
 void _tallTest(String description, WidgetTesterCallback body) =>
@@ -1953,6 +1983,31 @@ void main() {
       expect(find.textContaining('Could not open'), findsNothing);
     });
 
+    _tallTest('two quick presses of Claim open the web once', (tester) async {
+      await open(tester, offer: DateTime.now().add(const Duration(hours: 2)));
+      var launches = 0;
+      final browser = Completer<void>();
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(launcher,
+          (call) async {
+        if (call.method != 'launch') return null;
+        launches++;
+        await browser.future;
+        return true;
+      });
+      await tester.ensureVisible(claim);
+      await tester.pump();
+      await tester.tap(claim);
+      await tester.pump();
+      await tester.tap(claim);
+      await tester.pump();
+      expect(launches, 1);
+
+      browser.complete();
+      await tester.pump();
+      await press(tester);
+      expect(launches, 2, reason: 'a later press opens it again');
+    });
+
     for (final (name, opens) in [
       ('the browser refuses the link', false),
       ('there is nothing to open the link', null),
@@ -1987,8 +2042,51 @@ void main() {
     });
   });
 
+  group('EventDetailScreen: called-off dates that could not be read', () {
+    final row = find.byKey(const Key('event-dates-unread'));
+
+    _tallTest('a second dates read that never answers still opens the page '
+        'inside its limit, and says the dates were not checked',
+        (tester) async {
+      final social = _StalledDatesSocial();
+      await tester.pumpWidget(_eventApp(social));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 16));
+      await tester.pump();
+
+      expect(find.text('Saturday Long Run'), findsWidgets);
+      expect(row, findsOneWidget);
+      expect(find.text("Couldn't check whether any date was called off."),
+          findsOneWidget);
+    });
+
+    _tallTest('dates that were not read are said under the date, and Retry '
+        'reads the page again', (tester) async {
+      final social = _EventSocial()..cancelledReadFails = true;
+      await tester.pumpWidget(_eventApp(social));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(row, findsOneWidget);
+
+      social.cancelledReadFails = false;
+      final reads = social.pageReads;
+      await tester.tap(find.descendant(of: row, matching: find.text('Retry')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(social.pageReads, greaterThan(reads));
+      expect(row, findsNothing);
+    });
+
+    _tallTest('read dates say nothing', (tester) async {
+      await tester.pumpWidget(_eventApp(_EventSocial()));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(row, findsNothing);
+    });
+  });
+
   group('EventDetailScreen: an answer that could not be read', () {
-    Future<void> open(WidgetTester tester, _UnreadAnswerSocial social) async {
+    Future<void> open(WidgetTester tester, SocialService social) async {
       await tester.pumpWidget(_eventApp(social));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
@@ -2040,6 +2138,35 @@ void main() {
         findsOneWidget,
       );
       expect(off(tester, "I'm in"), isFalse);
+    });
+
+    _tallTest('a self-timed Join is never off for an unread answer without '
+        'the Retry row on screen, on the next date and on a later one',
+        (tester) async {
+      final now = DateTime.now();
+      final social = _UnreadSelfTimedSocial()
+        ..startsAt = DateTime(now.year, now.month, now.day + 2, 12)
+        ..recurrenceFreq = 'weekly';
+      await open(tester, social);
+      final join = find.byKey(const ValueKey('self-timed-join'));
+      bool joinOff() => tester.widget<ButtonStyleButton>(join).onPressed == null;
+
+      expect(join, findsOneWidget);
+      expect(joinOff(), isTrue);
+      expect(row, findsOneWidget);
+
+      await tester.tap(find.byType(ChoiceChip).at(1));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(
+          tester
+              .widget<ChoiceChip>(find.byType(ChoiceChip).at(1))
+              .selected,
+          isTrue);
+      expect(join, findsOneWidget);
+      expect(joinOff() && row.evaluate().isEmpty, isFalse,
+          reason: 'Join is off for an unread answer with no Retry shown');
+      await tester.pump(const Duration(seconds: 11));
     });
 
     _tallTest('a Retry that fails again keeps the row and the buttons off',
@@ -2486,7 +2613,14 @@ void main() {
       expect(social.rsvpCalls, 0);
       expect(find.text(l10n.eventRsvpFailed(l10n.authErrorOffline)),
           findsOneWidget);
-      expect(find.text(l10n.errorStateRetry), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('event-dates-unread')),
+          matching: find.text(l10n.errorStateRetry),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text(l10n.errorStateRetry), findsNWidgets(2));
       await tester.pump(const Duration(seconds: 7));
     });
 
@@ -3936,6 +4070,113 @@ void main() {
           findsOneWidget,
           reason: 'the organiser\'s card is on the page',
         );
+        expect(
+          [for (final e in errors) e.exceptionAsString().split('\n').first],
+          isEmpty,
+        );
+        final right = tester.getRect(find.byType(Scaffold).first).right;
+        for (final e in find.byType(Text).evaluate()) {
+          final box = e.renderObject as RenderBox;
+          if (!box.hasSize || !box.attached) continue;
+          final edge = box.localToGlobal(Offset(box.size.width, 0)).dx;
+          expect(edge, lessThanOrEqualTo(right + 0.5),
+              reason: 'text "${(e.widget as Text).data}" runs off the page');
+        }
+      });
+    }
+
+    for (final (name, build) in <(String, _EventSocial Function())>[
+      (
+        'run',
+        () => _EventSocial(
+              club: _club('owner'),
+              paceTargetSec: 330,
+              attendees: const [
+                AttendeeView(
+                    userId: 'u-1',
+                    status: 'going',
+                    displayName: 'Bartholomew Featherstonehaugh'),
+                AttendeeView(
+                    userId: 'u-2', status: 'maybe', displayName: 'Ana'),
+              ],
+            )
+              ..startsAt = DateTime.now().add(const Duration(days: 2))
+              ..recurrenceFreq = 'weekly',
+      ),
+      for (final status in <String?>[null, 'armed', 'running', 'finished'])
+        for (final mode in ['host_go', 'self_timed'])
+          (
+            'race ${status ?? 'not armed'}, $mode',
+            () => _EventSocial(
+                  club: _club('owner'),
+                  startMode: mode,
+                  raceStatus: status,
+                  dnfCount: status == 'running' ? 2 : null,
+                  courses: [
+                    _testCourse('c1', 'Half marathon around the reservoir'),
+                    _testCourse('c2', '10 km'),
+                  ],
+                  attendees: const [
+                    AttendeeView(
+                        userId: 'u-1',
+                        status: 'going',
+                        displayName: 'Bartholomew Featherstonehaugh'),
+                  ],
+                )..results = [
+                    EventResultView(
+                      id: 'r-1',
+                      userId: 'u-1',
+                      displayName: 'Bartholomew Featherstonehaugh',
+                      runId: null,
+                      durationS: 5400,
+                      distanceM: 21097,
+                      rank: 1,
+                      finisherStatus: 'finished',
+                      organiserApproved: status == 'finished',
+                      ageGradePct: 61.2,
+                      note: null,
+                      createdAt: DateTime.utc(2026, 6, 20, 10),
+                      courseId: 'c1',
+                    ),
+                  ],
+          ),
+    ]) {
+      realtimeWidgetTest(
+          'an organiser\'s page fits 320 dp at 2x text from top to bottom '
+          '($name)', (tester) async {
+        tester.view.physicalSize = const Size(320, 12000);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+        final errors = <FlutterErrorDetails>[];
+        final reported = FlutterError.onError;
+        FlutterError.onError = errors.add;
+        addTearDown(() => FlutterError.onError = reported);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context)
+                  .copyWith(textScaler: const TextScaler.linear(2)),
+              child: child!,
+            ),
+            home: EventDetailScreen(
+              social: build(),
+              clubSlug: 'club-1',
+              eventId: 'e1',
+            ),
+          ),
+        );
+        await pumpUntil(
+          tester,
+          () => find.byType(SectionedDetailSkeleton).evaluate().isEmpty,
+          describe: 'the event to load',
+        );
+        await tester.pump(const Duration(milliseconds: 300));
+        FlutterError.onError = reported;
+
+        expect(find.byKey(const Key('event-hero')), findsOneWidget);
         expect(
           [for (final e in errors) e.exceptionAsString().split('\n').first],
           isEmpty,

@@ -58,8 +58,12 @@ class _Social extends SocialService {
   Future<_Ref?> fetchEventClubRef(String eventId) async => ref;
 
   @override
-  Future<EventView?> fetchEventById(String eventId) async =>
-      eventReadFails ? throw StateError('event unreadable') : _countRead();
+  Future<EventView?> fetchEventById(String eventId) async {
+    await eventHold?.future;
+    return eventReadFails ? throw StateError('event unreadable') : _countRead();
+  }
+
+  Completer<void>? eventHold;
 
   EventView? _countRead() {
     eventReads++;
@@ -579,6 +583,97 @@ void main() {
         await tester.tap(going, warnIfMissed: false);
         await tester.pumpAndSettle();
         expect(social.going, isEmpty);
+      });
+    });
+
+    group('called-off dates that could not be read', () {
+      final row = find.byKey(const ValueKey('group-run-dates-unread'));
+
+      testWidgets('the page says so under the date, and Retry reads it again',
+          (tester) async {
+        final social = page(viewer: 'stranger-1')
+          ..event = _run(cancellationsKnown: false);
+        await tester.pumpWidget(_app(
+            GroupRunScreen(social: social, eventId: 'e1', api: ApiClient())));
+        await tester.pumpAndSettle();
+        expect(row, findsOneWidget);
+        expect(find.text("Couldn't check whether any date was called off."),
+            findsOneWidget);
+
+        social.event = _run();
+        final reads = social.eventReads;
+        await tester
+            .tap(find.descendant(of: row, matching: find.text('Retry')));
+        await tester.pumpAndSettle();
+        expect(social.eventReads, reads + 1);
+        expect(row, findsNothing);
+      });
+
+      testWidgets('read dates say nothing', (tester) async {
+        final social = page(viewer: 'stranger-1');
+        await tester.pumpWidget(_app(
+            GroupRunScreen(social: social, eventId: 'e1', api: ApiClient())));
+        await tester.pumpAndSettle();
+        expect(row, findsNothing);
+      });
+
+      testWidgets('a run that never answers is the load error at the page '
+          'limit, not a skeleton for good', (tester) async {
+        final social = page(viewer: 'stranger-1')
+          ..eventHold = Completer<void>();
+        await tester.pumpWidget(_app(
+            GroupRunScreen(social: social, eventId: 'e1', api: ApiClient())));
+        await tester.pump(const Duration(seconds: 16));
+        await tester.pump();
+        expect(find.byKey(const ValueKey('group-run-load-error')),
+            findsOneWidget);
+      });
+    });
+
+    group('straight after an answer lands', () {
+      final unreadRow = find.byKey(const ValueKey('group-run-going-unread'));
+      final going = find.byKey(const ValueKey('group-run-going'));
+      final sent = find.descendant(
+          of: going, matching: find.byIcon(Icons.check_circle));
+
+      Future<_Social> open(WidgetTester tester) async {
+        final social = page(viewer: 'stranger-1');
+        await tester.pumpWidget(_app(
+            GroupRunScreen(social: social, eventId: 'e1', api: ApiClient())));
+        await tester.pumpAndSettle();
+        return social;
+      }
+
+      testWidgets('an answer the read after it cannot learn is drawn as sent, '
+          'and the read adds the count', (tester) async {
+        final social = await open(tester);
+        social.event = _run().withAnswers(
+            goingCount: 2, viewerRsvp: null, viewerRsvpKnown: false);
+        await tester.tap(going);
+        await tester.pumpAndSettle();
+
+        expect(social.going, hasLength(1));
+        expect(sent, findsOneWidget);
+        expect(unreadRow, findsNothing);
+        expect(find.text('2 going'), findsOneWidget);
+
+        await tester.tap(going);
+        await tester.pumpAndSettle();
+        expect(social.cleared, 1);
+      });
+
+      testWidgets('a read after it that fails keeps the answer, with the '
+          'count unread and no failed-RSVP banner', (tester) async {
+        final social = await open(tester);
+        social.eventReadFails = true;
+        await tester.tap(going);
+        await tester.pumpAndSettle();
+
+        expect(social.going, hasLength(1));
+        expect(sent, findsOneWidget);
+        expect(unreadRow, findsOneWidget);
+        expect(find.textContaining("Couldn't update your RSVP"), findsNothing);
+        expect(find.textContaining('0 going'), findsNothing);
       });
     });
 

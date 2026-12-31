@@ -156,7 +156,9 @@ class _GroupRunScreenState extends State<GroupRunScreen>
   Future<void> _load() async {
     if (_event == null) setState(() => _phase = _Phase.loading);
     try {
-      final ref = await widget.social.fetchEventClubRef(widget.eventId);
+      final ref = await widget.social
+          .fetchEventClubRef(widget.eventId)
+          .timeout(kBackendLoadTimeout);
       if (!mounted) return;
       if (ref == null) {
         _runMissing();
@@ -180,7 +182,7 @@ class _GroupRunScreenState extends State<GroupRunScreen>
       final (event, point) = await (
         widget.social.fetchEventById(widget.eventId),
         widget.social.fetchEventMeetPoint(widget.eventId),
-      ).wait;
+      ).wait.timeout(kBackendLoadTimeout);
       if (!mounted) return;
       if (event == null) {
         _runMissing();
@@ -312,9 +314,12 @@ class _GroupRunScreenState extends State<GroupRunScreen>
     var calledOff = false;
     var dateGone = false;
     final dropped = e.viewerRsvp == 'going';
+    var wrote = false;
+    String? stored;
     try {
       if (dropped) {
         await widget.social.clearRsvp(e.row.id, e.nextInstanceStart);
+        wrote = true;
       } else {
         calledOff = !e.cancellationsKnown &&
             await widget.social
@@ -322,8 +327,10 @@ class _GroupRunScreenState extends State<GroupRunScreen>
                 .timeout(kBackendLoadTimeout);
         if (!calledOff) {
           try {
-            await widget.social
-                .rsvpEvent(e.row.id, 'going', e.nextInstanceStart);
+            stored = await widget.social
+                    .rsvpEvent(e.row.id, 'going', e.nextInstanceStart) ??
+                'going';
+            wrote = true;
           } catch (err) {
             calledOff = isCalledOffRefusal(err);
             dateGone = isDateGoneRefusal(err);
@@ -339,7 +346,26 @@ class _GroupRunScreenState extends State<GroupRunScreen>
           );
         }
       }
-      final fresh = await widget.social.fetchEventById(e.row.id);
+      EventView? fresh;
+      var reread = true;
+      try {
+        fresh = await widget.social
+            .fetchEventById(e.row.id)
+            .timeout(kBackendLoadTimeout);
+      } catch (err) {
+        if (!wrote) rethrow;
+        debugPrint('GroupRunScreen read after rsvp failed: $err');
+        reread = false;
+      }
+      // The write answered, so the answer is known whatever the read after it
+      // could learn; that read only adds the count.
+      if (wrote && (fresh == null ? !reread : !fresh.viewerRsvpKnown)) {
+        fresh = (fresh ?? e).withAnswers(
+          goingCount: fresh?.goingCount,
+          viewerRsvp: stored,
+          viewerRsvpKnown: true,
+        );
+      }
       if (mounted) {
         _landedSeq++;
         setState(() {
@@ -610,6 +636,12 @@ class _GroupRunScreenState extends State<GroupRunScreen>
                       key: const ValueKey('group-run-going-unread'),
                       message: l10n.clubDetailGoingUnread,
                       onRetry: () => _rereadAnswers(e),
+                    ),
+                  if (!e.cancellationsKnown && e.hasLiveOccurrence && !_gone)
+                    AppErrorState.inline(
+                      key: const ValueKey('group-run-dates-unread'),
+                      message: l10n.clubDetailCancellationsUnread,
+                      onRetry: _load,
                     ),
                 ],
               ),

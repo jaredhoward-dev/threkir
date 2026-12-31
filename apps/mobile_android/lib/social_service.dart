@@ -924,6 +924,16 @@ ViewerPlace? _viewerPlace(Map<String, dynamic> row, {required bool deleted}) {
   );
 }
 
+/// What a second side read may wait once a first took [spent] of [limit]:
+/// what is left, never less than a quarter of it, so the two in a row end
+/// within a limit and a quarter (decisions § 3635).
+@visibleForTesting
+Duration sideReadWaitLeft(Duration limit, Duration spent) {
+  final left = limit - spent;
+  final least = limit ~/ 4;
+  return left < least ? least : left;
+}
+
 /// All Supabase calls for the social layer. Instances are notifier-backed so
 /// the screens can subscribe to refresh events (joined a club, posted an
 /// update, RSVP'd) without threading callbacks. One instance per app.
@@ -2177,8 +2187,9 @@ class SocialService extends ChangeNotifier {
   }
 
   /// [e] with its going count and the viewer's answer read again, and nothing
-  /// else: the Retry beside an unread one. What still cannot be read stays
-  /// marked unread.
+  /// else: the Retry beside an unread one. What this read cannot learn keeps
+  /// the value [e] already had, so a failed reread never turns a known count
+  /// or answer into an unread one.
   Future<EventView> rereadEventAnswers(EventView e) async {
     final uid = _uid;
     final at = e.nextInstanceStart;
@@ -2189,9 +2200,9 @@ class SocialService extends ChangeNotifier {
           : _readViewerRsvp(e.row.id, uid, at),
     ).wait;
     return e.withAnswers(
-      goingCount: count,
-      viewerRsvp: mine.status,
-      viewerRsvpKnown: mine.known,
+      goingCount: count ?? e.goingCount,
+      viewerRsvp: mine.known ? mine.status : e.viewerRsvp,
+      viewerRsvpKnown: mine.known || e.viewerRsvpKnown,
     );
   }
 
@@ -2522,9 +2533,7 @@ class SocialService extends ChangeNotifier {
     // The counts wait only for what the cancellations left of the side-read
     // limit, so the two in a row still end inside a page's own limit
     // (decisions § 3635).
-    final left = sideReadTimeout - spent.elapsed;
-    final least = sideReadTimeout ~/ 4;
-    final wait = left < least ? least : left;
+    final wait = sideReadWaitLeft(sideReadTimeout, spent.elapsed);
     final nexts = <String, DateTime>{};
     final live = <String, bool>{};
     for (final r in rows) {

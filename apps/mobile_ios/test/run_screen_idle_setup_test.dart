@@ -19,6 +19,7 @@ import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/local_route_store.dart';
 import '../lib/local_run_store.dart';
 import '../lib/main.dart' show pendingArmRunWithRoute;
+import '../lib/park_course_cache.dart';
 import '../lib/preferences.dart';
 import '../lib/race_controller.dart';
 import '../lib/run_route_request.dart';
@@ -1480,8 +1481,26 @@ void main() {
     const failed =
         "Couldn't load this course. Check your connection and try again.";
 
-    // A failed read falls back to the copy kept on the phone, which these
-    // cases keep in a folder of their own, empty.
+    // A failed read falls back to the copy kept on the phone, which each of
+    // these cases keeps in a folder of its own, empty, so no case reads a
+    // course an earlier one saved.
+    late Directory courseCacheDir;
+    late ParkCourseCache sharedCourseCache;
+
+    setUp(() {
+      sharedCourseCache = ParkCourseCache.instance;
+      courseCacheDir =
+          Directory.systemTemp.createTempSync('run_screen_idle_courses_');
+      ParkCourseCache.instance =
+          ParkCourseCache(directory: () async => courseCacheDir);
+    });
+
+    tearDown(() {
+      ParkCourseCache.instance = sharedCourseCache;
+      if (courseCacheDir.existsSync()) {
+        courseCacheDir.deleteSync(recursive: true);
+      }
+    });
 
     String? runNotice(WidgetTester tester) {
       final f = find.descendant(
@@ -1726,6 +1745,66 @@ void main() {
         startedAt: DateTime.now().toUtc().subtract(const Duration(minutes: 1)),
         eventTitle: 'Club 5K',
       ));
+      await tester.pump();
+      expect(link, findsNothing);
+      await unmount(tester);
+    });
+
+    ActiveRace armedRace() => ActiveRace(
+          eventId: 'event-1',
+          instanceStart: DateTime.utc(2026, 10, 13, 9),
+          status: 'armed',
+          startedAt: null,
+          eventTitle: 'Club 5K',
+        );
+
+    testWidgets('a race armed during a recording and gone after it brings '
+        'the Running indoors? link back to the idle page', (tester) async {
+      final race = RaceController(SocialService())
+        ..courseLoader = ((_, _) async => null)
+        ..pingWriter = ((_) async {})
+        ..userIdReader = (() => 'user-1');
+      final store = await pumpRunScreen(tester, race: race);
+      await reachRecording(tester);
+      race.setActiveForTest(armedRace());
+      await tester.pump();
+      await finishRecording(tester, store);
+      runSummaryDismissRequests.request();
+      await tester.pump();
+      expect(runIdleShowing.value, isTrue);
+      expect(link, findsNothing, reason: 'a race is on the next run');
+
+      race.setActiveForTest(null);
+      await tester.pump();
+      expect(link, findsOneWidget);
+      await unmount(tester);
+    });
+
+    testWidgets('a race gone during a recording and armed again after it '
+        'takes the Running indoors? link off the idle page', (tester) async {
+      final race = RaceController(SocialService())
+        ..courseLoader = ((_, _) async => null)
+        ..pingWriter = ((_) async {})
+        ..userIdReader = (() => 'user-1');
+      final store = await pumpRunScreen(tester, race: race);
+      race.setActiveForTest(armedRace());
+      await tester.pump();
+      race.setActiveForTest(null);
+      await tester.pump();
+      race.setActiveForTest(armedRace());
+      await tester.pump();
+      expect(link, findsNothing);
+      await reachRecording(tester);
+      race.setActiveForTest(null);
+      await tester.pump();
+      await finishRecording(tester, store);
+      runSummaryDismissRequests.request();
+      await tester.pump();
+      expect(runIdleShowing.value, isTrue);
+      await pumpUntil(tester, () => link.evaluate().isNotEmpty,
+          describe: 'the Running indoors? link');
+
+      race.setActiveForTest(armedRace());
       await tester.pump();
       expect(link, findsNothing);
       await unmount(tester);

@@ -1306,7 +1306,6 @@ class _RunScreenState extends State<RunScreen>
     widget.routeStore.addListener(_dropDeletedRoute);
     runStartRequests.addListener(_onDockedStartRequest);
     runSummaryDismissRequests.addListener(_onSummaryDismissRequest);
-    _raceOnNextRun = widget.raceController?.active != null;
     widget.raceController?.addListener(_onRaceChange);
     widget.raceController?.onStartLineCrossed = _onRaceStartCrossed;
     _activityType =
@@ -1553,10 +1552,6 @@ class _RunScreenState extends State<RunScreen>
   bool _raceEndedShown = false;
   bool _raceLateShown = false;
 
-  /// Whether the idle page was last built with a race on the next run, so a
-  /// race that goes live or away redraws what the page offers.
-  bool _raceOnNextRun = false;
-
   /// The race moved under the recording: GO for a recording started while
   /// it was armed (joined here), the host ended it, or the start was judged
   /// late. Each is said once; none touches L0/L1. On the idle page a race
@@ -1565,9 +1560,10 @@ class _RunScreenState extends State<RunScreen>
     final rc = widget.raceController;
     if (rc == null || !mounted) return;
     if (_state == _ScreenState.idle) {
-      final racing = rc.active != null;
-      if (racing) _disarmIndoor();
-      if (racing != _raceOnNextRun) setState(() => _raceOnNextRun = racing);
+      // The page reads the race as it builds; a remembered "was racing" went
+      // stale across a recording and then matched the change it should draw.
+      if (rc.active != null) _disarmIndoor();
+      setState(() {});
       return;
     }
     if (_state != _ScreenState.recording) return;
