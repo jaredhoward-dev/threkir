@@ -3507,6 +3507,37 @@ void main() {
       await gps.dispose();
     });
 
+    recordingWidgetTest('an armed belt run whose belt never sent a sample is '
+        'asked about at Stop, as any run with no distance is', (tester) async {
+      final gps = _FakeGeolocatorPlatform();
+      GeolocatorPlatform.instance = gps;
+      await pumpWithPairedBelt(tester);
+      await armIndoorWithBelt(tester);
+      await reachRecording(tester);
+      expect(tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
+          isTrue,
+          reason: 'treadmill mode is on, and the belt says nothing');
+      await tester.pump(const Duration(seconds: 2));
+
+      final stopped = await holdFinish(
+        tester,
+        until: () => find.text('No distance recorded').evaluate().isNotEmpty,
+        describe: 'the no-distance question',
+      );
+      expect(find.text('Save as time-only'), findsOneWidget);
+      await tester.tap(find.text('Discard'));
+      await pumpUntil(tester, stopped, describe: 'the stop path to finish');
+      tester.takeException();
+      expect(find.text('START'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox());
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      tester.takeException();
+      await gps.dispose();
+    });
+
     recordingWidgetTest('the treadmill toggle over the stats panel is a '
         'switch: no button in its card and nothing filled (issue #1631 rules '
         '4 and 6)', (tester) async {

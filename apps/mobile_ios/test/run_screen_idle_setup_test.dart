@@ -32,6 +32,7 @@ import '../lib/start_planned_workout.dart';
 import '../lib/training.dart' show toIsoDate;
 import '../lib/training_service.dart';
 import '../lib/widgets/idle_setup_chip.dart';
+import '../lib/widgets/live_run_map.dart';
 import '../lib/widgets/loaded_workout_card.dart';
 import '../lib/widgets/todays_workout_card.dart';
 import '../lib/widgets/top_banner.dart' show kTopBannerMaxDuration;
@@ -448,6 +449,7 @@ void main() {
     Future<cm.PlanWorkoutRow?> Function(String id)? workoutNow,
     Future<cm.TrainingPlanRow?> Function()? planRead,
     Future<ActivePlanOverview?> Function()? savedPlan,
+    RaceController? race,
   }) async {
     _overviewReads = 0;
     SharedPreferences.setMockInitialValues({});
@@ -468,7 +470,7 @@ void main() {
         preferences: prefs,
         audioCues: AudioCues(),
         social: social,
-        raceController: RaceController(social),
+        raceController: race ?? RaceController(social),
         training: _IdleTraining(
             today: todayWorkout, workoutNow: workoutNow, planRead: planRead)
           ..saved = savedPlan,
@@ -1609,6 +1611,112 @@ void main() {
         await unmount(tester);
       });
     }
+  });
+
+  // Issue #1662: the indoor choice is for a plain run, and for the Start
+  // pressed over its line.
+  group('the indoor choice', () {
+    final link = find.byKey(const ValueKey('pre-run-indoors'));
+    final armedLine = find.byKey(const ValueKey('pre-run-indoors-armed'));
+
+    Future<void> armIndoor(WidgetTester tester) async {
+      await pumpUntil(tester, () => link.evaluate().isNotEmpty,
+          describe: 'the Running indoors? link');
+      await tester.ensureVisible(link);
+      await tester.pump();
+      await tester.tap(link);
+      await pumpUntil(tester, () => armedLine.evaluate().isNotEmpty,
+          describe: 'the indoor line');
+    }
+
+    testWidgets('a workout loaded while armed drops the line and the link, '
+        'and its run is a GPS run', (tester) async {
+      final store = await pumpRunScreen(tester, todayWorkout: _workout);
+      await pumpUntil(tester, () => _overviewReads > 0,
+          describe: 'the plan read');
+      await tester.pump();
+      await armIndoor(tester);
+
+      await openRunOptions(tester);
+      await tester.tap(find.text("Today's workout"));
+      await pumpUntil(tester,
+          () => find.byType(LoadedWorkoutCard).evaluate().isNotEmpty,
+          describe: 'the workout to load');
+      expect(armedLine, findsNothing);
+      expect(link, findsNothing,
+          reason: 'a run with a workout on it is not offered as indoor');
+
+      await reachSummary(tester, store);
+      final saved = store.captured.single;
+      expect(saved.metadata?[cm.MetadataKeys.planWorkoutId], _workout.id);
+      expect(saved.track, isNotEmpty,
+          reason: 'an indoor run would have discarded every fix');
+      expect(saved.distanceMetres, greaterThan(0));
+      expect(saved.metadata?[cm.MetadataKeys.indoor], isNull);
+      expect(saved.metadata?[cm.MetadataKeys.indoorSource], isNull);
+      await unmount(tester);
+    });
+
+    testWidgets('a race that goes live while armed is not started as an '
+        'indoor run', (tester) async {
+      final race = RaceController(SocialService())
+        ..courseLoader = ((_, _) async => null)
+        ..pingWriter = ((_) async {})
+        ..userIdReader = (() => 'user-1');
+      await pumpRunScreen(tester, race: race);
+      await armIndoor(tester);
+
+      race.setActiveForTest(ActiveRace(
+        eventId: 'event-1',
+        instanceStart: DateTime.utc(2026, 10, 13, 9),
+        status: 'running',
+        startedAt: DateTime.now().toUtc().subtract(const Duration(minutes: 1)),
+        eventTitle: 'Club 5K',
+      ));
+      await tester.pump();
+      expect(link, findsNothing);
+
+      await reachRecording(tester);
+      expect(find.text('Start without GPS?'), findsNothing);
+      expect(find.text('Indoor run: no map or GPS distance'), findsNothing);
+      expect(tester.widget<LiveRunMap>(find.byType(LiveRunMap)).indoor, isFalse,
+          reason: 'a race is run on its course, with GPS');
+      await unmount(tester);
+    });
+
+    testWidgets('an indoor ride, start to saved: time only, no track, no '
+        'step distance and no question at Stop', (tester) async {
+      final store = await pumpRunScreen(tester);
+      await tester.tap(find.byKey(const ValueKey('run-idle-activity')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('run-idle-activity-cycle')));
+      await tester.pumpAndSettle();
+      await armIndoor(tester);
+      expect(
+          find.descendant(
+              of: armedLine, matching: find.text('Indoor: no map, time only')),
+          findsOneWidget);
+
+      await reachRecording(tester);
+      expect(find.text('Start without GPS?'), findsNothing);
+      expect(tester.widget<LiveRunMap>(find.byType(LiveRunMap)).indoor, isTrue);
+      await tester.pump(const Duration(seconds: 2));
+
+      // The fixes it sends are a window's, and none is kept.
+      await finishRecording(tester, store);
+      expect(find.text('No distance recorded'), findsNothing,
+          reason: 'the ride was chosen as indoor before Start');
+      final saved = store.captured.single;
+      expect(saved.metadata?[cm.MetadataKeys.activityType], 'cycle');
+      expect(saved.metadata?[cm.MetadataKeys.indoor], true);
+      expect(saved.metadata?[cm.MetadataKeys.indoorSource], 'chosen');
+      expect(saved.metadata?[cm.MetadataKeys.distanceSource], isNull,
+          reason: 'a ride has no stride, so no step distance to claim');
+      expect(saved.metadata?[cm.MetadataKeys.indoorEstimated], isNull);
+      expect(saved.distanceMetres, 0);
+      expect(saved.track, isEmpty);
+      await unmount(tester);
+    });
   });
 }
 
