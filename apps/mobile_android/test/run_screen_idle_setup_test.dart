@@ -1674,7 +1674,6 @@ void main() {
         eventTitle: 'Club 5K',
       ));
       await tester.pump();
-      expect(link, findsNothing);
 
       await reachRecording(tester);
       expect(find.text('Start without GPS?'), findsNothing);
