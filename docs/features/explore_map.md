@@ -50,7 +50,7 @@ contract above is unchanged.
 **Back from a route.** A route opened from Explore carries where it was opened
 from: `/routes/<id>?from=explore`, and `&under=routes` as well when that
 Explore was the Routes tab's view (`routeHrefFromExplore`). The route page's
-back link reads the two as an allow-list (`routeBackLink`, decisions § 3628)
+back link reads the two as an allow-list (`routeBackLink`, decisions § 3627)
 and is one of three fixed paths: `/explore?show=routes&under=routes` for
 `from=explore&under=routes`, `/explore?show=routes` for `from=explore` with no
 or any other `under`, and `/routes` for anything else. So the link names the
