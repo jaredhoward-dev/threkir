@@ -178,6 +178,7 @@ test('each warning is read by its code and its days', () => {
 		}),
 		{
 			checked: true,
+			leftOut: false,
 			warnings: [
 				{ kind: 'week_high', date: '2027-11-15' },
 				{ kind: 'week_elevated', date: '2027-11-22' },
@@ -191,9 +192,9 @@ test('each warning is read by its code and its days', () => {
 });
 
 test('a check with nothing to say is not the same as no check', () => {
-	assert.deepEqual(planChangeWarnings({ checked: true, reasons: [] }), { checked: true, warnings: [] });
+	assert.deepEqual(planChangeWarnings({ checked: true, reasons: [] }), { checked: true, leftOut: false, warnings: [] });
 	for (const raw of [null, undefined, 'x', [], {}, { checked: false, reasons: [] }, { checked: true }, { reasons: [] }]) {
-		assert.deepEqual(planChangeWarnings(raw), { checked: false, warnings: [] });
+		assert.deepEqual(planChangeWarnings(raw), { checked: false, leftOut: false, warnings: [] });
 	}
 });
 
@@ -203,6 +204,11 @@ test('a warning with no words here is still shown, once and last', () => {
 			checked: true,
 			reasons: [{ code: 'new_one' }, { code: 'week_load_high' }, null, { code: 'hard_days_adjacent', dates: ['2027-11-17'] }, { code: 'history_too_short' }],
 		}),
-		{ checked: true, warnings: [{ kind: 'history_short' }, { kind: 'other' }] },
+		{ checked: true, leftOut: false, warnings: [{ kind: 'history_short' }, { kind: 'other' }] },
 	);
+});
+
+test('a check that left out done or past days says so', () => {
+	assert.deepEqual(planChangeWarnings({ checked: true, left_out: true, reasons: [] }), { checked: true, leftOut: true, warnings: [] });
+	assert.equal(planChangeWarnings({ checked: false, left_out: true, reasons: [] }).leftOut, false);
 });

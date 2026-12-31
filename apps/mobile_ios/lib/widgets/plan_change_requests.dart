@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import 'package:ui_kit/ui_kit.dart' show ListCard;
 
 import '../auth_error.dart' show friendlyError;
+import '../backend_timeout.dart' show kBackendLoadTimeout;
 import '../l10n/date_format.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../l10n/locale_support.dart';
@@ -51,9 +52,13 @@ class _PlanChangeRequestsSectionState extends State<PlanChangeRequestsSection> {
       ({
         PlanChangeRequestRow request,
         PlanChangeLines lines,
-        PlanChangeWarnings? warnings,
       })> _items = const [];
+  final Map<String, ({PlanChangeWarnings? warnings, bool checking})> _checks = {};
   bool _failed = false;
+
+  /// The load that is current. What an earlier one, or a check it started,
+  /// answers late is dropped.
+  int _latest = 0;
 
   @override
   void initState() {
@@ -70,22 +75,32 @@ class _PlanChangeRequestsSectionState extends State<PlanChangeRequestsSection> {
     }
   }
 
-  /// The request can be answered without its check, so a failed one is said on
-  /// the card and never fails the list.
-  Future<PlanChangeWarnings?> _check(PlanChangeRequestRow request) async {
+  /// The request can be answered without its check, so the card never waits
+  /// for it, and a failed one is said there and never fails the list.
+  Future<void> _check(PlanChangeRequestRow request) async {
     if (request.status != 'pending' || request.coachId != widget.api.userId) {
-      return null;
+      return;
     }
+    final last = _checks[request.id];
+    if (last != null && last.checking) return;
+    final mine = _latest;
+    setState(() =>
+        _checks[request.id] = (warnings: last?.warnings, checking: true));
+    var warnings = PlanChangeWarnings.unchecked;
     try {
-      return planChangeWarnings(
-          await widget.api.fetchPlanChangeWarnings(request.id));
+      warnings = planChangeWarnings(await widget.api
+          .fetchPlanChangeWarnings(request.id, toIsoDate(widget.now()))
+          .timeout(kBackendLoadTimeout));
     } catch (e) {
       debugPrint('plan change load check failed: $e');
-      return PlanChangeWarnings.unchecked;
     }
+    if (!mounted || mine != _latest) return;
+    setState(
+        () => _checks[request.id] = (warnings: warnings, checking: false));
   }
 
   Future<void> _load() async {
+    final mine = ++_latest;
     final planId = widget.planId;
     final partnerId = widget.partnerId;
     try {
@@ -102,17 +117,11 @@ class _PlanChangeRequestsSectionState extends State<PlanChangeRequestsSection> {
         workoutIds.addAll(ids.workoutIds);
         weekIds.addAll(ids.weekIds);
       }
-      final checks = Future.wait(shown.map(_check));
       final targets = shown.isEmpty
           ? (workouts: const <Map<String, dynamic>>[], weeks: const <Map<String, dynamic>>[])
           : await widget.api
               .fetchPlanChangeTargets(workoutIds.toList(), weekIds.toList());
-      final warnings = await checks;
-      if (!mounted ||
-          planId != widget.planId ||
-          partnerId != widget.partnerId) {
-        return;
-      }
+      if (!mounted || mine != _latest) return;
       final workoutRows = [
         for (final w in targets.workouts)
           PlanChangeWorkoutRow(
@@ -134,18 +143,19 @@ class _PlanChangeRequestsSectionState extends State<PlanChangeRequestsSection> {
       ];
       setState(() {
         _failed = false;
+        _checks.clear();
         _items = [
-          for (final (i, r) in shown.indexed)
+          for (final r in shown)
             (
               request: r,
-              warnings: warnings[i],
               lines: planChangeLines(r.workouts, r.weeks, workoutRows, weekRows),
             ),
         ];
       });
+      shown.forEach(_check);
     } catch (e) {
       debugPrint('plan change requests load failed: $e');
-      if (!mounted) return;
+      if (!mounted || mine != _latest) return;
       setState(() => _failed = true);
     }
   }
@@ -189,11 +199,12 @@ class _PlanChangeRequestsSectionState extends State<PlanChangeRequestsSection> {
               api: widget.api,
               request: item.request,
               lines: item.lines,
-              warnings: item.warnings,
+              warnings: _checks[item.request.id]?.warnings,
+              checking: _checks[item.request.id]?.checking ?? false,
               viewerId: viewer,
               now: widget.now,
               onChanged: _changed,
-              onRecheck: _load,
+              onRecheck: () => _check(item.request),
             ),
           ),
       ],
@@ -208,6 +219,7 @@ class PlanChangeRequestCard extends StatefulWidget {
     required this.request,
     required this.lines,
     required this.warnings,
+    required this.checking,
     required this.viewerId,
     required this.onChanged,
     required this.onRecheck,
@@ -218,8 +230,10 @@ class PlanChangeRequestCard extends StatefulWidget {
   final PlanChangeRequestRow request;
   final PlanChangeLines lines;
 
-  /// The load check, for the coach of a pending request; null otherwise.
+  /// The load check, for the coach of a pending request; null otherwise, and
+  /// until the first one answers.
   final PlanChangeWarnings? warnings;
+  final bool checking;
   final String viewerId;
   final Future<void> Function() onChanged;
   final Future<void> Function() onRecheck;
@@ -296,51 +310,82 @@ class _PlanChangeRequestCardState extends State<PlanChangeRequestCard> {
     };
   }
 
-  List<Widget> _warnings(AppLocalizations l10n, ThemeData theme) {
+  Widget _loadCheck(AppLocalizations l10n, ThemeData theme) {
     final check = widget.warnings;
-    if (check == null) return const [];
-    if (!check.checked) {
-      return [
-        const SizedBox(height: 8),
-        Row(
-          key: const Key('plan-change-unchecked'),
-          children: [
-            Expanded(child: Text(l10n.planChangeWarnUnchecked)),
-            TextButton(
-              onPressed: _busy ? null : widget.onRecheck,
-              child: Text(l10n.planChangeRetry),
-            ),
-          ],
-        ),
-      ];
-    }
-    if (check.warnings.isEmpty) return const [];
-    return [
-      const SizedBox(height: 8),
-      Row(
-        key: const Key('plan-change-warnings'),
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Icon(Icons.warning_amber, size: 18),
-          const SizedBox(width: 6),
-          Expanded(
+    final checking = widget.checking;
+    final unchecked = check != null && !check.checked;
+    final warned = check != null && check.warnings.isNotEmpty;
+    return Row(
+      children: [
+        Expanded(
+          child: Semantics(
+            liveRegion: true,
+            container: true,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(l10n.planChangeWarnTitle,
-                    style: theme.textTheme.titleSmall),
-                for (final w in check.warnings)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: Text(_warning(l10n, w)),
-                  ),
+                if (checking)
+                  _checkText(const Key('plan-change-checking'),
+                      l10n.integrationsHrChecking)
+                else if (unchecked)
+                  _checkText(const Key('plan-change-unchecked'),
+                      l10n.planChangeWarnUnchecked)
+                else ...[
+                  if (check != null && check.leftOut)
+                    _checkText(const Key('plan-change-left-out'),
+                        l10n.planChangeWarnLeftOut),
+                  if (warned) _warningList(l10n, theme, check),
+                ],
               ],
             ),
           ),
-        ],
-      ),
-    ];
+        ),
+        if (unchecked)
+          TextButton(
+            key: const Key('plan-change-recheck'),
+            onPressed: _busy || checking ? null : widget.onRecheck,
+            child: Text(l10n.planChangeRetry),
+          ),
+      ],
+    );
   }
+
+  Widget _checkText(Key key, String text) => Padding(
+        key: key,
+        padding: const EdgeInsets.only(top: 8),
+        child: Text(text),
+      );
+
+  Widget _warningList(
+          AppLocalizations l10n, ThemeData theme, PlanChangeWarnings check) =>
+      Padding(
+        key: const Key('plan-change-warnings'),
+        padding: const EdgeInsets.only(top: 8),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Icon(Icons.warning_amber, size: 18),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                      check.leftOut
+                          ? l10n.planChangeWarnTitleRest
+                          : l10n.planChangeWarnTitle,
+                      style: theme.textTheme.titleSmall),
+                  for (final w in check.warnings)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text(_warning(l10n, w)),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
 
   Future<void> _run(Future<void> Function() action, String done) async {
     if (_busy) return;
@@ -547,7 +592,7 @@ class _PlanChangeRequestCardState extends State<PlanChangeRequestCard> {
               child: Text(l10n.planChangeCoachNote(note)),
             ),
           if (_pending && _isCoach) ...[
-            ..._warnings(l10n, theme),
+            _loadCheck(l10n, theme),
             const SizedBox(height: 8),
             TextField(
               key: const Key('plan-change-note-input'),

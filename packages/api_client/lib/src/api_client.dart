@@ -13584,8 +13584,9 @@ class ApiClient {
   /// The load check on a pending request, worked out by the server on the plan
   /// as it is now (decisions § 3631), as it answers it. Only the request's coach
   /// may ask.
-  Future<Object?> fetchPlanChangeWarnings(String requestId) async =>
-      await _client.rpc('plan_change_request_warnings', params: {'p_request_id': requestId});
+  Future<Object?> fetchPlanChangeWarnings(String requestId, String todayIso) async =>
+      await _client.rpc('plan_change_request_warnings',
+          params: {'p_request_id': requestId, 'p_today': todayIso});
 
   /// The coach approves (the chosen lines, or every line when both lists
   /// are null) or declines, with an optional note. [race]: the request changes

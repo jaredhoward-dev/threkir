@@ -1,4 +1,4 @@
-import type { BrowserContext, Page } from '@playwright/test';
+import type { BrowserContext, Page, Route } from '@playwright/test';
 
 import { expect, test } from '../fixtures/test';
 import { callAsApp, connectApp } from '../fixtures/connected-app';
@@ -292,6 +292,34 @@ test.describe('coach — approve or decline', () => {
 		await expect.poll(async () => (await readRequest(id)).status).toBe('declined');
 	});
 
+	test('the coach can answer while the load check runs, and a late retry does not undo the answer', async ({ page, mockRoute }) => {
+		const id = await seedRequest();
+		const held: Route[] = [];
+		await mockRoute(page, '**/rest/v1/rpc/plan_change_request_warnings', (route) => {
+			held.push(route);
+		});
+		await page.goto(`/plans/${planId}`);
+		const card = page.getByTestId('plan-change-request');
+		await expect(card.getByTestId('plan-change-checking')).toBeVisible({ timeout: 10_000 });
+		await expect(card.getByTestId('plan-change-approve')).toBeEnabled();
+		await expect(card.getByTestId('plan-change-decline')).toBeEnabled();
+
+		await expect.poll(() => held.length).toBe(1);
+		await held[0].abort();
+		await expect(card.getByRole('status').getByTestId('plan-change-unchecked')).toBeVisible();
+		await card.getByTestId('plan-change-recheck').click();
+		await expect(card.getByTestId('plan-change-recheck')).toHaveAttribute('aria-disabled', 'true');
+		// Playwright waits for an aria-disabled button, so the press is dispatched.
+		await card.getByTestId('plan-change-recheck').dispatchEvent('click');
+		await card.getByTestId('plan-change-decline').click();
+		await expect(card.getByTestId('plan-change-status')).toHaveText('Declined by the coach', { timeout: 10_000 });
+		expect(held).toHaveLength(2);
+		await held[1].abort();
+		await expect(card.getByTestId('plan-change-status')).toHaveText('Declined by the coach');
+		await expect(card.getByTestId('plan-change-unchecked')).toHaveCount(0);
+		expect((await readRequest(id)).status).toBe('declined');
+	});
+
 	test('the coach declines from the conversation with a note', async ({ page }) => {
 		const id = await seedRequest();
 		await page.goto(`/messages/${USER_B.id}`);
@@ -464,6 +492,7 @@ test.describe('coach — approve what a connected app sent', () => {
 
 		const card = await openCard();
 		await expect(card.getByTestId('plan-change-race').first()).toContainText('45:00');
+		await expect(card.getByTestId('plan-change-checking')).toHaveCount(0);
 		await expect(card.getByTestId('plan-change-warnings')).toHaveCount(0);
 		await expect(card.getByTestId('plan-change-unchecked')).toHaveCount(0);
 		await card.getByTestId('plan-change-approve').click();
@@ -487,6 +516,7 @@ test.describe('coach — approve what a connected app sent', () => {
 
 		const card = await openCard();
 		await expect(card.getByTestId('plan-change-race')).toContainText('Harbour 25K');
+		await expect(card.getByTestId('plan-change-warnings')).toContainText('Warnings if you approve all of this:');
 		const warnings = card.getByTestId('plan-change-warnings').getByRole('listitem');
 		await expect(warnings).toHaveCount(2);
 		await expect(warnings.nth(0)).toContainText('With this race, the week from');

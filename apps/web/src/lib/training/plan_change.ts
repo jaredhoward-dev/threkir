@@ -176,10 +176,13 @@ export type PlanChangeWarning =
 export interface PlanChangeWarnings {
 	/// False when there was no check, which is not the same as no warning.
 	checked: boolean;
+	/// Some days are done or past, so an approval cannot include them and the
+	/// check covers the rest.
+	leftOut: boolean;
 	warnings: PlanChangeWarning[];
 }
 
-export const PLAN_CHANGE_UNCHECKED: PlanChangeWarnings = { checked: false, warnings: [] };
+export const PLAN_CHANGE_UNCHECKED: PlanChangeWarnings = { checked: false, leftOut: false, warnings: [] };
 
 function planDay(v: unknown): string | null {
 	return typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null;
@@ -212,9 +215,13 @@ function readWarning(raw: unknown): PlanChangeWarning {
 /// check, and a warning it has no words for is still counted, once.
 export function planChangeWarnings(raw: unknown): PlanChangeWarnings {
 	if (raw === null || typeof raw !== 'object') return PLAN_CHANGE_UNCHECKED;
-	const { checked, reasons } = raw as { checked?: unknown; reasons?: unknown };
+	const { checked, left_out, reasons } = raw as { checked?: unknown; left_out?: unknown; reasons?: unknown };
 	if (checked !== true || !Array.isArray(reasons)) return PLAN_CHANGE_UNCHECKED;
 	const all = reasons.map(readWarning);
 	const known = all.filter((w) => w.kind !== 'other');
-	return { checked: true, warnings: known.length < all.length ? [...known, { kind: 'other' }] : known };
+	return {
+		checked: true,
+		leftOut: left_out === true,
+		warnings: known.length < all.length ? [...known, { kind: 'other' }] : known,
+	};
 }

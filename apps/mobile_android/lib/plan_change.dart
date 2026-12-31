@@ -258,12 +258,17 @@ class PlanChangeWarning {
 }
 
 class PlanChangeWarnings {
-  const PlanChangeWarnings({required this.checked, required this.warnings});
+  const PlanChangeWarnings(
+      {required this.checked, this.leftOut = false, required this.warnings});
 
   static const unchecked = PlanChangeWarnings(checked: false, warnings: []);
 
   /// False when there was no check, which is not the same as no warning.
   final bool checked;
+
+  /// Some days are done or past, so an approval cannot include them and the
+  /// check covers the rest.
+  final bool leftOut;
   final List<PlanChangeWarning> warnings;
 }
 
@@ -318,6 +323,7 @@ PlanChangeWarnings planChangeWarnings(Object? raw) {
   ];
   return PlanChangeWarnings(
     checked: true,
+    leftOut: raw['left_out'] == true,
     warnings: known.length < all.length ? [...known, _otherWarning] : known,
   );
 }

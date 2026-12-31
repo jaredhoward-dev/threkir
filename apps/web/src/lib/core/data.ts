@@ -8830,8 +8830,8 @@ export async function fetchPlanChangeTargets(
 /// The load check on a pending request, worked out by the server on the plan as
 /// it is now (decisions § 3631), as it answers it; `planChangeWarnings` reads it.
 /// Only the request's coach may ask.
-export async function fetchPlanChangeWarnings(requestId: string): Promise<unknown> {
-	const { data, error } = await supabase.rpc('plan_change_request_warnings', { p_request_id: requestId });
+export async function fetchPlanChangeWarnings(requestId: string, todayIso: string): Promise<unknown> {
+	const { data, error } = await supabase.rpc('plan_change_request_warnings', { p_request_id: requestId, p_today: todayIso });
 	if (error) throw dbError(error);
 	return data;
 }

@@ -11478,7 +11478,7 @@ export type Database = {
         }[]
       }
       plan_change_request_warnings: {
-        Args: { p_request_id: string }
+        Args: { p_request_id: string; p_today: string }
         Returns: Json
       }
       plan_started_from: { Args: { p_plan_id: string }; Returns: Json }

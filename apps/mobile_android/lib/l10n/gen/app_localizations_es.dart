@@ -6563,26 +6563,33 @@ class AppLocalizationsEs extends AppLocalizations {
   String get planChangeRetry => 'Reintentar';
 
   @override
-  String get planChangeWarnTitle => 'Si apruebas todo esto:';
+  String get planChangeWarnTitle => 'Advertencias si apruebas todo esto:';
+
+  @override
+  String get planChangeWarnTitleRest => 'Advertencias si apruebas el resto:';
+
+  @override
+  String get planChangeWarnLeftOut =>
+      'Algunos de estos días ya están hechos o han pasado y no se pueden cambiar. Desmárcalos para aprobar el resto.';
 
   @override
   String planChangeWarnWeekHigh(String date) {
-    return 'La semana desde el $date sería al menos 1,5 veces la media semanal de las cuatro semanas anteriores, por encima del límite seguro.';
+    return 'La semana desde el $date sería al menos 1,5 veces la media de las semanas anteriores, por encima del nivel que Threkir considera seguro.';
   }
 
   @override
   String planChangeWarnWeekElevated(String date) {
-    return 'La semana desde el $date sería un gran salto: entre 1,3 y 1,5 veces la media semanal de las cuatro semanas anteriores.';
+    return 'La semana desde el $date sería un gran salto: entre 1,3 y 1,5 veces la media de las semanas anteriores.';
   }
 
   @override
   String planChangeWarnRaceWeek(String date) {
-    return 'Con esta carrera, la semana desde el $date quedaría muy por encima de la media semanal de las cuatro semanas anteriores.';
+    return 'Con esta carrera, la semana desde el $date quedaría muy por encima de la media de las semanas anteriores.';
   }
 
   @override
   String planChangeWarnNearRace(String date) {
-    return 'El $date está en los días más suaves en torno a una carrera, y esto añade kilómetros ahí.';
+    return 'El $date está en los días más suaves en torno a una carrera, y esto añade volumen ese día.';
   }
 
   @override

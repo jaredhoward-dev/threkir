@@ -6019,21 +6019,28 @@ class AppLocalizationsJa extends AppLocalizations {
   String get planChangeRetry => '再試行';
 
   @override
-  String get planChangeWarnTitle => 'すべて承認した場合：';
+  String get planChangeWarnTitle => 'すべて承認した場合の警告：';
+
+  @override
+  String get planChangeWarnTitleRest => '残りを承認した場合の警告：';
+
+  @override
+  String get planChangeWarnLeftOut =>
+      '完了した日や過ぎた日が含まれており、その日は変更できません。残りを承認するには、その日のチェックを外してください。';
 
   @override
   String planChangeWarnWeekHigh(String date) {
-    return '$dateからの週は、直前4週間の週平均の1.5倍以上になり、安全な範囲を超えます。';
+    return '$dateからの週は、それまでの週の平均の1.5倍以上になり、Threkirが安全とみなす水準を超えます。';
   }
 
   @override
   String planChangeWarnWeekElevated(String date) {
-    return '$dateからの週は、直前4週間の週平均の1.3〜1.5倍となり、大きな増加になります。';
+    return '$dateからの週は、それまでの週の平均の1.3〜1.5倍となり、大きな増加になります。';
   }
 
   @override
   String planChangeWarnRaceWeek(String date) {
-    return 'このレースを入れると、$dateからの週は直前4週間の週平均を大きく上回ります。';
+    return 'このレースを入れると、$dateからの週はそれまでの週の平均を大きく上回ります。';
   }
 
   @override
