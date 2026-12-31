@@ -3,6 +3,7 @@ import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../lib/follow_state.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/screens/profile_screen.dart';
 import '../lib/widgets/error_state.dart';
@@ -61,6 +62,9 @@ class _FakeApi extends ApiClient {
 
   @override
   Future<bool> isBlockedByViewer(String targetUserId) async => false;
+
+  @override
+  Future<void> blockUser(String targetUserId, {String? reason}) async {}
 }
 
 Widget _host(ApiClient api) => MaterialApp(
@@ -104,6 +108,29 @@ void main() {
     await tester.tap(_tab('Achievements'));
     await tester.pumpAndSettle();
     expect(find.byType(ErrorState), findsNothing);
+  });
+
+  testWidgets('blocking someone is an unfollow for the rest of the app',
+      (tester) async {
+    FollowState.instance.clear();
+    addTearDown(FollowState.instance.clear);
+    await tester.pumpWidget(_host(_FakeApi()));
+    await tester.pumpAndSettle();
+    final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+
+    final block = find.byKey(const ValueKey('profile-block'));
+    if (block.evaluate().isEmpty) {
+      await tester.tap(find.byIcon(Icons.more_vert));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.profileBlock));
+    } else {
+      await tester.tap(block);
+    }
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l10n.profileBlockConfirmAction).last);
+    await tester.pumpAndSettle(const Duration(seconds: 5));
+
+    expect(FollowState.instance.of('viewer', 'u1'), isFalse);
   });
 }
 
