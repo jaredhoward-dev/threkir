@@ -26,6 +26,8 @@ import '../session_resume.dart';
 import '../session_resume_store.dart';
 import '../session_step_label.dart';
 import '../session_steps.dart';
+import '../session_voice.dart';
+import '../session_voice_words.dart';
 import '../widgets/confirm_destructive.dart';
 import '../widgets/error_state.dart';
 import '../widgets/held_key_guard.dart';
@@ -1032,16 +1034,12 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage>
   // keeping going starts it again.
   bool _held = false;
   int? _checkinScore;
-  int _announcedIndex = -1;
+  VoiceMemory? _voice;
   String _lastStatus = '';
-  PacingPhase? _lastPhase;
   SessionMoment? _lastMoment;
-  int? _lastCountdownSpoken;
   // The hold the halfway call is watching, and how far it had run.
   int _halfwayIndex = -1;
   int? _halfwaySeenMs;
-  // What a 3 s countdown had no room for, said after "Go".
-  List<String> _owed = const [];
   bool _lastLineOwed = false;
   late final int _startedAtMs =
       widget.resumeFrom?.startedAtMs ?? sessionWallClock();
@@ -1198,6 +1196,7 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage>
     final shown = s.phase == PacingPhase.paused ? s.pausedFrom! : s.phase;
     _buzz((index: s.index, phase: shown));
     if (s.phase == PacingPhase.done) {
+      _speak(s, null);
       _openSummary(_SummaryKind.complete);
       return;
     }
@@ -1218,7 +1217,8 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage>
     final step = widget.steps[s.index];
     final remaining =
         pacingRemainingS(s, _pacingSteps, sessionRunnerClock(), _config);
-    _speak(s, step, shown, remaining);
+    _speak(s, remaining);
+    _callHalfway(s, step);
     _announceStatus(step, shown);
 
     _band.value = SessionBandState(
@@ -1241,33 +1241,22 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage>
   SessionStep? _stepAt(int index) =>
       index < widget.steps.length ? widget.steps[index] : null;
 
-  void _speak(
-      PacingState s, SessionStep step, PacingPhase shown, int? remaining) {
-    if (s.index != _announcedIndex) {
-      _announcedIndex = s.index;
-      _lastCountdownSpoken = null;
-      _announceEnter(step, shown);
+  void _speak(PacingState s, int? remaining) {
+    try {
+      final (:memory, :lines) =
+          sessionVoice(_voice, widget.steps, _pacingSteps, s, remaining);
+      _voice = memory;
+      for (final line in lines) {
+        switch (line) {
+          case VoiceSentence(:final parts):
+            _say(voiceWords(AppLocalizations.of(context), parts));
+          case VoiceCount(:final seconds):
+            _announceCountdown(seconds);
+        }
+      }
+    } catch (e) {
+      debugPrint('session runner voice failed: $e');
     }
-    if (s.phase == PacingPhase.running &&
-        (_lastPhase == PacingPhase.leadIn ||
-            _lastPhase == PacingPhase.switching)) {
-      _lastCountdownSpoken = null;
-      _announceGo();
-    }
-    final counts = s.phase == PacingPhase.leadIn ||
-        (s.phase == PacingPhase.running &&
-            isTimedStep(_pacingSteps[s.index]) &&
-            remaining != null &&
-            remaining <= 3);
-    if (counts &&
-        remaining != null &&
-        remaining > 0 &&
-        remaining != _lastCountdownSpoken) {
-      _lastCountdownSpoken = remaining;
-      _announceCountdown(remaining);
-    }
-    _lastPhase = s.phase;
-    _callHalfway(s, step);
   }
 
   // Said once as a long hold's clock crosses its midpoint, from the step's
@@ -1309,10 +1298,7 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage>
     _saveTimer?.cancel();
     _saveTimer = null;
     if (_finished || _summary != null || !mounted) return;
-    if (kind == _SummaryKind.complete) {
-      _say(AppLocalizations.of(context).sessionRunComplete);
-      _lastLineOwed = true;
-    }
+    if (kind == _SummaryKind.complete) _lastLineOwed = true;
     setState(() => _summary = kind);
   }
 
@@ -1468,87 +1454,6 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage>
     if (status.isNotEmpty && !_voiceOn) {
       announceForAccessibility(context, status);
     }
-  }
-
-  String _sentences(List<String> parts) =>
-      parts.reduce(AppLocalizations.of(context).commonSentencePair);
-
-  String _spokenName(SessionStep step) {
-    final l10n = AppLocalizations.of(context);
-    return switch (step.side) {
-      SessionSide.left => l10n.sessionSideLeft(step.movementName),
-      SessionSide.right => l10n.sessionSideRight(step.movementName),
-      null => step.movementName.isEmpty ? l10n.sessionRest : step.movementName,
-    };
-  }
-
-  // Enough to follow along without looking: the movement, which round, how
-  // long, and the plan's cue. A repeat is not told its cue again, since a
-  // short hold would be over before the voice was.
-  void _announceEnter(SessionStep step, PacingPhase shown) {
-    final l10n = AppLocalizations.of(context);
-    final index = _pacing.index;
-    final length = isTimedStep(_pacingSteps[index])
-        ? spokenDuration(step.durationS!, l10n)
-        : null;
-    if (step.kind == SessionItemKind.rest) {
-      final next =
-          index + 1 < widget.steps.length ? widget.steps[index + 1] : null;
-      _say(_sentences([
-        _spokenName(step),
-        if (length != null) length,
-        if (next != null) l10n.sessionRunNext(_spokenName(next)),
-        // As on screen: a rest between repeats names the one coming.
-        if (next != null && step.repeatCount > 1)
-          l10n.sessionRunRepeat(next.repeat, next.repeatCount),
-      ]));
-      return;
-    }
-    final repeat = isRepeatStep(_pacingSteps, index);
-    final cue = step.cue;
-    final details = [
-      if (step.roundCount > 1)
-        l10n.sessionRunRound(step.round, step.roundCount),
-      if (step.repeatCount > 1)
-        l10n.sessionRunRepeat(step.repeat, step.repeatCount),
-      if (length != null) length,
-      if (!repeat && cue != null && cue.isNotEmpty) cue,
-    ];
-    if (shown == PacingPhase.leadIn || shown == PacingPhase.switching) {
-      _owed = details;
-      _say(_sentences([
-        if (shown == PacingPhase.switching) l10n.sessionRunSwitchSides,
-        _spokenName(step),
-      ]));
-      return;
-    }
-    _owed = const [];
-    final otherSide =
-        index > 0 && _pacingSteps[index - 1].side != _pacingSteps[index].side;
-    _say(_sentences([
-      // The rest before it already said what was next, but a reps side has no
-      // switching pause to say the side in.
-      repeat &&
-              shown == PacingPhase.running &&
-              (!otherSide ||
-                  _pacingSteps[index - 1].kind == SessionItemKind.rest)
-          ? _startWord(step)
-          : _spokenName(step),
-      ...details,
-    ]));
-  }
-
-  // The word on screen for the same moment, from the step's kind.
-  String _startWord(SessionStep step) {
-    final l10n = AppLocalizations.of(context);
-    return step.kind == SessionItemKind.hold
-        ? l10n.sessionRunHold
-        : l10n.sessionRunGo;
-  }
-
-  void _announceGo() {
-    _say(_sentences([_startWord(widget.steps[_pacing.index]), ..._owed]));
-    _owed = const [];
   }
 
   void _announceCountdown(int seconds) {

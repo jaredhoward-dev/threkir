@@ -647,6 +647,16 @@ void main() {
         sideOrder: 'alternate',
       );
 
+  testWidgets('a step skipped while it is counted in is not told to start',
+      (tester) async {
+    final player = _Player(tester, gym);
+    await player.open(items: [step(0, 'hold'), step(1, 'reps')]);
+    await player.seconds(1);
+    await tester.tap(find.byKey(const Key('session-skip')));
+    await player.seconds(1);
+    expect(player.spoken.last, 'Move 1');
+  });
+
   bool holdsFocus(String key) => find
       .descendant(
           of: find.byKey(Key(key)),

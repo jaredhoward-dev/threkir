@@ -1,0 +1,853 @@
+{
+	"spec": "session_voice v1",
+	"reference": "decisions § 3644",
+	"readers": [
+		"apps/web/src/lib/social/session_voice.test.ts",
+		"apps/mobile_android/test/session_voice_test.dart"
+	],
+	"schema": "{name, wait, blocks, items, play, lines}: `play` is seconds of quarter-second ticks, a tap, or {jump}: seconds in one tick. `lines` is everything said, by locale, a count as its number.",
+	"cases": [
+		{
+			"name": "a hold twice with a rest between, its cue read once",
+			"wait": false,
+			"blocks": [],
+			"items": [
+				{
+					"id": "a",
+					"block_id": null,
+					"position": 0,
+					"movement_name": "Curl-up",
+					"kind": "hold",
+					"duration_s": 5,
+					"reps": null,
+					"per_side": false,
+					"tempo": null,
+					"cue": "Hold 30 seconds, rest 10, then switch sides",
+					"repeats": 2,
+					"rest_s": 5,
+					"side_order": "alternate"
+				}
+			],
+			"play": [
+				18
+			],
+			"lines": {
+				"en": [
+					"Curl-up",
+					"3",
+					"2",
+					"1",
+					"Hold. Repeat 1 of 2. 5 seconds. Hold 30 seconds, rest 10, then switch sides",
+					"3",
+					"2",
+					"1",
+					"Rest. 5 seconds. Next: Curl-up. Repeat 2 of 2",
+					"3",
+					"2",
+					"1",
+					"Hold. Repeat 2 of 2. 5 seconds",
+					"3",
+					"2",
+					"1",
+					"Session complete"
+				]
+			}
+		},
+		{
+			"name": "two sides, a rest nobody named, then a flow",
+			"wait": false,
+			"blocks": [],
+			"items": [
+				{
+					"id": "a",
+					"block_id": null,
+					"position": 0,
+					"movement_name": "Bird dog",
+					"kind": "hold",
+					"duration_s": 5,
+					"reps": null,
+					"per_side": true,
+					"tempo": null,
+					"cue": null,
+					"repeats": 1,
+					"rest_s": null,
+					"side_order": "alternate"
+				},
+				{
+					"id": "b",
+					"block_id": null,
+					"position": 1,
+					"movement_name": "",
+					"kind": "rest",
+					"duration_s": 5,
+					"reps": null,
+					"per_side": false,
+					"tempo": null,
+					"cue": null,
+					"repeats": 1,
+					"rest_s": null,
+					"side_order": "alternate"
+				},
+				{
+					"id": "c",
+					"block_id": null,
+					"position": 2,
+					"movement_name": "Cat-Cow",
+					"kind": "flow",
+					"duration_s": 5,
+					"reps": null,
+					"per_side": false,
+					"tempo": null,
+					"cue": null,
+					"repeats": 1,
+					"rest_s": null,
+					"side_order": "alternate"
+				}
+			],
+			"play": [
+				29
+			],
+			"lines": {
+				"en": [
+					"Bird dog (Left)",
+					"3",
+					"2",
+					"1",
+					"Hold. 5 seconds",
+					"3",
+					"2",
+					"1",
+					"Switch sides. Bird dog (Right)",
+					"Hold. 5 seconds",
+					"3",
+					"2",
+					"1",
+					"Rest. 5 seconds. Next: Cat-Cow",
+					"3",
+					"2",
+					"1",
+					"Cat-Cow",
+					"3",
+					"2",
+					"1",
+					"Go. 5 seconds",
+					"3",
+					"2",
+					"1",
+					"Session complete"
+				]
+			}
+		},
+		{
+			"name": "a plan that waits says the movement, then counts in on Start",
+			"wait": true,
+			"blocks": [],
+			"items": [
+				{
+					"id": "a",
+					"block_id": null,
+					"position": 0,
+					"movement_name": "Plank",
+					"kind": "hold",
+					"duration_s": 90,
+					"reps": null,
+					"per_side": false,
+					"tempo": null,
+					"cue": "Breathe",
+					"repeats": 1,
+					"rest_s": null,
+					"side_order": "alternate"
+				},
+				{
+					"id": "b",
+					"block_id": null,
+					"position": 1,
+					"movement_name": "Squat",
+					"kind": "reps",
+					"duration_s": null,
+					"reps": 8,
+					"per_side": false,
+					"tempo": null,
+					"cue": null,
+					"repeats": 1,
+					"rest_s": null,
+					"side_order": "alternate"
+				}
+			],
+			"play": [
+				2,
+				"start",
+				4,
+				"done",
+				1,
+				"done"
+			],
+			"lines": {
+				"en": [
+					"Plank. 1 minute 30 seconds. Breathe",
+					"3",
+					"2",
+					"1",
+					"Hold",
+					"Squat",
+					"Session complete"
+				]
+			}
+		},
+		{
+			"name": "rounds of reps",
+			"wait": true,
+			"blocks": [
+				{
+					"id": "b",
+					"position": 0,
+					"name": null,
+					"rounds": 2,
+					"rest_between_s": 0,
+					"rest_between_rounds_s": 4
+				}
+			],
+			"items": [
+				{
+					"id": "a",
+					"block_id": "b",
+					"position": 0,
+					"movement_name": "Squat",
+					"kind": "reps",
+					"duration_s": null,
+					"reps": 8,
+					"per_side": false,
+					"tempo": null,
+					"cue": null,
+					"repeats": 1,
+					"rest_s": null,
+					"side_order": "alternate"
+				}
+			],
+			"play": [
+				1,
+				"done",
+				4,
+				1,
+				"done"
+			],
+			"lines": {
+				"en": [
+					"Squat. Round 1 of 2",
+					"Rest. 4 seconds. Next: Squat",
+					"3",
+					"2",
+					"1",
+					"Go. Round 2 of 2",
+					"Session complete"
+				]
+			}
+		},
+		{
+			"name": "a reps side has no pause to be said in, so the line names it",
+			"wait": true,
+			"blocks": [],
+			"items": [
+				{
+					"id": "a",
+					"block_id": null,
+					"position": 0,
+					"movement_name": "Split squat",
+					"kind": "reps",
+					"duration_s": null,
+					"reps": 8,
+					"per_side": true,
+					"tempo": null,
+					"cue": null,
+					"repeats": 2,
+					"rest_s": null,
+					"side_order": "halfway"
+				}
+			],
+			"play": [
+				1,
+				"done",
+				1,
+				"done",
+				1,
+				"done",
+				1,
+				"done"
+			],
+			"lines": {
+				"en": [
+					"Split squat (Left). Repeat 1 of 2",
+					"Go. Repeat 2 of 2",
+					"Split squat (Right). Repeat 1 of 2",
+					"Go. Repeat 2 of 2",
+					"Session complete"
+				]
+			}
+		},
+		{
+			"name": "a pause says nothing and its resume repeats nothing",
+			"wait": false,
+			"blocks": [],
+			"items": [
+				{
+					"id": "a",
+					"block_id": null,
+					"position": 0,
+					"movement_name": "Plank",
+					"kind": "hold",
+					"duration_s": 5,
+					"reps": null,
+					"per_side": false,
+					"tempo": null,
+					"cue": "Breathe",
+					"repeats": 1,
+					"rest_s": null,
+					"side_order": "alternate"
+				}
+			],
+			"play": [
+				1,
+				"pause",
+				5,
+				"pause",
+				2,
+				3,
+				"pause",
+				9,
+				"pause",
+				1
+			],
+			"lines": {
+				"en": [
+					"Plank",
+					"3",
+					"2",
+					"1",
+					"Hold. 5 seconds. Breathe",
+					"3",
+					"2",
+					"1"
+				]
+			}
+		},
+		{
+			"name": "a restart counts in again without the name",
+			"wait": false,
+			"blocks": [],
+			"items": [
+				{
+					"id": "a",
+					"block_id": null,
+					"position": 0,
+					"movement_name": "Plank",
+					"kind": "hold",
+					"duration_s": 9,
+					"reps": null,
+					"per_side": false,
+					"tempo": null,
+					"cue": null,
+					"repeats": 1,
+					"rest_s": null,
+					"side_order": "alternate"
+				}
+			],
+			"play": [
+				9,
+				"restart",
+				3.5
+			],
+			"lines": {
+				"en": [
+					"Plank",
+					"3",
+					"2",
+					"1",
+					"Hold. 9 seconds",
+					"3",
+					"3",
+					"2",
+					"1",
+					"Hold"
+				]
+			}
+		},
+		{
+			"name": "back says the step it goes to",
+			"wait": true,
+			"blocks": [],
+			"items": [
+				{
+					"id": "a",
+					"block_id": null,
+					"position": 0,
+					"movement_name": "Squat",
+					"kind": "reps",
+					"duration_s": null,
+					"reps": 8,
+					"per_side": false,
+					"tempo": null,
+					"cue": null,
+					"repeats": 1,
+					"rest_s": null,
+					"side_order": "alternate"
+				},
+				{
+					"id": "b",
+					"block_id": null,
+					"position": 1,
+					"movement_name": "Lunge",
+					"kind": "reps",
+					"duration_s": null,
+					"reps": 8,
+					"per_side": false,
+					"tempo": null,
+					"cue": null,
+					"repeats": 1,
+					"rest_s": null,
+					"side_order": "alternate"
+				}
+			],
+			"play": [
+				1,
+				"done",
+				1,
+				"back"
+			],
+			"lines": {
+				"en": [
+					"Squat",
+					"Lunge",
+					"Squat"
+				]
+			}
+		},
+		{
+			"name": "a step skipped while it was counted in is not started",
+			"wait": false,
+			"blocks": [],
+			"items": [
+				{
+					"id": "a",
+					"block_id": null,
+					"position": 0,
+					"movement_name": "Plank",
+					"kind": "hold",
+					"duration_s": 30,
+					"reps": null,
+					"per_side": false,
+					"tempo": null,
+					"cue": null,
+					"repeats": 1,
+					"rest_s": null,
+					"side_order": "alternate"
+				},
+				{
+					"id": "b",
+					"block_id": null,
+					"position": 1,
+					"movement_name": "Squat",
+					"kind": "reps",
+					"duration_s": null,
+					"reps": 8,
+					"per_side": false,
+					"tempo": null,
+					"cue": null,
+					"repeats": 1,
+					"rest_s": null,
+					"side_order": "alternate"
+				}
+			],
+			"play": [
+				1,
+				"skip"
+			],
+			"lines": {
+				"en": [
+					"Plank",
+					"3",
+					"2",
+					"Squat"
+				]
+			}
+		},
+		{
+			"name": "a clock that jumps says the step it lands on, and no other",
+			"wait": false,
+			"blocks": [],
+			"items": [
+				{
+					"id": "a",
+					"block_id": null,
+					"position": 0,
+					"movement_name": "Plank",
+					"kind": "hold",
+					"duration_s": 5,
+					"reps": null,
+					"per_side": false,
+					"tempo": null,
+					"cue": null,
+					"repeats": 1,
+					"rest_s": null,
+					"side_order": "alternate"
+				},
+				{
+					"id": "b",
+					"block_id": null,
+					"position": 1,
+					"movement_name": "",
+					"kind": "rest",
+					"duration_s": 10,
+					"reps": null,
+					"per_side": false,
+					"tempo": null,
+					"cue": null,
+					"repeats": 1,
+					"rest_s": null,
+					"side_order": "alternate"
+				},
+				{
+					"id": "c",
+					"block_id": null,
+					"position": 2,
+					"movement_name": "Squat",
+					"kind": "reps",
+					"duration_s": null,
+					"reps": 8,
+					"per_side": false,
+					"tempo": null,
+					"cue": null,
+					"repeats": 1,
+					"rest_s": null,
+					"side_order": "alternate"
+				}
+			],
+			"play": [
+				1,
+				{
+					"jump": 9
+				}
+			],
+			"lines": {
+				"en": [
+					"Plank",
+					"3",
+					"2",
+					"Rest. 10 seconds. Next: Squat"
+				]
+			}
+		},
+		{
+			"name": "every kind of line, in every language",
+			"wait": false,
+			"blocks": [
+				{
+					"id": "b",
+					"position": 0,
+					"name": null,
+					"rounds": 2,
+					"rest_between_s": 0,
+					"rest_between_rounds_s": 4
+				}
+			],
+			"items": [
+				{
+					"id": "a",
+					"block_id": "b",
+					"position": 0,
+					"movement_name": "Pigeon",
+					"kind": "hold",
+					"duration_s": 61,
+					"reps": null,
+					"per_side": true,
+					"tempo": null,
+					"cue": null,
+					"repeats": 2,
+					"rest_s": 120,
+					"side_order": "alternate"
+				},
+				{
+					"id": "b",
+					"block_id": "b",
+					"position": 1,
+					"movement_name": "Flow",
+					"kind": "flow",
+					"duration_s": 1,
+					"reps": null,
+					"per_side": false,
+					"tempo": null,
+					"cue": null,
+					"repeats": 1,
+					"rest_s": null,
+					"side_order": "alternate"
+				}
+			],
+			"play": [
+				378,
+				{
+					"jump": 9999
+				}
+			],
+			"lines": {
+				"en": [
+					"Pigeon (Left)",
+					"3",
+					"2",
+					"1",
+					"Hold. Round 1 of 2. Repeat 1 of 2. 1 minute 1 second",
+					"3",
+					"2",
+					"1",
+					"Switch sides. Pigeon (Right)",
+					"Hold. Round 1 of 2. Repeat 1 of 2. 1 minute 1 second",
+					"3",
+					"2",
+					"1",
+					"Rest. 2 minutes. Next: Pigeon (Left). Repeat 2 of 2",
+					"3",
+					"2",
+					"1",
+					"Hold. Round 1 of 2. Repeat 2 of 2. 1 minute 1 second",
+					"3",
+					"2",
+					"1",
+					"Switch sides. Pigeon (Right)",
+					"Hold. Round 1 of 2. Repeat 2 of 2. 1 minute 1 second",
+					"3",
+					"2",
+					"1",
+					"Flow",
+					"3",
+					"2",
+					"1",
+					"Go. Round 1 of 2. 1 second",
+					"1",
+					"Rest. 4 seconds. Next: Pigeon (Left)",
+					"3",
+					"Session complete"
+				],
+				"de": [
+					"Pigeon (links)",
+					"3",
+					"2",
+					"1",
+					"Halten. Runde 1 von 2. Satz 1 von 2. 1 Minute 1 Sekunde",
+					"3",
+					"2",
+					"1",
+					"Seite wechseln. Pigeon (rechts)",
+					"Halten. Runde 1 von 2. Satz 1 von 2. 1 Minute 1 Sekunde",
+					"3",
+					"2",
+					"1",
+					"Pause. 2 Minuten. Als Nächstes: Pigeon (links). Satz 2 von 2",
+					"3",
+					"2",
+					"1",
+					"Halten. Runde 1 von 2. Satz 2 von 2. 1 Minute 1 Sekunde",
+					"3",
+					"2",
+					"1",
+					"Seite wechseln. Pigeon (rechts)",
+					"Halten. Runde 1 von 2. Satz 2 von 2. 1 Minute 1 Sekunde",
+					"3",
+					"2",
+					"1",
+					"Flow",
+					"3",
+					"2",
+					"1",
+					"Los. Runde 1 von 2. 1 Sekunde",
+					"1",
+					"Pause. 4 Sekunden. Als Nächstes: Pigeon (links)",
+					"3",
+					"Einheit abgeschlossen"
+				],
+				"es": [
+					"Pigeon (izquierda)",
+					"3",
+					"2",
+					"1",
+					"Mantén. Ronda 1 de 2. Serie 1 de 2. 1 minuto 1 segundo",
+					"3",
+					"2",
+					"1",
+					"Cambia de lado. Pigeon (derecha)",
+					"Mantén. Ronda 1 de 2. Serie 1 de 2. 1 minuto 1 segundo",
+					"3",
+					"2",
+					"1",
+					"Descanso. 2 minutos. Siguiente: Pigeon (izquierda). Serie 2 de 2",
+					"3",
+					"2",
+					"1",
+					"Mantén. Ronda 1 de 2. Serie 2 de 2. 1 minuto 1 segundo",
+					"3",
+					"2",
+					"1",
+					"Cambia de lado. Pigeon (derecha)",
+					"Mantén. Ronda 1 de 2. Serie 2 de 2. 1 minuto 1 segundo",
+					"3",
+					"2",
+					"1",
+					"Flow",
+					"3",
+					"2",
+					"1",
+					"Ya. Ronda 1 de 2. 1 segundo",
+					"1",
+					"Descanso. 4 segundos. Siguiente: Pigeon (izquierda)",
+					"3",
+					"Sesión completada"
+				],
+				"fr": [
+					"Pigeon (gauche)",
+					"3",
+					"2",
+					"1",
+					"Tenez. Tour 1 sur 2. Série 1 sur 2. 1 minute 1 seconde",
+					"3",
+					"2",
+					"1",
+					"Changez de côté. Pigeon (droite)",
+					"Tenez. Tour 1 sur 2. Série 1 sur 2. 1 minute 1 seconde",
+					"3",
+					"2",
+					"1",
+					"Repos. 2 minutes. Ensuite : Pigeon (gauche). Série 2 sur 2",
+					"3",
+					"2",
+					"1",
+					"Tenez. Tour 1 sur 2. Série 2 sur 2. 1 minute 1 seconde",
+					"3",
+					"2",
+					"1",
+					"Changez de côté. Pigeon (droite)",
+					"Tenez. Tour 1 sur 2. Série 2 sur 2. 1 minute 1 seconde",
+					"3",
+					"2",
+					"1",
+					"Flow",
+					"3",
+					"2",
+					"1",
+					"Partez. Tour 1 sur 2. 1 seconde",
+					"1",
+					"Repos. 4 secondes. Ensuite : Pigeon (gauche)",
+					"3",
+					"Séance terminée"
+				],
+				"ja": [
+					"Pigeon（左）",
+					"3",
+					"2",
+					"1",
+					"キープ。ラウンド 1 / 2。2セット中1セット目。1分1秒",
+					"3",
+					"2",
+					"1",
+					"反対側に切り替え。Pigeon（右）",
+					"キープ。ラウンド 1 / 2。2セット中1セット目。1分1秒",
+					"3",
+					"2",
+					"1",
+					"休憩。2分。次：Pigeon（左）。2セット中2セット目",
+					"3",
+					"2",
+					"1",
+					"キープ。ラウンド 1 / 2。2セット中2セット目。1分1秒",
+					"3",
+					"2",
+					"1",
+					"反対側に切り替え。Pigeon（右）",
+					"キープ。ラウンド 1 / 2。2セット中2セット目。1分1秒",
+					"3",
+					"2",
+					"1",
+					"Flow",
+					"3",
+					"2",
+					"1",
+					"はじめ。ラウンド 1 / 2。1秒",
+					"1",
+					"休憩。4秒。次：Pigeon（左）",
+					"3",
+					"セッション完了"
+				],
+				"pt-BR": [
+					"Pigeon (esquerda)",
+					"3",
+					"2",
+					"1",
+					"Segure. Rodada 1 de 2. Série 1 de 2. 1 minuto 1 segundo",
+					"3",
+					"2",
+					"1",
+					"Troque de lado. Pigeon (direita)",
+					"Segure. Rodada 1 de 2. Série 1 de 2. 1 minuto 1 segundo",
+					"3",
+					"2",
+					"1",
+					"Descanso. 2 minutos. A seguir: Pigeon (esquerda). Série 2 de 2",
+					"3",
+					"2",
+					"1",
+					"Segure. Rodada 1 de 2. Série 2 de 2. 1 minuto 1 segundo",
+					"3",
+					"2",
+					"1",
+					"Troque de lado. Pigeon (direita)",
+					"Segure. Rodada 1 de 2. Série 2 de 2. 1 minuto 1 segundo",
+					"3",
+					"2",
+					"1",
+					"Flow",
+					"3",
+					"2",
+					"1",
+					"Vai. Rodada 1 de 2. 1 segundo",
+					"1",
+					"Descanso. 4 segundos. A seguir: Pigeon (esquerda)",
+					"3",
+					"Sessão concluída"
+				],
+				"pt-PT": [
+					"Pigeon (esquerda)",
+					"3",
+					"2",
+					"1",
+					"Mantenha. Ronda 1 de 2. Série 1 de 2. 1 minuto 1 segundo",
+					"3",
+					"2",
+					"1",
+					"Troque de lado. Pigeon (direita)",
+					"Mantenha. Ronda 1 de 2. Série 1 de 2. 1 minuto 1 segundo",
+					"3",
+					"2",
+					"1",
+					"Descanso. 2 minutos. A seguir: Pigeon (esquerda). Série 2 de 2",
+					"3",
+					"2",
+					"1",
+					"Mantenha. Ronda 1 de 2. Série 2 de 2. 1 minuto 1 segundo",
+					"3",
+					"2",
+					"1",
+					"Troque de lado. Pigeon (direita)",
+					"Mantenha. Ronda 1 de 2. Série 2 de 2. 1 minuto 1 segundo",
+					"3",
+					"2",
+					"1",
+					"Flow",
+					"3",
+					"2",
+					"1",
+					"Já. Ronda 1 de 2. 1 segundo",
+					"1",
+					"Descanso. 4 segundos. A seguir: Pigeon (esquerda)",
+					"3",
+					"Sessão concluída"
+				]
+			}
+		}
+	]
+}
