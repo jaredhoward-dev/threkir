@@ -20,10 +20,8 @@
 -- A call that fails any of them reads no rows, as before: the tool's reply is
 -- built from the flags, not from an error here.
 --
--- The role's column SELECT on food_log and its three policies there stay.
--- Nothing in the `mcp` function reads the table as the role any more, but the
--- pgTAP suites still read it directly to pin those policies; closing the
--- grant is its own change, by column (see follow-ups).
+-- Nothing reads the table as the role any more; 20280807100300 closes the
+-- role's column SELECT there.
 --
 -- ── Locks (docs/backend/migration_locks.md) ──
 -- Functions only: no table lock, no rows written.

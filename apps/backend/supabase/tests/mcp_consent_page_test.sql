@@ -96,7 +96,7 @@ as $$
     'record_marks', (select count(r.faster_hidden) from public.mcp_personal_records() r),
     'gym_table', (select count(*) from public.gym_workouts),
     'gym', (select count(*) from public.mcp_gym_workouts(now() - interval '30 days', now())),
-    'food', (select count(*) from public.food_log),
+    'food', (select count(*) from public.mcp_list_food_log(now() - interval '1 day', now() + interval '1 day', 1000)),
     'water', (select count(public.mcp_water_intake(current_date)))
   );
 $$;
