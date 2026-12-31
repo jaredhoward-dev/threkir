@@ -110,6 +110,22 @@ truly round loop there needs ~12.8 km — exactly the data the deferred loop-poo
 probe wanted, surfaced for free as `largestClean`. Per-request latency (82–537 ms
 on a 14 M-node graph) sits comfortably inside the few-seconds budget.
 
+### An answer belongs to the choices it was asked for (2026-12-31)
+
+On `/routes/new` a request carries the start, the end, the distance, the
+preference and the allowed streets. If the runner changes one of them, or the
+surface, before the answer lands, the page stops the generation, says so under
+the button and offers Generate again
+([decisions § 3634](../architecture/decisions.md)). It never asks again by
+itself. `generateInputsKey` (`generate_inputs.ts`) says whether two sets of
+choices are the same request; the page draws every loop through `generateWith`,
+and a new input needs a place in that key. `RouteBuilder`'s `stopGeneration`
+aborts the POST, puts the earlier points back and frees the builder at once.
+Cancel, Clear, any edit of the line and leaving the page go through the same
+path or abort the request. The abort ends the browser's
+wait only: the server does not pass it on, so its search may still finish and
+the request still counts against the rate limit.
+
 ### Loop-poor 3-way choice — BUILT (2026-06-13)
 
 The largest-achievable-loop probe + the explicit 3-way choice (the original v2
