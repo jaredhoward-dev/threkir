@@ -7737,6 +7737,16 @@ export const messages = {
 	"session.run.checkinBefore": "開始前のチェックイン",
 	"session.run.secondsOf": "{actual} / {planned}秒",
 	"session.run.save": "セッションを保存",
+	"session.voice.next": "次：{step}",
+	"session.voice.seconds": "{sec, plural, other {#秒}}",
+	"session.voice.minutes": "{min, plural, other {#分}}",
+	"session.voice.minutesSeconds": "{minutes}{sec, plural, other {#秒}}",
+	"session.voice.turnOn": "音声をオンにする",
+	"session.voice.turnOff": "音声をオフにする",
+	"session.voice.unsupported": "このブラウザは音声の読み上げに対応していません。",
+	"session.voice.noVoice": "このデバイスには、お使いの言語の音声がありません。",
+	"session.voice.blocked": "このブラウザでは、タップしてからでないと音声が出ません。もう一度音声をオンにしてください。",
+	"session.voice.failed": "音声が出ません。タイマーはそのまま続きます。",
 
 	// EventEditor session-plan picker (event_gym_template.ts)
 	"session.event.planPicker": "セッションプラン",

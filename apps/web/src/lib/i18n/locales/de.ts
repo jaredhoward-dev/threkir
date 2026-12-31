@@ -7742,6 +7742,16 @@ export const messages = {
 	"session.run.checkinBefore": "Check-in vor dem Start",
 	"session.run.secondsOf": "{actual} / {planned} s",
 	"session.run.save": "Einheit speichern",
+	"session.voice.next": "Als Nächstes: {step}",
+	"session.voice.seconds": "{sec, plural, one {# Sekunde} other {# Sekunden}}",
+	"session.voice.minutes": "{min, plural, one {# Minute} other {# Minuten}}",
+	"session.voice.minutesSeconds": "{minutes} {sec, plural, one {# Sekunde} other {# Sekunden}}",
+	"session.voice.turnOn": "Sprachausgabe einschalten",
+	"session.voice.turnOff": "Sprachausgabe ausschalten",
+	"session.voice.unsupported": "Dieser Browser unterstützt keine Sprachausgabe.",
+	"session.voice.noVoice": "Auf diesem Gerät gibt es keine Stimme für deine Sprache.",
+	"session.voice.blocked": "Dein Browser spricht erst, wenn du tippst. Schalte die Sprachausgabe noch einmal ein.",
+	"session.voice.failed": "Die Sprachausgabe funktioniert gerade nicht. Der Timer läuft ohne sie weiter.",
 
 	// EventEditor session-plan picker (event_gym_template.ts)
 	"session.event.planPicker": "Session-Plan",

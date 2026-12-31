@@ -7742,6 +7742,16 @@ export const messages = {
 	"session.run.checkinBefore": "Bilan avant de commencer",
 	"session.run.secondsOf": "{actual} / {planned} s",
 	"session.run.save": "Enregistrer la séance",
+	"session.voice.next": "Ensuite : {step}",
+	"session.voice.seconds": "{sec, plural, one {# seconde} other {# secondes}}",
+	"session.voice.minutes": "{min, plural, one {# minute} other {# minutes}}",
+	"session.voice.minutesSeconds": "{minutes} {sec, plural, one {# seconde} other {# secondes}}",
+	"session.voice.turnOn": "Activer la voix",
+	"session.voice.turnOff": "Désactiver la voix",
+	"session.voice.unsupported": "Ce navigateur ne peut pas parler.",
+	"session.voice.noVoice": "Cet appareil n'a pas de voix pour votre langue.",
+	"session.voice.blocked": "Votre navigateur ne parle qu'après un toucher. Activez à nouveau la voix.",
+	"session.voice.failed": "La voix ne fonctionne pas. Le chrono continue sans elle.",
 
 	// EventEditor session-plan picker (event_gym_template.ts)
 	"session.event.planPicker": "Plan de séance",
