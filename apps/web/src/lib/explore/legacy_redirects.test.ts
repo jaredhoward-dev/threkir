@@ -9,6 +9,7 @@ import {
 	ROUTES_TAB_EXPLORE_ROUTES,
 	ROUTES_TAB_EXPLORE_SEGMENTS,
 	routeBackLink,
+	routeBackPops,
 	routeHrefFromExplore,
 	WHERE_YOU_RAN,
 } from './legacy_redirects.ts';
@@ -69,9 +70,9 @@ test('the Routes tab opens Explore under its own header (issue #1642)', () => {
 
 const ORIGIN = 'https://threkir.test';
 const back = (qs: string, referrer = '') => routeBackLink(new URLSearchParams(qs), referrer, ORIGIN);
-const MINE = { href: '/routes', target: 'mine' };
-const PLAIN = { href: '/explore?show=routes', target: 'explore' };
-const UNDER = { href: '/explore?show=routes&under=routes', target: 'explore' };
+const MINE = { href: '/routes', target: 'mine', place: 'routes' } as const;
+const PLAIN = { href: '/explore?show=routes', target: 'explore', place: 'explore' } as const;
+const UNDER = { href: '/explore?show=routes&under=routes', target: 'explore', place: 'routes' } as const;
 
 test('a route opened from plain Explore carries only from=explore', () => {
 	assert.equal(routeHrefFromExplore('abc', new URLSearchParams('show=routes')), '/routes/abc?from=explore');
@@ -155,4 +156,42 @@ test("another site's referrer is never read", () => {
 	assert.deepEqual(back('', 'https://evil.example/explore?under=routes'), MINE);
 	assert.deepEqual(back('', 'not a url'), MINE);
 	assert.deepEqual(back('', '/explore?under=routes'), MINE);
+});
+
+test('the back link is named for the page it lands on: Routes under the Routes tab, Explore otherwise', () => {
+	assert.equal(back('from=explore&under=routes').place, 'routes');
+	assert.equal(back('from=explore').place, 'explore');
+	assert.equal(back('').place, 'routes');
+	assert.equal(back('', `${ORIGIN}/explore?show=routes&under=routes`).place, 'routes');
+	assert.equal(back('', `${ORIGIN}/explore?show=routes`).place, 'explore');
+});
+
+test('the back link goes back in history only when the entry behind it is the Explore view it names', () => {
+	assert.equal(routeBackPops(PLAIN, '/explore?show=routes&q=oak&view=list'), true);
+	assert.equal(routeBackPops(PLAIN, '/explore'), true);
+	assert.equal(routeBackPops(UNDER, '/explore?show=routes%2Csegments&under=routes&q=oak'), true);
+	assert.equal(routeBackPops(UNDER, '/explore?show=routes'), false, 'plain Explore is not the Routes tab view');
+	assert.equal(routeBackPops(PLAIN, '/explore?show=routes&under=routes'), false);
+	assert.equal(routeBackPops(PLAIN, '/explore?under=clubs'), true, 'any other under is plain Explore');
+});
+
+test('the back link stays a plain link from anywhere else, and with no recorded departure', () => {
+	for (const departure of [null, undefined, '', '/routes', '/routes?tab=explore', '/explore/x', '/explorer', '/parks?view=list']) {
+		assert.equal(routeBackPops(PLAIN, departure), false, String(departure));
+		assert.equal(routeBackPops(UNDER, departure), false, String(departure));
+	}
+	assert.equal(routeBackPops(MINE, '/explore?show=routes'), false, 'My routes is never popped to');
+	assert.equal(routeBackPops(MINE, '/routes'), false);
+});
+
+test('a departure that is not an in-app path never pops', () => {
+	for (const departure of [
+		'https://example.com/explore?show=routes',
+		'//example.com/explore',
+		'explore?show=routes',
+		'/\\example.com/explore',
+		'javascript:alert(1)',
+	]) {
+		assert.equal(routeBackPops(PLAIN, departure), false, departure);
+	}
 });

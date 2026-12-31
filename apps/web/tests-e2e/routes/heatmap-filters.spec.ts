@@ -408,7 +408,17 @@ test.describe('Explore routes list (web)', () => {
 		await expect(open).toHaveAttribute('href', `/routes/${id}?from=explore`);
 		await open.click();
 		await expect(page).toHaveURL(new RegExp(`/routes/${id}\\?from=explore$`));
-		await expect(page.locator('a.panel-back')).toHaveAttribute('href', ROUTES_IN_VIEW, { timeout: 15_000 });
+		const back = page.locator('a.panel-back');
+		await expect(back).toHaveAttribute('href', ROUTES_IN_VIEW, { timeout: 15_000 });
+		await expect(back).toContainText('Explore');
+
+		// The entry behind the route is the Explore it was opened from, so the
+		// link goes back to it: the lens, the search and the open card are kept,
+		// where a fresh visit to the link's href would drop all three.
+		await back.click();
+		await expect(page).toHaveURL(/\/explore\?/);
+		await expect(page.getByTestId('explore-sheet')).toHaveAttribute('data-state', 'selected', { timeout: 15_000 });
+		await expect(page.getByTestId('explore-card-open')).toHaveAttribute('href', `/routes/${id}?from=explore`);
 	});
 
 	test('a route opened from Explore under the Routes tab goes back to it, header and tabs intact', async ({ page }) => {
@@ -424,18 +434,40 @@ test.describe('Explore routes list (web)', () => {
 		await expect(page).toHaveURL(new RegExp(`/routes/${id}\\?from=explore&under=routes$`));
 		const back = page.locator('a.panel-back');
 		await expect(back).toHaveAttribute('href', ROUTES_UNDER_TAB, { timeout: 15_000 });
+		await expect(back).toContainText('Routes');
+		await expect(back).not.toContainText('Explore');
 
 		await page.goBack();
 		await expect(page).toHaveURL(/\/explore\?show=routes&under=routes/);
 		await expect(page.getByTestId('explore-run-surface')).toBeVisible({ timeout: 15_000 });
 		await expect(page.getByTestId('routes-view-nav')).toBeVisible();
 
+		// Forward again, and the link still goes back in history: the card the
+		// route was opened from is still open, which a fresh visit would close.
 		await page.goForward();
 		await expect(back).toHaveAttribute('href', ROUTES_UNDER_TAB, { timeout: 15_000 });
 		await back.click();
-		await expect(page).toHaveURL(/\/explore\?show=routes&under=routes$/);
+		await expect(page).toHaveURL(/\/explore\?show=routes&under=routes/);
 		await expect(page.getByTestId('explore-run-surface')).toBeVisible({ timeout: 15_000 });
 		await expect(page.getByTestId('routes-view-nav')).toBeVisible();
+		await expect(page.getByTestId('explore-card-open')).toHaveAttribute('href', `/routes/${id}?from=explore&under=routes`, {
+			timeout: 15_000,
+		});
+	});
+
+	test('a route opened cold keeps a plain back link, which opens the Explore view fresh', async ({ page }) => {
+		await openExploreAt(page, ROUTES_UNDER_TAB, VA, 6);
+		await expect.poll(() => routeRows(page).count(), { timeout: 10_000 }).toBeGreaterThanOrEqual(1);
+		const [id] = await routeRowIds(page);
+
+		await page.goto(`/routes/${id}?from=explore&under=routes`);
+		const back = page.locator('a.panel-back');
+		await expect(back).toHaveAttribute('href', ROUTES_UNDER_TAB, { timeout: 15_000 });
+		await expect(back).toContainText('Routes');
+		await back.click();
+		await expect(page).toHaveURL(/\/explore\?show=routes&under=routes$/);
+		await expect(page.getByTestId('explore-run-surface')).toBeVisible({ timeout: 15_000 });
+		await expect(page.getByTestId('explore-card-open')).toHaveCount(0);
 	});
 
 	test('a hand-edited from or under on a route link never leaves the three back links', async ({ page }) => {

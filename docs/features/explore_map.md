@@ -61,6 +61,19 @@ value in the URL is ever copied into it. With no `from`, a same-origin
 `legacy_redirects.test.ts`; the round trip is in
 `tests-e2e/routes/heatmap-filters.spec.ts` (written, not yet run).
 
+The link says where it lands: "Routes" for `/routes` and for Explore under the
+Routes tab (that view is the Routes page, header and tabs), "Explore" for
+plain Explore (`place` on `routeBackLink`'s result). A click goes back in
+history instead of navigating when the entry behind the route page is the
+Explore view the link names, so the search, the filters and the open card are
+kept, as the browser's Back keeps them (`routeBackPops`, decisions § 3641).
+The route page knows that from the app's own record of the address the reader
+left (`nav_departure.ts`), never from `document.referrer`, and saves it in its
+history entry's state (`routeBackPops`) so coming back to the route with
+Forward keeps it. A route opened cold, by a reload, from a share link or from
+any other page keeps the plain link, and the `href` is one of the same three
+paths either way.
+
 **The list column.** The list beside the map is the page's content there, not
 a sheet over a map, so each item in view is a `ListCard` (the layer's colour
 dot, the name, the row's meta line); picking one does what the row does:

@@ -31,6 +31,13 @@ export function routeHrefFromExplore(routeId: string, exploreParams: { get(name:
 }
 
 export type RouteBackTarget = 'mine' | 'explore';
+/** The page the back link lands on, which is what it says after the arrow. */
+export type RouteBackPlace = 'routes' | 'explore';
+export interface RouteBack {
+	href: string;
+	target: RouteBackTarget;
+	place: RouteBackPlace;
+}
 
 function sameOriginReferrer(referrer: string, origin: string): URL | null {
 	if (!referrer) return null;
@@ -46,22 +53,45 @@ function sameOriginReferrer(referrer: string, origin: string): URL | null {
  * Where a route page's back link goes. `from` and `under` are read as an
  * allow-list and never copied into the link: every result is one of three
  * fixed paths. The referrer covers a route opened from Explore by a link
- * that carries no `from`, and counts only from this origin.
+ * that carries no `from`, and counts only from this origin. Explore under the
+ * Routes tab is the Routes page, so that is its `place`.
  */
 export function routeBackLink(
 	params: { get(name: string): string | null },
 	referrer: string,
 	origin: string,
-): { href: string; target: RouteBackTarget } {
+): RouteBack {
 	let under: string | null = null;
 	if (params.get('from') === 'explore') {
 		under = params.get('under');
 	} else {
 		const ref = sameOriginReferrer(referrer, origin);
-		if (ref === null || ref.pathname !== '/explore') return { href: '/routes', target: 'mine' };
+		if (ref === null || ref.pathname !== '/explore') return { href: '/routes', target: 'mine', place: 'routes' };
 		under = ref.searchParams.get('under');
 	}
-	return { href: under === 'routes' ? ROUTES_TAB_EXPLORE_ROUTES : EXPLORE_ROUTES, target: 'explore' };
+	return under === 'routes'
+		? { href: ROUTES_TAB_EXPLORE_ROUTES, target: 'explore', place: 'routes' }
+		: { href: EXPLORE_ROUTES, target: 'explore', place: 'explore' };
+}
+
+/**
+ * Whether a click on the back link can go back in history instead of
+ * navigating, which keeps the search, filters and open card a fresh visit to
+ * `back.href` drops. True only when the history entry behind the route page
+ * is the Explore view the link names: `departure` is the in-app address the
+ * reader left to open the route (`nav_departure.ts`), path plus search. The
+ * referrer is never asked, and the link's own href is unchanged.
+ */
+export function routeBackPops(back: RouteBack, departure: string | null | undefined): boolean {
+	if (back.target !== 'explore' || !departure || !departure.startsWith('/') || departure.startsWith('//')) return false;
+	let left: URL;
+	try {
+		left = new URL(departure, 'https://app.invalid');
+	} catch {
+		return false;
+	}
+	if (left.origin !== 'https://app.invalid' || left.pathname !== '/explore') return false;
+	return (left.searchParams.get('under') === 'routes') === (back.href === ROUTES_TAB_EXPLORE_ROUTES);
 }
 
 /** The popular-routes heatmap: route pins, races, the heat and club pins. */

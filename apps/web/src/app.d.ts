@@ -21,6 +21,8 @@ declare global {
 			fromMap?: boolean;
 			/// Explore's selected item (`<layer>:<id>`), pushed so back closes its card first.
 			exploreSel?: string;
+			/// The route page was opened from the Explore view its back link names, so the link goes back in history.
+			routeBackPops?: boolean;
 		}
 		// interface Platform {}
 	}
