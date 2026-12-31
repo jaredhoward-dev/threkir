@@ -361,8 +361,8 @@ test('accessibility: ToastContainer announces from permanently-mounted live regi
 test('accessibility: login inputs carry programmatically associated labels', () => {
 	// Reason: audit/accessibility High — the email + password inputs
 	// used `placeholder` only, which disappears as the user types
-	// and screen readers announce just "edit text". Visually-hidden
-	// <label for> is the most-compatible WCAG 3.3.2 + 1.3.1 fix.
+	// and screen readers announce just "edit text". The password boxes
+	// are a component, which form_visible_label_guard cannot read.
 	const src = read('src/routes/login/+page.svelte');
 	for (const id of ['login-email', 'login-password']) {
 		assert.match(
