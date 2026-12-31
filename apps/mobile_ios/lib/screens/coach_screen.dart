@@ -427,6 +427,10 @@ class _CoachScreenState extends State<CoachScreen> {
   _Unsure? _unsure;
   bool _threadLoaded = false;
   bool _threadFailed = false;
+
+  /// The request carries the conversation on screen, so until that has been
+  /// read the Coach would answer without what came before (decisions § 3506).
+  bool get _canSend => _plansRead && _threadLoaded && !_threadFailed;
   bool _busy = false;
 
   List<DateTime> _archives = const [];
@@ -674,7 +678,10 @@ class _CoachScreenState extends State<CoachScreen> {
   Future<void> _loadThread(int gen) async {
     final planId = _planId;
     final rows = await _tryRead(
-        'thread', () => widget.api.fetchCoachMessages(planId: planId));
+        'thread',
+        () => widget.api
+            .fetchCoachMessages(planId: planId)
+            .timeout(kBackendLoadTimeout));
     if (!mounted || gen != _threadGen) return;
     setState(() {
       _messages = [
@@ -840,6 +847,8 @@ class _CoachScreenState extends State<CoachScreen> {
   void onLiveRow(Map<String, dynamic> row) {
     if (row['archived_at'] != null) return;
     if ((row['plan_id'] as String?) != _planId) return;
+    // The read that failed brings this row too, with the rest.
+    if (_threadFailed) return;
     final id = row['id'] as String?;
     if (id == null) return;
     final role = (row['role'] as String?) ?? 'assistant';
@@ -888,7 +897,7 @@ class _CoachScreenState extends State<CoachScreen> {
 
   Future<void> _send() async {
     final t = _draftCtrl.text.trim();
-    if (t.isEmpty || _busy || !_plansRead) return;
+    if (t.isEmpty || _busy || !_canSend) return;
     if (refuseTooLong(context, [_draftCtrl])) return;
     _draftCtrl.clear();
     await _ask(t);
@@ -936,7 +945,7 @@ class _CoachScreenState extends State<CoachScreen> {
   /// server may have finished it after the connection dropped.
   Future<void> _retryAnswer() async {
     final cut = _cut;
-    if (cut == null || _busy || !_plansRead) return;
+    if (cut == null || _busy || !_canSend) return;
     final planId = _planId;
     final shown = _shownIds();
     setState(() => _busy = true);
@@ -1197,7 +1206,7 @@ class _CoachScreenState extends State<CoachScreen> {
   /// Retry hook for the failure banners. The turn has been withdrawn, so its
   /// question is back in the box or in the edit form it came from.
   void _retryTurn(_Turn turn) {
-    if (!mounted || _busy || !_plansRead) return;
+    if (!mounted || _busy || !_canSend) return;
     if (_viewingArchiveAt != null || turn.planId != _planId) return;
     final text = turn.text;
     final anchorId = turn.anchorId;
@@ -2729,7 +2738,7 @@ class _CoachScreenState extends State<CoachScreen> {
             ? l10n.coachComposerHintLimit
             : l10n.coachComposerHint,
         enabled: !_busy && !_limitReached,
-        busy: _busy || !_plansRead,
+        busy: _busy || !_canSend,
         showBusy: _busy,
         onSend: _send,
       );

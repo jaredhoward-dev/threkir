@@ -693,6 +693,8 @@ Chat surface delivered two ways: as a conversation pinned at the top of Messages
 
 **Inline bubble actions:** Hover a message to reveal copy (both roles), regenerate (assistant), edit-and-resend (user — inline textarea), and thumbs-up / thumbs-down (assistant). Reactions persist via column-level UPDATE on `coach_messages.reaction`; `content` and `role` are immutable to clients (column-level GRANT enforcement). Regenerate / edit pass `mode` + `anchor_message_id` to the server, which truncates the active thread from the anchor onward and re-runs without duplicating user messages. If the old messages cannot be removed, the server refuses with a 409 before it stores or asks anything, and the message is not counted.
 
+**Unread conversation:** Sending is held on web and mobile until the conversation has been read, with an error and Retry when the read failed and the draft kept.
+
 **What the coach does:**
 - Critique adherence (hitting planned sessions, mileage, pace targets)
 - Answer "should I run today?" questions using plan + recent runs
