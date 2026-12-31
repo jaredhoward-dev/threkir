@@ -1,0 +1,243 @@
+/// A club's events and posts still answer when only a count or the viewer's
+/// own answer cannot be read, and say which one is unread instead of a 0
+/// (decisions § 3625). Driven against a loopback PostgREST stand-in, as
+/// `social_service_event_cancellations_known_test.dart` is.
+@TestOn('vm')
+library;
+
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../lib/social_service.dart';
+
+void main() {
+  final now = DateTime.now().toUtc();
+  final start = DateTime.utc(now.year, now.month, now.day + 2, 12);
+  late HttpServer server;
+  late SupabaseClient client;
+  var eventsStatus = 200;
+  var countStatus = 200;
+  var going = 0;
+  var rsvpStatus = 200;
+  String? answer;
+  var postsStatus = 200;
+  var repliesStatus = 200;
+  var replies = <Map<String, Object?>>[];
+
+  setUp(() async {
+    eventsStatus = 200;
+    countStatus = 200;
+    going = 0;
+    rsvpStatus = 200;
+    answer = null;
+    postsStatus = 200;
+    repliesStatus = 200;
+    replies = [];
+    final event = <String, Object?>{
+      'id': 'e1',
+      'club_id': 'club-1',
+      'title': 'Tuesday 5k',
+      'starts_at': start.toIso8601String(),
+      'timezone': 'UTC',
+      'duration_min': 60,
+      'meet_label': 'Car park',
+      'author_id': 'host',
+      'created_at': '2026-01-01T00:00:00Z',
+      'updated_at': '2026-01-01T00:00:00Z',
+      'category': 'run',
+      'race_start_mode': 'host_go',
+      'race_auto_approve': false,
+      'is_public': true,
+      'park_course_id': null,
+      'park_course': null,
+    };
+    final post = <String, Object?>{
+      'id': 'p1',
+      'club_id': 'club-1',
+      'author_id': 'a1',
+      'body': 'Long run on Saturday?',
+      'created_at': '2026-01-01T00:00:00Z',
+    };
+    server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    server.listen((req) async {
+      await req.drain<void>();
+      final res = req.response..headers.contentType = ContentType.json;
+      final q = req.uri.queryParameters;
+      void fail() {
+        res.statusCode = 500;
+        res.write(jsonEncode({'message': 'down', 'code': '500'}));
+      }
+
+      switch (req.uri.path) {
+        case '/rest/v1/events':
+          eventsStatus == 200 ? res.write(jsonEncode([event])) : fail();
+        case '/rest/v1/event_exceptions':
+          res.write('[]');
+        case '/rest/v1/event_attendees' when q.containsKey('user_id'):
+          if (rsvpStatus != 200) {
+            fail();
+          } else {
+            res.write(jsonEncode([
+              if (answer != null) {'status': answer},
+            ]));
+          }
+        case '/rest/v1/event_attendees':
+          if (countStatus != 200) {
+            fail();
+          } else {
+            res.headers.set(
+                'content-range', going == 0 ? '*/0' : '0-${going - 1}/$going');
+            if (req.method != 'HEAD') {
+              res.write(jsonEncode([
+                for (var i = 0; i < going; i++) {'event_id': 'e1'},
+              ]));
+            }
+          }
+        case '/rest/v1/club_posts'
+            when (q['parent_post_id'] ?? '').startsWith('in.'):
+          repliesStatus == 200 ? res.write(jsonEncode(replies)) : fail();
+        case '/rest/v1/club_posts':
+          postsStatus == 200 ? res.write(jsonEncode([post])) : fail();
+        case '/rest/v1/user_profiles':
+          res.write(jsonEncode([
+            {'id': 'a1', 'display_name': 'Sam', 'avatar_url': null},
+          ]));
+        default:
+          res.statusCode = 404;
+          res.write('{}');
+      }
+      await res.close();
+    });
+    client =
+        SupabaseClient('http://127.0.0.1:${server.port}', 'eyJ.local.test');
+    await client.auth.recoverSession(jsonEncode({
+      'access_token': 'eyJ.local.test',
+      'token_type': 'bearer',
+      'expires_in': 3600,
+      'expires_at':
+          DateTime.now().add(const Duration(hours: 1)).millisecondsSinceEpoch ~/
+              1000,
+      'refresh_token': 'local-refresh',
+      'user': {
+        'id': 'viewer-1',
+        'aud': 'authenticated',
+        'app_metadata': <String, dynamic>{},
+        'user_metadata': <String, dynamic>{},
+        'created_at': '2026-01-01T00:00:00Z',
+      },
+    }));
+  });
+
+  tearDown(() async {
+    client.dispose();
+    await server.close(force: true);
+  });
+
+  Future<List<EventView>> list() =>
+      SocialService.withClient(client).fetchUpcomingEvents('club-1');
+  Future<EventView?> read() =>
+      SocialService.withClient(client).fetchEventById('e1');
+  Future<List<ClubPostView>> posts() =>
+      SocialService.withClient(client).fetchClubPosts('club-1');
+
+  group('a club\'s upcoming events', () {
+    test('a read count and answer are known', () async {
+      going = 3;
+      answer = 'going';
+      final e = (await list()).single;
+      expect(e.goingCount, 3);
+      expect(e.viewerRsvp, 'going');
+      expect(e.viewerRsvpKnown, isTrue);
+    });
+
+    test('nobody going is a known 0, and no answer is a known none', () async {
+      final e = (await list()).single;
+      expect(e.attendeeCountKnown, isTrue);
+      expect(e.goingCount, 0);
+      expect(e.viewerRsvp, isNull);
+      expect(e.viewerRsvpKnown, isTrue);
+    });
+
+    test('a failed going count still lists the event, with no count',
+        () async {
+      countStatus = 500;
+      answer = 'going';
+      final e = (await list()).single;
+      expect(e.row.id, 'e1');
+      expect(e.attendeeCountKnown, isFalse);
+      expect(e.goingCount, isNull);
+      expect(e.viewerRsvp, 'going');
+      expect(e.viewerRsvpKnown, isTrue);
+    });
+
+    test('a failed answer read still lists the event, with the answer unread',
+        () async {
+      going = 2;
+      rsvpStatus = 500;
+      final e = (await list()).single;
+      expect(e.goingCount, 2);
+      expect(e.viewerRsvp, isNull);
+      expect(e.viewerRsvpKnown, isFalse);
+    });
+
+    test('a failed read of the events themselves still throws', () async {
+      eventsStatus = 500;
+      await expectLater(list(), throwsA(isA<PostgrestException>()));
+    });
+  });
+
+  group('one event, for a page that sends an answer', () {
+    test('reads the count and the answer', () async {
+      going = 1;
+      answer = 'maybe';
+      final e = await read();
+      expect(e?.goingCount, 1);
+      expect(e?.viewerRsvp, 'maybe');
+      expect(e?.viewerRsvpKnown, isTrue);
+    });
+
+    test('a failed answer read fails the read, so no tap toggles from a guess',
+        () async {
+      rsvpStatus = 500;
+      await expectLater(read(), throwsA(isA<PostgrestException>()));
+    });
+
+    test('a failed going count fails the read, so no page shows a 0',
+        () async {
+      countStatus = 500;
+      await expectLater(read(), throwsA(isA<PostgrestException>()));
+    });
+  });
+
+  group('a club\'s posts', () {
+    test('replies are counted per post', () async {
+      replies = [
+        {'parent_post_id': 'p1'},
+        {'parent_post_id': 'p1'},
+      ];
+      final p = (await posts()).single;
+      expect(p.replyCount, 2);
+      expect(p.authorName, 'Sam');
+    });
+
+    test('no replies is a known 0', () async {
+      expect((await posts()).single.replyCount, 0);
+    });
+
+    test('a failed reply count still lists the post, with no count', () async {
+      repliesStatus = 500;
+      final p = (await posts()).single;
+      expect(p.row.id, 'p1');
+      expect(p.authorName, 'Sam');
+      expect(p.replyCount, isNull);
+    });
+
+    test('a failed read of the posts themselves still throws', () async {
+      postsStatus = 500;
+      await expectLater(posts(), throwsA(isA<PostgrestException>()));
+    });
+  });
+}
