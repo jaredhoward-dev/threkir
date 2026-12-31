@@ -1,5 +1,5 @@
--- Pins migrations 20280301100000 (decisions § 3105) and 20280805100100
--- (decisions § 3629): the connector's plan reads.
+-- Pins migrations 20280301100000 (decisions § 3105), 20280805100100
+-- and 20280805100200 (decisions § 3629): the connector's plan reads.
 --
 --   1. mcp_training_plans returns the token user's active and paused plans and
 --      says who wrote each; mcp_plan_workouts returns their workouts with

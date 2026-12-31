@@ -25,13 +25,13 @@
 -- with 42501.
 --
 -- Lock (migration_locks.md): DROP POLICY takes a brief ACCESS EXCLUSIVE on
--- training_plans and plan_workouts and scans nothing; REVOKE locks
--- neither table.
+-- training_plans and scans nothing; REVOKE locks nothing. plan_workouts is
+-- done in 20280805100200, a file of its own: its policies read
+-- training_plans, so one transaction holding both tables' locks can deadlock
+-- with a read that takes them in the other order.
 
 set local lock_timeout = '5s';
 
 drop policy if exists "mcp connector reads no plan named for heart rate" on public.training_plans;
-drop policy if exists "mcp connector reads no workout text naming heart rate" on public.plan_workouts;
 
 revoke select (name) on public.training_plans from mcp_connector;
-revoke select (pace_zone, race_name) on public.plan_workouts from mcp_connector;

@@ -956,7 +956,7 @@ and install from there.
     the runner edits only its note.
 
   Both are why `backend@*` ships before `web@*` and the phones (step 2 above).
-  Migration `20280805100100`, in a later release, dropped the two row policies
+  Migrations `20280805100100` and `20280805100200`, in a later release, dropped the two row policies
   and revoked the column grants they stood in for ([decisions
   § 3629](../architecture/decisions.md)).
 - **The job_worker that handles `run_climb` ships before the `backend@*`
