@@ -53,6 +53,12 @@ class _FakeCache implements SettingsCache {
   }
 
   @override
+  Future<void> replacePending(String userId, String deviceId,
+      List<PendingSettingsChange> queue) async {
+    pending['${userId}_$deviceId'] = List.of(queue);
+  }
+
+  @override
   Future<void> dropUser(String userId) async {
     dropped.add(userId);
     universals.remove(userId);

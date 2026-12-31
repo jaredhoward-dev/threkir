@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:api_client/api_client.dart';
@@ -28,9 +29,31 @@ class _FakeHttp extends http.BaseClient {
   Object? transportError;
   int calls = 0;
 
+  /// When set, answers each `merge_*` call in turn instead of [status] and
+  /// [body]; a null answer throws as an offline request would.
+  Future<Object?> Function(int call, Map<String, dynamic> changes)? onMerge;
+  final List<Map<String, dynamic>> merges = [];
+
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     calls++;
+    final script = onMerge;
+    if (script != null) {
+      Object? answer = <String, dynamic>{'prefs': <String, dynamic>{}};
+      if (request.url.path.contains('/rpc/merge_')) {
+        final sent = jsonDecode((request as http.Request).body) as Map;
+        final changes = Map<String, dynamic>.from(sent['p_changes'] as Map);
+        merges.add(changes);
+        answer = await script(merges.length, changes);
+        if (answer == null) throw http.ClientException('Failed host lookup');
+      }
+      return http.StreamedResponse(
+        Stream.value(utf8.encode(jsonEncode(answer))),
+        200,
+        headers: {'content-type': 'application/json'},
+        request: request,
+      );
+    }
     final err = transportError;
     if (err != null) throw err;
     final raw = body is String ? body as String : jsonEncode(body);
@@ -69,8 +92,21 @@ class _MemoryCache implements SettingsCache {
           PendingSettingsChange change) async =>
       pending.add(change);
   @override
-  Future<void> clearPending(String userId, String deviceId) async =>
-      pending.clear();
+  Future<void> clearPending(String userId, String deviceId) async {
+    clears++;
+    pending.clear();
+  }
+
+  int clears = 0;
+
+  @override
+  Future<void> replacePending(String userId, String deviceId,
+      List<PendingSettingsChange> queue) async {
+    final next = List.of(queue);
+    pending
+      ..clear()
+      ..addAll(next);
+  }
   @override
   Future<void> dropUser(String userId) async {}
 }
@@ -174,15 +210,154 @@ void main() {
           SettingsKeys.runGoals: {'g1': null},
         }),
       ];
-      final kept = withoutSupersededSettings(queue,
-          isDevice: false, stored: ['locale', SettingsKeys.runGoals]);
+      final kept = withoutSupersededSettings(queue, isDevice: false, stored: {
+        'locale': 'en',
+        SettingsKeys.runGoals: {
+          'g2': {'distance_m': 1},
+        },
+      });
       expect(kept, hasLength(2));
       expect(kept[0].isDevice, isTrue);
-      expect(kept[1].changes.keys, [SettingsKeys.runGoals]);
+      expect(kept[1], same(queue[2]));
       expect(
-        withoutSupersededSettings(queue, isDevice: false, stored: ['x']),
+        withoutSupersededSettings(queue, isDevice: false, stored: {'x': 1}),
         same(queue),
       );
+    });
+
+    test('a stored goal replaces the same goal id in an older queued change '
+        'and leaves the other goals and the weekly claim', () {
+      final claim = {
+        'id': 'g9',
+        'distance_m': 5000,
+        'entry': {'distance_m': 5000},
+      };
+      final queue = [
+        PendingSettingsChange(isDevice: false, changes: {
+          SettingsKeys.runGoals: {
+            'g1': {'distance_m': 1000},
+            'g2': {'distance_m': 2000},
+          },
+          SettingsKeys.newWeeklyGoal: claim,
+        }),
+        PendingSettingsChange(isDevice: false, changes: {
+          SettingsKeys.runGoals: {'g1': null},
+        }),
+      ];
+      final kept = withoutSupersededSettings(queue, isDevice: false, stored: {
+        SettingsKeys.runGoals: {
+          'g1': {'distance_m': 9000},
+        },
+        SettingsKeys.newWeeklyGoal: claim,
+      });
+      expect(kept.single.changes, {
+        SettingsKeys.runGoals: {
+          'g2': {'distance_m': 2000},
+        },
+        SettingsKeys.newWeeklyGoal: claim,
+      });
+      final cleared = withoutSupersededSettings(queue,
+          isDevice: false, stored: {SettingsKeys.runGoals: null});
+      expect(cleared.single.changes.keys, [SettingsKeys.newWeeklyGoal]);
+    });
+
+    test('a newer change that fails while an older one is still being sent '
+        'stays queued and stays on screen', () async {
+      final (service, fake, cache) = await _service();
+      final older = Completer<void>();
+      fake.onMerge = (call, changes) async {
+        if (call != 1) return null;
+        await older.future;
+        return {'locale': 'de'};
+      };
+      final first = service.updateUniversal({'locale': 'de'});
+      final second = service.updateUniversal({'locale': 'fr'});
+      await pumpEventQueue();
+      older.complete();
+      await Future.wait([first, second]);
+      expect(fake.merges, [
+        {'locale': 'de'},
+        {'locale': 'fr'},
+      ]);
+      expect(cache.pending.single.changes, {'locale': 'fr'});
+      expect(service.universal['locale'], 'fr');
+      expect(cache.universal?['locale'], 'fr');
+    });
+
+    test('a change made while the queue is draining is sent after it, so '
+        'the older queued value cannot land last or be queued again',
+        () async {
+      final (service, fake, cache) = await _service();
+      cache.pending.addAll([
+        PendingSettingsChange(isDevice: false, changes: {'week_start_day': 1}),
+        PendingSettingsChange(isDevice: false, changes: {'locale': 'de'}),
+        PendingSettingsChange(isDevice: false, changes: {'map_style': 'dark'}),
+      ]);
+      final draining = Completer<void>();
+      final held = Completer<void>();
+      fake.onMerge = (call, changes) async {
+        if (call == 1) {
+          draining.complete();
+          await held.future;
+        }
+        if (changes.containsKey('map_style')) return null;
+        return {'locale': changes['locale'] ?? 'de'};
+      };
+      final load = service.load();
+      await draining.future;
+      final write = service.updateUniversal({'locale': 'fr'});
+      await pumpEventQueue();
+      held.complete();
+      await Future.wait([load, write]);
+      expect(fake.merges, [
+        {'week_start_day': 1},
+        {'locale': 'de'},
+        {'map_style': 'dark'},
+        {'locale': 'fr'},
+      ]);
+      expect(cache.pending.single.changes, {'map_style': 'dark'});
+      expect(service.universal['locale'], 'fr');
+      expect(service.universal['map_style'], 'dark');
+      expect(cache.clears, 0, reason: 'the queue is replaced in one write');
+    });
+
+    test('a write that lands keeps the queued changes of other keys on '
+        'screen, and replaces an older queued edit of the same goal',
+        () async {
+      final (service, fake, cache) = await _service();
+      fake.onMerge = (call, changes) async => call == 1
+          ? null
+          : {
+              'preferred_unit': 'mi',
+              SettingsKeys.runGoals: {
+                'g1': {'distance_m': 9000},
+              },
+            };
+      await service.updateUniversal({
+        'locale': 'de',
+        SettingsKeys.runGoals: {
+          'g1': {'distance_m': 1000},
+          'g2': {'distance_m': 2000},
+        },
+      });
+      await service.updateUniversal({
+        'preferred_unit': 'mi',
+        SettingsKeys.runGoals: {
+          'g1': {'distance_m': 9000},
+        },
+      });
+      expect(cache.pending.single.changes, {
+        'locale': 'de',
+        SettingsKeys.runGoals: {
+          'g2': {'distance_m': 2000},
+        },
+      });
+      expect(service.universal['locale'], 'de');
+      expect(service.universal[SettingsKeys.runGoals], {
+        'g1': {'distance_m': 9000},
+        'g2': {'distance_m': 2000},
+      });
+      expect(cache.clears, 0);
     });
 
     test('a 5xx with an unreadable body stays queued', () async {

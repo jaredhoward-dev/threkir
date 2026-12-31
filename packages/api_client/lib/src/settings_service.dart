@@ -316,6 +316,11 @@ abstract class SettingsCache {
   /// Clear the queue after a successful drain.
   Future<void> clearPending(String userId, String deviceId);
 
+  /// Store [queue] as the whole queue in one write, so a process death never
+  /// leaves it half rewritten.
+  Future<void> replacePending(
+      String userId, String deviceId, List<PendingSettingsChange> queue);
+
   /// Drop every cached row for [userId]. Called on sign-out so a
   /// subsequent sign-in on the same device can't read the previous
   /// user's data.
@@ -436,33 +441,62 @@ Future<List<T>> drainSettingsQueue<T>(
   return const [];
 }
 
-/// [queue] without the keys of one bag that a write has just stored: the
-/// server now holds a newer value for each, and replaying the older one on the
-/// next load would put it back. An entry left with no key is dropped. The
-/// goal keys are kept: they are merged a level down, so a later write does
-/// not replace an earlier one. Returns [queue] itself when nothing changed.
+/// [queue] without what a write of [stored] to one bag has just replaced on
+/// the server: replaying the older value on the next load would put it back.
+/// Every entry in [queue] must be older than that write, which holds because
+/// [SettingsService] sends one change at a time, in the order they were made.
+/// An entry left with no key is dropped. `run_goals` is merged a level down,
+/// so a stored goal replaces only the same goal id in an older entry, and
+/// `new_weekly_goal` is kept because the server decides what it becomes.
+/// Returns [queue] itself when nothing changed.
 List<PendingSettingsChange> withoutSupersededSettings(
   List<PendingSettingsChange> queue, {
   required bool isDevice,
-  required Iterable<String> stored,
+  required Map<String, dynamic> stored,
 }) {
-  final keys = stored.toSet()
-    ..remove(SettingsKeys.runGoals)
-    ..remove(SettingsKeys.newWeeklyGoal);
-  if (!queue.any((c) =>
-      c.isDevice == isDevice && c.changes.keys.any(keys.contains))) {
-    return queue;
+  var anyChanged = false;
+  final kept = <PendingSettingsChange>[];
+  for (final c in queue) {
+    var changed = false;
+    if (c.isDevice != isDevice) {
+      kept.add(c);
+      continue;
+    }
+    final rest = <String, dynamic>{};
+    for (final e in c.changes.entries) {
+      if (e.key == SettingsKeys.newWeeklyGoal || !stored.containsKey(e.key)) {
+        rest[e.key] = e.value;
+        continue;
+      }
+      final newer = stored[e.key];
+      final older = e.value;
+      if (e.key == SettingsKeys.runGoals && newer is Map) {
+        if (older is! Map) {
+          rest[e.key] = older;
+          continue;
+        }
+        final goals = <String, dynamic>{
+          for (final g in older.entries)
+            if (!newer.containsKey(g.key)) g.key.toString(): g.value,
+        };
+        if (goals.length == older.length) {
+          rest[e.key] = older;
+          continue;
+        }
+        if (goals.isNotEmpty) rest[e.key] = goals;
+      }
+      changed = true;
+    }
+    if (!changed) {
+      kept.add(c);
+      continue;
+    }
+    anyChanged = true;
+    if (rest.isNotEmpty) {
+      kept.add(PendingSettingsChange(isDevice: isDevice, changes: rest));
+    }
   }
-  return [
-    for (final c in queue)
-      if (c.isDevice != isDevice)
-        c
-      else if (c.changes.keys.any((k) => !keys.contains(k)))
-        PendingSettingsChange(isDevice: isDevice, changes: {
-          for (final e in c.changes.entries)
-            if (!keys.contains(e.key)) e.key: e.value,
-        }),
-  ];
+  return anyChanged ? kept : queue;
 }
 
 class _NoOpSettingsCache implements SettingsCache {
@@ -484,6 +518,9 @@ class _NoOpSettingsCache implements SettingsCache {
       String userId, String deviceId, PendingSettingsChange change) async {}
   @override
   Future<void> clearPending(String userId, String deviceId) async {}
+  @override
+  Future<void> replacePending(String userId, String deviceId,
+      List<PendingSettingsChange> queue) async {}
   @override
   Future<void> dropUser(String userId) async {}
 }
@@ -567,6 +604,37 @@ class SettingsService {
   /// tell that its reads may be older than what the runner just did.
   int _localWrites = 0;
   int _writesInFlight = 0;
+
+  /// Every push, a write's or the queue drain's, runs after the one before it
+  /// has settled, so the server receives changes in the order they were made
+  /// and whatever is in the queue when a write lands is older than that write.
+  Future<void> _pushes = Future<void>.value();
+
+  /// Changes applied to the local bags whose push has not settled yet.
+  final List<PendingSettingsChange> _unsettled = [];
+
+  Map<String, dynamic>? _serverUniversal;
+  Map<String, dynamic>? _serverDevice;
+
+  Future<void> _inOrder(Future<void> Function() task) {
+    final run = _pushes.then((_) => task());
+    _pushes = run.then((_) {}, onError: (Object _) {});
+    return run;
+  }
+
+  /// [bag] as the server returned it, with this device's changes the server
+  /// does not hold yet (queued, or waiting their turn) applied in order.
+  Map<String, dynamic> _withUnsent(
+    String userId,
+    Map<String, dynamic> bag, {
+    required bool isDevice,
+  }) {
+    var out = bag;
+    for (final c in [..._cache.readPending(userId, _deviceId), ..._unsettled]) {
+      if (c.isDevice == isDevice) out = applyPrefsChanges(out, c.changes);
+    }
+    return out;
+  }
 
   String get deviceId => _deviceId;
 
@@ -669,11 +737,13 @@ class SettingsService {
       if (_localWrites == writesBefore && _writesInFlight == 0) {
         _universal = serverUniversal;
         _device = serverDevice;
+        _serverUniversal = serverUniversal;
+        _serverDevice = serverDevice;
       }
       _serverHydrated = true;
       await _cache.writeUniversal(userId, _universal);
       await _cache.writeDevice(userId, _deviceId, _device);
-      await _drainPending(userId);
+      await _inOrder(() => _drainPending(userId));
     } catch (e) {
       _serverHydrated = false;
     }
@@ -690,23 +760,15 @@ class SettingsService {
           : pushWithoutRefusedHealthPrefs(
               change.changes, (c) => _pushUniversal(userId, c)),
     );
+    if (unsent.length != queue.length) {
+      await _cache.replacePending(userId, _deviceId, unsent);
+    }
+    if (unsent.isEmpty && _unsettled.isEmpty) return;
     // The bags were just replaced by the server's, which lacks these.
-    for (final change in unsent) {
-      if (change.isDevice) {
-        _device = applyPrefsChanges(_device, change.changes);
-      } else {
-        _universal = applyPrefsChanges(_universal, change.changes);
-      }
-    }
-    if (unsent.isNotEmpty) {
-      await _cache.writeUniversal(userId, _universal);
-      await _cache.writeDevice(userId, _deviceId, _device);
-    }
-    if (unsent.length == queue.length) return;
-    await _cache.clearPending(userId, _deviceId);
-    for (final change in unsent) {
-      await _cache.appendPending(userId, _deviceId, change);
-    }
+    _universal = _withUnsent(userId, _universal, isDevice: false);
+    _device = _withUnsent(userId, _device, isDevice: true);
+    await _cache.writeUniversal(userId, _universal);
+    await _cache.writeDevice(userId, _deviceId, _device);
   }
 
   /// Effective value for [key], falling back through device → universal →
@@ -762,48 +824,11 @@ class SettingsService {
     final userId = _requireUser();
     _writesInFlight++;
     try {
-      await _writeUniversal(userId, changes);
+      await _write(
+          userId, PendingSettingsChange(isDevice: false, changes: changes));
     } finally {
       _writesInFlight--;
       _localWrites++;
-    }
-  }
-
-  Future<void> _writeUniversal(
-      String userId, Map<String, dynamic> changes) async {
-    final base = _universal;
-    _universal = applyPrefsChanges(_universal, changes);
-    await _cache.writeUniversal(userId, _universal);
-    try {
-      await _pushUniversal(userId, changes);
-    } catch (e) {
-      if (settingsWriteRejected(e)) {
-        _universal = base;
-        await _cache.writeUniversal(userId, base);
-        rethrow;
-      }
-      await _cache.appendPending(
-        userId,
-        _deviceId,
-        PendingSettingsChange(isDevice: false, changes: changes),
-      );
-      return;
-    }
-    await _dropSuperseded(userId, isDevice: false, stored: changes.keys);
-  }
-
-  Future<void> _dropSuperseded(
-    String userId, {
-    required bool isDevice,
-    required Iterable<String> stored,
-  }) async {
-    final queue = _cache.readPending(userId, _deviceId);
-    final kept =
-        withoutSupersededSettings(queue, isDevice: isDevice, stored: stored);
-    if (identical(kept, queue)) return;
-    await _cache.clearPending(userId, _deviceId);
-    for (final change in kept) {
-      await _cache.appendPending(userId, _deviceId, change);
     }
   }
 
@@ -813,34 +838,84 @@ class SettingsService {
     final userId = _requireUser();
     _writesInFlight++;
     try {
-      await _writeDevice(userId, changes);
+      await _write(
+          userId, PendingSettingsChange(isDevice: true, changes: changes));
     } finally {
       _writesInFlight--;
       _localWrites++;
     }
   }
 
-  Future<void> _writeDevice(
-      String userId, Map<String, dynamic> changes) async {
-    final base = _device;
-    _device = applyPrefsChanges(_device, changes);
-    await _cache.writeDevice(userId, _deviceId, _device);
-    try {
-      await _pushDevice(userId, changes);
-    } catch (e) {
-      if (settingsWriteRejected(e)) {
-        _device = base;
-        await _cache.writeDevice(userId, _deviceId, base);
-        rethrow;
-      }
-      await _cache.appendPending(
-        userId,
-        _deviceId,
-        PendingSettingsChange(isDevice: true, changes: changes),
-      );
-      return;
+  Future<void> _saveBag(String userId, {required bool isDevice}) => isDevice
+      ? _cache.writeDevice(userId, _deviceId, _device)
+      : _cache.writeUniversal(userId, _universal);
+
+  /// The change shows locally at once; its push waits for every earlier one
+  /// ([_inOrder]). When it lands it replaces what older queued changes held
+  /// for the same keys ([withoutSupersededSettings]); when it fails it joins
+  /// the end of the queue, behind everything older.
+  Future<void> _write(String userId, PendingSettingsChange change) async {
+    final isDevice = change.isDevice;
+    final base = isDevice ? _device : _universal;
+    final local = applyPrefsChanges(base, change.changes);
+    if (isDevice) {
+      _device = local;
+    } else {
+      _universal = local;
     }
-    await _dropSuperseded(userId, isDevice: true, stored: changes.keys);
+    _unsettled.add(change);
+    try {
+      await _saveBag(userId, isDevice: isDevice);
+      await _inOrder(() => _pushWrite(userId, change, base));
+    } finally {
+      _unsettled.remove(change);
+    }
+  }
+
+  Future<void> _pushWrite(
+    String userId,
+    PendingSettingsChange change,
+    Map<String, dynamic> base,
+  ) async {
+    final isDevice = change.isDevice;
+    final bool stamped;
+    try {
+      stamped = isDevice
+          ? await _pushDevice(userId, change.changes)
+          : await _pushUniversal(userId, change.changes);
+    } catch (e) {
+      if (!settingsWriteRejected(e)) {
+        await _cache.appendPending(userId, _deviceId, change);
+        _unsettled.remove(change);
+        return;
+      }
+      _unsettled.remove(change);
+      final server = isDevice ? _serverDevice : _serverUniversal;
+      final undone = server == null
+          ? base
+          : _withUnsent(userId, server, isDevice: isDevice);
+      if (isDevice) {
+        _device = undone;
+      } else {
+        _universal = undone;
+      }
+      await _saveBag(userId, isDevice: isDevice);
+      rethrow;
+    }
+    _unsettled.remove(change);
+    final queue = _cache.readPending(userId, _deviceId);
+    final kept = withoutSupersededSettings(queue,
+        isDevice: isDevice, stored: change.changes);
+    if (!identical(kept, queue)) {
+      await _cache.replacePending(userId, _deviceId, kept);
+    }
+    if (!stamped) return;
+    if (isDevice) {
+      _device = _withUnsent(userId, _device, isDevice: true);
+    } else {
+      _universal = _withUnsent(userId, _universal, isDevice: false);
+    }
+    await _saveBag(userId, isDevice: isDevice);
   }
 
   /// The merge runs server-side in one statement (`merge_my_settings`,
@@ -849,7 +924,7 @@ class SettingsService {
   /// later write put the earlier one's key back. The RPC is also an upsert,
   /// so a missing client-provisioned row is created rather than 0-row
   /// no-op'd (#234). A null value in [changes] removes the key.
-  Future<void> _pushUniversal(
+  Future<bool> _pushUniversal(
       String userId, Map<String, dynamic> changes) async {
     final merged = await _client.rpc(
       'merge_my_settings',
@@ -857,15 +932,16 @@ class SettingsService {
     );
     // Stamp with the server's union so this device picks up the other
     // writers' keys, not just its own delta.
-    if (merged is Map) {
-      _universal = _asMap(merged);
-      await _cache.writeUniversal(userId, _universal);
-    }
+    if (merged is! Map) return false;
+    _universal = _asMap(merged);
+    _serverUniversal = _universal;
+    await _cache.writeUniversal(userId, _universal);
+    return true;
   }
 
   /// Same atomic merge as [_pushUniversal]; the insert arm needs platform
   /// (NOT NULL) + label, matching the load() provision row.
-  Future<void> _pushDevice(
+  Future<bool> _pushDevice(
       String userId, Map<String, dynamic> changes) async {
     final merged = await _client.rpc(
       'merge_my_device_settings',
@@ -876,10 +952,11 @@ class SettingsService {
         'p_label': _label,
       },
     );
-    if (merged is Map) {
-      _device = _asMap(merged);
-      await _cache.writeDevice(userId, _deviceId, _device);
-    }
+    if (merged is! Map) return false;
+    _device = _asMap(merged);
+    _serverDevice = _device;
+    await _cache.writeDevice(userId, _deviceId, _device);
+    return true;
   }
 
   String _requireUser() {

@@ -57,6 +57,29 @@ void main() {
     expect(q[1].isDevice, isTrue);
   });
 
+  test('replacePending stores the whole queue in one write, in order',
+      () async {
+    final sp = await SharedPreferences.getInstance();
+    final cache = SharedPrefsSettingsCache(sp);
+    await cache.appendPending('u1', 'd1',
+        PendingSettingsChange(isDevice: false, changes: {'a': 1}));
+    await cache.appendPending('u2', 'd1',
+        PendingSettingsChange(isDevice: false, changes: {'z': 9}));
+    await cache.replacePending('u1', 'd1', [
+      PendingSettingsChange(isDevice: true, changes: {'b': 2}),
+      PendingSettingsChange(isDevice: false, changes: {'c': 3}),
+    ]);
+    final q = cache.readPending('u1', 'd1');
+    expect(q.map((c) => c.changes), [
+      {'b': 2},
+      {'c': 3},
+    ]);
+    expect(q.first.isDevice, isTrue);
+    expect(cache.readPending('u2', 'd1').single.changes, {'z': 9});
+    await cache.replacePending('u1', 'd1', const []);
+    expect(cache.readPending('u1', 'd1'), isEmpty);
+  });
+
   test('clearPending empties queue but leaves cached bags alive', () async {
     final sp = await SharedPreferences.getInstance();
     final cache = SharedPrefsSettingsCache(sp);
