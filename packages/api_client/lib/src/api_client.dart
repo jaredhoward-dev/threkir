@@ -11561,6 +11561,11 @@ class ApiClient {
   /// Throws a [GymWorkoutInTrashException], with nothing saved, when the
   /// workout is in Recently deleted (decisions § 3408), and a
   /// [GymWorkoutNotSavedException] when it was refused for another reason.
+  ///
+  /// [saveId] names this save, for [saveGymWorkoutEdit] to say later whether it
+  /// made the workout, and stores the sets with it (decisions § 3627). An older
+  /// database fails it as `PGRST202` with nothing stored, for the caller to send
+  /// again without one.
   Future<GymWorkoutRow> createGymWorkout({
     String? id,
     String? title,
@@ -11572,38 +11577,55 @@ class ApiClient {
     DateTime? lastModifiedAt,
     Map<String, dynamic>? metadata,
     List<GymSetInput> sets = const [],
+    String? saveId,
   }) async {
     final uid = _client.auth.currentUser?.id;
     if (uid == null) throw Exception('Not authenticated');
-    final inserted = await _client
-        .from(GymWorkoutRow.table)
-        .upsert({
-          if (id != null) GymWorkoutRow.colId: id,
-          GymWorkoutRow.colUserId: uid,
-          GymWorkoutRow.colTitle: title,
-          GymWorkoutRow.colStartedAt: startedAt.toIso8601String(),
-          GymWorkoutRow.colDurationS: durationS,
-          GymWorkoutRow.colNotes: notes,
-          GymWorkoutRow.colIsPublic: isPublic,
-          GymWorkoutRow.colExternalId: externalId,
-          if (metadata != null && metadata.isNotEmpty)
-            GymWorkoutRow.colMetadata: metadata,
-          if (lastModifiedAt != null)
-            GymWorkoutRow.colLastModifiedAt: lastModifiedAt.toIso8601String(),
-        }, onConflict: GymWorkoutRow.colId, ignoreDuplicates: true)
-        .select();
-    if (inserted.isNotEmpty) {
-      final workout = GymWorkoutRow.fromJson(inserted.single);
-      await _insertGymSets(workout.id, sets);
-      return workout;
+    final row = {
+      if (id != null) GymWorkoutRow.colId: id,
+      GymWorkoutRow.colTitle: title,
+      GymWorkoutRow.colStartedAt: startedAt.toIso8601String(),
+      GymWorkoutRow.colDurationS: durationS,
+      GymWorkoutRow.colNotes: notes,
+      GymWorkoutRow.colIsPublic: isPublic,
+      GymWorkoutRow.colExternalId: externalId,
+      if (metadata != null && metadata.isNotEmpty)
+        GymWorkoutRow.colMetadata: metadata,
+      if (lastModifiedAt != null)
+        GymWorkoutRow.colLastModifiedAt: lastModifiedAt.toIso8601String(),
+    };
+    final Map<String, dynamic>? stored;
+    if (saveId != null) {
+      final answer = await _client.rpc('create_gym_workout', params: {
+        'p_workout': row,
+        'p_sets': [for (final s in sets) _gymSetInputRow(s)],
+        'p_save_id': saveId,
+      }) as Map;
+      final made = answer['workout'];
+      stored = made is Map ? Map<String, dynamic>.from(made) : null;
+      if (stored != null && answer['status'] == 'saved') {
+        return GymWorkoutRow.fromJson(stored);
+      }
+    } else {
+      final inserted = await _client
+          .from(GymWorkoutRow.table)
+          .upsert({...row, GymWorkoutRow.colUserId: uid},
+              onConflict: GymWorkoutRow.colId, ignoreDuplicates: true)
+          .select();
+      if (inserted.isNotEmpty) {
+        final workout = GymWorkoutRow.fromJson(inserted.single);
+        await _insertGymSets(workout.id, sets);
+        return workout;
+      }
+      stored = await _client
+          .from(GymWorkoutRow.table)
+          .select()
+          .eq(GymWorkoutRow.colId, id!)
+          .eq(GymWorkoutRow.colUserId, uid)
+          .maybeSingle();
     }
-    final stored = await _client
-        .from(GymWorkoutRow.table)
-        .select()
-        .eq(GymWorkoutRow.colId, id!)
-        .eq(GymWorkoutRow.colUserId, uid)
-        .maybeSingle();
     if (stored == null) {
+      if (id == null) throw GymWorkoutNotSavedException();
       if ((await _trashed('gym_workout')).containsKey(id)) {
         throw GymWorkoutInTrashException(id);
       }
@@ -11636,17 +11658,21 @@ class ApiClient {
         {
           GymSetRow.colWorkoutId: workoutId,
           GymSetRow.colSetIndex: i,
-          GymSetRow.colExerciseName: sets[i].exerciseName,
-          GymSetRow.colReps: sets[i].reps,
-          GymSetRow.colWeightKg: sets[i].weightKg,
-          GymSetRow.colRpe: sets[i].rpe,
-          // NOT NULL column — fall back to the working default (20270224_001).
-          GymSetRow.colSetType: sets[i].setType ?? 'working',
-          GymSetRow.colDurationS: sets[i].durationS,
-          GymSetRow.colExerciseId: sets[i].exerciseId,
+          ..._gymSetInputRow(sets[i]),
         },
     ]);
   }
+
+  static Map<String, dynamic> _gymSetInputRow(GymSetInput s) => {
+        GymSetRow.colExerciseName: s.exerciseName,
+        GymSetRow.colReps: s.reps,
+        GymSetRow.colWeightKg: s.weightKg,
+        GymSetRow.colRpe: s.rpe,
+        // NOT NULL column — fall back to the working default (20270224_001).
+        GymSetRow.colSetType: s.setType ?? 'working',
+        GymSetRow.colDurationS: s.durationS,
+        GymSetRow.colExerciseId: s.exerciseId,
+      };
 
   /// Save an edit to a workout whole or not at all, over the version it was
   /// made on (`save_gym_workout_edit`, decisions § 3420).

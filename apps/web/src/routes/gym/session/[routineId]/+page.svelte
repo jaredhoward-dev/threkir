@@ -23,6 +23,7 @@
 		draftSteps,
 		routineChangedSince,
 	} from '#lib/gym/gym_session_draft.ts';
+	import { keptFirstSave, type PendingFirstSave } from '#lib/gym/pending_first_save.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import { normaliseExerciseName } from '#lib/gym/gym_prs.ts';
 	import GymSessionRunner from '#lib/components/GymSessionRunner.svelte';
@@ -35,6 +36,8 @@
 	let routine = $state<{ id: string; title: string } | null>(null);
 	let steps = $state<RoutineStep[]>([]);
 	let draft = $state<GymWorkout | null>(null);
+	/// Read once a load: this tab's session whose first save had no answer yet.
+	let pending = $state.raw<PendingFirstSave | null>(null);
 	/// A draft logged against the routine as it was before an edit. Resuming it
 	/// would move its sets to other exercises, so it is offered as it stands.
 	let outdatedDraft = $state<GymWorkout | null>(null);
@@ -52,8 +55,19 @@
 		historyFailed = false;
 		routine = null;
 		draft = null;
+		pending = null;
 		outdatedDraft = null;
 		try {
+			// Before the account's drafts: this session may be one of them by now,
+			// and this tab has what was logged in it since.
+			const kept = auth.user ? keptFirstSave(auth.user.id, routineId) : null;
+			const keptSteps = kept ? draftSteps(kept.metadata) : null;
+			if (kept && keptSteps) {
+				steps = keptSteps;
+				pending = kept;
+				routine = { id: routineId, title: kept.title ?? '' };
+				return;
+			}
 			// A refresh lands back on this URL, so an in-flight draft for this
 			// routine is resumed rather than started over, which also stops a
 			// second draft row forking off the first (decisions.md § 483). It runs
@@ -267,7 +281,7 @@
 		</div>
 	{:else}
 		<PageHeader kicker={t('gym.session.title')} title={routine.title} />
-		<GymSessionRunner {routine} {steps} {draft} {onfinish} {oncancel} />
+		<GymSessionRunner {routine} {steps} {draft} {pending} {onfinish} {oncancel} />
 	{/if}
 </div>
 

@@ -226,6 +226,7 @@ class _RejectingSyncApi extends ApiClient {
     DateTime? lastModifiedAt,
     Map<String, dynamic>? metadata,
     List<GymSetInput> sets = const [],
+    String? saveId,
   }) async {
     throw Exception('server rejected');
   }

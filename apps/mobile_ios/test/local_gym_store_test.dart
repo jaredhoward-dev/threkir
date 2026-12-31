@@ -39,6 +39,7 @@ class _GatedGymApi extends _FakeGymApi {
     DateTime? lastModifiedAt,
     Map<String, dynamic>? metadata,
     List<GymSetInput> sets = const [],
+    String? saveId,
   }) async {
     await _hold();
     return super.createGymWorkout(
@@ -93,6 +94,7 @@ class _FakeGymApi extends ApiClient {
     DateTime? lastModifiedAt,
     Map<String, dynamic>? metadata,
     List<GymSetInput> sets = const [],
+    String? saveId,
   }) async {
     calls.add('create:$id');
     sentSets['create:$id'] = LocalGymStore.gymSetMaps(sets);
@@ -170,6 +172,7 @@ class _FinishedElsewhereApi extends _FakeGymApi {
     DateTime? lastModifiedAt,
     Map<String, dynamic>? metadata,
     List<GymSetInput> sets = const [],
+    String? saveId,
   }) async {
     calls.add('create:$id');
     return (await fetchGymWorkoutWithSets(id!))!.workout;

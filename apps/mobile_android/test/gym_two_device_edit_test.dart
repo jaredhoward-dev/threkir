@@ -31,6 +31,9 @@ class _Account extends ApiClient {
   bool older = false;
   final stored = <String>{};
 
+  /// The id each first save it read carried.
+  final creates = <String?>[];
+
   /// The save lands and its answer does not.
   bool loseAnswer = false;
 
@@ -147,10 +150,17 @@ class _Account extends ApiClient {
     DateTime? lastModifiedAt,
     Map<String, dynamic>? metadata,
     List<GymSetInput> sets = const [],
+    String? saveId,
   }) async {
     _reach();
+    if (older && saveId != null) {
+      throw const PostgrestException(
+          message: 'no such function', code: 'PGRST202');
+    }
+    creates.add(saveId);
     void land() {
       if (rows.containsKey(id)) return;
+      if (saveId != null) stored.add(saveId);
       put(id!, LocalGymStore.gymSetMaps(sets),
           row: {
             'title': title,
@@ -1121,6 +1131,63 @@ void main() {
       expect(phone.hasPending, isFalse);
     });
   }
+
+  for (final older in [false, true]) {
+    test('the first save the account names is the one, whatever another device '
+        'wrote on it (older: $older)', () async {
+      account.deleteForGood('w');
+      await phone.dropGone('w');
+      account
+        ..older = older
+        ..drop = true
+        ..delayed = true;
+      final made = await phone.createLocal(
+          mark: phone.accountMark(),
+          startedAt: DateTime.utc(2026, 6, 1),
+          sets: [_in('Squat', 5, 100), _in('Squat', 9, 100)]);
+      await phone.syncWithServer(account);
+      final first = account.takeLate()!;
+      await phone.updateLocal(made.id,
+          sets: [_in('Squat', 5, 100), _in('Squat', 8, 100)]);
+      await phone.syncWithServer(account);
+      account.takeLate();
+      expect(account.creates.toSet(), hasLength(older ? 1 : 2));
+      account
+        ..drop = false
+        ..delayed = false;
+      first();
+      account.put(made.id, squats([5, 9, 7]));
+      phone = await open();
+      await phone.syncWithServer(account);
+      // An older database names none, so the corrected set stays, and it is
+      // said.
+      expect(repsOf(account.sets[made.id]!), older ? [5, 9, 7, 8] : [5, 8, 7]);
+      expect(phone.byId(made.id)!.notice,
+          older ? GymWorkoutNotice.keptBoth : isNull);
+      expect(phone.hasPending, isFalse);
+    });
+  }
+
+  test('a first save goes again with the id it had, and without one to an '
+      'older database', () async {
+    account.deleteForGood('w');
+    await phone.dropGone('w');
+    account.drop = true;
+    final made = await phone.createLocal(
+        mark: phone.accountMark(),
+        startedAt: DateTime.utc(2026, 6, 1), sets: [_in('Squat', 5, 100)]);
+    await phone.syncWithServer(account);
+    phone = await open();
+    await phone.syncWithServer(account);
+    expect(account.creates, [isNotNull, account.creates.first]);
+    account
+      ..drop = false
+      ..older = true;
+    await phone.syncWithServer(account);
+    expect(account.creates.last, isNull);
+    expect(repsOf(account.sets[made.id]!), [5]);
+    expect(phone.byId(made.id)!.syncState, SyncState.synced);
+  });
 
   test('a save taken back before its answer came does not return', () async {
     account.put('w', squats([5]));

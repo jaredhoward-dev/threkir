@@ -41,6 +41,37 @@ class _FakeRest extends http.BaseClient {
       return http.StreamedResponse(Stream.value(utf8.encode('$stored')), 200,
           headers: {'content-type': 'application/json'}, request: request);
     }
+    if (name == 'create_gym_workout') {
+      final sent = jsonDecode(body) as Map<String, dynamic>;
+      final row = sent['p_workout'] as Map<String, dynamic>;
+      Map<String, dynamic>? held() => rows('gym_workouts')
+          .where((r) => r['id'] == row['id'] && r['user_id'] == 'user-1')
+          .firstOrNull;
+      final free = !trash.contains(row['id']) &&
+          !rows('gym_workouts').any((r) => r['id'] == row['id']);
+      if (free) {
+        rows('gym_workouts').add({
+          'created_at': '2026-05-01T00:00:00Z',
+          'set_count': 0,
+          'volume_kg': 0,
+          'metadata': <String, dynamic>{},
+          ...row,
+          'user_id': 'user-1',
+        });
+        rows('gym_sets').addAll([
+          for (final s in sent['p_sets'] as List)
+            {...s as Map<String, dynamic>, 'workout_id': row['id']},
+        ]);
+      }
+      return http.StreamedResponse(
+          Stream.value(utf8.encode(jsonEncode({
+            'status': free ? 'saved' : held() == null ? 'gone' : 'changed',
+            'workout': ?held(),
+          }))),
+          200,
+          headers: {'content-type': 'application/json'},
+          request: request);
+    }
     if (name == 'list_deleted_items') {
       return _reply(request, [
         for (final id in trash)
@@ -291,7 +322,7 @@ void main() {
           durationS: null,
           exerciseId: null,
         );
-    Future<DateTime> create({bool draft = false}) async =>
+    Future<DateTime> create({bool draft = false, String? saveId}) async =>
         (await api.createGymWorkout(
           id: _id,
           title: 'Leg day',
@@ -302,6 +333,7 @@ void main() {
             if (draft) 'gym_session_draft': {'results': <dynamic>[]},
           },
           sets: [set('Squat'), set('Lunge')],
+          saveId: saveId,
         ))
             .lastModifiedAt;
     List<Object?> names() =>
@@ -314,6 +346,36 @@ void main() {
       expect(await create(), _sentAt);
       expect(names(), ['Squat', 'Lunge']);
       expect(rest.writes, ['POST gym_workouts']);
+    });
+
+    test('with an id of its own the workout and its sets go in one call, once',
+        () async {
+      expect(await create(saveId: 's1'), _sentAt);
+      expect(names(), ['Squat', 'Lunge']);
+      rest.rows('gym_workouts').single['last_modified_at'] = _editedAt;
+      expect(await create(saveId: 's2'), DateTime.parse(_editedAt));
+      expect(names(), ['Squat', 'Lunge']);
+      expect(rest.writes, ['POST create_gym_workout', 'POST create_gym_workout']);
+    });
+
+    test('one an older app cut short gets its sets from a save with an id',
+        () async {
+      rest.failOn = 'gym_sets';
+      await expectLater(create(), throwsA(anything));
+      await create(saveId: 's1');
+      expect(names(), ['Squat', 'Lunge']);
+    });
+
+    test('a save with an id is refused for a deleted workout, and for one of '
+        'someone else', () async {
+      rest.trash.add(_id);
+      await expectLater(
+          create(saveId: 's1'), throwsA(isA<GymWorkoutInTrashException>()));
+      rest.trash.clear();
+      rest.rows('gym_workouts').add({'id': _id, 'user_id': 'someone-else'});
+      await expectLater(
+          create(saveId: 's1'), throwsA(isA<GymWorkoutNotSavedException>()));
+      expect(names(), isEmpty);
     });
 
     test('an edit made since stays, and the answer carries its version',
