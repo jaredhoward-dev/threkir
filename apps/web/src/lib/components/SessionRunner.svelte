@@ -434,6 +434,7 @@
 
 	/// With nothing done there is nothing to lose, so nothing to ask.
 	function askDiscard() {
+		if (saving) return;
 		if (canSave) confirmDiscard = true;
 		else discard();
 	}
@@ -629,7 +630,7 @@
 					type="button"
 					class="btn btn-outline"
 					onclick={askDiscard}
-					disabled={saving}
+					aria-disabled={saving}
 					data-testid="session-summary-discard"
 				>
 					{m('session.run.discardConfirm')}
