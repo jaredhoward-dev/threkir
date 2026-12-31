@@ -26,7 +26,7 @@
 </script>
 
 <a class="list-card" {href} data-testid={testid}>
-	<span class="thumb" aria-hidden="true" use:nearViewport={() => (near = true)}>
+	<span class="thumb" aria-hidden="true" {@attach nearViewport(() => (near = true))}>
 		{#if near}{@render thumbnail()}{/if}
 	</span>
 	<span class="body">

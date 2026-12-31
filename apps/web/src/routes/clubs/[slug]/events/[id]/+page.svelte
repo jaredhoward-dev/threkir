@@ -4016,7 +4016,7 @@
 							class:me={r.user_id !== null && r.user_id === myUserId}
 							class:pending={!r.organiser_approved}
 							class:held
-							use:tools.track={rowKey(r)}
+							{@attach tools.track(rowKey(r))}
 							aria-posinset={index + 1}
 							aria-setsize={board.items.length}
 						>

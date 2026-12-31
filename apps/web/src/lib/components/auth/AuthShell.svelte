@@ -73,9 +73,9 @@
 			</picture>
 			<div class="panel-card">
 				<span class="panel-card-rec"><span class="panel-card-dot"></span>{m('landing.previewRecording')}</span>
-				<span class="panel-card-clock" use:countUp={{ delay: 900, duration: 1600 }}>24:17</span>
+				<span class="panel-card-clock" {@attach countUp({ delay: 900, duration: 1600 })}>24:17</span>
 				<span class="panel-card-meta">
-					{m('landing.previewDistance')} <strong use:countUp={{ delay: 900, duration: 1600 }}>4.82</strong> km
+					{m('landing.previewDistance')} <strong {@attach countUp({ delay: 900, duration: 1600 })}>4.82</strong> km
 				</span>
 			</div>
 		</div>

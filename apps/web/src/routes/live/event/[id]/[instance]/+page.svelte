@@ -1135,7 +1135,7 @@
 								class:stale={fresh.stale}
 								class:coarse={p.coarse}
 								class:held
-								use:tools.track={p.user_id}
+								{@attach tools.track(p.user_id)}
 								aria-posinset={place}
 								aria-setsize={size}
 							>
@@ -1337,7 +1337,7 @@
 									class="runner"
 									class:pending={!r.organiser_approved}
 									class:held
-									use:tools.track={keyOf(r)}
+									{@attach tools.track(keyOf(r))}
 									aria-posinset={index + 1}
 									aria-setsize={board.items.length}
 								>
@@ -1387,7 +1387,7 @@
 							<li
 								class="runner dnf-row"
 								class:held
-								use:tools.track={keyOf(r)}
+								{@attach tools.track(keyOf(r))}
 								aria-posinset={index + 1}
 								aria-setsize={board.items.length}
 							>

@@ -22,7 +22,7 @@ test('an explore list card draws its thumbnail only once it nears the viewport',
 	assert.match(card, /import \{ nearViewport \} from '#lib\/util\/near_viewport\.ts'/);
 	const thumb = card.match(/<span class="thumb"[^>]*>[\s\S]*?<\/span>/)?.[0];
 	assert.ok(thumb, 'the card has a thumbnail box');
-	assert.match(thumb, /use:nearViewport=\{\(\) => \(near = true\)\}/, 'the box watches for the viewport');
+	assert.match(thumb, /\{@attach nearViewport\(\(\) => \(near = true\)\)\}/, 'the box watches for the viewport');
 	assert.match(thumb, /aria-hidden="true"/, 'the drawing is decoration, so waiting hides nothing from a reader');
 	assert.match(thumb, /\{#if near\}\{@render thumbnail\(\)\}\{\/if\}/, 'the thumbnail renders only once near');
 	assert.match(card, /\.thumb \{[^}]*width: 4\.75rem;[^}]*height: 4\.75rem;/, 'the empty box keeps its size, so nothing moves when it draws');

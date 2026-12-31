@@ -39,7 +39,7 @@
 </script>
 
 <a href="/parks/{regionSlug(park.region_code)}/{park.slug}{courseSearch('', courseSlug)}" class="park-card" data-testid="park-card">
-	<span class="thumb" aria-hidden="true" data-testid="park-card-thumb" use:nearViewport={() => (near = true)}>
+	<span class="thumb" aria-hidden="true" data-testid="park-card-thumb" {@attach nearViewport(() => (near = true))}>
 		{#if !near}
 			<!-- The box keeps its 2:1 shape, so nothing moves when it draws. -->
 		{:else if lines.some((l) => l.length >= 2)}
