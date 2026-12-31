@@ -15436,6 +15436,19 @@
       }
     }
   },
+  "privacyZonesLatestChangeNotSaved": "Your latest change was not saved: {error}",
+  "@privacyZonesLatestChangeNotSaved": {
+    "description": "Banner on the privacy zones page when an earlier save went through but the save of a change made while it ran failed",
+    "placeholders": {
+      "error": {
+        "type": "Object"
+      }
+    }
+  },
+  "privacyZonesSaving": "Saving privacy zones…",
+  "@privacyZonesSaving": {
+    "description": "Screen reader label of the spinner on the privacy zones Save button while a save runs"
+  },
   "privacyZonesSave": "Save",
   "@privacyZonesSave": {
     "description": "Save button in the AppBar"

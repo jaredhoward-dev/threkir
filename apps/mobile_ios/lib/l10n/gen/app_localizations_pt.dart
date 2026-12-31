@@ -12043,6 +12043,14 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String privacyZonesLatestChangeNotSaved(Object error) {
+    return 'A sua última alteração não foi guardada: $error';
+  }
+
+  @override
+  String get privacyZonesSaving => 'A guardar zonas de privacidade…';
+
+  @override
   String get privacyZonesSave => 'Guardar';
 
   @override
@@ -42044,6 +42052,14 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String privacyZonesSaveFailed(Object error) {
     return 'Falha ao salvar: $error';
   }
+
+  @override
+  String privacyZonesLatestChangeNotSaved(Object error) {
+    return 'Sua última alteração não foi salva: $error';
+  }
+
+  @override
+  String get privacyZonesSaving => 'Salvando zonas de privacidade…';
 
   @override
   String get privacyZonesSave => 'Salvar';

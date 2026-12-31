@@ -3112,6 +3112,8 @@
   "gearRotationMakeCurrentFailed": "Não foi possível alterar o par atual: {error}",
   "privacyZonesSaved": "Zonas de privacidade salvas.",
   "privacyZonesSaveFailed": "Falha ao salvar: {error}",
+  "privacyZonesLatestChangeNotSaved": "Sua última alteração não foi salva: {error}",
+  "privacyZonesSaving": "Salvando zonas de privacidade…",
   "privacyZonesSave": "Salvar",
   "privacyZonesHint": "Toque no mapa para adicionar uma zona. Trajetos em superfícies públicas têm o início e o fim cortados além do raio da zona.",
   "privacyZonesSearchHint": "Buscar lugares…",

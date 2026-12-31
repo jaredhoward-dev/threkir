@@ -136,23 +136,30 @@ class _PrivacyZonesScreenState extends State<PrivacyZonesScreen> {
     final l10n = AppLocalizations.of(context);
     final s = widget.settingsSync.service;
     if (s == null) return;
-    // Every edit replaces the list, so a later one is a different object.
-    final sent = _zones;
     setState(() => _saving = true);
+    var earlierListStored = false;
     try {
-      await s.updateUniversal({
-        privacyZonesKey: sent.map((z) => z.toJson()).toList(),
-      });
-      if (!mounted) return;
-      if (!identical(_zones, sent)) return;
+      while (true) {
+        // Every edit replaces the list, so a later one is a different object.
+        final sent = _zones;
+        await s.updateUniversal({
+          privacyZonesKey: sent.map((z) => z.toJson()).toList(),
+        });
+        if (!mounted) return;
+        if (identical(_zones, sent)) break;
+        earlierListStored = true;
+      }
       _dirty = false;
       showTopBanner(context, l10n.privacyZonesSaved);
     } catch (e) {
       debugPrint('[PrivacyZonesScreen] save failed: $e');
       if (!mounted) return;
+      final why = friendlyError(l10n, e);
       showTopBanner(
         context,
-        l10n.privacyZonesSaveFailed(friendlyError(l10n, e)),
+        earlierListStored
+            ? l10n.privacyZonesLatestChangeNotSaved(why)
+            : l10n.privacyZonesSaveFailed(why),
       );
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -552,7 +559,7 @@ class _PrivacyZonesScreenState extends State<PrivacyZonesScreen> {
                         height: 18,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          semanticsLabel: l10n.editProfileSaving,
+                          semanticsLabel: l10n.privacyZonesSaving,
                         ),
                       )
                     : Text(l10n.privacyZonesSave),

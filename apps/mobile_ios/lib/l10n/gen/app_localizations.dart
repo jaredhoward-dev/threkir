@@ -17826,6 +17826,18 @@ abstract class AppLocalizations {
   /// **'Save failed: {error}'**
   String privacyZonesSaveFailed(Object error);
 
+  /// Banner on the privacy zones page when an earlier save went through but the save of a change made while it ran failed
+  ///
+  /// In en, this message translates to:
+  /// **'Your latest change was not saved: {error}'**
+  String privacyZonesLatestChangeNotSaved(Object error);
+
+  /// Screen reader label of the spinner on the privacy zones Save button while a save runs
+  ///
+  /// In en, this message translates to:
+  /// **'Saving privacy zones…'**
+  String get privacyZonesSaving;
+
   /// Save button in the AppBar
   ///
   /// In en, this message translates to:

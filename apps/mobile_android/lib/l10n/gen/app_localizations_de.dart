@@ -12042,6 +12042,14 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String privacyZonesLatestChangeNotSaved(Object error) {
+    return 'Deine letzte Änderung wurde nicht gespeichert: $error';
+  }
+
+  @override
+  String get privacyZonesSaving => 'Datenschutzzonen werden gespeichert…';
+
+  @override
   String get privacyZonesSave => 'Speichern';
 
   @override
