@@ -350,7 +350,7 @@ test('no race control is drawn for a date whose race was not read', () => {
 	assert.match(page, /details\.read\(fetchRaceSession\(ev\.id, instance\)\)/);
 	// The poll keeps the race it holds; a time sent asks whether it is a race.
 	assert.match(page, /if \(raceSession !== held\) return;\s*raceSession = fresh;\s*raceFor = instance;/);
-	assert.match(page, /if \(failures >= RACE_ROW_TELL_AFTER\) raceStale = true;/);
+	assert.match(page, /if \(failures >= RACE_ROW_TELL_AFTER && lands\(`race \$\{instance\}`\)\) raceStale = true;/);
 	assert.match(page, /const session = raceKnown \? raceSession : await fetchRaceSession\(event\.id, instance\);/);
 });
 
