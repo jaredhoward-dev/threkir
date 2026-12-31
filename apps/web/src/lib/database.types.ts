@@ -11474,6 +11474,10 @@ export type Database = {
           last_fetched_at: string
         }[]
       }
+      plan_change_request_warnings: {
+        Args: { p_request_id: string }
+        Returns: Json
+      }
       plan_started_from: { Args: { p_plan_id: string }; Returns: Json }
       plan_workout_link_candidates: {
         Args: { p_run_id: string }
