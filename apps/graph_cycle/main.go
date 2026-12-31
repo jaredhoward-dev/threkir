@@ -15,8 +15,8 @@
 //   - PORT                 public bind port (default 8989, matches fly.toml).
 //   - GRAPH_CYCLE_API_KEY  shared secret; required header for all routes except
 //     /health. Unset → guarded routes fail closed (403).
-//   - GRAPH_CYCLE_VIA_POINT  "on" runs the second strict quiet search. Unset,
-//     "off" or anything unrecognised leaves it off (viapoint.go).
+//   - GRAPH_CYCLE_VIA_POINT  "on" runs the via-point search first on strict
+//     quiet asks. Unset, "off" or anything unrecognised leaves it off (viapoint.go).
 //   - GRAPH_CYCLE_VIA_POINT_TRIES, GRAPH_CYCLE_VIA_POINT_BUDGET_MS  its bounds.
 package main
 
