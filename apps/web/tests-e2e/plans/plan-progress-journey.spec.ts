@@ -302,15 +302,17 @@ test.describe('plan progress journey', () => {
 			const card = page.locator('.card', { hasText: name });
 			await expect(card).toBeVisible({ timeout: 10_000 });
 
-			// Active plans expose "Abandon" → ConfirmDialog.
-			await card.getByRole('button', { name: 'Abandon', exact: true }).click();
+			// An active plan's card menu holds "Abandon" → ConfirmDialog.
+			await card.getByTestId('plan-card-menu-trigger').click();
+			await card.getByTestId('plan-abandon').click();
 			const abandonDialog = page.locator('.modal', { hasText: 'Abandon plan' });
 			await expect(abandonDialog).toBeVisible({ timeout: 5_000 });
 			await abandonDialog.getByRole('button', { name: 'Abandon', exact: true }).click();
 			await expect(abandonDialog).toHaveCount(0);
 
-			// Abandoned card now exposes "Delete".
-			await card.getByRole('button', { name: 'Delete', exact: true }).click();
+			// The abandoned card's menu now holds "Delete".
+			await card.getByTestId('plan-card-menu-trigger').click();
+			await card.getByTestId('plan-delete').click();
 			const deleteDialog = page.locator('.modal', { hasText: 'Delete plan' });
 			await expect(deleteDialog).toBeVisible({ timeout: 5_000 });
 			await deleteDialog.getByRole('button', { name: 'Delete', exact: true }).click();

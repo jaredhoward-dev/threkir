@@ -47,7 +47,7 @@ export const translation: GuideTranslation = {
 				{
 					type: 'steps',
 					items: [
-						'Abra o evento na web. Onde diz **Inscrição feita**, prima **Cancelar inscrição**.',
+						'Abra o evento na web, onde diz **Inscrição feita**. Abra o menu **Mais ações** ao lado do nome do evento e escolha **Cancelar inscrição**.',
 						'Leia a caixa de diálogo. Dentro do prazo de reembolso, indica que será reembolsado no seu método de pagamento original e que o seu lugar fica disponível para alguém na lista de espera.',
 						'Prima **Cancelar inscrição** para avançar, ou **Manter o meu lugar** para desistir.',
 					],
@@ -94,7 +94,7 @@ export const translation: GuideTranslation = {
 		's1.b2': 'f6431402b8fb3d47',
 		's1.b3': '2ba18e4b6ad11943',
 		's2.heading': '75a59fd46f7b58e9',
-		's2.b0.i0': '6acdfa50019e0f37',
+		's2.b0.i0': '3b5afd3cefce2bf9',
 		's2.b0.i1': '46cf562b1c2b6db6',
 		's2.b0.i2': '769ffd95161fd1d5',
 		's2.b1': '36a76c72aba97bcd',

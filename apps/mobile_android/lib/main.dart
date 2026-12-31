@@ -40,6 +40,7 @@ import 'local_gym_store.dart';
 import 'local_route_store.dart';
 import 'local_run_store.dart';
 import 'delivered_notifications.dart';
+import 'notification_inbox_memory.dart';
 import 'offline_store_wipe.dart';
 import 'offline_tile_pack.dart' show OfflineTilePackStore;
 import 'parkrun_barcode_cache.dart';
@@ -709,6 +710,7 @@ void main() async {
         DmDrafts.clear();
         EngagementCache.instance.clear();
         FollowState.instance.clear();
+        NotificationInboxMemory.instance.clear();
         // So is the week the home-screen widget shows.
         wipes.add(TodayWidgetBridge().clear());
         // And the workout both watches hold for today.

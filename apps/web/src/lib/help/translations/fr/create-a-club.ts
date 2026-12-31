@@ -30,7 +30,7 @@ export const translation: GuideTranslation = {
 					type: 'steps',
 					items: [
 						'Ouvrez l\'onglet **Social** et choisissez **Clubs**.',
-						'Touchez **Nouveau club**.',
+						'Ouvrez le menu ⋮ et touchez **Nouveau club**.',
 						'Saisissez un **Nom** et, si vous le souhaitez, une **Description (facultatif)** et un **Lieu (facultatif)**.',
 						'Choisissez **Public** ou **Privé**, puis une **Politique d\'adhésion** : **Ouvert — tout le monde rejoint**, **Demande — les admins approuvent** ou **Sur invitation**.',
 						'Touchez **Créer**.',
@@ -102,7 +102,7 @@ export const translation: GuideTranslation = {
 		's0.b0.i7': '019cb8b4c6074fbe',
 		's1.heading': 'f21eaef94c685b5c',
 		's1.b0.i0': 'ecd88baa3a8b6dfe',
-		's1.b0.i1': 'fe76ba21da4f039b',
+		's1.b0.i1': '64f46a90027f41ce',
 		's1.b0.i2': '2cc7185287318c16',
 		's1.b0.i3': '4bd544b513ee23e9',
 		's1.b0.i4': '42d0b5b43ab9db8b',

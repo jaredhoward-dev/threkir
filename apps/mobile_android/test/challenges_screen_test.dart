@@ -90,12 +90,19 @@ Widget _app(SocialService social, {ApiClient? api}) => MaterialApp(
     );
 
 /// Standalone mount: no hub is listening, so the tab body draws its own small
-/// app bar and the create FAB it hands the hub when it is a hub tab.
+/// app bar, whose ⋮ holds the Create challenge row it hands the hub when it is
+/// a hub tab.
 Widget _standalone(SocialService social) => MaterialApp(
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       home: ChallengesScreen(social: social),
     );
+
+Future<void> _openMenu(WidgetTester tester) async {
+  await tester.tap(find.byKey(const Key('hub-menu')));
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 400));
+}
 
 void main() {
   testWidgets('renders my-challenges + browse sections with rows', (tester) async {
@@ -348,16 +355,28 @@ void main() {
   });
 
   group('create surface', () {
-    testWidgets('the standalone mount carries the create FAB', (tester) async {
-      await tester.pumpWidget(_standalone(_FakeSocial(const [])));
+    testWidgets('the standalone mount keeps Create challenge in its ⋮, with '
+        'no floating button', (tester) async {
+      await tester.pumpWidget(_standalone(_FakeSocial([
+        _ch(id: 'a', title: 'June 100k', joined: true),
+      ])));
       await tester.pump();
+      expect(find.byType(FloatingActionButton), findsNothing);
+      expect(find.text('Create challenge'), findsNothing);
 
-      expect(find.widgetWithText(FloatingActionButton, 'Create challenge'),
+      await _openMenu(tester);
+      final row = find.byKey(const ValueKey('challenges-create'));
+      expect(find.descendant(of: row, matching: find.text('Create challenge')),
+          findsOneWidget);
+      expect(
+          find.descendant(
+              of: row,
+              matching: find.text('Set a goal and dates for others to join')),
           findsOneWidget);
     });
 
     testWidgets('inside a hub it draws no FAB and hands Create challenge to '
-        'the hub', (tester) async {
+        'the hub\'s ⋮', (tester) async {
       final actions = HubPrimaryActions();
       addTearDown(actions.dispose);
       await tester.pumpWidget(MaterialApp(
@@ -376,26 +395,30 @@ void main() {
 
       expect(find.byType(FloatingActionButton), findsNothing);
       expect(find.byType(AppBar), findsNothing);
-      expect(actions.of('challenges')?.label, 'Create challenge');
+      final menu = actions.menuOf('challenges');
+      expect(menu.single.label, 'Create challenge');
+      expect(menu.single.itemKey, const ValueKey('challenges-create'));
     });
 
-    testWidgets('an empty board offers Create challenge once, as the FAB',
+    testWidgets('an empty board offers Create challenge in its empty state',
         (tester) async {
       await tester.pumpWidget(_standalone(_FakeSocial(const [])));
       await tester.pump();
 
-      expect(find.byType(EmptyState), findsOneWidget);
-      expect(find.text('Create challenge'), findsOneWidget);
+      expect(find.byType(FloatingActionButton), findsNothing);
       expect(
-          find.widgetWithText(FloatingActionButton, 'Create challenge'),
+          find.descendant(
+              of: find.byType(EmptyState),
+              matching: find.text('Create challenge')),
           findsOneWidget);
     });
 
-    testWidgets('the FAB opens the create form', (tester) async {
+    testWidgets('the ⋮ row opens the create form', (tester) async {
       await tester.pumpWidget(_standalone(_FakeSocial(const [])));
       await tester.pump();
 
-      await tester.tap(find.byType(FloatingActionButton));
+      await _openMenu(tester);
+      await tester.tap(find.byKey(const ValueKey('challenges-create')));
       // The form autofocuses a text field whose caret animates forever, so
       // pumpAndSettle never returns here.
       for (var i = 0; i < 12; i++) {
@@ -405,7 +428,7 @@ void main() {
       expect(find.text('Goal (optional)'), findsOneWidget);
     });
 
-    testWidgets('the list reserves room for the FAB floating over it',
+    testWidgets('the list ends with no room held for a floating button',
         (tester) async {
       await tester.pumpWidget(_standalone(_FakeSocial([
         _ch(id: 'a', title: 'June 100k', joined: true),
@@ -414,7 +437,8 @@ void main() {
 
       final list = tester.widget<ListView>(find.byType(ListView));
       final pad = (list.padding as EdgeInsets?)!;
-      expect(pad.bottom, greaterThanOrEqualTo(kFabScrollClearance));
+      expect(pad.bottom, greaterThanOrEqualTo(16));
+      expect(pad.bottom, lessThan(kFabScrollClearance));
     });
   });
 }

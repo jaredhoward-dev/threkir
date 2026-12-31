@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
+	import ActionMenu from '#lib/components/ActionMenu.svelte';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import EventMeetPoint from '#lib/components/EventMeetPoint.svelte';
@@ -35,6 +36,7 @@
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import { handsFocus } from '#lib/util/focus_handoff.ts';
+	import type { ActionMenuItem } from '#lib/util/action_menu.ts';
 	import type { EventWithMeta } from '#lib/types.ts';
 
 	// A runner's posted group run (issue #1623, decisions § 2982,
@@ -67,6 +69,45 @@
 	const myId = $derived(auth.user?.id ?? null);
 	const isHost = $derived(event != null && myId != null && event.author_id === myId);
 	const canReport = $derived(event != null && myId != null && !isHost);
+	const pageActions = $derived<ActionMenuItem[]>([
+		...(isHost && !meetFailed
+			? [
+					{
+						id: 'edit',
+						label: m('groupRun.edit'),
+						icon: 'edit',
+						onSelect: () => (showEdit = true),
+						disabled: gone,
+						testid: 'group-run-edit',
+					},
+				]
+			: []),
+		...(isHost
+			? [
+					{
+						id: 'delete',
+						label: m('groupRun.delete'),
+						icon: 'delete',
+						onSelect: () => (showDelete = true),
+						destructive: true,
+						disabled: gone,
+						testid: 'group-run-delete',
+					},
+				]
+			: []),
+		...(canReport
+			? [
+					{
+						id: 'report',
+						label: m('reportDialog.titleEvent'),
+						icon: 'flag',
+						onSelect: () => (showReport = true),
+						destructive: true,
+						testid: 'report-event',
+					},
+				]
+			: []),
+	]);
 	const going = $derived(event?.viewer_rsvp === 'going');
 	const recurrence = $derived(
 		event ? describeRecurrence(event.recurrence_freq, event.recurrence_byday, m, currentLocale()) : '',
@@ -278,6 +319,11 @@
 			<div class="title-row">
 				<h1 data-testid="group-run-heading">{event.title}</h1>
 				<UnverifiedTag testid="group-run-unverified" />
+				{#if pageActions.length > 0}
+					<div class="page-menu">
+						<ActionMenu items={pageActions} label={m('session.menu')} icon="more_horiz" menuOnly testid="group-run-actions" />
+					</div>
+				{/if}
 			</div>
 			<p class="by" data-testid="group-run-posted-by">{m('groupRun.postedByRunner')}</p>
 			{#if hostName}
@@ -375,27 +421,6 @@
 			{/if}
 			{#if rsvpError}<p class="error" role="alert">{rsvpError}</p>{/if}
 		</section>
-
-		<div class="actions">
-			{#if isHost && !meetFailed}
-				<button type="button" class="btn btn-secondary" onclick={() => (gone ? undefined : (showEdit = true))} aria-disabled={gone} data-testid="group-run-edit">
-					<span class="material-symbols" aria-hidden="true">edit</span>
-					{m('groupRun.edit')}
-				</button>
-			{/if}
-			{#if isHost}
-				<button type="button" class="btn btn-outline danger" onclick={() => (gone ? undefined : (showDelete = true))} aria-disabled={gone} data-testid="group-run-delete">
-					<span class="material-symbols" aria-hidden="true">delete</span>
-					{m('groupRun.delete')}
-				</button>
-			{/if}
-			{#if canReport}
-				<button type="button" class="btn-ghost" onclick={() => (showReport = true)} data-testid="report-event">
-					<span class="material-symbols" aria-hidden="true">flag</span>
-					{m('reportDialog.titleEvent')}
-				</button>
-			{/if}
-		</div>
 	{/if}
 </div>
 
@@ -477,6 +502,9 @@
 	.title-row h1 {
 		margin: 0;
 	}
+	.page-menu {
+		margin-inline-start: auto;
+	}
 	.by,
 	.host {
 		margin: 0;
@@ -536,18 +564,6 @@
 	.count {
 		margin: 0;
 		color: var(--color-text-secondary);
-	}
-	.actions [aria-disabled='true'] {
-		opacity: 0.55;
-		cursor: not-allowed;
-	}
-	.actions {
-		display: flex;
-		flex-wrap: wrap;
-		gap: var(--space-sm);
-	}
-	.danger {
-		color: var(--color-danger-text);
 	}
 	.error {
 		color: var(--color-danger-text);

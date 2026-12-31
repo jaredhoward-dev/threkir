@@ -5716,13 +5716,33 @@ class ApiClient {
   /// follows, or only `authorId` when it is one of them (so the filter can
   /// narrow the feed but never widen it to a stranger). Empty when signed
   /// out. Mirrors web `resolveFollowedAuthorIds`.
-  Future<List<String>> _followedAuthorIds(String? authorId) async {
-    final viewerId = _client.auth.currentUser?.id;
-    if (viewerId == null) return const [];
-    final ids = await _walkFolloweeIds(viewerId);
+  ///
+  /// `followeeIds` is the set a caller already read with [fetchFolloweeIds],
+  /// so a screen that reads several following feeds walks the list once.
+  Future<List<String>> _followedAuthorIds(
+    String? authorId, {
+    List<String>? followeeIds,
+  }) async {
+    final ids = followeeIds ?? await fetchFolloweeIds();
     if (authorId == null) return ids;
     return [for (final id in ids) if (id == authorId) id];
   }
+
+  /// The ids of everyone the signed-in viewer follows, newest follow first,
+  /// walked to the end. Empty when signed out. A screen reads it once and
+  /// hands it to each following-feed read it makes.
+  Future<List<String>> fetchFolloweeIds() async {
+    final viewerId = _client.auth.currentUser?.id;
+    if (viewerId == null) return const [];
+    return _walkFolloweeIds(viewerId);
+  }
+
+  /// The profiles of `followeeIds` (from [fetchFolloweeIds]), in that order.
+  /// An id whose profile is unreadable is left out.
+  Future<List<UserProfileRow>> fetchFolloweeProfiles(
+    List<String> followeeIds,
+  ) =>
+      _profilesInEdgeOrder(followeeIds);
 
   /// Free-text people search. Routes through the
   /// `search_user_profiles` SECURITY DEFINER RPC so the search
@@ -6779,40 +6799,42 @@ class ApiClient {
     if (runIds.isEmpty) return const {};
     final viewerId = _client.auth.currentUser?.id;
 
-    final kudos = await readChunked(
-      runIds,
-      (chunk) async => _client
-          .from(RunKudosRow.table)
-          .select('${RunKudosRow.colRunId}, ${RunKudosRow.colUserId}')
-          .inFilter(RunKudosRow.colRunId, chunk),
-    );
-    final comments = await readChunked(
-      runIds,
-      (chunk) async => _client
-          .from(RunCommentRow.table)
-          .select(RunCommentRow.colRunId)
-          .inFilter(RunCommentRow.colRunId, chunk),
-    );
+    // Counts come from the grouped `run_engagement_counts` read, one small
+    // row per run, rather than every kudos and comment row on the page. The
+    // viewer's own kudos stay a narrow lookup beside it.
+    final reads = await Future.wait<List<Map<String, dynamic>>>([
+      _client
+          .rpc('run_engagement_counts', params: {'p_run_ids': runIds})
+          .then((rows) => (rows as List).cast<Map<String, dynamic>>()),
+      if (viewerId != null)
+        readChunked<Map<String, dynamic>>(
+          runIds,
+          (chunk) async => _client
+              .from(RunKudosRow.table)
+              .select(RunKudosRow.colRunId)
+              .eq(RunKudosRow.colUserId, viewerId)
+              .inFilter(RunKudosRow.colRunId, chunk),
+        ),
+    ]);
+    final counts = reads.first;
+    final viewerKudos =
+        reads.length > 1 ? reads[1] : const <Map<String, dynamic>>[];
 
     final kudosCount = <String, int>{};
-    final viewerHas = <String, bool>{};
-    for (final row in kudos) {
-      final rid = row[RunKudosRow.colRunId] as String;
-      kudosCount[rid] = (kudosCount[rid] ?? 0) + 1;
-      if (viewerId != null && row[RunKudosRow.colUserId] == viewerId) {
-        viewerHas[rid] = true;
-      }
-    }
     final commentCount = <String, int>{};
-    for (final row in comments) {
-      final rid = row[RunCommentRow.colRunId] as String;
-      commentCount[rid] = (commentCount[rid] ?? 0) + 1;
+    for (final row in counts) {
+      final rid = row['run_id'] as String;
+      kudosCount[rid] = (row['kudos_count'] as num?)?.toInt() ?? 0;
+      commentCount[rid] = (row['comment_count'] as num?)?.toInt() ?? 0;
     }
+    final viewerHas = {
+      for (final row in viewerKudos) row[RunKudosRow.colRunId] as String,
+    };
     return {
       for (final id in runIds)
         id: (
           kudosCount: kudosCount[id] ?? 0,
-          viewerHasKudos: viewerHas[id] ?? false,
+          viewerHasKudos: viewerHas.contains(id),
           commentCount: commentCount[id] ?? 0,
         ),
     };
@@ -9858,43 +9880,48 @@ class ApiClient {
   /// projects only the headline columns (title / set_count / volume_kg), never
   /// notes / metadata / per-set data. `activityType`: 'all' merges both;
   /// 'lift' / 'gym' returns lifts only; any run activity_type returns runs
-  /// only.
+  /// only. The two branches read side by side. `followeeIds` is the follow
+  /// list a caller already read with [fetchFolloweeIds]; omitted, the feed
+  /// walks it itself.
   Future<List<ActivityFeedEntry>> fetchFollowingActivityFeed({
     int limit = 20,
     ({DateTime startedAt, String id})? cursor,
     String? authorId,
     String? activityType,
     int feedWindowDays = 14,
+    List<String>? followeeIds,
   }) async {
     final type = activityType ?? 'all';
     final wantsLifts = type == 'all' || type == 'lift' || type == 'gym';
     final wantsRuns = type != 'lift' && type != 'gym';
 
-    final authors = await _followedAuthorIds(authorId);
+    final authors =
+        await _followedAuthorIds(authorId, followeeIds: followeeIds);
     if (authors.isEmpty) return const [];
 
-    final runs = wantsRuns
-        ? await fetchFollowingFeed(
-            limit: limit,
-            cursor: cursor,
-            authorId: authorId,
-            activityType: activityType,
-            feedWindowDays: feedWindowDays,
-            authors: authors,
-          )
-        : const <FeedEntry>[];
-    final lifts = wantsLifts
-        ? await _fetchFollowingLifts(
-            limit: limit,
-            cursor: cursor,
-            authors: authors,
-            feedWindowDays: feedWindowDays,
-          )
-        : const <LiftFeedEntry>[];
+    final branches = await Future.wait<List<ActivityFeedEntry>>([
+      if (wantsRuns)
+        fetchFollowingFeed(
+          limit: limit,
+          cursor: cursor,
+          authorId: authorId,
+          activityType: activityType,
+          feedWindowDays: feedWindowDays,
+          authors: authors,
+        ).then((runs) => [
+              for (final r in runs) RunFeedEntry(run: r.run, author: r.author),
+            ]),
+      if (wantsLifts)
+        _fetchFollowingLifts(
+          limit: limit,
+          cursor: cursor,
+          authors: authors,
+          feedWindowDays: feedWindowDays,
+        ),
+    ]);
 
     final merged = <ActivityFeedEntry>[
-      for (final r in runs) RunFeedEntry(run: r.run, author: r.author),
-      ...lifts,
+      for (final branch in branches) ...branch,
     ];
     merged.sort((a, b) {
       final c = b.startedAt.compareTo(a.startedAt);
@@ -10002,10 +10029,12 @@ class ApiClient {
   }
 
   /// Notifications with actor profiles + lightweight run / comment /
-  /// event metadata joined for the verb line. Notifs, then a parallel
-  /// Future.wait over actors / runs / comments / events; events fan
-  /// out into a follow-up clubs query for the slug so the inbox can
-  /// deep-link `event_rsvp` rows into `/clubs/<slug>/events/<id>`.
+  /// event metadata joined for the verb line. Two round trips: the
+  /// notifications, then one parallel batch over actors / runs / comments /
+  /// events / park courses / clubs. An event's club rides on the event read
+  /// as an embed (as web's `fetchNotifications` does), so nothing waits on a
+  /// third. Each lookup fails alone: its rows fall back to the line they
+  /// have without it.
   Future<List<NotificationView>> fetchNotificationViews({
     int limit = 100,
   }) async {
@@ -10072,8 +10101,18 @@ class ApiClient {
         ? Future.value(<dynamic>[])
         : _client
             .from(EventRow.table)
-            .select('${EventRow.colId}, ${EventRow.colTitle}, ${EventRow.colClubId}')
+            .select('${EventRow.colId}, ${EventRow.colTitle}, '
+                'clubs(${ClubRow.colSlug}, ${ClubRow.colName}, '
+                '${ClubRow.colKind})')
             .inFilter(EventRow.colId, eventIds);
+    final clubRowsF = readChunked<dynamic>(
+      clubLinkIds,
+      (chunk) async => _client
+          .from(ClubRow.table)
+          .select('${ClubRow.colId}, ${ClubRow.colSlug}, ${ClubRow.colName}, '
+              '${ClubRow.colKind}')
+          .inFilter(ClubRow.colId, chunk),
+    );
 
     final parkCourseIds = {
       for (final row in rows)
@@ -10086,13 +10125,25 @@ class ApiClient {
             .select('${ParkCourseRow.colId}, global_segments(name)')
             .inFilter(ParkCourseRow.colId, parkCourseIds);
 
+    Future<List<dynamic>> contained(String what, Future<dynamic> read) async {
+      try {
+        return await read as List<dynamic>;
+      } catch (e) {
+        debugPrint(
+          'fetchNotificationViews: $what lookup failed: ${safeErrorLabel(e)}',
+        );
+        return const <dynamic>[];
+      }
+    }
+
     final results = await Future.wait([
-      actorRowsF,
-      runRowsF,
-      publicRunRowsF,
-      commentRowsF,
-      eventRowsF,
-      parkCourseRowsF,
+      contained('actors', actorRowsF),
+      contained('runs', runRowsF),
+      contained('public runs', publicRunRowsF),
+      contained('comments', commentRowsF),
+      contained('events', eventRowsF),
+      contained('park courses', parkCourseRowsF),
+      contained('clubs', clubRowsF),
     ]);
     final actorRows = results[0];
     final runRows = results[1];
@@ -10100,6 +10151,7 @@ class ApiClient {
     final commentRows = results[3];
     final eventRows = results[4];
     final parkCourseRows = results[5];
+    final clubRows = results[6];
     // A course whose segment was pulled is hidden by RLS, so its notice keeps
     // its line without a name.
     final parkCourseNameById = <String, String>{};
@@ -10136,39 +10188,30 @@ class ApiClient {
       commentBodyById[row[RunCommentRow.colId] as String] =
           (row[RunCommentRow.colBody] as String?) ?? '';
     }
-    final eventById = <String, ({String title, String clubId})>{};
+    ({String slug, String name, String kind}) clubOf(Map<dynamic, dynamic> c) =>
+        (
+          slug: (c[ClubRow.colSlug] as String?) ?? '',
+          name: (c[ClubRow.colName] as String?) ?? '',
+          kind: (c[ClubRow.colKind] as String?) ?? 'club',
+        );
+    // An event's club gives the slug for the /clubs/<slug>/events/<id> link.
+    // A club the reader cannot see embeds as null.
+    final eventById = <String,
+        ({String title, ({String slug, String name, String kind})? club})>{};
     for (final r in eventRows) {
       final row = r as Map<String, dynamic>;
+      final club = row['clubs'];
       eventById[row[EventRow.colId] as String] = (
         title: (row[EventRow.colTitle] as String?) ?? '',
-        clubId: (row[EventRow.colClubId] as String?) ?? '',
+        club: club is Map ? clubOf(club) : null,
       );
     }
-    // Resolve clubs both for event-linked notifications (need the slug
-    // to build the /clubs/<slug>/events/<id> link) and for club_post
-    // notifications (linked directly via notifications.club_id — need
-    // the slug to navigate and the name for the verb line).
-    final clubIds = <String>{
-      ...eventById.values.map((e) => e.clubId).where((id) => id.isNotEmpty),
-      ...clubLinkIds,
-    }.toList();
+    // Clubs a notification links directly (notifications.club_id): the slug
+    // to navigate and the name for the verb line.
     final clubById = <String, ({String slug, String name, String kind})>{};
-    if (clubIds.isNotEmpty) {
-      final clubRows = await readChunked(
-        clubIds,
-        (chunk) async => _client
-            .from(ClubRow.table)
-            .select('${ClubRow.colId}, ${ClubRow.colSlug}, ${ClubRow.colName}, '
-                '${ClubRow.colKind}')
-            .inFilter(ClubRow.colId, chunk),
-      );
-      for (final row in clubRows) {
-        clubById[row[ClubRow.colId] as String] = (
-          slug: (row[ClubRow.colSlug] as String?) ?? '',
-          name: (row[ClubRow.colName] as String?) ?? '',
-          kind: (row[ClubRow.colKind] as String?) ?? 'club',
-        );
-      }
+    for (final r in clubRows) {
+      final row = r as Map<String, dynamic>;
+      clubById[row[ClubRow.colId] as String] = clubOf(row);
     }
 
     String? excerpt(String? id) {
@@ -10186,9 +10229,7 @@ class ApiClient {
 
     return rows.map((row) {
       final event = row.eventId == null ? null : eventById[row.eventId!];
-      final eventClub = event != null && event.clubId.isNotEmpty
-          ? clubById[event.clubId]
-          : null;
+      final eventClub = event?.club;
       final eventClubSlug =
           (eventClub?.slug.isNotEmpty ?? false) ? eventClub!.slug : null;
       final linkedClub = row.clubId == null ? null : clubById[row.clubId!];
@@ -13669,8 +13710,10 @@ class ApiClient {
     ({DateTime earnedAt, String id})? cursor,
     DateTime? since,
     String? authorId,
+    List<String>? followeeIds,
   }) async {
-    final authors = await _followedAuthorIds(authorId);
+    final authors =
+        await _followedAuthorIds(authorId, followeeIds: followeeIds);
     if (authors.isEmpty) return const [];
 
     // The followee set is chunked: PostgREST serialises `.inFilter()` into the

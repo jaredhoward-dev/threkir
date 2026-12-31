@@ -697,7 +697,7 @@
             "type": "steps",
             "items": [
               "Abre la pestaña **Social** y elige **Clubes**.",
-              "Toca **Nuevo club**.",
+              "Abre el menú ⋮ y toca **Nuevo club**.",
               "Introduce un **Nombre** y, si quieres, una **Descripción (opcional)** y una **Ubicación (opcional)**.",
               "Elige **Público** o **Privado** y luego una **Política de ingreso**: **Abierto: cualquiera se une**, **Solicitud: los administradores aprueban** o **Solo por invitación**.",
               "Toca **Crear**."
@@ -972,7 +972,7 @@
             "type": "steps",
             "items": [
               "Abre el evento en la web y elige la fecha que tienes que cancelar.",
-              "Selecciona **Cancelar esta ocurrencia**.",
+              "Abre el menú **Más acciones** junto al nombre del evento y selecciona **Cancelar esta ocurrencia**.",
               "Añade un **Motivo (opcional)**, como un recorrido inundado o un día festivo, y confirma. Selecciona **Mantener** si cambias de opinión."
             ]
           },
@@ -1324,7 +1324,7 @@
             "type": "steps",
             "items": [
               "Abre la clase en la web. Si se repite, usa **Elige una ocurrencia** para escoger la fecha que vas a cancelar.",
-              "Pulsa **Cancelar esta ocurrencia**.",
+              "Abre el menú **Más acciones** junto al nombre de la clase y elige **Cancelar esta ocurrencia**.",
               "El cuadro de diálogo explica que solo se cancela esta ocurrencia y que el resto de la serie no se ve afectado. En una clase de pago añade: **Todas las personas inscritas en esta ocurrencia reciben el reembolso completo, sea cual sea la política de reembolso.**",
               "Si quieres, añade un **Motivo (opcional)** y vuelve a pulsar **Cancelar esta ocurrencia** para confirmar, o **Mantener** para echarte atrás."
             ]
@@ -1371,7 +1371,7 @@
         "blocks": [
           {
             "type": "p",
-            "text": "**Cancelar esta ocurrencia** solo se ofrece en una clase que se repite. No hay un único botón para cancelar una serie completa: cancela cada próxima ocurrencia que tenga inscripciones."
+            "text": "**Cancelar esta ocurrencia** solo se ofrece en una clase que se repite; una clase única tiene **Cancelar evento** en el mismo menú. Para cancelar una serie completa de una vez, elige ahí **Cancelar toda la serie**: se cancela cada próxima ocurrencia que tenga inscripciones y todas las personas que pagaron reciben el reembolso íntegro."
           },
           {
             "type": "note",
@@ -1815,7 +1815,7 @@
           {
             "type": "steps",
             "items": [
-              "Abre el evento en la web. Donde dice **Estás inscrito**, pulsa **Cancelar inscripción**.",
+              "Abre el evento en la web, donde dice **Estás inscrito**. Abre el menú **Más acciones** junto al nombre del evento y elige **Cancelar inscripción**.",
               "Lee el cuadro de diálogo. Dentro del plazo de reembolso indica que se te reembolsará en tu método de pago original y que tu plaza queda libre para alguien de la lista de espera.",
               "Pulsa **Cancelar inscripción** para continuar, o **Conservar mi plaza** para echarte atrás."
             ]
@@ -1944,7 +1944,7 @@
           },
           {
             "type": "p",
-            "text": "¿Has cambiado de opinión mientras esperas? Pulsa **Salir de la lista de espera**. Te avisa de que perderás tu puesto en la cola; si vuelves a apuntarte más tarde, pasas al final. Si ya se te está guardando una plaza y no la quieres, deja que la reserva caduque."
+            "text": "¿Has cambiado de opinión mientras esperas? Abre el menú **Más acciones** junto al nombre del evento y elige **Salir de la lista de espera**. Te avisa de que perderás tu puesto en la cola; si vuelves a apuntarte más tarde, pasas al final. Si ya se te está guardando una plaza y no la quieres, deja que la reserva caduque."
           }
         ]
       },

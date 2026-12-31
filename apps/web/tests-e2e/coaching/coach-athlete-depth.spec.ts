@@ -85,12 +85,15 @@ test.describe('/coaching — a coach with two active athletes (USER_B)', () => {
 		await expect(morganLink).toHaveText('Morgan Lee');
 		await expect(jaredLink).toHaveText('Jared Howard');
 
-		// Two athlete rows, so two Remove buttons.
-		await expect(page.getByRole('button', { name: 'Remove' })).toHaveCount(2);
+		// Two athlete rows, each with its own menu. Remove is a row of that
+		// menu, never a button beside Review.
+		await expect(page.getByTestId('coaching-athlete-menu-trigger')).toHaveCount(2);
+		await expect(page.getByRole('button', { name: 'Remove' })).toHaveCount(0);
 
 		// Remove Morgan specifically (scope to her row), confirm in the dialog.
 		const morganRow = page.locator('.link-row', { hasText: 'Morgan Lee' });
-		await morganRow.getByRole('button', { name: 'Remove' }).click();
+		await morganRow.getByTestId('coaching-athlete-menu-trigger').first().click();
+		await morganRow.getByTestId('coaching-remove').click();
 		const dialog = page.locator('.modal', { hasText: 'Remove' });
 		await expect(dialog).toBeVisible({ timeout: 10_000 });
 		await dialog.getByRole('button', { name: 'Remove' }).click();

@@ -65,7 +65,7 @@ export const translation: GuideTranslation = {
 					type: 'steps',
 					items: [
 						'Webでイベントを開き、キャンセルする日付を選びます。',
-						'**この回をキャンセル**を選択します。',
+						'イベント名の横にある**その他の操作**メニューを開き、**この回をキャンセル**を選択します。',
 						'コースの冠水や祝日など、**理由（任意）**を入力して確定します。考え直した場合は**そのままにする**を選択します。',
 					],
 				},
@@ -107,7 +107,7 @@ export const translation: GuideTranslation = {
 		's2.heading': 'f95356ca142cc32c',
 		's2.b0': '2836a3e020560d5f',
 		's2.b1.i0': 'db8f532e330056ff',
-		's2.b1.i1': '0c4ddfc33914c615',
+		's2.b1.i1': '68433e9b9fb0761a',
 		's2.b1.i2': 'fa7eaa32d4fdc37a',
 		's2.b2': 'b34bc386e0fc3cb4',
 		's2.b3': 'c1fb4f63833b6418',

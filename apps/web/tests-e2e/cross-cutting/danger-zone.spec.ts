@@ -57,7 +57,7 @@ test.describe('destructive deletes live in a danger zone', () => {
 		expect(club).not.toBeNull();
 	});
 
-	test('/challenges/[id]: Delete challenge is separated from Leave and Edit, and asks first', async ({
+	test('/challenges/[id]: Delete challenge is separated from Join and Edit, and asks first', async ({
 		page
 	}) => {
 		const admin = getAdminClient();

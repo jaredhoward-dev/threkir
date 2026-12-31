@@ -49,7 +49,8 @@ test('a routine delete that removed no row is a failure, not a success', () => {
 	assert.match(body, /\.delete\(\)\s*\.eq\('id', id\)\s*\.select\('id'\)/);
 	assert.match(body, /if \(data\.length === 0\) throw/);
 	const page = readFileSync(resolve('src/routes/gym/routines/[id]/+page.svelte'), 'utf-8');
-	assert.match(page, /\{#if isOwner \|\| viewerRunsClub\}\s*<button[^>]*?\n[^}]*confirmingDelete = true/);
+	assert.match(page, /\{#if isOwner \|\| viewerRunsClub\}\s*<ActionMenu\s+items=\{routineActions\}/);
+	assert.match(page, /const routineActions = [^;]*?destructive: true,\s*onSelect: \(\) => \(confirmingDelete = true\)/);
 });
 
 test('every delete the trash can take goes through deleteItem (§ 3225)', () => {

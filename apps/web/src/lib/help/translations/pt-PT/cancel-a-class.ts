@@ -26,7 +26,7 @@ export const translation: GuideTranslation = {
 					type: 'steps',
 					items: [
 						'Abra a aula na web. Se se repetir, use **Escolha uma ocorrência** para escolher a data que vai cancelar.',
-						'Prima **Cancelar esta ocorrência**.',
+						'Abra o menu **Mais ações** ao lado do nome da aula e escolha **Cancelar esta ocorrência**.',
 						'A caixa de diálogo explica que só esta ocorrência é cancelada e que o resto da série não é afetado. Numa aula paga, acrescenta: **Todas as pessoas inscritas nesta ocorrência são reembolsadas na totalidade, seja qual for a política de reembolso.**',
 						'Se quiser, adicione um **Motivo (opcional)** e prima de novo **Cancelar esta ocorrência** para confirmar, ou **Manter** para desistir.',
 					],
@@ -73,7 +73,7 @@ export const translation: GuideTranslation = {
 			blocks: [
 				{
 					type: 'p',
-					text: '**Cancelar esta ocorrência** só é oferecido numa aula recorrente. Não há um botão único para cancelar uma série inteira: cancele cada ocorrência futura que tenha inscrições.',
+					text: '**Cancelar esta ocorrência** só é oferecido numa aula recorrente; uma aula única tem **Cancelar evento** no mesmo menu. Para cancelar uma série inteira de uma só vez, escolha aí **Cancelar a série inteira**: cada ocorrência futura que tenha inscrições é cancelada e todas as pessoas que pagaram são reembolsadas na totalidade.',
 				},
 				{
 					type: 'note',
@@ -95,7 +95,7 @@ export const translation: GuideTranslation = {
 		's0.b1': '62f19ee1e9fb34c3',
 		's1.heading': 'f95356ca142cc32c',
 		's1.b0.i0': '98e1807ee36d2ae0',
-		's1.b0.i1': '63ef622195f62b11',
+		's1.b0.i1': '79a696322ff390e4',
 		's1.b0.i2': '876f86b1b4e1070e',
 		's1.b0.i3': '4aa8c04940065d46',
 		's1.b1': '0d59321bed0664c0',
@@ -108,7 +108,7 @@ export const translation: GuideTranslation = {
 		's3.b1.i2': '17e04336cbe74225',
 		's3.b2': '28dcde6e29894cdf',
 		's4.heading': '335c84d82f12cfd6',
-		's4.b0': 'bf92582fcb35608a',
+		's4.b0': '7d7180f874832e14',
 		's4.b1': 'ccac613bf1514e51',
 		's4.b2': '79b6ac5d2f43064a',
 	},

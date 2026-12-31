@@ -13,10 +13,10 @@ const SEED_PLAN_ID = 'a1a1eada-aaaa-0000-0000-000000000001';
  *  2. Land on /plans/[id], plan h1 + multi-week grid render — proves
  *     the wizard ran the generator (Riegel → VDOT → week phasing),
  *     not just the row insert.
- *  3. Back to /plans → click "Abandon" on the new card → confirm.
- *     Card flips to show the "Delete" affordance (only abandoned /
- *     completed plans expose Delete in the list).
- *  4. Click "Delete" → confirm → card disappears.
+ *  3. Back to /plans → open the new card's menu → "Abandon" → confirm.
+ *     The card's menu then holds "Delete" (only abandoned / completed
+ *     plans expose Delete in the list). Neither is a button on the card.
+ *  4. Card menu → "Delete" → confirm → card disappears.
  *
  * Service-role afterEach is a safety net, not the canonical cleanup.
  */
@@ -90,24 +90,27 @@ test.describe('/plans/new — create wizard', () => {
 			await page.goto('/plans');
 			const card = page.locator('.card', { hasText: name });
 			await expect(card).toBeVisible({ timeout: 10_000 });
-			// Active plans show "Abandon"; clicking it opens a
-			// ConfirmDialog with confirmLabel="Abandon".
-			await card.getByRole('button', { name: 'Abandon', exact: true }).click();
+			// An active plan's menu holds "Abandon", never the card itself;
+			// picking it opens a ConfirmDialog with confirmLabel="Abandon".
+			await expect(card.getByRole('button', { name: 'Abandon', exact: true })).toHaveCount(0);
+			await expect(card.getByTestId('plan-abandon')).toHaveCount(0);
+			await card.getByTestId('plan-card-menu-trigger').click();
+			await card.getByTestId('plan-abandon').click();
 			const dialog = page.locator('.modal', { hasText: 'Abandon plan' });
 			await expect(dialog).toBeVisible({ timeout: 5_000 });
 			await dialog.getByRole('button', { name: 'Abandon', exact: true }).click();
 			await expect(dialog).toHaveCount(0);
-			// Card now shows "Delete" instead of "Abandon" because the
-			// status flipped to abandoned.
-			await expect(
-				card.getByRole('button', { name: 'Delete', exact: true })
-			).toBeVisible({ timeout: 5_000 });
+			// The card is still there, now abandoned; its menu is opened
+			// for Delete in the next step.
+			await expect(card.locator('.badge')).toHaveText(/abandoned/i, { timeout: 5_000 });
 		});
 
 		// ── Phase 4: delete the abandoned plan from /plans card ──
 		await test.step('delete the abandoned plan', async () => {
 			const card = page.locator('.card', { hasText: name });
-			await card.getByRole('button', { name: 'Delete', exact: true }).click();
+			await card.getByTestId('plan-card-menu-trigger').click();
+			await expect(card.getByTestId('plan-abandon')).toHaveCount(0);
+			await card.getByTestId('plan-delete').click();
 			const dialog = page.locator('.modal', { hasText: 'Delete plan' });
 			await expect(dialog).toBeVisible({ timeout: 5_000 });
 			await dialog.getByRole('button', { name: 'Delete', exact: true }).click();

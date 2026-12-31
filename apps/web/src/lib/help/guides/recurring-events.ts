@@ -70,7 +70,7 @@ export const guide: Guide = {
 					type: 'steps',
 					items: [
 						'Open the event on the web and pick the date you need to cancel.',
-						'Select **Cancel this occurrence**.',
+						'Open the **More actions** menu beside the event\'s name and select **Cancel this occurrence**.',
 						'Add a **Reason (optional)**, such as a flooded course or a public holiday, and confirm. Select **Keep it** if you change your mind.',
 					],
 				},

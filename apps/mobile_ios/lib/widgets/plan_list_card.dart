@@ -1,7 +1,14 @@
 import 'package:core_models/core_models.dart' hide Route;
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart'
-    show AppSemanticColors, ListCard, ProgressBar, StatusPill, StatusPillSize;
+    show
+        AppBarAction,
+        AppMenuButton,
+        AppSemanticColors,
+        ListCard,
+        ProgressBar,
+        StatusPill,
+        StatusPillSize;
 
 import '../l10n/date_format.dart';
 import '../l10n/gen/app_localizations.dart';
@@ -17,9 +24,10 @@ import 'plan_meta_item.dart';
 
 /// One plan on the list: name and status, the goal / target / VDOT it was
 /// built for, its dates and length, and — while it is active — where today
-/// sits in it. Mirrors web `plans/+page.svelte`'s card. Exactly one action:
-/// Abandon while the plan is still live (active or paused), Delete once it is
-/// over.
+/// sits in it. Mirrors web `plans/+page.svelte`'s card. Tapping the card opens
+/// the plan; its one other action is a row of the menu in the card's top
+/// corner, never a button: Abandon while the plan is still live (active or
+/// paused), Delete once it is over.
 class PlanListCard extends StatelessWidget {
   final TrainingPlanRow plan;
   final DateTime now;
@@ -27,7 +35,8 @@ class PlanListCard extends StatelessWidget {
   final VoidCallback? onAbandon;
   final VoidCallback? onDelete;
 
-  /// This card's own Abandon / Delete is being written.
+  /// This card's own Abandon / Delete is being written: its menu button
+  /// shows a spinner.
   final bool actionBusy;
 
   /// Some card's action is being written, so this one waits.
@@ -125,6 +134,7 @@ class PlanListCard extends StatelessWidget {
             ),
             const SizedBox(width: 8),
             Flexible(child: pill),
+            const SizedBox(width: _menuSeat),
           ],
         ),
         const SizedBox(height: 10),
@@ -180,39 +190,59 @@ class PlanListCard extends StatelessWidget {
       ],
     );
 
-    return ListCard(
-      margin: margin,
-      dense: true,
-      onTap: onTap,
-      semanticLabel: label,
-      actions: [
-        if (onAbandon != null)
-          TextButton.icon(
-            key: const Key('planCardAbandon'),
-            onPressed: actionsLocked ? null : onAbandon,
-            icon: _busyIcon(),
-            label: Text(l10n.plansAbandon),
-          )
-        else
-          TextButton.icon(
-            key: const Key('planCardDelete'),
-            onPressed: actionsLocked ? null : onDelete,
-            style: TextButton.styleFrom(foregroundColor: semantic.danger),
-            icon: _busyIcon(),
-            label: Text(l10n.plansDelete),
+    return Padding(
+      padding:
+          margin ?? theme.cardTheme.margin ?? const EdgeInsets.all(4),
+      child: Stack(
+        fit: StackFit.passthrough,
+        children: [
+          ListCard(
+            margin: EdgeInsets.zero,
+            dense: true,
+            onTap: onTap,
+            semanticLabel: label,
+            child: info,
           ),
-      ],
-      child: info,
+          PositionedDirectional(
+            top: 0,
+            end: 0,
+            child: AppMenuButton(
+              tooltip: l10n.commonMore,
+              enabled: !actionsLocked,
+              icon: actionBusy
+                  ? const SizedBox.square(
+                      dimension: 14,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : null,
+              actions: [
+                if (onAbandon != null)
+                  AppBarAction(
+                    key: const Key('planCardAbandon'),
+                    icon: const Icon(Icons.cancel_outlined),
+                    label: l10n.plansAbandon,
+                    destructive: true,
+                    onPressed: onAbandon,
+                  )
+                else
+                  AppBarAction(
+                    key: const Key('planCardDelete'),
+                    icon: const Icon(Icons.delete_outline),
+                    label: l10n.plansDelete,
+                    destructive: true,
+                    onPressed: onDelete,
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 
-  /// A spinner on the button whose write is out, nothing otherwise.
-  Widget? _busyIcon() => actionBusy
-      ? const SizedBox.square(
-          dimension: 14,
-          child: CircularProgressIndicator(strokeWidth: 2),
-        )
-      : null;
+  /// What the title row leaves free at its end for the 48 dp menu button,
+  /// which starts at the card's edge, inside the card's own 16 dp padding.
+  static const double _menuSeat = 32;
 
   Widget _pill(
     ThemeData theme,

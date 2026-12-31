@@ -32,7 +32,7 @@ export const guide: Guide = {
 					type: 'steps',
 					items: [
 						'Open the class on the web. If it repeats, use **Pick an occurrence** to choose the date you are calling off.',
-						'Press **Cancel this occurrence**.',
+						'Open the **More actions** menu beside the class\'s name and choose **Cancel this occurrence**.',
 						'The dialog explains that only this occurrence is called off and the rest of the series is unaffected. On a paid class it adds: **Everyone registered for this occurrence is refunded in full, whatever the refund policy says.**',
 						'Optionally add a **Reason (optional)**, then press **Cancel this occurrence** again to confirm, or **Keep it** to back out.'
 					]
@@ -79,7 +79,7 @@ export const guide: Guide = {
 			blocks: [
 				{
 					type: 'p',
-					text: '**Cancel this occurrence** is only offered on a repeating class. There is no single button to call off a whole series: cancel each upcoming occurrence that has registrations.'
+					text: '**Cancel this occurrence** is only offered on a repeating class; a one-off class has **Cancel event** in the same menu. To call off a whole series at once, choose **Cancel the whole series** there: every upcoming occurrence someone registered for is called off, and everyone who paid is refunded in full.'
 				},
 				{
 					type: 'note',

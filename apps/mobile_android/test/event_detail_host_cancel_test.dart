@@ -235,6 +235,24 @@ void main() {
   Future<void> reveal(WidgetTester tester, Finder target) => tester
       .scrollUntilVisible(target, 300, scrollable: find.byType(Scrollable).first);
 
+  // The two cancels are rows of the app bar menu, which stays put however far
+  // the page has scrolled. Timed pumps, since a write may be held open.
+  Future<void> openMenu(WidgetTester tester) async {
+    await tester.tap(find.byTooltip('More'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+  }
+
+  Future<void> pick(WidgetTester tester, String key) async {
+    await openMenu(tester);
+    await tester.tap(find.byKey(Key(key)));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+  }
+
+  Finder rowLabel(String key, String label) => find.descendant(
+      of: find.byKey(Key(key)), matching: find.text(label));
+
   Future<void> confirm(WidgetTester tester) async {
     expect(find.byKey(const Key('cancel-paid-note')), findsOneWidget);
     await tester.tap(find.byKey(const Key('cancel-confirm')));
@@ -263,8 +281,34 @@ void main() {
     realtimeWidgetTest('a plain member is offered no cancel controls',
         (tester) async {
       await pump(tester, _CancelSocial(startsAt: aheadBy(7), role: 'member'));
+      await openMenu(tester);
       expect(find.byKey(const Key('cancel-occurrence')), findsNothing);
       expect(find.byKey(const Key('cancel-series')), findsNothing);
+    });
+
+    realtimeWidgetTest(
+        'cancelling is a row of the menu for an organiser, never a button on '
+        'the page', (tester) async {
+      await pump(tester, _CancelSocial(startsAt: aheadBy(7), freq: 'weekly'));
+      expect(find.byKey(const Key('cancel-occurrence')), findsNothing);
+      expect(find.byKey(const Key('cancel-series')), findsNothing);
+      expect(find.text('Cancel this occurrence'), findsNothing);
+      expect(find.text('Cancel the whole series'), findsNothing);
+
+      await openMenu(tester);
+      expect(
+          tester.widget(find.byKey(const Key('cancel-occurrence'))),
+          isA<PopupMenuItem<int>>());
+      expect(tester.widget(find.byKey(const Key('cancel-series'))),
+          isA<PopupMenuItem<int>>());
+      expect(rowLabel('cancel-occurrence', 'Cancel this occurrence'),
+          findsOneWidget);
+      expect(
+          rowLabel('cancel-series', 'Cancel the whole series'), findsOneWidget);
+      expect(find.widgetWithText(OutlinedButton, 'Cancel this occurrence'),
+          findsNothing);
+      expect(find.widgetWithText(OutlinedButton, 'Cancel the whole series'),
+          findsNothing);
     });
 
     realtimeWidgetTest(
@@ -273,9 +317,9 @@ void main() {
       final start = aheadBy(7);
       final social = _CancelSocial(startsAt: start);
       await pump(tester, social);
+      await openMenu(tester);
       expect(find.byKey(const Key('cancel-series')), findsNothing);
-      await reveal(tester, find.byKey(const Key('cancel-occurrence')));
-      expect(find.widgetWithText(OutlinedButton, 'Cancel event'), findsOneWidget);
+      expect(rowLabel('cancel-occurrence', 'Cancel event'), findsOneWidget);
 
       await tester.tap(find.byKey(const Key('cancel-occurrence')));
       await tester.pumpAndSettle();
@@ -315,8 +359,7 @@ void main() {
         ),
       );
       await pump(tester, social);
-      await reveal(tester, find.byKey(const Key('cancel-occurrence')));
-      await tester.tap(find.byKey(const Key('cancel-occurrence')));
+      await pick(tester, 'cancel-occurrence');
       await tester.pumpAndSettle();
       await confirm(tester);
       expect(
@@ -341,8 +384,8 @@ void main() {
         ),
       );
       await pump(tester, social);
-      await reveal(tester, find.byKey(const Key('cancel-series')));
-      expect(find.widgetWithText(OutlinedButton, 'Cancel this occurrence'),
+      await openMenu(tester);
+      expect(rowLabel('cancel-occurrence', 'Cancel this occurrence'),
           findsOneWidget);
 
       await tester.tap(find.byKey(const Key('cancel-series')));
@@ -360,8 +403,7 @@ void main() {
       final social = _CancelSocial(
           startsAt: aheadBy(7), refuseWith: 'stripe_not_configured');
       await pump(tester, social);
-      await reveal(tester, find.byKey(const Key('cancel-occurrence')));
-      await tester.tap(find.byKey(const Key('cancel-occurrence')));
+      await pick(tester, 'cancel-occurrence');
       await tester.pumpAndSettle();
       await confirm(tester);
 
@@ -375,8 +417,7 @@ void main() {
         (tester) async {
       final social = _CancelSocial(startsAt: aheadBy(7));
       await pump(tester, social);
-      await reveal(tester, find.byKey(const Key('cancel-occurrence')));
-      await tester.tap(find.byKey(const Key('cancel-occurrence')));
+      await pick(tester, 'cancel-occurrence');
       await tester.pumpAndSettle();
       await tester.tap(find.text('Keep it'));
       await tester.pumpAndSettle();
@@ -455,13 +496,11 @@ void main() {
         );
         await pump(tester, social);
         final l10n = lookupAppLocalizations(const Locale('en'));
-        await press(tester, series ? 'cancel-series' : 'cancel-occurrence');
+        await pick(tester, series ? 'cancel-series' : 'cancel-occurrence');
         social.offline = true;
         await yes(tester);
         expect(find.text(l10n.eventCancelRefundsIncomplete(2)), findsOneWidget);
         expect(find.text(l10n.eventLoadError), findsNothing);
-        expect(find.byKey(const Key('cancel-occurrence')), findsNothing);
-        expect(find.byKey(const Key('cancel-series')), findsNothing);
         expect(find.byKey(const Key('event-rsvp-going')), findsNothing);
         expect(find.byKey(const Key('reinstate-occurrence')),
             series ? findsNothing : findsOneWidget);
@@ -470,6 +509,9 @@ void main() {
         await tester.pump(const Duration(seconds: 2));
         await tester.pump(const Duration(milliseconds: 300));
         expect(find.text(l10n.eventLoadError), findsOneWidget);
+        await openMenu(tester);
+        expect(find.byKey(const Key('cancel-occurrence')), findsNothing);
+        expect(find.byKey(const Key('cancel-series')), findsNothing);
         await clearBanners(tester);
       });
     }
@@ -510,9 +552,10 @@ void main() {
       final social = _CancelSocial(startsAt: aheadBy(7))
         ..cancelFails = TimeoutException('no answer');
       await pump(tester, social);
-      await press(tester, 'cancel-occurrence');
+      await pick(tester, 'cancel-occurrence');
       await yes(tester);
       expect(find.textContaining('may have gone through'), findsOneWidget);
+      await openMenu(tester);
       expect(find.byKey(const Key('cancel-occurrence')), findsOneWidget);
       await clearBanners(tester);
     });
@@ -526,14 +569,14 @@ void main() {
           ..cancelFails = ClientException(
               'Connection closed before full header was received');
         await pump(tester, social);
-        await press(tester, series ? 'cancel-series' : 'cancel-occurrence');
+        await pick(tester, series ? 'cancel-series' : 'cancel-occurrence');
         await yes(tester);
         expect(find.textContaining('may have gone through'), findsOneWidget);
         await clearBanners(tester);
 
         social.cancelFails =
             ClientException('SocketException: Failed host lookup');
-        await press(tester, series ? 'cancel-series' : 'cancel-occurrence');
+        await pick(tester, series ? 'cancel-series' : 'cancel-occurrence');
         await yes(tester);
         expect(
             find.text(lookupAppLocalizations(const Locale('en'))
@@ -549,7 +592,7 @@ void main() {
       final social = _CancelSocial(startsAt: aheadBy(7))
         ..cancelFails = const EventCancelRefused('cancel_failed');
       await pump(tester, social);
-      await press(tester, 'cancel-occurrence');
+      await pick(tester, 'cancel-occurrence');
       social.cancelled = {aheadBy(7).toUtc()};
       await yes(tester);
       expect(find.textContaining('may have gone through'), findsOneWidget);
@@ -561,7 +604,7 @@ void main() {
         ..cancelFails = const EventCancelRefused('stripe_not_configured');
       await tester.pumpWidget(const SizedBox());
       await pump(tester, social);
-      await press(tester, 'cancel-occurrence');
+      await pick(tester, 'cancel-occurrence');
       await yes(tester);
       expect(find.text(l10n.eventCancelNotConfigured), findsOneWidget);
       await clearBanners(tester);
@@ -583,7 +626,7 @@ void main() {
       );
       await pump(tester, social);
       final l10n = lookupAppLocalizations(const Locale('en'));
-      await press(tester, 'cancel-occurrence');
+      await pick(tester, 'cancel-occurrence');
       await yes(tester);
       expect(find.text(l10n.eventCancelRefundsIncomplete(2)), findsOneWidget);
       social.attendeesFail = true;
@@ -603,16 +646,20 @@ void main() {
       final social = _CancelSocial(startsAt: aheadBy(7))
         ..holdFunction = Completer<void>();
       await pump(tester, social);
-      await press(tester, 'cancel-occurrence');
+      await pick(tester, 'cancel-occurrence');
       await yes(tester);
       await tester.pump(const Duration(seconds: 40));
       expect(find.textContaining('may have gone through'), findsNothing);
+      await openMenu(tester);
       expect(
           tester
-              .widget<ButtonStyleButton>(
+              .widget<PopupMenuItem<int>>(
                   find.byKey(const Key('cancel-occurrence')))
-              .onPressed,
-          isNull);
+              .enabled,
+          isFalse);
+      await tester.tapAt(const Offset(20, 2300));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
       social.holdFunction!.complete();
       await tester.pump();
       await clearBanners(tester);
@@ -856,6 +903,7 @@ void main() {
         expect(social.occurrenceCancels, isEmpty);
         expect(refundNow(start), findsNothing);
         expect(find.byKey(const Key('reinstate-occurrence')), findsNothing);
+        await openMenu(tester);
         expect(find.byKey(const Key('cancel-occurrence')), findsOneWidget);
       });
     }
@@ -1080,8 +1128,7 @@ void main() {
             'Connection closed before full header was received');
       await pump(tester, social);
       expect(list, findsNothing);
-      await reveal(tester, find.byKey(const Key('cancel-occurrence')));
-      await tester.tap(find.byKey(const Key('cancel-occurrence')));
+      await pick(tester, 'cancel-occurrence');
       await tester.pumpAndSettle();
       social.cancelled = {start};
       await confirm(tester);
@@ -1096,8 +1143,7 @@ void main() {
       final social = _CancelSocial(startsAt: start, refunds: summary)
         ..orders = [order(start, 'paid')];
       await pump(tester, social);
-      await reveal(tester, find.byKey(const Key('cancel-occurrence')));
-      await tester.tap(find.byKey(const Key('cancel-occurrence')));
+      await pick(tester, 'cancel-occurrence');
       await tester.pumpAndSettle();
       social
         ..offline = true

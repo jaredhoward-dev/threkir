@@ -8,7 +8,8 @@ import { readRow } from '../fixtures/db-read';
  * Challenges create + join lifecycle (challenges.md).
  * USER_A creates an individual distance challenge via the editor, it appears
  * in My challenges (the creator is NOT auto-joined), then joins it from the
- * detail page and the Leave control appears.
+ * detail page. Leave is then a row of the page's More actions menu, never a
+ * button on the page, and still asks before it leaves.
  *
  * Also pins the goal field's unit contract (decisions § 758): the author types
  * in their own unit and the editor converts into the metres / seconds / count
@@ -77,9 +78,22 @@ test.describe('/challenges — create + join', () => {
 		await expect(joinBtn).toBeVisible();
 		await joinBtn.click();
 
-		// After joining, Leave appears and the progress bar (for an individual
-		// joined challenge) shows.
-		await expect(page.getByRole('button', { name: /^Leave$/ })).toBeVisible({ timeout: 10_000 });
+		// After joining, Leave is a row of the page menu, not a button.
+		const trigger = page.getByTestId('challenge-actions-trigger');
+		await expect(trigger).toBeVisible({ timeout: 10_000 });
+		await expect(page.getByRole('button', { name: /^Leave$/ })).toHaveCount(0);
+		await expect(page.getByTestId('challenge-leave')).toHaveCount(0);
+
+		await trigger.click();
+		const leave = page.getByRole('menu', { name: 'More actions' }).getByTestId('challenge-leave');
+		await expect(leave).toHaveAccessibleName('Leave');
+		await leave.click();
+		const dialog = page.getByRole('dialog', { name: 'Leave challenge?' });
+		await expect(dialog).toBeVisible({ timeout: 5_000 });
+		await dialog.getByRole('button', { name: 'Leave', exact: true }).click();
+
+		await expect(joinBtn).toBeVisible({ timeout: 10_000 });
+		await expect(page.getByTestId('challenge-actions')).toHaveCount(0);
 	});
 
 	test('create a vert (elevation) challenge', async ({ page }) => {
@@ -156,8 +170,10 @@ test.describe('/challenges — create + join', () => {
 
 		// Joining shows the reader's own park count against the goal in the same unit.
 		await page.getByRole('button', { name: /^Join$/ }).click();
-		await expect(page.locator('.cta-row button').first()).toBeFocused({ timeout: 10_000 });
-		await expect(page.getByRole('button', { name: /^Leave$/ })).toBeVisible({ timeout: 10_000 });
+		const trigger = page.getByTestId('challenge-actions-trigger');
+		await expect(trigger).toBeFocused({ timeout: 10_000 });
+		await trigger.click();
+		await expect(page.getByTestId('challenge-leave')).toBeVisible();
 		await expect(page.getByTestId('challenge-parks-line')).toContainText('0 of 3 parks');
 	});
 

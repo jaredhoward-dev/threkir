@@ -4,7 +4,8 @@
 // page, so everyone past the cap was missing from the list and from its
 // search with nothing on screen to say so (decisions § 2507; web's twin is
 // `core/keyset_readers.test.ts`). `ApiClient.fetchFollowGraph` and
-// `fetchAllFollowing` walk to the end and throw when a walk cannot finish.
+// `fetchAllFollowing` walk to the end and throw when a walk cannot finish, as
+// does `fetchFolloweeIds`, the ids alone, which the feed reads.
 //
 // `fetchFollowers` / `fetchFollowing` read ONE keyset page. They stay for a
 // list that pages with load-more, and only the files in `_pagedReaders` may
@@ -78,10 +79,12 @@ void main() {
         reason: '${f.path} must read the whole follow graph',
       );
     }
+    // The feed walks the follow list once as ids (`fetchFolloweeIds`, the
+    // whole list) and names the author filter from those same ids.
+    final feed = _code(File('lib/screens/feed_screen.dart'));
     expect(
-      _code(
-        File('lib/screens/feed_screen.dart'),
-      ).contains('.fetchAllFollowing('),
+      feed.contains('.fetchFolloweeIds(') &&
+          feed.contains('.fetchFolloweeProfiles(followeeIds)'),
       isTrue,
       reason: "the feed's author filter lists everyone you follow",
     );

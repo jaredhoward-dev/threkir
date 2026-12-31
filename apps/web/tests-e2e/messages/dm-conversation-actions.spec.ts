@@ -7,7 +7,7 @@ import { createSagaUsers, deleteSagaUsers, type SagaUser } from '../fixtures/sag
 
 /**
  * Mute, archive and delete-for-me from the conversation header (issue #1216,
- * migration 20271105000010). Each writes the viewer's own
+ * migration 20271105000010); archive and delete are rows of its menu. Each writes the viewer's own
  * conversation_participants row and nothing of the partner's; pgtap
  * (dm_conversations_test.sql) pins the read-path and notification rules, and
  * this pins what the page does with them.
@@ -127,9 +127,12 @@ test.describe('/messages — mute, archive and delete a conversation', () => {
 				.poll(async () => (await viewerState(viewer, conversationId))?.muted_at ?? null, { timeout: 10_000 })
 				.toBeNull();
 
+			const menu = page.getByTestId('dm-actions-trigger');
 			const archive = page.getByTestId('dm-archive-toggle');
+			await menu.click();
 			await archive.click();
-			await expect(archive).toHaveAttribute('aria-pressed', 'true');
+			await menu.click();
+			await expect(archive).toHaveAccessibleName('Unarchive');
 			await expect
 				.poll(async () => (await viewerState(viewer, conversationId))?.archived_at ?? null, { timeout: 10_000 })
 				.not.toBeNull();
@@ -149,6 +152,7 @@ test.describe('/messages — mute, archive and delete a conversation', () => {
 			const threads = page.locator('aside.threads');
 			await expect(threads.getByText(partnerName)).toBeVisible({ timeout: 10_000 });
 
+			await page.getByTestId('dm-actions-trigger').click();
 			await page.getByTestId('dm-archive-toggle').click();
 			await expect(threads.getByText(partnerName)).toHaveCount(0);
 			const showArchived = page.getByTestId('inbox-show-archived');
@@ -185,7 +189,13 @@ test.describe('/messages — mute, archive and delete a conversation', () => {
 			await expect(threads.getByText(partnerName)).toBeVisible({ timeout: 10_000 });
 
 			// No confirm dialog: the delete is held, so Undo cancels it outright.
-			await page.getByTestId('dm-delete-conversation').click();
+			// Delete is a row of the header's menu, never a button beside the name.
+			const remove = page.getByTestId('dm-delete-conversation');
+			await expect(remove).toHaveCount(0);
+			await page.getByTestId('dm-actions-trigger').click();
+			await expect(remove).toHaveAttribute('role', 'menuitem');
+			await expect(remove).not.toHaveAttribute('aria-disabled', 'true', { timeout: 10_000 });
+			await remove.click();
 			await expect(page.getByRole('dialog')).toHaveCount(0);
 			await expect(page.getByTestId('dm-conversation-deleted')).toBeVisible();
 			await expect(threads.getByText(partnerName)).toHaveCount(0);
@@ -194,6 +204,7 @@ test.describe('/messages — mute, archive and delete a conversation', () => {
 			await expect(page.getByTestId('dm-conversation-deleted')).toHaveCount(0);
 			expect((await viewerState(viewer, conversationId))?.hidden_before ?? null).toBeNull();
 
+			await page.getByTestId('dm-actions-trigger').click();
 			await page.getByTestId('dm-delete-conversation').click();
 			await page.getByTestId('undo-dismiss').click();
 			await expect
@@ -229,6 +240,7 @@ test.describe('/messages — mute, archive and delete a conversation', () => {
 			await expect(page.locator('.messages').getByText(`hello ${stamp}`, { exact: true })).toBeVisible({ timeout: 10_000 });
 			await expect(page.getByTestId('dm-conversation-deleted')).toHaveCount(0);
 
+			await page.getByTestId('dm-actions-trigger').click();
 			await page.getByTestId('dm-delete-conversation').click();
 			await expect(page.getByTestId('dm-conversation-deleted')).toHaveText(
 				'You deleted this conversation for yourself. The other person keeps their copy, and a new message brings it back.'
@@ -281,6 +293,7 @@ test.describe('/messages — mute, archive and delete a conversation', () => {
 			await page.goto(`/messages/deleted-${key}`);
 			await expect(page.locator('.messages').getByText(mine, { exact: true })).toBeVisible({ timeout: 10_000 });
 
+			await page.getByTestId('dm-actions-trigger').click();
 			await page.getByTestId('dm-delete-conversation').click();
 			const notice = page.getByTestId('dm-conversation-deleted');
 			await expect(notice).toHaveText(

@@ -59,6 +59,7 @@ class SocialHubFakeApi extends ApiClient {
     String? authorId,
     String? activityType,
     int feedWindowDays = 14,
+    List<String>? followeeIds,
   }) async {
     if (cursor != null) return const [];
     return [
@@ -82,6 +83,14 @@ class SocialHubFakeApi extends ApiClient {
   }
 
   @override
+  Future<List<String>> fetchFolloweeIds() async => const ['u-1'];
+
+  @override
+  Future<List<UserProfileRow>> fetchFolloweeProfiles(
+          List<String> followeeIds) =>
+      fetchAllFollowing('me');
+
+  @override
   Future<List<UserProfileRow>> fetchAllFollowing(String userId) async => [
         UserProfileRow(
           profilePrivate: false,
@@ -101,6 +110,7 @@ class SocialHubFakeApi extends ApiClient {
     ({DateTime earnedAt, String id})? cursor,
     DateTime? since,
     String? authorId,
+    List<String>? followeeIds,
   }) async =>
       const [];
 

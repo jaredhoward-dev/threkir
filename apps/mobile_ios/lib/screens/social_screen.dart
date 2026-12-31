@@ -2,7 +2,6 @@ import 'package:api_client/api_client.dart';
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart';
 
-import '../fab_clearance.dart';
 import '../shell_back.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../local_route_store.dart';
@@ -25,7 +24,7 @@ import '../screen_names.dart';
 /// seam on `ProfileScreen` shipped a live bug where a stale `initialTab: 3`
 /// literal stayed IN RANGE after the tab set changed, so the notification bell
 /// silently opened the wrong tab. An int carries no way to notice; the label
-/// row, the view row, the FAB and any deep link all read this order.
+/// row, the view row, the ⋮ and any deep link all read this order.
 ///
 /// `Feed · Clubs · Events · Challenges · People` (issue #1374, owner
 /// decision "Social tabs"): Events is the cross-club activity search that was
@@ -60,13 +59,14 @@ enum SocialTab {
 ///
 /// The hub is a ui_kit `RootPage.tabbed`, as the Fitness hub is: its name in
 /// a large title over the tab strip, collapsing into a compact bar as a tab
-/// scrolls, and the one FAB. Messages (with the unread count) and the
-/// notifications bell sit at the end of the title row, and in the compact bar
-/// once the title has gone, so they are in reach at every scroll position;
-/// every tab body is a ui_kit
+/// scrolls. Messages (with the unread count), the notifications bell and
+/// then the showing tab's ⋮ sit at the end of the title row, and in the
+/// compact bar once the title has gone, so they are in reach at every scroll
+/// position; every tab body is a ui_kit
 /// `HubTabBody`, which inside the hub's [HubTabScope] draws no app bar of its
-/// own, keeps its secondary actions in its control row and hands its primary
-/// action to the hub's FAB (issue #1374). Messages and the bell moved here
+/// own, keeps its list controls in its control row and hands its occasional
+/// actions (New club, Create challenge) to the hub's ⋮ (issue #1374,
+/// decisions § 3607). Messages and the bell moved here
 /// from You and Home, so a message is answered from the hub where people are.
 ///
 /// Every tab is kept alive: a `TabBarView` page is disposed once it scrolls
@@ -213,8 +213,27 @@ class _SocialScreenState extends State<SocialScreen>
       actions: [
         _messagesButton(l10n, api),
         if (api.userId != null) NotificationBell(api: api),
+        ValueListenableBuilder<SocialTab>(
+          valueListenable: _tab,
+          builder: (_, tab, _) => Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              HubTitleActions(actions: _actions, tab: tab),
+              // The seat stays on a tab with no menu, so Messages and the
+              // bell do not move from tab to tab.
+              ConstrainedBox(
+                constraints: const BoxConstraints(
+                    minWidth: kMinInteractiveDimension),
+                child: HubMenu(
+                    actions: _actions, tab: tab, tooltip: l10n.commonMore),
+              ),
+            ],
+          ),
+        ),
         const SizedBox(width: AppSpace.xs),
       ],
+      // Messages, the bell and a tab's ⋮, where the other hubs show two.
+      titleActionsRoom: 3 * kMinInteractiveDimension + AppSpace.xs,
       controller: _controller,
       labels: [
         for (final t in SocialTab.values) t.label(l10n),
@@ -227,11 +246,6 @@ class _SocialScreenState extends State<SocialScreen>
             child: KeepAliveChild(child: _body(t, api)),
           ),
       ],
-      floatingActionButtonLocation: pageFabLocation(context),
-      floatingActionButton: ValueListenableBuilder<SocialTab>(
-        valueListenable: _tab,
-        builder: (_, tab, _) => HubFab(actions: _actions, tab: tab),
-      ),
     );
   }
 

@@ -3656,9 +3656,11 @@ Two more in that group for the posted group run (issue #1623, decisions § 2982)
 
 Four added in the group "Near you on the runless Home (#1596)": the section sits under the welcome block and asks before it knows a place; it is not shown to a runner with runs; it is not shown without a client to read with; and the block with rows fits a 320 dp phone at 1.5x text. A failed food read says so, and Retry reads again (decisions § 3230).
 
-### `apps/mobile_android/test/feed_screen_test.dart` — 33 tests
+### `apps/mobile_android/test/feed_screen_test.dart` — 38 tests
 
 Two added: a runner who follows nobody gets Near you under the follow prompt, and one who follows someone with no activity gets no section.
+
+Five added for the feed painting before its adornments: a failed follow-list read is a feed error with Retry; the rows and the filter bar are on screen, with no count and a kudos tap that writes nothing, while the counts and the filter's names are still being read (a Completer-held fake), and each fills in when it lands; one load reads the follow list once and hands the same ids to the activity read and every badge page; the counts are one read for the page's runs; load more reuses the follow list and counts only its own runs. The failed-counts case now also pins that no 0 is shown. `packages/api_client/test/engagement_counts_rpc_test.dart` (4 tests) pins the read itself at the http boundary: one `run_engagement_counts` call and the viewer's own kudos, never the kudos or comment rows; `follow_edge_walk_test.dart` gains three for a follow list the caller hands in.
 
 ### `packages/api_client/test/happening_near_test.dart` — 3 tests
 

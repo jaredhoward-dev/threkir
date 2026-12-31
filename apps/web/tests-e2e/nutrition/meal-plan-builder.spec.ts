@@ -92,7 +92,11 @@ test.describe('/nutrition — meal plan builder', () => {
 			await expect(page).toHaveURL(new RegExp(`/nutrition/plans/${plans[0].id}$`));
 			await expect(page.getByTestId('plan-detail-title')).toHaveText(title);
 			await expect(page.getByTestId('plan-detail-following')).toBeVisible();
-			await page.getByTestId('plan-stop').click();
+			// Stop following is a row of the page menu, never a button on the page.
+			await expect(page.getByTestId('plan-stop')).toHaveCount(0);
+			await expect(page.getByRole('button', { name: 'Stop following' })).toHaveCount(0);
+			await page.getByTestId('plan-actions-trigger').click();
+			await page.getByRole('menu', { name: 'More actions' }).getByTestId('plan-stop').click();
 			await expect(page.getByTestId('plan-detail-follow')).toBeVisible({ timeout: 10_000 });
 			// It started today, so it governed no finished day and is removed.
 			await expect

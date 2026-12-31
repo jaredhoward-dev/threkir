@@ -113,6 +113,8 @@
 	} from '#lib/core/data.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
+	import ActionMenu from '#lib/components/ActionMenu.svelte';
+	import type { ActionMenuItem } from '#lib/util/action_menu.ts';
 	import ReportDialog from '#lib/components/ReportDialog.svelte';
 	import Modal from '#lib/components/Modal.svelte';
 	import CourseLinesMap from '#lib/components/CourseLinesMap.svelte';
@@ -821,6 +823,81 @@
 	let cancelWould = $derived(
 		activeInstance ? cancelOutcome(myOrder, new Date(nowTick), activeInstance) : null
 	);
+
+	const pageActions = $derived.by((): ActionMenuItem[] => {
+		if (!event) return [];
+		const items: ActionMenuItem[] = [];
+		const open = !isPast && pricingKnown && activeException === null;
+		const signedInBox = open && pricing != null && auth.user != null;
+		const registered = signedInBox && regState === 'already_registered';
+		const paidPlace = registered ? !viewerHasFreePlace : open && pricing == null && viewerHasPaidSlot;
+		if (registered && viewerHasFreePlace) {
+			items.push({
+				id: 'give-up-place',
+				label: m('clubEvent.cantMakeIt'),
+				icon: 'cancel',
+				onSelect: askGiveUpPlace,
+				destructive: true,
+				disabled: givingUpPlace || eventGone,
+				testid: 'give-up-place'
+			});
+		} else if (paidPlace && !refundPending) {
+			items.push({
+				id: 'cancel-registration',
+				label: m('clubEvent.cancelRegistration'),
+				icon: 'cancel',
+				onSelect: askCancelRegistration,
+				destructive: true,
+				disabled: cancellingRegistration || eventGone,
+				testid: 'cancel-registration'
+			});
+		}
+		if (signedInBox && regState === 'sold_out' && offerState.kind === 'waiting') {
+			items.push({
+				id: 'leave-waitlist',
+				label: m('clubEvent.leaveWaitlist'),
+				icon: 'logout',
+				onSelect: askLeaveWaitlist,
+				destructive: true,
+				disabled: waitlistBusy || eventGone,
+				testid: 'leave-waitlist'
+			});
+		}
+		if (isEventOrganiser && activeInstance && !activeException && (event.recurrence_freq ? liveInstances.length > 0 : !isPast)) {
+			items.push({
+				id: 'cancel-occurrence',
+				label: event.recurrence_freq ? m('clubEvent.cancelOccurrence') : m('clubEvent.cancelEvent'),
+				icon: 'event_busy',
+				onSelect: () => (showCancelInstance = true),
+				destructive: true,
+				disabled: eventGone,
+				testid: 'cancel-occurrence'
+			});
+		}
+		if (isEventOrganiser && event.recurrence_freq && liveInstances.length > 0) {
+			items.push({
+				id: 'cancel-series',
+				label: m('clubEvent.cancelSeries'),
+				icon: 'event_repeat',
+				onSelect: () => (showCancelSeries = true),
+				destructive: true,
+				disabled: eventGone,
+				testid: 'cancel-series'
+			});
+		}
+		if (isAdmin) {
+			items.push({
+				id: 'delete-event',
+				label: m('clubEvent.deleteEvent'),
+				icon: 'delete',
+				onSelect: handleDeleteEvent,
+				destructive: true,
+				disabled: eventGone,
+				testid: 'delete-event'
+			});
+		}
+		return items;
+	});
 
 	// What this buyer paid, which the event's price today need not be.
 	let paidFormatted = $derived(
@@ -3144,7 +3221,17 @@
 						{m('clubEvent.upcomingEvent')}
 					{/if}
 				</span>
-				<h1>{event.title}</h1>
+				<div class="title-row">
+					<h1>{event.title}</h1>
+					{#if pageActions.length > 0}
+						<ActionMenu
+							items={pageActions}
+							label={m('session.menu')}
+							icon="more_horiz"
+							testid="event-actions"
+						/>
+					{/if}
+				</div>
 				<HelpLink route="/clubs/[slug]/events/[id]" />
 				{#if event.is_public === false}
 					<p class="members-only-badge" data-testid="members-only-badge">
@@ -3307,16 +3394,6 @@
 							<span class="material-symbols" aria-hidden="true">hourglass_top</span>
 							{m('clubEvent.refundPending')}
 						</p>
-					{:else}
-						<button
-							type="button"
-							class="btn btn-secondary register-cancel"
-							onclick={askCancelRegistration}
-							aria-disabled={cancellingRegistration || eventGone}
-							data-testid="cancel-registration"
-						>
-							{m('clubEvent.cancelRegistration')}
-						</button>
 					{/if}
 				{/snippet}
 				{#if returnedPayment && pricingKnown && !refundFailed}
@@ -3404,15 +3481,6 @@
 								<span class="material-symbols" aria-hidden="true">check_circle</span>
 								{rsvpStatusLabel('going')}
 							</div>
-							<button
-								type="button"
-								class="btn btn-secondary register-cancel"
-								onclick={askGiveUpPlace}
-								aria-disabled={givingUpPlace || eventGone}
-								data-testid="give-up-place"
-							>
-								{m('clubEvent.cantMakeIt')}
-							</button>
 						{:else if regState === 'already_registered'}
 							{@render paidPlace()}
 						{:else if offerState.kind === 'offered'}
@@ -3441,15 +3509,6 @@
 									<span class="material-symbols" aria-hidden="true">schedule</span>
 									{m('clubEvent.waitlistJoined')}
 								</p>
-								<button
-									type="button"
-									class="btn btn-secondary register-cancel"
-									onclick={askLeaveWaitlist}
-									aria-disabled={waitlistBusy || eventGone}
-									data-testid="leave-waitlist"
-								>
-									{m('clubEvent.leaveWaitlist')}
-								</button>
 							{:else if offerState.kind === 'none' && salesOpen}
 								<button
 									type="button"
@@ -3606,48 +3665,6 @@
 						>
 							<span class="material-symbols" aria-hidden="true">edit</span>
 							{m('clubEvent.editEvent')}
-						</button>
-					</div>
-				{/if}
-				{#if isEventOrganiser && activeInstance && !activeException && (event.recurrence_freq ? liveInstances.length > 0 : !isPast)}
-					<div class="admin-actions">
-						<button
-							type="button"
-							class="btn-ghost danger"
-							onclick={() => (eventGone ? undefined : (showCancelInstance = true))}
-							aria-disabled={eventGone}
-							data-testid="cancel-occurrence"
-						>
-							<span class="material-symbols" aria-hidden="true">event_busy</span>
-							{event.recurrence_freq ? m('clubEvent.cancelOccurrence') : m('clubEvent.cancelEvent')}
-						</button>
-					</div>
-				{/if}
-				{#if isEventOrganiser && event.recurrence_freq && liveInstances.length > 0}
-					<div class="admin-actions">
-						<button
-							type="button"
-							class="btn-ghost danger"
-							onclick={() => (eventGone ? undefined : (showCancelSeries = true))}
-							aria-disabled={eventGone}
-							data-testid="cancel-series"
-						>
-							<span class="material-symbols" aria-hidden="true">event_repeat</span>
-							{m('clubEvent.cancelSeries')}
-						</button>
-					</div>
-				{/if}
-				{#if isAdmin}
-					<div class="admin-actions">
-						<button
-							type="button"
-							class="btn-ghost danger"
-							onclick={handleDeleteEvent}
-							aria-disabled={eventGone}
-							aria-label={m('clubEvent.deleteEvent')}
-						>
-							<span class="material-symbols" aria-hidden="true">delete</span>
-							{m('clubEvent.deleteEvent')}
 						</button>
 					</div>
 				{/if}
@@ -4960,6 +4977,15 @@
 		color: var(--color-text-tertiary);
 	}
 
+	.title-row {
+		display: flex;
+		align-items: flex-start;
+		gap: var(--space-sm);
+	}
+	.title-row h1 {
+		flex: 1;
+		min-width: 0;
+	}
 	.hero h1 {
 		font-size: 1.65rem;
 		font-weight: 700;
@@ -5324,11 +5350,6 @@
 	.add-to-calendar {
 		justify-content: center;
 	}
-	.register-cancel {
-		width: 100%;
-		justify-content: center;
-		font-size: 0.85rem;
-	}
 	.register-status {
 		display: flex;
 		align-items: center;
@@ -5460,14 +5481,6 @@
 		color: var(--color-text);
 	}
 	.btn-ghost .material-symbols { font-size: 1.05rem; }
-	.btn-ghost.danger {
-		color: var(--color-danger-text);
-		border-color: color-mix(in srgb, var(--color-danger) 35%, var(--color-border));
-	}
-	.btn-ghost.danger:hover {
-		background: var(--color-danger-light);
-		color: var(--color-danger-text);
-	}
 
 	.card {
 		background: var(--color-surface);
