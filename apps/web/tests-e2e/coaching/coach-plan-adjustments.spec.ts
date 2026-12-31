@@ -134,6 +134,7 @@ test.describe('coach: what an assigned plan changed', () => {
 		await expect(page.getByTestId('plan-adjust-card')).toHaveCount(0);
 		await expect(page.getByTestId('plan-adjust-keep')).toHaveCount(0);
 		const rows = await readRows(
+			'the newest adjustment',
 			admin.from('plan_adjustments').select('id, reverted_at').eq('plan_id', planId).eq('id', newest),
 		);
 		expect(rows).toEqual([{ id: newest, reverted_at: null }]);
