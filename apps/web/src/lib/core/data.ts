@@ -15800,6 +15800,11 @@ function forgetFirstSave(id: string): void {
 	if (auth.user) dropFirstSaves(auth.user.id, id);
 }
 
+const forgetting = (id: string) => (outcome: DeleteOutcome) => {
+	forgetFirstSave(id);
+	return outcome;
+};
+
 export class GymDraftFinishedError extends Error {}
 
 /// Ends a session from its card: the draft marker goes and its sets stay,
@@ -15838,9 +15843,7 @@ export async function deleteGymWorkout(
 	choice: DeleteChoice = 'unasked',
 ): Promise<DeleteOutcome> {
 	markListsStale('history');
-	const outcome = await deleteItem('gym_workout', id, choice, () => removeLiveGymWorkout(id));
-	forgetFirstSave(id);
-	return outcome;
+	return deleteItem('gym_workout', id, choice, () => removeLiveGymWorkout(id)).then(forgetting(id));
 }
 
 /// Discards a session whose first save may still be on its way: that save is
@@ -15850,13 +15853,11 @@ export async function discardGymSession(
 	choice: DeleteChoice = 'unasked',
 ): Promise<DeleteOutcome> {
 	markListsStale('history');
-	const outcome = await deleteItem('gym_workout', id, choice, async () => {
+	return deleteItem('gym_workout', id, choice, async () => {
 		const { error } = await supabase.rpc('discard_gym_session', { p_id: id });
 		if (error?.code === 'PGRST202') await removeLiveGymWorkout(id);
 		else if (error) throw dbError(error);
-	});
-	forgetFirstSave(id);
-	return outcome;
+	}).then(forgetting(id));
 }
 
 /// Takes the row out of the history and leaves any copy in Recently deleted.

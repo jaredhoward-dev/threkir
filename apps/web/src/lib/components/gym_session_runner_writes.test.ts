@@ -99,6 +99,10 @@ test('a discard reads the workout first and leaves one finished elsewhere', () =
 	assert.ok(read >= 0 && kept > read && gone > kept);
 });
 
+test('nothing is kept for a reload once the runner has signed out', () => {
+	assert.match(body('keepForReload'), /if \(!userId \|\| abandoned \|\| auth\.user\?\.id !== userId\) return;/);
+});
+
 test('a discarded session is not brought back by a save still on its way', () => {
 	assert.match(body('writeOver'), /bringBack: \(\) => !abandoned && /);
 });
