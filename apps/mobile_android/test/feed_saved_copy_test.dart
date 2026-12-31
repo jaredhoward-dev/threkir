@@ -478,6 +478,25 @@ void main() {
       expect(_card(1), findsOneWidget);
       expect(await saved(), ['r1']);
     });
+
+    for (final (name, before) in [
+      ('followed again here and then blocked', [true, false]),
+      ('followed again on another device and then blocked here', [false]),
+    ]) {
+      testWidgets('$name while a read runs, they stay away', (tester) async {
+        FollowState.instance.put('me', 'u-1', following: false);
+        final api = await open(tester, const []);
+        for (final following in before) {
+          FollowState.instance.put('me', 'u-1', following: following);
+        }
+        api.reads.single.complete([_post(1), _post(2, author: 'u-2')]);
+        await _settle(tester);
+        expect(_card(1), findsNothing);
+        expect(_card(2), findsOneWidget);
+        expect(FollowState.instance.of('me', 'u-1'), isFalse);
+        expect(await saved(), ['r2']);
+      });
+    }
   });
 
   group('kudos and comments on a saved post', () {

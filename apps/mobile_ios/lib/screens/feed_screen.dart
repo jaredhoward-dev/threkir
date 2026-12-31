@@ -355,11 +355,7 @@ class _FeedScreenState extends State<FeedScreen>
     }
 
     if (!mounted || gen != _loadGen || widget.api.userId != viewer) return;
-    // Someone unfollowed here before this read began and still in its answer
-    // has been followed again somewhere else.
-    for (final id in followeeIds) {
-      if (unfollowed.contains(id)) _follows.put(viewer, id, following: true);
-    }
+    _follows.followedElsewhere(viewer, unfollowed, followeeIds);
     final runIds = _runIds(entries);
     setState(() {
       _entries = entries;
