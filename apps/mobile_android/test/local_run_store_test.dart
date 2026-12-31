@@ -34,6 +34,90 @@ void main() {
     );
   }
 
+  test('a pulled Strava run whose figures moved drops the track held here '
+      '(decisions § 3626)', () async {
+    final at = DateTime.utc(2026, 4, 10, 8);
+    Run strava({
+      RunSource source = RunSource.strava,
+      DateTime? startedAt,
+      double metres = 5000,
+      int seconds = 1500,
+      num? recorded,
+      List<Waypoint> track = const [],
+    }) =>
+        Run(
+          id: 'R',
+          startedAt: startedAt ?? at,
+          duration: Duration(seconds: seconds),
+          distanceMetres: metres,
+          track: track,
+          source: source,
+          externalId: 'x:1',
+          metadata: {MetadataKeys.distanceRecordedM: ?recorded},
+        );
+    List<Waypoint> line(DateTime from) => [
+          Waypoint(lat: 1, lng: 1, timestamp: from),
+          Waypoint(
+              lat: 1.01, lng: 1, timestamp: from.add(const Duration(minutes: 9))),
+        ];
+    final minute = at.add(const Duration(minutes: 1));
+    for (final (pulled, kept) in [
+      (strava(), true),
+      (strava(metres: 5004, seconds: 1501), true),
+      (strava(metres: 5120, recorded: 5000), true),
+      (strava(metres: 4000), false),
+      (strava(seconds: 1440), false),
+      (strava(startedAt: minute), false),
+      (strava(source: RunSource.garmin, metres: 4000), true),
+    ]) {
+      final store = LocalRunStore();
+      final dir = tempDir.createTempSync();
+      await store.init(overrideDirectory: dir);
+      await store.saveFromRemote(
+          strava(source: pulled.source, track: line(at)));
+      await store.saveFromRemote(pulled);
+      expect((await store.runById('R'))!.track, hasLength(kept ? 2 : 0),
+          reason: '$pulled');
+    }
+
+    // Kept by an earlier version, under figures that had moved already.
+    final store = LocalRunStore();
+    await store.init(overrideDirectory: tempDir.createTempSync());
+    await store.saveFromRemote(strava(startedAt: minute, track: line(at)));
+    await store.saveFromRemote(strava(startedAt: minute));
+    expect((await store.runById('R'))!.track, isEmpty);
+
+    // An edit made here waits, and does not stand for a crop.
+    final edited = LocalRunStore();
+    await edited.init(overrideDirectory: tempDir.createTempSync());
+    await edited.saveFromRemote(strava(track: line(at)));
+    await edited.update(strava(metres: 5300, track: line(at)));
+    await edited.saveFromRemote(strava());
+    expect((await edited.runById('R'))!.track, hasLength(2));
+    await edited.saveFromRemote(strava(seconds: 1440));
+    final now = (await edited.runById('R'))!;
+    expect(now.track, isEmpty);
+    expect(now.distanceMetres, 5300);
+
+    // A push that finds the row moved reads it again, and one that lands
+    // answers with it.
+    for (final lands in [false, true]) {
+      for (final (server, kept) in [
+        (strava(metres: 5300), true),
+        (strava(metres: 5300, seconds: 1440), false),
+      ]) {
+        final pushing = LocalRunStore();
+        await pushing.init(overrideDirectory: tempDir.createTempSync());
+        await pushing.saveFromRemote(strava(track: line(at)));
+        await pushing.update(strava(metres: 5300, track: line(at)));
+        await (lands
+            ? pushing.adoptPushedEdit(server, pushing.pendingEdit('R')!)
+            : pushing.rebasePendingEdit(server));
+        expect((await pushing.runById('R'))!.track, hasLength(kept ? 2 : 0));
+      }
+    }
+  });
+
   group('a local edit is durably pending', () {
     test('update() of a synced run survives a cold reload as a pending edit',
         () async {

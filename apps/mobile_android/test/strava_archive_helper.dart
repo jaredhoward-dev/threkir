@@ -150,12 +150,13 @@ String fullStravaCsv(List<FullStravaRow> rows, {String? header}) {
 /// own distance and heart rate, and a generic running session unless
 /// [session] is false (a watch that died before it wrote one). The same bytes
 /// as `gpsFit` in the web test named above. Without [stream] no record has a
-/// distance.
+/// distance. It starts at [at].
 Uint8List gpsFit({
   bool session = true,
   int points = 5,
   bool stream = true,
   int sessionMetres = 44,
+  DateTime? at,
 }) {
   List<int> u32(int v) =>
       [v & 0xFF, (v >> 8) & 0xFF, (v >> 16) & 0xFF, (v >> 24) & 0xFF];
@@ -165,7 +166,10 @@ Uint8List gpsFit({
         0x40 | local, 0, 0, global & 0xFF, global >> 8, fields.length,
         for (final f in fields) ...f,
       ]);
-  const t0 = 1000000000;
+  // Seconds from the FIT epoch, 31 December 1989.
+  final t0 = at == null
+      ? 1000000000
+      : at.difference(DateTime.utc(1989, 12, 31)).inSeconds;
   define(0, 20, [
     [253, 4, 0x86],
     [0, 4, 0x85],

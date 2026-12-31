@@ -265,7 +265,7 @@ Run _run(String id, String externalId) => Run(
       distanceMetres: 5000,
       track: [
         Waypoint(lat: 1, lng: 1, timestamp: DateTime.utc(2026, 4, 9, 7)),
-        Waypoint(lat: 1.1, lng: 1, timestamp: DateTime.utc(2026, 4, 9, 8)),
+        Waypoint(lat: 1.1, lng: 1, timestamp: DateTime.utc(2026, 4, 9, 7, 30)),
       ],
       source: RunSource.strava,
       externalId: externalId,
@@ -533,6 +533,42 @@ void main() {
       ]) {
         fake.trackRow = lost(cropped);
         await untouched('$cropped');
+        if (cropped.containsKey('track_url')) continue;
+        fake.trackRow = lost({...cropped, 'track_url': null});
+        await untouched('$cropped, with no map at all');
+      }
+    });
+
+    test('a track longer than the figures beside it is not given to a run '
+        'from Strava', () async {
+      final whole = Run(
+        id: from.id,
+        startedAt: from.startedAt,
+        duration: from.duration,
+        distanceMetres: from.distanceMetres,
+        track: [
+          Waypoint(
+              lat: 1, lng: 1, timestamp: DateTime.utc(2026, 4, 9, 6, 59)),
+          ...from.track,
+        ],
+        source: from.source,
+        externalId: from.externalId,
+      );
+      fake
+        ..mapAnswer = missing
+        ..linked = [
+          {'id': 'web-2'},
+        ];
+      for (final url in ['user-1/web-2.json.gz', null]) {
+        fake
+          ..files = []
+          ..namedMap = url
+          ..trackRow = lost({'track_url': url});
+        expect(await api.attachImportedTrack(runId: 'web-2', from: whole),
+            TrackAttach.alreadyThere);
+        expect(fake.uploadBodies, isEmpty);
+        expect(await attach(), TrackAttach.stored);
+        fake.uploadBodies.clear();
       }
     });
 

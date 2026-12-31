@@ -1229,8 +1229,9 @@ class LocalRunStore extends ChangeNotifier {
   /// rewrite every run file of a long history (decisions § 3107, § 3124).
   /// Any other copy is replaced by the server row outright. Either way a
   /// local track survives a pulled row that carries none (tracks live in
-  /// Storage and are lazy-loaded); an out-of-window copy is hydrated for it
-  /// and stays out of the window.
+  /// Storage and are lazy-loaded), unless it is no longer the run's
+  /// ([_trackWasReplaced]); an out-of-window copy is hydrated for it and stays
+  /// out of the window.
   Future<({Run merged, bool windowedOut})?> _mergeRemote(Run run) async {
     final existing = _runs.where((r) => r.id == run.id).firstOrNull;
     final known = existing != null || _summaries.any((s) => s.id == run.id);
@@ -1241,6 +1242,8 @@ class LocalRunStore extends ChangeNotifier {
     if (local == null && known && (pending != null || run.track.isEmpty)) {
       local = await _runByIdRaw(run.id);
     }
+    final replaced = local != null && _trackWasReplaced(local, run, pending?.fields ?? const {});
+    if (replaced) local = _withTrack(local, const []);
     final now = DateTime.now();
     if (pending != null && local != null) {
       _pendingEdits[run.id] = PendingRunEdit(
@@ -1255,13 +1258,43 @@ class LocalRunStore extends ChangeNotifier {
         windowedOut: windowedOut,
       );
     }
-    if (local != null && pulledChangesOnlyClimb(local: local, pulled: run)) {
+    if (local != null &&
+        !replaced &&
+        pulledChangesOnlyClimb(local: local, pulled: run)) {
       return null;
     }
     final merged = (run.track.isEmpty && local != null && local.track.isNotEmpty)
         ? _withTrack(run, local.track)
         : run;
     return (merged: _withLastModified(merged, now), windowedOut: windowedOut);
+  }
+
+  /// Whether the track [local] holds may be the one from before a crop on
+  /// Strava. The crop rewrites the stored track and the run's figures
+  /// (decisions § 3412), and a pulled row brings only the figures, so the copy
+  /// here would go on holding what the runner took off (decisions § 3626). The
+  /// stored track is read again when the run is opened. A figure in [edited]
+  /// was changed here and does not say.
+  static bool _trackWasReplaced(Run local, Run pulled, Set<String> edited) {
+    if (pulled.source != RunSource.strava ||
+        pulled.track.isNotEmpty ||
+        local.track.isEmpty) {
+      return false;
+    }
+    final recorded = pulled.metadata?[MetadataKeys.distanceRecordedM];
+    bool same(num metres) =>
+        (metres - local.distanceMetres).abs() <= kRunFiguresToleranceMetres;
+    final first = local.track.first.timestamp;
+    return local.startedAt.difference(pulled.startedAt).abs() >=
+            const Duration(seconds: 1) ||
+        !edited.contains(RunEditField.durationS) &&
+            (local.duration - pulled.duration).abs() >
+                const Duration(seconds: 1) ||
+        !edited.contains(RunEditField.distanceM) &&
+            !same(pulled.distanceMetres) &&
+            !(recorded is num && same(recorded)) ||
+        first != null &&
+            first.isBefore(pulled.startedAt.subtract(kTrackTimesTolerance));
   }
 
   static Run _withTrack(Run run, List<Waypoint> track) => Run(
@@ -1684,10 +1717,14 @@ class LocalRunStore extends ChangeNotifier {
       }
       _clearedPendingEdits.add(id);
     }
-    final local = await _runByIdRaw(id);
+    var local = await _runByIdRaw(id);
     if (local == null) {
       if (_clearPendingEditsInMemory([id])) await _persistPendingEdits();
       return;
+    }
+    if (_trackWasReplaced(
+        local, server, {...?current?.fields, ...?landed?.fields})) {
+      local = _withTrack(local, const []);
     }
     final pending = _pendingEdits[id];
     final Run adopted;

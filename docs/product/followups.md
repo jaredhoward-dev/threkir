@@ -3085,4 +3085,8 @@ Checked and dismissed as passing: the four board dialogs (labelled, trapped, Esc
 - [ ] **A corrupt map of ordinary size is not noticed when its run already has heart rate (decisions § 3626).** Finding it would mean downloading every map at each import.
 - [ ] **The Garmin import does not put back a lost map (decisions § 3626);** it does not pass on the figures the check needs. A run whose time or distance was edited here is not repaired by any import.
 - [ ] **On the phone, a second upload of a Strava run with no distance is skipped without filling what the first lacks.**
+- [ ] **The phone gives a map only to a run whose `external_id` is the archive's `strava:<id>`,** and web also to one it matched by the Threkir id, by start and distance, or as another upload (decisions § 3626).
+- [ ] **A Strava run whose map was never stored is not filled from another upload of it with other figures (decisions § 3626),** because that cannot be told from the uncropped original.
+- [ ] **A first import of a cropped activity stores the archive's file as it is (decisions § 3626).** Whether Strava's export holds the original recording after a crop is not verified; if it does, the new run, private until shared, has the part that was cropped off. `trackWithinRun` could refuse it there.
+- [ ] **Restoring a Threkir backup made before a crop brings back the track and figures of then (decisions § 3626).**
 - [ ] **If the worker stores a cropped track and then fails for good, the run keeps its old figures,** and were that file lost later, an older archive could bring back the uncropped track (decisions § 3626). Read only.

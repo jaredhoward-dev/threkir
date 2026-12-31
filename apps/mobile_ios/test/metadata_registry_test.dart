@@ -27,10 +27,7 @@ const _exemptKeys = <String>{};
 /// some helper extracts keys *from* `metadata` in a loop using
 /// `metadata[entry.key]` — `entry` isn't a string literal and the regex
 /// already skips that case. Keep this empty until proven necessary.
-const _exemptReferences = <String>{
-  // `_listedBytes` in api_client.dart reads a Storage file's own metadata.
-  'size',
-};
+const _exemptReferences = <String>{};
 
 void main() {
   test(
