@@ -2214,6 +2214,7 @@
 	 * left by then (decisions § 3459).
 	 */
 	let resultsChecks = $state(0);
+	let resultsStaleFor: string | undefined;
 	let raceStatusNow = $derived(raceSession?.effective_status ?? raceSession?.status ?? null);
 	let resultsPollFor = $derived(
 		racePolling && event && raceKnown && (raceStatusNow === 'running' || raceStatusNow === 'finished')
@@ -2225,8 +2226,14 @@
 		const id = resultsPollFor;
 		const instance = activeInstance;
 		const finished = raceFinished;
-		void resultsChecks;
-		resultsStale = resultsPollEnded = false;
+		// The message is taken back by another date or a Retry, never by the
+		// poll restarting: a race that finishes restarts it with no read.
+		const asked = `${instance} ${resultsChecks}`;
+		if (asked !== resultsStaleFor) {
+			resultsStaleFor = asked;
+			resultsStale = false;
+		}
+		resultsPollEnded = false;
 		if (!id || !instance) return;
 		return startRacePoll({
 			baseMs: RACE_RESULTS_POLL_MS,

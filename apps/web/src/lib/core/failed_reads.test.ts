@@ -354,6 +354,15 @@ test('no race control is drawn for a date whose race was not read', () => {
 	assert.match(page, /const session = raceKnown \? raceSession : await fetchRaceSession\(event\.id, instance\);/);
 });
 
+test('the results poll takes its message back for another date or a Retry, not on a restart', () => {
+	const page = read(EVENT_PAGE);
+	assert.match(
+		page,
+		/const asked = `\$\{instance\} \$\{resultsChecks\}`;\s*if \(asked !== resultsStaleFor\) \{\s*resultsStaleFor = asked;\s*resultsStale = false;\s*\}\s*resultsPollEnded = false;/,
+	);
+	assert.doesNotMatch(page, /resultsStale = resultsPollEnded = false/);
+});
+
 test('a race is not armed on courses that were never read, and its answer stays with its date', () => {
 	const page = read('routes/clubs/[slug]/events/[id]/+page.svelte');
 	const arm = fnOf(page, 'handleArm');
