@@ -1928,8 +1928,6 @@ create table integrations (
   refresh_token_secret_id  uuid references vault.secrets(id) on delete set null,
   token_expiry             timestamptz,
   external_id              text,                     -- athlete ID on the provider
-  external_first_name      text,                     -- RETIRED: held the UltraSignup person link's name (20270726000003); NULL on every row since 20271216170001, no longer exported, to be dropped with its len/pair CHECKs (followups.md)
-  external_last_name       text,                     -- RETIRED: see external_first_name
   scope                    text,                     -- OAuth scopes granted
   last_sync_at             timestamptz,              -- last COMPLETE walk of the lookback window; a truncated backfill leaves it alone (decisions § 766)
   sync_cursor              text,                     -- resume point for a truncated `strava-import` walk: {"v":1,"from","after","before"} epoch seconds. Written on a truncation that made progress, cleared on a finished window / connect / disconnect (decisions § 768)
@@ -2883,7 +2881,7 @@ Add `authenticated` to the revoke list when no client role should hold it at all
 trigger calls). 504 migrations write a function-level `from public, anon` revoke
 today (479 as `revoke execute`, 37 as `revoke all`); it is the house form for
 exactly this reason, and `check_migration_function_revoke_noop.mjs` is what
-keeps it — it replays all 1199 migrations in version order and fails the PR on
+keeps it — it replays all 1200 migrations in version order and fails the PR on
 any EXECUTE revoke that leaves the other channel at its image-dependent
 default, in either direction. **Those four figures are derived, not typed**: the
 guard prints them and `check_migration_function_revoke_noop.test.mjs` asserts
