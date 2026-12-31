@@ -130,8 +130,8 @@ test('a plain object carrying a known reason is a refusal, not a stranger', asyn
 test("an AppError is said in the reader's language, inside the framing", async () => {
 	for (const loc of ['en', 'de'] as const) {
 		const t = await translatorFor(loc);
-		const rendered = importRefusalMessage(t, ZipTooLargeError.member(256 * 1024 * 1024), FALLBACK);
-		assert.ok(rendered.includes(t('importZip.fileTooLarge', { limit: 256 })), rendered);
+		const rendered = importRefusalMessage(t, ZipTooLargeError.member(320 * 1024 * 1024), FALLBACK);
+		assert.ok(rendered.includes(t('importZip.fileTooLarge', { limit: 320 })), rendered);
 	}
 });
 

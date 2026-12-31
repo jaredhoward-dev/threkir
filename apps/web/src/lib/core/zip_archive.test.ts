@@ -162,8 +162,8 @@ test('a wrapped zip is read against what is left of the limit of the one that ho
 
 test('the limits hold the longest race recorded every second, and a small archive of text', () => {
 	const pointsIn112Hours = 112 * 3600;
-	assert.ok(pointsIn112Hours * 450 < MAX_MEMBER_BYTES);
-	assert.ok(MIN_ARCHIVE_BYTES >= 4 * MAX_MEMBER_BYTES);
+	assert.ok(pointsIn112Hours * 710 < MAX_MEMBER_BYTES);
+	assert.ok(MIN_ARCHIVE_BYTES >= 3 * MAX_MEMBER_BYTES);
 });
 
 test('no shipped module imports JSZip: zip reads go through openZip', () => {

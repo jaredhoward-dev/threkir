@@ -373,7 +373,7 @@ The elapsed time and the private note are left behind on purpose: nothing here r
 
 `openZip` (`core/zip_archive.ts`), the one zip reader on web, counts what comes out of a member as it inflates and throws `ZipTooLargeError` past a limit ([decisions § 3625](../architecture/decisions.md)):
 
-- **One file: 256 MB** (`MAX_MEMBER_BYTES`). A TCX recorded every second for 112 hours is about 181 MB. A backup's members get 512 MB, because `runs.json` holds a whole history. A `.gz` track is held to the same 256 MB when `gunzipBlob` opens it.
+- **One file: 320 MB** (`MAX_MEMBER_BYTES`). A Garmin TCX recorded every second for 112 hours is about 273 MB. A backup's members get 512 MB, because `runs.json` holds a whole history. A `.gz` track is held to the same 320 MB when `gunzipBlob` opens it.
 - **The whole archive: 64 times its own size, and never less than 1 GB** (`MAX_ARCHIVE_RATIO`, `MIN_ARCHIVE_BYTES`). Reading a member twice counts once. A zip wrapped in the bundle is opened with `zip.nested`, which spends the same allowance.
 
 Only the member that goes past a limit is lost. The Garmin import counts it as failed under its name with the reason "File too large"; the Strava archive import keeps the run its csv row describes and names it among the runs without a map. The rest still import. An `activities.csv` or a KMZ too large to read has nothing to fall back to, so the page says which limit it passed (`importZip.*`).

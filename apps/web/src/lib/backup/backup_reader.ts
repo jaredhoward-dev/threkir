@@ -15,7 +15,7 @@
 
 import type { JsonObject } from '../types';
 import { AppError } from '../core/app_error';
-import { MAX_MEMBER_BYTES, openZip, type ZipArchive } from '../core/zip_archive';
+import { openZip, type ZipArchive } from '../core/zip_archive';
 
 import { BACKUP_FORMAT, BACKUP_VERSION } from './backup_writer';
 
@@ -108,9 +108,9 @@ export async function isManifestlessGpxDownload(
 	return creator !== null && GPX_DOWNLOAD_CREATORS.includes(creator);
 }
 
-/// A whole history is one member (`runs.json`), so it gets twice what an
-/// activity file does, which is about the longest string Chrome can hold.
-const BACKUP_ZIP_LIMITS = { memberBytes: 2 * MAX_MEMBER_BYTES };
+/// A whole history is one member (`runs.json`), so it gets more than an activity
+/// file does: about the longest string Chrome can hold.
+const BACKUP_ZIP_LIMITS = { memberBytes: 512 * 1024 * 1024 };
 
 type BackupZip = Pick<ZipArchive, 'text' | 'bytes'>;
 

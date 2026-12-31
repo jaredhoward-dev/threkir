@@ -24,13 +24,14 @@ import { AppError } from './app_error';
 const MIB = 1024 * 1024;
 
 /// The most one member may unpack to. A TCX, the most verbose activity file, is
-/// about 450 bytes a point, so one recorded every second for 112 hours, the
-/// Moab 240's cutoff, is 181 MB.
-export const MAX_MEMBER_BYTES = 256 * MIB;
+/// about 710 bytes a point as Garmin writes it, so one recorded every second
+/// for 112 hours, the Moab 240's cutoff, is 273 MB.
+export const MAX_MEMBER_BYTES = 320 * MIB;
 
 /// The most everything read from one archive may unpack to, wrapped zips
 /// included: this many times the archive's own size, and never less than the
-/// floor. GPX and TCX pack about 10 to 25 to one, FIT and photos hardly at all.
+/// floor. GPX and TCX pack about 12 to one, a treadmill TCX about 40, FIT and
+/// photos hardly at all.
 export const MAX_ARCHIVE_RATIO = 64;
 export const MIN_ARCHIVE_BYTES = 1024 * MIB;
 
