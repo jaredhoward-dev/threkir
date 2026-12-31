@@ -83,7 +83,10 @@ class _FeedScreenState extends State<FeedScreen> {
 
   List<ActivityFeedEntry> _entries = const [];
   Map<String, EngagementSummary> _engagement = const {};
+  Set<String> _engagementPending = const {};
+  List<String> _followeeIds = const [];
   List<UserProfileRow> _followees = const [];
+  int _loadGen = 0;
   /// The window the activity read applies (its default) and the badge read
   /// is bounded to, so a highlight never predates the feed it sits in.
   static const _feedWindowDays = 14;
@@ -148,6 +151,7 @@ class _FeedScreenState extends State<FeedScreen> {
           limit: _badgePage,
           since: _badgeSince,
           authorId: author,
+          followeeIds: _followeeIds,
           cursor: oldest == null
               ? null
               : (earnedAt: oldest.earnedAt, id: oldest.id),
@@ -175,33 +179,40 @@ class _FeedScreenState extends State<FeedScreen> {
   static List<String> _runIds(List<ActivityFeedEntry> es) =>
       es.whereType<RunFeedEntry>().map((e) => e.run.id).toList();
 
-  /// Reads the first page. Rows already on screen stay while it runs (a pull
-  /// to refresh), and stay when it fails, with a banner saying so: a failed
+  /// Reads the first page and paints it as soon as its rows are in; the
+  /// author filter's names, the kudos and comment counts and the badge rows
+  /// fill in after. Rows already on screen stay while it runs (a pull to
+  /// refresh), and stay when it fails, with a banner saying so: a failed
   /// read never blanks a feed that had loaded.
   Future<void> _loadInitial() async {
     if (!mounted) return;
+    final gen = ++_loadGen;
     setState(() {
       _loading = true;
       _loadError = null;
     });
 
-    // The activity feed is the one fetch that must succeed — a failure
-    // here is a genuine can't-show-a-feed error. The author filter
-    // (fetchAllFollowing) and the per-run kudos/comment footers
-    // (fetchEngagementSummaries) are adornments on the feed; isolating
-    // them means one of those failing can't blank the whole feed the way
-    // a single shared try/catch over all three did (issue #506).
+    // The follow list and the activity feed are the reads that must succeed:
+    // a failure here is a genuine can't-show-a-feed error. The author
+    // filter's names and the per-run kudos/comment footers are adornments;
+    // each reads on its own after the feed is on screen, so one of them
+    // failing or running slow can't blank or hold up the feed (issue #506).
+    final List<String> followeeIds;
     final List<ActivityFeedEntry> entries;
     try {
+      followeeIds = widget.api.userId == null
+          ? const <String>[]
+          : await widget.api.fetchFolloweeIds();
       entries = await widget.api.fetchFollowingActivityFeed(
         limit: 20,
         authorId: _authorFilter == 'all' ? null : _authorFilter,
         activityType: _activityFilter,
         feedWindowDays: _feedWindowDays,
+        followeeIds: followeeIds,
       );
     } catch (e) {
       debugPrint('feed load failed: $e');
-      if (!mounted) return;
+      if (!mounted || gen != _loadGen) return;
       final hadRows = _entries.isNotEmpty;
       setState(() {
         _loadError = e;
@@ -213,39 +224,42 @@ class _FeedScreenState extends State<FeedScreen> {
       return;
     }
 
-    final followees = await _loadFollowees();
-    final engagement = await _loadEngagement(_runIds(entries));
-    if (!mounted) return;
-    _share(engagement);
+    if (!mounted || gen != _loadGen) return;
+    final runIds = _runIds(entries);
     setState(() {
       _entries = entries;
-      _followees = followees;
-      _engagement = engagement;
+      _followeeIds = followeeIds;
+      _engagementPending = runIds.toSet();
       _exhausted = entries.length < 20;
       _loading = false;
     });
     _badgeSince = DateTime.now()
         .toUtc()
         .subtract(const Duration(days: _feedWindowDays));
-    await _topUpBadgeAwards(restart: true);
+    await Future.wait([
+      _loadFollowees(gen, followeeIds),
+      _loadEngagement(gen, runIds),
+      _topUpBadgeAwards(restart: true),
+    ]);
   }
 
-  // Following list — drives the author filter, so it is read whole: a cap
-  // hid everyone past it from the filter. A failure here degrades to the
+  // The followed people's names, for the author filter. Read whole (a cap
+  // hid everyone past it from the filter). A failure here keeps the
   // previously-loaded list, never blanks the feed.
-  Future<List<UserProfileRow>> _loadFollowees() async {
-    if (widget.api.userId == null) return const [];
+  Future<void> _loadFollowees(int gen, List<String> followeeIds) async {
+    if (followeeIds.isEmpty) {
+      if (_followees.isNotEmpty) setState(() => _followees = const []);
+      return;
+    }
     try {
-      return await widget.api.fetchAllFollowing(widget.api.userId!);
+      final followees = await widget.api.fetchFolloweeProfiles(followeeIds);
+      if (!mounted || gen != _loadGen) return;
+      setState(() => _followees = followees);
     } catch (e) {
       debugPrint('feed followees load failed: $e');
-      return _followees;
     }
   }
 
-  // Per-run kudos / comment counts. Runs only (lift cards carry no
-  // engagement footer). A failure degrades to no counts, never blanks
-  // the feed.
   /// The server's counts as of this load, shared app-wide so a card built
   /// later reads the newest of this and any change made elsewhere since.
   void _share(Map<String, EngagementSummary> engagement) {
@@ -255,23 +269,31 @@ class _FeedScreenState extends State<FeedScreen> {
     }
   }
 
-  Future<Map<String, EngagementSummary>> _loadEngagement(
-      List<String> runIds) async {
-    if (runIds.isEmpty) return const {};
+  // Per-run kudos / comment counts. Runs only (lift cards carry no
+  // engagement footer). A failure leaves the cards without counts, never
+  // blanks the feed.
+  Future<void> _loadEngagement(int gen, List<String> runIds) async {
+    if (runIds.isEmpty) return;
+    var engagement = const <String, EngagementSummary>{};
     try {
-      final engagement = await widget.api.fetchEngagementSummaries(runIds);
-      return {
-        for (final id in engagement.keys)
+      final read = await widget.api.fetchEngagementSummaries(runIds);
+      engagement = {
+        for (final MapEntry(key: id, value: eng) in read.entries)
           id: EngagementSummary(
-            kudosCount: engagement[id]!.kudosCount,
-            viewerHasKudos: engagement[id]!.viewerHasKudos,
-            commentCount: engagement[id]!.commentCount,
+            kudosCount: eng.kudosCount,
+            viewerHasKudos: eng.viewerHasKudos,
+            commentCount: eng.commentCount,
           ),
       };
     } catch (e) {
       debugPrint('feed engagement load failed: $e');
-      return const {};
     }
+    if (!mounted || gen != _loadGen) return;
+    _share(engagement);
+    setState(() {
+      _engagement = {..._engagement, ...engagement};
+      _engagementPending = _engagementPending.difference(runIds.toSet());
+    });
   }
 
   Future<void> _loadMore() async {
@@ -283,6 +305,7 @@ class _FeedScreenState extends State<FeedScreen> {
       return;
     }
     if (_entries.isEmpty) return;
+    final gen = _loadGen;
     setState(() => _loadingMore = true);
     try {
       final last = _entries.last;
@@ -292,17 +315,24 @@ class _FeedScreenState extends State<FeedScreen> {
         authorId: _authorFilter == 'all' ? null : _authorFilter,
         activityType: _activityFilter,
         feedWindowDays: _feedWindowDays,
+        followeeIds: _followeeIds,
       );
-      final moreEng = await _loadEngagement(_runIds(more));
       if (!mounted) return;
-      _share(moreEng);
+      if (gen != _loadGen) {
+        setState(() => _loadingMore = false);
+        return;
+      }
+      final moreIds = _runIds(more);
       setState(() {
         _entries = [..._entries, ...more];
-        _engagement = {..._engagement, ...moreEng};
+        _engagementPending = {..._engagementPending, ...moreIds};
         _exhausted = more.length < 20;
         _loadingMore = false;
       });
-      await _topUpBadgeAwards();
+      await Future.wait([
+        _loadEngagement(gen, moreIds),
+        _topUpBadgeAwards(),
+      ]);
     } catch (e) {
       debugPrint('feed load more failed: $e');
       if (!mounted) return;
@@ -319,6 +349,7 @@ class _FeedScreenState extends State<FeedScreen> {
       change();
       _entries = const [];
       _engagement = const {};
+      _engagementPending = const {};
     });
     _loadInitial();
   }
@@ -346,7 +377,7 @@ class _FeedScreenState extends State<FeedScreen> {
     final l10n = AppLocalizations.of(context);
     return HubTabBody(
       title: l10n.feedTitle,
-      filters: _followees.isEmpty ? null : _filterBar(l10n),
+      filters: _followeeIds.isEmpty ? null : _filterBar(l10n),
       banner: _badgeAwardsFailed && _showHighlights
           ? Padding(
               padding: const EdgeInsets.fromLTRB(
@@ -471,6 +502,7 @@ class _FeedScreenState extends State<FeedScreen> {
             api: widget.api,
             entry: FeedEntry(run: run.run, author: run.author),
             initialEngagement: _engagement[run.run.id],
+            engagementPending: _engagementPending.contains(run.run.id),
             onAuthorTap: openAuthor,
             onCardTap: () => Navigator.push(
               context,
@@ -569,7 +601,7 @@ class _FeedScreenState extends State<FeedScreen> {
   }
 
   Widget _buildEmpty(AppLocalizations l10n) {
-    final hasFollows = _followees.isNotEmpty;
+    final hasFollows = _followeeIds.isNotEmpty;
     final filtered = _activityFilter != 'all' || _authorFilter != 'all';
     final state = EmptyState(
       icon: Icons.groups_outlined,
@@ -704,6 +736,7 @@ class _EntryCard extends StatelessWidget {
   final ApiClient api;
   final FeedEntry entry;
   final EngagementSummary? initialEngagement;
+  final bool engagementPending;
   final VoidCallback onAuthorTap;
   final VoidCallback onCardTap;
 
@@ -712,6 +745,7 @@ class _EntryCard extends StatelessWidget {
     required this.api,
     required this.entry,
     required this.initialEngagement,
+    required this.engagementPending,
     required this.onAuthorTap,
     required this.onCardTap,
   });
@@ -851,6 +885,7 @@ class _EntryCard extends StatelessWidget {
             api: api,
             runId: entry.run.id,
             initialEngagement: initialEngagement,
+            pending: engagementPending,
             onCommentTap: onCardTap,
           ),
         ],
@@ -900,12 +935,16 @@ class _EngagementFooter extends StatefulWidget {
   final ApiClient api;
   final String runId;
   final EngagementSummary? initialEngagement;
+
+  /// The counts are still being read, so there is none to show yet.
+  final bool pending;
   final VoidCallback? onCommentTap;
 
   const _EngagementFooter({
     required this.api,
     required this.runId,
     required this.initialEngagement,
+    required this.pending,
     this.onCommentTap,
   });
 
@@ -920,7 +959,14 @@ class _EngagementFooterState extends State<_EngagementFooter> {
     commentCount: 0,
   );
 
-  late EngagementSummary _eng;
+  // Start-aligned so the icon holds its place whether or not a count has
+  // arrived beside it.
+  static final _countButtonStyle =
+      TextButton.styleFrom(alignment: AlignmentDirectional.centerStart);
+
+  // Null until the counts are known: the card shows no number rather than a
+  // 0 that the read then corrects.
+  EngagementSummary? _eng;
   bool _busy = false;
 
   final _cache = EngagementCache.instance;
@@ -937,8 +983,7 @@ class _EngagementFooterState extends State<_EngagementFooter> {
     // A change made on the run's own page since the feed loaded is newer
     // than the feed's copy (issue #1374 NS-9).
     _eng = _cache.of(widget.api.userId, widget.runId) ??
-        widget.initialEngagement ??
-        _empty;
+        widget.initialEngagement;
     _cache.addListener(_onCache);
   }
 
@@ -968,7 +1013,9 @@ class _EngagementFooterState extends State<_EngagementFooter> {
 
   Future<void> _toggle() async {
     if (_busy) return;
-    final prev = _eng;
+    // Whether the viewer has already given kudos is part of the pending read.
+    if (_eng == null && widget.pending) return;
+    final prev = _eng ?? _empty;
     setState(() {
       _busy = true;
       _engagement = EngagementSummary(
@@ -1008,6 +1055,8 @@ class _EngagementFooterState extends State<_EngagementFooter> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final eng = _eng;
+    final hasKudos = eng?.viewerHasKudos ?? false;
     return Padding(
       // 4 plus the text button's own 12 puts the heart on the card's 16.
       padding: const EdgeInsets.fromLTRB(4, 4, 4, 4),
@@ -1016,24 +1065,25 @@ class _EngagementFooterState extends State<_EngagementFooter> {
           Semantics(
             excludeSemantics: true,
             onTap: _busy ? null : _toggle,
-            value: '${_eng.kudosCount}',
+            value: eng == null ? null : '${eng.kudosCount}',
             button: true,
-            label: _eng.viewerHasKudos
+            label: hasKudos
                 ? AppLocalizations.of(context).kudosRemoveLabel
                 : AppLocalizations.of(context).kudosGiveLabel,
             child: TextButton.icon(
+              style: _countButtonStyle,
               onPressed: _busy ? null : _toggle,
               icon: Icon(
-                _eng.viewerHasKudos
+                hasKudos
                     ? Icons.favorite
                     : Icons.favorite_border,
-                color: _eng.viewerHasKudos
+                color: hasKudos
                     ? theme.colorScheme.primary
                     : theme.colorScheme.onSurfaceVariant,
                 size: 18,
               ),
               label: Text(
-                '${_eng.kudosCount}',
+                eng == null ? '' : '${eng.kudosCount}',
                 style: theme.textTheme.bodyMedium,
               ),
             ),
@@ -1041,10 +1091,11 @@ class _EngagementFooterState extends State<_EngagementFooter> {
           Semantics(
             excludeSemantics: true,
             onTap: widget.onCommentTap,
-            value: '${_eng.commentCount}',
+            value: eng == null ? null : '${eng.commentCount}',
             button: true,
             label: AppLocalizations.of(context).kudosViewCommentsLabel,
             child: TextButton.icon(
+              style: _countButtonStyle,
               onPressed: widget.onCommentTap,
               icon: Icon(
                 Icons.chat_bubble_outline,
@@ -1052,7 +1103,7 @@ class _EngagementFooterState extends State<_EngagementFooter> {
                 color: theme.colorScheme.onSurfaceVariant,
               ),
               label: Text(
-                '${_eng.commentCount}',
+                eng == null ? '' : '${eng.commentCount}',
                 style: theme.textTheme.bodyMedium,
               ),
             ),
