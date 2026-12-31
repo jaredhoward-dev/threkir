@@ -865,23 +865,18 @@ class _EventDetailScreenState extends State<EventDetailScreen>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  l10n.clubEventSessionPlanTitle,
-                  style: theme.textTheme.titleSmall,
-                ),
-              ),
-              if (isOrganiser)
-                TextButton(
-                  key: const Key('session-sequence-attach'),
-                  onPressed: _contentBusy || _gone
-                      ? null
-                      : () => _editSessionPlan(e),
-                  child: Text(l10n.clubEventSessionPlanAttach),
-                ),
-            ],
+          _contentHeader(
+            theme,
+            l10n.clubEventSessionPlanTitle,
+            isOrganiser
+                ? TextButton(
+                    key: const Key('session-sequence-attach'),
+                    onPressed: _contentBusy || _gone
+                        ? null
+                        : () => _editSessionPlan(e),
+                    child: Text(l10n.clubEventSessionPlanAttach),
+                  )
+                : null,
           ),
           if (expansion != null && planId != null) ...[
             InkWell(
@@ -987,22 +982,17 @@ class _EventDetailScreenState extends State<EventDetailScreen>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  l10n.clubEventGymRoutineTitle,
-                  style: theme.textTheme.titleSmall,
-                ),
-              ),
-              if (isOrganiser)
-                TextButton(
-                  key: const Key('class-routine-attach'),
-                  onPressed:
-                      _contentBusy || _gone ? null : () => _editGymRoutine(e),
-                  child: Text(l10n.clubEventGymRoutineAttach),
-                ),
-            ],
+          _contentHeader(
+            theme,
+            l10n.clubEventGymRoutineTitle,
+            isOrganiser
+                ? TextButton(
+                    key: const Key('class-routine-attach'),
+                    onPressed:
+                        _contentBusy || _gone ? null : () => _editGymRoutine(e),
+                    child: Text(l10n.clubEventGymRoutineAttach),
+                  )
+                : null,
           ),
           if (routine != null) ...[
             Text(routine.title, style: theme.textTheme.bodyLarge),
@@ -1047,6 +1037,22 @@ class _EventDetailScreenState extends State<EventDetailScreen>
       ),
     );
   }
+
+  /// A class content card's title with the organiser's action beside it, or
+  /// under it when the two do not fit one line.
+  Widget _contentHeader(ThemeData theme, String title, Widget? action) =>
+      SizedBox(
+        width: double.infinity,
+        child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
+          children: [
+            Text(title, style: theme.textTheme.titleSmall),
+            ?action,
+          ],
+        ),
+      );
 
   Future<void> _load() async {
     if (!mounted) return;

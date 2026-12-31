@@ -3777,6 +3777,78 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
     }
 
+    for (final content in ['routine', 'plan', 'none']) {
+      realtimeWidgetTest(
+          'an organiser\'s page fits 320 dp at 2x text from top to bottom '
+          '(class $content)', (tester) async {
+        tester.view.physicalSize = const Size(320, 9000);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+        final errors = <FlutterErrorDetails>[];
+        final reported = FlutterError.onError;
+        FlutterError.onError = errors.add;
+        addTearDown(() => FlutterError.onError = reported);
+
+        final social = _ClassRoutineSocial(
+          club: _club('owner'),
+          gymRoutineId: content == 'routine' ? 'r-lower' : null,
+          sessionPlanId: content == 'plan' ? 'plan-flow' : null,
+        );
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context)
+                  .copyWith(textScaler: const TextScaler.linear(2)),
+              child: child!,
+            ),
+            home: EventDetailScreen(
+              social: social,
+              clubSlug: 'club-1',
+              eventId: 'e1',
+              api: _RoutineApi(
+                readablePlans: {if (content == 'plan') 'plan-flow'},
+              ),
+            ),
+          ),
+        );
+        await pumpUntil(
+          tester,
+          () => find.byType(SectionedDetailSkeleton).evaluate().isEmpty,
+          describe: 'the event to load',
+        );
+        if (content == 'routine') {
+          await pumpUntil(
+            tester,
+            () => find.text('Back Squat').evaluate().isNotEmpty,
+            describe: 'the routine card',
+          );
+        }
+        await tester.pump(const Duration(milliseconds: 300));
+        FlutterError.onError = reported;
+
+        expect(
+          find.byKey(Key(
+              content == 'plan' ? 'session-sequence-attach' : 'class-routine-attach')),
+          findsOneWidget,
+          reason: 'the organiser\'s card is on the page',
+        );
+        expect(
+          [for (final e in errors) e.exceptionAsString().split('\n').first],
+          isEmpty,
+        );
+        final right = tester.getRect(find.byType(Scaffold).first).right;
+        for (final e in find.byType(Text).evaluate()) {
+          final box = e.renderObject as RenderBox;
+          if (!box.hasSize || !box.attached) continue;
+          final edge = box.localToGlobal(Offset(box.size.width, 0)).dx;
+          expect(edge, lessThanOrEqualTo(right + 0.5),
+              reason: 'text "${(e.widget as Text).data}" runs off the page');
+        }
+      });
+    }
+
     _tallTest('an attendee sees the routine with its set counts', (
       tester,
     ) async {
