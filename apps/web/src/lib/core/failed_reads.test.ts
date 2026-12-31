@@ -289,17 +289,17 @@ test("the Coach's plan edit is not graded on runs that could not be read", () =>
 });
 
 test('people search and suggestions show no one when the block list cannot be read', () => {
-	const start = source.indexOf('async function filterOutBlocked(');
-	assert.ok(start >= 0, 'Could not locate filterOutBlocked — rename?');
+	const start = source.indexOf('async function keepVisiblePeople(');
+	assert.ok(start >= 0, 'Could not locate keepVisiblePeople — rename?');
 	const filter = source.slice(start, source.indexOf('\n}\n', start));
-	assert.match(filter, /supabase\.rpc\('blocked_with_me', \{/);
+	assert.match(filter, /supabase\.rpc\('visible_people', \{/);
 	assert.doesNotMatch(filter, /user_blocks\)/, 'the table shows only the viewer\'s own blocks');
 	assert.match(filter, /if \(error\) throw dbError\(error\);/);
 	assert.doesNotMatch(filter, /if \(error\) return/);
 
 	const hydrateStart = source.indexOf('async function hydratePeopleSuggestions(');
 	const hydrate = source.slice(hydrateStart, source.indexOf('\n}\n', hydrateStart));
-	before(hydrate, 'await filterOutBlocked(ids)', ".from('user_profiles')");
+	before(hydrate, 'await keepVisiblePeople(ids)', ".from('user_profiles')");
 	for (const name of ['searchPeople', 'fetchSuggestedPeople']) {
 		assert.match(body(name), /hydratePeopleSuggestions\(/, name);
 		assert.doesNotMatch(body(name), /hydratePeopleSuggestions\([^)]*\)\.catch/, name);

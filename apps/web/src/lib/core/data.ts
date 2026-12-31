@@ -9367,27 +9367,27 @@ export async function fetchMyDiscoverableArea(): Promise<string | null> {
 	return (data as string | null) ?? null;
 }
 
-/// The server's cap on `blocked_with_me`'s id list (migration 20280807100000).
-const BLOCKED_WITH_ME_MAX_IDS = 500;
+/// The server's cap on `visible_people`'s id list (migration 20280807100000).
+const VISIBLE_PEOPLE_MAX_IDS = 500;
 
-/// The subset of `candidateIds` with no block between them and the viewer, in
-/// either direction. `blocked_with_me` is a definer read that answers for the
-/// caller only: the owner-read policy on user_blocks shows a client its own
-/// blocks and never who blocked it, so reading the table here left a runner
-/// able to find someone who had blocked them (decisions § 3643). A read that
-/// fails throws: the callers show their Retry row and no one, since keeping
-/// every candidate would show a blocked person (decisions § 3620).
-async function filterOutBlocked(candidateIds: string[]): Promise<string[]> {
-	if (candidateIds.length === 0) return candidateIds;
-	const blocked = new Set<string>();
-	for (let i = 0; i < candidateIds.length; i += BLOCKED_WITH_ME_MAX_IDS) {
-		const { data, error } = await supabase.rpc('blocked_with_me', {
-			p_user_ids: candidateIds.slice(i, i + BLOCKED_WITH_ME_MAX_IDS),
+/// The subset of `candidateIds` the viewer may be shown: no block between them
+/// in either direction, and an account that exists and is not hidden.
+/// `visible_people` is a definer read that answers for the caller only: the
+/// owner-read policy on user_blocks shows a client its own blocks and never
+/// who blocked it, so reading the table here left a runner able to find
+/// someone who had blocked them (decisions § 3643). Only an id the server
+/// returned is kept, and a read that fails throws: the callers show their
+/// Retry row and no one (decisions § 3620).
+async function keepVisiblePeople(candidateIds: string[]): Promise<string[]> {
+	const visible = new Set<string>();
+	for (let i = 0; i < candidateIds.length; i += VISIBLE_PEOPLE_MAX_IDS) {
+		const { data, error } = await supabase.rpc('visible_people', {
+			p_user_ids: candidateIds.slice(i, i + VISIBLE_PEOPLE_MAX_IDS),
 		});
 		if (error) throw dbError(error);
-		for (const row of data ?? []) blocked.add(row.user_id);
+		for (const row of data ?? []) visible.add(row.user_id);
 	}
-	return candidateIds.filter((id) => !blocked.has(id));
+	return candidateIds.filter((id) => visible.has(id));
 }
 
 async function hydratePeopleSuggestions(
@@ -9402,7 +9402,7 @@ async function hydratePeopleSuggestions(
 	// and suggestions funnel through this single hydrate step, so the filter
 	// lives here (matches the "keep block additions in one place" note on the
 	// user_blocks migration).
-	const visibleIds = viewerId ? await filterOutBlocked(ids) : ids;
+	const visibleIds = viewerId ? await keepVisiblePeople(ids) : ids;
 	if (visibleIds.length === 0) return [];
 	const [profilesRes, countsRes, followsRes] = await Promise.all([
 		queryChunked(visibleIds, (part) =>
@@ -10200,11 +10200,15 @@ export async function unlikeRunComment(commentId: string): Promise<boolean> {
 
 /// Resolve mentioned handles to profile ids, so a comment can link the ones
 /// that name a real runner and leave the rest as plain text. Handles are
-/// stored lowercase (decisions § 269), so the lookup is an exact match.
+/// stored lowercase (decisions § 269), so the lookup is an exact match. A
+/// handle whose runner has a block with the viewer, either way, stays plain
+/// text like one nobody has, and so does every handle when that cannot be
+/// checked (decisions § 3643).
 export async function resolveMentionHandles(handles: string[]): Promise<Map<string, string>> {
 	const out = new Map<string, string>();
 	const wanted = Array.from(new Set(handles.map((h) => h.toLowerCase()))).slice(0, 200);
 	let rows: { id: string; handle: string | null }[];
+	let visible: Set<string>;
 	try {
 		rows = await readChunked(wanted, async (part) => {
 			const { data, error } = await supabase
@@ -10214,11 +10218,12 @@ export async function resolveMentionHandles(handles: string[]): Promise<Map<stri
 			if (error) throw dbError(error);
 			return data ?? [];
 		});
+		visible = new Set(await keepVisiblePeople(rows.map((r) => r.id)));
 	} catch (error) {
 		console.error('resolveMentionHandles failed', error);
 		return out;
 	}
-	for (const row of rows) if (row.handle) out.set(row.handle, row.id);
+	for (const row of rows) if (row.handle && visible.has(row.id)) out.set(row.handle, row.id);
 	return out;
 }
 

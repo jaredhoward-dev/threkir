@@ -343,7 +343,7 @@ test.describe('failed reads are told, not drawn as empty', () => {
 		await page.goto('/social?tab=people');
 		const search = page.getByPlaceholder('Search runners by name');
 		await expect(search).toBeVisible({ timeout: 10_000 });
-		const release = await failUntilReleased(mockRoute, page, 'rpc/blocked_with_me', '', 'POST');
+		const release = await failUntilReleased(mockRoute, page, 'rpc/visible_people', '', 'POST');
 		await search.fill('Alex');
 		const error = page.getByTestId('people-search-error');
 		await expect(error).toBeVisible({ timeout: 10_000 });
