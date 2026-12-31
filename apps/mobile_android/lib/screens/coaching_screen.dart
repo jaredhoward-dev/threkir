@@ -522,7 +522,6 @@ class _CoachingScreenState extends State<CoachingScreen> {
   }
 
   Widget _pendingRow(PendingCoachInvite inv, AppLocalizations l10n) {
-    final theme = Theme.of(context);
     // The three actions sit under the invite rather than in a ListTile's
     // trailing slot, which at 2x left the title a few dp.
     return ListCard.row(
@@ -542,10 +541,15 @@ class _CoachingScreenState extends State<CoachingScreen> {
           icon: const Icon(Icons.ios_share),
           onPressed: () => _shareLink(inv.inviteToken),
         ),
-        IconButton(
-          tooltip: l10n.coachingRevoke,
-          icon: Icon(Icons.delete_outline, color: theme.colorScheme.error),
-          onPressed: () => _revoke(inv),
+        AppMenuButton(
+          actions: [
+            AppBarAction(
+              icon: const Icon(Icons.delete_outline),
+              label: l10n.coachingRevoke,
+              destructive: true,
+              onPressed: () => _revoke(inv),
+            ),
+          ],
         ),
       ],
     );
