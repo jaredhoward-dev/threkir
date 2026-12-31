@@ -11,7 +11,7 @@ export const GET: RequestHandler = async ({ params }) => {
 	// renderBadgeOgPng falls back to a generic branded card when the badge
 	// can't be loaded (private / deleted / never existed), so a missing badge
 	// yields a 200 image, never a 404 — an unfurl must never break.
-	const png = await renderBadgeOgPng(
+	const { png, unread } = await renderBadgeOgPng(
 		params.id,
 		PUBLIC_SUPABASE_URL && PUBLIC_SUPABASE_ANON_KEY
 			? { supabaseUrl: PUBLIC_SUPABASE_URL, supabaseAnonKey: PUBLIC_SUPABASE_ANON_KEY }
@@ -22,7 +22,9 @@ export const GET: RequestHandler = async ({ params }) => {
 			'content-type': 'image/png',
 			// 5-min cache so a public→private flip propagates to the unfurl
 			// within minutes (matches the share-run Lambda TTL).
-			'cache-control': 'public, max-age=300, s-maxage=300, stale-while-revalidate=60',
+			'cache-control': unread
+				? 'no-store'
+				: 'public, max-age=300, s-maxage=300, stale-while-revalidate=60',
 		},
 	});
 };

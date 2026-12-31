@@ -25,8 +25,7 @@ declare const __SPA_SHELL_HTML__: string;
 
 const CACHE_CONTROL = 'public, max-age=300, s-maxage=300, stale-while-revalidate=60';
 
-// A 503 here is an unexpected throw, and it is the ONE response on these
-// behaviours that must not carry the window above. Cached for five minutes at
+// What a failure answers must not carry the window above. Cached for five minutes at
 // the edge, a transient failure becomes a five-minute outage for every viewer
 // who shares a cache node with the request that tripped it (decisions § 969).
 const NO_STORE = 'no-store';
@@ -81,6 +80,15 @@ async function handleHtml(id: string, config: HtmlConfig): Promise<LambdaFunctio
 		supabaseUrl: config.supabaseUrl,
 		supabaseAnonKey: config.supabaseAnonKey,
 	});
+	if (lookup.unread) {
+		// The shell as it is: no "not found" and no noindex, which a crawler
+		// would keep. The app asks again from the reader's own browser.
+		return {
+			statusCode: 503,
+			headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': NO_STORE },
+			body: __SPA_SHELL_HTML__,
+		};
+	}
 	if (!lookup.badge) {
 		return {
 			statusCode: 404,
@@ -106,7 +114,7 @@ async function handlePng(
 	id: string,
 	config: { supabaseUrl: string; supabaseAnonKey: string },
 ): Promise<LambdaFunctionURLResult> {
-	const png = await renderBadgeOgPng(
+	const { png, unread } = await renderBadgeOgPng(
 		id,
 		config.supabaseUrl && config.supabaseAnonKey
 			? { supabaseUrl: config.supabaseUrl, supabaseAnonKey: config.supabaseAnonKey }
@@ -115,7 +123,7 @@ async function handlePng(
 	return {
 		statusCode: 200,
 		isBase64Encoded: true,
-		headers: { 'content-type': 'image/png', 'cache-control': CACHE_CONTROL },
+		headers: { 'content-type': 'image/png', 'cache-control': unread ? NO_STORE : CACHE_CONTROL },
 		body: png.toString('base64'),
 	};
 }
