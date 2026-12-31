@@ -21,20 +21,23 @@
 -- 5. Once only: when the plan is started over, what a pause_return ease wrote
 --    is put back where nobody has changed it since, and the occurrence key is
 --    freed. A workout that was changed belongs to whoever changed it: it is
---    left alone and remembered in private.pause_eased_workouts, and no ease
---    for the same layoff touches it again, whichever app asks. A restart
+--    left alone and remembered in private.pause_eased_workouts, and
+--    apply_plan_adjustment leaves it out of any later ease for the same
+--    layoff, whichever app asks. A restart
 --    copies the plan by the same rule.
 -- 6. revert_plan_adjustment locks the plan before the adjustment, the order
 --    apply_plan_adjustment and the trigger here use; the other way round
 --    deadlocks with a shift. It also leaves a workout whose steps or time were
 --    added since, as 5 does.
 --
+-- 7. shift_training_plan moves the plan row before its workouts, so 4 judges an
+--    eased week on the days it was run.
+--
 -- Clients ask plan_return_state for 4 and 5, so the rule has one copy and
 -- reads every run the account has, not the few a screen loaded.
 --
--- Locks: functions, comments, one empty table (its foreign key locks
--- plan_workouts for a moment) and one trigger on plan_adjustments, under a
--- lock_timeout. No row is rewritten.
+-- Locks: functions, comments and one empty table (its foreign key locks
+-- plan_workouts for a moment), under a lock_timeout. No row is rewritten.
 
 set local lock_timeout = '5s';
 
@@ -265,40 +268,10 @@ end;
 $$;
 
 comment on function public.plan_return_state(uuid) is
-  'For the runner''s own plan: whether the layoff it was started over after is spent, and the workouts already eased for it.';
+  'For the runner''s own plan: whether the layoff stored on its row, which it was started over after, is spent (this says nothing of a newer kept break), and the workouts already eased since its newest pause.';
 
 revoke execute on function public.plan_return_state(uuid) from public, anon;
 grant execute on function public.plan_return_state(uuid) to authenticated;
-
--- An app that does not ask plan_return_state would ease them again.
-create function private.refuse_second_pause_ease()
-returns trigger
-language plpgsql
-security definer
-set search_path = ''
-as $$
-declare
-  v_plan public.training_plans%rowtype;
-  v_eased uuid[];
-begin
-  select * into v_plan from public.training_plans tp where tp.id = new.plan_id;
-  v_eased := private.already_eased(v_plan);
-  if exists (
-    select 1 from jsonb_array_elements(new.changes) e
-    where (e.value ->> 'workout_id')::uuid = any (v_eased)
-  ) then
-    raise exception using errcode = 'PADJ3', message = 'stale';
-  end if;
-  return new;
-end;
-$$;
-
-revoke execute on function private.refuse_second_pause_ease() from public, anon, authenticated;
-
-create trigger plan_adjustments_refuse_second_pause_ease
-  before insert on public.plan_adjustments
-  for each row when (new.trigger = 'pause_return')
-  execute function private.refuse_second_pause_ease();
 
 -- A workout as it was before any pause_return ease still standing on it. The
 -- ease wrote the distance and cleared the steps and the time, so all three
@@ -381,6 +354,13 @@ begin
     and wo.id <> all (v_restored)
   group by wo.id
   on conflict (workout_id) do update set eased_at = excluded.eased_at;
+
+  update public.plan_adjustments pa
+  set occurrence_key = 'pause_return:started_over:' || pa.id::text
+  where pa.plan_id = p_plan_id
+    and pa.trigger = 'pause_return'
+    and pa.changes #> '{0,before}' = pa.changes #> '{0,after}'
+    and pa.occurrence_key not like 'pause\_return:started\_over:%';
 
   for v_adj in
     update public.plan_adjustments pa
@@ -659,6 +639,480 @@ begin
   end loop;
 
   return new_plan_id;
+end;
+$$;
+
+-- From 20280806100000. A pause_return leaves out the workouts already eased for
+-- the same layoff and applies the rest: a released app cannot know them, and a
+-- refusal would have it ask again on every visit, ahead of every other
+-- adjustment. With none left the key is recorded as settled, by a row that
+-- changes nothing, already put back, and dated with the plan so that it is
+-- never the newest one a client shows.
+create or replace function public.apply_plan_adjustment(
+  p_plan_id uuid,
+  p_trigger text,
+  p_week_index integer,
+  p_occurrence_key text,
+  p_changes jsonb
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  caller uuid := auth.uid();
+  v_owner uuid;
+  v_start date;
+  v_end date;
+  v_status text;
+  v_is_template boolean;
+  v_existing uuid;
+  v_tz text;
+  v_today date;
+  ch jsonb;
+  side jsonb;
+  r record;
+  v_id uuid;
+  v_before_date date;
+  v_after_date date;
+  v_before_kind text;
+  v_after_kind text;
+  v_before_m numeric;
+  v_after_m numeric;
+  v_week_start date;
+  v_sum_before numeric := 0;
+  v_sum_after numeric := 0;
+  v_retargeted boolean;
+  v_day_before uuid;
+  v_from uuid;
+  v_carry jsonb;
+  v_sources uuid[] := '{}';
+  v_ids uuid[] := '{}';
+  v_left text[] := '{}';
+  v_landed text[] := '{}';
+  v_stored jsonb := '[]'::jsonb;
+  v_new uuid;
+  v_eased uuid[] := '{}';
+  v_settled jsonb := '[]'::jsonb;
+  seen uuid[] := '{}';
+begin
+  if caller is null then
+    raise exception using
+      errcode = 'insufficient_privilege',
+      message = 'apply_plan_adjustment: not authenticated';
+  end if;
+
+  select tp.user_id, tp.start_date, tp.end_date, tp.status, tp.is_template
+    into v_owner, v_start, v_end, v_status, v_is_template
+  from public.training_plans tp
+  where tp.id = p_plan_id
+  for update;
+  if not found or v_owner is distinct from caller then
+    raise exception using
+      errcode = 'insufficient_privilege',
+      message = 'apply_plan_adjustment: not the plan owner';
+  end if;
+
+  select pa.id into v_existing
+  from public.plan_adjustments pa
+  where pa.plan_id = p_plan_id and pa.occurrence_key = p_occurrence_key;
+  if found then
+    return v_existing;
+  end if;
+
+  if not public.is_pro() then
+    raise exception using errcode = 'PADJ1', message = 'pro_required';
+  end if;
+
+  if v_status <> 'active' or v_is_template then
+    raise exception using
+      errcode = 'invalid_parameter_value',
+      message = 'apply_plan_adjustment: the plan is not active';
+  end if;
+  if p_trigger is null
+     or p_trigger not in ('missed_session', 'missed_long_run', 'missed_days', 'pause_return') then
+    raise exception using
+      errcode = 'invalid_parameter_value',
+      message = 'apply_plan_adjustment: unknown trigger';
+  end if;
+  if p_occurrence_key is null or char_length(p_occurrence_key) not between 1 and 120 then
+    raise exception using
+      errcode = 'invalid_parameter_value',
+      message = 'apply_plan_adjustment: the occurrence key must be 1 to 120 characters';
+  end if;
+  if p_week_index is null or not exists (
+    select 1 from public.plan_weeks w where w.plan_id = p_plan_id and w.week_index = p_week_index
+  ) then
+    raise exception using
+      errcode = 'invalid_parameter_value',
+      message = 'apply_plan_adjustment: the plan has no such week';
+  end if;
+  if p_changes is null or jsonb_typeof(p_changes) <> 'array'
+     or jsonb_array_length(p_changes) not between 1 and 20 then
+    raise exception using
+      errcode = 'invalid_parameter_value',
+      message = 'apply_plan_adjustment: changes must be a list of 1 to 20';
+  end if;
+
+  select us.prefs ->> 'time_zone' into v_tz
+  from public.user_settings us
+  where us.user_id = caller;
+  v_today := private.athlete_local_date(v_tz, now());
+  if v_tz is null then
+    v_today := v_today - 1;
+  end if;
+
+  if p_trigger = 'pause_return' then
+    select private.already_eased(tp) into v_eased
+    from public.training_plans tp where tp.id = p_plan_id;
+  end if;
+
+  set constraints public.plan_workouts_one_per_day deferred;
+
+  for ch in select value from jsonb_array_elements(p_changes) loop
+    if jsonb_typeof(ch) <> 'object'
+       or jsonb_typeof(ch->'workout_id') is distinct from 'string'
+       or jsonb_typeof(ch->'reason') is distinct from 'string'
+       or char_length(ch->>'reason') not between 1 and 40
+       or jsonb_typeof(ch->'before') is distinct from 'object'
+       or jsonb_typeof(ch->'after') is distinct from 'object' then
+      raise exception using
+        errcode = 'invalid_parameter_value',
+        message = 'apply_plan_adjustment: every change needs a workout_id, a reason, a before and an after';
+    end if;
+    foreach side in array array[ch->'before', ch->'after'] loop
+      if jsonb_typeof(side->'scheduled_date') is distinct from 'string'
+         or jsonb_typeof(side->'kind') is distinct from 'string'
+         or not (side ? 'target_distance_m')
+         or jsonb_typeof(side->'target_distance_m') not in ('number', 'null') then
+        raise exception using
+          errcode = 'invalid_parameter_value',
+          message = 'apply_plan_adjustment: before and after each need scheduled_date, kind and target_distance_m';
+      end if;
+    end loop;
+
+    begin
+      v_id := (ch->>'workout_id')::uuid;
+      v_before_date := (ch->'before'->>'scheduled_date')::date;
+      v_after_date := (ch->'after'->>'scheduled_date')::date;
+      v_before_kind := ch->'before'->>'kind';
+      v_after_kind := (ch->'after'->>'kind')::public.workout_kind::text;
+      v_before_m := round((ch->'before'->>'target_distance_m')::numeric, 2);
+      v_after_m := round((ch->'after'->>'target_distance_m')::numeric, 2);
+    exception when invalid_text_representation or datetime_field_overflow or invalid_datetime_format then
+      raise exception using
+        errcode = 'invalid_parameter_value',
+        message = 'apply_plan_adjustment: a change holds a value that is not an id, a date, a kind or a distance';
+    end;
+
+    if v_id = any (seen) then
+      raise exception using
+        errcode = 'invalid_parameter_value',
+        message = format('apply_plan_adjustment: workout %s is changed twice', v_id);
+    end if;
+    seen := seen || v_id;
+
+    select wo.*, w.week_index, w.phase
+      into r
+    from public.plan_workouts wo
+    join public.plan_weeks w on w.id = wo.week_id
+    where wo.id = v_id and w.plan_id = p_plan_id
+    for update of wo;
+    if not found then
+      raise exception using
+        errcode = 'invalid_parameter_value',
+        message = format('apply_plan_adjustment: workout %s is not in the plan', v_id);
+    end if;
+
+    if v_id = any (v_eased) then
+      v_settled := v_settled || jsonb_build_array(jsonb_build_object(
+        'workout_id', v_id,
+        'reason', ch->>'reason',
+        'before', jsonb_build_object(
+          'scheduled_date', r.scheduled_date, 'kind', r.kind, 'target_distance_m', r.target_distance_m),
+        'after', jsonb_build_object(
+          'scheduled_date', r.scheduled_date, 'kind', r.kind, 'target_distance_m', r.target_distance_m),
+        'restore', '{}'::jsonb));
+      continue;
+    end if;
+
+    if r.scheduled_date <> v_before_date
+       or r.kind::text <> v_before_kind
+       or r.target_distance_m is distinct from v_before_m
+       or r.completed_run_id is not null or r.manually_completed
+       or r.skipped_at is not null then
+      raise exception using errcode = 'PADJ3', message = 'stale';
+    end if;
+
+    if v_before_date < v_today or v_after_date < v_today then
+      raise exception using
+        errcode = 'invalid_parameter_value',
+        message = format('apply_plan_adjustment: workout %s is in the past', v_id);
+    end if;
+    if r.phase in ('taper', 'race') then
+      raise exception using
+        errcode = 'invalid_parameter_value',
+        message = format('apply_plan_adjustment: workout %s is in a taper or race week', v_id);
+    end if;
+    if v_before_kind = 'race' or v_after_kind = 'race' then
+      raise exception using
+        errcode = 'invalid_parameter_value',
+        message = format('apply_plan_adjustment: workout %s is a race', v_id);
+    end if;
+    if v_before_date = v_end or v_after_date = v_end then
+      raise exception using
+        errcode = 'invalid_parameter_value',
+        message = format('apply_plan_adjustment: workout %s is on the plan''s last day', v_id);
+    end if;
+    v_week_start := v_start + r.week_index * 7;
+    if v_after_date < v_week_start or v_after_date > least(v_week_start + 6, v_end) then
+      raise exception using
+        errcode = 'invalid_parameter_value',
+        message = format('apply_plan_adjustment: workout %s leaves its plan week', v_id);
+    end if;
+    if v_after_m is not null and (v_after_m < 0 or v_after_m = 'NaN'::numeric) then
+      raise exception using
+        errcode = 'invalid_parameter_value',
+        message = format('apply_plan_adjustment: workout %s has a distance below zero', v_id);
+    end if;
+
+    if (v_before_kind = 'rest' or coalesce(v_before_m, 0) = 0)
+       and v_after_kind <> v_before_kind
+       and v_after_kind not in ('rest', 'easy') then
+      raise exception using
+        errcode = 'invalid_parameter_value',
+        message = format('apply_plan_adjustment: workout %s has no distance to give and cannot become a harder session', v_id);
+    end if;
+    v_from := null;
+    v_carry := null;
+    if ch ? 'structure_from' and jsonb_typeof(ch->'structure_from') <> 'null' then
+      begin
+        v_from := (ch->>'structure_from')::uuid;
+      exception when invalid_text_representation then
+        v_from := null;
+      end;
+      if v_from is null or jsonb_typeof(ch->'structure_from') <> 'string' then
+        raise exception using
+          errcode = 'invalid_parameter_value',
+          message = format('apply_plan_adjustment: workout %s names a session that is not an id', v_id);
+      end if;
+      if v_from = any (v_sources) then
+        raise exception using
+          errcode = 'invalid_parameter_value',
+          message = format('apply_plan_adjustment: session %s is taken twice', v_from);
+      end if;
+      v_sources := v_sources || v_from;
+      if v_from = v_id or v_after_kind = v_before_kind
+         or v_after_kind not in ('tempo', 'interval', 'marathon_pace') then
+        raise exception using
+          errcode = 'invalid_parameter_value',
+          message = format('apply_plan_adjustment: workout %s takes a session without becoming a key session', v_id);
+      end if;
+      select jsonb_build_object(
+          'distance_m', fit.distance_m,
+          'target_duration_seconds', case when fit.distance_m = src.target_distance_m
+            then src.target_duration_seconds end,
+          'structure', fit.structure,
+          'pace_zone', src.pace_zone,
+          'target_pace_sec_per_km', src.target_pace_sec_per_km,
+          'target_pace_end_sec_per_km', src.target_pace_end_sec_per_km,
+          'target_pace_tolerance_sec', src.target_pace_tolerance_sec,
+          'target_hr_min_bpm', src.target_hr_min_bpm,
+          'target_hr_max_bpm', src.target_hr_max_bpm,
+          'target_rpe_min', src.target_rpe_min,
+          'target_rpe_max', src.target_rpe_max)
+        into v_carry
+      from public.plan_workouts src
+      cross join lateral private.shorter_session(
+        src.structure, src.target_distance_m, r.target_distance_m) fit
+      where src.id = v_from
+        and src.week_id = r.week_id
+        and src.scheduled_date < v_after_date
+        and src.scheduled_date < v_today + case when v_tz is null then 2 else 0 end
+        and src.completed_run_id is null
+        and not src.manually_completed
+        and src.skipped_at is null
+        and src.kind::text = v_after_kind
+        and fit.distance_m is not null
+      for share of src;
+      if v_carry is null then
+        raise exception using errcode = 'PADJ3', message = 'stale';
+      end if;
+      v_after_m := (v_carry->>'distance_m')::numeric;
+    end if;
+    if v_after_date <> v_before_date then
+      v_ids := v_ids || v_id;
+      v_left := v_left || (r.week_id::text || ' ' || v_before_date::text);
+      v_landed := v_landed || (r.week_id::text || ' ' || v_after_date::text);
+    end if;
+
+    v_sum_before := v_sum_before + coalesce(v_before_m, 0);
+    v_sum_after := v_sum_after + coalesce(v_after_m, 0);
+
+    v_day_before := null;
+    if r.kind = 'long' then
+      select p.id into v_day_before
+      from public.plan_workouts p
+      join public.plan_weeks pw on pw.id = p.week_id
+      where pw.plan_id = p_plan_id
+        and p.scheduled_date = r.scheduled_date - 1
+        and p.advice = 'back_to_back'
+        and p.id <> v_id
+      limit 1;
+    end if;
+
+    v_retargeted := v_after_kind <> v_before_kind or v_after_m is distinct from v_before_m;
+
+    update public.plan_workouts set
+      scheduled_date = v_after_date,
+      kind = v_after_kind::public.workout_kind,
+      target_distance_m = v_after_m,
+      target_duration_seconds = case when v_retargeted then null else target_duration_seconds end,
+      structure = case when v_retargeted then null else structure end,
+      pace_zone = case when v_after_kind <> v_before_kind then null else pace_zone end,
+      target_pace_sec_per_km = case when v_after_kind <> v_before_kind then null else target_pace_sec_per_km end,
+      target_pace_end_sec_per_km = case when v_after_kind <> v_before_kind then null else target_pace_end_sec_per_km end,
+      target_pace_tolerance_sec = case when v_after_kind <> v_before_kind then null else target_pace_tolerance_sec end,
+      target_hr_min_bpm = case when v_after_kind <> v_before_kind then null else target_hr_min_bpm end,
+      target_hr_max_bpm = case when v_after_kind <> v_before_kind then null else target_hr_max_bpm end,
+      target_rpe_min = case when v_after_kind <> v_before_kind then null else target_rpe_min end,
+      target_rpe_max = case when v_after_kind <> v_before_kind then null else target_rpe_max end
+    where id = v_id;
+
+    if v_carry is not null then
+      update public.plan_workouts set
+        target_duration_seconds = (v_carry->>'target_duration_seconds')::integer,
+        structure = nullif(v_carry->'structure', 'null'::jsonb),
+        pace_zone = v_carry->>'pace_zone',
+        target_pace_sec_per_km = (v_carry->>'target_pace_sec_per_km')::integer,
+        target_pace_end_sec_per_km = (v_carry->>'target_pace_end_sec_per_km')::integer,
+        target_pace_tolerance_sec = (v_carry->>'target_pace_tolerance_sec')::integer,
+        target_hr_min_bpm = (v_carry->>'target_hr_min_bpm')::integer,
+        target_hr_max_bpm = (v_carry->>'target_hr_max_bpm')::integer,
+        target_rpe_min = (v_carry->>'target_rpe_min')::integer,
+        target_rpe_max = (v_carry->>'target_rpe_max')::integer
+      where id = v_id;
+    end if;
+
+    v_stored := v_stored || jsonb_build_array(jsonb_build_object(
+      'workout_id', v_id,
+      'reason', ch->>'reason',
+      'before', jsonb_build_object(
+        'scheduled_date', v_before_date, 'kind', v_before_kind, 'target_distance_m', v_before_m),
+      'after', jsonb_build_object(
+        'scheduled_date', v_after_date, 'kind', v_after_kind, 'target_distance_m', v_after_m),
+      'restore', jsonb_build_object(
+        'target_duration_seconds', r.target_duration_seconds,
+        'structure', private.savable_workout_structure(r.structure),
+        'pace_zone', r.pace_zone,
+        'target_pace_sec_per_km', r.target_pace_sec_per_km,
+        'target_pace_end_sec_per_km', r.target_pace_end_sec_per_km,
+        'target_pace_tolerance_sec', r.target_pace_tolerance_sec,
+        'target_hr_min_bpm', r.target_hr_min_bpm,
+        'target_hr_max_bpm', r.target_hr_max_bpm,
+        'target_rpe_min', r.target_rpe_min,
+        'target_rpe_max', r.target_rpe_max,
+        'advice', r.advice,
+        'advised_day_before', v_day_before)
+    ) || case when v_from is null then '{}'::jsonb
+         else jsonb_build_object('structure_from', v_from) end);
+  end loop;
+
+  if v_sum_after > v_sum_before then
+    raise exception using
+      errcode = 'invalid_parameter_value',
+      message = 'apply_plan_adjustment: the changes add distance';
+  end if;
+
+  for i in 1 .. coalesce(array_length(v_ids, 1), 0) loop
+    if not (v_landed[i] = any (v_left)) then
+      raise exception using
+        errcode = 'invalid_parameter_value',
+        message = format('apply_plan_adjustment: workout %s moves onto a day no other change frees', v_ids[i]);
+    end if;
+  end loop;
+
+  set constraints public.plan_workouts_one_per_day immediate;
+
+  if jsonb_array_length(v_stored) = 0 then
+    insert into public.plan_adjustments
+      (plan_id, user_id, trigger, week_index, occurrence_key, changes, created_at, reverted_at, restored_count)
+    select tp.id, caller, p_trigger, p_week_index, p_occurrence_key, v_settled, tp.created_at, tp.created_at, 0
+    from public.training_plans tp
+    where tp.id = p_plan_id
+    returning id into v_new;
+    return v_new;
+  end if;
+
+  insert into public.plan_adjustments (plan_id, user_id, trigger, week_index, occurrence_key, changes)
+  values (p_plan_id, caller, p_trigger, p_week_index, p_occurrence_key, v_stored)
+  returning id into v_new;
+  perform private.notify_coach_of_plan_adjustment(p_plan_id);
+  return v_new;
+end;
+$$;
+
+-- From 20270902000001, with the plan row moved before its workouts: the trigger
+-- on it asks whether the eased week is over, which only the old days can say.
+create or replace function public.shift_training_plan(
+  p_plan_id uuid,
+  p_days integer,
+  p_shift_following boolean default false
+)
+returns void
+language plpgsql
+security invoker
+set search_path = public
+as $$
+declare
+  plan_row training_plans%rowtype;
+  target record;
+begin
+  if auth.uid() is null then
+    raise exception 'shift_training_plan: not authenticated';
+  end if;
+  if p_days is null or abs(p_days) > 366 then
+    raise exception 'shift_training_plan: shift must be between -366 and 366 days';
+  end if;
+
+  select * into plan_row
+  from training_plans
+  where id = p_plan_id and user_id = auth.uid()
+  for update;
+  if not found then
+    raise exception 'shift_training_plan: plan % not found', p_plan_id;
+  end if;
+  if p_days = 0 then
+    return;
+  end if;
+
+  for target in
+    select tp.id
+    from training_plans tp
+    where tp.id = p_plan_id
+       or (p_shift_following
+           and tp.user_id = auth.uid()
+           and tp.status = 'active'
+           and not tp.is_template
+           and tp.start_date > plan_row.end_date)
+    order by
+      case when p_days > 0 then tp.start_date end desc,
+      case when p_days < 0 then tp.start_date end asc
+  loop
+    update training_plans
+    set start_date = start_date + p_days,
+        end_date = end_date + p_days,
+        updated_at = now()
+    where id = target.id;
+
+    set constraints plan_workouts_one_per_day deferred;
+    update plan_workouts wo
+    set scheduled_date = wo.scheduled_date + p_days
+    from plan_weeks w
+    where wo.week_id = w.id and w.plan_id = target.id;
+    set constraints plan_workouts_one_per_day immediate;
+  end loop;
 end;
 $$;
 

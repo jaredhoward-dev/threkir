@@ -8,7 +8,7 @@
 -- has two easy runs of 6 km ahead, so moving it by 42 starts it over today.
 
 begin;
-select plan(67);
+select plan(76);
 
 create function pg_temp.runner(p_n int) returns uuid language sql immutable as $$
   select ('ad7ad7ad-0000-0000-0000-0000000001' || lpad(p_n::text, 2, '0'))::uuid;
@@ -81,7 +81,9 @@ insert into plr_case values
   (29, 'active', 28, 0, null, null),
   (30, 'active', null, null, 30, 0),
   (31, 'abandoned', 28, 0, null, null),
-  (32, 'active', 28, 9, null, null);
+  (32, 'active', 28, 9, null, null),
+  (33, 'active', 28, 9, null, null),
+  (34, 'active', 28, 0, null, null);
 
 select pg_temp.settings(n, kept_days, kept_ago) from plr_case;
 insert into training_plans (id, user_id, name, goal_event, goal_distance_m, start_date, end_date, days_per_week, status,
@@ -291,7 +293,33 @@ set local role authenticated;
 select is((select eased_workout_ids from plan_return_state(pg_temp.the_plan(21))), array[pg_temp.workout(21, 1)],
   'and only their run is named as eased for this layoff');
 reset role;
-select throws_ok($$ select pg_temp.ease(21) $$, 'PADJ3', 'stale', 'an app that asks to ease it again is refused');
+select isnt(pg_temp.ease(21), null, 'an app that asks to ease both is answered');
+select is(pg_temp.metres(21), array[8000, 3000]::numeric[], 'by easing the other run only');
+select is(
+  (select array_agg(e.value ->> 'workout_id') from plan_adjustments pa, jsonb_array_elements(pa.changes) e
+   where pa.plan_id = pg_temp.the_plan(21) and pa.reverted_at is null),
+  array[pg_temp.workout(21, 2)::text], 'which is all the change says');
+
+select pg_temp.ease(34);
+update plan_workouts set target_distance_m = 8000 where week_id = pg_temp.the_week(34);
+select pg_temp.act_as(34);
+set local role authenticated;
+do $$ begin perform shift_training_plan(pg_temp.the_plan(34), 42); end $$;
+reset role;
+select isnt(pg_temp.ease(34), null, 'with nothing left to ease it is answered too');
+select is(pg_temp.metres(34), array[8000, 8000]::numeric[], 'and nothing changes');
+select is(
+  (select array[(pa.reverted_at is not null)::text, pa.restored_count::text, (pa.created_at = tp.created_at)::text]
+   from plan_adjustments pa join training_plans tp on tp.id = pa.plan_id
+   where pa.plan_id = pg_temp.the_plan(34) and pa.occurrence_key = 'pause_return:' || pg_temp.the_plan(34) || ':w6'),
+  array['true', '0', 'true'], 'the week is settled, so other adjustments get their turn');
+select is(pg_temp.ease(34), (select id from plan_adjustments where plan_id = pg_temp.the_plan(34) and occurrence_key like '%:w6'),
+  'and asking again answers with it');
+set local role authenticated;
+do $$ begin perform shift_training_plan(pg_temp.the_plan(34), 1); end $$;
+reset role;
+select is((select count(*)::int from plan_adjustments where plan_id = pg_temp.the_plan(34) and occurrence_key like '%:w6'), 0,
+  'starting over frees a settled week for the next layoff');
 
 select pg_temp.act_as(22);
 set local role authenticated;
@@ -349,6 +377,20 @@ update plan_workouts set manually_completed = true, completed_at = now() where i
 update training_plans set start_date = pg_temp.today() where id in (pg_temp.the_plan(24), pg_temp.the_plan(32));
 select is(pg_temp.last_pause(24), array[null, null]::timestamptz[], 'an eased week with half its runs done spends the layoff');
 select isnt(pg_temp.last_pause(32), array[null, null]::timestamptz[], 'one with none done does not');
+
+-- Two of three run, then Shift dates: judged on the days before the move.
+insert into plan_workouts (id, week_id, scheduled_date, kind, target_distance_m)
+values (pg_temp.workout(33, 3), pg_temp.the_week(33), pg_temp.today() + 3, 'easy', 6000);
+select pg_temp.ease(33);
+update plan_workouts set scheduled_date = scheduled_date - 7 where week_id = pg_temp.the_week(33);
+update plan_workouts set manually_completed = true, completed_at = now() where id in (pg_temp.workout(33, 1), pg_temp.workout(33, 2));
+select pg_temp.act_as(33);
+set local role authenticated;
+do $$ begin perform shift_training_plan(pg_temp.the_plan(33), 42); end $$;
+reset role;
+select is(pg_temp.last_pause(33), array[null, null]::timestamptz[], 'an eased week two thirds run is behind them when the dates move');
+select is((select array_agg(scheduled_date order by id) from plan_workouts where week_id = pg_temp.the_week(33)),
+  array[pg_temp.today() + 36, pg_temp.today() + 37, pg_temp.today() + 38], 'and every run moves with the plan');
 
 -- Running again after the new start was chosen, before it begins.
 update training_plans set start_date = pg_temp.today() - 1 where id = pg_temp.the_plan(26);
