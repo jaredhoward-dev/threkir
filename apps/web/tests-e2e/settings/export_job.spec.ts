@@ -3,7 +3,7 @@ import type { Page, Route } from '@playwright/test';
 import { expect, test } from '../fixtures/test';
 
 import { USER_C_PRO } from '../fixtures/users';
-import { chooseEverything } from '../fixtures/download-my-data';
+import { chooseEverything, chooseRunsList } from '../fixtures/download-my-data';
 
 /**
  * /settings/account/data — the QUEUED Art 20 export rail, end to end against
@@ -173,6 +173,56 @@ test.describe('/settings/account/data — every state of the screen', () => {
 		// One filled button: Save. Download steps back to an outline.
 		await expect(save).toHaveClass(/btn-primary/);
 		await expect(page.getByTestId('download-my-data-button')).toHaveClass(/btn-outline/);
+	});
+
+	test('a list of my runs that fails beside a ready download stays as a line under it', async ({
+		page,
+		mockRoute
+	}) => {
+		const url = `${HUB_URL}/signed/threkir-everything.zip`;
+		await latestExportIs(page, () => ({
+			status: 'ready',
+			format: 'backup',
+			job_id: 'job-1',
+			url,
+			expires_in: 600,
+			count: 3,
+			total: 3,
+			complete: true,
+			finished_at: '2026-12-01T10:00:00Z'
+		}));
+		let failing = true;
+		await mockRoute(page, '**/rest/v1/runs*', async (route) => {
+			if (failing && route.request().method() === 'GET') {
+				await route.fulfill({
+					status: 500,
+					contentType: 'application/json',
+					body: JSON.stringify({ message: 'simulated runs read failure' })
+				});
+				return;
+			}
+			await route.fallback();
+		});
+		await page.goto('/settings/account/data');
+
+		const state = page.getByTestId('export-job-state');
+		await expect(state).toHaveAttribute('data-state', 'ready');
+		await chooseRunsList(page);
+
+		// The ready download keeps its card and its one filled button.
+		const line = page.getByTestId('list-export-failed');
+		await expect(line).toContainText(/Export failed:/);
+		await expect(line).toHaveAttribute('role', 'status');
+		await expect(state).toHaveAttribute('data-state', 'ready');
+		await expect(page.getByTestId('export-job-download')).toHaveAttribute('href', url);
+		await expect(page.locator('.toast-error')).toHaveCount(0);
+
+		failing = false;
+		const downloadPromise = page.waitForEvent('download');
+		await page.getByTestId('download-my-data-button').click();
+		await downloadPromise;
+		await expect(line).toHaveCount(0);
+		await expect(state).toHaveAttribute('data-state', 'ready');
 	});
 
 	test('a failed download says so, and Try again asks for a new one', async ({

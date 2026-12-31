@@ -237,15 +237,17 @@ test.describe('/settings/account/data — data export', () => {
 		});
 	});
 
-	test('Export All Runs (CSV) surfaces a failed read instead of downloading an empty file', async ({
-		page
+	test('A list of my runs that fails stays on the page with Try again, and a retry that works clears it', async ({
+		page,
+		mockRoute
 	}) => {
 		// `fetchRuns` returns [] on a read failure, so the CSV path used to
-		// hand the user a header-only CSV and no error at all —
-		// a failed export looked exactly like an empty history, on the
-		// surface whose whole job is getting your data out.
-		await page.route('**/rest/v1/runs*', async (route) => {
-			if (route.request().method() === 'GET') {
+		// hand the user a header-only CSV and no error at all. The failure
+		// then showed only as a toast, gone in seconds, while a failed
+		// Everything kept a card: both now use that card.
+		let failing = true;
+		await mockRoute(page, '**/rest/v1/runs*', async (route) => {
+			if (failing && route.request().method() === 'GET') {
 				await route.fulfill({
 					status: 500,
 					contentType: 'application/json',
@@ -257,17 +259,79 @@ test.describe('/settings/account/data — data export', () => {
 		});
 
 		await page.goto('/settings/account/data');
+		await expect(page.getByTestId('export-job-state')).toHaveCount(0);
 
-		let downloaded = false;
+		let downloads = 0;
 		page.on('download', () => {
-			downloaded = true;
+			downloads += 1;
 		});
 		await chooseRunsList(page);
 
-		await expect(page.locator('.toast-error')).toContainText(/Export failed:/, {
+		const state = page.getByTestId('export-job-state');
+		await expect(state).toHaveAttribute('data-state', 'failed', { timeout: 5_000 });
+		await expect(state).toHaveAttribute('role', 'status');
+		await expect(page.getByTestId('export-job-failed')).toContainText(/Export failed:/);
+		await expect(page.getByTestId('export-job-retry')).toHaveClass(/btn-primary/);
+		await expect(page.getByTestId('download-my-data-button')).toHaveClass(/btn-outline/);
+		await expect(page.getByTestId('download-my-data-button')).toHaveText(/Download/);
+		// The card is the one announcement: no toast repeats it.
+		await expect(page.locator('.toast-error')).toHaveCount(0);
+		expect(downloads).toBe(0);
+
+		// Still failing: Try again brings the same card back, with the focus.
+		await page.getByTestId('export-job-retry').click();
+		await expect(state).toHaveAttribute('data-state', 'failed', { timeout: 5_000 });
+		await expect(page.getByTestId('export-job-retry')).toBeFocused();
+		expect(downloads).toBe(0);
+
+		failing = false;
+		const downloadPromise = page.waitForEvent('download');
+		await page.getByTestId('export-job-retry').click();
+		const download = await downloadPromise;
+		expect(download.suggestedFilename()).toMatch(/^threkir-runs-\d{4}-\d{2}-\d{2}\.csv$/);
+		await expect(state).toHaveCount(0);
+		await expect(page.getByTestId('download-my-data-button')).toBeFocused();
+		await expect(page.getByTestId('download-my-data-button')).toHaveClass(/btn-primary/);
+	});
+
+	test('A failed list of my runs is cleared by asking for Everything', async ({
+		page,
+		context,
+		mockRoute
+	}) => {
+		await mockRoute(page, '**/rest/v1/runs*', async (route) => {
+			if (route.request().method() === 'GET') {
+				await route.fulfill({
+					status: 500,
+					contentType: 'application/json',
+					body: JSON.stringify({ message: 'simulated runs read failure' })
+				});
+				return;
+			}
+			await route.fallback();
+		});
+		const fakeSignedUrl = 'https://signed.example/runs/exports/after-list-failure?token=fake';
+		await mockRoute(page, '**/functions/v1/export-data', (route) =>
+			route.fulfill({
+				status: 200,
+				contentType: 'application/json',
+				body: JSON.stringify({ url: fakeSignedUrl, expires_in: 600, count: 12, format: 'backup' })
+			})
+		);
+		await context.route('**/runs/exports/**', (route) =>
+			route.fulfill({ status: 200, contentType: 'text/plain', body: 'fake-archive' })
+		);
+
+		await page.goto('/settings/account/data');
+		await chooseRunsList(page);
+		await expect(page.getByTestId('export-job-state')).toHaveAttribute('data-state', 'failed', {
 			timeout: 5_000
 		});
-		expect(downloaded).toBe(false);
+
+		const popupPromise = context.waitForEvent('page');
+		await chooseEverything(page);
+		await popupPromise;
+		await expect(page.getByTestId('export-job-state')).toHaveCount(0);
 	});
 
 	test('Cloud export (GPX zip) surfaces a server-side failure that stays with Try again', async ({

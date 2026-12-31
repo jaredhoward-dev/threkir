@@ -54,8 +54,10 @@
 	let pollTimer: ReturnType<typeof setTimeout> | null = null;
 	let pollFailures = 0;
 	let refused = $state<{ format: CloudExportFormat; reason: string } | null>(null);
+	let listFailed = $state<string | null>(null);
 	const building = $derived(job !== null && isCloudExportJobActive(job.status));
-	const screen = $derived(downloadScreen(job, refused !== null));
+	const refusal = $derived(listFailed ?? refused?.reason ?? null);
+	const screen = $derived(downloadScreen(job, refusal !== null));
 	const primary = $derived(downloadPrimary(screen));
 	const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
 
@@ -99,9 +101,14 @@
 	}
 
 	/// One row per run, read whole: `fetchAllRunRows` throws on a read that
-	/// failed or stopped short, so a part never downloads as the whole.
+	/// failed or stopped short, so a part never downloads as the whole. A
+	/// failure stays on the page like a refused Everything: in the failed card,
+	/// or on a line of its own beside a download that is ready.
 	async function handleExportCsv() {
+		if (starting) return;
 		starting = true;
+		refused = null;
+		listFailed = null;
 		try {
 			const rows = await fetchAllRunRows();
 			const csv = buildRunsCsv(rows, {
@@ -110,7 +117,7 @@
 			});
 			downloadFile(CSV_BYTE_ORDER_MARK + csv, exportFileName('runs', 'csv'), 'text/csv');
 		} catch (e) {
-			showToast(m('settingsAccount.exportFailed', { error: errorCopy(e, m, 'settingsAccount.exportFailed') }), 'error');
+			listFailed = errorCopy(e, m, 'settingsAccount.exportFailed');
 		} finally {
 			starting = false;
 		}
@@ -120,6 +127,7 @@
 		starting = format === 'backup';
 		exportingGpx = format === 'gpx';
 		refused = null;
+		listFailed = null;
 		try {
 			const started = await startCloudExport(format, fresh);
 			if (started.kind === 'ready') {
@@ -284,6 +292,10 @@
 		return requestExport(downloadAgainFormat(job, refused?.format ?? null), true);
 	}
 
+	function tryAgain() {
+		return listFailed !== null ? handleExportCsv() : askAgain();
+	}
+
 	const AFTER_ASKING = [
 		'[data-testid="export-job-retry"]',
 		'[data-testid="export-job-state"]',
@@ -379,19 +391,24 @@
 				<button class="btn btn-outline" onclick={handsFocus(askAgain, AFTER_ASKING)} data-testid="export-job-fresh">{m('dataDownload.makeNew')}</button>
 			{:else}
 				<p class="desc" data-testid="export-job-failed">
-					{screen.why === 'not_started' && refused
-						? m('settingsAccount.exportFailed', { error: refused.reason })
+					{screen.why === 'not_started' && refusal !== null
+						? m('settingsAccount.exportFailed', { error: refusal })
 						: screen.why === 'too_large'
 							? m('settingsAccount.exportTooLargeNotice')
 							: screen.why === 'stalled'
 								? m('settingsAccount.exportStalledNotice')
 								: m('dataDownload.failed')}
 				</p>
-				<button class="btn btn-primary" onclick={handsFocus(askAgain, AFTER_ASKING)} data-testid="export-job-retry">
+				<button class="btn btn-primary" onclick={handsFocus(tryAgain, AFTER_ASKING)} data-testid="export-job-retry">
 					{m('dataDownload.tryAgain')}
 				</button>
 			{/if}
 		</section>
+	{/if}
+	{#if listFailed !== null && screen.kind !== 'failed'}
+		<p class="warn-text" role="status" data-testid="list-export-failed">
+			{m('settingsAccount.exportFailed', { error: listFailed })}
+		</p>
 	{/if}
 	{#if shortfall}
 		<p class="warn-text" role="status" data-testid="export-shortfall">
