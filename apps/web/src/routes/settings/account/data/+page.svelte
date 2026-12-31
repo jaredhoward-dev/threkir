@@ -528,7 +528,9 @@
 	.other-formats summary { cursor: pointer; font-weight: 600; margin-bottom: var(--space-sm); }
 	.warn-text { color: var(--color-warning-text); font-size: 0.85rem; margin-top: var(--space-sm); }
 	.notice-row { display: flex; gap: var(--space-sm); align-items: center; flex-wrap: wrap; margin-bottom: var(--space-md); }
-	@media (max-width: 26rem) {
+	@media (max-width: 20rem) {
 		.card { padding: var(--space-md); }
+		.card .btn { max-width: 100%; padding-inline: var(--space-sm); }
+		.choices { grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; }
 	}
 </style>

@@ -3260,6 +3260,10 @@
 		.hero-logo {
 			align-items: flex-start;
 		}
+	}
+
+	/* A 390px phone at 150 % text is 16.25rem wide. */
+	@media (max-width: 20rem) {
 		.hero-actions :global(.action-menu),
 		.hero-actions :global(.action-menu-trigger) {
 			min-width: 0;

@@ -99,6 +99,20 @@ test.describe('nothing is wider than a 390 px screen at 150 % text', () => {
 		});
 	}
 
+	test('/settings/account/data keeps its buttons and choices inside their cards', async ({ page }) => {
+		await openAtTextSize(page, '/settings/account/data', 24);
+		await expect(page.getByTestId('download-my-data-button')).toBeVisible({ timeout: 10_000 });
+		const out = await page.locator('#main-content section.card').evaluateAll((cards) =>
+			cards.flatMap((card) => {
+				const edge = card.getBoundingClientRect().right;
+				return [...card.querySelectorAll('.btn, .choices > *')]
+					.filter((el) => el.getBoundingClientRect().right > edge - 1)
+					.map((el) => (el.textContent ?? '').trim());
+			})
+		);
+		expect(out).toEqual([]);
+	});
+
 	test('/clubs/richmond-run-club, Events tab', async ({ page }) => {
 		await openAtTextSize(page, '/clubs/richmond-run-club', 24);
 		await page.getByRole('tab', { name: /^Events/ }).click();
