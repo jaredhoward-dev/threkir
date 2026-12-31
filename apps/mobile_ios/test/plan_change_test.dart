@@ -298,4 +298,14 @@ void main() {
       PlanChangeWarning('other'),
     ]);
   });
+
+  test('a check that left out done or past days says so', () {
+    final r = planChangeWarnings(
+        {'checked': true, 'left_out': true, 'reasons': <Object?>[]});
+    expect((r.checked, r.leftOut, r.warnings.length), (true, true, 0));
+    expect(
+        planChangeWarnings(
+            {'checked': false, 'left_out': true, 'reasons': <Object?>[]}).leftOut,
+        isFalse);
+  });
 }

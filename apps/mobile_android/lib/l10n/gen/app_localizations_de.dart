@@ -6580,21 +6580,30 @@ class AppLocalizationsDe extends AppLocalizations {
   String get planChangeRetry => 'Erneut versuchen';
 
   @override
-  String get planChangeWarnTitle => 'Wenn du alles davon genehmigst:';
+  String get planChangeWarnTitle =>
+      'Warnungen, wenn du alles davon genehmigst:';
+
+  @override
+  String get planChangeWarnTitleRest =>
+      'Warnungen, wenn du den Rest genehmigst:';
+
+  @override
+  String get planChangeWarnLeftOut =>
+      'Einige dieser Tage sind erledigt oder vorbei und lassen sich nicht mehr ändern. Entferne dort das Häkchen, um den Rest zu genehmigen.';
 
   @override
   String planChangeWarnWeekHigh(String date) {
-    return 'Die Woche ab $date läge bei mindestens dem 1,5-Fachen des Wochendurchschnitts der vier Wochen davor und damit über der sicheren Grenze.';
+    return 'Die Woche ab $date läge bei mindestens dem 1,5-Fachen des Durchschnitts der Wochen davor und damit über dem Wert, den Threkir als sicher einstuft.';
   }
 
   @override
   String planChangeWarnWeekElevated(String date) {
-    return 'Die Woche ab $date wäre ein großer Sprung: das 1,3- bis 1,5-Fache des Wochendurchschnitts der vier Wochen davor.';
+    return 'Die Woche ab $date wäre ein großer Sprung: das 1,3- bis 1,5-Fache des Durchschnitts der Wochen davor.';
   }
 
   @override
   String planChangeWarnRaceWeek(String date) {
-    return 'Mit diesem Rennen läge die Woche ab $date deutlich über dem Wochendurchschnitt der vier Wochen davor.';
+    return 'Mit diesem Rennen läge die Woche ab $date deutlich über dem Durchschnitt der Wochen davor.';
   }
 
   @override

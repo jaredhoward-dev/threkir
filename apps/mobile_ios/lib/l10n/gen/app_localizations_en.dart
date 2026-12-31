@@ -6504,21 +6504,28 @@ class AppLocalizationsEn extends AppLocalizations {
   String get planChangeRetry => 'Try again';
 
   @override
-  String get planChangeWarnTitle => 'If you approve all of this:';
+  String get planChangeWarnTitle => 'Warnings if you approve all of this:';
+
+  @override
+  String get planChangeWarnTitleRest => 'Warnings if you approve the rest:';
+
+  @override
+  String get planChangeWarnLeftOut =>
+      'Some of these days are done or past, so they can\'t change. Untick them to approve the rest.';
 
   @override
   String planChangeWarnWeekHigh(String date) {
-    return 'The week from $date would be at least 1.5 times the weekly average of the four weeks before it, which is past the safe limit.';
+    return 'The week from $date would be at least 1.5 times the average of the weeks before it, above the level Threkir treats as safe.';
   }
 
   @override
   String planChangeWarnWeekElevated(String date) {
-    return 'The week from $date would be a big step up: 1.3 to 1.5 times the weekly average of the four weeks before it.';
+    return 'The week from $date would be a big step up: 1.3 to 1.5 times the average of the weeks before it.';
   }
 
   @override
   String planChangeWarnRaceWeek(String date) {
-    return 'With this race, the week from $date would be well above the weekly average of the four weeks before it.';
+    return 'With this race, the week from $date would be well above the average of the weeks before it.';
   }
 
   @override

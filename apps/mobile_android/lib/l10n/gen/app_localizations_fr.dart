@@ -6593,26 +6593,35 @@ class AppLocalizationsFr extends AppLocalizations {
   String get planChangeRetry => 'Réessayer';
 
   @override
-  String get planChangeWarnTitle => 'Si vous approuvez tout ceci :';
+  String get planChangeWarnTitle =>
+      'Avertissements si vous acceptez tout ceci :';
+
+  @override
+  String get planChangeWarnTitleRest =>
+      'Avertissements si vous acceptez le reste :';
+
+  @override
+  String get planChangeWarnLeftOut =>
+      'Certains de ces jours sont faits ou passés et ne peuvent plus changer. Décochez-les pour accepter le reste.';
 
   @override
   String planChangeWarnWeekHigh(String date) {
-    return 'La semaine à partir du $date atteindrait au moins 1,5 fois la moyenne hebdomadaire des quatre semaines précédentes, au-delà de la limite sûre.';
+    return 'La semaine à partir du $date atteindrait au moins 1,5 fois la moyenne des semaines précédentes, au-dessus du niveau que Threkir considère comme sûr.';
   }
 
   @override
   String planChangeWarnWeekElevated(String date) {
-    return 'La semaine à partir du $date serait une forte hausse : 1,3 à 1,5 fois la moyenne hebdomadaire des quatre semaines précédentes.';
+    return 'La semaine à partir du $date serait une forte hausse : 1,3 à 1,5 fois la moyenne des semaines précédentes.';
   }
 
   @override
   String planChangeWarnRaceWeek(String date) {
-    return 'Avec cette course, la semaine à partir du $date serait nettement au-dessus de la moyenne hebdomadaire des quatre semaines précédentes.';
+    return 'Avec cette épreuve, la semaine à partir du $date serait nettement au-dessus de la moyenne des semaines précédentes.';
   }
 
   @override
   String planChangeWarnNearRace(String date) {
-    return 'Le $date fait partie des jours allégés autour d\'une course, et cette modification y ajoute de la course à pied.';
+    return 'Le $date fait partie des jours allégés autour d\'une épreuve, et cette modification y ajoute de la course.';
   }
 
   @override

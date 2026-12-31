@@ -9718,25 +9718,37 @@ abstract class AppLocalizations {
   /// Heading over the load warnings a coach reads before approving a suggested plan change
   ///
   /// In en, this message translates to:
-  /// **'If you approve all of this:'**
+  /// **'Warnings if you approve all of this:'**
   String get planChangeWarnTitle;
+
+  /// Heading over the load warnings when some days of the change are done or past and must be unticked first
+  ///
+  /// In en, this message translates to:
+  /// **'Warnings if you approve the rest:'**
+  String get planChangeWarnTitleRest;
+
+  /// Over the load warnings: some days of a suggested plan change are done or past, so the coach has to untick them
+  ///
+  /// In en, this message translates to:
+  /// **'Some of these days are done or past, so they can\'t change. Untick them to approve the rest.'**
+  String get planChangeWarnLeftOut;
 
   /// A plan week that would be at least 1.5 times the recent weekly average
   ///
   /// In en, this message translates to:
-  /// **'The week from {date} would be at least 1.5 times the weekly average of the four weeks before it, which is past the safe limit.'**
+  /// **'The week from {date} would be at least 1.5 times the average of the weeks before it, above the level Threkir treats as safe.'**
   String planChangeWarnWeekHigh(String date);
 
   /// A plan week that would be 1.3 to 1.5 times the recent weekly average
   ///
   /// In en, this message translates to:
-  /// **'The week from {date} would be a big step up: 1.3 to 1.5 times the weekly average of the four weeks before it.'**
+  /// **'The week from {date} would be a big step up: 1.3 to 1.5 times the average of the weeks before it.'**
   String planChangeWarnWeekElevated(String date);
 
   /// A plan week a race would take well above the recent weekly average
   ///
   /// In en, this message translates to:
-  /// **'With this race, the week from {date} would be well above the weekly average of the four weeks before it.'**
+  /// **'With this race, the week from {date} would be well above the average of the weeks before it.'**
   String planChangeWarnRaceWeek(String date);
 
   /// More running on a day in the easier days before or after a race
