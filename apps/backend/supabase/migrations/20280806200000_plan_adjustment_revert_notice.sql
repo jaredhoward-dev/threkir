@@ -17,10 +17,10 @@
 --    and calling the new function.
 --
 -- Lock: a brief ACCESS EXCLUSIVE on plan_adjustments (a nullable column with
--- no default, no rewrite) and then on notifications (no scan), in the order
+-- no default, no rewrite; its CHECK reads the table's few rows) and then on notifications (no scan), in the order
 -- revert_plan_adjustment takes them; the functions are catalogue-only.
 
-alter table public.plan_adjustments add column restored_count integer;
+alter table public.plan_adjustments add column restored_count integer check (restored_count between 0 and 20);
 
 alter table public.notifications drop constraint notifications_kind_check;
 alter table public.notifications

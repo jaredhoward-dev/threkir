@@ -196,7 +196,7 @@ select is(
   '1:easy:6000.00:-:E:360:-:---:---',
   'with the easy pace it had'
 );
-select is(pg_temp.steps('04'), null::jsonb, 'and no steps');
+select is(pg_temp.steps('04'), null::jsonb, 'and still no steps');
 
 -- ── A change that names no session ─────────────────────────────────────────
 insert into padj_ids
