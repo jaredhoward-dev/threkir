@@ -5894,11 +5894,39 @@ class ApiClient {
     return hydrated.take(limit).toList();
   }
 
+  /// The subset of [candidateIds] the viewer has not blocked, read before any
+  /// profile is: a block list that cannot be read throws, so People search and
+  /// suggestions show their Retry row and no one (decisions § 3620). The
+  /// viewer's own blocks are the only direction RLS lets a client read.
+  /// Mirrors `filterOutBlocked` in `apps/web/src/lib/core/data.ts`.
+  Future<List<String>> _filterOutBlocked(
+    String viewerId,
+    List<String> candidateIds,
+  ) async {
+    final rows = await readChunked<Map<String, dynamic>>(
+      candidateIds,
+      (chunk) async => _client
+          .from('user_blocks')
+          .select('blocked_id')
+          .eq('blocker_id', viewerId)
+          .inFilter('blocked_id', chunk),
+    );
+    final blocked = {for (final r in rows) r['blocked_id'] as String};
+    return [
+      for (final id in candidateIds)
+        if (!blocked.contains(id)) id,
+    ];
+  }
+
   Future<List<PeopleSuggestion>> _hydratePeopleSuggestions(
-    List<String> ids,
+    List<String> candidateIds,
     String? viewerId, {
     required Map<String, int> sharedCounts,
   }) async {
+    if (candidateIds.isEmpty) return const [];
+    final ids = viewerId == null
+        ? candidateIds
+        : await _filterOutBlocked(viewerId, candidateIds);
     if (ids.isEmpty) return const [];
     final profilesF = readChunked(
       ids,

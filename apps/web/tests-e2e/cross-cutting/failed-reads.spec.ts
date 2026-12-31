@@ -277,6 +277,21 @@ test.describe('failed reads are told, not drawn as empty', () => {
 		await expect(page.locator('.person-row', { hasText: 'Alex Chen' })).toBeVisible({ timeout: 10_000 });
 	});
 
+	test('a people search shows no one while the block list could not be read', async ({ page, mockRoute }) => {
+		await page.goto('/social?tab=people');
+		const search = page.getByPlaceholder('Search runners by name');
+		await expect(search).toBeVisible({ timeout: 10_000 });
+		const release = await failUntilReleased(mockRoute, page, 'user_blocks');
+		await search.fill('Alex');
+		const error = page.getByTestId('people-search-error');
+		await expect(error).toBeVisible({ timeout: 10_000 });
+		await expect(page.locator('.person-row')).toHaveCount(0);
+
+		release();
+		await error.getByRole('button', { name: 'Retry' }).click();
+		await expect(page.locator('.person-row', { hasText: 'Alex Chen' })).toBeVisible({ timeout: 10_000 });
+	});
+
 	test('nutrition asks for no body metrics when the weight could not be read', async ({ page, mockRoute }) => {
 		const release = await failUntilReleased(mockRoute, page, 'body_metrics');
 		await page.goto('/nutrition');
