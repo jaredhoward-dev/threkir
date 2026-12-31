@@ -563,7 +563,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
     final api = widget.apiClient;
     if (api == null) return;
     if (run.routeId != null) return;
-    if (_line.length < 2) return;
+    if (runLeavingPhone(run).track.length < 2 || _line.length < 2) return;
     try {
       final candidates = await api.fetchRouteLinkCandidates(_line);
       final fits = routesTheRunFits(
@@ -1971,7 +1971,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
           runId: run.id,
           startedAt: run.startedAt.toUtc().toIso8601String(),
           distanceM: run.distanceMetres,
-          track: run.track,
+          track: runLeavingPhone(run).track,
         ),
         RunParkCourseChips(
           api: widget.apiClient!,
@@ -3275,7 +3275,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
   /// Ramer–Douglas–Peucker so the saved route isn't noisy.
   Future<void> _saveAsRoute() async {
     final l10n = AppLocalizations.of(context);
-    if (run.track.length < 2) {
+    if (runLeavingPhone(run).track.length < 2) {
       showTopBanner(context, l10n.runDetailNoTrackToSave);
       return;
     }

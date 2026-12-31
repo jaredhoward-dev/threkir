@@ -380,14 +380,12 @@ class BackupService {
       return copy;
     }).toList();
     final localTracks = <String, Uint8List>{};
-    for (final run in localOnly) {
-      if (serverIds.contains(run.id)) continue;
-      runsOut.add(rawRunRowForBackup(run));
+    for (final local in localOnly) {
+      if (serverIds.contains(local.id)) continue;
       // A restore uploads what the archive holds.
-      if (run.track.isEmpty ||
-          run.metadata?[cm.MetadataKeys.trackHeldBack] == true) {
-        continue;
-      }
+      final run = cm.runLeavingPhone(local);
+      runsOut.add(rawRunRowForBackup(run));
+      if (run.track.isEmpty) continue;
       localTracks[run.id] =
           Uint8List.fromList(ApiClient.encodeTrackBlob(run.track));
     }
