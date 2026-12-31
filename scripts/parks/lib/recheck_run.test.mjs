@@ -120,11 +120,23 @@ test('the record goes when the last park on it is gone', async (t) => {
 	assert.equal(box.output(), 'changed=true\n');
 });
 
-test('a run narrowed to another park keeps the entry of a park that is gone', async (t) => {
-	const box = sandbox(t, { parks: { pond: [] }, recorded: [failure('gone')] });
+test('a run narrowed to one park drops the entry of a park that is gone and leaves another park\'s entry alone', async (t) => {
+	const fen = failure('fen');
+	const box = sandbox(t, { parks: { pond: [], fen: [] }, recorded: [failure('gone'), fen] });
 	assert.equal(await box.run('--park', 'zz/pond'), 0);
-	assert.deepEqual(box.recorded(), [failure('gone')]);
-	assert.equal(box.output(), 'changed=false\n');
+	assert.deepEqual(box.fetched, ['pond'], 'the recorded park outside the narrowing is not rebuilt');
+	assert.deepEqual(box.recorded(), [fen]);
+	assert.equal(box.output(), 'changed=true\n');
+	assert.deepEqual(box.report().recorded_missing, [{ region: 'zz', park: 'gone' }]);
+	assert.match(fs.readFileSync(box.reportMd, 'utf8'), /Narrowed to `zz\/pond`[\s\S]*this run removes their entries: `zz\/gone`/);
+});
+
+test('a run narrowed to a park that is gone drops its entry and visits nothing', async (t) => {
+	const pond = failure('pond');
+	const box = sandbox(t, { parks: { pond: [] }, recorded: [failure('gone'), pond] });
+	assert.equal(await box.run('--park', 'zz/gone'), 0);
+	assert.deepEqual(box.fetched, []);
+	assert.deepEqual(box.recorded(), [pond]);
 });
 
 test('a held course that now passes is written with its wait cleared, and a live one that now fails is only recorded', async (t) => {
