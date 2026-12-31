@@ -95,6 +95,7 @@ no accent on `solo` or demonstratives; opening `¿` and `¡` always (106 /
 | gun time / chip time | **Tiempo bruto** / Tiempo chip (`races.gunTime`, `racesGunTime`, "¡Meta! Tiempo bruto {time}") | settled 2026-11-10; never "Tiempo oficial" for gun time (web `clubEvent.timeSplitGun*` still says "oficial", open) |
 | RSVP "I'm in" | **Me apunto** (`clubEvent.imIn`, `eventRsvpGoing`) | settled 2026-11-10; never "Voy" |
 | RSVP going status; occurrence (one date of a repeating event) | **Asiste** (`rsvpStatus.going`, `clubDetailGoing`); **ocurrencia** — "Elige una ocurrencia" (in capitals on the phone), "Cancelar esta ocurrencia" | settled 2026-12-30, phone aligned to web; never "Asistiré". "Añadir esta fecha" (calendar) stays |
+| update (a post to the club feed) | **novedad** — "Publicar una novedad", "Publicar novedad" | settled 2026-12-31 (decisions § 3624), both surfaces; never "actualización", which reads as a software update |
 | segment effort | **intento** ("No hay intentos de segmento") | web `segments.*` / `segmentEfforts.*`; phone aligned 2026-11-10 |
 | nutrition | Nutrición | |
 | log (verb) | Registrar | `navLog` |

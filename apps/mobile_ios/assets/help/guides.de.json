@@ -2571,7 +2571,7 @@
             "type": "list",
             "items": [
               "**DNF** (did not finish, nicht ins Ziel gekommen): Die teilnehmende Person ist gestartet, aber nicht ins Ziel gekommen. Das passiert, wenn jemand vor 90 % der Strecke **Als DNF beenden** wählt, wenn der Veranstalter das Rennen beendet, während jemand noch unterwegs ist, oder wenn der Veranstalter es einträgt.",
-              "**DNS** (did not start, nicht gestartet): von der teilnehmenden Person mit **DNS eintragen** oder vom Veranstalter erfasst.",
+              "**DNS** (did not start, nicht gestartet): von der teilnehmenden Person mit **DNS erfassen** oder vom Veranstalter eingetragen.",
               "Beide erhalten keine Platzierung. Auf der Live-Seite stehen sie unter **Nicht beendet**."
             ]
           }

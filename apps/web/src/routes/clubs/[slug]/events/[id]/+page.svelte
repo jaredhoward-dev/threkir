@@ -4912,7 +4912,7 @@
 			<label class="attach-field">
 				<span>{m('clubEvent.gymRoutineTitle')}</span>
 				<select bind:value={routineChoice} data-testid="attach-routine-select">
-					<option value="">{m('session.attachNone')}</option>
+					<option value="">{m('eventEditor.gymRoutineNone')}</option>
 					{#each clubRoutines as r (r.id)}
 						<option value={r.id}>{r.title}</option>
 					{/each}

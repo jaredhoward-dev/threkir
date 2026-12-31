@@ -7578,7 +7578,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get eventNoResults =>
-      'Aucun résultat pour le moment. Soumettez votre temps après l\'événement et les autres le verront ici.';
+      'Pas encore de résultats. Soumettez votre temps après l\'événement et les autres le verront ici.';
 
   @override
   String get eventResultsLoadFailed => 'Impossible de charger les résultats.';
@@ -28835,7 +28835,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get eventEditCategoryChangeWarning =>
-      'Cet événement a des sessions de course ou des résultats enregistrés. Le passer en type cours ou social masque son classement et ses commandes de course, laissant ces enregistrements orphelins. Continuer ?';
+      'Cet événement a des sessions de course ou des résultats enregistrés. Le passer en type cours ou rencontre masque son classement et ses commandes de course, laissant ces enregistrements orphelins. Continuer ?';
 
   @override
   String get eventEditCategoryChangeConfirm => 'Changer le type';
