@@ -55,6 +55,8 @@
 		/// The workouts whose miss the runner already answered
 		/// (`answeredWorkoutIds`): the engine starts nothing for them.
 		answeredIds: string[];
+		/// The plan's stored steps by workout id.
+		structures: () => Record<string, unknown>;
 		/// The pause the runner has just come back from (`autoAdjustPause`).
 		pause?: { fromIso: string; untilIso: string } | null;
 		/// The plan's rows changed on the server: read them again, in place.
@@ -74,6 +76,7 @@
 		active,
 		weeks,
 		answeredIds,
+		structures,
 		pause = null,
 		onchanged,
 		oncovers,
@@ -134,7 +137,8 @@
 					todayIso: today,
 					pause,
 					handledKeys: handledOccurrenceKeys(rows),
-					answeredIds
+					answeredIds,
+					structures: structures()
 				});
 			} catch (e) {
 				console.error('plan adjust: the engine failed', { message: thrownMessage(e) });

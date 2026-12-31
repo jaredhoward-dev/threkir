@@ -46,6 +46,7 @@ AutoAdjustInput _plan({
   List<String> untimed = const [],
   List<String> removed = const [],
   List<String> revertedKeys = const [],
+  Map<String, Object?> structures = const {},
 }) {
   final weeks = <ReplanWeek>[];
   for (var i = 0; i < 6; i++) {
@@ -110,6 +111,7 @@ AutoAdjustInput _plan({
       ...revertedKeys,
     },
     answeredIds: answered.toSet(),
+    structures: structures,
   );
 }
 
@@ -320,6 +322,33 @@ void main() {
         ['w1d2', 8000, 'w1d1'],
       ],
     );
+  });
+
+  test('autoAdjustPlan: a session with steps takes the first day enough of it fits on', () {
+    Map<String, Object?> intervals({int rep = 700, int warmup = 1500}) => {
+          'warmup': {'distance_m': warmup, 'pace': 'easy'},
+          'repeats': {
+            'count': 5,
+            'distance_m': rep,
+            'pace_sec_per_km': 240,
+            'recovery_distance_m': 300,
+            'recovery_pace': 'jog',
+          },
+          'cooldown': {'distance_m': 1500, 'pace': 'easy'},
+        };
+    final input = _plan(today: '2031-03-12', missed: ['w1d1'], structures: {'w1d1': intervals()});
+    final result = autoAdjustPlan(input)!;
+    _expectServerRules(input, result);
+    expect(_summary(result), ['w1d2 move_key_session 2031-03-12 easy 6000 -> 2031-03-12 tempo 6000']);
+
+    final later = _plan(today: '2031-03-12', missed: ['w1d1'], structures: {'w1d1': intervals(rep: 900)});
+    final moved = autoAdjustPlan(later)!;
+    _expectServerRules(later, moved);
+    expect(_summary(moved), ['w1d3 move_key_session 2031-03-13 easy 7000 -> 2031-03-13 tempo 6600']);
+
+    final none = {'w1d1': intervals(rep: 900, warmup: 2500)};
+    expect(autoAdjustPlan(_plan(today: '2031-03-12', missed: ['w1d1'], structures: none)), isNull);
+    expect(autoAdjustPlan(_plan(today: '2031-03-12', missed: ['w1d1'], untimed: ['w1d1'])), isNull);
   });
 
   test('autoAdjustPlan: a swap, an easy run, a make-up and an eased week name no session', () {

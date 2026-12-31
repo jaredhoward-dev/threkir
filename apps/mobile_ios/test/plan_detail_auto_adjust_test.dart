@@ -24,6 +24,10 @@ import 'pump_until.dart';
 
 const _uid = 'owner-uuid';
 
+const _tempoSteps = {
+  'steady': {'distance_m': 8000, 'pace_sec_per_km': 300},
+};
+
 /// A Wednesday; the long run of the Sunday before was missed.
 final DateTime _today = DateTime(2026, 3, 11);
 final DateTime _start = DateTime(2026, 2, 23);
@@ -102,6 +106,7 @@ class _Training extends TrainingService {
           scheduledDate: DateTime(2026, 3, 12),
           kind: 'tempo',
           targetDistanceM: 8000,
+          structure: _tempoSteps,
           manuallyCompleted: false,
         ),
         PlanWorkoutRow(
@@ -601,7 +606,8 @@ void main() {
         findsNothing);
   });
 
-  testWidgets('the engine is given the handled keys and the answered misses',
+  testWidgets(
+      'the engine is given the handled keys, the answered misses and the steps',
       (tester) async {
     final api = _Api()
       ..rows.add(PlanAdjustmentRecord(
@@ -620,6 +626,7 @@ void main() {
 
     expect(p.inputs.last.handledKeys, {'missed_session:plan-1:w0'});
     expect(p.inputs.last.answeredIds, {'missed'});
+    expect(p.inputs.last.structures['tempo'], _tempoSteps);
   });
 
   testWidgets(
