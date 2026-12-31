@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:api_client/api_client.dart';
@@ -24,6 +25,17 @@ import 'supabase_test_init.dart';
 /// on the device, so every one of these drives the same status endpoint
 /// the app would read after being killed.
 class _ExportApi extends ApiClient {
+  /// What the next reads of the account's runs answer, in order; with none
+  /// left a read answers an empty list.
+  final List<Future<List<Map<String, dynamic>>> Function()> runRows = [];
+  int runRowReads = 0;
+
+  @override
+  Future<List<Map<String, dynamic>>> fetchRunRowsRaw() {
+    runRowReads++;
+    return runRows.isEmpty ? Future.value([]) : runRows.removeAt(0)();
+  }
+
   @override
   String? get userId => 'u1';
   @override
@@ -123,6 +135,7 @@ Future<void> _pump(
   WidgetTester tester,
   _FakeExportService service, {
   LocalRunStore? runStore,
+  _ExportApi? api,
 }) async {
   _tallSurface(tester);
   await tester.pumpWidget(
@@ -130,7 +143,7 @@ Future<void> _pump(
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       home: DownloadMyDataScreen(
-        apiClient: _ExportApi(),
+        apiClient: api ?? _ExportApi(),
         preferences: Preferences(),
         runStore: runStore ?? LocalRunStore(),
         exportClient: service.client,
@@ -306,10 +319,116 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
 
-    expect(find.textContaining('15 minutes'), findsOneWidget);
-    expect(find.byKey(const Key('account-export-refused')), findsNothing);
-    expect(find.byKey(const Key('account-export-download')), findsOneWidget);
+    // Past a banner's life: the reason is a line under the download.
     await tester.pump(const Duration(seconds: 10));
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('account-export-refused-line')),
+        matching: find.textContaining('15 minutes'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.byKey(const Key('account-export-refused')), findsNothing);
+    expect(find.byKey(const Key('account-export-retry')), findsNothing);
+    expect(find.byKey(const Key('account-export-download')), findsOneWidget);
+
+    service.enqueueError = null;
+    service.enqueue = <String, dynamic>{'status': 'queued'};
+    await tester.tap(find.byKey(const Key('account-export-fresh')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.byKey(const Key('account-export-refused-line')), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 10));
+  });
+
+  testWidgets('a list that could not be read stays on the screen with Try again',
+      (tester) async {
+    final service = _FakeExportService(latest: [
+      <String, dynamic>{'status': 'none'},
+    ]);
+    final retry = Completer<List<Map<String, dynamic>>>();
+    final api = _ExportApi()
+      ..runRows.addAll([
+        () => Future.error(StateError('offline')),
+        () => retry.future,
+      ]);
+    await _pump(tester, service, api: api);
+    await tester.tap(find.byKey(const Key('download-list')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('download-my-data-button')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    await tester.pump(const Duration(seconds: 10));
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('account-export-refused')),
+        matching: find.text(AppLocalizationsEn().settingsAccountCsvReadFailed),
+      ),
+      findsOneWidget,
+    );
+    expect(find.byKey(const Key('list-export-failed')), findsNothing);
+
+    await tester.tap(find.byKey(const Key('account-export-retry')));
+    await tester.pump();
+    expect(find.byKey(const Key('account-export-refused')), findsNothing);
+    await tester.tap(find.byKey(const Key('download-my-data-button')),
+        warnIfMissed: false);
+    await tester.pump();
+    expect(api.runRowReads, 2, reason: 'Try again repeats the list, once');
+    expect(service.methods, isNot(contains('POST')));
+
+    retry.completeError(StateError('offline'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.byKey(const Key('account-export-refused')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('download-everything')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('download-my-data-button')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.byKey(const Key('account-export-refused')), findsNothing);
+    expect(service.methods, contains('POST'));
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 10));
+  });
+
+  testWidgets('a failed list beside a ready download is a line under it',
+      (tester) async {
+    final service = _FakeExportService(latest: [
+      <String, dynamic>{
+        'job_id': 'exp-9',
+        'status': 'ready',
+        'format': 'backup',
+        'url': 'https://signed.example/a',
+      },
+    ]);
+    final api = _ExportApi()
+      ..runRows.add(() => Future.error(StateError('offline')));
+    await _pump(tester, service, api: api);
+    await tester.tap(find.byKey(const Key('download-list')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('download-my-data-button')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    await tester.pump(const Duration(seconds: 10));
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('list-export-failed')),
+        matching: find.text(AppLocalizationsEn().settingsAccountCsvReadFailed),
+      ),
+      findsOneWidget,
+    );
+    expect(find.byKey(const Key('account-export-retry')), findsNothing);
+    expect(find.byKey(const Key('account-export-download')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('download-my-data-button')));
+    await tester.pump();
+    expect(find.byKey(const Key('list-export-failed')), findsNothing);
+    expect(api.runRowReads, 2);
   });
 
   testWidgets('a ready job that arrived with no URL is a failure, not a dead button',

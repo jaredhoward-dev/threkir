@@ -436,6 +436,35 @@ Future<List<T>> drainSettingsQueue<T>(
   return const [];
 }
 
+/// [queue] without the keys of one bag that a write has just stored: the
+/// server now holds a newer value for each, and replaying the older one on the
+/// next load would put it back. An entry left with no key is dropped. The
+/// goal keys are kept: they are merged a level down, so a later write does
+/// not replace an earlier one. Returns [queue] itself when nothing changed.
+List<PendingSettingsChange> withoutSupersededSettings(
+  List<PendingSettingsChange> queue, {
+  required bool isDevice,
+  required Iterable<String> stored,
+}) {
+  final keys = stored.toSet()
+    ..remove(SettingsKeys.runGoals)
+    ..remove(SettingsKeys.newWeeklyGoal);
+  if (!queue.any((c) =>
+      c.isDevice == isDevice && c.changes.keys.any(keys.contains))) {
+    return queue;
+  }
+  return [
+    for (final c in queue)
+      if (c.isDevice != isDevice)
+        c
+      else if (c.changes.keys.any((k) => !keys.contains(k)))
+        PendingSettingsChange(isDevice: isDevice, changes: {
+          for (final e in c.changes.entries)
+            if (!keys.contains(e.key)) e.key: e.value,
+        }),
+  ];
+}
+
 class _NoOpSettingsCache implements SettingsCache {
   const _NoOpSettingsCache();
   @override
@@ -693,6 +722,16 @@ class SettingsService {
   }
 
   Map<String, dynamic> get universal => Map.unmodifiable(_universal);
+
+  /// Whether a change to universal [key] is saved on this device only: its
+  /// push failed and it waits in the queue for the next successful [load].
+  bool isUniversalQueued(String key) {
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null) return false;
+    return _cache
+        .readPending(userId, _deviceId)
+        .any((c) => !c.isDevice && c.changes.containsKey(key));
+  }
   Map<String, dynamic> get device => Map.unmodifiable(_device);
 
   /// Merge [changes] into the universal bag and persist. Existing keys
@@ -748,6 +787,23 @@ class SettingsService {
         _deviceId,
         PendingSettingsChange(isDevice: false, changes: changes),
       );
+      return;
+    }
+    await _dropSuperseded(userId, isDevice: false, stored: changes.keys);
+  }
+
+  Future<void> _dropSuperseded(
+    String userId, {
+    required bool isDevice,
+    required Iterable<String> stored,
+  }) async {
+    final queue = _cache.readPending(userId, _deviceId);
+    final kept =
+        withoutSupersededSettings(queue, isDevice: isDevice, stored: stored);
+    if (identical(kept, queue)) return;
+    await _cache.clearPending(userId, _deviceId);
+    for (final change in kept) {
+      await _cache.appendPending(userId, _deviceId, change);
     }
   }
 
@@ -782,7 +838,9 @@ class SettingsService {
         _deviceId,
         PendingSettingsChange(isDevice: true, changes: changes),
       );
+      return;
     }
+    await _dropSuperseded(userId, isDevice: true, stored: changes.keys);
   }
 
   /// The merge runs server-side in one statement (`merge_my_settings`,

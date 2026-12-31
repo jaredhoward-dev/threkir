@@ -852,6 +852,43 @@ void main() {
       await tester.pump(const Duration(seconds: 10));
     });
 
+    testWidgets('a save the store only queued says saved on this phone, '
+        'and keeps saying so until the queue has gone', (tester) async {
+      final service = _ZonesService([]);
+      final sync = _ZonesSync(service);
+      await pushScreen(tester, sync, theme: AppTheme.light);
+      final status = find.byKey(const Key('privacy-zones-status'));
+      expect(status, findsNothing);
+      await tester.tap(find.byType(FlutterMap));
+      await tester.pump(const Duration(seconds: 1));
+
+      await tester.tap(find.byKey(const ValueKey('privacy-zones-save')));
+      await tester.pump();
+      service.queued = true;
+      await land(tester, service.calls[0]);
+      expect(find.text('Privacy zones saved.'), findsNothing);
+      await tester.pump(const Duration(seconds: 10));
+      expect(tester.widget<Text>(status).data,
+          l10nFor(const Locale('en')).privacyZonesSavedOnPhone);
+
+      sync.synced_();
+      await tester.pump();
+      expect(status, findsOneWidget, reason: 'still queued');
+
+      service.queued = false;
+      sync.synced_();
+      await tester.pump();
+      expect(status, findsNothing);
+    });
+
+    testWidgets('zones still queued from an earlier visit are said on open',
+        (tester) async {
+      final service = _ZonesService([])..queued = true;
+      await pushScreen(tester, _ZonesSync(service), theme: AppTheme.light);
+      expect(find.text(l10nFor(const Locale('en')).privacyZonesSavedOnPhone),
+          findsOneWidget);
+    });
+
     testWidgets('a failed save says so and back still asks', (tester) async {
       final service = _ZonesService([]);
       await pushScreen(tester, _ZonesSync(service), theme: AppTheme.light);
@@ -870,6 +907,42 @@ void main() {
 
       await back(tester);
       expect(find.text('Discard changes?'), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pump();
+      // Past a banner's life: the failure is the page's own line.
+      await tester.pump(const Duration(seconds: 10));
+      final status = find.byKey(const Key('privacy-zones-status'));
+      expect(tester.widget<Text>(status).data, startsWith('Save failed'));
+      expect(tester.widget<Text>(status).style?.color,
+          AppTheme.light.colorScheme.error);
+
+      await tester.tap(save);
+      await tester.pump();
+      expect(status, findsNothing);
+      await land(tester, service.calls[1]);
+      expect(status, findsNothing);
+      expect(find.text('Privacy zones saved.'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 10));
+    });
+
+    testWidgets('a changed list says it has unsaved changes until it is saved',
+        (tester) async {
+      final service = _ZonesService([]);
+      await pushScreen(tester, _ZonesSync(service), theme: AppTheme.light);
+      final status = find.byKey(const Key('privacy-zones-status'));
+      expect(status, findsNothing);
+      await tester.tap(find.byType(FlutterMap));
+      await tester.pump(const Duration(seconds: 10));
+      expect(tester.widget<Text>(status).data,
+          l10nFor(const Locale('en')).privacyZonesUnsaved);
+      expect(
+          tester.getSemantics(status).flagsCollection.isLiveRegion, isTrue);
+
+      await tester.tap(find.byKey(const ValueKey('privacy-zones-save')));
+      await tester.pump();
+      expect(status, findsNothing);
+      await land(tester, service.calls[0]);
+      expect(status, findsNothing);
       await tester.pump(const Duration(seconds: 10));
     });
 
@@ -956,6 +1029,12 @@ class _ZonesService extends SettingsService {
   final List<Completer<void>> calls = [];
   Completer<void> get pending => calls.last;
 
+  /// Whether the store holds the zones in its queue, unsent.
+  bool queued = false;
+
+  @override
+  bool isUniversalQueued(String key) => key == 'privacy_zones' && queued;
+
   @override
   T? effective<T>(String key, {T? fallback}) =>
       key == 'privacy_zones' ? _zones as T : fallback;
@@ -977,4 +1056,6 @@ class _ZonesSync extends SettingsSyncService {
 
   @override
   SettingsService? get service => _service;
+
+  void synced_() => notifyListeners();
 }

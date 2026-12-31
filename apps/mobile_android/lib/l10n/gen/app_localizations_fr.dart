@@ -12085,6 +12085,14 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String get privacyZonesSavedOnPhone =>
+      'Enregistré sur ce téléphone uniquement. La synchronisation se fera dès que vous serez de nouveau en ligne ; d\'ici là, vos zones précédentes restent appliquées.';
+
+  @override
+  String get privacyZonesUnsaved =>
+      'Vous avez des modifications non enregistrées.';
+
+  @override
   String get privacyZonesSaving =>
       'Enregistrement des zones de confidentialité…';
 
@@ -13212,6 +13220,10 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get runSocialMentionSuggestions => 'Personnes à mentionner';
+
+  @override
+  String get runSocialMentionSearchFailed =>
+      'Impossible de rechercher des personnes.';
 
   @override
   String get runPhotosLoading => 'Chargement des photos…';

@@ -2198,8 +2198,10 @@ platforms:
   moves a screen reader's focus to the picked card's heading and Close returns
   it to the course card picked from, on web and on the phone (WCAG 2.4.3); the
   phone sends `FocusSemanticEvent` after the frame, to the heading from a card
-  or a line on the map, and back to the card when the list has built it
-  (`park_courses_screen_test.dart`). The web choice stays in
+  or a line on the map, and back to the card. The list builds its cards as
+  they near the screen and comes back at its top, so on a long park list the
+  page first steps the list down until that card exists and brings it into
+  view, then sends the event (`park_courses_screen_test.dart`). The web choice stays in
   `?course=` as before. On web the park map's credit sits top-left (zoom
   buttons top-right), because below 64rem the floating card used to cover the
   map's lower part and took MapLibre's default bottom-right credit with it

@@ -11093,6 +11093,13 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get privacyZonesSavedOnPhone =>
+      'このスマートフォンにのみ保存されました。オンラインに戻ると同期されます。それまでは以前のゾーンが適用されます。';
+
+  @override
+  String get privacyZonesUnsaved => '保存されていない変更があります。';
+
+  @override
   String get privacyZonesSaving => 'プライバシーゾーンを保存中…';
 
   @override
@@ -12161,6 +12168,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get runSocialMentionSuggestions => 'メンションする人';
+
+  @override
+  String get runSocialMentionSearchFailed => 'ユーザーを検索できませんでした。';
 
   @override
   String get runPhotosLoading => '写真を読み込み中…';

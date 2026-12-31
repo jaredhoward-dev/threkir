@@ -17844,6 +17844,18 @@ abstract class AppLocalizations {
   /// **'Your latest change was not saved: {error}'**
   String privacyZonesLatestChangeNotSaved(Object error);
 
+  /// Lasting line under Save on the privacy zones page when the save could not reach the server and waits on the phone to sync
+  ///
+  /// In en, this message translates to:
+  /// **'Saved on this phone only. It syncs when you are back online; until then your earlier zones still apply.'**
+  String get privacyZonesSavedOnPhone;
+
+  /// Lasting line under Save on the privacy zones page while the zones on screen differ from the ones last saved
+  ///
+  /// In en, this message translates to:
+  /// **'You have unsaved changes.'**
+  String get privacyZonesUnsaved;
+
   /// Screen reader label of the spinner on the privacy zones Save button while a save runs
   ///
   /// In en, this message translates to:
@@ -19669,6 +19681,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'People to mention'**
   String get runSocialMentionSuggestions;
+
+  /// One line inside the @mention picker under a comment box when the people search failed, beside a Retry button
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t search for people.'**
+  String get runSocialMentionSearchFailed;
 
   /// Loading state for the run photo gallery
   ///

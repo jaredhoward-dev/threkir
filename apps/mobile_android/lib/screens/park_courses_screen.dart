@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:io';
 
 import 'package:api_client/api_client.dart';
@@ -870,8 +871,38 @@ class _ParkScreenState extends State<ParkScreen> {
 
   void _unpick() {
     if (_picked == null) return;
+    final heading = _pickedHeading.currentContext;
+    final list = heading == null ? null : Scrollable.maybeOf(heading)?.position;
     setState(() => _picked = null);
-    _moveReaderFocus(_pickedFrom);
+    _returnReaderFocus(list, 0);
+  }
+
+  /// The card picked from may be far down a list that builds its cards as
+  /// they near the screen, so the list is stepped down until that card
+  /// exists, the card is brought into view, and only then is focus sent.
+  void _returnReaderFocus(ScrollPosition? list, int steps) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _picked != null) return;
+      final card = _pickedFrom.currentContext;
+      if (card != null) {
+        unawaited(Scrollable.ensureVisible(card, alignment: 0.5));
+        _moveReaderFocus(_pickedFrom);
+        WidgetsBinding.instance.scheduleFrame();
+        return;
+      }
+      if (list == null ||
+          !list.hasContentDimensions ||
+          list.pixels >= list.maxScrollExtent ||
+          steps >= 200) {
+        return;
+      }
+      list.jumpTo(math.min(
+        list.pixels + list.viewportDimension,
+        list.maxScrollExtent,
+      ));
+      _returnReaderFocus(list, steps + 1);
+      WidgetsBinding.instance.scheduleFrame();
+    });
   }
 
   /// After the frame, so the target is built and has its semantics node.

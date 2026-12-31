@@ -12054,6 +12054,13 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String get privacyZonesSavedOnPhone =>
+      'Guardado apenas neste telemóvel. É sincronizado quando voltar a estar online; até lá, aplicam-se as suas zonas anteriores.';
+
+  @override
+  String get privacyZonesUnsaved => 'Tem alterações não guardadas.';
+
+  @override
   String get privacyZonesSaving => 'A guardar zonas de privacidade…';
 
   @override
@@ -13175,6 +13182,10 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get runSocialMentionSuggestions => 'Pessoas a mencionar';
+
+  @override
+  String get runSocialMentionSearchFailed =>
+      'Não foi possível procurar pessoas.';
 
   @override
   String get runPhotosLoading => 'A carregar fotografias…';
@@ -42071,6 +42082,13 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   }
 
   @override
+  String get privacyZonesSavedOnPhone =>
+      'Salvo apenas neste celular. A sincronização acontece quando você voltar a ficar on-line; até lá, valem suas zonas anteriores.';
+
+  @override
+  String get privacyZonesUnsaved => 'Você tem alterações não salvas.';
+
+  @override
   String get privacyZonesSaving => 'Salvando zonas de privacidade…';
 
   @override
@@ -43191,6 +43209,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get runSocialMentionSuggestions => 'Pessoas para mencionar';
+
+  @override
+  String get runSocialMentionSearchFailed => 'Não foi possível buscar pessoas.';
 
   @override
   String get runPhotosLoading => 'Carregando fotos…';

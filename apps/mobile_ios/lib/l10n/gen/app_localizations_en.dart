@@ -11910,6 +11910,13 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get privacyZonesSavedOnPhone =>
+      'Saved on this phone only. It syncs when you are back online; until then your earlier zones still apply.';
+
+  @override
+  String get privacyZonesUnsaved => 'You have unsaved changes.';
+
+  @override
   String get privacyZonesSaving => 'Saving privacy zones…';
 
   @override
@@ -13023,6 +13030,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get runSocialMentionSuggestions => 'People to mention';
+
+  @override
+  String get runSocialMentionSearchFailed => 'Couldn\'t search for people.';
 
   @override
   String get runPhotosLoading => 'Loading photos…';

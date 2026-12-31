@@ -70,6 +70,11 @@ class _PrivacyZonesScreenState extends State<PrivacyZonesScreen> {
   // Zones are edited in memory and only persisted on Save; a swipe/back
   // before Save silently dropped drawn zones, so guard the exit.
   bool _dirty = false;
+  // The last save is queued on this phone: the server still clips by the
+  // zones it had before.
+  bool _onPhoneOnly = false;
+  // Why the last save did not store the list on screen, until the next save.
+  String? _saveFailure;
 
   final _searchCtl = TextEditingController();
   List<PlaceResult> _searchResults = const [];
@@ -102,11 +107,22 @@ class _PrivacyZonesScreenState extends State<PrivacyZonesScreen> {
   void initState() {
     super.initState();
     _loadZones();
+    _onPhoneOnly = _zonesQueued();
+    widget.settingsSync.addListener(_onSync);
     unawaited(_backgroundLocate());
+  }
+
+  bool _zonesQueued() =>
+      widget.settingsSync.service?.isUniversalQueued(privacyZonesKey) ?? false;
+
+  void _onSync() {
+    if (!mounted || !_onPhoneOnly || _saving || _zonesQueued()) return;
+    setState(() => _onPhoneOnly = false);
   }
 
   @override
   void dispose() {
+    widget.settingsSync.removeListener(_onSync);
     _searchDebounce?.cancel();
     _searchCtl.dispose();
     super.dispose();
@@ -136,7 +152,10 @@ class _PrivacyZonesScreenState extends State<PrivacyZonesScreen> {
     final l10n = AppLocalizations.of(context);
     final s = widget.settingsSync.service;
     if (s == null) return;
-    setState(() => _saving = true);
+    setState(() {
+      _saving = true;
+      _saveFailure = null;
+    });
     var earlierListStored = false;
     try {
       while (true) {
@@ -150,17 +169,16 @@ class _PrivacyZonesScreenState extends State<PrivacyZonesScreen> {
         earlierListStored = true;
       }
       _dirty = false;
-      showTopBanner(context, l10n.privacyZonesSaved);
+      _onPhoneOnly = s.isUniversalQueued(privacyZonesKey);
+      // Queued is said by the line under Save, which stays.
+      if (!_onPhoneOnly) showTopBanner(context, l10n.privacyZonesSaved);
     } catch (e) {
       debugPrint('[PrivacyZonesScreen] save failed: $e');
       if (!mounted) return;
       final why = friendlyError(l10n, e);
-      showTopBanner(
-        context,
-        earlierListStored
-            ? l10n.privacyZonesLatestChangeNotSaved(why)
-            : l10n.privacyZonesSaveFailed(why),
-      );
+      _saveFailure = earlierListStored
+          ? l10n.privacyZonesLatestChangeNotSaved(why)
+          : l10n.privacyZonesSaveFailed(why);
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -323,6 +341,15 @@ class _PrivacyZonesScreenState extends State<PrivacyZonesScreen> {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final darkBasemap = currentBasemapIsDark(context);
+    final saveFailure = _saveFailure;
+    final status = _saving
+        ? null
+        : saveFailure ??
+            (_dirty
+                ? l10n.privacyZonesUnsaved
+                : _onPhoneOnly
+                    ? l10n.privacyZonesSavedOnPhone
+                    : null);
     final initial = _zones.isNotEmpty
         ? LatLng(_zones.first.lat, _zones.first.lng)
         : (_userLatLng ??
@@ -565,6 +592,22 @@ class _PrivacyZonesScreenState extends State<PrivacyZonesScreen> {
                       )
                     : Text(l10n.privacyZonesSave),
               ),
+              if (status != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      status,
+                      key: const Key('privacy-zones-status'),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: saveFailure != null
+                            ? theme.colorScheme.error
+                            : null,
+                      ),
+                    ),
+                  ),
+                ),
               if (_locateProblem case final problem?)
                 // Its button under the note, not beside it: at a large
                 // text size its label alone is wider than a narrow phone.
