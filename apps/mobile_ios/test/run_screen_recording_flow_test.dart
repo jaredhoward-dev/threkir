@@ -427,6 +427,23 @@ class _SyncingApi extends ApiClient {
       {bool? isPublic, bool followersOnly = false}) async {}
 }
 
+/// The runner's sex as the profile holds it when each read is made.
+class _ProfileApi extends _SyncingApi {
+  String? gender;
+  bool fail = false;
+
+  @override
+  Future<cm.UserProfileRow?> fetchMyProfile() async {
+    if (fail) throw Exception('offline');
+    return cm.UserProfileRow(
+      profilePrivate: false,
+      id: 'u-review',
+      shadowHidden: false,
+      gender: gender,
+    );
+  }
+}
+
 /// Holds two shorter runs before the recorded one, so the recorded run is
 /// the third and the longest yet: a moment the store rating may be asked at.
 class _SeasonedRunStore extends _CapturingRunStore {
@@ -1917,7 +1934,8 @@ void main() {
     });
 
     Future<_CapturingRunStore> pumpCapturing(WidgetTester tester,
-        {PreRunProbe probe = const PlatformPreRunProbe()}) async {
+        {PreRunProbe probe = const PlatformPreRunProbe(),
+        ApiClient? api}) async {
       final runStore = _CapturingRunStore();
       await runStore.init(overrideDirectory: runsDir);
       final s = await makeStores();
@@ -1926,7 +1944,7 @@ void main() {
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           home: RunScreen(
-            apiClient: null,
+            apiClient: api,
             runStore: runStore,
             routeStore: s.routeStore,
             preferences: s.prefs,
@@ -1959,6 +1977,45 @@ void main() {
         await tester.pump(const Duration(milliseconds: 50));
       }
       tester.takeException();
+    }
+
+    /// The live tile's calories a kilometre in, [atStart] applied between the
+    /// screen opening and START.
+    Future<int> caloriesAfterARun(WidgetTester tester, _ProfileApi api,
+        void Function() atStart) async {
+      await pumpCapturing(tester, api: api);
+      await tester.pump(const Duration(milliseconds: 50));
+      atStart();
+      await tester.tap(find.text('START'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      await countIntoRecording(tester);
+      for (var i = 0; i < 90; i++) {
+        geolocator.emit(_pos(metresEast: i * 12.0, secondsFromStart: i * 2));
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      tester.takeException();
+      final calories = tester
+          .widget<LiveStatsOverlay>(
+              find.byType(LiveStatsOverlay, skipOffstage: false))
+          .calories;
+      await unmountScreen(tester);
+      return int.parse(calories!);
+    }
+
+    // 1.07 km at the default weight: 75 kcal, and 5% less for a woman.
+    for (final c in <({String name, String? opened, void Function(_ProfileApi) atStart, int kcal})>[
+      (name: 'no sex given', opened: null, atStart: (_) {}, kcal: 75),
+      (name: 'sex given since it opened', opened: null, atStart: (a) => a.gender = 'female', kcal: 71),
+      (name: 'sex removed since it opened', opened: 'female', atStart: (a) => a.gender = null, kcal: 75),
+      (name: 'a failed read keeps the last answer', opened: 'female', atStart: (a) => a.fail = true, kcal: 71),
+    ]) {
+      recordingWidgetTest('live calories as the run page counts them: ${c.name}',
+          (tester) async {
+        final api = _ProfileApi()..gender = c.opened;
+        expect(await caloriesAfterARun(tester, api, () => c.atStart(api)),
+            closeTo(c.kcal, 1));
+      });
     }
 
     // permission_handler as Android answers it. [rationale] is what
