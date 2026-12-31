@@ -98,12 +98,14 @@ void main() {
           api: _RepeatingFakeApi(), gymStore: gym, planId: 'p1'),
     ));
     await tester.pumpAndSettle();
-    expect(find.text('2 times, resting 5 s in between'), findsOneWidget);
-    expect(find.text('One side first, then the other'), findsOneWidget);
+    expect(find.text('2 times, 5 s rest · all left, then all right'),
+        findsOneWidget);
     final amount = tester.getRect(find.text('4 s each side'));
     expect(tester.getRect(find.text('Side plank')).top, lessThan(amount.bottom));
     expect(
-        tester.getRect(find.text('2 times, resting 5 s in between')).top,
+        tester
+            .getRect(find.text('2 times, 5 s rest · all left, then all right'))
+            .top,
         greaterThanOrEqualTo(amount.bottom),
         reason: 'the repeats line is under the amount, not squeezed beside it');
     await tester.tap(find.text('Start session'));

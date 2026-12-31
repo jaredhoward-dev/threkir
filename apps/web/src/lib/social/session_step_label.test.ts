@@ -3,11 +3,12 @@ import assert from 'node:assert/strict';
 import {
 	sessionAmount,
 	sessionBlockMeta,
+	sessionRepeatWords,
 	sessionStepLabel,
 	sessionStepName,
 	type Translate
 } from './session_step_label';
-import type { SessionStep } from './session_steps';
+import type { SessionItemKind, SessionSideOrder, SessionStep } from './session_steps';
 
 const t: Translate = (key, params) =>
 	params
@@ -76,6 +77,45 @@ test('an amount is seconds or reps, and says when it is for each side', () => {
 		'session.amountSeconds(seconds=30)'
 	);
 	assert.equal(sessionAmount(t, { ...item, durationS: null }), '');
+});
+
+test('repeats read in words on one line; a movement done once and a rest have none', () => {
+	const words = (
+		repeats: number,
+		over: {
+			kind?: SessionItemKind;
+			restS?: number | null;
+			perSide?: boolean;
+			sideOrder?: SessionSideOrder;
+		} = {}
+	) =>
+		sessionRepeatWords(t, {
+			kind: 'hold',
+			perSide: false,
+			restS: null,
+			sideOrder: 'alternate',
+			...over,
+			repeats
+		});
+	assert.equal(words(1), '');
+	assert.equal(words(1, { restS: 10, perSide: true, sideOrder: 'halfway' }), '');
+	assert.equal(words(3, { kind: 'rest' }), '');
+	assert.equal(words(3), 'session.repeatTimes(n=3)');
+	assert.equal(words(3, { restS: 0 }), 'session.repeatTimes(n=3)');
+	assert.equal(words(3, { restS: 10 }), 'session.repeatTimesRest(n=3,seconds=10)');
+	assert.equal(
+		words(3, { perSide: true }),
+		'session.repeatTimes(n=3) · session.repeatAlternate'
+	);
+	assert.equal(
+		words(3, { restS: 10, perSide: true }),
+		'session.repeatTimesRest(n=3,seconds=10) · session.repeatAlternate'
+	);
+	assert.equal(
+		words(3, { restS: 10, perSide: true, sideOrder: 'halfway' }),
+		'session.repeatTimesRest(n=3,seconds=10) · session.repeatHalfway'
+	);
+	assert.equal(words(3, { sideOrder: 'halfway' }), 'session.repeatTimes(n=3)');
 });
 
 test('a block says its rounds and only the rests it has', () => {

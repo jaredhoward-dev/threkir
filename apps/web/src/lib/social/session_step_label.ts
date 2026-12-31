@@ -10,7 +10,7 @@
 /// `tsx --test` runner cannot compile.
 
 import type { MessageKey } from '../i18n/messages';
-import type { SessionItemKind, SessionStep } from './session_steps';
+import type { SessionItemKind, SessionSideOrder, SessionStep } from './session_steps';
 
 export type Translate = (key: MessageKey, params?: Record<string, string | number>) => string;
 
@@ -47,6 +47,35 @@ export function sessionAmount(
 	const amount =
 		item.kind === 'reps' ? t('session.amountReps', { n }) : t('session.amountSeconds', { seconds: n });
 	return item.perSide && item.kind !== 'rest' ? t('session.amountEachSide', { amount }) : amount;
+}
+
+/// A movement's repeats in words under its name on the plan page and the share
+/// page: "3 times, 10 s rest · left then right each time". Empty for a
+/// movement done once, whose amount already says everything, and for a rest,
+/// which is never repeated.
+export function sessionRepeatWords(
+	t: Translate,
+	item: {
+		kind: SessionItemKind;
+		perSide: boolean;
+		repeats: number;
+		restS: number | null;
+		sideOrder: SessionSideOrder;
+	}
+): string {
+	if (item.kind === 'rest' || item.repeats <= 1) return '';
+	const rest = item.restS ?? 0;
+	const parts = [
+		rest > 0
+			? t('session.repeatTimesRest', { n: item.repeats, seconds: rest })
+			: t('session.repeatTimes', { n: item.repeats })
+	];
+	if (item.perSide) {
+		parts.push(
+			t(item.sideOrder === 'halfway' ? 'session.repeatHalfway' : 'session.repeatAlternate')
+		);
+	}
+	return parts.join(' · ');
 }
 
 /// A block's line under its name: its rounds and whichever rests it has.

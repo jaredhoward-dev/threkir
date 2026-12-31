@@ -37796,20 +37796,20 @@
       }
     }
   },
-  "sessionItemRepeats": "{repeats, plural, one{{repeats} time} other{{repeats} times}}",
-  "@sessionItemRepeats": {
+  "sessionRepeatTimes": "{n, plural, one{{n} time} other{{n} times}}",
+  "@sessionRepeatTimes": {
     "description": "Under a movement on the saved plan: how many times it is done",
     "placeholders": {
-      "repeats": {
+      "n": {
         "type": "int"
       }
     }
   },
-  "sessionItemRepeatsRest": "{repeats, plural, one{{repeats} time} other{{repeats} times}}, resting {seconds} s in between",
-  "@sessionItemRepeatsRest": {
+  "sessionRepeatTimesRest": "{n, plural, one{{n} time} other{{n} times}}, {seconds} s rest",
+  "@sessionRepeatTimesRest": {
     "description": "Under a movement on the saved plan: how many times it is done and the rest between",
     "placeholders": {
-      "repeats": {
+      "n": {
         "type": "int"
       },
       "seconds": {
@@ -37817,13 +37817,13 @@
       }
     }
   },
-  "sessionItemSidesAlternate": "Switch sides each time",
-  "@sessionItemSidesAlternate": {
-    "description": "Under a repeated movement with two sides: left, right, left, right"
+  "sessionRepeatAlternate": "left then right each time",
+  "@sessionRepeatAlternate": {
+    "description": "After the repeats of a movement with two sides, lower case because it follows them on one line: left, right, left, right"
   },
-  "sessionItemSidesHalfway": "One side first, then the other",
-  "@sessionItemSidesHalfway": {
-    "description": "Under a repeated movement with two sides: every repeat on the left, then every repeat on the right"
+  "sessionRepeatHalfway": "all left, then all right",
+  "@sessionRepeatHalfway": {
+    "description": "After the repeats of a movement with two sides, lower case because it follows them on one line: every repeat on the left, then every repeat on the right"
   },
   "sessionBlockMinutes": "{minutes} min",
   "@sessionBlockMinutes": {

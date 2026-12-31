@@ -27378,30 +27378,22 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String sessionItemRepeats(int repeats) {
-    String _temp0 = intl.Intl.pluralLogic(
-      repeats,
-      locale: localeName,
-      other: '$repeats回',
-    );
+  String sessionRepeatTimes(int n) {
+    String _temp0 = intl.Intl.pluralLogic(n, locale: localeName, other: '$n回');
     return '$_temp0';
   }
 
   @override
-  String sessionItemRepeatsRest(int repeats, int seconds) {
-    String _temp0 = intl.Intl.pluralLogic(
-      repeats,
-      locale: localeName,
-      other: '$repeats回',
-    );
-    return '$_temp0（間に$seconds秒休憩）';
+  String sessionRepeatTimesRest(int n, int seconds) {
+    String _temp0 = intl.Intl.pluralLogic(n, locale: localeName, other: '$n回');
+    return '$_temp0、休憩$seconds秒';
   }
 
   @override
-  String get sessionItemSidesAlternate => '毎回反対側に切り替え';
+  String get sessionRepeatAlternate => '毎回、左のあと右';
 
   @override
-  String get sessionItemSidesHalfway => '片側を終えてから反対側';
+  String get sessionRepeatHalfway => '左をすべて行ってから右';
 
   @override
   String sessionBlockMinutes(int minutes) {

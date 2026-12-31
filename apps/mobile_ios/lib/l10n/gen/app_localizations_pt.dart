@@ -29536,32 +29536,33 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String sessionItemRepeats(int repeats) {
+  String sessionRepeatTimes(int n) {
     String _temp0 = intl.Intl.pluralLogic(
-      repeats,
+      n,
       locale: localeName,
-      other: '$repeats vezes',
-      one: '$repeats vez',
+      other: '$n vezes',
+      one: '$n vez',
     );
     return '$_temp0';
   }
 
   @override
-  String sessionItemRepeatsRest(int repeats, int seconds) {
+  String sessionRepeatTimesRest(int n, int seconds) {
     String _temp0 = intl.Intl.pluralLogic(
-      repeats,
+      n,
       locale: localeName,
-      other: '$repeats vezes',
-      one: '$repeats vez',
+      other: '$n vezes',
+      one: '$n vez',
     );
-    return '$_temp0, com $seconds s de descanso entre elas';
+    return '$_temp0, $seconds s de descanso';
   }
 
   @override
-  String get sessionItemSidesAlternate => 'Troque de lado a cada vez';
+  String get sessionRepeatAlternate => 'esquerdo e depois direito de cada vez';
 
   @override
-  String get sessionItemSidesHalfway => 'Primeiro um lado, depois o outro';
+  String get sessionRepeatHalfway =>
+      'todas do lado esquerdo, depois todas do direito';
 
   @override
   String sessionBlockMinutes(int minutes) {
@@ -59559,32 +59560,33 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   }
 
   @override
-  String sessionItemRepeats(int repeats) {
+  String sessionRepeatTimes(int n) {
     String _temp0 = intl.Intl.pluralLogic(
-      repeats,
+      n,
       locale: localeName,
-      other: '$repeats vezes',
-      one: '$repeats vez',
+      other: '$n vezes',
+      one: '$n vez',
     );
     return '$_temp0';
   }
 
   @override
-  String sessionItemRepeatsRest(int repeats, int seconds) {
+  String sessionRepeatTimesRest(int n, int seconds) {
     String _temp0 = intl.Intl.pluralLogic(
-      repeats,
+      n,
       locale: localeName,
-      other: '$repeats vezes',
-      one: '$repeats vez',
+      other: '$n vezes',
+      one: '$n vez',
     );
-    return '$_temp0, com $seconds s de descanso entre elas';
+    return '$_temp0, $seconds s de descanso';
   }
 
   @override
-  String get sessionItemSidesAlternate => 'Troque de lado a cada vez';
+  String get sessionRepeatAlternate => 'esquerdo e depois direito a cada vez';
 
   @override
-  String get sessionItemSidesHalfway => 'Primeiro um lado, depois o outro';
+  String get sessionRepeatHalfway =>
+      'todas do lado esquerdo, depois todas do direito';
 
   @override
   String sessionBlockMinutes(int minutes) {

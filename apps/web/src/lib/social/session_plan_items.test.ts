@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { savableSessionItems, sessionRepeatFields, sessionRepeatLine } from './session_plan_items';
+import { savableSessionItems, sessionRepeatFields } from './session_plan_items';
 import type { Translate } from './session_step_label';
 import { expandSessionSteps, type SessionPlanItemInput } from './session_steps';
 
@@ -89,25 +89,6 @@ test('what the editor loads is what it saves again', () => {
 		rest_s: null,
 		side_order: 'alternate'
 	});
-});
-
-test('repeats read in words; a movement done once has no line', () => {
-	assert.equal(sessionRepeatLine(t, item({})), '');
-	assert.equal(sessionRepeatLine(t, item({ per_side: true, side_order: 'halfway' })), '');
-	assert.equal(sessionRepeatLine(t, item({ repeats: 3 })), 'session.repeatTimes(n=3)');
-	assert.equal(
-		sessionRepeatLine(t, item({ repeats: 3, rest_s: 10 })),
-		'session.repeatTimesRest(n=3,seconds=10)'
-	);
-	assert.equal(
-		sessionRepeatLine(t, item({ repeats: 3, per_side: true })),
-		'session.repeatTimes(n=3) · session.repeatAlternate'
-	);
-	assert.equal(
-		sessionRepeatLine(t, item({ repeats: 3, rest_s: 10, per_side: true, side_order: 'halfway' })),
-		'session.repeatTimesRest(n=3,seconds=10) · session.repeatHalfway'
-	);
-	assert.equal(sessionRepeatLine(t, item({ kind: 'rest', repeats: 3 })), '');
 });
 
 test('the three movements of issue #1690 expand from the saved fields as its table says', () => {
