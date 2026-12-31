@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/screens/route_detail_screen.dart';
 import '../lib/shared_file_import.dart';
+import '../lib/zip_member.dart';
 import 'shell_harness.dart';
 
 cm.Route _route(String name) => cm.Route(
@@ -54,6 +55,20 @@ void main() {
       (tester) async {
     final l10n = await share(tester, [], notSaved: 2);
     expect(find.text(l10n.routesImportNotSaved(2)), findsOneWidget);
+    await tester.pump(const Duration(seconds: 10));
+  });
+
+  testWidgets('a file too large to open says so', (tester) async {
+    await pumpShell(tester, await makeShellStores());
+    incomingRouteImport.value =
+        SharedRouteImport.failure(refusal: ZipMemberTooLarge(1));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+    expect(
+        find.text(l10n.routesImportFailed(l10n.importRefusedFileTooLarge)),
+        findsOneWidget);
+    expect(find.text(l10n.routesImportSharedFailed), findsNothing);
     await tester.pump(const Duration(seconds: 10));
   });
 

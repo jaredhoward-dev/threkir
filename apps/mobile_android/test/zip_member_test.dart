@@ -4,9 +4,11 @@ import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:receive_sharing_intent/receive_sharing_intent.dart';
 
 import '../lib/import_failures.dart';
 import '../lib/import_refusal.dart';
+import '../lib/local_route_store.dart';
 import '../lib/shared_file_import.dart';
 import '../lib/zip_member.dart';
 import 'strava_archive_helper.dart';
@@ -106,6 +108,33 @@ void main() {
         kMaxZipMemberBytes + 1);
     expect(() => routeTextFromImportedBytes(extension: 'kmz', bytes: kmz),
         _tooLarge);
+  });
+
+  testWidgets('a KMZ too large to open, shared from another app, says so',
+      (tester) async {
+    await tester.runAsync(() async {
+      final dir = Directory.systemTemp.createTempSync('zip_member_');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      addTearDown(() => incomingRouteImport.value = null);
+      final store = LocalRouteStore();
+      await store.init(overrideDirectory: dir);
+      final kmz = File('${dir.path}/big.kmz')
+        ..writeAsBytesSync(_declaring(
+            _zip({'doc.kml': utf8.encode('<kml/>')}, CompressionType.deflate),
+            kMaxZipMemberBytes + 1));
+      final text = File('${dir.path}/note.txt')..writeAsStringSync('hello');
+      SharedMediaFile shared(File f) =>
+          SharedMediaFile(path: f.path, type: SharedMediaType.file);
+      await SharedFileImportService(
+        routeStore: store,
+        mediaStream: const Stream.empty(),
+        initialMedia: () async => [shared(text), shared(kmz)],
+        reset: () {},
+      ).processInitial();
+      final outcome = incomingRouteImport.value!;
+      expect(outcome.ok, isFalse);
+      expect(outcome.refusal?.kind, ImportRefusalKind.fileTooLarge);
+    });
   });
 
   test('a Strava track too large to open leaves its run without a map', () async {
