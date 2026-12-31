@@ -4591,6 +4591,10 @@
           {
             "type": "p",
             "text": "Puedes hacerlo incluso después de que termine tu Pro."
+          },
+          {
+            "type": "p",
+            "text": "Si tu entrenador te dio el plan y ya vio el cambio, Threkir le avisa de que has conservado la semana original."
           }
         ]
       },

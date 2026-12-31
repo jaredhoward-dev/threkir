@@ -67,6 +67,10 @@ export const translation: GuideTranslation = {
 					type: 'p',
 					text: 'Vous pouvez le faire même après la fin de votre Pro.',
 				},
+				{
+					type: 'p',
+					text: 'Si votre coach vous a donné le plan et a déjà vu la modification, Threkir lui indique que vous avez gardé la semaine d\'origine.',
+				},
 			],
 		},
 		{
@@ -109,6 +113,7 @@ export const translation: GuideTranslation = {
 		's3.heading': 'a8db4341666c40cf',
 		's3.b0': '26badcfd4e55dca1',
 		's3.b1': '7b923dab4d8124c3',
+		's3.b2': 'f5338f9b5aac4e2d',
 		's4.heading': '9908f65db822f658',
 		's4.b0': '753bb2790000e857',
 		's4.b1': 'fc3fed34c71d7381',
