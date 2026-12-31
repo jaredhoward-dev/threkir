@@ -2195,8 +2195,10 @@ class SocialService extends ChangeNotifier {
     );
   }
 
-  /// Null when the count could not be read in [sideReadTimeout].
-  Future<int?> _readGoingCount(String id, DateTime at) async {
+  /// Null when the count could not be read in [wait], by default
+  /// [sideReadTimeout].
+  Future<int?> _readGoingCount(String id, DateTime at,
+      {Duration? wait}) async {
     try {
       final res = await _c
           .from('event_attendees')
@@ -2205,7 +2207,7 @@ class SocialService extends ChangeNotifier {
           .eq('status', 'going')
           .eq('instance_start', instanceStartKey(at))
           .count()
-          .timeout(sideReadTimeout);
+          .timeout(wait ?? sideReadTimeout);
       return res.count;
     } catch (e) {
       debugPrint('going count failed for $id: $e');
@@ -2214,7 +2216,8 @@ class SocialService extends ChangeNotifier {
   }
 
   Future<({bool known, String? status})> _readViewerRsvp(
-      String id, String uid, DateTime at) async {
+      String id, String uid, DateTime at,
+      {Duration? wait}) async {
     try {
       final res = await _c
           .from('event_attendees')
@@ -2223,7 +2226,7 @@ class SocialService extends ChangeNotifier {
           .eq('user_id', uid)
           .eq('instance_start', instanceStartKey(at))
           .maybeSingle()
-          .timeout(sideReadTimeout);
+          .timeout(wait ?? sideReadTimeout);
       final s = (res as Map?)?['status'];
       return (known: true, status: s is String ? s : null);
     } catch (e) {
@@ -2514,7 +2517,14 @@ class SocialService extends ChangeNotifier {
     // keyed on the instant it resolves to. One query for the whole list, not
     // one per event.
     final now = DateTime.now();
+    final spent = Stopwatch()..start();
     final cancelledByEvent = await fetchCancelledInstancesForEvents(ids, now);
+    // The counts wait only for what the cancellations left of the side-read
+    // limit, so the two in a row still end inside a page's own limit
+    // (decisions § 3635).
+    final left = sideReadTimeout - spent.elapsed;
+    final least = sideReadTimeout ~/ 4;
+    final wait = left < least ? least : left;
     final nexts = <String, DateTime>{};
     final live = <String, bool>{};
     for (final r in rows) {
@@ -2540,10 +2550,12 @@ class SocialService extends ChangeNotifier {
     final myRsvps = <String, ({bool known, String? status})>{};
     await Future.wait([
       for (final id in ids)
-        _readGoingCount(id, nexts[id]!).then((n) => counts[id] = n),
+        _readGoingCount(id, nexts[id]!, wait: wait)
+            .then((n) => counts[id] = n),
       if (uid != null)
         for (final id in ids)
-          _readViewerRsvp(id, uid, nexts[id]!).then((a) => myRsvps[id] = a),
+          _readViewerRsvp(id, uid, nexts[id]!, wait: wait)
+              .then((a) => myRsvps[id] = a),
     ]);
 
     return [
@@ -2745,7 +2757,8 @@ class SocialService extends ChangeNotifier {
   /// One batched query for the whole list — a per-event read would be an N+1
   /// on the club Events tab. Only occurrences at or after [since] can move a
   /// "next occurrence" answer, so the scan stays small. Null when the read
-  /// failed, like [fetchCancelledInstances]: a read error must not hide a
+  /// failed or gave no answer in [sideReadTimeout], like
+  /// [fetchCancelledInstances]: a read error must not hide a
   /// live occurrence, nor pass for "none cancelled" where something acts on
   /// the answer.
   Future<Map<String, List<DateTime>>?> fetchCancelledInstancesForEvents(
@@ -2753,7 +2766,8 @@ class SocialService extends ChangeNotifier {
     DateTime since,
   ) async {
     try {
-      return await _readCancelledInstancesForEvents(eventIds, since);
+      return await _readCancelledInstancesForEvents(eventIds, since)
+          .timeout(sideReadTimeout);
     } catch (e) {
       debugPrint('fetchCancelledInstancesForEvents failed: $e');
       return null;

@@ -6511,6 +6511,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get clubDetailGoingUnread => '参加者を確認できませんでした。';
 
   @override
+  String get clubDetailCancellationsUnread => 'キャンセルされた回があるかどうかを確認できませんでした。';
+
+  @override
   String clubDetailReplyAuthorLine(String name, String time) {
     return '$name · $time';
   }

@@ -9026,6 +9026,10 @@
   "@clubDetailGoingUnread": {
     "description": "Club page, Events tab: the events are listed but how many are going, or whether the runner is, could not be read; Retry follows"
   },
+  "clubDetailCancellationsUnread": "Couldn't check whether any date was called off.",
+  "@clubDetailCancellationsUnread": {
+    "description": "Club page, Events tab and Next event card: the events are listed but whether any of their dates was called off could not be read, so a date shown may not be going ahead; Retry follows on the Events tab"
+  },
   "clubDetailReplyAuthorLine": "{name} · {time}",
   "@clubDetailReplyAuthorLine": {
     "description": "Author and relative-time line on a reply",

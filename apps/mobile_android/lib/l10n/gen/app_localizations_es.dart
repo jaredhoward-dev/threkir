@@ -7093,6 +7093,10 @@ class AppLocalizationsEs extends AppLocalizations {
   String get clubDetailGoingUnread => 'No se pudo comprobar quién asiste.';
 
   @override
+  String get clubDetailCancellationsUnread =>
+      'No se pudo comprobar si se canceló alguna fecha.';
+
+  @override
   String clubDetailReplyAuthorLine(String name, String time) {
     return '$name · $time';
   }

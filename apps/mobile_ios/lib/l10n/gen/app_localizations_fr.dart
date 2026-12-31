@@ -7123,6 +7123,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get clubDetailGoingUnread => 'Impossible de vérifier qui participe.';
 
   @override
+  String get clubDetailCancellationsUnread =>
+      'Impossible de vérifier si une date a été annulée.';
+
+  @override
   String clubDetailReplyAuthorLine(String name, String time) {
     return '$name · $time';
   }

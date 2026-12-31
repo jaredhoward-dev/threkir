@@ -28,6 +28,7 @@ void main() {
   var postsStatus = 200;
   var repliesStatus = 200;
   var profilesStatus = 200;
+  var exceptionsStatus = 200;
   var replies = <Map<String, Object?>>[];
   var stalled = <String>{};
   late Completer<void> release;
@@ -43,6 +44,7 @@ void main() {
     postsStatus = 200;
     repliesStatus = 200;
     profilesStatus = 200;
+    exceptionsStatus = 200;
     replies = [];
     final event = <String, Object?>{
       'id': 'e1',
@@ -83,6 +85,7 @@ void main() {
         '/rest/v1/event_attendees' when q.containsKey('user_id') => 'answer',
         '/rest/v1/event_attendees' => 'count',
         '/rest/v1/user_profiles' => 'authors',
+        '/rest/v1/event_exceptions' => 'cancellations',
         '/rest/v1/club_posts'
             when (q['parent_post_id'] ?? '').startsWith('in.') =>
           'replies',
@@ -93,7 +96,7 @@ void main() {
         case '/rest/v1/events':
           eventsStatus == 200 ? res.write(jsonEncode([event])) : fail();
         case '/rest/v1/event_exceptions':
-          res.write('[]');
+          exceptionsStatus == 200 ? res.write('[]') : fail();
         case '/rest/v1/event_attendees' when q.containsKey('user_id'):
           if (rsvpStatus != 200) {
             fail();
@@ -229,6 +232,45 @@ void main() {
               .timeout(const Duration(seconds: 5)))
           .single;
       expect(e.goingCount, 2);
+      expect(e.viewerRsvpKnown, isFalse);
+    });
+
+    test('read cancellations are known', () async {
+      expect((await list()).single.cancellationsKnown, isTrue);
+    });
+
+    test('failed cancellations still list the event, marked unchecked',
+        () async {
+      exceptionsStatus = 500;
+      going = 2;
+      final e = (await list()).single;
+      expect(e.cancellationsKnown, isFalse);
+      expect(e.confirmedNextStart, isNull);
+      expect(e.goingCount, 2);
+    });
+
+    test('cancellations that never answer still list the event', () async {
+      stalled = {'cancellations'};
+      going = 2;
+      final e = (await quick().fetchUpcomingEvents('club-1')
+              .timeout(const Duration(seconds: 5)))
+          .single;
+      expect(e.cancellationsKnown, isFalse);
+      expect(e.goingCount, 2);
+    });
+
+    test(
+        'cancellations and counts that all stall end well inside two '
+        'side-read waits', () async {
+      stalled = {'cancellations', 'count', 'answer'};
+      final service = SocialService.withClient(client,
+          sideReadTimeout: const Duration(seconds: 2));
+      final e = (await service
+              .fetchUpcomingEvents('club-1')
+              .timeout(const Duration(milliseconds: 3300)))
+          .single;
+      expect(e.cancellationsKnown, isFalse);
+      expect(e.goingCount, isNull);
       expect(e.viewerRsvpKnown, isFalse);
     });
 

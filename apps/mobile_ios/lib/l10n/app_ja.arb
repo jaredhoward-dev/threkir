@@ -1845,6 +1845,7 @@
   "clubDetailShowReplies": "{count}件の返信",
   "clubDetailShowRepliesUnknown": "返信を表示",
   "clubDetailGoingUnread": "参加者を確認できませんでした。",
+  "clubDetailCancellationsUnread": "キャンセルされた回があるかどうかを確認できませんでした。",
   "clubDetailReplyAuthorLine": "{name} · {time}",
   "clubDetailWriteReplyHint": "返信を書く…",
   "clubDetailSend": "送信",

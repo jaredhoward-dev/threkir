@@ -7112,6 +7112,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Es konnte nicht geprüft werden, wer teilnimmt.';
 
   @override
+  String get clubDetailCancellationsUnread =>
+      'Es konnte nicht geprüft werden, ob ein Termin abgesagt wurde.';
+
+  @override
   String clubDetailReplyAuthorLine(String name, String time) {
     return '$name · $time';
   }

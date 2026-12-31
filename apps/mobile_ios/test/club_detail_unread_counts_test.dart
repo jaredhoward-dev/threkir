@@ -26,6 +26,7 @@ EventView _event({
   bool countKnown = true,
   String? rsvp,
   bool rsvpKnown = true,
+  bool cancellationsKnown = true,
 }) =>
     EventView(
       row: EventRow(
@@ -44,6 +45,7 @@ EventView _event({
       viewerRsvp: rsvp,
       viewerRsvpKnown: rsvpKnown,
       nextInstanceStart: DateTime.utc(2030, 3, 28, 10, 35),
+      cancellationsKnown: cancellationsKnown,
     );
 
 ClubPostView _post(int? replyCount, {String? author = 'Sam'}) => ClubPostView(
@@ -293,6 +295,46 @@ void main() {
       expect(find.byType(AppErrorState), findsOneWidget);
       expect(find.text('Retry'), findsOneWidget);
       expect(find.text('Events'), findsNothing);
+    });
+  });
+
+  group('called-off dates', () {
+    const row = Key('club-cancellations-unread');
+    const card = ValueKey('club-next-event-dates-unread');
+    const said = "Couldn't check whether any date was called off.";
+
+    realtimeWidgetTest('read cancellations say nothing', (tester) async {
+      await _open(tester, _Social(events: [_event()]));
+      expect(find.byKey(card), findsNothing);
+      await tester.tap(find.text('Events'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byKey(row), findsNothing);
+      expect(find.text(said), findsNothing);
+    });
+
+    realtimeWidgetTest(
+        'cancellations that could not be read keep the event and say the '
+        'date was not checked, on the Next event card and the Events tab',
+        (tester) async {
+      final social = _Social(events: [_event(cancellationsKnown: false)]);
+      await _open(tester, social);
+      expect(find.byType(AppErrorState), findsNothing);
+      expect(find.text('Long run'), findsOneWidget);
+      expect(find.byKey(card), findsOneWidget);
+      expect(find.text(said), findsOneWidget);
+      await tester.tap(find.text('Events'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('Long run'), findsWidgets);
+      expect(find.byKey(row), findsOneWidget);
+      expect(
+        find.descendant(of: find.byKey(row), matching: find.text('Retry')),
+        findsOneWidget,
+      );
+      expect(find.byKey(_unread), findsNothing);
     });
   });
 
