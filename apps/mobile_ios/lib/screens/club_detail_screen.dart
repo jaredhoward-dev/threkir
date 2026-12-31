@@ -111,7 +111,9 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
   bool _loading = true;
   bool _busy = false;
   bool _templatesLoaded = false;
+  bool _templatesLoading = false;
   bool _routesLoaded = false;
+  bool _routesLoading = false;
   // A failed read is an error with Retry, never the empty state, and leaves
   // the tab unloaded so the next visit tries again (issue #1374 FS-3).
   Object? _templatesError;
@@ -1487,8 +1489,9 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
 
   static const _removeAction = '__remove__';
 
+  // A tap sets the index as its animation starts, so the read begins then
+  // and not once the tab has slid in.
   void _onTabChanged() {
-    if (_tabs.indexIsChanging) return;
     if (_tabs.index == 3 && !_routesLoaded) {
       _loadRoutes();
     }
@@ -1499,7 +1502,8 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
 
   Future<void> _loadRoutes() async {
     final c = _club;
-    if (c == null) return;
+    if (c == null || _routesLoading) return;
+    _routesLoading = true;
     try {
       final list = await widget.social.fetchClubRoutes(c.row.id);
       if (!mounted) return;
@@ -1516,6 +1520,8 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
       } else {
         setState(() => _routesError = e);
       }
+    } finally {
+      _routesLoading = false;
     }
   }
 
@@ -1560,26 +1566,33 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
 
   Future<void> _loadTemplates() async {
     final c = _club;
-    if (c == null) return;
+    if (c == null || _templatesLoading) return;
+    _templatesLoading = true;
     try {
-      final list = await widget.training.fetchClubTemplates(c.row.id);
-      final sessions = await widget.apiClient?.fetchClubSessionTemplates(c.row.id) ??
-          const <SessionPlanRow>[];
-      final routines =
-          await widget.apiClient?.fetchClubGymRoutineTemplates(c.row.id) ??
-              const <GymRoutineRow>[];
-      final officialRoutines = await widget.apiClient
-              ?.fetchOfficialGymRoutineIds([for (final r in routines) r.id]) ??
-          const <String>{};
+      final api = widget.apiClient;
+      final plans = widget.training.fetchClubTemplates(c.row.id);
+      final sessions = api?.fetchClubSessionTemplates(c.row.id) ??
+          Future.value(const <SessionPlanRow>[]);
+      final routines = api?.fetchClubGymRoutineTemplates(c.row.id) ??
+          Future.value(const <GymRoutineRow>[]);
+      await Future.wait<void>([plans, sessions, routines]);
+      final routineRows = await routines;
+      final planRows = await plans;
+      final sessionRows = await sessions;
       if (!mounted) return;
       setState(() {
-        _templates = list;
-        _sessionTemplates = sessions;
-        _gymRoutineTemplates = routines;
-        _officialGymRoutineIds = officialRoutines;
+        _templates = planRows;
+        _sessionTemplates = sessionRows;
+        _gymRoutineTemplates = routineRows;
         _templatesLoaded = true;
         _templatesError = null;
       });
+      // The Official badge decorates rows already on screen.
+      final official = await api
+              ?.fetchOfficialGymRoutineIds([for (final r in routineRows) r.id]) ??
+          const <String>{};
+      if (!mounted) return;
+      setState(() => _officialGymRoutineIds = official);
     } catch (e) {
       debugPrint('ClubDetail._loadTemplates failed: $e');
       if (!mounted) return;
@@ -1588,6 +1601,8 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
       } else {
         setState(() => _templatesError = e);
       }
+    } finally {
+      _templatesLoading = false;
     }
   }
 
