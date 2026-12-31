@@ -31,6 +31,9 @@ class PushTokenDebt {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool('$_key.$id', true);
+      // A deletion that began after this sign-out and ended before the note
+      // landed has paid for it: the note would only buy a second deletion.
+      if (!_owedHere.contains(id)) await prefs.remove('$_key.$id');
     } catch (e) {
       debugPrint('Push token deletion not noted: $e');
     }
@@ -42,6 +45,9 @@ class PushTokenDebt {
   static Future<Set<String>> _noted() async {
     try {
       final prefs = await SharedPreferences.getInstance();
+      // The app and the background task each cache the preferences, and
+      // either may have written or cleared a note since this one last read.
+      await prefs.reload();
       return prefs.getKeys().where(isNote).toSet();
     } catch (e) {
       debugPrint('Push token note not read: $e');

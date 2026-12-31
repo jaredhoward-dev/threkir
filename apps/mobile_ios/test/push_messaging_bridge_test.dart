@@ -4,12 +4,27 @@ import 'package:api_client/api_client.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+// ignore: depend_on_referenced_packages
+import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 
 import '../lib/delivered_notifications.dart';
 import '../lib/main.dart' show pendingPushTarget, routePushOpen;
 import '../lib/push_messaging_bridge.dart';
 import '../lib/push_target.dart';
 import '../lib/push_token_debt.dart';
+
+/// A disk whose write lands only when [held] is completed.
+class _SlowWrites extends InMemorySharedPreferencesStore {
+  _SlowWrites() : super.empty();
+
+  Completer<void>? held;
+
+  @override
+  Future<bool> setValue(String valueType, String key, Object value) async {
+    await (held = Completer<void>()).future;
+    return super.setValue(valueType, key, value);
+  }
+}
 
 class _FakeApi extends ApiClient {
   @override
@@ -366,6 +381,56 @@ void main() {
       await first;
       await second;
       expect(messaging.log, ['delete', 'delete']);
+      expect(await PushTokenDebt.owed(), isFalse);
+    });
+
+    test('a note the background task has cleared on disk is not settled '
+        'again by the app', () async {
+      await PushTokenDebt.owe();
+      // The app is one isolate with the note in its cache; the task is
+      // another, and clears it on disk.
+      PushTokenDebt.forgetForTest();
+      final disk = SharedPreferencesStorePlatform.instance;
+      for (final key in (await disk.getAll()).keys.toList()) {
+        await disk.remove(key);
+      }
+
+      expect(await PushTokenDebt.owed(), isFalse);
+      var deletions = 0;
+      expect(
+          await PushTokenDebt.settle(() async {
+            deletions++;
+            return true;
+          }),
+          isTrue);
+      expect(deletions, 0);
+    });
+
+    test('a note another isolate has written since the last read is settled',
+        () async {
+      expect(await PushTokenDebt.owed(), isFalse);
+      await SharedPreferencesStorePlatform.instance.setValue(
+          'Bool', 'flutter.push_token_deletion_owed.1.2', true);
+
+      expect(await PushTokenDebt.owed(), isTrue);
+      expect(await PushTokenDebt.settle(() async => true), isTrue);
+      expect(await SharedPreferencesStorePlatform.instance.getAll(), isEmpty);
+    });
+
+    test('a deletion that ends before a sign-out\'s note has landed leaves '
+        'no note for the next start', () async {
+      final disk = _SlowWrites();
+      SharedPreferencesStorePlatform.instance = disk;
+      final noting = PushTokenDebt.owe();
+      await pumpEventQueue();
+      expect(disk.held, isNotNull);
+
+      expect(await PushTokenDebt.settle(() async => true), isTrue);
+      disk.held!.complete();
+      await noting;
+
+      PushTokenDebt.forgetForTest();
+      expect(await disk.getAll(), isEmpty);
       expect(await PushTokenDebt.owed(), isFalse);
     });
 
