@@ -129,6 +129,18 @@ jobs:
     if: needs.read.outputs.changed == 'true' && (github.event_name == 'schedule' || github.ref_name == github.event.repository.default_branch)
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # Scorecard's Token-Permissions check scores a job-level `contents: write`
+    # as 0 whatever the workflow does with it, and what it asks for is to
+    # drop the scope. Pushing the branch the pull request is opened from is
+    # this job's purpose, and a branch cannot be created with less: there is
+    # no narrower scope for refs, and `pull-requests: write` alone opens a
+    # pull request only from a branch that already exists. The grant is
+    # already the smallest the mechanism has: the workflow's default is
+    # `contents: read`, only this job writes, it runs no repository code and
+    # reads no website, and it applies a patch limited to the parks'
+    # `closure_pages.json` files. A deploy key or an app's key stored as a
+    # secret would be a standing credential with at least the same reach.
+    # Same grant and same answer as parks-recheck.yml (decisions § 1609).
     permissions:
       contents: write # push the baselines branch
       pull-requests: write # open the draft pull request, or comment on the open one

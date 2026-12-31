@@ -229,6 +229,19 @@ test('a recorded failure of a park with no folder any more is dropped, and the f
 	assert.match(reportMarkdown(run), /- 1 named in `recheck_live_failures\.json` with no catalogue folder to rebuild; this run removes their entries: `us-va\/gone`/);
 });
 
+test('narrowing to one park narrows the recorded parks to rebuild and never the ones with no folder', () => {
+	const record = [failure('ridge', 'ridge-5k'), failure('gone', 'gone-5k'), failure('bay', 'bay-5k'), failure('lost', 'lost-5k')];
+	const parks = built(['bay', 'ridge', 'shore']);
+	const missing = [{ region: 'us-va', park: 'gone' }, { region: 'us-va', park: 'lost' }];
+	const opts = { maxParks: 5, week: 0 };
+	assert.deepEqual(selectRecordedParks(record, parks, { ...opts, onlyPark: 'us-va/bay' }), { rechecked: [{ region: 'us-va', park: 'bay' }], deferred: [], missing });
+	assert.deepEqual(selectRecordedParks(record, parks, { ...opts, onlyPark: 'us-va/shore' }), { rechecked: [], deferred: [], missing });
+	assert.deepEqual(selectRecordedParks(record, parks, { ...opts, onlyPark: 'us-va/gone' }), { rechecked: [], deferred: [], missing });
+	assert.deepEqual(selectRecordedParks(record, parks, { ...opts, onlyPark: null }), selectRecordedParks(record, parks, opts));
+	const narrowed = selectRecordedParks(record, parks, { ...opts, onlyPark: 'us-va/bay' });
+	assert.deepEqual(mergeLiveFailures(record, [], TODAY, narrowed.missing).failures, [record[2], record[0]]);
+});
+
 test('weekIndex is the same for a Monday run and its rerun, and one more the Monday after', () => {
 	const monday = weekIndex(new Date('2026-12-21T07:17:00Z'));
 	assert.equal(weekIndex(new Date('2026-12-23T23:59:59Z')), monday);

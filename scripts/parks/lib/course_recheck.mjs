@@ -179,21 +179,24 @@ export function selectLiveParks(builtParks, waits, { maxParks, week }) {
  * place from the windows. Past the cap they rotate by the week like the
  * windows do. A recorded park with no manifest any more cannot be rebuilt
  * and is handed back as `missing`, for `mergeLiveFailures` to drop its
- * entries. `maxParks` may be 0, which takes none.
+ * entries. `maxParks` may be 0, which takes none. `onlyPark` narrows the
+ * parks to rebuild to that `<region>/<slug>` and leaves `missing` whole: an
+ * entry with no park behind it is wrong whichever park the run was asked for.
  *
  * @param {LiveFailure[]} failures the committed record
  * @param {ParkRef[]} builtParks every park with a manifest
- * @param {{ maxParks: number, week: number }} opts
+ * @param {{ maxParks: number, week: number, onlyPark?: string | null }} opts
  * @returns {{ rechecked: ParkRef[], deferred: ParkRef[], missing: ParkRef[] }}
  */
-export function selectRecordedParks(failures, builtParks, { maxParks, week }) {
+export function selectRecordedParks(failures, builtParks, { maxParks, week, onlyPark = null }) {
 	if (!Number.isInteger(maxParks) || maxParks < 0) throw new Error('maxParks must be a whole number of at least 0');
 	const built = new Set(builtParks.map(key));
 	/** @type {Map<string, ParkRef>} */
 	const named = new Map();
 	for (const f of failures) named.set(key(f), { region: f.region, park: f.park });
 	const refs = [...named.values()].sort((a, b) => key(a).localeCompare(key(b)));
-	return { ...weekWindow(refs.filter((p) => built.has(key(p))), { maxParks, week }), missing: refs.filter((p) => !built.has(key(p))) };
+	const rebuildable = refs.filter((p) => built.has(key(p)) && (onlyPark === null || key(p) === onlyPark));
+	return { ...weekWindow(rebuildable, { maxParks, week }), missing: refs.filter((p) => !built.has(key(p))) };
 }
 
 /**
@@ -327,7 +330,7 @@ export function updatedWaitsText(text, outcome, today) {
  * already recorded on the same checks keeps its entry byte for byte, so a
  * course that fails week after week is one change, not one a week. A park
  * with no catalogue folder any more has no course left to fail, so its
- * entries are dropped.
+ * entries are dropped, on a run narrowed to another park too.
  *
  * @param {LiveFailure[]} existing
  * @param {ParkOutcome[]} outcomes one per park this run rebuilt

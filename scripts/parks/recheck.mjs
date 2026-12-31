@@ -13,7 +13,8 @@
 // course now passes gets its rebuilt files and the wait's `cleared_at`, and a
 // live course that would now fail is recorded in `recheck_live_failures.json`
 // with the park's files left alone, and an entry there for a park whose
-// folder is gone is removed. The report is written every time, to the
+// folder is gone is removed, whichever park `--park` names. The report is
+// written every time, to the
 // paths given, which belong outside the repository.
 //
 // THIS SCRIPT CALLS PUBLIC SERVICES (the OSM API, Overpass, USGS 3DEP). The
@@ -135,7 +136,7 @@ export async function main(
 	const liveSelection = selectLiveParks(parks.filter(wanted), waits, { maxParks: opts.maxLiveParks, week });
 	const before = readIfExists(liveFailuresPath);
 	const recordedFailures = parseLiveFailures(before);
-	const recorded = selectRecordedParks(recordedFailures.filter(wanted), parks, { maxParks: opts.maxRecordedParks, week });
+	const recorded = selectRecordedParks(recordedFailures, parks, { maxParks: opts.maxRecordedParks, week, onlyPark: opts.park });
 	const rechecked = visitOrder(recorded, selection, liveSelection);
 
 	/** @type {import('./lib/course_recheck.mjs').ParkOutcome[]} */

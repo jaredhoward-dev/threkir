@@ -3450,7 +3450,10 @@ committed manifest. Each course of a rechecked park is one of three things:
   entry for a park whose folder is gone cannot be rebuilt and has no course
   left to fail: the run removes it from the record, which is a change, so it
   reaches the default branch in the run's pull request, and the summary
-  names the park under **Not visited**.
+  names the park under **Not visited**. A run narrowed with `park` does the
+  same for every such entry, whichever park it names: the narrowing decides
+  which parks are rebuilt, and an entry of another park that still exists is
+  left as it is.
 
 When a park was written or that record changed, the run opens one **draft**
 pull request from a `parks-recheck/<run id>` branch with those files and the
