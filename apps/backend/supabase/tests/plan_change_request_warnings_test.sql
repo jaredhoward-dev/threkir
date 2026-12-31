@@ -172,7 +172,9 @@ update plan_workouts set kind = 'easy' where id = '7e360000-0000-4000-8000-00000
 set local role authenticated;
 select is(pg_temp.warnings(), '{"checked": true, "reasons": []}'::jsonb, 'with the long run eased since, the warning is gone');
 reset role;
+select pg_temp.app('7e360000-0000-4000-8000-0000000000a1');
 delete from runs where user_id = '7e360000-0000-4000-8000-0000000000a1';
+select pg_temp.app('7e360000-0000-4000-8000-0000000000c1');
 set local role authenticated;
 select is(pg_temp.warnings(), '{"checked": true, "reasons": [{"code": "history_too_short"}]}'::jsonb, 'with no running to go on, it says so');
 reset role;
