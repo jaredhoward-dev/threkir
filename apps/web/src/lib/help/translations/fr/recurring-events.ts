@@ -30,7 +30,7 @@ export const translation: GuideTranslation = {
 				},
 				{
 					type: 'p',
-					text: 'Dans l\'app mobile, touchez **Créer un événement** dans l\'onglet **Événements** du club et choisissez **Hebdomadaire**, **Bimensuel** ou **Mensuel** sous **Récurrence**. Le téléphone répète l\'événement le jour de la semaine de sa date de début, sans date de fin ni nombre d\'occurrences : utilisez le web si la série doit s\'arrêter.',
+					text: 'Dans l\'app mobile, touchez **Créer un événement** dans l\'onglet **Événements** du club et choisissez **Hebdomadaire**, **Bimensuel** ou **Mensuel** sous **Récurrence**. Une série hebdomadaire ou bimensuelle créée sur le téléphone se répète le jour de la semaine de sa date de début : utilisez le web pour choisir d\'autres jours. La série s\'arrête comme sur le web : renseignez **Se termine le**, **Se termine après** ou les deux, ou laissez les deux vides et elle se répète indéfiniment.',
 				},
 			],
 		},
@@ -44,7 +44,7 @@ export const translation: GuideTranslation = {
 				{
 					type: 'steps',
 					items: [
-						'Ouvrez l\'événement et utilisez **Choisir une occurrence** pour sélectionner la date. Les prochaines dates sont affichées, et **Afficher les 12 à venir** (le nombre indique combien de dates restent) déroule toutes les dates à venir sur l\'année qui suit.',
+						'Ouvrez l\'événement et sélectionnez la date sous **Choisir une occurrence**, que l\'app mobile affiche sous la forme **CHOISIR UNE OCCURRENCE**. Sur le web, les prochaines dates sont affichées, et **Afficher les 12 à venir** (le nombre indique combien de dates restent) déroule toutes les dates à venir sur l\'année qui suit. L\'app mobile affiche d\'emblée toutes les dates à venir sur l\'année qui suit.',
 						'Choisissez **Je participe**, **Peut-être** ou **Je ne peux pas** pour cette date.',
 					],
 				},
@@ -98,10 +98,10 @@ export const translation: GuideTranslation = {
 		's0.b1.i4': 'e54a7bd9afd1d160',
 		's0.b1.i5': 'ec48c553acdf742f',
 		's0.b2': 'df7167c739a9ea9e',
-		's0.b3': 'c40bdc990b5425db',
+		's0.b3': '10096160a5238aef',
 		's1.heading': 'd0f06618475ee3d1',
 		's1.b0': 'fb3d5e80f695a45d',
-		's1.b1.i0': 'af04da638393359f',
+		's1.b1.i0': '91bb491fd4ade660',
 		's1.b1.i1': 'e208d82edea8262f',
 		's1.b2': 'e46ce793a62bda57',
 		's2.heading': 'f95356ca142cc32c',

@@ -937,7 +937,7 @@
           },
           {
             "type": "p",
-            "text": "Na app do telemóvel, toque em **Criar evento** no separador **Eventos** do clube e escolha **Semanal**, **Quinzenal** ou **Mensal** em **Recorrência**. O telemóvel repete o evento no dia da semana da data de início e não tem data de fim nem número de ocorrências, por isso use a web se a série tiver de terminar."
+            "text": "Na app do telemóvel, toque em **Criar evento** no separador **Eventos** do clube e escolha **Semanal**, **Quinzenal** ou **Mensal** em **Recorrência**. Uma série semanal ou quinzenal criada no telemóvel repete-se no dia da semana da data de início, por isso use a web para escolher outros dias. A série termina da mesma forma que na web: defina **Termina em**, **Termina após** ou ambos, ou deixe os dois vazios e ela continua a repetir-se."
           }
         ]
       },
@@ -951,7 +951,7 @@
           {
             "type": "steps",
             "items": [
-              "Abra o evento e use **Escolha uma ocorrência** para escolher a data. São mostradas as próximas datas, e **Mostrar as 12 próximas** (o número indica quantas datas faltam) expande a lista a todas as datas do próximo ano.",
+              "Abra o evento e escolha a data em **Escolha uma ocorrência**, que a app do telemóvel mostra como **ESCOLHA UMA OCORRÊNCIA**. Na web são mostradas as próximas datas, e **Mostrar as 12 próximas** (o número indica quantas datas faltam) expande a lista a todas as datas do próximo ano. A app do telemóvel mostra logo todas as datas do próximo ano.",
               "Escolha **Eu vou**, **Talvez** ou **Não posso** para essa data."
             ]
           },

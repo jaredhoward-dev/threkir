@@ -30,7 +30,7 @@ export const translation: GuideTranslation = {
 				},
 				{
 					type: 'p',
-					text: 'Tippe in der Handy-App im Tab **Events** des Clubs auf **Event erstellen** und wähle unter **Wiederholung** die Option **Wöchentlich**, **Zweiwöchentlich** oder **Monatlich**. Die App wiederholt das Event am Wochentag des Startdatums und kennt weder ein Enddatum noch eine Anzahl von Terminen – nutze also das Web, wenn die Serie enden soll.',
+					text: 'Tippe in der Handy-App im Tab **Events** des Clubs auf **Event erstellen** und wähle unter **Wiederholung** die Option **Wöchentlich**, **Zweiwöchentlich** oder **Monatlich**. Eine wöchentliche oder zweiwöchentliche Serie, die du in der Handy-App erstellst, wiederholt sich am Wochentag ihres Startdatums – nutze also das Web, wenn du andere Wochentage wählen willst. Die Serie endet wie im Web: Setze **Endet am**, **Endet nach** oder beides, oder lass beide leer, dann wiederholt sie sich unbegrenzt.',
 				},
 			],
 		},
@@ -44,7 +44,7 @@ export const translation: GuideTranslation = {
 				{
 					type: 'steps',
 					items: [
-						'Öffne das Event und wähle mit **Termin auswählen** das Datum. Die nächsten Termine werden angezeigt, und **Alle 12 anstehenden anzeigen** (die Zahl ist die Anzahl der verbleibenden Termine) klappt alle anstehenden Termine des nächsten Jahres auf.',
+						'Öffne das Event und wähle das Datum unter **Termin auswählen**; in der Handy-App heißt es **TERMIN WÄHLEN**. Im Web werden die nächsten Termine angezeigt, und **Alle 12 anstehenden anzeigen** (die Zahl ist die Anzahl der verbleibenden Termine) klappt alle anstehenden Termine des nächsten Jahres auf. Die Handy-App zeigt sofort alle anstehenden Termine des nächsten Jahres.',
 						'Wähle für diesen Termin **Ich bin dabei**, **Vielleicht** oder **Kann nicht**.',
 					],
 				},
@@ -98,10 +98,10 @@ export const translation: GuideTranslation = {
 		's0.b1.i4': 'e54a7bd9afd1d160',
 		's0.b1.i5': 'ec48c553acdf742f',
 		's0.b2': 'df7167c739a9ea9e',
-		's0.b3': 'c40bdc990b5425db',
+		's0.b3': '10096160a5238aef',
 		's1.heading': 'd0f06618475ee3d1',
 		's1.b0': 'fb3d5e80f695a45d',
-		's1.b1.i0': 'af04da638393359f',
+		's1.b1.i0': '91bb491fd4ade660',
 		's1.b1.i1': 'e208d82edea8262f',
 		's1.b2': 'e46ce793a62bda57',
 		's2.heading': 'f95356ca142cc32c',
