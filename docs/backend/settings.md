@@ -330,16 +330,52 @@ Some per-device prefs are **never** synced to `user_settings` / `user_device_set
   and after every optimistic local write. On the next cold start the
   cache hydrates `SettingsService` before the network fetch, so the
   Preferences pages render every bag-backed tile with the correct
-  value instantly. A signed-in offline user editing a bag pref applies
-  the change to the cache + in-memory state, then if the server push
-  fails the change is queued in `PendingSettingsChange` form and
-  replayed on the next successful `SettingsService.load()` — the queue
-  drain runs the same `applyPrefsChanges` merge on top of the live
-  server bag so a concurrent write from another device isn't clobbered.
-  Only a transient failure is queued: offline, a timeout, a 5xx, or a
+  value instantly.
+
+  **The pending queue** (decisions § 3637; the same rules on web, below):
+
+  - **Written ahead.** A change is applied to the in-memory bag and the
+    cache, and appended to the queue as a `PendingSettingsChange`
+    (`{id, isDevice, changes}`), before it is sent. It is removed, by its
+    `id`, when the server stores it. So a change that is being sent, or is
+    waiting behind another, when the app is killed is still on disk as a
+    queued change and the next load sends it; before this the next load
+    replaced the bag with the server's and the change was gone.
+  - **One at a time, in the order made.** Every push, a write's or the
+    drain's, runs after the one before it has settled, across both bags. A
+    change waits for the ones ahead of it, including an offline timeout
+    each; it shows on screen at once.
+  - **Drained on load.** A successful `SettingsService.load()` replays what
+    the queue holds, oldest first, through the same merge RPCs, so a
+    concurrent write from another device is not clobbered. The drain skips
+    entries this running app is about to send itself, stops at the first
+    transient failure and keeps that entry and the rest. A replay can repeat
+    a change the server already stored (the app died after the server
+    answered); the merge is a per-key set, so the repeat changes nothing.
+  - **A queue stored before entries had ids** is given ids, and stored
+    again, at the start of the first drain.
+  - **Supersede rule.** When a write lands, the entries ahead of it in the
+    queue (all older) lose the keys it stored, since replaying them would
+    put the older value back; an entry left with no key is dropped. Entries
+    behind it are newer and are left alone.
+  - **Goals.** `run_goals` is superseded goal by goal: a stored goal
+    replaces the same goal id in an older entry and leaves the other ids. An
+    older entry that clears the whole key (`run_goals: null`) cannot be
+    trimmed to spare newer goals, so it stays and the goals stored after it
+    are queued again behind it: the replay clears, then puts them back.
+    `new_weekly_goal` is never dropped, because the server decides what a
+    claim becomes.
+  - **"Saved on this phone"** (`isUniversalQueued`, read by the privacy
+    zones page) means the queue holds the key and this running app is not
+    sending it: its push failed, or the app was closed before an answer. A
+    healthy save in flight is in the queue but is not reported; the page
+    shows its saving state for that time.
+
+  Only a transient failure stays queued: offline, a timeout, a 5xx, or a
   PostgREST / SQLSTATE code a retry can clear (`settingsWriteRejected`). A
-  change the server refuses (RLS, a CHECK, the consent gate) is undone
-  locally and rethrown, and the Preferences screen says so
+  change the server refuses (RLS, a CHECK, the consent gate) leaves the
+  queue, is undone locally (to the server's last answer with the changes
+  still unsent on top) and rethrown, and the Preferences screen says so
   (`prefsSettingSaveFailed`), as web's `pushOrQueue` does; queueing it showed
   "Saved" over a change that was later dropped. A replayed change the server
   refuses is dropped rather than left to block the queue, except that one
@@ -386,14 +422,21 @@ Some per-device prefs are **never** synced to `user_settings` / `user_device_set
   background refresh that drains any queued offline writes; the cold
   path (no cache) blocks on the server fetch as before, with a soft
   fall-through to empty bags on network failure so a brand-new offline
-  visit still loads. Writes apply to the cache first; on push failure
-  the change is queued under
-  `settings_cache_pending_<userId>_<deviceId>` and replayed through the
-  same merge RPC on the next successful refresh. **Only a transport
-  failure queues** ([`settings_write.ts`](../../apps/web/src/lib/settings/settings_write.ts),
+  visit still loads. Writes apply to the cache first and follow the
+  pending-queue rules listed for mobile above (decisions § 3637): the
+  change is appended, with an id, to
+  `settings_cache_pending_<userId>_<deviceId>` before it is sent and
+  removed when it lands; pushes go out one at a time in the order made;
+  the next successful `loadSettings` replays what a closed tab left; a
+  landed write supersedes only the entries ahead of it, goal by goal for
+  `run_goals`, with goals stored after an older queued clear queued again
+  behind it. `loadSettings` does not stamp the cache with rows it read
+  before a write settled or while one is still out: that write's own
+  answer is the newer bag. **Only a transport
+  failure stays queued** ([`settings_write.ts`](../../apps/web/src/lib/settings/settings_write.ts),
   decisions §559): a write PostgREST *refused* — an RLS denial, a CHECK
   violation, an expired JWT — rolls the optimistic cache entry back,
-  rejects out of `updateUniversal` / `updateDevice`, and never enters the
+  rejects out of `updateUniversal` / `updateDevice`, and leaves the
   queue, so the page shows the failure instead of "Saved" and the drain
   can't retry a doomed write forever. Cache keys are
   user- + device-scoped, and the auth store's `onAuthStateChange`
