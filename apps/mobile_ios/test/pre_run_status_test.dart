@@ -19,7 +19,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:permission_handler/permission_handler.dart' as ph;
-import 'package:ui_kit/ui_kit.dart' show AppTheme, MapOverlayChip;
+import 'package:ui_kit/ui_kit.dart' show AppTheme, MapControlSeat, MapRoundButton;
 
 import '../lib/backend_timeout.dart';
 import '../lib/gate_crossing.dart' show Gate;
@@ -140,11 +140,15 @@ class _CountingGeolocator extends GeolocatorPlatform {
 }
 
 /// A tile provider whose every tile fails to decode, as a dead tile server's
-/// error page would.
+/// error page would, until the server is [back].
 class _BrokenTileProvider extends TileProvider {
+  bool back = false;
+
   @override
   ImageProvider getImage(TileCoordinates coordinates, TileLayer options) =>
-      MemoryImage(Uint8List.fromList(utf8.encode('not a png')));
+      MemoryImage(back
+          ? TileProvider.transparentImage
+          : Uint8List.fromList(utf8.encode('not a png')));
 }
 
 class _ThrowingProbe extends _FakeProbe {
@@ -544,15 +548,26 @@ void main() {
     LiveRunMap fullMap(WidgetTester tester) => tester.widget<LiveRunMap>(
         find.byKey(const ValueKey('run-glance-full-map')));
 
-    testWidgets('the Look around chip opens the glance on a movable map that '
+    testWidgets('the round Look around button opens the glance on a movable map that '
         'follows new fixes, and back returns to the Run page', (tester) async {
       final probe = _FakeProbe();
       await _pump(tester, probe);
       probe.emit(_position());
       await _settleChecks(tester);
       final chip = find.byKey(const ValueKey('pre-run-look-around'));
-      expect(find.text(_l10n.parksMapLookAround), findsOneWidget);
-      expect(tester.getSize(chip).height, greaterThanOrEqualTo(48));
+      expect(find.text(_l10n.parksMapLookAround), findsNothing,
+          reason: 'round, in the map stack\'s style: its name is the tooltip');
+      expect(find.byTooltip(_l10n.parksMapLookAround), findsOneWidget);
+      expect(tester.widget(chip), isA<MapRoundButton>());
+      expect(tester.getSize(chip), const Size.square(48));
+      final glance = find.byType(LiveRunMap);
+      final seat = tester.getRect(chip);
+      final stage = tester.getRect(glance);
+      expect(stage.right - seat.right, MapControlSeat.end);
+      expect(
+          stage.bottom - seat.bottom,
+          moreOrLessEquals(LiveRunMap.controlStackBase(
+              tester.element(glance), stage.width)));
       await tester.tap(chip);
       await settleRoute(tester);
 
@@ -824,8 +839,18 @@ void main() {
 
       expect(
           find.descendant(
-              of: find.byKey(chip), matching: find.text('Deep Run 10K · 56 m')),
+              of: find.byKey(chip), matching: find.text('Deep Run 10K')),
           findsOneWidget);
+      expect(
+          find.descendant(
+              of: find.byKey(chip),
+              matching: find.text('Starts 56 m from you')),
+          findsOneWidget);
+      expect(tester.getRect(find.byKey(chip)).bottom,
+          lessThanOrEqualTo(tester.getRect(find.byType(LiveRunMap)).top),
+          reason: 'above the map, never over it');
+      expect(find.byType(FilledButton), findsNothing,
+          reason: 'Start is the page\'s one filled button');
       expect(
           find.descendant(of: find.byKey(chip), matching: find.text('Run it')),
           findsOneWidget);
@@ -844,6 +869,72 @@ void main() {
       await tester.tap(find.byKey(chip));
       await _settleChecks(tester);
       expect(ran, ['c1']);
+      await tester.tap(find.text('Run it'));
+      await _settleChecks(tester);
+      expect(ran, ['c1', 'c1'], reason: 'the words take the tap too');
+    });
+
+    testWidgets('a screen reader hears the row as one button', (tester) async {
+      final semantics = tester.ensureSemantics();
+      final probe = _FakeProbe();
+      await _pump(tester, probe,
+          nearbyCourses: (lat, lng) async => [_course('c1', 'Loop')],
+          onRunCourse: (_) async {});
+      probe.emit(_position());
+      await _settleChecks(tester);
+      expect(
+          tester.getSemantics(
+              find.bySemanticsLabel('Run Loop. Its start is 56 m away.')),
+          isSemantics(isButton: true, isEnabled: true, hasTapAction: true));
+      expect(find.bySemanticsLabel('Run it'), findsNothing);
+      semantics.dispose();
+    });
+
+    testWidgets('the row coming and going moves nothing but the map\'s top, '
+        'and the map keeps its state and camera', (tester) async {
+      final probe = _FakeProbe()..precise = false;
+      final read = Completer<List<ParkCourseListing>>();
+      Future<void> pump({List<Waypoint>? plannedRoute}) => _pump(tester, probe,
+          plannedRoute: plannedRoute,
+          nearbyCourses: (lat, lng) => read.future,
+          onRunCourse: (_) async {});
+      await pump();
+      probe.emit(_position());
+      await _settleChecks(tester);
+      final glance = find.byType(LiveRunMap);
+      final button = find.byKey(const ValueKey('pre-run-look-around'));
+      final warning = find.byKey(const ValueKey('pre-run-approximate'));
+      MapCamera camera() =>
+          tester.widget<FlutterMap>(find.byType(FlutterMap)).mapController!.camera;
+      final state = tester.state(glance);
+      final before = camera();
+      final buttonAt = tester.getRect(button);
+      final warningAt = tester.getRect(warning);
+      final mapAt = tester.getRect(glance);
+      void expectKept(String when) {
+        expect(tester.state(glance), same(state), reason: when);
+        expect(camera().zoom, before.zoom, reason: when);
+        expect(camera().center.latitude,
+            moreOrLessEquals(before.center.latitude, epsilon: 1e-9),
+            reason: when);
+        expect(tester.getRect(button), buttonAt, reason: when);
+        expect(tester.getRect(warning), warningAt, reason: when);
+        expect(tester.getRect(glance).bottom, mapAt.bottom, reason: when);
+      }
+
+      read.complete([_course('c1', 'Loop')]);
+      await _settleChecks(tester);
+      expect(find.byKey(chip), findsOneWidget);
+      expect(tester.getRect(glance).top, greaterThan(mapAt.top));
+      expectKept('the row came');
+
+      await pump(plannedRoute: const [
+        Waypoint(lat: 37.42, lng: -122.08),
+        Waypoint(lat: 37.4201, lng: -122.08),
+      ]);
+      expect(find.byKey(chip), findsNothing);
+      expect(tester.getRect(glance), mapAt);
+      expect(tester.state(glance), same(state));
     });
 
     testWidgets('two courses: a count that opens a picker', (tester) async {
@@ -1016,7 +1107,8 @@ void main() {
       await tester.tap(find.byKey(chip));
       await tester.pump();
       expect(find.byKey(loading), findsOneWidget);
-      expect(find.bySemanticsLabel('Loading…'), findsOneWidget);
+      expect(tester.getSemantics(find.bySemanticsLabel('Loading…')),
+          isSemantics(isButton: true, isEnabled: false, isLiveRegion: true));
       await tester.tap(find.byKey(chip));
       await tester.pump();
       expect(ran, ['c1']);
@@ -1029,7 +1121,7 @@ void main() {
       expect(ran, ['c1', 'c1']);
     });
 
-    testWidgets('once chosen, the approach chip sits where the offer did',
+    testWidgets('once chosen, the row is gone and the map says how far',
         (tester) async {
       final probe = _FakeProbe();
       await _pump(tester, probe,
@@ -1037,12 +1129,7 @@ void main() {
           onRunCourse: (_) async {});
       probe.emit(_position());
       await _settleChecks(tester);
-      final offerEnd = tester
-          .getTopRight(find.descendant(
-              of: find.byKey(chip), matching: find.byType(MapOverlayChip)))
-          .dx;
-      final mapEnd = tester.getTopRight(find.byType(LiveRunMap)).dx;
-      expect(offerEnd, moreOrLessEquals(mapEnd - 12));
+      expect(find.byKey(chip), findsOneWidget);
 
       final gate =
           Gate(lat: 37.4205, lng: -122.08, bearingDeg: 0, halfWidthM: 15);
@@ -1050,11 +1137,11 @@ void main() {
       probe.emit(_position());
       await _settleChecks(tester);
       expect(find.byKey(chip), findsNothing);
-      expect(
-          tester
-              .getTopRight(find.byKey(const ValueKey('pre-run-course-chip')))
-              .dx,
-          moreOrLessEquals(offerEnd));
+      final approach =
+          tester.getRect(find.byKey(const ValueKey('pre-run-course-chip')));
+      final glance = tester.getRect(find.byType(LiveRunMap));
+      expect(approach.right, moreOrLessEquals(glance.right - 12));
+      expect(approach.top, greaterThan(glance.top));
     });
 
     testWidgets('reads once where the runner stands, again after moving',
@@ -1110,7 +1197,11 @@ void main() {
       expect(
           find.descendant(
               of: find.byKey(chip),
-              matching: find.text('Far Park 10K · Tuesday tempo')),
+              matching: find.text('Far Park 10K')),
+          findsOneWidget);
+      expect(
+          find.descendant(
+              of: find.byKey(chip), matching: find.text('Tuesday tempo')),
           findsOneWidget);
       expect(
           find.bySemanticsLabel('Run Far Park 10K, the course of Tuesday '
@@ -1218,7 +1309,7 @@ void main() {
     });
   });
 
-  worstCaseTestWidgets('The idle group run course chip', (tester, locale) async {
+  worstCaseTestWidgets('The idle group run course row', (tester, locale) async {
     final probe = _FakeProbe();
     await tester.pumpWidget(worstCaseApp(
       locale: locale,
@@ -1241,7 +1332,7 @@ void main() {
     expect(find.byKey(const ValueKey('pre-run-nearby-chip')), findsOneWidget);
   });
 
-  worstCaseTestWidgets('The idle nearby course chip', (tester, locale) async {
+  worstCaseTestWidgets('The idle nearby course row', (tester, locale) async {
     final probe = _FakeProbe();
     await tester.pumpWidget(worstCaseApp(
       locale: locale,
@@ -1258,6 +1349,31 @@ void main() {
     probe.emit(_position());
     await _settleChecks(tester);
     expect(find.byKey(const ValueKey('pre-run-nearby-chip')), findsOneWidget);
+  });
+
+  worstCaseTestWidgets('The status over the idle map', (tester, locale) async {
+    final probe = _FakeProbe();
+    final gate =
+        Gate(lat: 37.423, lng: -122.08, bearingDeg: 0, halfWidthM: 15);
+    await tester.pumpWidget(worstCaseApp(
+      locale: locale,
+      // A page so full that the map is at its least height.
+      home: Scaffold(
+          body: SizedBox(
+              height: 240,
+              child: _host(probe, courseBoxes: (start: gate, finish: gate)))),
+    ));
+    await _settleChecks(tester);
+    probe.emit(_position(accuracy: 30));
+    await _settleChecks(tester);
+    final button =
+        tester.getRect(find.byKey(const ValueKey('pre-run-look-around')));
+    expect(
+        tester
+            .getRect(find.byKey(const ValueKey('pre-run-course-chip')))
+            .bottom,
+        lessThanOrEqualTo(button.top),
+        reason: 'the status never covers the round button');
   });
 
   worstCaseTestWidgets('The idle nearby course picker', (tester, locale) async {
@@ -1811,24 +1927,77 @@ void main() {
     expect(probe.listening, isTrue);
   });
 
-  testWidgets('a map that cannot load says so, and recording is unaffected',
-      (tester) async {
-    final previous = TileCache.debugTileProviderOverride;
-    TileCache.debugTileProviderOverride = _BrokenTileProvider();
-    addTearDown(() => TileCache.debugTileProviderOverride = previous);
-    final probe = _FakeProbe();
-    await _pump(tester, probe);
-    probe.emit(_position());
-    await _settleChecks(tester);
+  group('a map that cannot load', () {
     final notice = find.byKey(const ValueKey('pre-run-map-failed'));
-    await pumpUntil(tester, () => notice.evaluate().isNotEmpty,
-        describe: 'the map-failed notice');
-    expect(find.text(_l10n.runPreRunMapFailed), findsOneWidget);
-    expect(find.text(_l10n.runPreRunGpsReady('5 m')), findsOneWidget,
-        reason: 'the GPS status does not depend on the map');
-    await tester.tap(find.text(_l10n.runPreRunMapRetry));
-    await tester.pump();
-    expect(notice, findsNothing, reason: 'Try again starts a fresh map');
+    late _BrokenTileProvider tiles;
+
+    setUp(() {
+      final previous = TileCache.debugTileProviderOverride;
+      tiles = _BrokenTileProvider();
+      TileCache.debugTileProviderOverride = tiles;
+      addTearDown(() => TileCache.debugTileProviderOverride = previous);
+    });
+
+    testWidgets('says so in the map\'s place, with the GPS status and the '
+        'course row still there', (tester) async {
+      final probe = _FakeProbe();
+      await _pump(tester, probe,
+          nearbyCourses: (lat, lng) async => [_course('c1', 'Loop')],
+          onRunCourse: (_) async {});
+      probe.emit(_position());
+      await _settleChecks(tester);
+      final mapAt = tester.getRect(find.byType(LiveRunMap));
+      await pumpUntil(tester, () => notice.evaluate().isNotEmpty,
+          describe: 'the map-failed message');
+
+      expect(find.text(_l10n.runPreRunMapFailedTitle), findsOneWidget);
+      expect(find.text(_l10n.runPreRunMapFailedBody), findsOneWidget);
+      expect(find.byType(LiveRunMap), findsNothing,
+          reason: 'a message in the map\'s place, not a card over it');
+      expect(find.byKey(const ValueKey('pre-run-look-around')), findsNothing);
+      expect(tester.getCenter(notice).dx, moreOrLessEquals(mapAt.center.dx));
+      expect(find.text(_l10n.runPreRunGpsReady('5 m')), findsOneWidget,
+          reason: 'the GPS status does not depend on the map');
+      expect(find.byKey(const ValueKey('pre-run-nearby-chip')), findsOneWidget);
+
+      await tester.tap(find.text(_l10n.runPreRunMapRetry));
+      await tester.pump();
+      expect(notice, findsNothing, reason: 'Try again starts a fresh map');
+      expect(find.byType(LiveRunMap), findsOneWidget);
+    });
+
+    testWidgets('comes back by itself once a tile loads', (tester) async {
+      final probe = _FakeProbe();
+      await _pump(tester, probe);
+      probe.emit(_position());
+      await pumpUntil(tester, () => notice.evaluate().isNotEmpty,
+          describe: 'the map-failed message');
+      // Decoded ahead, so what is left is the glide and the tiles' fade, both
+      // on the test clock.
+      await tester.runAsync(() => precacheImage(
+          MemoryImage(TileProvider.transparentImage),
+          tester.element(find.byType(Scaffold))));
+      tiles.back = true;
+      probe.emit(_position(lat: 37.47));
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(notice, findsNothing);
+      expect(find.byType(LiveRunMap), findsOneWidget);
+    });
+
+    worstCaseTestWidgets('The map-failed message', (tester, locale) async {
+      final probe = _FakeProbe();
+      await tester.pumpWidget(worstCaseApp(
+        locale: locale,
+        home: Scaffold(body: _host(probe)),
+      ));
+      await _settleChecks(tester);
+      probe.emit(_position());
+      await pumpUntil(tester, () => notice.evaluate().isNotEmpty,
+          describe: 'the map-failed message');
+      await walkScrollable(tester, primaryScrollable(), 'map failed');
+    });
   });
 
   for (final state in ['services-off', 'permission-blocked', 'warnings']) {

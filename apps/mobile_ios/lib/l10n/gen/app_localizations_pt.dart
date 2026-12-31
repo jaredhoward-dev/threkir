@@ -3237,8 +3237,10 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String get runPreRunMapFailed =>
-      'Não foi possível carregar o mapa. A gravação funciona na mesma.';
+  String get runPreRunMapFailedTitle => 'Não foi possível carregar o mapa';
+
+  @override
+  String get runPreRunMapFailedBody => 'A gravação funciona na mesma.';
 
   @override
   String get runPreRunMapRetry => 'Tentar novamente';
@@ -29423,8 +29425,8 @@ class AppLocalizationsPt extends AppLocalizations {
       'Alterar, adicionar ou eliminar o que quer que seja além do que aparece em “Pode alterar”';
 
   @override
-  String runNearbyCourseLabel(String name, String distance) {
-    return '$name · $distance';
+  String runNearbyCourseStart(String distance) {
+    return 'Partida a $distance';
   }
 
   @override
@@ -29433,11 +29435,6 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String runNearbyCourseA11y(String name, String distance) {
     return 'Correr $name. A partida fica a $distance.';
-  }
-
-  @override
-  String runGroupRunCourseLabel(String name, String event) {
-    return '$name · $event';
   }
 
   @override
@@ -33305,8 +33302,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   }
 
   @override
-  String get runPreRunMapFailed =>
-      'Não foi possível carregar o mapa. A gravação funciona mesmo assim.';
+  String get runPreRunMapFailedTitle => 'Não foi possível carregar o mapa';
+
+  @override
+  String get runPreRunMapFailedBody => 'A gravação funciona mesmo assim.';
 
   @override
   String get runPreRunMapRetry => 'Tentar novamente';
@@ -59474,8 +59473,8 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       'Alterar, adicionar ou excluir qualquer coisa além do que aparece em “Pode alterar”';
 
   @override
-  String runNearbyCourseLabel(String name, String distance) {
-    return '$name · $distance';
+  String runNearbyCourseStart(String distance) {
+    return 'Largada a $distance';
   }
 
   @override
@@ -59484,11 +59483,6 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String runNearbyCourseA11y(String name, String distance) {
     return 'Correr $name. A largada fica a $distance.';
-  }
-
-  @override
-  String runGroupRunCourseLabel(String name, String event) {
-    return '$name · $event';
   }
 
   @override

@@ -4919,11 +4919,17 @@ abstract class AppLocalizations {
   /// **'GPS ready, accurate to within {accuracy}'**
   String runPreRunGpsReadyA11y(String accuracy);
 
-  /// Idle Run page: the map preview's tiles all failed to load; recording does not depend on the map
+  /// Idle Run page, title of the message in the map's place when its tiles cannot be read
   ///
   /// In en, this message translates to:
-  /// **'The map couldn\'t load. Recording still works without it.'**
-  String get runPreRunMapFailed;
+  /// **'The map couldn\'t load'**
+  String get runPreRunMapFailedTitle;
+
+  /// Idle Run page, one line under runPreRunMapFailedTitle: the run records without the map. A Try again button follows.
+  ///
+  /// In en, this message translates to:
+  /// **'Recording still works without it.'**
+  String get runPreRunMapFailedBody;
 
   /// Idle Run page: button that reloads the map preview after it failed
   ///
@@ -44685,29 +44691,23 @@ abstract class AppLocalizations {
   /// **'Change, add or delete anything other than what is listed under “It can change”'**
   String get connectedAppsCannotChange;
 
-  /// Idle Run page, the chip on the map preview offering the one park course whose start the runner stands at: the course's short name and the distance to its start line, formatted with its unit.
+  /// Idle Run page, the line under a park course's name in the row offering it: how far its start line is from the runner, formatted with its unit. Short.
   ///
   /// In en, this message translates to:
-  /// **'{name} · {distance}'**
-  String runNearbyCourseLabel(String name, String distance);
+  /// **'Starts {distance} from you'**
+  String runNearbyCourseStart(String distance);
 
-  /// Idle Run page, the action at the end of the nearby course chip: follows that course for the next run. Very short: it shares the chip with the course's name.
+  /// Idle Run page, the action at the end of the row offering a course: follows that course for the next run. Very short: it shares the row with the course's name.
   ///
   /// In en, this message translates to:
   /// **'Run it'**
   String get runNearbyCourseRun;
 
-  /// Screen reader label of the idle Run page's nearby course chip, a button: the course it attaches and how far its start line is.
+  /// Screen reader label of the idle Run page's row offering a course, a button: the course it attaches and how far its start line is.
   ///
   /// In en, this message translates to:
   /// **'Run {name}. Its start is {distance} away.'**
   String runNearbyCourseA11y(String name, String distance);
-
-  /// Idle Run page, the chip on the map preview offering the park course of a group run the runner is going to that starts soon or has just started: the course's short name and the group run's title.
-  ///
-  /// In en, this message translates to:
-  /// **'{name} · {event}'**
-  String runGroupRunCourseLabel(String name, String event);
 
   /// Screen reader label of the idle Run page's course chip, a button, when it offers the park course of a group run the runner is going to: the course it attaches and the group run's title.
   ///
@@ -44727,19 +44727,19 @@ abstract class AppLocalizations {
   /// **'Choose a course'**
   String get runCourseOffersTitle;
 
-  /// Idle Run page, the chip on the map preview when two or more park courses start where the runner stands; it opens a list to choose from.
+  /// Idle Run page, the row above the map when two or more park courses start where the runner stands; it opens a list to choose from.
   ///
   /// In en, this message translates to:
   /// **'{count, plural, one{{count} course} other{{count} courses}}'**
   String runNearbyCoursesCount(int count);
 
-  /// Screen reader label of the idle Run page's nearby courses chip, a button that opens a list of the courses starting where the runner stands.
+  /// Screen reader label of the idle Run page's row of nearby courses, a button that opens a list of the courses starting where the runner stands.
   ///
   /// In en, this message translates to:
   /// **'{count, plural, one{{count} course starts here} other{{count} courses start here}}. Choose one to run.'**
   String runNearbyCoursesA11y(int count);
 
-  /// Title of the sheet listing the park courses that start where the runner stands, opened from the idle Run page's chip.
+  /// Title of the sheet listing the park courses that start where the runner stands, opened from the idle Run page's row.
   ///
   /// In en, this message translates to:
   /// **'Courses starting here'**

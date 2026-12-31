@@ -3010,7 +3010,10 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get runPreRunMapFailed => '地図を読み込めませんでした。地図がなくても記録はできます。';
+  String get runPreRunMapFailedTitle => '地図を読み込めませんでした';
+
+  @override
+  String get runPreRunMapFailedBody => '地図がなくても記録はできます。';
 
   @override
   String get runPreRunMapRetry => '再試行';
@@ -27277,8 +27280,8 @@ class AppLocalizationsJa extends AppLocalizations {
   String get connectedAppsCannotChange => '「変更できるもの」に挙げたもの以外のデータの変更、追加、削除';
 
   @override
-  String runNearbyCourseLabel(String name, String distance) {
-    return '$name · $distance';
+  String runNearbyCourseStart(String distance) {
+    return 'スタートまで$distance';
   }
 
   @override
@@ -27287,11 +27290,6 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String runNearbyCourseA11y(String name, String distance) {
     return '$nameを走る。スタートまで$distance。';
-  }
-
-  @override
-  String runGroupRunCourseLabel(String name, String event) {
-    return '$name · $event';
   }
 
   @override
