@@ -1671,7 +1671,7 @@ its own closing tag before looking inside it.
 
 ## Svelte templates — the `class` attribute, declaration tags and attachments
 
-Svelte 5.63 deprecates `class:` directives, `{@const}` and `use:` actions. None is written in `apps/web` ([decisions § 3609](decisions.md)), and `svelte-check` runs with `--fail-on-warnings`, so the next deprecation fails the PR that brings it.
+Svelte 5.63 deprecates `class:` directives, `{@const}` and `use:` actions. None is written in `apps/web` ([decisions § 3614](decisions.md)), and `svelte-check` runs with `--fail-on-warnings`, so the next deprecation fails the PR that brings it.
 
 - **A conditional class goes in the `class` attribute**, as an object, or as an array when the element also has classes it always carries: `class={{ selected }}`, `class={['card', { selected, 'is-open': open }]}`. The static classes are one quoted string, first in the array, and the conditional ones one object after it. Guards that read templates as text, and the icon font generator, read that shape: `<span class={['material-symbols', { filled: on }]}>` is read as an icon span, and any other expression carrying `material-symbols` is reported as unreadable. The compiler still scopes a style to a class named in a string item or an object key; `svelte_unused_css_guard.test.ts` fails on one it cannot see.
 - **A template constant is a declaration tag**: `{const total = $derived(a + b)}`, where `{@const total = a + b}` was. It goes where `{@const}` went, directly inside a block or a snippet.

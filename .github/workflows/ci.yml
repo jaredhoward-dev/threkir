@@ -1707,7 +1707,7 @@ jobs:
       # key that matches a logged set to its planned one. The `check` script
       # passes --fail-on-warnings, so a compiler warning fails it too: a form
       # Svelte deprecates shows on the PR that brings it, not 627 uses later
-      # (decisions § 3609).
+      # (decisions § 3614).
       - name: Type-check the Svelte sources (svelte-check)
         if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: |

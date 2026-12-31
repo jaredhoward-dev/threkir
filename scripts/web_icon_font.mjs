@@ -120,7 +120,7 @@ export const LIGATURE_ALPHABET = 'abcdefghijklmnopqrstuvwxyz0123456789_';
 /// a `class={...}` carrying the icon class is a rendering shape this extractor
 /// cannot read, and has to say so rather than quietly find no icons in it.
 /// The one expression it reads is the array that replaced `class:` directives
-/// (decisions § 3609): a quoted list of static classes, then one flat object of
+/// (decisions § 3614): a quoted list of static classes, then one flat object of
 /// conditional ones, `class={['material-symbols', { filled: on }]}`. Its
 /// static list is the fourth group.
 export const CLASS_ATTRIBUTE =
