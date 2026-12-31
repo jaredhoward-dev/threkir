@@ -149,7 +149,7 @@ test.describe('/coaching/accept/[token] — redeem_coach_invite error branches',
 			await expect(page.getByRole('heading', { name: 'Invite problem' })).toBeVisible({
 				timeout: 10_000
 			});
-			await expect(page.getByRole('alert')).toContainText(/your own invite/i);
+			await expect(page.locator('main[aria-live="polite"]')).toContainText(/your own invite/i);
 			await expect(page).toHaveURL(/\/coaching\/accept\//);
 
 			// The invite stays pending + athlete-less — self-redemption did not consume it.
@@ -197,7 +197,7 @@ test.describe('/coaching/accept/[token] — redeem_coach_invite error branches',
 			await expect(page.getByRole('heading', { name: 'Invite problem' })).toBeVisible({
 				timeout: 10_000
 			});
-			await expect(page.getByRole('alert')).toContainText(/already linked to this coach/i);
+			await expect(page.locator('main[aria-live="polite"]')).toContainText(/already linked to this coach/i);
 
 			// The second invite is untouched (still pending) and the athlete still
 			// has exactly one live link to this coach — the original active one.
