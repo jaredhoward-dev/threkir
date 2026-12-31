@@ -120,7 +120,11 @@ the button and offers Generate again
 itself. `generateInputsKey` (`generate_inputs.ts`) says whether two sets of
 choices are the same request; the page draws every loop through `generateWith`,
 and a new input needs a place in that key. `RouteBuilder`'s `stopGeneration`
-aborts the POST, puts the earlier points back and frees the builder at once.
+aborts the POST, puts the earlier route back as it was drawn, with no routing
+request, and frees the builder at once. A failed run leaves the earlier route
+too. What an answer offers (a shorter quiet loop, the best loop nearby, the
+distance the roads allow) is withdrawn as soon as the choices differ from the
+ones it was for.
 Cancel, Clear, any edit of the line and leaving the page go through the same
 path or abort the request. The abort ends the browser's
 wait only: the server does not pass it on, so its search may still finish and

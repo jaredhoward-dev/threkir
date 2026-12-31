@@ -354,7 +354,7 @@
 		// The note is a claim about a specific served route; clearing the
 		// waypoints destroys that route, so leaving it up accuses the
 		// generator over something no longer on the map.
-		preferenceOutcome = null;
+		withdrawAnswer();
 		strictOutcome = null;
 		void focusAddPointAfter(clearAskedFrom);
 		clearAskedFrom = null;
@@ -722,44 +722,93 @@
 			allowedStreets,
 		}),
 	);
-	/// The generation on its way, with the choices it was asked for.
-	let generating = $state.raw<{ inputs: string } | null>(null);
+	/// The generation on its way: the choices it was asked for, and what the
+	/// page said about the route from before it.
+	let generating = $state.raw<{ inputs: string; before: ReturnType<typeof routeNotes> } | null>(null);
 	/// The last generation was stopped because the runner changed a choice.
 	let generateStopped = $state(false);
+	/// The choices the last answer was for, and the message that came with it.
+	let answered = $state.raw<{ inputs: string; message: string | null } | null>(null);
 
 	// An answer to the old choices, drawn beside the new ones, would read as
 	// their route: a start chosen meanwhile was shown as the start of a loop
 	// that is somewhere else.
 	$effect(() => {
-		if (!generating || generating.inputs === generateInputs) return;
-		untrack(() => {
-			cancelGenerating();
-			generateStopped = true;
-			showDistanceTarget = true;
-		});
+		if (generating && generating.inputs !== generateInputs) untrack(cancelGenerating);
 	});
+	// So would an offer made for them: it drew the old loop beside the new start.
+	$effect(() => {
+		if (answered && answered.inputs !== generateInputs) untrack(withdrawAnswer);
+	});
+
+	/// The crossings of a loop that was served stay: they describe the line on
+	/// the map, which stays too.
+	function withdrawAnswer() {
+		generateShortfall = null;
+		preferenceOutcome = null;
+		if (!strictOutcome?.served) strictOutcome = null;
+		if (answered?.message && routingError === answered.message) routingError = null;
+		answered = null;
+	}
+
+	function routeNotes() {
+		return {
+			routed,
+			routingError,
+			routingErrorSeverity,
+			generateShortfall,
+			showGenerateProUpsell,
+			preferenceOutcome,
+			strictOutcome,
+			answered,
+		};
+	}
+
+	/// The builder has put the earlier route back, so what was said about it
+	/// holds again.
+	function handleGenerationStopped() {
+		if (!generating) return;
+		const { inputs, before } = generating;
+		generating = null;
+		({
+			routed,
+			routingError,
+			routingErrorSeverity,
+			generateShortfall,
+			showGenerateProUpsell,
+			preferenceOutcome,
+			strictOutcome,
+			answered,
+		} = before);
+		if (inputs === generateInputs) return;
+		generateStopped = true;
+		showDistanceTarget = true;
+	}
 
 	/// Whether the route was drawn. A run that was stopped leaves the page to
 	/// whatever the runner did since.
 	async function generateWith(draw: () => Promise<boolean> | undefined): Promise<boolean> {
-		const run = { inputs: generateInputs };
+		const run = { inputs: generateInputs, before: routeNotes() };
 		generating = run;
 		generateStopped = false;
 		const ok = await draw();
 		if (generating !== run) return false;
 		generating = null;
-		routed = !!ok;
-		return routed;
+		answered = { inputs: run.inputs, message: routingError };
+		if (ok) {
+			routed = true;
+			return true;
+		}
+		// The earlier route is still the one on the map.
+		routed = run.before.routed;
+		preferenceOutcome = run.before.preferenceOutcome;
+		strictOutcome ??= run.before.strictOutcome;
+		return false;
 	}
 
 	function cancelGenerating() {
-		if (generateWaiting) {
-			generateWaiting = null;
-			return;
-		}
-		if (generating) routed = false;
-		generating = null;
-		builder?.cancelGeneration();
+		if (generateWaiting) generateWaiting = null;
+		else builder?.cancelGeneration();
 	}
 
 	function pressGenerate(e: MouseEvent) {
@@ -786,11 +835,6 @@
 
 	async function handleGenerateLoop() {
 		if (waitsForLocation(handleGenerateLoop)) return;
-		// Clear any prior shortfall + Pro-upsell affordances — this run decides
-		// anew (a later attempt that 400s/502s/succeeds must not keep showing
-		// an upsell from an earlier 403).
-		generateShortfall = null;
-		showGenerateProUpsell = false;
 		// Pass startPoint through verbatim (or undefined when the user
 		// hasn't picked one). The builder's own zoom-sanity guard
 		// refuses with a pan-first message when start is undefined AND
@@ -802,17 +846,20 @@
 		const end = endPoint ?? undefined;
 
 		preferenceAsked = preference;
-		preferenceOutcome = null;
-		strictOutcome = null;
-		await generateWith(() =>
-			builder?.generateLoop(
+		await generateWith(() => {
+			// This run decides anew what there is to say and to offer.
+			generateShortfall = null;
+			showGenerateProUpsell = false;
+			preferenceOutcome = null;
+			strictOutcome = null;
+			return builder?.generateLoop(
 				targetKm * 1000,
 				start,
 				end,
 				preference ?? undefined,
 				strictAllowedStreets(),
-			),
-		);
+			);
+		});
 	}
 
 	// Take the shorter loop the service found that keeps every quiet-streets
@@ -830,6 +877,7 @@
 		targetKm = Math.round(loop.distanceM / 100) / 10;
 		preferenceOutcome = { asked: 'quiet_strict', applied: 'quiet_strict' };
 		strictOutcome = outcomeOfShorterLoop(unserved);
+		answered = { inputs: generateInputs, message: null };
 	}
 
 	// Accept the distance the road network could actually loop. Aligns the target
@@ -840,6 +888,7 @@
 		targetKm = Math.round(generateShortfall.achievedM / 100) / 10;
 		generateShortfall = null;
 		routingError = null;
+		answered = { inputs: generateInputs, message: null };
 	}
 
 	// Choice (a): generate the largest genuinely clean loop the graph search found
@@ -847,24 +896,11 @@
 	// loop instead of the out-and-back fallback. Aligns the target to it too.
 	async function generateLargestLoop() {
 		const largest = generateShortfall?.largestLoopM;
-		if (!largest || waitsForLocation(generateLargestLoop)) return;
+		if (!largest) return;
 		generateShortfall = null;
 		routingError = null;
 		targetKm = Math.round(largest / 100) / 10;
-		const start = startPoint ?? undefined;
-		const end = endPoint ?? undefined;
-		preferenceAsked = preference;
-		preferenceOutcome = null;
-		strictOutcome = null;
-		await generateWith(() =>
-			builder?.generateLoop(
-				largest,
-				start,
-				end,
-				preference ?? undefined,
-				strictAllowedStreets(),
-			),
-		);
+		await handleGenerateLoop();
 	}
 
 	// Choice (c): try a different start. Clear the failed route + the shortfall and
@@ -1220,6 +1256,7 @@
 			{/if}
 			<div class="visually-hidden" aria-live="polite" role="status" data-testid="waypoint-announce">{wpAnnounce}</div>
 
+			<div class="target-group">
 			<button
 				class={['target-btn', { active: showDistanceTarget }]}
 				onclick={() => (showDistanceTarget = !showDistanceTarget)}
@@ -1558,13 +1595,6 @@
 									distance: `${targetDisplayValue.toFixed(1)} ${unitLabel}`,
 								})}
 					</button>
-					<p class="pref-not-applied" aria-live="polite" data-testid="route-generate-waiting">
-						{generateWaiting
-							? m('routeNew.generateWaitingLocation')
-							: generateStopped
-								? m('routeNew.generateStopped')
-								: ''}
-					</p>
 					{#if showGenerateProUpsell}
 						<p class="generate-upsell" role="note">
 							<ProUpsellLink message={m('routeNew.generateProUpsell')} testid="route-generate-pro-upsell" />
@@ -1665,6 +1695,16 @@
 					</div>
 				</div>
 			{/if}
+			<!-- Outside the panel, which a stopped run opens: a live region that
+			     arrives with its text already in it is not read out. -->
+			<p class="pref-not-applied" aria-live="polite" data-testid="route-generate-waiting">
+				{generateWaiting
+					? m('routeNew.generateWaitingLocation')
+					: generateStopped
+						? m('routeNew.generateStopped')
+						: ''}
+			</p>
+			</div>
 
 			{#if pickingPoint}
 				<div class="pick-hint" role="status">
@@ -1738,6 +1778,7 @@
 			onpreferenceapplied={(applied) =>
 				(preferenceOutcome = preferenceAsked ? { asked: preferenceAsked, applied } : null)}
 			onstrictoutcome={(outcome) => (strictOutcome = outcome)}
+			ongenerationstopped={handleGenerationStopped}
 			crossings={crossingPins}
 			{selectedCrossing}
 			oncrossing={readCrossing}
@@ -2165,6 +2206,7 @@
 	}
 
 	.target-panel {
+		margin-top: var(--space-md);
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-xs);
