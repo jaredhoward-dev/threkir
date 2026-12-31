@@ -7,7 +7,6 @@ const asked: GenerateInputs = {
 	start: { lat: 37.6519, lng: -77.3611 },
 	end: null,
 	targetKm: 5,
-	surface: 'road',
 	preference: 'quiet_strict',
 	allowedStreets: ['Main Street'],
 };
@@ -19,7 +18,6 @@ test('every choice the runner can change makes it another request', () => {
 		{ start: null },
 		{ end: { lat: 37.66, lng: -77.37 } },
 		{ targetKm: 5.1 },
-		{ surface: 'trail' },
 		{ preference: null },
 		{ preference: 'scenic' },
 		{ allowedStreets: [] },

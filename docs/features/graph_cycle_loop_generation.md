@@ -113,9 +113,10 @@ on a 14 M-node graph) sits comfortably inside the few-seconds budget.
 ### An answer belongs to the choices it was asked for (2026-12-31)
 
 On `/routes/new` a request carries the start, the end, the distance, the
-preference and the allowed streets. If the runner changes one of them, or the
-surface, before the answer lands, the page stops the generation, says so under
-the button and offers Generate again
+preference and the allowed streets. If the runner changes one of them before the
+answer lands, the page stops the generation, says so under the button and offers
+Generate again. The surface only says what is saved, so changing it stops
+nothing
 ([decisions § 3634](../architecture/decisions.md)). It never asks again by
 itself. `generateInputsKey` (`generate_inputs.ts`) says whether two sets of
 choices are the same request; the page draws every loop through `generateWith`,

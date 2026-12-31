@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { handsFocus } from '#lib/util/focus_handoff.ts';
-	import { onMount, onDestroy, untrack } from 'svelte';
+	import { onMount, onDestroy } from 'svelte';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import maplibregl from '#lib/routes/maplibre.ts';
 	import { zoomStep } from '#lib/routes/map_whole_view.ts';
@@ -97,7 +97,6 @@
 	const RECENTRE_FLY_MS = 800;
 
 	let {
-		mode = 'road',
 		drawing = false,
 		onartmatch = (_fidelity: ArtFidelity | null) => {},
 		onupdate = (_data: {
@@ -117,13 +116,13 @@
 		onpreferenceapplied = (_applied: RoutePreference | null) => {},
 		onstrictoutcome = (_outcome: StrictOutcome | null) => {},
 		ongenerationstopped = () => {},
+		onmatching = (_active: boolean) => {},
 		onrequestclear = (): boolean => false,
 		initialView = null,
 		crossings = [],
 		selectedCrossing = null,
 		oncrossing = (_index: number) => {},
 	}: {
-		mode?: 'road' | 'trail';
 		/// Draw mode: a drag on the map draws a shape that is matched to
 		/// roads and paths instead of panning (decisions § 2263).
 		drawing?: boolean;
@@ -202,8 +201,12 @@
 		 * answered, so a shorter quiet loop can still be offered. Null clears.
 		 */
 		onstrictoutcome?: (outcome: StrictOutcome | null) => void;
-		/// A generation was stopped, and the route from before it is back.
+		/// A generation, or the matching of a drawing, was stopped, and the
+		/// route from before it is back.
 		ongenerationstopped?: () => void;
+		/// True just before a drawing takes the place of the route on the map,
+		/// false once it has been matched or refused.
+		onmatching?: (active: boolean) => void;
 		/**
 		 * Called when the Escape keyboard shortcut requests a clear. Return
 		 * `true` to signal the parent has taken ownership (e.g. opened a
@@ -246,8 +249,9 @@
 	/// True while generateLoop or drawGeneratedLoop is building the line. Every
 	/// other change to the line withdraws what was said about the strict loop.
 	let generatingLoop = false;
-	/// The generation on its way. One that is no longer this one was stopped:
-	/// it draws nothing, restores nothing and reports nothing.
+	/// The generation, or the match of a drawing, on its way. One that is no
+	/// longer this one was stopped: it draws nothing, restores nothing and
+	/// reports nothing.
 	let generation: AbortController | null = null;
 
 	/// The crossings, and the shorter loop on offer, describe the line the
@@ -281,14 +285,15 @@
 	let mapStyle = $state<'streets' | 'satellite' | 'terrain'>('streets');
 	let nearStart = false;
 	let routeVersion = 0;
-	/// What was on the map before the generation on its way, put back whole
-	/// when that one is stopped or fails.
+	/// What was on the map before the generation or the match on its way, put
+	/// back whole when a generation is stopped or fails, or a match is stopped.
 	let beforeGeneration: {
 		waypoints: TrackPoint[];
 		coordinates: [number, number][];
 		elevations: number[];
 		implicated: Set<number>;
 		strictOutcome: StrictOutcome | null;
+		artStroke: LngLat[] | null;
 	} | null = null;
 	/// Caches OSRM-snapped segments across re-routes so each new
 	/// waypoint placement only fetches the one new segment instead of
@@ -387,6 +392,9 @@
 	/// True while the route on the map is (or was meant to be) the last
 	/// drawing, so the first edit after it can retract the score.
 	let artActive = false;
+	/// The drawing itself, while [artActive]: a new stroke takes [stroke] over
+	/// before it is known whether it will replace the route.
+	let artStroke: LngLat[] = [];
 	const METRES_PER_MILE = 1609.344;
 
 	// --- Search ---
@@ -1369,18 +1377,26 @@
 	/// only when it stays close to the drawing. The drawing stays on the map
 	/// either way, so the runner can compare it with what the roads allow.
 	async function matchDrawing(raw: LngLat[]) {
+		stopGeneration();
+		const prepared = prepareStroke(raw);
+		if (prepared.ok) {
+			onmatching(true);
+			keepBeforeGeneration();
+		}
 		clearWaypoints();
 		stroke = raw;
 		setStrokeLine(raw);
+		artStroke = raw;
 		artActive = true;
 
-		const prepared = prepareStroke(raw);
 		if (!prepared.ok) {
 			onerror(t(ART_STROKE_ERROR_KEYS[prepared.reason]), 'error');
 			return;
 		}
 
 		isRouting = true;
+		const run = new AbortController();
+		generation = run;
 		routeVersion++;
 		const version = routeVersion;
 		onerror(null);
@@ -1443,7 +1459,12 @@
 				onerror(errorCopy(err, t, 'routeBuilder.drawUnavailable', 'routeBuilder.drawUnavailable'), 'error');
 			}
 		} finally {
-			if (version === routeVersion) isRouting = false;
+			if (generation === run) {
+				generation = null;
+				beforeGeneration = null;
+				isRouting = false;
+				onmatching(false);
+			}
 		}
 	}
 
@@ -1699,9 +1720,9 @@
 		});
 	}
 
-	/// Stop the generation on its way at once: its request is dropped and the
-	/// map goes back to what was there before it, so the next edit or the next
-	/// generation starts from that and not from half a loop.
+	/// Stop the generation or the match on its way at once: its request is
+	/// dropped and the map goes back to what was there before it, so the next
+	/// edit or the next generation starts from that and not from half a loop.
 	function stopGeneration() {
 		if (!generation) return;
 		generation.abort();
@@ -1715,10 +1736,7 @@
 
 	/** Stop the generation, or the matching of a drawing, that is on its way. */
 	export function cancelGeneration() {
-		if (!isRouting) return;
 		stopGeneration();
-		routeVersion++;
-		isRouting = false;
 	}
 
 	/**
@@ -2277,6 +2295,7 @@
 			elevations: drawn ? routeElevations : [],
 			implicated: implicatedWaypoints,
 			strictOutcome,
+			artStroke: artActive ? artStroke : null,
 		};
 		// That routing must not land over the generated line.
 		routeVersion++;
@@ -2284,13 +2303,17 @@
 
 	function restoreBeforeGeneration() {
 		if (!beforeGeneration) return;
-		markers.forEach((m) => m.remove());
-		waypoints = beforeGeneration.waypoints;
-		routeCoordinates = beforeGeneration.coordinates;
-		routeElevations = beforeGeneration.elevations;
-		implicatedWaypoints = beforeGeneration.implicated;
-		strictOutcome = beforeGeneration.strictOutcome;
+		const before = beforeGeneration;
 		beforeGeneration = null;
+		markers.forEach((m) => m.remove());
+		waypoints = before.waypoints;
+		routeCoordinates = before.coordinates;
+		routeElevations = before.elevations;
+		implicatedWaypoints = before.implicated;
+		artActive = before.artStroke !== null;
+		artStroke = before.artStroke ?? [];
+		stroke = artStroke;
+		setStrokeLine(stroke);
 		markers = waypoints.map((w, i) => createWaypointMarker(w, i, implicatedWaypoints.has(i)));
 		updateMarkerStyles();
 		updateRouteLine();
@@ -2298,6 +2321,8 @@
 		updateStraightLine();
 		if (routeCoordinates.length >= 2) emitUpdate();
 		else scheduleAutoRoute();
+		// Last: redrawing the line withdraws what was said about the one before.
+		strictOutcome = before.strictOutcome;
 	}
 
 	function collapseGeneratedScaffolding(
@@ -2766,20 +2791,6 @@
 	$effect(() => {
 		void drawing;
 		applyDrawMode();
-	});
-
-	// When mode changes, clear any calculated route so user re-calculates
-	$effect(() => {
-		void mode;
-		untrack(() => {
-			stopGeneration();
-			if (routeCoordinates.length > 0) {
-				clearArt();
-				routeCoordinates = [];
-				routeElevations = [];
-				updateStraightLine();
-			}
-		});
 	});
 </script>
 
