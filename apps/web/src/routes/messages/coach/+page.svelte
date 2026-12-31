@@ -637,6 +637,11 @@
 		.back {
 			display: inline;
 		}
+		/* The chat keeps a usable height, so on a short screen the pane is
+		   longer than its frame, which hides what it cannot show. */
+		.coach-pane {
+			overflow-y: auto;
+		}
 		.chat-host {
 			min-height: 30rem;
 		}

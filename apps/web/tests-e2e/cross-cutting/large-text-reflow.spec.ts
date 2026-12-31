@@ -92,3 +92,46 @@ test.describe('nothing is wider than a 320 px screen at 200 % text', () => {
 		});
 	});
 });
+
+test.describe("the Coach's chips on a 320 px screen at 200 % text", () => {
+	test.use({ storageState: USER_A.storageStatePath });
+
+	for (const locale of ['en', 'de']) {
+		test(`every chip and its menu is inside the chat, in ${locale}`, async ({ page, context }) => {
+			await acceptCookieConsent(context);
+			await page.addInitScript((l) => localStorage.setItem('locale', l), locale);
+			await openAtTextSize(page, '/messages/coach', 32);
+			const strip = page.locator('.context-strip');
+			await expect(strip.locator('a.chip').first()).toBeVisible({ timeout: 15_000 });
+			// Measured before anything scrolls: a box that hides its overflow still
+			// scrolls to what a script or a Tab asks for, and a finger cannot.
+			const outside = () =>
+				page.locator('.chat').evaluate((chat) => {
+					const box = chat.getBoundingClientRect();
+					const right = Math.min(box.right, document.documentElement.getBoundingClientRect().right);
+					return Array.from(chat.querySelectorAll('.header-row, .header-row *'))
+						.filter((el) => {
+							const r = el.getBoundingClientRect();
+							return r.width > 0 && (r.left < Math.max(box.left, 0) - 1 || r.right > right + 1);
+						})
+						.map((el) => `${el.className} "${el.textContent?.trim().slice(0, 30)}"`);
+				});
+			expect(await strip.locator('.chip').count()).toBeGreaterThanOrEqual(2);
+			expect(await outside()).toEqual([]);
+
+			// A wheel, like a finger, does not move a box that hides its overflow.
+			await strip.hover({ position: { x: 20, y: 5 } });
+			await page.mouse.wheel(0, 300);
+			await expect(strip.locator('.chip').last()).toBeInViewport({ ratio: 1 });
+
+			for (const chip of await strip.locator('button.chip').all()) {
+				await chip.focus();
+				await page.keyboard.press('Enter');
+				await expect(strip.getByRole('listbox')).toBeVisible();
+				expect(await outside()).toEqual([]);
+				await page.keyboard.press('Escape');
+				await expect(strip.getByRole('listbox')).toHaveCount(0);
+			}
+		});
+	}
+});
