@@ -60,7 +60,7 @@ A `quiet_strict` request adds the following, and no other request does:
 | `runOnceShare` | strict loop served: 0..1, share of its length run once |
 | `turnArounds` | strict loop served: times the runner turns back at the end of a dead-end street. A strict loop never turns round anywhere else. |
 | `padding` | strict loop served, and lengthened with dead-end spurs: `{"spurs","runTwiceM"}`, the dead ends the whole loop runs to and back from, and the metres of street it runs twice. Omitted on a loop served as found. |
-| `strictFallbackReason` | strict not served, with or without another loop: `start_not_quiet`, `crossing_cap` (one exists, but only with more crossings), `distance` (none near the length asked for that keeps every rule, no mid-street turn-around included) or `undetermined` (no time to tell the last two apart; that check stops 5 s into the request) |
+| `strictFallbackReason` | strict not served, with or without another loop: `start_not_quiet`, `crossing_cap` (one exists, but only with more crossings), `distance` (none near the length asked for that keeps every rule, no mid-street turn-around included) or `undetermined` (no time to tell the last two apart; that check stops 5 s into the request, 2.5 s with the via-point search on) |
 | `quietNetworkM` | metres of quiet street and path a strict run from the start can use and come home from, each map segment once, served or not. Counts dead ends, and a separately mapped sidewalk as well as its street, so it is not a possible loop length. `0` on `start_not_quiet`. Omitted when there was no time to measure it. |
 | `quietNetworkCapped` | `true` when the measurement stopped at its 200 km cap, so the network is at least that long. Omitted otherwise. |
 | `allowedStreetsUsed` | strict loop served, and the request sent at least one name: the `allowedStreets` names the loop travels, as the request spelled them, each once, in running order. `[]` when it travels none. Omitted when no name was sent, under another preference, and when strict was not served. |
@@ -200,12 +200,15 @@ proof that no longer one exists. The
 wording for runners is "quiet streets", never "safe": the map has sidewalk data
 on about 3% of residential ways.
 
-**The second strict search.** `GRAPH_CYCLE_VIA_POINT=on` also routes the start
-through random junctions and home, and one function
-(`internal/graph/judge.go`) picks from what both searches found: a loop within 5%
-of the length asked for first, then the least street run twice. It is off by
-default and adds no field to the response; each strict ask then logs which search
-won, the tries made and the time spent.
+**The via-point search.** `GRAPH_CYCLE_VIA_POINT=on` first routes the start through
+random junctions and home. When that gives a loop within 5% of the length asked
+for, its best is served and the far-point search does not run. Otherwise both run
+and one function (`internal/graph/judge.go`) picks: a loop within 5% first, then
+the least street run twice. It is off by default and adds no field to the
+response; each strict ask then logs which search won, whether the far-point one
+ran, the tries made and the time spent. With it on, a strict ask is answered within
+about 7 s, inside the web route's 8 s; a plain loop search that found nothing by then
+is a 503.
 
 ## Settings
 
@@ -216,11 +219,11 @@ Read once at boot.
 | `GRAPH_CYCLE_PBF` | `/data/region.osm.pbf` | the map extract |
 | `PORT` | `8989` | bind port |
 | `GRAPH_CYCLE_API_KEY` | unset | shared secret; unset, every route but `/health` is a 403 |
-| `GRAPH_CYCLE_VIA_POINT` | off | `on` runs the second strict search. `off`, unset or any other value leaves it off; an unrecognised one is logged as an error |
-| `GRAPH_CYCLE_VIA_POINT_TRIES` | `200` | random loops drawn an ask, 1 to 10000 |
-| `GRAPH_CYCLE_VIA_POINT_BUDGET_MS` | `1500` | clock for the second search's tries and the padding of their loops, 1 to 4000 |
+| `GRAPH_CYCLE_VIA_POINT` | off | `on` runs the via-point search first. `off`, unset or any other value leaves it off; an unrecognised one is logged as an error |
+| `GRAPH_CYCLE_VIA_POINT_TRIES` | `1000` | random loops drawn an ask, 1 to 10000 |
+| `GRAPH_CYCLE_VIA_POINT_BUDGET_MS` | `1000` | clock for its tries and the padding of their loops, 1 to 4000 |
 
-A try count or budget outside its range leaves the second search off as well.
+A try count or budget outside its range leaves the search off as well.
 Measure on the extract you serve before switching it on:
 
 ```bash

@@ -15,7 +15,7 @@ const (
 	viaPointMaxBudget = 4 * time.Second
 )
 
-// viaPointFromEnv reads the second strict search's settings. Any value it does
+// viaPointFromEnv reads the via-point search's settings. Any value it does
 // not recognise leaves the search off and says which one in err, so a typo can
 // never switch it on or run it unbounded.
 func viaPointFromEnv(getenv func(string) string) (graph.ViaPointOptions, error) {

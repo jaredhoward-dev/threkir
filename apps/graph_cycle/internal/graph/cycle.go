@@ -70,9 +70,13 @@ type CycleResult struct {
 	QuietNetwork *QuietNetwork
 	QuietOffer   *QuietOffer
 
-	// ViaPoint is how the second strict search went, and is nil when it was off
-	// or never reached.
+	// ViaPoint is how the via-point search went, and is nil when it was off or
+	// never reached.
 	ViaPoint *ViaPointStats
+
+	// Unfinished is set when the search ran out of its own time with no loop at
+	// all, which says nothing about whether there is one.
+	Unfinished bool
 
 	// AllowedUsed is the allowed busier streets a served strict loop travels,
 	// in running order. AllowedNotFound is the allowed names no busy road within
@@ -128,7 +132,7 @@ func (g *Graph) ShortestPath(ctx context.Context, fromLat, fromLng, toLat, toLng
 // relaxes (searchStrict).
 func (g *Graph) SearchCycle(ctx context.Context, startLat, startLng, targetM float64, pref Preference) CycleResult {
 	if pref == PrefQuietStrict {
-		return g.searchStrict(ctx, startLat, startLng, targetM, strictDiagnosisBudget, ViaPointOptions{})
+		return g.searchStrict(ctx, startLat, startLng, targetM, strictDiagnosisBudget)
 	}
 	res := g.searchCycle(ctx, startLat, startLng, targetM, pref)
 	if res.Best != nil || pref == PrefNone || ctx.Err() != nil {

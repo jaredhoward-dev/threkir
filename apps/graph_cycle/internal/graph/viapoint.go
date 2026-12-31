@@ -12,9 +12,9 @@ import (
 
 // The via-point search is the second strict generator (issue #1646): it routes
 // the start through random junctions and home over quiet streets, where the
-// far-point search in strict.go goes out to one point and back. searchStrict
-// runs it after that one, when a caller switches it on, and judge.go picks
-// between what the two found. The method is the one the issue describes in
+// far-point search in strict.go goes out to one point and back.
+// searchViaPointFirst runs it first, when a caller switches it on, and judge.go picks between what
+// the two found when the other is needed too. The method is the one the issue describes in
 // words; the numbers it does not give are this file's own and are marked so.
 const (
 	// The issue's numbers.
@@ -40,8 +40,8 @@ const (
 
 // What a caller that switches the search on and sets nothing else gets.
 const (
-	ViaPointDefaultTries  = 200
-	ViaPointDefaultBudget = 1500 * time.Millisecond
+	ViaPointDefaultTries  = 1000
+	ViaPointDefaultBudget = time.Second
 )
 
 // ViaPointOptions switches the via-point search on inside a strict ask and
@@ -52,6 +52,10 @@ type ViaPointOptions struct {
 	// Budget is the wall-clock limit on the tries and on padding their loops
 	// together. Zero leaves only the caller's context.
 	Budget time.Duration
+	// StrictLimit and PlainLimit are how far into a request the strict searches
+	// and the search for the plain loop may run. Zero is the service's own limit,
+	// and a negative one has already passed.
+	StrictLimit, PlainLimit time.Duration
 }
 
 // limit is the context the whole second search runs in, and the shorter one its
