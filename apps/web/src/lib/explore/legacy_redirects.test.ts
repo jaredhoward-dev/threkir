@@ -24,11 +24,29 @@ test('the spelled-out URLs are the ones browseHref writes', () => {
 
 const go = (path: string, qs = '') => legacyMapRedirect(path, new URLSearchParams(qs));
 
-test('Explore routes opens Explore with Routes on, keeping the list and the search', () => {
-	assert.equal(go('/routes', 'tab=explore'), '/explore?show=routes');
-	assert.equal(go('/routes', 'tab=explore&view=list'), '/explore?show=routes&view=list');
-	assert.equal(go('/routes', 'tab=explore&q=oak'), '/explore?show=routes&q=oak');
+test("the Routes tab's old Explore URL opens Explore's routes view under the Routes tab, keeping the list and the search", () => {
+	assert.equal(go('/routes', 'tab=explore'), ROUTES_TAB_EXPLORE_ROUTES);
+	assert.equal(go('/routes', 'tab=explore'), '/explore?show=routes&under=routes');
+	assert.equal(go('/routes', 'tab=explore&view=list'), '/explore?show=routes&under=routes&view=list');
+	assert.equal(go('/routes', 'tab=explore&q=oak'), '/explore?show=routes&under=routes&q=oak');
 	assert.equal(EXPLORE_ROUTES, '/explore?show=routes');
+});
+
+test("the old Explore URL lands on the view the Routes tab's own Explore link opens", () => {
+	for (const qs of ['tab=explore', 'tab=explore&view=list', 'tab=explore&q=oak']) {
+		const to = go('/routes', qs);
+		assert.ok(to);
+		const params = new URLSearchParams(to.split('?')[1]);
+		assert.equal(routesTabView(params, ['routes']), 'routes');
+		assert.equal(params.get('show'), 'routes');
+	}
+});
+
+test('the old Explore URL copies nothing but the search and the list view', () => {
+	assert.equal(
+		go('/routes', 'tab=explore&under=segments&show=heat&from=https://example.test'),
+		'/explore?show=routes&under=routes',
+	);
 });
 
 test('My routes stays', () => {

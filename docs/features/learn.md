@@ -104,8 +104,8 @@ Driven by frontmatter `cta.feature`, mapped to a route + i18n label in `categori
 | `ai-coach` | `/messages/coach` | shipped |
 | `clubs` | `/social?tab=clubs` | shipped |
 | `racing` | `/races` | shipped |
-| `explore` | `/routes?tab=explore` | shipped |
-| `parks` | `/parks` | shipped |
+| `explore` | `/explore?show=routes` | shipped |
+| `parks` | `/explore?show=parks` | shipped |
 
 All targets but `/parks` (which a signed-out reader can browse) are auth-gated app routes; an anon reader who clicks one is sent through the layout auth guard to `/login?return_to=...`, the intended acquisition funnel. Every guide also shows a "Create a free account" → `/login?signup=1` button.
 

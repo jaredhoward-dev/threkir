@@ -8,7 +8,7 @@
 // built by map_browse.ts's browseHref; legacy_redirects.test.ts pins that
 // they are the URLs browseHref writes.
 
-/** Routes' Explore view, for links that used to name `/routes?tab=explore`. */
+/** Explore with Routes on, opened as itself (the sidebar, a Learn page). */
 export const EXPLORE_ROUTES = '/explore?show=routes';
 
 /**
@@ -83,7 +83,7 @@ export function legacyMapRedirect(pathname: string, params: URLSearchParams): st
 	switch (pathname) {
 		case '/routes': {
 			const tab = params.get('tab');
-			if (tab === 'explore') return carry(EXPLORE_ROUTES, params);
+			if (tab === 'explore') return carry(ROUTES_TAB_EXPLORE_ROUTES, params);
 			if (tab === 'heatmap') return POPULAR_ROUTES;
 			return null;
 		}
