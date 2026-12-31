@@ -604,6 +604,45 @@ void main() {
     expect(server.given[id]!.track, hasLength(5));
   });
 
+  test('a run whose track is held back is given the archive\'s when that fits, '
+      'and the held one goes', () async {
+    final id = _Server.idOf('strava:1');
+    Run unmapped(double metres, [List<Waypoint> track = const []]) => Run(
+          id: id,
+          startedAt: DateTime.utc(2024, 3, 1, 6, 30),
+          duration: const Duration(minutes: 30),
+          distanceMetres: metres,
+          track: track,
+          source: RunSource.strava,
+          externalId: 'strava:1',
+        );
+    await store.saveFromRemote(unmapped(5000, whole));
+    await store.saveFromRemote(unmapped(4000));
+    bool isHeld(Run run) => run.metadata?[MetadataKeys.trackHeldBack] == true;
+    expect(isHeld((await store.runById(id))!), isTrue);
+    server
+      ..hasMap['strava:1'] = false
+      ..figures['strava:1'] = {'distance_m': 4000};
+
+    await import([_row(1, file: 'activities/1.fit')],
+        {'activities/1.fit': _fit(1)});
+    expect(server.given, isEmpty, reason: 'the archive is from before the crop');
+    var here = (await store.runById(id))!;
+    expect(isHeld(here), isTrue);
+    expect(here.track, hasLength(3));
+
+    final service = await import(
+        [_row(1, file: 'activities/1.fit', metres: 4000)],
+        {'activities/1.fit': _fit(1)});
+    expect(server.given[id]!.track, hasLength(5),
+        reason: 'the archive\'s track, not the phone\'s three points');
+    expect(service.progress.filledMaps, 1);
+    here = (await store.runById(id))!;
+    expect(here.track, isEmpty);
+    expect(isHeld(here), isFalse);
+    expect(here.metadata![MetadataKeys.trackUrl], 'user-1/$id');
+  });
+
   test('a run without a map that was cropped is not given the archive\'s',
       () async {
     server

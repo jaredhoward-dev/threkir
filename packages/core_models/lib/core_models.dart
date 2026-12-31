@@ -31,6 +31,7 @@ export 'src/gunzip.dart';
 export 'src/gym.dart';
 export 'src/gym_workout_merge.dart';
 export 'src/heart_rate_consent.dart';
+export 'src/held_back_track.dart';
 export 'src/import_completeness.dart';
 export 'src/iso_parse.dart';
 export 'src/keyset_page.dart';

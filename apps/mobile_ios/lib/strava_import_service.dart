@@ -597,10 +597,11 @@ class StravaImportService extends ChangeNotifier {
 
   /// Give runs already on the server without a map, or whose stored map is
   /// lost, the one the archive has. A run without a map whose copy on this
-  /// phone holds a track is left alone: sync is what sends that. The phone's
-  /// own track is never sent from here: it may be from before a crop on Strava,
-  /// under the figures of after (decisions § 3626). Returns how many it gave,
-  /// and how many of those runs other people can see.
+  /// phone holds a track is left alone: sync is what sends that, unless the
+  /// track is held back, which nothing sends. The phone's own track is never
+  /// sent from here: it may be from before a crop on Strava, under the figures
+  /// of after (decisions § 3626). Returns how many it gave, and how many of
+  /// those runs other people can see.
   Future<({int maps, int shown})> _fillMaps(
       ApiClient? api,
       List<({Run run, Duration? elapsed})> found,
@@ -613,10 +614,8 @@ class StravaImportService extends ChangeNotifier {
       final id = withoutMap[run.externalId] ?? named?.id;
       if (id == null) continue;
       try {
-        if (named == null &&
-            (await _store.runById(id))?.track.isNotEmpty == true) {
-          continue;
-        }
+        final here = named == null ? await _store.runById(id) : null;
+        if (here != null && runLeavingPhone(here).track.isNotEmpty) continue;
         switch (await api.attachImportedTrack(
             runId: id, from: run, elapsed: elapsed)) {
           case TrackAttach.stored:

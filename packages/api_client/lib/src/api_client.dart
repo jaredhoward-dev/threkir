@@ -13364,20 +13364,7 @@ class ApiClient {
   /// itself, but it cannot see the per-point bpm inside the track blob. A
   /// track the phone holds back goes nowhere (decisions § 3626).
   Future<Run> _runAsConsented(Run run) async {
-    if (run.metadata?[MetadataKeys.trackHeldBack] == true) {
-      run = Run(
-        id: run.id,
-        startedAt: run.startedAt,
-        duration: run.duration,
-        distanceMetres: run.distanceMetres,
-        track: const [],
-        routeId: run.routeId,
-        source: run.source,
-        externalId: run.externalId,
-        metadata: run.metadata,
-        createdAt: run.createdAt,
-      );
-    }
+    run = runLeavingPhone(run);
     if (!runHasHeartRate(run)) return run;
     return await fetchHealthDataConsented() ? run : runWithoutHeartRate(run);
   }
