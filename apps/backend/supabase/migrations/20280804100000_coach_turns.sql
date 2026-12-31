@@ -7,10 +7,14 @@
 -- still answering, or has answered.
 --
 -- `started_at` is the lease. The Coach Lambda is stopped at 30 seconds, so a
--- turn still unanswered after 45 belongs to a run that died: the next request
--- takes it over, and the dead run's message is given back first. The ticket for
--- that never leaves this function, because a turn that WAS answered must not be
--- refundable by the runner (20270829000011).
+-- turn still unanswered after 45 belongs to a run that died, and the next
+-- request takes it over. The dead run's message stays spent, because nothing
+-- records how much of its answer it had streamed. Only the run itself gives its
+-- message back, when it wrote nothing.
+--
+-- Only the Coach server calls these, with the runner's id from their verified
+-- token. A runner who could end or restart a turn could have an answered
+-- question answered again or its message given back.
 --
 -- Clients that send no id keep calling `spend_coach_usage_slot` and inserting
 -- the question themselves.
@@ -22,7 +26,6 @@ create table private.coach_turns (
   user_id     uuid not null references auth.users (id) on delete cascade,
   turn_id     uuid not null,
   question_id uuid,
-  spend_id    uuid,
   started_at  timestamptz,
   answered_at timestamptz,
   created_at  timestamptz not null default now(),
@@ -31,9 +34,9 @@ create table private.coach_turns (
 
 comment on table private.coach_turns is
   'Questions sent to the Coach by the id their client gave them: who is '
-  'answering, whether it was answered, the coach_messages row of the question '
-  'and the refund ticket of the message it cost. Newest 32 per runner, swept '
-  'after 7 days. Written only by the coach-turn functions.';
+  'answering, whether it was answered and the coach_messages row of the '
+  'question. Newest 32 per runner, swept after 7 days. Written only by the '
+  'coach-turn functions.';
 
 alter table private.coach_turns enable row level security;
 revoke all on table private.coach_turns
@@ -50,21 +53,10 @@ security definer
 set search_path = public
 as $$
 declare
-  v_role text := coalesce(
-    nullif(current_setting('request.jwt.claim.role', true), ''),
-    (nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'role'),
-    ''
-  );
   v_turn private.coach_turns%rowtype;
   v_used integer;
   v_spend uuid;
 begin
-  if v_role <> 'service_role'
-     and (auth.uid() is null or auth.uid() is distinct from p_user_id)
-  then
-    raise exception 'start_coach_turn: not authorized' using errcode = '42501';
-  end if;
-
   insert into private.coach_turns (user_id, turn_id)
     values (p_user_id, p_turn_id)
     on conflict do nothing;
@@ -83,16 +75,13 @@ begin
     return;
   end if;
 
-  if v_turn.spend_id is not null then
-    perform refund_coach_usage_slot(p_user_id, v_turn.spend_id);
-  end if;
   if p_spend then
     select s.used, s.spend_id into v_used, v_spend
       from spend_coach_usage_slot(p_user_id) s;
   end if;
 
   update private.coach_turns t
-     set started_at = now(), spend_id = v_spend
+     set started_at = now()
    where t.user_id = p_user_id and t.turn_id = p_turn_id;
 
   delete from private.coach_turns t
@@ -122,19 +111,8 @@ security definer
 set search_path = public
 as $$
 declare
-  v_role text := coalesce(
-    nullif(current_setting('request.jwt.claim.role', true), ''),
-    (nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'role'),
-    ''
-  );
   v_question uuid;
 begin
-  if v_role <> 'service_role'
-     and (auth.uid() is null or auth.uid() is distinct from p_user_id)
-  then
-    raise exception 'store_coach_question: not authorized' using errcode = '42501';
-  end if;
-
   select t.question_id into v_question
     from private.coach_turns t
    where t.user_id = p_user_id and t.turn_id = p_turn_id
@@ -144,6 +122,8 @@ begin
     select 1 from coach_messages c
      where c.id = v_question
        and c.user_id = p_user_id
+       and c.plan_id is not distinct from p_plan_id
+       and c.archived_at is null
        and c.content = p_content
   ) then
     return v_question;
@@ -195,8 +175,7 @@ begin
 
   update private.coach_turns t
      set answered_at = case when p_complete then now() end,
-         started_at = null,
-         spend_id = null
+         started_at = null
    where t.user_id = p_user_id and t.turn_id = p_turn_id;
 
   return v_answer;
@@ -209,42 +188,33 @@ language plpgsql
 security definer
 set search_path = public
 as $$
-declare
-  v_role text := coalesce(
-    nullif(current_setting('request.jwt.claim.role', true), ''),
-    (nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'role'),
-    ''
-  );
 begin
-  if v_role <> 'service_role'
-     and (auth.uid() is null or auth.uid() is distinct from p_user_id)
-  then
-    raise exception 'release_coach_turn: not authorized' using errcode = '42501';
-  end if;
-
   update private.coach_turns t
-     set started_at = null, spend_id = null
+     set started_at = null
    where t.user_id = p_user_id and t.turn_id = p_turn_id;
 end;
 $$;
 
-revoke execute on function public.start_coach_turn(uuid, uuid, boolean) from public, anon;
-grant  execute on function public.start_coach_turn(uuid, uuid, boolean) to authenticated, service_role;
-revoke execute on function public.store_coach_question(uuid, uuid, uuid, text) from public, anon;
-grant  execute on function public.store_coach_question(uuid, uuid, uuid, text) to authenticated, service_role;
-revoke execute on function public.release_coach_turn(uuid, uuid) from public, anon;
-grant  execute on function public.release_coach_turn(uuid, uuid) to authenticated, service_role;
+revoke execute on function public.start_coach_turn(uuid, uuid, boolean)
+  from public, anon, authenticated;
+grant  execute on function public.start_coach_turn(uuid, uuid, boolean) to service_role;
+revoke execute on function public.store_coach_question(uuid, uuid, uuid, text)
+  from public, anon, authenticated;
+grant  execute on function public.store_coach_question(uuid, uuid, uuid, text) to service_role;
 revoke execute on function public.store_coach_answer(uuid, uuid, uuid, text, boolean)
   from public, anon, authenticated;
 grant  execute on function public.store_coach_answer(uuid, uuid, uuid, text, boolean) to service_role;
+revoke execute on function public.release_coach_turn(uuid, uuid)
+  from public, anon, authenticated;
+grant  execute on function public.release_coach_turn(uuid, uuid) to service_role;
 
 comment on function public.start_coach_turn(uuid, uuid, boolean) is
   'Takes a question to the Coach for one request: started (with the count and '
   'refund ticket of spend_coach_usage_slot), answering or answered. A run that '
-  'died is taken over after 45 s and its message given back.';
+  'died is taken over after 45 s and its message stays spent.';
 comment on function public.store_coach_question(uuid, uuid, uuid, text) is
   'Stores the question of a Coach turn once and returns its coach_messages id, '
-  'on a retry too.';
+  'on a retry too. One since deleted or archived is stored again.';
 comment on function public.store_coach_answer(uuid, uuid, uuid, text, boolean) is
   'Stores the answer of a Coach turn and ends the turn, or null when it already '
   'has one. An incomplete answer leaves the turn open to a retry.';

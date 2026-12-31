@@ -1,9 +1,10 @@
 -- Pins migration 20280804100000: one question to the Coach, however many times
--- it is sent, is one stored question, one stored answer and one daily message.
+-- it is sent, is one stored question, one stored answer and one daily message,
+-- and only the Coach server can say what became of it.
 
 begin;
 
-select plan(27);
+select plan(31);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -14,8 +15,12 @@ values
 
 select tests.confirm_consent();
 
-set local role authenticated;
-set local "request.jwt.claims" = '{"sub":"c0a70000-0000-0000-0000-0000000000a1","role":"authenticated"}';
+insert into training_plans (id, user_id, name, goal_event, goal_distance_m, start_date, end_date, days_per_week)
+values ('c0a7dddd-0000-0000-0000-000000000001', 'c0a70000-0000-0000-0000-0000000000a1',
+        'Coach turns plan', 'distance_10k', 10000, date '2026-01-05', date '2026-03-02', 4);
+
+set local role service_role;
+set local "request.jwt.claims" = '{"role":"service_role"}';
 
 -- (1) The first request takes the turn and spends one message.
 select results_eq(
@@ -49,41 +54,13 @@ select results_eq(
   $$ values ('user'::text, 'How should I taper?'::text) $$,
   'one question is in the conversation');
 
--- (4) A runner cannot write an answer, or read the turns.
-select throws_ok(
-  $$ select store_coach_answer('c0a70000-0000-0000-0000-0000000000a1',
-       'c0a7eeee-0000-0000-0000-000000000001', null, 'Forged.', true) $$,
-  '42501', 'permission denied for function store_coach_answer',
-  'a runner cannot store an answer');
-select throws_ok(
-  $$ select count(*) from private.coach_turns $$,
-  '42501', null,
-  'a runner cannot read the turns, so no ticket can be lifted off them');
-
--- (5) Nobody can act on another runner's turn.
-select throws_ok(
-  $$ select * from start_coach_turn('c0a70000-0000-0000-0000-0000000000b2', gen_random_uuid()) $$,
-  '42501', 'start_coach_turn: not authorized',
-  'a runner cannot start another runner''s turn');
-select throws_ok(
-  $$ select store_coach_question('c0a70000-0000-0000-0000-0000000000b2', gen_random_uuid(), null, 'x') $$,
-  '42501', 'store_coach_question: not authorized',
-  'a runner cannot store another runner''s question');
-select throws_ok(
-  $$ select release_coach_turn('c0a70000-0000-0000-0000-0000000000b2', gen_random_uuid()) $$,
-  '42501', 'release_coach_turn: not authorized',
-  'a runner cannot release another runner''s turn');
-
--- (6) The same id from another runner is a turn of their own.
-set local "request.jwt.claims" = '{"sub":"c0a70000-0000-0000-0000-0000000000b2","role":"authenticated"}';
+-- (4) The same id from another runner is a turn of their own.
 select is(
   (select outcome from start_coach_turn('c0a70000-0000-0000-0000-0000000000b2', 'c0a7eeee-0000-0000-0000-000000000001')),
   'started',
   'another runner''s id does not collide');
 
--- (7) The answer ends the turn, and a second answer is not stored.
-set local role service_role;
-set local "request.jwt.claims" = '{"role":"service_role"}';
+-- (5) The answer ends the turn, and a second answer is not stored.
 select isnt(
   store_coach_answer('c0a70000-0000-0000-0000-0000000000a1',
     'c0a7eeee-0000-0000-0000-000000000001', null, 'Cut a third.', true),
@@ -94,9 +71,6 @@ select is(
     'c0a7eeee-0000-0000-0000-000000000001', null, 'Cut a half.', true),
   null,
   'a second answer to the same question is refused');
-
-set local role authenticated;
-set local "request.jwt.claims" = '{"sub":"c0a70000-0000-0000-0000-0000000000a1","role":"authenticated"}';
 select is(
   (select count(*)::int from coach_messages
     where user_id = 'c0a70000-0000-0000-0000-0000000000a1' and role = 'assistant'),
@@ -110,7 +84,7 @@ select is(
 select is(get_coach_usage('c0a70000-0000-0000-0000-0000000000a1'), 1,
   'one question cost one message');
 
--- (8) A turn that failed is open to its retry at once.
+-- (6) A turn that failed is open to its retry at once.
 select outcome from start_coach_turn('c0a70000-0000-0000-0000-0000000000a1', 'c0a7eeee-0000-0000-0000-000000000002', false);
 select release_coach_turn('c0a70000-0000-0000-0000-0000000000a1', 'c0a7eeee-0000-0000-0000-000000000002');
 select is(
@@ -120,11 +94,12 @@ select is(
 select is(get_coach_usage('c0a70000-0000-0000-0000-0000000000a1'), 2,
   'a start with p_spend off costs nothing, and the retry costs one');
 
--- (9) A run that died is taken over after its lease, for one message in all.
+-- (7) A run that died is taken over after its lease, and its message stays
+-- spent: nothing says how much of its answer it had streamed.
 reset role;
 update private.coach_turns set started_at = now() - interval '44 seconds'
  where turn_id = 'c0a7eeee-0000-0000-0000-000000000002';
-set local role authenticated;
+set local role service_role;
 select is(
   (select outcome from start_coach_turn('c0a70000-0000-0000-0000-0000000000a1', 'c0a7eeee-0000-0000-0000-000000000002')),
   'answering',
@@ -132,31 +107,91 @@ select is(
 reset role;
 update private.coach_turns set started_at = now() - interval '46 seconds'
  where turn_id = 'c0a7eeee-0000-0000-0000-000000000002';
-set local role authenticated;
-select is(
-  (select outcome from start_coach_turn('c0a70000-0000-0000-0000-0000000000a1', 'c0a7eeee-0000-0000-0000-000000000002')),
-  'started',
-  'a run past its lease loses the turn');
-select is(get_coach_usage('c0a70000-0000-0000-0000-0000000000a1'), 2,
-  'the dead run''s message was given back before the new one was spent');
-
--- (10) An answer that broke off is kept, and its question can be asked again.
 set local role service_role;
-set local "request.jwt.claims" = '{"role":"service_role"}';
+select results_eq(
+  $$ select outcome, used
+       from start_coach_turn('c0a70000-0000-0000-0000-0000000000a1', 'c0a7eeee-0000-0000-0000-000000000002') $$,
+  $$ values ('started'::text, 3) $$,
+  'a run past its lease loses the turn, and its message stays spent');
+
+-- (8) An answer that broke off is kept, and its question can be asked again.
 select isnt(
   store_coach_answer('c0a70000-0000-0000-0000-0000000000a1',
     'c0a7eeee-0000-0000-0000-000000000002', null, 'Cut a', false),
   null,
   'a partial answer is stored');
-set local role authenticated;
-set local "request.jwt.claims" = '{"sub":"c0a70000-0000-0000-0000-0000000000a1","role":"authenticated"}';
 select results_eq(
   $$ select outcome, used
        from start_coach_turn('c0a70000-0000-0000-0000-0000000000a1', 'c0a7eeee-0000-0000-0000-000000000002') $$,
-  $$ values ('started'::text, 3) $$,
+  $$ values ('started'::text, 4) $$,
   'a partial answer leaves the turn open, and its message stays spent');
 
+-- (9) A question that has left the conversation is stored again, never handed
+-- back: the answer would land beside no question.
+select outcome from start_coach_turn('c0a70000-0000-0000-0000-0000000000a1', 'c0a7eeee-0000-0000-0000-000000000003', false);
+select set_config('coach_test.question', store_coach_question(
+  'c0a70000-0000-0000-0000-0000000000a1', 'c0a7eeee-0000-0000-0000-000000000003',
+  null, 'Is it too hot?')::text, true);
+update coach_messages set archived_at = now()
+ where id = current_setting('coach_test.question')::uuid;
+select isnt(
+  store_coach_question(
+    'c0a70000-0000-0000-0000-0000000000a1', 'c0a7eeee-0000-0000-0000-000000000003',
+    null, 'Is it too hot?')::text,
+  current_setting('coach_test.question'),
+  'an archived question is stored again as a new row');
+select is(
+  (select count(*)::int from coach_messages
+    where user_id = 'c0a70000-0000-0000-0000-0000000000a1'
+      and content = 'Is it too hot?' and archived_at is null),
+  1,
+  'the new row is in the open conversation');
+select isnt(
+  store_coach_question(
+    'c0a70000-0000-0000-0000-0000000000a1', 'c0a7eeee-0000-0000-0000-000000000003',
+    'c0a7dddd-0000-0000-0000-000000000001', 'Is it too hot?')::text,
+  (select id::text from coach_messages
+    where user_id = 'c0a70000-0000-0000-0000-0000000000a1'
+      and content = 'Is it too hot?' and archived_at is null and plan_id is null),
+  'the same question in another plan''s conversation is a row of its own');
+
+-- (10) A runner can call none of them, so no order of calls lowers their usage.
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub":"c0a70000-0000-0000-0000-0000000000a1","role":"authenticated"}';
+select throws_ok(
+  $$ select * from start_coach_turn('c0a70000-0000-0000-0000-0000000000a1',
+       'c0a7eeee-0000-0000-0000-000000000002') $$,
+  '42501', 'permission denied for function start_coach_turn',
+  'a runner cannot start a turn');
+select throws_ok(
+  $$ select store_coach_question('c0a70000-0000-0000-0000-0000000000a1',
+       'c0a7eeee-0000-0000-0000-000000000002', null, 'x') $$,
+  '42501', 'permission denied for function store_coach_question',
+  'a runner cannot store a question under a turn');
+select throws_ok(
+  $$ select store_coach_answer('c0a70000-0000-0000-0000-0000000000a1',
+       'c0a7eeee-0000-0000-0000-000000000002', null, 'Forged.', true) $$,
+  '42501', 'permission denied for function store_coach_answer',
+  'a runner cannot store an answer');
+select throws_ok(
+  $$ select release_coach_turn('c0a70000-0000-0000-0000-0000000000a1',
+       'c0a7eeee-0000-0000-0000-000000000002') $$,
+  '42501', 'permission denied for function release_coach_turn',
+  'a runner cannot release a turn');
+select throws_ok(
+  $$ select count(*) from private.coach_turns $$,
+  '42501', null,
+  'a runner cannot read the turns');
+select is(
+  refund_coach_usage_slot('c0a70000-0000-0000-0000-0000000000a1', 'c0a7eeee-0000-0000-0000-000000000002'),
+  false,
+  'a turn''s id is not a refund ticket');
+select is(get_coach_usage('c0a70000-0000-0000-0000-0000000000a1'), 4,
+  'after all of it the runner''s usage is what it was');
+
 -- (11) The turns are bounded per runner and retire on the usage sweep.
+set local role service_role;
+set local "request.jwt.claims" = '{"role":"service_role"}';
 do $flood$
 declare i int;
 begin
@@ -180,16 +215,28 @@ select is(
   1,
   'the usage sweep drops turns older than 7 days and keeps the rest');
 
--- (12) Grants.
-select ok(
-  not has_function_privilege('anon', 'public.start_coach_turn(uuid, uuid, boolean)', 'execute')
-  and not has_function_privilege('anon', 'public.store_coach_question(uuid, uuid, uuid, text)', 'execute')
-  and not has_function_privilege('anon', 'public.release_coach_turn(uuid, uuid)', 'execute')
-  and not has_function_privilege('anon', 'public.store_coach_answer(uuid, uuid, uuid, text, boolean)', 'execute'),
-  'anon can execute none of them');
-select ok(
-  has_function_privilege('service_role', 'public.store_coach_answer(uuid, uuid, uuid, text, boolean)', 'execute'),
-  'the server can store an answer');
+-- (12) Grants, read from the catalogue for both client roles.
+select is(
+  (select count(*)::int
+     from unnest(array['anon', 'authenticated']) as r(role),
+          unnest(array[
+            'public.start_coach_turn(uuid, uuid, boolean)',
+            'public.store_coach_question(uuid, uuid, uuid, text)',
+            'public.store_coach_answer(uuid, uuid, uuid, text, boolean)',
+            'public.release_coach_turn(uuid, uuid)']) as f(signature)
+    where has_function_privilege(r.role, f.signature, 'execute')),
+  0,
+  'neither client role can execute any of them');
+select is(
+  (select count(*)::int
+     from unnest(array[
+            'public.start_coach_turn(uuid, uuid, boolean)',
+            'public.store_coach_question(uuid, uuid, uuid, text)',
+            'public.store_coach_answer(uuid, uuid, uuid, text, boolean)',
+            'public.release_coach_turn(uuid, uuid)']) as f(signature)
+    where has_function_privilege('service_role', f.signature, 'execute')),
+  4,
+  'the server can execute all four');
 
 select * from finish();
 rollback;

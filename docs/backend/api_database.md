@@ -1230,12 +1230,12 @@ create table user_coach_usage (
 
 **Refund tickets (`private.coach_usage_refund_tickets`).** One row per `user_coach_usage` row, `(user_id, usage_date)` primary key and a composite FK to that row `on delete cascade`, so the hourly retention sweep and account deletion retire the tickets with their bucket. Not on the usage row itself: the owner reads that row under its SELECT policy and both Art 20 export rails select it with `*`, so a ticket there would be handed to the runner. RLS on, every grant revoked; not exported (an operational credential, like `rate_limits.refundable_spends`).
 
-**Coach turns (`private.coach_turns`, migration `20280804100000`, decisions § 3622).** One question to the Coach is stored, answered and charged once, however often its client sends it. The client names the question with a uuid (`turn_id` on `/api/coach`) and repeats it on a retry. Primary key `(user_id, turn_id)`; `started_at` is a 45 s lease (the Lambda is stopped at 30 s), `answered_at` ends the turn, `question_id` is the question's `coach_messages` row and `spend_id` the refund ticket of the message it cost. Newest 32 per runner; the hourly coach-usage sweep drops rows older than 7 days. RLS on, every grant revoked. A request with no `turn_id` uses none of this. All are SECURITY DEFINER and, except `store_coach_answer`, refuse a caller who is not `p_user_id` with `42501`:
+**Coach turns (`private.coach_turns`, migration `20280804100000`, decisions § 3622).** One question to the Coach is stored, answered and charged once, however often its client sends it. The client names the question with a uuid (`turn_id` on `/api/coach`) and repeats it on a retry. Primary key `(user_id, turn_id)`; `started_at` is a 45 s lease (the Lambda is stopped at 30 s), `answered_at` ends the turn, `question_id` is the question's `coach_messages` row. Newest 32 per runner; the hourly coach-usage sweep drops rows older than 7 days. RLS on, every grant revoked. A request with no `turn_id` uses none of this. All are SECURITY DEFINER and executable by `service_role` only: `coach/handler.ts` calls them with the secret-key client and the user id from the verified token, and answers 503 to a `turn_id` when it has no key:
 
-- `start_coach_turn(p_user_id uuid, p_turn_id uuid, p_spend boolean default true) → table(outcome text, used integer, spend_id uuid)` — `started` (and one message spent, unless `p_spend` is off, as `spend_coach_usage_slot` does), `answering` or `answered` (nothing spent). Past the lease it takes the turn over and first gives the dead run's message back. `authenticated` + `service_role`.
-- `store_coach_question(p_user_id, p_turn_id, p_plan_id, p_content) → uuid` — inserts the question once and returns its row id, on a retry too. `authenticated` + `service_role`.
-- `store_coach_answer(p_user_id, p_turn_id, p_plan_id, p_content, p_complete) → uuid` — inserts the answer and ends the turn in one transaction; null when the turn already has one. An incomplete answer is kept and leaves the turn open. `service_role` only.
-- `release_coach_turn(p_user_id, p_turn_id) → void` — opens a turn that failed to its retry at once. `authenticated` + `service_role`.
+- `start_coach_turn(p_user_id uuid, p_turn_id uuid, p_spend boolean default true) → table(outcome text, used integer, spend_id uuid)` — `started` (and one message spent, unless `p_spend` is off, as `spend_coach_usage_slot` does), `answering` or `answered` (nothing spent). Past the lease it takes the turn over, and the dead run's message stays spent.
+- `store_coach_question(p_user_id, p_turn_id, p_plan_id, p_content) → uuid` — inserts the question once and returns its row id, on a retry too. A row since archived, deleted or in another plan's conversation is not reused.
+- `store_coach_answer(p_user_id, p_turn_id, p_plan_id, p_content, p_complete) → uuid` — inserts the answer and ends the turn in one transaction; null when the turn already has one. An incomplete answer is kept and leaves the turn open.
+- `release_coach_turn(p_user_id, p_turn_id) → void` — opens a turn that failed to its retry at once.
 
 pgtap: `coach_turns_test.sql`.
 
@@ -2890,7 +2890,7 @@ grant  execute on function public.<fn>(<args>) to authenticated;   -- and/or ser
 Add `authenticated` to the revoke list when no client role should hold it at all
 (the `cleanup_*` / `enqueue_*` cron family, and helpers only a SECURITY DEFINER
 trigger calls). 505 migrations write a function-level `from public, anon` revoke
-today (479 as `revoke execute`, 37 as `revoke all`); it is the house form for
+today (480 as `revoke execute`, 37 as `revoke all`); it is the house form for
 exactly this reason, and `check_migration_function_revoke_noop.mjs` is what
 keeps it — it replays all 1200 migrations in version order and fails the PR on
 any EXECUTE revoke that leaves the other channel at its image-dependent

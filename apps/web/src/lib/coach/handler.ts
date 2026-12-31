@@ -204,17 +204,22 @@ export async function handleCoach(
 			})
 		: null;
 
+	// The turn functions run as the service role only (decisions § 3622).
+	if (turnId && !service) {
+		console.error('[coach] SUPABASE_SECRET_KEY not set — refusing: the question cannot be kept to one answer');
+		return jsonError(503, 'Coach is not configured.');
+	}
+
 	const authUserId = authUser.id;
 	let tier: Tier = 'free';
 	let usedToday = 0;
 	let spendId: string | null = null;
 
-	/// Opens the question to its retry. By the service role when there is one:
-	/// the runner's token can expire during an answer.
+	/// Opens the question to its retry.
 	async function releaseTurn(): Promise<void> {
-		if (!turnId) return;
+		if (!turnId || !service) return;
 		try {
-			const { error } = await (service ?? supabase).rpc('release_coach_turn', {
+			const { error } = await service.rpc('release_coach_turn', {
 				p_user_id: authUserId,
 				p_turn_id: turnId,
 			});
@@ -225,16 +230,16 @@ export async function handleCoach(
 	}
 
 	/// Gives back the message this request spent, with the ticket its own spend
-	/// was issued, and opens the question to its retry. With the paywall bypassed there is no ticket. The refund comes
-	/// first: a turn left to run out gives its message back by itself.
+	/// was issued, and opens the question to its retry. With the paywall
+	/// bypassed there is no ticket.
 	async function refundCapSlot(reason: string): Promise<void> {
 		await refundCoachMessage(supabase, authUserId, spendId, 'coach', reason);
 		await releaseTurn();
 	}
 
 	let turnSpend: { data: unknown; error: { message: string } | null } | null = null;
-	if (turnId) {
-		const { data, error } = await supabase.rpc('start_coach_turn', {
+	if (turnId && service) {
+		const { data, error } = await service.rpc('start_coach_turn', {
 			p_user_id: authUserId,
 			p_turn_id: turnId,
 			p_spend: !config.bypassPaywallEnabled,
@@ -410,8 +415,8 @@ export async function handleCoach(
 	}
 
 	async function storeQuestion(content: string) {
-		if (turnId) {
-			const { data, error } = await supabase.rpc('store_coach_question', {
+		if (turnId && service) {
+			const { data, error } = await service.rpc('store_coach_question', {
 				p_user_id: authUserId,
 				p_turn_id: turnId,
 				p_plan_id: body.plan_id ?? null,
@@ -512,7 +517,6 @@ export async function handleCoach(
 					'not persisted. Cross-device coach history will be incomplete ' +
 					'until the secret is configured.',
 			);
-			await releaseTurn();
 			return null;
 		}
 		// Bound the persisted content to the same cap the DB CHECK

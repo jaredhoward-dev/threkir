@@ -1048,7 +1048,7 @@ class Turns {
 	answers: { content: string; complete: boolean }[] = [];
 	rpcs: RpcCall[] = [];
 
-	client(): SupabaseClient {
+	client(key: string): SupabaseClient {
 		const base = makeSupabaseStub({ inserts: [], deletes: [] }) as unknown as {
 			rpc: (name: string, args?: unknown, opts?: unknown) => unknown;
 			from: (t: string) => Record<string, unknown>;
@@ -1057,6 +1057,15 @@ class Turns {
 		const ok = (data: unknown) => Promise.resolve({ data, error: null });
 		base.rpc = (name: string, args?: unknown) => {
 			this.rpcs.push({ name, args });
+			if (name.includes('coach_turn') || name.startsWith('store_coach_')) {
+				if (key !== 'sb_secret_fake') {
+					return Promise.resolve({
+						data: null,
+						error: { code: '42501', message: `permission denied for function ${name}` },
+					});
+				}
+				assert.equal((args as { p_user_id: string }).p_user_id, 'user-1', name);
+			}
 			switch (name) {
 				case 'is_pro':
 					return ok(false);
@@ -1107,7 +1116,7 @@ async function askTurn(turns: Turns, upstream: () => Response, body: Record<stri
 					provider: 'openai',
 					openaiBaseUrl: 'http://upstream.test/v1',
 					supabaseSecretKey: 'sb_secret_fake',
-					createClient: () => turns.client(),
+					createClient: (_url: string, key: string) => turns.client(key),
 				},
 			);
 			if (result.kind === 'sse') sse = await drain(result.body);
@@ -1131,7 +1140,7 @@ test('a retry while the first request answers is refused: one question, one answ
 				provider: 'openai',
 				openaiBaseUrl: 'http://upstream.test/v1',
 				supabaseSecretKey: 'sb_secret_fake',
-				createClient: () => turns.client(),
+				createClient: (_url: string, key: string) => turns.client(key),
 			},
 		);
 		return new Response(SOLID, { status: 200 });
@@ -1145,7 +1154,7 @@ test('a retry while the first request answers is refused: one question, one answ
 				provider: 'openai',
 				openaiBaseUrl: 'http://upstream.test/v1',
 				supabaseSecretKey: 'sb_secret_fake',
-				createClient: () => turns.client(),
+				createClient: (_url: string, key: string) => turns.client(key),
 			},
 		);
 		assert.equal(first.kind, 'sse');
@@ -1197,4 +1206,20 @@ test('a turn_id that is not a uuid is a 400', async () => {
 		const { result } = await askTurn(new Turns(), () => new Response('', { status: 500 }), { turn_id: bad });
 		assert.equal(parseJsonResult(result).status, 400, JSON.stringify(bad));
 	}
+});
+
+test('a question with an id is refused when the server has no secret key', async () => {
+	const rpcs: RpcCall[] = [];
+	const inserts: string[] = [];
+	let result!: Awaited<ReturnType<typeof handleCoach>>;
+	await captureConsoleError(async () => {
+		result = await handleCoach(
+			'Bearer fake-token',
+			{ messages: [{ role: 'user', content: 'how was my week?' }], turn_id: TURN },
+			{ ...baseConfig(), createClient: () => truncateFailsStub(rpcs, inserts) },
+		);
+	});
+	assert.equal(parseJsonResult(result).status, 503);
+	assert.deepEqual(names(rpcs), ['get_my_profile'], 'nothing is spent');
+	assert.deepEqual(inserts, []);
 });
