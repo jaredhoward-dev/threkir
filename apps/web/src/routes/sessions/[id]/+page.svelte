@@ -726,13 +726,13 @@
 					</header>
 					<ol>
 						{#each block.items as item, ii (item.id)}
-							{@const repeatWords = sessionRepeatWords(t, {
+							{const repeatWords = $derived(sessionRepeatWords(t, {
 								kind: item.kind,
 								perSide: item.per_side,
 								repeats: item.repeats,
 								restS: item.rest_s,
 								sideOrder: item.side_order
-							})}
+							}))}
 							<li>
 								<span class="number" aria-hidden="true">{ii + 1}</span>
 								<span class="movement">
