@@ -1638,6 +1638,16 @@
 							<p class="return-intro">{m('safety.expectedReturnIntro')}</p>
 						</div>
 					</div>
+					{#if expectedReturnUnread}
+						<p class="return-unread" role="alert" data-testid="expected-return-unread">
+							<span>{m('safety.expectedReturnUnread')}</span>
+							<button
+								type="button"
+								class="btn btn-outline btn-sm"
+								onclick={handsFocus(loadExpectedReturn, '[data-testid="expected-return-input"]')}
+							>{m('safety.retry')}</button>
+						</p>
+					{/if}
 					<div class="return-controls">
 						<input
 							type="datetime-local"
@@ -1666,16 +1676,6 @@
 							</button>
 						{/if}
 					</div>
-					{#if expectedReturnUnread}
-						<p class="return-unread" role="alert" data-testid="expected-return-unread">
-							<span>{m('safety.expectedReturnUnread')}</span>
-							<button
-								type="button"
-								class="btn btn-outline btn-sm"
-								onclick={handsFocus(loadExpectedReturn, '[data-testid="expected-return-input"]')}
-							>{m('safety.retry')}</button>
-						</p>
-					{/if}
 					{#if expectedReturnIso}
 						<p class="return-active" data-testid="expected-return-active">
 							{m('safety.expectedReturnActive', { time: expectedReturnDisplay })}
@@ -1841,7 +1841,7 @@
 		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--space-sm);
-		margin: var(--space-sm) 0 0;
+		margin: var(--space-sm) 0;
 		color: var(--color-text-secondary);
 	}
 
