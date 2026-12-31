@@ -73,6 +73,8 @@
 	import PlanRecapCard from '#lib/components/PlanRecapCard.svelte';
 	import PlanBreakCard from '#lib/components/PlanBreakCard.svelte';
 	import PlanAdjustmentCard from '#lib/components/PlanAdjustmentCard.svelte';
+	import PlanAdjustmentsCoachCard from '#lib/components/PlanAdjustmentsCoachCard.svelte';
+	import { coachSeesAdjustments } from '#lib/training/plan_adjust_coach_view.ts';
 	import { answeredWorkoutIds, autoAdjustPause, previewLinkAction, storedPause } from '#lib/training/plan_adjust_view.ts';
 	import { isPro } from '#lib/settings/features.ts';
 	import { loadBreakContext } from '#lib/core/plan_break_context.ts';
@@ -2211,7 +2213,12 @@
 			pause={planAdjustPause}
 			onchanged={() => load({ inPlace: true })}
 			oncovers={onAdjustCovers}
+			coachId={isOwner ? plan.assigned_by_coach_id : null}
 		/>
+
+		{#if coachSeesAdjustments(auth.user?.id, plan)}
+			<PlanAdjustmentsCoachCard planId={plan.id} />
+		{/if}
 
 		{#if todayWorkout}
 			<section class="today">

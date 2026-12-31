@@ -30,6 +30,7 @@
 	} from '#lib/training/plan_adjust_view.ts';
 	import {
 		applyPlanAdjustment,
+		coachLinkIsActive,
 		listPlanAdjustments,
 		revertPlanAdjustment
 	} from '#lib/training/plan_adjustments_client.ts';
@@ -62,8 +63,22 @@
 		/// would ask about, or may be about to. `checked`: the check for the
 		/// plan as it stands has finished, so `covers` is its answer.
 		oncovers: (covers: boolean, checked: boolean) => void;
+		/// The coach who assigned the plan, when one did and it is not the
+		/// runner. While their link is active the server tells them of each
+		/// adjustment and lets them read it, and the card says so.
+		coachId?: string | null;
 	}
-	let { planId, today, active, weeks, answeredIds, pause = null, onchanged, oncovers }: Props = $props();
+	let {
+		planId,
+		today,
+		active,
+		weeks,
+		answeredIds,
+		pause = null,
+		onchanged,
+		oncovers,
+		coachId = null
+	}: Props = $props();
 
 	// Each a memoised copy: the host's `plan.id` getter fires on every reload
 	// of the plan, and the check must only start again when a value changes.
@@ -80,6 +95,20 @@
 	let checking = $state(false);
 	let checked = $state(false);
 	let busy = $state(false);
+
+	const coach = $derived(coachId);
+	let coachTold = $state(false);
+	$effect(() => {
+		const who = coach;
+		coachTold = false;
+		if (!active || !who) return;
+		// Fails closed: when the link cannot be read the sentence stays away.
+		coachLinkIsActive(who)
+			.then((linked) => {
+				if (coach === who) coachTold = linked;
+			})
+			.catch((e) => console.error('plan adjust: the coach link read failed', { message: thrownMessage(e) }));
+	});
 
 	const attempts = createApplyAttempts();
 	let run = 0;
@@ -255,6 +284,9 @@
 					</li>
 				{/each}
 			</ul>
+			{#if coachTold}
+				<p data-testid="plan-adjust-coach-told">{m('planAdjust.coachTold')}</p>
+			{/if}
 			<div class="plan-adjust-actions">
 				<button
 					type="button"
