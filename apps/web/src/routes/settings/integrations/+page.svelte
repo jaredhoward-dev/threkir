@@ -12,7 +12,7 @@
 	import SkeletonBlock from '#lib/components/SkeletonBlock.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import type { MessageKey } from '#lib/i18n/messages.ts';
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { auth } from '#lib/stores/auth.svelte.ts';
@@ -154,6 +154,7 @@
 		// connected per seed.
 		await auth.ready();
 		await refreshIntegrations();
+		let tellFirstImport = () => {};
 
 		// OAuth callback: Strava redirects back to this page with a
 		// `code` in the URL, or an `error` when the runner said no.
@@ -176,10 +177,12 @@
 				// short — it is the only one that walks the whole window — so
 				// leaving the card silent here is where "sync again" would
 				// never be said at all.
-				stravaPartial = result.complete ? null : { resumable: result.resumable };
-				stravaTracksOwed = result.tracksOwed;
-				stravaTrashed = result.trashed;
-				stravaJustConnected = true;
+				tellFirstImport = () => {
+					stravaPartial = result.complete ? null : { resumable: result.resumable };
+					stravaTracksOwed = result.tracksOwed;
+					stravaTrashed = result.trashed;
+					stravaJustConnected = true;
+				};
 				const counts = { imported: result.imported, skipped: result.skipped };
 				showToast(
 					result.complete
@@ -217,6 +220,10 @@
 		verdicts = await resolveIntegrationVerdicts();
 
 		pageLoading = false;
+		// Told once the cards are up: a live region that arrives holding its
+		// text announces nothing (decisions § 736).
+		await tick();
+		tellFirstImport();
 	});
 
 	/// A Disconnect whose tab closed before Strava answered is told here, on the
@@ -523,8 +530,19 @@
 					<p class="zip-status">{m('settingsIntegrations.stravaImportResume')}</p>
 				</div>
 			{/if}
-			<!-- The result is a long card, so only its heading is announced. -->
-			<p class="visually-hidden" role="status">{stravaImport.result ? m('settingsIntegrations.stravaResultTitle') : ''}</p>
+			<!-- The result is a long card that arrives with its text, so what is
+			     announced is its heading and the two notes about what was left out. -->
+			<div class="visually-hidden" role="status">
+				{#if stravaImport.result}
+					<p>{m('settingsIntegrations.stravaResultTitle')}</p>
+					{#if stravaImport.result.trashed > 0}
+						<p>{m('recentlyDeleted.runsNotAdded', { count: stravaImport.result.trashed })} {m('recentlyDeleted.title')}</p>
+					{/if}
+					{#if stravaImport.result.droppedHeartRate > 0}
+						<p>{m('healthConsent.importHeartRateDropped', { count: stravaImport.result.droppedHeartRate })}</p>
+					{/if}
+				{/if}
+			</div>
 			{#if stravaImport.result}
 				<StravaImportResult result={stravaImport.result} ondismiss={() => stravaImport.dismiss()} />
 			{/if}
@@ -619,24 +637,28 @@
 							<p class="sync-note">
 								{m('settingsIntegrations.syncNotePrefix')}<strong>{m('settingsIntegrations.syncNoteBold')}</strong>{m('settingsIntegrations.syncNoteSuffix')}
 							</p>
-							<div class="live-region" role="status">
-								{#if stravaPartial}
-									<p class="sync-partial" data-testid="strava-partial-note">
-										{stravaPartial.resumable
-											? m('settingsIntegrations.stravaSyncPartialNoteResumable')
-											: m('settingsIntegrations.stravaSyncPartialNote')}
-									</p>
-								{/if}
-							</div>
-							<div class="live-region" role="status">
-								{#if stravaTracksOwed > 0}
-									<p class="sync-partial" data-testid="strava-tracks-owed">
-										{m('settingsIntegrations.stravaTracksOwed', { count: stravaTracksOwed })}
-									</p>
-								{/if}
-							</div>
-							<RunsInTrashNote count={stravaTrashed} />
 						{/if}
+						<div class="live-region" role="status">
+							{#if stravaPartial && integration.connected && integration.provider === 'strava'}
+								<p class="sync-partial" data-testid="strava-partial-note">
+									{stravaPartial.resumable
+										? m('settingsIntegrations.stravaSyncPartialNoteResumable')
+										: m('settingsIntegrations.stravaSyncPartialNote')}
+								</p>
+							{/if}
+						</div>
+						<div class="live-region" role="status">
+							{#if stravaTracksOwed > 0 && integration.connected && integration.provider === 'strava'}
+								<p class="sync-partial" data-testid="strava-tracks-owed">
+									{m('settingsIntegrations.stravaTracksOwed', { count: stravaTracksOwed })}
+								</p>
+							{/if}
+						</div>
+						<div class="live-region" role="status">
+							{#if integration.connected && integration.provider === 'strava'}
+								<RunsInTrashNote count={stravaTrashed} />
+							{/if}
+						</div>
 					</div>
 					<div class="btn-group">
 						{#if integration.connected && integration.provider === 'strava'}
@@ -733,7 +755,7 @@
 					/>
 				{/if}
 			</div>
-			<RunsInTrashNote count={garminTrashed} />
+			<div class="live-region" role="status"><RunsInTrashNote count={garminTrashed} /></div>
 			<div class="live-region" role="status">
 				{#if garminMaps}
 					<div class="garmin-maps" data-testid="garmin-import-maps">

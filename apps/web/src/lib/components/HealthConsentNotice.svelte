@@ -5,7 +5,9 @@
 	// health-data consent; the consent itself is the checkbox on the Account
 	// page, so this links there rather than asking again in place.
 	// It carries no live role of its own: a region that arrives with its text
-	// announces nothing (decisions § 736), so the caller mounts one around it.
+	// announces nothing (decisions § 736). The caller mounts one around it, or,
+	// when the notice is part of a card that arrives whole (StravaImportResult),
+	// says the message in a standing region of its own.
 	import { m } from '#lib/i18n/store.svelte.ts';
 
 	interface Props {

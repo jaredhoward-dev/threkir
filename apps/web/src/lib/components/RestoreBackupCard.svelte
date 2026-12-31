@@ -82,17 +82,17 @@
 					: m('settingsAccount.restoreArchiveIncompleteUnnamed')}
 			</p>
 		{/if}
+		{#if restoreResult}
+			<p class="ok-text">
+				{m('settingsAccount.restoreResult', { runs: restoreResult.runsImported, tracks: restoreResult.tracksUploaded, routes: restoreResult.routesImported })}
+				{#if restoreResult.gymWorkoutsImported + restoreResult.foodLogImported > 0}<br />{m('settingsAccount.restoreLogsResult', { gym: restoreResult.gymWorkoutsImported, food: restoreResult.foodLogImported })}{/if}
+				{#if restoreResult.runsAlreadyHere > 0}<br />{m('settingsAccount.restoreAlreadyHere', { n: restoreResult.runsAlreadyHere })}{/if}
+				{#if restoreResult.runsGoneOnStrava > 0}<br />{m('settingsAccount.restoreGoneOnStrava', { n: restoreResult.runsGoneOnStrava })}{/if}
+				{#if restoreResult.warnings.length > 0}<br /><small>{m('settingsAccount.restoreWarnings', { n: restoreResult.warnings.length })}</small>{/if}
+			</p>
+			<RunsInTrashNote count={restoreResult.runsInTrash} />
+		{/if}
 	</div>
-	{#if restoreResult}
-		<p class="ok-text">
-			{m('settingsAccount.restoreResult', { runs: restoreResult.runsImported, tracks: restoreResult.tracksUploaded, routes: restoreResult.routesImported })}
-			{#if restoreResult.gymWorkoutsImported + restoreResult.foodLogImported > 0}<br />{m('settingsAccount.restoreLogsResult', { gym: restoreResult.gymWorkoutsImported, food: restoreResult.foodLogImported })}{/if}
-			{#if restoreResult.runsAlreadyHere > 0}<br />{m('settingsAccount.restoreAlreadyHere', { n: restoreResult.runsAlreadyHere })}{/if}
-			{#if restoreResult.runsGoneOnStrava > 0}<br />{m('settingsAccount.restoreGoneOnStrava', { n: restoreResult.runsGoneOnStrava })}{/if}
-			{#if restoreResult.warnings.length > 0}<br /><small>{m('settingsAccount.restoreWarnings', { n: restoreResult.warnings.length })}</small>{/if}
-		</p>
-		<RunsInTrashNote count={restoreResult.runsInTrash} />
-	{/if}
 	{#if restoreError !== null}<p class="error-text" role="alert">{m('settingsAccount.restoreFailed', { error: restoreError })}</p>{/if}
 </section>
 
