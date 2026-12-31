@@ -14,6 +14,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { isEntityId } from '../core/entity_id';
 import { thrownMessage } from '../core/supabase_error';
+import { emptyAnswers, type SharedLookupState } from './share_lookup_result';
 
 export interface SharedPlanWorkout {
 	/// Days from the plan's first day; 0 is the first day.
@@ -46,6 +47,10 @@ export interface SharedPlan {
 	days_per_week: number;
 	author: SharedPlanAuthor | null;
 	weeks: SharedPlanWeek[];
+}
+
+export interface SharedPlanLookup extends SharedLookupState {
+	plan: SharedPlan | null;
 }
 
 export interface SharedPlanLookupConfig {
@@ -127,19 +132,21 @@ export function parseSharedPlan(v: unknown): SharedPlan | null {
 	};
 }
 
+const { missing, unread } = emptyAnswers<SharedPlanLookup>({ plan: null });
+
 /// Fetch a public plan through the redacted share view. Returns `{ plan: null }`
-/// when config is missing, the id is malformed, the plan is not public, the
-/// gate is closed, or the fetch fails.
+/// when config is missing, the id is malformed, the plan is not public or
+/// the gate is closed, marked `unread` when the fetch fails.
 export async function lookupSharedPlan(
 	id: string,
 	config: SharedPlanLookupConfig | null,
 	makeClient: (url: string, key: string) => SupabaseClient = (url, key) =>
 		createClient(url, key, { auth: { persistSession: false } }),
-): Promise<{ plan: SharedPlan | null }> {
-	if (!config?.supabaseUrl || !config?.supabaseAnonKey) return { plan: null };
+): Promise<SharedPlanLookup> {
+	if (!config?.supabaseUrl || !config?.supabaseAnonKey) return missing;
 	// A non-uuid argument raises 22P02, which PostgREST returns as an error —
 	// indistinguishable here from an outage — so reject it before calling.
-	if (!isEntityId(id)) return { plan: null };
+	if (!isEntityId(id)) return missing;
 	try {
 		const supabase = makeClient(config.supabaseUrl, config.supabaseAnonKey);
 		const { data, error } = await supabase.rpc('public_plan_share', { p_id: id }, { get: true });
@@ -147,11 +154,11 @@ export async function lookupSharedPlan(
 		// unreachable, tagged for the share-plan-upstream-unreachable alarm.
 		if (error) {
 			console.error('[share-plan] upstream_unreachable');
-			return { plan: null };
+			return unread;
 		}
-		return { plan: parseSharedPlan(data) };
+		return { plan: parseSharedPlan(data), unread: false };
 	} catch (err) {
 		console.error('[share-plan] upstream_unreachable', thrownMessage(err));
-		return { plan: null };
+		return unread;
 	}
 }

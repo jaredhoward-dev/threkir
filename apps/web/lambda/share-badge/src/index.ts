@@ -18,17 +18,15 @@ import { injectShareRunMeta } from '../../../src/lib/share/share_run_spa_shell';
 import { renderBadgeOgPng } from '../../../src/lib/share/og_badge_png';
 import { siteOrigin } from '../../../src/lib/core/site_url';
 import { shareMethodRefusal } from '../../../src/lib/share/share_method_gate';
-import { notFoundShell } from '../../../src/lib/share/entity_spa_shell';
+import {
+	SHARE_CACHE_CONTROL,
+	SHARE_NO_STORE,
+	shareImageResponse,
+	sharePageResponse,
+} from '../../../src/lib/share/share_response';
 import { reportException } from '../../../src/lib/core/lambda_sentry';
 
 declare const __SPA_SHELL_HTML__: string;
-
-const CACHE_CONTROL = 'public, max-age=300, s-maxage=300, stale-while-revalidate=60';
-
-// What a failure answers must not carry the window above. Cached for five minutes at
-// the edge, a transient failure becomes a five-minute outage for every viewer
-// who shares a cache node with the request that tripped it (decisions § 969).
-const NO_STORE = 'no-store';
 
 const HTML_PATH_RE = /^\/share\/badge\/([^/]+)\/?$/;
 const PNG_PATH_RE = /^\/og\/badge\/([^/]+)\.png$/;
@@ -57,7 +55,7 @@ export const handler = async (
 		if (pngMatch) {
 			return await handlePng(pngMatch[1], { supabaseUrl, supabaseAnonKey });
 		}
-		return jsonResponse(404, { error: 'not found' }, CACHE_CONTROL);
+		return jsonResponse(404, { error: 'not found' }, SHARE_CACHE_CONTROL);
 	} catch (err) {
 		console.error('[share-badge lambda] unhandled_error', {
 			path: event.rawPath,
@@ -65,7 +63,7 @@ export const handler = async (
 			stack: err instanceof Error ? err.stack : undefined,
 		});
 		await reportException('share-badge', err, { path: event.rawPath });
-		return jsonResponse(503, { error: 'temporarily unavailable' }, NO_STORE);
+		return jsonResponse(503, { error: 'temporarily unavailable' }, SHARE_NO_STORE);
 	}
 };
 
@@ -80,52 +78,26 @@ async function handleHtml(id: string, config: HtmlConfig): Promise<LambdaFunctio
 		supabaseUrl: config.supabaseUrl,
 		supabaseAnonKey: config.supabaseAnonKey,
 	});
-	if (lookup.unread) {
-		// The shell as it is: no "not found" and no noindex, which a crawler
-		// would keep. The app asks again from the reader's own browser.
-		return {
-			statusCode: 503,
-			headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': NO_STORE },
-			body: __SPA_SHELL_HTML__,
-		};
-	}
-	if (!lookup.badge) {
-		return {
-			statusCode: 404,
-			headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': CACHE_CONTROL },
-			body: notFoundShell(__SPA_SHELL_HTML__, 'Badge not found — Threkir'),
-		};
-	}
-	const meta = buildShareBadgeMeta({
-		id,
-		badge: lookup.badge,
-		displayName: lookup.displayName,
-		siteUrl: config.siteUrl,
-	});
-	const body = injectShareRunMeta(__SPA_SHELL_HTML__, meta);
-	return {
-		statusCode: 200,
-		headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': CACHE_CONTROL },
-		body,
-	};
+	return sharePageResponse(__SPA_SHELL_HTML__, lookup, 'Badge not found — Threkir', ({ badge, displayName }) =>
+		badge &&
+		injectShareRunMeta(
+			__SPA_SHELL_HTML__,
+			buildShareBadgeMeta({ id, badge, displayName, siteUrl: config.siteUrl }),
+		),
+	);
 }
 
 async function handlePng(
 	id: string,
 	config: { supabaseUrl: string; supabaseAnonKey: string },
 ): Promise<LambdaFunctionURLResult> {
-	const { png, unread } = await renderBadgeOgPng(
+	const image = await renderBadgeOgPng(
 		id,
 		config.supabaseUrl && config.supabaseAnonKey
 			? { supabaseUrl: config.supabaseUrl, supabaseAnonKey: config.supabaseAnonKey }
 			: null,
 	);
-	return {
-		statusCode: 200,
-		isBase64Encoded: true,
-		headers: { 'content-type': 'image/png', 'cache-control': unread ? NO_STORE : CACHE_CONTROL },
-		body: png.toString('base64'),
-	};
+	return shareImageResponse(image);
 }
 
 function jsonResponse(

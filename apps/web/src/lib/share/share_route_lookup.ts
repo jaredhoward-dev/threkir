@@ -23,6 +23,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { TrackPoint } from '../types';
 import { isEntityId } from '../core/entity_id';
 import { thrownMessage } from '../core/supabase_error';
+import { emptyAnswers, type SharedLookupState } from './share_lookup_result';
 
 export interface SharedRoute {
 	id: string;
@@ -33,7 +34,7 @@ export interface SharedRoute {
 	elevation_m: number | null;
 }
 
-export interface SharedRouteLookup {
+export interface SharedRouteLookup extends SharedLookupState {
 	route: SharedRoute | null;
 	track: TrackPoint[];
 }
@@ -50,12 +51,14 @@ export interface SharedRouteLookupOptions {
 	withTrack?: boolean;
 }
 
+const { missing, unread } = emptyAnswers<SharedRouteLookup>({ route: null, track: [] });
+
 /// Fetch a public route's meta (+ optionally its privacy-clipped
 /// track). Returns `{ route: null, track: [] }` when:
 ///   - config is missing (caller is expected to short-circuit before
 ///     calling, but defence-in-depth);
-///   - the route doesn't exist or isn't public;
-///   - the Supabase fetch throws (logged, not surfaced).
+///   - the route doesn't exist or isn't public.
+/// A fetch that fails is logged and answers the same shape marked `unread`.
 export async function lookupSharedRoute(
 	id: string,
 	config: SharedRouteLookupConfig | null,
@@ -64,7 +67,7 @@ export async function lookupSharedRoute(
 		createClient(url, key, { auth: { persistSession: false } }),
 ): Promise<SharedRouteLookup> {
 	if (!config?.supabaseUrl || !config?.supabaseAnonKey) {
-		return { route: null, track: [] };
+		return missing;
 	}
 	const withTrack = options.withTrack ?? true;
 	// A non-uuid segment — `/share/run/hello`, a crawler's mangled link, a
@@ -74,7 +77,7 @@ export async function lookupSharedRoute(
 	// such URLs inside ten minutes therefore paged the on-call engineer, from
 	// anonymous traffic, and there is no WAF rate rule on /share/* or /og/*.
 	// A malformed id is a clean not-found, not an outage.
-	if (!isEntityId(id)) return { route: null, track: [] };
+	if (!isEntityId(id)) return missing;
 	try {
 		const supabase = makeClient(config.supabaseUrl, config.supabaseAnonKey);
 		const { data: route, error } = await supabase
@@ -88,9 +91,9 @@ export async function lookupSharedRoute(
 		// /audit/infra N2.
 		if (error) {
 			console.error('[share-route] upstream_unreachable');
-			return { route: null, track: [] };
+			return unread;
 		}
-		if (!route) return { route: null, track: [] };
+		if (!route) return missing;
 		let track: TrackPoint[] = [];
 		if (withTrack) {
 			try {
@@ -108,12 +111,12 @@ export async function lookupSharedRoute(
 				/* clip denied — degenerate to a title-only card */
 			}
 		}
-		return { route: route as SharedRoute, track };
+		return { route: route as SharedRoute, track, unread: false };
 	} catch (err) {
 		console.error(
 			'[share-route] upstream_unreachable',
 			thrownMessage(err),
 		);
-		return { route: null, track: [] };
+		return unread;
 	}
 }

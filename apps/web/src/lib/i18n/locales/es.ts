@@ -5105,6 +5105,7 @@ export const messages = {
 	"shareProfile.notFoundTitle": "Corredor no encontrado.",
 	"shareProfile.notFoundSub": "Puede que este enlace haya caducado o que esta cuenta ya no exista.",
 	"shareClub.subtitle": "Un club de running en Threkir",
+	"shareUnread.title": "No se pudo cargar esta página.",
 	"shareClub.notFoundTitle": "Club no encontrado.",
 	"shareClub.notFoundSub": "Puede que este enlace haya caducado, que el club se haya eliminado o que sea privado.",
 	"shareCourse.subtitle": "Un recorrido de parque en Threkir",

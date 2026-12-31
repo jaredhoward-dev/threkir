@@ -64,16 +64,22 @@ test('club: a private club that slips past RLS is still not shown', async () => 
 			body: [{ id: ID, slug: 'secret', name: 'Secret', is_public: false }],
 		},
 	});
-	assert.deepEqual(await lookupSharedClub('secret', CONFIG), { club: null });
+	assert.deepEqual(await lookupSharedClub('secret', CONFIG), { club: null, unread: false });
+});
+
+test('club: a slug no club can have is a miss, and is never asked for', async () => {
+	stubPostgrest({});
+	assert.deepEqual(await lookupSharedClub('a\0b', CONFIG), { club: null, unread: false });
+	assert.equal(requests.length, 0);
 });
 
 test('club: a PostgREST error raises the alarm tag; a clean miss does not', async () => {
 	stubPostgrest({ '/rest/v1/clubs': { status: 400, body: { code: 'PGRST100', message: 'bad' } } });
-	assert.deepEqual(await lookupSharedClub('x', CONFIG), { club: null });
+	assert.deepEqual(await lookupSharedClub('x', CONFIG), { club: null, unread: true });
 	assert.equal(alarmed(), true);
 
 	stubPostgrest({ '/rest/v1/clubs': { body: [] } });
-	assert.deepEqual(await lookupSharedClub('x', CONFIG), { club: null });
+	assert.deepEqual(await lookupSharedClub('x', CONFIG), { club: null, unread: false });
 	assert.equal(alarmed(), false);
 });
 
@@ -95,7 +101,7 @@ test("event: an event of a private club is never shown", async () => {
 			body: [{ ...EVENT_ROW, clubs: { name: 'Secret', slug: 'secret', is_public: false, shadow_hidden: false } }],
 		},
 	});
-	assert.deepEqual(await lookupSharedEvent(ID, CONFIG), { event: null });
+	assert.deepEqual(await lookupSharedEvent(ID, CONFIG), { event: null, unread: false });
 });
 
 test("event: an event of a moderation-hidden club is never shown", async () => {
@@ -104,7 +110,7 @@ test("event: an event of a moderation-hidden club is never shown", async () => {
 			body: [{ ...EVENT_ROW, clubs: { name: 'Hidden', slug: 'hidden', is_public: true, shadow_hidden: true } }],
 		},
 	});
-	assert.deepEqual(await lookupSharedEvent(ID, CONFIG), { event: null });
+	assert.deepEqual(await lookupSharedEvent(ID, CONFIG), { event: null, unread: false });
 });
 
 test("event: a public club's event carries the club's name, slug and location", async () => {
@@ -145,9 +151,9 @@ test("event: a posted group run is marked, so its page links the run and not its
 
 test('event, badge, race: a malformed id is a quiet not-found that never reaches PostgREST', async () => {
 	stubPostgrest({});
-	assert.deepEqual(await lookupSharedEvent('hello', CONFIG), { event: null });
-	assert.deepEqual(await lookupSharedBadge('hello', CONFIG), { badge: null, displayName: null });
-	assert.deepEqual(await lookupSharedRace('hello', CONFIG), { race: null });
+	assert.deepEqual(await lookupSharedEvent('hello', CONFIG), { event: null, unread: false });
+	assert.deepEqual(await lookupSharedBadge('hello', CONFIG), { badge: null, displayName: null, unread: false });
+	assert.deepEqual(await lookupSharedRace('hello', CONFIG), { race: null, unread: false });
 	assert.equal(requests.length, 0);
 	assert.equal(alarmed(), false);
 });
@@ -174,7 +180,7 @@ test('badge: a failed read is not a missing badge', async () => {
 	assert.equal(alarmed(), true);
 
 	stubPostgrest({ '/rest/v1/achievements': { body: [] } });
-	assert.deepEqual(await lookupSharedBadge(ID, CONFIG), { badge: null, displayName: null });
+	assert.deepEqual(await lookupSharedBadge(ID, CONFIG), { badge: null, displayName: null, unread: false });
 	assert.equal(alarmed(), false);
 });
 
@@ -194,10 +200,10 @@ test('race: reads the public_race_listings view, not the base table', async () =
 
 test('club, event, badge, race: missing config makes no request at all', async () => {
 	stubPostgrest({});
-	assert.deepEqual(await lookupSharedClub('x', null), { club: null });
-	assert.deepEqual(await lookupSharedEvent(ID, null), { event: null });
-	assert.deepEqual(await lookupSharedBadge(ID, null), { badge: null, displayName: null });
-	assert.deepEqual(await lookupSharedRace(ID, { supabaseUrl: '', supabaseAnonKey: 'anon' }), { race: null });
+	assert.deepEqual(await lookupSharedClub('x', null), { club: null, unread: false });
+	assert.deepEqual(await lookupSharedEvent(ID, null), { event: null, unread: false });
+	assert.deepEqual(await lookupSharedBadge(ID, null), { badge: null, displayName: null, unread: false });
+	assert.deepEqual(await lookupSharedRace(ID, { supabaseUrl: '', supabaseAnonKey: 'anon' }), { race: null, unread: false });
 	assert.equal(requests.length, 0);
 });
 
@@ -219,24 +225,25 @@ test('course: reads park_courses with inner joins on its park and segment, keyed
 
 test('course: a malformed key is a quiet not-found that never reaches PostgREST', async () => {
 	stubPostgrest({});
-	assert.deepEqual(await lookupSharedCourse('us-va/only-two', CONFIG), { course: null });
-	assert.deepEqual(await lookupSharedCourse("us-va/park/bad'slug", CONFIG), { course: null });
+	assert.deepEqual(await lookupSharedCourse('us-va/only-two', CONFIG), { course: null, unread: false });
+	assert.deepEqual(await lookupSharedCourse("us-va/park/bad'slug", CONFIG), { course: null, unread: false });
 	assert.equal(requests.length, 0);
 	assert.equal(alarmed(), false);
 });
 
 test('course: a PostgREST error raises the alarm tag; a clean miss does not; missing config asks nothing', async () => {
 	stubPostgrest({ '/rest/v1/park_courses': { status: 400, body: { code: 'PGRST100', message: 'bad' } } });
-	assert.deepEqual(await lookupSharedCourse('us-va/p/c', CONFIG), { course: null });
+	assert.deepEqual(await lookupSharedCourse('us-va/p/c', CONFIG), { course: null, unread: true });
 	assert.equal(alarmed(), true);
 
 	stubPostgrest({ '/rest/v1/park_courses': { body: [] } });
-	assert.deepEqual(await lookupSharedCourse('us-va/p/c', CONFIG), { course: null });
+	assert.deepEqual(await lookupSharedCourse('us-va/p/c', CONFIG), { course: null, unread: false });
 	assert.equal(alarmed(), false);
 
 	stubPostgrest({});
 	assert.deepEqual(await lookupSharedCourse('us-va/p/c', { supabaseUrl: '', supabaseAnonKey: 'anon' }), {
 		course: null,
+		unread: false,
 	});
 	assert.equal(requests.length, 0);
 });

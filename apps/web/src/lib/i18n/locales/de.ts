@@ -5105,6 +5105,7 @@ export const messages = {
 	"shareProfile.notFoundTitle": "L\u00e4ufer nicht gefunden.",
 	"shareProfile.notFoundSub": "Dieser Link ist m\u00f6glicherweise abgelaufen oder dieses Konto existiert nicht mehr.",
 	"shareClub.subtitle": "Ein Laufclub auf Threkir",
+	"shareUnread.title": "Diese Seite konnte nicht geladen werden.",
 	"shareClub.notFoundTitle": "Club nicht gefunden.",
 	"shareClub.notFoundSub": "Dieser Link ist m\u00f6glicherweise abgelaufen, der Club wurde gel\u00f6scht oder er ist privat.",
 	"shareCourse.subtitle": "Eine Parkstrecke auf Threkir",

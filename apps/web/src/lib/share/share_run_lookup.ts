@@ -15,6 +15,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { isEntityId } from '../core/entity_id';
 import { thrownMessage } from '../core/supabase_error';
+import { emptyAnswers, type SharedLookupState } from './share_lookup_result';
 
 export interface SharedRun {
 	id: string;
@@ -30,7 +31,7 @@ export interface SharedRun {
 	concluded_at: string | null;
 }
 
-export interface SharedRunLookup {
+export interface SharedRunLookup extends SharedLookupState {
 	run: SharedRun | null;
 	displayName: string | null;
 }
@@ -40,19 +41,20 @@ export interface SharedRunLookupConfig {
 	supabaseAnonKey: string;
 }
 
+const { missing, unread } = emptyAnswers<SharedRunLookup>({ run: null, displayName: null });
+
 /// Fetch a public run + the owner's display name. Returns
 /// `{ run: null, displayName: null }` when:
 ///   - config is missing (caller is expected to short-circuit before
 ///     calling, but defence-in-depth);
-///   - the run doesn't exist or isn't public;
-///   - the Supabase fetch throws (logged, not surfaced — the share
-///     page renders an empty-state shell either way).
+///   - the run doesn't exist or isn't public.
+/// A fetch that fails is logged and answers the same pair marked `unread`.
 export async function lookupSharedRun(
 	id: string,
 	config: SharedRunLookupConfig | null,
 ): Promise<SharedRunLookup> {
 	if (!config?.supabaseUrl || !config?.supabaseAnonKey) {
-		return { run: null, displayName: null };
+		return missing;
 	}
 	// A non-uuid segment — `/share/run/hello`, a crawler's mangled link, a
 	// truncated paste — makes Postgres raise 22P02 on the uuid column. That
@@ -61,7 +63,7 @@ export async function lookupSharedRun(
 	// such URLs inside ten minutes therefore paged the on-call engineer, from
 	// anonymous traffic, and there is no WAF rate rule on /share/* or /og/*.
 	// A malformed id is a clean not-found, not an outage.
-	if (!isEntityId(id)) return { run: null, displayName: null };
+	if (!isEntityId(id)) return missing;
 	try {
 		const supabase = createClient(config.supabaseUrl, config.supabaseAnonKey, {
 			auth: { persistSession: false },
@@ -81,9 +83,9 @@ export async function lookupSharedRun(
 		// off (mirrors generate-route's engine_unreachable). /audit/infra N2.
 		if (error) {
 			console.error('[share-run] upstream_unreachable');
-			return { run: null, displayName: null };
+			return unread;
 		}
-		if (!run) return { run: null, displayName: null };
+		if (!run) return missing;
 		let displayName: string | null = null;
 		if (run.user_id) {
 			// public_profile_by_id is a SECURITY DEFINER RPC — anon SELECT
@@ -98,12 +100,12 @@ export async function lookupSharedRun(
 			displayName = (profile as { display_name?: string | null } | null)
 				?.display_name ?? null;
 		}
-		return { run: run as SharedRun, displayName };
+		return { run: run as SharedRun, displayName, unread: false };
 	} catch (err) {
 		console.error(
 			'[share-run] upstream_unreachable',
 			thrownMessage(err),
 		);
-		return { run: null, displayName: null };
+		return unread;
 	}
 }

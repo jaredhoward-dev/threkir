@@ -5104,6 +5104,7 @@ export const messages = {
 	"shareProfile.notFoundTitle": "Corredor n\u00e3o encontrado.",
 	"shareProfile.notFoundSub": "Este link pode ter expirado ou esta conta pode n\u00e3o existir mais.",
 	"shareClub.subtitle": "Um clube de corrida no Threkir",
+	"shareUnread.title": "Não foi possível carregar esta página.",
 	"shareClub.notFoundTitle": "Clube n\u00e3o encontrado.",
 	"shareClub.notFoundSub": "Este link pode ter expirado, o clube pode ter sido exclu\u00eddo ou ele \u00e9 privado.",
 	"shareCourse.subtitle": "Um percurso de parque no Threkir",

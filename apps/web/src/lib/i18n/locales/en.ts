@@ -5121,6 +5121,7 @@ export const en = {
 	"shareProfile.notFoundTitle": "Runner not found.",
 	"shareProfile.notFoundSub": "This link may have expired, or this account may no longer exist.",
 	"shareClub.subtitle": "A running club on Threkir",
+	"shareUnread.title": "Couldn't load this page.",
 	"shareClub.notFoundTitle": "Club not found.",
 	"shareClub.notFoundSub": "This link may have expired, the club may have been deleted, or it may be private.",
 	"shareCourse.subtitle": "A park course on Threkir",

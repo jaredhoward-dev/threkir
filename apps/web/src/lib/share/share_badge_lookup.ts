@@ -13,6 +13,7 @@ import { createClient } from '@supabase/supabase-js';
 import { TABLES } from '../core/schema';
 import { isEntityId } from '../core/entity_id';
 import { thrownMessage } from '../core/supabase_error';
+import { emptyAnswers, type SharedLookupState } from './share_lookup_result';
 
 export interface SharedBadge {
 	id: string;
@@ -23,18 +24,17 @@ export interface SharedBadge {
 	earned_at: string | null;
 }
 
-export interface SharedBadgeLookup {
+export interface SharedBadgeLookup extends SharedLookupState {
 	badge: SharedBadge | null;
 	displayName: string | null;
-	/// The badge could not be asked for, which says nothing about whether it
-	/// exists (decisions § 3646).
-	unread?: true;
 }
 
 export interface SharedBadgeLookupConfig {
 	supabaseUrl: string;
 	supabaseAnonKey: string;
 }
+
+const { missing, unread } = emptyAnswers<SharedBadgeLookup>({ badge: null, displayName: null });
 
 /// Fetch a public badge + the owner's display name. Returns
 /// `{ badge: null, displayName: null }` when config is missing, the badge
@@ -45,7 +45,7 @@ export async function lookupSharedBadge(
 	config: SharedBadgeLookupConfig | null,
 ): Promise<SharedBadgeLookup> {
 	if (!config?.supabaseUrl || !config?.supabaseAnonKey) {
-		return { badge: null, displayName: null };
+		return missing;
 	}
 	// A non-uuid segment — `/share/run/hello`, a crawler's mangled link, a
 	// truncated paste — makes Postgres raise 22P02 on the uuid column. That
@@ -54,7 +54,7 @@ export async function lookupSharedBadge(
 	// such URLs inside ten minutes therefore paged the on-call engineer, from
 	// anonymous traffic, and there is no WAF rate rule on /share/* or /og/*.
 	// A malformed id is a clean not-found, not an outage.
-	if (!isEntityId(id)) return { badge: null, displayName: null };
+	if (!isEntityId(id)) return missing;
 	try {
 		const supabase = createClient(config.supabaseUrl, config.supabaseAnonKey, {
 			auth: { persistSession: false },
@@ -71,9 +71,9 @@ export async function lookupSharedBadge(
 		// alarm. /audit/infra N2.
 		if (error) {
 			console.error('[share-badge] upstream_unreachable');
-			return { badge: null, displayName: null, unread: true };
+			return unread;
 		}
-		if (!badge) return { badge: null, displayName: null };
+		if (!badge) return missing;
 		let displayName: string | null = null;
 		if (badge.user_id) {
 			const { data: profile } = await supabase
@@ -81,12 +81,12 @@ export async function lookupSharedBadge(
 				.maybeSingle();
 			displayName = (profile as { display_name?: string | null } | null)?.display_name ?? null;
 		}
-		return { badge: badge as SharedBadge, displayName };
+		return { badge: badge as SharedBadge, displayName, unread: false };
 	} catch (err) {
 		console.error(
 			'[share-badge] upstream_unreachable',
 			thrownMessage(err),
 		);
-		return { badge: null, displayName: null, unread: true };
+		return unread;
 	}
 }

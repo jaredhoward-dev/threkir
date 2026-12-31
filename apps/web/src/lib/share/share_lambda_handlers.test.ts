@@ -197,34 +197,6 @@ test('an entity that cannot be loaded is a noindex HTML 404 and a 200 PNG', asyn
 	}
 });
 
-test('a badge that could not be read is a 503 nothing keeps, not a missing badge', async () => {
-	const realFetch = globalThis.fetch;
-	const id = '11111111-1111-4111-8111-111111111111';
-	process.env.PUBLIC_SUPABASE_URL = 'https://stub.supabase.co';
-	process.env.PUBLIC_SUPABASE_ANON_KEY = 'anon';
-	globalThis.fetch = (async () =>
-		new Response('{"message":"down"}', {
-			status: 500,
-			headers: { 'content-type': 'application/json' },
-		})) as typeof fetch;
-	try {
-		const page = await invoke(shareBadge as Handler, `/share/badge/${id}`);
-		assert.equal(page.statusCode, 503);
-		assert.equal(page.headers?.['cache-control'], 'no-store');
-		assert.doesNotMatch(String(page.body), /noindex|not found/i);
-		assert.ok(String(page.body).includes('start.abc.js'), 'the app must load and ask again');
-
-		const image = await invoke(shareBadge as Handler, `/og/badge/${id}.png`);
-		assert.equal(image.statusCode, 200);
-		assert.equal(image.headers?.['content-type'], 'image/png');
-		assert.equal(image.headers?.['cache-control'], 'no-store');
-	} finally {
-		globalThis.fetch = realFetch;
-		delete process.env.PUBLIC_SUPABASE_URL;
-		delete process.env.PUBLIC_SUPABASE_ANON_KEY;
-	}
-});
-
 test('a path outside a share Lambda\'s own two routes is its JSON 404', async () => {
 	for (const { dir, handler } of SIBLINGS) {
 		for (const path of ['/', '/share/run/a/b', '/og/run/no-extension', '/anything']) {

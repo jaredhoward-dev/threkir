@@ -17,6 +17,7 @@ import { isEntityId } from '../core/entity_id';
 import { TABLES } from '../core/schema';
 import { thrownMessage } from '../core/supabase_error';
 import type { ChallengeMetric } from '../social/challenge_progress';
+import { emptyAnswers, type SharedLookupState } from './share_lookup_result';
 
 export interface SharedChallenge {
 	id: string;
@@ -38,7 +39,7 @@ export interface SharedChallengeLeader {
 	rank: number;
 }
 
-export interface SharedChallengeLookup {
+export interface SharedChallengeLookup extends SharedLookupState {
 	challenge: SharedChallenge | null;
 	creatorName: string | null;
 	leaders: SharedChallengeLeader[];
@@ -52,7 +53,7 @@ export interface SharedChallengeLookupConfig {
 /// How many board rows the share page and card show.
 export const SHARE_CHALLENGE_LEADERS = 5;
 
-const EMPTY: SharedChallengeLookup = { challenge: null, creatorName: null, leaders: [] };
+const { missing, unread } = emptyAnswers<SharedChallengeLookup>({ challenge: null, creatorName: null, leaders: [] });
 
 export async function lookupSharedChallenge(
 	id: string,
@@ -60,8 +61,8 @@ export async function lookupSharedChallenge(
 	makeClient: (url: string, key: string) => SupabaseClient = (url, key) =>
 		createClient(url, key, { auth: { persistSession: false } }),
 ): Promise<SharedChallengeLookup> {
-	if (!config?.supabaseUrl || !config?.supabaseAnonKey) return EMPTY;
-	if (!isEntityId(id)) return EMPTY;
+	if (!config?.supabaseUrl || !config?.supabaseAnonKey) return missing;
+	if (!isEntityId(id)) return missing;
 	try {
 		const supabase = makeClient(config.supabaseUrl, config.supabaseAnonKey);
 		const { data: row, error } = await supabase
@@ -74,11 +75,11 @@ export async function lookupSharedChallenge(
 			.maybeSingle();
 		if (error) {
 			console.error('[share-challenge] upstream_unreachable');
-			return EMPTY;
+			return unread;
 		}
-		if (!row) return EMPTY;
+		if (!row) return missing;
 		const c = row as Record<string, unknown>;
-		if (c.is_public === false) return EMPTY;
+		if (c.is_public === false) return missing;
 
 		// A club-vs-club board ranks clubs, not people; the share page shows
 		// only the challenge for those.
@@ -91,7 +92,7 @@ export async function lookupSharedChallenge(
 			);
 			if (boardError) {
 				console.error('[share-challenge] upstream_unreachable');
-				return EMPTY;
+				return unread;
 			}
 			leaders = ((board ?? []) as Array<Record<string, unknown>>)
 				.slice(0, SHARE_CHALLENGE_LEADERS)
@@ -127,9 +128,10 @@ export async function lookupSharedChallenge(
 			},
 			creatorName,
 			leaders,
+			unread: false,
 		};
 	} catch (err) {
 		console.error('[share-challenge] upstream_unreachable', thrownMessage(err));
-		return EMPTY;
+		return unread;
 	}
 }
