@@ -13,7 +13,7 @@
 
 import { namesAnExercise } from '../gym/gym_prs';
 import { prefillFromRoutine, type PlannedRoutine } from '../gym/gym_routine';
-import type { SessionStep } from './session_steps';
+import type { SessionStep, SessionStepResult } from './session_steps';
 
 /**
  * An alias rather than an interface, and that is load-bearing: only an alias
@@ -124,6 +124,25 @@ export function workoutDraftFromSession(
 				reps: step.reps
 			}))
 	};
+}
+
+/**
+ * The sets a followed session logs: one per step done, however the session
+ * ended. A skipped step, one never reached and a rest log none. A timed set
+ * carries the time it was held, not the plan's.
+ */
+export function setsFromSessionResults(
+	steps: SessionStep[],
+	results: SessionStepResult[]
+): SessionDraftItem[] {
+	const repsByItem = new Map(steps.map((s) => [s.itemId, s.reps]));
+	return results
+		.filter((r) => r.kind !== 'rest' && r.status === 'completed')
+		.map((r) => ({
+			exercise_name: r.movementName,
+			duration_s: r.actualDurationS,
+			reps: repsByItem.get(r.itemId) ?? null
+		}));
 }
 
 /** One logged set per planned routine set (the class -> gym log seam). */
