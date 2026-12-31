@@ -1546,7 +1546,7 @@ export const messages = {
 	"routeNew.generateRoute": "{distance}-Route generieren",
 	"routeNew.generateLoop": "{distance}-Runde generieren",
 	"routeNew.generateWaitingLocation": "Warte auf deinen Standort. Danach wird die Route generiert.",
-	"routeNew.generateStopped": "Angehalten, weil du deine Auswahl geändert hast. Generiere erneut für eine neue Route.",
+	"routeNew.generateStopped": "Generierung abgebrochen, weil du deine Auswahl geändert hast. Generiere erneut für eine neue Route.",
 	"routeNew.generateProUpsell": "Runden auf dem echten Straßennetz sind ein Pro-Vorteil — diese wurde mit dem eingebauten Generator erstellt.",
 	"routeNew.aiRequestLabel": "Beschreibe die gewünschte Route",
 	"routeNew.aiRequestHint": "Pro: Klartext füllt die Felder unten aus. Vor dem Generieren prüfen und anpassen.",
