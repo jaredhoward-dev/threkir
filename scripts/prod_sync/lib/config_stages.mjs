@@ -23,47 +23,28 @@ const lit = (s) => `'${s.replace(/'/g, "''")}'`;
 export const sha256 = (text) => createHash('sha256').update(text).digest('hex');
 
 /**
- * Holds every `notice_sent_on` in the file to the database's own record: the
- * UTC day `private.policy_notices.sent_at` of a notice that finished sending
- * (decisions § 3574). The guard in ./prod_config.mjs counts 30 days from the
- * date and has no database, so a mistyped or invented day would pass it. This
- * runs first, and a date that matches no sent notice fails the sync before
- * any switch is written. Read-only.
+ * The statements of the notice dates stage, in the order it sends them; its
+ * script is these joined. They are separate so the pgTAP suite can run each
+ * one against a database (./notice_stage_pgtap.mjs writes them into
+ * apps/backend/supabase/tests/prod_config_notice_stages_test.sql).
  *
  * @param {ProdConfig} config
- * @returns {Stage}
+ * @returns {string[]}
  */
-export function noticeDatesStage(config) {
-	/** @type {[string, string][]} */
-	const dated = [];
-	for (const section of /** @type {const} */ (['feature_flags', 'function_env', 'web_env'])) {
-		for (const [name, t] of Object.entries(config[section])) {
-			if (t.notice_sent_on) dated.push([`${section}.${name}`, t.notice_sent_on]);
-		}
-	}
-	dated.sort(([a], [b]) => a.localeCompare(b));
-	const note = `${dated.length} switch(es) carry a notice_sent_on; each must be the sent_on of a policy notice that finished sending.`;
+export function noticeDatesStatements(config) {
+	const dated = datedSwitches(config);
 	if (dated.length === 0) {
-		return {
-			id: 'notice-dates',
-			title: 'Notice dates',
-			note,
-			sql: 'select null::text as entry, null::text as notice_sent_on, null::text as notice where false;\n',
-		};
+		return ['select null::text as entry, null::text as notice_sent_on, null::text as notice where false;\n'];
 	}
 	const values = dated.map(([entry, day]) => `(${lit(entry)}, ${lit(day)})`).join(',\n  ');
-	return {
-		id: 'notice-dates',
-		title: 'Notice dates',
-		note,
-		sql:
-			'create temp table prod_config_notice_dates on commit drop as\n' +
+	return [
+		'create temp table prod_config_notice_dates on commit drop as\n' +
 			'select d.entry, d.notice_sent_on,\n' +
 			"       (select string_agg(n.key, ', ' order by n.key)\n" +
 			'          from private.policy_notices n\n' +
 			"         where to_char(n.sent_at at time zone 'UTC', 'YYYY-MM-DD') = d.notice_sent_on) as notice\n" +
-			`  from (values\n  ${values}\n) as d(entry, notice_sent_on);\n` +
-			'do $notice_dates$\n' +
+			`  from (values\n  ${values}\n) as d(entry, notice_sent_on);\n`,
+		'do $notice_dates$\n' +
 			'declare\n' +
 			'  v_wrong text;\n' +
 			'begin\n' +
@@ -75,8 +56,44 @@ export function noticeDatesStage(config) {
 			"    raise exception 'prod_config.json: no policy notice finished sending on that day (%). Write the sent_on that private.policy_notice_status() reports; it is null until the notice is sent.', v_wrong;\n" +
 			'  end if;\n' +
 			'end\n' +
-			'$notice_dates$;\n' +
-			'select entry, notice_sent_on, notice from pg_temp.prod_config_notice_dates order by entry;\n',
+			'$notice_dates$;\n',
+		'select entry, notice_sent_on, notice from pg_temp.prod_config_notice_dates order by entry;\n',
+	];
+}
+
+/**
+ * @param {ProdConfig} config
+ * @returns {[string, string][]} [section.name, notice_sent_on], by entry
+ */
+function datedSwitches(config) {
+	/** @type {[string, string][]} */
+	const dated = [];
+	for (const section of /** @type {const} */ (['feature_flags', 'function_env', 'web_env'])) {
+		for (const [name, t] of Object.entries(config[section])) {
+			if (t.notice_sent_on) dated.push([`${section}.${name}`, t.notice_sent_on]);
+		}
+	}
+	return dated.sort(([a], [b]) => a.localeCompare(b));
+}
+
+/**
+ * Holds every `notice_sent_on` in the file to the database's own record: the
+ * UTC day `private.policy_notices.sent_at` of a notice that finished sending
+ * (decisions § 3574). The guard in ./prod_config.mjs counts 30 days from the
+ * date and has no database, so a mistyped or invented day would pass it. This
+ * runs first, and a date that matches no sent notice fails the sync before
+ * any switch is written. Read-only.
+ *
+ * @param {ProdConfig} config
+ * @returns {Stage}
+ */
+export function noticeDatesStage(config) {
+	const dated = datedSwitches(config);
+	return {
+		id: 'notice-dates',
+		title: 'Notice dates',
+		note: `${dated.length} switch(es) carry a notice_sent_on; each must be the sent_on of a policy notice that finished sending.`,
+		sql: noticeDatesStatements(config).join(''),
 	};
 }
 

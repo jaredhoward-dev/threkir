@@ -169,6 +169,16 @@ task ran. The sync's first prod config stage, "Notice dates", fails when a
 `notice_sent_on` in `prod_config.json` is not the `sent_on` of a notice that
 finished sending, before any switch is written (decisions § 3574).
 
+Neither stage sends or writes anything. Their SQL is built in
+`scripts/prod_sync/lib/config_stages.mjs` and nowhere else:
+`apps/backend/supabase/tests/prod_config_notice_stages_test.sql` runs each
+statement against a database from a generated block. After changing either
+stage, run `node scripts/prod_sync/gen_notice_stage_pgtap.mjs` and commit the
+block; `scripts/prod_sync/lib/notice_stage_pgtap.test.mjs` fails in CI when it
+is stale or when a statement is copied into that file by hand (decisions
+§ 3619). Who gets a notice, and only once, is
+`apps/backend/supabase/tests/policy_notice_test.sql`.
+
 ## Checks
 
 `node scripts/prod_sync/check_prod_config.mjs` (in CI beside the parks checks,
@@ -177,7 +187,9 @@ sign-offs, the notice date on a connector switch, that every name exists where i
 allow-list, paired web flags, cron invokers and task file names. Its tests are
 `scripts/prod_sync/lib/prod_config.test.mjs` and
 `scripts/prod_sync/lib/config_stages.test.mjs`; the database half is
-`apps/backend/supabase/tests/prod_config_sync_test.sql`.
+`apps/backend/supabase/tests/prod_config_sync_test.sql` for the functions the
+stages call and `prod_config_notice_stages_test.sql` for the two notice stages'
+own SQL.
 
 The sync also checks, read-only, that production's PostgREST `max_rows` (the
 Data API "Max rows" setting, read from the Management API by

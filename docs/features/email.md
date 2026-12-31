@@ -311,7 +311,9 @@ reads, and the same steps written for the owner are in
 [deployment.md § The notice comes first](../ops/deployment.md#the-notice-comes-first).
 Every sync prints a "Policy change notices" table (state, `sent_on`,
 `test_emails_sent`, counts), and refuses a `notice_sent_on` that is not a
-recorded `sent_on` (decisions § 3574).
+recorded `sent_on` (decisions § 3574). Both of those read-only stages are run
+against a database by `prod_config_notice_stages_test.sql`, from the SQL the
+release builds (decisions § 3619).
 
 **What the connector notice says.** One notice for the whole plan in issue
 #1684: what a connected assistant will read and change, gym workouts included;
