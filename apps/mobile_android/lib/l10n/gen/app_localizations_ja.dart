@@ -2959,7 +2959,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get runPreRunSearchingHint =>
-      '空が開けた場所のほうが早く測位できます。今すぐスタートできます。ルートと距離は最初の測位から記録されます。';
+      '空が開けた場所のほうが早く測位できます。今すぐスタートできます。GPSトラックと距離は最初の測位から記録されます。';
 
   @override
   String get runPreRunSearchingCanStart => 'GPSを検索中 · 今すぐスタートできます';

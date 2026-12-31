@@ -800,7 +800,7 @@
   "runPreRunPermissionBlockedTitle": "Standortzugriff ist blockiert",
   "runPreRunPermissionBlockedBody": "Der Standortzugriff ist für diese App ausgeschaltet. Erlaube ihn in den Einstellungen, um Route, Distanz und Tempo aufzuzeichnen. Ohne ihn zeichnet ein Lauf nur die Zeit auf.",
   "runPreRunSearching": "GPS wird gesucht…",
-  "runPreRunSearchingHint": "Freie Sicht zum Himmel beschleunigt die Ortung. Du kannst jetzt starten: Route und Distanz beginnen mit der ersten Ortung.",
+  "runPreRunSearchingHint": "Freie Sicht zum Himmel beschleunigt die Ortung. Du kannst jetzt starten: GPS-Aufzeichnung und Distanz beginnen mit der ersten Ortung.",
   "runPreRunSearchingCanStart": "GPS wird gesucht · du kannst jetzt starten",
   "runPreRunIndoorsLink": "Läufst du drinnen?",
   "runPreRunIndoorsArmed": "Indoor-Lauf: keine Karte, Distanz aus deinen Schritten",

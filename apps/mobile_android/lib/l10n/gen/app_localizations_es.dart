@@ -3173,7 +3173,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get runPreRunSearchingHint =>
-      'Con una vista despejada del cielo, el GPS obtiene la posición antes. Ya puedes empezar: la ruta y la distancia comienzan con la primera posición.';
+      'Con una vista despejada del cielo, el GPS obtiene la posición antes. Ya puedes empezar: la traza GPS y la distancia comienzan con la primera posición.';
 
   @override
   String get runPreRunSearchingCanStart => 'Buscando GPS · ya puedes empezar';

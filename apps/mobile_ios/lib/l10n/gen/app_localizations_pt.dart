@@ -3182,7 +3182,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get runPreRunSearchingHint =>
-      'Com o céu à vista, o GPS obtém sinal mais depressa. Já pode começar: o percurso e a distância começam no primeiro sinal.';
+      'Com o céu à vista, o GPS obtém sinal mais depressa. Já pode começar: o trajeto de GPS e a distância começam no primeiro sinal.';
 
   @override
   String get runPreRunSearchingCanStart => 'A procurar GPS · já pode começar';
@@ -33207,7 +33207,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get runPreRunSearchingHint =>
-      'Com o céu à vista, o GPS encontra o sinal mais rápido. Você já pode começar: o trajeto e a distância começam no primeiro sinal.';
+      'Com o céu à vista, o GPS encontra o sinal mais rápido. Você já pode começar: o trajeto de GPS e a distância começam no primeiro sinal.';
 
   @override
   String get runPreRunSearchingCanStart =>
