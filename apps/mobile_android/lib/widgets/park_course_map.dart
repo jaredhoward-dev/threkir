@@ -10,6 +10,7 @@ import 'package:ui_kit/ui_kit.dart'
         AppRadius,
         AppSemanticColors,
         ChartPalette,
+        MapChromeInsets,
         ReaderPlaceDot,
         reduceMotion,
         wrappingActionChip;
@@ -1222,15 +1223,25 @@ class ParkCoursesOverviewMapState extends State<ParkCoursesOverviewMap>
     ];
   }
 
-  double _coveredBottom() {
-    final covered = widget.coveredBottom?.call() ?? 0;
-    // A frame needs some map left above the sheet to land in.
-    return covered.clamp(0, math.max(0.0, _map.camera.size.height - 120));
+  /// What the page covers at the map's sides and foot. Read without a
+  /// dependency: the foot follows every drag of the sheet.
+  EdgeInsets _covered() {
+    final chrome =
+        context.getInheritedWidgetOfExactType<MapChromeInsets>()?.insets ??
+            EdgeInsets.zero;
+    final sheet = widget.coveredBottom?.call() ?? 0;
+    return EdgeInsets.only(
+      left: chrome.left,
+      right: chrome.right,
+      // A frame needs some map left above the sheet to land in.
+      bottom: (sheet > 0 ? sheet : chrome.bottom)
+          .clamp(0, math.max(0.0, _map.camera.size.height - 120)),
+    );
   }
 
   CameraFit _fit(List<LatLng> pts) => CameraFit.coordinates(
         coordinates: pts,
-        padding: EdgeInsets.fromLTRB(28, 28, 28, 28 + _coveredBottom()),
+        padding: const EdgeInsets.all(28) + _covered(),
         maxZoom: 16,
       );
 
@@ -1298,9 +1309,13 @@ class ParkCoursesOverviewMapState extends State<ParkCoursesOverviewMap>
       center: LatLng(point.lat, point.lng),
       zoom: zoom,
     );
+    final covered = _covered();
     _map.move(
       at.screenOffsetToLatLng(
-        Offset(at.size.width / 2, at.size.height / 2 + _coveredBottom() / 2),
+        Offset(
+          (at.size.width + covered.right - covered.left) / 2,
+          (at.size.height + covered.bottom) / 2,
+        ),
       ),
       zoom,
     );

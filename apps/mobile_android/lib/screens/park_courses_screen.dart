@@ -67,6 +67,7 @@ import '../widgets/error_state.dart';
 import '../widgets/live_run_map.dart' show currentBasemapIsDark;
 import '../widgets/locate_problem.dart';
 import '../widgets/map_attribution.dart';
+import '../widgets/run_side_panel.dart';
 import '../widgets/sheet_note.dart';
 import 'help_screen.dart' show openGuide;
 import 'park_course_board_screen.dart';
@@ -634,10 +635,16 @@ class ParkScreen extends StatefulWidget {
   State<ParkScreen> createState() => _ParkScreenState();
 }
 
-/// The sheet rises to here on a pick, so the picked card's actions are in
-/// reach without a scroll; it opens lower, showing the map and the first card.
+/// The sheet goes to here on a pick and no higher while the course is picked,
+/// so its line keeps half the map and the rest of a long card scrolls inside
+/// it; it opens lower, showing the map and the first card.
 const double _kParkSheetOpenSize = 0.4;
 const double _kParkSheetPickedSize = 0.5;
+
+/// On a phone on its side the sheet takes the start half of the map, on the
+/// screens where the recording page stands its stats beside the map.
+double _sheetSideWidth(BoxConstraints map) =>
+    runSidePanelWidth(map) > 0 ? map.maxWidth / 2 : 0;
 
 class _ParkScreenState extends State<ParkScreen> {
   List<ParkCourseListing> _courses = const [];
@@ -686,6 +693,27 @@ class _ParkScreenState extends State<ParkScreen> {
     _load();
     _loadRecords();
     _loadMonthRunners();
+  }
+
+  Size? _screen;
+
+  /// A turned phone moves the sheet between the map's foot and its side: the
+  /// picked card keeps its height there, and the map frames its course again
+  /// in the room left, unless the reader has moved it.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final screen = MediaQuery.sizeOf(context);
+    final turned = _screen != null && _screen != screen;
+    _screen = screen;
+    if (!turned) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (_picked != null && _sheet.isAttached) {
+        _sheet.jumpTo(_kParkSheetPickedSize);
+      }
+      if (!_mapAway) _map.currentState?.frame(animated: false);
+    });
   }
 
   @override
@@ -847,16 +875,19 @@ class _ParkScreenState extends State<ParkScreen> {
   }
 
   /// Picks a course from its card or its line: the map frames it (its
-  /// `selected` changing), and the sheet rises so the picked card's actions
-  /// are in reach.
+  /// `selected` changing), and the sheet goes to half the map, from its top.
   void _pick(int index) {
     setState(() {
       _picked = index;
       _pickedFromIndex = index;
     });
     _moveReaderFocus(_pickedHeading);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final card = _pickedHeading.currentContext;
+      if (card != null) Scrollable.of(card).position.jumpTo(0);
+    });
     if (index < _courses.length) unawaited(_readRouteOf(_courses[index]));
-    if (!_sheet.isAttached || _sheet.size >= _kParkSheetPickedSize) return;
+    if (!_sheet.isAttached) return;
     _sheetTarget = _kParkSheetPickedSize;
     final moved = reduceMotion(context)
         ? Future<void>.sync(() => _sheet.jumpTo(_kParkSheetPickedSize))
@@ -1313,7 +1344,8 @@ class _ParkScreenState extends State<ParkScreen> {
           controller: _sheet,
           initialSize: _kParkSheetOpenSize,
           minSize: 0.2,
-          maxSize: 0.85,
+          maxSize: pickedCourse == null ? 0.85 : _kParkSheetPickedSize,
+          sideWidth: _sheetSideWidth,
           slivers: pickedCourse == null
               ? _courseSlivers(context, l10n, theme, muted, names, darkBasemap)
               : _pickedSlivers(
@@ -1614,6 +1646,32 @@ class ParkPickedCourseCard extends StatelessWidget {
                     label: Text(directionsLabel!),
                   ),
           );
+    final facts = [
+      Text(
+        [
+          courseDistanceForPref(course.segment.distanceM),
+          ..._statsAfterDistance(l10n, course),
+        ].join(' · '),
+        key: const Key('park-picked-stats'),
+        style: theme.textTheme.bodyLarge,
+      ),
+      if (recordLine != null) ...[
+        const SizedBox(height: 4),
+        Text(
+          recordLine!,
+          key: const Key('park-picked-record'),
+          style: theme.textTheme.bodyMedium,
+        ),
+      ],
+    ];
+    final actions = Wrap(
+      spacing: 12,
+      runSpacing: 8,
+      children: [?run, ?directions],
+    );
+    // At large text the card outgrows its half of the map, and what is last
+    // in it is under the fold: the facts, not the buttons.
+    final actionsFirst = MediaQuery.textScalerOf(context).scale(1) > 1.3;
     // The card itself opens the course, as a second tap on its list card
     // did; its buttons take their own taps first.
     return InkWell(
@@ -1683,28 +1741,13 @@ class ParkPickedCourseCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    [
-                      courseDistanceForPref(course.segment.distanceM),
-                      ..._statsAfterDistance(l10n, course),
-                    ].join(' · '),
-                    key: const Key('park-picked-stats'),
-                    style: theme.textTheme.bodyLarge,
-                  ),
-                  if (recordLine != null) ...[
+                  if (actionsFirst) ...[
                     const SizedBox(height: 4),
-                    Text(
-                      recordLine!,
-                      key: const Key('park-picked-record'),
-                      style: theme.textTheme.bodyMedium,
-                    ),
+                    actions,
+                    const SizedBox(height: 12),
                   ],
-                  const SizedBox(height: 12),
-                  Wrap(
-                    spacing: 12,
-                    runSpacing: 8,
-                    children: [?run, ?directions],
-                  ),
+                  ...facts,
+                  if (!actionsFirst) ...[const SizedBox(height: 12), actions],
                 ],
               ),
             ),
