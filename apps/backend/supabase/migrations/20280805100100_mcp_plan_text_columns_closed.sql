@@ -11,12 +11,13 @@
 -- cost rows: a workout whose pace zone names heart rate was missing from a
 -- direct read whole, key columns included.
 --
--- The SELECT is revoked for the table and granted again per column. A column
--- revoke alone is right only while the role holds no table-level SELECT, and
--- revokes nothing if it ever does; this form ends in the same state either
--- way. The lists are 20280219100000's, the role's only grant on these tables,
--- less the three columns. Both statements commit together, so no read sees
--- the table without its remaining columns.
+-- The revoke names the three columns and never the table. A table-level
+-- revoke takes every column grant with it, including the ones 20280219100000
+-- gave the role for the columns other tables' policies read through
+-- (training_plans.club_id and is_public_template under plan_weeks' policies),
+-- and a read of plan_weeks then fails with 42501. The role holds no
+-- table-level SELECT on either table, so the column revoke is not a no-op.
+-- The policies go first: they read the columns as the role.
 --
 -- private.mcp_mentions_heart_rate(text) stays executable by the role.
 -- public.mcp_list_food_log (20280613100000) is SECURITY INVOKER and calls it
@@ -24,20 +25,13 @@
 -- with 42501.
 --
 -- Lock (migration_locks.md): DROP POLICY takes a brief ACCESS EXCLUSIVE on
--- training_plans and plan_workouts and scans nothing; REVOKE and GRANT lock
+-- training_plans and plan_workouts and scans nothing; REVOKE locks
 -- neither table.
 
 set local lock_timeout = '5s';
 
-revoke select on public.training_plans from mcp_connector;
-grant select (id, user_id, status, is_template, goal_event, goal_distance_m, goal_time_seconds,
-              start_date, end_date, days_per_week, trimmed_at)
-  on public.training_plans to mcp_connector;
-
-revoke select on public.plan_workouts from mcp_connector;
-grant select (id, week_id, scheduled_date, kind, target_distance_m, target_duration_seconds,
-              target_pace_sec_per_km, race_priority, completed_at, skipped_at)
-  on public.plan_workouts to mcp_connector;
-
 drop policy if exists "mcp connector reads no plan named for heart rate" on public.training_plans;
 drop policy if exists "mcp connector reads no workout text naming heart rate" on public.plan_workouts;
+
+revoke select (name) on public.training_plans from mcp_connector;
+revoke select (pace_zone, race_name) on public.plan_workouts from mcp_connector;
