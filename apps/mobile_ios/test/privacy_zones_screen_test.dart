@@ -572,8 +572,28 @@ void main() {
     List<CircleMarker> drawn(WidgetTester tester) =>
         tester.widget<CircleLayer>(find.byType(CircleLayer)).circles;
 
-    testWidgets('a zone drawn while a save is in flight is not called saved: '
-        'no banner, back asks, and a second Save stores it', (tester) async {
+    Future<void> land(WidgetTester tester, Completer<void> call,
+        {Object? error}) async {
+      error == null ? call.complete() : call.completeError(error);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+    }
+
+    void expectSaving(WidgetTester tester, {required bool saving}) {
+      final save = find.byKey(const ValueKey('privacy-zones-save'));
+      expect(tester.widget<FilledButton>(save).onPressed,
+          saving ? isNull : isNotNull);
+      expect(
+          find.descendant(
+              of: save, matching: find.byType(CircularProgressIndicator)),
+          saving ? findsOneWidget : findsNothing);
+    }
+
+    List<dynamic> zonesOf(Map<String, dynamic> write) =>
+        write['privacy_zones'] as List;
+
+    testWidgets('a zone drawn while a save is in flight is saved by a second '
+        'write, and saved is said only once that one lands', (tester) async {
       final handle = tester.ensureSemantics();
       final service = _ZonesService([]);
       await pushScreen(tester, _ZonesSync(service), theme: AppTheme.light);
@@ -588,7 +608,7 @@ void main() {
               .getSemantics(find.descendant(
                   of: save, matching: find.byType(CircularProgressIndicator)))
               .label,
-          contains('Saving…'));
+          contains('Saving privacy zones…'));
       handle.dispose();
 
       await tester.tapAt(tester.getTopLeft(find.byType(FlutterMap)) +
@@ -596,44 +616,72 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
       expect(drawn(tester), hasLength(2));
 
-      service.pending.complete();
-      await tester.pump();
-      await tester.pump(const Duration(seconds: 1));
-      expect(service.saved.single['privacy_zones'] as List, hasLength(1));
+      await land(tester, service.calls[0]);
+      expect(service.saved, hasLength(2),
+          reason: 'the change made during the first save was never sent');
+      expect(zonesOf(service.saved[0]), hasLength(1));
+      expect(zonesOf(service.saved[1]), hasLength(2));
       expect(find.text('Privacy zones saved.'), findsNothing);
-      expect(tester.widget<FilledButton>(save).onPressed, isNotNull);
+      expectSaving(tester, saving: true);
 
       await back(tester);
       expect(find.text('Discard changes?'), findsOneWidget);
       await tester.tap(find.text('Cancel'));
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
-      expect(find.byType(PrivacyZonesScreen), findsOneWidget);
 
-      await tester.tap(save);
-      await tester.pump();
-      await tester.pump(const Duration(seconds: 1));
+      await land(tester, service.calls[1]);
       expect(service.saved, hasLength(2));
-      expect(service.saved.last['privacy_zones'] as List, hasLength(2));
       expect(find.text('Privacy zones saved.'), findsOneWidget);
+      expectSaving(tester, saving: false);
+
       await back(tester);
       expect(find.text('Discard changes?'), findsNothing);
       expect(find.byType(PrivacyZonesScreen), findsNothing);
       await tester.pump(const Duration(seconds: 10));
     });
 
-    testWidgets('a zone removed while a save is in flight is not called '
-        'saved, and back asks', (tester) async {
+    testWidgets('a change made during the second write gets a third',
+        (tester) async {
+      final service = _ZonesService([]);
+      await pushScreen(tester, _ZonesSync(service), theme: AppTheme.light);
+      await tester.tap(find.byType(FlutterMap));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.tap(find.byKey(const ValueKey('privacy-zones-save')));
+      await tester.pump();
+
+      final corner = tester.getTopLeft(find.byType(FlutterMap));
+      await tester.tapAt(corner + const Offset(24, 24));
+      await tester.pump(const Duration(seconds: 1));
+      await land(tester, service.calls[0]);
+      await tester.tapAt(corner + const Offset(24, 120));
+      await tester.pump(const Duration(seconds: 1));
+      expect(drawn(tester), hasLength(3));
+
+      await land(tester, service.calls[1]);
+      expect(service.saved, hasLength(3));
+      expect(zonesOf(service.saved[2]), hasLength(3));
+      expect(find.text('Privacy zones saved.'), findsNothing);
+
+      await land(tester, service.calls[2]);
+      expect(service.saved, hasLength(3));
+      expect(find.text('Privacy zones saved.'), findsOneWidget);
+      await back(tester);
+      expect(find.byType(PrivacyZonesScreen), findsNothing);
+      await tester.pump(const Duration(seconds: 10));
+    });
+
+    testWidgets('a zone removed while a save is in flight is removed by a '
+        'second write before saved is said', (tester) async {
       final service = _ZonesService([
         {'lat': 37.53, 'lng': -77.45, 'radius_m': 300},
       ]);
       await pushScreen(tester, _ZonesSync(service), theme: AppTheme.light);
       expect(drawn(tester), hasLength(1));
 
-      final save = find.byKey(const ValueKey('privacy-zones-save'));
-      await tester.tap(save);
+      await tester.tap(find.byKey(const ValueKey('privacy-zones-save')));
       await tester.pump();
-      expect(tester.widget<FilledButton>(save).onPressed, isNull);
+      expectSaving(tester, saving: true);
 
       await tester.tap(find.byIcon(Icons.cancel_outlined));
       await tester.pump();
@@ -643,31 +691,32 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
       expect(drawn(tester), isEmpty);
 
-      service.pending.complete();
-      await tester.pump();
-      await tester.pump(const Duration(seconds: 1));
-      expect(service.saved.single['privacy_zones'] as List, hasLength(1));
+      await land(tester, service.calls[0]);
+      expect(service.saved, hasLength(2));
+      expect(zonesOf(service.saved[0]), hasLength(1));
+      expect(zonesOf(service.saved[1]), isEmpty);
       expect(find.text('Privacy zones saved.'), findsNothing);
-      expect(tester.widget<FilledButton>(save).onPressed, isNotNull);
+      expectSaving(tester, saving: true);
 
+      await land(tester, service.calls[1]);
+      expect(find.text('Privacy zones saved.'), findsOneWidget);
       await back(tester);
-      expect(find.text('Discard changes?'), findsOneWidget);
-      expect(find.byType(PrivacyZonesScreen), findsOneWidget);
+      expect(find.text('Discard changes?'), findsNothing);
+      expect(find.byType(PrivacyZonesScreen), findsNothing);
       await tester.pump(const Duration(seconds: 10));
     });
 
-    testWidgets('Clear all while a save is in flight is not called saved, '
-        'and back asks', (tester) async {
+    testWidgets('Clear all while a save is in flight is stored by a second '
+        'write before saved is said', (tester) async {
       final service = _ZonesService([
         {'lat': 37.53, 'lng': -77.45, 'radius_m': 300},
       ]);
       await pushScreen(tester, _ZonesSync(service), theme: AppTheme.light);
       expect(drawn(tester), hasLength(1));
 
-      final save = find.byKey(const ValueKey('privacy-zones-save'));
-      await tester.tap(save);
+      await tester.tap(find.byKey(const ValueKey('privacy-zones-save')));
       await tester.pump();
-      expect(tester.widget<FilledButton>(save).onPressed, isNull);
+      expectSaving(tester, saving: true);
 
       await tester.ensureVisible(find.text('Clear all'));
       await tester.pump();
@@ -680,16 +729,85 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
       expect(drawn(tester), isEmpty);
 
-      service.pending.complete();
-      await tester.pump();
-      await tester.pump(const Duration(seconds: 1));
-      expect(service.saved.single['privacy_zones'] as List, hasLength(1));
+      await land(tester, service.calls[0]);
+      expect(service.saved, hasLength(2));
+      expect(zonesOf(service.saved[1]), isEmpty);
       expect(find.text('Privacy zones saved.'), findsNothing);
-      expect(tester.widget<FilledButton>(save).onPressed, isNotNull);
+
+      await land(tester, service.calls[1]);
+      expect(find.text('Privacy zones saved.'), findsOneWidget);
+      await back(tester);
+      expect(find.text('Discard changes?'), findsNothing);
+      expect(find.byType(PrivacyZonesScreen), findsNothing);
+      await tester.pump(const Duration(seconds: 10));
+    });
+
+    testWidgets('when the second write fails the page says the latest change '
+        'was not saved, keeps it, and Save sends it again', (tester) async {
+      final service = _ZonesService([]);
+      await pushScreen(tester, _ZonesSync(service), theme: AppTheme.light);
+      await tester.tap(find.byType(FlutterMap));
+      await tester.pump(const Duration(seconds: 1));
+
+      final save = find.byKey(const ValueKey('privacy-zones-save'));
+      await tester.tap(save);
+      await tester.pump();
+      await tester.tapAt(tester.getTopLeft(find.byType(FlutterMap)) +
+          const Offset(24, 24));
+      await tester.pump(const Duration(seconds: 1));
+
+      await land(tester, service.calls[0]);
+      expect(service.saved, hasLength(2));
+      await land(tester, service.calls[1], error: Exception('offline'));
+      expect(find.textContaining('Your latest change was not saved'),
+          findsOneWidget);
+      expect(find.text('Privacy zones saved.'), findsNothing);
+      expect(find.textContaining('Save failed'), findsNothing);
+      expect(drawn(tester), hasLength(2));
+      expectSaving(tester, saving: false);
 
       await back(tester);
       expect(find.text('Discard changes?'), findsOneWidget);
-      expect(find.byType(PrivacyZonesScreen), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+
+      await tester.tap(save);
+      await tester.pump();
+      expect(service.saved, hasLength(3));
+      expect(zonesOf(service.saved[2]), hasLength(2));
+      await land(tester, service.calls[2]);
+      expect(find.text('Privacy zones saved.'), findsOneWidget);
+      await back(tester);
+      expect(find.text('Discard changes?'), findsNothing);
+      expect(find.byType(PrivacyZonesScreen), findsNothing);
+      await tester.pump(const Duration(seconds: 10));
+    });
+
+    testWidgets('when the first write fails with a later change on screen '
+        'nothing more is sent, and the page says the save failed',
+        (tester) async {
+      final service = _ZonesService([]);
+      await pushScreen(tester, _ZonesSync(service), theme: AppTheme.light);
+      await tester.tap(find.byType(FlutterMap));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.tap(find.byKey(const ValueKey('privacy-zones-save')));
+      await tester.pump();
+      await tester.tapAt(tester.getTopLeft(find.byType(FlutterMap)) +
+          const Offset(24, 24));
+      await tester.pump(const Duration(seconds: 1));
+
+      await land(tester, service.calls[0], error: Exception('offline'));
+      expect(service.saved, hasLength(1));
+      expect(find.textContaining('Save failed'), findsOneWidget);
+      expect(find.textContaining('Your latest change was not saved'),
+          findsNothing);
+      expect(find.text('Privacy zones saved.'), findsNothing);
+      expect(drawn(tester), hasLength(2));
+      expectSaving(tester, saving: false);
+
+      await back(tester);
+      expect(find.text('Discard changes?'), findsOneWidget);
       await tester.pump(const Duration(seconds: 10));
     });
 
@@ -794,7 +912,8 @@ class _ZonesService extends SettingsService {
       : super(deviceId: 'test-device', platform: 'android');
   final List<Map<String, dynamic>> _zones;
   final List<Map<String, dynamic>> saved = [];
-  final Completer<void> pending = Completer<void>();
+  final List<Completer<void>> calls = [];
+  Completer<void> get pending => calls.last;
 
   @override
   T? effective<T>(String key, {T? fallback}) =>
@@ -803,7 +922,8 @@ class _ZonesService extends SettingsService {
   @override
   Future<void> updateUniversal(Map<String, dynamic> changes) {
     saved.add(changes);
-    return pending.future;
+    calls.add(Completer<void>());
+    return calls.last.future;
   }
 }
 
