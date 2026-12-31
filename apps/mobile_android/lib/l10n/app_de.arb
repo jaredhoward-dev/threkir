@@ -3409,6 +3409,7 @@
   "runSocialUnlikeComment": "„Gefällt mir“ entfernen",
   "runSocialLikeError": "„Gefällt mir“ konnte nicht aktualisiert werden: {error}",
   "runSocialMentionSuggestions": "Personen zum Erwähnen",
+  "runSocialMentionSearchFailed": "Personen konnten nicht gesucht werden.",
   "runPhotosLoading": "Fotos werden geladen…",
   "runPhotosTitle": "Fotos",
   "runPhotosAdd": "Foto hinzufügen",

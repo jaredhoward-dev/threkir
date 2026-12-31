@@ -19682,6 +19682,12 @@ abstract class AppLocalizations {
   /// **'People to mention'**
   String get runSocialMentionSuggestions;
 
+  /// One line inside the @mention picker under a comment box when the people search failed, beside a Retry button
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t search for people.'**
+  String get runSocialMentionSearchFailed;
+
   /// Loading state for the run photo gallery
   ///
   /// In en, this message translates to:

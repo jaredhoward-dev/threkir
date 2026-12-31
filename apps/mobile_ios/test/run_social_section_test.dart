@@ -201,6 +201,30 @@ class _SocialApi extends ApiClient {
   }
 }
 
+class _MentionApi extends _SocialApi {
+  bool failSearch = true;
+  final List<String> searches = [];
+
+  @override
+  Future<List<PeopleSuggestion>> searchPeople(
+    String query, {
+    int limit = 20,
+  }) async {
+    searches.add(query);
+    if (failSearch) throw Exception('offline');
+    return const [
+      PeopleSuggestion(
+        id: 'u-ana',
+        displayName: 'Ana',
+        handle: 'ana',
+        publicRunsCount: 0,
+        sharedClubs: 0,
+        viewerFollows: false,
+      ),
+    ];
+  }
+}
+
 Future<void> _pumpApi(
   WidgetTester tester,
   ApiClient api, {
@@ -725,6 +749,54 @@ void main() {
       final profile = find.byType(ProfileScreen);
       expect(profile, findsOneWidget);
       expect(tester.widget<ProfileScreen>(profile).userId, 'someone-else');
+    });
+  });
+
+  group('RunSocialSection — @mention picker', () {
+    testWidgets('a failed people search says so in the picker, and Retry '
+        'searches again for what is typed', (tester) async {
+      final api = _MentionApi();
+      await _pumpApi(tester, api);
+      await tester.enterText(find.byType(TextField), 'nice one @an');
+      await tester.pumpAndSettle();
+
+      expect(api.searches, ['@an']);
+      final failed = find.byKey(const Key('mention-search-failed'));
+      expect(
+        find.descendant(
+          of: failed,
+          matching: find.text("Couldn't search for people."),
+        ),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.byKey(const Key('mention-search-retry')));
+      await tester.pumpAndSettle();
+      expect(api.searches, ['@an', '@an']);
+      expect(failed, findsOneWidget, reason: 'still failing');
+
+      api.failSearch = false;
+      await tester.tap(find.byKey(const Key('mention-search-retry')));
+      await tester.pumpAndSettle();
+      expect(failed, findsNothing);
+      await tester.tap(find.byKey(const ValueKey('mention-pick-ana')));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).controller!.text,
+        startsWith('nice one @ana'),
+      );
+    });
+
+    testWidgets('the failure goes when the @ is no longer being typed',
+        (tester) async {
+      final api = _MentionApi();
+      await _pumpApi(tester, api);
+      await tester.enterText(find.byType(TextField), '@an');
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('mention-search-failed')), findsOneWidget);
+      await tester.enterText(find.byType(TextField), 'no mention');
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('mention-search-failed')), findsNothing);
     });
   });
 }

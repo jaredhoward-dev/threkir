@@ -13222,6 +13222,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get runSocialMentionSuggestions => 'Personnes à mentionner';
 
   @override
+  String get runSocialMentionSearchFailed =>
+      'Impossible de rechercher des personnes.';
+
+  @override
   String get runPhotosLoading => 'Chargement des photos…';
 
   @override

@@ -12170,6 +12170,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get runSocialMentionSuggestions => 'メンションする人';
 
   @override
+  String get runSocialMentionSearchFailed => 'ユーザーを検索できませんでした。';
+
+  @override
   String get runPhotosLoading => '写真を読み込み中…';
 
   @override

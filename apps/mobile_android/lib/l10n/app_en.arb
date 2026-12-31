@@ -16901,6 +16901,10 @@
   "@runSocialMentionSuggestions": {
     "description": "Accessibility label for the list of people offered while typing an @mention"
   },
+  "runSocialMentionSearchFailed": "Couldn't search for people.",
+  "@runSocialMentionSearchFailed": {
+    "description": "One line inside the @mention picker under a comment box when the people search failed, beside a Retry button"
+  },
   "runPhotosLoading": "Loading photos…",
   "@runPhotosLoading": {
     "description": "Loading state for the run photo gallery"

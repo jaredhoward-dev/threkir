@@ -3409,6 +3409,7 @@
   "runSocialUnlikeComment": "Deixar de gostar deste comentário",
   "runSocialLikeError": "Não foi possível atualizar o seu gosto: {error}",
   "runSocialMentionSuggestions": "Pessoas a mencionar",
+  "runSocialMentionSearchFailed": "Não foi possível procurar pessoas.",
   "runPhotosLoading": "A carregar fotografias…",
   "runPhotosTitle": "Fotografias",
   "runPhotosAdd": "Adicionar fotografia",

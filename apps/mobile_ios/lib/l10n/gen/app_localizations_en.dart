@@ -13032,6 +13032,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get runSocialMentionSuggestions => 'People to mention';
 
   @override
+  String get runSocialMentionSearchFailed => 'Couldn\'t search for people.';
+
+  @override
   String get runPhotosLoading => 'Loading photos…';
 
   @override

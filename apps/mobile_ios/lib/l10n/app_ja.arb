@@ -3409,6 +3409,7 @@
   "runSocialUnlikeComment": "「いいね」を取り消す",
   "runSocialLikeError": "「いいね」を更新できませんでした：{error}",
   "runSocialMentionSuggestions": "メンションする人",
+  "runSocialMentionSearchFailed": "ユーザーを検索できませんでした。",
   "runPhotosLoading": "写真を読み込み中…",
   "runPhotosTitle": "写真",
   "runPhotosAdd": "写真を追加",

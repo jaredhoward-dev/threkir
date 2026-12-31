@@ -3409,6 +3409,7 @@
   "runSocialUnlikeComment": "Descurtir este comentário",
   "runSocialLikeError": "Não foi possível atualizar sua curtida: {error}",
   "runSocialMentionSuggestions": "Pessoas para mencionar",
+  "runSocialMentionSearchFailed": "Não foi possível buscar pessoas.",
   "runPhotosLoading": "Carregando fotos…",
   "runPhotosTitle": "Fotos",
   "runPhotosAdd": "Adicionar foto",

@@ -13184,6 +13184,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get runSocialMentionSuggestions => 'Pessoas a mencionar';
 
   @override
+  String get runSocialMentionSearchFailed =>
+      'Não foi possível procurar pessoas.';
+
+  @override
   String get runPhotosLoading => 'A carregar fotografias…';
 
   @override
@@ -43205,6 +43209,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get runSocialMentionSuggestions => 'Pessoas para mencionar';
+
+  @override
+  String get runSocialMentionSearchFailed => 'Não foi possível buscar pessoas.';
 
   @override
   String get runPhotosLoading => 'Carregando fotos…';

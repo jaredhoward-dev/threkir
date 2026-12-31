@@ -13182,6 +13182,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get runSocialMentionSuggestions => 'Personen zum Erwähnen';
 
   @override
+  String get runSocialMentionSearchFailed =>
+      'Personen konnten nicht gesucht werden.';
+
+  @override
   String get runPhotosLoading => 'Fotos werden geladen…';
 
   @override

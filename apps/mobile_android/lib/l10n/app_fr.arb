@@ -3409,6 +3409,7 @@
   "runSocialUnlikeComment": "Je n'aime plus ce commentaire",
   "runSocialLikeError": "Impossible de mettre à jour votre j'aime : {error}",
   "runSocialMentionSuggestions": "Personnes à mentionner",
+  "runSocialMentionSearchFailed": "Impossible de rechercher des personnes.",
   "runPhotosLoading": "Chargement des photos…",
   "runPhotosTitle": "Photos",
   "runPhotosAdd": "Ajouter une photo",
