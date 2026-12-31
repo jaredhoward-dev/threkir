@@ -971,19 +971,19 @@
           {
             "type": "steps",
             "items": [
-              "Ouvrez l'événement sur le web et choisissez la date à annuler.",
-              "Ouvrez **Actions de l'événement** en haut de l'événement et sélectionnez **Annuler cette occurrence**.",
+              "Ouvrez l'événement, sur le web ou dans l'app mobile, et choisissez la date à annuler.",
+              "Sur le web, ouvrez **Actions de l'événement** en haut de l'événement et sélectionnez **Annuler cette occurrence**. Dans l'app mobile, appuyez sur le bouton **Annuler cette occurrence** sur l'écran de l'événement.",
               "Ajoutez un **Motif (facultatif)**, par exemple un parcours inondé ou un jour férié, et confirmez. Sélectionnez **Conserver** si vous changez d'avis."
             ]
           },
           {
             "type": "p",
-            "text": "Toutes les personnes ayant répondu pour cette date, qu'elles participent, aient répondu peut-être ou soient en liste d'attente, reçoivent une notification. La date affiche **Cette occurrence a été annulée.** et plus personne ne peut y répondre. Pour la rétablir, ouvrez la date et sélectionnez **Rétablir cette occurrence**."
+            "text": "Toutes les personnes ayant répondu pour cette date, qu'elles participent, aient répondu peut-être ou soient en liste d'attente, reçoivent une notification. La date affiche **Cette occurrence a été annulée.** et plus personne ne peut y répondre. Pour la rétablir, sélectionnez **Rétablir cette occurrence** : sur le web, le bouton se trouve sous ce message et à côté de chaque date dans la liste **Séances annulées** que voient les organisateurs ; dans l'app mobile, c'est un bouton sur l'écran de la date annulée. Le sélecteur de dates de l'app mobile n'affiche pas les dates annulées : si vous n'y retrouvez plus la date, rétablissez-la sur le web."
           },
           {
             "type": "note",
             "tone": "caution",
-            "text": "Annuler et rétablir une date ne se fait que sur le web. **Supprimer l'événement** supprime toutes les occurrences de la série, pas une seule."
+            "text": "Pour annuler toutes les dates à venir, sélectionnez **Annuler toute la série**, qui se trouve dans **Actions de l'événement** sur le web et sous forme de bouton sur l'écran de l'événement dans l'app mobile : la série s'arrête immédiatement et toutes les personnes ayant répondu pour une date à venir sont prévenues. **Supprimer l'événement** supprime toutes les occurrences de la série, pas une seule."
           },
           {
             "type": "note",
@@ -1297,7 +1297,9 @@
       "paid-rail-live"
     ],
     "platforms": [
-      "web"
+      "web",
+      "android",
+      "ios"
     ],
     "routes": [
       "/clubs/[slug]/events/[id]"
@@ -1313,7 +1315,7 @@
           },
           {
             "type": "p",
-            "text": "L'annulation est réservée aux admins et aux organisateurs d'événements du club, et elle se fait sur le web. Les cours gratuits s'annulent de la même façon, simplement sans remboursement."
+            "text": "L'annulation est réservée aux admins et aux organisateurs d'événements du club, sur le web ou dans l'app mobile. Les cours gratuits s'annulent de la même façon, simplement sans remboursement."
           }
         ]
       },
@@ -1323,9 +1325,9 @@
           {
             "type": "steps",
             "items": [
-              "Ouvrez le cours sur le web. S'il se répète, utilisez **Choisir une occurrence** pour sélectionner la date que vous annulez.",
-              "Ouvrez **Actions de l'événement** en haut du cours et appuyez sur **Annuler cette occurrence**.",
-              "La boîte de dialogue explique que seule cette occurrence est annulée et que le reste de la série n'est pas touché. Pour un cours payant, elle ajoute : **Toutes les personnes inscrites à cette occurrence sont remboursées intégralement, quelle que soit la politique de remboursement.**",
+              "Ouvrez le cours, sur le web ou dans l'app mobile. S'il se répète, utilisez **Choisir une occurrence** pour sélectionner la date que vous annulez.",
+              "Sur le web, ouvrez **Actions de l'événement** en haut du cours et appuyez sur **Annuler cette occurrence**. Dans l'app mobile, appuyez sur le bouton **Annuler cette occurrence** sur l'écran du cours.",
+              "La boîte de dialogue explique que seule cette occurrence est annulée et que le reste de la série n'est pas touché. Sur le web, pour un cours payant, elle ajoute : **Toutes les personnes inscrites à cette occurrence sont remboursées intégralement, quelle que soit la politique de remboursement.** Dans l'app mobile, elle indique toujours : **Toute personne ayant payé est remboursée intégralement, quelle que soit la politique de remboursement.**",
               "Ajoutez si vous le souhaitez un **Motif (facultatif)**, puis appuyez de nouveau sur **Annuler cette occurrence** pour confirmer, ou sur **Conserver** pour renoncer."
             ]
           },
@@ -1371,7 +1373,7 @@
         "blocks": [
           {
             "type": "p",
-            "text": "**Annuler cette occurrence** n'est proposé que pour un cours récurrent. Il n'existe pas de bouton unique pour annuler toute une série : annulez chaque occurrence à venir qui a des inscriptions."
+            "text": "Un cours ponctuel propose **Annuler l'événement** à la place de l'option **Annuler cette occurrence**, et le fonctionnement est le même. Pour annuler toutes les dates à venir d'un cours récurrent, utilisez **Annuler toute la série**, au même endroit sur le web et dans l'app mobile : la série s'arrête, chaque occurrence à venir à laquelle quelqu'un a répondu est annulée, et toutes les personnes inscrites à l'une d'elles sont remboursées intégralement."
           },
           {
             "type": "note",

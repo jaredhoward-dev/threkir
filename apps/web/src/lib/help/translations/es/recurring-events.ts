@@ -64,19 +64,19 @@ export const translation: GuideTranslation = {
 				{
 					type: 'steps',
 					items: [
-						'Abre el evento en la web y elige la fecha que tienes que cancelar.',
-						'Abre **Acciones del evento**, en la parte superior del evento, y selecciona **Cancelar esta ocurrencia**.',
+						'Abre el evento, en la web o en la app móvil, y elige la fecha que tienes que cancelar.',
+						'En la web, abre **Acciones del evento**, en la parte superior del evento, y selecciona **Cancelar esta ocurrencia**. En la app móvil, toca el botón **Cancelar esta ocurrencia** en la pantalla del evento.',
 						'Añade un **Motivo (opcional)**, como un recorrido inundado o un día festivo, y confirma. Selecciona **Mantener** si cambias de opinión.',
 					],
 				},
 				{
 					type: 'p',
-					text: 'Todas las personas que confirmaron su asistencia a esa fecha, tanto si iban, como si respondieron quizás o estaban en lista de espera, reciben una notificación. La fecha muestra **Esta ocurrencia se canceló.** y nadie puede confirmar asistencia a ella. Para recuperarla, abre la fecha y selecciona **Restablecer esta ocurrencia**.',
+					text: 'Todas las personas que confirmaron su asistencia a esa fecha, tanto si iban, como si respondieron quizás o estaban en lista de espera, reciben una notificación. La fecha muestra **Esta ocurrencia se canceló.** y nadie puede confirmar asistencia a ella. Para recuperarla, selecciona **Restablecer esta ocurrencia**: en la web está debajo de ese mensaje y junto a cada fecha en la lista **Sesiones canceladas** que ven los organizadores, y en la app móvil es un botón en la pantalla de la fecha cancelada. El selector de fechas de la app móvil no muestra las fechas canceladas, así que, si ya no puedes llegar a ella desde ahí, restablécela en la web.',
 				},
 				{
 					type: 'note',
 					tone: 'caution',
-					text: 'Cancelar y restablecer una fecha solo se puede hacer en la web. **Eliminar evento** elimina todas las ocurrencias de la serie, no solo una.',
+					text: 'Para cancelar todas las fechas que quedan, selecciona **Cancelar toda la serie**, que está en **Acciones del evento** en la web y es un botón en la pantalla del evento en la app móvil: la serie termina en ese momento y se avisa a todas las personas que respondieron a una fecha próxima. **Eliminar evento** elimina todas las ocurrencias de la serie, no solo una.',
 				},
 				{
 					type: 'note',
@@ -106,11 +106,11 @@ export const translation: GuideTranslation = {
 		's1.b2': 'e46ce793a62bda57',
 		's2.heading': 'f95356ca142cc32c',
 		's2.b0': '2836a3e020560d5f',
-		's2.b1.i0': 'db8f532e330056ff',
-		's2.b1.i1': '6bce79d8c725e50a',
+		's2.b1.i0': '72b1642f989ac9be',
+		's2.b1.i1': 'cbe87fafd53fcb4b',
 		's2.b1.i2': 'fa7eaa32d4fdc37a',
-		's2.b2': 'b34bc386e0fc3cb4',
-		's2.b3': 'c1fb4f63833b6418',
+		's2.b2': '0d7428ca01fe2621',
+		's2.b3': 'd3bced98882784f8',
 		's2.b4': 'dfb7d75cf658eb0a',
 	},
 };

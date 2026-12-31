@@ -8,7 +8,7 @@ export const guide: Guide = {
 	category: 'paid-classes',
 	audience: ['organiser', 'instructor'],
 	requires: ['stripe-connected', 'paid-rail-live'],
-	platforms: ['web'],
+	platforms: ['web', 'android', 'ios'],
 	routes: ['/clubs/[slug]/events/[id]'],
 	sections: [
 		{
@@ -21,7 +21,7 @@ export const guide: Guide = {
 				},
 				{
 					type: 'p',
-					text: 'Cancelling is for admins and event organisers of the club, and it is done on the web. Free classes cancel the same way, just without the refunds.'
+					text: 'Cancelling is for admins and event organisers of the club, on the web or in the phone app. Free classes cancel the same way, just without the refunds.'
 				}
 			]
 		},
@@ -31,9 +31,9 @@ export const guide: Guide = {
 				{
 					type: 'steps',
 					items: [
-						'Open the class on the web. If it repeats, use **Pick an occurrence** to choose the date you are calling off.',
-						'Open **Event actions** at the top of the class and press **Cancel this occurrence**.',
-						'The dialog explains that only this occurrence is called off and the rest of the series is unaffected. On a paid class it adds: **Everyone registered for this occurrence is refunded in full, whatever the refund policy says.**',
+						'Open the class, on the web or in the phone app. If it repeats, use **Pick an occurrence** to choose the date you are calling off.',
+						'On the web, open **Event actions** at the top of the class and press **Cancel this occurrence**. In the phone app, tap the **Cancel this occurrence** button on the class\'s screen.',
+						'The dialog explains that only this occurrence is called off and the rest of the series is unaffected. On the web, a paid class adds: **Everyone registered for this occurrence is refunded in full, whatever the refund policy says.** The phone app\'s dialog always says **Anyone who paid is refunded in full, whatever the refund policy says.**',
 						'Optionally add a **Reason (optional)**, then press **Cancel this occurrence** again to confirm, or **Keep it** to back out.'
 					]
 				},
@@ -79,7 +79,7 @@ export const guide: Guide = {
 			blocks: [
 				{
 					type: 'p',
-					text: '**Cancel this occurrence** is only offered on a repeating class. There is no single button to call off a whole series: cancel each upcoming occurrence that has registrations.'
+					text: 'A one-off class has **Cancel event** instead of **Cancel this occurrence**, and it works the same way. To call off every date of a repeating class still to come, use **Cancel the whole series**, in the same place on the web and in the phone app: the series ends, every upcoming occurrence someone RSVP\'d to is called off, and everyone registered for one is refunded in full.'
 				},
 				{
 					type: 'note',
