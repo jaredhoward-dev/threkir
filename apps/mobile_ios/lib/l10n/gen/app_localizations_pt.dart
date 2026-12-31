@@ -6830,6 +6830,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get clubsNewClub => 'Novo clube';
 
   @override
+  String get clubsNewClubHint =>
+      'Crie um clube para as pessoas com quem corre.';
+
+  @override
   String get clubsTabBrowse => 'Explorar';
 
   @override
@@ -20808,6 +20812,10 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get challengesCreate => 'Criar desafio';
+
+  @override
+  String get challengesCreateHint =>
+      'Defina um objetivo e as datas para que outros participem.';
 
   @override
   String get challengesTitleLabel => 'Título';
@@ -36811,6 +36819,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get clubsNewClub => 'Novo clube';
 
   @override
+  String get clubsNewClubHint =>
+      'Crie um clube para as pessoas com quem você corre.';
+
+  @override
   String get clubsTabBrowse => 'Explorar';
 
   @override
@@ -50776,6 +50788,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get challengesCreate => 'Criar desafio';
+
+  @override
+  String get challengesCreateHint =>
+      'Defina uma meta e as datas para outras pessoas participarem.';
 
   @override
   String get challengesTitleLabel => 'Título';
