@@ -7522,7 +7522,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get eventResultsTitle => 'Resultados';
 
   @override
-  String get eventRemoveMine => 'Quitar el mío';
+  String get eventRemoveMine => 'Eliminar el mío';
 
   @override
   String get eventRemoveResultTitle => '¿Eliminar tu resultado?';
@@ -13648,7 +13648,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get eventFormRecurrence => 'Repetición';
 
   @override
-  String get eventFormRecurOneOff => 'Único';
+  String get eventFormRecurOneOff => 'Una vez';
 
   @override
   String get eventRecurrenceOneOff => 'Evento único';

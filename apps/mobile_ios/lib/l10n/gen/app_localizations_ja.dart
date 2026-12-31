@@ -6650,11 +6650,11 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String eventGetDirectionsTo(String label) {
-    return '$labelへの経路';
+    return '$labelまでの経路';
   }
 
   @override
-  String get eventGetDirections => '経路を取得';
+  String get eventGetDirections => '経路を表示';
 
   @override
   String get eventCouldNotOpenMaps => '地図を開けませんでした。';
@@ -6698,7 +6698,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get eventPhotoUploading => 'アップロード中…';
 
   @override
-  String get eventNoPhotosYet => 'まだ写真はありません。';
+  String get eventNoPhotosYet => 'まだ写真がありません。';
 
   @override
   String get eventNoPhotosAddHint => '最初の1枚を追加しましょう。';
@@ -6892,21 +6892,21 @@ class AppLocalizationsJa extends AppLocalizations {
   String get eventRaceCancelConfirmBody => 'レースを中止しますか？全ランナーのイベントが中止されます。';
 
   @override
-  String get eventUpdatePosted => 'クラブフィードに更新を投稿しました。';
+  String get eventUpdatePosted => 'クラブフィードにお知らせを投稿しました。';
 
   @override
   String eventPostUpdateFailed(String error) {
-    return '更新を投稿できませんでした：$error';
+    return 'お知らせを投稿できませんでした：$error';
   }
 
   @override
-  String get eventPostUpdateLabel => '更新を投稿';
+  String get eventPostUpdateLabel => 'お知らせを投稿';
 
   @override
   String get eventUpdateHint => '天候判断？別の集合場所？';
 
   @override
-  String get eventPostUpdate => '更新を投稿';
+  String get eventPostUpdate => 'お知らせを投稿';
 
   @override
   String get eventResultsTitle => '結果';
@@ -12642,7 +12642,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get eventFormRecurrence => '繰り返し';
 
   @override
-  String get eventFormRecurOneOff => '1回のみ';
+  String get eventFormRecurOneOff => '単発';
 
   @override
   String get eventRecurrenceOneOff => '1回限りのイベント';
@@ -12775,7 +12775,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get reportReasonSpam => 'スパム';
 
   @override
-  String get reportReasonHarassment => '嫌がらせまたは虐待';
+  String get reportReasonHarassment => '嫌がらせまたは攻撃的な行為';
 
   @override
   String get reportReasonInappropriate => '不適切なコンテンツ';

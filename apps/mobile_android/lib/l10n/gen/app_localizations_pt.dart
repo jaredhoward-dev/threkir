@@ -7320,7 +7320,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get eventNoPhotosAddHint => 'Seja a primeira pessoa a adicionar uma.';
 
   @override
-  String get eventWhichRunPhoto => 'De qual corrida é esta fotografia?';
+  String get eventWhichRunPhoto => 'De que corrida é esta fotografia?';
 
   @override
   String get eventNoRecentRuns =>
@@ -7562,7 +7562,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get eventNoResults =>
-      'Nenhum resultado ainda. Envie o seu tempo após o evento e os outros verão aqui.';
+      'Ainda não há resultados. Envie o seu tempo após o evento e os outros poderão vê-lo aqui.';
 
   @override
   String get eventResultsLoadFailed =>
@@ -13726,7 +13726,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get eventEditorMembersOnlyHint =>
-      'Apenas membros do clube podem ver este evento, e não aparecerá nas listagens públicas.';
+      'Apenas membros do clube podem ver este evento, e ele não aparecerá na pesquisa pública.';
 
   @override
   String get eventEditorDiscipline => 'Modalidade';
@@ -13806,7 +13806,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get reportReasonHarassment => 'Assédio ou abuso';
 
   @override
-  String get reportReasonInappropriate => 'Conteúdo impróprio';
+  String get reportReasonInappropriate => 'Conteúdo inadequado';
 
   @override
   String get reportReasonImpersonation => 'Falsidade ideológica';
@@ -37572,7 +37572,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get eventNoResults =>
-      'Nenhum resultado ainda. Envie seu tempo após o evento e os outros verão aqui.';
+      'Ainda não há resultados. Envie seu tempo após o evento e os outros verão aqui.';
 
   @override
   String get eventResultsLoadFailed =>
@@ -43809,7 +43809,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get reportReasonHarassment => 'Assédio ou abuso';
 
   @override
-  String get reportReasonInappropriate => 'Conteúdo impróprio';
+  String get reportReasonInappropriate => 'Conteúdo inadequado';
 
   @override
   String get reportReasonImpersonation => 'Falsidade ideológica';

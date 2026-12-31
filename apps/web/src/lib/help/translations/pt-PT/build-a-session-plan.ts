@@ -28,7 +28,7 @@ export const translation: GuideTranslation = {
 					type: 'steps',
 					items: [
 						'Dê-lhe um **Título** que identifique a sequência, como “Fluxo de abertura da anca, 45 min”.',
-						'Abra **Opções** e adicione uma **Disciplina** (por exemplo, ioga vinyasa) e o **Equipamento** que as pessoas devem ter à mão, como um tapete ou um reformer.',
+						'Abra **Opções** e adicione uma **Modalidade** (por exemplo, ioga vinyasa) e o **Equipamento** que as pessoas devem ter à mão, como um tapete ou um reformer.',
 						'Se quiser, prima **Adicionar bloco** para o dividir em secções como Aquecimento, De pé e Desaquecimento. Um plano sem blocos é executado de seguida, do início ao fim.',
 						'Prima **Adicionar movimento** para cada postura ou exercício e escreva o nome em **Movimento**.',
 						'Escolha o **Tipo**: **Sustentar** para uma postura cronometrada, **Flow** para uma sequência de movimento cronometrada, ou **Reps.** para um exercício contado. Depois introduza os **Segundos** ou as **Repetições**.',

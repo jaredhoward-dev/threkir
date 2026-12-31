@@ -7273,11 +7273,11 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String eventGetDirectionsTo(String label) {
-    return 'Route nach $label';
+    return 'Route zu $label';
   }
 
   @override
-  String get eventGetDirections => 'Route abrufen';
+  String get eventGetDirections => 'Route anzeigen';
 
   @override
   String get eventCouldNotOpenMaps => 'Karten konnten nicht geöffnet werden.';
@@ -7327,7 +7327,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get eventNoPhotosAddHint => 'Füge als Erste(r) eines hinzu.';
 
   @override
-  String get eventWhichRunPhoto => 'Zu welchem Lauf gehört dieses Foto?';
+  String get eventWhichRunPhoto => 'Von welchem Lauf ist dieses Foto?';
 
   @override
   String get eventNoRecentRuns =>
@@ -7566,7 +7566,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get eventNoResults =>
-      'Noch keine Ergebnisse. Reiche deine Zeit nach dem Event ein und andere sehen sie hier.';
+      'Noch keine Ergebnisse. Reiche nach dem Event deine Zeit ein, dann sehen andere sie hier.';
 
   @override
   String get eventResultsLoadFailed =>
@@ -13715,7 +13715,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get eventEditorCategoryHint =>
-      'Wähle die Art des Events – ein Kurs oder Treffen lässt Route, Distanz, Tempo und Rennergebnisse weg.';
+      'Wähle die Art des Events — ein Kurs oder Treffen lässt Route, Distanz, Tempo und Rennergebnisse weg.';
 
   @override
   String get eventEditorMembersOnlyToggle => 'Nur für Mitglieder';
@@ -13805,7 +13805,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get reportReasonInappropriate => 'Unangemessene Inhalte';
 
   @override
-  String get reportReasonImpersonation => 'Identitätsdiebstahl';
+  String get reportReasonImpersonation => 'Identitätstäuschung';
 
   @override
   String get reportReasonOther => 'Sonstiges';
@@ -21762,7 +21762,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get eventFormRepeatEndHint =>
-      'Wo die Reihe endet. Setze eines von beiden oder beides — was zuerst eintritt, gilt. Bleiben beide leer, wiederholt sie sich weiter.';
+      'Wo die Serie endet. Setze eines von beiden oder beides — was zuerst eintritt, gilt. Bleiben beide leer, wiederholt sie sich weiter.';
 
   @override
   String get eventFormErrCount =>

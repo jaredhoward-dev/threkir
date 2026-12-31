@@ -150,6 +150,8 @@ twin the same way so the two surfaces read alike. Both rules are guards
 | club | Clube / Clubes | |
 | event | Evento / Eventos | |
 | RSVP answers | **Eu vou** / Talvez / **Não posso** (`clubEvent.imIn`, `clubEvent.cantMakeIt`, `eventRsvpGoing`, `eventRsvpDeclined`, every help guide) | settled 2026-12-30, phone aligned to web; not "Não posso ir" |
+| update (a post to the club feed) | **novidade** — "Publicar uma novidade", "Publicar novidade" | settled 2026-12-31 (decisions § 3624), both surfaces; never "atualização" |
+| activity discipline (yoga, pilates…) | **Modalidade** (`clubEvent.disciplineLabel`, `eventEditor.discipline`, `session.discipline`) | settled 2026-12-31 (decisions § 3624), both surfaces; never "Disciplina" |
 | gym | **Ginásio** | |
 | nutrition | Nutrição | |
 | log (verb) | Registar | `navLog` |
