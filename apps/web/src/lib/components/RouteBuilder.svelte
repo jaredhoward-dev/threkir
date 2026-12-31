@@ -14,6 +14,7 @@
 	import { osrmProxyFetch } from '#lib/routes/routing.ts';
 	import {
 		type BuiltSegment,
+		fetchRoutingAnswer,
 		segmentFromAnswer,
 		snappedLineFromAnswer,
 		stitchSegments,
@@ -837,7 +838,7 @@
 			}
 			const segKeys = segments.map((s) => segmentCacheKey(s.from, s.to));
 
-			async function fetchSegment(from: TrackPoint, to: TrackPoint, retries = 2): Promise<unknown> {
+			function fetchSegment(from: TrackPoint, to: TrackPoint, retries = 2): Promise<unknown> {
 				const coords = `${from.lng},${from.lat};${to.lng},${to.lat}`;
 				// `radiuses=` caps how far OSRM can reach to find a road for
 				// each waypoint. Default OSRM is "unlimited" — that's how a
@@ -848,32 +849,14 @@
 				// that as a normal segment failure (counted in okSegments).
 				const radius = OSRM_SNAP_RADIUS_M;
 				const path = `/route/v1/foot/${coords}?overview=full&geometries=geojson&radiuses=${radius};${radius}`;
-				for (let attempt = 0; attempt <= retries; attempt++) {
-					// Honor cancellation between retries. Without this check,
-					// a cancelGeneration() call mid-batch had to wait for all
-					// 3 retries × FETCH_TIMEOUT_MS per segment to drain
-					// before the batch-loop check upstream could fire (up to
-					// ~25s of dead-end work per segment). Checking here
-					// short-circuits inside the slow path too.
-					if (currentVersion !== routeVersion) return { code: 'Error' };
-					try {
-						const res = await osrmProxyFetch(path, {
-							signal: AbortSignal.timeout(FETCH_TIMEOUT_MS)
-						});
-						// Same check after the await — the cancel might've
-						// landed while the fetch was in flight.
-						if (currentVersion !== routeVersion) return { code: 'Error' };
-						// Awaited here so a body that is not JSON is retried like
-						// any other failed answer instead of rejecting the batch.
-						if (res.ok) return await res.json();
-						if (attempt < retries) await new Promise((r) => setTimeout(r, 500 * (attempt + 1)));
-					} catch {
-						// Timeouts land here as AbortError; network errors too.
-						if (currentVersion !== routeVersion) return { code: 'Error' };
-						if (attempt < retries) await new Promise((r) => setTimeout(r, 500 * (attempt + 1)));
-					}
-				}
-				return { code: 'Error' };
+				// Cancellation is honoured between and inside retries, so a
+				// cancelGeneration() mid-batch does not wait for every retry
+				// and timeout of every segment to drain.
+				return fetchRoutingAnswer({
+					ask: () => osrmProxyFetch(path, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) }),
+					cancelled: () => currentVersion !== routeVersion,
+					retries,
+				});
 			}
 
 			// Build per-segment results, falling back to a straight line

@@ -457,6 +457,63 @@ test.describe('/routes/new — Route Builder control surface', () => {
 		await expect(flagged.first()).toHaveAttribute('aria-label', /^Waypoint \d+, flagged/);
 	});
 
+	test('one segment answered with plain text is one straight line: the other segments and Save survive', async ({
+		page,
+		mockRoute
+	}) => {
+		// A 200 whose body is not JSON used to reject the whole batch and
+		// clear the route. The middle of three segments is answered that
+		// way here; its neighbours are snapped lines.
+		const middle = '144.975,-37.82;144.98,-37.824';
+		let plainAnswers = 0;
+		await mockRoute(page, '**/route/v1/**', (route) => {
+			const coords = decodeURIComponent(new URL(route.request().url()).pathname.split('/').pop() ?? '');
+			if (coords === middle) {
+				plainAnswers++;
+				return route.fulfill({ status: 200, contentType: 'text/plain', body: 'upstream connect error' });
+			}
+			const [from, to] = coords.split(';').map((pair) => pair.split(',').map(Number));
+			return route.fulfill({
+				status: 200,
+				contentType: 'application/json',
+				body: JSON.stringify({
+					code: 'Ok',
+					routes: [{ geometry: { coordinates: [from, [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2], to] }, distance: 600 }],
+					waypoints: [{ location: from }, { location: to }]
+				})
+			});
+		});
+		await page.route('https://api.open-meteo.com/**', (route) =>
+			route.fulfill({
+				status: 200,
+				contentType: 'application/json',
+				body: JSON.stringify({ elevation: Array(100).fill(10) })
+			})
+		);
+
+		await page.goto('/routes/new');
+		await expect(page.locator('.maplibregl-map')).toBeVisible({ timeout: 10_000 });
+		await waitForRouteBuilder(page);
+		await addWaypoints(page, [
+			{ lng: 144.97, lat: -37.816 },
+			{ lng: 144.975, lat: -37.82 },
+			{ lng: 144.98, lat: -37.824 },
+			{ lng: 144.985, lat: -37.828 }
+		]);
+
+		// Amber, not red, and it counts the two segments that were routed.
+		const notice = page.locator('aside.sidebar').getByTestId('route-builder-routing-notice');
+		await expect(notice).toBeVisible({ timeout: 30_000 });
+		await expect(notice).toContainText('Routed 2 of 3 segments');
+		await expect(page.locator('.routing-error')).toHaveClass(/routing-warning/);
+		await expect(page.getByTestId('route-builder-alert')).toBeEmpty();
+		expect(plainAnswers, 'the plain-text answer was asked for again before giving up').toBeGreaterThanOrEqual(2);
+
+		await expect(page.getByRole('button', { name: /Save Route/ })).toBeEnabled();
+		await expect(page.getByRole('button', { name: 'GPX' })).toBeEnabled();
+		await expect(page.locator('.waypoint-marker')).toHaveCount(4);
+	});
+
 	test('auto-routing fetches only the new segment per added waypoint (cache)', async ({
 		page,
 		mockRoute
