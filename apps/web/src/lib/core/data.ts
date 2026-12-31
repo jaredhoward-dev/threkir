@@ -15484,16 +15484,21 @@ async function replaceGymSets(workoutId: string, sets: GymSetInput[]): Promise<v
 		.delete()
 		.eq('workout_id', workoutId);
 	if (delErr) throw dbError(delErr);
+	const rows = gymSetRows(sets).map((s, i) => ({ ...s, workout_id: workoutId, set_index: i }));
+	if (rows.length === 0) return;
+	const { error: insErr } = await supabase.from(TABLES.gym_sets).insert(rows);
+	if (insErr) throw dbError(insErr);
+}
+
+function gymSetRows(sets: GymSetInput[]) {
 	// Dropped on the key, not the spelling: `gym_sets.exercise_key` is stamped
 	// from `exercise_name` by trigger under a `length >= 1` CHECK, and a name
 	// of one U+0085 trims non-empty while folding to nothing. Dropping first
 	// also keeps `set_index` contiguous — a blank in the middle used to leave a
 	// hole in the numbering the surviving sets are read back by.
-	const rows = sets
+	return sets
 		.filter((s) => namesAnExercise(s.exercise_name))
-		.map((s, i) => ({
-			workout_id: workoutId,
-			set_index: i,
+		.map((s) => ({
 			exercise_name: s.exercise_name.trim(),
 			reps: s.reps ?? null,
 			weight_kg: s.weight_kg ?? null,
@@ -15504,9 +15509,6 @@ async function replaceGymSets(workoutId: string, sets: GymSetInput[]): Promise<v
 			duration_s: s.duration_s ?? null,
 			exercise_id: s.exercise_id ?? null,
 		}));
-	if (rows.length === 0) return;
-	const { error: insErr } = await supabase.from(TABLES.gym_sets).insert(rows);
-	if (insErr) throw dbError(insErr);
 }
 
 /** Postgres unique_violation: an insert under an id that already exists. */
@@ -15523,27 +15525,42 @@ export async function createGymWorkout(input: {
 	metadata?: JsonObject | null;
 	/** its version, for a caller that may have to tell which of its saves landed. */
 	last_modified_at?: string;
+	/** this save's own id, for `id`'s row to be known by later (decisions
+	 * § 3627). A database without them fails with PGRST202, nothing stored. */
+	save_id?: string | null;
 }): Promise<GymWorkout> {
 	const userId = auth.user?.id;
 	if (!userId) throw new Error('Not signed in');
 	const nowIso = new Date().toISOString();
 	markListsStale('history');
+	const row = {
+		...(input.id ? { id: input.id } : {}),
+		title: input.title ?? null,
+		started_at: input.started_at ?? nowIso,
+		duration_s: input.duration_s ?? null,
+		notes: input.notes ?? null,
+		is_public: input.is_public ?? false,
+		// gym_workouts.metadata is NOT NULL default '{}' (20270101_001).
+		// Sending an explicit null bypasses the default and trips a 23502,
+		// so coalesce to an empty bag when the caller omits it.
+		metadata: input.metadata ?? {},
+		last_modified_at: input.last_modified_at ?? nowIso,
+	};
+	if (input.save_id) {
+		const { data: made, error: madeErr } = await supabase.rpc('create_gym_workout', {
+			p_workout: row,
+			p_sets: gymSetRows(input.sets ?? []),
+			p_save_id: input.save_id,
+		});
+		if (madeErr) throw dbError(madeErr);
+		const answer = made as unknown as { status: 'saved' | 'changed' | 'gone'; workout: GymWorkout };
+		// As an insert the server skips answers: it was deleted meanwhile.
+		if (answer.status === 'gone') throw dbError({ code: 'PGRST116', message: 'gym workout deleted' });
+		return answer.workout;
+	}
 	const { data, error } = await supabase
 		.from(TABLES.gym_workouts)
-		.insert({
-			...(input.id ? { id: input.id } : {}),
-			user_id: userId,
-			title: input.title ?? null,
-			started_at: input.started_at ?? nowIso,
-			duration_s: input.duration_s ?? null,
-			notes: input.notes ?? null,
-			is_public: input.is_public ?? false,
-			// gym_workouts.metadata is NOT NULL default '{}' (20270101_001).
-			// Sending an explicit null bypasses the default and trips a 23502,
-			// so coalesce to an empty bag when the caller omits it.
-			metadata: input.metadata ?? {},
-			last_modified_at: input.last_modified_at ?? nowIso,
-		})
+		.insert({ ...row, user_id: userId })
 		.select('*')
 		.single();
 	if (error && input.id && isDuplicateKeyError(error)) {
@@ -15656,7 +15673,7 @@ export async function discardGymDraft(id: string, choice: DeleteChoice): Promise
 	if (held.status !== 'gone' && !hasSessionDraft(held.copy.row.metadata)) {
 		throw new GymDraftFinishedError();
 	}
-	return deleteGymWorkout(id, choice);
+	return discardGymSession(id, choice);
 }
 
 export class GymDraftFinishedError extends Error {}
@@ -15697,6 +15714,20 @@ export async function deleteGymWorkout(
 ): Promise<DeleteOutcome> {
 	markListsStale('history');
 	return deleteItem('gym_workout', id, choice, () => removeLiveGymWorkout(id));
+}
+
+/// Discards a session whose first save may still be on its way: that save is
+/// refused, with Recently deleted off too (decisions § 3627).
+export async function discardGymSession(
+	id: string,
+	choice: DeleteChoice = 'unasked',
+): Promise<DeleteOutcome> {
+	markListsStale('history');
+	return deleteItem('gym_workout', id, choice, async () => {
+		const { error } = await supabase.rpc('discard_gym_session', { p_id: id });
+		if (error?.code === 'PGRST202') await removeLiveGymWorkout(id);
+		else if (error) throw dbError(error);
+	});
 }
 
 /// Takes the row out of the history and leaves any copy in Recently deleted.

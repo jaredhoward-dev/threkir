@@ -5,6 +5,7 @@ import type { JsonObject } from '#lib/types.ts';
 import { mergeGymWorkout, sameGymSets, type GymWorkoutCopy, type MergeSet } from './gym_workout_merge';
 import {
 	saveGymEdit,
+	sendGymCreate,
 	sessionStillWanted,
 	type GymEdit,
 	type GymEditServer,
@@ -90,9 +91,12 @@ class Account implements GymEditServer {
 		return { status: 'saved' as const, copy: stored, landed: landed() };
 	}
 	/// What `createGymWorkout` does: an id that is taken is left as it is.
-	create(c: GymWorkoutCopy, at: string) {
+	create(c: GymWorkoutCopy, at: string, saveId: string | null = null) {
+		if (this.older && saveId) throw Object.assign(new Error('no such function'), { code: 'PGRST202' });
 		const land = () => {
-			if (!this.held) this.put(c, at);
+			if (this.held) return;
+			this.put(c, at);
+			if (saveId) this.#stored.push(saveId);
 		};
 		if (this.drop) {
 			if (this.delayed) this.late = land;
@@ -339,8 +343,7 @@ async function firstSave(account: Account, e: GymEdit) {
 	const again = e.trail.created.length > 0;
 	if (!again) e.from = e.local;
 	const at = account.stamp();
-	e.trail.created.push({ ...e.local, at });
-	account.create(e.local, at);
+	await sendGymCreate(e.trail, { ...e.local, at }, async (id) => account.create(e.local, at, id));
 	return again ? saveGymEdit(account, 'w', e) : null;
 }
 
@@ -361,6 +364,39 @@ test('of several first saves, the one stored is what the next is an edit of', as
 		assert.deepEqual(show(account.held!.sets), ['Squat 5', 'Squat 8'], `${landed}`);
 		assert.equal(saved!.keptBoth, false);
 	}
+});
+
+test('the first save the account names is the one, whatever another device wrote on it', async () => {
+	for (const older of [false, true]) {
+		const account = new Account();
+		account.older = older;
+		const e = edit(copy([]), copy(squats(5, 9)), null);
+		account.loseAnswer = true;
+		await assert.rejects(firstSave(account, e));
+		account.loseAnswer = false;
+		account.drop = true;
+		e.local = copy(squats(5, 8));
+		await assert.rejects(firstSave(account, e));
+		account.drop = false;
+		account.put(copy(squats(5, 9, 7)));
+		const saved = await firstSave(account, e);
+		// An older database names none, so the corrected set stays, and it is said.
+		assert.deepEqual(show(account.held!.sets), show(squats(...(older ? [5, 9, 7, 8] : [5, 8, 7]))));
+		assert.equal(saved!.keptBoth, older);
+		assert.deepEqual(e.trail.created.map((c) => typeof c.saveId), Array(3).fill(older ? 'object' : 'string'));
+	}
+});
+
+test('a first save made again after a delete for good keeps every set', async () => {
+	const account = new Account();
+	const e = edit(copy([]), copy(squats(5)), null);
+	account.loseAnswer = true;
+	await assert.rejects(firstSave(account, e));
+	account.loseAnswer = false;
+	await account.bringBack('w', { ...e.local.row, started_at: 's' });
+	e.local = copy(squats(5, 6));
+	await saveGymEdit(account, 'w', e);
+	assert.deepEqual(show(account.held!.sets), ['Squat 5', 'Squat 6']);
 });
 
 test('a save taken back before its answer came does not return', async () => {

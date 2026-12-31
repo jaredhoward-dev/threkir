@@ -25,8 +25,9 @@ function body(name: string): string {
 }
 
 test('a row is created, updated or deleted only inside a turn', () => {
-	const calls = [...src.matchAll(/await (?:row\.save|deleteGymWorkout|removeLiveGymWorkout)\(|inTurn\(\(\) => row\.save\(/g)];
+	const calls = [...src.matchAll(/await (?:saveRow|discardGymSession|removeLiveGymWorkout)\(|inTurn\(\(\) => saveRow\(/g)];
 	assert.equal(calls.length, 6, 'a new writer must take a turn too: add it here');
+	assert.equal(src.match(/row\.save\(/g)?.length, 1, 'only saveRow writes the row, and then forgets the copy kept for a reload');
 	for (const name of ['durableSave', 'discardSession', 'finish', 'settleLateSave']) {
 		assert.ok(body(name).includes('inTurn('), `${name} writes outside the queue`);
 	}
@@ -35,9 +36,7 @@ test('a row is created, updated or deleted only inside a turn', () => {
 test('every save goes to the row whose id was chosen up front', () => {
 	assert.equal(src.match(/createGymWorkout\(\{/g)?.length, 1, 'a second create is a second row');
 	const create = src.slice(src.indexOf('create: async (id, fields)'), src.indexOf('update: writeOver'));
-	assert.match(create, /await createGymWorkout\(\{ id, /);
-	const noted = create.indexOf('trail.created.push(');
-	assert.ok(noted >= 0 && noted < create.indexOf('await '), 'each first save is noted before it leaves: any may be the one stored');
+	assert.match(create, /await sendGymCreate\(\s*trail,\s*made,\s*\(save_id\) =>\s*createGymWorkout\(\{ id, save_id, [^}]*\}\),\s*keepForReload,/);
 	assert.match(src, /update: writeOver,/);
 	assert.match(body('writeOver'), /saveGymEdit\(gymEditServer, id, \{/, 'over the version read, never by id alone');
 });
@@ -60,8 +59,8 @@ test('a draft save that was passed while stalled undoes what it wrote late', () 
 	assert.match(body('writeDraft'), /finally \{\s*if \(turn\.overtaken\(\)\) void settleLateSave\(created\);/);
 	assert.ok(body('finish').includes('finishedWrite = fields'), 'the finish is kept to write again');
 	const settle = body('settleLateSave');
-	assert.ok(settle.includes('if (finishedWrite) await row.save(finishedWrite);'));
-	assert.ok(settle.includes("else if (discardedForGood) await deleteGymWorkout(row.id, 'for_good');"));
+	assert.ok(settle.includes('if (finishedWrite) await saveRow(finishedWrite);'));
+	assert.ok(settle.includes("else if (discardedForGood) await discardGymSession(row.id, 'for_good');"));
 	assert.match(
 		body('discardSession'),
 		/=== 'trashed'\) \{\s*discardedToTrash = true;\s*toastMovedToTrash\([^)]*\);\s*\} else discardedForGood = true;/,
@@ -96,7 +95,7 @@ test('a discard reads the workout first and leaves one finished elsewhere', () =
 	const discard = body('discardSession');
 	const read = discard.indexOf('gymEditServer.save(row.id, null, {}, null)');
 	const kept = discard.indexOf('!hasSessionDraft(held.copy.row.metadata)');
-	const gone = discard.indexOf('await deleteGymWorkout(row.id)');
+	const gone = discard.indexOf('await discardGymSession(row.id)');
 	assert.ok(read >= 0 && kept > read && gone > kept);
 });
 

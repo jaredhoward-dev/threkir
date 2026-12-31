@@ -72,7 +72,7 @@ export interface GymTrail {
 		keptBoth: boolean;
 	} | null;
 	/// Every first save sent, oldest first: any one of them may be the one the
-	/// account made the workout from.
+	/// account made the workout from, and its id says which (decisions § 3627).
 	created: GymCreateSent[];
 }
 
@@ -89,8 +89,8 @@ export async function saveGymEdit(
 	let broughtBack = false;
 	let landed: readonly string[] | null = null;
 	let noted = true;
-	const ids = () => sent.flatMap((c) => c.saveId ?? []);
-	const over = (was: GymWorkoutCopy, mine: GymWorkoutCopy, theirs: GymWorkoutCopy) => {
+	const ids = () => [...(next ? [] : trail.created), ...sent].flatMap((c) => c.saveId ?? []);
+	const over = (was: GymWorkoutCopy | null, mine: GymWorkoutCopy, theirs: GymWorkoutCopy) => {
 		const merged = mergeGymWorkout(was, mine, theirs);
 		keptBoth ||= merged.keptBoth;
 		return merged.copy;
@@ -121,9 +121,11 @@ export async function saveGymEdit(
 		// Nothing stored since the last one went out: it may still arrive.
 		const awaited = sent.length > 0 && base?.row.last_modified_at === held.row.last_modified_at;
 		if (!base || !next) {
-			const made = trail.created.length ? landedGymCreate(trail.created, held, held.row.last_modified_at) : null;
-			next = over(made?.base ?? from, local, held);
-			keptBoth ||= made?.unsure ?? false;
+			const made = trail.created.length
+				? landedGymCreate(trail.created, held, held.row.last_modified_at, landed)
+				: { base: from, unsure: false };
+			next = over(made.base, local, held);
+			keptBoth ||= made.unsure;
 		} else if (!sameVersion(base, held)) {
 			const before = sentGymBase(base, sent, held, landed);
 			next = over(before.base, next, held);
@@ -166,6 +168,28 @@ export async function saveGymEdit(
 		}
 	}
 	throw new Error('gym workout keeps changing');
+}
+
+/// Sends a first save under an id of its own, noted in `trail` before it
+/// leaves. A database from before those ids refuses it unread, so it goes again
+/// without one: noted first, since that one may be stored with its answer lost.
+export async function sendGymCreate(
+	trail: GymTrail,
+	made: GymWorkoutCopy & { at: string },
+	send: (saveId: string | null) => Promise<unknown>,
+	noted: () => void = () => {},
+): Promise<void> {
+	const at = trail.created.length;
+	for (const saveId of [crypto.randomUUID() as string, null]) {
+		trail.created[at] = { ...made, saveId };
+		noted();
+		try {
+			await send(saveId);
+			return;
+		} catch (e) {
+			if (!saveId || (e as { code?: unknown }).code !== 'PGRST202') throw e;
+		}
+	}
 }
 
 /// Older apps stamp the row before they replace its sets.

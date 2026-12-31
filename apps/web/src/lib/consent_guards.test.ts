@@ -764,3 +764,11 @@ test('/cookie-notice says water is kept on the account, and names every water ke
 	const keys = new Set([...code.matchAll(/`(water_[a-z]+)_\$\{/g)].map((m) => m[1]));
 	assert.deepEqual([...keys], ['water_ml', 'water_queue'], 'a new water key needs its own row on /cookie-notice');
 });
+
+test('/cookie-notice names the gym session kept for a reload', () => {
+	const key = read('src/lib/gym/pending_first_save.ts').match(/`(gym_[a-z_]+_)\$\{/)?.[1];
+	assert.ok(key, 'the key is no longer built here: re-anchor');
+	const row = read('src/routes/cookie-notice/+page.svelte').match(new RegExp(`<tr><td>${key}.*?</tr>`))?.[0] ?? '';
+	assert.match(row, /sessionStorage/);
+	assert.match(row, /Until the tab is closed/);
+});

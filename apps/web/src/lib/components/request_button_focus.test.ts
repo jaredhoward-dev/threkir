@@ -45,7 +45,7 @@ ${[
 	'createFoodEntry',
 	'fetchFoodHistory',
 	'createGymWorkout',
-	'deleteGymWorkout',
+	'discardGymSession',
 	'removeLiveGymWorkout',
 	'updateNutritionPlan',
 	'createNutritionPlan',
@@ -66,6 +66,7 @@ const STUBS: [RegExp, string][] = [
 	[/i18n\/error_copy\.ts$/, 'export const errorCopy = (e) => String(e?.message ?? e);'],
 	[/core\/data\.ts$/, DATA],
 	[/stores\/auth\.svelte\.ts$/, "export const auth = { user: { id: 'me' }, loggedIn: true };"],
+	[/core\/browser_storage\.ts$/, 'export const sessionStore = () => globalThis.tab;'],
 	[/stores\/toast\.svelte\.ts$/, 'export const showToast = () => {};'],
 	[/settings\/moved_to_trash_toast\.ts$/, 'export const toastMovedToTrash = () => {};'],
 	[/stores\/modality_visibility\.svelte\.ts$/, 'export const noteModalityData = () => {};'],
@@ -89,6 +90,14 @@ interface Bundle {
 	unmount(app: object): Promise<void>;
 	Page: unknown;
 }
+
+const tab = {
+	data: new Map<string, string>(),
+	getItem: (k: string) => tab.data.get(k) ?? null,
+	setItem: (k: string, v: string) => void tab.data.set(k, v),
+	removeItem: (k: string) => void tab.data.delete(k),
+};
+(globalThis as unknown as { tab: typeof tab }).tab = tab;
 
 const world = globalThis as unknown as { answers: Record<string, Answer> };
 let bundle: Bundle;
@@ -245,12 +254,58 @@ test('a Finish pressed again before the page changes writes nothing more', async
 	assert.equal(finished, 1);
 });
 
+test('a session reloaded before its first save was answered goes on as the same workout', async () => {
+	const ids: unknown[] = [];
+	const lost = async (input: unknown) => {
+		ids.push((input as { id: string }).id);
+		throw new Error('answer lost');
+	};
+	await open('GymSessionRunner', runner([step(0), step(1)]), { createGymWorkout: lost });
+	await press(testid('gym-step-complete'));
+	await press(testid('gym-session-discard'));
+	await press(testid('gym-leave-keep-draft'));
+	const { keptFirstSave } = await import('#lib/gym/pending_first_save.ts');
+	const pending = keptFirstSave('me', 'r', tab as unknown as Storage);
+	assert.equal(pending?.id, ids[0]);
+
+	await bundle.unmount(app!);
+	const stored = { row: { ...pending!.created[0].row, last_modified_at: 'v1' }, sets: pending!.created[0].sets };
+	const saves: unknown[][] = [];
+	await open('GymSessionRunner', { ...runner([step(0), step(1)]), pending }, {
+		createGymWorkout: lost,
+		gymEditSave: async (...args) => {
+			saves.push(args);
+			return { status: args[1] ? 'saved' : 'changed', copy: stored, landed: [pending!.created[0].saveId] };
+		},
+	});
+	await press(testid('gym-step-complete'));
+	await press(testid('gym-session-finish-save'));
+	assert.deepEqual(new Set(saves.map((s) => s[0])), new Set(ids), 'one id, before the reload and after');
+	assert.equal(ids.length, 1, 'a workout already stored is not made again');
+	assert.equal((saves.at(-1)![3] as unknown[]).length, 2, 'with the set logged since');
+	assert.equal(keptFirstSave('me', 'r', tab as unknown as Storage), null, 'answered, so there is nothing to take up');
+});
+
+test('a discarded session is not taken up by a reload', async () => {
+	await open('GymSessionRunner', runner([step(0), step(1)]), {
+		createGymWorkout: async () => Promise.reject(new Error('answer lost')),
+		gymEditSave: async () => ({ status: 'gone' }),
+		discardGymSession: async () => 'deleted',
+	});
+	await press(testid('gym-step-complete'));
+	await press(testid('gym-session-discard'));
+	await press(testid('gym-leave-keep-draft'));
+	assert.equal(tab.data.size, 1);
+	await press(testid('gym-leave-discard'));
+	assert.equal(tab.data.size, 0);
+});
+
 test('the session Discard is sent once', async () => {
 	const write = failing();
 	await open('GymSessionRunner', runner([step(0), step(1)]), {
 		createGymWorkout: async () => {},
 		gymEditSave: write.answer,
-		deleteGymWorkout: write.answer,
+		discardGymSession: write.answer,
 	});
 	await press(testid('gym-step-complete'));
 	await press(testid('gym-session-discard'));
