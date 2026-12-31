@@ -157,12 +157,6 @@ export const REGISTERED = [
 	},
 	{
 		kind: 'ops',
-		key: 'apps/web/src/lib/coach/assist/handler.ts:handleCoachAssist|apps/web/src/lib/core/data.ts:isActiveCoachOf',
-		reason:
-			'Not a shared helper. Both find the active coaching link between a coach and an athlete. `isActiveCoachOf` is the browser question "am I this runner\'s coach", answered from the auth store; the assist handler runs in a Lambda with no auth store, reads the link\'s `ai_assist_consent_version` and `accepted_at` because the athlete\'s per-link consent and the thread window hang off it, and answers each failure with an HTTP status.',
-	},
-	{
-		kind: 'ops',
 		key: 'apps/web/src/lib/i18n/vite_plugin.ts:i18nAreaCatalogues|apps/web/src/lib/learn/vite_plugin.ts:learnGuides',
 		reason:
 			'Not a shared helper. Both are Vite plugins that drop their virtual module when a file is added or removed, and two `watcher.on` calls are how Vite spells that. One builds the per-area catalogues from the locale files, the other the guide index from the markdown; they share no output, no cache and no file set.',
