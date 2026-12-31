@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"strings"
 
 	"github.com/jaredhoward-dev/threkir/apps/job_worker/internal/schema"
 )
@@ -140,12 +141,22 @@ func (c *SupabaseClient) GetDataExportJob(ctx context.Context, exportJobID strin
 // `error_code` is cleared because the start may be over a failure the worker
 // recorded: the outcome write sets a code only when it fails, so a rebuild
 // that succeeded would end `ready` still carrying the old one.
+//
+// A start that data_export_jobs_one_in_flight refuses is false too: the owner
+// asked again after the handler read their newest request, and that open row
+// is the export they will be shown.
 func (c *SupabaseClient) MarkDataExportRunning(ctx context.Context, exportJobID, startedAt string) (bool, error) {
-	return c.patchDataExportJob(ctx, exportJobID, exportStartableFilter, map[string]any{
+	started, err := c.patchDataExportJob(ctx, exportJobID, exportStartableFilter, map[string]any{
 		"status":     "running",
 		"started_at": startedAt,
 		"error_code": nil,
 	})
+	var hErr *HTTPError
+	if errors.As(err, &hErr) && hErr.StatusCode == http.StatusConflict &&
+		strings.Contains(hErr.Body, "23505") && strings.Contains(hErr.Body, "data_export_jobs_one_in_flight") {
+		return false, nil
+	}
+	return started, err
 }
 
 // PostgREST `or` filters over the states a write may replace. A start mirrors
