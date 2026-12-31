@@ -8,10 +8,10 @@
 -- activity_kind), so the export's format gets one: export_format, copied from
 -- data_export_jobs.format by the three functions that write these rows.
 --
--- No CHECK: only these SECURITY DEFINER functions write the column, the value
--- comes from a column that has one (data_export_jobs_format_check), and every
--- reader shows the unnamed line for a null or a value it does not know. Rows
--- written before this keep null and their unnamed line.
+-- The CHECK names the three formats data_export_jobs_format_check allows, so
+-- the column is bounded like every other free-text column a client can read
+-- (free_text_caps_test.sql). Every reader still shows the unnamed line for a
+-- null. Rows written before this keep null and their unnamed line.
 --
 -- The function bodies are 20270607_001's, 20280224100000's and
 -- 20280423100200's with the one column added. `create or replace` keeps the
@@ -19,8 +19,15 @@
 --
 -- Locks (docs/backend/migration_locks.md): a nullable column with no default
 -- is a catalogue change, a brief ACCESS EXCLUSIVE with no rewrite and no scan.
+-- The CHECK is added NOT VALID, so it scans nothing here; 20280803100100
+-- validates it in its own file.
 
 alter table public.notifications add column export_format text;
+
+alter table public.notifications
+  add constraint notifications_export_format_check
+  check (export_format is null or export_format in ('csv', 'gpx', 'backup'))
+  not valid;
 
 comment on column public.notifications.export_format is
   'The format (data_export_jobs.format: csv, gpx or backup) of the export a '

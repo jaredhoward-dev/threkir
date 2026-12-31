@@ -580,7 +580,7 @@ create table notifications (
 );
 ```
 
-`export_format` (migration `20280803100000`, decisions § 3618) is the `data_export_jobs.format` (`csv`, `gpx` or `backup`) of the export a `data_export_ready`, `data_export_failed` or `data_export_expired` row is about, copied by `notify_data_export_ready()`, `notify_data_export_failed()` (which the stalled and lost-job paths call) and `expire_stale_export_jobs()`. It has no CHECK: only those SECURITY DEFINER functions write it, from a column that has one, and every reader (the worker's `exportNoticeLine`, web's `social/export_notice.ts`, the phone's `export_notice.dart`) shows the unnamed line for null or a value it does not know. Rows written before the migration keep null. Pinned by `notifications_export_format_test.sql` (9 assertions).
+`export_format` (migration `20280803100000`, decisions § 3618) is the `data_export_jobs.format` (`csv`, `gpx` or `backup`) of the export a `data_export_ready`, `data_export_failed` or `data_export_expired` row is about, copied by `notify_data_export_ready()`, `notify_data_export_failed()` (which the stalled and lost-job paths call) and `expire_stale_export_jobs()`. It has `notifications_export_format_check` allows `csv`, `gpx`, `backup` or null (added NOT VALID, validated by `20280803100100`); only those SECURITY DEFINER functions write it, and every reader (the worker's `exportNoticeLine`, web's `social/export_notice.ts`, the phone's `export_notice.dart`) shows the unnamed line for null or a value it does not know. Rows written before the migration keep null. Pinned by `notifications_export_format_test.sql` (9 assertions).
 
 `refunded` (migration `20270725000002`) is set only on an `event_cancel` row, by `notify_event_cancel`, when the recipient held a `paid` / `partially_refunded` `event_orders` row on the cancelled occurrence. It means the refund is **being issued** (events-cancel records the exception before it calls Stripe), not that it has landed, and every rail — the web and mobile inbox, email, web push, native push — renders it as "your payment is being refunded". Since the same migration the `event_cancel` row also carries `event_instance_start`.
 
@@ -2880,10 +2880,10 @@ grant  execute on function public.<fn>(<args>) to authenticated;   -- and/or ser
 
 Add `authenticated` to the revoke list when no client role should hold it at all
 (the `cleanup_*` / `enqueue_*` cron family, and helpers only a SECURITY DEFINER
-trigger calls). 503 migrations write a function-level `from public, anon` revoke
-today (478 as `revoke execute`, 37 as `revoke all`); it is the house form for
+trigger calls). 504 migrations write a function-level `from public, anon` revoke
+today (479 as `revoke execute`, 37 as `revoke all`); it is the house form for
 exactly this reason, and `check_migration_function_revoke_noop.mjs` is what
-keeps it — it replays all 1197 migrations in version order and fails the PR on
+keeps it — it replays all 1199 migrations in version order and fails the PR on
 any EXECUTE revoke that leaves the other channel at its image-dependent
 default, in either direction. **Those four figures are derived, not typed**: the
 guard prints them and `check_migration_function_revoke_noop.test.mjs` asserts

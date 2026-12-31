@@ -299,6 +299,13 @@ export const PAIRS = [
 		],
 	},
 	{
+		tableColumn: 'notifications.export_format',
+		clients: [
+			{ file: 'apps/web/src/lib/social/export_notice.ts', decl: 'EXPORT_NAME_KEYS', shape: 'keys' },
+			{ file: 'apps/mobile_android/lib/export_notice.dart', decl: 'exportName', shape: 'switch' },
+		],
+	},
+	{
 		tableColumn: 'data_export_jobs.status',
 		// `none` (no job on record) and `stalled` (a running job past its own
 		// deadline) are CLIENT states, not column values — the row cannot hold
