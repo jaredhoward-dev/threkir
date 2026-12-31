@@ -4,6 +4,7 @@ import { readCount, readMaybeRow } from '../fixtures/db-read';
 import { getAdminClient } from '../fixtures/local-supabase';
 import { deleteEvent, insertEvent } from '../fixtures/simulate';
 import { USER_A, USER_B } from '../fixtures/users';
+import { openEventActions } from '../fixtures/event-actions';
 
 /**
  * The unpaid waitlist on a PAID occurrence (migration 20270726000002,
