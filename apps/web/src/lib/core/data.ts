@@ -29,7 +29,16 @@ import { saveImportedRow, type AlreadyHere, type NearRunRule } from './imported_
 import { saveRunEdit, type RunEditFields, type RunEditOutcome } from './run_edit_cas';
 import { markListsStale } from './list_freshness';
 import { stripHeartRate } from './heart_rate_consent';
-import { attachTrackWhereNone, sendTrack, storedTrackIsGone } from './run_track_attach';
+import {
+	attachTrackWhereNone,
+	mapFitsRun,
+	repairTrack,
+	sendTrack,
+	SMALLEST_TRACK_BYTES,
+	storedTrackIsCorrupt,
+	storedTrackIsGone,
+	type RunFigures,
+} from './run_track_attach';
 import { fillHeartRateWhereNone, type FileHeartRate } from './run_heart_rate';
 import type { EmbeddedBestColumn } from '../integrations/garmin-fit';
 import {
@@ -2202,8 +2211,82 @@ async function uploadRunTrack(
 	}
 }
 
+/// The file run [runId] keeps its map in, as the folder's list has it, or null
+/// when the list does not.
+async function listedTrack(userId: string, runId: string): Promise<{ size: number | null; at: string | null } | null> {
+	const name = `${runId}.json.gz`;
+	const { data, error } = await supabase.storage.from(BUCKETS.runs).list(userId, { search: name, limit: 1 });
+	if (error) throw new Error(error.message);
+	const file = data.find((f) => f.name === name);
+	return file ? { size: listedBytes(file), at: file.updated_at ?? null } : null;
+}
+
+function listedBytes(file: { metadata?: Record<string, unknown> | null }): number | null {
+	return typeof file.metadata?.size === 'number' ? file.metadata.size : null;
+}
+
+/// The map run [runId] names at [url]: its points, or why there are none.
+/// Throws when that is not known: the file did not load, or this browser cannot
+/// unpack one. The phone's `ApiClient._storedMap` has the same rule.
+async function readStoredMap(
+	userId: string,
+	runId: string,
+	url: string,
+	named: () => Promise<boolean>,
+): Promise<{ points: { bpm?: number | null }[] } | { lost: 'gone' | 'corrupt'; at: string | null }> {
+	const own = url === `${userId}/${runId}.json.gz`;
+	const { data: stored, error } = await supabase.storage.from(BUCKETS.runs).download(url);
+	if (error || !stored) {
+		const gone = await storedTrackIsGone(error, {
+			own,
+			listed: async () => (await listedTrack(userId, runId)) !== null,
+			named,
+		});
+		if (gone) return { lost: 'gone', at: null };
+		throw error ? dbError(error) : new Error('No data');
+	}
+	let unread: unknown = new Error('track is not a list');
+	try {
+		const points: unknown = await readTrackFile(stored);
+		if (Array.isArray(points)) return { points };
+	} catch (err) {
+		unread = err;
+	}
+	// Throws in a browser that can unpack nothing.
+	await readTrackFile(new Blob([(await gzipBytes(new TextEncoder().encode('[]'))) as BlobPart]));
+	const listed = own ? await listedTrack(userId, runId) : null;
+	if (listed === null || !storedTrackIsCorrupt(stored.size, listed)) throw unread;
+	return { lost: 'corrupt', at: listed.at };
+}
+
+/// The ids of the runs whose map file is in the account's folder and big enough
+/// to be one, for an import to tell which maps to look at. Null when the folder
+/// was not read to the end.
+export async function fetchStoredMapIds(): Promise<ReadonlySet<string> | null> {
+	const userId = auth.user?.id;
+	if (!userId) return null;
+	const ids = new Set<string>();
+	const limit = 1000;
+	for (let offset = 0; ; offset += limit) {
+		const { data, error } = await supabase.storage
+			.from(BUCKETS.runs)
+			.list(userId, { limit, offset, sortBy: { column: 'name', order: 'asc' } });
+		if (error) {
+			console.warn('the stored maps were not listed', error.message);
+			return null;
+		}
+		for (const file of data) {
+			const id = /^([^.]+)\.json\.gz$/.exec(file.name)?.[1];
+			if (id && (listedBytes(file) ?? SMALLEST_TRACK_BYTES) >= SMALLEST_TRACK_BYTES) ids.add(id);
+		}
+		if (data.length < limit) return ids;
+	}
+}
+
 /// Give a run that was saved without its map the track an import found for it
-/// later, and the bests read from it where it has none. Heart rate is kept only
+/// later, and the bests read from it where it has none. With `recorded`, the
+/// figures the track goes with, a run whose stored map is gone or corrupt is
+/// given it too (decisions § 3626). Heart rate is kept only
 /// with consent, as in `saveRun`. False when the
 /// run has a map by now or is gone, and 'shown' when it was given the map and
 /// people other than the runner can see the run. Throws when the track did not land, so the
@@ -2213,6 +2296,7 @@ export async function attachRunTrack(
 	input: {
 		track: Array<{ lat: number; lng: number; ele?: number; ts?: string; bpm?: number }>;
 		embedded_bests?: Partial<Record<EmbeddedBestColumn, number>>;
+		recorded?: RunFigures;
 	},
 ): Promise<boolean | 'shown'> {
 	const userId = auth.user?.id;
@@ -2225,11 +2309,28 @@ export async function attachRunTrack(
 	const bucket = supabase.storage.from(BUCKETS.runs);
 	const bests = { ...input.embedded_bests };
 	let shown = false;
+	let fits = false;
+	const upload = async (replace: boolean): Promise<'stored' | 'taken'> => {
+		const error = await sendTrack(gzipped, () =>
+			bucket.upload(path, new Blob([gzipped as BlobPart], { type: 'application/gzip' }), {
+				contentType: 'application/gzip',
+				upsert: replace,
+			}),
+		);
+		if (!error) return 'stored';
+		if (!replace && (error as { statusCode?: unknown }).statusCode === '409') return 'taken';
+		throw new Error(error.message);
+	};
+	const remove = async () => {
+		await bucket.remove([path]);
+	};
 	const attached = await attachTrackWhereNone({
 		row: async () => {
 			const { data, error } = await supabase
 				.from(TABLES.runs)
-				.select('track_url, fastest_5k_s, fastest_10k_s, fastest_half_marathon_s, fastest_marathon_s')
+				.select(
+					'track_url, source, started_at, duration_s, distance_m, distance_recorded_m:metadata->distance_recorded_m, is_public, followers_only, fastest_5k_s, fastest_10k_s, fastest_half_marathon_s, fastest_marathon_s',
+				)
 				.eq('id', runId)
 				.eq('user_id', userId)
 				.maybeSingle();
@@ -2238,19 +2339,17 @@ export async function attachRunTrack(
 			for (const best of Object.keys(bests) as EmbeddedBestColumn[]) {
 				if (data[best] !== null) delete bests[best];
 			}
-			return data.track_url === null ? 'no_map' : 'mapped';
+			if (data.track_url === null) return 'no_map';
+			// A recompute here keeps the distance the run came with.
+			const { distance_recorded_m: before } = data;
+			fits =
+				data.track_url === path &&
+				input.recorded !== undefined &&
+				mapFitsRun({ ...data, distances_m: [data.distance_m, typeof before === 'number' ? before : null] }, input.recorded);
+			shown = data.is_public === true || data.followers_only === true;
+			return 'mapped';
 		},
-		upload: async (replace) => {
-			const error = await sendTrack(gzipped, () =>
-				bucket.upload(path, new Blob([gzipped as BlobPart], { type: 'application/gzip' }), {
-					contentType: 'application/gzip',
-					upsert: replace,
-				}),
-			);
-			if (!error) return 'stored';
-			if (!replace && (error as { statusCode?: unknown }).statusCode === '409') return 'taken';
-			throw new Error(error.message);
-		},
+		upload,
 		storedAt: async () => {
 			const { data, error } = await bucket.list(userId, { search: name, limit: 1 });
 			if (error) throw new Error(error.message);
@@ -2269,17 +2368,49 @@ export async function attachRunTrack(
 			shown = data.some((r) => r.is_public === true || r.followers_only);
 			return data.length > 0;
 		},
-		remove: async () => {
-			await bucket.remove([path]);
-		},
+		remove,
 	});
-	return attached && shown ? 'shown' : attached;
+	if (attached || !fits) return attached && shown ? 'shown' : attached;
+	const named = async () => {
+		const { data, error } = await supabase
+			.from(TABLES.runs)
+			.select('track_url')
+			.eq('id', runId)
+			.eq('user_id', userId)
+			.maybeSingle();
+		if (error) throw dbError(error);
+		return data?.track_url === path;
+	};
+	let readAt: string | null = null;
+	const repaired = await repairTrack({
+		map: async () => {
+			const map = await readStoredMap(userId, runId, path, named);
+			if ('points' in map) return 'good';
+			readAt = map.at;
+			return map.lost;
+		},
+		unchanged: async () => (await listedTrack(userId, runId))?.at === readAt,
+		upload,
+		named,
+		remove,
+	});
+	if (repaired && Object.keys(bests).length > 0) {
+		const { error } = await supabase.from(TABLES.runs).update(bests).eq('id', runId).eq('user_id', userId);
+		if (error) console.warn('the bests of a map put back were not saved', error.message);
+	}
+	return repaired && shown ? 'shown' : repaired;
 }
 
 /// Give a run already on the account the heart rate of a file matched to it,
 /// where it has none. True when it was given some. The phone's
 /// `attachImportedHrSeries` and `_giveAverageHeartRate` have the same rule.
-export async function fillRunHeartRate(runId: string, file: FileHeartRate): Promise<boolean> {
+/// [putBack] is called when the run's own map is lost, and answers whether the
+/// one it put there has heart rate.
+export async function fillRunHeartRate(
+	runId: string,
+	file: FileHeartRate,
+	putBack?: () => Promise<boolean>,
+): Promise<boolean> {
 	const userId = auth.user?.id;
 	if (!userId) throw new Error('Not authenticated');
 	const name = `${runId}.hr.json.gz`;
@@ -2309,24 +2440,9 @@ export async function fillRunHeartRate(runId: string, file: FileHeartRate): Prom
 			trackHasHeartRate: async () => {
 				const url = (await read())?.track_url;
 				if (!url) return false;
-				const { data: stored, error } = await bucket.download(url);
-				if (error || !stored) {
-					const mapName = `${runId}.json.gz`;
-					const gone = await storedTrackIsGone(error, {
-						own: url === `${userId}/${mapName}`,
-						listed: async () => {
-							const { data, error } = await bucket.list(userId, { search: mapName, limit: 1 });
-							if (error) throw new Error(error.message);
-							return data.some((f) => f.name === mapName);
-						},
-						named: async () => (await read())?.track_url === url,
-					});
-					if (gone) return false;
-					throw error ? dbError(error) : new Error('No data');
-				}
-				const track: unknown = await readTrackFile(stored);
-				if (!Array.isArray(track)) throw new Error('track is not a list');
-				return track.some((p) => p?.bpm != null);
+				const map = await readStoredMap(userId, runId, url, async () => (await read())?.track_url === url);
+				if ('lost' in map) return (await putBack?.()) ?? false;
+				return map.points.some((p) => p?.bpm != null);
 			},
 			giveAverage: async () => {
 				const kept = await changeRunMetadata(runId, (metadata) => {

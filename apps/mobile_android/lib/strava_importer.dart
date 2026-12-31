@@ -205,7 +205,9 @@ class StravaArchive {
   /// Throws [ImportRefused] when it is not a Strava archive.
   ///
   /// A known row in [withoutMap] is a run here with no map: its file is read
-  /// for one ([StravaArchiveBatch.mapsFound]).
+  /// for one ([StravaArchiveBatch.mapsFound]). So is that of one in
+  /// [unsureMap], a run without heart rate whose map may not be readable, when
+  /// the row states heart rate; it is not named as a map that could not be read.
   ///
   /// [userId] is the account the runs are for, null when signed out.
   static Future<StravaArchive> open(
@@ -214,6 +216,7 @@ class StravaArchive {
     int startRow = 0,
     Set<String> knownIds = const {},
     Set<String> withoutMap = const {},
+    Set<String> unsureMap = const {},
     List<TimedEffort> efforts = const [],
     List<TimedEffort> stravaEfforts = const [],
   }) async {
@@ -228,6 +231,7 @@ class StravaArchive {
         startRow: startRow,
         knownIds: knownIds,
         withoutMap: withoutMap,
+        unsureMap: unsureMap,
         efforts: efforts,
         stravaEfforts: stravaEfforts,
       ),
@@ -286,6 +290,7 @@ typedef _ArchiveRequest = ({
   int startRow,
   Set<String> knownIds,
   Set<String> withoutMap,
+  Set<String> unsureMap,
   List<TimedEffort> efforts,
   List<TimedEffort> stravaEfforts,
 });
@@ -299,6 +304,7 @@ Future<void> _serveArchive(_ArchiveRequest request) async {
       startRow: request.startRow,
       knownIds: request.knownIds,
       withoutMap: request.withoutMap,
+      unsureMap: request.unsureMap,
       efforts: request.efforts,
       stravaEfforts: request.stravaEfforts,
     );
@@ -323,6 +329,7 @@ class StravaArchiveReader {
     int startRow = 0,
     Set<String> knownIds = const {},
     Set<String> withoutMap = const {},
+    Set<String> unsureMap = const {},
     List<TimedEffort> efforts = const [],
     List<TimedEffort> stravaEfforts = const [],
   })  : _userId = userId,
@@ -330,6 +337,7 @@ class StravaArchiveReader {
         _efforts = KnownEfforts(efforts, sameSource: stravaEfforts),
         _nextRow = startRow {
     _withoutMap.addAll(withoutMap);
+    _unsureMap.addAll(unsureMap);
     final input = InputFileStream(path);
     final archive = ZipDecoder().decodeStream(input);
     final list = _findActivityList(archive);
@@ -371,6 +379,7 @@ class StravaArchiveReader {
   final String? _userId;
   final Set<String> _known;
   final _withoutMap = <String>{};
+  final _unsureMap = <String>{};
   final KnownEfforts _efforts;
   final _members = <String, ArchiveFile>{};
   late final String _prefix;
@@ -456,9 +465,11 @@ class StravaArchiveReader {
       if (_known.contains(externalId)) {
         alreadyHere++;
         knownRows.add(externalId);
-        if (_withoutMap.remove(externalId)) {
-          final found =
-              _mapFor(row, externalId, kind.activityType!, unreadableMaps);
+        final noMap = _withoutMap.remove(externalId);
+        if (noMap ||
+            _unsureMap.remove(externalId) && row.averageHeartRate != null) {
+          final found = _mapFor(row, externalId, kind.activityType!,
+              noMap ? unreadableMaps : newImportFailureLog());
           if (found != null) {
             mapsFound.add(found);
             points += found.track.length;
@@ -488,6 +499,14 @@ class StravaArchiveReader {
         final kept = present.take(kMaxStravaPhotosPerActivity).toList();
         final own =
             _runFrom(row, file, startedAt, externalId, kind.activityType!, kept);
+        // A row with no distance is compared by its file's: the start alone
+        // does not say (decisions § 3626; web's `effortOfFile`).
+        if ((row.distanceM ?? 0) <= 0 &&
+            _efforts.contains(startedAt, own.distanceMetres,
+                duration: own.duration)) {
+          alreadyHere++;
+          continue;
+        }
         final (:run, :series, :gear) = _withOtherUploads((
           run: own,
           series: [
@@ -753,14 +772,14 @@ class StravaArchiveReader {
     ];
     // Strava's own figure, as web and the Strava link store it; the file's
     // only when the row has none. A file with no track has no positions to
-    // measure, so its own total stands in (web: `readTrack` in strava-zip.ts).
+    // measure, so its own total stands in, and one whose session states a total
+    // is taken at it before the hop-sum (web: `readTrack` in strava-zip.ts).
+    final total = file?.totalMetres ?? 0;
     final distance = importedDistanceMetres(
       totalMetres: row.distanceM,
       stream: stream,
       pointCount: points.length,
-      fallbackMetres: points.length < 2
-          ? file?.totalMetres ?? file?.route.distanceMetres
-          : file?.route.distanceMetres,
+      fallbackMetres: total > 0 ? total : file?.route.distanceMetres,
     );
     final first = track.firstOrNull?.timestamp;
     final last = track.lastOrNull?.timestamp;
@@ -817,7 +836,8 @@ class StravaArchiveReader {
   /// nothing reads or corrupt throws, because the archive promised something
   /// it does not hold. One that is there and will not unpack is `unreadable`
   /// instead, and the row still makes a run, as on web (`readTrack` in
-  /// strava-zip.ts).
+  /// strava-zip.ts). So is a FIT with no session and fewer than two positions,
+  /// whose heart rate is kept.
   ({_ActivityFile? file, Object? unreadable}) _parseTrack(String path) {
     if (path.isEmpty) return (file: null, unreadable: null);
     final member = _members['$_prefix$path'];
@@ -885,6 +905,12 @@ class StravaArchiveReader {
             heartRate: fit.heartRateSeries,
             exportedRunId: fit.exportedRunId,
           );
+          if (!fit.hasSession && fit.route.waypoints.length < 2) {
+            return (
+              file: file,
+              unreadable: const FormatException('Corrupt FIT file: no session'),
+            );
+          }
       }
       return (file: file, unreadable: null);
     } on ZipMemberTooLarge catch (e) {

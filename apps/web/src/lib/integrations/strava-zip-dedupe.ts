@@ -25,7 +25,8 @@ export interface StoredRunRow {
 
 const EXTERNAL_PREFIX = 'strava:';
 
-export function toExistingRun(row: StoredRunRow): ExistingRun {
+/// [storedMaps] are the runs whose map file is there, null when not known.
+export function toExistingRun(row: StoredRunRow, storedMaps: ReadonlySet<string> | null = null): ExistingRun {
 	const metadata = (row.metadata ?? {}) as Record<string, unknown>;
 	const tagged = metadata[METADATA_KEYS.strava_id];
 	const external = row.external_id?.startsWith(EXTERNAL_PREFIX)
@@ -40,6 +41,7 @@ export function toExistingRun(row: StoredRunRow): ExistingRun {
 		duration_s: row.duration_s,
 		stravaId: tagged ? String(tagged) : external || null,
 		hasTrack: row.track_url !== null,
+		mapMayBeLost: row.track_url !== null && storedMaps !== null && !storedMaps.has(row.id),
 		hasAverageHeartRate: metadata[METADATA_KEYS.avg_bpm] != null,
 		hasHeartRateSeries: row.hr_series_url != null,
 		hasGear: (row.run_gear?.length ?? 0) > 0,

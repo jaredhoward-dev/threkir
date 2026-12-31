@@ -665,4 +665,73 @@ void main() {
       expect(service.unreadableMaps.isEmpty, isTrue);
     });
   });
+
+  Future<WholeArchive> single(List<int> fit, {double metres = 0}) =>
+      readWholeArchive(writeStravaZip('${dir.path}/one.zip', {
+        'activities.csv': utf8.encode(fullStravaCsv([
+          FullStravaRow(
+            id: '1',
+            date: 'Mar 1, 2024, 6:30:00 AM',
+            name: 'Run 1',
+            file: 'activities/1.fit',
+            metres: metres,
+          ),
+        ])),
+        'activities/1.fit': fit,
+      }));
+
+  test('a FIT with no session and fewer than two positions keeps its run and '
+      'is a map the archive cannot give, as on web (decisions § 3626)',
+      () async {
+    for (final points in [0, 1]) {
+      final r = await single(gpsFit(session: false, points: points),
+          metres: 4800);
+      expect(r.runs.single.track.length, lessThan(2));
+      expect(r.failures.items, isEmpty);
+      expect(r.unreadableMaps.items.single.detail, contains('no session'),
+          reason: '$points points');
+    }
+    final two =
+        await single(gpsFit(session: false, points: 2), metres: 4800);
+    expect(two.unreadableMaps.items, isEmpty);
+    expect(two.runs.single.track, hasLength(2));
+  });
+
+  test('a row with no distance takes the session total, else the length of '
+      'the line, as on web (decisions § 3626)', () async {
+    for (final (fit, metres) in [
+      (gpsFit(stream: false, sessionMetres: 47), 47),
+      (gpsFit(stream: false, sessionMetres: 0), 44),
+      (gpsFit(stream: false, session: false), 44),
+    ]) {
+      expect((await single(fit)).runs.single.distanceMetres.round(), metres);
+    }
+  });
+
+  test('a row with no distance is compared by its file\'s '
+      '(decisions § 3626)', () async {
+    final zip = writeStravaZip('${dir.path}/held.zip', {
+      'activities.csv': utf8.encode(fullStravaCsv([
+        const FullStravaRow(
+          id: '1',
+          date: 'Mar 1, 2024, 6:30:00 AM',
+          name: 'Run 1',
+          file: 'activities/1.fit',
+          metres: 0,
+        ),
+      ])),
+      'activities/1.fit': treadmillFit(),
+    });
+    for (final (metres, added) in [(5000.0, 0), (9000.0, 1)]) {
+      final r = await readWholeArchive(zip, efforts: [
+        (
+          startedAt: DateTime.utc(2024, 3, 1, 6, 30, 2),
+          distanceMetres: metres,
+          duration: const Duration(minutes: 30),
+        ),
+      ]);
+      expect(r.runs, hasLength(added));
+      expect(r.alreadyHere, 1 - added);
+    }
+  });
 }

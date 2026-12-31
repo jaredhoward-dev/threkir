@@ -57,6 +57,13 @@ class _FakeServer extends http.BaseClient {
   String? trackStoredAt;
   final List<Uint8List> uploadBodies = [];
 
+  /// The bytes a download answers with, and the size the folder's list states.
+  List<int>? mapBytes;
+  int? listedSize;
+
+  /// The runs that name a map and may have lost it.
+  List<Map<String, dynamic>> mapped = [];
+
   /// The status Storage refuses a photo with, if it does.
   String? photoRefusal;
 
@@ -134,6 +141,10 @@ class _FakeServer extends http.BaseClient {
       if (mapAnswer case final answer?) {
         return _json(answer.body, answer.status, request);
       }
+      if (mapBytes case final bytes?) {
+        return http.StreamedResponse(Stream.value(bytes), 200,
+            headers: {'content-type': 'application/gzip'}, request: request);
+      }
       final map = storedMap;
       if (map == null) {
         return _json({'statusCode': '403', 'error': 'x', 'message': 'x'}, 400,
@@ -145,7 +156,12 @@ class _FakeServer extends http.BaseClient {
     }
     if (path.contains('/object/list/')) {
       return _json([
-        for (final name in files) {'name': name, 'updated_at': trackStoredAt},
+        for (final name in files)
+          {
+            'name': name,
+            'updated_at': trackStoredAt,
+            'metadata': {'size': listedSize},
+          },
       ], 200, request);
     }
     if (path.contains('/storage/')) {
@@ -179,10 +195,18 @@ class _FakeServer extends http.BaseClient {
     }
     if (path.endsWith('/rest/v1/runs') &&
         request.method == 'GET' &&
-        request.url.queryParameters['select'] ==
-            'track_url,fastest_5k_s,fastest_10k_s,'
-                'fastest_half_marathon_s,fastest_marathon_s') {
+        select!.startsWith('track_url,source,')) {
       return _json([?trackRow], 200, request);
+    }
+    if (path.endsWith('/rest/v1/runs') &&
+        request.method == 'GET' &&
+        request.url.queryParameters['track_url'] == 'not.is.null') {
+      return _json(
+          request.url.queryParameters.containsKey('or')
+              ? const <Object>[]
+              : mapped,
+          200,
+          request);
     }
     if (path.endsWith('/rest/v1/runs') &&
         request.method == 'GET' &&
@@ -410,12 +434,150 @@ void main() {
     });
 
     test('leaves a run that has a map, or that is not there, alone', () async {
-      fake.trackRow = {'track_url': 'user-1/web-2.json.gz'};
+      fake
+        ..storedMap = from.track
+        ..trackRow = {'track_url': 'user-1/web-2.json.gz'};
       expect(await attach(), TrackAttach.alreadyThere);
       fake.trackRow = null;
       expect(await attach(), TrackAttach.noRun);
       expect(fake.uploads, isEmpty);
       expect(fake.runWrites, isEmpty);
+    });
+
+    const missing = (
+      status: 400,
+      body: {
+        'statusCode': '404',
+        'error': 'not_found',
+        'message': 'Object not found',
+      }
+    );
+    Map<String, dynamic> lost([Map<String, dynamic> over = const {}]) => {
+          'track_url': 'user-1/web-2.json.gz',
+          'source': 'strava',
+          'started_at': '2026-04-09T07:00:00+00:00',
+          'duration_s': 1800,
+          'distance_m': 5000,
+          'fastest_5k_s': null,
+          ...over,
+        };
+
+    test('puts back a map that is gone or corrupt (decisions § 3626)',
+        () async {
+      final broken = List.filled(30, 7);
+      final notTrack = gzip.encode(utf8.encode('{"not":"a track"}'));
+      final cut = ApiClient.encodeTrackBlob(from.track).sublist(0, 30);
+      for (final (bytes, public) in [
+        (null, false),
+        (broken, false),
+        (notTrack, true),
+        (cut, false),
+      ]) {
+        fake
+          ..uploadBodies.clear()
+          ..runWrites.clear()
+          ..namedMap = 'user-1/web-2.json.gz'
+          ..trackRow = lost({'is_public': public})
+          ..mapAnswer = bytes == null ? missing : null
+          ..files = [if (bytes != null) 'web-2.json.gz']
+          ..trackStoredAt = bytes == null ? null : '2026-04-09T08:00:00Z'
+          ..mapBytes = bytes
+          ..listedSize = bytes?.length;
+        expect(await attach(),
+            public ? TrackAttach.storedAndShown : TrackAttach.stored);
+        expect(fake.uploadBodies, hasLength(1));
+        expect(jsonDecode(fake.runWrites.single.body), {'fastest_5k_s': 1500});
+      }
+      expect(fake.removals, isEmpty);
+    });
+
+    test('leaves a map it cannot be sure is lost, and a run that was cropped',
+        () async {
+      final good = ApiClient.encodeTrackBlob([const Waypoint(lat: 1, lng: 1)]);
+      final broken = List.filled(30, 7);
+      ({int status, Map<String, String> body}) refused(String code) =>
+          (status: 400, body: {'statusCode': code, 'error': 'x', 'message': 'x'});
+      Future<void> untouched(String what) async {
+        fake.namedMap = 'user-1/web-2.json.gz';
+        try {
+          expect(await attach(), TrackAttach.alreadyThere, reason: what);
+        } on TestFailure {
+          rethrow;
+        } catch (_) {}
+        expect(fake.uploadBodies, isEmpty, reason: what);
+        expect(fake.runWrites, isEmpty, reason: what);
+      }
+
+      fake
+        ..trackRow = lost()
+        ..mapBytes = good
+        ..listedSize = good.length;
+      await untouched('a good map');
+      fake
+        ..mapBytes = broken
+        ..listedSize = 31;
+      await untouched('a download cut short');
+      fake
+        ..mapBytes = null
+        ..files = [];
+      for (final code in ['403', '500']) {
+        fake.mapAnswer = refused(code);
+        await untouched('a $code');
+      }
+      fake.mapAnswer = missing;
+      for (final cropped in <Map<String, dynamic>>[
+        {'duration_s': 1700},
+        {'distance_m': 4900},
+        {'started_at': '2026-04-09T07:01:00+00:00'},
+        {'track_url': 'user-2/web-2.json.gz'},
+      ]) {
+        fake.trackRow = lost(cropped);
+        await untouched('$cropped');
+      }
+    });
+
+    test('a corrupt file another client replaced meanwhile is kept', () async {
+      fake
+        ..trackRow = lost()
+        ..mapBytes = List.filled(30, 7)
+        ..listedSize = 30
+        ..trackStoredAt = '2026-04-09T08:00:00Z';
+      var lists = 0;
+      fake.during = (request) async {
+        if (request.url.path.contains('/object/list/') && ++lists == 2) {
+          fake.trackStoredAt = '2026-04-09T09:00:00Z';
+        }
+      };
+      expect(await attach(), TrackAttach.alreadyThere);
+      expect(lists, 2);
+      expect(fake.uploadBodies, isEmpty);
+    });
+
+    test('lists the runs whose map may be lost', () async {
+      Map<String, dynamic> row(String id, {int? bpm, String? series}) => {
+            'id': id,
+            'started_at': '2026-04-09T07:00:00Z',
+            'external_id': 'strava:$id',
+            'hr_series_url': series,
+            'avg_bpm': bpm,
+          };
+      fake
+        ..mapped = [
+          row('gone', bpm: 150),
+          row('here', bpm: 150),
+          row('silent'),
+          row('indoor', series: 'x'),
+        ]
+        ..files = ['here.json.gz', 'silent.json.gz', 'indoor.json.gz']
+        ..listedSize = 400;
+      expect(await api.fetchDoubtfulMaps('strava:'), {
+        'strava:gone': (id: 'gone', missing: true),
+        'strava:silent': (id: 'silent', missing: false),
+      });
+      fake.listedSize = 20;
+      expect((await api.fetchDoubtfulMaps('strava:'))['strava:here'],
+          (id: 'here', missing: true),
+          reason: 'too small to be a track');
     });
 
     test('a track Storage says is too large is told apart from one to try '
@@ -696,6 +858,24 @@ void main() {
       expect(fake.runWrites, isEmpty);
     });
 
+    test('a corrupt map holds nothing back, and one that did not load whole '
+        'does (decisions § 3626)', () async {
+      fake
+        ..seriesRow = {
+          'hr_series_url': null,
+          'track_url': 'user-1/phone-2.json.gz',
+        }
+        ..files = ['phone-2.json.gz']
+        ..mapBytes = List.filled(30, 7)
+        ..listedSize = 31;
+      await expectLater(attach(), throwsStateError);
+      expect(fake.uploads, isEmpty);
+
+      fake.listedSize = 30;
+      expect(await attach(), HrSeriesAttach.stored);
+      expect(fake.uploads.single, endsWith('/runs/user-1/phone-2.hr.json.gz'));
+    });
+
     test('sends nothing without consent', () async {
       fake.consentAt = null;
       expect(await attach(), HrSeriesAttach.noConsent);
@@ -838,10 +1018,12 @@ void main() {
       'started_at': '2026-04-09T07:00:00+00:00',
       'distance_m': 5000,
       'duration_s': 1800,
+      'source': 'strava',
       'external_id': 'strava:1',
     });
     final got = (await api.fetchOwnedRunIdentities()).single;
     expect(got.externalId, 'strava:1');
+    expect(got.source, RunSource.strava);
     expect(got.startedAt, DateTime.utc(2026, 4, 9, 7));
     expect(got.distanceMetres, 5000);
     expect(got.duration, const Duration(minutes: 30));

@@ -492,7 +492,7 @@ class StravaImportService extends ChangeNotifier {
           if (r.externalId case final id?) knownIds.add(id);
           // Already compared above, by the rule for its own source.
           if (heldHere.contains(r.id)) continue;
-          here.add((
+          (r.source == RunSource.strava ? fromStrava : here).add((
             startedAt: r.startedAt,
             distanceMetres: r.distanceMetres,
             duration: r.duration,
@@ -511,12 +511,32 @@ class StravaImportService extends ChangeNotifier {
       }
     }
     final consented = await healthDataConsented(api);
+    var doubtful = const <String, DoubtfulMap>{};
+    if (api?.userId != null) {
+      try {
+        doubtful = {
+          for (final e in (await api!.fetchDoubtfulMaps('strava:')).entries)
+            // Without consent no run has heart rate, so its lack says nothing.
+            if (e.value.missing || consented == true) e.key: e.value,
+        };
+      } catch (e) {
+        debugPrint('Strava import: stored maps not looked for: $e');
+      }
+    }
     final archive = await StravaArchive.open(
       File(_path!),
       userId: _account ?? api?.userId,
       startRow: _progress.nextRow,
       knownIds: knownIds,
-      withoutMap: withoutMap.keys.toSet(),
+      withoutMap: {
+        ...withoutMap.keys,
+        for (final e in doubtful.entries)
+          if (e.value.missing) e.key,
+      },
+      unsureMap: {
+        for (final e in doubtful.entries)
+          if (!e.value.missing) e.key,
+      },
       efforts: here,
       stravaEfforts: fromStrava,
     );
@@ -561,7 +581,7 @@ class StravaImportService extends ChangeNotifier {
             _unreadableMaps.truncated++;
           }
         }
-        final filled = await _fillMaps(api, batch.mapsFound, withoutMap);
+        final filled = await _fillMaps(api, batch.mapsFound, withoutMap, doubtful);
         _set(_progress.after(batch,
             saved: saved,
             heartRateDropped: dropped,
@@ -575,20 +595,27 @@ class StravaImportService extends ChangeNotifier {
     }
   }
 
-  /// Give runs already on the server without a map the one the archive has.
-  /// A run whose copy on this phone holds a track is left alone: that track
-  /// is the runner's, and sync is what sends it. Returns how many it gave, and
+  /// Give runs already on the server without a map, or whose stored map is
+  /// lost, the one the archive has. A run whose copy on this phone holds a
+  /// track is left alone: that track is the runner's, and sync is what sends
+  /// it. Sync does not send a map a second time, so a lost one is put back
+  /// from that copy. Returns how many it gave, and
   /// how many of those runs other people can see.
   Future<({int maps, int shown})> _fillMaps(ApiClient? api, List<Run> found,
-      Map<String, String> withoutMap) async {
+      Map<String, String> withoutMap, Map<String, DoubtfulMap> doubtful) async {
     final filled = <String>[];
     var shown = 0;
-    for (final run in found) {
+    for (var run in found) {
       if (api == null || _abandoned) break;
-      final id = withoutMap[run.externalId];
+      final named = doubtful[run.externalId];
+      final id = withoutMap[run.externalId] ?? named?.id;
       if (id == null) continue;
       try {
-        if ((await _store.runById(id))?.track.isNotEmpty ?? false) continue;
+        final here = await _store.runById(id);
+        if (here != null && here.track.isNotEmpty) {
+          if (named == null) continue;
+          run = here;
+        }
         switch (await api.attachImportedTrack(runId: id, from: run)) {
           case TrackAttach.stored:
             filled.add(id);
@@ -599,6 +626,10 @@ class StravaImportService extends ChangeNotifier {
             break;
         }
       } catch (e) {
+        if (named != null && !named.missing) {
+          debugPrint('Strava import: the map of $id was not looked at: $e');
+          continue;
+        }
         recordImportFailure(
           e is TrackTooLargeException ? _tooLargeMaps : _missingMaps,
           name: run.metadata?[MetadataKeys.title] as String? ??
