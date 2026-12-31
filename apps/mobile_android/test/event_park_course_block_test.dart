@@ -1,6 +1,7 @@
 // ignore_for_file: avoid_relative_lib_imports
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ui_kit/ui_kit.dart' show IdentityAvatar;
 
 import '../lib/event_park_course.dart';
 import '../lib/l10n/gen/app_localizations.dart';
@@ -26,8 +27,10 @@ Future<void> _pump(
   EventParkCourse course, {
   double? ownDistanceM,
   VoidCallback? onOpen,
-  List<({EventCourseTime time, String? name})>? times = const [],
+  List<({EventCourseTime time, String? name, String? avatarUrl})>? times =
+      const [],
   bool timesFailed = false,
+  VoidCallback? onRetryTimes,
   void Function(String runId)? onOpenRun,
   VoidCallback? onRun,
   bool runBusy = false,
@@ -42,6 +45,7 @@ Future<void> _pump(
         onOpen: onOpen ?? () {},
         times: times,
         timesFailed: timesFailed,
+        onRetryTimes: onRetryTimes ?? () {},
         onOpenRun: onOpenRun,
         onRun: onRun,
         runBusy: runBusy,
@@ -146,13 +150,29 @@ void main() {
         );
     await _pump(tester, _course(),
         times: [
-          (time: t('e1', 'u1', 1320), name: 'Ana Runner'),
+          (
+            time: t('e1', 'u1', 1320),
+            name: 'Ana Runner',
+            avatarUrl: 'https://cdn.example/ana.jpg'
+          ),
           (
             time: t('e2', 'abcd1234-0000-0000-0000-000000000000', 1500),
-            name: null
+            name: null,
+            avatarUrl: null
           ),
         ],
         onOpenRun: opened.add);
+    IdentityAvatar avatar(String effort) => tester.widget<IdentityAvatar>(
+          find.descendant(
+            of: find.byKey(ValueKey('event-course-time-$effort')),
+            matching: find.byType(IdentityAvatar),
+          ),
+        );
+    expect(avatar('e1').imageUrl, 'https://cdn.example/ana.jpg');
+    expect(avatar('e1').seed, 'u1');
+    expect(avatar('e2').imageUrl, isNull,
+        reason: 'no photo from the read falls back to the initial');
+    expect(avatar('e2').name, 'Runner #ABCD');
     expect(find.text('Course times from this run'), findsOneWidget);
     expect(find.text('Ana Runner'), findsOneWidget);
     expect(find.text('Runner #ABCD'), findsOneWidget,
@@ -170,6 +190,23 @@ void main() {
     expect(find.text('Loading course times…'), findsOneWidget);
     await _pump(tester, _course(), timesFailed: true);
     expect(find.text("Couldn't load the course times."), findsOneWidget);
+    expect(find.byKey(const Key('event-course-times-empty')), findsNothing,
+        reason: 'a failed read is never "no times yet"');
+  });
+
+  testWidgets('a failed read offers Retry, which asks for the times again', (
+    tester,
+  ) async {
+    var retries = 0;
+    await _pump(tester, _course(),
+        timesFailed: true, onRetryTimes: () => retries++);
+    await tester.tap(find.descendant(
+      of: find.byKey(const Key('event-course-times-failed')),
+      matching: find.text('Retry'),
+    ));
+    expect(retries, 1);
+    await _pump(tester, _course(), onRetryTimes: () => retries++);
+    expect(find.text('Retry'), findsNothing);
   });
 
   testWidgets('announces a failed read and nothing else in the list', (
@@ -182,7 +219,7 @@ void main() {
         .flagsCollection
         .isLiveRegion;
     await _pump(tester, _course(), timesFailed: true);
-    expect(live(find.byKey(const Key('event-course-times-failed'))), isTrue);
+    expect(live(find.text("Couldn't load the course times.")), isTrue);
     await _pump(tester, _course());
     expect(live(find.byKey(const Key('event-course-times-empty'))), isFalse);
     handle.dispose();

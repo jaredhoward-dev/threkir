@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ui_kit/ui_kit.dart' show IdentityAvatar;
 
 import '../event_park_course.dart';
 import '../l10n/date_format.dart';
@@ -6,6 +7,7 @@ import '../l10n/gen/app_localizations.dart';
 import '../l10n/locale_support.dart';
 import '../preferences.dart' show formatDistanceForPref, formatEffortTime;
 import '../runner_handle.dart';
+import 'error_state.dart';
 
 /// The park course a group run says it runs (issue #1627) on the event
 /// screen: "Runs <course>" opening the course, the course's length when the
@@ -18,10 +20,13 @@ class EventParkCourseBlock extends StatelessWidget {
   final double? ownDistanceM;
   final VoidCallback onOpen;
 
-  /// The occurrence's course times with each runner's name; null while they
-  /// load.
-  final List<({EventCourseTime time, String? name})>? times;
+  /// The occurrence's course times with each runner's name and photo as the
+  /// screen's profile read returned them; null while they load.
+  final List<({EventCourseTime time, String? name, String? avatarUrl})>? times;
   final bool timesFailed;
+
+  /// Reads the course times again after a failed read.
+  final VoidCallback onRetryTimes;
   final void Function(String runId)? onOpenRun;
 
   /// Loads the course into the recorder; the screen passes it for a runner
@@ -38,6 +43,7 @@ class EventParkCourseBlock extends StatelessWidget {
     required this.course,
     required this.ownDistanceM,
     required this.onOpen,
+    required this.onRetryTimes,
     this.times = const [],
     this.timesFailed = false,
     this.onOpenRun,
@@ -126,11 +132,10 @@ class EventParkCourseBlock extends StatelessWidget {
         ),
         const SizedBox(height: 4),
         if (timesFailed)
-          Semantics(
-            liveRegion: true,
-            child: Text(l10n.eventCourseTimesFailed,
-                key: const Key('event-course-times-failed'),
-                style: muted),
+          AppErrorState.inline(
+            key: const Key('event-course-times-failed'),
+            message: l10n.eventCourseTimesFailed,
+            onRetry: onRetryTimes,
           )
         else if (times == null)
           Text(l10n.eventCourseTimesLoading, style: muted)
@@ -138,24 +143,28 @@ class EventParkCourseBlock extends StatelessWidget {
           Text(l10n.eventCourseTimesEmpty,
               key: const Key('event-course-times-empty'), style: muted)
         else
-          for (final (:time, :name) in times!)
-            ListTile(
-              key: ValueKey('event-course-time-${time.effortId}'),
-              contentPadding: EdgeInsets.zero,
-              dense: true,
-              title: Text(
-                name ??
-                    runnerHandle(time.userId,
-                        handle: l10n.liveRunnerHandle,
-                        anonymous: l10n.liveRunnerAnonymous),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              trailing: Text(formatEffortTime(time.seconds.roundToDouble()),
-                  style: theme.textTheme.titleSmall),
-              onTap: onOpenRun == null ? null : () => onOpenRun!(time.runId),
-            ),
+          for (final (:time, :name, :avatarUrl) in times!)
+            _timeRow(context, l10n, time, name, avatarUrl),
       ],
+    );
+  }
+
+  Widget _timeRow(BuildContext context, AppLocalizations l10n,
+      EventCourseTime time, String? name, String? avatarUrl) {
+    final shown = name ??
+        runnerHandle(time.userId,
+            handle: l10n.liveRunnerHandle,
+            anonymous: l10n.liveRunnerAnonymous);
+    return ListTile(
+      key: ValueKey('event-course-time-${time.effortId}'),
+      contentPadding: EdgeInsets.zero,
+      dense: true,
+      leading: IdentityAvatar(
+          seed: time.userId, name: shown, imageUrl: avatarUrl, size: 32),
+      title: Text(shown, maxLines: 1, overflow: TextOverflow.ellipsis),
+      trailing: Text(formatEffortTime(time.seconds.roundToDouble()),
+          style: Theme.of(context).textTheme.titleSmall),
+      onTap: onOpenRun == null ? null : () => onOpenRun!(time.runId),
     );
   }
 }

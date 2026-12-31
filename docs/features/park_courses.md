@@ -1634,11 +1634,17 @@ course from the run* below).
   `SocialService.fetchCourseGroupRuns`, the same read and filters as web;
   the pure part is the `course_group_runs` parity pair). The event screen
   lists "Course times from this run" too (`SocialService.fetchEventCourseTimes`
-  over `event_course_times`, names through `fetchGroupProfiles`, a nameless
-  runner as their `Runner #XXXX` handle, each row opening the run), for the
-  occurrence `courseTimesPickedOccurrence` picks, as web does. A failed
-  read of the times is announced to a screen reader (a live region on the
-  failure line, web's `role="alert"`); the loading and empty lines are not.
+  over `event_course_times`, names and photos through `fetchGroupProfiles`,
+  a nameless runner as their `Runner #XXXX` handle, each row opening the
+  run), for the occurrence `courseTimesPickedOccurrence` picks, as web
+  does. Each row leads with the runner's avatar (`IdentityAvatar`, the
+  widget the attendee rows use): the photo the profile read returned, else
+  the initial, with no read added for it. A failed read of the times is the
+  page's inline failure row (`AppErrorState.inline`, as the going check and
+  the course list beside it) with Retry, which reads the times again; it is
+  never drawn as the empty line, and it is announced to a screen reader (a
+  live region on the message, web's `role="alert"`); the loading and empty
+  lines are not. Web's failure line has no retry of its own.
   The club
   event form, creating and editing (an organiser's Edit event on the event
   screen, decisions § 3072), and the posted run form (posting and editing)

@@ -10,6 +10,7 @@ import 'package:flutter_map/flutter_map.dart' show FlutterMap;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
+import 'package:ui_kit/ui_kit.dart' show IdentityAvatar;
 
 import '../lib/known_place.dart';
 import '../lib/l10n/gen/app_localizations.dart';
@@ -120,9 +121,10 @@ class _Social extends SocialService {
     String eventId,
     DateTime instance,
   ) async =>
-      courseTimesFail ? throw StateError('times unreadable') : const [];
+      courseTimesFail ? throw StateError('times unreadable') : courseTimes;
 
   bool courseTimesFail = false;
+  List<EventCourseTime> courseTimes = const [];
 
   @override
   Future<({double lat, double lng})?> fetchEventMeetPoint(
@@ -763,6 +765,53 @@ void main() {
       expect(find.byKey(const Key('event-course-times-empty')), findsNothing);
     });
 
+    testWidgets('Retry on a failed read of the course times reads them again '
+        'and lists each runner with their photo', (tester) async {
+      final social = page(viewer: 'stranger-1')
+        ..courseTimesFail = true
+        ..courseTimes = [
+          EventCourseTime(
+            effortId: 'e1',
+            runId: 'run-e1',
+            userId: 'u1',
+            startedAt: DateTime.utc(2027, 3, 6, 8),
+            seconds: 1320,
+          ),
+          EventCourseTime(
+            effortId: 'e2',
+            runId: 'run-e2',
+            userId: 'abcd1234-0000-0000-0000-000000000000',
+            startedAt: DateTime.utc(2027, 3, 6, 8),
+            seconds: 1500,
+          ),
+        ]
+        ..event = _run(
+          parkCourse: course('open'),
+          oneOffAt: DateTime.now().toUtc().add(const Duration(days: 2)),
+        );
+      await tester.pumpWidget(_app(
+          GroupRunScreen(social: social, eventId: 'e1', api: _ProfilesApi())));
+      await tester.pumpAndSettle();
+      final failed = find.byKey(const Key('event-course-times-failed'));
+      expect(failed, findsOneWidget);
+
+      social.courseTimesFail = false;
+      await tester.ensureVisible(failed);
+      await tester.tap(
+          find.descendant(of: failed, matching: find.text('Retry')));
+      await tester.pumpAndSettle();
+      expect(failed, findsNothing);
+      expect(find.text('Ana Runner'), findsOneWidget);
+      IdentityAvatar avatar(String effort) => tester.widget<IdentityAvatar>(
+            find.descendant(
+              of: find.byKey(ValueKey('event-course-time-$effort')),
+              matching: find.byType(IdentityAvatar),
+            ),
+          );
+      expect(avatar('e1').imageUrl, 'https://cdn.example/ana.jpg');
+      expect(avatar('e2').imageUrl, isNull);
+    });
+
     testWidgets('a runner who is not going sees the course without the run '
         'action', (tester) async {
       await pumpRun(tester, status: 'open');
@@ -1047,4 +1096,16 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   });
+}
+
+/// Answers the profile read the course times name their runners through: one
+/// runner with a name and a photo, the other unknown to the reader.
+class _ProfilesApi extends ApiClient {
+  @override
+  Future<Map<String, ({String? name, String? avatarUrl})>> fetchGroupProfiles(
+    List<String> userIds,
+  ) async =>
+      {
+        'u1': (name: 'Ana Runner', avatarUrl: 'https://cdn.example/ana.jpg'),
+      };
 }
