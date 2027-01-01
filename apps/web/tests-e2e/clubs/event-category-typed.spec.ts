@@ -55,13 +55,13 @@ test.describe('/clubs/[slug] — typed events (slice E)', () => {
 		await expect(modal).toBeVisible({ timeout: 5_000 });
 
 		// The athletic fields are uniquely addressable: the distance input is
-		// the only step="0.1" number input, the pace control's seconds input
+		// the input its own hint describes, the pace control's seconds input
 		// carries the unique "sec" placeholder (the "min" placeholder collides
 		// with the class-only gym-template duration field), and the route picker
 		// is the only <select>. Asserting on these (not the label text) avoids
 		// colliding with the category hint copy, which itself mentions
 		// "distance" / "pace".
-		const distanceInput = modal.locator('input[step="0.1"]');
+		const distanceInput = modal.locator('input[aria-describedby="event-distance-hint"]');
 		const paceInput = modal.getByPlaceholder('sec', { exact: true });
 		// Scope to the athletic route picker by its testid — `locator('select')`
 		// also matches the class-only session-plan-picker select.
