@@ -472,13 +472,12 @@ void main() {
   const shortPause = AutoAdjustPause(fromIso: '2031-03-07', untilIso: '2031-03-17');
   const layoffPause = AutoAdjustPause(fromIso: '2031-02-10', untilIso: '2031-03-17');
 
-  List<Object?> easedTempo(AutoAdjustPause pause, Object? steps, {double metres = 8000}) {
-    final base = _plan(today: '2031-03-17', pause: pause);
-    final input = AutoAdjustInput(
+  AutoAdjustInput edited(AutoAdjustInput base, String id, {String? kind, double? metres, Object? steps}) {
+    return AutoAdjustInput(
       planId: base.planId,
       todayIso: base.todayIso,
-      pause: pause,
-      structures: {'w2d1': steps},
+      pause: base.pause,
+      structures: {id: steps},
       weeks: [
         for (final w in base.weeks)
           ReplanWeek(
@@ -492,8 +491,8 @@ void main() {
                 ReplanWorkout(
                   id: wo.id,
                   scheduledDate: wo.scheduledDate,
-                  kind: wo.kind,
-                  targetDistanceM: wo.id == 'w2d1' ? metres : wo.targetDistanceM,
+                  kind: wo.id == id ? kind ?? wo.kind : wo.kind,
+                  targetDistanceM: wo.id == id ? metres ?? wo.targetDistanceM : wo.targetDistanceM,
                   completed: wo.completed,
                   skipped: wo.skipped,
                   isPast: wo.isPast,
@@ -502,6 +501,10 @@ void main() {
           ),
       ],
     );
+  }
+
+  List<Object?> easedTempo(AutoAdjustPause pause, Object? steps, {double metres = 8000}) {
+    final input = edited(_plan(today: '2031-03-17', pause: pause), 'w2d1', metres: metres, steps: steps);
     final result = autoAdjustPlan(input)!;
     _expectServerRules(input, result);
     final i = result.changes.indexWhere((c) => c.workoutId == 'w2d1');
@@ -580,6 +583,17 @@ void main() {
       pause: const AutoAdjustPause(fromIso: '2031-03-08', untilIso: '2031-03-12'),
     );
     expect(autoAdjustPlan(short), isNull);
+  });
+
+  test('autoAdjustPlan: a race put in a training week is not eased, moved onto or run hard beside', () {
+    final back = edited(_plan(today: '2031-03-17', pause: layoffPause), 'w2d3', kind: 'race');
+    final result = autoAdjustPlan(back)!;
+    _expectServerRules(back, result);
+    expect([for (final c in result.changes) c.workoutId], ['w2d0', 'w2d1', 'w2d2', 'w2d5', 'w2d6']);
+
+    final missed = _plan(today: '2031-03-12', missed: ['w1d1']);
+    expect(autoAdjustPlan(missed)?.trigger, AutoAdjustTrigger.missedSession);
+    expect(autoAdjustPlan(edited(missed, 'w1d3', kind: 'race')), isNull);
   });
 
   test('autoAdjustPlan: a taper week is never changed', () {

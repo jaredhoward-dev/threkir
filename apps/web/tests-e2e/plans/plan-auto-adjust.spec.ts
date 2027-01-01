@@ -15,6 +15,10 @@ import {
 	SEED_WEEK_VOLUME_M,
 	missedIntervalsWeek,
 	missedLongRunWeek,
+	PAUSE_RETURN_DAYS,
+	PAUSE_RETURN_EXPECTED,
+	PAUSE_RETURN_START,
+	pauseReturnWeek,
 	type SeedWorkout
 } from '../fixtures/plan-auto-adjust-seed';
 import { createSagaUsers, deleteSagaUsers, type SagaUser } from '../fixtures/saga-users';
@@ -90,6 +94,20 @@ async function seedPlan(
 /// The day a seeded workout of the missed-long-run plan falls on.
 function seedDay(at: { week: number; day: number }): string {
 	return browserDate(MISSED_LONG_START + 7 * at.week + at.day);
+}
+
+/// The plan of a runner who resumed it today after a pause.
+async function seedPauseReturn(userId: string) {
+	const seeded = await seedPlan(userId, PAUSE_RETURN_START, pauseReturnWeek);
+	const { error } = await getAdminClient()
+		.from('training_plans')
+		.update({
+			last_pause_started_at: `${browserDate(-PAUSE_RETURN_DAYS)}T00:00:00Z`,
+			last_pause_ended_at: `${browserDate(0)}T00:00:00Z`
+		})
+		.eq('id', seeded.planId);
+	if (error) throw error;
+	return seeded;
 }
 
 async function makePro(userId: string): Promise<void> {
@@ -311,6 +329,82 @@ test.describe('a plan that adjusts itself', () => {
 		await page.getByTestId('plan-adjust-keep').click();
 		await expect(page.getByText('Your original week is back.')).toBeVisible();
 		expect(await stored()).toEqual(before);
+	});
+
+	test('the week back from a pause keeps the intervals that fit, and goes back whole', async ({ browser }) => {
+		await makePro(runner.id);
+		const { planId, workoutIds } = await seedPauseReturn(runner.id);
+		const ids = PAUSE_RETURN_EXPECTED.map((e) => workoutIds.get(browserDate(e.day)) ?? '');
+		const stored = async () => {
+			const rows = await readRows(
+				'the week back',
+				getAdminClient().from('plan_workouts').select('id, kind, target_distance_m, structure').in('id', ids)
+			);
+			return ids.map((id) => rows.find((r) => r.id === id));
+		};
+		const before = await stored();
+
+		const page = await openAs(browser, runner, `/plans/${planId}`);
+		const card = page.getByTestId('plan-adjust-card');
+		await expect(card).toBeVisible({ timeout: 10_000 });
+		await expect(card.getByTestId('plan-adjust-why')).toHaveText(
+			'You are back from a break, so we made your first week back lighter.'
+		);
+		const lines = card.getByTestId('plan-adjust-line');
+		await expect(lines).toHaveCount(3);
+		await expect(lines.nth(0)).toContainText(/10(\.0)? km/);
+		await expect(lines.nth(0)).toContainText(/7\.2 km/);
+		await expect(lines.nth(1).locator('.plan-adjust-after')).toContainText(/Easy.*4\.2 km/);
+
+		const after = await stored();
+		expect(
+			after.map((w) => [
+				w?.kind,
+				w?.target_distance_m,
+				(w?.structure as { repeats?: { count: number } } | null)?.repeats?.count ?? null
+			])
+		).toEqual(PAUSE_RETURN_EXPECTED.map((e) => [e.kind, e.metres, e.repeats]));
+
+		await page.getByTestId('plan-adjust-keep').click();
+		await expect(page.getByText('Your original week is back.')).toBeVisible();
+		expect(await stored()).toEqual(before);
+	});
+
+	test('a free runner back from a pause reads the same change and nothing is written', async ({ browser }) => {
+		const { planId } = await seedPauseReturn(runner.id);
+		const page = await openAs(browser, runner, `/plans/${planId}`);
+		const line = page.getByTestId('plan-adjust-pro-line');
+		await expect(line).toContainText(/10(\.0)? km to .*7\.2 km, and 2 more runs\./, { timeout: 10_000 });
+		await expect(page.getByTestId('plan-adjust-card')).toHaveCount(0);
+		expect(await adjustments(planId)).toHaveLength(0);
+	});
+
+	test('a check that fails says so, leaves the plan usable, and Try again adjusts it', async ({
+		browser,
+		mockRoute
+	}) => {
+		await makePro(runner.id);
+		const { planId } = await seedPlan(runner.id, MISSED_LONG_START, missedLongRunWeek);
+		const ctx = await browser.newContext({ storageState: runner.storageStatePath });
+		const page = await ctx.newPage();
+		let down = true;
+		await mockRoute(page, '**/rest/v1/plan_adjustments?*', async (route) => {
+			if (down) await route.fulfill({ status: 500, json: { code: 'XX000', message: 'down' } });
+			else await route.continue();
+		});
+		await page.goto(`/plans/${planId}`);
+
+		const failed = page.getByTestId('plan-adjust-failed');
+		await expect(failed).toContainText("Couldn't check your plan for changes.", { timeout: 15_000 });
+		await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+		await expect(page.getByTestId('plan-adjust-card')).toHaveCount(0);
+		expect(await adjustments(planId)).toHaveLength(0);
+
+		down = false;
+		await failed.getByRole('button', { name: 'Try again' }).click();
+		await expect(page.getByTestId('plan-adjust-card')).toBeVisible({ timeout: 10_000 });
+		await expect(failed).toHaveCount(0);
+		expect(await adjustments(planId)).toHaveLength(1);
 	});
 
 	test('a plan changed elsewhere between the read and the apply is read again and adjusted once', async ({

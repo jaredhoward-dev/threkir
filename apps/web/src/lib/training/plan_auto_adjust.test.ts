@@ -473,6 +473,23 @@ test('autoAdjustPlan: a layoff halves the week back, and a pause under a week is
 	assert.equal(autoAdjustPlan(short), null);
 });
 
+function withRace(input: AutoAdjustInput, id: string): AutoAdjustInput {
+	for (const wo of input.weeks.flatMap((w) => w.workouts)) if (wo.id === id) wo.kind = 'race';
+	return input;
+}
+
+test('autoAdjustPlan: a race put in a training week is not eased, moved onto or run hard beside', () => {
+	const back = withRace(plan({ today: '2031-03-17', pause: LAYOFF }), 'w2d3');
+	const result = autoAdjustPlan(back);
+	assert.ok(result);
+	assertServerRules(back, result);
+	assert.deepEqual(result.changes.map((c) => c.workoutId), ['w2d0', 'w2d1', 'w2d2', 'w2d5', 'w2d6']);
+
+	const missed = { today: '2031-03-12', missed: ['w1d1'] };
+	assert.equal(autoAdjustPlan(plan(missed))?.trigger, 'missed_session');
+	assert.equal(autoAdjustPlan(withRace(plan(missed), 'w1d3')), null);
+});
+
 test('autoAdjustPlan: a taper week is never changed', () => {
 	assert.equal(autoAdjustPlan(plan({ today: '2031-04-02', missed: ['w4d1'] })), null);
 	assert.equal(autoAdjustPlan(plan({ today: '2031-04-03', missed: ['w4d0', 'w4d1', 'w4d2'] })), null);
