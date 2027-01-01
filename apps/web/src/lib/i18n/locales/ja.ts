@@ -2693,7 +2693,7 @@ export const messages = {
 	"settingsIntegrations.stravaResultMissingMaps": "{count, plural, other {#件のランに地図がありません。追加するには、同じファイルをもう一度選んでください。}}",
 	"settingsIntegrations.stravaResultUnreadableMaps": "{count, plural, other {#件のランに地図がありません。アーカイブ内のファイルを読み取れませんでした。}}",
 	"settingsIntegrations.stravaResultTooLargeMaps": "{count, plural, other {#件のランは取り込まれていますが、地図が大きすぎてアカウントに保存できません。ファイルをもう一度選んでも変わりません。}}",
-	"settingsIntegrations.importUnfitMaps": "{count, plural, other {#件のランを地図なしで追加しました。ファイル内のGPSトラックが、ランのタイムまたは距離と一致しませんでした。}}",
+	"settingsIntegrations.importUnfitMaps": "{count, plural, other {#件のランに地図がありません。ファイル内のGPSトラックが、ランのタイムまたは距離と一致しませんでした。}}",
 	"settingsIntegrations.stravaResultUnreadableMapsShow": "これらのランを表示",
 	"settingsIntegrations.stravaResultUnreadableMapsMore": "{count, plural, other {ほかに#件ありますが、一覧には表示されていません。}}",
 	"settingsIntegrations.stravaResultMissingPhotos": "{count, plural, other {#件のランに写真が足りません。追加するには、同じファイルをもう一度選んでください。}}",
