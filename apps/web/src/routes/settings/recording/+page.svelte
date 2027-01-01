@@ -145,7 +145,12 @@
 							min="0.5"
 							max="10"
 							aria-describedby="split-interval-hint"
-							onblur={() => prefs.save({ voice_feedback_interval_km: parseFloat(voiceFeedbackIntervalKm) || 1.0 })}
+							onblur={() => {
+								const per = preferredUnit === 'mi' ? KM_PER_MI : 1;
+								const km = Math.min(10 * per, Math.max(0.5 * per, parseFloat(voiceFeedbackIntervalKm) || 1));
+								voiceFeedbackIntervalKm = km.toString();
+								void prefs.save({ voice_feedback_interval_km: km });
+							}}
 						/>
 					</label>
 					<p class="hint" id="split-interval-hint">{m('prefs.splitIntervalHint')}</p>
