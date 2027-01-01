@@ -983,6 +983,148 @@ void main() {
       await tester.pump(kTopBannerMaxDuration);
     });
 
+    final offer = find.byKey(const Key('route-builder-use-shorter-loop'));
+    final search = find.byType(AppSearchField);
+    final modes = find.byWidgetPredicate(
+        (w) => w.runtimeType.toString() == '_ModeToggle');
+
+    /// Nothing over the map stands on anything else or under the bar: the
+    /// round buttons, the search field, the mode selector and the notice.
+    void expectControlsClear(WidgetTester tester, String when) {
+      final bar = tester.getRect(find.byType(AppBar)).bottom;
+      final drawn = <String, Rect>{};
+      for (final key in const [
+        Key('route-builder-draw-toggle'),
+        ValueKey('route-builder-locate'),
+        ValueKey('route-builder-zoom-in'),
+        ValueKey('route-builder-zoom-out'),
+      ]) {
+        drawn['$key'] = tester.getRect(find.byKey(key));
+        expect(find.byKey(key).hitTestable(), findsOneWidget,
+            reason: '$when: $key');
+      }
+      for (final (name, finder) in [
+        ('search', search),
+        ('modes', modes),
+        ('notice', notice),
+      ]) {
+        if (finder.evaluate().isNotEmpty) drawn[name] = tester.getRect(finder);
+      }
+      for (final MapEntry(key: name, value: rect) in drawn.entries) {
+        expect(rect.top, greaterThanOrEqualTo(bar), reason: '$when: $name');
+        for (final other in drawn.entries) {
+          if (other.key == name) continue;
+          expect(rect.overlaps(other.value), isFalse,
+              reason: '$when: $name on ${other.key}');
+        }
+      }
+    }
+
+    for (final (screen, size, inset) in const [
+      ('568 x 320 dp', Size(568, 320), FakeViewPadding()),
+      (
+        '568 x 320 dp with a gesture bar',
+        Size(568, 320),
+        FakeViewPadding(top: 24, bottom: 24)
+      ),
+      (
+        '568 x 320 dp with a side bar',
+        Size(568, 320),
+        FakeViewPadding(top: 24, right: 48)
+      ),
+      (
+        '780 x 360 dp',
+        Size(780, 360),
+        FakeViewPadding(top: 24, bottom: 24)
+      ),
+    ]) {
+      for (final scale in [1.0, 1.5, 2.0]) {
+        for (final locale in AppLocalizations.supportedLocales) {
+          testWidgets(
+              'on $screen at ${scale}x, $locale, a failed loop\'s offer is '
+              'whole without scrolling and nothing stands on the notice',
+              (tester) async {
+            await tester.runAsync(loadAppFont);
+            tester.view.physicalSize = size;
+            tester.view.devicePixelRatio = 1;
+            tester.view.padding = inset;
+            tester.view.viewPadding = inset;
+            tester.platformDispatcher.textScaleFactorTestValue = scale;
+            addTearDown(tester.view.reset);
+            addTearDown(
+                tester.platformDispatcher.clearTextScaleFactorTestValue);
+            final l10n = lookupAppLocalizations(locale);
+            await pumpBuilder(
+              tester,
+              ({required start, required targetDistanceM, preference}) async =>
+                  const RouteGenerateReply(
+                strictFallbackReason: StrictFallbackReason.distance,
+                shorterQuietLoop: ServedLoop(
+                    coordinates: _shorter, distanceM: 10500, crossings: []),
+              ),
+              osrm: (_) => Future.error(const SocketException('offline')),
+              theme: AppTheme.light,
+              locale: locale,
+            );
+            await run(tester, 1);
+            await tester.tap(find.byTooltip(l10n.commonMore));
+            await run(tester, 1);
+            await tester.tap(find.text(l10n.routeBuilderGenerateLoop));
+            await run(tester, 1);
+            final chip =
+                find.byKey(const ValueKey('loop-preference-quiet_strict'));
+            await tester.ensureVisible(chip);
+            await tester.tap(chip);
+            await tester.pump();
+            await tester.tap(
+                find.widgetWithText(FilledButton, l10n.routeBuilderGenerate));
+            await advanceUntil(tester, () => offer.evaluate().isNotEmpty,
+                describe: 'the shorter loop on offer');
+            await run(tester, 2);
+            expect(tester.takeException(), isNull);
+
+            expectControlsClear(tester, 'failed');
+            final card = tester.getRect(notice).deflate(3);
+            final button = tester.getRect(offer);
+            expect(card.expandToInclude(button), card);
+            expect(button.height, greaterThanOrEqualTo(48));
+            for (final at in [
+              button.topLeft + const Offset(12, 6),
+              button.bottomRight - const Offset(12, 6),
+            ]) {
+              expect(
+                tester.hitTestOnBinding(at).path.map((e) => e.target),
+                contains(tester.renderObject(find.descendant(
+                    of: offer, matching: find.byType(InkWell)))),
+                reason: 'the whole button is in view',
+              );
+            }
+            final label = tester.getRect(
+                find.descendant(of: offer, matching: find.byType(Text)));
+            expect(card.expandToInclude(label), card);
+
+            final other = find.byKey(const Key('route-builder-try-other-start'));
+            await tester.ensureVisible(other);
+            await tester.pump();
+            await tester.tap(other);
+            await run(tester, 1);
+            expect(find.byKey(const Key('route-builder-generate-here')),
+                findsOneWidget);
+            expectControlsClear(tester, 'moving the start');
+            final close = find.byTooltip(l10n.commonDismiss);
+            if (close.evaluate().isNotEmpty) {
+              await tester.tap(close);
+              await run(tester, 1);
+              expect(notice, findsNothing);
+              expect(search, findsOneWidget);
+              expect(modes, findsOneWidget);
+              expectControlsClear(tester, 'put away');
+            }
+          });
+        }
+      }
+    }
+
     for (final size in const [
       Size(320, 568),
       Size(320, 640),
@@ -1011,23 +1153,7 @@ void main() {
           theme: AppTheme.light,
         );
         await tester.pump();
-        void expectClear(String when) {
-          final search = tester.getRect(find.byType(AppSearchField));
-          for (final key in const [
-            Key('route-builder-draw-toggle'),
-            ValueKey('route-builder-locate'),
-            ValueKey('route-builder-zoom-in'),
-            ValueKey('route-builder-zoom-out'),
-          ]) {
-            final button = tester.getRect(find.byKey(key));
-            expect(button.overlaps(search), isFalse, reason: '$when: $key');
-            expect(button.top,
-                greaterThanOrEqualTo(tester.getRect(find.byType(AppBar)).bottom),
-                reason: '$when: $key');
-            expect(find.byKey(key).hitTestable(), findsOneWidget,
-                reason: '$when: $key');
-          }
-        }
+        void expectClear(String when) => expectControlsClear(tester, when);
 
         expectClear('before');
         await tester.tap(find.byTooltip('More'));
@@ -1053,6 +1179,23 @@ void main() {
         expect(words.top, greaterThanOrEqualTo(card.top));
         expect(words.top + 40, lessThanOrEqualTo(card.bottom),
             reason: 'a whole line of the notice shows');
+        if (size.width > size.height) {
+          final choice = tester.getRect(
+              find.byKey(const Key('route-builder-try-longer-loop')));
+          expect(card.expandToInclude(choice), card,
+              reason: 'the first choice is in view');
+          // The shortest of them has no height for the field and the selector
+          // until the notice is answered or closed.
+          final waits = size.width == 568 ? findsNothing : findsOneWidget;
+          expect(search, waits);
+          expect(modes, waits);
+          await tester.tap(find.byTooltip('Keep this loop'));
+          await run(tester, 1);
+          expect(notice, findsNothing);
+          expect(search, findsOneWidget);
+          expect(modes, findsOneWidget);
+          expectClear('put away');
+        }
       });
     }
 
