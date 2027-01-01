@@ -86,6 +86,8 @@ const ON_THE_PAGE = new Set([
 	'onMount',
 	// The words of a dialog that sends no track.
 	'requestMakePublic',
+	// Whether each row of the menu can be picked, and why not.
+	'runActions',
 	'courseTime',
 	// Figures and charts.
 	'movingSeconds', 'altitude', 'elevationTrack', 'realElevationGain', 'gradeAdjustedPace', '$effect: run?.hr_series_url',
@@ -94,7 +96,7 @@ const ON_THE_PAGE = new Set([
 	// Lines the template hands on; who takes them is listed below.
 	'baseTrack', 'ownReplay', 'shareCardLine', 'shareMap', 'videoTrack',
 ]);
-const COMPONENTS_ON_THE_PAGE = new Set(['RunMap', 'button', 'RunRaceResult', 'RunRaceRetime', 'RunSegmentEfforts', 'RouteHistory']);
+const COMPONENTS_ON_THE_PAGE = new Set(['RunMap', 'RunRaceResult', 'RunRaceRetime', 'RunSegmentEfforts', 'RouteHistory']);
 /// Each asks as its file is about to go, through the prop named.
 const COMPONENTS_THAT_SEND = new Map([
 	['RunShareImageDialog', /\sunchanged=\{async \(\) => \(await recheckRunTrack\(\)\) === 'unchanged'\}/],
